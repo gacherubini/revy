@@ -31,10 +31,10 @@ jobs:
           npm run recursos
           mkdir -p pacotes
           montar() { VARIANTE=$1 VERSAO=$2 npx electron-builder --win --config msix-teste/appx.cjs --publish never; cp dist/msix-$1/*.appx pacotes/$3.appx; }
-          montar cru 0.4.0 cru
-          node msix-teste/ajustar.mjs
           montar a 0.4.0 a
-          montar b 0.4.1 b
+          node msix-teste/ajustar.mjs
+          montar c 0.4.0 c
+          montar d 0.4.1 d
           git checkout -- main.mjs local/modo-local.mjs
           ls -l pacotes
       - uses: actions/cache/save@v4
@@ -56,23 +56,6 @@ jobs:
           npm install --prefix ../libs --no-audit --no-fund playwright-core pg
           node msix-teste/teste.mjs pacotes ../libs
         timeout-minutes: 35
-      - name: Windows App Certification Kit
-        if: always()
-        continue-on-error: true
-        timeout-minutes: 25
-        shell: pwsh
-        run: |
-          $k = "C:\Program Files (x86)\Windows Kits\10\App Certification Kit\appcert.exe"
-          if (-not (Test-Path $k)) { Write-Output "WACK: não há no runner"; exit 0 }
-          New-Item -ItemType Directory -Force dist\teste-msix | Out-Null
-          $r = "$PWD\dist\teste-msix\wack.xml"
-          & $k reset
-          & $k test -appxpackagepath "$PWD\pacotes\a.appx" -reportoutputpath $r
-          if (Test-Path $r) {
-            [xml]$x = Get-Content $r
-            "GERAL: " + $x.REPORT.OVERALL_RESULT
-            foreach ($t in $x.SelectNodes("//TEST")) { "{0} | {1} | opcional={2}" -f $t.RESULT.InnerText.Trim(), $t.NAME, $t.OPTIONAL; if ($t.RESULT.InnerText.Trim() -ne "PASS") { $t.SelectNodes(".//MESSAGE") | Select-Object -First 8 | ForEach-Object { "      " + $_.TEXT } } }
-          }
       - uses: actions/upload-artifact@v4
         if: always()
         with:

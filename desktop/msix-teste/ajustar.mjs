@@ -7,5 +7,11 @@ const trocar = (arquivo, de, para) => {
   if (!texto.includes(de)) throw new Error(`não achei o trecho em ${arquivo}`);
   writeFileSync(caminho, texto.replace(de, para));
 };
-trocar("local/modo-local.mjs", "export function garantirNode(exe) {", 'export function garantirNode(exe) {\n  if (process.windowsStore) return join(dirname(exe), "node.exe");');
+trocar("local/modo-local.mjs", "export function garantirNode(exe) {", `export function garantirNode(exe) {
+  if (process.windowsStore) {
+    const de = join(process.resourcesPath, "node-real", "node.exe"), pasta = join(process.env.USERPROFILE, ".revy-loja"), para = join(pasta, "node.exe");
+    mkdirSync(pasta, { recursive: true });
+    if (!existsSync(para) || statSync(para).size !== statSync(de).size) copyFileSync(de, para);
+    return para;
+  }`);
 trocar("main.mjs", "function ligarAtualizacao() {", "function ligarAtualizacao() {\n  if (process.windowsStore) return;");

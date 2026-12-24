@@ -139,11 +139,32 @@ function mostrarLogs() {
 }
 
 // ---- 2. Com as duas mudanças mínimas ----
-dizer("=== variante AJUSTADA (a CRU já foi provada na primeira rodada) ===");
+// ---- Sondas: de onde dá para rodar os programas do pacote, e o Postgres sozinho ----
+dizer("=== SONDAS (pacote com node.exe dentro) ===");
+await prova("sondas: instala e abre", async () => { instalar("a.appx"); await abrir(); return pacote.Version; });
+const SONDA = `const cp = nativo("child_process"), fs = nativo("fs"), R = process.resourcesPath.replaceAll("/", "\\"), git = R + "\\mingit\\cmd\\git.exe";
+  const r = (c, a) => { try { return "ok: " + cp.execFileSync(c, a, { encoding: "utf8", timeout: 60000, windowsHide: true, env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" } }).trim().split("\\n")[0]; } catch (e) { return "FALHOU: " + String(e.stderr || e.message).trim().slice(0, 200); } };
+  const node = process.execPath.replace(/Revy\\.exe$/, "node.exe");
+  const js = (c) => "console.log(require('child_process').execSync(" + JSON.stringify(c) + ").toString())";`;
+for (const [nome, codigo] of [
+  ["app > git do pacote", `return r(git, ["--version"]);`],
+  ["app > cmd > git do pacote", `return r("cmd.exe", ["/d", "/c", git, "--version"]);`],
+  ["app > cmd > cmd > git do pacote", `return r("cmd.exe", ["/d", "/c", "cmd", "/d", "/c", git, "--version"]);`],
+  ["app > node.exe do pacote", `return r(node, ["-v"]);`],
+  ["app > node.exe > cmd > node.exe do pacote", `return r(node, ["-e", js('"' + node + '" -v')]);`],
+  ["app > bash > git do pacote", `return r(R + "\\mingit\\usr\\bin\\bash.exe", ["-c", "'" + git.replaceAll("\\", "/") + "' --version"]);`],
+  ["app > initdb (Postgres)", `const d = electron.app.getPath("userData") + "\\sonda-pg"; const x = cp.spawnSync(R + "\\postgres\\bin\\initdb.exe", ["-D", d, "-U", "brain", "-A", "trust", "-E", "UTF8"], { encoding: "utf8", timeout: 120000, windowsHide: true }); return (x.status === 0 ? "ok: " : "FALHOU (" + x.status + "): ") + String(x.stderr || x.stdout).trim().slice(-300);`],
+  ["app > pg_ctl start (Postgres de pé)", `const u = electron.app.getPath("userData"), d = u + "\\sonda-pg", b = R + "\\postgres\\bin\\"; const x = cp.spawnSync(b + "pg_ctl.exe", ["start", "-D", d, "-l", u + "\\sonda-pg.log", "-o", "-p 5499", "-w", "-t", "60"], { stdio: "ignore", timeout: 90000, windowsHide: true }); const q = r(b + "pg_isready.exe", ["-p", "5499"]); let log = ""; try { log = fs.readFileSync(u + "\\sonda-pg.log", "utf8").slice(-300); } catch {} cp.spawnSync(b + "pg_ctl.exe", ["stop", "-D", d, "-m", "fast"], { stdio: "ignore", timeout: 60000 }); return (x.status === 0 ? "ok: " : "FALHOU (" + x.status + "): ") + q + " | " + log;`],
+]) await prova(`sonda: ${nome}`, async () => { const v = await inspetor(`${SONDA} ${codigo}`); assert.ok(!v.startsWith("FALHOU"), v); return v.slice(0, 500); });
+await fechar().catch((e) => dizer(e.message));
+for (const p of doApp()) try { process.kill(p.ProcessId); } catch { /* já saiu */ }
+ps("Get-AppxPackage -Name Revy.Teste | Remove-AppxPackage");
+
+dizer("=== variante AJUSTADA (Node de verdade copiado para %USERPROFILE%\\.revy-loja) ===");
 const sonda = join(APPDATA, "SondaRevy");
 mkdirSync(sonda, { recursive: true });
 writeFileSync(join(sonda, "antigo.txt"), "de fora");
-await prova("instala a 0.4.0", () => { instalar("a.appx"); return `${pacote.PackageFamilyName} ${pacote.Version}`; });
+await prova("instala a 0.4.0", () => { instalar("c.appx"); return `${pacote.PackageFamilyName} ${pacote.Version}`; });
 await prova("abre", async () => { await abrir(); return JSON.stringify(await inspetor("return { windowsStore: !!process.windowsStore, userData: electron.app.getPath('userData') };")); });
 await prova("Postgres sobe e o painel responde", async () => {
   await primeiraAbertura();
@@ -194,7 +215,7 @@ await prova("Sair desliga tudo (sem processo sobrando)", async () => { await fec
 await prova("fecha e abre de novo com os dados", async () => { await abrir(); await noPainel(); return conferirDados(); });
 await prova("atualiza para 0.4.1 com o app aberto, dados ficam", async () => {
   await navegador.close().catch(() => {});
-  instalar("b.appx", "-ForceApplicationShutdown");
+  instalar("d.appx", "-ForceApplicationShutdown");
   assert.match(pacote.Version, /^0\.4\.1/);
   await dormir(5000);
   dizer(`processos depois da atualização: ${doApp().map((p) => p.Name).join() || "nenhum"}`);
