@@ -1,0 +1,82 @@
+# Teste: o app de desktop funciona como MSIX (formato da Microsoft Store)? Só neste branch. Não publica nada.
+name: msix-teste
+on:
+  push:
+    branches: [msix-teste]
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - id: pacotes
+        uses: actions/cache/restore@v4
+        with:
+          path: desktop/pacotes
+          key: msix-${{ hashFiles('desktop/package.json', 'desktop/*.mjs', 'desktop/local/**', 'desktop/msix-teste/appx.cjs', 'desktop/msix-teste/ajustar.mjs') }}
+      - name: Montar os três MSIX
+        if: steps.pacotes.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm ci --no-audit --no-fund
+          npm run recursos
+          mkdir -p pacotes
+          montar() { VARIANTE=$1 VERSAO=$2 npx electron-builder --win --config msix-teste/appx.cjs --publish never; cp dist/msix-$1/*.appx pacotes/$3.appx; }
+          montar cru 0.4.0 cru
+          node msix-teste/ajustar.mjs
+          montar a 0.4.0 a
+          montar b 0.4.1 b
+          git checkout -- main.mjs local/modo-local.mjs
+          ls -l pacotes
+      - uses: actions/cache/save@v4
+        if: steps.pacotes.outputs.cache-hit != 'true'
+        with:
+          path: desktop/pacotes
+          key: ${{ steps.pacotes.outputs.cache-primary-key }}
+      - name: Assinar com certificado descartável deste runner
+        shell: pwsh
+        run: |
+          $c = New-SelfSignedCertificate -Type Custom -Subject "CN=RevyTeste" -KeyUsage DigitalSignature -CertStoreLocation Cert:\CurrentUser\My -TextExtension @("2.5.29.37={text}1.3.6.1.5.5.7.3.3", "2.5.29.19={text}")
+          Export-Certificate -Cert $c -FilePath teste.cer | Out-Null
+          Import-Certificate -FilePath teste.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
+          $st = (Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\10.*\x64\signtool.exe" | Sort-Object FullName | Select-Object -Last 1).FullName
+          foreach ($p in Get-ChildItem pacotes\*.appx) { & $st sign /fd SHA256 /sha1 $c.Thumbprint $p.FullName; if ($LASTEXITCODE) { throw "signtool" } }
+          Get-ComputerInfo | Select-Object OsName, OsVersion
+      - name: Instalar, abrir e provar
+        run: |
+          npm install --prefix ../libs --no-audit --no-fund playwright-core pg
+          node msix-teste/teste.mjs pacotes ../libs
+        timeout-minutes: 35
+      - name: Windows App Certification Kit
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 25
+        shell: pwsh
+        run: |
+          $k = "C:\Program Files (x86)\Windows Kits\10\App Certification Kit\appcert.exe"
+          if (-not (Test-Path $k)) { Write-Output "WACK: não há no runner"; exit 0 }
+          New-Item -ItemType Directory -Force dist\teste-msix | Out-Null
+          $r = "$PWD\dist\teste-msix\wack.xml"
+          & $k reset
+          & $k test -appxpackagepath "$PWD\pacotes\a.appx" -reportoutputpath $r
+          if (Test-Path $r) {
+            [xml]$x = Get-Content $r
+            "GERAL: " + $x.REPORT.OVERALL_RESULT
+            foreach ($t in $x.SelectNodes("//TEST")) { "{0} | {1} | opcional={2}" -f $t.RESULT.InnerText.Trim(), $t.NAME, $t.OPTIONAL; if ($t.RESULT.InnerText.Trim() -ne "PASS") { $t.SelectNodes(".//MESSAGE") | Select-Object -First 8 | ForEach-Object { "      " + $_.TEXT } } }
+          }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: msix-teste
+          path: desktop/dist/teste-msix
+          if-no-files-found: ignore
+          retention-days: 7
