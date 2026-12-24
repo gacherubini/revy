@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { randomBytes, randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
 import { PERSONAGENS } from "../../ops/agente/agentes.mjs";
@@ -36,7 +36,7 @@ const ps = (comando) => execFileSync("powershell", ["-NoProfile", "-NonInteracti
 const json = (comando) => JSON.parse(ps(`ConvertTo-Json -Compress -Depth 3 @(${comando})`) || "[]");
 
 let pacote = null; // { PackageFamilyName, InstallLocation, Version }
-let navegador, pagina, inspetor, WS;
+let navegador, pagina, inspetor, soltarInspetor, WS;
 const privada = (...p) => join(LOCALAPPDATA, "Packages", pacote.PackageFamilyName, "LocalCache", ...p);
 const processos = () => json(`Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -like '*Revy*' } | Select-Object ProcessId,Name,ExecutablePath,CommandLine`);
 const doApp = () => processos().filter((p) => /WindowsApps|LocalCache|AppData/i.test(p.ExecutablePath));
@@ -55,6 +55,7 @@ async function ligarInspetor() {
   let id = 0;
   const esperando = new Map();
   ws.onmessage = (m) => { const d = JSON.parse(m.data); esperando.get(d.id)?.(d); };
+  soltarInspetor = () => ws.close(); // com o depurador ligado, o Node não sai
   inspetor = async (codigo) => {
     const n = ++id;
     const d = await new Promise((ok) => {
@@ -75,6 +76,7 @@ async function abrir() {
 }
 async function fechar() {
   await inspetor("setTimeout(() => electron.app.quit(), 100); return true;").catch(() => {});
+  soltarInspetor?.();
   await ate("o app sair", () => !principal(), 90, 2000);
   await navegador?.close().catch(() => {});
 }
@@ -121,30 +123,23 @@ async function primeiraAbertura() {
   await pagina.click("#criar");
   await noPainel();
 }
+function mostrarNpm() {
+  for (const base of [privada("Local"), LOCALAPPDATA]) {
+    const pasta = join(base, "npm-cache", "_logs");
+    if (!existsSync(pasta)) continue;
+    for (const f of readdirSync(pasta).slice(-1)) console.log(`\n--- npm ${join(pasta, f)}\n${readFileSync(join(pasta, f), "utf8").split("\n").filter((l) => /verbose|error|warn|info run/i.test(l) && !/http fetch|reify|placeDep|timing/i.test(l)).slice(-70).map((l) => l.slice(0, 400)).join("\n")}`);
+  }
+}
 function mostrarLogs() {
+  mostrarNpm();
   for (const base of [privada("Roaming"), APPDATA]) for (const app of ["Revy", "revy-desktop"]) for (const f of ["logs/revy.log", "banco/postgres.log", "banco/initdb.saida"]) {
     const a = join(base, app, f);
     if (existsSync(a)) console.log(`\n--- ${a}\n${readFileSync(a, "utf8").split("\n").slice(-60).join("\n")}`);
   }
 }
 
-// ---- 1. O app como está hoje, só empacotado ----
-dizer("=== variante CRU (código de hoje) ===");
-if (await prova("cru: instala o MSIX assinado", () => { instalar("cru.appx"); return `${pacote.InstallLocation}`; })) {
-  if (await prova("cru: abre pela ativação do menu Iniciar", async () => { await abrir(); return JSON.stringify(await inspetor("return { windowsStore: !!process.windowsStore, userData: electron.app.getPath('userData'), exe: process.execPath };")); })) {
-    await prova("cru: primeira abertura até o painel", async () => { await primeiraAbertura(); return pagina.url(); });
-    await foto("cru");
-    await dormir(35_000); // o atualizador próprio confere 30 s depois de abrir
-    mostrarLogs();
-    await prova("cru: fecha", fechar);
-  }
-  for (const p of doApp()) try { process.kill(p.ProcessId); } catch { /* já saiu */ }
-  ps("Get-AppxPackage -Name Revy.Teste | Remove-AppxPackage");
-  if (WS) rmSync(WS, { recursive: true, force: true });
-}
-
 // ---- 2. Com as duas mudanças mínimas ----
-dizer("=== variante AJUSTADA ===");
+dizer("=== variante AJUSTADA (a CRU já foi provada na primeira rodada) ===");
 const sonda = join(APPDATA, "SondaRevy");
 mkdirSync(sonda, { recursive: true });
 writeFileSync(join(sonda, "antigo.txt"), "de fora");
@@ -155,6 +150,7 @@ await prova("Postgres sobe e o painel responde", async () => {
   assert.equal((await (await fetch(`http://127.0.0.1:${env().PAINEL_PORT}/saude`)).json()).painel, "ok");
   return `painel em ${env().PAINEL_PORT}, banco em ${env().BRAIN_DB_PORTA}, pasta ${WS}`;
 });
+mostrarLogs();
 await foto("1-painel");
 fotoDaTela("1-tela");
 await prova("gateway (bash do MinGit + OpenClaw) escuta", async () => {
@@ -171,7 +167,7 @@ await prova("cria agente e conversa", async () => {
   return conferirDados();
 });
 await prova("Git do pacote roda a partir do app", () => inspetor(`return nativo("child_process").execFileSync(process.resourcesPath + "/mingit/cmd/git.exe", ["--version"], { encoding: "utf8" }).trim();`));
-await prova("Claude Code baixado na primeira abertura roda a partir do app", () => inspetor(`return nativo("child_process").execFileSync(electron.app.getPath("userData") + "/claude-code/node_modules/@anthropic-ai/claude-code/bin/claude.exe", ["--version"], { encoding: "utf8" }).trim();`));
+await prova("Claude Code baixado na primeira abertura roda a partir do app", () => inspetor(`return nativo("child_process").execFileSync(electron.app.getPath("userData") + "/claude-code/node_modules/@anthropic-ai/claude-code/bin/claude.exe", ["--version"], { encoding: "utf8" }).trim() || Promise.reject(new Error("não escreveu a versão (é o arquivo de espera do npm, não o programa)"));`));
 await prova("git no workspace (Documentos) tem commit", () => execFileSync("git", ["-C", WS, "log", "--oneline", "-1"], { encoding: "utf8" }).trim());
 await prova("onde os dados ficam", () => {
   const onde = (b) => ["Revy", "revy-desktop"].map((n) => join(b, n, "banco", "pg", "PG_VERSION")).filter(existsSync);
