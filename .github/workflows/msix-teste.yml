@@ -21,7 +21,7 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: desktop/pacotes
-          key: msix-${{ hashFiles('desktop/package.json', 'desktop/*.mjs', 'desktop/local/**', 'desktop/msix-teste/appx.cjs', 'desktop/msix-teste/ajustar.mjs') }}
+          key: msix-${{ hashFiles('desktop/package.json', 'desktop/*.mjs', 'desktop/local/**', 'desktop/msix-teste/appx.cjs', 'desktop/msix-teste/ajustar.mjs', '.github/workflows/msix-teste.yml') }}
       - name: Montar os três MSIX
         if: steps.pacotes.outputs.cache-hit != 'true'
         shell: bash
@@ -33,9 +33,9 @@ jobs:
           montar() { VARIANTE=$1 VERSAO=$2 npx electron-builder --win --config msix-teste/appx.cjs --publish never; cp dist/msix-$1/*.appx pacotes/$3.appx; }
           montar a 0.4.0 a
           node msix-teste/ajustar.mjs
-          montar c 0.4.0 c
-          montar d 0.4.1 d
-          git checkout -- main.mjs local/modo-local.mjs
+          montar e 0.4.0 e
+          montar f 0.4.1 f
+          git checkout -- main.mjs local/modo-local.mjs local/caminhos.mjs
           ls -l pacotes
       - uses: actions/cache/save@v4
         if: steps.pacotes.outputs.cache-hit != 'true'
@@ -55,7 +55,7 @@ jobs:
         run: |
           npm install --prefix ../libs --no-audit --no-fund playwright-core pg
           node msix-teste/teste.mjs pacotes ../libs
-        timeout-minutes: 35
+        timeout-minutes: 45
       - uses: actions/upload-artifact@v4
         if: always()
         with:

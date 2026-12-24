@@ -70,7 +70,7 @@ async function ligarInspetor() {
 async function abrir() {
   const aumid = `${pacote.PackageFamilyName}!Revy`;
   execFileSync("powershell", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", join(import.meta.dirname, "ativar.ps1"), "-Aumid", aumid, "-Argumentos", "--remote-debugging-port=9333 --inspect=9229"], { stdio: "inherit" });
-  navegador = await ate("o app abrir", () => chromium.connectOverCDP("http://127.0.0.1:9333"), 90);
+  navegador = await ate("o app abrir", () => chromium.connectOverCDP("http://127.0.0.1:9333"), 600);
   pagina = await ate("a janela", () => navegador.contexts()[0]?.pages()[0], 30);
   await ligarInspetor();
 }
@@ -93,7 +93,7 @@ const noPainel = () => ate("o painel na janela", async () => {
   const erro = await pagina.evaluate(() => (location.protocol === "file:" ? document.body.innerText : "")).catch(() => "");
   if (/Something stopped|Algo parou|EPERM|EACCES|went wrong|Não deu/i.test(erro)) throw Object.assign(new Error(`a tela mostrou: ${erro.replace(/\s+/g, " ").slice(0, 500)}`), { fatal: true });
   return /^http:\/\/127\.0\.0\.1:\d+\/(?!entrar)/.test(pagina.url()) && pagina.url();
-}, 600);
+}, 420);
 const api = (caminho, corpo) => pagina.evaluate(async ({ caminho, corpo }) => {
   const { csrf } = corpo ? await (await fetch("/api/agentes")).json() : {};
   const r = await fetch(caminho, corpo ? { method: "POST", headers: { "Content-Type": "application/json", "X-Painel-CSRF": csrf }, body: JSON.stringify(corpo) } : undefined);
@@ -132,7 +132,7 @@ function mostrarNpm() {
 }
 function mostrarLogs() {
   mostrarNpm();
-  for (const base of [privada("Roaming"), APPDATA]) for (const app of ["Revy", "revy-desktop"]) for (const f of ["logs/revy.log", "banco/postgres.log", "banco/initdb.saida"]) {
+  for (const base of [join(USERPROFILE, ".revy-loja", "dados", ".."), privada("Roaming"), APPDATA]) for (const app of ["dados", "Revy", "revy-desktop"]) for (const f of ["logs/revy.log", "banco/postgres.log", "banco/initdb.saida"]) {
     const a = join(base, app, f);
     if (existsSync(a)) console.log(`\n--- ${a}\n${readFileSync(a, "utf8").split("\n").slice(-60).join("\n")}`);
   }
@@ -142,29 +142,19 @@ function mostrarLogs() {
 // ---- Sondas: de onde dá para rodar os programas do pacote, e o Postgres sozinho ----
 dizer("=== SONDAS (pacote com node.exe dentro) ===");
 await prova("sondas: instala e abre", async () => { instalar("a.appx"); await abrir(); return pacote.Version; });
-const SONDA = `const cp = nativo("child_process"), fs = nativo("fs"), R = process.resourcesPath.replaceAll("/", "\\"), git = R + "\\mingit\\cmd\\git.exe";
-  const r = (c, a) => { try { return "ok: " + cp.execFileSync(c, a, { encoding: "utf8", timeout: 60000, windowsHide: true, env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" } }).trim().split("\\n")[0]; } catch (e) { return "FALHOU: " + String(e.stderr || e.message).trim().slice(0, 200); } };
-  const node = process.execPath.replace(/Revy\\.exe$/, "node.exe");
-  const js = (c) => "console.log(require('child_process').execSync(" + JSON.stringify(c) + ").toString())";`;
-for (const [nome, codigo] of [
-  ["app > git do pacote", `return r(git, ["--version"]);`],
-  ["app > cmd > git do pacote", `return r("cmd.exe", ["/d", "/c", git, "--version"]);`],
-  ["app > cmd > cmd > git do pacote", `return r("cmd.exe", ["/d", "/c", "cmd", "/d", "/c", git, "--version"]);`],
-  ["app > node.exe do pacote", `return r(node, ["-v"]);`],
-  ["app > node.exe > cmd > node.exe do pacote", `return r(node, ["-e", js('"' + node + '" -v')]);`],
-  ["app > bash > git do pacote", `return r(R + "\\mingit\\usr\\bin\\bash.exe", ["-c", "'" + git.replaceAll("\\", "/") + "' --version"]);`],
-  ["app > initdb (Postgres)", `const d = electron.app.getPath("userData") + "\\sonda-pg"; const x = cp.spawnSync(R + "\\postgres\\bin\\initdb.exe", ["-D", d, "-U", "brain", "-A", "trust", "-E", "UTF8"], { encoding: "utf8", timeout: 120000, windowsHide: true }); return (x.status === 0 ? "ok: " : "FALHOU (" + x.status + "): ") + String(x.stderr || x.stdout).trim().slice(-300);`],
-  ["app > pg_ctl start (Postgres de pé)", `const u = electron.app.getPath("userData"), d = u + "\\sonda-pg", b = R + "\\postgres\\bin\\"; const x = cp.spawnSync(b + "pg_ctl.exe", ["start", "-D", d, "-l", u + "\\sonda-pg.log", "-o", "-p 5499", "-w", "-t", "60"], { stdio: "ignore", timeout: 90000, windowsHide: true }); const q = r(b + "pg_isready.exe", ["-p", "5499"]); let log = ""; try { log = fs.readFileSync(u + "\\sonda-pg.log", "utf8").slice(-300); } catch {} cp.spawnSync(b + "pg_ctl.exe", ["stop", "-D", d, "-m", "fast"], { stdio: "ignore", timeout: 60000 }); return (x.status === 0 ? "ok: " : "FALHOU (" + x.status + "): ") + q + " | " + log;`],
-]) await prova(`sonda: ${nome}`, async () => { const v = await inspetor(`${SONDA} ${codigo}`); assert.ok(!v.startsWith("FALHOU"), v); return v.slice(0, 500); });
+const SONDA = readFileSync(join(import.meta.dirname, "sonda.js"), "utf8");
+for (const nome of ["app > git do pacote", "app > cmd > git do pacote", "app > cmd > cmd > git do pacote", "app > node.exe do pacote", "app > node.exe > cmd > node.exe do pacote", "app > bash > git do pacote", "app > initdb (Postgres)", "app > pg_ctl start (Postgres de pé)"]) {
+  await prova(`sonda: ${nome}`, async () => { const v = await inspetor(`const qual = ${JSON.stringify(nome)};\n${SONDA}`); assert.ok(v.startsWith("ok"), v); return v.slice(0, 500); });
+}
 await fechar().catch((e) => dizer(e.message));
 for (const p of doApp()) try { process.kill(p.ProcessId); } catch { /* já saiu */ }
 ps("Get-AppxPackage -Name Revy.Teste | Remove-AppxPackage");
 
-dizer("=== variante AJUSTADA (Node de verdade copiado para %USERPROFILE%\\.revy-loja) ===");
+dizer("=== variante AJUSTADA (programas e dados fora do pacote, em %USERPROFILE%\\.revy-loja) ===");
 const sonda = join(APPDATA, "SondaRevy");
 mkdirSync(sonda, { recursive: true });
 writeFileSync(join(sonda, "antigo.txt"), "de fora");
-await prova("instala a 0.4.0", () => { instalar("c.appx"); return `${pacote.PackageFamilyName} ${pacote.Version}`; });
+await prova("instala a 0.4.0", () => { instalar("e.appx"); return `${pacote.PackageFamilyName} ${pacote.Version}`; });
 await prova("abre", async () => { await abrir(); return JSON.stringify(await inspetor("return { windowsStore: !!process.windowsStore, userData: electron.app.getPath('userData') };")); });
 await prova("Postgres sobe e o painel responde", async () => {
   await primeiraAbertura();
@@ -193,7 +183,7 @@ await prova("git no workspace (Documentos) tem commit", () => execFileSync("git"
 await prova("onde os dados ficam", () => {
   const onde = (b) => ["Revy", "revy-desktop"].map((n) => join(b, n, "banco", "pg", "PG_VERSION")).filter(existsSync);
   const dentro = onde(privada("Roaming")), fora = onde(APPDATA);
-  return `banco no pacote: ${dentro.join() || "não"} | banco em %APPDATA% de verdade: ${fora.join() || "não"} | workspace: ${existsSync(join(WS, ".env")) ? WS : "?"}`;
+  return `banco em .revy-loja: ${existsSync(join(USERPROFILE, ".revy-loja", "dados", "banco", "pg", "PG_VERSION"))} | cópia dos programas levou ${readFileSync(join(USERPROFILE, ".revy-loja", "0.4.0", ".pronto"), "utf8")} ms | banco no pacote: ${dentro.join() || "não"} | banco em %APPDATA% de verdade: ${fora.join() || "não"} | workspace: ${existsSync(join(WS, ".env")) ? WS : "?"}`;
 });
 await prova("AppData de fora: o que o app escreve em pasta que já existia", async () => {
   await inspetor(`const fs = nativo("fs"), d = process.env.APPDATA + "/SondaRevy"; fs.appendFileSync(d + "/antigo.txt", " + mudado pelo app"); fs.writeFileSync(d + "/novo.txt", "novo"); return true;`);
@@ -207,7 +197,7 @@ await prova("iniciar com o Windows (setLoginItemSettings de hoje)", async () => 
 });
 await prova("atualizador próprio quieto", async () => {
   await dormir(35_000);
-  const log = [privada("Roaming", "Revy"), privada("Roaming", "revy-desktop")].map((d) => join(d, "logs", "revy.log")).filter(existsSync).map((f) => readFileSync(f, "utf8")).join("");
+  const log = [join(USERPROFILE, ".revy-loja", "dados")].map((d) => join(d, "logs", "revy.log")).filter(existsSync).map((f) => readFileSync(f, "utf8")).join("");
   assert.ok(!/atualiza/i.test(log), log.split("\n").filter((l) => /atualiza/i.test(l)).join(" / "));
   return "nenhuma linha de atualização no revy.log";
 });
@@ -215,7 +205,7 @@ await prova("Sair desliga tudo (sem processo sobrando)", async () => { await fec
 await prova("fecha e abre de novo com os dados", async () => { await abrir(); await noPainel(); return conferirDados(); });
 await prova("atualiza para 0.4.1 com o app aberto, dados ficam", async () => {
   await navegador.close().catch(() => {});
-  instalar("d.appx", "-ForceApplicationShutdown");
+  instalar("f.appx", "-ForceApplicationShutdown");
   assert.match(pacote.Version, /^0\.4\.1/);
   await dormir(5000);
   dizer(`processos depois da atualização: ${doApp().map((p) => p.Name).join() || "nenhum"}`);
@@ -229,7 +219,7 @@ for (const p of doApp()) try { process.kill(p.ProcessId); } catch { /* já saiu 
 await prova("desinstalar: o que sobra", () => {
   const pasta = privada();
   ps("Get-AppxPackage -Name Revy.Teste | Remove-AppxPackage");
-  return `pasta privada (banco, Claude Code) existe: ${existsSync(pasta)} | workspace em Documentos: ${existsSync(join(WS, ".env"))} | %APPDATA%\\Revy: ${existsSync(join(APPDATA, "Revy"))}`;
+  return `pasta privada (banco, Claude Code) existe: ${existsSync(pasta)} | workspace em Documentos: ${existsSync(join(WS, ".env"))} | %APPDATA%\\Revy: ${existsSync(join(APPDATA, "Revy"))} | .revy-loja (banco): ${existsSync(join(USERPROFILE, ".revy-loja", "dados", "banco", "pg", "PG_VERSION"))} | processos vivos: ${doApp().length}`;
 });
 
 console.log("\n=== RESUMO ===");
