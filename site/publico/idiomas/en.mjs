@@ -3346,4 +3346,5 @@ export default {
   "Visão geral": "Overview",
   "Período": "Period",
   "Não consegui ler o Monitor agora.": "Could not read the Monitor right now.",
+  "Não consegui alcançar o painel. Confira sua conexão e tente de novo.": "Can't reach the dashboard. Check your connection and try again.",
 };
