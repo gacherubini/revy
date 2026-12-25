@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
-import { dormirParado, ehObjeto, erro, escapar, gravarAtomico, lerJson, opcao, semAcento } from "./util.mjs";
+import { dormirParado, dentroDeEstado, ehObjeto, erro, escapar, gravarAtomico, lerJson, opcao, semAcento } from "./util.mjs";
 
 const pasta = () => mkdtempSync(join(tmpdir(), "util-"));
 
@@ -59,7 +59,29 @@ test("erro leva o status", () => {
   assert.equal(e.status, 404);
   assert.equal(e.message, "sumiu");
 });
+test("dentroDeEstado aceita apenas arquivos dentro de estado", () => {
+  const raiz = pasta();
+  const estado = join(raiz, "estado");
 
+  // A file inside estado is accepted.
+  assert.equal(dentroDeEstado(raiz, join(estado, "arquivo.json")), true);
+
+  // The estado folder itself is not accepted.
+  assert.equal(dentroDeEstado(raiz, estado), false);
+
+  // Parent directory traversal is refused.
+  assert.equal(dentroDeEstado(raiz, join(estado, "..")), false);
+  assert.equal(dentroDeEstado(raiz, join(estado, "..", "x")), false);
+
+  // A sibling folder is not inside estado.
+  assert.equal(dentroDeEstado(raiz, join(raiz, "estado-x", "a")), false);
+
+  // An absolute path elsewhere is refused.
+  assert.equal(dentroDeEstado(raiz, join(pasta(), "fora", "arquivo.txt")), false);
+
+  // A filename starting with two dots is still a valid filename.
+  assert.equal(dentroDeEstado(raiz, join(estado, "..notes")), true);
+});
 test("escapar neutraliza os metacaracteres de regex", () => {
   const texto = "a.b*c(d)[e]";
   assert.ok(new RegExp(`^${escapar(texto)}$`).test(texto));
