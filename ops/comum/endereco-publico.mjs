@@ -108,9 +108,9 @@ function pedirPreso(url, { method = "GET", headers, body, signal, lookup = looku
 /**
  * Um `fetch` para endereço que veio de fora: só lugar público, em cada redirect também. `digitado` é o endereço que o dono escreveu de
  * próprio punho: a origem dele é livre, e se ele já é da casa (localhost, IP ou nome da rede), o que ele indica também é.
- * `buscar` troca o pedido, para teste; a conferência do endereço continua valendo.
+ * `buscar` troca o pedido, para teste; a conferência do endereço continua valendo. `soHttps`: http é recusado, no redirect também.
  */
-export function buscaPublica({ digitado, buscar, lookup } = {}) {
+export function buscaPublica({ digitado, buscar, lookup, soHttps = false } = {}) {
   let origem = null;
   if (digitado) {
     const u = new URL(digitado);
@@ -121,7 +121,7 @@ export function buscaPublica({ digitado, buscar, lookup } = {}) {
     let alvo = new URL(url), pedido = opcoes;
     for (let salto = 0; ; salto++) {
       const livre = alvo.origin === origem;
-      if (alvo.username || alvo.password || (!livre && (!urlPermitida(alvo) || ehDeCasa(hostDe(alvo))))) throw recusado();
+      if (alvo.username || alvo.password || (soHttps && alvo.protocol !== "https:") || (!livre && (!urlPermitida(alvo) || ehDeCasa(hostDe(alvo))))) throw recusado();
       const pedir = buscar ?? (livre ? fetch : pedirPreso);
       const r = await pedir(alvo.href, { ...pedido, redirect: "manual", ...(pedir === pedirPreso && { lookup }) });
       const destino = REDIRECTS.has(r.status) ? r.headers.get("location") : null;

@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { lerIntegracoesAtivas, ehLeituraComposio, ehEscritaComposio } from './integracoes.mjs';
+import { POST_COM_IMAGEM, POST_DE_TEXTO, lerIntegracoesAtivas, ehLeituraComposio, ehEscritaComposio } from './integracoes.mjs';
 import { linhas } from "../comum/linhas.mjs";
 import { raizDoWorkspace } from "../comum/raizes.mjs";
 import { REVY } from '../agente/agentes.mjs';
@@ -12,6 +12,7 @@ import { VAZIO, conexoesDaEntrada, lerConexoes } from './conexoes-da-entrada.mjs
 import { moduloLigado } from '../comum/cliente.mjs';
 import { gravarAtomico } from '../comum/util.mjs';
 import { comQueda } from './quedas.mjs';
+import { DEFINICAO as POST_NOSSO, criarPostComImagem, leitorDeImagem } from './reddit-imagem.mjs';
 import { BUSCAR, USAR, appsDaLista, buscarFerramentas, ferramentasDaBusca, instrucoesDaBusca } from './composio-busca.mjs';
 
 const objeto = v => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -81,9 +82,11 @@ export const nomearContas = lista => {
   return lista.map(c => { const k = String(c.apelido || c.id).toLowerCase(), n = (vistos.get(k) ?? 0) + 1; vistos.set(k, n); return { id: c.id, apelido: n > 1 ? `${c.apelido || c.id} (${n})` : (c.apelido || c.id) }; });
 };
 
-export function criarLeituras({ tools, chamar, cache = null, agora = Date.now, contas = null, conta: contaFixa = null, toolkitDe = toolkitPeloNome, prazoMs = 10_000 }) {
-  if (!Array.isArray(tools) || tools.some(t => !ehLeituraComposio(t) && !ehEscritaComposio(t))) throw new Error('Somente tools explícitas do app');
-  const permitidas = new Set(tools);
+export function criarLeituras({ tools: pedidas, chamar, cache = null, agora = Date.now, contas = null, conta: contaFixa = null, toolkitDe = toolkitPeloNome, prazoMs = 10_000, lerImagem = null, postar = criarPostComImagem({ chamar, lerArquivo: lerImagem }) }) {
+  if (!Array.isArray(pedidas) || pedidas.some(t => !ehLeituraComposio(t) && !ehEscritaComposio(t))) throw new Error('Somente tools explícitas do app');
+  // The Reddit image post is ours, so Composio has no definition of it. Only next to the text post (integracoes.mjs keeps the same rule).
+  const tools = pedidas.filter(t => t !== POST_COM_IMAGEM), comImagem = tools.length < pedidas.length && tools.includes(POST_DE_TEXTO);
+  const permitidas = new Set([...tools, ...(comImagem ? [POST_COM_IMAGEM] : [])]);
   let schemas;
   const buscar = async () => {
     let timer;
@@ -113,8 +116,10 @@ export function criarLeituras({ tools, chamar, cache = null, agora = Date.now, c
     if (!schemas) {
       const lista = await definicoes();
       const faltam = [];
-      schemas = tools.flatMap(name => {
-        const t = lista[name];
+      schemas = [...permitidas].flatMap(name => {
+        const nossa = name === POST_COM_IMAGEM;
+        if (nossa && !objeto(lista[POST_DE_TEXTO]?.input_schema)) return [];
+        const t = nossa ? POST_NOSSO : lista[name];
         if (!objeto(t?.input_schema)) { faltam.push(name); return []; }
         // Escrita vai marcada: o gancho do gateway pede "sim" antes (ops/aprovacao/aprovacao.mjs, precisaDeSim).
         return ehLeituraComposio(name)
@@ -147,7 +152,7 @@ export function criarLeituras({ tools, chamar, cache = null, agora = Date.now, c
     }
     return saida;
   }
-  const multi = (name, args, account) => chamar('COMPOSIO_MULTI_EXECUTE_TOOL', { tools: [{ tool_slug: name, arguments: args, ...(account ? { account } : {}) }], sync_response_to_workbench: false });
+  const multi = (name, args, account) => name === POST_COM_IMAGEM ? postar(args, account) : chamar('COMPOSIO_MULTI_EXECUTE_TOOL', { tools: [{ tool_slug: name, arguments: args, ...(account ? { account } : {}) }], sync_response_to_workbench: false });
   async function executar(name, args) {
     if (!permitidas.has(name) || !objeto(args)) throw new Error('Leitura não permitida');
     if (contaFixa) { const { [PARAMETRO_CONTA]: _, ...resto } = args; return multi(name, resto, contaFixa); }
@@ -253,6 +258,17 @@ export function criarServidor({ leituras, busca = false, toolkitDe = toolkitPelo
   };
 }
 
+// One call at a time, except the Reddit image post: it takes up to 50 s, and the other calls would hit the gateway's limit behind it.
+const semFila = msg => msg?.method === 'tools/call' && [msg.params?.name, msg.params?.arguments?.ferramenta].includes(POST_COM_IMAGEM);
+export async function atender(entrada, responder, escrever) {
+  for await (const linha of entrada) {
+    let msg;
+    try { msg = JSON.parse(linha); } catch { continue; }
+    const feito = responder(msg).then(r => { if (r) escrever(JSON.stringify(r) + '\n'); });
+    if (!semFila(msg)) await feito;
+  }
+}
+
 async function iniciar() {
   const raiz = raizDoWorkspace();
   const i = lerIntegracoesAtivas(raiz).composio;
@@ -269,13 +285,9 @@ async function iniciar() {
   const contas = contasDoDono({ raiz, pessoa, agente: process.env.BRAIN_AGENTE || REVY, falante: process.env.BRAIN_FALANTE?.trim() || undefined, apps: [...new Set(Object.values(appDe))], chamar: chamarSemQueda });
   // Colaborador (BRAIN_SO_LEITURA): só as tools de leitura, mesmo que a lista do dono tenha escrita.
   const soLeitura = process.env.BRAIN_SO_LEITURA === '1';
-  const leituras = criarLeituras({ tools: ferramentasDoAdaptador(i.tools, soLeitura), cache: cacheEmDisco(join(raiz, 'estado', 'cache', 'composio-definicoes.json')), contas, toolkitDe: t => appDe[t] ?? toolkitPeloNome(t), chamar });
+  const agente = process.env.BRAIN_AGENTE || REVY, falante = process.env.BRAIN_FALANTE?.trim() || (agente === REVY ? pessoa : '');
+  const leituras = criarLeituras({ lerImagem: leitorDeImagem({ raiz, pessoa: falante, agente }), tools: ferramentasDoAdaptador(i.tools, soLeitura), cache: cacheEmDisco(join(raiz, 'estado', 'cache', 'composio-definicoes.json')), contas, toolkitDe: t => appDe[t] ?? toolkitPeloNome(t), chamar });
   const responder = criarServidor({ leituras, busca: process.env.BRAIN_COMPOSIO_BUSCA === '1', toolkitDe: t => appDe[t] ?? toolkitPeloNome(t) });
-  for await (const linha of linhas(process.stdin)) {
-    let msg;
-    try { msg = JSON.parse(linha); } catch { continue; }
-    const resposta = await responder(msg);
-    if (resposta) process.stdout.write(JSON.stringify(resposta) + '\n');
-  }
+  await atender(linhas(process.stdin), responder, linha => process.stdout.write(linha));
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) iniciar().catch(() => { console.error('Composio de leitura indisponível'); process.exitCode = 1; });
