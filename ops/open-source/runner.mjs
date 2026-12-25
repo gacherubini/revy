@@ -22,13 +22,17 @@ import { detect } from "./events.mjs";
 import { createGithub } from "./github.mjs";
 import { isOpenSource } from "./guard.mjs";
 import { mcpConfig } from "./mcp.mjs";
-import { failureNotice, noticesOf, oneLine, rehearsalText, threadName } from "./notices.mjs";
+import { burstNotice, failureNotice, noticesOf, oneLine, rehearsalText, threadName } from "./notices.mjs";
 import { buildPrompt } from "./prompt.mjs";
 import { MAX_ROUND_MS } from "./store.mjs";
 import { runTool, toolNames } from "./tools.mjs";
 
 export const CHECK_MS = 2 * 60_000;
 const FAILURES_TO_WARN = 3, LIMIT_WITHOUT_TIME_MS = 15 * 60_000;
+// The search has a small limit of its own, back in a minute: the round goes on without it.
+const SEARCHES = ["search_code", "search_threads"];
+// A flood of threads isn't a flood of notices: past these, they become a single one, at most once an hour.
+const NOTICES_A_CHECK = 5, NOTICES_AN_HOUR = 10, HOUR_MS = 3600_000;
 
 export function createRunner({
   raiz, store, conversations, slots, port, run, notify, sendTelegram, bin, binArgs = [], home = homedir(), now = Date.now, say = () => {}, checkMs = CHECK_MS,
@@ -36,7 +40,7 @@ export function createRunner({
   roundFolder = (id) => join(home, lerCliente(raiz).pastaDados, "open-source", "rounds", String(id)), readLimits = () => lerLimites(raiz), saveLimits = (account, windows) => gravarLimites(raiz, account, windows),
 }) {
   let stopped = false, recovered = false, checking = null, working = null, again = false, clock = null, known = null;
-  const rounds = new Map(), health = new Map(), limitedUntil = new Map(), limitWarned = new Map();
+  const rounds = new Map(), health = new Map(), limitedUntil = new Map(), limitWarned = new Map(), budget = {};
 
   const owner = () => Object.entries(lerPessoas(raiz)).find(([, p]) => p?.dono === true)?.[0] ?? null;
   /** Who works now: { agent, name, instructions, repo, account }. Module off, stopped or an unreadable registry: nobody. */
@@ -47,8 +51,9 @@ export function createRunner({
     return Object.entries(agents).filter(([, a]) => isOpenSource(a) && a.openSource.state === "rehearsal")
       .map(([agent, a]) => ({ agent, name: a.nome, instructions: a.instrucoes ?? "", repo: a.openSource.repo, account: a.openSource.account }));
   }
-  const healthOf = ({ agent, repo }) => { const key = `${agent}|${repo}`; if (!health.has(key)) health.set(key, { failures: 0, waitUntil: 0, cache: new Map() }); return health.get(key); };
-  const client = async (a) => createClient({ repo: a.repo, token: await githubToken(), cache: healthOf(a).cache });
+  const healthOf = ({ agent, repo }) => { const key = `${agent}|${repo}`; if (!health.has(key)) health.set(key, { failures: 0, waitUntil: 0, cache: new Map(), notices: [], burst: -Infinity }); return health.get(key); };
+  // The cache belongs to the check: what a round reads would push out what every check reads again.
+  const client = async (a, cache = new Map()) => createClient({ repo: a.repo, token: await githubToken(), cache, budget });
   const inOwnersLanguage = (fn) => noIdiomaDe(owner(), fn);
 
   async function tell({ agent, event, title, telegram = title, conversation = null }) {
@@ -66,12 +71,17 @@ export function createRunner({
   }
 
   async function sendNotices(a) {
-    const pending = await store.pendingNotices(a.agent);
-    for (const n of inOwnersLanguage(() => noticesOf(pending))) {
+    const pending = await store.pendingNotices(a.agent), h = healthOf(a), list = inOwnersLanguage(() => noticesOf(pending));
+    h.notices = h.notices.filter((at) => at > now() - HOUR_MS);
+    const burst = list.length > NOTICES_A_CHECK || h.notices.length + list.length > NOTICES_AN_HOUR;
+    if (burst && h.burst > now() - HOUR_MS) return;
+    if (burst) h.burst = now();
+    for (const n of burst ? [inOwnersLanguage(() => burstNotice(pending, a.repo))] : list) {
       let out = null;
+      if (!burst) h.notices.push(now());
       try {
         // The conversation comes first: it is what the notice opens. Without it, the notice still goes out.
-        const conversation = await write({ ...a, number: n.number, isPull: n.isPull, title: pending.find((e) => e.number === n.number && e.title)?.title, text: n.conversation }).catch(() => null);
+        const conversation = burst ? null : await write({ ...a, number: n.number, isPull: n.isPull, title: pending.find((e) => e.number === n.number && e.title)?.title, text: n.conversation }).catch(() => null);
         out = await tell({ agent: a.agent, event: "github", title: n.title, telegram: n.telegram, conversation });
       } catch { say("open source: a notice failed"); }
       const arrived = out && (out.sino || out.push === "saiu" || out.push === "outros" || (out.telegram && !out.telegram.erro));
@@ -83,7 +93,7 @@ export function createRunner({
     const h = healthOf(a);
     if (h.waitUntil > now()) return;
     try {
-      const gh = await client(a), login = await gh.viewer(), saved = await store.reading(a.agent, a.repo), at = now();
+      const gh = await client(a, h.cache), login = await gh.viewer(), saved = await store.reading(a.agent, a.repo), at = now();
       let found;
       try { found = await detect({ gh, saved, owner: login, now: at }); } catch (e) {
         if (!e?.tooMany) throw e;
@@ -128,6 +138,8 @@ export function createRunner({
     while (!stopped) {
       const list = [];
       for (const a of active()) {
+        // GitHub's limit is over: a round could only start and stop.
+        if (healthOf(a).waitUntil > now()) continue;
         const until = limitOf(a.account);
         if (!until) { list.push(a); continue; }
         if (limitWarned.get(a.account) === until) continue;
@@ -140,11 +152,13 @@ export function createRunner({
       if (!release) return;
       let more;
       try {
-        const round = await store.takeRound(list.map((a) => a.agent), { now: now() });
+        const round = await store.takeRound(list.map((a) => a.agent));
         more = Boolean(round);
         if (round) await execute(list.find((a) => a.agent === round.agent), round);
       } finally { release(); }
-      if (!more) return;
+      if (more) continue;
+      for (const a of list) if (await store.limitNews(a.agent)) await tellFailure(a.agent, "rounds").catch(() => {});
+      return;
     }
   }
   function work() {
@@ -166,7 +180,7 @@ export function createRunner({
       about = await gh.about(round.number);
       // Closed or merged while it waited: only a person's comment still deserves a look.
       if (!about.open && !round.events.some((e) => e.kind === "comment")) { state = "done"; reason = "closed"; return; }
-      await store.noteRound(round.id, { isPull: about.isPull, headSha: about.headSha, baseSha: about.baseSha });
+      await store.beginRound(round.id, { isPull: about.isPull, headSha: about.headSha, baseSha: about.baseSha });
       const { system, text } = buildPrompt({ name: a.name, instructions: a.instructions, repo: a.repo, owner: login, number: round.number, isPull: about.isPull, headSha: about.headSha, events: round.events });
       const tools = toolNames();
       turn.abrir();
@@ -182,12 +196,14 @@ export function createRunner({
       if (!result) { reason = r?.erro ? "the claude ended with an error" : "the round ended without an answer"; return; }
       await write({ ...a, number: round.number, isPull: about.isPull, title: about.title, text: inOwnersLanguage(() => rehearsalText({ result, url: round.events.at(-1).url })) });
       state = "done";
-    } catch (e) {
-      turn.gastou(e); turn.falhou(e);
+    } catch (failure) {
+      // A tool that found GitHub's limit stopped the round: that is the reason, not the stop.
+      const e = live.limit ?? failure;
+      turn.gastou(failure); turn.falhou(failure);
       if (e?.janelas) saveLimits(a.account, e.janelas);
-      if (e?.cancelado || control.signal.aborted) { state = "interrupted"; reason = "stopped"; }
+      if (e?.rateLimitedUntil) { state = "interrupted"; reason = "GitHub limit"; healthOf(a).waitUntil = e.rateLimitedUntil; }
+      else if (e?.cancelado || control.signal.aborted) { state = "interrupted"; reason = "stopped"; }
       else if (e?.limite) { state = "interrupted"; reason = "limit"; limitedUntil.set(a.account, e.limite.voltaEm > now() ? e.limite.voltaEm : now() + LIMIT_WITHOUT_TIME_MS); }
-      else if (e?.rateLimitedUntil) { state = "interrupted"; reason = "GitHub limit"; healthOf(a).waitUntil = e.rateLimitedUntil; }
       else reason = "the round failed";
     } finally {
       rounds.delete(round.id);
@@ -207,7 +223,10 @@ export function createRunner({
     async tool(id, token, body) {
       const round = await store.roundOfToken(id, token), live = round && rounds.get(round.id);
       if (!live?.gh || live.control.signal.aborted) throw erro(403, "this round isn't running");
-      return { result: await runTool({ round, name: body?.name, args: body?.args, gh: live.gh, store }) };
+      try { return { result: await runTool({ round, name: body?.name, args: body?.args, gh: live.gh, store }) }; } catch (e) {
+        if (e?.rateLimitedUntil && !SEARCHES.includes(body?.name)) { live.limit = e; live.control.abort(); }
+        throw e;
+      }
     },
     /** Starts even with the module off: that is what forgets the old reading, so turning it on later starts from that moment. */
     async start() {

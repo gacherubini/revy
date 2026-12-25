@@ -5,7 +5,11 @@ import { repoValido } from "../esteira/config.mjs";
 import { temInvisivel } from "../comum/invisivel.mjs";
 
 const API = "https://api.github.com", PER_PAGE = 100, TIMEOUT_MS = 30_000;
-const MAX_JSON = 20 * 1024 * 1024, MAX_LOG = 40 * 1024 * 1024, MAX_CACHE = 200, MAX_CACHED = 512 * 1024;
+/** How many open pull requests one check looks at closely (4 requests each). The cache has to hold them all, or nothing in it is ever used. */
+export const PULLS_PER_CHECK = 30;
+const MAX_JSON = 20 * 1024 * 1024, MAX_LOG = 40 * 1024 * 1024, MAX_CACHE = 4 * PULLS_PER_CHECK + 80, MAX_CACHED = 512 * 1024;
+// The token is the server's: this much of its hourly limit is left for the rest of the engine.
+const RESERVE = 1_000;
 const MAX_PAGES = 10, MAX_FILE_PAGES = 30;
 const MAX_BODY = 8_000, MAX_THREAD = 80_000, MAX_DIFF = 250_000, MAX_PATCH = 60_000, MAX_FILE = 100_000, MAX_LOG_TAIL = 20_000, MAX_ENTRIES = 500, MAX_LOGS = 3;
 const SHA = /^[0-9a-f]{40}$/i;
@@ -48,18 +52,25 @@ async function readBytes(response, max, { tail = 0 } = {}) {
   return { bytes: Buffer.concat(parts), total };
 }
 
-export function createGithub({ repo, token, fetchImpl = fetch, cache = new Map() }) {
+/** `budget`: what is left of the token's limit, { remaining, reset }. Whoever uses the same token shares the same object. */
+export function createGithub({ repo, token, fetchImpl = fetch, cache = new Map(), budget = {} }) {
   const slug = repoValido(repo);
   if (!slug) throw fail("invalid repository", { status: 400 });
   const base = `/repos/${slug}`, web = `https://github.com/${slug}`;
 
   async function send(path, query, headers) {
+    // The search has a small limit of its own.
+    if (!path.startsWith("/search/") && budget.remaining < RESERVE && budget.reset > Date.now()) throw fail("GitHub's limit is almost over: the rest is for the other parts of the server", { status: 429, rateLimitedUntil: budget.reset });
     const url = new URL(API + path);
     for (const [k, v] of Object.entries(query)) url.searchParams.set(k, v);
+    let r;
     // The network error may quote the request: a fixed one goes out, without `cause`.
     try {
-      return await fetchImpl(url.href, { method: "GET", redirect: "manual", signal: AbortSignal.timeout(TIMEOUT_MS), headers: { accept: "application/vnd.github+json", "x-github-api-version": "2022-11-28", "user-agent": "revy-agents", authorization: `Bearer ${token}`, ...headers } });
+      r = await fetchImpl(url.href, { method: "GET", redirect: "manual", signal: AbortSignal.timeout(TIMEOUT_MS), headers: { accept: "application/vnd.github+json", "x-github-api-version": "2022-11-28", "user-agent": "revy-agents", authorization: `Bearer ${token}`, ...headers } });
     } catch { throw fail("GitHub didn't answer", { status: 503 }); }
+    const remaining = r.headers.get("x-ratelimit-remaining"), reset = Number(r.headers.get("x-ratelimit-reset"));
+    if (r.headers.get("x-ratelimit-resource") === "core" && remaining !== null && reset > 0) Object.assign(budget, { remaining: Number(remaining), reset: reset * 1000 });
+    return r;
   }
   function refuse(r) {
     const reset = Number(r.headers.get("x-ratelimit-reset")), after = Number(r.headers.get("retry-after"));
@@ -98,7 +109,7 @@ export function createGithub({ repo, token, fetchImpl = fetch, cache = new Map()
 
   const issueOf = (i) => ({ number: i.number, title: String(i.title ?? ""), ...author(i), createdAt: time(i.created_at), isPull: Boolean(i.pull_request), url: link(i.html_url, `${web}/issues/${i.number}`) });
   const commentOf = (c, url) => { const number = numberIn(url); return { id: c.id, number, ...author(c), createdAt: time(c.created_at), url: link(c.html_url, `${web}/issues/${number}`) }; };
-  const pullOf = (p) => ({ number: p.number, title: String(p.title ?? ""), ...author(p), createdAt: time(p.created_at), state: p.state, draft: p.draft === true, merged: p.merged === true, headSha: exactSha(p.head?.sha), baseSha: exactSha(p.base?.sha), baseRef: String(p.base?.ref ?? ""), url: link(p.html_url, `${web}/pull/${p.number}`) });
+  const pullOf = (p) => ({ number: p.number, title: String(p.title ?? ""), ...author(p), createdAt: time(p.created_at), updatedAt: time(p.updated_at), state: p.state, draft: p.draft === true, merged: p.merged === true, headSha: exactSha(p.head?.sha), baseSha: exactSha(p.base?.sha), baseRef: String(p.base?.ref ?? ""), url: link(p.html_url, `${web}/pull/${p.number}`) });
 
   const pull = async (n) => pullOf(await get(`${base}/pulls/${exactNumber(n)}`));
 

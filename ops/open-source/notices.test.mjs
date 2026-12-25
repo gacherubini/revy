@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { lerBlocos } from "../../site/publico/blocos.mjs";
 import { extrairMedia, pedacosInline, separarFontes } from "../../site/publico/markdown.mjs";
-import { failureNotice, noticesOf, rehearsalText } from "./notices.mjs";
+import { burstNotice, failureNotice, noticesOf, rehearsalText } from "./notices.mjs";
 
 const URL5 = "https://github.com/dono/projeto/pull/5";
 const event = (over = {}) => ({ id: 1, kind: "pull", number: 5, author: "ana", title: "Muda x", url: URL5, at: 1, ...over });
@@ -52,5 +52,11 @@ test("the rehearsal says what it would do and that nothing was published", () =>
 });
 
 test("a failure has a fixed text for each reason", () => {
-  for (const [reason, says] of [["github", /GitHub/], ["round", /#5/], ["limit", /limite/], ["gap", /muita coisa/i]]) assert.match(failureNotice(reason, { number: 5 }), says);
+  for (const [reason, says] of [["github", /GitHub/], ["round", /#5/], ["limit", /limite/], ["gap", /muita coisa/i], ["rounds", /por hoje/]]) assert.match(failureNotice(reason, { number: 5 }), says);
+});
+
+test("a burst becomes one notice, with how many threads and where to see them", () => {
+  const n = burstNotice([event(), event({ id: 2, kind: "comment" }), event({ id: 3, number: 6 })], "dono/projeto");
+  assert.deepEqual(n.ids, [1, 2, 3]); assert.match(n.title, /^2 conversas/);
+  assert.equal(n.telegram, `${n.title}\nhttps://github.com/dono/projeto/issues?q=sort%3Aupdated-desc`);
 });

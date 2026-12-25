@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { criarConversas } from "../empresa/conversas.mjs";
 import { semBanco } from "../testes/banco-teste.mjs";
 import { createRunner } from "./runner.mjs";
-import { createStore } from "./store.mjs";
+import { createStore, ROUNDS_A_DAY_PER_PERSON } from "./store.mjs";
 import { sharedDatabase } from "./testing/database.mjs";
 
 const db = { skip: semBanco }, emptied = sharedDatabase();
@@ -17,14 +17,14 @@ const issue = (number, over = {}) => ({ number, title: `Issue ${number}`, author
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function bench(t, { block = BLOCK, modulos = { openSource: true, contasClaude: true }, answer = (tool) => tool("nothing_to_do", { reason: "ok" }), github = {}, limits = null, slots = null } = {}) {
-  const banco = await emptied(), store = createStore(banco);
+  const world = { issues: [], comments: [], pulls: [], down: null, now: T0, tokens: 0 };
+  const banco = await emptied(), store = createStore(banco, { now: () => world.now });
   const raiz = mkdtempSync(join(tmpdir(), "open-source-run-")); t.after(() => rmSync(raiz, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
   mkdirSync(join(raiz, "config"));
   const write = (name, data) => writeFileSync(join(raiz, "config", name), JSON.stringify(data));
   const card = (openSource) => write("agentes.json", { agentes: { porteiro: { nome: "Porteiro", personagem: "trabalho", faz: "", instrucoes: "Seja breve.", contas: [], openSource } } });
   write("pessoas.json", { dona: { dono: true } }); write("cliente.json", { modulos }); card(block);
   write("contas-claude.json", { padrao: "pessoal", contas: [{ nome: "pessoal" }, { nome: "conta1" }] });
-  const world = { issues: [], comments: [], pulls: [], down: null, now: T0, tokens: 0 };
   const client = {
     viewer: async () => { if (world.down) throw world.down; return "dona"; }, issues: async ({ since }) => world.issues.filter((i) => i.createdAt >= since), comments: async () => world.comments, lineComments: async () => [], openPulls: async () => world.pulls, reviews: async () => [], tests: async () => ({ state: "green", checks: [] }),
     about: async (n) => ({ number: n, title: `Issue ${n}`, isPull: false, open: true, headSha: null, baseSha: SHA }), thread: async (n) => ({ number: n, text: "oi" }), ...github,
@@ -189,7 +189,10 @@ test("the database down at the start: what died with the previous process is clo
   const store = { ...b.store, recover: async () => { if (down) throw new Error("down"); return b.store.recover(); } };
   const again = b.another({ store });
   await again.start(); await again.idle(); assert.equal(b.runs.length, 0);
-  down = false; b.world.now += 60 * MIN; await again.check(); await again.idle(); await again.stop();
+  down = false;
+  // Closed in the first check, tried again after the wait of a failure.
+  for (let i = 0; i < 2; i++) { b.world.now += 6 * MIN; await again.check(); await again.idle(); }
+  await again.stop();
   assert.deepEqual((await b.banco.consultar("select number, state from open_source_events order by number")).rows, [{ number: 5, state: "done" }, { number: 9, state: "done" }]);
 });
 
@@ -211,4 +214,37 @@ test("the folder of a round goes away with it", db, async (t) => {
   const b = await bench(t, { answer: async (tool, o) => { mkdirSync(join(o.cwd, "tmp"), { recursive: true }); there = existsSync(o.cwd); await tool("nothing_to_do", { reason: "x" }); } });
   await b.turn(); b.world.issues = [issue(5)]; await b.turn();
   assert.equal(there, true); assert.equal(existsSync(b.runs[0].cwd), false);
+});
+
+test("a flood from one person: one notice, a few rounds, and one word about the limit", db, async (t) => {
+  const b = await bench(t);
+  await b.turn(); b.world.issues = Array.from({ length: 100 }, (_, i) => issue(i + 1));
+  for (let i = 0; i < 4; i++) await b.turn();
+  assert.equal(b.runs.length, ROUNDS_A_DAY_PER_PERSON);
+  assert.deepEqual(b.notices.map((n) => n.evento), ["github", "github-falhou"]);
+  assert.match(b.notices[0].titulo, /^100 conversas/); assert.equal(b.notices[0].conversa, null); assert.match(b.notices[0].link, /porteiro/);
+  assert.match(b.notices[1].titulo, /por hoje/);
+});
+
+test("a flood in drops doesn't get around it: past some notices in an hour, one an hour", db, async (t) => {
+  const b = await bench(t);
+  await b.turn();
+  for (let i = 0; i < 29; i++) { b.world.issues.push(...[1, 2, 3].map((k) => issue(i * 10 + k, { createdAt: b.world.now + MIN }))); await b.turn(); }
+  const news = b.notices.filter((n) => n.evento === "github");
+  assert.ok(news.length <= 11, `${news.length} notices in an hour`);
+  await b.turn(61);
+  assert.deepEqual(await b.store.pendingNotices("porteiro"), [], "nothing stays without a word");
+});
+
+test("GitHub's limit found by a tool stops the round, and nothing starts until it renews", db, async (t) => {
+  const until = T0 + 30 * MIN;
+  let low = true;
+  const b = await bench(t, {
+    github: { thread: async () => { if (low) throw Object.assign(new Error("limit"), { status: 429, rateLimitedUntil: until }); return {}; } },
+    answer: async (tool, o) => { await tool("read_thread").catch(() => {}); if (o.sinal.aborted) throw Object.assign(new Error("stop"), { cancelado: true }); await tool("nothing_to_do", { reason: "x" }); },
+  });
+  await b.turn(); b.world.issues = [issue(5)]; await b.turn(); await b.turn();
+  assert.equal(b.runs.length, 1);
+  assert.deepEqual((await b.banco.consultar("select state, failures from open_source_events")).rows, [{ state: "queued", failures: 0 }]);
+  low = false; await b.turn(40); assert.equal(b.runs.length, 2);
 });

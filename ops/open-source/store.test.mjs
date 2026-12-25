@@ -10,14 +10,14 @@ import { sharedDatabase } from "./testing/database.mjs";
 import { criarConversas } from "../empresa/conversas.mjs";
 import { conversasDoDia } from "../empresa/aprendizado.mjs";
 import { buscar } from "../empresa/busca.mjs";
-import { createStore, MAX_FAILURES } from "./store.mjs";
+import { createStore, MAX_FAILURES, ROUNDS_A_DAY, ROUNDS_A_DAY_PER_PERSON } from "./store.mjs";
 
 const db = { skip: semBanco }, T0 = Date.parse("2026-12-25T12:00:00Z"), AGENT = "porteiro", REPO = "dono/projeto";
-const LATER = { now: Date.now() + 24 * 3600_000 };
+const HOUR = 3600_000;
 const event = (key, number, over = {}) => ({ key, kind: "issue", number, author: "ana", title: "t", url: `u/${number}`, at: T0, ...over });
 const NEXT = { baseline: T0, cursor: T0, heads: { 7: { sha: "a".repeat(40), tests: "green" } } };
 const emptied = sharedDatabase();
-async function open() { const banco = await emptied(); return { banco, store: createStore(banco) }; }
+async function open() { const banco = await emptied(), clock = { now: Date.now() }; return { banco, clock, store: createStore(banco, { now: () => clock.now }) }; }
 const save = (store, events, over = {}) => store.saveReading({ agent: AGENT, repo: REPO, next: NEXT, events, answered: {}, ...over });
 
 test("a reading comes back as it was saved; another repository starts over", db, async (t) => {
@@ -108,23 +108,26 @@ test("what the round read is kept for the check of the end", db, async (t) => {
 });
 
 test("a stopped round goes back to the queue; a failed one too, until the limit", db, async (t) => {
-  const { store } = await open(t);
+  const { store, clock } = await open(t);
   await save(store, [event("issue:1", 1)]);
   await store.finishRound((await store.takeRound([AGENT])).id, "interrupted");
   for (let i = 1; i <= MAX_FAILURES; i++) {
-    const round = await store.takeRound([AGENT], LATER);
+    clock.now += HOUR;
+    const round = await store.takeRound([AGENT]);
     assert.ok(round, `try ${i}`);
     assert.equal((await store.finishRound(round.id, "failed", { reason: "x" })).gaveUp, i === MAX_FAILURES);
     assert.equal(await store.takeRound([AGENT]), null, "waits before trying again");
   }
-  assert.equal(await store.takeRound([AGENT], LATER), null);
+  clock.now += HOUR;
+  assert.equal(await store.takeRound([AGENT]), null);
 });
 
 test("a round cut by the death of the dashboard counts as a failure, so it can't kill it forever", db, async (t) => {
-  const { store } = await open(t);
+  const { store, clock } = await open(t);
   await save(store, [event("issue:1", 1)]);
-  for (let i = 0; i < MAX_FAILURES; i++) { assert.ok(await store.takeRound([AGENT], LATER)); await store.recover(); }
-  assert.equal(await store.takeRound([AGENT], LATER), null);
+  for (let i = 0; i < MAX_FAILURES; i++) { clock.now += HOUR; assert.ok(await store.takeRound([AGENT])); await store.recover(); }
+  clock.now += HOUR;
+  assert.equal(await store.takeRound([AGENT]), null);
 });
 
 test("stopping forgets the reading and empties the queue of who isn't active", db, async (t) => {
@@ -169,4 +172,57 @@ test("a round whose end couldn't be written doesn't hold the queue forever", db,
   await banco.consultar("update open_source_rounds set started = now() - interval '32 minutes'");
   assert.equal((await store.takeRound([AGENT])).number, 2);
   assert.equal((await store.round(lost.id)).state, "interrupted");
+});
+
+test("the database's clock ahead or behind doesn't matter: what enters the queue can be taken right away", db, async (t) => {
+  const { store, clock } = await open(t);
+  for (const away of [-HOUR, HOUR]) {
+    clock.now = Date.now() + away;
+    await store.enqueue({ agent: AGENT, repo: REPO, event: event("ignored", 64) });
+    const round = await store.takeRound([AGENT]);
+    assert.ok(round); assert.ok(await store.roundOfToken(round.id, round.token)); await store.finishRound(round.id, "done");
+  }
+});
+
+/** Runs what the queue gives, up to `max`, and says which threads. `ran: false`: it ended before the claude. */
+async function drain(store, { max = 100, ran = true } = {}) {
+  const numbers = [];
+  for (let round; numbers.length < max && (round = await store.takeRound([AGENT]));) { numbers.push(round.number); if (ran) await store.beginRound(round.id, {}); await store.finishRound(round.id, "done"); }
+  return numbers;
+}
+const many = (from, n, author) => Array.from({ length: n }, (_, i) => event(`issue:${from + i}`, from + i, { author, at: T0 + from + i }));
+
+test("one person can't spend the day: past their limit their threads wait, and the others' go on", db, async (t) => {
+  const { store, clock } = await open(t);
+  await save(store, [...many(1, 100, "ana"), ...many(500, 2, "bia")]);
+  const numbers = await drain(store);
+  assert.equal(numbers.length, ROUNDS_A_DAY_PER_PERSON + 2); assert.deepEqual(numbers.slice(-2), [500, 501]);
+  clock.now += 25 * HOUR;
+  assert.equal((await drain(store)).length, ROUNDS_A_DAY_PER_PERSON, "the next day goes on from where it was");
+});
+
+test("many people together have a limit too", db, async (t) => {
+  const { store } = await open(t);
+  await save(store, Array.from({ length: 60 }, (_, i) => event(`issue:${i + 1}`, i + 1, { author: `p${i}` })));
+  assert.equal((await drain(store)).length, ROUNDS_A_DAY);
+});
+
+test("a round that ended before the claude doesn't count, and what the owner chose by hand isn't held", db, async (t) => {
+  const { store } = await open(t);
+  await save(store, many(1, 50, "ana"));
+  assert.equal((await drain(store, { max: 20, ran: false })).length, 20);
+  assert.equal((await drain(store)).length, ROUNDS_A_DAY_PER_PERSON);
+  await store.enqueue({ agent: AGENT, repo: REPO, event: event("ignored", 900, { author: "ana" }) });
+  assert.deepEqual(await drain(store), [900]);
+});
+
+test("the limit is told once a day, and only when something waits because of it", db, async (t) => {
+  const { store, clock } = await open(t);
+  await save(store, many(1, ROUNDS_A_DAY_PER_PERSON, "ana")); await drain(store);
+  assert.equal(await store.limitNews(AGENT), false);
+  await save(store, many(200, 40, "ana"));
+  assert.equal(await store.limitNews(AGENT), true); assert.equal(await store.limitNews(AGENT), false);
+  await save(store, []); assert.equal(await store.limitNews(AGENT), false, "a new reading doesn't forget it");
+  clock.now += 25 * HOUR; assert.equal(await store.limitNews(AGENT), false, "the day turned: nothing is held");
+  await drain(store); assert.equal(await store.limitNews(AGENT), true);
 });

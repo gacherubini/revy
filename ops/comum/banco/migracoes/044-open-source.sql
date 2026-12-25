@@ -6,7 +6,9 @@ create table open_source_reads (
   baseline timestamptz not null,
   cursor timestamptz not null,
   -- { "<pull request>": { "sha": "...", "tests": "green" } }
-  heads jsonb not null default '{}'
+  heads jsonb not null default '{}',
+  -- When the owner last heard that the rounds of the day are over.
+  limit_told timestamptz
 );
 
 create table open_source_events (
@@ -23,7 +25,8 @@ create table open_source_events (
   state text not null default 'queued' check (state in ('queued', 'running', 'done', 'failed', 'dropped')),
   round bigint,
   failures integer not null default 0,
-  retry_at timestamptz not null default now(),
+  -- Always written by the engine, with the same clock that reads it.
+  retry_at timestamptz not null,
   notice text not null default 'none' check (notice in ('none', 'pending', 'sent')),
   notice_failures integer not null default 0,
   unique (agent, repo, key)
@@ -45,13 +48,17 @@ create table open_source_rounds (
   agent text not null,
   repo text not null,
   number integer not null,
+  -- Who made it happen, and whether the claude was started: what the limits of the day count.
+  authors text[] not null default '{}',
+  ran boolean not null default false,
   state text not null default 'running' check (state in ('running', 'done', 'failed', 'interrupted')),
   -- Only the hash, and only while the round runs.
   token_hash text,
   notes jsonb not null default '{}',
   result jsonb,
   reason text,
-  started timestamptz not null default now(),
+  started timestamptz not null,
   ended timestamptz
 );
 create unique index open_source_rounds_one_running on open_source_rounds (state) where state = 'running';
+create index open_source_rounds_day on open_source_rounds (agent, started) where ran;

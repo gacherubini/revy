@@ -663,6 +663,8 @@ export default {
   "Não estou conseguindo ler o GitHub. Sigo tentando.": "I can't read GitHub right now. I'll keep trying.",
   "A conta do Claude chegou ao limite. Continuo quando ela renovar.": "The Claude account reached its limit. I'll go on when it renews.",
   "Chegou muita coisa no GitHub enquanto eu estava parado. Recomecei de agora: confira as conversas antigas.": "Too much arrived on GitHub while I was stopped. I started again from now: check the older threads.",
+  "{0} conversas com novidade no GitHub": "{0} threads with news on GitHub",
+  "Cheguei ao limite de conversas que cuido por hoje no GitHub. O resto fica na fila.": "I reached the limit of GitHub threads I handle in a day. The rest stays in the queue.",
   "Não consegui cuidar da conversa #{0}. Parei de tentar.": "I couldn't take care of thread #{0}. I stopped trying.",
   "Lead": "Lead",
   "Resposta interrompida": "Reply interrupted",

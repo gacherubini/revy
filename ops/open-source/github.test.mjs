@@ -2,6 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as module from "./github.mjs";
+import { detect } from "./events.mjs";
 import { createGithub, isBot } from "./github.mjs";
 
 const REPO = "dono/projeto", TOKEN = "gho_exemplo0000000000000000000000000000", SHA = "a".repeat(40), BASE = "b".repeat(40);
@@ -230,4 +231,40 @@ test("a big answer isn't kept in memory", async () => {
   const cache = new Map();
   await github({ [`${R}/pulls/3`]: json({ ...PULL, body: "x".repeat(2_000_000) }, { headers: { etag: '"v1"' } }) }, { cache }).gh.pull(3);
   assert.equal(cache.size, 0);
+});
+
+const limits = (remaining, over = {}) => ({ "x-ratelimit-remaining": String(remaining), "x-ratelimit-reset": String(Math.floor(Date.now() / 1000) + 600), "x-ratelimit-resource": "core", ...over });
+
+test("part of the rate limit is left for the rest of the server: below it, nothing is asked until it renews", async () => {
+  const budget = {}, route = (remaining, over) => ({ [`${R}/pulls/3`]: () => json(PULL, { headers: limits(remaining, over) }) });
+  const enough = github(route(1000), { budget }); await enough.gh.pull(3); await enough.gh.pull(3);
+  const low = github(route(999), { budget }); await low.gh.pull(3);
+  // The limit belongs to the token: another client with the same one also waits.
+  const other = github({ ...route(5000), "/search/code": { items: [] } }, { budget });
+  await assert.rejects(other.gh.pull(3), (e) => e.rateLimitedUntil === budget.reset && e.rateLimitedUntil > Date.now());
+  assert.equal(other.calls.length, 0);
+  await other.gh.searchCode("x"); assert.equal(other.calls.length, 1, "the search has a limit of its own");
+  budget.reset = Date.now() - 1;
+  await other.gh.pull(3); assert.equal(other.calls.length, 2);
+});
+
+test("the search's own small limit doesn't look like the end of the main one", async () => {
+  const budget = {};
+  const { gh } = github({ "/search/code": () => json({ items: [] }, { headers: limits(3, { "x-ratelimit-resource": "code_search" }) }), [`${R}/pulls/3`]: PULL }, { budget });
+  await gh.searchCode("x"); assert.equal((await gh.pull(3)).number, PULL.number);
+});
+
+test("with many open pull requests, a check where nothing changed costs almost nothing", async () => {
+  const at = "2026-12-25T12:00:00Z", list = Array.from({ length: 90 }, (_, i) => ({ ...PULL, number: i + 1, created_at: at, updated_at: at, user: { login: "ana" }, head: { sha: (i + 1).toString(16).padStart(40, "0") } }));
+  let paid = 0;
+  const fetchImpl = async (url, { headers }) => {
+    if (headers["if-none-match"]) return json(null, { status: 304 });
+    paid++;
+    const { pathname: p } = new URL(url);
+    return json(p.endsWith("/pulls") ? list : /check-runs$|\/status$|\/runs$/.test(p) ? {} : [], { headers: { etag: '"v"' } });
+  };
+  const cache = new Map(), gh = createGithub({ repo: REPO, token: TOKEN, fetchImpl, cache });
+  let saved = null, now = Date.parse(at);
+  for (let i = 0; i < 6; i++) { paid = 0; saved = (await detect({ gh, saved, owner: "dona", now })).next; now += 120_000; }
+  assert.ok(paid <= 5, `${paid} requests`);
 });

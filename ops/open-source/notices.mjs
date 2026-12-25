@@ -28,6 +28,12 @@ export function noticesOf(events) {
   });
 }
 
+/** A single notice for a burst: how many threads have news and where to see them. */
+export function burstNotice(events, repo) {
+  const title = tx`${new Set(events.map((e) => e.number)).size} conversas com novidade no GitHub`;
+  return { ids: events.map((e) => e.id), title, telegram: `${title}\nhttps://github.com/${repo}/issues?q=sort%3Aupdated-desc` };
+}
+
 /**
  * Text to be shown as it is, in a code block. The dashboard looks for its button and routine blocks in the whole message, and
  * closes a block at any ```: so the ones of the text become ''', and nothing in it is drawn, loaded or clickable.
@@ -50,6 +56,7 @@ export function rehearsalText({ result, url }) {
 export function failureNotice(reason, { number = null } = {}) {
   if (reason === "github") return tx("Não estou conseguindo ler o GitHub. Sigo tentando.");
   if (reason === "limit") return tx("A conta do Claude chegou ao limite. Continuo quando ela renovar.");
+  if (reason === "rounds") return tx("Cheguei ao limite de conversas que cuido por hoje no GitHub. O resto fica na fila.");
   if (reason === "gap") return tx("Chegou muita coisa no GitHub enquanto eu estava parado. Recomecei de agora: confira as conversas antigas.");
   return tx`Não consegui cuidar da conversa #${number}. Parei de tentar.`;
 }

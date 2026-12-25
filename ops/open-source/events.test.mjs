@@ -2,6 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { detect } from "./events.mjs";
+import { PULLS_PER_CHECK } from "./github.mjs";
 
 const T0 = Date.parse("2026-12-25T12:00:00Z"), MIN = 60_000, OWNER = "dona";
 const sha = (c) => c.repeat(40);
@@ -88,4 +89,19 @@ test("a review with no text is only the shell of its line comments, unless it ap
 test("a failed read moves nothing", async () => {
   const gh = { ...github({ issues: [issue(5)] }), lineComments: async () => { throw new Error("down"); } };
   await assert.rejects(later(await start(), gh));
+});
+
+test("only the pull requests that moved last are looked at closely; a new one still fires, wherever it is", async () => {
+  const many = (n, over = {}) => Array.from({ length: n }, (_, i) => pull(i + 1, { headSha: (i + 1).toString(16).padStart(40, "0"), updatedAt: T0 + i, createdAt: T0 - MIN, ...over }));
+  const looked = { reviews: new Set(), tests: new Set() };
+  const spy = (pulls, state = "failed") => ({ ...github({ pulls }), reviews: async (n) => { looked.reviews.add(n); return []; }, tests: async (s) => { looked.tests.add(s); return { state, checks: [] }; } });
+  const first = await start(spy(many(100)));
+  assert.equal(looked.tests.size, PULLS_PER_CHECK); assert.equal(Object.keys(first.heads).length, 100);
+  assert.deepEqual(first.heads[1], { sha: sha("0").slice(1) + "1", tests: null });
+  const next = await later(first, spy([...many(100), pull(200, { updatedAt: T0 - 1 })]));
+  assert.deepEqual(keys(next), [`pr:200@${sha("a")}`]);
+  assert.ok(looked.reviews.size <= PULLS_PER_CHECK); assert.ok(looked.reviews.has(100)); assert.ok(!looked.reviews.has(1));
+  // One that wasn't looked at before moves up with old failing tests: that isn't news.
+  const up = many(100); up[0].updatedAt = T0 + 999;
+  assert.deepEqual((await later(next.next, spy(up), T0 + 4 * MIN)).events, []);
 });
