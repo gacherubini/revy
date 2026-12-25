@@ -74,10 +74,11 @@ export function paramsDaTarefa({ toolName, params }, ctx) {
 }
 
 // The chat MCP in Claude Code: the token only lasts while the turn runs and goes in --mcp-config (0600 file), never in argv.
-export function configMcpTarefas({ raiz, motor = raizDoMotor(), pessoa, token, porta, node = process.execPath }) {
+// The agent goes in the environment, as in the other MCPs: without it the projects rule cannot tell who asks, and closes.
+export function configMcpTarefas({ raiz, motor = raizDoMotor(), pessoa, agente = "", token, porta, node = process.execPath }) {
   return { tarefas: {
     command: node, args: [join(motor, "ops", "empresa", "brain-mcp.mjs")],
-    env: { BRAIN_PESSOA: pessoa, BRAIN_RAIZ: raiz, BRAIN_MCP_SO: "tarefas", BRAIN_TAREFAS_TOKEN: token, BRAIN_TAREFAS_PORTA: String(porta) },
+    env: { BRAIN_PESSOA: pessoa, BRAIN_RAIZ: raiz, BRAIN_MCP_SO: "tarefas", BRAIN_MCP_AGENTE: agente, BRAIN_TAREFAS_TOKEN: token, BRAIN_TAREFAS_PORTA: String(porta) },
   } };
 }
 

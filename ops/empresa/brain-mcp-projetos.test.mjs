@@ -10,6 +10,7 @@ import { fileURLToPath } from "node:url";
 import { CAMPO, selar } from "../agente/quem-chama.mjs";
 import { pastaDasDelegacoes, sessaoDaDelegacao } from "../agente/delegacao.mjs";
 import { URL_TESTE, bancoDeTeste, semBanco } from "../testes/banco-teste.mjs";
+import { configMcpTarefas } from "../esteira/tarefas-tools.mjs";
 import { atualizarIndice } from "./busca.mjs";
 import { definirNoProjeto } from "./projetos-do-agente.mjs";
 import { criarProjeto } from "./projetos.mjs";
@@ -161,6 +162,15 @@ test("request to another agent: answerer sees only what all in chain see, called
   // Tasks are of all projects: at zelador's request Fábrica does not show them.
   const fab = pedidoEntreAgentes(m, ["zelador"], "fabrica");
   assert.match(await como("ana--fabrica", fab.sessao)("tarefa_listar"), /aqui as tarefas não aparecem/);
+});
+
+test("Claude Code tasks: another agent's project list does not lock the Developer out", async (t) => {
+  const { raiz } = montar(t);
+  const listar = (agente) => abrir(t, raiz, configMcpTarefas({ raiz, pessoa: "ana", agente, token: "x", porta: 1 }).tarefas.env).crua("tarefa_listar", {});
+  // Nobody answers on port 1: getting as far as calling the dashboard is what shows the rule let it through.
+  assert.doesNotMatch(await listar("fabrica"), /aqui as tarefas não aparecem/);
+  assert.match(await listar("zelador"), /aqui as tarefas não aparecem/);
+  assert.match(await listar(undefined), /aqui as tarefas não aparecem/, "without an agent it stays closed");
 });
 
 test("collaborator: both rules count together, person's and agent's", async (t) => {
