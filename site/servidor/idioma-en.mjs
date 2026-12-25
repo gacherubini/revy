@@ -1297,7 +1297,7 @@ export default {
   "1 arquivo: {0}": "1 file: {0}",
   "{0} arquivos: {1}": "{0} files: {1}",
   "A review pede mudança.": "The review asks for changes.",
-  "Muda como o servidor ou os agentes rodam: {0}": "Changes how the server or the agents run: {0}",
+  "Muda o código que o seu Revy Agents roda: {0}": "Changes code that your Revy Agents runs: {0}",
   "O diff não coube inteiro: confira no GitHub.": "The diff didn't fit whole: check it on GitHub.",
   "Não juntei: a PR está como rascunho.": "Not merged: the PR is a draft.",
   "Não juntei: a PR tem conflito com a branch principal.": "Not merged: the PR conflicts with the main branch.",

@@ -42,7 +42,7 @@ function rowsOf({ kind, pr, review, files, truncated, main }) {
   const touched = n === 1 ? tx`1 arquivo: ${listed(files.map((f) => f.path), 150)}` : tx`${n} arquivos: ${listed(files.map((f) => f.path), 150)}`;
   const warnings = [
     ...(review.verdict === "ready" ? [] : [tx("A review pede mudança.")]),
-    ...(marked.length ? [tx`Muda como o servidor ou os agentes rodam: ${listed(marked, 110)}`] : []),
+    ...(marked.length ? [tx`Muda o código que o seu Revy Agents roda: ${listed(marked, 110)}`] : []),
     ...(pr.baseRef !== main ? [tx`Vai para a branch ${oneLine(pr.baseRef, 40)}, não para a principal.`] : []),
     ...(truncated ? [tx("O diff não coube inteiro: confira no GitHub.")] : []),
   ].join(" ");
