@@ -22,7 +22,7 @@ export function el(tag, props = {}, ...filhos) {
 }
 const TRACOS = {
   pontos: '<circle cx="5" cy="12" r=".9"/><circle cx="12" cy="12" r=".9"/><circle cx="19" cy="12" r=".9"/>', fecha: '<path d="M6 6l12 12M18 6 6 18"/>',
-  lado: '<path d="m9 5 7 7-7 7"/>', baixo: '<path d="m6 9 6 6 6-6"/>', sobe: '<path d="M12 19V5M6 11l6-6 6 6"/>', desce: '<path d="M12 5v14M6 13l6 6 6-6"/>', topo: '<path d="M5 4h14M12 20V8M6 14l6-6 6 6"/>',
+  lado: '<path d="m9 5 7 7-7 7"/>', passar: '<path d="M7 4v16l13-8z"/>', baixo: '<path d="m6 9 6 6 6-6"/>', sobe: '<path d="M12 19V5M6 11l6-6 6 6"/>', desce: '<path d="M12 5v14M6 13l6 6 6-6"/>', topo: '<path d="M5 4h14M12 20V8M6 14l6-6 6 6"/>',
   ok: '<path d="m5 12.5 4.5 4.5L19 7.5"/>', fala: '<path d="M5 5h14a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 19 17h-8l-4.5 3.5V17H5a1.5 1.5 0 0 1-1.5-1.5v-9A1.5 1.5 0 0 1 5 5Z"/>',
   pausa: '<path d="M9 5v14M15 5v14"/>', ajuste: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>', abre: '<path d="M7 17 17 7M9 7h8v8"/>',
   lixo: '<path d="M5 7h14M10 7V4.5h4V7M7 7l1 12.5h8L17 7"/>', pr: '<circle cx="7" cy="6" r="2.2"/><circle cx="7" cy="18" r="2.2"/><circle cx="17" cy="18" r="2.2"/><path d="M7 8.2v7.6M17 15.8V10a3 3 0 0 0-3-3h-2.5M13.5 4.5 11 7l2.5 2.5"/>',
