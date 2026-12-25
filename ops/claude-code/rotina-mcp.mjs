@@ -1,6 +1,6 @@
-// MCP de rotinas para o Claude Code do painel (vai em --mcp-config): o mesmo brain-mcp do gateway, só com as tools
-// `propor_cron` e `crons` (BRAIN_MCP_SO). De que agente é a conversa vai no ambiente do processo (BRAIN_MCP_AGENTE), que o
-// modelo não controla: a rotina nasce rodando nesse agente. A Revy é "revy". O env é montado do zero: nada do .env passa.
+// Routines MCP for the dashboard's Claude Code (goes in --mcp-config): the same brain-mcp as the gateway, only with the tools
+// `propor_cron` and `crons` (BRAIN_MCP_SO). Which agent the conversation belongs to goes in the process environment (BRAIN_MCP_AGENTE), which the
+// model does not control: the routine is born running on that agent. Revy is "revy". The env is built from scratch: nothing from .env gets in.
 import { join } from "node:path";
 import { raizDoMotor } from "../comum/raizes.mjs";
 import { REVY } from "../agente/agentes.mjs";

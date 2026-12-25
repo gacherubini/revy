@@ -1,8 +1,8 @@
-// Traduz o `--output-format stream-json` do Claude Code nos eventos de passo do painel (ops/agente/passos.mjs).
-// Eventos do fluxo: system/init, assistant (blocos text, thinking, tool_use), user (blocos tool_result) e result.
-// O painel mostra o argumento (`detalhe`) e a saída de cada tool; a máscara de segredos e o corte
-// ficam em registrarPasso (ops/agente/passos.mjs, ops/comum/mascara.mjs), não aqui.
-// O rótulo é a frase do cartão do chat (site/publico/cartao.mjs), sem argumento: esse vai no `detalhe`.
+// Translates Claude Code's `--output-format stream-json` into the dashboard step events (ops/agente/passos.mjs).
+// Stream events: system/init, assistant (text, thinking, tool_use blocks), user (tool_result blocks) and result.
+// The dashboard shows each tool's argument (`detalhe`) and output; secret masking and cutting
+// live in registrarPasso (ops/agente/passos.mjs, ops/comum/mascara.mjs), not here.
+// The label is the chat card sentence (site/publico/cartao.mjs), without the argument: that one goes in `detalhe`.
 import { alvoDaAcao } from "../aprovacao/destinos-do-cartao.mjs";
 import { anoteiDaSaida, MAX_TEXTO, rotuloDaTool, trilhaDaSaida, usoDe } from "../agente/passos.mjs";
 import { nomeDoModelo } from "../agente/ajudantes.mjs";
@@ -32,28 +32,28 @@ const ROTULOS = [
   [/^(Task|Agent)$/, "Delegando uma parte"],
   [/^Todo/, "Organizando as tarefas"],
 ];
-// As frases acima, sem repetir (ops/observabilidade/turnos.mjs, como ROTULOS_DAS_TOOLS de ops/agente/passos.mjs).
+// The sentences above, without repeats (ops/observabilidade/turnos.mjs, like ROTULOS_DAS_TOOLS in ops/agente/passos.mjs).
 export const ROTULOS_DO_CLAUDE = [...new Set(ROTULOS.map(([, rotulo]) => rotulo))];
-// Tools de MCP (mcp__<servidor>__<tool>) usam a tabela do agente: mcp__brain__ler vira brain__ler, mcp__github__x vira github__x.
+// MCP tools (mcp__<server>__<tool>) use the agent table: mcp__brain__ler becomes brain__ler, mcp__github__x becomes github__x.
 export const rotuloDoClaude = (nome) => {
   const n = String(nome ?? "");
   return ROTULOS.find(([re]) => re.test(n))?.[1] ?? (n.startsWith("mcp__") ? rotuloDaTool(n.slice(5)) : "Trabalhando");
 };
-// Modo busca da Composio (ops/conexoes/composio-busca.mjs): o passo de `usar_ferramenta` mostra a tool de verdade e os
-// argumentos dela, como se a tool tivesse sido chamada direto.
+// Composio search mode (ops/conexoes/composio-busca.mjs): the `usar_ferramenta` step shows the real tool and
+// its arguments, as if the tool had been called directly.
 export const passoDeVerdade = (nome, input) => {
   const f = input?.ferramenta;
   return nome === `mcp__composio__${USAR}` && typeof f === "string" && /^[A-Za-z][A-Za-z0-9_]*$/.test(f)
     ? { nome: `mcp__composio__${f}`, input: input.argumentos }
     : { nome, input };
 };
-// perguntar_ao_agente (MCP equipe, ops/claude-code/equipe-mcp.mjs): o passo diz a quem, como no gateway ("Perguntei ao Finanças"),
-// e o detalhe é o pedido. O nome vem do que o modelo escreveu: só a tela usa, cortado.
+// perguntar_ao_agente (equipe MCP, ops/claude-code/equipe-mcp.mjs): the step says whom, as in the gateway ("Perguntei ao Finanças"),
+// and the detail is the request. The name comes from what the model wrote: only the screen uses it, cut.
 const EH_PERGUNTAR = /^mcp__equipe__perguntar_ao_agente$/;
 const aQuem = (input) => texto(input?.agente).replace(/\s+/g, " ").trim().slice(0, 40);
 const MAX_PENSAMENTO = 8000;
-export const INTERVALO_PARCIAL = 150; // ms entre dois `parcial`; o painel lê a cada 250 ms (conversa.js, LEITURA_AO_VIVO_MS)
-const MAX_SAIDA = 64 * 1024; // só limita memória; o corte de verdade é do registrarPasso
+export const INTERVALO_PARCIAL = 150; // ms between two `parcial`; the dashboard reads every 250 ms (conversa.js, LEITURA_AO_VIVO_MS)
+const MAX_SAIDA = 64 * 1024; // only limits memory; the real cut is registrarPasso's
 const MAX_DETALHE = 4096;
 const texto = (v) => (typeof v === "string" ? v : "");
 const primeiraString = (input) => Object.values(input ?? {}).find((v) => typeof v === "string" && v.trim()) ?? "";
@@ -64,8 +64,8 @@ const noCwd = (caminho, cwd) => {
   const igual = (a, b) => (/^[a-z]:/i.test(base) ? a.toLowerCase() === b.toLowerCase() : a === b);
   return c.length > base.length && c[base.length] === "/" && igual(c.slice(0, base.length), base) ? c.slice(base.length + 1) : c;
 };
-// Argumento principal de cada tool; "" quando não há (o rótulo cai no genérico).
-// `modeloDoAjudante`: o do provedor, que vence o `model` pedido pelo agente (CLAUDE_CODE_SUBAGENT_MODEL_FORCE).
+// Main argument of each tool; "" when there is none (the label falls back to the generic one).
+// `modeloDoAjudante`: the provider's, which beats the `model` asked by the agent (CLAUDE_CODE_SUBAGENT_MODEL_FORCE).
 function detalheDe(nome, input, cwd, modeloDoAjudante) {
   const i = input && typeof input === "object" ? input : {};
   const n = String(nome ?? "");
@@ -75,20 +75,20 @@ function detalheDe(nome, input, cwd, modeloDoAjudante) {
   else if (/^(Grep|Glob)$/.test(n)) d = texto(i.pattern) && (i.path ? `${i.pattern} (${noCwd(i.path, cwd)})` : i.pattern);
   else if (n === "WebFetch") d = texto(i.url);
   else if (n === "WebSearch") d = texto(i.query);
-  // O modelo vai na frente: a linha do cartão corta o fim.
+  // The model goes first: the card line cuts off the end.
   else if (/^(Task|Agent)$/.test(n)) d = [nomeDoModelo(modeloDoAjudante || texto(i.model)), texto(i.description)].filter(Boolean).join(": ");
   else d = alvoDaAcao(n.replace(/^mcp__/, ""), i) || primeiraString(i);
   return String(d ?? "").slice(0, MAX_DETALHE);
 }
 const saidaDe = (c) => (typeof c === "string" ? c : Array.isArray(c) ? c.filter((x) => x?.type === "text" && typeof x.text === "string").map((x) => x.text).join("\n") : "").slice(-MAX_SAIDA);
 
-// Limite da assinatura (conta Claude, não API): o CLI manda `rate_limit_event` com status "rejected" e fecha com
-// `result` is_error e api_error "usage_limit_reached" (visto na VPS em 03/12/2026: "You've hit your weekly limit · resets ...").
-// O mesmo evento, com `unifiedWindows`, traz o uso corrente das janelas de 5 horas e 7 dias de cada conta.
+// Subscription limit (Claude account, not API): the CLI sends `rate_limit_event` with status "rejected" and closes with
+// `result` is_error and api_error "usage_limit_reached" (seen on the VPS on 03/12/2026: "You've hit your weekly limit · resets ...").
+// The same event, with `unifiedWindows`, carries the current usage of the 5-hour and 7-day windows of each account.
 const TIPOS_DE_LIMITE = { five_hour: "de 5 horas", seven_day: "semanal", seven_day_opus: "semanal do Opus", seven_day_sonnet: "semanal do Sonnet" };
 const JANELAS = [["five_hour", "cincoHoras"], ["seven_day", "seteDias"]];
 const MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
-// Uso entre 0 e 1 e reset em segundos: fora disso, a janela nem entra.
+// Usage between 0 and 1 and reset in seconds: outside that, the window does not even get in.
 const janelaValida = (w) => {
   const uso = w?.utilization, renovaEm = w?.resetsAt;
   return Number.isFinite(uso) && uso >= 0 && uso <= 1 && Number.isFinite(renovaEm) ? { uso, renovaEm: renovaEm * 1000 } : null;
@@ -104,14 +104,14 @@ export function fraseDoLimite({ tipo, voltaEm, conta } = {}, { fuso = fusoDaCasa
   return `O Claude bateu o limite ${TIPOS_DE_LIMITE[tipo] ?? "de uso"} ${onde}.${volta} ${depois}`;
 }
 
-// Tokens que a chamada mandou ao modelo (o contexto dela): entrada + cache lido + cache escrito; 0 sem nenhum número.
+// Tokens the call sent to the model (its context): input + cache read + cache written; 0 without any number.
 const naoNegativo = (v) => (Number.isFinite(v) && v >= 0 ? v : null);
 export const contextoDoUso = (u) => [u?.input_tokens, u?.cache_read_input_tokens, u?.cache_creation_input_tokens].reduce((s, v) => s + (naoNegativo(v) ?? 0), 0);
 
-// Contexto da última chamada da conversa principal no transcript do Claude Code (<config>/projects/<pasta>/<sessão>.jsonl).
-// O Claude Code com provedor (DeepSeek pelo OpenCode Go) manda o `usage` zerado nos eventos `assistant` do fluxo (sondas de
-// 13 dez na VPS): o número certo só fica no transcript, gravado com o usage final de cada chamada. Subagente (isSidechain)
-// e chamada sem número (a sintética do Claude Code) não contam. `texto`: o arquivo inteiro ou o fim dele (linha cortada é pulada).
+// Context of the last main conversation call in the Claude Code transcript (<config>/projects/<folder>/<session>.jsonl).
+// Claude Code with a provider (DeepSeek via OpenCode Go) sends `usage` zeroed in the stream's `assistant` events (probes of
+// 13 Dec on the VPS): the right number only stays in the transcript, written with the final usage of each call. Subagent (isSidechain)
+// and calls without a number (Claude Code's synthetic one) do not count. `texto`: the whole file or its end (a cut line is skipped).
 export function usoDoTranscript(texto) {
   const linhas = String(texto ?? "").split("\n");
   for (let i = linhas.length - 1; i >= 0; i--) {
@@ -125,7 +125,7 @@ export function usoDoTranscript(texto) {
   return null;
 }
 
-// { contexto, cache } de um `usage`: null onde não há número.
+// { contexto, cache } of a `usage`: null where there is no number.
 export function contextoECache(u) {
   const contexto = contextoDoUso(u) || null;
   const lido = naoNegativo(u?.cache_read_input_tokens);
@@ -133,7 +133,7 @@ export function contextoECache(u) {
 }
 
 const CAMPOS_DO_GASTO = Object.freeze({ entrada: "inputTokens", cacheLido: "cacheReadInputTokens", cacheEscrito: "cacheCreationInputTokens", saida: "outputTokens" });
-// { entrada, cacheLido, cacheEscrito, saida } somados de todos os modelos; null se nenhum modelo traz um desses números.
+// { entrada, cacheLido, cacheEscrito, saida } summed across all models; null if no model brings one of these numbers.
 function gastoDe(modelUsage) {
   const modelos = Object.values(modelUsage && typeof modelUsage === "object" ? modelUsage : {}).filter((m) => m && typeof m === "object");
   const valido = (v) => Number.isFinite(v) && v >= 0;
@@ -141,9 +141,9 @@ function gastoDe(modelUsage) {
   return Object.fromEntries(Object.entries(CAMPOS_DO_GASTO).map(([nome, c]) => [nome, modelos.reduce((s, m) => s + (valido(m[c]) ? m[c] : 0), 0)]));
 }
 
-// Resumo do turno para o Trace: duração do `result`, chamadas, tools e erros, e os tokens. O `usage` do `result` soma as
-// chamadas do turno; zerado (DeepSeek), valem os do `modelUsage`, que só é deste turno fora da esteira (`gasto` null nela).
-// Custo não vai: na assinatura o `total_cost_usd` é preço de lista, e o painel não mostra custo do Claude Code.
+// Turn summary for the Trace: `result` duration, calls, tools and errors, and the tokens. The `result`'s `usage` sums the
+// turn's calls; if zeroed (DeepSeek), those of `modelUsage` apply, which is only of this turn outside the pipeline (`gasto` null in it).
+// Cost does not go: on a subscription `total_cost_usd` is list price, and the dashboard does not show Claude Code cost.
 function resumoDe(result, { chamadas, ferramentas, erros, gasto }) {
   let uso = usoDe(result.usage);
   if (!Object.keys(uso).length && gasto) uso = usoDe({ input: gasto.entrada, output: gasto.saida, cacheRead: gasto.cacheLido, cacheWrite: gasto.cacheEscrito });
@@ -151,28 +151,28 @@ function resumoDe(result, { chamadas, ferramentas, erros, gasto }) {
   return { tipo: "resumo", ...(ms !== null && { ms }), chamadas, ferramentas, erros, ...uso };
 }
 
-// `turnos` (só a esteira): cada `result` vira um evento { tipo: "turno", texto }, com a última fala daquele turno ("" se ele falhou ou
-// foi interrompido). É como quem chama sabe que a mensagem escrita no fim de um turno só foi lida no turno seguinte.
-// `trace`: manda também os eventos do Trace do painel (`modelo` por chamada e `resumo` no `result`); quem só lê o resultado
-// (a leitura dos limites) não precisa deles.
-// `parciais` (só o chat do painel, com --include-partial-messages): os `text_delta` da conversa principal viram
-// { tipo: "parcial", texto } com o acumulado inteiro da chamada (quem recebe troca, não soma), até MAX_TEXTO. O bloco
-// `text` completo manda um último parcial com ele e zera; dali em diante vale o `texto`/resultado de sempre.
+// `turnos` (pipeline only): each `result` becomes an event { tipo: "turno", texto }, with that turn's last message ("" if it failed or
+// was interrupted). That is how the caller knows a message written at the end of a turn was only read in the next one.
+// `trace`: also sends the dashboard Trace events (`modelo` per call and `resumo` at `result`); whoever only reads the result
+// (the limits reading) does not need them.
+// `parciais` (dashboard chat only, with --include-partial-messages): the main conversation's `text_delta` become
+// { tipo: "parcial", texto } with the call's whole accumulated text (the receiver replaces, does not add), up to MAX_TEXTO. The complete
+// `text` block sends a last partial with it and resets; from then on the usual `texto`/result applies.
 export function criarFluxo({ agora = Date.now, cwd = "", turnos = false, modeloDoAjudante = null, trace = false, parciais = false } = {}) {
   const abertos = new Map(); // id -> { rotulo, desde }
   let final = null, sessao = null, ultimoTexto = "", pendentes = [], limite = null, janelas = null, usoDaChamada = null;
   let parcial = "", parcialEm = -Infinity;
-  // `usage` do `result` soma todas as chamadas do turno (44 chamadas viraram 2,8 milhões); o contexto é o da última.
-  // `chamadas`: as da conversa principal (um evento por bloco; o id da mensagem junta os blocos da mesma chamada).
+  // `result`'s `usage` sums all calls of the turn (44 calls became 2.8 million); the context is the last one's.
+  // `chamadas`: those of the main conversation (one event per block; the message id joins the blocks of the same call).
   const chamadas = new Set();
-  const textos = []; // cada bloco `text` do turno, em ordem
-  // A última fala de cada turno que acabou sem erro, em ordem. Com a entrada aberta, a mensagem que chega com o turno fechando
-  // abre outro turno no mesmo processo: a resposta do primeiro não pode sumir atrás da do segundo.
+  const textos = []; // each `text` block of the turn, in order
+  // The last message of each turn that ended without error, in order. With open input, a message that arrives as the turn closes
+  // opens another turn in the same process: the first one's reply cannot vanish behind the second's.
   const falas = [];
   let falaDoTurno = null;
-  // Trace do painel: cada chamada da conversa principal vira um evento `modelo` (id da mensagem -> { id, desde }). A chamada
-  // começa quando volta o último resultado de tool antes dela (ou no init do processo) e termina no último bloco dela: é o
-  // tempo visto no fluxo, que inclui a espera da rede. `ferramentas`/`erros` contam as tools da conversa principal.
+  // Dashboard Trace: each main conversation call becomes a `modelo` event (message id -> { id, desde }). The call
+  // starts when the last tool result before it comes back (or at process init) and ends at its last block: it is the
+  // time seen in the stream, which includes network waiting. `ferramentas`/`erros` count the main conversation's tools.
   const modelos = new Map();
   let marco = agora(), ferramentas = 0, erros = 0;
   function linha(bruta) {
@@ -193,8 +193,8 @@ export function criarFluxo({ agora = Date.now, cwd = "", turnos = false, modeloD
         if (t - parcialEm >= INTERVALO_PARCIAL) { parcialEm = t; saida.push({ tipo: "parcial", texto: parcial }); }
       }
     } else if (e.type === "assistant") {
-      // Subagente (Task) tem contexto próprio: só a conversa principal conta.
-      // Usage zerado (provedor que só o manda no fim do stream, como o DeepSeek) não é o contexto: fica o último com número.
+      // A subagent (Task) has its own context: only the main conversation counts.
+      // Zeroed usage (a provider that only sends it at the end of the stream, like DeepSeek) is not the context: the last one with a number stays.
       if (!e.parent_tool_use_id) {
         chamadas.add(typeof e.message?.id === "string" ? e.message.id : chamadas.size);
         if (e.message?.usage && typeof e.message.usage === "object" && contextoDoUso(e.message.usage) > 0) usoDaChamada = e.message.usage;
@@ -202,8 +202,8 @@ export function criarFluxo({ agora = Date.now, cwd = "", turnos = false, modeloD
         if (!modelos.has(chave)) modelos.set(chave, { id: `modelo-${modelos.size + 1}`, desde: marco });
       }
       for (const b of blocos) {
-        // O texto e o pensamento do subagente são para o agente principal (um relatório inteiro, às vezes): os comandos dele
-        // aparecem como passos, a fala não.
+        // The subagent's text and thinking are for the main agent (a whole report, sometimes): its commands
+        // show as steps, its speech does not.
         if (e.parent_tool_use_id && b?.type !== "tool_use") continue;
         if (b?.type === "thinking" && typeof b.thinking === "string" && b.thinking.trim()) saida.push({ tipo: "pensamento", texto: b.thinking.trim().slice(0, MAX_PENSAMENTO) });
         else if (b?.type === "text" && typeof b.text === "string") {
@@ -211,13 +211,13 @@ export function criarFluxo({ agora = Date.now, cwd = "", turnos = false, modeloD
           if (parcial) saida.push({ tipo: "parcial", texto: b.text.slice(0, MAX_TEXTO) });
         }
         else if (b?.type === "tool_use" && typeof b.id === "string") {
-          // Texto do mesmo turno antes de uma tool não é a resposta final: sai como "texto entre passos".
+          // Text of the same turn before a tool is not the final reply: it goes out as "text between steps".
           for (const t of pendentes.splice(0)) saida.push({ tipo: "texto", texto: t });
           const real = passoDeVerdade(b.name, b.input);
           const rotulo = EH_PERGUNTAR.test(String(real.nome ?? "")) && aQuem(real.input) ? `Perguntei ao ${aQuem(real.input)}` : rotuloDoClaude(real.nome);
-          // Sem frase própria, o nome da tool vai na frente do detalhe (como no agente, ops/agente/passos.mjs).
+          // Without its own sentence, the tool name goes before the detail (as in the agent, ops/agente/passos.mjs).
           const tool = String(real.nome ?? "").replace(/[^\w.:-]/g, "").slice(0, 60);
-          // WhatsApp pessoal: nem o pedido nem a conversa lida entram nos passos.
+          // Personal WhatsApp: neither the request nor the conversation read goes into the steps.
           const arg = DO_WHATSAPP.test(String(real.nome ?? "")) ? "" : EH_PERGUNTAR.test(String(real.nome ?? "")) ? texto(real.input?.pedido).slice(0, MAX_DETALHE) : detalheDe(real.nome, real.input, cwd, modeloDoAjudante);
           const detalhe = rotulo === "Trabalhando" ? [tool, arg].filter(Boolean).join(" · ") : arg;
           abertos.set(b.id, { rotulo, desde: agora(), nome: String(real.nome ?? ""), detalhe });
@@ -225,11 +225,11 @@ export function criarFluxo({ agora = Date.now, cwd = "", turnos = false, modeloD
         }
       }
       if (!e.parent_tool_use_id) { parcial = ""; parcialEm = -Infinity; }
-      // A chamada vai depois dos blocos dela: o evento se repete a cada bloco e o painel guarda o último (mesmo id).
+      // The call goes after its blocks: the event repeats on each block and the dashboard keeps the last one (same id).
       if (trace && !e.parent_tool_use_id) {
         const m = modelos.get(typeof e.message?.id === "string" ? e.message.id : `sem-id-${modelos.size - 1}`);
-        // Sem `saida`: o `output_tokens` dos eventos `assistant` é o do começo da chamada (1 a 25 nas sondas de
-        // teste/fluxo-entrada.jsonl, contra centenas no `result`), não o final. A saída do turno vem do `resumo`.
+        // Without `saida`: the `output_tokens` of `assistant` events is that of the start of the call (1 to 25 in the probes of
+        // teste/fluxo-entrada.jsonl, against hundreds in `result`), not the final one. The turn's output comes from `resumo`.
         if (m) { const { saida: _parcial, ...uso } = usoDe(e.message?.usage); saida.push({ tipo: "modelo", fase: "fim", id: m.id, desde: m.desde, ms: Math.max(0, agora() - m.desde), ...uso }); }
       }
     } else if (e.type === "user") {
@@ -242,7 +242,7 @@ export function criarFluxo({ agora = Date.now, cwd = "", turnos = false, modeloD
         const anotei = b.is_error !== true ? anoteiDaSaida(a.nome, conteudo) : null;
         const fim = agora();
         if (!e.parent_tool_use_id) { ferramentas++; if (b.is_error === true) erros++; marco = fim; }
-        // O agente chamado perguntou a outros: o caminho vai no detalhe, depois do pedido (como em ops/agente/passos.mjs).
+        // The called agent asked others: the path goes in the detail, after the request (as in ops/agente/passos.mjs).
         const trilha = EH_PERGUNTAR.test(a.nome) && b.is_error !== true ? trilhaDaSaida(conteudo) : "";
         saida.push({ tipo: "passo", fase: "fim", id: b.tool_use_id, tool: "", rotulo: a.rotulo, ...(trilha ? { detalhe: [a.detalhe, trilha].filter(Boolean).join(" · ") } : {}), desde: a.desde, ms: Math.max(0, fim - a.desde), ok: b.is_error !== true, saida: conteudo, ...(anotei ? { anotei } : {}) });
       }
@@ -266,20 +266,20 @@ export function criarFluxo({ agora = Date.now, cwd = "", turnos = false, modeloD
     }
     return saida;
   }
-  // `texto` é o do `result`; se o fluxo morreu antes dele, a última fala do Claude. `gasto`: os tokens do processo inteiro, somados
-  // de todos os modelos do `modelUsage` do último `result` (o Claude Code o acumula no processo); null sem ele.
+  // `texto` is that of `result`; if the stream died before it, Claude's last message. `gasto`: the whole process's tokens, summed
+  // across all models of the last `result`'s `modelUsage` (Claude Code accumulates it in the process); null without it.
   function resultado() {
     if (!final) return { texto: ultimoTexto, textos: [...textos], falas: [...falas], erro: null, sessao, custo: null, uso: null, gasto: null, completo: false, limite, janelas };
-    // Sem `result` (ex.: --resume de sessão que não existe), o motivo vem em `errors[]`; o subtype sozinho não diz nada.
+    // Without `result` (e.g. --resume of a session that does not exist), the reason comes in `errors[]`; the subtype alone says nothing.
     const primeiroErro = Array.isArray(final.errors) ? final.errors.find((e) => typeof e === "string" && e.trim()) : null;
     const erro = final.is_error === true ? String(final.result || primeiroErro || final.subtype || "o Claude Code terminou com erro").slice(0, 500) : null;
-    // Sem usage nas chamadas: o do `result` só vale com uma chamada (com mais, é a soma delas). Senão contexto null, e quem
-    // chamou procura no transcript (execucao.mjs).
+    // Without usage in the calls: the `result`'s only counts with one call (with more, it is their sum). Otherwise contexto null, and the
+    // caller looks in the transcript (execucao.mjs).
     const u = usoDaChamada ?? (chamadas.size <= 1 ? final.usage : null) ?? {};
     const n = naoNegativo;
     const { contexto, cache } = contextoECache(u);
-    // A janela é a que o próprio Claude Code informa por modelo (Opus 5.5 = 1M); sem ela, 1M, a dos modelos atuais. O medidor
-    // mostra onde a conversa compacta: min(janela, 400 mil), o mesmo ponto do CLAUDE_CODE_AUTO_COMPACT_WINDOW.
+    // The window is the one Claude Code itself reports per model (Opus 5.5 = 1M); without it, 1M, that of current models. The meter
+    // shows where the conversation compacts: min(window, 400 thousand), the same point as CLAUDE_CODE_AUTO_COMPACT_WINDOW.
     const janelasDeContexto = Object.values(final.modelUsage ?? {}).map((m) => n(m?.contextWindow)).filter((v) => v);
     const janela = janelaAteCompactar(janelasDeContexto.length ? Math.max(...janelasDeContexto) : 1_000_000);
     return {

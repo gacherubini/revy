@@ -1,7 +1,7 @@
-// Repos em ~/repos/<nome>: achar o que a mensagem cita e clonar na primeira vez.
-// Conversa comum: os repos das contas em `repos.donos` (vazio: qualquer `dono/nome` válido que o gh/git clone) e os de
-// `repos.soLeitura` (config/cliente.json). Card da esteira: qualquer repo (pastaDoRepo).
-// Repo só leitura nasce com push desligado (pushurl inválido).
+// Repos in ~/repos/<name>: find the one the message cites and clone it the first time.
+// Ordinary conversation: the repos of the accounts in `repos.donos` (empty: any valid `owner/name` that gh/git can clone) and those of
+// `repos.soLeitura` (config/cliente.json). Pipeline card: any repo (pastaDoRepo).
+// A read-only repo is born with push disabled (invalid pushurl).
 import { existsSync, readdirSync, rmSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { homedir } from "node:os";
@@ -11,13 +11,13 @@ import { REF_VALIDA } from "../rotinas/github.mjs";
 import { listaSoLeitura, nomeDaPasta, slugSoLeitura, urlEhDe } from "./so-leitura.mjs";
 
 export const PUSHURL_INVALIDA = "no-push://repo-somente-leitura";
-// Até 141: cabe a pasta de card do maior slug válido, <dono de 39>--<nome de 100> (pastaDoRepo).
+// Up to 141: the card folder of the largest valid slug fits, <owner of 39>--<name of 100> (pastaDoRepo).
 const NOME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,140}$/;
 const mesmoDono = (donos, dono) => (donos ?? []).some((d) => String(d).toLowerCase() === String(dono).toLowerCase());
 const escapar = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-// A conversa comum aceita o repo? Repo só leitura sempre; com `donos`, só os dessas contas; sem, qualquer slug válido.
-// `repoValido` recusa "../x", "a/b/c" e nome começando por "-".
+// Does the ordinary conversation accept the repo? A read-only repo always; with `donos`, only those accounts'; without, any valid slug.
+// `repoValido` refuses "../x", "a/b/c" and a name starting with "-".
 export function permitidoNaConversa(repo, { donos = [], soLeitura = [] } = {}) {
   const s = repoValido(repo);
   if (!s) return false;
@@ -30,11 +30,11 @@ export const listarLocais = (reposDir) => { try { return readdirSync(reposDir, {
 
 const semAcento = (s) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
-// `apelidos`: { nome: { repo, apelidos: [] } } (config/claude-repos.json). `local`: nomes das pastas já clonadas.
-// `soLeitura` e `donos`: os do cliente (repos). Devolve { nome, repo } (repo null = pasta que já existe) ou null para
-// "sem repo citado". `dono/nome` solto conta quando o dono está em `donos`; sem `donos`, só um endereço do GitHub
-// (github.com/dono/nome) ou um `dono/nome` logo depois de "repo", "repositório" ou "projeto": caminho de arquivo
-// (site/servidor.mjs) não vira repo.
+// `apelidos`: { name: { repo, apelidos: [] } } (config/claude-repos.json). `local`: names of the already cloned folders.
+// `soLeitura` and `donos`: the client's (repos). Returns { nome, repo } (repo null = folder that already exists) or null for
+// "no repo cited". A loose `owner/name` counts when the owner is in `donos`; without `donos`, only a GitHub address
+// (github.com/owner/name) or an `owner/name` right after "repo", "repositório" or "projeto": a file path
+// (site/servidor.mjs) does not become a repo.
 export function acharRepo(texto, { local = [], apelidos = {}, soLeitura = [], donos = [] } = {}) {
   const t = String(texto ?? "");
   for (const s of listaSoLeitura(soLeitura)) {
@@ -42,7 +42,7 @@ export function acharRepo(texto, { local = [], apelidos = {}, soLeitura = [], do
   }
   const explicito = explicitoNoTexto(t, donos);
   if (explicito) {
-    try { return { nome: pastaDoRepo(explicito, { donos, soLeitura }), repo: explicito }; } catch { /* não vira pasta: segue */ }
+    try { return { nome: pastaDoRepo(explicito, { donos, soLeitura }), repo: explicito }; } catch { /* does not become a folder: go on */ }
   }
   const baixo = semAcento(t);
   const candidatos = new Set();
@@ -73,11 +73,11 @@ function explicitoNoTexto(t, donos) {
   return m ? limpo(m[1], m[2]) : null;
 }
 
-// Pasta do repo em ~/repos. Dono em `donos` fica com o nome, como na conversa comum; os outros ganham
-// `<dono minúsculo>--<nome>`, para `acme/app` e `<dono>/app` nunca dividirem a pasta. Repo só leitura (`soLeitura`) fica
-// na pasta com o nome dele (as travas por nome valem ali), e nenhum outro repo ganha essa pasta. Nome que não vira pasta
-// sozinho (`.github`) também ganha o dono.
-// Colisão que sobrar (`<dono>/acme--app`) para no garantirClone: a pasta que existe tem que ter o mesmo origin.
+// Repo folder in ~/repos. An owner in `donos` keeps the name, as in the ordinary conversation; the others get
+// `<lowercase owner>--<name>`, so `acme/app` and `<owner>/app` never share the folder. A read-only repo (`soLeitura`) stays
+// in the folder with its name (the name-based locks apply there), and no other repo gets that folder. A name that does not make a folder
+// by itself (`.github`) also gets the owner.
+// A remaining collision (`<owner>/acme--app`) stops at garantirClone: the existing folder must have the same origin.
 export function pastaDoRepo(slug, { donos = [], soLeitura = [] } = {}) {
   const s = repoValido(slug);
   if (!s) throw new Error("repo inválido");
@@ -90,16 +90,16 @@ export function pastaDoRepo(slug, { donos = [], soLeitura = [] } = {}) {
   return pasta;
 }
 
-// origin de um clone do GitHub: só https, ssh e scp-like do próprio github.com (o slugDoRemote sozinho acha
-// "github.com/dono/nome" no meio de qualquer URL).
+// origin of a GitHub clone: only https, ssh and scp-like of github.com itself (slugDoRemote alone finds
+// "github.com/owner/name" in the middle of any URL).
 const ORIGIN_GITHUB = /^(?:https:\/\/github\.com\/|ssh:\/\/git@github\.com\/|git@github\.com:)[^/\s]+\/[^/\s]+$/i;
 
 const TEMPO_DO_CLONE = 20 * 60_000;
 const clonando = new Map();
-// Garante a pasta clonada. `executar(cmd, args)` e `existe(caminho)` são injetáveis.
-// `card`: o repo do card da esteira. Vale qualquer slug que passe em `repoValido`; a pasta que já existe tem que ter o
-// origin no mesmo repo, senão o card trabalharia no clone de outro.
-// `donos` e `soLeitura`: os do cliente (repos); decidem o que a conversa comum clona e que clone nasce sem push.
+// Makes sure the folder is cloned. `executar(cmd, args)` and `existe(path)` are injectable.
+// `card`: the pipeline card's repo. Any slug that passes `repoValido` counts; an existing folder must have its
+// origin on the same repo, otherwise the card would work in another's clone.
+// `donos` and `soLeitura`: the client's (repos); they decide what the ordinary conversation clones and which clone is born without push.
 export async function garantirClone({ nome, repo, reposDir, executar, existe = existsSync, repoTravado = false, card = false, donos = [], soLeitura = [] }) {
   if (typeof nome !== "string" || !NOME.test(nome) || nome === "..") throw new Error("nome de repo inválido");
   const pasta = join(reposDir, nome).replace(/\\/g, "/");
@@ -107,18 +107,18 @@ export async function garantirClone({ nome, repo, reposDir, executar, existe = e
   const slug = card ? repoValido(repo) : repo;
   if (card && !slug) throw new Error("repo inválido");
   const emCurso = clonando.get(pasta);
-  if (emCurso) await emCurso.catch(() => {}); // outro card clona a mesma pasta: ela existe, mas está pela metade
+  if (emCurso) await emCurso.catch(() => {}); // another card is cloning the same folder: it exists, but is half done
   if (!existe(pasta)) {
     if (!card && !permitidoNaConversa(repo, { donos, soLeitura })) throw new Error("repo não permitido: fora das contas aceitas (repos.donos em config/cliente.json)");
-    // Sem o GITHUB_TOKEN do .env (ganharia do login do gh e não alcança uma org de terceiros): ambiente por allowlist.
-    // Clone inteiro, mesmo no repo grande: no parcial (--filter), ler um arquivo antigo buscaria no GitHub, e o `claude` e o git local do
-    // servidor rodam sem credencial. O LFS vem depois, na worktree (repo-qualquer.mjs).
+    // Without the .env GITHUB_TOKEN (it would beat the gh login and does not reach a third-party org): allowlisted environment.
+    // Full clone, even for a big repo: with a partial one (--filter), reading an old file would fetch from GitHub, and `claude` and the server's
+    // local git run without a credential. LFS comes later, in the worktree (repo-qualquer.mjs).
     const clone = executar("gh", ["repo", "clone", slug, pasta], { ambiente: ambienteGit({ GIT_TERMINAL_PROMPT: "0", GIT_LFS_SKIP_SMUDGE: "1" }), tempo: TEMPO_DO_CLONE });
     clonando.set(pasta, clone);
     try {
       const r = await clone;
       if (r.status !== 0) {
-        // O que ficou de um clone cortado não pode passar por clone bom na próxima vez.
+        // What was left of a cut-off clone cannot pass for a good clone next time.
         rmSync(pasta, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
         throw new Error(`não consegui clonar ${slug}${r.timeout ? ": passou de 20 minutos" : ""}`);
       }
@@ -136,14 +136,14 @@ export async function garantirClone({ nome, repo, reposDir, executar, existe = e
   return pasta;
 }
 
-// O repo só leitura anda sem o dono: a cada mensagem o servidor busca (fetch) no clone antes de o Claude ler; a worktree
-// da conversa avança sozinha depois (ciclo.mjs). O clone em si nunca muda de commit nem recebe commit.
-// Roda a cada mensagem num clone de terceiro, então nada nele pode executar código:
-//  - ambiente por allowlist (sem .env, sem GITHUB_TOKEN: o `gh` usa o login guardado) e sem config de sistema;
-//  - `-c` que desligam hooks, fsmonitor, symlinks, submódulos e todo protocolo que não seja https;
-//  - a config local tem que ser só a de um clone comum (filtro, sshCommand, include, insteadOf: recusa) e o remoto
-//    tem que ser https://github.com/<slug> (o slug da lista do cliente).
-// Falhou (rede, branch divergente, config estranha): a conversa segue com o que está no disco e o motivo volta para o aviso.
+// The read-only repo moves without the owner: on every message the server fetches into the clone before Claude reads; the conversation
+// worktree advances by itself afterwards (ciclo.mjs). The clone itself never changes commit or receives a commit.
+// It runs on every message in a third party's clone, so nothing in it may execute code:
+//  - allowlisted environment (no .env, no GITHUB_TOKEN: `gh` uses the saved login) and no system config;
+//  - `-c` that turn off hooks, fsmonitor, symlinks, submodules and every protocol other than https;
+//  - the local config must be only that of an ordinary clone (filter, sshCommand, include, insteadOf: refuse) and the remote
+//    must be https://github.com/<slug> (the slug from the client list).
+// It failed (network, diverged branch, strange config): the conversation goes on with what is on disk and the reason comes back for the notice.
 const CONFIG_LOCAL_OK = [
   /^core\.(?:repositoryformatversion|filemode|bare|logallrefupdates|ignorecase|precomposeunicode|symlinks)$/,
   /^remote\.origin\.(?:url|fetch|pushurl)$/,
@@ -172,7 +172,7 @@ async function puxarSoLeitura({ pasta, slug, executar }) {
     if (estranha) return { ok: false, motivo: `config do clone tem ${estranha[0]}, que o servidor não aceita` };
     const urls = pares.filter(([k]) => k === "remote.origin.url").map(([, v]) => v);
     if (urls.length !== 1 || !urlEhDe(urls[0], slug)) return { ok: false, motivo: `o remoto do clone não é https://github.com/${repoValido(slug) ?? "<repo só leitura>"}` };
-    // Só busca: cada conversa tem worktree própria e avança sozinha (ciclo.mjs, avancar). O clone nunca muda de commit.
+    // Fetch only: each conversation has its own worktree and advances by itself (ciclo.mjs, avancar). The clone never changes commit.
     const r = await git(["fetch", "--prune", "origin"], 60_000);
     if (r.status === 0) return { ok: true };
     return { ok: false, motivo: linha(r.stderr || (r.timeout ? "o fetch passou de 60 s" : "git fetch falhou")) };
@@ -181,13 +181,13 @@ async function puxarSoLeitura({ pasta, slug, executar }) {
   }
 }
 
-// Worktree destacada na base do repo, para a rotina por evento ler (a PR em si vem por `gh pr diff`).
-// `base` vem de evento de terceiro: passa por REF_VALIDA e vai ao git só como argumento (sem shell), com `origin/` na frente.
-// symlinks desligado: arquivo que é symlink vira arquivo de texto com o caminho.
+// Detached worktree at the repo base, for the event routine to read (the PR itself comes through `gh pr diff`).
+// `base` comes from a third party's event: it passes REF_VALIDA and goes to git only as an argument (no shell), with `origin/` in front.
+// symlinks off: a file that is a symlink becomes a text file with the path.
 export { REF_VALIDA };
 const SEM_SYMLINK = ["-c", "core.symlinks=false"];
-// A base de uma rotina é filha direta de <repos>/.worktrees/rotinas. `ehBaseDeRotina` é a mesma regra vista de quem só tem
-// a pasta dos repos (rodarRotina confere o cwd do claude da rotina com ela).
+// A routine's base is a direct child of <repos>/.worktrees/rotinas. `ehBaseDeRotina` is the same rule seen by whoever only has
+// the repos folder (rodarRotina checks the routine claude's cwd with it).
 export const ehBaseDeRotina = (reposDir, destino) => {
   const raiz = resolve(String(reposDir ?? ""), ".worktrees", "rotinas");
   const d = resolve(String(destino ?? ""));
@@ -195,7 +195,7 @@ export const ehBaseDeRotina = (reposDir, destino) => {
 };
 const dentroDeBases = (pasta, destino) => ehBaseDeRotina(dirname(resolve(pasta)), destino);
 
-// `repoTravado` com `slug`: o repo só leitura é buscado pelo caminho conferido (atualizarSoLeitura).
+// `repoTravado` with `slug`: the read-only repo is fetched through the checked path (atualizarSoLeitura).
 export async function prepararBase({ pasta, base, destino, repoTravado = false, slug = null, executar }) {
   if (typeof base !== "string" || !REF_VALIDA.test(base)) throw new Error("branch base inválido");
   if (typeof pasta !== "string" || !pasta) throw new Error("pasta do repo inválida");
@@ -212,7 +212,7 @@ export async function prepararBase({ pasta, base, destino, repoTravado = false, 
   return destino;
 }
 
-// Nunca lança. Só mexe em <repos>/.worktrees/rotinas/<id>.
+// Never throws. Only touches <repos>/.worktrees/rotinas/<id>.
 export async function removerBase({ pasta, destino, executar }) {
   try {
     if (!dentroDeBases(pasta, destino)) return;
@@ -221,5 +221,5 @@ export async function removerBase({ pasta, destino, executar }) {
       rmSync(resolve(destino), { recursive: true, force: true });
       await executar("git", ["-C", pasta, ...TRAVAS_GIT, "worktree", "prune"], { ambiente: ambienteGit(), tempo: 30_000 });
     }
-  } catch { /* nunca lança */ }
+  } catch { /* never throws */ }
 }

@@ -1,6 +1,6 @@
-// MCP da pesquisa na internet para o Claude Code do chat do painel (vai em --mcp-config): web_search e web_fetch do mesmo provedor
-// grátis do gateway, para todo agente e todo modelo (ops/conexoes/pesquisa-web.mjs). A etapa do card, a rodada da prospecção e a
-// rotina de review não o levam. O env é montado do zero: BRAIN_RAIZ só diz onde está o .env cujos valores nunca saem numa consulta.
+// Web search MCP for the dashboard chat's Claude Code (goes in --mcp-config): web_search and web_fetch of the same free
+// provider as the gateway, for every agent and every model (ops/conexoes/pesquisa-web.mjs). The card stage, the prospecting run and the
+// review routine do not carry it. The env is built from scratch: BRAIN_RAIZ only says where the .env is whose values never go out in a query.
 import { join } from "node:path";
 import { raizDoMotor } from "../comum/raizes.mjs";
 

@@ -1,6 +1,6 @@
-// Trabalhar numa PR que já existe (spec de 30 nov 2026): o dono cita "PR #123" (ou o link) na conversa liberada e o
-// servidor passa a empurrar na branch dela. Só PR aberta, dele, do próprio repo (não de fork) e com head não protegida.
-// Conferida ao fixar e de novo antes de cada push.
+// Working on an existing PR (spec of 30 Nov 2026): the owner cites "PR #123" (or the link) in the released conversation and the
+// server starts pushing to its branch. Only an open PR, theirs, of the repo itself (not a fork) and with an unprotected head.
+// Checked when fixed and again before each push.
 const PROTEGIDAS = ["main", "master", "develop", "trunk"];
 const escapar = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 

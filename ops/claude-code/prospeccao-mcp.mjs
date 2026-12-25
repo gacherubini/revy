@@ -1,6 +1,6 @@
-// MCP da prospecção para o Claude Code do painel (vai em --mcp-config): o mesmo brain-mcp do gateway, só com as quatro
-// tools prospeccao_* (BRAIN_MCP_SO) e com Claude como modelo padrão do disparo. O env é montado do zero: nada do .env do brain
-// passa além do que o cliente da prospecção lê (ops/conexoes/prospeccao.mjs). PATH e HOME o Claude Code já dá ao processo MCP.
+// Prospecting MCP for the dashboard's Claude Code (goes in --mcp-config): the same brain-mcp as the gateway, only with the four
+// prospeccao_* tools (BRAIN_MCP_SO) and with Claude as the default sending model. The env is built from scratch: nothing from the brain .env
+// passes beyond what the prospecting client reads (ops/conexoes/prospeccao.mjs). PATH and HOME Claude Code already gives the MCP process.
 import { join } from "node:path";
 import { raizDoMotor } from "../comum/raizes.mjs";
 

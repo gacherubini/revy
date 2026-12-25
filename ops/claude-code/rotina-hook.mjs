@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// Hook PreToolUse do `claude` de uma rotina por evento. A decisão mora em rotina-decisao.mjs; aqui só a casca, que roda
-// sempre (sem guarda por caminho: um link para o script não pode fazer o hook sair com 0 sem ler nada).
-// Uso: node rotina-hook.mjs --raiz <dir> --entrada <pessoa> --sessao <uuid> --cron <id> --cwd <dir> [--cabeca <dir>] [--repo <slug> --pr <n>]
-// No PostToolUseFailure, só acerta o registro de uso: o comando que passou deu erro.
-// Fail-closed: negar é sair com 2 e o motivo no stderr.
+// PreToolUse hook of the `claude` of an event routine. The decision lives in rotina-decisao.mjs; here only the shell, which always
+// runs (no guard by path: a link to the script cannot make the hook exit 0 without reading anything).
+// Usage: node rotina-hook.mjs --raiz <dir> --entrada <person> --sessao <uuid> --cron <id> --cwd <dir> [--cabeca <dir>] [--repo <slug> --pr <n>]
+// On PostToolUseFailure, only fixes the usage log: the command that passed errored.
+// Fail-closed: denying is exiting with 2 and the reason on stderr.
 import { ESPERA_MS, esperarAprovacao } from "./aprovacao-espera.mjs";
 import { leitorDoTrabalho } from "../aprovacao/arquivo-do-trabalho.mjs";
 import { alvoDe, decidirComando, lerArgumentos, pastaValida } from "./rotina-decisao.mjs";
@@ -12,7 +12,7 @@ function principal() {
   const negar = (motivo) => { process.stderr.write(`${motivo}\n`); process.exit(2); };
   process.on("uncaughtException", (e) => negar(`rotina: erro inesperado (${e?.message ?? e}).`));
   process.on("unhandledRejection", (e) => negar(`rotina: erro inesperado (${e?.message ?? e}).`));
-  // Limite duro dentro do processo: se o banco ou o disco travar, nega aqui, antes de o Claude Code matar o hook.
+  // Hard limit inside the process: if the database or disk hangs, deny here, before Claude Code kills the hook.
   setTimeout(() => negar("rotina: sem resposta a tempo. Não fiz."), ESPERA_MS + 60_000);
 
   let bruto = "";
@@ -31,7 +31,7 @@ function principal() {
       if (!pastaValida(raiz) || !pastaValida(cwd) || (cabeca !== undefined && !pastaValida(cabeca))) return negar("rotina: --raiz, --cwd ou --cabeca inválido.");
       const { alvo, erro: erroAlvo } = alvoDe(a);
       if (erroAlvo) return negar(`rotina: ${erroAlvo}`);
-      if (tool !== "Bash") return process.exit(0); // nem é shell: as permissões da sessão cuidam
+      if (tool !== "Bash") return process.exit(0); // not even a shell: the session permissions handle it
       const comando = e.tool_input?.command;
       if (typeof comando !== "string" || !comando.trim()) return negar("rotina: comando ilegível.");
 
@@ -41,10 +41,10 @@ function principal() {
       ]);
       if (e.hook_event_name === "PostToolUseFailure") { await usoFalhou(raiz, e.tool_use_id); return process.exit(0); }
       const pastas = [cwd, ...(cabeca ? [cabeca] : [])];
-      // O registro só abre se precisar pedir: negação e leitura da própria pasta não tocam no banco.
+      // The registry only opens if there is a need to ask: a denial and reading its own folder do not touch the database.
       const banco = bancoPreguicoso({ raiz });
-      // `cwd` do JSON: a pasta em que o Claude Code diz que o terminal está agora, de onde sai o caminho relativo. Fora das do trabalho
-      // (`deFora`), o agente ligado pergunta tudo.
+      // `cwd` of the JSON: the folder Claude Code says the terminal is in now, which relative paths come from. Outside the work ones
+      // (`deFora`), the turned-on agent asks about everything.
       const dentro = e.cwd === undefined || (pastaValida(e.cwd) && leitorDoTrabalho({ pastas, cwd, raiz })(e.cwd));
       const doAgente = autonomiaDe({ raiz, banco: naTabela(banco), trabalho: { pastas, cwd: dentro ? e.cwd ?? cwd : cwd, deFora: !dentro } });
       const autonomia = turnoSoLe(raiz, entrada, sessao) ? doAgente.soLendo() : doAgente;

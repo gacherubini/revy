@@ -1,12 +1,12 @@
-// Roda um comando e devolve { status, stdout, stderr }. Não lança por status diferente de 0 (só por não conseguir iniciar).
-// Os módulos recebem este `executar` por parâmetro: os testes trocam por um falso ou usam git de verdade em pasta temporária.
+// Runs a command and returns { status, stdout, stderr }. Does not throw for a non-zero status (only for failing to start).
+// Modules receive this `executar` as a parameter: tests swap in a fake or use real git in a temporary folder.
 import { spawn } from "node:child_process";
 import { lideraGrupo, matarArvore } from "../comum/arvore.mjs";
 
-// `ambiente` substitui o process.env por inteiro (allowlist); `env` só soma por cima dele.
-// O stdout guarda os primeiros 4 MB e volta com `cortado: true` se passou disso. Com `fim`, guarda só os últimos `fim`
-// caracteres (um log longo, de que só o fim serve). `sinal` (o Parar do dono): o filho nasce líder do próprio grupo e o abort mata a
-// árvore inteira (o `node --test` abre um processo por arquivo); volta com `abortado: true`.
+// `ambiente` replaces process.env entirely (allowlist); `env` only adds on top of it.
+// stdout keeps the first 4 MB and comes back with `cortado: true` if it went past that. With `fim`, keeps only the last `fim`
+// characters (a long log, of which only the end is useful). `sinal` (the owner's Stop): the child is born leader of its own group and abort kills the
+// whole tree (`node --test` opens a process per file); comes back with `abortado: true`.
 export function executar(cmd, args, { cwd, env, ambiente, tempo = 120_000, entrada, fim, sinal } = {}) {
   return new Promise((ok, falha) => {
     let filho, stdout = "", stderr = "", venceu = false, cortado = false, abortado = false;

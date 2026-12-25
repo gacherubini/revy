@@ -1,7 +1,7 @@
-// Mensagem de commit das conversas do Claude Code. O Claude termina a resposta com "Commit: <resumo em inglês>"; o servidor
-// tira essa linha do que vai ao Chat e usa o resumo como mensagem. Nada de marca de IA: Claude, assistente, Co-Authored-By,
-// "Generated with", painel (spec de 30 nov 2026). A palavra agente/agent sozinha é assunto legítimo ("Add the sales agent");
-// só cai quando assina o commit: "agent:" ou "[agent]" no começo, "made by agent", "AI agent", ou o título é só "Agent update".
+// Commit message of Claude Code conversations. Claude ends the reply with "Commit: <summary in English>"; the server
+// takes that line out of what goes to the Chat and uses the summary as the message. No AI mark: Claude, assistant, Co-Authored-By,
+// "Generated with", dashboard (spec of 30 Nov 2026). The word agente/agent alone is a legitimate subject ("Add the sales agent");
+// it only falls when it signs the commit: "agent:" or "[agent]" at the start, "made by agent", "AI agent", or the title is just "Agent update".
 const GENERICA = "Update files";
 const PROIBIDO = /claude(?!\.md)|\bpainel\b|\bpanel\b|assistant|co-authored|\bgenerated\s+(?:with|by)\b|\bgerad[oa]\s+(?:com|por|pel[oa])\b/i;
 const AGENTE = String.raw`(?:ai\s+|ia\s+)?agent[e]?(?:\s+(?:de\s+)?ia)?`;
@@ -19,8 +19,8 @@ export function separarResumo(texto) {
   return { resposta: linhas.slice(0, -1).join("\n").replace(/\s+$/, ""), resumo: m[1] };
 }
 
-// O Claude pode dar o "Commit:" numa fala do meio do turno e fechar com outro aviso. O resumo é o da última linha Commit:
-// achada de trás para frente; a resposta é a última fala, sem a linha Commit: dela.
+// Claude may give the "Commit:" in a mid-turn message and close with another notice. The summary is that of the last Commit: line
+// found from back to front; the reply is the last message, without its Commit: line.
 export function resumoDoTurno(textos) {
   const falas = (Array.isArray(textos) ? textos : []).filter((t) => typeof t === "string" && t.trim());
   if (!falas.length) return { resposta: "", resumo: "" };
@@ -34,8 +34,8 @@ export function resumoDoTurno(textos) {
 
 const SOLTAS = /\s+(?:the|a|an|of|in|to|for|from|on|with)$/i;
 
-// Resumo com palavra proibida não é aproveitado (tirar a palavra deixa frase sem sentido): vai para a reserva (título do card)
-// e, sem ela, para a genérica. Resumo limpo é cortado em palavra inteira a 72 caracteres, sem palavra solta no fim.
+// A summary with a forbidden word is not used (removing the word leaves a meaningless sentence): goes to the fallback (card title)
+// and, without it, to the generic one. A clean summary is cut at a whole word at 72 characters, with no dangling word at the end.
 function limpar(texto) {
   const todo = String(texto ?? "");
   let r = todo.split(/\r?\n/)[0].trim();
