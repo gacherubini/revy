@@ -135,7 +135,7 @@ test("it has no terminal in the approvals screen", async (t) => {
 test("its chat never falls on the common agent's path, and the screen only shows it when on", (t) => {
   for (const modulos of [{ openSource: true }, {}]) {
     const raiz = workspace(t, { modulos, agentes: { porteiro: { ...CARD, openSource: BLOCK } } });
-    if (modulos.openSource) assert.deepEqual(motorDoAgente(raiz, "dona", "porteiro"), { agente: "porteiro", entrada: "dona--porteiro", soClaudeCode: true, tipo: "open-source", conta: BLOCK.account });
+    if (modulos.openSource) assert.deepEqual(motorDoAgente(raiz, "dona", "porteiro"), { agente: "porteiro", entrada: "dona--porteiro", soClaudeCode: true, tipo: "open-source", conta: BLOCK.account, modelo: "claude-code:sonnet", esforco: "medium" });
     else assert.throws(() => motorDoAgente(raiz, "dona", "porteiro"), { status: 404 });
     assert.deepEqual(entradaDoPainel(raiz, "dona--porteiro"), { pessoa: "dona", agente: "porteiro", tipo: "open-source" });
     if (modulos.openSource) assert.equal(estadoAgentes(raiz, "dona", "porteiro").agentes[0].tipo, "open-source");

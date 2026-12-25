@@ -1986,13 +1986,14 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
           const quem = dono(), pedidoEm = agora(), conversaDoTurno = typeof dados.conversa === 'string' ? dados.conversa.toLowerCase() : null;
           // Com `agente`: a entrada vem do registro; o modelo e o esforço são os da conversa, como na Revy.
           const motor = await motorDaConversa(dados,quem);
+          // The open source agent runs with the model, the effort and the account of its card, whatever the page sent.
+          if (motor?.conta) Object.assign(dados,{modelo:motor.modelo,esforco:motor.esforco});
           // Claude Code com DeepSeek (OpenCode Go): só com a chave no ambiente; não usa conta, então não grava nem devolve conta.
           const modeloCC = dados.modelo === undefined || dados.modelo === null ? CLAUDE_CODE.ref : dados.modelo;
           if (!ehClaudeCode(modeloCC) || (ehClaudeCodeOpencode(modeloCC) && !temClaudeCodeDeepseek(env ?? process.env))) throw erro(400,'Modelo indisponível para o Claude.');
           const comConta = contasClaudeLigado() && versaoDoClaude(modeloCC) !== null;
           // Desligado, a conta é sempre a pessoal (o ~/.claude de hoje), venha o que vier do navegador. Ligado, a mesma regra
           // do navegador: a escolhida e, sem ela (aba aberta antes de ligar), a padrão do registro; conta que sumiu cai com aviso.
-          // The open source agent runs on the account of its card.
           const { conta, aviso: avisoConta } = motor?.conta ? { conta: motor.conta, aviso: null } : contasClaudeLigado()
             ? contaEfetiva({ registro: lerContas(raiz), escolhida: typeof dados.conta === 'string' ? dados.conta : null })
             : { conta: 'pessoal', aviso: null };

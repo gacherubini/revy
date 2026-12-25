@@ -257,6 +257,7 @@ test('Chat: it takes a message, with nothing to choose or attach', with_, async 
   const sent = page.waitForRequest((r) => new URL(r.url()).pathname === '/api/claude-code/mensagem', { timeout: 6000 }); sent.catch(() => {});
   await page.locator('#pedido').fill('o que chegou hoje?'); await page.locator('#enviar').click();
   assert.equal((await sent).postDataJSON().agente, 'github');
+  const answer = await (await sent).response(); assert.ok(!/Modelo indispon/.test(await answer.text()), 'the model of its card, whatever the page has');
   assert.equal(await page.locator('#modelo-escolha, .cv-mais, #agente-motivo').filter({ visible: true }).count(), 0);
   await shot(page, 'chat-1440-dark-pt');
   await page.locator('#gv-abrir, [aria-controls=gaveta]').first().click();
