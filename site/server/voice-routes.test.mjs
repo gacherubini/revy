@@ -20,8 +20,10 @@ const GOOGLE = 'wss://generativelanguage.googleapis.com';
 const SESSAO = { voiceSessionId: 'vs-1', provider: 'google', transport: 'provider-websocket', protocol: 'google-live-bidi', clientSecret: 'token-de-uso-unico', websocketUrl: `${GOOGLE}/ws/falso`, audio: {}, initialMessage: { setup: {} }, model: 'modelo-falso' };
 const ROTAS = ['iniciar', 'contexto', 'ferramenta', 'fala', 'encerrar'].map((r) => `/api/agente/voz/${r}`);
 const ESTATICOS = ['/voice-screen.js', '/voice.css', '/voice.mjs', '/voice-worklet.js'];
+// Addresses from before the English names, still asked for by a tab left open.
+const ANTIGOS = ['/voz-tela.js', '/voz-worklet.js', '/voz-perfil.js'];
 // Other spellings of same file (percent and case): off must 404 on all.
-const GRAFIAS = ['/%76oz.mjs', '/%76oz-worklet.js', '/Voz.mjs'];
+const GRAFIAS = ['/%76oice.mjs', '/%76oice-worklet.js', '/Voice.mjs'];
 
 function gatewayFalso(respostas = {}) {
   const pedidos = [], ouvintes = new Set(), aoFechar = new Set();
@@ -92,14 +94,14 @@ test('voice off: five routes, voz key, CSP and voz* files stay as today', async 
   assert.equal(csp, (await ana.get('/')).headers.get('content-security-policy'));
   assert.ok(!csp.includes('googleapis'));
   const ausente = await cru(await ana.get('/nao-existe.js'));
-  for (const arq of [...ESTATICOS, ...GRAFIAS]) assert.deepEqual(await cru(await ana.get(arq)), ausente, arq);
+  for (const arq of [...ESTATICOS, ...ANTIGOS, ...GRAFIAS]) assert.deepEqual(await cru(await ana.get(arq)), ausente, arq);
   assert.deepEqual(voz.chamadas, []);
 });
 
 test('voice on: voz* files served with right type, session only', async (t) => {
   const { url, entrar } = await subir(t, { voz: vozQueConta() });
   const ana = await entrar('ana', 'senha-da-ana-123');
-  for (const arq of ESTATICOS) {
+  for (const arq of [...ESTATICOS, ...ANTIGOS]) {
     const sem = await fetch(url + arq, { redirect: 'manual' });
     assert.notEqual(sem.status, 200, `${arq} sem sessão`);
     const r = await ana.get(arq);

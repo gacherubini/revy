@@ -97,7 +97,7 @@ test('foreign Host does not pass (DNS rebinding), not with cookie; absolute URL 
 test('entry page: CSP allowing no outside script, no frame, nothing of ticket in HTML', async (t) => {
   const { porta } = await montar(t), r = await pedir(porta, '/__revy/entrar'); assert.equal(r.status, 200);
   assert.match(r.headers['content-security-policy'], /default-src 'none'; script-src 'self'.*frame-ancestors 'none'/); assert.equal(r.headers['cache-control'], 'no-store'); assert.equal(r.headers['referrer-policy'], 'no-referrer');
-  assert.doesNotMatch(r.texto, /<script(?! type="module" src)/); const js = await pedir(porta, '/__revy/signin.js'); assert.match(js.headers['content-type'], /javascript/); assert.match(js.texto, /replaceState/);
+  assert.doesNotMatch(r.texto, /<script(?! type="module" src)/); const js = await pedir(porta, '/__revy/entrar.js'); assert.match(js.headers['content-type'], /javascript/); assert.match(js.texto, /replaceState/);
   assert.equal((await pedir(porta, '/__revy/outra')).status, 404); assert.equal((await pedir(porta, '/__revy/entrar', { method: 'DELETE' })).status, 405);
   const en = await montar(t, { idioma: () => 'en' }); assert.match((await pedir(en.porta, '/')).texto, /Open it from Revy Agents/);
 });

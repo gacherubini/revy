@@ -1,6 +1,6 @@
 // The card level: how much checking it goes through. Grill chooses, the owner changes it on screen and the server only raises it, when the card
 // touches a sensitive file. Pure functions; criarEsteira (pipeline.mjs) writes.
-import { prefixosNovos } from "./old-folders.mjs";
+import { prefixosNovos } from "./old-names.mjs";
 
 export const NIVEIS = Object.freeze(["rapida", "normal", "cuidadosa"]);
 

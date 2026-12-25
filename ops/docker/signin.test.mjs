@@ -14,7 +14,7 @@ function cena(t) {
 
 test("only root asks: agent, running as revy, cannot, not even with fake terminal", async (t) => {
   const { pasta, pedir, linhas } = cena(t);
-  for (const args of [[], ["--codigo"]]) await assert.rejects(pedir(args, { uid: 1000, env: { REVY_DOMINIO: "x.com" } }), /docker compose exec -u root revy revy signin/);
+  for (const args of [[], ["--codigo"]]) await assert.rejects(pedir(args, { uid: 1000, env: { REVY_DOMINIO: "x.com" } }), /docker compose exec -u root revy revy entrar/);
   assert.deepEqual([linhas, readdirSync(pasta)], [[], []]);
 });
 

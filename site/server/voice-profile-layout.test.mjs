@@ -69,7 +69,7 @@ test('resumoDaVoz: name, mode and voice one line; nameless says Sem nome', () =>
 test('off: /ajustes is same HTML, without Voice line or asking voice-profile.js', sem, async (t) => {
   const desligado = await abrir(t, { modulos: {} });
   assert.equal(await desligado.p.locator('#voz-bloco').count(), 0);
-  assert.ok(!desligado.pedidos.some((x) => x.includes('voz-perfil')));
+  assert.ok(!desligado.pedidos.some((x) => /voz-perfil|voice-profile/.test(x)));
   const ligado = await subir(t);
   const pegar = async (srv, cookie) => (await fetch(srv.url + '/ajustes', { headers: { cookie } })).text();
   const e = await fetch(ligado.url + '/entrar', { method: 'POST', redirect: 'manual', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ usuario: 'ana', senha: 'senha-da-ana-123' }) });

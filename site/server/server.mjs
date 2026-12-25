@@ -276,6 +276,11 @@ const ENDERECOS_ANTIGOS = {
   '/tema.js': '/theme.js', '/entrar.css': '/signin.css', '/entrar.js': '/signin.js', '/fundo.svg': '/background.svg',
   '/fila-modelo.mjs': '/model-queue.mjs', '/google-no-app.mjs': '/google-in-app.mjs',
   '/icone-192.png': '/icon-192.png', '/icone-512.png': '/icon-512.png', '/icone-apple.png': '/icon-apple.png', '/icone-mascara.png': '/icon-maskable.png',
+  // What the open page only loads on demand.
+  '/claude-contas.js': '/claude-accounts.js', '/ajustes-skills.mjs': '/settings-skills.mjs', '/agente-sozinho.mjs': '/agent-autonomy.mjs',
+  '/tarefa-popup.mjs': '/task-popup.mjs', '/tarefa-acoes.mjs': '/task-actions.mjs', '/pegar-rapido.mjs': '/quick-fetch.mjs', '/fila.js': '/queue.js',
+  '/voz-perfil.js': '/voice-profile.js', '/voz-tela.js': '/voice-screen.js', '/voz-worklet.js': '/voice-worklet.js',
+  '/personagens/team-all-caught-up.webp': '/characters/team-all-caught-up.webp',
 };
 // Base64 takes 4/3 of the audio, plus the JSON frame.
 const LIMITE_CORPO_AUDIO = Math.ceil(MAX_AUDIO_BYTES * 4 / 3) + 1024;
@@ -581,7 +586,7 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
   const pessoasLigado = () => moduloLigado('pessoas', raiz);
   // The screen shows each person by name; without a readable registry, the id.
   const nomeOuId = (id) => { try { return nomeDe(raiz, id); } catch { return id; } };
-  // Voice: read on each request, like the people one. Off, the voz* routes and files do not exist (the usual 404).
+  // Voice: read on each request, like the people one. Off, the voz routes and voice* files do not exist (the usual 404).
   const vozLigada = () => moduloLigado('voz', raiz);
   // terminal: false in config/cliente.json: no Claude Code in Chat (shell on the dashboard host), unless the desktop
   // app asks for it without shell (claudeSemTerminal; claudeNoChat). The name stayed: it is the Claude Code in Chat gate.
@@ -2240,8 +2245,8 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
         const arquivo = caminho === '/quadro' && chatLigado(raiz, new URLSearchParams(consulta).get('agente') ?? '') ? QUADRO_POR_AGENTE : PAGINAS[caminho];
         return terminar(200, VERSAO.marcar(await pagina(arquivo, caminho, donoDaSessao(sessaoAtual), donoDaSessao(sessaoAtual) && filaMultipessoa(raiz), donoDaSessao(sessaoAtual) && rotinasLigado(raiz), ocultar, idioma(), raiz, { consulta, navegador: pedido.headers['user-agent'] }), caminho));
       }
-      // voz* files: with the module off they are the same 404 as a nonexistent file.
-      if (/^\/voz[-.]/.test(caminhoDecodificado(caminho)) && !vozLigada()) return terminar(404, 'Página não encontrada.');
+      // voice* files: with the module off they are the same 404 as a nonexistent file.
+      if (/^\/voice[-.]/.test(caminhoDecodificado(caminho)) && !vozLigada()) return terminar(404, 'Página não encontrada.');
       const estatico = COMUNS[caminho] ? { arquivo: resolve(COMUM, COMUNS[caminho]), tipo: TIPOS['.mjs'] } : arquivoPublico(caminho);
       if (!estatico) return terminar(404, 'Página não encontrada.');
       let conteudo;

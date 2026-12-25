@@ -246,7 +246,7 @@ test('with account, ticket and account creation only on install names; password 
 
 test('without account, by network IP: door says how to enter, and sends to no screen not opening there', async (t) => {
   const p = await subir(t, { supervisor: 'docker' }), r = await comoSiteDeFora(p, '192.168.0.9')('/entrar');
-  assert.equal(r.status, 200); assert.match(r.texto, /docker compose exec -u root revy revy signin/);
+  assert.equal(r.status, 200); assert.match(r.texto, /docker compose exec -u root revy revy entrar/);
 });
 
 test('wrong code many times: place waits, others not; expired does not count', async (t) => {

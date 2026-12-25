@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { tipoDe, destino, filtrarPorSkill, podeAprovar, quando, textoAprovada, linhasDoCaso, linhasDosCasos, fatoSubstituido, agruparColheita, blocosDoDiff, contagemDoDiff, leituraDoFato, dataCurta, nomeDoDestino, resumoDaProposta } from './model-queue.mjs';
 import { diferenca } from './diff.mjs';
-import { relativo } from 'paths.mjs';
+import { relativo } from './paths.mjs';
 
 test('type and destination of each proposal', () => {
   assert.equal(tipoDe({ caminho: 'a.md', linha: 'x' }), 'linha');

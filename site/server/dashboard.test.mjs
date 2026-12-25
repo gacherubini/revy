@@ -756,6 +756,15 @@ test('file addresses from before the English names answer with the new file; onl
  assert.deepEqual(fila,await pedir('/model-queue.mjs',{headers}));
  assert.equal((await pedir('/fila-modelo.mjs')).status,302);
 });
+test('files an open tab only loads on demand still open at the address from before the English names, only with session', async t => {
+ const {raiz,gravar}=await fixture(t); await gravar(relativo.pessoas,{ana:{dono:true}}); await gravar('config/cliente.json',{modulos:{voz:true}}); const {url,sessao}=await subir(t,raiz,'uma-senha'); const headers=await sessao();
+ const pares=[['/claude-contas.js','claude-accounts.js'],['/ajustes-skills.mjs','settings-skills.mjs'],['/agente-sozinho.mjs','agent-autonomy.mjs'],['/tarefa-popup.mjs','task-popup.mjs'],['/tarefa-acoes.mjs','task-actions.mjs'],['/pegar-rapido.mjs','quick-fetch.mjs'],['/fila.js','queue.js'],['/voz-perfil.js','voice-profile.js'],['/voz-tela.js','voice-screen.js'],['/voz-worklet.js','voice-worklet.js'],['/personagens/team-all-caught-up.webp','characters/team-all-caught-up.webp']];
+ const ler=async caminho=>{const r=await fetch(url+caminho,{headers,redirect:'manual'});return {status:r.status,tipo:r.headers.get('content-type'),corpo:Buffer.from(await r.arrayBuffer())};};
+ for(const [antes,arquivo] of pares){
+  const r=await ler(antes); assert.equal(r.status,200,antes); assert.deepEqual(r,await ler(`/${arquivo}`),antes);
+  assert.equal((await fetch(url+antes,{redirect:'manual'})).headers.get('location'),'/entrar',antes);
+ }
+});
 test('push: manifest, icons and service worker without login; key and subscription only with session and CSRF', async t => {
  const {raiz,gravar}=await fixture(t); await gravar(relativo.pessoas,{ana:{dono:true}}); await writeFile(join(raiz,'.env'),'x');
  const chamadas=[]; const push={chavePublica:()=>'CHAVE',inscrever:async(p,d)=>{chamadas.push(['inscrever',p,d.endpoint]);return {inscrito:true};},remover:async()=>({removido:true}),marcarPresenca:async(p)=>{chamadas.push(['presenca',p]);},avisar:async()=>0,avisosDesde:async(p,desde)=>{chamadas.push(['avisos',p,desde]);return {ultimo:'7',avisos:[]};}};

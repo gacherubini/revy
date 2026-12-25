@@ -30,7 +30,7 @@ as perguntas e decide o merge. Ligada por `modulos.desenvolvedor` em `config/cli
   `arquivoEmComum`). Funções puras.
 - `level.mjs`: o nível do card (`rapida`, `normal`, `cuidadosa`; sem nível vale `normal`), `enxuto` (sem Produto nem Design),
   `sensiveis` (os caminhos que obrigam `cuidadosa`, mais os prefixos de `esteira.sensivel` em `config/cliente.json`) e `podeTrocarNivel`. Funções puras.
-  `old-folders.mjs` traduz o prefixo que ainda cita uma pasta ou um arquivo com o nome antigo, em português.
+  `old-names.mjs` traduz o prefixo que ainda cita uma pasta ou um arquivo com o nome antigo, em português.
 - `progress.mjs`: o que o quadro e o chat mostram: `progressoDoCard` (`pct`, `corrigindo`, `frase`), `modoDoCard` (nível e motivo) e
   `contagemDosCards`. `caminhoDoCard` tira as etapas do card do `seguinte`, em grupos (duas juntas são um grupo). Funções puras.
 - `time.mjs`: a faixa do que falta (`tempoDoCard`), o que um card terminado ensina (`perfilDoCard`) e os pesos da barra (`pesosDe`).

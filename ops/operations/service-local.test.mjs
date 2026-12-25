@@ -564,9 +564,7 @@ test("outside local mode, macOS and Linux still without installer", () => {
   assert.deepEqual(chamadas, []);
 });
 
-// Digest of VPS units (not local) generated BEFORE Task 8 change: VPS must stay equal. The timer one changed on
-// purpose in 21b7f92 (TimeoutStartSec 30 to 70 min, routine with 30 min on gateway).
-// All changed again when ops/operacao/servico.mjs became ops/operations/service.mjs: only the paths differ.
+// Baseline taken after the folders and files were renamed to English: VPS units must not change by accident.
 test("outside local mode, Linux units come identical to before", () => {
   const esperado = {
     gateway: "e237d48269ec41c1", painel: "854a27af92849ece", tunel: "7d3bed1e5f3d8e08", xvfb: "0f0ce098c720c43b", novnc: "f9e162d3d766beb7",

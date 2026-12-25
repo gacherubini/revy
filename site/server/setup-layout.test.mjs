@@ -252,7 +252,7 @@ test('GitHub: only agents connected (by Composio), Developer missing', { skip: !
   const e = estadoInicial(); e.cfg.composio.ligada = true; e.cfg.github.agentes = { ligado: true, conta: '@bruno-dev' };
   const p = await subir(t, { hash: '#github', estado: e });
   await p.locator('#gh-agentes').getByText('Conectado · @bruno-dev').waitFor();
-  assert.match(await p.locator('#gh-dev').innerText(), /Falta signin/);
+  assert.match(await p.locator('#gh-dev').innerText(), /Falta entrar/);
   await p.locator('#gh-dev').getByRole('button', { name: 'Entrar no GitHub' }).waitFor();
   assert.equal(await placar(p), '2 de 4 prontos');
   await p.evaluate(() => { location.hash = '#resumo'; });
