@@ -870,6 +870,8 @@ test("Developer Telegram: loose conversation goes to gateway; 'sim' to proposal 
   assert.equal(criado, `Abri o card #${n}: Botão de exportar em https://github.com/acme/app. Te aviso aqui quando ele perguntar algo ou a PR ficar pronta.`);
   abrir();
   // 2. The Grill question arrives via agent bot, with options; the number answers.
+  // The notice goes out while the question is being saved: the answer waits for both.
+  await ate(async () => (await eventos(banco, n)).some((e) => e.tipo === "pergunta"));
   await ate(() => tg.length === 1);
   assert.match(tg[0], new RegExp(`^Card #${n}: Botão de exportar`));
   assert.match(tg[0], /Qual tela\?\n1\. Login\n2\. Cadastro \(recomendada\)/);

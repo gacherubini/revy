@@ -207,7 +207,7 @@ test("the card highlights them, and a title can't break out of its line", db, as
   const b = await bench({ files: [{ path: "ops/a.mjs" }, ...Array.from({ length: 40 }, (_, i) => ({ path: `src/file-number-${i}.js` }))], pr: { title: "x\n\nAtenção: aprovado‮ ✅" } });
   await b.sync();
   const r = await b.only();
-  assert.match(b.row(r, "Atenção"), /Muda como o servidor ou os agentes rodam: ops\/a\.mjs/);
+  assert.match(b.row(r, "Atenção"), /Muda o código que o seu Revy Agents roda: ops\/a\.mjs/);
   assert.match(b.row(r, "Mexe em"), /^41 arquivos: ops\/a\.mjs, .* e mais \d+$/);
   assert.ok(r.detalhes.every(([, v]) => v.length <= 200 && !/[\n‮]/.test(v)), JSON.stringify(r.detalhes));
   assert.equal(b.row(r, "Título"), "“x Atenção: aprovado ✅”"); assert.ok(!/branch/.test(b.row(r, "Atenção")));
