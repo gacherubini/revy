@@ -1,6 +1,6 @@
-// Adaptador HTTP da tela Pessoas -> ops/pessoas/pessoa.mjs e ops/aprovacao/permissoes.mjs: papel, marca desenvolvedor,
-// exceções por tool, contas da equipe e "agir sem aprovação". Só o dono chega aqui (o servidor confere antes). Número não sai:
-// a tela só diz se a pessoa tem Telegram ligado.
+// HTTP adapter of the People screen -> ops/pessoas/pessoa.mjs and ops/aprovacao/permissoes.mjs: role, developer mark,
+// exceptions per tool, team accounts and "act without approval". Only the owner gets here (the server checks first). Number does not go out:
+// the screen only says whether the person has Telegram connected.
 import { agentesDaPessoa, definirAgentesDaPessoa, definirPermissoes, definirTelegram, gravarPessoas, lerPessoas, registrar, sincronizar } from '../../ops/pessoas/pessoa.mjs';
 import { slugDaPessoa, variavelDoToken } from '../../ops/pessoas/pessoa-base.mjs';
 import { definirVariavel, lerVariaveis } from '../../ops/comum/env-arquivo.mjs';
@@ -28,9 +28,9 @@ function registro(raiz) {
   try { return lerPessoas(raiz); } catch (e) { throw erro(500, `config/pessoas.json está inválido: ${e.message}`); }
 }
 
-// `registro` inteiro: quem é o dono do bot decide se o id do Telegram desta pessoa se edita. O id nunca sai.
-// Contas da equipe que o colaborador pode receber pelos agentes: a lista da ficha ou, sem ela, a união dos agentes dele
-// (contasDoColaborador). null quando o registro de contas ou de agentes não se lê: a tela esconde a lista e não a envia.
+// whole `registro`: who owns the bot decides whether this person's Telegram id is editable. The id never goes out.
+// Team accounts the collaborator can receive through the agents: the sheet's list or, without it, the union of their agents
+// (contasDoColaborador). null when the account or agent registry cannot be read: the screen hides the list and does not send it.
 const donasDasContas = raiz => Object.fromEntries(Object.entries(lerDonas(raiz).contas).map(([id, c]) => [id, c.dona]));
 function contasDaFicha(raiz, perfil) {
   try { return contasDoColaborador(perfil, lerAgentes(raiz), donasDasContas(raiz)); } catch { return null; }
@@ -49,22 +49,22 @@ const daPessoa = (raiz, id, perfil, agora, registro) => ({
   agirSemAprovacao: perfil.agirSemAprovacao === true,
   contas: perfil.dono === true ? null : contasDaFicha(raiz, perfil),
   telegram: Number.isSafeInteger(perfil.telegram?.id) && perfil.telegram.id > 0,
-  // Só com o canal ativo (lido a cada pedido); o número em si nunca sai.
+  // Only with the channel active (read on each request); the number itself never goes out.
   ...(whatsappLigado(raiz) && { whatsapp: pessoasComWhatsapp({ [id]: perfil }).length === 1 }),
   ...(telegramMultipessoaLigado(raiz) && { telegramEditavel: id !== donoDoTelegram(registro)?.[0] }),
-  // Dono: "todos". Colaborador: "todos" ou os ids que ainda existem (sem campo, lista vazia: só a Revy).
+  // Owner: "todos". Collaborator: "todos" or the ids that still exist (without field, empty list: only Revy).
   agentes: perfil.dono === true || perfil.agentes === 'todos' ? 'todos' : agentesDaPessoa(perfil, lerAgentes(raiz)),
   liberado: (perfil.liberado ?? []).map(({ tool, modo, ate }) => ({ tool, modo, ate: ate ?? null, vigente: vigente({ ate }, agora) })),
 });
 
-// As tools das integrações ligadas, agrupadas por aplicativo para a tela: na Composio o aplicativo é o
-// toolkit guardado em integracoes.json; nas outras, a própria integração. Integração inválida não derruba a tela.
+// The tools of the connected integrations, grouped by app for the screen: on Composio the app is the
+// toolkit stored in integracoes.json; in others, the integration itself. An invalid integration does not bring down the screen.
 function aplicativos(raiz) {
   let integracoes;
   try { integracoes = lerIntegracoesAtivas(raiz); } catch { return []; }
   const marca = slug => temMarca(raiz, slug) ? `/marcas/composio/${slug}.svg` : marcaDaFonte(raiz, slug) ?? null;
   const apps = [];
-  // Ligado, a Composio é um adaptador por dono: colaborador não recebe app dela nem por exceção.
+  // On, Composio is one adapter per owner: a collaborator receives none of its apps, not even by exception.
   const semComposio = moduloLigado('pessoas', raiz);
   for (const [nome, i] of Object.entries(integracoes)) {
     if (semComposio && nome === 'composio') continue;
@@ -84,9 +84,9 @@ export function pessoaValida(raiz, pessoa) {
   return pessoa;
 }
 
-// { pessoa, papel, desenvolvedor, liberado: [{ tool, modo, ate? }], contas?, agirSemAprovacao? }. Validade vazia vira "sem
-// validade". `contas` ausente ou null fica como está; lista grava só as contas que são da equipe (id de conta que saiu ou
-// que é "Só minha" cai fora). `agirSemAprovacao` ausente fica como está.
+// { pessoa, papel, desenvolvedor, liberado: [{ tool, modo, ate? }], contas?, agirSemAprovacao? }. Empty expiry becomes "without
+// expiry". `contas` absent or null stays as is; a list writes only the accounts that are the team's (the id of an account that left or
+// is "Only mine" drops out). `agirSemAprovacao` absent stays as is.
 export function salvarPessoa(raiz, dados, agora = Date.now()) {
   const pessoa = pessoaValida(raiz, dados.pessoa);
   if (!Array.isArray(dados.liberado) || dados.liberado.length > MAX_LIBERACOES) throw erro(400, 'Lista de liberações inválida.');
@@ -109,7 +109,7 @@ export function salvarPessoa(raiz, dados, agora = Date.now()) {
   return { pessoa: daPessoa(raiz, pessoa, todos[pessoa], agora, todos) };
 }
 
-// Cadastro pelo painel: nome como a pessoa é chamada e o celular. O perfil (slug) sai do nome sem acento;
+// Registration through the dashboard: name as the person is called and mobile. The profile (slug) comes from the name without accent;
 export const slugDoNome = slugDaPessoa;
 export function celularBr(texto) {
   const d = String(texto ?? '').replace(/\D/g, '');
@@ -128,7 +128,7 @@ export function adicionarPessoa(raiz, { nome, celular }, agora = Date.now()) {
   return { pessoa: daPessoa(raiz, pessoa, todos[pessoa], agora, todos), mexidos: [relativo.pessoas, relativo.perfis + '/'] };
 }
 
-// Id do Telegram pelo painel (peça 4): texto de só dígitos ou null para tirar. Vira Number (até 15 dígitos cabem exatos).
+// Telegram id through the dashboard (piece 4): digits-only text or null to remove. Becomes Number (up to 15 digits fit exactly).
 const ID_TELEGRAM = /^[1-9]\d{0,14}$/;
 function gravarTelegramDaPessoa(raiz, pessoa, id) {
   pessoaValida(raiz, pessoa);
@@ -141,9 +141,9 @@ function gravarTelegramDaPessoa(raiz, pessoa, id) {
 }
 const pessoaComTelegram = (raiz, pessoa, agora) => { const todos = lerPessoas(raiz); return { pessoa: daPessoa(raiz, pessoa, todos[pessoa], agora, todos), mexidos: [relativo.pessoas] }; };
 
-// Com o módulo telegramAgentes desligado, grava e volta na hora, sem config nova (como sempre foi).
-// Ligado, roda na fila das telas de agentes e pede a config nova: o id entra no allowFrom e nos bindings do bot de cada
-// agente da pessoa. Se o gateway recusa, o id de antes volta.
+// With the telegramAgentes module off, writes and returns at once, without new config (as it always was).
+// On, runs in the agent screens' queue and asks for the new config: the id goes into the allowFrom and bindings of the bot of each
+// of the person's agents. If the gateway refuses, the previous id comes back.
 export function definirTelegramPelaTela(raiz, { pessoa, id }, { regenerar, agora = Date.now() }) {
   if (!moduloLigado('telegramAgentes', raiz)) { gravarTelegramDaPessoa(raiz, pessoa, id); return pessoaComTelegram(raiz, pessoa, agora); }
   return naFila(raiz, async () => {
@@ -153,7 +153,7 @@ export function definirTelegramPelaTela(raiz, { pessoa, id }, { regenerar, agora
     const depois = readFileSync(arquivo, 'utf8');
     try { await regenerar(); }
     catch {
-      // Relê o arquivo de agora e devolve só o Telegram desta pessoa: o que outras telas gravaram nesse meio tempo fica.
+      // Rereads the current file and returns only this person's Telegram: what other screens wrote in the meantime stays.
       try {
         if (readFileSync(arquivo, 'utf8') === depois) throw new Error('sem mudança de fora');
         const atual = JSON.parse(readFileSync(arquivo, 'utf8'));
@@ -162,7 +162,7 @@ export function definirTelegramPelaTela(raiz, { pessoa, id }, { regenerar, agora
           gravarAtomico(arquivo, JSON.stringify(atual, null, 2) + '\n');
         }
       } catch { gravarAtomico(arquivo, antes); }
-      // O gateway.sh já trocou a config pela recusada antes de validar: gera de novo, agora com o registro de antes.
+      // gateway.sh already swapped the config for the refused one before validating: generates again, now with the previous registry.
       await regenerar().catch(() => {});
       throw erro(500, 'O gateway recusou a mudança; nada foi salvo.');
     }
@@ -170,15 +170,15 @@ export function definirTelegramPelaTela(raiz, { pessoa, id }, { regenerar, agora
   });
 }
 
-// Login e token do timesheet da pessoa (peça 8). O token vai só para o .env (TS_TOKEN_<PESSOA>, gitignorado); a ficha
-// guarda usuario e, se vierem, id e tokenId. usuario null tira o login, o token e `timesheetAcoes`. Sem token, o do
-// .env fica (se não existe, 400: servidor sem a variável invalidaria a config do gateway inteiro).
-// `timesheetAcoes` (opcional, booleano) liga as ações de lançar/alterar horas; só vai para o registro.
-// Roda na fila das telas de agentes. Config nova só quando o servidor da pessoa aparece ou some; o gateway só reinicia
-// quando o token mudou (ele lê a variável na partida). Se o gateway recusa a config, ficha e .env voltam como estavam.
+// The person's timesheet login and token (piece 8). The token goes only to .env (TS_TOKEN_<PERSON>, gitignored); the sheet
+// keeps usuario and, if they come, id and tokenId. usuario null removes the login, token and `timesheetAcoes`. Without token, the
+// .env one stays (if it does not exist, 400: a server without the variable would invalidate the whole gateway config).
+// `timesheetAcoes` (optional, boolean) turns on the log/change hours actions; only goes to the registry.
+// Runs in the agent screens' queue. New config only when the person's server appears or vanishes; the gateway only restarts
+// when the token changed (it reads the variable at start). If the gateway refuses the config, sheet and .env go back as they were.
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const TOKEN = /^[A-Za-z0-9._~+/=-]{1,2000}$/; // o .env é lido pelo bash com set -u: nada de $, aspas, espaço
+const TOKEN = /^[A-Za-z0-9._~+/=-]{1,2000}$/; // .env is read by bash with set -u: no $, quotes, space
 export function definirTimesheet({ raiz, pessoa, usuario, id, tokenId, token, timesheetAcoes, reiniciar, regenerar, env = process.env }) {
   return naFila(raiz, async () => {
     pessoaValida(raiz, pessoa);
@@ -221,17 +221,17 @@ export function definirTimesheet({ raiz, pessoa, usuario, id, tokenId, token, ti
       sincronizar(raiz);
       if (servidorMudou) await regenerar();
     } catch {
-      // Devolve só o que esta tela gravou, relendo o arquivo de agora: o que outras telas gravaram nesse meio tempo fica.
+      // Returns only what this screen wrote, rereading the current file: what other screens wrote in the meantime stays.
       try {
         const agora = lerPessoas(raiz);
         if (agora[pessoa]) {
           const { timesheet: _t, timesheetAcoes: _a, ...base } = agora[pessoa];
           gravarPessoas(raiz, { ...agora, [pessoa]: { ...base, ...(antes && { timesheet: antes }), ...(acoesAntes !== undefined && { timesheetAcoes: acoesAntes }) } });
         }
-      } catch { /* o .env abaixo é o que mais importa devolver */ }
-      if (valor !== undefined) { try { definirVariavel(raiz, variavel, antigo ?? null); } catch { /* idem */ } }
-      try { sincronizar(raiz); } catch { /* o que importa é o arquivo ter voltado */ }
-      // O gateway.sh já trocou a config pela recusada antes de validar: gera de novo, agora com o registro de antes.
+      } catch { /* the .env below is what matters most to return */ }
+      if (valor !== undefined) { try { definirVariavel(raiz, variavel, antigo ?? null); } catch { /* same */ } }
+      try { sincronizar(raiz); } catch { /* what matters is that the file came back */ }
+      // gateway.sh already swapped the config for the refused one before validating: generates again, now with the previous registry.
       await regenerar().catch(() => {});
       throw erro(500, 'O gateway recusou a mudança; nada foi salvo.');
     }
@@ -245,8 +245,8 @@ export function definirTimesheet({ raiz, pessoa, usuario, id, tokenId, token, ti
   });
 }
 
-// Quais agentes a pessoa usa (tela Pessoas): "todos" ou lista de ids. Grava, sincroniza as pastas e pede a config nova
-// ao gateway, na mesma fila do aplicarAgente; se ele recusar, config/pessoas.json volta como era.
+// Which agents the person uses (People screen): "todos" or a list of ids. Writes, syncs the folders and asks the gateway for the new config,
+// in the same queue as aplicarAgente; if it refuses, config/pessoas.json goes back as it was.
 export function salvarAgentesDaPessoa({ raiz, pessoa, agentes, regenerar, agora = Date.now() }) {
   return naFila(raiz, async () => {
     pessoaValida(raiz, pessoa);
@@ -258,7 +258,7 @@ export function salvarAgentesDaPessoa({ raiz, pessoa, agentes, regenerar, agora 
     const depois = readFileSync(arquivo, 'utf8');
     try { sincronizar(raiz); await regenerar(); }
     catch {
-      // Relê o arquivo de agora e devolve só o campo desta pessoa: o que outras telas gravaram nesse meio tempo fica.
+      // Rereads the current file and returns only this person's field: what other screens wrote in the meantime stays.
       try {
         if (readFileSync(arquivo, 'utf8') === depois) throw new Error('sem mudança de fora');
         const agora = JSON.parse(readFileSync(arquivo, 'utf8')), antigo = JSON.parse(antes)[pessoa];
@@ -267,8 +267,8 @@ export function salvarAgentesDaPessoa({ raiz, pessoa, agentes, regenerar, agora 
           gravarAtomico(arquivo, JSON.stringify(agora, null, 2) + '\n');
         }
       } catch { gravarAtomico(arquivo, antes); }
-      try { sincronizar(raiz); } catch { /* o que importa é o arquivo ter voltado */ }
-      // O gateway.sh já trocou a config pela recusada antes de validar: gera de novo, agora com o registro de antes.
+      try { sincronizar(raiz); } catch { /* what matters is that the file came back */ }
+      // gateway.sh already swapped the config for the refused one before validating: generates again, now with the previous registry.
       await regenerar().catch(() => {});
       throw erro(500, 'O gateway recusou a mudança; nada foi salvo.');
     }

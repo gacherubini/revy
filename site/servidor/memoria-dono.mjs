@@ -1,9 +1,9 @@
-// "O que sei de você": o que o agente guarda sobre o dono, para ele ler, corrigir e esquecer pelo painel.
-// Lê USER.md, MEMORY.md e os MEMORY.md de Spaces/ e Projects/. O cliente nunca manda caminho: manda o id de um item que
-// esta lista montou ("u:3", "m:7", "s:pasta:2", "p:pasta:5": arquivo + número da linha) e o texto que ele mostrou;
-// se a linha de hoje não tem esse texto, é 409 e a tela recarrega.
-// Também mostra o que os agentes anotaram sozinhos ("Aprende com você"): as preferências da pessoa da sessão ("g:3", privado/<pessoa>/MEMORY.md)
-// e as de cada agente dela ("a:agente:2", privado/<pessoa>/agentes/<agente>/MEMORY.md). Só a memória dela, nunca a de outra pessoa.
+// "What I know about you": what the agent keeps about the owner, for them to read, correct and forget through the dashboard.
+// Reads USER.md, MEMORY.md and the MEMORY.md of Spaces/ and Projects/. The client never sends a path: it sends the id of an item this
+// list built ("u:3", "m:7", "s:folder:2", "p:folder:5": file + line number) and the text it showed;
+// if today's line does not have that text, it is 409 and the screen reloads.
+// Also shows what the agents noted by themselves ("Learns with you"): the session person's preferences ("g:3", privado/<person>/MEMORY.md)
+// and those of each of their agents ("a:agent:2", privado/<person>/agentes/<agent>/MEMORY.md). Only their memory, never another person's.
 import { existsSync, lstatSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { erro, gravarAtomico, lerJson } from '../../ops/comum/util.mjs';
@@ -21,7 +21,7 @@ const ID = /^(?:([umg]):(\d+)|([sp]):([A-Za-z0-9][A-Za-z0-9._-]*):(\d+)|a:([a-z]
 const PASTAS = { s: 'Spaces', p: 'Projects' };
 
 const bonito = (slug) => slug.replace(/[-_]+/g, ' ').replace(/^\w/, (c) => c.toUpperCase());
-// Arquivo ou pasta que é atalho (symlink) não vale: ler ou gravar por ele sairia da pasta do brain.
+// A file or folder that is a shortcut (symlink) does not count: reading or writing through it would leave the brain folder.
 const ehAtalho = (abs) => { try { return lstatSync(abs).isSymbolicLink(); } catch { return false; } };
 const seguro = (raiz, rel) => rel.split('/').every((_, i, a) => !ehAtalho(join(raiz, ...a.slice(0, i + 1))));
 const linhasDe = (raiz, rel) => (seguro(raiz, rel) && existsSync(join(raiz, rel)) ? readFileSync(join(raiz, rel), 'utf8').split('\n') : []);
@@ -31,7 +31,7 @@ function nomeDaPasta(raiz, tipo, slug) {
   return bonito(slug);
 }
 
-// Fato vivo de MEMORY.md: texto + data. O que foi substituído ou resolvido já não é "o que sei".
+// A live fact of MEMORY.md: text + date. What was replaced or resolved is no longer "what I know".
 function fatosVivos(raiz, rel, prefixo) {
   const itens = [];
   linhasDe(raiz, rel).forEach((cru, i) => {
@@ -41,14 +41,14 @@ function fatosVivos(raiz, rel, prefixo) {
   return itens;
 }
 
-// Os cadernos: a Revy primeiro e depois os agentes da pessoa, com as anotações vivas (pode ser nenhuma). A Revy anota direto nas
-// preferências da pessoa, que valem para todos: são elas o caderno dela. Todo tipo de agente tem caderno (o Desenvolvedor e a
-// Prospecção também, desde 19 dez 2026).
-// Quem está com "Aprende com você" desligado vem com `aprende: false`, e a tela o deixa fora da estante.
+// The notebooks: Revy first and then the person's agents, with the live notes (there may be none). Revy notes straight into the
+// person's preferences, which apply to all: those are its notebook. Every agent type has a notebook (the Developer and
+// Prospecting too, since 19 Dec 2026).
+// Whoever has "Learns with you" off comes with `aprende: false`, and the screen leaves it off the shelf.
 function cadernosDe(raiz, pessoa) {
   if (typeof pessoa !== 'string' || !/^[a-z][a-z0-9-]*$/.test(pessoa)) return [];
   let registro, ids;
-  try { registro = lerAgentes(raiz); ids = agentesDaPessoa(lerPessoas(raiz)[pessoa], registro); } catch { return []; /* registro ilegível */ }
+  try { registro = lerAgentes(raiz); ids = agentesDaPessoa(lerPessoas(raiz)[pessoa], registro); } catch { return []; /* unreadable registry */ }
   return [REVY, ...ids].filter((id) => registro[id]).map((id) => {
     const a = registro[id], revy = id === REVY;
     const itens = fatosVivos(raiz, arquivoDaMemoria(pessoa, id, 'agente'), revy ? 'g' : `a:${id}`).reverse().sort((x, y) => y.data.localeCompare(x.data));
@@ -86,15 +86,15 @@ function texto1Linha(t) {
   return v;
 }
 
-// Acha a linha do item e confere que o texto mostrado ainda é o dela.
+// Finds the item's line and checks the shown text is still its own.
 function achar(raiz, id, antes, pessoa) {
   const m = ID.exec(typeof id === 'string' ? id : '');
   if (!m) throw erro(404, 'Não achei esse item.');
   let arquivo;
   if (m[6]) {
-    // O agente tem de ser de quem pede; a pasta é sempre a da pessoa da sessão.
+    // The agent must be the requester's; the folder is always the session person's.
     let meu = false;
-    try { meu = idValido(m[6]) && m[6] !== REVY && agentesDaPessoa(lerPessoas(raiz)[pessoa], lerAgentes(raiz)).includes(m[6]); } catch { /* sem registro */ }
+    try { meu = idValido(m[6]) && m[6] !== REVY && agentesDaPessoa(lerPessoas(raiz)[pessoa], lerAgentes(raiz)).includes(m[6]); } catch { /* without registry */ }
     if (!meu) throw erro(404, 'Não achei esse item.');
     arquivo = `privado/${pessoa}/agentes/${m[6]}/MEMORY.md`;
   } else if (m[1] === 'g') {
@@ -121,7 +121,7 @@ export function editarMemoria(raiz, { id, antes, texto }, pessoa) {
 
 export function esquecerMemoria(raiz, { id, antes }, pessoa) {
   const { arquivo, linhas, n } = achar(raiz, id, antes, pessoa);
-  linhas.splice(n - 1, 1); // a linha n, mesmo que haja outra igual antes dela
+  linhas.splice(n - 1, 1); // line n, even if there is an equal one before it
   gravarAtomico(join(raiz, arquivo), linhas.join('\n'));
   return { mexidos: [arquivo] };
 }
@@ -130,7 +130,7 @@ export function ensinarMemoria(raiz, { texto }, hoje) {
   const limpo = texto1Linha(texto);
   if (!seguro(raiz, 'MEMORY.md')) throw erro(409, 'Não consigo gravar nesse arquivo.');
   const { mexidos } = gravarFato(raiz, 'MEMORY.md', { tipo: 'nota', texto: limpo, conferido: true, autor: null }, { hoje });
-  // O item novo (a tela o põe na lista sem reler): é a última linha do arquivo.
+  // The new item (the screen puts it on the list without rereading): it is the last line of the file.
   const n = linhasDe(raiz, 'MEMORY.md').filter((l, i, a) => i < a.length - 1 || l !== '').length;
   return { mexidos, item: { id: `m:${n}`, texto: limpo, data: hoje } };
 }

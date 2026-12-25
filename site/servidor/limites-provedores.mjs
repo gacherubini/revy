@@ -77,8 +77,8 @@ export function criarLimitesProvedores({ raiz, env = process.env, buscar = fetch
     } catch { return null; }
   }
 
-  // Lê com "atualizar" (se a última tentativa tem mais de 30 s) ou uma vez, com o painel recém-iniciado. A que falha não apaga o
-  // número de antes. A janela que renovou depois da leitura sai sem medida, como a do Claude.
+  // Reads with "refresh" (if the last attempt is more than 30 s old) or once, with the dashboard just started. A failing one does not erase the
+  // previous number. The window that renewed after the read comes out without measure, like Claude's.
   async function opencode(atualizar) {
     if (!env[CHAVE_OPENCODE]?.trim()) return null;
     if (tentadoEm === null || (atualizar && agora() - tentadoEm >= minimoMs)) {
@@ -94,22 +94,22 @@ export function criarLimitesProvedores({ raiz, env = process.env, buscar = fetch
     try { guardados = lerLimites(raiz); registro = lerContas(raiz); } catch { return null; }
     const nomes = (Array.isArray(registro?.contas) ? registro.contas : []).map((c) => c?.nome).filter((n) => typeof n === 'string');
     const padrao = typeof registro?.padrao === 'string' ? registro.padrao : 'pessoal';
-    // A conta padrão primeiro: é ela que o anel do trilho mostra.
+    // The default account first: it is what the trail ring shows.
     const ordem = [...new Set([padrao, ...nomes])].filter((n) => nomes.includes(n));
-    // Conta registrada sem leitura entra vazia e o cartão lê ao abrir: numa instalação nova o Claude aparece antes do 1º turno.
+    // A registered account without a read goes in empty and the card reads on opening: on a new installation Claude appears before the 1st turn.
     const contas = ordem.map((conta) => ({ conta, janelas: janelasDoClaude(guardados[conta], agora()) ?? [], lidoEm: Number.isFinite(guardados[conta]?.lidoEm) ? guardados[conta].lidoEm : null }));
-    let menu = null; try { menu = lerMenu(raiz); } catch { /* sem escolha */ }
+    let menu = null; try { menu = lerMenu(raiz); } catch { /* without choice */ }
     if (!contas.some((c) => c.conta === menu)) menu = contas[0]?.conta ?? null;
     return contas.length ? { id: 'claude', nome: 'Claude', contas, padrao: nomes.includes(padrao) ? padrao : null, menu, atualizavel: true } : null;
   }
 
-  // `claudeLigado`: o Claude Code está ligado nesta instalação (sem ele, o uso guardado é velho e não vale mostrar).
+  // `claudeLigado`: Claude Code is connected on this installation (without it, the stored use is old and not worth showing).
   async function ler({ atualizar = false, claudeLigado = true } = {}) {
     const oc = await opencode(atualizar);
     const provedores = [claudeLigado ? claude() : null, oc ? { id: 'opencode', nome: 'OpenCode Go', contas: [{ conta: null, ...oc }] } : null].filter(Boolean);
     return { provedores, agora: agora() };
   }
 
-  // `opencode()`: quando ele foi lido, sem ler ({ lidoEm } ou null, sem a chave).
+  // `opencode()`: when it was read, without reading ({ lidoEm } or null, without the key).
   return { ler, opencode: () => (env[CHAVE_OPENCODE]?.trim() ? { lidoEm: guardado?.lidoEm ?? null } : null) };
 }

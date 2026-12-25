@@ -1,5 +1,5 @@
-// Apoio dos testes da página Projetos: o painel de verdade numa pasta temporária, com os projetos e agentes do mockup,
-// e um Chrome só por arquivo. Nada aqui fala com banco, GitHub ou IA.
+// Support of the Projects page tests: the real dashboard in a temporary folder, with the mockup's projects and agents,
+// and one Chrome per file. Nothing here talks to a database, GitHub or AI.
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -27,7 +27,7 @@ const AGENTES = {
 };
 const ESCOLHIDOS = { prospeccao: ['revy', 'site-do-estudio', 'consultoria'], atendimento: ['site-do-estudio', 'office-timesheet'], financas: ['consultoria', 'revy'] };
 const dia = (n) => new Date(AGORA + n * 86400000).toISOString().slice(0, 10);
-// [slug, nome, ícone, cor, instruções, [pendência, dias], [fato], [arquivo, bytes]]
+// [slug, name, icon, color, instructions, [pending item, days], [fact], [file, bytes]]
 export const PROJETOS = [
   ['revy', 'Revy', 'revy', '#d6336c', 'Este é o projeto do produto: o painel, os agentes e o site.\n\nEscreva tudo em português simples, como quem explica para um amigo. O nome do produto é Revy Agents.\n\nAntes de mexer em uma tela, abra a página e veja como ela está hoje. Tela nova começa por um mockup, e só vira código depois do meu sim.\n\nPouca coisa na tela, tudo alinhado, cor só quando ela diz algo.\n\nTodo conserto precisa ser provado na página de verdade antes de avisar que está pronto.',
     [['Testar o instalador no Mac', -1], ['Gravar o vídeo da página inicial', 1], ['Escolher a foto do perfil no GitHub', 2], ['Trocar o servidor para o código novo', 12], ['Responder as primeiras dúvidas da comunidade', null]],
@@ -42,7 +42,7 @@ export const PROJETOS = [
   ['repositorios', 'Repositórios', 'github', '#3b3b3b', '', [], [], []],
 ];
 
-// opcoes: agentes, pessoas, contas e projetos trocam o cenário; `memoria:false` desliga o módulo.
+// opcoes: agentes, pessoas, contas and projetos swap the scenario; `memoria:false` turns the module off.
 export async function subir(t, { largura = 1440, altura = 900, tema = 'dark', idioma, projetos = PROJETOS, memoria = true, pessoas = { ana: { dono: true, numero: '+5551999990000', telegram: { id: 7 } } }, entrar = 'ana', rota = '/projetos', toque = false, sandbox = null, preparar, pronto = true } = {}) {
   const raiz = await mkdtemp(join(tmpdir(), 'projetos-')); t.after(() => rm(raiz, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 }));
   for (const d of ['config', 'estado', 'Projects']) await mkdir(join(raiz, d), { recursive: true });
@@ -88,6 +88,6 @@ export async function subir(t, { largura = 1440, altura = 900, tema = 'dark', id
   const pedidos = [];
   p.on('request', (r) => { if (r.method() === 'POST') pedidos.push({ rota: new URL(r.url()).pathname, corpo: r.postDataJSON() }); });
   await p.goto(url + rota);
-  if (pronto) await p.waitForFunction(() => [...document.querySelectorAll('.grade, .primeiro, .quadros')].some((x) => !x.closest('.esqueleto'))); // o esqueleto tem as mesmas classes
+  if (pronto) await p.waitForFunction(() => [...document.querySelectorAll('.grade, .primeiro, .quadros')].some((x) => !x.closest('.esqueleto'))); // the skeleton has the same classes
   return { p, raiz, url, ctx, erros, pedidos, semErros: () => assert.deepEqual(erros, []) };
 }

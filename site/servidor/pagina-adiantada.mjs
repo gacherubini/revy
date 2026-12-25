@@ -1,23 +1,23 @@
-// O <head> pede de uma vez o que a página buscaria em cascata. De longe cada ida e volta custa ~280 ms: o HTML citava o
-// quadro.js, que importava o idioma.mjs, que importava o en.mjs, e só então saía o pedido dos cards (4,2 s na primeira
-// abertura, em 23 dez 2026). Aqui o servidor, que já conhece o grafo dos módulos (versao-estatica.mjs), escreve:
-// - <link rel="modulepreload"> dos módulos importados pelos scripts da página, mais os textos do idioma da pessoa;
-// - <link rel="preload"> do CSS puxado por @import;
-// - <link rel="preload" as="fetch"> das leituras de /api que a página SEMPRE faz ao abrir (LEITURAS_CEDO). O navegador
-//   entrega a resposta ao primeiro fetch da página para o mesmo endereço (o status e o csrf passam como vieram, e nada
-//   fica guardado: a resposta é no-store), então é um pedido só, com a mesma sessão e as mesmas recusas. Só para o
-//   Chrome e quem usa o motor dele: o Safari baixa o preload no-store e pede tudo de novo (WebKit 26.6, 23 dez 2026).
-// São só links: a CSP (`script-src 'self'`) segue sem nada inline.
+// The <head> asks at once for what the page would fetch in cascade. From far away each round trip costs ~280 ms: the HTML cited
+// quadro.js, which imported idioma.mjs, which imported en.mjs, and only then the cards request went out (4.2 s on the first
+// opening, on 23 Dec 2026). Here the server, which already knows the module graph (versao-estatica.mjs), writes:
+// - <link rel="modulepreload"> of the modules imported by the page scripts, plus the person's language texts;
+// - <link rel="preload"> of the CSS pulled by @import;
+// - <link rel="preload" as="fetch"> of the /api reads the page ALWAYS does on opening (LEITURAS_CEDO). The browser
+//   delivers the response to the page's first fetch for the same address (status and csrf pass as they came, and nothing
+//   is kept: the response is no-store), so it is one request, with the same session and the same refusals. Only for
+//   Chrome and those using its engine: Safari downloads the no-store preload and asks everything again (WebKit 26.6, 23 Dec 2026).
+// They are only links: the CSP (`script-src 'self'`) still has nothing inline.
 
-// A forma que cada tela aceita no endereço. O que não casa não entra no HTML: a página pede do jeito dela, como sempre.
+// The shape each screen accepts in the address. What does not match does not go into the HTML: the page asks its own way, as always.
 const AGENTE = /^[a-z0-9][a-z0-9-]{0,40}$/;
 const CONVERSA = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
-// A barra lateral e o sino, em toda página (trilho.js, notificacoes.js). O andamento fica fora: a barra não o lê com a
-// página oculta, e o pré-carregamento do mouse num link abre a página assim.
+// The sidebar and bell, on every page (trilho.js, notificacoes.js). Progress stays out: the bar does not read it with the
+// page hidden, and the mouse preload on a link opens the page like that.
 const DE_TODA_PAGINA = ['/api/perfil', '/api/agentes', '/api/aprovacoes/pendentes'];
-// Só entra o que a página pede SEMPRE ao abrir, com qualquer papel: pedido adiantado e não usado é ida à toa e aviso no
-// console (pagina-adiantada-layout.test.mjs abre cada página e confere os dois lados).
+// Only what the page ALWAYS asks on opening goes in, with any role: a preloaded unused request is a wasted trip and a console
+// warning (pagina-adiantada-layout.test.mjs opens each page and checks both sides).
 export const LEITURAS_CEDO = {
   '/': () => ['/api/agentes', '/api/aprovacoes/pendentes', '/api/esteira/esperando', '/api/agente'],
   '/mapa': () => ['/api/estado'],
@@ -25,7 +25,7 @@ export const LEITURAS_CEDO = {
   '/projetos': () => ['/api/projetos', '/api/skills/lista'],
   '/pessoas': () => ['/api/pessoas', '/api/estado'],
   '/rotinas': () => ['/api/rotinas'],
-  // Só a abertura sem filtro: com filtro no endereço a página monta a leitura dela.
+  // Only the opening without filter: with a filter in the address the page builds its own read.
   '/monitor': (q) => {
     const aba = q.get('aba') ?? '';
     if (['consumo', 'saude', 'atividade'].includes(aba)) return ['/api/estado'];
@@ -48,7 +48,7 @@ export const LEITURAS_CEDO = {
     const agente = q.get('agente') ?? '', abrir = q.get('abrir') ?? '';
     const lista = AGENTE.test(agente) && agente !== 'revy' ? [`/api/conversas?agente=${agente}`] : agente || abrir ? [] : ['/api/conversas'];
     return [
-      ...(q.get('de') ? [] : ['/api/agente']), // com ?de= a página manda a tela de origem junto
+      ...(q.get('de') ? [] : ['/api/agente']), // with ?de= the page sends the source screen along
       '/api/agentes', ...(CONVERSA.test(abrir) ? [`/api/conversas?id=${abrir}`] : []), ...lista,
       '/api/agente/andamento', '/api/skills/lista', '/api/projetos',
     ];
@@ -60,19 +60,19 @@ export function leiturasCedo(caminho, consulta = '') {
   return [...new Set([...daPagina, ...DE_TODA_PAGINA])];
 }
 
-// Chrome, Edge e o app de desktop. O Chrome do iPhone é WebKit e se apresenta como CriOS.
+// Chrome, Edge and the desktop app. iPhone Chrome is WebKit and presents itself as CriOS.
 export const entregaLeituraCedo = (navegador) => /Chrome\/\d/.test(String(navegador ?? ''));
 
 const MODULO = /<script\b(?=[^>]*\btype="module")[^>]*\bsrc="(\/[^"?]+)"/g;
 const CSS = /<link\b(?=[^>]*\brel="stylesheet")[^>]*\bhref="(\/[^"?]+)"/g;
 const citados = (html, re) => [...html.matchAll(re)].map((m) => m[1]);
 
-// `html`: a página pronta, com a barra, ainda sem `?v=` (quem marca é o versao.marcar, depois).
+// `html`: the ready page, with the bar, still without `?v=` (versao.marcar marks it later).
 export function adiantar(html, { caminho, consulta, idioma, versao, navegador }) {
   const onde = html.indexOf('<title>');
   if (onde < 0) return html;
-  // O script da tela vem antes dos da barra no HTML e roda sem esperar por eles: o que só a barra usa cede a vez (importa numa
-  // rede HTTP/1.1, com seis pedidos por vez). Tela com o script no fim da página roda depois da barra: aí tudo vale igual.
+  // The screen script comes before the bar ones in the HTML and runs without waiting for them: what only the bar uses gives way (matters on an
+  // HTTP/1.1 network, with six requests at a time). A screen with the script at the end of the page runs after the bar: then everything counts the same.
   const daBarra = ['/notificacoes.js', '/trilho.js', '/limites-cartao.mjs'];
   const scripts = citados(html, MODULO), daTela = scripts.filter((s) => !daBarra.includes(s));
   const primeiros = versao.fecho(daTela, idioma), todos = versao.fecho([...daTela, ...daBarra.filter((s) => scripts.includes(s))], idioma);

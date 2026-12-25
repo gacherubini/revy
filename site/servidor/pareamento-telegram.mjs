@@ -1,14 +1,14 @@
-// Liga a conta do dono no Telegram ao bot da Revy (ou ao bot de qualquer outro agente) sem ele digitar id nenhum. A tela mostra um link/QR do bot com um código
-// (https://t.me/<bot>?start=<código>); o dono abre, toca em Iniciar, e o servidor lê a mensagem "/start <código>" pelo
-// getUpdates do bot e grava o id de quem mandou em config/pessoas.json (telegram.id, preservando grupo e tópicos).
+// Links the owner's Telegram account to Revy's bot (or to any other agent's bot) without them typing any id. The screen shows a bot link/QR with a code
+// (https://t.me/<bot>?start=<code>); the owner opens, taps Start, and the server reads the "/start <code>" message through the
+// bot's getUpdates and writes the sender's id in config/pessoas.json (telegram.id, preserving group and topics).
 //
-// O código é aleatório (32 bytes), preso à sessão do painel, de uso único, vale 5 minutos e há um pareamento vivo por servidor.
-// Só vale "/start <código>" exato em conversa privada; qualquer outra mensagem é ignorada e não é guardada. O código e o token
-// ficam só na memória e no .env: nada vai para log, erro nem resposta além do link que a tela pediu.
+// The code is random (32 bytes), tied to the dashboard session, single use, valid 5 minutes and there is one live pairing per server.
+// Only the exact "/start <code>" in a private conversation counts; any other message is ignored and not kept. The code and token
+// stay only in memory and .env: nothing goes to log, error or response besides the link the screen asked for.
 //
-// getUpdates e o gateway não podem ler o mesmo bot ao mesmo tempo (o Telegram devolve 409). Sem telegram.id do dono o gateway não
-// sobe o canal da Revy nem a conta do bot de agente nenhum (ops/agente/config.mjs), então o bot está livre; com a conta já ligada
-// o pareamento é recusado. O bot de um agente sai de TELEGRAM_BOT_TOKEN_<ID> (variavelDoBot), o da Revy de TELEGRAM_BOT_TOKEN.
+// getUpdates and the gateway cannot read the same bot at the same time (Telegram returns 409). Without the owner's telegram.id the gateway does not
+// start Revy's channel or any agent bot account (ops/agente/config.mjs), so the bot is free; with the account already linked
+// the pairing is refused. An agent's bot comes from TELEGRAM_BOT_TOKEN_<ID> (variavelDoBot), Revy's from TELEGRAM_BOT_TOKEN.
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { donoDoTelegram, lerAtualizacoes, lerBot } from '../../ops/canal/telegram.mjs';
@@ -26,16 +26,16 @@ const SEM_TELEGRAM = 'Não consegui falar com o Telegram agora. Tente de novo em
 const OCUPADO = 'Outra sessão do painel está ligando a conta agora. Espere um pouco ou use a mesma sessão.';
 const NAO_SUBIU = 'Conta ligada, mas o gateway não subiu de novo. Confira o painel de serviços.';
 
-// Um pareamento vivo por raiz: { agente, sessao, codigo, esperado (hash de "/start <código>"), bot, venceEm, offset, andando }.
+// One live pairing per root: { agente, sessao, codigo, esperado (hash of "/start <code>"), bot, venceEm, offset, andando }.
 const vivos = new Map();
 const hash = (texto) => createHash('sha256').update(texto).digest();
 const igual = (a, b) => timingSafeEqual(a, b);
 const vivo = (raiz, agora) => { const p = vivos.get(raiz); if (p && agora >= p.venceEm) { vivos.delete(raiz); return undefined; } return p; };
 
-// Sem `agente`, cancela o que houver; com ele, só o pareamento que corre pelo bot desse agente.
+// Without `agente`, cancels whatever there is; with it, only the pairing running through that agent's bot.
 export const cancelarPareamento = (raiz, agente) => { if (agente === undefined || vivos.get(raiz)?.agente === agente) vivos.delete(raiz); };
 
-// O token do bot por onde o pareamento corre: o da Revy, ou o do agente (que precisa existir e ter o bot no registro).
+// The token of the bot the pairing runs through: Revy's, or the agent's (which must exist and have the bot in the registry).
 function tokenDoBot(raiz, agente) {
   if (agente === REVY) return lerVariaveis(raiz).TELEGRAM_BOT_TOKEN?.trim() || '';
   return lerVariaveis(raiz)[variavelDoBot(agente)]?.trim() || '';
@@ -64,7 +64,7 @@ export async function iniciarPareamento({ raiz, sessao, buscar, agora = () => Da
   const lido = await lerBot(token, { buscar });
   if (!lido.ok) throw lido.motivo === 'rede' ? erro(502, SEM_TELEGRAM) : erro(400, 'O token do bot não funciona mais. Conecte o bot de novo.');
   if (!lido.usuario) throw erro(400, 'O token do bot não funciona mais. Conecte o bot de novo.');
-  // Cabeça-a-cabeça entre duas sessões que passaram pelo getMe ao mesmo tempo: quem entrar depois do outro perde.
+  // Head to head between two sessions that passed getMe at the same time: whoever enters after the other loses.
   const outra = vivo(raiz, agora());
   if (outra && outra.sessao !== sessao) throw erro(409, OCUPADO);
   const codigo = randomBytes(32).toString('base64url');
@@ -72,13 +72,13 @@ export async function iniciarPareamento({ raiz, sessao, buscar, agora = () => Da
   return { link: `https://t.me/${lido.usuario}?start=${codigo}`, validadeMs: VALIDADE_MS };
 }
 
-// O link para o QR, só para a sessão que pediu e enquanto o código vale.
+// The link for the QR, only for the session that asked and while the code counts.
 export function linkDoPareamento({ raiz, sessao, agora = () => Date.now() }) {
   const p = vivo(raiz, agora());
   return p && p.sessao === sessao ? `https://t.me/${p.bot}?start=${p.codigo}` : null;
 }
 
-// Só "/start <código>" exato, em conversa privada, de uma pessoa (não bot). Devolve o id de quem mandou, ou null.
+// Only the exact "/start <code>", in a private conversation, from a person (not a bot). Returns the sender's id, or null.
 function remetente(atualizacao, esperado) {
   const m = atualizacao?.message;
   if (!m || m.chat?.type !== 'private' || typeof m.text !== 'string' || m.text.length > 128) return null;
@@ -86,7 +86,7 @@ function remetente(atualizacao, esperado) {
   return igual(hash(m.text), esperado) ? m.from.id : null;
 }
 
-// Uma espera de ~25 s. O navegador chama de novo enquanto a resposta for "esperando". Duas chamadas ao mesmo tempo dividem a mesma.
+// A wait of ~25 s. The browser calls again while the answer is "esperando". Two calls at the same time share the same.
 export function esperarPareamento(args) {
   const { raiz, sessao, agora = () => Date.now(), agente = REVY } = args;
   const p = vivo(raiz, agora());
@@ -116,18 +116,18 @@ async function esperar({ raiz, sessao, buscar, agora = () => Date.now(), sinal, 
       if (id !== null) achou = id;
     }
     if (agora() >= p.venceEm) { vivos.delete(raiz); return { estado: 'expirou' }; }
-    // O Telegram segura a chamada até haver mensagem; se voltou na hora e vazia, não vira laço quente.
+    // Telegram holds the call until there is a message; if it returned at once and empty, it does not become a hot loop.
     if (achou === null && !r.atualizacoes.length && Date.now() - inicio < 300) await new Promise((ok) => setTimeout(ok, Math.max(0, Math.min(300, fim - Date.now()))));
   } while (achou === null && Date.now() < fim);
   if (achou === null) return { estado: 'esperando' };
 
-  // Uso único: o código morre antes de qualquer gravação. Confirma o offset para a mensagem não voltar ao gateway.
+  // Single use: the code dies before any write. Confirms the offset so the message does not come back to the gateway.
   vivos.delete(raiz);
   await lerAtualizacoes(token, { offset: p.offset, esperaS: 0, buscar }).catch(() => {});
   return gravarConta({ raiz, id: achou, regenerar, reiniciar, env, aoMudar });
 }
 
-// Grava telegram.id do dono (preservando o resto do telegram dele), regenera e reinicia. Gateway recusou: o arquivo volta.
+// Writes the owner's telegram.id (preserving the rest of their telegram), regenerates and restarts. Gateway refused: the file goes back.
 function gravarConta({ raiz, id, regenerar, reiniciar, aoMudar = () => {} }) {
   return naFila(raiz, async () => {
     const arquivo = arquivoPessoas(raiz), antes = readFileSync(arquivo, 'utf8');

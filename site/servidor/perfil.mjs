@@ -1,7 +1,7 @@
-// Meu perfil: nome de exibição e foto de cada pessoa, em config/perfis/<pessoa>.json e config/perfis/<pessoa>.<ext>.
-// Sem ele, o nome digitado na instalação ("João da Silva": config/pessoas.json, ou o dos commits, que o app grava na primeira
-// abertura), se é o do slug; senão sai do próprio slug
-// ("joao-pedro" -> "Joao Pedro"). Sem foto, o avatar mostra a inicial.
+// My profile: display name and photo of each person, in config/perfis/<person>.json and config/perfis/<person>.<ext>.
+// Without it, the name typed at installation ("João da Silva": config/pessoas.json, or the commits one, which the app writes on the first
+// opening), if it is that of the slug; otherwise it comes from the slug itself
+// ("joao-pedro" -> "Joao Pedro"). Without photo, the avatar shows the initial.
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { MAGIC } from '../../ops/empresa/projetos.mjs';
@@ -43,9 +43,9 @@ export function nomeDe(raiz, id) {
   return digitados.find((n) => typeof n === 'string' && slugDaPessoa(n) === id)?.trim() ?? nomePadrao(id);
 }
 
-// Preferências da pessoa, no mesmo arquivo do perfil: `tecnico` (mostrar detalhes técnicos; padrão desligado) e
-// `escolhas` (o último modelo e esforço usados com cada agente, valem em todo aparelho dela) e `companheiro` (o personagem
-// que fica com ela no Meu perfil; a cor dele é a cor da pessoa no painel).
+// Person preferences, in the same profile file: `tecnico` (show technical details; default off) and
+// `escolhas` (the last model and effort used with each agent, apply on all their devices) and `companheiro` (the character
+// that stays with them in My profile; its color is the person's color on the dashboard).
 const ID_AGENTE = /^[a-z][a-z0-9-]{0,63}$/;
 const REF = /^[\w./:@+-]{1,120}$/;
 export function preferenciasDe(raiz, id) {
@@ -58,7 +58,7 @@ export function preferenciasDe(raiz, id) {
   return { tecnico: d.tecnico === true, escolhas, ...(PERSONAGENS.includes(d.companheiro) && { companheiro: d.companheiro }) };
 }
 
-// null: a pessoa não escolheu, e vale o cookie ou o idioma da instalação (idioma.mjs).
+// null: the person did not choose, and the cookie or installation language applies (idioma.mjs).
 export const idiomaEscolhido = (raiz, id) => { const v = lerPerfilJson(raiz, conferir(id)).idioma; return idiomaValido(v) ? v : null; };
 
 export function salvarPreferencias(raiz, id, dados) {

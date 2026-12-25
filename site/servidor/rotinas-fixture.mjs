@@ -1,4 +1,4 @@
-// Dados falsos da tela de rotinas (peça 11): segunda, 7 dez 2026, 12:00 em São Paulo. Usado pelos testes do servidor e da página.
+// Fake data of the routines screen (piece 11): Monday, 7 Dec 2026, 12:00 in São Paulo. Used by the server and page tests.
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -34,7 +34,7 @@ export function montarWorkspace(t, { modulos = { rotinas: true }, crons = CRONS,
   return raiz;
 }
 
-// Uma pessoa só (o painel de quem usa sozinho): a coluna do avatar some e o nome tem de aparecer inteiro.
+// A single person (the dashboard of someone using it alone): the avatar column vanishes and the name must appear whole.
 export const CRONS_UMA_PESSOA = [
   { id: 'r1', pessoa: 'ana', nome: 'Resumo do dia', horario: '0 9 * * 1-5', pedido: 'resumir o dia', enviaPara: ['rotinas'] },
   { id: 'r2', pessoa: 'ana', nome: 'Emails de recrutamento e triagem de candidatos', horario: '0 18 * * *', pedido: 'olhar a caixa', enviaPara: [] },
@@ -43,7 +43,7 @@ export const CRONS_UMA_PESSOA = [
   { id: 'r5', pessoa: 'ana', nome: 'Almoço', horario: '0 12 * * *', pedido: 'lembrar do almoço', enviaPara: ['dono'], ligada: false },
 ];
 
-// Um dia cheio, para as fotos: várias vezes por dia, falha, desligada, lembrete, faixa e uma rotina só de sexta.
+// A full day, for the photos: several times a day, failure, turned off, reminder, range and a Friday-only routine.
 export const CRONS_RICAS = [
   { id: 'agenda', pessoa: 'ana', nome: 'Agenda da manhã', horario: '0 7 * * *', pedido: 'resumir a agenda', enviaPara: ['rotinas'] },
   { id: 'caixa', pessoa: 'ana', nome: 'Caixa de entrada', horario: '0 10 * * *', pedido: 'olhar a caixa', enviaPara: ['rotinas'] },
@@ -63,7 +63,7 @@ export const LOG_RICO = [
   { quando: '2026-12-07T00:30:05.000Z', id: 'noite', pessoa: 'ana', destino: 'rotinas', entregue: true },
 ];
 
-// Uma casa com nove agentes e um dia cheio: o "+N" da Semana e do Mês, e as fotos.
+// A household with nine agents and a full day: the "+N" of Week and Month, and the photos.
 export const AGENTES_MUITOS = {
   prospeccao: { nome: 'Prospecção', personagem: 'prospeccao' }, dev: { nome: 'Desenvolvedor', personagem: 'trabalho' }, nutri: { nome: 'Nutricionista', personagem: 'carreira' },
   dinheiro: { nome: 'Finanças', personagem: 'financas' }, suporte: { nome: 'Suporte', personagem: 'atendimento' }, agenda: { nome: 'Agenda', personagem: 'agenda' }, posts: { nome: 'Divulgação', personagem: 'divulgacao' },

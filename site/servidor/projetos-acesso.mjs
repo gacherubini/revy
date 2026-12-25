@@ -1,5 +1,5 @@
-// Adaptador HTTP -> ops/empresa/projetos-do-agente.mjs: a lista de quem vê cada projeto, a mesma dos dois lados (a janela do
-// projeto e a do agente). Só o dono chega aqui (o servidor confere antes).
+// HTTP adapter -> ops/empresa/projetos-do-agente.mjs: the list of who sees each project, the same from both sides (the project
+// window and the agent's). Only the owner gets here (the server checks first).
 import { botDoAgente, lerAgentes, REVY } from '../../ops/agente/agentes.mjs';
 import { definirAcesso, definirNoAgente, definirNoProjeto, fixoDe, projetosDoAgente } from '../../ops/empresa/projetos-do-agente.mjs';
 import { listarProjetos } from '../../ops/empresa/projetos.mjs';
@@ -8,7 +8,7 @@ import { temSandbox } from '../../ops/claude-code/sandbox.mjs';
 import { donoDe, lerPessoas } from '../../ops/pessoas/pessoa.mjs';
 import { agentesDoRegistro } from './ajustes.mjs';
 
-// `terminal` e `semGithub` dizem o que a restrição tira: de quem está em Todos, nada muda.
+// `terminal` and `semGithub` say what the restriction takes away: for whoever is in Todos, nothing changes.
 export function estadoDoAcesso(raiz, { sandbox = temSandbox, noGithub = brainNoGithub } = {}) {
   const registro = lerAgentes(raiz), pessoas = lerPessoas(raiz), dono = pessoas[donoDe(pessoas)] ?? {};
   const projetos = listarProjetos(raiz).map(({ slug, nome, cor, icone }) => ({ slug, nome, cor, icone }));
@@ -25,7 +25,7 @@ export function estadoDoAcesso(raiz, { sandbox = temSandbox, noGithub = brainNoG
   return { agentes, projetos };
 }
 
-// Uma mudança de cada vez vai como lista de mudanças, que entra sobre o que está gravado; `projetos` troca a lista do agente inteira.
+// One change at a time goes as a list of changes, which applies over what is stored; `projetos` swaps the agent's whole list.
 export function mudarAcesso(raiz, dados, { doProjeto = false, ...opcoes } = {}) {
   const { arquivo, virouEscolhidos } = doProjeto ? definirNoProjeto(raiz, dados.projeto, dados.mudancas)
     : dados.mudancas !== undefined ? definirNoAgente(raiz, dados.agente, dados.mudancas) : definirAcesso(raiz, dados.agente, dados.projetos);

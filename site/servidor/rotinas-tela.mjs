@@ -1,6 +1,6 @@
-// A tela de rotinas (peça 11): o estado que a página desenha e as duas ações do dono (ligar/desligar e mudar o horário).
-// Texto livre não sai daqui: o pedido, o `erro` e o `motivo` do log e os destinos escritos à mão ficam no servidor;
-// a página recebe só rótulos fixos, o nome da rotina e horários.
+// The routines screen (piece 11): the state the page draws and the owner's two actions (turn on/off and change the time).
+// Free text does not leave here: the request, the log's `erro` and `motivo` and the hand-written destinations stay on the server;
+// the page receives only fixed labels, the routine name and times.
 import { existsSync, readFileSync } from 'node:fs';
 import { descreverHorario, HORARIO_PERSONALIZADO, eDeUmaVez, execucoesDoDia, lerCrons, rotinaLigada, validarHorario } from '../../ops/aprovacao/crons.mjs';
 import { ligarRotina, mudarHorarioDaRotina } from '../../ops/aprovacao/rotinas.mjs';
@@ -19,14 +19,14 @@ const LINHAS_DO_LOG = 2000;
 const MAX_NOME = 60;
 const MAX_HOJE = 12;
 export const MAX_ULTIMAS = 7;
-// O calendário mostra o resultado dos dias que passaram até aqui; antes disso, o dia aparece sem marca.
+// The calendar shows the result of the days passed until here; before that, the day appears without mark.
 const HISTORICO_MS = 62 * 24 * 60 * 60000;
 const CONVERSA = /^[a-zA-Z0-9-]{8,64}$/;
 const JANELA_MS = 60 * 60000;
 const SLUG = /^[a-z][a-z0-9-]{0,79}$/;
 
-// As strings que o `rodarDevidos` escreve em `erro` (crons.mjs) e em `motivo` quando nada foi entregue, e as que a rodada grava.
-// Cada uma tem tradução em idioma-en.mjs, já com o "Falhou: " na frente.
+// The strings `rodarDevidos` writes in `erro` (crons.mjs) and in `motivo` when nothing was delivered, and those the round writes.
+// Each has a translation in idioma-en.mjs, already with "Failed: " in front.
 export const ERROS_CONHECIDOS = [
   'horário inválido', 'pessoa não cadastrada', 'projeto não encontrado', 'entrega falhou', 'consulta ao gateway falhou',
   'leitura da fonte falhou', 'gatilho inválido', 'executor inválido', 'entrega inválida', 'fonte do GitHub só do dono: não lida', 'item parou várias vezes',
@@ -50,7 +50,7 @@ export function canalDaRotina(cron, pessoas = {}) {
   });
 }
 
-// Uma hora por dia, em dias da semana quaisquer: `M H * * <* | dias, em lista ou faixa>`. O resto só muda pela conversa.
+// One time per day, on any weekdays: `M H * * <* | days, as list or range>`. The rest only changes through conversation.
 export function editavelDe(horario) {
   const m = /^(\d{1,2}) (\d{1,2}) \* \* (\*|[0-6](?:-[0-6])?(?:,[0-6](?:-[0-6])?)*)$/.exec(String(horario ?? ''));
   if (!m || Number(m[1]) > 59 || Number(m[2]) > 23) return null;
@@ -63,7 +63,7 @@ export function editavelDe(horario) {
   return { hora: `${m[2].padStart(2, '0')}:${m[1].padStart(2, '0')}`, dias: [...dias].sort() };
 }
 
-// As linhas de uma execução (mesmo id e quando; um destino por linha) viram um resultado e um texto fixo.
+// The lines of a run (same id and when; one destination per line) become one result and a fixed text.
 export function resultadoDaExecucao(linhas) {
   const comErro = linhas.find((l) => Object.hasOwn(l, 'erro'));
   if (comErro) return { resultado: 'falha', texto: ERROS_CONHECIDOS.includes(comErro.erro) ? `Falhou: ${comErro.erro}` : 'Falhou' };
@@ -78,9 +78,9 @@ const ultimasDoArquivo = (raiz) => {
   return existsSync(arquivo) ? readFileSync(arquivo, 'utf8').split('\n').slice(-LINHAS_DO_LOG) : [];
 };
 
-// Grupos do log, por id, do mais antigo ao mais novo. Uma execução é id + conversa quando a linha tem conversa: a rotina que roda
-// no painel grava a abertura (noPainel) e, minutos depois, a entrega, cada uma com o seu `quando` (17 dez 2026, a Prospecção
-// aparecia como "Não entregou" com a entrega logo depois). Sem conversa, vale id + quando.
+// Log groups, per id, oldest to newest. A run is id + conversation when the line has a conversation: the routine running
+// on the dashboard writes the opening (noPainel) and, minutes later, the delivery, each with its own `quando` (17 Dec 2026, Prospecting
+// appeared as "Not delivered" with the delivery right after). Without conversation, id + when applies.
 function gruposDoLog(raiz, linhas = ultimasDoArquivo(raiz)) {
   const porId = new Map();
   for (const linha of linhas) {
@@ -105,8 +105,8 @@ function lerLista(raiz) {
 
 const valida = (c) => typeof c.id === 'string' && SLUG.test(c.id) && typeof c.pessoa === 'string' && SLUG.test(c.pessoa);
 
-// Erros de validação que ligarRotina/mudarHorarioDaRotina (ops/aprovacao/rotinas.mjs) levantam de propósito.
-// O resto é falha de escrita: vira 500 com texto fixo, sem o caminho do servidor na tela.
+// Validation errors that ligarRotina/mudarHorarioDaRotina (ops/aprovacao/rotinas.mjs) raise on purpose.
+// The rest is a write failure: becomes 500 with fixed text, without the server path on screen.
 const ERRO_DE_DOMINIO = [/^lembrete de uma vez/, /^cron \S+ não existe$/, /^ligada: true ou false$/, /^horário inválido: use os 5 campos/];
 function gravarRotina(fazer) {
   try { fazer(); } catch (e) {
@@ -115,7 +115,7 @@ function gravarRotina(fazer) {
   }
 }
 
-// Cada horário de hoje já passado casa com o grupo mais antigo ainda livre em [t, fim); sem grupo, sem registro.
+// Each time of today already passed matches the oldest still free group in [t, end); without group, no record.
 function linhaDoDia(execucoes, grupos, ligada, agora) {
   const usados = new Set();
   return execucoes.map((quando, i) => {
@@ -133,13 +133,13 @@ const nomeDaRotina = (cron) => {
   const nome = typeof cron.nome === 'string' ? cron.nome.trim() : '';
   return nome && nome.length <= MAX_NOME && !CONTROLE.test(nome) ? nome : cron.id;
 };
-// O agente apagado de quem a rotina veio (site/servidor/agentes.mjs), já que ela chega desligada à Revy.
+// The deleted agent the routine came from (site/servidor/agentes.mjs), since it arrives at Revy turned off.
 const origemDe = (cron) => (typeof cron.veioDe === 'string' && cron.veioDe.trim() && !CONTROLE.test(cron.veioDe) ? { veioDe: cron.veioDe.trim().slice(0, MAX_NOME) } : {});
 const conversaDe = (g) => { const c = g.linhas.find((l) => typeof l.conversa === 'string' && CONVERSA.test(l.conversa))?.conversa; return c ? { conversa: c } : {}; };
 const ultimasDoLog = (grupos) => grupos.slice(-MAX_ULTIMAS).reverse().map((g) => ({ quando: g.quando, ...resultadoDaExecucao(g.linhas), ...conversaDe(g) }));
 const historicoDoLog = (grupos, agora) => grupos.filter((g) => g.instante >= agora - HISTORICO_MS).map((g) => ({ quando: g.quando, resultado: resultadoDaExecucao(g.linhas).resultado }));
 const agenteDe = (cron) => (typeof cron.agente === 'string' ? cron.agente : null);
-// O nome e o personagem de cada agente: a tela põe o rosto de quem faz ao lado de cada rotina e a lista em "Nova rotina".
+// Each agent's name and character: the screen puts the face of who does it next to each routine and in the "New routine" list.
 const rostosDe = (agentes) => Object.entries(agentes).map(([id, a]) => ({ id, nome: a.nome ?? id, personagem: a.personagem ?? REVY }));
 const agentesDoWorkspace = (raiz) => {
   try { return lerAgentes(raiz); } catch { return {}; }
@@ -161,7 +161,7 @@ function eventoDaTela(cron, agentes) {
   };
 }
 
-// O item da fila vira uma linha de "Últimas vezes": o título da PR é texto de terceiro e só vira link se a URL for do GitHub.
+// The queue item becomes a "Last times" row: the PR title is third-party text and only becomes a link if the URL is GitHub's.
 function ultimaDaFila(cron, u) {
   const instante = Number(u.terminou);
   if (!Number.isFinite(instante)) return null;
@@ -176,7 +176,7 @@ function ultimaDaFila(cron, u) {
   return { quando: new Date(instante).toISOString(), resultado: feito ? 'entregue' : 'falha', texto: `${nome}: ${frase}`, ...(url ? { url } : {}) };
 }
 
-// Só os grupos com erro do log entram nas últimas da rotina de evento: o resto das execuções já vem de `fila.ultimas`.
+// Only the groups with log error go into the event routine's last ones: the rest of the runs already come from `fila.ultimas`.
 const errosDoLog = (grupos) => grupos
   .filter((g) => g.linhas.some((l) => Object.hasOwn(l, 'erro')))
   .slice(-MAX_ULTIMAS)
@@ -211,7 +211,7 @@ export function estadoRotinas(raiz, { agora = Date.now() } = {}) {
 
   const rotinas = crons.map((cron) => {
     let horario = null;
-    try { horario = validarHorario(cron.horario); } catch { /* horário inválido: a rotina aparece, sem horários */ }
+    try { horario = validarHorario(cron.horario); } catch { /* invalid time: the routine appears, without times */ }
     const ligada = rotinaLigada(cron);
     const deUmaVez = eDeUmaVez(cron);
     const execucoes = horario ? execucoesDoDia(horario, agora) : [];
@@ -223,7 +223,7 @@ export function estadoRotinas(raiz, { agora = Date.now() } = {}) {
       nome: nomeDaRotina(cron),
       horario,
       quando: descreverHorario(cron.horario),
-      // A tela decide a dica pelo campo, não comparando a frase.
+      // The screen decides the tip by the field, not by comparing the sentence.
       ...(descreverHorario(cron.horario) === HORARIO_PERSONALIZADO && { personalizado: true }),
       ligada,
       ...origemDe(cron),
@@ -233,7 +233,7 @@ export function estadoRotinas(raiz, { agora = Date.now() } = {}) {
       vezesHoje: execucoes.length,
       hoje: execucoes.length > MAX_HOJE ? null : linhaDoDia(execucoes, grupos, ligada, agora),
       ultimas: ultimasDoLog(grupos),
-      // A que roda o dia todo tem lugar próprio na tela, fora do calendário.
+      // The all-day one has its own place on screen, outside the calendar.
       historico: execucoes.length > MAX_HOJE ? [] : historicoDoLog(grupos, agora),
       editavel: deUmaVez ? null : editavelDe(horario),
     };
@@ -244,18 +244,18 @@ export function estadoRotinas(raiz, { agora = Date.now() } = {}) {
   return { agora: new Date(agora).toISOString(), dia, fuso: fuso(), pessoas, agentes: rostosDe(agentesDoWorkspace(raiz)), rotinas };
 }
 
-/** Para a tela Monitor: as rotinas que existem e as execuções do log desde `desde` (ms), por id. Execução é o grupo com resultado:
- * a conversa aberta que ainda não terminou e o item adiado ficam fora. A lista ilegível vale por nenhuma rotina. */
+/** For the Monitor screen: the routines that exist and the log runs since `desde` (ms), per id. A run is the group with a result:
+ * the open conversation not yet finished and the postponed item stay out. An unreadable list counts as no routine. */
 export function rotinasEExecucoes(raiz, desde) {
   let existentes = [];
-  try { existentes = lerLista(raiz).filter(valida).filter((c) => !ehDeEvento(c) || moduloLigado('rotinasEvento', raiz)); } catch { /* a tela de rotinas é que mostra o arquivo quebrado */ }
+  try { existentes = lerLista(raiz).filter(valida).filter((c) => !ehDeEvento(c) || moduloLigado('rotinasEvento', raiz)); } catch { /* the routines screen is what shows the broken file */ }
   const execucoes = new Map([...gruposDoLog(raiz, linhasDesde(arquivoCronsLog(raiz), desde))].map(([id, grupos]) => [id, grupos.filter((g) => g.linhas.some((l) => Object.hasOwn(l, 'erro') || typeof l.entregue === 'boolean')).map((g) => ({
     instante: g.instante, fim: Math.max(...g.linhas.map((l) => Date.parse(l.quando))), linhas: g.linhas, conversa: conversaDe(g).conversa ?? null, ...resultadoDaExecucao(g.linhas),
   }))]));
   return { rotinas: rotinasLigado(raiz) ? existentes.map((c) => ({ id: c.id, nome: nomeDaRotina(c), agente: agenteDe(c) ?? REVY, ligada: rotinaLigada(c), deUmaVez: !ehDeEvento(c) && eDeUmaVez(c) })) : [], execucoes };
 }
 
-// Ligar ou mudar o horário de uma rotina. A ordem das checagens: rotina, valor, lembrete de uma vez.
+// Turn on or change a routine's time. The order of checks: routine, value, one-time reminder.
 export function acaoRotina(raiz, acao, dados, { agora = Date.now() } = {}) {
   const lista = lerLista(raiz).filter(valida);
   const id = dados?.id;
@@ -268,9 +268,9 @@ export function acaoRotina(raiz, acao, dados, { agora = Date.now() } = {}) {
     if (ehDeEvento(cron)) throw erro(409, 'Rotina por evento não tem horário.');
     const horario = horarioCron(dados.hora, dados.dias);
     if (horario === null) throw erro(400, 'Horário inválido.');
-    // Horário fora dos formatos do formulário só muda pela conversa; um horário quebrado pode ser consertado aqui.
+    // A time outside the form formats only changes through conversation; a broken time can be fixed here.
     let atual = null;
-    try { atual = validarHorario(cron.horario); } catch { /* horário inválido: a ficha conserta */ }
+    try { atual = validarHorario(cron.horario); } catch { /* invalid time: the sheet fixes it */ }
     if (!eDeUmaVez(cron) && atual !== null && editavelDe(atual) === null) throw erro(409, 'Este horário só muda pela conversa.');
     gravarRotina(() => mudarHorarioDaRotina(raiz, id, horario));
   } else {

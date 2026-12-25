@@ -2,8 +2,8 @@ import { listarSkill } from './skills.mjs';
 import { lerPessoas } from '../../ops/pessoas/pessoa.mjs';
 import { lerProjeto } from '../../ops/empresa/projetos.mjs';
 
-// Contexto da tela de onde a pessoa clicou em "Conversar": chips de pedido e a nota para o agente.
-// Tudo vem de template, sem modelo. Nome de skill, pessoa e projeto é conferido contra o que existe.
+// Context of the screen where the person clicked "Talk": request chips and the note for the agent.
+// All comes from templates, without model. Skill, person and project names are checked against what exists.
 const FIXOS = {
   rotinas: { selo: 'Rotinas', chips: ['Quais rotinas estão ativas?', 'Quais rotinas rodaram esta semana?', 'Quero criar uma rotina nova'], nota: 'a pessoa está vendo a tela de Rotinas do painel.' },
   mapa: { selo: 'Mapa', chips: ['Me dá um resumo do que existe no escritório', 'Quais skills e rotinas temos?', 'Quais fontes estão conectadas?'], nota: 'a pessoa está vendo o mapa do painel (agente, pessoas, rotinas, skills e fontes).' },
@@ -30,7 +30,7 @@ export function contextoDaTela(raiz, tela) {
   if (de === 'projeto') {
     const slug = tela.projeto;
     let p = null;
-    if (typeof slug === 'string') try { p = lerProjeto(raiz, slug); } catch { /* inválido */ }
+    if (typeof slug === 'string') try { p = lerProjeto(raiz, slug); } catch { /* invalid */ }
     if (!p) return null;
     return { de, projeto: p.slug, selo: p.nome, nota: null,
       chips: [`Resume o projeto ${p.nome}`, `O que falta fazer no projeto ${p.nome}?`, `Quais arquivos o projeto ${p.nome} tem?`, `Quantas horas o projeto ${p.nome} tem lançadas?`] };

@@ -1,4 +1,4 @@
-// Adaptador HTTP -> ops/empresa/projetos.mjs: só valida o formato dos pedidos e devolve o que o painel precisa.
+// HTTP adapter -> ops/empresa/projetos.mjs: only validates the request format and returns what the dashboard needs.
 import { lstatSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { COM_DATA, DO_CLIENTE, lerFato as lerFatoDe, situacao, TIPOS, UNICOS } from '../../ops/empresa/fatos.mjs';
@@ -14,14 +14,14 @@ import { fuso } from '../../ops/comum/fuso.mjs';
 export const LIMITE_ARQUIVO_PROJETO = Math.ceil(MAX_REFERENCIA * 4 / 3) + 1024;
 export const LIMITE_IMAGEM_PROJETO = Math.ceil(MAX_IMAGEM * 4 / 3) + 1024;
 
-// Memória do projeto (peça 5): o cartão `_casa` é o MEMORY.md da raiz; o do projeto, o do cliente e as propostas abertas vêm juntos.
+// Project memory (piece 5): the `_casa` card is the root MEMORY.md; the project's, the client's and the open proposals come together.
 export const CASA = '_casa';
 const DIA = /^\d{4}-\d{2}-\d{2}$/;
 export const hojeEmSaoPaulo = agora => new Date(agora).toLocaleDateString('en-CA', { timeZone: fuso() });
 const memoriaDoProjeto = slug => `Projects/${slug}/MEMORY.md`;
 const memoriaDoCliente = cliente => `Spaces/${cliente}/MEMORY.md`;
 
-// Os MEMORY.md que um projeto enxerga: o dele e o do cliente. Na `_casa`, só o da raiz.
+// The MEMORY.md a project sees: its own and the client's. On `_casa`, only the root one.
 function arquivosDe(raiz, slug) {
   if (slug === CASA) return { projeto: 'MEMORY.md', cliente: null };
   const p = projetoDe(raiz, slug);
@@ -32,22 +32,22 @@ const vivo = f => !f.substituido;
 const comLinha = (f, caminho, hoje) => ({ ...f, caminho, linha: f.cru, situacao: situacao(f, hoje) });
 const fatosDe = (raiz, caminho, hoje) => caminho ? fatosDoArquivo(raiz, caminho).map(f => comLinha(f, caminho, hoje)) : [];
 
-// O título do MEMORY.md do cliente; sem ele, o slug em palavras ("cliente-alfa" vira "Cliente alfa"), nunca o slug cru.
+// The title of the client MEMORY.md; without it, the slug in words ("cliente-alfa" becomes "Cliente alfa"), never the raw slug.
 const emPalavras = (slug) => { const t = String(slug).replace(/[-_]+/g, ' ').trim(); return t ? t[0].toUpperCase() + t.slice(1) : String(slug); };
 function nomeDoCliente(raiz, cliente) {
   try { return /^# (.+)$/m.exec(readFileSync(join(raiz, 'Spaces', cliente, 'MEMORY.md'), 'utf8'))?.[1].trim() || emPalavras(cliente); } catch { return emPalavras(cliente); }
 }
 
 async function filaDe(raiz) {
-  try { return await pendentes(raiz); } catch { return []; /* banco fora: a memória abre sem as propostas */ }
+  try { return await pendentes(raiz); } catch { return []; /* database down: memory opens without the proposals */ }
 }
 
 function propostasDe(raiz, fila, caminhos) {
-  // So proposta de linha: "ainda vale?" e edicao de arquivo inteiro ficam na gaveta da fila, que mostra a diferenca.
+  // Only line proposals: "still valid?" and whole-file edits stay in the queue drawer, which shows the difference.
   return fila.filter(x => (x.tipo ?? 'linha') === 'linha' && caminhos.includes(x.caminho)).map(x => {
     const atual = UNICOS.includes(x.tipoFato) && fatosDoArquivo(raiz, x.caminho).find(f => f.tipo === x.tipoFato && vivo(f) && !f.resolvido);
     const novo = lerFatoDe(x.linha);
-    // Mesma busca da aprovação: linha igual, a primeira. Se sumiu, vira proposta comum.
+    // Same search as approval: equal line, the first. If it vanished, becomes a common proposal.
     const velha = x.substitui && fatosDoArquivo(raiz, x.caminho).find(f => f.cru === x.substitui);
     const contradiz = velha ? { texto: velha.texto, fonte: velha.fonte ?? velha.autor ?? null, link: velha.link, ate: velha.ate, data: velha.data } : null;
     return { tipo: 'sim', caminho: x.caminho, propostaId: x.id, texto: x.linha, ...(!contradiz && atual ? { antigo: atual.texto } : {}), fonte: novo?.fonte ?? x.pessoa, ...(novo?.link ? { link: novo.link } : {}), ...(novo?.ate ? { ate: novo.ate } : {}), ...(contradiz ? { contradiz } : {}) };
@@ -75,17 +75,17 @@ export async function memoriaDe(raiz, slug, hoje, fila) {
   };
 }
 
-// Sem `memoria`, o objeto de hoje. Com ela, o cartão `_casa` vem primeiro e cada projeto ganha a contagem de pendências.
+// Without `memoria`, today's object. With it, the `_casa` card comes first and each project gets the pending count.
 export async function estadoProjetos(raiz, { memoria = false, hoje } = {}) {
   let pessoas = {};
-  try { pessoas = JSON.parse(readFileSync(arquivoPessoas(raiz), 'utf8')); } catch { /* sem pessoas */ }
+  try { pessoas = JSON.parse(readFileSync(arquivoPessoas(raiz), 'utf8')); } catch { /* without people */ }
   const colaboradores = Object.keys(pessoas).filter(p => !pessoas[p]?.dono);
   if (!memoria) return { projetos: listarProjetos(raiz).map(p => { const l = lerProjeto(raiz, p.slug); return { ...p, arquivos: l.arquivos.length, imagem: l.imagem }; }), pessoas: colaboradores };
   const fila = await filaDe(raiz);
   const contar = async slug => {
     const c = { atrasados: 0, sim: 0 }, m = await memoriaDe(raiz, slug, hoje, fila);
     for (const x of m.pendencias) c[{ atrasado: 'atrasados', sim: 'sim' }[x.tipo]]++;
-    // `abertas`: prazos e pendências por resolver, o número do cartão.
+    // `abertas`: deadlines and pending items to resolve, the card number.
     return { contagem: c, abertas: m.fatos.filter(f => vivo(f) && !f.resolvido && COM_DATA.includes(f.tipo)).length };
   };
   const projetos = [{ slug: CASA, nome: lerCliente(raiz).nome, arquivos: 0, imagem: null, ...await contar(CASA) }];
@@ -99,7 +99,7 @@ export function projetoDe(raiz, slug) {
   return p;
 }
 
-// O arquivo só é achado se constar na listagem do projeto (slug e nome validados por ops/empresa/projetos.mjs).
+// The file is only found if it is in the project listing (slug and name validated by ops/empresa/projetos.mjs).
 export function arquivoDeConhecimento(raiz, slug, nome) {
   const p = lerProjeto(raiz, slug);
   if (!p || !p.arquivos.some(a => a.nome === nome)) return null;
@@ -108,7 +108,7 @@ export function arquivoDeConhecimento(raiz, slug, nome) {
   return { caminho, nome, formato: extensao(nome) };
 }
 
-// A imagem do crachá: só o arquivo que lerProjeto achou (arquivo de verdade, sem symlink).
+// The badge image: only the file lerProjeto found (a real file, without symlink).
 export function imagemDoProjeto(raiz, slug) {
   const im = lerProjeto(raiz, slug)?.imagem;
   return im ? { caminho: join(raiz, 'Projects', slug, im.nome), tipo: TIPOS_IMAGEM[im.formato] } : null;
@@ -118,8 +118,8 @@ export function colheitaDe(raiz) {
   return { colheita: listarColheita(raiz) };
 }
 
-// As rotinas (crons) amarradas a este projeto; o painel só precisa de horário, pedido,
-// rótulo e quem recebe. Projeto inexistente vira 404, como no GET do próprio projeto.
+// The routines (crons) tied to this project; the dashboard only needs time, request,
+// label and who receives. A nonexistent project becomes 404, as in the GET of the project itself.
 export function rotinasDe(raiz, slug) {
   projetoDe(raiz, slug);
   return lerCrons(raiz)

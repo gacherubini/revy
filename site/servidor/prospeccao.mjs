@@ -1,6 +1,6 @@
-// Rotas do painel para o agente de Prospecção (/api/prospeccao/<agente>/*): o Quadro de leads, a Busca e o Configurar. Só montam as
-// respostas: as regras ficam em ops/prospeccao/. Cada função devolve o corpo JSON ou lança erro(status, mensagem); o
-// server.mjs cuida de dono, CSRF e origem, e do 404 com o módulo desligado. O telefone do lead não sai daqui.
+// Dashboard routes for the Prospecting agent (/api/prospeccao/<agent>/*): the leads Board, Search and Settings. They only build the
+// responses: the rules are in ops/prospeccao/. Each function returns the JSON body or throws error(status, message);
+// server.mjs handles owner, CSRF and origin, and the 404 with the module off. The lead's phone does not leave here.
 import { readFileSync } from "node:fs";
 import { lerAgentes, slugDoNome, tipoDoAgente } from "../../ops/agente/agentes.mjs";
 import { erro } from "../../ops/comum/util.mjs";
@@ -26,23 +26,23 @@ import { commitarMolde, instalarMolde, apagarRascunhoDoMolde, pastaDoAgente, ras
 import { sync } from "../../ops/empresa/git-sync.mjs";
 import { criarConexaoProspeccao } from "./prospeccao-conexao.mjs";
 
-// /api/prospeccao/<agente>/<ação>; a ação pode ter barra ("lead/assumir").
+// /api/prospeccao/<agent>/<action>; the action may have a slash ("lead/assumir").
 const CAMINHO = /^\/api\/prospeccao\/([^/]+)\/(.+)$/;
 const partes = (caminho) => { const [, agente, acao] = CAMINHO.exec(caminho) ?? []; return { agente, acao }; };
 
-// As ações que escrevem, na lista de POST do server.mjs. Toda chave de `escritas` (abaixo) entra aqui.
+// The actions that write, in the server.mjs POST list. Every key of `escritas` (below) goes in here.
 const ACOES_POST = Object.freeze(["lead/assumir", "lead/cliente", "lead/entregue", "lead/perdido", "lead/devolver", "devolver-em-lote", "buscar", "nicho", "listas", "texto", "conectar", "desconectar", "controle", "previa"]);
-// As pendências e os avisos do sino valem para todos os agentes de prospecção; casam antes das rotas por agente.
+// The pending items and bell notices apply to all prospecting agents; they match before the per-agent routes.
 const ROTA_PENDENCIAS = "/api/prospeccao/pendencias", ROTA_DECIDIR = "/api/prospeccao/pendencias/decidir";
 const ROTA_AVISOS = "/api/prospeccao/avisos", ROTA_VISTO = "/api/prospeccao/avisos/visto";
 export const ehRotaPostProspeccao = (caminho) => caminho === ROTA_DECIDIR || caminho === ROTA_VISTO || ACOES_POST.includes(partes(caminho).acao);
 
-// A rota das tools (/api/prospeccao/rodada/<execução>/tool) é do MCP, que roda na mesma máquina: só chega direto por loopback,
-// nunca pelo túnel nem por proxy (esses levam cabeçalhos de quem veio de fora).
+// The tools route (/api/prospeccao/rodada/<run>/tool) is the MCP's, which runs on the same machine: only arrives straight by loopback,
+// never through the tunnel or proxy (those carry headers of who came from outside).
 export const ROTA_TOOL = /^\/api\/prospeccao\/rodada\/(\d{1,15})\/tool$/;
 export const LIMITE_TOOL = 64 * 1024;
 
-/** Em produção `banco` é a função preguiçosa (ops/comum/banco.mjs); leads e buscas precisam de `consultar` e `transacao`. */
+/** In production `banco` is the lazy function (ops/comum/banco.mjs); leads and searches need `consultar` and `transacao`. */
 export const bancoDaProspeccao = (banco) => (typeof banco !== "function" ? banco : {
   consultar: async (...a) => (await banco()).consultar(...a),
   transacao: async (fazer) => (await banco()).transacao(fazer),
@@ -51,14 +51,14 @@ export const bancoDaProspeccao = (banco) => (typeof banco !== "function" ? banco
 const CANAIS = ["whatsapp", "instagram"];
 const DATAS_DE_CONTATO = ["abordadaEm", "lembreteEm", "followUpEm", "exemploEm", "printEm", "audioEm", "ultimaDelaEm"];
 
-// O que for mais novo: a última mensagem guardada ou as datas do lead (o importado pode não ter conversa).
+// Whichever is newer: the last stored message or the lead dates (an imported one may have no conversation).
 function ultimoContato(lead, tsDaMensagem) {
   const datas = [...DATAS_DE_CONTATO.map((c) => lead[c]), lead.previa?.enviadaEm].map((d) => Date.parse(d ?? ""));
   const quando = Math.max(...[...datas, tsDaMensagem ?? NaN].filter(Number.isFinite));
   return Number.isFinite(quando) ? new Date(quando).toISOString() : null;
 }
 
-// O card do Quadro: só o que a tela mostra.
+// The Board card: only what the screen shows.
 const paraCard = (lead, tsDaMensagem, estadoFino = null) => ({
   id: lead.id, nome: lead.nome, nomeExibicao: lead.nomeExibicao, cidade: lead.cidade, canal: lead.canal, nicho: lead.nicho,
   etapa: lead.etapa, rotulo: ROTULO_DA_ETAPA[lead.etapa], estadoFino, coluna: colunaDoLead(lead), ultimoContato: ultimoContato(lead, tsDaMensagem),
@@ -66,7 +66,7 @@ const paraCard = (lead, tsDaMensagem, estadoFino = null) => ({
     previa: Boolean(lead.previa && !lead.previa.apagadaEm), aguardandoVoce: Boolean(lead.aguardandoDono),
     assumida: lead.assumida, telefoneRepetido: lead.telefoneRepetido,
   },
-  // Por que o lead espera o dono, em palavras (texto nosso, não do lead).
+  // Why the lead waits for the owner, in words (our text, not the lead's).
   ...(lead.aguardandoDono && { esperando: { motivo: motivoEmPalavras(lead.aguardandoDono), desde: lead.aguardandoDono.desde ?? null } }),
 });
 
@@ -76,10 +76,10 @@ function idDoLead(v) {
   return id;
 }
 
-// O nicho como o Configurar lê e manda de volta: os campos dele, mais o estado e a versão.
+// The niche as Settings reads and sends back: its fields, plus state and version.
 const paraConfig = ({ id, agente, atualizado, ...nicho }) => nicho;
 
-// O slug é interno: sai do nome, sem repetir, dentro do limite de `validarNicho` (2 a 40).
+// The slug is internal: comes from the name, without repeating, within `validarNicho`'s limit (2 to 40).
 function slugDoNicho(nome, existentes) {
   const slug = slugDoNome(String(nome ?? "").slice(0, 30), []);
   return slugDoNome(slug.length < 2 ? `nicho-${slug}` : slug, existentes);
@@ -92,28 +92,28 @@ function versaoDoTexto(v) {
 }
 
 /**
- * `buscas` é o criarBuscas do processo (ops/prospeccao/busca.mjs). Rota nova: uma função em `leituras` ou em `escritas`
- * (e, se escreve, o nome dela em ACOES_POST). Todas recebem o id de um agente de prospecção já conferido.
+ * `buscas` is the process's criarBuscas (ops/prospeccao/busca.mjs). New route: a function in `leituras` or in `escritas`
+ * (and, if it writes, its name in ACOES_POST). All receive the id of an already checked prospecting agent.
  */
 export function criarRotasProspeccao({
   raiz, banco, buscas, agora = () => Date.now(), avisar = null, liberado = ENVIO_LIBERADO, paraSvg = null,
   conexao = criarConexaoProspeccao({ raiz, paraSvg }),
-  // O print de amostra da seção Prévia; os testes põem um `gerarPrint` falso.
+  // The sample screenshot of the Preview section; the tests put a fake `gerarPrint`.
   prints = criarPrints({ banco, raiz }),
-  // Depois de uma decisão que libera envio, o serviço despacha já. Serviço parado: em silêncio, o relógio dele pega depois.
-  acordar = async (agente) => { try { await chamarServico(pastaDoServico(raiz), "/acordar", { agente }, { prazoMs: 3000 }); } catch { /* sem serviço */ } },
-  // A pasta de trabalho do agente (rascunhos de molde) e o commit do molde aprovado (o painel passa o git-sync em processo à parte).
+  // After a decision that releases a send, the service dispatches at once. Service stopped: silently, its clock catches it later.
+  acordar = async (agente) => { try { await chamarServico(pastaDoServico(raiz), "/acordar", { agente }, { prazoMs: 3000 }); } catch { /* without service */ } },
+  // The agent work folder (mold drafts) and the approved mold commit (the dashboard passes git-sync in a separate process).
   pastaAgente = (agente) => pastaDoAgente(raiz, agente),
   sincronizar = async (opcoes) => sync(opcoes), pausaSync = 1000,
 }) {
-  // O ts da última mensagem de cada lead do agente (ou só do `lead`).
+  // The ts of the last message of each of the agent's leads (or only of `lead`).
   async function ultimasMensagens(agente, lead = null) {
     const { rows } = await banco.consultar(
       `select c.lead, max(m.ts) as ts from prospeccao_conversas c join prospeccao_mensagens m on m.conversa = c.id
        where c.agente = $1 and c.lead is not null and ($2::bigint is null or c.lead = $2) group by c.lead`, [agente, lead]);
     return new Map(rows.map((r) => [Number(r.lead), Number(r.ts)]));
   }
-  // Envios abertos, pendências abertas e a última mensagem de cada lead, para o estado fino do card.
+  // Open sends, open pending items and the last message of each lead, for the card's fine state.
   async function contextoDoCard(agente, lead = null) {
     const [envios, pendencias, mensagens] = await Promise.all([
       banco.consultar(`select lead, tipo, estado from prospeccao_envios where agente = $1 and estado in ('na-fila', 'enviando', 'ensaio') and lead is not null and ($2::bigint is null or lead = $2)`, [agente, lead]),
@@ -137,8 +137,8 @@ export function criarRotasProspeccao({
   }
   const doAgente = (lead, agente) => { if (lead?.agente !== agente) throw erro(404, "Lead não encontrado."); return lead; };
 
-  // Quatro coisas que o painel mostra do envio: o interruptor, a liberação do código, o ensaio por tipo e a pausa. `respostasLigadas`
-  // é do bloco (Configurar), só lido aqui.
+  // Four things the dashboard shows about sending: the switch, the code release, the rehearsal per type and the pause. `respostasLigadas`
+  // belongs to the block (Settings), only read here.
   async function estadoDoControle(agente) {
     const { ensaio, respostasLigadas } = lerAgentes(raiz)[agente].prospeccao;
     const c = await lerControle(banco, agente);
@@ -153,7 +153,7 @@ export function criarRotasProspeccao({
       return { svg };
     },
     async controle(agente) { return estadoDoControle(agente); },
-    // O print de amostra do molde do nicho ("Loja Exemplo", 4,8, 120 avaliações, a 1ª cidade), guardado por molde.
+    // The niche mold's sample screenshot ("Loja Exemplo", 4.8, 120 reviews, the 1st city), kept per mold.
     async "previa/amostra"(agente, consulta) {
       const nicho = await lerNicho(banco, agente, consulta.get("nicho") ?? "");
       if (!nicho) throw erro(404, "Esse nicho não existe.");
@@ -163,7 +163,7 @@ export function criarRotasProspeccao({
       if (!arquivo) throw erro(404, "Não deu para gerar o print de amostra agora.");
       return { png: readFileSync(arquivo) };
     },
-    // A vitrine de amostra do molde que o agente propôs (a pendência aberta ou já decidida), pelo mesmo navegador travado.
+    // The sample showcase of the mold the agent proposed (the open or already decided pending item), through the same locked-down browser.
     async "previa/molde"(agente, consulta) {
       const id = Number(consulta.get("pendencia"));
       if (!Number.isSafeInteger(id) || id < 1) throw erro(400, "Pendência inválida.");
@@ -193,12 +193,12 @@ export function criarRotasProspeccao({
       const lead = doAgente(await lerLead(banco, idDoLead(consulta.get("id"))), agente);
       return { lead: await cardDe(lead), mensagens: await mensagensDoLead(banco, lead.id, { ultimas: 100 }) };
     },
-    // `opcoes`: só o que a Busca aceita agora, nicho ativo com as cidades que ela usaria (nenhuma = não dá para buscar).
+    // `opcoes`: only what the Search accepts now, active niche with the cities it would use (none = cannot search).
     async buscas(agente) {
       const [ultimas, ativos, listas] = await Promise.all([buscas.ultimas(agente, 10), listarNichos(banco, agente, { estados: ["ativo"] }), lerListas(banco, agente)]);
       return { buscas: ultimas, opcoes: ativos.map((n) => ({ slug: n.slug, nome: n.nome, cidades: cidadesDoNicho(n, listas).map((c) => c.nome) })) };
     },
-    // O Trabalho do chat do agente: o que ele fez, um bloco por dia (`dias`, de 1 a 7; padrão 2), nome do lead sem telefone.
+    // The Work view of the agent chat: what it did, one block per day (`dias`, 1 to 7; default 2), lead name without phone.
     async trabalho(agente, consulta) {
       const v = consulta.get("dias");
       const dias = v === null ? 2 : Number(v);
@@ -215,13 +215,13 @@ export function criarRotasProspeccao({
     },
   };
 
-  // Ler, juntar e gravar numa transação só, com o agente travado: duas abas nunca apagam a mudança uma da outra.
+  // Read, merge and write in a single transaction, with the agent locked: two tabs never erase each other's change.
   const noAgente = (agente, fazer) => banco.transacao(async (q) => { const tx = { consultar: q }; await travarAgente(tx, agente); return fazer(tx); });
   async function gravarNicho(tx, agente, nicho, estado) {
     const novo = nicho.slug === undefined, atual = novo ? null : await lerNicho(tx, agente, nicho.slug, { travar: true });
     if (!novo && !atual) throw erro(404, "Esse nicho não existe mais.");
     const salvos = await listarNichos(tx, agente), { estado: estadoAtual, versao: _versao, ...campos } = atual ? paraConfig(atual) : {};
-    // A pasta do molde só é conferida quando o molde mudou: um nicho cujo molde sumiu ainda pode ser pausado ou trocar de prévia.
+    // The mold folder is only checked when the mold changed: a niche whose mold vanished can still be paused or switch preview.
     const moldeNovo = (nicho.molde !== undefined ? nicho.molde : campos.molde) ?? null, conferir = moldeNovo !== (campos.molde ?? null) ? raiz : undefined;
     const n = validarNicho({ ...campos, ...nicho, ...(novo && { slug: slugDoNicho(nicho.nome, salvos.map((s) => s.slug)) }) }, { raiz: conferir });
     const chave = ({ nome, canal }) => `${canal} ${normalizar(nome)}`;
@@ -229,7 +229,7 @@ export function criarRotasProspeccao({
     if (igual) throw erro(409, `Já existe um nicho com o nome "${igual.nome}".`);
     const novoEstado = estado ?? estadoAtual;
     await salvarNicho(tx, { agente, nicho: n, estado: novoEstado, raiz: conferir });
-    // Ativar (ou pausar) um rascunho pela Configurar decide o pedido dele: senão o sino guarda um item que nunca mais aprova.
+    // Activating (or pausing) a draft through Settings decides its request: otherwise the bell keeps an item that never approves again.
     if (atual && estadoAtual === "rascunho" && novoEstado !== "rascunho") {
       await tx.consultar(
         `update prospeccao_pendencias set estado = $3, decidida = now(), decidida_por = 'dono'
@@ -240,7 +240,7 @@ export function criarRotasProspeccao({
     return { nicho: paraConfig(await lerNicho(tx, agente, n.slug)) };
   }
 
-  // Uma transação só por lead: trava a linha, confere o agente, roda `regra` (síncrona) e depois `ajuste` (com a conversa).
+  // A single transaction per lead: locks the row, checks the agent, runs `regra` (synchronous) and then `ajuste` (with the conversation).
   async function comoDono(agente, dados, regra, ajuste) {
     const id = idDoLead(dados.id);
     const lead = await banco.transacao((q) => {
@@ -260,7 +260,7 @@ export function criarRotasProspeccao({
   const escritas = {
     async conectar(agente) { return conexao.conectar(agente); },
     async desconectar(agente) { return conexao.desconectar(agente); },
-    // Ligar o envio passa por `ligarEnvio`: sem a liberação do código dá 409 e o banco não muda.
+    // Turning on sending goes through `ligarEnvio`: without the code release gives 409 and the database does not change.
     async controle(agente, dados) {
       if ("respostasLigadas" in dados) throw erro(400, "As respostas ligadas se mudam no Configurar do agente.");
       for (const campo of ["envioLigado", "pausado"]) if (dados[campo] !== undefined && typeof dados[campo] !== "boolean") throw erro(400, `O campo ${campo} deve ser verdadeiro ou falso.`);
@@ -277,8 +277,8 @@ export function criarRotasProspeccao({
     async "lead/assumir"(agente, dados) {
       const id = idDoLead(dados.id);
       if (typeof dados.assumir !== "boolean") throw erro(400, "Diga se é para assumir ou devolver.");
-      // Uma transação só: o lead fica travado enquanto a conversa é lida. O devolver aprende a conversa inteira (limite
-      // nulo), não só as 100 da tela: mensagem do dono que ficasse de fora faria a próxima leitura reassumir.
+      // A single transaction: the lead stays locked while the conversation is read. devolver learns the whole conversation (limit
+      // null), not only the screen's 100: an owner message left out would make the next read take over again.
       const lead = await banco.transacao((q) => {
         const tx = { consultar: q };
         return mudarLead(tx, id, async (l) => {
@@ -289,7 +289,7 @@ export function criarRotasProspeccao({
       });
       return { lead: await cardDe(lead) };
     },
-    // O dono resolve a passagem. Cada uma troca a etapa e encerra a espera; erro de regra vira 409 (etapa) ou 400 (valor).
+    // The owner resolves the handoff. Each one switches the stage and ends the wait; a rule error becomes 409 (stage) or 400 (value).
     async "lead/cliente"(agente, dados) {
       const preco = dados.preco === undefined || dados.preco === null || dados.preco === "" ? undefined : dados.preco;
       return comoDono(agente, dados, (l) => marcarCliente(l, { preco }, new Date(agora())));
@@ -305,17 +305,17 @@ export function criarRotasProspeccao({
         marcarPerdido(l, motivo); encerrarEspera(l);
       });
     },
-    // Devolver ao agente: a conversa volta para ele e a espera acaba.
+    // Return to the agent: the conversation goes back to it and the wait ends.
     async "lead/devolver"(agente, dados) {
       return comoDono(agente, dados, (l) => { if (l.etapa === "perdido") throw erro(409, "Lead perdido não volta ao agente."); }, async (l, tx, id) => {
         devolver(l, (await mensagensDoLead(tx, id, { ultimas: null })).map(paraLeitura)); encerrarEspera(l);
       });
     },
-    // Perdido fica como está: não entra no agente de novo por engano.
+    // Lost stays as is: it does not go into the agent again by mistake.
     async "devolver-em-lote"(agente, dados) {
       if (!Array.isArray(dados.ids) || !dados.ids.length || dados.ids.length > 200) throw erro(400, "Mande de 1 a 200 leads.");
       const ids = [...new Set(dados.ids.map(idDoLead))];
-      // Tudo ou nada: um lead de outro agente (404) desfaz os que já tinham sido devolvidos. Em ordem de id, para duas abas não se travarem.
+      // All or nothing: a lead of another agent (404) undoes those already returned. In id order, so two tabs do not deadlock.
       let devolvidos = 0, ignorados = 0;
       await banco.transacao(async (q) => {
         const tx = { consultar: q };
@@ -341,28 +341,28 @@ export function criarRotasProspeccao({
         const { id, avisos } = await buscas.iniciar({ agente, nicho: dados.nicho, cidade });
         return { busca: id, avisos };
       } catch (e) {
-        // A frase da Busca pede lat e lon (é para quem manda a cidade pronta); aqui quem lê é o dono, na tela.
+        // The Search sentence asks for lat and lon (it is for whoever sends the ready city); here the reader is the owner, on screen.
         if (nome && e.status === 400) throw erro(400, `A cidade "${nome.slice(0, 60)}" não está mais entre as cadastradas. Escolha outra da lista.`);
         throw e;
       }
     },
-    // Sem `slug`, é um nicho novo e vem inteiro. Com `slug`, só o que mudou: o resto, e o estado, ficam como estão no banco.
+    // Without `slug`, it is a new niche and comes whole. With `slug`, only what changed: the rest, and the state, stay as in the database.
     async nicho(agente, { nicho, estado }) {
       if (nicho === null || typeof nicho !== "object" || Array.isArray(nicho)) throw erro(400, "O nicho deve ser um objeto.");
       return noAgente(agente, (tx) => gravarNicho(tx, agente, nicho, estado));
     },
-    // Prévia do nicho: sem prévia (o lembrete leva o link) ou o print do site. Trocar de molde é pedir no chat.
+    // Niche preview: without preview (the reminder takes the link) or the site screenshot. Switching mold is asked in chat.
     async previa(agente, { nicho, previa }) {
       if (typeof nicho !== "string" || !nicho) throw erro(400, "Escolha o nicho.");
       if (!["nada", "print"].includes(previa)) throw erro(400, "A prévia deve ser nada ou print.");
       return noAgente(agente, (tx) => gravarNicho(tx, agente, { slug: nicho, previa }));
     },
-    // Cada seção manda só as listas dela; as outras ficam como estão.
+    // Each section sends only its lists; the others stay as they are.
     async listas(agente, { listas }) {
       validarListas(listas);
       return noAgente(agente, async (tx) => ({ listas: await salvarListas(tx, agente, { ...await lerListas(tx, agente), ...listas }) }));
     },
-    // Sempre uma versão nova: `voltarPara` grava de novo o texto da versão antiga.
+    // Always a new version: `voltarPara` writes the old version's text again.
     async texto(agente, dados) {
       const texto = "voltarPara" in dados ? (await textoDoAgente(agente, dados.chave, versaoDoTexto(dados.voltarPara))).texto : dados.texto;
       const versao = await novaVersao(banco, { agente, chave: dados.chave, texto, autor: "dono" });
@@ -371,7 +371,7 @@ export function criarRotasProspeccao({
   };
 
   const tools = criarTools({ banco, buscas, raiz, agora, avisar, acordar });
-  // O token manda: o agente e o perfil saem da linha da execução, nunca do corpo. Qualquer recusa é o mesmo 403, sem detalhe.
+  // The token rules: the agent and profile come from the run row, never from the body. Any refusal is the same 403, without detail.
   async function tool(id, token, dados) {
     const execucao = await conferirToken(banco, id, token);
     const agentes = execucao ? lerAgentes(raiz) : {};
@@ -381,14 +381,14 @@ export function criarRotasProspeccao({
     return { resultado: await tools.executar(contexto, dados.nome, dados.args ?? {}) };
   }
 
-  // As pendências abertas do dono, com o nome do agente e o que ele precisa ver (o nicho do rascunho, o texto atual e o novo). O sino
-  // decide `envio`; `texto` e `nicho` são decididos no chat do agente (`conversa` = a da rodada que propôs) e o sino só mostra `aviso`.
+  // The owner's open pending items, with the agent name and what they need to see (the draft niche, the current and new text). The bell
+  // decides `envio`; `texto` and `nicho` are decided in the agent chat (`conversa` = that of the round that proposed) and the bell only shows `aviso`.
   async function pendenciasAbertas() {
     const agentes = lerAgentes(raiz), saida = [];
     for (const p of await listarPendencias(banco)) {
       if (!Object.hasOwn(agentes, p.agente) || tipoDoAgente(agentes[p.agente]) !== "prospeccao") continue;
       const item = { id: p.id, agente: p.agente, nomeDoAgente: agentes[p.agente].nome, tipo: p.tipo, criada: p.criada, rodada: p.rodada, conversa: p.conversa };
-      // Uma linha ruim não derruba a lista; o log leva só o id da pendência, nunca dado de lead.
+      // A bad row does not bring down the list; the log carries only the pending item id, never lead data.
       try {
       if (p.tipo === "nicho") {
         const n = await lerNicho(banco, p.agente, p.dados.slug);
@@ -405,7 +405,7 @@ export function criarRotasProspeccao({
         item.link = linkDaProposta(p.agente);
       }
       if (p.tipo === "envio") {
-        // O texto do ensaio é o nosso (modelo renderizado), não de lead; o nome já passou por `nomeSeguro` ao nascer.
+        // The rehearsal text is ours (rendered template), not the lead's; the name already went through `nomeSeguro` when born.
         item.envio = { tipo: String(p.dados.tipo ?? "").slice(0, 20), texto: String(p.dados.texto ?? "").slice(0, 2000), comImagem: Boolean(p.dados.imagem), lead: Number(p.dados.lead) || null, nomeExibicao: String(p.dados.nomeExibicao ?? "").slice(0, 80) || null };
       }
       } catch (e) { console.error(`Painel: pulei a pendência ${p.id} da prospecção: ${e?.name ?? "erro"}`); continue; }
@@ -419,10 +419,10 @@ export function criarRotasProspeccao({
     const { rows: [antes] } = await banco.consultar("select agente, tipo from prospeccao_pendencias where id = $1", [id]);
     const instalar = ({ agente, dados: d }) => instalarMolde({ raiz, pastaAgente: pastaAgente(agente), dados: d });
     const feito = await decidirPendencia(banco, { id, decisao: dados.decisao, por: dono, liberado, instalarMolde: instalar });
-    // Aprovado sai agora; recusado de resposta volta ao despertador e a rodada seguinte tenta de novo.
+    // Approved goes now; a refused reply returns to the alarm clock and the next round tries again.
     if (antes?.tipo === "envio") await acordar(antes.agente);
     if (feito.molde) {
-      // O molde já está no workspace: o commit (como o dono, só a pasta dele) é a trilha; falhou, o timer commita depois.
+      // The mold is already in the workspace: the commit (as the owner, only its folder) is the trail; if it fails, the timer commits later.
       const { rows: [p] } = await banco.consultar("select dados from prospeccao_pendencias where id = $1", [id]);
       const commit = await commitarMolde({ raiz, caminho: feito.molde.caminho, nome: p.dados.nome, atualizou: feito.molde.atualizou, sincronizar, pausaMs: pausaSync });
       apagarRascunhoDoMolde(pastaAgente(antes.agente), p.dados.pasta);
@@ -431,7 +431,7 @@ export function criarRotasProspeccao({
     return feito;
   }
 
-  // Os avisos abertos do sino: a frase fixa do tipo com o nome limpo do lead, e o link do lead. Nada de telefone nem de mensagem.
+  // The open bell notices: the type's fixed sentence with the lead's clean name, and the lead link. No phone or message.
   async function avisosAbertos() {
     const agentes = lerAgentes(raiz), saida = [], listas = new Map();
     for (const a of await listarAvisos(banco)) {
@@ -450,7 +450,7 @@ export function criarRotasProspeccao({
     return { ok: true };
   }
 
-  // `undefined` = rota que não existe; agente que não é de prospecção não tem rota nenhuma.
+  // `undefined` = a route that does not exist; a non-prospecting agent has no route at all.
   const chamar = async (tabela, caminho, dados) => {
     const { agente, acao } = partes(caminho);
     if (!Object.hasOwn(tabela, acao ?? "")) return undefined;

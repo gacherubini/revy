@@ -1,12 +1,12 @@
-// A porta dos apps: o segundo servidor HTTP do painel, que mostra ao navegador o app aberto pelo "Abrir o app" (ops/esteira/abrir-app.mjs).
-// O app é código que o modelo escreveu; na origem do painel ele agiria com a sessão do dono. Por isso ele tem outra origem, sempre:
-// - neste computador, a mesma máquina com o outro nome (o painel em localhost, o app em 127.0.0.1, e vice-versa) e outra porta. O cookie não
-//   separa porta, só nome: com o mesmo nome, o do painel iria junto para o app. Por isso o app também não pode saber do endereço de dentro:
-//   um link para localhost:<porta dele> levaria a pessoa, e o cookie do painel, direto a ele. Contra o app que faz isso de propósito não há
-//   cabeçalho que sirva: ele roda neste computador, e a documentação diz (docs/docker.md);
-// - no servidor, um nome próprio (PAINEL_APPS_DOMINIO), que chega por loopback pelo Caddy ou pelo túnel.
-// Entra-se com um bilhete de uso único que só a sessão do dono tira do painel; ele vira um cookie que vale para aquela abertura e enquanto
-// a sessão valer. O destino é fixo: o app aberto, em loopback. Nada do pedido escolhe para onde ir.
+// The apps port: the dashboard's second HTTP server, which shows the browser the app opened by "Open the app" (ops/esteira/abrir-app.mjs).
+// The app is code the model wrote; on the dashboard origin it would act with the owner's session. So it has another origin, always:
+// - on this computer, the same machine under the other name (dashboard on localhost, app on 127.0.0.1, and vice versa) and another port. The cookie does not
+//   separate by port, only by name: with the same name, the dashboard one would go along to the app. So the app also cannot know the inside address:
+//   a link to localhost:<its port> would take the person, and the dashboard cookie, straight to it. Against an app that does this on purpose no
+//   header works: it runs on this computer, and the documentation says so (docs/docker.md);
+// - on the server, its own name (PAINEL_APPS_DOMINIO), which arrives by loopback through Caddy or the tunnel.
+// One enters with a single-use ticket only the owner session gets from the dashboard; it becomes a cookie valid for that opening and while
+// the session counts. The destination is fixed: the open app, on loopback. Nothing in the request chooses where to go.
 import { createHash, randomBytes } from 'node:crypto';
 import { createServer, request, STATUS_CODES } from 'node:http';
 import { ehNomeDaInstalacao } from './loopback.mjs';
@@ -15,13 +15,13 @@ import { statusNaCloudflare } from './status-na-cloudflare.mjs';
 const ENTRAR = '/__revy/entrar', DE_CASA = '/__revy/';
 export const COOKIE_DO_APP = 'revy_app', COOKIE_DO_APP_HTTPS = '__Host-revy-app', COOKIE_DE_QUEM = 'revy_app_de';
 const BILHETE_MS = 60_000, MAX_BILHETES = 50, MAX_ENTRADAS = 50, CONECTAR_MS = 5000, RESPONDER_MS = 5 * 60_000, LER_MS = 10_000, CONFERIR_MS = 5000;
-// Os do painel nunca chegam ao app, nem o app os grava: em 127.0.0.1 os dois podem ter o mesmo nome de host (server.mjs, COOKIE e vizinhos).
-// Os cf_ são o login do Cloudflare Access: quem os tem passa pela porta da frente do painel.
+// The dashboard's never reach the app, nor does the app write them: on 127.0.0.1 both may have the same host name (server.mjs, COOKIE and neighbors).
+// The cf_ ones are the Cloudflare Access login: whoever has them passes the dashboard front door.
 const nossoCookie = (nome) => /^painel_/i.test(nome) || /^revy_app/i.test(nome) || /^__(?:Host|Secure)-(?:revy|painel)/i.test(nome) || /^cf_(?:authorization|appsession)$/i.test(nome);
 const DE_SALTO = new Set(['connection', 'keep-alive', 'proxy-connection', 'proxy-authenticate', 'proxy-authorization', 'te', 'trailer', 'transfer-encoding', 'upgrade']);
-// Quem é o visitante e por onde veio: o app responde só ao dono, e um deles o faria montar endereço errado.
+// Who the visitor is and where they came from: the app answers only the owner, and one of them would make it build a wrong address.
 const DE_PROXY = /^(?:cf-|x-forwarded-|x-real-ip$|forwarded$|true-client-ip$|cdn-loop$|via$)/;
-// Valem para mais do que o app: HSTS e Clear-Site-Data alcançam o domínio do painel; alt-svc levaria o navegador a outra porta.
+// They count for more than the app: HSTS and Clear-Site-Data reach the dashboard domain; alt-svc would take the browser to another port.
 const SO_DO_APP = new Set(['strict-transport-security', 'clear-site-data', 'alt-svc', 'public-key-pins', 'public-key-pins-report-only']);
 const LOOPBACK = /^(?:localhost\.?|127\.0\.0\.1|0\.0\.0\.0|\[::1?\])$/i;
 
@@ -29,14 +29,14 @@ const sha = (t) => createHash('sha256').update(t).digest('hex');
 const sortear = () => randomBytes(32).toString('base64url');
 const cookiesDe = (cabecalho) => String(cabecalho ?? '').split(';').map((c) => c.trim()).filter(Boolean).map((c) => { const i = c.indexOf('='); return i < 0 ? ['', c] : [c.slice(0, i).trim(), c.slice(i + 1).trim()]; });
 
-// ---------- os cabeçalhos (funções puras) ----------
+// ---------- the headers (pure functions) ----------
 
 const quebrar = (crus) => { const l = []; for (let i = 0; i < crus.length; i += 2) l.push([crus[i], crus[i + 1]]); return l; };
 const deSalto = (lista) => new Set([...DE_SALTO, ...lista.filter(([n]) => n.toLowerCase() === 'connection').flatMap(([, v]) => v.split(',').map((x) => x.trim().toLowerCase()))]);
 
 /**
- * O pedido como o app deve vê-lo. `fora`: a origem que o navegador usa; `porta`: a do app. Neste computador ele vê o endereço de fora: é
- * com ele que monta link. Pela internet (https) vê localhost, o nome que Django, Vite e Next aceitam sem configuração.
+ * The request as the app should see it. `fora`: the origin the browser uses; `porta`: the app's. On this computer it sees the outside address: that is
+ * what it builds links with. Over the internet (https) it sees localhost, the name Django, Vite and Next accept without configuration.
  */
 export function cabecalhosParaOApp(crus, { fora, porta }) {
   const lista = quebrar(crus), salto = deSalto(lista), dentro = fora.startsWith('https:') ? `http://localhost:${porta}` : fora, saida = [];
@@ -44,33 +44,33 @@ export function cabecalhosParaOApp(crus, { fora, porta }) {
     const n = nome.toLowerCase();
     if (salto.has(n) || DE_PROXY.test(n) || n === 'host' || n === 'expect') continue;
     if (n === 'cookie') { const c = cookiesDe(valor).filter(([k]) => !nossoCookie(k)).map(([k, v]) => (k ? `${k}=${v}` : v)).join('; '); if (c) saida.push(nome, c); continue; }
-    // Django, Vite e Next conferem os dois contra o Host. O de outro site passa como veio: quem recusa é o app.
+    // Django, Vite and Next check both against Host. Another site's passes as it came: the app is who refuses.
     if (n === 'origin') { saida.push(nome, valor === fora ? dentro : valor); continue; }
     if (n === 'referer') { saida.push(nome, valor === fora || valor.startsWith(`${fora}/`) ? dentro + valor.slice(fora.length) : valor); continue; }
     saida.push(nome, valor);
   }
   return ['Host', dentro.slice('http://'.length), ...saida];
 }
-/** O Set-Cookie do app sem alcance fora dele: sem Domain, e nunca com nome nosso (null). */
+/** The app's Set-Cookie without reach outside it: without Domain, and never with a name of ours (null). */
 export function cookieDoApp(valor) {
   const [par, ...resto] = String(valor).split(';'), nome = par.includes('=') ? par.slice(0, par.indexOf('=')).trim() : '';
   if (!nome || nossoCookie(nome)) return null;
   return [par.trim(), ...resto.map((a) => a.trim()).filter((a) => a && !/^domain\s*(?:=|$)/i.test(a))].join('; ');
 }
-/** O endereço de dentro (localhost:<porta do app>) volta a ser um caminho do endereço de fora. O relativo fica como está. */
+/** The inside address (localhost:<app port>) becomes again a path of the outside address. The relative one stays as is. */
 export function enderecoParaFora(valor, porta) {
   let u;
-  try { u = new URL(valor, 'http://relativo.invalid/'); } catch { return valor; } // com base, para ler também //localhost:<porta>
+  try { u = new URL(valor, 'http://relativo.invalid/'); } catch { return valor; } // with base, to also read //localhost:<port>
   if (!/^https?:$/.test(u.protocol) || !LOOPBACK.test(u.hostname) || Number(u.port || (u.protocol === 'https:' ? 443 : 80)) !== porta) return valor;
   return `${u.pathname.replace(/^\/{2,}/, '/')}${u.search}${u.hash}`;
 }
-// Os cabeçalhos que levam a pessoa (ou o navegador) a outro endereço, e onde ele está em cada um.
+// The headers that take the person (or browser) to another address, and where it is in each.
 const COM_ENDERECO = {
   location: enderecoParaFora, 'content-location': enderecoParaFora,
   refresh: (v, porta) => v.replace(/^([\s\d.]*[;,\s]\s*(?:url\s*=\s*)?["']?)([^"']+)/i, (_, antes, url) => antes + enderecoParaFora(url, porta)),
   link: (v, porta) => v.replace(/<([^<>]*)>/g, (_, url) => `<${enderecoParaFora(url, porta)}>`),
 };
-/** A resposta como o navegador deve vê-la. */
+/** The response as the browser should see it. */
 export function cabecalhosParaFora(crus, { porta }) {
   const lista = quebrar(crus), salto = deSalto(lista), saida = [];
   for (const [nome, valor] of lista) {
@@ -82,7 +82,7 @@ export function cabecalhosParaFora(crus, { porta }) {
   return saida;
 }
 
-// ---------- as páginas daqui ----------
+// ---------- the pages from here ----------
 
 const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 const FIXOS = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'Content-Security-Policy': CSP };
@@ -92,8 +92,8 @@ const FRASES = {
   pt: { abrindo: 'Abrindo o app', abra: 'Abra pelo Revy Agents', parou: 'O app fechou. Abra de novo pelo Revy Agents.' },
   en: { abrindo: 'Opening the app', abra: 'Open it from Revy Agents', parou: 'The app closed. Open it again from Revy Agents.' },
 };
-// O bilhete sai da barra de endereço antes de qualquer pedido. O service worker de um app anterior não é aceito na porta (abaixo); o de
-// antes dessa regra sai aqui.
+// The ticket leaves the address bar before any request. A previous app's service worker is not accepted on the port (below); the one from
+// before this rule leaves here.
 const SCRIPT = `const bilhete = location.hash.slice(1); history.replaceState(null, '', location.pathname);
 const falhou = () => { document.getElementById('frase').textContent = document.documentElement.dataset.abra; };
 (async () => {
@@ -103,9 +103,9 @@ const falhou = () => { document.getElementById('frase').textContent = document.d
 })().catch(falhou);`;
 
 /**
- * `alvo()`: { id, chave, host, porta, caminho } do app aberto, ou null. `tocar(id)`: chegou pedido. `dominio`: PAINEL_APPS_DOMINIO.
- * `portaDeFora`: a porta que o navegador vê (o Docker publica noutra); sem ela, a que escuta. `idioma()`: o da instalação. `lerMs`: quanto o
- * corpo do bilhete pode demorar; `conferirMs`: de quanto em quanto tempo o que está em curso prova que a sessão ainda vale.
+ * `alvo()`: { id, chave, host, porta, caminho } of the open app, or null. `tocar(id)`: a request arrived. `dominio`: PAINEL_APPS_DOMINIO.
+ * `portaDeFora`: the port the browser sees (Docker publishes on another); without it, the listening one. `idioma()`: the installation's. `lerMs`: how long the
+ * ticket body may take; `conferirMs`: how often what is in progress proves the session still counts.
  */
 export function criarPortaDosApps({ alvo, tocar = () => {}, dominio = null, dominioDoPainel = null, portaDeFora = null, idioma = () => 'pt', agora = Date.now, lerMs = LER_MS, conferirMs = CONFERIR_MS }) {
   const bilhetes = new Map(), entradas = new Map(), abertos = new Map(); // hash -> { app, validade, vale } | hash -> { app, vale } | id -> sockets
@@ -113,9 +113,9 @@ export function criarPortaDosApps({ alvo, tocar = () => {}, dominio = null, domi
   const origemDe = (pedido) => `${https(pedido) ? 'https' : 'http'}://${pedido.headers.host}`;
   const frases = () => FRASES[idioma() === 'en' ? 'en' : 'pt'];
   let estado = 'fechada', porta = null;
-  const emCurso = new Map(); // pedido que está passando -> como cortá-lo
+  const emCurso = new Map(); // request passing through -> how to cut it
 
-  /** A entrada que o cookie do pedido abre: do app de agora, com a sessão do dono ainda valendo. */
+  /** The entry the request cookie opens: of the current app, with the owner session still valid. */
   function entrada(pedido) {
     const app = alvo(), nome = https(pedido) ? COOKIE_DO_APP_HTTPS : COOKIE_DO_APP;
     if (!app) return null;
@@ -125,11 +125,11 @@ export function criarPortaDosApps({ alvo, tocar = () => {}, dominio = null, domi
     }
     return null;
   }
-  // Um fluxo aberto (SSE, WebSocket, um arquivo grande) não faz pedido novo: é aqui que ele cai quando a sessão do dono acaba.
+  // An open stream (SSE, WebSocket, a large file) makes no new request: it is here that it drops when the owner session ends.
   const conferindo = setInterval(() => { for (const [pedido, cortar] of [...emCurso]) if (!entrada(pedido)) cortar(); }, conferirMs);
   conferindo.unref();
-  // De outro site com o cookie daqui: um subdomínio vizinho é "o mesmo site" para o SameSite. `null` é o formulário de uma página com
-  // Referrer-Policy: no-referrer (o Helmet já vem assim); o navegador diz no Sec-Fetch-Site se ela é a do próprio app.
+  // From another site with the cookie from here: a neighbor subdomain is "the same site" for SameSite. `null` is the form of a page with
+  // Referrer-Policy: no-referrer (Helmet already comes like that); the browser says in Sec-Fetch-Site whether it is the app's own.
   function veioDeFora(pedido) {
     const { origin } = pedido.headers;
     return origin !== undefined && origin !== origemDe(pedido) && !(origin === 'null' && pedido.headers['sec-fetch-site'] === 'same-origin');
@@ -144,7 +144,7 @@ export function criarPortaDosApps({ alvo, tocar = () => {}, dominio = null, domi
     resposta.writeHead(statusNaCloudflare(resposta.req, status), { ...FIXOS, 'Content-Type': 'text/html; charset=utf-8', 'Content-Length': Buffer.byteLength(corpo), ...cabecalhos });
     resposta.end(resposta.req?.method === 'HEAD' ? undefined : corpo);
   };
-  // O corpo de um pedido recusado não é lido: a conexão fecha.
+  // A refused request body is not read: the connection closes.
   const recusar = (resposta, status, frase) => responder(resposta, status, pagina(idioma(), frase), { Connection: 'close' });
   const json = (resposta, status, dados, mais = {}) => responder(resposta, status, JSON.stringify(dados), { 'Content-Type': 'application/json', ...mais });
 
@@ -169,10 +169,10 @@ export function criarPortaDosApps({ alvo, tocar = () => {}, dominio = null, domi
     if (entradas.size >= MAX_ENTRADAS) entradas.delete(entradas.keys().next().value);
     entradas.set(sha(valor), { app: app.id, vale: b.vale });
     const fim = `; Path=/; HttpOnly; SameSite=Lax${seguro ? '; Secure' : ''}`, cookies = [`${seguro ? COOKIE_DO_APP_HTTPS : COOKIE_DO_APP}=${valor}${fim}`, `${COOKIE_DE_QUEM}=${quem}${fim}; Max-Age=31536000`];
-    // Outro app neste navegador: o que o anterior guardou (localStorage, banco, service worker, cache) não é deste. O do mesmo app fica.
-    // Nunca "cookies": o navegador apagaria também os do domínio do painel. No nome só dos apps eles saem um a um; em localhost podem ser de
-    // outro programa da pessoa, e ficam.
-    // Dois, ou um diferente: o app anterior pode ter posto o dele ao lado do nosso.
+    // Another app in this browser: what the previous one stored (localStorage, database, service worker, cache) is not this one's. The same app's stays.
+    // Never "cookies": the browser would also erase those of the dashboard domain. On the apps-only name they go one by one; on localhost they may belong to
+    // another program of the person, and stay.
+    // Two, or a different one: the previous app may have put its own next to ours.
     const de = jaVeio.filter(([k]) => k === COOKIE_DE_QUEM), trocou = de.length !== 1 || de[0][1] !== quem;
     if (trocou && seguro) for (const nome of new Set(jaVeio.map(([k]) => k))) if (nome && !nossoCookie(nome)) cookies.push(`${nome}=; Path=/; Max-Age=0; Secure`);
     return json(resposta, 200, { caminho: app.caminho }, { 'Set-Cookie': cookies, ...(trocou && { 'Clear-Site-Data': '"cache", "storage"' }) });
@@ -187,47 +187,47 @@ export function criarPortaDosApps({ alvo, tocar = () => {}, dominio = null, domi
     return recusar(resposta, 404, frases().abra);
   }
 
-  // O alvo é sempre o app aberto, em loopback. `agent: false`: uma conexão por pedido, sem sobra de uma abertura para outra.
+  // The target is always the open app, on loopback. `agent: false`: one connection per request, without leftover from one opening to another.
   const pedirAoApp = (app, pedido, cabecalhos) => request({ host: app.host, port: app.porta, method: pedido.method, path: pedido.url, headers: cabecalhos, agent: false, setHost: false });
 
   function passar(app, pedido, resposta) {
     tocar(app.id); segurar(app.id, pedido.socket);
     const cabecalhos = cabecalhosParaOApp(pedido.rawHeaders, { fora: origemDe(pedido), porta: app.porta });
-    if (pedido.headers['transfer-encoding']) cabecalhos.push('Transfer-Encoding', 'chunked'); // o Node remonta os pedaços; sem isto um DELETE com corpo sairia sem tamanho
+    if (pedido.headers['transfer-encoding']) cabecalhos.push('Transfer-Encoding', 'chunked'); // Node reassembles the chunks; without this a DELETE with body would go out without size
     const p = pedirAoApp(app, pedido, cabecalhos);
     let respondeu = false;
     emCurso.set(pedido, () => resposta.destroy());
     const cair = (status) => { p.destroy(); if (resposta.headersSent) resposta.destroy(); else recusar(resposta, status, frases().parou); };
     const conectar = setTimeout(() => cair(504), CONECTAR_MS);
     p.on('socket', (s) => s.once('connect', () => { clearTimeout(conectar); segurar(app.id, s); }));
-    p.setTimeout(RESPONDER_MS, () => { if (!resposta.headersSent) cair(504); }); // depois que começou, um fluxo aberto (SSE) pode ficar quieto
+    p.setTimeout(RESPONDER_MS, () => { if (!resposta.headersSent) cair(504); }); // after it started, an open stream (SSE) may stay quiet
     p.on('response', (r) => {
       respondeu = true;
-      // A frase do status não passa: o Node lê do app o que depois se recusa a escrever, e o erro derrubaria o painel. O status torto, idem.
+      // The status phrase does not pass: Node reads from the app what it then refuses to write, and the error would bring down the dashboard. The crooked status, same.
       try { if (r.statusCode < 200) return cair(502); resposta.writeHead(r.statusCode, cabecalhosParaFora(r.rawHeaders, { porta: app.porta })); }
       catch { return cair(502); }
       resposta.flushHeaders();
       r.on('error', () => resposta.destroy()); r.on('aborted', () => resposta.destroy());
       r.pipe(resposta);
     });
-    p.on('upgrade', (r, doApp) => { respondeu = true; doApp.destroy(); cair(502); }); // um 101 que ninguém pediu
-    // Depois da resposta quem manda é ela: um app que recusa um envio grande responde e fecha antes de ler tudo.
+    p.on('upgrade', (r, doApp) => { respondeu = true; doApp.destroy(); cair(502); }); // a 101 nobody asked for
+    // After the response it rules: an app that refuses a large upload answers and closes before reading it all.
     p.on('error', () => { clearTimeout(conectar); if (!respondeu) cair(502); });
-    // Quem fechou a aba não deixa o app trabalhando à toa.
+    // Whoever closed the tab does not leave the app working for nothing.
     resposta.on('close', () => { clearTimeout(conectar); emCurso.delete(pedido); p.destroy(); });
     pedido.on('error', () => p.destroy());
     pedido.pipe(p);
   }
 
   const servidor = createServer({ requestTimeout: 30 * 60_000 }, (pedido, resposta) => {
-    // O nome que o navegador usou tem de ser um dos nossos: um site que aponte o domínio dele para 127.0.0.1 não entra.
+    // The name the browser used has to be one of ours: a site pointing its domain to 127.0.0.1 does not get in.
     if (!ehNomeDaInstalacao(pedido, dominio)) return recusar(resposta, 421, frases().abra);
     if (!pedido.url.startsWith('/')) return recusar(resposta, 400, frases().abra);
     const caminho = pedido.url.split('?')[0];
     if (caminho.startsWith(DE_CASA)) return Promise.resolve(daCasa(pedido, resposta, caminho)).catch(() => resposta.destroy());
     const app = entrada(pedido);
     if (!app) return recusar(resposta, 401, frases().abra);
-    // Um service worker ficaria na porta depois de o app fechar, respondendo no lugar do próximo (até na página de entrada). O app abre sem ele.
+    // A service worker would stay on the port after the app closes, answering in place of the next (even the sign-in page). The app opens without it.
     if (pedido.headers['service-worker'] === 'script') return recusar(resposta, 403, frases().abra);
     if (pedido.method !== 'GET' && pedido.method !== 'HEAD' && veioDeFora(pedido)) return recusar(resposta, 403, frases().abra);
     return passar(app, pedido, resposta);
@@ -238,14 +238,14 @@ export function criarPortaDosApps({ alvo, tocar = () => {}, dominio = null, domi
     if (!ehNomeDaInstalacao(pedido, dominio) || !pedido.url.startsWith('/')) return recusado(421);
     const app = entrada(pedido);
     if (!app) return recusado(401);
-    // O navegador sempre manda a Origin aqui, e o SameSite não separa um subdomínio do outro.
+    // The browser always sends Origin here, and SameSite does not separate one subdomain from another.
     if (pedido.headers.origin !== undefined && pedido.headers.origin !== origemDe(pedido)) return recusado(403);
     tocar(app.id); segurar(app.id, socket);
     const cabecalhos = cabecalhosParaOApp(pedido.rawHeaders, { fora: origemDe(pedido), porta: app.porta });
     const p = pedirAoApp(app, pedido, [...cabecalhos, 'Connection', 'Upgrade', 'Upgrade', String(pedido.headers.upgrade)]);
     p.setTimeout(30_000, () => { p.destroy(); recusado(504); });
     p.on('error', () => { if (!socket.destroyed) recusado(502); });
-    p.on('response', (r) => { r.resume(); recusado(r.statusCode >= 400 ? r.statusCode : 502); }); // o app não quis trocar
+    p.on('response', (r) => { r.resume(); recusado(r.statusCode >= 400 ? r.statusCode : 502); }); // the app did not want to upgrade
     p.on('upgrade', (r, doApp, resto) => {
       p.setTimeout(0); segurar(app.id, doApp);
       const linhas = quebrar(cabecalhosParaFora(r.rawHeaders, { porta: app.porta })).map(([n, v]) => `${n}: ${v}`);
@@ -253,9 +253,9 @@ export function criarPortaDosApps({ alvo, tocar = () => {}, dominio = null, domi
       if (resto.length) socket.write(resto);
       if (cabeca.length) doApp.write(cabeca);
       doApp.on('error', () => doApp.destroy());
-      // Um lado que fecha leva o outro, depois do que já estava a caminho. Sem isto o app ficaria com a conexão de uma aba fechada.
+      // A side that closes takes the other, after what was already on the way. Without this the app would keep the connection of a closed tab.
       for (const [de, para] of [[doApp, socket], [socket, doApp]]) for (const quando of ['end', 'close']) de.on(quando, () => para.destroySoon());
-      // A sessão do dono acabou com a aba aberta: a próxima mensagem dela já não passa, e a do app cai na conferência seguinte.
+      // The owner session ended with the tab open: their next message already does not pass, and the app's drops at the next check.
       emCurso.set(pedido, () => socket.destroy());
       socket.on('data', () => { if (entrada(pedido)) tocar(app.id); else socket.destroy(); });
       socket.pipe(doApp); doApp.pipe(socket);
@@ -266,7 +266,7 @@ export function criarPortaDosApps({ alvo, tocar = () => {}, dominio = null, domi
   servidor.on('clientError', (e, socket) => { if (socket.writable) socket.end('HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n'); });
 
   return {
-    /** Escuta. Nunca rejeita: com a porta ocupada o painel sobe igual, e o botão diz (`falta`). */
+    /** Listens. Never rejects: with the port taken the dashboard starts anyway, and the button says (`falta`). */
     escutar: (qual, host = '127.0.0.1') => new Promise((ok) => {
       if (servidor.listening) return ok(true);
       const falhou = (e) => { servidor.off('listening', abriu); estado = 'ocupada'; porta = qual; console.error(`Painel: a porta dos apps (${qual}) não abriu: ${e?.code ?? e?.message}. O "Abrir o app" fica sem funcionar até ela liberar.`); ok(false); };
@@ -276,9 +276,9 @@ export function criarPortaDosApps({ alvo, tocar = () => {}, dominio = null, domi
     }),
     porta: () => porta,
     /**
-     * De onde este navegador alcança o app: { origem, nome }, ou { falta: 'dominio' | 'porta' }. `local`: o painel foi aberto pelo nome deste
-     * computador. O app vai sempre no outro nome de loopback, para os cookies não se misturarem. `nome`: o Host que o app vai receber
-     * (cabecalhosParaOApp); null, o de dentro.
+     * Where this browser reaches the app from: { origem, nome }, or { falta: 'dominio' | 'porta' }. `local`: the dashboard was opened by this
+     * computer's name. The app always goes on the other loopback name, so cookies do not mix. `nome`: the Host the app will receive
+     * (cabecalhosParaOApp); null, the inside one.
      */
     onde({ host, local }) {
       if (estado !== 'aberta') return { falta: 'porta', porta };
@@ -286,7 +286,7 @@ export function criarPortaDosApps({ alvo, tocar = () => {}, dominio = null, domi
       const nome = `${/^localhost(?::|$)/i.test(host) ? '127.0.0.1' : 'localhost'}:${portaDeFora ?? porta}`;
       return { origem: `http://${nome}`, nome };
     },
-    /** O endereço que abre o app: o bilhete vai depois do #, que o navegador não manda a servidor nenhum. `vale()`: a sessão que o pediu. */
+    /** The address that opens the app: the ticket goes after the #, which the browser sends to no server. `vale()`: the session that asked. */
     endereco({ origem }, vale = () => true) {
       const app = alvo(); if (!app) return null;
       for (const [k, b] of bilhetes) if (b.validade <= agora() || b.app !== app.id) bilhetes.delete(k);
@@ -294,7 +294,7 @@ export function criarPortaDosApps({ alvo, tocar = () => {}, dominio = null, domi
       const b = sortear(); bilhetes.set(sha(b), { app: app.id, validade: agora() + BILHETE_MS, vale });
       return `${origem}${ENTRAR}#${b}`;
     },
-    /** A abertura acabou: ninguém mais entra com o que era dela, e o que estava em curso cai. */
+    /** The opening ended: nobody else enters with what was its, and what was in progress drops. */
     esquecer(id) {
       for (const m of [bilhetes, entradas]) for (const [k, x] of m) if (x.app === id) m.delete(k);
       for (const s of [...(abertos.get(id) ?? [])]) s.destroy();

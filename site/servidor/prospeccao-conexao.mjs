@@ -1,6 +1,6 @@
-// A conexão do agente de Prospecção com o celular (QR, estado, desligar). Quem chama (prospeccao.mjs) já conferiu que é o dono e
-// que o agente é de prospecção. O serviço (ops/prospeccao/servico.mjs) só roda com alguém conectado: conectar sobe o serviço e
-// espera ele atender. O QR sai só por `qr()`: o estado nunca o leva. Nada aqui lê conversa.
+// The Prospecting agent's connection with the phone (QR, state, disconnect). The caller (prospeccao.mjs) already checked it is the owner and
+// that the agent is a prospecting one. The service (ops/prospeccao/servico.mjs) only runs with someone connected: connecting starts the service and
+// waits for it to answer. The QR only comes out through `qr()`: the state never carries it. Nothing here reads conversation.
 import { erro } from "../../ops/comum/util.mjs";
 import { servicoVivo } from "../../ops/prospeccao/manter.mjs";
 import { SERVICO, apagarSessao, chamarServico, gravarSituacao, lerServico, lerSituacoes, pastaDoServico } from "../../ops/prospeccao/servico-comum.mjs";
@@ -12,7 +12,7 @@ export function criarConexaoProspeccao({ raiz, pasta = pastaDoServico(raiz), sub
   const tentativas = new Map();
   const noAr = () => vivo(pasta) && Boolean(lerServico(pasta));
 
-  // Liga o serviço e espera ele atender. 503 com frase fixa se não subir.
+  // Starts the service and waits for it to answer. 503 with a fixed sentence if it does not start.
   async function servico() {
     if (noAr()) return;
     if (!subir()) throw erro(503, "Não consegui ligar o serviço da prospecção. Confira os serviços do brain e tente de novo.");
@@ -29,13 +29,13 @@ export function criarConexaoProspeccao({ raiz, pasta = pastaDoServico(raiz), sub
   }
 
   return {
-    /** `{ estado, final }`; serviço parado = `parada`. O `final` (4 dígitos) cai na situação gravada quando o serviço não responde. */
+    /** `{ estado, final }`; stopped service = `parada`. The `final` (4 digits) falls to the stored situation when the service does not answer. */
     async estado(agente) {
       const s = await doServico(agente);
       if (s) return { estado: s.estado, final: s.final ?? null };
       return { estado: "parada", final: lerSituacoes(pasta)[agente]?.final ?? null };
     },
-    /** O QR de pareamento como SVG, ou null. */
+    /** The pairing QR as SVG, or null. */
     async qr(agente) {
       const s = await doServico(agente);
       return s?.qr && paraSvg ? paraSvg(s.qr) : null;
@@ -51,7 +51,7 @@ export function criarConexaoProspeccao({ raiz, pasta = pastaDoServico(raiz), sub
     async desconectar(agente) {
       let celular = true;
       if (noAr()) { try { await chamar(pasta, "/desconectar", { agente }, { prazoMs: 30_000 }); } catch { celular = false; } }
-      // Sem o serviço (ou se ele falhou), a sessão sai daqui mesmo; o aparelho pode seguir na lista do celular até a pessoa tirar.
+      // Without the service (or if it failed), the session leaves from here anyway; the device may stay on the phone list until the person removes it.
       apagarSessao(raiz, agente);
       gravarSituacao(pasta, agente, null);
       return { celular };

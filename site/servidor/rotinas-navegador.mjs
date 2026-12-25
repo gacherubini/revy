@@ -1,5 +1,5 @@
-// O navegador dos testes de tela de Rotinas (rotinas-layout e rotina-pagina-layout).
-// Servidor real com os dados falsos de rotinas-fixture.mjs; Chrome do PC pelo Playwright, no molde de memoria-layout.test.mjs.
+// The browser of the Routines screen tests (rotinas-layout and rotina-pagina-layout).
+// Real server with the fake data of rotinas-fixture.mjs; the PC's Chrome through Playwright, in the mold of memoria-layout.test.mjs.
 import test from 'node:test';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -12,7 +12,7 @@ import { filaEmMemoria } from '../../ops/rotinas/fila.mjs';
 import { AGORA, LOG, montarWorkspace } from './rotinas-fixture.mjs';
 
 export const CHROME = encontrarChrome();
-// Um Chrome por arquivo e um contexto por teste: abrir o Chrome a cada teste era boa parte do tempo da checagem.
+// One Chrome per file and one context per test: opening Chrome on each test was a good part of the check time.
 let navegador;
 test.after(async () => { await navegador?.close(); });
 export const EVENTO = {
@@ -27,7 +27,7 @@ export const LOG_EVENTO = [
   { quando: '2026-12-07T13:20:00.000Z', id: 'ev', pessoa: 'ana', destino: 'rotinas', entregue: true },
 ];
 
-// Um servidor, um Chrome, um contexto em Tóquio (hora calculada no fuso do navegador quebraria 09:00 e 07:30).
+// One server, one Chrome, one context in Tokyo (a time computed in the browser zone would break 09:00 and 07:30).
 export async function abrir(t, { modulos = { rotinas: true }, largura = 1440, agora = AGORA, crons, log, rotas = {}, caminho = '/rotinas', fila = filaEmMemoria(), agentes, escuro = false } = {}) {
   const opcoes = { modulos };
   if (crons !== undefined) opcoes.crons = crons;
@@ -46,7 +46,7 @@ export async function abrir(t, { modulos = { rotinas: true }, largura = 1440, ag
   await contexto.addCookies([{ name: nome, value: valor, url }]);
   if (escuro) await contexto.addInitScript(() => localStorage.setItem('revy-tema', 'dark'));
   const p = await contexto.newPage();
-  // O relógio fixo para o Date.now() mas não os timers: nenhum teste espera pela releitura de 60 s.
+  // The fixed clock for Date.now() but not the timers: no test waits for the 60 s reread.
   await p.clock.setFixedTime(new Date(agora));
   for (const [padrao, resposta] of Object.entries(rotas)) await p.route(padrao, (r) => r.fulfill(resposta));
   await p.goto(url + caminho);
