@@ -1,15 +1,15 @@
-// O agente conta o que está fazendo no WhatsApp, com as palavras dele. Turno longo (um PPTX levou 5 min em
-// 11 nov 2026) deixava quem pediu sem saber se o agente seguia vivo, e o WhatsApp do OpenClaw não edita
-// mensagem ("Message action edit not supported for channel whatsapp"). O SOUL.md pede, em tarefa longa, uma
-// linha curta antes de cada etapa ("Vou puxar as horas de novembro."); o modelo a escreve junto da chamada de
-// tool, e o plugin (ops/agente/plugin/index.js, gancho llm_output) a manda na hora. A resposta final do OpenClaw
-// traz só a última mensagem do modelo (medido em 11 nov 2026), então a narração não se repete no fim.
-// Sem block streaming: a troca da resposta final pela pergunta de aprovação (ops/aprovacao/troca.mjs) segue igual.
+// The agent tells what it is doing on WhatsApp, in its own words. A long turn (a PPTX took 5 min on
+// 11 Nov 2026) left the requester not knowing whether the agent was still alive, and OpenClaw's WhatsApp does not edit
+// messages ("Message action edit not supported for channel whatsapp"). SOUL.md asks, in a long task, for a
+// short line before each stage ("I'll pull November's hours."); the model writes it along with the tool
+// call, and the plugin (ops/agente/plugin/index.js, llm_output hook) sends it right away. OpenClaw's final reply
+// brings only the model's last message (measured on 11 Nov 2026), so the narration is not repeated at the end.
+// No block streaming: the swap of the final reply for the approval question (ops/aprovacao/troca.mjs) stays the same.
 
-// Só a regra do SOUL.md não bastou: num teste de 11 nov o DeepSeek fez 3 chamadas sem escrever nada; com o
-// pedido no próprio turno, narrou cada etapa. Vai no contexto de sistema de todo turno do WhatsApp.
+// The SOUL.md rule alone was not enough: in an 11 Nov test DeepSeek made 3 calls without writing anything; with the
+// request in the turn itself, it narrated each stage. It goes in the system context of every WhatsApp turn.
 export const NOTA_NARRACAO = "Conversa pelo WhatsApp: quem pediu não vê as etapas. Se a tarefa tiver mais de uma consulta ou gerar arquivo, escreva junto de cada chamada de ferramenta uma linha curta do que vai fazer, em português simples (\"Vou puxar as horas de novembro.\", \"Tenho os dados, agora monto os slides.\"); ela chega na hora. Pergunta de uma consulta só: sem essa linha.";
-// A mesma nota pedindo a linha no idioma de quem lê.
+// The same note asking for the line in the reader's language.
 export const notaDaNarracao = (idioma) => (idioma !== "en" ? NOTA_NARRACAO : NOTA_NARRACAO
   .replace("em português simples", "em inglês simples")
   .replace("Vou puxar as horas de novembro.", "I'll pull the hours for November.").replace("Tenho os dados, agora monto os slides.", "I have the data, now I'll build the slides."));
@@ -18,7 +18,7 @@ export const INTERVALO_MS = 10_000;
 export const MAXIMO = 5;
 const MAX_TEXTO = 300;
 
-// O texto que o modelo escreveu junto de uma chamada de tool. Mensagem sem tool é a resposta final: não é narração.
+// The text the model wrote together with a tool call. A message without a tool is the final reply: it is not narration.
 export function narracaoDe(ultima) {
   const blocos = Array.isArray(ultima?.content) ? ultima.content : [];
   if (!blocos.some((b) => b && /^(toolCall|tool_use|functionCall)$/.test(b.type))) return null;
@@ -28,8 +28,8 @@ export function narracaoDe(ultima) {
   return texto.length > MAX_TEXTO ? `${texto.slice(0, MAX_TEXTO - 1).trimEnd()}…` : texto;
 }
 
-// Uma conversa por chave. Pelo menos 10 s entre duas linhas e no máximo 5 por turno: rodadas rápidas de tool
-// não viram rajada de mensagens. Linha igual à anterior não sai de novo.
+// One conversation per key. At least 10 s between two lines and at most 5 per turn: fast tool rounds
+// do not become a burst of messages. A line equal to the previous one does not go out again.
 export function criarNarrador({ enviar, agora = () => Date.now() } = {}) {
   const turnos = new Map();
   return {

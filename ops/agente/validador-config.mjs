@@ -1,15 +1,15 @@
-// Validador da config do gateway que fica aberto: o painel o sobe por `gateway.sh --validador` (o mesmo ambiente do
-// `gateway.sh config validate`) e pede uma validação por linha. Faz o mesmo que o `openclaw config validate` faz
-// (readConfigFileSnapshotWithPluginMetadata estrito + finishConfigValidationForCli), sem subir o CLI a cada vez: na VPS o
-// CLI leva uns 8 s, quase tudo carregando o OpenClaw e os plugins; aqui isso acontece uma vez (medido em 21 dez 2026).
-// Não gera nem escreve a config: lê a que está em uso.
+// Gateway config validator that stays open: the dashboard starts it with `gateway.sh --validador` (the same environment as
+// `gateway.sh config validate`) and asks for one validation per line. It does what `openclaw config validate` does
+// (readConfigFileSnapshotWithPluginMetadata strict + finishConfigValidationForCli), without starting the CLI every time: on the VPS the
+// CLI takes about 8 s, almost all loading OpenClaw and the plugins; here that happens once (measured on 21 Dec 2026).
+// It neither generates nor writes the config: it reads the one in use.
 //
-//   node validador-config.mjs <binário do openclaw> <arquivo .env do workspace>
+//   node validador-config.mjs <openclaw binary> <workspace .env file>
 //
-// Entrada: uma linha JSON por pedido ({"id":1}). Saída: uma linha "@@validador {json}" por resposta (o resto do stdout é
-// do OpenClaw e é ignorado): { id, ok: true, caminho, config, env, arquivoEnv } | { id, ok: false, erro } | { id, velho: true }.
-// `config` e `env` são o sha256 do texto validado e do .env com que este processo subiu. "velho" (o .env ou o OpenClaw
-// mudaram desde a subida): o processo sai, e quem pediu valida pelo CLI.
+// Input: one JSON line per request ({"id":1}). Output: one "@@validador {json}" line per reply (the rest of stdout is
+// OpenClaw's and is ignored): { id, ok: true, caminho, config, env, arquivoEnv } | { id, ok: false, erro } | { id, velho: true }.
+// `config` and `env` are the sha256 of the validated text and of the .env this process started with. "velho" (the .env or OpenClaw
+// changed since startup): the process exits, and the asker validates through the CLI.
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, readdirSync, realpathSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -20,12 +20,12 @@ export const MARCA = "@@validador ";
 const hash = (texto) => createHash("sha256").update(texto).digest("hex");
 const lerOuNada = (arquivo) => { try { return readFileSync(arquivo, "utf8"); } catch { return ""; } };
 
-// Pasta do pacote openclaw a partir do binário: link do npm/nvm (Linux), .bin/openclaw do node_modules ou o npm global
-// do Windows (script ao lado de node_modules/).
+// Folder of the openclaw package from the binary: npm/nvm link (Linux), node_modules .bin/openclaw or Windows'
+// global npm (script beside node_modules/).
 export function pacoteDoOpenclaw(binario) {
   const ehPacote = (dir) => { try { return JSON.parse(readFileSync(join(dir, "package.json"), "utf8")).name === "openclaw"; } catch { return false; } };
   const candidatos = [];
-  try { for (let d = dirname(realpathSync(binario)); ; d = dirname(d)) { candidatos.push(d); if (dirname(d) === d) break; } } catch { /* sem link */ }
+  try { for (let d = dirname(realpathSync(binario)); ; d = dirname(d)) { candidatos.push(d); if (dirname(d) === d) break; } } catch { /* no link */ }
   const dir = dirname(binario);
   candidatos.push(join(dir, "..", "openclaw"), join(dir, "node_modules", "openclaw"), join(dir, "..", "lib", "node_modules", "openclaw"));
   const achado = candidatos.find(ehPacote);
@@ -33,7 +33,7 @@ export function pacoteDoOpenclaw(binario) {
   return achado;
 }
 
-// A função `nome` exportada por um dos pedaços `<prefixo>*.mjs` do dist (os nomes têm hash e mudam a cada versão).
+// The function `nome` exported by one of the dist's `<prefix>*.mjs` chunks (names carry a hash and change every version).
 async function exportada(dist, prefixo, nome) {
   for (const arquivo of readdirSync(dist).filter((f) => f.startsWith(prefixo) && f.endsWith(".mjs")).sort()) {
     const m = await import(pathToFileURL(join(dist, arquivo)).href);
@@ -42,11 +42,11 @@ async function exportada(dist, prefixo, nome) {
   throw new Error(`não achei ${nome} no OpenClaw (${prefixo}*.mjs)`);
 }
 
-// Carrega o OpenClaw e devolve a função que valida a config em uso, como o `config validate`.
+// Loads OpenClaw and returns the function that validates the config in use, like `config validate`.
 export async function carregar({ binario, arquivoEnv }) {
   const pacote = pacoteDoOpenclaw(binario), dist = join(pacote, "dist");
   if (!existsSync(join(dist, "config", "config.js"))) throw new Error(`o OpenClaw em ${pacote} não tem dist/config/config.js`);
-  // Como o CLI: o .env da pasta atual e o do estado, sem passar por cima do ambiente (o perfil já veio do gateway.sh).
+  // Like the CLI: the .env of the current folder and of the state, without overriding the environment (the profile already came from gateway.sh).
   (await exportada(dist, "dotenv-", "loadCliDotEnv"))({ quiet: true });
   const { readConfigFileSnapshotWithPluginMetadata } = await import(pathToFileURL(join(dist, "config", "config.js")).href);
   const terminar = await exportada(dist, "config-cli-validation-", "finishConfigValidationForCli");
@@ -65,9 +65,9 @@ export async function carregar({ binario, arquivoEnv }) {
 
 async function principal() {
   const [binario, arquivoEnv] = process.argv.slice(2);
-  // O stdout é do protocolo: o que o OpenClaw escrever no console vai para o stderr.
+  // stdout belongs to the protocol: whatever OpenClaw writes to the console goes to stderr.
   console.log = console.info = console.error;
-  // Sai só depois de a resposta sair: no Windows a escrita no pipe é assíncrona.
+  // Exits only after the reply is out: on Windows writing to the pipe is asynchronous.
   const responder = (r) => new Promise((pronto) => process.stdout.write(MARCA + JSON.stringify(r) + "\n", pronto));
   let validar, falha = null;
   try { validar = await carregar({ binario, arquivoEnv }); } catch (e) { falha = e; }

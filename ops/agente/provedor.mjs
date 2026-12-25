@@ -1,20 +1,20 @@
 #!/usr/bin/env node
-// Confere o provedor do modelo principal e o da reserva, para saber de chave recusada ou
-// saldo zerado antes da equipe. O resultado fica em <pasta de estado do brain>/brain-provedor.json:
-// o painel e o vigia só leem esse arquivo, nunca chamam o provedor.
+// Checks the provider of the main model and of the fallback, to learn of a refused key or
+// zeroed balance before the team does. The result goes to <brain state folder>/brain-provedor.json:
+// the dashboard and the watchdog only read that file, they never call the provider.
 //
-//   deepseek      GET /user/balance: diz o saldo e se a chave vale. Não gasta token.
-//                 Formato: https://api-docs.deepseek.com/api/get-user-balance
-//   opencode-go   não tem consulta de saldo nem de cota (https://opencode.ai/docs/go/ manda
-//                 olhar no console; /v1/models responde 200 até com chave errada, medido em
-//                 10 out 2026). A conferência é uma chamada de 1 token de saída, uma vez por dia.
+//   deepseek      GET /user/balance: says the balance and whether the key is good. Spends no token.
+//                 Format: https://api-docs.deepseek.com/api/get-user-balance
+//   opencode-go   has no balance or quota query (https://opencode.ai/docs/go/ says to
+//                 look in the console; /v1/models answers 200 even with a wrong key, measured on
+//                 10 Oct 2026). The check is a call of 1 output token, once a day.
 //
-// Quem mede é a rodada do vigia (ops/operacao/vigia.mjs), que tem o .env. Cada provedor tem o seu
-// intervalo: saldo a cada 15 minutos, chamada de 1 token uma vez por dia depois das 6h, e
-// de novo a cada rodada enquanto estiver falhando.
+// The one who measures is the watchdog run (ops/operacao/vigia.mjs), which has the .env. Each provider has its own
+// interval: balance every 15 minutes, a 1-token call once a day after 6 am, and
+// again on every run while it is failing.
 //
-// Uso:
-//   node --env-file=.env ops/agente/provedor.mjs [--forcar] [--raiz <dir>]    mede e imprime
+// Usage:
+//   node --env-file=.env ops/agente/provedor.mjs [--forcar] [--raiz <dir>]    measures and prints
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -37,19 +37,19 @@ export const SEM_SALDO = "provedor não informa saldo";
 
 const horaDe = (ms) => Number(new Intl.DateTimeFormat("en-US", { timeZone: fuso(), hourCycle: "h23", hour: "numeric" }).format(new Date(ms)));
 
-// O que cada provedor conhecido oferece. Provedor fora desta lista fica sem conferência.
+// What each known provider offers. A provider outside this list goes unchecked.
 const CONHECIDOS = {
   "opencode-go": { variavel: "OPENCODE_API_KEY", tempoMs: 20_000, medir: chamadaMinima },
   deepseek: { variavel: "DEEPSEEK_API_KEY", tempoMs: 8000, medir: saldoDeepSeek },
 };
 
-// 402 e 429 como "sem saldo ou cota": é o que a DeepSeek documenta; no Go a doc não diz o código.
+// 402 and 429 as "out of balance or quota": that is what DeepSeek documents; for Go the doc does not give the code.
 const estadoDoStatus = (status) => (status === 401 || status === 403 ? "chave-recusada" : status === 402 || status === 429 ? "sem-saldo" : "erro");
 
 async function chamadaMinima({ chave, modelo, buscar, tempoMs }) {
   const res = await buscar("https://opencode.ai/zen/go/v1/chat/completions", {
     method: "POST",
-    // Sem x-opencode-session o Go recusa com 400 (medido em 10 out 2026).
+    // Without x-opencode-session Go refuses with 400 (measured on 10 Oct 2026).
     headers: { Authorization: `Bearer ${chave}`, "content-type": "application/json", "x-opencode-session": randomUUID() },
     body: JSON.stringify({ model: modelo, messages: [{ role: "user", content: "ok" }], max_tokens: 1, stream: false }),
     signal: AbortSignal.timeout(tempoMs),
@@ -65,7 +65,7 @@ async function saldoDeepSeek({ chave, buscar, tempoMs }) {
   });
   if (res.status !== 200) return { estado: estadoDoStatus(res.status), saldo: null };
   const corpo = await res.json();
-  // Um saldo por moeda, valores em texto ("110.00"). Dólar na frente quando há os dois.
+  // One balance per currency, values as text ("110.00"). Dollar first when there are both.
   const saldos = (Array.isArray(corpo?.balance_infos) ? corpo.balance_infos : [])
     .map((b) => ({ moeda: String(b?.currency ?? "").trim().toUpperCase(), valor: typeof b?.total_balance === "string" && b.total_balance.trim() ? Number(b.total_balance) : NaN }))
     .filter((b) => MOEDAS.includes(b.moeda) && Number.isFinite(b.valor) && b.valor >= 0)
@@ -74,8 +74,8 @@ async function saldoDeepSeek({ chave, buscar, tempoMs }) {
   return { estado: corpo.is_available === false ? "sem-saldo" : "ok", saldo: saldos[0] };
 }
 
-// Confere uma chave antes de gravar (rota do painel, site/servidor/chave-modelo.mjs): a mesma medição do vigia, com o
-// modelo barato de cada provedor. Devolve o estado ("ok", "sem-saldo", "chave-recusada", "erro"); nunca a chave.
+// Checks a key before saving (dashboard route, site/servidor/chave-modelo.mjs): the same measurement as the watchdog, with the
+// cheap model of each provider. Returns the state ("ok", "sem-saldo", "chave-recusada", "erro"); never the key.
 const MODELO_DA_CONFERENCIA = { "opencode-go": "deepseek-v4.1-flash", deepseek: "deepseek-flash" };
 export async function conferirChave({ provedor, chave, buscar = fetch }) {
   const c = CONHECIDOS[provedor];
@@ -83,7 +83,7 @@ export async function conferirChave({ provedor, chave, buscar = fetch }) {
   return (await c.medir({ chave, modelo: MODELO_DA_CONFERENCIA[provedor], buscar, tempoMs: c.tempoMs })).estado;
 }
 
-// Principal e reserva como a config do gateway declara: [{ id, papel, modelo }].
+// Main and fallback as the gateway config declares: [{ id, papel, modelo }].
 export function provedoresDaConfig(raiz) {
   const m = raiz ? lerModelo(raiz) : montarConfig({}).agents.defaults.model;
   const lista = [["principal", m.primary], ...(m.fallbacks ?? []).slice(0, 1).map((f) => ["reserva", f])];
@@ -96,13 +96,13 @@ export function provedoresDaConfig(raiz) {
 
 const arquivoDeEstado = (raiz) => join(pastaDoBrain(raiz), "brain-provedor.json");
 
-// Só campos fixos e conferidos saem daqui, mesmo que o arquivo tenha sido editado à mão.
+// Only fixed, checked fields leave here, even if the file has been edited by hand.
 export function lerProvedores(raiz) {
   let bruto = {};
   try {
     bruto = JSON.parse(readFileSync(arquivoDeEstado(raiz), "utf8"));
   } catch {
-    // ausente ou truncado: ninguém mediu ainda
+    // missing or truncated: nobody measured yet
   }
   const medidos = {};
   for (const [id, m] of Object.entries(bruto && typeof bruto === "object" && !Array.isArray(bruto) ? bruto : {})) {
@@ -120,11 +120,11 @@ function vencido(id, anterior, agora) {
   if (idade < 0) return true;
   if (anterior.estado !== "ok") return idade >= FALHA_MS;
   if (id !== "opencode-go") return idade >= SALDO_MS;
-  // Chamada que gasta token: uma por dia, na primeira rodada depois das 6h de São Paulo.
+  // A call that spends a token: one per day, on the first run after 6 am São Paulo.
   return idade >= DIA_MS || (diaDe(anterior.quando) !== diaDe(agora) && horaDe(agora) >= HORA_DA_CHAMADA);
 }
 
-// Mede o que venceu e grava. Nunca lança e nunca devolve nem registra o valor da chave.
+// Measures what is due and writes. Never throws and never returns or logs the key value.
 export async function medirProvedores({ raiz, ambiente = process.env, buscar = fetch, agora = Date.now(), forcar = false }) {
   const medidos = lerProvedores(raiz);
   for (const { id, modelo } of provedoresDaConfig(raiz)) {
@@ -144,7 +144,7 @@ export async function medirProvedores({ raiz, ambiente = process.env, buscar = f
     }
     medidos[id] = { estado: r.estado, quando: agora, saldo: r.saldo };
   }
-  try { gravarAtomico(arquivoDeEstado(raiz), JSON.stringify(medidos)); } catch { /* sem pasta de estado: fica só no retorno */ }
+  try { gravarAtomico(arquivoDeEstado(raiz), JSON.stringify(medidos)); } catch { /* no state folder: it stays only in the return value */ }
   return medidos;
 }
 
@@ -157,10 +157,10 @@ const MOTIVOS = {
 };
 const dinheiro = (valor, moeda) => `${moeda === "USD" ? "US$" : "CN¥"} ${valor.toFixed(2)}`;
 
-// O que o painel mostra de cada provedor, só com texto fixo:
+// What the dashboard shows for each provider, with fixed text only:
 //   { id, papel, modelo, estado, falha, saldo, motivo, quando, piso, abaixoDoPiso }
-// `estado` é ok, falha, sem-chave ou sem-medicao, e `falha` diz qual foi. `saldo` é
-// { valor, moeda } ou null com `motivo`; `quando` é a hora da medição ou null.
+// `estado` is ok, falha, sem-chave or sem-medicao, and `falha` says which one. `saldo` is
+// { valor, moeda } or null with `motivo`; `quando` is the measurement time or null.
 export function situacaoDosProvedores(raiz) {
   const medidos = lerProvedores(raiz);
   let pisos;
@@ -184,8 +184,8 @@ export function situacaoDosProvedores(raiz) {
   });
 }
 
-// Problemas no formato do vigia ({ chave, detalhe }), lidos do arquivo. Chave ausente não
-// entra: ops/agente/gateway.sh já avisa na subida, e seria um email por dia para sempre.
+// Problems in the watchdog format ({ chave, detalhe }), read from the file. A missing key does not
+// go in: ops/agente/gateway.sh already warns on startup, and it would be an email a day forever.
 export function problemasDoProvedor(raiz) {
   try {
     return situacaoDosProvedores(raiz).flatMap((p) => {

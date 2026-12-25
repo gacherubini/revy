@@ -1,7 +1,7 @@
-// Modelos prontos de agente para o "Novo agente": cada arquivo de modelos-de-agente/ preenche o formulário e, se tiver
-// `rotina`, propõe uma rotina ao criar. `contas` aqui são TIPOS de conta (gmail, googlecalendar), não ids: o formulário
-// marca as contas da pessoa que são desse tipo. `algumaDas` (opcional) são tipos em que basta ter um.
-// O texto em outro idioma fica em <idioma>/<id>.json: { nome, faz, instrucoes, pedido? }; sem ele, sai o português.
+// Ready-made agent templates for "New agent": each file in modelos-de-agente/ fills the form and, if it has a
+// `rotina`, proposes a routine on creation. `contas` here are account TYPES (gmail, googlecalendar), not ids: the form
+// checks the person's accounts of that type. `algumaDas` (optional) are types where having one is enough.
+// Text in another language goes in <language>/<id>.json: { nome, faz, instrucoes, pedido? }; without it, the Portuguese one comes out.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { validarAgente } from "./agentes.mjs";
@@ -9,7 +9,7 @@ import { validarHorario } from "../aprovacao/crons.mjs";
 
 const PASTA = join(import.meta.dirname, "modelos-de-agente");
 const DIAS = { dom: 0, seg: 1, ter: 2, qua: 3, qui: 4, sex: 5, sab: 6 };
-// "seg-sex 08:00" (como o modelo escreve) -> cron "0 8 * * 1-5". Aceita "todo-dia", um dia ou uma faixa de dias.
+// "seg-sex 08:00" (as the template writes it) -> cron "0 8 * * 1-5". Accepts "todo-dia", one day or a range of days.
 export function cronDoModelo(quando) {
   const m = /^(todo-dia|[a-z]{3}(?:-[a-z]{3})?) (\d{1,2}):(\d{2})$/.exec(String(quando).trim());
   if (!m) throw new Error(`horário do modelo ilegível: ${quando}`);
@@ -32,7 +32,7 @@ function lerUm(arquivo, pasta, idioma) {
   if (rotina !== undefined && (!rotina || typeof rotina.quando !== "string" || typeof rotina.pedido !== "string" || !rotina.quando.trim() || !rotina.pedido.trim()))
     throw new Error("rotina do modelo precisa de quando e pedido");
   if (rotina) cronDoModelo(rotina.quando);
-  // `algumaDas`: o modelo funciona com qualquer uma destas contas (Excel, Planilhas, Notion...), à parte das `contas` fixas.
+  // `algumaDas`: the template works with any of these accounts (Excel, Sheets, Notion...), apart from the fixed `contas`.
   if (algumaDas !== undefined) {
     if (!Array.isArray(algumaDas) || !algumaDas.length || algumaDas.some((t) => typeof t !== "string" || !TIPO.test(t)) || new Set(algumaDas).size !== algumaDas.length)
       throw new Error("algumaDas do modelo deve ser uma lista não vazia de tipos de conta, sem repetir");

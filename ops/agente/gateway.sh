@@ -1,70 +1,70 @@
 #!/usr/bin/env bash
-# Sobe o gateway do brain na máquina de desenvolvimento, ou roda um comando do
-# OpenClaw no mesmo perfil.
+# Starts the brain gateway on the development machine, or runs an OpenClaw
+# command in the same profile.
 #
-#   ops/agente/gateway.sh                 sobe o gateway (fica em primeiro plano)
-#   ops/agente/gateway.sh models list     qualquer comando do openclaw, no perfil do brain
-#   ops/agente/gateway.sh --so-config     só gera a config do perfil e sai (o turno do chat do painel)
+#   ops/agente/gateway.sh                 starts the gateway (stays in the foreground)
+#   ops/agente/gateway.sh models list     any openclaw command, in the brain profile
+#   ops/agente/gateway.sh --so-config     only generates the profile config and exits (the dashboard chat turn)
 #
-# A config do perfil é gerada de config/pessoas.json por ops/agente/config.mjs a cada subida.
-# BRAIN_CONFIG aponta um arquivo de config pronto, que é copiado como está em vez de gerar
-# (usado no spike e nos evals).
+# The profile config is generated from config/pessoas.json by ops/agente/config.mjs on every startup.
+# BRAIN_CONFIG points to a ready config file, which is copied as is instead of generated
+# (used in the spike and the evals).
 #
-# Código vem do motor (a pasta deste script, ../..); dados e segredos (.env) vêm do workspace
-# (BRAIN_WORKSPACE, senão o estado/instalacao.json do motor, senão a mesma pasta). O perfil vem de
-# BRAIN_PERFIL (no modo local ele não vale), senão do "perfil" do config/cliente.json; o estado fica em ~/.openclaw-<perfil>, fora do repo.
-# Sem perfil vale o padrão (~/.openclaw), que é recusado no modo local (cliente.json "local": true) e
-# quando o motor tem estado/instalacao.json: ops/agente/onde.mjs decide. No modo local o openclaw é só
-# o do runtime do motor ($MOTOR/runtime), nunca o do PATH.
+# Code comes from the engine (this script's folder, ../..); data and secrets (.env) come from the workspace
+# (BRAIN_WORKSPACE, otherwise the engine's estado/instalacao.json, otherwise the same folder). The profile comes from
+# BRAIN_PERFIL (ignored in local mode), otherwise from "perfil" in config/cliente.json; state lives in ~/.openclaw-<perfil>, outside the repo.
+# Without a profile the default (~/.openclaw) applies, which is refused in local mode (cliente.json "local": true) and
+# when the engine has estado/instalacao.json: ops/agente/onde.mjs decides. In local mode openclaw is only
+# the one from the engine runtime ($MOTOR/runtime), never the one on PATH.
 #
-# Plugins oficiais de fora, instalados à parte na mesma versão do gateway (`gateway.sh plugins install <pacote>@<versão>`):
-#   @openclaw/groq-provider@<versão>   sempre
-#   @openclaw/parallel-plugin@<versão> sempre (busca na web sem chave). Na primeira instalação a config ainda pede
-#                                      o plugin; instale com BRAIN_CONFIG_GERAR=0 e sem tools.web.search.provider.
-#   @openclaw/whatsapp@<versão>        só onde o módulo whatsapp está ligado e alguém tem número
+# Official outside plugins, installed separately at the same version as the gateway (`gateway.sh plugins install <package>@<version>`):
+#   @openclaw/groq-provider@<version>   always
+#   @openclaw/parallel-plugin@<version> always (web search without a key). On first install the config still asks for
+#                                      the plugin; install with BRAIN_CONFIG_GERAR=0 and without tools.web.search.provider.
+#   @openclaw/whatsapp@<version>        only where the whatsapp module is on and someone has a number
 set -euo pipefail
 
 MOTOR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 
-# OpenClaw 2026.9.9 exige Node >= 24.16: o Node do sistema serve.
+# OpenClaw 2026.9.9 requires Node >= 24.16: the system Node will do.
 node -e 'const [a,b]=process.versions.node.split(".").map(Number);process.exit(a>24||(a===24&&b>=16)?0:1)' || { echo "precisa de Node >= 24.16" >&2; exit 1; }
 
-# Workspace, perfil e modo local (1|0). A recusa do perfil padrão sai daqui, antes de tocar em qualquer estado.
+# Workspace, profile and local mode (1|0). Refusing the default profile comes from here, before touching any state.
 ONDE="$(node "$MOTOR/ops/agente/onde.mjs")" || exit $?
 { read -r WS; read -r PERFIL; read -r LOCAL; } <<< "$ONDE"
 WS="$(cd "$WS" && pwd)"
 PERFIL_ARGS=()
 if [ -n "$PERFIL" ]; then
   PERFIL_ARGS=(--profile "$PERFIL")
-  # Os filhos (config.mjs, painel, scripts) acham o mesmo perfil sem reler o cliente.json.
+  # The children (config.mjs, dashboard, scripts) find the same profile without rereading cliente.json.
   export BRAIN_PERFIL="$PERFIL"
 fi
 
 [ -f "$WS/.env" ] || { echo "falta $WS/.env (modelo em $MOTOR/.env.example)" >&2; exit 1; }
-# Tokens do Telegram: o .env é a única fonte. O painel herda o ambiente da largada e o passa a este script; um token
-# que ele guardou de antes (bot trocado ou tirado pela tela) não pode vencer o arquivo.
+# Telegram tokens: .env is the only source. The dashboard inherits the launch environment and passes it to this script; a token
+# it kept from before (bot swapped or removed from the screen) must not beat the file.
 for V in $(compgen -v | grep '^TELEGRAM_BOT_TOKEN' || true); do unset "$V"; done
-# O que já veio do ambiente vale mais que o .env: uma linha vazia lá (COMPOSIO_MCP_URL=)
-# apagaria o valor que os evals passam.
+# What already came from the environment beats .env: an empty line there (COMPOSIO_MCP_URL=)
+# would erase the value the evals pass.
 AMBIENTE="$(export -p)"
 set -a
 # shellcheck disable=SC1091
 . "$WS/.env"
 set +a
 eval "$AMBIENTE"
-# CLAUDE_API_KEY é o nome usado no .env do piloto; o provider lê ANTHROPIC_API_KEY.
+# CLAUDE_API_KEY is the name used in the pilot's .env; the provider reads ANTHROPIC_API_KEY.
 export ANTHROPIC_API_KEY="${ANTHROPIC_API_KEY:-${CLAUDE_API_KEY:-}}"
 : "${OPENCLAW_GATEWAY_TOKEN:?OPENCLAW_GATEWAY_TOKEN vazia no .env}"
-# Nenhum modelo conectado não impede a subida: o painel pede para conectar um.
+# No connected model does not block startup: the dashboard asks to connect one.
 node --input-type=module -e 'import { pathToFileURL } from "node:url"; const { credencialDoPrimario } = await import(pathToFileURL(process.argv[1]+"/ops/agente/modelo.mjs")); const c=credencialDoPrimario(process.argv[2]); if(c.estado==="falta"){console.error(`falta ${c.variavel} para o modelo escolhido`);process.exit(1);} if(c.estado==="nenhuma")console.error("aviso: nenhum modelo conectado; o gateway sobe sem modelo e o painel pede para conectar um");' "$MOTOR" "$WS"
 
-# Caminho que o node do Windows entende (C:/...). O MinGit do app de desktop não traz o cygpath: lá a troca é à mão.
+# Path Windows node understands (C:/...). The desktop app's MinGit does not bring cygpath: there the swap is by hand.
 paraNode() {
   if command -v cygpath >/dev/null 2>&1; then cygpath -m "$1"
   elif [[ "$1" =~ ^/([A-Za-z])(/.*)?$ ]] && [ -n "${WINDIR:-}" ]; then printf '%s:%s\n' "${BASH_REMATCH[1]^^}" "${BASH_REMATCH[2]:-/}"
   else printf '%s\n' "$1"; fi
 }
-# O contrário, para o PATH do bash (C:/x vira /c/x; com "C:" o ":" quebraria o PATH).
+# The opposite, for bash's PATH (C:/x becomes /c/x; with "C:" the ":" would break PATH).
 paraBash() {
   if [[ "$1" =~ ^([A-Za-z]):[\\/](.*)$ ]]; then local resto="${BASH_REMATCH[2]//\\//}"; printf '/%s/%s\n' "${BASH_REMATCH[1],,}" "$resto"
   else printf '%s\n' "$1"; fi
@@ -73,9 +73,9 @@ export BRAIN_MOTOR="$(paraNode "$MOTOR")"
 export BRAIN_WORKSPACE="$(paraNode "$WS")"
 ESTADO="$(paraNode "$HOME")/.openclaw${PERFIL:+-$PERFIL}"
 
-# Modo local: só o OpenClaw que o instalador pôs no motor, nunca um do PATH. Fora dele, uma instalação deste
-# perfil pode usar runtime próprio, sem trocar o OpenClaw pessoal.
-# O app de desktop guarda o OpenClaw na pasta de dados dele e diz onde por BRAIN_RUNTIME.
+# Local mode: only the OpenClaw the installer put in the engine, never one from PATH. Outside it, an installation of this
+# profile can use its own runtime, without replacing the personal OpenClaw.
+# The desktop app keeps OpenClaw in its data folder and says where through BRAIN_RUNTIME.
 if [ "$LOCAL" = 1 ]; then
   RUNTIME="$(paraBash "${BRAIN_RUNTIME:-$MOTOR/runtime}")"
   [ -x "$RUNTIME/node_modules/.bin/openclaw" ] || { echo "falta o OpenClaw da instalação em $RUNTIME: rode node ops/operacao/instalar.mjs" >&2; exit 1; }
@@ -84,12 +84,12 @@ elif [ -x "$ESTADO/runtime/node_modules/.bin/openclaw" ]; then
   PATH="$ESTADO/runtime/node_modules/.bin:$PATH"
 fi
 
-# Área privada de cada perfil, fora do repo (usada pela config do spike).
+# Private area of each profile, outside the repo (used by the spike config).
 export BRAIN_PRIVADO="$ESTADO/privado"
 
-# O validador do painel (ops/agente/validador-config.mjs): o ambiente do `config validate`, num node que fica aberto e
-# valida a config em uso a cada pedido, sem subir o CLI de novo. Não gera a config: quem pede roda --so-config antes.
-# O caminho da config é o que este script escreve, com ou sem perfil.
+# The dashboard validator (ops/agente/validador-config.mjs): the environment of `config validate`, in a node that stays open and
+# validates the config in use on each request, without starting the CLI again. It does not generate the config: the asker runs --so-config first.
+# The config path is the one this script writes, with or without a profile.
 if [ "${1:-}" = "--validador" ]; then
   [ -n "$PERFIL" ] && export OPENCLAW_PROFILE="$PERFIL"
   export OPENCLAW_STATE_DIR="$ESTADO" OPENCLAW_CONFIG_PATH="$ESTADO/openclaw.json"
@@ -97,55 +97,55 @@ if [ "${1:-}" = "--validador" ]; then
   exec node "$MOTOR/ops/agente/validador-config.mjs" "$(paraNode "$OPENCLAW_BIN")" "$(paraNode "$WS/.env")"
 fi
 
-# A config do perfil é sempre a do repo: mudança na config se faz em ops/agente/config.mjs
-# ou em config/pessoas.json. Gera num arquivo temporário e só então move, para uma
-# falha do node não deixar config pela metade.
+# The profile config is always the repo's: changes to the config are made in ops/agente/config.mjs
+# or in config/pessoas.json. Generates into a temporary file and only then moves it, so a
+# node failure does not leave a half-written config.
 mkdir -p "$ESTADO"
 if [ "${BRAIN_CONFIG_GERAR:-1}" = 0 ]; then
   [ -f "$ESTADO/openclaw.json" ] || { echo "falta config gerada do gateway" >&2; exit 1; }
 elif [ -n "${BRAIN_CONFIG:-}" ]; then
-  # Config pronta: caminho absoluto (a dos evals, no motor) ou relativo ao workspace (a do portão de skills).
+  # Ready config: absolute path (the evals', in the engine) or relative to the workspace (the skills gate's).
   case "$BRAIN_CONFIG" in
     /*|[A-Za-z]:*) cp "$BRAIN_CONFIG" "$ESTADO/openclaw.json" ;;
     *) cp "$WS/$BRAIN_CONFIG" "$ESTADO/openclaw.json" ;;
   esac
 else
-  # O nome não pode ser TEMP: no Windows essa é a variável da pasta temporária, e o OpenClaw
-  # e o npm passariam a criar pastas dentro do estado (medido em 10 out 2026).
-  # O prefixo brain- distingue o temporário de uma cópia openclaw.json.<algo> de quem usa o OpenClaw: o instalador aceita a
-  # pasta do perfil que só tem estes (ops/operacao/instalar-donos.mjs).
+  # The name cannot be TEMP: on Windows that is the temp folder variable, and OpenClaw
+  # and npm would start creating folders inside the state (measured on 10 Oct 2026).
+  # The brain- prefix tells the temporary apart from an openclaw.json.<something> copy of someone who uses OpenClaw: the installer accepts a
+  # profile folder that only has these (ops/operacao/instalar-donos.mjs).
   NOVA="$(mktemp "$ESTADO/openclaw.json.brain-XXXXXX")"
   trap 'rm -f "$NOVA"' EXIT
   node "$MOTOR/ops/agente/config.mjs" --raiz "$BRAIN_WORKSPACE" > "$NOVA"
-  # Preserva os recibos de instalação e a revisão do OpenClaw. Sem meta o gateway
-  # restaura uma config antiga; load.paths precisa ser absoluto na descoberta dos plugins, e skills.load.extraDirs
-  # também (o OpenClaw só expande ~ nele).
+  # Preserves the install receipts and the OpenClaw revision. Without meta the gateway
+  # restores an old config; load.paths must be absolute for plugin discovery, and skills.load.extraDirs
+  # too (OpenClaw only expands ~ in it).
   node --input-type=module -e 'import fs from "node:fs"; const [nova,anterior]=process.argv.slice(1); const cfg=JSON.parse(fs.readFileSync(nova,"utf8"));try{const velho=JSON.parse(fs.readFileSync(anterior,"utf8"));if(velho.meta)cfg.meta=velho.meta;if(velho.plugins?.installs)cfg.plugins.installs=velho.plugins.installs;}catch{}const abs=p=>p.replace("${BRAIN_MOTOR}",process.env.BRAIN_MOTOR).replace("${BRAIN_WORKSPACE}",process.env.BRAIN_WORKSPACE);cfg.plugins.load.paths=cfg.plugins.load.paths.map(abs);if(cfg.skills?.load?.extraDirs)cfg.skills.load.extraDirs=cfg.skills.load.extraDirs.map(abs);if(process.env.ANTHROPIC_WORKSPACE_ID)cfg.models.providers.anthropic.headers={"anthropic-workspace-id":"${ANTHROPIC_WORKSPACE_ID}"};fs.writeFileSync(nova,JSON.stringify(cfg,null,2));' "$NOVA" "$ESTADO/openclaw.json"
-  # Igual à que está lá: não regrava. Cada chamada do painel passa por aqui, e regravar
-  # o mesmo conteúdo fazia o gateway tentar recarregar a config (13 vezes em 2 min, 11 nov 2026).
+  # Equal to the one there: do not rewrite. Every dashboard call passes through here, and rewriting
+  # the same content made the gateway try to reload the config (13 times in 2 min, 11 Nov 2026).
   if cmp -s "$NOVA" "$ESTADO/openclaw.json"; then rm -f "$NOVA"; else mv "$NOVA" "$ESTADO/openclaw.json"; fi
 fi
 
-# Só a config: o painel, antes de cada turno do chat, que ele manda direto ao gateway pelo WebSocket. Gera e sai, sem
-# subir o CLI do OpenClaw (uns 4 s e 200 MB por turno, medido na VPS em 20 dez 2026).
+# Only the config: the dashboard, before each chat turn, which it sends straight to the gateway over WebSocket. Generates and exits, without
+# starting the OpenClaw CLI (about 4 s and 200 MB per turn, measured on the VPS on 20 Dec 2026).
 if [ "${1:-}" = "--so-config" ]; then exit 0; fi
 
 if [ $# -eq 0 ]; then
-  # Só na subida do gateway, para não sujar o stderr de cada comando.
-  # A reserva não impede a subida, mas sem a chave ela não existe: provedor fora do ar = agente mudo.
+  # Only on gateway startup, so as not to clutter every command's stderr.
+  # The fallback does not block startup, but without the key it does not exist: provider down = silent agent.
   [ -n "${GROQ_API_KEY:-}" ] || echo "aviso: GROQ_API_KEY vazia no .env, áudio não será transcrito" >&2
   [ -n "${DEEPSEEK_API_KEY:-}" ] || echo "aviso: DEEPSEEK_API_KEY vazia no .env, o gateway sobe sem reserva de modelo" >&2
-  # Reinstalar o OpenClaw desfaz o remendo do deepseek-v4.1-flash; reaplica antes de subir.
+  # Reinstalling OpenClaw undoes the deepseek-v4.1-flash patch; reapply before starting.
   OPENCLAW_BIN="$(command -v openclaw || true)"
   if [ -n "$OPENCLAW_BIN" ]; then
     PASTA_BIN="$(dirname "$OPENCLAW_BIN")"
     command -v cygpath >/dev/null 2>&1 && PASTA_BIN="$(cygpath -m "$PASTA_BIN")"
     node "$MOTOR/ops/agente/openclaw-remendo.mjs" "$PASTA_BIN" || true
   fi
-  # Um gateway morto no meio da subida deixa travas sem dono (este esperaria até 5 minutos por elas) ou o banco de
-  # estado com uma gravação pela metade (este não subiria nunca).
+  # A gateway killed in the middle of startup leaves ownerless locks (this one would wait up to 5 minutes for them) or the state
+  # database with a half write (this one would never start).
   node "$MOTOR/ops/agente/trava-dos-plugins.mjs" "$ESTADO" || true
   exec openclaw ${PERFIL_ARGS[@]+"${PERFIL_ARGS[@]}"} gateway
 fi
-# O bash 3.2 do Mac trata lista vazia como variável sem valor: por isso o ${...+...}.
+# The Mac's bash 3.2 treats an empty list as an unset variable: hence the ${...+...}.
 exec openclaw ${PERFIL_ARGS[@]+"${PERFIL_ARGS[@]}"} "$@"

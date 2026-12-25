@@ -1,9 +1,9 @@
-// Os nomes que o OpenClaw dá às tools de MCP (agent-bundle-mcp-names, conferido no 2026.9.6): o modelo vê
-// "<servidor seguro>__<tool segura>", e o tools.allow/deny de cada entrada casa contra esse nome, em minúsculas.
-//   servidor: troca o que não é [A-Za-z0-9_-] por "-", põe "mcp-" se não começa com letra, corta em 30 e desempata
-//             na ordem da declaração (mcp.servers) com -2, -3...
-//   tool:     a mesma troca ("tool-" se não começa com letra), cortada para o nome inteiro caber em 64.
-// "composio_<p>--desenvolvedor" passa de 30 e vira "composio_<p>--desenvolvedo": allow, deny e o guia têm de usar este.
+// The names OpenClaw gives MCP tools (agent-bundle-mcp-names, checked on 2026.9.6): the model sees
+// "<safe server>__<safe tool>", and each entry's tools.allow/deny matches against that name, in lowercase.
+//   server: replaces what is not [A-Za-z0-9_-] with "-", adds "mcp-" if it does not start with a letter, cuts at 30 and breaks ties
+//             in declaration order (mcp.servers) with -2, -3...
+//   tool:     the same replacement ("tool-" if it does not start with a letter), cut so the whole name fits in 64.
+// "composio_<p>--desenvolvedor" goes past 30 and becomes "composio_<p>--desenvolvedo": allow, deny and the guide must use this one.
 const SEGURO = /[^A-Za-z0-9_-]/g;
 const MAX_SERVIDOR = 30, MAX_TOTAL = 64;
 
@@ -24,14 +24,14 @@ export function nomesDeServidorNoOpenclaw(nomes) {
   return saida;
 }
 
-// Nome da tool como o modelo a vê, dado o nome seguro do servidor. Sem o desempate de duas tools que ficam iguais depois
-// do corte (o OpenClaw põe -2 na segunda): aí este nome é o da primeira, na ordem do OpenClaw.
+// Tool name as the model sees it, given the server's safe name. Without the tiebreak of two tools that become equal after
+// the cut (OpenClaw adds -2 to the second): then this name is the first one's, in OpenClaw's order.
 export const nomeDaToolNoOpenclaw = (servidorSeguro, tool) =>
   `${servidorSeguro}__${fragmento(tool, "tool").slice(0, Math.max(1, MAX_TOTAL - String(servidorSeguro).length - 2))}`;
 
-// Um item do allow/deny escrito com o nome declarado do servidor ("<nome>__*", "<nome>__tool", "<nome>__acao_*") passa
-// ao nome do OpenClaw. Vale o servidor de nome mais longo que é prefixo; item sem servidor conhecido fica como está. Curinga
-// só troca o servidor; tool explícita também passa pelo corte da tool.
+// An allow/deny item written with the server's declared name ("<name>__*", "<name>__tool", "<name>__acao_*") is changed
+// to the OpenClaw name. The longest server name that is a prefix wins; an item without a known server stays as is. A wildcard
+// only swaps the server; an explicit tool also goes through the tool cut.
 export function itemNoOpenclaw(item, seguros) {
   const t = String(item), baixo = t.toLowerCase();
   let nome = null;

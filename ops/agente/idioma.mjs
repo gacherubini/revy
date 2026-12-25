@@ -1,6 +1,6 @@
-// Em que idioma o agente responde. A escolha da pessoa (Ajustes, config/perfis/<pessoa>.json) vence o idioma da
-// instalação (config/cliente.json > idioma). Em português não há regra: as instruções já são em português.
-// Um texto só para os dois motores: o plugin do OpenClaw e o painel no Claude Code põem o mesmo no prompt.
+// Which language the agent answers in. The person's choice (Settings, config/perfis/<pessoa>.json) beats the installation
+// language (config/cliente.json > idioma). In Portuguese there is no rule: the instructions are already in Portuguese.
+// One single text for both engines: the OpenClaw plugin and the dashboard on Claude Code put the same into the prompt.
 import { join } from "node:path";
 import { lerCliente } from "../comum/cliente.mjs";
 import { pastaPerfis } from "../comum/caminhos.mjs";

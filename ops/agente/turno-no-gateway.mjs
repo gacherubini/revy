@@ -1,9 +1,9 @@
-// O que o gateway fez com um turno do chat do painel que o reinício do painel cortou (site/servidor/retomar-chat.mjs).
-// O gateway grava cada sessão em <estado>/agents/<entrada>/agent/openclaw-agent.sqlite (OpenClaw 2026.9.6): a conversa do
-// painel é a sessão `agent:<entrada>:explicit:<conversa>`, e a linha dela em session_windows diz se a última rodada ainda
-// corre (`running`), acabou bem (`done`) ou não (`failed`, `killed`, `timeout`), e quando começou (started_at, ms).
-// A resposta é a última fala do modelo em transcript_events depois do começo do turno; fala que chamou tool, abortada ou
-// com erro não é resposta. Só leitura: o gateway segue dono do arquivo.
+// What the gateway did with a dashboard chat turn that the dashboard restart cut off (site/servidor/retomar-chat.mjs).
+// The gateway saves each session in <estado>/agents/<entrada>/agent/openclaw-agent.sqlite (OpenClaw 2026.9.6): the dashboard
+// conversation is the session `agent:<entrada>:explicit:<conversa>`, and its row in session_windows says whether the last run is still
+// going (`running`), ended well (`done`) or not (`failed`, `killed`, `timeout`), and when it started (started_at, ms).
+// The reply is the model's last message in transcript_events after the turn start; a message that called a tool, was aborted or
+// errored is not a reply. Read only: the gateway keeps owning the file.
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { textoDe } from "../canal/historico.mjs";
@@ -12,16 +12,16 @@ import { custoDaChamada } from "../operacao/consumo.mjs";
 const ENTRADA = /^[a-z0-9][a-z0-9-]{0,80}$/i;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const NOME_DE_MODELO = /^[a-z0-9._-]{1,60}$/i;
-// O relógio é o mesmo (painel e gateway na mesma máquina); a folga cobre só o arredondamento.
+// The clock is the same (dashboard and gateway on the same machine); the slack only covers rounding.
 const FOLGA_MS = 2000;
 const NAO_E_RESPOSTA = new Set(["toolUse", "aborted", "error"]);
 
-// `desde`: quando o painel mandou o turno (ms). Devolve { estado } com:
-//   'rodando'      o gateway ainda trabalha nele;
-//   'pronto'       acabou bem: { texto, modelo };
-//   'perdido'      começou e não terminou bem (cortado, erro, sem fala final);
-//   'nao-comecou'  a sessão não tem rodada depois de `desde` (o CLI morreu antes de entregar);
-//   'sem-registro' o perfil não tem o banco do gateway (fora do OpenClaw, ou nunca conversou).
+// `desde`: when the dashboard sent the turn (ms). Returns { estado } with:
+//   'rodando'      the gateway is still working on it;
+//   'pronto'       ended well: { texto, modelo };
+//   'perdido'      started and did not end well (cut, error, no final message);
+//   'nao-comecou'  the session has no run after `desde` (the CLI died before delivering);
+//   'sem-registro' the profile has no gateway database (outside OpenClaw, or never talked).
 export function lerTurnoNoGateway({ estado, entrada, conversa, desde, abrir, descomprimir }) {
   if (!ENTRADA.test(String(entrada ?? "")) || !UUID.test(String(conversa ?? "")) || !Number.isFinite(desde)) return { estado: "sem-registro" };
   const arquivo = join(estado, "agents", entrada, "agent", "openclaw-agent.sqlite");
@@ -42,7 +42,7 @@ export function lerTurnoNoGateway({ estado, entrada, conversa, desde, abrir, des
       try { ev = JSON.parse(l.event_json ?? descomprimir(l.event_zstd).toString("utf8")); } catch { continue; }
       const m = ev?.message;
       if (m?.role !== "assistant") continue;
-      // A última fala do modelo decide: se ela não fecha o turno, a resposta final não existe.
+      // The model's last message decides: if it does not close the turn, there is no final reply.
       const texto = textoDe(m);
       if (NAO_E_RESPOSTA.has(m.stopReason) || !texto) return { estado: "perdido", status: m.stopReason ?? null };
       const modelo = NOME_DE_MODELO.test(m.provider ?? "") && NOME_DE_MODELO.test(m.model ?? "") ? `${m.provider}/${m.model}` : null;
@@ -54,11 +54,11 @@ export function lerTurnoNoGateway({ estado, entrada, conversa, desde, abrir, des
   }
 }
 
-// As mensagens do meio que o gateway já pôs na conversa do turno (agente.mjs, o chat.send com queueMode steer). O OpenClaw
-// 2026.9.6 grava cada mensagem do dono em transcript_events com `idempotencyKey` "<id do chat.send>:user"; a conduzida para
-// dentro do turno em curso leva `__openclaw.steerTargetRunId`. Devolve um Map id -> { conduzida, antes }, só com os `ids` pedidos
-// e só depois de `desde`. `antes`: a fala inteira que o modelo tinha acabado de fechar, sem tool, quando a mensagem entrou (a de
-// antes de uma tool já é texto entre passos). O texto ao vivo não serve: ele é gravado a intervalos e perde o fim da fala. Só leitura, como lerTurnoNoGateway.
+// The mid-turn messages the gateway already put into the turn's conversation (agente.mjs, chat.send with queueMode steer). OpenClaw
+// 2026.9.6 writes each owner message in transcript_events with `idempotencyKey` "<chat.send id>:user"; one steered
+// into the running turn carries `__openclaw.steerTargetRunId`. Returns a Map id -> { conduzida, antes }, only with the requested `ids`
+// and only after `desde`. `antes`: the whole message the model had just closed, without a tool, when the message came in (one
+// before a tool is already text between steps). The live text does not work: it is written at intervals and loses the end of the message. Read only, like lerTurnoNoGateway.
 export function lerMeioNoGateway({ estado, entrada, conversa, desde, ids, abrir, descomprimir }) {
   const achadas = new Map();
   const procurados = new Set((Array.isArray(ids) ? ids : []).filter((id) => typeof id === "string" && id));
@@ -98,8 +98,8 @@ export async function meioNoGateway(opcoes) {
   }
 }
 
-// O mesmo, com o node:sqlite e o zstd do Node. Falha de leitura (arquivo trancado, versão nova do esquema) vira 'sem-registro':
-// quem chama roda o turno de novo em vez de esperar por um gateway que não consegue ler.
+// The same, with Node's node:sqlite and zstd. A read failure (locked file, new schema version) becomes 'sem-registro':
+// the caller runs the turn again instead of waiting for a gateway it cannot read.
 export async function turnoNoGateway({ estado, entrada, conversa, desde }) {
   try {
     const sqlite = await import("node:sqlite");
@@ -110,9 +110,9 @@ export async function turnoNoGateway({ estado, entrada, conversa, desde }) {
   }
 }
 
-// O gasto (US$) de uma conversa do painel desde `desde`: cada chamada ao modelo da transcrição, pela conta do Consumo
-// (custoDaChamada: o custo real, ou a tabela quando o provedor cobra por assinatura e grava total 0). Soma todas as sessões da
-// chave, porque a compactação troca de sessão no meio do turno. null sem nenhuma chamada com preço.
+// The spend (US$) of a dashboard conversation since `desde`: each model call of the transcript, by the Consumption calculation
+// (custoDaChamada: the real cost, or the table when the provider charges by subscription and records total 0). Sums all the key's
+// sessions, because compaction switches session mid-turn. null without any priced call.
 export function lerGastoNoGateway({ estado, entrada, conversa, desde, abrir, descomprimir }) {
   if (!ENTRADA.test(String(entrada ?? "")) || !UUID.test(String(conversa ?? "")) || !Number.isFinite(desde)) return null;
   const arquivo = join(estado, "agents", entrada, "agent", "openclaw-agent.sqlite");
