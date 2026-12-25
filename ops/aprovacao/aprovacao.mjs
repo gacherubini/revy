@@ -133,7 +133,7 @@ export function dataLegivel(v, agora = Date.now()) {
 }
 
 // Os detalhes do cartão: o que a pessoa precisa ver para decidir. Nunca campo com cara de segredo.
-const CAMPOS = [["subject", "Assunto"], ["title", "Título"], ["summary", "Título"], ["name", "Nome"], ["file_name", "Arquivo"], ["start_datetime", "Início"], ["start", "Início"], ["date", "Data"], ["amount", "Valor"], ["valor", "Valor"], ["horas", "Horas"], ["obra", "Obra"], ["body", "Conteúdo"], ["message", "Conteúdo"], ["text", "Conteúdo"], ["commentary", "Conteúdo"]];
+const CAMPOS = [["subject", "Assunto"], ["title", "Título"], ["summary", "Título"], ["name", "Nome"], ["file_name", "Arquivo"], ["start_datetime", "Início"], ["start", "Início"], ["date", "Data"], ["amount", "Valor"], ["valor", "Valor"], ["horas", "Horas"], ["obra", "Obra"], ["body", "Conteúdo"], ["message", "Conteúdo"], ["text", "Conteúdo"], ["commentary", "Conteúdo"], ["image", "Imagem"]];
 // Com `conta` (Composio por dono), o cartão diz de qual conta a ação sai, antes dos outros campos. Os destinos vêm todos e inteiros
 // (destinos-do-cartao.mjs); do resto, o que couber em 5 linhas, e ao menos 2.
 function detalhesDoMcp(toolName, params, { conta = false } = {}) {
@@ -162,6 +162,7 @@ function perguntaDaAcao(tool, p, onde, composio) {
   if (/calendar/.test(t) && /create|insert|quick_add/.test(t)) return `Você quer criar o evento${titulo ? ` "${titulo}"` : ""} na agenda?`;
   if (/shar(e|ing)|permission/.test(t)) return `Você quer compartilhar o arquivo${para ? ` com ${para}` : ""}?`;
   if (/linkedin/.test(t) && /post|share/.test(t)) return "Você quer publicar no LinkedIn?";
+  if (t === "reddit_create_image_post") return "Você quer publicar um post com imagem no Reddit?";
   const verbo = VERBOS.find(([v]) => new RegExp(`(^|_)${v}(_|$)`).test(t));
   // Na Composio o slug começa pelo app (GMAIL_, CUSTOM_RD_STATION_CRM_): o "onde" do cartão já diz qual.
   const resto = (composio ? t.replace(/^(custom_rd_station_crm|custom_[a-z0-9]+|[a-z0-9]+)_/, "") : t).replace(/_/g, " ");

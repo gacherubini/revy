@@ -18,7 +18,7 @@ const ACOES = {
   'responder o e-mail para {0}': 'reply to the email to {0}', 'encaminhar o e-mail para {0}': 'forward the email to {0}', 'mandar um e-mail para {0}': 'send an email to {0}',
   'criar um rascunho de e-mail para {0}': 'create an email draft to {0}',
   'criar o evento na agenda': 'create the event in the calendar', 'criar o evento "{0}" na agenda': 'create the event "{0}" in the calendar',
-  'compartilhar o arquivo': 'share the file', 'compartilhar o arquivo com {0}': 'share the file with {0}', 'publicar no LinkedIn': 'post on LinkedIn',
+  'compartilhar o arquivo': 'share the file', 'compartilhar o arquivo com {0}': 'share the file with {0}', 'publicar no LinkedIn': 'post on LinkedIn', 'publicar um post com imagem no Reddit': 'publish a post with an image on Reddit',
   'mandar esta mensagem no WhatsApp': 'send this WhatsApp message', 'fazer isto no {0}: {1}': 'do this in {0}: {1}', 'fazer isto: {0} no timesheet': 'do this in the timesheet: {0}',
   ...Object.fromEntries(Object.entries(VERBOS).map(([pt, en]) => [`${pt} "{0}" no {1}`, `${en} "{0}" in {1}`])),
   ...Object.fromEntries(Object.entries(TIMESHEET).map(([pt, en]) => [`${pt} no timesheet`, `${en} in the timesheet`])),
@@ -42,7 +42,7 @@ export default {
   Adicionar: 'Add', Tirar: 'Remove', Motivo: 'Reason', 'Descrição': 'Description', Nota: 'Note', Item: 'Item', Elemento: 'Element', 'Código': 'Code', Comando: 'Command',
   'Comentários': 'Comments', Dispara: 'Triggers', Mensagem: 'Message', 'Ação que ficou de fora': 'Action left out', 'Itens que já esperavam': 'Items already waiting',
   // Para onde a ação vai (ops/aprovacao/destinos-do-cartao.mjs).
-  'Cópia oculta': 'Bcc', Canal: 'Channel', 'Repositório': 'Repository', Agenda: 'Calendar', Pasta: 'Folder', 'Página': 'Page', 'Quem pode ver': 'Who can see it',
+  'Cópia oculta': 'Bcc', Canal: 'Channel', Comunidade: 'Community', Imagem: 'Image', 'Repositório': 'Repository', Agenda: 'Calendar', Pasta: 'Folder', 'Página': 'Page', 'Quem pode ver': 'Who can see it',
   'público': 'public', 'só quem tem acesso': 'only people with access',
 };
 
