@@ -1,19 +1,19 @@
 #!/usr/bin/env node
-// O que a imagem da Revy roda (Dockerfile, compose.yml; guia: docs/docker.md). Prepara o workspace com as funções do
-// instalador e mantém os serviços de pé com o supervisor do app de desktop: no container não há systemd.
+// What the Revy image runs (Dockerfile, compose.yml; guide: docs/docker.md). Prepares the workspace with the installer's
+// functions and keeps the services up with the desktop app supervisor: in the container there is no systemd.
 //
-//   revy subir                                  o CMD da imagem: prepara o que falta, migra o banco e liga os serviços. Sem
-//                                               comando nenhum mostra o uso: `exec revy revy` subiria tudo uma segunda vez
-//   revy entrar [--codigo]                      abre o painel sem senha, ou dá outro código para criar a conta (entrar.mjs)
-//   revy senha                                  troca a senha do painel, no terminal
-//   revy backup                                 faz um backup agora, em /backups (sozinho, um por dia)
-//   revy chave                                  mostra a chave que abre os backups
-//   revy registro <serviço>                     o fim do registro de um serviço (gateway, painel, timer...)
-//   revy terminal <ligar | desligar>            o shell dos agentes neste container; vale depois de reiniciar
-//   revy restaurar <arquivo.gbb> [--substituir] põe um backup de /backups no lugar; com a Revy parada
-//   revy segredos                               o serviço `preparar` do compose: cria a senha do banco, uma vez
+//   revy subir                                  the image CMD: prepares what is missing, migrates the database and starts the services. Without
+//                                               a command it shows the usage: `exec revy revy` would start everything a second time
+//   revy entrar [--codigo]                      opens the dashboard without password, or gives another code to create the account (entrar.mjs)
+//   revy senha                                  changes the dashboard password, in the terminal
+//   revy backup                                 makes a backup now, in /backups (on its own, one a day)
+//   revy chave                                  shows the key that opens the backups
+//   revy registro <service>                     the end of a service's log (gateway, painel, timer...)
+//   revy terminal <ligar | desligar>            the agents' shell in this container; applies after restarting
+//   revy restaurar <file.gbb> [--substituir]    puts a backup from /backups in place; with Revy stopped
+//   revy segredos                               the compose `preparar` service: creates the database password, once
 //
-// Subir de novo completa o que falta e não regenera nada. REVY_DONO e REVY_SENHA só valem na primeira vez.
+// Starting again completes what is missing and regenerates nothing. REVY_DONO and REVY_SENHA only count the first time.
 import { spawn, spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { lookup } from "node:dns/promises";
@@ -44,13 +44,13 @@ import { noIdioma } from "./idioma.mjs";
 import { abrirGrupo, matarGrupo } from "./processos.mjs";
 
 const SEGREDOS = "/segredos", BACKUPS = "/backups";
-const PORTA_DO_PAINEL = 8787, PORTA_DOS_APPS = 8788; // dentro do container; as de fora são a REVY_PORTA e a REVY_PORTA_APPS do compose
+const PORTA_DO_PAINEL = 8787, PORTA_DOS_APPS = 8788; // inside the container; the outside ones are compose's REVY_PORTA and REVY_PORTA_APPS
 const HORA_MS = 3_600_000;
 const temWorkspace = (ws) => existsSync(join(ws, "config", "cliente.json"));
 
 // ---- preparar ----
 
-// 0644: o Postgres lê este arquivo como outro usuário. O volume só é montado nos containers da Revy.
+// 0644: Postgres reads this file as another user. The volume is only mounted in Revy containers.
 export function criarSegredos(pasta = SEGREDOS) {
   const arquivo = join(pasta, "banco");
   if (existsSync(arquivo)) return;
@@ -60,14 +60,14 @@ export function criarSegredos(pasta = SEGREDOS) {
 
 const lerSenhaDoBanco = () => readFileSync(join(SEGREDOS, "banco"), "utf8").trim();
 
-// O idioma da instalação: o que já está gravado, senão REVY_IDIOMA, senão o do modelo do workspace.
+// The installation language: the already stored one, otherwise REVY_IDIOMA, otherwise the workspace template's.
 export function idiomaDaInstalacao(ws, env = process.env) {
   if (temWorkspace(ws)) return lerCliente(ws).idioma;
   const pedido = env.REVY_IDIOMA?.trim();
   return ["pt", "en"].includes(pedido) ? pedido : lerCliente(MODELO_WORKSPACE).idioma;
 }
 
-// O shell do dono nasce ligado (o que ele alcança: docs/docker.md) e só aqui, na criação: `revy terminal desligar` fica.
+// The owner's shell is born on (what it reaches: docs/docker.md) and only here, at creation: `revy terminal desligar` stays.
 function criarCliente(ws, env) {
   const idioma = idiomaDaInstalacao(ws, env);
   const modelo = JSON.parse(readFileSync(join(MODELO_WORKSPACE, "config", "cliente.json"), "utf8"));
@@ -82,10 +82,10 @@ export function mudarTerminal(ws, pedido) {
   return `terminal ${pedido === "ligar" ? "ligado" : "desligado"}; vale depois de: docker compose restart revy`;
 }
 
-// REVY_NAVEGADOR=0 desliga a tela virtual e o Chromium dela, para máquina com pouca memória.
+// REVY_NAVEGADOR=0 turns off the virtual screen and its Chromium, for a machine with little memory.
 const comNavegador = (env) => env.REVY_NAVEGADOR !== "0";
 
-// O item Tela do painel acompanha o navegador; o resto do que a pessoa escondeu fica.
+// The dashboard's Screen item follows the browser; the rest of what the person hid stays.
 function mostrarTela(ws, sim) {
   const arquivo = join(ws, "config", "cliente.json"), cliente = JSON.parse(readFileSync(arquivo, "utf8"));
   const atual = cliente.ocultar ?? [];
@@ -93,7 +93,7 @@ function mostrarTela(ws, sim) {
   gravarAtomico(arquivo, JSON.stringify({ ...cliente, ocultar: sim ? atual.filter((x) => x !== "tela") : ["tela", ...atual] }, null, 2) + "\n");
 }
 
-// A dona da demo é a da história (modelos/demo). `nome` vai nos commits e vira o usuário do painel.
+// The demo owner is the story's (modelos/demo). `nome` goes in the commits and becomes the dashboard user.
 function quemEhODono(env, idioma) {
   if (env.REVY_DEMO === "1") return { nome: "Marina Duarte", dono: "marina", email: "marina@exemplo.com.br" };
   const nome = env.REVY_DONO?.trim() || (idioma === "en" ? "owner" : "dono"), dono = donoDaInstalacao({ dono: nome });
@@ -102,8 +102,8 @@ function quemEhODono(env, idioma) {
 
 const NOME_DE_DOMINIO = /^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z][a-z0-9-]*[a-z0-9]$/;
 
-// { dominio, servico }: o endereço na internet e quem o atende aqui dentro, "tunel" (Cloudflare) ou "dominio" (o Caddy, com
-// compose.dominio.yml). Domínio sem nenhum dos dois é de quem tem o próprio proxy na máquina.
+// { dominio, servico }: the internet address and who serves it in here, "tunel" (Cloudflare) or "dominio" (Caddy, with
+// compose.dominio.yml). A domain without either belongs to someone with their own proxy on the machine.
 export function enderecoPublico(env = process.env) {
   const dominio = limparDominio(env.REVY_DOMINIO);
   const tunel = Boolean(env.TUNNEL_TOKEN?.trim()), caddy = env.REVY_CADDY === "1";
@@ -113,9 +113,9 @@ export function enderecoPublico(env = process.env) {
   return { dominio: dominio || null, servico: tunel ? "tunel" : caddy ? "dominio" : null };
 }
 
-// O nome próprio dos apps que o Desenvolvedor faz: o código deles nunca roda no endereço do painel. Vale o REVY_DOMINIO_APPS; com o
-// Caddy daqui e sem ele, app.<domínio>, só quando esse nome já chega a esta máquina (o sslip.io chega sempre; num domínio da pessoa,
-// quando responde o mesmo IP do painel): um nome sem DNS faria o Caddy pedir certificado à toa. null: o botão diz o que falta.
+// The own name of the apps the Developer makes: their code never runs on the dashboard address. REVY_DOMINIO_APPS counts; with this
+// Caddy and without it, app.<domain>, only when that name already reaches this machine (sslip.io always does; on the person's domain,
+// when it answers the same IP as the dashboard): a name without DNS would make Caddy request a certificate for nothing. null: the button says what is missing.
 export async function dominioDosApps(env = process.env, { resolver = (nome) => lookup(nome, { all: true }), prazoMs = 5_000 } = {}) {
   const { dominio, servico } = enderecoPublico(env), pedido = limparDominio(env.REVY_DOMINIO_APPS);
   if (pedido) {
@@ -135,13 +135,13 @@ export async function dominioDosApps(env = process.env, { resolver = (nome) => l
   } catch { return null; } finally { clearTimeout(relogio); }
 }
 
-// Sem REVY_SENHA a instalação nasce sem senha nenhuma (primeiraEntrada). Devolve o dono.
+// Without REVY_SENHA the installation is born with no password at all (primeiraEntrada). Returns the owner.
 export async function prepararWorkspace(ws, { env = process.env, senhaDoBanco, resolver }) {
   const { dominio } = enderecoPublico(env), dosApps = await dominioDosApps(env, { resolver });
   const existente = temWorkspace(ws) ? donoDe(lerPessoas(ws)) : null;
   const faltaSenha = !existente || !Object.hasOwn(lerSenhas(ws), existente);
   const escolhida = env.REVY_SENHA || "";
-  // Antes de criar qualquer coisa: senão a segunda tentativa acharia uma instalação pela metade.
+  // Before creating anything: otherwise the second attempt would find a half installation.
   if (faltaSenha && escolhida && escolhida.length < MIN_SENHA) throw new Error(`REVY_SENHA precisa de pelo menos ${MIN_SENHA} caracteres. Mude no .env e suba de novo.`);
 
   const quem = quemEhODono(env, idiomaDaInstalacao(ws, env));
@@ -153,7 +153,7 @@ export async function prepararWorkspace(ws, { env = process.env, senhaDoBanco, r
   if (!existsSync(identidade)) gravarAtomico(identidade, JSON.stringify({ padrao: { nome: quem.nome, email: quem.email }, repos: {} }, null, 2) + "\n");
   const dono = registrarDono(ws, existente ?? quem.dono);
 
-  // A senha do banco vem do volume de segredos, e não do .env: um backup restaurado traz a da outra máquina.
+  // The database password comes from the secrets volume, not .env: a restored backup brings the other machine's.
   definirVariavel(ws, "BRAIN_DB_SENHA", senhaDoBanco);
   definirVariavel(ws, "BRAIN_DB_URL", `postgres://brain:${senhaDoBanco}@banco:5432/brain`);
   definirVariavel(ws, "BRAIN_DB_PORTA", "5432");
@@ -171,11 +171,11 @@ export async function prepararWorkspace(ws, { env = process.env, senhaDoBanco, r
   return dono;
 }
 
-// Como a pessoa entra depois desta subida: a linha do registro e, só para o painel, o hash do que ela leva. Neste computador, um
-// endereço que abre o painel, enquanto ninguém entrou; com endereço na internet, o código para criar a conta.
+// How the person signs in after this start: the log line and, only for the dashboard, the hash of what it carries. On this computer, an
+// address that opens the dashboard while nobody has signed in; with an internet address, the code to create the account.
 const PRIMEIRO_BILHETE_MS = 15 * 60_000;
 export function primeiraEntrada(ws, { dono, dominio = null, porta = PORTA_DO_PAINEL, agora = Date.now(), google = Boolean(configDoGoogle()) }) {
-  // Conta criada com o Google: não há senha a lembrar. Com o Google desligado depois disso, entra-se pelo terminal.
+  // Account created with Google: there is no password to remember. With Google turned off after that, sign in through the terminal.
   if (!semConta(ws) && !Object.hasOwn(lerSenhas(ws), dono)) return { linhas: [!google ? `para entrar: ${COMANDO}` : `para entrar, use o Continuar com Google em ${dominio ? `https://${dominio}` : `http://localhost:${porta}`}   (sem ele: ${COMANDO})`], provas: {} };
   if (!semConta(ws)) return { linhas: [`usuário: ${usuarioDaPessoa(ws, dono)}`, "senha: a que você já tem (para trocar: docker compose exec revy revy senha)"], provas: {} };
   if (dominio) {
@@ -187,14 +187,14 @@ export function primeiraEntrada(ws, { dono, dominio = null, porta = PORTA_DO_PAI
   return { linhas: [`para entrar, abra: ${enderecoDoBilhete(`http://localhost:${porta}`, bilhete)}   (vale uma vez, por 15 minutos; depois: ${COMANDO})`], provas: { REVY_BILHETE_INICIAL: `${hashDaProva(bilhete)}.${agora + PRIMEIRO_BILHETE_MS}` } };
 }
 
-// O login do gh é o do git (o do Desenvolvedor, pelo painel). Na casa, e não na imagem: o git do servidor ignora a
-// configuração de sistema (ops/claude-code/git-seguro.mjs), e o backup não traz o .gitconfig.
+// The gh login is git's (the Developer's, through the dashboard). In home, and not in the image: the server git ignores the
+// system configuration (ops/claude-code/git-seguro.mjs), and the backup does not bring .gitconfig.
 export function ligarGitAoGithub(casa) {
   const r = spawnSync("git", ["config", "--file", join(casa, ".gitconfig"), "--replace-all", "credential.https://github.com.helper", "!gh auth git-credential", "gh auth git-credential"], { encoding: "utf8" });
   if (r.status !== 0) throw new Error(`não gravei o .gitconfig: ${r.stderr?.trim() || r.error?.code}`);
 }
 
-// O depends_on do compose espera o banco no `up`, mas não quando o Docker religa os containers sozinho.
+// compose's depends_on waits for the database on `up`, but not when Docker restarts the containers on its own.
 async function abrirBanco(ws) {
   const banco = abrir(lerVariaveis(ws).BRAIN_DB_URL);
   if (await ateDarCerto(() => saude(banco), { limiteMs: 90_000, passoMs: 1_000, dormir: dormirDeVerdade })) return banco;
@@ -205,12 +205,12 @@ async function abrirBanco(ws) {
 async function semear(ws, banco, log) {
   if (existsSync(join(ws, "config", "demo.json"))) return;
   const { semearDemo } = await import("../operacao/demo.mjs");
-  // Uma instalação de verdade que alguém subiu com REVY_DEMO=1 é recusada pelo seeder: ela sobe como estava.
+  // A real installation someone started with REVY_DEMO=1 is refused by the seeder: it starts as it was.
   try { await semearDemo(ws, { banco }); log("demo: a Duarte Contabilidade está pronta"); } catch (e) { log(`demo: ${e.message}`); }
 }
 
-// O Claude Code não vai na imagem: não é nosso para redistribuir. Baixa em segundo plano, numa versão fixa, para a casa. São uns
-// 170 MB, e uma queda de rede no meio é comum (22 dez 2026, no Windows): tenta de novo sozinho, cada vez mais espaçado, até dar.
+// Claude Code does not go in the image: it is not ours to redistribute. Downloads in the background, at a fixed version, to home. It is some
+// 170 MB, and a network drop midway is common (22 Dec 2026, on Windows): retries by itself, ever more spaced, until it works.
 export const ESPERAS_DO_CLAUDE_MS = [10_000, 60_000, 5 * 60_000, 15 * 60_000];
 export async function instalarClaude({ casa, motor, log, npm = rodarNpm, dormir = dormirDeVerdade }) {
   const versao = JSON.parse(readFileSync(join(motor, "package.json"), "utf8")).brain.claudeCode;
@@ -232,7 +232,7 @@ export async function instalarClaude({ casa, motor, log, npm = rodarNpm, dormir 
     const r = await npm(["install", "--prefix", pasta, "--no-fund", "--no-audit", "--save-exact", `@anthropic-ai/claude-code@${versao}`], { cwd: pasta, executar });
     bin = lerPacote()?.bin?.claude;
     if (r.status === 0 && bin) break;
-    // O motivo é a primeira linha do erro que diz alguma coisa: em volta o npm põe código, pasta, comando e onde guardou o registro.
+    // The reason is the first line of the error that says something: around it npm puts code, folder, command and where it saved the log.
     const motivo = String(r.stderr ?? "").split("\n").map((l) => l.replace(/^npm (error|ERR!)\s*/, "").trim()).find((l) => l && !/^(code|path|command|errno|syscall|signal)\b|complete log of this run/.test(l)) ?? "sem detalhe";
     const espera = ESPERAS_DO_CLAUDE_MS[Math.min(n, ESPERAS_DO_CLAUDE_MS.length) - 1];
     log(`Claude: o download não terminou; tento de novo sozinho em ${espera < 60_000 ? `${espera / 1000} s` : `${espera / 60_000} min`}. Se continuar, confira a internet e se há 1 GB livre no disco (${motivo})`);
@@ -244,7 +244,7 @@ export async function instalarClaude({ casa, motor, log, npm = rodarNpm, dormir 
   log("Claude: pronto; entre na sua conta em Configuração");
 }
 
-// ---- serviços ----
+// ---- services ----
 
 export const SERVICOS_DO_CONTAINER = ({ ws, servico = null, navegador = false }) => [
   ...SERVICOS_DO_APP,
@@ -256,15 +256,15 @@ export const SERVICOS_DO_CONTAINER = ({ ws, servico = null, navegador = false })
   },
 ];
 
-// Quem tem o token do túnel atende pelo endereço do painel: só o serviço dele o recebe, e não o shell dos agentes. O painel leva
-// sempre as duas provas, ainda que vazias: assim o .env do workspace não consegue pôr outras.
+// Whoever has the tunnel token serves at the dashboard address: only its service receives it, not the agents' shell. The dashboard always
+// carries both proofs, even if empty: so the workspace .env cannot put others.
 export function ambienteDosServicos(base, { ws, casa, motor = raizDoMotor(), nome, provas = {} }) {
   const { REVY_SENHA: _, TUNNEL_TOKEN, ...env } = base;
   return { ...ambienteComRaizes(ws, { env, motor }), ...(nome === "tunel" && { TUNNEL_TOKEN }), ...(nome === "painel" && { REVY_BILHETE_INICIAL: "", REVY_CODIGO_INICIAL: "", ...provas }), PATH: `${join(casa, ".local", "bin")}:${base.PATH}`, BRAIN_SUPERVISOR: "docker" };
 }
 
-// O que o motor deixou em estado/servicos-pedidos (servico.mjs): <nome>.reiniciar e <nome>, para subir.
-// O de reinício só sai da pasta depois de atendido, porque é assim que quem pediu sabe que acabou.
+// What the engine left in estado/servicos-pedidos (servico.mjs): <name>.reiniciar and <name>, to start.
+// The restart one only leaves the folder after served, because that is how the requester knows it is done.
 export async function atenderPedidos(ws, supervisor) {
   const pasta = join(ws, PEDIDOS_DO_APP);
   let nomes;
@@ -281,14 +281,14 @@ export async function atenderPedidos(ws, supervisor) {
 }
 
 function ligarServicos({ ws, casa, motor, servico, provas, log }) {
-  rmSync(join(ws, PEDIDOS_DO_APP), { recursive: true, force: true }); // pedido de antes da parada não vale mais
-  // Depois de uma queda o Xvfb acharia a trava antiga com um pid que hoje é de outro processo, e não subiria.
+  rmSync(join(ws, PEDIDOS_DO_APP), { recursive: true, force: true }); // a request from before the stop no longer counts
+  // After a crash Xvfb would find the old lock with a pid that today belongs to another process, and would not start.
   for (const resto of ["/tmp/.X99-lock", "/tmp/.X11-unix/X99"]) rmSync(resto, { force: true });
   const supervisor = criarSupervisor({
     servicos: SERVICOS_DO_CONTAINER({ ws, servico, navegador: comNavegador(process.env) }),
     iniciar: (nome) => abrirGrupo(process.execPath, [join(motor, "ops", "operacao", "servico.mjs"), "rodar", nome, "--raiz", ws], { cwd: ws, env: ambienteDosServicos(process.env, { ws, casa, motor, nome, provas }) }),
     matar: matarGrupo,
-    // As rodadas do timer sobem a cada minuto: no log ficam só as quedas e o que passou do limite.
+    // The timer runs start every minute: only crashes and what passed the limit stay in the log.
     log: (linha) => { if (!/: subiu \(pid/.test(linha)) log(linha); },
   });
   supervisor.ligar();
@@ -330,7 +330,7 @@ async function subir({ ws, casa, motor, log }) {
 
 // ---- registro ----
 
-// Sem caminho no comando: o Git Bash do Windows troca `/home/...` por uma pasta do computador antes de o Docker ver.
+// No path in the command: Windows Git Bash swaps `/home/...` for a computer folder before Docker sees it.
 export function lerRegistro(ws, nome, { linhas = 50 } = {}) {
   const pasta = join(ws, ".git"), padrao = /^brain-servico-([a-z-]+)\.log$/;
   const nomes = existsSync(pasta) ? readdirSync(pasta).map((f) => padrao.exec(f)?.[1]).filter(Boolean).sort() : [];
@@ -338,16 +338,16 @@ export function lerRegistro(ws, nome, { linhas = 50 } = {}) {
   return readFileSync(join(pasta, `brain-servico-${nome}.log`), "utf8").trimEnd().split("\n").slice(-linhas).join("\n");
 }
 
-// ---- backup e restauração ----
+// ---- backup and restore ----
 
 const carimbo = (agora) => new Date(agora).toISOString().slice(0, 19).replaceAll(":", "");
 
-// O backup do dia nunca é coberto: o segundo do mesmo dia (outra atualização, ou um pedido à mão) vai para uma pasta com a hora.
+// The day's backup is never overwritten: the second of the same day (another update, or a manual request) goes to a folder with the time.
 export function destinoDoBackup(perfil, { pasta = BACKUPS, agora = Date.now() } = {}) {
   return listarBackups(pasta, perfil).some((nome) => nome.includes(diaDe(agora))) ? join(pasta, `extra-${carimbo(agora)}`) : pasta;
 }
 
-// Dos extras ficam os 5 últimos; os do dia seguem o BACKUP_MANTER. Só depois de um backup bom.
+// Of the extras the last 5 stay; the day ones follow BACKUP_MANTER. Only after a good backup.
 export function podarExtras({ pasta = BACKUPS, manter = 5 } = {}) {
   const extras = readdirSync(pasta).filter((n) => /^extra-\d{4}-\d{2}-\d{2}T\d{6}$/.test(n)).sort().reverse();
   for (const velho of extras.slice(manter)) rmSync(join(pasta, velho), { recursive: true, force: true });
@@ -362,7 +362,7 @@ async function guardar(ws, destino) {
 
 const revyDePe = async () => { try { return (await fetch(`http://revy:${PORTA_DO_PAINEL}/saude`, { signal: AbortSignal.timeout(2_000) })).ok; } catch { return false; } };
 
-// Troca `para` por `de`. O que havia sai depois: um disco cheio no meio não deixa a pessoa sem nenhum dos dois.
+// Swaps `para` for `de`. What there was goes after: a full disk midway does not leave the person without either.
 function trocarPasta(de, para) {
   const velha = `${para}.antes`;
   rmSync(velha, { recursive: true, force: true });
@@ -374,7 +374,7 @@ function trocarPasta(de, para) {
 
 function restaurarBanco(url, dump) {
   const { args, env } = acessoDaUrl(url);
-  // Do zero: tabela que só a versão de agora tem ficaria para trás e a migração dela falharia depois.
+  // From scratch: a table only the current version has would be left behind and its migration would fail later.
   for (const [cmd, extra] of [
     ["psql", ["-v", "ON_ERROR_STOP=1", "-q", "-c", "set client_min_messages = warning; drop schema public cascade; create schema public"]],
     ["pg_restore", ["--no-owner", "--single-transaction", "--exit-on-error", dump]],
@@ -391,7 +391,7 @@ export async function restaurar({ ws, casa, arquivo, pedirChave, substituir = fa
   if (troca && !substituir) throw new Error("já existe um Revy Agents nestes volumes. Para pôr o backup no lugar dele, rode de novo com --substituir (antes eu guardo um backup do que está aqui)");
   const chave = await pedirChave();
   if (troca) {
-    // Numa pasta própria: o arquivo de hoje em /backups pode ser justamente o que está sendo restaurado.
+    // In a folder of its own: today's file in /backups may be exactly the one being restored.
     log(`guardei o que estava aqui em ${await guardar(ws, join(BACKUPS, `antes-de-restaurar-${carimbo(Date.now())}`))}`);
   }
   const temp = mkdtempSync(join(casa, ".restaurar-"));
@@ -405,7 +405,7 @@ export async function restaurar({ ws, casa, arquivo, pedirChave, substituir = fa
     rmSync(dump);
     const perfil = lerCliente(workspace).perfil;
     trocarPasta(workspace, ws);
-    // Logins do Claude, do gh e do navegador, com o caminho relativo à casa; o que sobra na raiz é o estado do OpenClaw.
+    // Claude, gh and browser logins, with the path relative to home; what is left at the root is the OpenClaw state.
     for (const nome of [".claude", ".claude-contas", ".config", ".local"]) {
       if (!existsSync(join(aberto, nome))) continue;
       cpSync(join(aberto, nome), join(casa, nome), { recursive: true, force: true, verbatimSymlinks: true });
@@ -416,7 +416,7 @@ export async function restaurar({ ws, casa, arquivo, pedirChave, substituir = fa
   log("backup no lugar. Agora: docker compose up -d");
 }
 
-// ---- linha de comando ----
+// ---- command line ----
 
 const USO = "uso: revy [subir | entrar [--codigo] | senha | backup | chave | registro <serviço> | terminal <ligar | desligar> | restaurar <arquivo.gbb> [--substituir]]";
 

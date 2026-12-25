@@ -1,20 +1,20 @@
 #!/bin/sh
-# Atualiza a Revy do Docker, na máquina (não dentro do container): código, imagem, backup e subida. Serve à mão ou no cron:
-#   30 4 * * * /pasta/do/motor/ops/docker/atualizar.sh >> "$HOME/revy-atualizar.log" 2>&1
-# Fica fora do container de propósito: atualizar por dentro pediria o socket do Docker. Guia: docs/docker.md.
+# Updates the Docker Revy, on the machine (not inside the container): code, image, backup and start. Works by hand or in cron:
+#   30 4 * * * /engine/folder/ops/docker/atualizar.sh >> "$HOME/revy-atualizar.log" 2>&1
+# It stays outside the container on purpose: updating from inside would ask for the Docker socket. Guide: docs/docker.md.
 set -eu
-PATH="$PATH:/usr/local/bin" # o Docker do Mac, que o cron não acha
+PATH="$PATH:/usr/local/bin" # Mac's Docker, which cron does not find
 cd "$(dirname "$0")/../.."
-# Sem isto cada montagem sai com outra identidade mesmo sem nada novo (a atestação leva a hora), e a Revy reiniciaria toda noite.
+# Without this each build comes out with another identity even with nothing new (the attestation carries the time), and Revy would restart every night.
 export BUILDX_NO_DEFAULT_ATTESTATIONS=1
 
-# Cada frase vem nas duas línguas; vale o REVY_IDIOMA do .env, como na instalação; sem ele, inglês.
+# Each sentence comes in both languages; the .env REVY_IDIOMA counts, as at install; without it, English.
 idioma=en
 if grep -Eq '^REVY_IDIOMA=["'"'"']?pt' .env 2> /dev/null; then idioma=pt; fi
 fala() { if [ "$idioma" = pt ]; then echo "$(date '+%F %T') $1"; else echo "$(date '+%F %T') $2"; fi; }
 parar() { fala "$1" "$2" >&2; exit 1; }
 dizer() { fala "$1" "$2"; }
-# Numa função: o git troca este arquivo no meio, e assim o sh já o leu inteiro.
+# In a function: git swaps this file midway, and this way sh has already read all of it.
 atualizar() {
   container=$(docker compose ps -q revy) || parar "o Docker não respondeu; nada mudou" \
       "Docker did not answer; nothing changed"
@@ -32,8 +32,8 @@ atualizar() {
       "couldn't download the new image; Revy Agents stays on the previous version"; fi
   depois=$(docker image inspect -f '{{.Id}}' "$imagem")
 
-  # As migrações do banco só andam para a frente: a volta é este backup.
-  # Com a Revy quebrada não há o que guardar: ele falharia, ou cobriria o backup bom de hoje.
+  # Database migrations only go forward: the way back is this backup.
+  # With Revy broken there is nothing to keep: it would fail, or cover today's good backup.
   if [ "$antes" != "$depois" ] && [ "$(docker inspect -f '{{.State.Health.Status}}' "$container")" != healthy ]; then
     dizer "a versão de agora não está respondendo: sigo sem backup novo, e o último continua guardado" \
       "the current version is not answering: continuing without a new backup; the last one is still kept"
@@ -45,7 +45,7 @@ atualizar() {
       "Revy Agents did not come up after the update; see: docker compose logs revy"
   if [ "$antes" = "$depois" ]; then dizer "já estava na última versão" \
       "already on the latest version"; exit 0; fi
-  docker image rm "$antes" > /dev/null 2>&1 || true # outra instalação nesta máquina pode estar usando
+  docker image rm "$antes" > /dev/null 2>&1 || true # another installation on this machine may be using it
   dizer "Revy Agents atualizado" \
       "Revy Agents updated"
   exit 0

@@ -1,4 +1,4 @@
 #!/bin/sh
-# O Chromium da imagem, para o motor (CHROME_PATH). Num container sem privilégio a caixa de areia dele não sobe, e o
-# /dev/shm padrão do Docker (64 MB) o derruba em página grande.
+# The image's Chromium, for the engine (CHROME_PATH). In an unprivileged container its sandbox does not start, and Docker's
+# /default dev/shm (64 MB) brings it down on a large page.
 exec "$(ls -d /ms-playwright/chromium-*/chrome-linux*/chrome | tail -n 1)" --no-sandbox --disable-dev-shm-usage "$@"
