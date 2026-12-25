@@ -193,7 +193,7 @@ function linhaDoRepositorio(r) {
   const a = agenteDe(r), linha = elemento('div', undefined, 'rt-repo'), abre = elemento('a', undefined, `rt-pilula cor-${a.personagem}`), t = elemento('span');
   abre.href = `/agente?id=${encodeURIComponent(r.agente)}`; abre.dataset.foco = `${r.id}|faixa`;
   if (!r.ligada) abre.dataset.desligada = '';
-  t.append(elemento('span', r.nome), ...(r.repo ? [elemento('em', tx`Responde e revisa em ${r.repo}`)] : []), elemento('em', tx('Quando chegar item novo no GitHub')));
+  t.append(elemento('span', r.nome), ...(r.repo ? [elemento('em', tx`Quando algo novo chegar em ${r.repo}`)] : []));
   const cara = elemento('span', undefined, 'rt-cara'); cara.append(rosto(a)); abre.append(cara, t);
   const liga = botao(undefined, 'rt-liga');
   liga.setAttribute('role', 'switch'); liga.setAttribute('aria-checked', String(r.ligada)); liga.setAttribute('aria-label', tx`Ligar ${r.nome}`);

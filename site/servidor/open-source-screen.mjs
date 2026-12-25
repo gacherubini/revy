@@ -5,8 +5,9 @@ import { moduloLigado } from '../../ops/comum/cliente.mjs';
 import { erro, ehObjeto } from '../../ops/comum/util.mjs';
 import { repoValido } from '../../ops/esteira/config.mjs';
 import { lerPessoas, donoDe } from '../../ops/pessoas/pessoa.mjs';
+import { tokenDoServidor } from '../../ops/rotinas/github.mjs';
 import { MODULE, OPEN_SOURCE } from '../../ops/open-source/config.mjs';
-import { readKey, removeKey, saveKey } from '../../ops/open-source/key.mjs';
+import { loginOfKey, readKey, removeKey, saveKey } from '../../ops/open-source/key.mjs';
 
 export const openSourceOn = (raiz) => moduloLigado(MODULE, raiz);
 /** The id of the agent's row on Routines. A routine's id can't have ":", so the two never meet. */
@@ -62,9 +63,12 @@ export function stateOfSwitch(raiz, id, on) {
   return readKey(raiz, id) ? 'working' : 'rehearsal';
 }
 
-export async function saveAgentKey(raiz, id, token, fetchImpl) {
+/** The owner's GitHub account: the one the server is logged in with. Null without a login. */
+export const ownersGithub = async (fetchImpl) => { let token; try { token = await tokenDoServidor(); } catch { return null; } return loginOfKey(token, fetchImpl); };
+
+export async function saveAgentKey(raiz, id, token, fetchImpl, login) {
   const { repo } = openSourceBlock(raiz, id);
-  await saveKey(raiz, id, { repo, token, fetchImpl });
+  await saveKey(raiz, id, { repo, token, login: await login(fetchImpl), fetchImpl });
   return { connected: true };
 }
 

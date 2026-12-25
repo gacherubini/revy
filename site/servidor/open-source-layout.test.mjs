@@ -14,7 +14,7 @@ import { filaEmMemoria } from '../../ops/rotinas/fila.mjs';
 const CHROME = encontrarChrome(), SHOTS = process.env.OPEN_SOURCE_SHOTS;
 const with_ = { skip: !CHROME, timeout: 90_000 };
 const TOKEN = 'github_pat_abcdefghijklmnopqrstuvwxyz012345';
-const github = async (url, o) => ({ status: o.method === 'GET' ? 200 : String(url).endsWith('/comments') ? 422 : 403, body: null });
+const github = async (url, o) => (String(url).endsWith('/user') ? Response.json({ login: 'ana-gh' }) : { status: o.method === 'GET' ? 200 : String(url).endsWith('/comments') ? 422 : 403, body: null });
 const BLOCK = { repo: 'dono/projeto', account: 'pessoal', state: 'stopped', model: 'sonnet', effort: 'medium' };
 const EVENT = { id: 'ev', pessoa: 'ana', nome: 'Revisão das PRs de outro projeto', pedido: 'Revise a PR.', gatilho: { tipo: 'github', alvo: 'prs', consulta: 'repo:dono/outro review-requested:@me' }, executor: { tipo: 'claude-code', conta: 'pessoal', repo: 'dono/outro' }, entrega: 'review' };
 
@@ -32,7 +32,7 @@ async function open(t, { path, width = 1440, height = 900, theme = 'dark', lang 
   const agents = block ? { github: { nome: 'Cuida do GitHub', personagem: 'medico', faz: 'Responde issues e revisa pull requests.', instrucoes: 'Seja gentil.', contas: [], criadoEm: '2026-12-01T00:00:00.000Z', openSource: block } } : {};
   await writeFile(join(raiz, 'config', 'agentes.json'), JSON.stringify({ agentes: agents }));
   definirSenha(raiz, 'ana', 'senha-da-ana-123');
-  const server = criarServidor({ raiz, senha: 'x', env: {}, fila: filaEmMemoria(), sincronizar: () => ({ status: 'ok' }), pausaSync: 0, regenerarConfig: async () => {}, buscarGithub: github, buscar: async () => ({ json: async () => ({}) }) });
+  const server = criarServidor({ raiz, senha: 'x', env: {}, fila: filaEmMemoria(), sincronizar: () => ({ status: 'ok' }), pausaSync: 0, regenerarConfig: async () => {}, buscarGithub: github, ownersLogin: async () => 'ana-gh', buscar: async () => ({ json: async () => ({}) }) });
   await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
   const url = `http://127.0.0.1:${server.address().port}`;
   const login = await fetch(`${url}/entrar`, { method: 'POST', redirect: 'manual', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ usuario: 'ana', senha: 'senha-da-ana-123' }) });
@@ -151,7 +151,7 @@ test('Routines: the agent sits with the event routines, with its face and a swit
   const events = group(page, 'Quando algo acontece');
   assert.equal(await events.locator('.rt-pilula').count(), 2);
   const row = events.locator('.rt-repo');
-  assert.match(await row.locator('.rt-pilula').textContent(), /Cuida do GitHubResponde e revisa em dono\/projetoQuando chegar item novo no GitHub/);
+  assert.match(await row.locator('.rt-pilula').textContent(), /Cuida do GitHubQuando algo novo chegar em dono\/projeto/);
   assert.equal(await row.locator('img').getAttribute('src'), '/personagens/medico-rosto.png');
   assert.equal(await row.locator('.rt-pilula').getAttribute('href'), '/agente?id=github');
   assert.equal(await row.locator('button').count(), 1, 'only the switch');
@@ -179,7 +179,7 @@ test('Routines: "Nova rotina" doesn\'t offer it, and its address leads to Config
 
 test('Routines at 390 px, light and in English', with_, async (t) => {
   const { page } = await routines(t, { width: 390, height: 844, theme: 'light', lang: 'en' });
-  assert.match(await page.locator('.rt-repo').textContent(), /Answers and reviews on dono\/projeto/);
+  assert.match(await page.locator('.rt-repo').textContent(), /When something new arrives in dono\/projeto/);
   assert.ok(await fits(page));
   await shot(page, 'routines-390-light-en');
 });

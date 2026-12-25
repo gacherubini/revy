@@ -12,7 +12,8 @@ const TOKEN = 'github_pat_abcdefghijklmnopqrstuvwxyz012345';
 const BLOCK = { repo: 'dono/projeto', account: 'pessoal', state: 'stopped', model: 'sonnet', effort: 'medium' };
 const AGENT = { nome: 'Cuida do GitHub', personagem: 'medico', faz: 'Cuida do repositório.', instrucoes: '', contas: [] };
 /** GitHub as the proofs of saveKey see a good key. */
-const github = async (url, o) => ({ status: o.method === 'GET' ? 200 : String(url).endsWith('/comments') ? 422 : 403, body: null });
+const github = async (url, o) => (String(url).endsWith('/user') ? Response.json({ login: 'ana-gh' }) : { status: o.method === 'GET' ? 200 : String(url).endsWith('/comments') ? 422 : 403, body: null });
+let owner = 'ana-gh';
 
 async function start(t, { modules = { openSource: true, rotinas: true }, block = BLOCK } = {}) {
   const raiz = mkdtempSync(join(tmpdir(), 'open-source-screen-'));
@@ -21,7 +22,7 @@ async function start(t, { modules = { openSource: true, rotinas: true }, block =
   writeFileSync(join(raiz, 'config', 'cliente.json'), JSON.stringify({ modulos: modules }));
   writeFileSync(join(raiz, 'config', 'agentes.json'), JSON.stringify({ agentes: { github: { ...AGENT, criadoEm: '2026-12-01T00:00:00.000Z', openSource: block }, financas: { ...AGENT, nome: 'Finanças' } } }));
   definirSenha(raiz, 'ana', 'senha-da-ana-123'); definirSenha(raiz, 'bia', 'senha-da-bia-123');
-  const server = criarServidor({ raiz, senha: 'x', sincronizar: () => ({ status: 'ok' }), pausaSync: 0, regenerarConfig: async () => {}, buscarGithub: github, env: {} }).listen(0, '127.0.0.1');
+  const server = criarServidor({ raiz, senha: 'x', sincronizar: () => ({ status: 'ok' }), pausaSync: 0, regenerarConfig: async () => {}, buscarGithub: github, ownersLogin: async () => owner, env: {} }).listen(0, '127.0.0.1');
   await once(server, 'listening');
   t.after(async () => { await new Promise((ok) => { server.close(ok); server.closeAllConnections(); }); rmSync(raiz, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 }); });
   const url = `http://127.0.0.1:${server.address().port}`;
@@ -164,4 +165,11 @@ test('an unreadable block stays closed: stopped, no key saved, never a common ag
   assert.equal(c.tipo, 'open-source'); assert.equal(c.openSource.repo, null); assert.equal(c.openSource.state, 'stopped');
   assert.equal((await s.post('/api/agentes/github-key', { id: 'github', token: TOKEN })).status, 400);
   assert.equal((await s.part({ state: 'rehearsal' })).status, 400);
+});
+
+test('the key of another GitHub account, or no GitHub connected: refused, and nothing is saved', async (t) => {
+  const s = await start(t); t.after(() => { owner = 'ana-gh'; });
+  owner = 'outra-gh'; const other = await s.post('/api/agentes/github-key', { id: 'github', token: TOKEN }); assert.equal(other.status, 400);
+  owner = null; assert.equal((await s.post('/api/agentes/github-key', { id: 'github', token: TOKEN })).status, 409);
+  assert.equal((await card(s)).openSource.connected, false);
 });
