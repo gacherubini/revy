@@ -134,6 +134,7 @@ export default {
   "Esse token pode mexer no código. Crie outro com Contents só de leitura.": "This token can change code. Create another one with Contents as read-only.",
   "O modelo do agente de código aberto é inválido.": "The open source agent's model is invalid.",
   "O pensamento do agente de código aberto é inválido.": "The open source agent's thinking level is invalid.",
+  "Salve a chave do GitHub antes de pôr o agente para trabalhar.": "Save the GitHub key before putting the agent to work.",
   "O agente de código aberto não aprende: ele lê texto de estranhos.": "The open source agent doesn't learn: it reads text written by strangers.",
   "Mudança inválida.": "Invalid change.",
   "As mudanças devem ser uma lista.": "The changes must be a list.",
