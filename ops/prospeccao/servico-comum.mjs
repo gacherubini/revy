@@ -1,7 +1,7 @@
-// O que o serviço da prospecção e quem o chama (painel, timer) dividem: nomes, pastas, a situação de cada agente e a
-// chamada à porta local. A sessão do WhatsApp de cada agente vive na pasta dele, fora do workspace e do backup:
-//   <casa>/<pastaDados>/prospeccao/servico/            servico.json (porta, token, pid) e situacoes.json, 0700
-//   <casa>/<pastaDados>/prospeccao/<agente>/wa-sessao/  as credenciais da sessão (quem as tem tem o WhatsApp do dono)
+// What the prospecting service and its callers (dashboard, timer) share: names, folders, each agent's situation and the
+// call to the local port. Each agent's WhatsApp session lives in its folder, outside the workspace and the backup:
+//   <casa>/<pastaDados>/prospeccao/servico/            servico.json (port, token, pid) and situacoes.json, 0700
+//   <casa>/<pastaDados>/prospeccao/<agente>/wa-sessao/  the session credentials (whoever has them has the owner's WhatsApp)
 import { existsSync, rmSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -16,7 +16,7 @@ export const MODULO = "prospeccao";
 export const SITUACOES = Object.freeze(["ligada", "deslogada", "recusada", "substituida"]);
 
 const SLUG = /^[a-z][a-z0-9-]{0,39}$/;
-// "servico" é a pasta do próprio serviço: um agente com esse id dividiria a pasta com o token.
+// "servico" is the service's own folder: an agent with this id would share the folder with the token.
 export const agenteValido = (a) => typeof a === "string" && SLUG.test(a) && a !== "servico";
 
 export function pastaDoServico(raiz, { casa = homedir(), env = process.env } = {}) {
@@ -32,7 +32,7 @@ export function pastaDaSessao(raiz, agente, { casa = homedir() } = {}) {
 export const temSessao = (raiz, agente, opcoes) => existsSync(join(pastaDaSessao(raiz, agente, opcoes), "creds.json"));
 export function apagarSessao(raiz, agente, opcoes) { rmSync(pastaDaSessao(raiz, agente, opcoes), { recursive: true, force: true }); }
 
-// { <agente>: { situacao, final, desde } }. Só o final do número (4 dígitos): o número inteiro nunca é gravado.
+// { <agent>: { situacao, final, desde } }. Only the number's ending (4 digits): the whole number is never written.
 export function lerSituacoes(pasta) {
   const dado = lerJson(join(pasta, "situacoes.json"));
   if (!dado || typeof dado !== "object" || Array.isArray(dado)) return {};
@@ -50,7 +50,7 @@ export function gravarSituacao(pasta, agente, valor) {
 }
 
 const FORA = "O serviço da prospecção não respondeu. Tente de novo em um minuto.";
-// Chamada ao serviço, de quem roda na mesma máquina. Erro do serviço vira Error com a frase dele e `status`.
+// Call to the service, from whoever runs on the same machine. A service error becomes Error with its sentence and `status`.
 export async function chamarServico(pasta, rota, dados, { buscar = fetch, prazoMs = 30_000 } = {}) {
   const s = lerServico(pasta);
   if (!s) throw Object.assign(new Error(FORA), { status: 503 });

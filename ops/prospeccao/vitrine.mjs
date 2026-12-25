@@ -1,12 +1,12 @@
-// A vitrine da prévia: a imagem 1080×1350 que o lead recebe. Fundo escuro do molde em cima, "mesa" clara embaixo, o nome
-// da loja grande, a linha da nota do Google, o site num notebook e num celular, e a assinatura de quem fez.
-// Um HTML só para todos os moldes; as cores e fontes vêm do bloco `vitrine` do molde.json (`tokensDaVitrine`).
-// Texto do lead entra escapado; token de molde passa por um formato fechado antes de virar CSS.
+// The preview showcase: the 1080×1350 image the lead receives. The mold's dark background on top, light "desk" below, the store
+// name large, the Google rating line, the site on a laptop and a phone, and the signature of who made it.
+// One HTML for all molds; colors and fonts come from the `vitrine` block of molde.json (`tokensDaVitrine`).
+// Lead text goes in escaped; a mold token goes through a closed format before becoming CSS.
 
 export const LARGURA = 1080;
 export const ALTURA = 1350;
 
-/** Sem bloco `vitrine` no molde.json: neutro, para molde de outra instalação continuar gerando. */
+/** Without a `vitrine` block in molde.json: neutral, so a mold from another installation keeps generating. */
 export const TOKENS_PADRAO = Object.freeze({
   dark: "#17191C", paper: "#ECECE9", ink: "#141517", muted: "#55585C", destaque: "#E0A43A",
   display: "'Instrument Sans', sans-serif", texto: "'Instrument Sans', sans-serif", peso: 600, tracking: "-0.02em", caixa: "none",
@@ -26,7 +26,7 @@ const confere = {
   tracking: (v) => TRACKING.test(v), caixa: (v) => CAIXAS.includes(v), fontes: (v) => FONTES.test(v),
 };
 
-/** O bloco `vitrine` do molde.json com os padrões no que faltar. Campo fora do formato: erro com o nome do campo. */
+/** The `vitrine` block of molde.json with defaults for what is missing. A field out of format: error with the field name. */
 export function tokensDaVitrine(bruto) {
   if (bruto === undefined || bruto === null) return { ...TOKENS_PADRAO };
   if (typeof bruto !== "object" || Array.isArray(bruto)) throw new Error("molde: vitrine deve ser um objeto");
@@ -48,9 +48,9 @@ export function escapar(s) {
 const numero = new Intl.NumberFormat("pt-BR");
 
 /**
- * O miolo da linha da nota, já escapado, ou null para sumir com a linha.
- * Nota alta: "<b>4,8</b> no Google, 132 avaliações em Canoas". Nota baixa (como em `fraseNota`): só as avaliações.
- * Sem nota nem avaliações: só a cidade, sem a estrela. Sem nada: null.
+ * The inside of the rating line, already escaped, or null to remove the line.
+ * High rating: "<b>4,8</b> no Google, 132 avaliações em Canoas". Low rating (as in `fraseNota`): only the reviews.
+ * Without rating or reviews: only the city, without the star. Without anything: null.
  */
 export function linhaDaNota({ nota, avaliacoes, cidade }) {
   const n = Number(nota), a = Number(avaliacoes);
@@ -68,15 +68,15 @@ export function linhaDaNota({ nota, avaliacoes, cidade }) {
   return null;
 }
 
-/** Quem assina: uma linha curta. Fora disso, a vitrine sai sem nome. */
+/** Who signs: a short line. Otherwise, the showcase goes without a name. */
 export function assinaturaSegura(nome) {
   const s = typeof nome === "string" ? nome.trim() : "";
   return s.length >= 2 && s.length <= 60 && !/[\r\n\t]/.test(s) ? s : null;
 }
 
 /**
- * O HTML da vitrine. `pc` e `cel`: caminhos (mesma origem) dos renders do site, 1440×900 e 390×844.
- * `dados = { nome, nota, avaliacoes, cidade, assinatura }`; `tokens` vem de `tokensDaVitrine`.
+ * The showcase HTML. `pc` and `cel`: paths (same origin) of the site renders, 1440×900 and 390×844.
+ * `dados = { nome, nota, avaliacoes, cidade, assinatura }`; `tokens` comes from `tokensDaVitrine`.
  */
 export function montarHtmlVitrine({ tokens, dados, pc, cel }) {
   const t = tokensDaVitrine(tokens);

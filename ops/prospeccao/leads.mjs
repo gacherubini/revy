@@ -1,15 +1,15 @@
-// Leads do agente de Prospecção no Postgres (prospeccao_leads e vizinhas). O lead sai em camelCase, no formato que
-// ops/prospeccao/etapas.mjs espera: todo campo de data (`*Em`, `criado`, `atualizado`) é string ISO, nunca Date, porque
-// as regras portadas comparam essas strings entre si (um Date contra uma string desliga a trava do follow-up sem erro).
-// Toda função recebe primeiro qualquer `{ consultar }`: o banco de ops/comum/banco.mjs ou `{ consultar: q }` de uma
-// transação já aberta.
+// Prospecting agent leads in Postgres (prospeccao_leads and neighbors). The lead comes out in camelCase, in the format
+// ops/prospeccao/etapas.mjs expects: every date field (`*Em`, `criado`, `atualizado`) is an ISO string, never Date, because
+// the ported rules compare these strings with each other (a Date against a string turns off the follow-up lock without error).
+// Every function first receives any `{ consultar }`: the database of ops/comum/banco.mjs or `{ consultar: q }` of an
+// already open transaction.
 import { erro } from "../comum/util.mjs";
 import { PROSPECCAO_PADRAO } from "./config.mjs";
 import { registrarEvento } from "./eventos.mjs";
 import { COLUNAS, ETAPAS, colunaDoLead, devidoLembrete, enviosQueContamHoje, motivoSemFollowUp, tetoDoDia } from "./etapas.mjs";
 import { chaveTelefone, iso, normalizar } from "./regras.mjs";
 
-// Campo do lead → coluna. `id`, `criado` e `atualizado` só se leem.
+// Lead field → column. `id`, `criado` and `atualizado` are read only.
 const CAMPOS = {
   agente: "agente", canal: "canal", placeId: "place_id", instagram: "instagram", telefone: "telefone",
   chaveTelefone: "chave_telefone", telefoneRepetido: "telefone_repetido", nicho: "nicho", nome: "nome",
@@ -37,10 +37,10 @@ function paraLead(r) {
 
 const valor = (campo, v) => (JSON_CAMPOS.has(campo) && v != null ? JSON.stringify(v) : v);
 
-/** Mensagem do banco → formato de `conferir`/`devolver` (`{ de: 'eu'|'ela', texto, peloServidor }`). */
+/** Database message → format of `conferir`/`devolver` (`{ de: 'eu'|'ela', texto, peloServidor }`). */
 export const paraLeitura = (m) => ({ de: m.deMim ? "eu" : "ela", texto: m.texto, peloServidor: m.servidor != null });
 
-/** Grava um lead novo e devolve o id, ou null se ele já existe (place_id, telefone ou Instagram). Não aborta a transação. */
+/** Writes a new lead and returns the id, or null if it already exists (place_id, phone or Instagram). Does not abort the transaction. */
 export async function inserirLead(banco, lead) {
   const l = { ...lead };
   if (l.chaveTelefone === undefined) l.chaveTelefone = chaveTelefone(l.telefone);
@@ -72,12 +72,12 @@ export async function listarLeads(banco, { agente, nicho, canal, etapas } = {}) 
   return rows.map(paraLead);
 }
 
-// Sem `transacao`, o banco já é uma transação aberta (`{ consultar: q }`): roda nela.
+// Without `transacao`, the database is already an open transaction (`{ consultar: q }`): runs in it.
 export const emTransacao = (banco, fazer) => (banco.transacao ? banco.transacao((q) => fazer({ consultar: q })) : fazer(banco));
 
 /**
- * Trava o lead, aplica `fn` a ele (as funções de etapas.mjs) e grava só os campos que mudaram. Se `fn` lança, nada
- * é gravado. Telefone mudado leva junto a chave.
+ * Locks the lead, applies `fn` to it (the etapas.mjs functions) and writes only the changed fields. If `fn` throws, nothing
+ * is written. A changed phone takes the key along.
  */
 export function mudarLead(banco, id, fn) {
   return emTransacao(banco, async (tx) => {
@@ -100,7 +100,7 @@ export function mudarLead(banco, id, fn) {
     const { rows } = await tx.consultar(
       `update prospeccao_leads set ${sets.join(", ")}, atualizado = now() where id = $1 returning *`, valores);
     const novo = paraLead(rows[0]);
-    // A troca de etapa vai ao Trabalho do chat do agente, na mesma transação (desfeita junto).
+    // The stage change goes to the Work view of the agent chat, in the same transaction (undone together).
     if (novo.etapa !== atual.etapa) {
       const dados = { de: atual.etapa, para: novo.etapa, ...(novo.etapa === "perdido" && novo.motivoPerda && { motivo: String(novo.motivoPerda).slice(0, 120) }) };
       await registrarEvento(tx, { agente: novo.agente, lead: novo.id, tipo: "etapa", dados });
@@ -109,7 +109,7 @@ export function mudarLead(banco, id, fn) {
   });
 }
 
-/** Tudo que a Fila recusa como já visto, na instalação inteira: place_id, nome normalizado e `tel:<chave>`. */
+/** Everything the Queue refuses as already seen, across the whole installation: place_id, normalized name and `tel:<key>`. */
 export async function jaVistos(banco) {
   const { rows } = await banco.consultar("select place_id, nome, chave_telefone from prospeccao_leads");
   const vistos = new Set();
@@ -121,7 +121,7 @@ export async function jaVistos(banco) {
   return vistos;
 }
 
-/** As `ultimas` mensagens das conversas do lead, da mais velha para a mais nova. */
+/** The `ultimas` messages of the lead's conversations, oldest to newest. */
 export async function mensagensDoLead(banco, leadId, { ultimas = 100 } = {}) {
   const { rows } = await banco.consultar(
     `select m.de_mim, m.texto, m.ts, m.servidor from prospeccao_mensagens m
@@ -130,7 +130,7 @@ export async function mensagensDoLead(banco, leadId, { ultimas = 100 } = {}) {
   return rows.reverse().map((r) => ({ deMim: r.de_mim, texto: r.texto, ts: Number(r.ts), servidor: r.servidor }));
 }
 
-/** Envios que saíram (ou estão saindo) pelo canal, `{ data: 'AAAA-MM-DD' de SP, tipo }`. Sem canal = WhatsApp. */
+/** Sends that went out (or are going out) through the channel, `{ data: 'YYYY-MM-DD' SP, tipo }`. Without channel = WhatsApp. */
 export async function enviosDoAgente(banco, agente, canal) {
   const { rows } = await banco.consultar(
     `select data::text as data, tipo from prospeccao_envios
@@ -140,12 +140,12 @@ export async function enviosDoAgente(banco, agente, canal) {
 }
 
 /**
- * A faixa Hoje do Quadro. Teto e enviadas valem para o WhatsApp nesta entrega (a divisão por canal vem na 2a).
- * `dias` é o bloco `dias` da config (prazo do lembrete).
+ * The Board's Today strip. Cap and sent count for WhatsApp in this delivery (the split by channel comes in 2a).
+ * `dias` is the config `dias` block (reminder deadline).
  */
 export async function resumoDoAgente(banco, agente, { agora, ritmo = PROSPECCAO_PADRAO.ritmo, dias = PROSPECCAO_PADRAO.dias }) {
   const leads = await listarLeads(banco, { agente });
-  // Lead de nicho que não está ativo não tem lembrete nem follow-up devido: o frio dele está parado.
+  // A lead of a non-active niche has no due reminder or follow-up: its cold side is stopped.
   const { rows: semFrio } = await banco.consultar("select slug from prospeccao_nichos where agente = $1 and estado <> 'ativo'", [agente]);
   const parados = new Set(semFrio.map((r) => r.slug));
   const porEtapa = Object.fromEntries(ETAPAS.map((e) => [e, 0]));

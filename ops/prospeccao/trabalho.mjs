@@ -1,8 +1,8 @@
-// O "Trabalho" do chat do agente de Prospecção: o que ele fez, em ordem e com hora, um bloco por dia (hora de SP).
-// Só lê: os envios que saíram (prospeccao_envios.enviado_em), os ensaios que nasceram (prospeccao_pendencias de envio), as
-// mensagens que os leads mandaram (prospeccao_mensagens), as trocas de etapa, recusas e filas paradas (prospeccao_eventos),
-// as buscas (prospeccao_buscas) e os avisos do sino (prospeccao_avisos). Sai o nome limpo do lead (`nomeSeguro`), nunca o
-// telefone; o texto do lead vai só como prévia curta, que a tela põe por textContent.
+// The "Work" view of the Prospecting agent chat: what it did, in order and with time, one block per day (SP time).
+// Read only: the sends that went out (prospeccao_envios.enviado_em), the rehearsals that were born (send prospeccao_pendencias), the
+// messages the leads sent (prospeccao_mensagens), stage changes, refusals and stopped queues (prospeccao_eventos),
+// searches (prospeccao_buscas) and bell notices (prospeccao_avisos). Outputs the lead's clean name (`nomeSeguro`), never the
+// phone; the lead's text goes only as a short preview, which the screen puts in by textContent.
 import { textoDoAviso } from "./avisos.mjs";
 import { nomeSeguro } from "./chegada.mjs";
 import { ROTULO_DA_ETAPA, motivoEmPalavras } from "./etapas.mjs";
@@ -13,24 +13,24 @@ export const DIAS_MAX = 7;
 export const LIMITE = 300;
 const DIA_MS = 86_400_000;
 const PREVIA = 70;
-// Várias mensagens seguidas do mesmo lead viram uma linha só.
+// Several messages in a row from the same lead become a single row.
 const JUNTAR_MS = 5 * 60_000;
-// Etapas que já aparecem por outro evento (a abertura enviada, a mensagem dela): não repetem como troca de etapa.
+// Stages already shown by another event (the sent opening, their message): not repeated as a stage change.
 const ETAPAS_CALADAS = new Set(["fila", "abordada", "respondeu"]);
-// Avisos que o Trabalho já mostra por outra fonte.
+// Notices the Work view already shows through another source.
 const AVISOS_DE_FORA = ["respondeu", "nao-enviado"];
 
 const iso = (d) => new Date(d).toISOString();
 const curto = (t, n) => { const s = String(t ?? "").replace(/\s+/g, " ").trim(); return s.length > n ? `${s.slice(0, n - 1)}…` : s; };
 
-// O motivo da recusa em palavras: o código ("etapa: ...") sai; o resto é frase nossa, nunca texto de lead.
+// The refusal reason in words: the code ("etapa: ...") leaves; the rest is our sentence, never lead text.
 function motivoDaRecusa(m) {
   const s = String(m ?? "");
   if (s === "pix") return "falava de pagamento";
   return curto(s.replace(/^[a-z][a-z-]*: /, ""), 120);
 }
 
-/** O dia de SP `dias - 1` antes de hoje, e o instante em que ele começa (SP é UTC-3 o ano todo). */
+/** The SP day `dias - 1` before today, and the instant it starts (SP is UTC-3 all year). */
 export function janela(agora, dias) {
   const n = Math.min(DIAS_MAX, Math.max(1, Number.isInteger(dias) ? dias : 2));
   const inicio = dataLocal(new Date(agora.getTime() - (n - 1) * DIA_MS));
@@ -38,8 +38,8 @@ export function janela(agora, dias) {
 }
 
 /**
- * `{ hoje, dias: [{ data, resumo, eventos }] }`, dias do mais velho ao de hoje e eventos do mais velho ao mais novo, no
- * máximo `LIMITE` eventos no total (os mais novos ficam).
+ * `{ hoje, dias: [{ data, resumo, eventos }] }`, days from oldest to today and events from oldest to newest, at
+ * most `LIMITE` events in total (the newest stay).
  */
 export async function trabalhoDoAgente(banco, { agente, agora, dias = 2 }) {
   const j = janela(agora, dias);
@@ -51,7 +51,7 @@ export async function trabalhoDoAgente(banco, { agente, agora, dias = 2 }) {
     q(`select p.criada as em, p.dados->>'tipo' as tipo, l.id as lead, l.nome, l.nome_exibicao from prospeccao_pendencias p
        left join prospeccao_leads l on p.dados->>'lead' ~ '^[0-9]{1,15}$' and l.id = (p.dados->>'lead')::bigint and l.agente = p.agente
        where p.agente = $1 and p.tipo = 'envio' and p.criada >= $2 order by p.criada desc limit $3`),
-    // Só conversa ligada a um lead: contato pessoal no mesmo número nunca aparece.
+    // Only conversation linked to a lead: a personal contact on the same number never appears.
     q(`select m.ts, m.texto, c.lead, l.nome, l.nome_exibicao from prospeccao_mensagens m join prospeccao_conversas c on c.id = m.conversa
        join prospeccao_leads l on l.id = c.lead where c.agente = $1 and not m.de_mim and m.ts >= extract(epoch from $2::timestamptz) * 1000 order by m.ts desc limit $3`),
     q(`select v.tipo, v.dados, v.em, v.lead, l.nome, l.nome_exibicao from prospeccao_eventos v left join prospeccao_leads l on l.id = v.lead
@@ -106,7 +106,7 @@ export async function trabalhoDoAgente(banco, { agente, agora, dias = 2 }) {
 
 const resumoVazio = (data) => ({ data, aberturas: 0, lembretes: 0, respostas: 0, responderam: 0, passaram: 0, naoSairam: 0 });
 
-// As contas do dia, do banco inteiro (não da lista cortada em LIMITE).
+// The day's counts, from the whole database (not the list cut at LIMITE).
 async function resumos(banco, agente, j) {
   const dia = (col) => `(${col} at time zone '${FUSO}')::date::text`;
   const { rows } = await banco.consultar(

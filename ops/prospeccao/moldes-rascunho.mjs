@@ -1,9 +1,9 @@
-// O molde de prévia que o agente de Prospecção cria: um rascunho por proposta, na pasta de trabalho do agente (fora do git), em
-// <pasta da prospecção>/moldes-rascunho/<nome>.<8 hex>/. É uma cópia do molde `base` com um molde.json novo: os nomes e a cidade
-// da base, a `vitrine` inteira que o agente mandou e o `conteudo` (conteudo.mjs). As fotos vêm de <pasta>/fotos (fotos.mjs): a do
-// Pexels entra em assets/; a do Unsplash nunca é copiada, o conteudo guarda o endereço em images.unsplash.com e o crédito (regra da
-// API do Unsplash). A ficha de cada uma vai em creditos.json. Antes de valer, o rascunho passa por lerMolde e validarMolde,
-// como qualquer molde. Aprovado no cartão, vira config/prospeccao/moldes/<nome>/ no workspace, num commit normal do dono.
+// The preview mold the Prospecting agent creates: one draft per proposal, in the agent work folder (outside git), at
+// <prospecting folder>/moldes-rascunho/<name>.<8 hex>/. It is a copy of the `base` mold with a new molde.json: the base's names and
+// city, the whole `vitrine` the agent sent and the `conteudo` (conteudo.mjs). Photos come from <folder>/fotos (fotos.mjs): the
+// Pexels one goes into assets/; the Unsplash one is never copied, conteudo keeps the address at images.unsplash.com and the credit (Unsplash
+// API rule). The record of each goes in creditos.json. Before counting, the draft goes through lerMolde and validarMolde,
+// like any mold. Approved on the card, it becomes config/prospeccao/moldes/<name>/ in the workspace, in a normal commit by the owner.
 import { randomBytes } from "node:crypto";
 import { copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -20,12 +20,12 @@ export const NOME_MOLDE = /^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$/;
 const PASTA_RASCUNHO = /^([a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?)\.([0-9a-f]{8})$/;
 const MAX_ARQUIVOS = 200;
 
-/** A pasta de trabalho do agente (a mesma dos prints). */
+/** The agent work folder (the same as the screenshots). */
 export const pastaDoAgente = (raiz, agente, casa = homedir()) => pastaDaProspeccao(lerCliente(raiz), casa, agente);
 export const pastaDosRascunhos = (pastaAgente) => join(pastaAgente, "moldes-rascunho");
 export const pastaDasFotos = (pastaAgente) => join(pastaAgente, "fotos");
 
-/** Copia a pasta do molde, arquivo por arquivo: symlink, pasta funda demais ou arquivos demais param tudo. */
+/** Copies the mold folder, file by file: symlink, folder too deep or too many files stop everything. */
 function copiarPasta(origem, destino) {
   let n = 0;
   const pilha = [[origem, destino, 0]];
@@ -44,7 +44,7 @@ function copiarPasta(origem, destino) {
   }
 }
 
-/** A pasta de um rascunho, conferida: nome no formato e realpath dentro da pasta de rascunhos, sem symlink. */
+/** A draft's folder, checked: name in format and realpath inside the drafts folder, without symlink. */
 export function rascunhoDe(pastaAgente, pasta) {
   if (typeof pasta !== "string" || !PASTA_RASCUNHO.test(pasta)) throw erro(400, "Rascunho de molde inválido.");
   const base = pastaDosRascunhos(pastaAgente);
@@ -60,12 +60,12 @@ export function rascunhoDe(pastaAgente, pasta) {
   return real;
 }
 
-/** Apaga um rascunho (o nome é conferido antes). Sem ele: nada. */
+/** Deletes a draft (the name is checked first). Without it: nothing. */
 export function apagarRascunhoDoMolde(pastaAgente, pasta) {
-  try { rmSync(rascunhoDe(pastaAgente, pasta), { recursive: true, force: true }); } catch { /* já não existe */ }
+  try { rmSync(rascunhoDe(pastaAgente, pasta), { recursive: true, force: true }); } catch { /* no longer exists */ }
 }
 
-/** O bloco `vitrine` inteiro: todo token obrigatório (a composição 1080×1350 sempre fecha), no formato da vitrine.mjs. */
+/** The whole `vitrine` block: every required token (the 1080×1350 composition always closes), in the vitrine.mjs format. */
 export function vitrineCompleta(bruto) {
   if (bruto === null || typeof bruto !== "object" || Array.isArray(bruto)) throw erro(400, "Mande a vitrine com todos os tokens: " + Object.keys(TOKENS_PADRAO).join(", ") + ".");
   const falta = Object.keys(TOKENS_PADRAO).filter((k) => !Object.hasOwn(bruto, k));
@@ -74,7 +74,7 @@ export function vitrineCompleta(bruto) {
 }
 
 const contar = (n, um, varios) => (n ? `${n} ${n === 1 ? um : varios}` : null);
-/** A linha do cartão: o que muda em relação à base. */
+/** The card line: what changes relative to the base. */
 export function resumoDoConteudo(conteudo, secoesDaBase = []) {
   const c = conteudo ?? {};
   const ocultas = c.secoes ? secoesDaBase.filter((s) => !c.secoes.includes(s)).length : 0;
@@ -87,9 +87,9 @@ export function resumoDoConteudo(conteudo, secoesDaBase = []) {
 }
 
 /**
- * Monta o rascunho e confere como molde. `args` = { nome, base, atualizar, vitrine, textos, secoes, cores, familias, fontes,
- * fotos: [{ slot, foto, alt }] } (o que o agente mandou).
- * Devolve { pasta, nome, base, atualizar, resumo, creditos }. Falhou: apaga o que montou e lança 400 com os motivos.
+ * Assembles the draft and checks it as a mold. `args` = { nome, base, atualizar, vitrine, textos, secoes, cores, familias, fontes,
+ * fotos: [{ slot, foto, alt }] } (what the agent sent).
+ * Returns { pasta, nome, base, atualizar, resumo, creditos }. On failure: deletes what it assembled and throws 400 with the reasons.
  */
 export function montarRascunho({ raiz, pastaAgente, args }) {
   const nome = args.nome;
@@ -104,8 +104,8 @@ export function montarRascunho({ raiz, pastaAgente, args }) {
   const molde = lerMolde(pastaBase);
   const vitrine = vitrineCompleta(args.vitrine);
 
-  // As fotos: o id que buscar_fotos/baixar_foto devolveu vira assets/foto-<hash>.jpg (Pexels) ou o endereço da foto no
-  // images.unsplash.com com o crédito (Unsplash: sem arquivo); a ficha vai junto.
+  // The photos: the id buscar_fotos/baixar_foto returned becomes assets/foto-<hash>.jpg (Pexels) or the photo address at
+  // images.unsplash.com with the credit (Unsplash: no file); the record goes along.
   const fotosPedidas = args.fotos === undefined ? [] : args.fotos;
   if (!Array.isArray(fotosPedidas)) throw erro(400, "fotos deve ser uma lista de { slot, foto, alt }.");
   const creditos = [], copiar = [];
@@ -127,7 +127,7 @@ export function montarRascunho({ raiz, pastaAgente, args }) {
   if (fotos.length) bruto.fotos = fotos;
   let conteudo;
   try { conteudo = validarConteudo(bruto); } catch (e) { throw erro(400, e.message); }
-  // A base que já tem `conteudo` (um molde que o agente fez): o novo vale inteiro no lugar dele, sobre o mesmo HTML (ver_molde mostra o atual).
+  // A base that already has `conteudo` (a mold the agent made): the new one replaces it whole, over the same HTML (ver_molde shows the current one).
 
   const raizRascunhos = pastaDosRascunhos(pastaAgente);
   mkdirSync(raizRascunhos, { recursive: true });
@@ -135,13 +135,13 @@ export function montarRascunho({ raiz, pastaAgente, args }) {
   const destino = join(raizRascunhos, pasta);
   try {
     copiarPasta(pastaBase, destino);
-    // creditos.json da base não vale para este; as fotos da base continuam (o slot que não mudou usa a dela).
+    // The base's creditos.json does not apply to this one; the base photos stay (the slot that did not change uses its own).
     rmSync(join(destino, "creditos.json"), { force: true });
     mkdirSync(join(destino, "assets"), { recursive: true });
     for (const [de, para] of copiar) copyFileSync(de, join(destino, para));
-    // A foto da base que todo <img> trocou não aparece mais (o teto de 3 MB do molde conta): sai, salvo se o CSS a usa.
+    // The base photo every <img> replaced no longer shows (the mold's 3 MB cap counts): leaves, unless the CSS uses it.
     let css = "";
-    try { css = readFileSync(join(destino, "styles.css"), "utf8"); } catch { /* sem CSS */ }
+    try { css = readFileSync(join(destino, "styles.css"), "utf8"); } catch { /* no CSS */ }
     for (const f of fotos) if (!css.includes(f.slot.slice("assets/".length))) rmSync(join(destino, f.slot), { force: true });
     const json = { nomes: molde.nomes, cidadeMolde: molde.cidadeMolde, vitrine, ...(conteudo && Object.keys(conteudo).length && { conteudo }) };
     writeFileSync(join(destino, "molde.json"), `${JSON.stringify(json, null, 2)}\n`);
@@ -154,14 +154,14 @@ export function montarRascunho({ raiz, pastaAgente, args }) {
     throw e;
   }
   let secoesDaBase = [];
-  try { secoesDaBase = (secoesDoHtml(readFileSync(join(pastaBase, "index.html"), "utf8")) ?? []).map((s) => s.chave); } catch { /* só o resumo */ }
+  try { secoesDaBase = (secoesDoHtml(readFileSync(join(pastaBase, "index.html"), "utf8")) ?? []).map((s) => s.chave); } catch { /* only the summary */ }
   return { pasta, nome, base: args.base, atualizar, resumo: resumoDoConteudo(conteudo, secoesDaBase), creditos: creditos.map(({ fonte, autor, licenca }) => ({ fonte, autor, licenca })) };
 }
 
 /**
- * Põe o rascunho aprovado em config/prospeccao/moldes/<nome>/. Molde com esse nome já existe e a proposta não era de atualizar:
- * 409. Copia para uma pasta temporária ao lado e troca de uma vez (a antiga, se havia, vai embora depois). Devolve o caminho
- * relativo da pasta para o commit.
+ * Puts the approved draft in config/prospeccao/moldes/<name>/. A mold with that name already exists and the proposal was not to update:
+ * 409. Copies to a temporary folder beside it and swaps at once (the old one, if any, leaves afterwards). Returns the folder's
+ * relative path for the commit.
  */
 export function instalarMolde({ raiz, pastaAgente, dados }) {
   const { nome, pasta } = dados ?? {};
@@ -172,7 +172,7 @@ export function instalarMolde({ raiz, pastaAgente, dados }) {
   const alvo = join(moldes, nome);
   const existe = existsSync(alvo);
   if (existe && dados.atualizar !== true) throw erro(409, `Já existe um molde ${nome}; a proposta não era de atualizar.`);
-  // A pasta existente passa pela mesma conferência (sem symlink, dentro de moldes/).
+  // The existing folder goes through the same check (no symlink, inside moldes/).
   if (existe) { try { moldeDe(raiz, nome); } catch { throw erro(409, `A pasta do molde ${nome} não é confiável; confira à mão.`); } }
   const temp = join(moldes, `.${nome}.${randomBytes(4).toString("hex")}`);
   const velha = `${temp}-velha`;
@@ -191,13 +191,13 @@ export function instalarMolde({ raiz, pastaAgente, dados }) {
   return { caminho: `config/prospeccao/moldes/${nome}/`, atualizou: existe };
 }
 
-/** A mensagem do commit do molde aprovado: inglês, sem agente nem pessoa (sai como o dono, pelo git-sync). */
+/** The approved mold's commit message: English, without agent or person (goes out as the owner, through git-sync). */
 export const mensagemDoMolde = ({ nome, atualizou }) => `${atualizou ? "Update" : "Add"} preview mold ${nome}`;
 
 /**
- * Commita só a pasta do molde, como as propostas aprovadas no painel: `sincronizar` é o git-sync (no painel, num processo à parte);
- * git ocupado tenta de novo até 5 vezes. "feito", "sem-mudanca", "pendente" (ainda ocupado: o timer commita depois), "sem-git" ou
- * "falhou"; o molde já está gravado de qualquer jeito.
+ * Commits only the mold folder, like the proposals approved on the dashboard: `sincronizar` is git-sync (on the dashboard, in a separate process);
+ * a busy git retries up to 5 times. "feito", "sem-mudanca", "pendente" (still busy: the timer commits later), "sem-git" or
+ * "falhou"; the mold is already written either way.
  */
 export async function commitarMolde({ raiz, caminho, nome, atualizou, sincronizar, pausaMs = 1000 }) {
   try {

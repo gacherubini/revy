@@ -1,25 +1,25 @@
-// A guarda da sessão do WhatsApp da prospecção. O número é o do dono e a conta é a pessoal dele: só conversa de lead
-// entra no banco. O resto (inclusive o histórico que vem ao parear) é descartado antes de qualquer insert, e nome de
-// agenda nunca é gravado. Portado de antigo:lib/guarda.mjs e antigo:lib/privacidade.mjs, com o banco no lugar do JSON.
-// A interface é a que `criarSessao` (ops/conexoes/whatsapp-pessoal/sessao.mjs) espera.
+// The guard of the prospecting WhatsApp session. The number is the owner's and the account is their personal one: only lead conversation
+// goes into the database. The rest (including the history that comes on pairing) is discarded before any insert, and address book
+// name is never written. Ported from the old lib/guarda.mjs and lib/privacidade.mjs, with the database in place of JSON.
+// The interface is what `criarSessao` (ops/conexoes/whatsapp-pessoal/sessao.mjs) expects.
 import { ehGrupo, ehLid, limparTexto, numeroDe } from "../../conexoes/whatsapp-pessoal/mensagens.mjs";
 import { chaveTelefone, normalizar } from "../regras.mjs";
 
 const MAX_POR_CONVERSA = 500;
 const CACHE_MS = 60_000;
 
-/** O lead da mensagem, ou null. `m` = { jid, telefone, nome, deMim }; `leads` = linhas de prospeccao_leads do agente. */
+/** The message's lead, or null. `m` = { jid, telefone, nome, deMim }; `leads` = the agent's prospeccao_leads rows. */
 export function leadDaMensagem(leads, m) {
   const lista = leads ?? [];
   const t = chaveTelefone(m.telefone);
   if (t) return lista.find((l) => l.chave_telefone === t) ?? null;
-  // Só jid @lid cai no nome (número estrangeiro sem chave não casa por pushName): só o nome que a loja mostra serve, e só na mensagem dela.
+  // Only a @lid jid falls back to the name (a foreign number without key does not match by pushName): only the name the store shows serves, and only on their message.
   if (!ehLid(m.jid) || m.deMim || !m.nome) return null;
   const nome = normalizar(m.nome);
   return lista.find((l) => [l.nome, l.nome_exibicao].some((n) => n && normalizar(n) === nome)) ?? null;
 }
 
-/** (leads) → (mensagem) → true se é de lead. Telefone com e sem o 9 extra do RS. */
+/** (leads) → (message) → true if it belongs to a lead. Phone with and without the extra RS 9. */
 export function filtroDaProspeccao(leads) {
   return (m) => leadDaMensagem(leads, m) !== null;
 }
@@ -40,7 +40,7 @@ export function guardaDaProspeccao({ banco, agente, aoChegar = () => {}, aoMeu =
 
   const conversaDe = async (jid) => (await q("select id, lead from prospeccao_conversas where agente = $1 and jid = $2", [agente, jid])).rows[0] ?? null;
 
-  // A conversa de um lead guardada pelo lid passa para o número quando ele aparece. Conversa que não é de lead fica como está.
+  // A lead's conversation stored by lid moves to the number when it appears. A conversation that is not from a lead stays as is.
   async function juntar(_num, id, lid) {
     if (!lid || ehLid(id) || ehGrupo(id)) return;
     const velha = await conversaDe(lid);
@@ -58,7 +58,7 @@ export function guardaDaProspeccao({ banco, agente, aoChegar = () => {}, aoMeu =
     });
   }
 
-  // Nome de agenda e de contato são do dono: nada daqui é gravado.
+  // Address book and contact names belong to the owner: nothing from here is written.
   const guardarContatos = async () => {};
   const guardarConversa = async () => {};
 
@@ -84,15 +84,15 @@ export function guardaDaProspeccao({ banco, agente, aoChegar = () => {}, aoMeu =
       tocadas.add(conversa.id);
       if (!aoVivo) continue;
       const aviso = { conversa: idNumero(conversa.id), lead: idNumero(lead) };
-      // Sem await: o despertar não pode segurar a fila de escrita da sessão. Falha some, sem texto nem telefone.
-      try { Promise.resolve(m.deMim ? aoMeu({ ...aviso, ts: m.quando }) : aoChegar(aviso)).catch(() => {}); } catch { /* idem */ }
+      // No await: waking cannot hold the session write queue. A failure vanishes, without text or phone.
+      try { Promise.resolve(m.deMim ? aoMeu({ ...aviso, ts: m.quando }) : aoChegar(aviso)).catch(() => {}); } catch { /* same */ }
     }
     for (const id of tocadas) {
       await q(`delete from prospeccao_mensagens where conversa = $1 and id not in (select id from prospeccao_mensagens where conversa = $1 order by ts desc, id desc limit $2)`, [id, MAX_POR_CONVERSA]);
     }
   }
 
-  // Editada do outro lado: troca o texto. Apagada não apaga: fica o registro do que ela mandou.
+  // Edited on the other side: swaps the text. Deleted does not delete: the record of what they sent stays.
   async function mudarMensagem(_num, m) {
     if (m.acao !== "editar") return 0;
     const jids = [m.conversa?.id, m.conversa?.lid].filter(Boolean);
@@ -109,13 +109,13 @@ export function guardaDaProspeccao({ banco, agente, aoChegar = () => {}, aoMeu =
   };
 }
 
-/** Marca a mensagem que o servidor mandou, para o `ultimaNossa` não confundir com o dono no celular. */
+/** Marks the message the server sent, so `ultimaNossa` does not confuse it with the owner on the phone. */
 export async function anotarEnvio(banco, { conversa, msgId, papel, rodada }) {
   await banco.consultar("update prospeccao_mensagens set servidor = $3 where conversa = $1 and msg_id = $2",
     [conversa, msgId, JSON.stringify({ papel: papel ?? null, rodada: rodada ?? null })]);
 }
 
-/** A última mensagem da conversa, se é nossa e saiu pelo servidor → { texto, ts, papel, rodada } | null. */
+/** The last message of the conversation, if ours and sent by the server → { texto, ts, papel, rodada } | null. */
 export async function ultimaNossa(banco, conversa) {
   const m = (await banco.consultar("select de_mim, texto, ts::float8 as ts, servidor from prospeccao_mensagens where conversa = $1 order by ts desc, id desc limit 1", [conversa])).rows[0];
   if (!m?.de_mim || !m.servidor) return null;

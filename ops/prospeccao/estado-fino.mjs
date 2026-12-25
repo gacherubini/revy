@@ -1,13 +1,13 @@
-// O que o card do Quadro diz do lead: uma frase só, a primeira que servir, nesta ordem. A etapa ("na fila", "abordada"...)
-// é o último recurso. Função pura: quem chama traz os envios abertos, as pendências abertas e a última mensagem do lead.
+// What the Board card says about the lead: a single sentence, the first that fits, in this order. The stage ("in the queue", "approached"...)
+// is the last resort. Pure function: the caller brings the open sends, open pending items and the lead's last message.
 import { ROTULO_DA_ETAPA, devidoLembrete, motivoSemFollowUp } from "./etapas.mjs";
 
 const DIA_MS = 24 * 60 * 60 * 1000;
 
 /**
- * @param lead o lead (`canal`, `etapa`, `assumida`, `aguardandoDono`, `motivoPerda`, datas)
- * @param ctx `envios`: `[{ tipo, estado }]` do lead; `pendencias`: `[{ tipo }]` abertas do lead; `mensagens`: `[{ deMim }]`
- *   (só a última conta); `agora`: Date; `dias`: `PROSPECCAO.dias`
+ * @param lead the lead (`canal`, `etapa`, `assumida`, `aguardandoDono`, `motivoPerda`, dates)
+ * @param ctx `envios`: `[{ tipo, estado }]` of the lead; `pendencias`: `[{ tipo }]` open of the lead; `mensagens`: `[{ deMim }]`
+ *   (only the last counts); `agora`: Date; `dias`: `PROSPECCAO.dias`
  */
 export function estadoFino(lead, { envios = [], pendencias = [], mensagens = [], agora = new Date(), dias = {} } = {}) {
   if (lead.etapa === "perdido") return lead.motivoPerda === "pediu para parar" ? "Pediu para parar" : "Perdido";

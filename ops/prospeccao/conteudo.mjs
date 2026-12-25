@@ -1,14 +1,14 @@
-// O bloco `conteudo` do molde.json: o que um molde muda em cima do HTML e do CSS de outro (o agente de Prospecção cria molde
-// assim, sem escrever HTML nem CSS). Só campos fechados:
-//   textos   [{ de, para }]  troca o texto inteiro de um trecho do corpo (entre duas tags); `para` entra escapado
-//   secoes   [chave, ...]    as seções do <main> que aparecem, nesta ordem (id da seção, senão a 1ª classe); a hero vem primeiro
-//   cores    { "--var": "#hex" }            só variável do :root do styles.css que já é cor hex
-//   familias { "--var": "'Fonte', serif" }  só variável do :root que já é pilha de fonte
-//   fontes   URL css2 do Google Fonts (a mesma regra da vitrine)
-//   fotos    [{ slot, arquivo, alt?, credito? }]  `slot` = o src de um <img> do HTML; `arquivo` = assets/foto-<hex>.jpg do molde
-//            ou o endereço da foto em https://images.unsplash.com (hotlink, regra da API do Unsplash), que exige
-//            `credito: { nome, perfil }` (perfil = https://unsplash.com/@usuario); o site ganha a linha "Fotos: <nome> no Unsplash"
-// Sem parser: troca de string sobre os trechos de texto e as tags, conferida contra o HTML antes de valer (`conferirConteudo`).
+// The `conteudo` block of molde.json: what a mold changes over another's HTML and CSS (the Prospecting agent creates a mold
+// this way, without writing HTML or CSS). Closed fields only:
+//   textos   [{ de, para }]  swaps the whole text of a body excerpt (between two tags); `para` goes in escaped
+//   secoes   [key, ...]      the <main> sections that appear, in this order (section id, otherwise the 1st class); the hero comes first
+//   cores    { "--var": "#hex" }            only a :root variable of styles.css that is already a hex color
+//   familias { "--var": "'Fonte', serif" }  only a :root variable that is already a font stack
+//   fontes   Google Fonts css2 URL (the same rule as the showcase)
+//   fotos    [{ slot, arquivo, alt?, credito? }]  `slot` = the src of an <img> of the HTML; `arquivo` = assets/foto-<hex>.jpg of the mold
+//            or the photo address at https://images.unsplash.com (hotlink, Unsplash API rule), which requires
+//            `credito: { nome, perfil }` (perfil = https://unsplash.com/@user); the site gets the line "Fotos: <name> no Unsplash"
+// No parser: string swap over text excerpts and tags, checked against the HTML before counting (`conferirConteudo`).
 import { escapar } from "./vitrine.mjs";
 import { ehObjeto as objetoSimples } from "../comum/util.mjs";
 
@@ -20,7 +20,7 @@ const CHAVE_SECAO = /^[a-z][a-z0-9-]{0,39}$/;
 const ARQUIVO_FOTO = /^assets\/foto-[0-9a-f]{12}\.jpg$/;
 const FOTO_UNSPLASH = /^https:\/\/images\.unsplash\.com\/[A-Za-z0-9._~-]{1,120}\?[A-Za-z0-9._~=&%-]{1,400}$/;
 const PERFIL_UNSPLASH = /^https:\/\/unsplash\.com\/@[A-Za-z0-9_.-]{1,60}$/;
-/** O nome do app no Unsplash, nos parâmetros utm dos links de crédito (regra da API). */
+/** The app name on Unsplash, in the utm parameters of credit links (API rule). */
 export const APP_UNSPLASH = "brain_prospeccao";
 const UTM = `utm_source=${APP_UNSPLASH}&utm_medium=referral`;
 const SLOT = /^assets\/[a-z0-9][a-z0-9._-]{0,80}\.(?:webp|jpe?g|png|avif)$/;
@@ -29,14 +29,14 @@ const PILHA_DE_FONTE = /\b(?:serif|sans-serif|monospace|system-ui|cursive)\b/;
 const MAX = { textos: 200, de: 400, para: 600, secoes: 30, cores: 30, familias: 6, fotos: 40, alt: 200, autor: 80 };
 const CAMPOS = ["textos", "secoes", "cores", "familias", "fontes", "fotos"];
 
-/** Endereço de foto do Unsplash para hotlink: só https://images.unsplash.com, sem porta, usuário nem fragmento, já canônico. */
+/** Unsplash photo address for hotlink: only https://images.unsplash.com, without port, user or fragment, already canonical. */
 export function fotoDoUnsplash(v) {
   if (typeof v !== "string" || !FOTO_UNSPLASH.test(v)) return false;
   let u;
   try { u = new URL(v); } catch { return false; }
   return u.protocol === "https:" && u.hostname === "images.unsplash.com" && !u.port && !u.username && !u.password && !u.hash && u.href === v;
 }
-/** Perfil de fotógrafo do Unsplash: https://unsplash.com/@usuario. */
+/** Unsplash photographer profile: https://unsplash.com/@user. */
 export const perfilDoUnsplash = (v) => typeof v === "string" && PERFIL_UNSPLASH.test(v);
 
 const falha = (msg) => { const e = new Error(`conteúdo: ${msg}`); e.status = 400; return e; };
@@ -45,7 +45,7 @@ const textoCurto = (v, max, rotulo, { vazio = false } = {}) => {
   return v;
 };
 
-/** O bloco `conteudo` com tipo, tamanho e formato conferidos. Ausente: null. Campo desconhecido ou fora do formato: erro 400. */
+/** The `conteudo` block with type, size and format checked. Absent: null. Unknown field or out of format: error 400. */
 export function validarConteudo(bruto) {
   if (bruto === undefined || bruto === null) return null;
   if (!objetoSimples(bruto)) throw falha("deve ser um objeto");
@@ -100,7 +100,7 @@ export function validarConteudo(bruto) {
   return c;
 }
 
-// ---- leitura do HTML: trechos de texto, seções e fotos ----
+// ---- HTML reading: text excerpts, sections and photos ----
 
 const ENTIDADES = { amp: "&", lt: "<", gt: ">", quot: "\"", apos: "'", nbsp: " ", "#39": "'" };
 const decodificar = (s) => s.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+\d*);/gi, (m, e) => {
@@ -109,15 +109,15 @@ const decodificar = (s) => s.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+\d*);/gi, (m, e) 
   const n = k.startsWith("#x") ? parseInt(k.slice(2), 16) : k.startsWith("#") ? Number(k.slice(1)) : NaN;
   return Number.isInteger(n) && n > 0 && n < 0x110000 ? String.fromCodePoint(n) : m;
 });
-/** O texto como o agente o vê e como `de` é comparado: entidades decodificadas, espaços juntados. */
+/** The text as the agent sees it and as `de` is compared: entities decoded, spaces joined. */
 export const normalizarTexto = (s) => decodificar(String(s)).replace(/\s+/g, " ").trim();
 
 const TOKEN = /<!--[\s\S]*?-->|<[^>]*>/g;
 const CRU = /^<(script|style|textarea|title)\b/i;
 
 /**
- * Percorre o <body>: chama `aoTexto(trecho)` em cada texto entre tags (fora de comentário, script, style) e devolve o HTML com o
- * que ela devolver no lugar. Fora do <body>, nada muda.
+ * Walks the <body>: calls `aoTexto(excerpt)` on each text between tags (outside comment, script, style) and returns the HTML with what
+ * it returns in place. Outside <body>, nothing changes.
  */
 function mapearTextos(html, aoTexto) {
   const inicio = html.search(/<body\b[^>]*>/i);
@@ -136,7 +136,7 @@ function mapearTextos(html, aoTexto) {
   return out + (cru ? html.slice(pos) : aoTexto(html.slice(pos)));
 }
 
-/** Os trechos de texto do corpo, normalizados, sem repetição, na ordem; só os que têm uma letra. */
+/** The body's text excerpts, normalized, without repetition, in order; only those with a letter. */
 export function textosDoHtml(html) {
   const vistos = new Set(), lista = [];
   mapearTextos(html, (t) => { const n = normalizarTexto(t); if (/\p{L}/u.test(n) && !vistos.has(n)) { vistos.add(n); lista.push(n); } return t; });
@@ -151,7 +151,7 @@ const chaveDaSecao = (bloco) => {
   return atributo(tag, "id") ?? (atributo(tag, "class") ?? "").trim().split(/\s+/)[0] ?? "";
 };
 
-/** As seções de primeiro nível do <main>: { chave, bloco }. Seção aninhada ou chave repetida: null (o molde não serve para `secoes`). */
+/** The first-level sections of <main>: { chave, bloco }. A nested section or repeated key: null (the mold does not serve for `secoes`). */
 export function secoesDoHtml(html) {
   const main = MAIN.exec(html);
   if (!main) return null;
@@ -163,7 +163,7 @@ export function secoesDoHtml(html) {
   return secoes;
 }
 
-/** Os src das <img> do corpo (os slots de foto), com o alt de cada um. */
+/** The src of the body <img>s (the photo slots), with each one's alt. */
 export function fotosDoHtml(html) {
   const vistos = new Map();
   for (const [tag] of html.matchAll(/<img\b[^>]*>/gi)) {
@@ -173,7 +173,7 @@ export function fotosDoHtml(html) {
   return [...vistos].map(([slot, alt]) => ({ slot, alt }));
 }
 
-/** As variáveis do primeiro `:root{...}` do CSS: as que são cor hex e as que são pilha de fonte. */
+/** The variables of the CSS's first `:root{...}`: those that are hex colors and those that are font stacks. */
 export function variaveisDoCss(css) {
   const bloco = /:root\s*\{([^}]*)\}/.exec(String(css ?? ""))?.[1] ?? "";
   const cores = {}, familias = {};
@@ -185,14 +185,14 @@ export function variaveisDoCss(css) {
   return { cores, familias };
 }
 
-/** O que o agente pode mudar num molde: as seções, os textos, as fotos e as variáveis de cor e fonte. */
+/** What the agent can change in a mold: the sections, texts, photos and color and font variables. */
 export function mapaDoMolde(html, css) {
   return { secoes: (secoesDoHtml(html) ?? []).map((s) => s.chave), textos: textosDoHtml(html), fotos: fotosDoHtml(html), ...variaveisDoCss(css) };
 }
 
 /**
- * Os problemas do `conteudo` contra o HTML e o CSS do molde (lista vazia = serve). `nomes` são os nomes da loja do molde: o trecho que
- * tem um deles só troca se o `para` também tiver, senão a prévia perde o nome do lead.
+ * The problems of `conteudo` against the mold's HTML and CSS (empty list = fits). `nomes` are the mold's store names: an excerpt that
+ * has one of them only swaps if `para` also has it, otherwise the preview loses the lead name.
  */
 export function conferirConteudo(html, css, conteudo, nomes = []) {
   if (!conteudo) return [];
@@ -221,8 +221,8 @@ export function conferirConteudo(html, css, conteudo, nomes = []) {
 const ESTILO_CREDITO = ".fotos-credito{margin:0;padding:10px 16px;font:12px/1.4 system-ui,sans-serif;text-align:center;color:#555;background:#fff}.fotos-credito a{color:inherit;text-decoration:underline}";
 
 /**
- * A linha de crédito das fotos do Unsplash (regra da API): "Fotos: <a>Ana</a>, <a>Leo</a> no <a>Unsplash</a>", com os links
- * do perfil e do unsplash.com e os utm do app. Sem foto do Unsplash: "".
+ * The Unsplash photo credit line (API rule): "Fotos: <a>Ana</a>, <a>Leo</a> no <a>Unsplash</a>", with the
+ * profile and unsplash.com links and the app's utm. Without an Unsplash photo: "".
  */
 export function creditosDoUnsplash(fotos) {
   const porPerfil = new Map();
@@ -233,7 +233,7 @@ export function creditosDoUnsplash(fotos) {
   return `<p class="fotos-credito">Fotos: ${nomes} no ${link("https://unsplash.com/", "Unsplash")}</p>`;
 }
 
-/** O HTML com o `conteudo` aplicado. Só troca o que `conferirConteudo` aceitou; o que não casa fica como estava. */
+/** The HTML with `conteudo` applied. Only swaps what `conferirConteudo` accepted; what does not match stays as it was. */
 export function aplicarConteudo(html, conteudo) {
   if (!conteudo) return html;
   let out = html;
@@ -255,7 +255,7 @@ export function aplicarConteudo(html, conteudo) {
       if (f.alt !== undefined) t = /\salt="/i.test(t) ? t.replace(/\salt="[^"]*"/i, () => ` alt="${escapar(f.alt)}"`) : t.replace(/^<img\b/i, () => `<img alt="${escapar(f.alt)}"`);
       return t;
     });
-    // O preload da hero antiga não serve mais.
+    // The old hero preload no longer serves.
     out = out.replace(/<link\b[^>]*rel="preload"[^>]*>/gi, (tag) => (porSlot.has(atributo(tag, "href")) ? "" : tag));
     const linha = creditosDoUnsplash(conteudo.fotos);
     if (linha) out = out.replace(/<\/head>/i, () => `<style>${ESTILO_CREDITO}</style></head>`).replace(/<\/body>/i, () => `${linha}</body>`);
@@ -270,7 +270,7 @@ export function aplicarConteudo(html, conteudo) {
         const escolhidas = conteudo.secoes.filter((k) => porChave.has(k)).map((k) => porChave.get(k));
         return abre + miolo.slice(0, primeira) + escolhidas.join("\n\n") + miolo.slice(fim) + fecha;
       });
-      // Link para seção escondida (menu, botão "Ver projetos") sai junto: senão a prévia mostra um link morto.
+      // A link to a hidden section (menu, "See projects" button) goes along: otherwise the preview shows a dead link.
       for (const { chave } of secoes) {
         if (conteudo.secoes.includes(chave)) continue;
         const alvo = `href="#${chave}"`;

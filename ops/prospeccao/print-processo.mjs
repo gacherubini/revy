@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// Filho do print: serve o molde em 127.0.0.1 e, num Chromium travado (sem JavaScript, rede só para o servidor local, fontes
-// do Google, a foto do Maps e, só como imagem, as fotos do Unsplash em images.unsplash.com), renderiza o site no notebook (1440×900 @1,5) e no celular (390×844 @3) e compõe a vitrine
-// 1080×1350 @1,5 com os dois renders servidos pelo mesmo servidor local. Fala por uma linha JSON no stdout; nunca imprime
-// texto de lead.
+// Screenshot child: serves the mold on 127.0.0.1 and, in a locked-down Chromium (no JavaScript, network only to the local server, Google
+// fonts, the Maps photo and, only as image, the Unsplash photos on images.unsplash.com), renders the site on a laptop (1440×900 @1.5) and a phone (390×844 @3) and composes the showcase
+// 1080×1350 @1.5 with the two renders served by the same local server. Talks through one JSON line on stdout; never prints
+// lead text.
 import { createServer } from "node:http";
 import { lstatSync, mkdirSync, readFileSync, realpathSync } from "node:fs";
 import { dirname, extname, isAbsolute, join, relative, resolve } from "node:path";
@@ -26,7 +26,7 @@ const HOST_UNSPLASH = "images.unsplash.com";
 const MAX_FOTO_REMOTA = 10 * 1024 * 1024;
 const TIPOS_FOTO_REMOTA = new Set(["image/jpeg", "image/png", "image/webp", "image/avif"]);
 
-/** Foto do Unsplash (hotlink do molde): https em images.unsplash.com, sem porta nem usuário. Outro host: false. */
+/** Unsplash photo (mold hotlink): https on images.unsplash.com, without port or user. Another host: false. */
 export function fotoRemotaPermitida(href) {
   let u;
   try { u = new URL(href); } catch { return false; }
@@ -34,8 +34,8 @@ export function fotoRemotaPermitida(href) {
 }
 
 /**
- * Busca a foto do Unsplash para a página: só GET de imagem, sem seguir redirecionamento (3xx ou qualquer não-200 é recusado),
- * tipo de imagem conferido e até 10 MB. Devolve { status, contentType, body } para o fulfill, ou null (a rota aborta).
+ * Fetches the Unsplash photo for the page: only GET of image, without following redirect (3xx or any non-200 is refused),
+ * image type checked and up to 10 MB. Returns { status, contentType, body } for fulfill, or null (the route aborts).
  */
 export async function buscarFotoRemota(req, buscar) {
   if (req.method() !== "GET" || req.resourceType() !== "image" || !fotoRemotaPermitida(req.url())) return null;
@@ -51,7 +51,7 @@ export async function buscarFotoRemota(req, buscar) {
   return { status: 200, contentType: tipo, body };
 }
 
-/** Quem pode sair do navegador: o servidor local (mesma origem) e, em https, fontes e foto do Maps. */
+/** Who may leave the browser: the local server (same origin) and, on https, fonts and Maps photo. */
 export function urlPermitida(href, origemLocal) {
   let u;
   try { u = new URL(href); } catch { return false; }
@@ -60,12 +60,12 @@ export function urlPermitida(href, origemLocal) {
   return HOSTS_EXATOS.has(u.hostname) || SUFIXOS.some((s) => u.hostname.endsWith(s));
 }
 
-// Os caminhos da vitrine no servidor local: ficam fora da pasta do molde (só na memória do filho).
+// The showcase paths on the local server: they stay outside the mold folder (only in the child's memory).
 const VIRTUAIS = { vitrine: "/_vitrine/", pc: "/_vitrine/pc.png", cel: "/_vitrine/cel.png" };
 
 /**
- * Serve `html` em / e os arquivos da pasta. Cada pedido: realpath dentro da pasta e igual ao caminho pedido (sem symlink).
- * `extras`: Map de caminho exato para { tipo, corpo } em memória (a vitrine e os renders), conferido antes da pasta.
+ * Serves `html` at / and the folder files. Each request: realpath inside the folder and equal to the requested path (no symlink).
+ * `extras`: Map of exact path to { tipo, corpo } in memory (the showcase and renders), checked before the folder.
  */
 export function criarServidor(pasta, html, extras = new Map()) {
   const base = realpathSync(pasta);
@@ -97,7 +97,7 @@ export function criarServidor(pasta, html, extras = new Map()) {
   return new Promise((ok) => srv.listen(0, "127.0.0.1", () => ok(srv)));
 }
 
-// Fecha a página: o que não é do servidor local vai pela regra de `urlPermitida`, sem seguir redirecionamento.
+// Closes the page: what is not from the local server goes through the `urlPermitida` rule, without following redirect.
 async function travar(page, local, aoFalharImagem) {
   await page.route("**/*", async (rota) => {
     const href = rota.request().url();
@@ -112,7 +112,7 @@ async function travar(page, local, aoFalharImagem) {
     if (!urlPermitida(href, local)) return rota.abort("blockedbyclient").catch(() => {});
     if (href.startsWith(local)) return rota.continue().catch(() => {});
     try {
-      // sem seguir redirecionamento: o 3xx volta ao navegador e o destino passa pela mesma regra
+      // without following redirect: the 3xx goes back to the browser and the destination goes through the same rule
       const r = await rota.fetch({ timeout: 8000, maxRedirects: 0 });
       await rota.fulfill({ response: r });
     } catch {
@@ -124,7 +124,7 @@ async function travar(page, local, aoFalharImagem) {
 
 const CONTEXTO = { javaScriptEnabled: false, serviceWorkers: "block", reducedMotion: "reduce" };
 
-/** O render do site num tamanho. Devolve o PNG ou null quando a foto da hero não carregou. */
+/** The site render at one size. Returns the PNG or null when the hero photo did not load. */
 async function renderSite(navegador, local, viewport, deviceScaleFactor) {
   const ctx = await navegador.newContext({ ...CONTEXTO, viewport, deviceScaleFactor });
   try {

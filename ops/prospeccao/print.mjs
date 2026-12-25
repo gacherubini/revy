@@ -1,6 +1,6 @@
-// Print da prévia (a "vitrine"): o site do molde com o nome, a cidade e (se tiver) a foto da loja, renderizado num notebook
-// e num celular, composto numa imagem 1080×1350 com o nome, a nota do Google e a assinatura (vitrine.mjs).
-// Tudo renderiza só num navegador filho travado (print-processo.mjs): JavaScript desligado, rede fechada.
+// Preview screenshot (the "showcase"): the mold site with the store name, city and (if any) photo, rendered on a laptop
+// and a phone, composed into a 1080×1350 image with the name, Google rating and signature (vitrine.mjs).
+// Everything renders only in a locked-down child browser (print-processo.mjs): JavaScript off, network closed.
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { lstatSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
@@ -19,8 +19,8 @@ const TETO_MEMORIA = "1G";
 const HOSTS_PERMITIDOS = ["fonts.googleapis.com", "fonts.gstatic.com"];
 
 /**
- * O site do molde com a loja do lead. Troca de string, sem parser. `molde = { nomes, cidadeMolde, conteudo }` vem do molde.json da
- * pasta; o `conteudo` (textos, seções, cores, fontes e fotos do molde, conteudo.mjs) entra antes do nome e da foto do lead.
+ * The mold site with the lead's store. String swap, no parser. `molde = { nomes, cidadeMolde, conteudo }` comes from the folder's
+ * molde.json; `conteudo` (the mold's texts, sections, colors, fonts and photos, conteudo.mjs) goes in before the lead's name and photo.
  */
 export function montarHtmlSite(html, dados, molde) {
   const nome = escapar(dados.nome);
@@ -49,7 +49,7 @@ export function montarHtmlSite(html, dados, molde) {
   return out;
 }
 
-/** Pasta do molde. Recusa nome fora do padrão, symlink e qualquer coisa que escape de config/prospeccao/moldes/. */
+/** Mold folder. Refuses a name outside the pattern, symlink and anything that escapes config/prospeccao/moldes/. */
 export function moldeDe(raiz, nome) {
   if (typeof nome !== "string" || !NOME_MOLDE.test(nome)) throw new Error("molde: nome inválido");
   const base = join(raiz, "config", "prospeccao", "moldes");
@@ -69,7 +69,7 @@ export function moldeDe(raiz, nome) {
   return pastaReal;
 }
 
-/** Os nomes dos moldes que passam por `moldeDe`, em ordem. Sem a pasta de moldes: lista vazia. */
+/** The names of the molds that pass `moldeDe`, in order. Without the molds folder: empty list. */
 export function moldesDisponiveis(raiz) {
   let nomes;
   try { nomes = readdirSync(join(raiz, "config", "prospeccao", "moldes")); } catch { return []; }
@@ -77,8 +77,8 @@ export function moldesDisponiveis(raiz) {
 }
 
 /**
- * O molde.json: os nomes e a cidade do site do molde, os tokens da vitrine (bloco `vitrine`) e o `conteudo` (opcional, conteudo.mjs).
- * Token ou conteúdo fora do formato lança.
+ * The molde.json: the names and city of the mold site, the showcase tokens (`vitrine` block) and `conteudo` (optional, conteudo.mjs).
+ * A token or content out of format throws.
  */
 export function lerMolde(pasta) {
   const m = JSON.parse(readFileSync(join(pasta, "molde.json"), "utf8"));
@@ -106,7 +106,7 @@ function percorrer(pasta, problemas) {
   if (bytes > MAX_BYTES) problemas.push(`passa de 3 MB (${bytes} bytes)`);
 }
 
-/** `ok` falso = molde não serve; `avisos` junta os motivos e as referências externas (que só avisam). */
+/** `ok` false = the mold does not serve; `avisos` gathers the reasons and external references (which only warn). */
 export function validarMolde(pasta, molde) {
   const problemas = [];
   const externos = [];
@@ -120,10 +120,10 @@ export function validarMolde(pasta, molde) {
     for (const nome of molde?.nomes ?? []) if (nome && !html.includes(nome)) problemas.push(`nome do molde ausente do HTML: ${nome}`);
     if (molde?.conteudo) {
       let css = "";
-      try { css = readFileSync(join(pasta, "styles.css"), "utf8"); } catch { /* sem CSS: cores e fontes não casam */ }
+      try { css = readFileSync(join(pasta, "styles.css"), "utf8"); } catch { /* without CSS: colors and fonts do not match */ }
       problemas.push(...conferirConteudo(html, css, molde.conteudo, molde.nomes));
       for (const f of molde.conteudo.fotos ?? []) {
-        // Foto do Unsplash: o endereço remoto já passou por validarConteudo (só https://images.unsplash.com); não há arquivo.
+        // Unsplash photo: the remote address already went through validarConteudo (only https://images.unsplash.com); there is no file.
         if (fotoDoUnsplash(f.arquivo)) continue;
         try { if (!lstatSync(join(pasta, f.arquivo)).isFile()) throw new Error(); } catch { problemas.push(`foto ausente: ${f.arquivo}`); }
       }
@@ -143,7 +143,7 @@ export function validarMolde(pasta, molde) {
 
 const AMBIENTE_DO_FILHO = ["PATH", "SystemRoot", "TEMP", "TMP", "HOME", "USERPROFILE", "LOCALAPPDATA", "APPDATA", "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS", "PLAYWRIGHT_BROWSERS_PATH", "BRAIN_PRINT_CHROMIUM", "LANG"];
 
-/** Roda o filho com teto de memória no Linux (scope do systemd, como o `claude`); no Windows, direto. */
+/** Runs the child with a memory cap on Linux (systemd scope, like `claude`); on Windows, directly. */
 export function rodarNoScope({ comando, args, tempoMs = 60_000 }) {
   const ambiente = Object.fromEntries(AMBIENTE_DO_FILHO.filter((k) => process.env[k] !== undefined).map((k) => [k, process.env[k]]));
   const unidade = `print-${randomBytes(4).toString("hex")}`;
@@ -163,7 +163,7 @@ export function rodarNoScope({ comando, args, tempoMs = 60_000 }) {
 
 const PROCESSO = join(dirname(fileURLToPath(import.meta.url)), "print-processo.mjs");
 
-/** { ok: true } com o PNG em `saida`; { ok: false, motivo } com "molde", "foto", "tempo" ou "falha". Sem texto de lead no motivo. */
+/** { ok: true } with the PNG in `saida`; { ok: false, motivo } with "molde", "foto", "tempo" or "falha". No lead text in the reason. */
 export async function gerarPrint({ pastaMolde, dados, saida, executar = rodarNoScope, tempoMs = 60_000 }) {
   let molde;
   try {
@@ -181,7 +181,7 @@ export async function gerarPrint({ pastaMolde, dados, saida, executar = rodarNoS
     if (r.estourou) return { ok: false, motivo: "tempo" };
     const ultima = String(r.saida ?? "").trim().split("\n").pop();
     let resposta = null;
-    try { resposta = JSON.parse(ultima); } catch { /* saída fora do formato */ }
+    try { resposta = JSON.parse(ultima); } catch { /* output out of format */ }
     if (resposta?.ok === true && r.codigo === 0) return { ok: true };
     if (resposta?.ok === false && resposta.motivo === "foto") return { ok: false, motivo: "foto" };
     return { ok: false, motivo: "falha" };

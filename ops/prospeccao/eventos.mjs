@@ -1,13 +1,13 @@
-// Os eventos do "Trabalho" que não têm hora em outra tabela (prospeccao_eventos): a troca de etapa do lead (gravada por
-// `mudarLead`, na mesma transação), o envio que o despacho recusou e a fila parada por horário ou teto. Sem import de
-// outro módulo da prospecção: leads.mjs e despacho.mjs chamam daqui sem ciclo. `dados` nunca leva telefone nem texto de lead.
+// The "Work" events that have no time in another table (prospeccao_eventos): the lead stage change (written by
+// `mudarLead`, in the same transaction), the send the dispatch refused and the queue stopped by hours or cap. No import of
+// another prospecting module: leads.mjs and despacho.mjs call from here without a cycle. `dados` never carries phone or lead text.
 import { erro } from "../comum/util.mjs";
 
 export const TIPOS_DE_EVENTO = ["etapa", "recusado", "parado"];
 
 /**
- * Grava um evento. `unico`: lista de chaves de `dados`; com ela, um evento do mesmo agente e tipo com os mesmos valores
- * nessas chaves já basta (a fila que para às 18h com 8 envios vira um evento só).
+ * Writes an event. `unico`: list of `dados` keys; with it, one event of the same agent and type with the same values
+ * in those keys is enough (the queue stopping at 18h with 8 sends becomes a single event).
  */
 export async function registrarEvento(banco, { agente, lead = null, tipo, dados = {}, unico = null }) {
   if (!TIPOS_DE_EVENTO.includes(tipo)) throw erro(400, "O tipo do evento é inválido.");

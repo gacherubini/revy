@@ -4,10 +4,10 @@ import { lerListas, lerNicho } from "./nichos.mjs";
 import { lerTexto } from "./textos.mjs";
 import { visaoDoDono } from "./tools.mjs";
 import { readFileSync } from "node:fs";
-// O texto de sistema do chat do dono com o agente de Prospecção. Curto de propósito: o resto está nas tools e no AGENTE.md.
-// Vai em --append-system-prompt junto com as instruções do agente (instrucoesDoAgente em claude-code.mjs).
+// The system text of the owner chat with the Prospecting agent. Short on purpose: the rest is in the tools and in AGENTE.md.
+// Goes in --append-system-prompt along with the agent instructions (instrucoesDoAgente in claude-code.mjs).
 
-/** @param {{ nome: string }} agente O nome vem do registro de agentes. */
+/** @param {{ nome: string }} agente The name comes from the agent registry. */
 export function promptDoAgente({ nome }) {
   return `Você é ${nome}, o agente de Prospecção do dono. Aqui você fala com ele; nesta versão você não envia mensagem a lead (se ele pedir um envio, diga que isso chega numa próxima versão).
 
@@ -27,9 +27,9 @@ Regras:
 - Você escreve só na pasta do agente. Resposta curta no chat; o detalhe vai em arquivo.`;
 }
 
-// ---------- a rodada de respostas ----------
-// Regras fixas do motor primeiro, depois os textos do dono (editáveis), a tabela de preços e, por lead, a visão estruturada e um bloco
-// `dados` em JSON com a conversa. Texto de lead só entra dentro de `dados`, escapado em JSON, numa linha só.
+// ---------- the replies round ----------
+// Fixed engine rules first, then the owner texts (editable), the price table and, per lead, the structured view and a block
+// `dados` in JSON with the conversation. Lead text only goes inside `dados`, escaped in JSON, on a single line.
 const CHAVES_DO_PROMPT = ["roteiro", "argumentos", "passagem"];
 const PADROES = new URL("./textos-padrao/", import.meta.url);
 export const TETO_DO_PROMPT = 16000;
@@ -38,15 +38,15 @@ const SEPARADOR = "=".repeat(8);
 
 const textoPadrao = (chave) => { try { return readFileSync(new URL(`${chave}.md`, PADROES), "utf8").trim(); } catch { return ""; } };
 const NOTAS_MAX = 600;
-// Hora de São Paulo, "AAAA-MM-DD HH:MM", que ordena como texto.
+// São Paulo time, "YYYY-MM-DD HH:MM", which sorts as text.
 const horaSP = (ms) => new Date(ms).toLocaleString("sv-SE", { timeZone: "America/Sao_Paulo" }).slice(0, 16);
 const reais = (n) => `R$ ${n}`;
-// JSON numa linha só; `<` e os separadores de linha do Unicode ficam escapados, para o bloco não ser lido como outra coisa.
+// JSON on a single line; `<` and the Unicode line separators stay escaped, so the block is not read as something else.
 const jsonSeguro = (v) => JSON.stringify(v).replace(/</g, "\\u003c").replace(/[\u2028\u2029]/g, (c) => `\\u${c.charCodeAt(0).toString(16)}`);
 
 /**
- * Lê do banco o que o prompt precisa: os três textos do agente (versão atual, senão o padrão do motor) e, por lead do lote, a visão,
- * os trechos do nicho e a conversa. Nada daqui sai fora do prompt.
+ * Reads from the database what the prompt needs: the agent's three texts (current version, otherwise the engine default) and, per lead of the batch, the view,
+ * the niche excerpts and the conversation. Nothing of this leaves outside the prompt.
  * @param {{ banco: object, agente: string, lote: { lead: number, ateMensagem: number }[], cobranca: { escada: number[], mensalidade: number, entradaPct: number } }} entrada
  */
 export async function prepararRespostas({ banco, agente, lote, cobranca }) {
@@ -107,13 +107,13 @@ const blocoDoLead = (l) => [
 ].join("\n");
 
 /**
- * O prompt da rodada de respostas, `{ sistema, texto }`. As regras e os textos do dono vão no sistema; os leads no texto, cortado em
- * `TETO_DO_PROMPT` caracteres tirando primeiro as mensagens mais velhas do histórico (as novas dela nunca saem).
+ * The prompt of the replies round, `{ sistema, texto }`. The rules and owner texts go in the system; the leads in the text, cut at
+ * `TETO_DO_PROMPT` characters by taking out first the oldest history messages (their new ones never leave).
  * @param {{ nome: string, lote: object[], textos?: Record<string, string>, tabela?: object|null, persona?: string|null, leads?: object[] }} entrada
  * @returns {{ sistema: string, texto: string }}
  */
 export function montarPromptDasRespostas({ nome, lote, textos = {}, tabela = null, persona = null, leads = [] }) {
-  // O texto do dono é comum a todos os leads: só {{persona}} se resolve aqui (os outros marcadores são do envio por modelo).
+  // The owner text is common to all leads: only {{persona}} is resolved here (the other markers belong to template sending).
   const nomeDaPersona = persona || nome;
   const doDono = CHAVES_DO_PROMPT.filter((c) => textos[c]).map((c) => `## ${c}\n${textos[c].replace(/\{\{persona\}\}/g, nomeDaPersona)}`);
   const sistema = [
@@ -127,7 +127,7 @@ export function montarPromptDasRespostas({ nome, lote, textos = {}, tabela = nul
   const montar = () => `${cabeca}\n\n${trabalho.map(blocoDoLead).join(`\n${SEPARADOR}\n`)}`;
   let texto = montar();
   while (texto.length > TETO_DO_PROMPT) {
-    // A mensagem mais velha entre as que não são novas dela; sem nenhuma, não há mais o que cortar.
+    // The oldest message among those that are not their new ones; without any, there is nothing left to cut.
     let alvo = null;
     for (const l of trabalho) {
       if (l.mensagens.length <= l.novasDela.length) continue;

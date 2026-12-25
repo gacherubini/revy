@@ -1,4 +1,4 @@
-// Textos longos versionados. Só o painel (ou uma pendência aprovada) grava; desfazer é voltar uma versão.
+// Long versioned texts. Only the dashboard (or an approved pending item) writes; undoing is going back a version.
 import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -24,7 +24,7 @@ export async function lerTexto(banco, agente, chave, versao) {
   return lido(rows[0]);
 }
 
-// A última versão de cada chave, sem o texto.
+// The last version of each key, without the text.
 export async function listarTextos(banco, agente) {
   const { rows } = await banco.consultar(
     `select distinct on (chave) chave, versao, autor, criado from prospeccao_textos where agente = $1 order by chave, versao desc`,
@@ -33,7 +33,7 @@ export async function listarTextos(banco, agente) {
   return rows.map((l) => ({ chave: l.chave, versao: l.versao, autor: l.autor, criado: l.criado.toISOString() }));
 }
 
-// Versão = máxima + 1. Duas gravações juntas disputam o índice único; a perdedora tenta de novo.
+// Version = max + 1. Two writes together compete for the unique index; the loser tries again.
 export async function novaVersao(banco, { agente, chave, texto, autor }) {
   validarTexto({ chave, texto });
   if (typeof autor !== "string" || autor === "") throw erro(400, "O texto precisa de um autor.");
@@ -53,8 +53,8 @@ export async function novaVersao(banco, { agente, chave, texto, autor }) {
 }
 
 /**
- * Uma pendência de texto por arquivo `<chave>.md` da pasta cuja versão atual é diferente (ou que ainda não tem versão).
- * Devolve só as chaves propostas: nunca o texto.
+ * One text pending item per `<key>.md` file of the folder whose current version differs (or has no version yet).
+ * Returns only the proposed keys: never the text.
  */
 export async function proporTextos(banco, { agente, pasta }) {
   const { criarPendencia } = await import("./pendencias.mjs");
@@ -97,5 +97,5 @@ async function principal(argv) {
   } finally { await banco?.fechar(); }
 }
 
-// Sem await no topo: `pendencias.mjs` importa este arquivo, e um await aqui travaria o import circular (saída 13).
+// No top-level await: `pendencias.mjs` imports this file, and an await here would lock the circular import (exit 13).
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) principal(process.argv.slice(2)).then((c) => { process.exitCode = c; });

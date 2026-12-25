@@ -1,12 +1,12 @@
-// A passagem ao dono avisa também pelo bot do agente, no privado do dono. Sem bot do agente, sem token ou sem o chat do dono
-// no Telegram, não faz nada. A mensagem não leva telefone nem texto de lead: nome do agente e o link do Quadro.
+// The handoff to the owner also notifies through the agent bot, in the owner's private chat. Without an agent bot, without token or without the owner's chat
+// on Telegram, does nothing. The message carries no phone or lead text: agent name and the Board link.
 import { botDoAgente, lerAgentes, variavelDoBot } from "../agente/agentes.mjs";
 import { lerVariaveis } from "../comum/env-arquivo.mjs";
 import { enviarTelegram } from "../canal/telegram.mjs";
 import { lerPessoas } from "../pessoas/pessoa.mjs";
 import { avisoDoAmbiente } from "../operacao/aviso-de-agente.mjs";
 
-/** @returns {Promise<boolean>} se mandou. Nunca lança. */
+/** @returns {Promise<boolean>} whether it sent. Never throws. */
 export async function avisarNoTelegram({ raiz, agente, dono, link, texto = null }, { enviar = enviarTelegram, variaveis = () => lerVariaveis(raiz) } = {}) {
   try {
     const registro = lerAgentes(raiz)[agente];
@@ -21,19 +21,19 @@ export async function avisarNoTelegram({ raiz, agente, dono, link, texto = null 
   }
 }
 
-// Só o caminho do painel ("/prospeccao?agente=…"): o link do Telegram vem absoluto quando há domínio.
+// Only the dashboard path ("/prospeccao?agente=…"): the Telegram link comes absolute when there is a domain.
 const caminhoDoLink = (link) => { try { const u = new URL(String(link ?? ""), "http://painel.invalid"); return `${u.pathname}${u.search}`; } catch { return null; } };
-// O lead do link ("&lead=7"), para o push de um lead não trocar o de outro na tela bloqueada.
+// The link's lead ("&lead=7"), so one lead's push does not replace another's on the locked screen.
 const leadDoLink = (link) => { try { const n = new URL(String(link ?? ""), "http://painel.invalid").searchParams.get("lead"); return /^\d{1,15}$/.test(n ?? "") ? `lead-${n}` : null; } catch { return null; } };
-// Os avisos de lead que só informam (o lead respondeu): no agrupamento, o que pede o dono (quer fechar, esperando você,
-// não consegui responder) vem antes deles e não é trocado por eles na tela bloqueada.
+// The lead notices that only inform (the lead replied): in grouping, what asks the owner (wants to close, waiting for you,
+// could not answer) comes before them and is not replaced by them on the locked screen.
 export const AVISOS_INFORMATIVOS = Object.freeze(["respondeu"]);
 
 /**
- * O aviso da Prospecção a quem manda, igual ao de qualquer agente (ops/operacao/aviso-de-agente.mjs): o Telegram de sempre,
- * pelo bot do agente, e o push com o nome do agente e o link do Quadro. O sino da Prospecção já é a tabela prospeccao_avisos.
- * `tipo` (opcional, o de prospeccao_avisos): os de AVISOS_INFORMATIVOS não pedem o dono; sem ele, o aviso pede.
- * Sem banco (testes): só o Telegram. @returns {Promise<boolean>} se o Telegram mandou, como avisarNoTelegram. Nunca lança.
+ * The Prospecting notice to the sender, like any agent's (ops/operacao/aviso-de-agente.mjs): the usual Telegram,
+ * through the agent bot, and the push with the agent name and Board link. The Prospecting bell is already the prospeccao_avisos table.
+ * `tipo` (optional, that of prospeccao_avisos): those of AVISOS_INFORMATIVOS do not ask the owner; without it, the notice asks.
+ * Without database (tests): only Telegram. @returns {Promise<boolean>} whether Telegram sent, like avisarNoTelegram. Never throws.
  */
 export async function avisarDoAgente(aviso, { avisar = avisoDoAmbiente(aviso?.raiz), ...deps } = {}) {
   const telegram = () => avisarNoTelegram(aviso, deps);

@@ -1,45 +1,45 @@
-// Quando o serviço acorda o agente para responder aos leads. Funções puras sobre `controle.despertador` (uma por agente):
-// `agora` vem de fora. Portado de antigo:lib/despertador.mjs; a chave dos pendentes é o jid da conversa.
-// As funções `...NoBanco` do fim leem e gravam esse estado em `prospeccao_controle` (mudarControle trava a linha).
+// When the service wakes the agent to answer leads. Pure functions over `controle.despertador` (one per agent):
+// `agora` comes from outside. Ported from the old lib/despertador.mjs; the pending key is the conversation jid.
+// The `...NoBanco` functions at the end read and write this state in `prospeccao_controle` (mudarControle locks the row).
 import { mudarControle } from "./controle.mjs";
 
 export const MAX_TENTATIVAS = 2;
-/** Silêncio que junta uma rajada e mesmo assim responde rápido (meta: resposta em até 2 min). */
+/** Silence that gathers a burst and still answers fast (goal: reply within 2 min). */
 export const SILENCIO_MS = 15_000;
 
-/** `modelo` vem do bloco do agente (padrão DeepSeek); sem ele as respostas não ligam. */
+/** `modelo` comes from the agent block (default DeepSeek); without it replies do not turn on. */
 export function novoDespertador() {
   return { pendentes: {}, rodando: null, trava: null, ligado: false, modelo: null };
 }
 
-/** A coluna nasce `{}` e pode faltar campo: completa sem perder o que existe. */
+/** The column is born `{}` and may lack a field: fill it without losing what exists. */
 export function lerDespertador(guardado) {
   const base = novoDespertador();
   const g = guardado && typeof guardado === "object" && !Array.isArray(guardado) ? guardado : {};
   return { ...base, ...g, pendentes: g.pendentes ?? base.pendentes };
 }
 
-/** Interruptor das respostas: desligado não acorda ninguém; ao ligar, as acumuladas entram. `modelo` (se vier) é quem responde; sem ele fica o atual. */
+/** Replies switch: off wakes nobody; on turning on, the accumulated ones come in. `modelo` (if it comes) is who answers; without it the current one stays. */
 export function ligar(d, ligado, modelo) {
   d.ligado = Boolean(ligado);
   if (modelo !== undefined) d.modelo = modelo;
 }
 
-/** Chegou mensagem de lead: (re)começa a contar o silêncio. */
+/** A lead message arrived: (re)starts counting the silence. */
 export function chegou(d, jid, agora) {
   const p = (d.pendentes[jid] ??= { ultima: 0, tentativas: 0 });
   p.ultima = agora.getTime();
 }
 
 /**
- * Alguém já respondeu (o dono pelo celular, o agente, a rotina na mão). Com `ts` (ms da resposta),
- * só sai da fila se ela não escreveu depois disso.
+ * Someone already replied (the owner from the phone, the agent, the routine by hand). With `ts` (ms of the reply),
+ * it only leaves the queue if they did not write after that.
  */
 export function respondida(d, jid, ts = Infinity) {
   if (d.pendentes[jid] && d.pendentes[jid].ultima <= ts) delete d.pendentes[jid];
 }
 
-/** jids prontos para o agente: ligado, silêncio cumprido, sem agente rodando nem trava. Sem horário. */
+/** jids ready for the agent: on, silence fulfilled, no agent running or lock. No hours. */
 export function prontas(d, agora, { silencioMs = SILENCIO_MS } = {}) {
   const t = agora.getTime();
   if (!d.ligado || d.rodando || (d.trava && d.trava.ate > t)) return [];
@@ -51,8 +51,8 @@ export function comecou(d, jids, agora, rodada = null) {
 }
 
 /**
- * Fim da execução. ok → sai dos pendentes quem não mandou nada depois do início (volta em
- * `respondidas`). Falha → soma tentativa; quem chegou a 2 sai e volta em `desistiu` (vira aviso).
+ * End of the run. ok → those who sent nothing after the start leave the pending ones (returned in
+ * `respondidas`). Failure → adds an attempt; whoever reached 2 leaves and returns in `desistiu` (becomes a notice).
  */
 export function terminou(d, { ok }) {
   const { jids = [], desde = 0 } = d.rodando ?? {};
@@ -78,15 +78,15 @@ export function terminou(d, { ok }) {
   return { desistiu, respondidas };
 }
 
-/** O dono parou tudo no meio da rodada: ninguém sai dos pendentes e não conta tentativa. */
+/** The owner stopped everything mid-round: nobody leaves the pending ones and no attempt counts. */
 export function abandonou(d) {
   d.rodando = null;
 }
 
 /**
- * O dono vai responder na mão: segura o agente por `minutos` (renova a cada chamada).
- * Nunca encurta: uma trava de 30 min no meio de um pedido (600 min) não solta o agente antes da hora.
- * Com o agente no meio de uma rodada, recusa: responder junto daria duas respostas.
+ * The owner will answer by hand: holds the agent for `minutos` (renews on each call).
+ * Never shortens: a 30 min lock in the middle of a request (600 min) does not release the agent early.
+ * With the agent mid-round, refuses: answering together would give two replies.
  */
 export function travar(d, agora, minutos = 30) {
   if (d.rodando) return { ok: false, erro: "agente-rodando" };
@@ -95,20 +95,20 @@ export function travar(d, agora, minutos = 30) {
   return { ok: true, ate };
 }
 
-/** Solta a trava. Uso interno (fim do pedido); a soltura na mão passa por `soltarNaMao`. */
+/** Releases the lock. Internal use (end of the request); release by hand goes through `soltarNaMao`. */
 export function soltar(d) {
   d.trava = null;
 }
 
-/** Soltar na mão: só solta a pausa manual; o pedido não segura mais a trava. */
+/** Release by hand: only releases the manual pause; the request no longer holds the lock. */
 export function soltarNaMao(d) {
   soltar(d);
   return { ok: true };
 }
 
-// ---------- no banco ----------
+// ---------- in the database ----------
 
-/** Muda o despertador do agente numa transação (trava a linha do controle). `fn(d, tx)` (tx = a transação, para gravar junto) pode devolver um valor, que volta daqui. */
+/** Changes the agent's alarm clock in a transaction (locks the control row). `fn(d, tx)` (tx = the transaction, to write together) may return a value, which comes back from here. */
 export async function mudarDespertador(banco, agente, fn) {
   let saida;
   await mudarControle(banco, agente, async (c, tx) => {
@@ -119,13 +119,13 @@ export async function mudarDespertador(banco, agente, fn) {
   return saida;
 }
 
-/** O jid da conversa do lead (a primeira), ou null. */
+/** The lead conversation jid (the first), or null. */
 export async function jidDoLead(banco, agente, lead) {
   const { rows: [c] } = await banco.consultar("select jid from prospeccao_conversas where agente = $1 and lead = $2 order by id limit 1", [agente, lead]);
   return c?.jid ?? null;
 }
 
-/** Chegou mensagem do lead (por conversa ou, sem ela, pelo lead). Devolve se entrou. */
+/** A lead message arrived (by conversation or, without it, by lead). Returns whether it went in. */
 export async function chegouNoBanco(banco, { agente, conversa = null, lead = null, agora = Date.now() }) {
   let jid = null;
   if (conversa !== null && conversa !== undefined) {
@@ -138,7 +138,7 @@ export async function chegouNoBanco(banco, { agente, conversa = null, lead = nul
   return true;
 }
 
-/** Alguém respondeu o lead (com `ts` da resposta: só sai se ela não escreveu depois). */
+/** Someone replied to the lead (with the reply `ts`: only leaves if they did not write after). */
 export async function respondidaNoBanco(banco, { agente, lead, jid = null, ts = Infinity }) {
   const alvo = jid ?? await jidDoLead(banco, agente, lead);
   if (!alvo) return false;

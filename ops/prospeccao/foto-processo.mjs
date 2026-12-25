@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// Filho da foto: decodifica uma imagem baixada (fotos.mjs) num Chromium travado (JavaScript desligado, rede só para o servidor
-// local) e a regrava como JPEG de até 1920 px de largura. O que sai é o que o navegador desenhou, nunca os bytes que vieram de fora.
-// Fala por uma linha JSON no stdout: { ok, largura, altura } ou { ok: false, motivo: "pequena" | "grande" | "falha" }.
+// Photo child: decodes a downloaded image (fotos.mjs) in a locked-down Chromium (JavaScript off, network only to the local
+// server) and rewrites it as a JPEG up to 1920 px wide. What comes out is what the browser drew, never the bytes from outside.
+// Talks through one JSON line on stdout: { ok, largura, altura } or { ok: false, motivo: "pequena" | "grande" | "falha" }.
 import { copyFileSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, extname, join } from "node:path";
