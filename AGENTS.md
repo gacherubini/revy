@@ -29,6 +29,11 @@ The engine finds the workspace through `BRAIN_WORKSPACE`. Machine names and enab
 | `ops/operacao/` | services, timer, installer, diagnostics, backup, spending |
 | `ops/observabilidade/` | one row per answer (table `turnos`), for the Monitor screen |
 | `ops/comum/` | shared base: roots, database, paths |
+| `ops/arquivos/` | generates PDF, HTML, Word, spreadsheets, CSV and presentations from structured content |
+| `ops/evals/` | runs evaluation cases against the gateway and saves results in the workspace |
+| `ops/skills/` | skill script execution, simulation, backups and permission handling |
+| `desktop/` | the Windows and Mac desktop app, which connects to a server or runs locally |
+| `landing/` | the public product website in Portuguese and English, built with plain HTML, CSS and JS |
 | `site/servidor/` | the dashboard server, one module per screen |
 | `site/publico/` | the dashboard's plain HTML, CSS and JS; design rules in `site/DESIGN.md` |
 | `entrar/` | the Cloudflare Worker that "Continue with Google" passes through; it doesn't run in the installation ([entrar/README.md](entrar/README.md)) |
