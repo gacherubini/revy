@@ -1,5 +1,5 @@
-// Adaptador stdio de um MCP remoto com login (OAuth ou token colado): usa os tokens guardados, renova quando
-// vencem e expõe as tools que o dono confirmou (escritas como acao_<nome>). Generaliza o padrão de composio-mcp.mjs.
+// stdio adapter of a remote MCP with login (OAuth or pasted token): uses the stored tokens, renews when
+// they expire and exposes the tools the owner confirmed (writes as acao_<name>). Generalizes the composio-mcp.mjs pattern.
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { lerIntegracoes, validarIntegracoes } from './integracoes.mjs';
@@ -57,15 +57,15 @@ export async function listarTools(rpc) {
 }
 export const soLeitura = tools => tools.filter(t => t.annotations?.readOnlyHint === true);
 
-// Nome que o agente vê: leitura com o nome do app; o resto como acao_<nome>, que sempre pede o "sim" (precisaDeSim).
+// Name the agent sees: reads with the app name; the rest as acao_<name>, which always asks for the "yes" (precisaDeSim).
 export const nomeExposto = t => t.annotations?.readOnlyHint === true ? t.name : 'acao_' + t.name;
 
-// `aoListar(tools)`: a lista crua do app, com as dicas dele (ops/aprovacao/dicas.mjs).
+// `aoListar(tools)`: the app's raw list, with its hints (ops/aprovacao/dicas.mjs).
 export function criarLeituras({ tools, rpc, aoListar = () => {} }) {
   if (!Array.isArray(tools) || !tools.length) throw new Error('Nenhuma ferramenta permitida');
   const permitidas = new Set(tools);
   let lista;
-  // Só entra o que o dono liberou, pelo nome exposto: registro antigo (só leituras) não ganha escritas sozinho.
+  // Only what the owner released goes in, by the exposed name: an old record (reads only) does not gain writes by itself.
   const doApp = async () => {
     if (lista) return lista;
     const doServidor = await listarTools(rpc);
@@ -79,7 +79,7 @@ export function criarLeituras({ tools, rpc, aoListar = () => {} }) {
     return { name: nomeExposto(t), ...(title ? { title } : {}), description: leitura ? `Somente leitura. ${description ?? name}` : `Ação com efeito: pede o "sim" da pessoa antes. ${description ?? name}`, inputSchema: objeto(inputSchema) ? inputSchema : { type: 'object' }, annotations: { ...annotations, readOnlyHint: leitura } };
   });
   async function executar(name, args) {
-    // Mapa pelo nome exposto: acao_<leitura> e <escrita> sem acao_ não existem nele, então não há burla por renomear.
+    // Map by the exposed name: acao_<read> and <write> without acao_ do not exist in it, so there is no dodge by renaming.
     const t = typeof name === 'string' && objeto(args) ? (await doApp()).find(x => nomeExposto(x) === name) : null;
     if (!t) throw new Error('Ferramenta não permitida');
     return rpc('tools/call', { name: t.name, arguments: args });

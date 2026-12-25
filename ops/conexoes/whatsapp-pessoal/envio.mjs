@@ -1,16 +1,16 @@
-// O "sim" de cada mensagem do WhatsApp pessoal, dos dois lados:
-//   cartaoDoEnvio   antes: o que o cartão mostra (nome, número e texto inteiro) sai do banco, não do que o agente escreveu, e
-//                   o pedido guarda para quem e qual texto (`envio`).
-//   autorizarEnvio  na hora de mandar, dentro do serviço: acha um sim usado agora há pouco para esta pessoa, este destino e
-//                   este texto, e o gasta numa tabela de chave única antes de a mensagem sair. O serviço não confia no
-//                   gateway nem no MCP: chamada sem sim não envia, e um sim não manda duas.
+// The "yes" of each personal WhatsApp message, on both sides:
+//   cartaoDoEnvio   before: what the card shows (name, number and whole text) comes from the database, not from what the agent wrote, and
+//                   the request keeps to whom and which text (`envio`).
+//   autorizarEnvio  at send time, inside the service: finds a yes used just now for this person, this destination and
+//                   this text, and spends it in a unique-key table before the message goes. The service trusts neither the
+//                   gateway nor the MCP: a call without a yes does not send, and one yes does not send twice.
 import { createHash } from "node:crypto";
 import { pessoaDaEntrada } from "../../agente/agentes.mjs";
 import { ENVIOS_POR_HORA, ENVIO_WHATSAPP, MAX_TEXTO_ENVIO } from "./comum.mjs";
 import { guardaDe } from "./guarda.mjs";
 import { limparTexto, numeroLegivel } from "./mensagens.mjs";
 
-// Entre o gateway gastar o sim e a tool chegar ao serviço passam segundos.
+// Between the gateway spending the yes and the tool reaching the service, seconds pass.
 export const FOLGA_DO_SIM_MS = 2 * 60_000;
 
 const RECUSAS = {
@@ -27,7 +27,7 @@ const negar = (status, message) => Object.assign(new Error(message), { status })
 
 export const hashDoTexto = (texto) => createHash("sha256").update(texto).digest("hex");
 
-// O texto como vai sair: o mesmo no cartão, no sim e no envio.
+// The text as it will go out: the same on the card, in the yes and when sending.
 export function textoDoEnvio(texto) {
   if (typeof texto !== "string") return { motivo: "vazio" };
   if ([...texto].length > MAX_TEXTO_ENVIO) return { motivo: "grande" };
@@ -35,7 +35,7 @@ export function textoDoEnvio(texto) {
   return limpo ? { texto: limpo } : { motivo: "vazio" };
 }
 
-// Para quem e o quê, conferidos no banco da própria pessoa: { conta, conversa, texto } ou { motivo }.
+// For whom and what, checked in the person's own database: { conta, conversa, texto } or { motivo }.
 async function resolver(banco, pessoa, { conversa, texto }, agora) {
   const guarda = guardaDe(banco, pessoa, { agora: () => agora });
   const conta = await guarda.conta();
@@ -60,20 +60,20 @@ export async function cartaoDoEnvio({ banco, entrada, toolName, params }, agora 
   if (r.motivo) return recusa(r.motivo);
   if (await naUltimaHora((s, v) => banco.consultar(s, v), pessoa, agora) >= ENVIOS_POR_HORA) return recusa("teto");
   return { sim: {
-    // Sem nome nem texto no título: ele vai para a notificação do celular e volta na conversa como "Aprovado: …".
+    // No name or text in the title: it goes into the phone notification and comes back in the conversation as "Aprovado: …".
     titulo: "Você quer mandar esta mensagem no WhatsApp?", onde: "Seu WhatsApp",
     detalhes: [["Para", paraQuem(r.conversa)], ["Mensagem", r.texto]],
     envio: { pessoa, conta: r.conta, conversa: r.conversa.id, texto: hashDoTexto(r.texto) },
   } };
 }
 
-// Devolve { aprovacao, conta, conversa, texto } com o sim já gasto, ou lança. `podeUsar(entrada)` diz se o agente que pediu
-// ainda tem a conta marcada. Quem falha depois daqui não devolve o sim: melhor pedir outro do que mandar duas vezes.
+// Returns { aprovacao, conta, conversa, texto } with the yes already spent, or throws. `podeUsar(entrada)` says whether the agent that asked
+// still has the account marked. Whatever fails after this does not return the yes: better to ask for another than send twice.
 export async function autorizarEnvio({ banco, pessoa, conversa, texto, podeUsar }, agora = Date.now()) {
   const r = await resolver(banco, pessoa, { conversa, texto }, agora);
   if (r.motivo) throw negar(400, RECUSAS[r.motivo]);
   return banco.transacao(async (t) => {
-    // Um envio por vez por pessoa: sem a trava, dois pedidos juntos passariam os dois pelo teto.
+    // One send at a time per person: without the lock, two requests together would both pass the cap.
     await t("select pg_advisory_xact_lock(hashtextextended($1, 0))", [`whatsapp-pessoal:${pessoa}`]);
     if (await naUltimaHora(t, pessoa, agora) >= ENVIOS_POR_HORA) throw negar(429, RECUSAS.teto);
     const { rows } = await t(`select a.id, a.dados from aprovacoes a where a.estado = 'usado' and (a.dados->>'usado')::bigint between $5 and $6

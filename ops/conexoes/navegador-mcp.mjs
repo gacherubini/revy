@@ -1,18 +1,18 @@
-// Navegador do dono: Playwright MCP no modo extensão, ligado ao Chrome já logado dele.
-// Na VPS não há Chrome do dono: com BRAIN_NAVEGADOR=perfil o brain sobe o próprio Chromium, com perfil
-// persistente (os logins são feitos uma vez pelo noVNC) na tela virtual :99 do serviço xvfb.
-// No app de desktop (BRAIN_NAVEGADOR=local, que a config gera sozinha) o Chromium é o do app, na tela da pessoa, pelo
-// porteiro de navegador-local.mjs: o mesmo que o Claude Code usa.
-// No container (BRAIN_NAVEGADOR=servico, ops/docker/entrada.mjs) é o Chromium do serviço navegador, por CDP: o mesmo do
-// Claude Code, para a pessoa fazer cada login uma vez só, na tela do painel.
-// O token que a extensão do Chrome mostra fixa a aprovação da conexão. O dono cola pelo painel
-// (fonte Navegador) e ele fica em estado/conexoes/navegador.json (0600, fora do git), chaveado
-// pelo perfil: cada dono tem o próprio Chrome e o próprio token. PLAYWRIGHT_MCP_EXTENSION_TOKEN
-// no .env é a reserva do primeiro dono, de antes do painel.
+// The owner's browser: Playwright MCP in extension mode, connected to their already logged-in Chrome.
+// On the VPS there is no owner's Chrome: with BRAIN_NAVEGADOR=perfil the brain starts its own Chromium, with a persistent
+// profile (logins are done once over noVNC) on the virtual screen :99 of the xvfb service.
+// In the desktop app (BRAIN_NAVEGADOR=local, which the config generates by itself) Chromium is the app's, on the person's screen, through
+// navegador-local.mjs's doorman: the same one Claude Code uses.
+// In the container (BRAIN_NAVEGADOR=servico, ops/docker/entrada.mjs) it is the navegador service's Chromium, over CDP: the same as
+// Claude Code's, so the person logs in only once, on the dashboard screen.
+// The token the Chrome extension shows pins the connection approval. The owner pastes it in the dashboard
+// (Navegador source) and it is kept in estado/conexoes/navegador.json (0600, outside git), keyed
+// by profile: each owner has their own Chrome and own token. PLAYWRIGHT_MCP_EXTENSION_TOKEN
+// in .env is the first owner's fallback, from before the dashboard.
 //
-// Rodado como script é o adaptador stdio que a config do gateway aponta: lê o token de
-// BRAIN_PESSOA e sobe o cli.js do pacote com ele no ambiente. Assim a config gerada não
-// carrega o segredo.
+// Run as a script it is the stdio adapter the gateway config points to: reads the token of
+// BRAIN_PESSOA and starts the package's cli.js with it in the environment. So the generated config does not
+// carry the secret.
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
@@ -28,16 +28,16 @@ export const TOKEN_NAVEGADOR = /^[A-Za-z0-9._~+/=-]{8,512}$/;
 export const VARIAVEL_NAVEGADOR = 'PLAYWRIGHT_MCP_EXTENSION_TOKEN';
 export const VARIAVEL_MODO = 'BRAIN_NAVEGADOR';
 export const VARIAVEL_PERFIL = 'BRAIN_NAVEGADOR_PERFIL';
-// Mesma tela do serviço xvfb (ops/operacao/servico.mjs).
+// The same screen as the xvfb service (ops/operacao/servico.mjs).
 export const TELA_NAVEGADOR = ':99';
 const modoPerfil = env => env[VARIAVEL_MODO]?.trim() === 'perfil';
 const modoServico = env => env[VARIAVEL_MODO]?.trim() === 'servico';
-// A porta de ops/operacao/navegador-vps.mjs; no container ninguém mais a disputa.
+// The port of ops/operacao/navegador-vps.mjs; in the container nobody else competes for it.
 const CDP_DO_SERVICO = 'http://127.0.0.1:9222';
 const modoLocal = env => env[VARIAVEL_MODO]?.trim() === 'local';
 const arquivo = raiz => arquivoConexao(raiz, 'navegador');
-// A extensão mostra a linha pronta para o .env (`PLAYWRIGHT_MCP_EXTENSION_TOKEN=...`); quem cola a linha
-// inteira manda o nome junto, e a extensão recusa ("Invalid token provided"). Fica só o token.
+// The extension shows the ready line for .env (`PLAYWRIGHT_MCP_EXTENSION_TOKEN=...`); whoever pastes the whole
+// line sends the name along, and the extension refuses ("Invalid token provided"). Only the token stays.
 export function limparTokenNavegador(texto) {
   if (typeof texto !== 'string') return '';
   return texto.trim().replace(/^export\s+/, '').replace(/^PLAYWRIGHT_MCP_EXTENSION_TOKEN\s*=\s*/, '').replace(/^(['"])(.*)\1$/, '$2').trim();
@@ -64,7 +64,7 @@ export function gravarTokenNavegador(raiz, pessoa, token) {
   gravarConexao(raiz, 'navegador', { tokens: { ...lerTokens(raiz), [pessoa]: token } });
 }
 
-// Devolve se havia token para apagar. Sem token de ninguém, o arquivo some.
+// Returns whether there was a token to delete. With nobody's token, the file disappears.
 export function apagarTokenNavegador(raiz, pessoa) {
   const { [perfil(pessoa)]: tinha, ...resto } = lerTokens(raiz);
   if (tinha === undefined) return false;
@@ -73,11 +73,11 @@ export function apagarTokenNavegador(raiz, pessoa) {
   return true;
 }
 
-// { dono: 'painel' | 'env' | 'perfil' } para cada dono com token. Dono sem token fica de fora: sem token a
-// extensão pede aprovação no Chrome a cada conexão, e pelo Telegram ninguém está lá para aprovar.
-// Modo perfil (BRAIN_NAVEGADOR=perfil): o navegador é do brain, sem token; vale para o primeiro dono.
-// App de desktop ('local'): o primeiro dono sem extensão ligada usa o Chromium do app, sem token. O perfil da VPS não vale lá
-// (não há a tela :99).
+// { owner: 'painel' | 'env' | 'perfil' } for each owner with a token. An owner without a token is left out: without a token the
+// extension asks for approval in Chrome on every connection, and over Telegram nobody is there to approve.
+// Profile mode (BRAIN_NAVEGADOR=perfil): the browser is the brain's, without token; applies to the first owner.
+// Desktop app ('local'): the first owner without a connected extension uses the app's Chromium, without token. The VPS profile does not apply there
+// (there is no :99 screen).
 export function navegadoresConfigurados(raiz, pessoas, env = process.env) {
   const donos = Object.keys(pessoas).sort().filter(p => pessoas[p]?.dono === true);
   const app = noApp(env);
@@ -92,10 +92,10 @@ export function navegadoresConfigurados(raiz, pessoas, env = process.env) {
   return saida;
 }
 
-// Pasta do perfil persistente do Chromium: guarda os logins, então nunca fica dentro do repositório.
+// Folder of Chromium's persistent profile: it keeps the logins, so it never sits inside the repository.
 export function perfilNavegador(raiz, env = process.env, casa = homedir()) {
   const pasta = env[VARIAVEL_PERFIL]?.trim() || pastaNavegador(lerCliente(raiz), casa);
-  // O filho roda em <raiz>/privado/<dono>/arquivos: um caminho relativo cairia dentro do repositório.
+  // The child runs in <root>/privado/<owner>/arquivos: a relative path would fall inside the repository.
   if (!isAbsolute(pasta)) throw new Error(`${VARIAVEL_PERFIL} precisa ser um caminho absoluto`);
   const r = relative(resolve(raiz), resolve(pasta));
   const fora = r === '..' || r.startsWith('..' + sep) || isAbsolute(r);
@@ -105,26 +105,26 @@ export function perfilNavegador(raiz, env = process.env, casa = homedir()) {
 
 const TRAVA = join(import.meta.dirname, 'navegador-trava.mjs');
 
-// Teto da pasta temporária: passando dele, o Playwright apaga os arquivos mais antigos.
+// Temporary folder cap: past it, Playwright deletes the oldest files.
 export const TETO_RASCUNHO_NAVEGADOR = 20 * 1024 * 1024;
 
-// `cdp` (modo local): o endereço do porteiro de navegador-local.mjs. `extras`: os argumentos que a config passou ao adaptador
-// (as origens bloqueadas), no fim da linha do Playwright. A trava do painel entra em todo modo, com ou sem elas.
+// `cdp` (local mode): the address of navegador-local.mjs's doorman. `extras`: the arguments the config passed to the adapter
+// (the blocked origins), at the end of the Playwright line. The dashboard lock goes in every mode, with or without them.
 export function iniciarNavegador({ raiz, pessoa, env = process.env, cli = join(raizDoMotor(), 'node_modules/@playwright/mcp/cli.js'), stdio = 'inherit', temporaria = tmpdir(), cdp = null, extras = [] }) {
   const local = modoLocal(env), servico = modoServico(env);
   if (local && !cdp) throw new Error('modo local sem o endereço do porteiro');
   const proprio = local || servico || modoPerfil(env);
-  // Nos modos perfil, local e serviço não há extensão para aprovar: nenhum token vai para o filho.
+  // In perfil, local and servico modes there is no extension to approve: no token goes to the child.
   const token = proprio ? null : lerTokenNavegador(raiz, pessoa) ?? env[VARIAVEL_NAVEGADOR]?.trim();
-  // O OpenClaw não manda "roots" ao MCP: o Playwright resolve arquivo com nome pelo cwd. Na pasta de arquivos
-  // de quem pediu, o print cai onde o painel mostra, e não na raiz do repositório (a pasta do brain).
-  // O plugin brain-tetos dá nome a todo print e PDF (arquivoDoNavegador, ops/agente/passos.mjs).
-  // O que sai sem nome é o snapshot de cada página (page-*.yml): vai para a pasta temporária, fora do
-  // repositório e com teto, senão lota a pasta da pessoa a cada uso.
-  // Caminho absoluto no resultado: o agente copia para o MEDIA: em vez de adivinhar a pasta.
+  // OpenClaw does not send "roots" to the MCP: Playwright resolves a named file by the cwd. In the files folder
+  // of whoever asked, the screenshot lands where the dashboard shows it, and not at the repository root (the brain folder).
+  // The brain-tetos plugin names every screenshot and PDF (arquivoDoNavegador, ops/agente/passos.mjs).
+  // What comes out unnamed is each page's snapshot (page-*.yml): it goes to the temporary folder, outside the
+  // repository and capped, otherwise it fills the person's folder with each use.
+  // Absolute path in the result: the agent copies it to MEDIA: instead of guessing the folder.
   const pasta = join(raiz, 'privado', perfil(pessoa), 'arquivos');
   const rascunho = join(temporaria, 'brain-navegador', pessoa);
-  // prints/ recebe o print de acompanhamento de cada ação com efeito (arquivoDoNavegador).
+  // prints/ receives the follow-up screenshot of each action with effect (arquivoDoNavegador).
   for (const p of [join(pasta, 'prints'), rascunho]) mkdirSync(p, { recursive: true });
   const real = realpathSync(pasta);
   const conexao = local ? argsDoCdp(cdp) : servico ? argsDoCdp(CDP_DO_SERVICO) : proprio ? ['--browser', 'chromium', '--user-data-dir', perfilNavegador(raiz, env)] : ['--extension'];
@@ -136,7 +136,7 @@ export function iniciarNavegador({ raiz, pessoa, env = process.env, cli = join(r
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   const raiz = raizDoWorkspace();
-  // Modo local: o porteiro fica neste processo (o servidor dele segura o processo vivo): sai junto com o Playwright.
+  // Local mode: the doorman stays in this process (its server keeps the process alive): it exits together with Playwright.
   const cdp = modoLocal(process.env) ? (await porteiroDoPerfil({ perfil: perfilNavegador(raiz, process.env) })).url : null;
   const filho = iniciarNavegador({ raiz, pessoa: process.env.BRAIN_PESSOA ?? '', cdp, extras: process.argv.slice(2) });
   filho.on('error', () => { console.error('Navegador indisponível'); process.exitCode = 1; if (cdp) process.exit(1); });

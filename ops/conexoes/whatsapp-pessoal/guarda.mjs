@@ -1,15 +1,15 @@
-// As conversas do WhatsApp pessoal no banco. Só se chega aos dados por `guardaDe(banco, pessoa)`: a pessoa entra uma vez,
-// fixada por quem abre (o serviço ou o MCP, nunca o modelo), e toda consulta filtra por ela e pelo número ligado agora.
+// Personal WhatsApp conversations in the database. The data is only reached through `guardaDe(banco, pessoa)`: the person goes in once,
+// pinned by whoever opens (the service or the MCP, never the model), and every query filters by them and by the number connected now.
 import { GUARDA_MS, pessoaValida } from "./comum.mjs";
 import { ehGrupo, ehLid, numeroDe, numeroLegivel } from "./mensagens.mjs";
 
 const LOTE = 500;
-// Busca sem acento e sem caixa, igual dos dois lados.
+// Search without accent or case, the same on both sides.
 const COM = "áàâãäéèêëíìîïóòôõöúùûüçñ", SEM = "aaaaaeeeeiiiiooooouuuucn";
 const raso = (sql) => `translate(lower(${sql}), '${COM}', '${SEM}')`;
 const molde = (t) => `%${String(t).replace(/[\\%_]/g, "\\$&")}%`;
 
-// `nome` é o da agenda (ou o assunto do grupo); o apelido é o que a outra pessoa escreveu no perfil dela e vem com ~.
+// `nome` is the contact list one (or the group subject); the nickname is what the other person wrote in their profile and comes with ~.
 export function nomeDe({ id, nome, apelido }) {
   if (nome) return nome;
   if (apelido) return `~${apelido}`;
@@ -23,17 +23,17 @@ export function guardaDe(banco, pessoa, { agora = Date.now } = {}) {
   const corte = () => new Date(agora() - GUARDA_MS);
   const conta = async () => (await q("select conta from whatsapp_pessoal_contas where pessoa = $1", [pessoa])).rows[0]?.conta ?? null;
 
-  // --- escrita: só o serviço chama, com o número da sessão aberta ---
+  // --- writing: only the service calls, with the number of the open session ---
   const lids = new Map();
 
-  // Conversa guardada pelo lid (id sem número) passa para o número quando ele aparece.
+  // A conversation stored by lid (id without number) moves to the number when it appears.
   async function juntar(num, id, lid) {
     if (!lid || ehLid(id) || ehGrupo(id) || lids.get(`${num} ${lid}`) === id) return;
     await banco.transacao(async (t) => {
       await t(`insert into whatsapp_pessoal_contatos as c (pessoa, conta, id, lid, nome, apelido)
         select $1, $2, $3, $4, v.nome, v.apelido from (select 1) u left join whatsapp_pessoal_contatos v on v.pessoa = $1 and v.conta = $2 and v.id = $4
         on conflict (pessoa, conta, id) do update set lid = excluded.lid, nome = coalesce(c.nome, excluded.nome), apelido = coalesce(c.apelido, excluded.apelido)`, [pessoa, num, id, lid]);
-      // O mesmo lid em dois números (a pessoa trocou de número): vale o último.
+      // The same lid on two numbers (the person changed number): the last one counts.
       await t("update whatsapp_pessoal_contatos set lid = null where pessoa = $1 and conta = $2 and lid = $4 and id <> $3", [pessoa, num, id, lid]);
       await t(`insert into whatsapp_pessoal_conversas as c (pessoa, conta, id, nome, temporaria)
         select pessoa, conta, $3, nome, temporaria from whatsapp_pessoal_conversas where pessoa = $1 and conta = $2 and id = $4
@@ -49,7 +49,7 @@ export function guardaDe(banco, pessoa, { agora = Date.now } = {}) {
     lids.set(`${num} ${lid}`, id);
   }
 
-  // O id em que o par está guardado: o número quando se sabe, senão o lid.
+  // The id the peer is stored under: the number when known, otherwise the lid.
   async function idDoPar(num, p) {
     if (!p) return null;
     if (p.lid) await juntar(num, p.id, p.lid);
@@ -73,7 +73,7 @@ export function guardaDe(banco, pessoa, { agora = Date.now } = {}) {
     }
   }
 
-  // `nome` só de grupo: o nome de uma pessoa mora no contato. `temporaria` undefined não mexe.
+  // `nome` only for groups: a person's name lives in the contact. `temporaria` undefined leaves it alone.
   async function guardarConversa(num, { par: p, nome = null, temporaria }) {
     const id = await idDoPar(num, p);
     if (!id) return;
@@ -81,7 +81,7 @@ export function guardaDe(banco, pessoa, { agora = Date.now } = {}) {
       on conflict (pessoa, conta, id) do update set nome = coalesce(excluded.nome, c.nome), temporaria = coalesce($5::integer, c.temporaria)`, [pessoa, num, id, ehGrupo(id) ? nome : null, temporaria ?? null]);
   }
 
-  // Guarda o que está dentro dos 90 dias e fora de conversa temporária. Devolve quantas entraram.
+  // Stores what is within 90 days and outside disappearing conversations. Returns how many went in.
   async function guardarMensagens(num, lista) {
     const limite = corte().getTime(), teto = agora();
     const prontas = [], conversas = new Set(), apelidos = new Map();
@@ -99,7 +99,7 @@ export function guardaDe(banco, pessoa, { agora = Date.now } = {}) {
     let entraram = 0;
     const vivas = prontas.filter((m) => !somem.has(m.conversa));
     for (let i = 0; i < vivas.length; i += LOTE) {
-      // Id repetido não regrava: quem reusa o id de uma mensagem não troca o texto dela.
+      // A repeated id does not rewrite: whoever reuses a message id does not change its text.
       entraram += (await q(`insert into whatsapp_pessoal_mensagens (pessoa, conta, conversa, id, de_mim, autor, apelido, quando, tipo, texto, midia)
         select $1, $2, x.conversa, x.id, x.de_mim, x.autor, x.apelido, x.quando, x.tipo, x.texto, x.midia
         from jsonb_to_recordset($3::jsonb) as x(conversa text, id text, de_mim boolean, autor text, apelido text, quando timestamptz, tipo text, texto text, midia jsonb)
@@ -109,8 +109,8 @@ export function guardaDe(banco, pessoa, { agora = Date.now } = {}) {
     return entraram;
   }
 
-  // Apagada ou editada do outro lado. Numa conversa de duas pessoas só mexe em mensagem de quem pediu; no grupo o
-  // administrador apaga a de qualquer um, e editar é só do autor.
+  // Deleted or edited on the other side. In a two-person conversation only touches a message of whoever asked; in a group the
+  // admin deletes anyone's, and editing is only the author's.
   async function mudarMensagem(num, m) {
     const conversa = await idDoPar(num, m.conversa), autor = await idDoPar(num, m.autor);
     const alvo = [pessoa, num, conversa, m.id];
@@ -118,11 +118,11 @@ export function guardaDe(banco, pessoa, { agora = Date.now } = {}) {
       if (ehGrupo(conversa)) return (await q("delete from whatsapp_pessoal_mensagens where pessoa = $1 and conta = $2 and conversa = $3 and id = $4", alvo)).rowCount;
       return (await q("delete from whatsapp_pessoal_mensagens where pessoa = $1 and conta = $2 and conversa = $3 and id = $4 and de_mim = $5", [...alvo, m.deMim])).rowCount;
     }
-    // Editada vira outra mensagem: a chave do áudio de antes não vale mais.
+    // An edited one becomes another message: the previous audio key no longer applies.
     return (await q("update whatsapp_pessoal_mensagens set texto = $5, midia = null where pessoa = $1 and conta = $2 and conversa = $3 and id = $4 and de_mim = $6 and ($6 or $7::text is null or autor = $7)",
       [...alvo, m.texto, m.deMim, ehGrupo(conversa) ? autor ?? "" : null])).rowCount;
   }
-  // Apagadas "para mim" no celular: some daqui também.
+  // Deleted "for me" on the phone: vanishes here too.
   async function apagarMensagens(num, p, ids) {
     const conversa = await idDoPar(num, p);
     if (conversa) await q("delete from whatsapp_pessoal_mensagens where pessoa = $1 and conta = $2 and conversa = $3 and ($4::text[] is null or id = any($4))", [pessoa, num, conversa, ids ?? null]);
@@ -130,19 +130,19 @@ export function guardaDe(banco, pessoa, { agora = Date.now } = {}) {
 
   const ligar = (num) => q(`insert into whatsapp_pessoal_contas (pessoa, conta, ligada) values ($1, $2, $3)
     on conflict (pessoa) do update set conta = excluded.conta, ligada = excluded.ligada`, [pessoa, num, new Date(agora())]);
-  // Sem a linha da conta nada se lê nem se envia; as mensagens ficam até a pessoa apagar ou vencerem.
+  // Without the account row nothing is read or sent; the messages stay until the person deletes or they expire.
   const desligar = () => q("delete from whatsapp_pessoal_contas where pessoa = $1", [pessoa]);
   async function apagarTudo() {
     lids.clear();
     await banco.transacao(async (t) => {
       for (const tabela of ["mensagens", "conversas", "contatos"]) await t(`delete from whatsapp_pessoal_${tabela} where pessoa = $1`, [pessoa]);
-      // Os envios da última hora ficam só até o teto e o "sim" deles vencerem (limparVelhas).
+      // The last hour's sends stay only until the cap and their "yes" expire (limparVelhas).
       await t("delete from whatsapp_pessoal_envios where pessoa = $1 and quando < now() - interval '1 hour'", [pessoa]);
     });
   }
   const quantas = async () => (await q("select count(*)::int as n from whatsapp_pessoal_mensagens where pessoa = $1 and quando > $2", [pessoa, corte()])).rows[0].n;
 
-  // --- leitura: serviço e MCP ---
+  // --- reading: service and MCP ---
   const NOME = "coalesce(ct.nome, c.nome) as nome, ct.apelido";
   const DE_CONVERSA = `from whatsapp_pessoal_conversas c
     join whatsapp_pessoal_contas k on k.pessoa = c.pessoa and k.conta = c.conta
@@ -162,7 +162,7 @@ export function guardaDe(banco, pessoa, { agora = Date.now } = {}) {
     return rows.map(daLinha);
   }
 
-  // A conversa pedida pelo agente: o id que listar devolveu, ou o nome ou número exato. Nunca adivinha entre duas.
+  // The conversation the agent asked for: the id listar returned, or the exact name or number. Never guesses between two.
   async function achar(referencia) {
     const ref = String(referencia ?? "").trim();
     if (!ref) return { conversa: null, opcoes: [] };
@@ -180,7 +180,7 @@ export function guardaDe(banco, pessoa, { agora = Date.now } = {}) {
   const COLUNAS_M = "select m.id, m.conversa, m.de_mim, m.autor, m.quando, m.tipo, m.texto, a.nome, coalesce(a.apelido, m.apelido) as apelido";
   const daMensagem = (r) => ({ id: r.id, conversa: r.conversa, deMim: r.de_mim, autor: r.de_mim ? null : nomeDe({ id: r.autor ?? r.conversa, nome: r.nome, apelido: r.apelido }), quando: r.quando.getTime(), tipo: r.tipo, texto: r.texto });
 
-  // As mais novas do período, da mais antiga para a mais nova.
+  // The newest of the period, oldest to newest.
   async function ler(conversa, { de = null, ate = null, limite = 50 } = {}) {
     const { rows } = await q(`${COLUNAS_M} ${DE_MENSAGEM} where m.pessoa = $1 and m.quando > $2 and m.conversa = $3
       and ($4::timestamptz is null or m.quando >= $4) and ($5::timestamptz is null or m.quando < $5) order by m.quando desc, m.id desc limit $6`, [pessoa, corte(), conversa, de, ate, limite]);
@@ -199,13 +199,13 @@ export function guardaDe(banco, pessoa, { agora = Date.now } = {}) {
     return rows.map((r) => ({ ...daMensagem(r), conversaNome: nomeDe({ id: r.conversa, nome: r.conversa_nome, apelido: r.conversa_apelido }) }));
   }
 
-  // Uma mensagem pelo id, com a chave do áudio (`midia`), para o serviço transcrever. Não filtra o tipo: quem chama diz
-  // "não é áudio". Só aqui a chave sai do banco.
+  // One message by id, with the audio key (`midia`), for the service to transcribe. Does not filter the type: the caller says
+  // "not audio". Only here does the key leave the database.
   async function lerAudio(conversa, id) {
     const { rows } = await q(`${COLUNAS_M}, m.midia ${DE_MENSAGEM} where m.pessoa = $1 and m.quando > $2 and m.conversa = $3 and m.id = $4`, [pessoa, corte(), conversa, id]);
     return rows[0] ? { ...daMensagem(rows[0]), midia: rows[0].midia } : null;
   }
-  // Só áudio ainda sem texto: legenda, edição e transcrição anterior nunca são trocadas. true quando gravou.
+  // Only audio still without text: a caption, edit or earlier transcription are never replaced. true when it wrote.
   async function gravarTranscricao(conversa, id, texto) {
     return (await q(`update whatsapp_pessoal_mensagens m set texto = $5 from whatsapp_pessoal_contas k
       where k.pessoa = m.pessoa and k.conta = m.conta and m.pessoa = $1 and m.quando > $2 and m.conversa = $3 and m.id = $4 and m.tipo = 'áudio' and m.texto is null`,
@@ -215,8 +215,8 @@ export function guardaDe(banco, pessoa, { agora = Date.now } = {}) {
   return { pessoa, conta, ligar, desligar, apagarTudo, quantas, guardarContatos, guardarConversa, guardarMensagens, mudarMensagem, apagarMensagens, juntar, listar, achar, ler, buscar, lerAudio, gravarTranscricao };
 }
 
-// A limpeza do timer, para todo mundo e mesmo com o serviço parado: o que passou de 90 dias, a conversa que ficou vazia
-// e os contatos de quem desligou a conta e não tem mais mensagem.
+// The timer cleanup, for everyone and even with the service stopped: what passed 90 days, the conversation left empty
+// and the contacts of whoever disconnected the account and has no more messages.
 export async function limparVelhas(banco, agora = Date.now()) {
   const { rowCount } = await banco.consultar("delete from whatsapp_pessoal_mensagens where quando <= $1", [new Date(agora - GUARDA_MS)]);
   await banco.consultar(`delete from whatsapp_pessoal_conversas c where not exists (select 1 from whatsapp_pessoal_mensagens m where m.pessoa = c.pessoa and m.conta = c.conta and m.conversa = c.id)

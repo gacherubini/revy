@@ -1,5 +1,5 @@
-// Composio: contas ligadas (painel), descoberta de tools de leitura/escrita de um app e logos oficiais.
-// Fundido de composio-contas, composio-descoberta e composio-marcas. O servidor MCP fica em composio-mcp.mjs.
+// Composio: connected accounts (dashboard), discovery of an app's read/write tools and official logos.
+// Merged from composio-contas, composio-descoberta and composio-marcas. The MCP server is in composio-mcp.mjs.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
@@ -10,8 +10,8 @@ import { arquivoConexao } from "../comum/caminhos.mjs";
 import { lerCatalogo, salvarCatalogo } from './composio-catalogo.mjs';
 import { moduloLigado } from "../comum/cliente.mjs";
 
-// ---- contas ----
-// Contas ligadas na Composio, só para o painel mostrar. Não há listagem global: pergunta-se por um catálogo de apps.
+// ---- accounts ----
+// Accounts connected in Composio, only for the dashboard to show. There is no global listing: one asks by an app catalog.
 
 const NOMES = {
   gmail: 'Gmail', googledrive: 'Google Drive', googlesheets: 'Google Sheets', googlecalendar: 'Google Calendar',
@@ -28,8 +28,8 @@ const NOMES = {
 export const CATALOGO = Object.keys(NOMES);
 export const nomeToolkit = slug => NOMES[slug] ?? slug;
 
-// Apps ligados pelo catálogo da tela Conexões que não estão em NOMES: ficam em disco e entram em CATALOGO,
-// para a listagem das contas perguntar por eles também (senão a conta ligada nunca aparecia na lista).
+// Apps connected through the Connections screen catalog that are not in NOMES: kept on disk and added to CATALOGO,
+// so the account listing asks for them too (otherwise the connected account never showed in the list).
 const arquivoExtras = raiz => arquivoConexao(raiz, 'composio-extras');
 const somarApp = (slug, nome) => {
   if (typeof slug !== 'string' || !/^[a-z][a-z0-9_]{0,40}$/.test(slug) || typeof nome !== 'string' || !nome.trim()) return;
@@ -55,7 +55,7 @@ const resultados = r => {
   return (typeof texto === 'string' ? JSON.parse(texto) : texto)?.data?.results;
 };
 
-// Desconecta um app na Composio: lista as contas ativas dele e remove cada uma. Só mexe neste toolkit; recusa da Composio vira erro.
+// Disconnects an app in Composio: lists its active accounts and removes each one. Only touches this toolkit; a Composio refusal becomes an error.
 export async function removerToolkit(chamar, toolkit) {
   if (!CATALOGO.includes(toolkit)) throw new Error('App desconhecido');
   const l = await chamar('COMPOSIO_MANAGE_CONNECTIONS', { toolkits: [{ name: toolkit, action: 'list' }] });
@@ -81,7 +81,7 @@ export async function contasAtivas(chamar) {
   });
 }
 
-// Remove UMA conta de um app na Composio, pelo id dela. As outras contas do mesmo app ficam. Recusa da Composio vira erro.
+// Removes ONE account of an app in Composio, by its id. The other accounts of the same app stay. A Composio refusal becomes an error.
 export async function removerConta(chamar, toolkit, accountId) {
   if (!CATALOGO.includes(toolkit)) throw new Error('App desconhecido');
   if (typeof accountId !== 'string' || !ID_CONTA.test(accountId)) throw new Error('Conta inválida');
@@ -90,7 +90,7 @@ export async function removerConta(chamar, toolkit, accountId) {
   return accountId;
 }
 
-// Troca o apelido (alias) de uma conta na Composio.
+// Changes the nickname (alias) of an account in Composio.
 export async function renomearConta(chamar, toolkit, accountId, alias) {
   if (!CATALOGO.includes(toolkit)) throw new Error('App desconhecido');
   if (typeof accountId !== 'string' || !ID_CONTA.test(accountId)) throw new Error('Conta inválida');
@@ -99,11 +99,11 @@ export async function renomearConta(chamar, toolkit, accountId, alias) {
   return alias;
 }
 
-// Uma entrada por conta ativa de todos os apps do catálogo, com id e apelido (ver listarAtivas). Só a peça "pessoas" usa.
+// One entry per active account of all catalog apps, with id and nickname (see listarAtivas). Only the "pessoas" piece uses it.
 export const contasPorConta = chamar => listarAtivas(chamar, CATALOGO);
 
-// Quem é a conta: cada app da Composio põe a identidade num campo (Gmail email, Outlook mail, GitHub login).
-// Sem nenhum, fica vazio: o painel não inventa dono para a conta.
+// Who the account is: each Composio app puts the identity in one field (Gmail email, Outlook mail, GitHub login).
+// Without any, it stays empty: the dashboard does not invent an owner for the account.
 function quemE(conta) {
   const u = conta?.user_info ?? {};
   const texto = v => typeof v === 'string' && v.trim() ? v.trim().slice(0, 80) : '';
@@ -121,12 +121,12 @@ export async function listarContas({ raiz, env = process.env, buscar }) {
   carregarExtras(raiz);
   const chamar = chamarComposio({ raiz, env, buscar });
   if (!chamar) return [];
-  // Ligado: uma entrada por conta, com dona e apelido; a migração das contas antigas para "empresa" fecha aqui.
+  // Connected: one entry per account, with owner and nickname; the migration of old accounts to "empresa" closes here.
   if (moduloLigado('pessoas', raiz)) return sincronizarContas({ raiz, ativas: await contasPorConta(chamar), completa: true });
   return contasAtivas(chamar);
 }
 
-// A última lista lida fica em disco: reiniciar o painel não pode apagar as contas até o próximo clique no botão.
+// The last list read stays on disk: restarting the dashboard must not erase the accounts until the next button click.
 const arquivoContas = raiz => arquivoConexao(raiz, 'composio-contas');
 export function lerContasSalvas(raiz) {
   carregarExtras(raiz);
@@ -141,10 +141,10 @@ export function salvarContas(raiz, lista) {
   return lista;
 }
 
-// ---- descoberta ----
-// Descobre as tools de leitura e de escrita de um app (toolkit) na Composio. Não há listagem completa: a busca
-// COMPOSIO_SEARCH_TOOLS devolve as tools mais próximas de cada pedido, então perguntamos por vários verbos
-// e juntamos. A regra de leitura (ops/conexoes/integracoes.mjs) decide o que vale; readOnlyHint, quando vem, só restringe.
+// ---- discovery ----
+// Discovers the read and write tools of an app (toolkit) in Composio. There is no full listing: the search
+// COMPOSIO_SEARCH_TOOLS returns the tools closest to each request, so we ask with several verbs
+// and join them. The read rule (ops/conexoes/integracoes.mjs) decides what counts; readOnlyHint, when it comes, only restricts.
 
 const PEDIDOS = ['list', 'get', 'fetch', 'search', 'find', 'read', 'retrieve', 'query', 'describe', 'lookup', 'count', 'view details',
   'list all items', 'get by id', 'list notes', 'list contacts', 'list events', 'list files', 'list users', 'get profile', 'get metadata', 'list history', 'list comments', 'get insights'];
@@ -171,13 +171,13 @@ async function descobrir({ chamar, toolkit, pedidos, vale, leitura }) {
       achadas.set(slug, { slug, descricao: String(t.description ?? '').split('\n')[0].slice(0, 200), ...(leitura ? {} : { escrita: true }) });
     }
   }
-  // `buscou`: ao menos um lote respondeu (sem isso, "não achou nada" não quer dizer que o app não tem a tool).
+  // `buscou`: at least one batch answered (without that, "found nothing" does not mean the app lacks the tool).
   return Object.assign([...achadas.values()].sort((a, b) => a.slug.localeCompare(b.slug)), { buscou: respondeu });
 }
 
-// Ao conectar um app, guarda todas as tools dele (leituras e escritas). Entra o app sem entrada no catálogo, o que
-// não está em `_escritas` (catálogo de antes das escritas, só com leituras) e o listado em `forcar`.
-// Falha num app não impede os outros; devolve os apps atualizados.
+// On connecting an app, keeps all its tools (reads and writes). The app without a catalog entry goes in, the one
+// not in `_escritas` (catalog from before writes, reads only) and the one listed in `forcar`.
+// Failure in one app does not stop the others; returns the updated apps.
 export async function garantirCatalogo({ raiz, chamar, toolkits, forcar = [] }) {
   const feitos = [];
   for (const nome of toolkits) {
@@ -188,8 +188,8 @@ export async function garantirCatalogo({ raiz, chamar, toolkits, forcar = [] }) 
       const guardadas = (antes[nome] ?? []).filter(t => !t.escrita);
       const achadas = await descobrirLeituras({ chamar, toolkit: nome });
       const leituras = achadas.length ? achadas : guardadas, escritas = await descobrirEscritas({ chamar, toolkit: nome });
-      // Só marca o app como "escritas descobertas" se a busca funcionou (ao menos um lote respondeu). Redescoberta forçada
-      // parcial ou falha nunca encolhe a lista que já existia: une com as escritas guardadas.
+      // Only marks the app as "writes discovered" if the search worked (at least one batch answered). A forced partial or
+      // failed rediscovery never shrinks the list that already existed: merges with the stored writes.
       const buscou = escritas.buscou !== false;
       const antigas = forcar.includes(nome) ? (antes[nome] ?? []).filter(t => t.escrita) : [];
       const todas = [...new Map([...leituras, ...antigas, ...escritas].map(t => [t.slug, t])).values()].sort((a, b) => a.slug.localeCompare(b.slug));
@@ -202,18 +202,18 @@ export async function garantirCatalogo({ raiz, chamar, toolkits, forcar = [] }) 
   return feitos;
 }
 
-// Catálogo local: vive em composio-catalogo.mjs (sem ciclo com o adaptador); reexportado aqui para quem já importa daqui.
+// Local catalog: lives in composio-catalogo.mjs (no cycle with the adapter); re-exported here for those already importing from here.
 export { lerCatalogo, salvarCatalogo };
 
-// ---- marcas ----
-// Logos oficiais das contas da Composio: baixadas só a pedido do botão e guardadas em estado/ do workspace
-// (dado baixado não mora no código do motor).
+// ---- brands ----
+// Official logos of Composio accounts: downloaded only on the button's request and kept in the workspace estado/
+// (downloaded data does not live in engine code).
 
 const SLUG = /^[a-z0-9_]+$/, MAX = 200_000;
 export const pastaMarcas = raiz => join(raiz, 'estado', 'marcas', 'composio');
 export const temMarca = (raiz, slug) => SLUG.test(slug) && existsSync(join(pastaMarcas(raiz), slug + '.svg'));
 
-// Caminho público da marca de um app (/marcas/composio/<slug>.svg), ou undefined quando o SVG não foi baixado.
+// Public path of an app brand (/marcas/composio/<slug>.svg), or undefined when the SVG was not downloaded.
 export const caminhoDaMarca = (raiz, slug) => temMarca(raiz, slug) ? `/marcas/composio/${slug}.svg` : undefined;
 
 export async function baixarMarcas({ raiz, slugs, buscar = fetch }) {

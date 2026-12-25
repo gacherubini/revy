@@ -1,4 +1,4 @@
-// Chave por fonte da coleta de fatos e leitor do Gmail. Drive ganha leitor quando houver.
+// Per-source key of fact collection and the Gmail reader. Drive gets a reader when there is one.
 import { join } from 'node:path';
 import { gravarAtomico, lerJson } from '../comum/util.mjs';
 import { criarLeituras } from './composio-mcp.mjs';
@@ -34,7 +34,7 @@ const semTags = s => (PARECE_HTML.test(s)
   ? s.replace(/<(style|script)[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&')
   : s).replace(/\s+/g, ' ').trim();
 
-// Resposta grande vem sem `data`, só com `data_preview`. Sem nenhum dos dois não há como saber se a caixa está vazia: lança.
+// A large response comes without `data`, only with `data_preview`. Without either there is no way to know if the mailbox is empty: throws.
 export function lerResposta(r, quem = 'o Gmail') {
   if (r?.isError) throw new Error('Composio recusou a leitura');
   const t = r?.structuredContent ?? r?.content?.find(c => c.type === 'text')?.text;
@@ -55,10 +55,10 @@ export const paraItem = m => ({
   de: m.sender ?? '',
 });
 
-// Uma mensagem por chamada: com mais de uma a Composio devolve só o preview, com o texto cortado.
-// A coleta grava na memória compartilhada: `conta` é a conta escolhida para a fonte, de dona empresa, nunca pessoal.
+// One message per call: with more than one Composio returns only the preview, with the text cut.
+// Collection writes to shared memory: `conta` is the account chosen for the source, owned by empresa, never personal.
 export function adaptadorGmail({ chamar, conta }) {
-  // Sem conta a Composio usaria a conta padrão, que pode ser pessoal.
+  // Without an account Composio would use the default account, which may be personal.
   if (typeof conta !== 'string' || !conta) throw new Error('adaptadorGmail: conta da empresa obrigatória.');
   const { executar } = criarLeituras({ tools: ['GMAIL_FETCH_EMAILS'], chamar, conta });
   return {
@@ -72,7 +72,7 @@ export function adaptadorGmail({ chamar, conta }) {
         const { d, previa } = lerResposta(await executar('GMAIL_FETCH_EMAILS', args));
         const achadas = Array.isArray(d.messages) ? d.messages : [];
         if (achadas.length) itens.push(paraItem(achadas[0]));
-        // Resposta só com prévia, sem token ou sem mensagem, não prova que a caixa acabou: quem chama não avança.
+        // A preview-only response, without token or message, does not prove the mailbox ended: the caller does not advance.
         if (previa && (!achadas.length || !d.nextPageToken)) { incompleta = true; break; }
         const prox = achadas.length ? d.nextPageToken || null : null;
         if (previa && prox === token) { incompleta = true; break; }
@@ -84,10 +84,10 @@ export function adaptadorGmail({ chamar, conta }) {
   };
 }
 
-// Sem conta da empresa não há leitor: a fonte é pulada em vez de ler uma conta pessoal.
+// Without a company account there is no reader: the source is skipped instead of reading a personal account.
 export const adaptadorDe = (id, { chamar, conta }) => id === 'email' && conta ? adaptadorGmail({ chamar, conta }) : null;
 
-// Nunca escolhe a conta: lê só a que está em `conta`, e só se ela ainda é da empresa e do app da fonte.
+// Never chooses the account: reads only the one in `conta`, and only if it is still the company's and of the source app.
 export function contaDaColeta(id, chave, contas) {
   const fonte = FONTES[id];
   const conta = chave?.conta;
@@ -95,5 +95,5 @@ export function contaDaColeta(id, chave, contas) {
   return Array.isArray(contas) && contas.some(c => c.id === conta && c.toolkit === fonte.toolkit && c.dona === EMPRESA) ? conta : null;
 }
 
-// "Disponível" = há conta escolhida e válida para a fonte E já existe leitor para ela. Hoje só o email passa.
+// "Available" = there is a chosen and valid account for the source AND a reader for it already exists. Today only email passes.
 export const coletaDisponivel = (id, contas, chave) => !!adaptadorDe(id, { chamar: () => {}, conta: contaDaColeta(id, chave, contas) });

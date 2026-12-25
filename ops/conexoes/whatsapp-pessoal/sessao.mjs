@@ -1,20 +1,20 @@
-// A sessão de uma pessoa no WhatsApp: conecta, mostra o QR, guarda o que chega e volta quando a rede cai. O socket entra por
-// `abrirSocket` (o de verdade está em baileys.mjs; os testes usam um falso).
+// A person's WhatsApp session: connects, shows the QR, stores what arrives and comes back when the network drops. The socket comes in through
+// `abrirSocket` (the real one is in baileys.mjs; tests use a fake).
 //
-// Estados: conectando, qr, ligada, esperando (caiu, volta sozinha) e os que param até a pessoa agir:
-//   qr-venceu    ninguém leu o QR
-//   deslogada    desligaram o aparelho no celular
-//   recusada     o WhatsApp recusou o número (bloqueio)
-//   substituida  a mesma sessão foi aberta em outro lugar
+// States: conectando, qr, ligada, esperando (dropped, comes back by itself) and those that stop until the person acts:
+//   qr-venceu    nobody read the QR
+//   deslogada    the device was disconnected on the phone
+//   recusada     WhatsApp refused the number (block)
+//   substituida  the same session was opened elsewhere
 import { conteudoDe, ehGrupo, ehLid, idLimpo, limparNome, mensagemDe, mudancaDe, numeroDe, par, temporariaDe } from "./mensagens.mjs";
 
-// Depois de cada queda seguida, quanto esperar. A última vale daí em diante.
+// After each consecutive drop, how long to wait. The last one applies from then on.
 export const ESPERAS_MS = [2_000, 5_000, 15_000, 30_000, 60_000, 2 * 60_000, 5 * 60_000, 10 * 60_000];
-// Ligada por este tempo, a próxima queda recomeça da menor espera.
+// Connected for this long, the next drop restarts from the shortest wait.
 const FIRME_MS = 60_000;
 const RECOMECE = 515;
 const PARA = { 401: "deslogada", 419: "deslogada", 411: "deslogada", 403: "recusada", 440: "substituida" };
-// Banco fora do ar: o que chegou espera na fila, até este tanto.
+// Database down: what arrived waits in the queue, up to this much.
 const FILA_MAXIMA = 2_000, ESPERA_DO_BANCO_MS = 5_000, TENTATIVAS_DO_BANCO = 60;
 
 export function criarSessao({ pessoa, guarda, abrirSocket, apagarSessao, aoMudar = () => {}, aoFalhar = () => {}, aoAck = () => {}, agendar = (f, ms) => { const t = setTimeout(f, ms); t.unref?.(); return () => clearTimeout(t); }, agora = Date.now, sorte = Math.random }) {
@@ -23,7 +23,7 @@ export function criarSessao({ pessoa, guarda, abrirSocket, apagarSessao, aoMudar
 
   const mudar = async (novo, extra = {}) => { estado = novo; qr = extra.qr ?? null; await aoMudar({ pessoa, estado, numero }); };
 
-  // Uma escrita por vez, na ordem em que chegou: apagar depois de guardar, nunca antes. Falha nunca leva o conteúdo.
+  // One write at a time, in arrival order: delete after storing, never before. A failure never carries the content.
   function enfileirar(fazer) {
     if (naFila >= FILA_MAXIMA) { aoFalhar("fila"); return; }
     naFila++;
@@ -37,7 +37,7 @@ export function criarSessao({ pessoa, guarda, abrirSocket, apagarSessao, aoMudar
     }).finally(() => { naFila--; });
   }
 
-  // O WhatsApp manda o número e o lid em campos de nome diferente; o par quer o que falta no id.
+  // WhatsApp sends the number and lid in differently named fields; the pair wants the one missing from the id.
   const doPar = (c) => par(c.id, ehLid(idLimpo(c.id)) ? c.phoneNumber ?? c.pnJid : c.lid ?? c.lidJid);
   const contatoDe = (c, { agenda = true } = {}) => ({ par: doPar(c), nome: agenda ? limparNome(c.name) : null, apelido: limparNome(c.notify ?? c.verifiedName) });
   const conversaDe = (c) => ({ par: doPar(c), nome: limparNome(c.name ?? c.subject), temporaria: temporariaDe(c) ?? (c.ephemeralDuration !== undefined ? Number(c.ephemeralDuration) || 0 : undefined) });
@@ -51,15 +51,15 @@ export function criarSessao({ pessoa, guarda, abrirSocket, apagarSessao, aoMudar
     quando("messaging-history.set", async (num, { chats = [], contacts = [], messages = [], lidPnMappings = [] }) => {
       for (const m of lidPnMappings) { const p = par(m.lid, m.pn); if (p?.lid) await guarda.juntar(num, p.id, p.lid); }
       await conversas(num, chats);
-      // O nome que vem no histórico pode ser o que a outra pessoa escolheu: só `name` da conversa é o da agenda.
+      // The name in history may be what the other person chose: only the conversation `name` is the contact list's.
       await guarda.guardarContatos(num, [...contacts.map((c) => contatoDe(c, { agenda: false })), ...chats.map((c) => contatoDe({ id: c.id, pnJid: c.pnJid, lidJid: c.lidJid, name: c.name }))]);
       await guarda.guardarMensagens(num, mensagens(messages), { aoVivo: false });
     });
     quando("messages.upsert", (num, { messages = [] }) => guarda.guardarMensagens(num, mensagens(messages), { aoVivo: true }));
-    // O recibo (entregue, lida) das minhas: não toca na guarda nem espera a fila de escrita. Não leva texto, só id e estado.
+    // The receipt (delivered, read) of my own: does not touch storage nor wait for the write queue. No text, only id and state.
     ev.on("messages.update", (lista) => {
       if (minha !== vez || !Array.isArray(lista)) return;
-      for (const u of lista) if (u?.key?.fromMe === true && u.key.id && typeof u.update?.status === "number") { try { aoAck({ id: String(u.key.id).slice(0, 128), status: u.update.status }); } catch { /* o aviso não derruba a sessão */ } }
+      for (const u of lista) if (u?.key?.fromMe === true && u.key.id && typeof u.update?.status === "number") { try { aoAck({ id: String(u.key.id).slice(0, 128), status: u.update.status }); } catch { /* the notice does not drop the session */ } }
     });
     quando("messages.update", async (num, lista) => { for (const u of lista) { const m = mudancaDe(u); if (m) await guarda.mudarMensagem(num, m); } });
     quando("messages.delete", async (num, d) => {
@@ -80,7 +80,7 @@ export function criarSessao({ pessoa, guarda, abrirSocket, apagarSessao, aoMudar
     try { s = await abrirSocket({ pessoa }); } catch { if (minha === vez) await esperar(); return; }
     if (minha !== vez) { s.end?.(); return; }
     socket = s;
-    // Sessão que já existia sabe o número antes de conectar: nada do que chega logo na volta se perde.
+    // A session that already existed knows the number before connecting: nothing arriving right on return is lost.
     if (!pareando) numero ??= numeroDe(idLimpo(s.user?.id));
     ouvir(s.ev, minha);
     s.ev.on("connection.update", (u) => { if (minha === vez) conexao(u).catch(() => aoFalhar("conexao")); });
@@ -88,7 +88,7 @@ export function criarSessao({ pessoa, guarda, abrirSocket, apagarSessao, aoMudar
 
   async function conexao({ connection, qr: novoQr, lastDisconnect }) {
     if (novoQr && pareando) await mudar("qr", { qr: novoQr });
-    // Pediu QR numa sessão que já existia: as credenciais não valem mais.
+    // Asked for a QR on an already existing session: the credentials are no longer valid.
     else if (novoQr) return parar("deslogada", { apagar: true });
     if (connection === "open") {
       numero = numeroDe(idLimpo(socket.user?.id));
@@ -116,7 +116,7 @@ export function criarSessao({ pessoa, guarda, abrirSocket, apagarSessao, aoMudar
     cancelarEspera = agendar(() => { if (minha === vez) abrir().catch(() => aoFalhar("conexao")); }, Math.round(ms * (1 + sorte() * 0.2)));
   }
 
-  // Fim da linha: nada tenta de novo sozinho.
+  // End of the line: nothing tries again on its own.
   async function parar(novo, { apagar }) {
     vez++;
     cancelarEspera?.();
@@ -124,7 +124,7 @@ export function criarSessao({ pessoa, guarda, abrirSocket, apagarSessao, aoMudar
     pareando = false;
     const s = socket;
     socket = null;
-    try { s?.end?.(); } catch { /* já caiu */ }
+    try { s?.end?.(); } catch { /* already down */ }
     if (apagar) { await guarda.desligar().catch(() => aoFalhar("banco")); await apagarSessao(); }
     await mudar(novo);
   }
@@ -133,35 +133,35 @@ export function criarSessao({ pessoa, guarda, abrirSocket, apagarSessao, aoMudar
     pessoa,
     estado: () => ({ estado, qr, numero }),
     ligar: () => { tentativa = 0; return abrir(); },
-    // Conexão nova, pela tela: o QR só existe daqui até alguém ler ou vencer.
-    parear: async () => { vez++; cancelarEspera?.(); try { socket?.end?.(); } catch { /* já caiu */ } socket = null; numero = null; await apagarSessao(); pareando = true; tentativa = 0; return abrir(); },
-    // Desliga o aparelho no WhatsApp (some da lista no celular) e apaga a sessão, mesmo se o aviso ao WhatsApp falhar.
+    // New connection, from the screen: the QR only exists from here until someone reads it or it expires.
+    parear: async () => { vez++; cancelarEspera?.(); try { socket?.end?.(); } catch { /* already down */ } socket = null; numero = null; await apagarSessao(); pareando = true; tentativa = 0; return abrir(); },
+    // Disconnects the device on WhatsApp (vanishes from the list on the phone) and deletes the session, even if telling WhatsApp fails.
     async desconectar() {
       const s = socket;
       vez++;
       socket = null;
       let avisou = false;
-      try { if (s && estado === "ligada") { await s.logout(); avisou = true; } } catch { /* sem rede: a sessão é apagada aqui de todo jeito */ }
+      try { if (s && estado === "ligada") { await s.logout(); avisou = true; } } catch { /* no network: the session is deleted here anyway */ }
       await parar("parada", { apagar: true });
-      try { s?.end?.(); } catch { /* já caiu */ }
+      try { s?.end?.(); } catch { /* already down */ }
       return { avisou };
     },
-    fechar: () => { vez++; cancelarEspera?.(); try { socket?.end?.(); } catch { /* já caiu */ } socket = null; },
+    fechar: () => { vez++; cancelarEspera?.(); try { socket?.end?.(); } catch { /* already down */ } socket = null; },
     async enviar({ conversa, texto, temporaria, imagem }) {
       if (estado !== "ligada" || !socket) throw Object.assign(new Error("O WhatsApp está sem conexão agora. Não mandei."), { status: 503 });
       const conteudo = Buffer.isBuffer(imagem) ? { image: imagem, caption: texto } : { text: texto, linkPreview: null };
       const info = await socket.sendMessage(conversa, conteudo, temporaria > 0 ? { ephemeralExpiration: temporaria } : {});
-      // O eco do próprio envio chega por messages.upsert; guardar aqui também não duplica (mesmo id).
+      // The echo of our own send arrives through messages.upsert; storing here too does not duplicate (same id).
       const m = temporaria > 0 || !info || !conteudoDe(info.message) ? null : mensagemDe(info);
       if (m && numero) { const num = numero; enfileirar(() => guarda.guardarMensagens(num, [m], { aoVivo: true })); }
       return Buffer.isBuffer(imagem) ? { id: info?.key?.id ?? null, jid: info?.key?.remoteJid ?? conversa } : { id: info?.key?.id ?? null };
     },
-    // "digitando…" (ligado) ou nada (desligado) na conversa. Sem conexão não faz nada; erro de rede sobe (quem chama ignora).
+    // "typing…" (on) or nothing (off) in the conversation. Without connection does nothing; a network error rises (the caller ignores).
     async digitando(conversa, ligado = true) {
       if (estado !== "ligada" || !socket?.sendPresenceUpdate) return;
       await socket.sendPresenceUpdate(ligado ? "composing" : "paused", conversa);
     },
-    // O número tem conta? O jid certo, ou null. Só com a sessão ligada; erro de rede sobe (quem chama decide).
+    // Does the number have an account? The right jid, or null. Only with the session connected; a network error rises (the caller decides).
     async existe(numero) {
       if (estado !== "ligada" || !socket) throw Object.assign(new Error("Sem conexão agora."), { status: 503 });
       const [r] = (await socket.onWhatsApp(String(numero).replace(/\D/g, ""))) ?? [];

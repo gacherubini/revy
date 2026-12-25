@@ -1,9 +1,9 @@
-// WhatsApp pessoal: a conta da própria pessoa, que o agente dela lê e por onde responde. Não é o canal da Revy
-// (ops/canal/whatsapp.mjs) nem a prospecção (ops/conexoes/prospeccao.mjs): sessão, pasta, rotas e tabelas são outras.
-// Aqui ficam os nomes, os limites e os dois arquivos que o serviço escreve:
-//   <casa>/<pastaDados>/whatsapp-pessoal/<workspace>/   fora do workspace e do backup, 0700: a sessão de cada pessoa (quem
-//                                                       tem esses arquivos tem o WhatsApp dela) e servico.json (porta e token)
-//   estado/whatsapp-pessoal.json                        sem segredo: { <pessoa>: { final, desde, situacao } }
+// Personal WhatsApp: the person's own account, which their agent reads and replies through. It is neither the Revy channel
+// (ops/canal/whatsapp.mjs) nor prospecting (ops/conexoes/prospeccao.mjs): session, folder, routes and tables are different.
+// Here are the names, limits and the two files the service writes:
+//   <casa>/<pastaDados>/whatsapp-pessoal/<workspace>/   outside the workspace and backup, 0700: each person's session (whoever
+//                                                       has these files has their WhatsApp) and servico.json (port and token)
+//   estado/whatsapp-pessoal.json                        without secret: { <pessoa>: { final, desde, situacao } }
 import { createHash } from "node:crypto";
 import { chmodSync, existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -12,7 +12,7 @@ import { lerCliente, moduloLigado } from "../../comum/cliente.mjs";
 import { gravarAtomico, lerJson } from "../../comum/util.mjs";
 import { donoDe } from "../../pessoas/pessoa.mjs";
 
-// Como a conta se chama nas listas de contas dos agentes, e o módulo e o serviço dela.
+// What the account is called in the agents' account lists, and its module and service.
 export const CONTA = "whatsapp";
 export const MODULO = "whatsappPessoal";
 export const SERVICO = "whatsapp-pessoal";
@@ -21,25 +21,25 @@ export const DIAS_GUARDADOS = 90;
 export const GUARDA_MS = DIAS_GUARDADOS * 86_400_000;
 export const ENVIOS_POR_HORA = 20;
 export const MAX_TEXTO_ENVIO = 2000;
-// O que uma leitura devolve ao agente, no total.
+// What one read returns to the agent, in total.
 export const MAX_SAIDA = 12_000;
 
 const SLUG = /^[a-z][a-z0-9-]{0,39}$/;
 export const pessoaValida = (p) => typeof p === "string" && SLUG.test(p);
-// Por ora só o dono da instalação conecta o próprio WhatsApp. Com mais de um dono no registro, vale um só (o mesmo de
-// donoDe): uma marca na Revy ou num agente, que são de todos os donos, nunca abre o WhatsApp de outro.
+// For now only the installation owner connects their own WhatsApp. With more than one owner in the registry, only one counts (the same as
+// donoDe): a mark on Revy or an agent, which belong to all owners, never opens another's WhatsApp.
 export const donoDoWhatsapp = (pessoas, p) => pessoaValida(p) && pessoas?.[p]?.dono === true && donoDe(pessoas) === p;
 
-// As tools desta conta nos dois harness: whatsapp_<pessoa>__x no OpenClaw, whatsapp__x no pedido do Claude Code e
-// mcp__whatsapp__x no próprio Claude Code.
+// The tools of this account on both harnesses: whatsapp_<pessoa>__x in OpenClaw, whatsapp__x in the Claude Code request and
+// mcp__whatsapp__x in Claude Code itself.
 export const DO_WHATSAPP = /^(mcp__)?whatsapp(_[a-z0-9-]+)?__/i;
 export const ENVIO_WHATSAPP = /^(mcp__)?whatsapp(_[a-z0-9-]+)?__acao_enviar_mensagem$/i;
 
-// Um workspace por pasta: duas instalações na mesma máquina não dividem sessão.
+// One workspace per folder: two installations on the same machine do not share a session.
 export function pastaDoServico(raiz, { casa = homedir(), env = process.env } = {}) {
   if (env.WHATSAPP_PESSOAL_PASTA) return resolve(env.WHATSAPP_PESSOAL_PASTA);
   let real = resolve(raiz);
-  try { real = realpathSync(real); } catch { /* ainda não existe */ }
+  try { real = realpathSync(real); } catch { /* does not exist yet */ }
   if (process.platform === "win32") real = real.toLowerCase();
   return join(casa, ...lerCliente(raiz).pastaDados.split(/[\\/]/), "whatsapp-pessoal", createHash("sha256").update(real).digest("hex").slice(0, 12));
 }
@@ -51,11 +51,11 @@ export function pastaDaSessao(pasta, pessoa) {
 
 export function criarPastaPrivada(pasta) {
   mkdirSync(pasta, { recursive: true, mode: 0o700 });
-  try { chmodSync(pasta, 0o700); } catch { /* Windows: vale a permissão da pasta da pessoa */ }
+  try { chmodSync(pasta, 0o700); } catch { /* Windows: the permission of the person's folder counts */ }
   return pasta;
 }
 
-// Segredo nasce 0600 já no temporário: entre gravar e mudar a permissão ninguém lê.
+// A secret is born 0600 already in the temporary file: between writing and changing permission nobody reads.
 export function gravarPrivado(arquivo, conteudo) {
   criarPastaPrivada(dirname(arquivo));
   const temporario = `${arquivo}.tmp`;
@@ -68,7 +68,7 @@ export const temSessao = (pasta, pessoa) => existsSync(join(pastaDaSessao(pasta,
 export function apagarSessao(pasta, pessoa) { rmSync(pastaDaSessao(pasta, pessoa), { recursive: true, force: true }); }
 
 const arquivoSituacao = (raiz) => join(raiz, "estado", "whatsapp-pessoal.json");
-// "ligada": o agente pode usar (mesmo com a rede caída agora). As outras três: a pessoa precisa voltar à tela.
+// "ligada": the agent may use it (even with the network down now). The other three: the person needs to return to the screen.
 export const SITUACOES = Object.freeze(["ligada", "deslogada", "recusada", "substituida"]);
 
 export function lerSituacoes(raiz) {
@@ -86,8 +86,8 @@ export function gravarSituacao(raiz, pessoa, valor) {
 }
 
 export const conectado = (raiz, pessoa) => lerSituacoes(raiz)[pessoa]?.situacao === "ligada";
-// Quem tem a conta, para a config do gateway, o Claude Code e as telas. Deslogada também conta: a tool existe e diz ao
-// agente que a pessoa precisa reconectar.
+// Who has the account, for the gateway config, Claude Code and the screens. Logged out counts too: the tool exists and tells the
+// agent that the person needs to reconnect.
 export const pessoasComConta = (raiz) => (moduloLigado(MODULO, raiz) ? Object.keys(lerSituacoes(raiz)).sort() : []);
 export const rotuloDaConta = (raiz, pessoa) => { const s = lerSituacoes(raiz)[pessoa]; return s ? `WhatsApp, final ${s.final}` : "WhatsApp"; };
 
@@ -99,7 +99,7 @@ export function lerServico(pasta) {
 }
 
 const FORA = "O WhatsApp não respondeu. Tente de novo em um minuto.";
-// Chamada ao serviço, de quem roda na mesma máquina (painel e MCP). Erro do serviço vira Error com a frase dele e `status`.
+// Call to the service, from whoever runs on the same machine (dashboard and MCP). A service error becomes an Error with its sentence and `status`.
 export async function chamarServico(pasta, rota, dados, { buscar = fetch, prazoMs = 30_000 } = {}) {
   const s = lerServico(pasta);
   if (!s) throw Object.assign(new Error(FORA), { status: 503 });
