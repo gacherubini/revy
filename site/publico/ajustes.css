@@ -77,6 +77,7 @@
 
 /* Estado: ponto na cor e o nome ao lado. */
 .aj-estado{flex:none;display:inline-flex;align-items:center;gap:7px;font-style:normal;font-weight:650;font-size:.875rem;color:var(--text-muted)}
+a.aj-estado{text-decoration:none;min-height:40px}a.aj-estado:hover{text-decoration:underline}a.aj-estado:focus-visible{outline:2px solid var(--gelo);outline-offset:2px;border-radius:4px}
 .aj-estado i{width:9px;height:9px;border-radius:50%;background:var(--line-forte)}
 .aj-estado.ok{color:var(--ok)}.aj-estado.ok i{background:var(--ok)}
 .aj-estado.atencao{color:var(--warn)}.aj-estado.atencao i{background:var(--warn)}
