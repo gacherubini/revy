@@ -28,10 +28,10 @@ const BANCO = [
   { id: ID(7), titulo: 'Botão quadrado', agente: 'zq-obra-9', mensagens: [{ role: 'user', texto: 'Botão quadrado' }] },
 ];
 
-async function subir(t, { andamento = [] } = {}) {
+async function subir(t, { andamento = [], cliente = {} } = {}) {
   const raiz = await mkdtemp(join(tmpdir(), 'parar-layout-')); t.after(() => rm(raiz, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 }));
   await mkdir(join(raiz, 'config'), { recursive: true }); await mkdir(join(raiz, 'estado'), { recursive: true }); await writeFile(join(raiz, '.env'), '');
-  await writeFile(join(raiz, 'config', 'cliente.json'), JSON.stringify({ modulos: { desenvolvedor: true } }));
+  await writeFile(join(raiz, 'config', 'cliente.json'), JSON.stringify({ modulos: { desenvolvedor: true }, ...cliente }));
   await writeFile(join(raiz, 'config', 'agentes.json'), JSON.stringify({ agentes: AGENTES }));
   await writeFile(arquivoPessoas(raiz), JSON.stringify({ ana: { dono: true } }));
   definirSenha(raiz, 'ana', 'senha-da-ana-123');
@@ -56,8 +56,8 @@ async function subir(t, { andamento = [] } = {}) {
 }
 let navegador;
 test.after(async () => { await navegador?.close(); });
-async function abrir(t, caminho, { preparar, andamento } = {}) {
-  const srv = await subir(t, { andamento });
+async function abrir(t, caminho, { preparar, andamento, cliente } = {}) {
+  const srv = await subir(t, { andamento, cliente });
   const e = await fetch(srv.url + '/entrar', { method: 'POST', redirect: 'manual', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ usuario: 'ana', senha: 'senha-da-ana-123' }) });
   const [nome, valor] = e.headers.get('set-cookie').split(';')[0].split('=');
   navegador ??= await chromium.launch({ executablePath: CHROME, headless: true });
@@ -307,6 +307,43 @@ test('sent while the previous reply is closing: goes alone a moment later, witho
   assert.equal(await r.p.getByText('Sem resposta').count(), 0);
   assert.deepEqual(r.erros, []);
 });
+
+// 25 Dec 2026: on Claude Code, Stop during that wait did not cancel it, and the message still went out. Whatever the server says about
+// the stop, and also when Stop comes before the busy refusal: no resend, and the conversation stays stopped.
+for (const [name, reply, early] of [
+  ['during the wait', { cancelado: false }],
+  ['during the wait, previous reply closing', { cancelado: false, fechando: true }],
+  ['before the refusal, previous reply closing', { cancelado: false, fechando: true }, true],
+]) {
+  test(`Stop cancels the resend on Claude Code (${name})`, sem, async (t) => {
+    let sends = 0, refuse; const stopped = new Promise((ok) => { refuse = ok; });
+    const r = await abrir(t, '/conversa?agente=zq-ouvinte-7', { cliente: { claudeSemTerminal: true }, preparar: async (p) => {
+      p.setDefaultTimeout(8000);
+      await p.route('**/api/agente/andamento', (x) => x.fulfill({ json: { falhas: [], andamento: [] } }));
+      await p.route('**/api/claude-code/cancelar', (x) => x.fulfill({ json: reply }));
+      await p.route('**/api/claude-code/mensagem', async (x) => {
+        if (++sends > 1) return x.fulfill({ json: { mensagem: 'Combinado.', modelo: 'claude-code' } });
+        if (early) await stopped;
+        return x.fulfill({ status: 503, json: { erro: 'This chat is still answering. Wait or open another one.', codigo: 'chat-busy' } });
+      });
+    } });
+    await r.p.locator('#seletor').click(); await r.p.locator('#lista-modelos [data-modelo="claude-code"]').click(); await r.p.keyboard.press('Escape');
+    const refused = r.p.waitForResponse('**/api/claude-code/mensagem');
+    await r.p.locator('#pedido').fill('Links no comentário'); await r.p.keyboard.press('Enter');
+    if (!early) { await refused; await r.p.waitForTimeout(300); }
+    const answered = r.p.waitForResponse('**/api/claude-code/cancelar');
+    await r.p.locator('#cancelar').click(); await answered;
+    if (early) { await r.p.waitForTimeout(200); refuse(); await refused; }
+    await r.p.waitForTimeout(2500);
+    assert.equal(sends, 1, 'the message is not sent again');
+    assert.equal(await r.p.locator('.cv-msg.user', { hasText: 'Links no comentário' }).count(), 1);
+    assert.equal(await r.p.getByText('Parado a pedido').count(), 1);
+    assert.equal(await r.p.getByText('Sem resposta').count(), 0);
+    assert.equal(await r.p.getByText('Terminando: rodando testes').count(), 0);
+    assert.equal(await r.p.locator('#cancelar').isVisible(), false);
+    assert.deepEqual(r.erros, []);
+  });
+}
 
 test('busy conversation without server turn in progress: stays failure, with reason and Try again', sem, async (t) => {
   const r = await abrir(t, '/conversa?agente=zq-ouvinte-7', { preparar: (p) => p.route('**/api/agente/mensagem', (x) => x.fulfill({ status: 503, json: { erro: 'This chat is still answering. Wait or open another one.', codigo: 'chat-busy' } })) });

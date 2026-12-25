@@ -4045,8 +4045,16 @@ async function enviar(evento, daFila) {
       try { r = await envio(); break; } catch (e) {
         // Sent in the instant the previous reply was closing: nothing to join on the server, only a moment to wait.
         // A queue item has its own wait (below, in the catch).
-        if ((daFila && !doCartao) || !ehConversaOcupada(e) || tries >= CLOSING_TRIES || await turnRunning(id)) throw e;
-        await new Promise(r => setTimeout(r, CLOSING_WAIT_MS));
+        if ((daFila && !doCartao) || !ehConversaOcupada(e)) throw e;
+        turno.refused = true;
+        if (!turno.stopAsked) {
+          const giveUp = tries >= CLOSING_TRIES || await turnRunning(id);
+          if (!giveUp) await new Promise(r => setTimeout(r, CLOSING_WAIT_MS));
+          else if (!turno.stopAsked) throw e;
+        }
+        // Stop before or during the wait: this message never started, so it is not sent again, whatever the server says of the previous one.
+        if (turno.stopAsked) { turno.cancelado = true; throw new DOMException('', 'AbortError'); }
+        turno.refused = false;
       }
     }
     limparFechando();
@@ -4929,15 +4937,16 @@ function pararTurno({ seguir = false } = {}) {
       .then(() => { if (conversa === id) atualizarCard(true); });
     return;
   }
-  t.cancelado = true; controles();
+  t.cancelado = true; t.stopAsked = true; controles();
   const id = conversa;
   const enviado = pedir(rotaDeCancelar(t.claudeCode), { conversa }).catch(e => { erroDoChat(e.message); return null; });
   // The agent returns 499 and has nothing to wait: cuts now.
   if (!t.claudeCode) { t.abortar?.abort(); return; }
   // Claude Code answers on stop, after saving what was done (and says where): waits that response, with a
   // limit. If it already finished and is on lint, test and merge (`fechando`), nothing to stop: keeps waiting for the end.
+  // Not when this message was refused (`refused`): what is closing is the previous reply, and the stop of this one holds.
   enviado.then(r => {
-    if (r?.fechando) { t.cancelado = false; t.segurarFila = false; if (filas.motivoDaParada(id) === 'parar') filas.retomar(id); if (conversa === id) { controles(); avisar(NOTA_FECHANDO); pintarFila(); } return; }
+    if (r?.fechando && !t.refused) { t.cancelado = false; t.segurarFila = false; if (filas.motivoDaParada(id) === 'parar') filas.retomar(id); if (conversa === id) { controles(); avisar(NOTA_FECHANDO); pintarFila(); } return; }
     setTimeout(() => t.abortar?.abort(), 30_000);
   });
 }
