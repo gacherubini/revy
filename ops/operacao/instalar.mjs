@@ -1,19 +1,19 @@
 #!/usr/bin/env node
-// Instala o brain no computador de quem vai usar: confere os pré-requisitos, põe o OpenClaw no motor, cria o workspace,
-// sobe o banco, valida a config do gateway, registra os serviços e espera tudo responder. Quem roda costuma ser um
-// agente de código, sem terminal: nenhum passo fica esperando digitação, e cada parada tem código próprio (SAIDA).
-// Rodar de novo continua de onde parou e não apaga nem regenera nada.
+// Installs the brain on the computer of whoever will use it: checks prerequisites, puts OpenClaw in the engine, creates the workspace,
+// starts the database, validates the gateway config, registers the services and waits for everything to answer. Whoever runs is usually a
+// code agent, without a terminal: no step waits for typing, and each stop has its own code (SAIDA).
+// Running again continues from where it stopped and deletes or regenerates nothing.
 //
-// Uso:
-//   node ops/operacao/instalar.mjs [--workspace <pasta>] [--dono <nome>]
-//       workspace: o da última vez neste motor, senão ~/brain; dono: o da última vez, senão o nome do git
-//   node ops/operacao/instalar.mjs senha      pede a senha do painel, sem eco; só no terminal da pessoa
-//   node ops/operacao/instalar.mjs --atualizar      leva o motor à tag estavel, aplica e reinicia o gateway e o painel
-//   node ops/operacao/instalar.mjs --desinstalar    tira os serviços e ~/.openclaw-<perfil> e para o banco; os dados ficam
-//       --apagar-dados: apaga também o workspace, o volume do banco e o instalacao.json; pede confirmação no terminal
+// Usage:
+//   node ops/operacao/instalar.mjs [--workspace <folder>] [--dono <name>]
+//       workspace: the last one on this engine, otherwise ~/brain; owner: the last one, otherwise the git name
+//   node ops/operacao/instalar.mjs senha      asks for the dashboard password, without echo; only in the person's terminal
+//   node ops/operacao/instalar.mjs --atualizar      takes the engine to the stable tag, applies and restarts the gateway and dashboard
+//   node ops/operacao/instalar.mjs --desinstalar    removes the services and ~/.openclaw-<profile> and stops the database; data stays
+//       --apagar-dados: also deletes the workspace, the database volume and instalacao.json; asks confirmation in the terminal
 //
-// Saída: os códigos de SAIDA (--atualizar e --desinstalar só usam 0 e 1); no `senha` e no --desinstalar --apagar-dados,
-// 2 também é "sem terminal" e 130 é Ctrl-C (a mensagem diz qual).
+// Exit: the SAIDA codes (--atualizar and --desinstalar only use 0 and 1); in `senha` and in --desinstalar --apagar-dados,
+// 2 is also "no terminal" and 130 is Ctrl-C (the message says which).
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
@@ -46,21 +46,21 @@ export const FALTA_SENHA = "falta a senha: rode `node ops/operacao/instalar.mjs 
 const LINHAS_DO_ERRO = 20;
 const TETO_CONFIG_MS = 180_000;
 
-// `valor` dentro do prazo, ou false se ele falhar ou não chegar.
+// `valor` within the deadline, or false if it fails or does not arrive.
 async function noPrazo(valor, ms) {
   let relogio;
   const acabou = new Promise((ok) => { relogio = setTimeout(ok, ms, false); });
   try { return await Promise.race([valor.catch(() => false), acabou]); } finally { clearTimeout(relogio); }
 }
 
-// Gera a config do gateway no perfil desta instalação e a confere com o OpenClaw do motor. Devolve o resultado do processo.
+// Generates the gateway config in this installation's profile and checks it with the engine's OpenClaw. Returns the process result.
 export function validarConfigDoGateway(workspace, { motor = raizDoMotor(), executar = spawnSync, node = process.execPath, ambiente = process.env, bash = acharBash({ ambiente }) } = {}) {
   const script = join(motor, "ops", "agente", "gateway.sh").split(sep).join("/");
   const env = comNaFrenteDoPath(ambienteDaInstalacao(workspace, { motor, ambiente }), [dirname(node)]);
   return executar(bash, [script, "config", "validate"], { cwd: workspace, env, encoding: "utf8", timeout: TETO_CONFIG_MS, maxBuffer: MAX_SAIDA, windowsHide: true });
 }
 
-// De pé é o gateway dizer ready (a porta abre até 1 minuto antes), o painel responder e o banco atender, na mesma rodada.
+// Up means the gateway says ready (the port opens up to 1 minute before), the dashboard answers and the database serves, in the same run.
 export async function esperarSaude({ portaGateway, portaPainel, bancoOk, buscar = fetch, dormir = dormirDeVerdade, limiteMs = 240_000, passoMs = 3_000, tetoMs = 5_000 }) {
   const pedir = (porta, caminho) => buscar(`http://127.0.0.1:${porta}${caminho}`, { signal: AbortSignal.timeout(tetoMs) });
   const partes = {
@@ -77,14 +77,14 @@ export async function esperarSaude({ portaGateway, portaPainel, bancoOk, buscar 
   return deu ? { ok: true } : { ok: false, falta };
 }
 
-// Workspace do modelo, git, dono, estado da instalação, .env e primeiro commit. Devolve o dono e as portas.
+// Template workspace, git, owner, installation state, .env and first commit. Returns the owner and ports.
 async function prepararWorkspace(ws, { motor, modelo, git, terminal, perguntar, livre, dono, log }) {
   anotarPastaDeAntes(motor, ws);
   copiarModelo(ws, { modelo });
   garantirGit(ws, { git });
   log(`workspace: ${ws}`);
   const identidade = await identidadeDoGit(ws, { git, terminal, perguntar });
-  // Rodar de novo sem --dono fica no dono gravado. Ele é deste workspace: o exigirMesmoWorkspace já passou.
+  // Running again without --dono keeps the stored owner. It is this workspace's: exigirMesmoWorkspace already passed.
   const slug = registrarDono(ws, donoDaInstalacao({ dono: dono ?? lerInstalacao({ motor })?.dono, nomeGit: identidade.nome }));
   gravarInstalacao(motor, { workspace: ws, dono: slug });
   log(`dono: ${slug}`);
@@ -96,27 +96,27 @@ async function prepararWorkspace(ws, { motor, modelo, git, terminal, perguntar, 
   return { dono: slug, portas };
 }
 
-// O modelo já escolhido fica; sem escolha, grava o do provedor conectado. Devolve o primário, ou null sem nenhum.
+// The already chosen model stays; without a choice, stores that of the connected provider. Returns the primary, or null without any.
 function modeloInicial(ws) {
   if (existsSync(arquivoModelo(ws))) return lerModelo(ws).primary;
   const escolha = modeloDoConectado(lerVariaveis(ws));
   return escolha ? salvarModelo(ws, escolha).primary : null;
 }
 
-// O fim do que o gateway.sh disse, já mascarado; se não disse nada, o código.
+// The end of what gateway.sh said, already masked; if it said nothing, the code.
 function fimDaSaida(r, limpar) {
   const saida = [r.stdout, r.stderr].map((s) => String(s ?? "").trimEnd()).filter(Boolean).join("\n");
   if (!saida) return `gateway.sh config validate falhou sem dizer nada (${r.error?.code ?? r.status})`;
   return limpar(saida).split(/\r?\n/).slice(-LINHAS_DO_ERRO).join("\n");
 }
 
-// As opções que a pessoa passou, para repetir: nesta altura nada foi gravado, e sem elas a próxima rodada usaria o padrão.
+// The options the person passed, to repeat: at this point nothing was written, and without them the next run would use the default.
 function mesmasOpcoes({ ws, workspace, dono }) {
   const opcoes = [workspace !== undefined && `--workspace "${ws}"`, dono !== undefined && `--dono "${dono}"`].filter(Boolean);
   return opcoes.length ? ` com as mesmas opções: ${opcoes.join(" ")}` : "";
 }
 
-// A instalação inteira. Devolve um código de SAIDA e nunca lança: o que falha vira uma linha sem segredo.
+// The whole installation. Returns a SAIDA code and never throws: what fails becomes a line without secret.
 export async function instalar({ workspace, dono } = {}, dep = {}) {
   const { motor = raizDoMotor(), modelo, casa = homedir(), git, terminal = process.stdin.isTTY, perguntar, executar = spawnSync, livre, log = console.log, erro = console.error } = dep;
   const {
@@ -132,7 +132,7 @@ export async function instalar({ workspace, dono } = {}, dep = {}) {
   const ws = resolve(workspace ?? lerInstalacao({ motor })?.workspace ?? join(casa, "brain"));
   const limpar = (texto) => mascarar(texto, [...segredosDoEnv(join(ws, ".env")), ...segredosDoProcesso()]);
   try {
-    // Antes de tudo, para não deixar uma pasta pela metade. Workspace novo ganha os nomes do modelo.
+    // Before anything, so as not to leave a folder half done. A new workspace gets the template names.
     exigirMesmoWorkspace(motor, ws);
     const recusa = recusaDaPasta(motor, ws, { casa });
     if (recusa) {
@@ -140,7 +140,7 @@ export async function instalar({ workspace, dono } = {}, dep = {}) {
       return SAIDA.uso;
     }
     const nomesDe = existsSync(join(ws, "config", "cliente.json")) ? ws : (modelo ?? MODELO_WORKSPACE);
-    // Trocar de nome só depois de desinstalar, e o do banco nem assim: o volume com os dados tem o nome de antes.
+    // Changing name only after uninstalling, and the database one not even then: the volume with the data has the old name.
     const instalacao = lerInstalacao({ motor });
     exigirNomesGravados(instalacao, nomesDe, { ws, campos: instalacao?.desinstalado ? ["local", "projetoBanco"] : undefined, depois: "rode de novo; para trocar de nome, depois disso rode node ops/operacao/instalar.mjs --desinstalar" });
     if (nomesDe === ws && lerCliente(ws).local !== true) {
@@ -157,10 +157,10 @@ export async function instalar({ workspace, dono } = {}, dep = {}) {
     for (const aviso of avisos) log(`aviso: ${aviso}`);
     exigirBancoDaqui(nomesDe, { motor, ws, donoDoBanco, instalando: true }); // precisa do Docker, conferido acima
 
-    // Com uma atualização cortada no meio, o runtime e o node_modules podem estar pela metade: quem sabe terminar é ela.
+    // With an update cut midway, the runtime and node_modules may be half done: the update knows how to finish.
     const inacabada = instalacao?.atualizando === true;
     if (!inacabada) {
-      // No Windows arquivo em uso não é substituído, e nos outros o gateway ficaria com metade da versão nova.
+      // On Windows a file in use is not replaced, and elsewhere the gateway would be left with half the new version.
       if (jaRegistrados.some((r) => r.motor && mesmaPasta(r.motor, motor)) && !runtimeEmDia(motor)) {
         const qual = descreverRuntime(motor);
         erro(`o OpenClaw deste motor está ${qual === "ausente" ? qual : `na versão ${qual}`}, e o certo é ${versaoFixa(motor)}; os serviços estão registrados e podem estar usando a pasta. Não troquei nada: rode node ops/operacao/instalar.mjs --atualizar, que faz a troca e reinicia os serviços`);
@@ -175,7 +175,7 @@ export async function instalar({ workspace, dono } = {}, dep = {}) {
     const banco = abrirDoWorkspace(ws);
     if (inacabada) {
       log("a atualização de antes parou no meio: termino ela primeiro");
-      const migrar = async () => { await banco.subir(); await banco.migrar(); }; // o banco pode estar parado
+      const migrar = async () => { await banco.subir(); await banco.migrar(); }; // the database may be stopped
       const codigo = await atualizar({ ...dep, peloInstalar: true, banco: () => ({ migrar }) });
       if (codigo !== SAIDA.ok) return codigo;
     }
@@ -223,7 +223,7 @@ export async function instalar({ workspace, dono } = {}, dep = {}) {
   }
 }
 
-// Pede a senha do painel para o dono desta instalação. Sem terminal ou com Ctrl-C, o erro do `ler` sobe com o código dele.
+// Asks for the dashboard password for this installation's owner. Without a terminal or with Ctrl-C, the `ler` error rises with its code.
 export async function definirSenhaDaInstalacao({ motor = raizDoMotor(), ler, log = console.log } = {}) {
   const instalacao = lerInstalacao({ motor });
   if (!instalacao) throw new Error(SEM_INSTALACAO);
@@ -231,14 +231,14 @@ export async function definirSenhaDaInstalacao({ motor = raizDoMotor(), ler, log
   log(`senha de ${instalacao.dono} gravada; agora rode o instalar de novo`);
 }
 
-// ---- linha de comando ----
+// ---- command line ----
 
 const USO = `uso: node ops/operacao/instalar.mjs [--workspace <pasta>] [--dono <nome>]
      node ops/operacao/instalar.mjs senha
      node ops/operacao/instalar.mjs --atualizar
      node ops/operacao/instalar.mjs --desinstalar [--apagar-dados]`;
 
-// O que a linha de comando pediu: { acao, ...opcoes }, ou null se não é nenhuma das formas do USO.
+// What the command line asked: { acao, ...opcoes }, or null if it is none of the forms in USO.
 function lerArgumentos(argv) {
   let lido;
   try {
@@ -255,7 +255,7 @@ function lerArgumentos(argv) {
   if (forma === "--atualizar") return { acao: "atualizar" };
   if (["--desinstalar", "--apagar-dados --desinstalar"].includes(forma)) return { acao: "desinstalar", apagarDados: values["apagar-dados"] === true };
   if (!["", "--workspace", "--dono", "--dono --workspace"].includes(forma)) return null;
-  // Valor vazio é variável de shell que não existia; "" viraria a pasta atual.
+  // An empty value is a shell variable that did not exist; "" would become the current folder.
   if ([values.workspace, values.dono].some((v) => v !== undefined && !v.trim())) return null;
   return { acao: "instalar", workspace: values.workspace, dono: values.dono };
 }
@@ -287,7 +287,7 @@ export async function principal(argv, dep = {}) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
-  // Só na linha de comando a saída muda de idioma.
+  // Only on the command line does the output change language.
   const argv = process.argv.slice(2), ws = lerArgumentos(argv)?.workspace ?? lerInstalacao()?.workspace ?? join(homedir(), "brain");
   process.exitCode = await principal(argv, terminalNoIdioma(idiomaDoInstalador(resolve(ws))));
 }

@@ -1,11 +1,11 @@
-// Confere o que a instalação local precisa e diz o que falta. Nunca instala nada.
+// Checks what the local installation needs and says what is missing. Never installs anything.
 import { existsSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { acharBash } from "./servico.mjs";
 import { acharNpm } from "./instalar-runtime.mjs";
 
-// `docker info` trava com o Docker Desktop ainda subindo; sem teto a instalação ficaria parada.
+// `docker info` hangs with Docker Desktop still starting; without a cap the installation would stall.
 const TETO_MS = 15_000;
 
 const COMO = Object.freeze({

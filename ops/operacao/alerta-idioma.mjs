@@ -1,5 +1,5 @@
-// O inglês dos alertas que vão ao dono (Telegram, email e sino): a frase em português do código é a chave, e o valor de um
-// {0} também pode ser uma frase daqui. O que não está na lista (erro de programa, nome de arquivo) sai como veio.
+// The English of the alerts going to the owner (Telegram, email and bell): the code's Portuguese sentence is the key, and the value of a
+// {0} may also be a sentence from here. What is not in the list (program error, file name) goes out as it came.
 import { criarNoIdioma } from "../docker/idioma.mjs";
 import { diaEmIngles } from "../../site/publico/idioma.mjs";
 
@@ -99,7 +99,7 @@ export const EN = {
   // suite-noturna.mjs
   "suíte noturna não rodou": "the nightly tests didn't run",
   "Os testes da noite não rodaram: o GitHub recusou. Confira Billing.": "Last night's tests didn't run: GitHub refused them. Check Billing.",
-  // timer.mjs e git-sync.mjs
+  // timer.mjs and git-sync.mjs
   "erro: tarefa {0} ({1}): {2}": "error: task {0} ({1}): {2}",
   "erro: {0}": "error: {0}",
   "segredo: {0}: linha {1}. Ficou fora do commit.": "secret: {0}: line {1}. Left out of the commit.",

@@ -1,21 +1,21 @@
-// O que o GitHub Actions diz dos testes de um commit da main. Quem usa: o deploy com `esperarTestes` (deploy.mjs) e a suíte
-// noturna (suite-noturna.mjs), para não confundir teste que falhou com teste que nem rodou (cota, pagamento, runner).
+// What GitHub Actions says about the tests of a main commit. Users: the deploy with `esperarTestes` (deploy.mjs) and the nightly
+// suite (suite-noturna.mjs), so as not to confuse a failed test with a test that did not even run (quota, payment, runner).
 export const WORKFLOW_DOS_TESTES = "testes.yml";
-// Sem ver execução nenhuma do commit por esse tempo (o GitHub não abriu, ou o gh não responde), os testes contam como não rodados.
+// Without seeing any run of the commit for this time (GitHub did not open it, or gh does not answer), tests count as not run.
 const SEM_VER_MS = 30 * 60 * 1000;
-// Vermelho de verdade. `cancelled` (alguém parou à mão) e `skipped` não são.
+// Really red. `cancelled` (someone stopped it by hand) and `skipped` are not.
 const VERMELHAS = new Set(["failure", "timed_out", "startup_failure"]);
 export const vermelha = (x) => VERMELHAS.has(String(x?.conclusion ?? ""));
 
-// Os jobs vermelhos de um run (`gh run view --json jobs`). `rodou`: algum deles executou pelo menos um passo; job vermelho sem
-// passo nenhum é o GitHub que o recusou.
+// The red jobs of a run (`gh run view --json jobs`). `rodou`: at least one of them executed a step; a red job without any
+// step is GitHub refusing it.
 export function falhasDosJobs(jobs) {
   const falhos = (Array.isArray(jobs) ? jobs : []).filter(vermelha);
   return { nomes: falhos.map((j) => String(j.name)), rodou: falhos.some((j) => j.steps?.length > 0) };
 }
 
-// { estado: "verde" | "rodando" | "falhou" | "nao-rodou", ... }. `gh(args)` devolve o JSON lido, ou null se falhou. `antes`: o que a
-// rodada anterior devolveu para este sha (poupa a consulta dos jobs); `desde`: quando ele começou a esperar.
+// { estado: "verde" | "rodando" | "falhou" | "nao-rodou", ... }. `gh(args)` returns the parsed JSON, or null if it failed. `antes`: what the
+// previous run returned for this sha (saves querying jobs); `desde`: when it started waiting.
 export function testesDoCommit({ sha, slug, antes = null, desde, agora, gh }) {
   const semVer = () => {
     if (antes && antes.estado !== "rodando") return antes;
@@ -23,7 +23,7 @@ export function testesDoCommit({ sha, slug, antes = null, desde, agora, gh }) {
     return agora - Date.parse(visto) >= SEM_VER_MS ? { estado: "nao-rodou" } : { estado: "rodando", visto };
   };
   if (!/^[0-9a-f]{40}$/.test(sha) || !/^\w[\w.-]*\/[\w.-]+$/.test(slug ?? "")) return semVer();
-  // Só `push`: a execução de uma PR de fora não vale como teste da main.
+  // Only `push`: a run of an outside PR does not count as a main test.
   const lista = gh(["run", "list", "--repo", slug, "--workflow", WORKFLOW_DOS_TESTES, "--commit", sha, "--event", "push", "--limit", "5", "--json", "databaseId,attempt,status,conclusion,headSha,createdAt,url"]);
   const run = (Array.isArray(lista) ? lista : []).filter((r) => r?.headSha === sha).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))[0];
   if (!run) return semVer();

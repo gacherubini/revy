@@ -1,42 +1,42 @@
 #!/usr/bin/env node
-// Registra o gateway, o painel, o túnel, o timer, o vigia, o resumo do dia e o backup no agendador do
-// sistema, para subirem sozinhos e voltarem se caírem. O instalador é do Windows (Scheduled Tasks); no
-// modo local (cliente.json com `local`) ele registra também no macOS (launchd) e no Linux (systemd
-// --user). Fora do modo local, no macOS e no Linux o `plists` e o `units` geram os arquivos do launchd
-// e do systemd apontando para `servico.mjs rodar <nome>`, e quem carrega é o humano.
+// Registers the gateway, dashboard, tunnel, timer, watchdog, daily summary and backup in the system
+// scheduler, so they start on their own and come back if they fall. The installer is Windows (Scheduled Tasks); in
+// local mode (cliente.json with `local`) it also registers on macOS (launchd) and Linux (systemd
+// --user). Outside local mode, on macOS and Linux `plists` and `units` generate the launchd and
+// systemd files pointing to `servico.mjs rodar <name>`, and the human loads them.
 //
-//   gateway   no logon e a cada minuto; com ele de pé a rodada nova é ignorada, então
-//             quem caiu volta em até um minuto
-//   painel    igual ao gateway: no logon e a cada minuto, uma instância só
-//   tunel     igual ao gateway. No Linux só entra com o cloudflared e o TUNNEL_TOKEN no .env (túnel
-//             do dono, token do painel da Cloudflare, sem config.yml); no Windows, com o
-//             cloudflared e o ~/.cloudflared/config.yml (Resources/painel-publico.md)
-//   timer     rodada rápida a cada minuto: rotinas no horário, retomada depois do "sim", aviso de proposta,
-//             cópia das conversas do Telegram para o painel, limpeza da conversa parada há 2 h e compactação da grande
-//   timer-lento  rodada lenta a cada 15 minutos: sincronizar, permissões, expirar, git, busca
-//   vigia     a cada 5 minutos
-//   resumo    uma vez por dia (padrão 08:00)
-//   backup    uma vez por dia (padrão 02:30); PC desligado na hora, roda quando ligar
-//   deploy    só no Linux (VPS), a cada minuto: puxa a main e reinicia só o que mudou (ops/operacao/deploy.mjs)
-//   whatsapp-pessoal  sem agenda própria: o painel o liga quando alguém conecta o próprio WhatsApp e o timer o religa
-//             (`subir`) enquanto houver alguém conectado; sem ninguém, ele sai sozinho e não custa nada
+//   gateway   at logon and every minute; with it up the new run is ignored, so
+//             whoever fell comes back within a minute
+//   painel    like the gateway: at logon and every minute, a single instance
+//   tunel     like the gateway. On Linux only goes in with cloudflared and TUNNEL_TOKEN in .env (the
+//             owner's tunnel, Cloudflare dashboard token, without config.yml); on Windows, with
+//             cloudflared and ~/.cloudflared/config.yml (Resources/painel-publico.md)
+//   timer     fast run every minute: routines on time, resuming after the "yes", proposal notice,
+//             copy of Telegram conversations to the dashboard, cleanup of the conversation idle for 2 h and compaction of the big one
+//   timer-lento  slow run every 15 minutes: sync, permissions, expire, git, search
+//   vigia     every 5 minutes
+//   resumo    once a day (default 08:00)
+//   backup    once a day (default 02:30); PC off at the time, runs when it turns on
+//   deploy    Linux only (VPS), every minute: pulls main and restarts only what changed (ops/operacao/deploy.mjs)
+//   whatsapp-pessoal  without own schedule: the dashboard starts it when someone connects their WhatsApp and the timer restarts it
+//             (`subir`) while someone is connected; with nobody, it exits by itself and costs nothing
 //
-// As tarefas rodam na sessão do usuário que instalou, sem senha guardada: só existem
-// com ele logado. Para o PC voltar sozinho depois de uma queda de luz, ligue o logon
-// automático do Windows. Cada tarefa chama `servico.mjs rodar <nome>` pelo conhost
-// --headless (sem janela), e é esse passo que carrega o .env, põe o Git Bash na frente
-// do PATH (o `bash` do System32 é o WSL) e grava a saída em
-// .git/brain-servico-<nome>.log, fora do git e do alcance dos agentes.
+// The tasks run in the session of the user who installed, without a stored password: they only exist
+// with them logged in. For the PC to come back on its own after a power cut, turn on Windows
+// automatic logon. Each task calls `servico.mjs rodar <name>` through headless conhost
+// --(no window), and that step loads .env, puts Git Bash at the front
+// of PATH (System32's `bash` is WSL) and writes output to
+// .git/brain-servico-<name>.log, outside git and out of the agents' reach.
 //
-// Uso:
+// Usage:
 //   node ops/operacao/servico.mjs instalar [--dry-run] [--xml] [--backup HH:MM] [--resumo HH:MM]
 //   node ops/operacao/servico.mjs remover [--dry-run]
 //   node ops/operacao/servico.mjs estado
-//   node ops/operacao/servico.mjs reiniciar [nome...]   mata a árvore e sobe de novo (padrão: gateway, painel, tunel)
-//   node ops/operacao/servico.mjs plists [--saida <dir>]   macOS: escreve os plists do launchd (padrão estado/launchd/) e imprime os launchctl; não carrega nada
-//   node ops/operacao/servico.mjs units [--saida <dir>]    Linux: escreve as units do systemd --user (padrão estado/systemd/) e imprime os comandos; não carrega nada
-//   node ops/operacao/servico.mjs rodar <nome>       o que cada tarefa chama; não é para uso à mão
-//   opções: --raiz <dir>
+//   node ops/operacao/servico.mjs reiniciar [name...]   kills the tree and starts again (default: gateway, painel, tunel)
+//   node ops/operacao/servico.mjs plists [--saida <dir>]   macOS: writes the launchd plists (default estado/launchd/) and prints the launchctl commands; loads nothing
+//   node ops/operacao/servico.mjs units [--saida <dir>]    Linux: writes the systemd --user units (default estado/systemd/) and prints the commands; loads nothing
+//   node ops/operacao/servico.mjs rodar <name>       what each task calls; not for hand use
+//   options: --raiz <dir>
 import { spawnSync } from "node:child_process";
 import { closeSync, existsSync, mkdtempSync, openSync, readFileSync, renameSync, rmSync, statSync, writeFileSync, writeSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
@@ -51,8 +51,8 @@ import { lerCliente, perfilDoOpenClaw } from "../comum/cliente.mjs";
 import { temUnitDeFora, UNIT_DE_FORA, unitDeFora } from "../prospeccao/servico-de-fora.mjs";
 import { fuso } from "../comum/fuso.mjs";
 
-// O perfil do OpenClaw dos serviços deste workspace. Na instalação local é só o do cliente.json: o BRAIN_PERFIL do shell
-// pode ser de outro brain do mesmo computador, e parar ou subir por ele atingiria o gateway do outro.
+// The OpenClaw profile of this workspace's services. On a local installation it is only cliente.json's: the shell BRAIN_PERFIL
+// may belong to another brain of the same computer, and stopping or starting by it would hit the other's gateway.
 const perfilDosServicos = (raiz, ambiente) => {
   const { local, perfil } = lerCliente(raiz);
   return local ? (perfil ?? "") : perfilDoOpenClaw({ env: ambiente, raiz });
@@ -61,15 +61,15 @@ const perfilDosServicos = (raiz, ambiente) => {
 const LOG_MAX_BYTES = 5 * 1024 * 1024;
 const HORA = /^([01]\d|2[0-3]):[0-5]\d$/;
 
-// O que cada serviço roda. O primeiro argumento de bash e node é script do motor (vira caminho absoluto em `rodar`;
-// o cwd é o workspace). `bash: true` é script do Git Bash; `cloudflared: true`
-// é o túnel (no Windows lê o config.yml, no Linux o TUNNEL_TOKEN do .env); `direto` é um programa
-// chamado como está (a tela virtual do Linux, o Caddy do container); o resto é node com o .env.
+// What each service runs. The first bash and node argument is an engine script (becomes an absolute path in `rodar`;
+// the cwd is the workspace). `bash: true` is a Git Bash script; `cloudflared: true`
+// is the tunnel (on Windows reads config.yml, on Linux the TUNNEL_TOKEN of .env); `direto` is a program
+// called as is (the Linux virtual screen, the container's Caddy); the rest is node with .env.
 const SERVICOS = {
   gateway: { bash: true, args: ["ops/agente/gateway.sh"] },
   painel: { args: ["site/servidor/server.mjs"] },
   tunel: { cloudflared: true, args: ["tunnel", "--no-autoupdate", "run"] },
-  dominio: { direto: "caddy", args: ["run", "--config", "/etc/caddy/Caddyfile"] }, // só no container: ops/docker/Caddyfile
+  dominio: { direto: "caddy", args: ["run", "--config", "/etc/caddy/Caddyfile"] }, // container only: ops/docker/Caddyfile
   xvfb: { direto: "Xvfb", args: [":99", "-screen", "0", "1440x900x24"] },
   novnc: { bash: true, args: ["ops/operacao/novnc.sh"] },
   navegador: { args: ["ops/operacao/navegador-vps.mjs"] },
@@ -83,12 +83,12 @@ const SERVICOS = {
   prospeccao: { args: ["ops/prospeccao/servico.mjs"] },
 };
 
-// O que roda numa instalação local (o PC de quem não tem VPS): sem túnel e sem resumo. O backup sai na rodada lenta do timer (backupLocal).
+// What runs on a local installation (the PC of whoever has no VPS): no tunnel and no summary. Backup goes in the timer's slow run (backupLocal).
 export const CONJUNTO_LOCAL = Object.freeze(["gateway", "painel", "timer", "timer-lento", "vigia", "whatsapp-pessoal"]);
-// A prospecção não vai para a instalação local: é do servidor de quem vende (unit na VPS).
+// Prospecting does not go to the local installation: it belongs to the seller's server (unit on the VPS).
 
-// Quando cada um roda. Não depende do sistema: quem traduz para o agendador é xmlDaTarefa.
-// `limiteMin` mata a rodada travada, que com "ignorar a nova" seguraria todas as seguintes.
+// When each runs. Does not depend on the system: xmlDaTarefa translates to the scheduler.
+// `limiteMin` kills the hung run, which with "ignore the new one" would hold all the following.
 export function montarTarefas({ backup = "02:30", resumo = "08:00", tunel = false, comResumo = process.env.BRAIN_RESUMO !== "off", local = false } = {}) {
   for (const h of [backup, resumo]) if (!HORA.test(h)) throw new Error(`horário inválido: ${h} (use HH:MM)`);
   const tarefas = [
@@ -100,20 +100,20 @@ export function montarTarefas({ backup = "02:30", resumo = "08:00", tunel = fals
     { nome: "vigia", descricao: "Confere o gateway, o timer e o backup; alerta no Telegram (ou por email).", aCadaMin: 5, limiteMin: 10 },
     ...(comResumo ? [{ nome: "resumo", descricao: "Resumo do dia no Telegram (ou por email).", diarioAs: resumo, limiteMin: 10 }] : []),
     { nome: "backup", descricao: "Backup noturno da pasta de estado do OpenClaw.", diarioAs: backup, limiteMin: 60 },
-    // Sem gatilho: quem dispara é o painel ou o timer.
+    // Without trigger: the dashboard or timer fires it.
     { nome: "whatsapp-pessoal", descricao: "WhatsApp pessoal: só roda com alguém conectado; o painel e o timer o ligam." },
     { nome: "prospeccao", descricao: "Prospecção: só roda com um agente conectado; o painel e o timer a ligam." },
   ];
   return local ? tarefas.filter((t) => CONJUNTO_LOCAL.includes(t.nome)) : tarefas;
 }
 
-// Onde está o bash do Git for Windows. Nunca o do PATH: no Windows ele costuma ser o WSL.
-// O app de desktop traz o próprio bash (MinGit) e diz onde por BRAIN_BASH.
+// Where Git for Windows bash is. Never the PATH one: on Windows it is usually WSL.
+// The desktop app brings its own bash (MinGit) and says where through BRAIN_BASH.
 export function acharBash({ ambiente = process.env, existe = existsSync, plataforma = process.platform } = {}) {
   if (plataforma !== "win32") return "bash";
   if (ambiente.BRAIN_BASH && existe(ambiente.BRAIN_BASH)) return ambiente.BRAIN_BASH;
   const candidatos = [ambiente.ProgramFiles, ambiente["ProgramFiles(x86)"], ambiente.LOCALAPPDATA && join(ambiente.LOCALAPPDATA, "Programs")].filter(Boolean).map((p) => join(p, "Git", "bin", "bash.exe"));
-  // Git instalado em outro lugar: o git.exe do PATH fica em <Git>\cmd.
+  // Git installed elsewhere: the git.exe on PATH is in <Git>\cmd.
   const chave = Object.keys(ambiente).find((k) => k.toUpperCase() === "PATH");
   for (const pasta of (chave ? ambiente[chave] : "").split(";").filter(Boolean)) {
     if (existe(join(pasta, "git.exe"))) candidatos.push(resolve(pasta, "..", "bin", "bash.exe"));
@@ -121,7 +121,7 @@ export function acharBash({ ambiente = process.env, existe = existsSync, platafo
   return candidatos.find((c) => existe(c)) ?? null;
 }
 
-// O cloudflared do instalador (winget/MSI) ou o do PATH.
+// The installer's cloudflared (winget/MSI) or the PATH one.
 export function acharCloudflared({ ambiente = process.env, existe = existsSync, plataforma = process.platform } = {}) {
   const exe = plataforma === "win32" ? "cloudflared.exe" : "cloudflared";
   const separador = plataforma === "win32" ? ";" : ":";
@@ -134,7 +134,7 @@ export function acharCloudflared({ ambiente = process.env, existe = existsSync, 
 function abrirLog(raiz, nome) {
   const arquivo = join(pastaDeEstado(raiz), `brain-servico-${nome}.log`);
   try {
-    // Só gira ao começar uma rodada; o log do gateway cresce enquanto ele estiver de pé.
+    // Only rotates when a run starts; the gateway log grows while it is up.
     if (statSync(arquivo).size > LOG_MAX_BYTES) renameSync(arquivo, arquivo + ".1");
   } catch {
     // primeiro uso
@@ -142,8 +142,8 @@ function abrirLog(raiz, nome) {
   return { fd: openSync(arquivo, "a"), arquivo };
 }
 
-// Roda um serviço em primeiro plano e devolve o código de saída. É o que a tarefa agendada chama.
-// `executar(comando, args, opcoes)` é o spawnSync; os testes passam um falso.
+// Runs a service in the foreground and returns the exit code. It is what the scheduled task calls.
+// `executar(command, args, options)` is spawnSync; tests pass a fake.
 export function rodar(nome, { raiz, motor = raizDoMotor(), node = process.execPath, ambiente = process.env, bash = acharBash({ ambiente }), cloudflared = acharCloudflared({ ambiente }), agora = Date.now(), executar = spawnSync } = {}) {
   const servico = SERVICOS[nome];
   if (!servico) throw new Error(`serviço desconhecido: ${nome} (use ${Object.keys(SERVICOS).join(", ")})`);
@@ -158,32 +158,32 @@ export function rodar(nome, { raiz, motor = raizDoMotor(), node = process.execPa
       writeSync(log, "Git Bash não encontrado: instale o Git for Windows\n");
       return 1;
     }
-    // Na instalação local, chave de modelo e caminho do OpenClaw só do .env do workspace.
+    // On a local installation, model key and OpenClaw path only from the workspace .env.
     const { local } = lerCliente(raiz);
     let env = ambienteComRaizes(raiz, { env: local ? ambienteLocal(raiz, { ambiente }) : ambiente, motor });
-    // O filho usa o perfil desta instalação (o gateway.sh, o timer e o painel falam com o mesmo ~/.openclaw-<perfil>).
+    // The child uses this installation's profile (gateway.sh, timer and dashboard talk to the same ~/.openclaw-<profile>).
     const perfil = perfilDosServicos(raiz, ambiente);
     if (perfil) env.BRAIN_PERFIL = perfil;
     else if (local) delete env.BRAIN_PERFIL;
-    // ops/operacao/timer.mjs chama `bash ops/agente/gateway.sh` pelo PATH: o do Git tem de vir antes do System32.
-    // Na instalação local o node do serviço vem antes de tudo: o gateway.sh e o openclaw acham o node pelo PATH,
-    // e o do sistema pode ser outro (mais velho).
+    // ops/operacao/timer.mjs calls `bash ops/agente/gateway.sh` by PATH: Git's has to come before System32's.
+    // On a local installation the service node comes first: gateway.sh and openclaw find node by PATH,
+    // and the system one may be another (older).
     const naFrente = [
       ...(local ? [dirname(node)] : []),
       ...(bash !== "bash" ? [dirname(bash), resolve(dirname(bash), "..", "usr", "bin")] : []),
     ];
     if (naFrente.length) env = comNaFrenteDoPath(env, naFrente);
-    // O Git Bash não escreve num handle que o node abriu só para acrescentar: a saída sumia e
-    // o `set -e` do gateway.sh saía com 1 no primeiro echo. O próprio bash abre o log com >>.
+    // Git Bash does not write to a handle node opened append-only: the output vanished and
+    // gateway.sh's `set -e` exited with 1 on the first echo. bash itself opens the log with >>.
     if (servico.bash) env.BRAIN_SERVICO_LOG = arquivo;
     const [script, ...resto] = servico.args;
-    // O Git Bash recebe o script com barra normal (o caminho do Windows viria com "\").
+    // Git Bash receives the script with forward slashes (the Windows path would come with "\").
     const doMotor = [servico.bash ? barra(join(motor, ...script.split("/"))) : join(motor, ...script.split("/")), ...resto];
     const [comando, args] = servico.bash
       ? [bash, ["-c", "exec bash \"$@\" >>\"$BRAIN_SERVICO_LOG\" 2>&1", nome, ...doMotor]]
       : servico.cloudflared ? [cloudflared, servico.args]
       : servico.direto ? [servico.direto, servico.args] : [node, ["--env-file=.env", ...doMotor]];
-    // Só o painel do app lê a entrada padrão: por ela o app manda o hash dos bilhetes de entrada (site/servidor/bilhete.mjs).
+    // Only the app's dashboard reads standard input: through it the app sends the hash of the entry tickets (site/servidor/bilhete.mjs).
     const entrada = nome === "painel" && env.BRAIN_SUPERVISOR === "desktop" ? 0 : "ignore";
     const r = executar(comando, args, { cwd: raiz, env, stdio: [entrada, log, log], windowsHide: true });
     if (r.error) writeSync(log, `não rodou: ${r.error.code ?? "erro"}\n`);
@@ -196,17 +196,17 @@ export function rodar(nome, { raiz, motor = raizDoMotor(), node = process.execPa
 const xml = (texto) => String(texto).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const entreAspas = (caminho) => `"${caminho}"`;
 
-// A linha que a tarefa executa: conhost --headless dá um console sem janela ao node.
+// The line the task runs: conhost --headless gives node a windowless console.
 export function acaoDaTarefa(nome, { raiz, motor = raizDoMotor(), node, conhost }) {
   return { comando: conhost, argumentos: ["--headless", entreAspas(node), entreAspas(join(motor, "ops", "operacao", "servico.mjs")), "rodar", nome, "--raiz", entreAspas(raiz)].join(" "), pasta: raiz };
 }
 
-// A definição da tarefa no formato do Agendador do Windows (schtasks /Create /XML).
+// The task definition in Windows Task Scheduler format (schtasks /Create /XML).
 export function xmlDaTarefa(tarefa, { raiz, motor = raizDoMotor(), node, conhost, usuario }) {
   const acao = acaoDaTarefa(tarefa.nome, { raiz, motor, node, conhost });
   const gatilhos = [];
   if (tarefa.noLogon) gatilhos.push(`    <LogonTrigger>\n      <Enabled>true</Enabled>\n      <UserId>${xml(usuario)}</UserId>\n    </LogonTrigger>`);
-  // Início no passado e repetição sem fim: vale a partir de agora, e depois de cada religada.
+  // Start in the past and endless repetition: applies from now on, and after each restart.
   if (tarefa.aCadaMin) gatilhos.push(`    <TimeTrigger>\n      <Repetition>\n        <Interval>PT${tarefa.aCadaMin}M</Interval>\n        <StopAtDurationEnd>false</StopAtDurationEnd>\n      </Repetition>\n      <StartBoundary>2026-01-01T00:00:00</StartBoundary>\n      <Enabled>true</Enabled>\n    </TimeTrigger>`);
   if (tarefa.diarioAs) gatilhos.push(`    <CalendarTrigger>\n      <StartBoundary>2026-01-01T${tarefa.diarioAs}:00</StartBoundary>\n      <Enabled>true</Enabled>\n      <ScheduleByDay>\n        <DaysInterval>1</DaysInterval>\n      </ScheduleByDay>\n    </CalendarTrigger>`);
   return `<?xml version="1.0" encoding="UTF-16"?>
@@ -250,7 +250,7 @@ ${gatilhos.join("\n")}
 `;
 }
 
-// Sempre o executável do System32: no Git Bash, `whoami` é o do MSYS e devolve o nome sem a máquina.
+// Always the System32 executable: in Git Bash, `whoami` is MSYS's and returns the name without the machine.
 function executarDeVerdade(comando, args) {
   if (process.platform !== "win32") {
     const r = spawnSync(comando, args, { encoding: "utf8" });
@@ -267,21 +267,21 @@ const exigirWindows = (plataforma) => {
 };
 const linhaDe = (args) => ["schtasks", ...args.map((a) => (/\s/.test(a) ? entreAspas(a) : a))].join(" ");
 
-// Registra as tarefas e sobe o gateway. Com `seco`, só devolve o que faria: não grava arquivo nem
-// registra nada (o `whoami` roda, é leitura). Devolve { passos, avisos, xmls }; lança na primeira falha.
+// Registers the tasks and starts the gateway. With `seco`, only returns what it would do: writes no file and
+// registers nothing (`whoami` runs, it is read-only). Returns { passos, avisos, xmls }; throws on the first failure.
 export function instalar({ raiz, motor = raizDoMotor(), seco = false, horarios, node = process.execPath, ambiente = process.env, plataforma = process.platform, existe = existsSync, executar = executarDeVerdade, pastaDosXml, casa = homedir(), uid = process.getuid?.() ?? 501, dormir = dormirParado }) {
   const local = lerCliente(raiz).local;
   if (local && plataforma === "darwin") return instalarMac({ raiz, motor, node, seco, executar, casa, uid, dormir });
   if (local && plataforma === "linux") return instalarLinux({ raiz, motor, node, seco, executar, casa });
   exigirWindows(plataforma);
   const avisos = [];
-  // O túnel só entra montado: sem o config.yml ele não sabe para onde apontar. Na instalação local nunca:
-  // o cloudflared e o config.yml do PC podem ser de outra instalação.
+  // The tunnel only goes in when assembled: without config.yml it does not know where to point. Never on a local installation:
+  // the PC's cloudflared and config.yml may belong to another installation.
   const tunel = !local && Boolean(acharCloudflared({ ambiente, existe, plataforma })) && existe(join(casa, ".cloudflared", "config.yml"));
   if (!existe(join(raiz, ".env"))) avisos.push("falta o .env na raiz: as tarefas vão falhar até ele existir");
   if (!acharBash({ ambiente, existe, plataforma })) avisos.push("Git Bash não encontrado: o gateway e os crons não rodam sem o Git for Windows");
   const quem = executar("whoami", local ? ["/user", "/fo", "csv", "/nh"] : []);
-  // Local: o SID, que é ASCII. O nome com acento chegaria estragado (o whoami escreve na página de código do console).
+  // Local: the SID, which is ASCII. The accented name would arrive broken (whoami writes in the console code page).
   const usuario = local ? (quem.stdout.match(/"(S-[\d-]+)"\s*$/)?.[1] ?? "") : quem.stdout.trim();
   if (quem.status !== 0 || !usuario) throw new Error("não descobri o usuário (whoami falhou)");
   const conhost = join(ambiente.SystemRoot ?? "C:\\Windows", "System32", "conhost.exe");
@@ -295,12 +295,12 @@ export function instalar({ raiz, motor = raizDoMotor(), seco = false, horarios, 
       const args = ["/Create", "/TN", UNIT_PREFIXO(raiz) + tarefa.nome, "/XML", arquivo, "/F"];
       passos.push({ tarefa, acao: acaoDaTarefa(tarefa.nome, { raiz, motor, node, conhost }), linha: linhaDe(args) });
       if (seco) continue;
-      // O schtasks lê UTF-16 com BOM; em UTF-8 ele recusa acento.
+      // schtasks reads UTF-16 with BOM; in UTF-8 it refuses accents.
       writeFileSync(arquivo, "\ufeff" + xmls[tarefa.nome], "utf16le");
       const r = executar("schtasks", args);
       if (r.status !== 0) throw new Error(`schtasks recusou ${UNIT_PREFIXO(raiz) + tarefa.nome} (código ${r.status}): ${r.stderr.trim()}`);
     }
-    // As outras esperam o próprio horário; o gateway e o painel só subiriam no próximo logon ou minuto.
+    // The others wait for their own time; the gateway and dashboard would only start at the next logon or minute.
     for (const nome of ["gateway", "painel", ...(tunel ? ["tunel"] : [])]) {
       const subir = ["/Run", "/TN", UNIT_PREFIXO(raiz) + nome];
       passos.push({ linha: linhaDe(subir) });
@@ -312,7 +312,7 @@ export function instalar({ raiz, motor = raizDoMotor(), seco = false, horarios, 
   return { passos, avisos, xmls, usuario };
 }
 
-// Para e apaga as tarefas. Tarefa que não existe não é erro.
+// Stops and deletes the tasks. A nonexistent task is not an error.
 export function remover({ raiz, seco = false, plataforma = process.platform, executar = executarDeVerdade, casa = homedir(), uid = process.getuid?.() ?? 501 } = {}) {
   const local = lerCliente(raiz).local;
   if (local && plataforma === "darwin") return removerMac({ raiz, seco, executar, casa, uid });
@@ -329,7 +329,7 @@ export function remover({ raiz, seco = false, plataforma = process.platform, exe
   return { passos };
 }
 
-// Uma linha por tarefa, como o schtasks devolve (o texto do estado vem no idioma do Windows).
+// One line per task, as schtasks returns (the status text comes in the Windows language).
 export function estado({ raiz, plataforma = process.platform, executar = executarDeVerdade, uid = process.getuid?.() ?? 501 } = {}) {
   if (plataforma === "darwin" && lerCliente(raiz).local) return estadoMac({ raiz, executar, uid });
   if (plataforma === "linux") return estadoLinux(executar, raiz);
@@ -343,16 +343,16 @@ export function estado({ raiz, plataforma = process.platform, executar = executa
 }
 
 // ---- macOS (launchd) ----
-// Só gera os plists; quem carrega no launchd é o humano, com os comandos que `comandosLaunchd` devolve.
-// Rótulo e prefixo vêm do config/cliente.json do workspace (padrão dev.brain. e brain-).
+// Only generates the plists; the human loads them into launchd, with the commands `comandosLaunchd` returns.
+// Label and prefix come from the workspace config/cliente.json (default dev.brain. and brain-).
 const LABEL_MAC = (raiz) => lerCliente(raiz).rotuloMac;
-// rótulo -> serviço do `rodar`, como o launchd o religa
+// label -> `rodar` service, as launchd restarts it
 const SERVICOS_MAC = {
   gateway: { rodar: "gateway", keepAlive: true },
   painel: { rodar: "painel", keepAlive: true },
-  // a rodada rápida sai ao terminar: KeepAlive a religaria a cada 10 s; o certo é a cada minuto
+  // the fast run exits when done: KeepAlive would restart it every 10 s; every minute is right
   timer: { rodar: "timer", intervalo: 60 },
-  // a rodada lenta (sincronizar, expirar, git-sync, busca) a cada 15 minutos, como no Windows
+  // the slow run (sync, expire, git-sync, search) every 15 minutes, as on Windows
   "timer-lento": { rodar: "timer-lento", intervalo: 900 },
   vigia: { rodar: "vigia", intervalo: 300 },
   "vigia-resumo": { rodar: "resumo", diarioAs: "21:00" },
@@ -386,7 +386,7 @@ ${chave("Label", `<string>${LABEL_MAC(raiz)}${nome}</string>`)}${chave("ProgramA
 `;
 }
 
-// Escreve um plist por serviço em `saida` (padrão estado/launchd/). Não toca no launchd.
+// Writes one plist per service in `saida` (default estado/launchd/). Does not touch launchd.
 export function gerarPlists({ raiz, motor = raizDoMotor(), saida = join(raiz, "estado", "launchd"), node = process.execPath, pathBase } = {}) {
   mkdirSync(saida, { recursive: true });
   mkdirSync(join(raiz, "estado", "logs"), { recursive: true });
@@ -397,7 +397,7 @@ export function gerarPlists({ raiz, motor = raizDoMotor(), saida = join(raiz, "e
   });
 }
 
-// Os comandos que o humano roda, na ordem: tirar o gateway antigo, depois subir os novos.
+// The commands the human runs, in order: remove the old gateway, then start the new ones.
 export function comandosLaunchd(arquivos, { uid = process.getuid?.() ?? 501 } = {}) {
   const dominio = `gui/${uid}`;
   const dest = (a) => join(homedir(), "Library", "LaunchAgents", `${a.label}.plist`);
@@ -411,34 +411,34 @@ export function comandosLaunchd(arquivos, { uid = process.getuid?.() ?? 501 } = 
 }
 
 // ---- Linux (systemd --user) ----
-// Só gera as units; quem copia e liga é o humano, com os comandos que `comandosSystemd` devolve.
-// `sempre` fica de pé e o systemd o religa; `cada` e `diarioAs` são rodadas que um .timer dispara
-// (o .service é oneshot, e `limiteMin` mata a rodada travada, que seguraria as seguintes).
+// Only generates the units; the human copies and enables them, with the commands `comandosSystemd` returns.
+// `sempre` stays up and systemd restarts it; `cada` and `diarioAs` are runs a .timer fires
+// (the .service is oneshot, and `limiteMin` kills the hung run, which would hold the following).
 const UNIT_PREFIXO = (raiz) => lerCliente(raiz).prefixoUnits;
 const UNITS = {
   gateway: { sempre: true, descricao: "Gateway do OpenClaw no perfil do brain" },
-  // Sem isto o systemd derruba o painel inteiro quando o kernel mata um filho dele por memória (uma conversa, uma checagem).
+  // Without this systemd takes down the whole dashboard when the kernel kills one of its children for memory (a conversation, a check).
   painel: { sempre: true, semQueda: true, descricao: "Painel do brain" },
   tunel: { sempre: true, descricao: "Túnel da Cloudflare até o painel" },
   xvfb: { sempre: true, descricao: "Tela virtual (Xvfb :99) do navegador do brain" },
   novnc: { sempre: true, descricao: "noVNC na tela virtual, para ver o navegador do brain", depende: "xvfb" },
   navegador: { sempre: true, descricao: "Chromium do Claude Code na tela :99 (CDP em 127.0.0.1)", depende: "xvfb" },
-  // 70 min: uma rotina de horário (até 30 min) e um item de rotina por evento (até 30 min) cabem na mesma rodada.
+  // 70 min: a scheduled routine (up to 30 min) and an event routine item (up to 30 min) fit in the same run.
   timer: { cada: "1min", limiteMin: 70, descricao: "Rodada rápida do timer" },
   "timer-lento": { cada: "15min", limiteMin: 60, descricao: "Rodada lenta do timer" },
   vigia: { cada: "5min", limiteMin: 10, descricao: "Vigia do gateway, do timer e do backup" },
   resumo: { diarioAs: "08:00", limiteMin: 10, descricao: "Resumo do dia" },
   backup: { diarioAs: "02:30", limiteMin: 60, descricao: "Backup noturno da pasta de estado do OpenClaw" },
   deploy: { cada: "1min", limiteMin: 25, descricao: "Deploy automático: o que entra na main sobe sozinho (ops/operacao/deploy.mjs)" },
-  // De pé só com alguém conectado: sem [Install], não sobe no boot (o timer o liga) e só volta sozinho se cair com erro.
+  // Up only with someone connected: without [Install], does not start at boot (the timer starts it) and only restarts by itself if it falls with an error.
   "whatsapp-pessoal": { sempre: true, sobDemanda: true, descricao: "WhatsApp pessoal (só com alguém conectado)" },
-  // Mesma regra, com teto de memória: as sessões e o despacho vivem num processo só (valor a medir na VPS).
+  // Same rule, with a memory cap: sessions and dispatch live in a single process (value to measure on the VPS).
   prospeccao: { sempre: true, sobDemanda: true, memoriaMax: "700M", descricao: "Prospecção: envio e conversas dos leads (só com um agente conectado)" },
 };
 
-// % e $ têm sentido próprio no systemd; espaço pede aspas no ExecStart.
+// % and $ have their own meaning in systemd; a space requires quotes in ExecStart.
 const paraUnit = (v) => String(v).replace(/%/g, "%%");
-// A unit é sempre de Linux: caminho com barra normal mesmo quando gerada no Windows.
+// The unit is always Linux's: forward-slash path even when generated on Windows.
 const barra = (v) => String(v).split("\\").join("/");
 const linhaEnv = (nome, valor) => {
   const t = paraUnit(`${nome}=${valor}`);
@@ -456,7 +456,7 @@ export function unitDoServico(nome, { motor = raizDoMotor(), workspace = raizDoW
   if (!def) throw new Error(`serviço desconhecido: ${nome} (use ${Object.keys(UNITS).join(", ")})`);
   const envFile = `--env-file=${posix.join(barra(workspace), ".env")}`;
   const exec = [node, envFile, posix.join(barra(motor), "ops", "operacao", "servico.mjs"), "rodar", nome].map(argumentoUnit).join(" ");
-  // O node vem do nvm: gateway.sh, o openclaw (#!/usr/bin/env node) e os MCPs o chamam pelo PATH, e a unit não tem login shell.
+  // node comes from nvm: gateway.sh, openclaw (#!/usr/bin/env node) and the MCPs call it by PATH, and the unit has no login shell.
   const path = paraUnit([dirname(node), "/usr/local/bin", "/usr/bin", "/bin"].filter((p, i, t) => t.indexOf(p) === i).join(":"));
   const ambientePath = /[\s"'\\]/.test(path) ? `Environment="PATH=${path.replace(/(["\\])/g, "\\$1")}"` : `Environment=PATH=${path}`;
   const dependencia = def.depende ? `Wants=${UNIT_PREFIXO(workspace)}${def.depende}.service\nAfter=${UNIT_PREFIXO(workspace)}${def.depende}.service\n` : "";
@@ -488,7 +488,7 @@ WantedBy=timers.target
   return { service, timer };
 }
 
-// O túnel só entra com o TUNNEL_TOKEN no .env (o valor nunca é lido para fora desta função).
+// The tunnel only goes in with TUNNEL_TOKEN in .env (the value is never read outside this function).
 function temTunelToken(workspace) {
   try {
     return /^TUNNEL_TOKEN=["']?[^\s"']/m.test(readFileSync(join(workspace, ".env"), "utf8"));
@@ -497,8 +497,8 @@ function temTunelToken(workspace) {
   }
 }
 
-// Escreve as units em `saida` (padrão estado/systemd/). Não toca no systemd.
-// A de fora (ops/prospeccao/servico-de-fora.mjs) só entra com o clone dela no lugar e leva o nome sem prefixo.
+// Writes the units in `saida` (default estado/systemd/). Does not touch systemd.
+// The outside one (ops/prospeccao/servico-de-fora.mjs) only goes in with its clone in place and takes the name without prefix.
 export function gerarUnits({ motor = raizDoMotor(), workspace = raizDoWorkspace(), saida = join(workspace, "estado", "systemd"), node = process.execPath, comResumo = process.env.BRAIN_RESUMO !== "off", deFora, casa = homedir() }) {
   mkdirSync(saida, { recursive: true });
   const comTunel = temTunelToken(workspace);
@@ -514,7 +514,7 @@ export function gerarUnits({ motor = raizDoMotor(), workspace = raizDoWorkspace(
   });
 }
 
-// Os comandos que o humano roda, na ordem: copiar, recarregar, ligar (o timer, quando há), manter de pé sem login.
+// The commands the human runs, in order: copy, reload, enable (the timer, when there is one), keep up without login.
 export function comandosSystemd(feitos) {
   const ligadas = feitos.map((f) => basename(f.arquivos.find((a) => a.endsWith(".timer")) ?? f.arquivos[0]));
   return [
@@ -528,7 +528,7 @@ export function comandosSystemd(feitos) {
   ];
 }
 
-// Uma entrada por serviço: o .timer quando há (é ele que diz se a agenda está viva), senão o .service.
+// One entry per service: the .timer when there is one (it says whether the schedule is alive), otherwise the .service.
 function estadoLinux(executar, raiz) {
   const r = executar("systemctl", ["--user", "list-units", `${UNIT_PREFIXO(raiz)}*`, "--all", "--no-legend", "--plain"]);
   if (r.status !== 0) throw new Error(`systemctl --user falhou (código ${r.status}): ${(r.stderr ?? "").trim()}`);
@@ -550,9 +550,9 @@ const LONGA_DURACAO = ["gateway", "painel", "tunel"];
 
 const EM_UTF8 = "[Console]::OutputEncoding=[Text.Encoding]::UTF8; ";
 
-// Os processos (pid e linha de comando) vivos agora. Quem filtra é o JS, para ser testável.
-// Na instalação local a linha é comparada com a pasta do workspace, e fora do ASCII (C:\Users\João) o PowerShell só a
-// devolve inteira em UTF-8.
+// The processes (pid and command line) alive now. JS filters, to be testable.
+// On a local installation the line is compared with the workspace folder, and outside ASCII (C:\Users\João) PowerShell only
+// returns it whole in UTF-8.
 export function listarProcessos({ executar = executarDeVerdade, local = false } = {}) {
   const script = `${local ? EM_UTF8 : ""}Get-CimInstance Win32_Process | Select-Object ${local ? "ProcessId,ParentProcessId" : "ProcessId"},CommandLine | ConvertTo-Json -Compress`;
   const r = executar("powershell", ["-NoProfile", "-NonInteractive", "-Command", script]);
@@ -563,19 +563,19 @@ export function listarProcessos({ executar = executarDeVerdade, local = false } 
   return (Array.isArray(dados) ? dados : [dados]).filter((p) => p.ProcessId && p.CommandLine).map((p) => ({ pid: p.ProcessId, pai: p.ParentProcessId, linha: p.CommandLine }));
 }
 
-// Caminho do Windows comparável: sem diferença de caixa e com "/" no lugar de "\".
+// Comparable Windows path: without case difference and with "/" instead of "\".
 const caminhoComparavel = (v) => String(v).split("\\").join("/").toLowerCase();
 
-// A linha do processo que a tarefa agendada executa para este serviço. Com `raiz`, só a do workspace dela:
-// no mesmo PC pode haver outra instalação (com outro --raiz) rodando o mesmo serviço.
+// The process line the scheduled task runs for this service. With `raiz`, only that of its workspace:
+// on the same PC there may be another installation (with another --raiz) running the same service.
 export const ehDoServico = (nome, linha, raiz) => {
   if (!new RegExp(`servico\\.mjs"?\\s+rodar\\s+${escapar(nome)}(\\s|$)`).test(linha)) return false;
   if (raiz === undefined) return true;
   const alvo = escapar(caminhoComparavel(raiz));
   return new RegExp(`\\s--raiz\\s+(?:"${alvo}"|${alvo})(\\s|$)`).test(caminhoComparavel(linha));
 };
-// O gateway do OpenClaw órfão do perfil. `--profile dono` não casa com `--profile dono-teste`.
-// Perfil vazio é o padrão do OpenClaw: vale o gateway que não traz nenhum `--profile`.
+// The profile's orphan OpenClaw gateway. `--profile dono` does not match `--profile dono-teste`.
+// An empty profile is OpenClaw's default: the gateway with no `--profile` counts.
 export const ehGatewayOrfao = (perfil, linha) => {
   if (!/openclaw/i.test(linha) || !/(^|[\s"\\/])gateway"?(\s|$)/.test(linha)) return false;
   if (!perfil) return !/--profile[\s=]/.test(linha);
@@ -587,16 +587,16 @@ const exigirServicos = (nomes) => {
   if (invalidos.length) throw new Error(`serviço desconhecido: ${invalidos.join(", ")} (use ${Object.keys(SERVICOS).join(", ")})`);
 };
 
-// No app do Mac, quem é o quê: a linha termina no --raiz deste workspace (o ps não põe aspas, e "/Revy" é o começo de
-// "/Revy 2"), e a árvore de cada um. O OpenClaw troca o próprio título, então o gateway sai como filho do serviço dele; o
-// que perdeu o pai o app varre pelo executável (desktop/local/modo-local.mjs).
+// In the Mac app, who is what: the line ends in this workspace's --raiz (ps adds no quotes, and "/Revy" is the start of
+// "/Revy 2"), and each one's tree. OpenClaw changes its own title, so the gateway comes as a child of its service; one
+// that lost its parent the app sweeps by executable (desktop/local/modo-local.mjs).
 function pararNoAppDoMac(nomes, { raiz, executar, pidProprio, matar, dormir }) {
   const processos = processosLocais({ plataforma: "darwin", executar });
   const perfil = perfilDosServicos(raiz, {});
   const feitos = nomes.map((nome) => {
     const raizes = processos.filter((p) => p.pid !== pidProprio && ((ehDoServico(nome, p.linha) && p.linha.endsWith(` --raiz ${raiz}`)) || (nome === "gateway" && perfil !== "" && ehGatewayOrfao(perfil, p.linha))));
     const mortos = new Set(raizes.map((p) => p.pid));
-    for (const pid of mortos) for (const p of processos) if (p.pai === pid) mortos.add(p.pid); // o Set cresce durante a volta
+    for (const pid of mortos) for (const p of processos) if (p.pai === pid) mortos.add(p.pid); // the Set grows during the loop
     return { nome, mortos: [...mortos] };
   });
   const todos = feitos.flatMap((f) => f.mortos);
@@ -605,14 +605,14 @@ function pararNoAppDoMac(nomes, { raiz, executar, pidProprio, matar, dormir }) {
   tentar("SIGTERM");
   for (let i = 0; i < 25 && vivos.length; i++) { dormir(200); tentar(0); }
   tentar("SIGKILL");
-  if (todos.includes(pidProprio)) matar(pidProprio, "SIGKILL"); // o painel que reinicia a si mesmo: por último, como no Windows
+  if (todos.includes(pidProprio)) matar(pidProprio, "SIGKILL"); // the dashboard restarting itself: last, as on Windows
   return feitos;
 }
 
-// Mata a árvore de cada serviço (só Windows e o app do Mac): o /End do agendador não mata os filhos. Na instalação local só
-// mata o que é deste workspace (--raiz) e o gateway órfão do perfil dela; nunca o do perfil padrão do OpenClaw.
-// Sem `raiz` vale o workspace do ambiente: o vigia roda dentro da tarefa, com o BRAIN_WORKSPACE dela.
-// Devolve uma linha por serviço.
+// Kills each service's tree (Windows and the Mac app only): the scheduler's /End does not kill children. On a local installation only
+// kills what is this workspace's (--raiz) and its profile's orphan gateway; never that of OpenClaw's default profile.
+// Without `raiz` the environment workspace counts: the watchdog runs inside the task, with its BRAIN_WORKSPACE.
+// Returns one line per service.
 export function parar(nomes, { raiz: raizDada, plataforma = process.platform, ambiente = process.env, executar = executarDeVerdade, pidProprio = process.pid, matar = process.kill.bind(process), dormir = dormirParado } = {}) {
   const noMac = plataforma === "darwin" && doApp(ambiente);
   if (!noMac) exigirWindows(plataforma);
@@ -635,8 +635,8 @@ export function parar(nomes, { raiz: raizDada, plataforma = process.platform, am
   });
 }
 
-// Mata a árvore de cada serviço e roda a tarefa de novo: com "ignorar a nova", o /Run sem matar antes não
-// faria nada. Sem nomes, os de longa duração (na instalação local não há túnel). Devolve uma linha por serviço.
+// Kills each service's tree and runs the task again: with "ignore the new one", /Run without killing first would do
+// nothing. Without names, the long-running ones (on a local installation there is no tunnel). Returns one line per service.
 export function reiniciar(nomes = [], { raiz: raizDada, plataforma = process.platform, ambiente = process.env, executar = executarDeVerdade, pidProprio = process.pid, uid = process.getuid?.() ?? 501, dormir = dormirParado, matar } = {}) {
   const raiz = raizDada ?? raizDoWorkspace({ env: ambiente });
   const local = lerCliente(raiz).local;
@@ -645,9 +645,9 @@ export function reiniciar(nomes = [], { raiz: raizDada, plataforma = process.pla
   const alvos = nomes.length ? nomes : LONGA_DURACAO.filter((n) => !local || CONJUNTO_LOCAL.includes(n));
   exigirServicos(alvos);
   if (plataforma === "darwin" && !doApp(ambiente)) return alvos.map((nome) => ({ nome, mortos: [], subiu: executar("launchctl", ["kickstart", "-k", `gui/${uid}/${LABEL_MAC(raiz)}${nome}`]).status === 0 }));
-  // Linux: o próprio systemd reinicia a árvore inteira, não há processo para caçar.
+  // Linux: systemd itself restarts the whole tree, no process to hunt.
   if (plataforma === "linux") return alvos.map((nome) => ({ nome, mortos: [], subiu: executar("systemctl", ["--user", "restart", `${UNIT_PREFIXO(raiz)}${nome}.service`]).status === 0 }));
-  // No app de desktop não há tarefa agendada: quem sobe de novo o serviço morto é o próprio app.
+  // In the desktop app there is no scheduled task: the app itself restarts the dead service.
   const peloApp = doApp(ambiente);
   return parar(alvos, { raiz, plataforma, ambiente, executar, pidProprio, matar, dormir }).map(({ nome, mortos }) => ({
     nome,
@@ -656,17 +656,17 @@ export function reiniciar(nomes = [], { raiz: raizDada, plataforma = process.pla
   }));
 }
 
-// Os serviços são filhos do app de desktop (modo B), não tarefas do agendador.
+// The services are children of the desktop app (mode B), not scheduler tasks.
 export const doApp = (ambiente = process.env) => ambiente.BRAIN_SUPERVISOR === "desktop";
-// No container não há systemd: quem mantém os serviços de pé é o supervisor de ops/docker/entrada.mjs.
+// In the container there is no systemd: the supervisor of ops/docker/entrada.mjs keeps services up.
 export const noDocker = (ambiente = process.env) => ambiente.BRAIN_SUPERVISOR === "docker";
-// Pedidos de subida para o app ou o container (WhatsApp pessoal): um arquivo vazio por serviço; quem supervisiona vigia a pasta, apaga e sobe.
+// Start requests to the app or container (personal WhatsApp): one empty file per service; the supervisor watches the folder, deletes and starts.
 export const PEDIDOS_DO_APP = join("estado", "servicos-pedidos");
-// No container o reinício também é pedido: <nome>.reiniciar, que sai da pasta quando a árvore velha acabou de morrer.
+// In the container restart is also requested: <name>.reiniciar, which leaves the folder when the old tree has just died.
 export const PEDIDO_DE_REINICIO = ".reiniciar";
 const ESPERA_REINICIO_MS = 30_000, PASSO_REINICIO_MS = 200;
 
-// Espera como o `systemctl restart` espera. Pedido que ninguém atendeu sai: senão reiniciaria do nada mais tarde.
+// Waits as `systemctl restart` waits. A request nobody served goes: otherwise it would restart out of nowhere later.
 function reiniciarNoDocker(nomes, { raiz, dormir }) {
   exigirServicos(nomes);
   const pasta = join(raiz, PEDIDOS_DO_APP);
@@ -681,8 +681,8 @@ function reiniciarNoDocker(nomes, { raiz, dormir }) {
   });
 }
 
-// Liga um serviço sem matar o que já roda: o systemd e o launchd não sobem o segundo, e a tarefa do Windows ignora a
-// nova rodada com uma de pé. É como o timer e o painel ligam o WhatsApp pessoal.
+// Starts a service without killing what already runs: systemd and launchd do not start a second one, and the Windows task ignores the
+// new run with one up. That is how the timer and dashboard start personal WhatsApp.
 export function subir(nome, { raiz = raizDoWorkspace(), plataforma = process.platform, executar = executarDeVerdade, uid = process.getuid?.() ?? 501, ambiente = process.env } = {}) {
   exigirServicos([nome]);
   if (doApp(ambiente) || noDocker(ambiente)) {
@@ -698,17 +698,17 @@ export function subir(nome, { raiz = raizDoWorkspace(), plataforma = process.pla
   return executar(comando, args).status === 0;
 }
 
-// ---- Instalação local no Windows: parar tudo para trocar arquivos ----
-// true se a tarefa mudou ou se a lista do agendador diz que ela não existe. Lista que falha (o Ctrl-C derruba os filhos
-// também) não diz nada: conta como não mudada.
+// ---- Local installation on Windows: stop everything to swap files ----
+// true if the task changed or the scheduler list says it does not exist. A list that fails (Ctrl-C takes down the children
+// too) says nothing: counts as unchanged.
 function mudarTarefa(raiz, nome, modo, executar) {
   const tn = UNIT_PREFIXO(raiz) + nome;
   if (executar("schtasks", ["/Change", "/TN", tn, modo]).status === 0) return true;
   try { return !tarefasRegistradas(raiz, executar).some((t) => t.rotulo === tn); } catch { return false; }
 }
 
-// Desliga as tarefas e mata as árvores do conjunto local. Desligar vem antes: todas têm gatilho próprio (o gateway e o
-// painel a cada minuto) e voltariam no meio da troca. Se lança, quem chamou ainda tem de chamar `retomar`.
+// Disables the tasks and kills the trees of the local set. Disabling comes first: all have their own trigger (the gateway and
+// dashboard every minute) and would come back midway through the swap. If it throws, the caller still has to call `retomar`.
 export function pausar({ raiz, plataforma = process.platform, ambiente = process.env, executar = executarDeVerdade, pidProprio = process.pid }) {
   exigirWindows(plataforma);
   for (const nome of CONJUNTO_LOCAL) {
@@ -717,13 +717,13 @@ export function pausar({ raiz, plataforma = process.platform, ambiente = process
   parar(CONJUNTO_LOCAL, { raiz, plataforma, ambiente, executar, pidProprio });
 }
 
-// Liga de novo as tarefas que o `pausar` desligou. Devolve os nomes das que não ligaram.
+// Re-enables the tasks `pausar` disabled. Returns the names of those that did not enable.
 export function retomar({ raiz, plataforma = process.platform, executar = executarDeVerdade }) {
   exigirWindows(plataforma);
   return CONJUNTO_LOCAL.filter((nome) => !mudarTarefa(raiz, nome, "/ENABLE", executar));
 }
 
-// Os processos vivos: do PowerShell no Windows, do ps nos outros.
+// The live processes: from PowerShell on Windows, from ps elsewhere.
 function processosLocais({ plataforma, executar }) {
   if (plataforma === "win32") return listarProcessos({ executar, local: true });
   const r = executar("ps", ["-axo", "pid=,ppid=,command="]);
@@ -731,21 +731,21 @@ function processosLocais({ plataforma, executar }) {
   return (r.stdout ?? "").split("\n").map((l) => l.match(/^\s*(\d+)\s+(\d+)\s+(.+)$/)).filter(Boolean).map(([, pid, pai, linha]) => ({ pid: Number(pid), pai: Number(pai), linha }));
 }
 
-// Diz qual serviço local deste workspace a linha de um processo é, ou undefined.
+// Says which local service of this workspace a process line is, or undefined.
 function reconhecedor(raiz, plataforma) {
   const { perfil } = lerCliente(raiz);
-  // O plist e a unit não passam --raiz: neles o workspace está no --env-file.
+  // The plist and unit do not pass --raiz: in them the workspace is in --env-file.
   const envFile = `--env-file=${plataforma === "linux" ? posix.join(barra(raiz), ".env") : join(raiz, ".env")} `;
   const doServico = (n, linha) => (plataforma === "win32" ? ehDoServico(n, linha, raiz) : ehDoServico(n, linha) && linha.includes(envFile));
   return (linha) => CONJUNTO_LOCAL.find((n) => doServico(n, linha)) ?? (perfil && ehGatewayOrfao(perfil, linha) ? "gateway" : undefined);
 }
 
-// O programa é o git, com ou sem pasta e aspas na frente.
+// The program is git, with or without folder and quotes in front.
 const EH_GIT = /^(?:"[^"]*[\\/]git(?:\.exe)?"|(?:\S*[\\/])?git(?:\.exe)?)(?:\s|$)/i;
 
-// Serviço morto no meio de um commit deixa .git/index.lock, e daí em diante todo commit do workspace falha. Apaga a trava que
-// sobrou depois de parar os serviços, só em instalação local e só se não há processo dela vivo nem git nenhum rodando, que
-// pode ser o da pessoa. Devolve se apagou; nunca lança.
+// A service killed midway through a commit leaves .git/index.lock, and from then on every workspace commit fails. Deletes the lock
+// left over after stopping the services, only on a local installation and only if there is no live process of it nor any git running, which
+// may be the person's. Returns whether it deleted; never throws.
 export function tirarTravaDoGit({ raiz, plataforma = process.platform, executar = executarDeVerdade }) {
   const trava = join(raiz, ".git", "index.lock");
   if (!lerCliente(raiz).local || !existsSync(trava)) return false;
@@ -759,13 +759,13 @@ export function tirarTravaDoGit({ raiz, plataforma = process.platform, executar 
   }
 }
 
-// O serviço deste workspace de dentro do qual este processo roda (o chat do painel, um comando do agente), ou null. Quem
-// vai parar os serviços cairia junto com ele: no Windows a parada mata a árvore do serviço, no Linux o systemd mata o cgroup
-// inteiro da unit e no macOS o launchd mata o grupo de processos.
+// The service of this workspace from inside which this process runs (the dashboard chat, an agent command), or null. Whoever
+// is going to stop the services would fall with it: on Windows stopping kills the service tree, on Linux systemd kills the unit's
+// whole cgroup and on macOS launchd kills the process group.
 export function dentroDeServico({ raiz, plataforma = process.platform, executar = executarDeVerdade, pidProprio = process.pid, ambiente = process.env, cgroup = () => readFileSync("/proc/self/cgroup", "utf8") }) {
   if (plataforma === "linux") {
     let texto = "";
-    try { texto = cgroup(); } catch { /* sistema sem cgroup: não é uma unit do systemd */ }
+    try { texto = cgroup(); } catch { /* system without cgroup: not a systemd unit */ }
     return CONJUNTO_LOCAL.find((n) => texto.split(/[/\n]/).includes(`${UNIT_PREFIXO(raiz)}${n}.service`)) ?? null;
   }
   const peloNome = plataforma === "darwin" && CONJUNTO_LOCAL.find((n) => ambiente.XPC_SERVICE_NAME === LABEL_MAC(raiz) + n);
@@ -781,10 +781,10 @@ export function dentroDeServico({ raiz, plataforma = process.platform, executar 
   return null;
 }
 
-// ---- De quem é cada serviço registrado ----
+// ---- Whose each registered service is ----
 const desfazerXml = (v) => v.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
 
-// As tarefas com o prefixo deste workspace e os argumentos de cada uma.
+// The tasks with this workspace's prefix and each one's arguments.
 function tarefasRegistradas(raiz, executar) {
   const prefixo = UNIT_PREFIXO(raiz);
   const script = `${EM_UTF8}Get-ScheduledTask | Where-Object { $_.TaskPath -eq '\\' -and $_.TaskName -like '${prefixo}*' } | ForEach-Object { [pscustomobject]@{ nome = $_.TaskName; linha = [string](($_.Actions | ForEach-Object { $_.Arguments }) -join ' ') } } | ConvertTo-Json -Compress`;
@@ -798,14 +798,14 @@ function tarefasRegistradas(raiz, executar) {
   });
 }
 
-// Uma entrada por plist ou unit que existe em disco, com o BRAIN_MOTOR e o BRAIN_WORKSPACE de dentro dela. Sem nenhum dos dois,
-// o arquivo inteiro é de outro programa (`alheio`); o vazio, cortado ou ilegível não diz de quem é, e vai com o `arquivo`.
+// One entry per plist or unit that exists on disk, with the BRAIN_MOTOR and BRAIN_WORKSPACE inside it. Without either,
+// the whole file belongs to another program (`alheio`); an empty, cut or unreadable one does not say whose it is, and goes with the `arquivo`.
 function arquivosRegistrados(prefixo, { pasta, extensao, variavel, inteiro }) {
   return CONJUNTO_LOCAL.flatMap((nome) => {
     const arquivo = join(pasta, `${prefixo}${nome}.${extensao}`);
     if (!existsSync(arquivo)) return [];
     let texto = "";
-    try { texto = readFileSync(arquivo, "utf8"); } catch { /* ilegível: fica sem dono */ }
+    try { texto = readFileSync(arquivo, "utf8"); } catch { /* unreadable: stays without owner */ }
     const dono = { rotulo: prefixo + nome, motor: variavel(texto, "BRAIN_MOTOR"), workspace: variavel(texto, "BRAIN_WORKSPACE") };
     if (dono.motor || dono.workspace) return [dono];
     return [inteiro.test(texto) ? { ...dono, alheio: true } : { ...dono, arquivo }];
@@ -816,28 +816,28 @@ const variavelDoPlist = (texto, nome) => {
   const m = texto.match(new RegExp(`<key>${nome}</key>\\s*<string>([^<]+)</string>`));
   return m ? desfazerXml(m[1]) : null;
 };
-// O inverso de linhaEnv.
+// The inverse of linhaEnv.
 const variavelDaUnit = (texto, nome) => {
   const m = texto.match(new RegExp(`^Environment=(?:"${nome}=(.+)"|${nome}=(.+))\\r?\\n`, "m"));
   if (!m) return null;
   return (m[1] === undefined ? m[2] : m[1].replace(/\\(["\\])/g, "$1")).replace(/%%/g, "%");
 };
 
-// Os serviços já registrados com os nomes de `raiz`, com o motor e o workspace de cada um (null no que não se lê). Serve
-// para a instalação local ver se os nomes são de outra; só lê.
+// The services already registered with the names of `raiz`, with each one's engine and workspace (null in what cannot be read). Used
+// by the local installation to see whether the names belong to another; read only.
 export function registros({ raiz, plataforma = process.platform, executar = executarDeVerdade, casa = homedir() } = {}) {
   if (plataforma === "win32") return tarefasRegistradas(raiz, executar);
   if (plataforma === "darwin") return arquivosRegistrados(LABEL_MAC(raiz), { pasta: pastaAgentes(casa), extensao: "plist", variavel: variavelDoPlist, inteiro: /<\/plist>/ });
   return arquivosRegistrados(UNIT_PREFIXO(raiz), { pasta: pastaUnits(casa), extensao: "service", variavel: variavelDaUnit, inteiro: /^ExecStart=/m });
 }
 
-// ---- Modo local: macOS (launchd) e Linux (systemd --user) ----
-// Só com `local` no cliente.json; o conjunto é o CONJUNTO_LOCAL. Nunca toca no ai.openclaw.gateway.
+// ---- Local mode: macOS (launchd) and Linux (systemd --user) ----
+// Only with `local` in cliente.json; the set is CONJUNTO_LOCAL. Never touches ai.openclaw.gateway.
 const linhaCmd = (comando, args) => [comando, ...args].join(" ");
 const pastaAgentes = (casa) => join(casa, "Library", "LaunchAgents");
 const pastaUnits = (casa) => join(casa, ".config", "systemd", "user");
 
-// O bootout volta antes de o launchd largar o serviço, e até lá o bootstrap é recusado.
+// bootout returns before launchd lets go of the service, and until then bootstrap is refused.
 const TENTATIVAS_BOOTSTRAP = 5;
 const ENTRE_TENTATIVAS_MS = 1_000;
 function bootstrapTeimoso(args, { executar, dormir }) {
@@ -893,7 +893,7 @@ function estadoMac({ raiz, executar, uid }) {
   });
 }
 
-// A unidade que liga cada serviço: o .timer quando há, senão o .service.
+// The unit that enables each service: the .timer when there is one, otherwise the .service.
 const unidadeLigada = (raiz, nome, u) => `${UNIT_PREFIXO(raiz)}${nome}.${u.timer ? "timer" : "service"}`;
 
 function instalarLinux({ raiz, motor, node, seco, executar, casa }) {
@@ -907,7 +907,7 @@ function instalarLinux({ raiz, motor, node, seco, executar, casa }) {
       gravarAtomico(join(pasta, `${UNIT_PREFIXO(raiz)}${nome}.service`), u.service);
       if (u.timer) gravarAtomico(join(pasta, `${UNIT_PREFIXO(raiz)}${nome}.timer`), u.timer);
     }
-    // O sob demanda não se liga: o painel e o timer o sobem quando alguém conecta.
+    // The on-demand one is not enabled: the dashboard and timer start it when someone connects.
     if (!UNITS[nome].sobDemanda) ligar.push(unidadeLigada(raiz, nome, u));
   }
   const comandos = [["--user", "daemon-reload"], ...ligar.map((u) => ["--user", "enable", "--now", u])];

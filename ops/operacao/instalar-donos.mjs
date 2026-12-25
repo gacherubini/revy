@@ -1,7 +1,7 @@
-// De quem são os nomes de uma instalação local: a pasta ~/.openclaw-<perfil>, os serviços e o banco. Os workspaces saem do
-// mesmo modelo, com os mesmos nomes, e duas instalações no mesmo computador usariam a mesma pasta, os mesmos serviços e o
-// mesmo volume: uma derrubaria a outra, e desinstalar uma apagaria os dados da outra. Aqui só se lê, e só é daqui o que se
-// prova: dono que não dá para saber não é daqui nem de outra, e quem apaga deixa no lugar.
+// Whose names a local installation's are: the ~/.openclaw-<profile> folder, the services and the database. Workspaces come from the
+// same template, with the same names, and two installations on the same computer would use the same folder, the same services and the
+// same volume: one would take down the other, and uninstalling one would delete the other's data. Here things are only read, and it is only
+// ours what is proven: an owner that cannot be known is neither ours nor another's, and whoever deletes leaves it in place.
 import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, realpathSync, statSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, parse, relative, resolve, sep } from "node:path";
@@ -17,21 +17,21 @@ const DESINSTALE_POR_LA = "Desinstale por lá";
 export const USE_OUTROS_NOMES = `Use nomes próprios neste workspace: ${COMO_TER_NOMES_PROPRIOS}`;
 const DESINSTALAR = "node ops/operacao/instalar.mjs --desinstalar";
 
-// O caminho sem link, junção nem nome curto do Windows. Do que ainda não existe, vale o da pasta de cima que existe.
+// The path without Windows links, junctions or short names. For what does not exist yet, the parent folder that does exist counts.
 export function caminhoReal(p) {
   const inteiro = resolve(p);
   try { return realpathSync.native(inteiro); } catch { return dirname(inteiro) === inteiro ? inteiro : join(caminhoReal(dirname(inteiro)), basename(inteiro)); }
 }
 const dobrarCaixa = (p) => (process.platform === "linux" ? p : p.toLowerCase());
 
-// `filho` é `pai` ou está dentro dele, pelo caminho real.
+// `filho` is `pai` or inside it, by the real path.
 export function contem(pai, filho) {
   const rel = relative(dobrarCaixa(caminhoReal(pai)), dobrarCaixa(caminhoReal(filho)));
   return rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel);
 }
 export const mesmaPasta = (a, b) => dobrarCaixa(caminhoReal(a)) === dobrarCaixa(caminhoReal(b));
 
-// ~/.openclaw-<perfil>. Nunca outra pasta, seja qual for o texto do perfil.
+// ~/.openclaw-<profile>. Never another folder, whatever the profile text.
 export function pastaDoPerfil(casa, perfil) {
   const nome = `.openclaw-${perfil}`;
   const pasta = join(resolve(casa), nome);
@@ -39,7 +39,7 @@ export function pastaDoPerfil(casa, perfil) {
   return pasta;
 }
 
-// Lança se a pasta do perfil está dentro do workspace ou do motor, ou um deles dentro dela: apagar uma levaria a outra.
+// Throws if the profile folder is inside the workspace or engine, or one of them inside it: deleting one would take the other.
 export function exigirPastasSeparadas(pasta, { motor, ws, instalando = false }) {
   for (const [oQue, outra, saida] of [["o workspace", ws, "Use outra pasta de workspace (--workspace <pasta>)"], ["o motor", motor, "Ponha o motor em outra pasta"]]) {
     if (!contem(pasta, outra) && !contem(outra, pasta)) continue;
@@ -47,10 +47,10 @@ export function exigirPastasSeparadas(pasta, { motor, ws, instalando = false }) 
   }
 }
 
-// Onde o macOS e o Linux montam disco externo e de rede.
+// Where macOS and Linux mount external and network disks.
 const MONTAGEM = /^(\/Volumes\/[^/]+|\/mnt\/[^/]+|\/media\/[^/]+\/[^/]+|\/run\/media\/[^/]+\/[^/]+)/;
 
-// Disco desligado ou de rede fora do ar, ou pasta que o sistema não deixa olhar: não dá para dizer se a pasta existe.
+// Disk off or network down, or a folder the system does not let one look at: cannot say whether the folder exists.
 export function foraDeAlcance(pasta) {
   try {
     statSync(pasta);
@@ -61,8 +61,8 @@ export function foraDeAlcance(pasta) {
   }
 }
 
-// De quem é o caminho que uma config, um serviço ou um container aponta: "daqui", "outra", "sumiu" (o motor ou o workspace
-// mudou de lugar ou foi apagado), "fora" (fora de alcance) ou null sem caminho.
+// Whose is the path a config, service or container points to: "daqui", "outra", "sumiu" (the engine or workspace
+// moved or was deleted), "fora" (out of reach) or null without a path.
 function deQuem(pasta, daqui) {
   if (!pasta) return null;
   if (mesmaPasta(pasta, daqui)) return "daqui";
@@ -70,12 +70,12 @@ function deQuem(pasta, daqui) {
   return foraDeAlcance(pasta) ? "fora" : "sumiu";
 }
 
-// Lança se o cliente.json em `nomesDe` não tem os nomes anotados na instalação: com outro nome, o que foi instalado ficaria
-// para trás e o que é de outro brain seria atingido. Instalação sem nomes anotados passa, e nada dela se prova por eles.
+// Throws if the cliente.json in `nomesDe` does not have the names noted at installation: with another name, what was installed would be
+// left behind and what belongs to another brain would be hit. An installation without noted names passes, and nothing of it is proven by them.
 export function exigirNomesGravados(instalacao, nomesDe, { ws, campos = NOMES_DA_INSTALACAO, depois = "rode de novo" }) {
   if (!temNomesGravados(instalacao)) return;
   const agora = nomesEscritos(nomesDe);
-  // O registro de antes de o "local" ser anotado só tem os quatro nomes: o "local" dele não se compara.
+  // The record from before "local" was noted only has the four names: its "local" is not compared.
   const mudaram = campos.filter((campo) => instalacao[campo] !== agora[campo] && !(campo === "local" && instalacao.local === undefined));
   if (!mudaram.length) return;
   const diferencas = mudaram.map((campo) => `${campo} era ${JSON.stringify(instalacao[campo]) ?? "vazio"} e agora ${agora[campo] === undefined ? "falta ou não vale" : `é ${JSON.stringify(agora[campo])}`}`);
@@ -85,8 +85,8 @@ export function exigirNomesGravados(instalacao, nomesDe, { ws, campos = NOMES_DA
 
 export const temNomesGravados = (instalacao) => NOMES_DA_INSTALACAO.some((campo) => instalacao?.[campo] !== undefined);
 
-// O que fazer quando os nomes são de outra instalação. O `--apagar-dados` de lá apaga o workspace anotado lá: só entra no
-// conselho se esse workspace é conhecido e não é o `ws` daqui.
+// What to do when the names belong to another installation. Its `--apagar-dados` deletes the workspace noted there: only goes into the
+// advice if that workspace is known and is not the `ws` here.
 function comoInstalar({ motor, workspace }, ws) {
   const deLa = motor ? lerInstalacao({ motor })?.workspace : undefined;
   if ([workspace, deLa].some((p) => p && mesmaPasta(p, ws))) return `Esse motor usa este mesmo workspace: rode lá ${DESINSTALAR}, que deixa os dados no lugar`;
@@ -94,7 +94,7 @@ function comoInstalar({ motor, workspace }, ws) {
   return `${USE_OUTROS_NOMES}. Ou, se não precisa mais daquele brain, rode ${DESINSTALAR} --apagar-dados na pasta do motor dele: isso apaga os dados dele, o workspace ${deLa} e o banco`;
 }
 
-// `ws` é o workspace que se está instalando, ou null nos outros comandos.
+// `ws` is the workspace being installed, or null in the other commands.
 function recusar(oQue, { motor, workspace }, ws) {
   const doDono = workspace ?? lerInstalacao({ motor })?.workspace;
   const quem = [doDono && `workspace ${doDono}`, motor && `motor ${resolve(motor)}`].filter(Boolean).join(", ");
@@ -105,9 +105,9 @@ const recusarFora = (oQue, pasta) => {
   throw new Error(`${oQue} aponta para ${pasta}, num disco que não responde: não dá para saber de quem é. Não mexi em nada. Ligue o disco e rode de novo`);
 };
 
-// A pasta do perfil e de quem ela é: null se não existe, senão { dono, motor, config }. `dono` é o do deQuem, ou
-// "desconhecido" se a config não aponta o motor de um brain. O gateway.sh grava nela o caminho do plugin, que fica no motor
-// de quem usa o perfil.
+// The profile folder and whose it is: null if it does not exist, otherwise { dono, motor, config }. `dono` is deQuem's, or
+// "desconhecido" if the config does not point to a brain engine. gateway.sh writes in it the plugin path, which is in the
+// engine of whoever uses the profile.
 export function donoDoPerfil(pasta, { motor }) {
   if (!existsSync(pasta)) return null;
   const FIM = "/ops/agente/plugin";
@@ -118,15 +118,15 @@ export function donoDoPerfil(pasta, { motor }) {
   return { dono: deQuem(doPerfil, motor) ?? "desconhecido", motor: doPerfil, config: dado ? "lida" : existsSync(arquivo) ? "ilegível" : "falta" };
 }
 
-// O temporário que o gateway.sh cria com `mktemp openclaw.json.brain-XXXXXX` ao lado da config; morto no meio no Windows,
-// ele fica. O prefixo brain- o separa de uma cópia da pessoa, como openclaw.json.backup.
+// The temporary file gateway.sh creates with `mktemp openclaw.json.brain-XXXXXX` next to the config; killed midway on Windows,
+// it stays. The brain- prefix tells it apart from a person's copy, like openclaw.json.backup.
 const TEMPORARIO_DA_CONFIG = /^openclaw\.json\.brain-[A-Za-z0-9]{6}$/;
 export const ehTemporarioDaConfig = (nome) => TEMPORARIO_DA_CONFIG.test(nome);
 
-// Instalar grava a config na pasta do perfil: a que já tem uma só serve se for daqui, ou de um motor que não existe mais.
-// Config estragada de perfil que esta instalação já anotou também: o gateway a refaz. Sem config, a pasta vazia, a que só
-// tem temporários do gateway.sh, ou a que um --desinstalar desta instalação parou de apagar (`apagando`); com outros
-// arquivos ela pode ser de um OpenClaw que guarda a config em outro lugar.
+// Installing writes the config in the profile folder: one that already has one only works if it is ours, or of an engine that no longer exists.
+// A broken config of a profile this installation already noted too: the gateway remakes it. Without config, an empty folder, one with
+// only gateway.sh temporaries, or one a --desinstalar of this installation stopped deleting (`apagando`); with other
+// files it may belong to an OpenClaw that keeps the config elsewhere.
 function exigirPerfilLivre(pasta, achado, { anotado, apagando }) {
   const OUTRO = `pode ser de outro OpenClaw seu. Não mexi em nada. Use outro "perfil" no config/cliente.json deste workspace ou, se essa pasta não serve mais, mude o nome dela`;
   if (achado.config === "falta") {
@@ -138,9 +138,9 @@ function exigirPerfilLivre(pasta, achado, { anotado, apagando }) {
   throw new Error(`${pasta} já existe e não é desta instalação: ${OUTRO}`);
 }
 
-// Lança se a pasta do perfil ou um serviço com os nomes de `nomesDe` (a pasta que tem o config/cliente.json) é de outra
-// instalação. `registros` é o do servico.mjs. `instalando` troca o conselho do fim da frase e não aceita perfil sem dono.
-// Serviço com o arquivo estragado só passa se os nomes anotados dizem que ele é daqui. Devolve os serviços registrados.
+// Throws if the profile folder or a service with the names of `nomesDe` (the folder with config/cliente.json) belongs to another
+// installation. `registros` is servico.mjs's. `instalando` changes the advice at the end of the sentence and does not accept a profile without owner.
+// A service with a broken file only passes if the noted names say it is ours. Returns the registered services.
 export function exigirNomesDaqui(nomesDe, { motor, ws, casa, registros, instalando = false }) {
   const instalaEm = instalando ? ws : null;
   const instalacao = lerInstalacao({ motor });
@@ -165,8 +165,8 @@ export function exigirNomesDaqui(nomesDe, { motor, ws, casa, registros, instalan
   return registrados;
 }
 
-// O banco que já existe com este nome: null se o Docker diz que não há, senão de qual motor e workspace o container subiu.
-// Os dois são null só com o volume, sem container, e quando o Docker não responde (`semResposta`, com o que ele disse).
+// The database that already exists with this name: null if Docker says there is none, otherwise from which engine and workspace the container started.
+// Both are null only with the volume, no container, and when Docker does not answer (`semResposta`, with what it said).
 export function donoDoBancoNoDocker(projeto, { executar = spawnSync } = {}) {
   const docker = (args) => executar("docker", args, { encoding: "utf8", timeout: TETO_DOCKER_MS, windowsHide: true });
   const naoHa = (r) => r.status !== null && /no such (object|container|volume)/i.test(String(r.stderr ?? ""));
@@ -177,8 +177,8 @@ export function donoDoBancoNoDocker(projeto, { executar = spawnSync } = {}) {
     return naoHa(volume) ? null : { motor: null, workspace: null, semResposta: ultimaLinha(volume) };
   }
   let rotulos = {};
-  try { rotulos = JSON.parse(r.stdout) ?? {}; } catch { /* sem rótulo que sirva: dono desconhecido */ }
-  // O compose junta com vírgula os arquivos que recebeu, e o caminho pode ter vírgula: antes vale o rótulo inteiro.
+  try { rotulos = JSON.parse(r.stdout) ?? {}; } catch { /* without a usable label: unknown owner */ }
+  // Compose joins with commas the files it received, and the path may have a comma: the whole label is tried first.
   const arquivo = (nome) => {
     const rotulo = String(rotulos[`com.docker.compose.project.${nome}`] ?? "");
     return existsSync(rotulo) || existsSync(dirname(rotulo)) ? rotulo : rotulo.split(",")[0];
@@ -188,8 +188,8 @@ export function donoDoBancoNoDocker(projeto, { executar = spawnSync } = {}) {
   return { motor, workspace: env ? dirname(env) : null };
 }
 
-// De quem é o banco que o `donoDoBanco` achou, como o deQuem, ou "desconhecido". Ele é de quem tem a senha, que fica no .env
-// do workspace: com o workspace igual, o motor pode ser outro.
+// Whose is the database `donoDoBanco` found, as deQuem, or "desconhecido". It belongs to whoever has the password, which is in the
+// workspace .env: with the same workspace, the engine may be another.
 export function situacaoDoBanco(achado, { motor, ws }) {
   if (!achado) return null;
   const peloWs = deQuem(achado.workspace, ws);
@@ -198,8 +198,8 @@ export function situacaoDoBanco(achado, { motor, ws }) {
   return peloMotor && peloMotor !== "sumiu" ? peloMotor : "desconhecido";
 }
 
-// Lança se o banco com o nome de `nomesDe` é de outra instalação ou, instalando, se não dá para saber de quem é ou este
-// workspace não tem a senha dele. Devolve o que o `donoDoBanco` achou.
+// Throws if the database with the name of `nomesDe` belongs to another installation or, when installing, if it cannot be known whose it is or this
+// workspace does not have its password. Returns what `donoDoBanco` found.
 export function exigirBancoDaqui(nomesDe, { motor, ws, donoDoBanco, instalando = false }) {
   const { projetoBanco } = lerCliente(nomesDe);
   const achado = donoDoBanco(projetoBanco);
@@ -218,8 +218,8 @@ export function exigirBancoDaqui(nomesDe, { motor, ws, donoDoBanco, instalando =
 
 export const apagarBancoNaMao = (projeto) => `docker rm -f ${containerDoBanco({ projetoBanco: projeto })} e docker volume rm ${projeto}_dados`;
 
-// Por que esta pasta não pode virar o workspace, ou null. Vale a pasta vazia (ou só com o config/cliente.json), a que já é o
-// workspace desta instalação e a que uma rodada parada no meio começou (só aceita vazia ou com .env). Nunca o motor, a pasta pessoal nem uma que contém um.
+// Why this folder cannot become the workspace, or null. An empty folder counts (or with only config/cliente.json), the one that already is this
+// installation's workspace and one a run stopped midway started (only accepts empty or with .env). Never the engine, the home folder or one containing one.
 export function recusaDaPasta(motor, workspace, { casa }) {
   const ws = resolve(workspace);
   if (contem(ws, motor) || contem(ws, casa) || contem(motor, ws)) {

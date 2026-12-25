@@ -1,7 +1,7 @@
-// O que o sino do painel mostra além dos pedidos de aprovação: resultado de rotina, lembrete, alerta e aviso de agente
-// (ops/operacao/aviso-de-agente.mjs: PR pronta, travou, pergunta do card, lead esperando…, com o rosto do agente).
-// Fica em estado/avisos.json (fora do git): os 50 mais recentes e o instante da última leitura.
-// Registrar nunca derruba quem chama: o aviso do sino é cortesia, o canal real (Telegram) já saiu.
+// What the dashboard bell shows besides approval requests: routine result, reminder, alert and agent notice
+// (ops/operacao/aviso-de-agente.mjs: ready PR, stuck, card question, lead waiting…, with the agent face).
+// Kept in estado/avisos.json (outside git): the 50 most recent and the instant of the last reading.
+// Recording never takes down the caller: the bell notice is a courtesy, the real channel (Telegram) already went out.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { gravarAtomico } from "../comum/util.mjs";
@@ -23,10 +23,10 @@ function ler(raiz) {
   }
 }
 
-// `link` (opcional): caminho deste painel que o sino abre ("/conversa?abrir=…"); outro site ou caminho estranho fica de fora.
-// `agente` (opcional): de quem é o aviso; o sino mostra o rosto dele. `chave` (opcional): avisos com a mesma chave ainda não
-// lidos viram um só, o mais novo, com o que veio antes em `antes` (vários passos do mesmo card não enchem o sino). `rotulo`
-// (opcional): o nome curto do evento ("Travou"); é ele que vai para o `antes` do próximo, sem repetir o título do card.
+// `link` (optional): path of this dashboard the bell opens ("/conversa?abrir=…"); another site or odd path is left out.
+// `agente` (optional): whose notice; the bell shows its face. `chave` (optional): unread notices with the same key become
+// one, the newest, with what came before in `antes` (several steps of one card do not fill the bell). `rotulo`
+// (optional): the short event name ("Travou"); it is what goes into the next one's `antes`, without repeating the card title.
 const LINK_DO_PAINEL = /^\/(?!\/)[^\s\\]{0,300}$/;
 export function registrarAviso(raiz, { tipo, titulo, texto = "", agora = Date.now(), link = null, agente = null, chave = null, rotulo = null }) {
   try {
@@ -45,7 +45,7 @@ export function registrarAviso(raiz, { tipo, titulo, texto = "", agora = Date.no
   }
 }
 
-// Mais recentes primeiro; `novos` conta o que chegou depois da última leitura.
+// Most recent first; `novos` counts what arrived after the last reading.
 export function lerAvisos(raiz) {
   const { avisos, lidoEm } = ler(raiz);
   return { avisos: [...avisos].reverse(), novos: avisos.filter((a) => a.quando > lidoEm).length };

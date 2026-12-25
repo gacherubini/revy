@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Quanto demora cada turno do painel: só números, nunca pessoa, pergunta, resposta nem id de conversa.
-//   node ops/operacao/tempos.mjs [--mes AAAA-MM]     mediana e p90 de cada medida
+// How long each dashboard turn takes: only numbers, never person, question, answer or conversation id.
+//   node ops/operacao/tempos.mjs [--mes YYYY-MM]     median and p90 of each measure
 import { appendFileSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -11,7 +11,7 @@ const CAMPOS = ["subidaMs", "turnoMs", "chamadas", "procuras"];
 const mesDe = (agora) => new Date(agora).toISOString().slice(0, 7);
 const arquivoDe = (raiz, mes) => join(raiz, "estado", `tempos-${mes}.log`);
 
-// `saiu`/`voltou`: quando o painel mandou e recebeu. `subidaMs` vai do envio ao passo `inicio`; sem ele, null.
+// `saiu`/`voltou`: when the dashboard sent and received. `subidaMs` goes from sending to the `inicio` step; without it, null.
 export function tempoDoTurno({ saiu, voltou, eventos }) {
   const inicio = eventos.find((e) => e?.tipo === "inicio");
   const m = medir(eventos, saiu);
@@ -40,7 +40,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   const i = process.argv.indexOf("--mes");
   const mes = i > 0 ? process.argv[i + 1] : mesDe(Date.now());
   let linhas = [];
-  try { linhas = readFileSync(arquivoDe(raizDoWorkspace(), mes), "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l)); } catch { /* mês sem registro */ }
+  try { linhas = readFileSync(arquivoDe(raizDoWorkspace(), mes), "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l)); } catch { /* month without records */ }
   const r = resumirTempos(linhas);
   console.log(`${mes}: ${r.turnos} turno(s)`);
   for (const c of CAMPOS) console.log(`${c.padEnd(10)} mediana ${r[c].mediana ?? "-"}  p90 ${r[c].p90 ?? "-"}`);

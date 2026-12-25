@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// Mede a memória na VPS enquanto conversas do claude rodam: free, processos claude, navegador e /tmp.
+// Measures memory on the VPS while claude conversations run: free, claude processes, browser and /tmp.
 //   node ops/operacao/medir-memoria.mjs --minutos 10
-// Amostra a cada 5 s e imprime o JSON do pico no fim (ou no Ctrl-C). Só roda em Linux; as funções puras testam em qualquer lugar.
+// Samples every 5 s and prints the peak JSON at the end (or on Ctrl-C). Only runs on Linux; the pure functions test anywhere.
 import { basename, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { executar } from "../claude-code/proc.mjs";
@@ -15,7 +15,7 @@ export function lerFree(texto) {
   return { totalMb: Number(mem[1]), disponivelMb: Number(mem[2]), swapUsadoMb: Number(swap[1]) };
 }
 
-// Linhas de `ps -eo rss=,args=`: { rssKb, args, primeiro } (primeiro = basename do 1º token do args)
+// `ps -eo rss=,args=` lines: { rssKb, args, primeiro } (primeiro = basename of the 1st args token)
 function linhasDoPs(texto) {
   const saida = [];
   for (const linha of String(texto).split("\n")) {
@@ -64,7 +64,7 @@ export function pico(amostras) {
   };
 }
 
-// Junta as três saídas numa amostra; null se algum comando falhou ou não deu para ler (a amostra é descartada).
+// Joins the three outputs into one sample; null if a command failed or could not be read (the sample is discarded).
 export function montarAmostra(free, ps, df) {
   for (const r of [free, ps, df]) if (!r || r.status !== 0 || r.timeout) return null;
   const f = lerFree(free.stdout);

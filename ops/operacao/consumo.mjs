@@ -1,14 +1,14 @@
 #!/usr/bin/env node
-// Quanto cada pessoa gastou hoje e os tetos dela. O uso sai do que o OpenClaw grava por
-// turno em <estado>/agents/<pessoa>/agent/openclaw-agent.sqlite (tabela transcript_events):
-// cada resposta do modelo traz tokens e custo, cada resultado de tool é uma chamada.
-// Só números saem daqui: o texto das mensagens é lido para contar e descartado.
+// How much each person spent today and their caps. Usage comes from what OpenClaw writes per
+// turn in <state>/agents/<person>/agent/openclaw-agent.sqlite (table transcript_events):
+// each model reply brings tokens and cost, each tool result is a call.
+// Only numbers leave here: message text is read to count and discarded.
 //
-// Os tetos moram em config/tetos.json: um padrão e a exceção por pessoa. Quem aplica é o
-// plugin ops/agente/plugin (roda dentro do gateway) com a guarda criada aqui.
+// The caps live in config/tetos.json: a default and the exception per person. The ops/agente/plugin
+// plugin (runs inside the gateway) applies them with the guard created here.
 //
-// Uso:
-//   node ops/operacao/consumo.mjs [--raiz <dir>] [--estado <pasta do OpenClaw>]    imprime o uso de hoje
+// Usage:
+//   node ops/operacao/consumo.mjs [--raiz <dir>] [--estado <OpenClaw folder>]    prints today's usage
 import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
@@ -29,38 +29,38 @@ const SLUG = /^[a-z][a-z0-9-]*$/;
 const NOME_DE_MODELO = /^[a-z0-9._-]{1,60}$/i;
 const DIA_MS = 24 * 60 * 60 * 1000;
 
-// Preço por milhão de tokens, em dólar. ESTIMATIVA: o OpenClaw já grava o custo de cada
-// resposta com o catálogo dele, e esta tabela só entra quando ele não gravou.
-// opencode-go: deduzido do custo gravado nas sessões desta máquina em 10 out 2026.
-// deepseek: tarifa de pico citada em docs/providers/deepseek.md do OpenClaw 2026.9.9.
-// O Go é assinatura: o valor é o que o uso consome da cota, não uma cobrança à parte.
+// Price per million tokens, in dollars. ESTIMATE: OpenClaw already writes each reply's cost
+// with its catalog, and this table only applies when it did not.
+// opencode-go: deduced from the cost written in this machine's sessions on 10 Oct 2026.
+// deepseek: peak rate cited in OpenClaw 2026.9.9's docs/providers/deepseek.md.
+// Go is a subscription: the value is what usage consumes of the quota, not a separate charge.
 export const PRECOS = {
   "opencode-go/deepseek-v4.1-flash": { entrada: 0.15, saida: 0.6, cacheLido: 0.003, cacheGravado: 0 },
   "deepseek/deepseek-flash": { entrada: 0.3, saida: 1.2, cacheLido: 0.006, cacheGravado: 0 },
   "deepseek/deepseek-v4.1-flash": { entrada: 0.3, saida: 1.2, cacheLido: 0.006, cacheGravado: 0 },
-  // Claude: tabela da skill claude-api (cache de 6 out 2026). Cache gravado a 1,25x a entrada (5 min);
-  // o cache lido do Haiku não está na tabela e foi estimado a 10% da entrada.
+  // Claude: table from the claude-api skill (cache of 6 Oct 2026). Cache written at 1.25x input (5 min);
+  // Haiku's cache read is not in the table and was estimated at 10% of input.
   "anthropic/claude-opus-5-5": { entrada: 4, saida: 20, cacheLido: 0.2, cacheGravado: 5 },
   "anthropic/claude-sonnet-5-5": { entrada: 2, saida: 10, cacheLido: 0.2, cacheGravado: 2.5 },
   "anthropic/claude-haiku-5-5": { entrada: 0.1, saida: 0.5, cacheLido: 0.01, cacheGravado: 0.125 },
 };
 
-// Padrões medidos nas 24 sessões desta máquina (10 out 2026): turno comum faz 3 chamadas de
-// tool (p90 de 9) e custa US$ 0,001; os descontrolados fizeram 29, 38, 50 e 102 e o mais caro
-// custou US$ 0,023. 20 chamadas dá o dobro do p90; US$ 0,50 por dia cobre uns 400 turnos comuns.
-// claudeUsdPorMes: o teto do Claude escolhido no painel, por pessoa e por mês (spec do banco, seção 6).
+// Defaults measured on this machine's 24 sessions (10 Oct 2026): a common turn makes 3 tool
+// calls (p90 of 9) and costs US$ 0.001; runaway ones made 29, 38, 50 and 102 and the most expensive
+// cost US$ 0.023. 20 calls gives twice the p90; US$ 0.50 a day covers about 400 common turns.
+// claudeUsdPorMes: the Claude cap chosen on the dashboard, per person per month (database spec, section 6).
 export const TETOS_PADRAO = { toolsPorTurno: 20, usdPorDia: 0.5, claudeUsdPorMes: 100 };
 export const PISO_PADRAO = { USD: 2, CNY: 15 };
 
 export const FRASE_TETO_DIA = "Seu limite de uso de hoje acabou. Amanhã eu volto a responder.";
 export const FRASE_TETO_AGENTE = "Cheguei ao meu limite de gasto de hoje. Libere mais em Ajustes, Agentes, ou fale comigo amanhã.";
 export const FRASE_TETO_TOOLS = "Limite de chamadas de tool deste turno atingido. Não chame mais nenhuma tool: responda agora com o que já tem e diga o que faltou.";
-// Como o pedido agendado começa (ops/aprovacao/crons.mjs): cron não é barrado pelo teto do dia.
-// Lido na hora: crons.mjs -> ... -> modelo.mjs -> consumo.mjs fecha um ciclo, e quem entra por
-// crons.mjs chega aqui antes de PREAMBULO existir.
+// How a scheduled request starts (ops/aprovacao/crons.mjs): cron is not barred by the day cap.
+// Read on the spot: crons.mjs -> ... -> modelo.mjs -> consumo.mjs closes a cycle, and whoever enters through
+// crons.mjs gets here before PREAMBULO exists.
 const marcaDeCron = () => PREAMBULO.slice(0, PREAMBULO.indexOf(","));
 
-// Onde o OpenClaw guarda o estado do perfil: o mesmo caminho que ops/agente/gateway.sh monta.
+// Where OpenClaw keeps the profile state: the same path ops/agente/gateway.sh builds.
 export function estadoDoOpenClaw(ambiente = process.env) {
   const perfil = perfilDoOpenClaw({ env: ambiente });
   return join(homedir(), perfil ? `.openclaw-${perfil}` : ".openclaw");
@@ -78,7 +78,7 @@ function validarTeto(t, onde) {
   return t;
 }
 
-// Recusa o arquivo inteiro se uma linha estiver errada: teto pela metade é pior que o padrão.
+// Refuses the whole file if one line is wrong: half a cap is worse than the default.
 export function validarTetos(bruto) {
   if (!bruto || typeof bruto !== "object" || Array.isArray(bruto)) throw new Error("tetos: o arquivo deve ser um objeto");
   for (const k of Object.keys(bruto)) if (!["padrao", "pessoas", "pisoSaldo", "extras", "agentes", "extrasAgentes"].includes(k)) throw new Error(`tetos: campo desconhecido: ${k}`);
@@ -98,7 +98,7 @@ export function validarTetos(bruto) {
     if (!(typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= 100000)) throw new Error(`tetos: pisoSaldo.${moeda} deve ser número`);
     piso[moeda] = v;
   }
-  // "Liberar mais" do painel: um valor a mais no teto do dia, só no dia marcado.
+  // The dashboard's "Allow more": an extra amount on the day cap, only on the marked day.
   const extras = {};
   const brutos = bruto.extras ?? {};
   if (typeof brutos !== "object" || Array.isArray(brutos)) throw new Error("tetos: extras deve ser objeto");
@@ -107,7 +107,7 @@ export function validarTetos(bruto) {
     if (!e || typeof e !== "object" || !/^\d{4}-\d{2}-\d{2}$/.test(e.dia ?? "") || !valor(e.usd, 1000)) throw new Error(`tetos: extras.${p} deve ter dia e usd`);
     extras[p] = { dia: e.dia, usd: e.usd };
   }
-  // Limite por dia de um agente (Ajustes, Agentes) e o "Liberar mais" dele. Só aparecem quando há algum.
+  // An agent's daily limit (Settings, Agents) and its "Allow more". They only show when there is some.
   const porAgente = {};
   for (const [campo, conferir] of [["agentes", (e) => valor(e?.usdPorDia, 1000) && { usdPorDia: e.usdPorDia }], ["extrasAgentes", (e) => /^\d{4}-\d{2}-\d{2}$/.test(e?.dia ?? "") && valor(e.usd, 1000) && { dia: e.dia, usd: e.usd }]]) {
     const linhas = bruto[campo] ?? {};
@@ -121,7 +121,7 @@ export function validarTetos(bruto) {
   return { padrao, pessoas, pisoSaldo: piso, extras, ...porAgente };
 }
 
-// O limite do dia de um agente, já com o que foi liberado hoje. Sem limite: null.
+// An agent's day limit, already including what was allowed today. No limit: null.
 export function tetoDoAgente(tetos, agente, agora = Date.now()) {
   const base = tetos.agentes && Object.hasOwn(tetos.agentes, agente) ? tetos.agentes[agente].usdPorDia : null;
   if (base === null) return null;
@@ -129,7 +129,7 @@ export function tetoDoAgente(tetos, agente, agora = Date.now()) {
   return { usdPorDia: Math.round((base + hoje) * 100) / 100, base, ...(hoje && { extraHoje: hoje }) };
 }
 
-// Grava o limite do agente (`usd` null tira) ou, com `liberar`, soma um valor só para hoje.
+// Writes the agent's limit (`usd` null removes it) or, with `liberar`, adds an amount for today only.
 export function definirTetoDoAgente(raiz, agente, { usd, liberar = false }, agora = Date.now()) {
   if (!SLUG.test(agente ?? "")) throw new Error("agente inválido");
   if (usd !== null && !valor(usd, 1000)) throw new Error("valor inválido");
@@ -147,7 +147,7 @@ export function definirTetoDoAgente(raiz, agente, { usd, liberar = false }, agor
   gravarAtomico(arquivo, JSON.stringify(bruto, null, 2) + "\n");
 }
 
-// Sem arquivo vale o padrão. Arquivo inválido lança: quem chama decide (a guarda cai no padrão).
+// Without a file the default applies. An invalid file throws: the caller decides (the guard falls to the default).
 export function lerTetos(raiz) {
   const arquivo = arquivoTetos(raiz);
   return validarTetos(existsSync(arquivo) ? JSON.parse(readFileSync(arquivo, "utf8")) : {});
@@ -160,7 +160,7 @@ export function tetoDe(tetos, pessoa, agora = Date.now()) {
   return teto;
 }
 
-// Liberar mais para uma pessoa: "hoje" soma ao extra do dia; "teto" troca o teto diário dela de vez.
+// Allowing more for a person: "hoje" adds to the day's extra; "teto" changes their daily cap for good.
 export function liberarMais(raiz, pessoa, { modo, usd }, agora = Date.now()) {
   if (!SLUG.test(pessoa ?? "")) throw new Error("pessoa inválida");
   if (!valor(usd, 1000)) throw new Error("valor inválido");
@@ -179,9 +179,9 @@ export function liberarMais(raiz, pessoa, { modo, usd }, agora = Date.now()) {
 const numero = (v) => (typeof v === "number" && Number.isFinite(v) && v > 0 ? v : 0);
 const ZERO = () => ({ tokensEntrada: 0, tokensSaida: 0, tokensCache: 0, custoUsd: 0, chamadasModelo: 0, chamadasTool: 0, turnos: 0, semPreco: 0 });
 const CAMPOS = Object.keys(ZERO());
-// Os modelos de uma sessão no diário: só nome válido e números, o que veio de fora não passa.
+// A session's models in the diary: only valid name and numbers, what came from outside does not pass.
 const modelosValidos = (m) => Object.entries(m && typeof m === "object" ? m : {}).filter(([nome, v]) => /^[a-z0-9._-]{1,60}\/[a-z0-9._-]{1,60}$/i.test(nome) && v && typeof v === "object").map(([nome, v]) => [nome, { usd: numero(v.usd), respostas: numero(v.respostas) }]);
-// Duas leituras do mesmo dia: fica o maior de cada modelo, como nos outros campos da sessão.
+// Two readings of the same day: the larger of each model stays, as in the other session fields.
 function juntarModelos(antes, agora) {
   const saida = Object.fromEntries(modelosValidos(antes));
   for (const [m, v] of modelosValidos(agora)) saida[m] = { usd: Math.max(saida[m]?.usd ?? 0, v.usd), respostas: Math.max(saida[m]?.respostas ?? 0, v.respostas) };
@@ -193,12 +193,12 @@ function custoPelaTabela(modelo, u) {
   if (!p) return null;
   return (numero(u.input) * p.entrada + numero(u.output) * p.saida + numero(u.cacheRead) * p.cacheLido + numero(u.cacheWrite) * p.cacheGravado) / 1e6;
 }
-// Custo de uma chamada ao modelo (o `usage` de uma mensagem do transcript). O do OpenClaw vale quando
-// existe; zero com tokens é modelo sem preço no catálogo dele. Null quando nem a tabela tem preço.
+// Cost of one model call (the `usage` of a transcript message). OpenClaw's counts when it
+// exists; zero with tokens is a model without price in its catalog. Null when not even the table has a price.
 export const custoDaChamada = (modelo, u) => numero(u?.cost?.total) || custoPelaTabela(modelo, u ?? {});
 
-// Soma o dia de `agora` (São Paulo) de um perfil, por sessão. `abrir` e `descomprimir` vêm de
-// node:sqlite e node:zlib; evento que não dá para ler conta em `ilegiveis` e não derruba a soma.
+// Sums the day of `agora` (São Paulo) of a profile, per session. `abrir` and `descomprimir` come from
+// node:sqlite and node:zlib; an event that cannot be read counts in `ilegiveis` and does not break the sum.
 function somarPerfil(arquivo, { agora, abrir, descomprimir }) {
   const hoje = diaDe(agora);
   const sessoes = {};
@@ -230,7 +230,7 @@ function somarPerfil(arquivo, { agora, abrir, descomprimir }) {
       const custo = custoDaChamada(modelo, u);
       if (custo === null) s.semPreco++;
       else s.custoUsd += custo;
-      // Quanto de cada modelo: o Consumo e o Meu perfil mostram por pessoa.
+      // How much of each model: Usage and My profile show it per person.
       if (modelo) { const mm = ((s.modelos ??= {})[modelo] ??= { usd: 0, respostas: 0 }); mm.usd += custo ?? 0; mm.respostas++; }
       const run = m.__openclaw?.runId;
       if (typeof run === "string" && !(turnos[l.session_id] ??= new Set()).has(run)) {
@@ -245,15 +245,15 @@ function somarPerfil(arquivo, { agora, abrir, descomprimir }) {
   return { sessoes, ultimo, ilegiveis };
 }
 
-// pastaDeEstado chama o git a cada vez, e o painel passa por aqui a cada 5 segundos: guarda por raiz.
+// pastaDeEstado calls git each time, and the dashboard goes through here every 5 seconds: cache per root.
 const pastas = new Map();
 export function pastaDoBrain(raiz) {
   if (!pastas.has(raiz)) pastas.set(raiz, pastaDeEstado(raiz));
   return pastas.get(raiz);
 }
 
-// Onde fica o diário do dia: a tabela consumo_dia do banco. Sem banco configurado (testes, máquina
-// sem Postgres), só na memória do processo. Banco fora do ar: lê vazio e não grava; nada vai para arquivo.
+// Where the day diary lives: the consumo_dia database table. Without a configured database (tests, a machine
+// without Postgres), only in process memory. Database down: reads empty and does not write; nothing goes to a file.
 export function diarioNoBanco(abrirBanco) {
   return {
     async ler(dia) {
@@ -282,17 +282,17 @@ export function diarioDe(raiz) {
   return diarios.get(chave);
 }
 
-// O uso de hoje por pessoa. O OpenClaw apaga e compacta transcrição, então o que já foi
-// contado fica num diário (diarioDe), por sessão, e só cresce durante o dia. Leitura com menos
-// de `maxIdadeMs` devolve o diário sem abrir o sqlite do OpenClaw.
-// Nunca lança: perfil sem leitura entra em `falhas` e os outros seguem.
+// Today's usage per person. OpenClaw deletes and compacts transcripts, so what was already
+// counted is kept in a diary (diarioDe), per session, and only grows during the day. A reading younger
+// than `maxIdadeMs` returns the diary without opening OpenClaw's sqlite.
+// Never throws: a profile without reading goes into `falhas` and the others go on.
 export async function usoDoDia({ raiz, estado, pessoas, agora = Date.now(), maxIdadeMs = 30_000, diario: diarioDado = null }) {
   const hoje = diaDe(agora);
   const guarda = diarioDado ?? (raiz ? diarioDe(raiz) : null);
   const lido = guarda ? await guarda.ler(hoje).catch(() => null) : null;
   const diario = lido && lido.pessoas && typeof lido.pessoas === "object" ? lido : { dia: hoje, quando: 0, pessoas: {} };
   const nomes = pessoas.filter((p) => typeof p === "string" && SLUG.test(p));
-  // O diário é por entrada do gateway (a Revy e cada pessoa--agente); a soma por pessoa vem no fim.
+  // The diary is per gateway entry (Revy and each person--agent); the sum per person comes at the end.
   const entradas = entradasDasPessoas(nomes, estado ?? "");
   const falhasDe = new Set();
   const fresco = agora - diario.quando < maxIdadeMs && agora >= diario.quando && entradas.every((p) => Object.hasOwn(diario.pessoas, p));
@@ -308,7 +308,7 @@ export async function usoDoDia({ raiz, estado, pessoas, agora = Date.now(), maxI
     for (const p of entradas) {
       const arquivo = join(estado, "agents", p, "agent", "openclaw-agent.sqlite");
       const anterior = Object.hasOwn(diario.pessoas, p) ? diario.pessoas[p] : { sessoes: {}, ultimo: null };
-      // Perfil que nunca conversou não tem banco: uso zero, não falha.
+      // A profile that never talked has no database: zero usage, not a failure.
       if (!existsSync(arquivo)) { diario.pessoas[p] = anterior; continue; }
       try {
         const lido = somarPerfil(arquivo, opcoes);
@@ -325,7 +325,7 @@ export async function usoDoDia({ raiz, estado, pessoas, agora = Date.now(), maxI
       }
     }
     diario.quando = agora;
-    // Sem diário: a próxima leitura refaz a conta.
+    // Without a diary: the next reading redoes the count.
     await guarda?.gravar(diario).catch(() => {});
   }
   const porPessoa = {};
@@ -344,7 +344,7 @@ export async function usoDoDia({ raiz, estado, pessoas, agora = Date.now(), maxI
     }
     porPessoa[p] = { ...soma, porModelo };
   }
-  // O gasto de hoje por agente, somando as pessoas: é o que o limite por agente olha.
+  // Today's spend per agent, summing people: it is what the per-agent limit looks at.
   const porAgente = {};
   for (const e of entradas) {
     for (const s of Object.values(diario.pessoas[e]?.sessoes ?? {})) porAgente[agenteDaEntrada(e)] = (porAgente[agenteDaEntrada(e)] ?? 0) + numero(s?.custoUsd);
@@ -352,9 +352,9 @@ export async function usoDoDia({ raiz, estado, pessoas, agora = Date.now(), maxI
   return { dia: hoje, quando: diario.quando, motivo: null, agentes: porAgente, pessoas: porPessoa, ultimo, falhas: [...falhasDe] };
 }
 
-// A guarda que o plugin do gateway chama. `antesDaResposta` roda antes de o modelo ser chamado
-// e `antesDaTool` antes de cada tool. Qualquer falha de leitura deixa passar: medidor quebrado
-// não pode calar o escritório.
+// The guard the gateway plugin calls. `antesDaResposta` runs before the model is called
+// and `antesDaTool` before each tool. Any read failure lets through: a broken meter
+// must not silence the office.
 export function criarGuarda({ raiz, estado = estadoDoOpenClaw(), agora = () => Date.now(), maxIdadeMs = 10_000, diario = null }) {
   const porTurno = new Map();
   const tetos = () => {
@@ -363,11 +363,11 @@ export function criarGuarda({ raiz, estado = estadoDoOpenClaw(), agora = () => D
   return {
     async antesDaResposta({ agentId: entrada, corpo }) {
       try {
-        // A entrada do gateway é a pessoa ou pessoa--agente; o teto e o gasto são da pessoa.
+        // The gateway entry is the person or person--agent; cap and spend belong to the person.
         const agentId = typeof entrada === "string" ? pessoaDaEntrada(entrada) : entrada;
         const pessoas = lerPessoas(raiz);
         if (typeof agentId !== "string" || !Object.hasOwn(pessoas, agentId)) return undefined;
-        // O limite do agente vale para qualquer pessoa, o dono também: foi ele quem pôs. A rotina segue.
+        // The agent limit applies to anyone, the owner too: they set it. The routine goes on.
         const agente = agenteDaEntrada(String(entrada)), doAgente = tetoDoAgente(tetos(), agente, agora());
         if (doAgente && !(typeof corpo === "string" && corpo.includes(marcaDeCron()))) {
           const gasto = (await usoDoDia({ raiz, estado, pessoas: Object.keys(pessoas), agora: agora(), maxIdadeMs, diario })).agentes?.[agente] ?? 0;
@@ -376,9 +376,9 @@ export function criarGuarda({ raiz, estado = estadoDoOpenClaw(), agora = () => D
             return { handled: true, reply: { text: fraseEm(idiomaDaPessoa(raiz, agentId), FRASE_TETO_AGENTE) } };
           }
         }
-        // O dono é contado, nunca bloqueado.
+        // The owner is counted, never blocked.
         if (pessoas[agentId].dono === true) return undefined;
-        // Cron roda sempre: o teto do dia corta a conversa, não a rotina do escritório.
+        // Cron always runs: the day cap cuts the conversation, not the office routine.
         if (typeof corpo === "string" && corpo.includes(marcaDeCron())) return undefined;
         const uso = await usoDoDia({ raiz, estado, pessoas: [agentId], agora: agora(), maxIdadeMs, diario });
         const teto = tetoDe(tetos(), agentId).usdPorDia;
@@ -393,12 +393,12 @@ export function criarGuarda({ raiz, estado = estadoDoOpenClaw(), agora = () => D
       try {
         const agentId = typeof entrada === "string" ? pessoaDaEntrada(entrada) : entrada;
         if (typeof agentId !== "string" || !SLUG.test(agentId) || typeof runId !== "string" || !runId) return undefined;
-        // No modo directory a tool de MCP vem embrulhada: o tool_call passa por aqui e a tool que
-        // ele chama passa de novo. Contar os dois cortava o turno na metade das chamadas reais.
+        // In directory mode an MCP tool comes wrapped: the tool_call goes through here and the tool it
+        // calls goes through again. Counting both cut the turn at half the real calls.
         if (toolName === "tool_call") return undefined;
         const n = (porTurno.get(runId) ?? 0) + 1;
         porTurno.set(runId, n);
-        // Turno acabado não avisa: os mais antigos saem quando o mapa cresce.
+        // A finished turn does not warn: the oldest leave when the map grows.
         if (porTurno.size > 500) porTurno.delete(porTurno.keys().next().value);
         const teto = tetoDe(tetos(), agentId).toolsPorTurno;
         if (n <= teto) return undefined;

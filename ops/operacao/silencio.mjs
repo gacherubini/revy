@@ -1,6 +1,6 @@
-// O horário de silêncio dos avisos (Ajustes, Notificações), por pessoa: config/silencio.json
-// { "<pessoa>": { "ligado": true, "de": 22, "ate": 7 } }, horas cheias no fuso da casa. No intervalo o push não sai e o app
-// do computador não recebe; o aviso continua no sino.
+// Notification quiet hours (Settings, Notifications), per person: config/silencio.json
+// { "<person>": { "ligado": true, "de": 22, "ate": 7 } }, full hours in the home time zone. In the interval push does not go out and the computer
+// app does not receive; the notice stays in the bell.
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fusoDe } from "../comum/fuso.mjs";
@@ -12,7 +12,7 @@ const hora = (h) => Number.isInteger(h) && h >= 0 && h <= 23;
 
 function todos(raiz) {
   const arquivo = join(raiz, ARQUIVO_SILENCIO);
-  try { const d = existsSync(arquivo) ? JSON.parse(readFileSync(arquivo, "utf8")) : {}; return ehObjeto(d) ? d : {}; } catch { return {}; } // arquivo quebrado: avisa como sempre
+  try { const d = existsSync(arquivo) ? JSON.parse(readFileSync(arquivo, "utf8")) : {}; return ehObjeto(d) ? d : {}; } catch { return {}; } // broken file: notifies as usual
 }
 
 export function lerSilencio(raiz, pessoa) {
@@ -28,7 +28,7 @@ export function gravarSilencio(raiz, pessoa, { ligado, de, ate } = {}) {
   return ARQUIVO_SILENCIO;
 }
 
-// A hora de agora cai no intervalo? "das 22 às 7" atravessa a meia-noite.
+// Does the current hour fall in the interval? "from 22 to 7" crosses midnight.
 export function emSilencio(raiz, pessoa, agora = Date.now()) {
   const { ligado, de, ate } = lerSilencio(raiz, pessoa);
   if (!ligado) return false;

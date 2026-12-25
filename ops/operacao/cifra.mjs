@@ -1,11 +1,11 @@
-// Cifra do backup noturno: AES-256-GCM em fluxo (o .tgz da noite não cabe inteiro na memória).
-// Formato do arquivo (.tgz.gbb): "GBB1" + IV de 12 bytes + texto cifrado + tag de 16 bytes no fim.
-// A chave é o BACKUP_CHAVE do .env: 32 bytes em base64 (node -e "console.log(require('crypto').randomBytes(32).toString('base64'))").
-// Perder a chave é perder o backup: guarde uma cópia fora da VPS (gerenciador de senhas).
+// Nightly backup encryption: streaming AES-256-GCM (the night's .tgz does not fit whole in memory).
+// File format (.tgz.gbb): "GBB1" + 12-byte IV + ciphertext + 16-byte tag at the end.
+// The key is BACKUP_CHAVE from .env: 32 bytes in base64 (node -e "console.log(require('crypto').randomBytes(32).toString('base64'))").
+// Losing the key is losing the backup: keep a copy off the VPS (password manager).
 //
-// decifrar nunca entrega texto claro no caminho final antes da tag conferir: grava em <saída>.parcial,
-// confere e só então renomeia; em qualquer falha o parcial é apagado. As mensagens de erro não trazem
-// a chave nem o que veio de dentro do arquivo.
+// decifrar never delivers clear text at the final path before the tag checks: writes to <output>.parcial,
+// checks and only then renames; on any failure the partial is deleted. Error messages carry neither
+// the key nor what came from inside the file.
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 import { chmodSync, closeSync, createReadStream, createWriteStream, openSync, readSync, renameSync, rmSync, statSync } from "node:fs";
 import { Readable } from "node:stream";
@@ -18,7 +18,7 @@ const CABECALHO = MAGIA.length + IV_BYTES;
 
 const erro = (mensagem) => new Error(mensagem);
 
-// Só o tamanho é conferido (base64 tolerante demais para mais que isso); o valor nunca vai para a mensagem.
+// Only the size is checked (base64 is too lenient for more than that); the value never goes into the message.
 export function validarChave(base64) {
   const chave = typeof base64 === "string" ? Buffer.from(base64.trim(), "base64") : Buffer.alloc(0);
   if (chave.length !== 32) throw erro("BACKUP_CHAVE inválida: precisa ser 32 bytes em base64");
@@ -46,7 +46,7 @@ export async function cifrar(entrada, saida, chaveBase64) {
   }
 }
 
-// Cabeçalho e tag lidos à parte: o fluxo só leva o texto cifrado do meio.
+// Header and tag read apart: the stream only carries the ciphertext in the middle.
 function lerPontas(arquivo) {
   const tamanho = statSync(arquivo).size;
   if (tamanho < CABECALHO + TAG_BYTES) throw erro("arquivo cifrado incompleto");
@@ -82,7 +82,7 @@ export async function decifrar(entrada, saida, chaveBase64) {
   } catch (err) {
     rmSync(parcial, { force: true });
     if (err.message.startsWith("arquivo cifrado incompleto") || err.message.startsWith("não é um backup")) throw err;
-    // Só a tag que não confere é "chave errada ou arquivo corrompido"; disco cheio, arquivo sumido etc. mantêm o código.
+    // Only a tag that does not check is "wrong key or corrupted file"; full disk, vanished file etc. keep their code.
     if (/unable to authenticate/i.test(err.message)) throw erro("não foi possível decifrar: chave errada ou arquivo corrompido");
     throw Object.assign(erro(`falha de leitura ou escrita: ${err.code ?? "sem código"}`), { code: err.code });
   }

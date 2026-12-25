@@ -1,22 +1,22 @@
 #!/usr/bin/env node
-// O que roda de tempos em tempos no PC do brain: refaz as cópias dos arquivos de
-// entrada de cada perfil (sincronizar), gera de novo a config do gateway quando uma exceção de
-// permissão venceu ou mudou (permissoes), copia as conversas do Telegram para o banco
-// (historico), limpa a conversa parada há 2 h e compacta a de mais de 150 mil tokens
-// (sessoes), expira as propostas sem resposta há 72 h
-// (expirar), roda as tarefas que o workspace declara em config/tarefas.json (tarefas),
-// commita e empurra o que estiver pendente (git-sync) e roda os crons
-// aprovados que ficaram devidos (crons). Nesta ordem, para o commit já levar o
-// que os dois primeiros passos mexeram.
+// What runs periodically on the brain PC: remakes the copies of each profile's entry
+// files (sincronizar), regenerates the gateway config when a permission exception
+// expired or changed (permissoes), copies Telegram conversations to the database
+// (historico), cleans the conversation idle for 2 h and compacts the one over 150 thousand tokens
+// (sessoes), expires proposals unanswered for 72 h
+// (expirar), runs the tasks the workspace declares in config/tarefas.json (tarefas),
+// commits and pushes what is pending (git-sync) and runs the approved crons
+// that became due (crons). In this order, so the commit already takes what
+// the first two steps touched.
 //
-// Uso:
-//   node ops/operacao/timer.mjs [--raiz <dir>] [--parte rapida|lenta]   uma rodada (sem --parte, as duas)
-//   node ops/operacao/timer.mjs --a-cada <segundos>  fica rodando (mínimo 30)
+// Usage:
+//   node ops/operacao/timer.mjs [--raiz <dir>] [--parte rapida|lenta]   one run (without --parte, both)
+//   node ops/operacao/timer.mjs --a-cada <seconds>  keeps running (minimum 30)
 //
-// Instalar isto como serviço (systemd, launchd ou Scheduled Task) é da instalação,
-// não deste arquivo. O alerta sai no stderr, a rodada sai com 2 e, com ALERTA_* no
-// ambiente (node --env-file=.env ops/operacao/timer.mjs), vai por email ao dono, uma vez
-// por dia por alerta (ops/operacao/alerta.mjs). Timer parado quem percebe é ops/operacao/vigia.mjs.
+// Installing this as a service (systemd, launchd or Scheduled Task) belongs to the installation,
+// not to this file. The alert goes to stderr, the run exits with 2 and, with ALERTA_* in the
+// environment (node --env-file=.env ops/operacao/timer.mjs), goes by email to the owner, once
+// a day per alert (ops/operacao/alerta.mjs). ops/operacao/vigia.mjs notices a stopped timer.
 import { execFile, spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
@@ -80,22 +80,22 @@ import { manterServico as manterProspeccao } from "../prospeccao/manter.mjs";
 import { olharSuiteNoturna } from "./suite-noturna.mjs";
 
 const INTERVALO_MINIMO_S = 30;
-// O gateway.sh é do motor; roda com cwd no workspace e as duas raízes no ambiente.
+// gateway.sh is the engine's; runs with cwd in the workspace and both roots in the environment.
 const GATEWAY = () => scriptDoMotor("ops/agente/gateway.sh", { barra: true });
 
-// Roda o pedido no perfil da pessoa, pelo gateway. Custa dinheiro: os testes injetam um falso.
-// Com `agente` (rotina de um agente do dono) a entrada é pessoa--agente; sem ele, a Revy da pessoa.
-// Uma rotina pode ler caixa de e-mail, mexer num repo e escrever o resumo: o padrão de 10 min do gateway cortou a de
-// recrutamento no fim (15 dez). A rotina ganha 15 min pelo --timeout (que vale só nesta chamada); o processo, 1 min a mais.
-// Teto de uma rotina no gateway (pedido do dono, 17 dez 2026: 15 min cortou a Rotina de trabalho; 30 min).
+// Runs the request on the person's profile, through the gateway. Costs money: tests inject a fake.
+// With `agente` (routine of an owner's agent) the entry is person--agent; without it, the person's Revy.
+// A routine may read an email box, touch a repo and write the summary: the gateway default of 10 min cut the
+// recruiting one at the end (15 Dec). The routine gets 15 min through --timeout (which only applies on this call); the process, 1 min more.
+// Cap of a routine on the gateway (owner's request, 17 Dec 2026: 15 min cut the Work routine; 30 min).
 export const TEMPO_DA_ROTINA_S = 1800;
 export function perguntarAoGateway(raiz, { executar = spawnSync } = {}) {
   return async (pessoa, pedido, sessao = randomUUID(), agente = REVY) => {
     const r = executar("bash", [GATEWAY(), "agent", "--agent", idDaEntrada(pessoa, agente), "--session-id", sessao, "--message", pedido, "--timeout", String(TEMPO_DA_ROTINA_S), "--json"], { cwd: raiz, env: ambienteComRaizes(raiz), encoding: "utf8", timeout: (TEMPO_DA_ROTINA_S + 60) * 1000, maxBuffer: 16 * 1024 * 1024 });
     if (r.status !== 0) {
-      // A última linha do stderr é só "Help: ..."; a causa vem na linha "Reason:".
+      // The last stderr line is just "Help: ..."; the cause comes on the "Reason:" line.
       const linhas = (r.stderr || "").trim().split("\n");
-      // O gateway avisa o corte no stderr ou no stdout ("Request timed out before a response was generated", 17 dez 2026).
+      // The gateway announces the cut on stderr or stdout ("Request timed out before a response was generated", 17 Dec 2026).
       if (r.error?.code === "ETIMEDOUT" || /timed out/i.test(`${r.stderr || ""}\n${r.stdout || ""}`)) throw new Error(`passou do tempo: a rotina não terminou em ${TEMPO_DA_ROTINA_S / 60} min`);
       throw new Error("o gateway não respondeu: " + (linhas.find((l) => l.includes("Reason:")) ?? linhas.pop()));
     }
@@ -103,10 +103,10 @@ export function perguntarAoGateway(raiz, { executar = spawnSync } = {}) {
   };
 }
 
-// Entrega pelo Telegram (ops/canal/telegram.mjs): "rotinas" e "alertas" vão aos tópicos do grupo, "dono" ao privado.
-// Só liga com `telegram` em BRAIN_ENTREGA no ambiente do timer (ver entregaDoAmbiente): sem isso, como antes, a entrega fica
-// registrada como não feita. Assim nenhuma rotina começa a mandar mensagem de verdade sem o dono ligar.
-// Sem token ou sem `telegram` no dono, cada entrega lança "Telegram não configurado" e o cron registra a falha.
+// Telegram delivery (ops/canal/telegram.mjs): "rotinas" and "alertas" go to the group topics, "dono" to the private chat.
+// Only turns on with `telegram` in BRAIN_ENTREGA in the timer environment (see entregaDoAmbiente): without it, as before, delivery is
+// recorded as not done. So no routine starts sending real messages without the owner turning it on.
+// Without token or without `telegram` on the owner, each delivery throws "Telegram não configurado" and the cron records the failure.
 export function entregarPeloTelegram(raiz, { ambiente = process.env, buscar } = {}) {
   return async (destino, texto) => {
     const pessoas = lerPessoas(raiz);
@@ -117,8 +117,8 @@ export function entregarPeloTelegram(raiz, { ambiente = process.env, buscar } = 
   };
 }
 
-// BRAIN_ENTREGA liga a entrega por canal (telegram, whatsapp ou os dois). Sem ela nenhuma rotina manda mensagem.
-// Pessoa sem Telegram de dono recebe pelo WhatsApp, só com o canal ligado (ops/canal/whatsapp.mjs).
+// BRAIN_ENTREGA turns on delivery per channel (telegram, whatsapp or both). Without it no routine sends a message.
+// A person without the owner's Telegram receives over WhatsApp, only with the channel on (ops/canal/whatsapp.mjs).
 export function entregaDoAmbiente(raiz, { ambiente = process.env, buscar, enviarZap = enviarWhatsapp, estado = estadoDoOpenClaw() } = {}) {
   const canais = String(ambiente.BRAIN_ENTREGA ?? "").split(",").map((c) => c.trim());
   if (!canais.includes("telegram") && !canais.includes("whatsapp")) return undefined;
@@ -128,7 +128,7 @@ export function entregaDoAmbiente(raiz, { ambiente = process.env, buscar, enviar
     const d = String(destino ?? "").trim().toLowerCase();
     const slug = d === "dono" ? primeiroDono(raiz) : d;
     const pessoa = slug ? pessoas[slug] : undefined;
-    // Com telegramMultipessoa (peça 4), quem tem id do Telegram recebe no próprio privado, antes do WhatsApp; o dono do bot e os tópicos (mesmo com pessoa de igual nome) seguem como sempre.
+    // With telegramMultipessoa (piece 4), whoever has a Telegram id receives in their own private chat, before WhatsApp; the bot owner and topics (even with a person of the same name) go on as usual.
     if (canais.includes("telegram") && slug && d !== "dono" && !DESTINOS_DE_TOPICO.includes(d)) {
       const alvo = alvoDaPessoa(raiz, slug);
       if (alvo?.chat) return enviarAPessoaNoTelegram(raiz, alvo, texto, { ambiente, buscar });
@@ -141,12 +141,12 @@ export function entregaDoAmbiente(raiz, { ambiente = process.env, buscar, enviar
   };
 }
 
-// O aviso é da própria conversa, então não depende de BRAIN_ENTREGA. Com telegramMultipessoa vai ao privado de quem conversava, conferido contra o registro.
-// Conversa com o bot de um agente (`entrada`): sai pelo mesmo bot, ao chat cadastrado da pessoa da entrada; sem a conta no gateway, lança.
+// The notice belongs to the conversation itself, so it does not depend on BRAIN_ENTREGA. With telegramMultipessoa it goes to the private chat of who was talking, checked against the registry.
+// Conversation with an agent's bot (`entrada`): goes out through the same bot, to the registered chat of the entry's person; without the account on the gateway, throws.
 export function enviarAvisoDaSessao(raiz, { ambiente = process.env, buscar, enviarZap = enviarWhatsapp, estado = estadoDoOpenClaw() } = {}) {
   return async ({ canal, numero, pessoa, entrada, chat, para, texto }) => {
     if (canal === "whatsapp" && entrada !== undefined) {
-      // Conversa com o número de um agente: pela conta dele; sem ela no gateway, lança (nunca pelo número da Revy).
+      // Conversation with an agent's number: through its account; without it on the gateway, throws (never through Revy's number).
       const conta = pessoaDaEntrada(String(entrada)) === pessoa ? contaDoZapDaEntrada(raiz, String(entrada)) : null;
       if (!conta) throw new Error("conversa do WhatsApp de um agente fora do gateway");
       return enviarZap({ chat: numeroParaEnvio(estado, numero), conta }, texto, { raiz });
@@ -166,9 +166,9 @@ export function enviarAvisoDaSessao(raiz, { ambiente = process.env, buscar, envi
   };
 }
 
-// Conversa parada há 2 h limpa na hora (com aviso) e conversa de mais de 150 mil tokens compacta
-// (ops/canal/sessoes.mjs). O aviso é da própria conversa, então não depende de BRAIN_ENTREGA: sai direto pelo canal dela.
-// `so`, `chamar` e `registro`: o painel, que recomeça as conversas de quem perdeu um projeto sem travar o processo dele.
+// A conversation idle for 2 h is cleared at once (with notice) and a conversation over 150 thousand tokens compacts
+// (ops/canal/sessoes.mjs). The notice belongs to the conversation itself, so it does not depend on BRAIN_ENTREGA: goes straight through its channel.
+// `so`, `chamar` and `registro`: the dashboard, which restarts the conversations of whoever lost a project without blocking its process.
 export function cuidarDasSessoesPeloGateway(raiz, { ambiente = process.env, buscar, so = null, chamar = null, registro } = {}) {
   return async (agora) => {
     const sqlite = await import("node:sqlite");
@@ -186,17 +186,17 @@ export function cuidarDasSessoesPeloGateway(raiz, { ambiente = process.env, busc
       telegramPorPessoa: telegramMultipessoaLigado(raiz),
       registro: registro === undefined ? registroNoBanco(bancoPreguicoso({ raiz })) : registro,
     });
-    // O que deu certo já foi feito; a falha vira alerta do passo (uma vez por dia), senão some no retorno.
+    // What worked is already done; the failure becomes a step alert (once a day), otherwise it vanishes in the return.
     if (r.falhas.length) throw new Error(`${r.falhas.length} falha(s): ${r.falhas.map((f) => f.causa).join("; ").slice(0, 200)}`);
     return r;
   };
 }
 
-// Canais cujas conversas vão para o histórico: o Telegram sempre, o WhatsApp só com o canal ligado. Lido a cada passada.
+// Channels whose conversations go to history: Telegram always, WhatsApp only with the channel on. Read on every pass.
 export const canaisDoHistorico = (raiz) => (whatsappLigado(raiz) ? ["telegram", "whatsapp"] : ["telegram"]);
 
-// Conversas do Telegram (e do WhatsApp, com o canal ligado) para o banco. Sem BRAIN_DB_URL o passo não roda (o diagnóstico aponta a falta);
-// com ela e o banco fora, lança e vira alerta.
+// Telegram conversations (and WhatsApp ones, with the channel on) to the database. Without BRAIN_DB_URL the step does not run (diagnostics points out the lack);
+// with it and the database down, throws and becomes an alert.
 export function copiarHistorico(raiz) {
   return async () => {
     const url = urlDoBanco({ raiz });
@@ -211,8 +211,8 @@ export function copiarHistorico(raiz) {
   };
 }
 
-// Índice de busca da pasta e dos arquivos (ops/empresa/busca.mjs): só varre quando o HEAD do git mudou desde a
-// última vez. Roda depois do git-sync, para o commit da rodada já estar no HEAD. Sem BRAIN_DB_URL não roda.
+// Search index of the folder and files (ops/empresa/busca.mjs): only sweeps when the git HEAD changed since the
+// last time. Runs after git-sync, so the run commit is already in HEAD. Without BRAIN_DB_URL does not run.
 export function indexarBusca(raiz) {
   return async () => {
     const url = urlDoBanco({ raiz });
@@ -227,19 +227,19 @@ export function indexarBusca(raiz) {
   };
 }
 
-// Rotina de agente do dono vira conversa no painel (ops/rotinas/no-chat.mjs): as conversas e a fila das rotinas no banco.
+// An owner's agent routine becomes a conversation on the dashboard (ops/rotinas/no-chat.mjs): the conversations and the routine queue in the database.
 export function chatDoTimer(raiz, { abrirBanco = bancoPreguicoso({ raiz }) } = {}) {
   return chatDasRotinas({ raiz, conversas: criarConversas(abrirBanco), fila: filaNoBanco(abrirBanco) });
 }
 
 const SIM_VELHO_MS = 24 * 3600_000, INSISTIR_MS = 3600_000;
-// O lado do timer das rotinas que não travam (ops/aprovacao/rotinas.mjs). Sem banco configurado não há vínculo:
-// a rotina roda como antes e o gancho barra toda ação com efeito.
+// The timer side of routines that do not block (ops/aprovacao/rotinas.mjs). Without a configured database there is no link:
+// the routine runs as before and the hook bars every action with effect.
 export function rotinasDoTimer(raiz, { enviar, abrirBanco = bancoPreguicoso({ raiz }) } = {}) {
   const vinculos = vinculosNoBanco(abrirBanco), registro = registroNoBanco(abrirBanco), push = criarPush({ raiz, abrirBanco });
   return {
     marcar: (sessao, c) => vinculos.marcar(sessao, c),
-    // O que foi pulado vira um pedido "quer liberar?" por tool (sino do painel) e uma mensagem no Telegram.
+    // What was skipped becomes a "want to release?" request per tool (dashboard bell) and a Telegram message.
     async encerrar(sessao, c) {
       const v = await vinculos.encerrar(sessao);
       const puladas = Array.isArray(v?.puladas) ? v.puladas : [];
@@ -249,9 +249,9 @@ export function rotinasDoTimer(raiz, { enviar, abrirBanco = bancoPreguicoso({ ra
       if (enviar) await enviar(c.pessoa, perguntaDeLiberar(c, puladas)).catch(() => {});
       await push.avisar(c.pessoa, { titulo: noIdiomaDe(c.pessoa, () => tx("Rotina pulou uma ação")), corpo: perguntaDeLiberar(c, puladas), url: "/conversa", tag: `liberar-${c.id}` }).catch(() => {});
     },
-    // Rotina que parou esperando o "sim" de uma ação arriscada: aceito, o timer manda o "pode fazer" na
-    // mesma sessão; recusado ou vencido, a rotina fica por isso.
-    // O vínculo só sai depois que o gateway responde: com ele fora do ar, a rodada seguinte tenta de novo, por até uma hora.
+    // A routine that stopped waiting for the "yes" of a risky action: accepted, the timer sends the "go ahead" in the
+    // same session; refused or expired, the routine stays that way.
+    // The link only goes after the gateway answers: with it down, the next run tries again, for up to an hour.
     async retomar(perguntar, agora = Date.now()) {
       const retomadas = [];
       let falhou = null;
@@ -259,26 +259,26 @@ export function rotinasDoTimer(raiz, { enviar, abrirBanco = bancoPreguicoso({ ra
         const a = await registro.ler(v.aguardando);
         if (a?.estado === "pendente") continue;
         if (a?.estado !== "aceito") { await vinculos.apagar(v.sessao); continue; }
-        // A sessão mora na entrada do agente da rotina: a retomada precisa voltar a ela.
-        let cron; try { cron = lerCrons(raiz).find((c) => c.id === v.cron); } catch { /* sem a lista, volta à Revy */ }
+        // The session lives in the routine agent's entry: resuming has to return to it.
+        let cron; try { cron = lerCrons(raiz).find((c) => c.id === v.cron); } catch { /* without the list, goes back to Revy */ }
         const desde = a.retomadoDesde ?? agora;
         if (agora - a.decidido > SIM_VELHO_MS || agora - desde > INSISTIR_MS) {
           await vinculos.apagar(v.sessao);
           registrarAviso(raiz, { tipo: "alerta", titulo: cron?.nome || acaoDoTitulo(a.titulo), texto: tx`Você aprovou "${acaoDoTitulo(a.titulo)}", mas a rotina não conseguiu continuar a tempo. Não foi feito.`, agora });
           continue;
         }
-        // A retomada roda no gateway, com terminal: a rotina que só lê não vai por ali.
+        // Resuming runs on the gateway, with a terminal: the read-only routine does not go there.
         if (cron?.soLe === true) { await vinculos.apagar(v.sessao); continue; }
-        // Outro processo usou ou venceu o pedido agora há pouco: a próxima rodada vê o estado novo.
+        // Another process used or expired the request just now: the next run sees the new state.
         if (!(await registro.trocar({ ...a, retomado: agora, retomadoDesde: desde }, "aceito"))) continue;
         const { agente } = agenteDaRotina(raiz, cron ?? { pessoa: v.pessoa });
         try { await perguntar(v.pessoa, `Aprovado: ${acaoDoTitulo(a.titulo)}. Pode fazer e terminar a rotina.`, v.sessao, agente); }
         catch (e) {
           falhou ??= e;
-          // Cortada por tempo já trabalhou meia hora: não repete.
+          // One cut by time already worked half an hour: does not repeat.
           if (!/^passou do tempo/.test(e?.message ?? "")) continue;
         }
-        // A rotina pode ter parado de novo, esperando outro "sim": esse vínculo fica.
+        // The routine may have stopped again, waiting for another "yes": that link stays.
         if ((await vinculos.daSessao(v.sessao))?.aguardando === v.aguardando) await vinculos.apagar(v.sessao);
         retomadas.push(v.cron);
       }
@@ -288,8 +288,8 @@ export function rotinasDoTimer(raiz, { enviar, abrirBanco = bancoPreguicoso({ ra
   };
 }
 
-// Reflexão noturna, colheita semanal e promoção mensal (ops/empresa/aprendizado.mjs). Cada laço é marcado
-// antes de rodar: se o modelo falhar, ele não se repete a cada minuto, volta no próximo período.
+// Nightly reflection, weekly harvest and monthly promotion (ops/empresa/aprendizado.mjs). Each loop is marked
+// before running: if the model fails, it does not repeat every minute, it returns next period.
 export async function lacosDeAprendizado({ raiz, agora = Date.now(), perguntar, enviar, abrirBanco = bancoPreguicoso({ raiz }), skillsSemanal = dispararSkillsSemanal }) {
   const quais = devidos(lerFeitos(raiz), agora, { promocao: promocaoLigada(raiz) }), feitos = [];
   const sinais = sinaisNoBanco(abrirBanco);
@@ -305,8 +305,8 @@ export async function lacosDeAprendizado({ raiz, agora = Date.now(), perguntar, 
   }
   if (quais.colheita) {
     marcarFeito(raiz, "colheita", agora);
-    await proporConfirmacoes(raiz, { agora }); // fatos de MEMORY.md com mais de 60 dias sem confirmar
-    await proporLimpeza(raiz, { agora }).catch(() => {}); // linhas repetidas e arquivos parados há 90 dias (só propõe)
+    await proporConfirmacoes(raiz, { agora }); // MEMORY.md facts over 60 days without confirmation
+    await proporLimpeza(raiz, { agora }).catch(() => {}); // repeated lines and files idle for 90 days (only proposes)
     const c = await colherTudo(raiz, { agora, sinais, pendentes: () => pendentes(raiz) });
     guardarColheita(raiz, c.candidatos, agora);
     const dono = primeiroDono(raiz);
@@ -321,17 +321,17 @@ export async function lacosDeAprendizado({ raiz, agora = Date.now(), perguntar, 
   return feitos;
 }
 
-// Permissões por pessoa (ops/aprovacao/permissoes.mjs): a config do gateway é gerada por ops/agente/gateway.sh a cada
-// comando, e o gateway relê o openclaw.json sozinho quando o arquivo muda (reload "hybrid", o padrão).
-// Este passo compara as tools de cada perfil na config em uso com as que sairiam agora; se diferem
-// (exceção venceu, ou o painel mudou papel ou exceção), roda `gateway.sh config validate`, que gera de
-// novo e valida, sem subir outro gateway. O navegador fica fora da comparação: ele depende de um token
-// do .env que o timer pode não ter carregado. Sem config gerada (gateway nunca subiu), nada a fazer.
-// O gancho do plugin já barra a exceção vencida antes disso; aqui é a config que alcança.
+// Per-person permissions (ops/aprovacao/permissoes.mjs): the gateway config is generated by ops/agente/gateway.sh on every
+// command, and the gateway rereads openclaw.json by itself when the file changes (reload "hybrid", the default).
+// This step compares each profile's tools in the config in use with those that would come out now; if they differ
+// (an exception expired, or the dashboard changed role or exception), runs `gateway.sh config validate`, which generates
+// again and validates, without starting another gateway. The browser stays out of the comparison: it depends on a token
+// from .env the timer may not have loaded. Without a generated config (gateway never started), nothing to do.
+// The plugin hook already bars the expired exception before this; here it is the config that catches up.
 const semNavegador = (lista = []) => lista.filter((t) => !/^playwright/i.test(t));
 const toolsDosPerfis = (config) => JSON.stringify(Object.entries(config?.agents?.entries ?? {}).sort(([a], [b]) => (a < b ? -1 : 1)).map(([p, e]) => [p, semNavegador(e.tools?.allow), semNavegador(e.tools?.deny)]));
 
-// Argumentos, ambiente e prazo do `gateway.sh config validate`, iguais para a variante síncrona (timer) e a assíncrona (painel).
+// Arguments, environment and deadline of `gateway.sh config validate`, the same for the synchronous (timer) and asynchronous (dashboard) variants.
 function validarConfigDoGateway(raiz) {
   return { args: [GATEWAY(), "config", "validate"], opcoes: { cwd: raiz, env: ambienteComRaizes(raiz), encoding: "utf8", timeout: 120_000 } };
 }
@@ -345,11 +345,11 @@ export function gerarConfigPeloGateway(raiz) {
   };
 }
 
-// Mesma coisa sem travar o processo: o painel atende outros pedidos enquanto o gateway valida (até 120 s).
-// Com `validador` (ops/operacao/validador.mjs), o painel gera a config como o `config validate` gera (`gateway.sh
-// --so-config`: o mesmo arquivo, trocado no mesmo momento) e valida pelo validador aberto, sem subir o CLI: uns 8 s viram
-// menos de 2 (VPS, 21 dez 2026). Config e .env iguais aos da última validação aceita: não valida de novo. Validador
-// indisponível, ou a config mudou entre validar e conferir: valida pelo CLI, como antes. `rodar` roda o gateway.sh (testes).
+// Same thing without blocking the process: the dashboard serves other requests while the gateway validates (up to 120 s).
+// With `validador` (ops/operacao/validador.mjs), the dashboard generates the config as `config validate` generates it (`gateway.sh
+// --so-config`: the same file, swapped at the same moment) and validates through the open validator, without starting the CLI: some 8 s become
+// less than 2 (VPS, 21 Dec 2026). Config and .env equal to the last accepted validation: does not validate again. Validator
+// unavailable, or the config changed between validating and checking: validate through the CLI, as before. `rodar` runs gateway.sh (tests).
 const rodarGateway = (raiz) => (args) => new Promise((resolve, reject) => {
   const { opcoes } = validarConfigDoGateway(raiz);
   execFile("bash", [GATEWAY(), ...args], opcoes, (erro, stdout, stderr) => erro ? reject(falhaDaConfig(stderr || stdout || erro.message)) : resolve());
@@ -370,7 +370,7 @@ export function gerarConfigPeloGatewayAssincrono(raiz, { validador = null, rodar
   };
 }
 
-// O token vem do arquivo .env (o processo guarda o .env da largada); a URL cai no ambiente se o arquivo não a tem.
+// The token comes from the .env file (the process keeps the .env from startup); the URL falls back to the environment if the file does not have it.
 function comTokenNoArquivo(raiz, pessoas) {
   const arquivo = lerVariaveis(raiz);
   return pessoasComTokenDoTimesheet(pessoas, arquivo, arquivo.TS_MCP_URL ?? process.env.TS_MCP_URL);
@@ -384,7 +384,7 @@ export function conferirPermissoes(raiz, { estado = estadoDoOpenClaw(), regenera
     if (!existsSync(arquivo)) return { regenerada: false, vencidas };
     const atual = JSON.parse(readFileSync(arquivo, "utf8"));
     const agentes = agentesParaConfig(raiz, (err, onde) => registrarErro(raiz, { origem: "timer", tipo: `config-${onde}`, frase: `config gerada sem ${onde}: ${err.message}`, agora, unico: true }));
-    // O token do bot do agente também vem do arquivo .env, como o do timesheet.
+    // The agent bot token also comes from the .env file, like the timesheet one.
     const comBot = agentesComBot(agentes, lerVariaveis(raiz), (frase) => registrarErro(raiz, { origem: "timer", tipo: "config-bot-repetido", frase, agora, unico: true }));
     const nova = montarConfig(pessoas, lerIntegracoesComCatalogo(raiz), lerModelo(raiz), {}, agora, false, lerMcpsDoWorkspace(raiz), [], lerCliente(raiz).modulos, undefined, lerCliente(raiz).terminal, agentes, comTokenNoArquivo(raiz, pessoas), comBot, { comWhatsapp: pessoasComConta(raiz) });
     if (toolsDosPerfis(atual) === toolsDosPerfis(nova)) return { regenerada: false, vencidas };
@@ -393,7 +393,7 @@ export function conferirPermissoes(raiz, { estado = estadoDoOpenClaw(), regenera
   };
 }
 
-// Proposta nova avisa o dono uma vez, mesmo com o painel fechado.
+// A new proposal notifies the owner once, even with the dashboard closed.
 function avisarPropostas(raiz) {
   return async () => {
     if (!urlDoBanco({ raiz })) return { avisadas: 0 };
@@ -415,12 +415,12 @@ function avisarPropostas(raiz) {
   };
 }
 
-// Coleta de fatos das fontes ligadas (email etc.), uma vez por dia a partir das 3h. Só marca o dia quando
-// a fila não encheu no meio (restam e filaCheia false); sem nenhuma fonte com conta escolhida nem cria o cliente da Composio.
-// A coleta grava na memória compartilhada: lê só a conta escolhida para a fonte em coleta-fontes.json, e só se ela
-// ainda é da empresa e do app. Sem conta escolhida, não lê nada.
-// Chave com conta e cliente fora de leitura lança e vira alerta; fonte sem adaptador é pulada.
-// A rodada cria o passo de novo a cada 15 minutos, então o dia em que a conta foi recusada fica aqui, por raiz, fonte e conta.
+// Fact collection from connected sources (email etc.), once a day from 3 a.m. Only marks the day when
+// the queue did not fill midway (restam and filaCheia false); with no source with a chosen account does not even create the Composio client.
+// Collection writes to shared memory: reads only the account chosen for the source in coleta-fontes.json, and only if it
+// is still the company's and the app's. Without a chosen account, reads nothing.
+// A key with account and client out of reading throws and becomes an alert; a source without adapter is skipped.
+// The run recreates the step every 15 minutes, so the day the account was refused stays here, per root, source and account.
 const CONTA_RECUSADA = new Map();
 export function coletaDeFontesDoTimer(raiz, deps = {}) {
   const { chamarComposio: criarCliente = chamarComposio, contasDaEmpresa: contasEmpresa = contasDaEmpresa, adaptadorDe: criarAdaptador = adaptadorDe, coletarFontes: coletar = coletarFontes, chamarModelo = chamarRevisor } = deps;
@@ -453,13 +453,13 @@ export function coletaDeFontesDoTimer(raiz, deps = {}) {
   };
 }
 
-// Apaga as pastas dos cards acabados há mais de 7 dias. O sync da rodada, logo depois, leva as remoções ao commit.
+// Deletes the folders of cards finished more than 7 days ago. The run's sync, right after, takes the removals into the commit.
 export function esteiraLimpezaDoTimer(raiz) {
   const abrirBanco = bancoPreguicoso({ raiz });
   return async (agora) => limparEsteira(raiz, await abrirBanco(), new Date(agora), { sincronizar: () => ({ status: "limpo" }) });
 }
 
-// Só onde o deploy automático do motor roda (a VPS): o próprio olharSuiteNoturna confere e pula no resto.
+// Only where the engine auto deploy runs (the VPS): olharSuiteNoturna itself checks and skips elsewhere.
 export function suiteNoturnaDoTimer(raiz, motor) {
   const abrirBanco = bancoPreguicoso({ raiz });
   return async () => {
@@ -469,25 +469,25 @@ export function suiteNoturnaDoTimer(raiz, motor) {
   };
 }
 
-// Cada passo tem o próprio try/catch: um que lança vira alerta e não impede o seguinte.
-// `parte` divide a rodada em duas (decisão de 24 out 2026): "rapida", a cada minuto, só o que alguém
-// espera (rotina no horário, rotina retomada depois do "sim", aviso de proposta nova) e a cópia das
-// conversas do Telegram para o painel (decisão de 24 out 2026, à noite: aparecer em até 1 min) e o cuidado delas
-// (limpar a parada há 2 h, compactar a grande); "lenta",
-// a cada 15 minutos, o resto. "tudo" faz as duas, na ordem de sempre.
-// Falha de tarefa do workspace (config/tarefas.json) vira alerta com o nome do cliente; a chave do dia é por tarefa.
+// Each step has its own try/catch: one that throws becomes an alert and does not stop the next.
+// `parte` splits the run in two (decision of 24 Oct 2026): "rapida", every minute, only what someone
+// waits for (scheduled routine, routine resumed after the "yes", new proposal notice) and the copy of
+// Telegram conversations to the dashboard (decision of 24 Oct 2026, at night: show up within 1 min) and their care
+// (clear the one idle for 2 h, compact the big one); "lenta",
+// every 15 minutes, the rest. "tudo" does both, in the usual order.
+// A workspace task failure (config/tarefas.json) becomes an alert with the client name; the day key is per task.
 export const alertasDasTarefas = (raiz, r) => (r?.falhas ?? []).map((f) => ({ tipo: "erro", detalhe: `tarefa ${f.tarefa} (${lerCliente(raiz).nome}): ${f.causa}`, novo: true }));
 export const PARTES = ["tudo", "rapida", "lenta"];
-// Os passos do review da rotina por evento usam o mesmo registro de pedidos e o gh do servidor; o teste injeta outros.
+// The event routine review steps use the same request registry and the server gh; the test injects others.
 function reviewsDoTimer(raiz, enviar, acao) {
   const registro = registroNoBanco(bancoPreguicoso({ raiz }));
   const github = criarGitHub();
   return (agora) => acao({ registro, github, enviar, agora });
 }
-// O gateway só sobe com o .env do workspace e o gateway.sh do motor. Sem os dois (pasta de teste), a rodada não mexe
-// nas sessões nem nas permissões do gateway.
+// The gateway only starts with the workspace .env and the engine gateway.sh. Without both (test folder), the run touches
+// neither sessions nor gateway permissions.
 const temGateway = (motor, workspace) => existsSync(join(workspace, ".env")) && existsSync(join(motor, "ops", "agente", "gateway.sh"));
-// O registro de uso (90 dias) e o de respostas (400 dias), cada um com a sua retenção: a falha de um não segura o outro.
+// The usage log (90 days) and the response log (400 days), each with its retention: one failing does not hold the other.
 export async function limparRegistros(abrirBanco) {
   const falha = (await Promise.allSettled([usoNoBanco(abrirBanco), turnosNoBanco(abrirBanco)].map((r) => r.limparAntigos()))).find((r) => r.status === "rejected");
   if (falha) throw falha.reason;
@@ -508,10 +508,10 @@ export async function rodada({ raiz, motor = raiz, agora = Date.now(), parte = "
   if (lenta) await passo("sincronizar", () => sincronizar(raiz));
   const perm = lenta && permissoes ? await passo("permissoes", () => permissoes(agora), null) : null;
   if (rapida) await passo("historico", historico);
-  // Depois da cópia, para o painel já ter a conversa antes de o gateway limpá-la.
+  // After the copy, so the dashboard already has the conversation before the gateway clears it.
   if (rapida && sessoes) await passo("sessoes", () => sessoes(agora));
   const expiradas = lenta && temFila(raiz) ? await passo("expirar", () => expirar(raiz, { agora }), []) : [];
-  // Quem propôs precisa saber; a proposta antiga já traz o motivo (sem casos).
+  // Whoever proposed needs to know; the old proposal already carries the reason (without cases).
   for (const p of expiradas) {
     if (!enviar) break;
     const aviso = noIdiomaDe(p.pessoa, () => (p.motivo ? tx`Sua proposta ${p.id} expirou: ${txFrase(p.motivo)}` : tx`Sua proposta ${p.id} expirou sem resposta do dono.`));
@@ -520,44 +520,44 @@ export async function rodada({ raiz, motor = raiz, agora = Date.now(), parte = "
   if (rapida && temFila(raiz)) {
     await passo("avisar-propostas", avisarPropostas(raiz), null);
   }
-  // Tarefas do workspace antes do sync, para o commit da rodada já levar o que elas mexeram.
+  // Workspace tasks before sync, so the run commit takes what they touched.
   const deTarefas = lenta && tarefas ? await passo("tarefas", () => tarefas(agora), null) : null;
   erros.push(...alertasDasTarefas(raiz, deTarefas));
-  // Antes do sync: as remoções da limpeza entram no commit da rodada.
+  // Before sync: the cleanup removals go into the run commit.
   if (lenta && esteiraLimpeza && moduloLigado("desenvolvedor", raiz)) await passo("esteira-limpeza", () => esteiraLimpeza(agora));
   const resultado = lenta ? await passo("sync", () => sync({ raiz, agora }), { status: "erro" }) : { status: "limpo", commits: [], retidos: [], alertas: [] };
   if (lenta) await passo("busca", busca);
-  // A suíte noturna do motor ficou vermelha no GitHub Actions: um card para o Desenvolvedor (ops/operacao/suite-noturna.mjs).
+  // The engine nightly suite turned red on GitHub Actions: a card for the Developer (ops/operacao/suite-noturna.mjs).
   if (lenta && suiteNoturna && moduloLigado("desenvolvedor", raiz)) await passo("suite-noturna", () => suiteNoturna(agora));
   if (rapida && whatsappPessoal) await passo("whatsapp-pessoal", () => whatsappPessoal.manter());
   if (lenta && whatsappPessoal) await passo("whatsapp-pessoal-limpar", () => whatsappPessoal.limpar(agora));
   if (rapida && prospeccao) await passo("prospeccao", () => prospeccao.manter());
   if (lenta && limpeza) await passo("limpeza", limpeza);
-  // Instalação local: o backup do dia, na primeira rodada depois das 2h30 com o computador ligado. A falha vira alerta da rodada.
+  // Local installation: the day's backup, on the first run after 2:30 with the computer on. A failure becomes a run alert.
   const copia = lenta && backup ? await passo("backup", () => backup(agora), null) : null;
   if (copia?.status === "falhou") erros.push({ tipo: "erro", detalhe: `backup: ${copia.causa}`, novo: true });
   if (rapida && rotinas) await passo("retomar", () => rotinas.retomar(perguntar));
-  // Pedido de colaborador que o dono deixou vencer: a pessoa recebe o aviso uma vez (ops/aprovacao/retomar-pedido.mjs).
+  // A collaborator request the owner let expire: the person gets the notice once (ops/aprovacao/retomar-pedido.mjs).
   if (rapida && vencidos) await passo("vencidos", () => vencidos(agora));
-  // Delegação a agente que ficou parada (o gateway reiniciou, o processo morreu): dá o pedido como falho e avisa a pessoa, sem esperar ela delegar de novo.
+  // A delegation to an agent that got stuck (the gateway restarted, the process died): marks the request as failed and tells the person, without waiting for them to delegate again.
   if (rapida && delegacoes) await passo("delegacoes", () => delegacoes(agora));
-  // Antes do aprendizado, para a colheita da noite já ver as propostas.
+  // Before learning, so the night harvest already sees the proposals.
   if (lenta && coletaFontes && coletaFontesLigada(raiz)) await passo("coleta-fontes", () => coletaFontes(agora));
   if (lenta && rotinas) await passo("aprendizado", () => lacosDeAprendizado({ raiz, agora, perguntar, enviar }));
   if (lenta) marcarLenta(raiz, agora);
   const crons = rapida ? await passo("crons", () => rodarDevidos({ raiz, agora, perguntar, enviar, cadastrada: (pessoa) => Boolean(lerPessoas(raiz)[pessoa]), orcamentoMs: orcamentoCronsMs, relogio, rotinas, chat }), { rodados: [], falhas: [], adiados: 0 }) : { rodados: [], falhas: [], adiados: 0 };
-  // Rotinas por evento: a consulta das fontes (a cada ~5 min por rotina) roda na rápida, atrás do módulo.
+  // Event routines: querying the sources (every ~5 min per routine) runs in the fast run, behind the module.
   if (rapida && rotinasEvento && moduloLigado("rotinasEvento", raiz)) await passo("rotinas-evento", () => rotinasEvento(agora));
-  // Review da rotina por evento: envia o que o dono aceitou na rápida e vigia os rascunhos abertos na lenta, atrás do módulo.
+  // Event routine review: sends what the owner accepted in the fast run and watches the open drafts in the slow one, behind the module.
   if (rapida && reviewsEnviar && moduloLigado("rotinasEvento", raiz)) await passo("reviews-enviar", () => reviewsEnviar(agora));
   if (lenta && reviewsVigia && moduloLigado("rotinasEvento", raiz)) await passo("reviews-vigia", () => reviewsVigia(agora));
-  // Cron que falhou também é alerta: só o id e a causa (texto fixo). A mensagem do erro segue só em `crons.falhas`, no JSON da rodada.
-  // O registro de erros já recebeu a falha do próprio executor (origem cron).
+  // A failed cron is also an alert: only the id and cause (fixed text). The error message stays only in `crons.falhas`, in the run JSON.
+  // The error log already received the failure from the executor itself (origin cron).
   for (const f of crons.falhas) {
     const id = /^[\w-]{1,40}$/.test(f.id) ? f.id : "?";
     erros.push({ tipo: "erro", detalhe: `cron ${id}: ${f.causa}`, novo: true });
   }
-  // O alerta se repete a cada rodada enquanto durar: o registro guarda uma vez por dia.
+  // The alert repeats on every run while it lasts: the log keeps it once a day.
   for (const a of resultado.alertas ?? []) registrarErro(raiz, { origem: "timer", tipo: a.tipo, frase: ({ segredo: "git segredo", conflito: "git conflito", "sem-push": "git sem-push" })[a.tipo] ?? "git falhou", agora, unico: true });
   return { expiradas, sync: resultado, crons, ...(perm ? { permissoes: perm } : {}), ...(deTarefas ? { tarefas: deTarefas } : {}), alertas: [...(resultado.alertas ?? []), ...erros] };
 }
@@ -566,8 +566,8 @@ function avisar(r) {
   for (const a of r.alertas) if (a.novo) console.error(`ALERTA ${a.tipo}: ${a.detalhe}`);
 }
 
-// Erro de passo e de cron repete a cada rodada com a mensagem da exceção, que pode variar:
-// a chave do dia é só o que vem antes dela. Alerta do git tem detalhe estável e vai inteiro.
+// A step and cron error repeats each run with the exception message, which may vary:
+// the day key is only what comes before it. A git alert has a stable detail and goes whole.
 export async function avisarPorEmail(raiz, r, { agora = Date.now(), enviar, ambiente } = {}) {
   const resultados = [];
   for (const a of r.alertas) {
@@ -592,7 +592,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
       console.error(`uso: timer.mjs --a-cada <segundos> (mínimo ${INTERVALO_MINIMO_S})`);
       process.exit(1);
     }
-    // A espera só começa depois que a rodada termina: duas nunca se sobrepõem.
+    // The wait only starts after the run ends: two never overlap.
     for (;;) {
       try {
         const r = await rodada({ raiz, motor: raizDoMotor() });

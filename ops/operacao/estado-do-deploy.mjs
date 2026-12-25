@@ -1,4 +1,4 @@
-// Onde um commit está no caminho até a produção, lido de brain-deploy.json (quem grava é deploy.mjs).
+// Where a commit stands on the way to production, read from brain-deploy.json (deploy.mjs writes it).
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -11,14 +11,14 @@ import { SEGURAR_MS } from "./deploy.mjs";
 const APLICANDO_MAX_MS = 20 * 60 * 1000;
 
 const ms = (v) => (v instanceof Date ? v.getTime() : typeof v === "number" ? v : Date.parse(v));
-// `esperando.sha` e `falhou.sha` são `motor+workspace`: vale a parte do motor.
+// `esperando.sha` and `falhou.sha` are `engine+workspace`: the engine part counts.
 const doMotor = (sha) => (typeof sha === "string" && sha ? sha.split("+")[0] : null);
 
-// Pedido do dono para pular a espera de 10 min ("Publicar agora"). Arquivo à parte porque deploy.mjs regrava o
-// brain-deploy.json inteiro a cada rodada. Só o painel grava (`publicarAgora`); o deploy só lê.
+// The owner's request to skip the 10 min wait ("Publish now"). A separate file because deploy.mjs rewrites the
+// whole brain-deploy.json on every run. Only the dashboard writes (`publicarAgora`); the deploy only reads.
 const PULAR = "brain-deploy-pular.json";
 
-// `{ sha, quando }` ou null (ausente, vazio, quebrado, sem sha). Nunca lança: ler isto não pode derrubar o deploy.
+// `{ sha, quando }` or null (missing, empty, broken, without sha). Never throws: reading this must not take down the deploy.
 export function lerPedidoDePular(pasta) {
   try {
     const p = JSON.parse(readFileSync(join(pasta, PULAR), "utf8"));
@@ -28,16 +28,16 @@ export function lerPedidoDePular(pasta) {
   }
 }
 
-// O que o testes.yml disse do sha que segura (deploy.mjs, `esperarTestes`), na fase que a tela mostra.
+// What testes.yml said about the sha being held (deploy.mjs, `esperarTestes`), in the phase the screen shows.
 const FASE_DOS_TESTES = { rodando: "esperando-testes", falhou: "testes-falharam", "nao-rodou": "testes-nao-rodaram" };
-// As fases em que "Publicar agora" libera o commit, além da espera por hora ("segurando"). "voltou": derrubou um serviço e o deploy o desfez.
+// The phases in which "Publish now" releases the commit, besides the hourly wait ("segurando"). "voltou": took down a service and the deploy undid it.
 export const ESPERAS_SEM_HORA = new Set([...Object.values(FASE_DOS_TESTES), "voltou"]);
 
-// O dono pediu de novo o commit desfeito? Só o pedido feito depois da volta conta: o de antes já foi atendido, e valer de novo seria um laço.
+// Did the owner ask again for the undone commit? Only a request made after the rollback counts: the earlier one was already served, and counting again would be a loop.
 export const forcaAVolta = (pular, voltou) => pular?.sha === voltou.sha && ms(pular.quando) > ms(voltou.quando);
 
-// Puro. `contem(sha)`: true se `sha` contém o commit do card, false se não, null se a VPS ainda não tem o commit (conta como não).
-// `pular`: o pedido de pular a espera; só vale para o sha que está segurando.
+// Pure. `contem(sha)`: true if `sha` contains the card commit, false if not, null if the VPS does not have the commit yet (counts as no).
+// `pular`: the request to skip the wait; only counts for the sha being held.
 export function situacaoDoDeploy({ estado, contem, segurarMs = SEGURAR_MS, canal = "main", agora = Date.now(), pular = null }) {
   const e = estado && typeof estado === "object" && !Array.isArray(estado) ? estado : {};
   const t = ms(agora);
@@ -56,7 +56,7 @@ export function situacaoDoDeploy({ estado, contem, segurarMs = SEGURAR_MS, canal
   if (segurando?.testes) return { fase: FASE_DOS_TESTES[segurando.testes.estado] ?? "esperando-testes", sha: segurando.sha };
   if (segurando && Number.isFinite(sobeAs)) return { fase: "segurando", sobeAs: new Date(sobeAs), sha: segurando.sha };
   if (voltou) return Array.isArray(e.caidos) && e.caidos.length ? { fase: "caido", servicos: e.caidos.map(String) } : { fase: "voltou", sha: voltou.sha };
-  // Depois de tudo que é tentativa nova: o commit do conserto também contém o do card.
+  // After everything that is a new attempt: the fix commit also contains the card's.
   if (e.falhou && tem(doMotor(e.falhou.sha))) return { fase: "falhou", motivo: String(e.falhou.motivo ?? "") };
   if (canal === "estavel") return { fase: "proxima-versao" };
   return { fase: "na-main" };
@@ -67,7 +67,7 @@ function executarDeVerdade(cmd, args, { cwd } = {}) {
   return { status: r.status ?? 1, stdout: r.stdout ?? "", stderr: r.stderr ?? "" };
 }
 
-// `dono/nome` do origin do checkout do motor, ou null.
+// `owner/name` of the engine checkout's origin, or null.
 export function repoDoMotor({ motor, executar }) {
   const r = executar("git", ["remote", "get-url", "origin"], { cwd: motor });
   if (r.status !== 0) return null;
@@ -75,12 +75,12 @@ export function repoDoMotor({ motor, executar }) {
   return m ? `${m[1]}/${m[2]}` : null;
 }
 
-// `motor` é o checkout do motor (de onde sai o brain-deploy.json). `canal` e `segurarMs` se omitidos vêm da config do cliente e do deploy.
-// `disparar()`: começa o deploy já, sem esperar o minuto do timer; devolve true/false e nunca lança.
+// `motor` is the engine checkout (where brain-deploy.json comes from). `canal` and `segurarMs`, if omitted, come from the client and deploy config.
+// `disparar()`: starts the deploy now, without waiting for the timer minute; returns true/false and never throws.
 export function criarLeitorDoDeploy({ motor, workspace, executar = executarDeVerdade, agora = () => Date.now(), canal, segurarMs = SEGURAR_MS, disparar } = {}) {
-  // Motor fora de um checkout git (o app de desktop instalado): não há deploy para acompanhar, e o painel tem de abrir.
+  // Engine outside a git checkout (the installed desktop app): there is no deploy to follow, and the dashboard has to open.
   let pasta = null;
-  try { pasta = pastaDeEstado(motor); } catch { /* sem .git */ }
+  try { pasta = pastaDeEstado(motor); } catch { /* without .git */ }
   const arquivo = pasta && join(pasta, "brain-deploy.json");
   const lerEstado = () => {
     if (!arquivo) return null;
@@ -92,7 +92,7 @@ export function criarLeitorDoDeploy({ motor, workspace, executar = executarDeVer
   };
   const cliente = () => lerCliente(workspace ?? raizDoWorkspace());
   const canalDeVerdade = () => canal ?? cliente().canalMotor;
-  // --no-block: o deploy pode reiniciar o próprio painel; a resposta não espera por ele.
+  // --no-block: the deploy may restart the dashboard itself; the response does not wait for it.
   disparar ??= async () => {
     try {
       return executar("systemctl", ["--user", "start", "--no-block", `${cliente().prefixoUnits}deploy.service`], { timeout: 5000 }).status === 0;
@@ -112,8 +112,8 @@ export function criarLeitorDoDeploy({ motor, workspace, executar = executarDeVer
   };
   return {
     situacao,
-    // "Publicar agora": só com a espera valendo para o commit. Grava o pedido do sha que segura (o topo da main puxado,
-    // que pode levar outros commits junto) e dispara o deploy. É o único que escreve o arquivo do pedido.
+    // "Publish now": only while the wait holds the commit. Writes the request of the held sha (the pulled top of main,
+    // which may carry other commits along) and triggers the deploy. It is the only one that writes the request file.
     async publicarAgora(commit) {
       if (!pasta) return { publicou: false };
       const s = await situacao(commit);

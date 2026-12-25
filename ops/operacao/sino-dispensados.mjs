@@ -1,17 +1,17 @@
-// O que o dono tirou do sino ("×" num item ou "Limpar" na gaveta). Dispensar só esconde do sino: não aprova, não recusa,
-// não decide nada; o item segue decidível na conversa do agente ou em "Esperando você". A marca vale para a `versao` que o
-// painel viu: se o item muda (review nova, proposta trocada, mensagem nova na fila de envios), a versão muda e ele volta.
-// Gravado no banco por pessoa, para valer em todo aparelho.
+// What the owner removed from the bell ("×" on an item or "Clear" in the drawer). Dismissing only hides from the bell: does not approve, refuse,
+// or decide anything; the item stays decidable in the agent conversation or in "Waiting for you". The mark applies to the `versao` the
+// dashboard saw: if the item changes (new review, swapped proposal, new message in the send queue), the version changes and it comes back.
+// Stored in the database per person, to apply on every device.
 
 export const MAX_ITENS = 300;
-// A chave do item no sino: "aprov-<id>", "prosp-12", "prosp-envios-vendas", "aviso-<id>", "fila-<id>", "colheita".
+// The bell item key: "aprov-<id>", "prosp-12", "prosp-envios-vendas", "aviso-<id>", "fila-<id>", "colheita".
 const CHAVE = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,119}$/;
-// A versão é opaca (data, id, hash), só texto de uma linha.
+// The version is opaque (date, id, hash), single-line text only.
 const VERSAO = /^[^\u0000-\u001f\u007f]{1,200}$/u;
-// Marca velha não serve para nada depois que o item some; limpa na escrita.
+// An old mark is useless after the item vanishes; cleaned on write.
 const GUARDA_DIAS = 180;
 
-/** `[{ chave, versao }]` validado, sem repetir chave (a última vence), ou null. */
+/** `[{ chave, versao }]` validated, without repeating a key (the last wins), or null. */
 export function lerItens(itens) {
   if (!Array.isArray(itens) || !itens.length || itens.length > MAX_ITENS) return null;
   const porChave = new Map();
@@ -23,7 +23,7 @@ export function lerItens(itens) {
   return [...porChave].map(([chave, versao]) => ({ chave, versao }));
 }
 
-/** Lista de chaves validada, sem repetir, ou null. */
+/** Validated key list, without repeats, or null. */
 export function lerChaves(chaves) {
   if (!Array.isArray(chaves) || !chaves.length || chaves.length > MAX_ITENS) return null;
   if (!chaves.every((c) => typeof c === "string" && CHAVE.test(c))) return null;

@@ -1,6 +1,6 @@
-// Passos do instalador local que criam o workspace do amigo a partir de modelos/workspace/: copiar o modelo, git,
-// dono, identidade do git, .env mínimo, estado da instalação no motor e primeiro commit. Cada passo pode rodar de novo
-// sem estragar o que já existe (spec de 11 dez, item 4 e R3). O instalar.mjs chama os passos em ordem.
+// Local installer steps that create the friend's workspace from modelos/workspace/: copy the template, git,
+// owner, git identity, minimal .env, installation state in the engine and first commit. Each step may run again
+// without spoiling what already exists (spec of 11 Dec, item 4 and R3). instalar.mjs calls the steps in order.
 import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync } from "node:fs";
@@ -16,15 +16,15 @@ import { definirPapel, donoDe, lerPessoas, registrar, sincronizar } from "../pes
 import { slugDaPessoa } from "../pessoas/pessoa-base.mjs";
 
 export const MODELO_WORKSPACE = join(raizDoMotor(), "modelos", "workspace");
-// Os mesmos arquivos em inglês (só os de texto; o que falta aqui vem do modelo). Para outro idioma: outra pasta ao lado.
+// The same files in English (only the text ones; what is missing here comes from the template). For another language: another folder beside.
 const NO_IDIOMA = (modelo, idioma) => `${modelo}-${idioma}`;
 
-// No modelo o arquivo se chama gitignore: com o ponto ele valeria dentro do próprio motor.
+// In the template the file is called gitignore: with the dot it would apply inside the engine itself.
 const NOME_NA_COPIA = { gitignore: ".gitignore" };
 
 const gitPadrao = (args, { cwd, env = process.env, timeout } = {}) => spawnSync("git", args, { cwd, env, timeout, encoding: "utf8" });
 
-// Arquivos do modelo, relativos com "/".
+// Template files, relative with "/".
 function arquivosDoModelo(pasta, rel = "") {
   const lista = [];
   for (const e of readdirSync(pasta, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1))) {
@@ -34,7 +34,7 @@ function arquivosDoModelo(pasta, rel = "") {
   return lista;
 }
 
-// .gitignore que já existe: entram no fim só as linhas do modelo que faltam (linha vazia não conta).
+// An existing .gitignore: only the missing template lines go in at the end (an empty line does not count).
 function completarGitignore(destino, origem) {
   const atual = readFileSync(destino, "utf8");
   const tem = new Set(atual.split(/\r?\n/).map((l) => l.trim()));
@@ -44,8 +44,8 @@ function completarGitignore(destino, origem) {
   appendFileSync(destino, (atual && !atual.endsWith("\n") ? eol : "") + faltam.join(eol) + eol);
 }
 
-// Copia só o que falta: arquivo editado ou semeado no workspace fica. Devolve os criados (relativos, com "/").
-// Idioma dos textos: o do cliente.json do workspace; na instalação nova, REVY_IDIOMA (pt ou en) ou o do modelo.
+// Copies only what is missing: an edited or seeded file in the workspace stays. Returns the created ones (relative, with "/").
+// Text language: that of the workspace cliente.json; on a new installation, REVY_IDIOMA (pt or en) or the template's.
 export function copiarModelo(workspace, { modelo = MODELO_WORKSPACE, pedido = process.env.REVY_IDIOMA?.trim() } = {}) {
   const criados = [], config = join(workspace, "config", "cliente.json"), novo = !existsSync(config);
   const escolhido = novo && ["pt", "en"].includes(pedido) ? pedido : null;
@@ -67,7 +67,7 @@ export function copiarModelo(workspace, { modelo = MODELO_WORKSPACE, pedido = pr
   return criados;
 }
 
-// Sem .git todo serviço do motor falha. Repositório local, sem remoto.
+// Without .git every engine service fails. Local repository, without remote.
 export function garantirGit(workspace, { git = gitPadrao } = {}) {
   if (existsSync(join(workspace, ".git"))) return false;
   const r = git(["init", "-q"], { cwd: workspace });
@@ -75,12 +75,12 @@ export function garantirGit(workspace, { git = gitPadrao } = {}) {
   return true;
 }
 
-// Slug do dono (R3): o --dono ou o nome do git, pela mesma função do painel; nada aproveitável vira "dono".
+// Owner slug (R3): --dono or the git name, by the same function as the dashboard; nothing usable becomes "dono".
 export function donoDaInstalacao({ dono, nomeGit }) {
   return slugDaPessoa(dono ?? nomeGit) || "dono";
 }
 
-// O dono entra como um dono novo pelo painel: registrar, papel e sincronizar. O registro nunca é escrito à mão.
+// The owner goes in like a new owner through the dashboard: register, role and sync. The registry is never written by hand.
 export function registrarDono(workspace, dono) {
   const registro = lerPessoas(workspace);
   const atual = donoDe(registro);
@@ -106,16 +106,16 @@ function configDoGit(git, workspace, chave) {
   return r.status === 0 ? String(r.stdout ?? "").trim() : "";
 }
 
-// Pergunta com eco: nome e e-mail não são segredo.
+// Question with echo: name and email are not secret.
 async function perguntarNoTerminal(texto) {
   const rl = createInterface({ input: process.stdin, output: process.stdout });
   try { return await rl.question(texto); } finally { rl.close(); }
 }
 
-// Quem assina os commits do workspace. config/identidade-git.json válido vale; senão o git config do amigo e, se faltar,
-// a pergunta no terminal. Sem terminal não espera: lança FaltaIdentidade com o comando que resolve.
+// Who signs the workspace commits. A valid config/identidade-git.json counts; otherwise the friend's git config and, if missing,
+// the question in the terminal. Without a terminal does not wait: throws FaltaIdentidade with the command that solves it.
 export async function identidadeDoGit(workspace, { git = gitPadrao, perguntar = perguntarNoTerminal, terminal = process.stdin.isTTY } = {}) {
-  try { return identidadeDe(workspace); } catch { /* ausente ou inválido: monta abaixo */ }
+  try { return identidadeDe(workspace); } catch { /* missing or invalid: build it below */ }
   let nome = configDoGit(git, workspace, "user.name");
   let email = configDoGit(git, workspace, "user.email");
   if (!EMAIL.test(email)) email = "";
@@ -131,9 +131,9 @@ export async function identidadeDoGit(workspace, { git = gitPadrao, perguntar = 
 
 const ORDEM_DO_ENV = ["OPENCLAW_GATEWAY_TOKEN", "BRAIN_DB_SENHA", "BRAIN_DB_URL", "BRAIN_DB_PORTA", "BRAIN_GATEWAY_PORTA", "PAINEL_PORT"];
 
-// .env mínimo do item 4 da spec. Só cria o que falta: a senha do Postgres só vale na criação do volume, então segredo
-// que existe nunca muda. Valores em hex e dígitos, seguros para o `. .env` do gateway.sh. PAINEL_SENHA e PAINEL_DONO
-// ficam de fora. Devolve os nomes gerados (nunca os valores), as portas em uso e os avisos.
+// Minimal .env of spec item 4. Only creates what is missing: the Postgres password only applies on volume creation, so an existing
+// secret never changes. Values in hex and digits, safe for gateway.sh's `. .env`. PAINEL_SENHA and PAINEL_DONO
+// are left out. Returns the generated names (never the values), the ports in use and the warnings.
 export async function prepararEnv(workspace, { livre = portaLivre, aleatorio = randomBytes } = {}) {
   const atual = lerVariaveis(workspace);
   const novos = {};
@@ -150,7 +150,7 @@ export async function prepararEnv(workspace, { livre = portaLivre, aleatorio = r
   portas.painel = await porta("PAINEL_PORT", 8787);
   const url = atual.BRAIN_DB_URL ? dadosDaUrl(atual.BRAIN_DB_URL) : null;
   const avisos = [];
-  // A porta do banco e a da URL são a mesma: com a URL válida e sem BRAIN_DB_PORTA, a porta sai da URL, sem sorteio.
+  // The database port and the URL's are the same: with a valid URL and without BRAIN_DB_PORTA, the port comes from the URL, without drawing.
   const temPorta = /^\d+$/.test(atual.BRAIN_DB_PORTA ?? "");
   if (url && !temPorta) {
     novos.BRAIN_DB_PORTA = String(url.porta);
@@ -161,7 +161,7 @@ export async function prepararEnv(workspace, { livre = portaLivre, aleatorio = r
     if (url && portas.banco !== url.porta) avisos.push(AVISO_PORTA);
   }
   if (!atual.OPENCLAW_GATEWAY_TOKEN) novos.OPENCLAW_GATEWAY_TOKEN = aleatorio(32).toString("hex");
-  // Senha e URL do banco nunca podem discordar: a que existe dá a outra; as duas existindo e diferentes, nada muda.
+  // Database password and URL can never disagree: the existing one gives the other; both existing and different, nothing changes.
   if (atual.BRAIN_DB_URL) {
     const daUrl = url?.senha ?? null;
     if (!atual.BRAIN_DB_SENHA && daUrl && SENHA_SEGURA.test(daUrl)) novos.BRAIN_DB_SENHA = daUrl;
@@ -176,10 +176,10 @@ export async function prepararEnv(workspace, { livre = portaLivre, aleatorio = r
 }
 
 const AVISO_BANCO = "BRAIN_DB_SENHA e BRAIN_DB_URL não batem; confira o .env";
-const SENHA_SEGURA = /^[A-Za-z0-9._~@+-]+$/; // o que o `. .env` do gateway.sh lê sem aspas
+const SENHA_SEGURA = /^[A-Za-z0-9._~@+-]+$/; // what gateway.sh's `. .env` reads without quotes
 const AVISO_PORTA = "BRAIN_DB_PORTA e BRAIN_DB_URL não batem; confira o .env";
 
-// Senha decodificada (null se vazia) e porta (5432 se a URL não traz) da URL do Postgres; URL inválida dá null.
+// Decoded password (null if empty) and port (5432 if the URL has none) of the Postgres URL; an invalid URL gives null.
 function dadosDaUrl(url) {
   try {
     const u = new URL(url);
@@ -189,21 +189,21 @@ function dadosDaUrl(url) {
   }
 }
 
-// Como ter nomes próprios: o cliente.json inteiro do modelo com outro nome. Só os quatro nomes não bastam: sem "local": true
-// a instalação não seria local, e sem o resto os módulos ficariam desligados.
+// How to have own names: the template's whole cliente.json with another name. The four names alone are not enough: without "local": true
+// the installation would not be local, and without the rest the modules would be off.
 const NOMES_DE_EXEMPLO = { nome: "Ana", perfil: "ana", prefixoUnits: "ana-", rotuloMac: "dev.ana.", projetoBanco: "ana-banco", pastaDados: ".local/share/ana" };
 export const COMO_TER_NOMES_PROPRIOS = `grave no config/cliente.json dele ${JSON.stringify({ ...lerJson(join(MODELO_WORKSPACE, "config", "cliente.json")), ...NOMES_DE_EXEMPLO })}, trocando "ana" por um nome só seu`;
 export const NOMES_DA_INSTALACAO = Object.freeze(["local", "perfil", "prefixoUnits", "rotuloMac", "projetoBanco"]);
 
-// Os nomes que o config/cliente.json de `pasta` traz escritos e válidos. O que falta não vira o padrão do lerCliente
-// ("brain-", "brain-banco"), que pode ser o nome de outro brain deste computador.
+// The names the config/cliente.json of `pasta` has written and valid. What is missing does not become lerCliente's default
+// ("brain-", "brain-banco"), which may be the name of another brain on this computer.
 export function nomesEscritos(pasta) {
   const cliente = lerCliente(pasta);
   const escrito = lerJson(join(pasta, "config", "cliente.json")) ?? {};
   return Object.fromEntries(NOMES_DA_INSTALACAO.filter((campo) => escrito[campo] !== undefined && escrito[campo] === cliente[campo]).map((campo) => [campo, cliente[campo]]));
 }
 
-// Um motor instala um workspace só (R1): lança se este já instala outro. No Windows c:\x e C:\X são a mesma pasta.
+// One engine installs a single workspace (R1): throws if this one already installs another. On Windows c:\x and C:\X are the same folder.
 export function exigirMesmoWorkspace(motor, workspace, { plataforma = process.platform } = {}) {
   const atual = lerInstalacao({ motor });
   const comparavel = (p) => (plataforma === "win32" ? resolve(p).toLowerCase() : resolve(p));
@@ -211,23 +211,23 @@ export function exigirMesmoWorkspace(motor, workspace, { plataforma = process.pl
     if (!existsSync(atual.workspace)) {
       throw new Error(`este motor já instala ${atual.workspace}, que não está mais lá. Se você mudou a pasta de lugar, ponha de volta ali e rode de novo sem --workspace; para instalar em outra, use outra cópia do motor, com nomes próprios no workspace dela: ${COMO_TER_NOMES_PROPRIOS}`);
     }
-    // O --desinstalar sozinho guarda os dados e o instalacao.json: depois dele esta recusa continuaria.
+    // --desinstalar alone keeps the data and instalacao.json: after it this refusal would continue.
     throw new Error(`este motor já instala ${atual.workspace}. Para trocar, rode node ops/operacao/instalar.mjs --desinstalar --apagar-dados, que apaga esse workspace e o banco dele; ou use outra cópia do motor, com nomes próprios no workspace dela: ${COMO_TER_NOMES_PROPRIOS}`);
   }
 }
 
-// O que o sistema põe sozinho numa pasta.
+// What the system puts on its own in a folder.
 const DO_SISTEMA = [".DS_Store", "desktop.ini", "Thumbs.db"];
 
-// A pasta tem algo além do config/cliente.json, que a pessoa pode criar antes para usar nomes próprios.
-// `tolerar`: nomes na raiz que não contam, como o .env que a mensagem do banco manda pôr antes.
+// The folder has something besides config/cliente.json, which the person may create first to use own names.
+// `tolerar`: names at the root that do not count, like the .env the database message tells to put first.
 export function temOutrasCoisas(pasta, { tolerar = [] } = {}) {
   const entradas = (p) => (existsSync(p) ? readdirSync(p) : []).filter((nome) => !DO_SISTEMA.includes(nome));
   return entradas(pasta).some((nome) => nome !== "config" && !tolerar.includes(nome)) || entradas(join(pasta, "config")).some((nome) => nome !== "cliente.json");
 }
 
-// Anota se a pasta já tinha coisas da pessoa, antes de pôr o workspace nela: o --apagar-dados não apaga uma assim. Fica fora
-// do alcance do lerInstalacao até o gravarInstalacao, porque a rodada pode parar no meio e o motor ainda não é deste workspace.
+// Notes whether the folder already had the person's things, before putting the workspace in it: --apagar-dados does not delete one like that. Stays out
+// of lerInstalacao's reach until gravarInstalacao, because the run may stop midway and the engine is not yet this workspace's.
 export function anotarPastaDeAntes(motor, workspace) {
   const arquivo = arquivoDaInstalacao(motor);
   const ws = resolve(workspace);
@@ -235,18 +235,18 @@ export function anotarPastaDeAntes(motor, workspace) {
   gravarAtomico(arquivo, JSON.stringify({ preparando: { pasta: ws, jaTinhaConteudo: temOutrasCoisas(ws) } }, null, 2) + "\n");
 }
 
-// Estado da instalação no motor, com os nomes em uso: é por eles que o --desinstalar prova o que é desta instalação.
+// Installation state in the engine, with the names in use: by them --desinstalar proves what belongs to this installation.
 export function gravarInstalacao(motor, { workspace, dono }) {
   exigirMesmoWorkspace(motor, workspace);
-  // A marca de atualização cortada, quem tira é a atualização, quando termina.
+  // The cut update mark is removed by the update, when it finishes.
   const { atualizando, jaTinhaConteudo } = lerInstalacao({ motor }) ?? lerJson(arquivoDaInstalacao(motor))?.preparando ?? {};
   gravarAtomico(arquivoDaInstalacao(motor), JSON.stringify({ workspace: resolve(workspace), dono, ...nomesEscritos(workspace), jaTinhaConteudo, atualizando }, null, 2) + "\n");
 }
 
 const TETO_COMMIT_MS = 60_000;
 
-// Primeiro commit, com o amigo como autor. Repositório que já tem HEAD fica como está. Sem assinatura e com prazo: com
-// commit.gpgsign ligado o gpg abriria uma janela de senha, e quem instala pode ser um agente sem ninguém olhando.
+// First commit, with the friend as author. A repository that already has HEAD stays as is. Without signing and with a deadline: with
+// commit.gpgsign on gpg would open a password window, and whoever installs may be an agent with nobody watching.
 export function primeiroCommit(workspace, { git = gitPadrao, identidade }) {
   if (git(["rev-parse", "--verify", "-q", "HEAD"], { cwd: workspace }).status === 0) return false;
   const env = { ...process.env, ...ambienteDeAutor(identidade) };
