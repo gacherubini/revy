@@ -270,6 +270,13 @@ const PUBLICOS = {
   '/icon-maskable.png': ['icon-maskable.png', 'image/png'],
   '/icon-apple.png': ['icon-apple.png', 'image/png'],
 };
+// Addresses from before the English names, still asked for by a tab left open or an app installed on the phone. They answer with the
+// new file, under the new address's rules (session, cache).
+const ENDERECOS_ANTIGOS = {
+  '/tema.js': '/theme.js', '/entrar.css': '/signin.css', '/entrar.js': '/signin.js', '/fundo.svg': '/background.svg',
+  '/fila-modelo.mjs': '/model-queue.mjs', '/google-no-app.mjs': '/google-in-app.mjs',
+  '/icone-192.png': '/icon-192.png', '/icone-512.png': '/icon-512.png', '/icone-apple.png': '/icon-apple.png', '/icone-mascara.png': '/icon-maskable.png',
+};
 // Base64 takes 4/3 of the audio, plus the JSON frame.
 const LIMITE_CORPO_AUDIO = Math.ceil(MAX_AUDIO_BYTES * 4 / 3) + 1024;
 // A whole conversation goes on each write: 100 messages with steps pass 256 KB.
@@ -786,6 +793,7 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
       return terminar(400, 'Caminho inválido.');
     }
     if (hostEstranho(pedido, caminho)) return terminar(421, '');
+    caminho = ENDERECOS_ANTIGOS[caminho] ?? caminho;
 
     // A dashboard file. Requested with the current version: stays kept in the browser and goes out compressed (compression.mjs).
     const terminarArquivo = async (conteudo, tipo) => {

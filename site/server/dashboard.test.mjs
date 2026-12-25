@@ -738,6 +738,24 @@ test('cache: agent image at the address kept by the browser before the English n
  }
  assert.equal((await fetch(url+'/personagens/revy.png',{redirect:'manual'})).headers.get('location'),'/entrar');
 });
+test('file addresses from before the English names answer with the new file; only the model queue asks for session', async t => {
+ const {raiz}=await fixture(t); const {url,sessao}=await subir(t,raiz,'uma-senha'); const headers=await sessao();
+ const pedir=async (caminho,opcoes)=>{const r=await fetch(url+caminho,{redirect:'manual',...opcoes});return {status:r.status,tipo:r.headers.get('content-type'),cache:r.headers.get('cache-control'),corpo:Buffer.from(await r.arrayBuffer())};};
+ const publicos=[['/tema.js','theme.js'],['/entrar.css','signin.css'],['/entrar.js','signin.js'],['/fundo.svg','background.svg'],['/google-no-app.mjs','google-in-app.mjs'],['/icone-192.png','icon-192.png'],['/icone-512.png','icon-512.png'],['/icone-apple.png','icon-apple.png'],['/icone-mascara.png','icon-maskable.png']];
+ for(const [antes,arquivo] of publicos){
+  const certo=await readFile(new URL(`../public/${arquivo}`,import.meta.url));
+  for(const opcoes of [{},{headers}]){
+   // An open tab asks with the `?v=` of the old version: it must not stay kept as the current one.
+   const r=await pedir(`${antes}?v=000000000000`,opcoes);
+   assert.equal(r.status,200,antes); assert.ok(r.corpo.equals(certo),antes); assert.equal(r.cache,'no-store',antes);
+   assert.equal(r.tipo,(await pedir(`/${arquivo}`,opcoes)).tipo,antes);
+  }
+ }
+ const fila=await pedir('/fila-modelo.mjs',{headers});
+ assert.equal(fila.status,200); assert.match(fila.tipo,/^text\/javascript/); assert.match(fila.corpo.toString(),/^export /m);
+ assert.deepEqual(fila,await pedir('/model-queue.mjs',{headers}));
+ assert.equal((await pedir('/fila-modelo.mjs')).status,302);
+});
 test('push: manifest, icons and service worker without login; key and subscription only with session and CSRF', async t => {
  const {raiz,gravar}=await fixture(t); await gravar(relativo.pessoas,{ana:{dono:true}}); await writeFile(join(raiz,'.env'),'x');
  const chamadas=[]; const push={chavePublica:()=>'CHAVE',inscrever:async(p,d)=>{chamadas.push(['inscrever',p,d.endpoint]);return {inscrito:true};},remover:async()=>({removido:true}),marcarPresenca:async(p)=>{chamadas.push(['presenca',p]);},avisar:async()=>0,avisosDesde:async(p,desde)=>{chamadas.push(['avisos',p,desde]);return {ultimo:'7',avisos:[]};}};

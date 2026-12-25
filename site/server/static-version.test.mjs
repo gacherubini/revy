@@ -24,7 +24,7 @@ function mudar(p, nome, conteudo) {
 }
 
 test('marks local JS, CSS, image and font addresses with each version; leaves API, page, other site, query and service worker', (t) => {
-  const p = pasta(t, { 'conversation.js': 'a', 'shell.css': 'b', 'marca.svg': 'c', 'markdown.mjs': 'd', 'voice-screen.js': 'e', 'fonts/manrope.ttf': 'f', 'a.js': 'g' });
+  const p = pasta(t, { 'conversation.js': 'a', 'shell.css': 'b', 'brand.svg': 'c', 'markdown.mjs': 'd', 'voice-screen.js': 'e', 'fonts/manrope.ttf': 'f', 'a.js': 'g' });
   const v = criarVersaoEstatica({ pastas: [p] });
   const n = (e) => v.versao(e);
   for (const e of ['/conversation.js', '/shell.css', '/brand.svg', '/markdown.mjs', '/fonts/manrope.ttf']) assert.match(n(e), /^[0-9a-f]{12}$/, e);
@@ -56,7 +56,7 @@ test('changing file changes only its version and importers\' (direct and indirec
     'folha.mjs': 'folha',
     'irmao.mjs': 'irmão',
     'estilo.css': '.x{background:url(/background.svg)}',
-    'fundo.svg': '<svg/>',
+    'background.svg': '<svg/>',
   });
   let agora = 0;
   const v = criarVersaoEstatica({ pastas: [p], agora: () => agora, validadeMs: 1000 });
@@ -69,7 +69,7 @@ test('changing file changes only its version and importers\' (direct and indirec
   assert.notEqual(v.versao('/pagina.js'), antes['/pagina.js'], 'quem importa por outro');
   assert.equal(v.versao('/irmao.mjs'), antes['/irmao.mjs'], 'irmão');
   assert.equal(v.versao('/estilo.css'), antes['/estilo.css']);
-  mudar(p, 'fundo.svg', '<svg viewBox="0 0 1 1"/>');
+  mudar(p, 'background.svg', '<svg viewBox="0 0 1 1"/>');
   agora = 2000;
   assert.notEqual(v.versao('/estilo.css'), antes['/estilo.css'], 'o CSS cita a imagem pelo url()');
   assert.equal(v.versao('/irmao.mjs'), antes['/irmao.mjs']);
