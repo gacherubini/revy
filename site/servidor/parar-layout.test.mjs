@@ -274,7 +274,7 @@ for (const [motor, claudeCode] of [['gateway', false], ['Claude Code', true]]) {
   test(`turn open on another screen (${motor}, invented agent): screen shows turn and message enters it, without "Sem resposta"`, sem, async (t) => {
     let conversa = null; const meio = [];
     const r = await abrir(t, '/conversa?agente=zq-ouvinte-7', { preparar: async (p) => {
-      await p.route('**/api/agente/mensagem', (x) => { conversa = JSON.parse(x.request().postData()).conversa; return x.fulfill({ status: 503, json: { erro: 'Esta conversa ainda está respondendo. Aguarde ou abra outra.' } }); });
+      await p.route('**/api/agente/mensagem', (x) => { conversa = JSON.parse(x.request().postData()).conversa; return x.fulfill({ status: 503, json: { erro: 'This chat is still answering. Wait or open another one.', codigo: 'chat-busy' } }); });
       await p.route('**/api/agente/andamento', (x) => x.fulfill({ json: { falhas: [], andamento: conversa ? [{ conversa, texto: 'faz a demo', agente: 'zq-ouvinte-7', desde: T - 60_000, ouve: true, claudeCode }] : [] } }));
       await p.route((u) => /\/api\/(agente|claude-code)\/no-meio$/.test(new URL(u).pathname), (x) => { meio.push([new URL(x.request().url()).pathname, JSON.parse(x.request().postData())]); return x.fulfill({ json: { entregue: true, id: 'm1' } }); });
     } });
@@ -292,8 +292,24 @@ for (const [motor, claudeCode] of [['gateway', false], ['Claude Code', true]]) {
   });
 }
 
+// 25 Dec 2026: with the dashboard in English, an answer given while the previous reply was closing stayed as "No response:
+// This chat is still answering", and the queue stopped. The screen waits a moment and sends again.
+test('sent while the previous reply is closing: goes alone a moment later, without "Sem resposta"', sem, async (t) => {
+  let sends = 0;
+  const r = await abrir(t, '/conversa?agente=zq-ouvinte-7', { preparar: async (p) => {
+    await p.route('**/api/agente/andamento', (x) => x.fulfill({ json: { falhas: [], andamento: [] } }));
+    await p.route('**/api/agente/mensagem', (x) => x.fulfill(++sends < 3 ? { status: 503, json: { erro: 'This chat is still answering. Wait or open another one.', codigo: 'chat-busy' } } : { json: { mensagem: 'Combinado.' } }));
+  } });
+  await r.p.locator('#pedido').fill('Links no comentário'); await r.p.keyboard.press('Enter');
+  await r.p.getByText('Combinado.').first().waitFor();
+  assert.equal(sends, 3);
+  assert.equal(await r.p.locator('.cv-msg.user', { hasText: 'Links no comentário' }).count(), 1);
+  assert.equal(await r.p.getByText('Sem resposta').count(), 0);
+  assert.deepEqual(r.erros, []);
+});
+
 test('busy conversation without server turn in progress: stays failure, with reason and Try again', sem, async (t) => {
-  const r = await abrir(t, '/conversa?agente=zq-ouvinte-7', { preparar: (p) => p.route('**/api/agente/mensagem', (x) => x.fulfill({ status: 503, json: { erro: 'Esta conversa ainda está respondendo. Aguarde ou abra outra.' } })) });
+  const r = await abrir(t, '/conversa?agente=zq-ouvinte-7', { preparar: (p) => p.route('**/api/agente/mensagem', (x) => x.fulfill({ status: 503, json: { erro: 'This chat is still answering. Wait or open another one.', codigo: 'chat-busy' } })) });
   await r.p.locator('#pedido').fill('oi'); await r.p.keyboard.press('Enter');
   await r.p.getByText('Sem resposta').waitFor();
   assert.equal(await r.p.locator('.cv-msg.user', { hasText: 'oi' }).count(), 1);

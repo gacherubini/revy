@@ -160,6 +160,7 @@ import { raizDoMotor, raizDoWorkspace } from "../../ops/comum/raizes.mjs";
 import { gravarAtomico } from '../../ops/comum/util.mjs';
 import { criarVersaoEstatica, GUARDAR } from './versao-estatica.mjs';
 import { adiantar } from './pagina-adiantada.mjs';
+import { busyChat } from './busy-chat.mjs';
 import { comprimivel, criarCompressao, formaAceita } from './compressao.mjs';
 
 const PASTA = dirname(fileURLToPath(import.meta.url));
@@ -461,7 +462,7 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
   const ocuparConversa = (quem, conversa, agente = null) => {
     if (typeof conversa !== 'string') return () => {};
     const chave = `${quem}:${conversa.toLowerCase()}`, turno = { agente };
-    if (conversasEmCurso.has(chave)) throw erro(503, OCUPADA);
+    if (conversasEmCurso.has(chave)) throw busyChat(OCUPADA);
     conversasEmCurso.set(chave, turno);
     return () => { if (conversasEmCurso.get(chave) === turno) conversasEmCurso.delete(chave); };
   };
@@ -2006,7 +2007,7 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
             resposta.setHeader('Cache-Control','no-store');
             return json(200,{...r,escolha:{modelo:modeloCC,esforco:dados.esforco ?? null,...(comConta && {conta,...(avisoConta && {avisoConta})})}});
           }
-          if (typeof dados.conversa === 'string' && retomada.ocupada(quem,dados.conversa)) throw erro(503,RETOMANDO);
+          if (typeof dados.conversa === 'string' && retomada.ocupada(quem,dados.conversa)) throw busyChat(RETOMANDO);
           // Continue of the interrupted notice: the midway ones the agent did not read go in a note before the request; the bubble keeps only the request.
           const notaContinuar = dados.continuar === true && typeof dados.conversa === 'string' ? notaDoContinuar(turnosDoChat.lerContinuar(quem,dados.conversa.toLowerCase())) : null;
           // The task the owner tied the message to on screen (Developer chat): goes in a dashboard note, and the text stays as they wrote it.
@@ -2063,7 +2064,7 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
           const conversaDoSinal = typeof dados.conversa === 'string' ? dados.conversa.toLowerCase() : null, conversaDoTurno = conversaDoSinal, pedidoEm = agora();
           const refeita = typeof dados.texto === 'string' && dados.apresentacao !== true ? reformulou(quem, dados.texto, agora()) : null;
           if (refeita) sinalizar({pessoa:quem,tipo:'reformulada',conversa:conversaDoSinal,detalhe:refeita});
-          if (typeof dados.conversa === 'string' && retomada.ocupada(quem,dados.conversa)) throw erro(503,RETOMANDO);
+          if (typeof dados.conversa === 'string' && retomada.ocupada(quem,dados.conversa)) throw busyChat(RETOMANDO);
           // Continue of the interrupted notice: the midway ones the agent did not read go in a note before the request; the bubble keeps only the request.
           const notaContinuar = dados.continuar === true && typeof dados.conversa === 'string' ? notaDoContinuar(turnosDoChat.lerContinuar(quem,dados.conversa.toLowerCase())) : null;
           // The busy marker covers the whole route (send, spends, write and push): the deploy does not restart the dashboard midway.

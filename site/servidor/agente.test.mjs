@@ -123,7 +123,7 @@ test('two messages at once in same conversation: one gets 503', async t => {
  const a = post('/api/agente/mensagem', { texto: 'um', conversa: CONVERSA });
  await new Promise(r => setTimeout(r, 50));
  const b = await post('/api/agente/mensagem', { texto: 'dois', conversa: CONVERSA.toUpperCase() });
- assert.equal(b.status, 503); assert.equal((await b.json()).erro, 'Esta conversa ainda está respondendo. Aguarde ou abra outra.');
+ assert.equal(b.status, 503); assert.deepEqual(await b.json(), { erro: 'Esta conversa ainda está respondendo. Aguarde ou abra outra.', codigo: 'chat-busy' });
  liberar(); assert.equal((await a).status, 200);
  assert.equal((await post('/api/agente/mensagem', { texto: 'tres', conversa: CONVERSA })).status, 200);
 });
