@@ -3653,6 +3653,7 @@ async function enviarNoMeio(id, { texto, anexos = [], agora = false, doCartao = 
   const caminho = { id, texto };
   if (doCartao) { respostasACaminho.add(caminho); travarPerguntas(); }
   const turno = emCurso.get(id);
+  if (turno) turno.releasedHold = false; // sent after the Stop: the queue moves again
   const refs = anexos.map(a => ({ salvo: a.nome, formato: a.formato, bytes: a.bytes }));
   let r;
   if (!cortaNoMeio(id)) agora = false;
@@ -4044,8 +4045,8 @@ async function enviar(evento, daFila) {
     for (let tries = 0; ; tries++) {
       try { r = await envio(); break; } catch (e) {
         // Sent in the instant the previous reply was closing: nothing to join on the server, only a moment to wait.
-        // A queue item has its own wait (below, in the catch).
-        if ((daFila && !doCartao) || !ehConversaOcupada(e)) throw e;
+        // A queue item has its own wait (below, in the catch), unless it was stopped.
+        if (!ehConversaOcupada(e) || (daFila && !doCartao && !turno.stopAsked)) throw e;
         turno.refused = true;
         if (!turno.stopAsked) {
           const giveUp = tries >= CLOSING_TRIES || await turnRunning(id);
@@ -4053,7 +4054,8 @@ async function enviar(evento, daFila) {
           else if (!turno.stopAsked) throw e;
         }
         // Stop before or during the wait: this message never started, so it is not sent again, whatever the server says of the previous one.
-        if (turno.stopAsked) { turno.cancelado = true; throw new DOMException('', 'AbortError'); }
+        // A `fechando` answered before this refusal had released the queue the Stop held: held again.
+        if (turno.stopAsked) { turno.cancelado = true; if (turno.releasedHold) turno.segurarFila = true; throw new DOMException('', 'AbortError'); }
         turno.refused = false;
       }
     }
@@ -4255,7 +4257,7 @@ function devolverAnexosAoCampo(refs) {
 }
 // Run now or new message after Stop: the queue moves again, also when the stopped turn is still closing.
 function soltarFila(id) {
-  const t = emCurso.get(id); if (t) t.segurarFila = false;
+  const t = emCurso.get(id); if (t) t.segurarFila = t.releasedHold = false;
   if (filas.motivoDaParada(id) === 'parar') filas.retomar(id);
 }
 function porNaFila(id, item, edicao = null) {
@@ -4946,7 +4948,7 @@ function pararTurno({ seguir = false } = {}) {
   // limit. If it already finished and is on lint, test and merge (`fechando`), nothing to stop: keeps waiting for the end.
   // Not when this message was refused (`refused`): what is closing is the previous reply, and the stop of this one holds.
   enviado.then(r => {
-    if (r?.fechando && !t.refused) { t.cancelado = false; t.segurarFila = false; if (filas.motivoDaParada(id) === 'parar') filas.retomar(id); if (conversa === id) { controles(); avisar(NOTA_FECHANDO); pintarFila(); } return; }
+    if (r?.fechando && !t.refused) { t.cancelado = false; t.releasedHold = t.segurarFila; t.segurarFila = false; if (filas.motivoDaParada(id) === 'parar') filas.retomar(id); if (conversa === id) { controles(); avisar(NOTA_FECHANDO); pintarFila(); } return; }
     setTimeout(() => t.abortar?.abort(), 30_000);
   });
 }
