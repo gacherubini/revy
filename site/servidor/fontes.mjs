@@ -1,4 +1,4 @@
-// Adicionar fonte pelo painel: busca o app, leva ao login do próprio app e, depois, libera as tools (as de escrita saem como acao_ e pedem o "sim").
+// Add source through the dashboard: searches the app, takes to the app's own login and then releases the tools (the writing ones come out as acao_ and ask for the "yes").
 import { rmSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { erro } from './skills.mjs';
@@ -20,7 +20,7 @@ export const resumirTools = tools => {
   return nomes.length ? `O agente vai poder: ${nomes.slice(0, 4).join(', ')}${nomes.length > 4 ? ` e mais ${nomes.length - 4}` : ''}.` : '';
 };
 
-// Título da tool para a tela: o título do app quando existe, senão o nome com - e _ virando espaço.
+// Tool title for the screen: the app title when it exists, otherwise the name with - and _ turning into space.
 export const humanizarTool = t => { const x = String(t.title ?? t.annotations?.title ?? t.name ?? '').trim().replace(/[-_]+/g, ' ').replace(/\s+/g, ' '); return x.charAt(0).toUpperCase() + x.slice(1); };
 
 export function criarFontes({ raiz, env = process.env, buscar, buscarMarcas, agora = Date.now, pausa }) {
@@ -32,7 +32,7 @@ export function criarFontes({ raiz, env = process.env, buscar, buscarMarcas, ago
 
   async function procurar({ nome }) {
     if (typeof nome !== 'string' || nome.trim().length < 2 || nome.length > 40) throw erro(400, 'Digite o nome do app.');
-    // Composio primeiro: se ela acha o app, o registro nem é consultado. Só cai no login direto quando ela não acha ou não está ligada.
+    // Composio first: if it finds the app, the registry is not even queried. Only falls to direct login when it does not find it or is not connected.
     let c = null;
     try { const chamar = composio(); if (chamar) c = await buscarNaComposio({ nome, chamar }); } catch {}
     if (c) {
@@ -48,7 +48,7 @@ export function criarFontes({ raiz, env = process.env, buscar, buscarMarcas, ago
     return { achado: false, mensagem: 'Ainda não dá para conectar este app pelo painel.' };
   }
 
-  // Só o erro "apelido já usado" (400 de apelidoLivre) vale como ocupado; qualquer outro (registro ilegível) sobe.
+  // Only the "nickname already used" error (400 from apelidoLivre) counts as taken; any other (unreadable registry) goes up.
   const apelidoDisponivel = (toolkit, apelido) => { try { apelidoLivre(raiz, toolkit, apelido); return true; } catch (e) { if (e?.status === 400) return false; throw e; } };
 
   async function entrar({ id: ident, url, nome, catalogo }, redirect, idioma) {
@@ -58,7 +58,7 @@ export function criarFontes({ raiz, env = process.env, buscar, buscarMarcas, ago
       a = { tipo: 'mcp', id: ident, nome, url };
       achados.set(ident, a);
     } else if (catalogo === true) {
-      // "Conectar" do catálogo da tela: o app vem da lista da Composio que a tela mostrou, sem a busca por nome.
+      // "Connect" of the screen catalog: the app comes from the Composio list the screen showed, without the search by name.
       const app = appDoCatalogo(raiz, ident, idioma);
       if (!app) throw erro(404, 'Este app saiu do catálogo. Busque pelo nome.');
       a = { tipo: 'composio', id: app.id, nome: app.nome };
@@ -68,11 +68,11 @@ export function criarFontes({ raiz, env = process.env, buscar, buscarMarcas, ago
     if (a.tipo === 'composio') {
       const chamar = composio();
       if (!chamar) throw erro(400, 'A Composio não está configurada.');
-      // App fora da lista conhecida (achado no catálogo ou na busca): entra nela, senão a conta ligada não aparece.
+      // An app outside the known list (found in the catalog or search): goes into it, otherwise the linked account does not appear.
       registrarApp(raiz, a.id, a.nome);
       const pedido = { toolkit: a.id, chamar, semLogin: semLoginPronto(raiz, a.id) };
       if (!moduloLigado('pessoas', raiz)) return { url: await conectarNaComposio(pedido) };
-      // Primeira ligação pelo "Conectar um app": conta da empresa, com o nome do app de apelido (o painel tem "Adicionar outra conta" para as pessoais).
+      // First connection through "Connect an app": company account, with the app name as nickname (the dashboard has "Add another account" for personal ones).
       let apelido = nomeToolkit(a.id);
       for (let n = 2; !apelidoDisponivel(a.id, apelido); n++) {
         if (n > 50) throw erro(400, 'Já há contas demais neste app. Remova alguma antes de conectar outra.');
@@ -96,8 +96,8 @@ export function criarFontes({ raiz, env = process.env, buscar, buscarMarcas, ago
     return { id: a.id };
   }
 
-  // Navegador (Playwright no modo extensão): fonte fixa, só o token que a extensão do Chrome mostra.
-  // Fica por perfil dono, e só vale depois que o gateway sobe de novo (a config é gerada na subida).
+  // Browser (Playwright in extension mode): fixed source, only the token the Chrome extension shows.
+  // Stays per owner profile, and only counts after the gateway starts again (the config is generated on start).
   async function guardarNavegador({ token }, pessoa) {
     const t = limparTokenNavegador(token);
     if (!TOKEN_NAVEGADOR.test(t)) throw erro(400, 'Token inválido. Copie o token que a extensão mostra no Chrome.');
@@ -132,7 +132,7 @@ export function criarFontes({ raiz, env = process.env, buscar, buscarMarcas, ago
     return { id: nome, liberadas: novo[nome].tools.length };
   }
 
-  // Cancelar: joga fora só o token pendente; fonte já liberada em integracoes.json não se descarta por aqui.
+  // Cancel: throws away only the pending token; a source already released in integracoes.json is not discarded here.
   async function descartar({ id: ident }) {
     const nome = id(ident);
     if (lerIntegracoes(raiz)[nome]) throw erro(409, 'Esta fonte já está conectada.');
@@ -140,9 +140,9 @@ export function criarFontes({ raiz, env = process.env, buscar, buscarMarcas, ago
     return { id: nome };
   }
 
-  // Remover: tira só esta fonte (login oauth) do integracoes.json, apaga token e marca; revogar o token é só tentativa.
-  // tipo 'composio': desconecta o app na Composio (id precisa estar em `lista`, as contas mostradas); 'integracao': tira do integracoes.json uma entrada que não é oauth.
-  // 'navegador': apaga o token do perfil dono (`pessoa`); a fonte continua na lista, sem token.
+  // Remove: takes only this source (oauth login) out of integracoes.json, deletes token and mark; revoking the token is only an attempt.
+  // type 'composio': disconnects the app on Composio (id must be in `lista`, the shown accounts); 'integracao': takes out of integracoes.json an entry that is not oauth.
+  // 'navegador': deletes the owner profile token (`pessoa`); the source stays on the list, without token.
   async function remover({ id: ident, tipo = 'oauth', conta }, lista = [], pessoa) {
     if (tipo === 'navegador') {
       if (ident !== 'navegador') throw erro(400, 'Fonte inválida.');
@@ -151,9 +151,9 @@ export function criarFontes({ raiz, env = process.env, buscar, buscarMarcas, ago
     }
     const nome = id(ident), atual = lerIntegracoes(raiz);
     if (tipo === 'composio') {
-      // Com `conta` (lista por conta, módulo de pessoas ligado): uma conta só, pelo id; as outras do mesmo app ficam.
-      // `lista` já vem filtrada para quem pede. Sem `conta`: o app inteiro, como antes.
-      // Desligado, `conta` é ignorada: sempre o app inteiro.
+      // With `conta` (per-account list, people module on): a single account, by id; the others of the same app stay.
+      // `lista` already comes filtered for the requester. Without `conta`: the whole app, as before.
+      // Off, `conta` is ignored: always the whole app.
       const porConta = conta !== undefined && moduloLigado('pessoas', raiz);
       if (!lista.some(c => c.toolkit === nome && (!porConta || c.id === conta))) throw erro(404, 'Esta conta não está ligada na Composio.');
       const chamar = composio();

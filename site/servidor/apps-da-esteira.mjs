@@ -1,6 +1,6 @@
-// O "Abrir o app" do card que entrou na main, visto pelo painel: em que pé está o de cada card e o que o dono pode fazer com ele. Quem roda
-// o app é ops/esteira/abrir-app.mjs; quem o mostra ao navegador, porta-dos-apps.mjs. As rotas são do esteira.mjs (/api/esteira/app*), com
-// o portão de dono, CSRF e origem do server.mjs.
+// The "Open the app" of a card that went into main, as the dashboard sees it: where each card's one stands and what the owner can do with it. The one who runs
+// the app is ops/esteira/abrir-app.mjs; the one that shows it to the browser, porta-dos-apps.mjs. The routes belong to esteira.mjs (/api/esteira/app*), with
+// the owner, CSRF and origin gate of server.mjs.
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { lerCliente } from "../../ops/comum/cliente.mjs";
@@ -18,7 +18,7 @@ export const ROTAS_POST_DO_APP = Object.freeze(["/api/esteira/app/abrir", "/api/
 const NOME_DE_HOST = /^(?=.{4,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9-]{2,63}$/;
 const PROCURAR_DE_NOVO_MS = 5 * 60_000, MAX_SAIDA_NA_NOTA = 3000;
 const NAO_ACHEI = "Card não encontrado.";
-// O guia mora no repo de onde esta instalação veio: o endereço é o do instalador do servidor, num lugar só. Sem ele, a frase vai sem link.
+// The guide lives in the repo this installation came from: the address is that of the server installer, in one place only. Without it, the sentence goes without link.
 const GUIAS = { pt: "docs/docker.md#abrir-os-apps-que-o-desenvolvedor-faz", en: "docs/en/docker.md#open-the-apps-the-developer-builds" };
 let repoDoGuia;
 export function guiaDosApps(idioma) {
@@ -27,13 +27,13 @@ export function guiaDosApps(idioma) {
 }
 
 /**
- * `abridor`: criarAbridor. `porta`: criarPortaDosApps. `escutar()`: abre a porta dos apps, se ainda não está aberta. `estadoDe(conversa)`: o
- * do ciclo, de onde sai a pasta do card.
+ * `abridor`: criarAbridor. `porta`: criarPortaDosApps. `escutar()`: opens the apps port, if not already open. `estadoDe(conversation)`: the
+ * cycle's, from which the card folder comes.
  */
 export function criarAppsDaEsteira({ raiz, banco, abridor, porta, escutar = async () => true, estadoDe = () => null, idioma = () => "pt", env = process.env, agora = Date.now }) {
-  const procurado = new Map(); // repo sem receita -> quando olhei o código dele
+  const procurado = new Map(); // repo without recipe -> when I looked at its code
 
-  // O card que entrou antes de o painel guardar receitas: vale o que o código que já está neste computador diz.
+  // The card that went in before the dashboard kept recipes: what the code already on this computer says counts.
   function receitaDe(card) {
     const r = receitaDoRepo(raiz, card.repo);
     if (r) return r;
@@ -46,7 +46,7 @@ export function criarAppsDaEsteira({ raiz, banco, abridor, porta, escutar = asyn
     } catch (e) { console.error(`Abrir o app: não descobri como abrir ${card.repo}: ${e?.message ?? e}`); return null; }
   }
 
-  // Como o card aparece: { numero, estado, ... }, ou null quando não há o que abrir.
+  // How the card appears: { numero, estado, ... }, or null when there is nothing to open.
   function doCard(card) {
     if (!card.repo || ehOBrain(card.repo)) return null;
     const receita = receitaDe(card), pedido = pedidoDoRepo(raiz, card.repo), pediu = (tipo) => (pedido?.tipo === tipo && pedido.numero === card.numero ? { pedido: true } : {});
@@ -56,7 +56,7 @@ export function criarAppsDaEsteira({ raiz, banco, abridor, porta, escutar = asyn
     return { numero: card.numero, ...s, ...(s.estado === "erro" && pediu("arrumar")) };
   }
 
-  /** Os apps que os cards desta lista abrem: um por repo, no card que entrou por último na main. */
+  /** The apps the cards of this list open: one per repo, on the card that went into main last. */
   async function dosCards(cards, pessoa) {
     const ultimos = await ultimosNaMain(banco, cards.map((c) => c.repo), { pessoa });
     return cards.filter((c) => c.repo && ultimos.get(c.repo.toLowerCase()) === c.numero).map(doCard).filter(Boolean);
@@ -67,19 +67,19 @@ export function criarAppsDaEsteira({ raiz, banco, abridor, porta, escutar = asyn
     return card;
   }
   const comEstado = (card) => ({ app: doCard(card) });
-  // Não há por onde chegar ao app: a tela diz o que falta e leva ao trecho da documentação.
+  // There is no way to reach the app: the screen says what is missing and links to the documentation section.
   const comFalta = (card, falta) => ({ ...comEstado(card), falta, guia: guiaDosApps(idioma()) });
 
   return {
     dosCards,
     ler: async (numero, pessoa) => comEstado(await achar(numero, pessoa)),
-    /** `pedinte`: { host, local, vale } do pedido: por onde o dono chegou e se a sessão dele ainda vale. */
+    /** `pedinte`: the request's { host, local, vale }: where the owner came from and whether their session still counts. */
     async escrever(caminho, d, { dono, pedinte }) {
       const card = await achar(d.numero, dono);
       switch (caminho) {
         case "/api/esteira/app/abrir": {
           await escutar();
-          const onde = porta.onde(pedinte); // sem por onde chegar ao app, ligá-lo não serve
+          const onde = porta.onde(pedinte); // without a way to reach the app, turning it on does not help
           if (onde.falta) return comFalta(card, onde.falta);
           await abridor.abrir({ repo: card.repo, numero: card.numero, nome: onde.nome });
           guardarPedido(raiz, card.repo, null);
@@ -94,7 +94,7 @@ export function criarAppsDaEsteira({ raiz, banco, abridor, porta, escutar = asyn
           if (["abrindo", "aberto"].includes(abridor.situacao(card.repo, card.numero).estado)) await abridor.parar({ repo: card.repo });
           return comEstado(card);
         }
-        // O dono vai mandar a mensagem no chat; aqui fica marcado, para a saída do app ir junto na nota do turno (paraANota).
+        // The owner will send the message in the chat; here it is marked, so the app output goes along in the turn note (paraANota).
         case "/api/esteira/app/pedir": {
           const agoraEsta = doCard(card), tipo = agoraEsta?.estado === "descobrir" ? "descobrir" : agoraEsta?.arrumar ? "arrumar" : null;
           if (!tipo) throw erro(409, "Não há o que pedir agora.");
@@ -104,7 +104,7 @@ export function criarAppsDaEsteira({ raiz, banco, abridor, porta, escutar = asyn
         default: return undefined;
       }
     },
-    /** O que o Desenvolvedor precisa saber dos apps que o dono pediu para arrumar: linhas de dado, com a saída já mascarada. */
+    /** What the Developer needs to know about the apps the owner asked to fix: data lines, with the output already masked. */
     paraANota(cards) {
       const linhas = [];
       for (const c of cards) {
@@ -120,8 +120,8 @@ export function criarAppsDaEsteira({ raiz, banco, abridor, porta, escutar = asyn
 }
 
 /**
- * A porta dos apps, pelo ambiente. PAINEL_APPS_PORT: a que escuta (a do painel + 1). PAINEL_APPS_DOMINIO: o nome próprio dela na internet.
- * No container ela escuta como o painel, e quem a fecha para a rede é o compose.yml, que a publica em 127.0.0.1:REVY_PORTA_APPS.
+ * The apps port, by the environment. PAINEL_APPS_PORT: the one that listens (dashboard's + 1). PAINEL_APPS_DOMINIO: its own name on the internet.
+ * In the container it listens like the dashboard, and what closes it to the network is compose.yml, which publishes it on 127.0.0.1:REVY_PORTA_APPS.
  */
 export function enderecoDosApps(env, portaDoPainel) {
   const pedida = String(env.PAINEL_APPS_PORT ?? "").trim(), n = Number(pedida), docker = env.BRAIN_SUPERVISOR === "docker", fora = Number(env.REVY_PORTA_APPS);
@@ -134,7 +134,7 @@ export function enderecoDosApps(env, portaDoPainel) {
   };
 }
 
-/** Junta o abridor, a porta e as rotas. `iniciar` roda quando a porta do painel já é deste processo; `encerrar`, quando ele sai. */
+/** Joins the opener, port and routes. `iniciar` runs when the dashboard port already belongs to this process; `encerrar`, when it exits. */
 export function ligarApps({ raiz, banco, env = process.env, agora = Date.now, estadoDe, portaDoPainel, abridor: dado = {} }) {
   const idioma = () => { try { return lerCliente(raiz).idioma; } catch { return "pt"; } };
   const cfg = enderecoDosApps(env, 0), aPorta = () => enderecoDosApps(env, portaDoPainel() ?? 8787).porta;

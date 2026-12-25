@@ -1,22 +1,22 @@
-// Recomeço com histórico. A conversa mora no banco do painel; a sessão do motor (o transcript do Claude Code, a sessão do
-// gateway) é outra cópia, que pode sumir: o Claude Code não acha a conversa no --resume, o gateway não tem sessão para ela,
-// ou a conversa trocou de motor no seletor. Antes, o modelo recomeçava do zero e dizia que não sabia o que o dono tinha
-// pedido. Agora ele recebe as últimas mensagens da conversa, lidas do banco, antes do pedido.
+// Restart with history. The conversation lives in the dashboard database; the engine session (the Claude Code transcript, the
+// gateway session) is another copy, which may vanish: Claude Code does not find the conversation on --resume, the gateway has no session for it,
+// or the conversation switched engine in the selector. Before, the model restarted from zero and said it did not know what the owner had
+// asked. Now it receives the last messages of the conversation, read from the database, before the request.
 //
-// Só o texto: anexos, passos, prints e o resto de `dados` não saem do banco (conversas.historico lê só papel e texto, e só
-// da conversa da própria pessoa). Cortes: as últimas MAX_TROCAS trocas, cada mensagem até MAX_POR_MENSAGEM caracteres e o
-// todo até MAX_TOTAL, guardando as mais novas. A máscara de segredos passa por cima de tudo.
+// Only the text: attachments, steps, screenshots and the rest of `dados` do not leave the database (conversas.historico reads only role and text, and only
+// from the person's own conversation). Cuts: the last MAX_TROCAS exchanges, each message up to MAX_POR_MENSAGEM characters and the
+// whole up to MAX_TOTAL, keeping the newest. The secrets mask passes over everything.
 import { mascarar } from '../../ops/comum/mascara.mjs';
 import { semFormatoDoPainel } from '../publico/formato-do-painel.mjs';
 
 export const MAX_TROCAS = 20;
 export const MAX_POR_MENSAGEM = 2_000;
 export const MAX_TOTAL = 16_000;
-// O que o dono lê no começo da resposta quando o histórico entrou.
+// What the owner reads at the start of the reply when the history went in.
 export const AVISO_RETOMOU = '_Retomei a conversa a partir do histórico salvo._';
 const ABERTURA = '[Painel: a sessão anterior desta conversa não estava disponível, então ela foi retomada com as últimas mensagens salvas no painel, abaixo, da mais antiga para a mais nova (só o texto). É o que já foi conversado: use como contexto e siga dali, sem dizer que não sabe o que o dono pediu antes. Se algo daqui já estiver no seu contexto, ignore a repetição. A mensagem nova do dono vem depois do histórico.]';
 const CORTE = ' […]';
-// Avisos que o painel pôs em respostas de recomeços anteriores: não voltam ao modelo.
+// Notices the dashboard put in replies of previous restarts: they do not return to the model.
 const AVISOS_DO_PAINEL = [AVISO_RETOMOU, '_O Claude não achou a conversa anterior; comecei uma nova, sem o histórico dela._'];
 
 const limpar = (papel, texto) => {
@@ -27,9 +27,9 @@ const limpar = (papel, texto) => {
 };
 const cortar = (t, max) => (t.length > max ? t.slice(0, Math.max(0, max - CORTE.length)).trimEnd() + CORTE : t);
 
-// `mensagens`: [{ papel: 'user'|'assistant', texto }], da mais antiga para a mais nova (conversas.historico). `atual`: o que o
-// dono acabou de mandar; se o navegador já o gravou, a última mensagem do banco é ele e sai (vai como pedido, não como passado).
-// Devolve { nota, mensagens } (quantas entraram) ou null quando não há o que contar.
+// `mensagens`: [{ papel: 'user'|'assistant', texto }], oldest to newest (conversas.historico). `atual`: what the
+// owner just sent; if the browser already stored it, the last database message is it and leaves (goes as request, not as past).
+// Returns { nota, mensagens } (how many went in) or null when there is nothing to tell.
 export function notaDoHistorico(mensagens, { atual = '', segredos = [], maxTrocas = MAX_TROCAS, maxPorMensagem = MAX_POR_MENSAGEM, maxTotal = MAX_TOTAL, abertura = ABERTURA } = {}) {
   let lista = (Array.isArray(mensagens) ? mensagens : [])
     .filter((m) => (m?.papel === 'user' || m?.papel === 'assistant') && typeof m.texto === 'string')
@@ -59,7 +59,7 @@ export function notaDoHistorico(mensagens, { atual = '', segredos = [], maxTroca
   return { nota: mascarar(nota, segredos), mensagens: linhas.length };
 }
 
-// Busca no banco e monta a nota; falha do banco nunca derruba o turno (sem histórico, o recomeço segue como antes).
+// Searches the database and builds the note; a database failure never brings down the turn (without history, the restart goes on as before).
 export async function lerNotaDoHistorico(historico, { pessoa, conversa, atual, segredos = [] }) {
   if (typeof historico !== 'function') return null;
   try {

@@ -1,8 +1,8 @@
-// Quantas vezes dá para errar a senha. Com o painel aberto na internet, dois cuidados puxam para lados opostos: quem tenta adivinhar
-// não pode ter muitas chances, e quem erra de propósito não pode deixar o dono do lado de fora.
-// - De um mesmo lugar: 5 erros por usuário e 20 no total, por minuto. Em IPv6, também 60 por minuto do /48 inteiro.
-// - De todos os lugares somados: 30 erros por usuário a cada 10 minutos (rede de computadores tentando junto).
-// - O navegador em que a pessoa já entrou uma vez tem conta à parte: o erro dos outros não o bloqueia.
+// How many times one may get the password wrong. With the dashboard open to the internet, two concerns pull opposite ways: whoever tries to guess
+// must not have many chances, and whoever errs on purpose must not be able to lock the owner out.
+// - From the same place: 5 errors per user and 20 total, per minute. On IPv6, also 60 per minute for the whole /48.
+// - From all places summed: 30 errors per user every 10 minutes (a network of computers trying together).
+// - The browser where the person already signed in once has its own count: others' errors do not block it.
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { chmodSync, mkdirSync, readFileSync } from 'node:fs';
 import { dirname } from 'node:path';
@@ -11,8 +11,8 @@ import { gravarAtomico } from '../../ops/comum/util.mjs';
 
 const MINUTO = 60_000, MAIOR_JANELA = 10 * MINUTO, MUITAS_CHAVES = 5000;
 
-// Em IPv6 cada casa recebe um bloco /64 inteiro: contar por endereço daria tentativas sem fim a um computador só.
-// `bits`: 48 junta os 65 mil /64 que um provedor entrega a um cliente só; IPv4 não tem esse bloco (null).
+// On IPv6 each home gets a whole /64 block: counting per address would give endless attempts to a single computer.
+// `bits`: 48 joins the 65 thousand /64 a provider hands a single customer; IPv4 has no such block (null).
 export function lugarDe(ip, bits = 64) {
   const s = String(ip ?? '');
   if (!isIPv6(s) || /^::ffff:\d+\./i.test(s)) return bits === 64 ? s : null;
@@ -22,17 +22,17 @@ export function lugarDe(ip, bits = 64) {
 }
 
 export function criarLimites({ agora = () => Date.now() } = {}) {
-  const erros = new Map(); // chave -> horários dos erros
+  const erros = new Map(); // key -> error times
   const recentes = (chave, janela) => (erros.get(chave) ?? []).filter((q) => q > agora() - janela);
   const regras = {
     entrar: (usuario, ip, conhecido) => (conhecido
       ? [[`a:${usuario}|${lugarDe(ip)}`, 5, MINUTO], [`a:${usuario}`, 30, MAIOR_JANELA]]
       : [[`u:${usuario}|${lugarDe(ip)}`, 5, MINUTO], [`ip:${lugarDe(ip)}`, 20, MINUTO], [`u:${usuario}`, 30, MAIOR_JANELA], ...(lugarDe(ip, 48) ? [[`ip:${lugarDe(ip, 48)}`, 60, MINUTO]] : [])]),
-    // O código de instalação tem 60 bits: ninguém o adivinha. Um teto só por lugar, para estranho nenhum impedir o dono de criar a conta.
+    // The installation code has 60 bits: nobody guesses it. A single cap per place, so no stranger stops the owner from creating the account.
     codigo: (ip) => [[`c:${lugarDe(ip)}`, 5, MINUTO]],
-    // A volta do Google que não passou na conferência: cada uma custa uma conta de assinatura.
+    // The Google return that did not pass the check: each costs a signature computation.
     google: (ip) => [[`g:${lugarDe(ip)}`, 10, MINUTO]],
-    // A senha pedida de novo a quem já está dentro: a conta é da pessoa, e quem está de fora não mexe nela.
+    // The password asked again of whoever is already inside: the count is the person's, and whoever is outside does not touch it.
     dentro: (pessoa) => [[`s:${pessoa}`, 5, MINUTO]],
   };
   return {
@@ -42,19 +42,19 @@ export function criarLimites({ agora = () => Date.now() } = {}) {
       if (erros.size > MUITAS_CHAVES) for (const chave of erros.keys()) if (!recentes(chave, MAIOR_JANELA).length) erros.delete(chave);
       for (const [chave] of r) erros.set(chave, [...recentes(chave, MAIOR_JANELA), agora()]);
     },
-    // Só zera a conta de quem acertou: a do lugar inteiro e a da soma seguem.
+    // Only resets the count of whoever got it right: that of the whole place and of the sum go on.
     acertou: (r) => { erros.delete(r[0][0]); },
   };
 }
 
-// O navegador conhecido: um cookie assinado com a pessoa e a marca da senha dela (trocar a senha o apaga). Ele não abre nada.
+// The known browser: a signed cookie with the person and the mark of their password (changing the password erases it). It opens nothing.
 export function criarAparelhos({ arquivo, marcaDe }) {
   let chave = null;
   const lerChave = () => {
     if (chave) return chave;
-    try { const k = Buffer.from(JSON.parse(readFileSync(arquivo, 'utf8')).chave, 'base64url'); if (k.length === 32) return (chave = k); } catch { /* ainda não existe */ }
+    try { const k = Buffer.from(JSON.parse(readFileSync(arquivo, 'utf8')).chave, 'base64url'); if (k.length === 32) return (chave = k); } catch { /* does not exist yet */ }
     chave = randomBytes(32);
-    try { mkdirSync(dirname(arquivo), { recursive: true }); gravarAtomico(arquivo, JSON.stringify({ chave: chave.toString('base64url') }), 0o600); chmodSync(arquivo, 0o600); } catch { /* sem disco vale até reiniciar */ }
+    try { mkdirSync(dirname(arquivo), { recursive: true }); gravarAtomico(arquivo, JSON.stringify({ chave: chave.toString('base64url') }), 0o600); chmodSync(arquivo, 0o600); } catch { /* without disk it counts until restart */ }
     return chave;
   };
   const valorDe = (pessoa) => createHmac('sha256', lerChave()).update(`aparelho\0${pessoa}\0${marcaDe(pessoa)}`).digest('base64url');

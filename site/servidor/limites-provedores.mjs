@@ -1,15 +1,15 @@
-// Quanto resta das assinaturas de modelo do dono, para o cartão de limite no pé do trilho (limites-cartao.mjs).
-// Claude: o uso que o Claude Code já grava por conta (ops/claude-code/limites.mjs), sem chamada nova.
-// OpenCode Go: GET /zen/go/v1/usage com a chave do plano, lido aqui no servidor (a chave nunca vai ao navegador),
-// com timeout, e guardado aqui: pedir o uso devolve o guardado, e só `atualizar` (o botão, a leitura automática) relê. Com a chave e sem
-// leitura válida ele entra vazio, como a conta do Claude sem leitura: o item fica no trilho, com o Atualizar à mão. Sem a chave, some.
+// How much is left of the owner's model subscriptions, for the limit card at the foot of the trail (limites-cartao.mjs).
+// Claude: the use Claude Code already writes per account (ops/claude-code/limites.mjs), without a new call.
+// OpenCode Go: GET /zen/go/v1/usage with the plan key, read here on the server (the key never goes to the browser),
+// with timeout, and kept here: asking for the use returns the stored, and only `atualizar` (the button, the automatic read) rereads. With the key and without
+// a valid read it goes in empty, like the Claude account without a read: the item stays on the trail, with Refresh at hand. Without the key, it vanishes.
 import { lerLimites as lerLimitesPadrao } from '../../ops/claude-code/limites.mjs';
 import { lerContas as lerContasPadrao } from '../../ops/claude-code/contas.mjs';
 import { join } from 'node:path';
 import { gravarAtomico, lerJson } from '../../ops/comum/util.mjs';
 
-// Qual conta do Claude o item do trilho mostra: escolha do dono no cartão, em estado/claude-code/limites-menu.json
-// ({ "conta": "nome" }, fora do git). Sem escolha, ou com a conta escolhida já removida, vale a conta padrão.
+// Which Claude account the trail item shows: the owner's choice on the card, in estado/claude-code/limites-menu.json
+// ({ "conta": "name" }, outside git). Without choice, or with the chosen account already removed, the default account applies.
 const arquivoDoMenu = (raiz) => join(raiz, 'estado', 'claude-code', 'limites-menu.json');
 export function lerContaDoMenu(raiz) { const c = lerJson(arquivoDoMenu(raiz))?.conta; return typeof c === 'string' ? c : null; }
 export function gravarContaDoMenu(raiz, conta) { gravarAtomico(arquivoDoMenu(raiz), JSON.stringify({ conta }, null, 2) + '\n'); }
@@ -17,9 +17,9 @@ export function gravarContaDoMenu(raiz, conta) { gravarAtomico(arquivoDoMenu(rai
 export const URL_USO_OPENCODE = 'https://opencode.ai/zen/go/v1/usage';
 const CHAVE_OPENCODE = 'OPENCODE_API_KEY';
 
-// Formato medido no código do console do OpenCode (rota zen/go/v1/usage):
-// { usage: { rolling|weekly|monthly: { status: "ok"|"rate-limited", percent: 0-100 (usado), resetsAt: ISO } } }.
-// O leitor é defensivo: aceita também usagePercent/usedPercent e resetInSec, ignora o resto e descarta a janela torta.
+// Format measured in the OpenCode console code (route zen/go/v1/usage):
+// { usage: { rolling|weekly|monthly: { status: "ok"|"rate-limited", percent: 0-100 (used), resetsAt: ISO } } }.
+// The reader is defensive: also accepts usagePercent/usedPercent and resetInSec, ignores the rest and discards a crooked window.
 const JANELAS_OPENCODE = [['sessao', ['rolling', 'rolling5h', 'fiveHour', 'five_hour']], ['semana', ['weekly', 'week']], ['mes', ['monthly', 'month']]];
 const numero = (v) => (typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN);
 
@@ -35,7 +35,7 @@ function janelaOpencode(bruta, agora) {
   return { uso: cheia ? 1 : pct / 100, renovaEm: Number.isFinite(renovaEm) ? renovaEm : null };
 }
 
-// Corpo da resposta → janelas em ordem (sessão, semana, mês), só as válidas; null se nenhuma veio.
+// Response body → windows in order (session, week, month), only the valid ones; null if none came.
 export function lerUsoOpencode(corpo, agora = Date.now()) {
   const usage = corpo && typeof corpo === 'object' ? (corpo.usage && typeof corpo.usage === 'object' ? corpo.usage : corpo) : null;
   if (!usage) return null;
@@ -48,8 +48,8 @@ export function lerUsoOpencode(corpo, agora = Date.now()) {
   return janelas.length ? janelas : null;
 }
 
-// Uma conta do Claude Code → janelas do cartão. Janela cuja renovação já passou não tem medida que valha: sai com
-// uso null e `vencida`, e o cartão pede uma leitura nova em vez de inventar "100%".
+// One Claude Code account → card windows. A window whose renewal already passed has no measure that counts: comes out with
+// use null and `vencida`, and the card asks for a new read instead of inventing "100%".
 export function janelasDoClaude(registro, agora = Date.now()) {
   const j = registro?.janelas;
   if (!j || typeof j !== 'object') return null;
@@ -63,7 +63,7 @@ export function janelasDoClaude(registro, agora = Date.now()) {
 }
 
 export function criarLimitesProvedores({ raiz, env = process.env, buscar = fetch, agora = () => Date.now(), lerLimites = lerLimitesPadrao, lerContas = lerContasPadrao, lerMenu = lerContaDoMenu, minimoMs = 30_000, tempoMs = 10_000 } = {}) {
-  let guardado = null; // a última leitura boa do OpenCode: { janelas, lidoEm }
+  let guardado = null; // the last good OpenCode read: { janelas, lidoEm }
   let tentadoEm = null, emVoo = null;
 
   async function lerOpencode() {

@@ -1,6 +1,6 @@
-// Rotas do painel para a esteira do Desenvolvedor (/api/esteira/*). Só montam as respostas: quem decide é o criarEsteira
-// (ops/esteira/esteira.mjs). Cada função devolve o corpo JSON ou lança erro(status, mensagem); o server.mjs cuida de
-// dono, CSRF e origem, e do 404 com o módulo desligado.
+// Dashboard routes for the Developer pipeline (/api/esteira/*). They only build the responses: who decides is criarEsteira
+// (ops/esteira/esteira.mjs). Each function returns the JSON body or throws error(status, message); server.mjs handles
+// owner, CSRF and origin, and the 404 with the module off.
 import { join } from "node:path";
 import { existsSync, readFileSync, readdirSync, lstatSync, realpathSync, statSync } from "node:fs";
 import { lerAgentes } from "../../ops/agente/agentes.mjs";
@@ -47,26 +47,26 @@ const ORDEM = ["grill", "produto", "design", "aprovacao", "dev", "review", "segu
 const SEMPRE = new Set(["aprovacao", "pr"]);
 const MAX_AVISOS = 10;
 const MAX_ANDAMENTO = 60;
-// Só imagem, nome simples, sem barra nem "..": o que a rota de prints serve de dentro de prints/ do card.
+// Only image, simple name, without slash or "..": what the screenshot route serves from inside the card's prints/.
 const NOME_DO_PRINT = /^[A-Za-z0-9_][\w.-]{0,79}\.(png|jpe?g|webp)$/i;
 const TIPO_DO_PRINT = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp" };
 const LIMITE_PRINT = 20 * 1024 * 1024;
 const SEM_TELA = "Este card não tem tela.";
-// Os eventos que a lista lê de cada card aberto: a pergunta, os comentários, o progresso, o modo e o tempo.
+// The events the list reads from each open card: the question, comments, progress, mode and time.
 const DA_LISTA = ["pergunta", "pergunta-expirou", "resposta", "etapa", "retomado", "comentario-terceiro", "comentario-atendido", "comentario-ignorado",
   "concluida", "aprovado", "entregas", "subcard", "checagem", "gasto", "barrou", "reprovou", "qa", "review", "seguranca", "volta", "mudou", "nivel", "pr", "discordancia", "decisao", "travou"];
 const VALE_O_HISTORICO = 10 * 60_000;
 const FECHADOS = ["feito", "cancelado"];
 
-// Perguntas do card sem resposta gravada, na ordem em que foram feitas. Vale também depois de um restart (vem do diário).
+// Card questions without a stored answer, in the order asked. Also holds after a restart (comes from the diary).
 function perguntasAbertas(lidos) {
   const respondidas = new Set(lidos.filter((e) => e.tipo === "resposta").map((e) => e.dados?.id));
   return lidos.filter((e) => e.tipo === "pergunta" && !respondidas.has(e.dados?.id))
     .map((e) => ({ id: e.dados?.id, perguntas: e.dados?.perguntas ?? [], ...(e.dados?.expiraEm && { expiraEm: e.dados.expiraEm }) }));
 }
 
-// Com o card rodando sozinho (`fazendo`), só vale a pergunta da rodada atual: a de uma rodada que acabou não tem mais quem a ouça.
-// Travado, só a pergunta de desfazer (o QA quer desfazer o que o dono pediu): é por ela que o card espera.
+// With the card running by itself (`fazendo`), only the current round's question counts: one of a finished round has nobody to hear it.
+// Stuck, only the undo question (QA wants to undo what the owner asked): the card waits for it.
 function perguntaDo(card, lidos) {
   if (card.estado === "travou") {
     const p = perguntaDeDesfazer(card, lidos);
@@ -76,7 +76,7 @@ function perguntaDo(card, lidos) {
   return perguntasAbertas(card.estado === "grill" ? lidos : lidos.slice(lidos.findLastIndex((e) => e.tipo === "etapa") + 1)).at(-1) ?? null;
 }
 
-// A soma dos eventos `gasto` (um por processo `claude`): { ms, entrada, cacheLido, cacheEscrito, saida }, ou null sem nenhum com número.
+// The sum of the `gasto` events (one per `claude` process): { ms, entrada, cacheLido, cacheEscrito, saida }, or null without any with a number.
 const CAMPOS_DO_GASTO = ["ms", "entrada", "cacheLido", "cacheEscrito", "saida"];
 function somaDoGasto(lista) {
   const numero = (v) => Number.isFinite(v) && v >= 0;
@@ -85,8 +85,8 @@ function somaDoGasto(lista) {
   return Object.fromEntries(CAMPOS_DO_GASTO.map((c) => [c, validos.reduce((s, d) => s + (numero(d[c]) ? d[c] : 0), 0)]));
 }
 
-// O mesmo por etapa, na ordem em que apareceram, para comparar os modos: [{ etapa, ms, tokens }]. `resposta` é o que ele gastou
-// respondendo ao dono. Custo não há: o `claude` roda na assinatura, e o evento não traz preço.
+// The same per stage, in the order they appeared, to compare the modes: [{ etapa, ms, tokens }]. `resposta` is what it spent
+// answering the owner. There is no cost: `claude` runs on the subscription, and the event brings no price.
 function gastoPorEtapa(gastos) {
   const etapas = [...new Set(gastos.map((g) => g?.etapa).filter((e) => typeof e === "string"))];
   return etapas.flatMap((etapa) => {
@@ -95,9 +95,9 @@ function gastoPorEtapa(gastos) {
   });
 }
 
-// O card com a PR pronta (ou já concluído) que voltou ao Dev só para responder a mensagem do dono: a última volta é dele, com as
-// mensagens (`ids`), e nenhum código mudou desde ela. O topo continua na etapa real; se a volta mudar código, o "mudou" é gravado,
-// a checagem vem e o card mostra o Fazer de novo. O conflito do Mandar na main volta sem `ids`: é trabalho, não resposta.
+// The card with the PR ready (or done) that went back to Dev only to answer the owner's message: the last round is theirs, with the
+// messages (`ids`), and no code changed since. The top stays on the real stage; if the round changes code, "changed" is stored,
+// the check comes and the card shows Do again. The Send to main conflict comes back without `ids`: it is work, not a reply.
 const DE_PRONTO = ["pr-pronta", "conferir", "feito"];
 export function respondendoAoDono(card, todos = []) {
   if (card?.etapa !== "dev" || (card.estado !== "na-fila" && card.estado !== "fazendo")) return false;
@@ -106,13 +106,13 @@ export function respondendoAoDono(card, todos = []) {
   return v?.origem === "dono" && DE_PRONTO.includes(v.de) && Array.isArray(v.ids) && v.ids.length > 0 && !todos.slice(i + 1).some((e) => e?.tipo === "mudou");
 }
 
-// `gastos`: os dados dos eventos gasto; cada etapa leva o `ms` somado dos processos dela, quando há. `respondendo`: respondendoAoDono.
-// `todos`: os eventos do card. O Review e a Segurança rodam juntos: com o card em um deles, o estado de cada um sai do que ele já gravou.
+// `gastos`: the data of the gasto events; each stage carries the summed `ms` of its processes, when there are. `respondendo`: respondendoAoDono.
+// `todos`: the card's events. Review and Security run together: with the card in one of them, each one's state comes from what it already wrote.
 export function etapasDoCard(card, esteira, gastos = [], respondendo = false, todos = []) {
   const ligadas = esteira?.etapas ?? {};
   const curto = enxuto(card), rapida = nivelDo(card) === "rapida";
   const atual = ORDEM.indexOf(card.etapa);
-  // Conferir: já está na main e no ar, só falta o dono olhar. Uma pergunta respondida no meio deixa a etapa em dev, mas nada falta.
+  // Check: it is already on main and live, only the owner's look is left. A question answered in the middle leaves the stage in dev, but nothing is missing.
   const terminou = respondendo || card.estado === "feito" || card.estado === "pr-pronta" || card.estado === "conferir";
   const naRevisao = DA_REVISAO.includes(card.etapa);
   const fechou = (etapa) => todos.some((e) => ehFecho(e, etapa));
@@ -120,17 +120,17 @@ export function etapasDoCard(card, esteira, gastos = [], respondendo = false, to
   return ORDEM.map((etapa, i) => {
     let estado;
     if (etapa === "seguranca" && i !== atual && !precisa(card, etapa, ligadas)) estado = "pulada";
-    // Card que terminou antes de a etapa existir: ela não rodou.
+    // A card finished before the stage existed: it did not run.
     else if (etapa === "seguranca" && terminou && !fechou(etapa)) estado = "pulada";
     else if (etapa !== "seguranca" && !SEMPRE.has(etapa) && ligadas[etapa] !== true) estado = "pulada";
-    // A etapa em que o card está aparece mesmo que o nível trocado no meio dela a pule.
+    // The stage the card is in appears even if the level switched mid-stage skips it.
     else if (i !== atual && curto && (etapa === "produto" || etapa === "design")) estado = "pulada";
     else if (i !== atual && rapida && (etapa === "aprovacao" || etapa === "qa")) estado = "pulada";
     else if (etapa === "design" && card.tela === false) estado = "pulada";
     else if (terminou) estado = "feita";
     else if (naRevisao && DA_REVISAO.includes(etapa)) estado = passouAgora(etapa) ? "feita" : "agora";
     else if (i === atual) estado = "agora";
-    // O card de antes desta ordem chega ao QA sem a revisão.
+    // A card from before this order reaches QA without the review.
     else if (card.etapa === "qa" && DA_REVISAO.includes(etapa)) estado = fechou(etapa) ? "feita" : "falta";
     else estado = atual >= 0 && i < atual ? "feita" : "falta";
     const ms = somaDoGasto(gastos.filter((g) => g?.etapa === etapa && Number.isFinite(g.ms)))?.ms;
@@ -142,13 +142,13 @@ function lerArquivo(pasta, nome) {
   try { return readFileSync(join(pasta, nome), "utf8"); } catch { return ""; }
 }
 
-// Os nomes de imagem em prints/ (só os que a rota de prints serviria). Sem pasta, lista vazia.
+// The image names in prints/ (only those the screenshot route would serve). Without folder, empty list.
 function listarPrints(pasta) {
   try { return readdirSync(join(pasta, "prints")).filter((n) => NOME_DO_PRINT.test(n) && !n.includes("..")).sort(); } catch { return []; }
 }
 
-// O design.html que a rota de design serviria: arquivo comum até o teto, sem link simbólico no caminho (nem o card,
-// nem o arquivo). Senão null. Só lê: não cria a pasta do card.
+// The design.html the design route would serve: a common file up to the cap, without a symbolic link on the path (neither the card
+// nor the file). Otherwise null. Read only: does not create the card folder.
 function designDoCard(raiz, numero) {
   const base = pastaEsteira(raiz), n = String(numero), arquivo = join(base, n, "design.html");
   try {
@@ -160,15 +160,15 @@ function designDoCard(raiz, numero) {
   } catch { return null; }
 }
 
-// `arquivo`: o design.html que a rota serviria, ou null. Se ele sumir entre a conferência e o stat, fica sem tela.
+// `arquivo`: the design.html the route would serve, or null. If it vanishes between the check and the stat, there is no screen.
 function comTela(arquivo) {
   if (!arquivo) return { design: false };
   try { return { design: true, designVersao: Math.trunc(statSync(arquivo).mtimeMs) }; } catch { return { design: false }; }
 }
 
-// O relógio do painel chama isto a cada minuto: com o módulo desligado em runtime, nada é despachado.
-// Sem shell (`terminal: false`, o app de desktop sem Acesso completo) o Desenvolvedor aparece, mas não roda: as etapas
-// usam Bash livre neste computador. O Novo pedido mostra a frase e a escrita volta 409 com ela.
+// The dashboard clock calls this every minute: with the module turned off at runtime, nothing is dispatched.
+// Without shell (`terminal: false`, the desktop app without Full access) the Developer appears but does not run: the stages
+// use free Bash on this computer. New request shows the sentence and writing returns 409 with it.
 export const SEM_ACESSO = "O Desenvolvedor precisa do Acesso completo: ele roda comandos, testes e git neste computador. Para ligar, clique no ícone do Revy Agents perto do relógio e escolha \"Acesso completo…\".";
 const comAcesso = (raiz) => lerCliente(raiz).terminal === true;
 
@@ -178,8 +178,8 @@ export function tiqueSeLigado(esteira, raiz) {
   return esteira.tique();
 }
 
-// A subida: reabre o que o reinício cortou e só então liga o despachante. Sem o Acesso completo nada reabre (o claude da esteira
-// tem Bash livre); o relógio tenta de novo quando ele for ligado, e também se o recuperar falhar (banco caindo).
+// The start: reopens what the restart cut and only then turns on the dispatcher. Without Full access nothing reopens (the pipeline's claude
+// has free Bash); the clock tries again when it is turned on, and also if the recovery fails (database down).
 export function ligarEsteira(esteira, raiz, { intervalo = 60_000 } = {}) {
   let desligar = null, fechado = false, tentando = false;
   const subir = async () => {
@@ -197,8 +197,8 @@ export function ligarEsteira(esteira, raiz, { intervalo = 60_000 } = {}) {
   return () => { fechado = true; clearInterval(relogio); desligar?.(); };
 }
 
-// O despachante do painel, depois do recuperar: a fila anda na hora (o card que entra na fila, a vaga que libera) e o relógio de
-// 1 min fica de rede (cards no limite, PRs, o que a volta na hora não pegou). Devolve o que para os dois.
+// The dashboard dispatcher, after the recovery: the queue moves at once (the card entering the queue, the slot freeing up) and the 1 min
+// clock stays as a net (cards at the limit, PRs, what the immediate round did not catch). Returns what stops both.
 export function ligarDespachante(esteira, raiz, { intervalo = 60_000 } = {}) {
   esteira.naHora?.(() => podeDespachar(raiz));
   const relogio = setInterval(() => { tiqueSeLigado(esteira, raiz); }, intervalo);
@@ -206,9 +206,9 @@ export function ligarDespachante(esteira, raiz, { intervalo = 60_000 } = {}) {
   return () => { clearInterval(relogio); esteira.naHora?.(null); };
 }
 
-// `deploy`: o leitor do deploy do motor ({ repo, situacao, publicarAgora }, ops/operacao/estado-do-deploy.mjs); sem ele não há "Publicar agora".
+// `deploy`: the engine deploy reader ({ repo, situacao, publicarAgora }, ops/operacao/estado-do-deploy.mjs); without it there is no "Publish now".
 export function criarRotasEsteira({ raiz, banco, esteira, claudeCode, deploy = null, env = process.env, apps = null }) {
-  // O commit do card que entrou na main do motor e ainda não está no ar; senão null (outro repo passa por outro deploy).
+  // The commit of the card that went into the engine main and is not live yet; otherwise null (another repo goes through another deploy).
   const commitNoDeploy = async (c, todos) => {
     const i = todos.findLastIndex((e) => e.tipo === "entrou");
     const entrou = todos[i]?.dados;
@@ -216,8 +216,8 @@ export function criarRotasEsteira({ raiz, banco, esteira, claudeCode, deploy = n
     const motor = await deploy.repo();
     return motor && motor.toLowerCase() === String(entrou.repo ?? c.repo).toLowerCase() ? entrou.commit : null;
   };
-  // A espera lida ao vivo do deploy (a linha do diário é escrita uma vez): é dela que a tela decide o botão. Sem hora marcada
-  // (esperando os testes, testes que falharam), vem a fase no lugar da hora.
+  // The wait read live from the deploy (the diary line is written once): the screen decides the button from it. Without a scheduled time
+  // (waiting for the tests, tests that failed), the phase comes in place of the time.
   const esperaAoVivo = async (c, todos) => {
     try {
       const commit = await commitNoDeploy(c, todos);
@@ -226,7 +226,7 @@ export function criarRotasEsteira({ raiz, banco, esteira, claudeCode, deploy = n
       return ESPERAS_SEM_HORA.has(s?.fase) ? { sha: s.sha, fase: s.fase } : null;
     } catch { return null; }
   };
-  // "Publicar agora": um pedido por vez, para dois cliques juntos não porem a linha duas vezes.
+  // "Publish now": one request at a time, so two clicks together do not put the line twice.
   let filaDoPublicar = Promise.resolve();
   const publicarJa = async (numero) => {
     const c = Number.isSafeInteger(numero) && numero > 0 ? await lerCard(banco, numero) : null;
@@ -244,7 +244,7 @@ export function criarRotasEsteira({ raiz, banco, esteira, claudeCode, deploy = n
     filaDoPublicar = vez.catch(() => {});
     return vez;
   };
-  // Anexos do painel (já salvos por /api/arquivos/enviar): só nome que o servidor gerou, na área de quem pede. A esteira recebe caminhos.
+  // Dashboard attachments (already saved by /api/arquivos/enviar): only a name the server generated, in the requester's area. The pipeline receives paths.
   const comAnexos = (pessoa, nomes) => {
     if (nomes === undefined || nomes === null) return {};
     if (!Array.isArray(nomes) || nomes.length > MAX_ANEXOS || nomes.some((n) => typeof n !== "string" || !NOME_GERADO.test(n))) throw erro(400, "Anexos inválidos.");
@@ -252,10 +252,10 @@ export function criarRotasEsteira({ raiz, banco, esteira, claudeCode, deploy = n
     if (anexos.some((a) => !a)) throw erro(400, "Anexos inválidos.");
     return anexos.length ? { anexos: anexos.map((a) => a.caminho) } : {};
   };
-  // Comentários de terceiros esperando o Atender ou o Ignorar. Só a PR pronta os recebe; a esteira falsa dos testes pode devolver outra coisa.
+  // Third-party comments waiting for Attend or Ignore. Only a ready PR receives them; the tests' fake pipeline may return something else.
   const pendentesDe = async (numero) => { const l = await esteira.comentariosPendentes(numero); return Array.isArray(l) ? l : []; };
-  // O que cada card terminado levou (perfilDoCard), relido no máximo a cada 10 min. Depois da primeira vez, a releitura é em segundo
-  // plano. Sem ele (banco falhou), o tempo cai para curta, media ou longa.
+  // What each finished card took (perfilDoCard), reread at most every 10 min. After the first time, the reread is in the
+  // background. Without it (database failed), the time falls to short, medium or long.
   let historia = null, lendo = null;
   const lerHistorico = () => (lendo ??= (async () => {
     try {
@@ -269,7 +269,7 @@ export function criarRotasEsteira({ raiz, banco, esteira, claudeCode, deploy = n
     if (Date.now() - historia.em > VALE_O_HISTORICO) lerHistorico();
     return historia.perfis;
   };
-  // Quantas partes o plano tem, ou null. Na lista, o spec.md só é relido quando o card muda (`atualizado`); no card aberto, `spec` já veio.
+  // How many parts the plan has, or null. In the list, spec.md is only reread when the card changes (`atualizado`); in the open card, `spec` already came.
   const planos = new Map();
   const partesDoPlano = (c, spec) => {
     if (spec !== undefined) return lerTickets(spec).length || null;
@@ -278,8 +278,8 @@ export function criarRotasEsteira({ raiz, banco, esteira, claudeCode, deploy = n
     if (planos.get(c.numero)?.quando !== quando) planos.set(c.numero, { quando, partes: lerTickets(lerArquivo(join(pastaEsteira(raiz), String(c.numero)), "spec.md")).length || null });
     return planos.get(c.numero).partes;
   };
-  // O que a barra, o modo e o tempo precisam além do card e dos eventos: as etapas ligadas do agente, o plano e o histórico.
-  // Card cancelado não tem progresso.
+  // What the bar, mode and time need besides the card and events: the agent's enabled stages, the plan and the history.
+  // A cancelled card has no progress.
   const andamentoDoCard = (c, lidos, { bloco, perfis, pergunta, parado, spec }) => {
     const respondendo = respondendoAoDono(c, lidos), fase = esteira.fase?.(c.numero)?.nome ?? null, ligadas = bloco?.etapas;
     const partes = partesDoPlano(c, spec), pesos = new Map();
@@ -290,43 +290,43 @@ export function criarRotasEsteira({ raiz, banco, esteira, claudeCode, deploy = n
       tempo: pergunta || respondendo ? null : tempoDoCard({ card: c, eventos: lidos, ligadas, partes, historico: perfis }),
     };
   };
-  // Trocar a conta do Claude: só com mais de uma, em tarefa que a usa e que ainda não fechou. O DeepSeek e o Ember não usam.
+  // Switching the Claude account: only with more than one, on a task that uses it and has not closed. DeepSeek and Ember do not use it.
   const usaConta = (c) => !ehClaudeCodeOpencode(c.modelo);
   const podeTrocarConta = (c) => usaConta(c) && ESTADOS_COM_ESFORCO.includes(c.estado) && lerContas(raiz).contas.length > 1;
-  // O que o menu "Trocar a conta" mostra: as contas, o login e o uso guardado de cada uma, como o seletor do chat.
+  // What the "Switch account" menu shows: the accounts, each one's login and stored use, like the chat selector.
   const contasDoCard = async (numero, dono) => {
     const c = /^[1-9]\d{0,8}$/.test(numero) ? await lerCard(banco, Number(numero)) : null;
     if (!c || c.pessoa !== dono || !usaConta(c)) throw erro(404, "Card não encontrado.");
     return { atual: c.conta ?? "pessoal", contas: (await claudeCode.contas()).map(({ nome, estado, limites }) => ({ nome, estado, limites })) };
   };
-  // `lidos`: os eventos do card, já lidos (todos, ou os DA_LISTA). `comentarios`: os de terceiros que esperam o dono.
+  // `lidos`: the card events, already read (all, or those of the list, DA_LISTA). `comentarios`: the third-party ones waiting for the owner.
   const resumo = (c, lidos, { comentarios, ...mais }) => {
     const pergunta = perguntaDo(c, lidos), parado = c.estado === "travou" && c.motivo === PARADO_PELO_DONO;
     return {
       numero: c.numero, titulo: c.titulo, repo: c.repo, projeto: c.projeto ?? null, modelo: c.modelo ?? null, modeloNome: nomeDoModeloDoCard(c.modelo), esforco: c.esforco ?? null,
-      // O esforço muda no meio do card (o modelo não): os do modelo do card, enquanto ele não fechou.
+      // The effort changes mid-card (the model does not): those of the card model, while it has not closed.
       esforcos: esforcosDoCard(c.modelo), podeTrocarEsforco: ESTADOS_COM_ESFORCO.includes(c.estado), estado: c.estado, etapa: c.etapa, volta: c.volta, conta: c.conta,
-      // `contaParada` ('limite' | 'login' | null): o aviso ganha o botão da troca.
+      // `contaParada` ('limite' | 'login' | null): the notice gets the switch button.
       podeTrocarConta: podeTrocarConta(c), contaParada: contaParada(c, lidos),
       motivo: c.motivo, retomarEm: c.retomarEm ?? null, pr: c.pr, conversa: c.conversa, atualizado: c.atualizado, agente: c.agente, origem: c.origem ?? null, noChat: nasceuNoChat(c), lugar: lugarNaFila(c),
-      // Na fila atrás de um card que mexe nos mesmos arquivos: o número dele.
+      // In the queue behind a card that touches the same files: its number.
       esperandoCard: c.estado === "na-fila" ? cardDaEspera(c.motivo) : null,
-      // Por que a fila o segura, qualquer que seja o motivo (lugar.mjs).
+      // Why the queue holds it, whatever the reason (lugar.mjs).
       espera: c.estado === "na-fila" && ehEspera(c.motivo) ? { frase: c.motivo } : null,
-      // Parado pelo Parar do dono: a tela diz "Parado" e não "Travou" (o estado é o mesmo: a mensagem ou o Retomar seguem).
+      // Stopped by the owner's Stop: the screen says "Stopped" and not "Stuck" (the state is the same: the message or Resume go on).
       parado,
       esperandoVoce: c.estado === "spec-para-aprovar" || c.estado === "travou" || c.estado === "conferir" || pergunta !== null || comentarios.length > 0,
-      // progresso { pct, corrigindo, frase }, modo { nivel, motivo, por } e tempo { tipo, ... }: ops/esteira/progresso.mjs e tempo.mjs.
+      // progresso { pct, corrigindo, frase }, modo { nivel, motivo, por } and tempo { tipo, ... }: ops/esteira/progresso.mjs and tempo.mjs.
       ...andamentoDoCard(c, lidos, { ...mais, pergunta: pergunta !== null, parado }),
-      // Quem está com a tarefa e o que ela espera do dono (conversa-do-chat.mjs). `entregou`: a última conferência que fechou, para a tarefa pronta dizer de quem veio.
+      // Who has the task and what it waits for from the owner (conversa-do-chat.mjs). `entregou`: the last check that closed, for the ready task to say whom it came from.
       papeis: papeisDe(c, lidos), entregou: lidos.findLast((e) => CONFERENCIAS.includes(e.tipo))?.tipo ?? null,
       acao: acaoDe(c, { pergunta, parado, decidir: c.estado === "travou" && discordanciasAbertas(lidos).length > 0, comentarios: comentarios.length > 0 }),
       podeParar: c.estado !== "cancelado" && esteira.podeParar?.(c.numero, c) === true, podeTrocarNivel: podeTrocarNivel(c) && esteira.fase?.(c.numero)?.nome !== "pr",
     };
   };
 
-  // Os eventos dos cards da lista, guardados entre duas leituras: a tela relê a cada 10 s e quase nenhum card mudou. Só vai ao banco
-  // quem tem a `marca` diferente (ou não tem marca). Card fechado traz só os `nivel`.
+  // The events of the list cards, kept between two reads: the screen rereads every 10 s and almost no card changed. Only those
+  // with a different `marca` (or without one) go to the database. A closed card brings only the `nivel` ones.
   const guardados = new Map();
   const eventosDaLista = async (lista) => {
     const chave = (c) => (c.marca ? `${FECHADOS.includes(c.estado) ? "fechado" : "aberto"}:${c.marca}` : null);
@@ -337,7 +337,7 @@ export function criarRotasEsteira({ raiz, banco, esteira, claudeCode, deploy = n
     return new Map(lista.map((c) => [c.numero, guardados.get(c.numero).lidos]));
   };
 
-  // No máximo duas consultas para a lista toda, seja qual for o tamanho dela: os cards e os eventos dos que mudaram.
+  // At most two queries for the whole list, whatever its size: the cards and the events of those that changed.
   async function cards(consulta) {
     const agente = consulta.get("agente");
     const lista = await listarCards(banco, { ...(agente && { agente }), marca: true });
@@ -350,18 +350,18 @@ export function criarRotasEsteira({ raiz, banco, esteira, claudeCode, deploy = n
     return { cards: saida, resumo: contagemDosCards(saida) };
   }
 
-  // As tarefas pedidas numa conversa do chat e os avisos delas (ops/esteira/conversa-do-chat.mjs). Só as da pessoa que lê; conversa sem
-  // tarefa devolve as duas listas vazias.
+  // The tasks requested in a chat conversation and their notices (ops/esteira/conversa-do-chat.mjs). Only those of the reader; a conversation
+  // without a task returns both lists empty.
   async function conversa(consulta, dono) {
     const id = consulta.get("conversa") ?? "";
     if (!UUID.test(id)) throw erro(400, "Conversa inválida.");
     const lista = await cardsDaOrigem(banco, id.toLowerCase(), { pessoa: dono });
-    // A de aprovar pode ser de uma tarefa que nasceu noutra conversa: ela não vem em `tarefas`, e o plano vai na própria confirmação.
+    // The one to approve may be from a task born in another conversation: it does not come in `tarefas`, and the plan goes in the confirmation itself.
     const esperando = await Promise.all((await confirmacoes.abertas({ pessoa: dono, conversa: id.toLowerCase() })).map(async (x) => (
       x.tipo !== "aprovar" || lista.some((c) => c.numero === x.numero) ? x : { ...x, plano: planoNoChat(await lerCard(banco, x.numero), await eventos(banco, x.numero)) })));
-    // `agora`: a tela põe na ordem do tempo a fala que acabou de sair dela, e o relógio do aparelho pode estar errado.
+    // `agora`: the screen puts the speech that just came from it in time order, and the device clock may be wrong.
     const agora = new Date().toISOString();
-    // `deCard`: a conversa é a de um card, com a tela dela.
+    // `deCard`: the conversation is a card's, with its screen.
     if (!lista.length) return { agora, tarefas: [], avisos: [], confirmacoes: esperando, ...((await cardDaConversa(banco, id.toLowerCase())) && { deCard: true }) };
     const [lidos, perfis] = await Promise.all([eventosDosCards(banco, lista.map((c) => c.numero), [...DA_LISTA, "fato", "main", "entrou", "no-ar"], { manter: ["perguntas", "respostas", "achados"] }), historico()]);
     const agentes = lerAgentes(raiz), regras = lerCliente(raiz).esteira, segredos = segredosPadrao(), limpar = (t) => mascarar(String(t), segredos);
@@ -377,29 +377,29 @@ export function criarRotasEsteira({ raiz, banco, esteira, claudeCode, deploy = n
     }
     return { agora, tarefas, avisos: avisos.sort((a, b) => new Date(a.quando) - new Date(b.quando)), confirmacoes: esperando, ...(apps && { apps: await apps.dosCards(lista, dono) }) };
   }
-  // O que sobrou da revisão na PR pronta (sobrasDaPR): só a conta e o commit; o texto dos achados já vai no relatório do card.
+  // What was left from the review on the ready PR (sobrasDaPR): only the count and commit; the findings text already goes in the card report.
   function sobrasNaTela(c, lidos, bloco) {
     const s = sobrasDaPR(c, lidos, bloco?.etapas);
     return s && { commit: s.commit, total: s.total };
   }
-  // O cartão do chat mostra só as partes do plano que espera o dono. A `versao`, a mesma do popup, é a que o Aprovar do cartão manda de volta:
-  // sai da mesma leitura das partes e de todos os eventos da tarefa (`lidos`). Sem texto de plano na pasta não há versão, nem o que aprovar.
+  // The chat card shows only the parts of the plan waiting for the owner. The `versao`, the same as the popup's, is what the card's Approve sends back:
+  // it comes from the same read of the parts and of all the task events (`lidos`). Without plan text in the folder there is no version, nor anything to approve.
   function planoNoChat(c, lidos) {
     const p = planoDoDono({ raiz, card: c, lidos }), { spec, decisoes } = p.arquivos;
     return { partes: lerTickets(spec ?? "").map(tituloDaEntrega), ...((spec || decisoes) && { versao: versaoDoPlano(p) }) };
   }
-  // O que o chat propôs e espera o dono confirmar. Cumprir usa as mesmas rotas de baixo.
+  // What the chat proposed and waits for the owner to confirm. Fulfilling uses the same routes below.
   const confirmacoes = criarConfirmacoes({ raiz, banco, duvidaDe: async (c) => perguntaDo(c, await eventos(banco, c.numero)), escrever: (...a) => rotas.escrever(...a) });
 
-  // O plano que o Aprovar vale, inteiro (plano-do-dono.mjs): o popup mostra tudo o que está aqui. `comentariosNaTela`: o que a tela do
-  // Designer tem escrito em comentário e não mostra. Só enquanto espera o dono.
+  // The plan Approve counts for, whole (plano-do-dono.mjs): the popup shows everything here. `comentariosNaTela`: what the Designer's screen
+  // has written in comments and does not show. Only while it waits for the owner.
   function planoParaAprovar(c, pasta, lidos) {
     if (c.estado !== "spec-para-aprovar" || !pasta) return null;
     const p = planoDoDono({ raiz, card: c, lidos });
     return { versao: versaoDoPlano(p), pedido: p.pedido, decisoes: p.arquivos.decisoes ?? "", spec: p.arquivos.spec ?? "", anexos: p.anexos.map((a) => ({ nome: soVisivel(a.nome), tamanho: a.tamanho })), comentariosNaTela: comentariosDoHtml(p.arquivos.design),
       instrucoes: p.instrucoes ?? "", falas: p.falas, voltas: p.voltas };
   }
-  // O sim vale para a versão do plano que estava na tela, no popup ou no cartão do chat. Sem versão, só passa a tarefa que não nasceu do chat.
+  // The yes counts for the version of the plan that was on screen, in the popup or chat card. Without a version, only a task not born from chat passes.
   async function conferirPlano(d) {
     const n = Number(d.numero), c = Number.isSafeInteger(n) && n > 0 ? await lerCard(banco, n) : null;
     if (!c || c.estado !== "spec-para-aprovar" || (d.versao === undefined && !nasceuNoChat(c))) return;
@@ -407,23 +407,23 @@ export function criarRotasEsteira({ raiz, banco, esteira, claudeCode, deploy = n
     if (d.versao !== versaoDoPlano(planoDoDono({ raiz, card: c, lidos: await eventos(banco, n) }))) throw erro(409, PLANO_MUDOU);
   }
 
-  // Por `conversa` (a conversa do card) ou por `numero` (o quadro e o popup da tarefa).
+  // By `conversa` (the card conversation) or by `numero` (the board and the task popup).
   async function card(consulta) {
     const conversa = consulta.get("conversa") ?? "", numero = consulta.get("numero") ?? "";
     if (numero ? !/^[1-9]\d{0,8}$/.test(numero) : !UUID.test(conversa)) throw erro(400, numero ? "Card inválido." : "Conversa inválida.");
     const c = numero ? await lerCard(banco, Number(numero)) : await cardDaConversa(banco, conversa.toLowerCase());
     if (!c) throw erro(404, numero ? "Card não encontrado." : "Conversa não encontrada.");
     const bloco = lerAgentes(raiz)[c.agente]?.esteira ?? null;
-    // Só lê: a pasta não é criada por uma consulta.
+    // Read only: the folder is not created by a query.
     const caminho = join(pastaEsteira(raiz), String(c.numero));
     const pasta = !c.limpoEm && existsSync(caminho) ? caminho : null;
     const qa = pasta ? lerArquivo(pasta, "qa.md") : "", review = pasta ? lerArquivo(pasta, "review.md") : "", seguranca = pasta ? lerArquivo(pasta, "seguranca.md") : "";
     const prints = pasta ? listarPrints(pasta) : [];
     const todos = await eventos(banco, c.numero);
     const abertas = c.estado === "travou" ? discordanciasAbertas(todos) : [];
-    // O mesmo texto vai uma vez só (o vigia pode repetir um aviso entre duas leituras): fica a ocorrência mais nova.
+    // The same text goes only once (the watcher may repeat a notice between two reads): the newest occurrence stays.
     const vistos = new Set();
-    // "Não consegui rodar os testes de X" sai da tela quando o QA passa depois dele: ele testou por outro caminho, e a PR ainda diz.
+    // "Could not run the tests of X" leaves the screen when QA passes after it: it tested by another path, and the PR still says so.
     const doQa = todos.findLastIndex((e) => e.tipo === "qa");
     const naoRodou = new Set(todos.slice(0, doQa + 1).filter((e) => e.tipo === "checagem").flatMap((e) => (e.dados?.avisos ?? []).map(fraseDoAviso)));
     const avisos = todos.filter((e, i) => e.tipo === "aviso" && typeof e.dados?.texto === "string" && !(i < doQa && naoRodou.has(e.dados.texto))).reverse()
@@ -432,53 +432,53 @@ export function criarRotasEsteira({ raiz, banco, esteira, claudeCode, deploy = n
     const andamento = todos.filter((e) => e.tipo === "andamento" && typeof e.dados?.texto === "string").slice(-MAX_ANDAMENTO);
     const fase = c.estado === "cancelado" ? null : esteira.fase?.(c.numero);
     const gastos = todos.filter((e) => e.tipo === "gasto").map((e) => e.dados);
-    // Quando cada relatório saiu: a tela o põe ali na conversa, e o que veio depois fica embaixo dele. A rodada é quantas vezes
-    // a etapa fechou: a tela guarda por rodada se o bloco estava aberto, e a rodada nova com falha abre sozinha.
+    // When each report came out: the screen puts it there in the conversation, and what came after stays below it. The round is how many times
+    // the stage closed: the screen keeps per round whether the block was open, and the new round with failure opens by itself.
     const fechos = (etapa) => todos.filter((e) => ehFecho(e, etapa));
     const saiuEm = (etapa) => fechos(etapa).at(-1)?.quando ?? null;
     const spec = pasta ? lerArquivo(pasta, "spec.md") : "";
     const respondendo = respondendoAoDono(c, todos);
     const comentarios = await pendentesDe(c.numero);
     return {
-      // `respondendo`: o card pronto está só respondendo ao dono; a tela diz "Respondendo" no fim do trilho, não "Fazer".
+      // `respondendo`: the ready card is only answering the owner; the screen says "Answering" at the end of the trail, not "Do".
       card: { ...resumo(c, todos, { bloco, perfis: await historico(), spec, comentarios: c.estado === "pr-pronta" ? comentarios : [] }), respondendo },
       etapas: etapasDoCard(c, bloco, gastos, respondendo, todos),
-      // design: só se há tela; o HTML vai pela rota de design, nunca no JSON. designVersao (só com tela): o mtime do
-      // design.html em ms, que muda quando o Design reescreve; a tela do pacote troca o iframe por ele.
+      // design: only whether there is a screen; the HTML goes by the design route, never in the JSON. designVersao (only with a screen): the mtime of
+      // design.html in ms, which changes when Design rewrites; the package screen swaps the iframe by it.
       arquivos: { decisoes: pasta ? lerArquivo(pasta, "decisoes.md") : "", spec, qa, review, seguranca, ...comTela(pasta && designDoCard(raiz, c.numero)) },
       plano: planoParaAprovar(c, pasta, todos),
-      voltas: bloco?.freios?.voltas ?? ESTEIRA_PADRAO.freios.voltas, // o máximo, para a "volta 2 de 5"
-      // Os mesmos arquivos já lidos pelo motor (lerQa/lerReview), para a tela não reler o texto.
-      // Os prints de cada critério são os que existem (um nome com * vale pelos que casam com ele).
+      voltas: bloco?.freios?.voltas ?? ESTEIRA_PADRAO.freios.voltas, // the maximum, for the "round 2 of 5"
+      // The same files already read by the engine (lerQa/lerReview), so the screen does not reread the text.
+      // The screenshots of each criterion are those that exist (a name with * counts for those matching it).
       criterios: qa ? lerQa(qa, { prints }).criterios : [],
-      // As entregas do plano ("## Entregas" do spec) com o estado de cada uma: { total, feitas, itens }; null no card sem a seção.
-      // Só respondendo ao dono, nenhuma entrega está "fazendo": a lista fica como estava com a PR pronta.
+      // The deliveries of the plan ("## Entregas" of the spec) with each one's state: { total, feitas, itens }; null on a card without the section.
+      // Only answering the owner, no delivery is "doing": the list stays as it was with the PR ready.
       entregas: entregasDoCard({ spec, eventos: todos, card: respondendo ? { ...c, estado: "pr-pronta" } : c, juntos: bloco?.freios?.ticketsJuntos ?? TICKETS_JUNTOS }),
       achados: review ? lerReview(review).achados : [],
       achadosSeguranca: seguranca ? lerReview(seguranca, "seguranca").achados : [],
       prints,
-      // Se cada conferência já barrou o card alguma vez (evento barrou); null quando a etapa nunca fechou.
+      // Whether each check ever barred the card (barrou event); null when the stage never closed.
       barrou: Object.fromEntries(CONFERENCIAS.map((et) => { const l = todos.filter((e) => e.tipo === "barrou" && e.dados?.etapa === et); return [et, l.length ? l.some((e) => e.dados.barrou === true) : null]; })),
       relatorios: { qa: saiuEm("qa"), review: saiuEm("review"), seguranca: saiuEm("seguranca"), rodadaQa: fechos("qa").length, rodadaReview: fechos("review").length, rodadaSeguranca: fechos("seguranca").length },
       discordancias: abertas.map((a) => ({ achado: a.achado, motivo: a.motivo ?? "", local: a.local ?? "", texto: a.texto ?? "" })),
-      // Os últimos avisos do card (empate de projeto, conta, skill faltando, sem testes...), do mais novo ao mais velho.
-      // Mascarados: um aviso pode trazer a mensagem de erro de um push (publicar no brain), com token na URL.
-      // `interno`: o que a esteira resolveu sozinha (vai para dentro do bloco de trabalho); sem ele, pede o dono (voz.mjs).
+      // The last card notices (project tie, account, missing skill, without tests...), newest to oldest.
+      // Masked: a notice may carry the error message of a push (publish to brain), with a token in the URL.
+      // `interno`: what the pipeline resolved by itself (goes inside the work block); without it, it asks the owner (voz.mjs).
       avisos: avisos.map((e) => ({ texto: mascarar(e.dados.texto, segredos), em: e.quando, interno: avisoInterno(e.dados) })),
-      // As linhas do servidor, da mais velha à mais nova, e o que ele faz agora (`desde` em ms), entre um processo e outro.
-      // `etapa`: a linha conta o trabalho de uma etapa (testes, QA, Review) e vai para dentro do bloco de trabalho.
+      // The server lines, oldest to newest, and what it is doing now (`desde` in ms), between one process and another.
+      // `etapa`: the line tells the work of a stage (tests, QA, Review) and goes inside the work block.
       andamento: andamento.map((e) => ({ id: e.id, texto: e.dados.texto, quando: e.quando, ...(e.dados.link && { link: e.dados.link }), ...(linhaDaEtapa(e.dados.chave) && { etapa: true }) })),
       fase: typeof fase?.texto === "string" ? { nome: fase.nome, texto: fase.texto, desde: fase.desde } : null,
-      // Há o que parar no card (a etapa, a fase do servidor, a fila, um turno de resposta): sem etapa ao vivo na tela, o Parar e o
-      // Esc da conversa vão por aqui (/api/esteira/parar, /api/esteira/na-frente).
+      // There is something to stop on the card (the stage, the server phase, the queue, a reply turn): without a live stage on screen, Stop and
+      // the conversation Esc go through here (/api/esteira/parar, /api/esteira/na-frente).
       podeParar: c.estado !== "cancelado" && esteira.podeParar?.(c.numero, c) === true,
-      // Quantas vezes o card respondeu ao dono (eventos respondida). A resposta de quem só lê (card travado, na fila, entre etapas)
-      // entra na conversa sem mudar o card: a tela relê as mensagens quando este número muda.
+      // How many times the card answered the owner (respondida events). A read-only reply (card stuck, queued, between stages)
+      // goes into the conversation without changing the card: the screen rereads the messages when this number changes.
       respostas: todos.filter((e) => e.tipo === "respondida").length,
-      // Com a PR abrindo a esteira já recusa a troca.
+      // With the PR opening the pipeline already refuses the switch.
       nivel: nivelDo(c),
       podeTrocarNivel: podeTrocarNivel(c) && fase?.nome !== "pr",
-      // Tokens e tempo de trabalho do card inteiro, somados dos processos (eventos gasto); null sem dado.
+      // Tokens and work time of the whole card, summed from the processes (gasto events); null without data.
       gasto: somaDoGasto(gastos),
       gastoPorEtapa: gastoPorEtapa(gastos),
       podeRetomar: c.estado === "travou" && abertas.length === 0,
@@ -486,13 +486,13 @@ export function criarRotasEsteira({ raiz, banco, esteira, claudeCode, deploy = n
       comentarios,
       podeMandarNaMain: c.estado === "pr-pronta" && podeMandarNaMain(c.repo, lerCliente(raiz).esteira),
       sobras: sobrasNaTela(c, todos, bloco),
-      // `{ sha, sobeAs }` só enquanto o commit do card espera os 10 min do deploy do motor: o botão "Publicar agora".
+      // `{ sha, sobeAs }` only while the card commit waits the 10 min of the engine deploy: the "Publish now" button.
       esperaAoVivo: await esperaAoVivo(c, todos),
     };
   }
 
-  // A PR pronta sem comentário também vem (tipo `pr-pronta`): o sino a mostra até ela ir para a main ou fechar. A Equipe e a
-  // barra contam só os tipos que conhecem (barra-lista.mjs, equipe.js), então ela não muda a contagem delas.
+  // The ready PR without comment also comes (type `pr-pronta`): the bell shows it until it goes to main or closes. Team and the
+  // bar count only the types they know (barra-lista.mjs, equipe.js), so it does not change their count.
   async function esperando() {
     const itens = [], lista = await listarCards(banco, { estados: ["grill", "fazendo", "spec-para-aprovar", "travou", "pr-pronta", "conferir"] });
     const lidos = await eventosDosCards(banco, lista.map((c) => c.numero), ["pergunta", "resposta", "etapa", "retomado", "comentario-terceiro", "comentario-atendido", "comentario-ignorado"]);
@@ -502,35 +502,35 @@ export function criarRotasEsteira({ raiz, banco, esteira, claudeCode, deploy = n
         : perguntaDo(c, lidos.get(c.numero)) ? "pergunta" : null;
       if (!tipo) continue;
       const item = { numero: c.numero, titulo: c.titulo, tipo, conversa: c.conversa, agente: c.agente, atualizado: c.atualizado ?? null };
-      // Parado pelo dono: travou porque ele parou. O sino não o mostra (não é alarme); a Equipe e a barra seguem como antes.
+      // Stopped by the owner: it stuck because they stopped it. The bell does not show it (not an alarm); Team and the bar go on as before.
       if (tipo === "travou" && c.motivo === PARADO_PELO_DONO) item.parado = true;
       if (tipo === "aprovar") item.comTela = !c.limpoEm && designDoCard(raiz, c.numero) !== null;
       itens.push(item);
     }
-    // A tarefa nascida no chat abre lá, com o popup dela (ops/esteira/caminho.mjs). Sem isso, a conversa do card.
-    let links = new Map(); try { links = await caminhosDasTarefas({ raiz, banco }, lista); } catch { /* o aviso vale mais que o atalho */ }
+    // The task born in chat opens there, with its popup (ops/esteira/caminho.mjs). Without that, the card conversation.
+    let links = new Map(); try { links = await caminhosDasTarefas({ raiz, banco }, lista); } catch { /* the notice matters more than the shortcut */ }
     return { itens: itens.map((i) => (links.has(i.numero) ? { ...i, link: links.get(i.numero) } : i)) };
   }
 
   async function vps(dono) {
     let rotinas = [];
-    try { rotinas = (await banco.consultar("select sessao, cron, pessoa, criada from rotinas_em_execucao order by criada")).rows; } catch { /* banco fora: só as conversas */ }
+    try { rotinas = (await banco.consultar("select sessao, cron, pessoa, criada from rotinas_em_execucao order by criada")).rows; } catch { /* database down: only the conversations */ }
     return { conversas: claudeCode.andamento(dono), rotinas };
   }
 
-  // Erro sem status (ciclo, gh) vira 409 com a frase dele; os com status (403 de repo sem envio direto) passam como estão.
+  // An error without status (cycle, gh) becomes 409 with its sentence; those with status (403 of a repo without direct push) pass as they are.
   const como409 = (e) => { throw e?.status ? e : erro(409, mascarar(e?.message ?? "Não consegui concluir.", segredosPadrao())); };
 
   const rotas = {
     confirmacoes,
-    /** O que os apps pedidos pelo dono têm a dizer ao Desenvolvedor (apps-da-esteira.mjs, paraANota). */
+    /** What the apps the owner requested have to say to the Developer (apps-da-esteira.mjs, paraANota). */
     notaDosApps: (cards) => apps?.paraANota(cards) ?? [],
-    /** A última versão do plano que o popup mostrou a esta pessoa, se é a de agora; senão null. */
+    /** The last plan version the popup showed this person, if it is the current one; otherwise null. */
     async planoVisto({ pessoa, numero }) {
       const c = await lerCard(banco, numero);
       return c?.estado === "spec-para-aprovar" ? versaoVista({ raiz, card: c, lidos: await eventos(banco, numero), pessoa }) : null;
     },
-    // GET /api/esteira/print: { tipo, dados } ou erro. Sem mkdir (um GET não cria pasta) e sem ler fora de prints/.
+    // GET /api/esteira/print: { tipo, dados } or error. Without mkdir (a GET creates no folder) and without reading outside prints/.
     print(consulta) {
       const n = consulta.get("numero") ?? "", nome = consulta.get("nome") ?? "";
       if (!/^[1-9]\d{0,9}$/.test(n)) throw erro(400, "Card inválido.");
@@ -538,7 +538,7 @@ export function criarRotasEsteira({ raiz, banco, esteira, claudeCode, deploy = n
       const base = pastaEsteira(raiz), pasta = join(base, n, "prints"), arquivo = join(pasta, nome);
       let dados;
       try {
-        // Link simbólico não vale em lugar nenhum do caminho (o QA escreve na pasta do card): nem o card, nem prints/, nem o arquivo.
+        // A symbolic link does not count anywhere on the path (QA writes in the card folder): neither the card, nor prints/, nor the file.
         for (const trecho of [join(base, n), pasta]) if (lstatSync(trecho).isSymbolicLink()) throw new Error("link");
         const st = lstatSync(arquivo);
         if (st.isSymbolicLink() || !st.isFile() || st.size > LIMITE_PRINT) throw new Error("fora do limite");
@@ -547,7 +547,7 @@ export function criarRotasEsteira({ raiz, banco, esteira, claudeCode, deploy = n
       } catch { throw erro(404, "Imagem não encontrada."); }
       return { tipo: TIPO_DO_PRINT[nome.split(".").pop().toLowerCase()], dados };
     },
-    // Os dados da página /card/<n>/prints. Sem mkdir (um GET não cria pasta). Card limpo (7 dias depois do fim): sem pasta, `limpo`.
+    // The data of the /card/<n>/prints page. Without mkdir (a GET creates no folder). A cleaned card (7 days after the end): without folder, `limpo`.
     async prints(numero) {
       const n = String(numero);
       if (!/^[1-9]\d{0,8}$/.test(n)) throw erro(404, "Card não encontrado.");
@@ -558,30 +558,30 @@ export function criarRotasEsteira({ raiz, banco, esteira, claudeCode, deploy = n
       const prints = pasta ? listarPrints(pasta) : [];
       return { numero: c.numero, titulo: c.titulo, criterios: qa ? lerQa(qa, { prints }).criterios : [], prints, limpo: Boolean(c.limpoEm) };
     },
-    // GET /api/esteira/design: o design.html do card (Buffer) ou 404. Card limpo não tem tela, mesmo com o arquivo lá.
+    // GET /api/esteira/design: the card's design.html (Buffer) or 404. A cleaned card has no screen, even with the file there.
     async design(consulta) {
       const n = consulta.get("numero") ?? "";
-      // Até 9 dígitos: cabe no integer do banco (um número maior seria erro 500 do pg, não 404).
+      // Up to 9 digits: fits in the database integer (a bigger number would be pg's error 500, not 404).
       if (!/^[1-9]\d{0,8}$/.test(n)) throw erro(400, "Card inválido.");
       const c = await lerCard(banco, Number(n));
       const arquivo = c && !c.limpoEm ? designDoCard(raiz, n) : null;
-      try { if (arquivo) return Buffer.from(comFontes(readFileSync(arquivo, "utf8"))); } catch { /* sumiu entre a conferência e a leitura */ }
+      try { if (arquivo) return Buffer.from(comFontes(readFileSync(arquivo, "utf8"))); } catch { /* vanished between the check and the read */ }
       throw erro(404, SEM_TELA);
     },
-    // A rota comum do Claude Code recusa conversa de card (até a de card na fila, que ainda não passou pelo rodarEtapa).
-    // Banco fora: false; a marca do card no estado do ciclo ainda segura as que já rodaram etapa.
+    // The common Claude Code route refuses a card conversation (even a queued card one, which has not yet gone through rodarEtapa).
+    // Database down: false; the card mark in the cycle state still holds those that already ran a stage.
     async ehDeCard(conversa) {
       if (typeof conversa !== "string" || !UUID.test(conversa)) return false;
       try { return Boolean(await cardDaConversa(banco, conversa.toLowerCase())); } catch { return false; }
     },
-    // Corpo da resposta, ou undefined se o caminho não é desta tela.
+    // Response body, or undefined if the path is not this screen's.
     async ler(caminho, consulta, { dono }) {
       if (caminho === "/api/esteira/cards") return cards(consulta);
       if (caminho === "/api/esteira/card") return card(consulta);
       if (caminho === "/api/esteira/arquivos") {
         const n = consulta.get("numero") ?? "";
         if (!/^[1-9]\d{0,8}$/.test(n)) throw erro(400, "Card inválido.");
-        // É do popup: com o chat desligado a rota não existe.
+        // It is the popup's: with the chat off the route does not exist.
         const c = await lerCard(banco, Number(n));
         if (c && !chatLigado(raiz, c.agente)) throw erro(404, "Card não encontrado.");
         return { arquivos: await esteira.arquivosMudados(Number(n)) };
@@ -597,36 +597,36 @@ export function criarRotasEsteira({ raiz, banco, esteira, claudeCode, deploy = n
       }
       return undefined;
     },
-    // `doChat`: só o servidor o passa (tarefas-do-chat.mjs), nunca o corpo do pedido: a conversa de origem, o modo do card e a marca de quem pediu.
-    // `pedinte`: por onde o pedido chegou, para o endereço do app (apps-da-esteira.mjs).
+    // `doChat`: only the server passes it (tarefas-do-chat.mjs), never the request body: the source conversation, the card mode and the mark of who asked.
+    // `pedinte`: where the request came from, for the app address (apps-da-esteira.mjs).
     async escrever(caminho, d, { dono, doChat = null, pedinte = null }) {
-      // Abrir o app também roda comando neste computador; fechar pode sempre.
+      // Opening the app also runs a command on this computer; closing is always allowed.
       if (!comAcesso(raiz) && caminho !== "/api/esteira/app/parar") throw erro(409, SEM_ACESSO);
       if (ROTAS_POST_DO_APP.includes(caminho)) return pedinte ? apps?.escrever(caminho, d, { dono, pedinte }) : undefined;
       switch (caminho) {
         case "/api/esteira/criar": return { card: await esteira.criarCard({ pessoa: dono, agente: d.agente, repo: d.repo ?? null, pedido: d.pedido, conta: d.conta ?? null, modelo: d.modelo ?? null, esforco: d.esforco ?? null, ...(doChat && { exigePlano: true, origem: doChat.origem ?? null, nivel: doChat.nivel ?? null, marca: doChat.marca ?? null }), ...comAnexos(dono, d.anexos) }) };
         case "/api/esteira/responder": {
           const r = await esteira.responder({ numero: d.numero, id: d.id, respostas: d.respostas, ...comAnexos(dono, d.anexos) });
-          if (r?.reaberta) tiqueSeLigado(esteira, raiz); // resposta que chegou depois do prazo e virou mensagem
+          if (r?.reaberta) tiqueSeLigado(esteira, raiz); // a reply that arrived after the deadline and became a message
           return r;
         }
         case "/api/esteira/mensagem": {
           const r = await esteira.mensagem({ numero: d.numero, texto: d.texto, pessoa: dono, agora: d.agora === true, ...comAnexos(dono, d.anexos) });
-          if (r?.reaberta) tiqueSeLigado(esteira, raiz); // o card parado voltou à fila: começa já, sem esperar o relógio
+          if (r?.reaberta) tiqueSeLigado(esteira, raiz); // the stopped card went back to the queue: starts now, without waiting for the clock
           return r;
         }
         case "/api/esteira/na-frente": return esteira.passarNaFrente(d.numero);
-        // Parar: o mesmo de todo agente. O card para e espera o dono; não cancela nada.
+        // Stop: the same as every agent. The card stops and waits for the owner; cancels nothing.
         case "/api/esteira/parar": return { card: await esteira.parar(d.numero) };
         case "/api/esteira/aprovar": {
           await conferirPlano(d);
           const card = await esteira.aprovar(d.numero, { versao: d.versao });
-          if (algumChatLigado(raiz)) await confirmacoes.planoAprovado(card?.numero ?? Number(d.numero)).catch(() => { /* o plano já foi aprovado; a confirmação cai sozinha */ });
-          // Não espera o relógio (até 1 min): o tique começa já, em segundo plano. Ele nunca rejeita.
+          if (algumChatLigado(raiz)) await confirmacoes.planoAprovado(card?.numero ?? Number(d.numero)).catch(() => { /* the plan was already approved; the confirmation falls by itself */ });
+          // Does not wait for the clock (up to 1 min): the tick starts now, in the background. It never rejects.
           tiqueSeLigado(esteira, raiz);
           return { card };
         }
-        // O popup mostrou este plano ao dono: é a esta versão que o "aprova a #N" dele vale. Outra que não a de agora é recusada.
+        // The popup showed this plan to the owner: their "approve #N" counts for this version. Another than the current one is refused.
         case "/api/esteira/plano-visto": {
           const n = Number(d.numero), c = Number.isSafeInteger(n) && n > 0 ? await lerCard(banco, n) : null;
           if (!c) throw erro(404, "Card não encontrado.");
@@ -644,7 +644,7 @@ export function criarRotasEsteira({ raiz, banco, esteira, claudeCode, deploy = n
         case "/api/esteira/main": {
           try {
             const card = await esteira.mandarNaMain(d.numero);
-            if (card?.estado === "na-fila") tiqueSeLigado(esteira, raiz); // conflito com a main: o agente já foi arrumar
+            if (card?.estado === "na-fila") tiqueSeLigado(esteira, raiz); // conflict with main: the agent already went to fix it
             return { card };
           } catch (e) { return como409(e); }
         }
@@ -668,7 +668,7 @@ export function criarRotasEsteira({ raiz, banco, esteira, claudeCode, deploy = n
           try { return { card: await decidir({ numero: d.numero, id: d.id }) }; } catch (e) { return como409(e); }
         }
         case "/api/esteira/nivel": return { card: await esteira.trocarNivel({ numero: d.numero, nivel: d.nivel }) };
-        // Só o dono do card: card de outra pessoa responde 404, como card sumido.
+        // Only the card's owner: another person's card answers 404, like a vanished card.
         case "/api/esteira/esforco": return { card: await esteira.trocarEsforco({ numero: d.numero, esforco: d.esforco, pessoa: dono }) };
         case "/api/esteira/conta": {
           const card = await esteira.trocarConta({ numero: d.numero, conta: d.conta, pessoa: dono });
@@ -677,13 +677,13 @@ export function criarRotasEsteira({ raiz, banco, esteira, claudeCode, deploy = n
         }
         case "/api/esteira/retomar": return { card: await esteira.retomar({ numero: d.numero, texto: d.texto }) };
         case "/api/esteira/publicar": return publicar(d.numero);
-        // O dono decidiu uma confirmação do chat: { id, sim, conversa }. O que vale é o que está gravado; do corpo só sai qual, se sim e a conversa
-        // aberta, que tem de ser a da confirmação. A do Telegram (sem conversa) só se decide por lá.
+        // The owner decided a chat confirmation: { id, sim, conversa }. What is stored counts; from the body only come which one, whether yes and the
+        // open conversation, which has to be the confirmation's. The Telegram one (without conversation) is only decided there.
         case "/api/esteira/confirmacao": {
           if (!algumChatLigado(raiz)) return undefined;
           return confirmacoes.decidir({ pessoa: dono, id: d.id, sim: d.sim, conversa: d.conversa ?? "" });
         }
-        // O lugar na fila: "primeira", "ultima" ou { antesDe: <número> }.
+        // The place in the queue: "primeira", "ultima" or { antesDe: <number> }.
         case "/api/esteira/ordem": {
           const card = await esteira.reordenar({ numero: d.numero, lugar: d.lugar });
           tiqueSeLigado(esteira, raiz);

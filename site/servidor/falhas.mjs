@@ -1,5 +1,5 @@
-// Última falha de cada conversa, por 10 min. A página que perdeu o pedido (túnel cortou, tela do celular apagou) só
-// vê o turno sumir do andamento; com isto ela mostra o motivo real em vez de "não conseguiu responder".
+// Last failure of each conversation, for 10 min. The page that lost the request (tunnel cut, phone screen off) only
+// sees the turn vanish from progress; with this it shows the real reason instead of "could not answer".
 const VALIDADE_MS = 10 * 60_000;
 
 export function criarFalhas({ agora = () => Date.now(), validade = VALIDADE_MS } = {}) {

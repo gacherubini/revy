@@ -1,6 +1,6 @@
-// A tela Ajustes (/ajustes): o que só ela precisa e nenhuma rota já dava, os agentes com o "Me avisar" de cada um. O
-// resto das abas lê as rotas que já existiam (perfil, estado, agentes, skills), com as mesmas recusas de sempre.
-// Aviso no aparelho e "Me avisar" são do dono (dono() nas rotas): de outra pessoa a lista vai vazia.
+// The Settings screen (/ajustes): what only it needs and no route already gave, the agents with each one's "Notify me". The
+// rest of the tabs read the routes that already existed (profile, state, agents, skills), with the usual refusals.
+// Device notification and "Notify me" belong to the owner (dono() in the routes): for another person the list goes empty.
 import { lerAgentes, PERSONAGENS, REVY } from '../../ops/agente/agentes.mjs';
 import { definirQuemUsa, lerQuemUsa } from '../../ops/skills/quem-usa.mjs';
 import { erro } from '../../ops/comum/util.mjs';
@@ -8,14 +8,14 @@ import { lerSilencio } from '../../ops/operacao/silencio.mjs';
 import { definirTetoDoAgente, lerTetos, tetoDoAgente, usoDoDia, validarTetos } from '../../ops/operacao/consumo.mjs';
 import { lerPessoas } from '../../ops/pessoas/pessoa.mjs';
 
-// Sem lista de nomes: todo agente do registro, a Revy primeiro.
+// No list of names: every agent in the registry, Revy first.
 export function agentesDoRegistro(raiz) {
   return Object.entries(lerAgentes(raiz))
     .map(([id, a]) => ({ id, nome: a.nome ?? id, personagem: PERSONAGENS.includes(a.personagem) ? a.personagem : REVY, ...(a.cor && { cor: a.cor }) }))
     .sort((a, b) => (a.id === REVY ? -1 : b.id === REVY ? 1 : 0));
 }
 
-// O limite por dia de cada agente que tem um, com o gasto de hoje.
+// The daily limit of each agent that has one, with today's spend.
 export async function limitesDosAgentes({ raiz, agentes, estado, agora = Date.now() }) {
   let tetos;
   try { tetos = lerTetos(raiz); } catch { tetos = validarTetos({}); }
@@ -25,7 +25,7 @@ export async function limitesDosAgentes({ raiz, agentes, estado, agora = Date.no
   return Object.fromEntries(com.map(([id, t]) => [id, { ...t, hoje: uso?.agentes?.[id] ?? 0 }]));
 }
 
-// `usd` null: sem limite. `liberar`: soma o valor só para hoje.
+// `usd` null: no limit. `liberar`: adds the amount only for today.
 export function gravarLimite(raiz, { agente, usd, liberar = false } = {}) {
   if (!Object.hasOwn(lerAgentes(raiz), agente)) throw erro(400, 'Esse agente não existe mais.');
   if (usd !== null && !(Number(usd) > 0 && Number(usd) <= 1000)) throw erro(400, 'Valor inválido: use um número entre 0,01 e 1000.');
@@ -39,7 +39,7 @@ export async function dadosDosAjustes({ raiz, dono, preferenciasDeAviso, estado 
   return { dono: true, agentes, niveis, quemUsa: lerQuemUsa(raiz), silencio: lerSilencio(raiz, dono), limites: await limitesDosAgentes({ raiz, agentes, estado }) };
 }
 
-// "Quem usa" de uma skill. `agentes` null: todos (e os que forem criados); lista: só eles. Id fora do registro é recusado.
+// A skill's "Who uses". `agentes` null: all (and those created); list: only them. An id outside the registry is refused.
 export function gravarQuemUsa(raiz, { skill, agentes } = {}) {
   if (agentes !== null) {
     const registro = lerAgentes(raiz);

@@ -1,4 +1,4 @@
-// Inglês do que o servidor escreve nas respostas (idioma.mjs). Fica fora do site/publico/idiomas/en.mjs para não pesar na página.
+// English of what the server writes in responses (idioma.mjs). Stays outside site/publico/idiomas/en.mjs so as not to weigh down the page.
 export default {
   "Banco fora do ar. Avise o dono.": "Database down. Tell the owner.",
   "O banco não terminou de atualizar. Avise o dono.": "The database did not finish updating. Tell the owner.",
@@ -587,7 +587,7 @@ export default {
   "Sugestão anterior inválida.": "Invalid previous suggestion.",
   "Escreva o que ele faz ou as instruções antes de pedir a melhoria.": "Write what it does or the instructions before asking for improvements.",
   "Pedido cancelado.": "Request canceled.",
-  // O que sai do painel: Telegram, push e sino (ops/comum/texto.mjs).
+  // What leaves the dashboard: Telegram, push and bell (ops/comum/texto.mjs).
   "Precisa da sua aprovação": "Needs your approval",
   "Para aprovar propostas, responda com os números, por exemplo: 1, 3": "To approve proposals, reply with the numbers, for example: 1, 3",
   "Sua proposta {0} expirou: {1}": "Your proposal {0} expired: {1}",
@@ -824,7 +824,7 @@ export default {
   "review.md sem a seção Findings": "review.md has no Findings section",
   "seguranca.md sem a seção Findings": "seguranca.md has no Findings section",
   "a seção Findings do {0} está vazia; sem achado, escreva None.": "the Findings section of {0} is empty; with no findings, write None.",
-  // Confirmações do chat das tarefas (ops/esteira/confirmacoes.mjs)
+  // Confirmations of the tasks chat (ops/esteira/confirmacoes.mjs)
   "Aprovar o plano da tarefa #{0}?": "Approve the plan of task #{0}?",
   "Ver o plano": "See the plan",
   "Abra o plano da tarefa #{0} para ler e aprovar.": "Open the plan of task #{0} to read and approve it.",
@@ -866,8 +866,8 @@ export default {
   "A tarefa mudou depois deste pedido. Peça de novo no chat.": "The task changed after this request. Ask again in the chat.",
   "Confirmação inválida.": "Invalid confirmation.",
   "Sem os botões, escreva: confirmar {0}": "Without the buttons, write: confirm {0}",
-  // A esteira do Desenvolvedor: recusas, travas e avisos do card (ops/esteira), git e GitHub (ops/claude-code) e as notas que o painel
-  // junta ao fim da resposta (claude-code.mjs).
+  // The Developer pipeline: refusals, locks and card notices (ops/esteira), git and GitHub (ops/claude-code) and the notes the dashboard
+  // appends to the end of the reply (claude-code.mjs).
   "Outro card está com você agora. Responda ou pare aquele primeiro.": "Another card is waiting for you right now. Answer it or stop it first.",
   "Essa pergunta já foi respondida.": "This question was already answered.",
   "Falta a skill {0} para esta etapa. Atualize o app ou fale com quem o instalou.": "The skill {0} is missing for this stage. Update the app or talk to whoever installed it.",
@@ -1173,7 +1173,7 @@ export default {
   "cor: use #RRGGBB.": "Color: use #RRGGBB.",
   "colaboradores: perfil desconhecido ({0}).": "Collaborators: unknown profile ({0}).",
   "acao: conferir, resolver, adiar ou apagar.": "Action: check, resolve, postpone or delete.",
-  // Recusas e notas que a tela mostra: rotinas, brain, conversas, memória, WhatsApp e contas.
+  // Refusals and notes the screen shows: routines, brain, conversations, memory, WhatsApp and accounts.
   "agente da rotina inválido: use o id de um agente": "Invalid routine agent: use an agent's id.",
   "agente da rotina desconhecido: {0}": "Unknown routine agent: {0}",
   "só o dono tem agentes: a rotina de outra pessoa roda na Revy dela": "Only the owner has agents: someone else's routine runs on their Revy.",

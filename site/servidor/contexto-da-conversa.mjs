@@ -1,7 +1,7 @@
-// O que o chat leva ao agente além do texto, igual nos dois motores (gateway e Claude Code): a skill escolhida, o projeto da
-// conversa e o resumo de quem continua outra conversa. Cada nota diz onde o agente acha o arquivo. `base` null: caminho
-// relativo à pasta da Revy (o gateway lê pelo brain__ler). `base` = raiz: caminho absoluto, para o Claude Code, que roda numa
-// worktree e recebe essas pastas como --add-dir só de leitura (pastasDoContexto).
+// What the chat carries to the agent besides the text, the same on both engines (gateway and Claude Code): the chosen skill, the
+// conversation's project and the summary of one continuing another conversation. Each note says where the agent finds the file. `base` null: path
+// relative to Revy's folder (the gateway reads through brain__ler). `base` = root: absolute path, for Claude Code, which runs in a
+// worktree and receives these folders as read-only --add-dir (pastasDoContexto).
 import { skillsForaDoAgente } from '../../ops/skills/quem-usa.mjs';
 import { existsSync, realpathSync } from 'node:fs';
 import { join, relative, isAbsolute, sep } from 'node:path';
@@ -9,14 +9,14 @@ import { erro, validarTexto, listarSkill } from './skills.mjs';
 import { lerProjeto, podeVer } from '../../ops/empresa/projetos.mjs';
 import { agenteVe } from '../../ops/empresa/projetos-do-agente.mjs';
 
-// Nota do projeto: as fontes listadas cabem no trecho, com teto de itens e de tamanho.
+// Project note: the listed sources fit in the excerpt, with a cap on items and size.
 const MAX_FONTES_NOTA = 5;
 const LIMITE_TRECHO_FONTES = 500;
 
 const caminho = (base, ...partes) => (base ? join(base, ...partes) : partes.join('/'));
 const pasta = (base, ...partes) => `${caminho(base, ...partes)}${base ? sep : '/'}`;
 
-// A skill escolhida no chat: inválida (nome torto, pasta ausente, link simbólico dentro) é 400 nos dois motores.
+// The skill chosen in chat: invalid (crooked name, missing folder, symbolic link inside) is 400 on both engines.
 export function conferirSkill(raiz, skill) {
   try { listarSkill(raiz, skill); } catch { throw erro(400, 'Skill inválida.'); }
 }
@@ -29,8 +29,8 @@ export function notaDaSkill(raiz, skill, { chamada = false, base = null, agente 
     : `[Painel: o dono está com a skill \`${skill}\` aberta, arquivo ${arquivo}.]`;
 }
 
-// O projeto da conversa: que existe, que a pessoa vê (podeVer, a mesma regra do brain__ler) e que o agente vê. O que o agente
-// não vê responde igual ao que não existe.
+// The conversation's project: that it exists, that the person sees it (podeVer, the same rule as brain__ler) and that the agent sees it. What the agent
+// does not see answers the same as what does not exist.
 export function projetoDaConversa(raiz, projeto, pessoa, agente = null) {
   const p = lerProjeto(raiz, projeto);
   if (!p || !agenteVe(raiz, agente || 'revy', `Projects/${p.slug}`)) throw erro(400, 'Projeto inválido.');
@@ -38,8 +38,8 @@ export function projetoDaConversa(raiz, projeto, pessoa, agente = null) {
   return p;
 }
 
-// Trecho com as fontes próprias do projeto (notion/drive/web) para a nota da conversa.
-// Corta por tamanho: entram as primeiras fontes que couberem no teto, no máximo MAX_FONTES_NOTA.
+// Excerpt with the project's own sources (notion/drive/web) for the conversation note.
+// Cuts by size: the first sources that fit in the cap go in, at most MAX_FONTES_NOTA.
 function trechoFontes(fontes) {
   const abre = ' Fontes do projeto: ', fecha = '. Consulte quando o pedido tocar nelas.';
   const itens = [];
@@ -51,8 +51,8 @@ function trechoFontes(fontes) {
   return itens.length ? `${abre}${itens.join(', ')}${fecha}` : '';
 }
 
-// `p` vem de projetoDaConversa. O gateway propõe fatos novos pelo brain__propor; o Claude Code não tem essa tool, então lê
-// os fatos de MEMORY.md e a pasta do projeto fica só leitura para ele.
+// `p` comes from projetoDaConversa. The gateway proposes new facts through brain__propor; Claude Code does not have that tool, so it reads
+// the facts from MEMORY.md and the project folder stays read only for it.
 export function notaDoProjeto(p, { base = null } = {}) {
   const dele = pasta(base, 'Projects', p.slug);
   const skills = p.skills.length ? ` Skills do projeto: ${p.skills.map(s => `\`${s}\``).join(', ')}. Quando o pedido tocar nelas, abra ${caminho(base, 'Skills', '<nome>', 'SKILL.md')} na pasta da Revy.` : '';
@@ -62,8 +62,8 @@ export function notaDoProjeto(p, { base = null } = {}) {
   return `[Painel: esta conversa é do projeto "${p.nome}" (${base ? dele : `Projects/${p.slug}/`}). Antes de responder, leia ${dele}INSTRUCOES.md e use os arquivos em ${dele}arquivos/ quando o pedido tocar neles.${skills}${trechoFontes(p.fontes)}${fatos}]`;
 }
 
-// Pastas que o Claude Code precisa ler para seguir as notas acima: a da skill, a do projeto e as das skills do projeto.
-// Só pasta real dentro da raiz (nada de link que leve para fora); skill do projeto que não passa no listarSkill fica de fora.
+// Folders Claude Code needs to read to follow the notes above: the skill's, the project's and those of the project skills.
+// Only a real folder inside the root (no link leading outside); a project skill that does not pass listarSkill stays out.
 export function pastasDoContexto(raiz, { skill = null, projeto = null } = {}) {
   let real;
   try { real = realpathSync(raiz); } catch { return []; }
@@ -78,24 +78,24 @@ export function pastasDoContexto(raiz, { skill = null, projeto = null } = {}) {
   return [...new Set(pastas)].filter((p) => existsSync(p) && dentro(p));
 }
 
-// "Resumir e continuar em conversa nova" (spec do agente da empresa, seção 1): o resumo é pedido na mesma sessão, que já
-// está em cache, e volta no primeiro envio da conversa nova como nota. O mesmo pedido e a mesma nota nos dois motores.
+// "Summarize and continue in a new conversation" (company agent spec, section 1): the summary is requested on the same session, which already
+// is cached, and returns on the first send of the new conversation as a note. The same request and note on both engines.
 export const MAX_RESUMO = 8000;
 export const PEDIDO_DE_RESUMO = [
   '[Painel: o dono vai continuar esta conversa numa conversa nova, que começa só com o seu resumo. Não use ferramentas, não leia nem grave arquivos e não proponha nada.]',
   'Escreva o resumo desta conversa para você mesmo retomar o trabalho: o objetivo, o que já foi decidido ou feito, fatos e números que importam (com a fonte), arquivos e caminhos citados e o que ainda falta.',
   'Até 400 palavras, português do Brasil, listas curtas em markdown. Responda só com o resumo.',
 ].join('\n');
-// Alguns modelos embrulham a resposta em ``` mesmo quando pedimos que não: tira só a cerca de fora.
+// Some models wrap the reply in ``` even when we ask them not to: removes only the outer fence.
 export const semCerca = t => t.trim().replace(/^```[a-z]*\n([\s\S]*?)\n```$/i, '$1').replace(/^<instrucoes>\n?([\s\S]*?)\n?<\/instrucoes>$/, '$1').trim();
 
-// O resumo que volta do modelo. Ele vai ao agente no primeiro envio, pela mesma validação do texto: recusa aqui, não lá.
+// The summary returning from the model. It goes to the agent on the first send, through the same text validation: refuses here, not there.
 export function resumoDaResposta(texto) {
   const resumo = semCerca(texto).slice(0, MAX_RESUMO);
   try { validarTexto(resumo, 4 * MAX_RESUMO); } catch { throw erro(502, 'O resumo veio com algo que parece senha ou chave. Resuma à mão ou continue nesta conversa.'); }
   return resumo;
 }
-// O resumo que chega no primeiro envio da conversa nova.
+// The summary arriving on the first send of the new conversation.
 export function conferirResumo(resumo) {
   if (typeof resumo !== 'string' || !resumo.trim() || resumo.length > MAX_RESUMO) throw erro(400, 'Resumo inválido.');
   try { validarTexto(resumo, 4 * MAX_RESUMO); } catch (e) { throw erro(400, e.message); }

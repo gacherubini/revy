@@ -1,10 +1,10 @@
-// O uso das contas do Claude e do OpenCode lido sozinho a cada 10 minutos, só enquanto alguém está usando um dos dois. O
-// painel chama `tique()` uma vez por minuto (server.mjs); de noite, sem nada rodando, nenhuma leitura sai.
+// The use of the Claude and OpenCode accounts read by itself every 10 minutes, only while someone is using one of them. The
+// dashboard calls `tique()` once a minute (server.mjs); at night, with nothing running, no read goes out.
 export const CADA_MS = 10 * 60_000;
-const FOLGA_MS = 30_000; // meio tique: o relógio do tique adianta ou atrasa um pouco
+const FOLGA_MS = 30_000; // half a tick: the tick clock runs a bit early or late
 
-// O que conta como uso: algo rodando agora, ou terminado há menos de 10 minutos. Quem roda o Claude ou o OpenCode passa por
-// `durante`; a leitura do uso não passa, senão ela se alimentaria sozinha.
+// What counts as use: something running now, or finished less than 10 minutes ago. Whoever runs Claude or OpenCode goes through
+// `durante`; the usage read does not, otherwise it would feed itself.
 export function criarUsoRecente({ agora = () => Date.now(), duranteMs = CADA_MS } = {}) {
   let rodando = 0, acabou = -Infinity;
   return {
@@ -13,11 +13,11 @@ export function criarUsoRecente({ agora = () => Date.now(), duranteMs = CADA_MS 
   };
 }
 
-// `contas()`: [{ id, lidoEm, logada }]; `ler(id)`: a mesma leitura do botão de atualizar. Uma conta por vez. A que falha fica
-// com o número e a hora de antes, e a próxima tentativa espera os mesmos 10 minutos. Os 10 minutos contam do tique que leu, e não
-// do fim da leitura (`lidoEm`), que pularia o tique certo; leitura de fora (botão, fim de resposta) conta da hora dela.
+// `contas()`: [{ id, lidoEm, logada }]; `ler(id)`: the same read as the refresh button. One account at a time. The failing one keeps
+// the previous number and time, and the next attempt waits the same 10 minutes. The 10 minutes count from the tick that read, and not
+// from the end of the read (`lidoEm`), which would skip the right tick; an outside read (button, end of reply) counts from its time.
 export function criarLeituraDoUso({ emUso, contas, ler, agora = () => Date.now(), cadaMs = CADA_MS }) {
-  const minhas = new Map(); // a última leitura daqui, por conta: { inicio (do tique), fim }
+  const minhas = new Map(); // the last read from here, per account: { inicio (of the tick), fim }
   let lendo = false;
   async function tique() {
     if (lendo) return;
@@ -28,10 +28,10 @@ export function criarLeituraDoUso({ emUso, contas, ler, agora = () => Date.now()
       for (const { id, lidoEm, logada } of await contas()) {
         const minha = minhas.get(id), deFora = !minha || lidoEm > minha.fim;
         if (!logada || (deFora ? inicio - (lidoEm ?? -Infinity) < cadaMs : inicio - minha.inicio < cadaMs - FOLGA_MS)) continue;
-        try { await ler(id); } catch { /* fica o número antigo, com a idade dele */ }
+        try { await ler(id); } catch { /* the old number stays, with its age */ }
         minhas.set(id, { inicio, fim: agora() });
       }
-    } catch { /* contas ilegíveis: o próximo tique tenta de novo */ } finally { lendo = false; }
+    } catch { /* unreadable accounts: the next tick tries again */ } finally { lendo = false; }
   }
   return { tique };
 }

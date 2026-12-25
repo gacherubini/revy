@@ -39,9 +39,9 @@ const FONTES = [
   ['email', 'Email'],
   ['composio', 'Composio'],
 ];
-// MCPs do workspace (config/mcps.json): cada um vira fonte. Configurada = passa na validação com as variáveis do
-// ambiente; não prova que a API responde (Evidence Rule, site/DESIGN.md). O painel não registra erro: quem registra é a
-// geração da config do gateway.
+// Workspace MCPs (config/mcps.json): each becomes a source. Configured = passes validation with the environment
+// variables; does not prove the API answers (Evidence Rule, site/DESIGN.md). The dashboard records no error: the gateway
+// config generation does.
 function fontesDoWorkspace(raiz, ambiente) {
   let declarados = {};
   try { declarados = JSON.parse(readFileSync(join(raiz, 'config', 'mcps.json'), 'utf8')) ?? {}; } catch { return []; }
@@ -53,7 +53,7 @@ function fontesDoWorkspace(raiz, ambiente) {
   });
 }
 const IDS_FONTES = new Set(FONTES.map(([id]) => id));
-// Apps da Composio que acendem uma fonte que já existe, em vez de virar fonte nova.
+// Composio apps that light up an existing source, instead of becoming a new one.
 const FONTE_DO_TOOLKIT = { gmail: 'email' };
 const idDoToolkit = nome => nome.replaceAll('_', '-');
 const ORIGENS = new Set(['tool', 'cron', 'timer', 'agente', 'mcps']);
@@ -89,7 +89,7 @@ function leitores(raiz, avisos) {
       const valor = JSON.parse(conteudo);
       if (validar(valor)) return valor;
     } catch {
-      // A interface informa somente que o arquivo é inválido.
+      // The interface informs only that the file is invalid.
     }
     avisos.push(`${nomeDoArquivo(caminho)}: arquivo inválido`);
     return vazio;
@@ -145,7 +145,7 @@ function projetarCron(cron, agora, atividade) {
   const ultimaExecucao = ultima
     ? atividade.filter(evento => evento.cronId === cron.id && evento.quando === ultima.quando)
     : [];
-  // O nome é o único texto livre do cron que chega à tela; o pedido e os destinos não saem daqui.
+  // The name is the only free text of the cron that reaches the screen; the request and destinations do not leave here.
   const nome = typeof cron.nome === 'string' ? cron.nome.trim() : '';
   const liberar = prontasParaLiberar(cron);
   return {
@@ -160,7 +160,7 @@ function projetarCron(cron, agora, atividade) {
     status,
     ultima: ultima?.quando ?? null,
     resultado: resultadoDaExecucao(ultimaExecucao),
-    // Ações arriscadas com cinco execuções aprovadas: o dono pode tirar o "sim" pelo painel.
+    // Risky actions with five approved runs: the owner can remove the "yes" through the dashboard.
     liberar,
     ...(liberar.length && { liberarFrases: Object.fromEntries(liberar.map((tool) => [tool, fraseDaTool(tool)])) }),
   };
@@ -215,7 +215,7 @@ async function lerAtividade(ler, agora) {
         const evento = projetarEvento(JSON.parse(linha), origem, agora);
         if (evento) atividade.push(evento);
       } catch {
-        // Uma linha incompleta não invalida as demais.
+        // An incomplete line does not invalidate the others.
       }
     }
   }
@@ -226,7 +226,7 @@ const mesDe = instante => new Intl.DateTimeFormat('en-CA', {
   timeZone: fuso(), year: 'numeric', month: '2-digit',
 }).format(new Date(instante));
 
-// Agrupa por origem e tipo; a frase do registro é lida mas nunca entra no grupo.
+// Groups by origin and type; the record sentence is read but never goes into the group.
 function agruparErros(raiz, agora, avisos) {
   const inicio = agora - JANELA_ERROS;
   const meses = [...new Set([mesDe(inicio), mesDe(agora)])];
@@ -264,7 +264,7 @@ function agruparErros(raiz, agora, avisos) {
     }));
 }
 
-// O modelo que responde de verdade: o primário só com a chave do provedor dele; sem ela, o Claude logado; senão, nenhum.
+// The model that really answers: the primary only with its provider key; without it, the signed-in Claude; otherwise, none.
 function modeloConfigurado(raiz, avisos, { ambiente, claudeLogado }) {
   try {
     if (credencialDoPrimario(raiz, ambiente).estado !== 'ok') return claudeLogado ? CLAUDE_CODE.ref : null;
@@ -276,9 +276,9 @@ function modeloConfigurado(raiz, avisos, { ambiente, claudeLogado }) {
   return null;
 }
 
-// Navegador do dono que usa o painel (o único, ou PAINEL_DONO entre vários, como em site/servidor/agente.mjs).
-// O token não sai daqui: só o estado e de onde ele vem.
-// O gateway já usa o navegador quando a config gerada na última subida tem o servidor e é mais nova que o token.
+// Browser of the owner using the dashboard (the only one, or PAINEL_DONO among several, as in site/servidor/agente.mjs).
+// The token does not leave here: only the state and where it comes from.
+// The gateway already uses the browser when the config generated on the last start has the server and is newer than the token.
 function navegadorNoGateway(estadoOpenClaw, desde) {
   if (!estadoOpenClaw) return false;
   try {
@@ -321,7 +321,7 @@ function projetarConexoes({ raiz, contas = [], pessoas, registro, manifesto, ati
     telegram: pessoas.some(pessoa => pessoa.telegram),
     modelo: !!modelo,
   };
-  // Coleta de fatos (peça 5): o interruptor só existe com coletaFontesLigada; sem ele o cartão do Email sai como sempre.
+  // Fact collection (piece 5): the switch only exists with coletaFontesLigada; without it the Email card comes out as always.
   const coleta = coletaFontesLigada(raiz) ? (chaves => ({ ligada: chaves.email?.ligada === true, disponivel: coletaDisponivel('email', contas ?? [], chaves.email), dica: contaDaColeta('email', chaves.email, contas ?? []) ? null : 'Falta escolher a conta da Empresa que a coleta lê.' }))(lerChaves(raiz)) : null;
   const doWorkspace = fontesDoWorkspace(raiz, ambiente).filter(f => !IDS_FONTES.has(f.id) && f.id !== 'navegador').map(f => {
     const falha = atividade.some(evento => evento.fonte === f.id && evento.status === 'falha' && agora - Date.parse(evento.quando) < 86400000);
@@ -330,7 +330,7 @@ function projetarConexoes({ raiz, contas = [], pessoas, registro, manifesto, ati
   });
 
   const ativas = configurado.composio ? contas : [];
-  // Lista por conta (cada uma com `id`, apelido e dona) só existe com o módulo de pessoas ligado; sem `id`, uma entrada por app como antes.
+  // A per-account list (each with `id`, nickname and owner) only exists with the people module on; without `id`, one entry per app as before.
   const porConta = ativas.some(c => typeof c.id === 'string');
   const nomeDe = id => pessoas.find(p => p.id === id)?.nome ?? id;
   const daConta = c => ({ id: c.id, apelido: c.apelido || c.conta || c.id, conta: c.conta ?? '', dona: c.dona ?? null, donaNome: c.dona === 'empresa' ? 'Da equipe' : c.dona ? nomeDe(c.dona) : 'Sem dona', meu: c.meu === true });
@@ -350,7 +350,7 @@ function projetarConexoes({ raiz, contas = [], pessoas, registro, manifesto, ati
     ...(marcaDaFonte(raiz, n) && { marca: marcaDaFonte(raiz, n) }),
   })).filter(f => slug(f.id) && !IDS_FONTES.has(f.id) && f.id !== 'navegador');
 
-  // O timesheet entra como linha quando o servidor tem o endereço; o valor nunca sai daqui.
+  // Timesheet goes in as a row when the server has the address; the value never leaves here.
   const timesheet = String(ambiente.TS_MCP_URL ?? '').trim()
     ? [{ id: 'timesheet', nome: 'Timesheet', estado: 'configurado', medicao: 'sem medição', nota: 'login de cada pessoa', conta: true }] : [];
 
@@ -369,7 +369,7 @@ function projetarConexoes({ raiz, contas = [], pessoas, registro, manifesto, ati
       id,
       nome,
       estado,
-      // Com contas da Composio a remoção é por conta (botões da lista de contas), não do app inteiro.
+      // With Composio accounts removal is per account (buttons of the accounts list), not of the whole app.
       ...(remocao && !(conta && porConta) && { removivel: true }),
       ...(remocao && { remocao }),
       ...(conta && porConta && { toolkit: conta.toolkit, contas: cs.map(daConta) }),
@@ -381,8 +381,8 @@ function projetarConexoes({ raiz, contas = [], pessoas, registro, manifesto, ati
   }), ...projetarNavegador({ raiz, registro, ambiente, estadoOpenClaw }), ...projetarWhatsappPessoal(raiz, registro), ...timesheet, ...doWorkspace, ...extras, ...proprias];
 }
 
-// O WhatsApp do dono entra como fonte enquanto está ligado; o id é o da conta que os agentes guardam ("whatsapp"),
-// e o mapa liga cada agente marcado a ele. Só o final do número sai daqui.
+// The owner's WhatsApp goes in as a source while connected; the id is that of the account the agents keep ("whatsapp"),
+// and the map links each marked agent to it. Only the number's ending leaves here.
 function projetarWhatsappPessoal(raiz, registro) {
   try {
     const dono = Object.entries(registro).find(([id, perfil]) => slug(id) && perfil?.dono === true)?.[0];
@@ -393,9 +393,9 @@ function projetarWhatsappPessoal(raiz, registro) {
 
 const arredondar = (valor, casas) => Math.round(valor * 10 ** casas) / 10 ** casas;
 
-// O bloco "consumo": modelo em uso, situação de cada provedor e o gasto de hoje por pessoa
-// contra o teto dela. Só números e ids de perfil; nada de conversa. O painel nunca chama o
-// provedor: lê o que a rodada do vigia mediu (ops/agente/provedor.mjs) e o que o OpenClaw gravou.
+// The "consumption" block: model in use, each provider's situation and today's spend per person
+// against their cap. Only numbers and profile ids; nothing of conversation. The dashboard never calls the
+// provider: it reads what the watcher round measured (ops/agente/provedor.mjs) and what OpenClaw wrote.
 async function projetarConsumo({ raiz, registro, agora, avisos, estadoOpenClaw }) {
   let modelos = [];
   let provedores = [];
@@ -413,7 +413,7 @@ async function projetarConsumo({ raiz, registro, agora, avisos, estadoOpenClaw }
     tetos = validarTetos({});
   }
   const ids = Object.entries(registro).filter(([id, perfil]) => slug(id) && objeto(perfil)).map(([id]) => id);
-  // Sem a pasta do OpenClaw não há de onde ler o uso: quem sobe o painel é que informa.
+  // Without the OpenClaw folder there is nowhere to read usage from: whoever starts the dashboard informs it.
   let uso = { quando: null, motivo: 'uso sem leitura', pessoas: {}, ultimo: null, falhas: ids };
   if (estadoOpenClaw) {
     uso = await usoDoDia({ raiz, estado: estadoOpenClaw, pessoas: ids, agora });
@@ -432,7 +432,7 @@ async function projetarConsumo({ raiz, registro, agora, avisos, estadoOpenClaw }
       chamadasTool: u.chamadasTool,
       chamadasModelo: u.chamadasModelo,
       turnos: u.turnos,
-      // Respostas de modelo sem preço conhecido: o custo acima não as inclui.
+      // Model replies without a known price: the cost above does not include them.
       semPreco: u.semPreco,
       porModelo: Object.entries(u.porModelo ?? {}).map(([modelo, v]) => ({ modelo, usd: arredondar(v.usd, 6), respostas: v.respostas })).sort((a, b) => b.usd - a.usd || b.respostas - a.respostas),
     };
@@ -440,7 +440,7 @@ async function projetarConsumo({ raiz, registro, agora, avisos, estadoOpenClaw }
       id,
       dono,
       hoje,
-      // O dono é contado mas não bloqueado no gasto do dia; o teto por turno vale para todos.
+      // The owner is counted but not blocked on the day's spend; the per-turn cap applies to everyone.
       teto: { usdPorDia: teto.usdPorDia, toolsPorTurno: teto.toolsPorTurno, bloqueia: !dono, extraHoje: teto.extraHoje ?? 0 },
       fracao: hoje ? arredondar(hoje.usd / teto.usdPorDia, 4) : null,
       estourou: !!hoje && hoje.usd >= teto.usdPorDia,
@@ -451,7 +451,7 @@ async function projetarConsumo({ raiz, registro, agora, avisos, estadoOpenClaw }
   return {
     dia: new Intl.DateTimeFormat('en-CA', { timeZone: fuso(), year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(agora)),
     moeda: 'USD',
-    // Custo calculado por tokens e tabela de preço, não a fatura do provedor.
+    // Cost computed by tokens and price table, not the provider invoice.
     estimativa: true,
     modelo: {
       principal: modelos.find(m => m.papel === 'principal')?.ref ?? null,
@@ -477,8 +477,8 @@ const dataHora = ms => new Intl.DateTimeFormat('pt-BR', {
   timeZone: fuso(), day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit',
 }).format(new Date(ms));
 
-// O bloco "Saúde" é lido pelo dono, que não é técnico: só sai daqui texto fixo em
-// linguagem comum. As chaves e o `detalhe` do vigia decidem o estado e ficam aqui dentro.
+// The "Health" block is read by the owner, who is not technical: only fixed text in plain
+// language leaves here. The watcher's keys and `detalhe` decide the state and stay inside here.
 async function projetarSaude({ raiz, agora, buscar, ambiente, telegram: canal, canalWhatsapp }) {
   let chaves;
   let batida = null;
@@ -489,37 +489,37 @@ async function projetarSaude({ raiz, agora, buscar, ambiente, telegram: canal, c
   } catch {
     chaves = ['gateway', 'timer'];
   }
-  try { batida = ultimaRodada(raiz); } catch { /* sem leitura: tratado como nunca rodou */ }
-  // Aviso chega por Telegram (grupo com tópico alertas) ou email: o que alertar.mjs usaria agora.
-  try { avisosLigados = canalDoAlerta(raiz, ambiente) !== null; } catch { /* sem leitura: não configurado */ }
-  try { donoComTelegram = Object.values(lerPessoas(raiz)).some(p => p?.dono === true && Number.isSafeInteger(p.telegram?.id) && p.telegram.id > 0); } catch { /* sem leitura: sem dono cadastrado */ }
+  try { batida = ultimaRodada(raiz); } catch { /* without reading: treated as never ran */ }
+  // A notice arrives by Telegram (group with alerts topic) or email: what alertar.mjs would use now.
+  try { avisosLigados = canalDoAlerta(raiz, ambiente) !== null; } catch { /* without reading: not configured */ }
+  try { donoComTelegram = Object.values(lerPessoas(raiz)).some(p => p?.dono === true && Number.isSafeInteger(p.telegram?.id) && p.telegram.id > 0); } catch { /* without reading: no registered owner */ }
 
   const foraDoAr = chaves.includes('gateway');
   const telegramFalhando = chaves.includes('gateway:telegram');
   const instavel = chaves.some(c => c.startsWith('gateway:') && c !== 'gateway:telegram');
-  // Só com o canal ativo (predicado lido agora): sem ele a lista é a de hoje.
+  // Only with the channel active (predicate read now): without it the list is today's.
   const comZap = whatsappAtivo(raiz);
   const zapFalhando = chaves.includes('gateway:whatsapp');
   const zapInstavel = chaves.some(c => c.startsWith('gateway:') && c !== 'gateway:whatsapp');
 
   const agente = foraDoAr ? ['problema', 'Fora do ar. Se não voltar em alguns minutos, reinicie o Revy Agents.']
     : instavel ? ['atencao', 'Iniciando ou instável. Se continuar assim, reinicie o Revy Agents.']
-    // De pé, mas sem chave que o gateway use: o Telegram e as rotinas não têm modelo para responder.
+    // Up, but without a key the gateway uses: Telegram and routines have no model to answer.
     : !provedoresConectados(ambiente).length ? ['atencao', 'Falta a chave do OpenCode: o Telegram e as rotinas não respondem sem ela.']
     : ['ok', 'Respondendo'];
-  // A consulta só lista o que está falhando: sem falha não prova conexão viva, por isso o texto não diz "Conectado".
-  // Com o agente fora do ar ou instável, nem isso dá para dizer.
+  // The query only lists what is failing: without failure it does not prove a live connection, so the text does not say "Connected".
+  // With the agent offline or unstable, not even that can be said.
   const telegram = !String(ambiente.TELEGRAM_BOT_TOKEN ?? '').trim() ? ['sem-informacao', 'Não configurado. É opcional.']
     : foraDoAr ? ['sem-informacao', 'Sem informação']
     : telegramFalhando ? ['problema', 'Sem conexão com o Telegram. Confira o bot em Configuração.']
     : instavel ? ['sem-informacao', 'Sem informação']
-    // `canal` é o que o painel leu do próprio Telegram (site/servidor/telegram.mjs), quando o conferiu:
-    // aí dá para afirmar. Sem ele, vale só a ausência de falha.
+    // `canal` is what the dashboard read from Telegram itself (site/servidor/telegram.mjs), when it checked it:
+    // then it can be affirmed. Without it, only the absence of failure counts.
     : canal?.conectado === true && !donoComTelegram ? ['atencao', 'Conectado, mas falta parear o Telegram do dono em Configuração.']
     : canal?.conectado === true ? ['ok', canal.ultimoEnvio ? `Conectado. Último aviso enviado em ${dataHora(Date.parse(canal.ultimoEnvio))}` : 'Conectado']
     : canal?.conectado === false ? ['problema', 'Sem resposta do Telegram. Confira o bot em Configuração.']
     : ['ok', 'Sem falha detectada'];
-  // `canalWhatsapp` é o estado que o painel leu do próprio canal, quando o conferiu (site/servidor/canal-whatsapp.mjs).
+  // `canalWhatsapp` is the state the dashboard read from the channel itself, when it checked it (site/servidor/canal-whatsapp.mjs).
   const ESTADO_ZAP = { conectado: 'ok', desconectado: 'problema', reconectando: 'atencao', indisponivel: 'atencao' };
   const zap = foraDoAr ? ['sem-informacao', 'Sem informação']
     : zapFalhando ? ['problema', 'Desconectado. É preciso ler o QR code de novo.']
@@ -531,8 +531,8 @@ async function projetarSaude({ raiz, agora, buscar, ambiente, telegram: canal, c
     : chaves.includes('timer') ? ['problema', `Paradas desde ${dataHora(batida)}. Reinicie o Revy Agents.`]
     : ['ok', `Última verificação há ${minutos < 1 ? 'menos de 1' : minutos} min`];
   const avisos = avisosLigados ? ['ok', 'Ligados'] : ['sem-informacao', 'Não configurados. São opcionais e chegam pelo Telegram ou por e-mail.'];
-  // config/cliente.json com erro (chaves "cliente:<campo>" do vigia). Só aparece com problema, e no topo da lista; o arquivo
-  // ilegível ou o campo repos (trava dos repos só leitura desligada) são segurança: problema, não atenção.
+  // config/cliente.json with error (watcher keys "cliente:<field>"). Appears only with a problem, and at the top of the list; the
+  // unreadable file or the repos field (read-only repos lock off) is security: problem, not attention.
   const campos = chaves.filter(c => c.startsWith('cliente:')).map(c => c.slice('cliente:'.length));
   const grave = campos.find(campoDeSeguranca);
   const outros = campos.filter(c => !campoDeSeguranca(c));
@@ -552,16 +552,16 @@ async function projetarSaude({ raiz, agora, buscar, ambiente, telegram: canal, c
   const pendentes = itens.filter(i => i.estado === 'problema' || i.estado === 'atencao').length;
   return {
     estado: itens.some(i => i.estado === 'problema') ? 'problema' : pendentes ? 'atencao' : 'ok',
-    // A trava dos repos só leitura desligada vence o resumo: é o que o dono vê sem abrir a lista.
+    // The read-only repos lock turned off beats the summary: it is what the owner sees without opening the list.
     resumo: grave && itens.some(i => i.id === 'config') ? 'Atenção: a trava dos repos só leitura está desligada'
       : pendentes ? `Atenção: ${pendentes} ${pendentes === 1 ? 'problema' : 'problemas'}` : 'Tudo funcionando',
     itens,
   };
 }
 
-// O anel do mapa: os agentes do dono, cada um com os ids de `conexoes` que usa (a Revy usa os dela, como os outros). Uma conta do
-// agente vira o id da conexão que a lista: o da conta em `contas` da entrada, ou o do app (gmail -> email, o resto
-// com _ trocado por -); github e navegador já são o id. Registro quebrado: sem `agentes`, o mapa volta às pessoas.
+// The map ring: the owner's agents, each with the `conexoes` ids it uses (Revy uses its own, like the others). An agent account
+// becomes the id of the connection that lists it: that of the account in the entry's `contas`, or the app's (gmail -> email, the rest
+// with _ swapped for -); github and browser are already the id. Broken registry: without `agentes`, the map goes back to people.
 function agentesDoMapa({ raiz, pessoa, pessoas, conexoes }) {
   try {
     const existe = new Set(conexoes.map(f => f.id));
@@ -577,7 +577,7 @@ function agentesDoMapa({ raiz, pessoa, pessoas, conexoes }) {
 
 export async function snapshot({ raiz, agora = Date.now(), buscar, ambiente = process.env, telegram, canalWhatsapp, estadoOpenClaw, contasComposio, pessoa, claudeLogado = false }) {
   const avisos = [];
-  // A consulta ao agente pode levar até 5 s: corre junto com a leitura dos arquivos.
+  // The agent query may take up to 5 s: runs along with reading the files.
   const saude = projetarSaude({ raiz, agora, buscar, ambiente, telegram, canalWhatsapp });
   const ler = leitores(raiz, avisos);
   const registro = await ler.json(relativo.pessoas, objeto, {});

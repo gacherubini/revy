@@ -31,24 +31,24 @@ import { CONTINUE_O_TRABALHO, CUTUCADA, MAX_CONTINUACOES, OUVIU_NO_MEIO_GATEWAY,
 import { idiomaDaPessoa } from '../../ops/agente/idioma.mjs';
 import { exigirSemResumo } from '../../ops/empresa/projeto-perdido.mjs';
 import { cidadeDoFuso } from '../../ops/comum/fuso.mjs';
-// Sob demanda: o leitor da transcrição puxa o histórico do canal, que puxa o pg, e o painel sobe sem o banco.
+// On demand: the transcript reader pulls the channel history, which pulls pg, and the dashboard starts without the database.
 const gastoNoGateway = async (opcoes) => (await import('../../ops/agente/turno-no-gateway.mjs')).gastoNoGateway(opcoes);
 const meioNoGateway = async (opcoes) => (await import('../../ops/agente/turno-no-gateway.mjs')).meioNoGateway(opcoes);
 
 const LIMITE_TEXTO = 4000;
-// O agente também atende pelo Telegram: só o painel avisa que markdown rende.
+// The agent also answers on Telegram: only the dashboard says markdown renders.
 const NOTA_PARADO = '[Painel: o turno anterior foi parado pelo dono no meio. Este aviso é só contexto: faça o que a mensagem abaixo pede. Só volte ao que parou se ela pedir.]';
 const NOTA_PAINEL = '[Painel: pode usar markdown — títulos curtos, listas e tabelas para números. Comece pelo resumo em uma linha.]';
-// O botão de navegador da conversa (spec do banco, seção 5). No PC do escritório a pessoa não vê a tela:
-// o print depois de cada ação com efeito é o que o painel mostra ao vivo (arquivos/prints/).
+// The conversation browser button (database spec, section 5). On the office PC the person does not see the screen:
+// the screenshot after each action with effect is what the dashboard shows live (arquivos/prints/).
 export const NOTA_NAVEGADOR = {
   escritorio: '[Navegador: se usar o navegador, quem pediu acompanha só pelo painel. Depois de cada clique, envio ou digitação que muda a página, tire um print com browser_take_screenshot, sem nome de arquivo.]',
   meu: '[Navegador: quem pediu está diante do Chrome e vê a tela; print só se pedir.]',
 };
-// "Melhorar com IA" nas instruções do projeto: o mesmo teto do campo (ops/empresa/projetos.mjs).
+// "Improve with AI" on the project instructions: the same cap as the field (ops/empresa/projetos.mjs).
 export const MAX_TEXTO_MELHORAR = 20000;
-// O pedido manda o texto entre marcas para o modelo não confundir as instruções da pessoa com as nossas.
-// A língua da reescrita: em português, a de sempre; no painel em inglês, a do texto da pessoa.
+// The request sends the text between marks so the model does not confuse the person's instructions with ours.
+// The rewrite language: in Portuguese, the usual; on the dashboard in English, that of the person's text.
 const linguaDaMelhoria = (idioma) => (idioma === 'en' ? 'Na mesma língua do texto original; na dúvida, inglês' : 'Português do Brasil');
 export function pedidoDeMelhoria(texto, idioma = 'pt') {
   return [
@@ -60,11 +60,11 @@ export function pedidoDeMelhoria(texto, idioma = 'pt') {
     `<instrucoes>\n${texto}\n</instrucoes>`,
   ].join('\n');
 }
-// "Melhorar com IA" no "Quem ele é" do agente. Os tetos são os de LIMITES em ops/agente/agentes.mjs.
+// "Improve with AI" on the agent's "Who it is". The caps are those of LIMITES in ops/agente/agentes.mjs.
 const LIMITES_DO_AGENTE = { nome: 40, faz: 160, instrucoes: 4000 };
 const MAX_AJUSTE = 500;
-// Mesma ideia de pedidoDeMelhoria: o que a pessoa escreveu vai entre marcas. A entrada usa marcas diferentes das da
-// resposta, para um eco do original não ser lido como a sugestão.
+// Same idea as pedidoDeMelhoria: what the person wrote goes between marks. The input uses marks different from the
+// reply's, so an echo of the original is not read as the suggestion.
 export function pedidoDeMelhoriaDoAgente({ nome = '', faz = '', instrucoes = '', ajuste = '', anterior = null }, idioma = 'pt') {
   const bloco = (marca, texto) => `<${marca}>\n${texto}\n</${marca}>`;
   return [
@@ -93,7 +93,7 @@ export function pedidoDeMelhoriaDoAgente({ nome = '', faz = '', instrucoes = '',
     ...(ajuste ? [bloco('ajuste', ajuste)] : []),
   ].join('\n');
 }
-// Um campo do pedido: texto, no teto dele e sem segredo (tudo isto vai ao modelo).
+// A request field: text, within its cap and without secret (all of this goes to the model).
 function campoDoAgente(valor, limite, rotulo) {
   if (typeof valor !== 'string') throw erro(400, `${rotulo} deve ser um texto.`);
   const t = valor.trim();
@@ -119,8 +119,8 @@ function camposDaMelhoria({ nome, faz, instrucoes, ajuste, anterior }) {
   if (!dados.faz && !dados.instrucoes) throw erro(400, 'Escreva o que ele faz ou as instruções antes de pedir a melhoria.');
   return dados;
 }
-// A resposta do modelo, com o que vier em volta (conversa, cerca de código). Nada é cortado: fora do teto é erro,
-// e o "faz" ruim cede lugar ao que a pessoa escreveu.
+// The model's reply, with whatever comes around it (chat, code fence). Nothing is cut: past the cap is an error,
+// and a bad "faz" gives way to what the person wrote.
 function lerMelhoriaDoAgente(texto, fazDaPessoa) {
   const entre = (marca) => semCerca(texto.match(new RegExp(`<${marca}\\s*>([\\s\\S]*?)</${marca}\\s*>`, 'i'))?.[1] ?? '');
   const instrucoes = entre('instrucoes');
@@ -130,18 +130,18 @@ function lerMelhoriaDoAgente(texto, fazDaPessoa) {
   if (!faz) throw new Error('faz fora do formato');
   return { faz, instrucoes };
 }
-// O pedido de resumo, a nota e o teto vêm de contexto-da-conversa.mjs (os mesmos no Claude Code).
+// The summary request, the note and the cap come from contexto-da-conversa.mjs (the same in Claude Code).
 export { MAX_RESUMO };
 
-// Mensagens do CLI do gateway quando ele está parado ou ainda subindo.
+// Messages of the gateway CLI when it is stopped or still starting.
 const SUBINDO = /Gateway not reachable|Gateway is still starting|gateway starting|ECONNREFUSED|ETIMEDOUT/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-// Controle e aspas ficam fora do nome: ele vai entre aspas no recado ao agente.
+// Control characters and quotes stay out of the name: it goes between quotes in the note to the agent.
 const NOME_ROTINA_RUIM = /[\u0000-\u001f\u007f-\u009f\u2028\u2029\u202a-\u202e\u2066-\u2069"`]/;
 
-// O recado que abre uma conversa de criação: o que o dono já escolheu na tela e por qual tool propor.
-// `projeto` (slug) já vem da mesma conversa: a rotina nova nasce amarrada a ele.
+// The note that opens a creation conversation: what the owner already chose on screen and through which tool to propose.
+// `projeto` (slug) already comes from the same conversation: the new routine is born tied to it.
 function recadoDeCriacao(raiz, criar, projeto) {
   if (!criar || typeof criar !== 'object' || Array.isArray(criar)) throw erro(400, 'Criação inválida.');
   if (criar.tipo === 'skill') {
@@ -162,23 +162,23 @@ function recadoDeCriacao(raiz, criar, projeto) {
   throw erro(400, 'Criação inválida.');
 }
 
-// Pergunta ao gateway de forma assíncrona (spawnSync travaria o painel). Custa dinheiro: os testes injetam um falso.
-// `escolha` ({ modelo, esforco }) vira --model e --thinking, que valem só para esta chamada (medido em 19 out:
-// o Haiku e o DeepSeek aceitaram --thinking max). Devolve o texto, o custo (agentMeta.costUsd) e o modelo que respondeu.
-// O bash é o do Git: o do PATH, no Windows, costuma ser o WSL, e lá o ops/agente/gateway.sh não roda.
-// O teto do turno do chat do painel: 2 horas, o mesmo do Claude Code (ops/claude-code/tempo-do-turno.mjs; pedido do dono em
-// 21 dez 2026). Vai em cada turno (`--timeout` no CLI, `timeoutMs` no chat.send), por cima do timeoutSeconds da config (600 s),
-// que segue valendo para Telegram, WhatsApp e rotinas. O processo e o relógio do painel esperam um minuto a mais, para quem
-// corta ser o gateway.
+// Asks the gateway asynchronously (spawnSync would freeze the dashboard). Costs money: tests inject a fake.
+// `escolha` ({ modelo, esforco }) becomes --model and --thinking, which apply only to this call (measured on 19 Oct:
+// Haiku and DeepSeek accepted --thinking max). Returns the text, cost (agentMeta.costUsd) and the model that answered.
+// The bash is Git's: the PATH one, on Windows, is usually WSL, and ops/agente/gateway.sh does not run there.
+// The dashboard chat turn cap: 2 hours, the same as Claude Code (ops/claude-code/tempo-do-turno.mjs; owner's request on
+// 21 Dec 2026). Goes on each turn (`--timeout` on the CLI, `timeoutMs` on chat.send), over the config's timeoutSeconds (600 s),
+// which keeps applying to Telegram, WhatsApp and routines. The dashboard process and clock wait one minute more, so that the one
+// that cuts is the gateway.
 const TEMPO_DO_CLI = TEMPO_MAX_DO_TURNO_MS + 60_000;
-// O gateway.sh é do motor; roda com cwd no workspace e as duas raízes no ambiente.
+// gateway.sh is the engine's; runs with cwd in the workspace and the two roots in the environment.
 const GATEWAY = () => scriptDoMotor('ops/agente/gateway.sh', { barra: true });
-// Turno do chat (com `unidade`) na VPS: o CLI roda num scope do systemd do usuário, fora do cgroup do painel. Reiniciar o
-// painel mata o cgroup inteiro com SIGTERM, e o CLI que recebe SIGTERM aborta o turno no gateway (chat.abort, OpenClaw
-// 2026.9.6). No scope ele segue esperando, o gateway acaba o turno e o painel novo copia a resposta da sessão
-// (retomar-chat.mjs). O Parar continua igual: o sinal vai ao próprio CLI (o systemd-run --scope vira o comando, mesmo pid),
-// que aborta. `--description` fixo: a linha de comando leva a mensagem, e a descrição iria para o journal.
-// Fora do linux, sem systemd-run ou sem XDG_RUNTIME_DIR roda direto, como antes; o systemd-run recusado na sonda também.
+// Chat turn (with `unidade`) on the VPS: the CLI runs in a user systemd scope, outside the dashboard cgroup. Restarting the
+// dashboard kills the whole cgroup with SIGTERM, and a CLI receiving SIGTERM aborts the turn on the gateway (chat.abort, OpenClaw
+// 2026.9.6). In the scope it keeps waiting, the gateway finishes the turn and the new dashboard copies the reply from the session
+// (retomar-chat.mjs). Stop stays the same: the signal goes to the CLI itself (systemd-run --scope becomes the command, same pid),
+// which aborts. `--description` fixed: the command line carries the message, and the description would go to the journal.
+// Outside linux, without systemd-run or without XDG_RUNTIME_DIR runs directly, as before; a systemd-run refused in the probe too.
 const TEM_SYSTEMD_RUN = existsSync('/usr/bin/systemd-run') || existsSync('/bin/systemd-run');
 let sondaDoScope = null;
 export function reiniciarSondaDoScope() { sondaDoScope = null; }
@@ -191,9 +191,9 @@ export function comandoDoCli({ bash, args, unidade, env, plataforma = process.pl
 function sondarScope(env) {
   try { const r = spawnSync('systemd-run', ['--user', '--scope', '--quiet', '--collect', '--', 'true'], { env, timeout: 10_000, stdio: 'ignore' }); return r.status === 0 && !r.error; } catch { return false; }
 }
-// `opcoes.unidade`: o nome do scope do turno (só o chat do painel; resumo e melhoria rodam direto).
-// O systemd-run que falha na hora (bus fora, unidade com o mesmo nome) sai antes de rodar o CLI: a saída fica vazia e o erro é
-// dele. Aí o turno roda direto, como antes do scope, em vez de falhar: o CLI nem começou, então não há turno em dobro.
+// `opcoes.unidade`: the name of the turn's scope (only the dashboard chat; summary and improvement run directly).
+// A systemd-run that fails right away (bus down, unit with the same name) exits before running the CLI: the output is empty and the error is
+// its own. Then the turn runs directly, as before the scope, instead of failing: the CLI did not even start, so there is no double turn.
 export function perguntarAoGateway(raiz, bash = acharBash() ?? 'bash', { gerar = spawn, comando = comandoDoCli } = {}) {
   return (pessoa, texto, conversa, sinal, escolha, entrada, { unidade = null, doOutro = null } = {}) => new Promise((ok, falha) => {
     const modelo = escolha?.modelo ? ['--model', escolha.modelo, ...(escolha.esforco ? ['--thinking', escolha.esforco] : [])] : [];
@@ -202,7 +202,7 @@ export function perguntarAoGateway(raiz, bash = acharBash() ?? 'bash', { gerar =
     const rodarCli = (cli) => {
       const filho = gerar(cli.comando, cli.args, { cwd: raiz, env, timeout: TEMPO_DO_CLI, signal: sinal, stdio: ['ignore', 'pipe', 'pipe'] });
       const partes = []; let tamanho = 0, erros = '';
-      // Só o fim do stderr: é onde o openclaw diz por que falhou.
+      // Only the end of stderr: that is where openclaw says why it failed.
       filho.stderr.on('data', (parte) => { erros = (erros + parte).slice(-2000); });
       filho.stdout.on('data', (parte) => {
         tamanho += parte.length;
@@ -225,47 +225,47 @@ export function perguntarAoGateway(raiz, bash = acharBash() ?? 'bash', { gerar =
     rodarCli(comando({ bash, args, unidade, env }));
   });
 }
-// O que o painel guarda da resposta do `agent` (a mesma no --json do CLI e no WebSocket): texto, custo (agentMeta.costUsd),
-// modelo que respondeu e os números da barra de contexto.
+// What the dashboard keeps of the `agent` reply (the same in the CLI's --json and in the WebSocket): text, cost (agentMeta.costUsd),
+// model that answered and the context bar numbers.
 export function respostaDoGateway(json, escolha) {
   const meta = json?.result?.meta?.agentMeta ?? {};
-  // Sem orçamento no gateway, a janela declarada do modelo escolhido é o denominador da barra.
+  // Without budget on the gateway, the declared window of the chosen model is the bar's denominator.
   const janelaPadrao = MODELOS.find((m) => m.ref === escolha?.modelo)?.contexto ?? null;
   return { texto: textoDaResposta(json), custo: Number.isFinite(meta.costUsd) ? meta.costUsd : null, modelo: meta.provider && meta.model ? `${meta.provider}/${meta.model}` : null, uso: usoDoTurno(json, janelaPadrao) };
 }
 
-// --- O turno pelo WebSocket do gateway (o padrão) ---
-// O CLI `openclaw agent` levava ~5 s para subir a cada mensagem (medido na VPS em 20 dez 2026: 4,4 s de CLI e 0,75 s de
-// config, ~200 MB enquanto o turno durasse). O painel manda o mesmo pedido `agent` que o CLI manda, direto ao gateway que
-// já está de pé, com a mesma identidade que o CLI usa ao trocar o modelo (gateway-client, backend, token compartilhado,
-// operator.admin). Antes, a config do perfil é gerada como em todo comando do gateway.sh (`--so-config`, ~0,75 s), em
-// paralelo com a conexão: mudança de agente, conexão ou chave segue chegando ao gateway pelo turno, como antes.
-// Reiniciar o painel só derruba o socket: o gateway não aborta o turno de quem caiu (só o chat.abort aborta), segue até o fim
-// e o painel novo copia a resposta da sessão (retomar-chat.mjs), como fazia o scope do CLI. Parar manda o chat.abort.
-// BRAIN_CHAT_PELO_CLI=1 no ambiente do painel volta ao CLI (perguntarAoGateway), sem deploy.
+// --- The turn through the gateway WebSocket (the default) ---
+// The `openclaw agent` CLI took ~5 s to start on each message (measured on the VPS on 20 Dec 2026: 4.4 s of CLI and 0.75 s of
+// config, ~200 MB while the turn lasted). The dashboard sends the same `agent` request the CLI sends, straight to the gateway that
+// is already up, with the same identity the CLI uses when switching model (gateway-client, backend, shared token,
+// operator.admin). Before that, the profile config is generated as in every gateway.sh command (`--so-config`, ~0.75 s), in
+// parallel with the connection: a change of agent, connection or key keeps reaching the gateway through the turn, as before.
+// Restarting the dashboard only drops the socket: the gateway does not abort the turn of whoever dropped (only chat.abort aborts), goes on to the end
+// and the new dashboard copies the reply from the session (retomar-chat.mjs), as the CLI scope did. Stop sends chat.abort.
+// BRAIN_CHAT_PELO_CLI=1 in the dashboard environment goes back to the CLI (perguntarAoGateway), without deploy.
 export const ESCOPOS_DO_TURNO = Object.freeze(['operator.read', 'operator.write', 'operator.admin']);
 const ESPERAS_DO_ABORT = [50, 150, 300, 600];
-// Gateway reiniciando (deploy): primeiro a porta fecha (conexão recusada), depois o gateway recusa o `connect` com UNAVAILABLE
-// "gateway starting; retry shortly" (retryable) até acabar de subir. O CLI esperava; o socket espera igual, com espera
-// crescente, até PRAZO_DA_SUBIDA_MS. Recusa com código que não é essa (token, protocolo) sai na hora.
+// Gateway restarting (deploy): first the port closes (connection refused), then the gateway refuses `connect` with UNAVAILABLE
+// "gateway starting; retry shortly" (retryable) until it finishes starting. The CLI waited; the socket waits the same, with growing
+// wait, up to PRAZO_DA_SUBIDA_MS. A refusal with a code other than that (token, protocol) comes out at once.
 export const ESPERAS_DA_SUBIDA = Object.freeze([500, 1000, 2000, 3000, 5000, 8000, 10_000]);
 export const PRAZO_DA_SUBIDA_MS = 60_000;
 const subindo = (e) => !e?.codigo || (e.codigo === 'UNAVAILABLE' && e.tentarDeNovo === true);
 
-// A chave da sessão que o CLI monta para --agent e --session-id (buildExplicitSessionIdSessionKey do OpenClaw 2026.9.6).
+// The session key the CLI builds for --agent and --session-id (OpenClaw 2026.9.6's buildExplicitSessionIdSessionKey).
 export function chaveDoTurno(entrada, conversa) {
   return `agent:${String(entrada).trim().toLowerCase()}:explicit:${String(conversa).trim()}`;
 }
 
-// Porta e token como o gateway.sh os vê: o ambiente do painel vale mais que o .env (lido a cada turno: o painel guarda o da largada).
+// Port and token as gateway.sh sees them: the dashboard environment beats .env (read on each turn: the dashboard keeps the start one).
 export function enderecoDoGateway(raiz, env = process.env, ler = lerVariaveis) {
   let arquivo = {};
-  try { arquivo = ler(raiz); } catch { /* sem .env: só o ambiente */ }
+  try { arquivo = ler(raiz); } catch { /* without .env: only the environment */ }
   const valor = (nome) => (String(env[nome] ?? '').trim() || String(arquivo[nome] ?? '').trim());
   return { url: urlDoGateway({ BRAIN_GATEWAY_PORTA: valor('BRAIN_GATEWAY_PORTA') }), token: valor('OPENCLAW_GATEWAY_TOKEN') };
 }
 
-// `gateway.sh --so-config`: a config do perfil, sem o CLI. A falha (chave do modelo que falta, Node velho) chega como a do CLI.
+// `gateway.sh --so-config`: the profile config, without the CLI. A failure (missing model key, old Node) arrives like the CLI one.
 export function prepararConfigDoGateway(raiz, bash = acharBash() ?? 'bash', gerar = spawn) {
   return () => new Promise((ok, falha) => {
     const filho = gerar(bash, [GATEWAY(), '--so-config'], { cwd: raiz, env: ambienteComRaizes(raiz), timeout: 120_000, stdio: ['ignore', 'ignore', 'pipe'] });
@@ -279,12 +279,12 @@ export function prepararConfigDoGateway(raiz, bash = acharBash() ?? 'bash', gera
 const ESPERA_DA_ENTREGA_MS = 5_000;
 const cancelado = () => Object.assign(new Error('cancelado'), { name: 'AbortError' });
 
-// A voz (talk.client.create) prende a chave da conversa a uma sessão com id próprio. Turno digitado com sessionId=<conversa>
-// faria o gateway religar a chave a outra sessão: a consulta da voz que estiver rodando falha ("session rebound") e o contexto
-// dela fica numa sessão solta. Por isso o turno pergunta a quem a chave está presa; presa a outra sessão, ele vai só com a
-// chave e entra na mesma sessão da voz. Sem resposta (gateway antigo, erro), segue com o id, como antes.
-// `estadoDaChave` diz também quando a chave sabidamente não tem sessão: o gateway respondeu com `session: null`. Erro ou resposta
-// sem o campo é "não sei" (null), e aí nada muda no turno.
+// Voice (talk.client.create) binds the conversation key to a session with its own id. A typed turn with sessionId=<conversation>
+// would make the gateway rebind the key to another session: the running voice query fails ("session rebound") and its
+// context stays in a loose session. So the turn asks what the key is bound to; bound to another session, it goes with only the
+// key and enters the same session as the voice. Without an answer (old gateway, error), goes on with the id, as before.
+// `estadoDaChave` also says when the key is known to have no session: the gateway answered with `session: null`. An error or an answer
+// without the field is "don't know" (null), and then nothing changes in the turn.
 export async function estadoDaChave(gw, sessionKey, agentId) {
   try {
     const r = await gw.pedir('sessions.describe', { key: sessionKey, agentId }, { timeoutMs: 5000 });
@@ -295,17 +295,17 @@ export async function estadoDaChave(gw, sessionKey, agentId) {
 }
 export async function sessaoDaChave(gw, sessionKey, agentId) { return (await estadoDaChave(gw, sessionKey, agentId))?.id ?? null; }
 
-// --- O turno do chat que ouve o dono no meio (chat.send) ---
-// O `agent` não deixa conduzir o turno: o OpenClaw 2026.9.6 só põe uma mensagem nova dentro do turno em curso (queue mode
-// `steer`, docs/concepts/queue-steering.md) quando o turno nasceu de um chat.send; contra um turno do `agent`, o chat.send
-// esperava ele acabar e rodava como outro turno (medido em 21 dez 2026 num gateway de teste). Por isso o turno do chat do painel
-// vai por chat.send, e cada mensagem do meio também, na mesma chave: o gateway a entrega na próxima fronteira entre ferramentas
-// (a ferramenta que ainda não começou volta "Skipped to process an incoming message." e o modelo a vê antes da próxima chamada).
-// O chat.send não leva o modelo: ele vai antes para a sessão (sessions.patch), que o guarda. O fim vem do agent.wait (status e
-// a última fala do modelo, terminalReply.text, a mesma do `agent`); modelo, contexto e custo, do sessions.describe depois.
-// `meio.fechar()`: o turno acabou (bem, com erro ou parado), ainda com a conexão aberta. `meio.abrir(controle)`: o turno começou a rodar (o primeiro evento dele); antes disso a mensagem nova não seria conduzida, e
-// sim posta na fila do gateway. `controle.enviar(texto, id)` manda uma do meio (id = idempotencyKey; a transcrição a grava como
-// "<id>:user"); `controle.retirar(id)` tira da fila do gateway a que ele não chegou a pôr no turno (chat.abort com o runId dela).
+// --- The chat turn that hears the owner midway (chat.send) ---
+// `agent` does not allow steering the turn: OpenClaw 2026.9.6 only puts a new message inside the running turn (queue mode
+// `steer`, docs/concepts/queue-steering.md) when the turn was born from a chat.send; against an `agent` turn, chat.send
+// waited for it to end and ran as another turn (measured on 21 Dec 2026 on a test gateway). So the dashboard chat turn
+// goes by chat.send, and each midway message too, on the same key: the gateway delivers it at the next boundary between tools
+// (a tool not yet started returns "Skipped to process an incoming message." and the model sees it before the next call).
+// chat.send does not carry the model: it goes to the session first (sessions.patch), which keeps it. The end comes from agent.wait (status and
+// the model's last speech, terminalReply.text, the same as `agent`); model, context and cost, from sessions.describe afterwards.
+// `meio.fechar()`: the turn ended (well, with error or stopped), with the connection still open. `meio.abrir(controle)`: the turn started running (its first event); before that the new message would not be steered but
+// put in the gateway queue. `controle.enviar(texto, id)` sends a midway one (id = idempotencyKey; the transcript writes it as
+// "<id>:user"); `controle.retirar(id)` takes out of the gateway queue the one it did not get to put in the turn (chat.abort with its runId).
 export const MAX_ESPERA_DO_CHAT_SEND_MS = 60_000;
 const ESPERA_DO_PENDENTE_MS = 250;
 async function rodarPeloChat({ gw, sessionKey, agentId, mensagem, escolha, runId, sinal, meio, custoAntes, teto, aoAceito }) {
@@ -321,9 +321,9 @@ async function rodarPeloChat({ gw, sessionKey, agentId, mensagem, escolha, runId
       try { const a = await gw.pedir('chat.abort', { sessionKey, runId: id }, { timeoutMs: 5000 }); return a?.aborted === true; } catch { return false; }
     },
   };
-  const abrir = () => { if (aberto || acabou) return; aberto = true; try { meio.abrir?.(controle); } catch { /* quem ouve não derruba o turno */ } };
-  // O `run_status` (preparando a área e o contexto) chega antes de o turno rodar; o `start` do lifecycle, ou qualquer saída do
-  // modelo, já é o turno rodando.
+  const abrir = () => { if (aberto || acabou) return; aberto = true; try { meio.abrir?.(controle); } catch { /* a listener does not bring down the turn */ } };
+  // `run_status` (preparing the workspace and context) arrives before the turn runs; the lifecycle `start`, or any model
+  // output, is the turn already running.
   let alvo = runId;
   const rodando = (p) => p?.runId === alvo && p.stream !== 'run_status' && (p.stream !== 'lifecycle' || p.data?.phase === 'start');
   const desligar = gw.ouvir?.((f) => { if (f?.event === 'agent' && rodando(f.payload)) abrir(); }) ?? (() => {});
@@ -332,8 +332,8 @@ async function rodarPeloChat({ gw, sessionKey, agentId, mensagem, escolha, runId
     const run = typeof a?.runId === 'string' && a.runId ? a.runId : runId;
     alvo = run;
     aoAceito({ runId: run, sessionKey });
-    // `pending` não é fim: o turno espera outro da mesma sessão fechar (o que o Parar acabou de cortar). Pergunta de novo, como o
-    // cliente do próprio OpenClaw.
+    // `pending` is not the end: the turn waits for another of the same session to close (the one Stop just cut). Asks again, like
+    // OpenClaw's own client.
     const ate = Date.now() + teto + 30_000;
     let w;
     for (;;) {
@@ -347,7 +347,7 @@ async function rodarPeloChat({ gw, sessionKey, agentId, mensagem, escolha, runId
     acabou = true;
     if (w?.status !== 'ok') throw new Error(String(w?.error ?? `o agente terminou com ${w?.status ?? 'erro'}`).split('\n')[0]);
     let s = null;
-    try { s = (await gw.pedir('sessions.describe', { key: sessionKey, agentId }, { timeoutMs: 5000 }))?.session ?? null; } catch { /* sem números, a resposta vale */ }
+    try { s = (await gw.pedir('sessions.describe', { key: sessionKey, agentId }, { timeoutMs: 5000 }))?.session ?? null; } catch { /* without numbers, the answer counts */ }
     const efetivo = w.terminalReceipt?.effective ?? {};
     const custo = Number.isFinite(s?.estimatedCostUsd) ? Math.max(0, s.estimatedCostUsd - (Number.isFinite(custoAntes) ? custoAntes : 0)) : null;
     const agentMeta = { provider: efetivo.provider ?? s?.modelProvider, model: efetivo.model ?? s?.model, ...(custo !== null && { costUsd: custo }),
@@ -356,16 +356,16 @@ async function rodarPeloChat({ gw, sessionKey, agentId, mensagem, escolha, runId
   } finally {
     acabou = true;
     desligar();
-    // Ainda com a conexão aberta: a última olhada e a retirada das que ficaram na fila do gateway (vigiarMeio.fechar).
-    try { await meio.fechar?.(); } catch { /* quem ouve não derruba o turno */ }
+    // With the connection still open: the last look and the removal of those left in the gateway queue (vigiarMeio.fechar).
+    try { await meio.fechar?.(); } catch { /* a listener does not bring down the turn */ }
   }
 }
 
-// Mesma assinatura de perguntarAoGateway; `unidade` não serve aqui (não há processo para pôr no scope). `semSessao` (o chat): chamado
-// quando o gateway diz que a conversa não tem sessão; o texto que ele devolver (o histórico salvo no painel) vai antes do pedido.
-// `meio` (o chat do painel, ver rodarPeloChat): o turno vai por chat.send e ouve o dono no meio.
+// Same signature as perguntarAoGateway; `unidade` does not serve here (there is no process to put in the scope). `semSessao` (the chat): called
+// when the gateway says the conversation has no session; the text it returns (the history saved on the dashboard) goes before the request.
+// `meio` (the dashboard chat, see rodarPeloChat): the turn goes by chat.send and hears the owner midway.
 export function perguntarPeloSocket(raiz, { conectar = abrirGateway, prepararConfig = prepararConfigDoGateway(raiz), env = process.env, ler = lerVariaveis, tempoDoTurno = TEMPO_DO_CLI, tetoDoGateway = TEMPO_MAX_DO_TURNO_MS, esperar = (ms) => new Promise((ok) => setTimeout(ok, ms)), agora = Date.now } = {}) {
-  // Conecta, esperando o gateway que está subindo. Parar no meio da espera sai na hora.
+  // Connects, waiting for the gateway that is starting. Stop mid-wait exits at once.
   const conectarNaSubida = async (alvo, sinal) => {
     const ate = agora() + PRAZO_DA_SUBIDA_MS;
     for (let i = 0; ; i++) {
@@ -392,8 +392,8 @@ export function perguntarPeloSocket(raiz, { conectar = abrirGateway, prepararCon
     try {
       if (config.status === 'rejected') throw config.reason;
       if (sinal?.aborted || conexao.reason?.name === 'AbortError') throw cancelado();
-      // Recusa do próprio gateway (token, protocolo) vem com código e sai como veio. O gateway parado ou subindo depois de toda
-      // a espera vira "Gateway is still starting" (SUBINDO): o dono lê "O agente está iniciando", não uma falha.
+      // A refusal from the gateway itself (token, protocol) comes with a code and goes out as it came. The gateway stopped or starting after all
+      // the wait becomes "Gateway is still starting" (SUBINDO): the owner reads "The agent is starting", not a failure.
       if (!gw) throw subindo(conexao.reason) ? new Error(`Gateway is still starting: ${conexao.reason?.message ?? conexao.reason}`) : conexao.reason;
       if (sinal?.aborted) throw cancelado();
       const runId = randomUUID();
@@ -401,7 +401,7 @@ export function perguntarPeloSocket(raiz, { conectar = abrirGateway, prepararCon
       const parar = new AbortController();
       const aoCancelar = () => parar.abort();
       sinal?.addEventListener('abort', aoCancelar, { once: true });
-      // O teto do turno, como o timeout do CLI: quem passa dele é abortado no gateway, como o CLI que levava SIGTERM.
+      // The turn cap, like the CLI timeout: whoever passes it is aborted on the gateway, like the CLI that got SIGTERM.
       let estourou = false;
       const relogio = setTimeout(() => { estourou = true; parar.abort(); }, tempoDoTurno);
       relogio.unref?.();
@@ -409,16 +409,16 @@ export function perguntarPeloSocket(raiz, { conectar = abrirGateway, prepararCon
         const chave = await estadoDaChave(gw, sessionKey, agentId);
         const presa = chave?.id ?? null;
         const daVoz = !!presa && presa.toLowerCase() !== String(conversa).trim().toLowerCase();
-        // Sessão que não existe numa conversa que já tem mensagens (trocou de motor, a sessão do gateway sumiu): o histórico entra.
-        // Sessão que existe: só o que foi dito no outro motor desde a última resposta daqui (`doOutro`, visto-por-motor.mjs).
+        // A session that does not exist in a conversation that already has messages (switched engine, the gateway session vanished): the history goes in.
+        // A session that exists: only what was said on the other engine since the last reply from here (`doOutro`, visto-por-motor.mjs).
         let nota = null;
-        if (chave?.sem && typeof semSessao === 'function') { try { nota = await semSessao(); } catch { /* sem histórico, o turno segue */ } }
+        if (chave?.sem && typeof semSessao === 'function') { try { nota = await semSessao(); } catch { /* without history, the turn goes on */ } }
         nota ??= doOutro;
         const mensagem = nota ? `${nota}\n\n${texto}` : texto;
         if (meio) return await rodarPeloChat({ gw, sessionKey, agentId, mensagem, escolha, runId, sinal: parar.signal, meio, custoAntes: chave?.custo ?? null, teto: tetoDoGateway, aoAceito: (a) => { aceito = a; } });
         const params = { message: mensagem, agentId, ...(!daVoz && { sessionId: conversa }), sessionKey, deliver: false, idempotencyKey: runId, ...(escolha?.modelo && { model: escolha.modelo, ...(escolha.esforco && { thinking: escolha.esforco }) }) };
         const r = await gw.pedir('agent', params, { final: true, timeoutMs: tempoDoTurno + 60_000, sinal: parar.signal, aoAceitar: (p) => { aceito = p; } });
-        // O CLI sai com 1 quando o status não é ok (markAgentRunExitCode); a falha leva a frase do gateway.
+        // The CLI exits with 1 when the status is not ok (markAgentRunExitCode); the failure carries the gateway's sentence.
         const status = r?.status;
         if (status !== undefined && status !== null && status !== '' && status !== 'ok' && status !== 'completed') {
           throw new Error(String(r?.error?.message ?? r?.summary ?? `o agente terminou com ${status}`).split('\n')[0]);
@@ -426,13 +426,13 @@ export function perguntarPeloSocket(raiz, { conectar = abrirGateway, prepararCon
         return respostaDoGateway(r, escolha);
       } catch (e) {
         if (e?.name !== 'AbortError' || !parar.signal.aborted) throw e;
-        // Parar (ou o teto): o turno aceito é abortado no gateway, com as mesmas tentativas do CLI.
+        // Stop (or the cap): the accepted turn is aborted on the gateway, with the same attempts as the CLI.
         const pedido = { sessionKey: aceito?.sessionKey ?? sessionKey, runId: aceito?.runId ?? runId, ...(aceito?.agentId && { agentId: aceito.agentId }) };
         for (const [i, espera] of [...ESPERAS_DO_ABORT, 0].entries()) {
           try {
             const a = await gw.pedir('chat.abort', pedido, { timeoutMs: 2000 });
             if (a?.aborted === true && (a.runIds === undefined || (Array.isArray(a.runIds) && a.runIds.includes(pedido.runId)))) break;
-          } catch { /* conexão caiu ou turno já acabado */ }
+          } catch { /* connection dropped or turn already ended */ }
           if (i === ESPERAS_DO_ABORT.length || !gw.aberto) break;
           await esperar(espera);
         }
@@ -446,13 +446,13 @@ export function perguntarPeloSocket(raiz, { conectar = abrirGateway, prepararCon
       gw?.fechar();
     }
   };
-  // O chat do painel ouve o dono no meio por aqui (criarAgente confere antes de prometer ao navegador).
+  // The dashboard chat hears the owner midway through here (criarAgente checks before promising the browser).
   perguntar.ouveNoMeio = true;
   return perguntar;
 }
 
-// O turno de uma conversa que ainda roda no gateway sem ninguém esperando (a retomada passou do teto): chat.abort pela chave.
-// Melhor esforço: sem gateway, não há o que abortar.
+// The turn of a conversation still running on the gateway with nobody waiting (the resume passed the cap): chat.abort by key.
+// Best effort: without a gateway, there is nothing to abort.
 export async function abortarTurnoNoGateway({ raiz, entrada, conversa, conectar = abrirGateway, env = process.env, ler = lerVariaveis }) {
   let gw;
   try {
@@ -463,12 +463,12 @@ export async function abortarTurnoNoGateway({ raiz, entrada, conversa, conectar 
   } catch { return false; } finally { gw?.fechar(); }
 }
 
-// As falhas do próprio systemd-run antes de executar o comando (src/run/run.c): sem bus, scope recusado, nome em uso.
+// The failures of systemd-run itself before running the command (src/run/run.c): no bus, scope refused, name in use.
 export const scopeNaoSubiu = (erros) => /Failed to (start transient scope unit|create bus connection|connect to (user scope )?bus|allocate manager object|set up scope|create new scope)|Unit \S+ (already exists|was already loaded)/i.test(String(erros ?? ''));
 
-// Números do turno para a barra de contexto (spec do agente da empresa, seção 1). `promptTokens` é o
-// contexto da última chamada ao modelo; a janela é o orçamento que o OpenClaw usou, ou `contextTokens`
-// na falta dele; `cache` é a fração desse contexto lida do cache. O que não veio fica null.
+// Turn numbers for the context bar (company agent spec, section 1). `promptTokens` is the
+// context of the last model call; the window is the budget OpenClaw used, or `contextTokens`
+// lacking it; `cache` is the fraction of that context read from cache. What did not come stays null.
 export function usoDoTurno(json, janelaPadrao = null) {
   const meta = json?.result?.meta?.agentMeta ?? {};
   const n = (v) => (Number.isFinite(v) && v >= 0 ? v : null);
@@ -477,30 +477,30 @@ export function usoDoTurno(json, janelaPadrao = null) {
   return { contexto, janela, cache: contexto && lido !== null ? Math.min(1, lido / contexto) : null };
 }
 
-// A primeira linha do erro que o openclaw devolve (no JSON de --json, ou no stderr).
+// The first line of the error openclaw returns (in the --json JSON, or in stderr).
 function motivoDaFalha(saida, erros) {
   try { const m = JSON.parse(saida.slice(saida.indexOf('{')))?.error?.message; if (m) return String(m).split('\n')[0]; } catch {}
   return erros.trim().split('\n').pop() ?? '';
 }
 
-// `historico(pessoa, conversa, { limite })`: as últimas mensagens da conversa no banco do painel (conversas.historico), para o turno
-// em que o gateway não tem sessão para ela (historico-da-conversa.mjs). Sem ele, a sessão nova começa sem histórico, como antes.
+// `historico(person, conversation, { limite })`: the last messages of the conversation in the dashboard database (conversas.historico), for the turn
+// where the gateway has no session for it (historico-da-conversa.mjs). Without it, the new session starts without history, as before.
 export function criarAgente({ raiz, perguntar, env = process.env, segredos = segredosPadrao, gravarTempo = registrarTempo, estadoPassos = null, historico = null, lerMeio = meioNoGateway, intervaloDoMeio = 300 }) {
-  // consumo.mjs puxa o banco (pg): só se carrega na primeira medida, para o painel subir sem isso.
+  // consumo.mjs pulls the database (pg): only loaded at the first measure, so the dashboard starts without it.
   let estadoPadrao;
   const estadoDosPassos = async () => estadoPassos ? estadoPassos() : (estadoPadrao ??= (await import('../../ops/operacao/consumo.mjs')).estadoDoOpenClaw());
   const conferirEnv = !perguntar;
   perguntar ||= env.BRAIN_CHAT_PELO_CLI === '1' ? perguntarAoGateway(raiz) : perguntarPeloSocket(raiz, { env });
-  // Uma resposta por vez em cada conversa (é uma sessão do gateway): a pessoa pode ter várias andando juntas,
-  // e uma pessoa não espera a outra. A chave guarda o turno em andamento: a pergunta, para o painel redesenhar quem
-  // voltou à página no meio, e o AbortController, que só o botão de parar aciona (fechar a aba não para o agente).
+  // One reply at a time in each conversation (it is a gateway session): the person may have several going together,
+  // and one person does not wait for another. The key keeps the running turn: the question, for the dashboard to redraw for whoever
+  // came back to the page midway, and the AbortController, which only the stop button fires (closing the tab does not stop the agent).
   const ocupados = new Map();
-  // Conversas cujo último turno foi parado pelo botão: a próxima mensagem avisa o modelo e limpa o flag.
+  // Conversations whose last turn was stopped by the button: the next message tells the model and clears the flag.
   const paradas = new Set();
   const falhas = criarFalhas();
   const visto = criarVisto({ raiz });
-  // O custo que o gateway disse, quando é maior que 0. O provedor por assinatura (opencode-go) grava total 0: aí vale a soma das
-  // chamadas do turno na transcrição, pela conta do Consumo. Sem ela, fica o que veio.
+  // The cost the gateway said, when greater than 0. The subscription provider (opencode-go) writes total 0: then the sum of the
+  // turn's calls in the transcript counts, by the Consumption tally. Without it, what came stays.
   const custoDoTurno = async (custo, { entrada, dono, conversa, desde }) => {
     if (custo > 0) return custo;
     try { return await gastoNoGateway({ estado: await estadoDosPassos(), entrada: String(entrada ?? dono).trim().toLowerCase(), conversa, desde }) ?? custo; } catch { return custo; }
@@ -508,7 +508,7 @@ export function criarAgente({ raiz, perguntar, env = process.env, segredos = seg
   const chave =(dono, conversa) => `${dono}:${conversa.toLowerCase()}`;
   const OCUPADA = 'Esta conversa ainda está respondendo. Aguarde ou abra outra.';
 
-  // `pessoa` é quem entrou no painel (sessão). Sem ela vale o jeito antigo: o único dono, ou PAINEL_DONO.
+  // `pessoa` is who signed into the dashboard (session). Without it the old way applies: the only owner, or PAINEL_DONO.
   function estado(pessoa) {
     let donos;
     try { donos = Object.entries(lerPessoas(raiz)).filter(([, p]) => p?.dono === true).map(([id]) => id); } catch { donos = []; }
@@ -523,25 +523,25 @@ export function criarAgente({ raiz, perguntar, env = process.env, segredos = seg
     const aviso = conferirEnv && !provedoresConectados(env).length ? conecteUmModelo(env) : null;
     return { disponivel: dono !== null, dono, motivo, aviso };
   }
-  // `aviso` aqui é o do gateway: todo turno que passa por este módulo roda nele (o Claude Code tem rota própria).
-  // Sem dono ou sem modelo conectado o pedido para aqui; `andamento` e `cancelar` não barram por falta de modelo: sem modelo não há turno a parar nem lista a mostrar.
-  // `fixo` e `paraODono`: nada disso passa sozinho, e a frase é para o dono (a retomada do chat não repete e mostra o motivo).
+  // `aviso` here is the gateway's: every turn through this module runs on it (Claude Code has its own route).
+  // Without an owner or connected model the request stops here; `andamento` and `cancelar` do not bar for lack of model: without a model there is no turn to stop or list to show.
+  // `fixo` and `paraODono`: none of this passes by itself, and the sentence is for the owner (the chat resume does not repeat and shows the reason).
   function exigir(atual) {
     if (!atual.disponivel) throw Object.assign(erro(503, atual.motivo), { fixo: true, paraODono: true });
     if (atual.aviso) throw Object.assign(erro(503, atual.aviso), { fixo: true, paraODono: true });
   }
 
-  // --- Mensagens do meio do turno (o chat do painel, qualquer agente, pelo gateway) ---
-  // O dono escreve com o turno em curso: a mensagem vai na hora ao gateway (perguntarPeloSocket, rodarPeloChat), que a põe no
-  // turno na próxima fronteira entre ferramentas. A leitura dela (o equivalente ao eco do Claude Code) é a linha que o gateway
-  // grava na transcrição da sessão (meioNoGateway): aí o painel grava o passo `lida`, e a tela e a conversa gravada cortam o
-  // turno ali (partes-do-turno.mjs), como no Claude Code. Calado depois da leitura (foi à próxima ferramenta sem escrever): um
-  // lembrete (CUTUCADA), pelo mesmo caminho, uma vez por mensagem; ainda calado no fim, um turno curto (RESPONDA_O_MEIO), cuja
-  // resposta entra logo depois da final. O pensamento curto que vira resposta é do plugin (ops/agente/plugin, before_tool_call).
-  // Os itens de partesDoTurno a partir do arquivo de passos do turno (o mesmo que a tela lê): ferramenta, texto entre passos,
-  // leitura e lembrete lido. O `fim` de cada rodada no gateway não corta: a continuação (CONTINUE_O_TRABALHO) é o mesmo turno.
-  // A ferramenta que o gateway pulou para pôr a mensagem no turno (PULOU_PARA_O_MEIO) não conta: ela nem rodou, e contá-la faria
-  // uma mensagem lida parecer calada.
+  // --- Midway messages (the dashboard chat, any agent, through the gateway) ---
+  // The owner writes with the turn in progress: the message goes right away to the gateway (perguntarPeloSocket, rodarPeloChat), which puts it in the
+  // turn at the next boundary between tools. Its reading (the equivalent of the Claude Code echo) is the line the gateway
+  // writes in the session transcript (meioNoGateway): then the dashboard writes the `lida` step, and the screen and stored conversation cut the
+  // turn there (partes-do-turno.mjs), as in Claude Code. Silent after reading (went to the next tool without writing): a
+  // reminder (CUTUCADA), by the same path, once per message; still silent at the end, a short turn (RESPONDA_O_MEIO), whose
+  // reply goes in right after the final one. The short thought that becomes a reply belongs to the plugin (ops/agente/plugin, before_tool_call).
+  // The partesDoTurno items from the turn's steps file (the same the screen reads): tool, text between steps,
+  // reading and read reminder. The `fim` of each gateway round does not cut: the continuation (CONTINUE_O_TRABALHO) is the same turn.
+  // The tool the gateway skipped to put the message in the turn (PULOU_PARA_O_MEIO) does not count: it did not even run, and counting it would make
+  // a read message look unanswered.
   const itensDoTurno = (eventos, lidas) => {
     const itens = [], lista = eventos ?? [];
     const puladas = new Set(lista.filter((e) => e?.tipo === 'passo' && e.fase === 'fim' && e.saida === PULOU_PARA_O_MEIO).map((e) => e.id));
@@ -563,16 +563,16 @@ export function criarAgente({ raiz, perguntar, env = process.env, segredos = seg
     const entregar = (m) => {
       const ida = (async () => {
         let foi = false;
-        try { foi = (await t.controle.enviar(m.pedido, m.id)) === true; } catch { /* não foi */ }
+        try { foi = (await t.controle.enviar(m.pedido, m.id)) === true; } catch { /* did not go */ }
         m.entregue = foi; t.mudouMeio();
         return foi;
       })().finally(() => emVoo.delete(ida));
       emVoo.add(ida);
       return ida;
     };
-    // `noFim`: o turno já acabou. A que aparece agora sem a marca de conduzida (steerTargetRunId) chegou ao gateway depois do
-    // fim do turno e virou um turno à parte, cuja resposta o painel não recebe: ele é parado e ela volta como não lida, para ir
-    // como o próximo turno. Com o turno rodando, toda que aparece foi posta nele.
+    // `noFim`: the turn already ended. One appearing now without the steered mark (steerTargetRunId) reached the gateway after the
+    // turn ended and became a separate turn, whose reply the dashboard does not receive: it is stopped and returns as unread, to go
+    // as the next turn. With the turn running, every one that appears was put in it.
     const olhar = async ({ lembrar = true, noFim = false } = {}) => {
       const pendentes = [...t.meio.filter((m) => m.entregue && !m.lida).map((m) => m.id), ...lembretes.keys()];
       if (pendentes.length) {
@@ -583,7 +583,7 @@ export function criarAgente({ raiz, perguntar, env = process.env, segredos = seg
           if (!m || m.lida || !m.entregue) continue;
           if (noFim && !achada?.conduzida) { m.entregue = false; await t.controle?.retirar(id); continue; }
           m.lida = true;
-          // O que ele tinha acabado de dizer, inteiro, fica no bloco de antes da mensagem (a continuação calada não aparece).
+          // What they had just said, whole, stays in the block before the message (the silent continuation does not appear).
           if (typeof achada?.antes === 'string' && !soNadaAFazer(achada.antes)) m.antes = achada.antes;
           gravar({ tipo: 'lida', id, ...(m.antes && { texto: m.antes }) });
           t.mudouMeio();
@@ -596,7 +596,7 @@ export function criarAgente({ raiz, perguntar, env = process.env, segredos = seg
       const idl = randomUUID();
       for (const x of caladas) cutucadas.add(x);
       let foi = false;
-      try { foi = (await t.controle.enviar(CUTUCADA(caladas.map((x) => doMeio.get(x).texto.trim())), idl)) === true; } catch { /* sem lembrete; o turno curto do fim cobre */ }
+      try { foi = (await t.controle.enviar(CUTUCADA(caladas.map((x) => doMeio.get(x).texto.trim())), idl)) === true; } catch { /* without reminder; the short turn at the end covers */ }
       if (foi) lembretes.set(idl, caladas);
     };
     const rodada = () => {
@@ -609,9 +609,9 @@ export function criarAgente({ raiz, perguntar, env = process.env, segredos = seg
     const fecharUmaVez = async () => {
       parado = true; clearInterval(relogio);
       await ocupado;
-      // A que saiu na hora em que o turno acabava: sem esperar a entrega, ela rodaria sozinha no gateway, na frente da próxima.
+      // The one that went out as the turn was ending: without waiting for delivery, it would run alone on the gateway, ahead of the next.
       if (emVoo.size) await Promise.race([Promise.allSettled([...emVoo]), new Promise((ok) => setTimeout(ok, ESPERA_DA_ENTREGA_MS).unref?.())]);
-      try { await olhar({ lembrar: false, noFim: true }); } catch { /* fica como estava */ }
+      try { await olhar({ lembrar: false, noFim: true }); } catch { /* stays as it was */ }
       const soltas = t.meio.filter((m) => m.entregue && !m.lida);
       if (soltas.length && t.controle) {
         for (const m of soltas) await t.controle.retirar(m.id);
@@ -626,13 +626,13 @@ export function criarAgente({ raiz, perguntar, env = process.env, segredos = seg
         t.controle = controle;
         for (const m of t.espera.splice(0)) entregar(m);
       },
-      // O turno acabou: a última olhada, e a que o gateway não chegou a pôr no turno sai da fila dele (senão rodaria sozinha
-      // depois) e volta ao painel como não lida, para ir como o próximo turno.
+      // The turn ended: the last look, and the one the gateway did not get to put in the turn leaves its queue (otherwise it would run alone
+      // later) and returns to the dashboard as unread, to go as the next turn.
       fechar() { return (fechando ??= fecharUmaVez()); },
-      // Mais uma rodada no gateway (a continuação): volta a ouvir, com o controle da rodada nova quando ela começar.
+      // One more round on the gateway (the continuation): listens again, with the new round's control when it starts.
       reabrir() { if (!parado) return; t.controle = null; t.ouvindo = true; ligar(); },
       itens,
-      // Havia texto saindo depois da última leitura (só o parcial: ainda não virou passo).
+      // There was text coming out after the last reading (only the partial: not yet a step).
       escrevendo: () => {
         const eventos = Number.isInteger(pos) ? lerPassos(estado, conversa, pos).eventos : [];
         return eventos.slice(eventos.findLastIndex((e) => e?.tipo === 'lida') + 1).some((e) => (e?.tipo === 'parcial' || e?.tipo === 'texto') && String(e.texto ?? '').trim());
@@ -641,15 +641,15 @@ export function criarAgente({ raiz, perguntar, env = process.env, segredos = seg
     };
   }
 
-  // `sinal` vem do servidor: aborta quando o navegador desiste do pedido.
-  // `escolha` ({ modelo, esforco }) já vem conferida pelo servidor (teto do Claude, chave do provedor).
-  // `nota` e `unidade`: a retomada depois de o painel reiniciar (retomar-chat.mjs). A nota vai antes do pedido, e o andamento
-  // segue mostrando só o que o dono escreveu; a unidade é o scope do CLI (perguntarAoGateway).
-  // `ouvirNoMeio` (o chat do painel): o dono pode escrever com o turno em curso (mensagemNoMeio). A volta leva `noMeio` (as que ele
-  // leu), `naoLidas` (as que não leu: o painel as manda como o próximo turno), `partes` (a troca na ordem do tempo, quando alguma
-  // leitura cortou o turno) e `respostaAoMeio`, como no Claude Code (troca-do-turno.mjs). `meioAntes`: as do meio de antes de o
-  // painel reiniciar, lidas pela nota; `aoMeio(lista)`: a cada mudança, para o painel guardar o turno em disco.
-  // `gastoDesde`: o começo do turno que o reinício cortou, para o gasto de antes dele também contar.
+  // `sinal` comes from the server: aborts when the browser gives up on the request.
+  // `escolha` ({ modelo, esforco }) already comes checked by the server (Claude cap, provider key).
+  // `nota` and `unidade`: the resume after the dashboard restarts (retomar-chat.mjs). The note goes before the request, and the progress
+  // keeps showing only what the owner wrote; the unit is the CLI scope (perguntarAoGateway).
+  // `ouvirNoMeio` (the dashboard chat): the owner can write with the turn in progress (mensagemNoMeio). The return carries `noMeio` (those it
+  // read), `naoLidas` (those it did not: the dashboard sends them as the next turn), `partes` (the exchange in time order, when some
+  // reading cut the turn) and `respostaAoMeio`, as in Claude Code (troca-do-turno.mjs). `meioAntes`: the midway ones from before the
+  // dashboard restarted, read by the note; `aoMeio(list)`: on each change, for the dashboard to keep the turn on disk.
+  // `gastoDesde`: the start of the turn the restart cut, so the spend from before counts too.
   async function enviar({ texto, conversa, skill, chamada, criar, anexos, projeto, navegador, escolha, sinal, pessoa, resumo, tela, entrada, agente = null, nota: notaDeFora = null, unidade = null, ouvirNoMeio = false, meioAntes = [], aoMeio = null, gastoDesde = null } = {}) {
     const atual = estado(pessoa);
     exigir(atual);
@@ -658,7 +658,7 @@ export function criarAgente({ raiz, perguntar, env = process.env, segredos = seg
       if (!Array.isArray(anexos) || anexos.length > MAX_ANEXOS || anexos.some(n => typeof n !== 'string' || !NOME_GERADO.test(n) || !localizarArquivo(raiz, atual.dono, n))) throw erro(400, 'Anexos inválidos.');
       nomes = [...new Set(anexos)];
     }
-    if (typeof texto !== 'string' || (!texto.trim() && !nomes.length) || semFormatoDoPainel(texto).length > LIMITE_TEXTO) throw erro(400, 'Texto inválido.'); // o limite é do que o dono escreveu, não da instrução do painel
+    if (typeof texto !== 'string' || (!texto.trim() && !nomes.length) || semFormatoDoPainel(texto).length > LIMITE_TEXTO) throw erro(400, 'Texto inválido.'); // the limit is for what the owner wrote, not the dashboard instruction
     if (texto.trim()) try { validarTexto(texto); } catch (e) { throw erro(400, e.message); }
     if (typeof conversa !== 'string' || !UUID.test(conversa)) throw erro(400, 'Conversa inválida.');
     if (navegador !== undefined && navegador !== null && !Object.hasOwn(NOTA_NAVEGADOR, navegador)) throw erro(400, 'Navegador inválido.');
@@ -683,23 +683,23 @@ export function criarAgente({ raiz, perguntar, env = process.env, segredos = seg
     levarFotosAoAgente(raiz, atual.dono, entrada, nomes);
     const parar = new AbortController();
     if (sinal) sinal.addEventListener('abort', () => parar.abort(), { once: true });
-    // Modelo, esforço e projeto vão junto para o andamento: a página recarregada no meio do turno reabre como estava.
+    // Model, effort and project go along into the progress: a page reloaded mid-turn reopens as it was.
     const t = { dono: atual.dono, conversa: conversa.toLowerCase(), texto: semFormatoDoPainel(texto), skill: typeof skill === 'string' ? skill : null, anexos: nomes, desde: Date.now(), parar, pedidoParar: false, agente: typeof agente === 'string' && agente !== 'revy' ? agente : null, entrada,
       modelo: typeof escolha?.modelo === 'string' ? escolha.modelo : null, esforco: typeof escolha?.esforco === 'string' ? escolha.esforco : null, projeto: typeof projeto === 'string' ? projeto : null,
-      // As do meio: `ouvindo` até o turno no gateway acabar; `controle`, o do turno rodando (null antes de ele começar: as que
-      // chegam ficam em `espera`); `meio`, todas, na ordem, com `entregue` (está no gateway) e `lida` (está no turno).
+      // The midway ones: `ouvindo` until the gateway turn ends; `controle`, the running turn's (null before it starts: those that
+      // arrive stay in `espera`); `meio`, all, in order, with `entregue` (is on the gateway) and `lida` (is in the turn).
       ouvindo: ouvirNoMeio === true && perguntar.ouveNoMeio === true, controle: null, espera: [], meio: [] };
     for (const m of Array.isArray(meioAntes) ? meioAntes : []) {
       if (typeof m?.id === 'string' && typeof m.texto === 'string') t.meio.push({ id: m.id, texto: m.texto, anexos: Array.isArray(m.anexos) ? m.anexos.filter((a) => typeof a === 'string') : [], quando: Number.isFinite(m.quando) ? m.quando : Date.now(), entregue: true, lida: true, antes: true });
     }
     t.mudouMeio = typeof aoMeio === 'function'
-      ? () => { try { aoMeio(t.meio.map(({ id: idm, texto: tx, anexos: a, quando, lida }) => ({ id: idm, texto: tx, anexos: a, quando, lida }))); } catch { /* guardar em disco nunca derruba o turno */ } }
+      ? () => { try { aoMeio(t.meio.map(({ id: idm, texto: tx, anexos: a, quando, lida }) => ({ id: idm, texto: tx, anexos: a, quando, lida }))); } catch { /* saving to disk never brings down the turn */ } }
       : () => {};
     ocupados.set(trava, t);
     falhas.limpar(atual.dono, conversa);
     sinal = parar.signal;
     let vigia = null, itensFixos = null;
-    // A troca na ordem do tempo, como claude-code.mjs comMeio: as do meio lidas, as não lidas e as partes.
+    // The exchange in time order, like claude-code.mjs comMeio: the read midway ones, the unread ones and the parts.
     const semVisto = (r) => {
       if (!t.ouvindo && !t.meio.length && !vigia) return r;
       const doMeio = (lida) => t.meio.filter((m) => m.lida === lida).map(({ id: idm, texto: tx, anexos: a, quando }) => ({ id: idm, texto: tx, ...(a.length && { anexos: a }), quando }));
@@ -716,9 +716,9 @@ export function criarAgente({ raiz, perguntar, env = process.env, segredos = seg
     };
     let posPassos = null, custoTotal = null;
     const gasto = () => custoDoTurno(custoTotal, { entrada, dono: atual.dono, conversa: t.conversa, desde: gastoDesde ?? t.desde });
-    // O modelo chegou a trabalhar neste turno? Então leu a nota do outro motor, mesmo que o turno falhe ou pare depois.
+    // Did the model get to work on this turn? Then it read the other engine's note, even if the turn fails or stops later.
     const trabalhou = async () => { try { return posPassos !== null && lerPassos(await estadoDosPassos(), t.conversa, posPassos).eventos.some(ehTrabalho); } catch { return false; } };
-    // O que sai do turno passa a faltar ao Claude Code (visto-por-motor.mjs).
+    // What leaves the turn becomes missing for Claude Code (visto-por-motor.mjs).
     const comMeio = async (r) => {
       const saida = semVisto(r);
       visto.respondeu('gateway', t.conversa, trocaDe(t.texto, saida), segredos(), { emDia: !saida.parado || await trabalhou() });
@@ -726,37 +726,37 @@ export function criarAgente({ raiz, perguntar, env = process.env, segredos = seg
     };
     try {
       const saiu = Date.now();
-      try { posPassos = lerPassos(await estadoDosPassos(), t.conversa, -1).pos; } catch { /* sem medida de tempo */ }
+      try { posPassos = lerPassos(await estadoDosPassos(), t.conversa, -1).pos; } catch { /* without time measure */ }
       const agenteId = String(entrada ?? atual.dono).trim().toLowerCase();
       if (t.ouvindo) {
         try { vigia = vigiarMeio({ t, estado: await estadoDosPassos(), conversa: conversa.toLowerCase(), agenteId, desde: saiu, pos: posPassos }); } catch { t.ouvindo = false; }
       }
-      // O gateway sem sessão para a conversa: as últimas mensagens dela, do banco, vão antes do pedido (perguntarPeloSocket).
+      // The gateway without a session for the conversation: its last messages, from the database, go before the request (perguntarPeloSocket).
       let retomou = false;
       const semSessao = historico ? async () => {
         const h = await lerNotaDoHistorico(historico, { pessoa: atual.dono, conversa: conversa.toLowerCase(), atual: semFormatoDoPainel(texto), segredos: segredos() });
         retomou = Boolean(h);
         return h?.nota ?? null;
       } : null;
-      // Uma rodada no gateway, ouvindo o dono no meio (o turno e cada continuação).
+      // One round on the gateway, hearing the owner midway (the turn and each continuation).
       const rodada = async (msg, extra = {}) => {
         try { return await perguntar(atual.dono, msg, conversa, sinal, escolha, entrada, { ...extra, ...(vigia && { meio: { abrir: (c) => vigia.abrir(c), fechar: () => vigia.fechar() } }) }); }
         finally { t.ouvindo = false; await vigia?.fechar(); }
       };
       const comoResposta = (b) => (typeof b === 'string' ? { texto: b, custo: null, modelo: null } : b);
       const bruta = await rodada(pedido, { unidade: typeof unidade === 'string' ? unidade : null, ...(semSessao && { semSessao }), doOutro: visto.nota('gateway', t.conversa, segredos()) });
-      // Só números: nenhuma falha daqui muda a resposta (ops/operacao/tempos.mjs).
-      try { if (posPassos !== null) gravarTempo(raiz, tempoDoTurno({ saiu, voltou: Date.now(), eventos: lerPassos(await estadoDosPassos(), t.conversa, posPassos).eventos })); } catch { /* idem */ }
-      // O falso dos testes devolve só o texto.
+      // Numbers only: no failure here changes the reply (ops/operacao/tempos.mjs).
+      try { if (posPassos !== null) gravarTempo(raiz, tempoDoTurno({ saiu, voltou: Date.now(), eventos: lerPassos(await estadoDosPassos(), t.conversa, posPassos).eventos })); } catch { /* same */ }
+      // The tests' fake returns only the text.
       let resposta = comoResposta(bruta);
       if (typeof resposta?.texto !== 'string' || !resposta.texto.trim()) throw new Error('resposta vazia');
-      // O pedido ao modelo falhou e o OpenClaw pôs o aviso dele no lugar da fala: é erro, não resposta.
+      // The model request failed and OpenClaw put its notice in place of the speech: it is an error, not a reply.
       if (ehFalhaDoGateway(resposta.texto)) throw new Error(resposta.texto.trim().split('\n')[0]);
-      // Ele respondeu à mensagem do meio e a rodada acabou ali (nenhuma ferramenta depois da leitura): uma saída só de texto fecha
-      // o turno do OpenClaw, e o trabalho pedido parava no meio (produção, 21 dez 2026). Mais uma rodada na mesma sessão, ouvindo,
-      // para seguir o trabalho (CONTINUE_O_TRABALHO, meio-do-turno.mjs). A resposta à mensagem fica nos passos como texto entre
-      // passos (à vista logo depois dela) e o `mais` diz à tela que a rodada nova é o mesmo bloco. Só NADA_A_FAZER, ou falha:
-      // vale a resposta de antes. O custo é a soma das rodadas.
+      // It answered the midway message and the round ended there (no tool after the reading): a text-only output closes
+      // the OpenClaw turn, and the requested work stopped halfway (production, 21 Dec 2026). One more round in the same session, listening,
+      // to continue the work (CONTINUE_O_TRABALHO, meio-do-turno.mjs). The reply to the message stays in the steps as text between
+      // steps (visible right after it) and `mais` tells the screen the new round is the same block. Only NADA_A_FAZER, or failure:
+      // the previous reply counts. The cost is the sum of the rounds.
       const continuadas = new Set();
       custoTotal = resposta.custo;
       for (let k = 0; vigia && k < MAX_CONTINUACOES && !sinal.aborted; k++) {
@@ -777,8 +777,8 @@ export function criarAgente({ raiz, perguntar, env = process.env, segredos = seg
       }
       if (vigia) itensFixos = vigia.itens();
       const mensagem = `${retomou ? `${AVISO_RETOMOU}\n\n` : ''}${mascarar(resposta.texto, segredos())}`;
-      // Ele leu uma do meio e não disse nada a ela até o fim: mais um turno, curto, só para isso. Falhar aqui não derruba a resposta.
-      // O `mais` nos passos diz à tela que o `inicio` desse turno continua o mesmo bloco (site/publico/passos.mjs).
+      // It read a midway one and said nothing to it until the end: one more turn, short, just for that. Failing here does not bring down the reply.
+      // The `mais` in the steps tells the screen that this turn's `inicio` continues the same block (site/publico/passos.mjs).
       let respostaAoMeio = null;
       const caladas = vigia?.caladas() ?? [];
       if (caladas.length && !sinal.aborted) {
@@ -793,7 +793,7 @@ export function criarAgente({ raiz, perguntar, env = process.env, segredos = seg
       return await comMeio({ mensagem, custo: await gasto(), modelo: resposta.modelo ?? escolha?.modelo ?? null, uso: resposta.uso ?? null, ...(respostaAoMeio && { respostaAoMeio }) });
     } catch (e) {
       if (sinal?.aborted) {
-        // Só o botão (cancelar) vira resposta parada; a conexão que caiu segue como 499.
+        // Only the button (cancel) becomes a stopped reply; a dropped connection goes on as 499.
         if (ocupados.get(trava)?.pedidoParar) {
           paradas.add(trava);
           return await comMeio({ mensagem: '_Parado a pedido._', parado: true, custo: await gasto(), modelo: escolha?.modelo ?? null });
@@ -804,20 +804,20 @@ export function criarAgente({ raiz, perguntar, env = process.env, segredos = seg
       if (await trabalhou()) visto.leu('gateway', t.conversa);
       console.error(`Painel: o agente falhou: ${e?.message ?? e}`);
       registrarErro(raiz, { pessoa: atual.dono, origem: 'agente', tipo: 'painel', frase: 'gateway não respondeu ao painel' });
-      // Depois de um reinício o gateway leva uns 3 min para aceitar conversa: não é defeito, é espera. O 4xx definitivo do
-      // provedor (o modelo saiu do ar) diz o nome do modelo escolhido e manda trocar.
+      // After a restart the gateway takes about 3 min to accept conversation: not a defect, a wait. The provider's definitive 4xx
+      // (the model went down) says the chosen model's name and tells to switch.
       const definitiva = fraseDaFalhaDefinitiva(e?.message, escolha?.modelo, env);
       const falha = SUBINDO.test(e?.message ?? '') ? erro(503, 'O agente está iniciando. Tente de novo em um minuto.') : erro(502, definitiva ?? 'O agente não conseguiu responder. Tente novamente.');
       falhas.anotar(atual.dono, conversa, falha.message);
-      // Se o gateway nem abriu a resposta, a linha da tela Monitor é daqui; ninguém espera por ela.
+      // If the gateway did not even open the reply, the Monitor screen row is from here; nobody waits for it.
       estadoDosPassos().then((estado) => registrarSemGateway({ raiz, estado, pessoa: atual.dono, agente: agente || 'revy', sessao: t.conversa, desde: t.desde, pos: posPassos, pedido, modelo: t.modelo, erro: e?.message, frase: falha.message, espera: 3000 })).catch(() => {});
-      // O que o turno gastou antes de falhar também conta (a rota registra).
+      // What the turn spent before failing also counts (the route records it).
       throw Object.assign(falha, { custo: await gasto() });
     } finally { ocupados.delete(trava); }
   }
 
-  // Resumo da conversa, pedido na sessão dela (o cache barateia a releitura). Divide a trava com o
-  // envio da mesma conversa: é a mesma sessão. O texto volta para o painel abrir a conversa nova; nada é gravado aqui.
+  // Conversation summary, requested in its session (the cache makes rereading cheaper). Shares the lock with
+  // sending in the same conversation: it is the same session. The text returns for the dashboard to open the new conversation; nothing is written here.
   async function resumir({ conversa, escolha, sinal, pessoa, entrada } = {}) {
     const atual = estado(pessoa);
     exigir(atual);
@@ -842,10 +842,10 @@ export function criarAgente({ raiz, perguntar, env = process.env, segredos = seg
     return { resumo, custo, modelo: resposta.modelo ?? escolha?.modelo ?? null, uso: resposta.uso ?? null };
   }
 
-  // Sessão nova a cada pedido e descartada: não entra em conversa do painel nem no histórico.
-  // Trava própria, separada da conversa (e uma por tipo de texto): dá para melhorar enquanto o agente responde no chat.
+  // A new session on each request and discarded: does not go into a dashboard conversation or the history.
+  // Own lock, separate from the conversation (and one per text type): you can improve while the agent answers in the chat.
   const melhorando = new Set();
-  // `ler` recebe o texto do modelo e devolve o resultado; o que ele lançar vira o mesmo 502 da falha do modelo.
+  // `ler` receives the model's text and returns the result; what it throws becomes the same 502 as a model failure.
   async function reescrever({ trava, dono, pedido, escolha, sinal, ler, oQue, falha }) {
     if (melhorando.has(trava)) throw erro(503, 'Já há uma melhoria em andamento. Aguarde.');
     melhorando.add(trava);
@@ -878,7 +878,7 @@ export function criarAgente({ raiz, perguntar, env = process.env, segredos = seg
       oQue: 'das instruções', falha: 'O modelo não conseguiu melhorar o texto. Tente de novo.' });
   }
 
-  // "Melhorar com IA" do agente: devolve a sugestão; quem grava é o Salvar da tela, se a pessoa aceitar.
+  // The agent's "Improve with AI": returns the suggestion; the one who writes is the screen's Save, if the person accepts.
   async function melhorarAgente({ escolha, sinal, pessoa, ...corpo } = {}) {
     const atual = estado(pessoa);
     exigir(atual);
@@ -887,7 +887,7 @@ export function criarAgente({ raiz, perguntar, env = process.env, segredos = seg
       ler: (bruto) => lerMelhoriaDoAgente(bruto, dados.faz), oQue: 'do agente', falha: 'O modelo não conseguiu melhorar o texto. Tente de novo.' });
   }
 
-  // Turnos em andamento desta pessoa, para o painel mostrar a pergunta e a bolha de quem voltou à página.
+  // This person's running turns, for the dashboard to show the question and bubble of whoever came back to the page.
   function andamento(pessoa) {
     const atual = estado(pessoa);
     if (!atual.disponivel) return [];
@@ -896,8 +896,8 @@ export function criarAgente({ raiz, perguntar, env = process.env, segredos = seg
         ...(ouvindo && { ouve: true }), ...(Array.isArray(meio) && meio.length && { meio: meio.map(({ id: idm, texto: tx, anexos: a, quando, lida }) => ({ id: idm, texto: tx, anexos: a, quando, lida })) }) }));
   }
 
-  // Mensagem com o turno em curso (o chat do painel): vai ao gateway, que a põe no turno na próxima fronteira entre ferramentas
-  // (vigiarMeio). Sem turno que ouça (acabando, parado, CLI), `entregue: false` e a tela a manda como o próximo turno.
+  // A message with the turn in progress (the dashboard chat): goes to the gateway, which puts it in the turn at the next boundary between tools
+  // (vigiarMeio). Without a listening turn (ending, stopped, CLI), `entregue: false` and the screen sends it as the next turn.
   async function mensagemNoMeio({ conversa, pessoa, texto, anexos } = {}) {
     const atual = estado(pessoa);
     exigir(atual);
@@ -916,13 +916,13 @@ export function criarAgente({ raiz, perguntar, env = process.env, segredos = seg
     const m = { id: randomUUID(), texto: semFormatoDoPainel(texto), anexos: nomes, quando: Date.now(), entregue: false, lida: false, pedido };
     t.meio.push(m);
     if (!t.controle) { t.espera.push(m); t.mudouMeio(); return { entregue: true, id: m.id }; }
-    // Por `entregar`: o Parar que chega com ela a caminho espera e a tira da fila do gateway. O que vale aqui é se ela foi.
+    // Through `entregar`: a Stop arriving with it on the way waits and takes it out of the gateway queue. What counts here is whether it went.
     if (!await t.entregar(m)) { t.meio.splice(t.meio.indexOf(m), 1); return { entregue: false }; }
     t.mudouMeio();
     return { entregue: true, id: m.id };
   }
 
-  // O botão de parar. Sem turno em andamento não há o que fazer: devolve false.
+  // The stop button. Without a running turn there is nothing to do: returns false.
   function cancelar({ conversa, pessoa } = {}) {
     const atual = estado(pessoa);
     if (!atual.disponivel) throw erro(503, atual.motivo);
@@ -934,8 +934,8 @@ export function criarAgente({ raiz, perguntar, env = process.env, segredos = seg
     return true;
   }
 
-  // Falhas recentes desta pessoa, para a página que perdeu o pedido mostrar o motivo (site/servidor/falhas.mjs).
+  // This person's recent failures, for the page that lost the request to show the reason (site/servidor/falhas.mjs).
   const falhasDe = (pessoa) => { const atual = estado(pessoa); return atual.disponivel ? falhas.de(atual.dono) : []; };
-  // `confereModelo`: o painel calcula o aviso do topo (avisoDeModelo) só quando este agente confere as chaves do .env.
+  // `confereModelo`: the dashboard computes the top notice (avisoDeModelo) only when this agent checks the .env keys.
   return { estado, enviar, mensagemNoMeio, resumir, melhorar, melhorarAgente, andamento, falhas: falhasDe, cancelar, confereModelo: conferirEnv };
 }

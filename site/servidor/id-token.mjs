@@ -1,10 +1,10 @@
-// Confere o id_token do Google: a assinatura dele, com as chaves públicas do próprio Google, e para quem, por quem e quando foi feito.
-// Ele chega pelo navegador, passando pelo nosso endereço (entrar/): nada do que diz vale antes da assinatura.
+// Checks Google's id_token: its signature, with Google's own public keys, and for whom, by whom and when it was made.
+// It arrives through the browser, going through our address (entrar/): nothing it says counts before the signature.
 import { createPublicKey, timingSafeEqual, verify } from 'node:crypto';
 
 export const CERTS = 'https://www.googleapis.com/oauth2/v3/certs';
 const EMISSORES = ['https://accounts.google.com', 'accounts.google.com'];
-const MINUTO = 60_000, FOLGA_S = 60; // relógios um pouco diferentes
+const MINUTO = 60_000, FOLGA_S = 60; // slightly different clocks
 export const IDADE_S = 10 * 60;
 const MAX_TOKEN = 8192;
 
@@ -12,8 +12,8 @@ export const igual = (a, b) => { const x = Buffer.from(String(a ?? '')), y = Buf
 const recusa = (motivo, mais) => Object.assign(new Error(motivo), { motivo, ...mais });
 const lerParte = (parte) => { const d = JSON.parse(Buffer.from(parte, 'base64url').toString('utf8')); if (!d || typeof d !== 'object' || Array.isArray(d)) throw new Error('não é objeto'); return d; };
 
-// As chaves do Google, guardadas pelo tempo que ele diz, entre 5 minutos e um dia. Uma chave desconhecida lê de novo uma vez: ele troca
-// de chave de tempos em tempos. Token inventado não faz o painel perguntar sem parar: a releitura espera um minuto da anterior.
+// Google's keys, kept for the time it says, between 5 minutes and one day. An unknown key reads again once: it switches
+// keys from time to time. An invented token does not make the dashboard ask nonstop: the reread waits one minute from the previous.
 function criarChaves({ agora, buscar }) {
   let chaves = new Map(), lidas = -Infinity, vence = -Infinity, lendo = null;
   async function ler() {
@@ -29,7 +29,7 @@ function criarChaves({ agora, buscar }) {
       try {
         const chave = createPublicKey({ key: { kty: 'RSA', n: k.n, e: k.e }, format: 'jwk' });
         if (chave.asymmetricKeyDetails.modulusLength >= 2048) novas.set(k.kid, chave);
-      } catch { /* chave torta não entra */ }
+      } catch { /* a crooked key does not go in */ }
     }
     const idade = Number(/(?:^|[\s,])max-age=(\d{1,9})/i.exec(r.headers.get('cache-control') ?? '')?.[1] ?? 0) * 1000;
     chaves = novas; lidas = agora(); vence = lidas + Math.min(Math.max(idade, 5 * MINUTO), 24 * 60 * MINUTO);
@@ -42,7 +42,7 @@ function criarChaves({ agora, buscar }) {
   };
 }
 
-// `conferir(token, { cliente, nonce })` devolve { sub, email } ou lança com `motivo` (para o registro, nunca para a tela).
+// `conferir(token, { cliente, nonce })` returns { sub, email } or throws with `motivo` (for the record, never for the screen).
 export function criarConferente({ agora = () => Date.now(), buscar = fetch } = {}) {
   const chaveDe = criarChaves({ agora, buscar });
   return async function conferir(token, { cliente, nonce }) {
@@ -58,7 +58,7 @@ export function criarConferente({ agora = () => Date.now(), buscar = fetch } = {
     if (!EMISSORES.includes(c.iss)) throw recusa('id_token de outro emissor');
     if (typeof c.aud !== 'string' || c.aud !== cliente) throw recusa('id_token de outro cliente');
     if (typeof c.nonce !== 'string' || !igual(c.nonce, nonce)) throw recusa('id_token de outra entrada');
-    // O nonce é desta entrada, que não tem dez minutos: hora fora daqui é o relógio desta máquina que está errado.
+    // The nonce belongs to this sign-in, which is not ten minutes old: a time outside that means this machine's clock is wrong.
     const s = agora() / 1000;
     if (!Number.isFinite(c.exp) || !Number.isFinite(c.iat) || c.exp + FOLGA_S <= s || c.iat < s - IDADE_S || c.iat > s + FOLGA_S) throw recusa('id_token fora da hora', { relogio: true });
     if (c.email_verified !== true || typeof c.email !== 'string') throw recusa('email não confirmado');

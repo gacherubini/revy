@@ -1,6 +1,6 @@
-// Gravador de quadros para os testes de layout da conversa: anota, a cada quadro pintado, o que está à vista em #conversa e a
-// distância do fim. `analisarQuadros` acha o que sumiu e voltou (pisca), o que apareceu duas vezes, a conversa que saiu do fim
-// sozinha e texto cru (JSON, markdown, id). Entra na página por `page.addInitScript(GRAVADOR)`.
+// Frame recorder for the conversation layout tests: notes, on each painted frame, what is visible in #conversa and the
+// distance from the end. `analisarQuadros` finds what vanished and returned (blink), what appeared twice, the conversation that left the end
+// by itself and raw text (JSON, markdown, id). Goes into the page by `page.addInitScript(GRAVADOR)`.
 export const GRAVADOR = () => {
   window.__quadros = [];
   let ultimo = '';
@@ -8,7 +8,7 @@ export const GRAVADOR = () => {
     const c = document.getElementById('conversa');
     if (c) {
       const vis = [...c.querySelectorAll(':scope > *, .cv-cartao.bt, .bt-servidor li, #esteira-ponta > * > *')].filter((e) => e.getClientRects().length && !e.closest('[hidden]'));
-      // O bloco ao vivo muda de frase e de tempo a cada leitura: entra só pela presença (sumir e voltar ainda conta).
+      // The live block changes sentence and time on each read: goes in only by presence (vanishing and returning still counts).
       const chaves = vis.map((e) => `${e.className.split(' ')[0]}:${e.closest('.digitando') ? 'vivo' : (e.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 40)}`).filter((k) => k !== 'cv-msg:');
       const fim = Math.round(c.scrollHeight - c.scrollTop - c.clientHeight);
       const q = JSON.stringify([chaves, fim > 4]);
@@ -16,9 +16,9 @@ export const GRAVADOR = () => {
       window.__quadros.at(-1).n++; // quantos quadros seguidos ficaram assim
     }
   };
-  // Mede o que vai ser pintado: um ResizeObserver novo a cada quadro é avisado depois do layout e dos ResizeObserver da página (o
-  // que prende a conversa no fim é um deles), logo antes da pintura. Um timer caía entre o conteúdo novo e a pintura e, com a
-  // máquina lenta, dizia que a conversa saiu do fim sem ninguém ter visto isso (22 dez 2026).
+  // Measures what will be painted: a new ResizeObserver each frame is notified after layout and the page's ResizeObservers (the
+  // one that pins the conversation at the end is one), right before painting. A timer fell between the new content and the painting and, with a
+  // slow machine, said the conversation left the end without anyone having seen it (22 Dec 2026).
   const quadro = () => {
     requestAnimationFrame(quadro);
     const o = new ResizeObserver(() => { o.disconnect(); marca(); });
@@ -26,17 +26,17 @@ export const GRAVADOR = () => {
   };
   requestAnimationFrame(quadro);
 };
-// O que sumiu e voltou (pisca), o que apareceu duas vezes ao mesmo tempo e os quadros fora do fim.
+// What vanished and returned (blink), what appeared twice at the same time and the frames off the end.
 export function analisarQuadros(quadros) {
   const piscas = [], duplas = new Set(), foraDoFim = [];
-  const visto = new Map(); // chave -> [última vez à vista, sumiu em]
+  const visto = new Map(); // key -> [last time visible, vanished at]
   for (const [i, q] of quadros.entries()) {
     const agora = new Set(q.chaves);
     for (const k of q.chaves.filter((k, j) => q.chaves.indexOf(k) !== j)) if (!/^cv-passo|^li:|^bt-/.test(k)) duplas.add(k);
     for (const [k, v] of visto) if (!agora.has(k) && v.sumiu == null) v.sumiu = q.t;
     for (const k of agora) { const v = visto.get(k); if (v?.sumiu != null && q.t - v.sumiu < 4000) piscas.push(`${k} (sumiu ${q.t - v.sumiu} ms)`); visto.set(k, { sumiu: null }); }
-    // Fora do fim por mais de um quadro (o ResizeObserver prende o fim antes da pintura; o gravador às vezes mede antes dela).
-    // Conta quadros, não milissegundos: com a máquina ocupada, o quadro seguinte demora mais de 300 ms e nada fora do fim foi pintado.
+    // Off the end for more than one frame (ResizeObserver pins the end before painting; the recorder sometimes measures before it).
+    // Counts frames, not milliseconds: with the machine busy, the next frame takes more than 300 ms and nothing off the end was painted.
     const seguinte = quadros[i + 1];
     if (q.fim > 40 && i > 0 && quadros[i - 1].fim <= 4 && (q.n > 1 || seguinte?.fim > 40)) foraDoFim.push(`${q.t}: ${q.fim}px`);
   }
