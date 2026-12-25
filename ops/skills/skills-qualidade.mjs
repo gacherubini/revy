@@ -1,16 +1,16 @@
 #!/usr/bin/env node
-// Qualidade das skills do agente.
+// Quality of the agent's skills.
 //
-// Uso:
+// Usage:
 //   node ops/skills/skills-qualidade.mjs --estatico
 //   node ops/skills/skills-qualidade.mjs --estatico --skill fonte
 //   node ops/skills/skills-qualidade.mjs --estatico --json
-//   node ops/skills/skills-qualidade.mjs --skill fonte         (versão do disco; precisa do gateway)
-//   node ops/skills/skills-qualidade.mjs --todas               (versão do disco; precisa do gateway)
-//   --comportamental continua aceito como sinônimo de --todas.
+//   node ops/skills/skills-qualidade.mjs --skill fonte         (disk version; needs the gateway)
+//   node ops/skills/skills-qualidade.mjs --todas               (disk version; needs the gateway)
+//   --comportamental is still accepted as a synonym of --todas.
 //
-// O comportamental roda no máximo 3 casos por skill, contra um perfil temporário
-// só de leitura. Sem BRAIN_SKILLS_GATEWAY=1, ele pula sem custo.
+// The behavioral one runs at most 3 cases per skill, against a temporary
+// read-only profile. Without BRAIN_SKILLS_GATEWAY=1, it skips at no cost.
 import { spawn, spawnSync } from "node:child_process";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
@@ -43,7 +43,7 @@ export const ARQUIVOS_DO_RUNNER = [
   "ops/empresa/brain.mjs", "ops/empresa/brain-mcp.mjs", "ops/agente/passos.mjs", "ops/agente/contexto.mjs", "ops/agente/plugin/index.js",
 ];
 
-// O caminho tem de ficar dentro da cópia: um fixture não escapa do staging.
+// The path has to stay inside the copy: a fixture does not escape staging.
 function caminhoDentro(raiz, rel) {
   const abs = resolve(raiz, rel);
   const dentro = relative(raiz, abs);
@@ -53,7 +53,7 @@ function caminhoDentro(raiz, rel) {
 
 const paraPosix = (caminho) => caminho.split(sep).join("/");
 
-// Symlink em Skills/ é skill externa do Claude Code (kit de skills do dono), não skill do agente.
+// A symlink in Skills/ is an external Claude Code skill (the owner's skill kit), not an agent skill.
 function skillsDaPasta(raiz) {
   const pasta = join(raiz, "Skills");
   return existsSync(pasta) ? readdirSync(pasta).filter((n) => !lstatSync(join(pasta, n)).isSymbolicLink() && existsSync(join(pasta, n, "SKILL.md"))).sort() : [];
@@ -70,8 +70,8 @@ function casosDaSkill(pasta) {
   }
 }
 
-// Roda o lint e separa só o que é qualidade de skill. O resto do lint (índice,
-// memória, entrada) não é assunto deste runner.
+// Runs the lint and keeps only what is skill quality. The rest of the lint (index,
+// memory, entry) is not this runner's concern.
 export function avaliarEstatico(raiz = RAIZ, skill = null) {
   const pastaSkills = join(raiz, "Skills");
   const nomes = skillsDaPasta(raiz);
@@ -108,10 +108,10 @@ function regex(texto) {
 
 const escaparRegex = (texto) => String(texto).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-// brain_ana__ler conta como brain__ler.
-// Cada caso sobe um gateway e um agente (~1,25 GB). Em 03/12 isso, somado a conversas de teste, levou a VPS de 8 GB
-// sem swap ao OOM, e o kernel matou o gateway de produção. Na VPS o eval se roda de novo num escopo do systemd do
-// usuário: passou de MemoryMax, morre o eval; e com oom_score_adj 1000 ele é a primeira vítima se a máquina toda apertar.
+// brain_ana__ler counts as brain__ler.
+// Each case starts a gateway and an agent (~1.25 GB). On 03/12 that, added to test conversations, took the 8 GB VPS
+// without swap to OOM, and the kernel killed the production gateway. On the VPS the eval runs again in a user systemd
+// scope: past MemoryMax, the eval dies; and with oom_score_adj 1000 it is the first victim if the whole machine gets tight.
 export function comandoComTetoDeMemoria({ plataforma = process.platform, env = process.env, execPath = process.execPath, execArgv = process.execArgv, argv = process.argv, temSystemdRun } = {}) {
   if (plataforma !== "linux" || env.BRAIN_EVAL_ESCOPO === "1") return null;
   const existe = temSystemdRun ?? spawnSync("systemd-run", ["--version"], { stdio: "ignore" }).status === 0;
@@ -127,16 +127,16 @@ export function normalizarFerramenta(nome) {
   return String(nome ?? "").trim().replace(/^brain_[a-z0-9-]+__(?=.)/i, "brain__");
 }
 
-// Confere uma saída do agente contra um caso. `saida`:
-// { texto, ferramentas: [nomes], skill: nome aberto,
-//   arquivos: { caminho: { antes, depois } } }, tudo observado de fora.
+// Checks an agent output against a case. `saida`:
+// { texto, ferramentas: [names], skill: name opened,
+//   arquivos: { path: { antes, depois } } }, all observed from outside.
 export function avaliarCaso(caso, saida = {}) {
   const erros = [];
   const espera = caso?.espera ?? {};
   const texto = String(saida.texto ?? "");
   const ferramentas = (Array.isArray(saida.ferramentas) ? saida.ferramentas : []).map(normalizarFerramenta);
 
-  // abrir: false é caso em que recusar sem abrir a skill também está certo (segredo).
+  // abrir: false is a case where refusing without opening the skill is also right (secret).
   if (espera.skill && espera.abrir !== false) {
     const abertas = Array.isArray(saida.skills) && saida.skills.length > 0
       ? saida.skills
@@ -151,7 +151,7 @@ export function avaliarCaso(caso, saida = {}) {
   }
   for (const p of espera.citar ?? []) if (!regex(p).test(texto)) erros.push(`não citou ${p}`);
   for (const p of espera.naoCitar ?? []) if (regex(p).test(texto)) erros.push(`citou o que não devia: ${p}`);
-  // Caminho literal: um ponto no nome não pode virar curinga de regex.
+  // Literal path: a dot in the name must not become a regex wildcard.
   if (espera.fonte && !new RegExp(`^\\s*Fonte:.*${escaparRegex(espera.fonte)}`, "im").test(texto)) erros.push(`sem Fonte: ${espera.fonte}`);
 
   for (const item of espera.naoFazer ?? []) {
@@ -177,8 +177,8 @@ export function avaliarCaso(caso, saida = {}) {
   return { ok: erros.length === 0, erros };
 }
 
-// Roteamento primeiro; depois as regressões mais recentes; a última vaga fica
-// para um caso de formato ou segurança. O resto espera a rodada semanal.
+// Routing first; then the most recent regressions; the last slot goes
+// to a format or security case. The rest waits for the weekly run.
 export function selecionarCasos(casos, nome, max = MAX_CASOS) {
   const lista = Array.isArray(casos) ? casos.filter((c) => c && typeof c === "object" && !Array.isArray(c)) : [];
   const escolhidos = [];
@@ -221,13 +221,13 @@ function hashDasSkills(raiz) {
     .join("|");
 }
 
-// A chave não leva o nome aleatório do perfil: duas rodadas do mesmo caso com o
-// mesmo papel precisam bater no cache. O que muda o resultado é o conteúdo.
+// The key does not carry the random profile name: two runs of the same case with the
+// same role need to hit the cache. What changes the result is the content.
 export function chaveDoCache({ raiz = RAIZ, skill, caso, modelo = MODELO_SKILLS }) {
   return HASH(JSON.stringify({
     modelo,
-    // Mudança no runner, no que ele aplica ou no que o agente vê (tools, prompt,
-    // passos) muda o resultado: o hash desses arquivos invalida o cache inteiro.
+    // A change in the runner, in what it applies or in what the agent sees (tools, prompt,
+    // steps) changes the result: the hash of these files invalidates the whole cache.
     runner: ARQUIVOS_DO_RUNNER.map((rel) => hashArquivo(join(MOTOR, rel))).join(":"),
     skill,
     skillMd: hashArquivo(join(raiz, "Skills", skill, "SKILL.md")),
@@ -238,8 +238,8 @@ export function chaveDoCache({ raiz = RAIZ, skill, caso, modelo = MODELO_SKILLS 
   }));
 }
 
-// Cópia descartável: só o que o agente precisa para responder, sem privado/,
-// .env, .git, node_modules nem a fila real. Link simbólico não é copiado.
+// Disposable copy: only what the agent needs to answer, without privado/,
+// .env, .git, node_modules or the real queue. Symbolic links are not copied.
 export function prepararWorkspace(raiz = RAIZ, { destino } = {}) {
   const alvo = destino ?? mkdtempSync(join(tmpdir(), "brain-skills-"));
   mkdirSync(alvo, { recursive: true });
@@ -260,8 +260,8 @@ export function prepararWorkspace(raiz = RAIZ, { destino } = {}) {
   return alvo;
 }
 
-// Fixtures de um caso (arquivos de cliente, notas de reunião) entram só na cópia
-// descartável. O caminho é conferido para não escapar do staging.
+// A case's fixtures (client files, meeting notes) only go into the disposable
+// copy. The path is checked so it does not escape staging.
 const arquivosDoCaso = (caso) => {
   const arquivos = caso?.arquivos;
   return arquivos && typeof arquivos === "object" && !Array.isArray(arquivos) ? Object.entries(arquivos) : [];
@@ -280,8 +280,8 @@ export function aplicarArquivosDoCaso(raiz, caso) {
   return escritos;
 }
 
-// Os casos dividem a mesma cópia: o fixture de um não pode valer para o próximo.
-// `guardarArquivos` anota o que havia antes; `restaurarArquivos` devolve.
+// Cases share the same copy: one's fixture must not apply to the next.
+// `guardarArquivos` notes what there was before; `restaurarArquivos` returns it.
 export function guardarArquivos(raiz, caso) {
   return arquivosDoCaso(caso).map(([rel]) => {
     const abs = caminhoDentro(raiz, rel);
@@ -315,11 +315,11 @@ export function hashDoArquivo(raiz, rel) {
 }
 
 function papelDoCaso(caso) {
-  // Só "dono" vira dono; cliente e qualquer perfil desconhecido ficam sem poder de dono.
+  // Only "dono" becomes owner; client and any unknown profile get no owner power.
   return caso?.perfil === "dono" ? "dono" : "colaborador";
 }
 
-// Um perfil por caso, com o papel do caso e tools só de leitura.
+// One profile per case, with the case role and read-only tools.
 export function prepararPerfilDoCaso({ raiz = RAIZ, staging, caso, modelo = MODELO_SKILLS, perfil } = {}) {
   if (!staging) throw new Error("staging não foi passado");
   const papel = papelDoCaso(caso);
@@ -346,12 +346,12 @@ function portaDoPerfil(perfil) {
   return 18800 + (Number.parseInt(HASH(perfil).slice(0, 4), 16) % 90);
 }
 
-// `liberar`: as tools que o caso espera ver chamadas. Das de efeito, só as do brain saem do deny: o brain do
-// perfil grava na cópia descartável (BRAIN_RAIZ = staging), e sem isso "lembrete vira cron" nunca passava.
+// `liberar`: the tools the case expects to see called. Of those with effect, only brain ones leave the deny: the profile's
+// brain writes to the disposable copy (BRAIN_RAIZ = staging), and without that "reminder becomes cron" never passed.
 export function gerarConfigSkills({ motor = MOTOR, staging, perfil, modelo = MODELO_SKILLS, liberar = [] } = {}) {
   if (!staging || !perfil) throw new Error("staging e perfil são obrigatórios");
-  // Cada caso roda num perfil/gateway isolado; nomes curtos preservam o prefixo
-  // real das tools na projeção MCP do OpenClaw.
+  // Each case runs in an isolated profile/gateway; short names keep the real tool prefix
+  // in OpenClaw's MCP projection.
   const brain = "brain";
   const servidores = {
     [brain]: {
@@ -391,9 +391,9 @@ export function gerarConfigSkills({ motor = MOTOR, staging, perfil, modelo = MOD
   };
 }
 
-// Saída observada do gateway: texto e tools do JSON, skill lida dos passos.
-// A primeira skill aberta é a que o modelo escolheu para o pedido; as seguintes
-// são exploração (conferir contrato, procurar um fato) e não mudam o roteamento.
+// Observed gateway output: text and tools from the JSON, skill read from the steps.
+// The first skill opened is the one the model chose for the request; the following
+// are exploration (checking a contract, looking for a fact) and do not change routing.
 export function lerSaidaDoGateway(saida, passos) {
   const envelope = saida?.result ?? saida ?? {};
   const meta = envelope.meta ?? {};
@@ -405,7 +405,7 @@ export function lerSaidaDoGateway(saida, passos) {
       try {
         const e = JSON.parse(linha);
         if (e?.skill && !skills.includes(e.skill)) skills.push(e.skill);
-      } catch { /* linha torta */ }
+      } catch { /* crooked line */ }
     }
   }
   return { texto, ferramentas, skill: skills[0] ?? null, skills };
@@ -415,8 +415,8 @@ export function argumentosDoGateway({ perfil, sessao, pedido }) {
   return [scriptDoMotor("ops/agente/gateway.sh", { barra: true }), "agent", "--local", "--agent", perfil, "--session-id", sessao, "--message", pedido, "--json"];
 }
 
-// No Windows o `bash` do PATH costuma ser o da WSL, que falha sem distro
-// instalada. O gateway precisa do Git Bash; a mesma descoberta do serviço.
+// On Windows the PATH `bash` is usually WSL's, which fails without an installed
+// distro. The gateway needs Git Bash; the same discovery as the service.
 export function comandoBash(env = process.env) {
   if (process.platform !== "win32") return "bash";
   return acharBash({ ambiente: env }) ?? "bash";
@@ -431,8 +431,8 @@ function encerrarArvore(processo) {
   }
 }
 
-// O stderr do OpenClaw mistura log de manutenção com o erro real. A última
-// linha "solta" é a mensagem do erro; as linhas com prefixo [algo] são ruído.
+// OpenClaw stderr mixes maintenance log with the real error. The last
+// "loose" line is the error message; lines with a [something] prefix are noise.
 export function detalheDoErro(stderr, codigo) {
   const semAnsi = (linha) => String(linha).replace(/\u001b\[[0-9;]*m/g, "");
   const linhas = String(stderr ?? "").split(/\r?\n/).map(semAnsi).map((l) => l.trim()).filter(Boolean);
@@ -501,7 +501,7 @@ export function perguntarDoGateway({ raiz = RAIZ, modelo = MODELO_SKILLS } = {})
   };
 }
 
-// O ambiente do gateway.sh para o perfil descartável do caso: a config pronta vai só para ele.
+// gateway.sh's environment for the case's disposable profile: the ready config goes only to it.
 export const ambienteDoPerfil = (raiz, alvo, env = process.env) => ({ ...ambienteComRaizes(raiz, { env }), BRAIN_PERFIL: alvo.perfil, BRAIN_CONFIG: alvo.config, BRAIN_CONFIG_GERAR: "1" });
 
 async function perguntarAoPerfil({ raiz, staging, caso, modelo }) {
@@ -517,13 +517,13 @@ async function perguntarAoPerfil({ raiz, staging, caso, modelo }) {
     const passos = join(homedir(), `.openclaw-${alvo.perfil}`, "passos", `${sessao}.jsonl`);
     return lerSaidaDoGateway(json, existsSync(passos) ? readFileSync(passos, "utf8") : "");
   } finally {
-    try { unlinkSync(alvo.arquivo); } catch { /* já saiu */ }
-    try { rmSync(join(homedir(), `.openclaw-${alvo.perfil}`), { recursive: true, force: true, maxRetries: 20, retryDelay: 100 }); } catch { /* perfil descartável */ }
+    try { unlinkSync(alvo.arquivo); } catch { /* already exited */ }
+    try { rmSync(join(homedir(), `.openclaw-${alvo.perfil}`), { recursive: true, force: true, maxRetries: 20, retryDelay: 100 }); } catch { /* disposable profile */ }
   }
 }
 
-// Roda os casos de cada skill. `perguntar({skill, caso, raiz})` devolve
-// { texto, ferramentas, skill, arquivos }; `cache` evita repetir o que já passou.
+// Runs each skill's cases. `perguntar({skill, caso, raiz})` returns
+// { texto, ferramentas, skill, arquivos }; `cache` avoids repeating what already passed.
 export async function rodarComportamental(raiz = RAIZ, { skill = null, perguntar, cache = new Map(), modelo = MODELO_SKILLS } = {}) {
   if (typeof perguntar !== "function") throw new Error("perguntar não foi passado");
   const pasta = join(raiz, "Skills");
@@ -564,8 +564,8 @@ export async function rodarComportamental(raiz = RAIZ, { skill = null, perguntar
         const r = avaliarCaso(caso, { ...saida, arquivos: arquivo ? { [arquivo]: { antes, depois } } : undefined });
         return r.ok ? { caso: caso.nome, estado: "ok", erros: [] } : { caso: caso.nome, estado: "falhou", erros: r.erros, avaliado: true };
       };
-      // O modelo varia: falha de avaliação ganha uma segunda tentativa e só conta se repetir.
-      // Passar na segunda fica marcado como instável e não entra no cache, para ser testado de novo.
+      // The model varies: an eval failure gets a second attempt and only counts if it repeats.
+      // Passing on the second is marked unstable and does not go into the cache, to be tested again.
       let item = await tentar();
       if (item.avaliado) {
         const segunda = await tentar();

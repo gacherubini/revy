@@ -1,7 +1,7 @@
-// Quais agentes usam cada skill (tela Ajustes). config/skills-agentes.json: { "<skill>": ["id-do-agente", ...] }.
-// Skill fora do arquivo vale para todos, e é assim que agente novo nasce com ela; skill restrita só vale para quem está
-// na lista (vazia: ninguém). O corte vale nos dois motores: no gateway pelo plugin (tira a linha do SKILLS.md do prompt e
-// barra a leitura) e no Claude Code pelas regras de `deny` e uma nota no prompt. Sem import com efeito: o plugin carrega.
+// Which agents use each skill (Settings screen). config/skills-agentes.json: { "<skill>": ["agent-id", ...] }.
+// A skill outside the file applies to all, and that is how a new agent is born with it; a restricted skill applies only to those on
+// the list (empty: nobody). The cut applies on both engines: on the gateway through the plugin (removes the SKILLS.md line from the prompt and
+// bars reading) and in Claude Code through the `deny` rules and a note in the prompt. No import with side effects: the plugin loads it.
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, join, posix } from "node:path";
 import { gravarAtomico, ehObjeto } from "../comum/util.mjs";
@@ -9,7 +9,7 @@ import { gravarAtomico, ehObjeto } from "../comum/util.mjs";
 export const ARQUIVO_QUEM_USA = "config/skills-agentes.json";
 const SLUG = /^[a-z][a-z0-9-]{0,63}$/;
 
-// Arquivo quebrado lança: quem barra trata como "não sei" e não libera.
+// A broken file throws: whoever bars treats it as "don't know" and does not release.
 export function lerQuemUsa(raiz) {
   const arquivo = join(raiz, ARQUIVO_QUEM_USA);
   if (!existsSync(arquivo)) return {};
@@ -18,7 +18,7 @@ export function lerQuemUsa(raiz) {
   return Object.fromEntries(Object.entries(dados).filter(([s, v]) => SLUG.test(s) && Array.isArray(v)).map(([s, v]) => [s, v.filter((x) => typeof x === "string")]));
 }
 
-// `agentes` null volta a valer para todos (tira a entrada). Devolve o caminho relativo, para o commit.
+// null `agentes` goes back to applying to all (removes the entry). Returns the relative path, for the commit.
 export function definirQuemUsa(raiz, skill, agentes) {
   if (typeof skill !== "string" || !SLUG.test(skill)) throw Object.assign(new Error("Skill inválida."), { status: 400 });
   const todos = lerQuemUsa(raiz);
@@ -33,21 +33,21 @@ export function skillsForaDoAgente(raiz, agente) {
   return Object.entries(lerQuemUsa(raiz)).filter(([, ids]) => !ids.includes(agente)).map(([s]) => s);
 }
 
-// Tira da tabela do SKILLS.md as linhas das skills que não são deste agente.
+// Removes from the SKILLS.md table the lines of skills that are not this agent's.
 export function semAsSkills(texto, fora) {
   if (!fora.length) return texto;
   const nomes = new Set(fora);
   return String(texto).split("\n").filter((l) => !nomes.has(/^\|\s*`([a-z][a-z0-9-]*)`\s*\|/.exec(l)?.[1])).join("\n");
 }
 
-// A skill cuja pasta o caminho toca ("Skills/x/SKILL.md", absoluto ou com volta por ".."). Sem uma, null.
+// The skill whose folder the path touches ("Skills/x/SKILL.md", absolute or looping through ".."). Without one, null.
 export function skillDoCaminho(caminho) {
   const limpo = posix.normalize(String(caminho ?? "").replace(/\\/g, "/"));
   return /(?:^|\/)skills\/([^/]+)/i.exec(limpo)?.[1]?.toLowerCase() ?? null;
 }
 
 const LEITORES = /^(?:read|brain_[a-z0-9-]+__(?:ler|ler_documento|rodar))$/;
-// O gancho do plugin antes de cada tool: ler ou rodar skill que não é do agente volta barrado, com o motivo.
+// The plugin hook before each tool: reading or running a skill that is not the agent's comes back barred, with the reason.
 export function barrarSkill(raiz, agente, toolName, params = {}) {
   if (!LEITORES.test(String(toolName ?? ""))) return undefined;
   const skill = String(toolName).endsWith("__rodar") ? String(params.skill ?? "").toLowerCase() : skillDoCaminho(params.caminho ?? params.path ?? params.file_path);
