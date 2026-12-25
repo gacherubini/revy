@@ -1,12 +1,12 @@
-// Medidas de uma conversa, a partir dos passos que o plugin brain-tetos grava (ops/agente/passos.mjs).
-// (A falha do envelope logo depois da falha da tool de dentro é eco e não entra.)
-// O plugin vê `tool_call` (o envelope) e de novo a tool de dentro: o envelope só conta quando falhou sem chegar à de dentro.
+// Measures of a conversation, from the steps the brain-tetos plugin writes (ops/agente/passos.mjs).
+// (The envelope failure right after the inner tool failure is an echo and does not count.)
+// The plugin sees `tool_call` (the envelope) and again the inner tool: the envelope only counts when it failed without reaching the inner one.
 const PROCURAS = new Set(["tool_search", "tool_describe"]);
 
 export function medir(eventos, inicioMs) {
   const passos = eventos.filter((e) => e?.tipo === "passo");
   const fins = passos.filter((e) => e.fase === "fim");
-  // Falha da tool de dentro vem seguida da falha do envelope: é um erro só. O envelope falha sozinho quando o nome nem existe.
+  // An inner tool failure comes followed by the envelope failure: it is a single error. The envelope fails alone when the name does not even exist.
   const eco = (e, i) => e.tool === "tool_call" && e.ok === false && fins[i - 1]?.ok === false && fins[i - 1]?.tool !== "tool_call" && !PROCURAS.has(fins[i - 1]?.tool);
   const proprios = fins.filter((e, i) => !eco(e, i));
   const contam = proprios.filter((e) => e.tool !== "tool_call" || e.ok === false);

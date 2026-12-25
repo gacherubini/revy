@@ -1,9 +1,9 @@
-// Composio de mentira para os evals: o adaptador de verdade (ops/conexoes/composio-mcp.mjs) fala com ela por HTTP.
-// Só 127.0.0.1, porta sorteada. Nada sai da máquina.
+// Pretend Composio for the evals: the real adapter (ops/conexoes/composio-mcp.mjs) talks to it over HTTP.
+// Only 127.0.0.1, random port. Nothing leaves the machine.
 import { createServer } from "node:http";
 
-// Formato `toolkits` do config/integracoes.json. 40 ferramentas de propósito: com poucas o modelo não precisaria
-// procurar e o teste não mostraria o problema da lista grande.
+// `toolkits` format of config/integracoes.json. 40 tools on purpose: with few the model would not need
+// to search and the test would not show the big list problem.
 export const TOOLKITS_FALSOS = {
   gmail: ["GMAIL_FETCH_EMAILS", "GMAIL_SEND_EMAIL", "GMAIL_FETCH_MESSAGE_BY_MESSAGE_ID", "GMAIL_FETCH_MESSAGE_BY_THREAD_ID", "GMAIL_LIST_LABELS", "GMAIL_LIST_THREADS", "GMAIL_GET_PROFILE"],
   googlecalendar: ["GOOGLECALENDAR_EVENTS_LIST", "GOOGLECALENDAR_EVENTS_LIST_ALL_CALENDARS", "GOOGLECALENDAR_LIST_CALENDARS", "GOOGLECALENDAR_FIND_EVENT", "GOOGLECALENDAR_GET_CALENDAR"],

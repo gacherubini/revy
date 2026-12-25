@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// Comparação às cegas, para o dono: node ops/evals/usuario/cego.mjs <base> <nova>
-// Grava cego.html (um arquivo só, A/B sorteados) e cego-chave.json em estado/evals-usuario/. A chave não é impressa.
-// Depois: cego.mjs --conferir "1:A,5:B,9:E" mostra quem ganhou.
+// Blind comparison, for the owner: node ops/evals/usuario/cego.mjs <base> <new>
+// Writes cego.html (a single file, A/B drawn) and cego-chave.json in estado/evals-usuario/. The key is not printed.
+// Then: cego.mjs --conferir "1:A,5:B,9:E" shows who won.
 import { readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -11,7 +11,7 @@ import { lerRodada } from "./comparar.mjs";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
-// Só os casos `cego`. Em cada um, a primeira conversa de cada rodada; `sorteio() < 0.5` põe a base em A.
+// Only the `cego` cases. In each, the first conversation of each round; `sorteio() < 0.5` puts the base in A.
 export function montarCego(base, nova, sorteio = Math.random) {
   const chave = [];
   const blocos = [];
@@ -36,7 +36,7 @@ ${blocos.join("\n")}
   return { html, chave };
 }
 
-// Escolhas "1:A,5:B,9:E" + a chave do sorteio = placar por rodada.
+// Choices "1:A,5:B,9:E" + the draw key = score per round.
 export function conferir(escolhas, chave) {
   const placar = { empate: 0 };
   for (const par of String(escolhas).split(",").map((s) => s.trim()).filter(Boolean)) {
