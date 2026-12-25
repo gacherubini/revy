@@ -2,7 +2,7 @@
 # of memory (7 Dec 2026).
 #
 # Two modes (the "screen test" criterion lives in ops/operations/nightly-suite.mjs, `arquivos <mode>`):
-#   - sem-tela: Monday to Saturday, 06:00 UTC (03:00 Brasília). All except files opening a browser. Ceiling 15 min.
+#   - sem-tela: Monday to Saturday, 06:00 UTC (03:00 Brasília). All except files opening a browser. Ceiling 20 min.
 #   - inteira: Sunday, 06:00 UTC. The whole suite, with Playwright's Chromium. Ceiling 35 min.
 # By hand (Run workflow) choose the mode; a PR touching this file runs sem-tela.
 #
@@ -79,9 +79,9 @@ jobs:
     needs: decidir
     if: needs.decidir.outputs.rodar == 'true'
     runs-on: ubuntu-latest
-    # Cost ceiling: 15 min on sem-tela, 35 on inteira (the step `timeout` cuts the suite 2 min before and it stays
+    # Cost ceiling: 20 min on sem-tela (it takes 11 to 13), 35 on inteira (the step `timeout` cuts the suite 2 min before and it stays
     # red). Concurrency 2: it is 2 vCPUs, and with 4 the suite got slower (validation of 20 Dec 2026).
-    timeout-minutes: ${{ needs.decidir.outputs.modo == 'inteira' && 35 || 15 }}
+    timeout-minutes: ${{ needs.decidir.outputs.modo == 'inteira' && 35 || 20 }}
     # The inteira passed 33 min on 22 Dec 2026: goes in three parts, each with a third of files.
     strategy:
       fail-fast: false
@@ -181,7 +181,7 @@ jobs:
           mkdir -p saida
           mapfile -t arquivos < <(node ops/operations/nightly-suite.mjs arquivos "${MODO}")
           echo "modo ${MODO}: ${#arquivos[@]} arquivos de teste"
-          if [ "${TELA}" = "true" ]; then teto=33m; else teto=13m; fi
+          if [ "${TELA}" = "true" ]; then teto=33m; else teto=18m; fi
           # A stuck test fails in 3 min instead of eating the night.
           if [ "${TELA}" = "true" ]; then partes=3; else partes=1; fi
           timeout "${teto}" node --test --test-concurrency=2 --test-timeout=180000 --test-shard="${PARTE}/${partes}" \

@@ -18,6 +18,8 @@ const LINK = /https:\/\/\S+(?=\s)/;
 // The claude.ai code is short text without space (letters, numbers, #, -, _).
 const CODIGO = /^[\x21-\x7e]{8,512}$/;
 const erro = (status, mensagem) => Object.assign(new Error(mensagem), { status });
+// The account is already registered, only the link is missing: the screen shows it by this code, whatever the language.
+const noLink = (status, message) => Object.assign(erro(status, message), { codigo: 'no-login-link' });
 
 // `iniciar` is the spawn (the test passes a fake process). `espera`: how long to wait for the link and the answer to the code.
 export function criarLoginClaude({ bin = BINARIO(), home = homedir(), env = process.env, iniciar = spawn, espera = { link: 30_000, codigo: 60_000, fim: 50_000 } } = {}) {
@@ -83,9 +85,9 @@ export function criarLoginClaude({ bin = BINARIO(), home = homedir(), env = proc
     return esperar(a, () => {
       const m = a.saida.match(LINK);
       if (m) return { url: m[0] };
-      if (a.fim) { encerrar(nome, a); throw erro(502, 'O Claude não mostrou o link de login.'); }
+      if (a.fim) { encerrar(nome, a); throw noLink(502, 'O Claude não mostrou o link de login.'); }
       return null;
-    }, espera.link, erro(504, 'O Claude demorou para mostrar o link de login.')).catch((e) => { encerrar(nome, a); throw e; });
+    }, espera.link, noLink(504, 'O Claude demorou para mostrar o link de login.')).catch((e) => { encerrar(nome, a); throw e; });
   }
 
   // Sends the code to the open login and waits for the CLI to end. Returns { ok } (exited with 0). If the CLI already exited by itself

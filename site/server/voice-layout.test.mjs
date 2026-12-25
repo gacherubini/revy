@@ -262,6 +262,7 @@ test('screen follows state: querying agent, speaking, transcription goes to serv
   ws().send(JSON.stringify({ toolCall: { functionCalls: [{ id: 'c2', name: 'openclaw_agent_consult', args: {} }] } }));
   await p.waitForFunction(() => document.querySelector('#voz-tela').dataset.estado === 'pensando');
   assert.equal(await p.locator('#voz-estado').textContent(), 'Consultando o agente…');
+  await esperar(() => voz.liberar); // the screen changes before the request reaches the server
   voz.liberar();
   await p.waitForFunction(() => document.querySelector('#voz-tela').dataset.estado === 'ouvindo');
   // assistant audio (0.1 s silence in 24 kHz PCM16): speaking

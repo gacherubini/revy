@@ -110,7 +110,7 @@ export function montarContas({ dados, pedir, antes, avisar = () => {} }) {
     try { r = await pedir('/api/claude-contas/adicionar', { nome }); }
     catch (e) {
       // The new account enters the registry before the link: if the link failed, it appears anyway, without login.
-      if (!contas.some((c) => c.nome === nome) && /não mostrou o link|demorou para mostrar/.test(e.message)) { contas = [...contas, { nome, estado: 'expirou', nunca: true, limites: null }]; pintar(); }
+      if (!contas.some((c) => c.nome === nome) && e.codigo === 'no-login-link') { contas = [...contas, { nome, estado: 'expirou', nunca: true, limites: null }]; pintar(); }
       throw e;
     }
     if (!contas.some((c) => c.nome === nome)) { contas = [...contas, { nome, estado: 'expirou', nunca: true, limites: null }]; pintar(); li = lista.querySelector(`[data-conta="${nome}"]`); }

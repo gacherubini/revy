@@ -53,7 +53,7 @@ test('one engine answering: message to other on same conversation waits (503), o
     const a = await subir(t, um === GATEWAY ? { gateway: async () => { await p.passar(); return 'ok'; } } : { claude: async () => { await p.passar(); return {}; } });
     const primeira = a.post(um, { texto: 'um', conversa: CONVERSA });
     await p.dentro;
-    assert.deepEqual(await a.post(outro, { texto: 'dois', conversa: CONVERSA.toUpperCase() }), { status: 503, corpo: { erro: OCUPADA } }, `${um} depois ${outro}`);
+    assert.deepEqual(await a.post(outro, { texto: 'dois', conversa: CONVERSA.toUpperCase() }), { status: 503, corpo: { erro: OCUPADA, codigo: 'chat-busy' } }, `${um} depois ${outro}`);
     assert.equal((await a.post(outro, { texto: 'dois', conversa: OUTRA })).status, 200);
     p.abrir();
     assert.equal((await primeira).status, 200);

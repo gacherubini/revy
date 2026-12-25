@@ -155,7 +155,11 @@ export function atalhoDeEnvio(e, { selecionado = false, ocupada = false, temFila
 // and merge after Claude finishes). Not the item's failure: returns to the front and tries again, without stopping the queue.
 export const MAX_TENTATIVAS_OCUPADA = 12;
 export const ESPERA_OCUPADA_MS = 5000;
-export const ehConversaOcupada = e => /ainda está respondendo/.test(String(e?.message ?? ''));
+// By the server's code, never by the sentence: it comes in the person's language.
+export const ehConversaOcupada = e => e?.codigo === 'chat-busy';
+// A message or card answer sent while the previous reply was still being saved: tries again on its own for a few seconds.
+export const CLOSING_TRIES = 4;
+export const CLOSING_WAIT_MS = 1500;
 // `tentativas`: how many times this item already returned for this. Past the maximum, falls to the previous behavior (stop the queue).
 export const tentarDeNovo = (e, tentativas) => ehConversaOcupada(e) && tentativas < MAX_TENTATIVAS_OCUPADA;
 

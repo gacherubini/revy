@@ -25,6 +25,7 @@ import { criarVisto, ehTrabalho, trocaDe } from './seen-per-engine.mjs';
 import { ambienteComRaizes, scriptDoMotor } from "../../ops/common/roots.mjs";
 import { lerVariaveis } from '../../ops/common/env-file.mjs';
 import { abrirGateway, urlDoGateway } from './voice.mjs';
+import { busyChat } from './busy-chat.mjs';
 import { TEMPO_MAX_DO_TURNO_MS } from '../../ops/claude-code/turn-time.mjs';
 import { partesDoTurno, semRespostaAoParar, semRespostaNoMeio } from '../public/turn-parts.mjs';
 import { CONTINUE_O_TRABALHO, CUTUCADA, MAX_CONTINUACOES, OUVIU_NO_MEIO_GATEWAY, paraContinuar, PULOU_PARA_O_MEIO, RESPONDA_O_MEIO, soNadaAFazer } from './midturn.mjs';
@@ -679,7 +680,7 @@ export function criarAgente({ raiz, perguntar, env = process.env, segredos = seg
     if (paradas.delete(chave(atual.dono, conversa))) pedido = `${NOTA_PARADO}\n\n${pedido}`;
     pedido = `${NOTA_PAINEL}\n${navegador ? `${NOTA_NAVEGADOR[navegador]}\n` : ''}${pedido}`;
     const trava = chave(atual.dono, conversa);
-    if (ocupados.has(trava)) throw erro(503, OCUPADA);
+    if (ocupados.has(trava)) throw busyChat(OCUPADA);
     levarFotosAoAgente(raiz, atual.dono, entrada, nomes);
     const parar = new AbortController();
     if (sinal) sinal.addEventListener('abort', () => parar.abort(), { once: true });
@@ -823,7 +824,7 @@ export function criarAgente({ raiz, perguntar, env = process.env, segredos = seg
     exigir(atual);
     if (typeof conversa !== 'string' || !UUID.test(conversa)) throw erro(400, 'Conversa inválida.');
     const trava = chave(atual.dono, conversa);
-    if (ocupados.has(trava)) throw erro(503, OCUPADA);
+    if (ocupados.has(trava)) throw busyChat(OCUPADA);
     ocupados.set(trava, { dono: atual.dono, conversa: conversa.toLowerCase(), resumo: true, desde: Date.now(), parar: null });
     let resposta, custo;
     const desde = Date.now();
