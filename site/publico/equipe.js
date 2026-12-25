@@ -13,6 +13,7 @@ import { lerJunto } from '/leitura-junta.mjs';
 import { trabalhandoPorAgente } from '/barra-lista.mjs';
 import { caughtUpScene } from '/caught-up.mjs';
 import { cardId, teamKey, teamVersion } from '/team-dismiss.mjs';
+import { enviar } from '/agente-api.mjs';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const SO_REVY = [{ id: 'revy', nome: tx('Revy'), personagem: 'revy', faz: tx(FAZ_REVY), contas: [] }];
@@ -228,10 +229,7 @@ espera.addEventListener('click', async (ev) => {
   if (next) next.focus(); else { ladoEspera.tabIndex = -1; ladoEspera.focus({ preventScroll: true }); }
   if (caughtUp?.element.isConnected) caughtUp.rise();
   let error;
-  try {
-    const r = await fetch('/api/sino/dispensar', { method: 'POST', headers: { 'content-type': 'application/json', 'x-painel-csrf': await pegarCsrf() }, body: JSON.stringify({ itens: [{ chave: teamKey(card.numero), versao: teamVersion(card.atualizado) }] }) });
-    if (!r.ok) error = (await r.json().catch(() => ({}))).erro || tx('Não foi possível concluir.');
-  } catch { error = tx('O painel não respondeu.'); }
+  try { await enviar('/api/sino/dispensar', pegarCsrf, { itens: [{ chave: teamKey(card.numero), versao: teamVersion(card.atualizado) }] }); } catch (e) { error = e.message; }
   // The copy kept for the next opening is refreshed, so the card does not flash back.
   if (!error) return void pegarRapido('/api/esteira/esperando').catch(() => {});
   setHidden(id, false);
