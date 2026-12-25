@@ -1818,6 +1818,7 @@ export default {
   "Começou a etapa {0}": "Started the {0} stage",
   "Usando a skill {0}": "Using the skill {0}",
   "expira em {0}:{1}": "expires in {0}:{1}",
+  "vence em {0} h": "expires in {0} h",
   "Aceito às {0}": "Accepted at {0}",
   "Aceito": "Accepted",
   "Recusado": "Declined",
@@ -3372,4 +3373,10 @@ export default {
   "Visão geral": "Overview",
   "Período": "Period",
   "Não consegui ler o Monitor agora.": "Could not read the Monitor right now.",
+  "Juntar": "Merge",
+  "Liberar testes": "Release the tests",
+  "PR #{0} está pronta para juntar.": "PR #{0} is ready to merge.",
+  "PR #{0}: os testes esperam você liberar.": "PR #{0}: the tests are waiting for you to release them.",
+  "PR juntada.": "PR merged.",
+  "Testes liberados.": "Tests released.",
 };

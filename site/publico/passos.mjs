@@ -153,7 +153,7 @@ const ESTADOS_APROVACAO = new Set(['pendente', 'aceito', 'recusado', 'expirado',
 export function aprovacaoValida(a) {
   if (!a || typeof a.id !== 'string' || !/^[a-f0-9]{16}$/.test(a.id) || typeof a.titulo !== 'string' || !Number.isFinite(a.expira)) return null;
   const detalhes = Array.isArray(a.detalhes) ? a.detalhes.filter(d => Array.isArray(d) && d.length === 2 && d.every(x => typeof x === 'string')).slice(0, 6).map(([r, v]) => [r.slice(0, 40), v.slice(0, r === 'Mensagem' ? 2000 : 200)]) : [];
-  return { id: a.id, titulo: a.titulo.slice(0, 120), onde: typeof a.onde === 'string' ? a.onde.slice(0, 60) : '', detalhes, expira: a.expira, estado: ESTADOS_APROVACAO.has(a.estado) ? a.estado : 'pendente', decidido: Number.isFinite(a.decidido) ? a.decidido : null, ...(Number.isFinite(a.criado) && { criado: a.criado }), ...(['telegram', 'whatsapp', 'claude-code'].includes(a.caminho) && { caminho: a.caminho }), ...(a.sempre === true && { sempre: true }) };
+  return { id: a.id, titulo: a.titulo.slice(0, 120), onde: typeof a.onde === 'string' ? a.onde.slice(0, 60) : '', detalhes, expira: a.expira, estado: ESTADOS_APROVACAO.has(a.estado) ? a.estado : 'pendente', decidido: Number.isFinite(a.decidido) ? a.decidido : null, ...(Number.isFinite(a.criado) && { criado: a.criado }), ...(['telegram', 'whatsapp', 'claude-code', 'engine'].includes(a.caminho) && { caminho: a.caminho }), ...(a.caminho === 'engine' && ['merge', 'tests'].includes(a.tipo) && { tipo: a.tipo, pr: a.pr }), ...(a.sempre === true && { sempre: true }) };
 }
 // Índice da mensagem depois da qual o cartão do zap entra; -1 = fim (ou antes de tudo, quando nada vem antes).
 // O pedido nasce no meio do turno, então vai depois da primeira fala do agente a partir dele; sem ela, depois da última anterior.
@@ -171,6 +171,9 @@ export function situacaoDaAprovacao(a, agora) {
   const hora = ms => new Date(ms).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
   if (a.estado === 'pendente' && agora < a.expira) {
     const s = Math.ceil((a.expira - agora) / 1000);
+    // A merge or a test release waits for days: a minute countdown would read as "10079:53".
+    if (s > 86_400) return { pendente: true, texto: tx`vence em ${Math.ceil(s / 86_400)} dias` };
+    if (s > 3600) return { pendente: true, texto: tx`vence em ${Math.ceil(s / 3600)} h` };
     return { pendente: true, texto: tx`expira em ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` };
   }
   if (a.estado === 'aceito' || a.estado === 'usado') return { pendente: false, texto: a.decidido ? tx`Aceito às ${hora(a.decidido)}` : tx('Aceito') };

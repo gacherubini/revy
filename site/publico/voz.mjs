@@ -145,7 +145,7 @@ export function pedidoDaChamada(pendentes, { conversa, inicio }) {
   const alvo = String(conversa ?? '').toLowerCase(), sufixo = `:explicit:${alvo}`;
   let melhor = null;
   for (const p of pendentes) {
-    if (p?.estado !== 'pendente' || p.rotina === true) continue;
+    if (p?.estado !== 'pendente' || p.rotina === true || p.caminho === 'engine') continue;
     const sessao = String(p.sessao ?? '').toLowerCase(), chave = String(p.chave ?? '').toLowerCase();
     if (sessao !== alvo && !sessao.endsWith(sufixo) && !chave.endsWith(sufixo)) continue;
     if (!(Number(p.criado) >= inicio)) continue;

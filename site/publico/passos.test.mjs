@@ -89,6 +89,8 @@ test('juntar: pedido de aprovação entra uma vez por id, o último vence, e lix
 test('situação do cartão: contagem, aceito com hora, recusado e expirado', () => {
   const a = { expira: 10 * 60_000, estado: 'pendente', decidido: null };
   assert.deepEqual(situacaoDaAprovacao(a, 10 * 60_000 - 61_000), { pendente: true, texto: 'expira em 1:01' });
+  const wait = (ms) => situacaoDaAprovacao({ ...a, expira: ms }, 0).texto;
+  assert.deepEqual([wait(7 * 86_400_000), wait(5 * 3600_000), wait(3600_000)], ['vence em 7 dias', 'vence em 5 h', 'expira em 60:00']);
   assert.deepEqual(situacaoDaAprovacao(a, 10 * 60_000), { pendente: false, texto: 'Expirou, não foi feito' });
   assert.match(situacaoDaAprovacao({ ...a, estado: 'usado', decidido: Date.UTC(2026, 9, 19, 0, 14) }, 0).texto, /^Aceito às \d\d:14$/);
   assert.equal(situacaoDaAprovacao({ ...a, estado: 'recusado' }, 0).texto, 'Recusado');

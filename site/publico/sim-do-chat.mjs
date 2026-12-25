@@ -7,7 +7,9 @@ const normal = (t) => String(t ?? '').normalize('NFD').replace(/\p{M}/gu, '').to
 export const ehSim = (texto) => SIM.includes(normal(texto));
 
 // Com quantos pedidos esperando o "sim" decide: um aprova pelo cartão; mais de um, nenhum (o dono escolhe no cartão).
-export function alvoDoSim(pendentes) {
+export function alvoDoSim(lista) {
+  // Merge and test release are only decided on their buttons.
+  const pendentes = lista.filter((p) => p.caminho !== 'engine');
   if (!pendentes.length) return { tipo: 'nenhum' };
   if (pendentes.length === 1) return { tipo: 'um', id: pendentes[0].id };
   return { tipo: 'varios', aviso: tx`${pendentes.length} pedidos esperam o seu sim nesta conversa. Aceite no cartão de cada um.` };

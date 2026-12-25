@@ -41,6 +41,8 @@ import { ligarGaveta } from './gaveta-ajustes.mjs';
 import { corDoAgente } from './gaveta-dados.mjs';
 import { casarTurnos, mensagemAoVivo, rotuloDoTurno, turnoCortado, turnoGravavel } from './turnos.mjs';
 import { alvoDoSim, ehSim } from './sim-do-chat.mjs';
+import { eAlerta, rotulosDoPedido } from './pedido-rotulos.mjs';
+import { linkDaPR } from './link-pr.mjs';
 import { paraDesenhar } from './texto-ao-vivo.mjs';
 import { itensDosPassos, partesDoTurno, semRespostaAoParar } from './partes-do-turno.mjs';
 import { CIDADE } from './fuso.mjs';
@@ -1507,14 +1509,17 @@ function cartaoDeAprovacao(a) {
   card.dataset.id = a.id; card.setAttribute('aria-label', tx`Pedido de aprovação: ${txDado(a.titulo)}`);
   const topo = elemento('div', undefined, 'cv-aprov-topo'); topo.append(elemento('span', undefined, 'cv-aprov-pulso'), elemento('span', undefined, 'cv-aprov-selo'));
   const linhas = elemento('dl', undefined, 'cv-aprov-linhas');
-  for (const [r, v] of [...a.detalhes, ...(a.onde ? [[tx('Onde'), txDado(a.onde)]] : [])]) linhas.append(elemento('dt', txDado(r)), elemento('dd', r === 'Quem pode ver' ? txDado(v) : txData(v)));
+  for (const [r, v] of [...a.detalhes, ...(a.onde ? [[tx('Onde'), txDado(a.onde)]] : [])]) linhas.append(elemento('dt', txDado(r), eAlerta(a, r) ? 'cv-aprov-alerta' : undefined), elemento('dd', r === 'Quem pode ver' ? txDado(v) : txData(v), eAlerta(a, r) ? 'cv-aprov-alerta' : undefined));
   const pe = elemento('div', undefined, 'cv-aprov-pe');
-  const aceitar = elemento('button', tx('Aceitar'), 'cv-aprov-sim'), recusar = elemento('button', tx('Recusar'), 'cv-aprov-nao');
+  const { sim, nao } = rotulosDoPedido(a), aceitar = elemento('button', sim, 'cv-aprov-sim'), recusar = elemento('button', nao, 'cv-aprov-nao');
   aceitar.type = recusar.type = 'button';
   aceitar.addEventListener('click', () => decidirAprovacao(a.id, 'aceitar'));
   recusar.addEventListener('click', () => decidirAprovacao(a.id, 'recusar'));
   pe.append(aceitar, recusar);
   if (a.sempre) { const sempre = elemento('button', tx('Sempre deixar'), 'cv-aprov-sempre'); sempre.type = 'button'; sempre.title = tx('Aceita e não pergunta mais por esta ação, nesta conta, com este agente.'); sempre.addEventListener('click', () => decidirAprovacao(a.id, 'aceitar', true)); pe.append(sempre); }
+  const pr = a.caminho === 'engine' ? linkDaPR(a.pr?.slug, a.pr?.numero) : null;
+  if (a.caminho === 'engine') card.classList.add('cv-aprov-motor');
+  if (pr) { const link = elemento('a', tx('Abrir no GitHub'), 'cv-aprov-github'); link.href = pr; link.target = '_blank'; link.rel = 'noopener noreferrer'; pe.append(link); }
   pe.append(elemento('span', undefined, 'cv-aprov-tempo'));
   card.append(topo, elemento('div', txDado(a.titulo), 'cv-aprov-acao'));
   if (linhas.children.length) card.append(linhas);
@@ -1611,7 +1616,7 @@ async function aprovarPeloSim() {
   const id = conversa, lidas = await lerAprovacoesDaConversa(id);
   if (conversa !== id) return true;
   // Sem resposta do servidor, valem os cartões pendentes da tela.
-  const pendentes = lidas ? lidas.filter(a => situacaoDaAprovacao(a, Date.now()).pendente) : [...$('conversa').querySelectorAll('.cv-aprov.pendente')].map(c => ({ id: c.dataset.id }));
+  const pendentes = lidas ? lidas.filter(a => situacaoDaAprovacao(a, Date.now()).pendente) : [...$('conversa').querySelectorAll('.cv-aprov.pendente')].map(c => ({ id: c.dataset.id, ...(c.classList.contains('cv-aprov-motor') && { caminho: 'engine' }) }));
   const alvo = alvoDoSim(pendentes);
   if (alvo.tipo === 'nenhum') return false;
   if (alvo.tipo === 'varios') { erroDoChat(alvo.aviso); return true; }
@@ -1627,6 +1632,8 @@ async function decidirAprovacao(id, decisao, sempre = false) {
     const r = await pedir('/api/aprovacoes/decidir', { id, decisao, ...(sempre && { sempre: true }) });
     atualizarAprovacao(r.aprovacao);
     if (r.avisoSempre) erroDoChat(tx('Aceitei esta vez, mas não consegui guardar o "Sempre deixar".'));
+    // The engine already did it (or didn't, and said why): no agent is waiting for a message.
+    if (a.caminho === 'engine') return;
     // Pedido do Telegram: o servidor acorda o agente lá; aqui não se manda mensagem nenhuma.
     if (a.caminho === 'telegram' || a.caminho === 'whatsapp' || a.caminho === 'delegado' || a.caminho === 'claude-code' || somenteLeitura) { const aviso = card.querySelector('.cv-aprov-aviso'); if (aviso) aviso.textContent = decisao === 'aceitar' ? (a.caminho === 'delegado' ? tx('Aprovado.') : a.caminho === 'claude-code' ? tx('O Claude Code continua.') : tx`O agente continua pelo ${a.caminho === 'whatsapp' ? 'WhatsApp' : tx('Telegram')}.`) : tx('Recusado.'); return; }
     // A mensagem visível é o que faz o agente retomar: ele refaz a chamada ou pergunta o que mudar.
