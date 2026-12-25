@@ -1,5 +1,5 @@
 {
-  // O endereço do "Continuar com Google" (README.md). Sem rota nem domínio aqui de propósito: quem publica os liga no painel da Cloudflare.
+  // The "Continue with Google" address (README.md). No route or domain here on purpose: the publisher sets them in the Cloudflare dashboard.
   "name": "revy-entrar",
   "main": "worker.mjs",
   "compatibility_date": "2026-12-01",
@@ -7,8 +7,8 @@
   "preview_urls": false,
   "build": { "command": "node montar.mjs" },
   "assets": { "directory": "./publico" },
-  // Nada do que passa por aqui vai para registro.
+  // Nothing passing here goes to logs.
   "observability": { "enabled": false },
-  // O número do cliente no Google (não é segredo), o mesmo de CLIENTE_PADRAO em site/servidor/google-login.mjs. Vazio, tudo responde 503.
+  // The Google client number (not a secret), same as CLIENTE_PADRAO in site/servidor/google-login.mjs. Empty, all answers 503.
   "vars": { "CLIENTE": "273522784057-133qt3js6oj4q0pa0sopn75m4i47mb78.apps.googleusercontent.com" }
 }

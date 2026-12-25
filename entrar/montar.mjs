@@ -1,4 +1,4 @@
-// Copia para publico/ o que as páginas usam da tela de entrar do painel: uma cara só, sem segunda cópia no git.
+// Copies to publico/ what pages use from the dashboard sign-in screen: one look only, without a second copy in git.
 import { copyFileSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';

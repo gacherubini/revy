@@ -1,4 +1,4 @@
-// Os textos soltos que o site.js escreve na tela, por idioma. O idioma é o do <html lang>.
+// The loose texts site.js writes on screen, per language. The language is <html lang>'s.
 export const EN = document.documentElement.lang === "en";
 const pt = {
   telas: { conversa: "Conversa", equipe: "Equipe", rotinas: "Rotinas" },
