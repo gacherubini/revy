@@ -234,3 +234,47 @@ test('New agent with the module off: no such template', with_, async (t) => {
   await page.locator('#moldes-abrir').click();
   assert.equal(await page.locator('.an-molde', { hasText: 'Cuida do GitHub' }).count(), 0);
 });
+
+const THREAD = { id: '6b7f1f0e-1c1a-4a55-9a1e-000000000001', agente: 'github', titulo: 'Cuida do GitHub · #7 Erro ao abrir', quando: '2026-12-20T12:00:00.000Z', mensagens: [{ role: 'assistant', texto: 'Ensaio: a resposta que eu daria está aqui.', quando: '2026-12-20T12:00:00.000Z' }] };
+const chat = async (t, options = {}) => {
+  const s = await open(t, { path: '/api/agentes', ...options });
+  await s.page.route((u) => u.pathname === '/api/conversas', (r) => r.fulfill({ json: { conversas: [THREAD] } }));
+  await s.page.goto(`${s.url}/conversa?agente=github`);
+  await s.page.locator('#cabeca-agente strong').waitFor();
+  return s;
+};
+
+test('Chat: its conversations are read, and the field says why it takes no message', with_, async (t) => {
+  const { page, errors } = await chat(t);
+  await page.locator('#conversa', { hasText: 'a resposta que eu daria' }).waitFor().catch(async () => { await page.getByText('#7 Erro ao abrir').first().click(); await page.locator('#conversa', { hasText: 'a resposta que eu daria' }).waitFor(); });
+  assert.equal(await page.locator('#pedido').isDisabled(), true);
+  assert.equal(await page.locator('#pedido').getAttribute('placeholder'), 'Este agente ainda não conversa por aqui: ele cuida do repositório no GitHub e te avisa.');
+  assert.equal(await page.locator('#enviar').isDisabled(), true);
+  assert.equal(await page.locator('#modelo-escolha, .cv-mais, #agente-motivo').filter({ visible: true }).count(), 0);
+  await shot(page, 'chat-1440-dark-pt');
+  await page.locator('#gv-abrir, [aria-controls=gaveta]').first().click();
+  await page.locator('#gv-linhas li').first().waitFor();
+  assert.equal(await page.locator('#gv-linhas li').count(), 1, 'only the instructions');
+  assert.equal(await page.locator('#gv-modelo').isVisible(), false);
+  assert.deepEqual(errors, []);
+});
+
+test('Chat at 390 px, light and in English', with_, async (t) => {
+  const { page } = await chat(t, { width: 390, height: 844, theme: 'light', lang: 'en' });
+  assert.equal(await page.locator('#pedido').isDisabled(), true);
+  assert.match(await page.locator('#pedido').getAttribute('placeholder'), /doesn't chat|GitHub/);
+  assert.ok(await fits(page));
+  await shot(page, 'chat-390-light-en');
+});
+
+test('Team: it shows with its face like any other, and opens its chat', with_, async (t) => {
+  const { page, errors } = await open(t, { path: '/' });
+  const row = page.locator('.eq-item[data-id=github]');
+  await row.waitFor();
+  assert.match(await row.textContent(), /Cuida do GitHub/);
+  assert.ok((await row.innerHTML()).includes('medico'));
+  await shot(page, 'team-1440-dark-pt');
+  await row.locator('.eq-link').click();
+  await page.locator('#cabeca-agente strong', { hasText: 'Cuida do GitHub' }).waitFor();
+  assert.deepEqual(errors, []);
+});
