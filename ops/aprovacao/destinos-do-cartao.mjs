@@ -66,6 +66,23 @@ export function linhasDoDestino(toolName, params = {}) {
   return [...linhas].sort(([x], [y]) => ordem.indexOf(x) - ordem.indexOf(y)).map(([r, v]) => [r, v.join(", ")]);
 }
 
+// The thing the action touches when it already exists: which post is deleted, which event is cancelled. Without it the card said
+// "delete reddit post?" and nothing about which one. A field of the destination already has its own line, and `user_id: "me"` says nothing.
+const DESTROYS = /(^|_)(delete|remove|trash|archive|cancel|clear|unpublish|revoke|disable|close|apagar|excluir|remover|arquivar|cancelar)(_|$)/i;
+const NAMES_A_THING = /(^|_)(ids?|uuid|fullname|number|url|link|permalink|path|slug|branch|ref|tag)$/;
+const asLink = (v) => { const reddit = /^t3_(\w+)$/.exec(v); return reddit ? `https://www.reddit.com/comments/${reddit[1]}` : v; };
+export const destroysSomething = (toolName) => DESTROYS.test(String(toolName ?? "").split("__").pop());
+/** "t3_x, 42": the ids and addresses the call carries, whole, secrets out. "" when there are none. */
+export function touchedItem(params) {
+  const p = params && typeof params === "object" && !Array.isArray(params) ? params : {}, found = [];
+  for (const [key, v] of Object.entries(p)) {
+    const k = emCobra(key);
+    if (vazio(v) || !NAMES_A_THING.test(k) || SEGREDO.test(k) || rotuloDe(k) || k === "user_id" && v === "me") continue;
+    for (const one of Array.isArray(v) ? v : [v]) if (typeof one === "string" || typeof one === "number") found.push(asLink(emTexto(one)));
+  }
+  return [...new Set(found)].join(", ");
+}
+
 const LUGAR = new Set(["Permissão", "Quem pode ver"]), GENTE = new Set(["Para", "Convidados", "Cópia", "Cópia oculta", "Canal", "Comunidade", "Repositório"]);
 /** O destino em uma linha, para o registro de uso ("" quando a chamada não leva nenhum). */
 export const destinoDaAcao = (toolName, params) => linhasDoDestino(toolName, params).filter(([r]) => !LUGAR.has(r)).map(([, v]) => v).join(", ").slice(0, 500);
