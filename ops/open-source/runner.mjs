@@ -49,7 +49,7 @@ export function createRunner({
     let agents;
     try { agents = lerAgentes(raiz); } catch { return []; }
     return Object.entries(agents).filter(([, a]) => isOpenSource(a) && a.openSource.state === "rehearsal")
-      .map(([agent, a]) => ({ agent, name: a.nome, instructions: a.instrucoes ?? "", repo: a.openSource.repo, account: a.openSource.account }));
+      .map(([agent, a]) => ({ agent, name: a.nome, instructions: a.instrucoes ?? "", repo: a.openSource.repo, account: a.openSource.account, model: a.openSource.model, effort: a.openSource.effort }));
   }
   const healthOf = ({ agent, repo }) => { const key = `${agent}|${repo}`; if (!health.has(key)) health.set(key, { failures: 0, waitUntil: 0, cache: new Map(), notices: [], burst: -Infinity }); return health.get(key); };
   // The cache belongs to the check: what a round reads would push out what every check reads again.
@@ -169,7 +169,7 @@ export function createRunner({
 
   async function execute(a, round) {
     const control = new AbortController(), session = randomUUID();
-    const turn = criarTurnoDoClaude({ raiz, base: { pessoa: owner(), agente: a.agent, canal: "sistema", modelo: CLAUDE_CODE.ref, sessao: session } });
+    const turn = criarTurnoDoClaude({ raiz, base: { pessoa: owner(), agente: a.agent, canal: "sistema", modelo: `${CLAUDE_CODE.ref}:${a.model}`, sessao: session } });
     const live = { agent: round.agent, repo: round.repo, control, gh: null };
     rounds.set(round.id, live);
     let state = "failed", reason = null, about = null;
@@ -186,7 +186,7 @@ export function createRunner({
       turn.abrir();
       const r = await run({
         bin, binArgs, cwd: roundFolder(round.id), texto: text, sessao: session, aoEvento: turn.evento, primeira: true, restrito: true, tools, settings: configuracaoRestrita(tools),
-        mcpConfig: { mcpServers: mcpConfig({ round: round.id, token: round.token, port: port() }) }, sistema: system, provedor: null, env: { CLAUDE_CONFIG_DIR: accountFolder(a.account) }, tempoMax: MAX_ROUND_MS, sinal: control.signal,
+        mcpConfig: { mcpServers: mcpConfig({ round: round.id, token: round.token, port: port() }) }, sistema: system, provedor: null, modelo: a.model, esforco: a.effort, env: { CLAUDE_CONFIG_DIR: accountFolder(a.account) }, tempoMax: MAX_ROUND_MS, sinal: control.signal,
       });
       turn.gastou(r); turn.acabou(r);
       if (r?.janelas) saveLimits(a.account, r.janelas);

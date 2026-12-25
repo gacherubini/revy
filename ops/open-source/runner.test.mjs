@@ -209,6 +209,13 @@ test("a thread's title enters the name of the conversation in one line and with 
   assert.match((await b.messages())[0].titulo, /#5 · ab c$/);
 });
 
+test("a round uses the light model by default, or the one of the agent's card", db, async (t) => {
+  const b = await bench(t);
+  await b.turn(); b.world.issues = [issue(5)]; await b.turn();
+  b.card({ ...BLOCK, model: "haiku", effort: "low" }); b.world.issues = [issue(9)]; await b.turn();
+  assert.deepEqual(b.runs.map((r) => [r.modelo, r.esforco]), [["sonnet", "medium"], ["haiku", "low"]]);
+});
+
 test("the folder of a round goes away with it", db, async (t) => {
   let there = false;
   const b = await bench(t, { answer: async (tool, o) => { mkdirSync(join(o.cwd, "tmp"), { recursive: true }); there = existsSync(o.cwd); await tool("nothing_to_do", { reason: "x" }); } });
