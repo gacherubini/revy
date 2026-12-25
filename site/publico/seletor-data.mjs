@@ -5,6 +5,17 @@ function h(tag, classe, ...filhos) { const e = document.createElement(tag); if (
 // or upward if it does not fit, and closes on click outside.
 const MESES_CAL = [tx('janeiro'), tx('fevereiro'), tx('março'), tx('abril'), tx('maio'), tx('junho'), tx('julho'), tx('agosto'), tx('setembro'), tx('outubro'), tx('novembro'), tx('dezembro')];
 const isoDe = (a, m, d) => `${a}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+const isoDaData = x => isoDe(x.getFullYear(), x.getMonth(), x.getDate());
+// The day a calendar key leads to, or null for any other key. A shorter month stops at its last day.
+export function diaPelaTecla(iso, tecla) {
+  const [a, m, d] = iso.split('-').map(Number), diaDaSemana = new Date(a, m - 1, d).getDay();
+  const passo = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7, Home: -diaDaSemana, End: 6 - diaDaSemana }[tecla];
+  if (passo !== undefined) return isoDaData(new Date(a, m - 1, d + passo));
+  const meses = { PageUp: -1, PageDown: 1 }[tecla];
+  if (!meses) return null;
+  const ultimoDia = new Date(a, m + meses, 0).getDate();
+  return isoDaData(new Date(a, m - 1 + meses, Math.min(d, ultimoDia)));
+}
 const porExtenso = iso => { const [a, m, d] = iso.split('-').map(Number); return tx`${d} de ${MESES_CAL[m - 1]} de ${a}`; };
 export function seletorData() {
   const agora = new Date(), hoje = isoDe(agora.getFullYear(), agora.getMonth(), agora.getDate());
@@ -63,11 +74,11 @@ export function seletorData() {
   function escolher(iso) { botao.value = iso; botao.dispatchEvent(new Event('input', { bubbles: true })); abrir(false); botao.focus(); }
   botao.addEventListener('click', () => abrir(cal.hidden));
   dias.addEventListener('keydown', e => {
-    const passo = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key];
-    if (!passo) return;
+    const iso = diaPelaTecla(foco, e.key);
+    if (!iso) return;
     e.preventDefault();
-    const [a, m, d] = foco.split('-').map(Number), x = new Date(a, m - 1, d + passo);
-    irPara(x.getFullYear(), x.getMonth(), isoDe(x.getFullYear(), x.getMonth(), x.getDate()));
+    const [a, m] = iso.split('-').map(Number);
+    irPara(a, m - 1, iso);
   });
   // Esc closes only the calendar; the popup stays open.
   cal.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); abrir(false); botao.focus(); } });
