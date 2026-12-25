@@ -189,20 +189,18 @@ function ajustar() {
 // No celular o campo divide a linha com o seletor de modelo: o texto longo ficaria cortado no meio.
 const textoOcupado = noTurno => (matchMedia('(max-width: 520px)').matches ? (noTurno ? tx('Lê entre passos') : tx('Entra na fila')) : noTurno ? tx('Escreva; ele lê entre um passo e outro…') : tx('Escreva a próxima; ela entra na fila…'));
 const paraOAgente = () => (matchMedia('(max-width: 520px)').matches ? tx('Mensagem') : tx`Mensagem para ${agenteFixo?.nome ?? tx('Revy')}`);
-// The open source agent doesn't chat (ops/open-source/config.mjs): its conversations are one per issue or pull request, to read.
-const semChat = () => agenteFixo?.tipo === 'open-source';
-const SEM_CHAT = tx('Este agente ainda não conversa por aqui: ele cuida do repositório no GitHub e te avisa.');
+// The open source agent (ops/open-source/talk.mjs) takes only text: no files, project or skill. Its model is the one of its card.
+const soTexto = () => agenteFixo?.tipo === 'open-source';
 function controles() {
-  const podeEscrever = Boolean(agente?.disponivel && !somenteLeitura && !agenteApagado && !semChat());
+  const podeEscrever = Boolean(agente?.disponivel && !somenteLeitura && !agenteApagado);
   // Falar não abre em cima de um turno de texto: as duas escritas disputariam a mesma conversa.
   voz?.bloquear(!podeEscrever || ocupada() || Boolean(agenteId));
   const livre = !ocupada() && podeEscrever;
   // Com resposta em andamento dá para seguir escrevendo: o Enter põe na fila.
   $('pedido').disabled = !podeEscrever;
   // Claude Code trabalhando: o que se escreve vai a ele, que lê na próxima pausa entre passos.
-  const noTurno = ouveNoMeio(conversa) && !skillEscolhida && !tarefas.ligada() && !cardAtual;
+  const noTurno = ouveNoMeio(conversa) && !skillEscolhida && !tarefas.ligada() && !cardAtual && !soTexto();
   if (agenteApagado) $('pedido').placeholder = MOTIVO_APAGADO;
-  else if (semChat()) $('pedido').placeholder = SEM_CHAT;
   else if (!somenteLeitura) $('pedido').placeholder = tarefas.dica(atuais.length === 0) || (ocupada() ? textoOcupado(noTurno) : paraOAgente());
   const subindo = pend.some(a => a.estado === 'enviando'), falhou = pend.some(a => a.estado === 'erro');
   // Com o turno em curso, o que está no campo (texto, anexo ou os dois) vai para a fila; o anexo que ainda sobe segura o envio.
@@ -292,7 +290,7 @@ function inicio() {
   const vazia = atuais.length === 0;
   $('chat-inicio').hidden = !vazia || Boolean(criando);
   $('criar').hidden = !vazia || !criando;
-  $('pedido').placeholder = semChat() ? SEM_CHAT : somenteLeitura ? tx`Conversa do ${NOME_CANAL[canalAtual]}: aqui é só leitura. Responda pelo ${NOME_CANAL[canalAtual]}.` : !criando ? tx('Escreva sua mensagem…') : criando === 'skill' ? tx('Explique quando usar a skill e o passo a passo…') : tx('Explique o que a rotina deve fazer e quem recebe o resultado…');
+  $('pedido').placeholder = somenteLeitura ? tx`Conversa do ${NOME_CANAL[canalAtual]}: aqui é só leitura. Responda pelo ${NOME_CANAL[canalAtual]}.` : !criando ? tx('Escreva sua mensagem…') : criando === 'skill' ? tx('Explique quando usar a skill e o passo a passo…') : tx('Explique o que a rotina deve fazer e quem recebe o resultado…');
 }
 function abrirCriacao(tipo) {
   criando = tipo;
@@ -2375,7 +2373,7 @@ async function resolverAgente(pedido, abrirId) {
 // A cor dos balões do agente (--cv-cor): a escolhida na gaveta de ajustes; sem escolha, azul no Desenvolvedor e grafite no resto.
 function pintarCor() { $('painel-chat').style.setProperty('--cv-cor', corDoAgente(agenteFixo ?? fichaDaRevy)); }
 function pintarAgente() {
-  document.body.classList.toggle('sem-chat', semChat());
+  document.body.classList.toggle('so-texto', soTexto());
   pintarCor(); $('gv-configurar').href = `/agente?id=${encodeURIComponent(agenteFixo ? agenteId : 'revy')}`;
   const cab = $('cabeca-agente');
   cab.hidden = !agenteId;
@@ -2442,7 +2440,7 @@ async function abrir() {
     audioMotivo = audioLigado ? '' : !dados.audio ? tx('Áudio desligado: a transcrição ainda não foi configurada. Avise quem instalou o Revy Agents.') : tx('Áudio indisponível: este navegador não libera o microfone nesta página.');
     $('nome-agente').textContent = !agente.disponivel ? tx('Agente indisponível') : agente.donoNome ? tx`Agente de ${agente.donoNome}` : tx('Agente');
     // Aviso de modelo: o do seletor deste agente; sem ele (agente de teste), o aviso que o agente deu.
-    const msg = semChat() ? '' : agente.disponivel ? (doTipo && 'aviso' in doTipo ? doTipo.aviso : agente.aviso) : (agente.motivo || tx('O agente não está disponível.'));
+    const msg = agente.disponivel ? (doTipo && 'aviso' in doTipo ? doTipo.aviso : agente.aviso) : (agente.motivo || tx('O agente não está disponível.'));
     semModelo = Boolean(agente.disponivel && msg);
     $('agente-motivo').hidden = !msg;
     $('agente-motivo').textContent = msg ?? '';

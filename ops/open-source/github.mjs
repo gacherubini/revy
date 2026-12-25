@@ -151,11 +151,17 @@ export function createGithub({ repo, token, fetchImpl = fetch, cache = new Map()
       const { items } = await all(`${base}/pulls/${exactNumber(n)}/reviews`);
       return items.filter((r) => r.state !== "PENDING").map((r) => ({ ...commentOf(r, r.pull_request_url), number: n, createdAt: time(r.submitted_at), state: r.state, empty: !String(r.body ?? "").trim() }));
     },
+    async openIssues() {
+      const { items } = await all(`${base}/issues`, { state: "open", sort: "created", direction: "desc" }, { partial: true });
+      return items.map(issueOf).filter((i) => !i.isPull);
+    },
     async openPulls() {
       const { items } = await all(`${base}/pulls`, { state: "open", sort: "created", direction: "desc" });
       return items.map(pullOf);
     },
     pull,
+    /** The newest commit of the main branch. */
+    mainSha: async () => exactSha((await get(`${base}/commits/HEAD`))?.sha),
 
     /** Everyone's messages in a thread, oldest first: { author, round, createdAt, url }. `round`: the one that wrote it, when it was this agent. */
     async messages(n, isPull) {
@@ -180,7 +186,7 @@ export function createGithub({ repo, token, fetchImpl = fetch, cache = new Map()
     /** What a round needs before it starts. `baseSha`: the code as it is without the pull request; in an issue, the main branch now. */
     async about(n) {
       const i = await get(`${base}/issues/${exactNumber(n)}`), p = i.pull_request ? await pull(n) : null;
-      const baseSha = p ? p.baseSha : exactSha((await get(`${base}/commits/HEAD`))?.sha);
+      const baseSha = p ? p.baseSha : await this.mainSha();
       return { number: n, title: p?.title ?? String(i.title ?? ""), isPull: Boolean(p), open: (p ?? i).state === "open", headSha: p?.headSha ?? null, baseSha };
     },
 

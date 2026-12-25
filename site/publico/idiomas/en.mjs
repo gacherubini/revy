@@ -3396,5 +3396,4 @@ export default {
   "Responde issues e revisa pull requests de um repositório do GitHub.": "Answers issues and reviews pull requests of a GitHub repository.",
   "Raciocínio": "Thinking",
   "Escreva como dono/projeto.": "Write it as owner/project.",
-  "Este agente ainda não conversa por aqui: ele cuida do repositório no GitHub e te avisa.": "This agent doesn't chat here yet: it looks after the GitHub repository and tells you.",
 };

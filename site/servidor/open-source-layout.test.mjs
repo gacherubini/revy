@@ -239,17 +239,24 @@ const THREAD = { id: '6b7f1f0e-1c1a-4a55-9a1e-000000000001', agente: 'github', t
 const chat = async (t, options = {}) => {
   const s = await open(t, { path: '/api/agentes', ...options });
   await s.page.route((u) => u.pathname === '/api/conversas', (r) => r.fulfill({ json: { conversas: [THREAD] } }));
+  // This machine may have no Claude: the page is told that it does.
+  await s.page.route((u) => u.pathname === '/api/agente', async (r) => {
+    const answer = await r.fetch(), state = await answer.json(), own = state.seletores?.['open-source'];
+    if (own) Object.assign(own, { aviso: null, modelos: own.modelos.map((m) => ({ ...m, disponivel: true, aviso: null })) });
+    if (state.agente) Object.assign(state.agente, { disponivel: true, motivo: null });
+    return r.fulfill({ response: answer, json: { ...state, ...('disponivel' in state && { disponivel: true, motivo: null }) } });
+  });
   await s.page.goto(`${s.url}/conversa?agente=github`);
   await s.page.locator('#cabeca-agente strong').waitFor();
   return s;
 };
 
-test('Chat: its conversations are read, and the field says why it takes no message', with_, async (t) => {
+test('Chat: it takes a message, with nothing to choose or attach', with_, async (t) => {
   const { page, errors } = await chat(t);
   await page.locator('#conversa', { hasText: 'a resposta que eu daria' }).waitFor().catch(async () => { await page.getByText('#7 Erro ao abrir').first().click(); await page.locator('#conversa', { hasText: 'a resposta que eu daria' }).waitFor(); });
-  assert.equal(await page.locator('#pedido').isDisabled(), true);
-  assert.equal(await page.locator('#pedido').getAttribute('placeholder'), 'Este agente ainda não conversa por aqui: ele cuida do repositório no GitHub e te avisa.');
-  assert.equal(await page.locator('#enviar').isDisabled(), true);
+  const sent = page.waitForRequest((r) => new URL(r.url()).pathname === '/api/claude-code/mensagem', { timeout: 6000 }); sent.catch(() => {});
+  await page.locator('#pedido').fill('o que chegou hoje?'); await page.locator('#enviar').click();
+  assert.equal((await sent).postDataJSON().agente, 'github');
   assert.equal(await page.locator('#modelo-escolha, .cv-mais, #agente-motivo').filter({ visible: true }).count(), 0);
   await shot(page, 'chat-1440-dark-pt');
   await page.locator('#gv-abrir, [aria-controls=gaveta]').first().click();
@@ -261,8 +268,8 @@ test('Chat: its conversations are read, and the field says why it takes no messa
 
 test('Chat at 390 px, light and in English', with_, async (t) => {
   const { page } = await chat(t, { width: 390, height: 844, theme: 'light', lang: 'en' });
-  assert.equal(await page.locator('#pedido').isDisabled(), true);
-  assert.match(await page.locator('#pedido').getAttribute('placeholder'), /doesn't chat|GitHub/);
+  assert.equal(await page.locator('#pedido').isDisabled(), false);
+  assert.equal(await page.locator('#modelo-escolha, .cv-mais').filter({ visible: true }).count(), 0);
   assert.ok(await fits(page));
   await shot(page, 'chat-390-light-en');
 });

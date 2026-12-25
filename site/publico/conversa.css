@@ -1320,7 +1320,5 @@ img.cv-previa{height:auto;max-height:calc(360*var(--u));object-fit:contain;backg
 /* O bloco que uma mensagem do meio fechou (partes-do-turno.mjs) sem nada escrito: só a linha do bloco, sem balão vazio. */
 .cv-msg.assistant.so-bloco>:is(.cv-corpo,.cv-acoes){display:none}
 
-/* The open source agent doesn't chat: nothing to choose or attach, and the field says why. */
-.sem-chat :is(#modelo-escolha,#gv-modelo,.cv-mais,#gravar){display:none!important}
-.sem-chat #pedido{field-sizing:content;height:auto!important;min-height:0;white-space:pre-wrap}
-.sem-chat #pedido::placeholder{white-space:pre-wrap}
+/* The open source agent takes only text: nothing to choose or attach. */
+.so-texto :is(#modelo-escolha,#gv-modelo,.cv-mais){display:none!important}

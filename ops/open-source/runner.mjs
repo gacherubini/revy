@@ -2,7 +2,7 @@
 // arrived, and runs the `claude` for one thread at a time, in restricted mode: no terminal, no files, no internet, only the tools
 // of the round. The end of the round goes to the thread's conversation in the dashboard; with the agent working, it is also
 // published (publish.mjs), with the agent's own key. The keys stay in this process. Nothing written by strangers goes to a log.
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { rmSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -27,11 +27,12 @@ import { isOpenSource } from "./guard.mjs";
 import { loginOfKey, readKey } from "./key.mjs";
 import { mcpConfig } from "./mcp.mjs";
 import { createOwner } from "./owner.mjs";
-import { askNotice, burstNotice, failureNotice, noticesOf, oneLine, reviewNotice, roundText, threadName } from "./notices.mjs";
+import { askNotice, askedNotice, burstNotice, failureNotice, noticesOf, oneLine, reviewNotice, roundText, threadName } from "./notices.mjs";
 import { buildPrompt } from "./prompt.mjs";
 import { MESSAGES_A_DAY, publish, settle } from "./publish.mjs";
 import { createRequests } from "./requests.mjs";
 import { MAX_ROUND_MS } from "./store.mjs";
+import { buildTalk, forDashboard, runTalkTool, talkToolNames } from "./talk.mjs";
 import { runTool, toolNames } from "./tools.mjs";
 import { createWriter } from "./writer.mjs";
 
@@ -40,6 +41,8 @@ const FAILURES_TO_WARN = 3, LIMIT_WITHOUT_TIME_MS = 15 * 60_000;
 // The search has a small limit of its own, back in a minute: the round goes on without it.
 const SEARCHES = ["search_code", "search_threads"];
 // A flood of threads isn't a flood of notices: past these, they become a single one, at most once an hour.
+/** A talk is somebody waiting at the screen. */
+const MAX_TALK_MS = 10 * 60_000;
 const NOTICES_A_CHECK = 5, NOTICES_AN_HOUR = 10, HOUR_MS = 3600_000;
 
 export function createRunner({
@@ -48,7 +51,8 @@ export function createRunner({
   roundFolder = (id) => join(home, lerCliente(raiz).pastaDados, "open-source", "rounds", String(id)), readLimits = () => lerLimites(raiz), saveLimits = (account, windows) => gravarLimites(raiz, account, windows),
 }) {
   let stopped = false, recovered = false, checking = null, working = null, again = false, clock = null, known = null;
-  const rounds = new Map(), health = new Map(), limitedUntil = new Map(), limitWarned = new Map(), badKeys = new Map(), goodKeys = new Map(), budget = {};
+  const rounds = new Map(), health = new Map(), limitedUntil = new Map(), limitWarned = new Map(), badKeys = new Map(), goodKeys = new Map(), talks = new Map(), budget = {};
+  let lastTalk = 0;
 
   const owner = () => Object.entries(lerPessoas(raiz)).find(([, p]) => p?.dono === true)?.[0] ?? null;
   /** Who works now: { agent, name, instructions, repo, account, state, model, effort }. Module off, stopped or an unreadable registry: nobody. */
@@ -144,7 +148,7 @@ export function createRunner({
     // What died with the previous process is closed first, or it would hold the queue. The database may take a while to answer.
     if (!recovered) { await store.recover(); recovered = true; }
     const list = active(), key = JSON.stringify(list.map((a) => [a.agent, a.repo]));
-    for (const r of rounds.values()) if (!list.some((a) => a.agent === r.agent && a.repo === r.repo)) r.control.abort();
+    for (const r of [...rounds.values(), ...talks.values()]) if (!list.some((a) => a.agent === r.agent && a.repo === r.repo)) r.control.abort();
     if (key !== known) {
       await store.keepOnly(list);
       known = key;
@@ -226,6 +230,8 @@ export function createRunner({
       const tests = (await gh.tests(result.commit).catch(() => null))?.state ?? null;
       title = () => reviewNotice({ number, verdict: result.verdict, tests });
     }
+    // The owner asked for it in the chat: they hear how it went.
+    else if (round.events.some((e) => e.note)) title = () => askedNotice({ number, isPull, action: how === "published" ? result.action : "nothing" });
     const said = title && inOwnersLanguage(title);
     if (said) await tell({ agent: a.agent, event: "github", title: said, telegram: `${said}\n${url}`, conversation }).catch(() => {});
     // The buttons show up at once. What was just told above isn't told twice.
@@ -245,7 +251,7 @@ export function createRunner({
       const gh = live.gh = await client(a), login = await gh.viewer();
       about = await gh.about(round.number);
       // Closed or merged while it waited: only a person's comment still deserves a look.
-      if (!about.open && !round.events.some((e) => e.kind === "comment")) { state = "done"; reason = "closed"; return; }
+      if (!about.open && !round.events.some((e) => e.kind === "comment" || e.note)) { state = "done"; reason = "closed"; return; }
       const { isPull } = about, { found } = await settle({ store, gh, a, number: round.number, isPull });
       if (found && round.events.every((e) => e.at <= found)) { state = "done"; reason = "already published"; return; }
       if (keyOf(a) && await store.publishedToday(thread) >= MESSAGES_A_DAY) {
@@ -306,6 +312,43 @@ export function createRunner({
         throw e;
       }
     },
+    /**
+     * The owner's chat (talk.mjs). `history`: [{ from, text }]; `asked`: what they wrote before in this conversation, newest last.
+     * Returns what the `claude` returned, with the text ready for the dashboard. The caller holds the slot and stops it by `signal`.
+     */
+    async talk({ agent, conversation, message, history = [], onEvent, signal }) {
+      const a = active().find((x) => x.agent === agent);
+      if (!a) throw erro(409, "Este agente está parado. Ligue ele em Configurar para conversar.");
+      let gh, login, thread;
+      try { gh = await client(a); login = await gh.viewer(); thread = await store.threadOf({ ...a, conversation }); } catch { throw erro(503, "Não consegui ler o GitHub agora. Tente de novo em alguns minutos."); }
+      await store.talked({ agent, conversation });
+      const id = ++lastTalk, token = randomBytes(32).toString("base64url"), control = new AbortController(), folder = roundFolder(`talk-${id}`);
+      const stop = () => control.abort();
+      signal?.addEventListener("abort", stop, { once: true });
+      if (signal?.aborted) stop();
+      talks.set(id, { a, agent, repo: a.repo, gh, login, token, control, thread, said: [...history.filter((m) => m.from === "maintainer").slice(-1).map((m) => m.text), message], asked: new Set() });
+      try {
+        const tools = talkToolNames(), { system, text } = buildTalk({ name: a.name, instructions: a.instructions, repo: a.repo, owner: login, working: keyOf(a) !== null, thread, history, message });
+        const r = await run({
+          bin, binArgs, cwd: folder, texto: text, sessao: randomUUID(), aoEvento: onEvent, primeira: true, restrito: true, tools, settings: configuracaoRestrita(tools),
+          mcpConfig: { mcpServers: mcpConfig({ kind: "talk", round: id, token, port: port() }) }, sistema: system, provedor: null, modelo: a.model, esforco: a.effort, env: { CLAUDE_CONFIG_DIR: accountFolder(a.account) }, tempoMax: MAX_TALK_MS, sinal: control.signal,
+        });
+        return { ...r, texto: forDashboard(r?.texto) };
+      } finally {
+        signal?.removeEventListener("abort", stop);
+        const { asked } = talks.get(id);
+        talks.delete(id);
+        try { rmSync(folder, { recursive: true, force: true }); } catch { /* what is left is empty of use */ }
+        // The slot of the talk is given back right after this: what was asked for doesn't wait for the next check.
+        if (asked.size) setTimeout(work, 1000).unref?.();
+      }
+    },
+    /** A tool of a running talk, asked by its MCP. */
+    async talkTool(id, token, body) {
+      const talk = talks.get(Number(id)), given = Buffer.from(String(token)), right = Buffer.from(talk?.token ?? "");
+      if (!talk || talk.control.signal.aborted || given.length !== right.length || !timingSafeEqual(given, right)) throw erro(403, "this talk isn't running");
+      return { result: await runTalkTool({ talk, name: body?.name, args: body?.args, gh: talk.gh, store, now: now() }) };
+    },
     /** Starts even with the module off: that is what forgets the old reading, so turning it on later starts from that moment. */
     async start() {
       if (stopped) return;
@@ -315,7 +358,7 @@ export function createRunner({
     async stop() {
       stopped = true;
       clearInterval(clock);
-      for (const r of rounds.values()) r.control.abort();
+      for (const r of [...rounds.values(), ...talks.values()]) r.control.abort();
       await Promise.allSettled([checking, working]);
     },
     idle: async () => { while (checking || working) await Promise.allSettled([checking, working]); },

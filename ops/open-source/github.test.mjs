@@ -36,7 +36,7 @@ test("every request is a GET to api.github.com inside the repository, with the t
 
 test("the client has no way to write", () => {
   const { gh } = github({});
-  assert.deepEqual(Object.keys(gh).sort(), ["about", "changes", "comments", "file", "isFree", "issues", "lineComments", "messages", "openPulls", "people", "pull", "reviews", "searchCode", "searchThreads", "tests", "thread", "viewer"]);
+  assert.deepEqual(Object.keys(gh).sort(), ["about", "changes", "comments", "file", "isFree", "issues", "lineComments", "mainSha", "messages", "openIssues", "openPulls", "people", "pull", "reviews", "searchCode", "searchThreads", "tests", "thread", "viewer"]);
   assert.equal("request" in module, false);
 });
 

@@ -132,10 +132,11 @@ test("it has no terminal in the approvals screen", async (t) => {
   assert.equal(seen.terminal, false);
 });
 
-test("chat is refused with the module on and off, and the screen only shows it when on", (t) => {
+test("its chat never falls on the common agent's path, and the screen only shows it when on", (t) => {
   for (const modulos of [{ openSource: true }, {}]) {
     const raiz = workspace(t, { modulos, agentes: { porteiro: { ...CARD, openSource: BLOCK } } });
-    assert.throws(() => motorDoAgente(raiz, "dona", "porteiro"), (e) => e.status === 409 && /ainda não conversa/.test(e.message));
+    if (modulos.openSource) assert.deepEqual(motorDoAgente(raiz, "dona", "porteiro"), { agente: "porteiro", entrada: "dona--porteiro", soClaudeCode: true, tipo: "open-source", conta: BLOCK.account });
+    else assert.throws(() => motorDoAgente(raiz, "dona", "porteiro"), { status: 404 });
     assert.deepEqual(entradaDoPainel(raiz, "dona--porteiro"), { pessoa: "dona", agente: "porteiro", tipo: "open-source" });
     if (modulos.openSource) assert.equal(estadoAgentes(raiz, "dona", "porteiro").agentes[0].tipo, "open-source");
     else assert.throws(() => estadoAgentes(raiz, "dona", "porteiro"), { status: 404 }, "never as a common agent");
@@ -146,13 +147,13 @@ test("the screen has a model selector for the type", () => {
   assert.ok(seletoresDosTipos({ env: {}, claudeCode: true })["open-source"].modelos.length > 0);
 });
 
-test("the Claude Code path refuses it before doing anything, for a message and for a summary", async (t) => {
+test("a routine, a summary, a channel or someone else never reaches it, and nothing is touched", async (t) => {
   const raiz = workspace(t, { agentes: { porteiro: { ...CARD, openSource: BLOCK } } });
   const touched = [];
   const touch = (name) => async () => { touched.push(name); throw new Error(name); };
   const claude = criarClaudeCode({ raiz, rodar: touch("run"), estadoPassos: () => raiz, login: touch("login"), ciclo: { estadoDe: () => { touched.push("cycle"); return null; } } });
   const order = { texto: "oi", conversa: "7d4c1f0e-8a52-4b7e-9d3a-1c2b3a4d5e6f", pessoa: "dona", agente: "porteiro" };
-  for (const go of [claude.enviar, claude.resumir]) await assert.rejects(go(order), (e) => e.status === 409 && e.message === NO_CHAT);
+  for (const go of [() => claude.resumir(order), () => claude.enviar({ ...order, rotina: { id: "r" } }), () => claude.enviar({ ...order, canal: "telegram" }), () => claude.enviar({ ...order, resumo: "x" }), () => claude.enviar({ ...order, pessoa: "outra" })]) await assert.rejects(go(), (e) => e.status === 409 && e.message === NO_CHAT);
   assert.deepEqual(touched, []);
 });
 
@@ -160,4 +161,28 @@ test("on Telegram the dashboard answers that it doesn't chat, without a model", 
   const raiz = workspace(t, { agentes: { porteiro: { ...CARD, openSource: BLOCK } } });
   const telegram = criarTelegramNoPainel({ raiz, banco: null, env: {}, enviarPeloAgente: async () => assert.fail("nothing else goes out"), claudeCode: { enviar: async () => assert.fail("no model") } });
   assert.deepEqual(await telegram.receber({ entrada: "dona--porteiro", texto: "aprova a PR 3" }), { tratada: true, resposta: NO_CHAT });
+});
+
+test("the owner's message in the dashboard: the account and model of its card, the history as it was, and nothing else of the owner", async (t) => {
+  const raiz = workspace(t, { agentes: { porteiro: { ...CARD, openSource: BLOCK } } }), id = "7d4c1f0e-8a52-4b7e-9d3a-1c2b3a4d5e6f", asked = [], logins = [];
+  let answer = async () => ({ texto: "Chegaram duas. chave-secreta", erro: null, uso: null });
+  const claude = criarClaudeCode({
+    raiz, estadoPassos: () => raiz, home: raiz, segredos: () => ["chave-secreta"], login: async (o) => { logins.push(o); return { estado: "logado", dica: "" }; },
+    rodar: async () => assert.fail("the common path"), openSource: () => ({ talk: async (o) => { asked.push(o); return answer(o); } }),
+    historico: async () => [{ papel: "user", texto: "oi" }, { papel: "assistant", texto: "olá" }, { papel: "user", texto: "o que chegou?" }],
+  });
+  const order = { texto: "o que chegou?", conversa: id, pessoa: "dona", agente: "porteiro", conta: "pessoal", modelo: "claude-code:opus", esforco: "max", projeto: "segredo", skill: "x" };
+  const r = await claude.enviar(order);
+  assert.equal(r.conta, "conta1"); assert.match(r.modelo, /sonnet/); assert.ok(!r.mensagem.includes("chave-secreta")); assert.match(r.mensagem, /^Chegaram duas/);
+  const { onEvent, signal, ...rest } = asked[0];
+  assert.equal(typeof onEvent, "function"); assert.ok(signal instanceof AbortSignal);
+  assert.deepEqual(rest, { agent: "porteiro", conversation: id, message: "o que chegou?", history: [{ from: "maintainer", text: "oi" }, { from: "you", text: "olá" }] });
+
+  answer = (o) => new Promise((_, no) => { o.signal.addEventListener("abort", () => no(Object.assign(new Error("cut"), { cancelado: true }))); assert.equal(claude.emUso("conta1"), true); claude.cancelar({ conversa: id, pessoa: "dona" }); });
+  assert.equal((await claude.enviar(order)).parado, true);
+  answer = async () => { throw Object.assign(new Error("limit"), { limite: { voltaEm: Date.now() + 3600_000 } }); };
+  await assert.rejects(claude.enviar(order), { status: 429 });
+  answer = async () => { throw Object.assign(new Error("parado"), { status: 409 }); };
+  await assert.rejects(claude.enviar(order), { status: 409 });
+  assert.equal(claude.emUso("conta1"), false, "nothing is left holding the account");
 });

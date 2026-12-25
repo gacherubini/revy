@@ -873,7 +873,7 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
         try { dadosTool = JSON.parse(await corpo(pedido, LIMITE_TOOL)); } catch (e) { if (e.status) throw e; throw erro(400,'Envie JSON.'); }
         return json(200,await rotasProspeccao.tool(rotaTool[1],bearer,dadosTool));
       }
-      // The tools of the open source agent (its MCP, on this machine): the same rules as above, with the token of the round.
+      // The tools of the open source agent (its MCP, on this machine): the same rules as above, with the token of the round or of the talk.
       const openSourceTool = OPEN_SOURCE_TOOL.exec(caminho);
       if (openSourceTool) {
         if (!servidor.openSource || !moduloLigado('openSource', raiz)) return json(404,{erro:'Página não encontrada.'});
@@ -882,7 +882,7 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
         if (!ehLoopbackDireto(pedido) || !bearer) return json(403,{erro:'Não permitido.'});
         let body;
         try { body = JSON.parse(await corpo(pedido, OPEN_SOURCE_TOOL_LIMIT)); } catch (e) { if (e.status) throw e; throw erro(400,'Envie JSON.'); }
-        try { return json(200,await servidor.openSource.tool(openSourceTool[1],bearer,body)); }
+        try { return json(200,await servidor.openSource[openSourceTool[1] === 'talk' ? 'talkTool' : 'tool'](openSourceTool[2],bearer,body)); }
         catch (e) { return json(e?.status >= 400 && e.status < 600 ? e.status : 500,{erro:e?.status ? e.message : 'the tool failed'}); }
       }
       if (!aberta) return caminho.startsWith('/api/') ? json(401,{erro:'Sessão encerrada. Entre novamente no painel.'}) : ir(302, '/entrar');
@@ -1992,7 +1992,8 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
           const comConta = contasClaudeLigado() && versaoDoClaude(modeloCC) !== null;
           // Desligado, a conta é sempre a pessoal (o ~/.claude de hoje), venha o que vier do navegador. Ligado, a mesma regra
           // do navegador: a escolhida e, sem ela (aba aberta antes de ligar), a padrão do registro; conta que sumiu cai com aviso.
-          const { conta, aviso: avisoConta } = contasClaudeLigado()
+          // The open source agent runs on the account of its card.
+          const { conta, aviso: avisoConta } = motor?.conta ? { conta: motor.conta, aviso: null } : contasClaudeLigado()
             ? contaEfetiva({ registro: lerContas(raiz), escolhida: typeof dados.conta === 'string' ? dados.conta : null })
             : { conta: 'pessoal', aviso: null };
           // "Resumir e continuar": o resumo sai da sessão da conversa no Claude Code (claude-code.mjs resumir), no modelo e na conta dela.
@@ -2333,7 +2334,7 @@ function iniciar() {
     // O histórico das conversas no banco: a sessão que o motor perdeu recomeça com as últimas mensagens (historico-da-conversa.mjs).
     const conversasDoBanco = criarConversas(banco);
     const historico = (pessoa, id, opcoes) => conversasDoBanco.historico(pessoa, id, opcoes);
-    const claudeCode = criarClaudeCode({ raiz: raizDoPainel, env: process.env, estadoPassos: () => estadoDoOpenClaw(), vagas: criarVagas({ maximo: maximoDeProcessos(process.env) }), prospeccao: { banco: bancoDaProspeccao(banco), porta }, historico });
+    const claudeCode = criarClaudeCode({ raiz: raizDoPainel, env: process.env, estadoPassos: () => estadoDoOpenClaw(), vagas: criarVagas({ maximo: maximoDeProcessos(process.env) }), prospeccao: { banco: bancoDaProspeccao(banco), porta }, historico, openSource: () => servidor.openSource });
     let ocupacao = null;
     try { ocupacao = criarOcupacao(arquivoDoMarcador(pastaDeEstado(raizDoPainel)), { limparJa: false }); } catch { /* fora do git: sem deploy automático para segurar */ }
     const validador = criarValidador({ raiz: raizDoPainel });
