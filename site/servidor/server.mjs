@@ -2385,7 +2385,7 @@ function iniciar() {
       }
       // The open source agent: reads GitHub and rehearses its answers (ops/open-source/runner.mjs). With the module off it does nothing.
       servidor.openSource = createOpenSourceRunner({
-        raiz: raizDoPainel, store: createOpenSourceStore(bancoDaProspeccao(banco)), conversations: criarConversas(banco), approvals: aprovacoes, slots: claudeCode.vagas, port: () => servidor.address()?.port, bin: BINARIO(process.env),
+        raiz: raizDoPainel, store: createOpenSourceStore(bancoDaProspeccao(banco)), conversations: criarConversas(banco), approvals: servidor.aprovacoes, slots: claudeCode.vagas, port: () => servidor.address()?.port, bin: BINARIO(process.env),
         run: (pedido) => claudeCode.usoRecente.durante(() => rodarDoClaude(pedido)), notify: servidor.avisarAgente, sendTelegram: servidor.telegramDoAgente, say: (m) => console.error(`Painel: ${m}`),
       });
       servidor.openSource.start();
