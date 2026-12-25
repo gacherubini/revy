@@ -79,8 +79,8 @@ Mande quantas tarefas quiser: elas entram na fila, e o quadro mostra com quem es
 demorando, e o Desenvolvedor consulta e responde. Funciona em qualquer repositório que você conectar, com o plano do Claude que
 você já paga.
 
-O Dev escreve no modelo da tarefa. O plano, as conferências e as correções pequenas usam um modelo mais leve, para gastar menos
-do seu plano.
+O plano e o código usam o modelo da tarefa. As conferências e as correções pequenas usam um mais leve, para gastar menos da sua
+assinatura.
 
 ## Instalar
 

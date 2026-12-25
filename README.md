@@ -78,7 +78,7 @@ A team of agents takes it from the request to a pull request in your repository:
 Send as many tasks as you like: they line up, and the board shows who has each one. Ask in the chat why one is taking long, and
 the Developer looks it up and answers. It works in any repository you connect, and on the Claude plan you already pay for.
 
-The Dev writes on the task's model. Planning, checking and small corrections run on a lighter one, to spend less of your plan.
+The plan and the code use the task's model. Checking and small corrections run on a lighter one, to spend less of your plan.
 
 ## Install
 
