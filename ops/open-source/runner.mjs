@@ -3,6 +3,7 @@
 // of the round. For now it only rehearses: the end of the round goes to the thread's conversation in the dashboard, and there is no
 // code here that writes to GitHub. The key of GitHub stays in this process. Nothing written by strangers goes to a log.
 import { randomUUID } from "node:crypto";
+import { rmSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { lerAgentes } from "../agente/agentes.mjs";
@@ -21,7 +22,7 @@ import { detect } from "./events.mjs";
 import { createGithub } from "./github.mjs";
 import { isOpenSource } from "./guard.mjs";
 import { mcpConfig } from "./mcp.mjs";
-import { failureNotice, noticesOf, rehearsalText, threadName } from "./notices.mjs";
+import { failureNotice, noticesOf, oneLine, rehearsalText, threadName } from "./notices.mjs";
 import { buildPrompt } from "./prompt.mjs";
 import { MAX_ROUND_MS } from "./store.mjs";
 import { runTool, toolNames } from "./tools.mjs";
@@ -60,7 +61,7 @@ export function createRunner({
   async function write({ agent, repo, number, isPull, title = "", text }) {
     const id = await store.conversationOf({ agent, repo, number });
     const name = inOwnersLanguage(() => threadName(number, isPull));
-    await conversations.registrar(owner(), { id, agente: agent, mensagens: [{ role: "assistant", texto: text, quando: now() }] }, { titulo: title ? `${name} · ${title}` : name });
+    await conversations.registrar(owner(), { id, agente: agent, mensagens: [{ role: "assistant", texto: text, quando: now() }] }, { titulo: title ? `${name} · ${oneLine(title, 100)}` : name });
     return id;
   }
 
@@ -191,6 +192,7 @@ export function createRunner({
     } finally {
       rounds.delete(round.id);
       turn.gravar();
+      try { rmSync(roundFolder(round.id), { recursive: true, force: true }); } catch { /* what is left is empty of use */ }
       if (state === "failed") say(`open source: round ${round.id} failed: ${reason}`);
       const { gaveUp } = await store.finishRound(round.id, state, { reason });
       // The work went back to the queue: if the agent was turned off in the middle, the next check throws it away.

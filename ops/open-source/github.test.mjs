@@ -225,3 +225,9 @@ test("about: what a round needs to know before it starts", async () => {
   assert.deepEqual(await gh.about(5), { number: 5, title: "Muda x", isPull: true, open: true, headSha: SHA, baseSha: BASE });
   assert.deepEqual(await gh.about(4), { number: 4, title: "i", isPull: false, open: false, headSha: null, baseSha: BASE });
 });
+
+test("a big answer isn't kept in memory", async () => {
+  const cache = new Map();
+  await github({ [`${R}/pulls/3`]: json({ ...PULL, body: "x".repeat(2_000_000) }, { headers: { etag: '"v1"' } }) }, { cache }).gh.pull(3);
+  assert.equal(cache.size, 0);
+});

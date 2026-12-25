@@ -3,12 +3,12 @@
 import { SUJEIRA } from "../comum/invisivel.mjs";
 import { tx } from "../comum/texto.mjs";
 
-const oneLine = (text, max) => {
+export const oneLine = (text, max) => {
   const t = String(text ?? "").replace(/[\p{Cc}\p{Zl}\p{Zp}\s]+/gu, " ").replace(SUJEIRA, "").trim();
   return t.length > max ? `${t.slice(0, max - 1)}…` : t;
 };
-/** For the dashboard, which reads Markdown: every sign that could mean something is escaped. */
-const plain = (text) => text.replace(/[\\`*_{}[\]()<>#+\-.!|~:&@]/g, "\\$&");
+/** For the dashboard, which draws Markdown and has no escape sign: inside inline code nothing else is read. */
+const asCode = (text) => `\`${text.replaceAll("`", "'") || " "}\``;
 const isPull = (url) => /\/pull\/\d+/.test(url);
 export const threadName = (number, pull) => (pull ? tx`PR #${number}` : tx`Issue #${number}`);
 
@@ -24,15 +24,15 @@ export function noticesOf(events) {
       return list.length > 1 ? tx`${what} (e mais ${list.length - 1})` : what;
     };
     const line = said(who, title);
-    return { number: n, ids: list.map((e) => e.id), isPull: pull, title: line, url: last.url, telegram: `${line}\n${last.url}`, conversation: `${said(plain(who), plain(title))}\n\n[${tx("Abrir no GitHub")}](${last.url})` };
+    return { number: n, ids: list.map((e) => e.id), isPull: pull, title: line, url: last.url, telegram: `${line}\n${last.url}`, conversation: `${said(asCode(who), asCode(title))}\n\n[${tx("Abrir no GitHub")}](${last.url})` };
   });
 }
 
-/** Text to be shown as it is: inside a fence longer than any run of `~` it has. Nothing in it is drawn, loaded or clickable. */
-export function inFence(text) {
-  const longest = Math.max(2, ...[...String(text).matchAll(/~+/g)].map((m) => m[0].length)), fence = "~".repeat(longest + 1);
-  return `${fence}\n${text}\n${fence}`;
-}
+/**
+ * Text to be shown as it is, in a code block. The dashboard looks for its button and routine blocks in the whole message, and
+ * closes a block at any ```: so the ones of the text become ''', and nothing in it is drawn, loaded or clickable.
+ */
+const inFence = (text) => `\`\`\`\n${String(text).replace(/`{3,}/g, "'''")}\n\`\`\``;
 
 /** What the agent would do, for the thread's conversation. */
 export function rehearsalText({ result, url }) {

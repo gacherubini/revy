@@ -1,7 +1,7 @@
 // The runner end to end on a real Postgres: GitHub, the `claude` and the notices are fakes that record what was asked.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { criarConversas } from "../empresa/conversas.mjs";
@@ -198,4 +198,17 @@ test("with the module off, a database that doesn't answer isn't even worth a lin
   const again = b.another({ store: { ...b.store, recover: async () => { throw new Error("down"); } } });
   await again.start(); await again.stop();
   assert.deepEqual(b.said, []); assert.equal(b.world.tokens, 0);
+});
+
+test("a thread's title enters the name of the conversation in one line and with nothing hidden", db, async (t) => {
+  const b = await bench(t);
+  await b.turn(); b.world.issues = [issue(5, { title: "a\u202eb\u200b\nc" })]; await b.turn();
+  assert.match((await b.messages())[0].titulo, /#5 · ab c$/);
+});
+
+test("the folder of a round goes away with it", db, async (t) => {
+  let there = false;
+  const b = await bench(t, { answer: async (tool, o) => { mkdirSync(join(o.cwd, "tmp"), { recursive: true }); there = existsSync(o.cwd); await tool("nothing_to_do", { reason: "x" }); } });
+  await b.turn(); b.world.issues = [issue(5)]; await b.turn();
+  assert.equal(there, true); assert.equal(existsSync(b.runs[0].cwd), false);
 });

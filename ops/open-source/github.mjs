@@ -5,7 +5,7 @@ import { repoValido } from "../esteira/config.mjs";
 import { temInvisivel } from "../comum/invisivel.mjs";
 
 const API = "https://api.github.com", PER_PAGE = 100, TIMEOUT_MS = 30_000;
-const MAX_JSON = 20 * 1024 * 1024, MAX_LOG = 40 * 1024 * 1024, MAX_CACHE = 300;
+const MAX_JSON = 20 * 1024 * 1024, MAX_LOG = 40 * 1024 * 1024, MAX_CACHE = 200, MAX_CACHED = 512 * 1024;
 const MAX_PAGES = 10, MAX_FILE_PAGES = 30;
 const MAX_BODY = 8_000, MAX_THREAD = 80_000, MAX_DIFF = 250_000, MAX_PATCH = 60_000, MAX_FILE = 100_000, MAX_LOG_TAIL = 20_000, MAX_ENTRIES = 500, MAX_LOGS = 3;
 const SHA = /^[0-9a-f]{40}$/i;
@@ -73,10 +73,10 @@ export function createGithub({ repo, token, fetchImpl = fetch, cache = new Map()
     const r = await send(path, query, known ? { "if-none-match": known.etag } : {});
     if (r.status === 304 && known) { cache.delete(key); cache.set(key, known); return known.data; }
     if (r.status !== 200) { await r.body?.cancel().catch(() => {}); throw refuse(r); }
-    let data;
-    try { data = JSON.parse((await readBytes(r, MAX_JSON)).bytes.toString("utf8")); } catch (e) { throw e?.status ? e : fail("GitHub sent something that isn't JSON", { status: 502 }); }
+    let data, size;
+    try { const { bytes, total } = await readBytes(r, MAX_JSON); size = total; data = JSON.parse(bytes.toString("utf8")); } catch (e) { throw e?.status ? e : fail("GitHub sent something that isn't JSON", { status: 502 }); }
     const etag = r.headers.get("etag");
-    if (etag) { cache.set(key, { etag, data }); if (cache.size > MAX_CACHE) cache.delete(cache.keys().next().value); }
+    if (etag && size <= MAX_CACHED) { cache.set(key, { etag, data }); if (cache.size > MAX_CACHE) cache.delete(cache.keys().next().value); }
     return data;
   }
   /** Every item, page by page. `until(item)`: the first item that is already known ends the reading (list in descending order). */

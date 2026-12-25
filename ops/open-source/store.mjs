@@ -61,6 +61,9 @@ export function createStore(banco) {
 
     /** The oldest thread with work, with everything that waits on it, or null. One round at a time in the whole installation. */
     takeRound: (agents, { now = Date.now() } = {}) => banco.transacao(async (q) => {
+      // Past the life of its token, a round is over: its end couldn't be written (database down at that moment).
+      const { rows: old } = await q("update open_source_rounds set state = 'interrupted', token_hash = null, ended = now() where state = 'running' and started <= now() - $1 * interval '1 millisecond' returning id", [TOKEN_MS]);
+      for (const { id } of old) await release(q, id, true);
       const { rows: [busy] } = await q("select 1 from open_source_rounds where state = 'running'");
       if (busy) return null;
       const { rows: [first] } = await q("select agent, repo, number from open_source_events where state = 'queued' and agent = any($1::text[]) and retry_at <= $2 order by at, id limit 1 for update skip locked", [agents, when(now)]);

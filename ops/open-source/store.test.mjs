@@ -160,3 +160,13 @@ test("a thread chosen by hand enters the queue without a notice, as many times a
   }
   assert.deepEqual(await store.pendingNotices(AGENT), []);
 });
+
+test("a round whose end couldn't be written doesn't hold the queue forever", db, async (t) => {
+  const { banco, store } = await open(t);
+  await save(store, [event("issue:1", 1), event("issue:2", 2, { at: T0 + 1 })]);
+  const lost = await store.takeRound([AGENT]);
+  assert.equal(await store.takeRound([AGENT]), null);
+  await banco.consultar("update open_source_rounds set started = now() - interval '32 minutes'");
+  assert.equal((await store.takeRound([AGENT])).number, 2);
+  assert.equal((await store.round(lost.id)).state, "interrupted");
+});
