@@ -2,7 +2,8 @@
 // events and what changed in the code since each check; criarEsteira (esteira.mjs) is who runs the stages.
 import { createHash } from "node:crypto";
 import { CONFERENCIAS, DA_REVISAO, commitDoFecho, ehFecho, precisa, virouCuidadosa } from "./etapas.mjs";
-import { TESTE, nivelDo } from "./nivel.mjs";
+import { TESTE, nivelDo, sensiveis } from "./nivel.mjs";
+import { onlyCorrections } from "./small-fix.mjs";
 
 // The spec a check read, to know whether it changed later (Dev updates it when the owner changes the request).
 export const marcaDoSpec = (spec) => createHash("sha1").update(String(spec ?? "").replace(/\r\n/g, "\n").trim()).digest("hex").slice(0, 12);
@@ -12,10 +13,11 @@ const SO_APARENCIA = /\.(?:css|png|jpe?g|gif|webp|avif|ico|woff2?|ttf|otf|eot)$/
 const DOCUMENTO = /^(?:.*\/)?(?:README|CHANGELOG)[^/]*\.(?:md|txt)$|^docs\/.*\.(?:md|txt)$/i;
 const nomeDe = (caminho) => caminho.split("/").pop();
 // Does a check that already passed on another commit need repeating because of these files? It only skips when surely nothing it
-// looked at changed; when in doubt (no list, spec changed), it repeats.
-export function alcanca(etapa, arquivos, { spec = "" } = {}) {
+// looked at changed; when in doubt (no list, spec changed), it repeats. `correction`: since that pass there were only corrections, so Security
+// comes back only for a sensitive file (`sensitive`: the project's own prefixes); the review reads the rest of what changed (rodarLado).
+export function alcanca(etapa, arquivos, { spec = "", correction = false, sensitive = [] } = {}) {
   if (!Array.isArray(arquivos)) return true;
-  if (etapa === "seguranca") return arquivos.some((a) => !SO_APARENCIA.test(a));
+  if (etapa === "seguranca") return correction ? sensiveis(arquivos, sensitive).length > 0 : arquivos.some((a) => !SO_APARENCIA.test(a));
   if (etapa === "qa") return arquivos.some((a) => !(TESTE.test(nomeDe(a)) || DOCUMENTO.test(a)) || String(spec).includes(nomeDe(a)));
   return true;
 }
@@ -33,10 +35,11 @@ export function ultimoFecho(lidos, etapa) {
 // What is missing for the PR of commit `cabeca`: { revisao, reprovados, qa }.
 // `revisao`: the sides that still need to run (["review"], ["seguranca"] or both). `reprovados`: those that already failed this commit and
 // whose return has not gone to Dev yet (the other side was still running, or the dashboard crashed midway). `qa`: QA needs to run, after review.
-// Repeats whoever failed, whoever the new code reaches, and everything when the card became careful later; on a careful one, every check is of the
-// commit that goes to the PR. With any check on, at least one saw that commit.
+// Repeats whoever failed, whoever the new code reaches, and everything when the card became careful later; on a careful one, Review and QA are of
+// the commit that goes to the PR, and Security too unless only corrections outside sensitive files came after it. With any check on, at least one
+// saw that commit.
 // `arquivosEntre(commit)`: the files that changed from there to `cabeca`, or null if it could not be known.
-export async function oQueFalta({ card, lidos, ligadas, cabeca = null, spec = "", arquivosEntre = async () => null }) {
+export async function oQueFalta({ card, lidos, ligadas, cabeca = null, spec = "", arquivosEntre = async () => null, sensitive = [] }) {
   const pedidas = CONFERENCIAS.filter((e) => precisa(card, e, ligadas));
   const falta = [], reprovados = [];
   let vista = false;
@@ -48,7 +51,8 @@ export async function oQueFalta({ card, lidos, ligadas, cabeca = null, spec = ""
     if (!f.passou || !cabeca || !f.commit || f.virou || (f.spec && etapa !== "seguranca" && f.spec !== marcaDoSpec(spec))) { falta.push(etapa); continue; }
     if (noCommit) { vista = true; continue; }
     // A closing from before the spec was marked: on another commit, there is no way to know whether it is the same.
-    if (nivelDo(card) === "cuidadosa" || (etapa === "qa" && !f.spec) || alcanca(etapa, await arquivosEntre(f.commit), { spec })) falta.push(etapa);
+    const correction = onlyCorrections(f.depois);
+    if ((nivelDo(card) === "cuidadosa" && !(etapa === "seguranca" && correction)) || (etapa === "qa" && !f.spec) || alcanca(etapa, await arquivosEntre(f.commit), { spec, correction, sensitive })) falta.push(etapa);
   }
   if (!falta.length && !reprovados.length && !vista && pedidas.length) falta.push(pedidas[0]);
   return { revisao: DA_REVISAO.filter((e) => falta.includes(e)), reprovados, qa: falta.includes("qa") };

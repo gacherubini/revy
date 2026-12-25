@@ -31,7 +31,7 @@ test("failed this commit without round yet: waits other side and goes same round
 });
 
 test("round with new code: repeats who failed and who diff reaches; in doubt, repeats", async () => {
-  const lidos = [passou("review", "a"), passou("seguranca", "a"), passou("qa", "a"), verde("b")];
+  const lidos = [passou("review", "a"), passou("seguranca", "a"), passou("qa", "a"), ev("volta", { origem: "dono" }), verde("b")];
   assert.deepEqual(await falta(lidos), { revisao: ["review", "seguranca"], reprovados: [], qa: true });
   assert.deepEqual(await falta(lidos, { entre: ["site/estilo.css"] }), { revisao: ["review"], reprovados: [], qa: true }, "só aparência: a Segurança não repete");
   assert.deepEqual(await falta(lidos, { entre: ["src/a.test.mjs", "docs/uso.md"] }), { revisao: ["review", "seguranca"], reprovados: [], qa: false }, "só teste e documento: o QA não repete");
@@ -41,10 +41,23 @@ test("round with new code: repeats who failed and who diff reaches; in doubt, re
 });
 
 test("cuidadosa: every check is of commit going to PR, and Security runs even off", async () => {
-  const card = { nivel: "cuidadosa" }, lidos = [passou("review", "a"), passou("seguranca", "a"), passou("qa", "a"), verde("b")];
+  const card = { nivel: "cuidadosa" }, lidos = [passou("review", "a"), passou("seguranca", "a"), passou("qa", "a"), ev("volta", { origem: "dono" }), verde("b")];
   assert.deepEqual(await falta(lidos, { card, entre: ["a.css"] }), { revisao: ["review", "seguranca"], reprovados: [], qa: true });
   assert.deepEqual((await falta([verde("b")], { card, ligadas: { ...TODAS, seguranca: false } })).revisao, ["review", "seguranca"]);
   assert.deepEqual((await falta([verde("b")], { ligadas: { ...TODAS, seguranca: false } })).revisao, ["review"]);
+});
+
+test("correction only: Security comes back for a sensitive file, or if it failed; the owner's request brings it back whole", async () => {
+  const volta = (origem) => ev("volta", { origem }), revisao = async (depois, o = {}) => (await falta([passou("review", "a"), passou("seguranca", "a"), ...depois, verde("b")], { ligadas: { ...TODAS, qa: false }, ...o })).revisao;
+  for (const card of [{ nivel: "normal" }, { nivel: "cuidadosa" }]) {
+    for (const origem of ["review", "qa", "checagem"]) assert.deepEqual(await revisao([volta(origem)], { card }), ["review"], `${card.nivel} ${origem}`);
+    assert.deepEqual(await revisao([volta("review")], { card, entre: ["src/a.mjs", "src/login.mjs"] }), ["review", "seguranca"], "arquivo sensível");
+    assert.deepEqual(await revisao([volta("review")], { card, entre: null }), ["review", "seguranca"], "sem a lista, na dúvida repete");
+    for (const origem of ["dono", "decisao", "ci", "comentario", "conflito"]) assert.deepEqual(await revisao([volta("review"), volta(origem)], { card }), ["review", "seguranca"], `${card.nivel} ${origem}`);
+    assert.deepEqual(await revisao([ev("subcard")], { card }), ["review", "seguranca"], "ticket novo é trabalho novo");
+  }
+  const f = await oQueFalta({ card: { nivel: "normal" }, lidos: [passou("review", "a"), passou("seguranca", "a"), volta("review"), verde("b")], ligadas: { ...TODAS, qa: false }, cabeca: "b", spec: SPEC, arquivosEntre: async () => ["pagamento/x.mjs"], sensitive: ["pagamento/"] });
+  assert.deepEqual(f.revisao, ["review", "seguranca"], "o que o projeto marcou como sensível também conta");
 });
 
 test("became cuidadosa with check running or after: checks again", async () => {
