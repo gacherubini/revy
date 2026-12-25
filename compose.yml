@@ -1,9 +1,9 @@
-# O Revy Agents inteiro: `docker compose up -d` e, para ver o endereço que abre o painel, `docker compose logs revy`.
-# Guia: docs/docker.md. As variáveis podem ficar num .env ao lado deste arquivo.
+# The whole Revy Agents: `docker compose up -d` and, to see the address opening the dashboard, `docker compose logs revy`.
+# Guide: docs/docker.md. Variables may go in a .env beside this file.
 name: revy
 
 services:
-  # Roda uma vez: cria a senha do banco no volume `segredos`.
+  # Runs once: creates the database password in volume `segredos`.
   preparar:
     build: .
     image: ${REVY_IMAGEM:-revy:local}
@@ -34,30 +34,30 @@ services:
     image: ${REVY_IMAGEM:-revy:local}
     restart: unless-stopped
     init: true
-    # Fixo, e diferente do nome do serviço (que as outras máquinas da rede usam para achar esta). O gateway guarda no estado
-    # quem o abriu; com um nome novo a cada container, depois de uma queda ele esperaria 5 min achando que há outro de pé.
+    # Fixed, and different from the service name (which other machines on the network use to find this one). The gateway keeps in state
+    # who opened it; with a new name per container, after a crash it would wait 5 min thinking another is up.
     hostname: minha-revy
     depends_on:
       preparar: { condition: service_completed_successfully }
       banco: { condition: service_healthy }
     environment:
-      REVY_DONO: ${REVY_DONO:-}      # quem manda na instalação; só vale na primeira vez
-      REVY_IDIOMA: ${REVY_IDIOMA:-}  # en ou pt; vazio: en. Só vale na primeira vez
-      REVY_EMAIL: ${REVY_EMAIL:-}    # vai nos commits do workspace; só vale na primeira vez
-      REVY_SENHA: ${REVY_SENHA:-}    # senha do painel (10 ou mais); vazia: entra-se com o endereço que aparece no log
-      REVY_DEMO: ${REVY_DEMO:-}      # 1 sobe com uma empresa inventada (docs/docker.md)
-      REVY_NAVEGADOR: ${REVY_NAVEGADOR:-1} # 0 desliga o navegador da Revy, para máquina com pouca memória
+      REVY_DONO: ${REVY_DONO:-}      # who rules the installation; only counts the first time
+      REVY_IDIOMA: ${REVY_IDIOMA:-}  # en or pt; empty: en. Only counts the first time
+      REVY_EMAIL: ${REVY_EMAIL:-}    # goes in workspace commits; only counts the first time
+      REVY_SENHA: ${REVY_SENHA:-}    # dashboard password (10 or more); empty: enter with the address shown in the log
+      REVY_DEMO: ${REVY_DEMO:-}      # 1 starts with an invented company (docs/docker.md)
+      REVY_NAVEGADOR: ${REVY_NAVEGADOR:-1} # 0 turns off Revy's browser, for a low-memory machine
       REVY_PORTA: ${REVY_PORTA:-8787}
-      REVY_PORTA_APPS: ${REVY_PORTA_APPS:-8788} # onde abrem os apps que o Desenvolvedor faz
-      REVY_DOMINIO: ${REVY_DOMINIO:-} # endereço na internet, com o túnel abaixo ou com o compose.dominio.yml
-      REVY_DOMINIO_APPS: ${REVY_DOMINIO_APPS:-} # o endereço dos apps na internet; com o compose.dominio.yml, sai sozinho
-      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-} # token do Cloudflare Tunnel
-      REVY_GOOGLE_ENTRADA: ${REVY_GOOGLE_ENTRADA:-} # só para quem roda o próprio endereço do Google (entrar/README.md)
+      REVY_PORTA_APPS: ${REVY_PORTA_APPS:-8788} # where the apps the Developer makes open
+      REVY_DOMINIO: ${REVY_DOMINIO:-} # address on the internet, with the tunnel below or compose.dominio.yml
+      REVY_DOMINIO_APPS: ${REVY_DOMINIO_APPS:-} # apps address on the internet; with compose.dominio.yml, comes by itself
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-} # Cloudflare Tunnel token
+      REVY_GOOGLE_ENTRADA: ${REVY_GOOGLE_ENTRADA:-} # only for who runs their own Google address (entrar/README.md)
       REVY_GOOGLE_CLIENTE: ${REVY_GOOGLE_CLIENTE:-}
       TZ: ${TZ:-America/Sao_Paulo}
     ports:
-      - "127.0.0.1:${REVY_PORTA:-8787}:8787" # só este computador; nunca tire o 127.0.0.1 sem HTTPS na frente
-      - "127.0.0.1:${REVY_PORTA_APPS:-8788}:8788" # idem
+      - "127.0.0.1:${REVY_PORTA:-8787}:8787" # this computer only; never remove 127.0.0.1 without HTTPS in front
+      - "127.0.0.1:${REVY_PORTA_APPS:-8788}:8788" # same
     volumes:
       - casa:/home/revy
       - segredos:/segredos:ro

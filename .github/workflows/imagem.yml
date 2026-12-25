@@ -1,11 +1,11 @@
-# A imagem pronta da Revy (Dockerfile), para quem sobe com `docker compose pull` em vez de montar: guia em docs/docker.md.
-# Vai para ghcr.io/<dono do repositório>/revy, com as etiquetas `latest` e a do commit, para amd64 e arm64.
+# Revy's ready image (Dockerfile), for who starts with `docker compose pull` instead of building: guide in docs/docker.md.
+# Goes to ghcr.io/<repository owner>/revy, with tags `latest` and the commit's, for amd64 and arm64.
 #
-# Desligado: só publica com o repositório aberto E a variável PUBLICAR_IMAGEM = sim (Settings > Actions > Variables). A imagem
-# leva o Chrome for Testing e o Widevine, que não podem ser redistribuídos sem autorização: .github/workflows/README.md.
+# Off: only publishes with the repository open AND variable PUBLICAR_IMAGEM = sim (Settings > Actions > Variables). The image
+# carries Chrome for Testing and Widevine, which cannot be redistributed without permission: .github/workflows/README.md.
 #
-# Cada arquitetura é montada na própria máquina, sobe do zero (ops/docker/conferir.sh) e só então vai para o registro: o que
-# se publica é a mesma imagem que passou. A PR que mexe neste arquivo e o Run workflow montam e conferem, sem publicar.
+# Each architecture is built on its own machine, starts from scratch (ops/docker/conferir.sh) and only then goes to registry: what
+# is published is the same image that passed. A PR touching this file and Run workflow build and check, without publishing.
 name: imagem
 
 on:
@@ -65,7 +65,7 @@ jobs:
           docker tag revy:local "${imagem}"
           docker push "${imagem}"
 
-  # `latest` só anda quando as duas arquiteturas passaram.
+  # `latest` only moves when both architectures passed.
   juntar:
     needs: montar
     if: github.ref == 'refs/heads/main' && !github.event.repository.private && vars.PUBLICAR_IMAGEM == 'sim'

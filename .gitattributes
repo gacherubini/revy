@@ -1,7 +1,7 @@
 * text=auto eol=lf
 
-# Arquivos em que só se acrescenta linha: dois acréscimos próximos ficam os dois,
-# em vez de virar conflito no rebase do git automático.
+# Files where only lines are appended: two nearby appends both stay,
+# instead of becoming conflict in automatic git rebase.
 MEMORY.md merge=union
 **/MEMORY.md merge=union
 **/_indice.md merge=union
