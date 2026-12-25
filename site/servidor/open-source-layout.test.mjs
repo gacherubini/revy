@@ -183,3 +183,54 @@ test('Routines at 390 px, light and in English', with_, async (t) => {
   assert.ok(await fits(page));
   await shot(page, 'routines-390-light-en');
 });
+
+const create = async (t, options = {}) => {
+  const s = await open(t, { path: '/agentes/novo', block: null, ...options });
+  await s.page.locator('#form').waitFor();
+  await s.page.locator('#moldes-abrir').click();
+  await s.page.locator('.an-molde', { hasText: options.lang === 'en' ? 'GitHub reviewer' : 'Cuida do GitHub' }).click();
+  return s;
+};
+
+test('New agent: the template asks for the repository, shows only Claude and creates a stopped agent', with_, async (t) => {
+  const { page, saved, errors } = await create(t);
+  assert.equal(await page.locator('#boneco').getAttribute('src'), '/personagens/medico.png');
+  await page.locator('#criar').click();
+  await page.locator('#falta-repo').waitFor();
+  assert.equal(await page.locator('#repo').getAttribute('placeholder'), 'dono/projeto');
+  await page.locator('#repo').fill('dono/projeto');
+  await shot(page, 'new-agent-1-1440-dark-pt');
+  await page.locator('#criar').click();
+  assert.deepEqual(await page.locator('#ias button').allTextContents(), ['Claude']);
+  assert.equal(await page.locator('#versoes [aria-checked=true]').textContent(), 'Sonnet');
+  assert.equal(await page.locator('#esforcos [aria-checked=true]').textContent(), 'Médio');
+  assert.equal(await page.locator('#bloco-contas, #aprende, #campo-conta').filter({ visible: true }).count(), 0);
+  await shot(page, 'new-agent-2-1440-dark-pt');
+  await page.locator('#criar').click();
+  await page.waitForURL((u) => u.pathname === '/agente');
+  const [agent] = Object.values(await saved());
+  assert.deepEqual(agent.openSource, { repo: 'dono/projeto', account: 'pessoal', state: 'stopped', model: 'sonnet', effort: 'medium' });
+  assert.equal(agent.personagem, 'medico'); assert.deepEqual(agent.contas, []); assert.equal(agent.aprende, undefined);
+  assert.deepEqual(errors, []);
+});
+
+test('New agent at 390 px, light and in English: the account is a choice only when there is more than one', with_, async (t) => {
+  const { page, saved } = await create(t, { width: 390, height: 844, theme: 'light', lang: 'en', accounts: ['pessoal', 'trabalho'] });
+  await page.locator('#repo').fill('dono/projeto');
+  assert.ok(await fits(page));
+  await shot(page, 'new-agent-1-390-light-en');
+  await page.locator('#criar').click();
+  await page.locator('#conta-claude').selectOption('trabalho');
+  assert.ok(await fits(page));
+  await shot(page, 'new-agent-2-390-light-en');
+  await page.locator('#criar').click();
+  await page.waitForURL((u) => u.pathname === '/agente');
+  assert.equal(Object.values(await saved())[0].openSource.account, 'trabalho');
+});
+
+test('New agent with the module off: no such template', with_, async (t) => {
+  const { page } = await open(t, { path: '/agentes/novo', block: null, modules: { openSource: false } });
+  await page.locator('#form').waitFor();
+  await page.locator('#moldes-abrir').click();
+  assert.equal(await page.locator('.an-molde', { hasText: 'Cuida do GitHub' }).count(), 0);
+});

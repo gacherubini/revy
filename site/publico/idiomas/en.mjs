@@ -3355,4 +3355,8 @@ export default {
   "Responde e revisa em {0}": "Answers and reviews on {0}",
   "Quando chegar item novo no GitHub": "When something new arrives on GitHub",
   "Ligar {0}": "Turn on {0}",
+  "Cuida do GitHub": "GitHub reviewer",
+  "Responde issues e revisa pull requests de um repositório do GitHub.": "Answers issues and reviews pull requests of a GitHub repository.",
+  "Raciocínio": "Thinking",
+  "Escreva como dono/projeto.": "Write it as owner/project.",
 };
