@@ -566,11 +566,12 @@ test("outside local mode, macOS and Linux still without installer", () => {
 
 // Digest of VPS units (not local) generated BEFORE Task 8 change: VPS must stay equal. The timer one changed on
 // purpose in 21b7f92 (TimeoutStartSec 30 to 70 min, routine with 30 min on gateway).
+// All changed again when ops/operacao/servico.mjs became ops/operations/service.mjs: only the paths differ.
 test("outside local mode, Linux units come identical to before", () => {
   const esperado = {
-    gateway: "afff22cb26f7628b", painel: "6ac5149158daff6e", tunel: "bf20cc611f3239f6", xvfb: "9adb1bb66803c4fa", novnc: "4fe4bde52af880de",
-    navegador: "9c552fb2bbcd62f2", timer: "d95e9de7475cf5c8", "timer-lento": "74f4c9765acd4098", vigia: "34ceff87b7fd6f02",
-    resumo: "790bafdfad570449", backup: "36379d462e87346c", deploy: "7cac20c22e613595",
+    gateway: "e237d48269ec41c1", painel: "854a27af92849ece", tunel: "7d3bed1e5f3d8e08", xvfb: "0f0ce098c720c43b", novnc: "f9e162d3d766beb7",
+    navegador: "bde8c3e7afcea66d", timer: "cdc3f660278ee470", "timer-lento": "a44af676c877e53f", vigia: "e3f03d2e5340ddb9",
+    resumo: "120cbcaefc103248", backup: "1bfd2f406e594727", deploy: "2ec874f12fb85fdf",
   };
   for (const [nome, digest] of Object.entries(esperado)) {
     const u = unitDoServico(nome, { motor: "/opt/motor", workspace: "/srv/ws-inexistente", node: "/usr/bin/node", casa: "/home/u" });
