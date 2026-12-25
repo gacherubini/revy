@@ -40,7 +40,7 @@ async function abrir(t, { largura = 1440, altura = 800, idioma = 'pt', google = 
 // What passes screen edge, and box of each selector.
 const medir = (p, seletores) => p.evaluate((ss) => ({ fora: document.documentElement.scrollWidth - innerWidth, desce: document.documentElement.scrollHeight - innerHeight, caixas: ss.map((s) => { const r = document.querySelector(s).getBoundingClientRect(); return { s, x: Math.round(r.left), l: Math.round(r.width), a: Math.round(r.height), y: Math.round(r.top) }; }) }), seletores);
 
-for (const [largura, altura] of TELAS) test(`entrar a ${largura}: cabe, alinhado, com o Google e sem ele`, sem, async (t) => {
+for (const [largura, altura] of TELAS) test(`entrar a ${largura}: fits, aligned, with Google and without`, sem, async (t) => {
   for (const google of [true, false]) {
     const { p, url } = await abrir(t, { largura, altura, google });
     await p.goto(`${url}/entrar`); await p.evaluate(() => document.fonts.ready);
@@ -52,7 +52,7 @@ for (const [largura, altura] of TELAS) test(`entrar a ${largura}: cabe, alinhado
   }
 });
 
-test('entrar: senha errada avisa junto do campo; o olho mostra e esconde; entrar abre o painel', sem, async (t) => {
+test('sign in: wrong password warns beside field; eye shows and hides; signing in opens dashboard', sem, async (t) => {
   const { p, url } = await abrir(t);
   await p.goto(`${url}/entrar`);
   await p.getByLabel('Email ou usuário').fill('ana'); await p.locator('#senha').fill('errada');
@@ -64,7 +64,7 @@ test('entrar: senha errada avisa junto do campo; o olho mostra e esconde; entrar
   await p.waitForURL(`${url}/`);
 });
 
-test('a página de entrar apaga o que o navegador guardou de quem saiu; o tema e a fila de mensagens ficam', sem, async (t) => {
+test('sign-in page erases what browser kept of who left; theme and message queue stay', sem, async (t) => {
   const { p, url } = await abrir(t);
   await p.goto(`${url}/entrar/esqueci`);
   await p.evaluate(() => {
@@ -75,7 +75,7 @@ test('a página de entrar apaga o que o navegador guardou de quem saiu; o tema e
   assert.deepEqual(await p.evaluate(() => [Object.keys(localStorage).sort(), Object.keys(sessionStorage)]), [['revy-tema', 'vb:fila:1'], []]);
 });
 
-test('senha esquecida e a página em inglês', sem, async (t) => {
+test('forgotten password and English page', sem, async (t) => {
   for (const [largura, altura] of TELAS) {
     const { p, url } = await abrir(t, { largura, altura, idioma: 'en' });
     await p.goto(`${url}/entrar`); await p.getByRole('heading', { name: 'Sign in to Revy Agents' }).waitFor(); await foto(p, `entrar-${largura}-en`);
@@ -86,7 +86,7 @@ test('senha esquecida e a página em inglês', sem, async (t) => {
   }
 });
 
-test('Meu perfil: a janela do Google, desligada e ligada', sem, async (t) => {
+test('My profile: Google window, off and on', sem, async (t) => {
   for (const [largura, altura, tema] of [[1440, 800, 'dark'], [1440, 800, 'light'], [390, 844, 'dark']]) {
     const { p, url, raiz } = await abrir(t, { largura, altura, tema, google: false });
     await p.goto(`${url}/entrar`); await p.locator('#usuario').fill('ana'); await p.locator('#senha').fill('senha-da-ana-123'); await p.keyboard.press('Enter'); await p.waitForURL(`${url}/`);

@@ -61,7 +61,7 @@ const foto = async (p, nome) => {
   await p.screenshot({ path: join(FOTOS, nome), fullPage: larga });
 };
 
-test('o perfil não mostra a memória: só o cartão "Sobre você", que leva para ela', sem, async (t) => {
+test('profile does not show memory: only "Sobre você" card, leading to it', sem, async (t) => {
   const { p, pedidos } = await abrir(t, { rota: '/perfil' });
   await p.locator('#sobre-abrir:not([hidden])').waitFor();
   assert.equal(await p.locator('#mem').count(), 0);
@@ -71,7 +71,7 @@ test('o perfil não mostra a memória: só o cartão "Sobre você", que leva par
 });
 
 for (const largura of [1440, 390]) {
-  test(`dono a ${largura} px: o menu tem Memória e ela abre a página`, sem, async (t) => {
+  test(`owner at${largura} px: menu has Memory and it opens page`, sem, async (t) => {
     const { p } = await abrir(t, { largura, rota: '/perfil' });
     // On phone person lives at drawer bottom: open drawer first.
     if (largura <= 760) { await p.click('#sb-abrir'); await p.waitForTimeout(350); }
@@ -89,7 +89,7 @@ for (const largura of [1440, 390]) {
 }
 
 for (const largura of [1440, 390]) {
-  test(`dono a ${largura} px: grupos, editar, esquecer com Desfazer e ensinar`, sem, async (t) => {
+  test(`owner at${largura} px: groups, edit, forget with Undo and teach`, sem, async (t) => {
     const { p, raiz } = await abrir(t, { largura });
     const mem = p.locator('#mem');
     await mem.waitFor();
@@ -136,7 +136,7 @@ for (const largura of [1440, 390]) {
   });
 }
 
-test('sem nada guardado: frase calma e o campo de ensinar', sem, async (t) => {
+test('nothing stored: calm sentence and teach field', sem, async (t) => {
   const { p } = await abrir(t, { vazio: true });
   await p.locator('#mem').waitFor();
   assert.match(await p.locator('#mem').innerText(), /Ainda não guardei nada sobre você/);
@@ -144,7 +144,7 @@ test('sem nada guardado: frase calma e o campo de ensinar', sem, async (t) => {
   await foto(p, 'memoria-vazio.png');
 });
 
-test('esquecer a 1a e a 3a linha do mesmo arquivo: só essas duas somem', sem, async (t) => {
+test('forget 1st and 3rd line of same file: only those two vanish', sem, async (t) => {
   const { p, raiz } = await abrir(t);
   await writeFile(join(raiz, 'MEMORY.md'), '# M\n\n- 2026-12-04: quatro\n- 2026-12-03: tres\n- 2026-12-02: dois\n- 2026-12-01: um\n');
   await p.reload();
@@ -158,7 +158,7 @@ test('esquecer a 1a e a 3a linha do mesmo arquivo: só essas duas somem', sem, a
   assert.deepEqual(await lembro.locator('.mem-item .mem-texto').allTextContents(), ['tres', 'um']);
 });
 
-test('arquivo mudou por fora: avisa e recarrega a lista', sem, async (t) => {
+test('file changed outside: warns and reloads list', sem, async (t) => {
   const { p, raiz } = await abrir(t);
   const mem = p.locator('#mem'); await mem.waitFor();
   await writeFile(join(raiz, 'USER.md'), '# U\n\n- Nome: Outro nome\n');
@@ -170,7 +170,7 @@ test('arquivo mudou por fora: avisa e recarrega a lista', sem, async (t) => {
   assert.equal(await mem.locator('.mem-item', { hasText: 'Trato' }).count(), 0);
 });
 
-test('fechar a página com o Desfazer na tela ainda esquece (keepalive)', sem, async (t) => {
+test('closing page with Undo on screen still forgets (keepalive)', sem, async (t) => {
   const { p, raiz } = await abrir(t);
   const mem = p.locator('#mem'); await mem.waitFor();
   await mem.locator('.mem-item', { hasText: 'Escrita no brain' }).getByRole('button', { name: /^Esquecer/ }).click();

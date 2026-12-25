@@ -61,7 +61,7 @@ async function viaHttp(t, tela, metodo, caminho) {
   return pedir(porta, metodo, caminho);
 }
 
-test('tela: GET /tela/vnc.html repassa status, tipo e corpo, com a CSP da tela', async (t) => {
+test('screen: GET /tela/vnc.html passes status, type and body, with screen CSP', async (t) => {
   const alvo = await alvoFalso(t);
   const tela = criarTela({ porta: alvo.porta });
   const r = await viaHttp(t, tela, 'GET', '/tela/vnc.html');
@@ -73,7 +73,7 @@ test('tela: GET /tela/vnc.html repassa status, tipo e corpo, com a CSP da tela',
 });
 
 // Who listens on noVNC port (screen off and another program there) does not gain a dashboard page, with owner session.
-test('tela: página servida por essa porta não roda script na origem do painel; o módulo do noVNC segue importável', { skip: !encontrarChrome(), timeout: 60000 }, async (t) => {
+test('screen: page served by that port runs no script on dashboard origin; noVNC module stays importable', { skip: !encontrarChrome(), timeout: 60000 }, async (t) => {
   const alvo = http.createServer((q, s) => {
     const js = q.url.endsWith('.js');
     s.writeHead(200, { 'Content-Type': js ? 'text/javascript' : 'text/html' });
@@ -90,7 +90,7 @@ test('tela: página servida por essa porta não roda script na origem do painel;
   assert.equal(await p.evaluate(async () => (await import('/tela/x.js')).default), 1);
 });
 
-test('tela: caminho com .. , %2e%2e, // ou \ é 400 e não chega ao alvo', async (t) => {
+test('screen: path with .. , %2e%2e, // or \ is 400, does not reach target', async (t) => {
   const alvo = await alvoFalso(t);
   const tela = criarTela({ porta: alvo.porta });
   for (const c of ['/tela/../etc/passwd', '/tela/%2e%2e/x', '/tela/a//b', '/tela/a%5Cb', '/tela/%zz']) {
@@ -100,7 +100,7 @@ test('tela: caminho com .. , %2e%2e, // ou \ é 400 e não chega ao alvo', async
   assert.deepEqual(alvo.vistos, []);
 });
 
-test('tela: alvo fora do ar vira 502 com a frase', async (t) => {
+test('screen: offline target becomes 502 with sentence', async (t) => {
   const srv = http.createServer();
   const porta = await ouvir(srv);
   await fechar(srv);
@@ -110,7 +110,7 @@ test('tela: alvo fora do ar vira 502 com a frase', async (t) => {
   assert.match(r.corpo, /A tela da VPS não respondeu\./);
 });
 
-test('tela: POST é 405', async (t) => {
+test('screen: POST is 405', async (t) => {
   const alvo = await alvoFalso(t);
   const tela = criarTela({ porta: alvo.porta });
   const r = await viaHttp(t, tela, 'POST', '/tela/vnc.html');
@@ -129,7 +129,7 @@ function clienteUpgrade(t, porta, caminho, extra = '') {
   });
 }
 
-test('tela: upgrade de /tela/websockify chega ao alvo como GET /websockify e os bytes passam nos dois sentidos; fechar um lado fecha o outro', async (t) => {
+test('screen: /tela/websockify upgrade reaches target as GET /websockify, bytes both ways; closing one closes other', async (t) => {
   let hospedeiro;
   let alvoSock;
   const alvo = await alvoFalso(t, (q, sock) => {
@@ -157,7 +157,7 @@ test('tela: upgrade de /tela/websockify chega ao alvo como GET /websockify e os 
   await fechou;
 });
 
-test('tela: upgrade de outro caminho fecha o socket sem conectar', async (t) => {
+test('screen: other path upgrade closes socket without connecting', async (t) => {
   let conexoes = 0;
   const tela = criarTela({ conectar: () => { conexoes++; throw new Error('não devia conectar'); } });
   const porta = await painel(t, tela);
@@ -166,7 +166,7 @@ test('tela: upgrade de outro caminho fecha o socket sem conectar', async (t) => 
   assert.equal(conexoes, 0);
 });
 
-test('tela: disponivel() true com o alvo de pé, false sem ele', async (t) => {
+test('screen: disponivel() true with target up, false without', async (t) => {
   const alvo = await alvoFalso(t);
   assert.equal(await criarTela({ porta: alvo.porta }).disponivel(), true);
   const srv = http.createServer();
@@ -175,7 +175,7 @@ test('tela: disponivel() true com o alvo de pé, false sem ele', async (t) => {
   assert.equal(await criarTela({ porta }).disponivel(), false);
 });
 
-test('tela: upgrade não repassa cookie, authorization nem origin ao alvo', async (t) => {
+test('screen: upgrade passes no cookie, authorization or origin to target', async (t) => {
   let cab;
   const alvo = await alvoFalso(t, (q, sock) => { cab = q.headers; sock.write('HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\n'); });
   const porta = await painel(t, criarTela({ porta: alvo.porta }));
@@ -187,7 +187,7 @@ test('tela: upgrade não repassa cookie, authorization nem origin ao alvo', asyn
   assert.equal(cab['sec-websocket-key'], 'abc');
 });
 
-test('tela: redirect do alvo não é seguido e vira 502', async (t) => {
+test('screen: target redirect not followed, becomes 502', async (t) => {
   let opcoes;
   const buscar = async (u, o) => { opcoes = o; return { status: 302, headers: new Headers({ location: 'http://x' }), arrayBuffer: async () => new ArrayBuffer(0) }; };
   const tela = criarTela({ buscar });

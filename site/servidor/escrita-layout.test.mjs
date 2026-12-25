@@ -93,7 +93,7 @@ function conferirEscrita(qs, visto = VISTO, { salto = 40 } = {}) {
 }
 
 for (const [motor, modelo] of [['gateway', undefined], ['claude-code', 'claude-code']]) {
-  test(`de uma vez (${motor}, agente inventado): a resposta é escrita do começo ao fim, formatada, e o Copiar leva o texto inteiro`, sem, async (t) => {
+  test(`at once (${motor}, invented agent): answer written start to end, formatted, and Copy takes whole text`, sem, async (t) => {
     const r = await abrir(t, { modelo, turno: async (ev) => { ev({ tipo: 'inicio' }); await esperar(500); ev({ tipo: 'fim', ok: true }); return { mensagem: RESPOSTA }; } });
     await r.mandar();
     await r.p.waitForFunction(() => window.__q.at(-1)?.texto.length > 60);
@@ -113,7 +113,7 @@ for (const [motor, modelo] of [['gateway', undefined], ['claude-code', 'claude-c
     assert.deepEqual(r.erros, []);
   });
 
-  test(`em pedaços (${motor}, agente inventado): a gravada chega no meio da escrita e continua do mesmo ponto, com os mesmos nós e a seleção`, sem, async (t) => {
+  test(`in pieces (${motor}, invented agent): written one arrives mid writing and continues from same point, same nodes and selection`, sem, async (t) => {
     const r = await abrir(t, { modelo, turno: async (ev) => {
       ev({ tipo: 'inicio' });
       for (let n = 40; n < RESPOSTA.length; n += 40) { ev({ tipo: 'parcial', texto: RESPOSTA.slice(0, n) }); await esperar(250); }
@@ -135,7 +135,7 @@ for (const [motor, modelo] of [['gateway', undefined], ['claude-code', 'claude-c
 const GRAVADA = { id: ID(1), titulo: 'Pedidos', agente: AGENTE, mensagens: [{ role: 'user', texto: 'confere', quando: Date.now() - 5000 }, { role: 'assistant', texto: RESPOSTA, quando: Date.now() - 1000 }] };
 const OUTRA = { id: ID(2), titulo: 'Outra', agente: AGENTE, mensagens: [{ role: 'user', texto: 'oi' }, { role: 'assistant', texto: 'Tudo certo na outra conversa.' }] };
 
-test('conversa reaberta, recarregada e trocada: a fala antiga entra inteira', sem, async (t) => {
+test('reopened, reloaded and switched conversation: old speech enters whole', sem, async (t) => {
   const r = await abrir(t, { gravadas: [GRAVADA, OUTRA], caminho: `/conversa?agente=${AGENTE}&abrir=${ID(1)}` });
   await inteira(r.p); assert.deepEqual((await quadros(r.p, VISTO)).map((q) => q.texto.length), [VISTO.length]);
   await r.p.reload(); await inteira(r.p); assert.deepEqual((await quadros(r.p, VISTO)).map((q) => q.texto.length), [VISTO.length]);
@@ -145,7 +145,7 @@ test('conversa reaberta, recarregada e trocada: a fala antiga entra inteira', se
   assert.deepEqual(r.erros, []);
 });
 
-test('movimento reduzido: a resposta entra inteira', sem, async (t) => {
+test('reduced motion: answer enters whole', sem, async (t) => {
   const r = await abrir(t, { movimento: false, turno: async (ev) => { ev({ tipo: 'inicio' }); await esperar(300); ev({ tipo: 'fim', ok: true }); return { mensagem: RESPOSTA }; } });
   await r.mandar(); await inteira(r.p);
   assert.deepEqual((await quadros(r.p, VISTO)).map((q) => q.texto.length), [VISTO.length]);
@@ -156,7 +156,7 @@ const LONGA = Array.from({ length: 24 }, (_, i) => `Parágrafo ${i + 1}: ${'as f
 const longaVista = LONGA.replaceAll('\n\n', '');
 const deUmaVez = (mensagem) => async (ev) => { ev({ tipo: 'inicio' }); await esperar(300); ev({ tipo: 'fim', ok: true }); return { mensagem }; };
 
-test('rolagem: segue o fim enquanto escreve; quem sobe um pouco não é puxado; "ir ao fim" termina a escrita', sem, async (t) => {
+test('scroll: follows end while writing; who scrolls up a bit not pulled; "ir ao fim" finishes writing', sem, async (t) => {
   const r = await abrir(t, { altura: 600, turno: deUmaVez(LONGA) });
   await r.mandar();
   await r.p.waitForFunction(() => { const c = document.getElementById('conversa'); return c.scrollHeight > c.clientHeight + 300; });
@@ -173,7 +173,7 @@ test('rolagem: segue o fim enquanto escreve; quem sobe um pouco não é puxado; 
   assert.deepEqual(r.erros, []);
 });
 
-test('trocar de conversa no meio da escrita e voltar: inteira; aba escondida: inteira', sem, async (t) => {
+test('switching conversation mid writing and back: whole; hidden tab: whole', sem, async (t) => {
   const r = await abrir(t, { gravadas: [OUTRA], turno: deUmaVez(LONGA) });
   await r.mandar(); await r.p.waitForFunction(() => window.__q.at(-1)?.texto.length > 40);
   await r.p.locator('.hist-abrir', { hasText: 'Outra' }).click(); await inteira(r.p, 'Tudo certo na outra conversa.');
@@ -185,7 +185,7 @@ test('trocar de conversa no meio da escrita e voltar: inteira; aba escondida: in
   assert.deepEqual(r.erros, []);
 });
 
-test('Parar no meio: o que já tinha chegado fica na fala, e continua lá depois de recarregar', sem, async (t) => {
+test('Stop midway: what arrived stays in speech, and remains after reload', sem, async (t) => {
   const r = await abrir(t, { turno: async (ev, { parado }) => { ev({ tipo: 'inicio' }); ev({ tipo: 'parcial', texto: RESPOSTA.slice(0, 110) }); await parado; ev({ tipo: 'fim', ok: false }); return { mensagem: '_Parado a pedido._', parado: true }; } });
   await r.mandar(); await r.p.waitForFunction(() => window.__q.at(-1)?.texto.length > 20);
   await r.p.locator('#cancelar').click();
@@ -196,7 +196,7 @@ test('Parar no meio: o que já tinha chegado fica na fala, e continua lá depois
   assert.deepEqual(r.erros, []);
 });
 
-test('página recarregada no meio do turno, depois Parar: o que já tinha chegado fica, na tela e na conversa gravada', sem, async (t) => {
+test('page reloaded mid turn, then Stop: what arrived stays, on screen and in written conversation', sem, async (t) => {
   const andamento = [], conversa = ID(3), pergunta = { role: 'user', texto: 'confere os pedidos', quando: Date.now() - 60_000 };
   const gravadas = [{ id: conversa, titulo: 'Pedidos', agente: AGENTE, mensagens: [pergunta] }], lote = [{ tipo: 'inicio', t: Date.now() - 60_000 }, { tipo: 'parcial', texto: RESPOSTA.slice(0, 110) }];
   andamento.push({ conversa, texto: pergunta.texto, agente: AGENTE, desde: Date.now() - 60_000 });
@@ -226,7 +226,7 @@ async function abrirCard(t, { ha = 0 } = {}) {
   } });
   return { ...r, msgs, estado, lote, andamento };
 }
-test('card (agente inventado): o texto do passo é escrito, a fala gravada chega no meio e continua dele; a que a esteira grava sozinha também é escrita', sem, async (t) => {
+test('card (invented agent): step text is written, written speech arrives midway and continues it; pipeline-written alone also written', sem, async (t) => {
   const r = await abrirCard(t), { msgs, estado, lote, andamento } = r;
   await r.p.locator('.cv-msg.digitando .cv-cartao').waitFor(); await esperar(600); await zerar(r.p);
   lote.push({ tipo: 'parcial', texto: RESPOSTA });
@@ -242,7 +242,7 @@ test('card (agente inventado): o texto do passo é escrito, a fala gravada chega
   assert.deepEqual(r.erros, []);
 });
 
-test('card parado: o que já tinha chegado fica acima do aviso, e a releitura que muda a fala não o tira', sem, async (t) => {
+test('stopped card: what arrived stays above notice, reread changing speech does not remove', sem, async (t) => {
   const r = await abrirCard(t), { msgs, estado, lote, andamento } = r, visto = `${VISTO.slice(0, 110)}Parado a pedido.`;
   await r.p.locator('.cv-msg.digitando .cv-cartao').waitFor(); await esperar(600); await zerar(r.p);
   lote.push({ tipo: 'parcial', texto: RESPOSTA.slice(0, 110) }); await r.p.waitForFunction(() => window.__q.at(-1)?.texto.length > 30);
@@ -255,7 +255,7 @@ test('card parado: o que já tinha chegado fica acima do aviso, e a releitura qu
   assert.deepEqual(r.erros, []);
 });
 
-test('card recarregado no meio do passo: o que já tinha chegado entra inteiro e o resto é escrito; a mensagem lida fecha a fala sem reescrever', sem, async (t) => {
+test('card reloaded mid step: what arrived enters whole and rest written; read message closes speech without rewriting', sem, async (t) => {
   const r = await abrirCard(t, { ha: 60_000 }), { lote } = r, parte = RESPOSTA.slice(0, 110);
   lote.push({ tipo: 'parcial', texto: parte });
   await r.p.waitForFunction(() => window.__q.length); await r.p.reload(); await r.p.waitForFunction(() => window.__q?.length);

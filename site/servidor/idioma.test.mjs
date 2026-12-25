@@ -18,7 +18,7 @@ const traduzDado = criarTxDado(enDoAgente, partes);
 const PUBLICA = join(import.meta.dirname, '..', 'publico');
 const buracos = (s) => [...s.matchAll(/\{\d+\}/g)].map((m) => m[0]).sort().join();
 
-test('a ordem do idioma: escolha da pessoa, cookie, instalação, português', () => {
+test('language order: person choice, cookie, install, Portuguese', () => {
   assert.equal(idiomaDoPedido({ pessoa: 'en', cookie: 'painel_idioma=pt', instalacao: 'pt' }), 'en');
   assert.equal(idiomaDoPedido({ cookie: 'a=1; painel_idioma=en', instalacao: 'pt' }), 'en');
   assert.equal(idiomaDoPedido({ cookie: 'x_painel_idioma=en', instalacao: 'pt' }), 'pt');
@@ -27,7 +27,7 @@ test('a ordem do idioma: escolha da pessoa, cookie, instalação, português', (
   assert.match(cookieDoIdioma('en', true), /^painel_idioma=en;.*Secure$/);
 });
 
-test('cada tradução tem os mesmos valores e o mesmo espaço nas pontas do português', () => {
+test('each translation has same values and same edge space as Portuguese', () => {
   for (const [pt, ingles] of Object.entries(en)) {
     assert.ok(ingles.trim(), pt);
     assert.equal(buracos(ingles), buracos(pt), pt);
@@ -36,13 +36,13 @@ test('cada tradução tem os mesmos valores e o mesmo espaço nas pontas do port
   }
 });
 
-test('todo texto das páginas tem inglês', () => {
+test('all page text has English', () => {
   const falta = [];
   for (const f of readdirSync(PUBLICA).filter((f) => f.endsWith('.html'))) trocarTextosDoHtml(readFileSync(join(PUBLICA, f), 'utf8'), (s) => { if (!Object.hasOwn(en, s)) falta.push(`${f}: ${s}`); return s; });
   assert.deepEqual(falta, []);
 });
 
-test('todo texto marcado no código do painel tem inglês', () => {
+test('all marked text in dashboard code has English', () => {
   const falta = [];
   for (const f of readdirSync(PUBLICA).filter((f) => /\.m?js$/.test(f) && !/\.test\.mjs$/.test(f) && f !== 'idioma.mjs')) {
     for (const m of readFileSync(join(PUBLICA, f), 'utf8').matchAll(/\btx\((['"])((?:\\.|(?!\1).)*)\1\)/g)) {
@@ -53,7 +53,7 @@ test('todo texto marcado no código do painel tem inglês', () => {
   assert.deepEqual(falta, []);
 });
 
-test('card: a frase do agora e o motivo do modo saem em inglês; o motivo que o Grill escreveu passa como está', () => {
+test('card: now sentence and mode reason come in English; Grill-written reason passes as is', () => {
   const fonte = readFileSync(join(import.meta.dirname, '..', '..', 'ops', 'esteira', 'progresso.mjs'), 'utf8');
   const frases = [...[...fonte.matchAll(/\btx\("([^"]+)"\)/g)].map((m) => m[1]), ...[...fonte.matchAll(/\btx`([^`]+)`/g)].map((m) => { let i = 0; return m[1].replace(/\$\{[^}]+\}/g, () => `{${i++}}`); })];
   assert.ok(frases.length > 30);
@@ -66,26 +66,26 @@ test('card: a frase do agora e o motivo do modo saem em inglês; o motivo que o 
   assert.equal(traduzirResposta('en', '/api/esteira/cards', { cards: [{ progresso: null, modo: null }] }).cards[0].progresso, null);
 });
 
-test('traduzirCom: valores entram uma vez só, e texto da pessoa parecido com marca não vira valor', () => {
+test('traduzirCom: values enter once, and mark-like person text does not become value', () => {
   assert.equal(traduzirCom({ 'Apagar {0}?': 'Delete {0}?' }, ['Apagar ', '?'], '{0} $& x'), 'Delete {0} $& x?');
   assert.equal(traduzirCom(null, ['Apagar ', '?'], 'x'), 'Apagar x?');
   assert.equal(traduzirCom({}, 'Sem tradução'), 'Sem tradução');
   assert.equal(traduzirCom({}, 'constructor'), 'constructor');
 });
 
-test('traduzirFrase acha a frase que já chegou com o valor dentro; o que não conhece passa como está', () => {
+test('traduzirFrase finds sentence arriving with value inside; unknown passes', () => {
   assert.equal(traduzirFrase('en', 'Apagar Relatório da Ana?'), 'Delete Relatório da Ana?');
   assert.equal(traduzirFrase('en', 'zzz qualquer'), 'zzz qualquer');
   assert.equal(traduzirFrase('pt', 'Salvar'), 'Salvar');
 });
 
-test('traduzirHtml: troca texto e atributo que se lê, e deixa script, estilo, id e valor de campo', () => {
+test('traduzirHtml: swaps readable text and attribute, leaves script, style, id and field value', () => {
   const html = '<html lang="pt-BR"><script>const a = "Salvar";</script><button id="Salvar" title="Fechar" value="Salvar"> Salvar </button><!-- Salvar -->';
   assert.equal(traduzirHtml('en', html), '<html lang="en-US"><script>const a = "Salvar";</script><button id="Salvar" title="Close" value="Salvar"> Save </button><!-- Salvar -->');
   assert.equal(traduzirHtml('pt', html), html);
 });
 
-test('a resposta da API sai traduzida, e o dado da pessoa fica como está', () => {
+test('API answer comes translated, person data stays', () => {
   const r = traduzirResposta('en', '/api/estado', { erro: 'Página não encontrada.', itens: [{ detalhe: 'Ainda não foram ligadas.', nome: 'Rotina da Ana' }] });
   assert.deepEqual(r, { erro: 'Page not found.', itens: [{ detalhe: 'Not turned on yet.', nome: 'Rotina da Ana' }] });
   const card = { passos: [{ texto: 'Entrou na main.' }] };
@@ -98,7 +98,7 @@ test('a resposta da API sai traduzida, e o dado da pessoa fica como está', () =
   assert.deepEqual(traduzirResposta('en', '/api/esteira/cards', { cards: [naFila] }), { cards: [naFila] });
 });
 
-test('o que o servidor grava na conversa tem inglês: todo nome de passo, fase e linha do card', () => {
+test('what server writes in conversation has English: every step, phase and card line name', () => {
   const falta = [], ve = (s) => { if (traduzDado(s) === s) falta.push(s); };
   const fonte = (f) => readFileSync(join(PUBLICA, '../../ops', f), 'utf8');
   for (const f of ['agente/passos.mjs', 'claude-code/fluxo.mjs']) for (const m of fonte(f).matchAll(/^\s+\[(?:\/|BRAIN|EH_|new RegExp).*, "([^"]+)"\],$/gm)) ve(m[1]);
@@ -124,14 +124,14 @@ test('o que o servidor grava na conversa tem inglês: todo nome de passo, fase e
   assert.equal(traduzDado(LI.atrasDe('Trocar o banco e o login')), "Got it. I'll start as soon as Trocar o banco e o login finishes.");
 });
 
-test('a falha da conversa, o aviso do card e o motivo de quem travou saem em inglês', () => {
+test('conversation failure, card notice and stuck reason come in English', () => {
   const motivo = 'Falta o arquivo .env na raiz.', ingles = 'The .env file is missing from the root folder.';
   assert.deepEqual(traduzirResposta('en', '/api/agente/andamento', { andamento: [], falhas: [{ conversa: 'c', motivo }] }).falhas, [{ conversa: 'c', motivo: ingles }]);
   const card = traduzirResposta('en', '/api/esteira/card', { card: { titulo: 'x' }, avisos: [{ texto: 'Não achei testes automáticos neste repo: a checagem não rodou nada.' }, { tipo: 'travou', motivo: 'A etapa qa não fechou duas vezes: falta o qa.md.' }] });
   assert.deepEqual(card.avisos, [{ texto: 'I found no automated tests in this repo: the check ran nothing.' }, { tipo: 'travou', motivo: 'The qa stage failed to finish twice: qa.md is missing.' }]);
 });
 
-test('toda recusa, trava e aviso da esteira que chega à tela tem inglês', () => {
+test('every pipeline refusal, lock and notice reaching screen has English', () => {
   const recusa = (erro) => traduzirResposta('en', '/api/esteira/nivel', { erro }).erro;
   assert.equal(recusa('Este card mexe em login e senha e banco. Ele precisa da conferência completa.'), 'This card touches login and passwords and the database. It needs the full review.');
   const falta = [], raiz = join(PUBLICA, '../..');
@@ -150,7 +150,7 @@ test('toda recusa, trava e aviso da esteira que chega à tela tem inglês', () =
   assert.deepEqual([...new Set(falta)], []);
 });
 
-test('o item de menu que as frases do app mandam abrir existe, com esse nome, no menu do ícone e no do painel, nas duas línguas', () => {
+test('menu item app sentences say to open exists, with that name, in icon and dashboard menus, both languages', () => {
   const icone = readFileSync(join(PUBLICA, '../..', 'desktop/main.mjs'), 'utf8'), painel = readFileSync(join(PUBLICA, 'trilho.html'), 'utf8');
   for (const frase of [CONECTE_PELO_APP, FALTA_CHAVE_PELO_APP, DICA_LOGIN_APP]) {
     const item = /[“"]([^”"]+)[”"]/.exec(frase)[1], ingles = /[“"]([^”"]+)[”"]/.exec(traduzirFrase('en', frase))[1];
@@ -159,7 +159,7 @@ test('o item de menu que as frases do app mandam abrir existe, com esse nome, no
   }
 });
 
-test('recusa de projeto, agente e login, e o aviso de modelo que falta, têm inglês', () => {
+test('project, agent and login refusal, and missing model notice, have English', () => {
   const falta = [], raiz = join(PUBLICA, '../..'), TEXTO = '("(?:[^"\\\\\\n]|\\\\.)+"|\'(?:[^\'\\\\\\n]|\\\\.)+\'|`[^`]+`)';
   const conferir = (f, re) => {
     for (const [, cru] of readFileSync(join(raiz, f), 'utf8').matchAll(new RegExp(re, 'g'))) {
@@ -172,13 +172,13 @@ test('recusa de projeto, agente e login, e o aviso de modelo que falta, têm ing
   assert.deepEqual([...new Set(falta)], []);
 });
 
-test('a fala do agente volta como foi escrita, nos dois motores, mesmo igual a uma frase do painel', () => {
+test('agent speech returns as written, on both engines, even equal to dashboard sentence', () => {
   // Saving conversation finds message in database by text: translated on the way, it would enter repeated.
   const frase = Object.keys(EN_SERVIDOR).find((f) => !f.includes('{'));
   for (const rota of ['/api/agente/mensagem', '/api/claude-code/mensagem']) assert.equal(traduzirResposta('en', rota, { mensagem: frase }).mensagem, frase, rota);
 });
 
-test('o aviso de limite da assinatura sai em inglês em toda variação, com a data junto', () => {
+test('subscription limit notice comes in English in every variation, with date', () => {
   const voltaEm = Date.UTC(2026, 11, 24, 20, 40), fuso = 'America/Sao_Paulo';
   const limites = { five_hour: '5-hour limit', seven_day: 'weekly limit', seven_day_opus: 'weekly Opus limit', seven_day_sonnet: 'weekly Sonnet limit', outro: 'usage limit' };
   for (const [tipo, nome] of Object.entries(limites)) for (const conta of ['pessoal', undefined]) for (const volta of [voltaEm, null]) {
@@ -196,7 +196,7 @@ test('o aviso de limite da assinatura sai em inglês em toda variação, com a d
   assert.equal(limiteEmIngles('outra frase'), 'outra frase');
 });
 
-test('o que o servidor responde e a tela mostra, das rotinas, do brain, das conversas, da memória e do WhatsApp, tem inglês', () => {
+test('what server answers and screen shows, of routines, brain, conversations, memory and WhatsApp, has English', () => {
   for (const pt of [
     'agente da rotina inválido: use o id de um agente', 'agente da rotina desconhecido: x9', 'só o dono tem agentes: a rotina de outra pessoa roda na Revy dela',
     'repo inválido', 'o gh não devolveu o nome do repo',
@@ -209,7 +209,7 @@ test('o que o servidor responde e a tela mostra, das rotinas, do brain, das conv
   ]) assert.notEqual(traduzirFrase('en', pt), pt, pt);
 });
 
-test('a conta que vem com a instalação tem o mesmo nome em toda frase; a nomeada pela pessoa não muda', () => {
+test('account shipped with install has same name in every sentence; person-named one unchanged', () => {
   const en = (frase) => traduzirFrase('en', frase);
   assert.match(en('O Claude bateu o limite de 5 horas da conta pessoal. Até lá, troque a conta ou o modelo da conversa.'), /on the personal account\./);
   assert.equal(en('O login da conta pessoal expirou. x'), 'The sign-in for the personal account expired. x');

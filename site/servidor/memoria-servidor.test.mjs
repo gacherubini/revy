@@ -40,7 +40,7 @@ async function subir(t, { modulos, pessoas = { dono: { dono: true }, bia: { dono
   };
 }
 
-test('desligado: /memoria dá o 404 de hoje; POST fato e fato-acao dão 404 antes do CSRF', async (t) => {
+test('off: /memoria gives today\'s 404; POST fato and fato-acao 404 before CSRF', async (t) => {
   const { g } = await subir(t, { modulos: {} });
   const r = await g.get('/api/projetos/alfa/memoria');
   assert.deepEqual([r.status, await r.json()], [404, { erro: 'Arquivo não encontrado.' }]);
@@ -49,7 +49,7 @@ test('desligado: /memoria dá o 404 de hoje; POST fato e fato-acao dão 404 ante
   assert.ok(!('memoria' in lista)); assert.ok(lista.projetos.every((p) => !('contagem' in p)));
 });
 
-test('ligado: dono lê a memória, cria fato e age nele; liga e desliga sem reiniciar', async (t) => {
+test('on: owner reads memory, creates fact and acts on it; turns on and off without restart', async (t) => {
   const { g, raiz } = await subir(t, { modulos: ligado });
   const r = await g.get('/api/projetos/alfa/memoria');
   assert.equal(r.status, 200); assert.equal(r.headers.get('cache-control'), 'no-store');
@@ -65,7 +65,7 @@ test('ligado: dono lê a memória, cria fato e age nele; liga e desliga sem rein
   assert.equal((await g.get('/api/projetos/alfa/memoria')).status, 200);
 });
 
-test('ligado: sessão que perdeu o papel de dono leva 401 na memória, nos fatos e na lista de projetos', async (t) => {
+test('on: session that lost owner role gets 401 on memory, facts and project list', async (t) => {
   const { g, raiz } = await subir(t, { modulos: ligado, usuario: 'bia' });
   writeFileSync(arquivoPessoas(raiz), JSON.stringify({ dono: { dono: true }, bia: {} }));
   assert.equal((await g.get('/api/projetos/alfa/memoria')).status, 401);
@@ -73,7 +73,7 @@ test('ligado: sessão que perdeu o papel de dono leva 401 na memória, nos fatos
   assert.equal((await g.get('/api/projetos')).status, 401);
 });
 
-test('/api/projetos ligado traz o cartão _casa primeiro com o nome do cliente', async (t) => {
+test('/api/projetos on brings _casa card first with client name', async (t) => {
   const { g } = await subir(t, { modulos: ligado });
   const lista = await (await g.get('/api/projetos')).json();
   assert.equal(lista.memoria, true);
@@ -81,7 +81,7 @@ test('/api/projetos ligado traz o cartão _casa primeiro com o nome do cliente',
   assert.equal(lista.projetos[1].slug, 'alfa');
 });
 
-test('pendências e contador: só proposta de linha; "ainda vale?" e edição de arquivo ficam na gaveta da fila', async (t) => {
+test('pendings and counter: line proposals only; "ainda vale?" and file edits stay in queue drawer', async (t) => {
   const { g, raiz } = await subir(t, { modulos: ligado });
   const base = { pessoa: 'bia', caminho: 'Projects/alfa/MEMORY.md', criadaEm: new Date(AGORA).toISOString(), estado: 'pendente' };
   await filaDe(raiz).inserir({ ...base, id: 'p-linha', tipo: 'linha', linha: '- 2026-10-29 [prazo]: entrega (via @bia)', existentes: [] });

@@ -41,7 +41,7 @@ async function abrir(t, { telegram, largura = 1440, altura = 900 } = {}) {
   return { p, raiz, pedidas };
 }
 
-test('quem fica com você: escolher grava por pessoa, muda a cor da cena e da barra, e volta ao recarregar', sem, async t => {
+test('who stays with you: choice written per person, changes scene and bar color, returns on reload', sem, async t => {
   const { p, raiz } = await abrir(t);
   assert.equal(await p.locator('#rostos button').count(), PERSONAGENS.length);
   const gravou = p.waitForResponse(r => r.url().endsWith('/api/perfil/preferencias'));
@@ -54,7 +54,7 @@ test('quem fica com você: escolher grava por pessoa, muda a cor da cena e da ba
   await p.waitForSelector('#rostos [data-personagem=agenda][aria-pressed=true]');
 });
 
-test('a foto abre o enquadrar centralizada; arrastar, aproximar e teclado mudam o recorte; sobe um quadrado de 512', sem, async t => {
+test('photo opens centered framing; drag, zoom and keyboard change crop; uploads 512 square', sem, async t => {
   const { p } = await abrir(t);
   const png = await p.evaluate(() => { const c = document.createElement('canvas'); c.width = 900; c.height = 600; const x = c.getContext('2d'); x.fillStyle = '#246'; x.fillRect(0, 0, 900, 600); return c.toDataURL().split(',')[1]; });
   const escolher = () => p.setInputFiles('#p-foto', { name: 'f.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') });
@@ -84,7 +84,7 @@ test('a foto abre o enquadrar centralizada; arrastar, aproximar e teclado mudam 
   assert.deepEqual(await recorte(), [1, 256, 256]);
 });
 
-test('a semana é a de quem está na sessão, só com agente que existe; o dono tem o caminho para a memória', sem, async t => {
+test('week is session person\'s, only existing agents; owner has path to memory', sem, async t => {
   const dono = await abrir(t);
   await dono.p.waitForSelector('#semana-lista li.tom-financas');
   assert.equal(await dono.p.locator('#semana-lista li').count(), 1);
@@ -93,7 +93,7 @@ test('a semana é a de quem está na sessão, só com agente que existe; o dono 
   assert.equal(await dono.p.locator('#sobre-abrir').getAttribute('href'), '/memoria');
 });
 
-test('Telegram: o cartão diz o estado e leva o dono para ligar', sem, async t => {
+test('Telegram: card says state and takes owner to connect', sem, async t => {
   const ligado = await abrir(t, { telegram: { id: 123456 } });
   assert.equal(await ligado.p.locator('#tg-estado').textContent(), 'Conectado');
   assert.equal(await ligado.p.locator('#tg-ligar').getAttribute('href'), '/configuracoes?passo=telegram');
@@ -102,7 +102,7 @@ test('Telegram: o cartão diz o estado e leva o dono para ligar', sem, async t =
 });
 
 for (const [largura, altura] of [[1440, 900], [1024, 768], [390, 844]]) {
-  test(`a janela da senha não mexe na tela de trás, a ${largura}: Esc, clique fora e Cancelar fecham e o foco volta`, sem, async t => {
+  test(`password window does not move screen behind, at${largura}: Esc, outside click and Cancel close and focus returns`, sem, async t => {
     const { p } = await abrir(t, { largura, altura, telegram: { id: 123456 } });
     await p.waitForSelector('#semana:not([hidden])');
     await p.locator('#senha-abrir').scrollIntoViewIfNeeded();
@@ -137,7 +137,7 @@ for (const [largura, altura] of [[1440, 900], [1024, 768], [390, 844]]) {
   });
 }
 
-test('a página não rola para o lado, a 390 e a 1909x820', sem, async t => {
+test('page does not scroll sideways, at 390 and 1909x820', sem, async t => {
   for (const [largura, altura] of [[390, 844], [1909, 820]]) {
     const { p } = await abrir(t, { largura, altura });
     await p.waitForSelector('#semana:not([hidden])');

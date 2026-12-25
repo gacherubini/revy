@@ -36,7 +36,7 @@ async function subir(t, raiz, sincronizar = async () => ({ status: 'ok' })) {
 }
 const do_ = (estado, id) => estado.agentes.find(a => a.id === id);
 
-test('a forma da resposta: agentes com modo, projetos, fixo, canais, terminal e GitHub', async t => {
+test('answer shape: agents with mode, projects, fixed, channels, terminal and GitHub', async t => {
   const raiz = await pasta(t);
   let e = estadoDoAcesso(raiz, { sandbox: () => true, noGithub: () => true });
   assert.deepEqual(e.projetos, [{ slug: 'horta', nome: 'Horta', cor: '#112233', icone: '' }, { slug: 'loja', nome: 'Loja', cor: '#112233', icone: '' }, { slug: 'obra', nome: 'Obra', cor: '#112233', icone: '' }]);
@@ -53,7 +53,7 @@ test('a forma da resposta: agentes com modo, projetos, fixo, canais, terminal e 
   assert.deepEqual([do_(e, 'zelador').terminal, do_(e, 'zelador').semGithub, do_(e, 'corredor').terminal], ['sem', false, 'normal']);
 });
 
-test('muda de um lado e aparece no outro, com um commit por Salvar', async t => {
+test('change one side shows on other, one commit per Save', async t => {
   const raiz = await pasta(t), sync = [];
   const { ler, post } = await subir(t, raiz, async a => { sync.push(a); return { status: 'ok' }; });
   let r = await post('/api/projetos/acesso/projeto', { projeto: 'obra', mudancas: [{ agente: 'zelador', ve: false }, { agente: 'corredor', ve: false }] });
@@ -72,7 +72,7 @@ test('muda de um lado e aparece no outro, com um commit por Salvar', async t => 
   assert.equal(sync.length, 3, 'sem mudança, sem commit');
 });
 
-test('duas abas: a mudança de uma não apaga a da outra, dos dois lados', async t => {
+test('two tabs: one\'s change does not erase other\'s, both sides', async t => {
   const raiz = await pasta(t); const { post } = await subir(t, raiz);
   mudarAcesso(raiz, { agente: 'zelador', projetos: ['obra'] });
   // Both tabs opened with ["obra"]. One adds loja by agent; other removes obra by project.
@@ -88,7 +88,7 @@ test('duas abas: a mudança de uma não apaga a da outra, dos dois lados', async
   assert.deepEqual(lerAcesso(raiz), { corredor: ['obra'], zelador: ['horta'] });
 });
 
-test('a resposta não espera o commit, e commit que falha não desfaz a regra', async t => {
+test('answer does not wait commit, failing commit does not undo rule', async t => {
   const raiz = await pasta(t); let soltar;
   const { post } = await subir(t, raiz, () => new Promise((ok, no) => { soltar = no; }));
   const r = await Promise.race([post('/api/projetos/acesso', { agente: 'zelador', projetos: [] }), new Promise(ok => setTimeout(() => ok('esperou'), 3000).unref())]);
@@ -99,7 +99,7 @@ test('a resposta não espera o commit, e commit que falha não desfaz a regra', 
   assert.deepEqual(lerAcesso(raiz), { zelador: [] });
 });
 
-test('recusas: 400, 409, CSRF, sessão, e nada é gravado', async t => {
+test('refusals: 400, 409, CSRF, session, nothing written', async t => {
   const raiz = await pasta(t); const { url, post } = await subir(t, raiz);
   assert.equal((await fetch(url + '/api/projetos/acesso')).status, 401);
   assert.equal((await post('/api/projetos/acesso', { agente: 'zelador', projetos: [] }, {})).status, 403);
@@ -122,7 +122,7 @@ test('recusas: 400, 409, CSRF, sessão, e nada é gravado', async t => {
   assert.equal(readFileSync(join(raiz, ARQUIVO_PROJETOS_AGENTES), 'utf8'), '{');
 });
 
-test('quem deixou de ser dono não vê nem muda quem vê os projetos', async t => {
+test('stopped owner neither sees nor changes who sees projects', async t => {
   const raiz = await pasta(t);
   const { ler, post } = await subir(t, raiz);
   await writeFile(join(raiz, 'config/pessoas.json'), JSON.stringify({ ana: {}, gui: { dono: true } }));
@@ -132,7 +132,7 @@ test('quem deixou de ser dono não vê nem muda quem vê os projetos', async t =
   assert.equal(existsSync(join(raiz, ARQUIVO_PROJETOS_AGENTES)), false);
 });
 
-test('apagar o agente tira a lista dele; se o gateway recusa, a lista fica', async t => {
+test('deleting agent removes its list; if gateway refuses, list stays', async t => {
   const raiz = await pasta(t);
   mudarAcesso(raiz, { agente: 'corredor', projetos: ['obra'] });
   mudarAcesso(raiz, { agente: 'zelador', projetos: ['obra'] });
@@ -144,7 +144,7 @@ test('apagar o agente tira a lista dele; se o gateway recusa, a lista fica', asy
   assert.deepEqual(lerAcesso(raiz), { corredor: ['obra'] });
 });
 
-test('projeto chamado "Acesso" não toma o endereço da rota', async t => {
+test('project named "Acesso" does not take route address', async t => {
   const raiz = await pasta(t);
   assert.equal(criarProjeto(raiz, { nome: 'Acesso', descricao: '', icone: '', cor: '#112233', colaboradores: [], instrucoes: '' }).slug, 'acesso-2');
 });

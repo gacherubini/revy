@@ -55,7 +55,7 @@ async function abrir(p, titulo) {
 }
 const semRolagem = p => p.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
 
-test('conversa do WhatsApp abre só para leitura, com o rótulo do WhatsApp; a do Telegram segue igual', { skip: !CHROME }, async t => {
+test('WhatsApp conversation opens read only, with WhatsApp label; Telegram one same', { skip: !CHROME }, async t => {
   const p = await pagina(t);
   for (const largura of [1440, 390]) {
     await p.setViewportSize({ width: largura, height: 800 });

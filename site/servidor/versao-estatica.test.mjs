@@ -23,7 +23,7 @@ function mudar(p, nome, conteudo) {
   utimesSync(join(p, nome), quando, quando);
 }
 
-test('marca endereços locais de JS, CSS, imagem e fonte com a versão de cada um; deixa API, página, outro site, query e o service worker', (t) => {
+test('marks local JS, CSS, image and font addresses with each version; leaves API, page, other site, query and service worker', (t) => {
   const p = pasta(t, { 'conversa.js': 'a', 'casca.css': 'b', 'marca.svg': 'c', 'markdown.mjs': 'd', 'voz-tela.js': 'e', 'fonts/manrope.ttf': 'f', 'a.js': 'g' });
   const v = criarVersaoEstatica({ pastas: [p] });
   const n = (e) => v.versao(e);
@@ -38,7 +38,7 @@ test('marca endereços locais de JS, CSS, imagem e fonte com a versão de cada u
   assert.equal(v.marcar("'/nao-existe.js'"), "'/nao-existe.js'", 'endereço sem arquivo fica sem versão');
 });
 
-test('o endereço relativo resolve pela pasta de quem cita, e o solto de outra pasta é servido no endereço dado', (t) => {
+test('relative address resolves by citer folder, loose one of other folder served at given address', (t) => {
   const p = pasta(t, { 'sub/a.mjs': "import './b.mjs';", 'sub/b.mjs': 'b', 'b.mjs': 'outro b' });
   const fora = pasta(t, { 'diff.mjs': 'diff' });
   const v = criarVersaoEstatica({ pastas: [p], arquivos: { '/diff.mjs': join(fora, 'diff.mjs') } });
@@ -49,7 +49,7 @@ test('o endereço relativo resolve pela pasta de quem cita, e o solto de outra p
   assert.equal(v.marcar("'/diff.mjs'"), `'/diff.mjs?v=${v.versao('/diff.mjs')}'`);
 });
 
-test('mudar um arquivo muda só a versão dele e a de quem o importa (direto e indireto); o irmão fica', (t) => {
+test('changing file changes only its version and importers\' (direct and indirect); sibling stays', (t) => {
   const p = pasta(t, {
     'pagina.js': "import '/meio.mjs'; import '/irmao.mjs';",
     'meio.mjs': "import './folha.mjs';",
@@ -75,7 +75,7 @@ test('mudar um arquivo muda só a versão dele e a de quem o importa (direto e i
   assert.equal(v.versao('/irmao.mjs'), antes['/irmao.mjs']);
 });
 
-test('mesmo conteúdo, mesma versão: tocar a data sem mudar nada não troca o endereço', (t) => {
+test('same content, same version: touching date without change keeps address', (t) => {
   const p = pasta(t, { 'a.js': 'igual' });
   let agora = 0;
   const v = criarVersaoEstatica({ pastas: [p], agora: () => agora, validadeMs: 1 });
@@ -85,7 +85,7 @@ test('mesmo conteúdo, mesma versão: tocar a data sem mudar nada não troca o e
   assert.equal(v.versao('/a.js'), antes);
 });
 
-test('import em ciclo não trava: o ciclo divide uma versão, e mudar um dele muda o ciclo e quem o importa', (t) => {
+test('cyclic import does not hang: cycle shares version, changing one changes cycle and importers', (t) => {
   const p = pasta(t, { 'a.mjs': "import './b.mjs';", 'b.mjs': "import './a.mjs'; import './c.mjs';", 'c.mjs': 'c', 'cima.js': "import '/a.mjs';", 'so.mjs': "import './so.mjs';" });
   let agora = 0;
   const v = criarVersaoEstatica({ pastas: [p], agora: () => agora, validadeMs: 1 });
@@ -105,7 +105,7 @@ test('import em ciclo não trava: o ciclo divide uma versão, e mudar um dele mu
   assert.equal(v.versao('/c.mjs'), meio.c, 'quem o ciclo importa fica');
 });
 
-test('arquivo citado que aparece depois troca a versão de quem o cita', (t) => {
+test('cited file appearing later changes citer version', (t) => {
   const p = pasta(t, { 'a.js': "import '/b.mjs';" });
   let agora = 0;
   const v = criarVersaoEstatica({ pastas: [p], agora: () => agora, validadeMs: 1 });
@@ -117,7 +117,7 @@ test('arquivo citado que aparece depois troca a versão de quem o cita', (t) => 
   assert.equal(v.marcar("'/b.mjs'"), `'/b.mjs?v=${v.versao('/b.mjs')}'`);
 });
 
-test('só a versão atual do arquivo pedido pode ficar guardada; a velha e a de outro arquivo não', (t) => {
+test('only asked file current version may stay stored; old and other file no', (t) => {
   const p = pasta(t, { 'a.js': 'x', 'b.js': 'y' });
   let agora = 0;
   const v = criarVersaoEstatica({ pastas: [p], agora: () => agora, validadeMs: 1000 });
@@ -133,7 +133,7 @@ test('só a versão atual do arquivo pedido pode ficar guardada; a velha e a de 
   assert.equal(v.daVersaoAtual('/a.js', `v=${v.versao('/a.js')}`), true);
 });
 
-test('arquivo de teste não entra na conta nem ganha versão', (t) => {
+test('test file does not count or get version', (t) => {
   const p = pasta(t, { 'a.js': "import './a.test.mjs';" });
   let agora = 0;
   const v = criarVersaoEstatica({ pastas: [p], agora: () => agora, validadeMs: 1 });
@@ -144,7 +144,7 @@ test('arquivo de teste não entra na conta nem ganha versão', (t) => {
   assert.equal(v.versao('/a.test.mjs'), null);
 });
 
-test('a versão geral muda com qualquer arquivo servido e fica igual sem mudança de conteúdo', (t) => {
+test('general version changes with any served file, same without content change', (t) => {
   const p = pasta(t, { 'a.js': 'um', 'b.css': 'dois', 'c.test.mjs': 'teste' });
   let agora = 0;
   const v = criarVersaoEstatica({ pastas: [p], agora: () => agora, validadeMs: 1 });
@@ -158,7 +158,7 @@ test('a versão geral muda com qualquer arquivo servido e fica igual sem mudanç
   assert.notEqual(v.geral(), antes);
 });
 
-test('fecho: os import dos import, sem repetir nem entrar em volta; import() e texto solto ficam fora; os textos só do idioma pedido, na frente', (t) => {
+test('closure: imports of imports, no repeat or loop; import() and loose text out; texts of asked language only, first', (t) => {
   const p = pasta(t, {
     'pagina.js': "import {\n  a,\n  b as c,\n} from './meio.mjs';\nexport { z } from '/folha.mjs';\nconst x = '/solto.mjs';\nif (x) import('/tarde.js');",
     'meio.mjs': "import './folha.mjs';\nimport { tx } from './idioma.mjs'; // volta\nexport const b = () => \"import '/solto.mjs'\";",

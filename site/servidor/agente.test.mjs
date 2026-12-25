@@ -46,7 +46,7 @@ async function subir(t, raiz, opcoes = {}) {
  return { url, auth, csrf, post, get, chamadas, sync, perguntar };
 }
 
-test('rotas novas recusam sem sessão, sem CSRF e com origem de fora', async t => {
+test('new routes refuse without session, without CSRF and with outside origin', async t => {
  const raiz = await fixture(t); const { url, post, get } = await subir(t, raiz);
  for (const r of ['/api/agente', '/api/fila']) assert.equal((await fetch(url + r)).status, 401);
  for (const r of ['/api/agente/mensagem', '/api/fila/aprovar', '/api/fila/recusar']) {
@@ -57,7 +57,7 @@ test('rotas novas recusam sem sessão, sem CSRF e com origem de fora', async t =
  }
 });
 
-test('mensagem chega ao agente com perfil do dono, conversa e prefixo de skill', async t => {
+test('message reaches agent with owner profile, conversation and skill prefix', async t => {
  const raiz = await fixture(t); const { post, get, chamadas } = await subir(t, raiz);
  const estado = await (await get('/api/agente')).json();
  assert.deepEqual(estado.agente, { disponivel: true, dono: 'ana', donoNome: 'Ana', motivo: null, aviso: null });
@@ -71,7 +71,7 @@ test('mensagem chega ao agente com perfil do dono, conversa e prefixo de skill',
 });
 
 // Equal agents: Revy gets dashboard format like others; 4000 limit is of owner writing, not instruction.
-test('Revy: o pedido leva o formato do painel antes da mensagem; 4000 caracteres do dono passam, 4001 não', async t => {
+test('Revy: request carries dashboard format before message; 4000 owner characters pass, 4001 not', async t => {
  const raiz = await fixture(t), brutas = [];
  const { post } = await subir(t, raiz, { perguntar: async (...a) => { brutas.push(a[1]); return 'ok'; } });
  assert.equal((await post('/api/agente/mensagem', { texto: 'Olá', conversa: CONVERSA })).status, 200);
@@ -81,7 +81,7 @@ test('Revy: o pedido leva o formato do painel antes da mensagem; 4000 caracteres
  assert.equal(brutas.length, 2);
 });
 
-test('/api/skills/lista traz nome e descrição de cada skill do índice', async t => {
+test('/api/skills/lista brings name and description of each index skill', async t => {
  const raiz = await fixture(t);
  await writeFile(join(raiz, 'Skills/anotar/SKILL.md'), '---\nname: anotar\ndescription: Anota preferência da pessoa.\n---\n# Anotar\n');
  const { get } = await subir(t, raiz);
@@ -89,7 +89,7 @@ test('/api/skills/lista traz nome e descrição de cada skill do índice', async
  assert.equal(r.status, 200); assert.deepEqual((await r.json()).skills, [{ nome: 'anotar', titulo: 'Anotar', descricao: 'Anota preferência da pessoa.' }]);
 });
 
-test('criação pelo painel: o agente recebe nome, horário e a tool a usar', async t => {
+test('dashboard creation: agent receives name, time and tool to use', async t => {
  const raiz = await fixture(t); const { post, chamadas } = await subir(t, raiz);
  const r = await post('/api/agente/mensagem', { texto: 'Resuma as horas', conversa: CONVERSA, criar: { tipo: 'rotina', nome: ' Resumo da semana ', horario: '0  17 * * 5' } });
  assert.equal(r.status, 200);
@@ -98,7 +98,7 @@ test('criação pelo painel: o agente recebe nome, horário e a tool a usar', as
  assert.match(chamadas[1][1], /^\[Painel: pode usar markdown[^\n]*\n\[Painel: o dono quer criar a skill `ata-de-reuniao`.*propor_skill.*\]\n\nServe para atas$/s);
 });
 
-test('criação inválida volta 400 e não chama o agente', async t => {
+test('invalid creation returns 400 and does not call agent', async t => {
  const raiz = await fixture(t); const { post, chamadas } = await subir(t, raiz);
  const rotina = { tipo: 'rotina', nome: 'Resumo', horario: '0 8 * * 1-5' };
  for (const criar of ['rotina', [], { tipo: 'outra', nome: 'x' }, { ...rotina, nome: ' ' }, { ...rotina, nome: 'x'.repeat(61) }, { ...rotina, nome: 'um\ndois' }, { ...rotina, nome: 'a"b' }, { ...rotina, horario: '0 8 * *' }, { ...rotina, horario: undefined },
@@ -108,7 +108,7 @@ test('criação inválida volta 400 e não chama o agente', async t => {
  assert.equal(chamadas.length, 0);
 });
 
-test('mensagem inválida volta 400', async t => {
+test('invalid message returns 400', async t => {
  const raiz = await fixture(t); const { post, chamadas } = await subir(t, raiz);
  for (const c of [{ texto: '', conversa: CONVERSA }, { texto: 'a'.repeat(4001), conversa: CONVERSA }, { texto: 5, conversa: CONVERSA }, { texto: 'sk-' + 'a'.repeat(30), conversa: CONVERSA },
   { texto: 'oi', conversa: 'x' }, { texto: 'oi', conversa: CONVERSA, skill: '../x' }, { texto: 'oi', conversa: CONVERSA, skill: 'inexistente' }]) {
@@ -117,7 +117,7 @@ test('mensagem inválida volta 400', async t => {
  assert.equal(chamadas.length, 0);
 });
 
-test('duas mensagens ao mesmo tempo na mesma conversa: uma recebe 503', async t => {
+test('two messages at once in same conversation: one gets 503', async t => {
  const raiz = await fixture(t); let liberar; const espera = new Promise(r => { liberar = r; });
  const { post } = await subir(t, raiz, { perguntar: async () => { await espera; return 'ok'; } });
  const a = post('/api/agente/mensagem', { texto: 'um', conversa: CONVERSA });
@@ -128,7 +128,7 @@ test('duas mensagens ao mesmo tempo na mesma conversa: uma recebe 503', async t 
  assert.equal((await post('/api/agente/mensagem', { texto: 'tres', conversa: CONVERSA })).status, 200);
 });
 
-test('conversas diferentes respondem ao mesmo tempo', async t => {
+test('different conversations answer at same time', async t => {
  const raiz = await fixture(t); let liberar; const espera = new Promise(r => { liberar = r; }); const abertas = [];
  const { post } = await subir(t, raiz, { perguntar: async (pessoa, texto, conversa) => { abertas.push(conversa); await espera; return `ok ${conversa}`; } });
  const ids = [CONVERSA, randomUUID(), randomUUID()];
@@ -141,7 +141,7 @@ test('conversas diferentes respondem ao mesmo tempo', async t => {
  assert.deepEqual(await Promise.all(respostas.map(async r => (await r.json()).mensagem)), ids.map(id => `ok ${id}`));
 });
 
-test('gateway falho: 502 sem vazar texto nem erro, e registra erro fixo', async t => {
+test('failing gateway: 502 without leaking text or error, and records fixed error', async t => {
  const raiz = await fixture(t);
  for (const perguntar of [async () => { throw new Error('SEGREDO_GATEWAY'); }, async () => '  ']) {
   const { post } = await subir(t, raiz, { perguntar });
@@ -152,7 +152,7 @@ test('gateway falho: 502 sem vazar texto nem erro, e registra erro fixo', async 
  const log = JSON.stringify(lerErros(raiz, {})); assert.ok(log.length > 2); assert.ok(!log.includes('SEGREDO_GATEWAY') && !log.includes('MINHA_FRASE'));
 });
 
-test('modelo fora do ar (4xx definitivo do provedor): 502 com o nome do modelo escolhido, também quando o OpenClaw põe o aviso no lugar da fala', async t => {
+test('model down (definitive provider 4xx): 502 with chosen model name, also when OpenClaw puts notice in place of speech', async t => {
  const raiz = await fixture(t);
  const ember = { modelo: 'opencode-go/muse-ember-1.1', esforco: 'max' };
  const aviso = '⚠️ opencode-go/muse-ember-1.1 request failed (model not found, HTTP 410).';
@@ -167,7 +167,7 @@ test('modelo fora do ar (4xx definitivo do provedor): 502 com o nome do modelo e
  assert.equal(r.status, 502); assert.equal((await r.json()).erro, 'O agente não conseguiu responder. Tente novamente.');
 });
 
-test('gateway subindo ou parado: 503 dizendo que o agente está iniciando', async t => {
+test('gateway starting or stopped: 503 saying agent is starting', async t => {
  const raiz = await fixture(t);
  for (const msg of ['Gateway not reachable at ws://127.0.0.1:18789 (ECONNREFUSED).', 'Gateway not reachable at ws://127.0.0.1:18789 (ETIMEDOUT).', 'Gateway is still starting (phase: waiting for Gateway health and identity).']) {
   const { post } = await subir(t, raiz, { perguntar: async () => { throw new Error(msg); } });
@@ -176,7 +176,7 @@ test('gateway subindo ou parado: 503 dizendo que o agente está iniciando', asyn
  }
 });
 
-test('sem dono marcado: agente indisponível e aprovar devolve 503', async t => {
+test('without marked owner: agent unavailable and approving returns 503', async t => {
  const raiz = await fixture(t, { pessoas: { ana: {}, bia: {} } }); const { get, post } = await subir(t, raiz);
  const e = (await (await get('/api/agente')).json()).agente;
  assert.equal(e.disponivel, false); assert.equal(e.dono, null); assert.match(e.motivo, /dono/);
@@ -184,7 +184,7 @@ test('sem dono marcado: agente indisponível e aprovar devolve 503', async t => 
  assert.equal((await post('/api/agente/mensagem', { texto: 'oi', conversa: CONVERSA })).status, 503);
 });
 
-test('andamento mostra só o texto do dono; o gateway recebe a instrução do painel junto', async t => {
+test('progress shows only owner text; gateway receives dashboard instruction along', async t => {
  const raiz = await fixture(t);
  const { criarAgente } = await import('./agente.mjs');
  const { comFormatoDoPainel } = await import('./apresentacao.mjs');
@@ -197,7 +197,7 @@ test('andamento mostra só o texto do dono; o gateway recebe a instrução do pa
  soltar(); await turno;
 });
 
-test('andamento leva o modelo e o esforço do turno, para a página recarregada reabrir como estava', async t => {
+test('progress carries turn model and effort, so reloaded page reopens as was', async t => {
  const raiz = await fixture(t);
  const { criarAgente } = await import('./agente.mjs');
  let soltar;
@@ -213,7 +213,7 @@ test('andamento leva o modelo e o esforço do turno, para a página recarregada 
  soltar(); await outro;
 });
 
-test('PAINEL_DONO escolhe entre vários; sem .env fica indisponível', async t => {
+test('PAINEL_DONO chooses among several; without .env unavailable', async t => {
  const raiz = await fixture(t, { pessoas: { ana: { dono: true }, bia: { dono: true } } });
  const { criarAgente } = await import('./agente.mjs');
  assert.equal(criarAgente({ raiz, perguntar: async () => 'x', env: {} }).estado().disponivel, false);
@@ -229,7 +229,7 @@ test('PAINEL_DONO escolhe entre vários; sem .env fica indisponível', async t =
  assert.equal(criarAgente({ raiz: unico, env: {} }).cancelar({ conversa: randomUUID() }), false);
 });
 
-test('fila mostra atual/mudou, aprova edição, recusa, e detecta arquivo mudado', async t => {
+test('queue shows atual/mudou, approves edit, refuses, and detects changed file', async t => {
  const raiz = await fixture(t); const { get, post, sync } = await subir(t, raiz);
  const p = await proporEdicao(raiz, { pessoa: 'ana', caminho: 'MEMORY.md', conteudo: '# Fatos\n- novo\n' });
  const primeira = await (await get('/api/fila')).json();
@@ -250,19 +250,19 @@ test('fila mostra atual/mudou, aprova edição, recusa, e detecta arquivo mudado
  assert.equal(await readFile(join(raiz, 'MEMORY.md'), 'utf8'), 'mexido\n'); assert.equal((await pendentes(raiz)).length, 0);
 });
 
-test('sync que lança não desfaz a aprovação', async t => {
+test('throwing sync does not undo approval', async t => {
  const raiz = await fixture(t); const { post } = await subir(t, raiz, { sincronizar: () => { throw new Error('boom'); } });
  const p = await proporEdicao(raiz, { pessoa: 'bia', caminho: 'MEMORY.md', conteudo: '# Z\n' });
  const r = await post('/api/fila/aprovar', { id: p.id }); assert.equal(r.status, 200); assert.equal((await r.json()).commit, 'falhou');
  assert.equal(await readFile(join(raiz, 'MEMORY.md'), 'utf8'), '# Z\n');
 });
 
-test('/api/skills/chat não existe mais', async t => {
+test('/api/skills/chat no longer exists', async t => {
  const raiz = await fixture(t); const { post } = await subir(t, raiz);
  assert.equal((await post('/api/skills/chat', { skill: 'anotar' })).status, 404);
 });
 
-test('fechar a aba não para o agente; o botão de parar para e não vira falha registrada', async t => {
+test('closing tab does not stop agent; stop button stops and does not become recorded failure', async t => {
  const raiz = await fixture(t); const sinais = []; let liberar; const espera = new Promise(r => { liberar = r; });
  const perguntar = (pessoa, texto, conversa, sinal) => texto.endsWith('demora') ? new Promise((ok, falha) => { sinais.push(sinal); sinal.addEventListener('abort', () => falha(new Error('abortado'))); if (texto.endsWith('isso demora')) espera.then(() => ok('Feito.')); }) : Promise.resolve('Pronto.');
  const { url, auth, csrf, post, get } = await subir(t, raiz, { perguntar });
@@ -290,7 +290,7 @@ test('fechar a aba não para o agente; o botão de parar para e não vira falha 
  assert.deepEqual(readdirSync(join(raiz, 'estado')).filter(n => n.startsWith('erros-')), []);
 });
 
-test('aprovação espera o sync assíncrono e tenta de novo enquanto a trava está ocupada', async t => {
+test('approval waits async sync and retries while lock busy', async t => {
  const raiz = await fixture(t); let chamadas = 0;
  const sincronizar = async () => { chamadas++; await new Promise(r => setTimeout(r, 5)); return { status: chamadas < 3 ? 'ocupado' : 'ok' }; };
  const { post } = await subir(t, raiz, { sincronizar });
@@ -299,7 +299,7 @@ test('aprovação espera o sync assíncrono e tenta de novo enquanto a trava est
  assert.equal((await r.json()).commit, 'ok'); assert.equal(chamadas, 3);
 });
 
-test('conversa de projeto: a nota do projeto entra antes do pedido, com a obra quando há', async t => {
+test('project conversation: project note enters before request, with work when present', async t => {
  const raiz = await fixture(t); const { post, chamadas } = await subir(t, raiz);
  await mkdir(join(raiz, 'Projects/casa-lima'), { recursive: true });
  await writeFile(join(raiz, 'Projects/casa-lima/projeto.json'), JSON.stringify({ nome: 'Casa Lima', descricao: '', icone: 'C', cor: '#112233', obra: 'Obra Lima', colaboradores: [], criado: '2026-10-18' }));
@@ -311,7 +311,7 @@ test('conversa de projeto: a nota do projeto entra antes do pedido, com a obra q
  assert.ok(chamadas[1][1].includes('tocar neles. Fatos novos'));
  });
 
-test('conversa de projeto com skills: a nota lista os nomes e manda abrir o SKILL.md', async t => {
+test('project conversation with skills: note lists names and says open SKILL.md', async t => {
  const raiz = await fixture(t); const { post, chamadas } = await subir(t, raiz);
  await mkdir(join(raiz, 'Projects/casa-lima'), { recursive: true });
  await writeFile(join(raiz, 'Projects/casa-lima/projeto.json'), JSON.stringify({ nome: 'Casa Lima', descricao: '', icone: 'C', cor: '#112233', obra: null, colaboradores: [], skills: ['anotar', 'resumo-manha'], criado: '2026-10-18' }));
@@ -321,7 +321,7 @@ test('conversa de projeto com skills: a nota lista os nomes e manda abrir o SKIL
  assert.ok(nota.endsWith(']'), 'nota do projeto em uma linha só');
 });
 
-test('conversa de projeto com fontes: a nota lista tipo e url e manda consultar', async t => {
+test('project conversation with sources: note lists type and url and says consult', async t => {
  const raiz = await fixture(t); const { post, chamadas } = await subir(t, raiz);
  await mkdir(join(raiz, 'Projects/casa-lima'), { recursive: true });
  await writeFile(join(raiz, 'Projects/casa-lima/projeto.json'), JSON.stringify({ nome: 'Casa Lima', descricao: '', icone: 'C', cor: '#112233', obra: null, colaboradores: [], fontes: [{ tipo: 'notion', url: 'https://www.notion.so/casa' }, { tipo: 'whatsapp', url: 'Casa Lima' }], criado: '2026-10-18' }));
@@ -331,7 +331,7 @@ test('conversa de projeto com fontes: a nota lista tipo e url e manda consultar'
  assert.ok(nota.endsWith(']'), 'nota do projeto em uma linha só');
 });
 
-test('projeto sem fontes: a nota fica idêntica à de hoje', async t => {
+test('project without sources: note identical to today\'s', async t => {
  const raiz = await fixture(t); const { post, chamadas } = await subir(t, raiz);
  await mkdir(join(raiz, 'Projects/casa-lima'), { recursive: true });
  await writeFile(join(raiz, 'Projects/casa-lima/projeto.json'), JSON.stringify({ nome: 'Casa Lima', descricao: '', icone: 'C', cor: '#112233', obra: null, colaboradores: [], criado: '2026-10-18' }));
@@ -339,7 +339,7 @@ test('projeto sem fontes: a nota fica idêntica à de hoje', async t => {
  assert.equal(chamadas[0][1], `${NOTA}\n[Painel: esta conversa é do projeto "Casa Lima" (Projects/casa-lima/). Antes de responder, leia Projects/casa-lima/INSTRUCOES.md e use os arquivos em Projects/casa-lima/arquivos/ quando o pedido tocar neles. Fatos novos do projeto vão por brain__propor para Projects/casa-lima/MEMORY.md.]\n\noi`);
 });
 
-test('fontes demais ou longas: o trecho corta em ~500 caracteres e no máximo 5 fontes', async t => {
+test('too many or long sources: excerpt cuts at ~500 characters and max 5 sources', async t => {
  const raiz = await fixture(t); const { post, chamadas } = await subir(t, raiz);
  await mkdir(join(raiz, 'Projects/muitas'), { recursive: true });
  await writeFile(join(raiz, 'Projects/muitas/projeto.json'), JSON.stringify({ nome: 'Muitas', descricao: '', icone: 'M', cor: '#112233', obra: null, colaboradores: [], fontes: Array.from({ length: 8 }, (_, i) => ({ tipo: 'web', url: `https://curta${i}.com` })), criado: '2026-10-18' }));
@@ -355,13 +355,13 @@ test('fontes demais ou longas: o trecho corta em ~500 caracteres e no máximo 5 
  assert.ok(chamadas[1][1].split(' Fontes do projeto: ')[1].split('. Consulte')[0].length <= 500);
 });
 
-test('projeto que não existe volta 400 e não chama o agente', async t => {
+test('missing project returns 400 and does not call agent', async t => {
  const raiz = await fixture(t); const { post, chamadas } = await subir(t, raiz);
  for (const projeto of ['nao-existe', '../x', 5, '']) assert.equal((await post('/api/agente/mensagem', { texto: 'oi', conversa: CONVERSA, projeto })).status, 400);
  assert.equal(chamadas.length, 0);
 });
 
-test('criação de rotina dentro de projeto pede propor_cron com o projeto', async t => {
+test('routine creation inside project asks propor_cron with project', async t => {
  const raiz = await fixture(t); const { post, chamadas } = await subir(t, raiz);
  await mkdir(join(raiz, 'Projects/casa-lima'), { recursive: true });
  await writeFile(join(raiz, 'Projects/casa-lima/projeto.json'), JSON.stringify({ nome: 'Casa Lima', descricao: '', icone: 'C', cor: '#112233', obra: null, colaboradores: [], criado: '2026-10-18' }));
@@ -374,7 +374,7 @@ test('criação de rotina dentro de projeto pede propor_cron com o projeto', asy
  assert.doesNotMatch(chamadas[1][1], /projeto:/);
 });
 
-test('pessoa da sessão: estado do perfil dela, que precisa ser dono; uma resposta por vez para cada pessoa', async t => {
+test('session person: their profile state, who must be owner; one answer at a time per person', async t => {
  const raiz = await fixture(t, { pessoas: { ana: { dono: true }, bia: { dono: true }, caio: {} } });
  const { criarAgente } = await import('./agente.mjs');
  const soltar = {}; const perguntar = (pessoa) => new Promise(ok => { soltar[pessoa] = () => ok(`oi, ${pessoa}`); });
@@ -388,7 +388,7 @@ test('pessoa da sessão: estado do perfil dela, que precisa ser dono; uma respos
  assert.equal((await daAna).mensagem, 'oi, ana'); assert.equal((await daBia).mensagem, 'oi, bia');
 });
 
-test('botão de navegador: a nota vai junto; "meu" pelo túnel vira o PC do escritório; valor estranho é 400', async t => {
+test('browser button: note goes along; "meu" through tunnel becomes office PC; odd value is 400', async t => {
  const raiz = await fixture(t); await writeFile(join(raiz, '.env'), 'x');
  const { post, chamadas } = await subir(t, raiz);
  assert.equal((await post('/api/agente/mensagem', { texto: 'abre o site', conversa: CONVERSA, navegador: 'escritorio' })).status, 200);
@@ -398,7 +398,7 @@ test('botão de navegador: a nota vai junto; "meu" pelo túnel vira o PC do escr
  assert.equal((await post('/api/agente/mensagem', { texto: 'abre', conversa: CONVERSA, navegador: 'outro' })).status, 400);
 });
 
-test('modelo da conversa: vai ao gateway; Claude no teto do mês volta ao DeepSeek e avisa; modelo sem chave é 400', async t => {
+test('conversation model: goes to gateway; Claude at month cap returns to DeepSeek and warns; keyless model is 400', async t => {
  const raiz = await fixture(t); await writeFile(join(raiz, '.env'), 'x');
  const env = { ANTHROPIC_API_KEY: 'k', OPENCODE_API_KEY: 'k' }, chamadas = [], registros = [];
  let claudeMes = 0;
@@ -419,7 +419,7 @@ test('modelo da conversa: vai ao gateway; Claude no teto do mês volta ao DeepSe
  assert.deepEqual(chamadas.at(-1)[4], { modelo: 'opencode-go/deepseek-v4.1-flash', esforco: 'max' }); assert.match(r2.aviso, /teto de US\$ 100/);
  assert.equal((await post({ modelo: 'anthropic/claude-nada' })).status, 400);
 });
-test('só o Claude conectado: o padrão é o Sonnet; no teto ou com o banco fora recusa em vez de responder com o Claude; nenhum conectado pede para conectar', async t => {
+test('only Claude connected: default is Sonnet; at cap or database down refuses instead of answering with Claude; none connected asks to connect', async t => {
  const raiz = await fixture(t); await writeFile(join(raiz, '.env'), 'x');
  const chamadas = [];
  let resumo = async () => ({ mes: 100, claudeMes: 100, conversa: 0 });
@@ -449,7 +449,7 @@ test('só o Claude conectado: o padrão é o Sonnet; no teto ou com o banco fora
  const melhorar = await nenhum.post('/api/projetos/melhorar', { texto: 'instruções' });
  assert.equal(melhorar.status, 503); assert.equal((await melhorar.json()).erro, CONECTE_UM_MODELO);
 });
-test('app de desktop sem chave do gateway: com o Claude Code logado o topo não avisa e o turno do gateway diz que falta só a chave', async t => {
+test('desktop app without gateway key: with Claude Code logged header does not warn and gateway turn says only key missing', async t => {
  const raiz = await fixture(t); await writeFile(join(raiz, '.env'), 'x');
  await writeFile(join(raiz, 'config', 'cliente.json'), JSON.stringify({ claudeSemTerminal: true }));
  const env = { BRAIN_SUPERVISOR: 'desktop' };
@@ -485,7 +485,7 @@ test('app de desktop sem chave do gateway: com o Claude Code logado o topo não 
  for (const s of Object.values(ausente.estado.seletores)) assert.equal(s.aviso, CONECTE_PELO_APP);
 });
 
-test('sinais: pergunta refeita logo depois e turno cortado viram sinal; recusar no cartão também', async t => {
+test('signals: question redone right after and cut turn become signal; refusing on card too', async t => {
  const raiz = await fixture(t); await writeFile(join(raiz, '.env'), 'x');
  const gravados = [];
  const perguntar = async (p, texto, c, sinal) => { if (texto.includes('demora')) await new Promise((ok, falha) => sinal.addEventListener('abort', () => falha(new Error('x')))); return 'ok'; };
@@ -507,7 +507,7 @@ test('sinais: pergunta refeita logo depois e turno cortado viram sinal; recusar 
  assert.ok(gravados.some(g => g.tipo === 'cortado'));
 });
 
-test('/api/empresa abre arquivo .md da pasta da empresa e recusa o resto', async t => {
+test('/api/empresa opens company folder .md and refuses rest', async t => {
  const raiz = await fixture(t);
  const { get, url } = await subir(t, raiz);
  const ok = await get('/api/empresa?caminho=' + encodeURIComponent('MEMORY.md'));
@@ -521,7 +521,7 @@ test('/api/empresa abre arquivo .md da pasta da empresa e recusa o resto', async
  assert.equal((await fetch(url + '/api/empresa?caminho=MEMORY.md')).status, 401);
 });
 
-test('/api/agente devolve exemplos de pedido das skills que a pessoa vê', async t => {
+test('/api/agente returns request examples of skills person sees', async t => {
  const raiz = await fixture(t);
  await writeFile(join(raiz, 'Skills/anotar/SKILL.md'), '---\nname: anotar\n---\n\n## Exemplos de pedido\n- "Anota que o Silva prefere manhã."\n\n## Aprendizados\n');
  const { get } = await subir(t, raiz);
@@ -529,7 +529,7 @@ test('/api/agente devolve exemplos de pedido das skills que a pessoa vê', async
  assert.deepEqual(corpo.exemplos, [{ skill: 'anotar', texto: 'Anota que o Silva prefere manhã.' }]);
 });
 
-test('números do turno para a barra de contexto: lidos do JSON do gateway e devolvidos na resposta', async t => {
+test('turn numbers for context bar: read from gateway JSON and returned in answer', async t => {
  const { usoDoTurno, criarAgente } = await import('./agente.mjs');
  const json = { result: { meta: { agentMeta: { promptTokens: 42000, costUsd: 0.03, lastCallUsage: { input: 5000, cacheRead: 37000, cacheWrite: 0 }, contextBudgetStatus: { contextTokenBudget: 400000 }, contextTokens: 999 } } } };
  assert.deepEqual(usoDoTurno(json), { contexto: 42000, janela: 400000, cache: 37000 / 42000 });
@@ -551,7 +551,7 @@ test('números do turno para a barra de contexto: lidos do JSON do gateway e dev
  assert.equal((await criarAgente({ raiz, perguntar: async () => 'ok', env: {} }).enviar({ texto: 'oi', conversa: CONVERSA })).uso, null);
 });
 
-test('resumir: pede o resumo na mesma sessão e devolve o texto com custo e uso', async t => {
+test('resumir: asks summary in same session and returns text with cost and usage', async t => {
  const raiz = await fixture(t);
  const uso = { contexto: 360000, janela: 400000, cache: 0.9 }, chamadas = [];
  const perguntar = async (...a) => { chamadas.push(a); return { texto: '  Objetivo: fechar a folha.  ', custo: 0.004, modelo: 'opencode-go/deepseek-v4.1-flash', uso }; };
@@ -567,7 +567,7 @@ test('resumir: pede o resumo na mesma sessão e devolve o texto com custo e uso'
  assert.equal((await post('/api/agente/resumir', { conversa: CONVERSA }, {})).status, 403);
 });
 
-test('conversa que continua outra: o primeiro envio leva o resumo como nota; resumo grande ou com segredo é 400', async t => {
+test('conversation continuing another: first send carries summary as note; big or secret summary is 400', async t => {
  const raiz = await fixture(t); const { post, chamadas } = await subir(t, raiz);
  assert.equal((await post('/api/agente/mensagem', { texto: 'e agora?', conversa: CONVERSA, resumo: 'Objetivo: fechar a folha.' })).status, 200);
  assert.equal(chamadas[0][1], `${NOTA}\n[Painel: esta conversa continua outra. Resumo: Objetivo: fechar a folha.]\n\ne agora?`);
@@ -575,7 +575,7 @@ test('conversa que continua outra: o primeiro envio leva o resumo como nota; res
  assert.equal(chamadas.length, 1);
 });
 
-test('cancelar: a resposta volta como parada, não como erro, e a próxima mensagem leva a nota', async t => {
+test('cancelar: answer returns as stopped, not error, and next message carries note', async t => {
  const raiz = await fixture(t); await writeFile(join(raiz, '.env'), 'x');
  const { criarAgente } = await import('./agente.mjs');
  const pedidos = [];
@@ -591,7 +591,7 @@ test('cancelar: a resposta volta como parada, não como erro, e a próxima mensa
  assert.doesNotMatch(pedidos.at(-1), /turno anterior foi parado/);
 });
 
-test('aborto da conexão (sem o botão) continua 499 e não deixa nota', async t => {
+test('connection abort (without button) stays 499 and leaves no note', async t => {
  const raiz = await fixture(t); await writeFile(join(raiz, '.env'), 'x');
  const { criarAgente } = await import('./agente.mjs');
  const pedidos = [];
@@ -606,7 +606,7 @@ test('aborto da conexão (sem o botão) continua 499 e não deixa nota', async t
  assert.doesNotMatch(pedidos.at(-1), /turno anterior foi parado/);
 });
 
-test('a resposta do agente sai mascarada: valor do .env vira •••', async t => {
+test('agent answer comes masked: .env value becomes •••', async t => {
  const raiz = await fixture(t);
  const { criarAgente } = await import('./agente.mjs');
  const agente = criarAgente({ raiz, perguntar: async () => 'a senha é valor-secreto-123 ok', env: {}, segredos: () => ['valor-secreto-123'] });
@@ -617,7 +617,7 @@ test('a resposta do agente sai mascarada: valor do .env vira •••', async t
  assert.equal(corpo.mensagem, 'a senha é ••• ok');
 });
 
-test('andamento traz o agente do turno; sem agente (ou a Revy) o campo não aparece', async t => {
+test('progress brings turn agent; without agent (or Revy) field does not show', async t => {
  const raiz = await fixture(t);
  const { criarAgente } = await import('./agente.mjs');
  let soltar;
@@ -632,7 +632,7 @@ test('andamento traz o agente do turno; sem agente (ou a Revy) o campo não apar
  soltar(); await revy;
 });
 
-test('o tempo do turno é medido, e falha ao gravar não muda a resposta', async t => {
+test('turn time measured, and write failure does not change answer', async t => {
  const raiz = await fixture(t);
  const { criarAgente } = await import('./agente.mjs');
  const gravados = [];
@@ -647,7 +647,7 @@ test('o tempo do turno é medido, e falha ao gravar não muda a resposta', async
  assert.deepEqual(Object.keys(gravados[0]).sort(), ['chamadas', 'procuras', 'subidaMs', 'turnoMs']);
 });
 
-test('carregar o módulo do agente não puxa o pg (o painel não depende do banco para subir)', async () => {
+test('loading agent module does not pull pg (dashboard does not depend on database to start)', async () => {
  const { spawnSync } = await import('node:child_process');
  const gancho = "data:text/javascript,export async function resolve(s,c,n){ if(s==='pg') throw new Error('pg carregado'); return n(s,c); }";
  const r = spawnSync(process.execPath, ['--input-type=module', '-e', `import { register } from 'node:module'; register(${JSON.stringify(gancho)}); await import('./site/servidor/agente.mjs');`], { encoding: 'utf8', cwd: join(import.meta.dirname, '..', '..') });
@@ -672,7 +672,7 @@ async function subirSkillsDaConversa(t, { modulo = true, pessoas = { ana: { dono
  return { raiz, entrar, sessao, skill, inserir: (p) => filaDe(raiz).inserir(p) };
 }
 
-test('skills da conversa: uuid inválido leva 400 e módulo desligado leva 404', async t => {
+test('conversation skills: invalid uuid gets 400 and module off gets 404', async t => {
  const { entrar } = await subirSkillsDaConversa(t);
  const get = await entrar('bia');
  assert.equal((await get('/api/fila/skills?conversa=nao-e-uuid')).status, 400);
@@ -681,13 +681,13 @@ test('skills da conversa: uuid inválido leva 400 e módulo desligado leva 404',
  assert.equal((await getOff(`/api/fila/skills?conversa=${off.sessao}`)).status, 404);
 });
 
-test('skills da conversa: sem sessão responde 401 como /api/fila', async t => {
+test('conversation skills: without session answers 401 like /api/fila', async t => {
  const raiz = await fixture(t); await writeFile(join(raiz, 'config', 'cliente.json'), JSON.stringify({ modulos: { guardarSkill: true } }));
  const { url } = await subir(t, raiz);
  assert.equal((await fetch(`${url}/api/fila/skills?conversa=${randomUUID()}`)).status, 401);
 });
 
-test('skills da conversa: a dona vê as próprias, a de outra pessoa na mesma sessão não aparece', async t => {
+test('conversation skills: owner sees own, another person\'s in same session does not show', async t => {
  const c = await subirSkillsDaConversa(t);
  const propria = c.skill('bia'), alheia = c.skill('ana', { nome: 'skill-alheia' }), semConversa = c.skill('bia', { nome: 'so-sessao', conversa: undefined });
  for (const p of [propria, alheia, semConversa]) await c.inserir(p);
@@ -699,7 +699,7 @@ test('skills da conversa: a dona vê as próprias, a de outra pessoa na mesma se
  assert.equal(s.criado, Date.parse('2026-12-15T10:00:00.000Z')); assert.equal(s.podeAprovar, true);
 });
 
-test('skills da conversa: dono de fora vê as da dona da conversa, não as dele; quem perde o papel sai', async t => {
+test('conversation skills: outside owner sees conversation owner\'s, not own; who loses role leaves', async t => {
  const c = await subirSkillsDaConversa(t);
  await c.inserir(c.skill('bia')); await c.inserir(c.skill('ana', { nome: 'skill-ana' }));
  const ana = await c.entrar('ana');
@@ -709,7 +709,7 @@ test('skills da conversa: dono de fora vê as da dona da conversa, não as dele;
  assert.equal((await ana(`/api/fila/skills?conversa=${c.sessao}`)).status, 401);
 });
 
-test('skills da conversa: a resolvida volta com o estado, sem o botão de aprovar', async t => {
+test('conversation skills: resolved returns with state, without approve button', async t => {
  const c = await subirSkillsDaConversa(t, { donaDaConversa: 'bia' });
  const pendente = c.skill('bia', { nome: 'a-pendente' }), feita = c.skill('bia', { nome: 'b-feita', estado: 'aprovada', resolvidaEm: '2026-12-15T11:00:00.000Z' });
  await c.inserir(pendente); await c.inserir(feita);
@@ -718,7 +718,7 @@ test('skills da conversa: a resolvida volta com o estado, sem o botão de aprova
  assert.deepEqual(corpo.skills.map(s => [s.nome, s.estado, s.podeAprovar]).sort(), [['a-pendente', 'pendente', true], ['b-feita', 'aprovada', false]]);
 });
 
-test('skills da conversa: dono vê resolvida com podeAprovar falso; banco fora da fila vira 503', async t => {
+test('conversation skills: owner sees resolved with podeAprovar false; database out of queue becomes 503', async t => {
  const c = await subirSkillsDaConversa(t);
  await c.inserir(c.skill('bia', { estado: 'recusada' }));
  const bia = await c.entrar('bia');

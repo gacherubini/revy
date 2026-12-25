@@ -102,7 +102,7 @@ async function abrir(t, { largura = 1440, altura = 900, quem = "ana", dados = se
 const esconderAvisoDoModelo = (p) => p.evaluate(() => { const n = document.getElementById("agente-motivo"); if (n) n.style.display = "none"; });
 const cartaoDoTexto = (p) => p.locator(".cv-prop[data-tipo=texto]");
 
-test("o cartão do texto vem depois da última resposta; o nicho de fora vai no topo; 'ver o atual' recolhido; texto entra como texto", sem, async (t) => {
+test("text card comes after last answer; outside niche on top; 'ver o atual' collapsed; text enters as text", sem, async (t) => {
   const { p } = await abrir(t);
   const card = cartaoDoTexto(p);
   await card.waitFor();
@@ -128,7 +128,7 @@ test("o cartão do texto vem depois da última resposta; o nicho de fora vai no 
   }
 });
 
-test("390px: o cartão cabe sem rolar de lado e os botões ficam a um toque", sem, async (t) => {
+test("390px: card fits without side scroll, buttons one tap away", sem, async (t) => {
   const { p } = await abrir(t, { largura: 390, altura: 844 });
   const card = cartaoDoTexto(p);
   await card.waitFor();
@@ -139,7 +139,7 @@ test("390px: o cartão cabe sem rolar de lado e os botões ficam a um toque", se
   if (PRINTS) { await esconderAvisoDoModelo(p); await card.scrollIntoViewIfNeeded(); await p.screenshot({ path: join(PRINTS, "aprovar-no-chat-390.png") }); }
 });
 
-test("Aprovar decide pela rota de sempre: grava a versão nova, o cartão vira linha e a pendência sai da lista do sino", sem, async (t) => {
+test("Approve decides by usual route: writes new version, card becomes line, pending leaves bell list", sem, async (t) => {
   const { p, banco, ids } = await abrir(t);
   const card = cartaoDoTexto(p);
   await card.getByRole("button", { name: "Aprovar" }).click();
@@ -157,7 +157,7 @@ test("Aprovar decide pela rota de sempre: grava a versão nova, o cartão vira l
   if (PRINTS) { await esconderAvisoDoModelo(p); await p.screenshot({ path: join(PRINTS, "aprovar-no-chat-sino.png") }); }
 });
 
-test("Recusar o que já foi decidido em outra aba: frase clara, nada de erro cru, e os botões voltam", sem, async (t) => {
+test("Refuse already decided in other tab: clear sentence, no raw error, buttons return", sem, async (t) => {
   const { p, banco, ids } = await abrir(t);
   const card = cartaoDoTexto(p);
   await card.waitFor();
@@ -168,7 +168,7 @@ test("Recusar o que já foi decidido em outra aba: frase clara, nada de erro cru
   assert.equal(await card.getByRole("button", { name: "Recusar" }).isEnabled(), true);
 });
 
-test("Ajustar não decide: o cartão vira uma linha com Reabrir e o foco vai à caixa, já com o começo do ajuste", sem, async (t) => {
+test("Adjust does not decide: card becomes line with Reopen, focus goes to box with adjustment start", sem, async (t) => {
   const { p, banco } = await abrir(t);
   await cartaoDoTexto(p).getByRole("button", { name: "Ajustar" }).click();
   const linha = p.locator(".cv-prop.em-ajuste");
@@ -180,7 +180,7 @@ test("Ajustar não decide: o cartão vira uma linha com Reabrir e o foco vai à 
   assert.ok(await cartaoDoTexto(p).getByRole("button", { name: "Aprovar" }).isVisible());
 });
 
-test("texto hostil e longo: <b> fica como texto e o roteiro de 10 mil caracteres rola dentro do cartão", sem, async (t) => {
+test("hostile long text: <b> stays text, 10 thousand character script scrolls inside card", sem, async (t) => {
   const longo = `<b>negrito</b> <img src=x onerror=alert(1)>\n${"Linha do roteiro com bastante texto. ".repeat(270)}`;
   const { p } = await abrir(t, { dados: (b) => semear(b, { nova: longo }) });
   const card = cartaoDoTexto(p);
@@ -206,7 +206,7 @@ async function semearNicho(banco) {
 }
 const cartaoDoNicho = (p) => p.locator(".cv-prop[data-tipo=nicho]");
 
-test("nicho com molde: 'Ver a prévia' mostra 'gerando' e depois o print de amostra, contido no cartão; o clique abre em tamanho real", sem, async (t) => {
+test("niche with mold: 'Ver a prévia' shows 'gerando' then sample screenshot, contained; click opens full size", sem, async (t) => {
   const { p } = await abrir(t, { dados: semearNicho, gerarPrint: gerarFalso({ ms: 1500 }) });
   const card = cartaoDoNicho(p);
   await card.waitFor();
@@ -236,7 +236,7 @@ test("nicho com molde: 'Ver a prévia' mostra 'gerando' e depois o print de amos
   assert.equal(await foto.isVisible(), false);
 });
 
-test("a prévia que falha diz isso em português e deixa tentar de novo; nicho sem molde não tem o botão", sem, async (t) => {
+test("failing preview says so in Portuguese and lets retry; moldless niche lacks button", sem, async (t) => {
   const { p } = await abrir(t, { dados: async (b) => ({ ...(await semear(b)), ...(await semearNicho(b)) }), gerarPrint: gerarFalso({ ms: 100, ok: false }) });
   const card = cartaoDoNicho(p).filter({ hasText: "estética" });
   await card.getByRole("button", { name: "Ver a prévia" }).click();
@@ -246,7 +246,7 @@ test("a prévia que falha diz isso em português e deixa tentar de novo; nicho s
   assert.equal(await p.locator(".cv-props-topo .cv-prop").filter({ hasText: "Pet shop" }).getByRole("button", { name: "Ver a prévia" }).count(), 0);
 });
 
-test("chat do agente de Prospecção: opção de aprovar pelo chat não é desenhada; a de ajuste fica", sem, async (t) => {
+test("Prospecting agent chat: approve-by-chat option not drawn; adjust one stays", sem, async (t) => {
   const { p } = await abrir(t, { dados: semearNicho });
   const perg = p.locator(".cv-perg");
   await perg.waitFor();

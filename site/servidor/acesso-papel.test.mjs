@@ -41,7 +41,7 @@ const ESCRITAS = ['/api/whatsapp-pessoal/conectar', '/api/whatsapp-pessoal/agent
 // Not owner-only ones: before answered who had lost role.
 const DE_QUEM_ENTRA = ['/api/agente', '/api/ajustes', '/api/banco', '/api/perfil', '/api/perfil/preferencias', '/api/projetos', '/api/projetos/colheita', '/api/versao-painel'];
 
-test('quem deixa de ser dono perde a sessão na hora, em toda rota; o outro dono segue', async (t) => {
+test('who stops being owner loses session at once, on every route; other owner goes on', async (t) => {
   const { url, entrar, tirarDono } = await subir(t);
   const ana = await entrar('ana', 'senha-da-ana-123'), gustavo = await entrar('gustavo', 'senha-do-gustavo-123');
   assert.equal((await fetch(url + '/api/fila', { headers: { cookie: ana.cookie } })).status, 200, 'dono vê a fila');
@@ -61,7 +61,7 @@ test('quem deixa de ser dono perde a sessão na hora, em toda rota; o outro dono
   assert.equal((await fetch(url + '/api/fila', { headers: { cookie: gustavo.cookie } })).status, 200);
 });
 
-test('voltar a ser dono pede a senha de novo; pessoas.json que some por um instante não derruba ninguém', async (t) => {
+test('becoming owner again asks password again; pessoas.json vanishing an instant drops nobody', async (t) => {
   const { url, entrar, tirarDono, raiz } = await subir(t);
   const ana = await entrar('ana', 'senha-da-ana-123');
   const perfil = async () => (await fetch(url + '/api/perfil', { headers: { cookie: ana.cookie } })).status;
@@ -76,7 +76,7 @@ test('voltar a ser dono pede a senha de novo; pessoas.json que some por um insta
   assert.equal(await perfil(), 401);
 });
 
-test('tirar o papel de dono pela tela tira também os aparelhos que recebem aviso', async (t) => {
+test('removing owner role on screen removes notice-receiving devices too', async (t) => {
   const esquecidos = [];
   const push = new Proxy({ esquecer: async (p) => { esquecidos.push(p); } }, { get: (alvo, k) => alvo[k] ?? (async () => null) });
   const { url, entrar } = await subir(t, { push });
@@ -87,7 +87,7 @@ test('tirar o papel de dono pela tela tira também os aparelhos que recebem avis
   assert.deepEqual(esquecidos, ['ana']);
 });
 
-test('dois donos: a conversa de um não abre para o outro', async (t) => {
+test('two owners: one\'s conversation does not open for other', async (t) => {
   const { url, entrar } = await subir(t);
   const gustavo = await entrar('gustavo', 'senha-do-gustavo-123'), ana = await entrar('ana', 'senha-da-ana-123');
   const conversa = randomUUID();
@@ -102,7 +102,7 @@ test('dois donos: a conversa de um não abre para o outro', async (t) => {
   }
 });
 
-test('dois donos: o WhatsApp pessoal de um não aparece para o outro', async (t) => {
+test('two owners: one\'s personal WhatsApp does not show to other', async (t) => {
   const { url, entrar, raiz } = await subir(t);
   gravarSituacao(raiz, 'gustavo', { final: '9876', desde: AGORA, situacao: 'ligada' });
   const ana = await entrar('ana', 'senha-da-ana-123');
@@ -113,7 +113,7 @@ test('dois donos: o WhatsApp pessoal de um não aparece para o outro', async (t)
   assert.equal(JSON.stringify(e).includes('9876'), false);
 });
 
-test('o dono lê /api/limites; ?atualizar=1 chega ao leitor', async (t) => {
+test('owner reads /api/limites; ?atualizar=1 reaches reader', async (t) => {
   const pedidos = [];
   const limitesProvedores = { ler: async (op) => { pedidos.push(op); return { provedores: [{ id: 'opencode', nome: 'OpenCode Go', contas: [] }], agora: AGORA }; } };
   const { url, entrar } = await subir(t, { limitesProvedores });
@@ -132,7 +132,7 @@ function claudeCodeDuble(chamadas) {
   return new Proxy(proprio, { get: (alvo, k) => (k in alvo ? alvo[k] : () => undefined) });
 }
 
-test('POST /api/limites/atualizar lê a conta pelo atualizarLimites; pede CSRF, conta registrada e dono', async (t) => {
+test('POST /api/limites/atualizar reads account by atualizarLimites; asks CSRF, registered account and owner', async (t) => {
   const chamadas = [], leituras = [];
   const limitesProvedores = { ler: async (op) => { leituras.push(op); return { provedores: [], agora: AGORA }; } };
   const { url, entrar, tirarDono } = await subir(t, { limitesProvedores, claudeCode: claudeCodeDuble(chamadas) });
@@ -149,7 +149,7 @@ test('POST /api/limites/atualizar lê a conta pelo atualizarLimites; pede CSRF, 
   assert.deepEqual(chamadas, ['pessoal']);
 });
 
-test('POST /api/limites/menu grava a conta do menu fora do git e /api/limites passa a mostrá-la', async (t) => {
+test('POST /api/limites/menu writes menu account outside git and /api/limites starts showing it', async (t) => {
   const { url, entrar, raiz, tirarDono } = await subir(t);
   await mkdir(join(raiz, 'estado', 'claude-code'), { recursive: true });
   await writeFile(join(raiz, 'estado', 'claude-code', 'limites.json'), JSON.stringify({ pessoal: { janelas: { cincoHoras: { uso: 0.2, renovaEm: AGORA + 3_600_000 } }, lidoEm: AGORA } }));

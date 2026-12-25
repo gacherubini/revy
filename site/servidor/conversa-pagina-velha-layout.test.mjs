@@ -65,7 +65,7 @@ async function abrir(t, { velho = false } = {}) {
 }
 const pronta = (p) => p.locator('#workspace:not(.carregando)').waitFor();
 
-test('página velha (dois trilho.js): a lista de conversas fica na barra, embaixo da Revy, e a abertura não quebra', sem, async (t) => {
+test('old page (two trilho.js): conversation list stays in bar, under Revy, and open does not break', sem, async (t) => {
   const r = await abrir(t, { velho: true });
   await r.p.goto(r.url + '/conversa?agente=desenvolvedor');
   await pronta(r.p);
@@ -91,7 +91,7 @@ test('página velha (dois trilho.js): a lista de conversas fica na barra, embaix
   assert.deepEqual(r.erros, []);
 });
 
-test('a lista de conversas quebrando no envio não perde a mensagem: ela vai, aparece e volta respondida', sem, async (t) => {
+test('conversation list breaking on send does not lose message: it goes, shows and returns answered', sem, async (t) => {
   const r = await abrir(t);
   await r.p.goto(r.url + '/conversa');
   await pronta(r.p);
@@ -110,7 +110,7 @@ test('a lista de conversas quebrando no envio não perde a mensagem: ela vai, ap
   assert.equal(await r.p.locator('.cv-msg.assistant', { hasText: 're: antiga' }).count(), 1, 'a tela segue na conversa do envio');
 });
 
-test('abertura que quebrou no meio: Enter não manda para uma conversa que não está na tela; a mensagem fica no campo com o motivo', sem, async (t) => {
+test('open breaking midway: Enter does not send to conversation not on screen; message stays in field with reason', sem, async (t) => {
   const r = await abrir(t);
   // A crooked progress answer breaks opening after agent already read (field stays enabled).
   await r.p.route((u) => u.pathname === '/api/agente/andamento', (rota) => rota.fulfill({ status: 200, contentType: 'application/json', body: '{"andamento":null}' }));

@@ -88,7 +88,7 @@ const mandar = async (p, texto) => { await p.locator('#pedido').fill(texto); awa
 const reler = async (p) => { await p.evaluate(() => document.dispatchEvent(new Event('painel-sino'))); await p.waitForTimeout(900); };
 const aviso = (id) => ({ id, tipo: 'rotina', titulo: `Coleta ${id}`, texto: 'pronta', quando: new Date(T).toISOString() });
 
-test('abrir e recarregar o histórico não toca; enviar toca uma vez e a resposta uma vez', sem, async (t) => {
+test('opening and reloading history silent; sending plays once and answer once', sem, async (t) => {
   const r = await abrir(t);
   const p = await r.pagina(CONVERSA);
   await pronta(p); await gesto(p); await p.waitForTimeout(300);
@@ -101,7 +101,7 @@ test('abrir e recarregar o histórico não toca; enviar toca uma vez e a respost
   assert.deepEqual(r.erros, []);
 });
 
-test('mensagem que entra na fila toca uma vez só, e não de novo quando sai dela', sem, async (t) => {
+test('queued message plays once only, not again when leaving queue', sem, async (t) => {
   const r = await abrir(t);
   const p = await r.pagina(CONVERSA);
   await pronta(p);
@@ -119,7 +119,7 @@ test('mensagem que entra na fila toca uma vez só, e não de novo quando sai del
   assert.deepEqual(r.erros, []);
 });
 
-test('aviso: a primeira leitura não toca; o que chega depois toca um som, mesmo com vários e com duas abas', sem, async (t) => {
+test('notice: first read silent; later arrivals play one sound, even several and two tabs', sem, async (t) => {
   const r = await abrir(t);
   r.sino.avisos = [aviso('a1')];
   const p = await r.pagina(CONVERSA), outra = await r.pagina(CONVERSA);
@@ -134,7 +134,7 @@ test('aviso: a primeira leitura não toca; o que chega depois toca um som, mesmo
   assert.deepEqual(r.erros, []);
 });
 
-test('aviso: a segunda aba enxerga tarde o que a primeira gravou, e mesmo assim toca um som só', sem, async (t) => {
+test('notice: second tab sees late what first wrote, still one sound', sem, async (t) => {
   const r = await abrir(t);
   r.sino.avisos = [aviso('a1')];
   const p = await r.pagina(CONVERSA), outra = await r.pagina(CONVERSA);
@@ -156,7 +156,7 @@ test('aviso: a segunda aba enxerga tarde o que a primeira gravou, e mesmo assim 
   assert.deepEqual(r.erros, []);
 });
 
-test('Ajustes: "Sons" vem ligado; desligado, nada toca; ligar toca o exemplo', sem, async (t) => {
+test('Settings: "Sons" comes on; off, silent; turning on plays sample', sem, async (t) => {
   const r = await abrir(t);
   const perfil = await r.pagina('/ajustes#notificacoes');
   const chave = perfil.locator('[data-a="sons"]');

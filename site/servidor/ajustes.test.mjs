@@ -28,7 +28,7 @@ async function subir(t) {
   return { url, raiz, ler, escrever, virarColaborador };
 }
 
-test('/ajustes abre para o dono com todos os agentes; quem deixa de ser vai para a entrada', async (t) => {
+test('/ajustes opens for owner with all agents; who stops being goes to entrance', async (t) => {
   const { ler, virarColaborador } = await subir(t);
   assert.equal((await ler('/ajustes')).status, 200);
   const dono = await (await ler('/api/ajustes')).json();
@@ -43,7 +43,7 @@ test('/ajustes abre para o dono com todos os agentes; quem deixa de ser vai para
   assert.equal((await ler('/api/ajustes')).status, 401);
 });
 
-test('quem deixou de ser dono não lê nem muda nada pelas rotas das abas', async (t) => {
+test('who stopped being owner neither reads nor changes anything by tab routes', async (t) => {
   const { ler, escrever, virarColaborador } = await subir(t);
   const { csrf } = await (await ler('/api/ajustes')).json();
   await virarColaborador();
@@ -54,7 +54,7 @@ test('quem deixou de ser dono não lê nem muda nada pelas rotas das abas', asyn
   }
 });
 
-test('quem usa cada skill: o dono grava, agente que não existe é recusado e a skill de fora não é chamada', async (t) => {
+test('who uses each skill: owner writes, missing agent refused and outside skill not called', async (t) => {
   const { raiz, ler, escrever } = await subir(t);
   await mkdir(join(raiz, 'Skills', 'ata'), { recursive: true });
   await writeFile(join(raiz, 'Skills', 'ata', 'SKILL.md'), '# Ata\n');
@@ -72,7 +72,7 @@ test('quem usa cada skill: o dono grava, agente que não existe é recusado e a 
   assert.deepEqual(lerQuemUsa(raiz), {});
 });
 
-test('limite do agente e silêncio: o dono grava, valor torto é recusado e /api/ajustes devolve os dois', async (t) => {
+test('agent limit and quiet: owner writes, crooked value refused and /api/ajustes returns both', async (t) => {
   const { ler, escrever } = await subir(t);
   const { csrf } = await (await ler('/api/ajustes')).json();
   assert.equal((await escrever('/api/ajustes/limite', csrf, { agente: 'fantasma', usd: 1 })).status, 400);
@@ -84,7 +84,7 @@ test('limite do agente e silêncio: o dono grava, valor torto é recusado e /api
   assert.deepEqual(d.silencio, { ligado: true, de: 23, ate: 8 });
 });
 
-test('os motivos de provedor que o servidor manda ao Consumo têm inglês', async () => {
+test('provider reasons server sends to Consumption have English', async () => {
   const { traduzirFrase } = await import('./idioma.mjs');
   for (const frase of ['provedor não informa saldo', 'provedor sem conferência', 'ainda não medido', 'sem saldo ou cota esgotada', 'chave recusada', 'conferência com erro', 'sem resposta', 'chave ausente']) assert.notEqual(traduzirFrase('en', frase), frase, frase);
 });

@@ -30,14 +30,14 @@ function montar({ demora = 5_000, desvio = () => 0, contas = { pessoal: null, tr
   return { lidas, lidoEm, leitura, passar, responder, de: (id) => lidas.filter(([x]) => x === id).map(([, m]) => m) };
 }
 
-test('com uma resposta em curso, todas as contas e o OpenCode são lidos a cada 10 minutos', async () => {
+test('with answer in progress, all accounts and OpenCode read every 10 minutes', async () => {
   const m = montar({ contas: { pessoal: T0, trabalho: T0, 'opencode:go': T0 } });
   m.responder();
   await m.passar(20);
   for (const id of ['pessoal', 'trabalho', 'opencode:go']) assert.deepEqual(m.de(id), [10, 20], id);
 });
 
-test('a leitura demorada não atrasa a seguinte: segue de 10 em 10 minutos, com o relógio do tique adiantado ou atrasado', async () => {
+test('slow read does not delay next: stays every 10 minutes, tick clock early or late', async () => {
   for (const demora of [0, 200, 5_000, 25_000, 60_000]) for (const desvio of [() => 0, (n) => (n % 20 ? 40 : -40)]) {
     const m = montar({ demora, desvio });
     m.responder();
@@ -46,7 +46,7 @@ test('a leitura demorada não atrasa a seguinte: segue de 10 em 10 minutos, com 
   }
 });
 
-test('leitura de fora (botão ou fim de resposta) depois da automática: a próxima espera 10 minutos inteiros dela', async () => {
+test('outside read (button or answer end) after automatic: next waits full 10 minutes from it', async () => {
   const m = montar({ contas: { pessoal: null } });
   m.responder();
   await m.passar(5);
@@ -55,7 +55,7 @@ test('leitura de fora (botão ou fim de resposta) depois da automática: a próx
   assert.deepEqual(m.de('pessoal'), [1, 16], 'aos 15 minutos ela tinha 9 e meio');
 });
 
-test('sem uso não há leitura; depois da última resposta as leituras param, porque ler não conta como uso', async () => {
+test('without use no read; after last answer reads stop, since reading is not use', async () => {
   const m = montar();
   await m.passar(8 * 60);
   assert.deepEqual(m.lidas, []);
@@ -65,21 +65,21 @@ test('sem uso não há leitura; depois da última resposta as leituras param, po
   assert.deepEqual(m.de('pessoal'), [481, 491], 'uma com a resposta em curso, outra 9 min e 45 s depois do fim dela, e mais nenhuma na noite inteira');
 });
 
-test('resposta curta, que começa e acaba entre dois tiques, também conta como uso por 10 minutos', async () => {
+test('short answer, starting and ending between ticks, also counts as use for 10 minutes', async () => {
   const m = montar();
   await m.responder()();
   await m.passar(1);
   assert.deepEqual(m.de('trabalho'), [1]);
 });
 
-test('conta lida há menos de 10 minutos espera; conta sem login é pulada', async () => {
+test('account read under 10 minutes ago waits; loginless account skipped', async () => {
   const m = montar({ contas: { pessoal: T0 - 2 * MIN, trabalho: T0 - 11 * MIN, vencida: null }, semLogin: new Set(['vencida']) });
   m.responder();
   await m.passar(1); // pessoal: 3 min; trabalho: 12 min
   assert.deepEqual(m.lidas, [['trabalho', 1]]);
 });
 
-test('leitura que falha mantém o número antigo, não segura as outras e só é tentada de novo 10 minutos depois', async () => {
+test('failing read keeps old number, does not hold others and retried only 10 minutes later', async () => {
   const velha = T0 - 60 * MIN, m = montar({ contas: { pessoal: velha, trabalho: velha }, falha: new Set(['pessoal']) });
   m.responder();
   await m.passar(12);
@@ -89,7 +89,7 @@ test('leitura que falha mantém o número antigo, não segura as outras e só é
   assert.equal(m.lidoEm.trabalho, T0 + 11 * MIN + 10_000, 'a hora de quando a leitura acabou');
 });
 
-test('uma conta por vez, sem dois tiques ao mesmo tempo, e o tique nunca lança', async () => {
+test('one account at a time, no two ticks at once, and tick never throws', async () => {
   let juntas = 0, pico = 0; const lidas = [];
   const leitura = criarLeituraDoUso({ emUso: () => true, agora: () => T0, contas: async () => ['a', 'b'].map((id) => ({ id, lidoEm: null, logada: true })),
     ler: async (id) => { pico = Math.max(pico, ++juntas); await new Promise((ok) => setTimeout(ok, 5)); juntas--; lidas.push(id); } });
@@ -98,7 +98,7 @@ test('uma conta por vez, sem dois tiques ao mesmo tempo, e o tique nunca lança'
   await criarLeituraDoUso({ emUso: () => true, agora: () => T0, contas: async () => { throw new Error('arquivo torto'); }, ler: async () => {} }).tique();
 });
 
-test('usoRecente: a tarefa que falha também termina, e a resposta dela passa adiante', async () => {
+test('usoRecente: failing task also ends, and its answer passes on', async () => {
   let t = T0; const uso = criarUsoRecente({ agora: () => t });
   assert.equal(uso.emUso(), false);
   await assert.rejects(uso.durante(async () => { throw new Error('caiu'); }), /caiu/);
@@ -131,7 +131,7 @@ async function painel(t, { terminal = true } = {}) {
   return { raiz, claudeCode, lidas, gateway, noGateway, passar: (min) => { hora += min * MIN; return servidor.leituraDoUso.tique(); }, consultar: () => fetch(url + '/api/limites', { headers: { cookie } }).then((r) => r.json()), agora };
 }
 
-test('no painel: a resposta no Claude põe as contas e o OpenCode para ler; parado, nada lê, nem com a aba consultando', async (t) => {
+test('on dashboard: Claude answer sets accounts and OpenCode to read; idle, nothing reads, even with tab querying', async (t) => {
   const p = await painel(t);
   await p.consultar(); p.lidas.length = 0; // freshly started dashboard: OpenCode read once
   await p.passar(20); await p.consultar();
@@ -144,7 +144,7 @@ test('no painel: a resposta no Claude põe as contas e o OpenCode para ler; para
   assert.deepEqual(p.lidas, ['pessoal', 'opencode'], 'acabou o uso, acabaram as leituras');
 });
 
-test('no painel: o chat no OpenCode pelo gateway conta como uso; o DeepSeek direto, não', async (t) => {
+test('on dashboard: OpenCode chat by gateway counts as use; direct DeepSeek no', async (t) => {
   const p = await painel(t);
   await p.consultar(); await p.passar(20); p.lidas.length = 0;
   await p.noGateway('deepseek/deepseek-flash'); await p.passar(1);
@@ -154,7 +154,7 @@ test('no painel: o chat no OpenCode pelo gateway conta como uso; o DeepSeek dire
   assert.deepEqual(p.gateway, ['deepseek/deepseek-flash', 'opencode-go/deepseek-v4.1-flash']);
 });
 
-test('no painel sem o Claude no Chat, as contas dele não são lidas', async (t) => {
+test('on dashboard without Claude on Chat, its accounts not read', async (t) => {
   const p = await painel(t, { terminal: false });
   await p.consultar(); await p.passar(20); p.lidas.length = 0;
   await p.noGateway('opencode-go/deepseek-v4.1-flash'); await p.passar(1);

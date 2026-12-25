@@ -64,7 +64,7 @@ const env = (raiz) => readFileSync(join(raiz, '.env'), 'utf8');
 const registro = (raiz) => readFileSync(arquivoAgentes(raiz), 'utf8');
 const conectar = (raiz, extra = {}) => { const g = gateway(); return { g, r: conectarTelegram({ raiz, id: 'financas', token: TOKEN, ...g, buscar: telegramFalso(), env: {}, ...extra }) }; };
 
-test('conectar com token bom: .env ganha a variável, o registro ganha o @, regenerar antes de reiniciar, sem token na resposta', async (t) => {
+test('connecting with good token: .env gets variable, registry gets @, regenerate before restart, no token in answer', async (t) => {
   const raiz = await fixture(t); const { g, r } = conectar(raiz);
   const d = await r;
   assert.equal(env(raiz), `${ENV}TELEGRAM_BOT_TOKEN_FINANCAS=${TOKEN}\n`);
@@ -75,14 +75,14 @@ test('conectar com token bom: .env ganha a variável, o registro ganha o @, rege
   assert.ok(!JSON.stringify(d).includes(TOKEN));
 });
 
-test('conectar de novo troca a linha do token no lugar, sem repetir nem mexer nas outras', async (t) => {
+test('connecting again swaps token line in place, without repeat or touching others', async (t) => {
   const raiz = await fixture(t);
   await writeFile(join(raiz, '.env'), `TELEGRAM_BOT_TOKEN_FINANCAS=${OUTRO}\n${ENV}`);
   await conectar(raiz).r;
   assert.equal(env(raiz), `TELEGRAM_BOT_TOKEN_FINANCAS=${TOKEN}\n${ENV}`);
 });
 
-test('gateway recusou: .env e registro voltam byte a byte, a config é gerada de novo e nada reinicia', async (t) => {
+test('gateway refused: .env and registry return byte for byte, config regenerated and nothing restarts', async (t) => {
   const raiz = await fixture(t), envAntes = env(raiz), regAntes = registro(raiz);
   let n = 0; const ordem = [];
   const regenerar = async () => { n++; if (n === 1) throw new Error(`recusou ${TOKEN}`); };
@@ -92,7 +92,7 @@ test('gateway recusou: .env e registro voltam byte a byte, a config é gerada de
   assert.equal(n, 2); assert.deepEqual(ordem, []);
 });
 
-test('gateway recusou com o token já no .env: a linha antiga volta', async (t) => {
+test('gateway refused with token already in .env: old line returns', async (t) => {
   const raiz = await fixture(t);
   await writeFile(join(raiz, '.env'), `${ENV}TELEGRAM_BOT_TOKEN_FINANCAS=${OUTRO}\n`);
   const antes = env(raiz);
@@ -100,7 +100,7 @@ test('gateway recusou com o token já no .env: a linha antiga volta', async (t) 
   assert.equal(env(raiz), antes);
 });
 
-test('token recusado ou fora do formato: 400 com a frase, .env intacto; rede fora: 502; o token nunca vai no erro', async (t) => {
+test('refused or bad-format token: 400 with sentence, .env intact; network out: 502; token never goes in error', async (t) => {
   const raiz = await fixture(t), antes = env(raiz), regAntes = registro(raiz);
   const ruim = '111111111:ZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZ';
   for (const token of [ruim, 'abc', '', undefined, 123]) {
@@ -117,7 +117,7 @@ test('token recusado ou fora do formato: 400 com a frase, .env intacto; rede for
   assert.equal(env(raiz), antes); assert.equal(registro(raiz), regAntes);
 });
 
-test('o mesmo bot já num agente: 409 com o nome; o bot da Revy: 409', async (t) => {
+test('same bot already on an agent: 409 with name; Revy bot: 409', async (t) => {
   const raiz = await fixture(t);
   await conectarTelegram({ raiz, id: 'agenda', token: OUTRO, ...gateway(), buscar: telegramFalso(), env: {} });
   const antes = env(raiz);
@@ -133,7 +133,7 @@ test('o mesmo bot já num agente: 409 com o nome; o bot da Revy: 409', async (t)
   assert.ok(antes.includes(`TELEGRAM_BOT_TOKEN_AGENDA=${OUTRO}`));
 });
 
-test('módulo desligado: 409; agente que não existe: 404; id torto: 400', async (t) => {
+test('module off: 409; missing agent: 404; crooked id: 400', async (t) => {
   const desligado = await fixture(t, { ligado: false });
   await assert.rejects(conectar(desligado).r, (e) => e.status === 409);
   const raiz = await fixture(t);
@@ -142,14 +142,14 @@ test('módulo desligado: 409; agente que não existe: 404; id torto: 400', async
   assert.equal(env(raiz), ENV);
 });
 
-test('gateway não subiu de novo: conectado, com aviso', async (t) => {
+test('gateway did not come back: connected, with notice', async (t) => {
   const raiz = await fixture(t);
   const d = await conectarTelegram({ raiz, id: 'financas', token: TOKEN, regenerar: async () => {}, reiniciar: async () => [{ nome: 'gateway', subiu: false }], buscar: telegramFalso(), env: {} });
   assert.equal(d.aviso, 'Conectado, mas o gateway não subiu de novo. Confira o painel de serviços.');
   assert.deepEqual(lerAgentes(raiz).financas.telegram.usuario, 'financas_k3f9_bot');
 });
 
-test('desconectar: o bloco sai, regenera, a variável sai do .env e o gateway reinicia', async (t) => {
+test('disconnect: block leaves, regenerates, variable leaves .env and gateway restarts', async (t) => {
   const raiz = await fixture(t); await conectar(raiz).r;
   const ordem = [];
   const regenerar = async () => { ordem.push(['regenerar', lerAgentes(raiz).financas.telegram === undefined, 'TELEGRAM_BOT_TOKEN_FINANCAS' in lerVariaveis(raiz)]); };
@@ -161,20 +161,20 @@ test('desconectar: o bloco sai, regenera, a variável sai do .env e o gateway re
   assert.deepEqual(d, { telegram: null, mexidos: [relativo.agentes] });
 });
 
-test('desconectar sem bot ligado: nada muda e o gateway não reinicia', async (t) => {
+test('disconnect without linked bot: nothing changes and gateway not restarted', async (t) => {
   const raiz = await fixture(t), regAntes = registro(raiz), g = gateway();
   assert.deepEqual(await desconectarTelegram({ raiz, id: 'financas', ...g }), { telegram: null, mexidos: [relativo.agentes] });
   assert.deepEqual(g.ordem, []); assert.equal(registro(raiz), regAntes); assert.equal(env(raiz), ENV);
 });
 
-test('desconectar com o gateway recusando: o bloco volta e a variável fica', async (t) => {
+test('disconnect with gateway refusing: block returns and variable stays', async (t) => {
   const raiz = await fixture(t); await conectar(raiz).r;
   const envAntes = env(raiz), regAntes = registro(raiz); let n = 0, reiniciou = false;
   await assert.rejects(desconectarTelegram({ raiz, id: 'financas', regenerar: async () => { if (++n === 1) throw new Error('não'); }, reiniciar: async () => { reiniciou = true; } }), (e) => e.status === 500);
   assert.equal(env(raiz), envAntes); assert.equal(registro(raiz), regAntes); assert.equal(n, 2); assert.equal(reiniciou, false);
 });
 
-test('apagar o agente com bot: a variável sai só depois de regenerar passar e o gateway reinicia; se regenerar falha, fica tudo', async (t) => {
+test('deleting agent with bot: variable leaves only after regenerate passes and gateway restarts; if regenerate fails, all stays', async (t) => {
   const raiz = await fixture(t); await conectar(raiz).r;
   const ordem = [];
   const reiniciar = async () => { ordem.push(['reiniciar', 'TELEGRAM_BOT_TOKEN_FINANCAS' in lerVariaveis(raiz)]); return [{ nome: 'gateway', subiu: true }]; };
@@ -186,7 +186,7 @@ test('apagar o agente com bot: a variável sai só depois de regenerar passar e 
   assert.equal(env(raiz), ENV);
 });
 
-test('apagar o agente com bot e o gateway sem subir (ou o reinício lançando): apaga mesmo assim, com aviso', async (t) => {
+test('deleting agent with bot and gateway not up (or restart throwing): deletes anyway, with notice', async (t) => {
   const AVISO = 'Apagado, mas o gateway não subiu de novo. Confira o painel de serviços.';
   for (const reiniciar of [async () => [{ nome: 'gateway', subiu: false }], async () => { throw new Error('systemctl'); }]) {
     const raiz = await fixture(t); await conectar(raiz).r;
@@ -195,13 +195,13 @@ test('apagar o agente com bot e o gateway sem subir (ou o reinício lançando): 
   }
 });
 
-test('apagar agente sem bot não reinicia o gateway', async (t) => {
+test('deleting botless agent does not restart gateway', async (t) => {
   const raiz = await fixture(t); let reiniciou = false;
   const r = await aplicarAgente({ raiz, acao: 'apagar', id: 'agenda', regenerar: async () => {}, reiniciar: async () => { reiniciou = true; } });
   assert.equal(reiniciou, false); assert.equal(r.aviso, undefined); assert.equal(env(raiz), ENV);
 });
 
-test('POST /api/agentes/apagar com bot reinicia o gateway pelo servidor', async (t) => {
+test('POST /api/agentes/apagar with bot restarts gateway by server', async (t) => {
   const raiz = await fixture(t); await conectar(raiz).r;
   const { g, entrar, post, rebaixar } = await subir(t, raiz);
   const dono = await entrar('dono', 'senha-do-dono-123'); await rebaixar();
@@ -211,7 +211,7 @@ test('POST /api/agentes/apagar com bot reinicia o gateway pelo servidor', async 
   assert.equal(env(raiz), ENV);
 });
 
-test('estadoTelegram: bot, link, quem usa e o getMe guardado por 5 min; sem bot, a sugestão', async (t) => {
+test('estadoTelegram: bot, link, who uses and getMe cached 5 min; without bot, suggestion', async (t) => {
   const raiz = await fixture(t);
   const sem = await estadoTelegram({ raiz, id: 'financas', buscar: telegramFalso(), agora: 0 });
   assert.equal(sem.bot, null); assert.equal(sem.conectado, false);
@@ -235,7 +235,7 @@ test('estadoTelegram: bot, link, quem usa e o getMe guardado por 5 min; sem bot,
   await assert.rejects(estadoTelegram({ raiz, id: 'nao-existe', buscar, agora: 0 }), (e) => e.status === 404);
 });
 
-test('estadoTelegram: sem conseguir conferir (rede, 429, 5xx), conectado é null e nada fica guardado', async (t) => {
+test('estadoTelegram: unable to check (network, 429, 5xx), conectado is null and nothing cached', async (t) => {
   const raiz = await fixture(t); await conectar(raiz).r;
   let agora = 0;
   for (const buscar of [telegramFalso({ rede: true }), telegramFalso({ status: 429 }), telegramFalso({ status: 502 })]) {
@@ -272,7 +272,7 @@ async function subir(t, raiz) {
   return { url, g, entrar, post, rebaixar, buscar };
 }
 
-test('estadoTelegram com o módulo desligado: 409 sem bot (a tela some); com um bot que ficou, o estado (para desconectar)', async (t) => {
+test('estadoTelegram with module off: 409 without bot (screen vanishes); with leftover bot, state (to disconnect)', async (t) => {
   const raiz = await fixture(t);
   await conectar(raiz).r;
   await writeFile(join(raiz, 'config', 'cliente.json'), JSON.stringify({ modulos: {} }));
@@ -282,7 +282,7 @@ test('estadoTelegram com o módulo desligado: 409 sem bot (a tela some); com um 
     (e) => e.status === 409 && e.message === 'Os bots de agente no Telegram não estão ligados neste servidor.');
 });
 
-test('rotas: quem perdeu o papel 401, sem CSRF 403; o dono conecta, lê o estado sem o token, pega o QR e desconecta', async (t) => {
+test('routes: who lost role 401, without CSRF 403; owner connects, reads state without token, gets QR and disconnects', async (t) => {
   const raiz = await fixture(t); const { url, g, entrar, post, rebaixar } = await subir(t, raiz);
   const dono = await entrar('dono', 'senha-do-dono-123'), ana = await entrar('ana', 'senha-da-ana-123');
   await rebaixar();
@@ -330,14 +330,14 @@ async function fixtureRevy(t, { env: texto = ENV, dono = { id: 1000000009 }, cli
 const conectarRevy = (raiz, extra = {}) => { const g = gateway(), ambiente = { TELEGRAM_BOT_TOKEN: 'velho', OUTRA: '1' }; return { g, ambiente, r: conectarTelegram({ raiz, id: 'revy', token: TOKEN, ...g, buscar: telegramFalso(), env: ambiente, ...extra }) }; };
 const desconectarRevy = (raiz, extra = {}) => { const g = gateway(), ambiente = { TELEGRAM_BOT_TOKEN: REVY }; return { g, ambiente, r: desconectarTelegram({ raiz, id: 'revy', ...g, env: ambiente, ...extra }) }; };
 
-test('Revy, estado: com token, o bot, conectado e a conta do dono; não depende do módulo dos bots de agente', async (t) => {
+test('Revy, state: with token, bot, connected and owner account; does not depend on agent bots module', async (t) => {
   const raiz = await fixtureRevy(t, { dono: { id: 1000000009, grupo: -1009900000001 } });
   const e = await estadoTelegram({ raiz, id: 'revy', buscar: telegramFalso(), agora: 0 });
   assert.deepEqual(e, { revy: true, configurado: true, bot: { usuario: 'revy_principal_bot', link: 'https://t.me/revy_principal_bot' }, conectado: true, falta: null, grupo: true, sugestao: null });
   assert.ok(!JSON.stringify(e).includes(REVY));
 });
 
-test('Revy, estado: sem token vem a sugestão de nome e @; com token e sem a conta do dono, falta "pessoa"', async (t) => {
+test('Revy, state: without token comes name and @ suggestion; with token without owner account, "pessoa" missing', async (t) => {
   const sem = await fixtureRevy(t, { env: ENV_SEM });
   const e = await estadoTelegram({ raiz: sem, id: 'revy', buscar: telegramFalso(), agora: 0 });
   assert.deepEqual({ ...e, sugestao: null }, { revy: true, configurado: false, bot: null, conectado: false, falta: null, grupo: false, sugestao: null });
@@ -347,7 +347,7 @@ test('Revy, estado: sem token vem a sugestão de nome e @; com token e sem a con
   assert.equal(f.falta, 'pessoa'); assert.equal(f.configurado, true); assert.equal(f.grupo, false);
 });
 
-test('Revy, estado: token recusado vira conectado false; sem conseguir conferir, conectado e bot são null, e o próximo pedido pergunta de novo', async (t) => {
+test('Revy, state: refused token becomes conectado false; unable to check, conectado and bot null, next request asks again', async (t) => {
   const raiz = await fixtureRevy(t, { env: '# x\nTELEGRAM_BOT_TOKEN=999999999:ZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZ\n' });
   const recusado = await estadoTelegram({ raiz, id: 'revy', buscar: telegramFalso(), agora: 0 });
   assert.equal(recusado.configurado, true); assert.equal(recusado.conectado, false); assert.equal(recusado.bot, null);
@@ -358,14 +358,14 @@ test('Revy, estado: token recusado vira conectado false; sem conseguir conferir,
   assert.equal(buscar.n, 2);
 });
 
-test('Revy, estado: telegram em "ocultar" do cliente.json dá 409; conectar e parear também', async (t) => {
+test('Revy, state: telegram in cliente.json "ocultar" gives 409; connecting and pairing too', async (t) => {
   const raiz = await fixtureRevy(t, { cliente: { ocultar: ['telegram'] } });
   await assert.rejects(estadoTelegram({ raiz, id: 'revy', buscar: telegramFalso(), agora: 0 }), (e) => e.status === 409);
   await assert.rejects(conectarRevy(raiz).r, (e) => e.status === 409);
   assert.equal(env(raiz), ENV);
 });
 
-test('agente, telegram em "ocultar": 409 como a Revy, mesmo com os bots de agente ligados; o bot que ficou ainda aparece para desconectar', async (t) => {
+test('agent, telegram in "ocultar": 409 like Revy, even with agent bots on; leftover bot still shows to disconnect', async (t) => {
   const raiz = await fixture(t);
   await conectar(raiz).r;
   await writeFile(join(raiz, 'config', 'cliente.json'), JSON.stringify({ ocultar: ['telegram'], modulos: { telegramAgentes: true } }));
@@ -376,7 +376,7 @@ test('agente, telegram em "ocultar": 409 como a Revy, mesmo com os bots de agent
   assert.equal((await estadoTelegram({ raiz, id: 'financas', buscar: telegramFalso(), agora: 0 })).bot.usuario, 'financas_k3f9_bot');
 });
 
-test('Revy, conectar: troca a linha no lugar, regenera antes de reiniciar, o ambiente do painel vê o valor novo, sem token na resposta e sem mexer em arquivo versionado', async (t) => {
+test('Revy, connect: swaps line in place, regenerates before restart, dashboard environment sees new value, no token in answer and no versioned file touched', async (t) => {
   const raiz = await fixtureRevy(t); const antes = await readFile(arquivoPessoas(raiz), 'utf8');
   const { g, ambiente, r } = conectarRevy(raiz);
   const d = await r;
@@ -388,7 +388,7 @@ test('Revy, conectar: troca a linha no lugar, regenera antes de reiniciar, o amb
   assert.ok(!JSON.stringify(d).includes(TOKEN));
 });
 
-test('Revy, conectar sem token antes e sem a conta do dono: a linha entra no fim e a resposta diz falta "pessoa"', async (t) => {
+test('Revy, connect without earlier token and without owner account: line enters at end and answer says "pessoa" missing', async (t) => {
   const raiz = await fixtureRevy(t, { env: ENV_SEM, dono: null });
   const { r, ambiente } = conectarRevy(raiz, { env: { OUTRA: '1' } });
   const d = await r;
@@ -397,7 +397,7 @@ test('Revy, conectar sem token antes e sem a conta do dono: a linha entra no fim
   void ambiente;
 });
 
-test('Revy, conectar: gateway recusou, o .env volta byte a byte, o ambiente também, a config é gerada de novo e nada reinicia', async (t) => {
+test('Revy, connect: gateway refused, .env returns byte for byte, environment too, config regenerated and nothing restarts', async (t) => {
   for (const [texto, antigo] of [[ENV, REVY], [ENV_SEM, undefined]]) {
     const raiz = await fixtureRevy(t, { env: texto }); const ordem = [], ambiente = antigo ? { TELEGRAM_BOT_TOKEN: antigo } : {};
     let n = 0;
@@ -406,7 +406,7 @@ test('Revy, conectar: gateway recusou, o .env volta byte a byte, o ambiente tamb
   }
 });
 
-test('Revy, conectar: bot que um agente já usa dá 409 com o nome; token recusado 400; rede fora 502; nada muda', async (t) => {
+test('Revy, connect: bot an agent already uses gives 409 with name; refused token 400; network out 502; nothing changes', async (t) => {
   const raiz = await fixtureRevy(t, { cliente: { modulos: { telegramAgentes: true } } });
   await conectarTelegram({ raiz, id: 'financas', token: OUTRO, ...gateway(), buscar: telegramFalso(), env: {} });
   const depois = env(raiz);
@@ -417,13 +417,13 @@ test('Revy, conectar: bot que um agente já usa dá 409 com o nome; token recusa
   assert.equal(env(raiz), depois);
 });
 
-test('Revy, conectar com o gateway sem subir: conectado, com aviso; o aviso não leva o token', async (t) => {
+test('Revy, connect with gateway not up: connected, with notice; notice carries no token', async (t) => {
   const raiz = await fixtureRevy(t);
   const d = await conectarRevy(raiz, { reiniciar: async () => [{ nome: 'gateway', subiu: false }] }).r;
   assert.match(d.aviso, /^Conectado, mas o gateway não subiu/);
 });
 
-test('Revy, desconectar: a linha sai, regenera ANTES de reiniciar (a config não pode citar o token), o ambiente perde o valor e a conta do dono, o grupo e os tópicos ficam', async (t) => {
+test('Revy, disconnect: line leaves, regenerates BEFORE restarting (config cannot cite token), environment loses value and owner account, group and topics stay', async (t) => {
   const raiz = await fixtureRevy(t, { dono: { id: 1000000009, grupo: -1009900000001, topicos: { rotinas: 2, alertas: 3 } } }); const pessoas = await readFile(arquivoPessoas(raiz), 'utf8');
   const { g, ambiente, r } = desconectarRevy(raiz);
   assert.deepEqual(await r, { telegram: null, mexidos: [] });
@@ -431,7 +431,7 @@ test('Revy, desconectar: a linha sai, regenera ANTES de reiniciar (a config não
   assert.equal(await readFile(arquivoPessoas(raiz), 'utf8'), pessoas);
 });
 
-test('Revy, desconectar sem token: nada muda e o gateway não reinicia; com o gateway recusando, a linha volta', async (t) => {
+test('Revy, disconnect without token: nothing changes and gateway not restarted; with gateway refusing, line returns', async (t) => {
   const sem = await fixtureRevy(t, { env: ENV_SEM }); const { g, r } = desconectarRevy(sem);
   assert.deepEqual(await r, { telegram: null, mexidos: [] }); assert.deepEqual(g.ordem, []); assert.equal(env(sem), ENV_SEM);
   const raiz = await fixtureRevy(t); const ordem = []; let n = 0; const ambiente = { TELEGRAM_BOT_TOKEN: REVY };
@@ -439,13 +439,13 @@ test('Revy, desconectar sem token: nada muda e o gateway não reinicia; com o ga
   assert.equal(env(raiz), ENV); assert.deepEqual(ordem, ['regenerar', 'regenerar']); assert.equal(ambiente.TELEGRAM_BOT_TOKEN, REVY);
 });
 
-test('Revy, desconectar funciona com telegram oculto (limpar o que ficou)', async (t) => {
+test('Revy, disconnect works with hidden telegram (clean leftovers)', async (t) => {
   const raiz = await fixtureRevy(t, { cliente: { ocultar: ['telegram'] } });
   await desconectarRevy(raiz).r;
   assert.equal(env(raiz), ENV_SEM);
 });
 
-test('rotas da Revy: quem perdeu o papel 401, sem CSRF 403; o dono lê o estado, conecta (sem commit: o .env não é versionado), pareia pelo link/QR, e desconecta', async (t) => {
+test('Revy routes: who lost role 401, without CSRF 403; owner reads state, connects (no commit: .env not versioned), pairs by link/QR, and disconnects', async (t) => {
   const raiz = await fixtureRevy(t, { dono: null, env: ENV_SEM }); const { url, g, entrar, post, rebaixar, buscar } = await subir(t, raiz);
   const dono = await entrar('dono', 'senha-do-dono-123'), ana = await entrar('ana', 'senha-da-ana-123');
   await rebaixar();
@@ -507,7 +507,7 @@ test('rotas da Revy: quem perdeu o papel 401, sem CSRF 403; o dono lê o estado,
   assert.equal(depois.configurado, false); assert.equal(depois.bot, null);
 });
 
-test('rotas da Revy: telegram oculto dá 409 no estado, no QR, em conectar e em parear', async (t) => {
+test('Revy routes: hidden telegram gives 409 on state, QR, connect and pair', async (t) => {
   const raiz = await fixtureRevy(t, { cliente: { ocultar: ['telegram'] } }); const { url, entrar, post, rebaixar } = await subir(t, raiz);
   const dono = await entrar('dono', 'senha-do-dono-123'); await rebaixar();
   for (const rota of ['/api/agentes/telegram?id=revy', '/api/agentes/telegram/qr?id=revy']) assert.equal((await fetch(url + rota, { headers: { cookie: dono.cookie } })).status, 409, rota);
@@ -517,7 +517,7 @@ test('rotas da Revy: telegram oculto dá 409 no estado, no QR, em conectar e em 
 
 // ---- Every agent like Revy: same state format and pairing by agent's own bot ----
 
-test('estadoTelegram de agente: o mesmo formato da Revy; com bot e sem a conta do dono, falta "pessoa"', async (t) => {
+test('agent estadoTelegram: same format as Revy; with bot without owner account, "pessoa" missing', async (t) => {
   const raiz = await fixture(t);
   const sem = await estadoTelegram({ raiz, id: 'financas', buscar: telegramFalso(), agora: 0 });
   assert.deepEqual({ ...sem, sugestao: null }, { configurado: false, bot: null, conectado: false, falta: null, grupo: false, sugestao: null });
@@ -530,7 +530,7 @@ test('estadoTelegram de agente: o mesmo formato da Revy; com bot e sem a conta d
   assert.equal((await estadoTelegram({ raiz, id: 'financas', buscar: telegramFalso(), agora: 0 })).falta, 'pessoa');
 });
 
-test('rotas de agente: sem a conta do dono, conectar diz falta "pessoa" e o pareamento corre pelo bot do agente', async (t) => {
+test('agent routes: without owner account, connect says "pessoa" missing and pairing runs by agent bot', async (t) => {
   const raiz = await fixture(t);
   const pessoas = JSON.parse(await readFile(arquivoPessoas(raiz), 'utf8'));
   pessoas.dono = { dono: true };

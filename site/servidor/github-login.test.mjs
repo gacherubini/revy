@@ -30,31 +30,31 @@ function ghFalso({ logado = false, instalado = true } = {}) {
   return { rodar, gerar, chamadas, processos, logar: () => { logado = true; } };
 }
 
-test('o código sai das duas formas que o gh escreve', () => {
+test('code comes out in both gh forms', () => {
   assert.equal(codigoDoGh('! One-time code (5BC6-5C40) copied to clipboard'), '5BC6-5C40');
   assert.equal(codigoDoGh('! First copy your one-time code: ABCD-1234\n'), 'ABCD-1234');
   assert.equal(codigoDoGh('nada aqui'), null);
 });
 
-test('ambiente do gh: sem token de fora, sem abrir navegador, sem perguntar', () => {
+test('gh environment: without outside token, without opening browser, without asking', () => {
   const a = ambienteDoGh({ PATH: '/bin', HOME: '/h', GH_TOKEN: 'ghp_x', GITHUB_TOKEN: 'ghp_y', OPENCODE_API_KEY: 'k', GH_CONFIG_DIR: '/cfg' }, 'linux');
   assert.equal(a.GH_TOKEN, undefined); assert.equal(a.GITHUB_TOKEN, undefined); assert.equal(a.OPENCODE_API_KEY, undefined);
   assert.equal(a.GH_BROWSER, 'true'); assert.equal(a.GH_PROMPT_DISABLED, '1'); assert.equal(a.GH_CONFIG_DIR, '/cfg');
   assert.equal(ambienteDoGh({}, 'win32').GH_BROWSER, 'cmd /c rem');
 });
 
-test('estado: logado com a conta, não logado, e sem o gh instalado', async () => {
+test('state: logged with account, not logged, and gh not installed', async () => {
   assert.deepEqual(await criarLoginGithub({ ...ghFalso({ logado: true }) }).estado(), { gh: true, logado: true, conta: 'dev-da-casa' });
   assert.deepEqual(await criarLoginGithub({ ...ghFalso() }).estado(), { gh: true, logado: false, conta: null });
   assert.deepEqual(await criarLoginGithub({ ...ghFalso({ instalado: false }) }).estado(), { gh: false, logado: false, conta: null });
 });
 
-test('já logado ou sem gh: não abre login (trocar a conta é coisa do terminal)', async () => {
+test('already logged or without gh: opens no login (switching account is terminal thing)', async () => {
   await assert.rejects(criarLoginGithub({ ...ghFalso({ logado: true }) }).entrar(), (e) => e.status === 409);
   await assert.rejects(criarLoginGithub({ ...ghFalso({ instalado: false }) }).entrar(), (e) => e.status === 409);
 });
 
-test('login: devolve o código, aperta Enter, espera autorizar, liga o git e fica pronto', async () => {
+test('login: returns code, presses Enter, waits authorization, links git and is ready', async () => {
   const g = ghFalso(); const l = criarLoginGithub({ rodar: g.rodar, gerar: g.gerar });
   const indo = l.entrar();
   await new Promise((r) => setImmediate(r));
@@ -72,7 +72,7 @@ test('login: devolve o código, aperta Enter, espera autorizar, liga o git e fic
   assert.ok(g.chamadas.some((c) => c.args.join(' ') === 'auth setup-git --hostname github.com'));
 });
 
-test('esperar: volta "esperando" quando o tempo passa, e "falhou" se o gh sai com erro', async () => {
+test('esperar: returns "esperando" when time passes, "falhou" if gh exits with error', async () => {
   const g = ghFalso(); const l = criarLoginGithub({ rodar: g.rodar, gerar: g.gerar });
   assert.deepEqual(await l.esperar(), { estado: 'nada' });
   const indo = l.entrar(); await new Promise((r) => setImmediate(r));
@@ -82,7 +82,7 @@ test('esperar: volta "esperando" quando o tempo passa, e "falhou" se o gh sai co
   const r = await espera; assert.equal(r.estado, 'falhou'); assert.match(r.erro, /não terminou/);
 });
 
-test('sem código a tempo: o processo morre e o pedido falha; código vencido vira "expirou"', async () => {
+test('no code in time: process dies and request fails; expired code becomes "expirou"', async () => {
   const g = ghFalso(); const l = criarLoginGithub({ rodar: g.rodar, gerar: g.gerar, codigoMs: 30 });
   await assert.rejects(l.entrar(), (e) => e.status === 502);
   assert.equal(g.processos[0].p.morto, true);
@@ -111,7 +111,7 @@ async function subir(t, loginGithub, { env = {}, antes = async () => {} } = {}) 
   return { url, raiz, entrar };
 }
 
-test('rotas: estado das configurações e login do GitHub só para o dono, com CSRF; sem segredo na resposta', async (t) => {
+test('routes: settings state and GitHub login owner only, with CSRF; no secret in answer', async (t) => {
   const pedidos = [];
   const falso = { estado: async () => ({ gh: true, logado: false, conta: null }), entrar: async () => { pedidos.push('entrar'); return { codigo: 'WDJB-MJHT', url: 'https://github.com/login/device' }; }, esperar: async () => { pedidos.push('esperar'); return { estado: 'esperando' }; } };
   const { url, raiz, entrar } = await subir(t, falso);
@@ -146,7 +146,7 @@ test('rotas: estado das configurações e login do GitHub só para o dono, com C
 
 // GitHub is two accesses to same account: Developer's `gh` and agents' Composio GitHub. Both routes
 // (assistant and Connections GitHub app) say same, without any token.
-test('rotas: o GitHub junta o gh e a conta GitHub da Composio, igual nas duas leituras e sem segredo', async (t) => {
+test('routes: GitHub joins gh and Composio GitHub account, same on both reads and no secret', async (t) => {
   const falso = { estado: async () => ({ gh: true, logado: true, conta: 'dev-da-casa' }), entrar: async () => ({}), esperar: async () => ({}) };
   const env = { COMPOSIO_MCP_URL: 'https://connect.composio.dev/mcp', COMPOSIO_MCP_TOKEN: 'ck_segredo_do_teste' };
   const antes = async (raiz) => {
@@ -168,7 +168,7 @@ test('rotas: o GitHub junta o gh e a conta GitHub da Composio, igual nas duas le
   assert.equal((await dono.post('/api/configuracoes/github')).status, 404, 'só leitura: não há POST nesta rota');
 });
 
-test('rotas: sem a conta GitHub na Composio, os agentes aparecem como não ligados', async (t) => {
+test('routes: without Composio GitHub account, agents show as unlinked', async (t) => {
   const falso = { estado: async () => ({ gh: false, logado: false, conta: null }), entrar: async () => ({}), esperar: async () => ({}) };
   const { url, entrar } = await subir(t, falso, { antes: async (raiz) => { salvarContas(raiz, [{ toolkit: 'gmail', conta: 'casa@exemplo.com' }]); } });
   const dono = await entrar('gustavo', 'senha-do-gustavo-123');

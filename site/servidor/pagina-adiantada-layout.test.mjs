@@ -68,14 +68,14 @@ async function conferir(srv, lista, { idioma = 'pt' } = {}) {
   }));
 }
 
-test('dono, em português: toda página usa o que adiantou, sem módulo de fora', sem, async (t) => { await conferir(await subir(t), enderecos); });
-test('dono, em inglês: os textos do idioma vêm na mesma leva', sem, async (t) => { await conferir(await subir(t, { idioma: 'en' }), ['/', '/quadro?agente=dev', '/conversa?agente=dev', '/rotinas', '/agente?id=fin', '/mapa'], { idioma: 'en' }); });
-test('módulos desligados: as páginas que sobram usam o que adiantaram', sem, async (t) => {
+test('owner, Portuguese: every page uses what it preloaded, no outside module', sem, async (t) => { await conferir(await subir(t), enderecos); });
+test('owner, English: language texts come in same batch', sem, async (t) => { await conferir(await subir(t, { idioma: 'en' }), ['/', '/quadro?agente=dev', '/conversa?agente=dev', '/rotinas', '/agente?id=fin', '/mapa'], { idioma: 'en' }); });
+test('modules off: remaining pages use what they preloaded', sem, async (t) => {
   const srv = await subir(t, { modulos: {} });
   assert.equal((await fetch(srv.url + '/quadro', { headers: { cookie: srv.cookies.map((c) => `${c.name}=${c.value}`).join('; ') } })).status, 404);
   await conferir(srv, ['/', '/conversa', '/conversa?agente=fin', '/agente?id=fin', '/mapa', '/pessoas']);
 });
-test('a leitura principal de cada tela sai uma vez só na abertura', sem, async (t) => {
+test('each screen main read goes once on open', sem, async (t) => {
   const srv = await subir(t);
   for (const [endereco, leitura] of [['/quadro?agente=dev', '/api/esteira/cards?agente=dev'], ['/', '/api/agentes'], ['/', '/api/aprovacoes/pendentes'], ['/', '/api/esteira/esperando'], ['/rotinas', '/api/rotinas'], ['/conversa?agente=fin', '/api/conversas?agente=fin'], ['/conversa?agente=fin', '/api/agente'], ['/perfil', '/api/perfil'], ['/agente?id=fin', '/api/agentes?id=fin']]) {
     const ctx = await (await navegador()).newContext(); await ctx.addCookies(srv.cookies);

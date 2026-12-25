@@ -14,19 +14,19 @@ async function raizCom(t, conteudo) {
   return raiz;
 }
 
-test('sem arquivo, sem a chave voz, ou com o arquivo quebrado: null (tudo como hoje)', async (t) => {
+test('without file, without voz key, or broken file: null (all as today)', async (t) => {
   assert.equal(lerVozDoCliente(await raizCom(t)), null);
   assert.equal(lerVozDoCliente(await raizCom(t, { modulos: { voz: true } })), null);
   assert.equal(lerVozDoCliente(await raizCom(t, '{quebrado')), null);
 });
 
-test('lê a chave voz com o padrão por campo quando o valor é ruim', async (t) => {
+test('reads voz key with per-field default when value bad', async (t) => {
   const raiz = await raizCom(t, { voz: { nome: 'Jarvis', modo: 'x', voz: 'Kore' } });
   assert.deepEqual(lerVozDoCliente(raiz), { ...AJUSTES_PADRAO, nome: 'Jarvis', voz: 'Kore' });
   assert.deepEqual(lerVozDoCliente(await raizCom(t, { voz: true })), AJUSTES_PADRAO);
 });
 
-test('gravar mantém o resto do arquivo e devolve o caminho relativo', async (t) => {
+test('writing keeps rest of file and returns relative path', async (t) => {
   const raiz = await raizCom(t, { nome: 'Cliente', modulos: { voz: true } });
   const cfg = { ...AJUSTES_PADRAO, nome: 'Jarvis', modo: 'debochado' };
   assert.equal(gravarVozNoCliente(raiz, cfg), 'config/cliente.json');
@@ -36,7 +36,7 @@ test('gravar mantém o resto do arquivo e devolve o caminho relativo', async (t)
   assert.deepEqual(lerVozDoCliente(raiz), cfg);
 });
 
-test('gravar sem arquivo cria o arquivo; arquivo quebrado não é sobrescrito', async (t) => {
+test('writing without file creates it; broken file not overwritten', async (t) => {
   const raiz = await raizCom(t);
   gravarVozNoCliente(raiz, AJUSTES_PADRAO);
   assert.deepEqual(JSON.parse(await readFile(join(raiz, 'config', 'cliente.json'), 'utf8')), { voz: AJUSTES_PADRAO });

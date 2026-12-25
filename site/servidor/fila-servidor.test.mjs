@@ -39,7 +39,7 @@ async function subir(t, { pessoas, modulos }) {
   return { raiz, g: { get: (rota) => fetch(url + rota, { headers: { cookie } }) } };
 }
 
-test('módulo desligado, duas pessoas: menu e /api/fila como hoje', async (t) => {
+test('module off, two people: menu and /api/fila as today', async (t) => {
   const { g } = await subir(t, { pessoas: ['gustavo', 'ana'], modulos: {} });
   const html = await (await g.get('/')).text();
   assert.deepEqual(nav(html), HOJE);
@@ -50,7 +50,7 @@ test('módulo desligado, duas pessoas: menu e /api/fila como hoje', async (t) =>
   assert.equal(corpo.pendentes.find((p) => p.tipo === 'cron').quandoTexto, descreverHorario('25 9 * * *'));
   assert.ok(corpo.pendentes.every((p) => !p.personalizado));
 });
-test('/api/fila: rotina por evento (claude-code) vem com Dispara, Quem faz, Entrega e Pode, sem horário', async (t) => {
+test('/api/fila: event routine (claude-code) comes with Fires, Who does, Delivery and May, without time', async (t) => {
   const { g, raiz } = await subir(t, { pessoas: ['gustavo'], modulos: { rotinasEvento: true, contasClaude: true } });
   await writeFile(join(raiz, 'config', 'contas-claude.json'), JSON.stringify({ padrao: 'pessoal', contas: [{ nome: 'pessoal' }, { nome: 'trabalho' }] }));
   await proporCron(raiz, { pessoa: 'gustavo', gatilho: { tipo: 'github', alvo: 'prs', consulta: 'repo:a/b is:open review-requested:@me' }, executor: { tipo: 'claude-code', conta: 'trabalho', repo: 'a/b' }, entrega: 'review', pedido: 'revisar a PR', agora: AGORA });
@@ -63,7 +63,7 @@ test('/api/fila: rotina por evento (claude-code) vem com Dispara, Quem faz, Entr
   assert.equal('quandoTexto' in p, false);
   assert.equal(p.executorTipo, 'claude-code');
 });
-test('/api/fila: rotina por evento de agente nomeado mostra o nome, não o id', async (t) => {
+test('/api/fila: named agent event routine shows name, not id', async (t) => {
   const { g, raiz } = await subir(t, { pessoas: ['gustavo'], modulos: { rotinasEvento: true } });
   await writeFile(arquivoAgentes(raiz), JSON.stringify({ agentes: { noticias: { nome: 'Notícias', personagem: 'revy', contas: [] } } }));
   await proporCron(raiz, { pessoa: 'gustavo', agente: 'noticias', gatilho: { tipo: 'github', alvo: 'prs', consulta: 'repo:a/b is:open review-requested:@me' }, executor: { tipo: 'agente' }, pedido: 'resumir as notícias', agora: AGORA });
@@ -71,7 +71,7 @@ test('/api/fila: rotina por evento de agente nomeado mostra o nome, não o id', 
   assert.deepEqual(p.evento.find(([r]) => r === 'Quem faz'), ['Quem faz', 'o agente Notícias']);
   assert.equal(p.executorTipo, 'agente');
 });
-test('/api/fila: rotina por horário de agente nomeado manda agenteNome; sem agente ou da Revy, não', async (t) => {
+test('/api/fila: named agent timed routine sends agenteNome; no agent or Revy\'s, no', async (t) => {
   const { g, raiz } = await subir(t, { pessoas: ['gustavo'], modulos: {} });
   await writeFile(arquivoAgentes(raiz), JSON.stringify({ agentes: { prospeccao: { nome: 'Prospecção', personagem: 'revy', contas: [] } } }));
   await proporCron(raiz, { pessoa: 'gustavo', agente: 'prospeccao', horario: '0 8 * * *', pedido: 'prospectar', agora: AGORA });
@@ -82,14 +82,14 @@ test('/api/fila: rotina por horário de agente nomeado manda agenteNome; sem age
   assert.equal('agenteNome' in pend.find((x) => x.pedido === 'resumo da Revy'), false);
   assert.equal('agenteNome' in pend.find((x) => x.pedido === 'lembrete da Revy'), false);
 });
-test('módulo ligado, uma pessoa: igual a desligado', async (t) => {
+test('module on, one person: same as off', async (t) => {
   const { g } = await subir(t, { pessoas: ['gustavo'], modulos: { fila: true } });
   const html = await (await g.get('/')).text();
   assert.deepEqual(nav(html), HOJE);
   assert.ok(!html.includes('data-s="fila"'));
   assert.deepEqual(Object.keys(await (await g.get('/api/fila')).json()), ['pendentes']);
 });
-test('módulo ligado, duas pessoas: Propostas no menu, multipessoa e horário em palavras', async (t) => {
+test('module on, two people: Proposals in menu, multi-person and time in words', async (t) => {
   const { g } = await subir(t, { pessoas: ['gustavo', 'ana'], modulos: { fila: true } });
   const html = await (await g.get('/projetos')).text();
   assert.deepEqual(nav(html), HOJE);
@@ -98,7 +98,7 @@ test('módulo ligado, duas pessoas: Propostas no menu, multipessoa e horário em
   assert.equal(corpo.multipessoa, true);
   assert.equal(corpo.pendentes.find((p) => p.tipo === 'cron').quandoTexto, descreverHorario('25 9 * * *'));
 });
-test('liga e desliga sem reiniciar: o pedido seguinte já segue o cliente.json', async (t) => {
+test('turns on and off without restart: next request follows cliente.json', async (t) => {
   const { g, raiz } = await subir(t, { pessoas: ['gustavo', 'ana'], modulos: { fila: true } });
   assert.ok(comPropostas(await (await g.get('/')).text()));
   writeFileSync(join(raiz, 'config', 'cliente.json'), JSON.stringify({ modulos: {} }));
@@ -107,7 +107,7 @@ test('liga e desliga sem reiniciar: o pedido seguinte já segue o cliente.json',
   writeFileSync(join(raiz, 'config', 'cliente.json'), JSON.stringify({ modulos: { fila: true } }));
   assert.equal((await (await g.get('/api/fila')).json()).multipessoa, true);
 });
-test('pessoas.json ilegível depois do login: página 200 sem Propostas', async (t) => {
+test('unreadable pessoas.json after login: page 200 without Proposals', async (t) => {
   const { g, raiz } = await subir(t, { pessoas: ['gustavo', 'ana'], modulos: { fila: true } });
   writeFileSync(join(raiz, 'config', 'pessoas.json'), '{nao');
   const corpo = await (await g.get('/api/fila')).json();
@@ -116,7 +116,7 @@ test('pessoas.json ilegível depois do login: página 200 sem Propostas', async 
   assert.equal(r.status, 200);
   assert.ok(!(await r.text()).includes('data-s="fila"'));
 });
-test('/mapa?fila fica fora do pré-carregamento', async (t) => {
+test('/mapa?fila stays out of preload', async (t) => {
   const { g } = await subir(t, { pessoas: ['gustavo'], modulos: {} });
   const regras = await (await g.get('/especulacao.json')).json();
   assert.ok(regras.prerender[0].where.and[1].not.href_matches.includes('/mapa\\?fila*'));

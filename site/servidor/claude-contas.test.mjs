@@ -56,14 +56,14 @@ async function subir(t, { modulos = { contasClaude: true }, logadas, envios, gra
 }
 const registro = (raiz) => JSON.parse(readFileSync(join(raiz, 'config', 'contas-claude.json'), 'utf8'));
 
-test('módulo desligado: rotas 404 e o perfil não traz as contas', async (t) => {
+test('module off: routes 404 and profile brings no accounts', async (t) => {
   const s = await subir(t, { modulos: {} });
   for (const r of ['adicionar', 'codigo', 'esperar', 'renomear', 'remover']) assert.equal((await s.post(`/api/claude-contas/${r}`, { nome: 'trabalho' })).status, 404, r);
   assert.equal((await s.perfil()).contasClaude, undefined);
   assert.equal(s.login.feitos.length, 0);
 });
 
-test('quem deixou de ser dono recebe 401 e nada roda', async (t) => {
+test('who stopped being owner gets 401 and nothing runs', async (t) => {
   const s = await subir(t);
   await s.rebaixar();
   assert.equal((await s.post('/api/claude-contas/adicionar', { nome: 'trabalho' })).status, 401);
@@ -72,7 +72,7 @@ test('quem deixou de ser dono recebe 401 e nada roda', async (t) => {
   assert.equal((await s.perfil()).contasClaude, undefined);
 });
 
-test('adicionar registra, cria a pasta com o link projects, commita e devolve o link do login', async (t) => {
+test('adding registers, creates folder with projects link, commits and returns login link', async (t) => {
   const s = await subir(t);
   const r = await s.post('/api/claude-contas/adicionar', { nome: 'trabalho' });
   assert.equal(r.status, 200);
@@ -87,7 +87,7 @@ test('adicionar registra, cria a pasta com o link projects, commita e devolve o 
   assert.equal((await s.perfil()).contasClaude.padrao, 'pessoal');
 });
 
-test('nome inválido é 400 sem abrir login; a pessoal não sai nem muda de nome', async (t) => {
+test('invalid name is 400 without opening login; pessoal neither leaves nor renames', async (t) => {
   const s = await subir(t);
   for (const nome of ['Trabalho', '../fora', '', 'a b']) assert.equal((await s.post('/api/claude-contas/adicionar', { nome })).status, 400, nome);
   assert.equal(s.login.feitos.length, 0);
@@ -96,7 +96,7 @@ test('nome inválido é 400 sem abrir login; a pessoal não sai nem muda de nome
   assert.equal(existsSync(join(s.casa, '.claude-contas')), false);
 });
 
-test('o código vai ao login da conta e a resposta traz o estado logado; código recusado é 400', async (t) => {
+test('code goes to account login and answer brings logged state; refused code is 400', async (t) => {
   const s = await subir(t, { logadas: new Set() });
   await s.post('/api/claude-contas/adicionar', { nome: 'trabalho' });
   const errado = await s.post('/api/claude-contas/codigo', { nome: 'trabalho', codigo: 'errado-123456' });
@@ -111,7 +111,7 @@ test('o código vai ao login da conta e a resposta traz o estado logado; código
   assert.equal((await s2.post('/api/claude-contas/codigo', { nome: 'outra', codigo: 'certo-123456' })).status, 400);
 });
 
-test('renomear e remover mexem no registro e na pasta, encerram o login aberto e commitam', async (t) => {
+test('rename and remove touch registry and folder, end open login and commit', async (t) => {
   const s = await subir(t);
   await s.post('/api/claude-contas/adicionar', { nome: 'trabalho' });
   const ren = await s.post('/api/claude-contas/renomear', { de: 'trabalho', para: 'firma' });
@@ -127,7 +127,7 @@ test('renomear e remover mexem no registro e na pasta, encerram o login aberto e
   assert.equal(s.commits.length, 3);
 });
 
-test('estado do Claude Code traz as contas e a padrão só com o módulo ligado', async (t) => {
+test('Claude Code state brings accounts and default only with module on', async (t) => {
   const ligado = await subir(t);
   const e = await ligado.get('/api/claude-code/estado');
   assert.equal(e.estado, 'logado');
@@ -139,7 +139,7 @@ test('estado do Claude Code traz as contas e a padrão só com o módulo ligado'
   assert.equal(d.padrao, undefined);
 });
 
-test('mensagem leva a conta ao Claude Code, grava na conversa e devolve na escolha; desligado é sempre a pessoal', async (t) => {
+test('message carries account to Claude Code, writes on conversation and returns in choice; off is always personal', async (t) => {
   const envios = [], gravadas = [];
   const s = await subir(t, { envios, gravadas });
   await s.post('/api/claude-contas/adicionar', { nome: 'trabalho' });
@@ -158,7 +158,7 @@ test('mensagem leva a conta ao Claude Code, grava na conversa e devolve na escol
   assert.equal(g2[0].contaClaude, undefined);
 });
 
-test('sem conta no corpo (aba aberta antes de ligar), a mensagem vai para a padrão do registro', async (t) => {
+test('without account in body (tab opened before enabling), message goes to registry default', async (t) => {
   const envios = [];
   const s = await subir(t, { envios, padrao: 'trabalho' });
   const r = await s.post('/api/claude-code/mensagem', { texto: 'oi', conversa: '0b0c036e-0000-4000-8000-000000000002' });
@@ -169,7 +169,7 @@ test('sem conta no corpo (aba aberta antes de ligar), a mensagem vai para a padr
   assert.match(sumiu.corpo.escolha.avisoConta, /A conta foi-embora não existe mais; usando trabalho/);
 });
 
-test('renomear leva junto a skill, o projeto, o uso e as conversas; remover tira a conta deles', async (t) => {
+test('rename carries skill, project, use and conversations; remove takes their account', async (t) => {
   const trocas = [];
   const s = await subir(t, { trocas });
   await s.post('/api/claude-contas/adicionar', { nome: 'trabalho' });
@@ -191,7 +191,7 @@ test('renomear leva junto a skill, o projeto, o uso e as conversas; remover tira
   assert.deepEqual(trocas.at(-1), ['firma', null]);
 });
 
-test('renomear que falha no meio da troca de referências commita o que já mudou e diz o que faltou', async (t) => {
+test('rename failing midway through references commits what changed and says what was missing', async (t) => {
   const s = await subir(t);
   await s.post('/api/claude-contas/adicionar', { nome: 'trabalho' });
   await mkdir(join(s.raiz, 'Skills', 'vagas'), { recursive: true });
@@ -209,7 +209,7 @@ test('renomear que falha no meio da troca de referências commita o que já mudo
   if (/conta-claude: firma/.test(readFileSync(join(s.raiz, 'Skills', 'vagas', 'SKILL.md'), 'utf8'))) assert.ok(ultimo.includes('Skills/vagas/SKILL.md'));
 });
 
-test('conta em uso não é renomeada nem removida (409)', async (t) => {
+test('account in use neither renamed nor removed (409)', async (t) => {
   const s = await subir(t, { ocupadas: new Set(['trabalho']) });
   await s.post('/api/claude-contas/adicionar', { nome: 'trabalho' });
   assert.equal((await s.post('/api/claude-contas/remover', { nome: 'trabalho' })).status, 409);
@@ -217,14 +217,14 @@ test('conta em uso não é renomeada nem removida (409)', async (t) => {
   assert.deepEqual(registro(s.raiz).contas.map((c) => c.nome), ['pessoal', 'trabalho']);
 });
 
-test('Entrar de novo numa conta do registro sem pasta cria a pasta e o link do histórico', async (t) => {
+test('Sign in again on folderless registry account creates folder and history link', async (t) => {
   const s = await subir(t, { padrao: 'trabalho' });
   assert.equal(existsSync(join(s.casa, '.claude-contas', 'trabalho')), false);
   assert.equal((await s.post('/api/claude-contas/adicionar', { nome: 'trabalho' })).status, 200);
   assert.ok(lstatSync(join(s.casa, '.claude-contas', 'trabalho', 'projects')).isSymbolicLink());
 });
 
-test('a conta padrão do projeto só muda pelo dono; quem deixa de ser não lê nem grava', async (t) => {
+test('project default account only changed by owner; who stops being neither reads nor writes', async (t) => {
   const s = await subir(t, { padrao: 'trabalho' });
   const criado = await s.post('/api/projetos/criar', { nome: 'Obra X', descricao: 'x', icone: 'O', cor: '#aabbcc', colaboradores: ['ana'], contaClaude: 'trabalho' });
   assert.equal(criado.status, 200, JSON.stringify(criado.corpo));
@@ -238,7 +238,7 @@ test('a conta padrão do projeto só muda pelo dono; quem deixa de ser não lê 
   assert.deepEqual([lista.projetos, lista.contasClaude], [undefined, undefined]);
 });
 
-test('esperar: login que terminou sozinho devolve o estado logado sem código; tempo vencido devolve fim falso', async (t) => {
+test('esperar: self-finished login returns logged state without code; expired time returns fim false', async (t) => {
   const s = await subir(t, { logadas: new Set(['trabalho']) });
   await s.post('/api/claude-contas/adicionar', { nome: 'trabalho' });
   const vencido = await s.post('/api/claude-contas/esperar', { nome: 'trabalho' });
@@ -256,7 +256,7 @@ test('esperar: login que terminou sozinho devolve o estado logado sem código; t
   assert.equal(s.login.feitos.some((f) => f[0] === 'codigo'), false);
 });
 
-test('esperar: fim com erro devolve o estado de verdade; conta desconhecida é 400; login fechado passa o 409', async (t) => {
+test('esperar: end with error returns real state; unknown account 400; closed login passes 409', async (t) => {
   const s = await subir(t, { logadas: new Set() });
   await s.post('/api/claude-contas/adicionar', { nome: 'trabalho' });
   s.login.fim = { ok: false };
@@ -269,7 +269,7 @@ test('esperar: fim com erro devolve o estado de verdade; conta desconhecida é 4
   assert.equal((await s.post('/api/claude-contas/esperar', { nome: 'trabalho' })).status, 409);
 });
 
-test('esperar: só o dono e só com o CSRF', async (t) => {
+test('esperar: owner only and with CSRF only', async (t) => {
   const s = await subir(t);
   assert.equal((await s.post('/api/claude-contas/esperar', { nome: 'pessoal' }, { semCsrf: true })).status, 403);
   await s.rebaixar();

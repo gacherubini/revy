@@ -67,7 +67,7 @@ const rota = (p) => p.evaluate(() => location.pathname + location.search);
 const sobra = (p) => p.evaluate(() => { const m = document.querySelector('.aj'); return Math.max(m.scrollWidth - m.clientWidth, document.documentElement.scrollWidth - innerWidth); });
 const foto = async (p, nome, o = {}) => { if (process.env.FOTOS) await p.screenshot({ path: join(process.env.FOTOS, `${nome}.png`), ...o }); };
 
-test('só o dono abre o Monitor: o item é o último do menu da pessoa, e quem deixa de ser dono não vê nem abre', async (t) => {
+test('only owner opens Monitor: item last in person menu, stopped owner neither sees nor opens', async (t) => {
   const { raiz, ler } = await servidor(t);
   const r = await ler('/monitor'), html = await r.text();
   assert.equal(r.status, 200);
@@ -77,7 +77,7 @@ test('só o dono abre o Monitor: o item é o último do menu da pessoa, e quem d
   assert.equal((await ler('/monitor')).status, 302);
 });
 
-test('o menu aberto: Monitor é o último item antes de Sair, marcado quando a página é ele', sem, async (t) => {
+test('open menu: Monitor last item before Sign out, marked when page is it', sem, async (t) => {
   const p = await subir(t, { idioma: 'en' }); await pronta(p);
   await p.click('#eu-botao');
   const itens = p.locator('#eu-menu a:visible');
@@ -88,7 +88,7 @@ test('o menu aberto: Monitor é o último item antes de Sair, marcado quando a p
   await foto(p, 'menu');
 });
 
-test('o endereço antigo, em Ajustes, leva ao Monitor; Ajustes não tem mais a aba', sem, async (t) => {
+test('old address, in Settings, leads to Monitor; Settings lacks tab', sem, async (t) => {
   const p = await subir(t, { rota: '/ajustes' });
   await p.locator('.aj-folha .aj-cartao').first().waitFor();
   assert.equal(await p.locator('#aj-abas a[href="#monitor"], .aj-folha[data-aba="monitor"]').count(), 0);
@@ -104,7 +104,7 @@ test('o endereço antigo, em Ajustes, leva ao Monitor; Ajustes não tem mais a a
   assert.equal(await rota(p), '/monitor?aba=saude');
 });
 
-test('Visão geral: a frase, os quatro cartões que trocam o gráfico e os rostos de /api/agentes', sem, async (t) => {
+test('Overview: sentence, four cards switching chart and /api/agentes faces', sem, async (t) => {
   const p = await subir(t); await pronta(p);
   assert.equal(await p.locator('.mo-frase p').textContent(), '26 de 437 respostas falharam, 24 delas na terça-feira, 22 de dezembro.');
   assert.deepEqual(await p.locator('.mo-tile > span').allTextContents(), ['Respostas', 'Tempo normal', 'Falharam', 'Gastos']);
@@ -124,7 +124,7 @@ test('Visão geral: a frase, os quatro cartões que trocam o gráfico e os rosto
   assert.deepEqual(p.erros, []);
 });
 
-test('clicar num dia filtra a tela e fica no endereço; clicar de novo, o × ou outro período tiram o filtro', sem, async (t) => {
+test('clicking day filters screen and stays in address; again, × or other period removes filter', sem, async (t) => {
   const p = await subir(t); await pronta(p);
   await p.locator('.mo-col').nth(4).click();
   await p.locator('.mo-chip').waitFor();
@@ -147,7 +147,7 @@ test('clicar num dia filtra a tela e fica no endereço; clicar de novo, o × ou 
   assert.deepEqual(p.erros, []);
 });
 
-test('o gráfico no teclado: um ponto de parada, setas, Home, End, Enter escolhe e Esc desfaz; a dica acompanha', sem, async (t) => {
+test('chart by keyboard: one tab stop, arrows, Home, End, Enter picks, Esc undoes; tooltip follows', sem, async (t) => {
   const p = await subir(t); await pronta(p);
   assert.equal(await p.locator('.mo-col[tabindex="0"]').count(), 1);
   await p.locator('.mo-col[tabindex="0"]').focus();
@@ -170,7 +170,7 @@ test('o gráfico no teclado: um ponto de parada, setas, Home, End, Enter escolhe
   assert.deepEqual(p.erros, []);
 });
 
-test('Tabela mostra os mesmos números do gráfico, e volta', sem, async (t) => {
+test('Table shows same chart numbers, and back', sem, async (t) => {
   const p = await subir(t, { rota: '/monitor?periodo=30' }); await pronta(p);
   await p.click('[data-foco="tabela"]');
   assert.equal(await rota(p), '/monitor?periodo=30&ver=tabela');
@@ -180,7 +180,7 @@ test('Tabela mostra os mesmos números do gráfico, e volta', sem, async (t) => 
   assert.equal(await p.locator('.mo-grafico').count(), 1);
 });
 
-test('abas no teclado e no endereço: a aba e os filtros voltam com Voltar e com o link', sem, async (t) => {
+test('tabs by keyboard and address: tab and filters return with Back and link', sem, async (t) => {
   const p = await subir(t); await pronta(p);
   const aba = () => p.locator('#mo-abas [aria-selected="true"]').getAttribute('data-aba');
   await p.focus('#aba-geral');
@@ -202,7 +202,7 @@ test('abas no teclado e no endereço: a aba e os filtros voltam com Voltar e com
   assert.deepEqual(p.erros, []);
 });
 
-test('Erros: o que falhou, em quem, quantas vezes, desde quando, o motivo e um botão que resolve', sem, async (t) => {
+test('Errors: what failed, on whom, how often, since when, reason and solving button', sem, async (t) => {
   const p = await subir(t, { rota: '/monitor?aba=erros' }); await pronta(p, 'erros');
   assert.deepEqual(await p.locator('.mo-fontes button').allTextContents(), ['Todos136', 'Respostas27', 'Ferramentas105', 'Rotinas2', 'Sistema2']);
   const linha = p.locator('.mo-erros > li');
@@ -223,7 +223,7 @@ test('Erros: o que falhou, em quem, quantas vezes, desde quando, o motivo e um b
   assert.deepEqual(p.erros, []);
 });
 
-test('texto de modelo, de título e de erro entra como texto, nunca como HTML', sem, async (t) => {
+test('model, title and error text enters as text, never HTML', sem, async (t) => {
   const p = await subir(t, { rota: '/monitor?aba=erros' }); await pronta(p, 'erros');
   assert.match(await p.locator('.mo-erros').innerText(), /<img src=x onerror="window\.__furou=1">/);
   assert.equal(await p.locator('.mo-erros img[src="x"]').count(), 0);
@@ -236,7 +236,7 @@ test('texto de modelo, de título e de erro entra como texto, nunca como HTML', 
   assert.deepEqual(p.erros, []);
 });
 
-test('Ver os passos: o tempo de cada um, o que falhou, "Abrir conversa" só com conversa, e nada é reenviado', sem, async (t) => {
+test('See steps: each time, what failed, "Abrir conversa" only with conversation, nothing resent', sem, async (t) => {
   const p = await subir(t); await pronta(p);
   await p.locator('.mo-falhas .mo-bt').first().click(); await p.locator('.mo-passos').waitFor();
   assert.equal(await p.locator('#dlg-passos h2').textContent(), 'Compara esses três planos de celular para mim');
@@ -263,7 +263,7 @@ test('Ver os passos: o tempo de cada um, o que falhou, "Abrir conversa" só com 
   assert.deepEqual(p.erros, []);
 });
 
-test('instalação nova: um convite no lugar de zeros; em Erros, nada falhou', sem, async (t) => {
+test('new install: invitation instead of zeros; Errors, nothing failed', sem, async (t) => {
   const p = await subir(t, { mock: { '/api/monitor': () => VAZIO, '/api/monitor/erros': () => ({ contagem: { resposta: 0, ferramenta: 0, rotina: 0, sistema: 0 }, itens: [] }) } }); await pronta(p);
   assert.equal(await p.locator('#mo-geral h2').textContent(), 'Ainda não há nada para mostrar');
   assert.equal(await p.locator('#mo-geral a').getAttribute('href'), '/conversa?nova=1');
@@ -273,7 +273,7 @@ test('instalação nova: um convite no lugar de zeros; em Erros, nada falhou', s
   assert.equal(await p.locator('.mo-fontes').count(), 0);
 });
 
-test('sem preço nenhum, o cartão é de tokens; antes do primeiro registro o gráfico não desenha zero', sem, async (t) => {
+test('without any price, card is tokens; before first record chart draws no zero', sem, async (t) => {
   const semPreco = ({ periodo, dia }) => { const d = monitor({ periodo: Number(periodo), dia }); d.total.custo = null; for (const x of [...d.serie, ...d.agentes]) x.custo = null; return d; };
   const p = await subir(t, { rota: '/monitor?periodo=30&medida=custo', mock: { '/api/monitor': semPreco } }); await pronta(p);
   assert.deepEqual((await p.locator('.mo-tile > span').allTextContents()).at(-1), 'Tokens');
@@ -285,7 +285,7 @@ test('sem preço nenhum, o cartão é de tokens; antes do primeiro registro o gr
   assert.equal(await p.locator('.mo-col').first().locator('.mo-marca').count(), 0);
 });
 
-test('sem banco de dados: a tela diz por que não há números e leva aos erros, que mostram só o que está em arquivo', sem, async (t) => {
+test('without database: screen says why no numbers and leads to errors, showing only file ones', sem, async (t) => {
   let banco = 'sem';
   const p = await subir(t, { mock: { '/api/monitor': (q) => (banco ? SEM_BANCO[banco] : monitor({ ...q, periodo: Number(q.periodo) })), '/api/monitor/erros': (q) => (banco ? errosSemBanco(banco, q) : erros(q)) } });
   await p.locator('#mo-falha').waitFor();
@@ -305,7 +305,7 @@ test('sem banco de dados: a tela diz por que não há números e leva aos erros,
   assert.deepEqual(p.erros, []);
 });
 
-test('trocar o filtro deixa os números de antes apagados até os novos; a leitura velha não passa por cima; falha oferece tentar de novo', sem, async (t) => {
+test('changing filter leaves old numbers dimmed until new; old read does not overwrite; failure offers retry', sem, async (t) => {
   let soltar, quebrar = false;
   const p = await subir(t, { mock: { '/api/monitor': async (q) => {
     if (quebrar) return { status: 500, json: { erro: 'O banco não respondeu.' } };
@@ -324,7 +324,7 @@ test('trocar o filtro deixa os números de antes apagados até os novos; a leitu
   assert.equal(await p.locator('#mo-falha').isVisible(), false);
 });
 
-test('Consumo, Saúde e Atividade mudaram de lugar com os mesmos dados e a mesma liberação', sem, async (t) => {
+test('Consumption, Health and Activity moved with same data and release', sem, async (t) => {
   const p = await subir(t, { rota: '/monitor?aba=consumo' }); await pronta(p, 'consumo');
   await p.getByText('Parou por hoje', { exact: false }).first().waitFor();
   assert.ok(await p.locator('.aj-marca svg path[fill="#D97757"]').count() > 0, 'Claude com a marca');
@@ -339,7 +339,7 @@ test('Consumo, Saúde e Atividade mudaram de lugar com os mesmos dados e a mesma
   assert.deepEqual(p.erros, []);
 });
 
-test('em inglês não sobra português na tela, nas abas nem na janela', sem, async (t) => {
+test('in English no Portuguese left on screen, tabs or window', sem, async (t) => {
   const p = await subir(t, { idioma: 'en' }); await pronta(p);
   assert.equal(await p.title(), 'Monitor · Revy Agents');
   assert.deepEqual(await p.locator('#mo-abas button').allTextContents(), ['Overview', 'Errors', 'Usage', 'Health', 'Activity']);
@@ -425,7 +425,7 @@ const medir = () => {
   }
   return g;
 };
-test('tudo alinhado: as bordas, a margem dos cartões, as colunas de Erros e as linhas da fileira, medidos em cada aba', sem, async (t) => {
+test('all aligned: edges, card margins, Errors columns and row lines, measured on each tab', sem, async (t) => {
   for (const [largura, idioma, tema] of [[1440, 'en', 'light'], [1440, 'pt', 'dark'], [1280, 'pt', 'light'], [1100, 'pt', 'dark'], [390, 'pt', 'light'], [390, 'en', 'dark']]) {
     const p = await subir(t, { largura, idioma, tema }); await pronta(p);
     const conferir = async (onde, precisa) => {
@@ -450,7 +450,7 @@ test('tudo alinhado: as bordas, a margem dos cartões, as colunas de Erros e as 
   }
 });
 
-test('cabe na tela sem sobra para o lado, nos dois temas, do celular ao monitor grande; os cartões da fileira têm a mesma altura', sem, async (t) => {
+test('fits screen without side overflow, both themes, phone to big monitor; row cards same height', sem, async (t) => {
   for (const [largura, altura] of [[390, 844], [820, 1100], [1100, 800], [1280, 800], [1440, 900], [1920, 1080]]) {
     const p = await subir(t, { largura, altura, tema: largura % 20 ? 'light' : 'dark' }); await pronta(p);
     for (const aba of ['geral', 'erros', 'consumo', 'saude', 'atividade']) {

@@ -31,7 +31,7 @@ async function preparar(t) {
   return raiz;
 }
 
-test('motorDoAgente: só a entrada pessoa--agente; o modelo gravado no agente não decide nada', async (t) => {
+test('motorDoAgente: only pessoa--agente entry; model written on agent decides nothing', async (t) => {
   const raiz = await preparar(t);
   assert.deepEqual(motorDoAgente(raiz, 'ana', 'financas'), { agente: 'financas', entrada: 'ana--financas' });
   assert.equal(motorDoAgente(raiz, 'ana', 'revy').entrada, 'ana');
@@ -78,7 +78,7 @@ async function subir(t) {
   return { raiz, agente, conversas, entrar, tirarDono, resumos, enviados, registros, listagens, gravadas, salvas, parados, recomecos };
 }
 
-test('mensagem para um agente chega com a entrada dele, usa o modelo da conversa e grava o agente e o modelo', async (t) => {
+test('message to agent arrives with its entry, uses conversation model and writes agent and model', async (t) => {
   const { entrar, enviados, registros } = await subir(t);
   const ana = await entrar('ana', 'senha-da-ana-123');
   // Without choice: conversation default, same as Revy's.
@@ -98,7 +98,7 @@ test('mensagem para um agente chega com a entrada dele, usa o modelo da conversa
   }
 });
 
-test('sem agente a mensagem segue como hoje, sem entrada', async (t) => {
+test('without agent message goes as today, without entry', async (t) => {
   const { entrar, enviados, registros } = await subir(t);
   const ana = await entrar('ana', 'senha-da-ana-123');
   assert.equal((await ana.post('/api/agente/mensagem', { texto: 'oi', conversa: randomUUID() })).status, 200);
@@ -106,7 +106,7 @@ test('sem agente a mensagem segue como hoje, sem entrada', async (t) => {
   assert.equal('agente' in registros[0][1], false);
 });
 
-test('agente ausente: 404; quem deixou de ser dono: 401; nada é enviado', async (t) => {
+test('missing agent: 404; who stopped being owner: 401; nothing sent', async (t) => {
   const { entrar, tirarDono, enviados } = await subir(t);
   const ana = await entrar('ana', 'senha-da-ana-123');
   const bia = await entrar('bia', 'senha-da-bia-123'); await tirarDono();
@@ -118,7 +118,7 @@ test('agente ausente: 404; quem deixou de ser dono: 401; nada é enviado', async
   assert.deepEqual(enviados, []);
 });
 
-test('conversa de um agente lida por outro: 404 e nada é enviado', async (t) => {
+test('agent conversation read by another: 404 and nothing sent', async (t) => {
   const { entrar, enviados, gravadas } = await subir(t);
   const ana = await entrar('ana', 'senha-da-ana-123');
   const conversa = randomUUID();
@@ -135,7 +135,7 @@ test('conversa de um agente lida por outro: 404 e nada é enviado', async (t) =>
   assert.equal((await ana.post('/api/agente/mensagem', { texto: 'oi', conversa: outra, agente: 'financas' })).status, 404);
 });
 
-test('/api/conversas?agente= filtra; sem agente lista como hoje', async (t) => {
+test('/api/conversas?agente= filters; without agent lists as today', async (t) => {
   const { entrar, listagens } = await subir(t);
   const ana = await entrar('ana', 'senha-da-ana-123');
   await ana.get('/api/conversas');
@@ -143,7 +143,7 @@ test('/api/conversas?agente= filtra; sem agente lista como hoje', async (t) => {
   assert.deepEqual(listagens, [['ana', undefined], ['ana', { agente: 'financas' }]]);
 });
 
-test('resumir com agente usa a entrada dele; conversa de outro agente: 404; sem agente, como hoje', async (t) => {
+test('resumir with agent uses its entry; other agent conversation: 404; without agent, as today', async (t) => {
   const { entrar, tirarDono, resumos, gravadas } = await subir(t);
   const ana = await entrar('ana', 'senha-da-ana-123');
   const bia = await entrar('bia', 'senha-da-bia-123'); await tirarDono();
@@ -165,7 +165,7 @@ test('resumir com agente usa a entrada dele; conversa de outro agente: 404; sem 
   assert.equal(resumos[1].entrada, undefined);
 });
 
-test('agente com esteira não roda no gateway: 409 e nada é enviado', async (t) => {
+test('pipeline agent does not run on gateway: 409 and nothing sent', async (t) => {
   const { entrar, enviados } = await subir(t);
   const ana = await entrar('ana', 'senha-da-ana-123');
   const r = await ana.post('/api/agente/mensagem', { texto: 'oi', conversa: randomUUID(), agente: 'dev' });
@@ -181,7 +181,7 @@ async function comProjetos(t) {
   return { ...s, ana: await s.entrar('ana', 'senha-da-ana-123') };
 }
 
-test('agente que perdeu um projeto: a conversa de antes não continua, a nova sim, e as da Revy não mudam', async (t) => {
+test('agent that lost a project: earlier conversation does not continue, new one does, and Revy\'s unchanged', async (t) => {
   const { ana, enviados, gravadas, salvas } = await comProjetos(t);
   const antiga = randomUUID(), daRevy = randomUUID(), doOutro = randomUUID(), criada = new Date(Date.now() - 60_000);
   gravadas[antiga] = { agente: 'trabalho', projeto: 'loja', criada };
@@ -209,7 +209,7 @@ test('agente que perdeu um projeto: a conversa de antes não continua, a nova si
   assert.deepEqual(salvas.map((x) => x.projeto), ['loja', 'obra']);
 });
 
-test('banco fora: quem tem lista não continua conversa que não dá para conferir; quem vê todos segue', async (t) => {
+test('database down: who has list does not continue uncheckable conversation; who sees all goes on', async (t) => {
   const { ana, conversas } = await comProjetos(t);
   await ana.post('/api/projetos/acesso', { agente: 'trabalho', projetos: ['obra'] });
   conversas.daPessoa = async () => { throw new Error('banco fora'); };
@@ -217,7 +217,7 @@ test('banco fora: quem tem lista não continua conversa que não dá para confer
   assert.equal((await ana.post('/api/agente/mensagem', { texto: 'oi', conversa: randomUUID(), agente: 'financas' })).status, 200);
 });
 
-test('perder um projeto com o turno no ar: ele fecha a conversa, para o Claude Code do agente e recomeça os canais uma vez', async (t) => {
+test('losing project with turn live: it closes conversation, stops agent Claude Code and restarts channels once', async (t) => {
   const { ana, agente, parados, recomecos } = await comProjetos(t);
   await ana.post('/api/projetos/acesso', { agente: 'trabalho', projetos: ['obra', 'loja'] });
   assert.deepEqual([parados.length, recomecos.length], [1, 1], 'sair de Todos já é perder os que não entraram na lista');

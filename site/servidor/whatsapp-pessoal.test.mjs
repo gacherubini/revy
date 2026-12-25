@@ -35,7 +35,7 @@ function servicoFalso(raiz, { sobe = true } = {}) {
   return { w, pasta, chamadas, apagadas, banco };
 }
 
-test('false à mão esconde; ausente aparece desconectada e conectar liga o módulo e mostra o QR', async () => {
+test('hand false hides; absent shows disconnected, connecting turns module on and shows QR', async () => {
   const escondido = workspace({ whatsappPessoal: false });
   assert.equal(whatsappEscondido(escondido), true);
   assert.deepEqual(await servicoFalso(escondido).w.estado('caio'), { disponivel: false });
@@ -54,7 +54,7 @@ test('false à mão esconde; ausente aparece desconectada e conectar liga o mód
   assert.deepEqual((await w.conectar('caio')).mexidos, []);
 });
 
-test('serviço que não sobe dá erro claro; muitas tentativas param', async () => {
+test('service not starting gives clear error; many attempts stop', async () => {
   const raiz = workspace({ whatsappPessoal: true });
   await assert.rejects(servicoFalso(raiz, { sobe: false }).w.conectar('caio'), { status: 503 });
   const { w } = servicoFalso(raiz);
@@ -62,7 +62,7 @@ test('serviço que não sobe dá erro claro; muitas tentativas param', async () 
   await assert.rejects(w.conectar('caio'), { status: 429 });
 });
 
-test('agentes: nenhum marcado sozinho, só com o WhatsApp ligado, e a Revy vai em maisContas', async () => {
+test('agents: none checked by itself, only with WhatsApp on, Revy goes in maisContas', async () => {
   const raiz = workspace({ whatsappPessoal: true });
   const { w } = servicoFalso(raiz);
   let regenerou = 0;
@@ -82,7 +82,7 @@ test('agentes: nenhum marcado sozinho, só com o WhatsApp ligado, e a Revy vai e
   await assert.rejects(w.escolherAgentes('caio', ['sumiu'], regenerar), { status: 404 });
 });
 
-test('desconectar tira o aparelho, apaga a sessão e desmarca todos; as mensagens só saem com o pedido à parte', async () => {
+test('disconnect removes device, deletes session and unchecks all; messages leave only with separate request', async () => {
   const raiz = workspace({ whatsappPessoal: true });
   const { w, pasta, chamadas, apagadas } = servicoFalso(raiz);
   gravarSituacao(raiz, 'caio', { final: '1234', desde: 1, situacao: 'ligada' });
@@ -100,7 +100,7 @@ test('desconectar tira o aparelho, apaga a sessão e desmarca todos; as mensagen
   assert.deepEqual(apagadas, [true]);
 });
 
-test('sem o serviço, desconectar ainda apaga a sessão daqui e avisa que o celular pode seguir com o aparelho', async () => {
+test('without service, disconnecting still deletes session here and warns phone may keep device', async () => {
   const raiz = workspace({ whatsappPessoal: true });
   const { w, pasta } = servicoFalso(raiz, { sobe: false });
   gravarSituacao(raiz, 'caio', { final: '1234', desde: 1, situacao: 'ligada' });
@@ -111,7 +111,7 @@ test('sem o serviço, desconectar ainda apaga a sessão daqui e avisa que o celu
   assert.equal(existsSync(pastaDaSessao(pasta, 'caio')), false);
 });
 
-test('Configurar: a conta aparece como "WhatsApp, final 1234" só para quem conectou, e marcar na Revy vai para maisContas', async () => {
+test('Configure: account shows as "WhatsApp, final 1234" only to who connected, checking on Revy goes to maisContas', async () => {
   const raiz = workspace({ whatsappPessoal: true });
   writeFileSync(join(raiz, 'config', 'pessoas.json'), JSON.stringify({ caio: { nome: 'Caio', dono: true }, dora: { nome: 'Dora', dono: true } }));
   assert.equal(opcoesDoAgente({ raiz, env: {}, pessoa: 'caio' }).contas.some((c) => c.id === 'whatsapp'), false);

@@ -94,14 +94,14 @@ async function abrir(t, dados, { largura = 1440, altura = 900, tema = 'light' } 
 const foto = async (p, nome) => { if (!FOTOS) return; mkdirSync(FOTOS, { recursive: true }); await p.waitForTimeout(150); await p.screenshot({ path: join(FOTOS, nome) }); };
 const caixa = (p, sel) => p.locator(sel).boundingBox();
 
-test('prints: claro e escuro em 1920, 1440 e 390, com 2 de 5 entregas', { ...sem, timeout: 180_000, skip: !CHROME || !FOTOS }, async (t) => {
+test('screenshots: light and dark at 1920, 1440 and 390, with 2 of 5 deliveries', { ...sem, timeout: 180_000, skip: !CHROME || !FOTOS }, async (t) => {
   for (const tema of ['light', 'dark']) for (const [largura, altura] of [[1920, 1080], [1440, 900], [390, 844]]) {
     const { p } = await abrir(t, card8(2), { largura, altura, tema });
     await foto(p, `${SO_FOTOS ? 'antes' : 'depois'}-${largura}-${tema === 'light' ? 'claro' : 'escuro'}.png`);
   }
 });
 
-test('prints: card rápida (1 entrega) e o foco do trilho pelo Tab, claro e escuro em 1440 e 390', { ...sem, timeout: 180_000, skip: !CHROME || !FOTOS || SO_FOTOS }, async (t) => {
+test('screenshots: quick card (1 delivery) and rail focus by Tab, light and dark at 1440 and 390', { ...sem, timeout: 180_000, skip: !CHROME || !FOTOS || SO_FOTOS }, async (t) => {
   for (const tema of ['light', 'dark']) for (const [largura, altura] of [[1440, 900], [390, 844]]) {
     const nome = `${largura}-${tema === 'light' ? 'claro' : 'escuro'}`;
     const { p } = await abrir(t, card9(), { largura, altura, tema });
@@ -127,7 +127,7 @@ const anelDe = (p, sel) => p.locator(sel).evaluate((n) => { const cs = getComput
 
 const soDepois = { ...sem, skip: !CHROME || SO_FOTOS };
 
-test('stepper: centralizado, a etapa atual em destaque e a linha "Fazendo a entrega 3 de 5 · Etapa 5 de 8"', soDepois, async (t) => {
+test('stepper: centered, current stage highlighted and line "Fazendo a entrega 3 de 5 · Etapa 5 de 8"', soDepois, async (t) => {
   const { p, erros } = await abrir(t, card8(2));
   const atual = p.locator('#faixa-esteira .ps-trilho [aria-current="step"]');
   assert.equal(await atual.innerText(), 'Fazer');
@@ -140,7 +140,7 @@ test('stepper: centralizado, a etapa atual em destaque e a linha "Fazendo a entr
   assert.deepEqual(erros, []);
 });
 
-test('entregas: 0, 2 e 5 de 5, com o estado e o commit de cada uma', soDepois, async (t) => {
+test('deliveries: 0, 2 and 5 of 5, with each state and commit', soDepois, async (t) => {
   for (const [n, estados] of [[0, ['Fazendo', 'Falta', 'Falta', 'Falta', 'Falta']], [2, ['Feita', 'Feita', 'Fazendo', 'Falta', 'Falta']], [5, ['Feita', 'Feita', 'Feita', 'Feita', 'Feita']]]) {
     const dados = card8(n); if (n === 5) dados.entregas.itens.forEach((e) => { e.estado = 'feita'; });
     const { p, erros } = await abrir(t, dados);
@@ -160,7 +160,7 @@ test('entregas: 0, 2 e 5 de 5, com o estado e o commit de cada uma', soDepois, a
   }
 });
 
-test('"Ver as mudanças" no cabeçalho do painel, à direita, e 16 px até o chat; recolher esconde os cartões', soDepois, async (t) => {
+test('"Ver as mudanças" in panel header, right, and 16 px to chat; collapse hides cards', soDepois, async (t) => {
   const { p, erros } = await abrir(t, card8(2));
   const pr = p.locator('#entregas-card .en-cab a.es-link-pr');
   assert.equal(await pr.count(), 1);
@@ -176,7 +176,7 @@ test('"Ver as mudanças" no cabeçalho do painel, à direita, e 16 px até o cha
   assert.deepEqual(erros, []);
 });
 
-test('card antigo sem entregas: o painel não aparece, "Ver as mudanças" fica na faixa, com o mesmo respiro', soDepois, async (t) => {
+test('old card without deliveries: panel does not show, "Ver as mudanças" stays in strip, same spacing', soDepois, async (t) => {
   const { p, erros } = await abrir(t, card8(2, { entregas: false }));
   assert.equal(await p.locator('#entregas-card').isVisible(), false);
   assert.equal(await p.locator('#faixa-esteira a.es-link-pr').count(), 1);
@@ -186,7 +186,7 @@ test('card antigo sem entregas: o painel não aparece, "Ver as mudanças" fica n
   assert.deepEqual(erros, []);
 });
 
-test('celular: o painel começa recolhido, o trilho mostra só a etapa atual e o link vira ícone', soDepois, async (t) => {
+test('phone: panel starts collapsed, rail shows only current stage and link becomes icon', soDepois, async (t) => {
   const { p, erros } = await abrir(t, card8(2), { largura: 390, altura: 844 });
   await p.locator('#entregas-card').waitFor({ state: 'visible' });
   assert.equal(await p.locator('#entregas-card .en-abre').getAttribute('aria-expanded'), 'false');
@@ -204,7 +204,7 @@ test('celular: o painel começa recolhido, o trilho mostra só a etapa atual e o
   assert.deepEqual(erros, []);
 });
 
-test('card rápida, sem Plano: o painel mostra 0 de 1 com o Fazer andando e 1 de 1, com o commit, depois da checagem', soDepois, async (t) => {
+test('quick card, without Plan: panel shows 0 of 1 with Make running and 1 of 1, with commit, after check', soDepois, async (t) => {
   for (const feita of [false, true]) {
     const { p, erros } = await abrir(t, card9({ feita }));
     const painel = p.locator('#entregas-card');
@@ -218,7 +218,7 @@ test('card rápida, sem Plano: o painel mostra 0 de 1 com o Fazer andando e 1 de
   }
 });
 
-test('trilho: o clique não deixa contorno na fileira, nem com uma tecla depois, e a pílula não some com o mouse; o Tab mostra o anel do painel, um só', soDepois, async (t) => {
+test('rail: click leaves no outline on row, not with a key after, and pill does not vanish with mouse; Tab shows panel ring, only one', soDepois, async (t) => {
   for (const tema of ['light', 'dark']) {
     const { p, erros } = await abrir(t, card8(2), { tema });
     const abre = '#faixa-esteira .ps-abre';
@@ -246,7 +246,7 @@ test('trilho: o clique não deixa contorno na fileira, nem com uma tecla depois,
 
 // Card with PR ready owner only called to talk: server sends `respondendo` and all stages done. Top
 // stays at real stage (all done, "Answering" at end) and does not return to "Step 5 of 8 · Do".
-test('respondendo: com a PR pronta e só respondendo ao dono, o topo não volta para o Fazer', soDepois, async (t) => {
+test('answering: with PR ready and only answering owner, top does not return to Make', soDepois, async (t) => {
   const dados = card8(5);
   dados.card = { ...dados.card, etapa: 'dev', respondendo: true };
   dados.etapas = dados.etapas.map((e) => ({ ...e, estado: 'feita' }));

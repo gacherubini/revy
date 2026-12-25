@@ -30,13 +30,13 @@ function gatewayFalso(respostas = {}) {
 const voz = (gw, extra = {}) => criarVoz({ env: ENV, conectar: async () => gw, ...extra });
 const chat = (runId, state, message, errorMessage) => ({ type: 'event', event: 'chat', payload: { runId, state, message, errorMessage } });
 
-test('textoDaMensagem pega text ou as partes de texto', () => {
+test('textoDaMensagem takes text or text parts', () => {
   assert.equal(textoDaMensagem({ text: 'oi' }), 'oi');
   assert.equal(textoDaMensagem({ content: [{ type: 'text', text: 'a' }, { type: 'image' }, { type: 'text', text: 'b' }] }), 'a\n\nb');
   assert.equal(textoDaMensagem(null), '');
 });
 
-test('iniciar: só o que o navegador precisa sai daqui; o id da sessão do gateway e o token dele ficam', async () => {
+test('iniciar: only what browser needs leaves; gateway session id and token stay', async () => {
   const gw = gatewayFalso({ 'talk.client.create': SESSAO });
   const v = voz(gw);
   const conversa = randomUUID();
@@ -50,7 +50,7 @@ test('iniciar: só o que o navegador precisa sai daqui; o id da sessão do gatew
   await v.encerrarTodas();
 });
 
-test('iniciar: sem a chave do Gemini ou sem o token do gateway a voz não está ligada', async () => {
+test('iniciar: without Gemini key or gateway token voice not on', async () => {
   for (const env of [{ OPENCLAW_GATEWAY_TOKEN: 'x' }, { GEMINI_API_KEY: 'x' }, { GEMINI_API_KEY: ' ', OPENCLAW_GATEWAY_TOKEN: 'x' }]) {
     const v = criarVoz({ env, conectar: async () => { throw new Error('não devia conectar'); } });
     assert.equal(v.estado().pronta, false);
@@ -58,7 +58,7 @@ test('iniciar: sem a chave do Gemini ou sem o token do gateway a voz não está 
   }
 });
 
-test('estado: diz o que falta, na ordem, sem devolver valor de variável', () => {
+test('estado: says what is missing, in order, without variable value', () => {
   const sem = (env) => criarVoz({ env }).estado();
   assert.deepEqual(sem({}), { pronta: false, falta: ['GEMINI_API_KEY', 'OPENCLAW_GATEWAY_TOKEN'] });
   assert.deepEqual(sem({ OPENCLAW_GATEWAY_TOKEN: 'token-falso' }), { pronta: false, falta: ['GEMINI_API_KEY'] });
@@ -72,12 +72,12 @@ test('estado: diz o que falta, na ordem, sem devolver valor de variável', () =>
   }
 });
 
-test('chaveDaConversa: só a conversa vira minúscula, a pessoa fica como veio', () => {
+test('chaveDaConversa: only conversation lowercased, person stays as came', () => {
   assert.equal(chaveDaConversa('ana', 'ABC-DEF'), 'agent:ana:explicit:abc-def');
   assert.equal(chaveDaConversa('Ana', 'abc'), 'agent:Ana:explicit:abc');
 });
 
-test('iniciar: devolve inicio com a hora do servidor', async () => {
+test('iniciar: returns inicio with server time', async () => {
   const gw = gatewayFalso({ 'talk.client.create': SESSAO });
   const v = voz(gw, { agora: () => 1_700_000_000_000 });
   const r = await v.iniciar({ pessoa: 'ana', conversa: randomUUID() });
@@ -85,7 +85,7 @@ test('iniciar: devolve inicio com a hora do servidor', async () => {
   await v.encerrarTodas();
 });
 
-test('fixa: sem iniciar, criarVoz nunca conecta nem pede o panorama', async () => {
+test('pins: without iniciar, criarVoz never connects or asks panorama', async () => {
   let conexoes = 0, panoramas = 0;
   const v = criarVoz({ env: ENV, conectar: async () => { conexoes++; return gatewayFalso(); }, panorama: () => { panoramas++; return []; } });
   v.estado(); v.limites(); await v.encerrarTodas();
@@ -93,7 +93,7 @@ test('fixa: sem iniciar, criarVoz nunca conecta nem pede o panorama', async () =
   assert.equal(panoramas, 0);
 });
 
-test('iniciar: gateway fora do ar ou que recusa a sessão vira aviso sem detalhe técnico', async () => {
+test('iniciar: offline or refusing gateway becomes notice without technical detail', async () => {
   const fora = criarVoz({ env: ENV, conectar: async () => { throw new Error('ECONNREFUSED 127.0.0.1:18789'); } });
   await assert.rejects(fora.iniciar({ pessoa: 'ana', conversa: randomUUID() }), (e) => e.status === 503 && !/ECONN|18789/.test(e.message));
   const gw = gatewayFalso({ 'talk.client.create': Object.assign(new Error('Talk provider not configured'), { codigo: 'UNAVAILABLE' }) });
@@ -101,7 +101,7 @@ test('iniciar: gateway fora do ar ou que recusa a sessão vira aviso sem detalhe
   assert.equal(gw.aberto, false);
 });
 
-test('iniciar: catálogo aquecendo (retryable) tenta de novo', async () => {
+test('iniciar: warming catalog (retryable) retries', async () => {
   let vezes = 0;
   const gw = gatewayFalso({ 'talk.client.create': () => { if (++vezes < 3) throw Object.assign(new Error('warming'), { tentarDeNovo: true, detalhes: { retryAfterMs: 1 } }); return SESSAO; } });
   const v = voz(gw, { agendar: (f) => setTimeout(f, 0) });
@@ -110,7 +110,7 @@ test('iniciar: catálogo aquecendo (retryable) tenta de novo', async () => {
   await v.encerrarTodas();
 });
 
-test('iniciar: o navegador desiste e o servidor para de tentar e fecha o gateway', async () => {
+test('iniciar: browser gives up, server stops trying and closes gateway', async () => {
   let tentativas = 0;
   const gw = gatewayFalso({ 'talk.client.create': () => { tentativas++; throw Object.assign(new Error('warming'), { tentarDeNovo: true, detalhes: { retryAfterMs: 1 } }); } });
   const parar = new AbortController();
@@ -120,7 +120,7 @@ test('iniciar: o navegador desiste e o servidor para de tentar e fecha o gateway
   assert.equal(gw.aberto, false);
 });
 
-test('iniciar: o endereço do Google é validado e a query nunca chega ao navegador', async () => {
+test('iniciar: Google address validated, query never reaches browser', async () => {
   const comChave = { ...SESSAO, websocketUrl: `${SESSAO.websocketUrl}?key=segredo` };
   const r = await voz(gatewayFalso({ 'talk.client.create': comChave })).iniciar({ pessoa: 'ana', conversa: randomUUID() });
   assert.equal(r.sessao.websocketUrl, SESSAO.websocketUrl);
@@ -132,7 +132,7 @@ test('iniciar: o endereço do Google é validado e a query nunca chega ao navega
   }
 });
 
-test('esperador: eventos de chat sem dono não entram para sempre; o mais antigo é evictado e o mais novo resolve', async () => {
+test('waiter: ownerless chat events not kept forever; oldest evicted, newest resolves', async () => {
   const gw = gatewayFalso({ 'talk.client.create': SESSAO, 'talk.client.toolCall': (p) => ({ runId: p.callId, agentId: 'ana', agentSessionKey: 'k' }) });
   const v = voz(gw);
   const { chamada } = await v.iniciar({ pessoa: 'ana', conversa: randomUUID() });
@@ -148,14 +148,14 @@ test('esperador: eventos de chat sem dono não entram para sempre; o mais antigo
   await v.encerrarTodas();
 });
 
-test('iniciar: sessão de outro tipo (webrtc, sem token) é recusada e fechada', async () => {
+test('iniciar: other session type (webrtc, tokenless) refused and closed', async () => {
   const gw = gatewayFalso({ 'talk.client.create': { voiceSessionId: 'vs-9', provider: 'openai', transport: 'webrtc', clientSecret: 'x' } });
   await assert.rejects(voz(gw).iniciar({ pessoa: 'ana', conversa: randomUUID() }), { status: 503 });
   assert.equal(gw.chamou('talk.client.close').length, 1);
   assert.equal(gw.aberto, false);
 });
 
-test('ferramenta: a consulta roda o agente na sessão da conversa e devolve o texto do evento chat', async () => {
+test('tool: query runs agent in conversation session and returns chat event text', async () => {
   const conversa = randomUUID();
   const gw = gatewayFalso({ 'talk.client.create': SESSAO, 'talk.client.toolCall': () => ({ runId: 'run-1', agentId: 'ana', agentSessionKey: 'agent:ana:explicit:x' }) });
   const v = voz(gw);
@@ -170,7 +170,7 @@ test('ferramenta: a consulta roda o agente na sessão da conversa e devolve o te
   await v.encerrarTodas();
 });
 
-test('ferramenta: resposta que chega antes de alguém esperar não se perde', async () => {
+test('tool: answer arriving before anyone waits is not lost', async () => {
   const gw = gatewayFalso({ 'talk.client.create': SESSAO });
   gw.pedidos.push = gw.pedidos.push.bind(gw.pedidos);
   const v = voz(gw);
@@ -180,7 +180,7 @@ test('ferramenta: resposta que chega antes de alguém esperar não se perde', as
   await v.encerrarTodas();
 });
 
-test('ferramenta: falha do agente vira frase simples', async () => {
+test('tool: agent failure becomes simple sentence', async () => {
   const gw = gatewayFalso({ 'talk.client.create': SESSAO, 'talk.client.toolCall': (p) => ({ runId: `run-${p.callId}`, agentId: 'ana', agentSessionKey: 'chave-do-agente' }) });
   const v = voz(gw);
   const { chamada } = await v.iniciar({ pessoa: 'ana', conversa: randomUUID() });
@@ -191,7 +191,7 @@ test('ferramenta: falha do agente vira frase simples', async () => {
   await v.encerrarTodas();
 });
 
-test('ferramenta: interromper não para o agente; a resposta vai escrita para a conversa', async () => {
+test('tool: interrupting does not stop agent; answer goes written to conversation', async () => {
   const conversa = randomUUID();
   const entregues = [];
   const gw = gatewayFalso({ 'talk.client.create': SESSAO, 'talk.client.toolCall': (p) => ({ runId: `run-${p.callId}`, agentId: 'ana', agentSessionKey: 'chave-do-agente' }) });
@@ -210,7 +210,7 @@ test('ferramenta: interromper não para o agente; a resposta vai escrita para a 
   await v.encerrarTodas();
 });
 
-test('ferramenta: desligar no meio não para o agente; o gateway só fecha depois da resposta', async () => {
+test('tool: hanging up midway does not stop agent; gateway closes only after answer', async () => {
   const conversa = randomUUID();
   const entregues = [];
   const gw = gatewayFalso({ 'talk.client.create': SESSAO, 'talk.client.toolCall': () => ({ runId: 'run-p', agentId: 'ana', agentSessionKey: 'k' }) });
@@ -230,7 +230,7 @@ test('ferramenta: desligar no meio não para o agente; o gateway só fecha depoi
   assert.equal(gw.aberto, false);
 });
 
-test('ferramenta: consulta longa; a voz avisa que segue preparando e a falha depois também chega escrita', async () => {
+test('tool: long query; voice says still preparing, later failure also arrives written', async () => {
   const conversa = randomUUID();
   const entregues = [];
   const agendados = [];
@@ -251,7 +251,7 @@ test('ferramenta: consulta longa; a voz avisa que segue preparando e a falha dep
   await v.encerrarTodas();
 });
 
-test('ferramenta: cancelar de propósito (pedido à voz) não manda nada para a conversa', async () => {
+test('tool: deliberate cancel (asked of voice) sends nothing to conversation', async () => {
   const entregues = [];
   const gw = gatewayFalso({ 'talk.client.create': SESSAO, 'talk.client.toolCall': () => ({ runId: 'run-c', agentId: 'ana', agentSessionKey: 'k' }) });
   const v = voz(gw);
@@ -268,7 +268,7 @@ test('ferramenta: cancelar de propósito (pedido à voz) não manda nada para a 
   await v.encerrarTodas();
 });
 
-test('ferramenta: tool desconhecida e id inválido não chegam ao gateway', async () => {
+test('tool: unknown tool and invalid id do not reach gateway', async () => {
   const gw = gatewayFalso({ 'talk.client.create': SESSAO });
   const v = voz(gw);
   const { chamada } = await v.iniciar({ pessoa: 'ana', conversa: randomUUID() });
@@ -279,7 +279,7 @@ test('ferramenta: tool desconhecida e id inválido não chegam ao gateway', asyn
   await v.encerrarTodas();
 });
 
-test('fala: vai para a sessão do agente uma vez só por entryId e valida o que chega', async () => {
+test('speech: goes to agent session once per entryId, validates input', async () => {
   const conversa = randomUUID();
   const gw = gatewayFalso({ 'talk.client.create': SESSAO });
   const v = voz(gw, { agora: () => 1234 });
@@ -295,7 +295,7 @@ test('fala: vai para a sessão do agente uma vez só por entryId e valida o que 
   await v.encerrarTodas();
 });
 
-test('encerrar fecha a sessão no gateway e a chamada deixa de existir; outra pessoa não a usa', async () => {
+test('encerrar closes gateway session, call ceases to exist; other person does not use it', async () => {
   const gw = gatewayFalso({ 'talk.client.create': SESSAO });
   const v = voz(gw);
   const { chamada } = await v.iniciar({ pessoa: 'ana', conversa: randomUUID() });
@@ -308,7 +308,7 @@ test('encerrar fecha a sessão no gateway e a chamada deixa de existir; outra pe
   await assert.rejects(v.encerrar({ pessoa: 'ana', chamada }), { status: 404 });
 });
 
-test('abrir uma segunda chamada da mesma pessoa encerra a primeira', async () => {
+test('opening second call of same person ends first', async () => {
   const gws = [gatewayFalso({ 'talk.client.create': SESSAO }), gatewayFalso({ 'talk.client.create': SESSAO })];
   let i = 0;
   const v = criarVoz({ env: ENV, conectar: async () => gws[i++] });
@@ -320,7 +320,7 @@ test('abrir uma segunda chamada da mesma pessoa encerra a primeira', async () =>
   await v.encerrarTodas();
 });
 
-test('teto: o servidor derruba a chamada sozinho depois do limite de minutos (mais uma folga)', async () => {
+test('cap: server drops call by itself after minute limit (plus slack)', async () => {
   const gw = gatewayFalso({ 'talk.client.create': SESSAO });
   const agendados = [];
   const v = voz(gw, { agendar: (f, ms) => { agendados.push([f, ms]); return agendados.length; }, desagendar: () => {} });
@@ -333,7 +333,7 @@ test('teto: o servidor derruba a chamada sozinho depois do limite de minutos (ma
   assert.equal(gw.aberto, false);
 });
 
-test('gateway que cai no meio encerra a chamada', async () => {
+test('gateway dropping midway ends call', async () => {
   const gw = gatewayFalso({ 'talk.client.create': SESSAO });
   const v = voz(gw);
   await v.iniciar({ pessoa: 'ana', conversa: randomUUID() });
@@ -349,7 +349,7 @@ function SocketFalso() {
   return s;
 }
 
-test('abrirGateway: responde ao desafio com connect (backend, token) e depois pede e recebe eventos', async () => {
+test('abrirGateway: answers challenge with connect (backend, token), then asks and receives events', async () => {
   const s = SocketFalso();
   const aberto = abrirGateway({ token: 'tk', Socket: function (url) { s.url = url; return s; } });
   s.receber({ type: 'event', event: 'connect.challenge', payload: { nonce: 'n', ts: 1 } });
@@ -374,7 +374,7 @@ test('abrirGateway: responde ao desafio com connect (backend, token) e depois pe
   await assert.rejects(q, (e) => e.codigo === 'UNAVAILABLE' && e.tentarDeNovo === true && e.detalhes.retryAfterMs === 250);
 });
 
-test('abrirGateway: token recusado rejeita; fechar rejeita os pedidos pendentes', async () => {
+test('abrirGateway: refused token rejects; closing rejects pending requests', async () => {
   const s = SocketFalso();
   const aberto = abrirGateway({ token: 'ruim', Socket: function () { return s; } });
   s.receber({ type: 'event', event: 'connect.challenge', payload: {} });
@@ -397,7 +397,7 @@ test('abrirGateway: token recusado rejeita; fechar rejeita os pedidos pendentes'
 // --- voice manner (piece 9, Task 7b) ---
 import { MODOS, VOZES, AJUSTES_PADRAO, normalizarVoz, validarVoz, jeitoDaVoz, paramsDaVoz } from './voz.mjs';
 
-test('jeitoDaVoz: cada modo tem o seu texto, e o nome entra só quando existe', () => {
+test('jeitoDaVoz: each mode has its text, name enters only if present', () => {
   assert.deepEqual(Object.keys(MODOS), ['debochado', 'direto', 'parceiro', 'formal']);
   const textos = new Set();
   for (const modo of Object.keys(MODOS)) {
@@ -414,7 +414,7 @@ test('jeitoDaVoz: cada modo tem o seu texto, e o nome entra só quando existe', 
   assert.ok(/seu nome é Jarvis/i.test(jeitoDaVoz({ ...AJUSTES_PADRAO, nome: 'Jarvis' })));
 });
 
-test('jeitoDaVoz: o tamanho das respostas entra no bloco e sem configuração vale o padrão neutro', () => {
+test('jeitoDaVoz: answer size enters block, unconfigured uses neutral default', () => {
   assert.notEqual(jeitoDaVoz({ ...AJUSTES_PADRAO, respostas: 'curtas' }), jeitoDaVoz({ ...AJUSTES_PADRAO, respostas: 'normais' }));
   assert.equal(jeitoDaVoz(undefined), jeitoDaVoz(AJUSTES_PADRAO));
   assert.equal(jeitoDaVoz(null), jeitoDaVoz(AJUSTES_PADRAO));
@@ -422,7 +422,7 @@ test('jeitoDaVoz: o tamanho das respostas entra no bloco e sem configuração va
   assert.equal(AJUSTES_PADRAO.voz, 'Charon');
 });
 
-test('normalizarVoz: valor ruim cai no padrão daquele campo e os outros ficam', () => {
+test('normalizarVoz: bad value falls to that field default, others stay', () => {
   const n = normalizarVoz({ nome: 'Jarvis', modo: 'sarcastico', voz: 'Puck', paciencia: 'paciente', sensibilidade: 'x', respostas: 3, camadas: { agenda: false, email: 'sim', projetos: true } });
   assert.deepEqual(n, { nome: 'Jarvis', modo: AJUSTES_PADRAO.modo, voz: 'Puck', paciencia: 'paciente', sensibilidade: 'normal', respostas: 'curtas', camadas: { agenda: false, email: true, projetos: true } });
   for (const ruim of [null, 5, 'x', [], undefined]) assert.deepEqual(normalizarVoz(ruim), AJUSTES_PADRAO);
@@ -430,7 +430,7 @@ test('normalizarVoz: valor ruim cai no padrão daquele campo e os outros ficam',
   assert.equal(normalizarVoz({ nome: '  Ana-Lúcia Évora ' }).nome, 'Ana-Lúcia Évora');
 });
 
-test('validarVoz: lista fechada, nome limpo, nada de chave a mais', () => {
+test('validarVoz: closed list, clean name, no extra key', () => {
   const ok = { nome: ' Jarvis ', modo: 'parceiro', voz: 'Kore', paciencia: 'rapida', sensibilidade: 'alta', respostas: 'normais', camadas: { agenda: true, email: false, projetos: true } };
   assert.deepEqual(validarVoz(ok), { ...ok, nome: 'Jarvis' });
   assert.equal(validarVoz({ ...ok, nome: '' }).nome, '');
@@ -441,14 +441,14 @@ test('validarVoz: lista fechada, nome limpo, nada de chave a mais', () => {
   assert.throws(() => validarVoz(null), { status: 400 });
 });
 
-test('paramsDaVoz: voz, silêncio e sensibilidade pelos mapas fixos', () => {
+test('paramsDaVoz: voice, silence and sensitivity by fixed maps', () => {
   assert.deepEqual(paramsDaVoz({ ...AJUSTES_PADRAO, paciencia: 'rapida', sensibilidade: 'baixa', voz: 'Orus' }), { voice: 'Orus', silenceDurationMs: 500, vadThreshold: 0.7 });
   assert.deepEqual(paramsDaVoz({ ...AJUSTES_PADRAO, paciencia: 'normal', sensibilidade: 'normal' }), { voice: 'Charon', silenceDurationMs: 800, vadThreshold: 0.5 });
   assert.deepEqual(paramsDaVoz({ ...AJUSTES_PADRAO, paciencia: 'paciente', sensibilidade: 'alta' }), { voice: 'Charon', silenceDurationMs: 1400, vadThreshold: 0.3 });
   assert.deepEqual(VOZES, ['Charon', 'Puck', 'Kore', 'Fenrir', 'Aoede', 'Orus']);
 });
 
-test('iniciar sem a chave voz: o talk.client.create é o de hoje e o jeito é o neutro', async () => {
+test('iniciar without voz key: talk.client.create is today\'s, manner neutral', async () => {
   const gw = gatewayFalso({ 'talk.client.create': SESSAO });
   const v = voz(gw, { ajustes: () => null });
   const conversa = randomUUID();
@@ -459,7 +459,7 @@ test('iniciar sem a chave voz: o talk.client.create é o de hoje e o jeito é o 
   await v.encerrarTodas();
 });
 
-test('iniciar com ajustes: voice, silenceDurationMs e vadThreshold vão ao gateway, e o nome e o jeito voltam', async () => {
+test('iniciar with settings: voice, silenceDurationMs and vadThreshold go to gateway, name and manner return', async () => {
   const gw = gatewayFalso({ 'talk.client.create': SESSAO });
   const cfg = { ...AJUSTES_PADRAO, nome: 'Jarvis', modo: 'debochado', voz: 'Puck', paciencia: 'paciente', sensibilidade: 'baixa' };
   const v = voz(gw, { ajustes: () => cfg });
@@ -471,7 +471,7 @@ test('iniciar com ajustes: voice, silenceDurationMs e vadThreshold vão ao gatew
   await v.encerrarTodas();
 });
 
-test('iniciar pula as camadas desligadas e passa a lista ao panorama; pessoa sempre vai', async () => {
+test('iniciar skips off layers and passes list to panorama; person always goes', async () => {
   const gw = gatewayFalso({ 'talk.client.create': SESSAO });
   const todas = ['pessoa', 'projetos', 'agenda', 'email'].map((id) => ({ id, promessa: Promise.resolve({ fonte: id, texto: id }) }));
   let recebido;

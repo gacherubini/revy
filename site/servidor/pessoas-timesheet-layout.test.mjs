@@ -45,7 +45,7 @@ async function abrir(t, env, pessoa = 'ana') {
   return { raiz, chamadas, page, posts };
 }
 
-test('salvar o login da Ana manda usuario e token, e o token não volta', { skip: !CHROME }, async (t) => {
+test('saving Ana login sends usuario and token, token does not return', { skip: !CHROME }, async (t) => {
   const { raiz, chamadas, page, posts } = await abrir(t, { TS_MCP_URL: 'https://ts.exemplo/mcp' });
   assert.equal(await page.locator('#ts-token').getAttribute('type'), 'password');
   assert.equal(await page.locator('#ts-acoes').count(), 0, 'sem login, sem interruptor');
@@ -72,13 +72,13 @@ test('salvar o login da Ana manda usuario e token, e o token não volta', { skip
   assert.equal(await page.locator('#ts-token').getAttribute('placeholder'), 'Token salvo');
 });
 
-test('o dono não vê o interruptor de lançar horas', { skip: !CHROME }, async (t) => {
+test('owner does not see log-hours switch', { skip: !CHROME }, async (t) => {
   const { page } = await abrir(t, { TS_MCP_URL: 'https://ts.exemplo/mcp' }, 'gustavo');
   assert.equal(await page.locator('#ts-usuario').count(), 1);
   assert.equal(await page.locator('#ts-acoes').count(), 0);
 });
 
-test('sem TS_MCP_URL a seção do timesheet não aparece', { skip: !CHROME }, async (t) => {
+test('without TS_MCP_URL timesheet section does not show', { skip: !CHROME }, async (t) => {
   const { page } = await abrir(t, {});
   assert.equal(await page.locator('#ficha-timesheet').count(), 0);
   assert.equal(await page.getByText('Timesheet').count(), 0);

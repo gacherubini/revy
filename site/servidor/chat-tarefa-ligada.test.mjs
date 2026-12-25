@@ -15,7 +15,7 @@ const comPlano = async (banco, titulo = "Arruma o login", { pessoa = "ana", conv
   return mudar(banco, c.numero, { estado: "spec-para-aprovar", etapa: "aprovacao", despacho: randomUUID(), tipo: "feature", tamanho: "medio", tela: false });
 };
 
-comBanco("mensagem ligada a uma tarefa: o modelo recebe o número, a conversa guarda o texto do dono e o número", async (t, banco) => {
+comBanco("message linked to task: model receives number, conversation keeps owner text and number", async (t, banco) => {
   const p = await painelDoChat(t, banco), c = await comPlano(banco);
   const r = await p.dizer("deixa o botão maior", CHAT, async () => "Certo.", { tarefa: c.numero });
   assert.equal(r.status, 200, r.erro);
@@ -27,7 +27,7 @@ comBanco("mensagem ligada a uma tarefa: o modelo recebe o número, a conversa gu
   assert.doesNotMatch(p.turnos[1].texto, /ligou esta mensagem/);
 });
 
-comBanco("ligar não é atalho: 'aprova' sem o número não aprova, e a ordem para outra tarefa também não", async (t, banco) => {
+comBanco("linking is no shortcut: 'aprova' without number does not approve, nor order for another task", async (t, banco) => {
   const p = await painelDoChat(t, banco), a = await comPlano(banco), b = await comPlano(banco, "Troca a cor");
   const tenta = (numero) => async (_, usar) => { const r = await usar("aprovar_plano", { numero }); assert.match(r.texto, /Ainda não fiz/); return "Falta você confirmar."; };
   await p.dizer("aprova", CHAT, tenta(a.numero), { tarefa: a.numero });
@@ -35,7 +35,7 @@ comBanco("ligar não é atalho: 'aprova' sem o número não aprova, e a ordem pa
   assert.deepEqual([(await p.ler(a)).estado, (await p.ler(b)).estado], ["spec-para-aprovar", "spec-para-aprovar"]);
 });
 
-comBanco("número torto, que não existe ou de outra pessoa é recusado antes do turno; com o chat desligado ele não vale nada", async (t, banco) => {
+comBanco("crooked, nonexistent or another person's number refused before turn; with chat off counts nothing", async (t, banco) => {
   const p = await painelDoChat(t, banco), alheio = await comPlano(banco, "Dela", { pessoa: "bia" });
   for (const [tarefa, status] of [["1", 400], [-1, 400], [1.5, 400], [999999, 404], [alheio.numero, 404]]) assert.equal((await p.dizer("oi", CHAT, async () => "oi", { tarefa })).status, status, String(tarefa));
   assert.equal(p.turnos.length, 0);
@@ -45,7 +45,7 @@ comBanco("número torto, que não existe ou de outra pessoa é recusado antes do
   assert.equal((await off.get("/api/conversas?agente=dev")).conversas.find((x) => x.id === S(2)).mensagens[0].tarefa, undefined);
 });
 
-comBanco("a conversa traz o plano que espera o dono (as partes e a versão que o popup mostra) e diz quando ela é de um card", async (t, banco) => {
+comBanco("conversation brings plan waiting owner (parts and version popup shows) and says when it is a card's", async (t, banco) => {
   const p = await painelDoChat(t, banco), c = await comPlano(banco), dela = randomUUID();
   writeFileSync(join(pastaDeTrabalho(p.raiz, c.numero), "spec.md"), "# Spec\n\n## Entregas\n\n1. Guardar no navegador\n2. Juntar com a conta\n");
   const ler = (id) => p.get(`/api/esteira/conversa?conversa=${id}`);

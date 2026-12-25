@@ -26,7 +26,7 @@ async function comMcps(t, mcps, arquivos = ['mcps/p.mjs']) {
   return raiz;
 }
 
-test('MCP do workspace vira fonte: configurada só com as variáveis; sem segredo no estado e sem afirmar saúde', async t => {
+test('workspace MCP becomes source: configured only with variables; no secret in state and no health claim', async t => {
   const raiz = await comMcps(t, { pluggy: { arquivo: 'mcps/p.mjs', env: ['PLUGGY_CLIENT_ID'], quem: 'dono' } });
   assert.equal((await fonte(raiz, 'pluggy', { PLUGGY_CLIENT_ID: '  ' })).estado, 'não configurado');
   const p = await fonte(raiz, 'pluggy', { PLUGGY_CLIENT_ID: 'SEGREDO_ID' });
@@ -39,15 +39,15 @@ test('MCP do workspace vira fonte: configurada só com as variáveis; sem segred
   assert.equal(p.removivel, undefined);
 });
 
-test('sem config/mcps.json, nenhuma fonte de MCP do workspace (nem Pluggy)', async t => {
+test('without config/mcps.json, no workspace MCP source (not Pluggy)', async t => {
   assert.equal(await fonte(await raizVazia(t), 'pluggy', { PLUGGY_CLIENT_ID: 'x' }), undefined);
 });
 
-test('Moodle, Plaud e RD Station não aparecem no mapa, mesmo com a variável do Moodle', async t => {
+test('Moodle, Plaud and RD Station do not show on map, even with Moodle variable', async t => {
   const raiz = await raizVazia(t);
   for (const id of ['moodle', 'plaud', 'rd-station']) assert.equal(await fonte(raiz, id, { MOODLE_ICAL_URL: 'https://moodle.exemplo/x.ics' }), undefined, id);
 });
 
-test('o ícone dos dois é um hexágono de traço, não o genérico', () => {
+test('both icons are stroke hexagon, not generic', () => {
   for (const id of ['moodle', 'pluggy']) assert.ok(iconeFonte(id).startsWith('<path d="M12 3l7.8 4.5'), id);
 });

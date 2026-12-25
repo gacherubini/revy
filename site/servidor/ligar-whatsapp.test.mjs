@@ -40,13 +40,13 @@ function montar(raiz, { versao = 'OpenClaw 2026.9.6 (eb377ac)', instalado = fals
 }
 const acabar = async (ligacao) => { for (let n = 0; n < 500; n++) { const a = ligacao.andamento(); if (a.estado !== 'ligando') return a; await new Promise((r) => setTimeout(r, 2)); } throw new Error('não terminou'); };
 
-test('normalizarNumero: o que a pessoa digita vira E.164, sem DDI vale +55, e o torto é recusado com a frase fixa', () => {
+test('normalizarNumero: typed becomes E.164, without country code +55, crooked refused with fixed sentence', () => {
   for (const [entrada, saida] of [['(51) 99999-0000', '+5551999990000'], ['51 99999 0000', '+5551999990000'], ['+55 51 99999-0000', '+5551999990000'], ['5551999990000', '+5551999990000'], ['0055 51 99999-0000', '+5551999990000'], ['(51) 3333-4444', '+555133334444'], ['+1 415 555 2671', '+14155552671'], ['  +351 912 345 678 ', '+351912345678']]) assert.equal(normalizarNumero(entrada), saida, entrada);
   for (const ruim of ['', '   ', 'abc', '99999-0000', '(51) 8888-00000', '(01) 99999-0000', '(51) 89999-0000 0', 12345678901, null, undefined, '+0 51 99999', '+55 51', '5'.repeat(41), '51 99999-0000; rm -rf'])
     assert.throws(() => normalizarNumero(ruim), (e) => e.status === 400 && /^Número inválido/.test(e.message), String(ruim));
 });
 
-test('ligar, caminho feliz: plugin na versão exata, número e módulo gravados sem perder o resto, regenera antes de reiniciar, espera o gateway e comita os dois arquivos', async (t) => {
+test('connect, happy path: plugin at exact version, number and module written keeping rest, regenerates before restart, waits gateway, commits both files', async (t) => {
   const raiz = await fixture(t); const m = montar(raiz, { estados: ['fora-do-ar', 'fora-do-ar', 'desconectado'] });
   const primeiro = m.ligacao.ligar({ numero: '(51) 99999-0000', gravar: m.gravar });
   assert.equal(primeiro.estado, 'ligando'); assert.equal(primeiro.etapa, 'instalando'); assert.match(primeiro.texto, /Instalando/);
@@ -62,7 +62,7 @@ test('ligar, caminho feliz: plugin na versão exata, número e módulo gravados 
   assert.equal(numeroDoDono(raiz), '+5551999990000');
 });
 
-test('plugin já instalado na versão do gateway: não instala; sem config/cliente.json, o arquivo nasce só com o módulo', async (t) => {
+test('plugin already at gateway version: no install; without config/cliente.json, file born with module only', async (t) => {
   const raiz = await fixture(t, { cliente: null }); const m = montar(raiz, { instalado: true });
   m.ligacao.ligar({ numero: '51999990000', gravar: m.gravar });
   assert.deepEqual(await acabar(m.ligacao), { estado: 'pronto' });
@@ -70,7 +70,7 @@ test('plugin já instalado na versão do gateway: não instala; sem config/clien
   assert.deepEqual(JSON.parse(await ler(raiz, 'config/cliente.json')), { modulos: { whatsapp: true } });
 });
 
-test('um por vez: ligar durante uma ligação devolve o andamento dela, sem segundo npm e sem ler o número novo', async (t) => {
+test('one at a time: connecting during connection returns its progress, without second npm or reading new number', async (t) => {
   const raiz = await fixture(t); let soltar; const trava = new Promise((r) => { soltar = r; });
   const m = montar(raiz, { saidas: { 'plugins install @V': async () => { await trava; return { codigo: 0 }; } } });
   m.ligacao.ligar({ numero: '51999990000', gravar: m.gravar });
@@ -82,13 +82,13 @@ test('um por vez: ligar durante uma ligação devolve o andamento dela, sem segu
   assert.equal(JSON.parse(await ler(raiz, 'config/pessoas.json')).ana.numero, '+5551999990000');
 });
 
-test('trocar o número: vale o novo, o módulo continua ligado', async (t) => {
+test('swapping number: new counts, module stays on', async (t) => {
   const raiz = await fixture(t, { pessoas: { ana: { dono: true, numero: '+5551999990000' } }, cliente: { modulos: { whatsapp: true } } }); const m = montar(raiz, { instalado: true });
   m.ligacao.ligar({ numero: '(11) 98888-7777', gravar: m.gravar }); await acabar(m.ligacao);
   assert.equal(JSON.parse(await ler(raiz, 'config/pessoas.json')).ana.numero, '+5511988887777');
 });
 
-test('número recusado antes de qualquer coisa: inválido 400, de outra pessoa 409 (nas duas formas do celular), sem dono 409; nenhum comando', async (t) => {
+test('number refused before anything: invalid 400, another\'s 409 (both mobile forms), no owner 409; no command', async (t) => {
   const raiz = await fixture(t); const m = montar(raiz);
   assert.throws(() => m.ligacao.ligar({ numero: 'abc' }), (e) => e.status === 400);
   assert.throws(() => m.ligacao.ligar({ numero: '(51) 98888-7777' }), (e) => e.status === 409 && /outra pessoa/.test(e.message));
@@ -99,7 +99,7 @@ test('número recusado antes de qualquer coisa: inválido 400, de outra pessoa 4
   assert.deepEqual(m.ligacao.andamento(), { estado: 'nada' });
 });
 
-test('versão que não existe no npm: falha com a frase fixa, sem a saída do npm, e nenhum arquivo muda', async (t) => {
+test('version nonexistent on npm: fails with fixed sentence, without npm output, no file changes', async (t) => {
   const raiz = await fixture(t); const antes = [await ler(raiz, 'config/pessoas.json'), await ler(raiz, 'config/cliente.json')];
   const m = montar(raiz, { saidas: { 'plugins install @V': { codigo: 1, stderr: 'npm error code E404\nnpm error 404 Not Found - GET https://registry.npmjs.org/@openclaw%2fwhatsapp - /home/x/segredo' } } });
   m.ligacao.ligar({ numero: '51999990000', gravar: m.gravar });
@@ -110,7 +110,7 @@ test('versão que não existe no npm: falha com a frase fixa, sem a saída do np
   assert.ok(!m.ordem.includes('regenerar') && !m.ordem.includes('reiniciar')); assert.deepEqual(m.gravados, []);
 });
 
-test('npm falhou por outro motivo, ou a versão do gateway não saiu: frases fixas próprias', async (t) => {
+test('npm failed otherwise, or gateway version not obtained: own fixed sentences', async (t) => {
   const raiz = await fixture(t);
   const a = montar(raiz, { saidas: { 'plugins install @V': { codigo: 1, stderr: 'ECONNRESET' } } });
   a.ligacao.ligar({ numero: '51999990000', gravar: a.gravar }); assert.deepEqual(await acabar(a.ligacao), { estado: 'falhou', erro: ERROS.instalar });
@@ -121,7 +121,7 @@ test('npm falhou por outro motivo, ou a versão do gateway não saiu: frases fix
   assert.ok(!c.comandos.some((x) => x[1] === 'install'));
 });
 
-test('config recusada: arquivos byte a byte como antes, config gerada de novo, o agente não reinicia', async (t) => {
+test('config refused: files byte for byte as before, config regenerated, agent not restarted', async (t) => {
   const raiz = await fixture(t); const antes = [await ler(raiz, 'config/pessoas.json'), await ler(raiz, 'config/cliente.json')];
   const m = montar(raiz, { instalado: true, regenerarFalha: 1 });
   m.ligacao.ligar({ numero: '51999990000', gravar: m.gravar });
@@ -132,7 +132,7 @@ test('config recusada: arquivos byte a byte como antes, config gerada de novo, o
   m.ligacao.ligar({ numero: '51999990000', gravar: m.gravar }); assert.deepEqual(await acabar(m.ligacao), { estado: 'pronto' });
 });
 
-test('o agente não reiniciou (subiu: false): desfaz, gera a config de antes e tenta reiniciar', async (t) => {
+test('agent did not restart (subiu: false): undoes, regenerates previous config and tries restart', async (t) => {
   const raiz = await fixture(t); const antes = [await ler(raiz, 'config/pessoas.json'), await ler(raiz, 'config/cliente.json')];
   const m = montar(raiz, { instalado: true, reinicio: [{ nome: 'gateway', subiu: false }] });
   m.ligacao.ligar({ numero: '51999990000', gravar: m.gravar });
@@ -141,7 +141,7 @@ test('o agente não reiniciou (subiu: false): desfaz, gera a config de antes e t
   assert.deepEqual(m.ordem.filter((x) => x === 'regenerar' || x === 'reiniciar'), ['regenerar', 'reiniciar', 'regenerar', 'reiniciar']);
 });
 
-test('o agente não volta a tempo: desfaz, e o que outra tela gravou nesse meio tempo fica', async (t) => {
+test('agent not back in time: undoes, and what other screen wrote meanwhile stays', async (t) => {
   const raiz = await fixture(t);
   const m = montar(raiz, { instalado: true, estados: ['fora-do-ar'], prazos: { gateway: 60, consulta: 1 } });
   m.canal.estado = async () => { m.ordem.push('estado'); if (!m.tocou) { m.tocou = true; const p = JSON.parse(await ler(raiz, 'config/pessoas.json')); p.bia.numero = '+5551977776666'; await writeFile(arquivoPessoas(raiz), JSON.stringify(p, null, 2) + '\n'); } return { estado: 'fora-do-ar' }; };
@@ -152,7 +152,7 @@ test('o agente não volta a tempo: desfaz, e o que outra tela gravou nesse meio 
   assert.deepEqual(JSON.parse(await ler(raiz, 'config/cliente.json')), CLIENTE);
 });
 
-test('cliente.json ilegível: não sobrescreve, falha e desfaz o número', async (t) => {
+test('unreadable cliente.json: does not overwrite, fails and undoes number', async (t) => {
   const raiz = await fixture(t, { cliente: '{ quebrado' }); const antes = await ler(raiz, 'config/pessoas.json');
   const m = montar(raiz, { instalado: true });
   m.ligacao.ligar({ numero: '51999990000', gravar: m.gravar });
@@ -160,7 +160,7 @@ test('cliente.json ilegível: não sobrescreve, falha e desfaz o número', async
   assert.equal(r.estado, 'falhou'); assert.equal(await ler(raiz, 'config/cliente.json'), '{ quebrado'); assert.equal(await ler(raiz, 'config/pessoas.json'), antes);
 });
 
-test('andamento: depois de pronto ou falhar, o resultado fica por um tempo e depois some', async (t) => {
+test('progress: after ready or failed, result stays a while then vanishes', async (t) => {
   const raiz = await fixture(t); let relogio = 0;
   const m = montar(raiz, { instalado: true });
   const l = criarLigacaoWhatsapp({ raiz, canal: m.canal, regenerar: async () => {}, reiniciar: async () => [], comando: async () => ({ codigo: 0, stdout: '', stderr: '' }), agora: () => relogio, prazos: { guardar: 1000, gateway: 10, consulta: 1 }, pausa: async () => {} });
@@ -171,7 +171,7 @@ test('andamento: depois de pronto ou falhar, o resultado fica por um tempo e dep
   relogio = 1001; assert.deepEqual(l.andamento(), { estado: 'nada' });
 });
 
-test('desligar: logout, módulo desligado, regenera e reinicia; o número fica guardado; comita só o cliente.json', async (t) => {
+test('disconnect: logout, module off, regenerates and restarts; number kept; commits cliente.json only', async (t) => {
   const raiz = await fixture(t, { pessoas: { ana: { dono: true, numero: '+5551999990000' } }, cliente: { modulos: { whatsapp: true, pessoas: true } } });
   const m = montar(raiz);
   const r = await m.ligacao.desligar({ pessoa: 'ana', gravar: m.gravar });
@@ -185,7 +185,7 @@ test('desligar: logout, módulo desligado, regenera e reinicia; o número fica g
   assert.equal(de_novo.estado, 'desligado'); assert.deepEqual(m2.ordem, []);
 });
 
-test('desligar com o agente fora do ar, com erro ou ainda conectado: devolve o estado e NÃO desliga', async (t) => {
+test('disconnect with agent offline, erroring or still connected: returns state and does NOT turn off', async (t) => {
   for (const estado of ['fora-do-ar', 'erro', 'conectado', 'reconectando']) {
     const raiz = await fixture(t, { pessoas: { ana: { dono: true, numero: '+5551999990000' } }, cliente: { modulos: { whatsapp: true } } }); const antes = await ler(raiz, 'config/cliente.json');
     const m = montar(raiz, { desconectar: async () => ({ estado, titulo: 't', texto: 'x' }) });
@@ -194,7 +194,7 @@ test('desligar com o agente fora do ar, com erro ou ainda conectado: devolve o e
   }
 });
 
-test('desligar com o canal sem plugin ("indisponivel"): não há o que deslogar, desliga; config recusada devolve o módulo ligado', async (t) => {
+test('disconnect with pluginless channel ("indisponivel"): nothing to log out, turns off; refused config returns module on', async (t) => {
   const raiz = await fixture(t, { pessoas: { ana: { dono: true, numero: '+5551999990000' } }, cliente: { modulos: { whatsapp: true } } }); const antes = await ler(raiz, 'config/cliente.json');
   const m = montar(raiz, { desconectar: async () => ({ estado: 'indisponivel' }), regenerarFalha: 1 });
   await assert.rejects(m.ligacao.desligar({ pessoa: 'ana', gravar: m.gravar }), (e) => e.status === 500);
@@ -210,7 +210,7 @@ async function comAgentes(t, agentes, pessoas = { ana: { dono: true, telegram: {
   return raiz;
 }
 
-test('agente: ligar grava o número do dono e a chave na ficha (não o módulo da Revy), espera a conta dele e comita pessoas e agentes', async (t) => {
+test('agent: connect writes owner number and key on record (not Revy module), waits its account, commits people and agents', async (t) => {
   const raiz = await comAgentes(t, { [AG]: fichaZap() });
   const contas = [];
   const m = montar(raiz, { estados: ['indisponivel', 'desconectado'] });
@@ -227,7 +227,7 @@ test('agente: ligar grava o número do dono e a chave na ficha (não o módulo d
   assert.deepEqual(contas, [`agente-${AG}`, `agente-${AG}`]);
 });
 
-test('agente: config recusada desfaz a ficha e o número byte a byte', async (t) => {
+test('agent: refused config undoes record and number byte for byte', async (t) => {
   const raiz = await comAgentes(t, { [AG]: fichaZap() });
   const antes = { a: await ler(raiz, 'config/agentes.json'), p: await ler(raiz, 'config/pessoas.json') };
   const m = montar(raiz, { regenerarFalha: 1 });
@@ -237,7 +237,7 @@ test('agente: config recusada desfaz a ficha e o número byte a byte', async (t)
   assert.equal(await ler(raiz, 'config/agentes.json'), antes.a); assert.equal(await ler(raiz, 'config/pessoas.json'), antes.p);
 });
 
-test('agente: um por vez no servidor; outro agente durante a ligação leva 409 sem ler o número', async (t) => {
+test('agent: one at a time on server; other agent during connection gets 409 without reading number', async (t) => {
   const raiz = await comAgentes(t, { [AG]: fichaZap(), 'zq-outro': fichaZap({ nome: 'Zq Outro' }) });
   let soltar; const m = montar(raiz, { saidas: { '--version': () => new Promise((r) => { soltar = () => r({ codigo: 0, stdout: 'OpenClaw 2026.9.6' }); }) } });
   m.ligacao.ligar({ numero: '(51) 99999-0000', gravar: m.gravar, agente: AG });
@@ -247,7 +247,7 @@ test('agente: um por vez no servidor; outro agente durante a ligação leva 409 
   soltar(); for (let n = 0; n < 500 && m.ligacao.andamento(AG).estado === 'ligando'; n++) await new Promise((r) => setTimeout(r, 2));
 });
 
-test('agente: esteira, prospecção ou id que não existe dão 404 antes de qualquer comando', async (t) => {
+test('agent: pipeline, prospecting or nonexistent id gives 404 before any command', async (t) => {
   const raiz = await comAgentes(t, { dev: fichaZap({ esteira: {} }), pro: fichaZap({ prospeccao: {} }) });
   const m = montar(raiz);
   for (const agente of ['dev', 'pro', 'sumido', '../x']) {
@@ -257,7 +257,7 @@ test('agente: esteira, prospecção ou id que não existe dão 404 antes de qual
   assert.deepEqual(m.ordem, []);
 });
 
-test('agente: desligar desloga a conta dele, tira a chave da ficha e comita só agentes.json; a Revy não muda', async (t) => {
+test('agent: disconnect logs out its account, removes key from record and commits only agentes.json; Revy unchanged', async (t) => {
   const raiz = await fixture(t, { pessoas: { ana: { dono: true, numero: '+5551999990000' } }, cliente: { modulos: { whatsapp: true } } });
   await writeFile(join(raiz, 'config', 'agentes.json'), JSON.stringify({ agentes: { [AG]: fichaZap({ whatsapp: true }) } }));
   const pedidos = [];

@@ -86,7 +86,7 @@ const foto = async (p, nome) => { if (process.env.FOTOS) await p.screenshot({ pa
 const titulo = (p) => p.locator('#passo h2').first().innerText();
 const placar = (p) => p.locator('.cx-conta').innerText();
 
-test('sem hash abre no primeiro obrigatório que falta; placar e opcionais contam', { skip: !CHROME, timeout: 60000 }, async t => {
+test('without hash opens on first missing required; score and optionals count', { skip: !CHROME, timeout: 60000 }, async t => {
   const p = await subir(t);
   await p.locator('#passo h2').waitFor();
   assert.match(await titulo(p), /^OpenCode/);
@@ -95,7 +95,7 @@ test('sem hash abre no primeiro obrigatório que falta; placar e opcionais conta
   assert.deepEqual(p.erros, []);
 });
 
-test('Claude: a conta com o uso, e uma segunda conta pelo login e pelo código', { skip: !CHROME, timeout: 60000 }, async t => {
+test('Claude: account with use, and second account by login and code', { skip: !CHROME, timeout: 60000 }, async t => {
   const p = await subir(t, { hash: '#claude' });
   await p.locator('.cx-conta-li').first().waitFor();
   assert.match(await p.locator('.cx-conta-li').first().innerText(), /pessoal[\s\S]*37% usado nas 5 horas/);
@@ -115,7 +115,7 @@ test('Claude: a conta com o uso, e uma segunda conta pelo login e pelo código',
   assert.deepEqual(p.erros, []);
 });
 
-test('Claude no PC: o login termina sozinho, sem código; a tela segue e diz que conectou', { skip: !CHROME, timeout: 60000 }, async t => {
+test('Claude on PC: login finishes itself, without code; screen follows and says connected', { skip: !CHROME, timeout: 60000 }, async t => {
   const e = estadoInicial(); e.cfg.claude.contas = [{ nome: 'pessoal', estado: 'expirou', uso: null }]; e.cfg.claude.logado = false;
   const p = await subir(t, { hash: '#claude', estado: e });
   await p.getByRole('button', { name: 'Entrar', exact: true }).click();
@@ -136,7 +136,7 @@ test('Claude no PC: o login termina sozinho, sem código; a tela segue e diz que
   assert.deepEqual(p.erros, []);
 });
 
-test('Claude na VPS: com a espera vencendo, o código colado continua funcionando', { skip: !CHROME, timeout: 60000 }, async t => {
+test('Claude on VPS: with wait expiring, pasted code still works', { skip: !CHROME, timeout: 60000 }, async t => {
   const e = estadoInicial(); e.cfg.claude.contas = [{ nome: 'pessoal', estado: 'expirou', uso: null }]; e.cfg.claude.logado = false;
   const p = await subir(t, { hash: '#claude', estado: e });
   await p.getByRole('button', { name: 'Entrar', exact: true }).click();
@@ -154,7 +154,7 @@ test('Claude na VPS: com a espera vencendo, o código colado continua funcionand
   assert.deepEqual(p.erros, []);
 });
 
-test('DeepSeek: escolhe onde tem, o link certo, chave recusada e depois ligada', { skip: !CHROME, timeout: 60000 }, async t => {
+test('DeepSeek: chooses where, right link, refused key and then connected', { skip: !CHROME, timeout: 60000 }, async t => {
   const p = await subir(t, { hash: '#deepseek' });
   await p.locator('#chave-ds').waitFor();
   assert.equal(await p.locator('#passo a.cx-abrir').getAttribute('href'), 'https://opencode.ai/auth');
@@ -175,7 +175,7 @@ test('DeepSeek: escolhe onde tem, o link certo, chave recusada e depois ligada',
   assert.deepEqual(p.erros, []);
 });
 
-test('Composio: liga com o endereço fixo e sugere quatro apps, com o caminho para Conexões', { skip: !CHROME, timeout: 60000 }, async t => {
+test('Composio: connects with fixed address and suggests four apps, with path to Connections', { skip: !CHROME, timeout: 60000 }, async t => {
   const p = await subir(t, { hash: '#composio' });
   await p.locator('#chave-composio').waitFor();
   assert.equal(await p.locator('#passo a.cx-abrir').getAttribute('href'), 'https://dashboard.composio.dev');
@@ -192,7 +192,7 @@ test('Composio: liga com o endereço fixo e sugere quatro apps, com o caminho pa
   assert.deepEqual(p.erros, []);
 });
 
-test('GitHub: o código de aparelho, o link para o GitHub e a espera até autorizar', { skip: !CHROME, timeout: 60000 }, async t => {
+test('GitHub: device code, GitHub link and wait until authorized', { skip: !CHROME, timeout: 60000 }, async t => {
   const p = await subir(t, { hash: '#github' });
   await p.getByRole('button', { name: 'Entrar no GitHub' }).click();
   await p.locator('.cx-codigo strong').waitFor();
@@ -210,7 +210,7 @@ test('GitHub: o código de aparelho, o link para o GitHub e a espera até autori
   assert.deepEqual(p.erros, []);
 });
 
-test('GitHub: um passo, dois acessos; pronto só com o Desenvolvedor e os agentes, e o Resumo diz qual falta', { skip: !CHROME, timeout: 60000 }, async t => {
+test('GitHub: one step, two accesses; ready only with Developer and agents, and Summary says which missing', { skip: !CHROME, timeout: 60000 }, async t => {
   const e = estadoInicial(); e.cfg.composio.ligada = true; e.cfg.github = { gh: true, logado: true, conta: 'bruno-dev', agentes: { ligado: false, conta: null } };
   const p = await subir(t, { hash: '#github', estado: e });
   await p.locator('#gh-agentes').waitFor();
@@ -248,7 +248,7 @@ test('GitHub: um passo, dois acessos; pronto só com o Desenvolvedor e os agente
   assert.deepEqual(p.erros, []);
 });
 
-test('GitHub: só os agentes conectados (pela Composio), falta o Desenvolvedor', { skip: !CHROME, timeout: 60000 }, async t => {
+test('GitHub: only agents connected (by Composio), Developer missing', { skip: !CHROME, timeout: 60000 }, async t => {
   const e = estadoInicial(); e.cfg.composio.ligada = true; e.cfg.github.agentes = { ligado: true, conta: '@bruno-dev' };
   const p = await subir(t, { hash: '#github', estado: e });
   await p.locator('#gh-agentes').getByText('Conectado · @bruno-dev').waitFor();
@@ -260,7 +260,7 @@ test('GitHub: só os agentes conectados (pela Composio), falta o Desenvolvedor',
   assert.deepEqual(p.erros, []);
 });
 
-test('GitHub sem o gh aqui: o Desenvolvedor é pelo terminal e não conta; os agentes bastam', { skip: !CHROME, timeout: 60000 }, async t => {
+test('GitHub without gh here: Developer by terminal and does not count; agents suffice', { skip: !CHROME, timeout: 60000 }, async t => {
   const e = estadoInicial(); e.cfg.github = { gh: false, logado: false, conta: null, agentes: { ligado: false, conta: null } };
   const p = await subir(t, { hash: '#github', estado: e });
   await p.locator('#gh-dev').getByText(/pelo terminal/).waitFor();
@@ -273,7 +273,7 @@ test('GitHub sem o gh aqui: o Desenvolvedor é pelo terminal e não conta; os ag
   assert.equal(await p.getByRole('button', { name: 'Continuar' }).isDisabled(), false);
 });
 
-test('GitHub dentro do app de desktop: sem o gh, o botão abre o Preparar o Desenvolvedor; com ele, o navegador dos testes', { skip: !CHROME, timeout: 60000 }, async t => {
+test('GitHub in desktop app: without gh, button opens Prepare Developer; with it, test browser', { skip: !CHROME, timeout: 60000 }, async t => {
   const e = estadoInicial(); e.cfg.github = { gh: false, logado: false, conta: null, agentes: { ligado: false, conta: null } }; e.cfg.desktop = true;
   const p = await subir(t, { hash: '#github', estado: e, app: true });
   await p.getByText(/Falta o GitHub CLI neste computador. O app baixa/).waitFor();
@@ -291,7 +291,7 @@ test('GitHub dentro do app de desktop: sem o gh, o botão abre o Preparar o Dese
   assert.deepEqual([...p.erros, ...p2.erros, ...p3.erros], []);
 });
 
-test('Telegram: o mesmo painel do Configurar dos agentes, já no BotFather (nome e @ com o dono), o token, o pareamento e o bot pareado', { skip: !CHROME, timeout: 60000 }, async t => {
+test('Telegram: same panel as agents Configure, already on BotFather (name and @ with owner), token, pairing and paired bot', { skip: !CHROME, timeout: 60000 }, async t => {
   const p = await subir(t, { hash: '#telegram' });
   const tg = p.locator('#passo #telegram.canal');
   await tg.locator('.cn-copias').waitFor();
@@ -312,7 +312,7 @@ test('Telegram: o mesmo painel do Configurar dos agentes, já no BotFather (nome
   assert.deepEqual(p.erros, []);
 });
 
-test('Telegram desligado nesta instalação (409): o passo diz isso, sem painel', { skip: !CHROME, timeout: 60000 }, async t => {
+test('Telegram off on this install (409): step says so, without panel', { skip: !CHROME, timeout: 60000 }, async t => {
   const e = estadoInicial(); e.tg409 = true;
   const p = await subir(t, { hash: '#telegram', estado: e });
   await p.getByText('O Telegram não está ligado neste painel.').waitFor();
@@ -320,7 +320,7 @@ test('Telegram desligado nesta instalação (409): o passo diz isso, sem painel'
   assert.deepEqual(p.erros.filter((x) => !/409/.test(x)), []);
 });
 
-test('Telegram: colar o token inteiro conecta sozinho', { skip: !CHROME, timeout: 60000 }, async t => {
+test('Telegram: pasting whole token connects by itself', { skip: !CHROME, timeout: 60000 }, async t => {
   const p = await subir(t, { hash: '#telegram' });
   const campo = p.locator('#passo #tg-token');
   await campo.waitFor();
@@ -330,7 +330,7 @@ test('Telegram: colar o token inteiro conecta sozinho', { skip: !CHROME, timeout
   assert.deepEqual(p.estado.pedidos.at(-1), ['telegram', { id: 'revy', token: '123456789:AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw' }]);
 });
 
-test('WhatsApp: o mesmo cartão da tela Conexões dentro do passo', { skip: !CHROME, timeout: 60000 }, async t => {
+test('WhatsApp: same card as Connections screen inside step', { skip: !CHROME, timeout: 60000 }, async t => {
   const p = await subir(t, { hash: '#whatsapp' });
   await p.locator('#passo .wpp').waitFor();
   assert.equal(await p.locator('#passo .wpp-secao > h2').isVisible(), false, 'sem o título repetido');
@@ -339,7 +339,7 @@ test('WhatsApp: o mesmo cartão da tela Conexões dentro do passo', { skip: !CHR
   await foto(p, 'whatsapp');
 });
 
-test('Resumo: Concluir leva à lista com Mudar e Configurar; #resumo abre direto', { skip: !CHROME, timeout: 60000 }, async t => {
+test('Summary: Finish leads to list with Change and Configure; #resumo opens direct', { skip: !CHROME, timeout: 60000 }, async t => {
   const p = await subir(t, { hash: '#fim' });
   await p.getByRole('button', { name: 'Concluir' }).click();
   await p.locator('#linhas li').first().waitFor();
@@ -356,21 +356,21 @@ test('Resumo: Concluir leva à lista com Mudar e Configurar; #resumo abre direto
   assert.match(await titulo(p), /^OpenCode/);
 });
 
-test('?passo= abre direto no passo (o link do sino e do chat)', { skip: !CHROME, timeout: 60000 }, async t => {
+test('?passo= opens direct on step (bell and chat link)', { skip: !CHROME, timeout: 60000 }, async t => {
   const p = await subir(t, { hash: '?passo=github' });
   await p.getByRole('button', { name: 'Entrar no GitHub' }).waitFor();
   assert.match(await titulo(p), /^GitHub/);
   assert.equal(new URL(p.page?.url?.() ?? await p.evaluate(() => location.href)).search, '');
 });
 
-test('tudo pronto: abre no Resumo', { skip: !CHROME, timeout: 60000 }, async t => {
+test('all ready: opens on Summary', { skip: !CHROME, timeout: 60000 }, async t => {
   const e = estadoInicial(); e.cfg.deepseek.via = 'opencode-go'; e.cfg.composio.ligada = true; e.cfg.github = { gh: true, logado: true, conta: 'bruno-dev', agentes: { ligado: true, conta: '@bruno-dev' } };
   const p = await subir(t, { estado: e });
   await p.locator('#linhas li').first().waitFor();
   assert.equal(await placar(p), '4 de 4 prontos');
 });
 
-test('menu da pessoa: Configurações no grupo Avançado, marcado nesta página', { skip: !CHROME, timeout: 60000 }, async t => {
+test('person menu: Settings in Advanced group, marked on this page', { skip: !CHROME, timeout: 60000 }, async t => {
   const p = await subir(t);
   await p.locator('#eu-botao').click();
   const item = p.locator('#eu-menu a[data-s="configuracoes"]');
@@ -380,7 +380,7 @@ test('menu da pessoa: Configurações no grupo Avançado, marcado nesta página'
   await foto(p, 'menu');
 });
 
-test('celular 390: os passos viram pílulas, tudo cabe na largura, claro e escuro', { skip: !CHROME, timeout: 60000 }, async t => {
+test('phone 390: steps become pills, all fits width, light and dark', { skip: !CHROME, timeout: 60000 }, async t => {
   for (const tema of ['light', 'dark']) {
     const p = await subir(t, { largura: 390, altura: 844, tema, hash: '#telegram' });
     await p.locator('#passo .cn-copias').waitFor();
@@ -390,7 +390,7 @@ test('celular 390: os passos viram pílulas, tudo cabe na largura, claro e escur
 });
 
 // With FOTOS only: each screen at 1440 and 390, light and dark, for review.
-test('prints de cada passo', { skip: !CHROME || !process.env.FOTOS, timeout: 240000 }, async t => {
+test('screenshots of each step', { skip: !CHROME || !process.env.FOTOS, timeout: 240000 }, async t => {
   for (const [largura, altura] of [[1440, 900], [390, 844]]) for (const tema of ['light', 'dark']) {
     const sufixo = `${largura}-${tema === 'light' ? 'claro' : 'escuro'}`;
     const e = estadoInicial(); e.cfg.claude.contas.push({ nome: 'trabalho', estado: 'logado', uso: 0.08 });

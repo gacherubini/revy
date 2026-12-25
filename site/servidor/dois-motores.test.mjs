@@ -47,7 +47,7 @@ async function subir(t, { gateway = async () => 'do gateway', claude = async () 
 // Holds only first turn passing through.
 function porta(t) { let abrir, chegou, n = 0; const espera = new Promise((r) => { abrir = r; }), dentro = new Promise((r) => { chegou = r; }); t.after(() => abrir()); return { abrir, dentro, passar: async () => { if (n++) return; chegou(); await espera; } }; }
 
-test('um motor respondendo: a mensagem para o outro na mesma conversa espera (503), outra conversa não, e a trava solta no fim', async (t) => {
+test('one engine answering: message to other on same conversation waits (503), other conversation no, lock releases at end', async (t) => {
   for (const [um, outro] of [[GATEWAY, CLAUDE], [CLAUDE, GATEWAY]]) {
     const p = porta(t);
     const a = await subir(t, um === GATEWAY ? { gateway: async () => { await p.passar(); return 'ok'; } } : { claude: async () => { await p.passar(); return {}; } });
@@ -61,7 +61,7 @@ test('um motor respondendo: a mensagem para o outro na mesma conversa espera (50
   }
 });
 
-test('turno que falha, pedido recusado e turno parado também soltam a conversa para o outro motor', async (t) => {
+test('failing turn, refused request and stopped turn also release conversation for other engine', async (t) => {
   let falhar = true;
   const p = porta(t);
   const a = await subir(t, { gateway: async () => { if (falhar) throw new Error('caiu'); return 'ok'; }, claude: async (o) => { if (o.texto.includes('demora')) { p.passar(); await new Promise((r) => o.sinal.addEventListener('abort', r, { once: true })); throw Object.assign(new Error('parado'), { cancelado: true }); } return {}; } });
@@ -79,7 +79,7 @@ test('turno que falha, pedido recusado e turno parado também soltam a conversa 
   assert.equal((await a.post(GATEWAY, { texto: 'cinco', conversa: CONVERSA })).status, 200);
 });
 
-test('apagar um agente respondendo, em qualquer motor, dá 409 com frase simples; outro agente e o turno que acabou não seguram', async (t) => {
+test('deleting answering agent, on any engine, gives 409 with simple sentence; other agent and finished turn do not hold', async (t) => {
   const criar = (nome) => ({ dados: { nome, personagem: 'revy', faz: '', instrucoes: '', contas: [] } });
   for (const [rota, motor] of [[GATEWAY, 'gateway'], [CLAUDE, 'claude']]) {
     const p = porta(t);
@@ -95,7 +95,7 @@ test('apagar um agente respondendo, em qualquer motor, dá 409 com frase simples
   }
 });
 
-test('apagar um agente com card aberto dá 409 com o número do card; com os cards fechados, apaga', async (t) => {
+test('deleting agent with open card gives 409 with card number; cards closed, deletes', async (t) => {
   let estado = 'pr-pronta';
   const banco = { consultar: async (sql, valores) => ({ rows: /from esteira_cards where agente = \$1/.test(sql) && valores[0] === 'zq-um' ? [{ numero: 20, agente: 'zq-um', estado: 'cancelado' }, { numero: 21, agente: 'zq-um', estado }] : [] }) };
   const a = await subir(t, { regenerarConfig: async () => {}, banco, esteira: {}, modulos: { desenvolvedor: true } });
@@ -105,7 +105,7 @@ test('apagar um agente com card aberto dá 409 com o número do card; com os car
   assert.equal((await a.post('/api/agentes/apagar', { id: 'zq-um' })).status, 200);
 });
 
-test('a resposta do DeepSeek pelo Claude Code entra nos gastos do painel', async (t) => {
+test('DeepSeek answer via Claude Code enters dashboard spends', async (t) => {
   const linhas = [];
   const a = await subir(t, { claude: async () => ({ gasto: { entrada: 1000, cacheLido: 0, cacheEscrito: 0, saida: 1000 } }), gastos: { registrar: async (g) => { linhas.push(g); }, resumo: async () => ({ mes: 0, claudeMes: 0, conversa: 0 }) } });
   assert.equal((await a.post(CLAUDE, { texto: 'um', conversa: CONVERSA, modelo: 'claude-code-deepseek' })).status, 200);
@@ -113,7 +113,7 @@ test('a resposta do DeepSeek pelo Claude Code entra nos gastos do painel', async
   assert.deepEqual(linhas.map((l) => ({ ...l, custo: Number(l.custo.toFixed(8)) })), [{ pessoa: 'ana', conversa: CONVERSA, modelo: 'opencode-go/deepseek-v4.1-flash', custo: 0.00075 }]);
 });
 
-test('turno do gateway que falhou depois de gastar entra nos gastos; o que não gastou não', async (t) => {
+test('gateway turn failing after spending enters spends; one not spending no', async (t) => {
   const linhas = [];
   const falhas = [Object.assign(new Error('caiu'), { status: 502, custo: 0.02 }), Object.assign(new Error('caiu'), { status: 502, custo: null })];
   const a = await subir(t, { agente: { estado: () => ({ disponivel: true, dono: 'ana', motivo: null, aviso: null }), andamento: () => [], falhas: () => [], enviar: async () => { throw falhas.shift(); } },

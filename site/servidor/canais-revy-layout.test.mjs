@@ -124,7 +124,7 @@ const painel = (canal) => async (p) => {
 const tgP = painel('telegram'), zapP = painel('whatsapp');
 const semRolagem = async (p, rotulo) => assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${rotulo}: rolagem horizontal`);
 
-test('os dois canais ficam na cena, cada um com o seu estado, e abrem numa janela, sem jargão', { skip: !CHROME, timeout: 60000 }, async (t) => {
+test('two channels stay on scene, each with own state, and open in a window, without jargon', { skip: !CHROME, timeout: 60000 }, async (t) => {
   const c = canais({ tg: { configurado: true, bot: BOT, conectado: true } });
   const { p } = await subir(t, { rotas: c.rotas });
   await p.waitForFunction(() => document.querySelector('#abre-telegram small')?.textContent === 'Conectado' && document.querySelector('#abre-whatsapp small').textContent === 'Conectar');
@@ -137,7 +137,7 @@ test('os dois canais ficam na cena, cada um com o seu estado, e abrem numa janel
   }
 });
 
-test('Telegram: caminho feliz inteiro (conectar, ligar a conta do dono por QR, conectado) sem token em URL nem na página', { skip: !CHROME, timeout: 90000 }, async (t) => {
+test('Telegram: whole happy path (connect, link owner account by QR, connected) without token in URL or page', { skip: !CHROME, timeout: 90000 }, async (t) => {
   const c = canais({ esperasTg: [{ estado: 'esperando' }, { estado: 'pronto' }] });
   const { p } = await subir(t, { rotas: c.rotas });
   const tg = await tgP(p);
@@ -169,7 +169,7 @@ test('Telegram: caminho feliz inteiro (conectar, ligar a conta do dono por QR, c
   await foto(p, 'tg-4-conectado');
 });
 
-test('Telegram: estados (conectado, token recusado, sem conferir, falta a pessoa, grupo) e erros do servidor', { skip: !CHROME, timeout: 150000 }, async (t) => {
+test('Telegram: states (connected, refused token, unchecked, missing person, group) and server errors', { skip: !CHROME, timeout: 150000 }, async (t) => {
   const casos = [
     ['tg-conectado-grupo', { configurado: true, bot: BOT, conectado: true, grupo: true }, 'Conectado'],
     ['tg-recusado', { configurado: true, bot: BOT, conectado: false }, 'Token recusado'],
@@ -205,7 +205,7 @@ test('Telegram: estados (conectado, token recusado, sem conferir, falta a pessoa
   }
 });
 
-test('Telegram: código que expirou oferece "Gerar outro código"; Agora não volta', { skip: !CHROME, timeout: 60000 }, async (t) => {
+test('Telegram: expired code offers "Gerar outro código"; Agora não returns', { skip: !CHROME, timeout: 60000 }, async (t) => {
   const c = canais({ tg: { configurado: true, bot: BOT, conectado: true, falta: 'pessoa' }, esperasTg: [{ estado: 'expirou' }] });
   const { p } = await subir(t, { rotas: c.rotas });
   await (await tgP(p)).getByRole('button', { name: 'Ligar minha conta' }).click();
@@ -218,7 +218,7 @@ test('Telegram: código que expirou oferece "Gerar outro código"; Agora não vo
   await (await tgP(p)).getByRole('button', { name: 'Ligar minha conta' }).waitFor();
 });
 
-test('Telegram: Trocar bot e Desconectar com confirmação (diz o que para; com grupo, lembra do grupo)', { skip: !CHROME, timeout: 90000 }, async (t) => {
+test('Telegram: Swap bot and Disconnect with confirmation (says what stops; with group, reminds of group)', { skip: !CHROME, timeout: 90000 }, async (t) => {
   const c = canais({ tg: { configurado: true, bot: BOT, conectado: true, grupo: true } });
   const { p } = await subir(t, { rotas: c.rotas });
   await (await tgP(p)).getByRole('button', { name: 'Trocar bot' }).click();
@@ -239,7 +239,7 @@ test('Telegram: Trocar bot e Desconectar com confirmação (diz o que para; com 
   assert.deepEqual(c.pedidos.find((x) => x.rota === 'tg-desconectar').corpo, { id: 'revy' });
 });
 
-test('WhatsApp: caminho feliz (número, aviso do chip, andamento, QR que troca, conectado)', { skip: !CHROME, timeout: 120000 }, async (t) => {
+test('WhatsApp: happy path (number, chip notice, progress, swapping QR, connected)', { skip: !CHROME, timeout: 120000 }, async (t) => {
   const c = canais({
     andamentos: [{ estado: 'ligando', etapa: 'gravando', texto: 'Guardando o número.' }, { estado: 'ligando', etapa: 'reiniciando', texto: 'Reiniciando a Revy.' }, { estado: 'pronto' }],
     qrs: [1, 2], esperasZap: [{ estado: 'qr', versao: 2, titulo: 'Leia o código', texto: '' }, { estado: 'conectado', titulo: 'WhatsApp conectado', texto: 'A Revy responde por lá.' }],
@@ -273,14 +273,14 @@ test('WhatsApp: caminho feliz (número, aviso do chip, andamento, QR que troca, 
   await foto(p, 'zap-5-conectado');
 });
 
-test('WhatsApp: o QR troca sozinho de código (versão nova na tela)', { skip: !CHROME, timeout: 60000 }, async (t) => {
+test('WhatsApp: QR swaps code itself (new version on screen)', { skip: !CHROME, timeout: 60000 }, async (t) => {
   const c = canais({ wa: { ...ZAP.desconectado, numero: '+5551999990000' }, qrs: [1, 2], esperasZap: [{ estado: 'qr', versao: 2, titulo: 'Leia o código', texto: '' }] });
   const { p } = await subir(t, { rotas: c.rotas });
   await (await zapP(p)).getByRole('button', { name: 'Conectar', exact: true }).click();
   await p.waitForFunction(() => document.querySelector('#whatsapp img[data-qr]')?.src.endsWith('v=2'), null, { timeout: 15000 });
 });
 
-test('WhatsApp: ao voltar com o andamento rodando a tela retoma; a falha mostra o erro e deixa tentar de novo', { skip: !CHROME, timeout: 90000 }, async (t) => {
+test('WhatsApp: returning with progress running screen resumes; failure shows error and lets retry', { skip: !CHROME, timeout: 90000 }, async (t) => {
   const c = canais({ andamentos: [{ estado: 'ligando', etapa: 'instalando', texto: 'Instalando o WhatsApp.' }, { estado: 'falhou', erro: 'A instalação não terminou.' }], wa: { numero: '+5551999990000' }, retomar: true });
   const { p } = await subir(t, { rotas: c.rotas });
   const z = await zapP(p);
@@ -292,7 +292,7 @@ test('WhatsApp: ao voltar com o andamento rodando a tela retoma; a falha mostra 
   await foto(p, 'zap-falhou');
 });
 
-test('WhatsApp: número recusado (400) e muitas tentativas (429) mostram a frase do servidor e guardam o digitado', { skip: !CHROME, timeout: 60000 }, async (t) => {
+test('WhatsApp: refused number (400) and many attempts (429) show server sentence and keep typed', { skip: !CHROME, timeout: 60000 }, async (t) => {
   for (const [status, erro] of [[400, 'Esse número não parece de WhatsApp. Confira o DDD.'], [429, 'Muitos pedidos. Espere um minuto.']]) {
     const c = canais({ ligar: { status, json: { erro } } });
     const { p } = await subir(t, { rotas: c.rotas });
@@ -306,7 +306,7 @@ test('WhatsApp: número recusado (400) e muitas tentativas (429) mostram a frase
   }
 });
 
-test('WhatsApp: estados (conectado, reconectando, desconectado, fora do ar, expirou) e Desconectar com confirmação', { skip: !CHROME, timeout: 150000 }, async (t) => {
+test('WhatsApp: states (connected, reconnecting, disconnected, offline, expired) and Disconnect with confirmation', { skip: !CHROME, timeout: 150000 }, async (t) => {
   for (const est of ['conectado', 'reconectando', 'desconectado', 'fora-do-ar', 'expirou']) {
     const c = canais({ wa: { ...ZAP[est], numero: '+5551999990000' } });
     const { p } = await subir(t, { rotas: c.rotas });
@@ -332,7 +332,7 @@ test('WhatsApp: estados (conectado, reconectando, desconectado, fora do ar, expi
   assert.equal(await (await zapP(p)).getByLabel(/Seu número/).inputValue(), '(51) 99999-0000'); // number was stored
 });
 
-test('WhatsApp: se a saída falha, a tela diz que continua ligado e não mostra Desligado', { skip: !CHROME, timeout: 60000 }, async (t) => {
+test('WhatsApp: if logout fails, screen says still linked and does not show Off', { skip: !CHROME, timeout: 60000 }, async (t) => {
   const c = canais({ wa: { ...ZAP.conectado, numero: '+5551999990000' }, sairFalha: true });
   const { p } = await subir(t, { rotas: c.rotas });
   await (await zapP(p)).getByRole('button', { name: 'Desconectar' }).click();
@@ -344,7 +344,7 @@ test('WhatsApp: se a saída falha, a tela diz que continua ligado e não mostra 
   assert.equal(await (await zapP(p)).locator('.canal-selo', { hasText: 'Desligado' }).count(), 0);
 });
 
-test('#whatsapp e #telegram abrem a janela do canal', { skip: !CHROME, timeout: 60000 }, async (t) => {
+test('#whatsapp and #telegram open channel window', { skip: !CHROME, timeout: 60000 }, async (t) => {
   for (const alvo of ['whatsapp', 'telegram']) {
     const { p } = await subir(t, { caminho: `/agente?id=revy#${alvo}`, rotas: canais().rotas, altura: 700 });
     await p.locator(`#dlg-canal[open] #${alvo} h4`).waitFor();
@@ -352,7 +352,7 @@ test('#whatsapp e #telegram abrem a janela do canal', { skip: !CHROME, timeout: 
   }
 });
 
-test('409 do Telegram esconde o botão e o do WhatsApp ocupa a largura; sem os dois, não sobra botão', { skip: !CHROME, timeout: 60000 }, async (t) => {
+test('Telegram 409 hides button and WhatsApp one takes width; without both, no button left', { skip: !CHROME, timeout: 60000 }, async (t) => {
   const { p } = await subir(t, { rotas: canais({ tg409: true }).rotas, largura: 390 });
   await p.locator('#abre-telegram').waitFor({ state: 'hidden' });
   const caixa = await p.locator('#abre-whatsapp').boundingBox(), todos = await p.locator('#canais').boundingBox();
@@ -361,7 +361,7 @@ test('409 do Telegram esconde o botão e o do WhatsApp ocupa a largura; sem os d
   for (const canal of ['telegram', 'whatsapp']) await d.p.locator(`#abre-${canal}`).waitFor({ state: 'hidden' });
 });
 
-test('o formulário de Configurar não perde o que foi digitado enquanto os canais mudam', { skip: !CHROME, timeout: 60000 }, async (t) => {
+test('Configure form does not lose typed while channels change', { skip: !CHROME, timeout: 60000 }, async (t) => {
   const c = canais();
   const { p } = await subir(t, { rotas: c.rotas });
   await p.locator('[data-af=nome]').fill('Revy Teste');
@@ -371,7 +371,7 @@ test('o formulário de Configurar não perde o que foi digitado enquanto os cana
   assert.equal(await p.locator('#salvar').isDisabled(), false);
 });
 
-test('layout: sem rolagem lateral, QR em fundo branco e botões iguais, a 390, 820 e 1440, claro e escuro', { skip: !CHROME, timeout: 300000 }, async (t) => {
+test('layout: no side scroll, QR on white and equal buttons, at 390, 820 and 1440, light and dark', { skip: !CHROME, timeout: 300000 }, async (t) => {
   for (const escuro of [false, true]) {
     const tema = escuro ? 'escuro' : 'claro';
     for (const largura of [390, 820, 1440]) {
@@ -414,7 +414,7 @@ const FICHA_AG = { nome: 'Zq Teste', personagem: 'ideias', faz: 'anota ideias', 
 const doAgente = (opcoes = {}) => ({ caminho: `/agente?id=${AG}`, agentes: { [AG]: FICHA_AG, 'zq-esteira': { ...FICHA_AG, nome: 'Zq Esteira', esteira: {} } }, ...opcoes });
 const REPETIDO = { estado: 'repetido', titulo: 'Esse chip já atende outro agente', texto: 'O chip que você leu já atende Revy, e um chip só atende um agente. Desconectei daqui. Leia o código com outro chip, ou desconecte Revy antes.' };
 
-test('agente inventado: o cartão do WhatsApp aparece com o nome dele, e tudo vai com ?agente= e o id no corpo', { skip: !CHROME, timeout: 120000 }, async (t) => {
+test('invented agent: WhatsApp card shows with its name, and all goes with ?agente= and id in body', { skip: !CHROME, timeout: 120000 }, async (t) => {
   const c = canais({ andamentos: [{ estado: 'ligando', etapa: 'gravando', texto: 'Guardando o número.' }, { estado: 'pronto' }], qrs: [1, 2], esperasZap: [{ estado: 'qr', versao: 2, titulo: 'Leia o código', texto: '' }, { estado: 'conectado', titulo: 'WhatsApp conectado', texto: 'O agente responde por lá.' }] });
   const { p } = await subir(t, doAgente({ rotas: c.rotas }));
   const z = await zapP(p);
@@ -437,7 +437,7 @@ test('agente inventado: o cartão do WhatsApp aparece com o nome dele, e tudo va
   assert.doesNotMatch(await p.locator('#dlg-canal').textContent(), /módulo|plugin|gateway|\.env|\bela\b/i);
 });
 
-test('agente inventado: chip que já está em outro agente mostra quem tem e oferece conectar outro chip', { skip: !CHROME, timeout: 60000 }, async (t) => {
+test('invented agent: chip already on another agent shows who has and offers connecting another chip', { skip: !CHROME, timeout: 60000 }, async (t) => {
   const c = canais({ wa: { ...REPETIDO, numero: '+5551999990000' } });
   const { p } = await subir(t, doAgente({ rotas: c.rotas }));
   const z = await zapP(p);
@@ -448,7 +448,7 @@ test('agente inventado: chip que já está em outro agente mostra quem tem e ofe
   await z.locator('img[data-qr]').waitFor({ timeout: 20000 });
 });
 
-test('agente de esteira: sem cartão do WhatsApp; com o módulo desligado, o 404 do servidor esconde o cartão', { skip: !CHROME, timeout: 60000 }, async (t) => {
+test('pipeline agent: no WhatsApp card; with module off, server 404 hides card', { skip: !CHROME, timeout: 60000 }, async (t) => {
   const c = canais();
   const { p } = await subir(t, doAgente({ caminho: '/agente?id=zq-esteira', rotas: c.rotas, modulos: { desenvolvedor: true } }));
   await (await tgP(p)).locator('h4').waitFor();
@@ -460,7 +460,7 @@ test('agente de esteira: sem cartão do WhatsApp; com o módulo desligado, o 404
   await sem.p.locator('#abre-whatsapp').waitFor({ state: 'hidden' });
 });
 
-test('agente inventado: prints do cartão a 1440 e 390, claro e escuro', { skip: !CHROME || !FOTOS, timeout: 300000 }, async (t) => {
+test('invented agent: card screenshots at 1440 and 390, light and dark', { skip: !CHROME || !FOTOS, timeout: 300000 }, async (t) => {
   for (const escuro of [false, true]) for (const largura of [1440, 390]) {
     const nome = (e) => `agente-${largura}-${escuro ? 'escuro' : 'claro'}-${e}`;
     const cenarios = [
@@ -487,7 +487,7 @@ test('agente inventado: prints do cartão a 1440 e 390, claro e escuro', { skip:
   }
 });
 
-test('só um canal vale nesta instalação: o botão do outro some da cena e o que fica abre o painel dele', { skip: !CHROME, timeout: 60000 }, async (t) => {
+test('only one channel counts on this install: other button leaves scene and remaining opens its panel', { skip: !CHROME, timeout: 60000 }, async (t) => {
   const visiveis = (p) => p.locator('#canais button:visible').evaluateAll((l) => l.map((b) => b.id));
   const dois = canais(); const a = await subir(t, doAgente({ rotas: dois.rotas }));
   await zapP(a.p);

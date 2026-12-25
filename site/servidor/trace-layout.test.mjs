@@ -107,7 +107,7 @@ async function mandarTurno(r) {
 }
 
 for (const [nome, opcoes] of [['claro-desktop', {}], ['escuro-desktop', { escuro: true }], ['claro-390', { largura: 390, altura: 844 }], ['escuro-390', { largura: 390, altura: 844, escuro: true }]]) {
-  test(`trace ${nome}: o turno ao vivo vira o botão Trace; a janela mostra números, a linha do tempo e a legenda`, sem, async (t) => {
+  test(`trace ${nome}: live turn becomes Trace button; window shows numbers, timeline and legend`, sem, async (t) => {
     const r = await subir(t, opcoes);
     const celular = opcoes.largura === 390;
     await mandarTurno(r);
@@ -169,7 +169,7 @@ for (const [nome, opcoes] of [['claro-desktop', {}], ['escuro-desktop', { escuro
 }
 
 for (const [nome, opcoes] of [['claro', {}], ['escuro', { escuro: true }]]) {
-  test(`memória ${nome}: a pílula diz quantas o agente salvou, fica recolhida e abre a lista`, sem, async (t) => {
+  test(`memory${nome}: pill says how many agent saved, collapsed, opens list`, sem, async (t) => {
     const r = await subir(t, opcoes);
     await r.p.locator('.hist-titulo', { hasText: 'Com três anotações' }).click();
     const pilula = r.p.locator('.cv-memoria');
@@ -199,7 +199,7 @@ for (const [nome, opcoes] of [['claro', {}], ['escuro', { escuro: true }]]) {
 // ---- 19 Dec: Trace everywhere. Live turn already opens Trace (partial, updating) and stored answer without steps
 // (routine, pipeline stage) gains that of turn engine recorded for conversation. ----
 const VARIANTES = [['claro-1440', {}], ['escuro-1440', { escuro: true }], ['claro-390', { largura: 390, altura: 844 }], ['escuro-390', { largura: 390, altura: 844, escuro: true }]];
-for (const [nome, opcoes] of VARIANTES) test(`trace ao vivo ${nome}: o cartão do turno que roda tem o botão Trace; a janela diz "ao vivo" e mostra o passo que ainda roda`, sem, async (t) => {
+for (const [nome, opcoes] of VARIANTES) test(`live trace${nome}: running turn card has Trace button; window says "ao vivo" and shows still running step`, sem, async (t) => {
   const r = await subir(t, { ...opcoes, parcial: true });
   await r.p.locator('#pedido').fill('o que chegou hoje?');
   await r.p.locator('#enviar').click();
@@ -215,7 +215,7 @@ for (const [nome, opcoes] of VARIANTES) test(`trace ao vivo ${nome}: o cartão d
   assert.deepEqual(r.erros, []);
 });
 
-for (const [nome, opcoes] of VARIANTES) test(`trace de resposta gravada sem passos ${nome} (etapa ou rotina): o turno gravado para a conversa vira a linha com Trace`, sem, async (t) => {
+for (const [nome, opcoes] of VARIANTES) test(`trace of written answer without steps${nome} (stage or routine): turn written to conversation becomes line with Trace`, sem, async (t) => {
   const SEM = { id: ID(4), titulo: 'Etapa do card', agente: 'financas', mensagens: [{ role: 'user', texto: 'faça', quando: T - 1000 }, { role: 'assistant', texto: 'Pronto: subi o resumo.', quando: T + 36_500 }] };
   BANCO.push(SEM); t.after(() => BANCO.splice(BANCO.indexOf(SEM), 1));
   const r = await subir(t, { ...opcoes, caminho: `/conversa?agente=financas&abrir=${ID(4)}`, antes: (estado) => gravarTurno(estado, ID(4), { etapa: 'dev' }) });
@@ -237,7 +237,7 @@ for (const [nome, opcoes] of VARIANTES) test(`trace de resposta gravada sem pass
 // nor error). Stage read from engine carries output of failed step; it enters as text only (output with <img onerror>
 // and <script> runs nothing).
 const ERRO_HOSTIL = 'npm ERR! code ELIFECYCLE\n<img src=x onerror="window.__xss=1"><script>window.__xss=2</script>\nError: Command failed after 5 min 52s';
-for (const [nome, opcoes] of VARIANTES) test(`trace ${nome}: clicar no passo que falhou abre o comando inteiro e a saída do erro, só como texto`, sem, async (t) => {
+for (const [nome, opcoes] of VARIANTES) test(`trace ${nome}: clicking failed step opens whole command and error output, text only`, sem, async (t) => {
   const SEM = { id: ID(5), titulo: 'Conferir do card', agente: 'financas', mensagens: [{ role: 'user', texto: 'confere', quando: T - 1000 }, { role: 'assistant', texto: 'Conferi: o push falhou.', quando: T + 36_500 }] };
   BANCO.push(SEM); t.after(() => BANCO.splice(BANCO.indexOf(SEM), 1));
   const r = await subir(t, { ...opcoes, caminho: `/conversa?agente=financas&abrir=${ID(5)}`, antes: (estado) => gravarTurno(estado, ID(5), { etapa: 'review', erro: ERRO_HOSTIL }) });
@@ -314,7 +314,7 @@ async function mandar(r, texto) {
   return r.p.locator('.cv-msg.assistant').last();
 }
 
-for (const [nome, opcoes] of VARIANTES) test(`trace ${nome}: "oi" ao DeepSeek pelo gateway, num agente novo, tem o cartão com Ver passos e Trace, mesmo com o fim chegando depois da resposta`, sem, async (t) => {
+for (const [nome, opcoes] of VARIANTES) test(`trace ${nome}: "oi" to DeepSeek via gateway, new agent, has card with See steps and Trace, even with end after answer`, sem, async (t) => {
   const r = await subir(t, { ...opcoes, caminho: NOVO, agenteDaConversa: 'teste-novo', turno: turnoDoGateway() });
   const msg = await mandar(r, 'oi');
   const card = msg.locator('.cv-cartao');
@@ -347,7 +347,7 @@ for (const [nome, opcoes] of VARIANTES) test(`trace ${nome}: "oi" ao DeepSeek pe
   assert.deepEqual(r.erros, []);
 });
 
-for (const [nome, opcoes] of VARIANTES) test(`trace ${nome}: DeepSeek pelo gateway com ferramenta mostra o passo da ferramenta e as duas chamadas no Trace`, sem, async (t) => {
+for (const [nome, opcoes] of VARIANTES) test(`trace ${nome}: DeepSeek via gateway with tool shows tool step and two calls in Trace`, sem, async (t) => {
   const r = await subir(t, { ...opcoes, caminho: NOVO, agenteDaConversa: 'teste-novo', turno: turnoDoGateway({ tool: true }) });
   const msg = await mandar(r, 'tem algo pendente?');
   const card = msg.locator('.cv-cartao');
@@ -368,7 +368,7 @@ for (const [nome, opcoes] of VARIANTES) test(`trace ${nome}: DeepSeek pelo gatew
 
 // Already stored answer, any engine: Claude Code with DeepSeek or Ember (usage zeroed, time only) and Claude
 // (with tokens). And routine one, without steps, finding turn only of model in engine file.
-test('trace: resposta curta gravada do Claude Code (com e sem tokens) e de rotina sem passos ganham o cartão e o Trace', sem, async (t) => {
+test('trace: short written Claude Code answer (with and without tokens) and stepless routine gain card and Trace', sem, async (t) => {
   const CC = { id: ID(6), titulo: 'Oi pelo Claude Code', agente: 'teste-novo', mensagens: [
     { role: 'user', texto: 'oi' }, { role: 'assistant', texto: 'Oi! (DeepSeek no Claude Code)', duracao: 2100, trace: { modelos: [{ ini: 100, ms: 1900 }], resumo: { ms: 2000, chamadas: 1, ferramentas: 0, erros: 0 } } },
     { role: 'user', texto: 'oi de novo' }, { role: 'assistant', texto: 'Oi! (Claude)', duracao: 2600, trace: { modelos: [{ ini: 150, ms: 2300, entrada: 4, cacheLido: 14_541, cacheEscrito: 200, saida: 148 }] } },
@@ -413,7 +413,7 @@ function turnoSemFimDaChamada() {
     return { mensagem: 'Teste recebido.', modelo: 'opencode-go/deepseek-v4.1-flash', uso: null };
   };
 }
-for (const [nome, opcoes] of VARIANTES) test(`trace ${nome}: "teste" ao DeepSeek com o arquivo real da VPS, sem o fim da chamada, tem cartão e Trace pelo resumo`, sem, async (t) => {
+for (const [nome, opcoes] of VARIANTES) test(`trace ${nome}: "teste" to DeepSeek with real VPS file, without call end, has card and Trace by summary`, sem, async (t) => {
   const r = await subir(t, { ...opcoes, caminho: NOVO, agenteDaConversa: 'teste-novo', turno: turnoSemFimDaChamada() });
   const msg = await mandar(r, 'teste');
   const card = msg.locator('.cv-cartao');
@@ -461,7 +461,7 @@ const PASSO = (id, rotulo, detalhe, ok = true, saida = 'ok') => [{ tipo: 'passo'
 // their name shows nowhere on page, running or after; on, shows.
 const INVENTADAS = ['mcp__lojinha__empacotar_pedido · 12', 'CarimbarNota · 9'], NOME_DELAS = /lojinha|empacotar|CarimbarNota/;
 const tudoDaPagina = (p) => p.evaluate(() => document.body.innerText + [...document.querySelectorAll('#conversa *, dialog *')].flatMap((e) => ['title', 'aria-label'].map((a) => e.getAttribute(a) ?? '')).join(' ') + [...document.querySelectorAll('#conversa details, dialog *')].map((e) => e.textContent).join(' '));
-for (const [idioma, textos] of [['pt', ['Trabalhando', 'Trabalhando…']], ['en', ['Working', 'Working…']]]) test(`ferramenta desconhecida (${idioma}): sem o nome dela ao vivo, na lista, depois e no Trace`, sem, async (t) => {
+for (const [idioma, textos] of [['pt', ['Trabalhando', 'Trabalhando…']], ['en', ['Working', 'Working…']]]) test(`ferramenta desconhecida (${idioma}): without its live name, in list, after and in Trace`, sem, async (t) => {
   const [feito, vivo] = textos, preso = turnoPreso([{ tipo: 'inicio' }, ...PASSO('a', 'Trabalhando', INVENTADAS[0]), ...PASSO('b', 'Trabalhando', INVENTADAS[1], null)], 'Pedido 12 pronto.');
   const r = await subir(t, { turno: preso.turno, idioma });
   await r.p.locator('#pedido').fill('empacota');
@@ -482,7 +482,7 @@ for (const [idioma, textos] of [['pt', ['Trabalhando', 'Trabalhando…']], ['en'
   await foto(r.p, `desconhecida-trace-${idioma}.png`);
   assert.deepEqual(r.erros, []);
 });
-test('ferramenta desconhecida com os detalhes técnicos ligados: o nome aparece', sem, async (t) => {
+test('unknown tool with technical details on: name shows', sem, async (t) => {
   const preso = turnoPreso([{ tipo: 'inicio' }, ...PASSO('a', 'Trabalhando', INVENTADAS[0], null)], 'Pedido 12 pronto.');
   const r = await subir(t, { turno: preso.turno, tecnico: true });
   await r.p.locator('#pedido').fill('empacota');
@@ -492,7 +492,7 @@ test('ferramenta desconhecida com os detalhes técnicos ligados: o nome aparece'
   await r.p.waitForFunction(() => !document.querySelector('.cv-msg.digitando'), null, { timeout: 15_000 });
 });
 
-for (const [largura, tamanho] of LARGURAS) for (const [tema, cor] of TEMAS) test(`bloco ${largura} ${tema}: a Revy com poucos passos e sem falas trabalha com o rosto vivo, a frase e a lista simples`, sem, async (t) => {
+for (const [largura, tamanho] of LARGURAS) for (const [tema, cor] of TEMAS) test(`bloco ${largura} ${tema}: Revy with few steps and no speeches works with live face, sentence and simple list`, sem, async (t) => {
   const preso = turnoPreso([{ tipo: 'inicio' }, ...PASSO('a', 'Olhando a agenda', 'domingo, 20 dez'), ...PASSO('b', 'Lendo o e-mail', 'não lidos · 9', null)], 'Amanhã você tem um almoço às 12h30 no Vila Nova. O contador pediu o extrato de novembro até segunda.');
   const r = await subir(t, { ...tamanho, ...cor, caminho: '/conversa', agenteDaConversa: null, turno: preso.turno });
   await r.p.locator('#pedido').fill('O que tenho amanhã?');
@@ -521,7 +521,7 @@ for (const [largura, tamanho] of LARGURAS) for (const [tema, cor] of TEMAS) test
   assert.deepEqual(r.erros, []);
 });
 
-test('bloco: um agente de id inventado ganha o mesmo bloco, com o rosto dele, e as falas viram grupos que abrem e fecham', sem, async (t) => {
+test('block: invented-id agent gets same block with its face, speeches become groups opening and closing', sem, async (t) => {
   const preso = turnoPreso([
     { tipo: 'inicio' }, { tipo: 'texto', texto: 'Entendendo o código.' }, ...PASSO('a', 'Lendo arquivos', 'site/publico/equipe.js'), ...PASSO('b', 'Procurando nos arquivos', '"paraCsv"'),
     { tipo: 'texto', texto: 'Testando.' }, ...PASSO('c', 'Rodando um comando', 'npm run lint', false, "41:7  error  'linhas' is assigned a value but never used"), ...PASSO('d', 'Rodando um comando', 'npm run lint', null),
@@ -562,7 +562,7 @@ test('bloco: um agente de id inventado ganha o mesmo bloco, com o rosto dele, e 
 // Flicker hunt (19 Dec, night): a whole turn, frame by frame, on Revy and invented-id agent. Steps arrive,
 // agent talks midway, a step fails, answer enters and block collapses: nothing vanishes and returns, nothing shows twice, who
 // is at end stays at end and nothing raw (JSON, markdown, id) shows.
-for (const [quem, caminho, agenteDaConversa] of [['Revy', '/conversa', null], ['agente de id inventado', '/conversa?agente=oficina-q7', 'oficina-q7']]) for (const [largura, tamanho] of [['1440', {}], ['390', { largura: 390, altura: 844, escuro: true }]]) test(`bloco ${quem} ${largura}: o turno inteiro, do primeiro passo à resposta, sem pisca, sem pulo e sem repetir`, sem, async (t) => {
+for (const [quem, caminho, agenteDaConversa] of [['Revy', '/conversa', null], ['agente de id inventado', '/conversa?agente=oficina-q7', 'oficina-q7']]) for (const [largura, tamanho] of [['1440', {}], ['390', { largura: 390, altura: 844, escuro: true }]]) test(`bloco ${quem} ${largura}: whole turn, first step to answer, without blink, jump or repeat`, sem, async (t) => {
   const preso = turnoPreso([
     { tipo: 'inicio' }, { tipo: 'texto', texto: 'Olhando o que mudou.' }, ...PASSO('a', 'Lendo arquivos', 'site/publico/equipe.js'), ...PASSO('b', 'Rodando um comando', 'git diff --stat origin/main...HEAD | tail -30'),
     { tipo: 'texto', texto: 'Rodando os testes.' }, ...PASSO('c', 'Rodando um comando', 'node --test site/publico/a.test.mjs site/publico/b.test.mjs 2>&1 | tail -20', false, '✖ a.test.mjs › soma\n# fail 1'), ...PASSO('d', 'Rodando um comando', 'npm test', null),

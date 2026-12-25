@@ -20,13 +20,13 @@ async function fixture(t) {
  await gravar('SKILLS.md','| Skill | Quando usar |\n|---|---|\n| `anotar` | Registrar preferência |\n'); await gravar('.env','SEGREDO_ENV');
  return {raiz,gravar};
 }
-test('snapshot leva o nome do cron quando é uma linha curta, e só então', async t => {
+test('snapshot carries cron name when short line, only then', async t => {
  const {snapshot} = await import('./estado.mjs'); const {raiz,gravar}=await fixture(t);
  await gravar(relativo.crons,[{id:'a',pessoa:'ana',horario:'0 8 * * *',nome:' Resumo da manhã '},{id:'b',pessoa:'ana',horario:'0 8 * * *',nome:'x'.repeat(61)},{id:'c',pessoa:'ana',horario:'0 8 * * *',nome:'um\ndois'},{id:'d',pessoa:'ana',horario:'0 8 * * *',nome:7},{id:'e',pessoa:'ana',horario:'0 8 * * *'}]);
  const e=await snapshot({raiz,agora,buscar});
  assert.equal(e.crons[0].nome,'Resumo da manhã'); for(const c of e.crons.slice(1)) assert.ok(!('nome' in c),c.id);
 });
-test('snapshot projeta metadados, cron São Paulo, mudanças e readonly', async t => {
+test('snapshot projects metadata, São Paulo cron, changes and readonly', async t => {
  const {snapshot} = await import('./estado.mjs'); const {raiz,gravar}=await fixture(t); const antes=await readFile(arquivoCrons(raiz),'utf8');
  const e=await snapshot({raiz,agora,buscar}); assert.equal(e.pessoas[0].id,'ana'); assert.equal(e.crons[0].proxima,'2026-10-09T11:00:00.000Z'); assert.equal(e.crons[1].status,'horário inválido');
  assert.equal(e.conexoes.find(c=>c.id==='modelo').estado,'falha recente'); assert.equal(e.conexoes.find(c=>c.id==='telegram').estado,'configurado');
@@ -42,7 +42,7 @@ async function subir(t,raiz,senha,relogio=()=>agora,extra={}) {
  const sessao=async()=>({cookie:(await entrar('dono',senha)).headers.get('set-cookie').split(';')[0]});
  return {url,entrar,sessao};
 }
-test('/saude é pública, diz se há modelo e não leva mais nada', async t => {
+test('/saude is public, says whether there is model and carries nothing else', async t => {
   const { raiz } = await fixture(t);
   const sem = await subir(t, raiz, 'segredo', undefined, { env: {} });
   const r = await fetch(sem.url + '/saude');
@@ -54,7 +54,7 @@ test('/saude é pública, diz se há modelo e não leva mais nada', async t => {
   assert.deepEqual(JSON.parse(texto), { painel: 'ok', modelo: 'conectado' });
   assert.ok(!texto.includes('chave-de-teste'));
 });
-test('todas as rotas exigem sessão, somente leitura e caminhos explícitos', async t=>{
+test('all routes require session, read only and explicit paths', async t=>{
  const {criarServidor}=await import('./server.mjs'); const {raiz}=await fixture(t); const {url,entrar,sessao}=await subir(t,raiz,'uma-senha');
  for(const path of ['/','/app.js','/vista.mjs','/galaxia.mjs','/mapa.mjs','/painel.css','/casca.css','/skill','/conversa','/conversa.js','/conversa.css','/fila.js','/fila-modelo.mjs','/fila.css','/notificacoes.js','/notificacoes.css','/.env']){const r=await fetch(url+path,{redirect:'manual'});assert.equal(r.status,302,path);assert.equal(r.headers.get('location'),'/entrar');}
  for(const path of ['/api/estado','/api/skills?skill=anotar']) assert.equal((await fetch(url+path,{redirect:'manual'})).status,401,path);
@@ -70,13 +70,13 @@ test('todas as rotas exigem sessão, somente leitura e caminhos explícitos', as
  const response=await fetch(url+'/api/estado',{headers}); assert.equal(response.status,200); assert.equal(response.headers.get('cache-control'),'no-store'); assert.ok(response.headers.get('content-security-policy')); assert.ok(!(await response.text()).includes('SEGREDO'));
  assert.equal((await fetch(url+'/',{headers,method:'HEAD'})).status,200); assert.equal((await fetch(url+'/entrar',{headers,redirect:'manual'})).status,302); assert.throws(()=>criarServidor({raiz,senha:''}),/senha/);
 });
-test('arquivos ausentes, entradas inválidas e novas tarefas não derrubam a leitura',async t=>{
+test('missing files, invalid entries and new tasks do not take down read',async t=>{
  const {snapshot}=await import('./estado.mjs');const {raiz,gravar}=await fixture(t);
  await gravar(relativo.pessoas,[null]);await gravar(relativo.crons,[null,{},false,{id:'nova',pessoa:'ana',horario:'30 9 * * 1-5',pedido:'SEGREDO_NOVO'}]);
  const e=await snapshot({raiz,agora,buscar});assert.equal(e.pessoas.length,0);assert.equal(e.crons.length,1);assert.equal(e.crons[0].id,'nova');assert.equal(e.crons[0].proxima,'2026-10-09T12:30:00.000Z');assert.ok(e.avisos.includes('pessoas: arquivo inválido'));
  const vazia=await mkdtemp(join(tmpdir(),'painel-vazio-'));t.after(()=>rm(vazia, { recursive:true,force:true, maxRetries: 9, retryDelay: 50 }));const empty=await snapshot({raiz:vazia,agora,buscar});assert.deepEqual(empty.atividade,[]);assert.deepEqual(empty.skills,[]);assert.deepEqual(empty.crons,[]);
 });
-test('credencial incorreta não abre sessão nem revela senha; API HEAD sem corpo',async t=>{
+test('wrong credential opens no session nor reveals password; API HEAD without body',async t=>{
  const {raiz}=await fixture(t);const {url,entrar,sessao}=await subir(t,raiz,'nao-revelar');
  for(const [usuario,senha] of [['outro','nao-revelar'],['dono','errada'],['dono','']]){const r=await entrar(usuario,senha);assert.equal(r.status,401);assert.equal(r.headers.get('set-cookie'),null);const texto=await r.text();assert.ok(!texto.includes('nao-revelar'));assert.ok(texto.includes('Usuário ou senha incorretos.'));}
  const recusada=await entrar('dono','nao-revelar',{origin:'https://evil.invalid'});assert.equal(recusada.status,403);assert.match(recusada.headers.get('content-type'),/charset=utf-8/);
@@ -85,18 +85,18 @@ test('credencial incorreta não abre sessão nem revela senha; API HEAD sem corp
  assert.equal((await fetch(url+'/api/estado',{headers:{cookie:'painel_sessao=inventado'}})).status,401);
  const head=await fetch(url+'/api/estado',{method:'HEAD',headers:await sessao()});assert.equal(head.status,200);assert.equal(await head.text(),'');assert.equal(head.headers.get('access-control-allow-origin'),null);
 });
-test('o cookie de login dura 90 dias',async t=>{
+test('login cookie lasts 90 days',async t=>{
  const {raiz}=await fixture(t);const {entrar}=await subir(t,raiz,'uma-senha');
  const r=await entrar('dono','uma-senha');assert.equal(r.status,303);assert.match(r.headers.get('set-cookie'),/Max-Age=7776000(;|$)/);
 });
-test('sair encerra a sessão no servidor e limpa o cookie',async t=>{
+test('sign out ends server session and clears cookie',async t=>{
  const {raiz}=await fixture(t);const {url,sessao}=await subir(t,raiz,'uma-senha');const headers=await sessao(),outra=await sessao();
  assert.equal((await fetch(url+'/sair',{headers,redirect:'manual'})).status,405);assert.equal((await fetch(url+'/api/estado',{headers})).status,200);
  assert.equal((await fetch(url+'/sair',{method:'POST',headers:{...headers,origin:'https://evil.invalid'},redirect:'manual'})).status,403);
  const saida=await fetch(url+'/sair',{method:'POST',headers,redirect:'manual'});assert.equal(saida.status,303);assert.equal(saida.headers.get('location'),'/entrar');assert.match(saida.headers.get('set-cookie'),/painel_sessao=;.*Max-Age=0/);
  assert.equal((await fetch(url+'/api/estado',{headers})).status,401);assert.equal((await fetch(url+'/api/estado',{headers:outra})).status,200);
 });
-test('marca da sessão para o cache do navegador: legível pelo JS, uma por sessão, vem na página se faltar e sai no /sair com o cache',async t=>{
+test('session mark for browser cache: JS readable, one per session, comes on page if missing, leaves on /sair with cache',async t=>{
  const {raiz}=await fixture(t);const {url,entrar}=await subir(t,raiz,'uma-senha');
  const marcas=async()=>{const r=await entrar('dono','uma-senha');const c=r.headers.getSetCookie();return {sessao:c.find(x=>x.startsWith('painel_sessao=')),vista:c.find(x=>x.startsWith('painel_vista='))};};
  const a=await marcas(),b=await marcas();
@@ -112,14 +112,14 @@ test('marca da sessão para o cache do navegador: legível pelo JS, uma por sess
  assert.equal(saida.headers.get('clear-site-data'),'"cache"');
  assert.ok(saida.headers.getSetCookie().some(c=>/^painel_vista=;.*Max-Age=0/.test(c)));
 });
-test('service worker: sai sem sessão e com o ?v= do sw-cache.js, que também sai sem sessão',async t=>{
+test('service worker: served without session and with sw-cache.js ?v=, which also serves without session',async t=>{
  const {raiz}=await fixture(t);const {url}=await subir(t,raiz,'uma-senha');
  const sw=await fetch(url+'/sw.js');assert.equal(sw.status,200);assert.equal(sw.headers.get('cache-control'),'no-store');
  const [,v]=/importScripts\('\/sw-cache\.js\?v=([0-9a-f]{12})'\)/.exec(await sw.text());
  const cache=await fetch(`${url}/sw-cache.js?v=${v}`);assert.equal(cache.status,200);assert.match(cache.headers.get('cache-control'),/immutable/);
  assert.match(await cache.text(),/painel-v1/);
 });
-test('a sessão sobrevive ao reinício do painel; o arquivo guarda só o hash do token e quem saiu continua fora',async t=>{
+test('session survives dashboard restart; file keeps only token hash and who left stays out',async t=>{
  const {raiz}=await fixture(t);let relogio=agora;const primeiro=await subir(t,raiz,'uma-senha',()=>relogio);const headers=await primeiro.sessao(),saiu=await primeiro.sessao();
  assert.equal((await fetch(primeiro.url+'/sair',{method:'POST',headers:saiu,redirect:'manual'})).status,303);
  const gravado=await readFile(arquivoConexao(raiz,'sessoes-painel'),'utf8');for(const c of [headers.cookie,saiu.cookie])assert.ok(!gravado.includes(c.split('=')[1]));
@@ -128,23 +128,23 @@ test('a sessão sobrevive ao reinício do painel; o arquivo guarda só o hash do
  relogio+=90*24*3600000+1;const terceiro=await subir(t,raiz,'uma-senha',()=>relogio);assert.equal((await fetch(terceiro.url+'/api/estado',{headers})).status,401);
  await writeFile(arquivoConexao(raiz,'sessoes-painel'),'{quebrado');relogio=agora;const quarto=await subir(t,raiz,'uma-senha',()=>relogio);assert.equal((await fetch(quarto.url+'/api/estado',{headers})).status,401);assert.equal((await quarto.entrar('dono','uma-senha')).status,303);
 });
-test('sessão expira em 90 dias e erros seguidos bloqueiam novas tentativas por um minuto',async t=>{
+test('session expires in 90 days and repeated errors block tries a minute',async t=>{
  const {raiz}=await fixture(t);let relogio=agora;const {url,entrar,sessao}=await subir(t,raiz,'uma-senha',()=>relogio);
  const headers=await sessao();relogio+=90*24*3600000-1;assert.equal((await fetch(url+'/api/estado',{headers})).status,200);relogio+=2;assert.equal((await fetch(url+'/api/estado',{headers})).status,401);
  for(let i=0;i<5;i++)assert.equal((await entrar('dono','errada')).status,401);
  const bloqueada=await entrar('dono','uma-senha');assert.equal(bloqueada.status,429);assert.equal(bloqueada.headers.get('set-cookie'),null);assert.ok((await bloqueada.text()).includes('Muitas tentativas.'));
  relogio+=60001;assert.equal((await entrar('dono','uma-senha')).status,303);
 });
-test('integrações externas só indicam configurado com manifesto válido ativo e dono',async t=>{
+test('outside integrations only say configured with active valid manifest and owner',async t=>{
  const {snapshot}=await import('./estado.mjs');const {raiz,gravar}=await fixture(t);const manifesto={composio:{ativa:true,modo:'leitura',url:'${COMPOSIO_URL}',headers:{'x-consumer-api-key':'${COMPOSIO_TOKEN}'},tools:['GMAIL_FETCH_EMAILS']}};
  await gravar(relativo.integracoes,manifesto);assert.equal((await snapshot({raiz,agora,buscar})).conexoes.find(c=>c.id==='composio').estado,'não configurado');
  await gravar(relativo.pessoas,{ana:{dono:true}});const e=await snapshot({raiz,agora,buscar});assert.equal(e.conexoes.find(c=>c.id==='composio').estado,'configurado');for(const secreto of ['COMPOSIO_URL','COMPOSIO_TOKEN','x-consumer-api-key'])assert.ok(!JSON.stringify(e).includes(secreto));
  await gravar(relativo.integracoes,{composio:{...manifesto.composio,ativa:false}});assert.equal((await snapshot({raiz,agora,buscar})).conexoes.find(c=>c.id==='composio').estado,'não configurado');
 });
-test('Composio configurada não afirma que email e Drive estão ligados',async t=>{
+test('configured Composio does not claim email and Drive linked',async t=>{
  const {snapshot}=await import('./estado.mjs');const {raiz,gravar}=await fixture(t);await gravar(relativo.pessoas,{ana:{dono:true}});await gravar(relativo.integracoes,{composio:{url:'${COMPOSIO_URL}',tools:['NOME_EXATO']}});const e=await snapshot({raiz,agora,buscar});assert.equal(e.conexoes.find(c=>c.id==='composio')?.estado,'configurado');{const c=e.conexoes.find(c=>c.id==='email');assert.equal(c.estado,'sem medição');assert.equal(c.nota,'Composio configurada; serviço sem medição');}assert.equal(e.conexoes.find(c=>c.id==='drive'),undefined);
 });
-test('cron possui última execução e resultado próprios; eventos de sistema e brain permanecem',async t=>{
+test('cron has own last run and result; system and brain events stay',async t=>{
  const {snapshot}=await import('./estado.mjs');const {raiz,gravar}=await fixture(t);
  await gravar(relativo.crons,[{id:'cron-1',pessoa:'ana',horario:'0 8 * * *'},{id:'cron-2',pessoa:'ana',horario:'0 9 * * *'}]);
  await gravar(relativo.cronsLog,[
@@ -161,14 +161,14 @@ test('cron possui última execução e resultado próprios; eventos de sistema e
  assert.ok(e.atividade.some(a=>a.pessoa===null&&a.origem==='timer'));const ler=e.atividade.find(a=>a.categoria==='ler');assert.equal(ler.fonte,'brain');assert.equal(e.conexoes.find(c=>c.id==='brain').estado,'falha recente');assert.ok(!JSON.stringify(e).includes('SEGREDO'));
  const {atividadePara}=await import('../publico/vista.mjs');assert.equal(atividadePara(e,{tipo:'cron',id:'cron-1'}).length,1);assert.equal(atividadePara(e,{tipo:'cron',id:'cron-1'})[0].cronId,'cron-1');assert.deepEqual(atividadePara(e,{tipo:'skill',id:'anotar'}),[]);assert.ok(atividadePara(e,{tipo:'fonte',id:'brain'}).every(a=>a.fonte==='brain'));
 });
-test('mapa liga só o que o estado sustenta: skill ao agente, cron à pessoa, pessoa à fonte configurada',async()=>{
+test('map links only what state supports: skill to agent, cron to person, person to configured source',async()=>{
  const {ligacoes}=await import('../publico/mapa.mjs');
  const estado={pessoas:[{id:'ana',telegram:true},{id:'bia',telegram:false}],crons:[{id:'a',pessoa:'ana'},{id:'orfao',pessoa:'saiu'}],skills:[{id:'anotar'}],conexoes:[{id:'brain'},{id:'telegram'}]};
  const pares=ligacoes(estado).map(p=>p.join(' > '));
  assert.deepEqual(pares,['agente:agente > pessoa:ana','pessoa:ana > fonte:telegram','agente:agente > pessoa:bia','pessoa:ana > cron:a','agente:agente > cron:orfao','agente:agente > skill:anotar','agente:agente > fonte:brain','agente:agente > fonte:telegram']);
  assert.ok(!pares.some(p=>p.includes('skill')&&p.includes('pessoa')));
 });
-test('rotinas da mesma pessoa no anel ficam longe o bastante para o rótulo de uma não cobrir o da outra',async()=>{
+test('same person routines on ring stay far enough so one label does not cover other',async()=>{
  const {passoDasRotinas}=await import('../publico/mapa.mjs');
  // Below ring (radius 205) two neighbors are 2·205·k·sin(step/2) px apart; mono 10.5 font scales with √k
  // (~0.6 em width). "Rotina de trabalho" and "Emails de recrutamento" side by side, plus 8 px background.
@@ -178,7 +178,7 @@ test('rotinas da mesma pessoa no anel ficam longe o bastante para o rótulo de u
  // Many routines do not go round ring and invade another person's.
  for(const irmaos of [6,10,20])assert.ok(passoDasRotinas(irmaos)*(irmaos-1)<=Math.PI,`${irmaos} rotinas`);
 });
-test('a barra lateral é uma só: o servidor encaixa nas quatro páginas e acende o item da página',async t=>{
+test('sidebar is one: server fits it in four pages and lights page item',async t=>{
  const {raiz}=await fixture(t); const {url,sessao}=await subir(t,raiz,'uma-senha'); const headers=await sessao();
  for(const [caminho,ativo] of [['/mapa','mapa'],['/conversa',null],['/skill?skill=anotar',null],['/projetos','projetos']]) {
   const html=await (await fetch(url+caminho,{headers})).text();
@@ -187,7 +187,7 @@ test('a barra lateral é uma só: o servidor encaixa nas quatro páginas e acend
   assert.equal(html.split('aria-current="page"').length,ativo?2:1,caminho);if(ativo)assert.ok(html.includes(`data-s="${ativo}" aria-current="page"`),caminho);
  }
 });
-test('/vps serve o contêiner do noVNC com o carregamento à mostra; sem dono, o trilho não traz o item Tela',async t=>{
+test('/vps serves noVNC container with loading visible; without owner, rail lacks Screen item',async t=>{
  const {raiz}=await fixture(t); const {url,sessao}=await subir(t,raiz,'uma-senha'); const headers=await sessao();
  const html=await (await fetch(url+'/vps',{headers})).text();
  assert.ok(!html.includes('<!--trilho-->'));assert.ok(!html.includes('data-s="tela"'));
@@ -195,7 +195,7 @@ test('/vps serve o contêiner do noVNC com o carregamento à mostra; sem dono, o
  assert.ok(/<div id="vps-carregando"[^>]*role="status"/.test(html));assert.ok(/<p id="vps-aviso"[^>]*hidden>/.test(html));
  assert.match(html,/<script type="module" src="\/vps\.js\?v=[0-9a-f]{12}"><\/script>/);
 });
-test('perfis exibem papel, atividade observada e rotinas sem conteúdo privado', async t => {
+test('profiles show role, observed activity and routines without private content', async t => {
  const {snapshot}=await import('./estado.mjs');const {raiz,gravar}=await fixture(t);
  await gravar(relativo.pessoas,{ana:{dono:true,numero:'+5511999999999',github:{tokenId:'SEGREDO_TOKEN'}},bia:{}});
  const e=await snapshot({raiz,agora,buscar});const ana=e.pessoas.find(p=>p.id==='ana');const bia=e.pessoas.find(p=>p.id==='bia');
@@ -206,7 +206,7 @@ test('perfis exibem papel, atividade observada e rotinas sem conteúdo privado',
  const {atividadePara}=await import('../publico/vista.mjs');assert.equal(atividadePara(e,null,'ana').length,2);assert.deepEqual(atividadePara(e,null,'bia'),[]);
 });
 
-test('última execução agrega entregas parciais sem depender da ordem dos destinos', async t => {
+test('last run aggregates partial deliveries regardless of destination order', async t => {
   const { snapshot } = await import('./estado.mjs');
   const { raiz, gravar } = await fixture(t);
   const quando = '2026-10-09T09:00:00Z';
@@ -232,7 +232,7 @@ test('última execução agrega entregas parciais sem depender da ordem dos dest
   assert.equal(posterior.crons[0].ultima, '2026-10-09T09:30:00.000Z');
 });
 
-test('erros repetidos agrupam por origem e tipo na janela de 7 dias, cruzando dois meses, sem a frase', async t => {
+test('repeated errors group by origin and type in 7 day window, across two months, without sentence', async t => {
   const { snapshot } = await import('./estado.mjs');
   const { errosPara } = await import('../publico/vista.mjs');
   const { raiz, gravar } = await fixture(t);
@@ -289,7 +289,7 @@ async function estadoDoOpenClaw(t, perfis) {
 }
 const respostaDoModelo=(custo,run)=>({role:'assistant',content:[{type:'text',text:'SEGREDO_RESPOSTA'}],provider:'opencode-go',model:'deepseek-v4.1-flash',usage:{input:1000,output:200,cacheRead:300,cacheWrite:0,cost:{total:custo}},__openclaw:{runId:run}});
 const resultadoDeTool={role:'toolResult',toolName:'read',content:[{type:'text',text:'SEGREDO_TOOL'}]};
-test('consumo sem leitura do uso: modelos, provedores sem medição e tetos padrão, sem aviso', async t => {
+test('consumption without use read: models, unmeasured providers and default caps, no notice', async t => {
  const {snapshot}=await import('./estado.mjs'); const {raiz}=await fixture(t); const e=await snapshot({raiz,agora,buscar}); const c=e.consumo;
  assert.deepEqual(c.modelo,{principal:'opencode-go/deepseek-v4.1-flash',reserva:'deepseek/deepseek-flash',ultimo:null});
  assert.deepEqual(c.provedores.map(p=>[p.id,p.papel,p.estado,p.saldo,p.motivo,p.quando]),[['opencode-go','principal','sem-medicao',null,'ainda não medido',null],['deepseek','reserva','sem-medicao',null,'ainda não medido',null]]);
@@ -297,7 +297,7 @@ test('consumo sem leitura do uso: modelos, provedores sem medição e tetos padr
  assert.deepEqual(c.pessoas,[{id:'ana',dono:false,hoje:null,teto:{usdPorDia:0.5,toolsPorTurno:20,bloqueia:true,extraHoje:0},fracao:null,estourou:false}]);
  assert.ok(!e.avisos.some(a=>/consumo|tetos/.test(a)));
 });
-test('consumo soma o dia por pessoa contra o teto dela, marca quem estourou e não leva texto de conversa', async t => {
+test('consumption sums day per person against their cap, marks who blew, carries no conversation text', async t => {
  const {snapshot}=await import('./estado.mjs'); const {raiz,gravar}=await fixture(t);
  await gravar(relativo.pessoas,{ana:{numero:'+5511999999999'},bia:{},gustavo:{dono:true}}); await gravar(relativo.tetos,{padrao:{usdPorDia:0.01},pessoas:{bia:{usdPorDia:1,toolsPorTurno:5}}});
  const estadoOpenClaw=await estadoDoOpenClaw(t,{ana:[{role:'user',content:'SEGREDO_PERGUNTA'},respostaDoModelo(0.004,'r1'),resultadoDeTool,resultadoDeTool,respostaDoModelo(0.008,'r1')],gustavo:[respostaDoModelo(0.05,'r2')]});
@@ -309,7 +309,7 @@ test('consumo soma o dia por pessoa contra o teto dela, marca quem estourou e n�
  assert.equal(c.modelo.ultimo.modelo,'opencode-go/deepseek-v4.1-flash'); assert.equal(c.modelo.ultimo.papel,'principal'); assert.equal(c.uso.motivo,null); assert.equal(c.uso.quando,new Date(agora).toISOString());
  const texto=JSON.stringify(e); for(const segredo of ['SEGREDO','SECRETO','+5511']) assert.ok(!texto.includes(segredo),segredo); assert.ok(!e.avisos.some(a=>/consumo|tetos/.test(a)));
 });
-test('consumo: tetos inválidos caem no padrão e banco ilegível deixa a pessoa sem número, os dois com aviso', async t => {
+test('consumption: invalid caps fall to default and unreadable database leaves person numberless, both with notice', async t => {
  // Without real database: with BRAIN_DB_URL day usage would come from another test diary, and "unreadable database" would not happen.
  const urlAntes=process.env.BRAIN_DB_URL; delete process.env.BRAIN_DB_URL; t.after(()=>{ if(urlAntes!==undefined) process.env.BRAIN_DB_URL=urlAntes; });
  const {snapshot}=await import('./estado.mjs'); const {raiz,gravar}=await fixture(t); await gravar(relativo.pessoas,{ana:{},bia:{}}); await gravar(relativo.tetos,{padrao:{usdPorDia:-1}});
@@ -317,7 +317,7 @@ test('consumo: tetos inválidos caem no padrão e banco ilegível deixa a pessoa
  assert.ok(e.avisos.includes('tetos: arquivo inválido')); assert.ok(e.avisos.includes('consumo: uso indisponível'));
  assert.deepEqual(c.pessoas.map(p=>[p.id,p.hoje?.usd??null,p.teto.usdPorDia,p.fracao]),[['ana',null,0.5,null],['bia',0.25,0.5,0.5]]); assert.equal(c.total.usd,0.25);
 });
-test('consumo mostra o que o vigia mediu do provedor: saldo, piso e falha, sem chamar ninguém', async t => {
+test('consumption shows what watchdog measured of provider: balance, floor and failure, calling nobody', async t => {
  const {snapshot}=await import('./estado.mjs'); const {execFileSync}=await import('node:child_process'); const {raiz}=await fixture(t); execFileSync('git',['init','-q',raiz]);
  await writeFile(join(raiz,'.git/brain-provedor.json'),JSON.stringify({'opencode-go':{estado:'chave-recusada',quando:agora-60000,saldo:null,chave:'SEGREDO_CHAVE'},deepseek:{estado:'ok',quando:agora-120000,saldo:{valor:1.5,moeda:'USD'}}}));
  const pedidos=[]; const e=await snapshot({raiz,agora,buscar:async url=>{pedidos.push(url);return buscar();}}); const [go,ds]=e.consumo.provedores;
@@ -325,7 +325,7 @@ test('consumo mostra o que o vigia mediu do provedor: saldo, piso e falha, sem c
  assert.deepEqual(ds,{id:'deepseek',papel:'reserva',modelo:'deepseek/deepseek-flash',estado:'ok',falha:null,saldo:{valor:1.5,moeda:'USD'},motivo:null,quando:new Date(agora-120000).toISOString(),piso:2,abaixoDoPiso:true});
  assert.ok(pedidos.every(url=>url.includes('127.0.0.1'))); assert.ok(!JSON.stringify(e).includes('SEGREDO'));
 });
-test('conexões somam as contas ativas da Composio, sem tocar a rede', async t => {
+test('connections sum active Composio accounts, without touching network', async t => {
  const {snapshot} = await import('./estado.mjs'); const {contasAtivas,listarContas}=await import('../../ops/conexoes/composio.mjs'); const {raiz,gravar}=await fixture(t);
  await gravar(relativo.pessoas,{ana:{dono:true}}); await gravar(relativo.integracoes,{composio:{ativa:true,modo:'leitura',url:'${COMPOSIO_MCP_URL}',headers:{Authorization:'Bearer ${COMPOSIO_MCP_TOKEN}'},tools:['GMAIL_FETCH_EMAILS']}});
  const contas=[{toolkit:'gmail',conta:'a@x.com'},{toolkit:'googlesheets',conta:'a@x.com'},{toolkit:'one_drive',conta:''}];
@@ -344,7 +344,7 @@ test('conexões somam as contas ativas da Composio, sem tocar a rede', async t =
  assert.equal((await listarContas({raiz,env:{COMPOSIO_MCP_URL:'http://fake',COMPOSIO_MCP_TOKEN:'t'},buscar:rede})).length,2); assert.equal(visto[0],'http://fake');
  await assert.rejects(listarContas({raiz,env:{},buscar:rede}));
 });
-test('Composio só é consultada pelo botão: estado não busca, POST exige csrf e troca a lista', async t => {
+test('Composio only queried by button: state does not fetch, POST asks csrf and swaps list', async t => {
  const {raiz,gravar}=await fixture(t); await gravar(relativo.pessoas,{ana:{dono:true}}); await gravar(relativo.integracoes,{composio:{ativa:true,modo:'leitura',url:'${COMPOSIO_MCP_URL}',headers:{Authorization:'Bearer ${COMPOSIO_MCP_TOKEN}'},tools:['GMAIL_FETCH_EMAILS']}});
  const {criarServidor}=await import('./server.mjs'); let chamadas=0,falhar=false;
  const corpo={successful:true,data:{results:{gmail:{status:'active',accounts:[{status:'active',user_info:{email:'a@x.com'}}]},googlesheets:{status:'active',accounts:[{status:'active'}]},linkedin:{status:'active',accounts:[{status:'active'}]}}}};
@@ -369,7 +369,7 @@ test('Composio só é consultada pelo botão: estado não busca, POST exige csrf
  falhar=true; const ruim=await post({'x-painel-csrf':csrf}); assert.equal(ruim.status,502); assert.match((await ruim.json()).erro,/Composio/); assert.equal(await nota(),'via Composio · a@x.com');
 });
 
-test('contas da Composio sobrevivem ao reinício do painel', async t => {
+test('Composio accounts survive dashboard restart', async t => {
  const {raiz,gravar}=await fixture(t); await gravar(relativo.pessoas,{ana:{dono:true}}); await gravar(relativo.integracoes,{composio:{ativa:true,modo:'leitura',url:'${COMPOSIO_MCP_URL}',headers:{Authorization:'Bearer ${COMPOSIO_MCP_TOKEN}'},tools:['GMAIL_FETCH_EMAILS']}});
  const {lerContasSalvas,salvarContas}=await import('../../ops/conexoes/composio.mjs');
  assert.deepEqual(lerContasSalvas(raiz),[]);
@@ -384,7 +384,7 @@ test('contas da Composio sobrevivem ao reinício do painel', async t => {
 });
 
 // An import without file to serve takes down whole page script in browser.
-test('todo módulo importado pelas páginas existe em publico/ (ou em ops/comum, nas rotas COMUNS)', async () => {
+test('every module pages import exists in publico/ (or ops/comum, on COMUNS routes)', async () => {
   const { readdir, access } = await import('node:fs/promises');
   const publica = join(import.meta.dirname, '../publico'), comum = join(import.meta.dirname, '../../ops/comum');
   const servidor = await readFile(join(import.meta.dirname, 'server.mjs'), 'utf8');
@@ -398,7 +398,7 @@ test('todo módulo importado pelas páginas existe em publico/ (ou em ops/comum,
   }
 });
 
-test('arquivos do agente: sessão, só o dono, inline só PDF e imagem, sem fuga da pasta', async t => {
+test('agent files: session, owner only, inline only PDF and image, no folder escape', async t => {
  const {raiz,gravar}=await fixture(t); const {symlink,mkdir:mk}=await import('node:fs/promises');
  await gravar(relativo.pessoas,{ana:{dono:true}}); await writeFile(join(raiz,'.env'),'x');
  const pasta=join(raiz,'privado/ana/arquivos'); await mk(pasta,{recursive:true}); await mk(join(raiz,'privado/bia/arquivos'),{recursive:true});
@@ -416,7 +416,7 @@ test('arquivos do agente: sessão, só o dono, inline só PDF e imagem, sem fuga
  assert.equal((await fetch(url+'/api/arquivos/r.pdf',{headers,method:'POST'})).status,404);
 });
 
-test('passos do agente: só o dono logado lê, por conversa, desde o byte pedido', async t => {
+test('agent steps: only logged owner reads, per conversation, from asked byte', async t => {
  const {raiz,gravar}=await fixture(t); await gravar(relativo.pessoas,{ana:{dono:true}}); await writeFile(join(raiz,'.env'),'x');
  const {registrarPasso}=await import('../../ops/agente/passos.mjs'); const estado=await mkdtemp(join(tmpdir(),'estado-')); t.after(()=>rm(estado, { recursive:true,force:true, maxRetries: 9, retryDelay: 50 }));
  const conversa='11111111-2222-3333-4444-555555555555';
@@ -429,7 +429,7 @@ test('passos do agente: só o dono logado lê, por conversa, desde o byte pedido
  assert.deepEqual((await (await fetch(`${url}/api/agente/passos?conversa=${conversa}&desde=${r.pos}`,{headers})).json()).eventos,[]);
 });
 
-test('turnos do agente: só o dono logado lê; vêm os turnos acabados, sem o pensamento; saída só do passo que falhou, cortada no fim', async t => {
+test('agent turns: only logged owner reads; finished turns come, without thinking; output only of failed step, cut at end', async t => {
  const {raiz,gravar}=await fixture(t); await gravar(relativo.pessoas,{ana:{dono:true}}); await writeFile(join(raiz,'.env'),'x');
  const {registrarPasso}=await import('../../ops/agente/passos.mjs'); const estado=await mkdtemp(join(tmpdir(),'estado-')); t.after(()=>rm(estado, { recursive:true,force:true, maxRetries: 9, retryDelay: 50 }));
  const conversa='11111111-2222-3333-4444-555555555555';
@@ -452,7 +452,7 @@ test('turnos do agente: só o dono logado lê; vêm os turnos acabados, sem o pe
  assert.ok(saida.startsWith('…')); assert.ok(saida.endsWith('linha 59 '+'x'.repeat(20))); assert.equal(saida.split('\n').length,40); assert.ok(saida.startsWith('…linha 20 ')); assert.ok(Buffer.byteLength(saida)<=4096+3);
 });
 
-test('turnos de conversa do Telegram: vêm da sessão do gateway só quando o id da conversa, refeito, bate com ela', async t => {
+test('Telegram conversation turns: come from gateway session only when conversation id, remade, matches', async t => {
  const {raiz,gravar}=await fixture(t); await gravar(relativo.pessoas,{ana:{dono:true}}); await writeFile(join(raiz,'.env'),'x');
  const {registrarPasso}=await import('../../ops/agente/passos.mjs'); const {idDaConversa}=await import('../../ops/canal/historico.mjs');
  const estado=await mkdtemp(join(tmpdir(),'estado-')); t.after(()=>rm(estado, { recursive:true,force:true, maxRetries: 9, retryDelay: 50 }));
@@ -468,7 +468,7 @@ test('turnos de conversa do Telegram: vêm da sessão do gateway só quando o id
  assert.equal((await fetch(`${url}/api/agente/turnos?conversa=${conversa}&sessao=../x&canal=telegram`,{headers})).status,404);
 });
 
-test('aprovações: só o dono logado vê e decide os pedidos do perfil dele; o sino lista os pendentes de todas as conversas', async t => {
+test('approvals: only logged owner sees and decides their profile requests; bell lists pendings of all conversations', async t => {
  const {raiz,gravar}=await fixture(t); await gravar(relativo.pessoas,{ana:{dono:true}}); await writeFile(join(raiz,'.env'),'x');
  const {conferir,registroEmMemoria}=await import('../../ops/aprovacao/aprovacao.mjs'); const estado=registroEmMemoria();
  const c1='11111111-2222-3333-4444-555555555555', c2='66666666-7777-8888-9999-000000000000', clique={toolName:'playwright__browser_click',params:{element:'Enviar',ref:'e1'}};
@@ -493,7 +493,7 @@ test('aprovações: só o dono logado vê e decide os pedidos do perfil dele; o 
  assert.equal((await (await fetch(`${url}/api/aprovacoes/pendentes`,{headers})).json()).aprovacoes.length,1);
 });
 
-test('aprovações: decidir pedido do Telegram retoma o agente uma vez; painel e rotina não', async t => {
+test('approvals: deciding Telegram request resumes agent once; dashboard and routine no', async t => {
  const {raiz,gravar}=await fixture(t); await gravar(relativo.pessoas,{ana:{dono:true}}); await writeFile(join(raiz,'.env'),'x');
  const {conferir,registroEmMemoria}=await import('../../ops/aprovacao/aprovacao.mjs'); const estado=registroEmMemoria();
  const clique=n=>({toolName:'playwright__browser_click',params:{element:'Enviar '+n,ref:'e'+n}}), chave='agent:ana:telegram:direct:123456';
@@ -516,7 +516,7 @@ test('aprovações: decidir pedido do Telegram retoma o agente uma vez; painel e
  assert.deepEqual(chamadas,[[zap.id,'aceitar'],[zap2.id,'recusar']]);
 });
 
-test('aprovações: a conversa do Telegram mostra os pedidos do zap do dono dentro da janela dela, e só eles', async t => {
+test('approvals: Telegram conversation shows owner zap requests within its window, only those', async t => {
  const {raiz,gravar}=await fixture(t); await gravar(relativo.pessoas,{ana:{dono:true}}); await writeFile(join(raiz,'.env'),'x');
  const {conferir,registroEmMemoria}=await import('../../ops/aprovacao/aprovacao.mjs'); const estado=registroEmMemoria();
  const z1='aaaaaaaa-2222-3333-4444-555555555555', z2='bbbbbbbb-2222-3333-4444-555555555555', p1='cccccccc-2222-3333-4444-555555555555', clique={toolName:'playwright__browser_click',params:{element:'Enviar',ref:'e1'}};
@@ -536,7 +536,7 @@ test('aprovações: a conversa do Telegram mostra os pedidos do zap do dono dent
  assert.deepEqual(await ids(p1),[]);
 });
 
-test('aprovações: a conversa do WhatsApp mostra os pedidos do WhatsApp e não os do Telegram da mesma janela, e o contrário', async t => {
+test('approvals: WhatsApp conversation shows WhatsApp requests not Telegram ones of same window, and reverse', async t => {
  const {raiz,gravar}=await fixture(t); await gravar(relativo.pessoas,{ana:{dono:true}}); await writeFile(join(raiz,'.env'),'x');
  const {conferir,registroEmMemoria}=await import('../../ops/aprovacao/aprovacao.mjs'); const estado=registroEmMemoria();
  const w='aaaaaaaa-2222-3333-4444-555555555555', tg='bbbbbbbb-2222-3333-4444-555555555555', clique={toolName:'playwright__browser_click',params:{element:'Enviar',ref:'e1'}};
@@ -551,7 +551,7 @@ test('aprovações: a conversa do WhatsApp mostra os pedidos do WhatsApp e não 
  assert.deepEqual((await ids(tg)).map(a=>[a.id,a.caminho]),[[doTelegram.id,'telegram']]);
 });
 
-test('login por pessoa: senha scrypt do perfil dono, sessão leva a pessoa, PAINEL_SENHA antigo sai e o bloqueio é por usuário', async t => {
+test('per-person login: scrypt password of owner profile, session carries person, old PAINEL_SENHA leaves, block per user', async t => {
  const {raiz,gravar}=await fixture(t); await gravar(relativo.pessoas,{ana:{dono:true},bia:{dono:true},caio:{}}); await writeFile(join(raiz,'.env'),'x');
  const {definirSenha}=await import('../../ops/pessoas/senha.mjs'); definirSenha(raiz,'ana','senha-da-ana-123'); definirSenha(raiz,'bia','senha-da-bia-123');
  let relogio=agora; const {url,entrar}=await subir(t,raiz,'senha-antiga',()=>relogio);
@@ -576,14 +576,14 @@ test('login por pessoa: senha scrypt do perfil dono, sessão leva a pessoa, PAIN
  assert.equal((await fetch(url+'/api/agente',{headers})).status,401);
 });
 
-test('sem senhas.json e sem PAINEL_SENHA o painel não sobe; só com senhas.json, sobe', async t => {
+test('without senhas.json and PAINEL_SENHA dashboard does not start; with senhas.json only, starts', async t => {
  const {raiz,gravar}=await fixture(t); await gravar(relativo.pessoas,{ana:{dono:true}});
  const {criarServidor}=await import('./server.mjs'); assert.throws(()=>criarServidor({raiz}),/senha obrigatória/);
  const {definirSenha}=await import('../../ops/pessoas/senha.mjs'); definirSenha(raiz,'ana','senha-da-ana-123');
  assert.doesNotThrow(()=>criarServidor({raiz}));
 });
 
-test('túnel: com PAINEL_DOMINIO aceita a origem pública, cookie Secure e Strict, IP do CF-Connecting-IP; sem ele o cabeçalho é ignorado', async t => {
+test('tunnel: with PAINEL_DOMINIO accepts public origin, Secure and Strict cookie, CF-Connecting-IP IP; without it header ignored', async t => {
  const {raiz}=await fixture(t);
  const {entrar}=await subir(t,raiz,'uma-senha',undefined,{env:{PAINEL_DOMINIO:'Painel.Exemplo.com.br'}});
  const pub={origin:'https://painel.exemplo.com.br','cf-connecting-ip':'203.0.113.7'};
@@ -604,7 +604,7 @@ test('túnel: com PAINEL_DOMINIO aceita a origem pública, cookie Secure e Stric
  assert.equal((await local.entrar('dono','uma-senha',{origin:'https://painel.exemplo.com.br'})).status,403);
 });
 
-test('passos ao vivo: a conversa fica de quem a usou primeiro; outra pessoa não lê nem escreve nela', async t => {
+test('live steps: conversation belongs to who used it first; other person neither reads nor writes', async t => {
  const {raiz,gravar}=await fixture(t); await gravar(relativo.pessoas,{ana:{dono:true},bia:{dono:true}}); await writeFile(join(raiz,'.env'),'x');
  const {definirSenha}=await import('../../ops/pessoas/senha.mjs'); definirSenha(raiz,'ana','senha-da-ana-123'); definirSenha(raiz,'bia','senha-da-bia-123');
  const estado=await mkdtemp(join(tmpdir(),'estado-')); t.after(()=>rm(estado, { recursive:true,force:true, maxRetries: 9, retryDelay: 50 }));
@@ -638,7 +638,7 @@ async function conversasFalsas() {
   janelaDoZap:async(p,id)=>{const c=linhas.get(id); if(c?.pessoa!==p||!['telegram','whatsapp'].includes(c.canal)) return null; const depois=[...linhas.values()].filter(x=>x.pessoa===p&&x.canal===c.canal&&x.criada>c.criada).map(x=>x.criada); return {criada:c.criada,proxima:depois.length?Math.min(...depois):null,canal:c.canal};}};
 }
 
-test('conversas: cada pessoa lista, grava e esconde só as dela; a dona no banco vale para passos e mensagem', async t => {
+test('conversations: each person lists, writes and hides only theirs; database owner counts for steps and message', async t => {
  const {raiz,gravar}=await fixture(t); await gravar(relativo.pessoas,{ana:{dono:true},bia:{dono:true}}); await writeFile(join(raiz,'.env'),'x');
  const {definirSenha}=await import('../../ops/pessoas/senha.mjs'); definirSenha(raiz,'ana','senha-da-ana-123'); definirSenha(raiz,'bia','senha-da-bia-123');
  const estado=await mkdtemp(join(tmpdir(),'estado-')); t.after(()=>rm(estado, { recursive:true,force:true, maxRetries: 9, retryDelay: 50 }));
@@ -670,7 +670,7 @@ test('conversas: cada pessoa lista, grava e esconde só as dela; a dona no banco
 });
 
 // Only owner enters dashboard (senha.mjs); other owner does not rename conversation not theirs.
-test('conversas: renomear com CSRF, só a conversa da pessoa; título vazio ou longo é recusado', async t => {
+test('conversations: rename with CSRF, person\'s conversation only; empty or long title refused', async t => {
  const {raiz,gravar}=await fixture(t); await gravar(relativo.pessoas,{ana:{dono:true},bia:{dono:true}}); await writeFile(join(raiz,'.env'),'x');
  const {definirSenha}=await import('../../ops/pessoas/senha.mjs'); definirSenha(raiz,'ana','senha-da-ana-123'); definirSenha(raiz,'bia','senha-da-bia-123');
  const conversas=await conversasFalsas();
@@ -691,7 +691,7 @@ test('conversas: renomear com CSRF, só a conversa da pessoa; título vazio ou l
  assert.equal(conversas.linhas.get(id).titulo,'Fechamento de novembro');
 });
 
-test('conversas: o servidor grava a troca assim que o agente responde, sem depender do navegador', async t => {
+test('conversations: server writes exchange as soon as agent answers, without depending on browser', async t => {
  const {raiz,gravar}=await fixture(t); await gravar(relativo.pessoas,{ana:{dono:true}}); await writeFile(join(raiz,'.env'),'x');
  const conversas=await conversasFalsas();
  const agente=(await import('./agente.mjs')).criarAgente({raiz,perguntar:async()=>({texto:'Abri o vídeo.',custo:0.02,modelo:'deepseek/deepseek-chat'}),env:{}});
@@ -706,12 +706,12 @@ test('conversas: o servidor grava a troca assim que o agente responde, sem depen
  assert.equal(c.mensagens[1].custo,0.02);
 });
 
-test('conversas: sem banco configurado a rota responde 503 com a frase, sem gravar em outro lugar', async t => {
+test('conversations: without database configured route answers 503 with sentence, writing nowhere else', async t => {
  const {raiz,gravar}=await fixture(t); await gravar(relativo.pessoas,{ana:{dono:true}}); await writeFile(join(raiz,'.env'),'x'); const {url,sessao}=await subir(t,raiz,'uma-senha',undefined,{env:{}}); const headers=await sessao();
  const r=await fetch(`${url}/api/conversas`,{headers}); assert.equal(r.status,503); assert.match((await r.json()).erro,/Banco/);
 });
 
-test('cache: arquivo com o ?v= dele fica guardado, versão velha não; imagem sem ?v= guarda um dia com ETag e 304', async t => {
+test('cache: file with its ?v= stays stored, old version no; image without ?v= keeps a day with ETag and 304', async t => {
  const {raiz,gravar}=await fixture(t); await gravar(relativo.pessoas,{ana:{dono:true}}); const {url,sessao}=await subir(t,raiz,'uma-senha'); const headers=await sessao();
  const html=await (await fetch(url+'/',{headers})).text();
  const [,v]=/src="\/equipe\.js\?v=([0-9a-f]{12})"/.exec(html);
@@ -730,7 +730,7 @@ test('cache: arquivo com o ?v= dele fica guardado, versão velha não; imagem se
  assert.equal((await fetch(url+'/personagens/revy.png',{redirect:'manual'})).status,302,'imagem do painel segue pedindo sessão');
  const api=await fetch(url+'/api/agente',{headers}); assert.equal(api.headers.get('etag'),null); assert.notEqual(api.headers.get('cache-control'),'private, max-age=86400, stale-while-revalidate=604800');
 });
-test('push: manifest, ícones e service worker sem login; chave e inscrição só com sessão e CSRF', async t => {
+test('push: manifest, icons and service worker without login; key and subscription only with session and CSRF', async t => {
  const {raiz,gravar}=await fixture(t); await gravar(relativo.pessoas,{ana:{dono:true}}); await writeFile(join(raiz,'.env'),'x');
  const chamadas=[]; const push={chavePublica:()=>'CHAVE',inscrever:async(p,d)=>{chamadas.push(['inscrever',p,d.endpoint]);return {inscrito:true};},remover:async()=>({removido:true}),marcarPresenca:async(p)=>{chamadas.push(['presenca',p]);},avisar:async()=>0,avisosDesde:async(p,desde)=>{chamadas.push(['avisos',p,desde]);return {ultimo:'7',avisos:[]};}};
  const {url,sessao}=await subir(t,raiz,'uma-senha',undefined,{push}); const headers=await sessao();
@@ -749,7 +749,7 @@ test('push: manifest, ícones e service worker sem login; chave e inscrição s�
  assert.deepEqual(chamadas,[['inscrever','ana','https://x/1'],['presenca','ana'],['avisos','ana','3']]);
 });
 
-test('rede de casa: PAINEL_HOST valida o IP e o login por IP da LAN funciona em http, sem Secure, com CSRF só para o próprio Host', async t => {
+test('home network: PAINEL_HOST validates IP and LAN IP login works on http, without Secure, CSRF only for own Host', async t => {
  const {hospedeDoPainel}=await import('./server.mjs');
  assert.equal(hospedeDoPainel({}),'127.0.0.1'); assert.equal(hospedeDoPainel({PAINEL_HOST:' '}),'127.0.0.1');
  assert.equal(hospedeDoPainel({PAINEL_HOST:'0.0.0.0'}),'0.0.0.0'); assert.equal(hospedeDoPainel({PAINEL_HOST:'192.168.0.10'}),'192.168.0.10');
@@ -768,12 +768,12 @@ test('rede de casa: PAINEL_HOST valida o IP e o login por IP da LAN funciona em 
  assert.equal((await post({host:lan,origin:'http://192.168.0.99:8787'})).statusCode,403);
  assert.equal((await post({host:lan,origin:'https://evil.invalid'})).statusCode,403);
 });
-test('WhatsApp volta ao painel só pela página /whatsapp: o html cru e a rota solta seguem em 404', async t => {
+test('WhatsApp returns to dashboard only by /whatsapp page: raw html and loose route stay 404', async t => {
  const {raiz}=await fixture(t); const {url,sessao}=await subir(t,raiz,'uma-senha'); const headers=await sessao();
  for(const caminho of ['/whatsapp.html','/api/whatsapp']) assert.equal((await fetch(url+caminho,{headers})).status,404,caminho);
  assert.equal((await fetch(url+'/whatsapp',{headers})).status,200);
 });
-test('/api/telegram: só o dono; conectado vem do getMe injetado, em cache, sem token na resposta', async t => {
+test('/api/telegram: owner only; conectado comes from injected getMe, cached, no token in answer', async t => {
  const {raiz,gravar}=await fixture(t); await gravar(relativo.pessoas,{ana:{dono:true,telegram:{id:700700700}}}); await writeFile(join(raiz,'.env'),'x');
  const {definirSenha}=await import('../../ops/pessoas/senha.mjs'); definirSenha(raiz,'ana','senha-da-ana-123');
  await writeFile(join(raiz,relativo.cronsLog),JSON.stringify({quando:'2026-10-09T09:00:00.000Z',id:'a',entregue:true})+'\n');
@@ -794,7 +794,7 @@ test('/api/telegram: só o dono; conectado vem do getMe injetado, em cache, sem 
  assert.ok(!(await colaboradora.text()).includes('gustavo_bot'));
 });
 
-test('avisos do sino: lista sem sessão é 401; com sessão traz rotina, lembrete e alerta; marcar lidos zera o contador', async t => {
+test('bell notices: list without session is 401; with session brings routine, reminder and alert; mark read zeroes counter', async t => {
  const {raiz,gravar}=await fixture(t); await gravar(relativo.pessoas,{ana:{dono:true}}); await writeFile(join(raiz,'.env'),'x');
  registrarAviso(raiz,{tipo:'rotina',titulo:'Resumo',texto:'42 horas'}); registrarAviso(raiz,{tipo:'alerta',titulo:'Timer parado'});
  const {url,sessao}=await subir(t,raiz,'uma-senha'); const headers=await sessao();
@@ -806,7 +806,7 @@ test('avisos do sino: lista sem sessão é 401; com sessão traz rotina, lembret
  assert.equal((await (await fetch(url+'/api/avisos',{headers})).json()).novos,0);
 });
 
-test('avisos do sino: colaboradora logada recebe 403 nas duas rotas; o dono recebe 200', async t => {
+test('bell notices: logged collaborator gets 403 on both routes; owner 200', async t => {
  const {raiz,gravar}=await fixture(t); await gravar(relativo.pessoas,{ana:{dono:true},bia:{dono:true}}); await writeFile(join(raiz,'.env'),'x');
  const {definirSenha}=await import('../../ops/pessoas/senha.mjs'); definirSenha(raiz,'ana','senha-da-ana-123'); definirSenha(raiz,'bia','senha-da-bia-123');
  registrarAviso(raiz,{tipo:'alerta',titulo:'Timer parado'});
@@ -821,7 +821,7 @@ test('avisos do sino: colaboradora logada recebe 403 nas duas rotas; o dono rece
  assert.equal((await fetch(url+'/api/avisos',{headers:ana.headers})).status,200);
  assert.equal((await post(ana)).status,200);
 });
-test('sino: dispensar e desfazer pedem sessão do dono e CSRF, validam os itens e valem para a próxima leitura', async t => {
+test('bell: dismiss and undo ask owner session and CSRF, validate items and hold for next read', async t => {
  const {dispensadosEmMemoria}=await import('../../ops/operacao/sino-dispensados.mjs');
  const {raiz,gravar}=await fixture(t); await gravar(relativo.pessoas,{ana:{dono:true}}); await writeFile(join(raiz,'.env'),'x');
  const sino=dispensadosEmMemoria(); const {url,sessao}=await subir(t,raiz,'uma-senha',undefined,{sino}); const headers=await sessao();
@@ -839,7 +839,7 @@ test('sino: dispensar e desfazer pedem sessão do dono e CSRF, validam os itens 
  assert.equal((await post('/api/sino/desfazer',{chaves:['prosp-1']})).status,200);
  assert.deepEqual((await (await fetch(url+'/api/sino/dispensados',{headers})).json()).dispensados,[itens[1]]);
 });
-test('sino: quem deixou de ser dono recebe 401 ao ler, dispensar e desfazer', async t => {
+test('bell: stopped owner gets 401 on read, dismiss and undo', async t => {
  const {dispensadosEmMemoria}=await import('../../ops/operacao/sino-dispensados.mjs');
  const {raiz,gravar}=await fixture(t); await gravar(relativo.pessoas,{ana:{dono:true},bia:{dono:true}}); await writeFile(join(raiz,'.env'),'x');
  const {definirSenha}=await import('../../ops/pessoas/senha.mjs'); definirSenha(raiz,'bia','senha-da-bia-123');
@@ -852,7 +852,7 @@ test('sino: quem deixou de ser dono recebe 401 ao ler, dispensar e desfazer', as
  assert.equal((await post('/api/sino/desfazer',{chaves:['prosp-1']})).status,401);
  assert.deepEqual(await sino.listar('bia'),[]);
 });
-test('/ abre a Equipe e o mapa mora em /mapa', async t=>{
+test('/ opens Team and map lives at /mapa', async t=>{
  const {raiz}=await fixture(t); const {url,sessao}=await subir(t,raiz,'uma-senha'); const headers=await sessao();
  const mapa=await fetch(url+'/mapa',{headers}); assert.equal(mapa.status,200); assert.ok((await mapa.text()).includes('id="mapa"'));
  const equipe=await (await fetch(url+'/',{headers})).text(); assert.ok(equipe.includes('id="t-equipe"')); assert.ok(!equipe.includes('<!--trilho-->')); assert.ok(!equipe.includes('id="mapa"'));
@@ -860,7 +860,7 @@ test('/ abre a Equipe e o mapa mora em /mapa', async t=>{
  assert.ok(equipe.indexOf('/ir-ao-mapa.js')>0&&equipe.indexOf('/ir-ao-mapa.js')<equipe.indexOf('stylesheet'),'redirecionamento de hash antes do CSS');
  const regras=await (await fetch(url+'/especulacao.json',{headers})).json(); assert.ok(regras.prerender[0].where.and[1].not.href_matches.includes('/mapa\\?fila*'));
 });
-test('links antigos /#secao caem em /mapa#secao e /#conexoes em /conexoes', async t=>{
+test('old links /#secao fall on /mapa#secao and /#conexoes on /conexoes', async t=>{
  const {encontrarChrome}=await import('../../ops/arquivos/arquivos.mjs'); const CHROME=encontrarChrome(); if(!CHROME) return t.skip('sem Chrome');
  const {chromium}=await import('playwright'); const {raiz}=await fixture(t); const {url,sessao}=await subir(t,raiz,'uma-senha'); const {cookie}=await sessao();
  const navegador=await chromium.launch({executablePath:CHROME,headless:true}); t.after(()=>navegador.close());
@@ -868,7 +868,7 @@ test('links antigos /#secao caem em /mapa#secao e /#conexoes em /conexoes', asyn
  await p.goto(url+'/#skills'); await p.waitForURL(url+'/mapa#skills'); await p.locator('#painel.on').waitFor(); assert.equal(await p.locator('#painel.on').count(),1);
  await p.goto(url+'/#conexoes'); await p.waitForURL(url+'/conexoes'); await p.goto(url+'/'); assert.equal(await p.locator('#t-equipe').count(),1);
 });
-test('snapshot leva os agentes do dono com as contas que usam e o nome do centro', async t => {
+test('snapshot carries owner agents with accounts they use and center name', async t => {
  const {snapshot} = await import('./estado.mjs'); const {raiz,gravar}=await fixture(t);
  await gravar(relativo.pessoas,{ana:{dono:true}}); await gravar(relativo.integracoes,{composio:{url:'${COMPOSIO_URL}',tools:['NOME_EXATO']}});
  await gravar('config/agentes.json',{agentes:{financas:{nome:'Finanças',personagem:'x',faz:'f',modelo:'m',contas:['github','conta-sumida'],criadoEm:'2026-12-01T00:00:00Z'}}});
@@ -877,18 +877,18 @@ test('snapshot leva os agentes do dono com as contas que usam e o nome do centro
  assert.ok(e.agentes[0].contas.length > 0 && e.agentes[0].contas.every(c=>e.conexoes.some(f=>f.id===c))); // Revy uses own accounts, like others
  assert.ok(e.agentes[1].contas.every(c=>e.conexoes.some(f=>f.id===c)));
 });
-test('registro de agentes quebrado: snapshot sem agentes, o resto segue', async t => {
+test('broken agents registry: snapshot without agents, rest goes on', async t => {
  const {snapshot} = await import('./estado.mjs'); const {raiz,gravar}=await fixture(t);
  await gravar('config/agentes.json','{'); const e=await snapshot({raiz,agora,buscar,pessoa:'ana'});
  assert.ok(!('agentes' in e)); assert.equal(e.pessoas[0].id,'ana');
 });
-test('snapshot leva o agente da rotina quando o cron tem um', async t => {
+test('snapshot carries routine agent when cron has one', async t => {
  const {snapshot} = await import('./estado.mjs'); const {raiz,gravar}=await fixture(t);
  await gravar(relativo.crons,[{id:'a',pessoa:'ana',horario:'0 8 * * *',agente:'financas'},{id:'b',pessoa:'ana',horario:'0 8 * * *'}]);
  const e=await snapshot({raiz,agora,buscar}); assert.equal(e.crons[0].agente,'financas'); assert.ok(!('agente' in e.crons[1]));
 });
 
-test('aprovações: pedido de colaborador sobe para o dono, e decidir retoma a conversa de quem pediu (não o retomar do canal)', async t => {
+test('approvals: collaborator request goes up to owner, deciding resumes requester conversation (not channel resume)', async t => {
  const {raiz,gravar}=await fixture(t); await gravar(relativo.pessoas,{gustavo:{dono:true},ana:{agentes:['financas']}}); await writeFile(join(raiz,'.env'),'x');
  const {conferir,registroEmMemoria}=await import('../../ops/aprovacao/aprovacao.mjs'); const estado=registroEmMemoria();
  const envio={toolName:'composio__GMAIL_SEND_EMAIL',params:{recipient_email:'joao@x.com',subject:'Oi',body:'x'}};
@@ -906,7 +906,7 @@ test('aprovações: pedido de colaborador sobe para o dono, e decidir retoma a c
  assert.deepEqual(chamadas,[[dela.id,'aceitar']]); assert.deepEqual(canal,[]);
 });
 
-test('aprovações: pedido do agente do dono (com conversa, sem aprovador) decide por POST e retoma a conversa, não o retomar do canal', async t => {
+test('approvals: owner agent request (with conversation, no approver) decides by POST and resumes conversation, not channel resume', async t => {
  const {raiz,gravar}=await fixture(t); await gravar(relativo.pessoas,{gustavo:{dono:true},ana:{agentes:['financas']}}); await writeFile(join(raiz,'.env'),'x');
  const {conferir,registroEmMemoria}=await import('../../ops/aprovacao/aprovacao.mjs'); const estado=registroEmMemoria();
  const envio={toolName:'composio__GMAIL_SEND_EMAIL',params:{recipient_email:'joao@x.com',subject:'Oi',body:'x'}};
@@ -923,7 +923,7 @@ test('aprovações: pedido do agente do dono (com conversa, sem aprovador) decid
  assert.deepEqual(chamadas,[[dele.id,'aceitar']]); assert.deepEqual(canal,[]);
 });
 
-test('aprovações: pedido do Claude Code só decide, sem retomar canal nem colaborador', async t => {
+test('approvals: Claude Code request only decides, without resuming channel or collaborator', async t => {
  const {raiz,gravar}=await fixture(t); await gravar(relativo.pessoas,{gustavo:{dono:true}}); await writeFile(join(raiz,'.env'),'x');
  const {conferir,registroEmMemoria}=await import('../../ops/aprovacao/aprovacao.mjs'); const estado=registroEmMemoria();
  const sessaoCC='11111111-2222-3333-4444-555555555555';
@@ -939,7 +939,7 @@ test('aprovações: pedido do Claude Code só decide, sem retomar canal nem cola
  assert.deepEqual(chamadas,[]); assert.deepEqual(canal,[]);
 });
 
-test('aprovações: o painel escolhe o evento do review só da lista fechada; fora dela é COMMENT, e pedido que não é review ignora o campo', async t => {
+test('approvals: dashboard chooses review event from closed list only; outside is COMMENT, non-review request ignores field', async t => {
  const {raiz,gravar}=await fixture(t); await gravar(relativo.pessoas,{gustavo:{dono:true}}); await writeFile(join(raiz,'.env'),'x');
  const {conferir,registroEmMemoria,pedidoDeReview}=await import('../../ops/aprovacao/aprovacao.mjs'); const estado=registroEmMemoria();
  const rev=n=>({...pedidoDeReview({cron:{id:'r1'},pessoa:'gustavo',slug:'acme/app',numero:n,autor:'ana',url:`https://github.com/acme/app/pull/${n}`,reviewId:40+n,cabeca:'a'.repeat(40),assinatura:'b',comentarios:[],texto:'aviso'},Date.now())});
@@ -960,7 +960,7 @@ test('aprovações: o painel escolhe o evento do review só da lista fechada; fo
  const salvo=await estado.ler(comum.id); assert.equal(salvo.estado,'aceito'); assert.equal(salvo.review,undefined); assert.equal(salvo.evento,undefined);
 });
 
-test('snapshot: o modelo só aparece ligado com a chave do provedor ou com o Claude logado', async t => {
+test('snapshot: model only shows on with provider key or Claude logged', async t => {
  const {snapshot} = await import('./estado.mjs'); const {raiz,gravar}=await fixture(t); await gravar(relErros('2026-10'),'');
  const modelo=async o=>(await snapshot({raiz,agora,buscar,...o})).conexoes.find(c=>c.id==='modelo');
  const sem=await modelo({ambiente:{}}); assert.equal(sem.estado,'não configurado'); assert.equal(sem.modelo,null);
@@ -968,7 +968,7 @@ test('snapshot: o modelo só aparece ligado com a chave do provedor ou com o Cla
  const claude=await modelo({ambiente:{},claudeLogado:true}); assert.equal(claude.estado,'configurado'); assert.equal(claude.modelo,'claude-code');
 });
 
-test('arquivo com o ?v= de agora sai comprimido quando o navegador aceita; página e API seguem inteiras', async t => {
+test('file with current ?v= comes compressed when browser accepts; page and API come whole', async t => {
  const {raiz,gravar}=await fixture(t); await gravar(relativo.pessoas,{ana:{dono:true}}); const {url,sessao}=await subir(t,raiz,'uma-senha'); const headers=await sessao();
  const pagina=await fetch(url+'/',{headers:{...headers,'accept-encoding':'br, gzip'}}); assert.equal(pagina.headers.get('content-encoding'),null);
  const [,v]=/src="\/trilho\.js\?v=([0-9a-f]{12})"/.exec(await pagina.text()), alvo=`${url}/trilho.js?v=${v}`;

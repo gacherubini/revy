@@ -55,7 +55,7 @@ function bancoDoGateway(estado, entrada) {
 }
 const ler = (estado, entrada, desde) => lerTurnoNoGateway({ estado, entrada, conversa: CONVERSA, desde, abrir: (a) => new DatabaseSync(a, { readOnly: true }), descomprimir: () => Buffer.alloc(0) });
 
-test('gateway: rodando, pronto com a última fala, perdido (cortado ou parado numa tool), não começou e sem registro', (t) => {
+test('gateway: running, ready with last speech, lost (cut or stopped in tool), not started and unrecorded', (t) => {
   const estado = pasta(t), entrada = `ana--${AGENTE}`, desde = 1_000_000;
   assert.equal(ler(estado, entrada, desde).estado, 'sem-registro');
   const g = bancoDoGateway(estado, entrada);
@@ -76,7 +76,7 @@ test('gateway: rodando, pronto com a última fala, perdido (cortado ou parado nu
 });
 
 // ---------- never two running on same session ----------
-test('antes de rodar de novo: o claude órfão (desktop) é morto pelo pid gravado e o scope antigo do CLI é parado', async (t) => {
+test('before rerun: orphan claude (desktop) killed by written pid and old CLI scope stopped', async (t) => {
   const cc = await retomadaCom(t, { motor: 'claude-code', processo: { pid: 4242 } });
   await cc.r.retomar();
   assert.deepEqual(cc.ordem, ['matar 4242', 'rodar']);
@@ -86,7 +86,7 @@ test('antes de rodar de novo: o claude órfão (desktop) é morto pelo pid grava
   assert.deepEqual(oc.ordem, ['parar brain-chat-velho', 'rodar']);
 });
 
-test('claude órfão: só mata o pid que ainda é aquele claude (claude e a sessão na linha de comando); pid reaproveitado fica', async () => {
+test('orphan claude: only kills pid still that claude (claude and session on command line); reused pid stays', async () => {
   const mortos = [];
   const com = (linha) => ({ linhaDe: async () => linha, matar: (pid) => { mortos.push(pid); }, esperar: async () => {}, tentativas: 2 });
   assert.equal(await matarClaudeOrfao({ pid: 77, marca: CONVERSA, ...com(null) }), 'acabou');
@@ -104,7 +104,7 @@ test('claude órfão: só mata o pid que ainda é aquele claude (claude e a sess
   assert.equal(await matarClaudeOrfao({ pid: 77, marca: CONVERSA, nome: 'revy-checagem', linhaDe: async () => (vivo ? `/bin/sh -c : revy-checagem ${CONVERSA}` : null), matar: () => { vivo = false; }, esperar: async () => {} }), 'matou');
 });
 
-test('claude órfão de verdade: um processo com "claude" e a sessão na linha morre; um sem a sessão segue vivo', { timeout: 60_000 }, async (t) => {
+test('real orphan claude: process with "claude" and session on line dies; one without session lives', { timeout: 60_000 }, async (t) => {
   const segurar = 'setInterval(() => {}, 1000)';
   const alvo = spawn(process.execPath, ['-e', segurar, 'claude', '--resume', CONVERSA], { stdio: 'ignore', detached: process.platform !== 'win32' });
   const outro = spawn(process.execPath, ['-e', segurar, 'claude', '--resume', '00000000-0000-4000-8000-000000000000'], { stdio: 'ignore' });
@@ -128,7 +128,7 @@ function filhoFalso({ saida = '', erros = '', codigo = 0 }) {
 const RESPOSTA = JSON.stringify({ result: { payloads: [{ text: 'feito' }], meta: { agentMeta: { provider: 'opencode-go', model: 'deepseek-v4.1-flash' } } } });
 const naVps = (o) => comandoDoCli({ ...o, env: { ...o.env, XDG_RUNTIME_DIR: '/run/user/1000' }, plataforma: 'linux', temSystemdRun: true, sondar: () => true });
 
-test('CLI no scope: o mesmo cwd, o mesmo ambiente e os mesmos argumentos do CLI direto; só o systemd-run vem antes', async (t) => {
+test('CLI in scope: same cwd, environment and arguments as direct CLI; only systemd-run before', async (t) => {
   const raiz = pasta(t), chamadas = [];
   reiniciarSondaDoScope(); t.after(reiniciarSondaDoScope);
   const gerar = (comando, args, opcoes) => { chamadas.push({ comando, args, opcoes }); return filhoFalso({ saida: RESPOSTA }); };
@@ -146,7 +146,7 @@ test('CLI no scope: o mesmo cwd, o mesmo ambiente e os mesmos argumentos do CLI 
   assert.ok(s.args.includes('--scope') && s.args.includes('--collect'), '--collect: o scope some quando o CLI sai, até se falhar');
 });
 
-test('CLI no scope: o systemd-run que falha na hora (nome em uso, sem bus) roda o turno direto, sem falhar e sem rodar duas vezes', async (t) => {
+test('CLI in scope: immediately failing systemd-run (name in use, no bus) runs turn direct, without failing or twice', async (t) => {
   const raiz = pasta(t);
   reiniciarSondaDoScope(); t.after(reiniciarSondaDoScope);
   for (const recusa of ['Failed to start transient scope unit: Unit brain-chat-1.scope already exists.\n', 'Failed to connect to user scope bus via local transport: No such file or directory\n', 'Failed to create bus connection: No such file or directory\n']) {
@@ -174,7 +174,7 @@ test('CLI no scope: o systemd-run que falha na hora (nome em uso, sem bus) roda 
   assert.equal(scopeNaoSubiu('Error: model not found'), false);
 });
 
-test('subida do painel: pararEscoposOrfaos para só os brain-claude-*; um brain-chat-* que a retomada vai ler fica', () => {
+test('dashboard start: pararEscoposOrfaos stops only brain-claude-*; a brain-chat-* resume will read stays', () => {
   const chamadas = [];
   const executar = (cmd, args) => {
     chamadas.push(args);
@@ -188,7 +188,7 @@ test('subida do painel: pararEscoposOrfaos para só os brain-claude-*; um brain-
 });
 
 // ---------- gateway CLI outside dashboard cgroup ----------
-test('CLI do turno do chat: na VPS roda num scope próprio (sobrevive ao painel); sem unidade, fora do linux ou sem systemd, direto', () => {
+test('chat turn CLI: on VPS runs in own scope (survives dashboard); no unit, off linux or no systemd, direct', () => {
   const args = ['gateway.sh', 'agent', '--message', 'segredo do dono'];
   const env = { XDG_RUNTIME_DIR: '/run/user/1000' };
   reiniciarSondaDoScope();
@@ -204,7 +204,7 @@ test('CLI do turno do chat: na VPS roda num scope próprio (sobrevive ao painel)
 });
 
 // ---------- screen: resumed turn does not flicker ----------
-test('tela: a retomada vira uma linha nos passos e o início do envio de novo não apaga o que já andou', () => {
+test('screen: resume becomes steps line and resend start does not erase progress', () => {
   const e = juntar(novoPassos(), [{ tipo: 'inicio', t: 100 }, { tipo: 'passo', fase: 'fim', id: 'a', rotulo: 'Lendo arquivos', ok: true }, { tipo: 'fim', ok: false }, { tipo: 'retomada', modo: 'retomou' }, { tipo: 'inicio', t: 900 }, { tipo: 'passo', fase: 'inicio', id: 'b', rotulo: 'Editando arquivos' }]);
   assert.deepEqual(e.passos.map((p) => p.rotulo ?? p.reinicio), ['Lendo arquivos', 'retomou', 'Editando arquivos']);
   assert.equal(e.t0, 100, 'o relógio conta do começo do turno');
@@ -216,7 +216,7 @@ test('tela: a retomada vira uma linha nos passos e o início do envio de novo n�
 });
 
 // ---------- in-progress turn file ----------
-test('turnos em curso: o do painel vivo não é órfão, o de pid morto é; arquivo torto sai; fechar apaga', async (t) => {
+test('running turns: live dashboard one not orphan, dead pid one is; crooked file leaves; close deletes', async (t) => {
   const dir = pasta(t), morto = await pidMorto();
   const vivo = criarTurnosEmCurso({ pasta: dir }).abrir({ motor: 'openclaw', dono: 'ana', conversa: CONVERSA, texto: 'oi', desde: 1 });
   const caido = criarTurnosEmCurso({ pasta: dir, pid: morto }).abrir({ motor: 'claude-code', dono: 'ana', conversa: CONVERSA.replace('3e', '4e'), texto: 'faz', desde: 2 });
@@ -249,7 +249,7 @@ async function retomadaCom(t, turno, extra = {}) {
   return { r, dir, gravados, rodados, marcas, parados, mortos, ordem, abortados };
 }
 
-test('OpenClaw: o gateway seguiu e acabou sozinho; a resposta dele vai para a conversa, sem rodar de novo', async (t) => {
+test('OpenClaw: gateway went on and finished alone; its answer goes to conversation without rerun', async (t) => {
   let leituras = 0;
   const { r, dir, gravados, rodados, marcas } = await retomadaCom(t, { motor: 'openclaw', entrada: `ana--${AGENTE}`, escolha: { modelo: 'opencode-go/deepseek-v4.1-flash' }, unidade: 'brain-chat-x' }, {
     lerGateway: async () => (++leituras < 3 ? { estado: 'rodando' } : { estado: 'pronto', texto: 'O relatório diz X.', modelo: 'opencode-go/deepseek-v4.1-flash' }),
@@ -265,7 +265,7 @@ test('OpenClaw: o gateway seguiu e acabou sozinho; a resposta dele vai para a co
   assert.deepEqual(readdirSync(dir), [], 'o arquivo do turno sai quando a troca foi gravada');
 });
 
-test('OpenClaw: o gateway cortou o turno; roda de novo na mesma conversa com a nota e um scope novo', async (t) => {
+test('OpenClaw: gateway cut turn; reruns same conversation with note and new scope', async (t) => {
   const { r, gravados, rodados, marcas } = await retomadaCom(t, { motor: 'openclaw', escolha: {} }, { lerGateway: async () => ({ estado: 'perdido', status: 'killed' }) });
   await r.retomar();
   assert.equal(rodados.length, 1);
@@ -275,7 +275,7 @@ test('OpenClaw: o gateway cortou o turno; roda de novo na mesma conversa com a n
   assert.equal(gravados[0][1].mensagem, 'continuei');
 });
 
-test('Claude Code: roda de novo com a nota; as do meio que ele não leu vão na nota e todas entram na conversa como lidas', async (t) => {
+test('Claude Code: reruns with note; unread middle ones go in note and all enter conversation as read', async (t) => {
   const meio = [{ id: 'm1', texto: 'olha o anexo também', anexos: [], quando: 10, lida: true }, { id: 'm2', texto: 'e manda curto', anexos: [], quando: 20, lida: false }];
   const { r, gravados, rodados, marcas } = await retomadaCom(t, { motor: 'claude-code', modelo: 'claude-code', meio }, {
     rodar: (tt, o) => ({ mensagem: 'feito', noMeio: o.meioAntes.map(({ id, texto, quando }) => ({ id, texto, quando })) }),
@@ -290,7 +290,7 @@ test('Claude Code: roda de novo com a nota; as do meio que ele não leu vão na 
   assert.deepEqual(gravados[0][1].noMeio.map((m) => m.id), ['m1', 'm2']);
 });
 
-test('não deu: agente apagado vira aviso com Continuar; as do meio não lidas ficam guardadas para o Continuar, fora da bolha', async (t) => {
+test('did not work: deleted agent becomes notice with Continue; unread middle ones kept for Continue, outside bubble', async (t) => {
   const meio = [{ id: 'm1', texto: 'já lida', lida: true }, { id: 'm2', texto: 'e manda curto', lida: false }];
   const { r, gravados, dir } = await retomadaCom(t, { motor: 'claude-code', meio }, { rodar: () => { throw Object.assign(new Error('Esse agente não existe mais.'), { status: 404 }); } });
   await r.retomar();
@@ -306,7 +306,7 @@ test('não deu: agente apagado vira aviso com Continuar; as do meio não lidas f
   assert.equal(notaDoContinuar([{ id: 'm1', texto: 'já lida', lida: true }]), null);
 });
 
-test('não roda de novo o turno de um painel que caiu de novo retomando, nem o de muito tempo atrás', async (t) => {
+test('does not rerun turn of dashboard that fell again while resuming, nor long ago one', async (t) => {
   const a = await retomadaCom(t, { motor: 'openclaw', retomadas: 2 });
   await a.r.retomar();
   assert.equal(a.rodados.length, 0);
@@ -317,7 +317,7 @@ test('não roda de novo o turno de um painel que caiu de novo retomando, nem o d
   assert.match(b.gravados[0][1].mensagem, new RegExp(MOTIVO_VELHO));
 });
 
-test('gateway ainda subindo (503): espera e tenta de novo', async (t) => {
+test('gateway still starting (503): waits and retries', async (t) => {
   const { r, gravados, rodados } = await retomadaCom(t, { motor: 'openclaw' }, {
     rodar: (tt, o, n) => { if (n < 3) throw Object.assign(new Error('O agente está iniciando.'), { status: 503 }); return { mensagem: 'agora foi' }; },
   });
@@ -326,7 +326,7 @@ test('gateway ainda subindo (503): espera e tenta de novo', async (t) => {
   assert.equal(gravados[0][1].mensagem, 'agora foi');
 });
 
-test('Parar na espera entre tentativas (503): não roda de novo e a conversa fica com o parado', async (t) => {
+test('Stop during retry wait (503): no rerun, conversation stays stopped', async (t) => {
   let r;
   const ctx = await retomadaCom(t, { motor: 'claude-code' }, {
     rodar: () => { throw Object.assign(new Error('Esta conversa ainda está respondendo. Aguarde ou abra outra.'), { status: 503 }); },
@@ -339,7 +339,7 @@ test('Parar na espera entre tentativas (503): não roda de novo e a conversa fic
   assert.equal(ctx.gravados[0][1].mensagem, PARADO);
 });
 
-test('503 que não passa sozinho (sem chave, sem login, chave recusada): não repete e o aviso leva o motivo', async (t) => {
+test('non-passing 503 (no key, no login, refused key): no repeat, notice carries reason', async (t) => {
   const { doProduto } = await import('./claude-code.mjs');
   const { SEM_CHAVE_DO_DEEPSEEK } = await import('../../ops/agente/modelo.mjs');
   for (const frase of [SEM_CHAVE_DO_DEEPSEEK, 'O Claude não está logado na VPS. Rode /login na VPS.']) {
@@ -357,7 +357,7 @@ test('503 que não passa sozinho (sem chave, sem login, chave recusada): não re
   assert.equal(b.gravados[0][1].mensagem, AVISO_INTERROMPIDO);
 });
 
-test('retomada que falha depois de ler mensagens novas: elas entram na conversa; as de antes que ele não leu seguem para o Continuar', async (t) => {
+test('resume failing after reading new messages: they enter conversation; unread earlier go to Continue', async (t) => {
   const meio = [{ id: 'm1', texto: 'antes, não lida', anexos: [], quando: 10, lida: false }];
   const { r, gravados, dir } = await retomadaCom(t, { motor: 'claude-code', meio }, {
     rodar: (tt, o) => {
@@ -372,7 +372,7 @@ test('retomada que falha depois de ler mensagens novas: elas entram na conversa;
   assert.deepEqual(criarTurnosEmCurso({ pasta: dir }).lerContinuar('ana', CONVERSA).map((m) => m.id), ['m1', 'n2']);
 });
 
-test('Continuar: toda interrupção nova troca o guardado; sem não lidas, ou com o turno terminado, ele sai', async (t) => {
+test('Continue: each new interruption swaps kept; no unread, or finished turn, it leaves', async (t) => {
   const velho = (dir) => criarTurnosEmCurso({ pasta: dir }).guardarContinuar('ana', CONVERSA, [{ id: 'v1', texto: 'velha', lida: false }]);
   const lerGuardado = (dir) => criarTurnosEmCurso({ pasta: dir }).lerContinuar('ana', CONVERSA).map((m) => m.id);
   // Interrupted without unread: old stored leaves.
@@ -392,7 +392,7 @@ test('Continuar: toda interrupção nova troca o guardado; sem não lidas, ou co
   assert.deepEqual(lerGuardado(c.dir), []);
 });
 
-test('Parar com o gateway ainda rodando: o scope do CLI é parado (o CLI aborta o turno) e a conversa fica com o parado', async (t) => {
+test('Stop with gateway still running: CLI scope stopped (CLI aborts turn), conversation stays stopped', async (t) => {
   const { r, gravados, rodados, parados } = await retomadaCom(t, { motor: 'openclaw', unidade: 'brain-chat-u1' }, { lerGateway: async () => ({ estado: 'rodando' }) });
   const indo = r.retomar();
   await esperar(20);
@@ -403,7 +403,7 @@ test('Parar com o gateway ainda rodando: o scope do CLI é parado (o CLI aborta 
   assert.equal(gravados[0][1].mensagem, PARADO);
 });
 
-test('Parar com o gateway ainda rodando um turno do WebSocket (sem scope): o chat.abort da sessão aborta e a conversa fica com o parado', async (t) => {
+test('Stop with gateway still running a WebSocket turn (no scope): session chat.abort aborts, conversation stays stopped', async (t) => {
   const { r, gravados, rodados, parados, abortados } = await retomadaCom(t, { motor: 'openclaw', entrada: `ana--${AGENTE}` }, { lerGateway: async () => ({ estado: 'rodando' }) });
   const indo = r.retomar();
   await esperar(20);
@@ -416,7 +416,7 @@ test('Parar com o gateway ainda rodando um turno do WebSocket (sem scope): o cha
 });
 
 // Wait goes to chat turn ceiling (2 h, TEMPO_MAX_DO_TURNO_MS) plus slack: long turn not cut by deploy.
-test('turno do WebSocket que passou do teto da espera: aborta no gateway antes de rodar de novo, uma vez', async (t) => {
+test('WebSocket turn past wait cap: aborts on gateway before rerun, once', async (t) => {
   const { r, rodados, ordem, abortados } = await retomadaCom(t, { motor: 'openclaw', entrada: `ana--${AGENTE}`, desde: Date.now() - (TEMPO_MAX_DO_TURNO_MS + 3 * 60_000) }, { lerGateway: async () => ({ estado: 'rodando' }) });
   await r.retomar();
   assert.deepEqual(abortados, [CONVERSA]);
@@ -424,14 +424,14 @@ test('turno do WebSocket que passou do teto da espera: aborta no gateway antes d
   assert.deepEqual(ordem, ['abortar', 'rodar']);
 });
 
-test('abortar no gateway que falha não impede a retomada', async (t) => {
+test('failing gateway abort does not block resume', async (t) => {
   const { r, rodados } = await retomadaCom(t, { motor: 'openclaw', desde: Date.now() - (TEMPO_MAX_DO_TURNO_MS + 3 * 60_000) }, { lerGateway: async () => ({ estado: 'rodando' }), opcoes: { abortarNoGateway: async () => { throw new Error('gateway fora'); } } });
   await r.retomar();
   assert.equal(rodados.length, 1);
 });
 
 // ---------- steps: resumed turn is one ----------
-test('passos: a página que abre depois da retomada vê o turno inteiro, de antes e de depois do reinício', (t) => {
+test('steps: page opening after resume sees whole turn, before and after restart', (t) => {
   const estado = pasta(t);
   registrarPasso(estado, CONVERSA, { tipo: 'inicio' }, { segredos: [] });
   registrarPasso(estado, CONVERSA, { tipo: 'passo', fase: 'fim', id: 'a', rotulo: 'Lendo arquivos', ok: true }, { segredos: [] });
@@ -446,7 +446,7 @@ test('passos: a página que abre depois da retomada vê o turno inteiro, de ante
 
 // Real 20 Dec test (VPS): OpenClaw conversation file began at `retomada`, without pre-restart `inicio`. Turn
 // read skipped line, and stored turn (lerTurnos, Trace of answer without steps) too: owner never saw.
-test('passos: a linha da retomada chega à página e ao turno gravado, também sem o início de antes', (t) => {
+test('steps: resume line reaches page and written turn, also without earlier start', (t) => {
   const estado = pasta(t);
   registrarPasso(estado, CONVERSA, { tipo: 'retomada', modo: 'retomou' }, { agora: 1000, segredos: [] });
   registrarPasso(estado, CONVERSA, { tipo: 'inicio' }, { agora: 1100, segredos: [] });
@@ -462,7 +462,7 @@ test('passos: a linha da retomada chega à página e ao turno gravado, também s
   assert.deepEqual(turnoGravavel(turno).passos.map((p) => p.rotulo ?? p.reinicio), ['retomou', 'Lendo arquivos'], 'a resposta gravada sem passos ganha a linha no Trace');
 });
 
-test('passos: o turno gravado com início antes e depois do reinício é um só, com a linha no meio', (t) => {
+test('steps: written turn with start before and after restart is one, line in middle', (t) => {
   const estado = pasta(t);
   registrarPasso(estado, CONVERSA, { tipo: 'inicio' }, { agora: 1000, segredos: [] }); // Claude Code form on VPS
   registrarPasso(estado, CONVERSA, { tipo: 'retomada', modo: 'retomou' }, { agora: 2000, segredos: [] });
@@ -528,7 +528,7 @@ async function subirDeNovo(t, raiz, estado, extra) {
   return { s, registros, avisos, sessao: await entrar(`http://127.0.0.1:${s.address().port}`) };
 }
 
-test('reinício de verdade, OpenClaw: o painel morre no meio, o gateway acaba sozinho e o painel novo grava a resposta dele', async (t) => {
+test('real restart, OpenClaw: dashboard dies midway, gateway finishes alone, new dashboard writes its answer', async (t) => {
   const { raiz, estado } = raizDoTeste(t);
   const turno = await cairNoMeio(t, raiz, estado, '/api/agente/mensagem', { texto: 'resume o relatório', conversa: CONVERSA, agente: AGENTE, modelo: 'opencode-go/deepseek-v4.1-flash' });
   assert.equal(turno.motor, 'openclaw');
@@ -567,7 +567,7 @@ test('reinício de verdade, OpenClaw: o painel morre no meio, o gateway acaba so
   assert.deepEqual(readdirSync(join(raiz, 'estado', 'turnos-do-chat')), []);
 });
 
-test('reinício de verdade, OpenClaw: o gateway não tem o turno; o painel novo pergunta de novo, na mesma sessão, com a nota', async (t) => {
+test('real restart, OpenClaw: gateway lacks turn; new dashboard asks again, same session, with note', async (t) => {
   const { raiz, estado } = raizDoTeste(t);
   await cairNoMeio(t, raiz, estado, '/api/agente/mensagem', { texto: 'resume o relatório', conversa: CONVERSA, agente: AGENTE });
   const perguntas = [];
@@ -581,7 +581,7 @@ test('reinício de verdade, OpenClaw: o gateway não tem o turno; o painel novo 
   assert.deepEqual(registros.at(-1)[1].mensagens.map((m) => [m.role, m.texto]), [['user', 'resume o relatório'], ['assistant', 'Resumo: X.']]);
 });
 
-test('reinício de verdade, Claude Code: retoma a sessão com a nota; a mensagem do meio que ele não leu não se perde', async (t) => {
+test('real restart, Claude Code: resumes session with note; unread middle message not lost', async (t) => {
   const { raiz, estado } = raizDoTeste(t);
   const turno = await cairNoMeio(t, raiz, estado, '/api/claude-code/mensagem', { texto: 'arruma o teste', conversa: CONVERSA, agente: AGENTE, modelo: 'claude-code' }, async (s) => {
     for (let i = 0; i < 100; i++) { const r = await (await s.post('/api/claude-code/no-meio', { conversa: CONVERSA, texto: 'e roda o lint' })).json(); if (r.entregue) return; await esperar(20); }
@@ -606,7 +606,7 @@ test('reinício de verdade, Claude Code: retoma a sessão com a nota; a mensagem
   assert.deepEqual(eventos.filter((e) => e.tipo === 'lida').map((e) => e.id), [turno.meio[0].id], 'a tela sobe a mensagem que entrou pela nota');
 });
 
-test('versão do Claude: a conversa a grava, e o painel que reinicia no meio da resposta segue nela', async (t) => {
+test('Claude version: conversation writes it, restarting dashboard mid answer goes on in it', async (t) => {
   const { raiz, estado } = raizDoTeste(t);
   const turno = await cairNoMeio(t, raiz, estado, '/api/claude-code/mensagem', { texto: 'arruma o teste', conversa: CONVERSA, agente: AGENTE, modelo: 'claude-code:haiku' });
   assert.equal(turno.modelo, 'claude-code:haiku');
@@ -626,7 +626,7 @@ test('versão do Claude: a conversa a grava, e o painel que reinicia no meio da 
   assert.equal(registros.at(-1)[1].modelo, 'claude-code:sonnet');
 });
 
-test('reinício de verdade: sem como retomar (agente apagado), a conversa fica com a pergunta e o aviso com Continuar', async (t) => {
+test('real restart: no way to resume (deleted agent), conversation keeps question and Continue notice', async (t) => {
   const { raiz, estado } = raizDoTeste(t);
   await cairNoMeio(t, raiz, estado, '/api/agente/mensagem', { texto: 'resume o relatório', conversa: CONVERSA, agente: AGENTE });
   writeFileSync(join(raiz, 'config', 'agentes.json'), JSON.stringify({ agentes: {} }));
@@ -641,7 +641,7 @@ test('reinício de verdade: sem como retomar (agente apagado), a conversa fica c
   assert.deepEqual([avisos.at(-1).titulo, avisos.at(-1).corpo], ['O agente', 'O painel reiniciou no meio da resposta. Toque para continuar.']);
 });
 
-test('Continuar: a bolha do dono fica só com o pedido; as do meio que o agente não leu vão na nota e saem do guardado', async (t) => {
+test('Continue: owner bubble holds request only; agent-unread middle ones go in note and leave kept', async (t) => {
   const { raiz, estado } = raizDoTeste(t);
   const turnos = criarTurnosEmCurso({ pasta: join(raiz, 'estado', 'turnos-do-chat') });
   turnos.guardarContinuar('ana', CONVERSA, [{ id: 'm2', texto: 'e separa o que é fixo', lida: false }]);
@@ -659,7 +659,7 @@ test('Continuar: a bolha do dono fica só com o pedido; as do meio que o agente 
 });
 
 // ---------- mid-turn gateway messages, in transcript ----------
-test('gateway: lerMeioNoGateway acha as do meio pelo idempotencyKey "<id>:user" e diz se foram conduzidas para o turno', async (t) => {
+test('gateway: lerMeioNoGateway finds middle ones by idempotencyKey "<id>:user" and says whether steered into turn', async (t) => {
   const { lerMeioNoGateway } = await import('../../ops/agente/turno-no-gateway.mjs');
   const estado = pasta(t), entrada = `ana--${AGENTE}`, desde = 1_000_000;
   const lerMeio = (ids) => lerMeioNoGateway({ estado, entrada, conversa: CONVERSA, desde, ids, abrir: (a) => new DatabaseSync(a, { readOnly: true }), descomprimir: () => Buffer.alloc(0) });
@@ -681,7 +681,7 @@ test('gateway: lerMeioNoGateway acha as do meio pelo idempotencyKey "<id>:user" 
   g.fechar();
 });
 
-test('turno do WebSocket com 20 min, ainda rodando no gateway: a retomada espera (o teto agora é de 2 h), sem abortar nem rodar de novo', async (t) => {
+test('WebSocket turn 20 min, still running on gateway: resume waits (cap now 2 h), no abort or rerun', async (t) => {
   let leituras = 0;
   const { r, rodados, abortados, gravados } = await retomadaCom(t, { motor: 'openclaw', entrada: `ana--${AGENTE}`, desde: Date.now() - 20 * 60_000 },
     { lerGateway: async () => (++leituras < 4 ? { estado: 'rodando' } : { estado: 'pronto', texto: 'Acabei depois de 20 min.', modelo: 'opencode-go/deepseek-v4.1-flash' }) });

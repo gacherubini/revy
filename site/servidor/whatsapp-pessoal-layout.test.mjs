@@ -76,7 +76,7 @@ const foto = async (p, nome) => {
 for (const [largura, altura] of [[1440, 900], [390, 844]]) {
   for (const escuro of [false, true]) {
     const sufixo = `${escuro ? 'escuro' : 'claro'}-${largura}`;
-    test(`WhatsApp pessoal (${sufixo}): conectar, aviso, código, agentes sem marca, pronto e desconectar`, { skip: !CHROME, timeout: 90000 }, async t => {
+    test(`WhatsApp pessoal (${sufixo}): connect, notice, code, unmarked agents, ready and disconnect`, { skip: !CHROME, timeout: 90000 }, async t => {
       const { p, raiz, servico } = await subir(t, { largura, altura, escuro });
       // WhatsApp is catalog app: sentence says it is person number, and "Connect" opens dialog straight at notice.
       const app = p.locator('.catalogo .app-zap');

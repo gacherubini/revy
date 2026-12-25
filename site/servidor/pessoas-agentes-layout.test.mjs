@@ -40,7 +40,7 @@ async function subir(t, { caminho, largura = 1920, altura = 1000, ana }) {
   return { p, posts };
 }
 
-test('Pessoas: tocar no Finanças da Ana manda a lista; "Todos" manda "todos"; o dono tem texto fixo', { skip: !CHROME, timeout: 60000 }, async t => {
+test('People: tapping Finanças on Ana sends list; "Todos" sends "todos"; owner has fixed text', { skip: !CHROME, timeout: 60000 }, async t => {
   const { p, posts } = await subir(t, { caminho: '/pessoas?pessoa=ana', ana: {} });
   await p.waitForSelector('#agentes-pessoa .boneco');
   assert.deepEqual(await p.locator('#agentes-pessoa .boneco b').allTextContents(), ['Revy', 'Finanças', 'Vendas']);
@@ -67,7 +67,7 @@ test('Pessoas: tocar no Finanças da Ana manda a lista; "Todos" manda "todos"; o
 });
 
 // Shell button (.editor-page) has 44 px min height and own hover background: switch cannot inherit either.
-test('Pessoas: "Todos os agentes" é um interruptor de 44x26, a 1920 e a 390, sem rolagem para o lado', { skip: !CHROME, timeout: 60000 }, async t => {
+test('People: "Todos os agentes" is 44x26 switch, at 1920 and 390, no side scroll', { skip: !CHROME, timeout: 60000 }, async t => {
   for (const largura of [1920, 390]) {
     const { p } = await subir(t, { caminho: '/pessoas?pessoa=ana', ana: {}, largura, altura: 900 });
     await p.waitForSelector('#agentes-todos');
@@ -78,7 +78,7 @@ test('Pessoas: "Todos os agentes" é um interruptor de 44x26, a 1920 e a 390, se
   }
 });
 
-test('Pessoas: as abas trocam o painel, as setas andam entre elas e o endereço guarda a escolhida', { skip: !CHROME, timeout: 60000 }, async t => {
+test('People: tabs swap panel, arrows move between, address keeps chosen', { skip: !CHROME, timeout: 60000 }, async t => {
   const { p } = await subir(t, { caminho: '/pessoas?pessoa=ana', ana: {} });
   await p.waitForSelector('#agentes-pessoa .boneco');
   await p.click('#aba-acesso');
@@ -90,7 +90,7 @@ test('Pessoas: as abas trocam o painel, as setas andam entre elas e o endereço 
   assert.equal(await p.evaluate(() => document.activeElement.id), 'aba-atividade');
 });
 
-test('Pessoas: adicionar já com os agentes escolhidos grava pela mesma rota da ficha', { skip: !CHROME, timeout: 60000 }, async t => {
+test('People: adding with agents chosen writes by same record route', { skip: !CHROME, timeout: 60000 }, async t => {
   const { p, posts } = await subir(t, { caminho: '/pessoas?pessoa=ana', ana: {} });
   await p.waitForSelector('#agentes-pessoa .boneco');
   await p.click('#abrir-novo');
@@ -102,7 +102,7 @@ test('Pessoas: adicionar já com os agentes escolhidos grava pela mesma rota da 
   assert.equal(posts[0].pessoa, 'bia');
 });
 
-test('Configurar: a linha da Ana aparece ligada, a do dono fica fixa e o link leva a /pessoas', { skip: !CHROME, timeout: 60000 }, async t => {
+test('Configure: Ana line shows on, owner\'s fixed, link leads to /pessoas', { skip: !CHROME, timeout: 60000 }, async t => {
   const { p, posts } = await subir(t, { caminho: '/agente?id=financas', ana: { agentes: ['financas', 'vendas'] } });
   // Line born empty and fills when people arrive.
   await p.waitForFunction(() => document.querySelector('#abre-pessoas small')?.textContent === 'Você e Ana');
@@ -122,7 +122,7 @@ test('Configurar: a linha da Ana aparece ligada, a do dono fica fixa e o link le
   assert.deepEqual(posts, [{ pessoa: 'ana', agentes: ['vendas'] }], 'os outros agentes da Ana ficam');
 });
 
-test('Configurar da Revy: todos aparecem, todos fixos', { skip: !CHROME, timeout: 60000 }, async t => {
+test('Configure Revy: all show, all fixed', { skip: !CHROME, timeout: 60000 }, async t => {
   const { p } = await subir(t, { caminho: '/agente?id=revy', ana: {} });
   await p.locator('#abre-pessoas').click();
   assert.equal(await p.locator('#quem-fala li .fixo').count(), 2);

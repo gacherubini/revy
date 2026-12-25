@@ -40,7 +40,7 @@ async function dentroDaConversa(p, botao, largura) {
 }
 
 for (const idioma of ['pt', 'en']) for (const [tela, [largura, altura]] of Object.entries(TELAS)) {
-  test(`quadro e popup: aviso com o botão, menu com o uso e a troca (${idioma}, ${tela})`, sem, async (t) => {
+  test(`board and popup: notice with button, menu with use and swap (${idioma}, ${tela})`, sem, async (t) => {
     const x = T[idioma];
     const { p, estado } = await abrirQuadro(t, nav ??= await navegar(CHROME), { largura, altura, idioma, cards: [parado(idioma), travado(idioma)] });
     await p.locator('[data-k=col-fila]').click();
@@ -109,7 +109,7 @@ async function conversa(t, idioma, card, { largura, altura }, chat = null) {
 }
 
 for (const idioma of ['pt', 'en']) for (const [tela, [largura, altura]] of Object.entries(TELAS)) {
-  test(`conversa do card: o botão no aviso do limite troca a conta (${idioma}, ${tela})`, sem, async (t) => {
+  test(`card conversation: limit notice button swaps account (${idioma}, ${tela})`, sem, async (t) => {
     const x = T[idioma], card = { ...parado(idioma, { numero: 8 }), numero: 8, conversa: CARD };
     const { p, estado } = await conversa(t, idioma, card, { largura, altura });
     const botao = p.locator('.es-troca-conta button');
@@ -124,7 +124,7 @@ for (const idioma of ['pt', 'en']) for (const [tela, [largura, altura]] of Objec
   });
 }
 
-test('conversa do card com o login vencido: o botão fica no card que travou, e o seletor do chat também troca', sem, async (t) => {
+test('card conversation with expired login: button stays on stuck card, chat selector swaps too', sem, async (t) => {
   const card = { ...travado('pt'), conversa: CARD };
   const { p, estado } = await conversa(t, 'pt', card, { largura: 1440, altura: 900 });
   await p.locator('.es-troca-conta button').waitFor(); await foto(p, 'conversa-login-computador-pt');
@@ -135,7 +135,7 @@ test('conversa do card com o login vencido: o botão fica no card que travou, e 
 });
 
 for (const idioma of ['pt', 'en']) for (const [tela, [largura, altura]] of Object.entries(TELAS)) for (const motivo of ['limite', 'login']) {
-  test(`conversa principal: a tarefa parada (${motivo}) pede a troca de conta, e o bloco some quando ela anda (${idioma}, ${tela})`, sem, async (t) => {
+  test(`conversa principal: a tarefa parada (${motivo}) asks account swap, block vanishes when it moves (${idioma}, ${tela})`, sem, async (t) => {
     const x = T[idioma], de = { conversa: ID(7), desde: new Date(AGORA - 30000).toISOString() };
     const card = motivo === 'limite' ? parado(idioma, de) : parado(idioma, { ...de, contaParada: 'login', retomarEm: null, motivo: 'login da conta pessoal expirado' });
     const { p, estado } = await conversa(t, idioma, card, { largura, altura }, true);

@@ -124,7 +124,7 @@ async function acompanharTurno(r, nome) {
 const segundos = (t) => { const m = /^(?:(\d+) min )?(\d+)(?:,(\d))? ?s$/.exec(t.trim()); return m ? Number(m[1] ?? 0) * 60 + Number(m[2]) + Number(m[3] ?? 0) / 10 : null; };
 
 for (const [motor, modelo, largura, altura] of [['gateway', undefined, 1440, 900], ['claude-code', 'claude-code', 1440, 900], ['gateway', undefined, 390, 844]]) {
-  test(`ao vivo (${motor}, ${largura}): passos um a um, texto crescendo com cursor, resposta no lugar sem piscar nem duplicar, relógio e Trace iguais`, sem, async (t) => {
+  test(`live (${motor}, ${largura}): steps one by one, text growing with cursor, answer in place without blink or duplicate, clock and Trace equal`, sem, async (t) => {
     const r = await subir(t, { largura, altura, modelo });
     const nome = `ao-vivo-${motor}-${largura}`;
     const amostras = await acompanharTurno(r, nome);

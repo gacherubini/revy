@@ -76,7 +76,7 @@ const foto = async (p, nome) => {
 };
 
 for (const tema of ['light', 'dark']) {
-  test(`Claude logado sem chave (${tema}): a Revy e o Desenvolvedor abrem sem "Conecte um modelo"; só o Claude dá para escolher, os outros aparecem apagados com o aviso`, sem, async (t) => {
+  test(`Claude logged without key (${tema}): Revy and Developer open without "Conecte um modelo"; only Claude selectable, others dimmed with notice`, sem, async (t) => {
     const revy = await abrir(t, '/conversa', { tema });
     assert.equal(await revy.p.locator('#agente-motivo').isVisible(), false);
     assert.equal(await revy.p.locator('#escolher-modelo').inputValue(), 'claude-code');
@@ -100,7 +100,7 @@ for (const tema of ['light', 'dark']) {
   });
 }
 
-test('sem login e sem chave: o aviso de hoje, na Revy e no Desenvolvedor', sem, async (t) => {
+test('without login and key: today\'s notice, on Revy and Developer', sem, async (t) => {
   for (const [caminho, nome] of [['/conversa', 'revy'], ['/conversa?agente=desenvolvedor', 'desenvolvedor']]) for (const tema of ['light', 'dark']) {
     const r = await abrir(t, caminho, { login: 'ausente', tema });
     await r.p.locator('#agente-motivo').waitFor({ state: 'visible' });
@@ -112,7 +112,7 @@ test('sem login e sem chave: o aviso de hoje, na Revy e no Desenvolvedor', sem, 
   }
 });
 
-test('sem o Claude no Chat e sem chave: o Conectar abre o passo do DeepSeek', sem, async (t) => {
+test('without Claude on Chat and without key: Connect opens DeepSeek step', sem, async (t) => {
   const r = await abrir(t, '/conversa', { login: 'ausente', claude: false });
   await r.p.locator('#agente-motivo').waitFor({ state: 'visible' });
   const b = r.p.locator('#agente-motivo a.agente-motivo-acao');
@@ -121,7 +121,7 @@ test('sem o Claude no Chat e sem chave: o Conectar abre o passo do DeepSeek', se
   assert.deepEqual(r.erros, []);
 });
 
-test('na Equipe o aviso de modelo traz o botão que abre o passo que resolve; com o Claude logado não há aviso', sem, async (t) => {
+test('on Team model notice brings button opening solving step; with Claude logged no notice', sem, async (t) => {
   const { p, erros } = await abrir(t, '/', { login: 'expirou' });
   const botao = p.locator('#sem-modelo a.aviso-acao'); await botao.waitFor();
   assert.equal(await botao.getAttribute('href'), '/configuracoes?passo=claude');

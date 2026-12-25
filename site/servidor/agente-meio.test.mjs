@@ -47,7 +47,7 @@ async function montar(t, { ouve = true } = {}) {
 const eventos = (estado) => lerPassos(estado, CONVERSA, 0).eventos;
 const ferramenta = (passo, id, saida = 'ok') => { passo({ tipo: 'passo', fase: 'inicio', id, tool: 'read' }); passo({ tipo: 'passo', fase: 'fim', id, tool: 'read', ok: true, saida }); };
 
-test('meio (gateway): a mensagem vai ao turno, a leitura grava `lida`, e a troca sai na ordem do tempo, sem lembrete', async (t) => {
+test('middle (gateway): message goes to turn, reading writes `lida`, and exchange comes in time order, without reminder', async (t) => {
   const m = await montar(t);
   let idDoMeio;
   m.usar({ rodar: async ({ passo, enviadas, consumidas }) => {
@@ -80,7 +80,7 @@ test('meio (gateway): a mensagem vai ao turno, a leitura grava `lida`, e a troca
   assert.deepEqual(troca.map((x) => [x.role, x.texto]), [['user', 'lê os sete'], ['assistant', ''], ['user', 'oq ta fazendo? quantos já leu?'], ['assistant', 'Li 2 de 7, sigo.'], ['assistant', 'Li os sete.']]);
 });
 
-test('meio (gateway): o texto que ele fechava quando a mensagem chegou é gravado inteiro, mesmo sem navegador e acima do teto dos passos', async (t) => {
+test('middle (gateway): text it was finishing when message arrived written whole, even without browser and over step cap', async (t) => {
   const m = await montar(t), inteiro = `${'linha de chuva '.repeat(700)}e construir melhor.`;
   m.usar({ rodar: async ({ passo, enviadas, consumidas, vez }) => {
     if (vez > 1) return NADA_A_FAZER;
@@ -97,7 +97,7 @@ test('meio (gateway): o texto que ele fechava quando a mensagem chegou é gravad
   assert.deepEqual(r.partes, [{ fala: inteiro }, { meio: id }, { fala: 'Já acabei.' }]);
 });
 
-test('meio (gateway): leu e foi à próxima ferramenta calado: um lembrete na hora; calado até o fim, o turno curto responde', async (t) => {
+test('middle (gateway): read and went to next tool silent: one reminder at once; silent to end, short turn answers', async (t) => {
   const m = await montar(t);
   m.usar({
     rodar: async ({ passo, enviadas, consumidas }) => {
@@ -128,7 +128,7 @@ test('meio (gateway): leu e foi à próxima ferramenta calado: um lembrete na ho
   assert.ok(eventos(m.estado).some((e) => e.tipo === 'mais'), 'a tela sabe que o turno curto segue o mesmo bloco');
 });
 
-test('meio (gateway): a que o gateway não pôs no turno sai da fila dele e volta como não lida; a que chegou antes de o turno rodar espera', async (t) => {
+test('middle (gateway): one gateway did not put in turn leaves its queue and returns unread; one arriving before turn runs waits', async (t) => {
   const m = await montar(t);
   let liberar;
   const solto = new Promise((r) => { liberar = r; });
@@ -150,7 +150,7 @@ test('meio (gateway): a que o gateway não pôs no turno sai da fila dele e volt
 
 // Proven in production 22 Dec 2026: Stop 50 ms after send did not remove it from gateway, it ran alone and copy dashboard
 // sent after came back "empty response".
-test('meio (gateway): Parar com a mensagem ainda a caminho: espera a entrega, tira do gateway e devolve uma vez, como não lida', async (t) => {
+test('middle (gateway): Stop with message still on way: waits delivery, removes from gateway and returns once, as unread', async (t) => {
   const m = await montar(t);
   let chegar, soltar;
   const caminho = new Promise((r) => { chegar = r; }), parou = new Promise((_, falha) => { soltar = () => falha(new Error('cancelado')); });
@@ -173,7 +173,7 @@ for (const [nome, depois, volta] of [
   ['já em outra ferramenta', (passo) => ferramenta(passo, 'b'), true],
   ['escrevendo a resposta', (passo) => passo({ tipo: 'parcial', texto: 'Foram 612 kcal até' }), false],
   ['depois de responder', (passo) => { passo({ tipo: 'texto', texto: 'Anotei.' }); ferramenta(passo, 'b'); }, false],
-]) test(`meio (gateway): leu e o dono parou ${nome}: ${volta ? 'volta como não lida, para rodar em seguida' : 'fica como lida'}`, async (t) => {
+]) test(`middle (gateway): read and owner stopped${nome}: ${volta ? 'volta como não lida, para rodar em seguida' : 'fica como lida'}`, async (t) => {
   const m = await montar(t);
   let pronto = false, soltar;
   const parou = new Promise((_, falha) => { soltar = () => falha(new Error('cancelado')); });
@@ -197,7 +197,7 @@ for (const [nome, depois, volta] of [
   assert.equal((r.partes ?? []).some((x) => x.meio === id), !volta);
 });
 
-test('meio (gateway): virou turno à parte depois do fim (sem a marca de conduzida): é parado e volta como não lida', async (t) => {
+test('middle (gateway): became separate turn after end (without steered mark): stopped and returns unread', async (t) => {
   const m = await montar(t);
   m.usar({
     rodar: async ({ enviadas, passo }) => { ferramenta(passo, 'a'); await ate(() => enviadas.length === 1); return 'Feito.'; },
@@ -213,7 +213,7 @@ test('meio (gateway): virou turno à parte depois do fim (sem a marca de conduzi
   assert.equal(eventos(m.estado).some((e) => e.tipo === 'lida'), false);
 });
 
-test('meio (gateway): sem quem ouça (apresentação, CLI, turno acabado) a mensagem não é entregue e a tela a põe na fila', async (t) => {
+test('middle (gateway): without listener (intro, CLI, finished turn) message not delivered and screen queues it', async (t) => {
   const semPedir = await montar(t);
   semPedir.usar({ rodar: async () => { await esperar(60); return 'ok'; } });
   const a = semPedir.ag.enviar({ texto: 'oi', conversa: CONVERSA });
@@ -253,7 +253,7 @@ async function subirServidor(t, agente, gravados) {
   return { post: (r, corpo, comCsrf = true) => fetch(url + r, { method: 'POST', headers: { ...auth, 'content-type': 'application/json', ...(comCsrf && { 'x-painel-csrf': csrf }) }, body: JSON.stringify(corpo) }) };
 }
 
-test('rota: /api/agente/no-meio chega ao turno do gateway; o envio pede para ouvir e a conversa grava na ordem do tempo', async (t) => {
+test('route: /api/agente/no-meio reaches gateway turn; send asks to listen and conversation writes in time order', async (t) => {
   const pedidos = [], envios = [], gravados = [];
   const a = await subirServidor(t, (raiz) => {
     const ag = criarAgente({ raiz, perguntar: async () => 'oi', env: { OPENCODE_API_KEY: 'x' } });
@@ -273,7 +273,7 @@ test('rota: /api/agente/no-meio chega ao turno do gateway; o envio pede para ouv
 
 // Production, 21 Dec 2026: DeepSeek answered mid message in text only, and text-only exit closed gateway turn
 // without reading any of 7 files. Continuation runs another round, same block, to follow work.
-test('meio (gateway): respondeu à do meio e a rodada acabou ali: mais uma rodada segue o trabalho, e a troca fica na ordem', async (t) => {
+test('middle (gateway): answered middle one and round ended there: one more round follows work, exchange stays in order', async (t) => {
   const m = await montar(t);
   m.usar({ rodar: async ({ passo, enviadas, consumidas, texto, vez }) => {
     if (vez === 1) {
@@ -302,7 +302,7 @@ test('meio (gateway): respondeu à do meio e a rodada acabou ali: mais uma rodad
   assert.deepEqual(troca.map((x) => [x.role, x.texto]), [['user', 'lê os sete'], ['user', 'oq ta fazendo?'], ['assistant', 'Nada ainda: vou ler os sete agora.'], ['assistant', 'Li os sete. Resumo: ...']]);
 });
 
-test('meio (gateway): a continuação que diz só "(nada a fazer)" some, e a resposta à mensagem fica como a final', async (t) => {
+test('middle (gateway): continuation saying only "(nada a fazer)" vanishes, and message answer stays final', async (t) => {
   const m = await montar(t);
   m.usar({ rodar: async ({ passo, enviadas, consumidas, vez }) => {
     if (vez > 1) return `${NADA_A_FAZER}.`;
@@ -321,7 +321,7 @@ test('meio (gateway): a continuação que diz só "(nada a fazer)" some, e a res
   assert.deepEqual(r.partes, [{ fala: '' }, { meio: id }, { fala: 'Já terminei: li os sete.' }]);
 });
 
-test('meio (gateway): leu, respondeu e chamou ferramenta na mesma saída (seguiu sozinho): nenhuma continuação', async (t) => {
+test('middle (gateway): read, answered and called tool in same output (went on alone): no continuation', async (t) => {
   const m = await montar(t);
   m.usar({ rodar: async ({ passo, enviadas, consumidas }) => {
     await ate(() => enviadas.length === 1);

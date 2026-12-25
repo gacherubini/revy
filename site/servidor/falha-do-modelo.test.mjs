@@ -8,14 +8,14 @@ const OPENCLAW_REMENDADO = '⚠️ opencode-go/muse-ember-1.1-free request faile
 const CLAUDE_CODE_410 = 'API Error: 410 {"error":{"message":"Model muse-ember-1.1-free has been deprecated. Use muse-ember-1.1 instead."}}';
 const CRU_410 = '410 Model muse-ember-1.1-free has been deprecated. Use muse-ember-1.1 instead.';
 
-test('4xx definitivo: 404 e 410 são modelo fora do ar; 401 e 403, acesso; 400, pedido', () => {
+test('definitive 4xx: 404 and 410 model down; 401 and 403 access; 400 request', () => {
   for (const t of [OPENCLAW_410, OPENCLAW_REMENDADO, CLAUDE_CODE_410, CRU_410, 'API Error: 404 model_not_found']) assert.equal(falhaDefinitiva(t), 'fora', t);
   assert.equal(falhaDefinitiva('⚠️ opencode-go/x request failed (authentication failed, HTTP 401). Re-authenticate the provider and try again.'), 'acesso');
   assert.equal(falhaDefinitiva('API Error: 403 forbidden'), 'acesso');
   assert.equal(falhaDefinitiva('API Error: 400 {"error":{"message":"bad"}}'), 'pedido');
 });
 
-test('429, 5xx, rede e número solto no texto não são definitivos (o motor repete ou é outra falha)', () => {
+test('429, 5xx, network and loose number in text not definitive (engine retries or other failure)', () => {
   for (const t of [
     '⚠️ opencode-go/x request failed (rate limited, HTTP 429). This is usually temporary — try again shortly.',
     'API Error: 529 overloaded', 'API Error: 500 internal', '⚠️ opencode-go/x request failed (provider internal error, HTTP 503).',
@@ -23,7 +23,7 @@ test('429, 5xx, rede e número solto no texto não são definitivos (o motor rep
   ]) assert.equal(falhaDefinitiva(t), null, String(t));
 });
 
-test('o nome é o do seletor, para todo motor; fora dele, o da lista; sem nada, "modelo"', () => {
+test('name is selector\'s, for every engine; outside, list\'s; with nothing, "modelo"', () => {
   const env = {};
   assert.equal(nomeDoModelo('opencode-go/muse-ember-1.1', env), 'Ember');
   assert.equal(nomeDoModelo('claude-code-ember', env), 'Ember');
@@ -35,7 +35,7 @@ test('o nome é o do seletor, para todo motor; fora dele, o da lista; sem nada, 
   assert.equal(nomeDoModelo(undefined, env), 'modelo');
 });
 
-test('frase de produto: diz o modelo que falhou e o que fazer; Claude só quando é o Claude', () => {
+test('product sentence: says failed model and what to do; Claude only when Claude', () => {
   assert.equal(fraseDaFalhaDefinitiva(OPENCLAW_410, 'opencode-go/muse-ember-1.1', {}), 'O Ember saiu do ar. Escolha outro no seletor.');
   assert.equal(fraseDaFalhaDefinitiva(CLAUDE_CODE_410, 'claude-code-ember', {}), 'O Ember saiu do ar. Escolha outro no seletor.');
   assert.equal(fraseDaFalhaDefinitiva('API Error: 404 model not found', 'claude-code', {}), 'O Claude saiu do ar. Escolha outro no seletor.');
@@ -45,7 +45,7 @@ test('frase de produto: diz o modelo que falhou e o que fazer; Claude só quando
 });
 
 // claude 2.1.354 texts when account lacks the model asked in --model.
-test('Claude com versão: a frase diz qual falhou, também com o texto do próprio claude', () => {
+test('versioned Claude: sentence says which failed, also with claude\'s own text', () => {
   assert.equal(nomeDoModelo('claude-code:opus', {}), 'Claude Opus');
   assert.equal(nomeDoModelo('sonnet', {}), 'Claude Sonnet', 'o card roda perguntas, testes e revisão no alias');
   assert.equal(fraseDaFalhaDefinitiva('API Error: 404 model not found', 'claude-code:fable', {}), 'O Claude Fable saiu do ar. Escolha outro no seletor.');
@@ -54,7 +54,7 @@ test('Claude com versão: a frase diz qual falhou, também com o texto do própr
   }
 });
 
-test('o aviso do OpenClaw no lugar da fala é falha, não resposta', () => {
+test('OpenClaw notice in place of speech is failure, not answer', () => {
   assert.equal(ehFalhaDoGateway(OPENCLAW_410), true);
   assert.equal(ehFalhaDoGateway('⚠️ LLM request failed: provider rejected the request schema or tool payload.'), true);
   assert.equal(ehFalhaDoGateway('⚠️ Atenção: o relatório saiu com 2 erros.'), false);

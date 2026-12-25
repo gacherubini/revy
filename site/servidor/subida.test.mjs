@@ -41,7 +41,7 @@ function painel(raiz, porta, argumentos = []) {
 const ate = async (cond, ms = 20_000) => { const fim = Date.now() + ms; while (!(await cond())) { if (Date.now() > fim) return false; await new Promise((r) => setTimeout(r, 50)); } return true; };
 const portaLivre = async () => { const s = createServer().listen(0, '127.0.0.1'); await once(s, 'listening'); const { port } = s.address(); s.close(); await once(s, 'close'); return port; };
 
-test('porta tomada: o segundo painel sai com código 1 e não apaga o marcador do que está rodando', async (t) => {
+test('port taken: second dashboard exits code 1, keeps running one\'s marker', async (t) => {
   const raiz = workspace(t), marcador = join(raiz, '.git', 'brain-painel-ocupado.json');
   const outro = createServer().listen(0, '127.0.0.1'); await once(outro, 'listening'); t.after(() => outro.close());
   writeFileSync(marcador, JSON.stringify({ pid: process.pid }));
@@ -52,7 +52,7 @@ test('porta tomada: o segundo painel sai com código 1 e não apaga o marcador d
   assert.ok(existsSync(marcador));
 });
 
-test('porta livre: a sobra do anterior sai antes do primeiro pedido, e promessa solta não derruba o painel', async (t) => {
+test('port free: previous leftover leaves before first request, loose promise does not take down dashboard', async (t) => {
   const raiz = workspace(t), marcador = join(raiz, '.git', 'brain-painel-ocupado.json'), porta = await portaLivre();
   writeFileSync(marcador, JSON.stringify({ pid: process.pid }));
   const solta = 'data:text/javascript,' + encodeURIComponent('const t = setInterval(() => { if (process.listenerCount("SIGTERM")) { clearInterval(t); setTimeout(() => Promise.reject(new Error("promessa solta")), 300); } }, 20);');
@@ -64,7 +64,7 @@ test('porta livre: a sobra do anterior sai antes do primeiro pedido, e promessa 
   assert.equal(p.exitCode, null);
 });
 
-test('erro com status que não é de HTTP (código de saída de comando) vira 500, sem a mensagem', async (t) => {
+test('error with non-HTTP status (command exit code) becomes 500, no message', async (t) => {
   const raiz = workspace(t);
   definirSenha(raiz, 'ana', 'senha-de-teste-123');
   let status = 1;

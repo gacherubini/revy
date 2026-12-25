@@ -67,7 +67,7 @@ async function abrir(t, { largura, ligado = true } = {}) {
   return page;
 }
 
-for (const largura of [1440, 390]) test(`contas do Gmail na ficha da fonte a ${largura} px`, { skip: !CHROME }, async (t) => {
+for (const largura of [1440, 390]) test(`Gmail accounts on source record at${largura} px`, { skip: !CHROME }, async (t) => {
   const page = await abrir(t, { largura });
   await page.waitForSelector('.contas-lista li');
   assert.deepEqual(await page.$$eval('.contas-lista li', (ls) => ls.map((l) => l.textContent.includes('Da equipe'))), [true, true]);
@@ -75,7 +75,7 @@ for (const largura of [1440, 390]) test(`contas do Gmail na ficha da fonte a ${l
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'sem rolagem horizontal');
 });
 
-test('desligado: a ficha da fonte não tem seção Contas', { skip: !CHROME }, async (t) => {
+test('off: source record has no Accounts section', { skip: !CHROME }, async (t) => {
   const page = await abrir(t, { largura: 1440, ligado: false });
   assert.equal(await page.locator('.contas-app').count(), 0);
 });

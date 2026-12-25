@@ -33,7 +33,7 @@ async function subir(t, { modulos = {}, ocultar } = {}) {
   return { dono, ana };
 }
 
-test('dono: a barra tem Equipe, Conexões e Mapa (Rotinas só com o módulo), Nova conversa, Agentes e o pé; sem busca nem Avisos', async (t) => {
+test('owner: bar has Team, Connections and Map (Routines only with module), New conversation, Agents and foot; no search or Notices', async (t) => {
   const { dono } = await subir(t);
   const html = await dono('/');
   const b = barra(html);
@@ -56,19 +56,19 @@ test('dono: a barra tem Equipe, Conexões e Mapa (Rotinas só com o módulo), No
   assert.deepEqual(menu(html), ['perfil', 'pessoas', 'projetos', 'memoria', 'ajustes', 'configuracoes', 'tela', 'monitor']);
 });
 
-test('dono com Rotinas ligado: Rotinas entra na barra e acende na página dela', async (t) => {
+test('owner with Routines on: Routines enters bar and lights on its page', async (t) => {
   const { dono } = await subir(t, { modulos: { rotinas: true } });
   assert.deepEqual(secoes(await dono('/')), ['equipe', 'conexoes', 'mapa', 'rotinas']);
   assert.match(barra(await dono('/rotinas')), /data-s="rotinas" aria-current="page"/);
 });
 
-test('quem deixou de ser dono cai na entrada, sem barra nenhuma', async (t) => {
+test('who stopped being owner falls to entrance, without any bar', async (t) => {
   const { ana } = await subir(t, { modulos: { rotinas: true } });
   const html = await ana('/mapa');
   assert.ok(!html.includes('data-s="mapa"')); assert.match(html, /name="senha"/);
 });
 
-test('tela em ocultar sai do menu; na conversa nenhuma seção fica acesa', async (t) => {
+test('screen in ocultar leaves menu; in conversation no section lit', async (t) => {
   const { dono } = await subir(t, { ocultar: ['whatsapp', 'tela'] });
   assert.ok(!menu(await dono('/')).includes('whatsapp'));
   assert.ok(!menu(await dono('/')).includes('tela'));
@@ -77,7 +77,7 @@ test('tela em ocultar sai do menu; na conversa nenhuma seção fica acesa', asyn
   assert.doesNotMatch(barra(conversa), /aria-current="page"/);
 });
 
-test('conversa: sem a coluna de histórico; a lista de conversas vem para morar embaixo do agente aberto na barra', async (t) => {
+test('conversation: without history column; conversation list moves under open agent in bar', async (t) => {
   const { dono } = await subir(t);
   const html = await dono('/conversa');
   assert.match(barra(html), /class="sb-agentes"[\s\S]*id="sb-lista"/);

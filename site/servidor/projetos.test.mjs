@@ -28,7 +28,7 @@ async function subir(t, raiz, statusSync = ['ok'], extra = {}) {
 }
 const DADOS = { nome: 'Obra Alfa', descricao: 'Reforma', icone: 'A', cor: '#112233', obra: null, colaboradores: ['bia'], instrucoes: 'Regras.' };
 
-test('rotas de projetos exigem sessão, CSRF e origem', async t => {
+test('project routes require session, CSRF and origin', async t => {
  const { url, post } = await subir(t, await fixture(t));
  assert.equal((await fetch(url + '/api/projetos')).status, 401);
  for (const r of ['criar', 'salvar', 'remover', 'arquivo', 'remover-arquivo']) {
@@ -37,7 +37,7 @@ test('rotas de projetos exigem sessão, CSRF e origem', async t => {
  }
 });
 
-test('lista, cria, lê, salva e arquiva com commit', async t => {
+test('list, create, read, save and archive with commit', async t => {
  const raiz = await fixture(t); const { url, auth, post, sync } = await subir(t, raiz);
  const criado = await (await post('/api/projetos/criar', DADOS)).json();
  assert.equal(criado.slug, 'obra-alfa'); assert.equal(criado.commit, 'ok'); assert.equal(criado.mexidos, undefined);
@@ -58,7 +58,7 @@ test('lista, cria, lê, salva e arquiva com commit', async t => {
  await access(join(raiz, 'Archives/projetos/obra-alfa/projeto.json'));
 });
 
-test('arquivos de conhecimento: envio, download, inline e remoção', async t => {
+test('knowledge files: upload, download, inline and removal', async t => {
  const raiz = await fixture(t); const { url, auth, post, sync } = await subir(t, raiz);
  await post('/api/projetos/criar', DADOS);
  const env = await post('/api/projetos/arquivo', { slug: 'obra-alfa', nome: 'foto.png', base64: PNG.toString('base64') });
@@ -80,7 +80,7 @@ test('arquivos de conhecimento: envio, download, inline e remoção', async t =>
  assert.equal((await fetch(url + '/api/projetos/obra-alfa/arquivo/foto.png', { headers: auth })).status, 404);
 });
 
-test('skills do projeto vão no criar/salvar e voltam no GET', async t => {
+test('project skills go on create/save and return on GET', async t => {
  const raiz = await fixture(t); const { url, auth, post } = await subir(t, raiz);
  const criado = await (await post('/api/projetos/criar', { ...DADOS, skills: ['anotar', 'resumo-manha'] })).json();
  assert.equal(criado.slug, 'obra-alfa');
@@ -97,7 +97,7 @@ test('skills do projeto vão no criar/salvar e voltam no GET', async t => {
  assert.deepEqual(lista.projetos.find(p => p.slug === 'obra-alfa').skills, ['anotar']);
 });
 
-test('fontes do projeto vão no criar/salvar e voltam no GET', async t => {
+test('project sources go on create/save and return on GET', async t => {
  const raiz = await fixture(t); const { url, auth, post } = await subir(t, raiz);
  const fontes = [{ tipo: 'notion', url: 'https://www.notion.so/obra' }, { tipo: 'web', url: 'https://obra.example.com', nome: 'Site da obra' }];
  const criado = await (await post('/api/projetos/criar', { ...DADOS, fontes })).json();
@@ -113,7 +113,7 @@ test('fontes do projeto vão no criar/salvar e voltam no GET', async t => {
  assert.deepEqual((await (await fetch(url + '/api/projetos/sem-fontes', { headers: auth })).json()).fontes, [], 'projeto criado sem o campo');
 });
 
-test('sincronizar ocupado repete e falha vira commit falhou', async t => {
+test('busy sincronizar repeats, failure becomes commit falhou', async t => {
  const raiz = await fixture(t);
  let r = await subir(t, raiz, ['ocupado', 'ocupado', 'ok']);
  assert.equal((await (await r.post('/api/projetos/criar', DADOS)).json()).commit, 'ok'); assert.equal(r.sync.length, 3);
@@ -128,7 +128,7 @@ test('sincronizar ocupado repete e falha vira commit falhou', async t => {
  assert.equal((await resp.json()).commit, 'falhou');
 });
 
-test('colheita do claude.ai: GET exige sessão e importar cria com commit', async t => {
+test('claude.ai harvest: GET requires session, import creates with commit', async t => {
  const raiz = await fixture(t);
  const base = join(raiz, 'Resources', 'claude-projects');
  await mkdir(join(base, 'Obra Beta', 'arquivos'), { recursive: true });
@@ -152,7 +152,7 @@ test('colheita do claude.ai: GET exige sessão e importar cria com commit', asyn
  assert.equal((await post('/api/projetos/importar', { nome: '../x' })).status, 400);
 });
 
-test('rotinas do projeto: GET lista só as do slug e exige sessão', async t => {
+test('project routines: GET lists only slug\'s and requires session', async t => {
  const raiz = await fixture(t); const { url, auth, post } = await subir(t, raiz);
  await post('/api/projetos/criar', DADOS);
  await post('/api/projetos/criar', { ...DADOS, nome: 'Obra Beta' });
@@ -168,7 +168,7 @@ test('rotinas do projeto: GET lista só as do slug e exige sessão', async t => 
  assert.equal((await fetch(url + '/api/projetos/nao-existe/rotinas', { headers: auth })).status, 404);
 });
 
-test('liberar no painel: só com cinco aprovadas, grava o crons.json e o estado para de oferecer', async t => {
+test('release on dashboard: only with five approved, writes crons.json and state stops offering', async t => {
  const raiz = await fixture(t); await writeFile(join(raiz, '.env'), ''); const { url, auth, post, sync } = await subir(t, raiz);
  const EMAIL = 'composio__GMAIL_SEND_EMAIL';
  const base = { id: 'c1', pessoa: 'ana', horario: '0 17 * * 5', pedido: 'manda o resumo', enviaPara: [] };
@@ -188,7 +188,7 @@ test('liberar no painel: só com cinco aprovadas, grava o crons.json e o estado 
  assert.deepEqual(await oferta(), []);
 });
 
-test('ficha da rotina: pedido, destinos e ações só pela rota própria, com sessão; o estado leva só o horário em português', async t => {
+test('routine record: request, destinations and actions only by own route, with session; state carries Portuguese time only', async t => {
  const raiz = await fixture(t); await writeFile(join(raiz, '.env'), ''); const { url, auth } = await subir(t, raiz);
  const EMAIL = 'composio__GMAIL_SEND_EMAIL', AGENDA = 'composio__GOOGLECALENDAR_CREATE_EVENT';
  const base = { id: 'c1', pessoa: 'ana', horario: '0 8 * * 1-5', pedido: 'manda o resumo do dia', enviaPara: ['bia'] };
@@ -203,7 +203,7 @@ test('ficha da rotina: pedido, destinos e ações só pela rota própria, com se
  assert.ok(!JSON.stringify(e).includes('resumo do dia'));
 });
 
-test('imagem do projeto: envio com CSRF, GET com sessão, troca e remoção com commit', async t => {
+test('project image: upload with CSRF, GET with session, swap and removal with commit', async t => {
  const raiz = await fixture(t); const { url, auth, post, sync } = await subir(t, raiz);
  await post('/api/projetos/criar', DADOS);
  for (const r of ['imagem', 'remover-imagem']) assert.equal((await post('/api/projetos/' + r, { slug: 'obra-alfa' }, {})).status, 403, r);
@@ -228,7 +228,7 @@ test('imagem do projeto: envio com CSRF, GET com sessão, troca e remoção com 
  assert.equal((await (await fetch(url + '/api/projetos/obra-alfa', { headers: auth })).json()).imagem, null);
 });
 
-test('melhorar instruções: sessão nova a cada pedido, devolve só o texto e não grava nada', async t => {
+test('improve instructions: new session per request, returns text only, writes nothing', async t => {
  const raiz = await fixture(t);
  const pedidos = [];
  const { criarAgente } = await import('./agente.mjs');
@@ -274,7 +274,7 @@ async function memoriaFixture(t, { ligada = true } = {}) {
 const sobe = (t, raiz) => subir(t, raiz, ['ok'], { agora: () => HOJE, env: {} });
 const memoria = async (url, auth, slug) => (await fetch(url + `/api/projetos/${slug}/memoria`, { headers: auth })).json();
 
-test('memória do projeto: resumo, atrasada, proposta do cliente nos dois projetos e contagem', async t => {
+test('project memory: summary, overdue, client proposal on both projects and count', async t => {
  const raiz = await memoriaFixture(t); const { url, auth } = await sobe(t, raiz);
  const m = await memoria(url, auth, 'p1');
  assert.equal(m.resumo.responsavel, 'Ana'); assert.equal(m.resumo.proximoPrazo.ate, '2026-11-05'); assert.equal(m.resumo.contato[0].texto, 'Rui +5551900000001');
@@ -291,7 +291,7 @@ test('memória do projeto: resumo, atrasada, proposta do cliente nos dois projet
  assert.equal((await fetch(url + '/api/projetos/nada/memoria', { headers: auth })).status, 404);
 });
 
-test('proposta com substitui traz contradiz com os dois lados; fonte vem da linha, não de quem propôs', async t => {
+test('proposal with substitui brings contradiz with both sides; source from line, not proposer', async t => {
  const raiz = await memoriaFixture(t); const { propor } = await import('../../ops/empresa/brain.mjs');
  const velha = '- 2026-10-01 [prazo · até 2026-12-01 · ata]: entrega em dezembro';
  await writeFile(join(raiz, 'Projects/p1/MEMORY.md'), `# P\n\n${velha}\n`);
@@ -306,7 +306,7 @@ test('proposta com substitui traz contradiz com os dois lados; fonte vem da linh
  assert.equal(sem.contradiz, undefined); assert.equal(sem.fonte, 'coleta');
 });
 
-test('contradiz e a proposta trazem o prazo (ate) dos dois lados', async t => {
+test('contradiz and proposal bring deadline (ate) of both sides', async t => {
  const raiz = await memoriaFixture(t); const { propor } = await import('../../ops/empresa/brain.mjs');
  const velha = '- 2026-10-01 [prazo · até 2026-12-15 · ata]: entregar o projeto executivo';
  await writeFile(join(raiz, 'Projects/p1/MEMORY.md'), `# P\n\n${velha}\n`);
@@ -316,7 +316,7 @@ test('contradiz e a proposta trazem o prazo (ate) dos dois lados', async t => {
  assert.equal(x.contradiz.ate, '2026-12-15'); assert.equal(x.ate, '2026-12-20');
 });
 
-test('proposta mostra o valor antigo só para fato de valor único', async t => {
+test('proposal shows old value only for single-value fact', async t => {
  const raiz = await memoriaFixture(t); const { propor } = await import('../../ops/empresa/brain.mjs');
  await writeFile(join(raiz, 'Projects/p1/MEMORY.md'), '# P\n\n- 2026-10-01 [responsável]: Ana\n- 2026-10-01 [decisão]: usar gesso\n');
  await propor(raiz, { pessoa: 'ana', caminho: 'Projects/p1/MEMORY.md', texto: 'usar drywall', tipo: 'decisão', agora: HOJE });
@@ -327,7 +327,7 @@ test('proposta mostra o valor antigo só para fato de valor único', async t => 
  assert.equal(sim.find(x => x.texto.includes('Caio')).antigo, 'Ana');
 });
 
-test('proposta na raiz (regra da casa) só aparece no cartão da casa', async t => {
+test('root proposal (house rule) only shows on house card', async t => {
  const raiz = await memoriaFixture(t); const { propor } = await import('../../ops/empresa/brain.mjs');
  await writeFile(join(raiz, 'MEMORY.md'), '# Casa\n');
  await propor(raiz, { pessoa: 'bia', caminho: 'MEMORY.md', texto: 'sempre pedir confirmação', tipo: 'regra', agora: HOJE });
@@ -340,7 +340,7 @@ test('proposta na raiz (regra da casa) só aparece no cartão da casa', async t 
  assert.equal(lista.projetos[0].nome, 'Casa Teste');
 });
 
-test('fato novo: contato vai ao cliente, prazo ao projeto; ação com linha velha é 409; caminho fora é 400', async t => {
+test('new fact: contact goes to client, deadline to project; action with old line is 409; outside path 400', async t => {
  const raiz = await memoriaFixture(t); const { post } = await sobe(t, raiz);
  assert.equal((await post('/api/projetos/fato', { slug: 'p1', tipo: 'contato', texto: 'Lia +5551900000002' })).status, 200);
  assert.match(await readFile(join(raiz, 'Spaces/acme/MEMORY.md'), 'utf8'), /\[contato · você\]: Lia \+5551900000002/);
@@ -355,7 +355,7 @@ test('fato novo: contato vai ao cliente, prazo ao projeto; ação com linha velh
  assert.equal((await post('/api/projetos/fato-acao', { slug: 'p1', caminho: 'Projects/p1/MEMORY.md', linha: '- 2026-10-01 [responsável]: Ana', acao: 'resolver' })).status, 400);
 });
 
-test('linha escrita à mão fora da ordem canônica: o painel devolve a linha crua e a ação funciona', async t => {
+test('hand line outside canonical order: dashboard returns raw line and action works', async t => {
  const raiz = await memoriaFixture(t); const { url, auth, post } = await sobe(t, raiz);
  const crua = '- 2026-10-01 [até 2026-10-20 · pendência]: boleto';
  await writeFile(join(raiz, 'Projects/p1/MEMORY.md'), `# P\n\n${crua}\n`);
@@ -365,7 +365,7 @@ test('linha escrita à mão fora da ordem canônica: o painel devolve a linha cr
  assert.match(await readFile(join(raiz, 'Projects/p1/MEMORY.md'), 'utf8'), /resolvido 2026-10-29/);
 });
 
-test('MEMORY.md com CRLF: os fatos aparecem e a ação acha a linha', async t => {
+test('CRLF MEMORY.md: facts show and action finds line', async t => {
  const raiz = await memoriaFixture(t); const { url, auth, post } = await sobe(t, raiz);
  await writeFile(join(raiz, 'Projects/p1/MEMORY.md'), '# P\r\n\r\n- 2026-10-01 [responsável]: Ana\r\n- 2026-10-01 [pendência · até 2026-10-20]: laudo\r\n');
  const m = await memoria(url, auth, 'p1');
@@ -374,7 +374,7 @@ test('MEMORY.md com CRLF: os fatos aparecem e a ação acha a linha', async t =>
  assert.equal((await post('/api/projetos/fato-acao', { slug: 'p1', caminho: f.caminho, linha: f.linha, acao: 'resolver' })).status, 200);
 });
 
-test('memória com linhas sem tipo: viram notas, com (conf.) e via, e nada é reescrito', async t => {
+test('memory with untyped lines: become notes, with (conf.) and via, nothing rewritten', async t => {
  const raiz = await memoriaFixture(t); const { url, auth } = await sobe(t, raiz);
  const conteudo = '# P\n\n- 2026-10-11: organizar as pastas (via @ana) (conf. 2026-10-20)\n';
  await writeFile(join(raiz, 'Projects/p1/MEMORY.md'), conteudo);
@@ -383,19 +383,19 @@ test('memória com linhas sem tipo: viram notas, com (conf.) e via, e nada é re
  assert.equal(await readFile(join(raiz, 'Projects/p1/MEMORY.md'), 'utf8'), conteudo);
 });
 
-test('prazo sem data é 400; pendência sem data passa', async t => {
+test('deadline without date is 400; pending without date passes', async t => {
  const raiz = await memoriaFixture(t); const { post } = await sobe(t, raiz);
  assert.equal((await post('/api/projetos/fato', { slug: 'p1', tipo: 'prazo', texto: 'entrega' })).status, 400);
  assert.equal((await post('/api/projetos/fato', { slug: 'p1', tipo: 'pendência', texto: 'ligar' })).status, 200);
 });
 
-test('fato-acao: caminho que não é texto é 400, mesmo sem cliente', async t => {
+test('fato-acao: non-text path is 400, even without client', async t => {
  const raiz = await memoriaFixture(t); const { post } = await sobe(t, raiz);
  await post('/api/projetos/criar', { ...DADOS, nome: 'Sem Cliente' });
  for (const caminho of [null, 5, undefined]) assert.equal((await post('/api/projetos/fato-acao', { slug: 'sem-cliente', caminho, linha: '- x', acao: 'apagar' })).status, 400);
 });
 
-test('lista de projetos: contagem só com a memória ligada', async t => {
+test('project list: count only with memory on', async t => {
  const ligada = await sobe(t, await memoriaFixture(t));
  const l = await (await fetch(ligada.url + '/api/projetos', { headers: ligada.auth })).json();
  assert.ok(l.projetos.every(p => p.contagem)); assert.equal(l.memoria, true);
@@ -405,7 +405,7 @@ test('lista de projetos: contagem só com a memória ligada', async t => {
  assert.ok(!('memoria' in d)); assert.deepEqual(d.projetos.map(p => p.slug), ['p2', 'p1']);
 });
 
-test('estadoProjetos desligado: o objeto de hoje, mesmas chaves e ordem, sem memoria', async t => {
+test('estadoProjetos off: today\'s object, same keys and order, without memoria', async t => {
  const raiz = await memoriaFixture(t, { ligada: false });
  const { estadoProjetos } = await import('./projetos.mjs');
  const hojeFixo = { projetos: [
@@ -419,7 +419,7 @@ test('estadoProjetos desligado: o objeto de hoje, mesmas chaves e ordem, sem mem
  assert.equal(l.memoria, true); assert.equal(l.projetos[0].slug, '_casa');
 });
 
-test('contaClaude: /api/projetos traz o registro e o projeto guarda a conta', async t => {
+test('contaClaude: /api/projetos brings registry and project keeps account', async t => {
  const raiz = await fixture(t);
  await writeFile(join(raiz, 'config/cliente.json'), JSON.stringify({ modulos: { contasClaude: true } }));
  await writeFile(join(raiz, 'config/contas-claude.json'), JSON.stringify({ padrao: 'pessoal', contas: [{ nome: 'pessoal' }, { nome: 'trabalho' }] }));

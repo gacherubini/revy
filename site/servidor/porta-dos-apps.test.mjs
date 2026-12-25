@@ -48,7 +48,7 @@ async function montar(t, opcoes = {}) {
   return { app, mundo, p, porta, casa, trocar, entrar };
 }
 
-test('sem o cookie, ninguém chega ao app: nem página, nem POST, nem WebSocket', async (t) => {
+test('without cookie, nobody reaches app: no page, POST or WebSocket', async (t) => {
   const { p, porta, app, mundo, entrar } = await montar(t);
   for (const headers of [{}, { cookie: 'revy_app=chute' }, { cookie: 'painel_sessao=a' }]) {
     const r = await pedir(porta, '/eco', { headers }); assert.equal(r.status, 401); assert.match(r.texto, /Abra pelo Revy Agents/); assert.doesNotMatch(r.texto, /method/);
@@ -65,7 +65,7 @@ function cru(porta, texto, depois) {
   return new Promise((ok, falha) => { const s = connect(porta, '127.0.0.1'); let t = ''; s.setEncoding('latin1'); s.on('data', (d) => { t += d; if (depois?.(t, s)) { s.destroy(); ok(t); } }); s.on('close', () => ok(t)); s.on('error', falha); s.write(texto); });
 }
 
-test('o bilhete vale uma vez, por 60 segundos, para aquela abertura, e só na própria página de entrada', async (t) => {
+test('ticket counts once, 60 seconds, for that open, only on own entry page', async (t) => {
   let sessao = true; const { p, porta, casa, mundo, trocar } = await montar(t), novo = () => p.endereco({ origem: `http://${casa}` }, () => sessao);
   const url = novo(); assert.match(url, new RegExp(`^http://127\\.0\\.0\\.1:${porta}/__revy/entrar#[\\w-]{43}$`));
   const bom = await trocar(url); assert.equal(bom.status, 200); assert.deepEqual(JSON.parse(bom.texto), { caminho: '/inicio' });
@@ -81,20 +81,20 @@ test('o bilhete vale uma vez, por 60 segundos, para aquela abertura, e só na pr
   const grande = await pedir(porta, '/__revy/entrar', { method: 'POST', headers: { origin: `http://${casa}`, 'content-type': 'application/json' }, corpo: 'x'.repeat(200_000) }).catch(() => ({ status: 0 })); assert.ok([0, 403].includes(grande.status));
 });
 
-test('sair do painel tranca o app na hora, com o cookie ainda no navegador', async (t) => {
+test('signing out of dashboard locks app at once, cookie still in browser', async (t) => {
   let sessao = true; const { p, porta, casa, trocar } = await montar(t);
   const r = await trocar(p.endereco({ origem: `http://${casa}` }, () => sessao)), cookie = r.headers['set-cookie'][0].split(';')[0];
   assert.equal((await pedir(porta, '/x', { headers: { cookie } })).texto, 'app:/x'); sessao = false; assert.equal((await pedir(porta, '/x', { headers: { cookie } })).status, 401);
 });
 
-test('Host que não é nosso não passa (DNS rebinding), nem com o cookie; URL absoluta também não', async (t) => {
+test('foreign Host does not pass (DNS rebinding), not with cookie; absolute URL neither', async (t) => {
   const { porta, entrar } = await montar(t, { dominio: 'app.exemplo.com' }), cookie = await entrar();
   for (const host of ['mal.com', `mal.com:${porta}`, 'app.exemplo.com.mal.com', '192.168.0.4', 'exemplo.com']) for (const c of ['/eco', '/__revy/entrar']) assert.equal((await pedir(porta, c, { host, headers: { cookie } })).status, 421, `${host} ${c}`);
   assert.equal((await pedir(porta, `http://mal.com/eco`, { headers: { cookie } })).status, 400);
   assert.match(await cru(porta, `GET /ws HTTP/1.1\r\nHost: mal.com\r\nCookie: ${cookie}\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\n`), /^HTTP\/1\.1 421 /);
 });
 
-test('a página de entrada: CSP que não deixa script de fora, sem moldura, e nada do bilhete no HTML', async (t) => {
+test('entry page: CSP allowing no outside script, no frame, nothing of ticket in HTML', async (t) => {
   const { porta } = await montar(t), r = await pedir(porta, '/__revy/entrar'); assert.equal(r.status, 200);
   assert.match(r.headers['content-security-policy'], /default-src 'none'; script-src 'self'.*frame-ancestors 'none'/); assert.equal(r.headers['cache-control'], 'no-store'); assert.equal(r.headers['referrer-policy'], 'no-referrer');
   assert.doesNotMatch(r.texto, /<script(?! type="module" src)/); const js = await pedir(porta, '/__revy/entrar.js'); assert.match(js.headers['content-type'], /javascript/); assert.match(js.texto, /replaceState/);
@@ -102,7 +102,7 @@ test('a página de entrada: CSP que não deixa script de fora, sem moldura, e na
   const en = await montar(t, { idioma: () => 'en' }); assert.match((await pedir(en.porta, '/')).texto, /Open it from Revy Agents/);
 });
 
-test('o que o app recebe: o endereço de fora, Origin e Referer no mesmo nome, sem cookie do painel nem cabeçalho de proxy', async (t) => {
+test('what app receives: outside address, Origin and Referer same name, no dashboard cookie or proxy header', async (t) => {
   const { app, porta, casa, entrar } = await montar(t), nosso = await entrar();
   const r = await pedir(porta, '/eco?x=1&y=%2F', { method: 'POST', corpo: 'a=1', headers: { cookie: `painel_sessao=segredo; ${nosso}; painel_idioma=en; csrftoken=tk; __Host-painel=1; __Host-painel_sessao=segredo; CF_Authorization=jwt; CF_AppSession=x; sessionid=abc`, origin: `http://${casa}`, referer: `http://${casa}/login?n=1`, 'content-type': 'application/x-www-form-urlencoded',
     'x-forwarded-for': '9.9.9.9', 'x-forwarded-host': 'mal.com', 'cf-connecting-ip': '9.9.9.9', forwarded: 'for=9', 'x-real-ip': '9', 'proxy-authorization': 'Basic x', connection: 'close, x-salto', 'x-salto': '1', 'x-csrftoken': 'tk' } });
@@ -116,7 +116,7 @@ test('o que o app recebe: o endereço de fora, Origin e Referer no mesmo nome, s
   assert.deepEqual([fora.origin, fora.referer, fora.cookie], ['http://mal.com', `http://${casa}.mal.com/`, undefined]);
 });
 
-test('escrita com a Origin de outro lugar não chega ao app; a do formulário do próprio app chega, mesmo sem Referer', async (t) => {
+test('write with other place Origin does not reach app; app\'s own form does, even without Referer', async (t) => {
   const { porta, casa, mundo, entrar } = await montar(t), cookie = await entrar(); mundo.tocou.length = 0;
   const post = async (headers, method = 'POST') => (await pedir(porta, '/eco', { method, headers: { cookie, ...headers } })).status;
   // A neighbor subdomain is same site for SameSite, cookie goes along.
@@ -128,14 +128,14 @@ test('escrita com a Origin de outro lugar não chega ao app; a do formulário do
   assert.equal(await post({ origin: 'null', 'sec-fetch-site': 'same-origin' }), 200); assert.equal(await post({ origin: `http://${casa}` }), 200); assert.equal(await post({}), 200); assert.equal(mundo.tocou.length, 3);
 });
 
-test('o que volta do app: o endereço de dentro vira caminho, o cookie perde o Domain e não usa nome nosso, e nada alcança o painel', async (t) => {
+test('what returns from app: inner address becomes path, cookie loses Domain and uses no name of ours, nothing reaches dashboard', async (t) => {
   const { porta, entrar } = await montar(t), r = await pedir(porta, '/entrar', { headers: { cookie: await entrar() } });
   assert.equal(r.status, 302); assert.equal(r.headers.location, '/dentro?a=1#b'); assert.equal(r.headers['x-do-app'], 'sim');
   assert.deepEqual(r.headers['set-cookie'], ['sessionid=abc; Path=/; HttpOnly', 'csrftoken=1; SameSite=Lax']);
   for (const k of ['strict-transport-security', 'clear-site-data', 'alt-svc']) assert.equal(r.headers[k], undefined, k);
 });
 
-test('as funções dos cabeçalhos, nos casos de canto', () => {
+test('header functions, corner cases', () => {
   assert.equal(enderecoParaFora('http://127.0.0.1:5000//mal.com/x', 5000), '/mal.com/x', 'nunca vira //outro-site');
   assert.equal(enderecoParaFora('http://localhost:5001/x', 5000), 'http://localhost:5001/x'); assert.equal(enderecoParaFora('/x', 5000), '/x'); assert.equal(enderecoParaFora('https://exemplo.com/', 5000), 'https://exemplo.com/');
   assert.equal(enderecoParaFora('http://[::1]:5000/', 5000), '/');
@@ -151,7 +151,7 @@ test('as funções dos cabeçalhos, nos casos de canto', () => {
   assert.deepEqual(cabecalhosParaFora(['Connection', 'keep-alive, X-Um', 'X-Um', '1', 'Transfer-Encoding', 'chunked', 'Vary', 'a', 'Vary', 'b'], { porta: 1 }), ['Vary', 'a', 'Vary', 'b']);
 });
 
-test('fluxo passa pedaço a pedaço nos dois sentidos, e fechar a aba solta o app', async (t) => {
+test('stream passes chunk by chunk both ways, closing tab releases app', async (t) => {
   const { app, porta, entrar } = await montar(t), cookie = await entrar(); let chegou = '';
   const p = request({ host: '127.0.0.1', port: porta, path: '/fluxo', headers: { host: `127.0.0.1:${porta}`, cookie }, agent: false }, (r) => { r.setEncoding('utf8'); r.on('data', (d) => { chegou += d; }); r.on('error', () => {}); }); p.on('error', () => {}); p.end();
   await espera(() => chegou === 'data: 1\n\n'); app.visto.fluxo.write('data: 2\n\n'); await espera(() => chegou.endsWith('data: 2\n\n'));
@@ -161,7 +161,7 @@ test('fluxo passa pedaço a pedaço nos dois sentidos, e fechar a aba solta o ap
   s.write('abc'); await espera(() => app.visto.corpos.length === 1); s.end('de'); await espera(() => status === 200); assert.equal(app.visto.corpos.reduce((a, b) => a + b), 5);
 });
 
-test('o app que cai: página simples; no meio da resposta, a conexão cai junto; um pedido ruim não derruba a porta', async (t) => {
+test('falling app: simple page; mid answer, connection falls too; bad request does not take down port', async (t) => {
   const { app, mundo, porta, entrar } = await montar(t), cookie = await entrar(), headers = { cookie };
   const r = await pedir(porta, '/cai', { headers }); assert.equal(r.status, 502); assert.match(r.texto, /O app fechou/);
   // Through Cloudflare a 502 would lose page (status-na-cloudflare.mjs).
@@ -176,7 +176,7 @@ function appTorto(t, respostas) {
   const s = createTcp((c) => { c.on('error', () => {}); let x = ''; c.on('data', (d) => { x += d; const caminho = /^\w+ (\S+) /.exec(x)?.[1]; if (x.includes('\r\n\r\n')) c.end(respostas[caminho], 'latin1'); }); });
   return new Promise((ok) => s.listen(0, '127.0.0.1', () => { t.after(() => s.close()); ok(s.address().port); }));
 }
-test('a resposta torta do app vira 502, e o painel continua de pé', { timeout: 20_000 }, async (t) => {
+test('crooked app answer becomes 502, dashboard stays up', { timeout: 20_000 }, async (t) => {
   const { mundo, porta, entrar } = await montar(t), headers = { cookie: await entrar() }, resto = 'Content-Length: 2\r\n\r\noi';
   const tortas = { '/razao': `HTTP/1.1 200 O\x01K\r\n${resto}`, '/del': `HTTP/1.1 200 O\x7fK\r\n${resto}`, '/099': `HTTP/1.1 099 x\r\n${resto}`, '/000': `HTTP/1.1 000 x\r\n${resto}`, '/101': 'HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\n', '/101-seco': 'HTTP/1.1 101 x\r\n\r\n', '/valor': `HTTP/1.1 200 OK\r\nX: a\x01b\r\n${resto}`, '/lixo': 'nada disso é http\r\n\r\n' };
   const doApp = mundo.alvo.porta; mundo.alvo.porta = await appTorto(t, tortas);
@@ -186,7 +186,7 @@ test('a resposta torta do app vira 502, e o painel continua de pé', { timeout: 
   mundo.alvo.porta = doApp; assert.equal((await pedir(porta, '/x', { headers })).texto, 'app:/x');
 });
 
-test('a sessão do dono acabou: o fluxo e o WebSocket abertos caem sozinhos, e o bilhete que não chega inteiro perde a vez', { timeout: 20_000 }, async (t) => {
+test('owner session ended: open stream and WebSocket fall by themselves, ticket not arriving whole loses turn', { timeout: 20_000 }, async (t) => {
   const { app, mundo, porta, casa, entrar } = await montar(t, { conferirMs: 40, lerMs: 150 }), cookie = await entrar(); let chegou = '', caiu = false;
   const p = request({ host: '127.0.0.1', port: porta, path: '/fluxo', headers: { host: casa, cookie }, agent: false }, (r) => { r.setEncoding('utf8'); r.on('data', (d) => { chegou += d; }); r.on('error', () => {}); r.on('close', () => { caiu = true; }); }); p.on('error', () => {}); p.end();
   let aberto = false; const ws = cru(porta, `GET /ws HTTP/1.1\r\nHost: ${casa}\r\nOrigin: http://${casa}\r\nCookie: ${cookie}\r\nConnection: Upgrade\r\nUpgrade: websocket\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n`, (x) => { aberto = x.endsWith('ola'); return false; });
@@ -196,7 +196,7 @@ test('a sessão do dono acabou: o fluxo e o WebSocket abertos caem sozinhos, e o
   const ini = Date.now(); await cru(porta, `POST /__revy/entrar HTTP/1.1\r\nHost: ${casa}\r\nOrigin: http://${casa}\r\nContent-Type: application/json\r\nContent-Length: 100\r\n\r\n{"bil`); assert.ok(Date.now() - ini < 5000);
 });
 
-test('WebSocket: passa nos dois sentidos com os cabeçalhos limpos, recusa outro site, e cai quando o app fecha', async (t) => {
+test('WebSocket: passes both ways with clean headers, refuses other site, falls when app closes', async (t) => {
   const { app, p, porta, entrar } = await montar(t), cookie = await entrar(), mao = (c, origem, extra = '') => `GET ${c} HTTP/1.1\r\nHost: 127.0.0.1:${porta}\r\nOrigin: ${origem}\r\nCookie: painel_sessao=segredo; ${cookie}; a=1\r\nConnection: Upgrade\r\nUpgrade: websocket\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n${extra}`;
   assert.match(await cru(porta, mao('/ws', 'http://mal.com')), /^HTTP\/1\.1 403 /); assert.equal(app.visto.ws, undefined);
   assert.match(await cru(porta, mao('/nao', `http://127.0.0.1:${porta}`)), /^HTTP\/1\.1 404 /);
@@ -207,7 +207,7 @@ test('WebSocket: passa nos dois sentidos com os cabeçalhos limpos, recusa outro
   p.esquecer('a1'); assert.match(await caiu, /ola$/); assert.equal((await pedir(porta, '/x', { headers: { cookie } })).status, 401, 'esquecido: o cookie daquela abertura não vale mais');
 });
 
-test('service worker não entra; trocar de app limpa o que o anterior guardou, sem mexer em cookie do painel', async (t) => {
+test('service worker does not enter; switching app clears what previous stored, without touching dashboard cookie', async (t) => {
   const { mundo, p, porta, casa, trocar } = await montar(t, { dominio: 'app.exemplo.com', dominioDoPainel: 'exemplo.com' });
   const primeira = await trocar(p.endereco({ origem: `http://${casa}` })); assert.equal(primeira.headers['clear-site-data'], '"cache", "storage"');
   const cookie = primeira.headers['set-cookie'].map((c) => c.split(';')[0]).join('; ');
@@ -226,7 +226,7 @@ test('service worker não entra; trocar de app limpa o que o anterior guardou, s
   assert.deepEqual([eco.headers.host, eco.headers.origin], [`localhost:${mundo.alvo.porta}`, `http://localhost:${mundo.alvo.porta}`]); assert.equal((await pedir(porta, '/eco', { host: casa, headers: { cookie: dentro } })).status, 401, 'o cookie do domínio não vale no nome local');
 });
 
-test('o endereço do app nunca é o do painel, e o que falta tem nome', async (t) => {
+test('app address is never dashboard\'s, and what is missing has a name', async (t) => {
   const { p, porta } = await montar(t);
   assert.deepEqual(p.onde({ host: 'localhost:8787', local: true }), { origem: `http://127.0.0.1:${porta}`, nome: `127.0.0.1:${porta}` }); assert.deepEqual(p.onde({ host: '127.0.0.1:8787', local: true }), { origem: `http://localhost:${porta}`, nome: `localhost:${porta}` }); assert.equal(p.onde({ host: '[::1]:8787', local: true }).origem, `http://localhost:${porta}`);
   assert.deepEqual(p.onde({ host: 'exemplo.com', local: false }), { falta: 'dominio' });

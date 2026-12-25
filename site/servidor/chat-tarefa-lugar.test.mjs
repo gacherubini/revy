@@ -27,7 +27,7 @@ async function cenario(t, banco, opcoes) {
 }
 const ids = (l) => l.map((c) => c.id).sort();
 
-comBanco("a conversa da tarefa sai da lista enquanto o chat existe; aberta, vem com o chat dela; chat apagado, volta", async (t, banco) => {
+comBanco("task conversation leaves list while chat exists; opened, comes with its chat; chat deleted, returns", async (t, banco) => {
   const { p, conversas, grava, nova, doChat, daTela, lista } = await cenario(t, banco);
   assert.deepEqual(ids(await lista()), [CHAT, daTela.conversa].sort());
   const aberta = await lista(`&com=${doChat.conversa}`);
@@ -43,7 +43,7 @@ comBanco("a conversa da tarefa sai da lista enquanto o chat existe; aberta, vem 
   const depois = await lista(); assert.equal(depois.length, 20); assert.ok(depois.every((c) => !c.doChat && c.id !== CHAT));
 });
 
-comBanco("o aviso da tarefa abre o chat com o popup, ou o quadro se o chat sumiu; o card da tela abre a conversa dele", async (t, banco) => {
+comBanco("task notice opens chat with popup, or board if chat vanished; screen card opens its conversation", async (t, banco) => {
   const { p, conversas, doChat, daTela, links } = await cenario(t, banco), onde = { raiz: p.raiz, banco };
   const noChat = `/conversa?agente=dev&abrir=${CHAT}&popup=${doChat.numero}`, noQuadro = `/quadro?agente=dev&tarefa=${doChat.numero}`;
   const disse = [], empurrou = [], origens = [];
@@ -59,7 +59,7 @@ comBanco("o aviso da tarefa abre o chat com o popup, ou o quadro se o chat sumiu
   assert.deepEqual(await tudo(doChat), [[noQuadro, noQuadro], [noQuadro, noQuadro]]);
 });
 
-comBanco("chat desligado: a lista e os avisos são os de sempre, também para a tarefa que tem origem", async (t, banco) => {
+comBanco("chat off: list and notices as usual, also for task having origin", async (t, banco) => {
   const { p, doChat, daTela, lista, links } = await cenario(t, banco, { chat: false });
   const l = await lista(`&com=${doChat.conversa}`);
   assert.deepEqual(ids(l), [CHAT, doChat.conversa, daTela.conversa].sort()); assert.ok(l.every((c) => !("doChat" in c)));
@@ -68,7 +68,7 @@ comBanco("chat desligado: a lista e os avisos são os de sempre, também para a 
 });
 
 // Reopened, conversation only has what is stored: without talk times, card and notes all went to end.
-comBanco("a página reaberta mostra a tarefa logo depois da resposta que a criou, e não no fim da conversa", async (t, banco) => {
+comBanco("reopened page shows task right after answer creating it, not at conversation end", async (t, banco) => {
   const p = await painelDoChat(t, banco);
   await p.dizer("o que o site faz?", CHAT, async () => "Um mural.");
   await p.dizer("põe um botão de limpar", CHAT, async (_, usar) => { await usar("criar", { pedido: "Botão de limpar" }); return "Criei a tarefa."; });
@@ -83,7 +83,7 @@ comBanco("a página reaberta mostra a tarefa logo depois da resposta que a criou
   assert.equal(falas[lugarDoMarco({ tipo: "ponta", quando: Date.parse(t1.desde) }, falas)]?.texto, "Criei a tarefa.", JSON.stringify([t1.estado, t1.desde, falas]));
 });
 
-comBanco("chat desligado: a troca é gravada como sempre, sem hora", async (t, banco) => {
+comBanco("chat off: exchange written as always, without time", async (t, banco) => {
   const p = await painelDoChat(t, banco, { chat: false });
   await p.dizer("oi", CHAT, async () => "Oi.");
   const { rows } = await banco.consultar("select dados from mensagens where conversa = $1", [CHAT]);

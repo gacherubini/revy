@@ -60,13 +60,13 @@ async function abrir(t, { pessoa = 'ana', largura = 1440, altura = 900, rotas = 
 const semRolagem = (p) => p.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
 const foto = async (p, nome) => { if (!FOTOS) return; mkdirSync(FOTOS, { recursive: true }); await p.screenshot({ path: join(FOTOS, nome), fullPage: true }); };
 
-test('resumoDaVoz: nome, modo e voz numa linha; sem nome diz Sem nome', () => {
+test('resumoDaVoz: name, mode and voice one line; nameless says Sem nome', () => {
   const opcoes = { modos: [{ id: 'debochado', nome: 'Debochado' }, { id: 'direto', nome: 'Direto' }] };
   assert.equal(resumoDaVoz(VOZ, opcoes), 'Jarvis, debochado, voz Charon');
   assert.equal(resumoDaVoz({ ...VOZ, nome: '', modo: 'direto', voz: 'Kore' }, opcoes), 'Sem nome, direto, voz Kore');
 });
 
-test('desligado: o /ajustes é o mesmo HTML, sem a linha Voz e sem pedir voz-perfil.js', sem, async (t) => {
+test('off: /ajustes is same HTML, without Voice line or asking voz-perfil.js', sem, async (t) => {
   const desligado = await abrir(t, { modulos: {} });
   assert.equal(await desligado.p.locator('#voz-bloco').count(), 0);
   assert.ok(!desligado.pedidos.some((x) => x.includes('voz-perfil')));
@@ -78,7 +78,7 @@ test('desligado: o /ajustes é o mesmo HTML, sem a linha Voz e sem pedir voz-per
   assert.equal((await fetch(desligado.url + '/voz-perfil.js', { headers: { cookie: desligado.cookie } })).status, 404);
 });
 
-test('dono: resumo, Editar abre o formulário, Salvar grava e atualiza o resumo; Cancelar descarta', sem, async (t) => {
+test('owner: summary, Edit opens form, Save writes and updates summary; Cancel discards', sem, async (t) => {
   const r = await abrir(t, { voz: VOZ });
   const { p } = r;
   await p.locator('#voz-resumo').waitFor();
@@ -117,7 +117,7 @@ test('dono: resumo, Editar abre o formulário, Salvar grava e atualiza o resumo;
   assert.deepEqual(arquivo.voz, { nome: 'Fênix', modo: 'formal', voz: 'Kore', paciencia: 'paciente', sensibilidade: 'alta', respostas: 'normais', camadas: { agenda: true, email: false, projetos: true } });
 });
 
-test('dono: nome fora da regra mostra o erro na seção e não grava', sem, async (t) => {
+test('owner: out-of-rule name shows section error and writes nothing', sem, async (t) => {
   const r = await abrir(t, { voz: VOZ });
   await r.p.locator('#voz-editar').click();
   await r.p.locator('#v-nome').fill('Jar<vis>');
@@ -127,7 +127,7 @@ test('dono: nome fora da regra mostra o erro na seção e não grava', sem, asyn
   assert.equal(JSON.parse(await readFile(join(r.raiz, 'config', 'cliente.json'), 'utf8')).voz.nome, 'Jarvis');
 });
 
-test('celular 390 px: sem rolagem lateral, resumo e formulário', sem, async (t) => {
+test('390 px phone: no side scroll, summary and form', sem, async (t) => {
   const r = await abrir(t, { voz: VOZ, largura: 390, altura: 844 });
   await r.p.locator('#voz-resumo').waitFor();
   assert.ok(await semRolagem(r.p));
@@ -137,13 +137,13 @@ test('celular 390 px: sem rolagem lateral, resumo e formulário', sem, async (t)
   await foto(r.p, 'perfil-voz-form-390.png');
 });
 
-test('sem a chave voz no arquivo: o formulário abre com os padrões (sem nome, direto, Charon)', sem, async (t) => {
+test('without voz key in file: form opens with defaults (nameless, direct, Charon)', sem, async (t) => {
   const r = await abrir(t);
   await r.p.locator('#voz-resumo').waitFor();
   assert.equal(await r.p.locator('#voz-resumo').textContent(), 'Sem nome, direto, voz Charon');
 });
 
-test('perfil: sucesso vira aviso (toast) com role=status; erro e "Enviando" ficam na linha do crachá', sem, async (t) => {
+test('profile: success becomes toast with role=status; error and "Enviando" stay on badge line', sem, async (t) => {
   const { p } = await abrir(t, { rota: '/perfil' });
   const caixa = p.locator('#avisos');
   assert.equal(await caixa.getAttribute('role'), 'status');
@@ -167,7 +167,7 @@ test('perfil: sucesso vira aviso (toast) com role=status; erro e "Enviando" fica
   assert.equal(await semRolagem(p), true);
 });
 
-test('trocar senha com campo vazio: o erro aparece no formulário, não no balão do navegador', sem, async (t) => {
+test('changing password with empty field: error shows in form, not browser bubble', sem, async (t) => {
   const { p } = await abrir(t, { rota: '/perfil' });
   await p.click('#senha-abrir');
   assert.equal(await p.locator('#senha-form').evaluate((f) => f.noValidate), true, 'sem validação nativa');
@@ -185,7 +185,7 @@ test('trocar senha com campo vazio: o erro aparece no formulário, não no balã
   assert.equal(await p.locator('#s-atual').getAttribute('aria-invalid'), null);
 });
 
-test('trocar senha: o erro fica embaixo do campo errado, também na senha curta e na repetição diferente', sem, async (t) => {
+test('changing password: error under wrong field, also short password and different repeat', sem, async (t) => {
   const { p } = await abrir(t, { rota: '/perfil' });
   await p.click('#senha-abrir');
   const minimo = await p.locator('#senha-minimo').textContent();
@@ -206,21 +206,21 @@ test('trocar senha: o erro fica embaixo do campo errado, também na senha curta 
 
 const AVISOS = '/ajustes#notificacoes';
 for (const [permissao, frase, botao] of [['default', /^Desligados/, true], ['granted', /^Ligados/, false], ['denied', /^Bloqueados/, false]]) {
-  test(`avisos no celular com a permissão ${permissao}`, sem, async (t) => {
+  test(`phone notices with permission${permissao}`, sem, async (t) => {
     const { p } = await abrir(t, { modulos: {}, permissao, rota: AVISOS });
     await p.locator('#aj-push .aj-txt span', { hasText: frase }).waitFor();
     assert.equal(await p.locator('#aj-push [data-a="push"]').isVisible(), botao);
   });
 }
 
-test('avisos no celular: ativar que falha diz isso e deixa o botão para tentar de novo', sem, async (t) => {
+test('phone notices: failing enable says so and leaves button to retry', sem, async (t) => {
   const { p } = await abrir(t, { modulos: {}, permissao: 'default', rota: AVISOS, rotas: { '**/sw.js': (r) => r.abort() } });
   await p.click('#aj-push [data-a="push"]');
   await p.locator('#aj-push .aj-txt span', { hasText: 'Não consegui ativar agora. Tente de novo.' }).waitFor();
   assert.equal(await p.locator('#aj-push [data-a="push"]').isEnabled(), true);
 });
 
-test('Idioma: é a primeira preferência, e trocar deixa o painel em inglês', sem, async (t) => {
+test('Language: is first preference, switching makes dashboard English', sem, async (t) => {
   const { p } = await abrir(t, { voz: VOZ });
   await p.locator('#voz-bloco').waitFor();
   const titulos = () => p.locator('.aj-folha .aj-cartao :is(.aj-txt b, h3)').allTextContents();
@@ -236,7 +236,7 @@ test('Idioma: é a primeira preferência, e trocar deixa o painel em inglês', s
   assert.equal(await p.locator('#voz-resumo').textContent(), 'Jarvis, cheeky, voice Charon');
 });
 
-test('o perfil não mostra nem pede o uso', sem, async (t) => {
+test('profile neither shows nor asks usage', sem, async (t) => {
   const { p, pedidos } = await abrir(t, { modulos: { voz: true, contasClaude: true }, rota: '/perfil' });
   await p.locator('#p-papel', { hasText: /\w/ }).waitFor();
   await p.waitForTimeout(400);
@@ -248,7 +248,7 @@ test('o perfil não mostra nem pede o uso', sem, async (t) => {
   assert.equal(await p.locator('#p-papel').textContent(), 'Dono');
 });
 
-test('Fuso horário: o dono troca, a página volta com o novo e o do aparelho vem no topo', sem, async (t) => {
+test('Time zone: owner switches, page returns with new one and device one on top', sem, async (t) => {
   const { p, raiz } = await abrir(t, { fusoDoNavegador: 'Asia/Tokyo' });
   const campo = p.getByRole('combobox', { name: 'Fuso horário' });
   await campo.waitFor(); assert.equal(await campo.inputValue(), 'America/Sao_Paulo');

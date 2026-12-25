@@ -59,7 +59,7 @@ async function abrir(t, { largura = 1440, cards = CARDS, vps = VPS, relogio = fa
   await p.locator('#colunas .coluna, #quadro-vazio:not([hidden])').first().waitFor();
   return { p, estado, ...srv };
 }
-test('card no Claude Code (DeepSeek) diz o modelo e nenhuma conta; o do Claude Code segue com a conta', sem, async (t) => {
+test('Claude Code (DeepSeek) card says model and no account; Claude Code one keeps account', sem, async (t) => {
   const ds = card(5, 'fazendo', { titulo: 'No DeepSeek', conta: null, modelo: 'claude-code-deepseek', modeloNome: 'Claude Code (DeepSeek)' });
   const cc = card(6, 'fazendo', { titulo: 'Na assinatura', conta: 'trabalho', modelo: 'claude-code', modeloNome: 'Claude Code' });
   const { p, estado } = await abrir(t, { cards: [ds, cc] });
@@ -73,7 +73,7 @@ test('card no Claude Code (DeepSeek) diz o modelo e nenhuma conta; o do Claude C
 
 const naColuna = (p, id) => p.locator(`[data-coluna="${id}"] .card .titulo`).allTextContents();
 
-test('três colunas na ordem; cada card na sua, com o estado em palavras e o motivo do que travou', sem, async (t) => {
+test('three columns in order; each card in own, state in words and stuck reason', sem, async (t) => {
   const { p } = await abrir(t);
   assert.deepEqual(await p.locator('#colunas .coluna h2 span:first-child').allTextContents(), ['Com você', 'Trabalhando', 'Na fila']);
   assert.deepEqual(await naColuna(p, 'voce'), ['Vai travar', 'Pronto para revisar']);
@@ -106,7 +106,7 @@ test('três colunas na ordem; cada card na sua, com o estado em palavras e o mot
   assert.equal(await p.title(), 'Quadro · Desenvolvedor');
 });
 
-test('em qual coluna cai cada estado, com e sem esperandoVoce', sem, async (t) => {
+test('which column each state falls in, with and without esperandoVoce', sem, async (t) => {
   const cs = [
     card(1, 'spec-para-aprovar', { titulo: 'a-spec' }), card(2, 'travou', { titulo: 'a-travou' }), card(3, 'pr-pronta', { titulo: 'a-pr' }),
     card(4, 'grill', { etapa: 'grill', titulo: 'a-grill-pergunta', esperandoVoce: true }),
@@ -123,12 +123,12 @@ test('em qual coluna cai cada estado, com e sem esperandoVoce', sem, async (t) =
   assert.equal(await est(7), 'Fazer'); assert.equal(await est(8), 'Esperando a vez');
 });
 
-test('na fila: com retomarEm no futuro diz a hora em que volta', sem, async (t) => {
+test('queued: with future retomarEm says return time', sem, async (t) => {
   const { p } = await abrir(t, { cards: [card(1, 'na-fila', { retomarEm: new Date(AGORA + 3600_000).toISOString() })] });
   assert.match(await p.locator('.card .estado-t').textContent(), /^Volta às \d{2}:\d{2}$/);
 });
 
-test('card sem repo (a pergunta do repo ainda aberta) aparece com "Onde: a escolher"; com repo, o nome em palavras e o slug só na dica', sem, async (t) => {
+test('repoless card (repo question open) shows "Onde: a escolher"; with repo, name in words, slug only in tooltip', sem, async (t) => {
   const { p } = await abrir(t, { cards: [card(6, 'grill', { etapa: 'grill', titulo: 'Sem repo ainda', repo: null, projeto: null }), card(7, 'grill', { etapa: 'grill', titulo: 'Com repo' })] });
   const semRepo = p.locator('.card[data-numero="6"] .repo');
   assert.equal(await semRepo.textContent(), 'Onde: a escolher');
@@ -143,7 +143,7 @@ test('card sem repo (a pergunta do repo ainda aberta) aparece com "Onde: a escol
   assert.deepEqual(await naColuna(p, 'trabalhando'), ['Sem repo ainda', 'Com repo']);
 });
 
-test('Terminados: o botão só existe com card terminado; abre uma quarta raia igual, fechada a cada visita', sem, async (t) => {
+test('Finished: button only with finished card; opens equal fourth lane, closed each visit', sem, async (t) => {
   const { p } = await abrir(t);
   const botao = p.locator('#terminados-botao');
   assert.match(await botao.innerText(), /Terminados\s*1/);
@@ -160,12 +160,12 @@ test('Terminados: o botão só existe com card terminado; abre uma quarta raia i
   assert.equal(await p.locator('[data-coluna="feito"]').count(), 0);
 });
 
-test('sem card terminado, sem botão Terminados', sem, async (t) => {
+test('no finished card, no Finished button', sem, async (t) => {
   const { p } = await abrir(t, { cards: CARDS.filter((c) => c.estado !== 'feito') });
   assert.equal(await p.locator('#terminados-botao').isVisible(), false);
 });
 
-test('raias simétricas: mesma largura e altura, até perto do fim da janela, e a página não rola em 1440x900', sem, async (t) => {
+test('symmetric lanes: same width and height, near window end, page does not scroll at 1440x900', sem, async (t) => {
   const { p } = await abrir(t);
   const caixas = await p.locator('#colunas .coluna').evaluateAll((l) => l.map((n) => { const r = n.getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height), fim: Math.round(r.bottom) }; }));
   assert.equal(caixas.length, 3);
@@ -178,7 +178,7 @@ test('raias simétricas: mesma largura e altura, até perto do fim da janela, e 
   assert.equal(await p.locator('[data-coluna="voce"] .card').first().evaluate((n) => getComputedStyle(n).backgroundColor !== getComputedStyle(n.parentElement).backgroundColor), true, 'card destaca da raia');
 });
 
-test('muitos cards: rola dentro da raia, com o título fixo, e a releitura mantém a rolagem', sem, async (t) => {
+test('many cards: scrolls inside lane, fixed title, reread keeps scroll', sem, async (t) => {
   const muitos = Array.from({ length: 14 }, (_, i) => card(20 + i, 'na-fila', { titulo: `Fila ${i}` }));
   const { p, estado } = await abrir(t, { cards: muitos, relogio: true });
   const raia = p.locator('[data-coluna="fila"]');
@@ -195,7 +195,7 @@ test('muitos cards: rola dentro da raia, com o título fixo, e a releitura mant�
   assert.equal(await raia.evaluate((n) => n.scrollTop), 200);
 });
 
-test('Também rodando: sem repetir o card que já está no quadro; texto de fora não vira HTML', sem, async (t) => {
+test('Also running: does not repeat board card; outside text not HTML', sem, async (t) => {
   const vps = { conversas: [{ conversa: ID(9), texto: 'Revisar o deploy', desde: AGORA - 3 * 60000 }, { conversa: ID(2), card: 2, etapa: 'design', texto: 'prompt', desde: AGORA - 5 * 60000 }], rotinas: [{ cron: 'fecha-mes', criada: AGORA - 60000 }] };
   const { p } = await abrir(t, { cards: [card(2, 'grill', { etapa: 'design', titulo: '<img src=x onerror="window.pwn=1">' })], vps });
   const linha = await p.locator('#vps-linha').innerText();
@@ -209,25 +209,25 @@ test('Também rodando: sem repetir o card que já está no quadro; texto de fora
   assert.equal(await p.getByText('Não deu para ler o quadro.').isVisible(), false);
 });
 
-test('Também rodando some quando só há conversas de card', sem, async (t) => {
+test('Also running vanishes when only card conversations', sem, async (t) => {
   const { p } = await abrir(t, { cards: [card(2, 'fazendo')], vps: { conversas: [{ conversa: ID(2), card: 2, etapa: 'dev', texto: 'x', desde: AGORA }], rotinas: [] } });
   assert.equal(await p.locator('#vps-linha').isVisible(), false);
 });
 
-test('sem cards: o estado de vazio vem escrito e as colunas não aparecem', sem, async (t) => {
+test('without cards: empty state written, columns do not show', sem, async (t) => {
   const { p } = await abrir(t, { cards: [], vps: { conversas: [], rotinas: [] } });
   assert.match(await p.locator('#quadro-vazio').textContent(), /Nenhum card ainda/);
   assert.equal(await p.locator('#colunas .coluna').count(), 0);
 });
 
-test('o que está rodando não veio: o aviso não fala de VPS e fica na linha do fim', sem, async (t) => {
+test('running did not come: notice says no VPS, stays on end line', sem, async (t) => {
   const { p } = await abrir(t, { vps: null });
   await p.locator('#vps-linha:not([hidden])').waitFor();
   assert.equal(await p.locator('#vps-linha').textContent(), 'Não deu para ler o que está rodando.');
 });
 
 // Machine slow to say what runs: cards do not wait for it, nor agent name.
-test('primeira abertura: esqueleto com as três raias no lugar; os cards entram sem esperar "Também rodando" nem o agente', sem, async (t) => {
+test('first open: skeleton with three lanes; cards enter without waiting "Also running" or agent', sem, async (t) => {
   const srv = await subir(t);
   navegador ??= await chromium.launch({ executablePath: CHROME, headless: true });
   const ctx = await navegador.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' }); t.after(() => ctx.close());
@@ -257,7 +257,7 @@ test('primeira abertura: esqueleto com as três raias no lugar; os cards entram 
   await p.waitForFunction(() => document.title.includes('Desenvolvedor'));
 });
 
-test('primeira leitura que falha: o esqueleto sai e fica o erro; Tentar de novo não espera a outra leitura', sem, async (t) => {
+test('failing first read: skeleton leaves, error stays; Try again does not wait other read', sem, async (t) => {
   const { p, estado, url } = await abrir(t);
   estado.falhar = true;
   await p.route('**/api/esteira/vps', () => { /* never answers */ });
@@ -271,7 +271,7 @@ test('primeira leitura que falha: o esqueleto sai e fica o erro; Tentar de novo 
   assert.equal(await p.locator('#quadro-erro').isVisible(), false);
 });
 
-test('releitura que falha mostra o erro sem apagar o último quadro; Tentar de novo volta', sem, async (t) => {
+test('failing reread shows error keeping last board; Try again returns', sem, async (t) => {
   const { p, estado } = await abrir(t);
   estado.falhar = true;
   await p.locator('#quadro-tentar').evaluate((b) => b.click()); // button hidden: reread comes from click
@@ -289,7 +289,7 @@ test('releitura que falha mostra o erro sem apagar o último quadro; Tentar de n
   await p.locator('#quadro-erro').waitFor({ state: 'hidden' });
 });
 
-test('a releitura de 10 s para com a aba escondida', sem, async (t) => {
+test('10 s reread stops with tab hidden', sem, async (t) => {
   const { p, estado } = await abrir(t, { relogio: true });
   const antes = estado.pedidos;
   await p.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); document.dispatchEvent(new Event('visibilitychange')); });
@@ -301,7 +301,7 @@ test('a releitura de 10 s para com a aba escondida', sem, async (t) => {
   assert.ok(estado.pedidos > antes);
 });
 
-test('390 px: colunas empilhadas, Com você primeiro, vazias somem, sem rolagem lateral', sem, async (t) => {
+test('390 px: stacked columns, With you first, empty vanish, no side scroll', sem, async (t) => {
   const { p } = await abrir(t, { largura: 390 });
   assert.equal(await p.locator('#colunas').evaluate((n) => getComputedStyle(n).gridTemplateColumns.split(' ').length), 1);
   assert.equal(await p.locator('[data-coluna="voce"]').evaluate((n) => n.previousElementSibling === null), true);
@@ -309,19 +309,19 @@ test('390 px: colunas empilhadas, Com você primeiro, vazias somem, sem rolagem 
   assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
 });
 
-test('390 px: a raia dos terminados entra por último', sem, async (t) => {
+test('390 px: finished lane enters last', sem, async (t) => {
   const { p } = await abrir(t, { largura: 390 });
   await p.locator('#terminados-botao').click();
   assert.equal(await p.locator('#colunas .coluna:last-child').getAttribute('data-coluna'), 'feito');
   assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
 });
 
-test('390 px: com tudo vazio as três colunas aparecem', sem, async (t) => {
+test('390 px: all empty, three columns show', sem, async (t) => {
   const { p } = await abrir(t, { largura: 390, cards: [card(4, 'feito')] });
   assert.equal(await p.locator('#colunas .coluna:visible').count(), 3);
 });
 
-test('a releitura não tira o foco do card, mesmo quando os dados mudam; o tempo relativo anda', sem, async (t) => {
+test('reread keeps card focus even with data change; relative time moves', sem, async (t) => {
   const { p, estado } = await abrir(t, { relogio: true });
   const alvo = p.locator('.card[data-numero="2"]');
   await alvo.focus();
@@ -347,7 +347,7 @@ test('a releitura não tira o foco do card, mesmo quando os dados mudam; o tempo
   assert.equal(await p.evaluate(() => document.activeElement?.id), 'terminados-botao');
 });
 
-test('módulo desligado: /quadro dá 404', sem, async (t) => {
+test('module off: /quadro 404', sem, async (t) => {
   const srv = await subir(t, { ligado: false });
   assert.equal((await fetch(srv.url + '/quadro', { headers: { cookie: srv.cookie } })).status, 404);
 });

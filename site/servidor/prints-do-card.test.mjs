@@ -6,7 +6,7 @@ const crit = (numero, passou, titulo, prints) => ({ numero, passou, titulo, evid
 const base = { numero: 7, titulo: 'Fazer a tela X', criterios: [], prints: [], limpo: false };
 const texto = (html) => html.replace(/<style[\s\S]*?<\/style>/g, ' ').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
 
-test('página de prints: HTML completo, sem script, com o título e a contagem', () => {
+test('screenshots page: full HTML, no script, with title and count', () => {
   const html = paginaDePrints({ ...base, criterios: [crit(1, true, 'Abre', ['a.png'])], prints: ['a.png'] });
   assert.match(html, /^<!doctype html>/i);
   assert.doesNotMatch(html, /<script/i);
@@ -14,14 +14,14 @@ test('página de prints: HTML completo, sem script, com o título e a contagem',
   assert.match(texto(html), /Fazer a tela X/); assert.match(texto(html), /1 print(?!s)/);
 });
 
-test('página de prints: tudo que vem do card entra escapado', () => {
+test('screenshots page: all from card enters escaped', () => {
   const html = paginaDePrints({ ...base, titulo: '<img src=x onerror=alert(1)>', criterios: [crit(1, false, '<script>alert(2)</script>', ['a.png'])], prints: ['a.png', '"><b.png'] });
   assert.doesNotMatch(html, /<img src=x/); assert.doesNotMatch(html, /<script/i);
   assert.match(html, /&lt;script&gt;alert\(2\)&lt;\/script&gt;/);
   assert.doesNotMatch(html, /<b\.png/);
 });
 
-test('página de prints: cada print é um link para a rota do print, em outra aba, com a imagem lazy a partir da terceira', () => {
+test('screenshots page: each screenshot links to print route, new tab, image lazy from third', () => {
   const nomes = ['a.png', 'b.png', 'c.png', 'd.png'];
   const html = paginaDePrints({ ...base, criterios: nomes.map((n, i) => crit(i + 1, true, `C ${n}`, [n])), prints: nomes });
   assert.equal((html.match(/<a [^>]*href="\/api\/esteira\/print\?numero=7&amp;nome=[a-d]\.png"[^>]*target="_blank"[^>]*rel="noopener noreferrer"/g) ?? []).length, 4);
@@ -30,7 +30,7 @@ test('página de prints: cada print é um link para a rota do print, em outra ab
   assert.match(html, /4 prints/);
 });
 
-test('página de prints: o que falhou vem primeiro, depois a ordem dos critérios, e cada print aparece uma vez com os dois nomes', () => {
+test('screenshots page: failures first, then criteria order, each screenshot once with both names', () => {
   const criterios = [crit(1, true, 'Primeiro', ['a.png']), crit(2, true, 'Segundo', ['b.png', 'dupla.png']), crit(3, false, 'Terceiro que falhou', ['c.png', 'dupla.png'])];
   const html = paginaDePrints({ ...base, criterios, prints: ['a.png', 'b.png', 'c.png', 'dupla.png'] });
   const ordem = [...html.matchAll(/href="[^"]*nome=([a-z]+)\.png"/g)].map((m) => m[1]);
@@ -42,7 +42,7 @@ test('página de prints: o que falhou vem primeiro, depois a ordem dos critério
   assert.match(texto(html), /C1 Primeiro ✓ Passou/);
 });
 
-test('página de prints: print que nenhum critério cita vai no fim, em "Outros prints"; critério com print que não existe é ignorado', () => {
+test('screenshots page: screenshot no criterion cites goes last, "Outros prints"; criterion with missing screenshot ignored', () => {
   const html = paginaDePrints({ ...base, criterios: [crit(1, true, 'Abre', ['a.png', 'fantasma.png'])], prints: ['a.png', 'solto.png'] });
   assert.doesNotMatch(html, /fantasma/);
   assert.ok(html.indexOf('Outros prints') > html.indexOf('nome=a.png'));
@@ -50,7 +50,7 @@ test('página de prints: print que nenhum critério cita vai no fim, em "Outros 
   assert.doesNotMatch(paginaDePrints({ ...base, criterios: [crit(1, true, 'Abre', ['a.png'])], prints: ['a.png'] }), /Outros prints/);
 });
 
-test('página de prints: sem print e pasta apagada dizem isso em uma frase, sem erro', () => {
+test('screenshots page: no screenshot and deleted folder say so in one sentence, no error', () => {
   assert.match(texto(paginaDePrints(base)), /Este card não tem prints\./);
   assert.match(texto(paginaDePrints({ ...base, limpo: true })), /Os prints deste card já foram apagados\. Eles ficam guardados por 7 dias depois que o card termina\./);
   assert.doesNotMatch(paginaDePrints({ ...base, limpo: true }), /<img /);

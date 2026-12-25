@@ -32,7 +32,7 @@ async function subir(t, cliente) {
   return { entrar, tirarDona, cliente: async () => JSON.parse(await readFile(join(raiz, 'config', 'cliente.json'), 'utf8')) };
 }
 
-test('instalação nova: a página do dono pede o fuso do aparelho, e ele só entra uma vez sozinho', async (t) => {
+test('new install: owner page asks device timezone, and it enters by itself once only', async (t) => {
   const { entrar, cliente } = await subir(t, { nome: 'Casa', fuso: null, modulos: { pessoas: true } }), ana = await entrar('ana');
   assert.match(await ana.html(), /<html lang="[^"]+" data-fuso="America\/Sao_Paulo" data-fuso-vazio/);
   assert.equal((await ana.salvar({ fuso: 'Europe/Lisbon', soSeVazio: true })).fuso, 'Europe/Lisbon');
@@ -42,7 +42,7 @@ test('instalação nova: a página do dono pede o fuso do aparelho, e ele só en
   assert.deepEqual(await cliente(), { nome: 'Casa', fuso: 'Europe/Lisbon', modulos: { pessoas: true } });
 });
 
-test('trocar o fuso: só o dono, só fuso que existe; instalação antiga segue em São Paulo sem pedir nada', async (t) => {
+test('changing timezone: owner only, existing zones only; old install stays São Paulo asking nothing', async (t) => {
   const { entrar, tirarDona, cliente } = await subir(t, { nome: 'Casa', modulos: { pessoas: true } }), ana = await entrar('ana'), bia = await entrar('bia');
   await tirarDona();
   assert.equal(ana.perfil.fuso, 'America/Sao_Paulo');
@@ -53,7 +53,7 @@ test('trocar o fuso: só o dono, só fuso que existe; instalação antiga segue 
   assert.equal((await ana.salvar({ fuso: 'America/New_York' })).fuso, 'America/New_York');
 });
 
-test('endereço errado: o aviso sai no idioma da instalação', async (t) => {
+test('wrong address: notice comes in install language', async (t) => {
   for (const [idioma, aviso] of [['en', 'Page not found.'], ['pt', 'Página não encontrada.']]) {
     const { entrar } = await subir(t, { nome: 'Casa', idioma, modulos: { pessoas: true } });
     assert.equal(await (await entrar('ana')).errada(), aviso);

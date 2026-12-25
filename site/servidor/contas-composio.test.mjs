@@ -49,13 +49,13 @@ async function subir(t, { ligado = true, salva } = {}) {
   return { raiz, entrar, vivas, chamadas };
 }
 
-test('visiveisPara: empresa e sem dona para todos; pessoal só para a dona', () => {
+test('visiveisPara: company and ownerless for all; personal only for owner', () => {
   const l = [{ id: 'a', dona: 'empresa' }, { id: 'b', dona: 'gustavo' }, { id: 'c', dona: 'ana' }, { id: 'd', dona: null }];
   assert.deepEqual(visiveisPara(l, 'ana').map(c => c.id), ['a', 'c', 'd']);
   assert.deepEqual(visiveisPara(l, 'gustavo').map(c => [c.id, c.meu]), [['a', false], ['b', true], ['d', false]]);
 });
 
-test('painel: a lista migra para "empresa"; a conta pessoal de um dono não aparece para o outro; colaborador é recusado', async t => {
+test('dashboard: list migrates to "empresa"; one owner personal account does not show to other; collaborator refused', async t => {
   const { raiz, entrar, vivas, chamadas } = await subir(t);
   const gustavo = await entrar('gustavo', 'senha-do-gustavo-123'), ana = await entrar('ana', 'senha-da-ana-123');
   // automatic migration on update: two already connected accounts become company's
@@ -87,7 +87,7 @@ test('painel: a lista migra para "empresa"; a conta pessoal de um dono não apar
   assert.equal((await ana.post('/api/composio/adicionar', { toolkit: 'inventado', apelido: 'X' })).status, 400);
 });
 
-test('painel: renomear e remover mexem numa conta só', async t => {
+test('dashboard: rename and remove touch one account only', async t => {
   const { entrar, chamadas } = await subir(t);
   const gustavo = await entrar('gustavo', 'senha-do-gustavo-123');
   await gustavo.post('/api/composio/atualizar');
@@ -100,7 +100,7 @@ test('painel: renomear e remover mexem numa conta só', async t => {
   assert.deepEqual(chamadas, [[{ name: 'gmail', action: 'remove', account_id: 'gmail_antiga' }]]);
 });
 
-test('painel: quem não é dono leva 403 em todas as rotas de contas', async t => {
+test('dashboard: non-owner gets 403 on all account routes', async t => {
   const { raiz, entrar } = await subir(t);
   const ana = await entrar('ana', 'senha-da-ana-123');
   await writeFile(arquivoPessoas(raiz), JSON.stringify({ gustavo: { dono: true }, ana: {} })); // Ana lost role with session open
@@ -109,7 +109,7 @@ test('painel: quem não é dono leva 403 em todas as rotas de contas', async t =
   }
 });
 
-test('pessoas desligado: rotas novas dão 404 e a ficha da fonte não traz contas', async t => {
+test('people off: new routes give 404 and source record brings no accounts', async t => {
   const { raiz, entrar } = await subir(t, { ligado: false });
   const g = await entrar('gustavo', 'senha-do-gustavo-123');
   for (const rota of ['/api/composio/adicionar', '/api/composio/renomear', '/api/composio/dona']) assert.equal((await g.post(rota, {})).status, 404, rota);
@@ -119,7 +119,7 @@ test('pessoas desligado: rotas novas dão 404 e a ficha da fonte não traz conta
   assert.equal(existsSync(join(raiz, 'config', 'composio-contas.json')), false);
 });
 
-test('pessoas ligado: a ficha do Gmail traz as contas com a dona', async t => {
+test('people on: Gmail record brings accounts with owner', async t => {
   const { entrar } = await subir(t);
   const g = await entrar('gustavo', 'senha-do-gustavo-123');
   await g.post('/api/composio/atualizar');
@@ -130,7 +130,7 @@ test('pessoas ligado: a ficha do Gmail traz as contas com a dona', async t => {
 
 const SALVA = [{ toolkit: 'gmail', conta: 'a@x.com', id: 'gmail_empresa', apelido: 'Contato', dona: 'empresa' }, { toolkit: 'gmail', conta: 'g@x.com', id: 'gmail_pessoal', apelido: 'Pessoal', dona: 'gustavo' }];
 
-test('pessoas desligado com lista salva por conta: a ficha segue por app e mantém removivel', async t => {
+test('people off with list saved by account: record stays by app and keeps removivel', async t => {
   const { entrar } = await subir(t, { ligado: false, salva: SALVA });
   const a = await entrar('ana', 'senha-da-ana-123');
   const fontes = (await (await a.get('/api/estado')).json()).conexoes;
@@ -141,7 +141,7 @@ test('pessoas desligado com lista salva por conta: a ficha segue por app e mant�
   assert.equal(email.nota, 'via Composio · a@x.com');
 });
 
-test('pessoas desligado: remover com conta responde 400 e a Composio não vê remoção', async t => {
+test('people off: remove with account answers 400 and Composio sees no removal', async t => {
   const { entrar, chamadas } = await subir(t, { ligado: false, salva: SALVA });
   const g = await entrar('gustavo', 'senha-do-gustavo-123');
   chamadas.length = 0;
@@ -149,7 +149,7 @@ test('pessoas desligado: remover com conta responde 400 e a Composio não vê re
   assert.deepEqual(chamadas, []);
 });
 
-test('pessoas ligado com lista salva por app (sem id): o painel atualiza sozinho, uma vez, e a ficha do Gmail traz as contas', async t => {
+test('people on with list saved by app (no id): dashboard updates itself, once, and Gmail record brings accounts', async t => {
   const { entrar, chamadas } = await subir(t, { salva: [{ toolkit: 'gmail', conta: 'a@x.com' }] });
   const g = await entrar('gustavo', 'senha-do-gustavo-123');
   const listagens = () => chamadas.filter(c => c[0].action === 'list').length;
@@ -176,7 +176,7 @@ const dubleBusca = (contador = { n: 0 }) => async (nome) => {
 };
 const raizVazia = async t => { const raiz = await mkdtemp(join(tmpdir(), 'garantir-')); t.after(() => rm(raiz, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 })); await mkdir(join(raiz, 'estado'), { recursive: true }); await mkdir(join(raiz, 'config'), { recursive: true }); return raiz; };
 
-test('garantirCatalogo descobre leitura e escrita do app sem catálogo e não refaz o que já tem', async t => {
+test('garantirCatalogo discovers read and write of uncataloged app and does not redo existing', async t => {
   const raiz = await raizVazia(t), c = { n: 0 };
   assert.deepEqual(await garantirCatalogo({ raiz, chamar: dubleBusca(c), toolkits: ['gmail'] }), ['gmail']);
   const cat = lerCatalogo(raiz);
@@ -192,14 +192,14 @@ test('garantirCatalogo descobre leitura e escrita do app sem catálogo e não re
   assert.ok(lerCatalogo(raiz).gmail.some(x => x.slug === 'GMAIL_SEND_EMAIL' && x.escrita));
 });
 
-test('garantirCatalogo: falha num app não impede os outros', async t => {
+test('garantirCatalogo: one app failure does not block others', async t => {
   const raiz = await raizVazia(t);
   const chamar = async (n, a) => { if (JSON.stringify(a).includes('slack')) throw new Error('fora do ar'); return dubleBusca()(n); };
   assert.deepEqual(await garantirCatalogo({ raiz, chamar, toolkits: ['slack', 'gmail'] }), ['gmail']);
   assert.equal(lerCatalogo(raiz).slack, undefined);
 });
 
-test('forcar refaz o app pedido', async t => {
+test('forcar redoes asked app', async t => {
   const raiz = await raizVazia(t), c = { n: 0 };
   await garantirCatalogo({ raiz, chamar: dubleBusca(c), toolkits: ['gmail'] });
   const antes = c.n;
@@ -207,7 +207,7 @@ test('forcar refaz o app pedido', async t => {
   assert.ok(c.n > antes);
 });
 
-test('garantirCatalogo: busca de escritas que falha não marca o app e forcar parcial não encolhe a lista', async t => {
+test('garantirCatalogo: failing write search does not mark app and partial forcar does not shrink list', async t => {
   const raiz = await raizVazia(t);
   const caiu = async () => { throw new Error('fora do ar'); };
   let k = 0; // first 5 searches are reads; writes (later) fail
@@ -225,7 +225,7 @@ test('garantirCatalogo: busca de escritas que falha não marca o app e forcar pa
   assert.ok(depois._escritas.includes('gmail'));
 });
 
-test('atualizar com toolkit responde sem esperar a descoberta', async t => {
+test('updating with toolkit answers without waiting discovery', async t => {
   const raiz = await raizVazia(t);
   await writeFile(arquivoIntegracoes(raiz), JSON.stringify({ composio: { ativa: true, modo: 'leitura', url: '${COMPOSIO_MCP_URL}', headers: { Authorization: 'Bearer ${COMPOSIO_MCP_TOKEN}' }, toolkits: { gmail: ['GMAIL_FETCH_EMAILS'] } } }));
   const lista = { data: { results: { gmail: { status: 'active', accounts: [{ id: 'gmail_a', status: 'active', user_info: { email: 'a@x.com' } }] } } } };

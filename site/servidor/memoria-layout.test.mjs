@@ -56,7 +56,7 @@ const abrirAlfa = async (p) => { await p.click('.proj[data-v=projeto-alfa]'); aw
 const memoriaAlfa = raiz => readFile(join(raiz, 'Projects/projeto-alfa/MEMORY.md'), 'utf8');
 const fechada = (p) => p.waitForFunction(() => !document.querySelector('dialog[open]'));
 
-test('desligado: sem Regras da casa, projeto só com Instruções e Arquivos, e nada de memória é lido', { skip: !CHROME }, async t => {
+test('off: without House rules, project with Instructions and Files only, no memory read', { skip: !CHROME }, async t => {
   const { p, pedidos } = await pagina(t, { modulos: {} });
   assert.equal(await p.locator('[data-a=casa]').count(), 0);
   await abrirAlfa(p);
@@ -65,7 +65,7 @@ test('desligado: sem Regras da casa, projeto só com Instruções e Arquivos, e 
 });
 
 for (const largura of [1440, 390]) {
-  test(`ligado a ${largura}px: o atrasado em destaque e o pedido com o de hoje ao lado do novo`, { skip: !CHROME }, async t => {
+  test(`ligado a ${largura}px: overdue highlighted and request with today's beside new`, { skip: !CHROME }, async t => {
     const { p } = await pagina(t, { modulos: { memoriaProjetos: true }, largura });
     assert.equal(await p.locator('[data-a=casa]').count(), 1);
     await abrirAlfa(p);
@@ -77,7 +77,7 @@ for (const largura of [1440, 390]) {
   });
 }
 
-test('contagem sem jargão, pessoas pelo nome e o cliente na memória', { skip: !CHROME }, async t => {
+test('count without jargon, people by name and client in memory', { skip: !CHROME }, async t => {
   const { p, raiz } = await pagina(t, { modulos: { memoriaProjetos: true } });
   await writeFile(arquivoPessoas(raiz), JSON.stringify({ dono: { dono: true }, 'bia-souza': {} }));
   await writeFile(join(raiz, 'Spaces/cliente-alfa/MEMORY.md'), '# Cliente alfa\n\n- 2026-10-01 [contato]: Rita, 11 99999-0000\n');
@@ -97,7 +97,7 @@ test('contagem sem jargão, pessoas pelo nome e o cliente na memória', { skip: 
   assert.equal(await p.locator('.toast-texto').textContent(), 'Salvo');
 });
 
-test('390px: fonte longa do pedido quebra dentro da janela', { skip: !CHROME }, async t => {
+test('390px: long request source breaks inside window', { skip: !CHROME }, async t => {
   const longa = 'Gmail "Troca de responsável" de Carla (carla@exemplo.test), 5 dez';
   const { p } = await pagina(t, { modulos: { memoriaProjetos: true }, largura: 390, fonte: longa });
   await abrirAlfa(p);
@@ -107,7 +107,7 @@ test('390px: fonte longa do pedido quebra dentro da janela', { skip: !CHROME }, 
   assert.ok(m.sw <= m.cw && m.pagina, JSON.stringify(m));
 });
 
-test('Ficar com o novo aprova; a linha velha vira substituída e a tela relê', { skip: !CHROME }, async t => {
+test('Keep new approves; old line becomes superseded and screen rereads', { skip: !CHROME }, async t => {
   const { p, raiz, pedidos } = await pagina(t, { modulos: { memoriaProjetos: true } });
   await abrirAlfa(p);
   await p.click('.quadro .pedido .sim');
@@ -118,7 +118,7 @@ test('Ficar com o novo aprova; a linha velha vira substituída e a tela relê', 
   assert.match(texto, /^- 2026-10-01 \[responsável · substituído [\d-]+\]: Ana$/m);
 });
 
-test("Pendência 'até 20/12' vira prazo com a data e aparece na lista", { skip: !CHROME }, async t => {
+test("Pending 'até 20/12' becomes deadline with date and shows in list", { skip: !CHROME }, async t => {
   const { p, raiz } = await pagina(t, { modulos: { memoriaProjetos: true } });
   await abrirAlfa(p);
   await p.click('[data-quadro=pendencias] h2 button');
@@ -128,7 +128,7 @@ test("Pendência 'até 20/12' vira prazo com a data e aparece na lista", { skip:
   assert.match(await memoriaAlfa(raiz), /\[prazo · até \d{4}-12-20 · você\]: Entrega final$/m);
 });
 
-test('Regras da casa: mostra as da raiz e a nova grava em MEMORY.md', { skip: !CHROME }, async t => {
+test('House rules: shows root ones and new writes in MEMORY.md', { skip: !CHROME }, async t => {
   const { p, raiz } = await pagina(t, { modulos: { memoriaProjetos: true } });
   await p.click('[data-a=casa]');
   await p.waitForSelector('#janela textarea');

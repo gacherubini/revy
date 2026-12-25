@@ -48,7 +48,7 @@ async function versaoFalsa(p) {
 }
 const voltarAAba = (p) => p.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
 
-test('sem mudança, sem pílula: a página sai com a versão do servidor', { skip: !CHROME, timeout: 60000 }, async t => {
+test('without change, no pill: page comes with server version', { skip: !CHROME, timeout: 60000 }, async t => {
   const { p, url } = await subir(t);
   const resposta = p.waitForResponse('**/api/versao-painel');
   await p.goto(url + '/');
@@ -59,7 +59,7 @@ test('sem mudança, sem pílula: a página sai com a versão do servidor', { ski
   assert.equal(await p.locator('#sb-atualizar').isVisible(), false);
 });
 
-test('app com atualização pronta: "Atualização pronta · Reiniciar", que chama o app; vem antes do painel novo', { skip: !CHROME, timeout: 60000 }, async t => {
+test('app with ready update: "Atualização pronta · Reiniciar", calling app; comes before new dashboard', { skip: !CHROME, timeout: 60000 }, async t => {
   const { p, url } = await subir(t, { antes: async (p) => { await p.addInitScript(APP_PRONTO); (await versaoFalsa(p)).atual = 'ffffffffffff'; } });
   await p.goto(url + '/');
   const pilula = p.locator('#sb-atualizar');
@@ -74,7 +74,7 @@ test('app com atualização pronta: "Atualização pronta · Reiniciar", que cha
   await p.waitForFunction(() => window.reiniciou === 1);
 });
 
-test('versão do servidor mudou depois de abrir: "Nova versão · Recarregar" ao voltar à aba; Recarregar recarrega', { skip: !CHROME, timeout: 60000 }, async t => {
+test('server version changed after open: "Nova versão · Recarregar" on returning to tab; Reload reloads', { skip: !CHROME, timeout: 60000 }, async t => {
   let versao;
   const { p, url } = await subir(t, { antes: async (p) => { versao = await versaoFalsa(p); } });
   await p.goto(url + '/');
@@ -91,7 +91,7 @@ test('versão do servidor mudou depois de abrir: "Nova versão · Recarregar" ao
   assert.equal(await p.evaluate(() => window.marca), undefined, 'a página recarregou');
 });
 
-test('página guardada pelo service worker, com a versão de antes do deploy: abre sem pílula; só a mudança depois de abrir a acende', { skip: !CHROME, timeout: 60000 }, async t => {
+test('service worker stored page, pre-deploy version: opens without pill; only change after open lights it', { skip: !CHROME, timeout: 60000 }, async t => {
   let versao;
   const { p, url } = await subir(t, { antes: async (p) => {
     versao = await versaoFalsa(p);
@@ -114,7 +114,7 @@ test('página guardada pelo service worker, com a versão de antes do deploy: ab
   await pilula.waitFor({ state: 'visible' });
 });
 
-test('com o campo do chat preenchido a pílula do painel espera; vazio, aparece', { skip: !CHROME, timeout: 60000 }, async t => {
+test('with chat field filled dashboard pill waits; empty, shows', { skip: !CHROME, timeout: 60000 }, async t => {
   let versao;
   const { p, url } = await subir(t, { antes: async (p) => { versao = await versaoFalsa(p); } });
   await p.goto(url + '/conversa');
@@ -130,7 +130,7 @@ test('com o campo do chat preenchido a pílula do painel espera; vazio, aparece'
   await p.locator('#sb-atualizar').waitFor({ state: 'visible' });
 });
 
-test('barra recolhida: só o ícone ↻, com o que é no title', { skip: !CHROME, timeout: 60000 }, async t => {
+test('collapsed bar: only ↻ icon, with what it is in title', { skip: !CHROME, timeout: 60000 }, async t => {
   const { p, url } = await subir(t, { viewport: { width: 1440, height: 900 }, antes: async (p) => {
     await p.addInitScript(() => localStorage.setItem('revy-barra', 'fechada'));
     await p.addInitScript(APP_PRONTO);
@@ -146,7 +146,7 @@ test('barra recolhida: só o ícone ↻, com o que é no title', { skip: !CHROME
   assert.ok(Math.abs(b.width - nova.width) < 1 && Math.abs(b.x - nova.x) < 1, `na coluna dos ícones (${b.x},${b.width} x ${nova.x},${nova.width})`);
 });
 
-test('celular: a pílula mora na gaveta e o botão que a abre ganha o ponto', { skip: !CHROME, timeout: 60000 }, async t => {
+test('phone: pill lives in drawer and opening button gains dot', { skip: !CHROME, timeout: 60000 }, async t => {
   const { p, url } = await subir(t, { viewport: { width: 390, height: 844 }, antes: (p) => p.addInitScript(APP_PRONTO) });
   await p.goto(url + '/');
   await p.waitForFunction(() => document.getElementById('sb-abrir').hasAttribute('data-novidade'));

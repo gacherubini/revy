@@ -29,7 +29,7 @@ const cada = async (o, banco, lista) => { const r = []; for (const [tool, entrad
 const todas = (lista, x) => lista.map(() => x);
 
 for (const chat of [false, true]) for (const sozinho of [false, true]) {
-  comBanco(`chat ${chat ? "ligado" : "desligado"}, "Age sozinho" ${sozinho ? "ligado" : "desligado"}: a conversa e a rotina que nasceu no chat`, async (t, banco) => {
+  comBanco(`chat ${chat ? "ligado" : "desligado"}, "Age sozinho" ${sozinho ? "ligado" : "desligado"}: conversation and routine born in chat`, async (t, banco) => {
     const p = await comContas(t, banco, chat), quem = { agente: "dev", nascido: "" }, tabela = naTabela(async () => banco);
     if (sozinho) await tabela.ligar(quem, "ana");
     else if (chat) await tabela.liberar(quem, { acao: "composio__github_merge_a_pull_request", conta: "gh_a" }, "ana"); // "Always allow" does not count either

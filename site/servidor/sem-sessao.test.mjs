@@ -13,7 +13,7 @@ const PORTA = ['/entrar', '/entrar/esqueci', '/entrar/bilhete', '/entrar/criar',
 const AQUI = import.meta.dirname, PUBLICA = join(AQUI, '..', 'publico');
 
 // With password, and the two that start without any: app and Docker.
-for (const [nome, env, comSenha] of [['com senha', {}, true], ['sem senha no app', { BRAIN_SUPERVISOR: 'desktop' }], ['sem senha no Docker', { BRAIN_SUPERVISOR: 'docker' }]]) test(`sem entrar, nenhuma rota do painel responde com dados: ${nome}`, async (t) => {
+for (const [nome, env, comSenha] of [['com senha', {}, true], ['sem senha no app', { BRAIN_SUPERVISOR: 'desktop' }], ['sem senha no Docker', { BRAIN_SUPERVISOR: 'docker' }]]) test(`without signing in, no dashboard route answers with data:${nome}`, async (t) => {
   const raiz = await mkdtemp(join(tmpdir(), 'sem-sessao-')); t.after(() => rm(raiz, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 }));
   await mkdir(join(raiz, 'config'), { recursive: true }); await mkdir(join(raiz, 'estado'), { recursive: true }); await writeFile(join(raiz, '.env'), '');
   await writeFile(arquivoPessoas(raiz), JSON.stringify({ ana: { dono: true } })); if (comSenha) definirSenha(raiz, 'ana', 'senha-da-ana-123');
@@ -41,7 +41,7 @@ for (const [nome, env, comSenha] of [['com senha', {}, true], ['sem senha no app
   assert.deepEqual(abertas.sort(), []);
 });
 
-for (const comSenha of [true, false]) test(`o que é público não traz nada da instalação${comSenha ? '' : ' sem senha'}`, async (t) => {
+for (const comSenha of [true, false]) test(`public brings nothing of install${comSenha ? '' : ' sem senha'}`, async (t) => {
   const raiz = await mkdtemp(join(tmpdir(), 'sem-sessao-')); t.after(() => rm(raiz, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 }));
   await mkdir(join(raiz, 'config'), { recursive: true }); await mkdir(join(raiz, 'estado'), { recursive: true }); await writeFile(join(raiz, '.env'), '');
   await writeFile(arquivoPessoas(raiz), JSON.stringify({ zulmira: { dono: true } })); if (comSenha) definirSenha(raiz, 'zulmira', 'senha-da-zulmira');

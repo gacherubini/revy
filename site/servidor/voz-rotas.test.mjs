@@ -80,7 +80,7 @@ async function subir(t, { modulos = { voz: true }, voz, dona = {}, registros = [
 }
 const cru = async (r) => ({ status: r.status, corpo: await r.text(), tipo: r.headers.get('content-type') });
 
-test('voz desligada: as cinco rotas, a chave voz, a CSP e os arquivos voz* ficam como hoje', async (t) => {
+test('voice off: five routes, voz key, CSP and voz* files stay as today', async (t) => {
   const voz = vozQueConta();
   const { entrar } = await subir(t, { modulos: {}, voz });
   const ana = await entrar('ana', 'senha-da-ana-123');
@@ -96,7 +96,7 @@ test('voz desligada: as cinco rotas, a chave voz, a CSP e os arquivos voz* ficam
   assert.deepEqual(voz.chamadas, []);
 });
 
-test('voz ligada: os arquivos voz* saem com o tipo certo, só com sessão', async (t) => {
+test('voice on: voz* files served with right type, session only', async (t) => {
   const { url, entrar } = await subir(t, { voz: vozQueConta() });
   const ana = await entrar('ana', 'senha-da-ana-123');
   for (const arq of ESTATICOS) {
@@ -108,7 +108,7 @@ test('voz ligada: os arquivos voz* saem com o tipo certo, só com sessão', asyn
   }
 });
 
-test('voz ligada, dono: estado no /api/agente, inicio do servidor, o que falta sem vazar valor, CSP só na conversa', async (t) => {
+test('voice on, owner: state in /api/agente, server inicio, what is missing without leaking value, CSP only in conversation', async (t) => {
   const ligada = await subir(t, { voz: vozCom(gatewayFalso({ 'talk.client.create': SESSAO })), env: { ...ENV } });
   const ana = await ligada.entrar('ana', 'senha-da-ana-123');
   const csp0 = (await (await fetch(ligada.url + '/entrar')).headers.get('content-security-policy'));
@@ -130,7 +130,7 @@ test('voz ligada, dono: estado no /api/agente, inicio do servidor, o que falta s
   assert.ok(!texto.includes('valor-secreto-do-token'));
 });
 
-test('voz ligada, quem deixou de ser dono: a CSP da entrada não abre o Google e as cinco rotas dão 401 sem chamar a voz', async (t) => {
+test('voice on, stopped owner: entrance CSP does not open Google, five routes 401 without calling voice', async (t) => {
   const voz = vozQueConta();
   const { entrar, tirarDono } = await subir(t, { voz });
   const bia = await entrar('bia', 'senha-da-bia-123');
@@ -145,7 +145,7 @@ test('voz ligada, quem deixou de ser dono: a CSP da entrada não abre o Google e
   assert.deepEqual(voz.chamadas, []);
 });
 
-test('rotas de voz: iniciar confere a dona da conversa e entrega a sessão do Google sem segredos do gateway', async (t) => {
+test('voice routes: iniciar checks conversation owner and delivers Google session without gateway secrets', async (t) => {
   const gw = gatewayFalso({ 'talk.client.create': SESSAO });
   const conversa = randomUUID();
   const { entrar } = await subir(t, { voz: vozCom(gw), dona: { [conversa]: 'ana' } });
@@ -165,7 +165,7 @@ test('rotas de voz: iniciar confere a dona da conversa e entrega a sessão do Go
   assert.equal((await ana.post('/api/agente/voz/encerrar', { chamada: corpo.chamada })).status, 200);
 });
 
-test('rotas de voz: a fala finalizada vai para a sessão do agente e para o histórico da conversa', async (t) => {
+test('voice routes: finished speech goes to agent session and conversation history', async (t) => {
   const gw = gatewayFalso({ 'talk.client.create': SESSAO });
   const conversa = randomUUID();
   const registros = [];
@@ -183,7 +183,7 @@ test('rotas de voz: a fala finalizada vai para a sessão do agente e para o hist
   await ana.post('/api/agente/voz/encerrar', { chamada });
 });
 
-test('rotas de voz: consulta ao agente pela ponte e erro de chamada que já acabou', async (t) => {
+test('voice routes: agent query via bridge and ended call error', async (t) => {
   const gw = gatewayFalso({ 'talk.client.create': SESSAO, 'talk.client.toolCall': () => ({ runId: 'r', agentId: 'ana', agentSessionKey: 'k' }) });
   const conversa = randomUUID();
   const { entrar } = await subir(t, { voz: vozCom(gw), dona: { [conversa]: 'ana' } });
@@ -199,7 +199,7 @@ test('rotas de voz: consulta ao agente pela ponte e erro de chamada que já acab
   assert.equal((await ana.post('/api/agente/voz/rota-que-nao-existe', {})).status, 404);
 });
 
-test('rotas de voz: desligar com o agente preparando grava a resposta na conversa; o push da resposta pronta fica para o Tudo', async (t) => {
+test('voice routes: hanging up while agent prepares writes answer to conversation; ready answer push stays for All', async (t) => {
   const gw = gatewayFalso({ 'talk.client.create': SESSAO, 'talk.client.toolCall': () => ({ runId: 'r-fundo', agentId: 'ana', agentSessionKey: 'k' }) });
   const conversa = randomUUID();
   const registros = [], avisos = [];
@@ -217,7 +217,7 @@ test('rotas de voz: desligar com o agente preparando grava a resposta na convers
   assert.equal(avisos.length, 0);
 });
 
-test('rotas de voz: consulta que falha depois da voz avisa por push no padrão, com o nome da Revy', async (t) => {
+test('voice routes: query failing after voice pushes on default, with Revy name', async (t) => {
   const gw = gatewayFalso({ 'talk.client.create': SESSAO, 'talk.client.toolCall': () => ({ runId: 'r-erro', agentId: 'ana', agentSessionKey: 'k' }) });
   const conversa = randomUUID();
   const registros = [], avisos = [];
@@ -237,14 +237,14 @@ test('rotas de voz: consulta que falha depois da voz avisa por push no padrão, 
   assert.ok(avisos[0][1].url.includes(conversa));
 });
 
-test('rotas de voz: exigem sessão e CSRF', async (t) => {
+test('voice routes: require session and CSRF', async (t) => {
   const { url, entrar } = await subir(t, { voz: vozCom(gatewayFalso({ 'talk.client.create': SESSAO })) });
   const ana = await entrar('ana', 'senha-da-ana-123');
   assert.equal((await fetch(url + '/api/agente/voz/iniciar', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })).status, 401);
   assert.equal((await fetch(url + '/api/agente/voz/iniciar', { method: 'POST', headers: { cookie: ana.cookie, 'content-type': 'application/json' }, body: '{}' })).status, 403);
 });
 
-test('rota de contexto: iniciar lista as camadas, cada uma chega sozinha, e só a dona da chamada lê', async (t) => {
+test('context route: iniciar lists layers, each arrives alone, only call owner reads', async (t) => {
   const esperar = (ms) => new Promise((ok) => setTimeout(ok, ms));
   const fonte = (id, ler) => ({ id, nome: id.toUpperCase(), ler });
   const pessoas = [];
@@ -271,14 +271,14 @@ test('rota de contexto: iniciar lista as camadas, cada uma chega sozinha, e só 
   assert.equal((await ana.post('/api/agente/voz/contexto', { chamada: iniciada.chamada, camada: 'rapida' })).status, 404);
 });
 
-test('iniciar: panorama que falha ao começar não derruba a chamada', async () => {
+test('iniciar: panorama failing at start does not drop call', async () => {
   const v = criarVoz({ env: ENV, conectar: async () => gatewayFalso({ 'talk.client.create': SESSAO }), panorama: () => { throw new Error('quebrou'); } });
   const orig = console.error; console.error = () => {};
   try { const r = await v.iniciar({ pessoa: 'ana', conversa: randomUUID() }); assert.deepEqual(r.camadas, []); } finally { console.error = orig; }
   await v.encerrarTodas();
 });
 
-test('um "sim" falado não aprova nada: o pedido segue pendente e só o botão do cartão decide', async (t) => {
+test('a spoken "sim" approves nothing: request stays pending, only card button decides', async (t) => {
   const estado = registroEmMemoria();
   const gw = gatewayFalso({ 'talk.client.create': SESSAO });
   const conversa = randomUUID();
@@ -299,7 +299,7 @@ test('um "sim" falado não aprova nada: o pedido segue pendente e só o botão d
   await ana.post('/api/agente/voz/encerrar', { chamada });
 });
 
-test('GET /api/agente com a voz ligada não abre o gateway nem monta o panorama', async (t) => {
+test('GET /api/agente with voice on neither opens gateway nor builds panorama', async (t) => {
   let conectou = 0, panoramas = 0;
   const voz = criarVoz({ env: ENV, conectar: async () => { conectou++; return gatewayFalso(); }, panorama: () => { panoramas++; return []; } });
   const { entrar } = await subir(t, { voz });
@@ -313,7 +313,7 @@ import { readFile } from 'node:fs/promises';
 const AJUSTE = { nome: 'Jarvis', modo: 'debochado', voz: 'Puck', paciencia: 'paciente', sensibilidade: 'baixa', respostas: 'normais', camadas: { agenda: true, email: false, projetos: true } };
 const T7B = { timeout: 60_000 };
 
-test('perfil/voz ligada, dono: o GET traz os ajustes e as opções; o POST grava em config/cliente.json e devolve o commit', T7B, async (t) => {
+test('profile/voice on, owner: GET brings settings and options; POST writes config/cliente.json and returns commit', T7B, async (t) => {
   const { entrar, raiz } = await subir(t, { voz: vozQueConta() });
   const ana = await entrar('ana', 'senha-da-ana-123');
   const antes = await (await ana.get('/api/perfil')).json();
@@ -332,7 +332,7 @@ test('perfil/voz ligada, dono: o GET traz os ajustes e as opções; o POST grava
   assert.deepEqual((await (await ana.get('/api/perfil')).json()).voz.ajustes, AJUSTE);
 });
 
-test('perfil/voz: valor fora da lista é 400 e o arquivo não muda; sem CSRF é 403', T7B, async (t) => {
+test('profile/voice: value outside list is 400, file unchanged; without CSRF 403', T7B, async (t) => {
   const { entrar, raiz, url } = await subir(t, { voz: vozQueConta() });
   const ana = await entrar('ana', 'senha-da-ana-123');
   const antes = await readFile(join(raiz, 'config', 'cliente.json'), 'utf8');
@@ -345,7 +345,7 @@ test('perfil/voz: valor fora da lista é 400 e o arquivo não muda; sem CSRF é 
   assert.equal(await readFile(join(raiz, 'config', 'cliente.json'), 'utf8'), antes);
 });
 
-test('perfil/voz: quem deixou de ser dono recebe 401 e não grava', T7B, async (t) => {
+test('profile/voice: stopped owner gets 401, writes nothing', T7B, async (t) => {
   const { entrar, raiz, tirarDono } = await subir(t, { voz: vozQueConta() });
   const bia = await entrar('bia', 'senha-da-bia-123');
   await tirarDono('bia');
@@ -354,7 +354,7 @@ test('perfil/voz: quem deixou de ser dono recebe 401 e não grava', T7B, async (
   assert.ok(!('voz' in JSON.parse(await readFile(join(raiz, 'config', 'cliente.json'), 'utf8'))));
 });
 
-test('fixa: perfil/voz desligada: a rota é o 404 de rota desconhecida e o GET do perfil não muda', T7B, async (t) => {
+test('pins: profile/voice off: route is unknown route 404, profile GET unchanged', T7B, async (t) => {
   const { entrar, raiz } = await subir(t, { modulos: {}, voz: vozQueConta() });
   const ana = await entrar('ana', 'senha-da-ana-123');
   const inexistente = await cru(await ana.post('/api/agente/inexistente'));
@@ -365,7 +365,7 @@ test('fixa: perfil/voz desligada: a rota é o 404 de rota desconhecida e o GET d
   assert.ok(!('voz' in JSON.parse(await readFile(join(raiz, 'config', 'cliente.json'), 'utf8'))));
 });
 
-test('fixa: perfil/voz: uma frase falada "muda para o modo formal" não passa por nenhuma rota que mude o modo', T7B, async (t) => {
+test('pins: profile/voice: spoken "muda para o modo formal" passes no mode-changing route', T7B, async (t) => {
   const { entrar, raiz } = await subir(t, { voz: vozQueConta() });
   const ana = await entrar('ana', 'senha-da-ana-123');
   const r = await ana.post('/api/agente/voz/fala', { chamada: 'c', entryId: 'e1', role: 'user', texto: 'muda para o modo formal' });
@@ -373,7 +373,7 @@ test('fixa: perfil/voz: uma frase falada "muda para o modo formal" não passa po
   assert.ok(!('voz' in JSON.parse(await readFile(join(raiz, 'config', 'cliente.json'), 'utf8'))));
 });
 
-test('iniciar pelo servidor: o cliente.json com a chave voz chega ao talk.client.create (caminho padrão dos ajustes)', { timeout: 60_000 }, async (t) => {
+test('iniciar via server: cliente.json with voz key reaches talk.client.create (default settings path)', { timeout: 60_000 }, async (t) => {
   const gw = gatewayFalso({ 'talk.client.create': SESSAO });
   const raiz = await mkdtemp(join(tmpdir(), 'voz-padrao-')); t.after(() => rm(raiz, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
   await mkdir(join(raiz, 'config'), { recursive: true }); await mkdir(join(raiz, 'estado'), { recursive: true }); await writeFile(join(raiz, '.env'), '');

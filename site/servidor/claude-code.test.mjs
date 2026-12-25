@@ -69,7 +69,7 @@ function cicloFalso(extra = {}) {
 const logado = async () => ({ estado: 'logado', dica: '' });
 const ok = async (o) => ({ texto: 'feito', erro: null, sessao: o.sessao, custo: 0.1, uso: { contexto: 10, janela: 200000, cache: 0 } });
 
-test('login expirado ou binário ausente: 503 com a dica, e nada roda', async (t) => {
+test('expired login or missing binary: 503 with tip, nothing runs', async (t) => {
   const raiz = pasta(t); let rodou = 0;
   for (const [estado, dica, re] of [['expirou', 'Login expirou: rode /login na VPS.', /^O login do Claude expirou\. Entre de novo em Ajustes, Modelos\.$/], ['ausente', 'O binário claude não está instalado na VPS.', /instalado/]]) {
     const cc = criarClaudeCode({ raiz, estadoPassos: () => raiz, login: async () => ({ estado, dica }), rodar: async () => { rodou++; }, ciclo: cicloFalso() });
@@ -79,7 +79,7 @@ test('login expirado ou binário ausente: 503 com a dica, e nada roda', async (t
 });
 
 const FORA = 'O que escrevi está guardado, mas ainda não entrou nos seus arquivos: um texto aponta para um arquivo que não existe. Tento de novo na próxima mensagem desta conversa.';
-test('portão do brain vermelho: a resposta leva uma linha com o motivo; o relatório fica no log, com segredo mascarado', async (t) => {
+test('red brain gate: answer carries line with reason; report stays in log, secret masked', async (t) => {
   const raiz = pasta(t), log = t.mock.method(console, 'error', () => {});
   const detalhe = 'lint falhou:\n[erro] Caminhos citados que não existem (28)\n  - ROADMAP.md:100: token segredo-xyz-123';
   const cc = criarClaudeCode({ raiz, estadoPassos: () => raiz, login: logado, rodar: ok, segredos: () => ['segredo-xyz-123'], ciclo: cicloFalso({ fechar: { mudou: true, juntou: false, erro: FORA, tecnico: 'Detalhe técnico: lint: ROADMAP.md:100. O trabalho está na branch x/y.', detalhe } }) });
@@ -94,7 +94,7 @@ test('portão do brain vermelho: a resposta leva uma linha com o motivo; o relat
   assert.match(saida, /ROADMAP\.md:100/); assert.doesNotMatch(saida, /segredo-xyz-123/);
 });
 
-test('primeira mensagem cria a sessão, a segunda retoma; passos vão ao arquivo do painel; resposta volta', async (t) => {
+test('first message creates session, second resumes; steps go to dashboard file; answer returns', async (t) => {
   const raiz = pasta(t), chamadas = [];
   const rodar = async (o) => { chamadas.push(o); o.aoEvento({ tipo: 'passo', fase: 'inicio', id: 'a', tool: 'Read', rotulo: 'Lendo arquivos' }); return ok(o); };
   const cc = criarClaudeCode({ raiz, estadoPassos: () => raiz, login: logado, rodar, segredos: () => [], ciclo: cicloFalso({ fechar: { mudou: true, juntou: true, em: 'feat/vps-telegram' } }) });
@@ -110,7 +110,7 @@ test('primeira mensagem cria a sessão, a segunda retoma; passos vão ao arquivo
   assert.equal(chamadas[0].settings.hooks, undefined, 'liberada fora do caixa-de-ferramentas: sem hook');
 });
 
-test('app de desktop sem Acesso completo: o Claude do Chat roda sem Bash e nunca livre, com a nota de sem terminal', async (t) => {
+test('desktop app without Full access: Chat Claude runs without Bash and never free, with no-terminal note', async (t) => {
   const raiz = pasta(t), chamadas = [];
   mkdirSync(join(raiz, 'config'), { recursive: true });
   writeFileSync(join(raiz, 'config', 'cliente.json'), JSON.stringify({ terminal: false, claudeSemTerminal: true }));
@@ -122,7 +122,7 @@ test('app de desktop sem Acesso completo: o Claude do Chat roda sem Bash e nunca
   assert.match(chamadas[0].texto, /SEM TERMINAL/);
 });
 
-test('repo citado é clonado e fixo na conversa; caixa-de-ferramentas já escreve (acesso completo)', async (t) => {
+test('cited repo cloned and pinned to conversation; caixa-de-ferramentas already writes (full access)', async (t) => {
   const raiz = pasta(t); await mkdir(join(raiz, 'config'), { recursive: true });
   await writeFile(join(raiz, 'config', 'claude-repos.json'), JSON.stringify({ 'caixa-de-ferramentas': { repo: 'AcmeLabs/caixa-de-ferramentas', apelidos: [] } }));
   await writeFile(join(raiz, 'config', 'cliente.json'), JSON.stringify(CLIENTE_DO_DONO));
@@ -142,7 +142,7 @@ test('repo citado é clonado e fixo na conversa; caixa-de-ferramentas já escrev
   assert.match(r2.mensagem, /Não consegui atualizar o repo só leitura \(fatal: Not possible to fast-forward\)/);
 });
 
-test('sem repos.soLeitura, caixa-de-ferramentas de outra conta é repo comum: não puxa e roda sem a trava', async (t) => {
+test('without repos.soLeitura, another account\'s caixa-de-ferramentas is common repo: no pull, runs without lock', async (t) => {
   const raiz = pasta(t); await mkdir(join(raiz, 'config'), { recursive: true });
   await writeFile(join(raiz, 'config', 'claude-repos.json'), JSON.stringify({ 'caixa-de-ferramentas': { repo: 'acme/caixa-de-ferramentas', apelidos: [] } }));
   const clones = [], puxados = [], ciclo = cicloFalso();
@@ -153,7 +153,7 @@ test('sem repos.soLeitura, caixa-de-ferramentas de outra conta é repo comum: n�
   assert.deepEqual(ciclo.chamadas.find((c) => c[0] === 'preparar')[1], { nome: 'caixa-de-ferramentas', repoTravado: false, slug: 'acme/caixa-de-ferramentas' });
 });
 
-test('com repos.soLeitura, o repo da lista é puxado com o slug dele e o clone recebe a lista', async (t) => {
+test('with repos.soLeitura, listed repo pulled with its slug and clone receives list', async (t) => {
   const raiz = pasta(t); await mkdir(join(raiz, 'config'), { recursive: true });
   await writeFile(join(raiz, 'config', 'cliente.json'), JSON.stringify({ repos: { soLeitura: ['acme/somente'] } }));
   const clones = [], puxados = [], ciclo = cicloFalso();
@@ -164,7 +164,7 @@ test('com repos.soLeitura, o repo da lista é puxado com o slug dele e o clone r
   assert.deepEqual(ciclo.chamadas.find((c) => c[0] === 'preparar')[1], { nome: 'somente', repoTravado: true, slug: 'acme/somente' });
 });
 
-test('conversa fora do caixa-de-ferramentas não puxa nada', async (t) => {
+test('conversation outside caixa-de-ferramentas pulls nothing', async (t) => {
   const raiz = pasta(t);
   const puxados = [];
   const cc = criarClaudeCode({ raiz, estadoPassos: () => raiz, login: logado, rodar: async (o) => ok(o), ciclo: cicloFalso(), reposDir: join(raiz, 'repos'), clonar: async () => {}, atualizar: async (o) => { puxados.push(o); return { ok: true }; } });
@@ -172,7 +172,7 @@ test('conversa fora do caixa-de-ferramentas não puxa nada', async (t) => {
   assert.equal(puxados.length, 0);
 });
 
-test('falha ao clonar vira 400 sem rodar; erro do Claude vira 502; erro de login no result vira 503', async (t) => {
+test('clone failure becomes 400 without running; Claude error 502; login error in result 503', async (t) => {
   const raiz = pasta(t); await mkdir(join(raiz, 'config'), { recursive: true });
   await writeFile(join(raiz, 'config', 'claude-repos.json'), JSON.stringify({ crm: { repo: 'gustavocardoso/crm', apelidos: [] } }));
   const mk = (extra) => criarClaudeCode({ raiz, estadoPassos: () => raiz, login: logado, ciclo: cicloFalso(), rodar: ok, ...extra });
@@ -181,7 +181,7 @@ test('falha ao clonar vira 400 sem rodar; erro do Claude vira 502; erro de login
   await assert.rejects(mk({ rodar: async (o) => ({ ...(await ok(o)), erro: 'Invalid API key · Please run /login' }) }).enviar({ texto: 'oi', conversa: CONVERSA, pessoa: 'ana' }), (e) => e.status === 503 && /Ajustes, Modelos/.test(e.message) && !/\/login|VPS/.test(e.message));
 });
 
-test('andamento leva modelo, esforço e conta do turno, para a página recarregada reabrir como estava', async (t) => {
+test('progress carries turn model, effort and account, so reloaded page reopens as was', async (t) => {
   const raiz = contaRaiz(t); let soltar;
   const cc = criarClaudeCode({ raiz, home: join(raiz, 'casa'), estadoPassos: () => raiz, login: logado, ciclo: cicloFalso(), rodar: (o) => new Promise((res) => { soltar = () => res(ok(o)); }) });
   const turno = cc.enviar({ texto: 'longa', conversa: CONVERSA, pessoa: 'ana', conta: 'trabalho', esforco: 'max' });
@@ -191,7 +191,7 @@ test('andamento leva modelo, esforço e conta do turno, para a página recarrega
   soltar(); await turno;
 });
 
-test('pedido com a instrução do painel: o Claude recebe tudo; andamento, título e repo veem só o texto do dono', async (t) => {
+test('request with dashboard instruction: Claude receives all; progress, title and repo see only owner text', async (t) => {
   const raiz = pasta(t); let soltar, pedido;
   const ciclo = cicloFalso(), titulos = [];
   const preparar = ciclo.preparar; ciclo.preparar = async (o) => { titulos.push(o.titulo); return preparar(o); };
@@ -205,7 +205,7 @@ test('pedido com a instrução do painel: o Claude recebe tudo; andamento, títu
   soltar(); await turno;
 });
 
-test('uma mensagem por vez por conversa; parar corta o Claude, salva o que estava feito e responde normal', async (t) => {
+test('one message at a time per conversation; stop cuts Claude, saves done and answers normal', async (t) => {
   const raiz = pasta(t); let soltar;
   const ciclo = cicloFalso();
   const cc = criarClaudeCode({ raiz, estadoPassos: () => raiz, login: logado, ciclo, rodar: (o) => new Promise((res, rej) => { o.sinal.addEventListener('abort', () => rej(Object.assign(new Error('c'), { cancelado: true }))); soltar = res; }) });
@@ -222,7 +222,7 @@ test('uma mensagem por vez por conversa; parar corta o Claude, salva o que estav
   assert.equal(cc.cancelar({ conversa: CONVERSA, pessoa: 'ana' }), false);
 });
 
-test('entrada ruim: texto vazio, conversa torta, esforço inexistente', async (t) => {
+test('bad input: empty text, crooked conversation, nonexistent effort', async (t) => {
   const raiz = pasta(t), cc = criarClaudeCode({ raiz, estadoPassos: () => raiz, login: logado, ciclo: cicloFalso(), rodar: ok });
   for (const a of [{ texto: ' ', conversa: CONVERSA }, { texto: 'oi', conversa: 'x' }, { texto: 'oi', conversa: CONVERSA, esforco: 'ultra' }])
     await assert.rejects(cc.enviar({ ...a, pessoa: 'ana' }), (e) => e.status === 400);
@@ -244,7 +244,7 @@ async function subir(t, pessoas, claudeCode, quem = Object.keys(pessoas)[0]) {
 }
 const falsoCC = (extra = {}) => ({ estado: async () => ({ estado: 'logado', dica: '' }), enviar: async (a) => ({ mensagem: 'ok ' + a.texto, custo: null, modelo: 'claude-code', uso: null }), cancelar: () => true, andamento: () => [], limpar: async () => [], escrita: () => false, navegador: () => 'nenhum', listarNavegadores: async () => [], ...extra });
 
-test('rota: o dono vê a opção Claude Code com o estado (só dono loga no painel; a recusa 403 de quem não é dono é defesa)', async (t) => {
+test('route: owner sees Claude Code option with state (only owner logs in; 403 for non-owner is defense)', async (t) => {
   const dono = await subir(t, { ana: { dono: true } }, falsoCC({ estado: async () => ({ estado: 'expirou', dica: 'Login expirou: rode /login na VPS.' }) }));
   const j = await (await dono.get('/api/agente')).json();
   assert.ok(j.modelos.some(m => m.ref === 'claude-code'));
@@ -252,7 +252,7 @@ test('rota: o dono vê a opção Claude Code com o estado (só dono loga no pain
   assert.equal((await (await dono.get('/api/claude-code/estado')).json()).estado, 'expirou');
 });
 
-test('rota: mensagem devolve a resposta, 503 do login chega ao painel, cancelar responde', async (t) => {
+test('route: message returns answer, login 503 reaches dashboard, cancel answers', async (t) => {
   const a = await subir(t, { ana: { dono: true } }, falsoCC());
   const r = await a.post('/api/claude-code/mensagem', { texto: 'oi', conversa: CONVERSA, esforco: 'low' });
   assert.equal(r.status, 200);
@@ -265,13 +265,13 @@ test('rota: mensagem devolve a resposta, 503 do login chega ao painel, cancelar 
   assert.equal(e.status, 503); assert.match((await e.json()).erro, /\/login/);
 });
 
-test('rota: o agente comum continua recusando claude-code como modelo', async (t) => {
+test('route: common agent still refuses claude-code as model', async (t) => {
   const a = await subir(t, { ana: { dono: true } }, falsoCC());
   const r = await a.post('/api/agente/mensagem', { texto: 'oi', conversa: CONVERSA, modelo: 'claude-code' });
   assert.equal(r.status, 400);
 });
 
-test('de ponta a ponta com o binário falso: passos ao vivo no arquivo, resposta do fluxo gravado', async (t) => {
+test('end to end with fake binary: live steps in file, stream answer written', async (t) => {
   const raiz = pasta(t);
   const cc = criarClaudeCode({ raiz, estadoPassos: () => raiz, login: logado, ciclo: cicloFalso({ cwd: raiz }), binario: process.execPath, binArgs: [FALSO], env: {} });
   const r = await cc.enviar({ texto: 'edita a skill', conversa: CONVERSA, pessoa: 'ana' });
@@ -281,7 +281,7 @@ test('de ponta a ponta com o binário falso: passos ao vivo no arquivo, resposta
 });
 
 // Full access always (owner decision, 19 Dec 2026): even old "read only" state runs free.
-test('toda conversa roda livre, sem sandbox, mesmo com estado antigo de só leitura', async (t) => {
+test('every conversation runs free, without sandbox, even with old read-only state', async (t) => {
   const raiz = pasta(t), recebido = {};
   for (const [nome, escrita] of [['nova', true], ['antiga', false]]) {
     const cc = criarClaudeCode({ raiz, env: { CLAUDE_CODE_SANDBOX: 'verificado:2.1.332' }, home: raiz, estadoPassos: () => raiz, login: logado, rodar: async (o) => { recebido[nome] = o; return ok(o); }, ciclo: cicloFalso({ escrita }) });
@@ -296,7 +296,7 @@ test('toda conversa roda livre, sem sandbox, mesmo com estado antigo de só leit
   }
 });
 
-test('caixa-de-ferramentas liberado: shell livre, sem hook, nota livre (o servidor ainda empurra e abre o PR)', async (t) => {
+test('released caixa-de-ferramentas: free shell, no hook, free note (server still pushes and opens PR)', async (t) => {
   const raiz = pasta(t), chamadas = []; await mkdir(join(raiz, 'config'), { recursive: true });
   await writeFile(join(raiz, 'config', 'claude-repos.json'), JSON.stringify({ 'caixa-de-ferramentas': { repo: 'AcmeLabs/caixa-de-ferramentas', apelidos: [] } }));
   const base = cicloFalso(), ub = { ...base, preparar: async (o) => ({ ...(await base.preparar(o)), ub: true }) };
@@ -309,7 +309,7 @@ test('caixa-de-ferramentas liberado: shell livre, sem hook, nota livre (o servid
   assert.match(chamadas[0].texto, /PR rascunho/);
 });
 
-test('a nota pede a linha Commit: e nunca fala de só leitura', async (t) => {
+test('note asks Commit: line and never speaks of read only', async (t) => {
   const raiz = pasta(t), textos = {};
   for (const [nome, escrita] of [['nova', true], ['antiga', false]]) {
     const cc = criarClaudeCode({ raiz, estadoPassos: () => raiz, login: logado, rodar: async (o) => { textos[nome] = o.texto; return ok(o); }, ciclo: cicloFalso({ escrita }) });
@@ -321,7 +321,7 @@ test('a nota pede a linha Commit: e nunca fala de só leitura', async (t) => {
   }
 });
 
-test('a nota da conversa liberada diz que o shell é livre, sem sandbox; no brain fala do portão, fora dele do push', async (t) => {
+test('released conversation note says shell is free, without sandbox; in brain speaks of gate, outside of push', async (t) => {
   const raiz = pasta(t), textos = {};
   const crm = { ...cicloFalso(), estadoDe: () => ({ nome: 'crm', repoTravado: false, escrita: true, modoVisto: 'escrita' }) };
   for (const [nome, ciclo] of [['brain', cicloFalso()], ['outro', crm]]) {
@@ -338,7 +338,7 @@ test('a nota da conversa liberada diz que o shell é livre, sem sandbox; no brai
   assert.doesNotMatch(textos.brain + textos.outro, /Bash livre dentro do sandbox|O que não estiver nas permissões/);
 });
 
-test('a linha "Commit:" do fim da resposta vai ao fechar e sai da mensagem', async (t) => {
+test('"Commit:" line at answer end goes to close and leaves message', async (t) => {
   const raiz = pasta(t), fechados = [];
   const ciclo = { ...cicloFalso(), fechar: async (o) => { fechados.push(o); return { mudou: false }; } };
   const responde = (texto) => async (o) => ({ ...(await ok(o)), texto });
@@ -353,13 +353,13 @@ test('a linha "Commit:" do fim da resposta vai ao fechar e sai da mensagem', asy
   assert.deepEqual({ ...fechados[1], sinal: undefined }, { conversa: CONVERSA, resumo: '', sinal: undefined });
 });
 
-test('não há mais liberar: o Claude Code não expõe liberar nem escrita', async (t) => {
+test('no more release: Claude Code exposes neither release nor write', async (t) => {
   const cc = criarClaudeCode({ raiz: pasta(t), estadoPassos: () => '', login: logado, rodar: async (o) => ok(o), ciclo: cicloFalso() });
   assert.equal(cc.liberar, undefined);
   assert.equal(cc.escrita, undefined);
 });
 
-test('rota: /api/claude-code/escrita saiu e o estado da conversa não fala de escrita', async (t) => {
+test('route: /api/claude-code/escrita gone and conversation state says nothing of write', async (t) => {
   const a = await subir(t, { ana: { dono: true } }, falsoCC());
   const r = await a.post('/api/claude-code/escrita', { conversa: CONVERSA, ligar: true });
   assert.equal(r.status, 404);
@@ -373,7 +373,7 @@ function navFalso() {
   return { escolhas, extra: { navegador: (c) => escolhas.get(c) ?? 'nenhum', listarNavegadores: async () => LISTA_NAV, escolherNavegador: ({ conversa, id }) => { if (!['nenhum', 'vps-playwright', 'pc-playwright'].includes(id)) throw Object.assign(new Error('Navegador desconhecido.'), { status: 400 }); escolhas.set(conversa, id); return { navegador: id }; } } };
 }
 
-test('/api/claude-code/estado?conversa= traz navegador e a lista com ok/motivo; quem deixou de ser dono recebe 401', async (t) => {
+test('/api/claude-code/estado?conversa= brings browser and list with ok/motivo; who stopped being owner gets 401', async (t) => {
   const { escolhas, extra } = navFalso(); escolhas.set(CONVERSA, 'vps-playwright');
   const a = await subir(t, { ana: { dono: true } }, falsoCC(extra));
   const e = await (await a.get(`/api/claude-code/estado?conversa=${CONVERSA}`)).json();
@@ -383,7 +383,7 @@ test('/api/claude-code/estado?conversa= traz navegador e a lista com ok/motivo; 
   assert.equal((await a.get(`/api/claude-code/estado?conversa=${CONVERSA}`)).status, 401);
 });
 
-test('POST /api/claude-code/navegador: dono grava; valor estranho é 400 e não muda; sem CSRF é 403', async (t) => {
+test('POST /api/claude-code/navegador: owner writes; odd value 400 unchanged; without CSRF 403', async (t) => {
   const { escolhas, extra } = navFalso();
   const a = await subir(t, { ana: { dono: true } }, falsoCC(extra));
   const semCsrf = await fetch(a.url + '/api/claude-code/navegador', { method: 'POST', headers: { ...a.auth, 'content-type': 'application/json' }, body: JSON.stringify({ conversa: CONVERSA, navegador: 'vps-playwright' }) });
@@ -397,7 +397,7 @@ test('POST /api/claude-code/navegador: dono grava; valor estranho é 400 e não 
   assert.equal(escolhas.get(CONVERSA), 'vps-playwright');
 });
 
-test('PR citada só na primeira mensagem liberada; recusa vira aviso e o Claude roda; a própria PR rascunho e citações depois são ignoradas (revisão final, I4)', async (t) => {
+test('PR cited only in first released message; refusal becomes notice and Claude runs; own draft PR and later citations ignored (final review, I4)', async (t) => {
   const raiz = pasta(t);
   const estado = { nome: 'crm', repoTravado: false, slug: 'gustavocardoso/crm', escrita: true, iniciada: true, modoVisto: 'leitura' };
   const preparos = [], conferidas = [];
@@ -429,7 +429,7 @@ test('PR citada só na primeira mensagem liberada; recusa vira aviso e o Claude 
   assert.equal(preparos.at(-1).pr, null);
 });
 
-test('sem clique nenhum, com o ciclo de verdade: a conversa roda no brain, escreve e continua (revisão final, I1)', async (t) => {
+test('without any click, with real cycle: conversation runs on brain, writes and goes on (final review, I1)', async (t) => {
   const { execFileSync } = await import('node:child_process');
   const { criarCiclo } = await import('../../ops/claude-code/ciclo.mjs');
   const { executar } = await import('../../ops/claude-code/proc.mjs');
@@ -449,7 +449,7 @@ test('sem clique nenhum, com o ciclo de verdade: a conversa roda no brain, escre
   assert.equal(ciclo.estadoDe(CONVERSA).modoVisto, 'escrita');
 });
 
-test('o rodar recebe sempre leitura: false, mesmo com estado antigo de só leitura (revisão final, M6)', async (t) => {
+test('rodar always receives leitura: false, even with old read-only state (final review, M6)', async (t) => {
   const raiz = pasta(t), modos = {};
   for (const [nome, escrita] of [['liberada', true], ['leitura', false]]) {
     const cc = criarClaudeCode({ raiz, estadoPassos: () => raiz, login: logado, rodar: async (o) => { modos[nome] = o.leitura; return ok(o); }, ciclo: cicloFalso({ escrita }) });
@@ -458,7 +458,7 @@ test('o rodar recebe sempre leitura: false, mesmo com estado antigo de só leitu
   assert.deepEqual(modos, { liberada: false, leitura: false });
 });
 
-test('fim da mensagem em repo pessoal: diz para onde foi; na volta ao PR, mostra o aviso e o link', async (t) => {
+test('message end in personal repo: says where it went; on return to PR, shows notice and link', async (t) => {
   const raiz = pasta(t);
   const monta = (fechar) => criarClaudeCode({ raiz, estadoPassos: () => raiz, login: logado, rodar: async (o) => ok(o), ciclo: cicloFalso({ fechar }) });
   const a = await monta({ mudou: true, main: 'main', commit: 'abc1234' }).enviar({ texto: 'x', conversa: CONVERSA, pessoa: 'ana' });
@@ -471,7 +471,7 @@ test('fim da mensagem em repo pessoal: diz para onde foi; na volta ao PR, mostra
 
 const sondaDe = (pc, vps) => async () => ['nenhum', 'vps-playwright', 'pc-playwright'].map((id) => ({ id, nome: { nenhum: 'nenhum', 'vps-playwright': 'VPS · Playwright', 'pc-playwright': 'PC · Playwright' }[id], ok: id === 'nenhum' || (id === 'pc-playwright' ? pc : vps), ...(((id === 'pc-playwright' && !pc) || (id === 'vps-playwright' && !vps)) && { motivo: 'fora do ar' }) }));
 
-test('enviar: com pc-playwright e sonda falhando roda sem --mcp-config e a resposta traz o aviso', async (t) => {
+test('enviar: with pc-playwright and failing probe runs without --mcp-config and answer carries notice', async (t) => {
   const raiz = comDono(pasta(t)), chamadas = [];
   const cc = criarClaudeCode({ raiz, estadoPassos: () => raiz, login: logado, ciclo: cicloFalso({ navegador: 'pc-playwright' }), disponiveis: sondaDe(false, true), rodar: async (o) => { chamadas.push(o); return ok(o); } });
   const r = await cc.enviar({ texto: 'oi', conversa: CONVERSA, pessoa: 'ana' });
@@ -482,7 +482,7 @@ test('enviar: com pc-playwright e sonda falhando roda sem --mcp-config e a respo
   assert.match(r.mensagem, /sem navegador/);
 });
 
-test('enviar: com vps-playwright disponível o claude falso recebe --mcp-config do navegador', async (t) => {
+test('enviar: with vps-playwright available fake claude receives browser --mcp-config', async (t) => {
   const raiz = comDono(pasta(t)), registro = join(raiz, 'reg.jsonl');
   const cc = criarClaudeCode({ raiz, estadoPassos: () => raiz, login: logado, ciclo: cicloFalso({ cwd: raiz, navegador: 'vps-playwright' }), disponiveis: sondaDe(false, true), binario: process.execPath, binArgs: [FALSO], env: {}, rodar: (o) => rodarReal({ ...o, env: { FALSO_CLAUDE: JSON.stringify({ registro }) } }) });
   const r = await cc.enviar({ texto: 'oi', conversa: CONVERSA, pessoa: 'ana' });
@@ -496,14 +496,14 @@ test('enviar: com vps-playwright disponível o claude falso recebe --mcp-config 
   assert.ok(s.permissions.allow.includes('mcp__navegador__*'));
 });
 
-test('capturas deixadas fora do commit viram um aviso na mensagem, com a worktree', async (t) => {
+test('captures left out of commit become notice in message, with worktree', async (t) => {
   const raiz = pasta(t);
   const cc = criarClaudeCode({ raiz, estadoPassos: () => raiz, login: logado, rodar: async (o) => ok(o), ciclo: cicloFalso({ fechar: { mudou: false, foraDoCommit: ['a.png', 'b.png'] } }) });
   const r = await cc.enviar({ texto: 'x', conversa: CONVERSA, pessoa: 'ana' });
   assert.match(r.mensagem, /_Imagens novas ficaram fora do commit \(navegador ligado\): a\.png, b\.png\. Estão na worktree .+; peça para commitar se forem de propósito\._$/);
 });
 
-test('capturas fora do commit: a mensagem lista só as 5 primeiras e conta o resto', async (t) => {
+test('captures out of commit: message lists only first 5 and counts rest', async (t) => {
   const raiz = pasta(t);
   const nomes = ['a.png', 'b.png', 'c.png', 'd.png', 'e.png', 'f.png', 'g.png'];
   const cc = criarClaudeCode({ raiz, estadoPassos: () => raiz, login: logado, rodar: async (o) => ok(o), ciclo: cicloFalso({ fechar: { mudou: false, foraDoCommit: nomes } }) });
@@ -512,7 +512,7 @@ test('capturas fora do commit: a mensagem lista só as 5 primeiras e conta o res
   assert.doesNotMatch(r.mensagem, /f\.png/);
 });
 
-test('parar sem nada a salvar, ou com o commit falhando, diz isso', async (t) => {
+test('stop with nothing to save, or commit failing, says so', async (t) => {
   const raiz = pasta(t);
   const parar = (guardar) => {
     const cc = criarClaudeCode({ raiz, estadoPassos: () => raiz, login: logado, ciclo: cicloFalso({ guardar }), rodar: (o) => new Promise((res, rej) => { o.sinal.addEventListener('abort', () => rej(Object.assign(new Error('c'), { cancelado: true }))); }) });
@@ -523,7 +523,7 @@ test('parar sem nada a salvar, ou com o commit falhando, diz isso', async (t) =>
   assert.match((await parar({ guardou: false, erro: 'git travou' })).mensagem, /Não consegui salvar o que já estava feito \(git travou\); os arquivos seguem na worktree \/w/);
 });
 
-test('brain: Commit: numa fala anterior do turno vira o resumo; código juntado avisa do deploy só com os detalhes técnicos', async (t) => {
+test('brain: Commit: in earlier turn speech becomes summary; merged code warns of deploy only with technical details', async (t) => {
   const raiz = pasta(t); let resumoVisto = null;
   const ciclo = cicloFalso(); ciclo.fechar = async ({ resumo }) => { resumoVisto = resumo; return { mudou: true, juntou: true, deploy: true, em: 'main' }; };
   const rodar = async (o) => ({ ...(await ok(o)), texto: 'último aviso', textos: ['feito\nCommit: Add auto deploy', 'último aviso'] });
@@ -535,7 +535,7 @@ test('brain: Commit: numa fala anterior do turno vira o resumo; código juntado 
   assert.match((await cc.enviar({ texto: 'muda', conversa: CONVERSA, pessoa: 'ana' })).mensagem, /Juntado em `main`: lint e testes passaram\. Sobe na VPS em até 1 min\./);
 });
 
-test('instalação em inglês: as notas do painel no fim da resposta saem em inglês; a de parar fica como a tela a procura', async (t) => {
+test('English install: dashboard notes at answer end come in English; stop one stays as screen looks for it', async (t) => {
   const raiz = pasta(t);
   mkdirSync(join(raiz, 'config'), { recursive: true });
   writeFileSync(join(raiz, 'config', 'cliente.json'), JSON.stringify({ idioma: 'en' }));
@@ -551,7 +551,7 @@ test('instalação em inglês: as notas do painel no fim da resposta saem em ing
   assert.match(comErro, /New images were left out of the commit \(browser on\): a\.png, b\.png, c\.png, d\.png, e\.png and 1 more\. /);
 });
 
-test('parar: a resposta volta como parada e a próxima mensagem leva a nota do commit', async (t) => {
+test('stop: answer returns as stopped and next message carries commit note', async (t) => {
   const raiz = pasta(t); const textos = [];
   const cc = criarClaudeCode({ raiz, estadoPassos: () => raiz, login: logado, ciclo: cicloFalso(), rodar: (o) => { textos.push(o.texto); if (!o.texto.includes('longa')) return ok(o); return new Promise((res, rej) => { o.sinal.addEventListener('abort', () => rej(Object.assign(new Error('c'), { cancelado: true }))); }); } });
   const p = cc.enviar({ texto: 'longa', conversa: CONVERSA, pessoa: 'ana' });
@@ -565,7 +565,7 @@ test('parar: a resposta volta como parada e a próxima mensagem leva a nota do c
   assert.doesNotMatch(textos.at(-1), /turno anterior foi parado/);
 });
 
-test('a resposta final sai mascarada: valor do .env no texto do Claude vira •••', async (t) => {
+test('final answer comes masked: .env value in Claude text becomes •••', async (t) => {
   const raiz = pasta(t);
   const cc = criarClaudeCode({ raiz, estadoPassos: () => raiz, login: logado, ciclo: cicloFalso(), segredos: () => ['valor-secreto-123'],
     rodar: async (o) => ({ ...(await ok(o)), texto: 'o token é valor-secreto-123, ok' }) });
@@ -576,7 +576,7 @@ test('a resposta final sai mascarada: valor do .env no texto do Claude vira •�
 
 // 21 Dec 2026: "must be able to stop any time". Stop at closing cuts gate (brain lint and tests); join, a single
 // step, finishes. Who decides where to cut is ciclo.fechar (ciclo.test.mjs): here, signal arrives and turn says what happened.
-test('parar durante o portão: o sinal chega ao fechamento, o turno volta parado e diz que nada foi juntado', async (t) => {
+test('stop during gate: signal reaches close, turn returns stopped and says nothing merged', async (t) => {
   const raiz = pasta(t); let sinal;
   const ciclo = cicloFalso();
   ciclo.fechar = (o) => new Promise((res) => { sinal = o.sinal; o.sinal.addEventListener('abort', () => res({ mudou: true, parado: true, branch: 'claude/7d4c1f0e' }), { once: true }); });
@@ -591,7 +591,7 @@ test('parar durante o portão: o sinal chega ao fechamento, o turno volta parado
   assert.equal(ciclo.chamadas.some((c) => c[0] === 'guardar'), false, 'o commit já foi feito pelo fechamento');
 });
 
-test('parar com a junção já em curso: ela termina e o turno acaba normal', async (t) => {
+test('stop with merge in progress: it finishes and turn ends normal', async (t) => {
   const raiz = pasta(t); let liberar;
   const ciclo = cicloFalso();
   ciclo.fechar = () => new Promise((res) => { liberar = () => res({ mudou: true, juntou: true, em: 'main' }); });
@@ -615,7 +615,7 @@ function registroDeMcp(t, { dono, navegador = 'nenhum' }) {
   return { cc, ler: () => { const { args, mcpLido } = JSON.parse(readFileSync(registro, 'utf8').trim().split('\n')[0]); const i = args.indexOf('--mcp-config'); return { mcp: i < 0 ? null : JSON.parse(mcpLido.texto), settings: JSON.parse(args[args.indexOf('--settings') + 1]) }; } };
 }
 
-test('enviar: o dono sem navegador leva o MCP da prospecção, com Claude como modelo e sem outros segredos', async (t) => {
+test('enviar: owner without browser gets prospecting MCP, with Claude as model and no other secrets', async (t) => {
   const { cc, ler } = registroDeMcp(t, {});
   await cc.enviar({ texto: 'oi', conversa: CONVERSA, pessoa: 'gustavo' });
   const { mcp, settings } = ler();
@@ -627,7 +627,7 @@ test('enviar: o dono sem navegador leva o MCP da prospecção, com Claude como m
   assert.ok(settings.permissions.allow.includes('mcp__prospeccao__*'));
 });
 
-test('enviar: o dono com navegador leva os dois MCPs; quem não é dono só leva a pesquisa', async (t) => {
+test('enviar: owner with browser gets both MCPs; non-owner gets research only', async (t) => {
   const a = registroDeMcp(t, { navegador: 'vps-playwright' });
   await a.cc.enviar({ texto: 'oi', conversa: CONVERSA, pessoa: 'gustavo' });
   assert.deepEqual(Object.keys(a.ler().mcp.mcpServers).sort(), ['navegador', 'pesquisa', 'prospeccao']);
@@ -642,7 +642,7 @@ test('enviar: o dono com navegador leva os dois MCPs; quem não é dono só leva
   assert.deepEqual(Object.keys(c.ler().mcp.mcpServers), ['pesquisa']);
 });
 
-test('limite da assinatura vira 429 com a frase em português, e a falha fica para a página que voltou', async (t) => {
+test('subscription limit becomes 429 with Portuguese sentence, and failure stays for returning page', async (t) => {
   const raiz = pasta(t);
   const rodar = async (o) => ({ ...(await ok(o)), erro: "You've hit your weekly limit", limite: { tipo: 'seven_day', voltaEm: 1796421600000 } });
   const cc = criarClaudeCode({ raiz, estadoPassos: () => raiz, login: logado, ciclo: cicloFalso(), rodar, segredos: () => [] });
@@ -661,7 +661,7 @@ const JANELAS = {
 };
 const EXEMPLO = '{"type":"rate_limit_event","rate_limit_info":{"status":"allowed_warning","resetsAt":1797026400,"rateLimitType":"seven_day","utilization":0.65,"unifiedWindows":{"five_hour":{"utilization":0.34,"resetsAt":1796630400,"status":"allowed"},"seven_day":{"utilization":0.65,"resetsAt":1797026400,"status":"allowed"}}}}';
 
-test('enviar: a conta escolhida leva o CLAUDE_CONFIG_DIR; pessoal ou módulo desligado não leva', async (t) => {
+test('enviar: chosen account carries CLAUDE_CONFIG_DIR; personal or module off does not', async (t) => {
   const raiz = contaRaiz(t), chamadas = [];
   const cc = criarClaudeCode({ raiz, home: join(raiz, 'casa'), estadoPassos: () => raiz, login: logado, ciclo: cicloFalso(), rodar: async (o) => { chamadas.push(o); return ok(o); } });
   const r = await cc.enviar({ texto: 'oi', conversa: CONVERSA, pessoa: 'ana', conta: 'trabalho' });
@@ -675,7 +675,7 @@ test('enviar: a conta escolhida leva o CLAUDE_CONFIG_DIR; pessoal ou módulo des
   assert.equal(sem[0].env, undefined, 'módulo desligado: nada de conta');
 });
 
-test('enviar: conta fora do registro é 400 Conta do Claude desconhecida', async (t) => {
+test('enviar: account outside registry is 400 Conta do Claude desconhecida', async (t) => {
   const raiz = contaRaiz(t), semRaiz = pasta(t);
   for (const r of [raiz, semRaiz]) {
     const cc = criarClaudeCode({ raiz: r, home: join(r, 'casa'), estadoPassos: () => r, login: logado, ciclo: cicloFalso(), rodar: ok });
@@ -683,7 +683,7 @@ test('enviar: conta fora do registro é 400 Conta do Claude desconhecida', async
   }
 });
 
-test('contas(): estado e limites por conta; conta sem leitura fica com limites null', async (t) => {
+test('contas(): state and limits per account; unread account has null limits', async (t) => {
   const raiz = contaRaiz(t);
   gravarLimites(raiz, 'trabalho', JANELAS, 1796600000000);
   const cc = criarClaudeCode({ raiz, home: join(raiz, 'casa'), estadoPassos: () => raiz, login: logado, ciclo: cicloFalso() });
@@ -694,7 +694,7 @@ test('contas(): estado e limites por conta; conta sem leitura fica com limites n
   assert.deepEqual(r[1].limites, { janelas: JANELAS, lidoEm: 1796600000000 });
 });
 
-test('atualizarLimites: roda o claude da conta, lê as janelas do fluxo e grava', async (t) => {
+test('atualizarLimites: runs account claude, reads stream windows and writes', async (t) => {
   const raiz = contaRaiz(t), chamadas = [];
   // API key and rest of .env in dashboard environment do not reach claude (key would bill API).
   process.env.ANTHROPIC_API_KEY = 'nao-pode'; process.env.SEGREDO_DO_PAINEL = 'nao-pode';
@@ -714,7 +714,7 @@ test('atualizarLimites: roda o claude da conta, lê as janelas do fluxo e grava'
   assert.deepEqual(lerLimites(raiz).trabalho, { janelas, lidoEm: 42 });
 });
 
-test('atualizarLimites: uma chamada por conta de cada vez devolve a mesma promessa', async (t) => {
+test('atualizarLimites: one call per account at a time returns same promise', async (t) => {
   const raiz = contaRaiz(t);
   let soltar, vezes = 0;
   const executarLimites = () => { vezes++; return new Promise((ok) => { soltar = () => ok({ status: 0, stdout: EXEMPLO }); }); };
@@ -726,7 +726,7 @@ test('atualizarLimites: uma chamada por conta de cada vez devolve a mesma promes
   assert.equal(vezes, 1);
 });
 
-test('rota /api/claude-contas/limites: só com o módulo, só dono, valida a conta e devolve as janelas', async (t) => {
+test('route /api/claude-contas/limites: only with module, only owner, validates account and returns windows', async (t) => {
   const pedidas = [];
   const cc = falsoCC({ atualizarLimites: async (conta) => { pedidas.push(conta); return { cincoHoras: { uso: 0.34, renovaEm: 1796630400000 } }; } });
   const a = await subir(t, { ana: { dono: true } }, cc);
@@ -743,7 +743,7 @@ test('rota /api/claude-contas/limites: só com o módulo, só dono, valida a con
   assert.equal((await a.post('/api/claude-contas/limites', { conta: 'trabalho' })).status, 401);
 });
 
-test('enviar numa conta: cria a pasta com o link projects antes de rodar (conta no registro sem pasta)', async (t) => {
+test('enviar on account: creates folder with projects link before running (registered account without folder)', async (t) => {
   const raiz = contaRaiz(t), casa = join(raiz, 'casa');
   const cc = criarClaudeCode({ raiz, home: casa, estadoPassos: () => raiz, login: logado, ciclo: cicloFalso(), rodar: ok });
   assert.equal(existsSync(join(casa, '.claude-contas', 'trabalho')), false);
@@ -751,7 +751,7 @@ test('enviar numa conta: cria a pasta com o link projects antes de rodar (conta 
   assert.ok(existsSync(join(casa, '.claude-contas', 'trabalho', 'projects')));
 });
 
-test('conta removida enquanto o login era conferido: 400 e nenhuma pasta recriada', async (t) => {
+test('account removed while login checked: 400 and no folder recreated', async (t) => {
   const raiz = contaRaiz(t), casa = join(raiz, 'casa');
   // Login takes time (real `claude auth status` takes seconds); account leaves registry meanwhile.
   const lento = async () => { writeFileSync(join(raiz, 'config', 'contas-claude.json'), JSON.stringify({ padrao: 'pessoal', contas: [{ nome: 'pessoal' }] })); return { estado: 'logado', dica: '' }; };
@@ -763,7 +763,7 @@ test('conta removida enquanto o login era conferido: 400 e nenhuma pasta recriad
   assert.equal(cc.emUso('trabalho'), false);
 });
 
-test('--resume que não acha a conversa: roda de novo como conversa nova e avisa', async (t) => {
+test('--resume not finding conversation: reruns as new conversation and warns', async (t) => {
   const raiz = pasta(t);
   const chamadas = [];
   const ciclo = cicloFalso();
@@ -783,7 +783,7 @@ test('--resume que não acha a conversa: roda de novo como conversa nova e avisa
   assert.match(r.mensagem, /feito/);
 });
 
-test('--resume que falha por outro motivo não vira conversa nova', async (t) => {
+test('--resume failing for other reason does not become new conversation', async (t) => {
   const raiz = pasta(t);
   const ciclo = cicloFalso();
   let vezes = 0;
@@ -795,7 +795,7 @@ test('--resume que falha por outro motivo não vira conversa nova', async (t) =>
   assert.equal(vezes, 2);
 });
 
-test('login expirado de outra conta manda entrar de novo por Ajustes, não rodar /login na VPS', async (t) => {
+test('another account\'s expired login says sign in again in Settings, not run /login on VPS', async (t) => {
   const raiz = contaRaiz(t);
   const expirado = async () => ({ estado: 'expirou', dica: 'Login expirou: rode /login na VPS.' });
   const cc = criarClaudeCode({ raiz, home: join(raiz, 'casa'), estadoPassos: () => raiz, login: expirado, ciclo: cicloFalso(), rodar: ok });
@@ -804,7 +804,7 @@ test('login expirado de outra conta manda entrar de novo por Ajustes, não rodar
   await assert.rejects(cc.enviar({ texto: 'oi', conversa: CONVERSA, pessoa: 'ana', conta: 'trabalho' }), (e) => e.status === 503 && /Ajustes › Modelos/.test(e.message) && !/\/login/.test(e.message));
 });
 
-test('com o módulo desligado o uso não vira arquivo; ligado vira', async (t) => {
+test('with module off use does not become file; on does', async (t) => {
   const semRaiz = pasta(t);
   const comJanelas = async (o) => ({ ...(await ok(o)), janelas: { cincoHoras: { uso: 0.1, renovaEm: 1 } } });
   const sem = criarClaudeCode({ raiz: semRaiz, home: join(semRaiz, 'casa'), estadoPassos: () => semRaiz, login: logado, ciclo: cicloFalso(), rodar: comJanelas });
@@ -816,7 +816,7 @@ test('com o módulo desligado o uso não vira arquivo; ligado vira', async (t) =
   assert.equal(lerLimites(raiz).pessoal.janelas.cincoHoras.uso, 0.1);
 });
 
-test('atualizarLimites sem leitura é erro que a tela mostra; emUso vale enquanto roda', async (t) => {
+test('unread atualizarLimites is error screen shows; emUso holds while running', async (t) => {
   const raiz = contaRaiz(t);
   let soltar;
   const executarLimites = () => new Promise((ok) => { soltar = () => ok({ status: 1, stdout: '' }); });
@@ -829,7 +829,7 @@ test('atualizarLimites sem leitura é erro que a tela mostra; emUso vale enquant
   assert.equal(cc.emUso('trabalho'), false);
 });
 
-test('anexos: caminho absoluto vai na nota ao Claude; nome fora do padrão ou arquivo que não existe é 400', async (t) => {
+test('attachments: absolute path goes in note to Claude; out-of-pattern name or missing file is 400', async (t) => {
   const raiz = pasta(t), chamadas = [];
   mkdirSync(join(raiz, 'privado', 'ana', 'arquivos'), { recursive: true });
   writeFileSync(join(raiz, 'privado', 'ana', 'arquivos', 'recebido-2026-12-07-IMG_1.png'), Buffer.from('89504e47', 'hex'));
@@ -843,7 +843,7 @@ test('anexos: caminho absoluto vai na nota ao Claude; nome fora do padrão ou ar
   assert.equal(chamadas.length, 1);
 });
 
-test('enviar: toda conversa carrega o plugin do superpowers (vendor/superpowers)', async (t) => {
+test('enviar: every conversation loads superpowers plugin (vendor/superpowers)', async (t) => {
   const raiz = pasta(t), chamadas = [];
   const cc = criarClaudeCode({ raiz, home: join(raiz, 'casa'), estadoPassos: () => raiz, login: logado, ciclo: cicloFalso(), rodar: async (o) => { chamadas.push(o); return ok(o); } });
   await cc.enviar({ texto: 'oi', conversa: CONVERSA, pessoa: 'ana' });
@@ -852,7 +852,7 @@ test('enviar: toda conversa carrega o plugin do superpowers (vendor/superpowers)
   assert.equal(chamadas[0].provedor, null, 'o Claude Code de sempre não leva provedor');
 });
 
-test('enviar com claude-code-deepseek: chave do OpenCode no provedor, pasta própria, sem login nem conta', async (t) => {
+test('enviar with claude-code-deepseek: OpenCode key on provider, own folder, without login or account', async (t) => {
   const raiz = contaRaiz(t), chamadas = [];
   let logins = 0;
   const cc = criarClaudeCode({ raiz, home: join(raiz, 'casa'), env: { OPENCODE_API_KEY: ' oc-x ' }, estadoPassos: () => raiz, login: async () => { logins++; return { estado: 'expirou', dica: 'relogue' }; }, ciclo: cicloFalso(), rodar: async (o) => { chamadas.push(o); return ok(o); } });
@@ -867,7 +867,7 @@ test('enviar com claude-code-deepseek: chave do OpenCode no provedor, pasta pró
   assert.equal(chamadas[0].pluginDirs.length, 1);
 });
 
-test('módulo subagentes: o chat ganha Agent, o hook e a orientação de modelo (assinatura ou provedor); desligado, nada muda', async (t) => {
+test('subagentes module: chat gets Agent, hook and model guidance (subscription or provider); off, nothing changes', async (t) => {
   const raiz = pasta(t), chamadas = [];
   const cc = criarClaudeCode({ raiz, home: join(raiz, 'casa'), env: { OPENCODE_API_KEY: 'oc-x' }, estadoPassos: () => raiz, login: logado, ciclo: cicloFalso({ escrita: false }), rodar: async (o) => { chamadas.push(o); return ok(o); } });
   const conversa = (n) => `${n}d4c1f0e-8a52-4b7e-9d3a-1c2b3a4d5e6f`;
@@ -903,7 +903,7 @@ function abrirAjudante(settings, sessao, id = 'novo') {
   return spawnSync(cmd, { shell: true, input: JSON.stringify({ hook_event_name: 'PreToolUse', session_id: sessao, tool_name: 'Agent', tool_use_id: id, tool_input: { description: 'x', prompt: 'faça' } }), encoding: 'utf8' });
 }
 
-test('módulo subagentes: o turno do chat começa sem os ajudantes do turno que morreu (Parar, painel reiniciado); os de outra conversa ficam', async (t) => {
+test('subagentes module: chat turn starts without dead turn helpers (Stop, dashboard restarted); other conversations\' stay', async (t) => {
   const raiz = pasta(t), outra = randomUUID();
   mkdirSync(join(raiz, 'config'), { recursive: true });
   writeFileSync(join(raiz, 'config', 'cliente.json'), JSON.stringify({ modulos: { subagentes: true } }));
@@ -916,7 +916,7 @@ test('módulo subagentes: o turno do chat começa sem os ajudantes do turno que 
   assert.equal(readdirSync(join(base, outra)).length, LIMITE, 'a outra conversa não é tocada');
 });
 
-test('enviar com claude-code-ember: mesmo caminho do DeepSeek, com o id do Ember e a janela de 1M (sem variável de janela)', async (t) => {
+test('enviar with claude-code-ember: same path as DeepSeek, with Ember id and 1M window (no window variable)', async (t) => {
   const raiz = contaRaiz(t), chamadas = [];
   const cc = criarClaudeCode({ raiz, home: join(raiz, 'casa'), env: { OPENCODE_API_KEY: 'oc-x' }, estadoPassos: () => raiz, login: async () => ({ estado: 'expirou', dica: 'relogue' }), ciclo: cicloFalso(), rodar: async (o) => { chamadas.push(o); return ok(o); } });
   const r = await cc.enviar({ texto: 'oi', conversa: CONVERSA, pessoa: 'ana', modelo: 'claude-code-ember', esforco: 'max' });
@@ -927,7 +927,7 @@ test('enviar com claude-code-ember: mesmo caminho do DeepSeek, com o id do Ember
   await assert.rejects(sem.enviar({ texto: 'oi', conversa: CONVERSA, pessoa: 'ana', modelo: 'claude-code-ember' }), (e) => e.status === 503 && /OPENCODE_API_KEY/.test(e.message));
 });
 
-test('gasto: o turno na chave do OpenCode conta uma vez, somando os processos dele, mesmo quando falha; assinatura e modelo sem preço não contam', async (t) => {
+test('spend: turn on OpenCode key counts once, summing its processes, even on failure; subscription and unpriced model do not count', async (t) => {
   const raiz = pasta(t), gastos = [];
   const gasto = { entrada: 1_000_000, cacheLido: 1_000_000, cacheEscrito: 0, saida: 1_000_000 };
   let resultados = [];
@@ -950,14 +950,14 @@ test('gasto: o turno na chave do OpenCode conta uma vez, somando os processos de
   assert.equal(gastos.length, 3);
 });
 
-test('enviar com claude-code-deepseek sem OPENCODE_API_KEY é 503; modelo estranho é 400', async (t) => {
+test('enviar with claude-code-deepseek without OPENCODE_API_KEY is 503; odd model 400', async (t) => {
   const raiz = pasta(t);
   const cc = criarClaudeCode({ raiz, home: join(raiz, 'casa'), env: {}, estadoPassos: () => raiz, login: logado, ciclo: cicloFalso(), rodar: ok });
   await assert.rejects(cc.enviar({ texto: 'oi', conversa: CONVERSA, pessoa: 'ana', modelo: 'claude-code-deepseek' }), (e) => e.status === 503 && /OPENCODE_API_KEY/.test(e.message));
   await assert.rejects(cc.enviar({ texto: 'oi', conversa: CONVERSA, pessoa: 'ana', modelo: 'anthropic/claude-opus-5-5' }), (e) => e.status === 400);
 });
 
-test('enviar com claude-code-deepseek: chave recusada vira a frase do OpenCode, sem falar de login', async (t) => {
+test('enviar with claude-code-deepseek: refused key becomes OpenCode sentence, without speaking of login', async (t) => {
   const raiz = pasta(t);
   const cc = criarClaudeCode({ raiz, home: join(raiz, 'casa'), env: { OPENCODE_API_KEY: 'oc-x' }, estadoPassos: () => raiz, login: logado, ciclo: cicloFalso(), rodar: async () => ({ erro: 'Invalid API key · Fix external API key' }) });
   await assert.rejects(cc.enviar({ texto: 'oi', conversa: CONVERSA, pessoa: 'ana', modelo: 'claude-code-deepseek' }), (e) => e.status === 503 && /OpenCode recusou a chave/.test(e.message));
@@ -979,7 +979,7 @@ function raizComAgentes(t) {
   return raiz;
 }
 
-test('mcpDaEntrada: agente com gmail_a traz o adaptador com BRAIN_AGENTE e as variáveis; só github e desconhecido: sem composio', (t) => {
+test('mcpDaEntrada: agent with gmail_a brings adapter with BRAIN_AGENTE and variables; only github and unknown: no composio', (t) => {
   const raiz = raizComAgentes(t), env = { COMPOSIO_MCP_URL_TESTE: 'u', COMPOSIO_MCP_TOKEN_TESTE: 't', OUTRA: 'nao' };
   const { servidores: s } = mcpDaEntrada({ raiz, pessoa: 'ana', agente: 'financas', env });
   assert.equal(s.composio.env.BRAIN_AGENTE, 'financas');
@@ -995,7 +995,7 @@ test('mcpDaEntrada: agente com gmail_a traz o adaptador com BRAIN_AGENTE e as va
   assert.equal(mcpDaEntrada({ raiz, pessoa: 'ana', agente: 'revy', env }).servidores.composio.env.BRAIN_AGENTE, 'revy');
 });
 
-test('enviar com a Revy: mcpConfig leva a Composio da Revy; com agente, o AGENTE.md e a Composio dele', async (t) => {
+test('enviar with Revy: mcpConfig carries Revy Composio; with agent, AGENTE.md and its Composio', async (t) => {
   const raiz = raizComAgentes(t), chamadas = [];
   const env = { COMPOSIO_MCP_URL_TESTE: 'u', COMPOSIO_MCP_TOKEN_TESTE: 't' };
   const cc = criarClaudeCode({ raiz, env, estadoPassos: () => raiz, login: logado, rodar: async (o) => { chamadas.push(o); return ok(o); }, ciclo: cicloFalso() });
@@ -1012,7 +1012,7 @@ test('enviar com a Revy: mcpConfig leva a Composio da Revy; com agente, o AGENTE
   assert.equal(chamadas[2].sistema, `${notaDoNome(raiz)}\n\n${notaDaPasta(join(raiz, 'privado', 'ana'))}`);
 });
 
-test('enviar com agente sem AGENTE.md em disco monta o texto do registro', async (t) => {
+test('enviar with agent without AGENTE.md on disk builds registry text', async (t) => {
   const raiz = raizComAgentes(t), chamadas = [];
   rmSync(join(raiz, 'privado'), { recursive: true, force: true, maxRetries: 9, retryDelay: 50 });
   const cc = criarClaudeCode({ raiz, env: {}, estadoPassos: () => raiz, login: logado, rodar: async (o) => { chamadas.push(o); return ok(o); }, ciclo: cicloFalso() });
@@ -1020,7 +1020,7 @@ test('enviar com agente sem AGENTE.md em disco monta o texto do registro', async
   assert.match(chamadas[0].sistema, /Seja direto/);
 });
 
-test('rota com agente: claude deslogado dá o mesmo 503 de hoje; agente de modelo antigo roda pelo Claude Code; agente ausente 404', async (t) => {
+test('route with agent: logged-out claude gives same 503 as today; old-model agent runs by Claude Code; missing agent 404', async (t) => {
   const raiz0 = raizComAgentes(t); void raiz0;
   const a = await subir(t, { ana: { dono: true } }, falsoCC());
   writeFileSync(join(a.raiz, 'config', 'agentes.json'), JSON.stringify({ agentes: {
@@ -1038,7 +1038,7 @@ test('rota com agente: claude deslogado dá o mesmo 503 de hoje; agente de model
   assert.equal((await a.post('/api/claude-code/mensagem', { texto: 'oi', conversa: CONVERSA, agente: 'sumiu' })).status, 404);
 });
 
-test('rota com agente: o modelo e o esforço da conversa valem, não o do registro', async (t) => {
+test('route with agent: conversation model and effort count, not registry\'s', async (t) => {
   const recebidos = [];
   const a = await subir(t, { ana: { dono: true } }, falsoCC({ enviar: async (x) => { recebidos.push(x); return { mensagem: 'ok', custo: null, modelo: 'claude-code', uso: null }; } }));
   writeFileSync(join(a.raiz, 'config', 'agentes.json'), JSON.stringify({ agentes: {
@@ -1051,7 +1051,7 @@ test('rota com agente: o modelo e o esforço da conversa valem, não o do regist
   assert.equal(sem.status, 200); assert.equal(recebidos[1].modelo, 'claude-code');
 });
 
-test('agente: sem prospecção, sem navegador que não é dele e nunca em modo livre; a Revy segue livre', async (t) => {
+test('agent: no prospecting, no browser not its own and never free mode; Revy stays free', async (t) => {
   const raiz = raizComAgentes(t), chamadas = [];
   const env = { COMPOSIO_MCP_URL_TESTE: 'u', COMPOSIO_MCP_TOKEN_TESTE: 't' };
   const cc = criarClaudeCode({ raiz, env, estadoPassos: () => raiz, login: logado, disponiveis: sondaDe(false, true), rodar: async (o) => { chamadas.push(o); return ok(o); }, ciclo: cicloFalso({ navegador: 'vps-playwright' }) });
@@ -1076,7 +1076,7 @@ test('agente: sem prospecção, sem navegador que não é dele e nunca em modo l
   assert.ok(chamadas[2].mcpConfig.mcpServers.prospeccao);
 });
 
-test('andamento do Claude Code traz o agente do turno', async (t) => {
+test('Claude Code progress carries turn agent', async (t) => {
   const raiz = raizComAgentes(t); let soltar;
   const cc = criarClaudeCode({ raiz, env: {}, estadoPassos: () => raiz, login: logado, ciclo: cicloFalso(), rodar: (o) => new Promise((res) => { soltar = () => res(ok(o)); }) });
   const turno = cc.enviar({ texto: 'longa', conversa: CONVERSA, pessoa: 'ana', agente: 'financas' });
@@ -1089,7 +1089,7 @@ test('andamento do Claude Code traz o agente do turno', async (t) => {
 const RESULTADO_ETAPA = JSON.stringify({ type: 'result', subtype: 'success', is_error: false, result: 'grill fechado', session_id: CONVERSA });
 const CARD = { numero: 7, conversa: CONVERSA, pessoa: 'gustavo', agente: 'dev', repo: 'gustavocardoso/x', conta: 'pessoal', titulo: 'Botão de exportar' };
 
-test('rodarEtapa: o claude-falso roda sem --restricted, com stdin em stream-json e a pasta do card em --add-dir; andamento lista a etapa', async (t) => {
+test('rodarEtapa: fake claude runs without --restricted, stream-json stdin and card folder in --add-dir; progress lists stage', async (t) => {
   const raiz = pasta(t), registro = join(raiz, 'registro.jsonl'), trabalho = join(raiz, 'estado', 'esteira', '7');
   mkdirSync(trabalho, { recursive: true });
   mkdirSync(join(raiz, 'config'), { recursive: true }); writeFileSync(join(raiz, 'config', 'cliente.json'), JSON.stringify(CLIENTE_DO_DONO));
@@ -1120,7 +1120,7 @@ test('rodarEtapa: o claude-falso roda sem --restricted, com stdin em stream-json
   assert.equal(passos.at(-1).tipo, 'fim');
 });
 
-test('rodarEtapa: o modelo do card vai ao rodar e ao andamento; Claude Code, card antigo sem modelo ou valor fora da lista rodam sem --model', async (t) => {
+test('rodarEtapa: card model goes to rodar and progress; Claude Code, old modelless card or value outside list run without --model', async (t) => {
   const raiz = pasta(t), recebidos = [], registros = [];
   const ciclo = { ...cicloFalso({ cwd: raiz }), liberar: (o) => ({ escrita: o.ligar }) };
   let cc;
@@ -1131,7 +1131,7 @@ test('rodarEtapa: o modelo do card vai ao rodar e ao andamento; Claude Code, car
   assert.deepEqual(registros.map((r) => r.modelo), Array(7).fill('claude-code'));
 });
 
-test('rodarEtapa: o plugin das skills do motor vai depois do superpowers; fora de estado/esteira não entra', async (t) => {
+test('rodarEtapa: engine skills plugin goes after superpowers; outside estado/esteira does not enter', async (t) => {
   const raiz = pasta(t), recebidos = [];
   const ciclo = { ...cicloFalso({ cwd: raiz }), liberar: (o) => ({ escrita: o.ligar }) };
   const cc = criarClaudeCode({ raiz, estadoPassos: () => raiz, login: logado, ciclo, clonar: async () => {}, rodar: async (o) => { recebidos.push(o.pluginDirs); return ok(o); } });
@@ -1143,7 +1143,7 @@ test('rodarEtapa: o plugin das skills do motor vai depois do superpowers; fora d
   assert.deepEqual(recebidos, [[PASTA_SUPERPOWERS], [PASTA_SUPERPOWERS, doCard], [PASTA_SUPERPOWERS, doCard]]);
 });
 
-test('rodarEtapa: o esforço do card vai ao rodar e ao andamento; card antigo sem esforço roda sem --effort', async (t) => {
+test('rodarEtapa: card effort goes to rodar and progress; old effortless card runs without --effort', async (t) => {
   const raiz = pasta(t), recebidos = [], registros = [];
   const ciclo = { ...cicloFalso({ cwd: raiz }), liberar: (o) => ({ escrita: o.ligar }) };
   let cc;
@@ -1153,7 +1153,7 @@ test('rodarEtapa: o esforço do card vai ao rodar e ao andamento; card antigo se
   assert.deepEqual(registros, ['max', undefined, undefined]);
 });
 
-test('rodarEtapa com claude-code-deepseek: provedor do OpenCode, pasta própria, sem conta, login nem limite da assinatura', async (t) => {
+test('rodarEtapa with claude-code-deepseek: OpenCode provider, own folder, without account, login or subscription limit', async (t) => {
   const raiz = pasta(t), chamadas = [], durante = [], gravados = [];
   const ciclo = { ...cicloFalso({ cwd: raiz }), liberar: (o) => ({ escrita: o.ligar }) };
   let cc;
@@ -1171,7 +1171,7 @@ test('rodarEtapa com claude-code-deepseek: provedor do OpenCode, pasta própria,
   assert.deepEqual({ modelo, modeloClaude, esforco, conta }, { modelo: 'claude-code-deepseek', modeloClaude: null, esforco: 'max', conta: undefined });
 });
 
-test('rodarEtapa com claude-code-deepseek: o plugin das skills do motor chega ao argv do claude, com a pasta do OpenCode', async (t) => {
+test('rodarEtapa with claude-code-deepseek: engine skills plugin reaches claude argv, with OpenCode folder', async (t) => {
   const raiz = pasta(t), registro = join(raiz, 'registro.jsonl'), doCard = join(raiz, 'estado', 'esteira', '7', 'skills-do-motor');
   mkdirSync(doCard, { recursive: true });
   mkdirSync(join(raiz, 'config'), { recursive: true }); writeFileSync(join(raiz, 'config', 'cliente.json'), JSON.stringify(CLIENTE_DO_DONO));
@@ -1186,7 +1186,7 @@ test('rodarEtapa com claude-code-deepseek: o plugin das skills do motor chega ao
   assert.ok(envs[0].CLAUDE_CONFIG_DIR.replace(/\\/g, '/').endsWith('/casa/.claude-opencode'));
 });
 
-test('rodarEtapa com claude-code-deepseek sem OPENCODE_API_KEY: falha com a frase da chave, sem preparar nem rodar na conta', async (t) => {
+test('rodarEtapa with claude-code-deepseek without OPENCODE_API_KEY: fails with key sentence, without preparing or running on account', async (t) => {
   const raiz = pasta(t), chamadas = [];
   const ciclo = { ...cicloFalso({ cwd: raiz }), liberar: (o) => ({ escrita: o.ligar }) };
   const cc = criarClaudeCode({ raiz, home: join(raiz, 'casa'), env: {}, estadoPassos: () => raiz, login: logado, ciclo, clonar: async () => {}, rodar: async (o) => { chamadas.push(o); return ok(o); } });
@@ -1197,7 +1197,7 @@ test('rodarEtapa com claude-code-deepseek sem OPENCODE_API_KEY: falha com a fras
   assert.deepEqual(cc.andamento('gustavo'), []);
 });
 
-test('rodarEtapa: o card do gustavo-brain prepara com repo null e não clona nada', async (t) => {
+test('rodarEtapa: gustavo-brain card prepares with repo null and clones nothing', async (t) => {
   const raiz = pasta(t), ciclo = { ...cicloFalso({ cwd: raiz }), liberar: () => ({ escrita: true }) }, clones = [], vistos = [];
   const cc = criarClaudeCode({ raiz, estadoPassos: () => raiz, login: logado, ciclo, clonar: async (o) => { clones.push(o); }, rodar: async (o) => { vistos.push(o); return ok(o); } });
   const slugs = []; const preparar = ciclo.preparar; ciclo.preparar = (o) => { slugs.push(o.slug); return preparar(o); };
@@ -1211,7 +1211,7 @@ test('rodarEtapa: o card do gustavo-brain prepara com repo null e não clona nad
   assert.deepEqual(vistos[0].extraDirs, ['/w/estado/esteira/7']);
 });
 
-test('rodarEtapa: card de terceiro clona em <dono>--<nome> como card; dono de donosMain clona na pasta de sempre', async (t) => {
+test('rodarEtapa: third-party card clones into <owner>--<name> like card; donosMain owner clones into usual folder', async (t) => {
   const raiz = pasta(t);
   mkdirSync(join(raiz, 'config'), { recursive: true });
   writeFileSync(join(raiz, 'config', 'cliente.json'), JSON.stringify({ esteira: { donosMain: ['dono1'], orgsBarradas: [] } }));
@@ -1226,7 +1226,7 @@ test('rodarEtapa: card de terceiro clona em <dono>--<nome> como card; dono de do
   }
 });
 
-test('rodarEtapa: card sem repo ou com repo hostil não clona nem prepara', async (t) => {
+test('rodarEtapa: card without repo or hostile repo neither clones nor prepares', async (t) => {
   const raiz = pasta(t);
   for (const repo of [null, undefined, '', '-x/y', 'a/../b', 'a/b --upload-pack']) {
     const ciclo = { ...cicloFalso({ cwd: raiz }), liberar: () => ({ escrita: true }) }, clones = [];
@@ -1239,7 +1239,7 @@ test('rodarEtapa: card sem repo ou com repo hostil não clona nem prepara', asyn
   }
 });
 
-test('enviar numa conversa com etapa da esteira rodando dá 409 e não roda', async (t) => {
+test('enviar on conversation with pipeline stage running gives 409 and does not run', async (t) => {
   const raiz = pasta(t), ciclo = { ...cicloFalso({ cwd: raiz }), liberar: () => ({ escrita: true }) };
   let soltar, chamadas = 0;
   const cc = criarClaudeCode({ raiz, estadoPassos: () => raiz, login: logado, ciclo, clonar: async () => {}, rodar: async (o) => { chamadas++; await new Promise((r) => { soltar = r; }); return ok(o); } });
@@ -1251,7 +1251,7 @@ test('enviar numa conversa com etapa da esteira rodando dá 409 e não roda', as
   assert.deepEqual(cc.andamento('gustavo'), []);
 });
 
-test('rodarEtapa: Review e Segurança do mesmo card rodam juntos, só leitura; um preparo por vez, um começo e um fim na tela', async (t) => {
+test('rodarEtapa: Review and Security of same card run together, read only; one preparation at a time, one start and one end on screen', async (t) => {
   const raiz = pasta(t), base = cicloFalso({ cwd: raiz });
   let preparando = 0, maximo = 0;
   const ciclo = { ...base, preparar: async (o) => { maximo = Math.max(maximo, ++preparando); await new Promise((r) => setTimeout(r, 20)); preparando--; return base.preparar(o); }, liberar: () => ({ escrita: true }) };
@@ -1283,7 +1283,7 @@ test('rodarEtapa: Review e Segurança do mesmo card rodam juntos, só leitura; u
   assert.ok(!JSON.stringify(passos).includes('## Findings'));
 });
 
-test('rodarEtapa: dois cards do mesmo repo não clonam nem preparam ao mesmo tempo; o que falha não segura o outro', async (t) => {
+test('rodarEtapa: two cards of same repo do not clone or prepare at once; failing one does not hold other', async (t) => {
   const raiz = pasta(t), base = cicloFalso({ cwd: raiz });
   let agora = 0, maximo = 0, clones = 0;
   const devagar = async (f) => { maximo = Math.max(maximo, ++agora); await new Promise((r) => setTimeout(r, 20)); agora--; return f?.(); };
@@ -1298,7 +1298,7 @@ test('rodarEtapa: dois cards do mesmo repo não clonam nem preparam ao mesmo tem
 
 // Final review, I2: stopped card (pr-pronta, travou, spec-para-aprovar) has no live stage, but write already released.
 // A common message would run fechar and push to default without PR: card mark in cycle always refuses.
-test('enviar numa conversa de card sem etapa viva dá 409, não roda nem fecha', async (t) => {
+test('enviar on card conversation without live stage gives 409, neither runs nor closes', async (t) => {
   const raiz = pasta(t);
   let fechou = 0, chamadas = 0;
   const ciclo = { ...cicloFalso({ cwd: raiz }), liberar: () => ({ escrita: true }), fechar: async () => { fechou++; return { mudou: true, main: 'main', commit: 'abc' }; } };
@@ -1339,7 +1339,7 @@ async function etapaComFalso(t, { comNavegador, etapa = 'qa', navegador: comPast
 // Card stage: pipeline always has `Agent` (TOOLS_ESTEIRA), so every stage takes helper hook, with card
 // ceiling, with or without subagentes module. Command claude-falso got runs for real: ceiling counts and refusal explains.
 for (const etapa of ['dev', 'qa', 'grill']) {
-  test(`rodarEtapa ${etapa}: o --settings leva o hook dos ajudantes com o teto do card; passou do teto, o Claude recebe a recusa`, async (t) => {
+  test(`rodarEtapa ${etapa}: --settings carries helpers hook with card cap; over cap, Claude gets refusal`, async (t) => {
     const { settings } = await etapaComFalso(t, { comNavegador: false, etapa });
     assert.ok(settings.permissions.allow.includes('Agent'));
     const doHook = (ev) => settings.hooks[ev].filter((h) => h.matcher === 'Agent|Task');
@@ -1358,7 +1358,7 @@ for (const etapa of ['dev', 'qa', 'grill']) {
   });
 }
 
-test('rodarEtapa: o processo novo da etapa começa sem os ajudantes do que morreu (Parar, limite, painel reiniciado) na mesma sessão; as outras sessões ficam', async (t) => {
+test('rodarEtapa: new stage process starts without dead one\'s helpers (Stop, limit, dashboard restarted) in same session; other sessions stay', async (t) => {
   const raiz = pasta(t), outra = randomUUID();
   const base = ajudantesMortos(raiz, [CONVERSA, outra], LIMITE_DE_AJUDANTES_DO_CARD);
   const ciclo = { ...cicloFalso({ cwd: raiz }), liberar: (o) => ({ escrita: o.ligar }) };
@@ -1370,7 +1370,7 @@ test('rodarEtapa: o processo novo da etapa começa sem os ajudantes do que morre
   assert.equal(readdirSync(join(base, outra)).length, LIMITE_DE_AJUDANTES_DO_CARD, 'a outra sessão não é tocada');
 });
 
-test('teto do card: nunca abaixo do chat e cobre o maior lote que o Dev pode fazer numa volta', () => {
+test('card cap: never below chat and covers largest batch Dev can do in one lap', () => {
   assert.equal(LIMITE_DE_AJUDANTES_DO_CARD, Math.max(LIMITE, TICKETS_JUNTOS_MAX));
   assert.ok(LIMITE_DE_AJUDANTES_DO_CARD >= LIMITE && LIMITE_DE_AJUDANTES_DO_CARD >= TICKETS_JUNTOS_MAX);
 });
@@ -1379,7 +1379,7 @@ test('teto do card: nunca abaixo do chat e cobre o maior lote que o Dev pode faz
 const pastasDoQa = (raiz) => { const base = join(raiz, 'estado', 'esteira', '7'); return { saida: join(base, 'prints'), perfil: join(base, 'navegador-perfil') }; };
 
 for (const comNavegador of [false, true]) {
-  test(`rodarEtapa qa com navegador: Chromium próprio, sem --cdp-endpoint nem sonda, perfil apagado no fim (agente ${comNavegador ? 'com' : 'sem'} a conta navegador)`, async (t) => {
+  test(`rodarEtapa qa with browser: own Chromium, without --cdp-endpoint or probe, profile deleted at end (agent${comNavegador ? 'com' : 'sem'} the browser account)`, async (t) => {
     const { r, sondas, mcp, settings, nav } = await etapaComFalso(t, { comNavegador, navegador: true });
     assert.equal(r.texto, 'grill fechado');
     const { args } = mcp.mcpServers.navegador;
@@ -1396,27 +1396,27 @@ for (const comNavegador of [false, true]) {
   });
 }
 
-test('rodarEtapa sem navegador, conversa em vps-playwright e agente com a conta: o --cdp-endpoint aparece como hoje (dev)', async (t) => {
+test('rodarEtapa without browser, conversation on vps-playwright and agent with account: --cdp-endpoint shows as today (dev)', async (t) => {
   const { mcp, sondas, settings } = await etapaComFalso(t, { comNavegador: true, etapa: 'dev' });
   assert.ok(settings.hooks.PreToolUse.some((h) => h.matcher.includes('navegador')), 'o compartilhado, com o login da pessoa, segue a regra do chat');
   assert.ok(mcp.mcpServers.navegador.args.includes('--cdp-endpoint'));
   assert.equal(sondas, 1);
 });
 
-test('rodarEtapa qa sem navegador (card sem tela): nenhum navegador, nem o compartilhado', async (t) => {
+test('rodarEtapa qa without browser (screenless card): no browser, not shared one', async (t) => {
   const { mcp, sondas, settings } = await etapaComFalso(t, { comNavegador: true, etapa: 'qa' });
   assert.equal(mcp, null);
   assert.equal(sondas, 0);
   assert.ok(!settings.permissions.allow.includes('mcp__navegador__*'));
 });
 
-test('rodarEtapa: o review nunca recebe o navegador da etapa, mesmo com navegador passado', async (t) => {
+test('rodarEtapa: review never gets stage browser, even with browser passed', async (t) => {
   const { mcp, nav } = await etapaComFalso(t, { comNavegador: false, etapa: 'review', navegador: true });
   assert.equal(mcp, null);
   assert.equal(existsSync(nav.perfil), false, 'não cria o perfil');
 });
 
-test('rodarEtapa dev com navegador: o mesmo Chromium próprio do QA, sem o compartilhado, e o perfil some no fim', async (t) => {
+test('rodarEtapa dev with browser: same own Chromium as QA, without shared, profile vanishes at end', async (t) => {
   const { mcp, sondas, nav } = await etapaComFalso(t, { comNavegador: true, etapa: 'dev', navegador: true });
   const { args } = mcp.mcpServers.navegador;
   assert.equal(args[args.indexOf('--user-data-dir') + 1], nav.perfil);
@@ -1427,7 +1427,7 @@ test('rodarEtapa dev com navegador: o mesmo Chromium próprio do QA, sem o compa
 });
 
 for (const etapa of ['qa', 'dev']) {
-  test(`rodarEtapa ${etapa}: o perfil some mesmo quando a etapa falha ou é cancelada`, async (t) => {
+  test(`rodarEtapa ${etapa}: profile vanishes even when stage fails or is cancelled`, async (t) => {
     const raiz = raizDoDev(t, { comNavegador: false }), nav = pastasDoQa(raiz);
     const ciclo = { ...cicloFalso({ cwd: raiz }), liberar: () => ({ escrita: true }) };
     for (const erro of [new Error('caiu'), Object.assign(new Error('cancelado'), { cancelado: true })]) {
@@ -1439,7 +1439,7 @@ for (const etapa of ['qa', 'dev']) {
   });
 }
 
-test('rodarEtapa qa: perfil ou saída fora de estado/esteira da raiz é recusado antes de criar ou apagar qualquer coisa', async (t) => {
+test('rodarEtapa qa: profile or output outside root estado/esteira refused before creating or deleting anything', async (t) => {
   const raiz = raizDoDev(t, { comNavegador: false }), fora = pasta(t);
   writeFileSync(join(fora, 'importante.txt'), 'x');
   const ciclo = { ...cicloFalso({ cwd: raiz }), liberar: () => ({ escrita: true }) };
@@ -1453,7 +1453,7 @@ test('rodarEtapa qa: perfil ou saída fora de estado/esteira da raiz é recusado
   assert.equal(existsSync(join(fora, 'prints')), false);
 });
 
-test('vaga global: cheia dá 503 com a frase sem rodar; a vaga volta depois de ok, de erro, de parar e de conversa do card', async (t) => {
+test('global slot: full gives 503 with sentence without running; slot returns after ok, error, stop and card conversation', async (t) => {
   const raiz = pasta(t); let rodou = 0;
   const vagas = criarVagas({ maximo: 1 });
   let modo = 'ok';
@@ -1478,7 +1478,7 @@ test('vaga global: cheia dá 503 com a frase sem rodar; a vaga volta depois de o
   assert.equal(vagas.livres(), 1, 'parada: a vaga voltou uma vez só');
 });
 
-test('vaga global: recusa antes do try (conversa de card, conta desconhecida) não segura a vaga', async (t) => {
+test('global slot: refusal before try (card conversation, unknown account) holds no slot', async (t) => {
   const raiz = pasta(t);
   const vagas = criarVagas({ maximo: 1 });
   const ciclo = cicloFalso();
@@ -1490,7 +1490,7 @@ test('vaga global: recusa antes do try (conversa de card, conta desconhecida) n�
   assert.equal(vagas.livres(), 1);
 });
 
-test('vaga global: a rota não passa sinal do cliente, então quem desconecta não solta a vaga; ela volta quando o processo fecha', async (t) => {
+test('global slot: route passes no client signal, so disconnect does not free slot; returns when process closes', async (t) => {
   const raiz = pasta(t);
   const vagas = criarVagas({ maximo: 1 });
   let fechar;
@@ -1504,7 +1504,7 @@ test('vaga global: a rota não passa sinal do cliente, então quem desconecta n�
   assert.equal(vagas.livres(), 1);
 });
 
-test('enviar com conexão: o hook de aprovação vai nas settings, com a entrada e a sessão da conversa, também na sessão liberada', async (t) => {
+test('enviar with connection: approval hook goes in settings, with conversation entry and session, also on released session', async (t) => {
   const raiz = raizComAgentes(t), chamadas = [];
   process.env.COMPOSIO_MCP_URL_TESTE = 'u'; process.env.COMPOSIO_MCP_TOKEN_TESTE = 't';
   t.after(() => { delete process.env.COMPOSIO_MCP_URL_TESTE; delete process.env.COMPOSIO_MCP_TOKEN_TESTE; });
@@ -1518,7 +1518,7 @@ test('enviar com conexão: o hook de aprovação vai nas settings, com a entrada
   assert.doesNotMatch(h.hooks[0].command, /--rotina/);
 });
 
-test('turno de rotina: o hook de aprovação recebe a rotina e a versão dela; valor fora do formato não entra no comando', async (t) => {
+test('routine turn: approval hook receives routine and its version; bad-format value does not enter command', async (t) => {
   const raiz = raizComAgentes(t), chamadas = [];
   process.env.COMPOSIO_MCP_URL_TESTE = 'u'; process.env.COMPOSIO_MCP_TOKEN_TESTE = 't';
   t.after(() => { delete process.env.COMPOSIO_MCP_URL_TESTE; delete process.env.COMPOSIO_MCP_TOKEN_TESTE; });
@@ -1563,7 +1563,7 @@ function raizDoCard(t, { aprende = false } = {}) {
 }
 const CARD_INVENTADO = { ...CARD, pessoa: 'ana', agente: INVENTADO };
 
-test('rodarEtapa: o texto ao vivo vai aos passos da conversa do card, nunca à esteira, e some quando o turno fecha', async (t) => {
+test('rodarEtapa: live text goes to card conversation steps, never to pipeline, and vanishes when turn closes', async (t) => {
   const raiz = raizDoCard(t), daEsteira = [];
   let durante = null;
   const ciclo = { ...cicloFalso({ cwd: raiz }), liberar: () => ({ escrita: true }) };
@@ -1585,7 +1585,7 @@ test('rodarEtapa: o texto ao vivo vai aos passos da conversa do card, nunca à e
   assert.equal(lerPassos(raiz, CONVERSA, 0).eventos.at(-1).tipo, 'fim');
 });
 
-test('rodarEtapa com o claude-falso: --include-partial-messages vai, os pedaços viram parcial e o resultado da etapa é o de sempre', async (t) => {
+test('rodarEtapa with fake claude: --include-partial-messages goes, pieces become partial and stage result is as usual', async (t) => {
   const raiz = raizDoCard(t), registro = join(raiz, 'registro.jsonl'), daEsteira = [];
   const delta = (texto) => JSON.stringify({ type: 'stream_event', event: { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: texto } }, session_id: CONVERSA });
   const fala = JSON.stringify({ type: 'assistant', message: { id: 'm1', content: [{ type: 'text', text: 'Pronto, troquei.' }] }, session_id: CONVERSA });
@@ -1602,7 +1602,7 @@ test('rodarEtapa com o claude-falso: --include-partial-messages vai, os pedaços
   assert.deepEqual(daEsteira.filter((e) => e.tipo === 'turno').map((e) => e.texto), ['Pronto, troquei.'], 'o turno que a esteira lê é o mesmo');
 });
 
-test('rodarEtapa: com "Aprende" ligado, as anotações da pessoa e a tool aprender entram em toda etapa, como no chat', async (t) => {
+test('rodarEtapa: with "Aprende" on, person notes and aprender tool enter every stage, as in chat', async (t) => {
   const raiz = raizDoCard(t, { aprende: true }), chamadas = [];
   const ciclo = { ...cicloFalso({ cwd: raiz }), liberar: () => ({ escrita: true }) };
   const cc = criarClaudeCode({ raiz, estadoPassos: () => raiz, login: logado, ciclo, reposDir: join(raiz, 'repos'), clonar: async () => {}, rodar: async (o) => { chamadas.push(o); return ok(o); } });
@@ -1617,7 +1617,7 @@ test('rodarEtapa: com "Aprende" ligado, as anotações da pessoa e a tool aprend
   }
 });
 
-test('rodarEtapa: com "Aprende" desligado (o padrão de quem já existe), a etapa fica como antes', async (t) => {
+test('rodarEtapa: with "Aprende" off (default of existing), stage stays as before', async (t) => {
   const raiz = raizDoCard(t), chamadas = [];
   const ciclo = { ...cicloFalso({ cwd: raiz }), liberar: () => ({ escrita: true }) };
   const cc = criarClaudeCode({ raiz, estadoPassos: () => raiz, login: logado, ciclo, reposDir: join(raiz, 'repos'), clonar: async () => {}, rodar: async (o) => { chamadas.push(o); return ok(o); } });
@@ -1639,7 +1639,7 @@ function raizDoTipo(t, tipo, { aprende }) {
   return raiz;
 }
 for (const tipo of ['desenvolvedor', 'prospeccao']) {
-  test(`enviar (chat) com ${tipo} de id inventado: "Aprende" ligado leva as anotações, o MCP memoria e a tool; desligado, só as anotações`, async (t) => {
+  test(`enviar (chat) with${tipo} with invented id: "Aprende" on carries notes, memoria MCP and tool; off, notes only`, async (t) => {
     for (const aprende of [true, false]) {
       const raiz = raizDoTipo(t, tipo, { aprende }), chamadas = [];
       const cc = criarClaudeCode({ raiz, env: {}, estadoPassos: () => raiz, login: logado, ciclo: cicloFalso(), rodar: async (o) => { chamadas.push(o); return ok(o); } });
@@ -1671,7 +1671,7 @@ const pedidoDaRotina = (r, extra = {}) => ({ conta: 'trabalho', cwd: r.cwd, text
 // The settings rodarRotina builds alone: hook always with run cwd and head.
 const settingsEsperadas = (r, hookArgs = HOOK_ARGS, cabeca = r.cabeca) => configuracaoDaRotina({ node: process.execPath, hook: HOOK_DA_ROTINA, args: { raiz: r.raiz, ...hookArgs, cwd: r.cwd, ...(cabeca && { cabeca }) } });
 
-test('rodarRotina: GH_TOKEN só no env do filho, conta pela pasta, sem livre', async (t) => {
+test('rodarRotina: GH_TOKEN only in child env, account by folder, no livre', async (t) => {
   const r = rotinaRaiz(t), vistos = [];
   const cc = criarClaudeCode({ raiz: r.raiz, reposDir: r.reposDir, home: join(r.raiz, 'casa'), estadoPassos: () => r.raiz, login: logado, ciclo: cicloFalso(), segredos: () => [], rodar: async (o) => { vistos.push(o); return ok(o); } });
   const res = await cc.rodarRotina(pedidoDaRotina(r));
@@ -1704,7 +1704,7 @@ test('rodarRotina: GH_TOKEN só no env do filho, conta pela pasta, sem livre', a
   assert.notEqual(vistos[1].sessao, o.sessao, 'sessão nova por execução');
 });
 
-test('rodarRotina com o claude-falso: --restricted, --strict-mcp-config sem --mcp-config, dontAsk, --tools da rotina; o token só no ambiente', async (t) => {
+test('rodarRotina with fake claude: --restricted, --strict-mcp-config without --mcp-config, dontAsk, routine --tools; token only in environment', async (t) => {
   const r = rotinaRaiz(t), registro = join(r.raiz, 'registro.jsonl');
   const cc = criarClaudeCode({ raiz: r.raiz, reposDir: r.reposDir, home: join(r.raiz, 'casa'), estadoPassos: () => r.raiz, login: logado, ciclo: cicloFalso(), segredos: () => [], binario: process.execPath, binArgs: [FALSO], env: {},
     rodar: (o) => rodarReal({ ...o, temSystemdRun: false, env: { ...o.env, FALSO_CLAUDE: JSON.stringify({ registro }) } }) });
@@ -1730,7 +1730,7 @@ test('rodarRotina com o claude-falso: --restricted, --strict-mcp-config sem --mc
   assert.equal(reg.cwd, r.cwd);
 });
 
-test('rodarRotina grava o limite da conta como rodarEtapa', async (t) => {
+test('rodarRotina writes account limit like rodarEtapa', async (t) => {
   const r = rotinaRaiz(t);
   const comJanelas = async (o) => ({ ...(await ok(o)), janelas: { cincoHoras: { uso: 0.3, renovaEm: 1 } } });
   const cc = criarClaudeCode({ raiz: r.raiz, reposDir: r.reposDir, home: join(r.raiz, 'casa'), estadoPassos: () => r.raiz, login: logado, ciclo: cicloFalso(), segredos: () => [], rodar: comJanelas, agora: () => 7 });
@@ -1742,7 +1742,7 @@ test('rodarRotina grava o limite da conta como rodarEtapa', async (t) => {
   assert.equal(lerLimites(r.raiz).trabalho.janelas.cincoHoras.uso, 1);
 });
 
-test('rodarRotina: erro do rodar e resultado nunca carregam o token (mensagem, pilha, texto, textos, erro)', async (t) => {
+test('rodarRotina: rodar error and result never carry token (message, stack, text, texts, error)', async (t) => {
   const r = rotinaRaiz(t);
   const falha = criarClaudeCode({ raiz: r.raiz, reposDir: r.reposDir, home: join(r.raiz, 'casa'), estadoPassos: () => r.raiz, login: logado, ciclo: cicloFalso(), segredos: () => [],
     rodar: async () => { throw Object.assign(new Error(`fatal: GH_TOKEN=${TOKEN_ROTINA} recusado`), { gasto: { tokens: 3 } }); } });
@@ -1758,14 +1758,14 @@ test('rodarRotina: erro do rodar e resultado nunca carregam o token (mensagem, p
   assert.equal(res.textos[0], 'a');
 });
 
-test('rodarRotina: o erro de verdade do claude (stderr) também sai sem o token', async (t) => {
+test('rodarRotina: real claude error (stderr) also comes without token', async (t) => {
   const r = rotinaRaiz(t);
   const cc = criarClaudeCode({ raiz: r.raiz, reposDir: r.reposDir, home: join(r.raiz, 'casa'), estadoPassos: () => r.raiz, login: logado, ciclo: cicloFalso(), segredos: () => [], binario: process.execPath, binArgs: [FALSO], env: {},
     rodar: (o) => rodarReal({ ...o, temSystemdRun: false, env: { ...o.env, FALSO_CLAUDE: JSON.stringify({ linhas: [], codigo: 1, stderr: `bad credentials ${TOKEN_ROTINA}` }) } }) });
   await assert.rejects(cc.rodarRotina(pedidoDaRotina(r)), (e) => /bad credentials •••/.test(e.message) && !String(e.stack).includes(TOKEN_ROTINA));
 });
 
-test('rodarRotina recusa antes de rodar: token torto, conta desconhecida, pasta larga demais, settings ou hookArgs de fora', async (t) => {
+test('rodarRotina refuses before running: crooked token, unknown account, too wide folder, outside settings or hookArgs', async (t) => {
   const r = rotinaRaiz(t), home = join(r.raiz, 'casa');
   let rodou = 0;
   const cc = criarClaudeCode({ raiz: r.raiz, reposDir: r.reposDir, home, estadoPassos: () => r.raiz, login: logado, ciclo: cicloFalso(), segredos: () => [], rodar: async (o) => { rodou++; return ok(o); } });
@@ -1793,7 +1793,7 @@ test('rodarRotina recusa antes de rodar: token torto, conta desconhecida, pasta 
   assert.equal(existsSync(join(home, '.claude-contas')), false, 'nada de pasta da conta antes da recusa');
 });
 
-test('rodarRotina: hookArgs com aspa, ; e $(...) ficam citados no comando do hook; o rodar recebe os caminhos resolvidos', async (t) => {
+test('rodarRotina: hookArgs with quote, ; and $(...) are quoted in hook command; rodar receives resolved paths', async (t) => {
   const r = rotinaRaiz(t), vistos = [];
   const cc = criarClaudeCode({ raiz: r.raiz, reposDir: r.reposDir, home: join(r.raiz, 'casa'), estadoPassos: () => r.raiz, login: logado, ciclo: cicloFalso(), segredos: () => [], rodar: async (o) => { vistos.push(o); return ok(o); } });
   const hostil = { entrada: "ana'; exit 0; '", sessao: '$(touch x)', cron: '`id`; exit 0 #', repo: "a/b' --cwd '/", pr: '530; exit 0' };
@@ -1818,7 +1818,7 @@ test('rodarRotina: hookArgs com aspa, ; e $(...) ficam citados no comando do hoo
   assert.deepEqual(vistos[1].settings, settingsEsperadas(r, HOOK_ARGS, null));
 });
 
-test('rodarRotina: link (symlink ou junction) no caminho da base ou da cabeça, apontando para fora, é recusado', async (t) => {
+test('rodarRotina: link (symlink or junction) in base or head path, pointing outside, refused', async (t) => {
   const r = rotinaRaiz(t), fora = join(r.raiz, 'fora'), foraEstado = join(r.raiz, 'fora-estado');
   mkdirSync(fora, { recursive: true });
   let rodou = 0;
@@ -1842,7 +1842,7 @@ test('rodarRotina: link (symlink ou junction) no caminho da base ou da cabeça, 
   assert.equal(rodou, 1, 'o caminho certo, sem link, roda');
 });
 
-test('rodarRotina: a conta fica em uso enquanto a rotina roda', async (t) => {
+test('rodarRotina: account in use while routine runs', async (t) => {
   const r = rotinaRaiz(t);
   let soltar;
   const cc = criarClaudeCode({ raiz: r.raiz, reposDir: r.reposDir, home: join(r.raiz, 'casa'), estadoPassos: () => r.raiz, login: logado, ciclo: cicloFalso(), segredos: () => [], rodar: (o) => new Promise((res) => { soltar = () => res(ok(o)); }) });
@@ -1866,7 +1866,7 @@ function raizDeProspeccao(t, { ligado = true } = {}) {
 }
 const tokenDoMcp = (o) => o.mcpConfig?.mcpServers?.prospeccao_agente?.env;
 
-test('enviar com agente de prospecção: tools e settings sem Bash, MCP prospeccao_agente, execução fechada depois (também no erro)', { skip: semBanco }, async (t) => {
+test('enviar with prospecting agent: tools and settings without Bash, prospeccao_agente MCP, execution closed after (also on error)', { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const raiz = raizDeProspeccao(t), chamadas = [], vistas = [];
   const cc = criarClaudeCode({ raiz, env: {}, estadoPassos: () => raiz, login: logado, ciclo: cicloFalso(), prospeccao: { banco, porta: 8123 },
@@ -1900,7 +1900,7 @@ test('enviar com agente de prospecção: tools e settings sem Bash, MCP prospecc
   await cc.enviar({ texto: 'de novo', conversa: CONVERSA, pessoa: 'ana', agente: 'vendas' });
 });
 
-test('enviar com agente de prospecção: execução aberta do mesmo agente dá 409; módulo desligado ou sem banco roda sem o MCP e sem Bash', { skip: semBanco }, async (t) => {
+test('enviar with prospecting agent: open execution of same agent gives 409; module off or no database runs without MCP and Bash', { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const raiz = raizDeProspeccao(t), chamadas = [];
   const rodar = async (o) => { chamadas.push(o); return ok(o); };
@@ -1919,7 +1919,7 @@ test('enviar com agente de prospecção: execução aberta do mesmo agente dá 4
   }
 });
 
-test('equipe: os dois motores dão o mesmo; o agente de Prospecção não pergunta a ninguém, o comum pergunta', async (t) => {
+test('team: both engines give same; Prospecting agent asks nobody, common one asks', async (t) => {
   const raiz = raizDeProspeccao(t, { ligado: false }), chamadas = [];
   const cc = criarClaudeCode({ raiz, env: {}, estadoPassos: () => raiz, login: logado, ciclo: cicloFalso(), rodar: async (o) => { chamadas.push(o); return ok(o); } });
   const gateway = montarConfig(lerPessoasDoRegistro(raiz), {}, undefined, {}, 1, false, {}, [], {}, false, true, agentesParaConfig(raiz)).agents.entries;
@@ -1934,7 +1934,7 @@ test('equipe: os dois motores dão o mesmo; o agente de Prospecção não pergun
   }
 });
 
-test('pesquisa: toda conversa leva, de qualquer agente e modelo; a nativa só na Prospecção com o Claude de verdade', async (t) => {
+test('search: every conversation carries, any agent and model; native only on Prospecting with real Claude', async (t) => {
   const raiz = raizDeProspeccao(t, { ligado: false }), chamadas = [], arq = join(raiz, 'config', 'agentes.json'), lido = JSON.parse(readFileSync(arq, 'utf8'));
   // Invented-name agent: rule has no name list.
   lido.agentes['zk-novo-91'] = { nome: 'Novo', personagem: 'ideias', faz: '', instrucoes: '', modelo: 'claude', contas: [] };
@@ -1953,7 +1953,7 @@ test('pesquisa: toda conversa leva, de qualquer agente e modelo; a nativa só na
   }
 });
 
-test('pesquisa: nenhuma etapa do card leva, nem o Plano, o Review e a Segurança', async (t) => {
+test('search: no card stage carries, not Plan, Review or Security', async (t) => {
   const raiz = pasta(t), vistos = {};
   const cc = criarClaudeCode({ raiz, estadoPassos: () => raiz, login: logado, ciclo: { ...cicloFalso({ cwd: raiz }), liberar: () => ({ escrita: true }) }, clonar: async () => {}, rodar: async (o) => { vistos[o.texto] = o; return ok(o); } });
   for (const [etapa, exigePlano] of [['grill', false], ['grill', true], ['dev', false], ['qa', false], ['review', false], ['seguranca', false]]) {
@@ -1964,7 +1964,7 @@ test('pesquisa: nenhuma etapa do card leva, nem o Plano, o Review e a Segurança
   }
 });
 
-test('rotina: só a conversa de um agente que não é a Revy ganha o MCP rotina', async (t) => {
+test('routine: only conversation of non-Revy agent gets rotina MCP', async (t) => {
   const raiz = raizComAgentes(t), chamadas = [];
   writeFileSync(join(raiz, 'config', 'cliente.json'), JSON.stringify({ modulos: { rotinas: true } }));
   const cc = criarClaudeCode({ raiz, env: { COMPOSIO_MCP_URL_TESTE: 'u', COMPOSIO_MCP_TOKEN_TESTE: 't' }, estadoPassos: () => raiz, login: logado, disponiveis: sondaDe(false, true), rodar: async (o) => { chamadas.push(o); return ok(o); }, ciclo: cicloFalso() });
@@ -1992,7 +1992,7 @@ function raizComContexto(t) {
   return raiz;
 }
 
-test('skill e projeto chegam ao Claude Code de um agente inventado: notas com caminho absoluto e pastas só leitura', async (t) => {
+test('skill and project reach invented agent Claude Code: notes with absolute path and read-only folders', async (t) => {
   const raiz = raizComContexto(t), chamadas = [];
   const cc = criarClaudeCode({ raiz, env: {}, estadoPassos: () => raiz, login: logado, rodar: async (o) => { chamadas.push(o); return ok(o); }, ciclo: cicloFalso() });
   await cc.enviar({ texto: 'quanto falta?', conversa: CONVERSA, pessoa: 'ana', agente: AGENTE_INVENTADO, skill: 'anotar', chamada: true, projeto: 'casa-lima' });
@@ -2023,7 +2023,7 @@ test('skill e projeto chegam ao Claude Code de um agente inventado: notas com ca
   assert.equal(chamadas[1].settings.permissions.deny.some((r) => r.includes('Projects')), false);
 });
 
-test('acesso negado continua negado no Claude Code: skill ou projeto inexistente, nome torto e projeto fechado para a pessoa', async (t) => {
+test('denied access stays denied on Claude Code: nonexistent skill or project, crooked name and project closed to person', async (t) => {
   const raiz = raizComContexto(t); let rodou = 0;
   const cc = criarClaudeCode({ raiz, env: {}, estadoPassos: () => raiz, login: logado, rodar: async (o) => { rodou++; return ok(o); }, ciclo: cicloFalso() });
   const base = { texto: 'oi', conversa: CONVERSA, agente: AGENTE_INVENTADO };
@@ -2037,7 +2037,7 @@ test('acesso negado continua negado no Claude Code: skill ou projeto inexistente
   assert.equal(rodou, 0);
 });
 
-test('primeira mensagem da conversa que continua outra: o resumo vai na nota do gateway', async (t) => {
+test('first message of conversation continuing another: summary goes in gateway note', async (t) => {
   const raiz = raizComContexto(t), chamadas = [];
   const cc = criarClaudeCode({ raiz, env: {}, estadoPassos: () => raiz, login: logado, rodar: async (o) => { chamadas.push(o); return ok(o); }, ciclo: cicloFalso() });
   await cc.enviar({ texto: 'segue', conversa: CONVERSA, pessoa: 'ana', agente: AGENTE_INVENTADO, resumo: '- objetivo: orçar a obra\n' });
@@ -2045,7 +2045,7 @@ test('primeira mensagem da conversa que continua outra: o resumo vai na nota do 
   assert.equal(chamadas[0].primeira, true, 'a conversa nova começa sessão nova');
 });
 
-test('resumir no Claude Code: o pedido do gateway na sessão da conversa, sem tools; trava, card e conversa sem sessão recusam', async (t) => {
+test('resumir on Claude Code: gateway request on conversation session, without tools; lock, card and sessionless conversation refuse', async (t) => {
   const raiz = raizComContexto(t), chamadas = [], cwd = pasta(t);
   const estados = new Map([[CONVERSA, { iniciada: true, cwd }]]);
   const ciclo = { estadoDe: (c) => estados.get(c) ?? null, limparParadas: async () => [], navegador: () => 'nenhum' };
@@ -2072,7 +2072,7 @@ test('resumir no Claude Code: o pedido do gateway na sessão da conversa, sem to
   await assert.rejects(perdida.resumir({ conversa: CONVERSA, pessoa: 'ana' }), (e) => e.status === 409);
 });
 
-test('rota resumir do Claude Code: agente inventado, modelo e conta da conversa; a resposta traz a escolha', async (t) => {
+test('Claude Code resumir route: invented agent, conversation model and account; answer brings choice', async (t) => {
   const recebidos = [];
   const a = await subir(t, { ana: { dono: true } }, falsoCC({ resumir: async (x) => { recebidos.push(x); return { resumo: 'r', custo: null, modelo: x.modelo, uso: null }; } }));
   writeFileSync(join(a.raiz, 'config', 'agentes.json'), JSON.stringify({ agentes: { [AGENTE_INVENTADO]: { nome: 'Zeta', personagem: 'ideias', faz: '', instrucoes: '', contas: [] } } }));
@@ -2085,7 +2085,7 @@ test('rota resumir do Claude Code: agente inventado, modelo e conta da conversa;
   assert.equal((await a.post('/api/claude-code/resumir', { conversa: CONVERSA, agente: 'sumiu' })).status, 404);
 });
 
-test('rota mensagem do Claude Code: skill, projeto e resumo vão ao enviar', async (t) => {
+test('Claude Code mensagem route: skill, project and summary go to enviar', async (t) => {
   const recebidos = [];
   const a = await subir(t, { ana: { dono: true } }, falsoCC({ enviar: async (x) => { recebidos.push(x); return { mensagem: 'ok', custo: null, modelo: 'claude-code', uso: null }; } }));
   writeFileSync(join(a.raiz, 'config', 'agentes.json'), JSON.stringify({ agentes: { [AGENTE_INVENTADO]: { nome: 'Zeta', personagem: 'ideias', faz: '', instrucoes: '', contas: [] } } }));
@@ -2110,7 +2110,7 @@ function etapaQueFalha(t, { falha, lancar = false, contas = false, login = { est
   return (card = {}) => cc.rodarEtapa({ card: { ...CARD_INVENTADO, ...card }, etapa: 'dev', texto: '/x', sessao: CONVERSA, primeira: false, extraDirs: [], sinal: new AbortController().signal });
 }
 
-test('rodarEtapa: login expirado no resultado vira a frase do chat, pronta para o motivo do card', async (t) => {
+test('rodarEtapa: expired login in result becomes chat sentence, ready for card reason', async (t) => {
   const r = await etapaQueFalha(t, { falha: { erro: 'Invalid API key · Please run /login', sessao: CONVERSA } })();
   assert.deepEqual([r.erro, r.fraseDoPainel], ['O login do Claude expirou. Entre de novo em Ajustes, Modelos.', true]);
   assert.equal(r.semLogin, true, 'a esteira segura os outros cards da conta');
@@ -2118,12 +2118,12 @@ test('rodarEtapa: login expirado no resultado vira a frase do chat, pronta para 
   assert.equal(daConta.erro, 'O login da conta trabalho expirou. Entre de novo na conta trabalho em Ajustes › Modelos.');
 });
 
-test('rodarEtapa: login pedido num erro lançado vira a frase do login vencido, como no chat', async (t) => {
+test('rodarEtapa: login asked in thrown error becomes expired login sentence, as in chat', async (t) => {
   const e = Object.assign(new Error('OAuth token has expired. Please run /login'), { gasto: { custo: 1 } });
   await assert.rejects(etapaQueFalha(t, { falha: e, lancar: true })(), (x) => x === e && x.message === 'O login do Claude expirou. Entre de novo em Ajustes, Modelos.' && x.gasto.custo === 1 && x.semLogin === true);
 });
 
-test('rodarEtapa no DeepSeek: chave recusada (no resultado ou lançada) vira a frase do OpenCode', async (t) => {
+test('rodarEtapa on DeepSeek: refused key (in result or thrown) becomes OpenCode sentence', async (t) => {
   const env = { OPENCODE_API_KEY: 'oc-x' };
   const r = await etapaQueFalha(t, { env, falha: { erro: 'Invalid API key · Fix external API key', sessao: CONVERSA } })({ modelo: 'claude-code-deepseek' });
   assert.deepEqual([r.erro, r.fraseDoPainel], [CHAVE_DO_OPENCODE, true]);
@@ -2131,7 +2131,7 @@ test('rodarEtapa no DeepSeek: chave recusada (no resultado ou lançada) vira a f
   await assert.rejects(etapaQueFalha(t, { env, lancar: true, falha: new Error('401 Unauthorized') })({ modelo: 'claude-code-deepseek' }), (x) => x.message === CHAVE_DO_OPENCODE);
 });
 
-test('rodarEtapa no Ember: modelo fora do ar (410) vira a frase com o nome dele; outro erro sai no nome do Ember, nunca "O Claude"', async (t) => {
+test('rodarEtapa on Ember: model down (410) becomes sentence with its name; other error comes in Ember name, never "O Claude"', async (t) => {
   const env = { OPENCODE_API_KEY: 'oc-x' };
   const fora = await etapaQueFalha(t, { env, falha: { erro: 'API Error: 410 {"error":{"message":"Model muse-ember-1.1-free has been deprecated."}}', sessao: CONVERSA } })({ modelo: 'claude-code-ember' });
   assert.deepEqual([fora.erro, fora.fraseDoPainel], ['O Ember saiu do ar. Escolha outro no seletor.', true]);
@@ -2143,7 +2143,7 @@ test('rodarEtapa no Ember: modelo fora do ar (410) vira a frase com o nome dele;
   assert.deepEqual([lotado.erro, lotado.fraseDoPainel], ['O DeepSeek terminou com erro: API Error: 529 overloaded', true]);
 });
 
-test('chat no Ember: 410 diz que o Ember saiu do ar; o erro comum diz o Ember, não o Claude', async (t) => {
+test('Ember chat: 410 says Ember left; common error says Ember, not Claude', async (t) => {
   const raiz = contaRaiz(t), env = { OPENCODE_API_KEY: 'oc-x' };
   t.mock.method(console, 'error', () => {});
   const com = (rodar) => criarClaudeCode({ raiz, home: join(raiz, 'casa'), env, estadoPassos: () => raiz, login: logado, ciclo: cicloFalso(), rodar });
@@ -2153,7 +2153,7 @@ test('chat no Ember: 410 diz que o Ember saiu do ar; o erro comum diz o Ember, n
   await assert.rejects(enviar(com(async () => { throw new Error('o claude saiu com código 1'); })), (e) => e.status === 502 && e.message === 'O Ember não conseguiu responder. Tente novamente.');
 });
 
-test('rodarEtapa: silêncio, outro erro, limite, cancelamento e sessão sumida seguem com o texto de sempre', async (t) => {
+test('rodarEtapa: silence, other error, limit, cancel and vanished session go on with usual text', async (t) => {
   const env = { OPENCODE_API_KEY: 'oc-x' };
   for (const msg of ['o Claude Code ficou 30 min sem responder', 'o claude saiu com código 1']) {
     await assert.rejects(etapaQueFalha(t, { lancar: true, falha: new Error(msg) })(), (x) => x.message === msg, msg);
@@ -2172,7 +2172,7 @@ test('rodarEtapa: silêncio, outro erro, limite, cancelamento e sessão sumida s
   await assert.rejects(etapaQueFalha(t, { env, lancar: true, falha: new Error(sumiu) })({ modelo: 'claude-code-deepseek' }), (x) => x.message === sumiu);
 });
 
-test('erros do Claude na tela: login vencido manda a Ajustes, erro cru vira frase e o detalhe fica no log', async (t) => {
+test('Claude errors on screen: expired login sends to Settings, raw error becomes sentence and detail stays in log', async (t) => {
   const r = await etapaQueFalha(t, { falha: { erro: 'Invalid API key · Please run /login', sessao: CONVERSA } })();
   assert.doesNotMatch(r.erro, /VPS|\/login/);
   const raiz = pasta(t), erros = [];
@@ -2195,7 +2195,7 @@ function comFalso(t, raiz, extra = {}) {
   return { cc, pedidos };
 }
 
-test('versão do Claude: a mensagem roda nela na Revy, na Prospecção e num agente comum; sem escolha, no Opus de sempre', async (t) => {
+test('Claude version: message runs on it in Revy, Prospecting and common agent; without choice, usual Opus', async (t) => {
   const raiz = raizComAgentes(t), arquivo = join(raiz, 'config', 'agentes.json'), lido = JSON.parse(readFileSync(arquivo, 'utf8'));
   lido.agentes.vendas = { nome: 'Vendas', personagem: 'prospeccao', faz: 'Prospecta.', instrucoes: '', contas: [], prospeccao: {} };
   writeFileSync(arquivo, JSON.stringify(lido));
@@ -2209,7 +2209,7 @@ test('versão do Claude: a mensagem roda nela na Revy, na Prospecção e num age
   assert.equal(pedidos().length, 15, 'a versão inventada não rodou nada');
 });
 
-test('versão do Claude: usa a conta escolhida, confere o login dela e grava o uso nela', async (t) => {
+test('Claude version: uses chosen account, checks its login and writes use on it', async (t) => {
   const raiz = contaRaiz(t), chamadas = [], logins = [];
   const cc = criarClaudeCode({ raiz, home: join(raiz, 'casa'), env: {}, estadoPassos: () => raiz, login: async (o) => { logins.push(o.env?.CLAUDE_CONFIG_DIR); return logado(); }, ciclo: cicloFalso(), rodar: async (o) => { chamadas.push(o); return { ...(await ok(o)), janelas: JANELAS }; } });
   const r = await cc.enviar({ texto: 'oi', conversa: CONVERSA, pessoa: 'ana', conta: 'trabalho', modelo: 'claude-code:sonnet' });
@@ -2220,7 +2220,7 @@ test('versão do Claude: usa a conta escolhida, confere o login dela e grava o u
   assert.deepEqual(lerLimites(raiz).trabalho.janelas, JANELAS);
 });
 
-test('versão do Claude: o resumo roda na versão da conversa', async (t) => {
+test('Claude version: summary runs on conversation version', async (t) => {
   const raiz = raizComContexto(t), cwd = pasta(t);
   const { cc, pedidos } = comFalso(t, raiz, { ciclo: { estadoDe: () => ({ iniciada: true, cwd }), limparParadas: async () => [], navegador: () => 'nenhum' } });
   assert.equal((await cc.resumir({ conversa: CONVERSA, pessoa: 'ana', modelo: 'claude-code:haiku' })).modelo, 'claude-code:haiku');
@@ -2228,7 +2228,7 @@ test('versão do Claude: o resumo roda na versão da conversa', async (t) => {
   assert.deepEqual(pedidos(), ['haiku', 'opus']);
 });
 
-test('versão do Claude: o turno em curso e a etapa do card dizem a versão à página', async (t) => {
+test('Claude version: running turn and card stage tell page the version', async (t) => {
   const raiz = pasta(t), vistos = [], recebidos = [];
   let cc;
   cc = criarClaudeCode({ raiz, env: {}, estadoPassos: () => raiz, login: logado, ciclo: { ...cicloFalso({ cwd: raiz }), liberar: (o) => ({ escrita: o.ligar }) }, clonar: async () => {}, rodar: async (o) => { recebidos.push(o.modelo); vistos.push(cc.andamento('gustavo')[0]); return ok(o); } });
@@ -2239,7 +2239,7 @@ test('versão do Claude: o turno em curso e a etapa do card dizem a versão à p
   assert.equal(vistos[1].modeloClaude, 'haiku');
 });
 
-test('versão recusada pelo Claude: o chat e o card dizem qual foi e mandam escolher outra, sem falar de login', async (t) => {
+test('version refused by Claude: chat and card say which and say choose another, without speaking of login', async (t) => {
   t.mock.method(console, 'error', () => {});
   const raiz = pasta(t), semPlano = 'Claude Fable is not available with the Claude Pro plan. If you have updated your subscription plan recently, run /logout and /login for the plan to take effect.';
   const cc = (rodar) => criarClaudeCode({ raiz, env: {}, estadoPassos: () => raiz, login: logado, ciclo: cicloFalso(), rodar });
@@ -2253,7 +2253,7 @@ test('versão recusada pelo Claude: o chat e o card dizem qual foi e mandam esco
   assert.equal(r.fraseDoPainel, true);
 });
 
-test('rota: a versão chega ao envio e ao resumo com a conta, e versão inventada é 400 sem rodar', async (t) => {
+test('route: version reaches send and summary with account, and invented version is 400 without running', async (t) => {
   const recebidos = [];
   const guarda = async (x) => { recebidos.push(x); return { mensagem: 'ok', resumo: 'r', custo: null, modelo: x.modelo, uso: null }; };
   const a = await subir(t, { ana: { dono: true } }, falsoCC({ enviar: guarda, resumir: guarda, contas: async () => [] }));
@@ -2270,7 +2270,7 @@ test('rota: a versão chega ao envio e ao resumo com a conta, e versão inventad
   assert.equal(recebidos.length, 2);
 });
 
-test('no container a nota diz onde o shell está e como reiniciar um serviço: lá não há VPS nem systemd', async (t) => {
+test('in container note says where shell is and how to restart service: no VPS or systemd there', async (t) => {
   const raiz = pasta(t), chamadas = [];
   const cc = criarClaudeCode({ raiz, env: { ...process.env, BRAIN_SUPERVISOR: 'docker' }, estadoPassos: () => raiz, login: logado, rodar: async (o) => { chamadas.push(o); return ok(o); }, ciclo: cicloFalso() });
   await cc.enviar({ texto: 'olá', conversa: CONVERSA, pessoa: 'ana' });
@@ -2280,7 +2280,7 @@ test('no container a nota diz onde o shell está e como reiniciar um serviço: l
 });
 
 // ---- One folder per agent, same on both engines ----
-test('pasta do agente: a do Claude Code é o workspace do OpenClaw, para agente comum inventado, de esteira e a Revy', async (t) => {
+test('agent folder: Claude Code\'s is OpenClaw workspace, for invented common, pipeline and Revy agents', async (t) => {
   const raiz = pasta(t), chamadas = [];
   mkdirSync(join(raiz, 'config'), { recursive: true });
   writeFileSync(arquivoPessoas(raiz), JSON.stringify({ ana: { dono: true } }));
@@ -2300,7 +2300,7 @@ test('pasta do agente: a do Claude Code é o workspace do OpenClaw, para agente 
   }
 });
 
-test('anexo no Claude Code: agente inventado recebe foto e PDF na pasta dele; a Revy, na da pessoa', async (t) => {
+test('attachment on Claude Code: invented agent gets photo and PDF in its folder; Revy, in person\'s', async (t) => {
   const raiz = raizDoCard(t), chamadas = [], nomes = ['recebido-2026-12-22-prato.png', 'recebido-2026-12-22-dieta.pdf'];
   mkdirSync(join(raiz, 'privado', 'ana', 'arquivos'), { recursive: true });
   for (const n of nomes) writeFileSync(join(raiz, 'privado', 'ana', 'arquivos', n), n);

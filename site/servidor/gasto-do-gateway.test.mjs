@@ -31,7 +31,7 @@ function montar(t, entrada = 'ana') {
 }
 const pedir = (ag, extra = {}) => ag.enviar({ texto: 'oi', conversa: CONVERSA, pessoa: 'ana', escolha: { modelo: MODELO }, ...extra });
 
-test('custo 0 ou ausente: soma todas as chamadas do turno, também na sessão que virou no meio; as de antes e as de outra conversa não', async (t) => {
+test('cost 0 or missing: sums all turn calls, also in session turned midway; earlier and other conversation ones no', async (t) => {
   for (const custo of [0, null]) {
     const m = montar(t);
     m.chamada(USO, { quando: Date.now() - 60_000 });
@@ -40,14 +40,14 @@ test('custo 0 ou ausente: soma todas as chamadas do turno, também na sessão qu
   }
 });
 
-test('custo real maior que 0 vale como veio; sem transcrição ou sem preço, fica o que o gateway disse', async (t) => {
+test('real cost above 0 counts as came; without transcript or price, gateway\'s stays', async (t) => {
   const m = montar(t);
   assert.equal((await pedir(m.agente(async () => { m.chamada(); return { texto: 'ok', custo: 0.5, modelo: MODELO }; }))).custo, 0.5);
   assert.equal((await pedir(montar(t).agente(async () => ({ texto: 'ok', custo: 0, modelo: MODELO })))).custo, 0);
   assert.equal((await pedir(montar(t).agente(async () => 'ok'))).custo, null);
 });
 
-test('turno parado e turno que falhou depois de gastar também contam', async (t) => {
+test('stopped turn and turn failed after spending count too', async (t) => {
   const m = montar(t);
   const ag = m.agente((...a) => new Promise((_, nao) => { m.chamada(); a[3].addEventListener('abort', () => nao(Object.assign(new Error('x'), { name: 'AbortError' })), { once: true }); setTimeout(() => ag.cancelar({ conversa: CONVERSA, pessoa: 'ana' }), 5); }));
   const r = await pedir(ag);
@@ -56,7 +56,7 @@ test('turno parado e turno que falhou depois de gastar também contam', async (t
   await assert.rejects(pedir(f.agente(async () => { f.chamada(); throw new Error('caiu'); })), (e) => { perto(e.custo, UMA); return e.status === 502; });
 });
 
-test('a continuação e o turno curto da mensagem do meio entram na conta, estimados ou com custo real', async (t) => {
+test('continuation and middle message short turn enter count, estimated or real cost', async (t) => {
   for (const real of [0, 0.1]) {
     const m = montar(t);
     let n = 0;
@@ -80,12 +80,12 @@ test('a continuação e o turno curto da mensagem do meio entram na conta, estim
   }
 });
 
-test('resumo da conversa: estimado do mesmo jeito', async (t) => {
+test('conversation summary: estimated same way', async (t) => {
   const m = montar(t);
   perto((await m.agente(async () => { m.chamada(); return { texto: 'Objetivo: x.', custo: 0, modelo: MODELO }; }).resumir({ conversa: CONVERSA, pessoa: 'ana', escolha: { modelo: MODELO } })).custo, UMA);
 });
 
-test('gastoNoGateway: entrada torta, sem banco e chamada sem uso não derrubam; custo real da chamada vale', async (t) => {
+test('gastoNoGateway: crooked entry, no database and usageless call take nothing down; real call cost counts', async (t) => {
   const m = montar(t);
   m.chamada(null); m.chamada({ ...USO, cost: { total: 0.2 } }); m.chamada();
   perto(await gastoNoGateway({ estado: m.estado, entrada: 'ana', conversa: CONVERSA, desde: 1 }), 0.2 + UMA);

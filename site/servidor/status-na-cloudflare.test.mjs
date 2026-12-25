@@ -12,12 +12,12 @@ import { arquivoIntegracoes, arquivoPessoas } from '../../ops/comum/caminhos.mjs
 
 const CF = { 'cf-ray': '9b2f1c0a7d3e4f56-GRU' };
 
-test('statusNaCloudflare: só 502 e 504, e só no pedido que passou por ela', () => {
+test('statusNaCloudflare: only 502 and 504, only on request passed through it', () => {
   for (const s of [502, 504]) { assert.equal(statusNaCloudflare({ headers: CF }, s), 500); assert.equal(statusNaCloudflare({ headers: {} }, s), s); }
   for (const s of [200, 304, 400, 403, 404, 409, 429, 500, 503]) assert.equal(statusNaCloudflare({ headers: CF }, s), s);
 });
 
-test('a falha do serviço de fora chega com a frase pela Cloudflare, e com o status de verdade sem ela', async (t) => {
+test('outside service failure arrives with sentence via Cloudflare, real status without', async (t) => {
   const raiz = await mkdtemp(join(tmpdir(), 'cf-')); t.after(() => rm(raiz, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 }));
   await mkdir(join(raiz, 'config'), { recursive: true }); await mkdir(join(raiz, 'estado'), { recursive: true }); await writeFile(join(raiz, '.env'), '');
   await writeFile(arquivoPessoas(raiz), JSON.stringify({ ana: { dono: true } })); definirSenha(raiz, 'ana', 'senha-da-ana-123');

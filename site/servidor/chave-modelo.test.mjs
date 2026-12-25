@@ -39,7 +39,7 @@ async function comConsole(fn) {
   try { return { r: await fn(), saida }; } catch (e) { return { e, saida }; } finally { Object.assign(console, antes); }
 }
 
-test('provedor fora da lista ou chave em formato errado: recusa antes de ir à rede', async t => {
+test('provider outside list or bad-format key: refuses before network', async t => {
   const raiz = await fixture(t); const { buscar, vistos } = provedorFalso();
   for (const provedor of ['anthropic', 'groq', '', undefined, 42])
     await assert.rejects(ligarChaveDeModelo({ raiz, env: {}, provedor, chave: CHAVE, buscar, ...gateway() }), e => e.status === 400 && e.message === 'Escolha de onde é a sua chave.');
@@ -49,7 +49,7 @@ test('provedor fora da lista ou chave em formato errado: recusa antes de ir à r
   assert.equal(await readFile(join(raiz, '.env'), 'utf8'), ENV_ANTES);
 });
 
-test('chave recusada pelo provedor: 400, nada gravado, a mensagem não traz a chave', async t => {
+test('provider refused key: 400, nothing written, message carries no key', async t => {
   for (const provedor of ['opencode-go', 'deepseek']) {
     const raiz = await fixture(t); const { buscar } = provedorFalso({ status: 401 }); const g = gateway(); const env = {};
     await assert.rejects(ligarChaveDeModelo({ raiz, env, provedor, chave: CHAVE, buscar, ...g }), e => e.status === 400 && /recusou a chave/.test(e.message) && !e.message.includes(CHAVE));
@@ -58,7 +58,7 @@ test('chave recusada pelo provedor: 400, nada gravado, a mensagem não traz a ch
   }
 });
 
-test('provedor fora do ar: 502 e nada gravado', async t => {
+test('provider down: 502 and nothing written', async t => {
   const raiz = await fixture(t); const { buscar } = provedorFalso({ falha: true }); const g = gateway();
   await assert.rejects(ligarChaveDeModelo({ raiz, env: {}, provedor: 'opencode-go', chave: CHAVE, buscar, ...g }), e => e.status === 502);
   const { buscar: b500 } = provedorFalso({ status: 500 });
@@ -66,7 +66,7 @@ test('provedor fora do ar: 502 e nada gravado', async t => {
   assert.equal(await readFile(join(raiz, '.env'), 'utf8'), ENV_ANTES); assert.deepEqual(g.c, { regenerar: 0, reiniciar: 0 });
 });
 
-test('OpenCode Go ok: confere com 1 token, grava no .env, põe no ambiente, regenera e reinicia; o modelo padrão fica', async t => {
+test('OpenCode Go ok: checks with 1 token, writes .env, puts in environment, regenerates and restarts; default model stays', async t => {
   const raiz = await fixture(t); const { buscar, vistos } = provedorFalso(); const g = gateway(); const env = {};
   const r = await ligarChaveDeModelo({ raiz, env, provedor: 'opencode-go', chave: `  ${CHAVE}  `, buscar, ...g });
   assert.deepEqual(r, { mexidos: [], aviso: null });
@@ -76,7 +76,7 @@ test('OpenCode Go ok: confere com 1 token, grava no .env, põe no ambiente, rege
   await assert.rejects(readFile(arquivoModelo(raiz)), { code: 'ENOENT' });
 });
 
-test('DeepSeek direto como primeira chave: o modelo padrão passa a ser o que tem chave e vai ao commit', async t => {
+test('direct DeepSeek as first key: default model becomes keyed one and goes to commit', async t => {
   const raiz = await fixture(t, { modelo: MODELO_ANTES }); const { buscar, vistos } = provedorFalso(); const env = {};
   const r = await ligarChaveDeModelo({ raiz, env, provedor: 'deepseek', chave: CHAVE, buscar, ...gateway() });
   assert.deepEqual(r, { mexidos: ['config/modelo.json'], aviso: null });
@@ -84,13 +84,13 @@ test('DeepSeek direto como primeira chave: o modelo padrão passa a ser o que te
   assert.equal(env.DEEPSEEK_API_KEY, CHAVE); assert.equal(vistos[0].url, 'https://api.deepseek.com/user/balance');
 });
 
-test('chave boa sem saldo: liga e avisa', async t => {
+test('good key without balance: turns on and warns', async t => {
   const raiz = await fixture(t); const { buscar } = provedorFalso({ disponivel: false });
   const r = await ligarChaveDeModelo({ raiz, env: {}, provedor: 'deepseek', chave: CHAVE, buscar, ...gateway() });
   assert.match(r.aviso, /sem saldo/); assert.ok(!r.aviso.includes(CHAVE));
 });
 
-test('regenerar falha: .env, modelo.json e o ambiente voltam; o erro é genérico e o log não traz a chave', async t => {
+test('regenerate fails: .env, modelo.json and environment return; error generic and log carries no key', async t => {
   const raiz = await fixture(t, { modelo: MODELO_ANTES }); const { buscar } = provedorFalso(); let reiniciou = 0; const env = { OUTRA: 'x' };
   const { e, saida } = await comConsole(() => ligarChaveDeModelo({ raiz, env, provedor: 'deepseek', chave: CHAVE, buscar, regenerar: async () => { throw new Error(`config quebrou com ${CHAVE}`); }, reiniciar: async () => { reiniciou++; } }));
   assert.equal(e.status, 500); assert.ok(!e.message.includes(CHAVE));
@@ -100,7 +100,7 @@ test('regenerar falha: .env, modelo.json e o ambiente voltam; o erro é genéric
   assert.ok(!saida.join('\n').includes(CHAVE));
 });
 
-test('reiniciar falha depois de regenerar: a chave fica e o aviso diz', async t => {
+test('restart fails after regenerating: key stays and notice says', async t => {
   const raiz = await fixture(t); const { buscar } = provedorFalso();
   const r = await ligarChaveDeModelo({ raiz, env: {}, provedor: 'opencode-go', chave: CHAVE, buscar, regenerar: async () => {}, reiniciar: async () => { throw new Error('gateway caiu'); } });
   assert.equal(r.erroAoReiniciar, true);
@@ -122,7 +122,7 @@ async function subir(t, raiz, falso = {}) {
   return { url, sync, g, vistos, env, entrar };
 }
 
-test('rota: sem sessão 401, sem CSRF ou CSRF errado 403, chave ruim 400; nada vai à rede nem ao .env', async t => {
+test('route: without session 401, without or wrong CSRF 403, bad key 400; nothing goes to network or .env', async t => {
   const raiz = await fixture(t); const { url, g, vistos, entrar } = await subir(t, raiz);
   assert.equal((await fetch(url + '/api/configuracoes/chave', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ provedor: 'deepseek', chave: CHAVE }) })).status, 401);
   const dono = await entrar('gustavo', 'senha-do-gustavo-123');
@@ -135,7 +135,7 @@ test('rota: sem sessão 401, sem CSRF ou CSRF errado 403, chave ruim 400; nada v
   assert.equal(await readFile(join(raiz, '.env'), 'utf8'), ENV_ANTES);
 });
 
-test('rota: quem deixou de ser dono leva 401 e nada muda', async t => {
+test('route: who stopped being owner gets 401 and nothing changes', async t => {
   const raiz = await fixture(t); const { vistos, entrar } = await subir(t, raiz);
   const ana = await entrar('ana', 'senha-da-ana-123');
   await writeFile(arquivoPessoas(raiz), JSON.stringify({ gustavo: { dono: true }, ana: {} }));
@@ -144,7 +144,7 @@ test('rota: quem deixou de ser dono leva 401 e nada muda', async t => {
   assert.deepEqual(vistos, []); assert.equal(await readFile(join(raiz, '.env'), 'utf8'), ENV_ANTES);
 });
 
-test('rota: chave recusada 400; ok 200 sem a chave na resposta nem no log; só o modelo.json vai ao commit', async t => {
+test('route: refused key 400; ok 200 without key in answer or log; only modelo.json goes to commit', async t => {
   const raiz = await fixture(t); const ruim = await subir(t, raiz, { status: 401 });
   const dono1 = await ruim.entrar('gustavo', 'senha-do-gustavo-123');
   const recusa = await dono1.post({ provedor: 'opencode-go', chave: CHAVE });

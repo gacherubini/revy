@@ -22,7 +22,7 @@ const BOA = [usa('a', 'Read', { file_path: 'leia.md' }), voltou('a', 'conteúdo'
   { type: 'result', subtype: 'success', is_error: false, result: 'Pronto', modelUsage: { x: { inputTokens: 1000, outputTokens: 50, cacheReadInputTokens: 9000, cacheCreationInputTokens: 10 } } }];
 const ate = async (fn) => { for (let i = 0; i < 100; i++) { if (await fn()) return; await new Promise((r) => setTimeout(r, 30)); } assert.fail('a linha não chegou ao banco'); };
 
-comBanco('uma resposta boa e uma que falhou no chat aparecem no Monitor, com os passos de cada uma', async (t, banco) => {
+comBanco('good and failed chat answers show in Monitor, with each one\'s steps', async (t, banco) => {
   const p = await painelDoChat(t, banco), quantas = async () => (await banco.consultar('select count(*)::int as n from turnos')).rows[0].n;
   usarTurnos(p.raiz, turnosNoBanco(async () => banco));
 

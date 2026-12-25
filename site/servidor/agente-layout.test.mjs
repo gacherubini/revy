@@ -62,14 +62,14 @@ async function subir(t, { caminho, largura = 1280, altura = 900, rotas, desenvol
   return { p, posts, url };
 }
 
-test('módulo desenvolvedor desligado: o Configurar do Desenvolvedor sem as etapas da esteira', { skip: !CHROME, timeout: 60000 }, async t => {
+test('desenvolvedor module off: Developer Configure without pipeline stages', { skip: !CHROME, timeout: 60000 }, async t => {
   const conf = await subir(t, { caminho: '/agente?id=desenvolvedor', desenvolvedor: false });
   await conf.p.waitForSelector('[data-af=nome]');
   assert.equal(await conf.p.locator('[data-af=nome]').inputValue(), 'Desenvolvedor');
   assert.equal(await conf.p.locator('#abre-esteira, .esteira-config').count(), 0);
 });
 
-test('Configurar: Salvar manda só o texto que mudou; a conta que sumiu aparece desconectada, com Reconectar e Tirar', { skip: !CHROME, timeout: 60000 }, async t => {
+test('Configure: Save sends only changed text; vanished account shows disconnected, with Reconnect and Remove', { skip: !CHROME, timeout: 60000 }, async t => {
   const { p, posts } = await subir(t, { caminho: '/agente?id=financas' });
   await p.waitForSelector('[data-af=nome]');
   assert.equal(await p.locator('h1').textContent(), 'Configurar Finanças');
@@ -102,7 +102,7 @@ test('Configurar: Salvar manda só o texto que mudou; a conta que sumiu aparece 
   assert.equal(await p.locator('[data-af=nome]').isDisabled(), false);
 });
 
-test('Configurar: rotina sem frase curta diz "Horário personalizado" e guarda o cron na dica', { skip: !CHROME, timeout: 60000 }, async t => {
+test('Configure: routine without short sentence says "Horário personalizado" and keeps cron in tooltip', { skip: !CHROME, timeout: 60000 }, async t => {
   const { p } = await subir(t, { caminho: '/agente?id=financas', rotas: ctx => ctx.route('**/api/rotinas', r => r.fulfill({ json: { rotinas: [
     { id: 'r1', agente: 'financas', nome: 'Dia sim, dia não', quando: 'Horário personalizado', personalizado: true, horario: '0 8 */2 * *', ligada: true },
     { id: 'r2', agente: 'financas', nome: 'Conferir faturas', quando: 'Todo dia, às 18:00', horario: '0 18 * * *', ligada: true },
@@ -114,7 +114,7 @@ test('Configurar: rotina sem frase curta diz "Horário personalizado" e guarda o
   assert.equal(await quando.nth(1).getAttribute('title'), null);
 });
 
-test('Configurar: rotinas do agente com liga/desliga e apagar com a confirmação das rotinas', { skip: !CHROME, timeout: 60000 }, async t => {
+test('Configure: agent routines with on/off and delete with routines confirmation', { skip: !CHROME, timeout: 60000 }, async t => {
   const { p, posts } = await subir(t, { caminho: '/agente?id=financas' });
   assert.equal(await p.locator('#abre-rotinas small').textContent(), '1 ligada');
   await p.locator('#abre-rotinas').click();
@@ -134,7 +134,7 @@ test('Configurar: rotinas do agente com liga/desliga e apagar com a confirmaçã
   assert.equal(id, 'financas'); assert.match(pedido, /^[A-Za-z0-9-]{8,64}$/); assert.deepEqual(resto, {});
 });
 
-test('Configurar a Revy: sem botão Apagar e com o bloco de contas como os outros agentes', { skip: !CHROME, timeout: 60000 }, async t => {
+test('Configure Revy: without Delete button and with accounts block like other agents', { skip: !CHROME, timeout: 60000 }, async t => {
   for (const largura of [1440, 390]) {
     const { p } = await subir(t, { caminho: '/agente?id=revy', largura, altura: 1000 });
     await p.waitForSelector('[data-af=nome]');
@@ -149,14 +149,14 @@ test('Configurar a Revy: sem botão Apagar e com o bloco de contas como os outro
   }
 });
 
-test('Configurar: id que não existe mostra a mensagem e o link para a Equipe', { skip: !CHROME, timeout: 60000 }, async t => {
+test('Configure: missing id shows message and link to Team', { skip: !CHROME, timeout: 60000 }, async t => {
   const { p } = await subir(t, { caminho: '/agente?id=fantasma' });
   await p.waitForSelector('.nao-existe');
   assert.match(await p.locator('.nao-existe').textContent(), /Esse agente não existe mais\./);
   assert.equal(await p.locator('.nao-existe a').getAttribute('href'), '/');
 });
 
-test('Configurar o Desenvolvedor: as etapas ficam em "Como ele trabalha", sem Repos, e cada chave grava na hora, sem repos nem freios', { skip: !CHROME, timeout: 60000 }, async t => {
+test('Configure Developer: stages in "Como ele trabalha", without Repos, and each switch saves at once, without repos or brakes', { skip: !CHROME, timeout: 60000 }, async t => {
   const { p, posts } = await subir(t, { caminho: '/agente?id=desenvolvedor' });
   assert.equal(await p.locator('#abre-esteira small').textContent(), '7 ligadas');
   await p.locator('#abre-esteira').click();
@@ -192,7 +192,7 @@ test('Configurar o Desenvolvedor: as etapas ficam em "Como ele trabalha", sem Re
   assert.equal(await p.locator('#abre-esteira small').textContent(), '6 ligadas');
 });
 
-test('Configurar: a Prospecção mostra as quatro linhas e o Avançado fechado, só com o módulo, e o Desenvolvedor segue com "Como ele trabalha"', { skip: !CHROME, timeout: 90000 }, async t => {
+test('Configure: Prospecting shows four lines and closed Advanced, only with module, and Developer keeps "Como ele trabalha"', { skip: !CHROME, timeout: 90000 }, async t => {
   const rotas = ctx => ctx.route('**/api/prospeccao/vendas/config', r => r.fulfill({ json: { nichos: [], listas: { franquias: [], regiao: [], cidades: [], ignorar: [], persona: null }, textos: [], csrf: 'x' } }));
   const { p, posts } = await subir(t, { caminho: '/agente?id=vendas', prospeccao: true, rotas });
   await p.locator('#abre-prospeccao').click();
@@ -222,7 +222,7 @@ test('Configurar: a Prospecção mostra as quatro linhas e o Avançado fechado, 
   assert.equal(await desligado.p.locator('#prospeccao, #abre-prospeccao').count(), 0);
 });
 
-test('Configurar: Modelo só nos agentes comuns; no Desenvolvedor ele é escolhido em cada pedido', { skip: !CHROME, timeout: 60000 }, async t => {
+test('Configure: Model only on common agents; on Developer chosen per request', { skip: !CHROME, timeout: 60000 }, async t => {
   for (const [id, tem] of [['revy', 1], ['financas', 1], ['desenvolvedor', 0]]) {
     const { p } = await subir(t, { caminho: `/agente?id=${id}` });
     await p.locator('#abre-pessoas').waitFor();
@@ -231,7 +231,7 @@ test('Configurar: Modelo só nos agentes comuns; no Desenvolvedor ele é escolhi
   }
 });
 
-test('Configurar: a pessoa dona e a Revy mostram "Sempre ligado", sem chave que parece clicável', { skip: !CHROME, timeout: 60000 }, async t => {
+test('Configure: owner person and Revy show "Sempre ligado", without clickable-looking switch', { skip: !CHROME, timeout: 60000 }, async t => {
   for (const id of ['financas', 'revy']) {
     const { p } = await subir(t, { caminho: `/agente?id=${id}` });
     await p.locator('#abre-pessoas').click();
@@ -243,7 +243,7 @@ test('Configurar: a pessoa dona e a Revy mostram "Sempre ligado", sem chave que 
   }
 });
 
-test('Configurar: contas especiais com nome claro, Navegador com a marca do Chrome', { skip: !CHROME, timeout: 60000 }, async t => {
+test('Configure: special accounts with clear name, Browser with Chrome brand', { skip: !CHROME, timeout: 60000 }, async t => {
   const { p } = await subir(t, { caminho: '/agente?id=desenvolvedor', env: ENV_CONTAS });
   await p.locator('#apps [data-servico]').first().waitFor();
   assert.deepEqual(await p.locator('#apps [data-servico] > span:last-of-type').allTextContents(), ['Gmail', 'Navegador']);
@@ -285,7 +285,7 @@ function botFalso({ bot = null, conectado = bot !== null, conectar = null, falta
 }
 const tgDe = async (p) => { await p.locator('#abre-telegram').click(); return p.locator('#dlg-canal #telegram'); };
 
-test('Telegram de qualquer agente: o botão na cena abre o mesmo painel da Revy; Conectar mostra o BotFather, manda o token e fica conectado com o QR', { skip: !CHROME, timeout: 60000 }, async t => {
+test('any agent Telegram: scene button opens same Revy panel; Connect shows BotFather, sends token and stays connected with QR', { skip: !CHROME, timeout: 60000 }, async t => {
   // Old server sent `quem` in state; screen does not show this list even if it comes.
   const falso = botFalso({ extra: { quem: [{ pessoa: 'ana', nome: 'Ana', temTelegram: true }] } });
   const { p } = await subir(t, { caminho: '/agente?id=financas', rotas: falso.rotas });
@@ -329,7 +329,7 @@ test('Telegram de qualquer agente: o botão na cena abre o mesmo painel da Revy;
   assert.doesNotMatch(await tg.textContent(), /Quem fala por ali|sem Telegram/);
 });
 
-test('Telegram de qualquer agente: sem a conta do dono, conectar já abre o pareamento pelo bot do agente (link, QR, Começar) e termina conectado', { skip: !CHROME, timeout: 60000 }, async t => {
+test('any agent Telegram: without owner account, connecting already opens pairing by agent bot (link, QR, Start) and ends connected', { skip: !CHROME, timeout: 60000 }, async t => {
   const falso = botFalso({ faltaAoConectar: 'pessoa', esperas: [{ estado: 'esperando' }, { estado: 'pronto' }] });
   const { p } = await subir(t, { caminho: '/agente?id=financas', rotas: falso.rotas });
   const tg = await tgDe(p);
@@ -345,7 +345,7 @@ test('Telegram de qualquer agente: sem a conta do dono, conectar já abre o pare
   assert.ok(falso.pedidos.filter((x) => x.rota === 'esperar').every((x) => x.corpo.id === 'financas'));
 });
 
-test('Telegram de qualquer agente: falta ligar você, código que expira e "Agora não"', { skip: !CHROME, timeout: 60000 }, async t => {
+test('any agent Telegram: linking you missing, expiring code and "Agora não"', { skip: !CHROME, timeout: 60000 }, async t => {
   const falso = botFalso({ bot: BOT, falta: 'pessoa', esperas: [{ estado: 'expirou' }] });
   const { p } = await subir(t, { caminho: '/agente?id=financas', rotas: falso.rotas });
   const tg = await tgDe(p);
@@ -359,7 +359,7 @@ test('Telegram de qualquer agente: falta ligar você, código que expira e "Agor
   assert.equal(falso.pedidos.filter((x) => x.rota === 'parear').length, 2);
 });
 
-test('Telegram de qualquer agente: token recusado (400) aparece no alerta do painel e o token continua no campo', { skip: !CHROME, timeout: 60000 }, async t => {
+test('any agent Telegram: refused token (400) shows in panel alert and token stays in field', { skip: !CHROME, timeout: 60000 }, async t => {
   const falso = botFalso({ conectar: { status: 400, json: { erro: 'Esse token não funcionou. Copie de novo a mensagem do BotFather.' } } });
   const { p } = await subir(t, { caminho: '/agente?id=financas', rotas: falso.rotas });
   const tg = await tgDe(p);
@@ -374,7 +374,7 @@ test('Telegram de qualquer agente: token recusado (400) aparece no alerta do pai
   assert.equal(await tg.locator('.canal-selo', { hasText: /^Conectado$/ }).count(), 0);
 });
 
-test('Telegram de qualquer agente: Desconectar pede confirmação (diz o que para, com /deletebot) e só então faz o POST', { skip: !CHROME, timeout: 60000 }, async t => {
+test('any agent Telegram: Disconnect asks confirmation (says what stops, with /deletebot) and only then POSTs', { skip: !CHROME, timeout: 60000 }, async t => {
   const falso = botFalso({ bot: BOT });
   const { p } = await subir(t, { caminho: '/agente?id=financas', rotas: falso.rotas });
   const tg = await tgDe(p);
@@ -396,7 +396,7 @@ test('Telegram de qualquer agente: Desconectar pede confirmação (diz o que par
   assert.equal(await p.locator('.toast').textContent(), 'Desconectado');
 });
 
-test('Telegram de qualquer agente: bot que o Telegram recusa mostra o aviso e "Trocar token" abre o campo', { skip: !CHROME, timeout: 60000 }, async t => {
+test('any agent Telegram: bot Telegram refuses shows notice and "Trocar token" opens field', { skip: !CHROME, timeout: 60000 }, async t => {
   const falso = botFalso({ bot: BOT, conectado: false });
   const { p } = await subir(t, { caminho: '/agente?id=financas', rotas: falso.rotas });
   const tg = await tgDe(p);
@@ -410,7 +410,7 @@ test('Telegram de qualquer agente: bot que o Telegram recusa mostra o aviso e "T
   await tg.locator('.canal-selo', { hasText: 'Conectado' }).waitFor();
 });
 
-test('Telegram de qualquer agente: sem conseguir conferir o bot (conectado null), "Ligado, sem conferir", sem "Trocar token"', { skip: !CHROME, timeout: 60000 }, async t => {
+test('any agent Telegram: unable to check bot (conectado null), "Ligado, sem conferir", without "Trocar token"', { skip: !CHROME, timeout: 60000 }, async t => {
   const falso = botFalso({ bot: BOT, conectado: null });
   const { p } = await subir(t, { caminho: '/agente?id=financas', rotas: falso.rotas });
   const tg = await tgDe(p);
@@ -423,7 +423,7 @@ test('Telegram de qualquer agente: sem conseguir conferir o bot (conectado null)
   assert.equal(await tg.getByRole('button', { name: 'Desconectar' }).count(), 1);
 });
 
-test('Telegram: a leitura que falha oferece "Tentar de novo"; com o módulo desligado (409 do servidor de verdade) o botão some', { skip: !CHROME, timeout: 60000 }, async t => {
+test('Telegram: failing read offers "Tentar de novo"; with module off (real server 409) button vanishes', { skip: !CHROME, timeout: 60000 }, async t => {
   let vezes = 0;
   const { p } = await subir(t, { caminho: '/agente?id=financas', rotas: async (ctx) => {
     await ctx.route((u) => u.pathname === '/api/agentes/telegram', (r) => (++vezes === 1 ? r.fulfill({ status: 500, json: { erro: 'falhou' } }) : r.fulfill({ json: { configurado: true, bot: BOT, conectado: true, falta: null, grupo: false, sugestao: null, csrf: 'x' } })));
@@ -440,7 +440,7 @@ test('Telegram: a leitura que falha oferece "Tentar de novo"; com o módulo desl
   assert.equal(await desligado.p.locator('#abre-whatsapp').isVisible(), true);
 });
 
-test('Telegram a 390 e a 1440: sem rolagem horizontal no passo do BotFather nem conectado', { skip: !CHROME, timeout: 90000 }, async t => {
+test('Telegram at 390 and 1440: no horizontal scroll on BotFather step or connected', { skip: !CHROME, timeout: 90000 }, async t => {
   for (const largura of [390, 1440]) {
     const { p } = await subir(t, { caminho: '/agente?id=financas', largura, altura: 900, rotas: botFalso().rotas });
     const tg = await tgDe(p);
@@ -463,7 +463,7 @@ const segurar = () => { let soltar; const segura = new Promise((r) => { soltar =
 const andamento = (ctx, etapa) => ctx.route((u) => u.pathname === '/api/agentes/andamento', (r) => r.fulfill({ json: { etapa: etapa.atual } }));
 const vaza = (p) => p.evaluate(() => document.documentElement.scrollWidth > innerWidth);
 
-test('Espera: cada tela mostra o esqueleto, ocupada, até os dados chegarem; depois o conteúdo; erro tira o esqueleto; nada vaza a 390', { skip: !CHROME, timeout: 120000 }, async t => {
+test('Wait: each screen shows skeleton, busy, until data arrives; then content; error removes skeleton; nothing leaks at 390', { skip: !CHROME, timeout: 120000 }, async t => {
   const { p, url } = await subir(t, { caminho: '/perfil', largura: 390, altura: 844 });
   const TELAS = [
     ['/', '/api/agentes', '.eq-item'],
@@ -500,7 +500,7 @@ test('Espera: cada tela mostra o esqueleto, ocupada, até os dados chegarem; dep
 });
 
 // Skeleton has same drawing as screen: page does not jump when data arrives.
-for (const largura of [1280, 390]) test(`Espera: o esqueleto do Configurar a ${largura} começa onde o personagem vai ficar`, { skip: !CHROME, timeout: 60000 }, async t => {
+for (const largura of [1280, 390]) test(`Wait: Configure skeleton at${largura} starts where character will sit`, { skip: !CHROME, timeout: 60000 }, async t => {
   const { segura, soltar } = segurar();
   const { p } = await subir(t, { caminho: '/perfil', largura, altura: largura === 390 ? 844 : 900, rotas: (ctx) => ctx.route((u) => u.pathname === '/api/agentes', async (r) => { await segura; await r.fallback(); }) });
   await p.goto(p.url().replace('/perfil', '/agente?id=financas'), { waitUntil: 'commit' });
@@ -513,7 +513,7 @@ for (const largura of [1280, 390]) test(`Espera: o esqueleto do Configurar a ${l
   assert.ok(antes.every((v, i) => Math.abs(v - depois[i]) <= 16), `esqueleto em ${antes}, personagem em ${depois}`);
 });
 
-test('Espera: Salvar no Configurar mostra o anel com a etapa e segura o Salvar até a resposta; o que se escreve no meio fica por salvar', { skip: !CHROME, timeout: 60000 }, async t => {
+test('Wait: Save on Configure shows ring with step and holds Save until answer; typed meanwhile stays unsaved', { skip: !CHROME, timeout: 60000 }, async t => {
   const etapa = { atual: null }, { segura, soltar } = segurar();
   const { p } = await subir(t, { caminho: '/agente?id=financas', rotas: async (ctx) => {
     await andamento(ctx, etapa);
@@ -536,7 +536,7 @@ test('Espera: Salvar no Configurar mostra o anel com a etapa e segura o Salvar a
   assert.equal(await p.locator('#salvar').isDisabled(), false, 'o que entrou no meio ainda espera o Salvar');
 });
 
-test('Espera: Apagar mostra o anel e a etapa no diálogo até voltar à Equipe; com movimento reduzido o anel fica parado e visível', { skip: !CHROME, timeout: 60000 }, async t => {
+test('Wait: Delete shows ring and step in dialog until back to Team; with reduced motion ring stays still and visible', { skip: !CHROME, timeout: 60000 }, async t => {
   const etapa = { atual: null }, { segura, soltar } = segurar();
   const { p } = await subir(t, { caminho: '/agente?id=financas', rotas: async (ctx) => {
     await andamento(ctx, etapa);
@@ -563,7 +563,7 @@ test('Espera: Apagar mostra o anel e a etapa no diálogo até voltar à Equipe; 
 });
 
 
-test('Configurar: a chave Aprende com você começa desligada e grava na hora só ela; o Desenvolvedor também tem a chave', { skip: !CHROME, timeout: 60000 }, async t => {
+test('Configure: Learns with you switch starts off and saves only it at once; Developer has switch too', { skip: !CHROME, timeout: 60000 }, async t => {
   const { p, posts } = await subir(t, { caminho: '/agente?id=financas', escuro: true });
   const chave = p.getByRole('switch', { name: 'Aprende com você' });
   await chave.waitFor();
@@ -578,7 +578,7 @@ test('Configurar: a chave Aprende com você começa desligada e grava na hora s�
   assert.equal(await dev.p.getByRole('switch', { name: 'Aprende com você' }).getAttribute('aria-checked'), 'false');
 });
 
-test('Configurar: Papel e Grupo vêm preenchidos e salvam; a Revy não tem o campo Grupo', { skip: !CHROME, timeout: 60000 }, async t => {
+test('Configure: Role and Group come filled and save; Revy has no Group field', { skip: !CHROME, timeout: 60000 }, async t => {
   const { p, posts } = await subir(t, { caminho: '/agente?id=financas' });
   assert.equal(await p.getByLabel('Papel').inputValue(), 'Contadora');
   assert.equal(await p.getByLabel('Grupo').inputValue(), 'Trabalho');
@@ -621,7 +621,7 @@ const atrasar = (falhas = {}) => async (ctx) => {
   });
 };
 
-test('Novo: o desenho grande nunca discorda da cor e do anel, com imagem lenta e cliques seguidos', { skip: !CHROME, timeout: 120000 }, async t => {
+test('New: big drawing never disagrees with color and ring, with slow image and repeated clicks', { skip: !CHROME, timeout: 120000 }, async t => {
   const { p } = await subir(t, { caminho: '/agentes/novo', rotas: atrasar() });
   await p.locator('#form').waitFor(); await chegou(p, 'ideias');
   await vigiar(p, '#elenco');
@@ -635,7 +635,7 @@ test('Novo: o desenho grande nunca discorda da cor e do anel, com imagem lenta e
   assert.deepEqual(await p.evaluate(() => [...new Set(window.__fora)]), []);
 });
 
-test('Configurar: desenho grande que falha é pedido de novo e, se não vier, aparece o rosto do mesmo personagem', { skip: !CHROME, timeout: 60000 }, async t => {
+test('Configure: failing big drawing re-requested and, if not arriving, same character face shows', { skip: !CHROME, timeout: 60000 }, async t => {
   const { p } = await subir(t, { caminho: '/agente?id=financas', rotas: atrasar({ chef: 1, viagem: 9 }) });
   await p.waitForSelector('[data-af=nome]'); await chegou(p, 'financas');
   await vigiar(p, '#dlg-personagem');
@@ -644,7 +644,7 @@ test('Configurar: desenho grande que falha é pedido de novo e, se não vier, ap
   assert.deepEqual(await p.evaluate(() => [...new Set(window.__fora)]), []);
 });
 
-test('Configurar: trocar o personagem com imagem lenta não deixa o desenho antigo na cor nova', { skip: !CHROME, timeout: 60000 }, async t => {
+test('Configure: swapping character with slow image does not leave old drawing in new color', { skip: !CHROME, timeout: 60000 }, async t => {
   const { p } = await subir(t, { caminho: '/agente?id=financas', rotas: atrasar() });
   await p.waitForSelector('[data-af=nome]'); await chegou(p, 'financas');
   await p.locator('#trocar-p').click(); await p.locator('#dlg-personagem [data-v=chef]').click();
@@ -652,7 +652,7 @@ test('Configurar: trocar o personagem com imagem lenta não deixa o desenho anti
   await chegou(p, 'chef');
 });
 
-test('Novo: escolher personagem, escrever e criar manda o texto inteiro, a primeira frase no cartão e vai à conversa', { skip: !CHROME, timeout: 60000 }, async t => {
+test('New: choose character, write and create sends whole text, first sentence on card and goes to conversation', { skip: !CHROME, timeout: 60000 }, async t => {
   const { p, posts } = await subir(t, { caminho: '/agentes/novo', env: ENV_IA });
   await p.locator('#form').waitFor();
   assert.equal(await p.locator('h1').textContent(), 'Novo agente');
@@ -674,7 +674,7 @@ test('Novo: escolher personagem, escrever e criar manda o texto inteiro, a prime
   assert.deepEqual(corpo, { dados: { nome: 'Compras', personagem: 'divulgacao', faz: 'Cuida das compras da casa.', instrucoes: 'Cuida das compras da casa. Pergunta antes de gastar.\nNunca compra sozinho.', contas: [], aprende: true } }, 'sem mexer na IA, nada de escolha');
 });
 
-test('Novo: dá para ir a Contas e raciocínio sem escrever nada; sem nome, o Criar volta ao campo e avisa', { skip: !CHROME, timeout: 60000 }, async t => {
+test('New: can go to Accounts and reasoning writing nothing; without name, Create returns to field and warns', { skip: !CHROME, timeout: 60000 }, async t => {
   const { p, posts } = await subir(t, { caminho: '/agentes/novo' });
   await passo2(p);
   assert.equal(await p.locator('#contas-abrir').isVisible(), true);
@@ -687,7 +687,7 @@ test('Novo: dá para ir a Contas e raciocínio sem escrever nada; sem nome, o Cr
   assert.equal(await p.getByLabel('Nome').getAttribute('aria-invalid'), null);
 });
 
-test('Novo: os dois passos têm títulos, campos e botão na mesma altura, com ou sem contas, em qualquer IA e largura', { skip: !CHROME, timeout: 120000 }, async t => {
+test('New: two steps have titles, fields and button at same height, with or without accounts, any AI and width', { skip: !CHROME, timeout: 120000 }, async t => {
   for (const largura of [1920, 1440, 1000, 390]) {
     const { p } = await subir(t, { caminho: '/agentes/novo', largura, env: ENV_IA });
     await p.locator('#form').waitFor();
@@ -705,7 +705,7 @@ test('Novo: os dois passos têm títulos, campos e botão na mesma altura, com o
   }
 });
 
-test('Novo: contas entram e saem pela janela e pela etiqueta, com busca; a conta de outra pessoa não aparece', { skip: !CHROME, timeout: 60000 }, async t => {
+test('New: accounts enter and leave by window and tag, with search; another person\'s account does not show', { skip: !CHROME, timeout: 60000 }, async t => {
   const { p, posts } = await subir(t, { caminho: '/agentes/novo', env: ENV_CONTAS });
   await p.getByLabel('Nome').fill('Compras'); await passo2(p);
   assert.equal((await p.locator('#contas-abrir').textContent()).trim(), 'Adicionar contas');
@@ -728,7 +728,7 @@ test('Novo: contas entram e saem pela janela e pela etiqueta, com busca; a conta
   assert.deepEqual(posts[0].corpo.dados.contas, ['gmail_a']);
 });
 
-test('Novo: ir a Conexões e voltar traz o que foi escrito, uma vez só', { skip: !CHROME, timeout: 60000 }, async t => {
+test('New: going to Connections and back brings what was written, once', { skip: !CHROME, timeout: 60000 }, async t => {
   const { p, url } = await subir(t, { caminho: '/agentes/novo' });
   await p.getByLabel('Nome').fill('Compras'); await p.getByLabel('O que ele deve fazer?').fill('Compra pão.');
   await p.locator('#elenco [data-v=agenda]').click(); await passo2(p);
@@ -744,7 +744,7 @@ test('Novo: ir a Conexões e voltar traz o que foi escrito, uma vez só', { skip
   assert.equal(await p.getByLabel('Nome').inputValue(), '');
 });
 
-test('Novo: IA com os esforços de cada uma; a que não tem chave fica apagada e diz o que falta; a escolha vai no Criar', { skip: !CHROME, timeout: 60000 }, async t => {
+test('New: AI with each one\'s efforts; keyless one dimmed saying what is missing; choice goes in Create', { skip: !CHROME, timeout: 60000 }, async t => {
   const { p, posts } = await subir(t, { caminho: '/agentes/novo', env: ENV_IA });
   await p.getByLabel('Nome').fill('Compras'); await passo2(p);
   assert.deepEqual(await p.locator('#ias [role=radio]').allTextContents(), ['DeepSeek', 'Ember', 'Claude']);
@@ -761,7 +761,7 @@ test('Novo: IA com os esforços de cada uma; a que não tem chave fica apagada e
   assert.deepEqual(posts[0].corpo.escolha, { modelo: 'opencode-go/deepseek-v4.1-flash', esforco: 'low' });
 });
 
-test('Novo: modelos prontos: Desenvolvedor e Prospecção só com o módulo; escolher preenche, e o Criar manda o tipo ou o modelo', { skip: !CHROME, timeout: 90000 }, async t => {
+test('New: ready templates: Developer and Prospecting only with module; choosing fills, and Create sends type or model', { skip: !CHROME, timeout: 90000 }, async t => {
   const todos = await subir(t, { caminho: '/agentes/novo', prospeccao: true });
   await todos.p.locator('#moldes-abrir').click();
   assert.deepEqual((await todos.p.locator('.an-molde').allTextContents()).slice(0, 4), ['Desenvolvedor', 'Prospecção', 'Nutricionista', 'Secretária']);
@@ -797,7 +797,7 @@ test('Novo: modelos prontos: Desenvolvedor e Prospecção só com o módulo; esc
   assert.equal(posts[0].corpo.modelo, 'secretaria'); assert.match(posts[0].corpo.dados.faz, /resumo da manhã/); assert.match(posts[0].corpo.dados.instrucoes, /Resumo da manhã/);
 });
 
-test('Novo: modelo por cima do que a pessoa escreveu tem Desfazer; trocar de modelo sem mexer não', { skip: !CHROME, timeout: 60000 }, async t => {
+test('New: template over what person wrote has Undo; swapping untouched template none', { skip: !CHROME, timeout: 60000 }, async t => {
   const { p } = await subir(t, { caminho: '/agentes/novo' });
   await p.getByLabel('Nome').fill('Meu agente');
   await p.locator('#moldes-abrir').click(); await p.locator('.an-molde', { hasText: 'Lembretes' }).click();
@@ -811,7 +811,7 @@ test('Novo: modelo por cima do que a pessoa escreveu tem Desfazer; trocar de mod
   assert.equal(await p.getByRole('button', { name: 'Desfazer' }).count(), 0);
 });
 
-test('Novo: Melhorar com IA troca o texto no campo, tem Desfazer, e a frase curta da IA vai no Criar', { skip: !CHROME, timeout: 60000 }, async t => {
+test('New: Improve with AI swaps field text, has Undo, and AI short sentence goes in Create', { skip: !CHROME, timeout: 60000 }, async t => {
   const ia = iaFalsa();
   const { p, posts } = await subir(t, { caminho: '/agentes/novo', rotas: ia.rotas });
   const texto = p.getByLabel('O que ele deve fazer?');
@@ -836,7 +836,7 @@ test('Novo: Melhorar com IA troca o texto no campo, tem Desfazer, e a frase curt
   assert.equal(dados.faz, SUGESTAO.faz); assert.equal(dados.instrucoes, SUGESTAO.instrucoes);
 });
 
-test('Novo: Melhorar com IA espera com o campo travado, cancela no mesmo botão e mostra o erro sem perder o texto', { skip: !CHROME, timeout: 60000 }, async t => {
+test('New: Improve with AI waits with field locked, cancels on same button and shows error without losing text', { skip: !CHROME, timeout: 60000 }, async t => {
   let soltar; const segura = new Promise((ok) => { soltar = ok; });
   const ia = iaFalsa({ segura }, { status: 502, json: { erro: 'O modelo não respondeu.' } });
   const { p } = await subir(t, { caminho: '/agentes/novo', rotas: ia.rotas, largura: 390 });
@@ -855,7 +855,7 @@ test('Novo: Melhorar com IA espera com o campo travado, cancela no mesmo botão 
   assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
 });
 
-test('Espera: Criar mostra o anel e a etapa do servidor com o formulário travado; a recusa tira o anel, mostra o erro e destrava', { skip: !CHROME, timeout: 60000 }, async t => {
+test('Wait: Create shows ring and server step with form locked; refusal removes ring, shows error and unlocks', { skip: !CHROME, timeout: 60000 }, async t => {
   const etapa = { atual: null }, { segura, soltar } = segurar();
   const { p } = await subir(t, { caminho: '/agentes/novo', largura: 390, altura: 844, rotas: async (ctx) => {
     await andamento(ctx, etapa);
@@ -916,7 +916,7 @@ const botaoIa = (p) => p.getByRole('button', { name: 'Melhorar com IA' });
 const janelaIa = (p) => p.locator('#dlg-melhorar');
 const pronta = (p) => janelaIa(p).getByRole('heading', { name: 'É isso que você quer?' }).waitFor();
 
-test('Melhorar: usar a sugestão troca os dois textos e habilita o Salvar; Desfazer devolve o que havia, sem apagar o que veio depois', { skip: !CHROME, timeout: 60000 }, async t => {
+test('Improve: using suggestion swaps two texts and enables Save; Undo returns what was, without erasing later', { skip: !CHROME, timeout: 60000 }, async t => {
   const ia = iaFalsa();
   const { p, posts } = await subir(t, { caminho: '/agente?id=financas', rotas: ia.rotas });
   await preencher(p);
@@ -941,7 +941,7 @@ test('Melhorar: usar a sugestão troca os dois textos e habilita o Salvar; Desfa
   assert.deepEqual(partes(posts), [{ nome: 'Nutricionista', faz: 'Outra coisa', instrucoes: SUGESTAO.instrucoes }]);
 });
 
-test('Melhorar: descartar fecha, não mexe no texto e o foco volta ao botão; texto do modelo nunca vira HTML', { skip: !CHROME, timeout: 60000 }, async t => {
+test('Improve: discard closes, leaves text and focus returns to button; model text never becomes HTML', { skip: !CHROME, timeout: 60000 }, async t => {
   const ia = iaFalsa({ json: { faz: '<img src=x onerror=alert(1)>', instrucoes: '<b>oi</b>' } });
   const { p } = await subir(t, { caminho: '/agente?id=financas', rotas: ia.rotas });
   await preencher(p);
@@ -953,7 +953,7 @@ test('Melhorar: descartar fecha, não mexe no texto e o foco volta ao botão; te
   assert.equal(await p.evaluate(() => document.activeElement?.id), 'melhorar');
 });
 
-test('Melhorar: Gerar outra manda a sugestão anterior e o ajuste, pelo botão e pelo Enter', { skip: !CHROME, timeout: 60000 }, async t => {
+test('Improve: Generate another sends previous suggestion and adjustment, by button and Enter', { skip: !CHROME, timeout: 60000 }, async t => {
   const ia = iaFalsa({ json: SUGESTAO }, { json: SEGUNDA }, { json: SUGESTAO });
   const { p } = await subir(t, { caminho: '/agente?id=financas', rotas: ia.rotas });
   await preencher(p);
@@ -969,7 +969,7 @@ test('Melhorar: Gerar outra manda a sugestão anterior e o ajuste, pelo botão e
   assert.deepEqual(await valores(p), [TEXTO, '']);
 });
 
-test('Melhorar: sem nada escrito, diz o que escrever e leva o foco a "O que faz", sem chamar a IA', { skip: !CHROME, timeout: 60000 }, async t => {
+test('Improve: with nothing written, says what to write and focuses "O que faz", without calling AI', { skip: !CHROME, timeout: 60000 }, async t => {
   const ia = iaFalsa();
   const { p } = await subir(t, { caminho: '/agente?id=financas', rotas: ia.rotas });
   for (const c of ['faz', 'instrucoes']) await p.locator(`[data-af=${c}]`).fill('');
@@ -980,7 +980,7 @@ test('Melhorar: sem nada escrito, diz o que escrever e leva o foco a "O que faz"
   assert.equal(ia.pedidos.length, 0);
 });
 
-test('Melhorar: o erro mostra a frase do servidor, mantém o texto e a sugestão que já havia, e deixa tentar de novo', { skip: !CHROME, timeout: 60000 }, async t => {
+test('Improve: error shows server sentence, keeps text and existing suggestion, and lets retry', { skip: !CHROME, timeout: 60000 }, async t => {
   const ia = iaFalsa({ status: 502, json: { erro: 'O modelo não respondeu. Tente de novo.' } }, { json: SUGESTAO }, { status: 503, json: { erro: 'A IA está ocupada.' } });
   const { p } = await subir(t, { caminho: '/agente?id=financas', rotas: ia.rotas });
   await preencher(p);
@@ -994,7 +994,7 @@ test('Melhorar: o erro mostra a frase do servidor, mantém o texto e a sugestão
   assert.equal(await p.getByRole('button', { name: 'Usar este texto' }).isVisible(), true);
 });
 
-test('Melhorar: cancelar e Esc no meio descartam a resposta atrasada', { skip: !CHROME, timeout: 60000 }, async t => {
+test('Improve: cancel and Esc midway discard late answer', { skip: !CHROME, timeout: 60000 }, async t => {
   const a = segurar(), c = segurar();
   const ia = iaFalsa({ segura: a.segura }, { segura: c.segura });
   const { p } = await subir(t, { caminho: '/agente?id=financas', rotas: ia.rotas });
@@ -1008,7 +1008,7 @@ test('Melhorar: cancelar e Esc no meio descartam a resposta atrasada', { skip: !
   c.soltar(); await nada();
 });
 
-test('Melhorar a 390: espera e sugestão sem rolagem lateral, com alvos de 44px e o texto longo rolando na caixa', { skip: !CHROME, timeout: 60000 }, async t => {
+test('Improve at 390: wait and suggestion without side scroll, 44px targets and long text scrolling in box', { skip: !CHROME, timeout: 60000 }, async t => {
   const { segura, soltar } = segurar();
   const ia = iaFalsa({ segura, json: { faz: 'a'.repeat(160), instrucoes: `${'palavralonga'.repeat(30)}\n${'- item da lista\n'.repeat(60)}` } });
   const { p } = await subir(t, { caminho: '/agente?id=financas', largura: 390, altura: 844, rotas: ia.rotas });
@@ -1024,7 +1024,7 @@ test('Melhorar a 390: espera e sugestão sem rolagem lateral, com alvos de 44px 
 });
 
 // "Acts on its own" with real server: asker password turns on, wrong one not, and attempt limit shows in question.
-test('Configurar: Age sozinho nasce desligado, só liga com a senha e desliga na hora; a tela de criar não oferece', { skip: !CHROME, timeout: 60000 }, async t => {
+test('Configure: Acts alone born off, turns on only with password and off at once; create screen does not offer', { skip: !CHROME, timeout: 60000 }, async t => {
   const pedidos = [], rotas = async (ctx) => { await ctx.route('**/api/agentes/autonomia', (r) => { pedidos.push(r.request().postDataJSON()); r.continue(); }); };
   const { p, posts } = await subir(t, { caminho: '/agente?id=financas', largura: 1440, altura: 1000, rotas });
   const chave = p.locator('[data-sozinho]'), dlg = p.locator('#dlg-certeza'), senha = p.locator('#cf-senha'), na = (v) => p.waitForFunction((x) => document.querySelector('[data-sozinho]')?.getAttribute('aria-checked') === x, v);

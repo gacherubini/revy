@@ -8,7 +8,7 @@ import { criarLimitesProvedores, lerUsoOpencode, janelasDoClaude, URL_USO_OPENCO
 const agora = Date.UTC(2026, 11, 17, 12, 0);
 const h = 3_600_000;
 
-test('lerUsoOpencode lê o formato do console (percent usado e resetsAt)', () => {
+test('lerUsoOpencode reads console format (percent used and resetsAt)', () => {
   const corpo = { usage: {
     rolling: { status: 'ok', percent: 3, resetsAt: new Date(agora + 4 * h).toISOString() },
     weekly: { status: 'ok', percent: 17, resetsAt: new Date(agora + 120 * h).toISOString() },
@@ -21,7 +21,7 @@ test('lerUsoOpencode lê o formato do console (percent usado e resetsAt)', () =>
   ]);
 });
 
-test('lerUsoOpencode aceita os nomes prováveis e resetInSec', () => {
+test('lerUsoOpencode accepts likely names and resetInSec', () => {
   const corpo = { rolling5h: { usagePercent: 19.5, resetInSec: 7200 }, weekly: { usedPercent: '29.7', resetInSec: 3600 } };
   assert.deepEqual(lerUsoOpencode(corpo, agora), [
     { id: 'sessao', uso: 0.195, renovaEm: agora + 2 * h },
@@ -29,12 +29,12 @@ test('lerUsoOpencode aceita os nomes prováveis e resetInSec', () => {
   ]);
 });
 
-test('lerUsoOpencode descarta janela torta e devolve null sem nenhuma válida', () => {
+test('lerUsoOpencode discards crooked window and returns null with none valid', () => {
   assert.deepEqual(lerUsoOpencode({ usage: { rolling: { percent: 150 }, weekly: { percent: 10 }, monthly: 'x' } }, agora), [{ id: 'semana', uso: 0.1, renovaEm: null }]);
   for (const ruim of [null, 'oi', [], {}, { usage: {} }, { type: 'error', error: { message: 'x' } }]) assert.equal(lerUsoOpencode(ruim, agora), null);
 });
 
-test('janelasDoClaude: janela que já renovou sai vencida, sem medida', () => {
+test('janelasDoClaude: already renewed window comes expired, unmeasured', () => {
   const reg = { janelas: { cincoHoras: { uso: 0.4, renovaEm: agora - h }, seteDias: { uso: 0.6, renovaEm: agora + 50 * h } } };
   assert.deepEqual(janelasDoClaude(reg, agora), [{ id: 'sessao', uso: null, renovaEm: agora - h, vencida: true }, { id: 'semana', uso: 0.6, renovaEm: agora + 50 * h }]);
   assert.equal(janelasDoClaude({ janelas: { cincoHoras: { uso: 2, renovaEm: agora } } }, agora), null);
@@ -44,7 +44,7 @@ test('janelasDoClaude: janela que já renovou sai vencida, sem medida', () => {
 function resposta(corpo, status = 200) { return { ok: status < 300, status, json: async () => corpo }; }
 const corpoOk = { usage: { rolling: { status: 'ok', percent: 10, resetsAt: new Date(agora + h).toISOString() } } };
 
-test('ler: OpenCode com chave só no cabeçalho; pedir o uso devolve o guardado, e só atualizar relê (depois de 30 s)', async () => {
+test('ler: OpenCode with key only in header; asking use returns stored, only update rereads (after 30 s)', async () => {
   let t = agora; const pedidos = [];
   const buscar = async (url, op) => { pedidos.push({ url, op }); return resposta(corpoOk); };
   const lim = criarLimitesProvedores({ raiz: 'x', env: { OPENCODE_API_KEY: ' sk-teste ' }, buscar, agora: () => t, lerLimites: () => ({}), lerContas: () => ({ padrao: 'pessoal', contas: [{ nome: 'pessoal' }] }) });
@@ -62,7 +62,7 @@ test('ler: OpenCode com chave só no cabeçalho; pedir o uso devolve o guardado,
   assert.equal(lim.opencode().lidoEm, agora + 35_000, 'a idade é a da última leitura de verdade');
 });
 
-test('OpenCode: leitura que falha mantém o número e a hora de antes; a janela que já renovou sai vencida, sem número velho', async () => {
+test('OpenCode: failing read keeps previous number and time; renewed window comes expired, no old number', async () => {
   let t = agora, fora = false;
   const lim = criarLimitesProvedores({ raiz: 'x', env: { OPENCODE_API_KEY: 'k' }, agora: () => t, lerLimites: () => ({}), lerContas: () => ({ contas: [] }),
     buscar: async () => (fora ? resposta({}, 503) : resposta(corpoOk)) });
@@ -76,14 +76,14 @@ test('OpenCode: leitura que falha mantém o número e a hora de antes; a janela 
   assert.equal(criarLimitesProvedores({ raiz: 'x', env: {}, agora: () => t }).opencode(), null, 'sem a chave, não há OpenCode para ler');
 });
 
-test('ler: sem chave, o OpenCode fica de fora e nada é lido', async () => {
+test('ler: without key, OpenCode stays out and nothing read', async () => {
   let chamou = false;
   const lim = criarLimitesProvedores({ raiz: 'x', agora: () => agora, lerLimites: () => ({}), lerContas: () => ({ contas: [] }), env: {}, buscar: async () => { chamou = true; } });
   assert.deepEqual((await lim.ler()).provedores, []);
   assert.equal(chamou, false);
 });
 
-test('OpenCode: a primeira leitura depois de reiniciar falha e o item fica, sem leitura; a consulta da tela não relê, o atualizar sim', async () => {
+test('OpenCode: first read after restart fails and item stays, unread; screen query does not reread, update does', async () => {
   for (const falha of [async () => resposta({ type: 'error' }, 401), async () => resposta({ oi: 1 }), async () => { throw new Error('timeout'); }]) {
     let t = agora, fora = true, pedidos = 0;
     const lim = criarLimitesProvedores({ raiz: 'x', agora: () => t, lerLimites: () => ({}), lerContas: () => ({ contas: [] }), env: { OPENCODE_API_KEY: 'k' }, buscar: async () => { pedidos++; return fora ? falha() : resposta(corpoOk); } });
@@ -96,7 +96,7 @@ test('OpenCode: a primeira leitura depois de reiniciar falha e o item fica, sem 
   }
 });
 
-test('ler: Claude com a conta padrão primeiro, só contas registradas (sem leitura entra vazia), e some com o Claude Code desligado', async () => {
+test('ler: Claude default account first, registered accounts only (unread enters empty), and vanishes with Claude Code off', async () => {
   const lerLimites = () => ({
     pessoal: { janelas: { cincoHoras: { uso: 0.1, renovaEm: agora + h } }, lidoEm: agora - 60_000 },
     trabalho: { janelas: { cincoHoras: { uso: 0.5, renovaEm: agora + h }, seteDias: { uso: 0.2, renovaEm: agora + 90 * h } }, lidoEm: agora },
@@ -114,7 +114,7 @@ test('ler: Claude com a conta padrão primeiro, só contas registradas (sem leit
   assert.deepEqual((await lim.ler({ claudeLigado: false })).provedores, []);
 });
 
-test('ler: conta sem leitura ainda aparece vazia (o cartão lê ao abrir); sem conta nenhuma, o Claude some', async () => {
+test('ler: unread account still shows empty (card reads on open); without any account, Claude vanishes', async () => {
   const lim = criarLimitesProvedores({ raiz: 'x', env: {}, agora: () => agora, lerLimites: () => ({}), lerContas: () => ({ padrao: 'pessoal', contas: [{ nome: 'pessoal' }] }) });
   const [p] = (await lim.ler()).provedores;
   assert.equal(p.id, 'claude');
@@ -123,7 +123,7 @@ test('ler: conta sem leitura ainda aparece vazia (o cartão lê ao abrir); sem c
   assert.deepEqual((await sem.ler()).provedores, []);
 });
 
-test('conta do menu: a escolhida, ou a padrão quando não há escolha ou a escolhida foi removida', async () => {
+test('menu account: chosen, or default when no choice or chosen removed', async () => {
   const lerLimites = () => ({ pessoal: { janelas: { cincoHoras: { uso: 0.1, renovaEm: agora + h } }, lidoEm: agora }, pessoal1: { janelas: { cincoHoras: { uso: 0.7, renovaEm: agora + h } }, lidoEm: agora } });
   const lerContas = () => ({ padrao: 'pessoal', contas: [{ nome: 'pessoal' }, { nome: 'pessoal1' }] });
   const com = (menu) => criarLimitesProvedores({ raiz: 'x', env: {}, agora: () => agora, lerLimites, lerContas, lerMenu: () => menu }).ler().then((r) => r.provedores[0]);
@@ -133,7 +133,7 @@ test('conta do menu: a escolhida, ou a padrão quando não há escolha ou a esco
   assert.equal((await com('apagada')).menu, 'pessoal');
 });
 
-test('gravarContaDoMenu e lerContaDoMenu usam estado/claude-code/limites-menu.json', () => {
+test('gravarContaDoMenu and lerContaDoMenu use estado/claude-code/limites-menu.json', () => {
   const raiz = mkdtempSync(join(tmpdir(), 'limites-menu-'));
   try {
     assert.equal(lerContaDoMenu(raiz), null);

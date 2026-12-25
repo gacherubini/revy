@@ -8,7 +8,7 @@ import { PAGINAS } from './server.mjs';
 const versao = { fecho: (entradas, idioma) => (entradas.some((e) => e.endsWith('.css')) ? ['/tokens.css'] : [...(idioma ? [`/idiomas/${idioma}.mjs`] : []), ...entradas.map((e) => `/de${e}`)]) };
 const HTML = '<head>\n<meta charset="utf-8">\n<title>X</title>\n<link rel="stylesheet" href="/casca.css">\n</head><script type="module" src="/trilho.js"></script><script src="/cedo.js"></script><script type="module" src="/tela.js"></script>';
 
-test('os links entram antes do título: leituras, CSS e módulos, com os da tela antes dos da barra; nada inline', () => {
+test('links enter before title: reads, CSS and modules, screen\'s before bar\'s; nothing inline', () => {
   const html = adiantar(HTML, { caminho: '/rotinas', consulta: '', idioma: 'en', versao, navegador: 'Mozilla/5.0 Chrome/159.0.0.0 Safari/537.36' });
   const links = [...html.slice(0, html.indexOf('<title>')).matchAll(/<link rel="(\w+)"[^>]*href="([^"]+)"/g)].map((m) => `${m[1]} ${m[2]}`);
   assert.deepEqual(links, ['preload /api/rotinas', 'preload /api/perfil', 'preload /api/agentes', 'preload /api/aprovacoes/pendentes', 'preload /tokens.css',
@@ -16,7 +16,7 @@ test('os links entram antes do título: leituras, CSS e módulos, com os da tela
   assert.equal(html.replace(/<link rel="(?:preload|modulepreload)"[^>]*>\n/g, ''), HTML, 'só links a mais');
 });
 
-test('com o script da tela antes dos da barra, o que só a barra usa vem com prioridade baixa; com ele no fim, tudo igual', () => {
+test('with screen script before bar\'s, bar-only comes low priority; with it at end, all same', () => {
   const grafo = { '/tela.js': ['/comum.mjs'], '/trilho.js': ['/comum.mjs', '/so-da-barra.mjs'] };
   const v = { fecho: (entradas) => [...new Set(entradas.flatMap((e) => grafo[e] ?? []))] };
   const tela = '<script type="module" src="/tela.js"></script>', barra = '<script type="module" src="/trilho.js"></script>';
@@ -25,7 +25,7 @@ test('com o script da tela antes dos da barra, o que só a barra usa vem com pri
   assert.deepEqual(baixos(barra + tela), [], 'a tela espera a barra: nada fica para trás');
 });
 
-test('Safari, Chrome do iPhone e Firefox recebem os módulos, sem as leituras que pediriam de novo', () => {
+test('Safari, iPhone Chrome and Firefox get modules, without reads they would re-ask', () => {
   const html = adiantar(HTML, { caminho: '/', consulta: '', idioma: 'pt', versao, navegador: 'Mozilla/5.0 (Macintosh) AppleWebKit/605.1.15 Version/26.6 Safari/605.1.15' });
   assert.ok(html.includes('rel="modulepreload"') && !html.includes('as="fetch"'));
   assert.equal(entregaLeituraCedo('Mozilla/5.0 (iPhone) AppleWebKit/605.1.15 CriOS/159.0 Mobile/15E148 Safari/604.1'), false);
@@ -33,7 +33,7 @@ test('Safari, Chrome do iPhone e Firefox recebem os módulos, sem as leituras qu
   assert.equal(entregaLeituraCedo(undefined), false);
 });
 
-test('o endereço da página só entra na leitura quando tem a forma esperada', () => {
+test('page address enters read only when expected shape', () => {
   assert.ok(leiturasCedo('/quadro', '?agente=dev').includes('/api/esteira/cards?agente=dev'));
   assert.ok(leiturasCedo('/quadro', '').includes('/api/esteira/cards'));
   for (const ruim of ['"><script>alert(1)</script>', 'a b', '../x', 'A'.repeat(60)]) {
@@ -45,7 +45,7 @@ test('o endereço da página só entra na leitura quando tem a forma esperada', 
   assert.ok(!leiturasCedo('/quadro', '?agente=A%20B').includes('/api/esteira/cards'), 'a página pede com o agente do endereço, não o quadro inteiro');
 });
 
-test('conversa: a lista é a do agente do endereço; ?abrir= pede a conversa; ?de= deixa o /api/agente para a página', () => {
+test('conversation: list is address agent\'s; ?abrir= asks conversation; ?de= leaves /api/agente to page', () => {
   const de = (q) => leiturasCedo('/conversa', q), id = '00000000-0000-4000-8000-000000000001';
   assert.ok(de('').includes('/api/conversas') && de('').includes('/api/agente'));
   assert.ok(de('?agente=dev').includes('/api/conversas?agente=dev') && !de('?agente=dev').includes('/api/conversas'));
@@ -54,7 +54,7 @@ test('conversa: a lista é a do agente do endereço; ?abrir= pede a conversa; ?d
   assert.ok(!de('?de=mapa').includes('/api/agente'));
 });
 
-test('sem repetido, só /api, e só página que existe', () => {
+test('no repeats, /api only, existing page only', () => {
   for (const c of Object.keys(LEITURAS_CEDO)) {
     assert.ok(c in PAGINAS, c);
     const l = leiturasCedo(c, '?agente=dev&id=dev');

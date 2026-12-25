@@ -37,7 +37,7 @@ async function subir(t, { env = { OPENCODE_API_KEY: 'chave-de-teste' } } = {}) {
  return { post, colega, pedidos, modelo, intacto };
 }
 
-test('sucesso: devolve faz e instrucoes, sessão nova, esforço baixo e nada gravado', async (t) => {
+test('success: returns faz and instrucoes, new session, low effort and nothing written', async (t) => {
  const { post, pedidos, intacto } = await subir(t);
  const r = await post(PEDIDO);
  assert.equal(r.status, 200); assert.equal(r.headers.get('cache-control'), 'no-store');
@@ -56,7 +56,7 @@ test('sucesso: devolve faz e instrucoes, sessão nova, esforço baixo e nada gra
  await intacto();
 });
 
-test('sem CSRF 403, quem deixou de ser dono 401: o modelo não é chamado', async (t) => {
+test('without CSRF 403, who stopped being owner 401: model not called', async (t) => {
  const { post, colega, pedidos } = await subir(t);
  assert.equal((await post(PEDIDO, {})).status, 403);
  assert.equal((await post(PEDIDO, { 'x-painel-csrf': 'errado' })).status, 403);
@@ -64,7 +64,7 @@ test('sem CSRF 403, quem deixou de ser dono 401: o modelo não é chamado', asyn
  assert.equal(pedidos.length, 0);
 });
 
-test('validações: vazio, tipo, limite e segredo dão 400 sem chamar o modelo', async (t) => {
+test('validations: empty, type, limit and secret give 400 without calling model', async (t) => {
  const { post, pedidos } = await subir(t);
  const chave = 'senha: sk-ant-api03-' + 'a'.repeat(90);
  const ruins = [
@@ -85,7 +85,7 @@ test('validações: vazio, tipo, limite e segredo dão 400 sem chamar o modelo',
  assert.equal((await post({ nome: '', faz: '', instrucoes: 'rego os vasos' })).status, 200);
 });
 
-test('ajuste e sugestão anterior vão ao modelo', async (t) => {
+test('adjustment and previous suggestion go to model', async (t) => {
  const { post, pedidos } = await subir(t);
  assert.equal((await post({ ...PEDIDO, ajuste: 'mais curto', anterior: { faz: 'Faz antigo.', instrucoes: 'Texto recusado.' } })).status, 200);
  const p = pedidos[0].texto;
@@ -97,7 +97,7 @@ test('ajuste e sugestão anterior vão ao modelo', async (t) => {
  assert.match(pedidos[1].texto, /versão diferente/); assert.doesNotMatch(pedidos[1].texto, /<ajuste>/);
 });
 
-test('leitura da resposta: tolera cerca e texto em volta; não corta em silêncio', async (t) => {
+test('answer reading: tolerates fence and surrounding text; no silent cut', async (t) => {
  const { post, modelo, intacto } = await subir(t);
  const pedir = async (resposta, corpo = PEDIDO) => { modelo.resposta = resposta; const r = await post(corpo); return { status: r.status, corpo: await r.json() }; };
  const volta = await pedir('Claro!\n```xml\n <faz >\n  Cuida da horta.  \n</faz >\n\n<instrucoes>\n```\nRegue os vasos.\n```\n</instrucoes>\n```\nPronto.');
@@ -117,7 +117,7 @@ test('leitura da resposta: tolera cerca e texto em volta; não corta em silênci
  await intacto();
 });
 
-test('trava: um pedido por vez, e libera depois', async (t) => {
+test('lock: one request at a time, and releases after', async (t) => {
  const { post, pedidos, modelo } = await subir(t);
  let soltar;
  modelo.resposta = () => new Promise((ok) => { soltar = () => ok(BOA); });
@@ -132,7 +132,7 @@ test('trava: um pedido por vez, e libera depois', async (t) => {
  assert.equal(pedidos.length, 2);
 });
 
-test('sem modelo conectado: 503', async (t) => {
+test('without connected model: 503', async (t) => {
  const { post, pedidos } = await subir(t, { env: {} });
  const r = await post(PEDIDO);
  assert.equal(r.status, 503); assert.equal(typeof (await r.json()).erro, 'string');

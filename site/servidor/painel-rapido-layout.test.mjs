@@ -58,7 +58,7 @@ async function prontoParaVoltar(p) {
   });
 }
 
-test('segunda visita: a Equipe abre com a lista guardada antes da rede, e a lista nova entra quando a rede responde', sem, async (t) => {
+test('second visit: Team opens with stored list before network, new enters when network answers', sem, async (t) => {
   const { url, ctx, p, agentes } = await subir(t);
   await prontoParaVoltar(p);
   await agentes({ financas: agente('Finanças', 'financas'), agenda: agente('Agenda', 'agenda') });
@@ -81,7 +81,7 @@ test('segunda visita: a Equipe abre com a lista guardada antes da rede, e a list
   assert.equal(comCsrf, null);
 });
 
-test('sair não deixa página nem dado guardado; a página que cai no /entrar (302) não é guardada', sem, async (t) => {
+test('sign out leaves no stored page or data; page falling to /entrar (302) not stored', sem, async (t) => {
   const { url, ctx, p } = await subir(t);
   await prontoParaVoltar(p);
   await p.goto(url + '/memoria'); await p.locator('#mem').waitFor();

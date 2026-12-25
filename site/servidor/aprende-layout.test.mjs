@@ -71,7 +71,7 @@ const semRolagem = (p) => p.evaluate(() => document.documentElement.scrollWidth 
 
 const capa = (p, nome) => p.locator('.capa', { hasText: nome });
 
-test('memória: a estante tem o caderno da pessoa, o da Revy e só o de quem está anotando; a capa abre o caderno, com endereço próprio', sem, async (t) => {
+test('memory: shelf has person notebook, Revy\'s and only of who is noting; cover opens notebook, own address', sem, async (t) => {
   const r = await subir(t);
   await r.p.locator('.capa').first().waitFor();
   assert.deepEqual(await r.p.locator('.capa strong').allTextContents(), ['Você', 'Revy', 'Finanças', 'Vendas']);
@@ -116,7 +116,7 @@ test('memória: a estante tem o caderno da pessoa, o da Revy e só o de quem est
   assert.deepEqual(r.erros, []);
 });
 
-test('memória: a chave Aprende com você liga e desliga só ela; recusada, volta como estava', sem, async (t) => {
+test('memory: Learns with you switch turns only it; refused, returns as was', sem, async (t) => {
   let recusa = false;
   const r = await subir(t, { caminho: '/memoria?agente=agenda', recusar: () => recusa });
   const chave = r.p.getByRole('switch', { name: 'Aprende com você' });
@@ -136,7 +136,7 @@ test('memória: a chave Aprende com você liga e desliga só ela; recusada, volt
   assert.deepEqual(await ler(), { ...antes, aprende: true });
 });
 
-test('memória: editar e esquecer no caderno do agente escrevem no arquivo certo, também trocando de caderno no meio', sem, async (t) => {
+test('memory: edit and forget in agent notebook write right file, also swapping notebook midway', sem, async (t) => {
   const r = await subir(t, { caminho: '/memoria?agente=financas' });
   const cad = r.p.locator('.caderno');
   await cad.locator('.mem-item').first().locator('.mem-bt', { hasText: 'Editar' }).click();
@@ -166,7 +166,7 @@ test('memória: editar e esquecer no caderno do agente escrevem no arquivo certo
   assert.deepEqual(r.erros, []);
 });
 
-test('memória: ensinar com o caderno de um agente aberto volta ao da pessoa, onde ficou guardado', sem, async (t) => {
+test('memory: teaching with agent notebook open returns to person\'s, where stored', sem, async (t) => {
   const r = await subir(t, { caminho: '/memoria?agente=financas' });
   await r.p.locator('#mem-novo').fill('Prefiro reunião de manhã');
   await r.p.getByRole('button', { name: 'Guardar' }).click();
@@ -176,7 +176,7 @@ test('memória: ensinar com o caderno de um agente aberto volta ao da pessoa, on
 });
 
 for (const [nome, largura, escuro] of [['1440-escuro', 1440, true], ['390-escuro', 390, true], ['820-claro', 820, false]]) {
-  test(`memória a ${nome}: o caderno do agente cabe sem rolagem lateral`, sem, async (t) => {
+  test(`memory at${nome}: agent notebook fits without side scroll`, sem, async (t) => {
     const r = await subir(t, { largura, altura: largura > 700 ? 900 : 844, escuro, caminho: '/memoria?agente=financas' });
     await r.p.locator('.cad-bicho').waitFor();
     await r.p.locator('.cad-bicho').evaluate((i) => i.decode());
@@ -189,7 +189,7 @@ for (const [nome, largura, escuro] of [['1440-escuro', 1440, true], ['390-escuro
   });
 }
 
-test('conversa: a pílula Memória sai do passo, aparece uma vez e continua depois de recarregar', sem, async (t) => {
+test('conversation: Memory pill leaves step, shows once and stays after reload', sem, async (t) => {
   const r = await subir(t, { caminho: '/conversa?agente=financas', largura: 1440, altura: 900 });
   await r.p.locator('#workspace:not(.carregando)').waitFor();
   await r.p.locator('.hist-titulo', { hasText: 'Com a linha' }).click();
@@ -212,7 +212,7 @@ test('conversa: a pílula Memória sai do passo, aparece uma vez e continua depo
   assert.deepEqual(r.erros, []);
 });
 
-test('conversa ao vivo: o passo da ferramenta vira a pílula Memória, é salva com a mensagem e fica depois de recarregar', sem, async (t) => {
+test('live conversation: tool step becomes Memory pill, saved with message and stays after reload', sem, async (t) => {
   const r = await subir(t, { caminho: '/conversa?agente=financas', enviar: async (a, estado) => {
     const sessao = a.conversa;
     registrarPasso(estado, sessao, { tipo: 'inicio' });

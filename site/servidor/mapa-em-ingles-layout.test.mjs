@@ -33,7 +33,7 @@ async function etiquetas(t, idioma, secao) {
   return { tags: await p.locator('.linha .tag').allInnerTexts(), apagadas: await p.locator('.linha .off').count() };
 }
 
-test('conexões e rotinas: a etiqueta sai em inglês, e em português é a de sempre', { skip: !CHROME, timeout: 120_000 }, async (t) => {
+test('connections and routines: label comes in English, and in Portuguese is usual', { skip: !CHROME, timeout: 120_000 }, async (t) => {
   const en = await etiquetas(t, 'en', 'conexoes'), pt = await etiquetas(t, 'pt', 'conexoes');
   assert.ok(en.tags.includes('not configured'), en.tags.join(', '));
   for (const tag of en.tags) assert.doesNotMatch(tag, /não|configurado|sem |falha/);

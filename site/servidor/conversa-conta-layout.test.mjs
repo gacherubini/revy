@@ -76,7 +76,7 @@ const linhas = (p) => p.locator('#lista-contas [data-conta]').evaluateAll((l) =>
 const semRolagem = (p) => p.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
 const foto = async (p, nome) => { if (!FOTOS) return; mkdirSync(FOTOS, { recursive: true }); await p.screenshot({ path: join(FOTOS, nome) }); };
 
-test('desligado: o seletor de conta não aparece e o envio não leva conta', sem, async (t) => {
+test('off: account selector does not show and send carries no account', sem, async (t) => {
   const r = await abrir(t, { modulos: {} });
   await r.p.locator('#seletor').waitFor();
   await abrirSeletor(r.p);
@@ -90,7 +90,7 @@ test('desligado: o seletor de conta não aparece e o envio não leva conta', sem
 });
 
 for (const largura of [1440, 390]) {
-  test(`ligado a ${largura} px: padrão pessoal com o uso, a skill leva à trabalho, a escolha à mão vai no envio`, sem, async (t) => {
+  test(`ligado a ${largura} px: personal default with use, skill leads to work, manual choice goes in send`, sem, async (t) => {
     const r = await abrir(t, { largura });
     const sel = r.p.locator('#escolher-conta');
     await r.p.locator('#cc-conta:not([hidden])').waitFor({ state: 'attached' });
@@ -120,7 +120,7 @@ for (const largura of [1440, 390]) {
   });
 }
 
-test('a conta da skill vale no envio mesmo com o chip sumindo, e a conversa fica nela', sem, async (t) => {
+test('skill account counts on send even with chip vanishing, and conversation stays on it', sem, async (t) => {
   const r = await abrir(t);
   await r.p.locator('#cc-conta:not([hidden])').waitFor({ state: 'attached' });
   await r.p.locator('#pedido').fill('/relat');
@@ -133,7 +133,7 @@ test('a conta da skill vale no envio mesmo com o chip sumindo, e a conversa fica
   assert.equal(await r.p.locator('#escolher-conta').inputValue(), 'trabalho');
 });
 
-test('o seletor lembra o último modelo do agente em outro aparelho; modelo que saiu cai no padrão', sem, async (t) => {
+test('selector remembers agent last model on other device; gone model falls to default', sem, async (t) => {
   const r = await abrir(t); // picks Claude Code by hand: server stores per person and agent
   await r.p.waitForFunction(async () => (await (await fetch('/api/perfil')).json()).escolhas?.revy?.modelo === 'claude-code');
   const cookies = await r.p.context().cookies();
@@ -164,7 +164,7 @@ const usoDaTela = (p) => p.locator('#lista-contas .cv-conta').evaluateAll((l) =>
 const nadaCortado = (p) => p.locator('#menu-modelo').evaluate((m) => [...m.querySelectorAll('.cv-conta *, .cv-menu-versao, .cv-menu-titulo *')].filter((e) => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline').map((e) => e.className));
 
 for (const [largura, tema] of [[1440, 'light'], [1440, 'dark'], [390, 'light'], [390, 'dark']]) {
-  test(`contas em 48%, 85% e 100%: barra neutra, âmbar e rosa, a ${largura} px no tema ${tema}`, sem, async (t) => {
+  test(`accounts at 48%, 85% and 100%: neutral, amber and pink bar, at${largura} px no tema ${tema}`, sem, async (t) => {
     const r = await abrir(t, { largura, tema, contas: { pessoal: { cinco: 1, sete: 0.48, lidoEm: T - 5 * MIN }, trabalho: { cinco: 0.85, sete: 0.8, lidoEm: T - 2 * MIN } } });
     await abrirSeletor(r.p);
     const [pessoal, trabalho] = await usoDaTela(r.p);
@@ -189,7 +189,7 @@ for (const [largura, tema] of [[1440, 'light'], [1440, 'dark'], [390, 'light'], 
   });
 }
 
-test('conta sem leitura e janela que já renovou: "sem leitura" e barra vazia, sem número velho', sem, async (t) => {
+test('unread account and already renewed window: "sem leitura" and empty bar, without old number', sem, async (t) => {
   const r = await abrir(t, { contas: { pessoal: { cinco: 0.99, sete: 0.48, lidoEm: T - 20 * MIN, renova: T - MIN, falha: true }, trabalho: { falha: true } } });
   await abrirSeletor(r.p);
   await r.p.waitForFunction(() => document.querySelector('#idade-contas').textContent === 'Uso lido há 20 min');
@@ -199,7 +199,7 @@ test('conta sem leitura e janela que já renovou: "sem leitura" e barra vazia, s
   await foto(r.p, 'menu-sem-leitura.png');
 });
 
-test('um toque troca a conta com o menu aberto; só com o teclado: setas, espaço, Enter e Esc', sem, async (t) => {
+test('one tap swaps account with menu open; keyboard only: arrows, space, Enter and Esc', sem, async (t) => {
   const r = await abrir(t, { contas: { pessoal: { cinco: 0.3, sete: 0.4, lidoEm: T }, trabalho: { cinco: 0.1, sete: 0.2, lidoEm: T } } });
   await abrirSeletor(r.p);
   await r.p.locator('[data-conta=trabalho]').click();
@@ -225,7 +225,7 @@ test('um toque troca a conta com o menu aberto; só com o teclado: setas, espaç
   assert.equal(r.envios[0].conta, 'pessoal'); assert.equal(r.envios[0].modelo, 'claude-code:sonnet');
 });
 
-test('leitura nova com o menu aberto: número e idade mudam em até 1 minuto, o foco e o menu ficam', sem, async (t) => {
+test('new read with menu open: number and age change within 1 minute, focus and menu stay', sem, async (t) => {
   let agora = T;
   const r = await abrir(t, { relogio: () => agora, contas: { pessoal: { cinco: 0.3, sete: 0.4, lidoEm: T - 12 * MIN }, trabalho: { cinco: 0.1, sete: 0.2, lidoEm: T - 12 * MIN } } });
   const p = await r.p.context().newPage(); // fake clock must come before page: here timers are its too
@@ -245,7 +245,7 @@ test('leitura nova com o menu aberto: número e idade mudam em até 1 minuto, o 
   assert.deepEqual(r.leituras, []);
 });
 
-test('abrir o menu com leitura de 8 horas relê todas as contas logadas sozinho e diz "Lendo o uso…"', sem, async (t) => {
+test('opening menu with 8 hour old read rereads all logged accounts itself and says "Lendo o uso…"', sem, async (t) => {
   const r = await abrir(t, { contas: { pessoal: { cinco: 0.99, sete: 0.4, lidoEm: T - 480 * MIN }, trabalho: { cinco: 0.5, sete: 0.2, lidoEm: T - 480 * MIN }, vencida: { cinco: 0.5, sete: 0.2, lidoEm: T - 480 * MIN, estado: 'sem-login' } } });
   // Entering conversation already opened menu once. Turn all back 8 hours and reload: with menu closed, nobody reads.
   await r.p.waitForFunction(() => /^Uso lido/.test(document.querySelector('#idade-contas').textContent));
@@ -266,7 +266,7 @@ test('abrir o menu com leitura de 8 horas relê todas as contas logadas sozinho 
 });
 
 for (const [largura, altura] of [[1440, 900], [390, 700]]) {
-  test(`quatro contas cabem a ${largura}x${altura}, ou o menu rola por dentro`, sem, async (t) => {
+  test(`quatro contas cabem a ${largura}x${altura}, or menu scrolls inside`, sem, async (t) => {
     const uso = (cinco, sete) => ({ cinco, sete, lidoEm: T - 5 * MIN });
     const r = await abrir(t, { largura, altura, contas: { pessoal: uso(0.99, 0.48), trabalho: uso(0.2, 0.1), loja: uso(0.85, 0.62), 'cliente-obra-alfa': uso(0, 0.03) } });
     await abrirSeletor(r.p);

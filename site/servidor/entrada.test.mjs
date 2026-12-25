@@ -64,7 +64,7 @@ async function subir(t, env = {}) {
   return { raiz, http, comSenha, dentro, passear, entregar, voltar, ligar, google, relogio };
 }
 
-test('ligar no perfil e entrar com Google, de ponta a ponta', async (t) => {
+test('connect on profile and sign in with Google, end to end', async (t) => {
   const p = await subir(t);
   assert.doesNotMatch((await p.http('/entrar')).texto, /Continuar com Google/, 'sem conta ligada não há botão na porta');
   const ana = await p.dentro();
@@ -91,7 +91,7 @@ test('ligar no perfil e entrar com Google, de ponta a ponta', async (t) => {
   assert.equal((await p.comSenha('ana@gmail.com', SENHA)).status, 303, 'o email da conta vale no lugar do usuário');
 });
 
-test('a página da volta: o que vem depois do # não passa pelo servidor, e ela nada diz por GET', async (t) => {
+test('return page: what comes after # does not pass server, and it says nothing by GET', async (t) => {
   const p = await subir(t);
   for (const caminho of ['/entrar/google/retorno', '/entrar/google/app']) {
     const r = await p.http(caminho); assert.equal(r.status, 200); assert.equal(r.cookies.length, 0); assert.match(r.texto, /<form id="trazido" method="post" hidden>/); assert.equal(r.cabecalhos['cache-control'], 'no-store');
@@ -99,7 +99,7 @@ test('a página da volta: o que vem depois do # não passa pelo servidor, e ela 
   }
 });
 
-test('a volta que não é daquele navegador, daquela hora ou daquela entrada não abre nada', async (t) => {
+test('return not of that browser, time or sign-in opens nothing', async (t) => {
   const p = await subir(t); await p.ligar(await p.dentro());
   const comecar = () => p.http('/entrar/google');
   const recusada = (r, status, texto) => { assert.equal(r.status, status, r.texto.slice(0, 80)); assert.ok(!pote(r.cookies, 'painel_sessao'), 'sem sessão'); assert.match(r.texto, texto); if (status !== 403 || !/Origem/.test(r.texto)) assert.ok(r.cookies.some((c) => /^painel_google=;.*Max-Age=0/.test(c)), 'a ida acabou'); };
@@ -135,14 +135,14 @@ test('a volta que não é daquele navegador, daquela hora ou daquela entrada nã
   p.google.falha = null; ida = await comecar(); assert.equal((await p.voltar(ida.vai, ida.cookies)).vai, '/');
 });
 
-test('token falso não faz o painel conferir assinatura sem parar', async (t) => {
+test('fake token does not make dashboard check signature endlessly', async (t) => {
   const p = await subir(t); await p.ligar(await p.dentro()); p.google.mudar = { aud: 'outra' };
   const uma = async () => { const ida = await p.http('/entrar/google'); return p.voltar(ida.vai, ida.cookies); };
   for (let i = 0; i < 10; i++) assert.equal((await uma()).status, 502);
   p.google.mudar = {}; assert.equal((await uma()).status, 429); p.relogio.agora += 61_000; assert.equal((await uma()).vai, '/');
 });
 
-test('ligar pede a senha e a mesma pessoa na volta', async (t) => {
+test('connecting asks password and same person on return', async (t) => {
   const p = await subir(t), ana = await p.dentro(), bia = await p.dentro('bia', 'senha-da-bia-123');
   for (const senha of ['errada', undefined]) { const r = await ana.post('/api/perfil/google', { senha }); assert.equal(r.status, 400); assert.match(JSON.parse(r.texto).erro, /senha atual não confere/); assert.equal(r.cookies.length, 0); }
   // Ana's outbound, with Bia's session (or none) on return, links nothing. Expired, who stays inside returns to profile.
@@ -154,7 +154,7 @@ test('ligar pede a senha e a mesma pessoa na volta', async (t) => {
   p.google.mudar = {}; p.google.desistir = true; assert.equal((await p.ligar(bia, 'senha-da-bia-123')).vai, '/perfil');
 });
 
-test('desligar pede a senha, tira os outros aparelhos e fecha a porta do Google', async (t) => {
+test('disconnecting asks password, removes other devices and closes Google door', async (t) => {
   const p = await subir(t), ana = await p.dentro(); await p.ligar(ana);
   const ida = await p.http('/entrar/google'), outro = pote((await p.voltar(ida.vai, ida.cookies)).cookies, 'painel_sessao');
   const sessao = async (cookie) => (await p.http('/api/perfil', { cabecalhos: { cookie } })).status;
@@ -168,7 +168,7 @@ test('desligar pede a senha, tira os outros aparelhos e fecha a porta do Google'
   assert.equal((await p.voltar(de.vai, de.cookies)).status, 403);
 });
 
-test('instalação de antes, com a chave do Google Cloud no arquivo: a conta segue entrando, e a chave some na próxima gravação', async (t) => {
+test('earlier install, with Google Cloud key in file: account keeps entering, key vanishes on next write', async (t) => {
   const p = await subir(t), arquivo = arquivoConexao(p.raiz, 'google-login'), app = { id: CLIENTE, segredo: 'GOCSPX-segredo-de-teste-01' };
   await mkdir(join(arquivo, '..'), { recursive: true }); await writeFile(arquivo, JSON.stringify({ app, contas: { ana: { sub: CONTA.sub, email: 'ana@gmail.com' } } }));
   const ida = await p.http('/entrar/google'); assert.equal((await p.voltar(ida.vai, ida.cookies)).vai, '/');
@@ -176,7 +176,7 @@ test('instalação de antes, com a chave do Google Cloud no arquivo: a conta seg
   const depois = JSON.parse(await readFile(arquivo, 'utf8')); assert.deepEqual(Object.keys(depois), ['contas']); assert.deepEqual(Object.keys(depois.contas), ['ana', 'bia']);
 });
 
-test('sem cliente do Google não há botão nem ida; o cliente e o endereço do meio vêm do ambiente', async (t) => {
+test('without Google client no button or go; client and middle address come from environment', async (t) => {
   const p = await subir(t, { REVY_GOOGLE_CLIENTE: 'torto' }), ana = await p.dentro(), arquivo = arquivoConexao(p.raiz, 'google-login');
   assert.equal(await ana.perfil(), undefined); assert.equal((await ana.post('/api/perfil/google', { senha: SENHA })).status, 400);
   await writeFile(arquivo, JSON.stringify({ contas: { ana: { sub: CONTA.sub, email: 'ana@gmail.com' } } }));
@@ -187,7 +187,7 @@ test('sem cliente do Google não há botão nem ida; o cliente e o endereço do 
   for (const ruim of ['http://entrar.outra.com', 'x', 'ftp://a.com']) assert.equal(com(ruim), undefined, ruim);
 });
 
-test('senha esquecida: diz o comando da instalação e não diz quem é o dono', async (t) => {
+test('forgotten password: says install command and not who owner is', async (t) => {
   const p = await subir(t), r = await p.http('/entrar/esqueci');
   assert.equal(r.status, 200); assert.match(r.texto, /<code>node ops\/pessoas\/senha\.mjs definir USUARIO<\/code>/); assert.doesNotMatch(r.texto, /\bana\b/);
   assert.match((await p.http('/entrar/esqueci?idioma=en')).texto, /Change the password on your server/);
@@ -195,7 +195,7 @@ test('senha esquecida: diz o comando da instalação e não diz quem é o dono',
   assert.equal((await p.http('/entrar/esqueci', { metodo: 'POST' })).status, 405);
 });
 
-test('senha errada de fora não tranca quem já entrou neste navegador, nem a confirmação de quem está dentro', async (t) => {
+test('wrong outside password locks neither who entered in this browser nor inside confirmation', async (t) => {
   const p = await subir(t), primeira = await p.comSenha('ana', SENHA), aparelho = pote(primeira.cookies, 'painel_aparelho');
   assert.match(primeira.cookies.find((c) => c.startsWith('painel_aparelho')), /HttpOnly; SameSite=Lax; .*Secure/);
   const de = (n) => ({ 'cf-connecting-ip': `198.51.100.${n}` });
@@ -215,7 +215,7 @@ test('senha errada de fora não tranca quem já entrou neste navegador, nem a co
 });
 
 // Each attempt costs ~100 ms of processor (scrypt), dashboard idle: who has many /64 cannot send as many as they like.
-test('IPv6: trocar de /64 e de usuário a cada tentativa não foge do limite; outra rede e o navegador conhecido seguem entrando', () => {
+test('IPv6: changing /64 and user each try does not escape limit; other network and known browser keep entering', () => {
   const limites = criarLimites({ agora: () => 1_000_000 });
   let passaram = 0;
   for (let i = 0; i < 500; i++) {

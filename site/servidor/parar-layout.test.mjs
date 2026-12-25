@@ -97,7 +97,7 @@ function esteiraFalsa(estado, respostas = {}) {
 }
 const DO_CARD = `/conversa?agente=zq-obra-9&abrir=${ID(7)}`;
 
-test('card nos testes do servidor: o Parar aparece e para o card (sem etapa ao vivo na tela)', sem, async (t) => {
+test('card in server tests: Stop shows and stops card (no live stage on screen)', sem, async (t) => {
   const estado = { card: NOS_TESTES() };
   const r = await abrir(t, DO_CARD, { preparar: esteiraFalsa(estado, { '/api/esteira/parar': () => { estado.card = { ...estado.card, card: { ...estado.card.card, estado: 'travou', motivo: 'Você parou o card.' }, fase: null, podeParar: false }; return { card: estado.card.card }; } }) });
   await r.p.locator('.fase-viva').waitFor();
@@ -117,7 +117,7 @@ const cheiaComPensando = (p, fala) => p.waitForFunction((fala) => {
   return Boolean((y?.matches('.digitando') ? y : y?.querySelector('.fase-viva'))?.getClientRects().length);
 }, fala, { timeout: 8000 });
 
-test('card nos testes do servidor: a mensagem fica cinza até a resposta; Esc para o que roda e a faz ser ouvida', sem, async (t) => {
+test('card in server tests: message stays gray until answer; Esc stops what runs and makes it heard', sem, async (t) => {
   const estado = { card: NOS_TESTES() };
   const r = await abrir(t, DO_CARD, { preparar: esteiraFalsa(estado, {
     '/api/esteira/mensagem': () => ({ entregue: false, respondendo: true }),
@@ -146,7 +146,7 @@ test('card nos testes do servidor: a mensagem fica cinza até a resposta; Esc pa
 
 // 21 Dec proof: Dev was closing and screen still showed it running when message went; it stayed "Stored for next
 // stage", without Esc, and Esc became only Stop. Who knows nobody reads it is server (`respondendo`): it stays grey with Run now.
-test('card: a etapa que a tela ainda mostra acabou de fechar; o servidor diz que ninguém lê, e o Esc para e a faz ser ouvida', sem, async (t) => {
+test('card: stage screen still shows just closed; server says nobody reads, Esc stops and makes it heard', sem, async (t) => {
   const estado = { card: NOS_TESTES() };
   const r = await abrir(t, DO_CARD, { andamento: [{ conversa: ID(7), texto: 'prompt da etapa', agente: 'zq-obra-9', card: 7, etapa: 'dev', desde: T }],
     preparar: esteiraFalsa(estado, { '/api/esteira/mensagem': () => ({ entregue: false, respondendo: true }), '/api/esteira/na-frente': () => ({ entregue: true, reaberta: true }) }) });
@@ -163,7 +163,7 @@ test('card: a etapa que a tela ainda mostra acabou de fechar; o servidor diz que
   assert.deepEqual(r.erros, []);
 });
 
-test('card nos testes do servidor: a resposta que chega tira o cinza da mensagem', sem, async (t) => {
+test('card in server tests: arriving answer removes message gray', sem, async (t) => {
   const estado = { card: NOS_TESTES() };
   const r = await abrir(t, DO_CARD, { preparar: esteiraFalsa(estado, { '/api/esteira/mensagem': () => ({ entregue: false, respondendo: true }) }) });
   await r.p.locator('.fase-viva').waitFor();
@@ -181,7 +181,7 @@ test('card nos testes do servidor: a resposta que chega tira o cinza da mensagem
   assert.deepEqual(r.erros, []);
 });
 
-test('gateway (agente inventado): Esc com a mensagem esperando para o turno e ela roda em seguida', { ...sem, timeout: 90_000 }, async (t) => {
+test('gateway (invented agent): Esc with waiting message stops turn and it runs next', { ...sem, timeout: 90_000 }, async (t) => {
   const lote = [{ tipo: 'inicio' }, { tipo: 'passo', fase: 'inicio', id: 'a', rotulo: 'Rodando um comando', detalhe: 'npm test' }];
   const r = await abrir(t, '/conversa?agente=zq-ouvinte-7', { preparar: (p) => p.route('**/api/agente/passos**', (rota) => {
     const desde = new URL(rota.request().url()).searchParams.get('desde');
@@ -212,7 +212,7 @@ test('gateway (agente inventado): Esc com a mensagem esperando para o turno e el
 });
 
 // 22 Dec 2026, on his phone: mid message already read stayed above "Stopped on request" and did not run. Goes below and runs.
-for (const [lida, falou] of [[true, false], [true, true], [false, false]]) test(`gateway (agente inventado): Parar com a mensagem do meio ${lida ? 'lida e sem resposta' : 'ainda não lida'}${falou ? ', depois de ele já ter escrito' : ''}: ela desce para baixo do Parado e roda`, { ...sem, timeout: 90_000 }, async (t) => {
+for (const [lida, falou] of [[true, false], [true, true], [false, false]]) test(`gateway (invented agent): Stop with middle message${lida ? 'lida e sem resposta' : 'ainda não lida'}${falou ? ', depois de ele já ter escrito' : ''}: it goes below Stopped and runs`, { ...sem, timeout: 90_000 }, async (t) => {
   const lote = [{ tipo: 'inicio' }, ...(falou ? [{ tipo: 'texto', texto: 'Vou ler os oito.' }] : []), { tipo: 'passo', fase: 'inicio', id: 'a', rotulo: 'Lendo', detalhe: 'a.md' }];
   const r = await abrir(t, '/conversa?agente=zq-ouvinte-7', { preparar: (p) => p.route('**/api/agente/passos**', (rota) => {
     const desde = new URL(rota.request().url()).searchParams.get('desde');
@@ -236,7 +236,7 @@ for (const [lida, falou] of [[true, false], [true, true], [false, false]]) test(
 });
 
 // Same with connection lost midway (phone screen off): page closes turn by stored conversation.
-test('gateway (agente inventado): a página perdeu a conexão e o turno foi parado: a do meio sem resposta ainda desce e roda', { ...sem, timeout: 90_000 }, async (t) => {
+test('gateway (invented agent): page lost connection and turn stopped: unanswered middle one still drops and runs', { ...sem, timeout: 90_000 }, async (t) => {
   const lote = [{ tipo: 'inicio' }, { tipo: 'passo', fase: 'inicio', id: 'a', rotulo: 'Lendo', detalhe: 'a.md' }];
   let conversa = null, vivo = true, cair, envios = 0;
   const r = await abrir(t, '/conversa?agente=zq-ouvinte-7', { preparar: async (p) => {
@@ -271,7 +271,7 @@ test('gateway (agente inventado): a página perdeu a conexão e o turno foi para
 // 22 Dec 2026: owner sent "ok" on one screen, other did not show turn running, and second "ok" stayed as "No answer:
 // This conversation is still answering". Message did not fail: screen starts showing turn in progress and message enters it.
 for (const [motor, claudeCode] of [['gateway', false], ['Claude Code', true]]) {
-  test(`turno aberto em outra tela (${motor}, agente inventado): a tela mostra o turno e a mensagem entra nele, sem "Sem resposta"`, sem, async (t) => {
+  test(`turn open on another screen (${motor}, invented agent): screen shows turn and message enters it, without "Sem resposta"`, sem, async (t) => {
     let conversa = null; const meio = [];
     const r = await abrir(t, '/conversa?agente=zq-ouvinte-7', { preparar: async (p) => {
       await p.route('**/api/agente/mensagem', (x) => { conversa = JSON.parse(x.request().postData()).conversa; return x.fulfill({ status: 503, json: { erro: 'Esta conversa ainda está respondendo. Aguarde ou abra outra.' } }); });
@@ -292,7 +292,7 @@ for (const [motor, claudeCode] of [['gateway', false], ['Claude Code', true]]) {
   });
 }
 
-test('conversa ocupada sem turno em andamento no servidor: segue como falha, com o motivo e Tentar de novo', sem, async (t) => {
+test('busy conversation without server turn in progress: stays failure, with reason and Try again', sem, async (t) => {
   const r = await abrir(t, '/conversa?agente=zq-ouvinte-7', { preparar: (p) => p.route('**/api/agente/mensagem', (x) => x.fulfill({ status: 503, json: { erro: 'Esta conversa ainda está respondendo. Aguarde ou abra outra.' } })) });
   await r.p.locator('#pedido').fill('oi'); await r.p.keyboard.press('Enter');
   await r.p.getByText('Sem resposta').waitFor();

@@ -244,7 +244,7 @@ async function rodarCaso(t, caso) {
   return normalizador(raiz)(registroDe(recebidas[0]));
 }
 
-test('paridade: o que o chat e a etapa do card entregam ao claude é o mesmo do registro guardado', async (t) => {
+test('parity: what chat and card stage hand claude is same as stored record', async (t) => {
   const atual = {};
   for (const caso of CASOS) atual[caso.nome] = JSON.parse(JSON.stringify(await rodarCaso(t, caso)));
   // No machine path nor secret may be left in record.

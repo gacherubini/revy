@@ -28,7 +28,7 @@ async function subir(t) {
   return { url, cookie, ler: (rota, headers = {}) => fetch(url + rota, { headers: { cookie, ...headers }, redirect: 'manual' }) };
 }
 
-test('toda resposta fecha a janela e os arquivos do painel para outros sites', async (t) => {
+test('every answer closes window and dashboard files to other sites', async (t) => {
   const { url, ler } = await subir(t);
   for (const r of [await fetch(url + '/entrar'), await ler('/'), await ler('/conversa'), await ler('/api/perfil'), await ler('/casca.css'), await ler('/nao-existe'), await fetch(url + '/api/perfil')]) {
     assert.equal(r.headers.get('cross-origin-opener-policy'), 'same-origin-allow-popups', r.url);
@@ -41,7 +41,7 @@ test('toda resposta fecha a janela e os arquivos do painel para outros sites', a
   assert.equal(solto.headers.get('cross-origin-resource-policy'), 'same-origin');
 });
 
-test('HSTS de 180 dias, sem os subdomínios, só para quem chegou por https', async (t) => {
+test('180 day HSTS, without subdomains, only for who arrived by https', async (t) => {
   const { ler } = await subir(t);
   const hsts = async (headers) => (await ler('/entrar', headers)).headers.get('strict-transport-security');
   assert.equal(await hsts({}), null, 'na máquina, por http');
@@ -52,7 +52,7 @@ test('HSTS de 180 dias, sem os subdomínios, só para quem chegou por https', as
   assert.doesNotMatch(readFileSync(new URL('../../ops/docker/Caddyfile', import.meta.url), 'utf8'), /Strict-Transport-Security/i);
 });
 
-test('no navegador: a aba do login de fora continua ao alcance do painel e o arquivo com sandbox abre', { skip: !CHROME, timeout: 60000 }, async (t) => {
+test('in browser: outside login tab stays reachable by dashboard and sandboxed file opens', { skip: !CHROME, timeout: 60000 }, async (t) => {
   const { url, cookie } = await subir(t);
   const fora = createServer((_, r) => { r.setHeader('Content-Type', 'text/html'); r.end('<title>login de fora</title>'); });
   await new Promise((r) => fora.listen(0, '127.0.0.1', r)); t.after(() => { fora.closeAllConnections(); return new Promise((r) => fora.close(r)); });

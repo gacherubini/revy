@@ -26,7 +26,7 @@ const FALTA_CHAVE = 'Falta a chave do Gemini (GEMINI_API_KEY) no .env do servido
 const ID_PEDIDO = 'a1b2c3d4e5f60718';
 const TITULO = 'Responder o e-mail “Cronograma do Projeto Alfa”';
 
-test('a frase do que falta, o mapa dos erros e as contas pequenas da tela', () => {
+test('missing sentence, error map and small screen counts', () => {
   const f = fraseDaFalta(['GEMINI_API_KEY']);
   assert.equal(f.status, 'Falta configurar a voz');
   assert.equal(f.texto, NAO_PRONTA);
@@ -55,7 +55,7 @@ test('a frase do que falta, o mapa dos erros e as contas pequenas da tela', () =
   assert.deepEqual(Object.keys(MOTIVOS_DA_VOZ), ['teto', 'silencio', 'queda']);
 });
 
-test('contexto pré-carregado: a camada que chega antes da sessão espera na fila e sai na ordem de chegada quando ela abre', () => {
+test('preloaded context: layer arriving before session waits queue and leaves in arrival order when open', () => {
   const saiu = [];
   const e = criarEntregaDeContexto({ enviar: (m) => saiu.push(m) });
   e.chegou('rapida'); e.chegou(null); e.chegou('lenta');
@@ -194,7 +194,7 @@ const pedidoDe = (conversa, extra = {}) => ({ id: ID_PEDIDO, sessao: conversa, t
 const sem = { skip: !CHROME };
 
 // --- off and collaborator ---
-test('desligado: a Conversa não tem Falar, não pede nenhum voz* e não abre WebSocket', sem, async (t) => {
+test('off: Conversation lacks Speak, asks no voz* and opens no WebSocket', sem, async (t) => {
   const { p, estado } = await abrir(t, { modulos: {} });
   await p.locator('#pedido').waitFor();
   await p.locator('#workspace:not(.carregando)').waitFor();
@@ -206,7 +206,7 @@ test('desligado: a Conversa não tem Falar, não pede nenhum voz* e não abre We
 });
 
 // --- ligado ---
-test('ligado, sem chave: Falar abre a tela "não pronta" com a frase da chave; nenhum iniciar, nenhum getUserMedia', sem, async (t) => {
+test('on, keyless: Speak opens "not ready" screen with key sentence; no start, no getUserMedia', sem, async (t) => {
   const { p, estado } = await abrir(t, { voz: vozFalsa({ pronta: false, falta: ['GEMINI_API_KEY'] }) });
   await p.locator('#voz').waitFor();
   await p.locator('#voz').click();
@@ -226,7 +226,7 @@ test('ligado, sem chave: Falar abre a tela "não pronta" com a frase da chave; n
   assert.equal(await p.evaluate(() => document.activeElement.id), 'voz');
 });
 
-test('ligado, pronta: conecta, ouve, a ferramenta vai ao servidor e a resposta volta ao Google; Esc encerra e o foco volta ao Falar', sem, async (t) => {
+test('on, ready: connects, listens, tool goes to server, answer returns to Google; Esc ends, focus returns to Speak', sem, async (t) => {
   const { p, estado, voz } = await abrir(t, {});
   await p.locator('#voz').waitFor();
   assert.equal(await p.locator('link[href^="/voz.css?v="]').count(), 1);
@@ -255,7 +255,7 @@ test('ligado, pronta: conecta, ouve, a ferramenta vai ao servidor e a resposta v
   assert.equal(await p.evaluate(() => document.querySelector('main').inert), false);
 });
 
-test('a tela segue o estado: consultando o agente, falando, e a transcrição vai ao servidor', sem, async (t) => {
+test('screen follows state: querying agent, speaking, transcription goes to server', sem, async (t) => {
   const voz = vozFalsa({ demoraFerramenta: true });
   const { p, estado } = await chamar(t, { voz });
   const ws = () => estado.sockGoogle[0];
@@ -271,7 +271,7 @@ test('a tela segue o estado: consultando o agente, falando, e a transcrição va
   await esperar(() => voz.chamadas.includes('fala'));
 });
 
-test('erros claros, sem pilha: microfone bloqueado, gateway sem voz e navegador sem suporte', sem, async (t) => {
+test('clear errors, no stack: blocked microphone, voiceless gateway, unsupported browser', sem, async (t) => {
   const negado = await abrir(t, { mic: 'negado' });
   await negado.p.locator('#voz').click();
   await negado.p.waitForFunction(() => document.querySelector('#voz-tela').dataset.estado === 'sem-suporte');
@@ -295,7 +295,7 @@ test('erros claros, sem pilha: microfone bloqueado, gateway sem voz e navegador 
   assert.equal(await antigo.p.evaluate(() => window.__gum), 0);
 });
 
-test('contexto pré-carregado: as camadas são pedidas antes do Google responder e entram na sessão só depois do setup', sem, async (t) => {
+test('preloaded context: layers asked before Google answers, enter session only after setup', sem, async (t) => {
   const voz = vozFalsa({ camadas: ['pessoa', 'agenda'] });
   const r = await abrir(t, { voz, google: { semSetup: true } });
   await r.p.locator('#voz').click();
@@ -309,7 +309,7 @@ test('contexto pré-carregado: as camadas são pedidas antes do Google responder
   assert.ok(r.estado.google.filter((m) => m.clientContent).every((m) => m.clientContent.turnComplete === false));
 });
 
-test('o jeito da voz vai antes das camadas, sem fechar o turno, e o status carrega o nome', { ...sem, timeout: 60_000 }, async (t) => {
+test('voice manner goes before layers, without closing turn, status carries name', { ...sem, timeout: 60_000 }, async (t) => {
   const voz = vozFalsa({ camadas: ['pessoa', 'agenda'], jeito: 'JEITO DA CONVERSA\nSeu nome é Jarvis.\nTom direto.', nome: 'Jarvis' });
   const r = await abrir(t, { voz, google: { semSetup: true } });
   await r.p.locator('#voz').click();
@@ -325,14 +325,14 @@ test('o jeito da voz vai antes das camadas, sem fechar o turno, e o status carre
   await esperar(async () => /^Jarvis está /.test(await r.p.locator('#voz-estado').textContent()));
 });
 
-test('fixa: sem nome na resposta do iniciar, o status segue como hoje', { ...sem, timeout: 60_000 }, async (t) => {
+test('pins: nameless iniciar answer, status as today', { ...sem, timeout: 60_000 }, async (t) => {
   const voz = vozFalsa({ camadas: [] });
   const r = await abrir(t, { voz });
   await r.p.locator('#voz').click();
   await esperar(async () => ['Ouvindo', 'Falando'].includes(await r.p.locator('#voz-estado').textContent()));
 });
 
-test('Esc enquanto o áudio carrega: nenhum WebSocket, nenhuma trilha viva e nenhuma consulta depois', sem, async (t) => {
+test('Esc while audio loads: no WebSocket, no live track, no later query', sem, async (t) => {
   const r = await abrir(t, { segurarWorklet: true, relogio: true, pendentes: () => [] });
   await r.p.locator('#voz').click();
   await r.p.waitForFunction(() => window.__soltarWorklet); // /iniciar already returned and worklet held
@@ -346,7 +346,7 @@ test('Esc enquanto o áudio carrega: nenhum WebSocket, nenhuma trilha viva e nen
   assert.equal(r.estado.pendentesGets, 0);
 });
 
-test('Falar some em conversa só de leitura (Telegram) e volta numa conversa nova', sem, async (t) => {
+test('Speak vanishes on read-only conversation (Telegram), returns on new one', sem, async (t) => {
   const lida = { id: '99999999-aaaa-bbbb-cccc-dddddddddddd', titulo: 'Conversa do Telegram', quando: new Date(T).toISOString(), canal: 'telegram', mensagens: [{ role: 'user', texto: 'oi' }, { role: 'assistant', texto: 'olá' }] };
   const r = await abrir(t, { conversasDoBanco: [lida] });
   await r.p.locator('#voz').waitFor();
@@ -356,7 +356,7 @@ test('Falar some em conversa só de leitura (Telegram) e volta numa conversa nov
   await r.p.locator('#voz').waitFor({ state: 'visible' });
 });
 
-test('iniciar que não responde em 30 s termina na tela de erro simples, sem WebSocket', { ...sem, timeout: 60_000 }, async (t) => {
+test('iniciar not answering in 30 s ends on simple error screen, without WebSocket', { ...sem, timeout: 60_000 }, async (t) => {
   const r = await abrir(t, { voz: vozFalsa({ demoraIniciar: true }), relogio: true });
   await r.p.locator('#voz').click();
   await esperar(() => r.voz.chamadas.includes('iniciar'));
@@ -368,7 +368,7 @@ test('iniciar que não responde em 30 s termina na tela de erro simples, sem Web
   assert.equal(await trilhasFim(r.p), true);
 });
 
-test('sair da página no meio da chamada avisa o servidor (keepalive, com o CSRF)', sem, async (t) => {
+test('leaving page mid call warns server (keepalive, with CSRF)', sem, async (t) => {
   const r = await chamar(t, {});
   await r.p.evaluate(() => window.dispatchEvent(new Event('pagehide')));
   await esperar(() => r.voz.chamadas.includes('encerrar'));
@@ -376,7 +376,7 @@ test('sair da página no meio da chamada avisa o servidor (keepalive, com o CSRF
 });
 
 // --- written conversation and text turn ---
-test('fixa: a fala da chamada entra na conversa e o próximo save completo não a apaga', sem, async (t) => {
+test('pins: call speech enters conversation, next full save does not erase', sem, async (t) => {
   const r = await chamar(t, { relogio: true, pendentes: () => [] });
   const salvos = [];
   await r.p.route('**/api/conversas/salvar', (rota) => { salvos.push(rota.request().postDataJSON()); rota.fulfill({ json: { id: 'x', quando: new Date(T).toISOString() } }); });
@@ -391,7 +391,7 @@ test('fixa: a fala da chamada entra na conversa e o próximo save completo não 
   assert.ok(mensagens.some((m) => m.role === 'user' && m.texto === 'Lembrar de comprar café' && m.voz === true), JSON.stringify(mensagens));
 });
 
-test('barge-in: a consulta já enviada que o Google cancela liga o polling e a resposta atrasada sobrevive ao save', sem, async (t) => {
+test('barge-in: already sent query Google cancels starts polling, late answer survives save', sem, async (t) => {
   const voz = vozFalsa({ demoraFerramenta: true });
   const agente = { estado: () => ({ dono: 'ana', disponivel: true }), andamento: () => [], falhas: () => [], cancelar: () => true };
   const r = await chamar(t, { voz, agente, relogio: true, pendentes: () => [], env: { OPENCODE_API_KEY: 'chave-falsa-teste' } });
@@ -430,7 +430,7 @@ test('barge-in: a consulta já enviada que o Google cancela liga o polling e a r
   assert.ok(mensagens.some((m) => m.role === 'assistant' && m.texto === 'Relatório atrasado pronto.'), JSON.stringify(mensagens));
 });
 
-test('redesenho do polling preserva o marcador de voz nas falas transcritas', sem, async (t) => {
+test('polling redraw preserves voice marker on transcribed speeches', sem, async (t) => {
   const id = '11111111-aaaa-bbbb-cccc-dddddddddddd';
   const doBanco = [{ id, titulo: 'Conversa por voz', quando: new Date(T).toISOString(), mensagens: [{ role: 'user', texto: 'Lembrar de comprar café', voz: true }, { role: 'assistant', texto: 'Anotado.' }] }];
   const agente = { estado: () => ({ dono: 'ana', disponivel: true }), andamento: () => [], falhas: () => [], cancelar: () => true };
@@ -446,7 +446,7 @@ test('redesenho do polling preserva o marcador de voz nas falas transcritas', se
   assert.ok(mensagens.some((m) => m.role === 'user' && m.texto === 'Lembrar de comprar café' && m.voz === true), JSON.stringify(mensagens));
 });
 
-test('fixa: Falar some enquanto um turno de texto responde e volta quando ele termina', sem, async (t) => {
+test('pins: Speak vanishes while text turn answers, returns when done', sem, async (t) => {
   const agente = { estado: () => ({ dono: 'ana', disponivel: true }), andamento: () => [], falhas: () => [], cancelar: () => true };
   const r = await chamar(t, { relogio: true, pendentes: () => [], agente, env: { OPENCODE_API_KEY: 'chave-falsa-teste' } });
   await r.p.keyboard.press('Escape');
@@ -470,7 +470,7 @@ async function comAprovacao(t, lista, opcoes = {}) {
   return r;
 }
 
-test('aprovação: o pedido da conversa aberta aparece no cartão e Aceitar decide e avisa a voz', sem, async (t) => {
+test('approval: open conversation request shows on card, Accept decides and tells voice', sem, async (t) => {
   for (const forma of ['id', 'agente']) {
     const r = await comAprovacao(t, (id) => [pedidoDe(forma === 'id' ? id : `agent:ana:explicit:${id}`)]);
     await dadosAprov(r);
@@ -492,7 +492,7 @@ test('aprovação: o pedido da conversa aberta aparece no cartão e Aceitar deci
   }
 });
 
-test('aprovação: Recusar manda a decisão e a frase de recusa; falar "sim" não decide nada', sem, async (t) => {
+test('approval: Refuse sends decision and refusal sentence; saying "sim" decides nothing', sem, async (t) => {
   const r = await comAprovacao(t, (id) => [pedidoDe(id)]);
   await dadosAprov(r);
   await r.p.locator('#voz-aprovacao').waitFor({ state: 'visible' });
@@ -506,7 +506,7 @@ test('aprovação: Recusar manda a decisão e a frase de recusa; falar "sim" nã
   await esperar(() => textos(r.estado).includes(`Recusei: ${TITULO}.`));
 });
 
-test('aprovação: pedido de outra conversa, de rotina ou de antes da chamada não aparece em três consultas', sem, async (t) => {
+test('approval: other conversation, routine or pre-call request does not show in three queries', sem, async (t) => {
   const outra = '11111111-2222-3333-4444-555555555555';
   const r = await comAprovacao(t, (id) => [pedidoDe(outra), pedidoDe(id, { id: 'b1b2c3d4e5f60718', rotina: true }), pedidoDe(id, { id: 'c1b2c3d4e5f60718', criado: T - 1 })]);
   for (let i = 0; i < 3; i++) await consulta(r);
@@ -515,7 +515,7 @@ test('aprovação: pedido de outra conversa, de rotina ou de antes da chamada n�
   assert.equal(await r.p.locator('#voz-tela').evaluate((n) => n.classList.contains('vz-esperando')), false);
 });
 
-test('aprovação com o relógio do navegador 10 min adiantado ou atrasado: o cartão aparece e a contagem usa a hora do servidor', sem, async (t) => {
+test('approval with browser clock 10 min ahead or behind: card shows, count uses server time', sem, async (t) => {
   for (const desvio of [10 * 60_000, -10 * 60_000]) {
     const r = await comAprovacao(t, (id) => [pedidoDe(id)], { relogio: T + desvio });
     await dadosAprov(r);
@@ -525,7 +525,7 @@ test('aprovação com o relógio do navegador 10 min adiantado ou atrasado: o ca
   }
 });
 
-test('aprovação: a decisão que o servidor recusa mostra a frase simples e deixa os botões voltarem', sem, async (t) => {
+test('approval: server-refused decision shows simple sentence and lets buttons return', sem, async (t) => {
   const r = await comAprovacao(t, (id) => [pedidoDe(id)]);
   r.estado.falhaDecidir = 'Esse pedido já foi respondido.';
   await dadosAprov(r);
@@ -549,7 +549,7 @@ async function tudoFechado(r, antes) {
   assert.ok(antes === undefined || gets >= antes);
 }
 
-test('fechar é fechar: depois do Esc, o WebSocket cai, as trilhas terminam e a vigia para', sem, async (t) => {
+test('closing is closing: after Esc, WebSocket falls, tracks end, watch stops', sem, async (t) => {
   const r = await chamar(t, { relogio: true, pendentes: () => [] });
   await consulta(r);
   assert.ok(r.estado.pendentesGets >= 1);
@@ -562,7 +562,7 @@ test('fechar é fechar: depois do Esc, o WebSocket cai, as trilhas terminam e a 
   await tudoFechado(e);
 });
 
-test('fechar é fechar: no teto da chamada o aviso do último minuto aparece, tudo fecha e a Conversa diz o motivo', sem, async (t) => {
+test('closing is closing: at call cap last-minute notice shows, all closes, Conversation says why', sem, async (t) => {
   const voz = vozFalsa({ minutos: 2, silencio: 3600 });
   const r = await chamar(t, { voz, relogio: true, pendentes: () => [] });
   assert.equal(await escondido(r.p, '#voz-teto'), true);
@@ -576,7 +576,7 @@ test('fechar é fechar: no teto da chamada o aviso do último minuto aparece, tu
   assert.ok(voz.chamadas.includes('encerrar'));
 });
 
-test('fechar é fechar: sem ninguém falar por `silencioSegundos`, a chamada cai com a frase do silêncio', sem, async (t) => {
+test('closing is closing: nobody speaking for `silencioSegundos`, call drops with silence sentence', sem, async (t) => {
   const r = await chamar(t, { voz: vozFalsa({ silencio: 5, minutos: 10 }), relogio: true, pendentes: () => [], mic: 'fake' });
   // Chrome fake microphone beeps alone: take signal out by changing level threshold via disabled track
   await r.p.evaluate(() => window.__trilhas.forEach((t) => { t.enabled = false; }));
@@ -585,7 +585,7 @@ test('fechar é fechar: sem ninguém falar por `silencioSegundos`, a chamada cai
   assert.equal(await r.p.locator('#chat-erro').textContent(), 'A conversa por voz terminou depois de um tempo sem fala.');
 });
 
-test('chamada morta no servidor: 404 na ferramenta fecha a tela como queda', sem, async (t) => {
+test('server-dead call: tool 404 closes screen as drop', sem, async (t) => {
   const r = await chamar(t, { relogio: true, pendentes: () => [] });
   await r.p.route('**/api/agente/voz/ferramenta', (rota) => rota.fulfill({ status: 404, json: { erro: 'A conversa por voz já terminou.' } }));
   r.estado.sockGoogle[0].send(JSON.stringify({ toolCall: { functionCalls: [{ id: 'morta', name: 'openclaw_agent_consult', args: {} }] } }));
@@ -594,7 +594,7 @@ test('chamada morta no servidor: 404 na ferramenta fecha a tela como queda', sem
   await tudoFechado(r);
 });
 
-test('fechar é fechar: o Google que cai no meio derruba a chamada com a frase da queda', sem, async (t) => {
+test('closing is closing: Google dropping midway ends call with drop sentence', sem, async (t) => {
   const r = await chamar(t, { relogio: true, pendentes: () => [] });
   r.estado.sockGoogle[0].close();
   await r.p.locator('#voz-tela').waitFor({ state: 'hidden' });
@@ -603,7 +603,7 @@ test('fechar é fechar: o Google que cai no meio derruba a chamada com a frase d
 });
 
 // --- teclado ---
-test('o Tab fica dentro da tela e a página de trás está inerte', sem, async (t) => {
+test('Tab stays inside screen, back page inert', sem, async (t) => {
   const r = await chamar(t, { relogio: true, pendentes: (id) => [pedidoDe(id)] });
   await dadosAprov(r);
   await r.p.locator('#voz-aprovacao').waitFor({ state: 'visible' });
@@ -616,7 +616,7 @@ test('o Tab fica dentro da tela e a página de trás está inerte', sem, async (
 
 // --- layout ---
 for (const [largura, altura] of [[1440, 900], [390, 844]]) {
-  test(`${largura} px: sem rolagem lateral, [hidden] esconde, nada animado com movimento reduzido, tudo dentro da tela`, sem, async (t) => {
+  test(`${largura} px: no side scroll, [hidden] hides, nothing animated with reduced motion, all inside screen`, sem, async (t) => {
     const r = await abrir(t, { largura, altura, pendentes: (id) => [pedidoDe(id, { titulo: 'Responder o e-mail “Cronograma do Projeto Alfa” para toda a equipe do projeto e marcar a revisão' })], relogio: true });
     assert.equal(await semRolagem(r.p), true, 'conversa');
     assert.equal(await dentroDaTela(r.p, '#voz'), true);
@@ -637,7 +637,7 @@ for (const [largura, altura] of [[1440, 900], [390, 844]]) {
 }
 
 // --- photos (only with VOZ_FOTOS) ---
-test('fotos dos estados do mockup', { skip: !CHROME || !FOTOS }, async (t) => {
+test('mockup state photos', { skip: !CHROME || !FOTOS }, async (t) => {
   mkdirSync(FOTOS, { recursive: true });
   for (const [largura, altura] of [[1440, 900], [390, 844]]) {
     const foto = (r, nome) => r.p.screenshot({ path: join(FOTOS, `${nome}-${largura}.png`) });

@@ -17,7 +17,7 @@ function cena(t, mais = {}) {
   return { r, opcoes, doRoot };
 }
 
-test('bilhete do app: 32 bytes, abre uma vez, por 60 s, e só para quem era e segue dono', (t) => {
+test('app ticket: 32 bytes, opens once, for 60 s, and only for who was and stays owner', (t) => {
   const { r, opcoes } = cena(t), b = criarBilhetes(opcoes);
   const novo = () => { const x = novoBilhete(); b.guardar(hashDaProva(x)); return x; };
   assert.equal(Buffer.from(novoBilhete(), 'base64url').length, 32);
@@ -31,7 +31,7 @@ test('bilhete do app: 32 bytes, abre uma vez, por 60 s, e só para quem era e se
   r.dono = undefined; assert.equal(b.usar(novo()), null, 'sem dono ninguém entra');
 });
 
-test('bilhete do terminal do Docker: o arquivo do root vale uma vez, no prazo e só para este painel', (t) => {
+test('Docker terminal ticket: root file counts once, within deadline and only for this dashboard', (t) => {
   const { r, opcoes, doRoot } = cena(t), x = novoBilhete();
   const b = criarBilhetes({ ...opcoes, pasta: r.pasta });
   assert.equal(b.usar(x), null, 'sem arquivo');
@@ -44,13 +44,13 @@ test('bilhete do terminal do Docker: o arquivo do root vale uma vez, no prazo e 
   assert.equal(b.usar(z), 'ana');
 });
 
-test('um atalho para um arquivo do root não serve de bilhete', { skip: process.platform === 'win32' && 'só com link simbólico' }, (t) => {
+test('a link to a root file does not serve as ticket', { skip: process.platform === 'win32' && 'só com link simbólico' }, (t) => {
   const { r, opcoes, doRoot } = cena(t), x = novoBilhete(), b = criarBilhetes({ ...opcoes, pasta: r.pasta });
   doRoot('outro', x); symlinkSync(join(r.pasta, 'outro'), join(r.pasta, 'bilhete'));
   assert.equal(b.usar(x), null);
 });
 
-test('bilhete da primeira subida: 15 minutos, enquanto ninguém entrou, mesmo que o painel reinicie', (t) => {
+test('first start ticket: 15 minutes, while nobody entered, even if dashboard restarts', (t) => {
   const { r, opcoes } = cena(t), x = novoBilhete(), inicial = lerInicial(`${hashDaProva(x)}.${r.agora + 15 * 60_000}`), criar = () => criarBilhetes({ ...opcoes, inicial });
   r.agora += 14 * 60_000;
   const b = criar();
@@ -60,7 +60,7 @@ test('bilhete da primeira subida: 15 minutos, enquanto ninguém entrou, mesmo qu
   for (const ruim of [undefined, '', 'x.1', hashDaProva(x), `${hashDaProva(x)}.0`, `${hashDaProva(x)}.x`]) assert.equal(lerInicial(ruim), null);
 });
 
-test('código de instalação: vale o último pedido, por 24 h, digitado de qualquer jeito', (t) => {
+test('install code: last request counts, 24 h, typed any way', (t) => {
   const { r, opcoes, doRoot } = cena(t), um = novoCodigo(), H24 = 24 * 3600_000;
   assert.match(um, /^[0-9A-Z]{4}-[0-9A-Z]{4}-[0-9A-Z]{4}$/); assert.doesNotMatch(um, /[ILOU]/);
   const c = criarCodigos({ ...opcoes, pasta: r.pasta, inicial: { hash: hashDaProva(normalizarCodigo(um)), validade: r.agora + H24 } });

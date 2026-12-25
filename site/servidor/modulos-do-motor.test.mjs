@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 
 const ler = (rel) => readFileSync(new URL(rel, import.meta.url), 'utf8');
 
-test('o que esses arquivos importam existe também do lado do navegador', async () => {
+test('what these files import exists on browser side too', async () => {
   const comuns = [...ler('./server.mjs').match(/const COMUNS = \{([^}]*)\}/)[1].matchAll(/: '([^']+)'/g)].map((m) => m[1]);
   assert.ok(comuns.length);
   for (const arquivo of comuns) {

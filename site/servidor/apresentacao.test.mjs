@@ -48,7 +48,7 @@ async function subir(t, { resposta = () => 'Oi, Ana! Quero acertar o formato.', 
   return { raiz, envios, claude, registros, post, get, marcas, existentes };
 }
 
-test('a instrução do painel vai a todo agente com o fim do turno: só os testes da área e nada em segundo plano depois da resposta', () => {
+test('dashboard instruction goes to every agent with turn end: only area tests and nothing in background after answer', () => {
   const pedido = comFormatoDoPainel('corrige o card');
   const instrucao = pedido.slice(0, pedido.indexOf('[Mensagem do dono]'));
   assert.match(instrucao, /nunca a suíte inteira \(`npm test`/);
@@ -57,14 +57,14 @@ test('a instrução do painel vai a todo agente com o fim do turno: só os teste
   assert.ok(pedido.endsWith('[Mensagem do dono]\ncorrige o card'));
 });
 
-test('semFormatoDoPainel desfaz comFormatoDoPainel; texto sem a instrução volta como veio', () => {
+test('semFormatoDoPainel undoes comFormatoDoPainel; text without instruction returns as came', () => {
   for (const t of ['oi', '', 'duas\nlinhas\n\ncom parágrafo', 'cito [Mensagem do dono]\nno meio', '[Instrução do painel, não é do dono] escrito à mão'])
     assert.equal(semFormatoDoPainel(comFormatoDoPainel(t)), t, JSON.stringify(t));
   for (const t of ['oi', '[Instrução do painel, não é do dono] escrito à mão', '[Instrução do painel, não é do dono]\nsem a marca do dono', undefined, null])
     assert.equal(semFormatoDoPainel(t), t, JSON.stringify(t));
 });
 
-test('/api/agentes diz quem falta se apresentar', async (t) => {
+test('/api/agentes says who still needs to introduce', async (t) => {
   const s = await subir(t);
   const { agentes } = await (await s.get('/api/agentes')).json();
   assert.equal(agentes.find((a) => a.id === 'novo').faltaSeApresentar, true);
@@ -72,7 +72,7 @@ test('/api/agentes diz quem falta se apresentar', async (t) => {
   assert.equal(agentes.find((a) => a.id === 'revy').faltaSeApresentar, undefined);
 });
 
-test('apresentação pelo gateway: pedido escondido com o que o dono escreveu, marca tirada, só a fala é gravada, segunda vez 409', async (t) => {
+test('intro by gateway: hidden request with what owner wrote, mark removed, only speech written, second time 409', async (t) => {
   const s = await subir(t);
   const r = await s.post('/api/agente/mensagem', { conversa: ID(1), agente: 'novo', apresentacao: true, modelo: 'opencode-go/deepseek-v4.1-flash', esforco: 'max' });
   assert.equal(r.status, 200);
@@ -89,7 +89,7 @@ test('apresentação pelo gateway: pedido escondido com o que o dono escreveu, m
   assert.equal(de_novo.status, 409); assert.equal(s.envios.length, 1);
 });
 
-test('apresentação pelo Claude Code usa o mesmo caminho e o mesmo pedido', async (t) => {
+test('intro by Claude Code uses same path and request', async (t) => {
   const s = await subir(t);
   const r = await s.post('/api/claude-code/mensagem', { conversa: ID(3), agente: 'novo2', apresentacao: true, modelo: 'claude-code', esforco: 'high' });
   assert.equal(r.status, 200);
@@ -98,7 +98,7 @@ test('apresentação pelo Claude Code usa o mesmo caminho e o mesmo pedido', asy
   assert.equal(s.marcas().novo2.faltaSeApresentar, undefined);
 });
 
-test('Revy e agente antigo não se apresentam; a mensagem comum segue gravando as duas falas', async (t) => {
+test('Revy and old agent do not introduce; common message keeps writing both speeches', async (t) => {
   const s = await subir(t);
   assert.equal((await s.post('/api/agente/mensagem', { conversa: ID(4), apresentacao: true })).status, 400);
   assert.equal((await s.post('/api/agente/mensagem', { conversa: ID(5), agente: 'antigo', apresentacao: true })).status, 409);
@@ -107,13 +107,13 @@ test('Revy e agente antigo não se apresentam; a mensagem comum segue gravando a
   assert.deepEqual(s.registros[0].mensagens.map((m) => m.role), ['user', 'assistant']);
 });
 
-test('fala que falhou devolve a marca: a próxima abertura tenta de novo', async (t) => {
+test('failed speech returns mark: next open retries', async (t) => {
   const s = await subir(t, { falhar: true });
   assert.equal((await s.post('/api/agente/mensagem', { conversa: ID(7), agente: 'novo', apresentacao: true })).status, 502);
   assert.equal(s.marcas().novo.faltaSeApresentar, true);
 });
 
-test('bloco rotina na fala vira proposta pendente do agente (sem criar nada), uma só vez; a conversa lê pelo GET', async (t) => {
+test('rotina block in speech becomes agent pending proposal (creating nothing), once; conversation reads by GET', async (t) => {
   const s = await subir(t, { resposta: () => `Proponho esta rotina.\n${ROTINA}` });
   await s.post('/api/agente/mensagem', { conversa: ID(8), agente: 'novo', texto: 'às 8h' });
   await s.post('/api/agente/mensagem', { conversa: ID(8), agente: 'novo', texto: 'pode ser' });
@@ -132,7 +132,7 @@ test('bloco rotina na fala vira proposta pendente do agente (sem criar nada), um
   assert.deepEqual(depois.pendentes, []); assert.equal(depois.criadas.length, 1); assert.equal(depois.criadas[0].nome, 'Notícias de IA');
 });
 
-test('rotina por evento do agente mostra o nome dele, não o id', async (t) => {
+test('agent event routine shows its name, not id', async (t) => {
   const s = await subir(t);
   await writeFile(join(s.raiz, 'config', 'cliente.json'), JSON.stringify({ modulos: { rotinasEvento: true } }));
   await proporCron(s.raiz, { pessoa: 'ana', agente: 'novo', gatilho: { tipo: 'github', alvo: 'prs', consulta: 'repo:a/b is:open review-requested:@me' }, executor: { tipo: 'agente' }, pedido: 'olhar as PRs', agora: T });
@@ -141,7 +141,7 @@ test('rotina por evento do agente mostra o nome dele, não o id', async (t) => {
   assert.equal(l.pendentes[0].executorTipo, 'agente');
 });
 
-test('bloco rotina malformado não propõe nada, no agente nem na Revy', async (t) => {
+test('malformed rotina block proposes nothing, on agent or Revy', async (t) => {
   const s = await subir(t, { resposta: () => '```rotina\n{"horario":"não é cron","pedido":"x"}\n```' });
   await s.post('/api/agente/mensagem', { conversa: ID(9), agente: 'novo', texto: 'oi' });
   await s.post('/api/agente/mensagem', { conversa: ID(10), texto: 'oi' });
@@ -150,7 +150,7 @@ test('bloco rotina malformado não propõe nada, no agente nem na Revy', async (
 
 // Equal agents: Revy writes block too. Its routine runs with shell, so block follows same path as its
 // propor_cron: pending proposal, without `agente`, which only owner Create (queue approval) creates. Nothing created directly.
-test('bloco rotina na conversa da Revy vira proposta pendente da Revy; só a aprovação da fila cria', async (t) => {
+test('rotina block in Revy conversation becomes Revy pending proposal; only queue approval creates', async (t) => {
   const s = await subir(t, { resposta: () => `Posso deixar isso rodando.\n\n${ROTINA}` });
   assert.equal((await s.post('/api/agente/mensagem', { conversa: ID(10), texto: 'me mande as notícias' })).status, 200);
   const fila = await pendentes(s.raiz);
@@ -168,7 +168,7 @@ test('bloco rotina na conversa da Revy vira proposta pendente da Revy; só a apr
   assert.deepEqual(depois.pendentes, []); assert.equal(depois.criadas.length, 1); assert.equal(depois.criadas[0].nome, 'Notícias de IA');
 });
 
-test('o formato dos blocos vai só na mensagem enviada ao agente pelo painel, não na gravada nem fora do painel', async (t) => {
+test('block format goes only in message dashboard sends agent, not in stored or outside dashboard', async (t) => {
   const s = await subir(t);
   await s.post('/api/agente/mensagem', { conversa: ID(11), agente: 'antigo', texto: 'oi' });
   assert.match(s.envios[0].texto, /```opcoes/); assert.match(s.envios[0].texto, /oi$/);
@@ -181,7 +181,7 @@ test('o formato dos blocos vai só na mensagem enviada ao agente pelo painel, n�
   assert.ok(!md.includes('FORMATO_DA_FALA'));
 });
 
-test('no máximo 2 propostas do agente esperando; a terceira é ignorada', async (t) => {
+test('at most 2 agent proposals waiting; third ignored', async (t) => {
   const tres = [1, 2, 3].map((n) => '```rotina\n' + JSON.stringify({ horario: `0 ${n} * * *`, pedido: `Pedido ${n}` }) + '\n```').join('\n');
   const s = await subir(t, { resposta: () => tres });
   await s.post('/api/agente/mensagem', { conversa: ID(13), agente: 'novo', texto: 'oi' });
@@ -189,7 +189,7 @@ test('no máximo 2 propostas do agente esperando; a terceira é ignorada', async
   assert.deepEqual((await pendentes(s.raiz)).map((p) => p.pedido).sort(), ['Pedido 1', 'Pedido 2']);
 });
 
-test('apresentação: conversa inválida ou já existente não gasta a marca; reivindicação velha sem fala vale de novo', async (t) => {
+test('intro: invalid or existing conversation spends no mark; old claim without speech counts again', async (t) => {
   const s = await subir(t);
   assert.equal((await s.post('/api/agente/mensagem', { conversa: 'abc', agente: 'novo', apresentacao: true })).status, 400);
   s.existentes.add(ID(14));
@@ -201,7 +201,7 @@ test('apresentação: conversa inválida ou já existente não gasta a marca; re
   assert.equal(s.marcas().novo.faltaSeApresentar, undefined);
 });
 
-test('criar com a IA escolhida guarda a preferência da pessoa para esse agente; escolha torta não derruba o criar', async (t) => {
+test('creating with chosen AI keeps person preference for that agent; crooked choice does not take down create', async (t) => {
   const s = await subir(t), dados = { nome: 'Agente Qualquer', personagem: 'agenda', faz: 'x', instrucoes: '', contas: [] };
   const criado = await (await s.post('/api/agentes/criar', { dados, escolha: { agente: 'outro', modelo: 'claude-code:opus', esforco: 'high' } })).json();
   assert.deepEqual(preferenciasDe(s.raiz, 'ana').escolhas, { [criado.id]: { modelo: 'claude-code:opus', esforco: 'high' } });
@@ -210,7 +210,7 @@ test('criar com a IA escolhida guarda a preferência da pessoa para esse agente;
   assert.deepEqual(Object.keys(preferenciasDe(s.raiz, 'ana').escolhas), [criado.id]);
 });
 
-test('criar com modelo "secretaria" deixa a proposta "Resumo da manhã, seg-sex 08:00" na fila; sem modelo, nenhuma', async (t) => {
+test('creating with "secretaria" template leaves proposal "Resumo da manhã, seg-sex 08:00" in queue; without template, none', async (t) => {
   const s = await subir(t);
   const dados = { nome: 'Secretária', personagem: 'agenda', faz: 'x', instrucoes: '', contas: [] };
   const sem = await s.post('/api/agentes/criar', { dados: { ...dados, nome: 'Sem modelo' } });
@@ -231,7 +231,7 @@ test('criar com modelo "secretaria" deixa a proposta "Resumo da manhã, seg-sex 
   assert.equal((await pendentes(s.raiz)).length, 1);
 });
 
-test('a primeira fala do agente novo é pedida no idioma da pessoa', async t => {
+test('new agent first speech asked in person language', async t => {
   const raiz = await mkdtemp(join(tmpdir(), 'apresenta-en-')); t.after(() => rm(raiz, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
   await mkdir(join(raiz, 'config', 'perfis'), { recursive: true });
   await writeFile(arquivoPessoas(raiz), JSON.stringify({ ana: { dono: true }, zoe: {} }));

@@ -109,7 +109,7 @@ const proposta = {
   id: 'p1', pessoa: 'gustavo', caminho: 'MEMORY.md', linha: '- 2026-10-20: exemplo', criadaEm: '2026-10-20T22:07:00Z', estado: 'pendente',
 };
 
-test('item da proposta no sino: rosto ao lado, texto em coluna, botões de 40px e nada sai da largura no painel estreito', { skip: !CHROME, timeout: 60000 }, async t => {
+test('bell proposal item: face aside, column text, 40px buttons, nothing leaves width in narrow panel', { skip: !CHROME, timeout: 60000 }, async t => {
   const p = await pagina(t, {
     contexto: 'painel',
     pendentes: [{ ...proposta, linha: '- 2026-10-20: demonstração com uma linha longa para revisar antes de aprovar' }],
@@ -133,7 +133,7 @@ test('item da proposta no sino: rosto ao lado, texto em coluna, botões de 40px 
   conferir(await medir());
 });
 
-test('gaveta usa um único scroller e ocupa a área útil em desktop e celular', { skip: !CHROME, timeout: 60000 }, async t => {
+test('drawer uses single scroller and fills usable area on desktop and phone', { skip: !CHROME, timeout: 60000 }, async t => {
   const p = await pagina(t, { pendentes: [proposta] });
   await p.setViewportSize({ width: 1024, height: 768 });
   await p.click('#notif-botao');
@@ -156,7 +156,7 @@ test('gaveta usa um único scroller e ocupa a área útil em desktop e celular',
   assert.ok(celular.topo <= 57 && celular.fundo <= 13, JSON.stringify(celular));
 });
 
-test('Tab sai do botão fechar e alcança Ver colheita quando nada espera por você', { skip: !CHROME, timeout: 60000 }, async t => {
+test('Tab leaves close button and reaches See harvest when nothing waits', { skip: !CHROME, timeout: 60000 }, async t => {
   const p = await pagina(t);
   await p.click('#notif-botao');
   await p.waitForFunction(() => document.activeElement?.classList.contains('notif-x'));
@@ -168,13 +168,13 @@ test('Tab sai do botão fechar e alcança Ver colheita quando nada espera por vo
   assert.equal(await p.locator('.notif-colheita .notif-sec').getAttribute('aria-expanded'), 'true');
 });
 
-test('a gaveta se chama Notificações: a fila deixou de ser o assunto do sino', { skip: !CHROME, timeout: 60000 }, async t => {
+test('drawer is called Notifications: queue no longer bell subject', { skip: !CHROME, timeout: 60000 }, async t => {
   const p = await pagina(t, { pendentes: [] });
   await p.click('#notif-botao');
   assert.equal(await p.locator('#notif-titulo').textContent(), 'Notificações');
 });
 
-test('aviso de rotina acende só o ponto, sem número; fica em Para saber; abrir a gaveta apaga o ponto', { skip: !CHROME, timeout: 60000 }, async t => {
+test('routine notice lights dot only, no number; stays in For your information; opening drawer clears dot', { skip: !CHROME, timeout: 60000 }, async t => {
   const p = await pagina(t, { pendentes: [] });
   await p.waitForFunction(() => document.querySelector('#notif-botao')?.getAttribute('aria-label') === 'Notificações: 1 aviso novo');
   assert.equal(await p.locator('#notif-n').textContent(), '');
@@ -189,7 +189,7 @@ test('aviso de rotina acende só o ponto, sem número; fica em Para saber; abrir
 
 // Agent notice (ops/operacao/aviso-de-agente.mjs): character face, agent name, earlier notices of same conversation
 // on a line and button to conversation. Invented-id agent. Screenshots: PRINTS_AVISOS=<folder>.
-test('aviso de agente no sino: o que espera ação em Precisa de você (conta no número e sai quando o card anda), o resto em Para saber', { skip: !CHROME, timeout: 60000 }, async t => {
+test('agent notice on bell: waiting action in Needs you (counts and leaves when card moves), rest in For your information', { skip: !CHROME, timeout: 60000 }, async t => {
   const conversa = '00000000-0000-4000-8000-000000000042', outra = '00000000-0000-4000-8000-000000000043';
   const agentes = [{ id: 'zq-inventado-77', nome: 'Faísca', personagem: 'ideias', esteira: {} }];
   const quando = new Date(Date.now() - 4 * 60_000).toISOString();
@@ -235,7 +235,7 @@ test('aviso de agente no sino: o que espera ação em Precisa de você (conta no
   assert.equal(await p.locator('#notif-n').innerText(), '');
 });
 
-test('card que a página viu mudar (painel-sino): o sino relê na hora, sem foco nem os 45 s; e a fila de propostas fora não segura os cards', { skip: !CHROME, timeout: 60000 }, async t => {
+test('card page saw change (painel-sino): bell rereads at once, without focus or 45 s; outside proposal queue does not hold cards', { skip: !CHROME, timeout: 60000 }, async t => {
   const conversa = '00000000-0000-4000-8000-000000000052';
   const agentes = [{ id: 'zq-inventado-52', nome: 'Brasa', personagem: 'ideias', esteira: {} }];
   let cards = [{ numero: 52, titulo: 'Tela de busca', tipo: 'travou', conversa, agente: 'zq-inventado-52', atualizado: new Date().toISOString() }];
@@ -255,7 +255,7 @@ test('card que a página viu mudar (painel-sino): o sino relê na hora, sem foco
 const FOTOS = process.env.FOTOS_NOTIF;
 const fatoColeta = (id, texto, tags) => ({ id, pessoa: 'coleta', caminho: 'Projects/assuntos-dos-donos/MEMORY.md', linha: '- 2026-11-01 [' + tags + ']: ' + texto + ' (via coleta)', criadaEm: '2026-11-01T23:45:00Z', estado: 'pendente' });
 
-test('fato da coleta: item sem linha crua, Ver os detalhes abre o pop-up, Esc fecha só ele e decidir segue para a próxima', { skip: !CHROME, timeout: 60000 }, async t => {
+test('collection fact: item without raw line, See details opens popup, Esc closes only it, deciding moves to next', { skip: !CHROME, timeout: 60000 }, async t => {
   const pendentes = [
     fatoColeta('f1', 'Falta regra para quem usa a Transferência de Potencial Construtivo e depois quer construir com potencial adicional no mesmo imóvel.', 'regra · Gmail "Re: 25.0.000170050-5 — dúvidas sobre a complementação" · link https://mail.google.com/mail/u/0/#inbox/1a18'),
     fatoColeta('f2', 'Ana precisa autorizar o acesso à pasta 10.6 Incorporação.', 'pendência · até 2026-11-20 · Gmail "Solicitação de compartilhamento" · link https://mail.google.com/mail/u/0/#inbox/1a19 · não conferido'),
@@ -295,7 +295,7 @@ test('fato da coleta: item sem linha crua, Ver os detalhes abre o pop-up, Esc fe
   await dlg.waitFor({ state: 'hidden' });
 });
 
-test('aviso novo traz negrito, bullets e Ver mais; o link ?fila=<id> abre o pop-up da proposta', { skip: !CHROME, timeout: 60000 }, async t => {
+test('new notice brings bold, bullets and See more; ?fila=<id> link opens proposal popup', { skip: !CHROME, timeout: 60000 }, async t => {
   const novo = fatoColeta('f9', 'Ana precisa autorizar o acesso à pasta 10.6 Incorporação.', 'pendência · até 2026-11-20 · Gmail "Solicitação de compartilhamento" · link https://mail.google.com/a');
   const pendentes = [];
   const p = await pagina(t, { contexto: 'painel', pendentes, multipessoa: true });
@@ -319,7 +319,7 @@ test('aviso novo traz negrito, bullets e Ver mais; o link ?fila=<id> abre o pop-
   assert.equal(new URL(p.url()).search, '');
 });
 
-test('fila de uma pessoa (sem multipessoa): cartão como hoje e nada de pop-up', { skip: !CHROME, timeout: 60000 }, async t => {
+test('one-person queue (not multi): card as today, no popup', { skip: !CHROME, timeout: 60000 }, async t => {
   const p = await pagina(t, { contexto: 'painel', pendentes: [{ ...proposta, pessoa: 'ana' }] });
   await p.click('#notif-botao'); await p.waitForSelector('.fila-card');
   assert.equal(await p.locator('.fila-card .fila-linha').count(), 1);
@@ -328,7 +328,7 @@ test('fila de uma pessoa (sem multipessoa): cartão como hoje e nada de pop-up',
   assert.equal(await p.locator('dialog.fila-det').count(), 0);
 });
 
-test('fila de uma pessoa: a rotina proposta mostra o horário em palavras; o personalizado guarda o cron na dica', { skip: !CHROME, timeout: 60000 }, async t => {
+test('one-person queue: proposed routine shows time in words; custom keeps cron in tooltip', { skip: !CHROME, timeout: 60000 }, async t => {
   const cron = (id, horario, quandoTexto, personalizado) => ({ id, tipo: 'cron', pessoa: 'ana', horario, quandoTexto, ...(personalizado && { personalizado }), pedido: 'resumir a caixa', enviaPara: [], acoes: [], criado: Date.now() });
   const p = await pagina(t, { contexto: 'painel', pendentes: [cron('c1', '25 9 * * *', 'Todo dia, às 09:25'), cron('c2', '0 8 */2 * *', 'Horário personalizado', true)] });
   await p.click('#notif-botao'); await p.waitForSelector('.fila-card');
@@ -336,7 +336,7 @@ test('fila de uma pessoa: a rotina proposta mostra o horário em palavras; o per
   assert.deepEqual(horarios, [['Todo dia, às 09:25', ''], ['Horário personalizado', '0 8 */2 * *']]);
 });
 
-test('fila: rotina por evento mostra Dispara, Quem faz e Pode, sem "Horário inválido" nem "só lê e responde", e texto hostil não vira HTML', { skip: !CHROME, timeout: 60000 }, async t => {
+test('queue: event routine shows Fires, Who does, May, without "Horário inválido" or "só lê e responde", hostile text not HTML', { skip: !CHROME, timeout: 60000 }, async t => {
   const hostil = '<img src=x onerror="window.__xss=1">';
   const evento = [['Dispara', 'Quando pedirem seu review numa PR de ' + hostil], ['Leitura', 'usa o login do GitHub do servidor (o do dono)'], ['Quem faz', 'Claude Code, conta trabalho, repo ' + hostil], ['Entrega', 'review pendente para o dono enviar'], ['Pode', 'ler a PR e deixar um review pendente; enviar só com o seu manda']];
   const p = await pagina(t, { contexto: 'painel', pendentes: [{ id: 'e1', tipo: 'cron', pessoa: 'dono', gatilho: { tipo: 'github' }, evento, executorTipo: 'claude-code', pedido: 'revisar a PR', enviaPara: [], acoes: [], criado: Date.now() }] });
@@ -352,7 +352,7 @@ test('fila: rotina por evento mostra Dispara, Quem faz e Pode, sem "Horário inv
   assert.equal(await p.evaluate(() => window.__xss), undefined);
 });
 
-test('sem multipessoa, ?fila=<id> só abre a gaveta e o aviso é o texto de hoje', { skip: !CHROME, timeout: 60000 }, async t => {
+test('without multi-person, ?fila=<id> only opens drawer and notice is today\'s text', { skip: !CHROME, timeout: 60000 }, async t => {
   const pendentes = [];
   const p = await pagina(t, { contexto: 'painel', pendentes });
   await p.waitForLoadState('networkidle');
@@ -370,7 +370,7 @@ test('sem multipessoa, ?fila=<id> só abre a gaveta e o aviso é o texto de hoje
   assert.equal(await p.locator('dialog.fila-det').count(), 0);
 });
 
-test('o formato troca na leitura seguinte quando o módulo liga ou desliga', { skip: !CHROME, timeout: 60000 }, async t => {
+test('format swaps on next read when module on or off', { skip: !CHROME, timeout: 60000 }, async t => {
   let multi = false;
   const p = await pagina(t, { contexto: 'painel', pendentes: [{ ...proposta, pessoa: 'ana' }], multipessoa: () => multi });
   // One person: content opens in place (details); shared queue: "See details" opens popup.
@@ -381,7 +381,7 @@ test('o formato troca na leitura seguinte quando o módulo liga ou desliga', { s
   await p.waitForSelector('.fila-card details .fila-linha', { state: 'attached' });
 });
 
-test('proposta já resolvida por outro dono: o pop-up diz isso e a gaveta segue', { skip: !CHROME, timeout: 60000 }, async t => {
+test('proposal already resolved by another owner: popup says so and drawer goes on', { skip: !CHROME, timeout: 60000 }, async t => {
   const pendentes = [];
   const p = await pagina(t, { contexto: 'painel', pendentes, multipessoa: true });
   await p.waitForLoadState('networkidle');
@@ -402,7 +402,7 @@ test('proposta já resolvida por outro dono: o pop-up diz isso e a gaveta segue'
   assert.equal(await p.locator('.notif.aberta').count(), 0);
 });
 
-test('o item Propostas do menu abre a gaveta sem sair da página', { skip: !CHROME, timeout: 60000 }, async t => {
+test('menu Proposals item opens drawer without leaving page', { skip: !CHROME, timeout: 60000 }, async t => {
   const p = await pagina(t, { contexto: 'painel', pendentes: [{ ...proposta, pessoa: 'ana' }], multipessoa: true });
   const antes = p.url();
   await p.click('#trilho [data-s="fila"]');
@@ -410,7 +410,7 @@ test('o item Propostas do menu abre a gaveta sem sair da página', { skip: !CHRO
   assert.equal(p.url(), antes);
 });
 
-test('pedido de colaborador no sino: "Ana pediu a Financas para…", rosto da pessoa, Aprovar decide por POST e o item mostra o resultado', { skip: !CHROME, timeout: 60000 }, async t => {
+test('collaborator request on bell: "Ana pediu a Financas para…", person face, Approve decides by POST and item shows result', { skip: !CHROME, timeout: 60000 }, async t => {
   const aprovacoes = [{ id: 'ap1', agente: 'financas', pessoa: 'ana', aprovador: 'gustavo', caminho: 'painel', sessao: 's1', titulo: 'Enviar <i>e-mail</i>?', criado: Date.now(), expira: Date.now() + 3600000 }];
   const decididos = [];
   const p = await pagina(t, { contexto: 'painel', aprovacoes, decididos });
@@ -427,7 +427,7 @@ test('pedido de colaborador no sino: "Ana pediu a Financas para…", rosto da pe
   await p.waitForFunction(() => document.querySelector('#notif-n')?.hidden === true || document.querySelector('#notif-n')?.textContent === '');
 });
 
-test('pedido de review no sino: a frase da PR, a explicação, só "Ver review" no cartão, prazo em dias e texto como texto', { skip: !CHROME, timeout: 60000 }, async t => {
+test('review request on bell: PR sentence, explanation, only "Ver review" on card, deadline in days, text as text', { skip: !CHROME, timeout: 60000 }, async t => {
   const aprovacoes = [{ id: 'rev1', tipo: 'review', agente: 'desenvolvedor', caminho: 'rotina', sessao: null, titulo: 'Enviar o review da #530', onde: 'GitHub', detalhes: [['PR', '#530 de ana'], ['Comentários', '1']], criado: Date.now(), expira: Date.now() + 7 * 864e5 + 60000,
     review: { slug: 'acme/app', numero: 530, corpo: 'ok', explicacao: 'A <b>PR</b> está boa.', comentarios: [{ caminho: 'a.ts', linha: 1, texto: 'x' }] } }];
   const p = await pagina(t, { contexto: 'painel', aprovacoes, decididos: [] });
@@ -444,7 +444,7 @@ test('pedido de review no sino: a frase da PR, a explicação, só "Ver review" 
   assert.match(await caixa.locator('.notif-meta').textContent(), /GitHub · vence em 7 dias/);
 });
 
-test('pedido de review no sino: "Ver review" abre o pop-up com o corpo e os comentários como texto; Esc fecha só ele e o foco volta', { skip: !CHROME, timeout: 60000 }, async t => {
+test('review request on bell: "Ver review" opens popup with body and comments as text; Esc closes only it, focus returns', { skip: !CHROME, timeout: 60000 }, async t => {
   const corpo = 'Resumo da review.\n\n<img src=x onerror="window.__xss=1"> duas linhas\nterceira';
   const review = { slug: 'acme/app', numero: 530, url: 'https://github.com/acme/app/pull/530', corpo, comentarios: [{ caminho: 'src/a.ts', linha: 12, texto: '<b>Missing</b> null check.\nSegunda linha.' }, { caminho: 'src/b.ts', linha: null, texto: 'Sem linha.' }] };
   const aprovacoes = [{ id: 'rev1', tipo: 'review', agente: 'financas', caminho: 'rotina', sessao: null, titulo: 'Enviar o review da #530', onde: 'GitHub', detalhes: [['PR', '#530 de ana']], criado: Date.now(), expira: Date.now() + 7 * 864e5, texto: 'aviso', review }];
@@ -474,7 +474,7 @@ test('pedido de review no sino: "Ver review" abre o pop-up com o corpo e os come
   assert.equal(await p.evaluate(() => document.activeElement?.textContent), 'Ver review');
 });
 
-test('pedido de review antigo, sem o corpo guardado: o pop-up mostra o texto do aviso; pedido comum não tem "Ver review"', { skip: !CHROME, timeout: 60000 }, async t => {
+test('old review request, without stored body: popup shows notice text; common request lacks "Ver review"', { skip: !CHROME, timeout: 60000 }, async t => {
   const texto = 'PR #529 de ana: 1 comentário\nResumo: <i>ok</i>';
   const aprovacoes = [
     { id: 'rev0', tipo: 'review', agente: 'financas', caminho: 'rotina', sessao: null, titulo: 'Enviar o review da #529', onde: 'GitHub', detalhes: [], criado: Date.now(), expira: Date.now() + 864e5, texto, review: { numero: 529, url: 'javascript:alert(1)', corpo: null, comentarios: [] } },
@@ -494,7 +494,7 @@ test('pedido de review antigo, sem o corpo guardado: o pop-up mostra o texto do 
   assert.equal(await p.locator('#notif-voce').getByRole('link', { name: 'Abrir no GitHub' }).count(), 0, 'sem slug, sem link no sino');
 });
 
-test('pop-up da review: cada escolha manda o evento certo ao servidor; Descartar recusa sem evento; pedido comum segue Aprovar e Recusar', { skip: !CHROME, timeout: 90000 }, async t => {
+test('review popup: each choice sends right event; Discard refuses without event; common request stays Approve and Refuse', { skip: !CHROME, timeout: 90000 }, async t => {
   for (const [rotulo, evento, feito] of [
     ['Pedir mudanças', 'REQUEST_CHANGES', 'Pedido de mudanças: mando ao GitHub em até 1 min.'],
     ['Aprovar a PR', 'APPROVE', 'PR aprovada: mando ao GitHub em até 1 min.'],
@@ -534,7 +534,7 @@ test('pop-up da review: cada escolha manda o evento certo ao servidor; Descartar
   assert.deepEqual(d2, [{ id: 'ap1', decisao: 'recusar' }]);
 });
 
-test('Prospecção no sino: texto e nicho são aviso com Abrir conversa; os envios viram um item e o pop-up manda só as marcadas; decidido some na releitura', { skip: !CHROME, timeout: 60000 }, async t => {
+test('Prospecting on bell: text and niche are notice with Open conversation; sends become one item, popup sends only checked; decided vanishes on reread', { skip: !CHROME, timeout: 60000 }, async t => {
   const prospeccao = [
     { id: 1, agente: 'vendas', nomeDoAgente: 'Vendas', tipo: 'texto', criada: new Date().toISOString(), texto: { chave: 'abertura', atual: 'Oi', nova: '<b>Oi</b>' }, aviso: 'Vendas propôs um texto: abertura', link: '/conversa?agente=vendas' },
     { id: 2, agente: 'vendas', nomeDoAgente: 'Vendas', tipo: 'nicho', criada: new Date().toISOString(), nicho: { nome: 'Pet <img src=x onerror=alert(1)>' }, aviso: 'x', link: '/conversa?agente=vendas' },
@@ -577,7 +577,7 @@ test('Prospecção no sino: texto e nicho são aviso com Abrir conversa; os envi
   await p.waitForFunction(() => ![...document.querySelectorAll('#notif-voce .notif-titulo')].some(n => /propôs/.test(n.textContent)));
 });
 
-test('sino: × tira um item, Limpar tira tudo sem decidir nada, Desfazer volta; vale depois de recarregar e item novo aparece', { skip: !CHROME, timeout: 60000 }, async t => {
+test('bell: × removes item, Clear removes all deciding nothing, Undo returns; holds after reload and new item shows', { skip: !CHROME, timeout: 60000 }, async t => {
   // The 6 old text proposals (without round) and a PIX; fake server routine notice stays in For your information.
   const prospeccao = [1, 2, 3, 4, 5, 6].map(id => ({ id, agente: 'vendas', nomeDoAgente: 'Vendas', tipo: 'texto', rodada: null, criada: `2026-12-0${id}T10:00:00.000Z`, texto: { chave: 'abertura' }, link: '/conversa?agente=vendas' }));
   prospeccao.push({ id: 8, agente: 'vendas', nomeDoAgente: 'Vendas', tipo: 'pix', criada: new Date().toISOString() });
@@ -630,7 +630,7 @@ test('sino: × tira um item, Limpar tira tudo sem decidir nada, Desfazer volta; 
   assert.deepEqual(await p.locator('#notif-voce .notif-item').evaluateAll(l => l.map(li => li.dataset.chave)), ['prosp-9']);
 });
 
-test('sino sem a rota de dispensar (não é o dono): nem × nem Limpar', { skip: !CHROME, timeout: 60000 }, async t => {
+test('bell without dismiss route (not owner): no × or Clear', { skip: !CHROME, timeout: 60000 }, async t => {
   const p = await pagina(t, { aprovacoes: [{ id: 'ap1', agente: 'revy', caminho: 'telegram', titulo: 'Você quer mandar um e-mail?', onde: 'Gmail', criado: Date.now(), expira: Date.now() + 3600e3 * 5, detalhes: [] }] });
   await p.waitForFunction(() => document.querySelector('#notif-n')?.textContent === '1');
   await p.click('#notif-botao');
@@ -642,7 +642,7 @@ test('sino sem a rota de dispensar (não é o dono): nem × nem Limpar', { skip:
 // What /api/configuracoes returns: Claude logged, rest to do (1 of 4).
 const config = (extra = {}) => ({ claude: { disponivel: true, logado: true, contas: null }, deepseek: { via: null }, composio: { ligada: false }, github: { gh: true, logado: false, conta: null }, desktop: false, sessao: 's1', ...extra });
 
-test('configuração pendente: o sino conta o item, mostra o placar e Continuar leva ao primeiro passo que falta', { skip: !CHROME, timeout: 60000 }, async t => {
+test('pending setup: bell counts item, shows score, Continue leads to first missing step', { skip: !CHROME, timeout: 60000 }, async t => {
   const p = await pagina(t, { contexto: 'painel', sino: new Map(), configuracoes: config() });
   await p.waitForFunction(() => document.querySelector('#notif-n')?.textContent === '1');
   await p.click('#notif-botao');
@@ -654,7 +654,7 @@ test('configuração pendente: o sino conta o item, mostra o placar e Continuar 
   await Promise.all([p.waitForURL('**/configuracoes?passo=deepseek', { waitUntil: 'commit' }), item.locator('a.notif-pri').click()]);
 });
 
-test('GitHub pela metade (só o Desenvolvedor): o sino ainda diz que falta o GitHub e leva ao passo dele', { skip: !CHROME, timeout: 60000 }, async t => {
+test('half GitHub (Developer only): bell still says GitHub missing and leads to its step', { skip: !CHROME, timeout: 60000 }, async t => {
   const configuracoes = config({ deepseek: { via: 'opencode-go' }, composio: { ligada: true }, github: { gh: true, logado: true, conta: 'ana', agentes: { ligado: false, conta: null } } });
   const p = await pagina(t, { contexto: 'painel', sino: new Map(), configuracoes });
   await p.waitForFunction(() => document.querySelector('#notif-n')?.textContent === '1');
@@ -666,7 +666,7 @@ test('GitHub pela metade (só o Desenvolvedor): o sino ainda diz que falta o Git
   await Promise.all([p.waitForURL('**/configuracoes?passo=github', { waitUntil: 'commit' }), item.locator('a.notif-pri').click()]);
 });
 
-test('configuração dispensada: some do sino até o próximo login, e só volta se ainda faltar algo', { skip: !CHROME, timeout: 60000 }, async t => {
+test('dismissed setup: leaves bell until next login, returns only if still missing', { skip: !CHROME, timeout: 60000 }, async t => {
   let cfg = config();
   const sino = new Map();
   const p = await pagina(t, { contexto: 'painel', sino, configuracoes: () => cfg });
@@ -692,7 +692,7 @@ test('configuração dispensada: some do sino até o próximo login, e só volta
   assert.equal(await item.count(), 0);
 });
 
-test('configuração completa ou quem não é o dono: o sino não mostra o item', { skip: !CHROME, timeout: 60000 }, async t => {
+test('complete setup or non-owner: bell shows no item', { skip: !CHROME, timeout: 60000 }, async t => {
   // GitHub without gh (outside desktop): Developer access does not count, agents' (Composio) suffices.
   for (const configuracoes of [config({ deepseek: { via: 'deepseek' }, composio: { ligada: true }, github: { gh: false, logado: false, conta: null, agentes: { ligado: true, conta: '@ana' } } }), 403]) {
     const p = await pagina(t, { contexto: 'painel', sino: new Map(), configuracoes });
@@ -704,7 +704,7 @@ test('configuração completa ou quem não é o dono: o sino não mostra o item'
   }
 });
 
-test('colheita vazia não avisa: nada de relatório pronto, e o Limpar segue apagado', { skip: !CHROME, timeout: 60000 }, async t => {
+test('empty harvest does not warn: no ready report, Clear stays off', { skip: !CHROME, timeout: 60000 }, async t => {
   const pedidos = [], p = await pagina(t, { avisos: { avisos: [], novos: 0 }, sino: new Map(), pedidos, colheita: { texto: 'Colheita: nada novo esta semana.', itens: 0 } });
   const lida = p.waitForResponse(r => r.url().endsWith('/api/fila/colheita'));
   await p.click('#notif-botao'); await lida; await p.waitForTimeout(300);
@@ -713,7 +713,7 @@ test('colheita vazia não avisa: nada de relatório pronto, e o Limpar segue apa
   assert.equal(await p.locator('.notif-limpar').isDisabled(), true);
 });
 
-test('sem agente de Prospecção o sino não pede as rotas dela; com um, de qualquer id, pede', { skip: !CHROME, timeout: 60000 }, async t => {
+test('without Prospecting agent bell does not ask its routes; with one, any id, asks', { skip: !CHROME, timeout: 60000 }, async t => {
   const agente = { id: 'zq-inventado', nome: 'Inventado', personagem: 'agenda', tipo: 'comum' };
   const sem = [], com = [];
   const a = await pagina(t, { agentes: [agente], pedidos: sem });

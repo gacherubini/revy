@@ -20,7 +20,7 @@ const sem = { skip: !CHROME, timeout: 90_000 };
 const AGORA = Date.parse('2026-12-07T15:00:00Z'); // 12h in São Paulo
 const LIMITES = { janelas: { cincoHoras: { uso: 0.34, renovaEm: Date.parse('2026-12-08T00:00:00Z') }, seteDias: { uso: 0.65, renovaEm: Date.parse('2026-12-11T22:00:00Z') } }, lidoEm: AGORA };
 
-test('resumoDaConta: login, padrão e o uso das duas janelas; sem leitura diz sem dado', () => {
+test('resumoDaConta: login, default and use of two windows; without read says no data', () => {
   const r = resumoDaConta({ nome: 'pessoal', estado: 'logado', limites: LIMITES }, { padrao: 'pessoal', agora: AGORA });
   assert.deepEqual({ ...r, janelas: r.janelas.map((j) => [j.id, j.uso, j.vencida]) }, { estado: 'logada', logada: true, padrao: true, janelas: [['sessao', 0.34, false], ['semana', 0.65, false]] });
   const t = resumoDaConta({ nome: 'trabalho', estado: 'qualquer', limites: null }, { padrao: 'pessoal', agora: AGORA });
@@ -74,14 +74,14 @@ async function abrir(t, { largura = 1440, altura = 900, rota = '/ajustes#modelos
 const semRolagem = (p) => p.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
 const foto = async (p, nome) => { if (!FOTOS) return; mkdirSync(FOTOS, { recursive: true }); await p.screenshot({ path: join(FOTOS, nome), fullPage: true }); };
 
-test('desligado: Modelos mostra só o OpenCode', sem, async (t) => {
+test('off: Models shows only OpenCode', sem, async (t) => {
   const r = await abrir(t, { modulos: {} });
   await r.p.locator('#uso-opencode').waitFor();
   assert.equal(await r.p.locator('#contas-claude').count(), 0);
 });
 
 for (const largura of [1440, 390]) {
-  test(`dono a ${largura} px: lista com uso, adicionar abre o link e o código loga; remover pede confirmação`, sem, async (t) => {
+  test(`owner at${largura} px: list with use, add opens link and code logs in; remove asks confirmation`, sem, async (t) => {
     const { p, raiz } = await abrir(t, { largura });
     const pessoal = p.locator('[data-conta="pessoal"]');
     await pessoal.waitFor();
@@ -118,7 +118,7 @@ for (const largura of [1440, 390]) {
   });
 }
 
-test('conta nova cujo login termina sozinho (no PC): a linha fica logada sem código nenhum', sem, async (t) => {
+test('new account whose login ends itself (on PC): line logged without any code', sem, async (t) => {
   const { p, sozinhas } = await abrir(t);
   await p.locator('#cc-adicionar').waitFor();
   await p.locator('#cc-adicionar').click();
@@ -136,7 +136,7 @@ test('conta nova cujo login termina sozinho (no PC): a linha fica logada sem có
   await foto(p, 'perfil-contas-logada-sozinha-1440.png');
 });
 
-test('nome fora da regra mostra o erro e não cria a conta', sem, async (t) => {
+test('name outside rule shows error and creates no account', sem, async (t) => {
   const { p } = await abrir(t);
   await p.locator('#cc-adicionar').waitFor();
   await p.locator('#cc-adicionar').click();
@@ -147,7 +147,7 @@ test('nome fora da regra mostra o erro e não cria a conta', sem, async (t) => {
 });
 
 for (const largura of [1440, 390]) {
-  test(`Ajustes a ${largura} px: "Detalhes técnicos" nasce desligado, liga por pessoa e continua depois de recarregar`, sem, async (t) => {
+  test(`Ajustes a ${largura} px: "Detalhes técnicos" born off, turns on per person and stays after reload`, sem, async (t) => {
     const { p } = await abrir(t, { largura, modulos: {}, rota: '/ajustes#geral' });
     const chave = p.locator('[data-a="tecnico"]');
     await chave.waitFor();

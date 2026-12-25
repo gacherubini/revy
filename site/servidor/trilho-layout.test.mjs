@@ -32,7 +32,7 @@ async function subir(t, viewport = { width: 1280, height: 900 }) {
   return p;
 }
 
-test('dono: barra com três seções; o sol/lua no cartão dele e o menu curto, na ordem', { skip: !CHROME, timeout: 60000 }, async t => {
+test('owner: bar with three sections; sun/moon on their card and short menu, in order', { skip: !CHROME, timeout: 60000 }, async t => {
   const p = await subir(t);
   assert.deepEqual(await p.locator('#trilho a').evaluateAll(a => a.map(x => x.dataset.s)), ['equipe', 'conexoes', 'mapa']);
   // Theme swaps by card button, without opening menu.
@@ -48,7 +48,7 @@ test('dono: barra com três seções; o sol/lua no cartão dele e o menu curto, 
   assert.ok(caixa.y >= 0 && caixa.y + caixa.height <= 900, 'o menu cabe na tela');
 });
 
-test('PC: a barra encosta na borda esquerda de cima a baixo, sem passar de 272 px, e o conteúdo abre espaço só para ela', { skip: !CHROME, timeout: 60000 }, async t => {
+test('PC: bar touches left edge top to bottom, at most 272 px, content makes room only for it', { skip: !CHROME, timeout: 60000 }, async t => {
   const p = await subir(t, { width: 1440, height: 900 });
   const barra = await p.locator('#sb').boundingBox();
   assert.deepEqual([barra.x, barra.y, barra.height], [0, 0, 900]);
@@ -61,7 +61,7 @@ test('PC: a barra encosta na borda esquerda de cima a baixo, sem passar de 272 p
 });
 
 // As approved mockup: conversation is plain, no glass frame or hexagon mesh, going from bar to window edges.
-test('conversa: sem moldura nem malha, encostada na barra e nas bordas; o A− / A+ fica fora do sino e do botão da gaveta', { skip: !CHROME, timeout: 60000 }, async t => {
+test('conversation: no frame or grid, against bar and edges; A− / A+ stays outside bell and drawer button', { skip: !CHROME, timeout: 60000 }, async t => {
   for (const [largura, altura] of [[1440, 900], [390, 844]]) {
     const p = await subir(t, { width: largura, height: altura });
     await p.goto(new URL(p.url()).origin + '/conversa');
@@ -82,7 +82,7 @@ test('conversa: sem moldura nem malha, encostada na barra e nas bordas; o A− /
   }
 });
 
-test('recolher deixa a faixa de ícones, vale para as outras páginas e volta igual ao recarregar; o mesmo botão do topo reabre', { skip: !CHROME, timeout: 60000 }, async t => {
+test('collapsing leaves icon strip, applies to other pages, returns same on reload; same top button reopens', { skip: !CHROME, timeout: 60000 }, async t => {
   const p = await subir(t, { width: 1440, height: 900 });
   const centros = async () => p.locator('#trilho a:visible svg, .sb-marca svg, #sb-nova svg').evaluateAll(l => l.map(e => { const r = e.getBoundingClientRect(); return Math.round(r.x + r.width / 2); }));
   const antes = await centros();
@@ -106,7 +106,7 @@ test('recolher deixa a faixa de ícones, vale para as outras páginas e volta ig
   assert.equal(await p.getAttribute('#sb-recolher', 'aria-expanded'), 'true');
 });
 
-test('celular 390x844: a barra é gaveta, aberta pelo botão do canto e fechada pelo fundo, sem rolagem para o lado', { skip: !CHROME, timeout: 60000 }, async t => {
+test('phone 390x844: bar is drawer, opened by corner button, closed by backdrop, no side scroll', { skip: !CHROME, timeout: 60000 }, async t => {
   const p = await subir(t, { width: 390, height: 844 });
   assert.equal(await p.locator('#sb').isVisible(), false);
   await p.click('#sb-abrir');
@@ -124,7 +124,7 @@ test('celular 390x844: a barra é gaveta, aberta pelo botão do canto e fechada 
   assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
 });
 
-test('celular 390x844: a gaveta tem seções, agentes e a pessoa no pé; o X fecha e devolve o foco ao botão do canto', { skip: !CHROME, timeout: 60000 }, async t => {
+test('phone 390x844: drawer has sections, agents and person at foot; X closes, focus returns to corner button', { skip: !CHROME, timeout: 60000 }, async t => {
   const p = await subir(t, { width: 390, height: 844 });
   await p.click('#sb-abrir');
   await p.waitForTimeout(350);
@@ -141,7 +141,7 @@ test('celular 390x844: a gaveta tem seções, agentes e a pessoa no pé; o X fec
   assert.equal(await p.evaluate(() => document.activeElement?.id), 'sb-abrir');
 });
 
-test('celular 390x844: em toda página, nada rola para o lado, o sino fica no canto de cima à direita e o botão da gaveta à esquerda', { skip: !CHROME, timeout: 120000 }, async t => {
+test('phone 390x844: every page, nothing scrolls sideways, bell top right and drawer button left', { skip: !CHROME, timeout: 120000 }, async t => {
   const p = await subir(t, { width: 390, height: 844 });
   const origem = new URL(p.url()).origin;
   for (const caminho of ['/', '/conversa', '/conexoes', '/mapa', '/projetos', '/memoria', '/pessoas', '/perfil', '/whatsapp', '/vps']) {
@@ -158,7 +158,7 @@ test('celular 390x844: em toda página, nada rola para o lado, o sino fica no ca
   assert.ok(844 - (vps.y + vps.height) <= 12, `a tela da VPS vai até o pé (${vps.y + vps.height})`);
 });
 
-test('menu do perfil: aberto com o mouse, Esc fecha e devolve o foco ao botão; com o foco fora dele, também', { skip: !CHROME, timeout: 60000 }, async t => {
+test('profile menu: opened by mouse, Esc closes and focus returns; with focus outside too', { skip: !CHROME, timeout: 60000 }, async t => {
   const p = await subir(t);
   await p.click('#eu-botao');
   await p.locator('#eu-menu:not([hidden])').waitFor();

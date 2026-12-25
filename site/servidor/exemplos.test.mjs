@@ -20,7 +20,7 @@ function pasta(skills) {
 }
 const ex = (...frases) => `## Exemplos de pedido\n${frases.map(f => `- "${f}"`).join('\n')}\n`;
 
-test('um exemplo por skill, sem aspas, no máximo quatro', () => {
+test('one example per skill, without quotes, at most four', () => {
   const raiz = pasta({
     a: { corpo: ex('Pedido A1.', 'Pedido A2.') }, b: { corpo: ex('Pedido B.') }, c: { corpo: ex('Pedido C.') },
     d: { corpo: ex('Pedido D.') }, e: { corpo: ex('Pedido E.') },
@@ -31,7 +31,7 @@ test('um exemplo por skill, sem aspas, no máximo quatro', () => {
   for (const x of r) assert.match(x.texto, /^Pedido [A-E]\d?\.$/);
 });
 
-test('skill para o dono não aparece para colaborador; exemplo marcado (dono) idem, sem o sufixo', () => {
+test('owner skill does not show to collaborator; example marked (dono) likewise, without suffix', () => {
   const raiz = pasta({
     resumo: { para: 'dono', corpo: ex('Resumo do dia.') },
     ensino: { corpo: ex('O que você sabe fazer?') },
@@ -44,18 +44,18 @@ test('skill para o dono não aparece para colaborador; exemplo marcado (dono) id
   assert.ok(dono.includes('Resumo do dia.'));
 });
 
-test('a semente gira os exemplos de cada skill', () => {
+test('seed rotates each skill examples', () => {
   const raiz = pasta({ a: { corpo: ex('Primeiro.', 'Segundo.') } });
   assert.equal(exemplosDaPessoa(raiz, { dono: true, semente: 0 })[0].texto, 'Primeiro.');
   assert.equal(exemplosDaPessoa(raiz, { dono: true, semente: 1 })[0].texto, 'Segundo.');
 });
 
-test('skill sem a seção, ou fora do SKILLS.md, é ignorada; sem skills devolve lista vazia', () => {
+test('skill without section, or outside SKILLS.md, ignored; without skills returns empty list', () => {
   const raiz = pasta({ a: { corpo: 'sem exemplos' }, b: { corpo: ex('Pedido B.') } });
   assert.deepEqual(exemplosDaPessoa(raiz, { dono: true }).map(x => x.skill), ['b']);
   assert.deepEqual(exemplosDaPessoa(pasta({}), { dono: true }), []);
 });
 
-test('pasta sem SKILLS.md não quebra', () => {
+test('folder without SKILLS.md does not break', () => {
   assert.deepEqual(exemplosDaPessoa(mkdtempSync(join(tmpdir(), 'exemplos-')), { dono: true }), []);
 });

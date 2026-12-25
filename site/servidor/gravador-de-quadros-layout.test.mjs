@@ -32,9 +32,9 @@ async function medir(t, prende) {
   });
   return analisarQuadros(await p.evaluate(() => window.__quadros)).foraDoFim;
 }
-test('gravador: o que é preso no fim antes da pintura não conta como pulo, mesmo com o quadro lento', { skip: !CHROME }, async (t) => {
+test('recorder: what is stuck to end before paint does not count as jump, even with slow frame', { skip: !CHROME }, async (t) => {
   assert.deepEqual(await medir(t, true), []);
 });
-test('gravador: a conversa que sai do fim conta', { skip: !CHROME }, async (t) => {
+test('recorder: conversation leaving end counts', { skip: !CHROME }, async (t) => {
   assert.ok((await medir(t, false)).length > 0);
 });

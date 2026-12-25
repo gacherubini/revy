@@ -58,7 +58,7 @@ const foto = async (p, nome) => { if (process.env.FOTOS) await p.screenshot({ pa
 // "Connected" list left page (Map shows who uses each account); server still sends links.
 const estado = p => p.evaluate(() => fetch('/api/estado', { cache: 'no-store' }).then(r => r.json()));
 
-test('navegador só do .env e timesheet seguem no estado, sem segredo; sem TS_MCP_URL não há timesheet nem GitHub do brain', { skip: !CHROME, timeout: 60000 }, async t => {
+test('.env-only browser and timesheet stay in state, without secret; without TS_MCP_URL no timesheet or brain GitHub', { skip: !CHROME, timeout: 60000 }, async t => {
   const p = await subir(t, { largura: 1440, altura: 900, env: { PLAYWRIGHT_MCP_EXTENSION_TOKEN: 'segredo-do-env', TS_MCP_URL: 'https://ts.exemplo/mcp?k=segredo-ts', GITHUB_TOKEN: 'ghp_segredo' }, contasFin: ['gmail_a', 'navegador', 'timesheet'] });
   const e = await estado(p), txt = JSON.stringify(e.conexoes);
   assert.match(txt, /navegador/i); assert.match(txt, /timesheet/i); assert.doesNotMatch(txt, /github/i);
@@ -66,14 +66,14 @@ test('navegador só do .env e timesheet seguem no estado, sem segredo; sem TS_MC
   assert.equal(await p.locator('.conexoes-lista, #conectadas').count(), 0, 'sem a lista na página');
 });
 
-test('sem TS_MCP_URL e sem token do navegador o estado não ganha as duas ligações', { skip: !CHROME, timeout: 60000 }, async t => {
+test('without TS_MCP_URL and browser token state gains neither link', { skip: !CHROME, timeout: 60000 }, async t => {
   const p = await subir(t, { env: { GITHUB_TOKEN: 'ghp_segredo' } });
   const c = (await estado(p)).conexoes;
   assert.doesNotMatch(JSON.stringify(c), /timesheet|github/i);
   assert.notEqual(c.find(x => x.id === 'navegador')?.estado, 'conectado', 'navegador sem token não conta como ligado');
 });
 
-test('desktop: só os apps, na largura toda; catálogo curto em "Populares", pílulas de categoria e várias colunas', { skip: !CHROME, timeout: 60000 }, async t => {
+test('desktop: apps only, full width; short catalog in "Populares", category pills and several columns', { skip: !CHROME, timeout: 60000 }, async t => {
   const p = await subir(t, { largura: 1440, altura: 900 });
   await p.locator('.catalogo .app').first().waitFor();
   assert.equal(await p.locator('.loja-cabeca p').textContent(), 'Conecte as ferramentas que seus agentes usam.');
@@ -111,7 +111,7 @@ test('desktop: só os apps, na largura toda; catálogo curto em "Populares", pí
   assert.deepEqual(p.erros.filter(e => !/404|503/.test(e)), []);
 });
 
-test('celular 390x844: tudo numa coluna, sem rolagem lateral', { skip: !CHROME, timeout: 60000 }, async t => {
+test('phone 390x844: all in one column, no side scroll', { skip: !CHROME, timeout: 60000 }, async t => {
   const p = await subir(t, { largura: 390, altura: 844 });
   await p.locator('.catalogo .app').first().waitFor();
   const [a, b] = await p.locator('.catalogo .app').evaluateAll(l => l.slice(0, 2).map(e => e.getBoundingClientRect()));
@@ -123,7 +123,7 @@ test('celular 390x844: tudo numa coluna, sem rolagem lateral', { skip: !CHROME, 
   assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
 });
 
-test('busca filtra o catálogo na hora; sem resultado, procura no catálogo completo; "Conectar" abre o login do app pelo catálogo', { skip: !CHROME, timeout: 60000 }, async t => {
+test('search filters catalog at once; no result, searches full catalog; "Conectar" opens app login by catalog', { skip: !CHROME, timeout: 60000 }, async t => {
   const p = await subir(t, { largura: 1440, altura: 900 });
   await p.locator('.catalogo .app').first().waitFor();
   await p.locator('#pilulas .pilula', { hasText: 'Design' }).click();
@@ -164,7 +164,7 @@ const paginaDaComposio = apps => async () => ({ ok: true, text: async () => `<sc
 const REDES = [['twitter', 'Twitter', 'social media', 'Twitter is a social platform.', false], ['linkedin', 'LinkedIn', 'social media'], ['instagram', 'Instagram', 'social media'], ['reddit', 'Reddit', 'social media'],
   ...Array.from({ length: 20 }, (_, i) => [`novo_${String.fromCharCode(97 + i)}`, `Novo ${i}`, 'crm', 'Novo is a sales tool. More.'])];
 
-for (const ingles of [false, true]) test(`app sem login pronto na Composio (${ingles ? 'inglês' : 'português'}): a caixa diz antes o que falta, sem abrir aba; "Tentar mesmo assim" entra`, { skip: !CHROME, timeout: 60000 }, async t => {
+for (const ingles of [false, true]) test(`app without ready login on Composio (${ingles ? 'inglês' : 'português'}): box says before what is missing, without opening tab; "Tentar mesmo assim" enters`, { skip: !CHROME, timeout: 60000 }, async t => {
   const p = await subir(t, { buscarApps: paginaDaComposio(REDES), ingles }), entradas = []; let recusa = true, abas = 0;
   p.context().on('page', () => { abas++; });
   await p.route('**/api/fontes/entrar', r => { entradas.push(JSON.parse(r.request().postData())); recusa ? r.fulfill({ status: 409, json: { erro: 'A Composio não tem o app.' } }) : r.fulfill({ json: { url: 'about:blank' } }); });
@@ -198,7 +198,7 @@ for (const ingles of [false, true]) test(`app sem login pronto na Composio (${in
   assert.deepEqual(p.erros.filter(e => !/\/marcas\/composio\//.test(e)), [], 'sem rede, a logo não vem e vira a inicial');
 });
 
-test('painel em inglês: categorias, linhas e nomes em inglês, e a busca acha pelo que está na tela', { skip: !CHROME, timeout: 60000 }, async t => {
+test('English dashboard: categories, lines and names in English, and search finds by what is on screen', { skip: !CHROME, timeout: 60000 }, async t => {
   const p = await subir(t, { ingles: true, largura: 1440 });
   await p.locator('.catalogo .app').first().waitFor();
   const pilulas = await p.locator('#pilulas .pilula').allTextContents();
@@ -217,7 +217,7 @@ test('painel em inglês: categorias, linhas e nomes em inglês, e a busca acha p
   assert.deepEqual(apps.filter(a => /[^\x20-\x7e]/.test(a.nome + a.categoria + a.descricao)), []);
 });
 
-test('catálogo: o campo de busca é uma pílula só, sem borda nem contorno no input de dentro', { skip: !CHROME, timeout: 60000 }, async t => {
+test('catalog: search field is single pill, without border or outline on inner input', { skip: !CHROME, timeout: 60000 }, async t => {
   const p = await subir(t, { largura: 1440, altura: 900 });
   const campo = p.locator('.catalogo-busca input');
   await campo.waitFor();
@@ -241,7 +241,7 @@ test('catálogo: o campo de busca é uma pílula só, sem borda nem contorno no 
 // First step: without Composio connected page shows only "Connect Composio" card.
 const semComposio = { env: { COMPOSIO_MCP_URL: '', COMPOSIO_MCP_TOKEN: '' } };
 
-test('sem Composio: só o cartão "Ligue a Composio"; lista e catálogo escondidos; nenhum nome técnico', { skip: !CHROME, timeout: 60000 }, async t => {
+test('without Composio: only "Ligue a Composio" card; list and catalog hidden; no technical name', { skip: !CHROME, timeout: 60000 }, async t => {
   for (const [largura, altura] of [[1440, 900], [390, 844]]) {
     const p = await subir(t, { ...semComposio, largura, altura });
     const cartao = p.locator('.passo-composio');
@@ -267,7 +267,7 @@ test('sem Composio: só o cartão "Ligue a Composio"; lista e catálogo escondid
   }
 });
 
-test('sem Composio: erro do servidor aparece em role=status e a chave segue no campo; ligou: limpa a chave e mostra a tela normal', { skip: !CHROME, timeout: 60000 }, async t => {
+test('without Composio: server error shows in role=status and key stays in field; linked: clears key and shows normal screen', { skip: !CHROME, timeout: 60000 }, async t => {
   for (const [largura, altura] of [[1440, 900], [390, 844]]) {
     const p = await subir(t, { ...semComposio, largura, altura });
     let ligada = false, corpo = null;
@@ -296,14 +296,14 @@ test('sem Composio: erro do servidor aparece em role=status e a chave segue no c
   }
 });
 
-test('com Composio ligada o cartão não aparece', { skip: !CHROME, timeout: 60000 }, async t => {
+test('with Composio linked card does not show', { skip: !CHROME, timeout: 60000 }, async t => {
   const p = await subir(t);
   await p.locator('.catalogo .app').first().waitFor();
   assert.equal(await p.locator('.passo-composio').count(), 0);
   assert.equal(await p.locator('#tela').isVisible(), true);
 });
 
-test('troca de página: avatar e limites já vêm na primeira tela, antes da rede responder', async (t) => {
+test('page switch: avatar and limits already come on first screen, before network answers', async (t) => {
   const p = await subir(t);
   const base = new URL(p.url()).origin, agora = Date.now();
   const limites = { provedores: [{ id: 'opencode', nome: 'OpenCode Go', contas: [{ conta: null, janelas: [{ id: 'sessao', uso: 0.24, renovaEm: agora + 3600e3 }, { id: 'semana', uso: 0.09, renovaEm: agora + 86400e3 }], lidoEm: agora }] }], agora };
@@ -321,7 +321,7 @@ test('troca de página: avatar e limites já vêm na primeira tela, antes da red
   assert.equal(await p.evaluate(() => getComputedStyle(document.querySelector('#limites .lim-tira i')).getPropertyValue('--usado').trim()), '24%');
 });
 
-test('o texto das seções da barra tem a mesma cor na Equipe e nas Conexões', async (t) => {
+test('bar section text has same color on Team and Connections', async (t) => {
   const p = await subir(t);
   const cor = () => p.evaluate(() => getComputedStyle(document.querySelector('#trilho a:not([aria-current])')).color);
   const aqui = await cor();
@@ -329,7 +329,7 @@ test('o texto das seções da barra tem a mesma cor na Equipe e nas Conexões', 
   assert.equal(await cor(), aqui);
 });
 
-test('barra lateral: "Agentes" tem o mesmo tamanho em Conexões, Equipe, Mapa e na conversa', { skip: !CHROME, timeout: 90000 }, async t => {
+test('sidebar: "Agentes" same size on Connections, Team, Map and conversation', { skip: !CHROME, timeout: 90000 }, async t => {
   const p = await subir(t);
   const base = new URL(p.url()).origin, tamanhos = {};
   for (const rota of ['/conexoes', '/pessoas', '/', '/conversa']) {
@@ -340,7 +340,7 @@ test('barra lateral: "Agentes" tem o mesmo tamanho em Conexões, Equipe, Mapa e 
 });
 
 for (const largura of [1440, 390]) {
-  test(`limites a ${largura} px: o OpenCode Go com o uso de cada janela`, { skip: !CHROME, timeout: 90000 }, async (t) => {
+  test(`limites a ${largura} px: OpenCode Go with each window use`, { skip: !CHROME, timeout: 90000 }, async (t) => {
     const p = await subir(t, { largura });
     const base = new URL(p.url()).origin, agora = Date.now();
     const janelas = [{ id: 'sessao', uso: 0.24, renovaEm: agora + 3600e3 }, { id: 'semana', uso: 0.45, renovaEm: agora + 86400e3 }];
@@ -359,7 +359,7 @@ for (const largura of [1440, 390]) {
   });
 }
 
-test('limites: a primeira leitura do OpenCode falhou e o item fica na barra; abrir tenta de novo e diz que não deu; Atualizar traz o número', { skip: !CHROME, timeout: 90000 }, async (t) => {
+test('limits: first OpenCode read failed and item stays in bar; opening retries and says it failed; Refresh brings number', { skip: !CHROME, timeout: 90000 }, async (t) => {
   const p = await subir(t), agora = Date.now();
   let fora = true;
   const conta = () => (fora ? { conta: null, janelas: [], lidoEm: null } : { conta: null, janelas: [{ id: 'sessao', uso: 0.24, renovaEm: agora + 3600e3 }], lidoEm: agora });
@@ -389,7 +389,7 @@ const appGithub = async (p) => {
   return app;
 };
 
-test('GitHub: nada conectado, o app leva ao passo GitHub de Configurações (não abre outro login)', { skip: !CHROME, timeout: 60000 }, async t => {
+test('GitHub: nothing connected, app leads to GitHub step of Settings (opens no other login)', { skip: !CHROME, timeout: 60000 }, async t => {
   const p = await subir(t, { largura: 1440 });
   const app = await appGithub(p);
   const link = app.getByRole('link', { name: 'Conectar GitHub: Desenvolvedor e agentes' });
@@ -399,7 +399,7 @@ test('GitHub: nada conectado, o app leva ao passo GitHub de Configurações (nã
   assert.deepEqual(errosDaTela(p), []);
 });
 
-test('GitHub: só o Desenvolvedor, o app diz que faltam os agentes e pede para completar', { skip: !CHROME, timeout: 60000 }, async t => {
+test('GitHub: only Developer, app says agents missing and asks to complete', { skip: !CHROME, timeout: 60000 }, async t => {
   const p = await subir(t, { largura: 1440, gh: { gh: true, logado: true, conta: 'bruno-dev' } });
   const app = await appGithub(p);
   assert.equal(await app.locator('.app-desc').textContent(), 'Falta: agentes');
@@ -409,7 +409,7 @@ test('GitHub: só o Desenvolvedor, o app diz que faltam os agentes e pede para c
   assert.deepEqual(errosDaTela(p), []);
 });
 
-test('GitHub: só os agentes pela Composio, falta o Desenvolvedor; os dois, "Conectado" com o mesmo link', { skip: !CHROME, timeout: 60000 }, async t => {
+test('GitHub: only agents by Composio, Developer missing; both, "Conectado" with same link', { skip: !CHROME, timeout: 60000 }, async t => {
   const p = await subir(t, { largura: 1440, githubAgentes: true });
   const app = await appGithub(p);
   assert.equal(await app.locator('.app-desc').textContent(), 'Falta: Desenvolvedor');
@@ -428,7 +428,7 @@ test('GitHub: só os agentes pela Composio, falta o Desenvolvedor; os dois, "Con
   assert.deepEqual(errosDaTela(p, p2), []);
 });
 
-test('GitHub sem o gh aqui (VPS): os agentes bastam para o app aparecer conectado', { skip: !CHROME, timeout: 60000 }, async t => {
+test('GitHub without gh here (VPS): agents suffice for app to show connected', { skip: !CHROME, timeout: 60000 }, async t => {
   const p = await subir(t, { largura: 390, altura: 844, githubAgentes: true, gh: { gh: false, logado: false, conta: null } });
   const app = await appGithub(p);
   assert.equal(await app.locator('.app-ja').textContent(), 'Conectado');

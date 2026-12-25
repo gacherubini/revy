@@ -69,7 +69,7 @@ async function subir(t, { env = {}, largura = 1440, tema, pessoa = 'ana', aba = 
   return page;
 }
 
-test('o painel da ficha não ganha anel de foco nas bordas', { skip: !CHROME, timeout: 60000 }, async t => {
+test('record panel gains no focus ring on edges', { skip: !CHROME, timeout: 60000 }, async t => {
   const p = await subir(t);
   await p.keyboard.press('Tab'); // puts browser in keyboard mode: programmatic focus starts matching :focus-visible
   await p.evaluate(() => document.getElementById('ficha').focus());
@@ -87,7 +87,7 @@ for (const [nome, largura, pessoa] of [['1440', 1440, 'chefe'], ['390', 390, 'ch
   });
 }
 
-test('sem TS_MCP_URL não há seção Timesheet; com ela, a seção continua', { skip: !CHROME, timeout: 60000 }, async t => {
+test('without TS_MCP_URL no Timesheet section; with it, section remains', { skip: !CHROME, timeout: 60000 }, async t => {
   const sem = await subir(t);
   assert.equal(await sem.locator('#ficha-timesheet').count(), 0);
   assert.equal(await sem.getByText('Timesheet', { exact: false }).count(), 0);
@@ -95,7 +95,7 @@ test('sem TS_MCP_URL não há seção Timesheet; com ela, a seção continua', {
   assert.equal(await com.locator('#ficha-timesheet #ts-usuario').count(), 1);
 });
 
-test('dono: as contas ligadas aparecem uma por e-mail, acima da busca de novo app', { skip: !CHROME, timeout: 60000 }, async t => {
+test('owner: linked accounts show one per email, above new app search', { skip: !CHROME, timeout: 60000 }, async t => {
   const p = await subir(t, { pessoa: 'chefe' });
   const linhas = p.locator('#contas-pessoa .linha-conta');
   await linhas.first().waitFor();
@@ -108,12 +108,12 @@ test('dono: as contas ligadas aparecem uma por e-mail, acima da busca de novo ap
   assert.equal(await p.locator('#apps-dono').isVisible(), true);
 });
 
-test('colaborador: sem a lista de contas do escritório', { skip: !CHROME, timeout: 60000 }, async t => {
+test('collaborator: without office account list', { skip: !CHROME, timeout: 60000 }, async t => {
   const p = await subir(t, { pessoa: 'ana' });
   assert.equal(await p.locator('#contas-pessoa').isVisible(), false);
 });
 
-test('o registro de uso: por dia, recolhido, com as seguidas juntas e o detalhe na linha', { skip: !CHROME, timeout: 60000 }, async t => {
+test('use log: per day, collapsed, consecutive joined, detail in line', { skip: !CHROME, timeout: 60000 }, async t => {
   const p = await subir(t, { pessoa: 'ana', aba: 'atividade' });
   const linhas = p.locator('#uso .uso-linha');
   assert.match(await linhas.nth(1).innerText(), /Fez algo em \S+ · agiu sozinho/);
@@ -146,7 +146,7 @@ test('o registro de uso: por dia, recolhido, com as seguidas juntas e o detalhe 
   assert.equal(await linhas.count(), 5);
 });
 
-test('celular de 390 px: a ficha não rola para o lado, com contas e registro abertos', { skip: !CHROME, timeout: 60000 }, async t => {
+test('390 px phone: record does not scroll sideways, accounts and log open', { skip: !CHROME, timeout: 60000 }, async t => {
   const p = await subir(t, { largura: 390, pessoa: 'chefe' });
   await p.locator('#contas-pessoa .linha-conta').first().waitFor();
   const medir = () => p.evaluate(() => ({ rolagem: document.documentElement.scrollWidth, largura: document.documentElement.clientWidth }));
@@ -162,7 +162,7 @@ test('celular de 390 px: a ficha não rola para o lado, com contas e registro ab
   assert.deepEqual(fora, []);
 });
 
-test('celular de 390 px: com mudança, a barra de salvar encosta no pé da tela (sem o vão da antiga barra de baixo)', { skip: !CHROME, timeout: 60000 }, async t => {
+test('390 px phone: with change, save bar sits at screen bottom (without old bottom bar gap)', { skip: !CHROME, timeout: 60000 }, async t => {
   const p = await subir(t, { largura: 390, pessoa: 'ana' });
   await p.locator('#chave-agir .chave-trilho').click();
   await p.evaluate(() => scrollTo(0, 0));
@@ -170,7 +170,7 @@ test('celular de 390 px: com mudança, a barra de salvar encosta no pé da tela 
   assert.ok(vista.height - (caixa.y + caixa.height) <= 4, `a barra termina em ${caixa.y + caixa.height}, a tela em ${vista.height}`);
 });
 
-test('colaborador: contas da equipe por e-mail com caixa por app, "Pode agir sem aprovação" e sem a opção Dono; salva e grava', { skip: !CHROME, timeout: 60000 }, async t => {
+test('collaborator: team accounts by email with box per app, "Pode agir sem aprovação" and no Owner option; saves', { skip: !CHROME, timeout: 60000 }, async t => {
   const p = await subir(t, { pessoa: 'ana' });
   const lista = p.locator('#contas-equipe-lista');
   await lista.locator('.conta-caixa').first().waitFor();
@@ -198,21 +198,21 @@ test('colaborador: contas da equipe por e-mail com caixa por app, "Pode agir sem
   assert.equal(await p.locator('#agir-sem-aprovacao').isChecked(), true);
 });
 
-test('colaborador com outro dono: o papel é texto, não um rádio de uma opção só', { skip: !CHROME, timeout: 60000 }, async t => {
+test('collaborator with other owner: role is text, not one-option radio', { skip: !CHROME, timeout: 60000 }, async t => {
   const p = await subir(t, { pessoa: 'ana' });
   assert.equal(await p.locator('.papeis').isVisible(), false, 'sem o grupo de rádio');
   assert.equal(await p.locator('#papel-texto').isVisible(), true);
   assert.match(await p.locator('#papel-texto').textContent(), /^Colaborador/);
 });
 
-test('dono: os dois papéis ficam como opção, sem a linha de texto', { skip: !CHROME, timeout: 60000 }, async t => {
+test('owner: both roles stay as option, without text line', { skip: !CHROME, timeout: 60000 }, async t => {
   const p = await subir(t, { pessoa: 'chefe' });
   assert.equal(await p.locator('.papeis').isVisible(), true);
   assert.equal(await p.locator('[data-papel=colaborador]').isVisible(), true);
   assert.equal(await p.locator('#papel-texto').isVisible(), false);
 });
 
-test('adicionar pessoa com campo vazio: o erro aparece no formulário, não no balão do navegador', { skip: !CHROME, timeout: 60000 }, async t => {
+test('adding person with empty field: error shows in form, not browser bubble', { skip: !CHROME, timeout: 60000 }, async t => {
   const p = await subir(t, { pessoa: 'ana' });
   await p.click('#abrir-novo');
   assert.equal(await p.locator('#novo').evaluate(f => f.noValidate), true, 'sem validação nativa');
@@ -231,7 +231,7 @@ test('adicionar pessoa com campo vazio: o erro aparece no formulário, não no b
   assert.equal(await p.locator('#novo-cel').getAttribute('aria-invalid'), 'true');
 });
 
-test('dono: a ficha fica como era, sem contas da equipe nem "agir sem aprovação"', { skip: !CHROME, timeout: 60000 }, async t => {
+test('owner: record stays as was, no team accounts or "agir sem aprovação"', { skip: !CHROME, timeout: 60000 }, async t => {
   const p = await subir(t, { pessoa: 'chefe' });
   await p.locator('#contas-pessoa .linha-conta').first().waitFor();
   assert.equal(await p.locator('#contas-equipe').isVisible(), false);
@@ -239,14 +239,14 @@ test('dono: a ficha fica como era, sem contas da equipe nem "agir sem aprovaçã
   assert.equal(await p.locator('[data-papel=dono]').isVisible(), true);
 });
 
-test('celular de 390 px: a lista de contas da equipe não rola para o lado', { skip: !CHROME, timeout: 60000 }, async t => {
+test('390 px phone: team accounts list does not scroll sideways', { skip: !CHROME, timeout: 60000 }, async t => {
   const p = await subir(t, { largura: 390, pessoa: 'ana' });
   await p.locator('#contas-equipe-lista .conta-caixa').first().waitFor();
   const { rolagem, largura } = await p.evaluate(() => ({ rolagem: document.documentElement.scrollWidth, largura: document.documentElement.clientWidth }));
   assert.ok(rolagem <= largura, `scrollWidth ${rolagem} > ${largura}`);
 });
 
-test('colaborador com "agir sem aprovação": a ficha lista, só para ler, o que ele confirmou sem o dono', { skip: !CHROME, timeout: 60000 }, async t => {
+test('collaborator with "agir sem aprovação": record lists, read only, what they confirmed without owner', { skip: !CHROME, timeout: 60000 }, async t => {
   const { registroEmMemoria, avaliarChamada, decidir } = await import('../../ops/aprovacao/aprovacao.mjs');
   // real time: other dashboard routes read requests with Date.now(), and old request would expire
   const agora = Date.now(), aprovacoes = registroEmMemoria(), pessoas = { chefe: { dono: true, numero: '+5551900000009' }, ana: { numero: '+5551900000001', agirSemAprovacao: true } };
@@ -266,7 +266,7 @@ test('colaborador com "agir sem aprovação": a ficha lista, só para ler, o que
   assert.equal(await dono.locator('#sozinha').isVisible(), false);
 });
 
-test('Atividade: a linha começa com o rosto do agente, na cor dele, e o selo diz o tipo; sem agente anotado, fica a marca do app', { skip: !CHROME, timeout: 60000 }, async t => {
+test('Activity: line starts with agent face, in its color, badge says type; unnoted agent keeps app mark', { skip: !CHROME, timeout: 60000 }, async t => {
   USO.unshift({ tipo: 'tool', alvo: 'composio__GMAIL_SEND_EMAIL', modo: 'escrita', resultado: 'ok', agente: 'revy', quando: iso('10', '14:50') });
   t.after(() => { USO.shift(); });
   const p = await subir(t, { pessoa: 'ana', aba: 'atividade' });

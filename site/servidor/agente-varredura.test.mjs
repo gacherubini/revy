@@ -80,7 +80,7 @@ async function varrer(t, id, idioma) {
 }
 
 const CASOS = TUDO ? ['revy', 'financas', 'comprido', 'desenvolvedor', 'vendas', 'conteudo'].flatMap((id) => [[id, 'pt'], [id, 'en']]) : [['comprido', 'pt'], ['comprido', 'en'], ['revy', 'en'], ['financas', 'pt'], ['desenvolvedor', 'pt']];
-test('Configurar: nada cortado, fora da caixa ou em cima de outro, e a página não rola no computador', { skip: !CHROME, timeout: TUDO ? 1_200_000 : 90_000 }, async (t) => {
+test('Configure: nothing cut, out of box or over another, and page does not scroll on computer', { skip: !CHROME, timeout: TUDO ? 1_200_000 : 90_000 }, async (t) => {
   // allSettled: if a screen fails, others finish before browser closes.
   const voltas = await Promise.allSettled(CASOS.map(([id, idioma]) => varrer(t, id, idioma)));
   const ruim = voltas.find((x) => x.status === 'rejected'); if (ruim) throw ruim.reason;

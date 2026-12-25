@@ -97,7 +97,7 @@ const salvarPagina = async (p) => { await p.locator("#salvar-pc").click(); await
 const liberar = (estado) => { estado.trocar.controle = (c) => ({ ...c, liberado: true }); };
 const travar = (estado) => { estado.trocar.controle = (c) => ({ ...c, liberado: false }); };
 
-test("quatro linhas e o Avançado fechado; só os nichos do WhatsApp, com o selo do estado", sem, async (t) => {
+test("four lines and closed Advanced; WhatsApp niches only, with state badge", sem, async (t) => {
   const { p } = await abrir(t);
   assert.deepEqual(await p.locator(".pc-linha h2").allTextContents(), ["WhatsApp", "Envio", "Nichos", "Preços"]);
   assert.equal(await p.getByRole("button", { name: /^Avançado/ }).getAttribute("aria-expanded"), "false");
@@ -116,7 +116,7 @@ test("quatro linhas e o Avançado fechado; só os nichos do WhatsApp, com o selo
   assert.equal(await p.getByRole("switch", { name: "Aprovar cada mensagem antes de sair" }).getAttribute("aria-checked"), "true");
 });
 
-test("Nichos: pausar e ativar na hora muda o selo; a falha diz e deixa tentar; rascunho espera aprovação, sem botão", sem, async (t) => {
+test("Niches: pause and activate at once changes badge; failure says and lets retry; draft waits approval, no button", sem, async (t) => {
   const { p, banco, estado } = await abrir(t, { async dados(b) {
     await semear(b);
     await salvarNicho(b, { agente: "vendas", nicho: nicho("pet", "<img src=x onerror=alert(1)>"), estado: "rascunho" });
@@ -141,7 +141,7 @@ test("Nichos: pausar e ativar na hora muda o selo; a falha diz e deixa tentar; r
   assert.ok(await nichos.getByRole("button", { name: "Pausar Vidraçaria" }).isEnabled());
 });
 
-test("Envio sem liberação no código: a chave fica desligada e travada, com a frase", sem, async (t) => {
+test("Sending without code release: switch off and locked, with sentence", sem, async (t) => {
   const { p, estado } = await abrir(t);
   travar(estado);
   await p.reload(); await p.locator("#abre-prospeccao").click(); await p.locator("#prospeccao:not([aria-busy])").waitFor();
@@ -152,7 +152,7 @@ test("Envio sem liberação no código: a chave fica desligada e travada, com a 
   assert.deepEqual(estado.pedidos, []);
 });
 
-test("Envio liberado: ligar abre conversas novas, desligar só pausa as novas", sem, async (t) => {
+test("Sending released: turning on opens new conversations, off only pauses new", sem, async (t) => {
   const { p, estado } = await abrir(t);
   liberar(estado);
   await p.reload(); await p.locator("#abre-prospeccao").click(); await p.locator("#prospeccao:not([aria-busy])").waitFor();
@@ -171,7 +171,7 @@ test("Envio liberado: ligar abre conversas novas, desligar só pausa as novas", 
   assert.deepEqual(estado.pedidos, [["controle", { envioLigado: true, pausado: false }], ["controle", { pausado: true }]]);
 });
 
-test("ritmo e aprovação vão no Salvar da janela; a chave geral muda todos os tipos e mostra quando estão misturados", sem, async (t) => {
+test("pace and approval go in window Save; master switch changes all types, shows when mixed", sem, async (t) => {
   const { p, bloco } = await abrir(t);
   const envio = linha(p, "Envio"), aprovar = envio.getByRole("switch", { name: "Aprovar cada mensagem antes de sair" });
   assert.equal(await envio.getByLabel("Dias").inputValue(), "1,2,3,4,5");
@@ -199,7 +199,7 @@ test("ritmo e aprovação vão no Salvar da janela; a chave geral muda todos os 
   }
 });
 
-test("horário com o fim antes do início: a recusa do servidor aparece no campo Horário", sem, async (t) => {
+test("hours with end before start: server refusal shows on Hours field", sem, async (t) => {
   const { p, bloco } = await abrir(t);
   const envio = linha(p, "Envio");
   await envio.getByLabel("Começa às (hora)").fill("18");
@@ -212,7 +212,7 @@ test("horário com o fim antes do início: a recusa do servidor aparece no campo
   assert.deepEqual(bloco().ritmo.horario, { inicio: 9, fim: 18, dias: [1, 2, 3, 4, 5] });
 });
 
-test("Preços: editar abre os campos na linha, os degraus acompanham e o Salvar da janela grava", sem, async (t) => {
+test("Prices: editing opens line fields, steps follow, window Save writes", sem, async (t) => {
   const { p, bloco } = await abrir(t);
   const precos = linha(p, "Preços"), editar = precos.getByRole("button", { name: "edite aqui" });
   assert.equal(await precos.getByLabel("Mensalidade (em reais)").isVisible(), false);
@@ -233,7 +233,7 @@ test("Preços: editar abre os campos na linha, os degraus acompanham e o Salvar 
   assert.equal(await editar.getAttribute("aria-expanded"), "true");
 });
 
-test("Avançado: modelo, fila, lojas por cidade e lembrete no Salvar da janela; cidades e listas com botão próprio", sem, async (t) => {
+test("Advanced: model, queue, stores per city and reminder in window Save; cities and lists own button", sem, async (t) => {
   const { p, banco, bloco, estado } = await abrir(t);
   const av = await abrirAvancado(p);
   assert.equal(await p.getByRole("button", { name: /^Avançado/ }).getAttribute("aria-expanded"), "true");
@@ -296,7 +296,7 @@ test("Avançado: modelo, fila, lojas por cidade e lembrete no Salvar da janela; 
   assert.equal(await p.getByRole("button", { name: /^Avançado/ }).getAttribute("aria-expanded"), "true");
 });
 
-test("Avançado: print por nicho muda na hora; sem molde, a chave fica travada", sem, async (t) => {
+test("Advanced: screenshot per niche changes at once; without mold, switch locked", sem, async (t) => {
   const { p, banco, estado } = await abrir(t);
   const av = await abrirAvancado(p);
   const print = av.getByRole("switch", { name: "Print no lembrete de Marmoraria" });
@@ -308,7 +308,7 @@ test("Avançado: print por nicho muda na hora; sem molde, a chave fica travada",
   assert.deepEqual(estado.pedidos, [["previa", { nicho: "marmoraria", previa: "print" }]]);
 });
 
-test("banco fora do ar: Nichos e Avançado dizem, o resto segue, e tentar de novo traz o que falta", sem, async (t) => {
+test("database down: Niches and Advanced say, rest goes on, retry brings missing", sem, async (t) => {
   const { p, estado, bloco } = await abrir(t, { falhar: ["config"] });
   const nichos = linha(p, "Nichos");
   await nichos.getByText("Não deu para ler. Banco fora do ar.").waitFor();
@@ -324,7 +324,7 @@ test("banco fora do ar: Nichos e Avançado dizem, o resto segue, e tentar de nov
   assert.ok(await av.getByLabel("Cidades", { exact: true }).isVisible());
 });
 
-test("o Salvar da janela não leva nem perde a lista por salvar no Avançado, e diz onde falta", sem, async (t) => {
+test("window Save neither takes nor loses unsaved Advanced list, and says where missing", sem, async (t) => {
   const { p, banco, estado } = await abrir(t);
   const av = await abrirAvancado(p), cidades = av.getByLabel("Cidades", { exact: true });
   await cidades.fill("Canoas, -29.9, -51.1");
@@ -341,7 +341,7 @@ test("o Salvar da janela não leva nem perde a lista por salvar no Avançado, e 
   assert.equal((await lerListas(banco, "vendas")).cidades.length, 1);
 });
 
-test("390, 768 e 1440 px: nada rola para o lado nem sai do cartão, com o Avançado e os preços abertos", sem, async (t) => {
+test("390, 768 and 1440 px: nothing scrolls sideways or leaves card, Advanced and prices open", sem, async (t) => {
   for (const largura of [390, 768, 1440]) {
     const { p } = await abrir(t, { largura, async dados(banco) {
       await semear(banco);
@@ -360,7 +360,7 @@ test("390, 768 e 1440 px: nada rola para o lado nem sai do cartão, com o Avanç
   }
 });
 
-test("fotos: o menu de modelo do Avançado, 1440 e 390, claro e escuro", { ...sem, skip: sem.skip || !FOTOS }, async (t) => {
+test("photos: Advanced model menu, 1440 and 390, light and dark", { ...sem, skip: sem.skip || !FOTOS }, async (t) => {
   mkdirSync(FOTOS, { recursive: true });
   for (const tema of ["light", "dark"]) for (const [largura, altura] of [[1440, 900], [390, 844]]) {
     const { p } = await abrir(t, { largura, altura, tema });

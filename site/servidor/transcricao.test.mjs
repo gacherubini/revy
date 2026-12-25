@@ -9,7 +9,7 @@ const audio = (bytes = 2048) => Buffer.alloc(bytes, 7).toString('base64');
 const groq = (corpo, ok = true) => async () => ({ ok, json: async () => corpo });
 const recusaCom = (status, frase) => (err) => err.status === status && err.message === frase;
 
-test('manda o áudio ao Groq com o modelo decidido, em português, e devolve o texto limpo', async () => {
+test('sends audio to Groq with decided model, in Portuguese, returns clean text', async () => {
   const pedidos = [];
   const buscar = async (url, opcoes) => { pedidos.push({ url, opcoes }); return { ok: true, json: async () => ({ text: '  quantas horas\n a Ana apontou  ' }) }; };
   const texto = await transcrever({ base64: audio(), tipo: 'audio/webm;codecs=opus' }, { ambiente: AMBIENTE, buscar });
@@ -23,7 +23,7 @@ test('manda o áudio ao Groq com o modelo decidido, em português, e devolve o t
   assert.equal(opcoes.body.get('file').size, 2048);
 });
 
-test('sem a chave no ambiente o áudio fica desligado e nada sai da máquina', async () => {
+test('without key in environment audio off, nothing leaves machine', async () => {
   assert.equal(audioLigado({}), false);
   assert.equal(audioLigado({ GROQ_API_KEY: ' ' }), false);
   assert.equal(audioLigado(AMBIENTE), true);
@@ -32,7 +32,7 @@ test('sem a chave no ambiente o áudio fica desligado e nada sai da máquina', a
   assert.equal(chamou, false);
 });
 
-test('recusa formato, base64 e tamanho fora do esperado antes de chamar o Groq', async () => {
+test('refuses format, base64 and size out of expected before calling Groq', async () => {
   let chamou = false;
   const opcoes = { ambiente: AMBIENTE, buscar: async () => { chamou = true; } };
   await assert.rejects(transcrever({ base64: audio(), tipo: 'text/html' }, opcoes), recusaCom(400, 'Formato de áudio não aceito.'));
@@ -44,7 +44,7 @@ test('recusa formato, base64 e tamanho fora do esperado antes de chamar o Groq',
   assert.equal(chamou, false);
 });
 
-test('falha do Groq vira frase fixa, sem a chave nem o corpo do erro', async () => {
+test('Groq failure becomes fixed sentence, without key or error body', async () => {
   const frase = 'Não foi possível transcrever agora. Escreva a mensagem.';
   const pedido = { base64: audio(), tipo: 'audio/ogg' };
   await assert.rejects(transcrever(pedido, { ambiente: AMBIENTE, buscar: async () => { throw new Error('ECONNRESET chave-ficticia'); } }), recusaCom(502, frase));
@@ -53,7 +53,7 @@ test('falha do Groq vira frase fixa, sem a chave nem o corpo do erro', async () 
   await assert.rejects(transcrever(pedido, { ambiente: AMBIENTE, buscar: async () => ({ ok: true, json: async () => { throw new Error('não é json'); } }) }), recusaCom(502, frase));
 });
 
-test('transcrição vazia pede para gravar de novo e texto enorme é cortado', async () => {
+test('empty transcription asks to record again, huge text cut', async () => {
   const pedido = { base64: audio(), tipo: 'audio/ogg' };
   await assert.rejects(transcrever(pedido, { ambiente: AMBIENTE, buscar: groq({ text: '   ' }) }), recusaCom(422, 'Não entendi o áudio. Grave de novo ou escreva.'));
   assert.equal((await transcrever(pedido, { ambiente: AMBIENTE, buscar: groq({ text: 'a'.repeat(9000) }) })).length, 4000);
@@ -79,7 +79,7 @@ async function subir(t, audio) {
   return { inicio, post };
 }
 
-test('painel: a rota de áudio exige sessão e o CSRF deste painel', async t => {
+test('dashboard: audio route requires session and this dashboard CSRF', async t => {
   const chamadas = [];
   const { post } = await subir(t, { ligado: () => true, transcrever: async (d) => { chamadas.push(d); return 'texto'; } });
   const corpo = { audio: audio(), tipo: 'audio/webm' };
@@ -90,7 +90,7 @@ test('painel: a rota de áudio exige sessão e o CSRF deste painel', async t => 
   assert.deepEqual(chamadas, []);
 });
 
-test('painel: devolve só o texto, sem cache, e diz à página se o áudio está ligado', async t => {
+test('dashboard: returns text only, no cache, tells page if audio on', async t => {
   const chamadas = [];
   const { inicio, post } = await subir(t, { ligado: () => true, transcrever: async (d) => { chamadas.push(d); return 'quantas horas hoje'; } });
   assert.equal(inicio.audio, true);
@@ -102,7 +102,7 @@ test('painel: devolve só o texto, sem cache, e diz à página se o áudio está
   assert.equal((await subir(t, { ligado: () => false, transcrever: async () => '' })).inicio.audio, false);
 });
 
-test('painel: aceita áudio maior que o limite das outras rotas e repassa a recusa da transcrição', async t => {
+test('dashboard: accepts audio bigger than other routes limit, passes transcription refusal', async t => {
   const tamanhos = [];
   const { post } = await subir(t, { ligado: () => true, transcrever: async (d) => { tamanhos.push(d.base64.length); return transcrever(d, { ambiente: {} }); } });
   const r = await post({ audio: audio(600 * 1024), tipo: 'audio/webm' });

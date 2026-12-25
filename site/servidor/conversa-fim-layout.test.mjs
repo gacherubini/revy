@@ -81,7 +81,7 @@ const cartaoTardio = (p, ms) => p.evaluate((ms) => new Promise((ok) => setTimeou
 }, ms)), ms);
 
 for (const movimento of [false, true]) {
-  test(`abrir uma conversa longa cai no fim, ${movimento ? 'com' : 'sem'} animação, e continua no fim quando um cartão chega depois`, sem, async (t) => {
+  test(`opening long conversation lands at end,${movimento ? 'com' : 'sem'} animation, and stays at end when card arrives later`, sem, async (t) => {
     const { p, erros } = await abrir(t, { movimento });
     // Card arrives mid opening scroll (where it stopped midway).
     await cartaoTardio(p, 30);
@@ -96,7 +96,7 @@ for (const movimento of [false, true]) {
 }
 
 // Browser lowers position alone when something collapses or area shrinks. Nobody scrolled up: conversation stays at end.
-test('um bloco se recolhe e o texto cresce logo depois: a conversa continua no fim, sem "Mensagem nova"', sem, async (t) => {
+test('a block collapses and text grows right after: conversation stays at end, without "Mensagem nova"', sem, async (t) => {
   const { p } = await abrir(t, { movimento: true });
   await cartaoTardio(p, 0);
   await p.evaluate(() => { document.querySelector('#conversa > [data-tardio]').style.height = '1500px'; });
@@ -105,14 +105,14 @@ test('um bloco se recolhe e o texto cresce logo depois: a conversa continua no f
   assert.ok(await parada(p) <= 2, `folga ${await folga(p)}px`);
   assert.equal(await p.locator('#rolar-fim').isVisible(), false);
 });
-test('a área da conversa encolhe (o quadro de entregas abre em cima): continua no fim', sem, async (t) => {
+test('conversation area shrinks (deliveries board opens above): stays at end', sem, async (t) => {
   const { p } = await abrir(t, { movimento: true });
   assert.ok(await parada(p) <= 2);
   await p.evaluate(() => { const c = document.getElementById('conversa'), d = document.createElement('div'); d.style.cssText = 'flex:none;height:260px'; c.before(d); });
   assert.ok(await parada(p) <= 2, `folga ${await folga(p)}px`);
   assert.equal(await p.locator('#rolar-fim').isVisible(), false);
 });
-test('subir pelo teclado ou pela barra de rolagem com o texto crescendo solta do fim', sem, async (t) => {
+test('scrolling up by keyboard or scrollbar with text growing releases from end', sem, async (t) => {
   const { p } = await abrir(t, { movimento: false });
   await cartaoTardio(p, 0); await parada(p);
   await p.evaluate(() => { const d = document.querySelector('#conversa > [data-tardio]'); let h = 360; window.__cresce = setInterval(() => { d.style.height = `${h += 3}px`; }, 16); });
@@ -126,7 +126,7 @@ test('subir pelo teclado ou pela barra de rolagem com o texto crescendo solta do
   await p.evaluate(() => { dispatchEvent(new PointerEvent('pointerup')); clearInterval(window.__cresce); });
 });
 
-test('quem subiu para ler fica onde está quando um cartão chega no fim', sem, async (t) => {
+test('who scrolled up to read stays when card arrives at end', sem, async (t) => {
   const { p } = await abrir(t, { movimento: true });
   await parada(p);
   await p.mouse.move(700, 400);

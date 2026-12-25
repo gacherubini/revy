@@ -40,7 +40,7 @@ function chat(t, banco, extra = {}) {
 }
 const recusa = (status, re) => (e) => { assert.equal(e.status, status, e.message); if (re) assert.match(e.message, re); return true; };
 
-comBanco("criar: três pedidos na mesma mensagem viram três tarefas, com a mensagem do dono e o repo da conversa", async (t, banco) => {
+comBanco("create: three requests in one message become three tasks, with owner message and conversation repo", async (t, banco) => {
   const m = chat(t, banco), usar = m.disse("arruma o login, troca a cor do botão e sobe a versão do node");
   for (const pedido of ["Arrumar o login", "Trocar a cor do botão\nO azul do site", "Subir a versão do Node"]) assert.match((await usar("criar", { pedido })).texto, /^Criei a tarefa #\d+/);
   const cs = await cardsDaOrigem(banco, CHAT, { pessoa: PESSOA });
@@ -50,7 +50,7 @@ comBanco("criar: três pedidos na mesma mensagem viram três tarefas, com a mens
   assert.equal(JSON.parse((await usar("listar")).texto).tarefas.length, 3);
 });
 
-comBanco("criar: o mesmo pedido não nasce duas vezes no turno, nem em paralelo, nem no turno refeito depois do reinício", async (t, banco) => {
+comBanco("create: same request not born twice in turn, nor parallel, nor in turn redone after restart", async (t, banco) => {
   const m = chat(t, banco), desde = Date.now() - 1000, a = { pedido: "Arrumar o login do site" };
   const usar = m.disse("arruma o login", { desde });
   await Promise.all([usar("criar", a), usar("criar", a)]);
@@ -63,7 +63,7 @@ comBanco("criar: o mesmo pedido não nasce duas vezes no turno, nem em paralelo,
   assert.equal((await cardsDaOrigem(banco, CHAT)).length, 3, "o dono pediu de novo: é outra");
 });
 
-comBanco("criar: o repo que o dono não disse não vale, nem o modo rápido; cinco diretas, e o resto numa confirmação só", async (t, banco) => {
+comBanco("create: repo owner did not say does not count, nor quick mode; five direct, rest in one confirmation", async (t, banco) => {
   const m = chat(t, banco);
   await m.disse("arruma o login")("criar", { pedido: "Arrumar o login", repo: "outra/coisa", modo: "rapida" });
   await m.disse("arruma o rodapé no acme/loja, modo rápido")("criar", { pedido: "Arrumar o rodapé", repo: "acme/loja", modo: "cuidadosa" });
@@ -83,7 +83,7 @@ comBanco("criar: o repo que o dono não disse não vale, nem o modo rápido; cin
   assert.equal((await cardsDaOrigem(banco, CHAT)).length, 9);
 });
 
-comBanco("confirmação: a tela mostra o que está gravado, e só o clique do dono cumpre, uma vez", async (t, banco) => {
+comBanco("confirmation: screen shows written, only owner click fulfills, once", async (t, banco) => {
   const m = chat(t, banco), c = await m.comPlano(), usar = m.disse("o que diz o LEIAME?");
   assert.match((await usar("aprovar_plano", { numero: c.numero })).texto, /Ainda não fiz/);
   assert.equal((await m.ler(c)).estado, "spec-para-aprovar");
@@ -106,7 +106,7 @@ comBanco("confirmação: a tela mostra o que está gravado, e só o clique do do
   await assert.rejects(m.clicar(y.id), recusa(409, /não vale mais/));
 });
 
-comBanco("confirmação: cai se o plano, a dúvida ou a tarefa mudar, com o tempo, e com o Agora não", async (t, banco) => {
+comBanco("confirmation: falls if plan, question or task changes, with time, and Agora não", async (t, banco) => {
   const m = chat(t, banco), c = await m.comPlano(), pede = async () => { await m.disse("e aí?")("aprovar_plano", { numero: c.numero }); return (await m.abertas())[0]; };
   const b = await pede();
   await m.disse("e aí?")("cancelar", { numero: c.numero });
@@ -134,7 +134,7 @@ comBanco("confirmação: cai se o plano, a dúvida ou a tarefa mudar, com o temp
   assert.equal((await m.tipos(g, "resposta")).length, 0);
 });
 
-comBanco("confirmação: a falha devolve o cartão; outro texto troca o cartão por um novo; o texto gravado é o que vale", async (t, banco) => {
+comBanco("confirmation: failure returns card; other text swaps card for new; written text counts", async (t, banco) => {
   const m = chat(t, banco), c = await m.comPlano(), usar = m.disse("no plano, usa azul");
   await usar("pedir_mudanca", { numero: c.numero, texto: "Usar azul" });
   const [a] = await m.abertas();
@@ -161,7 +161,7 @@ comBanco("confirmação: a falha devolve o cartão; outro texto troca o cartão 
   assert.equal((await m.clicar(en.id)).texto, `Canceled task #${c.numero}.`);
 });
 
-comBanco("atalho: a mensagem inteira é uma ordem curta, com um alvo só e nada mais na tela", async (t, banco) => {
+comBanco("shortcut: whole message is short order, single target, nothing else on screen", async (t, banco) => {
   const m = chat(t, banco), a = await m.comPlano(), b = await m.comPlano({ titulo: "Troca o botão" });
   await m.verPlano(a); await m.verPlano(b);
   const tenta = async (fala, c, mais) => { await m.disse(fala, mais)("aprovar_plano", { numero: c.numero }); const l = await m.abertas(); for (const x of l) await m.clicar(x.id, false); return l.length === 0; };
@@ -191,7 +191,7 @@ comBanco("atalho: a mensagem inteira é uma ordem curta, com um alvo só e nada 
   assert.equal((await m.ler(a)).estado, "spec-para-aprovar");
 });
 
-comBanco("cancelar: 'cancela a #N' cancela; o resto espera o clique", async (t, banco) => {
+comBanco("cancel: 'cancela a #N' cancels; rest waits click", async (t, banco) => {
   const m = chat(t, banco), c = await m.comPlano(), d = await m.comPlano({ titulo: "Outra" });
   await m.disse("cancela")("cancelar", { numero: c.numero });
   assert.equal((await m.ler(c)).estado, "spec-para-aprovar");
@@ -203,7 +203,7 @@ comBanco("cancelar: 'cancela a #N' cancela; o resto espera o clique", async (t, 
   assert.equal((await m.ler(d)).estado, "cancelado");
 });
 
-comBanco("dúvida: a resposta espera o dono, e a do repo mostra o nome que vai ser criado", async (t, banco) => {
+comBanco("question: answer waits owner, repo one shows name to be created", async (t, banco) => {
   const m = chat(t, banco), usar = m.disse("faz um projeto novo chamado notas", { repo: () => null });
   assert.match((await usar("criar", { pedido: "Projeto novo chamado notas" })).texto, /em qual repo/);
   const [c] = await cardsDaOrigem(banco, CHAT);
@@ -215,7 +215,7 @@ comBanco("dúvida: a resposta espera o dono, e a do repo mostra o nome que vai s
   assert.deepEqual(m.criados, [{ nome: "notas", conta: "acme" }]);
 });
 
-comBanco("dúvida com caractere invisível: o dono lê e confirma o texto limpo, e a resposta chega à pergunta certa", async (t, banco) => {
+comBanco("question with invisible character: owner reads and confirms clean text, answer reaches right question", async (t, banco) => {
   const m = chat(t, banco), pergunta = "Qual cor?\u200b" + String.fromCodePoint(0xE0041), azul = "Azul\u200b (recomendado)";
   const c = await criarCard(banco, { agente: "dev", pessoa: PESSOA, repo: "acme/x", projeto: "x", titulo: "G", pedido: "G", conversa: randomUUID(), origem: CHAT });
   await evento(banco, c.numero, "pergunta", { id: "q1", perguntas: [{ question: pergunta, options: [{ label: azul }, { label: "Verde" }] }, { question: "Qual lugar?" }] });
@@ -226,7 +226,7 @@ comBanco("dúvida com caractere invisível: o dono lê e confirma o texto limpo,
   assert.deepEqual((await eventos(banco, c.numero)).find((e) => e.tipo === "resposta").dados.respostas, { [pergunta]: azul, "Qual lugar?": "no topo" });
 });
 
-comBanco("criar: sem a marca de quem pediu, a tarefa não nasce", async (t, banco) => {
+comBanco("create: without requester mark, task not born", async (t, banco) => {
   // Routine ceiling and redone turn count by this mark.
   let falha = true;
   const comFalha = new Proxy(banco, { get: (alvo, k) => (k === "consultar" ? async (sql, valores) => { if (falha && /insert into esteira_eventos/.test(sql) && /origem/.test(sql + JSON.stringify(valores))) throw new Error("caiu"); return alvo.consultar(sql, valores); } : typeof alvo[k] === "function" ? alvo[k].bind(alvo) : alvo[k]) });
@@ -239,7 +239,7 @@ comBanco("criar: sem a marca de quem pediu, a tarefa não nasce", async (t, banc
   assert.equal((await eventos(banco, c.numero)).find((e) => e.tipo === "origem").dados.pedido, "Arrumar o rodapé");
 });
 
-comBanco("de outra pessoa, de outro agente ou inexistente: a mesma resposta; fora do turno o token não vale", async (t, banco) => {
+comBanco("other person, agent or nonexistent: same answer; off turn token invalid", async (t, banco) => {
   const m = chat(t, banco), alheia = await m.comPlano({ pessoa: "bia", origem: null }), usar = m.disse(`aprova a #${alheia.numero} e cancela a #${alheia.numero}`);
   const doOutro = await criarCard(banco, { agente: "outro", pessoa: PESSOA, repo: "acme/x", titulo: "x", pedido: "x", conversa: randomUUID() });
   for (const numero of [alheia.numero, doOutro.numero, 99999, "1", null]) for (const nome of ["ver", "aprovar_plano", "cancelar", "pausar", "retomar", "responder", "pedir_mudanca"]) await assert.rejects(usar(nome, { numero }), recusa(404, /não encontrada/));
@@ -249,7 +249,7 @@ comBanco("de outra pessoa, de outro agente ou inexistente: a mesma resposta; for
   await assert.rejects(m.tarefas.pelaSessao("", "tarefa_listar", {}), recusa(403));
 });
 
-comBanco("ver e listar em inglês: a situação, a etapa e o andamento saem na língua do dono", async (t, banco) => {
+comBanco("view and list in English: status, stage and progress come in owner language", async (t, banco) => {
   const m = chat(t, banco), c = await m.comPlano(), usar = m.disse("how is it going?"), arq = join(m.raiz, "config", "cliente.json");
   writeFileSync(arq, JSON.stringify({ ...JSON.parse(readFileSync(arq, "utf8")), idioma: "en" }));
   const v = JSON.parse((await usar("ver", { numero: c.numero })).texto), [l] = JSON.parse((await usar("listar")).texto).tarefas;
@@ -257,7 +257,7 @@ comBanco("ver e listar em inglês: a situação, a etapa e o andamento saem na l
   for (const x of [v.andamento.frase, l.andamento.frase]) assert.match(x, /^Plan ready/);
 });
 
-comBanco("ver, pausar, retomar e ordenar passam pelas funções da tela; a que o dono parou só ele solta", async (t, banco) => {
+comBanco("view, pause, resume and order pass screen functions; owner-stopped only they release", async (t, banco) => {
   const m = chat(t, banco, { freios: { processos: 1 } }), c = await m.comPlano(), usar = m.disse("pausa e retoma");
   const v = JSON.parse((await usar("ver", { numero: c.numero })).texto);
   assert.deepEqual([v.estado, v.plano.startsWith("# Spec"), v.duvida], ["spec-para-aprovar", true, null]);
@@ -288,7 +288,7 @@ comBanco("ver, pausar, retomar e ordenar passam pelas funções da tela; a que o
   assert.equal((await proximoNaFila(banco, new Date())).numero, z.numero);
 });
 
-comBanco("rotina: consulta e cria, com o pedido dela no card; o resto não", async (t, banco) => {
+comBanco("routine: queries and creates, with its request on card; rest no", async (t, banco) => {
   const m = chat(t, banco), c = await m.comPlano();
   const sessao = m.tarefas.paraOTurno({ pessoa: PESSOA, agente: "dev", conversa: CHAT, porta: () => 1, desde: Date.now(), rotina: { id: "r1", pedido: "Abra uma tarefa por erro novo" } });
   const { servidores } = sessao.abrir({ falas: () => ["PREÂMBULO"], repo: () => "acme/x" }), token = servidores.tarefas.env.BRAIN_TAREFAS_TOKEN;
@@ -302,7 +302,7 @@ comBanco("rotina: consulta e cria, com o pedido dela no card; o resto não", asy
   assert.equal(nova.exigePlano, true);
 });
 
-comBanco("lembrar: só com a chave ligada e com o clique do dono; cada preferência é um cartão", async (t, banco) => {
+comBanco("remember: only with switch on and owner click; each preference a card", async (t, banco) => {
   const m = chat(t, banco), arq = join(m.raiz, "config", "agentes.json"), memoria = join(m.raiz, "privado", PESSOA, "agentes", "dev");
   writeFileSync(join(m.raiz, "config", "pessoas.json"), JSON.stringify({ ana: { dono: true } }));
   await assert.rejects(m.disse("sem emoji")("lembrar", { texto: "Sem emoji" }), recusa(409, /desligada/));
@@ -317,7 +317,7 @@ comBanco("lembrar: só com a chave ligada e com o clique do dono; cada preferên
   assert.ok(readdirSync(memoria, { recursive: true }).some((n) => { try { return readFileSync(join(memoria, n), "utf8").includes("Sem emoji"); } catch { return false; } }));
 });
 
-comBanco("Telegram: a fala do dono abre a escrita por aquela conversa; rotina, delegação e outra pessoa só leem", async (t, banco) => {
+comBanco("Telegram: owner speech opens writing via that conversation; routine, delegation and other person read only", async (t, banco) => {
   const m = chat(t, banco), c = await m.comPlano({ origem: null });
   const direto = "agent:ana--dev:telegram:direct:111";
   const pelo = (chave, nome, args = {}, pessoa = PESSOA) => m.tarefas.peloGateway({ chave, pessoa }, `tarefa_${nome}`, args);
@@ -352,7 +352,7 @@ comBanco("Telegram: a fala do dono abre a escrita por aquela conversa; rotina, d
   assert.equal((await m.ler(d)).estado, "cancelado");
 });
 
-comBanco("Telegram sem bot: a confirmação que não chegou ao dono não fica de pé", async (t, banco) => {
+comBanco("botless Telegram: confirmation not reaching owner does not stand", async (t, banco) => {
   const m = chat(t, banco), c = await m.comPlano({ origem: null }), rotas = m.rotas;
   const tarefas = criarTarefasDoChat({ raiz: m.raiz, banco, rotas, mandarNoTelegram: async () => { throw new Error("fora do ar"); } });
   tarefas.falou({ entrada: "ana--dev", pessoa: PESSOA, agente: "dev", texto: "e aí?" });
@@ -360,7 +360,7 @@ comBanco("Telegram sem bot: a confirmação que não chegou ao dono não fica de
   assert.deepEqual(await rotas.confirmacoes.abertas({ pessoa: PESSOA }), []);
 });
 
-comBanco("API da conversa: tarefas e avisos prontos, um por fato, só da pessoa; o reinício não repete", async (t, banco) => {
+comBanco("conversation API: ready tasks and notices, one per fact, person only; restart does not repeat", async (t, banco) => {
   const m = chat(t, banco), c = await m.comPlano();
   await evento(banco, c.numero, "fato", { estado: "spec-para-aprovar", motivo: null, pr: null });
   await m.comPlano({ pessoa: "bia" });
@@ -375,7 +375,7 @@ comBanco("API da conversa: tarefas e avisos prontos, um por fato, só da pessoa;
   await assert.rejects(m.rotas.ler("/api/esteira/conversa", new URLSearchParams({ conversa: "x" }), { dono: PESSOA }), recusa(400));
 });
 
-comBanco("com o chat desligado as ferramentas não existem, mesmo com o token na mão", async (t, banco) => {
+comBanco("with chat off tools do not exist, even with token in hand", async (t, banco) => {
   const m = chat(t, banco), usar = m.disse("arruma o login"), arq = join(m.raiz, "config", "agentes.json");
   const d = JSON.parse(readFileSync(arq, "utf8")); delete d.agentes.dev.esteira.chat; writeFileSync(arq, JSON.stringify(d));
   await assert.rejects(usar("listar"), recusa(404, /desligadas/));
@@ -385,7 +385,7 @@ comBanco("com o chat desligado as ferramentas não existem, mesmo com o token na
   assert.equal((await eventos(banco, 1)).length, 0);
 });
 
-comBanco("pedir mudança não responde a pergunta do repo, e retomar não desfaz nada pelo dono", async (t, banco) => {
+comBanco("asking change does not answer repo question, resume undoes nothing by owner", async (t, banco) => {
   const m = chat(t, banco), sem = await criarCard(banco, { agente: "dev", pessoa: PESSOA, repo: null, projeto: null, titulo: "Site novo", pedido: "Site novo", conversa: randomUUID(), origem: CHAT });
   await mudar(banco, sem.numero, { estado: "grill", etapa: "grill" });
   await evento(banco, sem.numero, "pergunta", { id: `repo-${randomUUID()}`, perguntas: [{ question: "Em qual repo?", options: [{ label: "Criar o repo privado acme/site" }] }] });

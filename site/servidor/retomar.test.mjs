@@ -20,7 +20,7 @@ function falso(codigo = 0) {
   return { chamadas, iniciar };
 }
 
-test("retomarNoWhatsapp entrega a retomada no número da chave, na forma que o estado anotou", async () => {
+test("retomarNoWhatsapp delivers resume to key number, in form state noted", async () => {
   const estado = mkdtempSync(join(tmpdir(), "retomar-"));
   writeFileSync(join(estado, "whatsapp-numeros.json"), JSON.stringify({ "+5551900000001": "+555100000001" }));
   const { chamadas, iniciar } = falso();
@@ -36,7 +36,7 @@ test("retomarNoWhatsapp entrega a retomada no número da chave, na forma que o e
   assert.ok(args.includes("--deliver"));
 });
 
-test("retomarNoWhatsapp sem número anotado usa o da chave, e falha com saída diferente de zero", async () => {
+test("retomarNoWhatsapp without noted number uses key's, and fails with nonzero exit", async () => {
   const estado = mkdtempSync(join(tmpdir(), "retomar-"));
   const ok = falso();
   await retomarNoWhatsapp("/raiz", pedido, "recusar", { estado, iniciar: ok.iniciar });
@@ -45,7 +45,7 @@ test("retomarNoWhatsapp sem número anotado usa o da chave, e falha com saída d
   await assert.rejects(retomarNoWhatsapp("/raiz", { ...pedido, chave: "agent:ana:main" }, "aceitar", { estado, iniciar: ok.iniciar }), /chave sem número/);
 });
 
-test("retomarNoCanal escolhe pelo caminho do pedido: WhatsApp aqui, Telegram pela chave dele", async () => {
+test("retomarNoCanal picks by request path: WhatsApp here, Telegram by its key", async () => {
   const estado = mkdtempSync(join(tmpdir(), "retomar-"));
   const { chamadas, iniciar } = falso();
   await retomarNoCanal("/raiz", pedido, "aceitar", { estado, iniciar });
@@ -73,7 +73,7 @@ function raizComBot({ ligado = true, token = true } = {}) {
 const doTelegram = (agente) => ({ agente, chave: `agent:${agente}:telegram:direct:555`, canal: "telegram", sessao: "s", titulo: "Você quer mandar um e-mail para x?" });
 const valor = (args, f) => (args.includes(f) ? args[args.indexOf(f) + 1] : undefined);
 
-test("retomarNoTelegram: conversa com o bot do agente sai pela conta dele, junto do canal e do chat", async () => {
+test("retomarNoTelegram: agent bot conversation goes by its account, with channel and chat", async () => {
   const raiz = raizComBot(), { chamadas, iniciar } = falso();
   await retomarNoCanal(raiz, doTelegram("dono--financas"), "aceitar", { iniciar });
   const { args } = chamadas[0];
@@ -85,7 +85,7 @@ test("retomarNoTelegram: conversa com o bot do agente sai pela conta dele, junto
   assert.ok(args.includes("--deliver"));
 });
 
-test("retomarNoTelegram: a Revy segue sem --reply-account, como hoje", async () => {
+test("retomarNoTelegram: Revy goes without --reply-account, as today", async () => {
   const { chamadas, iniciar } = falso();
   await retomarNoCanal(raizComBot(), doTelegram("dono"), "aceitar", { iniciar });
   assert.equal(chamadas.length, 1);
@@ -93,7 +93,7 @@ test("retomarNoTelegram: a Revy segue sem --reply-account, como hoje", async () 
   assert.equal(valor(chamadas[0].args, "--reply-to"), "555");
 });
 
-test("retomarNoTelegram: conversa de bot de agente sem a conta no gateway não sai, nem pelo bot da Revy", async () => {
+test("retomarNoTelegram: agent bot conversation without account on gateway does not go, not by Revy bot", async () => {
   const { chamadas, iniciar } = falso();
   // agent without bot (disconnected), module off, token outside .env (config lacks account)
   for (const [raiz, agente] of [[raizComBot(), "dono--vendas"], [raizComBot({ ligado: false }), "dono--financas"], [raizComBot({ token: false }), "dono--financas"]]) {
@@ -113,7 +113,7 @@ function raizComNumero({ ligado = true } = {}) {
   writeFileSync(join(raiz, "config", "agentes.json"), JSON.stringify({ agentes: { "zq-teste": { nome: "Zq Teste", personagem: "ideias", faz: "", instrucoes: "", contas: [], ...(ligado ? { whatsapp: true } : {}) } } }));
   return raiz;
 }
-test("retomarNoWhatsapp: conversa com o número de um agente sai com --reply-account dele; fora do gateway ou de outra entrada, não sai", async () => {
+test("retomarNoWhatsapp: agent number conversation goes with its --reply-account; off gateway or other entry, no", async () => {
   const k = "agent:ana--zq-teste:whatsapp:direct:+5551900000001", estado = mkdtempSync(join(tmpdir(), "retomar-"));
   const { chamadas, iniciar } = falso();
   await retomarNoWhatsapp(raizComNumero(), { ...pedido, agente: "ana--zq-teste", chave: k }, "aceitar", { estado, iniciar });

@@ -39,7 +39,7 @@ function cicloFalso(cwd) {
 }
 const delta = (texto) => ({ escrever: JSON.stringify({ type: 'stream_event', event: { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: texto } }, session_id: S }) });
 
-test('chat no Claude Code: o texto entra nos passos em pedaços que crescem antes do fim, e a resposta é o texto inteiro', async (t) => {
+test('chat on Claude Code: text enters steps in growing pieces before end, and answer is whole text', async (t) => {
   const raiz = raizComAgente(t);
   const pedacos = ['Li o README. ', 'Ele explica a instalação ', 'e o deploy, ', 'mas falta o comando de teste.'];
   const inteiro = pedacos.join('');

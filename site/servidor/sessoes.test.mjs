@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { criarSessoes } from './sessoes.mjs';
 
-test('a sessão sobrevive ao reinício, e gravar outra troca o arquivo sem escrever por cima', () => {
+test('session survives restart, writing another swaps file without overwriting', () => {
   const pasta = mkdtempSync(join(tmpdir(), 'sessoes-')), arquivo = join(pasta, 'sessoes.json');
   const validade = Date.now() + 60_000;
   criarSessoes(arquivo).set('um', { pessoa: 'ana', validade });
@@ -18,7 +18,7 @@ test('a sessão sobrevive ao reinício, e gravar outra troca o arquivo sem escre
   if (process.platform !== 'win32') assert.equal(statSync(arquivo).mode & 0o777, 0o600);
 });
 
-test('trocar a senha derruba as outras sessões da pessoa, também depois de reiniciar; a de quem trocou segue', () => {
+test('changing password drops person\'s other sessions, also after restart; changer\'s stays', () => {
   const arquivo = join(mkdtempSync(join(tmpdir(), 'sessoes-')), 'sessoes.json'), validade = Date.now() + 60_000;
   const senhas = { ana: 'a1', bia: 'b1' }, marcaDe = (p) => senhas[p];
   const s = criarSessoes(arquivo, undefined, marcaDe);
@@ -29,7 +29,7 @@ test('trocar a senha derruba as outras sessões da pessoa, também depois de rei
   assert.deepEqual(['desligado', 'pc'].map((t) => depois.get(t)?.pessoa), [undefined, 'ana']);
 });
 
-test('sessão gravada antes da marca segue até a próxima troca; arquivo de senhas ilegível não derruba ninguém', () => {
+test('session written before mark goes on until next change; unreadable password file drops nobody', () => {
   const arquivo = join(mkdtempSync(join(tmpdir(), 'sessoes-')), 'sessoes.json'), validade = Date.now() + 60_000;
   criarSessoes(arquivo).set('velha', { pessoa: 'ana', validade });
   let senha = 'a1';
@@ -39,7 +39,7 @@ test('sessão gravada antes da marca segue até a próxima troca; arquivo de sen
   senha = 'a2'; assert.equal(s.get('velha'), undefined);
 });
 
-test('sessão antiga ganha a marca já no disco: a troca de senha antes de outro reinício ainda a derruba', () => {
+test('old session gains mark already on disk: password change before another restart still drops it', () => {
   const arquivo = join(mkdtempSync(join(tmpdir(), 'sessoes-')), 'sessoes.json'), validade = Date.now() + 60_000;
   criarSessoes(arquivo).set('velha', { pessoa: 'ana', validade });
   criarSessoes(arquivo, undefined, () => 'a1');

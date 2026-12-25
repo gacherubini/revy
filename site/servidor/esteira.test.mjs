@@ -52,7 +52,7 @@ const post = (url, caminho, cab, csrf, corpo) => fetch(url + caminho, { method: 
 const SO_EVENTOS = (sql) => /from esteira_eventos/.test(sql) && !/from esteira_cards/.test(sql);
 const bancoVazio = { consultar: async () => ({ rows: [] }) };
 
-test('módulo desligado: as rotas dão 404 e o servidor não tem esteira', async (t) => {
+test('module off: routes give 404 and server has no pipeline', async (t) => {
   const raiz = await fixture(t, { ligado: false });
   const { s, url, entrar } = await subir(t, { raiz, banco: bancoVazio, esteira: esteiraFalsa([]) });
   const dono = await entrar('gustavo', 'senha-do-gustavo-1');
@@ -62,7 +62,7 @@ test('módulo desligado: as rotas dão 404 e o servidor não tem esteira', async
   assert.equal((await post(url, '/api/esteira/criar', dono, csrf, {})).status, 404);
 });
 
-test('aprovar já chama o tique: a etapa não espera o relógio de um minuto', async (t) => {
+test('approving already calls tick: stage does not wait minute clock', async (t) => {
   const raiz = await fixture(t), chamadas = [];
   const { url, entrar } = await subir(t, { raiz, banco: bancoVazio, esteira: esteiraFalsa(chamadas) });
   const dono = await entrar('gustavo', 'senha-do-gustavo-1');
@@ -71,7 +71,7 @@ test('aprovar já chama o tique: a etapa não espera o relógio de um minuto', a
   assert.deepEqual(chamadas.filter(([n]) => n === 'aprovar' || n === 'tique').map(([n]) => n), ['aprovar', 'tique']);
 });
 
-test('quem deixou de ser dono leva 401 nas leituras e nas escritas', async (t) => {
+test('who stopped being owner gets 401 on reads and writes', async (t) => {
   const raiz = await fixture(t);
   const { url, entrar } = await subir(t, { raiz, banco: bancoVazio, esteira: esteiraFalsa([]) });
   const dono = await entrar('gustavo', 'senha-do-gustavo-1'), colab = await entrar('ana', 'senha-da-ana-123');
@@ -81,7 +81,7 @@ test('quem deixou de ser dono leva 401 nas leituras e nas escritas', async (t) =
   assert.equal((await post(url, '/api/esteira/aprovar', colab, csrf, { numero: 1 })).status, 401);
 });
 
-test('criar: sem CSRF dá 403; com CSRF chama criarCard com o dono como pessoa', async (t) => {
+test('create: without CSRF 403; with CSRF calls criarCard with owner as person', async (t) => {
   const raiz = await fixture(t), chamadas = [];
   const { s, url, entrar } = await subir(t, { raiz, banco: bancoVazio, esteira: esteiraFalsa(chamadas) });
   assert.ok(s.esteira);
@@ -96,7 +96,7 @@ test('criar: sem CSRF dá 403; com CSRF chama criarCard com o dono como pessoa',
   assert.deepEqual(chamadas, [['criarCard', { pessoa: 'gustavo', agente: 'dev', repo: 'a/b', pedido: 'faça', conta: null, modelo: null, esforco: null }]]);
 });
 
-test('criar: sem repo vai repo null; conta, modelo e esforço do corpo são repassados', async (t) => {
+test('create: without repo goes repo null; body account, model and effort passed on', async (t) => {
   const raiz = await fixture(t), chamadas = [];
   const { url, entrar } = await subir(t, { raiz, banco: bancoVazio, esteira: esteiraFalsa(chamadas) });
   const dono = await entrar('gustavo', 'senha-do-gustavo-1');
@@ -112,7 +112,7 @@ test('criar: sem repo vai repo null; conta, modelo e esforço do corpo são repa
 const FOTO = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64').toString('base64');
 
 // Real photo, from send to card folder: dashboard, route, criarEsteira and conversation in database.
-test('anexo: a foto enviada pelo painel chega à pasta do card e à conversa, no pedido e na mensagem; nome inventado dá 400', { skip: semBanco }, async (t) => {
+test('attachment: dashboard-sent photo reaches card folder and conversation, on request and message; invented name 400', { skip: semBanco }, async (t) => {
   const raiz = await fixture(t), banco = await bancoDeTeste(t, { migrado: true }), conversas = criarConversas(async () => banco);
   await writeFile(arquivoAgentes(raiz), JSON.stringify({ agentes: { dev: { nome: 'Dev', personagem: 'trabalho', faz: 'programa', instrucoes: 'x', modelo: 'claude', contas: [], esteira: { etapas: {} } } } }));
   const esteira = criarEsteira({ raiz, banco, conversas, home: raiz, claudeCode: { rodarEtapa: async () => ({ texto: '', textos: [] }) }, sincronizar: async () => ({ status: 'feito' }), ciclo: { reposRecentes: async () => ['acme/app'] } });
@@ -138,7 +138,7 @@ test('anexo: a foto enviada pelo painel chega à pasta do card e à conversa, no
   }
 });
 
-test('opcoes: o dono recebe os modelos do Claude Code e as contas; colaborador 403; módulo desligado 404', async (t) => {
+test('opcoes: owner gets Claude Code models and accounts; collaborator 403; module off 404', async (t) => {
   const raiz = await fixture(t);
   const { url, entrar } = await subir(t, { raiz, banco: bancoVazio, esteira: esteiraFalsa([]), env: { OPENCODE_API_KEY: 'oc' } });
   const dono = await entrar('gustavo', 'senha-do-gustavo-1'), colab = await entrar('ana', 'senha-da-ana-123');
@@ -162,7 +162,7 @@ test('opcoes: o dono recebe os modelos do Claude Code e as contas; colaborador 4
   assert.equal((await fetch(o.url + '/api/esteira/opcoes', { headers: await o.entrar('gustavo', 'senha-do-gustavo-1') })).status, 404);
 });
 
-test('card de uma conversa que não é de card: 404', async (t) => {
+test('card of non-card conversation: 404', async (t) => {
   const raiz = await fixture(t);
   const { url, entrar } = await subir(t, { raiz, banco: bancoVazio, esteira: esteiraFalsa([]) });
   const dono = await entrar('gustavo', 'senha-do-gustavo-1');
@@ -170,7 +170,7 @@ test('card de uma conversa que não é de card: 404', async (t) => {
   assert.equal((await fetch(url + '/api/esteira/card?conversa=x', { headers: dono })).status, 400);
 });
 
-test('main: repassa o 403 da esteira e vira 409 num erro comum', async (t) => {
+test('main: passes on pipeline 403 and becomes 409 on common error', async (t) => {
   const raiz = await fixture(t);
   const proibido = Object.assign(new Error('Este repo não aceita envio direto na main.'), { status: 403 });
   const { url, entrar } = await subir(t, { raiz, banco: bancoVazio, esteira: esteiraFalsa([], { mandarNaMain: proibido }) });
@@ -187,7 +187,7 @@ test('main: repassa o 403 da esteira e vira 409 num erro comum', async (t) => {
   assert.equal((await r409.json()).erro, 'git recusou');
 });
 
-test('cards e esperando: esperandoVoce vale em aprovar, travou e pergunta aberta', async (t) => {
+test('cards and esperando: esperandoVoce counts on approve, stuck and open question', async (t) => {
   const raiz = await fixture(t);
   const linha = (numero, estado, extra = {}) => ({ numero, agente: 'dev', pessoa: 'gustavo', repo: 'a/b', projeto: 'p', conta: 'pessoal', titulo: `T${numero}`, pedido: 'x', estado, etapa: 'grill', volta: 0, conversa: `00000000-0000-4000-8000-00000000000${numero}`, atualizado: '2026-12-10T00:00:00Z', ...extra });
   const linhas = [linha(1, 'spec-para-aprovar'), linha(2, 'travou', { motivo: 'm' }), linha(3, 'grill'), linha(4, 'grill'), linha(5, 'fazendo'), linha(6, 'travou', { motivo: 'Você parou o card.' })];
@@ -207,7 +207,7 @@ test('cards e esperando: esperandoVoce vale em aprovar, travou e pergunta aberta
   assert.deepEqual(itens.map((i) => [i.numero, i.tipo, i.parado ?? false]), [[1, 'aprovar', false], [2, 'travou', false], [3, 'pergunta', false], [6, 'travou', true]]);
 });
 
-test('card: entregas do plano com o estado dos eventos; spec sem "## Entregas" manda null, fora o da rápida', async (t) => {
+test('card: plan deliveries with event states; spec without "## Entregas" sends null, except quick', async (t) => {
   const raiz = await fixture(t); await comAgenteDev(raiz);
   const linha = { numero: 7, agente: 'dev', pessoa: 'gustavo', repo: 'acme/app', projeto: null, conta: 'pessoal', titulo: 'T', pedido: 'x', estado: 'fazendo', etapa: 'dev', subcard: 2, volta: 0, conversa: UUID, atualizado: 'q', sem_progresso: 0 };
   const lidos = [{ id: 1, card: 7, quando: 'q1', tipo: 'entregas', dados: { de: 0, ate: 2, commit: 'e41c0a7' } }];
@@ -229,7 +229,7 @@ test('card: entregas do plano com o estado dos eventos; spec sem "## Entregas" m
   assert.deepEqual([rapida.total, rapida.feitas, rapida.itens[0].titulo, rapida.itens[0].estado, rapida.itens[0].commit], [1, 1, 'Botão de exportar', 'feita', 'e41c0a7'], 'rápida sem Plano: uma entrega só');
 });
 
-test('card: conta as respostas ao dono, para a tela reler a conversa quando quem só lê responde com o card parado', async (t) => {
+test('card: counts answers to owner, so screen rereads conversation when read-only answers with stopped card', async (t) => {
   const raiz = await fixture(t); await comAgenteDev(raiz);
   const linha = { numero: 7, agente: 'dev', pessoa: 'gustavo', repo: 'acme/app', projeto: null, conta: 'pessoal', titulo: 'T', pedido: 'x', estado: 'travou', etapa: 'dev', volta: 0, conversa: UUID, atualizado: 'q', sem_progresso: 0 };
   const ev = (id, tipo, dados) => ({ id, card: 7, quando: `q${id}`, tipo, dados });
@@ -246,7 +246,7 @@ test('card: conta as respostas ao dono, para a tela reler a conversa quando quem
   assert.equal(depois.card.atualizado, antes.card.atualizado, 'o card em si não mudou: só o número avisa');
 });
 
-test('pergunta do Dev: aparece com o card fazendo, só a da rodada atual, e conta como esperando você', async (t) => {
+test('Dev question: shows with card making, only current round, and counts as waiting for you', async (t) => {
   const raiz = await fixture(t); await comAgenteDev(raiz);
   const linha = { numero: 7, agente: 'dev', pessoa: 'gustavo', repo: 'acme/app', projeto: null, conta: 'pessoal', titulo: 'T', pedido: 'x', estado: 'fazendo', etapa: 'dev', volta: 0, conversa: UUID, atualizado: 'q', sem_progresso: 0 };
   const ev = (id, tipo, dados) => ({ id, card: 7, quando: `q${id}`, tipo, dados });
@@ -267,7 +267,7 @@ test('pergunta do Dev: aparece com o card fazendo, só a da rodada atual, e cont
   assert.equal((await ler(`/api/esteira/card?conversa=${UUID}`)).perguntaAberta, null);
 });
 
-test('responder: a resposta que reabre o card chama o tique na hora', async (t) => {
+test('answer: reply reopening card calls tick at once', async (t) => {
   const raiz = await fixture(t), chamadas = [];
   const esteira = { responder: async () => ({ entregue: false, reaberta: true }), tique: async () => { chamadas.push('tique'); } };
   const { url, entrar } = await subir(t, { raiz, banco: bancoVazio, esteira });
@@ -277,7 +277,7 @@ test('responder: a resposta que reabre o card chama o tique na hora', async (t) 
   assert.deepEqual(chamadas, ['tique']);
 });
 
-test('responder: a resposta que espera a vaga volta 200 com guardada, sem erro nem tique', async (t) => {
+test('answer: reply waiting slot returns 200 with guardada, without error or tick', async (t) => {
   const raiz = await fixture(t), chamadas = [];
   const esteira = { responder: async (o) => { chamadas.push(o.id); return { entregue: false, guardada: true }; }, tique: async () => { chamadas.push('tique'); } };
   const { url, entrar } = await subir(t, { raiz, banco: bancoVazio, esteira });
@@ -289,7 +289,7 @@ test('responder: a resposta que espera a vaga volta 200 com guardada, sem erro n
   assert.deepEqual(chamadas, ['p1']);
 });
 
-test('criar: "No repo dono/nome:" sai do título do card e da conversa; o pedido fica inteiro', { skip: semBanco }, async (t) => {
+test('create: "No repo dono/nome:" leaves card and conversation title; request stays whole', { skip: semBanco }, async (t) => {
   const raiz = await fixture(t), banco = await bancoDeTeste(t, { migrado: true }), conversas = criarConversas(async () => banco);
   await writeFile(arquivoAgentes(raiz), JSON.stringify({ agentes: { dev: { nome: 'Dev', personagem: 'trabalho', faz: 'programa', instrucoes: 'x', modelo: 'claude', contas: [], esteira: { etapas: {} } } } }));
   const esteira = criarEsteira({ raiz, banco, conversas, home: raiz, claudeCode: { rodarEtapa: async () => ({ texto: '', textos: [] }) }, sincronizar: async () => ({ status: 'feito' }), ciclo: { reposRecentes: async () => [] } });
@@ -306,7 +306,7 @@ test('criar: "No repo dono/nome:" sai do título do card e da conversa; o pedido
   assert.equal(conversa.titulo, 'Adicione um arquivo de configuração do bot');
 });
 
-test('com o módulo ligado e sem esteira injetada, o servidor monta a real e a expõe em servidor.esteira', async (t) => {
+test('with module on and no injected pipeline, server builds real one and exposes on servidor.esteira', async (t) => {
   const raiz = await fixture(t);
   const claudeCode = { ciclo: { alcancaRepo: async () => ({ ok: true }) }, andamento: () => [] };
   const { s } = await subir(t, { raiz, banco: bancoVazio, esteira: undefined, claudeCode });
@@ -320,7 +320,7 @@ async function comAgenteDev(raiz) {
   await writeFile(arquivoAgentes(raiz), JSON.stringify({ agentes: { dev: { nome: 'Dev', personagem: 'dev', faz: '', instrucoes: '', modelo: 'claude', contas: [], esteira: bloco, criadoEm: '2026-12-01T00:00:00.000Z' } } }));
 }
 
-test('respondendoAoDono: só a volta do dono com mensagens, vinda de um card pronto, sem código mudado depois', () => {
+test('respondendoAoDono: only owner turn with messages, from ready card, without code changed after', () => {
   const card = { estado: 'fazendo', etapa: 'dev' };
   const dono = (de, ids = ['m1']) => ({ tipo: 'volta', dados: { origem: 'dono', de, itens: ['x'], ids } });
   assert.equal(respondendoAoDono(card, [dono('pr-pronta')]), true);
@@ -335,7 +335,7 @@ test('respondendoAoDono: só a volta do dono com mensagens, vinda de um card pro
   assert.equal(respondendoAoDono(card, []), false);
 });
 
-test('card: com a PR pronta e só respondendo ao dono, as etapas seguem feitas e o card leva respondendo', async (t) => {
+test('card: with PR ready and only answering owner, stages stay done and card carries respondendo', async (t) => {
   const raiz = await fixture(t); await comAgenteDev(raiz);
   const linha = { numero: 7, agente: 'dev', pessoa: 'gustavo', repo: 'gustavocardoso/app', projeto: 'app', conta: 'pessoal', titulo: 'T', pedido: 'x', estado: 'fazendo', etapa: 'dev', volta: 2, pr: 'https://github.com/gustavocardoso/app/pull/3', conversa: UUID, atualizado: '2026-12-10T00:00:00Z', sem_progresso: 0 };
   let eventosDoCard = [{ id: 1, card: 7, quando: 'q1', tipo: 'pr', dados: {} }, { id: 2, card: 7, quando: 'q2', tipo: 'volta', dados: { origem: 'dono', de: 'pr-pronta', itens: ['por que?'], ids: ['m1'] } }];
@@ -357,7 +357,7 @@ test('card: com a PR pronta e só respondendo ao dono, as etapas seguem feitas e
   assert.equal(r.entregas.itens[0].estado, 'fazendo');
 });
 
-test('comandos: a rota saiu e dá 404 como qualquer rota desconhecida', async (t) => {
+test('commands: route gone, 404 like any unknown route', async (t) => {
   const raiz = await fixture(t); await comAgenteDev(raiz);
   const { url, entrar } = await subir(t, { raiz, banco: bancoVazio, esteira: esteiraFalsa([]) });
   const dono = await entrar('gustavo', 'senha-do-gustavo-1');
@@ -367,7 +367,7 @@ test('comandos: a rota saiu e dá 404 como qualquer rota desconhecida', async (t
   assert.equal(existsSync(join(raiz, 'Projects', 'app', 'INSTRUCOES.md')), false);
 });
 
-test('conversa: cada tarefa diz se pode ir para a main e se está indo; a que foi vira aviso', async (t) => {
+test('conversation: each task says whether it can go to main and whether going; gone one becomes notice', async (t) => {
   const raiz = await fixture(t);
   const linha = (numero, repo, estado = 'pr-pronta') => ({ numero, agente: 'dev', pessoa: 'gustavo', repo, titulo: `T${numero}`, pedido: 'x', estado, etapa: 'pr', volta: 1, conversa: UUID, origem: UUID, criado: '2026-12-10T00:00:00Z', atualizado: '2026-12-10T00:00:00Z' });
   const cards = [linha(1, 'gustavocardoso/app'), linha(2, 'AcmeLabs/app'), linha(3, 'gustavocardoso/app'), linha(4, 'gustavocardoso/app', 'feito')];
@@ -379,7 +379,7 @@ test('conversa: cada tarefa diz se pode ir para a main e se está indo; a que fo
   assert.deepEqual(r.avisos.filter((a) => a.tipo === 'na-main').map((a) => [a.numero, a.quando]), [[4, '2026-12-10T01:00:00Z']]);
 });
 
-test('conversa: o plano que espera o dono leva a mesma versão que a leitura da tarefa; sem texto na pasta, sem versão', async (t) => {
+test('conversation: plan waiting owner carries same version as task read; no folder text, no version', async (t) => {
   const raiz = await fixture(t); await comAgenteDev(raiz);
   const linha = (numero, estado = 'spec-para-aprovar') => ({ numero, agente: 'dev', pessoa: 'gustavo', repo: 'gustavocardoso/app', projeto: 'app', titulo: `T${numero}`, pedido: 'x', estado, etapa: 'aprovacao', volta: 1, conversa: UUID, origem: UUID, criado: '2026-12-10T00:00:00Z', atualizado: '2026-12-10T00:00:00Z' });
   const cards = [linha(1), linha(2), linha(3), linha(4, 'fazendo')];
@@ -401,7 +401,7 @@ test('conversa: o plano que espera o dono leva a mesma versão que a leitura da 
   assert.notEqual((await ler())[0].versao, um.versao); assert.equal((await ler())[0].versao, (await daTarefa(1)).versao);
 });
 
-test('card: devolve etapas, arquivos, pergunta aberta e podeMandarNaMain; sem pasta nada é criado', async (t) => {
+test('card: returns stages, files, open question and podeMandarNaMain; without folder nothing created', async (t) => {
   const raiz = await fixture(t); await comAgenteDev(raiz);
   const linha = { numero: 7, agente: 'dev', pessoa: 'gustavo', repo: 'gustavocardoso/app', projeto: 'app', conta: 'pessoal', titulo: 'T', pedido: 'x', estado: 'pr-pronta', etapa: 'pr', volta: 1, conversa: UUID, atualizado: '2026-12-10T00:00:00Z', sem_progresso: 0 };
   // 12 notices: the "already fail on main" twice (newest stays), one marked internal and one old, without mark, recognized by text.
@@ -433,7 +433,7 @@ test('card: devolve etapas, arquivos, pergunta aberta e podeMandarNaMain; sem pa
   assert.deepEqual([est.grill, est.design, est.qa, est.pr], ['feita', 'pulada', 'pulada', 'feita']);
 });
 
-test('card: a rápida mostra como pulado o que ela não faz; a etapa em que o card está aparece mesmo assim', async (t) => {
+test('card: quick shows skipped what it does not do; current stage shows anyway', async (t) => {
   const raiz = await fixture(t);
   await writeFile(arquivoAgentes(raiz), JSON.stringify({ agentes: { dev: { nome: 'Dev', personagem: 'trabalho', faz: 'programa', instrucoes: 'x', modelo: 'claude', contas: [], esteira: { etapas: {} } } } }));
   const linha = { numero: 7, agente: 'dev', pessoa: 'gustavo', repo: 'acme/app', conta: 'pessoal', titulo: 'T', pedido: 'x', tela: true, volta: 0, conversa: UUID, atualizado: '2026-12-10T00:00:00Z', sem_progresso: 0, falhas: {} };
@@ -453,7 +453,7 @@ test('card: a rápida mostra como pulado o que ela não faz; a etapa em que o ca
   }
 });
 
-test('nível: só o dono troca, com CSRF; a esteira recebe numero e nivel', async (t) => {
+test('level: only owner changes, with CSRF; pipeline receives numero and nivel', async (t) => {
   const raiz = await fixture(t), chamadas = [];
   const { url, entrar } = await subir(t, { raiz, banco: bancoVazio, esteira: esteiraFalsa(chamadas) });
   const dono = await entrar('gustavo', 'senha-do-gustavo-1');
@@ -465,7 +465,7 @@ test('nível: só o dono troca, com CSRF; a esteira recebe numero e nivel', asyn
   assert.deepEqual(chamadas.filter(([n]) => n === 'trocarNivel'), [['trocarNivel', { numero: 1, nivel: 'rapida' }]]);
 });
 
-test('card: nivel e podeTrocarNivel; com a PR abrindo, pronta ou o card fechado, não troca', async (t) => {
+test('card: nivel and podeTrocarNivel; with PR opening, ready or card closed, does not change', async (t) => {
   const raiz = await fixture(t);
   const linha = { numero: 7, agente: 'dev', pessoa: 'gustavo', repo: 'acme/app', conta: 'pessoal', titulo: 'T', pedido: 'x', tela: false, volta: 0, conversa: UUID, atualizado: '2026-12-10T00:00:00Z', sem_progresso: 0, falhas: {} };
   let agora = {}, fase = null;
@@ -485,7 +485,7 @@ test('card: nivel e podeTrocarNivel; com a PR abrindo, pronta ou o card fechado,
   for (const estado of ['pr-pronta', 'feito', 'cancelado']) assert.deepEqual(await ler({ estado, etapa: 'review' }), ['normal', false]);
 });
 
-test('card: gasto soma os processos de todas as etapas; cada etapa leva o ms dos seus processos; sem dado, null e sem ms', async (t) => {
+test('card: gasto sums all stages processes; each stage carries its processes ms; no data, null and no ms', async (t) => {
   const raiz = await fixture(t); await comAgenteDev(raiz);
   const linha = { numero: 7, agente: 'dev', pessoa: 'gustavo', repo: 'acme/app', conta: 'pessoal', titulo: 'T', pedido: 'x', tela: false, estado: 'pr-pronta', etapa: 'review', volta: 0, conversa: UUID, atualizado: '2026-12-10T00:00:00Z', sem_progresso: 0, falhas: {} };
   const gasto = (id, etapa, ms, n) => ({ id, card: 7, tipo: 'gasto', dados: { etapa, ms, entrada: n, cacheLido: 10 * n, cacheEscrito: 100 * n, saida: 1000 * n } });
@@ -504,7 +504,7 @@ test('card: gasto soma os processos de todas as etapas; cada etapa leva o ms dos
   assert.ok(r.etapas.every((e) => !('ms' in e)));
 });
 
-test('card: relatorios traz a hora e quantas vezes cada etapa fechou, contando as voltas que o QA ou o Review mandaram', async (t) => {
+test('card: relatorios brings time and how many times each stage closed, counting QA or Review send-backs', async (t) => {
   const raiz = await fixture(t); await comAgenteDev(raiz);
   const linha = { numero: 7, agente: 'dev', pessoa: 'gustavo', repo: 'acme/app', projeto: null, conta: 'pessoal', titulo: 'T', pedido: 'x', estado: 'pr-pronta', etapa: 'review', volta: 2, conversa: UUID, atualizado: '2026-12-10T00:00:00Z', sem_progresso: 0, falhas: {} };
   const ev = (id, quando, tipo, dados = {}) => ({ id, card: 7, quando, tipo, dados });
@@ -520,7 +520,7 @@ test('card: relatorios traz a hora e quantas vezes cada etapa fechou, contando a
   assert.deepEqual(dois.relatorios, { qa: '2026-12-10T11:00:00Z', review: '2026-12-10T12:00:00Z', seguranca: '2026-12-10T12:01:00Z', rodadaQa: 3, rodadaReview: 2, rodadaSeguranca: 1 });
 });
 
-test('card: Review e Segurança rodam juntos; cada um fica feito quando fecha, e a Segurança só aparece onde roda', async (t) => {
+test('card: Review and Security run together; each done when it closes, and Security shows only where it runs', async (t) => {
   const raiz = await fixture(t);
   const agente = async (etapas) => writeFile(arquivoAgentes(raiz), JSON.stringify({ agentes: { dev: { nome: 'Dev', personagem: 'trabalho', faz: 'programa', instrucoes: 'x', modelo: 'claude', contas: [], esteira: { etapas } } } }));
   const linha = { numero: 7, agente: 'dev', pessoa: 'gustavo', repo: 'acme/app', conta: 'pessoal', titulo: 'T', pedido: 'x', tela: true, volta: 0, conversa: UUID, atualizado: '2026-12-10T00:00:00Z', sem_progresso: 0, falhas: {} };
@@ -554,7 +554,7 @@ test('card: Review e Segurança rodam juntos; cada um fica feito quando fecha, e
 const LINHA_PRINTS = { numero: 7, agente: 'dev', pessoa: 'gustavo', repo: 'acme/app', projeto: null, conta: 'pessoal', titulo: 'Fazer a <tela>', pedido: 'x', estado: 'pr-pronta', etapa: 'pr', volta: 1, conversa: UUID, atualizado: '2026-12-10T00:00:00Z', sem_progresso: 0, falhas: {} };
 const bancoDoCard = (extra = {}) => ({ consultar: async (sql) => ({ rows: /from esteira_cards where numero = \$1/.test(sql) ? [{ ...LINHA_PRINTS, ...extra }] : [] }) });
 
-test('página de prints: o dono vê os prints com a CSP própria e sem cache; critério com HTML aparece como texto', async (t) => {
+test('screenshots page: owner sees screenshots with own CSP and no cache; HTML criterion shows as text', async (t) => {
   const raiz = await fixture(t); await comAgenteDev(raiz);
   const pasta = join(pastaEsteira(raiz), '7'); await mkdir(join(pasta, 'prints'), { recursive: true });
   await writeFile(join(pasta, 'qa.md'), '## Summary\nok\n\n## Criteria\n- C1 [pass] Abre a tela — evidence: viu (prints: a.png)\n- C2 [fail] <b>Botão</b> some — evidence: não (prints: b.png)\n');
@@ -575,7 +575,7 @@ test('página de prints: o dono vê os prints com a CSP própria e sem cache; cr
   assert.equal(css.status, 200);
 });
 
-test('página de prints: pasta apagada e card sem prints dizem isso; sem card é 404', async (t) => {
+test('screenshots page: deleted folder and screenshotless card say so; no card 404', async (t) => {
   const raiz = await fixture(t); await comAgenteDev(raiz);
   let s = await subir(t, { raiz, banco: bancoDoCard({ limpo_em: '2026-12-10T00:00:00Z' }), esteira: esteiraFalsa([]) });
   let dono = await s.entrar('gustavo', 'senha-do-gustavo-1');
@@ -591,7 +591,7 @@ test('página de prints: pasta apagada e card sem prints dizem isso; sem card é
   for (const caminho of ['/card/0/prints', '/card/x/prints', '/card/1234567890/prints']) assert.equal((await fetch(s.url + caminho, { headers: dono })).status, 404, caminho);
 });
 
-test('página de prints: sem sessão, ou quem deixou de ser dono, vai para a entrada; módulo desligado dá 404', async (t) => {
+test('screenshots page: without session, or stopped owner, goes to entrance; module off 404', async (t) => {
   const raiz = await fixture(t); await comAgenteDev(raiz);
   const { url, entrar } = await subir(t, { raiz, banco: bancoDoCard(), esteira: esteiraFalsa([]) });
   const colab = await entrar('ana', 'senha-da-ana-123');
@@ -603,7 +603,7 @@ test('página de prints: sem sessão, ou quem deixou de ser dono, vai para a ent
   assert.equal((await fetch(s2.url + '/card/7/prints', { headers: await s2.entrar('gustavo', 'senha-do-gustavo-1') })).status, 404);
 });
 
-test('card: o aviso de testes que não rodaram some quando o QA passa depois; o de uma checagem mais nova fica', async (t) => {
+test('card: tests-did-not-run notice vanishes when QA passes later; newer check one stays', async (t) => {
   const raiz = await fixture(t); await comAgenteDev(raiz);
   const linha = { numero: 7, agente: 'dev', pessoa: 'gustavo', repo: 'gustavocardoso/app', projeto: 'app', conta: 'pessoal', titulo: 'T', pedido: 'x', estado: 'pr-pronta', etapa: 'qa', volta: 0, conversa: UUID };
   const falta = (lingua, ferramenta) => ({ lingua, ferramenta });
@@ -620,7 +620,7 @@ test('card: o aviso de testes que não rodaram some quando o QA passa depois; o 
   assert.deepEqual(await textos(), [texto('Go', 'Go'), 'outro aviso']);
 });
 
-test('card: o texto dos avisos passa pela máscara de segredos', async (t) => {
+test('card: notice text passes secret mask', async (t) => {
   const raiz = await fixture(t); await comAgenteDev(raiz);
   const linha = { numero: 7, agente: 'dev', pessoa: 'gustavo', repo: 'acme/app', projeto: null, conta: 'pessoal', titulo: 'T', pedido: 'x', estado: 'fazendo', etapa: 'dev', volta: 1, conversa: UUID, atualizado: '2026-12-10T00:00:00Z', sem_progresso: 0 };
   const eventosDoCard = [{ id: 1, card: 7, quando: 'q1', tipo: 'aviso', dados: { texto: 'Não publiquei no brain: push recusado para https://x:ghp_abcdefghijklmnopqrstuvwxyz0123456789AB@github.com/acme/app' } }];
@@ -633,7 +633,7 @@ test('card: o texto dos avisos passa pela máscara de segredos', async (t) => {
   assert.equal(r.avisos[0].em, 'q1');
 });
 
-test('card: andamento traz as últimas 60 linhas com o link, e a fase viva do servidor', async (t) => {
+test('card: andamento brings last 60 lines with link, and server live phase', async (t) => {
   const raiz = await fixture(t); await comAgenteDev(raiz);
   const linha = { numero: 7, agente: 'dev', pessoa: 'gustavo', repo: 'acme/app', projeto: null, conta: 'pessoal', titulo: 'T', pedido: 'x', estado: 'fazendo', etapa: 'dev', volta: 1, conversa: UUID, atualizado: '2026-12-10T00:00:00Z', sem_progresso: 0 };
   const eventosDoCard = Array.from({ length: 62 }, (_, i) => ({ id: i + 1, card: 7, quando: `q${i + 1}`, tipo: 'andamento', dados: { chave: i === 60 ? 'qa-devolveu' : i === 59 ? 'testes' : 'x', texto: `l${i + 1}`, ...(i === 61 && { link: 'https://github.com/a/b/pull/1' }) } }));
@@ -656,7 +656,7 @@ test('card: andamento traz as últimas 60 linhas com o link, e a fase viva do se
   assert.equal((await ler()).fase, null);
 });
 
-test('main: o texto do erro comum passa pela máscara de segredos', async (t) => {
+test('main: common error text passes secret mask', async (t) => {
   const raiz = await fixture(t);
   const { url, entrar } = await subir(t, { raiz, banco: bancoVazio, esteira: esteiraFalsa([], { mandarNaMain: new Error('falhou com ghp_abcdefghijklmnopqrstuvwxyz0123456789AB') }) });
   const dono = await entrar('gustavo', 'senha-do-gustavo-1');
@@ -666,7 +666,7 @@ test('main: o texto do erro comum passa pela máscara de segredos', async (t) =>
   assert.doesNotMatch((await r.json()).erro, /ghp_abcdefghijkl/);
 });
 
-test('tiqueSeLigado: com o módulo desligado em runtime nada é despachado', async (t) => {
+test('tiqueSeLigado: with module off at runtime nothing dispatched', async (t) => {
   const raiz = await fixture(t); const chamadas = [];
   const esteira = { tique: () => { chamadas.push('tique'); return 1; } };
   assert.equal(tiqueSeLigado(esteira, raiz), 1);
@@ -675,7 +675,7 @@ test('tiqueSeLigado: com o módulo desligado em runtime nada é despachado', asy
   assert.deepEqual(chamadas, ['tique']);
 });
 
-test('ligarEsteira: sem Acesso completo nada reabre; ligado, reabre uma vez e só depois despacha; recuperar que falha tenta de novo', async (t) => {
+test('ligarEsteira: without Full access nothing reopens; on, reopens once then dispatches; failing recover retries', async (t) => {
   const raiz = mkdtempSync(join(tmpdir(), 'ligar-esteira-'));
   t.after(() => rmSync(raiz, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
   mkdirSync(join(raiz, 'config'), { recursive: true });
@@ -695,7 +695,7 @@ test('ligarEsteira: sem Acesso completo nada reabre; ligado, reabre uma vez e s�
   assert.equal(feito.at(-1), 'desliga');
 });
 
-test('ligarDespachante: liga a fila na hora com a mesma conferência do relógio e desliga os dois', async (t) => {
+test('ligarDespachante: hooks queue at once with same check as clock and unhooks both', async (t) => {
   const raiz = await fixture(t); let pode = null; const tiques = [];
   const esteira = { naHora: (f) => { pode = f; }, tique: () => { tiques.push(1); return 1; } };
   const desligar = ligarDespachante(esteira, raiz, { intervalo: 20 });
@@ -712,7 +712,7 @@ test('ligarDespachante: liga a fila na hora com a mesma conferência do relógio
   assert.equal(tiques.length, depois);
 });
 
-test('sem Acesso completo (terminal: false): o Desenvolvedor aparece, explica e não roda', async (t) => {
+test('without Full access (terminal: false): Developer shows, explains and does not run', async (t) => {
   const raiz = await fixture(t); const chamadas = [];
   await writeFile(join(raiz, 'config', 'cliente.json'), JSON.stringify({ terminal: false, claudeSemTerminal: true, modulos: { desenvolvedor: true } }));
   const tiques = [];
@@ -728,7 +728,7 @@ test('sem Acesso completo (terminal: false): o Desenvolvedor aparece, explica e 
   assert.deepEqual(chamadas, []);
 });
 
-test('banco preguiçoso (função, como em produção): a lista de cards chega ao banco sem TypeError', async (t) => {
+test('lazy database (function, as in production): card list reaches database without TypeError', async (t) => {
   const raiz = await fixture(t);
   const consultas = [];
   const banco = async () => ({ consultar: async (sql) => { consultas.push(sql); return { rows: [] }; } });
@@ -741,7 +741,7 @@ test('banco preguiçoso (função, como em produção): a lista de cards chega a
 });
 
 // Final review, I2: queued card has no cycle mark yet; common route queries database and refuses 409.
-test('claude-code/mensagem numa conversa de card dá 409 e não chega ao Claude Code; conversa comum segue', async (t) => {
+test('claude-code/mensagem on card conversation gives 409 and does not reach Claude Code; common conversation goes on', async (t) => {
   const raiz = await fixture(t);
   const enviados = [];
   const banco = { consultar: async (sql, valores) => ({ rows: /esteira_cards where conversa/.test(sql) && valores?.[0] === UUID ? [{ numero: 7, conversa: UUID, estado: 'na-fila' }] : [] }) };
@@ -759,7 +759,7 @@ test('claude-code/mensagem numa conversa de card dá 409 e não chega ao Claude 
 });
 
 // Card conversation runs on Claude Code: with model now in conversation, gateway route refuses it too.
-test('agente/mensagem numa conversa de card dá 409 e não chega ao gateway; conversa comum segue', async (t) => {
+test('agente/mensagem on card conversation gives 409 and does not reach gateway; common conversation goes on', async (t) => {
   const raiz = await fixture(t);
   const enviados = [];
   const banco = { consultar: async (sql, valores) => ({ rows: /esteira_cards where conversa/.test(sql) && valores?.[0] === UUID ? [{ numero: 7, conversa: UUID, estado: 'na-fila' }] : [] }) };
@@ -784,7 +784,7 @@ async function comPrint(t, nome = 'c1.png') {
   return raiz;
 }
 
-test('print: nome forjado dá 400, arquivo some dá 404, imagem boa sai com CSP sandbox e nosniff', async (t) => {
+test('print: forged name 400, missing file 404, good image comes with sandbox CSP and nosniff', async (t) => {
   const raiz = await comPrint(t);
   const { url, entrar } = await subir(t, { raiz, banco: bancoVazio, esteira: esteiraFalsa([]) });
   const dono = await entrar('gustavo', 'senha-do-gustavo-1');
@@ -806,7 +806,7 @@ test('print: nome forjado dá 400, arquivo some dá 404, imagem boa sai com CSP 
   assert.deepEqual(Buffer.from(await ok.arrayBuffer()), PNG);
 });
 
-test('print: quem deixou de ser dono dá 401, sem login não serve, módulo desligado dá 404 e a GET não cria pasta', async (t) => {
+test('print: stopped owner 401, no login does not serve, module off 404 and GET creates no folder', async (t) => {
   const raiz = await comPrint(t);
   const { url, entrar } = await subir(t, { raiz, banco: bancoVazio, esteira: esteiraFalsa([]) });
   const colab = await entrar('ana', 'senha-da-ana-123');
@@ -824,7 +824,7 @@ test('print: quem deixou de ser dono dá 401, sem login não serve, módulo desl
   assert.equal(existsSync(pastaEsteira(vazia)), false);
 });
 
-test('decidir e retomar: CSRF, decisão fora de manter/descartar, e o repasse ao criarEsteira', async (t) => {
+test('decidir and retomar: CSRF, decision outside keep/discard, and pass to criarEsteira', async (t) => {
   const raiz = await fixture(t), chamadas = [];
   const { url, entrar } = await subir(t, { raiz, banco: bancoVazio, esteira: esteiraFalsa(chamadas) });
   const dono = await entrar('gustavo', 'senha-do-gustavo-1');
@@ -839,7 +839,7 @@ test('decidir e retomar: CSRF, decisão fora de manter/descartar, e o repasse ao
   assert.deepEqual(chamadas, [['decidirAchado', { numero: 7, achado: 'R2', decisao: 'manter', texto: 'porque sim' }], ['retomar', { numero: 7, texto: 'mude' }]]);
 });
 
-test('card: qa, review, prints, discordâncias pendentes e podeRetomar', async (t) => {
+test('card: qa, review, screenshots, pending disagreements and podeRetomar', async (t) => {
   const raiz = await fixture(t); await comAgenteDev(raiz);
   const linha = { numero: 7, agente: 'dev', pessoa: 'gustavo', repo: 'gustavocardoso/app', projeto: 'app', conta: 'pessoal', titulo: 'T', pedido: 'x', estado: 'travou', etapa: 'dev', volta: 1, conversa: UUID, atualizado: '2026-12-10T00:00:00Z', sem_progresso: 0 };
   const achados = [{ achado: 'R1', motivo: 'm1', local: 'a.js', texto: 't1' }, { achado: 'R2', motivo: 'm2', local: 'b.js', texto: 't2' }];
@@ -866,7 +866,7 @@ test('card: qa, review, prints, discordâncias pendentes e podeRetomar', async (
   assert.deepEqual(r.etapas.map((e) => e.etapa), ['grill', 'produto', 'design', 'aprovacao', 'dev', 'review', 'seguranca', 'qa', 'pr']);
 });
 
-test('print: link simbólico em prints/ dá 404 e não serve o alvo', async (t) => {
+test('print: symlink in prints/ gives 404 and does not serve target', async (t) => {
   const raiz = await comPrint(t);
   const prints = join(pastaEsteira(raiz), '7', 'prints');
   try { await symlink(join(pastaEsteira(raiz), '7', '.env'), join(prints, 'a.png')); }
@@ -878,7 +878,7 @@ test('print: link simbólico em prints/ dá 404 e não serve o alvo', async (t) 
   assert.doesNotMatch(await r.text(), /SEGREDO/);
 });
 
-test('print: prints/ ou o card como link simbólico dá 404', async (t) => {
+test('print: prints/ or card as symlink gives 404', async (t) => {
   const raiz = await fixture(t);
   const base = pastaEsteira(raiz), fora = join(raiz, 'fora');
   await mkdir(fora, { recursive: true }); await writeFile(join(fora, 'c1.png'), PNG);
@@ -900,7 +900,7 @@ async function comDesign(t) {
   return raiz;
 }
 
-test('design: serve o design.html numa origem opaca (CSP sandbox sem allow-same-origin) e sem pedido nenhum', async (t) => {
+test('design: serves design.html in opaque origin (CSP sandbox without allow-same-origin) and no request', async (t) => {
   const raiz = await comDesign(t);
   const { url, entrar } = await subir(t, { raiz, banco: bancoComCard(linhaDoCard()), esteira: esteiraFalsa([]) });
   const dono = await entrar('gustavo', 'senha-do-gustavo-1');
@@ -919,7 +919,7 @@ test('design: serve o design.html numa origem opaca (CSP sandbox sem allow-same-
   assert.doesNotMatch((await fetch(url + '/api/esteira/cards', { headers: dono })).headers.get('content-security-policy'), /sandbox/);
 });
 
-test('design: a fonte do motor entra na resposta, e o arquivo no disco fica como estava', async (t) => {
+test('design: engine font enters answer, file on disk unchanged', async (t) => {
   const raiz = await comDesign(t), arquivo = join(pastaEsteira(raiz), '7', 'design.html');
   const pequeno = '<!doctype html><style>@font-face{font-family:Inter;src:url(fonte:inter)}</style>';
   await writeFile(arquivo, pequeno);
@@ -929,7 +929,7 @@ test('design: a fonte do motor entra na resposta, e o arquivo no disco fica como
   assert.equal(await readFile(arquivo, 'utf8'), pequeno);
 });
 
-test('design: sem o arquivo, card limpo, card que não existe ou número forjado dão 404/400', async (t) => {
+test('design: without file, clean card, nonexistent card or forged number give 404/400', async (t) => {
   const raiz = await comDesign(t);
   const { url, entrar } = await subir(t, { raiz, banco: bancoComCard(linhaDoCard()), esteira: esteiraFalsa([]) });
   const dono = await entrar('gustavo', 'senha-do-gustavo-1');
@@ -951,7 +951,7 @@ test('design: sem o arquivo, card limpo, card que não existe ou número forjado
   assert.equal(existsSync(pastaEsteira(vazia)), false);
 });
 
-test('design: quem deixou de ser dono dá 401, sem login não serve, módulo desligado dá 404', async (t) => {
+test('design: stopped owner 401, no login does not serve, module off 404', async (t) => {
   const raiz = await comDesign(t);
   const { url, entrar } = await subir(t, { raiz, banco: bancoComCard(linhaDoCard()), esteira: esteiraFalsa([]) });
   const colab = await entrar('ana', 'senha-da-ana-123');
@@ -964,7 +964,7 @@ test('design: quem deixou de ser dono dá 401, sem login não serve, módulo des
   assert.equal((await fetch(outro.url + '/api/esteira/design?numero=7', { headers: dono })).status, 404);
 });
 
-test('design: design.html ou o card como link simbólico dá 404 e não serve o alvo', async (t) => {
+test('design: design.html or card as symlink gives 404 and serves no target', async (t) => {
   const raiz = await fixture(t);
   const base = pastaEsteira(raiz), fora = join(raiz, 'fora');
   await mkdir(fora, { recursive: true }); await writeFile(join(fora, 'design.html'), '<p>SEGREDO</p>');
@@ -982,7 +982,7 @@ test('design: design.html ou o card como link simbólico dá 404 e não serve o 
   }
 });
 
-test('card e esperando: arquivos.design e comTela dizem se há tela, sem mandar o HTML', async (t) => {
+test('card and esperando: arquivos.design and comTela say whether there is screen, without sending HTML', async (t) => {
   const raiz = await comDesign(t);
   const { url, entrar } = await subir(t, { raiz, banco: bancoComCard(linhaDoCard()), esteira: esteiraFalsa([]) });
   const dono = await entrar('gustavo', 'senha-do-gustavo-1');
@@ -1009,7 +1009,7 @@ test('card e esperando: arquivos.design e comTela dizem se há tela, sem mandar 
   assert.equal(existsSync(pastaEsteira(vazia)), false);
 });
 
-test('mudar: etapa fora de produto|design dá 400; sem etapa é produto; design passa adiante', async (t) => {
+test('mudar: stage outside produto|design gives 400; no stage is produto; design passed on', async (t) => {
   const raiz = await fixture(t), chamadas = [];
   const { url, entrar } = await subir(t, { raiz, banco: bancoVazio, esteira: esteiraFalsa(chamadas) });
   const dono = await entrar('gustavo', 'senha-do-gustavo-1');
@@ -1021,7 +1021,7 @@ test('mudar: etapa fora de produto|design dá 400; sem etapa é produto; design 
   assert.deepEqual(chamadas, [['pedirMudanca', 7, 'mude o spec', { etapa: 'produto' }], ['pedirMudanca', 7, 'mude a tela', { etapa: 'design' }]]);
 });
 
-test('comentario: ação fora de atender/ignorar dá 400, sem CSRF 403, colaborador 403; atender chama o orquestrador e o 409 passa', async (t) => {
+test('comentario: action outside atender/ignorar 400, no CSRF 403, collaborator 403; atender calls orchestrator and 409 passes', async (t) => {
   const raiz = await fixture(t), chamadas = [];
   const { url, entrar } = await subir(t, { raiz, banco: bancoVazio, esteira: esteiraFalsa(chamadas) });
   const dono = await entrar('gustavo', 'senha-do-gustavo-1'), colab = await entrar('ana', 'senha-da-ana-123');
@@ -1044,7 +1044,7 @@ test('comentario: ação fora de atender/ignorar dá 400, sem CSRF 403, colabora
   assert.equal((await r.json()).erro, 'Este comentário já foi decidido.');
 });
 
-test('cards, card e esperando: comentário pendente de terceiro conta como esperando você', async (t) => {
+test('cards, card and esperando: pending third-party comment counts as waiting for you', async (t) => {
   const raiz = await fixture(t);
   const linha = (numero, estado) => ({ numero, agente: 'dev', pessoa: 'gustavo', repo: 'a/b', projeto: 'p', conta: 'pessoal', titulo: `T${numero}`, pedido: 'x', estado, etapa: 'pr', volta: 0, conversa: `00000000-0000-4000-8000-00000000000${numero}`, atualizado: '2026-12-10T00:00:00Z', sem_progresso: 0 });
   const linhas = [linha(1, 'pr-pronta'), linha(2, 'pr-pronta')];
@@ -1067,7 +1067,7 @@ test('cards, card e esperando: comentário pendente de terceiro conta como esper
   assert.deepEqual(um.comentarios, [c]);
 });
 
-test('esperando: card em conferir entra na lista e esperandoVoce vale', async (t) => {
+test('esperando: card in check enters list and esperandoVoce counts', async (t) => {
   const raiz = await fixture(t);
   const linha = { numero: 7, agente: 'dev', pessoa: 'gustavo', repo: 'a/b', projeto: 'p', conta: 'pessoal', titulo: 'T7', pedido: 'x', estado: 'conferir', etapa: 'review', volta: 0, conversa: '00000000-0000-4000-8000-000000000007', atualizado: '2026-12-10T00:00:00Z', motivo: 'Falta conferir no ar: C2.' };
   const banco = { consultar: async (sql, v) => {
@@ -1084,7 +1084,7 @@ test('esperando: card em conferir entra na lista e esperandoVoce vale', async (t
 });
 
 // Checked button called a route with case but not in list: server answered 404 before reaching it.
-test('toda rota POST que o switch atende está na lista; Conferido chega na esteira', async (t) => {
+test('every POST route switch serves is in list; Conferido reaches pipeline', async (t) => {
   const fonte = readFileSync(new URL('./esteira.mjs', import.meta.url), 'utf8');
   const doSwitch = [...fonte.matchAll(/case "(\/api\/esteira\/[a-z-]+)":/g)].map((m) => m[1]);
   assert.ok(doSwitch.includes('/api/esteira/conferido'));
@@ -1120,7 +1120,7 @@ async function comCards(t, linhas) {
 }
 const PLANO = '# Spec\n\n## Entregas\n\n1. A\n2. B\n3. C\n4. D\n';
 
-test('cards: progresso, modo, tempo e a contagem; o card aberto diz o mesmo e traz o gasto por etapa', { skip: semBanco }, async (t) => {
+test('cards: progress, mode, time and count; open card says same and brings spend per stage', { skip: semBanco }, async (t) => {
   const { ler, abrir, numeros } = await comCards(t, [
     { estado: 'fazendo', etapa: 'dev', nivel: 'normal', tamanho: 'medio', tela: false, spec: PLANO, eventos: [['nivel', { de: null, para: 'normal', por: 'grill', motivo: 'Tela nova' }], ['concluida', { etapa: 'grill' }], ['concluida', { etapa: 'produto' }], ['etapa', { etapa: 'dev' }],
       ['gasto', { etapa: 'dev', ms: 60000, entrada: 1, cacheLido: 2, cacheEscrito: 3, saida: 4 }], ['entregas', { de: 0, ate: 1, total: 4 }], ['etapa', { etapa: 'dev' }]] },
@@ -1146,7 +1146,7 @@ test('cards: progresso, modo, tempo e a contagem; o card aberto diz o mesmo e tr
   assert.deepEqual(um.gastoPorEtapa, [{ etapa: 'dev', ms: 60000, tokens: 10 }]);
 });
 
-test('cards: duas consultas na lista inteira, uma quando nada mudou; evento novo e resposta desfeita aparecem', { skip: semBanco }, async (t) => {
+test('cards: two queries for whole list, one when nothing changed; new event and undone answer show', { skip: semBanco }, async (t) => {
   const { banco, ler, numeros } = await comCards(t, Array.from({ length: 12 }, () => ({ estado: 'fazendo', etapa: 'dev', nivel: 'normal', eventos: [['etapa', { etapa: 'dev' }], ['pergunta', { id: 'p', perguntas: [] }]] })));
   await ler(); // first still reads history
   assert.equal((await ler()).consultas, 1);
@@ -1160,7 +1160,7 @@ test('cards: duas consultas na lista inteira, uma quando nada mudou; evento novo
   assert.deepEqual(r.resumo, { prontas: 0, esperando: 12, trabalhando: 0, fila: 0 });
 });
 
-test('cards: com cards terminados que cheguem, o tempo vem em faixa', { skip: semBanco }, async (t) => {
+test('cards: with arriving finished cards, time comes banded', { skip: semBanco }, async (t) => {
   const pronto = (i) => ({ estado: 'feito', etapa: 'review', nivel: 'normal', eventos: [['etapa', { etapa: 'dev' }], ['gasto', { etapa: 'dev', ms: (20 + i) * 60_000 }, 60], ['etapa', { etapa: 'qa' }, 60], ['gasto', { etapa: 'qa', ms: 480_000 }, 70], ['pr', {}, 71]] });
   const { ler } = await comCards(t, [...Array.from({ length: 8 }, (_, i) => pronto(i)), { estado: 'na-fila', etapa: 'dev', nivel: 'normal' }]);
   const { tempo } = (await ler()).cards.at(-1);
@@ -1169,7 +1169,7 @@ test('cards: com cards terminados que cheguem, o tempo vem em faixa', { skip: se
 });
 
 // Equal agents: card Stop goes to /api/esteira/parar (owner only, with CSRF), not to cancel. Stopped card says `parado`.
-test('Parar: a rota chega em esteira.parar com o número; sem CSRF, 403; o card parado pelo dono vem com parado: true', async (t) => {
+test('Stop: route reaches esteira.parar with number; no CSRF 403; owner-stopped card comes with parado: true', async (t) => {
   const raiz = await fixture(t), chamadas = [];
   const { url, entrar } = await subir(t, { raiz, banco: bancoVazio, esteira: esteiraFalsa(chamadas) });
   const dono = await entrar('gustavo', 'senha-do-gustavo-1');
@@ -1189,7 +1189,7 @@ test('Parar: a rota chega em esteira.parar com o número; sem CSRF, 403; o card 
   }
 });
 
-test('card esperando conferir: todas as etapas feitas, mesmo com a etapa em dev depois de responder uma mensagem', async (t) => {
+test('card waiting check: all stages done, even with stage on dev after answering a message', async (t) => {
   const raiz = await fixture(t); await comAgenteDev(raiz);
   const linha = { numero: 6, agente: 'dev', pessoa: 'gustavo', repo: 'acme/app', conta: 'pessoal', titulo: 'T', pedido: 'x', estado: 'conferir', etapa: 'dev', volta: 3, conversa: UUID, atualizado: '2026-12-18T22:17:54Z', sem_progresso: 0, falhas: {} };
   const banco = { consultar: async (sql) => ({ rows: /from esteira_eventos/.test(sql) ? [] : [linha] }) };
@@ -1236,7 +1236,7 @@ async function comPublicar(t, { banco = bancoDoPublicar(), deploy = deployFalso(
 }
 const linhasDePublicar = (banco) => banco.evs.filter((e) => e.tipo === 'andamento' && /^publicar:/.test(e.dados.chave));
 
-test('card: esperaAoVivo vem só com o commit do motor segurando; nas outras fases e em outro repo, null', async (t) => {
+test('card: esperaAoVivo only with engine commit holding; other phases and other repo, null', async (t) => {
   const ler = async (o) => { const { url, dono } = await comPublicar(t, o); return (await (await fetch(url + `/api/esteira/card?conversa=${UUID}`, { headers: dono })).json()).esperaAoVivo; };
   assert.deepEqual(await ler({}), { sha: TOPO, sobeAs: SOBE.toISOString() });
   for (const fase of ['esperando-testes', 'testes-falharam', 'testes-nao-rodaram', 'voltou']) assert.deepEqual(await ler({ deploy: deployFalso({ fase }) }), { sha: TOPO, fase }, fase);
@@ -1245,7 +1245,7 @@ test('card: esperaAoVivo vem só com o commit do motor segurando; nas outras fas
   assert.equal(await ler({ banco: bancoDoPublicar({ entrou: null }) }), null, 'sem commit na main');
 });
 
-test('publicar: com a espera valendo, grava o pedido, dispara e põe a linha no card uma vez só', async (t) => {
+test('publish: with wait in force, writes request, fires and puts line on card once only', async (t) => {
   const { publicar, banco, deploy } = await comPublicar(t);
   const r = await publicar();
   assert.equal(r.status, 200);
@@ -1263,7 +1263,7 @@ test('publicar: com a espera valendo, grava o pedido, dispara e põe a linha no 
   assert.equal(linhasDePublicar(banco).length, 1);
 });
 
-test('publicar: dois pedidos ao mesmo tempo no mesmo sha não repetem a linha', async (t) => {
+test('publish: two requests at once on same sha do not repeat line', async (t) => {
   const deploy = deployFalso();
   deploy.publicarAgora = async () => ({ publicou: true, sha: TOPO, disparou: true }); // both saw the wait before writing
   const { publicar, banco } = await comPublicar(t, { deploy });
@@ -1272,7 +1272,7 @@ test('publicar: dois pedidos ao mesmo tempo no mesmo sha não repetem a linha', 
   assert.equal(linhasDePublicar(banco).length, 1);
 });
 
-test('publicar: disparo que falha responde 200 com o aviso, e o pedido e a linha ficam', async (t) => {
+test('publish: failing fire answers 200 with notice, request and line stay', async (t) => {
   const { publicar, banco, deploy } = await comPublicar(t, { deploy: deployFalso({ disparou: false }) });
   const r = await publicar();
   assert.equal(r.status, 200);
@@ -1283,7 +1283,7 @@ test('publicar: disparo que falha responde 200 com o aviso, e o pedido e a linha
   assert.equal(linhasDePublicar(banco).length, 1);
 });
 
-test('publicar: sem nada segurando (subiu, falhou, outro repo, sem commit) é 409 e não grava nada; card que não existe é 404', async (t) => {
+test('publish: with nothing holding (deployed, failed, other repo, no commit) is 409 writing nothing; missing card 404', async (t) => {
   const casos = [
     { deploy: deployFalso({ fase: 'no-ar' }) },
     { deploy: deployFalso({ fase: 'falhou' }) },
@@ -1304,7 +1304,7 @@ test('publicar: sem nada segurando (subiu, falhou, outro repo, sem commit) é 40
   assert.deepEqual(deploy.pedidos, []);
 });
 
-test('publicar: quem deixou de ser dono leva 401 e nada é gravado nem disparado; a rota está na lista de POST', async (t) => {
+test('publish: stopped owner 401, nothing written or fired; route in POST list', async (t) => {
   assert.ok(ROTAS_POST_ESTEIRA.includes('/api/esteira/publicar'));
   const { raiz, entrar, publicar, banco, deploy } = await comPublicar(t);
   const colab = await entrar('ana', 'senha-da-ana-123');
@@ -1314,7 +1314,7 @@ test('publicar: quem deixou de ser dono leva 401 e nada é gravado nem disparado
   assert.equal(banco.evs.length, 1);
 });
 
-test('esforço: só o dono troca, com CSRF; a esteira recebe numero, esforco e quem pede', async (t) => {
+test('effort: only owner changes, with CSRF; pipeline receives numero, esforco and who asks', async (t) => {
   const raiz = await fixture(t), chamadas = [];
   const { url, entrar } = await subir(t, { raiz, banco: bancoVazio, esteira: esteiraFalsa(chamadas) });
   const dono = await entrar('gustavo', 'senha-do-gustavo-1'), colab = await entrar('ana', 'senha-da-ana-123');
@@ -1329,7 +1329,7 @@ test('esforço: só o dono troca, com CSRF; a esteira recebe numero, esforco e q
 });
 
 // Route with real pipeline and database: another owner's card vanishes (404), effort out of model gives 400, closed gives 409.
-test('esforço com a esteira de verdade: dono ok, outro dono 404, inválido 400, card fechado 409; o card traz os esforços', { skip: semBanco }, async (t) => {
+test('effort with real pipeline: owner ok, other owner 404, invalid 400, closed card 409; card brings efforts', { skip: semBanco }, async (t) => {
   const raiz = await fixture(t), banco = await bancoDeTeste(t, { migrado: true }), conversas = criarConversas(async () => banco);
   await writeFile(arquivoAgentes(raiz), JSON.stringify({ agentes: { dev: { nome: 'Dev', personagem: 'trabalho', faz: 'programa', instrucoes: 'x', modelo: 'claude', contas: [], esteira: { etapas: {} } } } }));
   const esteira = criarEsteira({ raiz, banco, conversas, home: raiz, claudeCode: { rodarEtapa: async () => ({ texto: '', textos: [] }) }, sincronizar: async () => ({ status: 'feito' }), ciclo: { reposRecentes: async () => [] } });
@@ -1357,7 +1357,7 @@ test('esforço com a esteira de verdade: dono ok, outro dono 404, inválido 400,
 });
 
 // ---- Board per agent and task popup ----
-test('/quadro: com o chat das tarefas ligado no agente vem o quadro por agente; sem ele, a página de antes', async (t) => {
+test('/quadro: with agent tasks chat on comes board by agent; without, previous page', async (t) => {
   const raiz = await fixture(t); await comAgenteDev(raiz);
   const { agentes } = JSON.parse(readFileSync(arquivoAgentes(raiz), 'utf8'));
   await writeFile(arquivoAgentes(raiz), JSON.stringify({ agentes: { ...agentes, novo: { ...agentes.dev, esteira: { ...agentes.dev.esteira, chat: true } } } }));
@@ -1367,7 +1367,7 @@ test('/quadro: com o chat das tarefas ligado no agente vem o quadro por agente; 
   for (const q of ['', '?agente=dev', '?agente=ninguem']) { const html = await abrir(q); assert.match(html, /src="\/quadro\.js/, q); assert.doesNotMatch(html, /quadro-agentes|tarefa-popup/, q); }
 });
 
-test('card por número traz papéis, ação e o plano que o Aprovar vale, com o que a tela esconde; aprovar recusa outra versão', async (t) => {
+test('card by number brings roles, action and plan Approve counts for, with what screen hides; approve refuses other version', async (t) => {
   const raiz = await comDesign(t), pasta = join(pastaEsteira(raiz), '7'), chamadas = [], linha = linhaDoCard({ origem: UUID });
   await writeFile(join(pasta, 'spec.md'), '# Plano\n<b>cru</b>'); await writeFile(join(pasta, 'decisoes.md'), '- uma');
   await writeFile(join(pasta, 'design.html'), '<!doctype html><!-- apaga o banco --><p>ok</p>');
@@ -1390,7 +1390,7 @@ test('card por número traz papéis, ação e o plano que o Aprovar vale, com o 
   assert.equal((await aprovar({})).status, 200); assert.equal((await aprovar({ versao: 'velha' })).status, 409); assert.equal(foram(), 2);
 });
 
-test('arquivos: o que a branch mudou, com as linhas; número forjado dá 400', async (t) => {
+test('files: what branch changed, with lines; forged number 400', async (t) => {
   const raiz = await comDesign(t), agentes = JSON.parse(await readFile(arquivoAgentes(raiz), 'utf8')), id = linhaDoCard().agente;
   agentes.agentes[id] = { ...agentes.agentes[id], nome: 'X', esteira: { ...agentes.agentes[id]?.esteira, chat: true } }; await writeFile(arquivoAgentes(raiz), JSON.stringify(agentes));
   const esteira = { arquivosMudados: async (n) => (n === 7 ? [{ nome: 'a.js', mais: 3, menos: 1 }] : null), recuperar: async () => {}, tique: async () => {} };
@@ -1401,7 +1401,7 @@ test('arquivos: o que a branch mudou, com as linhas; número forjado dá 400', a
   assert.equal((await ler('7;ls')).status, 400);
 });
 
-test('arrumar antes: só o dono, com CSRF e da própria origem; manda o número e o commit, chama o tique e repassa o 409', async (t) => {
+test('fix before: owner only, CSRF and own origin; sends number and commit, calls tick and passes 409', async (t) => {
   const raiz = await fixture(t), chamadas = [];
   const { url, entrar } = await subir(t, { raiz, banco: bancoVazio, esteira: esteiraFalsa(chamadas) });
   const dono = await entrar('gustavo', 'senha-do-gustavo-1'), colab = await entrar('ana', 'senha-da-ana-123');
@@ -1421,7 +1421,7 @@ test('arrumar antes: só o dono, com CSRF e da própria origem; manda o número 
   assert.deepEqual([r.status, (await r.json()).erro], [409, velha.message]);
 });
 
-test('conversa: a PR pronta leva só a conta e o commit do que sobrou, sem o texto do achado', async (t) => {
+test('conversation: ready PR carries only account and commit of leftover, without finding text', async (t) => {
   const raiz = await fixture(t);
   const linha = (numero, estado) => ({ numero, agente: 'dev', pessoa: 'gustavo', repo: 'a/b', titulo: `T${numero}`, pedido: 'x', estado, etapa: 'pr', volta: 0, conversa: `00000000-0000-4000-8000-00000000000${numero}`, origem: UUID, atualizado: '2026-12-10T00:00:00Z' });
   const eventos = [4, 5].flatMap((card) => [{ id: card * 10, card, quando: 'q', tipo: 'review', dados: { commit: 'abc', achados: [{ id: 'R1', bloqueante: false, local: 'a.js:1', texto: 'segredo' }] } }, { id: card * 10 + 1, card, quando: 'q', tipo: 'pr', dados: { pr: 'x', commit: 'abc' } }]);
@@ -1432,7 +1432,7 @@ test('conversa: a PR pronta leva só a conta e o commit do que sobrou, sem o tex
 });
 
 // Switching Claude account, with real pipeline and database: screen fields, menu with usage and who may.
-test('conta: o card traz a troca e o motivo da parada; o menu lista o uso; só o dono troca, e conta que não existe é recusada', { skip: semBanco }, async (t) => {
+test('account: card carries swap and stop reason; menu lists use; only owner swaps, missing account refused', { skip: semBanco }, async (t) => {
   const raiz = await fixture(t), banco = await bancoDeTeste(t, { migrado: true }), conversas = criarConversas(async () => banco);
   await writeFile(arquivoAgentes(raiz), JSON.stringify({ agentes: { dev: { nome: 'Dev', personagem: 'trabalho', faz: 'programa', instrucoes: 'x', modelo: 'claude', contas: [], esteira: { etapas: {} } } } }));
   await writeFile(join(raiz, 'config', 'cliente.json'), JSON.stringify({ modulos: { contasClaude: true, desenvolvedor: true } }));

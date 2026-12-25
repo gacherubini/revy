@@ -95,7 +95,7 @@ async function abrir(t, { largura = 1440, altura = 900, tema = "light" } = {}) {
 }
 const esconderAvisoDoModelo = (p) => p.evaluate(() => { const n = document.getElementById("agente-motivo"); if (n) n.style.display = "none"; });
 
-test("fechado: uma linha com o resumo de hoje; aberto: hora, frase e link do lead, em ordem, sem telefone nem HTML do lead", sem, async (t) => {
+test("closed: one line with today's summary; open: time, sentence and lead link, in order, no phone or lead HTML", sem, async (t) => {
   const { p, ids } = await abrir(t);
   const faixa = p.locator("#faixa-trabalho");
   const resumo = faixa.locator(".tb-resumo");
@@ -129,7 +129,7 @@ test("fechado: uma linha com o resumo de hoje; aberto: hora, frase e link do lea
   assert.equal(await abre.getAttribute("aria-expanded"), "false");
 });
 
-test("ao vivo: o que acontece com a aba aberta entra no fim da lista", sem, async (t) => {
+test("live: what happens with tab open enters list end", sem, async (t) => {
   const { p, banco, ids } = await abrir(t);
   await p.waitForFunction(() => document.querySelector("#faixa-trabalho .tb-resumo")?.textContent.startsWith("Hoje: 3"));
   await p.locator("#faixa-trabalho").getByRole("button").click();
@@ -140,7 +140,7 @@ test("ao vivo: o que acontece com a aba aberta entra no fim da lista", sem, asyn
   assert.match(await p.locator("#faixa-trabalho .tb-resumo").textContent(), /1 lembrete/);
 });
 
-test("390px: a faixa cabe sem rolar de lado; aberta, a lista rola por dentro", sem, async (t) => {
+test("390px: strip fits without side scroll; open, list scrolls inside", sem, async (t) => {
   const { p } = await abrir(t, { largura: 390, altura: 844 });
   await p.waitForFunction(() => document.querySelector("#faixa-trabalho .tb-resumo")?.textContent.startsWith("Hoje: 3"));
   await p.locator("#faixa-trabalho").getByRole("button").click();
@@ -151,7 +151,7 @@ test("390px: a faixa cabe sem rolar de lado; aberta, a lista rola por dentro", s
   if (PRINTS) { await esconderAvisoDoModelo(p); await p.screenshot({ path: join(PRINTS, "trabalho-390.png") }); }
 });
 
-test("tema escuro (só o print)", { ...sem, skip: sem.skip || (!PRINTS && "só com PRINT_TRABALHO") }, async (t) => {
+test("dark theme (screenshot only)", { ...sem, skip: sem.skip || (!PRINTS && "só com PRINT_TRABALHO") }, async (t) => {
   const { p } = await abrir(t, { tema: "dark" });
   await p.waitForFunction(() => document.querySelector("#faixa-trabalho .tb-resumo")?.textContent.startsWith("Hoje: 3"));
   await p.locator("#faixa-trabalho").getByRole("button").click();

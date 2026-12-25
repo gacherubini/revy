@@ -97,7 +97,7 @@ const guardadasNovas = (p, telas) => p.waitForFunction(async (lista) => {
   return true;
 }, telas, { polling: 500, timeout: 40_000 });
 
-test('um clique na barra abre um documento só: na primeira vez, na repetida e logo depois de um deploy', sem, async (t) => {
+test('one bar click opens single document: first time, repeat and right after deploy', sem, async (t) => {
   const srv = await subir(t), { p, erros } = await abrirPainel(t, srv);
   for (const volta of ['primeira', 'repetida']) for (const tela of TELAS) assert.deepEqual(await clicar(p, srv, tela), { cargas: 1, deploys: [0] }, `${volta}: ${tela}`);
   for (const n of [1, 2]) {
@@ -110,7 +110,7 @@ test('um clique na barra abre um documento só: na primeira vez, na repetida e l
   assert.deepEqual(erros, []);
 });
 
-test('sem confirmação recente da versão (app parado durante o deploy), o clique vai à rede em vez de abrir a velha e recarregar', sem, async (t) => {
+test('without recent version confirmation (app stopped during deploy), click goes to network instead of old open and reload', sem, async (t) => {
   const srv = await subir(t), { p } = await abrirPainel(t, srv);
   for (const tela of TELAS) await clicar(p, srv, tela);
   for (const [i, tela] of ['/mapa', '/rotinas', '/conversa?agente=fin'].entries()) {

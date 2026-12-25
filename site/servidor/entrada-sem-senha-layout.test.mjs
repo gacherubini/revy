@@ -41,7 +41,7 @@ async function abrir(t, { supervisor = 'desktop', largura = 1440, altura = 800, 
 }
 const sobra = (p) => p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
 
-test('o endereço com bilhete abre o painel sozinho, e o bilhete não fica em lugar nenhum', sem, async (t) => {
+test('ticket address opens dashboard by itself, and ticket stays nowhere', sem, async (t) => {
   const { p, url, ctx, bilhete, foto } = await abrir(t), b = bilhete(), pedidos = [];
   p.on('request', (r) => pedidos.push(`${r.method()} ${r.url()} ${JSON.stringify(r.headers())}`));
   await p.goto(`${url}/entrar/bilhete#${b}`); await p.waitForURL(`${url}/entrar/comecar`);
@@ -54,7 +54,7 @@ test('o endereço com bilhete abre o painel sozinho, e o bilhete não fica em lu
   await p.goto(`${url}/entrar/bilhete`); await p.waitForURL(`${url}/entrar`);
 });
 
-for (const [largura, altura] of TELAS) test(`sem senha, a porta diz de onde se entra, a ${largura}`, sem, async (t) => {
+for (const [largura, altura] of TELAS) test(`without password, door says from where one enters, at${largura}`, sem, async (t) => {
   for (const supervisor of ['desktop', 'docker']) for (const idioma of ['pt', 'en']) {
     const { p, url, foto } = await abrir(t, { supervisor, largura, altura, idioma });
     await p.goto(`${url}/entrar`); assert.ok(await sobra(p) <= 0, `sobra a ${largura}`); assert.equal(await p.locator('input').count(), 0);
@@ -62,7 +62,7 @@ for (const [largura, altura] of TELAS) test(`sem senha, a porta diz de onde se e
   }
 });
 
-test('dentro do app um botão entra; enquanto isso ele espera', sem, async (t) => {
+test('inside app a button enters; meanwhile it waits', sem, async (t) => {
   const { p, url, foto } = await abrir(t);
   await p.addInitScript(() => { window.revyApp = { entrar: () => new Promise((ok) => { window.terminar = ok; }) }; });
   await p.goto(`${url}/entrar`); const botao = p.locator('#pelo-app'); await botao.waitFor(); await foto('sem-senha-no-app');
@@ -71,7 +71,7 @@ test('dentro do app um botão entra; enquanto isso ele espera', sem, async (t) =
   await botao.click(); await p.evaluate(() => window.terminar(true)); await p.waitForURL(`${url}/`);
 });
 
-for (const [largura, altura] of TELAS) test(`criar conta a ${largura}: o código já vem no campo, o erro fica na tela e a conta abre o painel`, sem, async (t) => {
+for (const [largura, altura] of TELAS) test(`create account at${largura}: code already comes in field, error stays on screen and account opens dashboard`, sem, async (t) => {
   for (const idioma of ['en', 'pt']) {
     const { p, url, raiz, codigo, foto } = await abrir(t, { supervisor: 'docker', largura, altura, idioma }), c = await codigo();
     await p.goto(`${url}/entrar/criar#${c}`); assert.equal(await p.locator('#codigo').inputValue(), c); assert.ok(!p.url().includes(c));
@@ -92,7 +92,7 @@ for (const [largura, altura] of TELAS) test(`criar conta a ${largura}: o código
 
 // First opening question already answered: here what matters is what passwordless dashboard asks later (primeira-abertura-layout.test.mjs).
 const entrar = async ({ p, url, raiz, bilhete }) => { deixarParaDepois(raiz); await p.goto(`${url}/entrar/bilhete#${bilhete()}`); await p.waitForURL(`${url}/`); };
-for (const [largura, altura, tema] of [[1440, 900, 'claro'], [1440, 900, 'escuro'], [390, 844, 'claro'], [390, 844, 'escuro']]) test(`Meu perfil a ${largura}, ${tema}: sem senha, "Criar senha" não pede a atual`, sem, async (t) => {
+for (const [largura, altura, tema] of [[1440, 900, 'claro'], [1440, 900, 'escuro'], [390, 844, 'claro'], [390, 844, 'escuro']]) test(`Meu perfil a ${largura}, ${tema}: without password, "Criar senha" asks no current`, sem, async (t) => {
   const c = await abrir(t, { largura, altura, tema }), { p, url, raiz, foto } = c; await entrar(c);
   await p.goto(`${url}/perfil`); await p.getByText('Criar senha', { exact: true }).first().waitFor();
   assert.equal(await p.locator('#google-abrir').isVisible(), false, 'com o Google desligado não há atalho');
@@ -103,7 +103,7 @@ for (const [largura, altura, tema] of [[1440, 900, 'claro'], [1440, 900, 'escuro
   await p.locator('#senha-abrir').click(); assert.equal(await p.locator('#s-atual').isVisible(), true); assert.equal(await p.locator('#senha-titulo').textContent(), 'Trocar senha');
 });
 
-test('Age sozinho sem senha: cria ali; passados 5 minutos, o app entra de novo e o pedido segue', sem, async (t) => {
+test('Acts alone without password: creates there; after 5 minutes, app enters again and request goes on', sem, async (t) => {
   for (const [largura, tema] of [[1440, 'claro'], [390, 'escuro']]) {
     const c = await abrir(t, { largura, tema, altura: 900 }), { p, url, raiz, relogio, bilhete, foto } = c; await entrar(c); relogio.mais = 6 * 60_000;
     await p.goto(`${url}/ajustes#agentes`); await p.locator('[data-a^="sozinho:"]').first().click(); await p.locator('#cf-senha-2').waitFor();

@@ -42,7 +42,7 @@ async function subir(t, { env = {}, google = true, ...o } = {}) {
   return p;
 }
 
-test('a primeira página de quem abre no próprio computador vira a tela das três saídas; o resto do painel responde como antes', async (t) => {
+test('first page of who opens on own computer becomes three exits screen; rest answers as before', async (t) => {
   const p = await subir(t), cookie = await p.sessao(), ver = (caminho, o = {}) => p.pedir(caminho, { ...o, cabecalhos: { cookie, ...o.cabecalhos } });
   for (const caminho of Object.keys(PAGINAS)) { const r = await ver(caminho); assert.equal(r.status, 302, caminho); assert.equal(r.vai, COMECAR, caminho); assert.match(r.cookies[0], /^painel_destino=\/[^;]*; HttpOnly; SameSite=Lax; Path=\/entrar; Max-Age=3600$/); }
   for (const [caminho, status] of [['/api/perfil', 200], ['/saude', 200], ['/entrar.css', 200], ['/perfil.js', 200], ['/sw.js', 200], ['/nada', 404]]) assert.equal((await ver(caminho)).status, status, caminho);
@@ -52,7 +52,7 @@ test('a primeira página de quem abre no próprio computador vira a tela das tr�
   assert.equal((await p.pedir(COMECAR)).vai, '/entrar', 'sem sessão, a porta de sempre'); assert.equal((await ver(COMECAR, { metodo: 'PUT' })).status, 405);
 });
 
-test('"Agora não" vale para a instalação e leva para onde a pessoa ia; Meu perfil segue podendo criar a conta', async (t) => {
+test('"Agora não" counts for install and takes where person was going; My profile still can create account', async (t) => {
   const p = await subir(t), cookie = await p.sessao(), destino = pote((await p.pedir('/configuracoes', { cabecalhos: { cookie } })).cookies, 'painel_destino');
   semSessao(await p.formulario(p.pedir, COMECAR, { depois: 'sim' }, { cookie, origin: 'https://ruim.com' }), 403); assert.equal((await p.formulario(p.pedir, COMECAR, { depois: 'sim' })).vai, '/entrar', 'sem sessão não responde por ninguém'); assert.equal(ficouParaDepois(p.raiz), false);
   p.relogio.agora += 60 * MINUTO; // asks no recent entry: creates nothing
@@ -65,7 +65,7 @@ test('"Agora não" vale para a instalação e leva para onde a pessoa ia; Meu pe
   const q = await subir(t), c = await q.sessao(); for (const d of ['https://ruim.com', '//ruim.com', '/sair', 'toString', '']) { const x = await q.formulario(q.pedir, COMECAR, { depois: 'sim' }, { cookie: `${c}; painel_destino=${d}` }); assert.equal(x.vai, '/', d); }
 });
 
-test('criar a conta com email e senha nessa tela: entra, e daí em diante vale o login de sempre', async (t) => {
+test('creating account with email and password there: enters, and from then usual login counts', async (t) => {
   const p = await subir(t), cookie = await p.sessao(), criar = (campos, c = cookie) => p.formulario(p.pedir, COMECAR, { usuario: 'Ana@Exemplo.com', senha: SENHA, ...campos }, { cookie: `${c}; painel_destino=/configuracoes` });
   for (const [campos, texto] of [[{ senha: 'curta' }, /pelo menos 10/], [{ usuario: 'com espaço' }, /sem espaços/]]) { const r = await criar(campos); semSessao(r, 400); assert.match(r.texto, texto); assert.match(r.texto, /id="agora-nao"/); }
   p.relogio.agora += 6 * MINUTO; const velha = await criar(); semSessao(velha, 403); assert.match(velha.texto, /Por segurança, entre de novo/); assert.ok(semConta(p.raiz));
@@ -76,7 +76,7 @@ test('criar a conta com email e senha nessa tela: entra, e daí em diante vale o
   assert.equal((await p.pedir('/', { cabecalhos: { cookie: await p.sessao() } })).status, 200, 'o app segue entrando com o bilhete');
 });
 
-test('criar a conta com o Google nessa tela, e o que a volta exige', async (t) => {
+test('creating account with Google there, and what return requires', async (t) => {
   const p = await subir(t), cookie = await p.sessao(), destino = 'painel_destino=/configuracoes';
   p.google.desistir = true; assert.equal((await p.contaDoGoogle(cookie)).vai, COMECAR, 'desistiu: volta para a tela'); p.google.desistir = false;
   p.google.mudar = { aud: 'outro' }; const ruim = await p.contaDoGoogle(cookie); semSessao(ruim, 502); assert.match(ruim.texto, /O Google não confirmou/); assert.match(ruim.texto, /id="agora-nao"/); p.google.mudar = {};
@@ -92,7 +92,7 @@ test('criar a conta com o Google nessa tela, e o que a volta exige', async (t) =
   const q = await subir(t), c = await q.sessao(); q.relogio.agora += 6 * MINUTO; const tarde = await q.ir(c); assert.equal(tarde.status, 403); assert.match(tarde.texto, /Por segurança, entre de novo/);
 });
 
-test('a tela não aparece na demonstração, com conta, com PAINEL_SENHA, por domínio, nem fora do computador da pessoa', async (t) => {
+test('screen does not show in demo, with account, PAINEL_SENHA, by domain, or off person\'s computer', async (t) => {
   const abre = async (o, prepara = () => {}) => { const p = await subir(t, o); prepara(p); const cookie = o.senha ?? o.senhaAntiga ? pote((await p.formulario(p.pedir, '/entrar', { usuario: o.senha ? 'ana' : 'dono', senha: o.senha ?? o.senhaAntiga })).cookies, 'painel_sessao') : o.supervisor === 'docker' ? pote((await p.trocar(await p.doRoot('bilhete', randomBytes(32).toString('base64url')))).cookies, 'painel_sessao') : await p.sessao(); return (await p.pedir('/', { cabecalhos: { cookie } })).vai ?? 'abriu'; };
   assert.equal(await abre({ supervisor: 'docker' }), COMECAR); assert.equal(await abre({ google: false }), COMECAR);
   assert.equal(await abre({ supervisor: 'docker', env: { REVY_DEMO: '1' } }), 'abriu'); assert.equal(await abre({}, (p) => writeFileSync(`${p.raiz}/config/demo.json`, '{}')), 'abriu');
@@ -100,7 +100,7 @@ test('a tela não aparece na demonstração, com conta, com PAINEL_SENHA, por do
   const sem = await subir(t, { google: false }), tela = (await sem.pedir(COMECAR, { cabecalhos: { cookie: await sem.sessao() } })).texto; assert.doesNotMatch(tela, /Google|class="ou"/); assert.match(tela, /id="agora-nao"/); assert.match(tela, /name="senha"/);
 });
 
-test('criar conta no servidor com o Google: o código é conferido na saída e não sai daqui', async (t) => {
+test('create account on server with Google: code checked on exit and does not leave here', async (t) => {
   const p = await subir(t, { supervisor: 'docker', env: { PAINEL_DOMINIO: DOMINIO } }), codigo = await p.codigo();
   assert.match((await p.fora('/entrar/criar')).texto, /form="ida".*Continuar com Google/); assert.equal((await p.fora('/entrar/google')).vai, '/entrar', 'sem o POST com o código não há ida');
   for (const errado of ['', 'ZZZZ-ZZZZ-ZZZZ']) { const r = await p.ir(null, { codigo: errado }, p.fora); assert.equal(r.status, 401); assert.match(r.texto, /Este código não vale/); assert.equal(r.cookies.length, 0); }
@@ -115,7 +115,7 @@ test('criar conta no servidor com o Google: o código é conferido na saída e n
 });
 
 // Who lingers on Google, or catches dashboard restarting, returns to screen left, with button.
-test('a ida que venceu devolve cada um à sua tela', async (t) => {
+test('expired go returns each to own screen', async (t) => {
   const venceu = (r) => { semSessao(r, 400); assert.match(r.texto, /Essa entrada venceu/); assert.match(r.texto, /Continuar com Google/); };
   for (const supervisor of ['desktop', 'docker']) {
     const p = await subir(t, { supervisor }), cookie = supervisor === 'desktop' ? await p.sessao() : pote((await p.trocar(await p.doRoot('bilhete', randomBytes(32).toString('base64url')))).cookies, 'painel_sessao');
@@ -129,13 +129,13 @@ test('a ida que venceu devolve cada um à sua tela', async (t) => {
   assert.equal((await q.voltar(dele, l, dentro)).vai, '/perfil?google=falhou'); assert.deepEqual(lerGoogle(q.raiz).contas, {});
 });
 
-test('a conta criada com o Google derruba as sessões de antes dela', async (t) => {
+test('account created with Google drops sessions before it', async (t) => {
   const p = await subir(t), velha = await p.sessao(), cookie = await p.sessao(), r = await p.contaDoGoogle(cookie); assert.equal(r.status, 303);
   for (const c of [velha, cookie]) assert.equal((await p.pedir('/api/perfil', { cabecalhos: { cookie: c } })).status, 401);
   assert.equal((await p.pedir('/api/perfil', { cabecalhos: { cookie: pote(r.cookies, 'painel_sessao') } })).status, 200);
 });
 
-test('ligar pelo app não vale mais se a senha mudou no meio', async (t) => {
+test('connecting by app no longer counts if password changed midway', async (t) => {
   for (const mudar of [false, true]) {
     const p = await subir(t, { senha: SENHA }), ana = await p.dentro(pote((await p.formulario(p.pedir, '/entrar', { usuario: 'ana', senha: SENHA })).cookies, 'painel_sessao'));
     const l = await ana.post('/api/perfil/google', { senha: SENHA, app_porta: '45678', app_prova: 'a'.repeat(64) }), u = new URL(l.d.ir);
@@ -146,34 +146,34 @@ test('ligar pelo app não vale mais se a senha mudou no meio', async (t) => {
 });
 
 // Return address is dashboard's: a program on this machine cannot ask return to its port.
-test('o Google só volta para a porta do painel, ou para a de fora do Docker', async (t) => {
+test('Google only returns to dashboard port, or Docker outside one', async (t) => {
   const p = await subir(t, { env: { REVY_PORTA: '9000' } }), porta = p.s.address().port; ligarGoogle(p.raiz, 'ana', CONTA);
   const volta = async (host) => { const { vai } = await p.pedir('/entrar/google', { host }); return vai && URL.canParse(vai) ? new URL(new URL(vai).searchParams.get('volta')).host : null; };
   for (const host of [`localhost:${porta}`, `127.0.0.1:${porta}`, 'localhost:9000']) assert.equal(await volta(host), host);
   for (const host of ['localhost:9999', '127.0.0.1:1', 'localhost']) assert.equal(await volta(host), null, host);
 });
 
-test('com o Google desligado depois de a conta nascer nele, ninguém manda entrar com o Google', async (t) => {
+test('with Google off after account born on it, nobody says sign in with Google', async (t) => {
   const p = await subir(t, { google: false }); ligarGoogle(p.raiz, 'ana', CONTA);
   const ana = await p.entrar(); p.relogio.agora += 6 * MINUTO; const r = await ana.post('/api/perfil/senha', { nova: SENHA });
   assert.equal(r.status, 403); assert.doesNotMatch(r.d.erro, /Google/); assert.match(r.d.erro, /perto do relógio/);
   assert.equal((await (await p.entrar()).post('/api/perfil/senha', { nova: SENHA })).status, 200);
 });
 
-test('uma conta com senha criada no meio da ida ao Google ganha', async (t) => {
+test('password account created mid Google go wins', async (t) => {
   const p = await subir(t, { supervisor: 'docker', env: { PAINEL_DOMINIO: DOMINIO } }), codigo = await p.codigo(), ida = await p.ir(null, { codigo }, p.fora), trazido = await p.passear(doHtml(ida.texto));
   assert.equal((await p.formulario(p.fora, '/entrar/criar', { codigo, usuario: 'ana', senha: SENHA })).status, 303);
   semSessao(await p.voltar(trazido, ida, '', p.fora), 409); assert.deepEqual(lerGoogle(p.raiz).contas, {});
 });
 
-test('código errado com o Google conta no mesmo limite da senha', async (t) => {
+test('wrong code with Google counts in same password limit', async (t) => {
   const p = await subir(t, { supervisor: 'docker', env: { PAINEL_DOMINIO: DOMINIO } }), codigo = await p.codigo();
   let r; for (let i = 0; i < 30 && r?.status !== 429; i++) r = i % 2 ? await p.ir(null, { codigo: 'ZZZZ-ZZZZ-ZZZZ' }, p.fora) : await p.formulario(p.fora, '/entrar/criar', { codigo: 'ZZZZ-ZZZZ-ZZZZ', usuario: 'ana', senha: SENHA });
   assert.equal(r.status, 429); assert.equal((await p.ir(null, { codigo }, p.fora)).status, 429, 'nem o certo, até passar');
 });
 
 // Who created account with Google has no password: what asks one creates it there, if person just entered.
-for (const supervisor of ['desktop', 'docker']) test(`só com o Google, sem senha (${supervisor}): criar senha, Age sozinho e desligar o Google`, async (t) => {
+for (const supervisor of ['desktop', 'docker']) test(`Google only, no password (${supervisor}): create password, Acts alone and disconnect Google`, async (t) => {
   const fora = supervisor === 'docker', p = await subir(t, { supervisor, ...(fora && { env: { PAINEL_DOMINIO: DOMINIO } }) }), por = fora ? p.fora : p.pedir;
   const r = await p.contaDoGoogle(fora ? '' : await p.sessao(), por, fora ? { codigo: await p.codigo() } : {}); assert.equal(r.status, 303, r.texto.slice(0, 200));
   const ana = await p.dentro(pote(r.cookies, 'painel_sessao'), por), perfil = await ana.perfil(); assert.equal(perfil.semSenha, true); assert.equal(perfil.temSenha, false); assert.deepEqual(perfil.google, { email: 'ana@gmail.com' });
@@ -189,7 +189,7 @@ for (const supervisor of ['desktop', 'docker']) test(`só com o Google, sem senh
   assert.equal((await p.formulario(por, '/entrar', { usuario: 'ana@gmail.com', senha: SENHA })).status, 303);
 });
 
-test('ligar o Google sem ter senha: não pede nem cria uma, só a entrada recente', async (t) => {
+test('connecting Google without password: asks and creates none, only recent entry', async (t) => {
   const p = await subir(t), ana = await p.entrar(), r = await ana.post('/api/perfil/google', {}); assert.equal(r.status, 200, r.texto);
   assert.equal((await p.voltar(await p.passear(r.d.url), r, ana.cookie)).vai, '/perfil?google=ligado'); assert.deepEqual(lerSenhas(p.raiz), {}); assert.equal(semConta(p.raiz), false);
   // "Acts on its own" creates password there, as in installation without account.
@@ -204,7 +204,7 @@ async function noNavegador(p, ir, por = p.pedir) {
   if (!doHtml(ida.texto)) return ida;
   const volta = await p.voltar(await p.passear(doHtml(ida.texto)), ida, '', por); return { ...volta, app: doHtml(volta.texto) };
 }
-test('pelo app: as três idas saem pelo navegador e voltam num bilhete que só o segredo do app abre', async (t) => {
+test('by app: three goes exit by browser and return in ticket only app secret opens', async (t) => {
   const p = await subir(t), cookie = await p.sessao(), { segredo, app } = segredoDoApp();
   const ida = await p.ir(`${cookie}; painel_destino=/configuracoes`, app); assert.equal(ida.status, 200); const { ir } = JSON.parse(ida.texto); assert.match(ir, /^http:\/\/localhost:\d+\/entrar\/google\/app#passe=[\w-]+\.[\w-]+$/); assert.equal(ida.cookies.length, 0);
   const volta = await noNavegador(p, ir); semSessao(volta, 200); const url = new URL(volta.app); assert.equal(url.origin, 'http://127.0.0.1:45678'); assert.equal(url.pathname, `/${app.app_prova}`);
@@ -221,7 +221,7 @@ test('pelo app: as três idas saem pelo navegador e voltam num bilhete que só o
   p.google.desistir = true; const s = segredoDoApp(), d = await noNavegador(p, JSON.parse((await p.ir(null, s.app)).texto).ir); assert.equal(new URL(d.app).search, '?erro=cancelou');
 });
 
-test('pelo app: ligar no Meu perfil, e o que o servidor recusa responde em JSON', async (t) => {
+test('by app: connect in My profile, and server refusals answer JSON', async (t) => {
   const p = await subir(t), ana = await p.entrar(), { segredo, app } = segredoDoApp(), r = await ana.post('/api/perfil/google', app); assert.equal(r.status, 200); assert.equal(r.cookies.length, 0);
   const url = new URL((await noNavegador(p, r.d.ir)).app), entrou = await p.trocar(`${url.searchParams.get('bilhete')}.${segredo}`); assert.equal(entrou.vai, '/perfil?google=ligado'); assert.equal((await ana.perfil()).google.email, 'ana@gmail.com');
   // Another account on port: browser says, and app gets no ticket.
