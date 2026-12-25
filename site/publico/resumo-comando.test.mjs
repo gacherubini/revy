@@ -52,7 +52,7 @@ for (const [cmd, esperado] of CASOS) {
   test(`resumo: ${cmd.split('\n')[0].slice(0, 70)}`, () => assert.equal(r(cmd), esperado));
 }
 
-test('resumo: comando desconhecido e longo é cortado em 60 letras, com reticências', () => {
+test('summary: long unknown command cut at 60 letters, with ellipsis', () => {
   const x = resumirComando(`openclaw agent exec --json --timeout 180 "Use a ferramenta de navegador para abrir https://example.com"`);
   assert.equal(x.frase, 'Rodando um comando');
   assert.ok(x.detalhe.length <= 60, x.detalhe);
@@ -60,13 +60,13 @@ test('resumo: comando desconhecido e longo é cortado em 60 letras, com reticên
   assert.ok(!x.detalhe.includes('2>&1'));
 });
 
-test('resumo: vazio, nulo e só ruído não quebram', () => {
+test('summary: empty, null and pure noise do not break', () => {
   assert.deepEqual(resumirComando(''), { frase: 'Rodando um comando', detalhe: '' });
   assert.deepEqual(resumirComando(null), { frase: 'Rodando um comando', detalhe: '' });
   assert.equal(resumirComando('echo oi').frase, 'Rodando um comando');
 });
 
-test('resumo: o detalhe nunca traz pipe nem redirecionamento', () => {
+test('summary: detail never brings pipe or redirect', () => {
   for (const [cmd] of CASOS) {
     const { detalhe } = resumirComando(cmd);
     assert.ok(!/\|\s|2>&1|>\/dev\/null/.test(detalhe), `${cmd} -> ${detalhe}`);

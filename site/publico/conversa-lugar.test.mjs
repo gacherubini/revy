@@ -20,21 +20,21 @@ function pai() {
 }
 const opcoes = (p, extra = {}) => ({ chave: (x) => x, criar: (x) => p.no(x), ...extra });
 
-test('a mesma lista: nada sai, nada entra, os mesmos objetos', () => {
+test('same list: nothing leaves, nothing enters, same objects', () => {
   const p = pai(); const a = p.no('a', 'a'), b = p.no('b', 'b'); p.append(a, b);
   const mudou = [];
   const els = reconciliar(p, ['a', 'b'], opcoes(p, { atualizar: (el) => mudou.push(el.nome) }));
   assert.deepEqual(p.saiu, []); assert.equal(els[0], a); assert.equal(els[1], b); assert.deepEqual(mudou, ['a', 'b']);
 });
 
-test('nova no fim entra antes do `fim`; nova no meio entra no lugar; a que sumiu sai', () => {
+test('new at end enters before `fim`; new in middle enters in place; vanished leaves', () => {
   const p = pai(); const a = p.no('a', 'a'), b = p.no('b', 'b'), c = p.no('c', 'c'), vivo = p.no('vivo'); p.append(a, b, c, vivo);
   reconciliar(p, ['a', 'x', 'c', 'y'], opcoes(p, { atuais: [a, b, c], fim: vivo }));
   assert.deepEqual(p.nomes(), ['a', 'x', 'c', 'y', 'vivo']);
   assert.deepEqual(p.saiu, ['b']);
 });
 
-test('o `fim` que vem antes do último que fica não puxa a nova para cima dele', () => {
+test('`fim` before last that stays does not pull new one above it', () => {
   // Talk awaiting reading stays after live block; new coming after enters after it.
   const p = pai(); const a = p.no('a', 'a'), vivo = p.no('vivo'), x = p.no('x', 'x'); p.append(a, vivo, x);
   reconciliar(p, ['a', 'x', 'z'], opcoes(p, { atuais: [a, x], fim: vivo }));
@@ -42,19 +42,19 @@ test('o `fim` que vem antes do último que fica não puxa a nova para cima dele'
   assert.deepEqual(p.saiu, []);
 });
 
-test('fora de ordem: só o que está fora sai do lugar; quem não é da lista fica onde está', () => {
+test('out of order: only out-of-place moves; non-list stays', () => {
   const p = pai(); const a = p.no('a', 'a'), r = p.no('relatorio'), b = p.no('b', 'b'), c = p.no('c', 'c'), d = p.no('d', 'd'); p.append(a, r, b, c, d);
   reconciliar(p, ['b', 'c', 'd', 'a'], opcoes(p, { atuais: [a, b, c, d] }));
   assert.deepEqual(p.nomes(), ['relatorio', 'b', 'c', 'd', 'a']);
   assert.deepEqual(p.saiu, ['a'], 'só o "a" mexeu');
 });
 
-test('maiorCrescente acha os que ficam', () => {
+test('maiorCrescente finds those that stay', () => {
   assert.deepEqual([...maiorCrescente([3, 0, 1, 2])].sort(), [1, 2, 3]);
   assert.deepEqual([...maiorCrescente([])], []);
 });
 
-test('chaves: o texto visto, sem espaço ou ênfase a mais, e a vez de cada repetida', () => {
+test('keys: seen text, without extra space or emphasis, and each repeat\'s turn', () => {
   assert.equal(textoVisto('  **Fechei** o caixa.\n'), 'Fechei o caixa.');
   assert.deepEqual(chavesDasFalas([{ role: 'user', texto: 'ok' }, { role: 'assistant', texto: 'Feito.' }, { role: 'user', texto: 'ok ' }]), ['user:ok#0', 'assistant:Feito.#0', 'user:ok#1']);
 });

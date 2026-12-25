@@ -6,7 +6,7 @@ import { textoUsado, linhaDaJanela } from './limites-formato.mjs';
 
 const lista = [{ ref: 'modelo-a', esforcos: ['low', 'high'] }, { ref: 'modelo-b', esforcos: [] }];
 
-test('escolhaLembrada: o último modelo e esforço do agente, se o modelo ainda roda', () => {
+test('escolhaLembrada: agent last model and effort, if model still runs', () => {
   const e = { 'agente-x': { modelo: 'modelo-a', esforco: 'low' }, 'agente-y': { modelo: 'saiu-do-ar', esforco: 'high' } };
   assert.deepEqual(escolhaLembrada(e, 'agente-x', lista), { modelo: 'modelo-a', esforco: 'low' });
   assert.equal(escolhaLembrada(e, 'agente-y', lista), null, 'modelo que saiu cai no padrão do agente');
@@ -18,7 +18,7 @@ test('escolhaLembrada: o último modelo e esforço do agente, se o modelo ainda 
   assert.equal(escolhaLembrada({ k: { modelo: 'claude-code:saiu' } }, 'k', claude), null);
 });
 
-test('sem detalhes técnicos: nome cru de ferramenta e caminho do servidor somem da fonte', () => {
+test('without technical details: raw tool name and server path vanish from source', () => {
   const f = [partesDaFonte('Fonte: brain_gustavo__ler · Spaces/revy/MEMORY.md'), partesDaFonte('Fonte: /home/deploy/motor/x.md'), partesDaFonte('Fonte: github__listar')];
   const lim = fontesVisiveis(f, false);
   assert.equal(lim.length, 1);
@@ -30,7 +30,7 @@ test('sem detalhes técnicos: nome cru de ferramenta e caminho do servidor somem
 
 // Tools here do not exist: rule cannot depend on name list. With and without `__`, with argument, both engines.
 const CRUS = ['mcp__lojinha__empacotar_pedido', 'mcp__lojinha__empacotar_pedido · pedido 12', 'brain_bia__carimbar', 'lojinha__empacotar_pedido · 12', 'CarimbarNota', 'CarimbarNota · nota 9 da Bia', 'carimbar_nota', 'mcp:lojinha.empacotar'];
-test('sem detalhes técnicos: passo sem frase própria não mostra o nome da ferramenta, qualquer que seja ela', () => {
+test('without technical details: step without own sentence hides tool name, whichever', () => {
   for (const detalhe of CRUS) {
     assert.equal(detalheVisivel({ rotulo: 'Trabalhando', detalhe }, false), '', detalhe);
     assert.equal(detalheVisivel({ rotulo: 'Trabalhando', detalhe }, true), detalhe, 'ligado: o nome aparece');
@@ -38,12 +38,12 @@ test('sem detalhes técnicos: passo sem frase própria não mostra o nome da fer
   assert.equal(detalheVisivel({ rotulo: 'Procurando a ferramenta', detalhe: 'select:CarimbarNota' }, false), '', 'a busca de ferramenta é o nome dela');
   assert.equal(detalheVisivel({ rotulo: 'Olhando o Drive', detalhe: 'lojinha__empacotar_pedido' }, false), '');
 });
-test('sem detalhes técnicos: o que é de gente continua no passo', () => {
+test('without technical details: what is people\'s stays in step', () => {
   for (const [rotulo, detalhe, visto = detalhe] of [['Olhando a agenda', 'hoje, 17 dez'], ['Olhando o Gmail', 'is:unread'], ['Lendo arquivos', '/home/deploy/loja/README.md', 'loja/README.md'], ['Lendo o e-mail', 'não lidos · 9'],
     ['Trabalhando', 'Consultando a loja'], ['Perguntei ao Finanças', 'fecha o mês']]) assert.equal(detalheVisivel({ rotulo, detalhe }, false), visto);
   for (const p of [{ rotulo: 'Trabalhando' }, { rotulo: 'Trabalhando', detalhe: 7 }, null]) assert.equal(detalheVisivel(p, false), '');
 });
-test('rótulo antigo com o nome da ferramenta dentro vira "Trabalhando"; a frase fica', () => {
+test('old label with tool name inside becomes "Trabalhando"; sentence stays', () => {
   for (const r of ['Usando GITHUB_LIST_PULL_REQUESTS', 'Usando mcp__lojinha__empacotar_pedido', 'Usando CarimbarNota', 'lojinha__empacotar_pedido']) {
     assert.equal(rotuloVisivel(r, false), 'Trabalhando', r);
     assert.equal(rotuloVisivel(r, true), r);
@@ -51,7 +51,7 @@ test('rótulo antigo com o nome da ferramenta dentro vira "Trabalhando"; a frase
   for (const r of ['Usando o navegador', 'Usando a skill fechar-mes', 'Olhando o Gmail', 'Rodando: git status']) assert.equal(rotuloVisivel(r, false), r);
 });
 
-test('limites: sempre "% usado"', () => {
+test('limits: always "% usado"', () => {
   assert.equal(textoUsado('semana', 0.45), 'semana: 45% usado');
   assert.equal(textoUsado('semana', null), null);
   assert.equal(linhaDaJanela({ id: 'semana', uso: 0.45 }).rotulo, 'Semana: 45% usado.');

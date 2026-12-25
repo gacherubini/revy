@@ -10,7 +10,7 @@ const opcoes = {
 };
 const vazio = { nome: '', faz: '', instrucoes: '', personagem: 'ideias', contas: [] };
 
-test('nomeDaConta: apps da Composio com nome de tela, e o fallback põe a inicial em maiúscula', () => {
+test('nomeDaConta: Composio apps with screen name, fallback capitalizes initial', () => {
   const nomes = { googledocs: 'Google Docs', googlecalendar: 'Google Calendar', googlesheets: 'Google Sheets', googledrive: 'Google Drive', gmail: 'Gmail', linkedin: 'LinkedIn', github: 'GitHub', notion: 'Notion', slack: 'Slack', outlook: 'Outlook' };
   for (const [toolkit, nome] of Object.entries(nomes)) assert.equal(nomeDoApp(toolkit), nome);
   assert.equal(nomeDoApp('hubspot'), 'Hubspot');
@@ -18,27 +18,27 @@ test('nomeDaConta: apps da Composio com nome de tela, e o fallback põe a inicia
   assert.equal(nomeDaConta({ id: 'ca_1', toolkit: 'googlecalendar', apelido: 'pessoal' }), 'Google Calendar · pessoal');
 });
 
-test('nomeDaConta: a conta github é só o GitHub da Composio', () => {
+test('nomeDaConta: github account is Composio GitHub only', () => {
   assert.equal(nomeDaConta({ id: 'github', toolkit: 'github', apelido: '' }), 'GitHub');
   assert.equal(nomeDaConta({ id: 'ca_9', toolkit: 'github', apelido: '' }), 'GitHub');
   assert.equal(nomeDaConta({ id: 'navegador', toolkit: 'navegador', apelido: '' }), 'Navegador');
   assert.equal(nomeDaConta({ id: 'timesheet', toolkit: 'timesheet', apelido: 'login de quem fala' }), 'Timesheet · login de quem fala');
 });
 
-test('marcaFonte: o navegador tem a marca do Chrome, sem letra', () => {
+test('marcaFonte: browser has Chrome brand, no letter', () => {
   assert.ok(marcaFonte('navegador').miolo.includes('#4285f4'));
 });
 
-test('aprende: todo modelo de tipo nasce com a chave ligada', () => {
+test('aprende: every type model starts with switch on', () => {
   for (const m of moldesDoNovo({ desenvolvedor: true, prospeccao: true })) assert.equal(m.aprende, true, m.id);
 });
 
-test('inicialDoModelo: marca as contas do tipo e lista as que faltam', () => {
+test('inicialDoModelo: checks type accounts and lists missing', () => {
   const { inicial, faltam } = inicialDoModelo({ nome: 'S', faz: 'f', instrucoes: 'i', personagem: 'agenda', aprende: true, contas: ['gmail', 'googlecalendar'] }, opcoes);
   assert.deepEqual(inicial.contas, ['gmail-1']); assert.deepEqual(faltam, ['googlecalendar']);
 });
 
-test('algumaDas: marca todas as contas da pessoa desses tipos e só falta se ela não tem nenhuma', () => {
+test('algumaDas: checks all person accounts of these types, missing only if none', () => {
   const op = { ...opcoes, contas: [...opcoes.contas, { id: 'notion-1', toolkit: 'notion', apelido: '' }, { id: 'sheets-1', toolkit: 'googlesheets', apelido: '' }] };
   const m = { nome: 'Tarefas', faz: 'f', instrucoes: 'i', personagem: 'ideias', contas: [], algumaDas: ['excel', 'googlesheets', 'notion', 'trello'] };
   const com = inicialDoModelo(m, op);
@@ -47,14 +47,14 @@ test('algumaDas: marca todas as contas da pessoa desses tipos e só falta se ela
   assert.deepEqual(sem.inicial.contas, []); assert.deepEqual(sem.faltaAlguma, ['excel', 'googlesheets', 'notion', 'trello']);
 });
 
-test('avisoDoModelo: uma frase por falta e as duas juntas quando faltam as duas', () => {
+test('avisoDoModelo: one sentence per missing, both joined when two missing', () => {
   assert.equal(avisoDoModelo([], []), '');
   assert.equal(avisoDoModelo(['gmail', 'googlecalendar']), 'Este modelo usa Gmail e Google Agenda. Conecte em Conexões para ele poder usar.');
   assert.equal(avisoDoModelo([], ['excel', 'googlesheets', 'notion', 'trello']), 'Este modelo usa Excel, Google Sheets, Notion ou Trello. Conecte um deles em Conexões.');
   assert.equal(avisoDoModelo(['gmail'], ['excel', 'notion']), 'Este modelo usa Gmail. Conecte em Conexões para ele poder usar. Este modelo usa Excel ou Notion. Conecte um deles em Conexões.');
 });
 
-test('timesheet em algumaDas: marcado junto com as outras quando a pessoa tem; sumido de tudo quando a instalação não tem', () => {
+test('timesheet in algumaDas: checked with others when person has; gone entirely when install lacks', () => {
   const ts = { id: 'timesheet', toolkit: 'timesheet', apelido: 'login de quem fala', marca: null };
   const xl = { id: 'excel-1', toolkit: 'excel', apelido: '' };
   const m = { nome: 'Horas', faz: 'f', instrucoes: 'i', personagem: 'ideias', contas: [], algumaDas: ['timesheet', 'excel', 'notion'] };
@@ -71,14 +71,14 @@ test('timesheet em algumaDas: marcado junto com as outras quando a pessoa tem; s
   assert.deepEqual(inicialDoModelo({ ...m, algumaDas: ['timesheet'] }, opcoes).faltaAlguma, []);
 });
 
-test('moldesDoNovo: Desenvolvedor e Prospecção só com o módulo, a ordem de PRIMEIROS, e o que não está nela no fim', () => {
+test('moldesDoNovo: Developer and Prospecting only with module, PRIMEIROS order, rest at end', () => {
   const modelos = [{ id: 'anuncios' }, { id: 'novo' }, { id: 'nutricionista' }, { id: 'secretaria' }];
   assert.deepEqual(moldesDoNovo({ desenvolvedor: true, prospeccao: true, modelos }).map((m) => m.id), ['desenvolvedor', 'prospeccao', 'nutricionista', 'secretaria', 'anuncios', 'novo']);
   assert.deepEqual(moldesDoNovo({ modelos }).map((m) => m.id), ['nutricionista', 'secretaria', 'anuncios', 'novo']);
   assert.deepEqual(moldesDoNovo({}), []);
 });
 
-test('primeiraFrase: a primeira frase da primeira linha, no máximo 160 caracteres, sem cortar palavra', () => {
+test('primeiraFrase: first sentence of first line, at most 160 characters, no cut word', () => {
   assert.equal(primeiraFrase('Cuida das contas. E avisa.\nOutra linha'), 'Cuida das contas.');
   assert.equal(primeiraFrase('Gasta até R$ 1.500 por mês e avisa'), 'Gasta até R$ 1.500 por mês e avisa');
   assert.equal(primeiraFrase('  \n '), '');
@@ -87,7 +87,7 @@ test('primeiraFrase: a primeira frase da primeira linha, no máximo 160 caracter
   assert.equal(primeiraFrase('a'.repeat(300)).length, 160);
 });
 
-test('dadosDoNovo: modelo intacto leva o faz dele; texto mexido vira a primeira frase; o tipo vai como bloco vazio', () => {
+test('dadosDoNovo: untouched model carries its faz; edited text becomes first sentence; type goes as empty block', () => {
   const [dev, prosp] = moldesDoNovo({ desenvolvedor: true, prospeccao: true });
   const base = { nome: ' A ', personagem: 'ideias', contas: ['x'], aprende: false };
   assert.deepEqual(dadosDoNovo({ ...base, texto: 'Faz isto. E aquilo.', molde: null }), { nome: 'A', personagem: 'ideias', faz: 'Faz isto.', instrucoes: 'Faz isto. E aquilo.', contas: ['x'], aprende: false });

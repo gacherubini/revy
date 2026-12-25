@@ -10,13 +10,13 @@ const HOJE = '2026-12-07';
 const CTX = { hoje: HOJE, agoraMin: 12 * 60 };
 const r = (id, horario, extra = {}) => ({ id, nome: id, horario, ligada: true, deUmaVez: false, hoje: [], ultimas: [], historico: [], ...extra });
 
-test('horaSP e minutoSP: o instante em São Paulo, sem depender do fuso do navegador', () => {
+test('horaSP and minutoSP: instant in São Paulo, independent of browser time zone', () => {
   assert.equal(horaSP('2026-12-07T12:00:00.000Z'), '09:00');
   assert.equal(horaSP('2026-12-08T02:05:00.000Z'), '23:05');
   assert.equal(minutoSP('2026-12-07T10:30:00.000Z'), 7 * 60 + 30);
 });
 
-test('dias: diferença, soma e nome do dia (Hoje, Amanhã, Ontem, o dia da semana)', () => {
+test('days: difference, sum and day name (Today, Tomorrow, Yesterday, weekday)', () => {
   assert.equal(diasEntre(HOJE, '2026-12-10'), 3);
   assert.equal(somarDias(HOJE, 5), '2026-12-12');
   assert.equal(somarDias('2026-12-30', 3), '2027-01-02');
@@ -27,7 +27,7 @@ test('dias: diferença, soma e nome do dia (Hoje, Amanhã, Ontem, o dia da seman
   assert.equal(dataCurta('2026-12-09'), '9 de dezembro');
 });
 
-test('lerHorario: horas, dias da semana, intervalo e data do lembrete', () => {
+test('lerHorario: hours, weekdays, interval and reminder date', () => {
   const dia = lerHorario(r('a', '0 9 * * 1-5'));
   assert.deepEqual(dia.horas, [{ texto: '09:00', min: 540 }]);
   assert.deepEqual([...dia.dias], [1, 2, 3, 4, 5]);
@@ -44,7 +44,7 @@ test('lerHorario: horas, dias da semana, intervalo e data do lembrete', () => {
   assert.deepEqual(lerHorario(r('g', 'quebrado')).horas, []);
 });
 
-test('rodaNoDia: dias da semana, data do lembrete e dia do mês', () => {
+test('rodaNoDia: weekdays, reminder date and day of month', () => {
   const util = r('a', '0 9 * * 1-5');
   assert.equal(rodaNoDia(util, '2026-12-07'), true);
   assert.equal(rodaNoDia(util, '2026-12-12'), false);
@@ -56,7 +56,7 @@ test('rodaNoDia: dias da semana, data do lembrete e dia do mês', () => {
   assert.equal(rodaNoDia(mensal, '2026-12-09'), false);
 });
 
-test('semanaDe, mesDe, somarMeses e o título: segunda a domingo, mês curto e virada', () => {
+test('semanaDe, mesDe, somarMeses and title: Monday to Sunday, short month and turn', () => {
   assert.deepEqual([semanaDe('2026-12-13')[0], semanaDe('2026-12-13')[6]], ['2026-12-07', '2026-12-13'], 'domingo fecha a semana');
   assert.equal(semanaDe(HOJE)[0], HOJE);
   assert.equal(mesDe('2027-02-15').length, 28);
@@ -68,11 +68,11 @@ test('semanaDe, mesDe, somarMeses e o título: segunda a domingo, mês curto e v
   assert.equal(tituloDosDias(semanaDe('2027-01-01')), 'Dez – Jan 2027');
 });
 
-test('parteDoDia: a madrugada entra na manhã; cortes às 12h e às 18h', () => {
+test('parteDoDia: early hours go in morning; cuts at 12h and 18h', () => {
   assert.deepEqual([0, 719, 720, 1079, 1080, 1439].map(parteDoDia), ['Manhã', 'Manhã', 'Tarde', 'Tarde', 'Noite', 'Noite']);
 });
 
-test('vezesDoDia: hoje traz o estado, em ordem de hora e nome; a de intervalo fica fora e a desligada só entra se já rodou', () => {
+test('vezesDoDia: today brings state, by time and name; interval out, disabled only if ran', () => {
   const feita = [{ quando: '2026-12-07T12:00:00.000Z', estado: 'entregue' }, { quando: '2026-12-07T21:00:00.000Z', estado: 'previsto' }];
   const lista = [r('tarde', '0 18 * * *', { hoje: feita }), r('b', '0 9 * * *', { hoje: feita }), r('a', '0 9 * * *', { ligada: false, hoje: feita }),
     r('off', '0 9 * * *', { ligada: false, hoje: [{ quando: '2026-12-07T12:00:00.000Z', estado: 'desligada' }] }), r('f', '*/30 * * * *'), r('s', '0 8 * * 6')];
@@ -80,13 +80,13 @@ test('vezesDoDia: hoje traz o estado, em ordem de hora e nome; a de intervalo fi
   assert.deepEqual(vezesDoDia(lista, '2026-12-08', CTX).map((v) => `${v.r.nome} ${v.estado}`), ['b futuro', 'tarde futuro']);
 });
 
-test('vezesDoDia: o dia que passou mostra só o que rodou, na hora em que rodou, mesmo com o horário já trocado', () => {
+test('vezesDoDia: past day shows only what ran, at run time, even with time changed', () => {
   const x = r('x', '0 15 * * *', { historico: [{ quando: '2026-12-06T12:07:00.000Z', resultado: 'falha' }, { quando: '2026-12-05T12:00:00.000Z', resultado: 'entregue' }] });
   assert.deepEqual(vezesDoDia([x], '2026-12-06', CTX).map((v) => [v.x.texto, v.estado]), [['09:07', 'falha']]);
   assert.deepEqual(vezesDoDia([x], '2026-12-04', CTX), []);
 });
 
-test('proximaVez: hoje só se ainda não passou, dias da semana, data longe, intervalo e nunca', () => {
+test('proximaVez: today only if not passed, weekdays, far date, interval and never', () => {
   assert.equal(proximaVez(r('a', '0 18 * * *'), CTX), 'Hoje, 18:00');
   assert.equal(proximaVez(r('a', '0 9 * * *'), CTX), 'Amanhã, 09:00');
   assert.equal(proximaVez(r('a', '0 9 * * 5'), CTX), 'Sexta, 09:00');
@@ -96,7 +96,7 @@ test('proximaVez: hoje só se ainda não passou, dias da semana, data longe, int
   assert.equal(proximaVez(r('a', null), CTX), null);
 });
 
-test('diasEmTexto só nomeia combinação conhecida; marcaDe e passadoCurto', () => {
+test('diasEmTexto names only known combination; marcaDe and passadoCurto', () => {
   assert.deepEqual([[5, 4, 3, 2, 1], [6, 0], [0, 1, 2, 3, 4, 5, 6], [1, 3], []].map(diasEmTexto), ['Segunda a sexta', 'Sábado e domingo', 'Todo dia', '', '']);
   assert.deepEqual(['entregue', 'nada', 'falha', 'sem entrega', 'sem registro', 'previsto', 'futuro'].map(marcaDe), ['ok', 'ok', 'falha', 'alerta', '', '', '']);
   assert.equal(passadoCurto('2026-12-07T12:00:20.000Z', HOJE), 'hoje 09:00');

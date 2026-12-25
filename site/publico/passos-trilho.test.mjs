@@ -11,14 +11,14 @@ const PASSOS = [
 ];
 const ENTRADA = { passos: PASSOS, situacao: 'trabalhando', rotulo: 'Trabalhando', aberto: false, onde: 'Loja nova' };
 
-test('tempoEmPalavras: minutos, horas e menos de um minuto', () => {
+test('tempoEmPalavras: minutes, hours and under a minute', () => {
   assert.equal(tempoEmPalavras(38 * 60_000), '38 min');
   assert.equal(tempoEmPalavras(80 * 60_000), '1 h 20 min');
   assert.equal(tempoEmPalavras(60 * 60_000), '1 h');
   assert.equal(tempoEmPalavras(20_000), 'menos de 1 min');
 });
 
-test('trilho: um passo por etapa, só o atual leva aria-current="step" e nome de cada um fica no texto', () => {
+test('track: one step per stage, only current has aria-current="step", each name in text', () => {
   const html = trilhoHtml(PASSOS);
   assert.equal(texto(html), 'Entender Plano Fazer Revisar');
   assert.deepEqual(html.match(/aria-current="step"/g), ['aria-current="step"']);
@@ -26,7 +26,7 @@ test('trilho: um passo por etapa, só o atual leva aria-current="step" e nome de
   assert.doesNotMatch(html, /<button|<ol|<li/, 'dentro do botão só texto em linha');
 });
 
-test('trilho: um traço entre cada dois passos, todos iguais, e a situação em texto embaixo do passo atual', () => {
+test('track: a line between each two steps, all equal, status in text below current', () => {
   const html = trilhoHtml(PASSOS, { situacao: 'voce', rotulo: 'Esperando você' });
   assert.equal((html.match(/<span class="ps-traco [a-z]+" aria-hidden="true"><\/span>/g) ?? []).length, 3);
   assert.deepEqual([...html.matchAll(/class="ps-traco (\w+)"/g)].map((m) => m[1]), ['feita', 'feita', 'agora'], 'o traço leva o estado do passo de antes');
@@ -34,12 +34,12 @@ test('trilho: um traço entre cada dois passos, todos iguais, e a situação em 
   assert.doesNotMatch(trilhoHtml(PASSOS, { situacao: 'trabalhando', rotulo: 'Trabalhando' }), /ps-sit|ps-bloco/);
 });
 
-test('passo com estado desconhecido ou sem nome fica fora', () => {
+test('step with unknown state or nameless left out', () => {
   const html = trilhoHtml([{ id: 'x', nome: 'Boa', estado: 'feita' }, { id: 'y', nome: 'Pulada', estado: 'pulada' }, { id: 'z', nome: '', estado: 'falta' }, null, 7]);
   assert.equal(texto(html), 'Boa');
 });
 
-test('o botão do trilho: aria-expanded, aria-controls e o nome diz o passo e a situação em texto', () => {
+test('track button: aria-expanded, aria-controls, name says step and status in text', () => {
   const html = passosHtml(ENTRADA);
   assert.match(html, /<button type="button" class="ps-abre" aria-expanded="false" aria-controls="passos-lista" aria-label="Passos, 3 de 4: Fazer\. Trabalhando"/);
   assert.match(passosHtml({ ...ENTRADA, aberto: true }), /class="ps-abre" aria-expanded="true"/);
@@ -47,7 +47,7 @@ test('o botão do trilho: aria-expanded, aria-controls e o nome diz o passo e a 
   assert.match(passosHtml({ ...ENTRADA, id: 'outro' }), /aria-controls="outro-lista"/);
 });
 
-test('situação: classe na raiz, e o texto do rótulo vai no botão (fora o trabalhando) e na lista aberta', () => {
+test('status: class on root, label text goes in button (except working) and open list', () => {
   assert.deepEqual(SITUACOES, ['trabalhando', 'voce', 'travou', 'pronto']);
   for (const [situacao, rotulo] of [['voce', 'Esperando você'], ['travou', 'Travou'], ['pronto', 'Pronto']]) {
     const html = passosHtml({ ...ENTRADA, situacao, rotulo });
@@ -63,7 +63,7 @@ test('situação: classe na raiz, e o texto do rótulo vai no botão (fora o tra
   assert.match(passosHtml({ ...ENTRADA, situacao: 'qualquer', rotulo: 'x' }), /class="ps ps-neutra"/);
 });
 
-test('sem passo atual (tudo feito) o rótulo vira o texto do fim, em vez de um passo', () => {
+test('without current step (all done) label becomes end text instead of a step', () => {
   const feitos = PASSOS.map((p) => ({ ...p, estado: 'feita' }));
   const html = passosHtml({ ...ENTRADA, passos: feitos, situacao: 'pronto', rotulo: 'Pronto' });
   assert.doesNotMatch(html, /aria-current/);
@@ -71,7 +71,7 @@ test('sem passo atual (tudo feito) o rótulo vira o texto do fim, em vez de um p
   assert.match(html, /aria-label="Passos: Pronto"/);
 });
 
-test('lista: tempo por passo só quando há ms; sem nenhum ms, a coluna não existe', () => {
+test('list: time per step only with ms; without any ms, no column', () => {
   const html = itensHtml(PASSOS, ENTRADA);
   assert.deepEqual([...html.matchAll(/<span class="ps-tempo">([^<]*)<\/span>/g)].map((m) => m[1]), ['3 min', '6 min', '38 min']);
   const sem = itensHtml(PASSOS.map(({ ms, ...p }) => p), ENTRADA);
@@ -79,7 +79,7 @@ test('lista: tempo por passo só quando há ms; sem nenhum ms, a coluna não exi
   assert.doesNotMatch(itensHtml([{ id: 'a', nome: 'A', estado: 'feita', ms: -4 }, { id: 'b', nome: 'B', estado: 'feita', ms: 'x' }], ENTRADA), /ps-tempo/);
 });
 
-test('lista: o link do passo é botão com a chave, aria-expanded pelo linkAberto, e o passo atual leva aria-current', () => {
+test('list: step link is button with key, aria-expanded by linkAberto, current step has aria-current', () => {
   const html = itensHtml(PASSOS, { ...ENTRADA, linkAberto: 'spec' });
   assert.match(html, /<button type="button" class="ps-link" data-link="decisoes" aria-expanded="false">Ver as decisões<\/button>/);
   assert.match(html, /<button type="button" class="ps-link" data-link="spec" aria-expanded="true">Ver o plano<\/button>/);
@@ -87,27 +87,27 @@ test('lista: o link do passo é botão com a chave, aria-expanded pelo linkAbert
   assert.equal(texto(html), 'Entender Ver as decisões 3 min Plano Ver o plano 6 min Fazer Trabalhando 38 min Revisar');
 });
 
-test('o rodapé da lista diz Em <lugar>, com a dica; sem lugar, a frase dada', () => {
+test('list footer says Em <lugar>, with tooltip; without place, given sentence', () => {
   assert.match(passosHtml(ENTRADA), /<span class="ps-onde">Em Loja nova<\/span>/);
   const html = passosHtml({ ...ENTRADA, onde: { frase: 'Lugar a escolher', dica: 'dono/loja-nova · projeto x' } });
   assert.match(html, /<span class="ps-onde" title="dono\/loja-nova · projeto x">Lugar a escolher<\/span>/);
   assert.doesNotMatch(passosHtml({ ...ENTRADA, onde: undefined }), /ps-onde/);
 });
 
-test('tem os encaixes para quem usa a peça (lado, extra, lista, pé) e nenhum botão dentro de botão', () => {
+test('has slots for piece users (lado, extra, lista, pé) and no button inside button', () => {
   const html = passosHtml(ENTRADA);
   for (const e of ['lado', 'extra', 'lista', 'pe']) assert.match(html, new RegExp(`data-encaixe="${e}"`));
   const abre = html.match(/<button type="button" class="ps-abre"[\s\S]*?<\/button>/)[0];
   assert.equal((abre.match(/<button/g) ?? []).length, 1);
 });
 
-test('texto do modelo ou do agente entra escapado', () => {
+test('model or agent text enters escaped', () => {
   const sujo = '<img src=x onerror=alert(1)>';
   const html = passosHtml({ passos: [{ id: sujo, nome: sujo, estado: 'agora', link: { chave: sujo, texto: sujo } }, { id: 'f', nome: 'ok', estado: 'feita', link: { chave: '"><b>', texto: sujo } }], situacao: 'voce', rotulo: sujo, aberto: false, onde: sujo, id: 'a"b' });
   assert.doesNotMatch(html, /<img|<b>/);
   assert.match(html, /&lt;img src=x onerror=alert\(1\)&gt;/);
 });
 
-test('entrada ruim: sem passos válidos, nada', () => {
+test('bad input: without valid steps, nothing', () => {
   for (const ruim of [undefined, null, {}, { passos: [] }, { passos: 'x' }, { passos: [{ nome: 'a', estado: 'pulada' }] }]) assert.equal(passosHtml(ruim), '');
 });

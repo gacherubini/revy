@@ -5,24 +5,24 @@ import { agentesDaBarra, conversasPorDia, esperandoPorAgente, trabalhandoPorAgen
 const agora = new Date(2026, 11, 13, 21, 0); // domingo, 13 dez 2026, hora local
 const ag = (id, grupo = '', extra = {}) => ({ id, nome: id, grupo, ...extra });
 
-test('agentesDaBarra: a mesma ordem da Equipe (Revy, soltos, grupos), sem os títulos dos grupos', () => {
+test('agentesDaBarra: same order as Team (Revy, loose, groups), without group titles', () => {
   const lista = [ag('dev', 'Trabalho'), ag('revy', '', { revy: true }), ag('solto'), ag('casa', 'Pessoal'), ag('zap', 'trabalho ')];
   assert.deepEqual(agentesDaBarra({ agentes: lista }).map((x) => x.agente.id), ['revy', 'solto', 'casa', 'dev', 'zap']);
 });
 
-test('agentesDaBarra: só o agente da conversa aberta fica aberto; fora da conversa, nenhum', () => {
+test('agentesDaBarra: only open conversation agent stays open; outside conversation, none', () => {
   const lista = [ag('revy', '', { revy: true }), ag('dev')];
   assert.deepEqual(agentesDaBarra({ agentes: lista, aberto: 'dev' }).map((x) => x.aberto), [false, true]);
   assert.deepEqual(agentesDaBarra({ agentes: lista }).map((x) => x.aberto), [false, false]);
 });
 
-test('agentesDaBarra: esperar o sim ganha de trabalhando, como o crachá da Equipe', () => {
+test('agentesDaBarra: waiting yes beats working, like Team badge', () => {
   const lista = [ag('revy', '', { revy: true }), ag('dev'), ag('zap')];
   const r = agentesDaBarra({ agentes: lista, esperando: { dev: 2, revy: 0 }, trabalhando: new Set(['dev', 'zap']) });
   assert.deepEqual(r.map((x) => x.sinal), [null, { tipo: 'espera', n: 2 }, { tipo: 'trabalhando' }]);
 });
 
-test('agentesDaBarra: colaborador recebe só a Revy e a barra mostra só ela', () => {
+test('agentesDaBarra: collaborator gets only Revy, bar shows only it', () => {
   const r = agentesDaBarra({ agentes: [{ id: 'revy', nome: 'Revy', personagem: 'revy' }], aberto: 'revy' });
   assert.deepEqual(r.map((x) => [x.agente.id, x.aberto]), [['revy', true]]);
   assert.deepEqual(agentesDaBarra({ agentes: null }), []);
@@ -30,7 +30,7 @@ test('agentesDaBarra: colaborador recebe só a Revy e a barra mostra só ela', (
 
 const conv = (id, quando) => ({ id, titulo: id, quando });
 
-test('conversasPorDia: Hoje, Ontem e Antes, na ordem da lista, com a hora curta de cada uma', () => {
+test('conversasPorDia: Today, Yesterday and Earlier, in list order, with each short time', () => {
   const r = conversasPorDia([
     conv('a', new Date(2026, 11, 13, 9, 47).toISOString()),
     conv('b', new Date(2026, 11, 13, 0, 5).toISOString()),
@@ -45,13 +45,13 @@ test('conversasPorDia: Hoje, Ontem e Antes, na ordem da lista, com a hora curta 
   ]);
 });
 
-test('conversasPorDia: data ilegível vai para Antes sem hora; lista vazia não tem grupo', () => {
+test('conversasPorDia: unreadable date goes to Earlier without time; empty list has no group', () => {
   const r = conversasPorDia([conv('a', 'lixo'), conv('b', undefined)], agora);
   assert.deepEqual(r.map((g) => [g.dia, g.itens.map((i) => [i.conversa.id, i.hora])]), [['Antes', [['a', ''], ['b', '']]]]);
   assert.deepEqual(conversasPorDia([], agora), []);
 });
 
-test('esperandoPorAgente: pedidos vivos por agente (sem agente é a Revy) e os cards esperando contam no agente da esteira', () => {
+test('esperandoPorAgente: live requests per agent (agentless is Revy), waiting cards count on pipeline agent', () => {
   const agentes = [ag('revy', '', { revy: true }), ag('dev', '', { esteira: {} }), ag('zap')];
   const pendentes = [{ agente: 'zap', expira: 2000 }, { expira: 2000 }, { agente: 'zap', expira: 2000 }, { agente: 'zap', expira: 500 }];
   const cards = [{ tipo: 'aprovar' }, { tipo: 'pergunta' }, { tipo: 'outra-coisa' }, { tipo: 'pr-pronta' }, null]; // PR ready without comment: only bell shows
@@ -59,7 +59,7 @@ test('esperandoPorAgente: pedidos vivos por agente (sem agente é a Revy) e os c
   assert.deepEqual(esperandoPorAgente({ agentes: [ag('revy')], pendentes: null, cards: [{ tipo: 'aprovar' }], agora: 1000 }), {});
 });
 
-test('trabalhandoPorAgente: os turnos em curso, pelo agente de cada um (sem agente é a Revy)', () => {
+test('trabalhandoPorAgente: running turns, by each agent (agentless is Revy)', () => {
   assert.deepEqual([...trabalhandoPorAgente([{ conversa: 'a' }, { conversa: 'b', agente: 'dev' }, null])].sort(), ['dev', 'revy']);
   assert.deepEqual([...trabalhandoPorAgente(undefined)], []);
 });

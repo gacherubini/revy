@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { prazoDoPedido, rotulosDoPedido } from './pedido-rotulos.mjs';
 
-test('rotulosDoPedido: pedido de review pede Enviar e Descartar; os outros seguem Aceitar e Recusar', () => {
+test('rotulosDoPedido: review request asks Send and Discard; others stay Accept and Refuse', () => {
   assert.deepEqual(rotulosDoPedido({ tipo: 'review' }), { sim: 'Enviar', nao: 'Descartar' });
   assert.deepEqual(rotulosDoPedido({ tipo: 'atrasados' }), { sim: 'Aceitar', nao: 'Recusar' });
   assert.deepEqual(rotulosDoPedido({ tipo: null }), { sim: 'Aceitar', nao: 'Recusar' });
@@ -10,7 +10,7 @@ test('rotulosDoPedido: pedido de review pede Enviar e Descartar; os outros segue
   assert.deepEqual(rotulosDoPedido(), { sim: 'Aceitar', nao: 'Recusar' });
 });
 
-test('prazoDoPedido: acima de 48 h em dias, acima de 90 min em horas, o resto em minutos', () => {
+test('prazoDoPedido: above 48 h in days, above 90 min in hours, rest in minutes', () => {
   const agora = Date.UTC(2026, 11, 15, 12, 0);
   assert.equal(prazoDoPedido(agora + 6 * 864e5 + 1, agora), 'vence em 6 dias');
   assert.equal(prazoDoPedido(agora + 7 * 864e5, agora), 'vence em 7 dias');

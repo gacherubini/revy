@@ -28,7 +28,7 @@ function cardDoPrint() {
   };
 }
 
-test('itens: só as linhas de etapa e os avisos internos entram no bloco; PR, Li. e aviso do dono ficam fora', () => {
+test('items: only stage lines and internal notices enter block; PR, Li. and owner notice stay out', () => {
   const itens = itensDoCard(cardDoPrint());
   assert.deepEqual(itens.map((x) => [x.tipo, x.texto]), [
     ['linha', 'Testando como um usuário.'],
@@ -43,7 +43,7 @@ test('itens: só as linhas de etapa e os avisos internos entram no bloco; PR, Li
   assert.equal(itens.find((x) => x.tipo === 'qa').itens[0].titulo, 'C5 critério 5'); // failure first
 });
 
-test('itens: o relatório da Segurança entra na hora dele, com o selo, separado do Review', () => {
+test('items: Security report enters at its time, with badge, separate from Review', () => {
   const c = {
     achados: [], achadosSeguranca: [{ id: 'S1', bloqueante: true, local: 'a.js:1', texto: 'aberto' }],
     relatorios: { review: T(5), seguranca: T(6), rodadaReview: 1, rodadaSeguranca: 2 }, arquivos: { review: 'x', seguranca: 'x' },
@@ -57,25 +57,25 @@ test('itens: o relatório da Segurança entra na hora dele, com o selo, separado
   ]);
 });
 
-test('itens: aviso repetido entra uma vez; aviso sem a marca (servidor antigo) pede o dono e fica de fora', () => {
+test('items: repeated notice once; unmarked notice (old server) asks owner and stays out', () => {
   const c = { avisos: [{ texto: MAIN, em: T(1), interno: true }, { texto: MAIN, em: T(9), interno: true }, { texto: 'velho', em: T(2) }] };
   assert.deepEqual(itensDoCard(c).map((x) => x.texto), [MAIN]);
 });
 
-test('itens: linha sem a marca `etapa` (servidor antigo) se reconhece pelo texto', () => {
+test('items: line without `etapa` mark (old server) recognized by text', () => {
   assert.equal(linhaDeEtapa({ texto: 'Rodando os testes do que mudou.' }), true);
   assert.equal(linhaDeEtapa({ texto: 'A revisão achou 2 problemas.' }), true);
   assert.equal(linhaDeEtapa({ texto: 'Está no ar.' }), false);
   assert.equal(linhaDeEtapa({ texto: 'Li. Já te respondo.' }), false);
 });
 
-test('itens: a linha da fase viva fica de fora até a fase acabar', () => {
+test('items: live phase line stays out until phase ends', () => {
   const c = { andamento: [{ id: 1, texto: 'Rodando os testes do que mudou.', quando: T(5), etapa: true }], fase: { nome: 'testes', texto: 'Rodando os testes', desde: ms(5) } };
   assert.deepEqual(itensDoCard(c), []);
   assert.equal(itensDoCard(c, { fase: null }).length, 1);
 });
 
-test('distribuir: cada item vai para o último bloco começado antes dele; antes de todos, para o primeiro', () => {
+test('distribuir: each item goes to last block started before it; before all, to first', () => {
   const itens = itensDoCard(cardDoPrint());
   // QA at 20:05, Fazer at 20:22 (the return), Fazer again at 20:35.
   const { porBloco, soltos } = distribuir(itens, [{ inicio: ms(5) }, { inicio: ms(22) }, { inicio: ms(35) }]);
@@ -88,25 +88,25 @@ test('distribuir: cada item vai para o último bloco começado antes dele; antes
   assert.deepEqual(distribuir(itens, [{ inicio: ms(59) }]).porBloco[0].length, itens.length);
 });
 
-test('distribuir: sem bloco nenhum, os itens ficam soltos (nada se perde); bloco sem início não recebe nada', () => {
+test('distribuir: no block, items stay loose (nothing lost); block without start gets nothing', () => {
   const itens = itensDoCard(cardDoPrint());
   assert.equal(distribuir(itens, []).soltos.length, itens.length);
   const r = distribuir(itens, [{ inicio: NaN }, { inicio: ms(0) }]);
   assert.deepEqual([r.porBloco[0].length, r.porBloco[1].length], [0, itens.length]);
 });
 
-test('distribuir: a mesma linha duas vezes seguidas no mesmo bloco entra uma vez', () => {
+test('distribuir: same line twice in a row in same block once', () => {
   const l = (id, min) => ({ id, tipo: 'linha', texto: 'Rodando os testes do que mudou.', ms: ms(min) });
   assert.equal(distribuir([l(1, 3), l(2, 4)], [{ inicio: ms(0) }]).porBloco[0].length, 1);
 });
 
-test('selo do bloco recolhido: o resultado ruim mais novo; verde não tem selo', () => {
+test('collapsed block badge: newest bad result; green has none', () => {
   const { porBloco } = distribuir(itensDoCard(cardDoPrint()), [{ inicio: ms(5) }, { inicio: ms(22) }, { inicio: ms(35) }]);
   assert.deepEqual(porBloco.map(seloDoBloco), ['testes: 1 falhou', 'testes falharam', '']);
   assert.equal(seloDoBloco([{ tipo: 'qa', ruim: false, selo: '' }]), '');
 });
 
-test('QA e Review: frases, singular e plural', () => {
+test('QA and Review: sentences, singular and plural', () => {
   assert.equal(resultadoDoQa([{ passou: true }, { passou: true }]).texto, 'Testes: 2 de 2 passaram');
   assert.equal(resultadoDoQa([{ passou: false }, { passou: false }, { passou: true }]).texto, 'Testes: 3 critérios, 2 falharam');
   assert.equal(resultadoDoQa([]), null);
@@ -116,7 +116,7 @@ test('QA e Review: frases, singular e plural', () => {
   assert.equal(resultadoDoReview([{ bloqueante: false }]).texto, 'Conferência: nada grave, 1 observação');
 });
 
-test('chave dos itens muda só quando o que se mostra muda', () => {
+test('items key changes only when shown changes', () => {
   const a = itensDoCard(cardDoPrint()), b = itensDoCard(cardDoPrint());
   assert.equal(chaveDosItens(a), chaveDosItens(b));
   assert.notEqual(chaveDosItens(a), chaveDosItens(a.slice(1)));

@@ -2,16 +2,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { avatarHtml } from './personagens.mjs';
 
-test('avatarHtml: rosto abaixo de 80px, retrato a partir de 80px', () => {
+test('avatarHtml: face below 80px, portrait from 80px', () => {
   assert.ok(avatarHtml({ nome: 'Finanças', personagem: 'financas' }, 44).includes('/personagens/financas-rosto.png'));
   assert.ok(avatarHtml({ nome: 'Finanças', personagem: 'financas' }, 160).includes('/personagens/financas.png'));
 });
 
-test('avatarHtml: personagem fora da lista cai em revy', () => {
+test('avatarHtml: off-list character falls to revy', () => {
   assert.ok(avatarHtml({ nome: 'X', personagem: 'x' }, 44).includes('/personagens/revy-rosto.png'));
 });
 
-test('avatarHtml: decorativo esconde do leitor; senão aria-label com o nome escapado', () => {
+test('avatarHtml: decorative hidden from reader; else aria-label with escaped name', () => {
   const deco = avatarHtml({ nome: 'Finanças', personagem: 'financas' }, 44, 'deco');
   assert.ok(deco.includes('aria-hidden="true"'));
   assert.ok(!deco.includes('aria-label'));

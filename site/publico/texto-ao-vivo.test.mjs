@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { paraDesenhar, textoAoVivo } from './texto-ao-vivo.mjs';
 import { manchete } from './chat-forma.mjs';
 
-test('texto ao vivo: o que a resposta final tira (bloco de opções, linha Commit) não aparece enquanto chega', () => {
+test('live text: what final answer removes (options block, Commit line) not shown while arriving', () => {
   assert.equal(textoAoVivo('Feito.\n\nCommit: Fix the button'), 'Feito.');
   assert.equal(textoAoVivo('Feito.\nCom'), 'Feito.', 'a linha que ainda pode virar Commit fica de fora');
   assert.equal(textoAoVivo('Com'), 'Com', 'a primeira linha nunca sai');
@@ -12,7 +12,7 @@ test('texto ao vivo: o que a resposta final tira (bloco de opções, linha Commi
   assert.equal(textoAoVivo('código:\n```js\nx()\n```'), 'código:\n```js\nx()\n```', 'código comum fica');
 });
 
-test('texto ao vivo: manchete e balão curto pela mesma regra da resposta final', () => {
+test('live text: headline and short bubble by same rule as final answer', () => {
   assert.deepEqual(paraDesenhar('Oi! Tudo certo.'), { texto: 'Oi! Tudo certo.', curta: true });
   const longo = 'Li os três arquivos. ' + 'O README explica a instalação e o deploy. '.repeat(4);
   assert.deepEqual(paraDesenhar(longo), { texto: manchete(textoAoVivo(longo)), curta: false });

@@ -51,12 +51,12 @@ async function responder(p, caches, fetch) {
   return r;
 }
 
-test('a lista de páginas do service worker é a do servidor', async () => {
+test('service worker page list is server\'s', async () => {
   const { PAGINAS } = await import('../servidor/server.mjs');
   assert.deepEqual([...pc.PAGINAS].sort(), Object.keys(PAGINAS).sort());
 });
 
-test('só página do painel, arquivo com ?v= e entrar/sair passam pelo service worker; API, POST e outro site não', () => {
+test('only dashboard page, ?v= file and sign in/out pass service worker; API, POST and other site not', () => {
   const t = (c, o) => pc.tipo(pedido(c, o), ORIGEM);
   assert.equal(t('/', { mode: 'navigate' }), 'pagina');
   assert.equal(t('/agente?id=revy', { mode: 'navigate' }), 'pagina');
@@ -76,7 +76,7 @@ test('só página do painel, arquivo com ?v= e entrar/sair passam pelo service w
   assert.equal(pc.tipo({ url: 'https://outro.site/x.js?v=0123456789ab', mode: 'cors', method: 'GET' }, ORIGEM), null);
 });
 
-test('página: a primeira vem da rede e fica guardada; a segunda abre do guardado e a nova entra por trás', async () => {
+test('page: first from network and stored; second opens stored, new enters behind', async () => {
   const caches = cachesFalsos();
   let versao = 1;
   const fetch = async () => resposta(`<p>versão ${versao}</p>`);
@@ -90,7 +90,7 @@ test('página: a primeira vem da rede e fica guardada; a segunda abre do guardad
   assert.equal(await (await responder(p, caches, async () => { throw new TypeError('sem rede'); })).text(), '<p>versão 2</p>');
 });
 
-test('página: recarregar traz a de agora, não a guardada; sem rede, abre a guardada', async () => {
+test('page: reload brings current, not stored; no network, opens stored', async () => {
   const caches = cachesFalsos();
   let versao = 1;
   const fetch = async () => resposta(`<p>versão ${versao}</p>`);
@@ -100,7 +100,7 @@ test('página: recarregar traz a de agora, não a guardada; sem rede, abre a gua
   assert.equal(await (await responder(pedido('/conversa', { mode: 'navigate', cache: 'no-cache' }), caches, async () => { throw new TypeError('sem rede'); })).text(), '<p>versão 2</p>');
 });
 
-test('página: 302 (sessão acabou), 401 e 403 nunca ficam guardados e apagam páginas e dados; os arquivos ficam', async () => {
+test('page: 302 (session ended), 401 and 403 never stored and delete pages and data; files stay', async () => {
   const casos = [[redirecionamento, true], [() => resposta('x', { status: 401 }), true], [() => resposta('x', { status: 403 }), true], [() => resposta('x', { status: 500 }), false], [() => resposta('x', { redirected: true }), false]];
   for (const [ruim, apaga] of casos) {
     const caches = cachesFalsos();
@@ -116,7 +116,7 @@ test('página: 302 (sessão acabou), 401 e 403 nunca ficam guardados e apagam p�
   }
 });
 
-test('arquivo com ?v=: guardado para sempre se o servidor mandou guardar; versão velha não entra; até três versões por arquivo', async () => {
+test('?v= file: stored forever if server said; old version not in; up to three versions per file', async () => {
   const caches = cachesFalsos();
   let chamadas = 0;
   const atual = async () => { chamadas++; return resposta('novo', { cacheControl: 'private, max-age=31536000, immutable' }); };
@@ -136,7 +136,7 @@ test('arquivo com ?v=: guardado para sempre se o servidor mandou guardar; versã
   assert.equal(caches.urls(pc.ARQUIVOS).includes(ORIGEM + '/c.js?v=444444444444'), false);
 });
 
-test('entrar e sair apagam páginas e dados antes de o pedido seguir', async () => {
+test('sign in and out delete pages and data before request goes', async () => {
   for (const [caminho, method] of [['/entrar', 'GET'], ['/sair', 'POST'], ['/entrar', 'POST']]) {
     const caches = cachesFalsos();
     await (await caches.open(`${pc.DADOS}abc`)).put('/api/perfil', new Response('{}'));
@@ -150,13 +150,13 @@ test('entrar e sair apagam páginas e dados antes de o pedido seguir', async () 
   }
 });
 
-test('API e POST seguem para a rede sem o service worker responder', async () => {
+test('API and POST go to network without service worker answering', async () => {
   const caches = cachesFalsos();
   assert.equal(pc.responder(pedido('/api/agentes'), { caches, fetch: async () => { throw new Error('não devia'); }, origem: ORIGEM }), null);
   assert.equal(pc.responder(pedido('/api/x', { method: 'POST' }), { caches, fetch: async () => { throw new Error('não devia'); }, origem: ORIGEM }), null);
 });
 
-test('activate apaga os caches de outra versão e deixa os desta', async () => {
+test('activate deletes other version caches, leaves this one\'s', async () => {
   const caches = cachesFalsos();
   for (const n of ['painel-v0-paginas', 'painel-v0-dados-x', `${pc.VERSAO}-arquivos`, `${pc.DADOS}y`, 'outro-site']) await caches.open(n);
   await pc.ativar(caches);
@@ -165,7 +165,7 @@ test('activate apaga os caches de outra versão e deixa os desta', async () => {
 
 // 21 Dec 2026: Conversation stored from before some deploys cited a conversa.js already out of cache; server
 // sent current one, importing current trilho.js, and page ran two trilho.js (list vanished from bar).
-test('página guardada cujo script com ?v= já saiu do guardado: abre a da rede; sem rede, a guardada', async () => {
+test('stored page whose ?v= script left storage: opens network one; no network, stored', async () => {
   const caches = cachesFalsos();
   const html = (v) => `<script src="/tema.js?v=aaaaaaaaaaaa"></script><script type="module" src="/conversa.js?v=${v}"></script><link rel="stylesheet" href="/x.css?v=cccccccccccc">`;
   await (await caches.open(pc.PAGINAS_CACHE)).put(ORIGEM + '/conversa?agente=revy', resposta(html('111111111111')));
@@ -184,7 +184,7 @@ test('página guardada cujo script com ?v= já saiu do guardado: abre a da rede;
 });
 
 // Imported modules come in HTML as <link rel="modulepreload">: one outside cache also mixes versions.
-test('página guardada com um módulo adiantado que já saiu do guardado: abre a da rede', async () => {
+test('stored page with preloaded module gone from storage: opens network one', async () => {
   const caches = cachesFalsos();
   const html = (v) => `<link rel="preload" as="fetch" href="/api/agentes" crossorigin="anonymous"><link rel="modulepreload" href="/idioma.mjs?v=${v}"><script type="module" src="/quadro.js?v=aaaaaaaaaaaa"></script>`;
   const guardar = async () => (await caches.open(pc.PAGINAS_CACHE)).put(ORIGEM + '/quadro', resposta(html('111111111111')));
@@ -215,7 +215,7 @@ async function comGuardada() {
   return caches;
 }
 
-test('página com versão: abre do guardado só enquanto o servidor confirmou essa versão há pouco', async () => {
+test('versioned page: opens stored only while server confirmed version recently', async () => {
   const rede = async () => resposta(comVersao(V2));
   let caches = await comGuardada();
   await avisar(caches, { tipo: 'painel-versao', versao: V1 }, { agora: () => 0 });
@@ -235,7 +235,7 @@ test('página com versão: abre do guardado só enquanto o servidor confirmou es
   assert.equal(await navegar(caches, rede, { agora: () => pc.VALE_MS }), comVersao(V2), 'confirmação vencida: vale a rede');
 });
 
-test('página com versão velha: sem rede, com erro do servidor ou com a rede parada, abre a guardada', async () => {
+test('old version page: no network, server error or stalled network, opens stored', async () => {
   for (const ruim of [async () => { throw new TypeError('sem rede'); }, async () => resposta('502', { status: 502 })]) {
     assert.equal(await navegar(await comGuardada(), ruim), comVersao(V1));
   }
@@ -247,7 +247,7 @@ test('página com versão velha: sem rede, com erro do servidor ou com a rede pa
   soltar(resposta(comVersao(V2))); await Promise.all(depois);
 });
 
-test('aviso de versão nova com as telas da barra: busca por trás os arquivos e depois a página, e tira a velha que ninguém pediu', async () => {
+test('new version notice with bar screens: fetches files behind then page, and drops old unrequested', async () => {
   const caches = await comGuardada();
   await (await caches.open(pc.PAGINAS_CACHE)).put(ORIGEM + '/memoria', resposta(comVersao(V1)));
   const pedidos = [];
@@ -266,7 +266,7 @@ test('aviso de versão nova com as telas da barra: busca por trás os arquivos e
   assert.deepEqual(pedidos, [], 'o que já é de agora não é pedido de novo');
 });
 
-test('buscar por trás com a sessão encerrada não guarda nada; aviso torto é ignorado', async () => {
+test('fetching behind with ended session stores nothing; crooked notice ignored', async () => {
   const caches = cachesFalsos();
   await avisar(caches, { tipo: 'painel-versao', versao: V2, paginas: ['/mapa'] }, { fetch: async () => resposta('entrar', { redirected: true }) });
   assert.deepEqual(caches.urls(pc.PAGINAS_CACHE), []);
@@ -283,7 +283,7 @@ function subirSw(doNavegador) {
   return ouvintes;
 }
 
-test('sair tira a inscrição do push deste navegador; navegar e entrar não mexem nela', async () => {
+test('sign out removes this browser push subscription; browsing and sign in keep it', async () => {
   const esperas = []; let tirou = 0;
   const ouvintes = subirSw({ registration: { pushManager: { getSubscription: async () => ({ unsubscribe: async () => { tirou++; return true; } }) } } });
   const ir = async (caminho, method) => { ouvintes.fetch({ request: pedido(caminho, { mode: 'navigate', method }), waitUntil: (x) => esperas.push(x), respondWith: (x) => esperas.push(x) }); await Promise.all(esperas); };
@@ -293,7 +293,7 @@ test('sair tira a inscrição do push deste navegador; navegar e entrar não mex
   assert.equal(tirou, 1);
 });
 
-test('o toque no aviso abre só tela do painel, nunca outro site', async () => {
+test('notice tap opens only dashboard screen, never other site', async () => {
   const abertos = [];
   let mostrado;
   const ouvintes = subirSw({

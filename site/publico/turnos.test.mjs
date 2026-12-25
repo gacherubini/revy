@@ -17,7 +17,7 @@ const EVENTOS = [
   { t: T + 12100, tipo: 'fim' },
 ];
 
-test('turnoGravavel: do turno lido do arquivo ao formato de uma mensagem gravada, que o Trace já sabe abrir', () => {
+test('turnoGravavel: from turn read from file to saved message format, which Trace already opens', () => {
   const m = turnoGravavel({ desde: T, fim: T + 12100, eventos: EVENTOS });
   assert.equal(m.etapa, 'dev');
   assert.equal(m.duracao, 12100);
@@ -28,13 +28,13 @@ test('turnoGravavel: do turno lido do arquivo ao formato de uma mensagem gravada
   assert.equal(t.numeros.find((n) => n.chave === 'erros')?.valor, '1');
 });
 
-test('turnoGravavel: turno só com o modelo (sem ferramenta) também tem Trace; turno vazio não', () => {
+test('turnoGravavel: model-only turn (no tool) also has Trace; empty turn not', () => {
   const so = [{ t: T, tipo: 'inicio' }, { t: T + 900, tipo: 'modelo', id: 'm1', fase: 'fim', desde: T + 10, ms: 890, entrada: 50, saida: 20 }, { t: T + 950, tipo: 'resumo', ms: 950, chamadas: 1 }, { t: T + 950, tipo: 'fim' }];
   assert.ok(montarTrace(turnoGravavel({ desde: T, fim: T + 950, eventos: so })));
   assert.equal(montarTrace(turnoGravavel({ desde: T, fim: T + 10, eventos: [{ t: T, tipo: 'inicio' }, { t: T + 10, tipo: 'fim' }] })), null);
 });
 
-test('mensagemAoVivo: o passo que ainda roda entra com o tempo até agora; a duração é até agora', () => {
+test('mensagemAoVivo: running step enters with time so far; duration is until now', () => {
   const m = mensagemAoVivo(juntar(novoPassos(), EVENTOS.slice(0, 4)), T + 6100);
   assert.equal(m.duracao, 6100);
   const p = m.passos.find((x) => x.rotulo === 'Rodando um comando');
@@ -44,7 +44,7 @@ test('mensagemAoVivo: o passo que ainda roda entra com o tempo até agora; a dur
   assert.ok(t.linhas.some((l) => l.rotulo === 'Rodando um comando'));
 });
 
-test('casarTurnos: cada resposta sem passos pega o turno que acabou logo antes dela; cada turno vale uma vez', () => {
+test('casarTurnos: each stepless answer takes turn ended just before; each turn counts once', () => {
   const msgs = [
     { role: 'user', texto: 'oi', quando: T - 1000 },
     { role: 'assistant', texto: 'a', quando: T + 12500 },
@@ -57,17 +57,17 @@ test('casarTurnos: cada resposta sem passos pega o turno que acabou logo antes d
   assert.deepEqual([...casarTurnos([{ role: 'assistant', quando: T + 30 * 60_000 }], turnos)], [], 'turno de mais de 15 min antes não casa');
 });
 
-test('rotuloDoTurno: nome da etapa quando é etapa de card', () => {
+test('rotuloDoTurno: stage name when card stage', () => {
   assert.equal(rotuloDoTurno({ etapa: 'dev' }), 'Fazer');
   assert.equal(rotuloDoTurno({}), 'Resposta');
 });
 
-test('casarTurnos: a última fala dita durante a etapa leva o Trace dela', () => {
+test('casarTurnos: last speech said during stage carries its Trace', () => {
   const msgs = [{ role: 'assistant', texto: 'começando', quando: T + 1000 }, { role: 'assistant', texto: 'pronto', quando: T + 11_000 }];
   assert.deepEqual([...casarTurnos(msgs, [{ desde: T, fim: T + 12_100 }])], [[1, 0]]);
 });
 
-test('mensagemAoVivo: não mexe no estado do cartão ao vivo', async () => {
+test('mensagemAoVivo: does not touch live card state', async () => {
   const estado = juntar(novoPassos(), EVENTOS.slice(0, 4));
   const antes = JSON.stringify(estado);
   assert.equal(mensagemAoVivo(estado, T + 6100).etapa, 'dev');
@@ -76,7 +76,7 @@ test('mensagemAoVivo: não mexe no estado do cartão ao vivo', async () => {
 
 // Card that read owner message mid stage (rodarEtapa `lida` step): what it did before stays in one part, rest
 // with talk the turn gained.
-test('turnoCortado: corta o turno onde ele leu cada mensagem; sem leitura, null', () => {
+test('turnoCortado: cuts turn where it read each message; no reading, null', () => {
   const ler = (n, desde, rotulo) => [
     { t: desde, tipo: 'passo', fase: 'inicio', id: `p${n}`, rotulo },
     { t: desde + 1000, tipo: 'passo', fase: 'fim', id: `p${n}`, rotulo, ms: 1000, desde, ok: true },

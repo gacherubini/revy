@@ -7,7 +7,7 @@ const agora = Date.UTC(2026, 11, 16, 15);
 const ctx = { agentes: {}, agora };
 const marca = (m) => new Map([[m.chave, versaoDe(m)]]);
 
-test('a proposta antiga de texto (sem rodada) dispensada fica fora; a nova do mesmo alvo, com outro id e data, volta', () => {
+test('dismissed old text proposal (no round) stays out; new one same target, other id and date, returns', () => {
   const velha = itemDaPendenciaDeProspeccao({ id: 3, agente: 'vendas', tipo: 'texto', rodada: null, criada: '2026-12-01T10:00:00.000Z', texto: { chave: 'abertura' } }, ctx);
   const d = marca(velha);
   assert.equal(dispensado(velha, d), true);
@@ -16,14 +16,14 @@ test('a proposta antiga de texto (sem rodada) dispensada fica fora; a nova do me
   assert.equal(dispensado(itemDaPendenciaDeProspeccao({ id: 3, agente: 'vendas', tipo: 'texto', criada: '2026-12-02T10:00:00.000Z', texto: { chave: 'abertura' } }, ctx), d), false);
 });
 
-test('review nova da mesma PR é outro pedido (id e criado novos): volta ao sino', () => {
+test('new review of same PR is another request (new id and created): returns to bell', () => {
   const pedido = (id, criado) => itemDoPedido({ id, tipo: 'review', agente: 'desenvolvedor', titulo: 'Enviar o review da #12', onde: 'GitHub', criado, expira: criado + 864e5, review: { numero: 12 } }, ctx);
   const d = marca(pedido('a1', agora - 1000));
   assert.equal(dispensado(pedido('a1', agora - 1000), d), true);
   assert.equal(dispensado(pedido('b2', agora), d), false);
 });
 
-test('aviso do lead volta com atividade nova; envios voltam com mensagem nova; aviso de rotina e proposta da fila ficam fora', () => {
+test('lead notice returns with new activity; sends return with new message; routine notice and queue proposal out', () => {
   const aviso = (atualizado) => itemDoAvisoDeProspeccao({ id: 4, agente: 'vendas', tipo: 'respondeu', texto: 'Loja respondeu', criado: '2026-12-16T10:00:00Z', atualizado }, ctx);
   assert.equal(dispensado(aviso('2026-12-16T11:00:00Z'), marca(aviso('2026-12-16T10:00:00Z'))), false);
   const envio = (id) => ({ id, agente: 'vendas', tipo: 'envio', criada: '2026-12-16T10:00:00Z', envio: { tipo: 'abertura', texto: 'Oi' } });
@@ -37,7 +37,7 @@ test('aviso do lead volta com atividade nova; envios voltam com mensagem nova; a
   assert.equal(dispensado(itemDaColheita('2 propostas'), marca(itemDaColheita('1 proposta'))), false);
 });
 
-test('versão é sempre texto de uma linha, nunca vazio', () => {
+test('version is always one-line text, never empty', () => {
   assert.equal(versaoDe({ tipo: 'fila', criado: 0 }), '0');
   assert.equal(versaoDe({ pendencia: { criada: undefined } }), '0');
   assert.equal(versaoDe({ pedido: { criado: 'a\nb' } }), 'ab');

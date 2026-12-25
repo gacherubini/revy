@@ -4,7 +4,7 @@ import { readdir, readFile } from "node:fs/promises";
 
 // On VPS dashboard sits behind Cloudflare login. Browser fetches manifest without cookie,
 // unless link asks; without cookie Cloudflare returns login screen and "Install app" becomes shortcut.
-test("toda página com manifesto pede o cookie do login ao buscá-lo", async () => {
+test("every page with manifest requests login cookie fetching it", async () => {
   const pasta = new URL("./", import.meta.url);
   const paginas = (await readdir(pasta)).filter((n) => n.endsWith(".html"));
   const comManifesto = [];

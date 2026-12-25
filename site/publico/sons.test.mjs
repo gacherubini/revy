@@ -11,28 +11,28 @@ function soaram(...eventos) {
 const resposta = (conversa, chave) => ({ tipo: 'resposta', conversa, chaves: [chave] });
 const aviso = (chave, conversa) => ({ tipo: 'aviso', conversa, chaves: [chave] });
 
-test('enviar toca sempre, mesmo em sequência', () => {
+test('sending always plays, even in sequence', () => {
   assert.deepEqual(soaram([0, { tipo: 'enviar' }], [100, { tipo: 'enviar' }]), [true, true]);
 });
-test('o mesmo fato não toca de novo (outra aba, outra leitura)', () => {
+test('same fact does not play again (other tab, other read)', () => {
   assert.deepEqual(soaram([0, resposta('a', 'r:a:1')], [3000, resposta('a', 'r:a:1')]), [true, false]);
   assert.deepEqual(soaram([0, aviso('aprov-9')], [3_600_000, aviso('aprov-9')]), [true, false]);
 });
-test('respostas seguidas da fila tocam cada uma', () => {
+test('consecutive queue answers each play', () => {
   assert.deepEqual(soaram([0, resposta('a', 'r:a:1')], [5000, { tipo: 'enviar', conversa: 'a' }], [9000, resposta('a', 'r:a:2')]), [true, true, true]);
   assert.deepEqual(soaram([0, resposta('a', 'r:a:1')], [5000, resposta('a', 'r:a:2')]), [true, true]);
 });
-test('o mesmo fato como resposta e como aviso toca um som só, nas duas ordens', () => {
+test('same fact as answer and notice plays one sound, both orders', () => {
   assert.deepEqual(soaram([0, resposta('a', 'r:a:1')], [20_000, aviso('card-a:pergunta', 'a')]), [true, false]);
   assert.deepEqual(soaram([0, aviso('aprov-1', 'a')], [20_000, resposta('a', 'r:a:1')]), [true, false]);
 });
-test('depois de ele enviar, a resposta toca mesmo que um aviso tenha soado antes', () => {
+test('after sending, answer plays even if notice sounded before', () => {
   assert.deepEqual(soaram([0, aviso('aprov-1', 'a')], [5000, { tipo: 'enviar', conversa: 'a' }], [9000, resposta('a', 'r:a:1')]), [true, true, true]);
 });
-test('várias de uma vez, um som', () => {
+test('several at once, one sound', () => {
   assert.deepEqual(soaram([0, aviso('aviso-1')], [200, aviso('aprov-2')], [400, resposta('b', 'r:b:1')], [9000, aviso('aviso-3')]), [true, false, false, true]);
 });
-test('a primeira leitura não traz nada novo; a seguinte traz só o que não havia', () => {
+test('first read brings nothing new; next brings only what was not there', () => {
   assert.deepEqual(chegaram(undefined, ['a', 'b']), []);
   assert.deepEqual(chegaram(new Set(['a']), ['a', 'b']), ['b']);
 });

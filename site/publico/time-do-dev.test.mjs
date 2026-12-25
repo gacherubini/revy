@@ -7,7 +7,7 @@ import { COLUNAS_DO_TIME, TIME, classeDoPapel, rostoDoPapel } from "./time-do-de
 
 const css = readFileSync(new URL("./time-do-dev.css", import.meta.url), "utf8");
 
-test("todo papel do servidor tem o mesmo nome, um personagem do projeto e uma cor nos dois temas", () => {
+test("every server role has same name, project character and color in both themes", () => {
   assert.deepEqual(Object.fromEntries(Object.entries(TIME).map(([id, p]) => [id, p.nome])), { ...PAPEIS });
   for (const [id, p] of Object.entries(TIME)) {
     assert.ok(PERSONAGENS.includes(p.personagem), p.personagem);
@@ -18,6 +18,6 @@ test("todo papel do servidor tem o mesmo nome, um personagem do projeto e uma co
   }
 });
 
-test("papel desconhecido não quebra a tela", () => {
+test("unknown role does not break screen", () => {
   for (const id of ["toString", "novo", null, undefined]) assert.equal(classeDoPapel(id) + rostoDoPapel(id), "");
 });

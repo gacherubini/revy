@@ -7,7 +7,7 @@ const agora = Date.UTC(2026, 11, 16, 15);
 const agentes = { revy: { nome: 'Revy', personagem: 'revy' }, desenvolvedor: { nome: 'Desenvolvedor', personagem: 'trabalho' }, prospeccao: { nome: 'Prospecção', personagem: 'prospeccao' } };
 const ctx = { agentes, agora };
 
-test('artigo e preposição no gênero do agente; nome plural ou composto fica sem artigo', () => {
+test('article and preposition in agent gender; plural or compound name has no article', () => {
   assert.equal(sujeito(agenteDe('revy', agentes)), 'A Revy');
   assert.equal(sujeito(agenteDe('desenvolvedor', agentes)), 'O Desenvolvedor');
   assert.equal(com('por', agenteDe('revy', agentes)), 'pela Revy');
@@ -20,7 +20,7 @@ test('artigo e preposição no gênero do agente; nome plural ou composto fica s
   assert.equal(agenteDe('sumido').cor, 'revy');
 });
 
-test('pedido comum: a pergunta vira frase de quem pede; linhas curtas na citação, o e-mail inteiro recolhido; vence acende até 1 h', () => {
+test('common request: question becomes asker sentence; short lines in quote, whole email collapsed; expiry lights within 1 h', () => {
   const a = { id: 'a1', agente: 'revy', caminho: 'telegram', titulo: 'Você quer mandar um e-mail para ana@x.com?', onde: 'Gmail', criado: agora, expira: agora + 21 * 60e3,
     detalhes: [['Conta', 'gustavo@x.dev'], ['Assunto', 'Proposta'], ['Conteúdo', 'Oi Ana, segue a proposta.']] };
   const m = itemDoPedido(a, ctx);
@@ -35,14 +35,14 @@ test('pedido comum: a pergunta vira frase de quem pede; linhas curtas na citaç�
   assert.equal(venceEm(agora + 23 * 3600e3, agora).urgente, false);
 });
 
-test('pedido de colaborador: quem pediu, à Revy (no gênero certo), com o rosto da pessoa', () => {
+test('collaborator request: who asked, Revy (right gender), with person face', () => {
   const m = itemDoPedido({ id: 'a2', agente: 'revy', aprovador: 'gustavo', pessoa: 'vanusa', pessoaNome: 'Vanusa', caminho: 'delegado', titulo: 'Você quer criar o evento "Reunião" na agenda?', criado: agora, expira: agora + 60e3, detalhes: [] }, ctx);
   assert.equal(m.titulo, 'Vanusa pediu à Revy para criar o evento "Reunião" na agenda.');
   assert.equal(m.quem.cor, 'pessoa');
   assert.doesNotMatch(m.titulo, /pelo Revy/);
 });
 
-test('review: frase com a PR, o autor e os pontos; a explicação em português é a citação; a ação é Ver review', () => {
+test('review: sentence with PR, author and points; Portuguese explanation is quote; action is Ver review', () => {
   const m = itemDoPedido({ id: 'r1', tipo: 'review', agente: 'desenvolvedor', caminho: 'rotina', titulo: 'Enviar o review da #540', onde: 'GitHub', criado: agora, expira: agora + 6 * 864e5,
     detalhes: [['PR', '#540 de elio-dev'], ['Comentários', '3']], review: { numero: 540, explicacao: 'Dois pontos antes do merge.', comentarios: [{}, {}, {}] } }, ctx);
   assert.equal(m.titulo, 'O Desenvolvedor revisou a PR #540 de elio-dev e achou 3 pontos.');
@@ -52,7 +52,7 @@ test('review: frase com a PR, o autor e os pontos; a explicação em português 
   assert.equal(m.vence.texto, 'vence em 6 dias');
 });
 
-test('rotina: liberar e atrasados falam da rotina, sem nome de tool nem arquivo', () => {
+test('routine: release and overdue speak of routine, no tool or file name', () => {
   const l = itemDoPedido({ id: 'l1', tipo: 'liberar', agente: 'gustavo', caminho: 'rotina', titulo: 'x', criado: agora, expira: agora + 864e5, detalhes: [['Rotina', 'Resumo das horas'], ['Ação que ficou de fora', 'mandar um e-mail pelo Gmail']] }, ctx);
   assert.equal(l.titulo, 'A rotina Resumo das horas não pôde mandar um e-mail pelo Gmail: falta a sua permissão.');
   assert.deepEqual([l.pri.rotulo, l.sec.rotulo], ['Liberar', 'Agora não']);
@@ -63,7 +63,7 @@ test('rotina: liberar e atrasados falam da rotina, sem nome de tool nem arquivo'
   assert.deepEqual([t.pri.rotulo, t.sec.rotulo], ['Fazer os 12', 'Só os novos']);
 });
 
-test('Prospecção: pix e call têm o próprio título (antes saíam como "mudança de texto"); texto e nicho levam à conversa', () => {
+test('Prospecting: pix and call have own title (before "text change"); text and niche lead to conversation', () => {
   const base = { agente: 'prospeccao', nomeDoAgente: 'Prospecção', criada: new Date(agora).toISOString() };
   const pix = itemDaPendenciaDeProspeccao({ ...base, id: 1, tipo: 'pix' }, ctx), call = itemDaPendenciaDeProspeccao({ ...base, id: 2, tipo: 'call' }, ctx);
   assert.equal(pix.titulo, 'A Prospecção pede seu ok para um pagamento por PIX.');
@@ -84,7 +84,7 @@ test('Prospecção: pix e call têm o próprio título (antes saíam como "mudan
   assert.equal(itemDaPendenciaDeProspeccao({ ...base, id: 6, tipo: 'molde', molde: { nome: 'spa', atualizar: true } }, ctx).titulo, 'A Prospecção propôs uma mudança no molde de prévia: spa.');
 });
 
-test('Prospecção: aviso com o botão concreto e Dispensar; envios viram um item só', () => {
+test('Prospecting: notice with concrete button and Dismiss; sends become one item', () => {
   const a = itemDoAvisoDeProspeccao({ id: 9, agente: 'prospeccao', nomeDoAgente: 'Prospecção', tipo: 'desconectado', texto: 'O WhatsApp da prospecção desconectou.', link: '/prospeccao?agente=prospeccao', criado: new Date(agora - 18 * 60e3).toISOString() }, ctx);
   assert.equal(a.pri.rotulo, 'Conectar de novo'); assert.equal(a.dispensa, true); assert.equal(a.onde, 'há 18 min');
   const envio = (id, tipo, nome) => ({ id, agente: 'prospeccao', nomeDoAgente: 'Prospecção', tipo: 'envio', criada: new Date(agora).toISOString(), envio: { tipo, texto: 'Oi', comImagem: tipo === 'abertura', nomeExibicao: nome } });
@@ -95,7 +95,7 @@ test('Prospecção: aviso com o botão concreto e Dispensar; envios viram um ite
   assert.equal(linkSeguro('//mau.com'), null); assert.equal(linkSeguro('/ok?x=1'), '/ok?x=1');
 });
 
-test('review: o link do GitHub sai só do repositório e do número guardados; nunca da url', () => {
+test('review: GitHub link built only from stored repo and number; never from url', () => {
   const pedido = (review) => itemDoPedido({ id: 'r1', tipo: 'review', agente: 'desenvolvedor', caminho: 'rotina', titulo: 'Enviar o review da #540', onde: 'GitHub', criado: agora, expira: agora + 864e5, detalhes: [], review }, ctx);
   assert.equal(pedido({ slug: 'acme/app', numero: 540 }).github, 'https://github.com/acme/app/pull/540');
   assert.equal(pedido({ numero: 540, url: 'https://github.com/acme/app/pull/540' }).github, null, 'sem slug, sem link (a url não vale)');
@@ -103,7 +103,7 @@ test('review: o link do GitHub sai só do repositório e do número guardados; n
   assert.equal(pedido({ slug: 'acme/app', numero: '540' }).github, null);
 });
 
-test('ordem: o que vence em até 1 h primeiro, o mais perto antes; depois Prospecção, review e rotina', () => {
+test('order: expiring within 1 h first, nearest earlier; then Prospecting, review and routine', () => {
   const p = (id, min, extra = {}) => itemDoPedido({ id, agente: 'revy', titulo: 'Você quer x?', criado: agora, expira: agora + min * 60e3, detalhes: [], ...extra }, ctx);
   const lista = ordenar([
     itemDoPedido({ id: 'rot', tipo: 'liberar', agente: 'g', titulo: 'x', criado: agora, expira: agora + 864e5, detalhes: [] }, ctx),
@@ -114,7 +114,7 @@ test('ordem: o que vence em até 1 h primeiro, o mais perto antes; depois Prospe
   assert.deepEqual(lista.map(m => m.chave), ['aprov-a', 'aprov-b', 'prosp-aviso-1', 'aprov-rev', 'aprov-rot']);
 });
 
-test('Para saber: alerta sem linha de comando nem .env; lembrete curto vira o título', () => {
+test('For your info: alert without command line or .env; short reminder becomes title', () => {
   const al = itemDoAviso({ id: 'f2', tipo: 'alerta', titulo: 'backup noturno falhou: sem espaço no disco', texto: 'Backup noturno falhou: sem espaço no disco.\nA pasta ficou sem a cópia.\nRodar à mão: node --env-file=.env ops/operacao/backup.mjs', quando: agora });
   assert.equal(al.titulo, 'Backup noturno falhou: sem espaço no disco.');
   assert.equal(al.fazer, 'A pasta ficou sem a cópia.');
@@ -124,7 +124,7 @@ test('Para saber: alerta sem linha de comando nem .env; lembrete curto vira o t�
   assert.equal(le.fazer, '');
 });
 
-test('propostas da fila: frase com verbo concreto; rotina sem caminho de arquivo; coleta tem o próprio nome', () => {
+test('queue proposals: concrete verb sentence; routine without file path; collection has own name', () => {
   const memoria = itemDaProposta({ id: 'p1', pessoa: 'revy', criadaEm: new Date(agora - 3 * 3600e3).toISOString() }, { tipo: 'linha', resumo: { titulo: 'Gustavo prefere reuniões de manhã.' }, agentes, agora });
   assert.equal(memoria.titulo, 'A Revy quer guardar isto na memória.');
   assert.equal(memoria.citacao, 'Gustavo prefere reuniões de manhã.');
@@ -139,7 +139,7 @@ test('propostas da fila: frase com verbo concreto; rotina sem caminho de arquivo
   assert.equal(coleta.titulo, 'A coleta achou isto para a memória.');
 });
 
-test('aviso de rotina com a conversa dela: o botão abre a conversa; sem link, nenhum botão', () => {
+test('routine notice with its conversation: button opens it; no link, no button', () => {
   const agora = Date.parse('2026-12-17T12:05:00Z');
   const com = itemDoAviso({ id: 'r1', tipo: 'rotina', titulo: 'Prospecção da manhã', texto: 'Enfileirei 12 aberturas.', quando: agora, link: '/conversa?abrir=abc' });
   assert.deepEqual(com.pri, { rotulo: 'Abrir conversa', acao: 'link', href: '/conversa?abrir=abc' });
@@ -147,7 +147,7 @@ test('aviso de rotina com a conversa dela: o botão abre a conversa; sem link, n
   assert.equal(itemDoAviso({ id: 'r3', tipo: 'rotina', titulo: 'x', texto: 'y', quando: agora }).pri, null);
 });
 
-test('configuração pendente: placar no título, o que falta na linha de baixo e o link para o primeiro passo que falta', () => {
+test('pending setup: scoreboard in title, missing on line below and link to first missing step', () => {
   const m = itemDaConfiguracao({ prontos: 1, total: 4, faltam: ['deepseek', 'composio', 'github'], sessao: 'abc123' });
   assert.equal(m.chave, 'configuracao');
   assert.equal(m.titulo, 'Termine a configuração · 1 de 4 prontos');
@@ -160,7 +160,7 @@ test('configuração pendente: placar no título, o que falta na linha de baixo 
   assert.equal(dispensado(itemDaConfiguracao({ prontos: 1, total: 4, faltam: ['deepseek'], sessao: 'outra' }), new Map([['configuracao', 'abc123']])), false);
 });
 
-test('itemDoAviso de agente: rosto e nome do agente (id inventado), os de antes só com o tipo, link para a conversa ou o Quadro', () => {
+test('itemDoAviso of agent: agent face and name (invented id), older with type only, link to conversation or Board', () => {
   const agentes = { 'zq-inventado-77': { nome: 'Faísca', personagem: 'ideias' } };
   const m = itemDoAviso({ id: 'x', tipo: 'agente', agente: 'zq-inventado-77', titulo: 'Está no ar: Botão', texto: '', quando: Date.parse('2026-12-20T15:04:00Z'), link: '/conversa?abrir=abc', antes: ['Conferir no ar', 'Deploy falhou'] }, { agentes });
   assert.equal(m.titulo, 'Está no ar: Botão.');
@@ -177,7 +177,7 @@ test('itemDoAviso de agente: rosto e nome do agente (id inventado), os de antes 
   assert.equal(itemDoAviso({ id: 'z', tipo: 'agente', titulo: 'x', quando: 0, link: 'https://fora.exemplo/' }).pri, null, 'link de fora não vira botão');
 });
 
-test('itemDoCardEsperando: pergunta, plano, PR pronta e comentário vão ao Precisa de você com o rosto do agente (id inventado)', () => {
+test('itemDoCardEsperando: question, plan, ready PR and comment go to Needs you with agent face (invented id)', () => {
   const agentes = { 'zq-oficina-12': { nome: 'Oficina', personagem: 'trabalho' } };
   const agora = Date.parse('2026-12-20T15:10:00Z'), conversa = '00000000-0000-4000-8000-000000000012';
   const card = (tipo, extra = {}) => itemDoCardEsperando({ numero: 12, titulo: 'Botão de exportar', tipo, conversa, agente: 'zq-oficina-12', atualizado: '2026-12-20T15:05:00Z', ...extra }, { agentes, agora });

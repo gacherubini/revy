@@ -14,7 +14,7 @@ function andamento(t) {
   return etapa;
 }
 
-test('mostra o anel e a primeira etapa na hora, troca pelo texto do servidor e esvazia no fim', async (t) => {
+test('shows ring and first step at once, swaps to server text and empties at end', async (t) => {
   const etapa = andamento(t), r = regiao();
   let soltar, pedido;
   const feito = acaoComEtapas(r, (p) => { pedido = p; return new Promise((ok) => { soltar = ok; }); }, { primeira: 'Guardando o agente…' });
@@ -33,13 +33,13 @@ test('mostra o anel e a primeira etapa na hora, troca pelo texto do servidor e e
   assert.equal(etapa.lidos.length, lidas, 'parou de ler depois do fim');
 });
 
-test('erro do envio: a região esvazia e o erro chega a quem chamou', async (t) => {
+test('send error: region empties, error reaches caller', async (t) => {
   andamento(t); const r = regiao();
   await assert.rejects(acaoComEtapas(r, async () => { throw new Error('O gateway recusou o agente novo; nada foi salvo.'); }, { primeira: 'Guardando o agente…' }), /recusou/);
   assert.equal(r.innerHTML, '');
 });
 
-test('leitura do andamento falhando não para a ação: o último texto fica', async (t) => {
+test('failing progress read does not stop action: last text stays', async (t) => {
   const antes = globalThis.fetch; globalThis.fetch = async () => { throw new Error('rede'); }; t.after(() => { globalThis.fetch = antes; });
   const r = regiao(); let soltar;
   const feito = acaoComEtapas(r, () => new Promise((ok) => { soltar = ok; }), { primeira: 'Apagando o agente…' });
@@ -48,7 +48,7 @@ test('leitura do andamento falhando não para a ação: o último texto fica', a
   soltar('ok'); assert.equal(await feito, 'ok');
 });
 
-test('sem anel: só o texto (o Novo agente põe o anel em volta do retrato)', async (t) => {
+test('no ring: text only (New agent puts ring around portrait)', async (t) => {
   andamento(t); const r = regiao(); let soltar;
   const feito = acaoComEtapas(r, () => new Promise((ok) => { soltar = ok; }), { primeira: 'Guardando o agente…', anel: false });
   assert.doesNotMatch(r.innerHTML, /class="anel"/);
@@ -56,7 +56,7 @@ test('sem anel: só o texto (o Novo agente põe o anel em volta do retrato)', as
   soltar(); await feito;
 });
 
-test('manter: certo, o anel fica até a página trocar; errado, sai como sempre', async (t) => {
+test('keep: right, ring stays until page changes; wrong, leaves as always', async (t) => {
   andamento(t); const r = regiao();
   await acaoComEtapas(r, async () => 'ok', { primeira: 'Apagando o agente…', manter: true });
   assert.match(r.innerHTML, /class="anel"/);
