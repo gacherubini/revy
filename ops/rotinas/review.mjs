@@ -1,7 +1,7 @@
-// A entrega "review" das rotinas por evento (porEntrega.review do executor-claude): uma PR em que pediram review do dono.
-// preparar lê a PR, decide se roda e grava a cabeça como dado em <raiz>/estado/rotinas/<execução>/cabeca; o executor faz o
-// worktree na BASE da PR (nunca na cabeça) e roda o claude com PEDIDO_DO_REVIEW; depois lê o review pendente que ele deixou
-// e avisa o dono pelo Telegram, em texto cru. Título, descrição, diff, arquivos e comentários da PR são texto de terceiro.
+// The "review" delivery of event routines (porEntrega.review of executor-claude): a PR where the owner's review was requested.
+// preparar reads the PR, decides whether it runs and saves the head as data in <root>/estado/rotinas/<execution>/cabeca; the executor makes the
+// worktree at the PR BASE (never at the head) and runs claude with PEDIDO_DO_REVIEW; then reads the pending review it left
+// and notifies the owner over Telegram, in raw text. PR title, description, diff, files and comments are third-party text.
 import { closeSync, constants, lstatSync, mkdirSync, openSync, realpathSync, writeFileSync } from "node:fs";
 import { isAbsolute, join, relative, sep } from "node:path";
 import { dentroDeEstado, gravarAtomico, lerJson } from "../comum/util.mjs";
@@ -17,10 +17,10 @@ export { assinaturaDoPendente, pedidoDeReview };
 export const RODAPE_DO_AVISO = "Responda manda para enviar, aprova para aprovar ou pede mudança para pedir mudanças.";
 const SHA40 = /^[0-9a-f]{40}$/i;
 const MAX_TITULO = 200, MAX_AUTOR = 60, MAX_CAMINHO = 200, MAX_SEM_RASCUNHO = 1500, MAX_EXPLICACAO = 900;
-// Modo 120000 = link simbólico no git, em qualquer linha de modo do cabeçalho do diff (novo, apagado, trocado ou alterado).
+// Mode 120000 = symlink in git, on any mode line of the diff header (new, deleted, swapped or changed).
 const MODO_LINK = /^(?:new file mode|deleted file mode|old mode|new mode) 120000\r?$|^index [0-9a-f]+\.\.[0-9a-f]+ 120000\r?$/m;
 const NOFOLLOW = constants.O_NOFOLLOW ?? 0;
-// Rotinas já avisadas de que PR de outro repositório fica de fora (uma vez por rotina e repo).
+// Routines already told that a PR from another repository is left out (once per routine and repo).
 const avisosDeOutroRepo = (raiz) => join(raiz, "estado", "rotinas-review-avisos.json");
 
 export const PEDIDO_DO_REVIEW = `Task: review the GitHub pull request described in the CONTEXTO block below (fields "repo" and "numero"). Do not change any file.
@@ -46,7 +46,7 @@ EOF
 - Never submit the review, never approve it or ask for changes, never comment outside this pending review, never push, merge, close or edit anything, and never write anywhere else.
 - Final answer, for the owner only (it never goes to GitHub): in Brazilian Portuguese, 2 to 4 short plain sentences, no jargon and no English where a Portuguese word exists. Say what the PR does, what you found that matters (in everyday words, with the concrete case), and your recommendation: "Recomendo aprovar.", "Recomendo pedir mudanças." or "Recomendo só comentar.". Nothing else. The owner reads it next to the review and decides there, so never talk about the mechanics: no pending review, draft, GitHub comments, lines, commands or what you left on GitHub (never "deixei o review pendente", "sem comentários nas linhas" or the like). Only what the PR does, the problems and the recommendation.`;
 
-// O dono lê a resposta final na língua dele; o resto do pedido é o mesmo.
+// The owner reads the final answer in their language; the rest of the request is the same.
 export const pedidoDoReview = (idioma) => (idioma !== "en" ? PEDIDO_DO_REVIEW : PEDIDO_DO_REVIEW
   .replace("in Brazilian Portuguese, 2 to 4 short plain sentences, no jargon and no English where a Portuguese word exists.", "in English, 2 to 4 short plain sentences, no jargon.")
   .replace('"Recomendo aprovar.", "Recomendo pedir mudanças." or "Recomendo só comentar."', '"I recommend approving.", "I recommend asking for changes." or "I recommend only commenting."')
@@ -54,25 +54,25 @@ export const pedidoDoReview = (idioma) => (idioma !== "en" ? PEDIDO_DO_REVIEW : 
 
 export const PEDIDO_MANUAL = `MANUAL MODE: the owner already has a pending review of their own on this PR. Do not create any review and do not run the gh api command above. Put the whole review in your final answer instead, after the Portuguese explanation: the summary, then one line per comment ("path:line comment").`;
 
-// Corta em `max` com "…". O token do gh (só letra, número e _) só é mascarado depois, pelo enviarAoDono do executor, que
-// é quem o conhece: um corte no meio dele deixaria um pedaço que a máscara não reconhece. Por isso a palavra partida
-// pelo corte sai inteira.
+// Cuts at `max` with "…". The gh token (only letters, numbers and _) is only masked later, by the executor's enviarAoDono, which
+// is who knows it: a cut in the middle would leave a piece the mask does not recognize. So the word split
+// by the cut goes out whole.
 const cortar = (s, max) => {
   if (s.length <= max) return s;
   let t = s.slice(0, max - 1);
   if (/\w/.test(s[max - 1])) t = t.replace(/\w+$/, "");
   return `${t}…`;
 };
-// Texto de terceiro numa linha só: sem bidi/invisível (Cf), sem controle nem quebra, cortado.
+// Third-party text on one line: no bidi/invisible (Cf), no control or line break, cut.
 const umaLinha = (s, max) => cortar(String(s ?? "").replace(/[\p{Cf}]/gu, "").replace(/[\p{Cc}\p{Zl}\p{Zp}\s]+/gu, " ").trim(), max);
 
-// O aviso ao dono: cabeçalho, corpo do review numa linha, um comentário por linha (até o teto e até caber numa mensagem),
-// url e rodapé sempre no fim. Os textos vão como o modelo escreveu (em inglês), já mascarados por quem chama.
+// The notice to the owner: header, review body on one line, one comment per line (up to the cap and until it fits one message),
+// url and footer always at the end. The texts go as the model wrote them (in English), already masked by the caller.
 export function avisoDoReview({ numero, autor, url, comentarios = [], corpo = "", explicacao = "", rodape }) {
   const k = comentarios.length;
   const topo = [k === 1 ? tx`PR #${numero} de ${umaLinha(autor, MAX_AUTOR)}: 1 comentário` : tx`PR #${numero} de ${umaLinha(autor, MAX_AUTOR)}: ${k} comentários`];
-  // Com prefixo: o corpo vem do modelo, que leu a PR, e sem rótulo pareceria texto do motor.
-  // A explicação em português (resposta final do modelo) vem antes; sem ela, o corpo em inglês numa linha, como antes.
+  // With a prefix: the body comes from the model, which read the PR, and without a label it would look like engine text.
+  // The explanation in Portuguese (model's final answer) comes first; without it, the English body on one line, as before.
   const explica = cortar(String(explicacao ?? "").replace(/[\p{Cf}]/gu, "").replace(/[^\S\n]+/g, " ").replace(/\n{3,}/g, "\n\n").trim(), MAX_EXPLICACAO);
   const resumo = explica ? "" : umaLinha(corpo, MAX_TEXTO_COMENTARIO);
   if (explica) topo.push(explica);
@@ -94,17 +94,17 @@ const dentro = (pai, filho) => {
   return rel === "" || (rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel));
 };
 
-// Caminho relativo de arquivo da PR que pode virar arquivo no disco: sem absoluto, "..", ".", vazio, "\", controle ou
-// invisível; no Windows também sem ":" (drive ou fluxo alternativo).
+// Relative path of a PR file that may become a file on disk: no absolute, "..", ".", empty, "\", control or
+// invisible; on Windows also no ":" (drive or alternate stream).
 function caminhoAceito(c) {
   if (typeof c !== "string" || !c || c.length > 400 || c.startsWith("/") || c.includes("\\")) return false;
   if (/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(c) || (process.platform === "win32" && c.includes(":"))) return false;
   return !c.split("/").some((p) => p === "" || p === "." || p === "..");
 }
 
-// Grava `conteudo` em <pasta>/<caminho> sem seguir link: cada diretório do meio é conferido com lstat (link ou arquivo
-// recusa) e criado um a um; o pai tem de estar, pelo realpath, dentro da pasta; o arquivo abre exclusivo (O_EXCL), sem
-// seguir link. Devolve false se não gravou.
+// Writes `conteudo` to <folder>/<path> without following links: each middle directory is checked with lstat (link or file
+// refuses) and created one by one; the parent has to be, by realpath, inside the folder; the file opens exclusive (O_EXCL), without
+// following links. Returns false if it did not write.
 function gravarDentro(pasta, caminho, conteudo) {
   try {
     const raizReal = realpathSync(pasta);
@@ -125,8 +125,8 @@ function gravarDentro(pasta, caminho, conteudo) {
   } catch { return false; }
 }
 
-// Diff cortado no teto: só vale o arquivo cujo cabeçalho (até o @@, o ---, o "Binary files" ou o diff seguinte) veio
-// inteiro, porque só esse teve as linhas de modo conferidas. Caminho com espaço/aspas (cabeçalho citado) ou renomeado fica de fora.
+// Diff cut at the cap: only the file whose header (up to @@, ---, "Binary files" or the next diff) came
+// whole counts, because only that one had its mode lines checked. A path with space/quotes (quoted header) or renamed stays out.
 function cabecalhosInteiros(diff) {
   const vistos = new Set();
   let atual = null;
@@ -145,13 +145,13 @@ function cabecalhosInteiros(diff) {
 
 export function entregaReview({ github: githubFixo, registro: registroFixo, enviarAoDono: enviarFixo, raiz: raizFixa, segredos = segredosPadrao, pedidoAberto, agora = Date.now } = {}) {
   const gh = (ctx) => githubFixo ?? ctx.github;
-  // O caso (a) do preparar: pedido de review pendente da mesma PR no registro. Quem chama pode trocar (testes da 3.3).
+  // Case (a) of preparar: pending review request of the same PR in the registry. The caller may swap (tests of 3.3).
   const haPedidoAberto = pedidoAberto ?? (async ({ registro, repo, numero }) => {
     if (!registro?.listar) return false;
     const t = agora();
     return (await registro.listar(0)).find((r) => r.tipo === "review" && r.estado === "pendente" && t < r.expira && r.review?.slug === repo && r.review?.numero === numero) ?? false;
   });
-  // Todo texto ao dono: sem invisível (antes da máscara, para não remontar segredo intercalado), mascarado.
+  // Every text to the owner: without invisibles (before the mask, so as not to reassemble an interleaved secret), masked.
   const limpar = (ctx, s) => mascarar(String(s ?? "").replace(/[\p{Cf}]/gu, ""), [...segredos(), ...(typeof ctx.token === "string" && ctx.token ? [ctx.token] : [])]);
   async function enviar(ctx, texto) {
     const t = limpar(ctx, texto);
@@ -159,14 +159,14 @@ export function entregaReview({ github: githubFixo, registro: registroFixo, envi
     if (ok === false) throw new Error("o aviso ao dono não saiu");
   }
 
-  // A hora em que o aviso saiu fica no pedido: o "sim"/"não" solto só vale para o review logo depois dela
-  // (REVIEW_EM_PAUTA_MS, ops/aprovacao/aprovacao.mjs). Sem a marca, só o "manda" com confirmação o decide: falhar aqui não
-  // falha a entrega, que reenviaria o aviso.
+  // The time the notice went out stays on the request: a loose "sim"/"não" only counts for the review right after it
+  // (REVIEW_EM_PAUTA_MS, ops/aprovacao/aprovacao.mjs). Without the mark, only "send" with confirmation decides it: failing here does not
+  // fail the delivery, which would resend the notice.
   async function marcarAviso(registro, pedido) {
-    try { if (registro?.trocar && pedido?.id) await marcarAvisadoAoDono(registro, pedido, agora()); } catch { /* fica sem a marca */ }
+    try { if (registro?.trocar && pedido?.id) await marcarAvisadoAoDono(registro, pedido, agora()); } catch { /* stays without the mark */ }
   }
 
-  // Lê o pendente que a execução deixou e avisa o dono. Sem pendente: o texto final, cortado.
+  // Reads the pending one the execution left and notifies the owner. Without pending: the final text, cut.
   async function entregar(ctx, estado, resultado) {
     const { repo, numero, autor, url } = estado;
     const texto = String(resultado?.texto ?? "");
@@ -201,7 +201,7 @@ export function entregaReview({ github: githubFixo, registro: registroFixo, envi
     await marcarAviso(registro, pedido);
   }
 
-  // Situação do CI na cabeça da PR, só lendo. O gh falhou ou a leitura não existe: "desconhecido", e o review roda.
+  // CI status at the PR head, read only. gh failed or the reading does not exist: "desconhecido", and the review runs.
   async function situacaoDoCi(ctx, repo, cabeca) {
     if (typeof gh(ctx)?.checksDaCabeca !== "function") return "desconhecido";
     try {
@@ -212,7 +212,7 @@ export function entregaReview({ github: githubFixo, registro: registroFixo, envi
     } catch { return "desconhecido"; }
   }
 
-  // A cabeça como dado: pr.diff e arquivos/<caminho> com o conteúdo na cabeça da PR, dentro dos tetos.
+  // The head as data: pr.diff and arquivos/<path> with the content at the PR head, within the caps.
   async function gravarCabeca(ctx, cabeca, estado, pr, diff) {
     if (!gravarDentro(cabeca, "pr.diff", diff)) throw new Error("não gravei o diff na cabeça");
     const cortado = Buffer.byteLength(diff) > MAX_DIFF_BYTES - 8;
@@ -221,7 +221,7 @@ export function entregaReview({ github: githubFixo, registro: registroFixo, envi
     let total = 0;
     for (const c of caminhos) {
       let conteudo;
-      try { conteudo = await gh(ctx).arquivoNaCabeca(estado.repo, c, estado.cabeca); } catch { continue; } // apagado na PR, ou o gh falhou
+      try { conteudo = await gh(ctx).arquivoNaCabeca(estado.repo, c, estado.cabeca); } catch { continue; } // deleted in the PR, or gh failed
       if (typeof conteudo !== "string") continue;
       const bytes = Buffer.byteLength(conteudo);
       if (total + bytes > MAX_CABECA_BYTES) continue;
@@ -239,8 +239,8 @@ export function entregaReview({ github: githubFixo, registro: registroFixo, envi
       const raiz = raizFixa ?? ctx.raiz;
       const daRotina = String(ctx.execucao?.repo ?? "");
       if (repo.toLowerCase() !== daRotina.toLowerCase()) {
-        // Segunda guarda: a busca já sai com repo:<repo da rotina> (fontes.mjs), mas um repo: da própria consulta soma
-        // outro (o GitHub junta os dois). O worktree seria da base errada: não roda e avisa uma vez por rotina.
+        // Second guard: the search already goes with repo:<routine repo> (fontes.mjs), but a repo: in the query itself adds
+        // another (GitHub joins both). The worktree would be of the wrong base: does not run and warns once per routine.
         const arquivo = avisosDeOutroRepo(raiz);
         const avisados = lerJson(arquivo, {}) ?? {};
         const chave = `${ctx.cron?.id}:${daRotina.toLowerCase()}`;
@@ -248,7 +248,7 @@ export function entregaReview({ github: githubFixo, registro: registroFixo, envi
           try {
             await enviar(ctx, tx`A rotina "${umaLinha(ctx.cron?.nome || ctx.cron?.id, 80)}" só revisa PRs de ${daRotina}: a PR ${repo}#${numero} e as próximas de outros repositórios ficam de fora.`);
             gravarAtomico(arquivo, JSON.stringify({ ...avisados, [chave]: true }));
-          } catch { /* não saiu: a próxima PR de fora tenta de novo */ }
+          } catch { /* did not go out: the next outside PR tries again */ }
         }
         return pular("falhou", "a PR é de outro repositório que o da rotina");
       }
@@ -269,32 +269,32 @@ export function entregaReview({ github: githubFixo, registro: registroFixo, envi
       const pend = await gh(ctx).pendenteDe(repo, numero, eu);
       let anotar;
       if (pend) {
-        // (a) O rascunho anterior espera o "manda" do dono: não faz outro.
+        // (a) The previous draft waits for the owner's "send": do not make another.
         const aberto = await haPedidoAberto({ registro: registroFixo ?? ctx.registro, repo, numero, ctx });
         if (aberto) {
-          // Mesma cabeça e mesmo rascunho: é a reexecução de um aviso que não saiu. Reenvia o aviso gravado, sem outro pedido.
+          // Same head and same draft: it is the rerun of a notice that did not go out. Resends the stored notice, without another request.
           const mesmo = aberto !== true && aberto.review?.cabeca === pr.cabeca && aberto.review?.reviewId === pend.id && typeof aberto.texto === "string" && aberto.texto;
           await enviar(ctx, mesmo || tx`A PR #${numero} mudou depois do rascunho; o rascunho anterior ainda não foi enviado.`);
           if (mesmo) await marcarAviso(registroFixo ?? ctx.registro, aberto);
           return { pular: { estado: "feito", motivo: "rascunho anterior ainda não enviado", entregue: true } };
         }
-        // A5: reexecução (o painel caiu depois de o claude criar o pendente): o pendente é nosso, o modelo não roda de
-        // novo. Só se a execução anterior não estava em modo manual (gravado no item) e o pendente é da cabeça que esta
-        // execução viu; senão é do dono e vale o manual.
+        // A5: rerun (the dashboard fell after claude created the pending one): the pending one is ours, the model does not run
+        // again. Only if the previous execution was not in manual mode (stored on the item) and the pending one is of the head this
+        // execution saw; otherwise it is the owner's and manual applies.
         const manualAntes = ctx.dados?.entrega?.manual === true;
         if ((ctx.execucao?.tentativas ?? 1) > 1 && !manualAntes && typeof pend.commit === "string" && pend.commit.toLowerCase() === pr.cabeca.toLowerCase()) {
-          // O aviso leva o que o modelo escreveu com o token no ambiente: sem o token para mascarar, não avisa e falha.
+          // The notice carries what the model wrote with the token in the environment: without the token to mask, do not notify and fail.
           ctx.exigirToken?.();
           await entregar(ctx, estado, null);
           return { pular: { estado: "feito", motivo: "rascunho da execução anterior", entregue: true } };
         }
-        // (b) O pendente é do dono, feito à mão. Roda, mas o review vem só pelo Telegram; o item lembra disso.
+        // (b) The pending one is the owner's, made by hand. Runs, but the review comes only over Telegram; the item remembers that.
         estado.manual = true;
         anotar = { manual: true };
       }
 
-      // Espera o CI da cabeça: check ainda rodando adia o item (sem gastar tentativa), até ESPERA_CI_MAX_MS desde que ele
-      // chegou à fila; daí revisa assim mesmo e o pedido diz que o CI não tinha terminado. Falha no CI não segura.
+      // Waits for the head CI: a check still running postpones the item (without spending an attempt), up to ESPERA_CI_MAX_MS since it
+      // arrived in the queue; then reviews anyway and the request says CI had not finished. A CI failure does not hold.
       estado.ci = await situacaoDoCi(ctx, repo, pr.cabeca);
       if (estado.ci === "rodando") {
         const chegou = Number(ctx.execucao?.chegou);
@@ -321,29 +321,29 @@ export function entregaReview({ github: githubFixo, registro: registroFixo, envi
   };
 }
 
-// O rascunho é o anunciado? Pedido gravado antes de a leitura achar a linha no diff_hunk (16 dez) foi assinado com toda
-// linha null: vale também a assinatura com as linhas apagadas. Corpo, arquivo e texto de cada comentário seguem iguais.
-// Pode sair quando esses pedidos vencerem (7 dias).
+// Is the draft the announced one? A request stored before the reading found the line in diff_hunk (16 Dec) was signed with every
+// line null: the signature with lines erased also counts. Body, file and text of each comment stay equal.
+// May be removed when those requests expire (7 days).
 const mesmaAssinatura = (pendente, assinatura) => {
   if (assinaturaDoPendente(pendente) === assinatura) return true;
   const lista = Array.isArray(pendente?.comentarios) ? pendente.comentarios : [];
   return assinaturaDoPendente({ ...pendente, comentarios: lista.map((c) => ({ ...c, linha: null })) }) === assinatura;
 };
 
-const ENVIANDO_PRESO_MS = 5 * 60_000; // A24: enviando parado há mais que isso é de processo morto
+const ENVIANDO_PRESO_MS = 5 * 60_000; // A24: sending stopped longer than this belongs to a dead process
 const momento = (agora) => (typeof agora === "function" ? agora() : Number.isFinite(agora) ? agora : Date.now());
-// I1: o dono aprova o texto mascarado; o "manda" publica o cru. Antes de enviar, o corpo e cada comentário passam pela mesma
-// limpeza do aviso (sem invisível, depois a máscara com os segredos padrão e o token do servidor). Mudou algo: tem segredo.
+// I1: the owner approves the masked text; "send" publishes the raw one. Before sending, the body and each comment go through the same
+// cleanup as the notice (no invisibles, then the mask with default secrets and the server token). Something changed: there is a secret.
 const temSegredo = (pendente, segredos) => {
   const lista = Array.isArray(pendente?.comentarios) ? pendente.comentarios : [];
   const textos = [pendente?.corpo, ...lista.flatMap((c) => [c?.caminho, c?.texto])];
-  // Sem invisível (Default_Ignorable cobre FE0F, 034F, 3164, 200D...) e sem <!-- comentário -->, que o GitHub não mostra.
+  // Without invisibles (Default_Ignorable covers FE0F, 034F, 3164, 200D...) and without <!-- comment -->, which GitHub does not show.
   const limpo = textos.map((t) => String(t ?? "").replace(/<!--[\s\S]*?-->/g, "").replace(/\p{Default_Ignorable_Code_Point}/gu, ""));
-  // Também o texto todo emendado (corpo e comentários), só contra os segredos literais (.env, ambiente e token do servidor):
-  // pega o segredo partido entre campos ou por marca que o GitHub mostra emendada. Sem o `mascarar` e sem formas de token, que
-  // no texto sem espaço barram review comum ("Token: this...", "task-based...", "weighs_total..."). Dos dois lados saem
-  // espaço, quebra, \ e as marcas * ~ ` _. Do texto sai também a tag HTML, numa segunda versão: a primeira a mantém, para
-  // uma tag aberta num campo e fechada no outro não engolir o segredo.
+  // Also the whole text joined (body and comments), only against literal secrets (.env, environment and server token):
+  // catches a secret split between fields or by a mark GitHub shows joined. Without `mascarar` and without token shapes, which
+  // in text without spaces bar an ordinary review ("Token: this...", "task-based...", "weighs_total..."). From both sides go
+  // space, break, \ and the marks * ~ ` _. From the text the HTML tag also goes, in a second version: the first keeps it, so
+  // a tag opened in one field and closed in another does not swallow the secret.
   const solto = (t) => String(t ?? "").replace(/[\s*~`\\_]+/g, "");
   const juntos = [pendente?.corpo, ...lista.map((c) => c?.texto)].map((t) => String(t ?? "").replace(/<!--[\s\S]*?-->/g, "").replace(/\p{Default_Ignorable_Code_Point}/gu, "")).join("");
   const emendados = [juntos, juntos.replace(/<[^<>]*>/g, "")].map(solto);
@@ -358,15 +358,15 @@ async function avisarDono(enviar, texto) {
 
 const AVISO_DO_ENVIO = { COMMENT: (n) => tx`Enviei o review da #${n}.`, APPROVE: (n) => tx`Aprovei a PR #${n}.`, REQUEST_CHANGES: (n) => tx`Pedi mudanças na PR #${n}.` };
 
-// Envia ao GitHub o review que o dono aceitou ("manda"): cada pedido tipo:"review" em aceito vai a enviando (só um processo
-// segue), confere se a PR ainda está aberta e se o rascunho é o mesmo anunciado, e só então chama enviarPendente (COMMENT).
-// Divergência encerra como usado com o motivo e avisa o dono; falha do gh devolve a aceito até a terceira falha seguida.
+// Sends to GitHub the review the owner accepted ("send"): each tipo:"review" request in aceito goes to enviando (only one process
+// goes on), checks whether the PR is still open and whether the draft is the same announced, and only then calls enviarPendente (COMMENT).
+// A mismatch ends as used with the reason and tells the owner; a gh failure returns to aceito up to the third failure in a row.
 export async function enviarAceitos({ registro, github, enviar, agora = Date.now(), segredos = segredosPadrao, token = tokenDoServidor } = {}) {
   const t = momento(agora);
   let segredosDaRodada = null;
   const segredosAgora = async () => {
     if (segredosDaRodada) return segredosDaRodada;
-    const tk = await token(); // sem o token do servidor não dá para conferir: o erro vai ao `falhar`, como no I2
+    const tk = await token(); // without the server token it cannot be checked: the error goes to `falhar`, as in I2
     return (segredosDaRodada = [...segredos(), ...(typeof tk === "string" && tk ? [tk] : [])]);
   };
   const resultados = [];
@@ -396,13 +396,13 @@ export async function enviarAceitos({ registro, github, enviar, agora = Date.now
     return { id: r.id, enviado: false, motivo: erro };
   };
 
-  // A24: processo morto no meio do envio deixa o pedido em `enviando`. Passados 5 min, pendente igual volta a aceito;
-  // pendente que sumiu vira usado ("enviado ou apagado") sem reenviar (evita o envio duplo).
+  // A24: a process dead midway through sending leaves the request in `enviando`. After 5 min, a pending one that is the same goes back to aceito;
+  // a vanished pending one becomes used ("sent or deleted") without resending (avoids double sending).
   for (const r of await registro.listar(0)) {
     if (r.tipo !== "review" || r.estado !== "enviando" || r.aprovador) continue;
     const desde = Number.isFinite(r.enviandoDesde) ? r.enviandoDesde : Number.isFinite(r.decidido) ? r.decidido : 0;
     if (t - desde <= ENVIANDO_PRESO_MS) continue;
-    // I2: vencido não tenta de novo; vira expirado e o dono sabe que não saiu.
+    // I2: an expired one does not retry; it becomes expirado and the owner knows it did not go out.
     if (!Number.isFinite(r.expira) || t >= r.expira) {
       if (await registro.trocar({ ...r, estado: "expirado", decidido: r.decidido ?? t, enviandoDesde: null }, "enviando")) {
         await avisar(tx`O pedido do review da #${r.review.numero} venceu e pode não ter saído; confira na PR.`);
@@ -440,14 +440,14 @@ export async function enviarAceitos({ registro, github, enviar, agora = Date.now
     }
     if (!(await registro.trocar({ ...r, estado: "enviando", enviandoDesde: t }, "aceito"))) continue;
     const n = r.review.numero;
-    const evento = eventoDoReview(r.review.evento); // o que o dono escolheu; fora da lista (ou ausente) é COMMENT
+    const evento = eventoDoReview(r.review.evento); // what the owner chose; outside the list (or absent) is COMMENT
     let situacao;
     try {
       const eu = await github.eu();
       if (!eu) throw new Error("não sei o login do gh do servidor");
       const pr = await github.lerPR(r.review.slug, n);
       if (pr.estado !== "OPEN") situacao = "fechada";
-      // Aprovar e pedir mudanças valem para o código que o dono viu: commits novos depois do review (TOCTOU) não saem.
+      // Approve and request changes apply to the code the owner saw: new commits after the review (TOCTOU) do not go out.
       else if (evento !== "COMMENT" && pr.cabeca !== r.review.cabeca) situacao = "cabeca";
       else {
         const pend = await github.pendenteDe(r.review.slug, n, eu);
@@ -480,8 +480,8 @@ export async function enviarAceitos({ registro, github, enviar, agora = Date.now
   return resultados;
 }
 
-// Vigia (lenta) os pedidos de review ainda pendentes: PR fechada ou rascunho sumido vence o pedido calado (sem mensagem,
-// o rascunho perdeu o efeito e não pode gerar envio duplo); cabeça nova avisa o dono uma vez e marca avisouMudanca.
+// Watches (slow) the still pending review requests: a closed PR or vanished draft expires the request silently (no message,
+// the draft lost effect and cannot generate a double send); a new head tells the owner once and marks avisouMudanca.
 export async function vigiarAbertos({ registro, github, enviar, agora = Date.now() } = {}) {
   const t = momento(agora);
   for (const r of await registro.listar(0)) {
@@ -509,6 +509,6 @@ export async function vigiarAbertos({ registro, github, enviar, agora = Date.now
           await avisarDono(enviar, tx`A PR #${n} mudou depois do rascunho.`);
         }
       }
-    } catch { /* gh fora ou falhou nesta rodada: tenta na próxima lenta */ }
+    } catch { /* gh down or failed this run: try on the next slow one */ }
   }
 }

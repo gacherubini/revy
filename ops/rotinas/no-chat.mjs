@@ -1,15 +1,15 @@
-// Rotina de horário vira conversa nova no histórico do agente dela no painel (a da Revy, sem agente, no da Revy): o pedido da rotina como primeira
-// mensagem (marcada `rotina`, nunca como se o dono tivesse escrito) e a resposta inteira do agente. O dono abre e continua.
+// A scheduled routine becomes a new conversation in its agent's history on the dashboard (Revy's, without agent, in Revy's): the routine request as the first
+// message (marked `rotina`, never as if the owner had written it) and the agent's whole reply. The owner opens and continues.
 //
-// A rotina roda no mesmo motor do chat do agente (decisão do dono de 19 dez 2026), para a conversa continuar com o histórico:
-// - Agente do gateway (comum): o timer roda como sempre, com a sessão = id da conversa (a mesma regra do chat do painel,
-//   --session-id = conversa), e grava a conversa com a troca no fim. Continuar no painel retoma a mesma sessão.
-// - Agente cujo chat só roda no Claude Code (o de esteira e o de Prospecção com o módulo ligado, a mesma regra do
-//   motorDoAgente do painel): o timer não chama o gateway. Abre a conversa com o pedido e põe um item na fila das rotinas
-//   (rotina_itens, item `horario@<ms>`); o painel, que tem o Claude Code, roda o pedido nessa conversa (claudeCode.enviar,
-//   como uma mensagem do chat) e grava a resposta. A sessão do Claude Code é a da conversa, então ela continua de onde a
-//   rotina parou. Antes, a do agente de esteira rodava no gateway e a continuação abria outra sessão, sem o histórico.
-// A Revy segue o caminho do gateway: sem `agente` na rotina, a conversa grava sem agente e abre na Revy.
+// The routine runs on the same engine as the agent chat (owner's decision of 19 Dec 2026), so the conversation continues with its history:
+// - Gateway agent (common): the timer runs as usual, with session = conversation id (the same rule as the dashboard chat,
+//   --session-id = conversation), and saves the conversation with the exchange at the end. Continuing on the dashboard resumes the same session.
+// - Agent whose chat only runs in Claude Code (the pipeline one and the Prospecting one with the module on, the same rule as the
+//   dashboard's motorDoAgente): the timer does not call the gateway. It opens the conversation with the request and puts an item in the routine queue
+//   (rotina_itens, item `horario@<ms>`); the dashboard, which has Claude Code, runs the request in that conversation (claudeCode.enviar,
+//   like a chat message) and saves the reply. The Claude Code session is the conversation's, so it continues from where the
+//   routine stopped. Before, the pipeline agent's ran on the gateway and the continuation opened another session, without history.
+// Revy follows the gateway path: without `agente` on the routine, the conversation saves without agent and opens in Revy.
 import { randomUUID } from "node:crypto";
 import { appendFileSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
@@ -27,8 +27,8 @@ import { fuso } from "../comum/fuso.mjs";
 import { locale, noIdiomaDe, tx, txFrase } from "../comum/texto.mjs";
 
 const MAX_NOME = 50;
-// Agente ocupado (o dono conversando com ele, outra execução da Prospecção, sem vaga de processo): tenta de novo em 2 min,
-// por até 1 h; depois disso a rotina falha e o dono fica sabendo. Painel reiniciado no meio: roda de novo, no máximo 2 vezes.
+// Busy agent (the owner talking to it, another Prospecting run, no process slot): retries in 2 min,
+// for up to 1 h; after that the routine fails and the owner finds out. Dashboard restarted midway: runs again, at most 2 times.
 const ESPERA_OCUPADO_MS = 2 * 60_000;
 const DESISTE_DEPOIS_MS = 60 * 60_000;
 const MAX_TENTATIVAS = 2;
@@ -40,19 +40,19 @@ const nomeDe = (c) => {
 };
 const diaDe = (agora) => new Date(agora).toLocaleDateString(locale(), { timeZone: fuso(), day: "2-digit", month: "2-digit" });
 
-/** "Rotina: Prospecção da manhã — 17/12" (dia em São Paulo), no idioma de quem é a rotina: é o nome da conversa dela na lista. */
+/** "Rotina: Prospecção da manhã — 17/12" (São Paulo day), in the language of the routine's owner: it is its conversation name in the list. */
 export const tituloDaRotina = (c, agora) => noIdiomaDe(c.pessoa, () => tx`Rotina: ${nomeDe(c)} — ${diaDe(agora)}`);
 
-/** A primeira mensagem da conversa: o pedido da rotina, marcado como dela (o painel a desenha como "Rotina", não como do dono). */
+/** The conversation's first message: the routine request, marked as its own (the dashboard draws it as "Routine", not as the owner's). */
 export const falaDaRotina = (c, agora) => ({ role: "user", texto: String(c.pedido ?? ""), rotina: { id: String(c.id), nome: nomeDe(c), titulo: tituloDaRotina(c, agora) }, quando: agora });
 
-// O tipo que decide o motor do chat, como o motorDoAgente do painel: a Prospecção com o módulo desligado é comum.
+// The type that decides the chat engine, like the dashboard's motorDoAgente: Prospecting with the module off is common.
 function tipoNoChat(raiz, agente) {
   const tipo = tipoDoAgente(agente);
   return tipo === "prospeccao" && !moduloLigado("prospeccao", raiz) ? "comum" : tipo;
 }
 
-/** O chat do agente da rotina roda no Claude Code do painel (agente de esteira, ou de Prospecção com o módulo ligado)? */
+/** Does the routine agent's chat run in the dashboard's Claude Code (pipeline agent, or Prospecting one with the module on)? */
 export function rodaNoPainel(raiz, c) {
   if (!c?.agente || c.agente === REVY) return false;
   let agentes;
@@ -60,9 +60,9 @@ export function rodaNoPainel(raiz, c) {
   return Object.hasOwn(agentes, c.agente) && tipoNoChat(raiz, agentes[c.agente]) !== "comum";
 }
 
-// O modelo, o esforço e a conta com que o chat do agente roda, para a rotina rodar igual:
-// - Prospecção: os do bloco dela (o mesmo das rodadas); Claude (assinatura) usa a conta do bloco ou a padrão dela.
-// - Esteira: a conversa fora de card do chat (conversa.js, escolherNaEsteira) é o Claude Code no esforço alto, na conta padrão.
+// The model, effort and account the agent chat runs with, so the routine runs the same:
+// - Prospecting: those of its block (same as the runs); Claude (subscription) uses the block account or its default.
+// - Pipeline: the chat's off-card conversation (conversa.js, escolherNaEsteira) is Claude Code at high effort, on the default account.
 export function escolhaDoChat(raiz, agente) {
   const a = lerAgentes(raiz)[agente];
   if (tipoNoChat(raiz, a) === "prospeccao") {
@@ -71,35 +71,35 @@ export function escolhaDoChat(raiz, agente) {
     return { modelo, esforco: b.esforco ?? null, conta: modelo === CLAUDE_CODE.ref ? (b.conta ?? CONTA_DA_PROSPECCAO) : null };
   }
   let conta = "pessoal";
-  try { conta = contaEfetiva({ registro: lerContas(raiz) }).conta; } catch { /* registro de contas ilegível: a pessoal, como o chat */ }
+  try { conta = contaEfetiva({ registro: lerContas(raiz) }).conta; } catch { /* unreadable account registry: the personal one, like the chat */ }
   return { modelo: CLAUDE_CODE.ref, esforco: "high", conta };
 }
 
-// Sem o Claude à mão (não instalado, sem login) e com a chave do OpenCode, a rotina roda no DeepSeek, como o chat do agente.
-// Só quando ninguém escolheu o Claude na ficha dele: a escolha da pessoa não muda sozinha.
+// Without Claude at hand (not installed, no login) and with the OpenCode key, the routine runs on DeepSeek, like the agent chat.
+// Only when nobody chose Claude on its sheet: the person's choice does not change on its own.
 async function escolhaQueRoda(raiz, agente, { claudeCode, env }) {
   const escolha = escolhaDoChat(raiz, agente);
   if (escolha.modelo !== CLAUDE_CODE.ref || lerAgentes(raiz)[agente]?.prospeccao?.modelo || !temClaudeCodeDeepseek(env) || typeof claudeCode.estado !== "function") return escolha;
   let login = null;
-  try { login = await claudeCode.estado({ forcar: true, conta: escolha.conta ?? "pessoal" }); } catch { /* sem saber do login: segue a escolha, e o envio diz o que falta */ }
+  try { login = await claudeCode.estado({ forcar: true, conta: escolha.conta ?? "pessoal" }); } catch { /* without knowing about the login: follow the choice, and sending says what is missing */ }
   if (!login || login.estado === "logado") return escolha;
   return { modelo: CLAUDE_CODE_DEEPSEEK.ref, esforco: CLAUDE_CODE_DEEPSEEK.padrao, conta: null };
 }
 
-// Rotina de projeto: a mesma nota que o timer põe no pedido do gateway (rodarDevidos). Projeto que sumiu, ou que o agente não vê: sem nota.
+// Project routine: the same note the timer puts in the gateway request (rodarDevidos). A vanished project, or one the agent does not see: no note.
 function notaDaRotina(raiz, c) {
   const p = projetoDaRotina(raiz, c);
   return p ? `${notaDoProjeto(p)}\n` : "";
 }
 
 /**
- * O lado do timer, que `rodarDevidos` recebe como `chat`. `conversas` é criarConversas (ops/empresa/conversas.mjs) e
+ * The timer side, which `rodarDevidos` receives as `chat`. `conversas` is criarConversas (ops/empresa/conversas.mjs) and
  * `fila`, filaNoBanco (ops/rotinas/fila.mjs).
  */
 export function chatDasRotinas({ raiz, conversas, fila, novoId = randomUUID }) {
   return {
     rodaNoPainel: (c) => rodaNoPainel(raiz, c),
-    /** Agente que conversa no Claude Code: abre a conversa com o pedido e põe o item na fila do painel. Devolve o id da conversa. */
+    /** Agent that talks in Claude Code: opens the conversation with the request and puts the item in the dashboard queue. Returns the conversation id. */
     async enfileirar(c, { agora }) {
       const conversa = novoId();
       const { modelo, esforco, conta } = escolhaDoChat(raiz, c.agente);
@@ -108,7 +108,7 @@ export function chatDasRotinas({ raiz, conversas, fila, novoId = randomUUID }) {
       await fila.registrar(c.id, [{ id: `horario@${agora}`, conversa, agendada: agora }], { estado: "fila", agora });
       return conversa;
     },
-    /** Agente do gateway (ou a Revy, sem agente): grava a conversa (id = sessão da execução) com o pedido e a resposta. Devolve o id, ou null. */
+    /** Gateway agent (or Revy, without agent): saves the conversation (id = execution session) with the request and the reply. Returns the id, or null. */
     async registrar(c, { conversa, texto, agora }) {
       const r = await conversas.registrar(c.pessoa, { id: conversa, agente: c.agente, mensagens: [falaDaRotina(c, agora), { role: "assistant", texto: String(texto ?? ""), quando: agora }] }, { titulo: tituloDaRotina(c, agora) });
       return r?.id ?? null;
@@ -116,19 +116,19 @@ export function chatDasRotinas({ raiz, conversas, fila, novoId = randomUUID }) {
   };
 }
 
-// As rotinas de horário que o painel roda: ligadas, sem gatilho, de agente que conversa no Claude Code.
+// The scheduled routines the dashboard runs: enabled, without trigger, of an agent that talks in Claude Code.
 const doPainel = (raiz) => lerCrons(raiz).filter((c) => rotinaLigada(c) && !c.gatilho && rodaNoPainel(raiz, c));
 
 /**
- * O lado do painel: a cada tique pega um item da fila e roda o pedido no Claude Code, na conversa que o timer abriu.
- * `claudeCode.enviar` é o mesmo do chat; `enviar(destino, texto)` entrega como a rotina de sempre (entregaDoAmbiente).
- * `durante(fn)` segura o deploy enquanto roda.
+ * The dashboard side: on each tick takes a queue item and runs the request in Claude Code, in the conversation the timer opened.
+ * `claudeCode.enviar` is the chat's; `enviar(destination, text)` delivers like the usual routine (entregaDoAmbiente).
+ * `durante(fn)` holds the deploy while it runs.
  */
-// `tarefas({ pessoa, agente, conversa, rotina, nomeDaRotina, pedido, escolha })`: as ferramentas de tarefa que a rotina de um chat das tarefas tem (consultar e criar), ou {}.
+// `tarefas({ pessoa, agente, conversa, rotina, nomeDaRotina, pedido, escolha })`: the task tools a tasks chat routine has (query and create), or {}.
 export function criarRotinasNoChat({ raiz, fila, conversas, claudeCode, enviar, agora = Date.now, durante = (fn) => fn(), env = process.env, avisar = avisoDoAmbiente(raiz, { env }), tarefas = () => ({}) }) {
   let ocupado = false;
   const log = (linha) => {
-    try { mkdirSync(dirname(arquivoCronsLog(raiz)), { recursive: true }); appendFileSync(arquivoCronsLog(raiz), JSON.stringify({ quando: new Date(agora()).toISOString(), ...linha }) + "\n"); } catch { /* sem log, segue */ }
+    try { mkdirSync(dirname(arquivoCronsLog(raiz)), { recursive: true }); appendFileSync(arquivoCronsLog(raiz), JSON.stringify({ quando: new Date(agora()).toISOString(), ...linha }) + "\n"); } catch { /* without a log, go on */ }
   };
   const anotar = (c, frase) => { try { registrarErro(raiz, { pessoa: /^[a-z][a-z0-9-]*$/.test(c.pessoa) ? c.pessoa : null, origem: "cron", tipo: "cron", frase, agora: agora() }); } catch { /* idem */ } };
   const naConversa = (c, conversa, texto, escolha = {}) => conversas.registrar(c.pessoa, { id: conversa, agente: c.agente, ...escolha, mensagens: [{ role: "assistant", texto, quando: agora() }] }).catch(() => null);
@@ -139,8 +139,8 @@ export function criarRotinasNoChat({ raiz, fila, conversas, claudeCode, enviar, 
     anotar(c, motivo);
     if (conversa) await naConversa(c, conversa, noIdiomaDe(c.pessoa, () => tx`_A rotina não terminou: ${txFrase(motivo)}. Escreva aqui para pedir de novo._`));
     registrarAviso(raiz, { tipo: "alerta", titulo: nomeDe(c), texto: tx`A rotina "${nomeDe(c)}" não terminou: ${txFrase(motivo)}.`, agora: agora(), ...(conversa && { link: `/conversa?abrir=${conversa}` }) });
-    // O push, como o de qualquer agente (aviso-de-agente.mjs): a rotina que falhou pede o dono.
-    if (avisar) { try { await avisar({ pessoa: c.pessoa, agente: c.agente ?? null, evento: "rotina-falhou", titulo: noIdiomaDe(c.pessoa, () => (String(c.nome ?? "").trim() ? tx`A rotina não terminou: ${nomeDe(c)}` : tx("Rotina não terminou"))), conversa }); } catch { /* cortesia */ } }
+    // The push, like any agent's (aviso-de-agente.mjs): a failed routine asks the owner.
+    if (avisar) { try { await avisar({ pessoa: c.pessoa, agente: c.agente ?? null, evento: "rotina-falhou", titulo: noIdiomaDe(c.pessoa, () => (String(c.nome ?? "").trim() ? tx`A rotina não terminou: ${nomeDe(c)}` : tx("Rotina não terminou"))), conversa }); } catch { /* courtesy */ } }
     return "falhou";
   }
 
@@ -154,8 +154,8 @@ export function criarRotinasNoChat({ raiz, fila, conversas, claudeCode, enviar, 
       r = await durante(() => claudeCode.enviar({ texto: PREAMBULO + notaDaRotina(raiz, c) + c.pedido, conversa, esforco, pessoa: c.pessoa, conta: conta ?? undefined, modelo, agente: c.agente, rotina: { id: c.id, versao: c.versao, ...(c.soLe === true && { soLe: true }) },
         ...tarefas({ pessoa: c.pessoa, agente: c.agente, conversa, rotina: c.id, nomeDaRotina: c.nome ?? null, pedido: c.pedido, escolha: { modelo, conta: conta ?? null, esforco: esforco ?? null } }) }));
     } catch (e) {
-      // Agente ocupado agora: tenta de novo daqui a pouco, sem gastar tentativa. O 503 `fixo` (sem Claude, sem login, sem
-      // chave: doProduto, site/servidor/claude-code.mjs) não passa sozinho e falha já.
+      // Agent busy now: retry shortly, without spending an attempt. The `fixo` 503 (no Claude, no login, no
+      // key: doProduto, site/servidor/claude-code.mjs) does not pass on its own and fails at once.
       const ocupadoAgora = e?.status === 409 || (e?.status === 503 && e.fixo !== true);
       if (ocupadoAgora && agora() - (prox.chegou ?? agora()) < DESISTE_DEPOIS_MS) {
         await fila.adiar(c.id, prox.item, { retomarEm: agora() + ESPERA_OCUPADO_MS, motivo: "agente ocupado", devolverTentativa: true });
@@ -168,12 +168,12 @@ export function criarRotinasNoChat({ raiz, fila, conversas, claudeCode, enviar, 
     await fila.concluir(c.id, prox.item, { estado: "feito", agora: agora() });
     const falhas = [];
     const { entregas } = await entregarResposta({ raiz, c, texto, enviar, registrar: (linha) => log({ ...linha, conversa }), falhas, anotar, agora: agora(), conversa, env, avisar });
-    if (entregas.length && eDeUmaVez(c)) { try { removerCron(raiz, c.id); } catch { /* o lembrete fica na lista; o dono apaga */ } }
+    if (entregas.length && eDeUmaVez(c)) { try { removerCron(raiz, c.id); } catch { /* the reminder stays on the list; the owner deletes it */ } }
     return "feito";
   }
 
-  // Item que ficou na fila de uma rotina que saiu do painel (o agente foi apagado e ela passou à Revy, desligada): ninguém mais o
-  // roda, e a conversa ficaria só com o pedido. Fecha com o motivo; religada, a rotina roda no gateway.
+  // Item left in the queue of a routine that left the dashboard (the agent was deleted and it moved to Revy, disabled): nobody else
+  // runs it, and the conversation would be left with only the request. Closes with the reason; re-enabled, the routine runs on the gateway.
   async function soltarSemAgente() {
     const fora = new Map(lerCrons(raiz).filter((c) => !c.gatilho && !rodaNoPainel(raiz, c)).map((c) => [c.id, c]));
     const prox = await fila.proximo([...fora.keys()], agora());
@@ -181,7 +181,7 @@ export function criarRotinasNoChat({ raiz, fila, conversas, claudeCode, enviar, 
     return falhar(fora.get(prox.rotina), prox, prox.dados?.conversa, "o agente dela mudou antes de ela rodar");
   }
 
-  /** Um item por vez. Devolve o que fez: "vazio", "ocupado", "feito", "adiada" ou "falhou". */
+  /** One item at a time. Returns what it did: "vazio", "ocupado", "feito", "adiada" or "falhou". */
   async function tique() {
     if (ocupado) return "ocupado";
     ocupado = true;
@@ -194,7 +194,7 @@ export function criarRotinasNoChat({ raiz, fila, conversas, claudeCode, enviar, 
     } finally { ocupado = false; }
   }
 
-  /** Subida do painel: o que estava rodando morreu com o processo anterior e volta à fila (conta como tentativa). */
+  /** Dashboard start: what was running died with the previous process and goes back to the queue (counts as an attempt). */
   const recuperar = () => fila.devolverRodando({ rotinas: doPainel(raiz).map((c) => c.id) });
 
   return { tique, recuperar };

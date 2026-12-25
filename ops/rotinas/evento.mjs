@@ -1,5 +1,5 @@
-// Rotina de evento: o gatilho no lugar do horário. Aqui só a forma do gatilho e do executor; quem consulta
-// a fonte e roda os itens são os outros arquivos desta pasta.
+// Event routine: the trigger instead of the time. Here only the shape of trigger and executor; who queries
+// the source and runs the items are the other files in this folder.
 import { ehLeituraComposio } from "../aprovacao/aprovacao.mjs";
 import { ID_CONTA, ehObjeto as objeto } from "../comum/util.mjs";
 import { lerContas, NOME as NOME_CONTA } from "../claude-code/contas.mjs";
@@ -20,11 +20,11 @@ const CAMPOS = {
 export const ehDeEvento = (cron) => objeto(cron?.gatilho);
 
 function soCampos(obj, permitidos, nome) {
-  // O nome do campo vem do modelo: pode ser um segredo colado como chave. Não volta inteiro no erro.
+  // The field name comes from the model: it may be a secret pasted as a key. It does not come back whole in the error.
   for (const k of Object.keys(obj)) if (!permitidos.includes(k)) throw new Error(`${nome}: campo "${acharSegredos(k).length ? "(campo com segredo)" : k.slice(0, 40)}" não existe`);
 }
 
-// Devolve o gatilho normalizado ou lança Error com a causa em português.
+// Returns the normalized trigger or throws Error with the cause in Portuguese.
 export function validarGatilho(gatilho) {
   if (!objeto(gatilho)) throw new Error("o gatilho precisa ser um objeto");
   const campos = CAMPOS[gatilho.tipo];
@@ -59,7 +59,7 @@ export function validarGatilho(gatilho) {
   return { tipo: "composio", toolkit, tool, args, lista, campoId, resumo, conta };
 }
 
-// O executor da rotina: o agente (padrão) ou o Claude Code numa conta e num repo, só para o dono.
+// The routine executor: the agent (default) or Claude Code on an account and repo, owner only.
 export function validarExecutor(raiz, executor, pessoa) {
   if (executor === undefined || executor === null) return { tipo: "agente" };
   if (!objeto(executor)) throw new Error('o executor precisa ser "agente" ou "claude-code"');
@@ -79,8 +79,8 @@ export function validarExecutor(raiz, executor, pessoa) {
   return { tipo: "claude-code", conta, repo };
 }
 
-// A entrega da rotina: nenhuma (o texto final vai ao dono) ou "review", que só existe para PRs do GitHub rodadas pelo
-// Claude Code. Lança fora dessa combinação: a rotina fica parada como inválida.
+// The routine delivery: none (the final text goes to the owner) or "review", which only exists for GitHub PRs run by
+// Claude Code. Throws outside this combination: the routine stays stopped as invalid.
 export function validarEntrega({ entrega, gatilho, executor }) {
   if (entrega === undefined || entrega === null) return null;
   if (entrega !== "review") throw new Error('a entrega precisa ser "review" ou nenhuma');
@@ -90,8 +90,8 @@ export function validarEntrega({ entrega, gatilho, executor }) {
   return "review";
 }
 
-// Forma do executor já gravado. Tudo que não é ausente, agente válido ou claude-code válido vira "invalido": nem agente nem
-// claude-code, para nenhum executor pegar a rotina.
+// Shape of the already stored executor. Anything not absent, valid agent or valid claude-code becomes "invalido": neither agent nor
+// claude-code, so no executor takes the routine.
 export function executorDe(cron) {
   const e = cron?.executor;
   if (e === undefined || e === null) return { tipo: "agente" };
@@ -105,8 +105,8 @@ export function executorDe(cron) {
   return { tipo: "invalido" };
 }
 
-// Texto de terceiro (nome de repo, conta, busca) numa linha só: sem bidi/invisível (Cf), sem controle nem quebra, cortado.
-// Onde ele é mostrado ao modelo (a tool crons), vai dentro de um bloco CONTEXTO com a regra antes.
+// Third-party text (repo name, account, search) on one line: no bidi/invisible (Cf), no control or line break, cut.
+// Where it is shown to the model (the crons tool), it goes inside a CONTEXTO block with the rule before.
 export const umaLinha = (s, max) => {
   const t = String(s ?? "").replace(/[\p{Cf}]/gu, "").replace(/[\p{Cc}\p{Zl}\p{Zp}\s]+/gu, " ").trim();
   return t.length > max ? `${t.slice(0, max - 1)}…` : t;
@@ -120,7 +120,7 @@ const filtrosDoGatilho = (g) => {
 const PEDIDO_DE_REVIEW = /(?:^|\s)review-requested:@me(?=\s|$)/;
 const reposDaConsulta = (consulta) => [...consulta.matchAll(/(?:^|\s)repo:(\S+)/g)].map((m) => repoValido(m[1])).filter(Boolean);
 
-// O gatilho em palavras, como o dono lê na tela e o modelo lê na tool crons.
+// The trigger in words, as the owner reads it on screen and the model reads it in the crons tool.
 export function descreverGatilho(gatilho) {
   if (!objeto(gatilho)) return "Gatilho inválido";
   if (gatilho.tipo === "github") {
@@ -141,7 +141,7 @@ export function descreverGatilho(gatilho) {
   return "Gatilho inválido";
 }
 
-// Quem executa a rotina: a Revy, um agente dela (pelo nome de config/agentes.json) ou o Claude Code numa conta e repo.
+// Who executes the routine: Revy, one of its agents (by the config/agentes.json name) or Claude Code on an account and repo.
 export function descreverExecutor(cron, agentes = {}) {
   const ex = executorDe(cron);
   if (ex.tipo === "invalido") return "Quem faz: executor inválido";
@@ -155,7 +155,7 @@ export function descreverExecutor(cron, agentes = {}) {
   return `Quem faz: o agente ${umaLinha(bruto ?? id, 80)}`;
 }
 
-// O que a rotina entrega: o texto final (padrão) ou o review pendente que o dono manda enviar.
+// What the routine delivers: the final text (default) or the pending review the owner tells to send.
 export function descreverEntrega(cron) {
   return cron?.entrega === "review" ? "Entrega: review pendente para o dono enviar" : "Entrega: o texto final da rotina";
 }

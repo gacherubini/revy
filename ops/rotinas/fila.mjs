@@ -1,6 +1,6 @@
-// Fila das rotinas por evento: o estado da leitura de cada fonte e os itens que chegaram, no banco (painel e timer)
-// ou em memória (testes). Mesma interface nas duas, como vinculosNoBanco/vinculosEmMemoria em aprovacao/rotinas.mjs.
-// Estados do item: antes (existia quando a rotina nasceu), fila, rodando, feito, falhou.
+// Queue of event routines: the read state of each source and the items that arrived, in the database (dashboard and timer)
+// or in memory (tests). Same interface in both, like vinculosNoBanco/vinculosEmMemoria in aprovacao/rotinas.mjs.
+// Item states: antes (existed when the routine was born), fila, rodando, feito, falhou.
 
 const CAMPOS_FONTE = { consultada: "consultada", falhas: "falhas", avisada: "avisada", baseFeita: "base_feita", gatilho: "gatilho" };
 const ESTADOS_FINAIS = ["feito", "falhou"];
@@ -11,9 +11,9 @@ const daLinha = (r) => ({
   tentativas: Number(r.tentativas), avisadoEspera: !!r.avisado_espera, avisadoLimite: !!r.avisado_limite,
 });
 
-// Troca de formato de id (A31): `it.herdaDe` é o id antigo (`slug#n`). Se ele já foi visto e nenhum id novo
-// (`slug#n@momento`) foi, o id novo entra como visto (feito, "migrado") e não vira item novo. Com um `@momento`
-// já visto, o id novo é um pedido de verdade e segue o caminho normal.
+// Id format change (A31): `it.herdaDe` is the old id (`slug#n`). If it was already seen and no new id
+// (`slug#n@moment`) was, the new id goes in as seen (feito, "migrado") and does not become a new item. With an `@moment`
+// already seen, the new id is a real request and follows the normal path.
 const MIGRADO = "migrado";
 
 export function filaNoBanco(abrirBanco) {
@@ -61,12 +61,12 @@ export function filaNoBanco(abrirBanco) {
       if (!ESTADOS_FINAIS.includes(estado)) throw new Error(`estado final inválido: ${estado}`);
       await q("update rotina_itens set estado = $3, motivo = $4, terminou = $5 where rotina = $1 and item = $2", [rotina, item, estado, motivo, agora]);
     },
-    // `devolverTentativa`: o item foi tomado (tentativas + 1) mas não chegou a rodar o modelo (o review esperando o CI);
-    // a tentativa volta, senão 3 esperas o dariam por "parou 3 vezes no meio".
+    // `devolverTentativa`: the item was taken (attempts + 1) but did not get to run the model (the review waiting for CI);
+    // the attempt comes back, otherwise 3 waits would count it as "stopped 3 times midway".
     async adiar(rotina, item, { retomarEm, motivo = null, devolverTentativa = false }) {
       await q("update rotina_itens set estado = 'fila', retomar_em = $3, motivo = $4, tentativas = case when $5 then greatest(tentativas - 1, 0) else tentativas end where rotina = $1 and item = $2", [rotina, item, retomarEm, motivo, devolverTentativa === true]);
     },
-    // Estado da entrega guardado no item (`dados.entrega`), para a reexecução saber o que a execução anterior viu.
+    // Delivery state stored on the item (`dados.entrega`), so the rerun knows what the previous execution saw.
     async anotarEntrega(rotina, item, campos) {
       const r = await q("update rotina_itens set dados = jsonb_set(dados, '{entrega}', coalesce(dados->'entrega', '{}'::jsonb) || $3::jsonb) where rotina = $1 and item = $2 returning item", [rotina, item, JSON.stringify(campos)]);
       return r.rows.length > 0;
@@ -80,7 +80,7 @@ export function filaNoBanco(abrirBanco) {
     async liberarAntes(rotina, { chegou }) {
       return (await q("update rotina_itens set estado = 'fila' where rotina = $1 and estado = 'antes' and chegou = $2", [rotina, chegou])).rowCount;
     },
-    // Boot do painel: só as rotinas que o painel roda (claude-code). O executor agente é do timer e tem devolverTravados.
+    // Dashboard boot: only the routines the dashboard runs (claude-code). The agent executor is the timer's and has devolverTravados.
     async devolverRodando({ rotinas }) {
       if (!rotinas?.length) return 0;
       return (await q("update rotina_itens set estado = 'fila' where estado = 'rodando' and rotina = any($1)", [rotinas])).rowCount;
@@ -98,7 +98,7 @@ export function filaNoBanco(abrirBanco) {
 
 export function filaEmMemoria() {
   const fontes = new Map();
-  const itens = new Map(); // chave rotina\0item, na ordem de entrada
+  const itens = new Map(); // key routine\0item, in insertion order
   const chave = (rotina, item) => `${rotina}\0${item}`;
   const dev = (l) => ({ rotina: l.rotina, item: l.item, dados: structuredClone(l.dados), chegou: l.chegou, tentativas: l.tentativas, avisadoEspera: l.avisadoEspera, avisadoLimite: l.avisadoLimite });
   const herdado = (rotina, it, agora) => {

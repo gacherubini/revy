@@ -1,12 +1,12 @@
-// Leituras do GitHub pelo `gh`, sem shell. Toda falha lança Error com causa curta (nunca o stdout inteiro).
+// GitHub reads through `gh`, without shell. Every failure throws Error with a short cause (never the whole stdout).
 import { executar as executarPadrao } from "../claude-code/proc.mjs";
 import { ambienteGit } from "../claude-code/git-seguro.mjs";
 import { MAX_DIFF_BYTES, MAX_ARQUIVO_BYTES, eventoDoReview } from "./constantes.mjs";
 
-// Nome de branch aceito: sem "-" na frente, sem "..", só caracteres comuns de ref.
+// Accepted branch name: no leading "-", no "..", only common ref characters.
 export const REF_VALIDA = /^(?!-)(?!.*\.\.)[A-Za-z0-9._\/-]{1,200}$/;
 const SLUG = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\/[A-Za-z0-9._-]{1,100}$/;
-// `isDraft` só existe em PRs: `gh search issues --json isDraft` falha com campo desconhecido.
+// `isDraft` only exists on PRs: `gh search issues --json isDraft` fails with unknown field.
 const CAMPOS = { prs: "number,title,url,repository,author,isDraft", issues: "number,title,url,repository,author" };
 export const LOGIN = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})(?:\[bot\])?$/;
 const JQ_PEDIDOS = '.[] | select(.event == "review_requested") | [.requested_reviewer.login // "", .created_at] | @tsv';
@@ -15,8 +15,8 @@ const SHA40 = /^[0-9a-fA-F]{40}$/;
 const CONTROLE = /[\u0000-\u001f\u007f]/;
 const CHECK_FALHOU = new Set(["failure", "timed_out", "cancelled", "action_required", "startup_failure"]);
 
-// O `gh search` junta os argumentos depois do `--` e põe entre aspas o que tem espaço: a consulta inteira num argumento
-// só virava uma frase entre aspas ("Invalid search query", 16 dez). Um argumento por termo; `campo:"duas palavras"` fica inteiro.
+// `gh search` joins the arguments after `--` and quotes what has a space: the whole query as a single argument
+// became a quoted phrase ("Invalid search query", 16 Dec). One argument per term; `field:"two words"` stays whole.
 export function termosDaConsulta(consulta) {
   return String(consulta).match(/(?:[^\s"]+|"[^"]*")+/g) ?? [];
 }
@@ -36,9 +36,9 @@ function cortar(texto, max) {
   return Buffer.from(texto).subarray(0, max).toString("utf8").replace(/�+$/, "");
 }
 
-// A linha do comentário a partir do diff_hunk que o GitHub devolve: o trecho vai do cabeçalho @@ até a linha comentada,
-// que é a última. Linha com "-" é do lado antigo (LEFT) e leva o número antigo; as outras, o número novo. Sem trecho
-// legível, null (o comentário fica no arquivo).
+// The comment line from the diff_hunk GitHub returns: the excerpt goes from the @@ header to the commented line,
+// which is the last. A "-" line is on the old side (LEFT) and takes the old number; the others, the new number. Without a readable
+// excerpt, null (the comment stays on the file).
 export function linhaDoTrecho(trecho) {
   if (typeof trecho !== "string" || !trecho) return null;
   let velha = null, nova = null, ultima = null;
@@ -46,7 +46,7 @@ export function linhaDoTrecho(trecho) {
     const l = bruta.replace(/\r$/, "");
     const cab = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/.exec(l);
     if (cab) { velha = Number(cab[1]); nova = Number(cab[2]); ultima = null; continue; }
-    if (nova === null || l.startsWith("\\")) continue; // antes do cabeçalho, ou "\ No newline at end of file"
+    if (nova === null || l.startsWith("\\")) continue; // before the header, or "\ No newline at end of file"
     if (l.startsWith("-")) { ultima = velha; velha++; }
     else if (l.startsWith("+")) { ultima = nova; nova++; }
     else { ultima = nova; velha++; nova++; }
@@ -93,8 +93,8 @@ export function criarGitHub({ executar = executarPadrao, agora = Date.now } = {}
     return base;
   }
 
-  // ISO do último `review_requested` para `login` na PR, ou null se não houve (pedido a um time, por exemplo).
-  // Uma chamada por PR; `--jq` roda por página, então o resultado já vem em linhas "login<TAB>quando".
+  // ISO of the last `review_requested` for `login` on the PR, or null if there was none (a request to a team, for example).
+  // One call per PR; `--jq` runs per page, so the result already comes in "login<TAB>when" lines.
   async function momentoDoPedido(slug, numero, login) {
     if (typeof slug !== "string" || !SLUG.test(slug)) throw new Error("GitHub: repositório inválido");
     if (!Number.isInteger(numero) || numero < 1) throw new Error("GitHub: número de PR inválido");
@@ -124,7 +124,7 @@ export function criarGitHub({ executar = executarPadrao, agora = Date.now } = {}
     return cortar(await gh(["pr", "diff", String(n), "--repo", slug]), MAX_DIFF_BYTES);
   }
 
-  // Conteúdo do arquivo na cabeça da PR, ou null (caminho/sha inválido, arquivo grande ou binário). Nada inválido chega ao gh.
+  // File content at the PR head, or null (invalid path/sha, large or binary file). Nothing invalid reaches gh.
   async function arquivoNaCabeca(slug, caminho, sha) {
     repoValido(slug);
     if (typeof sha !== "string" || !SHA40.test(sha)) return null;
@@ -137,7 +137,7 @@ export function criarGitHub({ executar = executarPadrao, agora = Date.now } = {}
     return texto;
   }
 
-  // O review pendente só aparece para o autor; o filtro por login aqui é defesa.
+  // A pending review only shows to its author; filtering by login here is defense.
   async function pendenteDe(slug, n, login) {
     prValida(slug, n);
     if (typeof login !== "string" || !LOGIN.test(login)) throw new Error("GitHub: login inválido");
@@ -155,8 +155,8 @@ export function criarGitHub({ executar = executarPadrao, agora = Date.now } = {}
     idValido(id);
     const base = `repos/${slug}/pulls/${n}/reviews/${id}`;
     const corpo = (await gh(["api", base, "--jq", ".body"])).trim();
-    // O GitHub não devolve line/original_line/side nos comentários de /reviews/<id>/comments (nem no pendente nem no
-    // enviado): só position e diff_hunk. A linha sai do trecho do diff, que termina na linha comentada.
+    // GitHub does not return line/original_line/side in comments of /reviews/<id>/comments (neither pending nor
+    // submitted): only position and diff_hunk. The line comes from the diff excerpt, which ends at the commented line.
     const saida = await gh(["api", `${base}/comments`, "--paginate", "--jq", ".[] | {caminho: .path, linha: .line, original: .original_line, trecho: .diff_hunk, texto: .body} | @json"]);
     const comentarios = [];
     for (const linha of saida.split("\n")) {
@@ -170,8 +170,8 @@ export function criarGitHub({ executar = executarPadrao, agora = Date.now } = {}
     return { corpo, comentarios };
   }
 
-  // Única escrita. Lança em erro; a mensagem não carrega a saída do gh. O event é o que o dono escolheu, da lista fechada
-  // (constantes.mjs); qualquer outro valor vira COMMENT.
+  // Only write. Throws on error; the message does not carry gh output. The event is what the owner chose, from the closed list
+  // (constantes.mjs); any other value becomes COMMENT.
   async function enviarPendente(slug, n, id, evento = "COMMENT") {
     prValida(slug, n);
     idValido(id);
@@ -179,9 +179,9 @@ export function criarGitHub({ executar = executarPadrao, agora = Date.now } = {}
     catch (e) { throw new Error(String(e.message).startsWith("GitHub: o gh demorou") ? "GitHub: o gh demorou demais ao enviar o review" : "GitHub: não consegui enviar o review"); }
   }
 
-  // Como estão os checks da cabeça da PR, só leitura: check runs (GitHub Actions e apps) e os status antigos (commit
-  // status). { pendentes, falharam, total }. Check run não terminado (queued, in_progress, waiting...) e status
-  // "pending" contam como pendentes; falha, timeout, cancelado e "error" como falharam.
+  // How the PR head checks stand, read only: check runs (GitHub Actions and apps) and the old statuses (commit
+  // status). { pendentes, falharam, total }. An unfinished check run (queued, in_progress, waiting...) and a
+  // "pending" status count as pending; failure, timeout, cancelled and "error" as failed.
   async function checksDaCabeca(slug, sha) {
     repoValido(slug);
     if (typeof sha !== "string" || !SHA40.test(sha)) throw new Error("GitHub: sha inválido");
@@ -208,12 +208,12 @@ export function criarGitHub({ executar = executarPadrao, agora = Date.now } = {}
   return { buscar, eu, baseDoRepo, momentoDoPedido, lerPR, diff, arquivoNaCabeca, pendenteDe, comentariosDoPendente, enviarPendente, checksDaCabeca };
 }
 
-// Forma de um token do GitHub (ghp_, gho_, github_pat_..., ou o hex antigo): só letra, número e _. Nada que quebre linha ou shell.
+// Shape of a GitHub token (ghp_, gho_, github_pat_..., or the old hex): only letters, numbers and _. Nothing breaking lines or shell.
 export const TOKEN_GH = /^[A-Za-z0-9_]{20,255}$/;
 const SEM_LOGIN = "o gh do servidor não está logado";
 
-// O token do `gh` do servidor, para o GH_TOKEN do claude da rotina (rodarRotina). A saída do gh nunca vai para a mensagem
-// de erro: o stdout é o token e o stderr pode citá-lo. O erro é sempre o mesmo, sem `cause`.
+// The server `gh` token, for the GH_TOKEN of the routine's claude (rodarRotina). gh output never goes into the error
+// message: stdout is the token and stderr may quote it. The error is always the same, without `cause`.
 export async function tokenDoServidor({ executar = executarPadrao } = {}) {
   let r;
   try { r = await executar("gh", ["auth", "token"], { ambiente: ambienteGit({ GIT_TERMINAL_PROMPT: "0" }), tempo: 30_000 }); } catch { r = null; }

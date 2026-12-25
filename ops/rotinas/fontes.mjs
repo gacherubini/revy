@@ -1,5 +1,5 @@
-// Lê a fonte de uma rotina por evento e devolve itens { id, titulo, url, resumo, github? }. Dado de terceiro (título,
-// assunto, corpo) só é carregado como texto, nunca interpretado. Falha de leitura lança: quem chama conta a falha.
+// Reads the source of an event routine and returns items { id, titulo, url, resumo, github? }. Third-party data (title,
+// subject, body) is only loaded as text, never interpreted. A read failure throws: the caller counts the failure.
 import { LOGIN } from "./github.mjs";
 import { repoValido } from "../esteira/config.mjs";
 import { criarLeituras } from "../conexoes/composio-mcp.mjs";
@@ -20,30 +20,30 @@ function doGitHub(b, momento = null) {
   if (typeof slug !== "string" || !slug || !Number.isInteger(numero)) return null;
   const autor = typeof b.author?.login === "string" ? b.author.login : "";
   const base = `${slug}#${numero}`;
-  // `herdaDe`: a fila trata `slug#n` já visto (formato anterior) como visto também para o id com momento.
+  // `herdaDe`: the queue treats an already seen `slug#n` (previous format) as seen also for the id with moment.
   const id = momento ? { id: `${base}@${momento}`, herdaDe: base } : { id: base };
   return { ...id, titulo: corta(b.title ?? "", MAX_TITULO), url: typeof b.url === "string" ? b.url : null, resumo: { autor }, github: { slug, numero, autor } };
 }
 
-// Login do `review-requested:` da consulta ("@me" é o login do gh do servidor); null se não há ou não dá para saber.
+// Login of the query's `review-requested:` ("@me" is the server gh login); null if there is none or it cannot be known.
 async function loginDoPedido(consulta, github) {
   const m = PEDIDO.exec(consulta);
   if (!m) return null;
   const v = m[1] === "@me" ? await github.eu?.() : m[1];
-  // Sem o login de "@me" todo id sairia como slug#n e as PRs abertas virariam novas: a leitura falha inteira.
+  // Without the "@me" login every id would come out as slug#n and open PRs would become new: the whole read fails.
   if (m[1] === "@me" && !v) throw new Error("GitHub: não consegui saber o login do gh para o review-requested");
   return typeof v === "string" && LOGIN.test(v) ? v : null;
 }
 
-// O repo a que a busca se restringe: o do executor, numa rotina de entrega "review" (o worktree é desse repo). O gatilho
-// gravado não muda (nem o hash da base): o `repo:` entra só na hora da busca.
+// The repo the search is restricted to: the executor's, on a "review" delivery routine (the worktree is of that repo). The stored trigger
+// does not change (nor the base hash): `repo:` only goes in at search time.
 export function repoDaBusca(cron) {
   if (cron?.entrega !== "review" || cron?.executor?.tipo !== "claude-code") return null;
   return repoValido(cron.executor.repo) === cron.executor.repo ? cron.executor.repo : null;
 }
 
 async function doGitHubLista({ gatilho: g, github, soDoRepo }) {
-  // Um repo: a mais na consulta: o GitHub junta com um repo: que a consulta já tenha (os dois valem); a entrega confere de novo.
+  // One more repo: in the query: GitHub joins it with a repo: the query already has (both apply); delivery checks again.
   const consulta = soDoRepo ? `${g.consulta} repo:${soDoRepo}` : g.consulta;
   let brutos = await github.buscar(g.alvo, consulta);
   if (g.semRascunho) brutos = brutos.filter((b) => b?.isDraft !== true);
@@ -53,7 +53,7 @@ async function doGitHubLista({ gatilho: g, github, soDoRepo }) {
   for (const b of brutos) {
     let momento = null;
     if (login && typeof b?.repository?.nameWithOwner === "string" && Number.isInteger(b?.number)) {
-      // Falhou a timeline: o item fica fora desta consulta (sem id, não marca visto) e os outros seguem.
+      // The timeline failed: the item stays out of this query (without id, not marked seen) and the others go on.
       try { momento = await github.momentoDoPedido(b.repository.nameWithOwner, b.number, login); } catch { continue; }
     }
     const item = doGitHub(b, momento);
@@ -62,7 +62,7 @@ async function doGitHubLista({ gatilho: g, github, soDoRepo }) {
   return itens;
 }
 
-// Caminho "a.b.c" dentro de um objeto; "" é o próprio objeto.
+// Path "a.b.c" inside an object; "" is the object itself.
 const caminho = (obj, via) => via === "" ? obj : via.split(".").reduce((o, k) => (o !== null && typeof o === "object" ? o[k] : undefined), obj);
 
 async function doComposio({ raiz, pessoa, gatilho: g, chamarComposio, contasPermitidas }) {
