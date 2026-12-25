@@ -5,7 +5,7 @@ import { criarJanela } from './agente-janelas.mjs';
 import { mostrarAviso } from './toast.mjs';
 import { anelHtml } from './espera.mjs';
 import { pastilhaDaConta } from './agente-form.mjs';
-import { dataDoTexto } from './fato-texto.mjs';
+import { pendenciaDoTexto } from './fato-texto.mjs';
 import { tamanho } from './numeros.mjs';
 import { nomeDoLogin } from './claude-code.mjs';
 import { seletorData } from './seletor-data.mjs';
@@ -420,18 +420,6 @@ const JANELAS = {
     corpo: quemVe(P.slug).length ? `<div class="elenco">${quemVe(P.slug).map((a) => `<a class="ag tom-${personagem(a)}" data-a="conversar" href="${esc(urlConversa(a))}"><img class="b" src="/personagens/${personagem(a)}.png" alt=""><b>${esc(a.nome)}</b></a>`).join('')}</div>` : `<p>${esc(tx('Nenhum agente vê este projeto. Mude em Quem pode ver.'))}</p>`,
   }),
 };
-// "até 5/10" é prazo; um dia solto no fim ("até sexta", "amanhã") dá a data de uma pendência.
-const DIAS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
-export function pendenciaDoTexto(texto, hoje = new Date()) {
-  const t = texto.trim(), exata = dataDoTexto(t, hoje);
-  if (exata) return { tipo: 'prazo', ate: exata, texto: t.replace(/\s*\baté\s+\d{1,2}\/\d{1,2}(?!\d)/i, '').trim() || t };
-  const m = /\s+(?:(?:até|para|no|na)\s+)?(hoje|amanhã|amanha|domingo|segunda|terça|terca|quarta|quinta|sexta|sábado|sabado)(?:-feira)?$/i.exec(t);
-  if (!m) return { tipo: 'pendência', texto: t };
-  const palavra = m[1].toLowerCase().replace('amanha', 'amanhã').replace('terca', 'terça').replace('sabado', 'sábado');
-  const n = palavra === 'hoje' ? 0 : palavra === 'amanhã' ? 1 : (DIAS.indexOf(palavra) - hoje.getDay() + 7) % 7 || 7;
-  const d = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() + n);
-  return { tipo: 'pendência', ate: d.toLocaleDateString('en-CA'), texto: t.slice(0, m.index).trim() };
-}
 const adivinhar = (t) => (M?.cliente && /@|\(\d{2}\)|\bcontato\b|telefone/i.test(t) ? 'contato' : M?.cliente && /\bcontrato\b/i.test(t) ? 'contrato' : 'decisão');
 
 const ler64 = (arquivo) => new Promise((ok, falhou) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = () => falhou(new Error(tx('Não foi possível ler o arquivo.'))); r.readAsDataURL(arquivo); });
