@@ -1,4 +1,4 @@
--- Esteira do agente Desenvolvedor: um card por pedido (do grill à PR) e o diário de eventos de cada card.
+-- Pipeline of the Developer agent: one card per request (from grill to PR) and the event log of each card.
 create table esteira_cards (
   numero bigserial primary key,
   agente text not null,
@@ -10,7 +10,7 @@ create table esteira_cards (
   pedido text not null,
   tipo text check (tipo in ('feature', 'bug', 'refactor')),
   tamanho text check (tamanho in ('pequeno', 'medio', 'grande')),
-  -- Nulo até o grill fechar; false pula a etapa de Design.
+  -- Null until the grill closes; false skips the Design stage.
   tela boolean,
   estado text not null default 'grill'
     check (estado in ('grill', 'spec-para-aprovar', 'na-fila', 'fazendo', 'travou', 'pr-pronta', 'feito', 'cancelado')),
@@ -25,14 +25,14 @@ create table esteira_cards (
   despacho text,
   pid int,
   retomar_em timestamptz,
-  -- Ligada pelo recuperar (painel reiniciou com a etapa rodando), desligada quando a etapa reinicia.
+  -- Turned on by recovery (dashboard restarted with the stage running), turned off when the stage restarts.
   retomar boolean not null default false,
   branch text,
   pr text,
   criado timestamptz not null default now(),
   atualizado timestamptz not null default now(),
   fim timestamptz,
-  -- Preenchida pela limpeza da pasta do card, 7 dias depois do fim.
+  -- Filled in by the cleanup of the card's folder, 7 days after the end.
   limpo_em timestamptz
 );
 create index esteira_cards_do_agente on esteira_cards (agente, estado);
@@ -45,5 +45,5 @@ create table esteira_eventos (
   dados jsonb not null default '{}'
 );
 create index esteira_eventos_do_card on esteira_eventos (card, id);
--- Duas respostas à mesma pergunta (dois cliques): só a primeira grava.
+-- Two answers to the same question (two clicks): only the first is saved.
 create unique index esteira_resposta_unica on esteira_eventos (card, (dados->>'id')) where tipo = 'resposta';

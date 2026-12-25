@@ -1,6 +1,6 @@
-// O fuso da instalação (config/cliente.json > fuso): vale para rotina, lembrete, aviso, teto por dia e toda hora escrita.
-// Sem o campo, São Paulo, que é como toda instalação nasceu. O arquivo é relido no máximo a cada 2 s: trocar no painel vale
-// para o gateway e para as rotinas sem reiniciar nada. Lê o JSON direto (cliente.mjs depende de erros.mjs, que usa este).
+// The installation's timezone (config/cliente.json > fuso): applies to routines, reminders, notices, daily caps and every written time.
+// Without the field, São Paulo, which is how every installation started. The file is reread at most every 2 s: changing it in the dashboard applies
+// to the gateway and to routines without restarting anything. Reads the JSON directly (cliente.mjs depends on erros.mjs, which uses this one).
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { raizDoWorkspace } from "./raizes.mjs";
@@ -14,7 +14,7 @@ export function fusoValido(v) {
 
 const doArquivo = (raiz) => { try { return JSON.parse(readFileSync(join(raiz, "config", "cliente.json"), "utf8"))?.fuso; } catch { return undefined; } };
 export const fusoDe = (raiz) => { const v = doArquivo(raiz); return fusoValido(v) ? v : FUSO_PADRAO; };
-// `null` no arquivo: instalação nova que ainda não escolheu. Sem o campo é instalação antiga, e fica em São Paulo.
+// `null` in the file: new installation that has not chosen yet. Without the field it is an old installation, and it stays in São Paulo.
 export const semFusoEscolhido = (raiz) => doArquivo(raiz) === null;
 
 const VALE_MS = 2000;
@@ -37,7 +37,7 @@ export function gravarFuso(raiz, novo) {
 
 export const cidadeDoFuso = (f = fuso()) => (f === FUSO_PADRAO ? "São Paulo" : f.split("/").at(-1).replace(/_/g, " "));
 
-// Um Intl.DateTimeFormat no fuso da instalação, feito de novo só quando o fuso muda.
+// An Intl.DateTimeFormat in the installation's timezone, rebuilt only when the timezone changes.
 export function noFuso(locale, opcoes = {}) {
   let formato = null, feitoPara = null;
   const atual = () => { const f = fuso(); if (f !== feitoPara) { formato = new Intl.DateTimeFormat(locale, { ...opcoes, timeZone: f }); feitoPara = f; } return formato; };
@@ -45,21 +45,21 @@ export function noFuso(locale, opcoes = {}) {
 }
 
 const DIA = noFuso("en-CA", { year: "numeric", month: "2-digit", day: "2-digit" });
-/** "AAAA-MM-DD" do instante, no dia da casa. */
+/** "YYYY-MM-DD" of the instant, on the local day. */
 export const diaLocal = (ms = Date.now()) => DIA.format(new Date(ms));
 
 const RELOGIO = noFuso("en-US", { hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric" });
-/** Quantos ms o relógio da casa está à frente do UTC neste instante (São Paulo: -3 h). Muda no horário de verão. */
+/** How many ms the local clock is ahead of UTC at this instant (São Paulo: -3 h). Changes with daylight saving time. */
 export function deslocamento(ms) {
   const p = Object.fromEntries(RELOGIO.formatToParts(new Date(ms)).map((x) => [x.type, Number(x.value)]));
   return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute) - Math.floor(ms / 60_000) * 60_000;
 }
 
-/** O instante (ms) de um dia e hora da casa. Hora que o horário de verão pula vira a seguinte. */
+/** The instant (ms) of a local day and time. A time skipped by daylight saving becomes the following one. */
 export function instanteLocal(dia, hora = "00:00") {
   const parede = Date.parse(`${dia}T${hora}:00Z`), t = parede - deslocamento(parede), d = deslocamento(t);
   return parede - d === t ? t : parede - Math.min(d, deslocamento(parede - d));
 }
 
-/** Na volta do horário de verão a mesma hora passa duas vezes: `true` na segunda, para a rotina não rodar de novo. */
+/** When daylight saving ends the same hour happens twice: `true` on the second, so the routine does not run again. */
 export const horaRepetida = (ms) => deslocamento(ms - 3_600_000) - deslocamento(ms) === 3_600_000;

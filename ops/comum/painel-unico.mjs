@@ -1,15 +1,15 @@
-// Um painel por banco faz o trabalho de fundo (esteira, rotinas, prospecção). Em 22/12/2026 o QA de um card subiu uma cópia do
-// painel para testar uma tela; a cópia herdou o banco de verdade, "recuperou" o card dele mesmo e abriu outro QA, que subiu
-// outra cópia. A trava é do Postgres (sessão): some sozinha quando o processo morre, então o reinício nunca fica preso.
+// One dashboard per database does the background work (pipeline, routines, prospecting). On 22/12/2026 a card's QA started a copy of the
+// dashboard to test a screen; the copy inherited the real database, "recovered" its own card and opened another QA, which started
+// another copy. The lock belongs to Postgres (session): it goes away by itself when the process dies, so a restart is never stuck.
 import { createRequire } from "node:module";
 import { urlDoBanco } from "./banco.mjs";
 
 const TRAVA_DO_PAINEL = 4_207_191;
 const abrirCliente = (url) => new (createRequire(import.meta.url)("pg").Client)({ connectionString: url, connectionTimeoutMillis: 3000, keepAlive: true });
 
-// Chama `comecar` uma vez, quando este processo pega a trava. Sem URL de banco começa na hora (não há o que dividir). Banco
-// fora do ar ou trava com outro painel: tenta de novo a cada `intervalo`, então o fundo só começa com o banco respondendo.
-// Conexão que cai depois: o trabalho segue e a trava é pedida de novo. Devolve `soltar()`.
+// Calls `comecar` once, when this process gets the lock. Without a database URL it starts right away (nothing to share). Database
+// down or lock held by another dashboard: tries again every `intervalo`, so the background only starts with the database answering.
+// Connection that drops later: the work goes on and the lock is requested again. Returns `soltar()`.
 export function quandoForOPainel(comecar, { raiz, env = process.env, intervalo = 5_000, avisar = console.log, cliente = abrirCliente } = {}) {
   const url = urlDoBanco({ raiz, env });
   if (!url) { comecar(); return () => {}; }
@@ -21,7 +21,7 @@ export function quandoForOPainel(comecar, { raiz, env = process.env, intervalo =
     if (fechado || atual) return;
     const c = cliente(url);
     atual = c;
-    // Conexão que cai não derruba o painel; volta a pedir a trava.
+    // A dropped connection does not bring down the dashboard; it asks for the lock again.
     c.on("error", () => { if (atual === c) { largar(c); depois(); } });
     try {
       await c.connect();

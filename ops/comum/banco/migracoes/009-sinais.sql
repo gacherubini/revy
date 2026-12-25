@@ -1,4 +1,4 @@
--- Sinais de aprendizado (ops/empresa/sinais.mjs), lidos pela reflexão noturna e pela colheita semanal.
+-- Learning signals (ops/empresa/sinais.mjs), read by the nightly reflection and the weekly harvest.
 create table sinais (
   id bigserial primary key,
   pessoa text not null,

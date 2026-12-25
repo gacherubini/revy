@@ -1,4 +1,4 @@
-// Lógica pura da fila de propostas: rótulos, filtro e textos. Sem DOM.
+// Pure logic of the proposal queue: labels, filter and texts. No DOM.
 export const ROTULOS = { linha: 'Linha para a memória', skill: 'Nova skill', cron: 'Nova rotina', edicao: 'Edição de arquivo', arquivo: 'Anexo para o projeto', script: 'Script de skill', arquivar: 'Arquivar arquivo parado' };
 export const tipoDe = p => ['skill', 'cron', 'edicao', 'arquivo', 'script', 'arquivar'].includes(p?.tipo) ? p.tipo : 'linha';
 export function destino(p) {
@@ -12,7 +12,7 @@ export function filtrarPorSkill(pendentes, skill) {
   const prefixo = `Skills/${skill}/`;
   return pendentes.filter(p => (typeof p.caminho === 'string' && p.caminho.startsWith(prefixo)) || (tipoDe(p) === 'skill' && p.nome === skill));
 }
-// Edição de arquivo que mudou desde a proposta não se aprova: peça outra.
+// An edit to a file that changed since the proposal cannot be approved: ask for another.
 export const podeAprovar = p => !(tipoDe(p) === 'edicao' && p.mudou);
 export function textoDaEspera(espera) {
   if (!espera || typeof espera !== 'object' || Array.isArray(espera)) return '';
@@ -28,21 +28,21 @@ export function linhasDoCaso(caso) {
 export function linhasDosCasos(casos) {
   return (Array.isArray(casos) ? casos : []).flatMap((c) => linhasDoCaso(c));
 }
-// O idioma da página, como em site/publico/idioma.mjs; no servidor, português.
+// The page language, as in site/publico/idioma.mjs; on the server, Portuguese.
 const LOCALE = globalThis.document?.documentElement?.lang || 'pt-BR';
 export function quando(iso) {
   const d = new Date(iso);
   return Number.isNaN(d.getTime()) ? '' : d.toLocaleString(LOCALE, { dateStyle: 'short', timeStyle: 'short', timeZone: fuso() });
 }
-// Os status são os de ops/empresa/git-sync.mjs: ok, limpo, offline, conflito, ocupado; e 'falhou' quando o sync lançou.
+// The statuses are those of ops/empresa/git-sync.mjs: ok, limpo, offline, conflito, ocupado; and 'falhou' when the sync threw.
 import { fuso } from "./fuso.mjs";
 export const textoAprovada = commit => ['ok', 'limpo'].includes(commit)
   ? 'Aprovada e commitada.'
   : commit === 'offline' ? 'Aprovada e commitada aqui. O envio ao GitHub sai quando a rede voltar.'
   : `Aprovada e gravada. O commit sai depois (${commit || 'pendente'}).`;
 
-// Colheita da semana (texto de ops/empresa/colheita.mjs formatar) em grupos, para a gaveta mostrar por tipo.
-// Linha que não segue nenhum formato vai para `outros`, então nada some.
+// Harvest of the week (text of ops/empresa/colheita.mjs formatar) in groups, for the drawer to show by type.
+// A line that follows no format goes to `outros`, so nothing disappears.
 export function agruparColheita(texto) {
   const g = { propostas: [], erros: [], skills: [], numeros: [], lint: [], outros: [] };
   for (const bruta of String(texto ?? '').split('\n')) {
@@ -60,8 +60,8 @@ export function agruparColheita(texto) {
   return g;
 }
 
-// Diff por blocos: só as mudanças com `contexto` linhas ao redor. Trechos iguais viram `pulo`,
-// e sequências longas de linhas só removidas ou só adicionadas viram `dobra` (as primeiras ficam visíveis).
+// Block diff: only the changes with `contexto` lines around them. Equal stretches become `pulo`,
+// and long runs of only removed or only added lines become `dobra` (the first ones stay visible).
 export function blocosDoDiff(linhas, contexto = 2, visiveis = 4) {
   const mostrar = new Array(linhas.length).fill(false);
   linhas.forEach((l, i) => { if (l.tipo !== 'igual') for (let k = Math.max(0, i - contexto); k <= Math.min(linhas.length - 1, i + contexto); k++) mostrar[k] = true; });
@@ -84,7 +84,7 @@ export function blocosDoDiff(linhas, contexto = 2, visiveis = 4) {
 }
 export const contagemDoDiff = linhas => ({ adicionadas: linhas.filter(l => l.tipo === 'adicionada').length, removidas: linhas.filter(l => l.tipo === 'removida').length });
 
-// Fato velho que a proposta substitui: "- data [tipo · até D · ...]: texto (via ...)" vira texto e prazo. O módulo de fatos não é servido ao navegador, por isso a leitura mínima fica aqui.
+// Old fact the proposal replaces: "- date [type · até D · ...]: text (via ...)" becomes text and deadline. The facts module is not served to the browser, hence the minimal reading here.
 export function fatoSubstituido(linha) {
   const m = /^- \d{4}-\d{2}-\d{2}(?: \[(.*?)\])?:(?: (.*))?$/.exec(String(linha ?? ''));
   if (!m) return null;
@@ -93,7 +93,7 @@ export function fatoSubstituido(linha) {
   return { texto, ate };
 }
 
-// Linha de fato da proposta separada em campos, para o painel nunca mostrar colchete nem URL crua.
+// Fact line of the proposal split into fields, so the dashboard never shows brackets or a raw URL.
 const TIPOS_DE_FATO = ['responsável', 'etapa', 'prazo', 'pendência', 'decisão', 'contato', 'contrato', 'regra'];
 export function leituraDoFato(linha) {
   const m = /^- (\d{4}-\d{2}-\d{2})(?: \[(.*?)\])?:(?: (.*))?$/.exec(String(linha ?? ''));
@@ -110,17 +110,17 @@ export function leituraDoFato(linha) {
   f.texto = (m[3] ?? '').replace(/\s*\(conf\. \d{4}-\d{2}-\d{2}\)$/, '').replace(/\s*\(via (?:@\S+?|coleta)\)$/, '');
   return f;
 }
-// "2026-12-20" em 20/12/2026 ou, na página em inglês, 12/20/2026.
+// "2026-12-20" as 20/12/2026 or, on the English page, 12/20/2026.
 export const dataCurta = dia => { if (!dia) return ''; const [a, m, d] = dia.split('-'); return (LOCALE.startsWith('en') ? [m, d, a] : [d, m, a]).join('/'); };
 const maiuscula = t => t.charAt(0).toUpperCase() + t.slice(1);
-// "Projects/assuntos-dos-donos/MEMORY.md" vira "Assuntos dos donos"; o caminho cru fica para o detalhe.
+// "Projects/assuntos-dos-donos/MEMORY.md" becomes "Assuntos dos donos"; the raw path is kept for the detail view.
 export function nomeDoDestino(caminho) {
   const c = String(caminho ?? '');
   if (c === 'MEMORY.md') return 'Memória da empresa';
   const m = /^(?:Projects|Spaces)\/([^/]+)\//.exec(c);
   return m ? maiuscula(m[1].replaceAll('-', ' ')) : c;
 }
-// O que o cartão, o aviso e o pop-up mostram: uma frase forte e itens "rótulo: valor".
+// What the card, the notice and the pop-up show: a strong sentence and "label: value" items.
 export function resumoDaProposta(p) {
   const tipo = tipoDe(p), itens = [];
   const item = (rotulo, valor) => { if (valor) itens.push({ rotulo, valor }); };
@@ -133,7 +133,7 @@ export function resumoDaProposta(p) {
   const f = leituraDoFato(p.linha);
   if (!f) { item('Onde fica', nomeDoDestino(p.caminho)); return { titulo: String(p.linha ?? ''), rotulo: ROTULOS.linha, itens, link: null, fato: null }; }
   item('Prazo', dataCurta(f.ate)); item('Onde fica', nomeDoDestino(p.caminho));
-  // Fonte da coleta: 'Gmail "assunto" de Nome (email)'. Quem mandou vira a linha "De".
+  // Collection source: 'Gmail "subject" from Name (email)'. The sender becomes the "From" line.
   const origem = /^(\S+) "(.*)"(?: de (.+))?$/.exec(f.fonte ?? '');
   item('De', origem?.[3]); item('Fonte', origem ? `${origem[1]}: ${origem[2]}` : f.fonte);
   if (!f.conferido) item('Situação', 'não conferido');

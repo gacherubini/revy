@@ -1,6 +1,6 @@
--- Agente de Prospecção, entrega 2a: controle do envio, avisos do sino e colunas da fila de envio.
+-- Prospecting agent, delivery 2a: send control, bell notices and send queue columns.
 
--- Uma linha por agente. `rodizio` guarda a última variação usada por chave de modelo.
+-- One row per agent. `rodizio` keeps the last variation used per template key.
 create table prospeccao_controle (
   agente text primary key,
   envio_ligado boolean not null default false,
@@ -12,7 +12,7 @@ create table prospeccao_controle (
   atualizado timestamptz not null default now()
 );
 
--- `lead` nulo = aviso do agente (ex.: desconectado). Um aviso aberto por lead e tipo.
+-- Null `lead` = agent notice (e.g. disconnected). One open notice per lead and type.
 create table prospeccao_avisos (
   id bigserial primary key,
   agente text not null,
@@ -35,8 +35,8 @@ alter table prospeccao_envios
   add column variacao smallint,
   add column msg_id text,
   add column aprovado boolean not null default false,
-  -- Espera: antes dessa hora o envio não sai da fila.
+  -- Wait: before this time the send does not leave the queue.
   add column ate timestamptz;
 create index prospeccao_envios_da_fila on prospeccao_envios (agente, estado, criado);
--- Um envio aberto por lead e tipo: duas rodadas ao mesmo tempo não enfileiram a mesma mensagem duas vezes.
+-- One open send per lead and type: two runs at the same time do not queue the same message twice.
 create unique index prospeccao_envios_um_aberto on prospeccao_envios (lead, tipo) where estado in ('na-fila', 'enviando', 'ensaio');

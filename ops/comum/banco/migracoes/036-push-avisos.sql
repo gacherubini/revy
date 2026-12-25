@@ -1,5 +1,5 @@
--- Avisos que saíram pelo push (ops/operacao/push.mjs), para o app de desktop buscar: o Electron não recebe
--- Web Push. Ficam 7 dias; o app pede só os mais novos que o último que já mostrou.
+-- Notices sent by push (ops/operacao/push.mjs), for the desktop app to fetch: Electron does not receive
+-- Web Push. Kept for 7 days; the app asks only for those newer than the last one it showed.
 create table push_avisos (
   id bigserial primary key,
   pessoa text not null,

@@ -1,7 +1,7 @@
--- Rotinas disparadas por evento (ops/rotinas/fila.mjs). `rotina_fontes` guarda o estado da leitura de cada rotina
--- (quando foi consultada, falhas seguidas, se o dono já foi avisado, se a base de itens já existentes foi feita, hash do gatilho lido: se mudar, a base se refaz);
--- `rotina_itens` é a fila: um item por (rotina, item), com o Item original em `dados`.
--- `estado`: antes (existia quando a rotina nasceu, espera o dono decidir), fila, rodando, feito, falhou.
+-- Routines triggered by events (ops/rotinas/fila.mjs). `rotina_fontes` keeps the read state of each routine
+-- (when it was checked, consecutive failures, whether the owner was already told, whether the base of existing items was built, hash of the trigger read: if it changes, the base is rebuilt);
+-- `rotina_itens` is the queue: one item per (routine, item), with the original Item in `dados`.
+-- `estado`: antes (existed when the routine was created, waits for the owner to decide), fila, rodando, feito, falhou.
 create table rotina_fontes (
   rotina text primary key,
   consultada bigint,

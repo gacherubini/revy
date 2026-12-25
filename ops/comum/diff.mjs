@@ -1,4 +1,4 @@
-// Comparação por linhas, incluindo a quebra final. Não interpreta Markdown/HTML.
+// Line-by-line comparison, including the final newline. Does not interpret Markdown/HTML.
 export function diferenca(antes, depois) {
   const a = antes.match(/[^\n]*\n|[^\n]+$/g) || [];
   const b = depois.match(/[^\n]*\n|[^\n]+$/g) || [];
@@ -18,8 +18,8 @@ export function diferenca(antes, depois) {
   }
   for (let i = 0; i < inicio; i++) adicionar('igual', a[i]);
   const n = fimA - inicio, m = fimB - inicio, largura = m + 1;
-  // ponytail: limita a matriz a 1M células; diferenças enormes viram um bloco
-  // removido/adicionado. Mantém a comparação exata sem travar a aba.
+  // ponytail: limits the matrix to 1M cells; huge differences become one
+  // removed/added block. Keeps the comparison exact without freezing the tab.
   if ((n + 1) * largura > 1_000_000) {
     for (let i = inicio; i < fimA; i++) adicionar('removida', a[i]);
     for (let j = inicio; j < fimB; j++) adicionar('adicionada', b[j]);

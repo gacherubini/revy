@@ -1,2 +1,2 @@
--- O esforço escolhido no Novo pedido, junto do modelo. Cards de antes ficam com null e rodam sem --effort.
+-- The effort chosen in New request, along with the model. Older cards stay null and run without --effort.
 alter table esteira_cards add column esforco text;

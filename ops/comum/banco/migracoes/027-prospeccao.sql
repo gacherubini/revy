@@ -1,7 +1,7 @@
--- Agente de Prospecção, entrega 1: leads, conversas, envios, nichos, textos, rodadas, pendências e buscas.
--- O `prospeccao_controle` vem na entrega 2a.
+-- Prospecting agent, delivery 1: leads, conversations, sends, niches, texts, runs, pending items and searches.
+-- `prospeccao_controle` comes in delivery 2a.
 
--- Um lead: a `etapa` antiga de 10 valores (ops/prospeccao/etapas.mjs), as marcas e os campos do card.
+-- A lead: the old 10-value `etapa` (ops/prospeccao/etapas.mjs), the flags and the card fields.
 create table prospeccao_leads (
   id bigserial primary key,
   agente text not null,
@@ -9,9 +9,9 @@ create table prospeccao_leads (
   place_id text,
   instagram text,
   telefone text,
-  -- DDD + 8 dígitos (chaveTelefone): o jid do WhatsApp no RS vem sem o 9 extra.
+  -- Area code + 8 digits (chaveTelefone): the WhatsApp jid in RS comes without the extra 9.
   chave_telefone text,
-  -- Duplicata vinda da migração: fica, com a marca, e fora do índice único do telefone.
+  -- Duplicate from the migration: it stays, flagged, and outside the unique phone index.
   telefone_repetido boolean not null default false,
   nicho text,
   nome text not null,
@@ -48,13 +48,13 @@ create table prospeccao_leads (
   criado timestamptz not null default now(),
   atualizado timestamptz not null default now()
 );
--- Únicos na instalação, não por agente.
+-- Unique per installation, not per agent.
 create unique index prospeccao_leads_place_id on prospeccao_leads (place_id) where place_id is not null;
 create unique index prospeccao_leads_telefone on prospeccao_leads (chave_telefone) where chave_telefone is not null and not telefone_repetido;
 create unique index prospeccao_leads_instagram on prospeccao_leads (lower(instagram)) where instagram is not null;
 create index prospeccao_leads_do_agente on prospeccao_leads (agente, etapa);
 
--- Uma conversa por jid (inclusive @lid). `lida_ate` é o ts da última mensagem já lida.
+-- One conversation per jid (including @lid). `lida_ate` is the ts of the last message already read.
 create table prospeccao_conversas (
   id bigserial primary key,
   agente text not null,
@@ -67,7 +67,7 @@ create table prospeccao_conversas (
 );
 create index prospeccao_conversas_do_lead on prospeccao_conversas (lead);
 
--- `servidor` = { papel, rodada } quando a mensagem saiu pelo servidor; null quando foi o dono ou ela.
+-- `servidor` = { papel, rodada } when the message was sent by the server; null when it was the owner or the lead.
 create table prospeccao_mensagens (
   id bigserial primary key,
   conversa bigint not null references prospeccao_conversas (id) on delete cascade,
@@ -81,7 +81,7 @@ create table prospeccao_mensagens (
 );
 create index prospeccao_mensagens_da_conversa on prospeccao_mensagens (conversa, ts);
 
--- A fila de envio e o histórico. `data` é o dia de SP em que saiu (o teto conta por ela).
+-- The send queue and history. `data` is the São Paulo day it went out (the cap counts by it).
 create table prospeccao_envios (
   id bigserial primary key,
   agente text not null,
@@ -92,7 +92,7 @@ create table prospeccao_envios (
   texto text,
   nicho text,
   rodada bigint,
-  -- O id (prospeccao_mensagens) da última mensagem dela que a rodada viu: mais nova que ele recusa a resposta.
+  -- The id (prospeccao_mensagens) of the lead's last message the run saw: a newer one rejects the reply.
   ate_mensagem bigint,
   estado text not null default 'na-fila' check (estado in ('na-fila', 'enviando', 'enviado', 'recusado', 'ensaio')),
   motivo text,
@@ -117,14 +117,14 @@ create table prospeccao_nichos (
   unique (agente, slug)
 );
 
--- Listas do agente inteiro: franquias, região aceita, cidades padrão, ignorar.
+-- Lists for the whole agent: franchises, accepted region, default cities, ignore.
 create table prospeccao_agentes (
   agente text primary key,
   listas jsonb not null default '{}',
   atualizado timestamptz not null default now()
 );
 
--- Textos longos versionados: só o painel grava; desfazer é voltar uma versão.
+-- Versioned long texts: only the dashboard writes them; undo means going back one version.
 create table prospeccao_textos (
   id bigserial primary key,
   agente text not null,
@@ -155,7 +155,7 @@ create table prospeccao_rodadas (
   fim timestamptz
 );
 create index prospeccao_rodadas_do_agente on prospeccao_rodadas (agente, estado);
--- Um pedido do dono por vez por agente: o segundo (duplo clique) dá 23505, que o `pedir` traduz em 409.
+-- One owner request at a time per agent: the second (double click) raises 23505, which `pedir` turns into 409.
 create unique index prospeccao_rodadas_um_pedido on prospeccao_rodadas (agente) where tipo = 'pedido' and estado in ('na-fila', 'rodando');
 
 create table prospeccao_pendencias (

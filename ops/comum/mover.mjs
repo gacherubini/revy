@@ -1,17 +1,17 @@
 #!/usr/bin/env node
-// Move arquivos .mjs/.js de ops/ e site/ com `git mv` e reescreve todos os imports relativos
-// que apontam para eles (e os imports dos próprios arquivos movidos).
+// Moves .mjs/.js files of ops/ and site/ with `git mv` and rewrites all relative imports
+// that point to them (and the imports of the moved files themselves).
 //
-// Uso:
-//   node ops/comum/mover.mjs [--dry-run] [--sem-teste] [--raiz <dir>] <de> <para> [<de> <para> ...]
+// Usage:
+//   node ops/comum/mover.mjs [--dry-run] [--sem-teste] [--raiz <dir>] <from> <to> [<from> <to> ...]
 //
-// Caminhos relativos à raiz do repo. Por padrão leva junto o `<nome>.test.mjs` ao lado
-// (--teste-junto, ligado; --sem-teste desliga).
+// Paths relative to the repo root. By default it takes along the `<name>.test.mjs` next to it
+// (--teste-junto, on; --sem-teste turns it off).
 //
-// Reescreve: `import/export ... from "x"`, `import "x"`, `import("x")` e
-// `new URL("x", import.meta.url)`, só com especificador relativo (./ ou ../).
-// Não reescreve strings de caminho (join(RAIZ, "ops", "x.mjs"), config, shell, docs): a
-// seção "conferir à mão" do relatório lista onde elas aparecem.
+// Rewrites: `import/export ... from "x"`, `import "x"`, `import("x")` and
+// `new URL("x", import.meta.url)`, only with a relative specifier (./ or ../).
+// Does not rewrite path strings (join(RAIZ, "ops", "x.mjs"), config, shell, docs): the
+// "check by hand" section of the report lists where they appear.
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, extname, join, relative, resolve, sep } from "node:path";
@@ -19,14 +19,14 @@ import { pathToFileURL } from "node:url";
 import { raizDoMotor } from "./raizes.mjs";
 
 const RAIZ_PADRAO = raizDoMotor();
-const PASTAS = ["ops", "site", "Skills"];  // Skills/*/scripts importam de ops/
+const PASTAS = ["ops", "site", "Skills"];  // Skills/*/scripts import from ops/
 const IGNORAR = ["node_modules", "site/publico/fonts", "site/publico/marcas"];
 
 const posix = (p) => p.split(sep).join("/");
 
-// Especificador relativo entre aspas; `new URL` só vale seguido de `, import.meta.url`.
+// Quoted relative specifier; `new URL` only counts when followed by `, import.meta.url`.
 const RE_ESPEC = /(\bfrom\s*|\bimport\s*\(\s*|\bimport\s*|\bnew\s+URL\(\s*)(['"`])(\.\.?\/[^'"`\n$\\]*)\2/g;
-// Caminho absoluto de navegador entre aspas (ex.: '/fila-modelo.mjs').
+// Quoted absolute browser path (e.g. '/fila-modelo.mjs').
 const RE_ABSOLUTO = /(['"`])(\/(?!\/)[^'"`\s$\\]*)\1/g;
 
 function listar(raiz) {
@@ -44,13 +44,13 @@ function listar(raiz) {
   return achados;
 }
 
-// Especificador novo de `alvoNovo` visto de `arquivoNovo`: POSIX, sempre com ./ ou ../.
+// New specifier of `alvoNovo` as seen from `arquivoNovo`: POSIX, always with ./ or ../.
 export function especificador(arquivoNovo, alvoNovo) {
   const r = posix(relative(dirname(arquivoNovo), alvoNovo));
   return r.startsWith("../") ? r : "./" + r;
 }
 
-// Reescreve os especificadores de um arquivo. `mapa`: absoluto antigo -> absoluto novo.
+// Rewrites the specifiers of one file. `mapa`: old absolute -> new absolute.
 export function reescrever(texto, antigo, mapa) {
   const novoArquivo = mapa.get(antigo) ?? antigo;
   const trocas = [];
@@ -77,7 +77,7 @@ export function reescrever(texto, antigo, mapa) {
   return { texto: saida, trocas };
 }
 
-// Strings '/nome.mjs' (URL do navegador) cujo nome base bate com um arquivo movido.
+// '/name.mjs' strings (browser URL) whose base name matches a moved file.
 function absolutos(texto, nomes) {
   const achados = [];
   for (const m of texto.matchAll(RE_ABSOLUTO)) {
@@ -91,7 +91,7 @@ function git(raiz, args) {
   return spawnSync("git", args, { cwd: raiz, encoding: "utf8" });
 }
 
-// Ocorrências textuais do caminho antigo em arquivos versionados (fora de Projects/ e docs/historico.md).
+// Textual occurrences of the old path in versioned files (outside Projects/ and docs/historico.md).
 function conferirAMao(raiz, movimentos) {
   const padroes = new Set();
   for (const [de] of movimentos) {
@@ -108,13 +108,13 @@ function conferirAMao(raiz, movimentos) {
   for (const p of padroes) args.push("-e", p);
   args.push("--", ".", ":(exclude)Projects", ":(exclude)docs/historico.md");
   const r = git(raiz, args);
-  // Descarta linhas em que o caminho só aparece dentro de especificador relativo (esses o script já reescreve).
+  // Drops lines where the path only appears inside a relative specifier (the script already rewrites those).
   const semEspec = (l) => l.replace(/^[^:]*:\d+:/, "").replace(RE_ESPEC, "");
   return (r.stdout || "").split("\n").map((l) => l.replace(/\r$/, ""))
     .filter((l) => l && [...padroes].some((p) => semEspec(l).includes(p)));
 }
 
-// Planeja e (sem dryRun) executa. Devolve o que foi feito para o relatório e para os testes.
+// Plans and (without dryRun) executes. Returns what was done, for the report and for the tests.
 export function mover({ raiz = RAIZ_PADRAO, pares, dryRun = false, testeJunto = true }) {
   raiz = resolve(raiz);
   const mapa = new Map();

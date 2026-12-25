@@ -1,8 +1,8 @@
-// Os textos que o motor manda para fora do painel (Telegram, push, sino) no idioma do dono: a escolha dele em Ajustes ou o
-// idioma da instalação. Como no painel, a frase em português é a chave: tx`Abri o card #${n}.` procura "Abri o card #{0}." no
-// inglês do servidor (site/servidor/idioma-en.mjs). Relido no máximo a cada 2 s, para valer sem reiniciar nada.
-// Mensagem para outra pessoa: noIdiomaDe(pessoa, () => ...) faz tudo o que está dentro sair no idioma dela.
-// O que fica gravado para a tela desenhar (linha do card, passo do agente) não passa por aqui: segue em português.
+// The texts the engine sends outside the dashboard (Telegram, push, bell) in the owner's language: their choice in Settings or the
+// installation's language. As in the dashboard, the Portuguese sentence is the key: tx`Abri o card #${n}.` looks up "Abri o card #{0}." in the
+// server's English (site/servidor/idioma-en.mjs). Reread at most every 2 s, so it applies without restarting anything.
+// Message to another person: noIdiomaDe(pessoa, () => ...) makes everything inside come out in their language.
+// What is saved for the screen to draw (card line, agent step) does not go through here: it stays in Portuguese.
 import { AsyncLocalStorage } from "node:async_hooks";
 import { idiomaDaPessoa } from "../agente/idioma.mjs";
 import { criarTxDado, traduzirCom, LOCALES } from "../../site/publico/idioma.mjs";
@@ -22,13 +22,13 @@ export function idiomaDoDono() {
     try {
       const raiz = raizDoWorkspace(), pessoas = lerJson(arquivoPessoas(raiz), {});
       idioma = idiomaDaPessoa(raiz, Object.keys(pessoas).sort().find((p) => pessoas[p]?.dono === true));
-    } catch { /* sem cadastro: português */ }
+    } catch { /* not registered: Portuguese */ }
     lido = { chave, em: t, idioma };
   }
   return lido.idioma;
 }
 export const esquecerIdioma = () => { lido = null; };
-// Quem vai ler: a pessoa, ou a entrada dela no gateway (pessoa--agente). Sem ninguém, vale quem já estava valendo: o dono.
+// Who will read: the person, or their entry in the gateway (person--agent). With nobody, whoever already applied stays: the owner.
 const leitor = new AsyncLocalStorage();
 export const noIdiomaDe = (quem, fn) => {
   const pessoa = typeof quem === "string" ? quem.split("--")[0] : "";
@@ -39,19 +39,19 @@ export const noIdiomaDe = (quem, fn) => {
 };
 const idiomaAgora = () => leitor.getStore() ?? idiomaDoDono();
 export const tx = (partes, ...valores) => traduzirCom(idiomaAgora() === "en" ? textosEn : null, partes, ...valores);
-/** Uma frase pronta, já com os valores dentro ("Mandar email para ana@x.com"): acha o padrão dela. Sem inglês, fica como está. */
+/** A ready sentence, with the values already inside ("Mandar email para ana@x.com"): finds its pattern. Without English, it stays as is. */
 const doAgente = criarTxDado(textosDoAgente, partes), doPainel = criarTxDado(perguntas);
 export const txFrase = (frase) => fraseEm(idiomaAgora(), frase);
-/** A mesma coisa no idioma de outra pessoa (idiomaDaPessoa). */
+/** The same thing in another person's language (idiomaDaPessoa). */
 export const fraseEm = (idioma, frase) => {
   if (idioma !== "en") return frase;
   const t = doAgente(frase);
   return t !== frase ? t : traduzirFrase("en", frase);
 };
-/** A pergunta que o painel faz no card, e as opções dela. A do agente passa como ele a escreveu. */
+/** The question the dashboard asks on the card, and its options. The agent's goes through as the agent wrote it. */
 export const perguntaEm = (idioma, frase) => (idioma === "en" ? doPainel(frase) : frase);
 export const txPergunta = (frase) => perguntaEm(idiomaAgora(), frase);
-/** O motivo de um card travado: a frase do painel e o que faltou, dentro dela. */
+/** The reason for a stuck card: the dashboard's sentence and, inside it, what was missing. */
 export const motivoEm = (idioma, motivo) => (idioma === "en" && typeof motivo === "string" ? traduzirMotivo("en", motivo) : motivo);
 export const txMotivo = (motivo) => motivoEm(idiomaAgora(), motivo);
 export const locale = () => LOCALES[idiomaAgora()];

@@ -1,6 +1,6 @@
--- O que o agente de Prospecção fez e não deixa rastro com hora nas outras tabelas: a troca de etapa do lead, o envio que o
--- despacho recusou e a fila parada por horário ou teto. Lido pelo "Trabalho" do chat do agente (ops/prospeccao/trabalho.mjs).
--- `dados` nunca leva telefone nem texto de lead.
+-- What the Prospecting agent did and that leaves no timestamped trace in the other tables: the lead's stage change, the send that
+-- dispatch refused and the queue stopped by time or cap. Read by the "Work" view of the agent chat (ops/prospeccao/trabalho.mjs).
+-- `dados` never holds a phone number or lead text.
 create table prospeccao_eventos (
   id bigserial primary key,
   agente text not null,

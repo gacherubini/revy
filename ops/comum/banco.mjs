@@ -1,14 +1,14 @@
-// O Postgres do brain (Projects/2026-10-19-spec-banco-e-aprendizado.md): estado de operação que não é
-// conhecimento da empresa. Sobe por ops/comum/banco/compose.yml, só em 127.0.0.1.
+// The brain's Postgres (Projects/2026-10-19-spec-banco-e-aprendizado.md): operating state that is not
+// company knowledge. Started by ops/comum/banco/compose.yml, only on 127.0.0.1.
 //
-// A URL vem de BRAIN_DB_URL no ambiente ou, se faltar, só dessa linha do .env da raiz: o painel não
-// carrega o .env inteiro de propósito, e nenhuma outra variável é lida daqui.
-// Banco fora do ar vira erro com status 503 e frase fixa: quem chama mostra e não grava em outro lugar.
+// The URL comes from BRAIN_DB_URL in the environment or, if missing, only from that line of the root .env: the dashboard does not
+// load the whole .env on purpose, and no other variable is read from here.
+// An unreachable database becomes an error with status 503 and a fixed sentence: the caller shows it and does not write elsewhere.
 //
-// Uso (com BRAIN_WORKSPACE apontando o workspace):
-//   node ops/comum/banco.mjs subir      docker compose up -d com o projeto de config/cliente.json (projetoBanco)
-//   node ops/comum/banco.mjs migrar     aplica as migrações pendentes
-//   node ops/comum/banco.mjs saude      sai com 0 se o banco responde
+// Usage (with BRAIN_WORKSPACE pointing to the workspace):
+//   node ops/comum/banco.mjs subir      docker compose up -d with the project from config/cliente.json (projetoBanco)
+//   node ops/comum/banco.mjs migrar     applies pending migrations
+//   node ops/comum/banco.mjs saude      exits with 0 if the database answers
 import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -21,23 +21,23 @@ export const MIGRACOES = join(PASTA, "banco", "migracoes");
 export const FORA_DO_AR = "Banco fora do ar. Avise o dono.";
 export const MIGRACAO_FALHOU = "O banco não terminou de atualizar. Avise o dono.";
 const SEM_URL = "Banco não configurado: falta BRAIN_DB_URL no .env.";
-// Trava de migração entre processos (painel, timer e MCP sobem juntos).
+// Migration lock across processes (dashboard, timer and MCP start together).
 const TRAVA = 4_207_190;
 
-// Trava de teste: sob o runner do Node (NODE_TEST_CONTEXT) nenhum processo pode herdar o banco de verdade.
-// Em 21/12/2026 um `npm test` rodou na VPS com BRAIN_DB_URL do painel no ambiente e gravou conversas falsas em produção.
-// O primeiro processo da corrida (o que ainda não tem a marca) apaga a BRAIN_DB_URL herdada, a menos que seja a do banco de teste,
-// e deixa a marca no ambiente: os filhos herdam a marca, então a URL que o teste põe de propósito no env deles vale.
-// Testes que querem banco usam BRAIN_DB_URL_TESTE; URL passada em `env` explícito continua valendo.
+// Test lock: under the Node test runner (NODE_TEST_CONTEXT) no process may inherit the real database.
+// On 21/12/2026 an `npm test` ran on the VPS with the dashboard's BRAIN_DB_URL in the environment and wrote fake conversations to production.
+// The first process of the run (the one without the mark yet) deletes the inherited BRAIN_DB_URL, unless it is the test database's,
+// and leaves the mark in the environment: children inherit the mark, so a URL the test puts in their env on purpose does count.
+// Tests that want a database use BRAIN_DB_URL_TESTE; a URL passed in an explicit `env` still counts.
 export const naCorridaDeTestes = (env = process.env) => Boolean(env.NODE_TEST_CONTEXT);
 if (naCorridaDeTestes() && !process.env.BRAIN_TESTE_ISOLADO) {
   process.env.BRAIN_TESTE_ISOLADO = "1";
   if (process.env.BRAIN_DB_URL?.trim() !== process.env.BRAIN_DB_URL_TESTE?.trim()) delete process.env.BRAIN_DB_URL;
 }
-// O .env da raiz também não vale nos testes, a não ser numa raiz temporária que o próprio teste criou.
+// The root .env does not count in tests either, except in a temporary root that the test itself created.
 const raizTemporaria = (raiz) => { const r = resolve(raiz).toLowerCase(), t = resolve(tmpdir()).toLowerCase(); return r === t || r.startsWith(t + (r.includes("\\") ? "\\" : "/")); };
 
-// Sem `raiz`, só o ambiente: este arquivo não importa ops/comum/raizes.mjs porque o gateway o roda de uma cópia.
+// Without `raiz`, only the environment: this file does not import ops/comum/raizes.mjs because the gateway runs it from a copy.
 export function urlDoBanco({ raiz, env = process.env } = {}) {
   const doAmbiente = String(env.BRAIN_DB_URL ?? "").trim();
   if (doAmbiente) return doAmbiente;
@@ -50,31 +50,31 @@ export function urlDoBanco({ raiz, env = process.env } = {}) {
   return valor || null;
 }
 
-// O pg só carrega quando há banco para abrir: quem importa este módulo só para o aviso, o painel ou a rotina sobe sem ele.
+// pg only loads when there is a database to open: whoever imports this module just for the notice, the dashboard or the routine starts without it.
 const pg = { get Pool() { return createRequire(import.meta.url)("pg").Pool; } };
 const foraDoAr = (causa) => Object.assign(new Error(FORA_DO_AR, causa ? { cause: causa } : undefined), { status: 503 });
-// Falha de conexão (recusada, sem rota, tempo, autenticação) é "fora do ar"; erro de SQL segue como é.
+// A connection failure (refused, no route, timeout, authentication) is "out of service"; an SQL error stays as it is.
 const deConexao = (e) => !e?.migracao && (["ECONNREFUSED", "ECONNRESET", "ETIMEDOUT", "ENOTFOUND", "EHOSTUNREACH", "57P01", "57P03", "28P01", "3D000"].includes(e?.code)
   || /timeout|Connection terminated|connect/i.test(String(e?.message ?? "")));
 
-// Prazo de uma consulta: tabela travada ou banco congelado prendia as 5 conexões para sempre. Quem corta é o servidor
-// (statement_timeout); PRAZO_FOLGA_MS depois, o cliente, para o servidor que nem responde. pg_dump e LISTEN têm conexão própria.
+// Query deadline: a locked table or a frozen database held the 5 connections forever. The server does the cutting
+// (statement_timeout); PRAZO_FOLGA_MS later, the client, for a server that does not even answer. pg_dump and LISTEN have their own connection.
 const PRAZO_MS = 30_000, PRAZO_FOLGA_MS = 5_000, SEM_PRAZO_MS = 2 ** 31 - 1;
 
-// `esquema` isola os testes: cada um ganha o próprio search_path.
+// `esquema` isolates the tests: each one gets its own search_path.
 export function abrir(url, { esquema, prazoMs = PRAZO_MS } = {}) {
   if (!url) throw Object.assign(new Error(SEM_URL), { status: 503 });
   const pool = new pg.Pool({ connectionString: url, max: 5, connectionTimeoutMillis: 3000, idleTimeoutMillis: 10_000, keepAlive: true, statement_timeout: prazoMs, query_timeout: prazoMs + PRAZO_FOLGA_MS, ...(esquema && { options: `-c search_path=${esquema}` }) });
-  // Conexão parada que cai (banco reiniciou) não pode derrubar o processo.
+  // An idle connection that drops (database restarted) must not bring down the process.
   pool.on("error", () => {});
   const consultar = async (sql, valores) => {
     try { return await pool.query(sql, valores); } catch (e) { throw deConexao(e) ? foraDoAr(e) : e; }
   };
-  // Transação: `fazer` recebe um `q(sql, valores)` preso à mesma conexão. `semPrazo`: a migração, que pode levar minutos.
+  // Transaction: `fazer` receives a `q(sql, valores)` bound to the same connection. `semPrazo`: migration, which may take minutes.
   const transacao = async (fazer, { semPrazo = false } = {}) => {
     let cliente, caiu = null;
     try { cliente = await pool.connect(); } catch (e) { throw deConexao(e) ? foraDoAr(e) : e; }
-    // O pool só ouve a conexão parada: a emprestada que cai (banco reiniciou) sem ouvinte derrubaria o processo.
+    // The pool only listens to idle connections: a borrowed one that drops (database restarted) with no listener would bring down the process.
     const aoCair = (e) => { caiu = e; };
     cliente.on("error", aoCair);
     try {
@@ -84,12 +84,12 @@ export function abrir(url, { esquema, prazoMs = PRAZO_MS } = {}) {
       await cliente.query("commit");
       return r;
     } catch (e) {
-      // Prazo do cliente vencido: a consulta ainda roda no servidor, e o rollback esperaria atrás dela. A conexão é descartada.
+      // Client deadline passed: the query is still running on the server, and the rollback would wait behind it. The connection is discarded.
       if (e?.message === "Query read timeout") caiu ??= e;
       else await cliente.query("rollback").catch((x) => { caiu ??= x; });
       throw deConexao(e) ? foraDoAr(e) : e;
     } finally {
-      // A que caiu sai do pool; só a boa perde o ouvinte (a morta ainda pode emitir outro erro).
+      // The one that dropped leaves the pool; only the good one loses the listener (the dead one can still emit another error).
       if (!caiu) cliente.off("error", aoCair);
       cliente.release(caiu ?? undefined);
     }
@@ -98,7 +98,7 @@ export function abrir(url, { esquema, prazoMs = PRAZO_MS } = {}) {
 }
 
 const arquivosDe = (pasta) => readdirSync(pasta).filter((n) => /^\d{3}-[\w-]+\.sql$/.test(n)).sort();
-// Aplica em ordem os NNN-nome.sql que faltam, todos numa transação só (um que falha desfaz os outros), e devolve os aplicados.
+// Applies in order the missing NNN-name.sql files, all in a single transaction (one that fails undoes the others), and returns those applied.
 export async function migrar(banco, pasta = MIGRACOES) {
   const arquivos = arquivosDe(pasta);
   return banco.transacao(async (q) => {
@@ -116,7 +116,7 @@ export async function migrar(banco, pasta = MIGRACOES) {
   }, { semPrazo: true });
 }
 
-// As que este código traz e o banco ainda não tem. Banco nunca migrado: todas.
+// The ones this code brings that the database does not have yet. A never-migrated database: all of them.
 export async function migracoesPendentes(banco, pasta = MIGRACOES) {
   const { rows: [{ existe }] } = await banco.consultar("select to_regclass('migracoes') is not null as existe");
   const feitas = new Set(existe ? (await banco.consultar("select nome from migracoes")).rows.map((r) => r.nome) : []);
@@ -127,21 +127,21 @@ export async function saude(banco) {
   try { await banco.consultar("select 1"); return true; } catch { return false; }
 }
 
-// "ok", "fora" (configurado e sem responder) ou "sem" (instalação sem banco), para o aviso do painel. `abrirBanco` é a função preguiçosa.
+// "ok", "fora" (configured and not answering) or "sem" (installation without a database), for the dashboard notice. `abrirBanco` is the lazy function.
 export async function estadoDoBanco(abrirBanco) {
   try { await (await abrirBanco()).consultar("select 1"); return "ok"; } catch (e) { return e?.message === SEM_URL ? "sem" : "fora"; }
 }
 
-// Um banco por processo, aberto e migrado no primeiro uso. Sem URL, cada uso responde 503.
-// BRAIN_DB_ESQUEMA só existe nos testes: o processo filho (MCP) usa o schema do teste que o subiu.
-// No gateway este arquivo roda de uma cópia que leva os .mjs e não os .sql: sem a pasta ao lado,
-// as migrações vêm de `motor` (a raiz do código; `raiz` é a do workspace, que não tem ops/) ou, se ninguém o disse, de BRAIN_MOTOR,
-// que todo gateway tem: quem esquecia de passar `motor` ficava sem banco só lá, e só em produção.
+// One database per process, opened and migrated on first use. Without a URL, every use answers 503.
+// BRAIN_DB_ESQUEMA only exists in tests: the child process (MCP) uses the schema of the test that started it.
+// In the gateway this file runs from a copy that carries the .mjs files and not the .sql ones: without the folder beside it,
+// the migrations come from `motor` (the code root; `raiz` is the workspace's, which has no ops/) or, if nobody said, from BRAIN_MOTOR,
+// which every gateway has: whoever forgot to pass `motor` was left without a database only there, and only in production.
 export function bancoPreguicoso(opcoes = {}) {
   let pronto = null, dita = null;
   const ambiente = opcoes.env ?? process.env, esquema = String(ambiente.BRAIN_DB_ESQUEMA ?? ""), motor = opcoes.motor ?? ambiente.BRAIN_MOTOR;
   const pasta = opcoes.pasta ?? (existsSync(MIGRACOES) || !motor ? MIGRACOES : join(motor, "ops", "comum", "banco", "migracoes"));
-  // A falha de migração é defeito do código novo, não do banco: a causa vai ao log uma vez, e não a cada chamada.
+  // A migration failure is a defect in the new code, not in the database: the cause goes to the log once, not on every call.
   const daMigracao = (e) => {
     if (dita !== e.message) { dita = e.message; console.error(`Banco: a migração falhou e nada foi aplicado: ${e.message}`); }
     return Object.assign(new Error(MIGRACAO_FALHOU, { cause: e }), { status: 503 });

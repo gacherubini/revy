@@ -1,3 +1,3 @@
--- WhatsApp pessoal: a chave para baixar o áudio depois (endereço, chave de cifra, hashes, duração, tamanho, formato).
--- Nunca o arquivo. Some com a linha (apagada ou 90 dias); editar zera.
+-- Personal WhatsApp: the key to download the audio later (address, cipher key, hashes, duration, size, format).
+-- Never the file. Goes away with the row (deleted or 90 days); editing clears it.
 alter table whatsapp_pessoal_mensagens add column if not exists midia jsonb;

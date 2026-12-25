@@ -1,11 +1,11 @@
--- A fila de propostas (spec do banco, seção 1). Pendente é linha; aprovar grava na pasta do brain e
--- commita como antes, e a linha fica como histórico, com o motivo quando é recusada.
+-- The proposal queue (database spec, section 1). A pending one is a row; approving writes to the brain folder and
+-- commits as before, and the row stays as history, with the reason when it is rejected.
 create table propostas (
   id text primary key,
   pessoa text not null,
   tipo text not null default 'linha',
   estado text not null default 'pendente' check (estado in ('pendente', 'aprovada', 'recusada', 'expirada')),
-  -- A proposta inteira, como o painel e o rascunho a leem.
+  -- The whole proposal, as the dashboard and the draft read it.
   dados jsonb not null,
   motivo text,
   criada timestamptz not null,
