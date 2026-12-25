@@ -514,7 +514,7 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
     : null;
   // O "Abrir o app" do card na main: roda o app e o mostra por outra porta, com outra origem (porta-dos-apps.mjs).
   const appsDoPainel = esteira ? ligarApps({ raiz, banco: bancoEsteira, env: env ?? process.env, agora, estadoDe: (c) => claudeCode.ciclo?.estadoDe?.(c), portaDoPainel: () => servidor.address()?.port }) : null;
-  const rotasEsteira = esteira ? criarRotasEsteira({ raiz, banco: bancoEsteira, esteira, claudeCode, deploy, env: env ?? process.env, apps: appsDoPainel.apps }) : null;
+  const rotasEsteira = esteira ? criarRotasEsteira({ raiz, banco: bancoEsteira, esteira, claudeCode, deploy, env: env ?? process.env, apps: appsDoPainel.apps, sino }) : null;
   const esteiraLigada = () => rotasEsteira !== null && moduloLigado('desenvolvedor', raiz);
   // O chat do Desenvolvedor que cria e acompanha as tarefas (esteira.chat na config do agente, desligado por padrão).
   const tarefasDoChat = rotasEsteira ? criarTarefasDoChat({
@@ -1076,7 +1076,7 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
           if (caminho.startsWith('/api/esteira/')) {
             if (!esteiraLigada()) return json(404,{erro:'Página não encontrada.'});
             if (!ehDono()) throw erro(403,'Só o dono.');
-            const corpo = await rotasEsteira.ler(caminho,new URL(pedido.url,'http://localhost').searchParams,{dono:dono()});
+            const corpo = await rotasEsteira.ler(caminho,new URL(pedido.url,'http://localhost').searchParams,{dono:dono(),pessoa:eu()});
             if (corpo === undefined) return json(404,{erro:'Página não encontrada.'});
             resposta.setHeader('Cache-Control','no-store');
             return json(200,{...corpo,csrf});

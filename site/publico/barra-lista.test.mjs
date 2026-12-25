@@ -57,6 +57,8 @@ test('esperandoPorAgente: pedidos vivos por agente (sem agente é a Revy) e os c
   const cards = [{ tipo: 'aprovar' }, { tipo: 'pergunta' }, { tipo: 'outra-coisa' }, { tipo: 'pr-pronta' }, null]; // PR pronta sem comentário: só o sino mostra
   assert.deepEqual(esperandoPorAgente({ agentes, pendentes, cards, agora: 1000 }), { zap: 2, revy: 1, dev: 2 });
   assert.deepEqual(esperandoPorAgente({ agentes: [ag('revy')], pendentes: null, cards: [{ tipo: 'aprovar' }], agora: 1000 }), {});
+  // A card taken out of the Team page is not counted.
+  assert.deepEqual(esperandoPorAgente({ agentes, pendentes: [], cards: [{ tipo: 'travou', dismissed: true }, { tipo: 'conferir' }], agora: 1000 }), { dev: 1 });
 });
 
 test('trabalhandoPorAgente: os turnos em curso, pelo agente de cada um (sem agente é a Revy)', () => {

@@ -25,7 +25,8 @@ export const removeKey = (raiz, agent) => rmSync(fileOf(raiz, agent), { force: t
 export async function loginOfKey(token, fetchImpl = fetch) {
   let r;
   try { r = await fetchImpl(`${API}/user`, { redirect: "manual", signal: AbortSignal.timeout(TIMEOUT_MS), headers: { accept: "application/vnd.github+json", "user-agent": "revy-agents", authorization: `Bearer ${token}` } }); } catch { throw erro(502, "O GitHub não respondeu. Tente de novo."); }
-  if (r.status === 401 || r.status === 403) { await r.body?.cancel().catch(() => {}); return null; }
+  // Only 401 says that the key is bad: 403 is also how GitHub asks to slow down.
+  if (r.status === 401) { await r.body?.cancel().catch(() => {}); return null; }
   let login = null;
   try { login = r.status === 200 ? (await r.json())?.login : null; } catch { /* cut answer */ }
   if (typeof login !== "string" || !login) throw erro(502, "O GitHub não respondeu. Tente de novo.");

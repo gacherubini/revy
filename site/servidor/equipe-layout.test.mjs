@@ -753,3 +753,67 @@ test('all caught up: nothing moves on a normal page load', { skip: !CHROME, time
   assert.equal(await p.locator('.sky.rise').count(), 0);
   assert.equal(await p.evaluate(() => document.querySelector('.sky').getAnimations({ subtree: true }).length), 0);
 });
+
+// Taking a card out of "Waiting for you".
+const devAgent = { dev: reg('Desenvolvedor', 'trabalho', { esteira: { etapas: { grill: true, produto: true, design: true, dev: true, qa: true, review: true, seguranca: false }, freios: { voltas: 5, semProgresso: 2, mesmaFalha: 3, processos: 2 } } }) };
+const twoCards = [{ numero: 7, titulo: 'Tela de contas com um nome bem comprido para dar a volta', tipo: 'travou', conversa: CONVERSA, atualizado: '2026-12-10T00:00:00.000Z' }, { numero: 8, titulo: 'Relatório', tipo: 'conferir', conversa: CONVERSA.replace(/7$/, '8'), atualizado: '2026-12-11T00:00:00.000Z' }];
+const withCards = (sent, status, hold) => async ctx => {
+  await comModelo(ctx);
+  await ctx.route('**/api/esteira/esperando', r => r.fulfill({ json: { itens: twoCards } }));
+  await ctx.route('**/api/sino/dispensar', async r => { sent.push({ csrf: r.request().headers()['x-painel-csrf'], body: r.request().postDataJSON() }); await hold; await r.fulfill({ status, json: status === 200 ? { ok: true } : { erro: 'O registro do sino não está disponível agora.' } }); });
+};
+const devSetup = { agentes: devAgent, modulos: { desenvolvedor: true } };
+
+for (const [width, height, dark] of [[1440, 900, true], [1280, 800, false], [760, 900, true], [390, 844, false], [360, 780, true]]) {
+  test(`dismiss at ${width}px: the × sits at the top right of its card, over no text`, { skip: !CHROME, timeout: 60000 }, async t => {
+    const p = await subir(t, { ...devSetup, largura: width, altura: height, escuro: dark, rotas: withCards([], 200) });
+    await p.locator('#espera button[data-dismiss]').first().waitFor();
+    const m = await p.evaluate(() => [...document.querySelectorAll('#espera .card-item')].map((item) => {
+      const b = item.querySelector('button[data-dismiss]').getBoundingClientRect(), card = item.getBoundingClientRect(), panel = item.closest('aside').getBoundingClientRect();
+      const texts = [...item.querySelectorAll('.quem strong, .q > p, .ir')].flatMap((e) => { const r = document.createRange(); r.selectNodeContents(e); return [...r.getClientRects()]; });
+      return { size: Math.min(b.width, b.height), inside: b.left >= panel.left && b.right <= panel.right && b.top >= card.top, right: card.right - b.right < 12 && b.left > card.left + card.width / 2, top: b.top - card.top < 24, clear: texts.every((r) => r.right <= b.left + .5 || r.left >= b.right - .5 || r.top >= b.bottom - .5 || r.bottom <= b.top + .5), nested: Boolean(item.querySelector('a button')), sideways: document.documentElement.scrollWidth - innerWidth };
+    }));
+    assert.equal(m.length, 2);
+    for (const c of m) {
+      assert.ok(c.inside && c.right && c.top && c.clear && !c.nested && c.sideways <= 0, JSON.stringify(c));
+      if (width <= 760) assert.ok(c.size >= 44, `touch area ${c.size}`);
+    }
+  });
+}
+
+test('dismiss: the item leaves the panel, both counts and the sidebar at once; the last one brings "Tudo em dia" up', { skip: !CHROME, timeout: 60000 }, async t => {
+  const sent = [];
+  let release; const hold = new Promise((r) => { release = r; });
+  const p = await subir(t, { ...devSetup, largura: 1440, rotas: withCards(sent, 200, hold) });
+  const badge = p.locator('.sb-ag[data-id=dev] .sb-sinal[data-sinal=espera]'), row = p.locator('.eq-item[data-id=dev] .eq-cracha > [aria-hidden]');
+  await badge.filter({ hasText: '2' }).waitFor();
+  const first = p.getByRole('button', { name: `Tirar daqui: ${twoCards[0].titulo}` });
+  await first.focus(); await p.keyboard.press('Enter');
+  await badge.filter({ hasText: '1' }).waitFor();
+  assert.equal(await p.locator('#espera .card-item').count(), 1, 'gone before the server answers');
+  assert.equal(await p.locator('#espera-n').textContent(), '1');
+  assert.equal(await row.textContent(), '1');
+  assert.equal(await p.evaluate(() => document.activeElement.getAttribute('aria-label')), 'Tirar daqui: Relatório', 'focus on the next ×');
+  await p.keyboard.press('Enter');
+  await p.locator('#espera .sky.rise').waitFor();
+  assert.equal(await p.locator('#espera-n').isHidden(), true);
+  assert.equal(await row.count(), 0);
+  assert.equal(await badge.count(), 0);
+  assert.equal(await p.evaluate(() => document.activeElement.matches('aside.lado-espera')), true, 'focus stays in the panel');
+  release();
+  await p.waitForTimeout(200);
+  assert.deepEqual(sent.map((s) => s.body), [{ itens: [{ chave: 'team:card-7', versao: twoCards[0].atualizado }] }, { itens: [{ chave: 'team:card-8', versao: twoCards[1].atualizado }] }]);
+  assert.ok(sent.every((s) => s.csrf));
+});
+
+test('dismiss refused: the item and the counts come back with a short error', { skip: !CHROME, timeout: 60000 }, async t => {
+  const p = await subir(t, { ...devSetup, largura: 1440, rotas: withCards([], 503) });
+  const badge = p.locator('.sb-ag[data-id=dev] .sb-sinal[data-sinal=espera]');
+  await badge.filter({ hasText: '2' }).waitFor();
+  await p.locator('#espera button[data-dismiss]').first().click();
+  await p.locator('#espera .card-item [role=alert]').waitFor();
+  assert.equal(await p.locator('#espera .card-item').count(), 2);
+  assert.equal(await p.locator('#espera .card-item [role=alert]').textContent(), 'O registro do sino não está disponível agora.');
+  assert.equal(await p.locator('#espera-n').textContent(), '2');
+  await badge.filter({ hasText: '2' }).waitFor();
+});

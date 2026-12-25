@@ -189,9 +189,9 @@ export function createRunner({
       how = "published";
       try {
         // The marks and "the owner answered" only work with the owner's own account.
-        if (goodKeys.get(a.agent) !== key) {
+        if (goodKeys.get(a.agent) !== `${login} ${key}`) {
           if ((await keyLogin(key))?.toLowerCase() !== login.toLowerCase()) throw Object.assign(new Error("the key is of another account"), { badKey: true });
-          goodKeys.set(a.agent, key);
+          goodKeys.set(a.agent, `${login} ${key}`);
         }
         const check = async (texts) => problemOf({ texts, people: await gh.people(number, isPull), repo: a.repo, ...limits });
         const out = await publish({ store, gh, writer: createPublisher({ repo: a.repo, token: key }), a, round, isPull, result, owner: login, since, wasOpen: about.open, allowed: () => keyOf(a) === key, check });

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { readKey, removeKey, saveKey } from "./key.mjs";
+import { loginOfKey, readKey, removeKey, saveKey } from "./key.mjs";
 
 const TOKEN = `github_pat_${"a".repeat(40)}`, REPO = "dono/projeto";
 function workspace(t) {
@@ -59,4 +59,10 @@ test("a token of another GitHub account isn't saved", async (t) => {
   await assert.rejects(saveKey(raiz, "porteiro", { login: "dona", repo: REPO, token: TOKEN, fetchImpl: github({ login: "outra" }) }), (e) => e.status === 400 && /outra conta/.test(e.message));
   await assert.rejects(saveKey(raiz, "porteiro", { repo: REPO, token: TOKEN, fetchImpl: github() }), { status: 409 });
   assert.equal(readKey(raiz, "porteiro"), null);
+});
+
+test("only 401 means a bad key: anything else is tried again later", async () => {
+  const answer = (status) => async () => new Response("{}", { status });
+  assert.equal(await loginOfKey(TOKEN, answer(401)), null);
+  for (const status of [403, 429, 500, 200]) await assert.rejects(loginOfKey(TOKEN, answer(status)), { status: 502 });
 });

@@ -17,9 +17,9 @@ const BLOCK = { repo: "dono/projeto", account: "conta1", state: "rehearsal" };
 const issue = (number, over = {}) => ({ number, title: `Issue ${number}`, author: "ana", bot: false, createdAt: T0 + 3 * MIN, isPull: false, url: `${WEB}/issues/${number}`, ...over });
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
-async function bench(t, { block = BLOCK, modulos = { openSource: true, contasClaude: true }, answer = (tool) => tool("nothing_to_do", { reason: "ok" }), github = {}, limits = null, slots = null } = {}) {
+async function bench(t, { wrapStore = (s) => s, block = BLOCK, modulos = { openSource: true, contasClaude: true }, answer = (tool) => tool("nothing_to_do", { reason: "ok" }), github = {}, limits = null, slots = null } = {}) {
   const world = { issues: [], comments: [], pulls: [], messages: [], posts: [], refuse: null, keyLogin: "Dona", down: null, now: T0, tokens: 0 };
-  const banco = await emptied(), store = createStore(banco, { now: () => world.now });
+  const banco = await emptied(), store = wrapStore(createStore(banco, { now: () => world.now }));
   const raiz = mkdtempSync(join(tmpdir(), "open-source-run-")); t.after(() => rmSync(raiz, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
   mkdirSync(join(raiz, "config"));
   const write = (name, data) => writeFileSync(join(raiz, "config", name), JSON.stringify(data));
@@ -471,4 +471,11 @@ test("a file with a strange name never gets into the message", db, async (t) => 
   const b = await working(t, { github: { ...PULLS, changes: async () => ({ files: [{ path, patch: "@@ -1 +1,2 @@\n a\n+b" }], truncated: false }) },
     answer: async (tool) => { await tool("read_changes"); await tool("review", { text: "Fix 1 first.", comments: [{ path, line: 2, text: "x" }], verdict: "needs-changes" }).catch((e) => { said = e.message; }); await tool("nothing_to_do", { reason: "x" }); } });
   b.world.pulls = [pull(5)]; await b.turn(); assert.match(said ?? "", /strange name/); assert.equal(b.world.posts.length, 0);
+});
+
+test("the database fails right after the message went out: it isn't sent again", db, async (t) => {
+  let fail = true;
+  const b = await working(t, { answer: (tool) => tool("reply", { text: "Hi." }), wrapStore: (s) => ({ ...s, published: async (...x) => { if (fail) { fail = false; throw new Error("down"); } return s.published(...x); } }) });
+  b.world.issues = [issue(5)]; for (let i = 0; i < 4; i++) await b.turn(20);
+  assert.equal(fail, false); assert.equal(b.world.posts.length, 1); assert.equal(b.runs.length, 1);
 });

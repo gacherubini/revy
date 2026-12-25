@@ -44,18 +44,16 @@ export async function publish({ store, gh, writer, a, round, isPull, result, own
   const body = sign(result.text, round.id);
   const send = (comments, text = body) => (result.action === "review" ? writer.review(number, { commit: result.commit, body: text, comments }) : writer.comment(number, body));
   const lines = (result.comments ?? []).map((c) => ({ path: c.path, line: c.line, body: `${c.text}\n\n<!-- revy-round:${round.id} -->` }));
+  let out;
   try {
-    let out;
     try { out = await send(lines); } catch (e) {
       // GitHub refuses the whole review for one line it doesn't take: the comments go in the body.
       if (e?.status !== 422 || !lines.length) throw e;
       // Each one starts at the beginning of a line, so its code stays code, and the whole text is checked again.
       const whole = `${result.text}\n\n${result.comments.map((c) => `\`${c.path}\`, line ${c.line}:\n\n${c.text}`).join("\n\n")}`;
-      if (await check([whole])) throw e;
+      if (!allowed() || await check([whole])) throw e;
       out = await send([], sign(whole, round.id));
     }
-    await store.published(round.id, out.url);
-    return { url: out.url };
   } catch (e) {
     if (e?.unsure) {
       const m = (await gh.messages(number, isPull).catch(() => [])).find((x) => x.round === round.id);
@@ -64,4 +62,7 @@ export async function publish({ store, gh, writer, a, round, isPull, result, own
     } else await store.notPublished(round.id);
     throw Object.assign(new Error(FAILED), { status: e?.status, badKey: e?.badKey });
   }
+  // Out of the `try`: a failure here leaves it as unfinished, and the next round finds the message instead of sending another.
+  await store.published(round.id, out.url);
+  return { url: out.url };
 }
