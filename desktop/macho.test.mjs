@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { binariosEm, bibliotecasDe, lerMachO } from "./macho.mjs";
 import { assinarBinarios } from "./assinar-mac.mjs";
 
-// Um Mach-O só com cabeçalho e as bibliotecas pedidas.
+// A Mach-O with header only and requested libraries.
 function machO(arch, dylibs = []) {
   const comandos = dylibs.map((d) => {
     const nome = Buffer.from(`${d}\0`), b = Buffer.alloc(24 + Math.ceil(nome.length / 8) * 8);

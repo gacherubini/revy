@@ -1,5 +1,5 @@
-// A conta da barra da tela "preparando" (paginas/progresso.js). O arquivo é um script de página (sem import/export, por
-// causa da CSP e do file://): aqui ele roda num contexto à parte e devolve o mesmo RevyProgresso que a página usa.
+// "Preparing" screen bar math (paginas/progresso.js). File is page script (no import/export, because of
+// CSP and file://): here runs in separate context and returns same RevyProgresso page uses.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -13,10 +13,10 @@ vm.runInContext(readFileSync(join(aqui, "paginas", "progresso.js"), "utf8"), con
 const { PASSOS, TETO_PADRAO, criarProgresso, suavizar, porcento, textoDaFalta } = contexto.RevyProgresso;
 
 const fatias = () => Object.fromEntries(PASSOS.map((p) => [p.id, p.peso]));
-const daqui = (x) => JSON.parse(JSON.stringify(x)); // arrays do outro contexto têm outro Array.prototype
+const daqui = (x) => JSON.parse(JSON.stringify(x)); // arrays of other context have another Array.prototype
 const quase = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) <= eps, `${a} ≠ ${b}`);
 
-// Sorteio repetível, para o teste de "só para frente" ser o mesmo a cada vez.
+// Repeatable draw, so "only forward" test is same each time.
 function sorteio(semente) {
   let s = semente >>> 0;
   return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 2 ** 32);

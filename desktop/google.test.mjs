@@ -28,7 +28,7 @@ test("só a página do painel que começa a ida abre no navegador", () => {
 test("a volta traz o bilhete, junta o segredo que não saiu do app e leva o navegador para a página final", async (t) => {
   const { app, abertos, conta } = subir(t), { porta, prova } = await app.preparar(); assert.match(prova, /^[0-9a-f]{64}$/);
   const espera = app.abrir(IDA, PAINEL); await new Promise((r) => setTimeout(r, 10)); assert.deepEqual(abertos, [IDA]);
-  // Quem não sabe a prova, ou chega por outro nome (uma página que aponta um domínio para 127.0.0.1), não entrega nada.
+  // Who does not know proof, or arrives by another name (page pointing domain to 127.0.0.1), delivers nothing.
   for (const [caminho, o] of [[`/?bilhete=${BILHETE}`], [`/${"0".repeat(64)}?bilhete=${BILHETE}`], [`/${prova}`], [`/${prova}?bilhete=curto`], [`/${prova}?bilhete=${BILHETE}`, { metodo: "POST" }], [`/${prova}?bilhete=${BILHETE}`, { host: `ruim.com:${porta}` }], [`/${prova}?bilhete=${BILHETE}`, { host: `localhost:${porta}` }]]) assert.equal((await pedir(porta, caminho, o)).status, 404, caminho);
   assert.deepEqual(await pedir(porta, `/${prova}?bilhete=${BILHETE}`), { status: 303, vai: `${PAINEL}/entrar/google/pronto` });
   const [bilhete, segredo] = (await espera).split("."); assert.equal(bilhete, BILHETE); assert.equal(createHash("sha256").update(segredo).digest("hex"), prova); assert.equal(conta.voltou, 1);
@@ -46,13 +46,13 @@ test("endereço que não é do painel não abre, e antes de a ida sair a porta n
   assert.equal((await pedir(porta, `/${prova}?bilhete=${BILHETE}`)).status, 404); assert.equal(await app.abrir("https://ruim.com/entrar/google/app#passe=a", PAINEL), null); assert.deepEqual(abertos, []);
 });
 
-// O Google recusa login dentro de janela de aplicativo: o endereço do meio não pode ficar entre os que abrem nela.
+// Google refuses login inside app window: middle address cannot be among those opening in it.
 test("o Continuar com Google sai da janela do app: endereço do meio no navegador, ponte conferida e arquivo no pacote", () => {
   assert.equal(ficaNaJanela(`${ENTRADA_PADRAO}/google?volta=x`, PAINEL), false); assert.equal(ficaNaJanela(`${ENTRADA_PADRAO}/google`, "http://127.0.0.1:8787"), false);
   assert.ok(JSON.parse(ler("package.json")).build.files.includes("google.mjs"));
   const main = ler("main.mjs"), preload = ler("preload.cjs");
   for (const canal of ["revy:google-preparar", "revy:google-abrir"]) { assert.match(main, new RegExp(`ipcMain\\.handle\\("${canal}", \\(e[^)]*\\) => \\(doPainel\\(e\\) \\? `)); assert.ok(preload.includes(`"${canal}"`)); }
   assert.match(main, /const doPainel = \(e\) => e\.senderFrame === e\.sender\.mainFrame && naOrigemDoPainel\(/);
-  // O login do Cloudflare Access segue na janela, sem dizer que é um app.
+  // Cloudflare Access login goes on in window, without saying it is app.
   assert.doesNotMatch(agenteSemElectron("Mozilla/5.0 (Windows NT 10.0) AppleWebKit/537.36 (KHTML, like Gecko) revy-desktop/0.4.0 Chrome/140.0.0.0 Electron/38.0.0 Safari/537.36"), /Electron|revy/i);
 });

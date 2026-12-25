@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
 import { SERVICOS_DO_APP, criarSupervisor, esperaParaVoltar } from "./supervisor.mjs";
 
-// Relógio de mentira: avançar(ms) dispara, em ordem, o que venceu.
+// Fake clock: avançar(ms) fires, in order, what is due.
 function relogio() {
   let agora = 0, seq = 0;
   const fila = new Map();
@@ -78,11 +78,11 @@ test("rodada periódica: começa depois do atraso, não sobrepõe a anterior e �
   assert.equal(p.abertos.length, 0);
   await r.avancar(30_000);
   assert.equal(p.abertos.length, 1);
-  await r.avancar(120_000); // aos 90 e 150 s a primeira ainda roda: nenhuma outra sai
+  await r.avancar(120_000); // at 90 and 150 s first still runs: no other starts
   assert.equal(p.abertos.length, 1);
-  await r.avancar(30_000); // 150 s de rodada (aos 180 s): morta
+  await r.avancar(30_000); // 150 s of round (at 180 s): killed
   assert.equal(p.abertos[0].morto, true);
-  await r.avancar(30_000); // 210 s: a próxima rodada da agenda
+  await r.avancar(30_000); // 210 s: next schedule round
   assert.equal(p.abertos.length, 2);
   p.sair(p.abertos[1], 0);
   await r.avancar(60_000);
@@ -126,38 +126,38 @@ test("um iniciar que lança vira queda, não derruba o supervisor", async () => 
 test("sob demanda: não sobe no ligar; subir liga uma vez; volta só se caiu com erro; desligar mata", async () => {
   const r = relogio(), p = processos();
   const s = criarSupervisor({ servicos: [{ nome: "zap", sobDemanda: true }], iniciar: p.iniciar, matar: p.matar, relogio: r });
-  assert.equal(s.subir("zap"), false); // desligado: nada
+  assert.equal(s.subir("zap"), false); // off: nothing
   s.ligar();
   await r.avancar(10 * 60_000);
   assert.equal(p.vivos("zap").length, 0);
   assert.equal(s.subir("zap"), true);
-  assert.equal(s.subir("zap"), true); // já de pé: não abre outro
+  assert.equal(s.subir("zap"), true); // already up: opens no other
   assert.equal(p.abertos.length, 1);
   p.sair(p.vivos("zap")[0], 1);
   await r.avancar(1000);
-  assert.equal(p.vivos("zap").length, 1); // caiu com erro: volta
+  assert.equal(p.vivos("zap").length, 1); // crashed with error: restarts
   p.sair(p.vivos("zap")[0], 0);
   await r.avancar(10 * 60_000);
-  assert.equal(p.vivos("zap").length, 0); // saiu por conta: fica parado até o próximo pedido
+  assert.equal(p.vivos("zap").length, 0); // exited on own: stays stopped until next request
   assert.equal(s.subir("outro"), false);
   s.subir("zap");
   await s.desligar({ prazoMs: 100 });
   assert.equal(p.vivos("zap").length, 0);
 });
 
-// O caso do PC do dono (19 dez): banco desligado, painel e gateway caindo e voltando a cada 60 s. Depois de parado,
-// nem a volta que estava na agenda nem a saída tardia de quem ignorou a morte sobem nada.
+// Owner PC case (19 Dec): database off, dashboard and gateway falling and returning every 60 s. Once stopped,
+// neither scheduled return nor late exit of one ignoring death starts anything.
 test("parado não religa: nem a volta já agendada de um serviço em queda, nem um filho que sai depois do prazo", async () => {
   const r = relogio(), p = processos();
-  const teimoso = async () => {}; // pede a morte e o processo não sai
+  const teimoso = async () => {}; // asks death and process does not exit
   const s = criarSupervisor({ servicos: [{ nome: "painel", sempre: true }, { nome: "gateway", sempre: true }], iniciar: p.iniciar, matar: teimoso, relogio: r });
   s.ligar();
   await r.avancar(0);
   const [painel, gateway] = p.abertos;
-  p.sair(painel, 1); // caiu: volta na agenda
+  p.sair(painel, 1); // crashed: returns on schedule
   assert.equal(p.abertos.length, 2);
   await s.desligar({ prazoMs: 10 });
-  p.sair(gateway, 1); // saiu só depois do prazo
+  p.sair(gateway, 1); // exited only after deadline
   await r.avancar(10 * 60_000);
   assert.equal(p.abertos.length, 2, "nada subiu depois de parado");
   assert.deepEqual(Object.values(s.estado()).map((e) => e.rodando), [false, false]);

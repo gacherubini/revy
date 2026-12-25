@@ -149,7 +149,7 @@ test("primeira tela: no Windows e no Mac, a escolha do modo; quem já usava um s
   assert.deepEqual(primeiraTela({ modo: "local", endereco: "http://127.0.0.1:8787" }, "win32"), { local: true });
   assert.deepEqual(primeiraTela({ endereco: "https://painel.exemplo.com" }, "win32"), { painel: "https://painel.exemplo.com" });
   assert.deepEqual(primeiraTela({}, "darwin"), { tela: "modo" });
-  // As versões de antes no Mac não gravavam o modo: só o endereço, ou nulo depois do "Trocar o servidor…".
+  // Previous Mac versions did not write mode: only address, or null after "Change server…".
   assert.deepEqual(primeiraTela({ endereco: "https://painel.exemplo.com" }, "darwin"), { painel: "https://painel.exemplo.com" });
   assert.deepEqual(primeiraTela({ modo: null, endereco: "https://painel.exemplo.com" }, "darwin"), { painel: "https://painel.exemplo.com" });
   assert.deepEqual(primeiraTela({ modo: null }, "darwin"), { tela: "modo" });
@@ -169,7 +169,7 @@ test("idioma: instalação nova abre em inglês, também num computador em portu
   const { idioma, guardar } = idiomaDoApp({ config: {}, sistema: "pt" });
   assert.deepEqual([idioma, guardar], ["en", "en"]);
   assert.equal(idiomaDoApp({ config: { idioma: guardar, modo: "remoto" }, sistema: "pt" }).idioma, "en");
-  assert.deepEqual(idiomaDoApp({ ambiente: "pt", config: {}, sistema: "pt" }), { idioma: "pt", guardar: "en" }); // o ambiente não vira escolha
+  assert.deepEqual(idiomaDoApp({ ambiente: "pt", config: {}, sistema: "pt" }), { idioma: "pt", guardar: "en" }); // environment does not become choice
 });
 
 test("idioma: quem já usava o app antes de haver a escolha fica no do computador, e isso é guardado", () => {
@@ -196,13 +196,13 @@ test("depois de ligar o modo local o app abre a Configuração do painel; o pass
 
 test("menu do botão direito: só o que vale onde o clique caiu", () => {
   const tudo = { canCut: true, canCopy: true, canPaste: true, canSelectAll: true };
-  // Texto selecionado numa bolha do chat (não editável): Copiar e Selecionar tudo; nada de Recortar nem Colar.
+  // Selected text in chat bubble (not editable): Copy and Select all; no Cut or Paste.
   assert.deepEqual(itensDoMenuDeContexto({ editFlags: tudo, isEditable: false, selectionText: "oi" }).map((i) => i.papel), ["copy", "selectAll"]);
-  // Campo de texto com seleção: os quatro.
+  // Text field with selection: all four.
   assert.deepEqual(itensDoMenuDeContexto({ editFlags: tudo, isEditable: true, selectionText: "oi" }).map((i) => i.papel), ["cut", "copy", "paste", "selectAll"]);
-  // Campo de texto sem seleção: Colar e Selecionar tudo.
+  // Text field without selection: Paste and Select all.
   assert.deepEqual(itensDoMenuDeContexto({ editFlags: tudo, isEditable: true, selectionText: "" }).map((i) => i.papel), ["paste", "selectAll"]);
-  // O Chromium diz que não dá: o item não entra.
+  // Chromium says it cannot: item does not enter.
   assert.deepEqual(itensDoMenuDeContexto({ editFlags: { canSelectAll: true }, isEditable: false, selectionText: "oi" }).map((i) => i.papel), ["selectAll"]);
   assert.deepEqual(itensDoMenuDeContexto({}), []);
 });
@@ -224,8 +224,8 @@ test("menu da aplicação: o Editar sempre está lá (atalhos de copiar e colar)
   assert.ok(!menuDaAplicacao(false).some((m) => m.role === "appMenu"));
 });
 
-// A aba "Neste computador" dos Ajustes manda só o nome da ação: nada que a página diga vira caminho ou endereço, e o Acesso completo
-// não está na lista. Trocar de modo pergunta antes, pela bandeja e pelos Ajustes.
+// Settings "This computer" tab sends only action name: nothing page says becomes path or address, and Full access
+// is not in list. Changing mode asks first, by tray and Settings.
 test("a ponte de Neste computador confere quem pede e só aceita as quatro ações", () => {
   const main = readFileSync(new URL("./main.mjs", import.meta.url), "utf8"), preload = readFileSync(new URL("./preload.cjs", import.meta.url), "utf8");
   assert.match(main, /ipcMain\.handle\("revy:este-computador", \(e\) => \{\s+if \(!daAtualizacao\(e\)\) return null;/);

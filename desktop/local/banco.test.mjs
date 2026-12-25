@@ -1,4 +1,4 @@
-// Postgres embutido do modo B com os binários de verdade: sobe, atende, para limpo e se recupera de um app que caiu.
+// Mode B embedded Postgres with real binaries: starts, serves, stops clean and recovers from crashed app.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, mkdtempSync, readFileSync } from "node:fs";
@@ -10,7 +10,7 @@ import { argumentosDoInitdb, argumentosDeSubir, bancoEmbutido, pastaDosBinarios 
 
 const BIN = pastaDosBinarios();
 const SEM_BINARIOS = !existsSync(join(BIN, process.platform === "darwin" ? "pg_ctl" : "pg_ctl.exe")) ? "só no Windows, com @embedded-postgres/windows-x64, e no Mac, com recursos/" : false;
-// No Mac do GitHub só o motor montado em recursos/ tem as dependências.
+// On GitHub Mac only engine built in recursos/ has dependencies.
 const REPO = join(import.meta.dirname, "..", "..");
 const motor = existsSync(join(REPO, "node_modules", "pg")) ? REPO : join(import.meta.dirname, "..", "recursos", "motor");
 const comPg = async () => (await import(pathToFileURL(createRequire(join(motor, "package.json")).resolve("pg")).href)).default;
@@ -38,12 +38,12 @@ test("sobe, atende, e o parar desliga limpo (checkpoint de desligamento, sem pos
   const dados = join(mkdtempSync(join(tmpdir(), "banco-")), "pg");
   const porta = portaDeTeste();
   const banco = bancoEmbutido({ bin: BIN, dados, porta, senha: "s3nha-de-teste" });
-  t.after(() => banco.parar()); // teste que falha no meio não deixa servidor de pé
+  t.after(() => banco.parar()); // test failing midway leaves no server up
   assert.equal(await banco.criarSeFalta(), true);
   assert.equal(await banco.criarSeFalta(), false);
   await banco.subir();
   assert.equal((await consultar(porta, "s3nha-de-teste", "select 1 as um"))[0].um, 1);
-  // Uma conexão aberta não pode segurar o desligamento.
+  // An open connection cannot hold shutdown.
   const pg = await comPg();
   const presa = new pg.Client({ connectionString: `postgres://brain:s3nha-de-teste@127.0.0.1:${porta}/postgres` });
   presa.on("error", () => {});
@@ -63,7 +63,7 @@ test("o app caiu com o banco de pé: o próximo subir para o antigo e sobe de no
   t.after(() => primeiro.parar());
   await primeiro.criarSeFalta();
   await primeiro.subir();
-  // Outro objeto (o app aberto de novo), outra porta: o banco que ficou de pé sai antes.
+  // Another object (app opened again), another port: database left up stops first.
   const outraPorta = porta + 1;
   const segundo = bancoEmbutido({ bin: BIN, dados, porta: outraPorta, senha: "outra-senha-1" });
   assert.equal(await segundo.rodando(), true);

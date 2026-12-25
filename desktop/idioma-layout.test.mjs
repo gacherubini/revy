@@ -1,4 +1,4 @@
-// A escolha de idioma nas telas da primeira abertura, no Chrome: troca na hora, não perde o que foi digitado e vai ao app.
+// Language choice on first opening screens, in Chrome: swaps at once, does not lose typed and goes to app.
 import test, { after } from "node:test";
 import assert from "node:assert/strict";
 import { dirname, join } from "node:path";
@@ -16,8 +16,8 @@ async function abrir(t, nome, { idioma = "pt", largura = 1280, altura = 820 } = 
   t.after(() => p.close());
   const erros = [];
   p.on("pageerror", (e) => erros.push(e.message));
-  p.on("console", (m) => { if (m.type() === "error") erros.push(m.text()); }); // o que o CSP barrar sai aqui
-  // A ponte do preload.cjs, que só o Electron põe.
+  p.on("console", (m) => { if (m.type() === "error") erros.push(m.text()); }); // what CSP bars comes out here
+  // preload.cjs bridge, which only Electron sets.
   await p.addInitScript(() => {
     window.pedidos = [];
     window.revy = {
@@ -36,7 +36,7 @@ test("primeira tela: English troca a tela inteira na hora, avisa o app e segue d
   assert.equal(await p.locator("h1").innerText(), "Where will Revy Agents run?");
   assert.doesNotMatch(await corpo(), /[ãçé]/);
   assert.equal(await p.locator("html").getAttribute("lang"), "en");
-  assert.deepEqual(await p.locator(".idioma span").allInnerTexts(), ["English", "Português"]); // cada um na própria língua
+  assert.deepEqual(await p.locator(".idioma span").allInnerTexts(), ["English", "Português"]); // each in own language
   assert.ok(await p.getByRole("group", { name: "Language" }).isVisible());
   assert.deepEqual(await pedidos(), ["en"]);
   await p.reload();

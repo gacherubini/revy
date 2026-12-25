@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fracaoDoArquivo, leitorDoNpm, npmQueConta } from "./progresso-npm.mjs";
 
-// Trecho no formato do log silly do npm 11 instalando o openclaw (gravado em 21 dez 2026, encurtado).
+// Excerpt in npm 11 silly log format installing openclaw (recorded 21 Dec 2026, shortened).
 const LOG = [
   "npm verbose cli C:\\node.exe C:\\npm-cli.js",
   "npm http fetch GET 200 https://registry.npmjs.org/openclaw 1037ms (cache miss)",
@@ -33,14 +33,14 @@ test("leitorDoNpm: resolver, baixar (o pacote principal pesa mais) e scripts, se
   assert.equal(saidas[0], null, "linha que não é de progresso");
   for (let i = 1; i < dadas.length; i++) assert.ok(dadas[i].fracao >= dadas[i - 1].fracao, "a fração não volta");
   for (const d of dadas) assert.ok(d.fracao <= d.teto && d.teto <= 0.99);
-  // Resolvendo: abaixo de 0,12, sem total.
+  // Resolving: below 0.12, without total.
   assert.ok(saidas[2].fracao > 0 && saidas[5].fracao < 0.12 && saidas[5].teto === 0.12);
-  // Baixando: antes do pacote principal o teto é a parte dele; depois dele, a fração passa da parte dele.
+  // Downloading: before main package ceiling is its share; after, fraction passes its share.
   assert.equal(saidas[6].fracao, 0.12);
   assert.ok(saidas[6].teto > 0.12 && saidas[6].teto < 0.6);
   assert.ok(saidas[9].fracao >= saidas[6].teto - 1e-9);
   assert.equal(saidas[9].teto, 0.95);
-  // Os outros três de quatro escolhidos: 3/3 da parte deles.
+  // Other three of four picked: 3/3 of their share.
   assert.equal(saidas[13].fracao, 0.95);
   assert.deepEqual(saidas[14], { fracao: 0.95, teto: 0.99 });
   assert.deepEqual(comecou, ["openclaw", "ms"]);
@@ -76,9 +76,9 @@ test("npmQueConta: roda sem travar, passa cada linha, e o stderr que volta é s�
   assert.match(r.stderr, /npm error 404 Not Found - install falhar --loglevel=silly\n$/);
   assert.doesNotMatch(r.stderr, /placeDep|http fetch/);
   assert.equal((await executar(process.execPath, [falso, "install"], { cwd: pasta })).status, 0);
-  // Quem lê a linha não derruba a instalação.
+  // Who reads line does not take install down.
   assert.equal((await npmQueConta(() => { throw new Error("x"); })(process.execPath, [falso], { cwd: pasta })).status, 0);
-  // Sem executável: status 1, sem lançar.
+  // Without executable: status 1, without throwing.
   assert.equal((await executar(join(pasta, "nao-existe.exe"), [falso], { cwd: pasta })).status, 1);
 });
 

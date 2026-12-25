@@ -1,4 +1,4 @@
-// Os passos do modo B rodando de verdade num processo à parte, com o motor deste repo.
+// Mode B steps running for real in separate process, with this repo engine.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
@@ -62,7 +62,7 @@ test("workspace: pasta com outras coisas é recusada, sem mexer nela", { timeout
   assert.equal(existsSync(join(ws, ".git")), false);
 });
 
-// No Mac do GitHub só o motor montado em recursos/ tem as dependências.
+// On GitHub Mac only engine built in recursos/ has dependencies.
 const MOTOR_COM_PG = existsSync(join(MOTOR, "node_modules", "pg")) ? MOTOR : join(import.meta.dirname, "..", "recursos", "motor");
 const SEM_PG = !existsSync(join(pastaDosBinarios(), process.platform === "darwin" ? "pg_ctl" : "pg_ctl.exe")) ? "só no Windows e no Mac, com os binários do Postgres" : false;
 test("migrar: cria a base brain e roda as migrações do motor no Postgres embutido", { skip: SEM_PG, timeout: 180_000 }, async (t) => {
@@ -79,8 +79,8 @@ test("migrar: cria a base brain e roda as migrações do motor no Postgres embut
   assert.equal(de2.status, 0);
 });
 
-// baixar sem rede: o Claude Code já "está aqui" (pasta falsa na versão pedida), e o npm é um script que só deixa no
-// --prefix um OpenClaw falso da versão pedida. O pacote do instalador é um tgz de verdade, montado com o tar do Windows.
+// download without network: Claude Code already "here" (fake folder at requested version), and npm is script only leaving in
+// --prefix a fake OpenClaw of requested version. Installer package is real tgz, built with Windows tar.
 const FIXA = JSON.parse(readFileSync(join(MOTOR, "package.json"), "utf8")).brain.openclaw;
 const NPM_FALSO = `
 const fs = require("node:fs"), path = require("node:path");

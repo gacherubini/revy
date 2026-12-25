@@ -1,4 +1,4 @@
-// Toda frase que a pessoa lê no app tem inglês: as telas, os menus, os avisos e os erros. E o português fica igual.
+// Every sentence person reads in app has English: screens, menus, notices and errors. Portuguese stays equal.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";

@@ -1,6 +1,6 @@
-// O bilhete do app, de ponta a ponta: o app abre o painel de verdade como faz no computador da pessoa (supervisor → servico.mjs →
-// painel, com um processo no meio) e entra só com o que sai da própria memória. Quem fala com o painel por HTTP, lê o workspace ou
-// enxerga a linha de comando dos processos não acha com que entrar.
+// App ticket, end to end: app opens real dashboard as on person computer (supervisor → servico.mjs →
+// dashboard, with a process in middle) and enters only with what comes from own memory. Who talks to dashboard over HTTP, reads workspace or
+// sees process command lines finds nothing to enter with.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
@@ -31,13 +31,13 @@ test("o app entra com o bilhete, sem senha; de novo com o mesmo, ou sem ele, nin
   const perfil = await (await fetch(`${origem}/api/perfil`, { headers: { cookie } })).json();
   assert.equal(perfil.id, "ana-souza"); assert.equal(perfil.semSenha, true);
   await assert.rejects(entrarComBilhete(origem, bilhete, { vezes: 2, pausaMs: 10 }), /respondeu 401/);
-  // Um bilhete inventado por quem está na mesma máquina.
+  // A ticket invented by someone on same machine.
   await assert.rejects(entrarComBilhete(origem, novoBilhete(null), { vezes: 2, pausaMs: 10 }), /respondeu 401/);
   assert.equal((await fetch(`${origem}/api/perfil`)).status, 401);
-  // O bilhete por usar não está em arquivo nenhum do workspace, nem no log do painel.
+  // Unused ticket is in no workspace file nor dashboard log.
   const solto = novoBilhete(s);
   for (const e of readdirSync(ws, { recursive: true, withFileTypes: true })) if (e.isFile() && !e.parentPath.includes("objects")) assert.ok(!readFileSync(join(e.parentPath, e.name), "latin1").includes(solto), e.name);
-  // Entrar de novo tira a sessão velha; o painel que cai e volta continua recebendo.
+  // Entering again removes old session; dashboard falling and returning keeps receiving.
   const nova = await entrarComBilhete(origem, solto, { cookie }); assert.ok(nova.length);
   assert.equal((await fetch(`${origem}/api/perfil`, { headers: { cookie } })).status, 401);
   await s.reiniciar("painel"); await new Promise((r) => setTimeout(r, 300)); await noAr();

@@ -89,7 +89,7 @@ test("Info.plist, bundle e lugar", () => {
   assert.match(lugarRecusado(null), /não achei/);
 });
 
-// Disco de mentira: um Set de caminhos e a lista do que rodou. `falhar`: "op caminho" que dá erro.
+// Fake disk: a Set of paths and list of what ran. `falhar`: "op path" that errors.
 function disco(caminhos, falhar = new Set()) {
   const feitos = [];
   const talvez = (chave) => { if (falhar.has(chave)) throw new Error(`falhou: ${chave}`); };
@@ -137,7 +137,7 @@ test("troca: falhou ao copiar ou ao tirar o atual, o atual nem sai do lugar", as
 test("troca: sobrar o .old não é erro", async () => {
   const linhas = [];
   const d = disco(new Set([APP, NOVO]));
-  // só o último remover do .old (o da limpeza) falha
+  // only last .old remove (cleanup's) fails
   const remover = d.remover;
   d.remover = async (a) => { if (a === `${APP}.old` && d.caminhos.has(a)) throw new Error("ocupado"); return remover(a); };
   await trocarBundle(planoDeTroca(APP, NOVO), d, (l) => linhas.push(l));
@@ -145,7 +145,7 @@ test("troca: sobrar o .old não é erro", async () => {
   assert.ok(linhas.some((l) => /sobrou/.test(l)));
 });
 
-// --- o atualizador inteiro, com rede e disco de mentira ---
+// --- the whole updater, with fake network and disk ---
 const ZIP = Buffer.from("zip de verdade");
 const SHA = createHash("sha512").update(ZIP).digest("base64");
 const plist = (id, v) => `<key>CFBundleIdentifier</key><string>${id}</string><key>CFBundleShortVersionString</key><string>${v}</string>`;

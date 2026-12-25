@@ -13,7 +13,7 @@ test("node.exe ao lado do app: criado uma vez, mantido, e refeito quando o app �
   assert.equal(node, join(pasta, "node.exe"));
   assert.equal(readFileSync(node, "utf8"), "versao 1");
   assert.equal(garantirNode(exe, "win32"), node);
-  // O instalador apaga o Revy.exe e grava o novo: o link físico antigo ficaria com o conteúdo velho.
+  // Installer deletes Revy.exe and writes new: old hard link would stay with old content.
   rmSync(exe);
   writeFileSync(exe, "versao 2, maior");
   garantirNode(exe, "win32");
@@ -43,7 +43,7 @@ test("Acesso completo: grava terminal e o Claude sem terminal no cliente.json, m
   assert.equal(gravarAcesso(ws, true), true);
   let c = JSON.parse(readFileSync(join(ws, "config", "cliente.json"), "utf8"));
   assert.deepEqual(c, { nome: "Revy", terminal: true, claudeSemTerminal: true, modulos: { desenvolvedor: true } });
-  assert.equal(gravarAcesso(ws, true), false); // nada mudou
+  assert.equal(gravarAcesso(ws, true), false); // nothing changed
   gravarAcesso(ws, false);
   c = JSON.parse(readFileSync(join(ws, "config", "cliente.json"), "utf8"));
   assert.equal(c.terminal, false);

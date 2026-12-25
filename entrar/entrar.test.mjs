@@ -1,4 +1,4 @@
-// O endereço do meio: para onde ele aceita devolver, a página que confirma o painel e o que ele se recusa a entregar.
+// Middle address: where it accepts returning, page confirming dashboard and what it refuses to deliver.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -60,7 +60,7 @@ test('painel na internet: a primeira vez mostra o endereço e pede um clique; de
   assert.match(sim.headers.get('set-cookie'), /^__Host-paineis=[\w-]{16}; HttpOnly; Secure; SameSite=None; Path=\/; Max-Age=\d+$/); assert.doesNotMatch(sim.headers.get('set-cookie'), /Domain/);
   const cookie = sim.headers.get('set-cookie').split(';')[0];
   assert.equal((await ir({ volta: PAINEL }, { cookie })).status, 302);
-  // Só aquele: outro nome, outra porta ou um cookie inventado perguntam de novo.
+  // Only that one: another name, port or invented cookie asks again.
   for (const [volta, c] of [[`https://outro.com${FIM}`, cookie], [`https://painel.exemplo.com:8443${FIM}`, cookie], [PAINEL, '__Host-paineis=inventado'], [PAINEL, `outro${cookie}`]]) assert.equal((await ir({ volta }, { cookie: c })).status, 200, volta);
 });
 
@@ -77,7 +77,7 @@ test('o sim só vale vindo da nossa página, e o cookie não cresce sem fim', as
   assert.equal(cookie.split('.').length, 20); assert.equal((await ir({ volta: `https://p24.com${FIM}` }, { cookie })).status, 302); assert.equal((await ir({ volta: `https://p0.com${FIM}` }, { cookie })).status, 200);
 });
 
-// O navegador que já disse sim ao painel: a volta só vale nele.
+// Browser already said yes to dashboard: return only counts in it.
 const marcaPara = async (volta) => (await postar('/google', ida({ volta }), { origin: ENTRAR })).headers.get('set-cookie').split(';')[0];
 const VISTO = await marcaPara(PAINEL), devolver = (campos, cabecalhos = {}) => postar('/google/retorno', campos, { origin: 'https://accounts.google.com', cookie: VISTO, ...cabecalhos });
 const estadoDe = (mais = {}) => b64({ volta: PAINEL, estado: ESTADO, desafio: DESAFIO, ...mais });
@@ -86,11 +86,11 @@ test('a volta entrega o token ao painel dele, depois do #', async () => {
   assert.equal(r.status, 303); const url = new URL(r.headers.get('location')); assert.equal(url.origin + url.pathname + url.search, PAINEL);
   assert.deepEqual(Object.fromEntries(new URLSearchParams(url.hash.slice(1))), { id_token, estado: ESTADO });
   for (const [error, erro] of [['access_denied', 'cancelou'], ['server_error', 'falhou'], ['<script>', 'falhou']]) assert.equal((await devolver(new URLSearchParams({ error, state: estadoDe() }))).headers.get('location'), `${PAINEL}#erro=${erro}&estado=${ESTADO}`);
-  // No próprio computador não há o que confirmar.
+  // On own computer nothing to confirm.
   const local = await devolver(new URLSearchParams({ id_token: token({ nonce: nonce(LOCAL) }), state: estadoDe({ volta: LOCAL }) }), { cookie: '' }); assert.equal(local.status, 303); assert.ok(local.headers.get('location').startsWith(`${LOCAL}#`));
 });
 
-// O link do Google qualquer um sabe montar: quem chega à volta sem ter confirmado o painel aqui não entrega o email a ninguém.
+// Anyone knows how to build Google link: who reaches return without confirming dashboard here delivers email to nobody.
 test('a volta para um painel que este navegador não confirmou não entrega nada', async () => {
   const id_token = token({ nonce: nonce(PAINEL), email: 'ana@exemplo.com' }), outro = await marcaPara(`https://outro.com${FIM}`);
   for (const cookie of ['', '__Host-paineis=inventado', outro, `outro${VISTO}`]) for (const campos of [{ id_token }, { error: 'access_denied' }]) {

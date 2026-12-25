@@ -1,4 +1,4 @@
-// O modo local no Mac: as regras que dependem da plataforma, testadas em qualquer sistema.
+// Local mode on Mac: platform rules tested on any system.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
