@@ -29,12 +29,12 @@ const RUINS = [
   `https://${'a'.repeat(63)}.${'b'.repeat(63)}.${'c'.repeat(63)}.${'d'.repeat(63)}.${'e'.repeat(30)}.com${FIM}`, `https://painel.com:99999${FIM}`,
 ];
 
-test('a volta: https em qualquer lugar, http só neste computador, e escrita só do jeito do navegador', () => {
+test('the return: https anywhere, http only on this computer, and written only the browser way', () => {
   for (const boa of [LOCAL, PAINEL, `http://127.0.0.1:9000${FIM}`, `http://[::1]:8787${FIM}`, `http://localhost${FIM}`, `https://painel.com:8443${FIM}`, `https://xn--pinel-0ta.com${FIM}`]) assert.equal(lerVolta(boa)?.href, boa, boa);
   for (const ruim of [...RUINS, null, undefined, 1, {}, ['https://painel.com']]) assert.equal(lerVolta(ruim), null, String(ruim));
 });
 
-test('a ida com qualquer coisa fora do lugar não chega ao Google', async () => {
+test('a go with anything out of place does not reach Google', async () => {
   for (const mudar of [...RUINS.map((volta) => ({ volta })), { estado: 'curto' }, { estado: `${'e'.repeat(42)}=` }, { estado: 'e'.repeat(44) }, { desafio: '' }, { desafio: `${'d'.repeat(42)} ` }]) {
     const r = await ir(mudar); assert.equal(r.status, 400, JSON.stringify(mudar)); assert.equal(r.headers.get('location'), null); assert.ok(!(await r.text()).includes('accounts.google.com'));
   }
@@ -42,7 +42,7 @@ test('a ida com qualquer coisa fora do lugar não chega ao Google', async () => 
   assert.equal((await atender(new Request(`http://entrar.exemplo.com/google?${ida()}`))).status, 400, 'sem https');
 });
 
-test('painel deste computador: direto ao Google, com o token preso ao endereço e à entrada', async () => {
+test('dashboard on this computer: straight to Google, token bound to address and entry', async () => {
   const r = await ir(); assert.equal(r.status, 302);
   const url = new URL(r.headers.get('location')), q = Object.fromEntries(url.searchParams);
   assert.equal(url.origin + url.pathname, 'https://accounts.google.com/o/oauth2/v2/auth');
@@ -51,7 +51,7 @@ test('painel deste computador: direto ao Google, com o token preso ao endereço 
   assert.equal(await nonceDe(LOCAL, DESAFIO), nonceDoPainel(LOCAL, DESAFIO), 'a conta é a mesma dos dois lados');
 });
 
-test('painel na internet: a primeira vez mostra o endereço e pede um clique; depois vai direto', async () => {
+test('dashboard on internet: first time shows address and asks one click; then goes straight', async () => {
   const r = await ir({ volta: PAINEL }), html = await r.text(); assert.equal(r.status, 200); assert.equal(r.headers.get('set-cookie'), null);
   assert.match(html, /<h1>Entrar em <span class="painel">painel\.exemplo\.com<\/span><\/h1>/); assert.match(html, /<form method="post" action="\/google">/); assert.doesNotMatch(html, /accounts\.google\.com|http-equiv/);
   assert.match(await (await ir({ volta: PAINEL, idioma: 'en' })).text(), /Sign in to <span class="painel">painel\.exemplo\.com/);
@@ -64,7 +64,7 @@ test('painel na internet: a primeira vez mostra o endereço e pede um clique; de
   for (const [volta, c] of [[`https://outro.com${FIM}`, cookie], [`https://painel.exemplo.com:8443${FIM}`, cookie], [PAINEL, '__Host-paineis=inventado'], [PAINEL, `outro${cookie}`]]) assert.equal((await ir({ volta }, { cookie: c })).status, 200, volta);
 });
 
-test('o sim só vale vindo da nossa página, e o cookie não cresce sem fim', async () => {
+test('yes counts only from our page, and cookie does not grow forever', async () => {
   for (const cabecalhos of [{}, { origin: 'https://ruim.com' }, { origin: 'null' }, { origin: 'null', 'sec-fetch-site': 'cross-site' }, { origin: 'null', 'sec-fetch-site': 'same-site' }, { origin: 'https://ruim.com', 'sec-fetch-site': 'same-origin' }]) {
     const r = await postar('/google', ida({ volta: PAINEL }), cabecalhos); assert.equal(r.status, 403, JSON.stringify(cabecalhos)); assert.equal(r.headers.get('set-cookie'), null);
   }
@@ -81,7 +81,7 @@ test('o sim só vale vindo da nossa página, e o cookie não cresce sem fim', as
 const marcaPara = async (volta) => (await postar('/google', ida({ volta }), { origin: ENTRAR })).headers.get('set-cookie').split(';')[0];
 const VISTO = await marcaPara(PAINEL), devolver = (campos, cabecalhos = {}) => postar('/google/retorno', campos, { origin: 'https://accounts.google.com', cookie: VISTO, ...cabecalhos });
 const estadoDe = (mais = {}) => b64({ volta: PAINEL, estado: ESTADO, desafio: DESAFIO, ...mais });
-test('a volta entrega o token ao painel dele, depois do #', async () => {
+test('the return hands token to its dashboard, after the #', async () => {
   const id_token = token({ nonce: nonce(PAINEL), email: 'ana@exemplo.com' }), r = await devolver(new URLSearchParams({ id_token, state: estadoDe() }));
   assert.equal(r.status, 303); const url = new URL(r.headers.get('location')); assert.equal(url.origin + url.pathname + url.search, PAINEL);
   assert.deepEqual(Object.fromEntries(new URLSearchParams(url.hash.slice(1))), { id_token, estado: ESTADO });
@@ -91,7 +91,7 @@ test('a volta entrega o token ao painel dele, depois do #', async () => {
 });
 
 // Anyone knows how to build Google link: who reaches return without confirming dashboard here delivers email to nobody.
-test('a volta para um painel que este navegador não confirmou não entrega nada', async () => {
+test('return to a dashboard this browser did not confirm hands nothing', async () => {
   const id_token = token({ nonce: nonce(PAINEL), email: 'ana@exemplo.com' }), outro = await marcaPara(`https://outro.com${FIM}`);
   for (const cookie of ['', '__Host-paineis=inventado', outro, `outro${VISTO}`]) for (const campos of [{ id_token }, { error: 'access_denied' }]) {
     const r = await devolver(new URLSearchParams({ ...campos, state: estadoDe() }), { cookie }); assert.equal(r.status, 400, cookie); assert.equal(r.headers.get('location'), null); assert.doesNotMatch(await r.text(), /painel\.exemplo\.com/);
@@ -99,7 +99,7 @@ test('a volta para um painel que este navegador não confirmou não entrega nada
   assert.equal((await devolver(new URLSearchParams({ id_token, state: estadoDe() }), { cookie: `x=1; ${VISTO}` })).status, 303);
 });
 
-test('o token de um painel não chega a outro, nem o de outra entrada, nem com o state mexido', async () => {
+test('one dashboard token does not reach another, nor other entry, nor with tampered state', async () => {
   const recusada = async (campos, nome) => { const r = await devolver(new URLSearchParams(campos)); assert.equal(r.status, 400, nome); assert.equal(r.headers.get('location'), null, nome); };
   await recusada({ id_token: token({ nonce: nonce(`https://vitima.com${FIM}`) }), state: estadoDe() }, 'pedido direto ao Google para o painel B, entregue no A');
   await recusada({ id_token: token({ nonce: nonce(PAINEL, 'x'.repeat(43)) }), state: estadoDe() }, 'outro desafio');
@@ -113,13 +113,13 @@ test('o token de um painel não chega a outro, nem o de outra entrada, nem com o
   assert.equal((await devolver(`${new URLSearchParams({ id_token: bom, state: estadoDe() })}&x=${'a'.repeat(20_000)}`)).status, 400);
 });
 
-test('a volta por GET nunca redireciona: o que estivesse depois do # iria junto', async () => {
+test('return by GET never redirects: what followed # would go along', async () => {
   const r = await atender(new Request(`${ENTRAR}/google/retorno?${new URLSearchParams({ error: 'access_denied', state: estadoDe() })}`));
   assert.equal(r.status, 405); assert.equal(r.headers.get('location'), null); assert.equal(r.headers.get('allow'), 'POST');
   assert.equal((await atender(new Request(`${ENTRAR}/constructor`))).status, 404); assert.equal((await atender(new Request(`${ENTRAR}/google`, { method: 'DELETE' }))).status, 405);
 });
 
-test('toda resposta leva os cabeçalhos duros, e nenhuma página tem script', async () => {
+test('every response carries hard headers, and no page has script', async () => {
   const respostas = [await ir(), await ir({ volta: PAINEL }), await ir({ volta: 'x' }), await postar('/google', ida({ volta: PAINEL }), { origin: ENTRAR }), await devolver(new URLSearchParams({ error: 'x', state: estadoDe() })), await postar('/google/retorno', new URLSearchParams({ error: 'x', state: estadoDe() })), await atender(new Request(`${ENTRAR}/nada`))];
   for (const r of respostas) {
     assert.match(r.headers.get('content-security-policy'), /default-src 'none'.*form-action 'self'.*frame-ancestors 'none'/); assert.equal(r.headers.get('cache-control'), 'no-store'); assert.equal(r.headers.get('referrer-policy'), 'no-referrer'); assert.equal(r.headers.get('x-frame-options'), 'DENY'); assert.equal(r.headers.get('x-content-type-options'), 'nosniff');
@@ -128,7 +128,7 @@ test('toda resposta leva os cabeçalhos duros, e nenhuma página tem script', as
   const estranho = await (await ir({ volta: `https://painel.com${FIM}`, idioma: '"><script>' }, { 'accept-language': 'pt-BR,pt;q=0.9' })).text(); assert.doesNotMatch(estranho, /<script/); assert.match(estranho, /lang="pt-BR"/);
 });
 
-test('o que se publica: sem registro, sem rota, com a cara e o cliente do painel', () => {
+test('what is published: no logging, no route, with dashboard face and client', () => {
   const conf = JSON.parse(ler('wrangler.jsonc').replace(/^\s*\/\/.*$/gm, ''));
   assert.equal(conf.name, 'revy-entrar'); assert.equal(conf.observability.enabled, false); assert.equal(conf.workers_dev, false); assert.equal(conf.preview_urls, false); assert.ok(!('routes' in conf) && !('route' in conf));
   assert.equal(conf.vars.CLIENTE, CLIENTE_PADRAO, 'o cliente é o mesmo nos dois lugares'); assert.equal(new URL(ENTRADA_PADRAO).protocol, 'https:');
@@ -138,7 +138,7 @@ test('o que se publica: sem registro, sem rota, com a cara e o cliente do painel
   assert.ok(ler('../site/publico/entrar.html').includes(MARCA), 'o logotipo é o da tela de entrar');
 });
 
-test('os links que o Google mostra: o site e a política de privacidade, na língua de quem chega', async () => {
+test('links Google shows: site and privacy policy, in visitor language', async () => {
   const vai = async (caminho, lingua) => { const r = await atender(new Request(`${ENTRAR}${caminho}`, { headers: { 'accept-language': lingua } })); return `${r.status} ${r.headers.get('location')}`; };
   assert.match(await vai('/', 'pt-BR'), /^302 https:\/\/revyapp\.com\.br\/$/); assert.match(await vai('/', 'en-US'), /^302 https:\/\/revyapp\.com\.br\/en\/$/);
   assert.match(await vai('/privacidade', 'pt-BR'), /PRIVACY\.pt\.md$/); assert.match(await vai('/privacidade', 'en-US'), /PRIVACY\.md$/);
