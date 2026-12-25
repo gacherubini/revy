@@ -1,7 +1,7 @@
 // The runner of the open source agent, inside the dashboard. Every 2 minutes it reads GitHub without a model, tells the owner what
 // arrived, and runs the `claude` for one thread at a time, in restricted mode: no terminal, no files, no internet, only the tools
-// of the round. For now it only rehearses: the end of the round goes to the thread's conversation in the dashboard, and there is no
-// code here that writes to GitHub. The key of GitHub stays in this process. Nothing written by strangers goes to a log.
+// of the round. The end of the round goes to the thread's conversation in the dashboard; with the agent working, it is also
+// published (publish.mjs), with the agent's own key. The keys stay in this process. Nothing written by strangers goes to a log.
 import { randomUUID } from "node:crypto";
 import { rmSync } from "node:fs";
 import { homedir } from "node:os";
@@ -12,6 +12,8 @@ import { lerContas, prepararPasta } from "../claude-code/contas.mjs";
 import { gravarLimites, lerLimites, limiteDaConta } from "../claude-code/limites.mjs";
 import { configuracaoRestrita } from "../claude-code/permissoes.mjs";
 import { lerCliente, moduloLigado } from "../comum/cliente.mjs";
+import { segredosPadrao } from "../comum/mascara.mjs";
+import { raizDoMotor } from "../comum/raizes.mjs";
 import { noIdiomaDe } from "../comum/texto.mjs";
 import { erro } from "../comum/util.mjs";
 import { criarTurnoDoClaude } from "../observabilidade/turnos-do-claude.mjs";
@@ -21,11 +23,14 @@ import { MODULE } from "./config.mjs";
 import { detect } from "./events.mjs";
 import { createGithub } from "./github.mjs";
 import { isOpenSource } from "./guard.mjs";
+import { readKey } from "./key.mjs";
 import { mcpConfig } from "./mcp.mjs";
-import { burstNotice, failureNotice, noticesOf, oneLine, rehearsalText, threadName } from "./notices.mjs";
+import { askNotice, burstNotice, failureNotice, noticesOf, oneLine, reviewNotice, roundText, threadName } from "./notices.mjs";
 import { buildPrompt } from "./prompt.mjs";
+import { MESSAGES_A_DAY, publish, settle } from "./publish.mjs";
 import { MAX_ROUND_MS } from "./store.mjs";
 import { runTool, toolNames } from "./tools.mjs";
+import { createWriter } from "./writer.mjs";
 
 export const CHECK_MS = 2 * 60_000;
 const FAILURES_TO_WARN = 3, LIMIT_WITHOUT_TIME_MS = 15 * 60_000;
@@ -36,21 +41,29 @@ const NOTICES_A_CHECK = 5, NOTICES_AN_HOUR = 10, HOUR_MS = 3600_000;
 
 export function createRunner({
   raiz, store, conversations, slots, port, run, notify, sendTelegram, bin, binArgs = [], home = homedir(), now = Date.now, say = () => {}, checkMs = CHECK_MS,
-  githubToken = tokenDoServidor, createClient = createGithub, accounts = lerContas, accountFolder = (name) => prepararPasta(name, home),
+  githubToken = tokenDoServidor, createClient = createGithub, createPublisher = createWriter, secrets = segredosPadrao, accounts = lerContas, accountFolder = (name) => prepararPasta(name, home),
   roundFolder = (id) => join(home, lerCliente(raiz).pastaDados, "open-source", "rounds", String(id)), readLimits = () => lerLimites(raiz), saveLimits = (account, windows) => gravarLimites(raiz, account, windows),
 }) {
   let stopped = false, recovered = false, checking = null, working = null, again = false, clock = null, known = null;
-  const rounds = new Map(), health = new Map(), limitedUntil = new Map(), limitWarned = new Map(), budget = {};
+  const rounds = new Map(), health = new Map(), limitedUntil = new Map(), limitWarned = new Map(), badKeys = new Map(), budget = {};
 
   const owner = () => Object.entries(lerPessoas(raiz)).find(([, p]) => p?.dono === true)?.[0] ?? null;
-  /** Who works now: { agent, name, instructions, repo, account }. Module off, stopped or an unreadable registry: nobody. */
+  /** Who works now: { agent, name, instructions, repo, account, state, model, effort }. Module off, stopped or an unreadable registry: nobody. */
   function active() {
     if (stopped || !moduloLigado(MODULE, raiz)) return [];
     let agents;
     try { agents = lerAgentes(raiz); } catch { return []; }
-    return Object.entries(agents).filter(([, a]) => isOpenSource(a) && a.openSource.state === "rehearsal")
-      .map(([agent, a]) => ({ agent, name: a.nome, instructions: a.instrucoes ?? "", repo: a.openSource.repo, account: a.openSource.account, model: a.openSource.model, effort: a.openSource.effort }));
+    return Object.entries(agents).filter(([, a]) => isOpenSource(a) && ["rehearsal", "working"].includes(a.openSource.state))
+      .map(([agent, a]) => ({ agent, name: a.nome, instructions: a.instrucoes ?? "", ...a.openSource }));
   }
+  /** The key to publish with, as the card and the file are now. Null: it only rehearses. */
+  function keyOf({ agent, repo }) {
+    if (!active().some((a) => a.agent === agent && a.repo === repo && a.state === "working")) return null;
+    const key = readKey(raiz, agent);
+    return key && badKeys.get(agent) !== key ? key : null;
+  }
+  const PRIVATE = [home, raiz, raizDoMotor()].filter((p) => p.length > 3).flatMap((p) => [p, p.replaceAll("\\", "/")]);
+  const isPrivatePath = (text) => PRIVATE.some((p) => text.includes(p));
   const healthOf = ({ agent, repo }) => { const key = `${agent}|${repo}`; if (!health.has(key)) health.set(key, { failures: 0, waitUntil: 0, cache: new Map(), notices: [], burst: -Infinity }); return health.get(key); };
   // The cache belongs to the check: what a round reads would push out what every check reads again.
   const client = async (a, cache = new Map()) => createClient({ repo: a.repo, token: await githubToken(), cache, budget });
@@ -167,12 +180,42 @@ export function createRunner({
     working = workNow().catch((e) => { say(`open source: the queue failed (${e?.code ?? "error"})`); }).finally(() => { working = null; if (again) { again = false; work(); } });
   }
 
+  /** What the round decided becomes a message on GitHub, when the agent is working, and always one in the thread's conversation. */
+  async function finish({ a, round, gh, login, about, result, since }) {
+    const { isPull } = about, { number } = round, key = keyOf(a), working = key !== null;
+    let url = round.events.at(-1).url, how = working ? "quiet" : "rehearsal";
+    if (working && ["reply", "review"].includes(result.action)) {
+      how = "published";
+      try {
+        const out = await publish({ store, gh, writer: createPublisher({ repo: a.repo, token: key }), a, round, isPull, result, owner: login, since });
+        if (out.held) how = out.held; else url = out.url ?? url;
+      } catch (e) {
+        if (!e?.badKey) throw e;
+        // Another round would end the same way. The owner has to look at the key; until then the agent rehearses.
+        badKeys.set(a.agent, key);
+        how = "key";
+        await tellFailure(a.agent, "key").catch(() => {});
+      }
+    }
+    const conversation = await write({ ...a, number, isPull, title: about.title, text: inOwnersLanguage(() => roundText({ result, url, how })) });
+    if (!working) return;
+    let title = null;
+    if (result.action === "ask" || how === "taken") title = () => askNotice({ number, isPull });
+    else if (how === "published" && result.action === "review") {
+      const tests = (await gh.tests(result.commit).catch(() => null))?.state ?? null;
+      title = () => reviewNotice({ number, verdict: result.verdict, tests });
+    }
+    const said = title && inOwnersLanguage(title);
+    if (said) await tell({ agent: a.agent, event: "github", title: said, telegram: `${said}\n${url}`, conversation }).catch(() => {});
+  }
+
   async function execute(a, round) {
     const control = new AbortController(), session = randomUUID();
     const turn = criarTurnoDoClaude({ raiz, base: { pessoa: owner(), agente: a.agent, canal: "sistema", modelo: `${CLAUDE_CODE.ref}:${a.model}`, sessao: session } });
     const live = { agent: round.agent, repo: round.repo, control, gh: null };
     rounds.set(round.id, live);
     let state = "failed", reason = null, about = null;
+    const thread = { agent: a.agent, repo: a.repo, number: round.number };
     try {
       if (round.repo !== a.repo) { state = "done"; reason = "another repository"; return; }
       if (!accounts(raiz).contas.some((c) => c.nome === a.account)) { reason = "account"; return; }
@@ -180,6 +223,16 @@ export function createRunner({
       about = await gh.about(round.number);
       // Closed or merged while it waited: only a person's comment still deserves a look.
       if (!about.open && !round.events.some((e) => e.kind === "comment")) { state = "done"; reason = "closed"; return; }
+      const { isPull } = about, { found } = await settle({ store, gh, a, number: round.number, isPull });
+      if (found && round.events.every((e) => e.at <= found)) { state = "done"; reason = "already published"; return; }
+      if (keyOf(a) && await store.publishedToday(thread) >= MESSAGES_A_DAY) {
+        const told = await store.endedFor(thread, "thread limit");
+        state = "done"; reason = "thread limit";
+        if (!told) await tellFailure(a.agent, "thread", { number: round.number }).catch(() => {});
+        return;
+      }
+      const started = now();
+      live.limits = { secrets: [...secrets(), await githubToken(), readKey(raiz, a.agent)].filter(Boolean), isPrivatePath };
       await store.beginRound(round.id, { isPull: about.isPull, headSha: about.headSha, baseSha: about.baseSha });
       const { system, text } = buildPrompt({ name: a.name, instructions: a.instructions, repo: a.repo, owner: login, number: round.number, isPull: about.isPull, headSha: about.headSha, events: round.events });
       const tools = toolNames();
@@ -194,7 +247,7 @@ export function createRunner({
       // What was said without a tool doesn't count: only the tools end a round.
       const { result } = await store.round(round.id);
       if (!result) { reason = r?.erro ? "the claude ended with an error" : "the round ended without an answer"; return; }
-      await write({ ...a, number: round.number, isPull: about.isPull, title: about.title, text: inOwnersLanguage(() => rehearsalText({ result, url: round.events.at(-1).url })) });
+      await finish({ a, round, gh, login, about, result, since: Math.max(...round.events.map((e) => (e.key.startsWith("manual:") ? started : e.at))) });
       state = "done";
     } catch (failure) {
       // A tool that found GitHub's limit stopped the round: that is the reason, not the stop.
@@ -223,7 +276,7 @@ export function createRunner({
     async tool(id, token, body) {
       const round = await store.roundOfToken(id, token), live = round && rounds.get(round.id);
       if (!live?.gh || live.control.signal.aborted) throw erro(403, "this round isn't running");
-      try { return { result: await runTool({ round, name: body?.name, args: body?.args, gh: live.gh, store }) }; } catch (e) {
+      try { return { result: await runTool({ round, name: body?.name, args: body?.args, gh: live.gh, store, limits: live.limits }) }; } catch (e) {
         if (e?.rateLimitedUntil && !SEARCHES.includes(body?.name)) { live.limit = e; live.control.abort(); }
         throw e;
       }

@@ -1,7 +1,9 @@
 // The tools of a round. The thread, the repository and the commit come from the round, never from a field the model fills in.
-// Reading stays inside the repository. A round ends exactly once, and the end is only saved: nothing here writes to GitHub.
+// Reading stays inside the repository. A round ends exactly once, and the end is only saved: nothing here writes to GitHub
+// (publish.mjs does, after the claude is over).
 import { ehObjeto, erro } from "../comum/util.mjs";
 import { limpo } from "../comum/invisivel.mjs";
+import { problemOf } from "./check.mjs";
 
 export const SERVER = "github";
 const MAX_REPLY = 4_000, MAX_REVIEW = 6_000, MAX_LINE_COMMENT = 2_000, MAX_COMMENTS = 30, MAX_REASON = 600;
@@ -16,7 +18,7 @@ export const DEFINITIONS = Object.freeze([
   { name: "search_code", description: "Searches the main branch for an exact text and returns the paths.", inputSchema: object({ text: text("the exact text, up to 200 characters") }) },
   { name: "search_threads", description: "Searches the issues or the pull requests of this repository, open and closed.", inputSchema: object({ text: text("the exact text, up to 200 characters"), kind: { type: "string", enum: ["issues", "pulls"] } }) },
   { name: "read_tests", description: "Reads the test results of this pull request, with the end of the log of what failed.", inputSchema: object({}) },
-  { name: "reply", description: "Ends the round with one comment on this issue or pull request.", inputSchema: object({ text: text("the comment, in Markdown") }) },
+  { name: "reply", description: "Ends the round with one comment on this issue or pull request.", inputSchema: object({ text: text("the comment, in Markdown"), reserve: { type: "boolean", description: "true only when the person who wrote asked to work on this issue and it is free: the engine marks it as theirs before your comment goes out" } }, ["text"]) },
   { name: "review", description: "Ends the round with one review of this pull request. `ready` needs read_changes with the whole diff.", inputSchema: object({ text: text("the body of the review, in Markdown"), comments: { type: "array", description: "comments on lines of the new version that appear in the diff", items: object({ path: text("the file"), line: { type: "integer" }, text: text("the comment") }) }, verdict: { type: "string", enum: ["ready", "needs-changes"] } }) },
   { name: "ask_owner", description: "Ends the round with a question to the maintainer, in private. Nothing is published.", inputSchema: object({ question: text("the question, with what they need to decide") }) },
   { name: "nothing_to_do", description: "Ends the round without answering.", inputSchema: object({ reason: text("why, in one sentence") }) },
@@ -66,8 +68,8 @@ async function checkComments(comments, { gh, round }) {
   });
 }
 
-/** Runs one tool of `round` ({ number, notes, result }). `gh` only reads; `store` saves the notes and the end of the round. */
-export async function runTool({ round, name, args, gh, store }) {
+/** Runs one tool of `round` ({ number, repo, notes, result }). `gh` only reads; `store` saves the notes and the end of the round. `limits`: { secrets, isPrivatePath } of check.mjs. */
+export async function runTool({ round, name, args, gh, store, limits = {} }) {
   const definition = DEFINITIONS.find((d) => d.name === name);
   if (!definition) throw refuse("this tool doesn't exist");
   checkArgs(definition, args);
@@ -77,6 +79,11 @@ export async function runTool({ round, name, args, gh, store }) {
   const end = async (result) => {
     if (!await store.setResult(round.id, result)) throw refuse("this round has already ended", 409);
     return { ended: true };
+  };
+  /** What people will read on GitHub is checked here, so that the model can write it again. */
+  const allowed = async (texts) => {
+    const problem = problemOf({ texts, people: await gh.people(round.number, Boolean(isPull)), repo: round.repo, ...limits });
+    if (problem) throw refuse(problem);
   };
   switch (name) {
     case "read_thread": return gh.thread(args.number ?? round.number);
@@ -92,12 +99,20 @@ export async function runTool({ round, name, args, gh, store }) {
     case "search_code": return gh.searchCode(args.text);
     case "search_threads": return gh.searchThreads(args.text, args.kind);
     case "read_tests": onlyPull(); return gh.tests(headSha, { logs: true });
-    case "reply": return end({ action: "reply", text: written(args.text, MAX_REPLY, "text") });
+    case "reply": {
+      const body = written(args.text, MAX_REPLY, "text");
+      if (args.reserve !== undefined && typeof args.reserve !== "boolean") throw refuse("reserve is true or false");
+      if (args.reserve && isPull) throw refuse("only an issue can be reserved");
+      await allowed([body]);
+      return end({ action: "reply", text: body, ...(args.reserve && { reserve: true }) });
+    }
     case "review": {
       onlyPull();
       if (args.verdict === "ready" && round.notes.changes !== "whole") throw refuse(round.notes.changes ? "the diff didn't fit whole, so this pull request can't be `ready`: use needs-changes or ask_owner" : "read the changes before saying it is ready");
       const body = written(args.text, MAX_REVIEW, "text");
-      return end({ action: "review", text: body, comments: await checkComments(args.comments, { gh, round }), verdict: args.verdict, commit: headSha });
+      const comments = await checkComments(args.comments, { gh, round });
+      await allowed([body, ...comments.map((c) => c.text)]);
+      return end({ action: "review", text: body, comments, verdict: args.verdict, commit: headSha });
     }
     case "ask_owner": return end({ action: "ask", text: written(args.question, MAX_REPLY, "question") });
     default: return end({ action: "nothing", text: written(args.reason, MAX_REASON, "reason") });

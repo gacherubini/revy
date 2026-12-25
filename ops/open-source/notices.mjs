@@ -1,4 +1,4 @@
-// What the owner reads: the notice of what arrived, the rehearsal and the failures. Titles and names were written by strangers:
+// What the owner reads: the notice of what arrived, how each round ended and the failures. Titles and names were written by strangers:
 // one line, no hidden characters, and in the dashboard no Markdown of theirs works.
 import { SUJEIRA } from "../comum/invisivel.mjs";
 import { tx } from "../comum/texto.mjs";
@@ -40,23 +40,46 @@ export function burstNotice(events, repo) {
  */
 const inFence = (text) => `\`\`\`\n${String(text).replace(/`{3,}/g, "'''")}\n\`\`\``;
 
-/** What the agent would do, for the thread's conversation. */
-export function rehearsalText({ result, url }) {
-  const parts = [`**${tx("Ensaio: nada foi publicado.")}**`];
-  if (result.action === "reply") parts.push(tx("Ele responderia:"), inFence(result.text));
-  else if (result.action === "ask") parts.push(tx("Ele perguntaria a você:"), inFence(result.text));
-  else if (result.action === "nothing") parts.push(tx("Ele não responderia. Motivo:"), inFence(result.text));
-  else {
-    parts.push(result.verdict === "ready" ? tx("Ele faria este review: pronta.") : tx("Ele faria este review: precisa de mudança."), inFence(result.text));
-    if (result.comments.length) parts.push(tx("Comentários nas linhas:"), inFence(result.comments.map((c) => `${c.path}:${c.line}\n${c.text}`).join("\n\n")));
-  }
+/** Why a message that was ready didn't go out (publish.mjs). */
+const HELD = {
+  "new-commit": () => tx("Não publiquei: entrou commit novo enquanto eu revisava. Reviso de novo."),
+  closed: () => tx("Não publiquei: a PR já foi fechada."),
+  "owner-answered": () => tx("Não publiquei: você já respondeu."),
+  taken: () => tx("Não publiquei: não consegui reservar esta issue para uma pessoa só. Decida você."),
+  key: () => tx("Não publiquei: o GitHub recusou a chave deste agente. Troque a chave em Configurar."),
+};
+
+/**
+ * How a round ended, for the thread's conversation. `how`: `rehearsal` (nothing goes out), `published`, `quiet` (working, with nothing to
+ * publish) or a key of HELD.
+ */
+export function roundText({ result, url, how = "rehearsal" }) {
+  const { action } = result, ready = result.verdict === "ready", held = HELD[how]?.(), out = how === "published";
+  const parts = how === "rehearsal" ? [`**${tx("Ensaio: nada foi publicado.")}**`] : held ? [`**${held}**`] : [];
+  const did = how === "rehearsal" || held;
+  if (action === "ask") parts.push(did ? tx("Ele perguntaria a você:") : `**${tx("Preciso de você:")}**`);
+  else if (action === "nothing") parts.push(did ? tx("Ele não responderia. Motivo:") : tx("Não precisou de resposta. Motivo:"));
+  else if (action === "reply") parts.push(out ? `**${tx("Respondi no GitHub:")}**` : tx("Ele responderia:"));
+  else parts.push(out ? `**${ready ? tx("Revisei no GitHub: pronta.") : tx("Revisei no GitHub: precisa de mudança.")}**` : ready ? tx("Ele faria este review: pronta.") : tx("Ele faria este review: precisa de mudança."));
+  parts.push(inFence(result.text));
+  if (action === "review" && result.comments.length) parts.push(tx("Comentários nas linhas:"), inFence(result.comments.map((c) => `${c.path}:${c.line}\n${c.text}`).join("\n\n")));
   return [...parts, `[${tx("Abrir no GitHub")}](${url})`].join("\n\n");
+}
+
+export const askNotice = ({ number, isPull: pull }) => (pull ? tx`Preciso de você na PR #${number}` : tx`Preciso de você na issue #${number}`);
+/** What only the owner can do after a review: merge, or let the tests run. Null: nothing. */
+export function reviewNotice({ number, verdict, tests }) {
+  if (tests === "waiting") return verdict === "ready" ? tx`PR #${number}: revisei e está boa. Falta você liberar os testes.` : tx`PR #${number}: os testes esperam você liberar.`;
+  if (verdict !== "ready") return null;
+  return tests === "green" ? tx`PR #${number} está pronta para juntar: revisada e com os testes verdes.` : tx`PR #${number}: revisei e está boa. Confira os testes antes de juntar.`;
 }
 
 export function failureNotice(reason, { number = null } = {}) {
   if (reason === "github") return tx("Não estou conseguindo ler o GitHub. Sigo tentando.");
   if (reason === "limit") return tx("A conta do Claude chegou ao limite. Continuo quando ela renovar.");
   if (reason === "rounds") return tx("Cheguei ao limite de conversas que cuido por hoje no GitHub. O resto fica na fila.");
+  if (reason === "key") return tx("O GitHub recusou a chave do agente. Voltei a só ensaiar: troque a chave em Configurar.");
+  if (reason === "thread") return tx`Já respondi muitas vezes hoje na conversa #${number}. Dê uma olhada: não respondo mais lá até amanhã.`;
   if (reason === "gap") return tx("Chegou muita coisa no GitHub enquanto eu estava parado. Recomecei de agora: confira as conversas antigas.");
   return tx`Não consegui cuidar da conversa #${number}. Parei de tentar.`;
 }

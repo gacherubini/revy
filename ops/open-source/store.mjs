@@ -116,6 +116,17 @@ export function createStore(banco, { now = Date.now } = {}) {
       return { gaveUp: false };
     }),
 
+    /** Written before a message goes out. A round publishes at most once. */
+    publishing: async ({ agent, repo, number, round, kind }) => (await banco.consultar(
+      "insert into open_source_publications (agent, repo, number, round, kind, at) values ($1, $2, $3, $4, $5, $6) on conflict do nothing", [agent, repo, number, round, kind, when(now())])).rowCount > 0,
+    published: (round, url = null) => banco.consultar("update open_source_publications set state = 'sent', url = $2 where round = $1", [round, url]),
+    notPublished: (round) => banco.consultar("update open_source_publications set state = 'failed' where round = $1 and state = 'sending'", [round]),
+    /** Messages of a thread that may or may not have gone out: the process died, or GitHub didn't answer. */
+    unsurePublications: async ({ agent, repo, number }) => (await banco.consultar("select round, at from open_source_publications where agent = $1 and repo = $2 and number = $3 and state = 'sending' order by id", [agent, repo, number])).rows.map((r) => ({ round: Number(r.round), at: r.at.getTime() })),
+    publishedToday: async ({ agent, repo, number }) => Number((await one("select count(*) as n from open_source_publications where agent = $1 and repo = $2 and number = $3 and state <> 'failed' and at > $4", [agent, repo, number, when(now() - DAY_MS)])).n),
+    /** Whether a round of this thread already ended for `reason` in 24 h: the owner hears it once. */
+    endedFor: async ({ agent, repo, number }, reason) => (await banco.consultar("select 1 from open_source_rounds where agent = $1 and repo = $2 and number = $3 and reason = $4 and ended > $5 limit 1", [agent, repo, number, reason, when(now() - DAY_MS)])).rowCount > 0,
+
     /** When the dashboard starts: a round still running died with it. It counts as a failure, since the round may be what killed it. */
     recover: () => banco.transacao(async (q) => {
       const { rows } = await q("update open_source_rounds set state = 'interrupted', token_hash = null, ended = $1 where state = 'running' returning id", [when(now())]);

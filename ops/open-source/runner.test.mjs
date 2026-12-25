@@ -9,6 +9,7 @@ import { semBanco } from "../testes/banco-teste.mjs";
 import { createRunner } from "./runner.mjs";
 import { createStore, ROUNDS_A_DAY_PER_PERSON } from "./store.mjs";
 import { sharedDatabase } from "./testing/database.mjs";
+import { markOf } from "./writer.mjs";
 
 const db = { skip: semBanco }, emptied = sharedDatabase();
 const T0 = Date.now(), MIN = 60_000, SHA = "a".repeat(40), WEB = "https://github.com/dono/projeto", TOKEN = "gho_segredo";
@@ -17,7 +18,7 @@ const issue = (number, over = {}) => ({ number, title: `Issue ${number}`, author
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function bench(t, { block = BLOCK, modulos = { openSource: true, contasClaude: true }, answer = (tool) => tool("nothing_to_do", { reason: "ok" }), github = {}, limits = null, slots = null } = {}) {
-  const world = { issues: [], comments: [], pulls: [], down: null, now: T0, tokens: 0 };
+  const world = { issues: [], comments: [], pulls: [], messages: [], posts: [], refuse: null, down: null, now: T0, tokens: 0 };
   const banco = await emptied(), store = createStore(banco, { now: () => world.now });
   const raiz = mkdtempSync(join(tmpdir(), "open-source-run-")); t.after(() => rmSync(raiz, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
   mkdirSync(join(raiz, "config"));
@@ -27,13 +28,24 @@ async function bench(t, { block = BLOCK, modulos = { openSource: true, contasCla
   write("contas-claude.json", { padrao: "pessoal", contas: [{ nome: "pessoal" }, { nome: "conta1" }] });
   const client = {
     viewer: async () => { if (world.down) throw world.down; return "dona"; }, issues: async ({ since }) => world.issues.filter((i) => i.createdAt >= since), comments: async () => world.comments, lineComments: async () => [], openPulls: async () => world.pulls, reviews: async () => [], tests: async () => ({ state: "green", checks: [] }),
-    about: async (n) => ({ number: n, title: `Issue ${n}`, isPull: false, open: true, headSha: null, baseSha: SHA }), thread: async (n) => ({ number: n, text: "oi" }), ...github,
+    about: async (n) => ({ number: n, title: `Issue ${n}`, isPull: false, open: true, headSha: null, baseSha: SHA }), thread: async (n) => ({ number: n, text: "oi" }),
+    people: async () => ["ana", "dona"], messages: async () => world.messages, isFree: async () => true, ...github,
+  };
+  /** GitHub taking what the agent writes: `refuse(post)` returns the error it answers with, and `{ kept: true }` keeps the message anyway. */
+  const createPublisher = ({ repo, token }) => {
+    const take = (kind, n, body, extra = {}) => {
+      const no = world.refuse?.({ kind, n, body, ...extra });
+      if (!no || no.kept) { world.posts.push({ kind, repo, token, n, body, ...extra }); world.messages.push({ author: "dona", round: markOf(body), createdAt: world.now, url: `${WEB}/issues/${n}#${world.posts.length}` }); }
+      if (no) throw Object.assign(new Error("no"), no);
+      return { id: world.posts.length, url: `${WEB}/issues/${n}#${world.posts.length}` };
+    };
+    return { comment: async (n, body) => take("comment", n, body), review: async (n, r) => take("review", n, r.body, { commit: r.commit, comments: r.comments }), assign: async (n, person) => { world.posts.push({ kind: "assign", n, person }); return world.assigns ?? true; } };
   };
   const runs = [], notices = [], said = [];
   let free = 1;
   const options = {
     raiz, store, conversations: criarConversas(async () => banco), slots: slots ?? { tentar: (o) => { assert.deepEqual(o ?? {}, {}, "a common slot"); return free ? (free--, () => { free++; }) : null; } },
-    port: () => 4321, githubToken: async () => { world.tokens++; return TOKEN; }, createClient: () => client, now: () => world.now, say: (m) => said.push(m),
+    port: () => 4321, githubToken: async () => { world.tokens++; return TOKEN; }, createClient: () => client, createPublisher, secrets: () => [], home: join(raiz, "casa"), now: () => world.now, say: (m) => said.push(m),
     notify: async (n) => { notices.push(n); if (typeof n.telegram === "function") world.telegram = await n.telegram(); return { telegram: null, sino: true, push: "saiu" }; }, sendTelegram: async (_p, _a, text) => text,
     accountFolder: (name) => join(raiz, "contas", name), roundFolder: (id) => join(raiz, "rodadas", String(id)), readLimits: () => (limits ? { conta1: limits } : {}), saveLimits: () => {},
     run: async (o) => { runs.push(o); const token = o.mcpConfig.mcpServers.github.env; return (await answer((name, args = {}) => runner.tool(token.OPEN_SOURCE_ROUND, token.OPEN_SOURCE_TOKEN, { name, args }), o)) ?? { texto: "", erro: null }; },
@@ -254,4 +266,155 @@ test("GitHub's limit found by a tool stops the round, and nothing starts until i
   assert.equal(b.runs.length, 1);
   assert.deepEqual((await b.banco.consultar("select state, failures from open_source_events")).rows, [{ state: "queued", failures: 0 }]);
   low = false; await b.turn(40); assert.equal(b.runs.length, 2);
+});
+
+const KEY = `github_pat_${"k".repeat(40)}`, WORKING = { ...BLOCK, state: "working" };
+const pull = (number, over = {}) => ({ number, title: `PR ${number}`, author: "ana", bot: false, createdAt: T0 + 1000, updatedAt: T0 + 1000, draft: false, headSha: SHA, url: `${WEB}/pull/${number}`, ...over });
+const PULLS = { about: async (n) => ({ number: n, title: `PR ${n}`, isPull: true, open: true, headSha: SHA, baseSha: SHA }), changes: async () => ({ files: [{ path: "a.js", patch: "@@ -1 +1,2 @@\n a\n+b" }], truncated: false }) };
+async function working(t, options = {}) {
+  const b = await bench(t, { block: WORKING, ...options });
+  mkdirSync(join(b.raiz, "estado", "conexoes"), { recursive: true });
+  const key = (token) => writeFileSync(join(b.raiz, "estado/conexoes/open-source-porteiro.json"), JSON.stringify({ token }));
+  key(KEY);
+  await b.turn();
+  return { ...b, key, last: async (number) => (await b.banco.consultar("select m.texto from mensagens m join open_source_threads t on t.conversation = m.conversa where t.number = $1 order by m.ordem desc limit 1", [number])).rows[0].texto, publications: async () => (await b.banco.consultar("select number, kind, state from open_source_publications order by id")).rows };
+}
+const review = (over = {}) => async (tool) => { await tool("read_changes"); await tool("review", { text: "Ship.", comments: [], verdict: "ready", ...over }); };
+
+test("working: the answer goes out once, signed, with the agent's own key, and the conversation shows it", db, async (t) => {
+  const b = await working(t, { answer: (tool) => tool("reply", { text: "Thanks for the idea." }) });
+  b.world.issues = [issue(5)]; await b.turn(); await b.turn();
+  assert.equal(b.world.posts.length, 1);
+  const [post] = b.world.posts;
+  assert.deepEqual([post.kind, post.n, post.repo, post.token], ["comment", 5, "dono/projeto", KEY]);
+  assert.match(post.body, /^Thanks for the idea\.\n\n_Written by this project's AI assistant/); assert.equal(markOf(post.body), 1);
+  assert.match(await b.last(5), /Respondi no GitHub/); assert.doesNotMatch(await b.last(5), /Ensaio/); assert.match(await b.last(5), /issues\/5#1/);
+  assert.equal(b.notices.length, 1, "only what arrived: an answer that went out doesn't bother the owner");
+  assert.deepEqual(await b.publications(), [{ number: 5, kind: "reply", state: "sent" }]);
+  assert.ok(!JSON.stringify([b.runs, await b.messages(), b.said]).includes(KEY));
+});
+
+test("without the key, or put in rehearsal in the middle of the round, nothing goes out", db, async (t) => {
+  let onRun = () => {};
+  const b = await working(t, { answer: async (tool) => { onRun(); await tool("reply", { text: "Hi." }); } });
+  b.key("ghp_x"); b.world.issues = [issue(5)]; await b.turn();
+  b.key(KEY); onRun = () => b.card(BLOCK); b.world.issues = [issue(6)]; await b.turn();
+  assert.equal(b.runs.length, 2); assert.equal(b.world.posts.length, 0); assert.match(await b.last(6), /Ensaio/);
+});
+
+test("a review goes out tied to the commit it read, and tells the owner only when there is something to do", db, async (t) => {
+  let tests = "green", answer = review({ comments: [{ path: "a.js", line: 2, text: "[nit] x" }] });
+  const b = await working(t, { answer: (tool) => answer(tool), github: { ...PULLS, tests: async () => ({ state: tests, checks: [] }) } });
+  b.world.pulls = [pull(5)]; await b.turn();
+  const [post] = b.world.posts;
+  assert.deepEqual([post.kind, post.n, post.commit, post.comments.map((c) => [c.path, c.line])], ["review", 5, SHA, [["a.js", 2]]]);
+  assert.equal(markOf(post.comments[0].body), 1, "each line also says it is the agent's");
+  assert.match(b.notices.at(-1).titulo, /PR #5 está pronta para juntar/); assert.ok(b.notices.at(-1).conversa);
+  tests = "waiting"; b.world.pulls = [pull(6)]; await b.turn(); assert.match(b.notices.at(-1).titulo, /liberar os testes/);
+  tests = "green"; answer = review({ verdict: "needs-changes" }); b.world.pulls = [pull(7)]; await b.turn();
+  assert.equal(b.world.posts.length, 3); assert.match(b.notices.at(-1).titulo, /abriu a PR #7/);
+});
+
+test("a commit that arrives during the review, or a closed pull request: nothing goes out", db, async (t) => {
+  let about = { headSha: SHA, open: true };
+  const b = await working(t, { answer: async (tool) => { await review()(tool); about = next; }, github: { ...PULLS, about: async (n) => ({ ...await PULLS.about(n), ...about }) } });
+  let next = { headSha: "f".repeat(40), open: true };
+  b.world.pulls = [pull(5)]; await b.turn(); assert.match(await b.last(5), /commit novo/);
+  about = { headSha: SHA, open: true }; next = { headSha: SHA, open: false };
+  b.world.pulls = [pull(6)]; await b.turn(); assert.match(await b.last(6), /já foi fechada/);
+  assert.equal(b.world.posts.length, 0);
+});
+
+test("the owner answered during the round: the agent stays quiet; its own messages don't count as the owner's", db, async (t) => {
+  let during = () => {};
+  const b = await working(t, { answer: async (tool) => { during(); await tool("reply", { text: "Hi." }); } });
+  during = () => b.world.messages.push({ author: "Dona", round: null, createdAt: b.world.now, url: "x" });
+  b.world.issues = [issue(5)]; await b.turn();
+  assert.equal(b.world.posts.length, 0); assert.match(await b.last(5), /você já respondeu/);
+  b.world.messages = [{ author: "dona", round: 1, createdAt: b.world.now + 5 * MIN, url: "x" }]; during = () => {};
+  b.world.issues = [issue(6)]; await b.turn(); assert.equal(b.world.posts.length, 1);
+});
+
+test("who asked for a free issue gets it before being told; taken, or two people at once, is the owner's call", db, async (t) => {
+  let free = true;
+  const b = await working(t, { answer: (tool) => tool("reply", { text: "It is yours.", reserve: true }), github: { isFree: async () => free } });
+  const comment = (id, number, author) => ({ id, number, author, bot: false, round: null, createdAt: b.world.now + MIN, url: `${WEB}/issues/${number}#${id}` });
+  b.world.comments = [comment(1, 5, "ana")]; await b.turn();
+  assert.deepEqual(b.world.posts.map((p) => [p.kind, p.n, p.person]), [["assign", 5, "ana"], ["comment", 5, undefined]]);
+  free = false; b.world.comments = [comment(2, 6, "ana")]; await b.turn();
+  free = true; b.world.comments = [comment(3, 7, "ana"), comment(4, 7, "bia")]; await b.turn();
+  b.world.assigns = false; b.world.comments = [comment(5, 8, "ana")]; await b.turn();
+  assert.deepEqual(b.world.posts.filter((p) => p.kind === "comment").map((p) => p.n), [5], "nobody hears that it is theirs when it isn't");
+  assert.match(b.notices.at(-1).titulo, /Preciso de você na issue #8/);
+});
+
+test("GitHub took the message and didn't say so: it isn't sent again", db, async (t) => {
+  const b = await working(t, { answer: (tool) => tool("reply", { text: "Hi." }) });
+  b.world.refuse = () => ({ status: 503, unsure: true, kept: true });
+  b.world.issues = [issue(5)]; await b.turn(); await b.turn(20);
+  assert.equal(b.world.posts.length, 1); assert.equal(b.runs.length, 1);
+  assert.deepEqual(await b.publications(), [{ number: 5, kind: "reply", state: "sent" }]);
+});
+
+test("the process died after sending: the next round finds the message and doesn't run the claude", db, async (t) => {
+  const b = await working(t, { answer: (tool) => tool("reply", { text: "Hi." }) });
+  await b.banco.consultar("insert into open_source_rounds (id, agent, repo, number, started) values (77, 'porteiro', 'dono/projeto', 5, $1)", [new Date(b.world.now)]);
+  await b.banco.consultar("insert into open_source_events (agent, repo, key, kind, number, author, title, url, at, state, round, retry_at) values ('porteiro', 'dono/projeto', 'issue:5', 'issue', 5, 'ana', 'x', $1, $2, 'running', 77, $2)", [`${WEB}/issues/5`, new Date(b.world.now)]);
+  await b.banco.consultar("insert into open_source_publications (agent, repo, number, round, kind, at) values ('porteiro', 'dono/projeto', 5, 77, 'reply', $1)", [new Date(b.world.now)]);
+  b.world.messages = [{ author: "dona", round: 77, createdAt: b.world.now + 1000, url: `${WEB}/issues/5#77` }];
+  await b.runner.stop();
+  const again = b.another({}); b.world.now += 20 * MIN;
+  for (let i = 0; i < 3; i++) { await again.check(); await again.idle(); b.world.now += 6 * MIN; }
+  await again.stop();
+  assert.equal(b.runs.length, 0); assert.equal(b.world.posts.length, 0); assert.deepEqual(await b.publications(), [{ number: 5, kind: "reply", state: "sent" }]);
+  assert.deepEqual((await b.banco.consultar("select state from open_source_events")).rows, [{ state: "done" }]);
+});
+
+test("GitHub refused the message: tried again later, and told after three times", db, async (t) => {
+  const b = await working(t, { answer: (tool) => tool("reply", { text: "Hi." }) });
+  b.world.refuse = () => ({ status: 500, unsure: true });
+  b.world.issues = [issue(5)];
+  for (let i = 0; i < 5; i++) await b.turn(20);
+  assert.equal(b.runs.length, 3); assert.equal(b.world.posts.length, 0); assert.match(b.notices.at(-1).titulo, /#5/); assert.equal(b.notices.at(-1).evento, "github-falhou");
+});
+
+test("a line GitHub doesn't take goes in the body of the review", db, async (t) => {
+  const b = await working(t, { answer: review({ verdict: "needs-changes", comments: [{ path: "a.js", line: 2, text: "[must fix] x" }] }), github: PULLS });
+  b.world.refuse = ({ comments }) => (comments.length ? { status: 422 } : null);
+  b.world.pulls = [pull(5)]; await b.turn();
+  assert.equal(b.world.posts.length, 1); assert.match(b.world.posts[0].body, /`a\.js`, line 2: \[must fix\] x/); assert.deepEqual(b.world.posts[0].comments, []);
+});
+
+test("a key GitHub refuses: one warning, and it rehearses until the key changes", db, async (t) => {
+  const b = await working(t, { answer: (tool) => tool("reply", { text: "Hi." }) });
+  b.world.refuse = () => ({ status: 401, badKey: true });
+  b.world.issues = [issue(5)]; await b.turn(); assert.match(await b.last(5), /recusou a chave/);
+  b.world.refuse = null; b.world.issues = [issue(6)]; await b.turn();
+  assert.equal(b.world.posts.length, 0); assert.match(await b.last(6), /Ensaio/);
+  assert.equal(b.notices.filter((n) => n.evento === "github-falhou").length, 1);
+  b.key(`github_pat_${"n".repeat(40)}`); b.world.issues = [issue(7)]; await b.turn(); assert.equal(b.world.posts.length, 1);
+});
+
+test("five messages a day in a thread: then the owner hears it once, and the claude isn't even started", db, async (t) => {
+  const b = await working(t, { answer: (tool) => tool("reply", { text: "Hi." }) });
+  for (let i = 1; i <= 8; i++) { b.world.comments = [{ id: i, number: 5, author: `p${i}`, bot: false, round: null, createdAt: b.world.now + MIN, url: `${WEB}/issues/5#${i}` }]; await b.turn(20); }
+  assert.equal(b.world.posts.length, 5); assert.equal(b.runs.length, 5);
+  assert.equal(b.notices.filter((n) => /muitas vezes/.test(n.titulo)).length, 1);
+});
+
+test("a question for the owner goes only to the owner", db, async (t) => {
+  const b = await working(t, { answer: (tool) => tool("ask_owner", { question: "Can this go in?" }) });
+  b.world.issues = [issue(5)]; await b.turn();
+  assert.equal(b.world.posts.length, 0); assert.match(b.notices.at(-1).titulo, /Preciso de você na issue #5/); assert.match(await b.last(5), /Can this go in\?/);
+});
+
+test("a message with the server's folder or a key doesn't end the round: the claude hears why and writes it again", db, async (t) => {
+  const refusals = [];
+  const b = await working(t, { answer: async (tool, o) => {
+    for (const text of [`See ${b.raiz}/config`, `Token ${TOKEN}`, `Key ${KEY}`, "Hey @fora", "Look: https://fora.invalid"]) await tool("reply", { text }).catch((e) => refusals.push(e.message));
+    assert.ok(o); await tool("reply", { text: "Clean." });
+  } });
+  b.world.issues = [issue(5)]; await b.turn();
+  assert.equal(refusals.length, 5); assert.ok(refusals.every((m) => !m.includes(TOKEN) && !m.includes(KEY)));
+  assert.equal(b.world.posts.length, 1); assert.match(b.world.posts[0].body, /^Clean\./);
 });
