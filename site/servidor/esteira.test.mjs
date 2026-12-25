@@ -5,6 +5,7 @@ import { mkdtemp, mkdir, readFile, writeFile, rm, symlink } from 'node:fs/promis
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { criarServidor } from './server.mjs';
+import { dispensadosEmMemoria } from '../../ops/operacao/sino-dispensados.mjs';
 import { arquivoAgentes, arquivoPessoas } from '../../ops/comum/caminhos.mjs';
 import { readFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync, existsSync, statSync, utimesSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
@@ -1461,4 +1462,28 @@ test('conta: o card traz a troca e o motivo da parada; o menu lista o uso; só o
   const ok = await post(url, '/api/esteira/conta', dono, csrf, { numero, conta: 'trabalho' });
   assert.deepEqual([ok.status, (await ok.json()).card.conta], [200, 'trabalho']);
   assert.ok(ROTAS_POST_ESTEIRA.includes('/api/esteira/conta'));
+});
+
+test('esperando: a card taken out of the Team page is marked until it changes; the bell key and a store down mark nothing', async (t) => {
+  const raiz = await fixture(t);
+  const linha = { numero: 7, agente: 'dev', pessoa: 'gustavo', repo: 'a/b', projeto: 'p', conta: 'pessoal', titulo: 'T7', pedido: 'x', estado: 'conferir', etapa: 'review', volta: 0, conversa: '00000000-0000-4000-8000-000000000007', atualizado: new Date('2026-12-10T00:00:00Z'), motivo: 'm' };
+  const banco = { consultar: async (sql, v) => (SO_EVENTOS(sql) ? { rows: [] } : { rows: (v.find(Array.isArray)?.includes(linha.estado) ?? true) ? [{ ...linha, sem_progresso: 0 }] : [] }) };
+  const sino = dispensadosEmMemoria();
+  let down = false;
+  const { url, entrar } = await subir(t, { raiz, banco, esteira: esteiraFalsa([]), sino: { ...sino, listar: async (p) => { if (down) throw new Error('down'); return sino.listar(p); } } });
+  const dono = await entrar('gustavo', 'senha-do-gustavo-1');
+  const csrf = (await (await fetch(url + '/api/agentes', { headers: dono })).json()).csrf;
+  const item = async (quem = dono) => (await (await fetch(url + '/api/esteira/esperando', { headers: quem })).json()).itens[0];
+  const dismiss = (chave, versao) => post(url, '/api/sino/dispensar', dono, csrf, { itens: [{ chave, versao }] });
+  const { atualizado } = await item();
+  assert.equal((await dismiss('card-7-conferir', atualizado)).status, 200);
+  assert.equal((await item()).dismissed, undefined, 'clearing the bell does not hide it from the Team page');
+  assert.equal((await dismiss('team:card-7', atualizado)).status, 200);
+  assert.equal((await item()).dismissed, true);
+  assert.equal((await item(await entrar('ana', 'senha-da-ana-123'))).dismissed, undefined, 'the mark is per person');
+  down = true;
+  assert.equal((await item()).dismissed, undefined, 'store down: everything shows');
+  down = false;
+  linha.atualizado = new Date('2026-12-11T00:00:00Z');
+  assert.equal((await item()).dismissed, undefined, 'the task changed: it comes back');
 });
