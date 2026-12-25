@@ -4047,6 +4047,8 @@ async function enviar(evento, daFila) {
         // A queue item has its own wait (below, in the catch).
         if ((daFila && !doCartao) || !ehConversaOcupada(e) || tries >= CLOSING_TRIES || await turnRunning(id)) throw e;
         await new Promise(r => setTimeout(r, CLOSING_WAIT_MS));
+        // Stop pressed meanwhile: the message never left, so it does not go. Kept apart from `cancelado`, which a "closing" answer clears.
+        if (turno.parou) { turno.desistiu = true; turno.segurarFila = turno.parou === 'hold'; r = { mensagem: '_Parado a pedido._', parado: true }; break; }
       }
     }
     limparFechando();
@@ -4916,6 +4918,7 @@ function pararTurno({ seguir = false } = {}) {
   const t = emCurso.get(conversa);
   if (!t) { if (cardParavel()) pararCard(); return; }
   if (t.cancelado) return;
+  t.parou = seguir ? 'follow' : 'hold';
   if (!seguir && t.card === undefined) { t.segurarFila = true; filas.parar(conversa, 'parar'); }
   else if (seguir && filas.parada(conversa)) filas.retomar(conversa);
   // Pipeline stage: the same Stop of every agent. The server cuts the stage and the card stays stopped waiting for you, without cancelling
@@ -4937,7 +4940,7 @@ function pararTurno({ seguir = false } = {}) {
   // Claude Code answers on stop, after saving what was done (and says where): waits that response, with a
   // limit. If it already finished and is on lint, test and merge (`fechando`), nothing to stop: keeps waiting for the end.
   enviado.then(r => {
-    if (r?.fechando) { t.cancelado = false; t.segurarFila = false; if (filas.motivoDaParada(id) === 'parar') filas.retomar(id); if (conversa === id) { controles(); avisar(NOTA_FECHANDO); pintarFila(); } return; }
+    if (r?.fechando && !t.desistiu) { t.cancelado = false; t.segurarFila = false; if (filas.motivoDaParada(id) === 'parar') filas.retomar(id); if (conversa === id) { controles(); avisar(NOTA_FECHANDO); pintarFila(); } return; }
     setTimeout(() => t.abortar?.abort(), 30_000);
   });
 }

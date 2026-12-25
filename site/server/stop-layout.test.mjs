@@ -308,6 +308,26 @@ test('sent while the previous reply is closing: goes alone a moment later, witho
   assert.deepEqual(r.erros, []);
 });
 
+for (const fechando of [false, true]) {
+  test(`Stop while waiting to send again (${fechando ? 'previous reply closing' : 'nothing to stop'}): message is not sent again`, sem, async (t) => {
+    let sends = 0;
+    const r = await abrir(t, '/conversa?agente=zq-ouvinte-7', { preparar: async (p) => {
+      await p.route('**/api/agente/andamento', (x) => x.fulfill({ json: { falhas: [], andamento: [] } }));
+      await p.route('**/api/claude-code/cancelar', (x) => x.fulfill({ json: fechando ? { fechando: true } : { ok: true } }));
+      await p.route('**/api/claude-code/mensagem', (x) => x.fulfill(++sends === 1 ? { status: 503, json: { erro: 'This chat is still answering. Wait or open another one.', codigo: 'chat-busy' } } : { json: { mensagem: 'Combinado.' } }));
+    } });
+    await r.p.locator('#seletor').click(); await r.p.locator('#menu-modelo [data-modelo="claude-code"]').click();
+    await r.p.locator('#pedido').fill('Links no comentário'); await r.p.keyboard.press('Enter');
+    for (let i = 0; i < 80 && !sends; i++) await r.p.waitForTimeout(50);
+    await r.p.locator('#cancelar').click();
+    await r.p.waitForTimeout(2500); // past the 1.5 s wait
+    assert.equal(sends, 1);
+    await r.p.getByText('Parado a pedido').waitFor();
+    assert.equal(await r.p.locator('.cv-msg.digitando').count(), 0);
+    assert.deepEqual(r.erros, []);
+  });
+}
+
 test('busy conversation without server turn in progress: stays failure, with reason and Try again', sem, async (t) => {
   const r = await abrir(t, '/conversa?agente=zq-ouvinte-7', { preparar: (p) => p.route('**/api/agente/mensagem', (x) => x.fulfill({ status: 503, json: { erro: 'This chat is still answering. Wait or open another one.', codigo: 'chat-busy' } })) });
   await r.p.locator('#pedido').fill('oi'); await r.p.keyboard.press('Enter');
