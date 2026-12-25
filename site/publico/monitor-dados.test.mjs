@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { antesDoRegistro, apoioDoCartao, comoResolver, diaDe, dinheiro, fraseDoMotivo, linhaDoErro, medidasDe, medidaValida, porcento, seteDias, tempo, veredito } from './monitor-dados.mjs';
+import { antesDoRegistro, apoioDoCartao, comoResolver, diaDe, dinheiro, fraseDoMotivo, linhaDoErro, medidasDe, medidaValida, porcento, seteDias, teto, tempo, veredito } from './monitor-dados.mjs';
 
 const reto = (s) => s.replace(/\u00a0/g, ' ');
 
@@ -77,4 +77,27 @@ test('cada erro vira título e motivo sem repetir, e o botão só aponta para de
   assert.equal(comoResolver('conexao', '//fora.com/"><x').href, '/conexoes');
   assert.equal(comoResolver('rotina', 'r2').href, '/rotinas?id=r2');
   assert.equal(comoResolver(null), null);
+});
+
+test('o alto do eixo vazio tem um piso para cada medida', () => {
+  assert.deepEqual([0, -1, NaN, undefined].map((v) => teto(v, 'n')), [2, 2, 2, 2]);
+  assert.equal(teto(0, 'falhas'), 2);
+  assert.equal(teto(0, 'custo'), 0.1);
+  assert.equal(teto(0, 'tempo'), 1000);
+});
+
+test('o alto do eixo é um número redondo: contagem, dinheiro e tempo', () => {
+  assert.deepEqual([1, 2, 7, 9, 10, 11, 43, 700].map((v) => teto(v, 'n')), [2, 2, 8, 10, 10, 20, 50, 800]);
+  assert.deepEqual([0.03, 0.1, 0.34, 4.07].map((v) => teto(v, 'custo')), [0.05, 0.1, 0.5, 5]);
+  assert.deepEqual([500, 90_000, 3_600_000, 14_400_000, 15_000_000].map((v) => teto(v, 'tempo')), [1000, 120_000, 3_600_000, 14_400_000, 21_600_000]);
+});
+
+test('o alto do eixo nunca fica abaixo do maior valor, e a metade do eixo de contagem é inteira', () => {
+  for (const medida of ['n', 'falhas', 'custo', 'tempo']) {
+    for (const maior of [1, 3, 7, 11, 15, 99, 101, 1234]) {
+      const v = medida === 'custo' ? maior / 100 : medida === 'tempo' ? maior * 1000 : maior;
+      assert.ok(teto(v, medida) >= v, `${medida} ${v}`);
+    }
+  }
+  for (let maior = 1; maior <= 2000; maior++) assert.ok(Number.isInteger(teto(maior, 'n') / 2), `contagem ${maior}`);
 });
