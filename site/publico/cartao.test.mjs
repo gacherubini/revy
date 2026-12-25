@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PILULA, anoteiDoTurno, estadoDoCartao, fonteDoPasso, fontesDoResumo, fraseDoPasso, modeloDoPasso, paradoDe, passoNaLista, tempoDoTurno } from './cartao.mjs';
 
-test('fraseDoPasso: nova, legado e desconhecida', () => {
+test('fraseDoPasso: new, legacy and unknown', () => {
   assert.equal(fraseDoPasso('Olhando o GitHub'), 'Olhando o GitHub');
   assert.equal(fraseDoPasso('Rodando: git status'), 'Rodando um comando');
   assert.equal(fraseDoPasso('Lendo a/b.md'), 'Lendo arquivos');
@@ -15,12 +15,12 @@ test('fraseDoPasso: nova, legado e desconhecida', () => {
   assert.equal(fraseDoPasso('Usando o navegador'), 'Usando o navegador');
   assert.equal(fraseDoPasso('Usando a skill rotina-trabalho'), 'Usando a skill rotina-trabalho');
   assert.equal(fraseDoPasso(undefined), 'Trabalhando');
-  // Ajudantes: abrir e esperar têm frase própria e não são fonte do resumo.
+  // Helpers: opening and waiting have own sentence and are not summary source.
   assert.equal(fraseDoPasso('Esperando as partes'), 'Esperando as partes');
   assert.equal(fonteDoPasso('Esperando as partes'), null);
 });
 
-test('fonteDoPasso: fonte da frase, nova ou de legado', () => {
+test('fonteDoPasso: source of sentence, new or legacy', () => {
   assert.equal(fonteDoPasso('Olhando a agenda'), 'agenda');
   assert.equal(fonteDoPasso('Mexendo no GitHub'), 'GitHub');
   assert.equal(fonteDoPasso('Rodando: ls'), 'comandos');
@@ -29,7 +29,7 @@ test('fonteDoPasso: fonte da frase, nova ou de legado', () => {
   assert.equal(fonteDoPasso('Usando a skill x'), null);
 });
 
-test('fontesDoResumo: ordem de chegada, sem repetir, até três', () => {
+test('fontesDoResumo: arrival order, no repeat, up to three', () => {
   const p = r => ({ rotulo: r, ok: true, ms: 1 });
   assert.equal(fontesDoResumo([p('Olhando a agenda'), p('Olhando o Linear'), p('Olhando a agenda'), p('Olhando o GitHub')]), 'agenda, Linear e GitHub');
   assert.equal(fontesDoResumo([p('Olhando a agenda'), p('Olhando o Linear'), p('Olhando o GitHub'), p('Rodando: ls'), p('Pesquisando na web')]), 'agenda, Linear e mais 3');
@@ -65,11 +65,11 @@ test('tempoDoTurno', () => {
   assert.equal(tempoDoTurno(130_000), '2 min');
 });
 
-test('PILULA: as cinco palavras do cartão', () => {
+test('PILULA: the five card words', () => {
   assert.deepEqual(PILULA, { trabalhando: 'Trabalhando', esperando: 'Esperando você', pronto: 'Pronto', erro: 'Deu erro', parado: 'Parado' });
 });
 
-test('paradoDe: campo novo e os textos do Parar dos dois agentes', () => {
+test('paradoDe: new field and Stop texts of both agents', () => {
   assert.equal(paradoDe({ parado: true, texto: 'x' }), true);
   assert.equal(paradoDe({ texto: '_Parado a pedido._' }), true);
   assert.equal(paradoDe({ texto: '_Parado a pedido. O que já foi feito ficou salvo._' }), true);
@@ -79,7 +79,7 @@ test('paradoDe: campo novo e os textos do Parar dos dois agentes', () => {
   assert.equal(paradoDe({}), false);
 });
 
-test('passoNaLista: frase amigável, e o nome antigo vira detalhe quando não havia detalhe', () => {
+test('passoNaLista: friendly sentence, old name becomes detail when none', () => {
   assert.deepEqual(passoNaLista({ rotulo: 'Usando GITHUB_LIST_PULL_REQUESTS', ok: true }), { rotulo: 'Trabalhando', ok: true, detalhe: 'GITHUB_LIST_PULL_REQUESTS' });
   assert.deepEqual(passoNaLista({ rotulo: 'Rodando: git status', detalhe: 'git status', ok: true }), { rotulo: 'Rodando um comando', detalhe: 'git status', ok: true });
   assert.deepEqual(passoNaLista({ rotulo: 'Consultando a agenda', ok: true }), { rotulo: 'Olhando a agenda', ok: true });
@@ -88,7 +88,7 @@ test('passoNaLista: frase amigável, e o nome antigo vira detalhe quando não ha
   assert.equal(passoNaLista(texto), texto);
 });
 
-test('anoteiDoTurno: uma linha por preferência, só de passo que deu certo, e não repete a que o texto já traz', () => {
+test('anoteiDoTurno: one line per preference, successful step only, not repeating what text has', () => {
   const passos = [{ rotulo: 'Anotando uma preferência', ok: true, anotei: 'prefere resposta curta' }, { rotulo: 'Anotando uma preferência', ok: true, anotei: 'prefere resposta curta' },
     { rotulo: 'Anotando uma preferência', ok: false, anotei: 'não vale' }, { rotulo: 'Lendo as anotações', ok: true }];
   assert.deepEqual(anoteiDoTurno({ texto: 'Feito.', passos }), ['prefere resposta curta']);
@@ -101,27 +101,27 @@ test('anoteiDoTurno: uma linha por preferência, só de passo que deu certo, e n
   assert.equal(fonteDoPasso('Anotando uma preferência'), 'anotações');
 });
 
-test('modeloDoPasso: o modelo na frente da tarefa do ajudante, para destacar; só no passo de delegar', () => {
+test('modeloDoPasso: model before helper task, to highlight; delegate step only', () => {
   assert.deepEqual(modeloDoPasso({ rotulo: 'Delegando uma parte', detalhe: 'Haiku: Ler a pasta A' }), { modelo: 'Haiku', tarefa: 'Ler a pasta A' });
   assert.deepEqual(modeloDoPasso({ rotulo: 'Delegando uma parte', detalhe: 'DeepSeek: Comparar: A e B' }), { modelo: 'DeepSeek', tarefa: 'Comparar: A e B' });
-  // Tarefa com dois-pontos e sem modelo conhecido não vira modelo.
+  // Task with colon and no known model does not become model.
   assert.equal(modeloDoPasso({ rotulo: 'Delegando uma parte', detalhe: 'Leia: pasta A' }), null);
   assert.equal(modeloDoPasso({ rotulo: 'Lendo arquivos', detalhe: 'Haiku: x' }), null);
   assert.equal(modeloDoPasso({ rotulo: 'Delegando uma parte' }), null);
 });
 
-test('fraseDoPasso: "Perguntei ao <agente>" fica inteira e não conta como fonte', () => {
+test('fraseDoPasso: "Perguntei ao <agente>" stays whole, not counted as source', () => {
   assert.equal(fraseDoPasso('Perguntei ao Desenvolvedor'), 'Perguntei ao Desenvolvedor');
   assert.equal(fonteDoPasso('Perguntei ao Desenvolvedor'), null);
   assert.equal(fraseDoPasso('Perguntando a um agente'), 'Perguntando a um agente');
 });
 
-test('fraseDoPasso: as frases novas das ferramentas do Desenvolvedor aparecem como vieram, não como "Trabalhando"', () => {
+test('fraseDoPasso: new Developer tool sentences show as came, not "Trabalhando"', () => {
   for (const f of ['Seguindo um procedimento', 'Lendo a saída de um comando', 'Acompanhando um comando', 'Parando um comando', 'Montando o plano', 'Perguntando a você']) assert.equal(fraseDoPasso(f), f);
   assert.equal(fonteDoPasso('Lendo a saída de um comando'), 'comandos');
 });
 
-test('fraseDoPasso: os passos do WhatsApp pessoal têm frase própria e a fonte WhatsApp', () => {
+test('fraseDoPasso: personal WhatsApp steps have own sentence and WhatsApp source', () => {
   for (const r of ['Olhando o seu WhatsApp', 'Mandando a mensagem no WhatsApp']) {
     assert.equal(fraseDoPasso(r), r);
     assert.equal(fonteDoPasso(r), 'WhatsApp');

@@ -1,9 +1,9 @@
-// Sessões do painel em disco, para o login sobreviver ao reinício (antes, um Map que morria com o processo).
-// O arquivo guarda só o sha256 do token: quem lê o disco não ganha um cookie válido.
-// Arquivo quebrado ou ausente vira lista vazia: no pior caso todo mundo entra de novo, como antes.
-// `marcaDe(pessoa)`: o que identifica a senha de agora. A sessão guarda a marca de quando entrou; trocada a senha (no painel ou no
-// terminal), ela não vale mais. `null` é "não sei" (arquivo ilegível): a sessão segue. `false` é "não entra mais". A gravada antes disso ganha a de agora.
-// Quem entrou com bilhete (bilhete.mjs) ou com o Google leva a hora em `bilhete`: por uns minutos ela vale no lugar da senha.
+// Dashboard sessions on disk, so the login survives restart (before, a Map that died with the process).
+// The file keeps only the token's sha256: reading the disk does not yield a valid cookie.
+// A broken or missing file becomes an empty list: at worst everyone signs in again, as before.
+// `marcaDe(pessoa)`: what identifies the current password. The session keeps the mark of when it signed in; with the password changed (on the dashboard or in
+// the terminal), it no longer counts. `null` is "don't know" (unreadable file): the session goes on. `false` is "no longer enters". One stored before this gets the current one.
+// Who signed in with a ticket (bilhete.mjs) or Google carries the time in `bilhete`: for a few minutes it counts in place of the password.
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { gravarAtomico } from '../../ops/comum/util.mjs';
@@ -22,14 +22,14 @@ export function criarSessoes(arquivo, agora = () => Date.now(), marcaDe = () => 
         sessoes.set(chave, { pessoa: s.pessoa, validade: s.validade, marca: s.marca ?? (marca(s.pessoa) || null), ...(Number.isFinite(s.bilhete) && { bilhete: s.bilhete }) });
       }
     }
-  } catch { /* sem arquivo ou ilegível */ }
+  } catch { /* no file or unreadable */ }
 
   const gravar = () => {
     try {
       gravarAtomico(arquivo, JSON.stringify(Object.fromEntries(sessoes)), 0o600);
-    } catch { /* sem disco a sessão vale só neste processo */ }
+    } catch { /* without disk the session counts only in this process */ }
   };
-  // Já no disco: senão, uma troca de senha antes da próxima gravação daria à sessão velha a marca da senha nova.
+  // Already on disk: otherwise a password change before the next write would give the old session the mark of the new password.
   if (semMarca) gravar();
 
   return {
@@ -39,7 +39,7 @@ export function criarSessoes(arquivo, agora = () => Date.now(), marcaDe = () => 
       sessoes.delete(hash(token)); gravar();
       return undefined;
     },
-    // Quem acabou de trocar a senha continua: só as outras sessões caem. O login antigo (sem pessoa) passa a ser o dela.
+    // Whoever just changed the password continues: only the other sessions drop. The old login (without person) becomes theirs.
     renovar(token, pessoa) {
       const s = token ? sessoes.get(hash(token)) : undefined;
       if (s) { s.pessoa = pessoa; s.marca = marca(pessoa); gravar(); }
@@ -52,7 +52,7 @@ export function criarSessoes(arquivo, agora = () => Date.now(), marcaDe = () => 
     delete(token) {
       if (token && sessoes.delete(hash(token))) gravar();
     },
-    // Tira a pessoa de todos os aparelhos, menos o de agora (`menos` é o token dele).
+    // Removes the person from all devices, except the current one (`menos` is its token).
     derrubar(pessoa, menos) {
       const fica = menos ? hash(menos) : null;
       let saiu = false;

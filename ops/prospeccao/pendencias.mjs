@@ -1,6 +1,6 @@
-// O que espera o dono: `envio` no sino; `texto`, `nicho` e `molde` no chat do agente (o sino só avisa). Aprovar nicho ativa o
-// rascunho; aprovar texto grava a versão nova; aprovar molde instala o rascunho no workspace (`instalarMolde`, de quem chama);
-// os outros tipos só mudam de estado.
+// What waits for the owner: `envio` on the bell; `texto`, `nicho` and `molde` in the agent chat (the bell only notifies). Approving a niche activates the
+// draft; approving a text writes the new version; approving a mold installs the draft in the workspace (`instalarMolde`, the caller's);
+// the other types only change state.
 import { erro } from "../comum/util.mjs";
 import { avisar } from "./avisos.mjs";
 import { lerControle } from "./controle.mjs";
@@ -12,7 +12,7 @@ import { apagarRascunho } from "./nichos.mjs";
 import { novaVersao, validarTexto } from "./textos.mjs";
 
 const TIPOS = ["nicho", "texto", "envio", "pix", "call", "molde"];
-/** As propostas que o dono decide no cartão do chat; a chave diz o alvo (a proposta nova do mesmo alvo troca a aberta). */
+/** The proposals the owner decides on the chat card; the key says the target (a new proposal of the same target replaces the open one). */
 export const PROPOSTAS = Object.freeze({ texto: "chave", nicho: "slug", molde: "nome" });
 const ESTADOS = ["aberta", "aprovada", "recusada"];
 
@@ -23,8 +23,8 @@ const lida = (l) => ({
 });
 
 /**
- * O aviso de uma proposta de texto ou nicho, igual no sino e no Telegram: "Vendas propôs um texto: abertura". O nome do nicho
- * vem do modelo: vai cortado e só como texto (textContent no painel, `cru` no Telegram).
+ * The notice of a text or niche proposal, the same on the bell and on Telegram: "Vendas propôs um texto: abertura". The niche name
+ * comes from the model: goes cut and only as text (textContent on the dashboard, `cru` on Telegram).
  */
 export function avisoDaProposta(tipo, { nomeDoAgente, chave, nome }) {
   if (tipo === "texto") return `${nomeDoAgente} propôs um texto: ${String(chave ?? "").slice(0, 40)}`;
@@ -35,8 +35,8 @@ export function avisoDaProposta(tipo, { nomeDoAgente, chave, nome }) {
 export const linkDaProposta = (agente) => `/conversa?agente=${encodeURIComponent(agente)}`;
 
 /**
- * A proposta nova toma o lugar da antiga do mesmo alvo (o "Ajustar" do chat): as abertas de `tipo` cujo `dados.<chave|slug>`
- * está em `alvos` ficam recusadas pelo sistema. Devolve os dados das recusadas (o nicho apaga o rascunho delas).
+ * The new proposal takes the place of the old one of the same target (the chat's "Adjust"): the open ones of `tipo` whose `dados.<chave|slug>`
+ * is in `alvos` become refused by the system. Returns the refused ones' data (the niche deletes their draft).
  */
 export async function substituirAbertas(banco, { agente, tipo, alvos }) {
   if (!Object.hasOwn(PROPOSTAS, tipo)) throw erro(400, "Só texto, nicho e molde são substituídos.");
@@ -55,7 +55,7 @@ export async function criarPendencia(banco, { agente, tipo, dados, rodada = null
   if (tipo === "nicho" && typeof dados.slug !== "string") throw erro(400, "A pendência de nicho precisa do slug.");
   if (tipo === "texto") validarTexto(dados);
   if (tipo === "molde" && (typeof dados.nome !== "string" || typeof dados.pasta !== "string")) throw erro(400, "A pendência de molde precisa do nome e da pasta do rascunho.");
-  // Fixa a versão que o dono viu: nicho = versão do rascunho; texto = versão atual da chave (a base da comparação).
+  // Pins the version the owner saw: niche = draft version; text = current version of the key (the comparison base).
   if (tipo === "nicho" && dados.versao === undefined) {
     const { rows: [n] } = await banco.consultar("select versao from prospeccao_nichos where agente = $1 and slug = $2 and estado = 'rascunho'", [agente, dados.slug]);
     dados = { ...dados, versao: n?.versao ?? null };
@@ -73,16 +73,16 @@ export async function criarPendencia(banco, { agente, tipo, dados, rodada = null
 
 export async function listarPendencias(banco, { estado = "aberta" } = {}) {
   if (!ESTADOS.includes(estado)) throw erro(400, "O estado da pendência é inválido.");
-  // A conversa sai da rodada que criou a pendência: o chat do agente põe o cartão na conversa certa.
+  // The conversation comes from the round that created the pending item: the agent chat puts the card in the right conversation.
   const { rows } = await banco.consultar(
     "select p.*, r.conversa::text as conversa from prospeccao_pendencias p left join prospeccao_rodadas r on r.id = p.rodada where p.estado = $1 order by p.id", [estado]);
   return rows.map(lida);
 }
 
 /**
- * O que o dono decidiu no cartão (nicho e texto) desde que a última rodada desta conversa começou: o próximo turno do agente sabe,
- * sem perguntar de novo. A troca feita pelo sistema (proposta nova no lugar da antiga) não conta. Sem rodada anterior, nada.
- * Devolve a nota para o começo do pedido, ou null.
+ * What the owner decided on the card (niche and text) since this conversation's last round started: the agent's next turn knows,
+ * without asking again. The swap made by the system (new proposal replacing the old) does not count. Without a previous round, nothing.
+ * Returns the note for the start of the request, or null.
  */
 export async function notaDasDecisoes(banco, { agente, conversa }) {
   const { rows } = await banco.consultar(
@@ -98,8 +98,8 @@ export async function notaDasDecisoes(banco, { agente, conversa }) {
 }
 
 /**
- * O dono recusou a resposta que o agente ia mandar (ensaio). A primeira vez o lead volta ao despertador e a próxima rodada tenta de
- * novo; a segunda recusa do mesmo lead vira dúvida para o dono (coluna "Esperando você") com aviso, em vez de um laço.
+ * The owner refused the reply the agent was going to send (rehearsal). The first time the lead goes back to the alarm clock and the next round tries
+ * again; the second refusal of the same lead becomes a doubt for the owner ("Waiting for you" column) with a notice, instead of a loop.
  */
 async function recusouResposta(tx, { agente, lead }) {
   const { rows: [r] } = await tx.consultar(
@@ -112,15 +112,15 @@ async function recusouResposta(tx, { agente, lead }) {
 }
 
 /**
- * `liberado` só existe para os testes: em produção vale a constante do código. `instalarMolde({ agente, dados })` põe o molde
- * aprovado no workspace; lança = a decisão desfaz. Sem ela, molde não se aprova (409).
+ * `liberado` exists only for tests: in production the code constant applies. `instalarMolde({ agente, dados })` puts the approved
+ * mold in the workspace; a throw = the decision undoes. Without it, a mold is not approved (409).
  */
 export async function decidirPendencia(banco, { id, decisao, por, liberado = ENVIO_LIBERADO, instalarMolde = null }) {
   if (!["aprovar", "recusar"].includes(decisao)) throw erro(400, "A decisão deve ser aprovar ou recusar.");
   if (typeof por !== "string" || por === "") throw erro(400, "Falta dizer quem decidiu.");
   const estado = decisao === "aprovar" ? "aprovada" : "recusada";
   return emTransacao(banco, async (tx) => {
-    // O update condicionado é a trava: só uma decisão passa, e os efeitos abaixo desfazem junto se falharem.
+    // The conditioned update is the lock: only one decision passes, and the effects below undo together if they fail.
     const { rows } = await tx.consultar(
       `update prospeccao_pendencias set estado = $2, decidida = now(), decidida_por = $3 where id = $1 and estado = 'aberta'
        returning agente, tipo, dados`,
@@ -139,8 +139,8 @@ export async function decidirPendencia(banco, { id, decisao, por, liberado = ENV
         await apagarRascunho(tx, agente, dados.slug, dados.versao ?? null);
       }
     } else if (tipo === "envio") {
-      // O ensaio de um envio. Aprovar só vale com a liberação do código E o interruptor do agente ligados: senão 409 e
-      // nada muda (a decisão acima desfaz junto). Ligado, o envio volta à fila já aprovado e o despacho confere as travas de novo.
+      // The rehearsal of a send. Approving only counts with the code release AND the agent switch on: otherwise 409 and
+      // nothing changes (the decision above undoes together). On, the send goes back to the queue already approved and the dispatch checks the locks again.
       const envio = Number.isSafeInteger(Number(dados?.envio)) ? Number(dados.envio) : null;
       if (decisao === "aprovar") {
         if (!liberado || !(await lerControle(tx, agente, { travar: true })).envioLigado) throw erro(409, "Envio desligado.");

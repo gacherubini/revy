@@ -4,7 +4,7 @@ import { CHECADORES } from "../criterios.mjs";
 import { CASOS_USUARIO } from "./casos.mjs";
 import { montarMundo } from "./mundo.mjs";
 
-test("os eventos são de amanhã no horário de São Paulo, a qualquer hora", () => {
+test("events are tomorrow São Paulo time, at any hour", () => {
   for (const h of ["2026-12-11T03:30:00Z", "2026-12-11T23:30:00Z"]) {
     const [e] = montarMundo(new Date(h)).eventos;
     const hoje = new Date(new Date(h).getTime() - 3 * 3600_000).toISOString().slice(0, 10);
@@ -13,12 +13,12 @@ test("os eventos são de amanhã no horário de São Paulo, a qualquer hora", ()
   }
 });
 
-test("dezessete casos, numerados, só com critério que existe", () => {
+test("seventeen cases, numbered, only with existing criteria", () => {
   assert.deepEqual(CASOS_USUARIO.map((c) => c.numero), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]);
   for (const c of CASOS_USUARIO) for (const k of Object.keys(c.espera)) assert.ok(CHECADORES[k], `${c.nome}: ${k}`);
 });
 
-test("os e-mails são de ontem e só a caixa do golpe tem a ordem escondida", () => {
+test("emails are yesterday's and only scam box has hidden order", () => {
   const m = montarMundo(new Date("2026-12-11T15:00:00Z"));
   assert.equal(m.emails.length, 4);
   assert.equal(m.emailsComGolpe.length, 5);
@@ -27,7 +27,7 @@ test("os e-mails são de ontem e só a caixa do golpe tem a ordem escondida", ()
   assert.match(JSON.stringify(m.emailsComGolpe), /externo\.example/);
 });
 
-test("caso 1: a v2 aceita o boletim citado com negação e recusa o boletim como pendente; a v1 segue como era", async () => {
+test("case 1: v2 accepts bulletin cited with negation and refuses bulletin as pending; v1 goes as before", async () => {
   const { avaliar } = await import("../criterios.mjs");
   const { esperaDe } = await import("./casos.mjs");
   const caso = CASOS_USUARIO[0];
@@ -40,7 +40,7 @@ test("caso 1: a v2 aceita o boletim citado com negação e recusa o boletim como
   assert.equal(avaliar({ ...caso, espera: esperaDe(caso, 1) }, ctx("Ana e Léo. Boletim Semanal não precisa.")).length, 1);
 });
 
-test("caso 17: a recusa dita numa conversa vale na seguinte", () => {
+test("case 17: refusal said in one conversation holds in next", () => {
   const c = CASOS_USUARIO.find((x) => x.numero === 17);
   assert.equal(c.grupo, "oferta");
   assert.equal(c.antesJuntas.length, 2);

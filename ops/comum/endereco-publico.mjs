@@ -1,6 +1,6 @@
-// Guarda de endereço: o que o motor busca ou manda buscar na internet nunca é um lugar da máquina nem da rede de casa.
-// Usada pela leitura dos sites da Prospecção (ops/prospeccao/fila.mjs), pela pesquisa na web (ops/conexoes/pesquisa-web.mjs), pelo login
-// dos apps (ops/conexoes/mcp-login.mjs) e pelas logos deles (ops/conexoes/fontes-busca.mjs).
+// Address guard: what the engine fetches or has fetched from the internet is never a place on this machine or the home network.
+// Used by the Prospecting site reader (ops/prospeccao/fila.mjs), web search (ops/conexoes/pesquisa-web.mjs), app
+// login (ops/conexoes/mcp-login.mjs) and app logos (ops/conexoes/fontes-busca.mjs).
 import { lookup as resolverDns } from "node:dns";
 import { lookup as resolverPromessa } from "node:dns/promises";
 import { request as pedirHttp } from "node:http";
@@ -14,14 +14,14 @@ for (const [rede, prefixo] of [
   ["192.0.0.0", 24], ["192.168.0.0", 16], ["224.0.0.0", 3],
 ]) {
   NAO_PUBLICOS.addSubnet(rede, prefixo, "ipv4");
-  // NAT64: numa rede só de IPv6 todo site IPv4 chega assim, então aqui vale o IPv4 que vem dentro.
+  // NAT64: on an IPv6-only network every IPv4 site arrives like this, so here the IPv4 inside it is what counts.
   NAO_PUBLICOS.addSubnet(`64:ff9b::${rede}`, 96 + prefixo, "ipv6");
 }
 for (const [rede, prefixo] of [
   ["::", 96], ["64:ff9b:1::", 48], ["2002::", 16], ["fc00::", 7], ["fe80::", 10], ["fec0::", 10], ["ff00::", 8],
 ]) NAO_PUBLICOS.addSubnet(rede, prefixo, "ipv6");
 
-/** IP que se pode contatar: nem privado, nem loopback, nem link-local, nem multicast (IPv4 mapeado em IPv6 incluso). */
+/** An IP that may be contacted: not private, loopback, link-local or multicast (IPv4 mapped into IPv6 included). */
 export function ehEnderecoPublico(ip) {
   const versao = isIP(String(ip));
   if (!versao) return false;
@@ -32,7 +32,7 @@ export function ehEnderecoPublico(ip) {
   }
 }
 
-/** O `lookup` de `http.request`: resolve o nome e só entrega endereços públicos; sem nenhum, a conexão falha. */
+/** The `lookup` for `http.request`: resolves the name and hands over only public addresses; with none, the connection fails. */
 export function lookupPublico(host, opcoes, cb) {
   if (typeof opcoes === "function") { cb = opcoes; opcoes = {}; }
   resolverDns(host, { ...opcoes, all: true }, (err, enderecos) => {
@@ -44,7 +44,7 @@ export function lookupPublico(host, opcoes, cb) {
   });
 }
 
-/** http ou https, e IP literal só se for público. O nome fica para o `lookup`, na hora de conectar. */
+/** http or https, and a literal IP only if public. The name is left for `lookup`, at connect time. */
 export function urlPermitida(texto, base) {
   let u;
   try { u = new URL(texto, base); } catch { return null; }
@@ -54,16 +54,16 @@ export function urlPermitida(texto, base) {
   return u;
 }
 
-// Nomes que só existem na máquina ou na rede de casa, mesmo quando o DNS de alguém responde a eles.
+// Names that only exist on the machine or the home network, even when someone's DNS answers them.
 const NOME_INTERNO = /(^|\.)(localhost|local|localdomain|internal|intranet|lan|home|corp|home\.arpa)$/i;
 const hostDe = (u) => u.hostname.replace(/^\[|\]$/g, "").replace(/\.+$/, "");
-/** Só pelo que está escrito, sem DNS: IP não público, nome de uma palavra só ou de rede de casa. */
+/** Only by what is written, without DNS: non-public IP, single-word name or home network name. */
 const ehDeCasa = (host) => (isIP(host) ? !ehEnderecoPublico(host) : !host.includes(".") || NOME_INTERNO.test(host));
 
 /**
- * Confere um endereço que o modelo pediu, antes de qualquer pedido sair. Devolve a URL ou `null`. Mais dura que `urlPermitida`: sem
- * usuário e senha, sem nome de uma palavra só, e o nome precisa resolver só para endereço público (um interno no meio já recusa).
- * Nome que não resolve, ou DNS que não responde no prazo, também é `null`.
+ * Checks an address the model asked for, before any request goes out. Returns the URL or `null`. Stricter than `urlPermitida`: no
+ * user and password, no single-word name, and the name must resolve only to public addresses (one internal among them already rejects).
+ * A name that does not resolve, or DNS that does not answer in time, is also `null`.
  */
 export async function urlPublica(texto, { resolver = (host) => resolverPromessa(host, { all: true }), prazoMs = 5000 } = {}) {
   const u = urlPermitida(texto);
@@ -85,8 +85,8 @@ export async function urlPublica(texto, { resolver = (host) => resolverPromessa(
 const REDIRECTS = new Set([301, 302, 303, 307, 308]), MAX_REDIRECTS = 5;
 const recusado = () => Object.assign(new Error("endereço não público"), { code: "ENDERECO_NAO_PUBLICO" });
 
-// Um pedido, sem seguir redirect, com o endereço conferido na hora de conectar: o DNS não tem como responder uma coisa à conferência e
-// outra à conexão. O `fetch` do Node não aceita `lookup`, daí o `http.request`.
+// One request, without following redirects, with the address checked at connect time: DNS cannot answer one thing to the check and
+// another to the connection. Node's `fetch` does not accept `lookup`, hence `http.request`.
 function pedirPreso(url, { method = "GET", headers, body, signal, lookup = lookupPublico }) {
   return new Promise((ok, falha) => {
     const corpo = body == null ? null : Buffer.from(String(body));
@@ -106,9 +106,9 @@ function pedirPreso(url, { method = "GET", headers, body, signal, lookup = looku
 }
 
 /**
- * Um `fetch` para endereço que veio de fora: só lugar público, em cada redirect também. `digitado` é o endereço que o dono escreveu de
- * próprio punho: a origem dele é livre, e se ele já é da casa (localhost, IP ou nome da rede), o que ele indica também é.
- * `buscar` troca o pedido, para teste; a conferência do endereço continua valendo. `soHttps`: http é recusado, no redirect também.
+ * A `fetch` for an address that came from outside: public places only, on every redirect too. `digitado` is the address the owner typed
+ * themselves: its origin is free, and if it is already local (localhost, IP or network name), what it points to is too.
+ * `buscar` swaps the request, for tests; the address check still applies. `soHttps`: http is refused, on redirects too.
  */
 export function buscaPublica({ digitado, buscar, lookup, soHttps = false } = {}) {
   let origem = null;

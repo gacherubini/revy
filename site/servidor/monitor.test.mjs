@@ -1,4 +1,4 @@
-// As três leituras da tela Monitor pelo servidor de verdade: quem entra, o que sai para cada dono, e a mesma falha uma vez só.
+// Three Monitor screen reads by real server: who enters, what goes per owner, and same failure once only.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -14,7 +14,7 @@ import { bancoDeTeste, semBanco } from '../../ops/testes/banco-teste.mjs';
 import { gravarConversa, gravarTurnos } from '../../ops/observabilidade/leitura-fixture.mjs';
 
 const comBanco = { skip: semBanco };
-const AGORA = Date.parse('2026-12-22T15:00:00Z'); // terça, 12:00 em São Paulo
+const AGORA = Date.parse('2026-12-22T15:00:00Z'); // Tuesday, 12:00 in São Paulo
 const ROTAS = ['/api/monitor', '/api/monitor/erros', '/api/monitor/turno?id=1'];
 const banido = (status, message) => async () => { throw Object.assign(new Error(message), { status }); };
 const SEM = banido(503, 'Banco não configurado: falta BRAIN_DB_URL no .env.');
@@ -46,7 +46,7 @@ async function subir(t, { banco = SEM, crons = [], log = [], erros = [], modulos
 const falhou = (quando, extra = {}) => ({ quando, resultado: 'falhou', motivo: 'tempo', erro: 'O modelo demorou demais.', ...extra });
 const curto = (itens) => itens.map((i) => [i.fonte, i.nome ?? i.canal, i.n]);
 
-test('sem sessão e para quem deixou de ser dono, 401 nas três; para o dono, no-store', comBanco, async (t) => {
+test('without session and stopped owner, 401 on three; owner, no-store', comBanco, async (t) => {
   const { raiz, url, entrar } = await subir(t, { banco: await bancoDeTeste(t, { migrado: true }) });
   for (const rota of ROTAS) assert.equal((await fetch(url + rota)).status, 401, rota);
   const ana = await entrar('ana'), beto = await entrar('beto');
@@ -57,8 +57,8 @@ test('sem sessão e para quem deixou de ser dono, 401 nas três; para o dono, no
   assert.equal((await ana.pegar('/api/monitor/outra')).status, 404);
 });
 
-test('sessão aberta que não é de dono nenhum: 403 nas três, sem dado', comBanco, async (t) => {
-  // O login antigo (PAINEL_SENHA) abre uma sessão sem pessoa; com dois donos e sem PAINEL_DONO ela não vale por nenhum deles.
+test('open session of no owner: 403 on three, no data', comBanco, async (t) => {
+  // Old login (PAINEL_SENHA) opens session without person; with two owners and no PAINEL_DONO counts for none.
   const banco = await bancoDeTeste(t, { migrado: true });
   await gravarTurnos(banco, [falhou('2026-12-22T12:00:00Z')]);
   const { raiz, entrar } = await subir(t, { banco, comSenhas: false });
@@ -68,7 +68,7 @@ test('sessão aberta que não é de dono nenhum: 403 nas três, sem dado', comBa
   assert.equal((await alguem('/api/monitor')).total.n, 1, 'com um dono só, a mesma sessão é a dele');
 });
 
-test('valor inválido é 400; agente inventado é um período vazio', comBanco, async (t) => {
+test('invalid value 400; invented agent is empty period', comBanco, async (t) => {
   const { entrar } = await subir(t, { banco: await bancoDeTeste(t, { migrado: true }) });
   const ana = await entrar('ana');
   for (const q of ['?periodo=2', '?periodo=7x', '?agente=../x', '?agente=Revy%20', '?dia=2026-02-30', '?dia=ontem', '/erros?periodo=0', '/erros?fonte=tudo', '/erros?agente=-', '/turno', '/turno?id=abc', '/turno?id=-1', '/turno?id=99999999999999999999']) {
@@ -80,7 +80,7 @@ test('valor inválido é 400; agente inventado é um período vazio', comBanco, 
   assert.equal((await ana('/api/monitor')).periodo, 7, 'sem período, 7 dias');
 });
 
-test('tabela vazia: as duas telas abrem, sem nada inventado', comBanco, async (t) => {
+test('empty table: both screens open, nothing invented', comBanco, async (t) => {
   const ana = await (await subir(t, { banco: await bancoDeTeste(t, { migrado: true }) })).entrar('ana');
   const { serie, csrf, ...r } = await ana('/api/monitor?periodo=1');
   assert.deepEqual(r, { periodo: 1, inicio: null, total: { n: 0, falhas: 0, tempo: null, p90: null, custo: null, tokens: 0 }, anterior: null, agentes: [], ferramentas: [], falhas: [], rotinas: [], fabrica: null });
@@ -89,7 +89,7 @@ test('tabela vazia: as duas telas abrem, sem nada inventado', comBanco, async (t
   assert.deepEqual([e.contagem, e.itens], [{ resposta: 0, ferramenta: 0, rotina: 0, sistema: 0 }, []]);
 });
 
-test('sem banco: a visão geral diz por quê, sem zeros; os erros mostram o que os arquivos têm', async (t) => {
+test('without database: overview says why, no zeros; errors show what files have', async (t) => {
   const log = [{ quando: '2026-12-21T12:00:00.000Z', id: 'manha', pessoa: 'ana', erro: 'entrega falhou' }];
   const crons = [{ id: 'manha', pessoa: 'ana', nome: 'Resumo da manhã', horario: '0 9 * * *', pedido: 'x' }];
   for (const [banco, qual] of [[SEM, 'sem'], [FORA, 'fora']]) {
@@ -105,7 +105,7 @@ test('sem banco: a visão geral diz por quê, sem zeros; os erros mostram o que 
   }
 });
 
-test('dois donos: título, conversa e erro do passo só para o dono da conversa; a frase da falha vai para os dois', comBanco, async (t) => {
+test('two owners: title, conversation and step error only for conversation owner; failure sentence for both', comBanco, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const crons = [{ id: 'dele', pessoa: 'beto', nome: 'Fila', horario: '0 9 * * *', pedido: 'PEDIDO SECRETO' }];
   const daRotina = randomUUID(), conversa = randomUUID();
@@ -128,7 +128,7 @@ test('dois donos: título, conversa e erro do passo só para o dono da conversa;
   assert.equal(daAna[1].itens[0].erro, 'O modelo demorou demais.');
 });
 
-test('turno: sem o arquivo de passos a resposta aparece, com passos null; id que não existe é 404', comBanco, async (t) => {
+test('turn: without steps file answer shows, passos null; missing id 404', comBanco, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const ana = await (await subir(t, { banco })).entrar('ana');
   const [id] = await gravarTurnos(banco, [falhou('2026-12-22T12:00:00Z')]);
@@ -136,7 +136,7 @@ test('turno: sem o arquivo de passos a resposta aparece, com passos null; id que
   assert.equal((await ana.pegar(`/api/monitor/turno?id=${id + 1}`)).status, 404);
 });
 
-test('rotinas: os últimos 7 dias de cada uma, da mais velha à mais nova, seja qual for o período', comBanco, async (t) => {
+test('routines: last 7 days of each, oldest to newest, whatever period', comBanco, async (t) => {
   const r = (id, extra = {}) => ({ id, pessoa: 'ana', nome: `Rotina ${id}`, horario: '0 9 * * *', pedido: 'x', ...extra });
   const crons = [r('manha'), r('agenda', { agente: 'vendas' }), r('meia-hora', { horario: '*/30 * * * *' }), r('nunca'), r('parada', { ligada: false }), r('parou', { ligada: false }), r('lembrete', { horario: '30 14 25 12 *', pedido: 'Lembrete: x' })];
   const c = randomUUID(), l = (dia, id, extra) => ({ quando: `2026-12-${dia}T12:00:00.000Z`, id, pessoa: 'ana', ...extra });
@@ -155,7 +155,7 @@ test('rotinas: os últimos 7 dias de cada uma, da mais velha à mais nova, seja 
   assert.equal((await ana('/api/monitor?agente=revy')).rotinas.some((x) => x.id === 'agenda'), false);
 });
 
-test('config/crons.json quebrado ou o módulo desligado não derruba a tela', comBanco, async (t) => {
+test('broken config/crons.json or module off does not take down screen', comBanco, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true }), log = [{ quando: '2026-12-21T12:00:00.000Z', id: 'manha', pessoa: 'ana', erro: 'entrega falhou' }];
   for (const extra of [{ crons: '{quebrado' }, { crons: [{ id: 'manha', pessoa: 'ana', horario: '0 9 * * *', pedido: 'x' }], modulos: { pessoas: true } }]) {
     const ana = await (await subir(t, { banco, log, ...extra })).entrar('ana');
@@ -165,25 +165,25 @@ test('config/crons.json quebrado ou o módulo desligado não derruba a tela', co
   }
 });
 
-test('erros: a mesma falha aparece uma vez só, com o botão certo', comBanco, async (t) => {
+test('errors: same failure shows once, with right button', comBanco, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true }), h = (hora, min = 0, s = 0) => new Date(Date.UTC(2026, 11, 21, hora, min, s)).toISOString();
   const c = randomUUID();
   const crons = [{ id: 'manha', pessoa: 'ana', nome: 'Resumo da manhã', horario: '0 9 * * *', pedido: 'x', agente: 'vendas' }];
   const { entrar } = await subir(t, { banco, crons,
     log: [
-      { quando: h(12), id: 'manha', pessoa: 'ana', conversa: c, noPainel: true }, { quando: h(12, 9), id: 'manha', pessoa: 'ana', conversa: c, erro: 'texto cru do motor' }, // com linha em turnos
-      { quando: h(13), id: 'manha', pessoa: 'ana', erro: 'consulta ao gateway falhou' }, // com linha, sem a conversa
-      { quando: h(14), id: 'manha', pessoa: 'ana', erro: 'pessoa não cadastrada' }, // nem chegou a responder
-      { quando: h(2), id: 'manha', pessoa: 'ana', erro: 'não rodou, o servidor estava parado' }, // anotada horas depois
+      { quando: h(12), id: 'manha', pessoa: 'ana', conversa: c, noPainel: true }, { quando: h(12, 9), id: 'manha', pessoa: 'ana', conversa: c, erro: 'texto cru do motor' }, // with turnos row
+      { quando: h(13), id: 'manha', pessoa: 'ana', erro: 'consulta ao gateway falhou' }, // with row, without conversation
+      { quando: h(14), id: 'manha', pessoa: 'ana', erro: 'pessoa não cadastrada' }, // did not even answer
+      { quando: h(2), id: 'manha', pessoa: 'ana', erro: 'não rodou, o servidor estava parado' }, // noted hours later
       { quando: h(15), id: 'apagada', pessoa: 'ana', erro: 'entrega falhou' },
     ],
     erros: [
       { quando: h(12, 9), pessoa: 'ana', origem: 'cron', tipo: 'cron', frase: 'texto cru do motor' }, { quando: h(13), pessoa: 'ana', origem: 'cron', tipo: 'cron', frase: 'consulta ao gateway falhou' }, { quando: h(14), pessoa: 'ana', origem: 'cron', tipo: 'cron', frase: 'pessoa removida' },
       { quando: h(11), pessoa: 'ana', origem: 'cron', tipo: 'cron', frase: 'não rodou, o servidor estava parado' }, { quando: h(15), pessoa: 'ana', origem: 'cron', tipo: 'cron', frase: 'entrega falhou' },
-      { quando: h(16, 2), pessoa: 'ana', origem: 'agente', tipo: 'painel', frase: 'gateway não respondeu ao painel' }, // é a resposta das 16:00
-      { quando: h(20), pessoa: 'ana', origem: 'agente', tipo: 'painel', frase: 'gateway não respondeu ao resumo da conversa' }, // não é resposta
-      { quando: h(17), pessoa: 'beto', origem: 'agente', tipo: 'teto-dia', frase: 'limite de gasto do dia atingido' }, // é a das 18:00
-      { quando: h(19, 0, 2), pessoa: 'ana', origem: 'tool', tipo: 'ler', frase: 'falha na tool: ENOENT /srv/segredo' }, // é a ferramenta da das 19:00
+      { quando: h(16, 2), pessoa: 'ana', origem: 'agente', tipo: 'painel', frase: 'gateway não respondeu ao painel' }, // is 16:00 answer
+      { quando: h(20), pessoa: 'ana', origem: 'agente', tipo: 'painel', frase: 'gateway não respondeu ao resumo da conversa' }, // is not answer
+      { quando: h(17), pessoa: 'beto', origem: 'agente', tipo: 'teto-dia', frase: 'limite de gasto do dia atingido' }, // is 18:00 one
+      { quando: h(19, 0, 2), pessoa: 'ana', origem: 'tool', tipo: 'ler', frase: 'falha na tool: ENOENT /srv/segredo' }, // is tool of 19:00 one
       { quando: h(21), pessoa: 'ana', origem: 'tool', tipo: 'rodar', frase: 'falha na tool: /srv/segredo' },
       { quando: h(22), origem: 'mcps', tipo: 'integracao-fora', frase: 'notion não respondeu' }, { quando: h(23), origem: 'mcps', tipo: 'integracao-fora', frase: 'linear não respondeu' },
     ] });
@@ -214,7 +214,7 @@ test('erros: a mesma falha aparece uma vez só, com o botão certo', comBanco, a
   assert.deepEqual((await ana('/api/monitor/erros?periodo=1')).contagem, { resposta: 0, ferramenta: 0, rotina: 0, sistema: 0 }, 'ontem não é hoje');
 });
 
-test('rotina que falhou: o botão segue o motivo da falha mais nova, e o id da rotina vai sempre', comBanco, async (t) => {
+test('failed routine: button follows newest failure reason, routine id always goes', comBanco, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true }), f = (nome, erros = 1) => ({ nome, n: 3, erros, ms: 1 });
   const casos = {
     login: [{ motivo: 'login' }, ['login', null]], limite: [{ motivo: 'limite' }, ['limite', null]], teto: [{ motivo: 'teto' }, ['limite', null]],
@@ -232,7 +232,7 @@ test('rotina que falhou: o botão segue o motivo da falha mais nova, e o id da r
   assert.deepEqual([por.apagada.resolver, por.apagada.alvo, por.apagada.rotina], ['login', null, null], 'a que não existe mais não abre, mas o login ainda se resolve');
 });
 
-test('a resposta de uma rotina que tentou de novo na mesma conversa conta como uma execução', comBanco, async (t) => {
+test('routine answer retrying in same conversation counts one run', comBanco, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true }), c = randomUUID();
   const { entrar } = await subir(t, { banco, crons: [{ id: 'manha', pessoa: 'ana', horario: '0 9 * * *', pedido: 'x' }], log: [{ quando: '2026-12-22T12:00:00.000Z', id: 'manha', pessoa: 'ana', conversa: c, noPainel: true }, { quando: '2026-12-22T12:30:00.000Z', id: 'manha', pessoa: 'ana', conversa: c, erro: 'parou no meio' }] });
   await gravarConversa(banco, { id: c });
@@ -242,7 +242,7 @@ test('a resposta de uma rotina que tentou de novo na mesma conversa conta como u
   assert.deepEqual([i.motivo, i.erro], ['tempo', 'O modelo demorou demais.'], 'vale a frase que a pessoa viu, não a do log');
 });
 
-test('em inglês só a frase do erro é traduzida: o motivo é código, e o título e o nome são da pessoa', comBanco, async (t) => {
+test('in English only error sentence translated: reason is code, title and name are person\'s', comBanco, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true }), conversa = randomUUID();
   const { entrar } = await subir(t, { banco, crons: [{ id: 'manha', pessoa: 'ana', nome: 'Falhou', horario: '0 9 * * *', pedido: 'x' }], log: [{ quando: '2026-12-21T12:00:00.000Z', id: 'manha', pessoa: 'ana', erro: 'entrega falhou' }], erros: [{ quando: '2026-12-20T12:00:00Z', origem: 'mcps', tipo: 'integracao-fora', frase: 'linear não respondeu' }, { quando: '2026-12-20T11:00:00Z', origem: 'agente', tipo: 'teto-tools', frase: 'limite de chamadas de tool do turno atingido' }] });
   await gravarConversa(banco, { id: conversa, titulo: 'Texto inválido.' });
@@ -254,7 +254,7 @@ test('em inglês só a frase do erro é traduzida: o motivo é código, e o tít
   const turno = await ana(`/api/monitor/turno?id=${id}`);
   assert.deepEqual([turno.motivo, turno.titulo, turno.erro], ['modelo', 'Texto inválido.', "The agent couldn't reply. Try again."]);
   assert.equal((await ana('/api/monitor')).falhas[0].motivo, 'modelo');
-  // As frases que quem grava usa quando a falha não tem uma própria (ops/observabilidade/turnos.mjs).
+  // Sentences writer uses when failure has no own (ops/observabilidade/turnos.mjs).
   const frases = ['O modelo chegou ao limite de uso.', 'O modelo recusou o acesso.', 'O modelo não conseguiu responder.', 'O modelo demorou demais.', 'A conexão com o modelo caiu.', 'O limite de gasto do dia acabou.', 'O agente não conseguiu responder.'];
   await gravarTurnos(banco, frases.map((erro) => falhou('2026-12-22T13:00:00Z', { erro })));
   assert.deepEqual((await ana('/api/monitor/erros?fonte=resposta')).itens.filter((i) => frases.includes(i.erro)), []);

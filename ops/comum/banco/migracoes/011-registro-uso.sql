@@ -1,5 +1,5 @@
--- Registro de uso (ops/operacao/uso.mjs): quem usou qual tool ou script, se leu ou escreveu e no que deu.
--- Dos argumentos fica só o hash: o registro não guarda o que a pessoa mandou.
+-- Usage log (ops/operacao/uso.mjs): who used which tool or script, whether it read or wrote, and the outcome.
+-- Of the arguments only the hash is kept: the log does not store what the person sent.
 create table registro_uso (
   id bigserial primary key,
   pessoa text not null,

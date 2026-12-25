@@ -1,10 +1,10 @@
-// Decisão do hook da rotina por evento (revisão de PR sem ninguém olhando), sem efeito ao ser importada: decide cada comando Bash com
-// `classificar` (rotina-gh.mjs). Leitura passa; o que a regra nega sai com 2; o que ela manda pedir abre um pedido de rotina
-// e espera o "sim" do dono no mesmo registro dos outros hooks.
-// Uso: node rotina-hook.mjs --raiz <dir> --entrada <pessoa> --sessao <uuid> --cron <id> --cwd <dir> [--cabeca <dir>] [--repo <slug> --pr <n>]
-// Tudo vem da linha de comando (montada por permissoes.mjs), nunca do JSON do hook: o alvo da PR e as pastas de leitura
-// não podem ser escolhidos por texto de terceiro. Fail-closed: negar é sair com 2 e o motivo no stderr; exceção, entrada
-// ilegível, banco fora ou argumento faltando também negam.
+// Hook decision for the event routine (PR review with nobody watching), with no effect on import: decides each Bash command with
+// `classificar` (rotina-gh.mjs). Reading passes; what the rule denies exits with 2; what it says to ask opens a routine request
+// and waits for the owner's "yes" in the same registry as the other hooks.
+// Usage: node rotina-hook.mjs --raiz <dir> --entrada <person> --sessao <uuid> --cron <id> --cwd <dir> [--cabeca <dir>] [--repo <slug> --pr <n>]
+// Everything comes from the command line (built by permissoes.mjs), never from the hook JSON: the PR target and the read folders
+// cannot be chosen by third-party text. Fail-closed: denying is exiting with 2 and the reason on stderr; exception, unreadable
+// input, database down or a missing argument also deny.
 import { existsSync, statSync } from "node:fs";
 import { isAbsolute } from "node:path";
 import { ACOES_DO_GH, classificar, lerShell } from "./rotina-gh.mjs";
@@ -14,21 +14,21 @@ const MAX_COMANDO = 500;
 const MAX_ACAO = 80;
 const GENERICO = "Você quer deixar a rotina rodar este comando?";
 
-// O comando e a ação vêm de texto de terceiro (PR, comentário): sem controle, sem bidi, sem invisível, e curtos.
+// The command and the action come from third-party text (PR, comment): no control, no bidi, no invisible characters, and short.
 const SUJO_ESPACO = /[\p{Cc}\p{Zl}\p{Zp}]+/gu;
-const SUJO_CALADO = /[\p{Cf}]/gu; // bidi, zero-width e afins
+const SUJO_CALADO = /[\p{Cf}]/gu; // bidi, zero-width and the like
 export const limpar = (s, max) => {
-  // Quebra de linha vira " ⏎ ": duas linhas do comando não podem parecer um comando só no cartão.
+  // A line break becomes " ⏎ ": two command lines cannot look like a single command on the card.
   const t = String(s ?? "").replace(/\r?\n/g, " ⏎ ").replace(SUJO_CALADO, "").replace(SUJO_ESPACO, " ").replace(/ {2,}/g, " ").trim();
   return t.length > max ? `${t.slice(0, max)}…` : t;
 };
 
-// Todo comando simples do texto é `gh`? Só então o cartão fala em GitHub.
+// Is every simple command in the text `gh`? Only then does the card talk about GitHub.
 function ehGh(comando) {
   try { const cs = lerShell(comando); return cs.length > 0 && cs.every((c) => c.palavras[0]?.valor === "gh"); } catch { return false; }
 }
 
-// O cartão do "sim": título, onde e o comando cru (cortado e limpo). `acao` vem do classificador.
+// The "yes" card: title, where and the raw command (cut and cleaned). `acao` comes from the classifier.
 export function cartaoDoComando(comando, { acao } = {}) {
   const gh = ehGh(comando);
   const a = limpar(acao, MAX_ACAO);
@@ -39,19 +39,19 @@ export function cartaoDoComando(comando, { acao } = {}) {
   };
 }
 
-// A decisão sobre um comando. `esperar` pede e espera o "sim" (injetável nos testes). `conferir`: a leitura que passaria direto deve
-// pedir? Só com o agente ligado (autonomia.mjs, leituraPergunta). Devolve { passa, motivo? }.
+// The decision on a command. `esperar` asks and waits for the "yes" (injectable in tests). `conferir`: should a read that would pass straight
+// ask? Only with the agent turned on (autonomia.mjs, leituraPergunta). Returns { passa, motivo? }.
 export async function decidirComando({ comando, alvo = null, pastas = [], cwd = null, sessao = null, cron, esperar, conferir = null }) {
   const c = classificar(comando, alvo, { pastas, cwd });
   if (c.decisao === "passa" && !(await conferir?.(comando))) return { passa: true };
   if (c.decisao === "negar") return { passa: false, motivo: `Negado: ${c.motivo}` };
-  // O cartão mostra o comando inteiro ou nada: o dono não aprova o que não viu.
+  // The card shows the whole command or nothing: the owner does not approve what they did not see.
   if (comando.length > MAX_COMANDO) return { passa: false, motivo: `Negado: comando longo demais para pedir o sim (mais de ${MAX_COMANDO} caracteres).` };
-  // sessão e rotina entram no hash do pedido: o sim de uma execução não libera o mesmo comando em outra.
+  // session and routine go into the request hash: the yes of one run does not release the same command in another.
   return esperar({ tool: "github__comando", params: { comando, sessao, cron }, sim: cartaoDoComando(comando, c), cron });
 }
 
-// `--nome valor` aos pares, sem repetir e sem valor que pareça outra opção.
+// `--name value` in pairs, without repeats and without a value that looks like another option.
 const CHAVES = new Set(["raiz", "entrada", "sessao", "cron", "cwd", "cabeca", "repo", "pr"]);
 export function lerArgumentos(lista) {
   const r = {};
@@ -65,10 +65,10 @@ export function lerArgumentos(lista) {
   return { valores: r };
 }
 
-// Pasta de leitura: absoluta, existente e sem `..`.
+// Read folder: absolute, existing and without `..`.
 export const pastaValida = (p) => typeof p === "string" && isAbsolute(p) && !p.split(/[\\/]/).includes("..") && existsSync(p) && statSync(p).isDirectory();
 
-// Alvo da PR: os dois ou nenhum; repo no formato de sempre e número inteiro maior que zero.
+// PR target: both or neither; repo in the usual format and an integer greater than zero.
 export function alvoDe({ repo, pr }) {
   if (repo === undefined && pr === undefined) return { alvo: null };
   if (repo === undefined || pr === undefined) return { erro: "--repo e --pr vão juntos." };

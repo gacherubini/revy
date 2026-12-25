@@ -1,7 +1,7 @@
-// Última falha de cada integração, para o agente e o diagnóstico saberem que ela caiu.
-// Queda é a chamada que rejeita (rede, HTTP, pedido recusado). Resposta com isError é da ferramenta e não conta.
-// Só a 2ª falha seguida (dentro de 15 min) marca a queda: um 502 solto não vira aviso. Um sucesso apaga tudo.
-// Estado: estado/quedas/<nome>.json = { nome, apps, falhas, desde, ultima }. Sem arquivo, está no ar.
+// Last failure of each integration, so the agent and the diagnostics know it went down.
+// An outage is a call that rejects (network, HTTP, refused request). A response with isError is the tool's and does not count.
+// Only the 2nd failure in a row (within 15 min) marks the outage: a lone 502 does not become a warning. One success erases all.
+// State: estado/quedas/<name>.json = { nome, apps, falhas, desde, ultima }. Without a file, it is up.
 import { readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { pastaQuedas } from "../comum/caminhos.mjs";
@@ -12,7 +12,7 @@ export const VALIDADE_QUEDA_MS = 15 * 60_000;
 const MINIMO_DE_FALHAS = 2;
 const arquivoDe = (raiz, nome) => join(pastaQuedas(raiz), `${nome}.json`);
 
-// Mesmos argumentos e retorno de `chamar`; só observa. Falha ao gravar o estado não muda o resultado.
+// Same arguments and return as `chamar`; it only observes. Failing to write the state does not change the result.
 export function comQueda(chamar, { raiz, nome, apps = [], agora = Date.now }) {
   return async (...args) => {
     let r;
@@ -25,7 +25,7 @@ export function comQueda(chamar, { raiz, nome, apps = [], agora = Date.now }) {
         const falhas = sequencia ? (Number.isInteger(antes.falhas) ? antes.falhas : 1) + 1 : 1;
         gravarAtomico(arquivoDe(raiz, nome), JSON.stringify({ nome, apps, falhas, desde: sequencia ? antes.desde : t, ultima: t }));
         if (falhas === MINIMO_DE_FALHAS) registrarErro(raiz, { origem: "mcps", tipo: "integracao-fora", frase: `${nome} não respondeu`, agora: t, unico: true });
-      } catch { /* estado é só aviso */ }
+      } catch { /* state is only a warning */ }
       throw e;
     }
     try { rmSync(arquivoDe(raiz, nome), { force: true }); } catch { /* idem */ }

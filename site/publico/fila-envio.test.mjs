@@ -2,11 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { anexosDoItem, atalhoDeEnvio, criarFilas, ehConversaOcupada, tentarDeNovo, MAX_TENTATIVAS_OCUPADA } from './fila-envio.mjs';
 
-// localStorage falso, em memória.
+// fake localStorage, in memory.
 const guardarFalso = () => { const m = new Map(); return { getItem: k => m.has(k) ? m.get(k) : null, setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k) }; };
 const relogio = (t = 1_000_000) => { const r = () => r.t; r.t = t; return r; };
 
-test('por três itens: proxima devolve na ordem', () => {
+test('push three items: proxima returns in order', () => {
   const f = criarFilas({ guardar: guardarFalso(), aba: 'A', agora: relogio() });
   for (const texto of ['um', 'dois', 'tres']) f.por('c1', { texto, skill: null });
   assert.deepEqual(f.itens('c1').map(i => i.texto), ['um', 'dois', 'tres']);
@@ -16,20 +16,20 @@ test('por três itens: proxima devolve na ordem', () => {
   assert.equal(f.proxima('c1'), null);
 });
 
-test('por com antesDe: o item editado volta ao lugar dele; sem os de depois, vai para o fim', () => {
+test('push with antesDe: edited item returns to its place; without later ones, goes to end', () => {
   const f = criarFilas({ guardar: guardarFalso(), aba: 'A', agora: relogio() });
   for (const texto of ['a', 'b', 'c', 'd']) f.por('c1', { texto });
   const [a, b, c, d] = f.itens('c1');
-  // Editar o b: sai da fila e volta antes do c.
+  // Editing b: leaves queue and returns before c.
   f.tirar('c1', b.id);
   f.por('c1', { texto: 'b editado' }, { antesDe: [c.id, d.id] });
   assert.deepEqual(f.itens('c1').map(i => i.texto), ['a', 'b editado', 'c', 'd']);
-  // O c já rodou enquanto se editava: entra antes do d, o primeiro dos de depois que sobrou.
+  // c already ran while editing: enters before d, first of later ones left.
   const [, b2] = f.itens('c1');
   f.tirar('c1', b2.id); f.tirar('c1', c.id);
   f.por('c1', { texto: 'b de novo' }, { antesDe: [c.id, d.id] });
   assert.deepEqual(f.itens('c1').map(i => i.texto), ['a', 'b de novo', 'd']);
-  // Nenhum dos de depois sobrou (ou era o último): fim.
+  // None of later ones left (or was last): end.
   f.tirar('c1', d.id);
   f.por('c1', { texto: 'e' }, { antesDe: [d.id] });
   f.por('c1', { texto: 'f' }, { antesDe: [] });
@@ -37,7 +37,7 @@ test('por com antesDe: o item editado volta ao lugar dele; sem os de depois, vai
   assert.equal(f.itens('c1')[0].id, a.id);
 });
 
-test('devolver põe na frente e proxima devolve null até retomar', () => {
+test('devolver puts in front, proxima returns null until resume', () => {
   const f = criarFilas({ guardar: guardarFalso(), aba: 'A', agora: relogio() });
   f.por('c1', { texto: 'b' });
   f.devolver('c1', { texto: 'a' });
@@ -49,7 +49,7 @@ test('devolver põe na frente e proxima devolve null até retomar', () => {
   assert.equal(f.proxima('c1').texto, 'b');
 });
 
-test('recarregar mantém o id da aba e a fila volta na hora', () => {
+test('reload keeps tab id, queue returns at once', () => {
   const guardar = guardarFalso(), sessao = guardarFalso(), t = relogio();
   const antes = criarFilas({ guardar, sessao, agora: t });
   antes.por('c1', { texto: 'um' });
@@ -60,19 +60,19 @@ test('recarregar mantém o id da aba e a fila volta na hora', () => {
   assert.equal(depois.proxima('c1').texto, 'um');
 });
 
-test('aba duplicada (sessionStorage copiado, original viva) ganha id novo', () => {
+test('duplicated tab (copied sessionStorage, original alive) gets new id', () => {
   const guardar = guardarFalso(), t = relogio();
   const sessaoA = guardarFalso();
   const a = criarFilas({ guardar, sessao: sessaoA, agora: t });
   a.por('c1', { texto: 'da A' });
-  const sessaoB = guardarFalso(); sessaoB.setItem('vb:fila-aba-id', a.aba); // duplicar copia o sessionStorage
+  const sessaoB = guardarFalso(); sessaoB.setItem('vb:fila-aba-id', a.aba); // duplicate copies sessionStorage
   t.t += 5_000;
   const b = criarFilas({ guardar, sessao: sessaoB, agora: t });
   assert.notEqual(b.aba, a.aba);
   assert.equal(b.proxima('c1'), null);
 });
 
-test('adiantar põe na frente sem parar a fila', () => {
+test('adiantar puts in front without stopping queue', () => {
   const f = criarFilas({ guardar: guardarFalso(), aba: 'A', agora: relogio() });
   f.por('c1', { texto: 'b' });
   f.adiantar('c1', { texto: 'a' });
@@ -80,20 +80,20 @@ test('adiantar põe na frente sem parar a fila', () => {
   assert.equal(f.proxima('c1').texto, 'a');
 });
 
-test('itens e a parada sobrevivem a um criarFilas novo (recarregar)', () => {
+test('items and stop survive new criarFilas (reload)', () => {
   const guardar = guardarFalso();
   const t = relogio();
   const antes = criarFilas({ guardar, aba: 'A', agora: t });
   antes.por('c1', { texto: 'um', skill: 'x' });
   antes.devolver('c1', { texto: 'zero' });
   const depois = criarFilas({ guardar, aba: 'A2', agora: t });
-  t.t += 181_000; // a aba antiga morreu junto com o recarregamento
+  t.t += 181_000; // old tab died with reload
   assert.deepEqual(depois.itens('c1').map(i => i.texto), ['zero', 'um']);
   assert.equal(depois.itens('c1')[1].skill, 'x');
   assert.equal(depois.parada('c1'), true);
 });
 
-test('aba B não recebe item da aba A viva; sem batida há 181 s, adota', () => {
+test('tab B gets no live tab A item; without beat for 181 s, adopts', () => {
   const guardar = guardarFalso(), t = relogio();
   const a = criarFilas({ guardar, aba: 'A', agora: t });
   const b = criarFilas({ guardar, aba: 'B', agora: t });
@@ -102,11 +102,11 @@ test('aba B não recebe item da aba A viva; sem batida há 181 s, adota', () => 
   assert.equal(a.itens('c1').length, 1);
   t.t += 179_000; b.bater();
   assert.equal(b.proxima('c1'), null, 'A ainda dentro dos 180 s');
-  t.t += 2_000; b.bater(); // 181 s desde a última batida da A
+  t.t += 2_000; b.bater(); // 181 s since A last beat
   assert.equal(b.proxima('c1').texto, 'da A');
 });
 
-test('batida da aba mantém os itens dela', () => {
+test('tab beat keeps its items', () => {
   const guardar = guardarFalso(), t = relogio();
   const a = criarFilas({ guardar, aba: 'A', agora: t });
   const b = criarFilas({ guardar, aba: 'B', agora: t });
@@ -115,7 +115,7 @@ test('batida da aba mantém os itens dela', () => {
   assert.equal(b.proxima('c1'), null);
 });
 
-test('tirar remove pelo id do item e limpa a parada quando esvazia', () => {
+test('tirar removes by item id and clears stop when emptied', () => {
   const f = criarFilas({ guardar: guardarFalso(), aba: 'A', agora: relogio() });
   f.por('c1', { texto: 'a' }); f.por('c1', { texto: 'b' });
   f.devolver('c1', { texto: 'z' });
@@ -127,25 +127,25 @@ test('tirar remove pelo id do item e limpa a parada quando esvazia', () => {
   assert.equal(f.parada('c1'), false);
 });
 
-test('duas abas: o id do item é o mesmo nas duas; o que a outra já mandou ou tirou não tira nada aqui', () => {
+test('two tabs: item id same in both; what other sent or removed removes nothing here', () => {
   const guardar = guardarFalso(), t = relogio();
   const a = criarFilas({ guardar, aba: 'A', agora: t });
   const b = criarFilas({ guardar, aba: 'B', agora: t });
   a.por('c1', { texto: 'um' }); a.por('c1', { texto: 'dois' }); a.por('c1', { texto: 'três' });
-  // A aba B desenhou a fila; a A manda o primeiro (a posição de todos muda).
+  // Tab B drew queue; A sends first (all positions change).
   const naTelaDeB = b.itens('c1');
   assert.deepEqual(naTelaDeB.map((i) => i.id), a.itens('c1').map((i) => i.id));
   assert.equal(a.proxima('c1').texto, 'um');
-  // Tirar em B o "dois" que ela via na posição 1: sai o "dois", não o "três".
+  // Removing in B the "dois" it saw at position 1: "dois" leaves, not "três".
   assert.equal(b.tirar('c1', naTelaDeB[1].id).texto, 'dois');
   assert.deepEqual(a.itens('c1').map((i) => i.texto), ['três']);
-  // Editar (tirar) em B o "um", que a A já mandou: nada acontece.
+  // Editing (removing) in B the "um" A already sent: nothing happens.
   assert.equal(b.tirar('c1', naTelaDeB[0].id), null);
   assert.deepEqual(a.itens('c1').map((i) => i.texto), ['três']);
   assert.equal(a.chaveDe('c1'), 'vb:fila:c1');
 });
 
-test('item de antes dos ids ganha um na leitura, e ele fica o mesmo nas leituras seguintes', () => {
+test('pre-id item gets one on read, same on later reads', () => {
   const guardar = guardarFalso();
   guardar.setItem('vb:fila:c1', JSON.stringify({ itens: [{ texto: 'antigo', skill: null, aba: 'A' }] }));
   const f = criarFilas({ guardar, aba: 'A', agora: relogio() });
@@ -155,7 +155,7 @@ test('item de antes dos ids ganha um na leitura, e ele fica o mesmo nas leituras
   assert.equal(JSON.parse(guardar.getItem('vb:fila:c1')).itens[0].id, id);
 });
 
-test('guardar quebrado não derruba a fila', () => {
+test('broken guardar does not take down queue', () => {
   const ruim = { getItem() { throw new Error('x'); }, setItem() { throw new Error('x'); }, removeItem() { throw new Error('x'); } };
   const f = criarFilas({ guardar: ruim, aba: 'A', agora: relogio() });
   f.por('c1', { texto: 'a' });
@@ -163,7 +163,7 @@ test('guardar quebrado não derruba a fila', () => {
 });
 
 test('atalhoDeEnvio', () => {
-  // Esc sem fila para o turno (como hoje); com fila, mostra "Rodar agora" no primeiro item, e de novo esconde.
+  // Esc without queue stops turn (as today); with queue, shows "Run now" on first item, and again hides.
   assert.equal(atalhoDeEnvio({ key: 'Escape' }, { selecionado: false, ocupada: true }), 'agora');
   assert.equal(atalhoDeEnvio({ key: 'Escape' }, { ocupada: true, temFila: false }), 'agora');
   assert.equal(atalhoDeEnvio({ key: 'Escape' }, { ocupada: true, temFila: true, mostrando: false }), 'mostrar');
@@ -179,7 +179,7 @@ test('atalhoDeEnvio', () => {
   assert.equal(atalhoDeEnvio({ key: 'Enter' }, { selecionado: false, ocupada: false }), null);
 });
 
-test('tentarDeNovo: só a conversa ocupada, e só até o máximo', () => {
+test('tentarDeNovo: busy conversation only, up to max', () => {
   const ocupada = new Error('Esta conversa ainda está respondendo. Aguarde ou abra outra.');
   assert.equal(ehConversaOcupada(ocupada), true);
   assert.equal(ehConversaOcupada(new Error('Texto inválido.')), false);
@@ -189,9 +189,9 @@ test('tentarDeNovo: só a conversa ocupada, e só até o máximo', () => {
   assert.equal(tentarDeNovo(new Error('Texto inválido.'), 0), false);
 });
 
-// Agentes iguais (item 1): o item da fila leva os anexos que estavam no campo. O localStorage guarda só a referência do que já
-// subiu ao servidor (salvo, formato, bytes), nunca o conteúdo nem a prévia.
-test('anexos: o item guarda só salvo, formato e bytes, e eles voltam em proxima, devolver e adiantar', () => {
+// Equal agents (item 1): queue item carries attachments that were in field. localStorage keeps only reference of what already
+// went to server (saved, format, bytes), never content or preview.
+test('attachments: item keeps only salvo, format and bytes, returned in proxima, devolver and adiantar', () => {
   const guardar = guardarFalso();
   const f = criarFilas({ guardar, aba: 'A', agora: relogio() });
   const doCampo = { id: 'x', nome: 'print.png', salvo: 'recebido-2026-12-20-print.png', formato: 'png', bytes: 2048, estado: 'ok', previa: 'blob:http://x/1', base64: 'AAAA', xhr: {} };
@@ -210,7 +210,7 @@ test('anexos: o item guarda só salvo, formato e bytes, e eles voltam em proxima
   assert.equal(typeof id, 'string');
 });
 
-test('anexos: sem anexo o item tem lista vazia; o que vier torto do localStorage fica de fora', () => {
+test('attachments: without, item has empty list; crooked localStorage one out', () => {
   const guardar = guardarFalso();
   guardar.setItem('vb:fila:c1', JSON.stringify({ itens: [{ texto: 'antigo', skill: null, aba: 'A' }, { texto: 'mexido', aba: 'A', anexos: [{ salvo: '../../etc/passwd' }, { salvo: 7 }, null, { salvo: 'recebido-2026-12-20-a.pdf', formato: 'PDF', bytes: -3 }] }] }));
   const f = criarFilas({ guardar, aba: 'A', agora: relogio() });
@@ -218,8 +218,8 @@ test('anexos: sem anexo o item tem lista vazia; o que vier torto do localStorage
   assert.deepEqual(anexosDoItem(undefined), []);
 });
 
-// Teste real de 20 dez: Parar no meio do turno do OpenClaw fazia o item da fila rodar sozinho logo depois.
-test('parar do dono: a fila segura até retomar, e diz que foi o Parar; o erro diz que foi erro', () => {
+// Real 20 Dec test: Stop mid OpenClaw turn made queue item run alone right after.
+test('owner stop: queue holds until resume, says it was Stop; error says error', () => {
   const f = criarFilas({ guardar: guardarFalso(), aba: 'A', agora: relogio() });
   f.parar('c1', 'parar');
   assert.equal(f.motivoDaParada('c1'), null, 'fila vazia não guarda parada');
@@ -239,7 +239,7 @@ test('parar do dono: a fila segura até retomar, e diz que foi o Parar; o erro d
   assert.equal(f.motivoDaParada('c1'), 'erro');
 });
 
-test('parar do dono: a parada sobrevive a recarregar (outra criação com o mesmo guardar)', () => {
+test('owner stop: stop survives reload (other creation with same guardar)', () => {
   const guardar = guardarFalso();
   criarFilas({ guardar, aba: 'A', agora: relogio() }).por('c1', { texto: 'x' });
   criarFilas({ guardar, aba: 'A', agora: relogio() }).parar('c1', 'parar');

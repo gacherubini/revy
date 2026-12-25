@@ -15,7 +15,7 @@ function cenario(conteudo = randomBytes(300_000)) {
   return { pasta, a, b: join(pasta, "a.tgz.gbb"), c: join(pasta, "volta.tgz"), k: chaveNova() };
 }
 
-test("ida e volta devolve os mesmos bytes; o cifrado tem cabeçalho GBB1 e não deixa o claro à vista", async () => {
+test("round trip returns same bytes; encrypted has GBB1 header and leaves no clear visible", async () => {
   const { a, b, c, k } = cenario();
   await cifrar(a, b, k);
   const cifrado = readFileSync(b);
@@ -27,7 +27,7 @@ test("ida e volta devolve os mesmos bytes; o cifrado tem cabeçalho GBB1 e não 
   assert.equal(existsSync(c + ".parcial"), false);
 });
 
-test("arquivo vazio também faz a viagem; o IV muda a cada cifra; arquivos saem 0600", async () => {
+test("empty file also travels; IV changes each encryption; files come 0600", async () => {
   const { a, b, c, k, pasta } = cenario(Buffer.alloc(0));
   await cifrar(a, b, k);
   if (process.platform !== "win32") assert.equal(statSync(b).mode & 0o777, 0o600);
@@ -39,14 +39,14 @@ test("arquivo vazio também faz a viagem; o IV muda a cada cifra; arquivos saem 
   assert.notDeepEqual(readFileSync(b).subarray(4, 16), readFileSync(b2).subarray(4, 16));
 });
 
-test("chave errada: erro claro e nada gravado, nem o parcial", async () => {
+test("wrong key: clear error and nothing written, not partial", async () => {
   const { a, b, c, k } = cenario();
   await cifrar(a, b, k);
   await assert.rejects(decifrar(b, c, chaveNova()), /chave errada ou arquivo corrompido/);
   assert.ok(!existsSync(c) && !existsSync(c + ".parcial"));
 });
 
-test("arquivo truncado ou adulterado: erro e nada gravado", async () => {
+test("truncated or tampered file: error and nothing written", async () => {
   const { a, b, c, k } = cenario();
   await cifrar(a, b, k);
   const tamanho = statSync(b).size;
@@ -63,7 +63,7 @@ test("arquivo truncado ou adulterado: erro e nada gravado", async () => {
   await assert.rejects(decifrar(b, c, k), /arquivo cifrado incompleto/);
 });
 
-test("cabeçalho que não é GBB1 é recusado", async () => {
+test("non-GBB1 header refused", async () => {
   const { a, b, c, k } = cenario();
   await cifrar(a, b, k);
   const bytes = readFileSync(b);
@@ -73,7 +73,7 @@ test("cabeçalho que não é GBB1 é recusado", async () => {
   assert.ok(!existsSync(c) && !existsSync(c + ".parcial"));
 });
 
-test("chave que não tem 32 bytes é recusada sem mostrar o valor", async () => {
+test("key not 32 bytes refused without showing value", async () => {
   const { a, b, c } = cenario();
   const curta = Buffer.alloc(16, 7).toString("base64");
   for (const ruim of [curta, "", undefined, "não-é-base64-de-32-bytes"]) {
@@ -83,7 +83,7 @@ test("chave que não tem 32 bytes é recusada sem mostrar o valor", async () => 
   assert.ok(!existsSync(b));
 });
 
-test("erro de disco não vira \"chave errada\": mantém o código", async () => {
+test("disk error does not become \"chave errada\": keeps code", async () => {
   const { a, b, k, pasta } = cenario();
   await cifrar(a, b, k);
   await assert.rejects(decifrar(b, join(pasta, "nao-ha", "volta.tgz"), k), (e) => e.code === "ENOENT" && /falha de leitura ou escrita: ENOENT/.test(e.message) && !/chave errada/.test(e.message));

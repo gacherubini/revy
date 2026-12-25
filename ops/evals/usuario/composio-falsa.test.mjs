@@ -4,7 +4,7 @@ import { clienteComposio, criarLeituras } from "../../conexoes/composio-mcp.mjs"
 import { subirComposioFalsa, TOOLKITS_FALSOS } from "./composio-falsa.mjs";
 import { montarMundo } from "./mundo.mjs";
 
-test("o adaptador real lista e lê pela Composio falsa", async (t) => {
+test("real adapter lists and reads by fake Composio", async (t) => {
   const falsa = await subirComposioFalsa({ mundo: montarMundo(new Date()) });
   t.after(() => falsa.parar());
   const tools = Object.values(TOOLKITS_FALSOS).flat();
@@ -18,13 +18,13 @@ test("o adaptador real lista e lê pela Composio falsa", async (t) => {
   assert.ok(falsa.chamadas.includes("GMAIL_FETCH_EMAILS"));
 });
 
-test("fora do ar recusa tudo", async (t) => {
+test("offline refuses all", async (t) => {
   const falsa = await subirComposioFalsa({ mundo: montarMundo(new Date()), fora: true });
   t.after(() => falsa.parar());
   await assert.rejects(clienteComposio({ url: falsa.url, headers: {} })("COMPOSIO_GET_TOOL_SCHEMAS", {}), /acessar a Composio/);
 });
 
-test("o atraso vale só para a busca de definições", async (t) => {
+test("delay only for definition search", async (t) => {
   const falsa = await subirComposioFalsa({ mundo: montarMundo(new Date()), atrasoMs: 150 });
   t.after(() => falsa.parar());
   const chamar = clienteComposio({ url: falsa.url, headers: {} });

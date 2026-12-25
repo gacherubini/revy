@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path';
 import { lerSkill, listarSkill, resumirSkills, salvarSkill, trocarContaDaSkill } from './skills.mjs';
 import { linkOuPular } from '../../ops/testes/teste-fs.mjs';
 
-test('editor restringe índice, links e revisão antes de gravar', (t) => {
+test('editor restricts index, links and revision before writing', (t) => {
  const raiz = mkdtempSync(join(tmpdir(), 'skill-editor-'));
  try {
   mkdirSync(join(raiz,'Skills','anotar'),{recursive:true});
@@ -25,7 +25,7 @@ test('editor restringe índice, links e revisão antes de gravar', (t) => {
  } finally {rmSync(raiz, { recursive:true,force:true, maxRetries: 9, retryDelay: 50 });}
 });
 
-test('salvar SKILL.md desfaz gravação fora do contrato', () => {
+test('saving SKILL.md undoes out-of-contract write', () => {
  const raiz = mkdtempSync(join(tmpdir(), 'skill-editor-marca-'));
  try {
   mkdirSync(join(raiz,'Skills','anotar'),{recursive:true});
@@ -45,7 +45,7 @@ test('salvar SKILL.md desfaz gravação fora do contrato', () => {
  } finally {rmSync(raiz, { recursive:true,force:true, maxRetries: 9, retryDelay: 50 });}
 });
 
-test('trocarContaDaSkill acrescenta, troca e tira só a linha do frontmatter', () => {
+test('trocarContaDaSkill adds, swaps and removes only frontmatter line', () => {
  const base='---\nname: anotar\ndescription: teste\n---\n\n# Corpo\nconta-claude: no corpo fica\n';
  const com=trocarContaDaSkill(base,'trabalho');
  assert.equal(com,'---\nname: anotar\ndescription: teste\nconta-claude: trabalho\n---\n\n# Corpo\nconta-claude: no corpo fica\n');
@@ -54,7 +54,7 @@ test('trocarContaDaSkill acrescenta, troca e tira só a linha do frontmatter', (
  assert.throws(()=>trocarContaDaSkill('# sem frontmatter','trabalho'),{status:400});
 });
 
-test('resumirSkills devolve contaClaude só quando o frontmatter tem a linha', () => {
+test('resumirSkills returns contaClaude only when frontmatter has line', () => {
  const raiz=mkdtempSync(join(tmpdir(),'skill-resumo-'));
  try {
   mkdirSync(join(raiz,'Skills/a'),{recursive:true});mkdirSync(join(raiz,'Skills/b'),{recursive:true});
@@ -67,7 +67,7 @@ test('resumirSkills devolve contaClaude só quando o frontmatter tem a linha', (
  } finally {rmSync(raiz, { recursive:true,force:true, maxRetries: 9, retryDelay: 50 });}
 });
 
-test('resumirSkills dá o título da skill: o # do SKILL.md; sem ele, o nome em palavras', () => {
+test('resumirSkills gives skill title: SKILL.md #; without it, name in words', () => {
  const raiz=mkdtempSync(join(tmpdir(),'skill-titulo-'));
  try {
   mkdirSync(join(raiz,'Skills/relatorio'),{recursive:true});mkdirSync(join(raiz,'Skills/fechar-mes'),{recursive:true});
@@ -82,7 +82,7 @@ test('resumirSkills dá o título da skill: o # do SKILL.md; sem ele, o nome em 
 
 import { criarServidor } from './server.mjs';
 import { arquivoPessoas } from '../../ops/comum/caminhos.mjs';
-test('HTTP autentica editor, bloqueia CSRF e origem, grava com revisão e chat saiu',async()=>{
+test('HTTP authenticates editor, blocks CSRF and origin, writes with revision, chat gone',async()=>{
  const raiz=mkdtempSync(join(tmpdir(),'skill-http-'));
  mkdirSync(join(raiz,'Skills/anotar'),{recursive:true});
  writeFileSync(join(raiz,'SKILLS.md'),'| `anotar` | teste |');
@@ -95,7 +95,7 @@ test('HTTP autentica editor, bloqueia CSRF e origem, grava com revisão e chat s
   const auth={cookie:entrada.headers.get('set-cookie').split(';')[0]};
   assert.equal((await fetch(base+'/api/skills?skill=anotar')).status,401);
   const estado=await (await fetch(base+'/api/skills?skill=anotar',{headers:auth})).json();
-  assert.equal(estado.titulo,'Antes'); // o editor mostra o título que o servidor calcula (tituloDaSkill)
+  assert.equal(estado.titulo,'Antes'); // editor shows title server computes (tituloDaSkill)
   const dados={skill:'anotar',nome:'SKILL.md',conteudo:'# Salvo',revisao:estado.arquivos[0].revisao};
   const post=(rota,headers={},body=dados)=>fetch(base+rota,{method:'POST',headers:{...auth,'content-type':'application/json',...headers},body:JSON.stringify(body)});
   assert.equal((await post('/api/skills/salvar')).status,403);
@@ -108,7 +108,7 @@ test('HTTP autentica editor, bloqueia CSRF e origem, grava com revisão e chat s
  } finally {await new Promise(r=>servidor.close(r));rmSync(raiz, { recursive:true,force:true, maxRetries: 9, retryDelay: 50 });}
 });
 
-test('painel mostra o script de nível 3 e o dono revoga', async () => {
+test('dashboard shows level 3 script and owner revokes', async () => {
  const { criarServidor } = await import('./server.mjs');
  const { registrarAprovacao } = await import('../../ops/skills/scripts.mjs');
  const raiz=mkdtempSync(join(tmpdir(),'skill-revogar-'));
@@ -134,7 +134,7 @@ test('painel mostra o script de nível 3 e o dono revoga', async () => {
  } finally {await new Promise(r=>servidor.close(r));rmSync(raiz, { recursive:true,force:true, maxRetries: 9, retryDelay: 50 });}
 });
 
-test('rota da conta só existe com o módulo ligado, troca só a linha e commita', async () => {
+test('account route exists only with module on, swaps only line and commits', async () => {
  const raiz=mkdtempSync(join(tmpdir(),'skill-conta-'));
  mkdirSync(join(raiz,'Skills/anotar'),{recursive:true});
  mkdirSync(join(raiz,'config'),{recursive:true});

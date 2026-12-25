@@ -1,4 +1,4 @@
-// As janelas do Configurar: um <dialog> com título, X, corpo que rola e pé opcional; e o grupo de opções com uma parada só no Tab.
+// The Settings windows: a <dialog> with title, X, scrolling body and optional footer; and the option group with a single Tab stop.
 import { txHtml } from './idioma.mjs';
 
 export const ICONE = Object.fromEntries(Object.entries({
@@ -7,24 +7,24 @@ export const ICONE = Object.fromEntries(Object.entries({
   dinheiro: '<rect x="3" y="6" width="18" height="12" rx="2.5"/><circle cx="12" cy="12" r="2.6"/>', acesso: '<circle cx="8" cy="15" r="4"/><path d="m11 12 8-8M16 7l3 3"/>', zap: '<path d="M4 20l1.3-4.2A8 8 0 1 1 8.4 18.8Z"/>', pessoa: '<circle cx="10" cy="8" r="3.5"/><path d="M3.5 20a6.5 6.5 0 0 1 13 0M19 8v6M16 11h6"/>',
 }).map(([k, v]) => [k, `<svg class="cf-i" viewBox="0 0 24 24" aria-hidden="true">${v}</svg>`]));
 
-// `titulo` é HTML já escapado. `aoFechar` roda depois de a janela sair. Quem chama põe o conteúdo em `meio` e `pe`.
+// `titulo` is already escaped HTML. `aoFechar` runs after the window leaves. The caller puts the content in `meio` and `pe`.
 export function criarJanela({ id, titulo = '', classe = '', rotulo = `${id}-t`, aoFechar = () => {}, antesDeFechar = () => true }) {
   const el = document.createElement('dialog');
   el.id = id; el.className = `cf-dlg ${classe}`.trim(); el.setAttribute('aria-labelledby', rotulo);
   el.innerHTML = `<div class="cf-d-topo"><h2 id="${id}-t">${titulo}</h2>${txHtml`<button type="button" class="cf-ico" data-fechar aria-label="Fechar">${ICONE.x}</button>`}</div><div class="cf-d-meio"></div><div class="cf-d-pe" hidden></div>`;
   document.body.append(el);
   let origem = null, desceuFora = false;
-  // Clique fora fecha, mas só se começou e terminou fora (arrastar texto de dentro para fora não conta).
+  // Clicking outside closes, but only if it started and ended outside (dragging text from inside out does not count).
   el.addEventListener('pointerdown', (ev) => { desceuFora = ev.target === el; });
-  // `data-travado`: gravando; a janela espera o servidor responder.
+  // `data-travado`: saving; the window waits for the server to answer.
   const travado = () => el.hasAttribute('data-travado');
   el.addEventListener('cancel', (ev) => { if (travado() || !antesDeFechar()) ev.preventDefault(); });
-  // O Chrome fecha no segundo Esc mesmo com o `cancel` barrado: barrando a tecla o pedido de fechar nem nasce.
+  // Chrome closes on the second Esc even with `cancel` blocked: blocking the key, the close request is not even born.
   el.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && (travado() || !antesDeFechar())) ev.preventDefault(); });
   el.addEventListener('click', (ev) => { if (travado()) return; if (((ev.target === el && desceuFora) || ev.target.closest('[data-fechar]')) && antesDeFechar()) el.close(); });
   el.addEventListener('close', () => {
     aoFechar();
-    // O botão que abriu pode ter sido redesenhado: o foco volta para o que está no lugar dele.
+    // The button that opened it may have been redrawn: focus returns to what is in its place.
     const alvo = origem?.isConnected ? origem : origem?.id ? document.getElementById(origem.id) : null;
     if (!document.querySelector('dialog[open]')) alvo?.focus({ preventScroll: true });
   });
@@ -44,7 +44,7 @@ export function marcarOpcao(caixa, valor) {
   const botoes = [...caixa.children], algum = botoes.some((b) => b.dataset.v === valor);
   botoes.forEach((b, i) => { const sim = b.dataset.v === valor; b.setAttribute('aria-checked', String(sim)); b.tabIndex = sim || (!algum && i === 0) ? 0 : -1; });
 }
-// Clique, setas e uma parada só no Tab. `aoEscolher(valor, { clique })`; opção apagada (aria-disabled) vai para `aoRecusar`.
+// Click, arrows and a single Tab stop. `aoEscolher(valor, { clique })`; a dimmed option (aria-disabled) goes to `aoRecusar`.
 export function ligarOpcoes(caixa, aoEscolher, aoRecusar = () => {}) {
   caixa.addEventListener('click', (ev) => {
     const b = ev.target.closest('[role=radio]'); if (!b) return;

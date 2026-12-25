@@ -1,6 +1,6 @@
-// O horário de uma rotina em inglês. descreverHorario (ops/aprovacao/crons.mjs) escreve a frase em português, montada de
-// pedaços ("De segunda a sexta, às 08:00"), e não cabe num dicionário de frases: aqui cada pedaço é traduzido. O que não for
-// uma frase dela volta como veio (o "quando" de uma skill, por exemplo, é texto da pessoa).
+// A routine's time in English. descreverHorario (ops/aprovacao/crons.mjs) writes the sentence in Portuguese, built from
+// pieces ("De segunda a sexta, às 08:00"), and it does not fit in a sentence dictionary: here each piece is translated. What is not
+// a sentence of its own comes back as it came (a skill's "when", for example, is the person's text).
 const DIAS = { domingo: 'Sunday', segunda: 'Monday', 'terça': 'Tuesday', quarta: 'Wednesday', quinta: 'Thursday', sexta: 'Friday', 'sábado': 'Saturday' };
 const MESES = { janeiro: 'January', fevereiro: 'February', 'março': 'March', abril: 'April', maio: 'May', junho: 'June', julho: 'July', agosto: 'August', setembro: 'September', outubro: 'October', novembro: 'November', dezembro: 'December' };
 const SOLTAS = { 'Horário personalizado': 'Custom schedule', 'Horário inválido': 'Invalid schedule' };

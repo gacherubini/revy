@@ -1,4 +1,4 @@
-// Pela Cloudflare, a recusa do painel chega à pessoa com a frase dela.
+// Through Cloudflare, dashboard refusal reaches person with its sentence.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
@@ -12,12 +12,12 @@ import { arquivoIntegracoes, arquivoPessoas } from '../../ops/comum/caminhos.mjs
 
 const CF = { 'cf-ray': '9b2f1c0a7d3e4f56-GRU' };
 
-test('statusNaCloudflare: só 502 e 504, e só no pedido que passou por ela', () => {
+test('statusNaCloudflare: only 502 and 504, only on request passed through it', () => {
   for (const s of [502, 504]) { assert.equal(statusNaCloudflare({ headers: CF }, s), 500); assert.equal(statusNaCloudflare({ headers: {} }, s), s); }
   for (const s of [200, 304, 400, 403, 404, 409, 429, 500, 503]) assert.equal(statusNaCloudflare({ headers: CF }, s), s);
 });
 
-test('a falha do serviço de fora chega com a frase pela Cloudflare, e com o status de verdade sem ela', async (t) => {
+test('outside service failure arrives with sentence via Cloudflare, real status without', async (t) => {
   const raiz = await mkdtemp(join(tmpdir(), 'cf-')); t.after(() => rm(raiz, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 }));
   await mkdir(join(raiz, 'config'), { recursive: true }); await mkdir(join(raiz, 'estado'), { recursive: true }); await writeFile(join(raiz, '.env'), '');
   await writeFile(arquivoPessoas(raiz), JSON.stringify({ ana: { dono: true } })); definirSenha(raiz, 'ana', 'senha-da-ana-123');
@@ -32,7 +32,7 @@ test('a falha do serviço de fora chega com a frase pela Cloudflare, e com o sta
   for (const [headers, status] of [[{}, 502], [CF, 500]]) {
     const r = await atualizar(headers);
     assert.equal(r.status, status); assert.match((await r.json()).erro, /^Não foi possível consultar a Composio agora\./);
-    // A tela da VPS escreve a resposta dela sem passar pela saída comum.
+    // VPS screen writes own answer without going through common exit.
     const tela = await fetch(url + '/tela/vnc.html', { headers: { cookie, ...headers } });
     assert.equal(tela.status, status); assert.equal(await tela.text(), 'A tela da VPS não respondeu.');
   }

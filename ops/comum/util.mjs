@@ -2,14 +2,14 @@ import { randomBytes } from "node:crypto";
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
 
-// Id de conta Composio (config/composio-contas.json, config/agentes.json): uma definição só.
+// Composio account id (config/composio-contas.json, config/agentes.json): a single definition.
 export const ID_CONTA = /^[A-Za-z0-9_-]{1,120}$/;
 
-// Um temporário por processo: painel, timer e gateway gravam os mesmos arquivos. O pid não basta, em contêineres ele se repete.
+// One temporary per process: dashboard, timer and gateway write the same files. The pid is not enough, in containers it repeats.
 const MARCA = randomBytes(6).toString("hex");
 export const temporarioDe = (arquivo) => `${arquivo}.${MARCA}.tmp`;
 
-// Grava num temporário ao lado e renomeia: quem lê nunca vê meio arquivo. `modo`: 0o600 nos que guardam segredo.
+// Writes to a temporary file beside it and renames: a reader never sees half a file. `modo`: 0o600 for the ones holding secrets.
 export function gravarAtomico(arquivo, conteudo, modo) {
   const temporario = temporarioDe(arquivo);
   mkdirSync(dirname(arquivo), { recursive: true });
@@ -17,37 +17,37 @@ export function gravarAtomico(arquivo, conteudo, modo) {
     writeFileSync(temporario, conteudo, { mode: modo });
     renameSync(temporario, arquivo);
   } catch (e) {
-    try { rmSync(temporario, { force: true }); } catch { /* vale o primeiro erro */ }
+    try { rmSync(temporario, { force: true }); } catch { /* the first error counts */ }
     throw e;
   }
 }
 
-// JSON do disco; arquivo ausente ou ilegível devolve `padrao` (null se omitido).
+// JSON from disk; a missing or unreadable file returns `padrao` (null if omitted).
 export function lerJson(caminho, padrao = null) {
   try { return JSON.parse(readFileSync(caminho, "utf8")); } catch { return padrao; }
 }
 
 export function erro(status, message) { return Object.assign(new Error(message), { status }); }
 
-// Caminho dentro de <raiz>/estado/, para os transportes falsos dos testes.
+// Path inside <raiz>/estado/, for the tests' fake transports.
 export function dentroDeEstado(raiz, caminho) {
   const rel = relative(resolve(raiz, "estado"), resolve(caminho));
   return rel !== "" && rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel);
 }
 
-// Escapa os metacaracteres de regex para montar um RegExp a partir de texto literal.
+// Escapes regex metacharacters to build a RegExp from literal text.
 export const escapar = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-// Objeto simples: nem null, nem lista.
+// Plain object: neither null nor a list.
 export const ehObjeto = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 
-// Minúsculas e sem acento, para comparar texto digitado.
+// Lowercase and without accents, to compare typed text.
 export const semAcento = (s) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
 
-// Espera sem soltar o processo: para código todo síncrono (instalar, serviços).
+// Waits without releasing the process: for fully synchronous code (install, services).
 export const dormirParado = (ms) => { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms); };
 
-// O valor depois de `--nome` na linha de comando; sem a opção, null.
+// The value after `--name` on the command line; without the option, null.
 export function opcao(nome, argv = process.argv) {
   const i = argv.indexOf(`--${nome}`);
   return i > 0 ? argv[i + 1] : null;

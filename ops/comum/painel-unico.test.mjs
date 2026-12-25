@@ -6,7 +6,7 @@ import { semBanco } from "../testes/banco-teste.mjs";
 
 const env = { BRAIN_DB_URL: "postgres://x" };
 const calado = () => {};
-// Um banco falso: a trava é do primeiro cliente que pede e solta no end().
+// A fake database: the lock is the first asking client's and releases on end().
 function bancoFalso() {
   const b = { dono: null, fora: false, clientes: [] };
   b.cliente = () => {
@@ -22,13 +22,13 @@ function bancoFalso() {
 }
 const ate = async (cond) => { for (let i = 0; i < 200 && !cond(); i++) await new Promise((ok) => setTimeout(ok, 5)); assert.ok(cond()); };
 
-test("sem banco configurado o fundo começa na hora", () => {
+test("without database configured background starts at once", () => {
   let n = 0;
   quandoForOPainel(() => n++, { env: {} });
   assert.equal(n, 1);
 });
 
-test("a segunda cópia do painel no mesmo banco não começa o fundo; quando a primeira sai, a outra assume", async () => {
+test("second dashboard copy on same database does not start background; when first leaves, other takes over", async () => {
   const b = bancoFalso(), comecou = [];
   const soltarA = quandoForOPainel(() => comecou.push("a"), { env, cliente: b.cliente, intervalo: 5, avisar: calado });
   await ate(() => comecou.length === 1);
@@ -43,7 +43,7 @@ test("a segunda cópia do painel no mesmo banco não começa o fundo; quando a p
   soltarB();
 });
 
-test("banco fora na subida: espera e começa quando ele volta", async () => {
+test("database down at startup: waits and starts when it returns", async () => {
   const b = bancoFalso(); b.fora = true;
   let n = 0;
   const soltar = quandoForOPainel(() => n++, { env, cliente: b.cliente, intervalo: 5, avisar: calado });
@@ -54,7 +54,7 @@ test("banco fora na subida: espera e começa quando ele volta", async () => {
   soltar();
 });
 
-test("conexão que cai depois: pega a trava de novo e não começa o fundo duas vezes", async () => {
+test("connection dropping later: takes lock again and does not start background twice", async () => {
   const b = bancoFalso();
   let n = 0;
   const soltar = quandoForOPainel(() => n++, { env, cliente: b.cliente, intervalo: 5, avisar: calado });
@@ -65,7 +65,7 @@ test("conexão que cai depois: pega a trava de novo e não começa o fundo duas 
   soltar();
 });
 
-test("no Postgres de verdade: a trava é uma só por banco e volta quando o dono solta", { skip: semBanco }, async () => {
+test("on real Postgres: lock is one per database and returns when owner releases", { skip: semBanco }, async () => {
   const real = { BRAIN_DB_URL: process.env.BRAIN_DB_URL_TESTE, BRAIN_DB_ESQUEMA: `t_painel_${process.pid}` }, comecou = [];
   const soltarA = quandoForOPainel(() => comecou.push("a"), { env: real, intervalo: 30, avisar: calado });
   await ate(() => comecou.length === 1);

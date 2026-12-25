@@ -1,12 +1,12 @@
-// Liga e desliga o WhatsApp de um agente pela tela (Configurar), sem mexer em arquivo à mão.
+// Connects and disconnects an agent's WhatsApp from the screen (Settings), without touching a file by hand.
 //
-// Ligar, na ordem, com desfazer em cada falha: número válido e sem dono repetido -> plugin oficial na versão exata do OpenClaw
-// instalado (nunca "latest") -> número do dono em config/pessoas.json e a chave do agente (a Revy: modulos.whatsapp em
-// config/cliente.json; outro agente: `whatsapp: true` na ficha, em config/agentes.json) -> config regenerada e validada ->
-// gateway reiniciado -> espera o gateway responder com a conta do agente (channels.status) -> pronto.
-// Agente de esteira ou de prospecção não tem WhatsApp (404): pelo WhatsApp ele não trabalha.
-// Roda em segundo plano e sobrevive ao navegador fechar; um por vez (um segundo "ligar" devolve o andamento do que está rodando).
-// As frases de erro são fixas: a saída do npm e do gateway nunca chega ao navegador, ao log nem ao registro de erros.
+// Connecting, in order, with undo on each failure: valid number without a repeated owner -> official plugin at the exact version of the installed
+// OpenClaw (never "latest") -> owner number in config/pessoas.json and the agent key (Revy: modulos.whatsapp in
+// config/cliente.json; another agent: `whatsapp: true` on the sheet, in config/agentes.json) -> config regenerated and validated ->
+// gateway restarted -> waits for the gateway to answer with the agent account (channels.status) -> ready.
+// A pipeline or prospecting agent has no WhatsApp (404): it does not work through WhatsApp.
+// Runs in the background and survives the browser closing; one at a time (a second "connect" returns the progress of the running one).
+// The error sentences are fixed: npm and gateway output never reaches the browser, the log or the error record.
 import { execFile } from 'node:child_process';
 import { rmSync } from 'node:fs';
 import { donoDoTelegram } from '../../ops/canal/telegram.mjs';
@@ -41,7 +41,7 @@ export const ERROS = {
   prazo: 'O agente demorou demais para voltar. Nada foi alterado.',
 };
 
-// O que a pessoa digita vira E.164. Sem DDI vale +55. Recusa com a frase fixa (400).
+// What the person types becomes E.164. Without country code +55 applies. Refuses with the fixed sentence (400).
 export function normalizarNumero(entrada) {
   if (typeof entrada !== 'string' || entrada.length > 40 || !/^[\d\s().+-]+$/.test(entrada.trim()) || !entrada.trim()) throw erro(400, NUMERO_RUIM);
   const texto = entrada.trim();
@@ -60,18 +60,18 @@ export function normalizarNumero(entrada) {
   return '+' + digitos;
 }
 
-// O dono (quem tem dono: true) e o número dele hoje; undefined sem número.
+// The owner (who has dono: true) and their number today; undefined without number.
 function donoENumero(raiz) {
   const pessoas = lerPessoas(raiz), dono = donoDoTelegram(pessoas);
   return { pessoas, slug: dono?.[0], numero: typeof dono?.[1]?.numero === 'string' ? dono[1].numero : undefined };
 }
 export const numeroDoDono = (raiz) => { try { return donoENumero(raiz).numero ?? null; } catch { return null; } };
 
-// ---- Arquivos: grava e desfaz ----
+// ---- Files: writes and undoes ----
 
 const caminhoCliente = (raiz) => `${raiz}/${ARQUIVO_CLIENTE}`;
 
-// modulos.<nome> = valor em config/cliente.json, sem mexer no resto. Devolve o valor de antes (undefined se não havia).
+// modulos.<name> = value in config/cliente.json, without touching the rest. Returns the previous value (undefined if there was none).
 function definirModulo(raiz, nome, valor) {
   const texto = lerTexto(caminhoCliente(raiz));
   let atual = {};
@@ -82,7 +82,7 @@ function definirModulo(raiz, nome, valor) {
   return antes;
 }
 
-// Devolve o arquivo ao que era: o texto exato quando ninguém mexeu depois, senão só o campo nosso.
+// Puts the file back as it was: the exact text when nobody touched it after, otherwise only our field.
 function devolver(arquivo, antes, depois, campo) {
   try { if (lerTexto(arquivo) === depois) return antes === null ? rmSync(arquivo, { force: true }) : gravarAtomico(arquivo, antes); } catch { /* cai no campo */ }
   campo();
@@ -102,10 +102,10 @@ function comandoDoGateway(raiz) {
 
 const pronto = (estado) => !['fora-do-ar', 'erro', 'indisponivel'].includes(estado);
 
-// O agente que pode ter WhatsApp: id válido, existente e comum (a Revy é comum). Os outros dão 404, e a tela esconde o painel.
+// The agent that may have WhatsApp: valid id, existing and common (Revy is common). The others give 404, and the screen hides the panel.
 export function agenteDoZap(raiz, id) {
   const agente = id ?? REVY;
-  // A Revy não depende do registro de agentes: com config/agentes.json quebrado o canal dela segue como sempre.
+  // Revy does not depend on the agent registry: with config/agentes.json broken its channel goes on as always.
   if (agente === REVY) return { agente, conta: CONTA_PADRAO };
   if (!idValido(agente)) throw erro(404, 'Esse agente não existe mais.');
   let ficha;
@@ -114,13 +114,13 @@ export function agenteDoZap(raiz, id) {
   if (tipoDoAgente(ficha) !== 'comum') throw erro(404, 'Esse agente não conversa pelo WhatsApp.');
   return { agente, conta: contaDoZap(agente) };
 }
-// A chave do WhatsApp do agente está ligada? A Revy: o módulo; outro: a ficha.
+// Is the agent's WhatsApp key on? Revy: the module; another: the sheet.
 const chaveLigada = (raiz, agente) => (agente === REVY ? moduloLigado('whatsapp', raiz) : zapNaFicha(lerAgentes(raiz)[agente]));
 
 export function criarLigacaoWhatsapp({ raiz, canal, regenerar, reiniciar, comando = comandoDoGateway(raiz), agora = () => Date.now(), prazos = {}, pausa = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
   const { instalar: prazoInstalar = 300_000, gateway: prazoGateway = 180_000, consulta = 2_000, guardar = 5 * 60_000 } = prazos;
-  // Um por vez no servidor inteiro (cada ligação reinicia o gateway); o andamento é de um agente.
-  let tarefa = null;   // { etapa, agente } enquanto roda
+  // One at a time in the whole server (each connection restarts the gateway); the progress is of one agent.
+  let tarefa = null;   // { etapa, agente } while running
   let ultimo = null;   // { estado: 'pronto'|'falhou', erro?, quando, agente }
 
   const andamento = (agente = REVY) => {
@@ -148,12 +148,12 @@ export function criarLigacaoWhatsapp({ raiz, canal, regenerar, reiniciar, comand
     if (await pluginPronto(versao)) return;
     const r = await comando(['plugins', 'install', `@openclaw/whatsapp@${versao}`], { timeoutMs: prazoInstalar });
     if (r.codigo === 0) return;
-    // Pode ter dado certo por outro caminho (já instalado): confere antes de falhar.
+    // It may have worked by another path (already installed): check before failing.
     if (await pluginPronto(versao)) return;
     throw falhar(NAO_ACHOU_NO_NPM.test(`${r.stdout}\n${r.stderr}`) ? 'versao' : 'instalar');
   }
 
-  // Reinicia e confere o retorno; subiu:false é falha. Exceção do reiniciar também.
+  // Restarts and checks the result; subiu:false is failure. An exception from restart too.
   async function reiniciarOuFalhar() {
     let r;
     try { r = await reiniciar(); } catch { throw falhar('reiniciar'); }
@@ -169,8 +169,8 @@ export function criarLigacaoWhatsapp({ raiz, canal, regenerar, reiniciar, comand
     }
   }
 
-  // Grava o número do dono e liga a chave do agente (a Revy: o módulo; outro: a ficha). Devolve como desfazer: o texto exato
-  // de antes quando ninguém mexeu nos arquivos depois, senão só os dois campos nossos. Falha no meio da gravação desfaz sozinha.
+  // Writes the owner number and turns on the agent key (Revy: the module; another: the sheet). Returns how to undo: the exact previous
+  // text when nobody touched the files after, otherwise only our two fields. A failure mid-write undoes by itself.
   function gravarEstado(numero, slug, agente) {
     const daRevy = agente === REVY;
     const arqP = arquivoPessoas(raiz), arqC = daRevy ? caminhoCliente(raiz) : arquivoAgentes(raiz);
@@ -194,7 +194,7 @@ export function criarLigacaoWhatsapp({ raiz, canal, regenerar, reiniciar, comand
       gravarPessoas(raiz, pessoas);
       if (daRevy) moduloAntes = definirModulo(raiz, 'whatsapp', true);
       else { fichaAntes = lerAgentes(raiz)[agente]?.whatsapp; definirNumeroDoAgente(raiz, agente, true); }
-    } catch (e) { try { volta(); } catch { /* o que não voltou fica para o dono ver no git */ } throw e?.status && e.status !== 404 ? e : falhar('gravar'); }
+    } catch (e) { try { volta(); } catch { /* what did not come back stays for the owner to see in git */ } throw e?.status && e.status !== 404 ? e : falhar('gravar'); }
     depois = { p: lerTexto(arqP), c: lerTexto(arqC) };
     return volta;
   }
@@ -213,12 +213,12 @@ export function criarLigacaoWhatsapp({ raiz, canal, regenerar, reiniciar, comand
     });
     try { await esperarGateway(conta); }
     catch (e) { await naFila(raiz, async () => { volta(); await refazerGateway(); }); throw e; }
-    try { await gravar?.([relativo.pessoas, agente === REVY ? ARQUIVO_CLIENTE : relativo.agentes]); } catch { /* o commit é do git-sync: o canal já está ligado */ }
+    try { await gravar?.([relativo.pessoas, agente === REVY ? ARQUIVO_CLIENTE : relativo.agentes]); } catch { /* the commit belongs to git-sync: the channel is already connected */ }
   }
 
   return {
     andamento,
-    // Valida na hora (400/409) e começa em segundo plano. Com uma ligação em curso devolve o andamento dela, sem ler o número.
+    // Validates at once (400/409) and starts in the background. With a connection in progress returns its progress, without reading the number.
     ligar({ numero, gravar, agente: pedido } = {}) {
       const { agente, conta } = agenteDoZap(raiz, pedido);
       if (tarefa) {
@@ -241,7 +241,7 @@ export function criarLigacaoWhatsapp({ raiz, canal, regenerar, reiniciar, comand
       return andamento(agente);
     },
 
-    // Logout do chip e canal desligado. Logout que não aconteceu (agente fora do ar, erro, ainda conectado): devolve o estado e não desliga.
+    // Chip logout and channel off. A logout that did not happen (agent offline, error, still connected): returns the state and does not turn off.
     async desligar({ pessoa, gravar, agente: pedido } = {}) {
       const { agente, conta } = agenteDoZap(raiz, pedido);
       const daRevy = agente === REVY;

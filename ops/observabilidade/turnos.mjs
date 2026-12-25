@@ -1,11 +1,11 @@
-// Uma linha por resposta de agente, nos dois motores (tabela `turnos`, migração 043), para a tela Monitor: quem, que agente, por
-// onde, em que modelo, quanto demorou e custou, que ferramentas usou e, na falha, por quê.
+// One row per agent reply, on both engines (`turnos` table, migration 043), for the Monitor screen: who, which agent, through
+// where, on which model, how long it took and cost, which tools it used and, on failure, why.
 //
-// Só entram números, ids, nomes da lista fechada de rótulos e a frase de produto da falha. Texto de conversa, comando, caminho e
-// saída de ferramenta nunca chegam aqui: o que não tem a forma esperada sai nulo, e a ferramenta fora da lista vira "Trabalhando".
+// Only numbers, ids, names from the closed label list and the product failure sentence go in. Conversation text, command, path and
+// tool output never get here: what does not have the expected shape comes out null, and a tool outside the list becomes "Trabalhando".
 //
-// Quem grava: o plugin do gateway (turnos-do-gateway.mjs) e o Claude Code (site/servidor/claude-code.mjs). Como no registro de uso
-// (ops/operacao/uso.mjs), gravar é melhor esforço: sem banco não faz nada, e nenhuma falha daqui atrapalha nem segura a resposta.
+// Writers: the gateway plugin (turnos-do-gateway.mjs) and Claude Code (site/servidor/claude-code.mjs). As in the usage log
+// (ops/operacao/uso.mjs), writing is best effort: without database does nothing, and no failure here disturbs or holds the reply.
 import { resolve } from "node:path";
 import { nomeDoArquivo, ROTULOS_DAS_TOOLS, rotuloDaTool, usoDe } from "../agente/passos.mjs";
 import { ROTULOS_DO_CLAUDE, rotuloDoClaude } from "../claude-code/fluxo.mjs";
@@ -16,10 +16,10 @@ export const CANAIS = ["painel", "telegram", "whatsapp", "rotina", "agente", "fa
 export const MOTORES = ["openclaw", "claude-code"];
 export const RESULTADOS = ["ok", "falhou", "parado"];
 export const MOTIVOS = ["limite", "login", "modelo", "tempo", "conexao", "teto", "outro"];
-// Um ano e um mês: dá para comparar com o mesmo mês do ano passado. São umas centenas de linhas por mês.
+// A year and a month: allows comparing with the same month of last year. It is a few hundred rows a month.
 export const DIAS_RETENCAO = 400;
 
-// O que a tela mostra quando quem falhou não tem uma frase de produto própria (o gateway, que só dá o texto cru do provedor).
+// What the screen shows when whoever failed has no product sentence of its own (the gateway, which only gives the provider's raw text).
 export const FRASES = {
   limite: "O modelo chegou ao limite de uso.",
   login: "O modelo recusou o acesso.",
@@ -30,7 +30,7 @@ export const FRASES = {
   outro: "O agente não conseguiu responder.",
 };
 
-// O texto cru do erro serve só para escolher a palavra: ele mesmo não é guardado. A primeira que casar vale.
+// The raw error text only serves to pick the word: it is not stored itself. The first that matches counts.
 const REGRAS = [
   ["teto", /limite de (?:uso|gasto) de hoje/i],
   ["limite", /\b(?:429|402)\b|rate.?limit|too many requests|usage.?limit|hit your [\w ]*limit|quota|insufficient.{0,3}(?:balance|credit|fund)|billing|bateu o limite|chegou ao limite/i],
@@ -45,13 +45,13 @@ export function motivoDaFalha(texto) {
   return REGRAS.find(([, re]) => re.test(t))?.[0] ?? "outro";
 }
 
-// ---- ferramentas, primeiro sinal e tokens, dos mesmos eventos que vão ao arquivo de passos ----
+// ---- tools, first signal and tokens, from the same events that go to the step file ----
 
 const LISTA_FECHADA = new Set([...ROTULOS_DAS_TOOLS, ...ROTULOS_DO_CLAUDE, "Trabalhando"]);
 const GENERICO = "Trabalhando";
 const DELEGACAO = "Perguntando a um agente";
-// O rótulo do passo é quase sempre um da lista. Os que levam nome ("Perguntei ao Finanças") voltam ao da lista; o de versões
-// antigas, que levava o comando, sai pelo nome da ferramenta; o resto é "Trabalhando".
+// The step label is almost always one from the list. Those with a name ("Perguntei ao Finanças") go back to the list one; that of old
+// versions, which carried the command, comes out by the tool name; the rest is "Trabalhando".
 export function rotuloFechado(rotulo, tool) {
   if (LISTA_FECHADA.has(rotulo)) return rotulo;
   if (/^(?:Perguntei|Não consegui perguntar) ao /.test(String(rotulo ?? ""))) return DELEGACAO;
@@ -59,8 +59,8 @@ export function rotuloFechado(rotulo, tool) {
   return peloNome && LISTA_FECHADA.has(peloNome) ? peloNome : GENERICO;
 }
 
-// O passo que a mensagem do meio fez o modelo pular, igual a site/publico/passos.mjs. Repetido aqui porque o gateway carrega este
-// arquivo, e importar da tela o faria reiniciar a cada mudança dela.
+// The step a midway message made the model skip, same as site/publico/passos.mjs. Repeated here because the gateway loads this
+// file, and importing from the screen would make it restart on every screen change.
 const PULOU_PARA_O_MEIO = "Skipped to process an incoming message.";
 
 const NADA = () => ({ entrada: 0, saida: 0, cacheLido: 0, cacheEscrito: 0 });
@@ -69,8 +69,8 @@ const medido = (u) => Object.keys(NADA()).some((k) => u?.[k] > 0);
 export const tokensDoUso = (usage) => { const u = usoDe(usage); return medido(u) ? somar(NADA(), u) : null; };
 
 /**
- * Acompanha uma resposta pelos eventos de passo dela. `evento(e, t)`: cada um, com a hora. `inicio`: a hora do começo.
- * `naoEErro(e)`: o fim com erro que não é falha da ferramenta (o "sim" recusado no Claude Code). Não guarda texto nenhum.
+ * Follows a reply through its step events. `evento(e, t)`: each one, with the time. `inicio`: the start time.
+ * `naoEErro(e)`: the end with error that is not a tool failure (the refused "yes" in Claude Code). Keeps no text at all.
  */
 export function criarColetor({ inicio, naoEErro = () => false }) {
   const porRotulo = new Map(), nomes = new Map(), acabaram = new Set(), barradas = new Set(), chamadas = new Map();
@@ -80,12 +80,12 @@ export function criarColetor({ inicio, naoEErro = () => false }) {
   const fecharChamadas = () => { for (const u of chamadas.values()) { somar(soma, u); tokens = true; } chamadas.clear(); };
   function fimDoPasso(e) {
     const id = typeof e.id === "string" ? e.id : "", tool = e.tool || nomes.get(id);
-    // O envelope do modo busca: a ferramenta de dentro passa pelos ganchos de novo, com o próprio passo.
+    // The search mode envelope: the inner tool goes through the hooks again, with its own step.
     if (tool === "tool_call" || e.saida === PULOU_PARA_O_MEIO) return;
     if (id) { if (acabaram.has(id)) return; acabaram.add(id); }
     const nome = rotuloFechado(e.rotulo, tool), f = porRotulo.get(nome) ?? { nome, n: 0, erros: 0, ms: 0 };
     f.n++;
-    // Esperar ou não receber o "sim" da pessoa não é a ferramenta falhando.
+    // Waiting for or not receiving the person's "yes" is not the tool failing.
     if (e.ok === false && !e.sim && !barradas.has(id) && !naoEErro(e)) f.erros++;
     if (Number.isFinite(e.ms) && e.ms > 0) f.ms += e.ms;
     porRotulo.set(nome, f);
@@ -96,7 +96,7 @@ export function criarColetor({ inicio, naoEErro = () => false }) {
       if (e.tipo === "passo" && e.fase === "inicio") { sinal(t); if (typeof e.id === "string" && typeof e.tool === "string") nomes.set(e.id, e.tool); }
       else if (e.tipo === "passo" && e.fase === "fim") fimDoPasso(e);
       else if ((e.tipo === "parcial" || e.tipo === "texto") && typeof e.texto === "string" && e.texto.trim()) sinal(t);
-      // A chamada se repete a cada bloco dela, com o mesmo id: vale a última. O resumo já é a soma das chamadas.
+      // The call repeats on each of its blocks, with the same id: the last counts. The summary is already the sum of the calls.
       else if (e.tipo === "modelo" && e.fase === "fim") { if (medido(e)) chamadas.set(`${e.id}:${e.desde}`, e); }
       else if (e.tipo === "resumo") { if (medido(e)) { chamadas.clear(); somar(soma, e); tokens = true; } else fecharChamadas(); }
     },
@@ -107,7 +107,7 @@ export function criarColetor({ inicio, naoEErro = () => false }) {
   };
 }
 
-// ---- a linha ----
+// ---- the row ----
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SLUG = /^[a-z0-9][a-z0-9-]{0,79}$/;
@@ -128,7 +128,7 @@ function ferramentasDe(lista) {
 }
 
 // { quando, pessoa, agente, canal, motor, modelo, sessao, conversa, rotina, card, etapa, duracaoMs, primeiraMs, entrada, saida,
-// cacheLido, cacheEscrito, custo, ferramentas, resultado, motivo, erro } -> as colunas. Lança no que é obrigatório e veio errado.
+// cacheLido, cacheEscrito, custo, ferramentas, resultado, motivo, erro } -> the columns. Throws on what is required and came wrong.
 function linhaDe(e) {
   const pessoa = seCasa(e.pessoa, SLUG), agente = seCasa(e.agente ?? "revy", SLUG);
   if (!pessoa || !agente) throw new Error("turno sem pessoa ou agente");
@@ -149,12 +149,12 @@ const INSERIR = `insert into turnos (${COLUNAS.join(", ")}) values (${COLUNAS.ma
 export function turnosNoBanco(abrirBanco) {
   const q = async (sql, valores) => (await abrirBanco()).consultar(sql, valores);
   return {
-    // true se gravou; false se a resposta já estava lá.
+    // true if it wrote; false if the reply was already there.
     async registrar(entrada) {
       const l = linhaDe(entrada);
       return ((await q(INSERIR, COLUNAS.map((c) => (c === "ferramentas" ? JSON.stringify(l[c]) : l[c])))).rowCount ?? 0) > 0;
     },
-    // A hora da linha mais velha, ou null com a tabela vazia.
+    // The time of the oldest row, or null with an empty table.
     async maisVelho() { return (await q("select min(quando) as q from turnos")).rows[0]?.q?.getTime() ?? null; },
     async limparAntigos({ dias = DIAS_RETENCAO } = {}) {
       return (await q("delete from turnos where quando < now() - make_interval(days => $1)", [Math.min(Math.max(1, Number(dias) || DIAS_RETENCAO), 3650)])).rowCount ?? 0;
@@ -162,7 +162,7 @@ export function turnosNoBanco(abrirBanco) {
   };
 }
 
-// A mesma interface, na memória, para os testes que não querem o Postgres. `linhas` tem as colunas da tabela.
+// The same interface, in memory, for tests that do not want Postgres. `linhas` has the table columns.
 export function turnosEmMemoria({ agora = Date.now } = {}) {
   const linhas = [];
   return {
@@ -182,7 +182,7 @@ export function turnosEmMemoria({ agora = Date.now } = {}) {
   };
 }
 
-// Um registro por raiz, aberto no primeiro uso. Sem BRAIN_DB_URL não grava (testes, máquina sem banco).
+// One recorder per root, opened on first use. Without BRAIN_DB_URL does not write (tests, machine without database).
 const porRaiz = new Map();
 export function turnosDe(raiz) {
   const chave = resolve(raiz);
@@ -191,8 +191,8 @@ export function turnosDe(raiz) {
 }
 export function usarTurnos(raiz, turnos) { porRaiz.set(resolve(raiz), turnos); }
 
-// Melhor esforço, sem lançar: true se gravou. Quem responde à pessoa chama sem esperar. A falha vai ao log uma vez por motivo:
-// calada, o Monitor ficava parado e nada dizia por quê.
+// Best effort, without throwing: true if it wrote. Whoever answers the person calls without waiting. The failure goes to the log once per reason:
+// silent, the Monitor stayed stopped and nothing said why.
 const ditas = new Set();
 export async function registrarTurno(raiz, entrada, { avisar = console.error } = {}) {
   try { return (await turnosDe(raiz)?.registrar(entrada)) === true; } catch (e) {

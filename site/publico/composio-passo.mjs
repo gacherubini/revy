@@ -1,9 +1,9 @@
-// Primeiro passo da tela Conexões: sem a Composio ligada nada mais funciona, então a página mostra só este cartão.
-// O endereço do MCP é sempre o mesmo (ENDERECO_COMPOSIO); a pessoa só cola a chave da conta dela (ck_…), e o servidor
-// confere antes de guardar.
+// First step of the Connections screen: without Composio connected nothing else works, so the page shows only this card.
+// The MCP address is always the same (ENDERECO_COMPOSIO); the person only pastes their account key (ck_…), and the server
+// checks before storing.
 //
-//   criarPassoComposio({ api, aoLigar })   api(rota, corpo) -> json ou lança Error com a frase pronta para a pessoa
-//   aoLigar({ aviso })                     chamado quando ligou; `aviso` vem se o servidor ligou mas pede atenção
+//   criarPassoComposio({ api, aoLigar })   api(route, body) -> json or throws Error with the sentence ready for the person
+//   aoLigar({ aviso })                     called when connected; `aviso` comes if the server connected but asks attention
 import { tx } from './idioma.mjs';
 export const ENDERECO_COMPOSIO = 'https://connect.composio.dev/mcp';
 

@@ -1,14 +1,14 @@
-// Execuções do agente de Prospecção (prospeccao_rodadas), só a parte do token. Uma execução nasce `rodando` e leva um token
-// que o MCP usa na rota de loopback; o banco guarda só o hash, e o token morre quando a execução fecha. A fila e os outros
-// tipos vêm na entrega 2a.
+// Prospecting agent runs (prospeccao_rodadas), only the token part. A run is born `rodando` and carries a token
+// the MCP uses on the loopback route; the database keeps only the hash, and the token dies when the run closes. The queue and the other
+// types come in delivery 2a.
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { erro } from "../comum/util.mjs";
 import { TEMPO_MAX_DO_TURNO_MS } from "../claude-code/tempo-do-turno.mjs";
 
 const TIPOS = ["pedido", "respostas", "construtor"];
 const FINS = ["pronta", "interrompida", "falhou"];
-// O token não vale além da vida do `claude` que o leva, com 1 min de folga. Rodada (respostas): o executor corta aos 25 min.
-// Chat do dono (`pedido`): o teto do turno do chat (tempo-do-turno.mjs, o tempoMax de `rodar`).
+// The token does not last beyond the life of the `claude` carrying it, with 1 min slack. Round (replies): the executor cuts at 25 min.
+// Owner chat (`pedido`): the chat turn cap (tempo-do-turno.mjs, the tempoMax of `rodar`).
 export const VALIDADE_DO_TOKEN_MS = 31 * 60_000;
 export const VALIDADE_DO_CHAT_MS = TEMPO_MAX_DO_TURNO_MS + 60_000;
 const VALIDADE_SQL = "(case when tipo = 'pedido' then $3 else $2 end)::bigint * interval '1 millisecond'";
@@ -16,11 +16,11 @@ const VALIDADE_SQL = "(case when tipo = 'pedido' then $3 else $2 end)::bigint * 
 export const novoToken = () => randomBytes(32).toString("base64url");
 const hashDe = (token) => createHash("sha256").update(token).digest("hex");
 
-/** Abre uma execução já `rodando`. Segundo pedido do mesmo agente: 409 (índice único prospeccao_rodadas_um_pedido). */
+/** Opens a run already `rodando`. A second request of the same agent: 409 (unique index prospeccao_rodadas_um_pedido). */
 export async function abrirExecucao(banco, { agente, conversa = null, tipo = "pedido", pessoa = null }) {
   if (!TIPOS.includes(tipo)) throw erro(400, "O tipo da execução é inválido.");
   const token = novoToken();
-  // Execução do agente que passou do teto de idade e continua `rodando` (o fechamento falhou): fecha antes, senão o 409 não sai nunca.
+  // An agent run that passed the age cap and is still `rodando` (closing failed): closes it first, otherwise the 409 never goes away.
   await banco.consultar(
     `update prospeccao_rodadas set estado = 'interrompida', fim = now(), token_hash = null where agente = $1 and estado = 'rodando' and inicio <= now() - ${VALIDADE_SQL}`,
     [agente, VALIDADE_DO_TOKEN_MS, VALIDADE_DO_CHAT_MS]);
@@ -35,8 +35,8 @@ export async function abrirExecucao(banco, { agente, conversa = null, tipo = "pe
   }
 }
 
-/** Fecha a execução e apaga o hash: dali em diante o token não vale mais. Estado fora da lista fecha como `interrompida`
- *  (num `finally` lançar deixaria a execução aberta). Devolve se fechou. */
+/** Closes the run and erases the hash: from there on the token is no longer valid. A state off the list closes as `interrompida`
+ *  (throwing in a `finally` would leave the run open). Returns whether it closed. */
 export async function fecharExecucao(banco, id, estado = "pronta", motivo = null) {
   const fim = FINS.includes(estado) ? estado : "interrompida";
   const { rowCount } = await banco.consultar(
@@ -44,14 +44,14 @@ export async function fecharExecucao(banco, id, estado = "pronta", motivo = null
   return rowCount > 0;
 }
 
-/** Na subida do painel: o que ficou `rodando` morreu com o processo anterior. Fecha como `interrompida` e apaga o hash. */
+/** On dashboard start: what was left `rodando` died with the previous process. Closes as `interrompida` and erases the hash. */
 export async function recuperarExecucoes(banco) {
   const { rowCount } = await banco.consultar(
     "update prospeccao_rodadas set estado = 'interrompida', fim = now(), token_hash = null where estado = 'rodando'");
   return rowCount;
 }
 
-/** A execução do token, `{ id, agente, tipo, pessoa }`, ou null: id torto, token errado ou execução que não está `rodando`. */
+/** The token's run, `{ id, agente, tipo, pessoa }`, or null: crooked id, wrong token or a run that is not `rodando`. */
 export async function conferirToken(banco, id, token) {
   if (typeof token !== "string" || token === "" || token.length > 200 || !/^\d{1,15}$/.test(String(id))) return null;
   const { rows: [r] } = await banco.consultar(
@@ -65,7 +65,7 @@ export async function conferirToken(banco, id, token) {
 export const CANAL_DA_RODADA = "prospeccao_rodada";
 const MAX_LOTE = 50;
 
-/** O lote da rodada de respostas: `[{ lead, jid, ateMensagem }]`. Só o que o executor e o prompt precisam; nenhum texto de lead. */
+/** The replies round batch: `[{ lead, jid, ateMensagem }]`. Only what the executor and prompt need; no lead text. */
 function validarLote(lote) {
   if (!Array.isArray(lote) || lote.length < 1 || lote.length > MAX_LOTE) throw erro(400, "O lote da rodada deve ter de 1 a 50 leads.");
   return lote.map((l) => {
@@ -75,8 +75,8 @@ function validarLote(lote) {
 }
 
 /**
- * Grava a rodada `respostas` na fila (o lote vai em `jids`) e acorda o painel com NOTIFY, na mesma transação do insert.
- * Uma só aberta (`na-fila` ou `rodando`) por agente: a segunda dá 409.
+ * Writes the `respostas` round in the queue (the batch goes in `jids`) and wakes the dashboard with NOTIFY, in the same transaction as the insert.
+ * Only one open (`na-fila` or `rodando`) per agent: the second gives 409.
  */
 export async function pedirRespostas(banco, { agente, lote }) {
   const itens = validarLote(lote);
@@ -96,8 +96,8 @@ export async function pedirRespostas(banco, { agente, lote }) {
 }
 
 /**
- * Pega a rodada `respostas` mais antiga na fila (`for update skip locked`: dois painéis não pegam a mesma) e a põe `rodando` com
- * token novo. `{ id, agente, lote, token }` ou null. Quem chama já tem a vaga do claude: sem rodada, solta.
+ * Takes the oldest queued `respostas` round (`for update skip locked`: two dashboards do not take the same) and sets it `rodando` with
+ * a new token. `{ id, agente, lote, token }` or null. The caller already has the claude slot: without a round, releases it.
  */
 export async function pegarRodada(banco) {
   const token = novoToken();
@@ -110,7 +110,7 @@ export async function pegarRodada(banco) {
   return pegou ? { id: Number(pegou.id), agente: pegou.agente, lote: pegou.jids ?? [], token } : null;
 }
 
-/** A rodada como o serviço acompanha: estado e lote. null se não existe. */
+/** The round as the service follows it: state and batch. null if it does not exist. */
 export async function lerRodada(banco, id) {
   const { rows: [r] } = await banco.consultar("select id, agente, tipo, estado, jids from prospeccao_rodadas where id = $1", [id]);
   return r ? { id: Number(r.id), agente: r.agente, tipo: r.tipo, estado: r.estado, lote: r.jids ?? [] } : null;

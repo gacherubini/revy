@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { configMcpProspeccao } from './prospeccao-mcp.mjs';
 
-test('configMcpProspeccao: só as quatro tools da prospecção e Claude como modelo padrão', () => {
+test('configMcpProspeccao: only four prospecting tools and Claude as default model', () => {
   const c = configMcpProspeccao({ raiz: '/srv/brain', motor: '/srv/brain', pessoa: 'gustavo', env: { PROSPECCAO_TOKEN: 't', PROSPECCAO_PORTA: '9000' }, node: '/usr/bin/node' });
   assert.deepEqual(c, { prospeccao: {
     command: '/usr/bin/node',
@@ -12,7 +12,7 @@ test('configMcpProspeccao: só as quatro tools da prospecção e Claude como mod
   } });
 });
 
-test('configMcpProspeccao: nenhum outro segredo do env de entrada passa, e variável ausente não vira chave', () => {
+test('configMcpProspeccao: no other input env secret passes, and missing variable does not become key', () => {
   const { prospeccao } = configMcpProspeccao({ raiz: '/r', pessoa: 'g', env: { OPENCODE_API_KEY: 'sk-x', SEGREDO_X: 'y', PROSPECCAO_TOKEN: 't' } });
   assert.ok(!('OPENCODE_API_KEY' in prospeccao.env) && !('SEGREDO_X' in prospeccao.env));
   assert.ok(!('PROSPECCAO_PORTA' in prospeccao.env));

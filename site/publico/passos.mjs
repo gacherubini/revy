@@ -1,10 +1,10 @@
-// Passos do turno no navegador: junta os eventos que o painel recebe (ops/agente/passos.mjs) num estado simples.
-// Estado: { passos: [{ id, rotulo, ms, ok, detalhe?, saida? } | { id: 'texto-<n>', texto, ok: true }], pensamento, fim, aprovacoes }. Passo sem `ok` ainda está rodando.
-// `aprovacoes` são os pedidos de "sim" do turno (ops/aprovacao/aprovacao.mjs), um por id. `prints`, os prints de
-// acompanhamento do navegador (arquivos/prints/), em ordem; o último é o quadro ao vivo.
-// `envoltos` guarda os tool_call que saíram da lista porque a tool de dentro já aparece (eventos chegam repetidos).
-// Trace (trace.mjs): `t0` é a hora do `inicio` do turno, `desde` a hora em que cada passo começou (epoch ms, do `t` que o
-// servidor grava em cada linha ou do `desde` do fim), `modelos` as chamadas ao modelo e `resumo` o que o motor somou no fim.
+// Turn steps in the browser: joins the events the dashboard receives (ops/agente/passos.mjs) into a simple state.
+// State: { passos: [{ id, rotulo, ms, ok, detalhe?, saida? } | { id: 'texto-<n>', texto, ok: true }], pensamento, fim, aprovacoes }. A step without `ok` is still running.
+// `aprovacoes` are the turn's "yes" requests (ops/aprovacao/aprovacao.mjs), one per id. `prints`, the browser's follow-up
+// screenshots (arquivos/prints/), in order; the last is the live frame.
+// `envoltos` keeps the tool_call that left the list because the inner tool already appears (events arrive repeated).
+// Trace (trace.mjs): `t0` is the turn's `inicio` hour, `desde` the hour each step started (epoch ms, from the `t` the
+// server writes on each line or the end's `desde`), `modelos` the model calls and `resumo` what the engine summed at the end.
 import { locale, tx } from './idioma.mjs';
 import { decimal } from './numeros.mjs';
 import { rotuloDaEtapa } from './esteira-conversa.mjs';
@@ -13,7 +13,7 @@ export const novoPassos = () => ({ passos: [], pensamento: '', pensamentoVivo: '
 const hora = v => (Number.isFinite(v) && v > 0 ? v : undefined);
 const naoNeg = v => (Number.isFinite(v) && v >= 0 ? Math.round(v) : undefined);
 const CAMPOS_USO = ['entrada', 'saida', 'cacheLido', 'cacheEscrito'];
-// Só os números que vieram: campo ausente fica ausente (o Trace não mostra o que não foi medido).
+// Only the numbers that came: an absent field stays absent (the Trace does not show what was not measured).
 const numeros = (e, campos) => Object.fromEntries(campos.map(c => [c, naoNeg(e[c])]).filter(([, v]) => v !== undefined));
 function juntarModelo(estado, e) {
   if (typeof e.id !== 'string' || !e.id) return;
@@ -26,9 +26,9 @@ export const PRINT = /^prints\/print-[\w-]+\.(png|jpeg)$/;
 export const MAX_PRINTS = 20;
 export const MAX_TEXTO = 8000;
 
-// O pedido de aprovação segura uma chamada: o evento `aprovacao` traz em `passo` o id dela (o plugin do gateway e o hook do
-// Claude Code). Sem `passo` (evento antigo), vale a chamada aberta mais nova. A chamada que ainda não chegou fica guardada
-// em `simDe` até o começo dela. O passo leva `sim` (o id do pedido); o que a tela mostra sai de decisaoDoPasso.
+// The approval request holds a call: the `aprovacao` event brings in `passo` its id (the gateway plugin and the
+// Claude Code hook). Without `passo` (old event), the newest open call counts. A call not yet arrived is kept
+// in `simDe` until it starts. The step takes `sim` (the request id); what the screen shows comes from decisaoDoPasso.
 const ID_DO_PEDIDO = /^[a-f0-9]{16}$/;
 export const BUSCA_DE_FERRAMENTA = tx('Procurando a ferramenta');
 const daTool = x => x && !x.texto && !x.divisor && !x.comentario && !x.reinicio;
@@ -39,12 +39,12 @@ function ligarAoPasso(estado, id, passo) {
   else if (temId) (estado.simDe ??= {})[passo] = id;
 }
 
-// `parcial`: o texto que o Claude Code ainda está escrevendo (sempre o acumulado: troca, não soma). Sai quando vira texto
-// definitivo (`texto`), passo ou turno novo; no `fim` ele fica até a resposta final entrar no lugar dele.
-// `titulos`: slug da skill -> título para o dono (/api/skills/lista). O slug fica no passo (`skill`), para a dica.
-// A saída que o gateway dá à ferramenta que ele pulou para pôr no turno a mensagem que o dono mandou no meio (OpenClaw 2026.9.6,
-// STEERING_TOOL_SKIP_MESSAGE). Ela não rodou e o agente a chama de novo logo depois: some da lista, e os cortes de depois dela
-// voltam uma posição.
+// `parcial`: the text Claude Code is still writing (always accumulated: replaces, does not add). Leaves when it becomes definitive
+// text (`texto`), a new step or turn; on `fim` it stays until the final reply takes its place.
+// `titulos`: skill slug -> title for the owner (/api/skills/lista). The slug stays on the step (`skill`), for the tip.
+// The output the gateway gives the tool it skipped to put into the turn the message the owner sent mid-way (OpenClaw 2026.9.6,
+// STEERING_TOOL_SKIP_MESSAGE). It did not run and the agent calls it again right after: leaves the list, and the cuts after it
+// move back one position.
 export const PULOU_PARA_O_MEIO = 'Skipped to process an incoming message.';
 const NADA_A_FAZER = /^[\s*_`]*\(?nada a fazer\)?[.!\s*_`]*$/i;
 const comecoDoNada = (t) => { const x = String(t ?? '').trim().toLowerCase(); return x.length >= 2 && '(nada a fazer)'.startsWith(x); };
@@ -56,22 +56,22 @@ export function juntar(estado, eventos, titulos = {}) {
       (estado.envoltos ??= []).push(e.id);
       continue;
     }
-    // Mais um turno do gateway no mesmo bloco (site/servidor/agente.mjs, a resposta à mensagem do meio que ficou sem resposta):
-    // o `inicio` dele segue o que já está na tela, sem linha nova.
+    // One more gateway turn in the same block (site/servidor/agente.mjs, the answer to the mid message left unanswered):
+    // its `inicio` follows what is already on screen, without a new line.
     if (e.tipo === 'mais') { estado.retomando = true; continue; }
-    // A continuação depois da mensagem do meio que só diz "(nada a fazer)" (site/servidor/meio-do-turno.mjs) não aparece nem
-    // enquanto chega: a resposta à mensagem fica como a final.
+    // The continuation after the mid message that only says "(nada a fazer)" (site/servidor/meio-do-turno.mjs) does not appear even
+    // while arriving: the answer to the message stays as final.
     if (e.tipo === 'parcial' && (NADA_A_FAZER.test(e.texto ?? '') || comecoDoNada(e.texto))) continue;
     if (e.tipo === 'parcial') {
-      // O parcial que já foi para o bloco de antes de uma mensagem lida (`cortes`) volta repetido em cada leitura: não reaparece.
+      // The partial already gone to the block before a read message (`cortes`) comes back repeated on each read: does not reappear.
       if (typeof e.texto === 'string' && e.texto !== estado.parcialCortado) estado.parcial = e.texto.slice(0, MAX_TEXTO);
-      // O raciocínio ainda chegando (gateway): fica no lugar do pensamento, depois dos já fechados, até o `pensamento` do fim.
+      // The reasoning still arriving (gateway): stays in the thought's place, after those already closed, until the end's `pensamento`.
       if (typeof e.pensamento === 'string') { estado.pensamentoVivo = e.pensamento.slice(0, MAX_TEXTO); estado.pensamentoFeito ??= estado.pensamento; estado.pensamento = estado.pensamentoFeito ? `${estado.pensamentoFeito}\n\n${estado.pensamentoVivo}` : estado.pensamentoVivo; }
       continue;
     }
-    // O dono mandou uma mensagem no meio do turno e o Claude Code a leu (site/servidor/claude-code.mjs): o corte guarda quantos
-    // passos havia e o texto que ele tinha acabado de escrever (`texto`, inteiro, quando o servidor o tem; senão o que chegou ao
-    // vivo). A tela corta o bloco ali (partes-do-turno.mjs).
+    // The owner sent a message mid-turn and Claude Code read it (site/servidor/claude-code.mjs): the cut keeps how many
+    // steps there were and the text it had just written (`texto`, whole, when the server has it; else what arrived
+    // live). The screen cuts the block there (partes-do-turno.mjs).
     if (e.tipo === 'lida') {
       if (typeof e.id === 'string' && !(estado.cortes ??= []).some(c => c.id === e.id)) {
         const dito = typeof e.texto === 'string' && e.texto ? e.texto : estado.parcial;
@@ -80,10 +80,10 @@ export function juntar(estado, eventos, titulos = {}) {
       }
       continue;
     }
-    // O `fim` não apaga: o texto ao vivo fica na tela até a resposta gravada entrar no lugar dele (card 21, sem quadro sem texto).
+    // `fim` does not erase: live text stays on screen until the stored reply takes its place (card 21, no frame without text).
     if (e.tipo === 'inicio' || e.tipo === 'texto' || (e.tipo === 'passo' && e.fase === 'inicio')) estado.parcial = '';
-    // O painel reiniciou no meio do turno (site/servidor/retomar-chat.mjs): uma linha na lista, e o `inicio` do envio de novo
-    // continua o mesmo turno, sem apagar o que já andou. `modo` 'seguiu': o gateway nem parou; 'retomou': rodou de novo.
+    // The dashboard restarted mid-turn (site/servidor/retomar-chat.mjs): one line in the list, and the resend's `inicio`
+    // continues the same turn, without erasing what already ran. `modo` 'seguiu': the gateway did not even stop; 'retomou': ran again.
     if (e.tipo === 'retomada') { estado.passos.push({ id: `reinicio-${estado.passos.length}`, reinicio: e.modo === 'seguiu' ? 'seguiu' : 'retomou', ok: true }); estado.retomando = e.modo !== 'seguiu'; estado.fim = false; continue; }
     if (e.tipo === 'inicio' && estado.retomando) { estado.retomando = false; estado.fim = false; estado.t0 ??= hora(e.t) ?? null; continue; }
     if (e.tipo === 'inicio') { estado.cortes = []; estado.parcialCortado = undefined; estado.passos = []; estado.pensamento = ''; estado.pensamentoVivo = ''; estado.pensamentoFeito = undefined; estado.fim = false; estado.aprovacoes = []; estado.prints = []; estado.envoltos = []; estado.perguntas = []; estado.simDe = {}; estado.t0 = hora(e.t) ?? null; estado.modelos = []; estado.resumo = null; }
@@ -92,20 +92,20 @@ export function juntar(estado, eventos, titulos = {}) {
     else if (e.tipo === 'print') { if (typeof e.nome === 'string' && PRINT.test(e.nome) && !estado.prints.includes(e.nome)) estado.prints = [...estado.prints, e.nome].slice(-MAX_PRINTS); }
     else if (e.tipo === 'aprovacao') { const a = aprovacaoValida(e); if (a) { estado.aprovacoes = [...estado.aprovacoes.filter(x => x.id !== a.id), a]; ligarAoPasso(estado, a.id, e.passo); } }
     else if (e.tipo === 'pensamento' && typeof e.texto === 'string') {
-      const antes = estado.pensamentoFeito ?? estado.pensamento; // o vivo sai: o texto inteiro entra no lugar dele
+      const antes = estado.pensamentoFeito ?? estado.pensamento; // the live one leaves: the whole text takes its place
       estado.pensamentoFeito = undefined; estado.pensamentoVivo = '';
       estado.pensamento = antes ? `${antes}\n\n${e.texto}` : e.texto;
     }
     else if (e.tipo === 'texto' && typeof e.texto === 'string' && e.texto.trim()) {
       estado.passos.push({ id: `texto-${estado.passos.length}`, texto: e.texto.slice(0, MAX_TEXTO), ok: true });
-      // O texto entre passos é o que a última chamada ao modelo escreveu: vira o detalhe dela no Trace.
+      // The text between steps is what the last model call wrote: it becomes its detail in the Trace.
       const m = estado.modelos?.at(-1);
       if (m && !m.texto) m.texto = e.texto.trim().split('\n')[0].slice(0, 160);
     }
-    // Etapa da esteira: divisor na lista de passos. Pergunta do card: guardada para quem quiser montar o cartão.
+    // Pipeline stage: divider in the step list. Card question: kept for whoever wants to build the card.
     else if (e.tipo === 'etapa' && typeof e.etapa === 'string') estado.passos.push({ id: `etapa-${estado.passos.length}`, rotulo: tx`Começou a etapa ${rotuloDaEtapa(e.etapa)}`, ok: true, divisor: true, etapa: e.etapa });
     else if (e.tipo === 'pergunta' && typeof e.id === 'string' && Array.isArray(e.perguntas)) estado.perguntas = [...(estado.perguntas ?? []).filter(x => x.id !== e.id), { id: e.id, perguntas: e.perguntas }];
-    // Comentário de terceiro na PR (ops/esteira/esteira.mjs): item próprio, nunca colado ao texto do assistente. Um por id.
+    // Third-party comment on the PR (ops/esteira/esteira.mjs): own item, never glued to the assistant's text. One per id.
     else if (e.tipo === 'comentario' && typeof e.id === 'string' && typeof e.autor === 'string') { if (!estado.passos.some(x => x.comentario?.id === e.id)) estado.passos.push({ id: `comentario-${estado.passos.length}`, comentario: { id: e.id, autor: e.autor, texto: String(e.texto ?? '').slice(0, MAX_TEXTO), url: typeof e.url === 'string' ? e.url : '', local: typeof e.local === 'string' ? e.local : '' }, ok: true }); }
     else if (e.tipo === 'fim') estado.fim = true;
     else if (e.tipo === 'passo' && !(estado.envoltos ??= []).includes(e.id)) {
@@ -114,15 +114,15 @@ export function juntar(estado, eventos, titulos = {}) {
       const rotulo = skill.skill ? tx`Usando a skill ${Object.hasOwn(titulos, e.skill) ? titulos[e.skill] : e.skill}` : String(e.rotulo ?? '');
       const envelope = e.tool === 'tool_call';
       if (e.fase === 'inicio' && !p) {
-        // tool_call só embrulha a tool de verdade: quando ela começa, o envelope sai e fica ela.
-        // Com chamadas em paralelo, o envelope é o aberto com o mesmo rótulo.
+        // tool_call only wraps the real tool: when it starts, the envelope leaves and it stays.
+        // With parallel calls, the envelope is the open one with the same label.
         const abertos = envelope ? [] : estado.passos.filter(x => x.envelope && x.ok === undefined);
         const aberto = abertos.find(x => x.rotulo === rotulo) ?? abertos[0];
         if (aberto) { estado.passos = estado.passos.filter(x => x !== aberto); estado.envoltos.push(aberto.id); }
-        // Mesmo rótulo e mesmo detalhe logo em seguida (procurar e descrever a tool) é um passo só. O rótulo não
-        // leva mais o argumento: dois comandos diferentes têm o mesmo rótulo e só o detalhe os separa.
-        // A busca de ferramenta que falhou (o modelo errou o pedido) e a seguinte também são um passo só: se a outra der certo,
-        // ele acertou sozinho e o passo fica bom; o erro dela não aparece ao dono.
+        // Same label and same detail right after (search and describe the tool) is one step. The label no longer
+        // carries the argument: two different commands have the same label and only the detail separates them.
+        // A tool search that failed (the model got the request wrong) and the next are also one step: if the other works,
+        // it got it right by itself and the step is good; its error does not show to the owner.
         const ultimo = estado.passos.at(-1);
         const igual = ultimo?.ok === true && (ultimo.detalhe ?? '') === (typeof e.detalhe === 'string' ? e.detalhe : '');
         const deNovo = ultimo?.ok === false && rotulo === BUSCA_DE_FERRAMENTA && !ultimo.sim;
@@ -130,12 +130,12 @@ export function juntar(estado, eventos, titulos = {}) {
         else estado.passos.push({ id: e.id, rotulo, ...skill, ms: null, ok: undefined, ...(hora(e.t) && { desde: e.t }), ...(typeof e.detalhe === 'string' && e.detalhe && { detalhe: e.detalhe }), ...(envelope ? { envelope } : {}), ...(estado.simDe?.[e.id] && { sim: estado.simDe[e.id] }) });
       } else if (e.fase === 'fim') {
         if (p && typeof e.saida === 'string' && e.saida) p.saida = e.saida;
-        // O fim pode saber mais que o início (a espera dos ajudantes diz quantas partes voltaram).
+        // The end may know more than the start (waiting for helpers says how many parts came back).
         if (p && typeof e.detalhe === 'string' && e.detalhe) p.detalhe = e.detalhe;
         if (p && e.ok !== false && typeof e.anotei === 'string' && e.anotei) p.anotei = e.anotei.slice(0, 300);
-        // O `desde` do fim é o começo medido pelo servidor; vale mais que a hora em que o início foi gravado.
+        // The end's `desde` is the start measured by the server; it counts more than the time the start was written.
         const desde = hora(e.desde) ?? (hora(e.t) && Number.isFinite(e.ms) ? e.t - e.ms : undefined);
-        // `sim` no fim: o gancho de aprovação barrou a chamada esperando o "sim" do dono (ops/agente/passos.mjs, criarEsperas).
+        // `sim` at the end: the approval hook held the call waiting for the owner's "yes" (ops/agente/passos.mjs, criarEsperas).
         const barrado = e.ok === false && ID_DO_PEDIDO.test(e.sim ?? '') ? { sim: e.sim, barrado: true } : {};
         if (p) { p.ms = e.ms == null ? null : (p.antes ?? 0) + e.ms; p.ok = p.ok !== false && e.ok !== false; if (desde !== undefined && !p.juntos) p.desde = desde; Object.assign(p, barrado); }
         else estado.passos.push({ id: e.id, rotulo, ...skill, ms: e.ms ?? null, ok: e.ok !== false, ...barrado, ...(estado.simDe?.[e.id] && !barrado.sim && { sim: estado.simDe[e.id] }), ...(desde !== undefined && { desde }), ...(typeof e.detalhe === 'string' && e.detalhe && { detalhe: e.detalhe }), ...(typeof e.saida === 'string' && e.saida && { saida: e.saida }), ...(e.ok !== false && typeof e.anotei === 'string' && e.anotei && { anotei: e.anotei.slice(0, 300) }) });
@@ -147,16 +147,16 @@ export function juntar(estado, eventos, titulos = {}) {
 
 export const duracao = ms => ms == null ? '' : ms < 950 ? `${Math.max(1, Math.round(ms / 10) * 10)} ms` : `${decimal(ms / 1000, 1, 1)} s`;
 
-// Pedido de aprovação como o cartão usa: vindo do gateway ou do histórico local, nada fora do formato entra.
+// Approval request as the card uses: coming from gateway or local history, nothing out of format enters.
 const ESTADOS_APROVACAO = new Set(['pendente', 'aceito', 'recusado', 'expirado', 'usado']);
-// A linha "Mensagem" (WhatsApp pessoal, ops/conexoes/whatsapp-pessoal/envio.mjs) vai inteira: o sim vale para aquele texto.
+// The "Mensagem" line (personal WhatsApp, ops/conexoes/whatsapp-pessoal/envio.mjs) goes whole: the yes counts for that text.
 export function aprovacaoValida(a) {
   if (!a || typeof a.id !== 'string' || !/^[a-f0-9]{16}$/.test(a.id) || typeof a.titulo !== 'string' || !Number.isFinite(a.expira)) return null;
   const detalhes = Array.isArray(a.detalhes) ? a.detalhes.filter(d => Array.isArray(d) && d.length === 2 && d.every(x => typeof x === 'string')).slice(0, 6).map(([r, v]) => [r.slice(0, 40), v.slice(0, r === 'Mensagem' ? 2000 : 200)]) : [];
   return { id: a.id, titulo: a.titulo.slice(0, 120), onde: typeof a.onde === 'string' ? a.onde.slice(0, 60) : '', detalhes, expira: a.expira, estado: ESTADOS_APROVACAO.has(a.estado) ? a.estado : 'pendente', decidido: Number.isFinite(a.decidido) ? a.decidido : null, ...(Number.isFinite(a.criado) && { criado: a.criado }), ...(['telegram', 'whatsapp', 'claude-code', 'engine'].includes(a.caminho) && { caminho: a.caminho }), ...(a.caminho === 'engine' && ['merge', 'tests'].includes(a.tipo) && { tipo: a.tipo, pr: a.pr }), ...(a.sempre === true && { sempre: true }) };
 }
-// Índice da mensagem depois da qual o cartão do zap entra; -1 = fim (ou antes de tudo, quando nada vem antes).
-// O pedido nasce no meio do turno, então vai depois da primeira fala do agente a partir dele; sem ela, depois da última anterior.
+// Index of the message after which the zap card enters; -1 = end (or before all, when nothing comes before).
+// The request is born mid-turn, so it goes after the agent's first speech from it; without one, after the last previous.
 export function ancoraDaAprovacao(mensagens, criado) {
   if (!Number.isFinite(criado)) return -1;
   const temHora = m => Number.isFinite(m.quando);
@@ -166,7 +166,7 @@ export function ancoraDaAprovacao(mensagens, criado) {
   mensagens.forEach((m, k) => { if (temHora(m) && m.quando <= criado) ultimo = k; });
   return ultimo;
 }
-// O que o pé do cartão diz. `agora` em ms; pendente vencido já conta como expirado.
+// What the card foot says. `agora` in ms; an expired pending one already counts as expired.
 export function situacaoDaAprovacao(a, agora) {
   const hora = ms => new Date(ms).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
   if (a.estado === 'pendente' && agora < a.expira) {
@@ -181,12 +181,12 @@ export function situacaoDaAprovacao(a, agora) {
   return { pendente: false, texto: tx('Expirou, não foi feito') };
 }
 
-// O passo que um pedido de aprovação segurou não é falha: { estado, texto } do que a tela mostra nele, ou null (passo comum).
-// - pedido aberto: "esperando seu sim" (no gateway a chamada volta barrada na hora; no Claude Code ela espera rodando);
-// - recusado ou vencido: "recusado" / "expirou" (a ação não foi feita porque o dono não quis, não por erro);
-// - aceito: no gateway a chamada barrada (`barrado`) fica "aceito" e a ação roda no turno seguinte; no Claude Code a chamada
-//   roda depois do sim, e o resultado dela é o de um passo comum (erro dela é erro).
-// `aprovacoes`: as da mensagem (o estado atualizado pelo cartão); sem o pedido nelas, a chamada barrada fica "pediu seu sim".
+// The step an approval request held is not a failure: { estado, texto } of what the screen shows on it, or null (common step).
+// - open request: "waiting for your yes" (on gateway the call returns barred at once; on Claude Code it waits running);
+// - refused or expired: "refused" / "expired" (the action was not done because the owner did not want it, not an error);
+// - accepted: on gateway the barred call (`barrado`) stays "accepted" and the action runs in the next turn; on Claude Code the call
+//   runs after the yes, and its result is that of a common step (its error is an error).
+// `aprovacoes`: those of the message (state updated by the card); without the request in them, the barred call stays "asked your yes".
 export const TEXTO_DA_DECISAO = Object.freeze({ esperando: tx('esperando seu sim'), aceito: 'aceito', recusado: 'recusado', expirado: 'expirou', pediu: tx('pediu seu sim') });
 export function decisaoDoPasso(p, aprovacoes, agora = Date.now()) {
   if (!p || typeof p.sim !== 'string' || !p.sim || p.ok === true) return null;
@@ -198,19 +198,19 @@ export function decisaoDoPasso(p, aprovacoes, agora = Date.now()) {
     : 'expirado';
   return estado ? { estado, texto: TEXTO_DA_DECISAO[estado] } : null;
 }
-// Os passos com a `decisao` de cada um (a tela e o Trace leem dela). O passo sem decisão sai como veio.
+// The steps with each one's `decisao` (screen and Trace read it). A step without decision goes as it came.
 export const comDecisao = (passos, aprovacoes, agora = Date.now()) => (Array.isArray(passos) ? passos : []).map(p => {
   const d = decisaoDoPasso(p, aprovacoes, agora);
   return d ? { ...p, decisao: d } : p;
 });
-// Falhou de verdade: deu erro e não foi o pedido de aprovação que segurou (comDecisao).
+// Really failed: errored and it was not the approval request holding it (comDecisao).
 export const falhou = p => p?.ok === false && !p.decisao;
 
-// Passo como vai para o banco. A saída fica só na tela, salvo a resposta de outro agente (passo "Perguntei ao ..."), cortada em 4000.
+// Step as it goes to the database. Output stays only on screen, except another agent's reply (step "Perguntei ao ..."), cut at 4000.
 export const MAX_RESPOSTA_DELEGACAO = 4000;
 const iniDe = (p, t0) => Number.isFinite(t0) && Number.isFinite(p.desde) ? { ini: Math.max(0, Math.round(p.desde - t0)) } : Number.isFinite(p.ini) && p.ini >= 0 ? { ini: Math.round(p.ini) } : {};
-// O fim da saída de um passo que falhou, para o Trace explicar a falha: as últimas `linhas` linhas e, delas, os últimos
-// `bytes` em UTF-8 (sem partir caractere). Cortada, começa com "…". A máscara de segredos já passou no motor (registrarPasso).
+// The end of a failed step's output, for the Trace to explain the failure: the last `linhas` lines and, of them, the last
+// `bytes` in UTF-8 (without splitting a character). Cut, starts with "…". The secret mask already ran in the engine (registrarPasso).
 export function fimDaSaida(texto, { linhas = 40, bytes = 4096 } = {}) {
   const todas = String(texto ?? '').replace(/\s+$/, '').split('\n');
   let s = todas.slice(-linhas).join('\n'), cortou = todas.length > linhas;
@@ -222,10 +222,10 @@ export function fimDaSaida(texto, { linhas = 40, bytes = 4096 } = {}) {
   }
   return cortou && s ? `…${s}` : s;
 }
-// `t0` (hora do começo do turno): com ele, o passo guarda `ini`, quantos ms depois do começo ele começou (para o Trace).
-// `erro`: o passo que falhou leva o fim da saída (fimDaSaida). Só para a tela (Trace de turno lido do motor), nunca o banco.
+// `t0` (turn start time): with it, the step keeps `ini`, how many ms after start it began (for the Trace).
+// `erro`: a failed step takes the end of output (fimDaSaida). Only for the screen (Trace of a turn read from the engine), never the database.
 export const passoParaGravar = (p, t0, { erro = false } = {}) => ({ rotulo: p.rotulo.slice(0, 80), ms: Number.isFinite(p.ms) ? p.ms : null, ok: p.ok !== false, ...iniDe(p, t0), ...(typeof p.detalhe === 'string' && p.detalhe && { detalhe: p.detalhe.slice(0, 300) }), ...(typeof p.anotei === 'string' && p.anotei && { anotei: p.anotei.slice(0, 300) }), ...(ID_DO_PEDIDO.test(p.sim ?? '') && { sim: p.sim, ...(p.barrado === true && { barrado: true }) }), ...(p.rotulo.startsWith('Perguntei ao ') && typeof p.saida === 'string' && p.saida ? { saida: p.saida.slice(0, MAX_RESPOSTA_DELEGACAO) }
   : erro && p.ok === false && typeof p.saida === 'string' && p.saida.trim() ? { saida: fimDaSaida(p.saida) } : {}) });
 
-// Saída aberta ao vivo: só o que a pessoa abriu. Nada abre sozinho (o chat fica legível de relance).
+// Live open output: only what the person opened. Nothing opens by itself (chat stays readable at a glance).
 export const abertoAoVivo = (id, i, ultimo, abertos) => !!abertos?.has(id);

@@ -11,7 +11,7 @@ const lead = (b) => { n += 1; return inserirLead(b, { agente: "vendas", canal: "
 const base = { agente: "vendas", canal: "whatsapp", nicho: "pet" };
 const estado = async (b, id) => (await b.consultar("select estado from prospeccao_envios where id = $1", [id])).rows[0].estado;
 
-test("duas aberturas do mesmo lead dão 409", { skip: semBanco }, async (t) => {
+test("two openings of same lead give 409", { skip: semBanco }, async (t) => {
   const b = await bancoDeTeste(t, { migrado: true });
   const l = await lead(b);
   await enfileirar(b, { ...base, lead: l, tipo: "abertura" });
@@ -19,7 +19,7 @@ test("duas aberturas do mesmo lead dão 409", { skip: semBanco }, async (t) => {
   await enfileirar(b, { ...base, lead: l, tipo: "lembrete" });
 });
 
-test("cancelarDoLead leva na-fila e ensaio a recusado, fecha a pendência e não toca enviado", { skip: semBanco }, async (t) => {
+test("cancelarDoLead takes na-fila and dry run to refused, closes pending and leaves sent", { skip: semBanco }, async (t) => {
   const b = await bancoDeTeste(t, { migrado: true });
   const l = await lead(b);
   const fila = await enfileirar(b, { ...base, lead: l, tipo: "abertura" });
@@ -33,7 +33,7 @@ test("cancelarDoLead leva na-fila e ensaio a recusado, fecha a pendência e não
   assert.deepEqual(await listarPendencias(b, {}), []);
 });
 
-test("uma resposta passa na frente de 20 aberturas mais antigas", { skip: semBanco }, async (t) => {
+test("a reply jumps ahead of 20 older openings", { skip: semBanco }, async (t) => {
   const b = await bancoDeTeste(t, { migrado: true });
   for (let i = 0; i < 20; i += 1) await enfileirar(b, { ...base, lead: await lead(b), tipo: "abertura" });
   assert.equal((await proximoNaFila(b, "vendas")).tipo, "abertura");
@@ -41,7 +41,7 @@ test("uma resposta passa na frente de 20 aberturas mais antigas", { skip: semBan
   assert.equal((await proximoNaFila(b, "vendas")).id, id);
 });
 
-test("soRespostas não deixa abertura sair; segunda entra; a espera segura o envio", { skip: semBanco }, async (t) => {
+test("soRespostas lets no opening go; second enters; wait holds send", { skip: semBanco }, async (t) => {
   const b = await bancoDeTeste(t, { migrado: true });
   await enfileirar(b, { ...base, lead: await lead(b), tipo: "abertura" });
   assert.equal(await proximoNaFila(b, "vendas", { soRespostas: true }), null);
@@ -52,7 +52,7 @@ test("soRespostas não deixa abertura sair; segunda entra; a espera segura o env
   assert.equal((await proximoNaFila(b, "vendas", { soRespostas: true })).id, s);
 });
 
-test("nicho pausado segura o frio na fila sem apagar; resposta e segunda passam; reativar solta o frio", { skip: semBanco }, async (t) => {
+test("paused niche holds cold in queue without deleting; reply and second pass; reactivating releases cold", { skip: semBanco }, async (t) => {
   const b = await bancoDeTeste(t, { migrado: true });
   const nicho = { slug: "pet", nome: "Pet", canal: "whatsapp", buscas: ["pet shop"], cidades: [{ nome: "Canoas", lat: -29.9, lon: -51.1 }], entra: ["pet"], corta: [] };
   await salvarNicho(b, { agente: "vendas", nicho, estado: "pausado" });
@@ -73,7 +73,7 @@ test("nicho pausado segura o frio na fila sem apagar; resposta e segunda passam;
   assert.equal((await proximoNaFila(b, "vendas")).id, frios[0]);
 });
 
-test("dois pedidos juntos do mesmo lead e tipo: um passa e o outro leva 409 (índice único)", { skip: semBanco }, async (t) => {
+test("two requests together of same lead and type: one passes, other gets 409 (unique index)", { skip: semBanco }, async (t) => {
   const b = await bancoDeTeste(t, { migrado: true });
   const l = await lead(b);
   const r = await Promise.allSettled([enfileirar(b, { ...base, lead: l, tipo: "abertura" }), enfileirar(b, { ...base, lead: l, tipo: "abertura" })]);

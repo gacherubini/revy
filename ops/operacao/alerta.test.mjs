@@ -17,8 +17,8 @@ function raiz() {
   return r;
 }
 
-// Um servidor SMTP de mentira, sem TLS: responde na ordem e guarda o que recebeu.
-// `recusar` troca a resposta de um comando (por exemplo a senha) por um erro.
+// A fake SMTP server, without TLS: answers in order and keeps what it got.
+// `recusar` swaps a command's reply (e.g. password) with an error.
 async function servidorFalso({ recusar } = {}) {
   const recebido = [];
   const server = createServer((socket) => {
@@ -60,7 +60,7 @@ async function servidorFalso({ recusar } = {}) {
   return { recebido, porta: server.address().port, fechar: () => server.close() };
 }
 
-test("config só existe com destinatário, servidor, usuário e senha válidos", () => {
+test("config only exists with valid recipient, server, user and password", () => {
   assert.equal(configDoAlerta({}), null);
   assert.equal(configDoAlerta({ ...AMBIENTE, ALERTA_SMTP_SENHA: " " }), null);
   assert.equal(configDoAlerta({ ...AMBIENTE, ALERTA_PARA: "sem-arroba" }), null);
@@ -68,7 +68,7 @@ test("config só existe com destinatário, servidor, usuário e senha válidos",
   assert.deepEqual(configDoAlerta(AMBIENTE), { para: "gustavo@exemplo.invalid", host: "smtp.exemplo.invalid", usuario: "brain@exemplo.invalid", senha: "senha-ficticia", porta: 465, de: "brain@exemplo.invalid" });
 });
 
-test("mensagem não deixa o assunto abrir cabeçalho novo e leva o corpo em base64", () => {
+test("message does not let subject open new header and carries body in base64", () => {
   const m = montarMensagem(configDoAlerta(AMBIENTE), { assunto: "gateway caiu\r\nBcc: outro@exemplo.invalid", texto: ".\r\nQUIT\r\nação", agora: 0 });
   const [cabecalho, corpo] = m.split("\r\n\r\n");
   assert.doesNotMatch(cabecalho, /^Bcc:/m);
@@ -76,7 +76,7 @@ test("mensagem não deixa o assunto abrir cabeçalho novo e leva o corpo em base
   for (const linha of m.split("\r\n")) assert.ok(linha.length <= 78, linha);
 });
 
-test("conversa SMTP inteira: autentica e entrega", async () => {
+test("whole SMTP conversation: authenticates and delivers", async () => {
   const s = await servidorFalso();
   const cfg = configDoAlerta(AMBIENTE);
   await enviarEmail(cfg, { assunto: "teste", texto: "linha um" }, { conectar: () => connect(s.porta, "127.0.0.1") });
@@ -90,7 +90,7 @@ test("conversa SMTP inteira: autentica e entrega", async () => {
   assert.ok(s.recebido.includes("."));
 });
 
-test("senha recusada vira erro com o passo e o código, sem a senha nem a resposta do servidor", async () => {
+test("refused password becomes error with step and code, without password or server answer", async () => {
   const s = await servidorFalso({ recusar: "senha" });
   await assert.rejects(
     enviarEmail(configDoAlerta(AMBIENTE), { assunto: "teste", texto: "x" }, { conectar: () => connect(s.porta, "127.0.0.1") }),
@@ -100,13 +100,13 @@ test("senha recusada vira erro com o passo e o código, sem a senha nem a respos
   assert.ok(!s.recebido.some((l) => l.startsWith("MAIL FROM")));
 });
 
-test("servidor fora do ar vira erro, não trava", async () => {
+test("server down becomes error, does not hang", async () => {
   const s = await servidorFalso();
   s.fechar();
   await assert.rejects(enviarEmail(configDoAlerta(AMBIENTE), { assunto: "t", texto: "x" }, { conectar: () => connect(s.porta, "127.0.0.1") }), /^Error: smtp conexão: /);
 });
 
-test("alertar manda uma vez por chave por dia e volta a mandar no dia seguinte", async () => {
+test("alertar sends once per key per day and sends again next day", async () => {
   const r = raiz();
   const enviados = [];
   const enviar = async (m) => enviados.push(m);
@@ -120,11 +120,11 @@ test("alertar manda uma vez por chave por dia e volta a mandar no dia seguinte",
   assert.equal(enviados[0].assunto, "[brain] gateway não respondeu");
 });
 
-test("sem config não manda nada e avisa quem chamou", async () => {
+test("without config sends nothing and tells caller", async () => {
   assert.equal(await alertar(raiz(), { chave: "x", assunto: "a", linhas: ["a"], ambiente: {} }), "sem-canal");
 });
 
-test("envio que falha não marca a chave: a rodada seguinte tenta de novo", async () => {
+test("failing send does not mark key: next round retries", async () => {
   const r = raiz();
   const pedido = { chave: "x", assunto: "a", linhas: ["a"], agora: Date.parse("2026-10-10T15:00:00Z") };
   const erro = console.error;
@@ -137,13 +137,13 @@ test("envio que falha não marca a chave: a rodada seguinte tenta de novo", asyn
   assert.equal(await alertar(r, { ...pedido, enviar: async () => {} }), "enviado");
 });
 
-test("linha com cara de segredo não vai para o email", async () => {
+test("secret-looking line does not go to email", async () => {
   const enviados = [];
   await alertar(raiz(), { chave: "x", assunto: "passo falhou", linhas: ["sync: token=abc123def456ghi789"], enviar: async (m) => enviados.push(m) });
   assert.doesNotMatch(enviados[0].texto, /abc123/);
 });
 
-// Raiz com o dono no Telegram: grupo e tópicos em config/pessoas.json.
+// Root with owner on Telegram: group and topics in config/pessoas.json.
 function raizComTelegram(topicos = { rotinas: 11, alertas: 22 }) {
   const r = raiz();
   mkdirSync(join(r, "config"));
@@ -152,7 +152,7 @@ function raizComTelegram(topicos = { rotinas: 11, alertas: 22 }) {
 }
 const TELEGRAM = { TELEGRAM_BOT_TOKEN: "123:ficticio" };
 
-test("com Telegram o alerta vai para o tópico alertas, com o texto [brain]", async () => {
+test("with Telegram alert goes to alertas topic, with [brain] text", async () => {
   const chamadas = [];
   const buscar = async (url, init) => {
     chamadas.push(JSON.parse(init.body));
@@ -166,7 +166,7 @@ test("com Telegram o alerta vai para o tópico alertas, com o texto [brain]", as
   assert.equal(chamadas[0].text, "[brain] gateway caiu\na\nb");
 });
 
-test("Telegram que recusa (429) devolve falhou, não cai no email e não marca a chave", async () => {
+test("Telegram refusing (429) returns falhou, does not fall to email and does not mark key", async () => {
   const r = raizComTelegram();
   const pedido = { chave: "k", assunto: "a", linhas: ["b"], ambiente: { ...TELEGRAM, ...AMBIENTE } };
   const recusa = async () => ({ ok: false, status: 429, json: async () => ({ description: "Too Many Requests" }) });
@@ -181,18 +181,18 @@ test("Telegram que recusa (429) devolve falhou, não cai no email e não marca a
   assert.equal(await alertar(r, { ...pedido, buscar: ok }), "enviado");
 });
 
-test("Telegram sem tópico alertas não serve: sem email, é sem-canal; com email, o canal é o email", () => {
+test("Telegram without alertas topic does not serve: without email, sem-canal; with email, channel is email", () => {
   const r = raizComTelegram({ rotinas: 11 });
   assert.equal(canalDoAlerta(r, TELEGRAM), null);
   assert.equal(canalDoAlerta(r, { ...TELEGRAM, ...AMBIENTE }).tipo, "email");
   assert.equal(canalDoAlerta(raizComTelegram(), { ...TELEGRAM, ...AMBIENTE }).tipo, "telegram");
 });
 
-test("sem Telegram e sem email: sem-canal", async () => {
+test("without Telegram and email: sem-canal", async () => {
   assert.equal(await alertar(raizComTelegram(), { chave: "k", assunto: "a", linhas: ["b"], ambiente: {} }), "sem-canal");
 });
 
-test("alertar enviado também vira aviso do sino; repetido e falha não", async () => {
+test("sent alertar also becomes bell notice; repeated and failure no", async () => {
   const r = raiz();
   const agora = Date.parse("2026-10-10T15:00:00Z");
   const pedido = { chave: "vigia:gateway", assunto: "gateway não respondeu", linhas: ["gateway não respondeu"], enviar: async () => {} };

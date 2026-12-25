@@ -1,6 +1,6 @@
-// O atalho por texto do chat das tarefas: a mensagem INTEIRA do dono é uma ordem curta com o número da tarefa ("aprova a #12")? Só isso dispensa a
-// confirmação na tela (confirmacoes.mjs). "Aprova" sem o número pode ser a resposta a outro assunto. Aqui não se procura ordem dentro de um texto maior: com uma palavra a mais, uma segunda linha
-// ou um "sim", a resposta é null e o dono confirma no cartão. Quem ainda confere o alvo e o momento é site/servidor/tarefas-do-chat.mjs.
+// The text shortcut of the tasks chat: is the owner's WHOLE message a short order with the task number ("aprova a #12")? Only that skips the
+// on-screen confirmation (confirmacoes.mjs). "Aprova" without the number may be the answer to another subject. Here no order is searched inside a bigger text: with one word more, a second line
+// or a "yes", the answer is null and the owner confirms on the card. What still checks the target and the moment is site/servidor/tarefas-do-chat.mjs.
 
 export const normalizar = (t) => String(t ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
 
@@ -11,7 +11,7 @@ const VERBOS = {
 };
 const LIGACAO = /^(o|a|da|do|the|of)$/, TAREFA = /^(tarefa|card|task)$/, PLANO = /^(plano|plan)$/, NUMERO = /^#?(\d{1,9})$/;
 
-/** { acao, numero } ou null. */
+/** { acao, numero } or null. */
 export function ordemCurta(texto) {
   const cru = String(texto ?? "").trim();
   if (!cru || cru.length > 80 || /[\r\n]/.test(cru)) return null;

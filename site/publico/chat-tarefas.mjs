@@ -1,8 +1,8 @@
-// As tarefas do Desenvolvedor dentro da conversa (esteira.chat ligado): o cartão da tarefa criada, um pedido aberto por vez, a linha do que
-// está andando, a tarefa ligada ao campo e o botão do Quadro. A conversa segue sendo o chat de todo agente; conversa.js só chama os encaixes.
+// The Developer tasks inside the conversation (esteira.chat on): the created task card, one open request at a time, the line of what is
+// running, the task tied to the field and the Board button. The conversation stays every agent's chat; conversa.js only calls the slots.
 //
-// Tudo sai de `tarefas`, `avisos` e `confirmacoes` (GET /api/esteira/conversa, e já prontos em /api/conversas?id=). Reler é seguro: cada
-// parte guarda a assinatura do que mostra e só muda quando o dado muda. Texto de modelo, card, arquivo ou anexo entra por textContent.
+// Everything comes from `tarefas`, `avisos` and `confirmacoes` (GET /api/esteira/conversa, and already ready in /api/conversas?id=). Rereading is safe: each
+// part keeps the signature of what it shows and only changes when the data changes. Model, card, file or attachment text goes in by textContent.
 import { comMarcas, tx, txPergunta } from './idioma.mjs';
 import { esperaDoCard, fraseDasSobras, NIVEIS_TELA, respostasEmOrdem } from './esteira-conversa.mjs';
 import { ajustarAvatares, avatarHtml } from './personagens.mjs';
@@ -11,26 +11,26 @@ import { classeDoPapel, rostoDoPapel } from './time-do-dev.mjs';
 import { criarAppsNoChat } from './abrir-app.mjs';
 
 const ANDANDO = ['grill', 'produto', 'fazendo'];
-// O que trava a tarefa vem antes do que só espera ele olhar.
+// What blocks the task comes before what only waits for them to look.
 const BLOQUEIA = ['responder', 'aprovar', 'retomar', 'conta', 'decidir', 'comentario'];
 const RELER_NO_TURNO = 2500, RELER_PARADO = 5000, TROCOU_SOZINHO = 450, VALE_CONFIRMAR = 5000, ACABOU_AGORA = 10 * 60_000;
 
-// ---------- o que mostrar (funções puras) ----------
+// ---------- what to show (pure functions) ----------
 
 export const chatLigadoNa = (ficha) => ficha?.esteira?.chat === true;
-/** Quem a tarefa mostra: { ids, nome }, os mesmos do quadro e do popup (tarefa-forma.mjs). Sem ninguém (fila, pronta) ou pausada, o nome é a situação. */
+/** Who the task shows: { ids, nome }, the same as the board and popup (tarefa-forma.mjs). With nobody (queue, ready) or paused, the name is the situation. */
 export function quemEsta(t) {
   const ids = papeisDaTarefa(t);
   return { ids, nome: t.acao?.parado ? tx('Pausada') : ids.length ? nomesDosPapeis(ids) : t.estado === 'cancelado' ? tx('Cancelada') : t.estado === 'feito' ? tx('Pronto') : tx('Fila') };
 }
 
-// Uma confirmação destas já é a resposta ao que a tarefa pede: mostrar as duas faria o dono responder duas vezes a mesma coisa.
+// Such a confirmation is already the answer to what the task asks: showing both would make the owner answer the same thing twice.
 const DECIDE_A_TAREFA = ['aprovar', 'cancelar', 'responder', 'criar-repo', 'desfazer', 'mudar', 'retomar'];
-/** O que espera o dono, na ordem: as confirmações, o que trava uma tarefa, o que está pronto para ele ver. Uma entrada por assunto. */
+/** What waits for the owner, in order: confirmations, what blocks a task, what is ready for them to see. One entry per subject. */
 export function pedidosAbertos({ tarefas = [], confirmacoes = [] } = {}) {
   const porNumero = new Map(tarefas.map((t) => [t.numero, t]));
   const decididas = new Set(confirmacoes.filter((c) => DECIDE_A_TAREFA.includes(c.tipo)).map((c) => c.numero));
-  // Parada na fila pelo limite ou pelo login não tem ação no quadro; aqui ela pede a troca de conta, e some quando volta a andar.
+  // Stopped in the queue by limit or login has no action on the board; here it asks for an account switch, and vanishes when it moves again.
   const dasTarefas = tarefas.map((t) => (!t.acao && t.contaParada && t.podeTrocarConta ? { ...t, acao: { tipo: 'conta' } } : t)).filter((t) => t.acao && !t.acao.parado && !decididas.has(t.numero))
     .sort((a, b) => Number(!BLOQUEIA.includes(a.acao.tipo)) - Number(!BLOQUEIA.includes(b.acao.tipo)) || String(a.atualizado ?? '').localeCompare(String(b.atualizado ?? '')) || a.numero - b.numero);
   return [
@@ -38,13 +38,13 @@ export function pedidosAbertos({ tarefas = [], confirmacoes = [] } = {}) {
     ...dasTarefas.map((t) => ({ chave: `${t.acao.tipo}-${t.numero}-${t.acao.pergunta?.id ?? ''}`, tipo: t.acao.tipo, numero: t.numero, confirmacao: null, tarefa: t })),
   ];
 }
-/** As que alguém da equipe está fazendo agora; o Dev primeiro. */
+/** Those someone on the team is doing now; the Dev first. */
 export const emAndamento = (tarefas = []) => tarefas.filter((t) => !t.acao && ANDANDO.includes(t.estado) && quemEsta(t).ids.length)
   .sort((a, b) => Number(quemEsta(b).ids.includes('dev')) - Number(quemEsta(a).ids.includes('dev')) || a.numero - b.numero);
-/** Vale reler: algo espera ou anda, ou acabou de fechar (o merge e a subida são gravados um pouco depois do estado). */
+/** Worth rereading: something waits or runs, or just closed (the merge and deploy are written a bit after the state). */
 export const temAberta = ({ tarefas = [], confirmacoes = [] } = {}, agora = Date.now()) => confirmacoes.length > 0 || tarefas.some((t) => !FECHADAS.includes(t.estado) || agora - Date.parse(t.atualizado) < ACABOU_AGORA);
 
-/** O que entra no meio da conversa, na ordem em que aconteceu: a tarefa criada, a dúvida respondida, o plano aprovado, a que entrou na main. `papel`: de quem é o rosto. */
+/** What goes mid-conversation, in the order it happened: the created task, the answered question, the approved plan, the one merged into main. `papel`: whose face. */
 export function marcosDaConversa(avisos = []) {
   const lista = [];
   for (const a of avisos) {
@@ -56,10 +56,10 @@ export function marcosDaConversa(avisos = []) {
   return lista.sort((a, b) => a.quando - b.quando);
 }
 /**
- * Depois de qual fala o que aconteceu entra: `falas` são { quando, minha } na ordem da tela, e o turno que está rodando é a última do agente.
- * Vai depois da última fala de antes; se ela é do dono, depois da resposta dela (a que criou a tarefa, ou o pensando), para nada ficar entre
- * a pergunta e a resposta. -1: sem lugar ainda (vai para o fim). null: a fala dela não está na tela (`cortada`: a conversa é longa e o
- * começo ficou de fora).
+ * After which speech what happened goes: `falas` are { quando, minha } in screen order, and the running turn is the agent's last.
+ * Goes after the last earlier speech; if it is the owner's, after its reply (the one that created the task, or the thinking), so nothing sits between
+ * question and reply. -1: no place yet (goes to the end). null: its speech is not on screen (`cortada`: the conversation is long and the
+ * start was left out).
  */
 export function lugarDoMarco(marco, falas, { cortada = false } = {}) {
   if (!Number.isFinite(marco.quando)) return -1;
@@ -74,12 +74,12 @@ export const prDe = (url) => { const m = /^https:\/\/github\.com\/([\w.-]+\/[\w.
 const O_QUE_ESCREVER = { responder: tx('Sua resposta'), retomar: tx('Sua resposta'), aprovar: tx('O que mudar no plano?'), pr: tx('O que ajustar?'), conferir: tx('O que ajustar?') };
 export const dicaDaLigada = (t) => O_QUE_ESCREVER[t?.acao?.tipo] ?? tx('Mensagem sobre esta tarefa');
 
-// ---------- a tela ----------
+// ---------- the screen ----------
 
 const el = (tag, classe, ...filhos) => { const n = document.createElement(tag); if (classe) n.className = classe; n.append(...filhos.filter((f) => f != null && f !== '')); return n; };
 const deHtml = (html) => { const t = document.createElement('template'); t.innerHTML = html; return t.content.firstElementChild; };
 const rosto = (id, tamanho) => { const r = deHtml(rostoDoPapel(id, tamanho)); ajustarAvatares(el('i', '', r)); return r; };
-// O rosto pensando, o mesmo desenho de rostoVivo (conversa.js); o estilo é o de lá (.bt-av).
+// The thinking face, the same drawing as rostoVivo (conversa.js); the style is that one (.bt-av).
 const rostoPensando = (id) => el('span', 'bt-av vivo', rosto(id, 30), deHtml('<span class="bt-pontos" aria-hidden="true"><i></i><i></i><i></i></span>'));
 const TRACOS = {
   dir: 'm9 5 7 7-7 7', x: 'm6 6 12 12M18 6 6 18', quero: 'M12 5v14M5 12h14', fala: 'M4 5.5h16v11H11l-4.5 3.5v-3.5H4Z', sobe: 'm6 14.5 6-6 6 6',
@@ -92,31 +92,31 @@ const linha = (texto, classe = '') => el('p', classe, texto);
 export const EXEMPLOS = [['conserta', tx('Conserta um erro que eu achei')], ['quero', tx('Quero uma função nova')], ['fala', tx('Como estão as tarefas?')], ['sobe', tx('Passa uma tarefa na frente')]];
 
 /**
- * `d` são os encaixes de conversa.js: $ (por id), pedir(url, dados), agente() (a ficha), conversa() (o id), turno() (o turno desta conversa ou
- * null), vivo() (o balão ao vivo), cortada(), lendoNoLugar(fazer), tocar, jaVisto, avisar(texto), aoLer(tarefas, abriu), aoLigar(), focar(),
- * mandar(texto, tarefa) (a mensagem ao agente que um botão do cartão escreve pelo dono).
+ * `d` are conversa.js's slots: $ (by id), pedir(url, dados), agente() (the sheet), conversa() (the id), turno() (this conversation's turn or
+ * null), vivo() (the live bubble), cortada(), lendoNoLugar(fazer), tocar, jaVisto, avisar(texto), aoLer(tarefas, abriu), aoLigar(), focar(),
+ * mandar(texto, tarefa) (the message to the agent a card button writes for the owner).
  */
 export function criarChatDeTarefas(d) {
   const $ = d.$, vazio = () => ({ id: null, tarefas: [], avisos: [], confirmacoes: [] });
   let dados = vazio(), ligado = null, vez = 0, lidoEm = 0, noTurno = false, relogio = null;
   let mostrado = null, escolhido = null, trocouEm = -Infinity, recado = '', assPedido = '', assAnda = '', vistas = null;
-  let armado = null, desarma = null; // o botão de dois toques em que ele já tocou uma vez: `main-5`, `aprovar-3-<versão>`
+  let armado = null, desarma = null; // the two-tap button they already tapped once: `main-5`, `aprovar-3-<version>`
   const enviando = new Set(), resolvidas = new Set(), respostas = new Map(), ligadas = new Map(), marcos = new Map(), lugares = new Map();
   const tarefa = (n) => dados.tarefas.find((t) => t.numero === n) ?? null;
   const apps = criarAppsNoChat({ pedir: d.pedir, mandar: d.mandar, rosto, reler: () => ler() });
 
-  // O pedido e a linha do que anda ficam na conversa, na hora em que aconteceram: o que se escreve depois vem embaixo. `m.quando` nunca
-  // volta: responder um pedido não puxa o outro para cima, e a tarefa que muda de etapa não sai do lugar.
+  // The request and the running line stay in the conversation, at the time they happened: what is written after comes below. `m.quando` never
+  // goes back: answering one request does not pull the other up, and a task changing stage does not move.
   const lugarPedido = el('div', 'ch-ponta'), lugarAnda = el('div', 'ch-ponta'); lugarAnda.setAttribute('aria-live', 'off');
   const pontas = [lugarPedido, lugarAnda].map((no) => ({ no, m: { tipo: 'ponta', quando: null } })), [doPedido, doQueAnda] = pontas;
-  let desvio = 0; // o relógio do servidor menos o daqui
+  let desvio = 0; // the server clock minus this one
   function acertarHora(x, desdes) {
     if (!x.no.childElementCount) { x.no.remove(); x.m.quando = x.fala = null; return; }
     const horas = desdes.map((d) => Date.parse(d)).filter(Number.isFinite), quando = horas.length ? Math.max(...horas) : x.m.quando ?? Date.now() + desvio;
     if (x.m.quando === null || quando > x.m.quando) Object.assign(x, { m: { id: `${x === doPedido ? 'pedido' : 'anda'}-${dados.id}-${quando}`, tipo: 'ponta', quando }, fala: null });
   }
 
-  // Repintar tira o botão que tinha o foco: ele volta para o de mesma chave.
+  // Repainting removes the focused button: focus returns to the one with the same key.
   function trocarFilhos(caixa, novos) {
     const foco = caixa.contains(document.activeElement) ? document.activeElement : null, k = foco?.dataset.k, de = foco?.selectionStart, ate = foco?.selectionEnd;
     caixa.replaceChildren(...novos);
@@ -130,7 +130,7 @@ export function criarChatDeTarefas(d) {
       await abrir(numero, { volta, ...(aba && { aba }), aoMudar: () => ler(), conversa: d.conversa() });
     } catch { location.href = `/quadro?agente=${encodeURIComponent(d.agente().id)}&tarefa=${numero}`; }
   }
-  // O nome da tarefa, que abre o popup; a de outra conversa não está em `tarefas`, e o popup também a abre.
+  // The task name, which opens the popup; another conversation's is not in `tarefas`, and the popup opens it too.
   const nomeDaTarefa = (numero, titulo, k) => { const b = el('button', 'ch-alvo', titulo ?? tx`Tarefa ${numero}`); b.type = 'button'; b.dataset.k = k; b.addEventListener('click', () => abrirTarefa(numero, b)); return b; };
   function topo(item) {
     const t = item.tarefa, ids = t ? papeisDaTarefa(t) : [], titulo = t?.titulo ?? item.confirmacao?.titulo;
@@ -138,14 +138,14 @@ export function criarChatDeTarefas(d) {
     return { id: ids[0] ?? null, no: el('div', 'ch-quem', ...(ids.length ? [rosto(ids[0], 28), el('b', '', nomesDosPapeis(ids))] : []), nomeDaTarefa(item.numero, titulo, 'alvo')) };
   }
 
-  // ---------- o pedido aberto ----------
+  // ---------- the open request ----------
 
   const mais = (texto, corpo, k) => { const s = el('summary', '', el('span', '', texto), icone('dir')); s.dataset.k = k; return el('details', 'ch-mais', s, corpo); };
   const verOPlano = (numero, rotulo = tx('Ver o plano')) => botao(rotulo, 'plano', (b) => { if (!cedo()) abrirTarefa(numero, b, 'plano'); }, 'cheio');
   const partes = (t) => (t?.plano?.partes?.length ? [el('ol', '', ...t.plano.partes.map((p) => el('li', '', p)))] : []);
   const acoes = (...bs) => el('div', 'ch-acoes', ...bs);
   function corpoDaConfirmacao(c, t) {
-    const doPlano = t ?? c; // a tarefa que nasceu noutra conversa não está em `tarefas`: o plano dela vem na confirmação
+    const doPlano = t ?? c; // a task born in another conversation is not in `tarefas`: its plan comes in the confirmation
     const diz = [c.vale === 'geral' ? tx('Vale para todos os agentes.') : c.vale === 'agente' ? tx('Vale só para este agente.') : '',
       c.parte === 'tela' ? tx('A mudança é na tela.') : c.parte === 'plano' ? tx('A mudança é no plano.') : '', c.retoma ? tx('A tarefa volta a andar.') : ''].filter(Boolean);
     return [
@@ -169,8 +169,8 @@ export function criarChatDeTarefas(d) {
       b.addEventListener('click', () => { if (cedo()) return; if (!varias) return escolhe(o.label); if (!r.marcadas.delete(o.label)) r.marcadas.add(o.label); pintarPedido(true); });
       return b;
     });
-    // Escrita aqui, a resposta vai direto a quem perguntou: sem passar pelo chat nem pedir confirmação do que ele acabou de escrever.
-    // O texto fica em `escrita`: a releitura redesenha o cartão no meio da digitação.
+    // Written here, the answer goes straight to whoever asked: without passing the chat or asking confirmation of what they just wrote.
+    // The text stays in `escrita`: the reread redraws the card mid-typing.
     const campo = () => {
       const c = el('textarea', 'ch-escrita'), envia = botao(tx('Enviar'), 'envia-texto', () => { if (r.escrita?.trim()) escolhe(r.escrita.trim(), true); }, 'cheio');
       c.rows = 2; c.maxLength = 4000; c.value = r.escrita; c.dataset.k = 'escrita'; c.setAttribute('aria-label', tx('Sua resposta')); envia.disabled = !r.escrita.trim();
@@ -207,7 +207,7 @@ export function criarChatDeTarefas(d) {
     const a = el('a', `ch-bt ${classe}`.trim(), tx('Abrir a PR')); a.href = pr.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.dataset.k = 'pr'; return a;
   }
 
-  // O mesmo menu do "…" (tarefa-acoes.mjs), que só entra na página quando pedem.
+  // The same "…" menu (tarefa-acoes.mjs), which only enters the page when asked.
   function botaoDaConta(t, classe) {
     const b = botao(tx('Trocar a conta'), 'conta', async () => {
       if (cedo()) return;
@@ -218,20 +218,20 @@ export function criarChatDeTarefas(d) {
     return b;
   }
 
-  // Dois toques, como no popup: o primeiro pergunta e vale por 5 s, e a releitura no meio não o desfaz. Só o segundo envia.
+  // Two taps, as in the popup: the first asks and counts for 5 s, and a reread midway does not undo it. Only the second sends.
   const emDoisToques = (qual, k, texto, pergunta, fazer) => (armado === qual ? botao(pergunta, k, fazer, 'verde') : botao(texto, k, () => {
     if (cedo()) return;
     desarmar(); armado = qual; desarma = setTimeout(() => { desarmar(); pintarPedido(true); }, VALE_CONFIRMAR);
-    trocouEm = performance.now(); pintarPedido(true); // o clique duplo não confirma
+    trocouEm = performance.now(); pintarPedido(true); // the double click does not confirm
   }, 'verde'));
   const botaoDaMain = (t) => emDoisToques(`main-${t.numero}`, 'main', tx('Mandar na main'), tx('Confirmar: mandar na main?'), () => mandarNaMain(t.numero));
-  // O sim vale para a versão que veio com as partes deste cartão: plano novo volta ao primeiro toque. Sem versão não há texto para aprovar.
+  // The yes counts for the version that came with this card's parts: a new plan goes back to the first tap. Without version there is no text to approve.
   function botaoDeAprovar(t) {
     const versao = t?.plano?.versao; if (!versao) return null;
     return emDoisToques(`aprovar-${t.numero}-${versao}`, 'aprovar', tx('Aprovar'), tx('Confirmar: aprovar o plano?'), async () => {
       if (cedo()) return;
       const daqui = tarefa(t.numero); desarmar();
-      if (await enviarUmaVez(mostrado, '/api/esteira/aprovar', { numero: t.numero, versao }) && !daqui) d.avisar(tx('Plano aprovado.')); // a nota fica na conversa da tarefa
+      if (await enviarUmaVez(mostrado, '/api/esteira/aprovar', { numero: t.numero, versao }) && !daqui) d.avisar(tx('Plano aprovado.')); // the note stays in the task conversation
     });
   }
   const desarmar = () => { clearTimeout(desarma); armado = null; };
@@ -239,19 +239,19 @@ export function criarChatDeTarefas(d) {
     if (cedo()) return;
     desarmar();
     const envio = enviarUmaVez(mostrado, '/api/esteira/main', { numero }), id = dados.id;
-    pintarPedido(true); // o cartão já diz que está indo
+    pintarPedido(true); // the card already says it is going
     if ((await envio)?.card?.estado !== 'na-fila' || dados.id !== id) return;
     recado = tx('A main mudou no mesmo lugar e deu conflito. O Dev vai arrumar. Quando a PR ficar pronta de novo, toque em Mandar na main outra vez.'); pintarPedido();
   }
 
-  // O cartão trocou sozinho debaixo do dedo: o clique que já vinha não vale para o novo.
+  // The card changed by itself under the finger: a click already coming does not count for the new one.
   const cedo = () => performance.now() - trocouEm < TROCOU_SOZINHO;
   const assinaturaDe = (item) => JSON.stringify([item.chave, item.confirmacao, item.tarefa && [item.tarefa.titulo, item.tarefa.papeis, item.tarefa.motivo, item.tarefa.acao, item.tarefa.plano, item.tarefa.podeMandarNaMain, item.tarefa.indoParaMain, item.tarefa.sobras, item.tarefa.contaParada, item.tarefa.podeTrocarConta, item.tarefa.retomarEm, item.tarefa.conta]]);
-  // A confirmação já respondida ainda esconde o pedido da mesma tarefa, até a próxima leitura dizer como ela ficou.
+  // An answered confirmation still hides the same task's request, until the next read says how it ended.
   const abertos = () => pedidosAbertos(dados).filter((x) => !resolvidas.has(x.chave));
   function pintarPedido(forcar = false) {
     const lista = abertos(), antes = mostrado;
-    // Fica o que ele escolheu ou já estava lendo; confirmação nova toma o lugar, porque é a resposta do que ele acabou de pedir.
+    // What they chose or were already reading stays; a new confirmation takes the place, because it answers what they just asked.
     const nova = lista.find((x) => x.tipo === 'confirmar' && x.chave !== antes && !(vistas?.has(x.chave)));
     const item = (nova && antes?.startsWith('conf-') !== true ? nova : null) ?? lista.find((x) => x.chave === escolhido) ?? lista.find((x) => x.chave === antes) ?? lista[0] ?? null;
     vistas = new Set(lista.map((x) => x.chave));
@@ -278,7 +278,7 @@ export function criarChatDeTarefas(d) {
   const travar = (s, sim) => { s?.classList.toggle('indo', sim); s?.setAttribute('aria-busy', String(sim)); };
   const secao = (chave) => lugarPedido.querySelector(`.ch-pede[data-chave="${CSS.escape(chave)}"]`);
 
-  // Um envio por cartão, com o foco e o texto no lugar. A leitura que já estava no ar é de antes do clique: não vale mais.
+  // One send per card, with focus and text in place. The read already in flight is from before the click: no longer counts.
   async function enviarUmaVez(chave, rota, corpo) {
     if (cedo() || enviando.has(chave)) return null;
     enviando.add(chave); vez++; recado = ''; travar(secao(chave), true);
@@ -292,7 +292,7 @@ export function criarChatDeTarefas(d) {
   }
   async function mandar(rota, corpo, desfazer) { if (!(await enviarUmaVez(mostrado, rota, corpo))) desfazer?.(); }
 
-  // ---------- o que anda ----------
+  // ---------- what is running ----------
 
   function dizer(t) {
     const q = quemEsta(t), b = el('button', 'ch-anda-um', rostoPensando(q.ids[0]), el('span', '', el('b', '', q.nome), ` ${minuscula(t.progresso?.frase ?? '')}`, el('em', '', t.titulo)));
@@ -306,28 +306,28 @@ export function criarChatDeTarefas(d) {
     const aberta = lugarAnda.querySelector('details')?.open === true;
     if (!l.length) return lugarAnda.replaceChildren();
     if (l.length === 1) return trocarFilhos(lugarAnda, [el('div', 'ch-anda', dizer(l[0]))]);
-    // A primeira fica na linha que abre a lista; aberta, ela também leva à tarefa pelo nome.
+    // The first stays on the line opening the list; open, it also leads to the task by name.
     const um = dizer(l[0]), s = el('summary', '', ...um.childNodes, el('small', '', tx`mais ${l.length - 1}`), icone('dir')), n = el('details', 'ch-anda', s, el('ul', '', ...l.slice(1).map((t) => el('li', '', dizer(t)))));
     s.dataset.k = 'anda'; n.open = aberta;
-    n.addEventListener('toggle', () => { if (n.open) n.scrollIntoView({ block: 'nearest' }); }); // aberta no pé da tela, a lista ficaria escondida
+    n.addEventListener('toggle', () => { if (n.open) n.scrollIntoView({ block: 'nearest' }); }); // opened at the screen foot, the list would be hidden
     const nome = s.querySelector('em'), abre = nomeDaTarefa(l[0].numero, l[0].titulo, `anda-${l[0].numero}`);
     nome.replaceChildren(abre); abre.addEventListener('click', (e) => e.preventDefault());
     trocarFilhos(lugarAnda, [n]);
   }
 
-  // ---------- no meio da conversa ----------
+  // ---------- mid-conversation ----------
 
   function cartaoDaCriada(m) {
-    // Terminada, fica o rosto de quem a entregou. Na main, quem diz que acabou é o cartão verde: aqui sobra só o nome dela.
+    // Finished, the face of who delivered it stays. On main, what says it ended is the green card: here only its name is left.
     const t = tarefa(m.numero), q = quemEsta(t ?? {}), fechada = FECHADAS.includes(t?.estado), entrou = naMain(t), nome = el('span', 'ch-nome', t?.titulo ?? m.titulo), id = q.ids[0] ?? (fechada ? quemEntregou(t) : null), cara = id ? rosto(id, 28) : null;
     const b = el('button', `ch-ct ${classeDoPapel(q.ids[0])}`.trim(), ...(entrou ? [el('span', 'ch-quem', cara, nome)] : [el('span', 'ch-quem', cara, el('b', '', q.nome)), nome]));
     b.type = 'button'; b.dataset.k = `ct-${m.numero}`; b.classList.toggle('sem-papel', !q.ids.length); b.addEventListener('click', () => abrirTarefa(m.numero, b)); return b;
   }
   const naMain = (t) => t?.estado === 'feito' && dados.avisos.some((a) => a.tipo === 'na-main' && a.numero === t.numero);
   const notaDo = (m) => el('p', 'ch-nota', rosto(m.papel, 22), nomeDaTarefa(m.numero, tarefa(m.numero)?.titulo ?? m.titulo, `nota-${m.id}`), el('span', '', m.texto));
-  // Duas PRs da mesma tarefa dão dois cartões: o app fica no último.
+  // Two PRs of the same task give two cards: the app stays on the last.
   const temApp = (m) => m.tipo === 'na-main' && apps.tem(m.numero) && dados.avisos.findLast((a) => a.tipo === 'na-main' && a.numero === m.numero)?.id === m.id;
-  // O agente conta que a tarefa entrou na main, na hora em que entrou. Fica na conversa.
+  // The agent tells that the task entered main, when it entered. Stays in the conversation.
   function cartaoDaMain(m) {
     const ficha = d.agente(), cara = deHtml(avatarHtml(ficha, 28, 'deco')), pr = prDe(m.pr), [antes, depois] = tx`Pronto, ${'\0'} entrou na main.`.split('\0');
     ajustarAvatares(el('i', '', cara));
@@ -347,22 +347,22 @@ export function criarChatDeTarefas(d) {
       marcos.set(m.id, { ...ja, m, no, ass });
     }
   }
-  // A hora de cada fala, no relógio do servidor: a gravada, ou a daqui acertada. A do turno que está rodando é a de quando ele começou.
+  // The time of each speech, on the server clock: the stored one, or the local corrected. The running turn's is when it started.
   const horaDe = (f) => (f._salva && Number(f.dataset.quando) > 0 ? Number(f.dataset.quando) : Number(f.dataset.hora ?? f.dataset.quando ?? f.dataset.desde) + desvio);
-  /** Cada marco no lugar dele. Roda depois de cada leva de falas; o que já está no lugar não se move, nem quando a hora da fala muda. */
+  /** Each milestone in its place. Runs after each batch of speeches; what is already in place does not move, not even when the speech time changes. */
   function encaixar() {
     if (!ligado || dados.id !== d.conversa()) return;
     const c = $('conversa'), vivo = d.vivo(), els = [...c.querySelectorAll(':scope > .cv-msg')].filter((f) => f === vivo || !f.classList.contains('digitando')), falas = els.map((f) => ({ quando: horaDe(f), minha: f.classList.contains('user') }));
-    const depois = new Map(); // a fala (null: conversa sem nenhuma) -> os marcos, na ordem, e por fim o pedido e o que anda
+    const depois = new Map(); // the speech (null: conversation without any) -> the milestones, in order, and finally the request and what is running
     for (const x of [...[...marcos.values()].sort((a, b) => a.m.quando - b.m.quando), ...pontas.filter((x) => x.m.quando !== null)]) {
-      // A do turno que roda e a que espera ele ler ainda mudam de lugar: enquanto isso, vale a hora.
+      // The running turn's and the one waiting for them to read still change place: meanwhile, the time counts.
       if (!x.fala?.isConnected || x.movel) {
-        // Redesenhada (a pessoa foi a outra conversa e voltou), a fala que entrou ao vivo não traz a hora: vale a de antes, pelo texto.
+        // Redrawn (the person went to another conversation and back), the speech that entered live brings no time: the previous counts, by text.
         const volta = lugares.get(x.m.id), i = lugarDoMarco(x.m, falas, { cortada: d.cortada() });
         x.fala = (volta && els.findLast((f) => f._base === volta)) || null;
         if (!x.fala && i === null) {
           if (x.m.tipo !== 'ponta') { x.no.remove(); continue; }
-          // O que ainda espera o dono não some com o começo da conversa: fica no alto dela.
+          // What still waits for the owner does not vanish with the conversation start: stays at its top.
           const alto = els[0].previousElementSibling?.matches('.cv-quando') ? els[0].previousElementSibling : els[0];
           if (alto.previousElementSibling !== x.no) alto.before(x.no);
           continue;
@@ -375,7 +375,7 @@ export function criarChatDeTarefas(d) {
     }
     const grupos = new Set();
     for (const [fala, xs] of depois) {
-      // O pedido de aprovação e a proposta de skill são da fala: ficam colados nela, antes do que veio depois.
+      // The approval request and the skill proposal belong to the speech: stay glued to it, before what came after.
       let cursor = fala;
       while (cursor?.nextElementSibling?.matches('.cv-aprov, .cv-skill')) cursor = cursor.nextElementSibling;
       for (let i = 0; i < xs.length;) {
@@ -408,12 +408,12 @@ export function criarChatDeTarefas(d) {
     else {
       const novas = chaves.filter((k) => !vistas?.has(k));
       if (novas.length) d.tocar('aviso', { conversa: id, chaves: novas });
-      // A que ele estava lendo saiu sem ele decidir: a tela diz por quê.
-      // Aprovado no popup: está respondido. Sem a tarefa aqui não dá para saber, e só avisa quem estava no meio dos dois toques.
+      // The one they were reading left without them deciding: the screen says why.
+      // Approved in the popup: it is answered. Without the task here it cannot be known, and only warns who was mid two taps.
       const t = tarefa(naTela?.numero), aprovou = naTela?.tipo === 'aprovar' && (t ? t.acao?.tipo !== 'aprovar' : !armado);
       if (naTela && !aprovou && !recado && !chaves.includes(mostrado) && !resolvidas.has(mostrado)) recado = Date.parse(naTela.vence) <= Date.now() ? tx('Este pedido venceu. Peça de novo no chat.') : tx('Este pedido não vale mais: a tarefa mudou ou ele já foi respondido.');
     }
-    // O id da confirmação não volta. A tarefa pode pedir o mesmo de novo: a leitura nova é que diz.
+    // The confirmation id does not return. The task may ask the same again: the new read says.
     for (const k of resolvidas) if (!k.startsWith('conf-')) resolvidas.delete(k);
     d.lendoNoLugar(() => { pintarMarcos(); pintarPedido(); pintarAnda(); encaixar(); pintarLigada(); marcarFalas(); });
     d.aoLer(dados.tarefas, primeira); ligarDoEndereco();
@@ -421,7 +421,7 @@ export function criarChatDeTarefas(d) {
   async function ler() {
     const id = d.conversa(); if (!ligado || !id) return;
     const minha = ++vez, desde = performance.now(); let r;
-    try { r = await d.pedir(`/api/esteira/conversa?conversa=${encodeURIComponent(id)}`); } catch { return; /* fica o que está na tela */ }
+    try { r = await d.pedir(`/api/esteira/conversa?conversa=${encodeURIComponent(id)}`); } catch { return; /* what is on screen stays */ }
     if (minha === vez) receber(id, r, desde);
   }
   function tique() {
@@ -431,11 +431,11 @@ export function criarChatDeTarefas(d) {
     if (acabou || (performance.now() - lidoEm > (agora ? RELER_NO_TURNO : RELER_PARADO) && (agora || temAberta(dados)))) { lidoEm = performance.now(); ler(); }
   }
 
-  // ---------- a tarefa ligada ao campo ----------
+  // ---------- the task tied to the field ----------
 
   const ligada = () => (ligado && ligadas.get(d.conversa())) || null;
   function ligar(numero, titulo) { ligadas.set(d.conversa(), { numero, titulo: tarefa(numero)?.titulo ?? titulo ?? tx`Tarefa ${numero}` }); pintarLigada(); d.aoLigar(); d.focar(); }
-  // Do endereço (?tarefa=N, o "Falar no chat" de outra página; ?popup=N, o aviso): só vale se a tarefa é desta conversa, o que a leitura diz.
+  // From the address (?tarefa=N, the "Talk in chat" of another page; ?popup=N, the notice): only counts if the task is of this conversation, which the read says.
   let doEndereco = null;
   function ligarDoEndereco() {
     if (doEndereco?.id !== d.conversa() || dados.id !== doEndereco.id) return;
@@ -452,7 +452,7 @@ export function criarChatDeTarefas(d) {
     const n = el('div', 'ch-liga', el('span', '', l.titulo), x); n.id = 'tarefa-ligada'; n.dataset.ass = `${l.numero}${l.titulo}`;
     if (ja) ja.replaceWith(n); else form.prepend(n);
   }
-  // A fala que ele mandou ligada: o nome da tarefa em cima do balão.
+  // The speech they sent tied: the task name above the bubble.
   function marcarFala(div, numero) {
     if (!Number.isSafeInteger(numero)) return;
     div.dataset.tarefa = String(numero); div.classList.add('com-tarefa');
@@ -461,21 +461,21 @@ export function criarChatDeTarefas(d) {
   }
   function marcarFalas() { for (const f of $('conversa').querySelectorAll(':scope > .cv-msg[data-tarefa]')) if (!f.querySelector(':scope > .ch-de')) marcarFala(f, Number(f.dataset.tarefa)); }
 
-  // ---------- a página ----------
+  // ---------- the page ----------
 
   function pintarQuantos(n) {
     const b = $('tarefas-quadro'); if (!b) return;
     const ja = b.querySelector('em'); if ((ja?.textContent ?? '') === (n ? String(n) : '')) return;
     ja?.remove(); if (n) { const e = el('em', '', String(n)); e.setAttribute('aria-label', tx('esperando você')); b.append(e); }
   }
-  /** Liga ou desliga na conversa aberta: a de um card continua com a tela dela. Desligado, a página é a de sempre. */
+  /** Connects or disconnects in the open conversation: a card's keeps its screen. Off, the page is the usual. */
   function modo(sim) {
     if (sim === ligado) return;
     ligado = sim; $('painel-chat').classList.toggle('com-tarefas', sim);
     clearInterval(relogio); relogio = null;
     if (!sim) { limpar(); for (const id of ['tarefas-rosto', 'tarefas-quadro']) $(id)?.remove(); $('chat-titulo').textContent = tx('Conversa'); return pintarLigada(); }
     const ficha = d.agente(), h1 = $('chat-titulo');
-    // Os dois podem já estar na página, do guardado (conversa-cedo.js).
+    // Both may already be on the page, from the stored copy (conversa-cedo.js).
     const r = deHtml(avatarHtml(ficha, 36, 'deco')), a = el('a', 'ch-quadro', tx('Quadro')); a.id = 'tarefas-quadro'; a.href = `/quadro?agente=${encodeURIComponent(ficha.id)}`;
     r.id = 'tarefas-rosto'; $('tarefas-rosto')?.remove(); h1.before(r); ajustarAvatares(r.parentNode);
     $('tarefas-quadro')?.remove(); $('tamanho').before(a);
@@ -497,14 +497,14 @@ export function criarChatDeTarefas(d) {
   return {
     modo, receber, ler, encaixar, ligar, soltar, ligada, marcarFala, pintarQuantos, pintarExemplos,
     ligado: () => ligado === true,
-    /** O que a próxima abertura pinta antes da rede (conversa-cedo.js), ou null com o chat desligado. */
+    /** What the next opening paints before the network (conversa-cedo.js), or null with the chat off. */
     guardar: () => (ligado ? { rosto: $('tarefas-rosto').querySelector('img').getAttribute('src'), nome: d.agente().nome, quadro: tx('Quadro'), exemplos: EXEMPLOS.map(([ic, frase]) => [TRACOS[ic], frase]) } : null),
-    /** Trocou de conversa: o que era da outra sai. A tarefa ligada fica com a conversa dela. */
+    /** Changed conversation: what belonged to the other leaves. The tied task stays with its conversation. */
     trocar() { limpar(); pintarLigada(); },
-    /** O popup que o aviso pediu (?popup=N). Fechado, o foco volta ao campo. */
+    /** The popup the notice asked for (?popup=N). Closed, focus returns to the field. */
     abrirPopup(id, numero) { if (ligado) this.abrirCom(id, numero, true); },
     abrirCom(id, numero, popup = false) { if (Number.isSafeInteger(numero) && numero > 0) { doEndereco = { id, numero, popup }; ligarDoEndereco(); } },
-    /** A dica do campo, ou '' sem tarefa ligada e com conversa começada. */
+    /** The field hint, or '' without a tied task and with a started conversation. */
     dica(vazia) { const l = ligada(); return l ? dicaDaLigada(tarefa(l.numero)) : ligado && vazia ? tx('Novo pedido: o que você quer que eu faça?') : ''; },
   };
 }

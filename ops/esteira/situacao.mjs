@@ -1,5 +1,5 @@
-// O bloco "Situação agora" que vai no pedido de toda etapa: onde o agente roda, em que pé está a PR do card e, quando o trabalho já
-// entrou na main do motor, o estado do deploy. É com ele que o agente responde "deployou?" sem adivinhar.
+// The "Situação agora" block that goes in every stage request: where the agent runs, where the card PR stands and, when the work has already
+// entered the engine's main, the deploy state. With it the agent answers "did it deploy?" without guessing.
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { pastaDeEstado } from "../aprovacao/crons.mjs";
@@ -7,7 +7,7 @@ import { mascarar, segredosPadrao } from "../comum/mascara.mjs";
 import { raizDoMotor } from "../comum/raizes.mjs";
 import { aHora, dia, hora, horaOuDia } from "./voz.mjs";
 
-// O brain-deploy.json do checkout do motor, ou null onde não há deploy (instalação local).
+// The brain-deploy.json of the engine checkout, or null where there is no deploy (local installation).
 export function arquivoDoDeploy() {
   try {
     const arquivo = join(pastaDeEstado(raizDoMotor()), "brain-deploy.json");
@@ -35,8 +35,8 @@ function emPalavras(s, agora) {
   }
 }
 
-// `lidos`: os eventos do card. `deploy`: o leitor do deploy ({ situacao(commit), repo() }), opcional: sem ele, ou se ele falhar, a
-// linha do deploy some. `arquivo`: o brain-deploy.json, ou null.
+// `lidos`: the card events. `deploy`: the deploy reader ({ situacao(commit), repo() }), optional: without it, or if it fails, the
+// deploy line disappears. `arquivo`: the brain-deploy.json, or null.
 export async function situacaoAgora({ card, lidos, deploy = null, agora = Date.now(), arquivo = arquivoDoDeploy() }) {
   const linhas = [];
   if (arquivo) linhas.push("Você roda na VPS, no mesmo servidor do painel.");
@@ -52,7 +52,7 @@ export async function situacaoAgora({ card, lidos, deploy = null, agora = Date.n
       doMotor = Boolean(motor) && motor.toLowerCase() === String(card.repo).toLowerCase();
       const estado = doMotor && entrou?.commit ? emPalavras(await deploy.situacao(entrou.commit), agora) : null;
       if (estado) linhas.push(`Deploy do que entrou na main: ${estado}.`);
-    } catch { /* sem o deploy, o resto da situação vale */ }
+    } catch { /* without the deploy, the rest of the situation applies */ }
   }
   if (arquivo && doMotor) linhas.push(`Estado do deploy, para consultar: ${arquivo}`);
   return `Situação agora (${dia(agora)} às ${hora(agora)}, escrita pelo servidor; vale mais do que o que você lembra):\n${linhas.map((l) => `- ${l}`).join("\n")}`;

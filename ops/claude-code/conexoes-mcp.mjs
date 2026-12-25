@@ -1,9 +1,9 @@
-// Conexões do Claude Code (vão em --mcp-config): as mesmas que a entrada recebe no OpenClaw, pela regra única
-// (conexoesDaEntrada), a Revy inclusive. O ambiente do Claude Code é filtrado (ambiente.mjs), então as variáveis da
-// integração e as do adaptador vão com o VALOR, não como ${VAR}. Leitura que falha (registro ausente ou ilegível): nenhuma
-// conexão. Os nomes dos servidores de conta (`composio` e cada login direto) são os de `servidores`; `permissoes.mjs`
-// os recebe em `conexoes` e a Task 1.5 liga o hook de aprovação em `mcp__<nome>__*` para todos eles.
-// `busca` (o chat): a Composio vai no modo busca (composio-busca.mjs), com duas tools no lugar de uma por ação dos apps.
+// Claude Code connections (go in --mcp-config): the same ones the entry gets in OpenClaw, by the single rule
+// (conexoesDaEntrada), Revy included. Claude Code's environment is filtered (ambiente.mjs), so the integration and adapter
+// variables go with the VALUE, not as ${VAR}. A failing read (missing or unreadable registry): no
+// connection. The account server names (`composio` and each direct login) are those of `servidores`; `permissoes.mjs`
+// receives them in `conexoes` and Task 1.5 wires the approval hook on `mcp__<name>__*` for all of them.
+// `busca` (the chat): Composio goes in search mode (composio-busca.mjs), with two tools instead of one per app action.
 import { join } from "node:path";
 import { raizDoMotor } from "../comum/raizes.mjs";
 import { REVY } from "../agente/agentes.mjs";
@@ -13,7 +13,7 @@ import { conexoesDaEntrada, lerConexoes } from "../conexoes/conexoes-da-entrada.
 import { donoDe } from "../pessoas/pessoa.mjs";
 import { donoDoWhatsapp, pessoasComConta } from "../conexoes/whatsapp-pessoal/comum.mjs";
 
-// Nomes dos servidores fixos da sessão: uma conexão direta com o mesmo nome nunca os substitui.
+// Names of the session's fixed servers: a direct connection with the same name never replaces them.
 const RESERVADOS = new Set(["composio", "navegador", "prospeccao", "memoria", "whatsapp", "pesquisa"]);
 const NADA = () => ({ servidores: {}, navegador: false });
 
@@ -33,7 +33,7 @@ export function mcpDaEntrada({ raiz, pessoa, agente = REVY, env = process.env, m
       if (RESERVADOS.has(nome) || !/^[a-z0-9_-]+$/i.test(nome)) continue;
       servidores[nome] = { command: node, args: [join(motor, "ops", "conexoes", "mcp-conexao.mjs")], env: { BRAIN_RAIZ: raiz, CONEXAO: nome } };
     }
-    // WhatsApp pessoal: a pessoa vai fixada aqui; o servidor só enxerga as conversas dela.
+    // Personal WhatsApp: the person goes fixed here; the server only sees their conversations.
     if (r.whatsapp && donoDoWhatsapp(c.pessoas, pessoa) && pessoasComConta(raiz).includes(pessoa)) servidores.whatsapp = { command: node, args: [join(motor, "ops", "conexoes", "whatsapp-pessoal", "mcp.mjs")], env: { BRAIN_RAIZ: raiz, BRAIN_PESSOA: pessoa } };
     return { servidores, navegador: r.navegador };
   } catch (e) {

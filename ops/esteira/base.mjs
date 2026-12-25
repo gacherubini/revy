@@ -1,4 +1,4 @@
-// Checagem contra a base: teste que já falha na main não devolve o card ao Dev.
+// Check against the base: a test that already fails on main does not send the card back to Dev.
 import { execFile } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -9,16 +9,16 @@ import { falhaDaLinha } from "./ferramentas.mjs";
 const git = promisify(execFile);
 const cache = new Map();
 const TEMPO_ESGOTADO = "tempo esgotado";
-// A checagem não chegou ao fim (o teto de tempo, ou o sistema a matou por memória): a saída parcial não prova nada.
+// The check did not finish (the time cap, or the system killed it for memory): partial output proves nothing.
 const naoTerminou = (r) => r?.assinatura === TEMPO_ESGOTADO || r?.semMemoria === true;
 export const TETO_DA_BASE_MS = 10 * 60_000;
 const TETO_DO_FETCH_MS = 60_000;
 const ARQUIVO_DE_TESTE = /\.test\.[cm]?js$/;
-// Resultados por arquivo de teste guardados no máximo: cada um leva até 8 kB de saída.
+// Per-test-file results kept at most: each one carries up to 8 kB of output.
 const MAX_NO_CACHE = 300;
 
-// O mesmo arquivo de teste visto de duas pastas (o worktree do card e o da base): o caminho relativo igual, um terminando no
-// outro (absoluto e relativo) ou, os dois absolutos, a pasta e o nome iguais.
+// The same test file seen from two folders (the card worktree and the base one): equal relative path, one ending in the
+// other (absolute and relative) or, both absolute, equal folder and name.
 const barras = (f) => String(f).replace(/\\/g, "/");
 export function mesmoArquivo(a, b) {
   if (!a || !b) return true;
@@ -28,9 +28,9 @@ export function mesmoArquivo(a, b) {
   return fim(x) === fim(y);
 }
 
-// Falhas da saída do `node --test`: `{ arquivo, nome }`. TAP: `not ok N - nome`, com o arquivo do `# Subtest: <arquivo>` de
-// topo quando há; spec: `✖ nome (12ms)`, com o arquivo da linha `test at <arquivo>:l:c` do resumo. Sem duplicata.
-// pytest, go, cargo, vitest e jest: falhaDaLinha (ferramentas.mjs).
+// Failures from `node --test` output: `{ arquivo, nome }`. TAP: `not ok N - name`, with the file of the top-level `# Subtest: <file>`
+// when there is one; spec: `✖ name (12ms)`, with the file of the summary line `test at <file>:l:c`. No duplicates.
+// pytest, go, cargo, vitest and jest: falhaDaLinha (ferramentas.mjs).
 function falhasBrutas(saida) {
   const itens = [];
   let arquivo = null;
@@ -54,8 +54,8 @@ function falhasBrutas(saida) {
     return vistos.has(k) ? false : (vistos.add(k), true);
   });
 }
-// Sem a linha do arquivo inteiro (`not ok 1 - a.test.mjs` do TAP) quando há falha de teste dentro dele: ela só repete as de
-// dentro. Arquivo que falha sem nenhum teste dentro (não carregou) fica.
+// Without the whole-file line (TAP's `not ok 1 - a.test.mjs`) when there is a test failure inside it: it only repeats the
+// inner ones. A file that fails with no test inside (did not load) stays.
 export function falhasDaSaida(saida) {
   const itens = falhasBrutas(saida);
   return itens.filter((i) => !ARQUIVO_DE_TESTE.test(i.nome) || !itens.some((o) => o !== i && !ARQUIVO_DE_TESTE.test(o.nome) && o.arquivo && mesmoArquivo(o.arquivo, i.nome)));
@@ -70,9 +70,9 @@ const resumoDeFalhas = (saida) => {
   return m ? Number(m[1]) : null;
 };
 
-// A base falhou e tudo que falhou no card já falhava nela, pelo nome do teste (e o arquivo, quando os dois lados o dizem). Só
-// vale com nomes de teste: sem eles, falha do preparo, crash, saída incompleta ou "tempo esgotado" não é desculpada (a base que
-// estoura o teto nem chega aqui: vira null). `linhasDeFalha`: as linhas de falha da saída inteira (a `saida` guarda só o fim).
+// The base failed and everything that failed in the card already failed in it, by test name (and file, when both sides say it). Only
+// counts with test names: without them, a preparation failure, crash, incomplete output or "time out" is not excused (a base that
+// hits the cap does not even get here: becomes null). `linhasDeFalha`: the failure lines of the whole output (`saida` keeps only the end).
 export function falhaSoDaBase(card, base) {
   if (!base || base.ok !== false) return false;
   if (naoTerminou(card) || card?.fase === "preparo" || base.fase === "preparo") return false;
@@ -80,14 +80,14 @@ export function falhaSoDaBase(card, base) {
   const doCard = falhasDaSaida(doTexto(card));
   const daBase = falhasDaSaida(doTexto(base));
   if (!doCard.length || !daBase.length) return false;
-  if (doCard.some((i) => ARQUIVO_DE_TESTE.test(i.nome)) || String(doTexto(card)).split(/\r?\n/).some((l) => falhaDaLinha(l)?.inteiro)) return false; // o arquivo inteiro quebrou
+  if (doCard.some((i) => ARQUIVO_DE_TESTE.test(i.nome)) || String(doTexto(card)).split(/\r?\n/).some((l) => falhaDaLinha(l)?.inteiro)) return false; // the whole file broke
   const n = resumoDeFalhas(doTexto(card));
   if (n != null && n > falhasBrutas(doTexto(card)).length) return false;
   return doCard.every((c) => daBase.some((b) => b.nome === c.nome && mesmoArquivo(b.arquivo, c.arquivo)));
 }
 
-// Os arquivos de teste do comando em que o card teve falha, como o comando os escreve. Vazio: o comando não é `node --test`
-// com arquivos, ou nenhuma falha diz o arquivo.
+// The command's test files in which the card had a failure, as the command writes them. Empty: the command is not `node --test`
+// with files, or no failure says the file.
 export function arquivosQueFalharam(saida, comando) {
   const doComando = String(comando ?? "").split(/\s+/).filter((p) => ARQUIVO_DE_TESTE.test(p));
   if (!/^node --test\b/.test(String(comando ?? "").trim()) || !doComando.length) return [];
@@ -95,9 +95,9 @@ export function arquivosQueFalharam(saida, comando) {
   return doComando.filter((a) => falhas.some((f) => (f.arquivo && mesmoArquivo(f.arquivo, a)) || (ARQUIVO_DE_TESTE.test(f.nome) && mesmoArquivo(f.nome, a))));
 }
 
-// Teste que falha às vezes: poucos testes caíram (até MAX_PARA_REPETIR), todos com nome e arquivo. Devolve o comando que roda só
-// eles, ou null quando a falha é outra coisa (arquivo que não carrega, crash, muitas falhas, saída incompleta): essa não se repete.
-// O nome vai no filtro com letras, números e espaços; o resto vira `.`, que casa com qualquer caractere e não diz nada ao shell.
+// A test that fails now and then: few tests fell (up to MAX_PARA_REPETIR), all with name and file. Returns the command that runs only
+// them, or null when the failure is something else (a file that does not load, crash, many failures, incomplete output): that one is not repeated.
+// The name goes into the filter with letters, numbers and spaces; the rest becomes `.`, which matches any character and tells the shell nothing.
 export const MAX_PARA_REPETIR = 3;
 export function comandoParaRepetir(r) {
   if (r?.ok !== false || r.fase === "preparo" || r.interrompida || naoTerminou(r)) return null;
@@ -111,8 +111,8 @@ export function comandoParaRepetir(r) {
   const filtro = nomes.map((nome) => `^${nome.replace(/[^\p{L}\p{N} ]/gu, ".")}$`).join("|");
   return { comando: `node --test --test-name-pattern="${filtro}" ${arquivos.join(" ")}`, nomes };
 }
-// Passou na repetição: verde e com cada teste que tinha caído na saída, como passado. O filtro que não acha nenhum teste também
-// sai verde (o node conta o arquivo), e isso não é prova.
+// Passed on the retry: green and with each test that had fallen in the output, as passed. A filter that finds no test also
+// exits green (node counts the file), and that is not proof.
 export function passouNaRepeticao(r, nomes) {
   if (r?.ok !== true || !nomes?.length) return false;
   const passaram = new Set();
@@ -123,8 +123,8 @@ export function passouNaRepeticao(r, nomes) {
   return nomes.every((n) => passaram.has(n));
 }
 
-// Tira do comando os `*.test.mjs` que não existem na base (teste novo do card). Sem nenhum arquivo de teste sobrando, null:
-// `node --test` sem argumento rodaria a suíte inteira.
+// Removes from the command the `*.test.mjs` that do not exist in the base (the card's new test). With no test file left, null:
+// `node --test` without an argument would run the whole suite.
 function comandoDaBase(comando, pasta) {
   const partes = String(comando).split(/(\s+)/);
   const tinha = partes.some((p) => ARQUIVO_DE_TESTE.test(p));
@@ -133,7 +133,7 @@ function comandoDaBase(comando, pasta) {
   return ficou.join("").replace(/\s+$/, "");
 }
 
-// A execução é compartilhada entre cards: leva o sinal dela (`sinal`), que só aborta quando nenhum card espera mais (esperar).
+// The run is shared between cards: it takes its own signal (`sinal`), which only aborts when no card is waiting any more (esperar).
 async function montarEMedir({ repoDir, sha, comando, preparo, rodar, sinal }) {
   let pasta = null;
   try {
@@ -142,8 +142,8 @@ async function montarEMedir({ repoDir, sha, comando, preparo, rodar, sinal }) {
     const da = comandoDaBase(comando, pasta);
     if (da == null || sinal?.aborted) return null;
     const r = await rodar({ cwd: pasta, preparo, checagem: da, tempoMs: TETO_DA_BASE_MS, sinal });
-    if (sinal?.aborted) return null; // parada: não é resultado, não fica no cache
-    if (naoTerminou(r)) return null; // sem resultado, sem desculpa
+    if (sinal?.aborted) return null; // stopped: not a result, does not go into the cache
+    if (naoTerminou(r)) return null; // no result, no excuse
     return { ok: r.ok, saida: r.saida, assinatura: r.assinatura, fase: r.fase, ...(r.linhasDeFalha && { linhasDeFalha: r.linhasDeFalha }) };
   } catch {
     return null;
@@ -154,11 +154,11 @@ async function montarEMedir({ repoDir, sha, comando, preparo, rodar, sinal }) {
 
 async function tirarWorktree(repoDir, pasta) {
   await git("git", ["worktree", "remove", "--force", pasta], { cwd: repoDir }).catch(() => {});
-  try { rmSync(join(pasta, ".."), { recursive: true, force: true }); } catch { /* já foi */ }
+  try { rmSync(join(pasta, ".."), { recursive: true, force: true }); } catch { /* already gone */ }
 }
 
-// Cada arquivo de teste sozinho na base, um depois do outro, numa worktree só; o preparo roda uma vez. Devolve, por arquivo, o
-// resultado, `{ ausente: true }` (o arquivo não existe na base) ou nada (não rodou: erro, teto, preparo quebrado antes dele).
+// Each test file alone on the base, one after another, in a single worktree; preparation runs once. Returns, per file, the
+// result, `{ ausente: true }` (the file does not exist in the base) or nothing (did not run: error, cap, preparation broke before it).
 async function medirArquivos({ repoDir, sha, prefixo, arquivos, preparo, rodar, sinal }) {
   const medidos = new Map();
   let pasta = null;
@@ -177,12 +177,12 @@ async function medirArquivos({ repoDir, sha, prefixo, arquivos, preparo, rodar, 
       if (r.fase === "preparo") break;
       preparado = true;
     }
-  } catch { /* o que não mediu fica sem resultado */ }
+  } catch { /* what did not measure stays without a result */ }
   finally { if (pasta) await tirarWorktree(repoDir, pasta); }
   return medidos;
 }
 
-// Os resultados por arquivo viram um só, como o do comando inteiro. Algum sem resultado, ou nenhum que exista na base: null.
+// The per-file results become a single one, like that of the whole command. Any without a result, or none existing in the base: null.
 function juntar(resultados) {
   if (resultados.some((r) => r == null)) return null;
   const presentes = resultados.filter((r) => !r.ausente);
@@ -196,9 +196,9 @@ function juntar(resultados) {
   };
 }
 
-// Cada execução compartilhada (a promessa do cache) -> { parar, esperando }: quantos cards com sinal ainda a esperam. Quem espera
-// sem sinal conta para sempre. O último que desiste (Parar, cancelar) aborta a execução: a árvore dos testes morre e a worktree
-// da base sai (21 dez 2026: a base seguiu 20 min, 600 MB, depois de ninguém mais querer o resultado).
+// Each shared run (the cache promise) -> { parar, esperando }: how many cards with a signal still wait for it. Whoever waits
+// without a signal counts forever. The last one to give up (Stop, cancel) aborts the run: the test tree dies and the base
+// worktree goes (21 Dec 2026: the base went on for 20 min, 600 MB, after nobody wanted the result any more).
 const execucoes = new WeakMap();
 function compartilhar(fazer) {
   const parar = new AbortController();
@@ -214,7 +214,7 @@ function esperar(promessas, sinal) {
     for (const r of regs) {
       if (--r.esperando > 0) continue;
       r.parar.abort();
-      // Já sai do cache: quem falhar logo depois roda a base de novo, em vez de receber o null da que está parando.
+      // Leave the cache right away: whoever fails just after runs the base again, instead of getting the null of the one stopping.
       for (const [chave, p] of cache) if (execucoes.get(p) === r) cache.delete(chave);
     }
   };
@@ -223,14 +223,14 @@ function esperar(promessas, sinal) {
 
 const guardar = (chave, p) => {
   cache.set(chave, p);
-  // Resultado nulo (cancelado, estourou) não fica; o mais velho sai quando o cache enche.
+  // A null result (cancelled, overran) does not stay; the oldest goes when the cache fills.
   p.then((r) => { if (r == null) cache.delete(chave); }, () => cache.delete(chave));
   while (cache.size > MAX_NO_CACHE) cache.delete(cache.keys().next().value);
 };
 
-// `buscar`: faz o `git fetch origin <branch>` do `ref` (origin/<branch padrão>) antes (teto de 60 s, respeita o `sinal`). `arquivos`: os arquivos de teste em que o
-// card falhou (arquivosQueFalharam); com eles, num `node --test`, a base roda só esses, um por vez, e guarda o resultado de cada
-// um por commit da base enquanto o processo vive: a mesma falha velha não roda de novo a cada volta.
+// `buscar`: does `git fetch origin <branch>` of the `ref` (origin/<default branch>) first (60 s cap, respects `sinal`). `arquivos`: the test files in which the
+// card failed (arquivosQueFalharam); with them, in a `node --test`, the base runs only those, one at a time, and keeps each one's result
+// per base commit while the process lives: the same old failure does not run again every loop.
 export async function rodarNaBase({ repoDir, ref, comando, preparo, sinal, rodar, buscar = false, arquivos = [] }) {
   let sha;
   try {
@@ -238,7 +238,7 @@ export async function rodarNaBase({ repoDir, ref, comando, preparo, sinal, rodar
     sha = (await git("git", ["rev-parse", ref], { cwd: repoDir })).stdout.trim();
   } catch { return null; }
   if (sinal?.aborted) return null;
-  // Duas falhas iguais ao mesmo tempo esperam a mesma execução.
+  // Two equal failures at the same time wait for the same run.
   let execucao;
   const prefixo = String(comando).split(/\s+/).filter((p) => !ARQUIVO_DE_TESTE.test(p)).join(" ");
   if (arquivos.length && /^node --test\b/.test(prefixo)) {
@@ -259,7 +259,7 @@ export async function rodarNaBase({ repoDir, ref, comando, preparo, sinal, rodar
     execucao = cache.get(chave);
     esperar([execucao], sinal);
   }
-  // Cada card espera com o próprio sinal: cancelar solta só ele; a execução segue para quem ainda espera.
+  // Each card waits with its own signal: cancelling releases only it; the run goes on for whoever still waits.
   if (!sinal) return execucao;
   let aoAbortar;
   const cancelado = new Promise((fim) => { aoAbortar = () => fim(null); sinal.addEventListener("abort", aoAbortar, { once: true }); });

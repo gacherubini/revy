@@ -1,5 +1,5 @@
-// A tela do card (design.html) como ela aparece: as fontes do motor, a CSP com que o painel a serve e a foto tirada num
-// Chromium filho (ver-tela-processo.mjs). O Designer não tem navegador: é o motor que mostra a ele o que desenhou.
+// The card screen (design.html) as it appears: the engine fonts, the CSP the dashboard serves it with and the photo taken in a
+// child Chromium (ver-tela-processo.mjs). The Designer has no browser: the engine is what shows it what it drew.
 import { copyFileSync, existsSync, lstatSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -8,16 +8,16 @@ import { comandoNoEscopo } from "../claude-code/escopos.mjs";
 import { executar } from "../claude-code/proc.mjs";
 import { raizDoMotor } from "../comum/raizes.mjs";
 
-// Origem opaca, nada de rede, nada de disco. Vale no painel (GET /api/esteira/design) e na foto.
+// Opaque origin, no network, no disk. Applies to the dashboard (GET /api/esteira/design) and the photo.
 export const CSP_DA_TELA = "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; form-action 'none'; base-uri 'none'; frame-ancestors 'self'";
 
 export const PASTA_DAS_FONTES = join(raizDoMotor(), "vendor", "esteira", "fontes");
 export const FONTES = Object.freeze(["inter", "geist", "figtree", "instrument-sans", "source-serif-4"]);
-// Cada troca põe dezenas de KB: sem teto, um arquivo com milhares de `url(fonte:...)` derrubaria o painel.
+// Each swap adds tens of KB: without a cap, a file with thousands of `url(fonte:...)` would take down the dashboard.
 const MAX_TROCAS = 8;
 const USO = /(url\(\s*["']?)fonte:([a-z0-9-]+)(?=["']?\s*\))/gi;
 
-/** `url(fonte:<nome>)` vira a fonte em data:. Nome que o motor não tem fica como está. O arquivo em disco não muda. */
+/** `url(fonte:<name>)` becomes the font as data:. A name the engine does not have stays as is. The file on disk does not change. */
 export function comFontes(html) {
   let trocas = 0;
   return String(html).replace(USO, (tudo, antes, nome) => {
@@ -27,7 +27,7 @@ export function comFontes(html) {
   });
 }
 
-/** Deixa em <pasta do card>/fontes as fontes (e licenças) que o design.html usa: o Dev as copia de lá para o repo. */
+/** Leaves in <card folder>/fontes the fonts (and licenses) design.html uses: Dev copies them from there into the repo. */
 export function copiarFontes(pasta) {
   let html;
   try { html = readFileSync(join(pasta, "design.html"), "utf8"); } catch { return []; }
@@ -41,7 +41,7 @@ export function copiarFontes(pasta) {
 }
 
 export const MAX_TELAS = 6;
-/** Os nomes em <meta name="telas" content="funil,clientes">: cada tela abre por #nome. */
+/** The names in <meta name="telas" content="funil,clientes">: each screen opens by #name. */
 export function telasDoHtml(html) {
   const meta = String(html).replace(/<!--[\s\S]*?-->/g, "").match(/<meta\b[^>]*\bname\s*=\s*["']telas["'][^>]*>/i)?.[0];
   const lista = meta?.match(/\bcontent\s*=\s*["']([^"']*)["']/i)?.[1] ?? "";
@@ -50,13 +50,13 @@ export function telasDoHtml(html) {
 }
 
 const PROCESSO = join(dirname(fileURLToPath(import.meta.url)), "ver-tela-processo.mjs");
-// Onde o Chromium mora nesta instalação (app de desktop, container).
+// Where Chromium lives in this installation (desktop app, container).
 const DO_NAVEGADOR = ["PLAYWRIGHT_BROWSERS_PATH", "BRAIN_PRINT_CHROMIUM", "CHROME_PATH"];
 const MAX_ARQUIVO = 1_048_576;
 
 /**
- * Fotografa <pasta>/design.html em <pasta>/telas/ (apaga as fotos de antes). Nunca lança: sem Chromium, estourado o tempo ou
- * arquivo estranho devolve { ok: false, motivo }.
+ * Photographs <folder>/design.html into <folder>/telas/ (deletes the earlier photos). Never throws: without Chromium, out of time or a
+ * strange file returns { ok: false, motivo }.
  */
 export async function verTela({ pasta, sinal, tempoMs = 40_000, env = process.env }) {
   const saida = join(pasta, "telas");
@@ -65,7 +65,7 @@ export async function verTela({ pasta, sinal, tempoMs = 40_000, env = process.en
     rmSync(saida, { recursive: true, force: true });
     const arquivo = join(pasta, "design.html");
     const s = existsSync(arquivo) ? lstatSync(arquivo) : null;
-    // Atalho não vale: a foto leria para o modelo um arquivo que o Read dele recusa.
+    // A shortcut does not count: the photo would read to the model a file its Read refuses.
     if (!s?.isFile() || s.size > MAX_ARQUIVO) return { ok: false, motivo: "sem design.html" };
     mkdirSync(saida);
     const ambiente = ambienteDoFilho(env);
@@ -75,7 +75,7 @@ export async function verTela({ pasta, sinal, tempoMs = 40_000, env = process.en
     if (r.abortado) return { ok: false, motivo: "parado" };
     if (r.timeout) return { ok: false, motivo: "tempo" };
     let resposta = null;
-    try { resposta = JSON.parse(r.stdout.trim().split("\n").pop()); } catch { /* saída fora do formato */ }
+    try { resposta = JSON.parse(r.stdout.trim().split("\n").pop()); } catch { /* output out of format */ }
     if (!resposta) return { ok: false, motivo: `o navegador saiu com código ${r.status}` };
     return resposta.ok ? { ok: true, arquivos: resposta.arquivos.map((nome) => join(saida, nome)) } : { ok: false, motivo: String(resposta.motivo) };
   } catch (e) {

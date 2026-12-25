@@ -1,7 +1,7 @@
-// Inglês do painel: a frase em português do código -> a frase em inglês. {0}, {1} são os valores, na ordem do código.
-// ops/testes/idiomas.test.mjs reprova texto de tela já convertida que não esteja aqui.
+// Dashboard English: the code's Portuguese sentence -> the English sentence. {0}, {1} are the values, in code order.
+// ops/testes/idiomas.test.mjs fails screen text already converted that is not here.
 export default {
-  // Páginas (site/publico/*.html)
+  // Pages (site/publico/*.html)
   "Idioma": "Language",
   "O idioma do painel, em todos os seus aparelhos.": "The dashboard's language, on all your devices.",
   "English": "English",
@@ -2708,7 +2708,7 @@ export default {
   "Deste aparelho": "This device",
   "pessoal": "personal",
   "semana": "week",
-  // Novo agente em dois passos (23 dez 2026)
+  // New agent in two steps (23 Dec 2026)
   "IA": "Model",
   "Avançar": "Next",
   "Nenhum": "None",
@@ -2754,7 +2754,7 @@ export default {
   "Apagar \"{0}\"? Ela para de rodar e sai da lista.": "Delete \"{0}\"? It stops running and leaves the list.",
   "Segunda a sexta": "Monday to Friday",
   "Sábado e domingo": "Weekends",
-  // "Age sozinho" e "Sempre deixar"
+  // "Acts on its own" and "Always allow"
   "Age sozinho": "Acts on its own",
   "Só pergunta antes de gastar dinheiro, apagar de vez ou mudar senha e acesso. É perigoso: ligue só em agente em que você confia.": "Only asks before spending money, deleting for good, or changing passwords and access. It is risky: turn it on only for an agent you trust.",
   "Tem certeza?": "Are you sure?",
@@ -2771,13 +2771,13 @@ export default {
   "Voltar a perguntar": "Ask again",
   "Voltar a perguntar: {0}": "Ask again: {0}",
   "Sempre deixar": "Always allow",
-  // Registro de uso na ficha da pessoa
+  // Use record on the person sheet
   "agiu sozinho": "acted on its own",
   "sempre deixar": "always allowed",
   "aprovado": "approved",
   "Aceitei esta vez, mas não consegui guardar o \"Sempre deixar\".": "Accepted this time, but \"Always allow\" could not be saved.",
   "Aceita e não pergunta mais por esta ação, nesta conta, com este agente.": "Accepts and stops asking about this action, in this account, for this agent.",
-  // O card no quadro e no chat: a frase do agora e o motivo do modo (ops/esteira/progresso.mjs, traduzidos na resposta da API)
+  // The card on the board and chat: the now sentence and mode reason (ops/esteira/progresso.mjs, translated in the API response)
   "Corrigindo o que o teste achou": "Fixing what the tests found",
   "Corrigindo o que a revisão achou": "Fixing what the review found",
   "Corrigindo o que a segurança achou": "Fixing what the security check found",
@@ -2820,7 +2820,7 @@ export default {
   "Pronto, {0} entrou na main.": "Done, {0} is on main.",
   "Já está no ar.": "It's live.",
   "Abrir a PR {0}": "Open PR {0}",
-  // O "Abrir o app" do cartão que entrou na main (abrir-app.mjs)
+  // The "Open the app" of the card that entered main (abrir-app.mjs)
   "Abrir o app": "Open the app",
   "Abrir de novo": "Open again",
   "Abrindo o app": "Opening the app",
@@ -2924,7 +2924,7 @@ export default {
   "Partes {0} e {1} de {2}": "Parts {0} and {1} of {2}",
   "Partes {0} a {1} de {2}": "Parts {0} to {1} of {2}",
   "{0} min escrevendo, {1} min testando": "{0} min writing, {1} min testing",
-  // Quadro por agente e popup da tarefa (quadro-agentes.mjs, tarefa-popup.mjs).
+  // Per-agent board and task popup (quadro-agentes.mjs, tarefa-popup.mjs).
   "Nenhuma tarefa ainda. Peça na conversa e ela aparece aqui.": "No tasks yet. Ask in the chat and they show up here.",
   "Decidir": "Decide",
   "Abrir a PR": "Open the PR",
@@ -3127,7 +3127,7 @@ export default {
   "Limite por dia de {0}": "Daily limit for {0}",
   "Hoje: {0} de {1}": "Today: {0} of {1}",
   "Limite por dia": "Daily limit",
-  // Pessoas, Meu perfil e o enquadrar da foto
+  // People, My profile and photo framing
   "Seu personagem": "Your character",
   "Quem fica com você": "Who stands with you",
   "Dá a cor do seu perfil e da sua foto.": "Sets the colour of your profile and your photo.",
@@ -3194,7 +3194,7 @@ export default {
   "Os números contam a história.": "The numbers tell the story.",
   "Economias": "Savings",
   "Guardar um pouco já ajuda.": "Saving a little already helps.",
-  // Projetos por agente (24 dez)
+  // Projects per agent (24 Dec)
   "Há algo esperando você.": "Something is waiting for you.",
   "Qual é o primeiro projeto?": "What’s the first project?",
   "pendências": "to-dos",

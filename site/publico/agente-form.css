@@ -1,4 +1,4 @@
-/* Peças dos popups do Configurar que têm formulário próprio: os campos e chaves da Prospecção, da esteira e do número do canal. */
+/* Pieces of the Settings popups with their own form: the fields and switches of Prospecting, the pipeline and the channel number. */
 .campo-m{display:grid;gap:6px;margin:12px 0;font-size:13px;color:var(--muted)}
 .campo-m input,.campo-m textarea{border:1px solid var(--line);border-radius:10px;background:var(--poco);color:var(--ink);padding:11px 12px;font:15px/1.6 Manrope,system-ui,sans-serif}
 .campo-m textarea{resize:vertical;min-height:130px}
@@ -12,7 +12,7 @@
 .troca[aria-checked=true]::after{transform:translateX(18px)}
 .troca:disabled{opacity:.5;cursor:not-allowed}
 
-/* esteira do Desenvolvedor (esteira-config.mjs) */
+/* Developer pipeline (esteira-config.mjs) */
 .esteira-config{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--gap-cartoes,18px)}
 .es-nota{margin:0 0 6px;color:var(--muted);font-size:13px}
 .es-detalhes{margin-top:14px;font-size:13px;color:var(--muted)}

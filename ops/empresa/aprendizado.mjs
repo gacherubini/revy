@@ -1,14 +1,14 @@
-// Os laços de aprendizado que rodam sozinhos (spec do banco, seção 8), chamados pelo timer:
-//   reflexão noturna   todo dia depois das 22h: o modelo padrão lê as conversas do dia (painel e
-//                      Telegram) e os sinais, e manda candidatos para a fila pelas tools de proposta;
-//   colheita semanal   segunda depois das 8h: a lista numerada (ops/empresa/colheita.mjs) vai ao dono pelo
-//                      Telegram, quando a entrega está ligada; o painel mostra a mesma lista no sino;
-//   promoção mensal   dia 1 depois das 9h, só com `promocaoMemoria`: a skill promover roda sobre os MEMORY.md e propõe;
-// A reflexão roda no perfil `reflexao` (ops/agente/config.mjs), numa sessão nova, sem ninguém do
-// outro lado: as propostas aparecem na fila como de @reflexao. A colheita vai ao primeiro dono. O que fica
-// guardado entre rodadas: o dia em que cada laço rodou (<git-dir>/brain-aprendizado.json) e a
-// numeração da última colheita entregue (<git-dir>/brain-colheita-entregue.json), que o "1, 3"
-// do dono no Telegram usa para aprovar.
+// The learning loops that run on their own (database spec, section 8), called by the timer:
+//   nightly reflection   every day after 22h: the default model reads the day's conversations (dashboard and
+//                      Telegram) and the signals, and sends candidates to the queue through the proposal tools;
+//   weekly harvest    Monday after 8h: the numbered list (ops/empresa/colheita.mjs) goes to the owner through
+//                      Telegram, when delivery is on; the dashboard shows the same list in the bell;
+//   monthly promotion  day 1 after 9h, only with `promocaoMemoria`: the promover skill runs over the MEMORY.md files and proposes;
+// Reflection runs in the `reflexao` profile (ops/agente/config.mjs), in a new session, with nobody on the
+// other side: proposals show in the queue as from @reflexao. The harvest goes to the first owner. What is kept
+// between runs: the day each loop ran (<git-dir>/brain-aprendizado.json) and the
+// numbering of the last delivered harvest (<git-dir>/brain-colheita-entregue.json), which the owner's "1, 3"
+// on Telegram uses to approve.
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { moduloLigado } from "../comum/cliente.mjs";
@@ -22,13 +22,13 @@ import { FROM_STRANGERS } from "../open-source/store.mjs";
 const DIA_MS = 24 * 60 * 60 * 1000;
 const MAX_CONVERSAS = 30, MAX_MSGS_POR_CONVERSA = 30, MAX_TEXTO_MSG = 600, MAX_PEDIDO = 40_000;
 export const MAX_CANDIDATOS = 5;
-// A colheita entregue vale uma semana para o "1, 3".
+// A delivered harvest is valid for a week for "1, 3".
 export const VALIDADE_COLHEITA_MS = 7 * DIA_MS;
 
 const partes = (ms) => Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: fuso(), year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", weekday: "short", hourCycle: "h23" }).formatToParts(new Date(ms)).map((p) => [p.type, p.value]));
 export const diaDe = (ms) => { const p = partes(ms); return `${p.year}-${p.month}-${p.day}`; };
 
-// Qual laço está devido agora, dado o que já rodou. Cada um roda uma vez no seu período.
+// Which loop is due now, given what already ran. Each runs once in its period.
 export function devidos(feitos, agora, { promocao = false } = {}) {
   const p = partes(agora), hora = Number(p.hour), dia = diaDe(agora), mes = dia.slice(0, 7);
   return {
@@ -39,7 +39,7 @@ export function devidos(feitos, agora, { promocao = false } = {}) {
   };
 }
 
-// A coleta das fontes: das 3h em diante, uma vez por dia (o timer marca o dia só quando ela termina).
+// The source collection: from 3h on, once a day (the timer marks the day only when it finishes).
 export const coletaDevida = (feitos, agora) => Number(partes(agora).hour) >= 3 && feitos.coletaFontes !== diaDe(agora);
 
 const arquivo = (raiz, nome) => join(pastaDeEstado(raiz), nome);
@@ -59,22 +59,22 @@ export function primeiroDono(raiz) {
   return Object.keys(pessoas).sort().find((p) => pessoas[p]?.dono === true) ?? null;
 }
 
-// O perfil da reflexão só existe na config com um dono para aprovar. A área privada dele é criada
-// aqui, com as mesmas cópias de entrada dos outros perfis, antes do primeiro turno. Exportada para o
-// timer preparar a área antes de qualquer turno.
+// The reflection profile only exists in the config with an owner to approve. Its private area is created
+// here, with the same entry copies as the other profiles, before the first turn. Exported for the
+// timer to prepare the area before any turn.
 export function perfilDaReflexao(raiz) {
   if (!primeiroDono(raiz)) return null;
-  // adicionar já tira o BOOTSTRAP.md e o .git vazio que o gateway semeia.
+  // adding already removes the BOOTSTRAP.md and the empty .git the gateway seeds.
   adicionar(raiz, PERFIL_REFLEXAO);
   return PERFIL_REFLEXAO;
 }
 
-// As conversas atualizadas no dia, com as últimas mensagens de cada uma. Texto cortado: a reflexão
-// precisa do jeito da conversa, não de tudo.
+// The conversations updated that day, with each one's last messages. Text cut: reflection
+// needs the gist of the conversation, not all of it.
 export async function conversasDoDia(banco, desde, ate) {
   const { rows: conversas } = await banco.consultar(
-    // Conversa em que o agente leu o WhatsApp da pessoa não entra: o que sai daqui vira skill e commit. A do agente de código
-    // aberto também não: é texto de estranhos, e quem lê aqui propõe skill e rotina.
+    // A conversation where the agent read the person's WhatsApp is left out: what leaves here becomes skill and commit. The open source
+    // agent's too: it is text from strangers, and whoever reads here proposes skills and routines.
     `select c.id, c.pessoa, c.canal, c.titulo from conversas c where c.atualizada >= $1 and c.atualizada < $2 and not ${CONVERSA_COM_WHATSAPP} and not ${FROM_STRANGERS} order by c.atualizada desc limit $3`,
     [new Date(desde), new Date(ate), MAX_CONVERSAS],
   );
@@ -108,7 +108,7 @@ export function pedidoDaReflexao({ dia, conversas, sinais }) {
   return texto.length > MAX_PEDIDO ? `${texto.slice(0, MAX_PEDIDO)}\n(cortado)` : texto;
 }
 
-// Uma reflexão. `perguntar(pessoa, pedido, sessao)` é o do timer. Devolve o que o modelo respondeu.
+// A reflection. `perguntar(person, request, session)` is the timer's. Returns what the model answered.
 export async function refletir({ raiz, banco, sinais, perguntar, agora = Date.now() }) {
   const perfil = perfilDaReflexao(raiz);
   if (!perfil) return { feito: false, motivo: "sem dono" };
@@ -126,21 +126,21 @@ export async function promoverMemorias({ raiz, perguntar }) {
   return { feito: true, resposta: String(await perguntar(perfil, pedido, randomUUID())) };
 }
 
-// Guarda a numeração entregue: o "1, 3" aprova as propostas desses números.
+// Saves the delivered numbering: "1, 3" approves the proposals of those numbers.
 export function guardarColheita(raiz, candidatos, agora = Date.now()) {
   const itens = candidatos.map((c, i) => ({ n: i + 1, ...(c.fonte === "proposta" ? { proposta: c.id } : {}) }));
   gravarAtomico(arquivo(raiz, "brain-colheita-entregue.json"), JSON.stringify({ quando: agora, itens }));
 }
 
-// "1, 3" ou "1 e 3": os números da resposta. Qualquer outro texto não é resposta da colheita.
+// "1, 3" or "1 e 3": the numbers of the answer. Any other text is not a harvest answer.
 export function numerosDaResposta(texto) {
   const t = String(texto ?? "").trim();
   if (!/^\d{1,2}(\s*(,|e|\s)\s*\d{1,2})*\.?$/i.test(t)) return null;
   return [...new Set(t.match(/\d{1,2}/g).map(Number))];
 }
 
-// As propostas que os números apontam, se a colheita entregue ainda vale. Número de item que não é
-// proposta (sinal, erro, lint) só se informa.
+// The proposals the numbers point to, if the delivered harvest still counts. An item number that is not a
+// proposal (signal, error, lint) is only reported.
 export function propostasDosNumeros(raiz, numeros, agora = Date.now()) {
   const entregue = lerJson(arquivo(raiz, "brain-colheita-entregue.json"));
   if (!entregue || !Array.isArray(entregue.itens) || agora - entregue.quando > VALIDADE_COLHEITA_MS) return null;

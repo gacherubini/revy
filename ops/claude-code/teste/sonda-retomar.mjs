@@ -1,13 +1,13 @@
 #!/usr/bin/env node
-// Sonda do --resume do chat: abre o `claude` DE VERDADE (gasta um pouco da assinatura, modelo haiku) duas vezes na mesma sessão,
-// com os argumentos e o ambiente que o painel usa (execucao.mjs, rodar), em cada combinação de:
-//   - livre (Acesso completo: ambiente inteiro e a home como --add-dir) ou sem terminal (o padrão do app de desktop: ambiente
-//     por allowlist, sem Bash, sem a home);
-//   - entrada aberta (stream-json no stdin, o chat desde 20 dez 2026) ou prompt pelo stdin fechado.
-// Para cada uma diz se o segundo turno (--resume) achou a sessão do primeiro (--session-id) e onde o transcript ficou.
-// Foi escrita para achar por que, no app de desktop no Windows, todo turno dizia "O Claude não achou a conversa anterior".
+// Probe of chat --resume: opens the REAL `claude` (spends a bit of subscription, haiku model) twice on the same session,
+// with arguments and environment the dashboard uses (execucao.mjs, rodar), in every combination of:
+//   - free (Full access: whole environment and home as --add-dir) or without terminal (desktop app default: environment
+//     by allowlist, no Bash, no home);
+//   - open input (stream-json on stdin, chat since 20 Dec 2026) or prompt by closed stdin.
+// For each tells whether the second turn (--resume) found the first's session (--session-id) and where the transcript went.
+// Written to find why, in the Windows desktop app, every turn said "O Claude não achou a conversa anterior".
 //
-// Uso (na pasta do motor):
+// Usage (in engine folder):
 //   node ops/claude-code/teste/sonda-retomar.mjs
 //   CLAUDE_BIN="%APPDATA%\Revy\claude-code\node_modules\@anthropic-ai\claude-code\bin\claude.exe" node ops/claude-code/teste/sonda-retomar.mjs
 import { randomUUID } from "node:crypto";

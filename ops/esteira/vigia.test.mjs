@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { criarLeitorGitHub, numeroDaPR } from "./vigia.mjs";
 import { AMBIENTE_GIT } from "../claude-code/git-seguro.mjs";
 
-// gh falso: responde por argumentos; guarda as chamadas.
+// fake gh: answers by arguments; keeps calls.
 function falso(respostas) {
   const chamadas = [];
   const executar = async (cmd, args, opcoes = {}) => {
@@ -18,13 +18,13 @@ function falso(respostas) {
 const ok = (stdout) => ({ status: 0, stdout });
 const SLUG = "gustavocardoso/x";
 
-test("numeroDaPR lê slug e número, e recusa URL sem /pull/", () => {
+test("numeroDaPR reads slug and number, and refuses URL without /pull/", () => {
   assert.deepEqual(numeroDaPR("https://github.com/gustavocardoso/x/pull/12"), { slug: "gustavocardoso/x", numero: 12 });
   assert.equal(numeroDaPR("https://github.com/gustavocardoso/x/issues/12"), null);
   assert.equal(numeroDaPR(undefined), null);
 });
 
-test("quemSouEu guarda o login por 1 h", async () => {
+test("quemSouEu keeps login 1 h", async () => {
   let t = 0;
   const { executar, chamadas } = falso({ "api user": ok("gustavocardoso\n") });
   const l = criarLeitorGitHub({ executar, agora: () => t });
@@ -37,24 +37,24 @@ test("quemSouEu guarda o login por 1 h", async () => {
   assert.equal(chamadas.length, 2);
 });
 
-test("quemSouEu devolve null se o gh falha", async () => {
+test("quemSouEu returns null if gh fails", async () => {
   const l = criarLeitorGitHub({ executar: falso({}).executar });
   assert.equal(await l.quemSouEu(), null);
 });
 
-test("lerPR traduz o JSON do gh; código 1 dá null", async () => {
+test("lerPR translates gh JSON; code 1 gives null", async () => {
   const { executar } = falso({ "pr view 12": ok('{"state":"OPEN","headRefOid":"abc","headRefName":"esteira/3-x"}') });
   const l = criarLeitorGitHub({ executar });
   assert.deepEqual(await l.lerPR({ slug: SLUG, numero: 12 }), { estado: "OPEN", sha: "abc", branch: "esteira/3-x" });
   assert.equal(await criarLeitorGitHub({ executar: falso({}).executar }).lerPR({ slug: SLUG, numero: 12 }), null);
 });
 
-test("lerPR devolve null com saída que não é JSON", async () => {
+test("lerPR returns null with non-JSON output", async () => {
   const l = criarLeitorGitHub({ executar: falso({ "pr view": ok("oi") }).executar });
   assert.equal(await l.lerPR({ slug: SLUG, numero: 1 }), null);
 });
 
-test("runsDoCommit filtra pelo sha e devolve o formato de avaliarCI", async () => {
+test("runsDoCommit filters by sha and returns avaliarCI format", async () => {
   const lista = [
     { databaseId: 1, name: "teste", status: "completed", conclusion: "failure", attempt: 2, headSha: "abc" },
     { databaseId: 2, name: "teste", status: "completed", conclusion: "success", attempt: 1, headSha: "velho" },
@@ -69,12 +69,12 @@ test("runsDoCommit filtra pelo sha e devolve o formato de avaliarCI", async () =
   assert.deepEqual(chamadas[0].args, ["run", "list", "--repo", SLUG, "--branch", "b", "--limit", "50", "--json", "databaseId,name,status,conclusion,attempt,headSha"]);
 });
 
-test("runsDoCommit devolve null em falha", async () => {
+test("runsDoCommit returns null on failure", async () => {
   const l = criarLeitorGitHub({ executar: falso({}).executar });
   assert.equal(await l.runsDoCommit({ slug: SLUG, branch: "b", sha: "abc" }), null);
 });
 
-test("rodarDeNovo chama exatamente o gh run rerun --failed", async () => {
+test("rodarDeNovo calls exactly gh run rerun --failed", async () => {
   const { executar, chamadas } = falso({ "run rerun": ok("") });
   assert.deepEqual(await criarLeitorGitHub({ executar }).rodarDeNovo({ slug: SLUG, id: 42 }), { ok: true });
   assert.deepEqual(chamadas[0].args, ["run", "rerun", "42", "--failed", "--repo", SLUG]);
@@ -82,14 +82,14 @@ test("rodarDeNovo chama exatamente o gh run rerun --failed", async () => {
   assert.ok(r.erro);
 });
 
-test("logDaFalha devolve os últimos 8000 caracteres, com tempo de 60 s", async () => {
+test("logDaFalha returns last 8000 characters, with 60 s time", async () => {
   const texto = "a".repeat(12_000) + "b".repeat(8000);
   const { executar, chamadas } = falso({ "--log-failed": ok(texto) });
   const log = await criarLeitorGitHub({ executar }).logDaFalha({ slug: SLUG, id: 7 });
   assert.equal(log.length, 8000);
   assert.equal(log, "b".repeat(8000));
   assert.equal(chamadas[0].opcoes.tempo, 60_000);
-  // O executar guarda o FIM da saída (o começo de um log de mais de 4 MB não serve ao Dev).
+  // executar keeps the END of output (the start of a 4 MB+ log is useless to Dev).
   assert.equal(chamadas[0].opcoes.fim, 8000);
   assert.equal(await criarLeitorGitHub({ executar: falso({}).executar }).logDaFalha({ slug: SLUG, id: 7 }), "(não consegui ler o log do run 7)");
 });
@@ -101,7 +101,7 @@ const respostasComentarios = () => ({
   "pulls/5/reviews": ok(linha({ id: 4, user: { login: "rev", type: "User" }, body: "", html_url: "u4" }) + "\n" + linha({ id: 5, user: { login: "rev", type: "User" }, body: "refaça", html_url: "u5" }) + "\n"),
 });
 
-test("comentarios junta as três fontes e descarta review sem texto", async () => {
+test("comentarios joins three sources and drops textless review", async () => {
   const { executar, chamadas } = falso(respostasComentarios());
   const c = await criarLeitorGitHub({ executar }).comentarios({ slug: SLUG, numero: 5 });
   assert.deepEqual(c.map((x) => x.id), ["ic-1", "ic-2", "rc-3", "rv-5"]);
@@ -111,7 +111,7 @@ test("comentarios junta as três fontes e descarta review sem texto", async () =
   for (const x of chamadas) assert.ok(x.args.includes("--paginate"));
 });
 
-test("comentarios devolve null se qualquer chamada falha", async () => {
+test("comentarios returns null if any call fails", async () => {
   for (const quebra of ["issues/5/comments", "pulls/5/comments", "pulls/5/reviews"]) {
     const r = respostasComentarios();
     r[quebra] = { status: 1, stdout: "" };
@@ -119,7 +119,7 @@ test("comentarios devolve null se qualquer chamada falha", async () => {
   }
 });
 
-test("comentarios com a saída cortada no teto do executar devolve { erro }, nunca a lista parcial", async () => {
+test("comentarios with output cut at executar cap returns { erro }, never partial list", async () => {
   for (const quebra of ["issues/5/comments", "pulls/5/comments", "pulls/5/reviews"]) {
     const r = respostasComentarios();
     r[quebra] = { ...r[quebra], cortado: true };
@@ -128,7 +128,7 @@ test("comentarios com a saída cortada no teto do executar devolve { erro }, nun
   }
 });
 
-test("nenhuma chamada leva GH_TOKEN nem variável fora da allowlist", async () => {
+test("no call carries GH_TOKEN or variable outside allowlist", async () => {
   process.env.GH_TOKEN = "segredo";
   process.env.SEGREDO_QUALQUER = "x";
   try {

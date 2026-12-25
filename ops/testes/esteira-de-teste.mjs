@@ -1,4 +1,4 @@
-// Uma esteira de mentira inteira para os testes: raiz com agente, projeto e skills, `claude` (rodarEtapa), git e checagem falsos.
+// A whole fake pipeline for tests: root with agent, project and skills, fake `claude` (rodarEtapa), git and check.
 import { test } from "node:test";
 import { randomUUID } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";

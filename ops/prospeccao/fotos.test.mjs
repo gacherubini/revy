@@ -24,13 +24,13 @@ function falso(rotas) {
 const pasta = (t) => { const p = mkdtempSync(join(tmpdir(), "fotos-")); t.after(() => rmSync(p, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 })); return p; };
 const ENV = { UNSPLASH_ACCESS_KEY: "chave-u", PEXELS_API_KEY: "chave-p" };
 
-test("a lista fixa: só https nos três hosts, sem porta nem usuário; a foto do Unsplash nunca é baixada", () => {
+test("fixed list: only https on three hosts, without port or user; Unsplash photo never downloaded", () => {
   for (const ok of ["https://api.unsplash.com/x", "https://api.pexels.com/v1/x", "https://images.pexels.com/a.jpg"]) assert.ok(urlPermitida(ok), ok);
   for (const ruim of ["https://images.unsplash.com/p?w=1", "http://images.pexels.com/x", "https://images.pexels.com:8443/x", "https://u:p@images.pexels.com/x", "https://evil.com/images.pexels.com",
     "https://images.pexels.com.evil.com/x", "https://127.0.0.1/x", "file:///etc/passwd", "nada"]) assert.ok(!urlPermitida(ruim), ruim);
 });
 
-test("redirecionamento para fora da lista é recusado; dentro dela, a chave não vai para outro host", async () => {
+test("redirect outside list refused; inside, key does not go to other host", async () => {
   const fora = falso((url) => (url.startsWith("https://images.pexels.com/") ? resp(null, { status: 302, cabecalhos: { location: "http://169.254.169.254/latest" } }) : null));
   await assert.rejects(buscarSeguro("https://images.pexels.com/a", { fetch: fora }), (e) => e.status === 400);
   assert.equal(fora.chamadas.length, 1);
@@ -44,14 +44,14 @@ test("redirecionamento para fora da lista é recusado; dentro dela, a chave não
   await assert.rejects(buscarSeguro("https://images.pexels.com/x", { fetch: laco }), (e) => e.status === 502);
 });
 
-test("sem chave nenhuma: erro claro com os nomes das variáveis, sem pedido de rede", async () => {
+test("without any key: clear error with variable names, without network request", async () => {
   const f = falso(() => null);
   await assert.rejects(buscarFotos({ termo: "estética facial", env: {}, fetch: f }), (e) => e.status === 400 && /UNSPLASH_ACCESS_KEY/.test(e.message) && /PEXELS_API_KEY/.test(e.message));
   await assert.rejects(baixarFoto({ foto: "pexels-123", pasta: "/nada", env: {}, fetch: f }), /PEXELS_API_KEY/);
   assert.equal(f.chamadas.length, 0);
 });
 
-test("buscarFotos junta as duas fontes com o id da API; texto de terceiro vai cortado e marcado como dado", async () => {
+test("buscarFotos joins both sources with API id; third-party text goes cut and marked as data", async () => {
   const f = falso((url, o) => {
     if (url.startsWith("https://api.unsplash.com/search/photos?")) { assert.equal(o.headers.Authorization, "Client-ID chave-u"); return resp({ results: [{ id: "AbC_12-x", alt_description: "rosto ".repeat(80), user: { name: "Ana" }, width: 4000, height: 3000 }, { id: "../mau" }] }); }
     if (url.startsWith("https://api.pexels.com/v1/search?")) { assert.equal(o.headers.Authorization, "chave-p"); return resp({ photos: [{ id: 42, alt: "spa", photographer: "Leo", width: 3000, height: 2000 }] }); }
@@ -63,7 +63,7 @@ test("buscarFotos junta as duas fontes com o id da API; texto de terceiro vai co
   assert.deepEqual(fotos[1].autor, { dado: "Leo" });
 });
 
-test("baixarFoto: a URL sai da API, o tipo e os bytes são conferidos, a foto é regravada e a ficha fica ao lado", async (t) => {
+test("baixarFoto: URL comes from API, type and bytes checked, photo rewritten and record beside", async (t) => {
   const p = pasta(t);
   const f = falso((url) => {
     if (url === "https://api.pexels.com/v1/photos/42") return resp({ id: 42, photographer: "Leo", url: "https://www.pexels.com/photo/42/", src: { large2x: "https://images.pexels.com/photos/42/a.jpeg?w=1880" } });
@@ -76,7 +76,7 @@ test("baixarFoto: a URL sai da API, o tipo e os bytes são conferidos, a foto é
   const ficha = fichaDaFoto(p, "pexels-42");
   assert.equal(ficha.pagina, "https://www.pexels.com/photo/42/");
   assert.ok(existsSync(join(p, "pexels-42.jpg")));
-  // Já baixada: não vai à rede de novo.
+  // Already downloaded: no network again.
   const n = f.chamadas.length;
   await baixarFoto({ foto: "pexels-42", pasta: p, env: ENV, fetch: f, regravarFoto });
   assert.equal(f.chamadas.length, n);
@@ -84,7 +84,7 @@ test("baixarFoto: a URL sai da API, o tipo e os bytes são conferidos, a foto é
   assert.equal(fichaDaFoto(p, "../x"), null);
 });
 
-test("baixarFoto recusa id fora do formato, URL da API fora da lista, tipo errado, bytes que não são imagem e arquivo grande", async (t) => {
+test("baixarFoto refuses bad-format id, API URL outside list, wrong type, non-image bytes and big file", async (t) => {
   const p = pasta(t);
   const regravarFoto = async () => assert.fail("não chega a regravar");
   for (const foto of ["unsplash-../../x", "flickr-1", "pexels-abc", "unsplash-a b"]) await assert.rejects(baixarFoto({ foto, pasta: p, env: ENV, fetch: falso(() => null), regravarFoto }), (e) => e.status === 400, foto);
@@ -101,7 +101,7 @@ const RAW = "https://images.unsplash.com/photo-1517841905240?ixid=M3wxfDB8MXxhbG
 const fotoUnsplash = (extra = {}) => ({ id: "AbC123", width: 4000, height: 3000, urls: { raw: RAW }, user: { name: "Ana <b>Souza</b>", username: "ana_s" },
   links: { html: "https://unsplash.com/photos/x-AbC123", download_location: "https://api.unsplash.com/photos/AbC123/download?ixid=M3wxfDB8MXxhbGx8" }, ...extra });
 
-test("baixarFoto no Unsplash: nada é baixado; a ficha guarda o hotlink com o ixid e o crédito, e o aviso de download vai uma vez, com a chave", async (t) => {
+test("baixarFoto on Unsplash: nothing downloaded; record keeps hotlink with ixid and credit, and download notice goes once, with key", async (t) => {
   const p = pasta(t);
   const f = falso((url, o) => {
     if (url === "https://api.unsplash.com/photos/AbC123") return resp(fotoUnsplash());
@@ -117,13 +117,13 @@ test("baixarFoto no Unsplash: nada é baixado; a ficha guarda o hotlink com o ix
   assert.equal(existsSync(join(p, "unsplash-AbC123.jpg")), false);
   const ficha = fichaDaFoto(p, "unsplash-AbC123");
   assert.deepEqual({ url: ficha.url, perfil: ficha.perfil, pagina: ficha.pagina, fonte: ficha.fonte }, { url, perfil: "https://unsplash.com/@ana_s", pagina: "https://unsplash.com/photos/AbC123", fonte: "unsplash" });
-  // Já escolhida: não vai à rede de novo (o aviso de download não repete).
+  // Already chosen: no network again (download notice does not repeat).
   const n = f.chamadas.length;
   assert.equal((await baixarFoto({ foto: "unsplash-AbC123", pasta: p, env: ENV, fetch: f })).url, url);
   assert.equal(f.chamadas.length, n);
 });
 
-test("baixarFoto no Unsplash recusa endereço fora de images.unsplash.com, aviso de download fora da API e aviso que falhou, sem gravar ficha", async (t) => {
+test("baixarFoto on Unsplash refuses address outside images.unsplash.com, download notice outside API and failed notice, without writing record", async (t) => {
   const p = pasta(t);
   const com = (foto, ping = () => resp({})) => falso((url) => (url === "https://api.unsplash.com/photos/AbC123" ? resp(foto) : url.includes("/download") ? ping() : null));
   for (const raw of ["https://evil.com/photo-1?ixid=a", "http://images.unsplash.com/photo-1?ixid=a", "https://images.unsplash.com.evil.com/p?ixid=a", "https://images.unsplash.com:444/p?ixid=a"]) {
@@ -137,7 +137,7 @@ test("baixarFoto no Unsplash recusa endereço fora de images.unsplash.com, aviso
   assert.equal(fichaDaFoto(p, "unsplash-AbC123"), null);
 });
 
-test("tipoPelosBytes reconhece JPEG, PNG e WebP e nada mais", () => {
+test("tipoPelosBytes recognizes JPEG, PNG and WebP and nothing else", () => {
   assert.equal(tipoPelosBytes(JPEG), "jpg");
   assert.equal(tipoPelosBytes(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0])), "png");
   assert.equal(tipoPelosBytes(Buffer.from("RIFF0000WEBPVP8 ", "latin1")), "webp");

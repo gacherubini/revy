@@ -1,4 +1,4 @@
-// Tela Equipe no servidor de verdade: a Revy em cima, uma linha por agente, "Esperando você" e colaborador só com a Revy.
+// Team screen on real server: Revy on top, a line per agent, "Waiting for you" and collaborator with Revy only.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
@@ -13,10 +13,10 @@ import { previa } from '../../ops/empresa/conversas.mjs';
 import { criarServidor } from './server.mjs';
 
 const CHROME = encontrarChrome();
-// Um Chrome por arquivo e um contexto por teste: abrir o Chrome a cada teste era boa parte do tempo da checagem.
+// One Chrome per file and one context per test: opening Chrome per test was good part of check time.
 let navegador;
 test.after(async () => { await navegador?.close(); });
-// Sem `conversas`, o servidor leria o banco de verdade da máquina (a última mensagem real); aqui ele é o "sem banco".
+// Without `conversas`, server would read machine real database (real last message); here it is "no database".
 delete process.env.BRAIN_DB_URL;
 
 async function subir(t, { marcas = false, largura = 1280, altura = 900, rotas, semear, agentes, conversas, escuro = false, modulos, esperar = '.equipe .eq-link' } = {}) {
@@ -46,7 +46,7 @@ async function subir(t, { marcas = false, largura = 1280, altura = 900, rotas, s
   return p;
 }
 
-test('dono: duas linhas, Finanças sem .contas vazio, link para a conversa e aside vazio', { skip: !CHROME, timeout: 60000 }, async t => {
+test('owner: two lines, Finanças without empty .contas, link to conversation and empty aside', { skip: !CHROME, timeout: 60000 }, async t => {
   const p = await subir(t);
   assert.equal(await p.locator('.equipe a.eq-link').count(), 2);
   assert.equal(await p.locator('h1#t-equipe').textContent(), 'Equipe');
@@ -62,7 +62,7 @@ test('dono: duas linhas, Finanças sem .contas vazio, link para a conversa e asi
   assert.equal(await p.locator('#espera .nada').textContent(), 'Tudo em dia');
 });
 
-test('dono: cada linha tem o botão Configurar, visível, focável e que leva a /agente?id=', { skip: !CHROME, timeout: 60000 }, async t => {
+test('owner: each line has Configure button, visible, focusable, leading to /agente?id=', { skip: !CHROME, timeout: 60000 }, async t => {
   const p = await subir(t);
   for (const [nome, id] of [['Revy', 'revy'], ['Finanças', 'financas']]) {
     const b = p.getByRole('link', { name: `Configurar ${nome}` });
@@ -72,7 +72,7 @@ test('dono: cada linha tem o botão Configurar, visível, focável e que leva a 
     await b.focus();
     assert.equal(await b.evaluate(e => e === document.activeElement), true);
   }
-  // Engrenagem, não um sol: um contorno fechado com dentes em volta do furo, sem raios soltos.
+  // Gear, not sun: closed outline with teeth around hole, no loose rays.
   const icone = await p.getByRole('link', { name: 'Configurar Revy' }).locator('svg').evaluate((s) => ({ paths: [...s.querySelectorAll('path')].map((x) => x.getAttribute('d')), circulos: s.querySelectorAll('circle').length }));
   assert.equal(icone.paths.length, 1, 'um contorno só');
   assert.match(icone.paths[0], /[zZ]\s*$/, 'contorno fechado');
@@ -82,14 +82,14 @@ test('dono: cada linha tem o botão Configurar, visível, focável e que leva a 
   assert.equal(await p.locator('h1#t-config').textContent(), 'Configurar Revy');
 });
 
-test('celular 390x844: sem rolagem lateral, o que espera você logo abaixo da Revy e a lista depois', { skip: !CHROME, timeout: 60000 }, async t => {
+test('phone 390x844: no side scroll, waiting-for-you right under Revy, list after', { skip: !CHROME, timeout: 60000 }, async t => {
   const p = await subir(t, { ...comItens, largura: 390, altura: 844 });
   const c = await p.evaluate(() => ({ rolagem: document.documentElement.scrollWidth - innerWidth, revy: document.querySelector('.eq-revy').getBoundingClientRect().bottom, topo: document.querySelector('.lado-espera').getBoundingClientRect().top, fundo: document.querySelector('.lado-espera').getBoundingClientRect().bottom, lista: document.querySelector('#equipe').getBoundingClientRect().top }));
   assert.ok(c.rolagem <= 0, 'sem rolagem lateral');
   assert.ok(c.topo >= c.revy - 1 && c.lista > c.fundo, `Revy (${c.revy}), espera (${c.topo} a ${c.fundo}), lista (${c.lista})`);
 });
 
-test('aside: pedido pendente com Aceitar/Recusar/Abrir conversa, .eq-cracha na linha; decidir tira a linha', { skip: !CHROME, timeout: 60000 }, async t => {
+test('aside: pending request with Accept/Refuse/Open conversation, .eq-cracha on line; deciding removes line', { skip: !CHROME, timeout: 60000 }, async t => {
   const decididos = [];
   const pedido = { id: 'ap1', agente: 'financas', caminho: 'telegram', titulo: 'Pagar a conta <b>de luz</b>?', criado: Date.now() - 120000, expira: Date.now() + 3600000 };
   const p = await subir(t, { rotas: async ctx => {
@@ -103,13 +103,13 @@ test('aside: pedido pendente com Aceitar/Recusar/Abrir conversa, .eq-cracha na l
   assert.notEqual(await fin.locator('.eq-cracha .eq-conta').evaluate(e => getComputedStyle(e).backgroundColor), 'rgba(0, 0, 0, 0)', 'cor de estado');
   assert.equal(await p.locator('a.eq-link', { hasText: 'Revy' }).locator('.eq-cracha').count(), 0);
   assert.equal(await p.locator('a.eq-link', { hasText: 'Revy' }).locator('.eq-previa').textContent(), 'Seu agente do dia a dia: lembretes, anotações e qualquer pedido.');
-  // O CSP bloqueia style="...": o tamanho do avatar tem de vir por CSSOM.
+  // CSP blocks style="...": avatar size must come by CSSOM.
   assert.equal(await p.locator('#espera .ag-av').evaluate(e => e.getBoundingClientRect().width), 44);
   assert.match(await fin.locator('.ag-av img').getAttribute('src'), /financas-rosto\.png$/, 'o rosto no círculo');
   assert.match(await p.locator('.eq-revy .ag-av img').getAttribute('src'), /revy\.png$/, 'a Revy inteira');
   const linha = p.locator('#espera .aviso');
   assert.equal(await linha.count(), 1);
-  assert.equal(await linha.locator('p').textContent(), 'Pagar a conta <b>de luz</b>?'); // texto escapado
+  assert.equal(await linha.locator('p').textContent(), 'Pagar a conta <b>de luz</b>?'); // escaped text
   assert.equal(await linha.locator('a.acao').getAttribute('href'), '/conversa');
   assert.deepEqual(await linha.locator('.acao').allTextContents(), ['Aceitar', 'Recusar', 'Abrir conversa'], 'o mesmo texto do sino e do cartão do quadro');
   await linha.locator('button[data-d=aceitar]').click();
@@ -121,7 +121,7 @@ test('aside: pedido pendente com Aceitar/Recusar/Abrir conversa, .eq-cracha na l
   assert.equal(await p.locator('#espera .sky .nada').textContent(), 'Tudo em dia');
 });
 
-test('aside: pedido de review mostra só a PR, quantos comentários e "Ver review"; as decisões ficam escondidas na linha, sem Abrir conversa; tudo como texto', { skip: !CHROME, timeout: 60000 }, async t => {
+test('aside: review request shows only PR, comment count and "Ver review"; decisions hidden on line, without Open conversation; all as text', { skip: !CHROME, timeout: 60000 }, async t => {
   const decididos = [];
   const comentario = '<img src=x onerror="window.__xss=1"> Missing null check.';
   const pedido = { id: 'rev1', tipo: 'review', agente: 'financas', caminho: 'rotina', sessao: null, titulo: 'Enviar o review da #530', onde: 'GitHub', detalhes: [['PR', '#530 de ana'], ['Comentários', '1'], ['src/a.ts:12', comentario]], criado: Date.now() - 60000, expira: Date.now() + 7 * 864e5 };
@@ -145,7 +145,7 @@ test('aside: pedido de review mostra só a PR, quantos comentários e "Ver revie
   assert.deepEqual(decididos, [{ id: 'rev1', decisao: 'aceitar' }]);
 });
 
-test('aside: pedido de review tem "Abrir no GitHub" em texto ao lado do "Ver review", montado do repositório e do número; slug estranho fica sem link', { skip: !CHROME, timeout: 60000 }, async t => {
+test('aside: review request has text "Abrir no GitHub" beside "Ver review", built from repo and number; odd slug no link', { skip: !CHROME, timeout: 60000 }, async t => {
   const pedido = (id, n, review) => ({ id, tipo: 'review', agente: 'financas', caminho: 'rotina', sessao: null, titulo: `Enviar o review da #${n}`, onde: 'GitHub', detalhes: [['PR', `#${n} de ana`]], criado: Date.now() - 60000, expira: Date.now() + 7 * 864e5, texto: 'aviso', review });
   const pedidos = [
     pedido('rev1', 530, { slug: 'acme/app', numero: 530, url: 'https://evil.example/phish', corpo: 'Ship.', comentarios: [] }),
@@ -162,7 +162,7 @@ test('aside: pedido de review tem "Abrir no GitHub" em texto ao lado do "Ver rev
   assert.equal(await p.locator('a[href*="evil.example"]').count(), 0);
 });
 
-test('aside: em inglês o review também sai sem "Open chat", e o pedido comum com ele', { skip: !CHROME, timeout: 60000 }, async t => {
+test('aside: in English review also comes without "Open chat", and common request with it', { skip: !CHROME, timeout: 60000 }, async t => {
   const base = { agente: 'financas', caminho: 'rotina', criado: Date.now() - 60000, expira: Date.now() + 36e5 };
   const p = await subir(t, { rotas: async ctx => {
     await ctx.addCookies([{ name: 'painel_idioma', value: 'en', url: 'http://127.0.0.1' }]);
@@ -172,7 +172,7 @@ test('aside: em inglês o review também sai sem "Open chat", e o pedido comum c
   assert.deepEqual(await p.locator('#espera .aviso').nth(1).locator('.acoes > :visible').allTextContents(), ['Accept', 'Decline', 'Open chat']);
 });
 
-test('aside: "Ver review" abre o pop-up com o corpo e os comentários como texto; Esc fecha e o foco volta; Descartar no rodapé decide pela linha', { skip: !CHROME, timeout: 60000 }, async t => {
+test('aside: "Ver review" opens popup with body and comments as text; Esc closes and focus returns; footer Discard decides by line', { skip: !CHROME, timeout: 60000 }, async t => {
   const decididos = [];
   const corpo = 'Resumo.\n\n<img src=x onerror="window.__xss=1"> linha dois';
   const review = { slug: 'acme/app', numero: 530, url: 'https://github.com/acme/app/pull/530', corpo, comentarios: [{ caminho: 'src/a.ts', linha: 12, texto: 'Missing null check.\nDe novo.' }] };
@@ -206,7 +206,7 @@ test('aside: "Ver review" abre o pop-up com o corpo e os comentários como texto
   assert.deepEqual(decididos, [{ id: 'rev1', decisao: 'recusar' }]);
 });
 
-test('aside: a explicação em português aparece no cartão e no topo do pop-up, como texto', { skip: !CHROME, timeout: 60000 }, async t => {
+test('aside: Portuguese explanation shows on card and popup top, as text', { skip: !CHROME, timeout: 60000 }, async t => {
   const explicacao = process.env.FOTOS ? 'A PR troca a exigência de ticket do Linear por issue do GitHub. Está certa e testada. Achei só um detalhe: se alguém escrever "Fixes #535" e o 535 for uma PR, o check passa mas o anúncio do preview falha. Recomendo aprovar.' : 'A PR troca o ticket. <b>Recomendo aprovar.</b>';
   const review = { slug: 'acme/app', numero: 530, url: 'https://github.com/acme/app/pull/530', corpo: 'Ship.', explicacao, comentarios: [] };
   const pedido = { id: 'rev1', tipo: 'review', agente: 'financas', caminho: 'rotina', sessao: null, titulo: 'Enviar o review da #530', onde: 'GitHub', detalhes: [['PR', '#530 de ana'], ['Comentários', '0']], criado: Date.now() - 60000, expira: Date.now() + 7 * 864e5, texto: 'aviso', review };
@@ -224,7 +224,7 @@ test('aside: a explicação em português aparece no cartão e no topo do pop-up
   if (process.env.FOTOS) { await d.press('Escape'); await p.setViewportSize({ width: 1440, height: 900 }); await p.waitForTimeout(600); await p.screenshot({ path: join(process.env.FOTOS, 'review-cartao.png') }); await linha.getByRole('button', { name: 'Ver review' }).click(); await p.waitForTimeout(400); await p.screenshot({ path: join(process.env.FOTOS, 'review-pop-explica.png') }); }
 });
 
-test('servidor: /api/aprovacoes/pendentes leva ao dono o corpo e os comentários do review, sem id do rascunho, cabeça nem assinatura; o pop-up abre com eles', { skip: !CHROME, timeout: 60000 }, async t => {
+test('server: /api/aprovacoes/pendentes gives owner review body and comments, without draft id, head or signature; popup opens with them', { skip: !CHROME, timeout: 60000 }, async t => {
   const p = await subir(t, { semear: async (registro) => {
     await registro.gravar(pedidoDeReview({ cron: { id: 'r1' }, pessoa: 'ana', slug: 'acme/app', numero: 7, autor: 'bia', url: 'https://github.com/acme/app/pull/7', reviewId: 4141, cabeca: 'c'.repeat(40), assinatura: 'd'.repeat(64), corpo: 'Resumo\nlinha 2', comentarios: [{ caminho: 'src/a.ts', linha: 3, texto: 'x' }], texto: 'aviso' }));
   } });
@@ -238,7 +238,7 @@ test('servidor: /api/aprovacoes/pendentes leva ao dono o corpo e os comentários
   assert.equal(await p.locator('dialog.rev-pop[open] .rev-pop-corpo').textContent(), 'Resumo\nlinha 2');
 });
 
-test('aside: Aprovar e Pedir mudanças do pedido de review decidem aceitar com o evento; pedido comum não ganha os botões', { skip: !CHROME, timeout: 60000 }, async t => {
+test('aside: review request Approve and Request changes decide accept with event; common request lacks buttons', { skip: !CHROME, timeout: 60000 }, async t => {
   for (const [rotulo, evento] of [['Aprovar', 'APPROVE'], ['Pedir mudanças', 'REQUEST_CHANGES']]) {
     const decididos = [];
     const pedido = { id: 'rev1', tipo: 'review', agente: 'financas', caminho: 'rotina', sessao: null, titulo: 'Enviar o review da #530', onde: 'GitHub', detalhes: [['PR', '#530 de ana']], criado: Date.now() - 60000, expira: Date.now() + 7 * 864e5 };
@@ -260,7 +260,7 @@ test('aside: Aprovar e Pedir mudanças do pedido de review decidem aceitar com o
   assert.deepEqual(await p.locator('#espera .aviso .acoes button').allTextContents(), ['Aceitar', 'Recusar']);
 });
 
-test('decisão que falha: a linha fica, os botões voltam e o erro aparece', { skip: !CHROME, timeout: 60000 }, async t => {
+test('failing decision: line stays, buttons return and error shows', { skip: !CHROME, timeout: 60000 }, async t => {
   const pedido = { id: 'ap2', agente: 'financas', caminho: 'telegram', titulo: 'Pagar?', criado: Date.now() - 60000, expira: Date.now() + 3600000 };
   const p = await subir(t, { rotas: async ctx => {
     await ctx.route('**/api/aprovacoes/pendentes', r => r.fulfill({ json: { aprovacoes: [pedido] } }));
@@ -273,7 +273,7 @@ test('decisão que falha: a linha fica, os botões voltam e o erro aparece', { s
   assert.equal(await p.locator('#espera .aviso button[data-d=aceitar]').isDisabled(), false);
 });
 
-test('decidir mostra o anel no botão até o servidor responder, e o clique duplo manda uma vez só', { skip: !CHROME, timeout: 60000 }, async t => {
+test('deciding shows ring on button until server answers, double click sends once', { skip: !CHROME, timeout: 60000 }, async t => {
   const comum = { id: 'ap3', agente: 'financas', caminho: 'telegram', titulo: 'Pagar?', criado: Date.now() - 60000, expira: Date.now() + 3600000 };
   const review = { ...comum, id: 'ap4', tipo: 'review', titulo: 'x', detalhes: [['PR', '#1 de ana']], review: { corpo: 'Olhei.', comentarios: [] } };
   let soltar, posts = 0;
@@ -297,7 +297,7 @@ test('decidir mostra o anel no botão até o servidor responder, e o clique dupl
   soltar(); await doReview.locator('.erro').waitFor(); assert.equal(posts, 2);
 });
 
-test('aside: pedido feito na conversa do painel leva à conversa em vez de decidir por POST', { skip: !CHROME, timeout: 60000 }, async t => {
+test('aside: request made in dashboard conversation leads to conversation instead of deciding by POST', { skip: !CHROME, timeout: 60000 }, async t => {
   let posts = 0;
   const pedido = { id: 'ap3', agente: 'financas', caminho: 'painel', sessao: 'sess-9', titulo: 'Pagar?', criado: Date.now() - 60000, expira: Date.now() + 3600000 };
   const p = await subir(t, { rotas: async ctx => {
@@ -312,7 +312,7 @@ test('aside: pedido feito na conversa do painel leva à conversa em vez de decid
   assert.equal(posts, 0);
 });
 
-test('aside: pedido real de uma entrada do dono (ana--financas) aparece no cartão e na linha, com o rosto de Finanças', { skip: !CHROME, timeout: 60000 }, async t => {
+test('aside: real request from owner entry (ana--financas) shows on card and line, with Finanças face', { skip: !CHROME, timeout: 60000 }, async t => {
   const p = await subir(t, { semear: reg => conferir(reg, { agente: 'ana--financas', chave: 'agent:ana--financas:main', sessao: 'sess-1', toolName: 'composio__GMAIL_SEND_EMAIL', params: { recipient_email: 'joao@x.com', subject: 'Oi', body: 'oi' } }, Date.now()) });
   await p.locator('#espera .aviso').waitFor();
   assert.equal(await p.locator('#espera .aviso').count(), 1);
@@ -326,7 +326,7 @@ test('aside: pedido real de uma entrada do dono (ana--financas) aparece no cart�
   assert.ok(rosto.length > 0 && rostoCartao.length > 0);
 });
 
-test('aside: pedido de agente apagado mostra "Agente apagado" com o rosto da Revy', { skip: !CHROME, timeout: 60000 }, async t => {
+test('aside: deleted agent request shows "Agente apagado" with Revy face', { skip: !CHROME, timeout: 60000 }, async t => {
   const pedido = { id: 'ap4', agente: 'sumiu', caminho: 'telegram', titulo: 'Pagar?', criado: Date.now() - 60000, expira: Date.now() + 3600000 };
   const p = await subir(t, { rotas: async ctx => { await ctx.route('**/api/aprovacoes/pendentes', r => r.fulfill({ json: { aprovacoes: [pedido] } })); } });
   await p.locator('#espera .aviso').waitFor();
@@ -334,7 +334,7 @@ test('aside: pedido de agente apagado mostra "Agente apagado" com o rosto da Rev
   assert.equal(await p.locator('#espera .aviso .ag-av').getAttribute('data-p') ?? 'revy', await p.locator('a.eq-link', { hasText: 'Revy' }).locator('.ag-av').getAttribute('data-p') ?? 'revy');
 });
 
-test('aside: pedido de colaborador mostra "Ana pediu pelo Finanças: título" e Aceitar decide por POST mesmo com caminho painel', { skip: !CHROME, timeout: 60000 }, async t => {
+test('aside: collaborator request shows "Ana pediu pelo Finanças: title" and Accept decides by POST even with painel path', { skip: !CHROME, timeout: 60000 }, async t => {
   const decididos = [];
   const pedido = { id: 'ap9', agente: 'financas', pessoa: 'ana', aprovador: 'gustavo', caminho: 'painel', sessao: 'sess-ana', titulo: 'Enviar <i>e-mail</i>?', criado: Date.now() - 60000, expira: Date.now() + 3600000 };
   const p = await subir(t, { rotas: async ctx => {
@@ -348,16 +348,16 @@ test('aside: pedido de colaborador mostra "Ana pediu pelo Finanças: título" e 
   await linha.locator('button[data-d=aceitar]').click();
   await p.waitForFunction(() => !document.querySelector('#espera .aviso'));
   assert.deepEqual(decididos, [{ id: 'ap9', decisao: 'aceitar' }]);
-  assert.match(p.url(), /\/$/); // não navegou
+  assert.match(p.url(), /\/$/); // did not navigate
 });
 
-test('aside: pedido de colaborador para agente apagado diz "Agente apagado"', { skip: !CHROME, timeout: 60000 }, async t => {
+test('aside: collaborator request for deleted agent says "Agente apagado"', { skip: !CHROME, timeout: 60000 }, async t => {
   const pedido = { id: 'ap8', agente: 'sumiu', pessoa: 'ana', aprovador: 'gustavo', caminho: 'telegram', titulo: 'X?', criado: Date.now(), expira: Date.now() + 3600000 };
   const p = await subir(t, { rotas: async ctx => { await ctx.route('**/api/aprovacoes/pendentes', r => r.fulfill({ json: { aprovacoes: [pedido] } })); } });
   assert.equal(await p.locator('#espera .aviso p').textContent(), 'Ana pediu pelo Agente apagado: X?');
 });
 
-test('Esperando você: card do Desenvolvedor vira "Aprovar spec: <título>" com link para a conversa, sem HTML do título', { skip: !CHROME, timeout: 60000 }, async t => {
+test('Waiting for you: Developer card becomes "Aprovar spec: <title>" with conversation link, without title HTML', { skip: !CHROME, timeout: 60000 }, async t => {
   const conversa = '00000000-0000-4000-8000-000000000007';
   const p = await subir(t, { rotas: async ctx => {
     await ctx.route('**/api/esteira/esperando', r => r.fulfill({ json: { itens: [{ numero: 7, titulo: 'Tela <b>X</b>', tipo: 'aprovar', conversa }] } }));
@@ -370,7 +370,7 @@ test('Esperando você: card do Desenvolvedor vira "Aprovar spec: <título>" com 
 });
 
 
-test('Esperando você: comentário pendente na PR vira "Comentário na PR: <título>" com link para a conversa', { skip: !CHROME, timeout: 60000 }, async t => {
+test('Waiting for you: pending PR comment becomes "Comentário na PR: <title>" with conversation link', { skip: !CHROME, timeout: 60000 }, async t => {
   const conversa = '00000000-0000-4000-8000-000000000007';
   const p = await subir(t, { rotas: async ctx => {
     await ctx.route('**/api/esteira/esperando', r => r.fulfill({ json: { itens: [{ numero: 7, titulo: 'Tela <b>X</b>', tipo: 'comentario', conversa }] } }));
@@ -380,7 +380,7 @@ test('Esperando você: comentário pendente na PR vira "Comentário na PR: <tít
   assert.equal(await item.locator('p').textContent(), 'Comentário na PR: Tela <b>X</b>');
   assert.equal(await item.getAttribute('href'), `/conversa?abrir=${conversa}`);
 });
-test('Esperando você: card com tela vira "Aprovar spec e tela: <título>"; sem tela fica "Aprovar spec"', { skip: !CHROME, timeout: 60000 }, async t => {
+test('Waiting for you: screen card becomes "Aprovar spec e tela: <title>"; screenless stays "Aprovar spec"', { skip: !CHROME, timeout: 60000 }, async t => {
   const conversa = '00000000-0000-4000-8000-000000000007';
   const p = await subir(t, { rotas: async ctx => {
     await ctx.route('**/api/esteira/esperando', r => r.fulfill({ json: { itens: [{ numero: 7, titulo: 'Tela de contas', tipo: 'aprovar', comTela: true, conversa }, { numero: 8, titulo: 'Só a API', tipo: 'aprovar', comTela: false, conversa: conversa.replace(/7$/, '8') }] } }));
@@ -390,7 +390,7 @@ test('Esperando você: card com tela vira "Aprovar spec e tela: <título>"; sem 
   assert.deepEqual(await itens.allTextContents(), ['Aprovar spec e tela: Tela de contas', 'Aprovar spec: Só a API']);
 });
 
-test('módulo desligado: /api/esteira/esperando dá 404 e a Equipe desenha sem erro no console', { skip: !CHROME, timeout: 60000 }, async t => {
+test('module off: /api/esteira/esperando gives 404 and Team draws without console error', { skip: !CHROME, timeout: 60000 }, async t => {
   const erros = [];
   const p = await subir(t, { rotas: async ctx => { ctx.on('page', pg => pg.on('pageerror', e => erros.push(e.message))); } });
   assert.equal(await p.locator('.equipe a.eq-link').count(), 2);
@@ -398,12 +398,12 @@ test('módulo desligado: /api/esteira/esperando dá 404 e a Equipe desenha sem e
   assert.deepEqual(erros, []);
 });
 
-// "Esperando você" fica ao lado da Revy, com o mesmo topo (embaixo dela no celular); vazio, é o desenho de tudo em dia.
+// "Waiting for you" sits beside Revy, with the same top (under it on phone); empty, it is the all caught up drawing.
 const CONVERSA = '00000000-0000-4000-8000-000000000007';
 const comItens = { rotas: async ctx => { await ctx.route('**/api/esteira/esperando', r => r.fulfill({ json: { itens: [{ numero: 7, titulo: 'Tela de contas', tipo: 'aprovar', conversa: CONVERSA }, { numero: 8, titulo: 'Qual repositório?', tipo: 'pergunta', conversa: CONVERSA.replace(/7$/, '8') }] } })); } };
 for (const [largura, altura] of [[1440, 900], [1920, 1080], [390, 844]]) {
   for (const [estado, opcoes] of [['vazio', {}], ['lista', comItens]]) {
-    test(`Esperando você ao lado da Revy, ${estado}, a ${largura} px`, { skip: !CHROME, timeout: 60000 }, async t => {
+    test(`Waiting for you beside Revy,${estado}, at ${largura} px`, { skip: !CHROME, timeout: 60000 }, async t => {
       const p = await subir(t, { ...opcoes, largura, altura });
       const painel = p.locator('aside.lado-espera');
       await painel.waitFor();
@@ -427,7 +427,7 @@ for (const [largura, altura] of [[1440, 900], [1920, 1080], [390, 844]]) {
   }
 }
 
-// A lista: ordem, grupos, hora, prévia e banco fora.
+// The list: order, groups, time, preview and database down.
 const reg = (nome, personagem, extra = {}) => ({ nome, personagem, faz: `Faz coisas de ${nome}.`, instrucoes: '', contas: [], criadoEm: '2026-12-01T00:00:00.000Z', ...extra });
 const REGISTRO = { agentes: {
   ana: reg('Ana', 'agenda', { papel: 'Agente', grupo: 'Trabalho', criadoEm: '2026-12-01T00:00:01.000Z' }),
@@ -440,16 +440,16 @@ const REGISTRO = { agentes: {
 } };
 const meioDia = (dias) => { const d = new Date(); d.setDate(d.getDate() + dias); d.setHours(12, 0, 0, 0); return d.toISOString(); };
 
-test('ordem: Revy em destaque, soltos sem título, grupos em ordem alfabética, criação dentro do grupo', { skip: !CHROME, timeout: 60000 }, async t => {
+test('order: Revy highlighted, loose without title, groups alphabetical, creation inside group', { skip: !CHROME, timeout: 60000 }, async t => {
   const p = await subir(t, { agentes: REGISTRO.agentes });
   assert.deepEqual(await p.locator('.eq-link .eq-nome b').allTextContents(), ['Revy', 'Solto', 'Zeca', 'Bob', 'Vic', 'Ana', 'Calvin', 'Paty']);
   assert.deepEqual(await p.locator('.eq-grupo h2').allTextContents(), ['Ácidos', 'Pessoal', 'Trabalho']);
   assert.equal(await p.locator('.eq-revy').count(), 1);
   assert.equal(await p.locator('.eq-revy .eq-nome b').textContent(), 'Revy');
-  // A Revy fica em cima, fora da lista; os soltos, na lista sem título; os grupos têm o deles.
+  // Revy stays on top, out of list; loose ones, in untitled list; groups have theirs.
   assert.equal(await p.locator('#revy .eq-revy').count(), 1);
   assert.equal(await p.locator('#equipe > .eq-lista .eq-nome b').count(), 2);
-  // A linha é neutra; a cor do personagem fica só no círculo do rosto, uma por personagem.
+  // Line is neutral; character color only in face circle, one per character.
   const fundo = (s) => p.locator(s).evaluateAll((l) => l.map((e) => getComputedStyle(e).backgroundColor));
   assert.deepEqual(new Set(await fundo('#equipe .eq-item')), new Set(['rgba(0, 0, 0, 0)']));
   const tons = await fundo('#equipe .eq-item .ag-av');
@@ -457,7 +457,7 @@ test('ordem: Revy em destaque, soltos sem título, grupos em ordem alfabética, 
   assert.deepEqual(await p.locator('.eq-papel').allTextContents(), ['Ajudante', 'Agente', 'Escritor', 'Secretária']);
 });
 
-test('link da linha e engrenagem são irmãos, e a engrenagem tem alvo de 44px que recebe o clique', { skip: !CHROME, timeout: 60000 }, async t => {
+test('line link and gear are siblings, and gear has 44px target receiving click', { skip: !CHROME, timeout: 60000 }, async t => {
   const p = await subir(t);
   assert.equal(await p.locator('a a').count(), 0, 'nenhum link dentro de link');
   const item = p.locator('.eq-item', { hasText: 'Finanças' });
@@ -469,7 +469,7 @@ test('link da linha e engrenagem são irmãos, e a engrenagem tem alvo de 44px q
   assert.equal(alvo, 'eq-config', 'por cima do link da capa');
 });
 
-test('prévia: a última mensagem e a hora, "Você:" nas minhas; sem conversa vale o "faz" sem hora; resposta que não diz nada vira o "faz"', { skip: !CHROME, timeout: 60000 }, async t => {
+test('preview: last message and time, "Você:" on mine; without conversation "faz" counts without time; saying-nothing answer becomes "faz"', { skip: !CHROME, timeout: 60000 }, async t => {
   const ultimas = { revy: { quando: meioDia(0), texto: 'Bom dia para você', minha: false }, ana: { quando: meioDia(-1), texto: 'Mês fechado', minha: true }, vic: { quando: meioDia(0), texto: '42.', minha: false }, bob: { quando: meioDia(-20), texto: previa('Achei três voos. O mais barato sai dia 12 à noite. Os outros dois têm uma parada longa em Madri, então eu não recomendaria nenhum deles para quem viaja com criança.'), minha: false } };
   const p = await subir(t, { agentes: REGISTRO.agentes, conversas: { ultimasPorAgente: async () => ultimas } });
   const linha = (nome) => p.locator('.eq-item', { hasText: nome });
@@ -482,7 +482,7 @@ test('prévia: a última mensagem e a hora, "Você:" nas minhas; sem conversa va
   assert.deepEqual([await texto('Calvin'), await hora('Calvin')], ['Faz coisas de Calvin.', []]);
 });
 
-test('prévia com HTML vira texto: nada é desenhado nem executado', { skip: !CHROME, timeout: 60000 }, async t => {
+test('preview with HTML becomes text: nothing drawn or executed', { skip: !CHROME, timeout: 60000 }, async t => {
   const sujo = '<img src=x onerror="window.__xss=1"> <b>oi</b>';
   const p = await subir(t, { conversas: { ultimasPorAgente: async () => ({ revy: { quando: meioDia(0), texto: sujo, minha: false }, financas: { quando: meioDia(0), texto: sujo, minha: true } }) } });
   assert.equal(await p.locator('.eq-previa').first().textContent(), sujo);
@@ -491,7 +491,7 @@ test('prévia com HTML vira texto: nada é desenhado nem executado', { skip: !CH
   assert.equal(await p.evaluate(() => window.__xss), undefined);
 });
 
-test('banco fora (erro ou parado): a lista abre igual, sem hora, com o "faz", e sem esperar', { skip: !CHROME, timeout: 60000 }, async t => {
+test('database down (error or stopped): list opens same, without time, with "faz", without waiting', { skip: !CHROME, timeout: 60000 }, async t => {
   for (const conversas of [{ ultimasPorAgente: async () => { throw Object.assign(new Error('Banco fora do ar.'), { status: 503 }); } }, { ultimasPorAgente: () => new Promise(() => {}) }, undefined]) {
     const t0 = Date.now();
     const p = await subir(t, { conversas });
@@ -502,7 +502,7 @@ test('banco fora (erro ou parado): a lista abre igual, sem hora, com o "faz", e 
   }
 });
 
-test('celular 390x844 com a lista cheia: sem rolagem lateral, nome e papel longos com reticências', { skip: !CHROME, timeout: 60000 }, async t => {
+test('phone 390x844 with full list: no side scroll, long name and role with ellipsis', { skip: !CHROME, timeout: 60000 }, async t => {
   const agentes = { ...REGISTRO.agentes, longo: reg('Atendimento da loja do centro de São Paulo', 'atendimento', { papel: 'Coordenador geral', grupo: 'Trabalho' }) };
   const p = await subir(t, { agentes, largura: 390, altura: 844, conversas: { ultimasPorAgente: async () => ({ longo: { quando: meioDia(0), texto: 'x'.repeat(140), minha: false } }) } });
   const c = await p.evaluate(() => ({ rolagem: document.documentElement.scrollWidth - innerWidth, estoura: [...document.querySelectorAll('.eq-item')].filter((e) => e.getBoundingClientRect().right > innerWidth + 0.5).length }));
@@ -515,7 +515,7 @@ test('celular 390x844 com a lista cheia: sem rolagem lateral, nome e papel longo
   assert.ok(gear.w >= 44);
 });
 
-// Fotos (FOTOS=<pasta>): três agentes e vinte e poucos, com e sem algo esperando, em três larguras, claro e escuro.
+// Photos (FOTOS=<folder>): three agents and twenty-odd, with and without something waiting, three widths, light and dark.
 const TIPOS = ['financas', 'agenda', 'trabalho', 'vendas', 'atendimento', 'carreira', 'prospeccao', 'ideias', 'divulgacao'];
 const NOMES = ['Vic', 'Ana', 'Desenvolvedor', 'Paty', 'Bob', 'Calvin', 'Prospecção', 'Nutricionista', 'Zeca', 'Cobranças', 'Reuniões', 'Suporte da loja', 'Contratos', 'Viagens', 'Leitura', 'Estoque', 'Marketing', 'Casa', 'Currículo', 'Impostos', 'Clientes antigos', 'Pesquisa'];
 const GRUPOS = [null, 'Trabalho', 'Trabalho', 'Trabalho', 'Trabalho', 'Trabalho', 'Trabalho', null, 'Loja', 'Loja', 'Loja', 'Loja', 'Loja', 'Pessoal', 'Pessoal', 'Loja', 'Loja', 'Pessoal', 'Estudos', 'Pessoal', 'Trabalho', 'Estudos'];
@@ -533,7 +533,7 @@ const daCena = ({ cheia, pedidos }) => ({ agentes: cheia ? muitos : poucos, conv
 } });
 for (const [largura, altura] of [[1440, 900], [1920, 1080], [390, 844]]) for (const escuro of [false, true]) for (const cheia of [false, true]) for (const pedidos of [0, 1, 2]) {
   const arquivo = `${cheia ? 'muitos' : 'tres'}-${['nada', 'um', 'varios'][pedidos]}-${largura}-${escuro ? 'escuro' : 'claro'}`;
-  test(`foto ${arquivo}`, { skip: !CHROME || !process.env.FOTOS, timeout: 60000 }, async t => {
+  test(`photo ${arquivo}`, { skip: !CHROME || !process.env.FOTOS, timeout: 60000 }, async t => {
     const p = await subir(t, { ...daCena({ cheia, pedidos }), largura, altura, escuro });
     await p.waitForFunction(() => [...document.images].every((i) => i.complete)); await p.waitForTimeout(700);
     await p.screenshot({ path: join(process.env.FOTOS, `${arquivo}.png`), fullPage: true });
@@ -544,13 +544,13 @@ for (const largura of [1440, 390]) for (const [arquivo, opcoes] of [
   ['sem-agentes', { agentes: {} }],
   ['erro', { rotas: (ctx) => ctx.route((u) => u.pathname === '/api/agentes', r => r.fulfill({ status: 500, json: { erro: 'x' } })) }],
   ['carregando', { esperar: '.osso-tela', rotas: (ctx) => ctx.route((u) => u.pathname === '/api/agentes', () => {}) }],
-]) test(`foto ${arquivo}-${largura}`, { skip: !CHROME || !process.env.FOTOS, timeout: 60000 }, async t => {
+]) test(`photo ${arquivo}-${largura}`, { skip: !CHROME || !process.env.FOTOS, timeout: 60000 }, async t => {
   const p = await subir(t, { ...opcoes, largura }); await p.waitForTimeout(900);
   await p.screenshot({ path: join(process.env.FOTOS, `${arquivo}-${largura}.png`), fullPage: true });
 });
 
-// As linhas: uma altura e uma largura só, rosto, texto e hora nas mesmas réguas, nada um sobre o outro nem fora da tela.
-for (const largura of [1440, 1920, 1024, 768, 390]) for (const cheia of [false, true]) test(`linhas a ${largura}, ${cheia ? 'muitas' : 'duas'}: mesma altura, mesmas réguas, sem rolagem lateral`, { skip: !CHROME, timeout: 60000 }, async t => {
+// Lines: one height and width only, face, text and time on same rulers, nothing over other or off screen.
+for (const largura of [1440, 1920, 1024, 768, 390]) for (const cheia of [false, true]) test(`lines at ${largura}, ${cheia ? 'muitas' : 'duas'}: same height, same rules, no side scroll`, { skip: !CHROME, timeout: 60000 }, async t => {
   const p = await subir(t, { ...daCena({ cheia, pedidos: 1 }), largura });
   const c = await p.evaluate(() => {
     const caixa = (e) => { const r = e.getBoundingClientRect(); return { x: Math.round(r.left), d: Math.round(r.right), y: Math.round(r.top), p: Math.round(r.bottom), w: Math.round(r.width), h: Math.round(r.height) }; };
@@ -568,14 +568,14 @@ for (const largura of [1440, 1920, 1024, 768, 390]) for (const cheia of [false, 
   }
 });
 
-// Com modelo conectado (sem o aviso do topo), como na instalação em uso.
+// With model connected (without top notice), as in installation in use.
 const comModelo = (ctx) => ctx.route((u) => u.pathname === '/api/agente', r => r.fulfill({ json: { agente: {} } }));
-test('o time cabe na janela: com oito agentes a 1440x900 a página não rola', { skip: !CHROME, timeout: 60000 }, async t => {
+test('team fits window: with eight agents at 1440x900 page does not scroll', { skip: !CHROME, timeout: 60000 }, async t => {
   const p = await subir(t, { agentes: REGISTRO.agentes, largura: 1440, altura: 900, rotas: comModelo });
   assert.ok(await p.evaluate(() => document.documentElement.scrollHeight - innerHeight) <= 0);
 });
 
-test('trabalhando: a linha diz "Trabalhando" e a última mensagem fica; pedido esperando vence', { skip: !CHROME, timeout: 60000 }, async t => {
+test('working: line says "Trabalhando" and last message stays; waiting request wins', { skip: !CHROME, timeout: 60000 }, async t => {
   const p = await subir(t, daCena({ cheia: true, pedidos: 0 }));
   const dev = p.locator('.eq-item', { hasText: 'Desenvolvedor' });
   await dev.locator('.eq-trabalha').waitFor();
@@ -591,7 +591,7 @@ test('trabalhando: a linha diz "Trabalhando" e a última mensagem fica; pedido e
   assert.match(await q.locator('.eq-item.trabalhando .eq-estado').textContent(), /1 pedido esperando você/);
 });
 
-test('muito pedido rola dentro do painel, e o último botão se alcança pelo teclado', { skip: !CHROME, timeout: 60000 }, async t => {
+test('many requests scroll inside panel, and last button reachable by keyboard', { skip: !CHROME, timeout: 60000 }, async t => {
   const pedidos = Array.from({ length: 8 }, (_, i) => ({ ...PEDIDOS[0], id: `p${i}`, agente: 'financas' }));
   const p = await subir(t, { largura: 1440, rotas: async ctx => { await comModelo(ctx); await ctx.route('**/api/aprovacoes/pendentes', r => r.fulfill({ json: { aprovacoes: pedidos } })); } });
   const caixa = await p.locator('.lado-espera').boundingBox();
@@ -601,17 +601,17 @@ test('muito pedido rola dentro do painel, e o último botão se alcança pelo te
   assert.ok(b.y >= painel.y && b.y + b.height <= painel.y + painel.height, 'o foco traz o botão para a vista');
 });
 
-// Equipe e Conexões usam a mesma largura: mesma borda esquerda e direita. Na Conexões o conteúdo é o #tela (87169a8 tirou o .duas).
-test('A 1920 a Equipe usa a largura toda, igual a Conexões', { skip: !CHROME, timeout: 60000 }, async t => {
+// Team and Connections use same width: same left and right edge. On Connections content is #tela (87169a8 removed .duas).
+test('At 1920 Team uses full width, like Connections', { skip: !CHROME, timeout: 60000 }, async t => {
   const p = await subir(t, { largura: 1920, altura: 1000 });
   const bordas = (s) => p.evaluate((x) => { const r = document.querySelector(x).getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right)]; }, s);
   const equipe = await bordas('.equipe');
-  // Sem Composio no teste, a tela guarda as colunas: espera ela decidir (o passo aparece) e as mostra.
+  // Without Composio in test, screen keeps columns: waits it to decide (step appears) and shows.
   await p.goto(new URL('/conexoes', p.url()).href); await p.waitForSelector('#passo:not([hidden])'); await p.evaluate(() => { document.getElementById('tela').hidden = false; });
   assert.deepEqual(equipe, await bordas('#tela'));
 });
 
-test('Esperando você vazio é o desenho, sem o título à vista, que aparece quando há pedido', { skip: !CHROME, timeout: 60000 }, async t => {
+test('empty Waiting for you is the drawing, without the visible title, which shows when there is a request', { skip: !CHROME, timeout: 60000 }, async t => {
   for (const largura of [1280, 390]) {
     const vazio = await subir(t, { largura, altura: 844 });
     await vazio.locator('#espera .vazio').waitFor();
@@ -626,11 +626,11 @@ test('Esperando você vazio é o desenho, sem o título à vista, que aparece qu
   assert.equal(await p.locator('#t-espera').isVisible(), true);
   assert.ok((await p.locator('#t-espera').boundingBox()).width > 40);
   assert.equal(await p.locator('#espera-n').textContent(), '1');
-  // O pedido carrega a cor de quem pediu, no círculo do rosto.
+  // Request carries color of who asked, in face circle.
   assert.notEqual(await p.locator('#espera .aviso .ag-av').evaluate(e => getComputedStyle(e).backgroundColor), 'rgba(0, 0, 0, 0)');
 });
 
-test('cards do Desenvolvedor contam no crachá dele e levam o rosto dele', { skip: !CHROME, timeout: 60000 }, async t => {
+test('Developer cards count on its badge and carry its face', { skip: !CHROME, timeout: 60000 }, async t => {
   const conversa = '00000000-0000-4000-8000-000000000007';
   const agentes = { dev: reg('Desenvolvedor', 'trabalho', { grupo: 'pessoal', esteira: { etapas: { grill: true, produto: true, design: true, dev: true, qa: true, review: true, seguranca: false }, freios: { voltas: 5, semProgresso: 2, mesmaFalha: 3, processos: 2 } } }) };
   const p = await subir(t, { agentes, modulos: { desenvolvedor: true }, rotas: async ctx => {
@@ -643,7 +643,7 @@ test('cards do Desenvolvedor contam no crachá dele e levam o rosto dele', { ski
   assert.equal(await p.locator('#espera a.card-esperando .ag-av').count(), 2);
 });
 
-test('dono sem outros agentes: a lista convida a criar o primeiro', { skip: !CHROME, timeout: 60000 }, async t => {
+test('owner without other agents: list invites creating first', { skip: !CHROME, timeout: 60000 }, async t => {
   const p = await subir(t, { agentes: {}, largura: 390, altura: 844 });
   const criar = p.locator('#equipe a.eq-criar');
   await criar.waitFor();
@@ -654,7 +654,7 @@ test('dono sem outros agentes: a lista convida a criar o primeiro', { skip: !CHR
   assert.ok((await criar.boundingBox()).height >= 52);
 });
 
-test('erro ao ler a equipe: a Revy fica, a lista diz o que houve e oferece tentar de novo', { skip: !CHROME, timeout: 60000 }, async t => {
+test('error reading team: Revy stays, list says what happened and offers retry', { skip: !CHROME, timeout: 60000 }, async t => {
   let falhar = true;
   const p = await subir(t, { rotas: async ctx => { await ctx.route((u) => u.pathname === '/api/agentes', r => falhar ? r.fulfill({ status: 500, json: { erro: 'x' } }) : r.fallback()); } });
   await p.locator('#equipe .eq-erro').waitFor();
@@ -667,7 +667,7 @@ test('erro ao ler a equipe: a Revy fica, a lista diz o que houve e oferece tenta
   assert.equal(await p.locator('#equipe .eq-erro').count(), 0);
 });
 
-test('esqueleto no formato da tela: a linha da Revy e as dos agentes, sem vazar a 390 nem mudar de lugar', { skip: !CHROME, timeout: 60000 }, async t => {
+test('screen-shaped skeleton: Revy line and agent ones, without leaking at 390 or moving', { skip: !CHROME, timeout: 60000 }, async t => {
   let soltar; const segura = new Promise((r) => { soltar = r; });
   const p = await subir(t, { largura: 390, altura: 844, esperar: null, rotas: async ctx => { await ctx.route((u) => u.pathname === '/api/agentes', async r => { await segura; await r.fallback(); }); } });
   await p.locator('#equipe[aria-busy=true] > .osso-tela').waitFor();
@@ -681,7 +681,7 @@ test('esqueleto no formato da tela: a linha da Revy e as dos agentes, sem vazar 
   assert.deepEqual(await onde(), antes, 'nada pula quando os dados chegam');
 });
 
-// Tudo em dia: o desenho que ocupa o painel quando nada espera a pessoa.
+// All caught up: the drawing that fills the panel when nothing waits for the person.
 const nine = { agentes: Object.fromEntries(Array.from({ length: 8 }, (_, i) => [`x${i}`, reg(`Agente ${i}`, 'financas', { criadoEm: `2026-12-01T00:00:0${i}.000Z` })])) };
 const measure = (p) => p.evaluate(async () => {
   const box = (s) => document.querySelector(s).getBoundingClientRect();

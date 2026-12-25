@@ -1,5 +1,5 @@
-// O painel de verdade com tarefas de mentira, para os testes de navegador do quadro por agente e do popup. As rotas /api/esteira são
-// respondidas no navegador, e as que mudam a tarefa mudam a lista daqui (`estado.cards`), como o servidor faria.
+// Real dashboard with fake tasks, for browser tests of board per agent and popup. /api/esteira routes
+// answered in browser, and ones changing task change list here (`estado.cards`), as server would.
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -34,8 +34,8 @@ export const TAREFAS = () => [
 export const PLANO = '# Guardar o carrinho\n\n## Critérios de aceite\n1. O carrinho volta por 30 dias.\n   Como verificar: feche e abra o navegador.\n2. <img src=x onerror="window.furou=1"> não vira imagem.\n\n## Entregas\n1. Guardar no navegador (Critérios: 1) (Área: carrinho)\n2. Juntar ao entrar (Critérios: 2) (Área: login)\n';
 const TEMPOS = Object.entries({ grill: 6, produto: 5, design: 9, dev: 34, review: 4 }).map(([etapa, min]) => ({ etapa, ms: min * 60000, entrada: 1, cacheLido: 0, cacheEscrito: 0, saida: 1 }));
 export const TODAS = { etapas: { grill: true, produto: true, design: true, dev: true, qa: true, review: true, seguranca: true } };
-// O que /api/esteira/card manda além do cartão.
-// As contas do menu "Trocar a conta": uma cheia e uma livre.
+// What /api/esteira/card sends beyond card.
+// "Switch account" menu accounts: one full and one free.
 export const CONTAS = [
   { nome: 'pessoal', estado: 'logado', limites: { lidoEm: AGORA, janelas: { cincoHoras: { uso: 1, renovaEm: AGORA + 3 * 3600000 }, seteDias: { uso: 0.62, renovaEm: AGORA + 4 * 86400000 } } } },
   { nome: 'trabalho', estado: 'logado', limites: { lidoEm: AGORA, janelas: { cincoHoras: { uso: 0.12, renovaEm: AGORA + 3600000 }, seteDias: { uso: 0.3, renovaEm: AGORA + 2 * 86400000 } } } },
@@ -67,15 +67,15 @@ export async function subir(t, { chat = true } = {}) {
   return { url, cookie: e.headers.get('set-cookie').split(';')[0] };
 }
 /**
- * Abre a página. `cards`: a lista; `detalhes`: { numero: extra } do card aberto; `recusar`: { rota: { status, erro } }. Devolve a página e
- * `estado`, com `cards`, `detalhes`, `recusar`, `posts` ([rota, corpo]), `rede` (false: tudo falha) e `erros` da página.
+ * Opens page. `cards`: list; `detalhes`: { numero: extra } of open card; `recusar`: { route: { status, erro } }. Returns page and
+ * `estado`, with `cards`, `detalhes`, `recusar`, `posts` ([route, body]), `rede` (false: all fails) and page `erros`.
  */
 export async function abrirQuadro(t, navegador, { largura = 1635, altura = 860, cards = TAREFAS(), detalhes = {}, arquivos = null, tema = 'dark', idioma = 'pt', caminho = '/quadro?agente=dev', movimento = 'reduce', esperar = true, espera = 0, toque = false } = {}) {
   const srv = await subir(t), ctx = await navegador.newContext({ viewport: { width: largura, height: altura }, locale: idioma === 'en' ? 'en-US' : 'pt-BR', reducedMotion: movimento, serviceWorkers: 'block', hasTouch: toque });
   t.after(() => ctx.close());
   const [nome, valor] = srv.cookie.split('=');
   await ctx.addCookies([{ name: nome, value: valor, url: srv.url }, ...(idioma === 'en' ? [{ name: 'painel_idioma', value: 'en', url: srv.url }] : [])]);
-  await ctx.addInitScript((v) => { try { localStorage.setItem('revy-tema', v); } catch { /* página sem origem */ } }, tema);
+  await ctx.addInitScript((v) => { try { localStorage.setItem('revy-tema', v); } catch { /* page without origin */ } }, tema);
   const p = await ctx.newPage(), estado = { cards, detalhes, arquivos, recusar: {}, posts: [], rede: true, erros: [], leituras: [], vps: { conversas: [], rotinas: [] }, espera };
   p.on('pageerror', (e) => estado.erros.push(e.message)); p.on('console', (m) => { if (/Content Security|Refused/.test(m.text())) estado.erros.push(m.text()); });
   const json = (rota, corpo, status = 200) => rota.fulfill({ status, contentType: 'application/json', body: JSON.stringify(corpo) });

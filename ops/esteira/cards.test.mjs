@@ -7,7 +7,7 @@ import { cardDaConversa, cardsDaOrigem, criarCard, esperandoDeploy, evento, even
 const novo = (banco, extra = {}) => criarCard(banco, { agente: "dev", pessoa: "gustavo", repo: "gustavocardoso/x", projeto: "x", titulo: "T", pedido: "P", conversa: randomUUID(), ...extra });
 const DIA = 24 * 3600 * 1000;
 
-test("criar e ler: nasce em grill, etapa grill, volta 0, retomar false", { skip: semBanco }, async (t) => {
+test("create and read: born in grill, stage grill, round 0, retomar false", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const c = await novo(banco);
   assert.equal(c.estado, "grill");
@@ -22,7 +22,7 @@ test("criar e ler: nasce em grill, etapa grill, volta 0, retomar false", { skip:
   assert.equal((await listarCards(banco, { agente: "dev", estados: ["feito"] })).length, 0);
 });
 
-test("origem: vários cards na mesma conversa de origem, cada um com a conversa dele; sem origem, nada muda", { skip: semBanco }, async (t) => {
+test("origin: several cards in same origin conversation, each with own conversation; without origin, nothing changes", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true }), origem = randomUUID();
   const antigo = await novo(banco), a = await novo(banco, { origem, nivel: "rapida" }), b = await novo(banco, { origem }), alheio = await novo(banco, { origem, pessoa: "outra" });
   assert.deepEqual([antigo.origem, antigo.ordem, antigo.nivel, a.nivel], [null, null, null, "rapida"]);
@@ -32,7 +32,7 @@ test("origem: vários cards na mesma conversa de origem, cada um com a conversa 
   assert.equal(await cardDaConversa(banco, origem), null, "a conversa do chat não é a de nenhum card");
 });
 
-test("fila: vale o lugar escolhido; sem ele, o número", { skip: semBanco }, async (t) => {
+test("queue: chosen place counts; without it, number", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const [a, b, c] = [await novo(banco), await novo(banco), await novo(banco)];
   for (const x of [a, b, c]) await mudar(banco, x.numero, { estado: "na-fila" });
@@ -42,7 +42,7 @@ test("fila: vale o lugar escolhido; sem ele, o número", { skip: semBanco }, asy
   assert.equal((await proximoNaFila(banco, new Date())).numero, c.numero);
 });
 
-test("cardDaConversa acha o card pela conversa", { skip: semBanco }, async (t) => {
+test("cardDaConversa finds card by conversation", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const conversa = randomUUID();
   const c = await novo(banco, { conversa });
@@ -51,7 +51,7 @@ test("cardDaConversa acha o card pela conversa", { skip: semBanco }, async (t) =
   assert.equal(await cardDaConversa(banco, randomUUID()), null);
 });
 
-test("mudar com despacho de outra rodada devolve null e nada muda", { skip: semBanco }, async (t) => {
+test("mudar with another round dispatch returns null and nothing changes", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const c = await novo(banco);
   await mudar(banco, c.numero, { despacho: "b" });
@@ -61,7 +61,7 @@ test("mudar com despacho de outra rodada devolve null e nada muda", { skip: semB
   assert.equal((await lerCard(banco, c.numero)).semProgresso, 1);
 });
 
-test("mudar com `de`: só grava se o card está num dos estados", { skip: semBanco }, async (t) => {
+test("mudar with `de`: only writes if card in one of states", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const c = await novo(banco);
   assert.equal(await mudar(banco, c.numero, { estado: "fazendo" }, { de: ["na-fila"] }), null);
@@ -69,7 +69,7 @@ test("mudar com `de`: só grava se o card está num dos estados", { skip: semBan
   assert.equal((await mudar(banco, c.numero, { estado: "na-fila" }, { de: ["grill", "fazendo"] })).estado, "na-fila");
 });
 
-test("mudar com `nivelDe`: só grava se o nível e o mínimo são os do card lido; nível fora da lista é recusado", { skip: semBanco }, async (t) => {
+test("mudar with `nivelDe`: only writes if level and minimum are read card's; level outside list refused", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const c = await novo(banco);
   assert.deepEqual([c.nivel, c.nivelMinimo], [null, null]);
@@ -82,7 +82,7 @@ test("mudar com `nivelDe`: só grava se o nível e o mínimo são os do card lid
   await assert.rejects(mudar(banco, c.numero, { nivel: "urgente" }), /check/);
 });
 
-test("mudar para feito grava fim; tela e retomar gravam", { skip: semBanco }, async (t) => {
+test("mudar to feito writes fim; tela and retomar write", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const c = await novo(banco);
   const m = await mudar(banco, c.numero, { tela: false, retomar: true });
@@ -93,13 +93,13 @@ test("mudar para feito grava fim; tela e retomar gravam", { skip: semBanco }, as
   assert.ok(f.fim instanceof Date);
 });
 
-test("estado fora dos 8 dá erro do banco", { skip: semBanco }, async (t) => {
+test("state outside the 8 gives database error", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const c = await novo(banco);
   await assert.rejects(mudar(banco, c.numero, { estado: "inventado" }), /check/);
 });
 
-test("proximoNaFila pula retomar_em no futuro e devolve o mais antigo", { skip: semBanco }, async (t) => {
+test("proximoNaFila skips future retomar_em and returns oldest", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const agora = new Date();
   const a = await novo(banco);
@@ -112,7 +112,7 @@ test("proximoNaFila pula retomar_em no futuro e devolve o mais antigo", { skip: 
   assert.equal((await proximoNaFila(banco, new Date(agora.getTime() + 2 * DIA))).numero, a.numero);
 });
 
-test("vencidosParaLimpar devolve só o feito antigo e some depois de limpoEm", { skip: semBanco }, async (t) => {
+test("vencidosParaLimpar returns only old feito and vanishes after limpoEm", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const agora = new Date();
   const velho = await novo(banco);
@@ -124,7 +124,7 @@ test("vencidosParaLimpar devolve só o feito antigo e some depois de limpoEm", {
   assert.deepEqual(await vencidosParaLimpar(banco, agora), []);
 });
 
-test("resposta duas vezes ao mesmo id: só a primeira grava; outro card grava", { skip: semBanco }, async (t) => {
+test("answer twice same id: only first writes; another card writes", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const a = await novo(banco);
   const b = await novo(banco);
@@ -136,7 +136,7 @@ test("resposta duas vezes ao mesmo id: só a primeira grava; outro card grava", 
   assert.equal(await evento(banco, a.numero, "pergunta", { id: "p1" }), true);
 });
 
-test("respostas simultâneas à mesma pergunta: exatamente uma vale", { skip: semBanco }, async (t) => {
+test("simultaneous answers to same question: exactly one counts", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const a = await novo(banco);
   const r = await Promise.all(Array.from({ length: 5 }, (_, i) => evento(banco, a.numero, "resposta", { id: "p9", texto: String(i) })));
@@ -144,7 +144,7 @@ test("respostas simultâneas à mesma pergunta: exatamente uma vale", { skip: se
   assert.equal((await eventos(banco, a.numero)).length, 1);
 });
 
-test("eventos respeita desde e a ordem", { skip: semBanco }, async (t) => {
+test("eventos respects desde and order", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const a = await novo(banco);
   await evento(banco, a.numero, "x", { n: 1 });
@@ -154,7 +154,7 @@ test("eventos respeita desde e a ordem", { skip: semBanco }, async (t) => {
   assert.deepEqual((await eventos(banco, a.numero, { desde: todos[0].id })).map((e) => e.dados.n), [2]);
 });
 
-test("card nasce sem repo nem projeto e guarda o modelo", { skip: semBanco }, async (t) => {
+test("card born without repo or project and keeps model", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const c = await criarCard(banco, { agente: "dev", pessoa: "gustavo", titulo: "T", pedido: "P", conversa: randomUUID() });
   assert.equal(c.repo, null);
@@ -165,7 +165,7 @@ test("card nasce sem repo nem projeto e guarda o modelo", { skip: semBanco }, as
   assert.equal((await lerCard(banco, m.numero)).modelo, "sonnet");
 });
 
-test("card guarda o esforço escolhido no Novo pedido; sem ele, null", { skip: semBanco }, async (t) => {
+test("card keeps effort chosen on New request; without it, null", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const c = await criarCard(banco, { agente: "dev", pessoa: "gustavo", titulo: "T", pedido: "P", conversa: randomUUID(), modelo: "claude-code-deepseek", esforco: "max" });
   assert.deepEqual([c.modelo, c.esforco], ["claude-code-deepseek", "max"]);
@@ -174,7 +174,7 @@ test("card guarda o esforço escolhido no Novo pedido; sem ele, null", { skip: s
   assert.equal((await mudar(banco, c.numero, { esforco: "low" })).esforco, "low");
 });
 
-test("mudar grava repo, projeto e modelo", { skip: semBanco }, async (t) => {
+test("mudar writes repo, project and model", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const c = await novo(banco);
   const depois = await mudar(banco, c.numero, { repo: "acme/app", projeto: null, modelo: "opus" });
@@ -183,7 +183,7 @@ test("mudar grava repo, projeto e modelo", { skip: semBanco }, async (t) => {
   assert.equal(depois.modelo, "opus");
 });
 
-test("reposUsados: distintos do agente, do card mais novo ao mais velho", { skip: semBanco }, async (t) => {
+test("reposUsados: distinct of agent, newest card to oldest", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   await novo(banco, { repo: "acme/app" });
   await novo(banco, { repo: "gustavocardoso/x" });
@@ -194,7 +194,7 @@ test("reposUsados: distintos do agente, do card mais novo ao mais velho", { skip
   assert.deepEqual(await reposUsados(banco, { agente: "dev", limite: 1 }), ["acme/app"]);
 });
 
-test("esperandoDeploy: entrou com commit dos últimos 7 dias, sem no-ar depois dele", { skip: semBanco }, async (t) => {
+test("esperandoDeploy: merged with commit of last 7 days, without no-ar after it", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const agora = new Date("2026-12-13T17:00:00Z");
   const a = await novo(banco), b = await novo(banco), c = await novo(banco), d = await novo(banco), e = await novo(banco);
@@ -205,7 +205,7 @@ test("esperandoDeploy: entrou com commit dos últimos 7 dias, sem no-ar depois d
   await evento(banco, c.numero, "entrou", dados(null));
   await evento(banco, d.numero, "entrou", dados("d".repeat(40)));
   await banco.consultar("update esteira_eventos set quando = $1 where card = $2", [new Date(agora.getTime() - 8 * DIA), d.numero]);
-  // Duas PRs no mesmo card: o no-ar da primeira não cobre a segunda.
+  // Two PRs on the same card: the first's deployed does not cover the second.
   await evento(banco, e.numero, "entrou", dados("e".repeat(40)));
   await evento(banco, e.numero, "no-ar", { commit: "e".repeat(40), entrou: 0 });
   const lista = await esperandoDeploy(banco, agora);

@@ -1,8 +1,8 @@
-// Quem é dono de cada conta da Composio. Um app pode ter várias contas (vários Gmails, várias agendas); cada uma é
-// "empresa" ("Da equipe" na tela: o dono usa e pode dar a pessoas da equipe pelos agentes) ou do dono ("Só minha": nunca
-// sai dele, nem por agente). O colaborador só usa conta da equipe, dentro de um agente (contasDoColaborador).
-// O arquivo (config/composio-contas.json) guarda só id, app, apelido e dona: nenhum segredo.
-// Este módulo não importa composio.mjs nem composio-mcp.mjs: os dois dependem dele.
+// Who owns each Composio account. An app may have several accounts (several Gmails, several calendars); each is
+// "empresa" ("Da equipe" on screen: the owner uses it and can give it to team people through the agents) or the owner's ("Só minha": never
+// leaves them, not even through an agent). A collaborator only uses a team account, inside an agent (contasDoColaborador).
+// The file (config/composio-contas.json) keeps only id, app, nickname and owner: no secret.
+// This module imports neither composio.mjs nor composio-mcp.mjs: both depend on it.
 import { existsSync, readFileSync } from 'node:fs';
 import { erro, gravarAtomico, ID_CONTA } from '../comum/util.mjs';
 import { arquivoComposioContas } from '../comum/caminhos.mjs';
@@ -21,8 +21,8 @@ const resultados = r => {
   return (typeof texto === 'string' ? JSON.parse(texto) : texto)?.data?.results;
 };
 
-// Contas ativas dos apps pedidos: uma entrada por conta, com id, apelido (alias da Composio; vazio nas contas antigas)
-// e e-mail quando a Composio devolve.
+// Active accounts of the requested apps: one entry per account, with id, nickname (Composio alias; empty on old accounts)
+// and email when Composio returns it.
 export async function listarAtivas(chamar, toolkits) {
   const r = await chamar('COMPOSIO_MANAGE_CONNECTIONS', { toolkits: toolkits.map(name => ({ name, action: 'list' })) });
   if (r?.isError) throw new Error('Composio recusou a listagem');
@@ -37,14 +37,14 @@ export async function listarAtivas(chamar, toolkits) {
   });
 }
 
-// ---- arquivo ----
-// Arquivo ausente: as contas saem do integracoes.json, que já guardava os rótulos que o brain usava em `contas`.
+// ---- file ----
+// Missing file: the accounts come from integracoes.json, which already kept the labels the brain used in `contas`.
 const contasDoIntegracoes = raiz => Object.fromEntries((lerIntegracoes(raiz).composio?.contas ?? [])
   .filter(c => typeof c?.conta === 'string' && ID_CONTA.test(c.conta))
   .map(c => [c.conta, { toolkit: c.app, dona: EMPRESA, apelido: c.rotulo }]));
 
-// Arquivo que existe mas não é um JSON com `contas` (edição à mão quebrada) NÃO vale como vazio: leitura que o tratasse assim
-// passaria toda conta para "empresa" e gravaria por cima. Lança erro 500 e quem escreve não escreve.
+// A file that exists but is not a JSON with `contas` (a broken hand edit) does NOT count as empty: a read treating it so
+// would turn every account into "empresa" and write over it. Throws error 500 and whoever writes does not write.
 function lerRegistro(arquivo) {
   let j;
   try { j = JSON.parse(readFileSync(arquivo, 'utf8')); } catch { j = null; }
@@ -69,11 +69,11 @@ export function salvarDonas(raiz, d) {
   return d;
 }
 
-// ---- regra ----
-// Conta nova sem registro: se o painel a registrou antes de abrir o link (pendente, casado pelo apelido), ganha aquela dona.
-// Senão, antes da migração vira "empresa" (as que já estavam ligadas); depois, fica sem dona e ninguém a usa até um dono
-// decidir. A migração só fecha com `completa` (a lista de TODOS os apps do catálogo): fechar com a lista de um app só
-// deixava as contas dos outros apps sem dona (11 nov 2026). Devolve { d, mudou } sem tocar no disco.
+// ---- rule ----
+// New account without a record: if the dashboard registered it before opening the link (pending, matched by nickname), it gets that owner.
+// Otherwise, before the migration it becomes "empresa" (those already connected); after, it stays without owner and nobody uses it until an owner
+// decides. The migration only closes with `completa` (the list of ALL catalog apps): closing with a single app's list
+// left the other apps' accounts without owner (11 Nov 2026). Returns { d, mudou } without touching disk.
 export function reconciliar(antes, ativas, agora = Date.now(), completa = false) {
   const d = { migrado: antes.migrado, contas: { ...antes.contas }, pendentes: antes.pendentes.filter(p => agora - p.em < PENDENTE_VALE_MS) };
   let mudou = d.pendentes.length !== antes.pendentes.length;
@@ -95,20 +95,20 @@ export function reconciliar(antes, ativas, agora = Date.now(), completa = false)
   return { d, mudou };
 }
 
-// Nome para mostrar e para o agente escolher: o apelido; sem ele, o e-mail; sem e-mail, o id.
+// Name to show and for the agent to pick: the nickname; without it, the email; without email, the id.
 export const apelidoDe = (a, reg) => a.alias || reg?.apelido || a.conta || a.id;
 
 const juntar = (ativas, d) => ativas.map(a => ({ ...a, apelido: apelidoDe(a, d.contas[a.id]), dona: d.contas[a.id]?.dona ?? null }));
 
-// Lê o disco, concilia com as contas vivas, grava se mudou e devolve as contas com apelido e dona.
+// Reads the disk, reconciles with the live accounts, writes if changed and returns the accounts with nickname and owner.
 export function sincronizarContas({ raiz, ativas, agora = Date.now(), completa = false }) {
   const { d, mudou } = reconciliar(lerDonas(raiz), ativas, agora, completa);
   if (mudou) salvarDonas(raiz, d);
   return juntar(ativas, d);
 }
 
-// O registro em disco já migrado, sem rede: é o que o adaptador do agente e o panorama da voz usam para não esperar a
-// Composio a cada conversa. Antes da migração devolve null (aí quem chama precisa consultar a Composio).
+// The already migrated record on disk, without network: it is what the agent adapter and the voice overview use so as not to wait for
+// Composio on every conversation. Before the migration returns null (then the caller needs to ask Composio).
 export function contasDoRegistro(raiz) {
   const d = lerDonas(raiz);
   if (!d.migrado) return null;
@@ -117,24 +117,24 @@ export function contasDoRegistro(raiz) {
 
 export const ehDono = (raiz, pessoa) => lerPessoas(raiz)[pessoa]?.dono === true;
 
-// A conta que esta pessoa pode usar: da empresa, ou dela mesma. Quem não é dono não usa nenhuma.
+// The account this person may use: the company's, or their own. Whoever is not an owner uses none.
 export function podeUsar(conta, pessoa, dono) {
   return dono === true && !!conta.dona && (conta.dona === EMPRESA || conta.dona === pessoa);
 }
 export const soDaEmpresa = contas => contas.filter(c => c.dona === EMPRESA);
 
-// Dois portões (decisão de 11 dez 2026): dentro de um agente, o colaborador usa a conta que está nas `contas` do agente E
-// nas `contas` da ficha dele, e só se ela é da equipe. Ficha sem `contas` (de antes da regra): vale a união das contas dos
-// agentes liberados a ele, só as da equipe, que é o que ele já alcançava. Lista vazia é nenhuma.
-// `agentes` é o registro (lerAgentes); `donas`, id -> dona. Devolve os ids, em ordem.
+// Two gates (decision of 11 Dec 2026): inside an agent, the collaborator uses the account that is in the agent's `contas` AND
+// in their sheet's `contas`, and only if it is the team's. A sheet without `contas` (from before the rule): the union of the accounts of the
+// agents released to them applies, team ones only, which is what they already reached. An empty list is none.
+// `agentes` is the registry (lerAgentes); `donas`, id -> owner. Returns the ids, in order.
 export function contasDoColaborador(perfil, agentes, donas) {
   const base = Array.isArray(perfil?.contas) ? perfil.contas
     : agentesDaPessoa(perfil, agentes ?? {}).flatMap(a => (Array.isArray(agentes[a]?.contas) ? agentes[a].contas : []));
   return [...new Set(base)].filter(id => typeof id === 'string' && donas?.[id] === EMPRESA).sort();
 }
 
-// Contas que `pessoa` pode usar num app. Com `chamar` confere na Composio (e migra); sem ele usa só o registro em disco.
-// É o ponto de entrada do adaptador MCP, da coleta e do panorama da voz.
+// Accounts `pessoa` may use in an app. With `chamar` checks on Composio (and migrates); without it uses only the disk record.
+// It is the entry point of the MCP adapter, the collection and the voice overview.
 export async function contasPermitidas(raiz, pessoa, toolkit, { chamar, agora, dono = ehDono(raiz, pessoa) } = {}) {
   if (!dono) return [];
   let lista;
@@ -146,7 +146,7 @@ export async function contasPermitidas(raiz, pessoa, toolkit, { chamar, agora, d
   return lista.filter(c => podeUsar(c, pessoa, dono));
 }
 
-// ---- edição pelo painel ----
+// ---- editing from the dashboard ----
 export function validarApelido(texto) {
   const a = String(texto ?? '').replace(/\s+/g, ' ').trim();
   if (!a || a.length > 40 || /[<>\u0000-\u001f]/.test(a)) throw Object.assign(new Error('Dê um apelido de até 40 letras, sem < ou >.'), { status: 400 });
@@ -159,7 +159,7 @@ export function apelidoLivre(raiz, toolkit, apelido, exceto = '') {
   if (usado) throw Object.assign(new Error('Já existe uma conta com esse apelido neste app. Escolha outro.'), { status: 400 });
 }
 
-// Anota quem será a dona da conta que ainda vai nascer do link de login (casa pelo apelido, que vai como alias no `add`).
+// Notes who will own the account yet to be born from the login link (matched by nickname, which goes as alias in `add`).
 export function registrarPendente(raiz, { toolkit, apelido, dona, agora = Date.now() }) {
   const d = lerDonas(raiz);
   d.pendentes = d.pendentes.filter(p => !(p.toolkit === toolkit && norm(p.apelido) === norm(apelido)));
@@ -176,7 +176,7 @@ export function atualizarConta(raiz, id, mudancas) {
   d.contas[id] = { toolkit: '', dona: null, apelido: '', ...d.contas[id], ...mudancas };
   return salvarDonas(raiz, d);
 }
-// Só as contas da empresa de um app: é o que a coleta de fatos e qualquer tarefa que grava na pasta compartilhada podem ler.
+// Only an app's company accounts: it is what fact collection and any task writing to the shared folder may read.
 export async function contasDaEmpresa(raiz, toolkit, { chamar, agora } = {}) {
   const lista = chamar ? sincronizarContas({ raiz, ativas: await listarAtivas(chamar, [toolkit]), agora })
     : Object.entries(lerDonas(raiz).contas).filter(([, c]) => c.toolkit === toolkit).map(([id, c]) => ({ toolkit, id, alias: c.apelido, conta: '', apelido: c.apelido || id, dona: c.dona }));

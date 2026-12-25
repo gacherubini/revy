@@ -1,5 +1,5 @@
-// As peças da tela Monitor: nó, desenho e rosto. Tudo o que vem de fora entra como texto do nó, nunca como HTML; cor e
-// largura vão pelo CSSOM, porque a CSP não deixa atributo style.
+// The Monitor screen pieces: node, drawing and face. Everything from outside enters as node text, never as HTML; color and
+// width go through CSSOM, because CSP does not allow a style attribute.
 import { personagemDe, tomDe } from '/ajustes-pecas.mjs';
 
 function preencher(e, props, filhos) {
@@ -21,7 +21,7 @@ const TRACOS = {
 };
 export const icone = (nome) => s('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true', class: 'mo-i' }, TRACOS[nome].map((d) => s('path', { d })));
 
-// O rosto do agente no campo da cor dele. Agente que não existe mais fica com a inicial, e não com a cara da Revy.
+// The agent face in its color field. An agent no longer existing gets the initial, not Revy's face.
 export function rosto(a, tamanho = 32, { nome = false } = {}) {
   if (a?.apagado) return h('span', { class: `aj-rosto aj-pessoa tom-${tomDe(a.id)} mo-r${tamanho}`, ...(nome ? { role: 'img', 'aria-label': a.nome, title: a.nome } : { 'aria-hidden': 'true' }) }, [...a.nome][0]?.toUpperCase() ?? '?');
   return caraDe(personagemDe(a), tamanho, { alt: nome ? a.nome : '', cor: a?.cor });
@@ -30,5 +30,5 @@ export const caraDe = (personagem, tamanho, { alt = '', cor = null } = {}) => h(
   h('img', { src: `/personagens/${personagem}-rosto.png`, alt, width: tamanho, height: tamanho }));
 
 export const cartao = (titulo, lado, ...dentro) => h('section', { class: 'mo-cx' }, h('header', { class: 'mo-cab' }, h('h2', null, titulo), lado), dentro);
-// O link do botão que resolve, ou null. Dentro do próprio Monitor, quem troca de aba é o monitor.js (data-ir).
+// The solving button's link, or null. Inside Monitor itself, monitor.js switches tabs (data-ir).
 export const linkQueResolve = (r, sobre) => r && h('a', { class: 'mo-bt cheio', href: r.href, 'aria-label': sobre ? `${r.texto}: ${sobre}` : null, 'data-ir': r.href.startsWith('/monitor') ? '' : null }, r.texto);

@@ -1,8 +1,8 @@
-// O print da prévia de cada lead novo, gerado antes de ele responder: a vitrine (vitrine.mjs) com o site do molde do nicho,
-// o nome, a nota e a foto da loja, assinada pelo dono (`nome` dele em config/pessoas.json) ou, sem ele, pela persona do agente.
-// Um lead por vez por instalação, pelo relógio de 60 s do serviço. O PNG fica em <pasta da prospecção>/prints/<id do lead>.png
-// (nunca o nome da loja) e o lead guarda só `<id>.png`. O molde vem de `moldeDe`, que confere o caminho; o navegador filho
-// (print.mjs) roda travado, sem JavaScript e sem rede.
+// The preview screenshot of each new lead, generated before they answer: the showcase (vitrine.mjs) with the niche mold site,
+// the store name, rating and photo, signed by the owner (their `nome` in config/pessoas.json) or, without it, by the agent persona.
+// One lead at a time per installation, by the service's 60 s clock. The PNG stays in <prospecting folder>/prints/<lead id>.png
+// (never the store name) and the lead keeps only `<id>.png`. The mold comes from `moldeDe`, which checks the path; the child browser
+// (print.mjs) runs locked down, without JavaScript and without network.
 import { existsSync, mkdirSync, readdirSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -20,7 +20,7 @@ import { assinaturaSegura } from "./vitrine.mjs";
 
 const VITRINE = fileURLToPath(new URL("./vitrine.mjs", import.meta.url));
 
-/** Quem assina a vitrine: o nome do dono da instalação; sem ele, a persona do agente (se for um nome curto); senão ninguém. */
+/** Who signs the showcase: the installation owner's name; without it, the agent persona (if it is a short name); otherwise nobody. */
 export function assinaturaDaVitrine(raiz, listas) {
   return assinaturaSegura(nomeDoDono(raiz)) ?? assinaturaSegura(listas?.persona);
 }
@@ -34,7 +34,7 @@ export function criarPrints({
 }) {
   let gerando = false;
 
-  // Leads que podem precisar de print: do agente, WhatsApp, com abertura na fila ou já abordados, nicho com prévia "print".
+  // Leads that may need a screenshot: the agent's, WhatsApp, with opening queued or already approached, niche with preview "print".
   async function candidatos(agente, slugs) {
     const { rows } = await banco.consultar(
       `select l.id from prospeccao_leads l
@@ -47,7 +47,7 @@ export function criarPrints({
     return rows.map((r) => Number(r.id));
   }
 
-  /** Gera o print de um lead (se algum precisa). Devolve `gerou`, `falhou` (duas falhas, aviso aberto), `molde`, `nada` ou `ocupado`. */
+  /** Generates the screenshot of one lead (if any needs it). Returns `gerou`, `falhou` (two failures, notice open), `molde`, `nada` or `ocupado`. */
   async function passo(agente) {
     if (gerando) return "ocupado";
     gerando = true;
@@ -77,7 +77,7 @@ export function criarPrints({
           return "gerou";
         }
         if (r.motivo === "molde") {
-          // O molde do nicho não passou na conferência: avisa o dono uma vez (sem dado de lead) e segue para os outros nichos.
+          // The niche mold did not pass the check: tells the owner once (no lead data) and goes on to the other niches.
           moldeRuim.add(lead.nicho);
           await avisar(banco, { agente, tipo: "molde-ruim", agora: new Date(agora()) });
           continue;
@@ -89,18 +89,18 @@ export function criarPrints({
     } finally { gerando = false; }
   }
 
-  /** Um passo para cada agente, em fila: um print por vez na instalação. */
+  /** One step for each agent, in line: one screenshot at a time in the installation. */
   async function rodada(agentes) {
     for (const agente of agentes) if ((await passo(agente)) === "gerou") return;
   }
 
-  // Uma geração por agente e molde de cada vez (pedidos juntos dividem a mesma promessa); a falha vale por 30 s sem subir o Chromium de novo.
+  // One generation per agent and mold at a time (requests together share the same promise); the failure holds for 30 s without starting Chromium again.
   const emAndamento = new Map(), falhas = new Map();
   const FALHA_MS = 30_000;
 
   /**
-   * O print de amostra do molde ("Loja Exemplo", 4,8, 120 avaliações), guardado por molde e refeito se o molde mudou. Com `rascunho`
-   * (a pasta já conferida de um molde que o agente propôs, `nome` = a pasta dele), a amostra é desse rascunho.
+   * The mold's sample screenshot ("Loja Exemplo", 4.8, 120 reviews), kept per mold and redone if the mold changed. With `rascunho`
+   * (the already checked folder of a mold the agent proposed, `nome` = its folder), the sample is of that draft.
    */
   function amostra({ agente, molde, cidade, rascunho = null }) {
     const chave = `${agente}\n${rascunho ? `rascunho:${molde}` : molde}`;
@@ -118,7 +118,7 @@ export function criarPrints({
   async function gerarAmostra({ agente, molde, cidade, rascunho }) {
     const pastaMolde = rascunho ?? moldeDe(raiz, molde);
     const saida = join(pastaDePrints(agente), "..", "amostras", `${rascunho ? `rascunho-${molde}` : molde}.png`);
-    // Refeito se o molde ou o desenho da vitrine mudou.
+    // Redone if the mold or the showcase design changed.
     const mudou = Math.max(statSync(VITRINE).mtimeMs, ...readdirSync(pastaMolde).filter((n) => /^(index\.html|styles\.css|molde\.json)$/.test(n)).map((n) => statSync(join(pastaMolde, n)).mtimeMs));
     if (existsSync(saida) && statSync(saida).mtimeMs >= mudou) return saida;
     mkdirSync(join(saida, ".."), { recursive: true });

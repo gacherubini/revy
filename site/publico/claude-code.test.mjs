@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { bolinha, corpoDoClaudeCode, ehClaudeCode, podeEnviar, rotaDaMensagem, rotaDeCancelar, textoDoLimite } from './claude-code.mjs';
 
-test('rota por modelo: Claude Code tem rota própria, o resto vai pelo agente', () => {
+test('route by model: Claude Code has own route, rest via agent', () => {
   assert.equal(rotaDaMensagem('claude-code'), '/api/claude-code/mensagem');
   assert.equal(rotaDaMensagem('anthropic/claude-opus-5-5'), '/api/agente/mensagem');
   assert.equal(rotaDeCancelar(true), '/api/claude-code/cancelar');
@@ -10,16 +10,16 @@ test('rota por modelo: Claude Code tem rota própria, o resto vai pelo agente', 
   assert.ok(ehClaudeCode('claude-code') && !ehClaudeCode('x'));
 });
 
-test('bolinha: um estado por classe, com rótulo e dica; desconhecido vale login expirou', () => {
+test('dot: one state per class, with label and tooltip; unknown means login expired', () => {
   assert.deepEqual([bolinha({ estado: 'logado' }).classe, bolinha({ estado: 'logado' }).rotulo], ['cv-cc-logado', 'logado']);
   assert.equal(bolinha({ estado: 'expirou', dica: 'Login expirou: rode /login na VPS.' }).dica, 'Login expirou: rode /login na VPS.');
   assert.equal(bolinha({ estado: 'ausente' }).rotulo, 'não instalado');
-  // Sem dica do servidor, a dica padrão fala com o dono: sem VPS, sem binário, sem comando.
+  // Without server tip, default tip talks to owner: no VPS, binary or command.
   for (const estado of ['logado', 'expirou', 'ausente']) assert.doesNotMatch(bolinha({ estado }).dica, /VPS|binário|\/login/, estado);
   for (const torto of [undefined, null, {}, { estado: 'sei lá' }]) { assert.equal(bolinha(torto).chave, 'expirou'); assert.match(bolinha(torto).dica, /login do Claude expirou/); }
 });
 
-test('só logado envia; o corpo leva texto, conversa, esforço, anexos e a skill (chamada, como no gateway)', () => {
+test('only logged sends; body carries text, conversation, effort, attachments and skill (called, as on gateway)', () => {
   assert.equal(podeEnviar({ estado: 'logado' }), true);
   assert.equal(podeEnviar({ estado: 'expirou' }), false);
   assert.deepEqual(corpoDoClaudeCode({ texto: 'oi', conversa: 'c', esforco: 'high', anexos: ['a'], skill: 's' }), { texto: 'oi', conversa: 'c', esforco: 'high', anexos: ['a'], skill: 's', chamada: true });
@@ -27,29 +27,29 @@ test('só logado envia; o corpo leva texto, conversa, esforço, anexos e a skill
   assert.deepEqual(corpoDoClaudeCode({ texto: 'oi', conversa: 'c' }), { texto: 'oi', conversa: 'c' });
 });
 
-// 7 dez 2026, 12h em São Paulo.
+// 7 Dec 2026, 12h in São Paulo.
 const AGORA = Date.UTC(2026, 11, 7, 15, 0);
 const janela = (uso, renovaEm) => ({ uso, renovaEm });
 
-test('textoDoLimite: mesmo dia mostra a hora; outro dia mostra o dia', () => {
+test('textoDoLimite: same day shows time; other day shows day', () => {
   assert.equal(textoDoLimite({ janela: janela(0.34, Date.UTC(2026, 11, 8, 0, 0)), lidoEm: AGORA }, { rotulo: '5h', agora: AGORA }), '5h 34% · renova 21h');
   assert.equal(textoDoLimite({ janela: janela(0.34, Date.UTC(2026, 11, 8, 0, 30)), lidoEm: AGORA }, { rotulo: '5h', agora: AGORA }), '5h 34% · renova 21h30');
   assert.equal(textoDoLimite({ janela: janela(0.65, Date.UTC(2026, 11, 11, 15, 0)), lidoEm: AGORA }, { rotulo: '7d', agora: AGORA }), '7d 65% · renova 11 dez');
 });
 
-test('textoDoLimite: leitura com mais de uma hora avisa há quanto tempo', () => {
+test('textoDoLimite: reading over an hour says how long ago', () => {
   const j = janela(0.34, Date.UTC(2026, 11, 8, 0, 0));
   assert.equal(textoDoLimite({ janela: j, lidoEm: AGORA - 2 * 3_600_000 }, { rotulo: '5h', agora: AGORA }), '5h 34% · renova 21h · lido há 2 h');
   assert.equal(textoDoLimite({ janela: j, lidoEm: AGORA - 3_600_000 }, { rotulo: '5h', agora: AGORA }), '5h 34% · renova 21h');
 });
 
-test('textoDoLimite: janela sem dado', () => {
+test('textoDoLimite: window without data', () => {
   assert.equal(textoDoLimite({ janela: null, lidoEm: AGORA }, { rotulo: '5h', agora: AGORA }), '5h sem dado');
   assert.equal(textoDoLimite({ janela: janela(undefined, undefined) }, { rotulo: '7d', agora: AGORA }), '7d sem dado');
 });
 
-// Os mesmos casos de contaEfetiva (ops/claude-code/contas.test.mjs): as duas regras não podem divergir.
-test('contaDaConversa: escolhida > skill > projeto > padrão, e conta que sumiu vira aviso', async () => {
+// Same cases as contaEfetiva (ops/claude-code/contas.test.mjs): the two rules cannot diverge.
+test('contaDaConversa: chosen > skill > project > default, vanished account becomes notice', async () => {
   const { contaDaConversa } = await import('./claude-code.mjs');
   const contas = [{ nome: 'pessoal' }, { nome: 'trabalho' }, { nome: 'casa' }], padrao = 'trabalho';
   assert.deepEqual(contaDaConversa({ contas, padrao, escolhida: 'casa', skill: 'trabalho', projeto: 'pessoal' }), { conta: 'casa', aviso: null });
@@ -64,7 +64,7 @@ test('contaDaConversa: escolhida > skill > projeto > padrão, e conta que sumiu 
   assert.deepEqual(contaDaConversa({}), { conta: 'pessoal', aviso: null });
 });
 
-test('corpoDoClaudeCode leva a conta só quando vem; usoDaConta dá a porcentagem de cada janela, sem número velho nem 0% inventado', async () => {
+test('corpoDoClaudeCode carries account only when given; usoDaConta gives each window percent, no old number or invented 0%', async () => {
   const { corpoDoClaudeCode, usoDaConta } = await import('./claude-code.mjs');
   assert.deepEqual(corpoDoClaudeCode({ texto: 'oi', conversa: 'c', esforco: 'high', conta: 'trabalho' }), { texto: 'oi', conversa: 'c', esforco: 'high', conta: 'trabalho' });
   assert.deepEqual(corpoDoClaudeCode({ texto: 'oi', conversa: 'c' }), { texto: 'oi', conversa: 'c' });
@@ -74,7 +74,7 @@ test('corpoDoClaudeCode leva a conta só quando vem; usoDaConta dá a porcentage
   assert.deepEqual(usoDaConta({ nome: 'casa', limites: null }), { nome: 'casa', cincoHoras: null, semana: null });
 });
 
-test('Claude Code (DeepSeek): é Claude Code (mesma rota), mas sem conta; o corpo leva o modelo só quando não é o de sempre', async () => {
+test('Claude Code (DeepSeek): is Claude Code (same route), without account; body carries model only when not usual', async () => {
   const { ehClaudeCode, usaConta, rotaDaMensagem, corpoDoClaudeCode } = await import('./claude-code.mjs');
   assert.ok(ehClaudeCode('claude-code-deepseek'));
   assert.equal(rotaDaMensagem('claude-code-deepseek'), '/api/claude-code/mensagem');
@@ -83,18 +83,18 @@ test('Claude Code (DeepSeek): é Claude Code (mesma rota), mas sem conta; o corp
   assert.equal(Object.hasOwn(corpoDoClaudeCode({ texto: 'oi', conversa: 'c', modelo: 'claude-code' }), 'modelo'), false);
 });
 
-test('Claude Code leva skill, projeto e resumo como o chat do agente; agente de id inventado vai junto', () => {
+test('Claude Code carries skill, project and summary like agent chat; invented-id agent goes along', () => {
   assert.deepEqual(corpoDoClaudeCode({ texto: 'oi', conversa: 'c', agente: 'zeta-inventado', skill: 'anotar', projeto: 'casa-lima', resumo: 'antes: x' }),
     { texto: 'oi', conversa: 'c', agente: 'zeta-inventado', skill: 'anotar', chamada: true, projeto: 'casa-lima', resumo: 'antes: x' });
   assert.deepEqual(corpoDoClaudeCode({ texto: 'oi', conversa: 'c', skill: null, projeto: undefined, resumo: '' }), { texto: 'oi', conversa: 'c' });
 });
 
-test('bolinha: quem nunca entrou não lê "expirou"', () => {
+test('dot: who never signed in does not read "expirou"', () => {
   const b = bolinha({ estado: 'expirou', nunca: true });
   assert.equal(b.chave, 'expirou'); assert.equal(b.rotulo, 'ainda não entrou'); assert.match(b.dica, /Configuração/);
 });
 
-test('versões do Claude: o ref com versão usa a conta e a rota do Claude, vai no corpo e é achado no item dele', async () => {
+test('Claude versions: versioned ref uses Claude account and route, goes in body, found on its item', async () => {
   const { acharModelo, corpoDoClaudeCode, ehClaudeCode, usaConta } = await import('./claude-code.mjs');
   const lista = [{ ref: 'claude-code-deepseek' }, { ref: 'claude-code', versoes: [{ ref: 'claude-code:opus' }, { ref: 'claude-code:haiku' }] }];
   for (const ref of ['claude-code', 'claude-code:haiku']) { assert.ok(usaConta(ref) && ehClaudeCode(ref), ref); assert.equal(acharModelo(lista, ref), lista[1]); }

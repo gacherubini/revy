@@ -11,7 +11,7 @@ const achadosDaMemoria = (r) => r.categorias.find((c) => c.id === 'memoria').ach
 
 const caminhos = (r) => r.categorias.find((c) => c.id === 'caminhos').achados.map((a) => a.mensagem);
 
-test('citação de estado/ não conta como caminho que não existe (estado vive fora do git e fora da worktree)', (t) => {
+test('estado/ citation does not count as missing path (state lives outside git and worktree)', (t) => {
   const raiz = mkdtempSync(join(tmpdir(), 'lint-'));
   t.after(() => rmSync(raiz, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
   writeFileSync(join(raiz, 'nota.md'), 'Veja `estado/emails-recrutamento.json` e `docs/nao-existe.md`.\n');
@@ -20,7 +20,7 @@ test('citação de estado/ não conta como caminho que não existe (estado vive 
   assert.ok(msgs.some((m) => m.includes('docs/nao-existe.md')), 'o resto continua conferido');
 });
 
-// Workspace de teste sem ops/: o código mora no motor, e a citação a ele não pode virar erro.
+// Test workspace without ops/: code lives in engine, and citing it cannot become an error.
 function workspaceTempSemOps(t, arquivos) {
   const raiz = mkdtempSync(join(tmpdir(), 'lint-ws-'));
   t.after(() => rmSync(raiz, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
@@ -28,12 +28,12 @@ function workspaceTempSemOps(t, arquivos) {
   return raiz;
 }
 
-test('caminho entre crases que só existe no motor não é erro', (t) => {
+test('backticked path existing only in engine is no error', (t) => {
   const r = lint(workspaceTempSemOps(t, { 'STACK.md': 'Ver `ops/agente/config.mjs`.' }), { motor: raizDoMotor() });
   assert.deepEqual(caminhos(r).filter((e) => /ops\/agente\/config\.mjs/.test(e)), []);
 });
 
-test('memória: linha tipada vale como fato com data; linha sem data ou com texto vazio continua acusada', (t) => {
+test('memory: typed line counts as dated fact; undated or empty-text line still flagged', (t) => {
   const r = lint(workspaceTempSemOps(t, {
     'MEMORY.md': '- 2026-12-01 [prazo · até 2026-12-20 · Gmail "x"]: Entregar (via coleta)\n- sem data\n- 2026-10-11:\n',
   }), { motor: raizDoMotor() });
@@ -45,7 +45,7 @@ test('memória: linha tipada vale como fato com data; linha sem data ou com text
   ]);
 });
 
-test('errosNovos: linha que desceu e entrada que cresceu não são erro novo; o segundo igual no mesmo arquivo é', (t) => {
+test('errosNovos: moved-down line and grown entry are no new error; second equal in same file is', (t) => {
   const nota = (n, texto) => ({ 'AGENTS.md': '# A\n1. `MEMORY.md`\n', 'MEMORY.md': 'x'.repeat(n), 'nota.md': texto });
   const antes = errosDo(lint(workspaceTempSemOps(t, nota(9000, 'Ver `docs/a.md`.\n')))), depois = errosDo(lint(workspaceTempSemOps(t, nota(9900, 'um\ndois\nVer `docs/a.md`.\n'))));
   assert.ok(antes.some((e) => e.regra === 'entrada' && /limite/.test(e.mensagem)));
@@ -57,27 +57,27 @@ test('errosNovos: linha que desceu e entrada que cresceu não são erro novo; o 
 const achadosDeSkills = (r) => r.categorias.find((c) => c.id === 'skills').achados.map((a) => a.mensagem);
 const LINHA = (nome) => `# SKILLS.md\n\n| Skill | Quando usar |\n|---|---|\n| \`${nome}\` | x |\n`;
 
-test('peça 8: linha do SKILLS.md para skill do motor visível não é erro', (t) => {
+test('part 8: SKILLS.md line for visible engine skill is no error', (t) => {
   const { raiz } = cenario(t, { motor: ['lint'] });
   writeFileSync(join(raiz, 'SKILLS.md'), LINHA('lint'));
   assert.deepEqual(achadosDeSkills(lint(raiz, { motor: raizDoMotor() })), []);
 });
 
-test('peça 8: linha para skill do motor desligada diz qual módulo', (t) => {
+test('part 8: line for disabled engine skill says which module', (t) => {
   const { raiz } = cenario(t, { motor: ['entrevista'] });
   writeFileSync(join(raiz, 'SKILLS.md'), LINHA('entrevista'));
   assert.deepEqual(achadosDeSkills(lint(raiz, { motor: raizDoMotor() })),
     ['`entrevista` listada no SKILLS.md, mas a skill do motor está desligada (modulos.entrevista)']);
 });
 
-test('peça 8: linha de skill do motor desligada com pasta só de LOGS.md no workspace diz qual módulo', (t) => {
+test('part 8: disabled engine skill line with folder holding only LOGS.md in workspace says which module', (t) => {
   const { raiz } = cenario(t, { motor: ['entrevista'], workspace: { 'Skills/entrevista/LOGS.md': '# Log\n' } });
   writeFileSync(join(raiz, 'SKILLS.md'), LINHA('entrevista'));
   assert.deepEqual(achadosDeSkills(lint(raiz, { motor: raizDoMotor() })),
     ['`entrevista` listada no SKILLS.md, mas a skill do motor está desligada (modulos.entrevista)']);
 });
 
-test('peça 8: pasta só com LOGS.md de skill do motor passa, ligada ou não; de outro nome continua erro (fixa no segundo caso)', (t) => {
+test('part 8: folder with only LOGS.md of engine skill passes, on or off; other name still error (pins second case)', (t) => {
   for (const modulos of [{}, { entrevista: true }]) {
     const { raiz } = cenario(t, { modulos, motor: ['entrevista'], workspace: { 'Skills/entrevista/LOGS.md': '# Log\n', 'Skills/qualquer/LOGS.md': '# Log\n' } });
     writeFileSync(join(raiz, 'SKILLS.md'), '# SKILLS.md\n\n| Skill | Quando usar |\n|---|---|\n');
@@ -87,7 +87,7 @@ test('peça 8: pasta só com LOGS.md de skill do motor passa, ligada ou não; de
   }
 });
 
-test('tools: nome de ferramenta da Composio que não existe é erro; variável do .env.example e nome certo não', (t) => {
+test('tools: nonexistent Composio tool name is error; .env.example variable and right name no', (t) => {
   const raiz = mkdtempSync(join(tmpdir(), 'lint-tools-'));
   t.after(() => rmSync(raiz, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
   mkdirSync(join(raiz, 'config'));
@@ -101,12 +101,12 @@ test('tools: nome de ferramenta da Composio que não existe é erro; variável d
   assert.equal(achados[0].linha, 1);
 });
 
-test('tools: sem integracoes.json a categoria não acusa nada', (t) => {
+test('tools: without integracoes.json category flags nothing', (t) => {
   const r = lint(workspaceTempSemOps(t, { 'TOOLS.md': 'Use `GMAIL_LER_TUDO`.' }), { motor: raizDoMotor() });
   assert.deepEqual(r.categorias.find((c) => c.id === 'tools').achados, []);
 });
 
-test('o diário é registro do dia: caminho que não existe mais não é erro; em outro documento da pasta continua sendo', (t) => {
+test('diary is day record: path no longer existing is no error; in other folder document it still is', (t) => {
   const raiz = workspaceTempSemOps(t, {});
   mkdirSync(join(raiz, 'docs', 'superpowers'), { recursive: true });
   writeFileSync(join(raiz, 'docs', 'superpowers', 'diario.md'), 'Usei `ops/saiu-daqui.mjs`.\n');

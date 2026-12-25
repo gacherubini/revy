@@ -1,5 +1,5 @@
-// O que a Revy no Docker escreve no terminal, no idioma da instalação: REVY_IDIOMA na primeira subida e, depois,
-// config/cliente.json > idioma. A frase em português do código é a chave, como no painel (site/servidor/idioma.mjs).
+// What Revy on Docker writes to the terminal, in the installation language: REVY_IDIOMA on the first start and, later,
+// config/cliente.json > idioma. The code's Portuguese sentence is the key, as in the dashboard (site/servidor/idioma.mjs).
 const EN = {
   "REVY_DOMINIO é só o nome, sem porta nem caminho, como painel.exemplo.com.br. Mude no .env e suba de novo.": "REVY_DOMINIO is just the name, with no port or path, like panel.example.com. Change it in .env and start again.",
   "falta o REVY_DOMINIO, o endereço do painel na internet, como painel.exemplo.com.br. Ponha no .env e suba de novo.": "REVY_DOMINIO is missing: the dashboard's address on the internet, like panel.example.com. Add it to .env and start again.",
@@ -49,8 +49,8 @@ const EN = {
   "uso: revy [subir | entrar [--codigo] | senha | backup | chave | registro <serviço> | terminal <ligar | desligar> | restaurar <arquivo.gbb> [--substituir]]": "usage: revy [subir (start) | entrar (sign in without a password) [--codigo (another code to create the account)] | senha (change password) | backup | chave (show the backup key) | registro <service> (show its log) | terminal <ligar | desligar> (turn the agents' shell on or off) | restaurar <file.gbb> [--substituir] (restore, replacing)]",
 };
 
-/** noIdioma(idioma, linha) com esta lista: o que não está nela sai como veio. O valor de um {0} também pode ser uma frase da lista;
- * `valor` ajeita o que sobra dele (a ordem do dia, nos alertas). */
+/** noIdioma(language, line) with this list: what is not in it comes out as it came. The value of a {0} may also be a sentence from the list;
+ * `valor` fixes what is left of it (the order of the day, in alerts). */
 export function criarNoIdioma(textos, valor = (v) => v) {
   const escapar = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const padroes = Object.keys(textos).filter((c) => c.includes("{0}")).sort((a, b) => b.length - a.length)
@@ -58,7 +58,7 @@ export function criarNoIdioma(textos, valor = (v) => v) {
   return function noIdioma(idioma, linha) {
     if (idioma !== "en" || typeof linha !== "string") return linha;
     if (Object.hasOwn(textos, linha)) return textos[linha];
-    // Lista separada por "; ": cada item por si, se todos estão na lista.
+    // List separated by "; ": each item on its own, if all are in the list.
     const itens = linha.split("; "), traduzidos = itens.length > 1 ? itens.map((x) => noIdioma(idioma, x)) : [];
     if (traduzidos.length && traduzidos.every((x, i) => x !== itens[i])) return traduzidos.join("; ");
     for (const [chave, regex] of padroes) {
@@ -69,5 +69,5 @@ export function criarNoIdioma(textos, valor = (v) => v) {
   };
 }
 
-/** A linha no idioma pedido; o que não está na lista sai como veio. */
+/** The line in the requested language; what is not in the list comes out as it came. */
 export const noIdioma = criarNoIdioma(EN);

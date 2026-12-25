@@ -1,4 +1,4 @@
-// A revisão do card: Review e Segurança juntos, só leitura, cada um no seu processo, com o resultado de um a salvo do outro.
+// Card review: Review and Security together, read only, each in own process, with one's result safe from the other.
 import assert from "node:assert/strict";
 import { existsSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
@@ -8,7 +8,7 @@ import { pastaDeTrabalho } from "./pasta.mjs";
 import { criarVagas } from "../claude-code/vagas.mjs";
 import { GB, NADA, S, achado, ate, comBanco, fala, montar, nunca, portao } from "../testes/esteira-de-teste.mjs";
 
-comBanco("padrão de agente novo: Dev, depois Review e Segurança ao mesmo tempo no mesmo commit, depois QA e PR; o servidor grava os relatórios", async (t, banco) => {
+comBanco("new agent default: Dev, then Review and Security at once same commit, then QA and PR; server writes reports", async (t, banco) => {
   const p = portao(), abertas = new Set();
   const espera = (txt) => async (o) => { abertas.add(o.etapa); if (abertas.size === 2) p.abrir(); await p.p; return fala(txt); };
   const m = montar(t, banco, { rodar: { review: espera(`Pronto.\n\n${NADA}`), seguranca: espera(NADA) } });
@@ -30,7 +30,7 @@ comBanco("padrão de agente novo: Dev, depois Review e Segurança ao mesmo tempo
   assert.ok(m.conversa.some((x) => x.texto === "Pronto."));
 });
 
-comBanco("os dois reprovam: esperam um ao outro e o Dev recebe uma volta só, com os achados dos dois; na segunda, cada um relê o que mudou", async (t, banco) => {
+comBanco("both fail: wait each other and Dev gets one round only, with both findings; second time, each rereads what changed", async (t, banco) => {
   const m = montar(t, banco, { rodar: { review: (o, n) => fala(n === 1 ? achado("R1") : NADA), seguranca: (o, n) => fala(n === 1 ? achado("S1", "src/b.mjs:9", "comando montado com a entrada") : NADA) } });
   const c = await m.card();
   await m.rodada();
@@ -50,7 +50,7 @@ comBanco("os dois reprovam: esperam um ao outro e o Dev recebe uma volta só, co
 const LEVE = (id, local = "src/c.mjs:7", texto = "busca não acha com hífen") => `- ${id} [non-blocking] ${local} — ${texto}`;
 const doDev = (m) => m.chamadas.filter((x) => x.etapa === "dev").map((x) => x.texto);
 
-comBanco("um grave volta ao Dev com os leves dos dois lados; os leves não pesam no motivo nem nos freios", async (t, banco) => {
+comBanco("a serious one returns to Dev with minor ones of both sides; minor do not weigh on reason or brakes", async (t, banco) => {
   const m = montar(t, banco, { rodar: {
     review: (o, n) => fala(n === 1 ? `${achado("R1")}\n${LEVE("R2")}` : NADA),
     seguranca: (o, n) => fala(n === 1 ? `## Findings\n${LEVE("S1", "src/d.mjs:3", "sessão antiga volta a valer")}` : NADA),
@@ -65,7 +65,7 @@ comBanco("um grave volta ao Dev com os leves dos dois lados; os leves não pesam
   assert.equal((await m.ler(c)).estado, "pr-pronta");
 });
 
-comBanco("só leves: uma rodada de correção antes do QA e da PR, e só uma, mesmo que a revisão ache outro depois", async (t, banco) => {
+comBanco("minor only: one fix round before QA and PR, only one, even if review finds another later", async (t, banco) => {
   const m = montar(t, banco, { rodar: { review: (o, n) => fala(`## Findings\n${LEVE(`R${n}`, `src/c.mjs:${n}`, `ponto ${n}`)}`) } });
   const c = await m.card();
   await m.rodada();
@@ -80,7 +80,7 @@ comBanco("só leves: uma rodada de correção antes do QA e da PR, e só uma, me
   assert.match(m.entregas[0].corpo, /## Review\n\n- R2 src\/c\.mjs:2 — ponto 2\n/, "o que sobrou aparece na PR");
 });
 
-comBanco("o que a Segurança deixou: em repo público a PR diz só quantos são; no repo privado do dono, quais", async (t, banco) => {
+comBanco("what Security left: on public repo PR says only how many; on owner private repo, which", async (t, banco) => {
   const m = montar(t, banco, { rodar: { seguranca: () => fala(`## Findings\n${LEVE("S1", "src/d.mjs:3", "sessão antiga volta a valer")}`) } });
   await m.card();
   await m.rodada();
@@ -91,7 +91,7 @@ comBanco("o que a Segurança deixou: em repo público a PR diz só quantos são;
   assert.match(corpoDaPR({}, { seguranca, privado: true }), /No open blocking findings\.\n\n- S1 src\/d\.mjs:3 — sessão antiga volta a valer\n/);
 });
 
-comBanco("só leves e o Dev não muda nada, discordando: o card segue até a PR, sem travar", async (t, banco) => {
+comBanco("minor only and Dev changes nothing, disagreeing: card goes to PR, without blocking", async (t, banco) => {
   let n = 0;
   const m = montar(t, banco, { rodar: { dev: () => { if (++n === 2) { m.git.mudou = false; return fala("Deixei como está.\nDiscordo de R1: é gosto"); } return fala("feito"); }, review: () => fala(`## Findings\n${LEVE("R1")}`) } });
   const c = await m.card();
@@ -102,7 +102,7 @@ comBanco("só leves e o Dev não muda nada, discordando: o card segue até a PR,
   assert.equal((await m.ler(c)).semProgresso ?? 0, 0);
 });
 
-comBanco("só a Segurança reprova e o conserto é só de estilo: ela e o Review conferem; com o Review ligado o commit novo sempre é visto", async (t, banco) => {
+comBanco("only Security fails and fix is style only: it and Review check; with Review on new commit always seen", async (t, banco) => {
   const m = montar(t, banco, { rodar: { seguranca: (o, n) => fala(n === 1 ? achado("S1") : NADA) } });
   m.git.entre = ["a.css"];
   const c = await m.card();
@@ -114,7 +114,7 @@ comBanco("só a Segurança reprova e o conserto é só de estilo: ela e o Review
   assert.deepEqual([m.etapas().filter((e) => e === "review").length, m.etapas().filter((e) => e === "seguranca").length], [2, 2]);
 });
 
-comBanco("sem memória, sem vaga ou sem folga nos processos: um depois do outro, com o mesmo resultado", async (t, banco) => {
+comBanco("without memory, slot or process slack: one after other, same result", async (t, banco) => {
   for (const [nome, extra] of [["memória", { recursos: async () => ({ livre: 2 * GB, total: 8 * GB }) }], ["sem medida", { recursos: async () => null }], ["vaga", { vagas: criarVagas({ maximo: 1 }) }], ["freio", { freios: { processos: 1 } }]]) {
     const m = montar(t, banco, { ...extra, rodar: { review: () => fala(achado("R1")), seguranca: () => fala(achado("S1")) } });
     const c = await m.card();
@@ -126,7 +126,7 @@ comBanco("sem memória, sem vaga ou sem folga nos processos: um depois do outro,
   }
 });
 
-comBanco("um lado cai e o outro termina: o card trava pelo que caiu e o Retomar roda só ele", async (t, banco) => {
+comBanco("one side falls and other finishes: card blocks by fallen and Resume runs only it", async (t, banco) => {
   const m = montar(t, banco, { rodar: { review: (o, n) => { if (n === 1) throw new Error("ficou 30 minutos sem responder"); return fala(NADA); } } });
   const c = await m.card();
   await m.rodada();
@@ -141,7 +141,7 @@ comBanco("um lado cai e o outro termina: o card trava pelo que caiu e o Retomar 
   assert.deepEqual(m.etapas().filter((e) => e !== "dev" && e !== "qa").sort(), ["review", "review", "seguranca"]);
 });
 
-comBanco("limite da conta num lado depois de o outro reprovar: volta à fila, retoma só ele na mesma sessão, e a volta leva os achados dos dois", async (t, banco) => {
+comBanco("account limit on one side after other failed: returns to queue, resumes only it same session, and round carries both findings", async (t, banco) => {
   const voltaEm = Date.now() + 3_600_000;
   const m = montar(t, banco, { rodar: { review: () => fala(achado("R1")), seguranca: (o, n) => (n === 1 ? { limite: { voltaEm }, texto: "", textos: [] } : fala(achado("S1"))) } });
   const c = await m.card();
@@ -156,7 +156,7 @@ comBanco("limite da conta num lado depois de o outro reprovar: volta à fila, re
   assert.deepEqual((await m.tipos(c, "volta")).map((x) => x.itens.map((i) => i.id)), [["R1", "S1"]]);
 });
 
-comBanco("Parar no meio: corta os dois processos, guarda o que um já tinha achado e o Retomar só roda o outro, na sessão dele", async (t, banco) => {
+comBanco("Stop midway: cuts two processes, keeps what one found and Resume only runs other, in its session", async (t, banco) => {
   let vez = 0;
   const m = montar(t, banco, { rodar: { seguranca: async () => { if (++vez === 1) await nunca(); return fala(NADA); } } });
   const c = await m.card();
@@ -175,7 +175,7 @@ comBanco("Parar no meio: corta os dois processos, guarda o que um já tinha acha
   assert.equal(m.etapas().filter((e) => e === "review").length, 1);
 });
 
-comBanco("Parar com os dois rodando: os dois sinais abortam e nada roda sozinho depois", async (t, banco) => {
+comBanco("Stop with both running: two signals abort and nothing runs alone after", async (t, banco) => {
   const m = montar(t, banco, { rodar: { review: nunca, seguranca: nunca } });
   const c = await m.card();
   await m.esteira.tique();
@@ -187,7 +187,7 @@ comBanco("Parar com os dois rodando: os dois sinais abortam e nada roda sozinho 
   assert.equal(m.chamadas.length, 3);
 });
 
-comBanco("reinício do servidor no meio: mata os dois processos que sobraram e só o lado que não fechou volta", async (t, banco) => {
+comBanco("server restart midway: kills two leftover processes and only unclosed side returns", async (t, banco) => {
   const velho = montar(t, banco, { rodar: { review: async (o) => { o.aoProcesso({ pid: 111 }); return fala(NADA); }, seguranca: async (o) => { o.aoProcesso({ pid: 222 }); await nunca(); } } });
   const c = await velho.card();
   await velho.esteira.tique();
@@ -204,7 +204,7 @@ comBanco("reinício do servidor no meio: mata os dois processos que sobraram e s
   assert.equal((await novo.ler(c)).estado, "pr-pronta");
 });
 
-comBanco("um processo que não morreu depois do reinício trava o card em vez de abrir outro por cima", async (t, banco) => {
+comBanco("process not dying after restart blocks card instead of opening another on top", async (t, banco) => {
   const m = montar(t, banco, { matarOrfao: async ({ pid }) => (pid === 222 ? "nao-morreu" : "morreu") });
   const c = await m.card({ estado: "fazendo", etapa: "review", despacho: "d1", sessao: S(1) });
   await evento(banco, c.numero, "processo", { etapa: "review", pid: 111, sessao: S(1), despacho: "d1" });
@@ -213,7 +213,7 @@ comBanco("um processo que não morreu depois do reinício trava o card em vez de
   assert.match((await m.ler(c)).motivo, /O processo 222 deste card sobreviveu/);
 });
 
-comBanco("relatório ilegível: reabre só aquele lado, duas vezes no máximo, na mesma sessão", async (t, banco) => {
+comBanco("unreadable report: reopens only that side, twice at most, same session", async (t, banco) => {
   const m = montar(t, banco, { rodar: { seguranca: (o, n) => fala(n === 1 ? "terminei, tudo certo" : NADA) } });
   const c = await m.card();
   await m.rodada();
@@ -228,7 +228,7 @@ comBanco("relatório ilegível: reabre só aquele lado, duas vezes no máximo, n
   assert.match(v.motivo, /não fechou duas vezes/);
 });
 
-comBanco("sessão que o Claude Code não acha: o segundo lado recomeça do zero sem mexer no primeiro", async (t, banco) => {
+comBanco("session Claude Code cannot find: second side restarts from zero without touching first", async (t, banco) => {
   const m = montar(t, banco, { rodar: { seguranca: (o) => (o.primeira ? fala(NADA) : { erro: "No conversation found with session ID" }) } });
   const c = await m.card({ etapa: "review", retomar: true, sessao: S(3) });
   await evento(banco, c.numero, "checagem", { ok: true, cabeca: "a000001" });
@@ -240,7 +240,7 @@ comBanco("sessão que o Claude Code não acha: o segundo lado recomeça do zero 
   assert.deepEqual(m.chamadas.filter((x) => x.etapa === "seguranca").map((x) => x.primeira), [false, true]);
 });
 
-comBanco("card no meio do caminho na hora do deploy: QA ou Review da ordem antiga seguem até a PR, com a Segurança no caminho", async (t, banco) => {
+comBanco("card midway at deploy time: old order QA or Review go to PR, with Security on the way", async (t, banco) => {
   const antigos = async (m, campos, mais = []) => {
     const c = await m.card(campos);
     await evento(banco, c.numero, "etapa", { etapa: "dev", nova: true });
@@ -263,7 +263,7 @@ comBanco("card no meio do caminho na hora do deploy: QA ou Review da ordem antig
   }
 });
 
-comBanco("Dev discorda de um achado da Segurança: o dono descarta e ele não volta", async (t, banco) => {
+comBanco("Dev disagrees with a Security finding: owner discards and it does not return", async (t, banco) => {
   const m = montar(t, banco, { rodar: { dev: (o, n) => fala(n === 2 ? "Discordo de S1: já é validado antes" : "feito"), seguranca: () => fala(achado("S1", "src/a.mjs:4", "entrada sem conferir")) } });
   const c = await m.card();
   await m.rodada(); await m.rodada();
@@ -275,7 +275,7 @@ comBanco("Dev discorda de um achado da Segurança: o dono descarta e ele não vo
   assert.doesNotMatch(m.entregas[0].corpo, /S1|ok assim/, "nada do achado de segurança na PR");
 });
 
-comBanco("a mesma falha de segurança três vezes trava, com três voltas contadas", async (t, banco) => {
+comBanco("same security failure three times blocks, with three rounds counted", async (t, banco) => {
   const m = montar(t, banco, { rodar: { review: (o, n) => fala(n === 1 ? achado("R1") : NADA), seguranca: () => fala(achado("S1")) } });
   const c = await m.card();
   for (let i = 0; i < 3; i++) await m.rodada();
@@ -283,7 +283,7 @@ comBanco("a mesma falha de segurança três vezes trava, com três voltas contad
   assert.deepEqual([v.estado, v.motivo, v.volta], ["travou", "a mesma falha 3 vezes", 3]);
 });
 
-comBanco("mensagem do dono com os dois rodando vai a um só; se ele já acabou, ao outro", async (t, banco) => {
+comBanco("owner message with both running goes to one; if it ended, to other", async (t, banco) => {
   const recebidas = [], fim = portao(), revAcaba = portao();
   const ouvir = (etapa, espera) => async (o) => { o.aoControle({ enviar: (txt, id, dono) => { recebidas.push([etapa, dono]); return true; }, interromper() {} }); await espera; return fala(NADA); };
   const m = montar(t, banco, { rodar: { review: ouvir("review", revAcaba.p), seguranca: ouvir("seguranca", fim.p) } });
@@ -300,7 +300,7 @@ comBanco("mensagem do dono com os dois rodando vai a um só; se ele já acabou, 
   assert.deepEqual(recebidas, [["review", "um"], ["seguranca", "dois"]]);
 });
 
-comBanco("diff que não sai: o card trava com o motivo, sem abrir processo de revisão", async (t, banco) => {
+comBanco("diff not coming out: card blocks with reason, without opening review process", async (t, banco) => {
   const m = montar(t, banco, { ciclo: { diffDoCard: async () => ({ erro: "git diff falhou" }) } });
   const c = await m.card();
   await m.rodada();
@@ -311,7 +311,7 @@ comBanco("diff que não sai: o card trava com o motivo, sem abrir processo de re
   assert.equal(existsSync(join(pastaDeTrabalho(m.raiz, c.numero), "review.md")), false);
 });
 
-comBanco("linguagem que não roda aqui: o aviso vai ao dono, a revisão só leitura e o QA o recebem, nada volta ao Dev e a PR o repete", async (t, banco) => {
+comBanco("language not running here: notice goes to owner, read-only review and QA receive it, nothing returns to Dev and PR repeats", async (t, banco) => {
   const m = montar(t, banco, { detectar: () => ({ semFerramenta: true, avisos: [{ lingua: "Go", ferramenta: "Go" }] }), ciclo: { estadoDe: () => ({ worktree: "/wt", faltas: [{ texto: "Não consegui baixar os submódulos deste repo: o que depende deles não foi conferido.", ingles: "Submodules missing." }] }) } });
   const c = await m.card();
   writeFileSync(join(m.raiz, "Projects", "x", "INSTRUCOES.md"), "# x\n\nRepo: acme/x\n");
@@ -330,7 +330,7 @@ comBanco("linguagem que não roda aqui: o aviso vai ao dono, a revisão só leit
   assert.match(m.entregas[0].corpo, /## Security review/);
 });
 
-comBanco("Segurança desligada: a normal não a roda, a cuidadosa roda; a rápida nunca, mesmo ligada", async (t, banco) => {
+comBanco("Security off: normal does not run it, cuidadosa does; rapid never, even on", async (t, banco) => {
   for (const [nivel, etapas, esperado] of [
     ["normal", { seguranca: false }, ["dev", "review", "qa"]],
     ["cuidadosa", { seguranca: false }, ["dev", "review", "seguranca", "qa"]],
@@ -344,7 +344,7 @@ comBanco("Segurança desligada: a normal não a roda, a cuidadosa roda; a rápid
   }
 });
 
-comBanco("arrumar antes: os achados que sobraram voltam ao Dev uma vez, sem pesar nos freios, a revisão relê e a mesma PR é atualizada", async (t, banco) => {
+comBanco("fix before: leftover findings return to Dev once, without weighing on brakes, review rereads and same PR updated", async (t, banco) => {
   let n = 0;
   const m = montar(t, banco, { rodar: { review: () => fala(`## Findings\n${LEVE(`R${++n}`, `src/c.mjs:${n}`, `ponto ${n}`)}`) } });
   const c = await m.card();
@@ -357,7 +357,7 @@ comBanco("arrumar antes: os achados que sobraram voltam ao Dev uma vez, sem pesa
   await assert.rejects(m.esteira.arrumarSobras({ numero: c.numero, commit: "outro" }), { status: 409, message: "A PR mudou desde que você viu. Confira de novo." });
   await assert.rejects(m.esteira.arrumarSobras({ numero: c.numero }), { status: 409 });
   assert.equal((await m.ler(c)).estado, "pr-pronta");
-  // Clique duplo, ou duas abas: só um passa.
+  // Double click, or two tabs: only one passes.
   const dois = await Promise.allSettled([1, 2].map(() => m.esteira.arrumarSobras({ numero: c.numero, commit: visto })));
   assert.deepEqual(dois.map((r) => r.status).sort(), ["fulfilled", "rejected"]);
   assert.equal(dois.find((r) => r.status === "rejected").reason.status, 409);
@@ -369,7 +369,7 @@ comBanco("arrumar antes: os achados que sobraram voltam ao Dev uma vez, sem pesa
   assert.deepEqual([voltas[1].soLeves, voltas[1].contarProgresso, voltas[1].itens.map((i) => i.id)], [true, false, ["R2"]]);
   await m.rodada();
   assert.match(doDev(m)[2], /pontos menores[^\n]*:\n- R2 \[non-blocking\]/);
-  // O que sobrou de novo espera o dono: nada volta sozinho.
+  // What is left again waits for owner: nothing returns by itself.
   const depois = await m.ler(c);
   assert.deepEqual([depois.estado, depois.volta], ["pr-pronta", 0]);
   assert.equal(doDev(m).length, 3);
@@ -379,7 +379,7 @@ comBanco("arrumar antes: os achados que sobraram voltam ao Dev uma vez, sem pesa
   assert.equal((await m.tipos(c, "volta")).length, 2);
 });
 
-comBanco("arrumar antes sem nada em aberto é recusado", async (t, banco) => {
+comBanco("fix before with nothing open is refused", async (t, banco) => {
   const m = montar(t, banco, { rodar: { review: () => fala(NADA) } });
   const c = await m.card();
   await m.rodada();

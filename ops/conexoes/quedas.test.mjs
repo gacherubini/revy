@@ -7,7 +7,7 @@ import { comQueda, integracoesFora } from "./quedas.mjs";
 
 const novaRaiz = () => mkdtempSync(join(tmpdir(), "quedas-"));
 
-test("uma falha só não avisa; a segunda seguida sim; um sucesso limpa", async () => {
+test("single failure does not warn; second in a row does; a success clears", async () => {
   const raiz = novaRaiz();
   let modo = "cai", t = 1000;
   const chamar = comQueda(async () => { if (modo === "cai") throw new Error("rede"); return { isError: modo === "ferramenta" }; }, { raiz, nome: "composio", apps: ["gmail"], agora: () => t });
@@ -21,7 +21,7 @@ test("uma falha só não avisa; a segunda seguida sim; um sucesso limpa", async 
   assert.deepEqual(integracoesFora(raiz, { agora: 3000 }), [], "depois do sucesso a contagem recomeça");
 });
 
-test("erro da ferramenta é resposta: não conta como falha e limpa", async () => {
+test("tool error is an answer: does not count as failure and clears", async () => {
   const raiz = novaRaiz();
   let cai = true;
   const chamar = comQueda(async () => { if (cai) throw new Error("rede"); return { isError: true }; }, { raiz, nome: "composio", apps: ["gmail"], agora: () => 1 });
@@ -32,7 +32,7 @@ test("erro da ferramenta é resposta: não conta como falha e limpa", async () =
   assert.deepEqual(integracoesFora(raiz, { agora: 1 }), []);
 });
 
-test("duas falhas com mais de 15 minutos entre elas não são seguidas", async () => {
+test("two failures over 15 minutes apart are not consecutive", async () => {
   const raiz = novaRaiz();
   let t = 0;
   const chamar = comQueda(async () => { throw new Error("rede"); }, { raiz, nome: "composio", apps: ["gmail"], agora: () => t });
@@ -41,7 +41,7 @@ test("duas falhas com mais de 15 minutos entre elas não são seguidas", async (
   assert.deepEqual(integracoesFora(raiz, { agora: t }), []);
 });
 
-test("o aviso vence em 15 minutos depois da última falha", async () => {
+test("notice expires 15 minutes after last failure", async () => {
   const raiz = novaRaiz();
   const chamar = comQueda(async () => { throw new Error("rede"); }, { raiz, nome: "composio", apps: ["gmail"], agora: () => 0 });
   await assert.rejects(chamar("X", {}));
@@ -50,7 +50,7 @@ test("o aviso vence em 15 minutos depois da última falha", async () => {
   assert.equal(integracoesFora(raiz, { agora: 15 * 60_000 + 1 }).length, 0);
 });
 
-test("pasta ausente ou arquivo corrompido: nenhuma queda, sem erro", () => {
+test("missing folder or corrupted file: no outage, no error", () => {
   const raiz = novaRaiz();
   assert.deepEqual(integracoesFora(join(raiz, "nao-existe")), []);
   mkdirSync(join(raiz, "estado", "quedas"), { recursive: true });

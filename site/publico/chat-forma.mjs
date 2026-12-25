@@ -1,5 +1,5 @@
-// A forma do chat (spec de 19 dez 2026, mockup aprovado): separador de hora entre blocos, a primeira frase da resposta
-// como manchete, a linha "N passos · X falhou", a tabela copiada como Markdown ou CSV e a letra da fonte. Sem DOM.
+// The chat shape (spec of 19 Dec 2026, approved mockup): time separator between blocks, the reply's first sentence
+// as headline, the "N steps · X failed" line, the table copied as Markdown or CSV and the font size. No DOM.
 
 import { tx } from './idioma.mjs';
 import { FUSO } from './fuso.mjs';
@@ -10,8 +10,8 @@ const partes = (ms, fuso) => Object.fromEntries(new Intl.DateTimeFormat('en-US',
   .formatToParts(new Date(ms)).map((p) => [p.type, p.value]));
 const SEMANA = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
 
-// Entre duas falas: null se é o mesmo bloco (menos de 10 min, mesmo dia). Mesmo dia: "14:37". Outro dia ou primeira fala:
-// "sex., 18 dez · 14:27"; outro ano leva o ano. Sem hora válida (fala antiga), não há separador.
+// Between two speeches: null if the same block (under 10 min, same day). Same day: "14:37". Another day or first speech:
+// "Fri, 18 Dec · 14:27"; another year takes the year. Without a valid time (old speech), there is no separator.
 export function separadorDeHora(anteriorMs, atualMs, { fuso = FUSO, agora = Date.now() } = {}) {
   if (!Number.isFinite(atualMs) || atualMs <= 0) return null;
   const a = partes(atualMs, fuso), hora = `${a.hour}:${a.minute}`;
@@ -23,9 +23,9 @@ export function separadorDeHora(anteriorMs, atualMs, { fuso = FUSO, agora = Date
   return `${DIAS[SEMANA[a.weekday]]}, ${Number(a.day)} ${MESES[Number(a.month) - 1]}${ano} · ${hora}`;
 }
 
-// A primeira frase do primeiro parágrafo vira negrito (a manchete da resposta). Só em parágrafo de texto corrido: título,
-// lista, tabela, citação, código ou um parágrafo que já começa em negrito ficam como estão. Frase acima de 200 caracteres
-// não é manchete, nem a frase que é a resposta inteira. O fim da frase é ". ", "! " ou "? " (ou o fim do parágrafo), fora de `código` e de [link](...).
+// The first sentence of the first paragraph becomes bold (the reply headline). Only in running text paragraphs: a title,
+// list, table, quote, code or a paragraph already starting in bold stay as is. A sentence over 200 characters
+// is not a headline, nor the sentence that is the whole reply. The sentence end is ". ", "! " or "? " (or paragraph end), outside `code` and [link](...).
 export function manchete(texto) {
   if (typeof texto !== 'string') return texto;
   const inicio = texto.search(/\S/);
@@ -47,13 +47,13 @@ export function manchete(texto) {
   if (fim < 0) fim = par.length;
   const frase = par.slice(0, fim).trimEnd();
   if (frase.length > 200 || /\*|_{2}/.test(frase.replace(/`[^`]*`/g, '')) || codigo) return texto;
-  // Resposta de uma frase só não ganha manchete: o negrito seria a resposta inteira.
+  // A one-sentence reply gets no headline: the bold would be the whole reply.
   if (!texto.slice(inicio + frase.length).trim()) return texto;
   return `${texto.slice(0, inicio)}**${frase}**${texto.slice(inicio + frase.length)}`;
 }
 
-// A linha do turno que acabou: "6 passos" e "1 falhou". Só os passos de ferramenta contam (texto, etapa e comentário não), e o
-// passo que o pedido de aprovação segurou (`decisao`, passos.mjs comDecisao) não é falha.
+// The line of the finished turn: "6 steps" and "1 failed". Only tool steps count (text, stage and comment do not), and the
+// step the approval request held (`decisao`, passos.mjs comDecisao) is not a failure.
 export function resumoDosPassos(passos) {
   const feitos = (Array.isArray(passos) ? passos : []).filter((p) => p && !p.texto && !p.divisor && !p.comentario && !p.reinicio);
   const n = feitos.length, falhas = feitos.filter((p) => p.ok === false && !p.decisao).length;
@@ -62,14 +62,14 @@ export function resumoDosPassos(passos) {
 
 const MARCA = { left: '---', right: '---:', center: ':---:' };
 const linhaMd = (celulas) => `| ${celulas.map((c) => String(c).replace(/(?<!\\)\|/g, '\\|')).join(' | ')} |`;
-// A tabela lida (markdown.mjs, lerTabela) de volta em markdown de pipes.
+// The table read (markdown.mjs, lerTabela) back into pipe markdown.
 export function tabelaEmMarkdown(t) {
   return [linhaMd(t.cab), `| ${t.cab.map((_, k) => MARCA[t.alinhos?.[k]] ?? '---').join(' | ')} |`, ...t.corpo.map(linhaMd)].join('\n');
 }
 
-// Texto limpo da célula: sem negrito, itálico, código nem link (fica o texto do link).
+// Clean cell text: without bold, italic, code or link (the link text stays).
 const limpo = (c) => String(c).replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/`([^`]*)`/g, '$1').replace(/(\*\*|__)(.*?)\1/g, '$2').replace(/(\*|_)(.*?)\1/g, '$2').trim();
-// Célula que começa com = ou @ (ou + e - antes de não número) viraria fórmula na planilha: ganha um apóstrofo.
+// A cell starting with = or @ (or + and - before a non-number) would become a formula in the spreadsheet: gets an apostrophe.
 const celulaCsv = (c) => {
   let v = limpo(c);
   if (/^[=@]/.test(v) || /^[+-][^\d\s.,]/.test(v)) v = `'${v}`;
@@ -79,18 +79,18 @@ export function tabelaEmCsv(t) {
   return [t.cab, ...t.corpo].map((l) => l.map(celulaCsv).join(',')).join('\r\n');
 }
 
-// O ícone de uma fonte: a inicial do site (sem www) ou do nome do arquivo.
+// A source's icon: the initial of the site (without www) or the file name.
 export function letraDaFonte(texto) {
   const s = String(texto ?? '').trim();
   if (!s) return '·';
   let base = s;
-  try { if (/^https?:\/\//i.test(s)) base = new URL(s).hostname.replace(/^www\./, ''); } catch { /* fica o texto */ }
+  try { if (/^https?:\/\//i.test(s)) base = new URL(s).hostname.replace(/^www\./, ''); } catch { /* the text stays */ }
   if (base.includes('/') && !/\s/.test(base)) base = base.split('/').filter(Boolean).pop() ?? base;
   const letra = base.match(/[\p{L}\p{N}]/u);
   return letra ? letra[0].toUpperCase() : '·';
 }
 
-// O ícone do seletor de modelo: pela família do modelo, não pelo motor (o Claude Code com o DeepSeek mostra o DeepSeek).
+// The model selector icon: by the model family, not the engine (Claude Code with DeepSeek shows DeepSeek).
 export function familiaDoModelo(ref, nome = '') {
   const s = `${ref ?? ''} ${nome ?? ''}`.toLowerCase();
   if (s.includes('ember')) return 'ember';
@@ -98,5 +98,5 @@ export function familiaDoModelo(ref, nome = '') {
   if (/claude|opus|sonnet|haiku/.test(s)) return 'claude';
   return 'outro';
 }
-// "alto" -> "Alto": o seletor mostra "Claude · Alto".
+// "alto" -> "High": the selector shows "Claude · High".
 export const maiuscula = (t) => (typeof t === 'string' && t ? t[0].toUpperCase() + t.slice(1) : '');

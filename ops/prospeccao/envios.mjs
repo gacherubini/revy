@@ -1,4 +1,4 @@
-// A fila de envio (prospeccao_envios). Só grava linhas: quem manda de verdade é o serviço (despacho.mjs).
+// The send queue (prospeccao_envios). Only writes rows: the service really sends (despacho.mjs).
 import { erro } from "../comum/util.mjs";
 import { TIPOS_ENVIO } from "./etapas.mjs";
 import { iso } from "./regras.mjs";
@@ -28,15 +28,15 @@ export async function enfileirar(banco, { agente, canal, lead, tipo, modelo = nu
     );
     return Number(rows[0].id);
   } catch (e) {
-    // O índice único parcial (lead, tipo) é a trava: o segundo de dois pedidos juntos cai aqui.
+    // The partial unique index (lead, type) is the lock: the second of two requests together falls here.
     if (e.code === "23505") throw erro(409, "Esse envio já está na fila.");
     throw e;
   }
 }
 
-/** O próximo da fila: resposta, depois segunda, depois o resto por `criado`. Só o que a espera já liberou.
- *  `soRespostas` (agente pausado) devolve apenas resposta e segunda. O frio de lead cujo nicho não está ativo
- *  fica na fila, parado, até o nicho voltar: resposta e segunda passam sempre. */
+/** The next in the queue: reply, then second, then the rest by `criado`. Only what the wait already released.
+ *  `soRespostas` (paused agent) returns only reply and second. Cold ones of a lead whose niche is not active
+ *  stay queued, stopped, until the niche returns: reply and second always pass. */
 export async function proximoNaFila(banco, agente, { soRespostas = false, agora = new Date() } = {}) {
   const { rows } = await banco.consultar(
     `select * from prospeccao_envios
@@ -65,7 +65,7 @@ export async function marcarEnvio(banco, id, campos) {
   if (!rowCount) throw erro(404, "Envio não encontrado.");
 }
 
-/** Os `na-fila` e `ensaio` do lead viram `recusado`; as pendências de ensaio deles fecham. Não toca `enviado`. */
+/** The lead's `na-fila` and `ensaio` become `recusado`; their rehearsal pending items close. Does not touch `enviado`. */
 export async function cancelarDoLead(banco, lead, motivo) {
   const { rows } = await banco.consultar(
     `update prospeccao_envios set estado = 'recusado', motivo = $2 where lead = $1 and estado in ('na-fila', 'ensaio')

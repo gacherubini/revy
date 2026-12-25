@@ -1,5 +1,5 @@
-// A worktree do brain de um agente que não vê todos os projetos (ops/empresa/projetos-do-agente.mjs): o que aparece nela e o
-// que o servidor aceita commitar dela. O resto do brain ele lê e propõe pelas tools do brain, que têm a mesma regra.
+// The brain worktree of an agent that does not see all projects (ops/empresa/projetos-do-agente.mjs): what appears in it and what
+// the server accepts to commit from it. The rest of the brain it reads and proposes through the brain tools, which have the same rule.
 import { spawnSync } from "node:child_process";
 import { lstatSync, mkdirSync, readdirSync, realpathSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import { join, sep } from "node:path";
@@ -10,9 +10,9 @@ import { remotoDe } from "./trava.mjs";
 
 const NOME = /^[a-z0-9][a-z0-9-]*$/;
 
-/** Põe no lugar do `.git` da worktree um repositório vazio, e o que estiver ali sai sem ser aberto nem seguido. O ponteiro de verdade
- *  leva ao git do brain, que tem todos os projetos, e o Claude Code roda git fora da caixa: os assuntos dos últimos commits iam para o
- *  contexto. Sem um repositório válido ele acha o do brain subindo as pastas e põe o ponteiro de volta (medido no Linux, 2.1.354). */
+/** Puts an empty repository in place of the worktree `.git`, and whatever is there goes without being opened or followed. The real pointer
+ *  leads to the brain git, which has all projects, and Claude Code runs git outside the box: the subjects of the last commits went into the
+ *  context. Without a valid repository it finds the brain's by walking up folders and puts the pointer back (measured on Linux, 2.1.354). */
 export function porGitVazio(ponteiro) {
   rmSync(ponteiro, { recursive: true, force: true });
   for (const d of ["", "objects", "refs"]) mkdirSync(join(ponteiro, d));
@@ -20,7 +20,7 @@ export function porGitVazio(ponteiro) {
   writeFileSync(join(ponteiro, "config"), "[core]\n\trepositoryformatversion = 0\n\tbare = false\n");
 }
 
-/** null: o agente vê todos os projetos. Senão, { pessoa, agente, slugs }: o que entra na worktree dele. */
+/** null: the agent sees all projects. Otherwise, { pessoa, agente, slugs }: what goes into its worktree. */
 export function recorteDe(raiz, { pessoa, agente }) {
   const lista = projetosDoAgente(raiz, agente);
   if (lista === null) return null;
@@ -28,15 +28,15 @@ export function recorteDe(raiz, { pessoa, agente }) {
   return { pessoa, agente, slugs: lista.filter((s) => NOME.test(s) && podeVer(raiz, pessoa, `Projects/${s}`)).sort() };
 }
 
-/** Os padrões do sparse-checkout (a última linha que casa vence). `config/` tem conta e regra do sistema; `privado/`, as notas da
- *  pessoa e a pasta dos outros agentes (a dele o turno recebe à parte). */
+/** The sparse-checkout patterns (the last matching line wins). `config/` has system accounts and rules; `privado/`, the person's
+ *  notes and the other agents' folders (its own the turn receives separately). */
 export const padroesDoRecorte = ({ slugs }) => ["/*", "!/config/", "!/privado/", "!/Resources/claude-projects/",
   "!/Projects/*", ...slugs.map((s) => `/Projects/${s}/`), "!/Archives/projetos/*", ...slugs.map((s) => `/Archives/projetos/${s}/`), ""].join("\n");
 
-/** Um recorte só pode crescer na mesma worktree: o que saiu da lista já foi lido, e a conversa não segue (projeto-perdido.mjs). */
+/** A cut can only grow in the same worktree: what left the list has already been read, and the conversation does not go on (projeto-perdido.mjs). */
 export const cabeNo = (antes, agora) => Boolean(antes) && antes.pessoa === agora.pessoa && antes.agente === agora.agente && antes.slugs.every((s) => agora.slugs.includes(s));
 
-/** O servidor commita este caminho da worktree? A regra é lida agora, não a do começo do turno. */
+/** Does the server commit this worktree path? The rule is read now, not that of the start of the turn. */
 export function podeGravar(raiz, { pessoa, agente }, caminho) {
   const segs = String(caminho).split("/");
   if (segs.length < 2 || segs.some((s) => !s || s === ".." || (s.startsWith(".") && s !== ".gitkeep"))) return false;
@@ -47,10 +47,10 @@ export function podeGravar(raiz, { pessoa, agente }, caminho) {
   return onde && agenteVe(raiz, agente, caminho) && podeVer(raiz, pessoa, caminho);
 }
 
-/** O agente e a pessoa veem este arquivo do brain? */
+/** Do the agent and the person see this brain file? */
 export const veDoRecorte = (raiz, { pessoa, agente }, caminho) => agenteVe(raiz, agente, caminho) && podeVer(raiz, pessoa, caminho);
 
-/** O terminal dele grava na própria pasta: um link dali para fora seria seguido depois por quem lê a pasta sem caixa. */
+/** Its terminal writes in its own folder: a link from there to outside would be followed later by whoever reads the folder without a box. */
 export function tirarLinksParaFora(pasta) {
   let base;
   try { base = realpathSync(pasta); } catch { return; }
@@ -60,16 +60,16 @@ export function tirarLinksParaFora(pasta) {
       if (i.isDirectory()) { olhar(p); continue; }
       if (!lstatSync(p).isSymbolicLink()) continue;
       let alvo = "";
-      try { alvo = realpathSync(p); } catch { /* quebrado: sai também */ }
+      try { alvo = realpathSync(p); } catch { /* broken: goes too */ }
       if (!alvo.startsWith(base + sep)) unlinkSync(p);
     }
   };
   olhar(base);
 }
 
-// Só o dono e o nome: o host pode ser um apelido do ssh (git@github-x:dono/nome.git).
+// Only the owner and the name: the host may be an ssh alias (git@github-x:owner/name.git).
 const donoENome = (url) => /[:/]([^/\s:]+\/[^/\s]+?)(?:\.git)?\/?$/.exec(`/${url}`)?.[1].toLowerCase() ?? null;
-/** O clone é do brain, que tem todos os projetos? Pelo remoto ou pelo primeiro commit: a cópia renomeada e o fork têm a mesma história. */
+/** Is the clone the brain's, which has all projects? By the remote or by the first commit: a renamed copy and a fork have the same history. */
 export function ehCloneDoBrain(raiz, clone, slug = null) {
   const brain = donoENome(remotoDe(raiz));
   if (brain && [remotoDe(clone), slug ?? ""].some((x) => donoENome(x) === brain)) return true;

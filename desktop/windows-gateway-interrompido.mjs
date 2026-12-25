@@ -1,11 +1,11 @@
 #!/usr/bin/env node
-// A primeira subida do gateway cortada no meio (o PC desligou, o app caiu) e o app aberto de novo: o gateway tem de voltar
-// sozinho. Corta em vários instantes da subida, sempre com o estado do OpenClaw do zero, e mede quanto a seguinte demora.
-// Quando demora, mostra por quê: processos, travas no banco de estado, o que o gateway estava fazendo.
-// Só para um Windows descartável (.github/workflows/windows-atualizacao-teste.yml): usa as pastas da conta que roda.
-//   node windows-gateway-interrompido.mjs <pasta com o instalador> <pasta com playwright-core> [atraso do 1º corte, em ms]
-//   … diario      em vez dos cortes, monta o banco de estado cortado na criação, e depois a trava da manutenção sem dono, e
-//                 confere que o gateway volta dos dois
+// Gateway's first start cut midway (PC turned off, app crashed) and app reopened: gateway must return by
+// itself. Cuts at several start instants, always with fresh OpenClaw state, and measures how long the next takes.
+// When slow, shows why: processes, state database locks, what gateway was doing.
+// Only for a disposable Windows (.github/workflows/windows-atualizacao-teste.yml): uses the running account's folders.
+//   node windows-gateway-interrompido.mjs <folder with installer> <folder with playwright-core> [1st cut delay, ms]
+//   … diario      instead of cuts, builds the state database cut on creation, then the ownerless maintenance lock, and
+//                 checks gateway returns from both
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { appendFileSync, copyFileSync, existsSync, globSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -25,7 +25,7 @@ const dormir = (ms) => new Promise((r) => setTimeout(r, ms));
 async function ate(frase, conferir, limiteS, passoMs = 500) {
   const fim = Date.now() + limiteS * 1000;
   while (Date.now() < fim) {
-    try { const v = await conferir(); if (v) return v; } catch { /* ainda não */ }
+    try { const v = await conferir(); if (v) return v; } catch { /* not yet */ }
     await dormir(passoMs);
   }
   throw new Error(`${frase}: não aconteceu em ${limiteS} s`);
@@ -45,7 +45,7 @@ const semCor = (t) => t.replace(/\x1b\[[0-9;]*m/g, "");
 
 const AMBIENTE = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(MSYS|MSYSTEM|MINGW|SHELL|EXEPATH|HOME|TERM|PWD|OLDPWD|SHLVL|_$)/i.test(k)));
 const abrir = (...args) => spawn(exe(), args, { detached: true, stdio: "ignore", env: AMBIENTE }).unref();
-// O corte: tudo do app de uma vez, sem aviso, como numa queda de luz. O Postgres fica (o app sabe reabrir).
+// The cut: all of the app at once, without warning, like a power cut. Postgres stays (app knows how to reopen).
 async function cortar() {
   for (let i = 0; i < 5; i++) {
     const vivos = doApp();
@@ -54,7 +54,7 @@ async function cortar() {
     await dormir(300);
   }
 }
-// O gateway subiu de novo no registro do app desde `antes`.
+// Did gateway come up again in app log since `antes`.
 const subiu = (antes) => ate("o app abrir o gateway", () => /servico gateway: subiu/.test(ler(REGISTRO).slice(antes)), 120, 100);
 
 function travas() {
@@ -67,7 +67,7 @@ function travas() {
   catch (e) { return `não li: ${e.message}`; } finally { db.close(); }
 }
 
-// Três segundos de perfil do processo: os nomes das funções dizem o que ele repete enquanto espera.
+// Three seconds of process profile: function names say what it repeats while waiting.
 async function perfil(pid) {
   spawnSync(process.execPath, ["-e", `process._debugProcess(${pid})`], { timeout: 10_000 });
   await dormir(1500);
@@ -113,7 +113,7 @@ await pagina.waitForSelector("#nome");
 WS = await ate("a pasta padrão", () => pagina.inputValue("#pasta"), 10);
 await pagina.fill("#nome", "Pessoa de Teste");
 await pagina.fill("#email", "teste@example.com");
-// De propósito sem esperar: a limpeza da abertura (limparSobras, main.mjs) ainda roda, e matava o que o Criar acabou de abrir.
+// On purpose without waiting: opening cleanup (limparSobras, main.mjs) still runs, and killed what Create had just opened.
 await pagina.click("#criar");
 await subiu(0).catch(async (e) => {
   console.log(await pagina.evaluate(() => `${location.href}\n${document.body.innerText.slice(0, 1500)}`).catch((x) => x.message));
@@ -127,8 +127,8 @@ dizer(`sem corte, o gateway sobe em ${((Date.now() - t0) / 1000).toFixed(1)} s`)
 await navegador.close().catch(() => {});
 appendFileSync(join(WS, ".env"), "\nOPENCLAW_GATEWAY_STARTUP_TRACE=1\nOPENCLAW_LOG_LEVEL=debug\n");
 
-// O que o corte aos 5000 ms da rodada 51681571076 deixou, no mesmo tamanho: um banco de uma página (4096) e o diário com o
-// original dela (4616), gravado antes de o SQLite terminar a transação.
+// What the cut at 5000 ms of round 51681571076 left, same size: a one-page database (4096) and the journal with its
+// original (4616), written before SQLite finished the transaction.
 function meiaCriacao() {
   const banco = join(ESTADO, "state", "openclaw.sqlite"), nonce = 0x5eed;
   rmSync(ESTADO, { recursive: true, force: true });
@@ -138,13 +138,13 @@ function meiaCriacao() {
   db.close();
   const pagina1 = readFileSync(banco), diario = Buffer.alloc(4616);
   Buffer.from("d9d505f920a163d7", "hex").copy(diario);
-  [1, nonce, 1, 512, 4096].forEach((n, i) => diario.writeUInt32BE(n, 8 + 4 * i)); // registros, semente, páginas de antes, setor, página
+  [1, nonce, 1, 512, 4096].forEach((n, i) => diario.writeUInt32BE(n, 8 + 4 * i)); // records, seed, previous pages, sector, page
   diario.writeUInt32BE(1, 512);
   pagina1.copy(diario, 516);
   let soma = nonce;
   for (let i = 4096 - 200; i > 0; i -= 200) soma += pagina1[i];
   diario.writeUInt32BE(soma >>> 0, 4612);
-  pagina1[18] = pagina1[19] = 2; // a troca para WAL, interrompida
+  pagina1[18] = pagina1[19] = 2; // the switch to WAL, interrupted
   writeFileSync(banco, pagina1);
   writeFileSync(`${banco}-journal`, diario);
   const tamanhos = () => ["", "-journal"].map((s) => (existsSync(banco + s) ? statSync(banco + s).size : "sem"));
@@ -162,7 +162,7 @@ if (DIARIO) {
     const t = Date.now(), de = await ate("o gateway escutar", escuta, segundos).catch(() => false);
     return { de, s: ((Date.now() - t) / 1000).toFixed(1), log, texto: semCor(doGateway().slice(log)), subidas: ler(REGISTRO).slice(antes).match(/servico gateway: subiu/g)?.length };
   };
-  // Primeiro sem o conserto, para saber que este é mesmo o estado que derruba o gateway, e que ele não se cura sozinho.
+  // First without the fix, to know this really is the state that brings gateway down, and that it does not heal by itself.
   writeFileSync(auxiliar, "");
   const sem = await passo(150);
   await cortar();
@@ -177,7 +177,7 @@ if (DIARIO) {
   dizer(`mais uma subida, já com o banco são: ${outra.de ? "de pé" : "fora do ar"} em ${outra.s} s`);
   if (!outra.de || /gravação pela metade/.test(outra.texto)) { console.error("FALHOU: a subida seguinte não foi normal"); await porQue(outra.log); process.exit(1); }
   await cortar();
-  // A trava que o corte aos 9125 ms da rodada 51688561317 deixou, 1 vez em 60: aqui ela é posta sempre, nas migrações da primeira subida.
+  // The lock the cut at 9125 ms of round 51688561317 left, 1 time in 60: here it is always set, in the first start migrations.
   const comTrava = async (segundos) => {
     await ate("o estado zerado", () => { rmSync(ESTADO, { recursive: true, force: true }); return !existsSync(ESTADO); }, 30);
     const antes = ler(REGISTRO).length;
@@ -228,7 +228,7 @@ for (const corte of CORTES) {
     de = false;
     dizer(`corte aos ${corte} ms: ${RAPIDO_S} s e nada. Antes do corte: ${ultima}; travas: ${presas}`);
     await porQue(log);
-    try { await ate("no limite", escuta, LIMITE_S - RAPIDO_S); de = true; } catch { /* nem assim */ }
+    try { await ate("no limite", escuta, LIMITE_S - RAPIDO_S); de = true; } catch { /* not even so */ }
     lentos.push(corte);
   }
   dizer(`corte aos ${corte} ms${chegou ? " (já estava de pé)" : ""}: ${/a trava de um gateway .* foi solta/.test(doGateway().slice(log)) ? "trava solta, " : ""}${de ? `de pé em ${tempo()} s` : `não subiu em ${LIMITE_S} s`} | parou em: ${ultima} | travas: ${presas.length > 300 ? `${presas.slice(0, 300)}…` : presas}`);

@@ -1,8 +1,8 @@
-// Respostas inventadas de /api/monitor, /api/monitor/erros, /api/monitor/turno e /api/estado, no formato exato das rotas,
-// para os testes de tela do Monitor. "Hoje" é 24 dez 2026, no fuso do painel.
+// Invented answers of /api/monitor, /api/monitor/erros, /api/monitor/turno and /api/estado, in the exact route format,
+// for the Monitor screen tests. "Today" is 24 Dec 2026, in the dashboard time zone.
 export const AGORA = Date.parse('2026-12-24T18:00:00.000Z');
 const conv = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
-// dia, respostas, falhas, tempo normal (s), dólares
+// day, replies, failures, normal time (s), dollars
 const DIAS = [['11-25', 0, 0, null, 0], ['11-26', 0, 0, null, 0], ['11-27', 0, 0, null, 0], ['11-28', 0, 0, null, 0], ['11-29', 1, 0, 3.9, 0.01], ['11-30', 10, 0, 18.6, 0.1], ['12-01', 28, 0, 42.6, 0.27], ['12-02', 23, 0, 33.6, 0.22], ['12-03', 7, 1, 81.7, 0.1], ['12-04', 3, 0, 154.5, 0.1],
   ['12-05', 2, 0, 68.4, 0.05], ['12-06', 2, 0, 211.2, 0.12], ['12-07', 31, 0, 33.6, 0.3], ['12-08', 3, 0, 241.3, 0.15], ['12-09', 18, 0, 42.5, 0.18], ['12-10', 3, 0, 360.9, 0.21], ['12-11', 8, 1, 17.3, 0.08], ['12-12', 6, 0, 215.2, 0.16], ['12-13', 16, 0, 21.5, 0.15], ['12-14', 17, 1, 59.3, 0.18],
   ['12-15', 3, 1, 579.3, 0.32], ['12-16', 43, 1, 11.2, 0.39], ['12-17', 10, 1, 136, 0.16], ['12-18', 17, 0, 59.3, 0.18], ['12-19', 13, 0, 102.3, 0.17], ['12-20', 77, 1, 9.5, 0.7], ['12-21', 52, 1, 25.9, 0.48], ['12-22', 162, 24, 5.3, 1.46], ['12-23', 34, 0, 45.3, 0.33], ['12-24', 82, 0, 25.7, 0.75]]
@@ -12,7 +12,7 @@ const HORAS = Array.from({ length: 24 }, (_, hora) => ({ hora, n: POR_HORA[hora]
 const PARTES = [['revy', 0.46], ['desenvolvedor', 0.22], ['divulgacao', 0.17], ['horta', 0.15]];
 const soma = (l, k) => l.reduce((n, x) => n + (x[k] ?? 0), 0);
 
-// Os dados no formato do servidor para um período, um agente e um dia.
+// The data in the server format for a period, an agent and a day.
 export function monitor({ periodo = 7, agente = null, dia = null } = {}) {
   const fatia = agente ? PARTES.find(([id]) => id === agente)?.[1] ?? 0 : 1;
   const serie = (periodo === 1 ? HORAS : DIAS.slice(-periodo)).map((x) => ({ ...x, n: Math.round(x.n * fatia), falhas: Math.round(x.falhas * fatia), custo: x.custo * fatia, tokens: x.tokens * fatia }));
@@ -35,7 +35,7 @@ export function monitor({ periodo = 7, agente = null, dia = null } = {}) {
     fabrica: !agente || agente === 'desenvolvedor' ? { cards: 3, etapas: [['grill', 6], ['produto', 4], ['design', 9], ['dev', 31], ['review', 8], ['seguranca', 3], ['qa', 12]].map(([etapa, min]) => ({ etapa, ms: min * 60_000 })) } : null,
   };
 }
-// Instalação nova: a tabela vazia.
+// New installation: the empty table.
 export const VAZIO = { periodo: 7, inicio: null, total: { n: 0, falhas: 0, tempo: null, p90: null, custo: null, tokens: 0 }, anterior: null, serie: DIAS.slice(-7).map((x) => ({ dia: x.dia, n: 0, falhas: 0, tempo: null, custo: 0, tokens: 0 })), agentes: [], ferramentas: [], falhas: [], rotinas: [], fabrica: null };
 
 const ITENS = [
@@ -55,7 +55,7 @@ export function erros({ agente = null, fonte = null } = {}) {
   for (const e of l) contagem[e.fonte] += e.n;
   return { contagem, itens: l.filter((e) => !fonte || e.fonte === fonte) };
 }
-// Sem banco, /api/monitor e /turno respondem 503 e /erros só tem o que está em arquivo (`banco` no alto).
+// Without database, /api/monitor and /turno answer 503 and /erros only has what is in a file (`banco` at the top).
 export const SEM_BANCO = {
   sem: { status: 503, json: { erro: 'O Monitor guarda os números no banco de dados, e esta instalação está sem ele.', banco: 'sem' } },
   fora: { status: 503, json: { erro: 'O banco de dados não respondeu. Os números voltam quando ele voltar.', banco: 'fora' } },

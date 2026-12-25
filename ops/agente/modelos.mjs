@@ -1,6 +1,6 @@
-// Conecta a chave de um modelo pelo terminal da pessoa e reinicia o que lê o .env na subida.
-//   node ops/agente/modelos.mjs chave <opencode-go|deepseek|anthropic>   pede a chave sem eco
-// Saída: 0 ok; 1 erro; 2 uso errado ou sem terminal (a mensagem diz qual); 130 Ctrl-C. A chave nunca vai para a saída.
+// Connects a model key from the person's terminal and restarts whatever reads .env on startup.
+//   node ops/agente/modelos.mjs chave <opencode-go|deepseek|anthropic>   asks for the key without echo
+// Exit: 0 ok; 1 error; 2 wrong usage or no terminal (the message says which); 130 Ctrl-C. The key never goes to the output.
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { lerVariaveis, definirVariavel } from "../comum/env-arquivo.mjs";
@@ -13,7 +13,7 @@ export const PROVEDORES = Object.freeze({ "opencode-go": "DeepSeek (OpenCode Go)
 const USO = "uso: node ops/agente/modelos.mjs chave <opencode-go|deepseek|anthropic>";
 const FORMATO = /^[A-Za-z0-9._+/=:-]{8,512}$/;
 
-// Só o que o `source` do bash lê sem expandir nem quebrar; devolve null para o resto.
+// Only what bash's `source` reads without expanding or splitting; returns null for the rest.
 export function limparChave(texto) {
   const chave = String(texto ?? "").trim();
   return FORMATO.test(chave) ? chave : null;

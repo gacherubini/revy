@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { MAX_ARQUIVO, MAX_TEXTO, arquivoDoNavegador, criarEsperas, criarMedidor, criarParciais, eventoDeTool, ultimaResposta, usoDe, anoteiDaSaida, lerPassos, lerTurnoAtual, lerTurnos, pensamentoDe, registrarPasso, rotuloDaTool, textoCruVisivel, textoDe } from "./passos.mjs";
 
-test("rótulos: tools conhecidas em português comum, desconhecida vira Trabalhando", () => {
+test("labels: known tools in common Portuguese, unknown becomes Trabalhando", () => {
   assert.equal(rotuloDaTool("brain__listar"), "Lendo as anotações");
   assert.equal(rotuloDaTool("brain_gustavo__ler"), "Lendo as anotações");
   assert.equal(rotuloDaTool("brain__propor"), "Anotando");
@@ -35,13 +35,13 @@ test("rótulos: tools conhecidas em português comum, desconhecida vira Trabalha
   assert.equal(rotuloDaTool("tool_describe"), "Procurando a ferramenta");
 });
 
-test("tool_call ganha o rótulo da tool que ele chama, e sem id fica com o próprio nome", () => {
+test("tool_call gets label of tool it calls, and without id keeps own name", () => {
   assert.equal(eventoDeTool("inicio", { toolName: "tool_call", toolCallId: "c", params: { id: "mcp:composio:composio__GMAIL_SEND_EMAIL", args: { subject: "x" } } }).rotulo, "Mandando o e-mail");
   const sem = eventoDeTool("fim", { toolName: "tool_call", toolCallId: "c", durationMs: 5, error: "x" });
   assert.equal(sem.rotulo, "Trabalhando"); assert.equal(sem.tool, "tool_call");
 });
 
-test("evento de tool sem argumento conhecido leva só rótulo, nome, duração e ok", () => {
+test("tool event without known argument carries only label, name, duration and ok", () => {
   const ini = eventoDeTool("inicio", { toolName: "web_search", toolCallId: "c1", params: { segredo: "X" } });
   assert.deepEqual(ini, { tipo: "passo", fase: "inicio", id: "c1", tool: "web_search", rotulo: "Pesquisando na web" });
   const fim = eventoDeTool("fim", { toolName: "web_search", toolCallId: "c1", durationMs: 812.4, error: "falhou", params: { k: "SEGREDO" } });
@@ -49,7 +49,7 @@ test("evento de tool sem argumento conhecido leva só rótulo, nome, duração e
   assert.ok(!JSON.stringify(fim).includes("SEGREDO"));
 });
 
-test("eventoDeTool: o argumento vai só no detalhe, o rótulo fica em português comum", () => {
+test("eventoDeTool: argument goes only in detail, label stays in common Portuguese", () => {
   const ev = eventoDeTool("inicio", { toolName: "exec", toolCallId: "e1", params: { command: "ls -la\necho oi" } });
   assert.equal(ev.rotulo, "Rodando um comando");
   assert.equal(ev.detalhe, "ls -la\necho oi");
@@ -71,7 +71,7 @@ test("eventoDeTool: o argumento vai só no detalhe, o rótulo fica em português
   assert.equal(rotulo("prospeccao_agente__fila"), "Olhando a prospecção");
 });
 
-test("eventoDeTool: fim traz a saída de result com content[].text", () => {
+test("eventoDeTool: fim brings result output with content[].text", () => {
   const f = (result) => eventoDeTool("fim", { toolName: "exec", toolCallId: "e", durationMs: 1, result, params: { command: "x" } });
   assert.equal(f("ok").saida, "ok");
   assert.equal(f({ content: [{ type: "text", text: "a" }, { type: "image" }, { type: "text", text: "b" }] }).saida, "a\nb");
@@ -80,19 +80,19 @@ test("eventoDeTool: fim traz a saída de result com content[].text", () => {
   assert.equal(f("x".repeat(100000)).saida.length, 64 * 1024);
 });
 
-test("textoDe: junta os blocos text e ignora thinking", () => {
+test("textoDe: joins text blocks and ignores thinking", () => {
   assert.equal(textoDe({ content: [{ type: "thinking", thinking: "hm" }, { type: "text", text: "Vou ver." }, { type: "toolCall", name: "x" }, { type: "text", text: "Pronto." }] }), "Vou ver.\nPronto.");
   assert.equal(textoDe({ content: "oi" }), "oi");
   assert.equal(textoDe(undefined), "");
 });
 
-test("pensamento: só blocos thinking da resposta", () => {
+test("thought: only answer thinking blocks", () => {
   assert.equal(pensamentoDe({ content: [{ type: "thinking", thinking: " Vou ver. " }, { type: "text", text: "oi" }] }), "Vou ver.");
   assert.equal(pensamentoDe({ content: [{ type: "text", text: "oi" }] }), "");
   assert.equal(pensamentoDe(undefined), "");
 });
 
-test("evento de tool que lê SKILL.md leva só o nome da skill, nunca o caminho", () => {
+test("tool event reading SKILL.md carries only skill name, never path", () => {
   const ini = eventoDeTool("inicio", { toolName: "brain_ana__ler", toolCallId: "s1", params: { caminho: "Skills/fonte/SKILL.md" } });
   assert.equal(ini.skill, "fonte");
   assert.ok(!JSON.stringify(ini).includes("Skills/"));
@@ -103,7 +103,7 @@ test("evento de tool que lê SKILL.md leva só o nome da skill, nunca o caminho"
   assert.ok(!JSON.stringify(readComPath).includes("Skills/"));
 });
 
-test("arquivo de eventos: lê só linhas completas e continua de onde parou", () => {
+test("events file: reads complete lines only and goes on from where stopped", () => {
   const estado = mkdtempSync(join(tmpdir(), "passos-"));
   assert.deepEqual(lerPassos(estado, "s1", -1), { pos: 0, eventos: [] });
   registrarPasso(estado, "s1", { tipo: "inicio" }, { agora: 1 });
@@ -114,15 +114,15 @@ test("arquivo de eventos: lê só linhas completas e continua de onde parou", ()
   registrarPasso(estado, "s1", { tipo: "fim", ok: true }, { agora: 3 });
   const a = lerPassos(estado, "s1", marca);
   assert.deepEqual(a.eventos.map(e => e.tipo), ["fim"]);
-  // linha pela metade não sai até fechar
+  // a half line does not go out until closed
   appendFileSync(join(estado, "passos", "s1.jsonl"), '{"tipo":"passo"');
   assert.deepEqual(lerPassos(estado, "s1", a.pos), { pos: a.pos, eventos: [] });
   appendFileSync(join(estado, "passos", "s1.jsonl"), ',"fase":"fim"}\n');
   assert.equal(lerPassos(estado, "s1", a.pos).eventos[0].fase, "fim");
-  assert.equal(lerPassos(estado, "../x", -1).pos, 0); // nome da sessão não escapa da pasta
+  assert.equal(lerPassos(estado, "../x", -1).pos, 0); // session name does not escape the folder
 });
 
-test("arquivo grande é zerado ao começar um turno", () => {
+test("large file is zeroed on starting a turn", () => {
   const estado = mkdtempSync(join(tmpdir(), "passos-"));
   registrarPasso(estado, "s", { tipo: "inicio" });
   writeFileSync(join(estado, "passos", "s.jsonl"), "x".repeat(MAX_ARQUIVO + 1));
@@ -130,7 +130,7 @@ test("arquivo grande é zerado ao começar um turno", () => {
   assert.ok(lerPassos(estado, "s", -1).pos < 200);
 });
 
-test("print e PDF do navegador saem só com o nome: com pasta, cairiam onde o painel não mostra", () => {
+test("browser screenshot and PDF come with name only: with folder, would fall where dashboard does not show", () => {
   const ev = (toolName, filename) => ({ toolName, params: { type: "png", ...(filename !== undefined && { filename }) } });
   assert.deepEqual(arquivoDoNavegador(ev("playwright__browser_take_screenshot", ".openclaw/tmp/teste.png")), { params: { type: "png", filename: "teste.png" } });
   assert.deepEqual(arquivoDoNavegador(ev("playwright__browser_pdf_save", "C:\\x\\privado\\gustavo\\rel.pdf")), { params: { type: "png", filename: "rel.pdf" } });
@@ -138,21 +138,21 @@ test("print e PDF do navegador saem só com o nome: com pasta, cairiam onde o pa
     assert.equal(arquivoDoNavegador(ev(tool, nome)), undefined, `${tool} ${nome}`);
 });
 
-test("print e PDF sem nome ganham nome com data: sem nome, cairiam na pasta temporária dos snapshots", () => {
+test("screenshot and PDF without name get dated name: without name, would fall in snapshots temp folder", () => {
   const agora = new Date("2026-10-19T01:16:15.277Z");
   assert.deepEqual(arquivoDoNavegador({ toolName: "playwright__browser_take_screenshot", params: { type: "png" } }, agora), { params: { type: "png", filename: "prints/print-2026-10-19T01-16-15-277.png" } });
   assert.deepEqual(arquivoDoNavegador({ toolName: "playwright__browser_take_screenshot", params: { type: "jpeg", filename: " " } }, agora), { params: { type: "jpeg", filename: "prints/print-2026-10-19T01-16-15-277.jpeg" } });
   assert.deepEqual(arquivoDoNavegador({ toolName: "playwright__browser_pdf_save" }, agora), { params: { filename: "pagina-2026-10-19T01-16-15-277.pdf" } });
 });
 
-test("print de acompanhamento que deu certo vira evento; com erro, com outro nome ou de outra tool, não", async () => {
+test("successful follow-up screenshot becomes event; with error, other name or other tool, no", async () => {
   const { eventoDePrint } = await import("./passos.mjs");
   const ok = { toolName: "playwright__browser_take_screenshot", params: { filename: "prints/print-2026-10-19T01-16-15-277.png" } };
   assert.deepEqual(eventoDePrint(ok), { tipo: "print", nome: "prints/print-2026-10-19T01-16-15-277.png" });
   for (const ruim of [{ ...ok, error: "x" }, { ...ok, params: { filename: "tela.png" } }, { ...ok, params: { filename: "prints/../x.png" } }, { ...ok, toolName: "playwright__browser_click" }]) assert.equal(eventoDePrint(ruim), null);
 });
 
-test("registrarPasso mascara antes de cortar", () => {
+test("registrarPasso masks before cutting", () => {
   const estado = mkdtempSync(join(tmpdir(), "passos-mask-"));
   const segredo = "Zq9XkL2mNp7RvT4wYb8H";
   const saida = "a".repeat(4090) + segredo + "b".repeat(5000 - 4090 - segredo.length);
@@ -164,13 +164,13 @@ test("registrarPasso mascara antes de cortar", () => {
   assert.ok(Buffer.byteLength(e.saida) <= 4096);
 });
 
-test("registrarPasso sem campos novos grava como antes", () => {
+test("registrarPasso without new fields writes as before", () => {
   const estado = mkdtempSync(join(tmpdir(), "passos-mask-"));
   registrarPasso(estado, "s2", { tipo: "passo", rotulo: "Lendo documentos" }, { agora: 5, segredos: ["abcdefgh"] });
   assert.equal(readFileSync(join(estado, "passos", "s2.jsonl"), "utf8"), '{"t":5,"tipo":"passo","rotulo":"Lendo documentos"}\n');
 });
 
-test("registrarPasso mascara o segredo que veio dentro do rótulo", () => {
+test("registrarPasso masks secret inside label", () => {
   const estado = mkdtempSync(join(tmpdir(), "passos-mask-"));
   const segredo = "Zq9XkL2mNp7RvT4wYb8H";
   registrarPasso(estado, "s3", { tipo: "passo", fase: "fim", rotulo: `Rodando: curl -H "Authorization: ${segredo}"` }, { segredos: [segredo] });
@@ -179,14 +179,14 @@ test("registrarPasso mascara o segredo que veio dentro do rótulo", () => {
   assert.ok(bruto.includes("•••"));
 });
 
-test("tool sem frase própria: o nome dela vai no detalhe, antes do argumento", () => {
+test("tool without own sentence: its name goes in detail, before argument", () => {
   assert.equal(eventoDeTool("inicio", { toolName: "pluggy__listar_contas", toolCallId: "p", params: {} }).detalhe, "pluggy__listar_contas");
   assert.equal(eventoDeTool("inicio", { toolName: "pluggy__extrato", toolCallId: "p", params: { conta: "itau" } }).detalhe, "pluggy__extrato · itau");
   assert.equal(eventoDeTool("inicio", { toolName: "tool_call", toolCallId: "p", params: { id: "mcp:composio:composio__NOTION_SEARCH", args: { query: "ata" } } }).detalhe, "composio__NOTION_SEARCH · ata");
   assert.equal(eventoDeTool("inicio", { toolName: "web_search", toolCallId: "p", params: { query: "x" } }).detalhe, "x");
 });
 
-test("lerTurnoAtual: devolve os eventos desde o último inicio e a posição do fim, para retomar um turno depois do F5", (t) => {
+test("lerTurnoAtual: returns events since last inicio and end position, to resume turn after F5", (t) => {
   const estado = mkdtempSync(join(tmpdir(), "passos-turno-")); t.after(() => rmSync(estado, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
   assert.deepEqual(lerTurnoAtual(estado, "s1"), { pos: 0, eventos: [] });
   registrarPasso(estado, "s1", { tipo: "inicio" }, { agora: 1 });
@@ -197,12 +197,12 @@ test("lerTurnoAtual: devolve os eventos desde o último inicio e a posição do 
   const r = lerTurnoAtual(estado, "s1");
   assert.deepEqual(r.eventos.map((e) => e.tipo), ["inicio", "aprovacao"]);
   assert.equal(r.pos, lerPassos(estado, "s1", -1).pos);
-  // Turno já acabado: nada a retomar.
+  // Turn already finished: nothing to resume.
   registrarPasso(estado, "s1", { tipo: "fim" }, { agora: 6 });
   assert.deepEqual(lerTurnoAtual(estado, "s1").eventos, []);
 });
 
-test("parcial: só o último fica guardado, sai no fim de cada leitura e some quando chega outro evento", (t) => {
+test("partial: only last is kept, comes out at end of each read and vanishes when another event arrives", (t) => {
   const estado = mkdtempSync(join(tmpdir(), "passos-parcial-")); t.after(() => rmSync(estado, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
   registrarPasso(estado, "s1", { tipo: "inicio" }, { agora: 1 });
   const marca = lerPassos(estado, "s1", -1).pos;
@@ -216,7 +216,7 @@ test("parcial: só o último fica guardado, sai no fim de cada leitura e some qu
   assert.deepEqual(lerPassos(estado, "s1", marca).eventos.map((e) => e.tipo), ["texto"]);
 });
 
-test("parcial: resposta de 20 mil caracteres não passa de MAX_TEXTO nem faz o arquivo do turno passar de MAX_ARQUIVO; segredo sai mascarado", (t) => {
+test("partial: 20k char answer does not pass MAX_TEXTO nor make turn file pass MAX_ARQUIVO; secret comes masked", (t) => {
   const estado = mkdtempSync(join(tmpdir(), "passos-parcial-")); t.after(() => rmSync(estado, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
   const segredo = "Zq9XkL2mNp7RvT4wYb8H";
   registrarPasso(estado, "s1", { tipo: "inicio" });
@@ -231,20 +231,20 @@ test("parcial: resposta de 20 mil caracteres não passa de MAX_TEXTO nem faz o a
   assert.ok(!p.texto.includes(segredo) && p.texto.includes("•••"));
 });
 
-test("aprender: rótulo em português e a linha Anotei sai do dado da ferramenta", () => {
+test("learning: label in Portuguese and Anotei line comes from tool data", () => {
   for (const nome of ["brain_ana__aprender", "brain__aprender", "mcp__memoria__aprender"]) assert.equal(rotuloDaTool(nome.replace(/^mcp__/, "")), "Anotando uma preferência", nome);
   const params = { texto: "sem emoji", vale: "geral", entrada: "ana" };
   const ok = eventoDeTool("fim", { toolName: "brain_ana__aprender", params, result: { content: [{ type: "text", text: "Anotei: sem emoji\nSe a conversa não mostrar os passos, termine com: Anotei: sem emoji" }] } });
   assert.equal(ok.anotei, "sem emoji");
   assert.equal(ok.detalhe, "sem emoji");
-  // Repetição, recusa e erro não geram a linha.
+  // Repetition, refusal and error do not generate the line.
   assert.equal(eventoDeTool("fim", { toolName: "brain_ana__aprender", params, result: "Já estava anotado: sem emoji." }).anotei, undefined);
   assert.equal(eventoDeTool("fim", { toolName: "brain_ana__aprender", params, error: "x", result: "Anotei: sem emoji" }).anotei, undefined);
   assert.equal(eventoDeTool("fim", { toolName: "brain_ana__ler", params: {}, result: "Anotei: texto" }).anotei, undefined);
   assert.equal(anoteiDaSaida("mcp__memoria__aprender", "Anotei: usa reais"), "usa reais");
 });
 
-test("registrarPasso mascara e corta a linha Anotei", () => {
+test("registrarPasso masks and cuts Anotei line", () => {
   const estado = mkdtempSync(join(tmpdir(), "passos-"));
   try {
     registrarPasso(estado, "s1", { tipo: "passo", fase: "fim", anotei: "x".repeat(500) });
@@ -252,34 +252,34 @@ test("registrarPasso mascara e corta a linha Anotei", () => {
   } finally { rmSync(estado, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }); }
 });
 
-test("ajudante no OpenClaw: abrir é 'Delegando uma parte' com o modelo na frente da tarefa", () => {
+test("OpenClaw helper: opening is 'Delegando uma parte' with model before task", () => {
   const spawn = { task: "Leia a pasta A\ne resuma", label: "Pasta A", collect: true };
   const ini = eventoDeTool("inicio", { toolName: "sessions_spawn", toolCallId: "s", params: spawn }, { modelo: "deepseek-v4.1-flash" });
   assert.equal(ini.rotulo, "Delegando uma parte");
   assert.equal(ini.detalhe, "DeepSeek: Pasta A");
-  // Sem label, a primeira linha da tarefa; o modelo pedido na chamada vence o da sessão; sem modelo, só a tarefa.
+  // Without label, the task's first line; the model asked in the call beats the session's; without model, only the task.
   assert.equal(eventoDeTool("inicio", { toolName: "sessions_spawn", params: { task: "Leia a pasta A\ne resuma", model: "opencode-go/muse-ember-1.1" } }, { modelo: "deepseek-v4.1-flash" }).detalhe, "Ember: Leia a pasta A");
   assert.equal(eventoDeTool("inicio", { toolName: "sessions_spawn", params: spawn }).detalhe, "Pasta A");
-  // Pelo envelope do toolSearch, o mesmo passo.
+  // Through the toolSearch envelope, the same step.
   assert.equal(eventoDeTool("inicio", { toolName: "tool_call", params: { id: "sessions_spawn", args: spawn } }, { modelo: "deepseek-v4.1-flash" }).detalhe, "DeepSeek: Pasta A");
 });
 
-test("ajudante no OpenClaw: a espera é 'Esperando as partes', com quantas partes e quantas voltaram", () => {
+test("OpenClaw helper: wait is 'Esperando as partes', with how many parts and how many returned", () => {
   const params = { ids: ["a", "b", "c"], timeoutSeconds: 60 };
   const ini = eventoDeTool("inicio", { toolName: "agents_wait", params });
   assert.equal(ini.rotulo, "Esperando as partes");
   assert.equal(ini.detalhe, "3 partes");
   assert.equal(eventoDeTool("inicio", { toolName: "agents_wait", params: { ids: ["a"] } }).detalhe, "1 parte");
-  // O resultado (AgentsWaitResult do OpenClaw) diz quais voltaram prontas; timeout e falha não contam.
+  // The result (OpenClaw AgentsWaitResult) says which returned ready; timeout and failure do not count.
   const espera = { completed: [{ runId: "a", status: "done", result: "x" }, { runId: "b", status: "timeout", result: "" }], pending: ["c"] };
   assert.equal(eventoDeTool("fim", { toolName: "agents_wait", params, result: { content: [{ type: "text", text: JSON.stringify(espera) }] } }).detalhe, "1 de 3 partes voltaram");
   assert.equal(eventoDeTool("fim", { toolName: "agents_wait", params, result: { content: [], details: espera } }).detalhe, "1 de 3 partes voltaram");
   assert.equal(eventoDeTool("fim", { toolName: "tool_call", params: { id: "agents_wait", args: params }, result: JSON.stringify(espera) }).detalhe, "1 de 3 partes voltaram");
-  // Resultado que não se lê (erro, texto solto): fica a conta da chamada.
+  // Unreadable result (error, loose text): the call count stays.
   assert.equal(eventoDeTool("fim", { toolName: "agents_wait", params, error: "x", result: "falhou" }).detalhe, "3 partes");
 });
 
-test("perguntar_ao_agente: o rótulo diz a quem a pergunta foi, o detalhe é o pedido e a saída é a resposta", () => {
+test("perguntar_ao_agente: label says who question went to, detail is request and output is answer", () => {
   const params = { agente: "  Desenvolvedor\n", pedido: "Como está o card 12?" };
   const ini = eventoDeTool("inicio", { toolName: "brain_gustavo__perguntar_ao_agente", toolCallId: "d1", params });
   assert.equal(ini.rotulo, "Perguntei ao Desenvolvedor");
@@ -290,7 +290,7 @@ test("perguntar_ao_agente: o rótulo diz a quem a pergunta foi, o detalhe é o p
   assert.equal(rotuloDaTool("brain__perguntar_ao_agente"), "Perguntando a um agente");
 });
 
-test("perguntar_ao_agente: mostra o nome resolvido; recusa vira 'Não consegui perguntar' com o motivo", () => {
+test("perguntar_ao_agente: shows resolved name; refusal becomes 'Não consegui perguntar' with reason", () => {
   const ev = { toolName: "brain_ana__perguntar_ao_agente", toolCallId: "d2" };
   const achou = eventoDeTool("inicio", { ...ev, params: { agente: "desenvolvedor", pedido: "oi" } }, { alvoDe: () => ({ ok: true, id: "dev", nome: "Desenvolvedor" }) });
   assert.equal(achou.rotulo, "Perguntei ao Desenvolvedor");
@@ -302,7 +302,7 @@ test("perguntar_ao_agente: mostra o nome resolvido; recusa vira 'Não consegui p
   assert.equal(quebra.rotulo, "Perguntei ao Zé");
 });
 
-test("trace: o fim da tool leva desde (hora do fim menos a duração) só quando sabe a hora; WhatsApp também", () => {
+test("trace: tool end carries desde (end time minus duration) only when knows time; WhatsApp too", () => {
   const fim = eventoDeTool("fim", { toolName: "exec", toolCallId: "a", durationMs: 1500.4, params: { command: "ls" } }, { agora: 10_000 });
   assert.equal(fim.ms, 1500); assert.equal(fim.desde, 8500);
   assert.ok(!("desde" in eventoDeTool("fim", { toolName: "exec", toolCallId: "a", durationMs: 1500 })));
@@ -310,7 +310,7 @@ test("trace: o fim da tool leva desde (hora do fim menos a duração) só quando
   assert.equal(eventoDeTool("fim", { toolName: "whatsapp_pessoal__ler_conversa", toolCallId: "z", durationMs: 200 }, { agora: 1000 }).desde, 800);
 });
 
-test("usoDe: OpenClaw e Anthropic nos nomes do painel; tudo zero ou ausente é não medido", () => {
+test("usoDe: OpenClaw and Anthropic in dashboard names; all zero or missing is unmeasured", () => {
   assert.deepEqual(usoDe({ input: 12, output: 30, cacheRead: 4000, cacheWrite: 0, totalTokens: 4042 }), { entrada: 12, saida: 30, cacheLido: 4000, cacheEscrito: 0 });
   assert.deepEqual(usoDe({ input_tokens: 5, output_tokens: 7 }), { entrada: 5, saida: 7 });
   assert.deepEqual(usoDe({ input: 0, output: 0 }), {});
@@ -318,7 +318,7 @@ test("usoDe: OpenClaw e Anthropic nos nomes do painel; tudo zero ou ausente é n
   assert.deepEqual(usoDe(null), {});
 });
 
-test("criarMedidor: cada volta do modelo com tempo e tokens; o resumo soma, conta tools e erros e nunca traz custo", () => {
+test("criarMedidor: each model round with time and tokens; summary adds, counts tools and errors and never brings cost", () => {
   let t = 1000;
   const m = criarMedidor(() => t);
   t = 1200; assert.deepEqual(m.modeloInicio(), { tipo: "modelo", fase: "inicio", id: "modelo-1", desde: 1200 });
@@ -329,7 +329,7 @@ test("criarMedidor: cada volta do modelo com tempo e tokens; o resumo soma, cont
   t = 6000; assert.deepEqual(m.modeloFim({ usage: { input: 0, output: 0 } }), { tipo: "modelo", fase: "fim", id: "modelo-2", desde: 5000, ms: 1000 });
   t = 37_000;
   assert.deepEqual(m.resumo(), { tipo: "resumo", ms: 36_000, chamadas: 2, ferramentas: 2, erros: 1, entrada: 100, saida: 20, cacheLido: 9000, cacheEscrito: 50 });
-  // Resposta sem usage na mensagem: vale o usage do próprio llm_output (o gateway informa o total da tentativa).
+  // Reply without usage in the message: the llm_output's own usage counts (the gateway reports the attempt total).
   const g = criarMedidor(() => 0); g.modeloInicio();
   assert.deepEqual(g.modeloFim({ content: [] }, { input: 40, output: 12, cacheRead: 15_000, total: 15_052 }), { tipo: "modelo", fase: "fim", id: "modelo-1", desde: 0, ms: 0, entrada: 40, saida: 12, cacheLido: 15_000 });
   g.modeloInicio();
@@ -337,12 +337,12 @@ test("criarMedidor: cada volta do modelo com tempo e tokens; o resumo soma, cont
   const a = criarMedidor(() => 0); assert.equal(a.aberta(), false); a.modeloInicio(); assert.equal(a.aberta(), true); a.modeloFim({}); assert.equal(a.aberta(), false);
   assert.deepEqual(ultimaResposta([{ role: "assistant", usage: { input: 1 } }, { role: "user" }, { role: "assistant", usage: { input: 2 } }, { role: "toolResult" }]), { role: "assistant", usage: { input: 2 } });
   assert.equal(ultimaResposta(undefined), null);
-  // Sem usage em nenhuma volta, o resumo vai sem tokens (não zero).
+  // Without usage on any turn, the summary goes without tokens (not zero).
   const s = criarMedidor(() => 0); s.modeloInicio(); s.modeloFim({});
   assert.deepEqual(s.resumo(), { tipo: "resumo", ms: 0, chamadas: 1, ferramentas: 0, erros: 0 });
 });
 
-test("lerTurnos: os turnos acabados da conversa, cada um com os eventos do inicio ao fim, do mais velho ao mais novo", (t) => {
+test("lerTurnos: finished conversation turns, each with events from inicio to fim, oldest to newest", (t) => {
   const estado = mkdtempSync(join(tmpdir(), "passos-turnos-")); t.after(() => rmSync(estado, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
   assert.deepEqual(lerTurnos(estado, "s1"), []);
   registrarPasso(estado, "s1", { tipo: "inicio" }, { agora: 10 });
@@ -351,21 +351,21 @@ test("lerTurnos: os turnos acabados da conversa, cada um com os eventos do inici
   registrarPasso(estado, "s1", { tipo: "fim" }, { agora: 20 });
   registrarPasso(estado, "s1", { tipo: "inicio" }, { agora: 30 });
   registrarPasso(estado, "s1", { tipo: "fim" }, { agora: 40 });
-  registrarPasso(estado, "s1", { tipo: "inicio" }, { agora: 50 }); // o que ainda roda não entra
+  registrarPasso(estado, "s1", { tipo: "inicio" }, { agora: 50 }); // what still runs does not enter
   const r = lerTurnos(estado, "s1");
   assert.deepEqual(r.map((x) => [x.desde, x.fim, x.eventos.map((e) => e.tipo)]), [[10, 20, ["inicio", "etapa", "passo", "fim"]], [30, 40, ["inicio", "fim"]]]);
   assert.equal(lerTurnos(estado, "s1", { limite: 1 }).length, 1, "só os últimos");
   assert.equal(lerTurnos(estado, "s1", { limite: 1 })[0].desde, 30);
 });
 
-test("lerTurnos com `abertos`: também o turno que nunca fechou (processo morto, tempo esgotado), sem `fim`", (t) => {
+test("lerTurnos with `abertos`: also turn that never closed (dead process, time out), without `fim`", (t) => {
   const estado = mkdtempSync(join(tmpdir(), "passos-abertos-")); t.after(() => rmSync(estado, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
   for (const [tipo, agora] of [["inicio", 10], ["inicio", 30], ["fim", 40], ["inicio", 50], ["texto", 60]]) registrarPasso(estado, "s1", { tipo, ...(tipo === "texto" && { texto: "oi" }) }, { agora });
   assert.deepEqual(lerTurnos(estado, "s1").map((x) => x.desde), [30]);
   assert.deepEqual(lerTurnos(estado, "s1", { abertos: true }).map((x) => [x.desde, x.fim, x.eventos.length]), [[10, null, 1], [30, 40, 2], [50, null, 2]]);
 });
 
-test("parciais: o raciocínio ao vivo sai em `pensamento` só até a resposta começar; o mesmo acumulado não repete", () => {
+test("partials: live reasoning goes in `pensamento` only until answer starts; same accumulated does not repeat", () => {
   let agora = 0;
   const gravados = [];
   const p = criarParciais({ gravar: (s, e) => gravados.push(e), agora: () => agora, intervalo: 100 });
@@ -377,7 +377,7 @@ test("parciais: o raciocínio ao vivo sai em `pensamento` só até a resposta co
   assert.equal(gravados.length, 3);
 });
 
-test("texto cru ao vivo: corta na tag de raciocínio ou de tool do modelo e no '<' que ainda pode virar uma", () => {
+test("live raw text: cuts at model reasoning or tool tag and at '<' that may still become one", () => {
   assert.equal(textoCruVisivel("Olá, tudo bem?"), "Olá, tudo bem?");
   assert.equal(textoCruVisivel("Olá <thi"), "Olá ");
   assert.equal(textoCruVisivel("Pronto.<think>segredo</think>"), "Pronto.");
@@ -388,7 +388,7 @@ test("texto cru ao vivo: corta na tag de raciocínio ou de tool do modelo e no '
   assert.equal(textoCruVisivel(undefined), "");
 });
 
-test("registrarPasso: o raciocínio ao vivo do parcial passa pela máscara de segredos", () => {
+test("registrarPasso: partial live reasoning goes through secret mask", () => {
   const dir = mkdtempSync(join(tmpdir(), "passos-pensamento-"));
   try {
     registrarPasso(dir, "s1", { tipo: "inicio" });
@@ -398,9 +398,9 @@ test("registrarPasso: o raciocínio ao vivo do parcial passa pela máscara de se
   } finally { rmSync(dir, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }); }
 });
 
-// O turno de 21 dez 2026 no gateway: o envio barrado esperando o "sim" (e o tool_call que o envolve) voltava ok:false e o painel
-// contava "falharam". Agora o fim dos dois leva `sim` com o id do pedido. Nomes e ids inventados.
-test("criarEsperas: a chamada barrada esperando o sim e o envelope dela levam o id do pedido; a próxima chamada, não", () => {
+// The 21 Dec 2026 turn on the gateway: the send barred waiting for "yes" (and the tool_call wrapping it) returned ok:false and the dashboard
+// counted "failed". Now the end of both carries `sim` with the request id. Invented names and ids.
+test("criarEsperas: call barred waiting yes and its envelope carry request id; next call, no", () => {
   let agora = 1000;
   const esperas = criarEsperas({ agora: () => agora, validade: 60_000 });
   const pedido = "0123456789abcdef", envio = "whatsapp_pessoa-x__acao_enviar_mensagem";
@@ -422,7 +422,7 @@ test("criarEsperas: a chamada barrada esperando o sim e o envelope dela levam o 
   assert.equal(esperas.doFim(undefined, { toolName: envio }), null, "sem run, nada se marca");
 });
 
-test("eventoDeTool: `sim` só vai no fim com erro, também no WhatsApp e no envelope; o resto do evento fica igual", () => {
+test("eventoDeTool: `sim` only goes on end with error, also on WhatsApp and envelope; rest of event stays equal", () => {
   const pedido = "0123456789abcdef", envio = "whatsapp_pessoa-x__acao_enviar_mensagem";
   const barrado = eventoDeTool("fim", { toolName: envio, toolCallId: "c1", durationMs: 90, error: "barrado" }, { sim: pedido });
   assert.deepEqual([barrado.ok, barrado.sim, barrado.detalhe, barrado.saida], [false, pedido, undefined, undefined], "WhatsApp: nem pedido nem saída no arquivo");
@@ -436,21 +436,21 @@ test("eventoDeTool: `sim` só vai no fim com erro, também no WhatsApp e no enve
   assert.equal("sim" in semSim, false, "erro de verdade fica como era");
 });
 
-test("perguntar_ao_agente: quando o chamado perguntou a outros, o caminho vai no detalhe depois do pedido (gateway e Claude Code)", () => {
+test("perguntar_ao_agente: when called one asked others, path goes in detail after request (gateway and Claude Code)", () => {
   const params = { agente: "zq-b", pedido: "quanto falta?" };
   const resposta = "ZQ-B: 3 dias\n\n(Pelo caminho: ZQ-B perguntou ao ZQ-C; ZQ-C perguntou ao Revy.)";
   const fim = eventoDeTool("fim", { toolName: "brain_bia__perguntar_ao_agente", toolCallId: "d3", params, result: { content: [{ type: "text", text: NOTA_DA_RESPOSTA + resposta }] } }, { alvoDe: () => ({ ok: true, id: "zq-b", nome: "ZQ-B" }) });
   assert.equal(fim.rotulo, "Perguntei ao ZQ-B");
   assert.equal(fim.detalhe, "quanto falta? · ZQ-B perguntou ao ZQ-C; ZQ-C perguntou ao Revy");
   assert.equal(fim.saida, resposta, "a nota da resposta é só para o modelo");
-  // Sem caminho, o detalhe segue só o pedido.
+  // Without path, the detail stays only the request.
   assert.equal(eventoDeTool("fim", { toolName: "brain_bia__perguntar_ao_agente", toolCallId: "d4", params, result: "ZQ-B: 3 dias" }).detalhe, "quanto falta?");
-  // A tool do Claude Code (MCP equipe) também é perguntar_ao_agente.
+  // The Claude Code tool (MCP equipe) is also perguntar_ao_agente.
   assert.equal(rotuloDaTool("equipe__perguntar_ao_agente"), "Perguntando a um agente");
   assert.equal(eventoDeTool("inicio", { toolName: "mcp__equipe__perguntar_ao_agente", toolCallId: "d5", params }).rotulo, "Perguntei ao zq-b");
 });
 
-test("lerTurnoAtual: o turno curto depois de `mais` (resposta à mensagem do meio) volta junto do turno de antes", (t) => {
+test("lerTurnoAtual: short turn after `mais` (answer to middle message) returns with turn before", (t) => {
   const estado = mkdtempSync(join(tmpdir(), "passos-mais-")); t.after(() => rmSync(estado, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
   registrarPasso(estado, "s1", { tipo: "inicio" }, { agora: 1 });
   registrarPasso(estado, "s1", { tipo: "lida", id: "m1" }, { agora: 2 });

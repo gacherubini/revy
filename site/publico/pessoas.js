@@ -1,6 +1,6 @@
-// Tela Pessoas: os cartões de quem usa em cima; embaixo, as abas Agentes (quem a pessoa vê), Acesso (papel, permissões e
-// aplicativos) e Atividade (o que fez por último e o que confirmou sozinha).
-// O rascunho fica na aba até Salvar; trocar de pessoa com mudança pendente pede para salvar ou descartar.
+// People screen: the cards of who uses it on top; below, the tabs Agents (who the person sees), Access (role, permissions and
+// applications) and Activity (what they did last and what they confirmed alone).
+// The draft stays in the tab until Save; switching person with a pending change asks to save or discard.
 import { locale, tx } from './idioma.mjs';
 import { lerJson } from './resposta.mjs';
 import { marcaFonte } from '/galaxia.mjs';
@@ -12,7 +12,7 @@ import { mostrarAviso } from '/toast.mjs';
 import { esperarTela } from '/espera.mjs';
 import { FUSO } from './fuso.mjs';
 const $ = id => document.getElementById(id);
-let conexoes = { itens: [], soApps: [] }; // as ligações do escritório (GET /api/estado, só o dono), as mesmas da tela Conexões
+let conexoes = { itens: [], soApps: [] }; // the office connections (GET /api/estado, owner only), the same as the Connections screen
 let csrf = null, dados = null, sel = null, rascunho = null, original = '', salvando = false;
 
 function el(tag, classe, texto) { const e = document.createElement(tag); if (classe) e.className = classe; if (texto != null) e.textContent = texto; return e; }
@@ -27,7 +27,7 @@ const pedir = (rota, corpo) => fetch(rota, { method: 'POST', headers: { 'content
 function aviso(id, texto) { $(id).textContent = texto ?? ''; $(id).hidden = !texto; }
 
 const pessoa = id => dados.pessoas.find(p => p.id === id);
-// Do colaborador também vão as contas da equipe (só se o servidor conseguiu ler; senão ficam como estão) e "agir sem aprovação".
+// For a collaborator the team accounts also go (only if the server managed to read them; else stay as they are) and "act without approval".
 const doRascunho = p => ({
   papel: p.papel, desenvolvedor: p.desenvolvedor, liberado: p.liberado.map(({ tool, modo, ate }) => ({ tool, modo, ate: ate ?? '' })),
   ...(p.papel !== 'dono' && { agirSemAprovacao: p.agirSemAprovacao === true, ...(Array.isArray(p.contas) && { contas: [...p.contas].sort() }) }),
@@ -45,14 +45,14 @@ function chip(marca, slug, nome) {
   return c;
 }
 const personagemDe = p => (PERSONAGENS.includes(p) ? p : 'revy');
-// A pessoa: a foto (ou a inicial) no tom do personagem que ela escolheu no Meu perfil.
+// The person: the photo (or initial) in the tone of the character they chose on My profile.
 function avatar(p, classe) {
   const a = el('span', `av tom-${personagemDe(p.companheiro)}${classe ? ' ' + classe : ''}`); a.setAttribute('aria-hidden', 'true');
   if (p.foto) { const i = el('img'); i.src = `/api/perfil/foto?pessoa=${encodeURIComponent(p.id)}`; i.alt = ''; a.append(i); }
   else a.textContent = [...(p.nome || p.id)][0].toUpperCase();
   return a;
 }
-// O rosto de um agente, na cor dele. `agente` que não existe mais (apagado) fica sem rosto.
+// An agent's face, in its color. An `agente` no longer existing (deleted) stays without a face.
 function rosto(id, classe) {
   const a = (dados.todos ?? []).find(x => x.id === id);
   if (!a) return null;
@@ -61,7 +61,7 @@ function rosto(id, classe) {
   return s;
 }
 
-// ---- as pessoas em cima ----
+// ---- the people on top ----
 function quantos(p) {
   if (p.papel === 'dono' || p.agentes === 'todos') return tx('todos os agentes');
   return p.agentes.length ? tx`${p.agentes.length + 1} agentes` : tx('só a Revy');
@@ -114,19 +114,19 @@ function ficha() {
   $('ficha').hidden = false;
   $('ficha-nome').textContent = p.nome;
   const lig = (sim, texto) => el('span', sim ? 'sim' : '', texto);
-  // `whatsapp` só vem quando o canal está ativo: sem a chave, a ficha é a de hoje.
+  // `whatsapp` only comes when the channel is active: without the switch, the sheet is today's.
   $('ficha-ligacoes').replaceChildren(lig(p.telegram, p.telegram ? tx('Telegram ligado') : tx('Sem Telegram')), ...('whatsapp' in p ? [lig(p.whatsapp, p.whatsapp ? tx('WhatsApp ligado') : tx('Sem WhatsApp'))] : []));
   telegram(p);
   timesheet(p);
   for (const b of document.querySelectorAll('[data-papel]')) b.setAttribute('aria-checked', String(b.dataset.papel === rascunho.papel));
-  // Um dono por instalação: com outro dono no registro, "Dono" nem aparece.
-  // Sem a opção Dono sobra uma só: o grupo de rádio dá lugar a uma linha de texto.
+  // One owner per installation: with another owner in the registry, "Owner" does not even appear.
+  // Without the Owner option only one remains: the radio group gives way to a text line.
   const outroDono = dados.pessoas.some(x => x.papel === 'dono' && x.id !== p.id);
   document.querySelector('[data-papel=dono]').hidden = outroDono;
   document.querySelector('.papeis').hidden = outroDono && rascunho.papel !== 'dono';
   $('papel-texto').hidden = !document.querySelector('.papeis').hidden;
   $('papel-desc').textContent = rascunho.papel === 'dono' ? tx('Vê tudo e aprova') : tx('Usa o que você liberar');
-  // Aprovar automação (nível 3) é marca de dono; o colaborador nem vê a chave. "Agir sem aprovação" é só do colaborador.
+  // Approve automation (level 3) is an owner mark; a collaborator does not even see the switch. "Act without approval" is only the collaborator's.
   $('chave-dev').hidden = rascunho.papel !== 'dono';
   $('desenvolvedor').checked = rascunho.desenvolvedor;
   $('chave-agir').hidden = rascunho.papel === 'dono';
@@ -136,7 +136,7 @@ function ficha() {
   barra();
 }
 
-// Id do Telegram (peça 4): só com o módulo ligado e para quem não é o dono do bot. O id nunca vem do servidor: o campo nasce vazio.
+// Telegram id (piece 4): only with the module on and for who is not the bot owner. The id never comes from the server: the field is born empty.
 let telegramOcupado = false;
 function telegram(p) {
   $('ficha-telegram')?.remove();
@@ -168,13 +168,13 @@ async function gravarTelegram(id, valor, ok) {
   } catch (e) { telegramOcupado = false; if ($('telegram-nota')) { $('telegram-nota').classList.add('erro'); $('telegram-nota').textContent = e.message; } }
 }
 
-// Timesheet da pessoa (entrega 8): login (e-mail) e token. O token nunca volta do servidor: o campo nasce vazio e, com o
-// login salvo, mostra "Token salvo"; campo vazio ao salvar mantém o token guardado. Sem TS_MCP_URL, a seção não aparece.
+// Person's timesheet (delivery 8): login (email) and token. The token never returns from the server: the field is born empty and, with
+// login saved, shows "Token saved"; an empty field on save keeps the stored token. Without TS_MCP_URL, the section does not appear.
 let timesheetOcupado = false;
 function timesheet(p) {
   const antigo = $('ficha-timesheet'), digitado = antigo?.dataset.pessoa === p.id ? { usuario: $('ts-usuario')?.value, token: $('ts-token')?.value } : {};
   antigo?.remove();
-  // Timesheet é de uma instalação só: sem TS_MCP_URL no servidor a seção nem aparece.
+  // Timesheet is of one installation only: without TS_MCP_URL on the server the section does not even appear.
   if (!dados.timesheetDisponivel) return;
   const bloco = el('section', 'extra'); bloco.id = 'ficha-timesheet'; bloco.dataset.pessoa = p.id; bloco.setAttribute('aria-labelledby', 'timesheet-titulo');
   const titulo = el('h4', null, tx('Timesheet')); titulo.id = 'timesheet-titulo';
@@ -212,8 +212,8 @@ async function gravarTimesheet(id, corpo, ok) {
     if (!d.aviso) mostrarAviso(ok);
   } catch (e) { timesheetOcupado = false; if ($('ts-nota')) { $('ts-nota').classList.add('erro'); $('ts-nota').textContent = e.message; } }
 }
-// Quem a pessoa vê: um personagem de pé no campo da cor dele; fora, apagado. A Revy é de todos e o dono usa todos, então
-// esses não se tocam. Cada toque grava na hora, sem passar pela barra Salvar.
+// Who the person sees: a character standing in its color field; outside, dim. Revy is everyone's and the owner uses all, so
+// these are not touched. Each tap writes at once, without going through the Save bar.
 let agentesOcupado = false;
 const MARCA = { sim: '<path d="m6 12.5 4 4 8-9"/>', nao: '<path d="M12 5v14M5 12h14"/>' };
 const icone = (d, classe) => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); if (classe) s.setAttribute('class', classe); s.innerHTML = d; return s; };
@@ -223,7 +223,7 @@ function chaveGeral(ligada, id) {
   l.append(el('span', null, tx('Todos os agentes, os novos também')), b);
   return { l, b };
 }
-// `fixo`: não se toca (a Revy de todos, o dono). Senão é um botão de ligar e desligar.
+// `fixo`: not touched (everyone's Revy, the owner). Otherwise it is an on/off button.
 function boneco(a, { ligado, fixo, legenda, aoTocar }) {
   const p = personagemDe(a.personagem), b = el(fixo ? 'div' : 'button', `boneco tom-${p}${ligado ? '' : ' fora'}`), img = el('img');
   img.src = `/personagens/${p}.png`; img.alt = ''; img.width = img.height = 512;
@@ -268,7 +268,7 @@ async function gravarAgentes(id, valor) {
   if (sel === id) { elenco(); agentes(pessoa(id)); if (foco) document.querySelector(`#ficha [data-chave="${CSS.escape(foco)}"]`)?.focus(); }
 }
 
-// Cada aplicativo tem um acesso só: nenhum, só ler ou ler e fazer. Por baixo, cada tool do aplicativo vira uma liberação.
+// Each application has a single access: none, read only or read and do. Underneath, each app tool becomes a release.
 const MODOS = [['nenhum', tx('Não usa')], ['leitura', tx('Só ler')], ['escrita', tx('Ler e fazer')]];
 function acessoDe(app) {
   const libs = rascunho.liberado.filter(l => app.tools.includes(l.tool));
@@ -279,7 +279,7 @@ function definirAcesso(app, modo) {
   if (modo !== 'nenhum') rascunho.liberado.push(...app.tools.map(tool => ({ tool, modo, ate: '' })));
   apps(); barra();
 }
-// Busca na lista, só quando ela é comprida: ignora acento e caixa, e grifa no nome o trecho achado.
+// List search, only when long: ignores accent and case, and highlights the found part in the name.
 const MIN_BUSCA = 6;
 const semAcento = t => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 function nomeAchado(nome, termo) {
@@ -288,8 +288,8 @@ function nomeAchado(nome, termo) {
   else b.append(nome.slice(0, i), el('mark', null, nome.slice(i, i + termo.length)), nome.slice(i + termo.length));
   return b;
 }
-// Contas ligadas do escritório, uma linha por e-mail como em Conexões. O dono usa todas; o colaborador, as contas da
-// equipe marcadas em contasDaEquipe (pelos agentes) e os apps liberados abaixo.
+// The office's linked accounts, one line per email as in Connections. The owner uses all; a collaborator, the team
+// accounts checked in contasDaEquipe (by agents) and the apps released below.
 function contasLigadas() {
   const ul = $('contas-pessoa'), grupos = porEmail(conexoes.itens);
   ul.hidden = rascunho.papel !== 'dono';
@@ -298,8 +298,8 @@ function contasLigadas() {
   conexoes.soApps.forEach((item, i) => linhas.push(linhaDoApp(item, grupos.length + i)));
   ul.replaceChildren(...(linhas.length ? linhas : [el('li', 'vazio', tx('Nenhuma conta conectada ainda.'))]));
 }
-// Contas da equipe que o colaborador pode receber (segundo portão): uma linha por e-mail, uma caixa por app. Ligações
-// repetidas do mesmo e-mail no mesmo app vão juntas na caixa. Só as "Da equipe"; a conta chega só pelo agente que também a tem.
+// Team accounts a collaborator may receive (second gate): one line per email, one box per app. Repeated
+// connections of the same email in the same app go together in the box. Only "Team" ones; the account only arrives through an agent that also has it.
 function contasDaEquipe() {
   const caixa = $('contas-equipe'), ul = $('contas-equipe-lista');
   caixa.hidden = rascunho.papel === 'dono' || !Array.isArray(rascunho.contas);
@@ -351,7 +351,7 @@ function apps() {
     li.append(g);
     return li;
   });
-  // Liberação de uma conexão que saiu do escritório: só dá para tirar.
+  // Release of a connection that left the office: can only be removed.
   for (const l of rascunho.liberado.filter(l => !conhecidas.has(l.tool) && acha(l.tool.split('__')[0]))) {
     const li = el('li', 'app solta'), rm = el('button', 'text-button', tx('Tirar')); rm.type = 'button';
     rm.addEventListener('click', () => { rascunho.liberado = rascunho.liberado.filter(x => x !== l); apps(); barra(); });
@@ -385,7 +385,7 @@ async function salvar() {
   } catch (e) { salvando = false; barra(); $('salvar-nota').textContent = e.message; }
 }
 
-// ---- o que fez por último ----
+// ---- what they did last ----
 const DIA = new Intl.DateTimeFormat('en-CA', { timeZone: FUSO, year: 'numeric', month: '2-digit', day: '2-digit' });
 const HORA = new Intl.DateTimeFormat(locale, { timeZone: FUSO, hour: '2-digit', minute: '2-digit' });
 const DATA = new Intl.DateTimeFormat(locale, { timeZone: 'UTC', day: 'numeric', month: 'long' });
@@ -395,17 +395,17 @@ function deOnde(u) {
   if (/^brain(_[a-z0-9-]+)?__/.test(u.alvo)) return { nome: tx('a pasta da Revy'), slug: 'brain' };
   if (/^web_/.test(u.alvo)) return { nome: tx('a web'), slug: 'web' };
   if (/^playwright/.test(u.alvo)) return { nome: tx('o navegador'), slug: 'navegador' };
-  // Ferramenta da Composio: o aplicativo está no nome (composio__GMAIL_SEND_EMAIL é Gmail).
+  // Composio tool: the application is in the name (composio__GMAIL_SEND_EMAIL is Gmail).
   const toolkit = /^composio[^_]*(?:_[a-z0-9-]+)?__([A-Z0-9]+)_/.exec(u.alvo)?.[1].toLowerCase();
   if (toolkit) return { nome: nomeDoApp(toolkit), slug: toolkit };
   const app = dados.apps.find(a => a.tools.includes(u.alvo));
   return app ? { nome: app.nome, slug: app.slug, marca: app.marca } : { nome: u.alvo.split('__')[0], slug: u.alvo.split('__')[0] };
 }
 const RESULTADO = { ok: [tx('Deu certo'), 'ok'], erro: [tx('Falhou'), 'erro'], barrado: [tx('Bloqueado'), 'barrado'] };
-// Como a ação com efeito passou (PASSOU, ops/operacao/uso.mjs): sem perguntar, liberada antes, ou com o sim daquela vez.
+// How the action with effect passed (PASSOU, ops/operacao/uso.mjs): without asking, released before, or with that time's yes.
 const PASSOU = { sozinho: tx('agiu sozinho'), sempre: tx('sempre deixar'), aprovado: tx('aprovado') };
 
-// Rótulo do dia: Hoje, Ontem, ou a data por extenso (com o ano só quando não é o de hoje).
+// Day label: Today, Yesterday, or the date in words (with the year only when not today's).
 function rotuloDoDia(dia, hoje) {
   const d = new Date(`${dia}T12:00:00Z`), ontem = new Date(Date.parse(`${hoje}T12:00:00Z`) - 864e5).toISOString().slice(0, 10);
   if (dia === hoje) return tx('Hoje');
@@ -413,8 +413,8 @@ function rotuloDoDia(dia, hoje) {
   return (dia.slice(0, 4) === hoje.slice(0, 4) ? DATA : DATA_ANO).format(d);
 }
 const quantas = n => (n === 1 ? tx('1 vez') : tx`${n} vezes`);
-// Do mais novo ao mais antigo, junta em uma linha as entradas seguidas do mesmo dia, do mesmo app e do mesmo tipo de ação
-// com o mesmo resultado (cinco consultas seguidas ao Gmail viram "Consultou Gmail · 5 vezes").
+// Newest to oldest, joins into one line consecutive entries of the same day, app and action type
+// with the same result (five Gmail queries in a row become "Read Gmail · 5 times").
 function agruparUso(uso) {
   const linhas = [];
   for (const u of uso) {
@@ -427,7 +427,7 @@ function agruparUso(uso) {
 const VISIVEIS = 5, POR_VEZ = 10;
 let usoLinhas = [], usoVisiveis = VISIVEIS;
 
-// Que tipo de coisa foi: ler, fazer ou rodar um script. A cor vem daí; falha e bloqueio têm a deles.
+// What kind of thing it was: read, do or run a script. Color comes from it; failure and block have their own.
 const TIPOS = {
   leitura: '<path d="M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6Z"/><circle cx="12" cy="12" r="2.5"/>',
   escrita: '<path d="m4 20 1-4.5L16 4.5l3.5 3.5L8.5 19Z"/>',
@@ -435,7 +435,7 @@ const TIPOS = {
   erro: '<path d="m7 7 10 10M17 7 7 17"/>',
   barrado: '<circle cx="12" cy="12" r="8"/><path d="m6.5 6.5 11 11"/>',
 };
-// O começo da linha: o rosto do agente, com o selo do tipo. Linha antiga, sem agente anotado: a marca do aplicativo.
+// The line start: the agent face, with the type stamp. An old line without noted agent: the application mark.
 function quemFez(l) {
   const tipo = l.resultado === 'erro' || l.resultado === 'barrado' ? l.resultado : l.script ? 'script' : l.modo;
   const q = el('span', 'quem-fez'), selo = el('span', `tipo tipo-${tipo}`);
@@ -492,7 +492,7 @@ async function carregarUso() {
   }
 }
 
-// ---- o que confirmou sem o dono (agir sem aprovação): só leitura ----
+// ---- what they confirmed without the owner (act without approval): read only ----
 const ESTADO_PEDIDO = { aceito: [tx('Confirmou'), 'ok'], usado: [tx('Confirmou e fez'), 'ok'], recusado: [tx('Recusou'), 'barrado'], pendente: [tx('Esperando a pessoa'), ''], expirado: [tx('Sem resposta'), 'barrado'] };
 async function carregarSozinha() {
   const pedido = sel, p = pessoa(pedido), bloco = $('sozinha');
@@ -519,7 +519,7 @@ async function carregarSozinha() {
   }
 }
 
-// ---- adicionar pessoa: a janela, com os agentes que a pessoa vai ver ----
+// ---- add person: the window, with the agents the person will see ----
 let novos = { todos: false, ids: new Set() };
 function agentesDoNovo(foco) {
   const caixa = $('novo-agentes'), lista = dados?.agentes ?? [];
@@ -549,7 +549,7 @@ function abrirNovo(aberto) {
 $('abrir-novo').addEventListener('click', () => abrirNovo(true));
 for (const id of ['novo-cancelar', 'novo-fechar']) $(id).addEventListener('click', () => { abrirNovo(false); $('abrir-novo').focus(); });
 $('novo-janela').addEventListener('close', () => { $('abrir-novo').setAttribute('aria-expanded', 'false'); });
-// Campo vazio: o erro fica no formulário, em português, e não no balão do navegador (que vem na língua dele).
+// Empty field: the error stays in the form, in Portuguese, not in the browser balloon (which comes in its language).
 function faltando(campos, msg) {
   for (const [id] of campos) $(id).removeAttribute('aria-invalid');
   const vazio = campos.find(([id]) => !$(id).value.trim());
@@ -558,7 +558,7 @@ function faltando(campos, msg) {
   $(msg).textContent = vazio[1]; $(msg).classList.add('erro');
   return true;
 }
-// Digitar no campo marcado tira a marca e a mensagem (mesma regra do formulário de senha em perfil.js).
+// Typing in the marked field removes mark and message (same rule as the password form in perfil.js).
 $('novo').addEventListener('input', e => { if (e.target.getAttribute('aria-invalid')) { e.target.removeAttribute('aria-invalid'); $('novo-msg').textContent = ''; $('novo-msg').classList.remove('erro'); } });
 $('novo').addEventListener('submit', async e => {
   e.preventDefault();
@@ -566,7 +566,7 @@ $('novo').addEventListener('submit', async e => {
   const botao = $('novo').querySelector('[type=submit]'); botao.disabled = true; $('novo-msg').classList.remove('erro'); $('novo-msg').textContent = tx('Adicionando…');
   try {
     const d = await pedir('/api/pessoas/adicionar', { nome: $('novo-nome').value, celular: $('novo-cel').value });
-    // Os agentes escolhidos vão em seguida, pela mesma rota da ficha. Se falhar, a pessoa já está cadastrada e o aviso diz.
+    // The chosen agents go next, by the same route as the sheet. If it fails, the person is already registered and the notice says so.
     let nova = d.pessoa, falhou = '';
     if (novos.todos || novos.ids.size) {
       try { nova = { ...nova, agentes: (await pedir('/api/pessoas/agentes', { pessoa: nova.id, agentes: novos.todos ? 'todos' : [...novos.ids] })).pessoa.agentes }; }
@@ -584,10 +584,10 @@ $('novo').addEventListener('submit', async e => {
 });
 
 async function lerConexoes() {
-  try { conexoes = separarConexoes((await buscar('/api/estado')).conexoes ?? []); } catch { /* sem leitura: a lista fica vazia */ }
+  try { conexoes = separarConexoes((await buscar('/api/estado')).conexoes ?? []); } catch { /* without read: the list stays empty */ }
 }
 
-// ---- início ----
+// ---- start ----
 for (const b of document.querySelectorAll('[data-aba]')) {
   b.addEventListener('click', () => mostrarAba(b.dataset.aba));
   b.addEventListener('keydown', e => {
@@ -599,7 +599,7 @@ for (const b of document.querySelectorAll('[data-aba]')) {
 for (const b of document.querySelectorAll('[data-papel]')) b.addEventListener('click', () => { rascunho.papel = b.dataset.papel; if (rascunho.papel !== 'dono') rascunho.desenvolvedor = false; ficha(); });
 $('filtro-apps').addEventListener('input', apps);
 $('filtro-apps').addEventListener('keydown', e => { if (e.key === 'Escape' && e.target.value) { e.preventDefault(); e.target.value = ''; apps(); } });
-// App ligado aqui entra na lista na hora, sem perder o que se mudou na ficha.
+// An app connected here enters the list at once, without losing what changed on the sheet.
 $('ligar-app').replaceWith(Object.assign(criarLigarApp({ api: pedir, aoLigar: async () => { dados.apps = (await buscar('/api/pessoas')).apps; await lerConexoes(); apps(); } }), { id: 'ligar-app' }));
 $('desenvolvedor').addEventListener('change', e => { rascunho.desenvolvedor = e.target.checked; ficha(); });
 $('agir-sem-aprovacao').addEventListener('change', e => { rascunho.agirSemAprovacao = e.target.checked; barra(); });
@@ -611,12 +611,12 @@ $('uso-mais').addEventListener('click', e => { usoVisiveis = e.currentTarget.dat
 addEventListener('beforeunload', e => { if (sujo()) e.preventDefault(); });
 
 await esperarTela(async () => { try {
-  // As três leituras saem juntas (do Brasil à VPS, cada ida e volta custa ~280 ms). A tela edita um rascunho da pessoa:
-  // por isso lê da rede, não do guardado (pegar-rapido.mjs), para nunca editar sobre um dado velho.
+  // The three reads go together (from Brazil to the VPS each round trip costs ~280 ms). The screen edits a draft of the person:
+  // so it reads from network, not the stored copy (pegar-rapido.mjs), to never edit over old data.
   const [lidos, agentes] = await Promise.all([buscar('/api/pessoas'), buscar('/api/agentes').catch(() => ({ agentes: [] })), lerConexoes()]);
   dados = lidos;
   csrf = dados.csrf;
-  // Sem a lista de agentes (leitura que falhou), a Revy continua lá.
+  // Without the agent list (a failed read), Revy stays there.
   dados.todos = agentes.agentes.length ? [...agentes.agentes].sort((a, b) => !!b.revy - !!a.revy) : [{ id: 'revy', nome: 'Revy', personagem: 'revy', revy: true }];
   dados.agentes = dados.todos.filter(a => a.id !== 'revy');
   const pedida = new URLSearchParams(location.search).get('pessoa');

@@ -1,17 +1,17 @@
 #!/usr/bin/env node
-// Git automático do brain: commita o que está pendente na pasta, um commit por
-// pasta privada (e um para o compartilhado), e empurra. É o único processo que roda
-// git na máquina; o timer e o painel chamam este mesmo script, e a trava impede os dois juntos.
+// The brain's automatic git: commits what is pending in the folder, one commit per
+// private folder (and one for the shared part), and pushes. It is the only process that runs
+// git on the machine; the timer and the dashboard call this same script, and the lock stops both at once.
 //
-// Todo commit sai como o dono (config/identidade-git.json, campo `padrao`), autor e committer,
-// sem marca de agente (spec de 30 nov 2026). A mensagem vem de quem chama (a aprovação monta
-// uma por tipo de proposta) ou, sem ela, diz o que mudou: "Update MEMORY.md".
+// Every commit goes out as the owner (config/identidade-git.json, `padrao` field), author and committer,
+// without an agent mark (spec of 30 Nov 2026). The message comes from the caller (approval builds
+// one per proposal type) or, without it, says what changed: "Update MEMORY.md".
 //
-// Uso:
+// Usage:
 //   node ops/empresa/git-sync.mjs                                              timer
-//   node ops/empresa/git-sync.mjs --apenas a,b --mensagem "Add skill x"        aprovação
+//   node ops/empresa/git-sync.mjs --apenas a,b --mensagem "Add skill x"        approval
 //
-// Sai com 0 quando correu bem (inclusive sem rede) e com 2 quando há alerta.
+// Exits with 0 when it went well (including without network) and with 2 when there is an alert.
 import { spawnSync } from "node:child_process";
 import { closeSync, existsSync, openSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -22,7 +22,7 @@ const TRAVA_VELHA_MS = 10 * 60 * 1000;
 const LIMITE_OFFLINE_MS = 60 * 60 * 1000;
 const TAMANHO_MAXIMO = 1024 * 1024;
 
-// O valor casado nunca sai daqui: só o tipo e a linha.
+// The matched value never leaves here: only the type and line.
 const SEGREDOS = [
   ["chave privada", /-----BEGIN [A-Z ]*PRIVATE KEY-----/],
   ["token do GitHub", /\b(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,})/],
@@ -37,15 +37,15 @@ export function acharSegredos(texto, primeiraLinha = 1) {
   texto.split(/\r?\n/).forEach((linha, i) => {
     let tipo = SEGREDOS.find(([, re]) => re.test(linha))?.[0];
     const valor = linha.match(ATRIBUICAO)?.[1];
-    // Valor com letra e número juntos: separa credencial de frase comum.
+    // A value with letters and numbers together: separates a credential from an ordinary sentence.
     if (!tipo && valor && /[A-Za-z]/.test(valor) && /\d/.test(valor)) tipo = "senha ou token";
     if (tipo) achados.push({ linha: primeiraLinha + i, tipo });
   });
   return achados;
 }
 
-// O que está em privado/<pessoa>/ pertence a essa pessoa e vai num commit só dela. O resto é
-// compartilhado e vai num commit à parte.
+// What is in privado/<person>/ belongs to that person and goes in a commit of its own. The rest is
+// shared and goes in a separate commit.
 export function donoDoCaminho(caminho) {
   const m = caminho.match(/^privado\/([^/]+)\//);
   return m && /^[a-z][a-z0-9-]*$/.test(m[1]) ? m[1] : null;
@@ -62,8 +62,8 @@ function git(raiz, args, { env = {}, entrada } = {}) {
   return { ok: r.status === 0, saida: (r.stdout ?? "").trimEnd(), erro: (r.stderr ?? "").trim() };
 }
 
-// O brain tem cópia no GitHub? Lá estão todos os projetos (projetos-do-agente.mjs). Sem saber responder, vale que tem: git que
-// falhou e apelido de ssh (`git@pessoal:dono/repo`), que pode ser o GitHub. Remoto que é pasta e outro servidor com nome não contam.
+// Does the brain have a copy on GitHub? All projects are there (projetos-do-agente.mjs). Unable to answer, it counts as having one: a failed
+// git and an ssh alias (`git@pessoal:owner/repo`), which may be GitHub. A remote that is a folder or another named server does not count.
 export function brainNoGithub(raiz) {
   const r = git(raiz, ["remote", "-v"]);
   if (!r.ok) return !/not a git repository/i.test(r.erro);
@@ -81,7 +81,7 @@ function exigir(raiz, args, opcoes) {
   return r.saida;
 }
 
-// `velha`: depois de quanto tempo a trava é de quem morreu com ela na mão.
+// `velha`: after how long the lock belongs to whoever died holding it.
 export function pegarTrava(caminho, agora, velha = TRAVA_VELHA_MS) {
   for (let tentativa = 0; tentativa < 2; tentativa++) {
     try {
@@ -95,7 +95,7 @@ export function pegarTrava(caminho, agora, velha = TRAVA_VELHA_MS) {
       try {
         idade = Date.now() - statSync(caminho).mtimeMs;
       } catch {
-        continue; // sumiu entre o open e o stat: tenta de novo
+        continue; // vanished between open and stat: try again
       }
       if (idade < velha) return false;
       rmSync(caminho, { force: true });
@@ -112,11 +112,11 @@ function pendentes(raiz) {
   }));
 }
 
-// Em arquivo novo examina tudo; em arquivo já versionado, só as linhas que entram.
+// In a new file examines everything; in an already versioned file, only the incoming lines.
 function segredosDoArquivo(raiz, { estado, caminho }) {
   if (estado.includes("D")) return [];
   const alvo = join(raiz, caminho);
-  // Pasta inteira não rastreada (um .git aninhado faz o git listar a pasta, não os arquivos): não há texto a ler.
+  // A whole untracked folder (a nested .git makes git list the folder, not the files): there is no text to read.
   if (!existsSync(alvo) || statSync(alvo).isDirectory() || statSync(alvo).size > TAMANHO_MAXIMO) return [];
   if (estado === "??" || estado.includes("A")) {
     const texto = readFileSync(alvo, "utf8");
@@ -132,7 +132,7 @@ function segredosDoArquivo(raiz, { estado, caminho }) {
   return achados;
 }
 
-// Sem mensagem de quem chamou: o verbo pelo que aconteceu (só novos, só apagados ou o resto) e até 3 caminhos.
+// Without a message from the caller: the verb from what happened (only new, only deleted or the rest) and up to 3 paths.
 export function mensagemDosArquivos(itens) {
   const verbo = itens.every((i) => i.estado === "??" || i.estado.includes("A")) ? "Add"
     : itens.every((i) => i.estado.includes("D")) ? "Delete" : "Update";
@@ -164,17 +164,17 @@ function executar({ raiz, gitDir, mensagem, remoto, agora, apenas }) {
     r.alertas.push({ tipo, detalhe, novo: !antigos[chave], desde: estado.alertas[chave] });
   };
 
-  // Execução anterior morreu no meio do rebase: desfaz e recomeça do trabalho local.
+  // A previous run died mid-rebase: undo and start again from the local work.
   if (rebaseEmAndamento(gitDir)) git(raiz, ["rebase", "--abort"]);
 
-  // Sem a identidade não sai commit (lança antes do primeiro); o rebase ainda usa a do git da máquina.
+  // Without the identity no commit goes out (throws before the first); rebase still uses the machine git's.
   let identidade = null, semIdentidade = null;
   try { identidade = identidadeDe(raiz, null); } catch (e) { semIdentidade = e; }
   const comoDono = identidade ? ambienteDeAutor(identidade) : {};
 
   const grupos = new Map();
-  // `apenas` restringe a rodada a alguns caminhos (pasta termina em "/"). É como a
-  // aprovação commita só o que ela mexeu, num commit só, com a mensagem que ela montou.
+  // `apenas` restricts the run to some paths (a folder ends in "/"). It is how the
+  // approval commits only what it touched, in a single commit, with the message it built.
   const dentro = (caminho) => !apenas || apenas.some((a) => (a.endsWith("/") ? caminho.startsWith(a) : caminho === a));
   for (const item of pendentes(raiz)) {
     if (!dentro(item.caminho)) continue;
@@ -183,7 +183,7 @@ function executar({ raiz, gitDir, mensagem, remoto, agora, apenas }) {
       r.retidos.push(...achados.map((a) => ({ arquivo: item.caminho, ...a })));
       continue;
     }
-    // Um commit por pasta privada: reverter o de uma pessoa não mexe no de outra.
+    // One commit per private folder: reverting one person's does not touch another's.
     const grupo = mensagem ? "" : donoDoCaminho(item.caminho) ?? "";
     grupos.set(grupo, [...(grupos.get(grupo) ?? []), item]);
   }
@@ -207,7 +207,7 @@ function executar({ raiz, gitDir, mensagem, remoto, agora, apenas }) {
     r.detalhe = detalhe;
   };
 
-  // Workspace local, sem remoto: o commit acima basta, e falta de remoto não é queda de rede.
+  // Local workspace, without a remote: the commit above is enough, and a missing remote is not a network outage.
   if (!git(raiz, ["remote", "get-url", remoto]).ok) {
     delete estado.offlineDesde;
     r.status = "local";
@@ -227,7 +227,7 @@ function executar({ raiz, gitDir, mensagem, remoto, agora, apenas }) {
     if (puxou) {
       const rebase = git(raiz, ["rebase", "--autostash", alvo], { env: comoDono });
       if (!rebase.ok) {
-        // Nada se perde: o rebase é desfeito e os commits locais ficam como estavam.
+        // Nothing is lost: the rebase is undone and local commits stay as they were.
         git(raiz, ["rebase", "--abort"]);
         conflito = true;
         alertar("conflito", `o ramo ${ramo} divergiu do remoto e o rebase automático não resolveu`);
@@ -252,11 +252,11 @@ function executar({ raiz, gitDir, mensagem, remoto, agora, apenas }) {
 
 export function sync({ raiz = process.cwd(), mensagem, remoto = "origin", agora = Date.now(), apenas } = {}) {
   raiz = resolve(raiz);
-  // Uma linha só; vazia vale como ausente.
+  // A single line; empty counts as absent.
   mensagem = String(mensagem ?? "").split(/\r?\n/)[0].trim() || undefined;
   const gitDir = resolve(raiz, exigir(raiz, ["rev-parse", "--git-dir"]));
-  // `.git/brain-sync-pausado` segura a rodada automática (refactor em andamento na main, por exemplo);
-  // a aprovação, que só commita o que ela mexeu (`apenas`), continua.
+  // `.git/brain-sync-pausado` holds the automatic run (a refactor in progress on main, for example);
+  // the approval, which only commits what it touched (`apenas`), continues.
   if (!apenas && existsSync(join(gitDir, "brain-sync-pausado"))) return { status: "pausado", commits: [], retidos: [], alertas: [] };
   const trava = join(gitDir, "brain-sync.lock");
   if (!pegarTrava(trava, agora)) return { status: "ocupado", commits: [], retidos: [], alertas: [] };
@@ -272,7 +272,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     const i = process.argv.indexOf(nome);
     return i > 0 ? process.argv[i + 1] : undefined;
   };
-  // --apenas a,b: só esses caminhos, como faz a aprovação de uma proposta; --mensagem: a do commit.
+  // --apenas a,b: only these paths, as a proposal approval does; --mensagem: the commit's.
   const r = sync({ raiz: arg("--raiz"), mensagem: arg("--mensagem"), apenas: arg("--apenas")?.split(",").filter(Boolean) });
   console.log(JSON.stringify(r));
   process.exit(r.alertas.length ? 2 : 0);

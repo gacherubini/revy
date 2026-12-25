@@ -1,23 +1,23 @@
-// A pílula do pé da barra (trilho.html), como a do app do Claude. Duas novidades, uma de cada vez:
-// - "Atualização pronta · Reiniciar": o app de desktop baixou a versão nova (window.revyApp, do preload.cjs do app).
-//   No Mac, quando o app não pode se trocar sozinho (rodando do dmg, sem permissão na pasta), "Nova versão · Baixar":
-//   o app abre a página do release.
-// - "Nova versão · Recarregar": o servidor subiu outra versão do painel depois que esta página abriu. A página pergunta
-//   /api/versao-painel ao abrir, ao voltar à aba e a cada poucos segundos (o service worker usa a resposta); a primeira resposta é a versão de partida, e só
-//   uma diferente dela acende a pílula. A data-versao do HTML (posta pelo servidor) não serve de partida: o service worker
-//   abre a página guardada antes da nova (sw-cache.js), e a guardada traz a versão de antes do último deploy, o que
-//   acendia a pílula logo ao abrir. Com o campo do chat preenchido ela espera: recarregar perderia o que a pessoa escreve.
-// O app vem antes: reiniciar o app já traz o painel novo.
+// The pill at the bar foot (trilho.html), like the Claude app's. Two news, one at a time:
+// - "Update ready · Restart": the desktop app downloaded the new version (window.revyApp, from the app's preload.cjs).
+//   On Mac, when the app cannot replace itself (running from the dmg, without folder permission), "New version · Download":
+//   the app opens the release page.
+// - "New version · Reload": the server put up another dashboard version after this page opened. The page asks
+//   /api/versao-painel on opening, on returning to the tab and every few seconds (the service worker uses the answer); the first answer is the starting version, and only
+//   a different one lights the pill. The HTML's data-versao (set by the server) does not serve as start: the service worker
+//   opens the stored page before the new one (sw-cache.js), and the stored one brings the version before the last deploy, which
+//   lit the pill right on opening. With the chat field filled it waits: reloading would lose what the person writes.
+// The app comes first: restarting the app already brings the new dashboard.
 import { tx } from './idioma.mjs';
-// Curto de propósito: a resposta vai ao service worker, que só abre na hora a página guardada de uma versão confirmada há pouco.
+// Short on purpose: the answer goes to the service worker, which only opens at once the stored page of a version confirmed recently.
 export const CONFERIR_A_CADA_MS = 10_000;
 const ESPERA_DIGITANDO_MS = 2000;
-// O cache de páginas do service worker (sw-cache.js): a página guardada abre antes da nova, então recarregar sem
-// apagá-la mostraria a velha de novo.
+// The service worker page cache (sw-cache.js): the stored page opens before the new, so reloading without
+// erasing it would show the old one again.
 const CACHE_DE_PAGINAS = 'painel-v1-paginas';
 
-// O que a pílula mostra agora, ou null. `app`: a versão pronta do app (ou null); `appAcao`: "reiniciar" ou "baixar";
-// `base`: a versão com que a página saiu; `atual`: a do servidor na última conferência; `digitando`: o campo do chat tem texto.
+// What the pill shows now, or null. `app`: the app's ready version (or null); `appAcao`: "reiniciar" or "baixar";
+// `base`: the version the page left with; `atual`: the server's on the last check; `digitando`: the chat field has text.
 export function oQueMostrar({ app = null, appAcao = 'reiniciar', base = '', atual = '', digitando = false } = {}) {
   if (app && appAcao === 'baixar') return { tipo: 'app', texto: tx('Nova versão'), botao: tx('Baixar'), dica: tx`Saiu a versão ${app} do Revy Agents. Baixar a versão nova` };
   if (app) return { tipo: 'app', texto: tx('Atualização pronta'), botao: tx('Reiniciar'), dica: tx`A versão ${app} do Revy Agents está pronta. Reiniciar para atualizar` };
@@ -25,12 +25,12 @@ export function oQueMostrar({ app = null, appAcao = 'reiniciar', base = '', atua
   return null;
 }
 
-// Liga a pílula na página (chamada pelo trilho.js). `win`: a janela (nos testes, a do navegador mesmo).
+// Wires the pill into the page (called by trilho.js). `win`: the window (in tests, the browser one itself).
 export function ligarPilula(win = globalThis.window) {
   const doc = win?.document, caixa = doc?.getElementById('sb-atualizar');
   if (!caixa) return;
   const texto = caixa.querySelector('.sb-atualizar-texto'), botao = caixa.querySelector('.sb-atualizar-botao'), rotulo = botao.querySelector('span');
-  // `base` fica vazia até a primeira resposta do servidor; `data-versao` só diz que o servidor conhece a pílula.
+  // `base` stays empty until the server's first answer; `data-versao` only says the server knows the pill.
   const estado = { app: null, appAcao: 'reiniciar', base: '', atual: '' };
   const conhece = Boolean(caixa.dataset.versao);
   let espera = null;
@@ -40,7 +40,7 @@ export function ligarPilula(win = globalThis.window) {
     const m = oQueMostrar({ ...estado, digitando: digitando() });
     caixa.hidden = !m;
     doc.getElementById('sb-abrir')?.toggleAttribute('data-novidade', Boolean(m));
-    // Esperando o campo esvaziar: o envio limpa o campo sem evento de input, então confere de novo daqui a pouco.
+    // Waiting for the field to empty: sending clears the field without an input event, so checks again shortly.
     win.clearTimeout(espera);
     if (!m && estado.atual && estado.atual !== estado.base) espera = win.setTimeout(pintar, ESPERA_DIGITANDO_MS);
     if (!m) return;
@@ -51,8 +51,8 @@ export function ligarPilula(win = globalThis.window) {
     botao.setAttribute('aria-label', m.dica);
   }
 
-  // Conta ao service worker a versão de agora. As telas da barra vão junto quando a versão ou a barra mudam: ele busca por
-  // trás as que não tem (ou que são de antes do deploy), para o clique abrir na hora e uma vez só.
+  // Tells the service worker the current version. The bar screens go along when version or bar change: it fetches in
+  // background those it lacks (or from before the deploy), for the click to open at once and only once.
   let avisadas = '';
   function avisarWorker(versao) {
     const worker = win.navigator?.serviceWorker?.controller;
@@ -64,13 +64,13 @@ export function ligarPilula(win = globalThis.window) {
   }
 
   async function recarregar() {
-    try { await win.caches?.delete(CACHE_DE_PAGINAS); } catch { /* sem service worker: o reload basta */ }
+    try { await win.caches?.delete(CACHE_DE_PAGINAS); } catch { /* without service worker: reload is enough */ }
     win.location.reload();
   }
   botao.addEventListener('click', async () => {
     if (caixa.dataset.tipo !== 'app') return recarregar();
     botao.disabled = true;
-    // O app desliga os serviços e o banco antes de instalar; se recusar (ou só abriu a página para baixar), o botão volta.
+    // The app turns off services and database before installing; if it refuses (or only opened the page to download), the button returns.
     const ok = await Promise.resolve(win.revyApp?.atualizacao?.reiniciar?.()).catch(() => false);
     if (!ok) botao.disabled = false;
   });
@@ -84,10 +84,10 @@ export function ligarPilula(win = globalThis.window) {
     conferindo = true;
     try {
       const r = await win.fetch('/api/versao-painel', { cache: 'no-store' });
-      if (!r.ok || !String(r.headers.get('content-type')).includes('json')) return; // sem sessão ou servidor fora: tenta depois
+      if (!r.ok || !String(r.headers.get('content-type')).includes('json')) return; // no session or server down: try later
       const { versao } = await r.json();
       if (typeof versao === 'string' && versao) { estado.base ||= versao; estado.atual = versao; pintar(); avisarWorker(versao); }
-    } catch { /* rede fora: tenta depois */ } finally { conferindo = false; }
+    } catch { /* network down: try later */ } finally { conferindo = false; }
   }
   doc.addEventListener('input', (e) => { if (e.target?.id === 'pedido') pintar(); });
   doc.addEventListener('visibilitychange', conferir);

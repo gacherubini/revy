@@ -1,7 +1,7 @@
-// Os textos do app, em português ou inglês: inglês até a pessoa escolher na primeira tela (idioma.js). A frase em
-// português do código é a chave, como no painel; {0}, {1}… são os valores. Sem inglês na lista, a frase sai como veio.
-// Script de página, sem import/export (o CSP só aceita arquivo daqui): as telas o carregam com <script> e leem o idioma do
-// endereço (?idioma=en); o processo principal o importa e chama RevyTextos.usar(idioma).
+// App texts, in Portuguese or English: English until the person chooses on the first screen (idioma.js). The code's Portuguese sentence
+// is the key, as on the dashboard; {0}, {1}… are the values. Without English in the list, the sentence goes as it came.
+// Page script, without import/export (CSP only accepts files from here): screens load it with <script> and read language from
+// the address (?idioma=en); the main process imports it and calls RevyTextos.usar(idioma).
 (function (raiz) {
   "use strict";
   const EN = {
@@ -83,7 +83,7 @@
     "Pronto. O Desenvolvedor já clona, envia e abre PR com a sua conta.": "Ready. The Developer can now clone, push and open PRs with your account.",
     "Cole o código na página do GitHub e autorize. Esta tela segue sozinha quando você terminar.": "Paste the code on the GitHub page and authorize. This screen continues by itself when you finish.",
     "Baixando…": "Downloading…",
-    // andamento da primeira abertura
+    // first opening progress
     "Conferindo a pasta da Revy": "Checking the Revy folder",
     "Criando a pasta da Revy": "Creating the Revy folder",
     "Só na primeira vez": "First time only",
@@ -118,7 +118,7 @@
     "Recortar": "Cut",
     "Colar": "Paste",
     "Selecionar tudo": "Select all",
-    // avisos e caixas
+    // notices and boxes
     "Saiu a versão {0}. Baixe pelo botão no pé da barra.": "Version {0} is out. Download it with the button at the bottom of the sidebar.",
     "A versão {0} está pronta. Reinicie pelo botão no pé da barra.": "Version {0} is ready. Restart with the button at the bottom of the sidebar.",
     "O Revy Agents já está na versão mais nova ({0}).": "Revy Agents is already on the latest version ({0}).",
@@ -143,7 +143,7 @@
     "Ligar": "Turn on",
     "Cancelar": "Cancel",
     "Não deu para trocar: {0}": "Couldn't change it: {0}",
-    // erros que a pessoa lê
+    // errors the person reads
     "Esse endereço não serve. Use o do seu painel, com https.": "That address doesn't work. Use your dashboard's, with https.",
     "Não deu para entrar: {0}": "Couldn't sign in: {0}",
     "Não deu para baixar: {0}": "Couldn't download: {0}",
@@ -179,7 +179,7 @@
     .map((c) => [c, new RegExp(`^${c.split(/\{\d\}/).map(escapar).join("([\\s\\S]+?)")}$`)]);
   let idioma = "pt";
 
-  /** "pt-BR" e afins são português; qualquer outra língua do sistema recebe inglês. */
+  /** "pt-BR" and alike are Portuguese; any other system language gets English. */
   const idiomaDe = (locale) => (/^pt\b/i.test(String(locale ?? "")) ? "pt" : "en");
   const usar = (novo) => { idioma = novo === "en" ? "en" : "pt"; return idioma; };
 
@@ -188,13 +188,13 @@
     if (Object.hasOwn(EN, frase)) return EN[frase];
     for (const [chave, regex] of padroes) {
       const m = regex.exec(frase);
-      if (m) return EN[chave].replace(/\{(\d)\}/g, (_, i) => traduzir(m[Number(i) + 1])); // o valor também pode ser uma frase nossa
+      if (m) return EN[chave].replace(/\{(\d)\}/g, (_, i) => traduzir(m[Number(i) + 1])); // the value may also be one of our sentences
     }
     return frase;
   }
 
-  // A tela inteira: os textos, os rótulos para leitor de tela e os exemplos dos campos. Chamada de novo, põe a tela no idioma
-  // de agora: o português de cada nó (e de cada atributo) fica guardado na primeira vez.
+  // The whole screen: texts, screen reader labels and field examples. Called again, puts screen in the current
+  // language: each node's (and attribute's) Portuguese is kept the first time.
   const originais = new WeakMap();
   const original = (dono, qual, agora) => {
     if (!originais.has(dono)) originais.set(dono, {});
@@ -211,7 +211,7 @@
     }
     for (const atributo of ["aria-label", "placeholder"]) for (const el of doc.querySelectorAll(`[${atributo}]`)) el.setAttribute(atributo, traduzir(original(el, atributo, el.getAttribute(atributo))));
   }
-  // Uma frase que chega depois (o erro de um campo): sai no idioma de agora e troca junto com a tela.
+  // A sentence arriving later (a field error): goes in current language and switches with the screen.
   function escrever(el, frase) {
     el.textContent = frase;
     if (!el.firstChild) return;

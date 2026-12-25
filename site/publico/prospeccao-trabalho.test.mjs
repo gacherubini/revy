@@ -2,11 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fraseDoEvento, hora, linkDoLead, marcaDoEvento, quando, resumoDoDia, rotuloDoDia } from './prospeccao-trabalho.mjs';
 
-const AGORA = new Date('2026-12-16T18:00:00Z'); // quarta, 15h em SP
+const AGORA = new Date('2026-12-16T18:00:00Z'); // Wednesday, 15h in SP
 const lead = { id: 7, nome: 'Clínica Bela' };
 const texto = (partes) => partes.map((p) => (typeof p === 'string' ? p : `[${p.lead.nome}]`)).join('');
 
-test('frase de cada evento, com o nome do lead como link', () => {
+test('sentence of each event, lead name as link', () => {
   const casos = [
     [{ tipo: 'enviado', envio: 'abertura', lead }, 'Mandei a abertura para [Clínica Bela]'],
     [{ tipo: 'enviado', envio: 'lembrete', lead }, 'Mandei o lembrete para [Clínica Bela]'],
@@ -30,11 +30,11 @@ test('frase de cada evento, com o nome do lead como link', () => {
     [{ tipo: 'aviso', aviso: 'desconectado', lead: null, texto: 'O WhatsApp da prospecção desconectou.' }, 'O WhatsApp da prospecção desconectou'],
   ];
   for (const [e, esperado] of casos) assert.equal(texto(fraseDoEvento(e, AGORA)), esperado, e.tipo);
-  // Lead sem nome limpo: "um lead", ainda com link.
+  // Lead without clean name: "a lead", still with link.
   assert.equal(texto(fraseDoEvento({ tipo: 'enviado', envio: 'abertura', lead: { id: 3, nome: null } }, AGORA)), 'Mandei a abertura para [um lead]');
 });
 
-test('marca: amarelo quando precisa do dono, vermelho em problema, cinza na fila parada', () => {
+test('mark: yellow when needs owner, red on problem, gray stopped queue', () => {
   assert.equal(marcaDoEvento({ tipo: 'aviso', aviso: 'esperando' }), 'voce');
   assert.equal(marcaDoEvento({ tipo: 'aviso', aviso: 'desistiu' }), 'erro');
   assert.equal(marcaDoEvento({ tipo: 'recusado' }), 'erro');
@@ -43,14 +43,14 @@ test('marca: amarelo quando precisa do dono, vermelho em problema, cinza na fila
   assert.equal(marcaDoEvento({ tipo: 'enviado' }), null);
 });
 
-test('resumo do dia só com o que aconteceu', () => {
+test('day summary with only what happened', () => {
   assert.equal(resumoDoDia({ aberturas: 23, lembretes: 0, respostas: 0, responderam: 4, passaram: 1, naoSairam: 0 }), '23 aberturas, 4 responderam, 1 passou para você');
   assert.equal(resumoDoDia({ aberturas: 1, lembretes: 2, respostas: 1, responderam: 1, passaram: 2, naoSairam: 1 }), '1 abertura, 2 lembretes, 1 respondeu, 1 resposta minha, 2 passaram para você, 1 não saiu');
   assert.equal(resumoDoDia({ aberturas: 0 }), 'nada ainda');
   assert.equal(resumoDoDia(null), 'nada ainda');
 });
 
-test('dia, hora e link', () => {
+test('day, time and link', () => {
   assert.equal(rotuloDoDia('2026-12-16', '2026-12-16'), 'Hoje');
   assert.equal(rotuloDoDia('2026-12-15', '2026-12-16'), 'Ontem');
   assert.match(rotuloDoDia('2026-12-14', '2026-12-16'), /^seg, 14 dez$/);

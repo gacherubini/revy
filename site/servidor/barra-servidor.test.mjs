@@ -1,5 +1,5 @@
-// Barra lateral do painel (trilho.html encaixado por pagina()): o HTML entregue tem as seções de hoje, com as mesmas
-// regras de quem vê o quê, o pé com limites e a pessoa, o menu da pessoa de hoje e o sino fora da barra.
+// Dashboard sidebar (trilho.html fitted by pagina()): delivered HTML has today's sections, same
+// who-sees-what rules, bottom with limits and person, today's person menu and bell outside bar.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
@@ -17,7 +17,7 @@ async function subir(t, { modulos = {}, ocultar } = {}) {
   const raiz = await mkdtemp(join(tmpdir(), 'barra-painel-')); t.after(() => rm(raiz, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
   await mkdir(join(raiz, 'config'), { recursive: true }); await mkdir(join(raiz, 'estado'), { recursive: true }); await writeFile(join(raiz, '.env'), '');
   await writeFile(join(raiz, 'config', 'cliente.json'), JSON.stringify({ modulos, ...(ocultar ? { ocultar } : {}) }));
-  // Colaborador não tem senha: como em acesso-papel.test.mjs, a Ana entra como dona e perde o papel com a sessão aberta.
+  // Collaborator has no password: as in acesso-papel.test.mjs, Ana enters as owner and loses role with session open.
   await writeFile(arquivoPessoas(raiz), JSON.stringify({ gustavo: { dono: true }, ana: { dono: true } }));
   definirSenha(raiz, 'gustavo', 'senha-do-dono-123'); definirSenha(raiz, 'ana', 'senha-da-ana-123');
   const s = criarServidor({ raiz, senha: 'x', sincronizar: () => ({ status: 'ok' }), pausaSync: 0, env: {} });
@@ -33,7 +33,7 @@ async function subir(t, { modulos = {}, ocultar } = {}) {
   return { dono, ana };
 }
 
-test('dono: a barra tem Equipe, Conexões e Mapa (Rotinas só com o módulo), Nova conversa, Agentes e o pé; sem busca nem Avisos', async (t) => {
+test('owner: bar has Team, Connections and Map (Routines only with module), New conversation, Agents and foot; no search or Notices', async (t) => {
   const { dono } = await subir(t);
   const html = await dono('/');
   const b = barra(html);
@@ -46,29 +46,29 @@ test('dono: a barra tem Equipe, Conexões e Mapa (Rotinas só com o módulo), No
   assert.match(b, /id="sb-nova"[^>]*>[\s\S]*Nova conversa[\s\S]*Ctrl K/);
   assert.match(b, /id="sb-recolher"/);
   assert.match(b, /class="sb-agentes"/);
-  // O pé: os limites e a pessoa, que abre o menu de hoje.
+  // Bottom: limits and person, who opens today's menu.
   assert.match(b, /class="sb-pe"[\s\S]*id="limites"[\s\S]*id="eu-botao"[^>]*aria-controls="eu-menu"/);
   assert.doesNotMatch(b, /<input|type="search"|Buscar/);
   assert.doesNotMatch(b, /data-s="(conversa|avisos|skills|memoria)"|Avisos/);
-  // O sino fica fora da barra, com a marcação de hoje, e o menu da pessoa também.
+  // Bell stays outside bar, with today's markup, and person menu too.
   assert.match(html, /<\/aside>[\s\S]*id="notif-botao"/);
   assert.doesNotMatch(b, /notif-botao|id="eu-menu"/);
   assert.deepEqual(menu(html), ['perfil', 'pessoas', 'projetos', 'memoria', 'ajustes', 'configuracoes', 'tela', 'monitor']);
 });
 
-test('dono com Rotinas ligado: Rotinas entra na barra e acende na página dela', async (t) => {
+test('owner with Routines on: Routines enters bar and lights on its page', async (t) => {
   const { dono } = await subir(t, { modulos: { rotinas: true } });
   assert.deepEqual(secoes(await dono('/')), ['equipe', 'conexoes', 'mapa', 'rotinas']);
   assert.match(barra(await dono('/rotinas')), /data-s="rotinas" aria-current="page"/);
 });
 
-test('quem deixou de ser dono cai na entrada, sem barra nenhuma', async (t) => {
+test('who stopped being owner falls to entrance, without any bar', async (t) => {
   const { ana } = await subir(t, { modulos: { rotinas: true } });
   const html = await ana('/mapa');
   assert.ok(!html.includes('data-s="mapa"')); assert.match(html, /name="senha"/);
 });
 
-test('tela em ocultar sai do menu; na conversa nenhuma seção fica acesa', async (t) => {
+test('screen in ocultar leaves menu; in conversation no section lit', async (t) => {
   const { dono } = await subir(t, { ocultar: ['whatsapp', 'tela'] });
   assert.ok(!menu(await dono('/')).includes('whatsapp'));
   assert.ok(!menu(await dono('/')).includes('tela'));
@@ -77,7 +77,7 @@ test('tela em ocultar sai do menu; na conversa nenhuma seção fica acesa', asyn
   assert.doesNotMatch(barra(conversa), /aria-current="page"/);
 });
 
-test('conversa: sem a coluna de histórico; a lista de conversas vem para morar embaixo do agente aberto na barra', async (t) => {
+test('conversation: without history column; conversation list moves under open agent in bar', async (t) => {
   const { dono } = await subir(t);
   const html = await dono('/conversa');
   assert.match(barra(html), /class="sb-agentes"[\s\S]*id="sb-lista"/);

@@ -1,10 +1,10 @@
-// Sonda do modo restrito: roda o `claude` instalado com argumentosRestritos, ambienteRestrito e o mcp-eco, lê o primeiro
-// evento system/init e mata o filho ali, antes de qualquer turno de modelo. O CLAUDE_CONFIG_DIR é uma pasta nova e vazia
-// (sem login) e o ambiente não leva chave: nenhum turno chega a ser cobrado.
-// Uso: node ops/claude-code/teste/sonda-restrita.mjs [--claude <binário>]
-// A pasta da rodada e a do config levam CLAUDE.md, settings.json com hook SessionStart e uma skill; a da rodada leva também
-// um .mcp.json. O init e os marcadores dos hooks dizem se o modo restrito carregou alguma dessas coisas.
-// Imprime um JSON com { versao, tools, ... } e sai com 0 só se `tools` for exatamente ["mcp__rodada__eco"].
+// Restricted mode probe: runs the installed `claude` with argumentosRestritos, ambienteRestrito and mcp-eco, reads the first
+// system/init event and kills the child there, before any model turn. CLAUDE_CONFIG_DIR is a new empty folder
+// (no login) and environment takes no key: no turn gets billed.
+// Usage: node ops/claude-code/teste/sonda-restrita.mjs [--claude <binary>]
+// The round folder and config one carry CLAUDE.md, settings.json with SessionStart hook and a skill; the round one also
+// an .mcp.json. The init and hook markers say whether restricted mode loaded any of these.
+// Prints a JSON with { versao, tools, ... } and exits 0 only if `tools` is exactly ["mcp__rodada__eco"].
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
@@ -20,7 +20,7 @@ const AQUI = dirname(fileURLToPath(import.meta.url));
 const TOOLS = ["mcp__rodada__eco"];
 const TEMPO_MAX_MS = 60_000;
 
-// Windows: o binário nativo (claude.exe) dispensa shell, e sem shell o argumento vazio de `--tools ""` chega inteiro.
+// Windows: the native binary (claude.exe) needs no shell, and without shell the empty `--tools ""` argument arrives whole.
 function acharClaude() {
   const i = process.argv.indexOf("--claude");
   if (i > 0 && process.argv[i + 1]) return process.argv[i + 1];
@@ -43,7 +43,7 @@ const hookQueMarca = (arquivo) => ({ hooks: { SessionStart: [{ hooks: [{ type: "
 const skill = (nome) => `---\nname: ${nome}\ndescription: Skill da sonda do modo restrito. Nunca usar.\n---\n\nSó existe para ver se o modo restrito a carrega.\n`;
 function escrever(arquivo, texto) { mkdirSync(dirname(arquivo), { recursive: true }); writeFileSync(arquivo, texto); }
 
-// A pasta da rodada (cwd, HOME, tmp) com o que um projeto teria; a do config com o que um usuário teria.
+// The round folder (cwd, HOME, tmp) with what a project would have; config one with what a user would.
 function montarPastas(base) {
   const rodada = join(base, "rodada"), config = join(base, "config");
   mkdirSync(join(rodada, "tmp"), { recursive: true });
@@ -95,7 +95,7 @@ let r;
 try {
   const pastas = montarPastas(base);
   r = await sondar({ bin, ...pastas });
-  // O hook SessionStart grava um marcador: se ele existe, o modo restrito rodou o hook daquela origem.
+  // The SessionStart hook writes a marker: if it exists, restricted mode ran the hook of that origin.
   r.hookRodou = { projeto: existsSync(join(base, "hook-projeto")), usuario: existsSync(join(base, "hook-usuario")) };
 } finally {
   rmSync(base, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });

@@ -1,19 +1,19 @@
-// Config do gateway do brain, gerada de config/pessoas.json. Sem segredo: o que é
-// segredo vem do ambiente (.env, fora do git) e entra por ${VARIAVEL}. Essas
-// strings são literais aqui; quem as substitui é o OpenClaw.
+// Brain gateway config, generated from config/pessoas.json. No secrets: whatever is
+// secret comes from the environment (.env, outside git) and enters through ${VARIABLE}. Those
+// strings are literals here; OpenClaw is what substitutes them.
 //
-// ops/agente/gateway.sh grava a saída em ~/.openclaw/openclaw.json e sobe o
-// gateway. O agente não edita esta config (regra 10 do RULES.md).
+// ops/agente/gateway.sh writes the output to ~/.openclaw/openclaw.json and starts the
+// gateway. The agent does not edit this config (rule 10 of RULES.md).
 //
-// Uma pessoa vira, em ordem alfabética: uma entrada em mcp.servers para a pasta
-// da empresa, uma em agents.entries e,
-// se tem Telegram, um binding. Pessoa nova entra em config/pessoas.json, não aqui.
-// Conexões (Composio, login direto, navegador, timesheet) saem da regra única, conexoesDaEntrada: a Composio é um
-// adaptador por entrada (composio_<entrada>) que só a própria entrada vê.
-// Com modulos.telegramMultipessoa ligado, o bot responde a todo id de Telegram do registro, com o dono primeiro.
-// Com modulos.telegramAgentes ligado, o bot de cada agente vira uma conta do Telegram com bindings para a entrada do agente.
+// A person becomes, in alphabetical order: an entry in mcp.servers for the company
+// folder, one in agents.entries and,
+// if they have Telegram, a binding. A new person goes into config/pessoas.json, not here.
+// Connections (Composio, direct login, browser, timesheet) come from the single rule, conexoesDaEntrada: Composio is one
+// adapter per entry (composio_<entry>) that only that entry sees.
+// With modulos.telegramMultipessoa on, the bot answers every Telegram id in the registry, owner first.
+// With modulos.telegramAgentes on, each agent's bot becomes a Telegram account with bindings to the agent's entry.
 //
-//   node ops/agente/config.mjs [--raiz <dir>]     imprime a config em JSON
+//   node ops/agente/config.mjs [--raiz <dir>]     prints the config as JSON
 import { resolve } from "node:path";
 import { PORTA_GATEWAY_PADRAO, portaDoGateway } from "../comum/portas.mjs";
 import { pathToFileURL } from "node:url";
@@ -41,8 +41,8 @@ import { fuso } from "../comum/fuso.mjs";
 import { ESCRITAS_NO_BRAIN } from "../esteira/tarefas-tools.mjs";
 import { OPEN_SOURCE } from "../open-source/config.mjs";
 
-// Voz no painel: o modelo e a voz do Google e as regras que a voz segue. Genéricas, sem nome de cliente.
-// Sem prazo próprio o OpenClaw desiste da lista de ferramentas de um servidor MCP em 1,5 s e o agente fica sem ela.
+// Voice in the dashboard: Google's model and voice and the rules the voice follows. Generic, without client names.
+// Without its own deadline OpenClaw gives up on an MCP server's tool list after 1.5 s and the agent is left without it.
 export const PRAZO_MCP_MS = 60_000;
 export const VOZ_PADRAO = "Charon";
 export const MODELO_VOZ = "gemini-3.8-live";
@@ -64,7 +64,7 @@ export const INSTRUCOES_VOZ = [
   "Aprovação só pelo botão na tela: nunca aprove por voz.",
   "Não use opções numeradas, listas longas, links ou código.",
 ].join(" ");
-// Só o idioma da fala muda; as regras continuam as mesmas.
+// Only the spoken language changes; the rules stay the same.
 export const instrucoesDaVoz = (idioma) => (idioma !== "en" ? INSTRUCOES_VOZ : INSTRUCOES_VOZ
   .replace("Fale sempre em português do Brasil.", "Speak English, always, even though these instructions are in Portuguese; if the person speaks another language on purpose, follow them.")
   .replace("reaja ou pergunte em português.", "reaja ou pergunte em inglês."));
@@ -73,13 +73,13 @@ const SLUG = /^[a-z](?:[a-z0-9]|-(?=[a-z0-9]))*$/;
 const NUMERO = /^\+[1-9]\d{7,14}$/;
 const ehInteiro = (n) => Number.isSafeInteger(n);
 
-// ${VAR} citadas na URL e nos cabeçalhos de uma integração, como { VAR: "${VAR}" }.
+// ${VAR} cited in the URL and headers of an integration, as { VAR: "${VAR}" }.
 export const variaveisDe = ({ url, headers }) => Object.fromEntries([url, ...Object.values(headers ?? {})]
   .flatMap((t) => [...String(t ?? "").matchAll(/\$\{([A-Z][A-Z0-9_]*)\}/g)].map((m) => [m[1], `\${${m[1]}}`])));
 
-// Timesheet por pessoa: quem tem login e a conta ganha `timesheet_<p>__*`; toda entrada nega o servidor de cada outra
-// pessoa (e o próprio, se não ganha). Quem não é dono nega as ações (`acao_*`); a ficha da pessoa as abre com `timesheetAcoes`, e cada uso
-// pede o cartão do dono (ops/aprovacao/aprovacao.mjs, aprovadorDe).
+// Timesheet per person: whoever has a login and the account gets `timesheet_<p>__*`; every entry denies every other person's
+// server (and its own, if it does not get one). Non-owners have the actions denied (`acao_*`); the person's sheet opens them with `timesheetAcoes`, and each use
+// asks for the owner's card (ops/aprovacao/aprovacao.mjs, aprovadorDe).
 function regrasDoTimesheet(p, tem, dono, servidores) {
   const allow = tem ? [`timesheet_${p}__*`] : [];
   const deny = servidores.filter((o) => o !== p || !tem).map((o) => `timesheet_${o}__*`);
@@ -87,24 +87,24 @@ function regrasDoTimesheet(p, tem, dono, servidores) {
   return { allow, deny };
 }
 
-// WhatsApp pessoal: só o dono da conta, e só na entrada em que ela foi marcada; toda outra entrada nega o servidor.
+// Personal WhatsApp: only the account's owner, and only on the entry where it was marked; every other entry denies the server.
 const regrasDoWhatsapp = (p, tem, servidores) => ({
   allow: tem && servidores.includes(p) ? [`whatsapp_${p}__*`] : [],
   deny: servidores.filter((o) => o !== p || !tem).map((o) => `whatsapp_${o}__*`),
 });
 
-// Conexões de uma entrada (a Revy da pessoa ou pessoa--agente): o que conexoesDaEntrada deu a ela (`r`) vai ao allow, o
-// resto ao deny. Composio: `composio` são os adaptadores de todas as entradas; a entrada só vê o dela, inteiro (as tools de
-// escrita pedem o cartão do dono, aprovadorDe, salvo `agirSemAprovacao` na ficha). Login direto: um servidor só, inteiro
-// para quem tem a conta. Integração sem login (tools de leitura explícitas): só a Revy do dono, tool por tool. Quem não é dono
-// nunca tem navegador; na Revy dele vale a exceção vigente da ficha (`liberadas`, toolsLiberadas).
-// `timesheetAcoes` (ficha da pessoa) abre as ações do timesheet, também com o cartão.
-// `chamada`: a Revy chamada por outro agente (pessoa--revy) fica como um agente: sem navegador, sem as integrações sem login
-// da Revy do dono e sem leitura pessoal (timesheet, mensagens da conta pessoal). A Composio e o login direto dela seguem, com o cartão.
+// Connections of an entry (the person's Revy or person--agent): what conexoesDaEntrada gave it (`r`) goes to allow, the
+// rest to deny. Composio: `composio` are the adapters of all entries; the entry only sees its own, whole (write tools
+// ask for the owner's card, aprovadorDe, unless `agirSemAprovacao` is on the sheet). Direct login: a single server, whole,
+// for whoever has the account. Integration without login (explicit read tools): only the owner's Revy, tool by tool. A non-owner
+// never has a browser; on their Revy the exception currently on the sheet applies (`liberadas`, toolsLiberadas).
+// `timesheetAcoes` (person's sheet) opens the timesheet actions, also with the card.
+// `chamada`: Revy called by another agent (person--revy) is treated as an agent: no browser, without the no-login integrations
+// of the owner's Revy and without personal reading (timesheet, personal account messages). Its Composio and direct login remain, with the card.
 function regrasDeConexao({ p, a, r, eDono, liberadas = [], externas, composio, navegar, servidoresTs, servidoresWa, timesheetAcoes, chamada = false }) {
   const allow = [], deny = [];
   (r.navegador && navegar && eDono && !chamada ? allow : deny).push("playwright__*");
-  // Roda Node no processo do MCP (lê o .env, abre processo): negada como no Claude Code (NAVEGADOR_NEGADO, permissoes.mjs).
+  // Runs Node inside the MCP process (reads the .env, spawns a process): denied as in Claude Code (NAVEGADOR_NEGADO, permissoes.mjs).
   if (r.navegador && navegar && eDono && !chamada) deny.push("playwright__browser_run_code_unsafe");
   for (const s of composio) (s === `composio_${idDaEntrada(p, a)}` ? allow : deny).push(`${s}__*`);
   for (const [nome, i] of Object.entries(externas)) {
@@ -120,44 +120,44 @@ function regrasDeConexao({ p, a, r, eDono, liberadas = [], externas, composio, n
   return { allow: [...allow, ...ts.allow, ...wa.allow], deny: [...deny, ...ts.deny, ...wa.deny] };
 }
 
-// Ajudantes (modulos.subagentes, ops/agente/ajudantes.mjs): a Revy e pessoa--agente abrem e esperam dentro do turno;
-// sessions_yield sempre negado, porque encerra o turno e o painel receberia resposta vazia.
+// Helpers (modulos.subagentes, ops/agente/ajudantes.mjs): Revy and person--agent open them and wait within the turn;
+// sessions_yield is always denied, because it ends the turn and the dashboard would get an empty reply.
 const regrasDeAjudante = (ligado) => (ligado ? { allow: TOOLS_DE_AJUDANTE, deny: ["sessions_yield"] } : { allow: [], deny: [...TOOLS_DE_AJUDANTE, "sessions_yield"] });
 
-// Entrada do agente: workspace próprio, sem shell, só com as conexões que regrasDeConexao deu a ela (`conexao`).
-// `workspace`: a pasta da entrada; a Revy chamada (pessoa--revy) usa a da Revy, privado/<pessoa>.
-// `soLeitura`: lê a pasta e não grava nada nela (write, edit e apply_patch negados). É o caso da Revy chamada: a pasta dela é a
-// mesma da Revy do dono, que roda git e comando ali (um .git/config gravado viraria comando), e guarda as regras e as skills
-// dela e o AGENTE.md dos outros. Arquivo que precisar gerar sai pelo brain (gerar_arquivo, propor_*), com caminho do motor.
+// Agent entry: its own workspace, no shell, only with the connections regrasDeConexao gave it (`conexao`).
+// `workspace`: the entry's folder; the called Revy (person--revy) uses Revy's, privado/<person>.
+// `soLeitura`: reads the folder and writes nothing in it (write, edit and apply_patch denied). That is the case of the called Revy: its folder is the
+// same as the owner's Revy's, which runs git and commands there (a written .git/config would turn into a command), and holds its
+// rules and skills and the others' AGENTE.md. A file it needs to generate comes out through the brain (gerar_arquivo, propor_*), with the engine's path.
 function entradaDeAgente({ p, a, conexao, nomes, doWorkspace, aprende, ajudante, tipo, eDono, semTarefas = [], workspace = `\${BRAIN_WORKSPACE}/privado/${p}/agentes/${a}`, soLeitura = false }) {
   const allow = ["read", ...(soLeitura ? [] : ["write", "edit"]), "web_search", "web_fetch", `brain_${p}__*`, ...conexao.allow, ...ajudante.allow];
   const deny = ["exec", "process", "code_execution", "browser", ...(soLeitura ? ["write", "edit", "apply_patch"] : []), ...conexao.deny, ...ajudante.deny];
   deny.push(...nomes.filter((n) => n !== p).map((n) => `brain_${n}__*`));
-  // O brain MCP é o da dona: o agente lê, anota e propõe. Propor rotina pode (só o do dono, ver `eDono`): o gancho do plugin põe o agente da conversa em `entrada`
-  // (rotinas/dono-da-rotina.mjs) e a rotina roda nele, não na Revy (que tem shell). Pergunta a outro agente da pessoa
-  // (perguntar_ao_agente, ops/agente/delegacao.mjs): o chamado roda com as permissões de agente (a Revy chamada também, em
-  // pessoa--revy), e na sessão aberta por delegação o plugin ainda barra comando, script e prospecção. Não aciona a prospecção
-  // nem roda script, que têm efeito fora sem "sim".
+  // The brain MCP is the owner's: the agent reads, takes notes and proposes. It may propose a routine (only the owner's, see `eDono`): the plugin hook puts the conversation's agent in `entrada`
+  // (rotinas/dono-da-rotina.mjs) and the routine runs in it, not in Revy (which has a shell). Questions to another agent of the person
+  // (perguntar_ao_agente, ops/agente/delegacao.mjs): the called one runs with agent permissions (the called Revy too, in
+  // person--revy), and in a session opened by delegation the plugin also blocks command, script and prospecting. It does not trigger prospecting
+  // or run scripts, which have outside effects without a "yes".
   deny.push(`brain_${p}__prospeccao_*`, `brain_${p}__rodar`);
   deny.push(...doWorkspace.map(([nome]) => `${nome}__*`));
   if (!aprende) deny.push(`brain_${p}__aprender`);
-  // A rotina que o agente propõe roda nele só quando quem propõe é o dono; a de colaborador não tem como rodar.
-  // Na Revy chamada também não: a rotina proposta ali rodaria na entrada da Revy (dono-da-rotina.mjs), que tem shell.
+  // A routine the agent proposes only runs in it when the proposer is the owner; a team member's has no way to run.
+  // Not in the called Revy either: a routine proposed there would run in Revy's entry (dono-da-rotina.mjs), which has a shell.
   if (!eDono || a === REVY) deny.push(`brain_${p}__propor_cron`);
   deny.push(...semTarefas);
-  // Agente de prospecção não trabalha pelo OpenClaw: a entrada do Telegram só manda falar pelo painel (nota-do-canal.mjs), sem nenhuma tool.
-  // Allow vazio no OpenClaw libera tudo: quem fecha a entrada é o "*" do deny.
-  // O de código aberto lê texto de estranhos: a entrada dele no gateway também não tem tool nenhuma, com o módulo ligado ou não.
+  // The prospecting agent does not work through OpenClaw: the Telegram entry only tells people to talk in the dashboard (nota-do-canal.mjs), with no tool.
+  // An empty allow in OpenClaw permits everything: what closes the entry is the "*" in deny.
+  // The open source one reads text from strangers: its gateway entry has no tool either, with the module on or off.
   if (tipo === "prospeccao" || tipo === OPEN_SOURCE) return { workspace, tools: { allow: [], deny: ["*", ...allow, ...deny], fs: { workspaceOnly: true }, codeMode: false } };
   return { workspace, tools: { allow, deny, fs: { workspaceOnly: true }, codeMode: false } };
 }
 
-// Nome que o OpenClaw dá ao servidor de MCP e às tools dele: ops/agente/nomes-openclaw.mjs.
+// Name OpenClaw gives the MCP server and its tools: ops/agente/nomes-openclaw.mjs.
 export { nomesDeServidorNoOpenclaw };
 
-// O allow/deny de cada entrada nasce com o nome declarado do servidor; o OpenClaw casa contra o nome dele, que corta em 30
-// ("composio_<p>--desenvolvedor" vira "composio_<p>--desenvolvedo"). Sem esta troca o allow do servidor de nome longo não
-// pegava tool nenhuma e o deny não o tirava da sessão. Nome curto fica igual.
+// Each entry's allow/deny is born with the server's declared name; OpenClaw matches against its own name, which cuts at 30
+// ("composio_<p>--desenvolvedor" becomes "composio_<p>--desenvolvedo"). Without this swap the allow of a long-named server
+// matched no tool and deny did not remove it from the session. A short name stays the same.
 export function usarNomesDoOpenclaw(entries, nomesDosServidores) {
   const seguros = nomesDeServidorNoOpenclaw(nomesDosServidores);
   for (const entrada of Object.values(entries)) {
@@ -168,10 +168,10 @@ export function usarNomesDoOpenclaw(entries, nomesDosServidores) {
   return entries;
 }
 
-// O OpenClaw sobe, por sessão, todo servidor de `mcp.servers` que o deny da entrada não nega inteiro (`<nome>__*`): o allow
-// esconde as tools, mas o processo sobe e lista mesmo assim (filterMcpServers olha só o deny). Aqui cada entrada ganha o
-// deny inteiro de todo servidor que nenhum item do allow alcança, então a sessão dela não sobe o que não pode usar.
-// Não muda o que o agente vê: essas tools já estavam fora do allow. Allow vazio quer dizer "tudo", e fica como está.
+// OpenClaw starts, per session, every server in `mcp.servers` that the entry's deny does not deny entirely (`<name>__*`): allow
+// hides the tools, but the process starts and lists them anyway (filterMcpServers only looks at deny). Here each entry gets a
+// whole deny of every server no allow item reaches, so its session does not start what it cannot use.
+// It does not change what the agent sees: those tools were already outside allow. An empty allow means "everything", and stays as is.
 export function negarServidoresSemUso(entries, nomesDosServidores) {
   const seguros = nomesDeServidorNoOpenclaw(nomesDosServidores);
   for (const entrada of Object.values(entries)) {
@@ -213,26 +213,26 @@ function validar(pessoas) {
   }
 }
 
-// navegador: { dono: 'painel' | 'env' | 'perfil' | 'local' } dos donos com navegador (ops/conexoes/navegador-mcp.mjs): token
-// da extensão, 'perfil' (Chromium próprio da VPS) ou 'local' (o Chromium do app de desktop, navegador-local.mjs).
-// perfilNavegador: BRAIN_NAVEGADOR_PERFIL existe, e só então vai por referência.
-// agora: o dia que decide se uma exceção de config/pessoas.json ainda vale.
-// mcps: MCPs que o workspace declara em config/mcps.json, já validados (ops/agente/mcps-workspace.mjs): { nome: { arquivo, env, quem } }.
-// prospeccao: nomes das variáveis PROSPECCAO_* presentes no ambiente; só o brain do dono recebe, e só com PROSPECCAO_TOKEN.
-// modulos: liga/desliga do cliente (lerCliente(raiz).modulos).
-// terminal: lerCliente(raiz).terminal. false = o dono fica sem shell e com arquivos só na área privada, como os outros perfis.
-// agentes: agentesParaConfig(raiz), o registro de agentes mais `__donas` e `__migrado`, de lerDonas. Cada agente que não
-// é a Revy ganha entrada própria por pessoa que o usa (pessoa--agente). Sem agentes além da Revy, só as Revys.
-// Quem ganha o servidor do timesheet: tem login e token não vazio em `env`, e há TS_MCP_URL. Sem isso a variável faltaria.
+// navegador: { dono: 'painel' | 'env' | 'perfil' | 'local' } of the owners with a browser (ops/conexoes/navegador-mcp.mjs): extension
+// token, 'perfil' (the VPS's own Chromium) or 'local' (the desktop app's Chromium, navegador-local.mjs).
+// perfilNavegador: BRAIN_NAVEGADOR_PERFIL exists, and only then is it passed by reference.
+// agora: the day that decides whether an exception in config/pessoas.json still applies.
+// mcps: MCPs the workspace declares in config/mcps.json, already validated (ops/agente/mcps-workspace.mjs): { name: { arquivo, env, quem } }.
+// prospeccao: names of the PROSPECCAO_* variables present in the environment; only the owner's brain gets them, and only with PROSPECCAO_TOKEN.
+// modulos: client on/off switches (lerCliente(raiz).modulos).
+// terminal: lerCliente(raiz).terminal. false = the owner has no shell and files only in the private area, like the other profiles.
+// agentes: agentesParaConfig(raiz), the agent registry plus `__donas` and `__migrado`, from lerDonas. Each agent that is not
+// Revy gets its own entry per person who uses it (person--agent). Without agents besides Revy, only the Revys.
+// Who gets the timesheet server: has a login and a non-empty token in `env`, and there is TS_MCP_URL. Without that the variable would be missing.
 export function pessoasComTokenDoTimesheet(pessoas, env = process.env, url = env.TS_MCP_URL) {
   if (!url?.trim()) return [];
   return Object.keys(pessoas).filter((p) => pessoas[p]?.timesheet && env[variavelDoToken(p)]?.trim());
 }
 
-// Agentes cujo bot do Telegram vira conta no gateway: bot válido no registro e token não vazio em `env`. Sem a
-// variável o bot fica de fora, porque ${VAR} faltando invalida a config inteira. A Revy nunca: ela é a conta padrão.
-// Dois agentes com o mesmo bot: só o primeiro (em ordem de id) entra, para o gateway não ter duas contas puxando
-// o mesmo bot; `avisar` recebe uma frase por repetido, sem token.
+// Agents whose Telegram bot becomes a gateway account: valid bot in the registry and non-empty token in `env`. Without the
+// variable the bot stays out, because a missing ${VAR} invalidates the whole config. Revy never: it is the default account.
+// Two agents with the same bot: only the first (in id order) goes in, so the gateway does not have two accounts pulling
+// the same bot; `avisar` gets one sentence per duplicate, without the token.
 export function agentesComBot(agentes, env = process.env, avisar = console.warn) {
   const doBot = new Map();
   const lista = [];
@@ -248,16 +248,16 @@ export function agentesComBot(agentes, env = process.env, avisar = console.warn)
   return lista;
 }
 
-// comBot: saída de agentesComBot. Com modulos.telegramAgentes e um dono com Telegram, cada agente da lista vira uma conta
-// do Telegram (agente-<id>) para o dono e quem usa o agente, com bindings para a entrada pessoa--agente. Sem nenhuma
-// conta de agente, a config é a de antes.
-// opcoes.bloqueadas: as origens que o navegador do app não abre (origensBloqueadas do ambiente do gateway, com as portas
-// que o app escolheu); opcoes.comNavegadores: PLAYWRIGHT_BROWSERS_PATH existe, e só então vai por referência.
+// comBot: output of agentesComBot. With modulos.telegramAgentes and an owner with Telegram, each agent in the list becomes a
+// Telegram account (agente-<id>) for the owner and whoever uses the agent, with bindings to the person--agent entry. Without any
+// agent account, the config is the one from before.
+// opcoes.bloqueadas: the origins the app's browser does not open (origensBloqueadas from the gateway environment, with the ports
+// the app chose); opcoes.comNavegadores: PLAYWRIGHT_BROWSERS_PATH exists, and only then is it passed by reference.
 export function montarConfig(pessoas, integracoes = {}, modelo = MODELO_PADRAO, navegador = {}, agora = Date.now(), perfilNavegador = false, mcps = {}, prospeccao = [], modulos = {}, vozComChave = false, terminal = true, agentes = {}, comToken = [], comBot = [], opcoes = {}) {
   validar(pessoas);
-  // Modo local (R2): o instalador local não traz plugin de fora. Sem parallel e sem groq (busca só com a Brave, sem áudio).
-  // revyComBot: a Revy tem token do Telegram (TELEGRAM_BOT_TOKEN no .env). Sem ele nada da conta padrão entra: nem o
-  // botToken, nem os bindings dela, porque ${VAR} faltando invalida a config inteira. Os bots dos agentes seguem.
+  // Local mode (R2): the local installer brings no outside plugin. No parallel and no groq (search only with Brave, no audio).
+  // revyComBot: Revy has a Telegram token (TELEGRAM_BOT_TOKEN in .env). Without it nothing of the default account goes in: neither the
+  // botToken nor its bindings, because a missing ${VAR} invalidates the whole config. The agents' bots remain.
   const { local = false, revyComBot = true, bloqueadas = origensBloqueadas({}), comNavegadores = false } = opcoes;
   const brave = !!process.env.BRAVE_API_KEY?.trim();
   const comBusca = !local || brave;
@@ -266,14 +266,14 @@ export function montarConfig(pessoas, integracoes = {}, modelo = MODELO_PADRAO, 
   const externas = validarIntegracoes(integracoes);
   if (Object.keys(externas).length && !nomes.some((p) => pessoas[p].dono === true)) throw new Error("integração ativa exige um perfil escolhido como dono");
 
-  // O gateway não tem credencial de MCP por agente (spike #3). Então a pasta da
-  // empresa é uma entrada de MCP por pessoa: BRAIN_PESSOA diz de quem é.
+  // The gateway has no per-agent MCP credential (spike #3). So the company
+  // folder is one MCP entry per person: BRAIN_PESSOA says whose it is.
   const servers = {};
   const dono = nomes.find((p) => pessoas[p].dono === true);
-  // A revisão automática de skill e script (ops/skills/scripts-checagem.mjs) roda no brain com a chave do
-  // OpenCode Go. Só entra quando o modelo usa esse provedor: fora dele a variável pode faltar e invalidar a config.
+  // The automatic review of skills and scripts (ops/skills/scripts-checagem.mjs) runs in the brain with the OpenCode
+  // Go key. It only goes in when the model uses that provider: otherwise the variable may be missing and invalidate the config.
   const revisor = [modelo.primary, ...(modelo.fallbacks ?? [])].some((m) => String(m).startsWith("opencode-go/")) ? { OPENCODE_API_KEY: "${OPENCODE_API_KEY}" } : {};
-  // Prospecção: o token (e a porta, se houver) vão por referência só ao brain do dono. Sem token, nada.
+  // Prospecting: the token (and the port, if any) go by reference only to the owner's brain. Without a token, nothing.
   const comProspeccao = prospeccao.includes("PROSPECCAO_TOKEN") ? { PROSPECCAO_TOKEN: "${PROSPECCAO_TOKEN}", ...(prospeccao.includes("PROSPECCAO_PORTA") ? { PROSPECCAO_PORTA: "${PROSPECCAO_PORTA}" } : {}) } : {};
   for (const p of nomes) {
     servers[`brain_${p}`] = {
@@ -281,18 +281,18 @@ export function montarConfig(pessoas, integracoes = {}, modelo = MODELO_PADRAO, 
       args: ["${BRAIN_MOTOR}/ops/empresa/brain-mcp.mjs"],
       env: { BRAIN_PESSOA: p, BRAIN_RAIZ: "${BRAIN_WORKSPACE}", ...revisor, ...(p === dono ? comProspeccao : {}) },
     };
-    // Timesheet: um servidor por pessoa com login E token no .env (variável faltando invalida a config); o token vai por referência.
+    // Timesheet: one server per person with login AND token in .env (a missing variable invalidates the config); the token goes by reference.
     if (comToken.includes(p) && pessoas[p].timesheet) servers[`timesheet_${p}`] = { url: "${TS_MCP_URL}", transport: "streamable-http", headers: { Authorization: `Bearer \${${variavelDoToken(p)}}` } };
   }
   const servidoresTs = nomes.filter((p) => comToken.includes(p) && pessoas[p].timesheet);
-  // WhatsApp pessoal (`opcoes.comWhatsapp`, pessoasComConta): um servidor por pessoa que ligou o dela. Por enquanto, só dono.
+  // Personal WhatsApp (`opcoes.comWhatsapp`, pessoasComConta): one server per person who connected theirs. For now, only the owner.
   const servidoresWa = nomes.filter((p) => (opcoes.comWhatsapp ?? []).includes(p) && donoDoWhatsapp(pessoas, p));
   for (const p of servidoresWa) servers[`whatsapp_${p}`] = { command: "node", args: ["${BRAIN_MOTOR}/ops/conexoes/whatsapp-pessoal/mcp.mjs"], env: { BRAIN_PESSOA: p, BRAIN_RAIZ: "${BRAIN_WORKSPACE}" } };
   const voz = modulos?.voz === true && vozComChave === true;
-  // A Composio (modo "leitura") não tem servidor único: é um adaptador por entrada, logo abaixo.
-  // `agentes` traz `__donas` (lerDonas(raiz).contas) e `__migrado`; sem eles o registro conta como não migrado e vazio.
+  // Composio (mode "leitura") has no single server: it is one adapter per entry, just below.
+  // `agentes` carries `__donas` (lerDonas(raiz).contas) and `__migrado`; without them the registry counts as not migrated and empty.
   const { __donas: donas = {}, __migrado: migrado = false, ...doArquivo } = agentes ?? {};
-  // Troca na leitura: o login direto só vale enquanto a Composio não tem conta do app.
+  // Swap on read: direct login only counts while Composio has no account for the app.
   const comEscrita = toolkitsComEscrita(externas);
   const vivas = diretasVivas(Object.keys(externas).filter((n) => externas[n].login === "oauth"), donas, dono, comEscrita);
   for (const [nome, { tools, modo, ...servidor }] of Object.entries(externas)) {
@@ -301,24 +301,24 @@ export function montarConfig(pessoas, integracoes = {}, modelo = MODELO_PADRAO, 
     servers[nome] = servidor.login ? { command: 'node', args: ['${BRAIN_MOTOR}/ops/conexoes/mcp-conexao.mjs'], env: { BRAIN_RAIZ: '${BRAIN_WORKSPACE}', CONEXAO: nome } } : servidor;
   }
 
-  // Entradas: a Revy de cada pessoa e os agentes que ela usa (agentesDaPessoa: o dono usa todos; o colaborador, os que o
-  // dono liberou). As conexões de cada uma saem da regra única (conexoesDaEntrada, com os dois portões do colaborador).
-  // Sem `__donas`/`__migrado` só a Revy do dono fica com a Composio, ao vivo, como antes.
+  // Entries: each person's Revy and the agents they use (agentesDaPessoa: the owner uses all; a team member, those the
+  // owner granted). Each one's connections come from the single rule (conexoesDaEntrada, with the team member's two gates).
+  // Without `__donas`/`__migrado` only the owner's Revy keeps Composio, live, as before.
   const registroAgentes = { [REVY]: { contas: "todas" }, ...doArquivo };
-  // As ferramentas de tarefa só saem no MCP do dono, e só com o chat de um Desenvolvedor ligado (esteira.chat): aí toda entrada que não é a
-  // dele as nega. Sem nenhum ligado, a config é a de sempre.
+  // The task tools only appear in the owner's MCP, and only with a Developer's chat on (esteira.chat): then every entry that is not
+  // the owner's denies them. With none on, the config is the usual one.
   const chats = Object.keys(registroAgentes).filter((a) => registroAgentes[a]?.esteira?.chat === true);
   const doChat = (p, a) => pessoas[p].dono === true && chats.includes(a);
-  // A dele, em troca, só lê: não grava na pasta nem no brain (ESCRITAS_NO_BRAIN).
+  // The owner's, in turn, only reads: it does not write to the folder or the brain (ESCRITAS_NO_BRAIN).
   const semTarefas = (p, a) => (!chats.length ? [] : doChat(p, a) ? ESCRITAS_NO_BRAIN.map((n) => `brain_${p}__${n}`) : [`brain_${p}__tarefa_*`]);
   const diretas = Object.keys(externas).filter((n) => externas[n].login === "oauth");
   const agentesDasPessoas = nomes.flatMap((p) => agentesDaPessoa(pessoas[p], registroAgentes)
     .filter((a) => registroAgentes[a] && typeof registroAgentes[a] === "object").map((a) => ({ p, a })));
   const entradas = [...nomes.map((p) => ({ p, a: REVY })), ...agentesDasPessoas];
   const conexoes = Object.fromEntries(entradas.map(({ p, a }) => [idDaEntrada(p, a), conexoesDaEntrada({ pessoas, agentes: registroAgentes, donas, diretas, migrado, comEscrita, p, a })]));
-  // Adaptador Composio da entrada que tem conta (ou a Composio ao vivo): BRAIN_PESSOA é o dono das contas (o próprio dono,
-  // ou o da instalação para o colaborador), BRAIN_FALANTE quem conversa. O OpenClaw não passa o próprio ambiente ao MCP
-  // de stdio: as variáveis da URL e dos cabeçalhos (${COMPOSIO_MCP_URL}, ${COMPOSIO_MCP_TOKEN}) vão por referência.
+  // Composio adapter of the entry that has an account (or live Composio): BRAIN_PESSOA is the owner of the accounts (the owner,
+  // or the installation's for a team member), BRAIN_FALANTE who is talking. OpenClaw does not pass its own environment to a stdio
+  // MCP: the URL and header variables (${COMPOSIO_MCP_URL}, ${COMPOSIO_MCP_TOKEN}) go by reference.
   const integracaoComposio = Object.values(externas).find((i) => i.modo === "leitura");
   const composio = [];
   for (const { p, a } of entradas) {
@@ -328,16 +328,16 @@ export function montarConfig(pessoas, integracoes = {}, modelo = MODELO_PADRAO, 
     composio.push(nome);
   }
 
-  // Navegador do dono: Playwright MCP no modo extensão, ligado ao Chrome já logado dele.
-  // Só entra com token: sem ele a extensão pede aprovação a cada conexão, e um ${VAR} vazio
-  // deixaria a config inválida. O adaptador lê o token que o dono colou no painel e sobe o
-  // pacote das dependências do repo (sem npx na subida). Token só no .env entra por referência.
-  // Em todo modo o adaptador recebe os endereços do painel e do gateway, que o agente não abre (navegador-trava.mjs).
-  // No app de desktop ('local'), o Chromium do app: o adaptador recebe também as pastas do perfil e do Chromium, que ficam na
-  // pasta de dados do app.
+  // Owner's browser: Playwright MCP in extension mode, attached to their already logged-in Chrome.
+  // Only goes in with a token: without it the extension asks for approval on every connection, and an empty ${VAR}
+  // would leave the config invalid. The adapter reads the token the owner pasted in the dashboard and starts the
+  // package from the repo dependencies (no npx on startup). A token only in .env goes by reference.
+  // In every mode the adapter gets the dashboard and gateway addresses, which the agent does not open (navegador-trava.mjs).
+  // In the desktop app ('local'), the app's Chromium: the adapter also gets the profile and Chromium folders, which live in the
+  // app's data folder.
   const navegar = !!dono && Object.hasOwn(navegador, dono);
   const doApp = navegar && navegador[dono] === "local";
-  const doServico = navegar && navegador[dono] === "servico"; // o Chromium do container, ao lado do painel e do gateway
+  const doServico = navegar && navegador[dono] === "servico"; // the container's Chromium, alongside the dashboard and the gateway
   if (navegar) servers.playwright = {
     command: "node",
     args: ["${BRAIN_MOTOR}/ops/conexoes/navegador-mcp.mjs", "--blocked-origins", bloqueadas],
@@ -350,8 +350,8 @@ export function montarConfig(pessoas, integracoes = {}, modelo = MODELO_PADRAO, 
     },
   };
 
-  // MCPs do workspace (config/mcps.json): código do cliente, rodado do workspace; variáveis por referência ao .env.
-  // Nome que já é de um servidor (integração, navegador) fica de fora: o do motor vence.
+  // Workspace MCPs (config/mcps.json): client code, run from the workspace; variables by reference to .env.
+  // A name that already belongs to a server (integration, browser) is left out: the engine's wins.
   const doWorkspace = Object.entries(mcps ?? {}).filter(([nome]) => !Object.hasOwn(servers, nome));
   for (const [nome, m] of doWorkspace) servers[nome] = {
     command: "node",
@@ -360,11 +360,11 @@ export function montarConfig(pessoas, integracoes = {}, modelo = MODELO_PADRAO, 
   };
   const usaMcp = (m, p) => m.quem === "todos" || (m.quem === "dono" ? pessoas[p].dono === true : m.quem.includes(p));
 
-  // O workspace de cada perfil é a área privada da pessoa, e o sandbox prende o
-  // perfil a ela. A pasta do brain só chega pelas tools da
-  // própria pessoa; as das outras ficam negadas.
-  // Só o dono tem shell (exec/process) na VPS, sem sandbox, como o usuário do serviço: fs fora do workspace e exec
-  // no host do gateway sem pedir aprovação (tools.exec.host/mode do OpenClaw). Os outros perfis seguem sem shell.
+  // Each profile's workspace is the person's private area, and the sandbox locks the
+  // profile to it. The brain folder is only reached through the
+  // person's own tools; the others' are denied.
+  // Only the owner has a shell (exec/process) on the VPS, without sandbox, as the service user: fs outside the workspace and exec
+  // on the gateway host without asking for approval (OpenClaw's tools.exec.host/mode). The other profiles still have no shell.
   const comuns = { externas, composio, navegar, servidoresTs, servidoresWa };
   const subagentes = modulos?.subagentes === true, ajudante = regrasDeAjudante(subagentes);
   const entries = {};
@@ -373,9 +373,9 @@ export function montarConfig(pessoas, integracoes = {}, modelo = MODELO_PADRAO, 
     const eDono = pessoas[p].dono === true, shell = eDono && terminal;
     const deny = shell ? ["code_execution", "browser"] : ["exec", "process", "code_execution", "browser"];
     if (shell) allow.push("exec", "process");
-    // Colaborador com exceção vigente (ops/aprovacao/permissoes.mjs) ganha só aquela tool: o allow é a lista do que
-    // o perfil vê, então o deny do servidor sai e as outras tools dele continuam de fora. Exceção vencida
-    // não entra; o timer gera a config de novo quando isso muda (ops/operacao/timer.mjs, passo permissoes).
+    // A team member with a current exception (ops/aprovacao/permissoes.mjs) gets only that tool: allow is the list of what
+    // the profile sees, so the server deny is removed and its other tools stay out. An expired exception
+    // does not go in; the timer regenerates the config when that changes (ops/operacao/timer.mjs, permissoes step).
     const conexao = regrasDeConexao({ p, a: REVY, r: conexoes[p], eDono, liberadas: toolsLiberadas(pessoas[p], agora), timesheetAcoes: pessoas[p].timesheetAcoes === true, ...comuns });
     allow.push(...conexao.allow, ...ajudante.allow);
     deny.push(...conexao.deny, ...ajudante.deny);
@@ -383,12 +383,12 @@ export function montarConfig(pessoas, integracoes = {}, modelo = MODELO_PADRAO, 
     for (const outra of nomes.filter((n) => n !== p)) {
       deny.push(`brain_${outra}__*`);
     }
-    // "Aprende com você": a Revy só tem o `aprender` com a chave ligada nela (config/agentes.json).
+    // "Learns from you": Revy only has `aprender` with the switch on for it (config/agentes.json).
     if (!aprendeLigado(registroAgentes[REVY])) deny.push(`brain_${p}__aprender`);
     deny.push(...semTarefas(p, REVY));
-    // Code Mode (executor Node) roda no host do gateway e não é fronteira de segurança: só o dono o tem.
-    // Skills do superpowers (programação: plano, TDD, debugging...) só para o dono, o único com shell, menos as que
-    // mudariam o assistente inteiro (FORA_DO_OPENCLAW). Os outros perfis herdam o `skills: []` dos defaults.
+    // Code Mode (Node executor) runs on the gateway host and is not a security boundary: only the owner has it.
+    // superpowers skills (programming: plan, TDD, debugging...) only for the owner, the only one with a shell, minus those that
+    // would change the whole assistant (FORA_DO_OPENCLAW). The other profiles inherit the `skills: []` from the defaults.
     entries[p] = {
       workspace: `\${BRAIN_WORKSPACE}/privado/${p}`,
       ...(shell ? { skills: skillsDoOpenClaw() } : {}),
@@ -403,17 +403,17 @@ export function montarConfig(pessoas, integracoes = {}, modelo = MODELO_PADRAO, 
     entries[idDaEntrada(p, a)] = entradaDeAgente({ p, a, conexao, nomes, doWorkspace, aprende: aprendeLigado(registroAgentes[a]), ajudante, tipo: tipoDoAgente(registroAgentes[a]), eDono: pessoas[p].dono === true, semTarefas: semTarefas(p, a), soLeitura: doChat(p, a) });
   }
 
-  // A Revy chamada por outro agente (perguntar_ao_agente): entrada pessoa--revy, com a pasta da Revy só para ler e o perfil de agente.
-  // Só existe para quem tem agente, o único que pode chamá-la. Sem binding: nenhum canal cai aqui, só a delegação.
+  // Revy called by another agent (perguntar_ao_agente): entry person--revy, with Revy's folder read-only and the agent profile.
+  // It only exists for whoever has an agent, the only one that can call it. No binding: no channel lands here, only delegation.
   for (const p of [...new Set(agentesDasPessoas.map((x) => x.p))]) {
     const eDono = pessoas[p].dono === true;
     const conexao = regrasDeConexao({ p, a: REVY, r: conexoes[p], eDono, timesheetAcoes: false, ...comuns, chamada: true });
     entries[entradaDaRevyChamada(p)] = entradaDeAgente({ p, a: REVY, conexao, nomes, doWorkspace, aprende: aprendeLigado(registroAgentes[REVY]), ajudante, eDono, semTarefas: semTarefas(p, REVY), workspace: `\${BRAIN_WORKSPACE}/privado/${p}`, soLeitura: true });
   }
 
-  // A reflexão noturna e a promoção mensal rodam num perfil só delas (ops/empresa/aprendizado.mjs): lê a
-  // pasta do brain e propõe pela fila, sem escrever na própria área, sem web, navegador,
-  // integração nem canal de conversa. Só existe com um dono para aprovar o que ela propõe.
+  // The nightly reflection and the monthly promotion run in a profile of their own (ops/empresa/aprendizado.mjs): it reads the
+  // brain folder and proposes through the queue, without writing to its own area, without web, browser,
+  // integration or conversation channel. It only exists with an owner to approve what it proposes.
   if (dono) {
     servers[`brain_${PERFIL_REFLEXAO}`] = {
       command: "node",
@@ -439,32 +439,32 @@ export function montarConfig(pessoas, integracoes = {}, modelo = MODELO_PADRAO, 
   usarNomesDoOpenclaw(entries, Object.keys(servers));
   negarServidoresSemUso(entries, Object.keys(servers));
 
-  // Quem fala é decidido aqui, antes do modelo: id do Telegram -> perfil. Pessoa com `telegram: null`
-  // (bot ainda não criado) não ganha binding.
+  // Who is speaking is decided here, before the model: Telegram id -> profile. A person with `telegram: null`
+  // (bot not yet created) gets no binding.
   const bindings = nomes
     .filter((p) => revyComBot && pessoas[p].telegram)
     .map((p) => ({ agentId: p, match: { channel: "telegram", peer: { kind: "direct", id: String(pessoas[p].telegram.id) } } }));
   const ids = bindings.map((b) => b.match.peer.id);
-  // O dono dos comandos é sempre o id dele. Com o módulo telegramMultipessoa (peça 4), os outros ids de
-  // Telegram do registro entram no allowFrom do privado, depois do dono.
+  // The owner of commands is always the owner's id. With the telegramMultipessoa module (piece 4), the other Telegram
+  // ids in the registry go into the private chat's allowFrom, after the owner.
   const donoId = dono && pessoas[dono].telegram ? String(pessoas[dono].telegram.id) : undefined;
   const outros = donoId && modulos?.telegramMultipessoa === true
     ? nomes.filter((p) => pessoas[p].telegram && String(pessoas[p].telegram.id) !== donoId).map((p) => String(pessoas[p].telegram.id))
     : [];
   const grupo = dono ? pessoas[dono].telegram?.grupo : undefined;
-  // Com vários agentes o OpenClaw exige um dono para o canal inteiro, senão o canal não sobe
-  // ("default routing has no explicit owner"). O id casa antes (binding.peer); este só pega o
-  // que sobra, e o allowFrom abaixo já barra quem não está no registro.
+  // With several agents OpenClaw requires an owner for the whole channel, otherwise the channel does not start
+  // ("default routing has no explicit owner"). The id matches first (binding.peer); this one only catches
+  // what is left, and the allowFrom below already blocks anyone not in the registry.
   if (revyComBot && ids.length && dono) bindings.push({ agentId: dono, match: { channel: "telegram", accountId: "default" } });
 
-  // Bot do agente (agentes nos canais): uma conta por bot, com o dono e quem usa o agente no allowFrom, o dono primeiro.
-  // Os bindings levam accountId: o peer da Revy, sem accountId, só casa com a conta padrão (medido no OpenClaw 2026.9.6).
-  // O de conta inteira manda o que sobra à entrada do dono. groups vazio: sem ele a conta herdaria o grupo do dono.
-  // A Revy nunca entra aqui: ela é a conta padrão.
+  // Agent bot (agents on channels): one account per bot, with the owner and whoever uses the agent in allowFrom, owner first.
+  // The bindings carry accountId: Revy's peer, without accountId, only matches the default account (measured on OpenClaw 2026.9.6).
+  // The whole-account one sends what is left to the owner's entry. Empty groups: without it the account would inherit the owner's group.
+  // Revy never goes in here: it is the default account.
   const contasDeAgente = {};
   if (donoId && modulos?.telegramAgentes === true) for (const a of [...new Set(comBot ?? [])]) {
     if (a === REVY) continue;
-    // O dono usa todo agente do registro; sem ele aqui, o agente não existe e o binding da conta não teria entrada.
+    // The owner uses every agent in the registry; without the owner here, the agent does not exist and the account binding would have no entry.
     const usam = agentesDasPessoas.filter((x) => x.a === a && pessoas[x.p].telegram).map((x) => x.p);
     if (!usam.includes(dono)) continue;
     const comAgente = [dono, ...usam.filter((p) => p !== dono)];
@@ -476,9 +476,9 @@ export function montarConfig(pessoas, integracoes = {}, modelo = MODELO_PADRAO, 
   const comContas = Object.keys(contasDeAgente).length > 0;
   const comTelegram = Boolean(donoId) && (revyComBot || comContas);
 
-  // WhatsApp (peça 3 da fase 2): o dono fala pelo Telegram; o WhatsApp é das pessoas com número. Só entra com
-  // o módulo ligado e alguém com número: sem isso nenhuma destas chaves existe e a config é a de sempre.
-  // Quem fala é o número -> perfil, com as duas formas do celular brasileiro (com e sem o nono dígito).
+  // WhatsApp (piece 3 of phase 2): the owner talks over Telegram; WhatsApp is for people with a number. It only goes in with
+  // the module on and someone with a number: without that none of these keys exists and the config is the usual one.
+  // Who is speaking is number -> profile, with both forms of the Brazilian mobile (with and without the ninth digit).
   const comZap = modulos?.whatsapp === true ? nomes.filter((p) => pessoasComWhatsapp(pessoas).includes(p)) : [];
   const zap = comZap.length > 0;
   const numeros = [];
@@ -486,17 +486,17 @@ export function montarConfig(pessoas, integracoes = {}, modelo = MODELO_PADRAO, 
     numeros.push(id);
     bindings.push({ agentId: p, match: { channel: "whatsapp", peer: { kind: "direct", id } } });
   }
-  // Com vários agentes o OpenClaw exige um dono para o canal inteiro, senão o WhatsApp não sobe
-  // ("default routing has no explicit owner"). O número casa antes (binding.peer); este só pega o
-  // que sobra, e o allowFrom abaixo já barra quem não está no registro.
+  // With several agents OpenClaw requires an owner for the whole channel, otherwise WhatsApp does not start
+  // ("default routing has no explicit owner"). The number matches first (binding.peer); this one only catches
+  // what is left, and the allowFrom below already blocks anyone not in the registry.
   if (zap && dono) bindings.push({ agentId: dono, match: { channel: "whatsapp", accountId: "default" } });
 
-  // Número de agente (agentes iguais, decisão 4): `whatsapp: true` na ficha vira a conta agente-<id>, no molde do bot do
-  // agente no Telegram. allowFrom: o dono e quem usa o agente, com número; os bindings levam accountId e o de conta inteira
-  // manda o resto à entrada do dono. Cada conta tem a própria allowlist: sem ela herdaria a da Revy (a raiz do canal).
-  // A Revy segue na conta padrão. Com contas de agente ela vai para accounts.default vazia (a mesma pasta de sessão: não pede
-  // QR de novo) e defaultAccount a fixa como a padrão; a raiz fica a de antes. Sem a Revy, a raiz não leva dmPolicy: o
-  // OpenClaw recusa allowlist sem número na raiz.
+  // Agent number (equal agents, decision 4): `whatsapp: true` on the sheet becomes the account agente-<id>, modeled on the agent's
+  // Telegram bot. allowFrom: the owner and whoever uses the agent, with a number; the bindings carry accountId and the whole-account one
+  // sends the rest to the owner's entry. Each account has its own allowlist: without it it would inherit Revy's (the channel root).
+  // Revy stays on the default account. With agent accounts it goes to an empty accounts.default (same session folder: it does not ask
+  // for the QR again) and defaultAccount fixes it as the default; the root stays as before. Without Revy, the root takes no dmPolicy:
+  // OpenClaw rejects an allowlist without a number at the root.
   const zapDeAgente = contasZapDeAgente(pessoas, registroAgentes);
   const contasZap = {};
   for (const { agente, conta, usam } of zapDeAgente) {
@@ -510,42 +510,42 @@ export function montarConfig(pessoas, integracoes = {}, modelo = MODELO_PADRAO, 
   return {
     gateway: {
       mode: "local",
-      // Só a própria máquina alcança o gateway. O painel sai por túnel, não por aqui.
+      // Only the machine itself reaches the gateway. The dashboard goes out through a tunnel, not through here.
       bind: "loopback",
       port: opcoes.porta ?? PORTA_GATEWAY_PADRAO,
       auth: { mode: "token", token: "${OPENCLAW_GATEWAY_TOKEN}" },
     },
 
-    // Cada conversa do painel é uma sessão, e sem isto os MCP dela (brain, Composio, navegador, Playwright)
-    // ficam vivos até o gateway reiniciar: 7 conversas, 35 processos e 2 GB (9 nov 2026). Saem depois de
-    // 60 min sem uso: subir os servidores de novo custa 6 a 10 s no gateway, e com 15 min a primeira pergunta
-    // depois de uma pausa pagava isso.
+    // Each dashboard conversation is a session, and without this its MCPs (brain, Composio, browser, Playwright)
+    // stay alive until the gateway restarts: 7 conversations, 35 processes and 2 GB (9 Nov 2026). They exit after
+    // 60 min unused: starting the servers again costs 6 to 10 s in the gateway, and at 15 min the first question
+    // after a break paid that.
     mcp: { sessionIdleTtlMs: 60 * 60_000, servers: Object.fromEntries(Object.entries(servers).map(([nome, s]) => [nome, { ...s, requestTimeoutMs: PRAZO_MCP_MS }])) },
     models: CATALOGO_MODELOS,
 
-    // Tool Search no modo directory: as tools do próprio OpenClaw ficam à vista; as de MCP
-    // (brain, Composio) o modelo busca, descreve e chama, sem nem a lista de
-    // nomes (só entra fonte "openclaw", tool-search-*.mjs). Entregar tudo direto
-    // (toolSearch: false, de 10 out) deixou de servir quando a Composio passou de 200 tools:
-    // 411 mil caracteres de schema, uns 160 mil tokens em toda chamada (medido em 24 out
-    // 2026). No spike de 10 out o modelo barato às vezes não achava a tool de MCP pela
-    // busca; o TOOLS.md do perfil traz os nomes exatos, e nome único é chamado direto.
-    // O gancho before_tool_call segue vendo o nome real: a tool de MCP é embrulhada antes
-    // de entrar no catálogo.
+    // Tool Search in directory mode: OpenClaw's own tools stay in view; the MCP ones
+    // (brain, Composio) the model searches, describes and calls, without even the list of
+    // names (only the "openclaw" source goes in, tool-search-*.mjs). Delivering everything directly
+    // (toolSearch: false, from 10 Oct) stopped working when Composio passed 200 tools:
+    // 411 thousand characters of schema, about 160 thousand tokens on every call (measured on 24 Oct
+    // 2026). In the 10 Oct spike the cheap model sometimes did not find the MCP tool through
+    // search; the profile's TOOLS.md gives the exact names, and a unique name is called directly.
+    // The before_tool_call hook still sees the real name: the MCP tool is wrapped before
+    // it enters the catalog.
     //
-    // loopDetection corta o turno que fica repetindo chamada sem avançar: no teste,
-    // um perfil gastou 29 chamadas tentando ler a área de outro.
+    // loopDetection cuts a turn that keeps repeating calls without advancing: in the test,
+    // one profile spent 29 calls trying to read another's area.
     //
-    // media: áudio que chega (nota de voz do Telegram incluída: tools.media vale para todo canal, nodes/audio.md) é transcrito antes de o modelo ver, pelo Groq, com
-    // GROQ_API_KEY do ambiente. Modelo declarado de propósito: sem ele o OpenClaw escolhe sozinho
-    // e pode cair num whisper local. Sem a chave o áudio não é transcrito.
+    // media: incoming audio (Telegram voice notes included: tools.media applies to every channel, nodes/audio.md) is transcribed before the model sees it, by Groq, with
+    // GROQ_API_KEY from the environment. Model declared on purpose: without it OpenClaw picks by itself
+    // and may fall back to a local whisper. Without the key audio is not transcribed.
     tools: {
       toolSearch: { enabled: true, mode: "directory" },
       loopDetection: { enabled: true },
-      // Pesquisa em página pública para todos os perfis: só web_search e web_fetch, sem
-      // navegador. Parallel Free não pede chave; com PARALLEL_API_KEY passa ao Parallel
-      // pago, com BRAVE_API_KEY a Brave. DuckDuckGo fica instalado de reserva.
-      // web_fetch recusa host privado, loopback e LAN (ssrfPolicy padrão, explícito aqui).
+      // Public page search for all profiles: only web_search and web_fetch, no
+      // browser. Parallel Free needs no key; with PARALLEL_API_KEY it switches to paid
+      // Parallel, with BRAVE_API_KEY to Brave. DuckDuckGo stays installed as backup.
+      // web_fetch rejects private hosts, loopback and LAN (default ssrfPolicy, made explicit here).
       web: {
         search: comBusca ? { enabled: true, provider: process.env.BRAVE_API_KEY?.trim() ? "brave" : process.env.PARALLEL_API_KEY?.trim() ? "parallel" : "parallel-free" } : { enabled: false },
         fetch: { enabled: true, ssrfPolicy: { dangerouslyAllowPrivateNetwork: false } },
@@ -559,27 +559,27 @@ export function montarConfig(pessoas, integracoes = {}, modelo = MODELO_PADRAO, 
     agents: {
       ownership: "explicit",
       defaults: {
-        // Nenhuma skill do OpenClaw (clima, GitHub, Notion...): as da empresa o
-        // agente lê pela tool brain. Skill privada, quando existir, entra por perfil.
+        // No OpenClaw skill (weather, GitHub, Notion...): the company ones the
+        // agent reads through the brain tool. A private skill, when there is one, comes in per profile.
         skills: [],
         ...defaultsModelo(modelo),
-        // Teto de tempo por turno. Uma resposta normal sai em 10 a 20 segundos, mas
-        // nos evals uma pergunta de duas chamadas levou 89 com o provedor lento. Com 120 o fim da
-        // entrevista caía (28 out 2026): escrever a skill, propor de novo e o parecer, que chama o
-        // modelo dentro da tool (até 120 s), não cabiam no turno. Com 300 um resumo semanal de todos os projetos
-        // (Haiku, esforço máximo, 12 chamadas e contexto de 82 mil tokens) foi cortado em 8 nov 2026.
+        // Time cap per turn. A normal reply takes 10 to 20 seconds, but
+        // in the evals a two-call question took 89 with a slow provider. With 120 the end of the
+        // interview was cut (28 Oct 2026): writing the skill, proposing again and the assessment, which calls the
+        // model inside the tool (up to 120 s), did not fit in the turn. With 300 a weekly summary of all projects
+        // (Haiku, max effort, 12 calls and a context of 82 thousand tokens) was cut on 8 Nov 2026.
         timeoutSeconds: 600,
-        // Fuso do "Current date" e dos envelopes do OpenClaw. Sem isto vale o do computador onde o gateway roda.
+        // Timezone of OpenClaw's "Current date" and envelopes. Without this the timezone of the computer running the gateway applies.
         userTimezone: fuso(),
-        // Desligado: os crons cobrem o que tem hora marcada. `target: "none"`: o OpenClaw ainda acorda o agente quando um
-        // exec em segundo plano termina, e essa rodada ia para o Telegram com o "First heartbeat alert" em inglês (7 dez 2026).
+        // Off: the crons cover whatever has a set time. `target: "none"`: OpenClaw still wakes the agent when a
+        // background exec ends, and that run went to Telegram with the "First heartbeat alert" in English (7 Dec 2026).
         heartbeat: { every: "0m", target: "none" },
-        // Com vários agentes o `openclaw message send` (aviso e pergunta do plugin) só envia se houver
-        // agente do sistema. É a reflexão, que só lê: ele também recebe o que nenhum binding pega, e o
-        // Telegram inteiro já tem binding para o dono. A entrega dos crons e dos alertas não passa por
-        // aqui: vai direto pela Bot API do Telegram (ops/canal/telegram.mjs).
+        // With several agents `openclaw message send` (the plugin's notice and question) only sends if there is a
+        // system agent. That is the reflection, which only reads: it also receives what no binding catches, and the
+        // whole of Telegram already has a binding for the owner. Delivery of crons and alerts does not go through
+        // here: it goes straight through the Telegram Bot API (ops/canal/telegram.mjs).
         ...(dono ? { systemAgent: { agentId: PERFIL_REFLEXAO } } : {}),
-        // Ajudantes: profundidade 1, até 4 por conversa, só o mesmo agente, modelo herdado (ops/agente/ajudantes.mjs).
+        // Helpers: depth 1, up to 4 per conversation, only the same agent, inherited model (ops/agente/ajudantes.mjs).
         ...(subagentes ? { subagents: configOpenClaw() } : {}),
       },
       entries,
@@ -587,22 +587,22 @@ export function montarConfig(pessoas, integracoes = {}, modelo = MODELO_PADRAO, 
 
     bindings,
 
-    // Quem pode escrever para o agente: só o id do dono, ou, com o módulo telegramMultipessoa (peça 4),
-    // os ids do registro, com o dono primeiro. Remetente fora da lista o OpenClaw descarta. Com mais de
-    // um id, groupAllowFrom fica só com o dono: sem ele o OpenClaw usaria o allowFrom também para
-    // remetente de grupo.
+    // Who can write to the agent: only the owner's id, or, with the telegramMultipessoa module (piece 4),
+    // the ids in the registry, owner first. OpenClaw discards senders off the list. With more than
+    // one id, groupAllowFrom holds only the owner: without it OpenClaw would use allowFrom for group
+    // senders too.
     //
-    // botToken entra por ${TELEGRAM_BOT_TOKEN}, como os outros segredos desta config (a variável de
-    // ambiente sozinha também valeria para a conta padrão, mas a config tem precedência e fica explícita).
-    // Grupo: o "Brain" (`telegram.grupo`, id negativo, só do dono) é o único listado e fica com
-    // enabled false: o bot entrega lá pela Bot API (ops/canal/telegram.mjs) mas o agente não lê
-    // nem responde. Sem grupo listado, groupPolicy allowlist bloqueia todos. streaming progress
-    // é o padrão do OpenClaw: um rascunho de status editado durante o turno e a resposta final em
-    // mensagem normal; fica explícito para a config dizer o que o dono vê.
+    // botToken enters through ${TELEGRAM_BOT_TOKEN}, like this config's other secrets (the environment variable
+    // alone would also work for the default account, but the config takes precedence and it is explicit).
+    // Group: "Brain" (`telegram.grupo`, negative id, owner only) is the only one listed and is set to
+    // enabled false: the bot delivers there through the Bot API (ops/canal/telegram.mjs) but the agent neither reads
+    // nor answers. With no group listed, groupPolicy allowlist blocks all. streaming progress
+    // is OpenClaw's default: a status draft edited during the turn and the final reply in a
+    // normal message; it is explicit so the config says what the owner sees.
     ...(comTelegram || algumZap ? { channels: {
       ...(comTelegram ? { telegram: {
       enabled: true,
-      // Com bot de agente, o token da Revy sai da raiz e vai para accounts.default: a forma que o OpenClaw 2026.9.6 validou.
+      // With an agent bot, Revy's token leaves the root and goes to accounts.default: the form OpenClaw 2026.9.6 validated.
       ...(comContas || !revyComBot ? {} : { botToken: "${TELEGRAM_BOT_TOKEN}" }),
       dmPolicy: "allowlist",
       allowFrom: [donoId, ...outros],
@@ -612,9 +612,9 @@ export function montarConfig(pessoas, integracoes = {}, modelo = MODELO_PADRAO, 
       streaming: { mode: "progress" },
       ...(comContas ? { ...(revyComBot ? { defaultAccount: "default" } : {}), accounts: { ...(revyComBot ? { default: { botToken: "${TELEGRAM_BOT_TOKEN}" } } : {}), ...contasDeAgente } } : {}),
       } } : {}),
-      // WhatsApp: só os números do registro, e nenhum grupo (groupPolicy allowlist sem lista bloqueia todos).
-      // Sem ninguém com número o bloco não entra: allowlist vazia não libera ninguém, e declarar o canal
-      // faz o gateway procurar o plugin do WhatsApp.
+      // WhatsApp: only the numbers in the registry, and no group (groupPolicy allowlist without a list blocks all).
+      // With nobody having a number the block does not go in: an empty allowlist lets nobody through, and declaring the channel
+      // makes the gateway look for the WhatsApp plugin.
       ...(algumZap ? { whatsapp: {
         ...(zap ? { dmPolicy: "allowlist", allowFrom: numeros } : {}),
         groupPolicy: "allowlist",
@@ -622,54 +622,54 @@ export function montarConfig(pessoas, integracoes = {}, modelo = MODELO_PADRAO, 
       } } : {}),
     } } : {}),
 
-    // messages vale para todo canal do OpenClaw, não só o WhatsApp: a mensagem de quem pergunta ganha 👀 ao
-    // chegar, e o emoji muda enquanto o agente trabalha (fila, pensando, tool, pronto). queue collect: mensagem
-    // que chega com o agente trabalhando espera e é respondida junto, numa resposta só (no padrão, steer, ela
-    // entrava no turno em curso e o turno respondia duas vezes no mesmo segundo). Só entra com o WhatsApp.
+    // messages applies to every OpenClaw channel, not only WhatsApp: the asker's message gets 👀 on
+    // arrival, and the emoji changes while the agent works (queue, thinking, tool, done). queue collect: a message
+    // that arrives while the agent is working waits and is answered together, in a single reply (by default, steer, it
+    // entered the running turn and the turn answered twice in the same second). Only goes in with WhatsApp.
     ...(algumZap ? { messages: { ackReaction: "👀", ackReactionScope: "direct", statusReactions: { enabled: true }, queue: { mode: "collect" } } } : {}),
 
-    // Comandos de dono (/restart, /update...) só para o dono do canal (docs/tools/slash-commands.md, formato canal:id).
+    // Owner commands (/restart, /update...) only for the channel owner (docs/tools/slash-commands.md, format channel:id).
     ...(comTelegram ? { commands: { ownerAllowFrom: [`telegram:${donoId}`] } } : {}),
 
-    // A memória mora nos arquivos; a conversa do Telegram é descartável: zera todo dia
-    // às 4h e depois de 2 horas parada, o que vier primeiro. Pelo chat só /new e /reset limpam.
-    // A do painel não zera: ela é `agent:<pessoa>:explicit:<id>`, tipo direct e sem
-    // canal, e com o reset global o OpenClaw 2026.9.9 troca o --session-id vencido por
-    // outro e a conversa perde o histórico (evaluateAgentSessionReuse, lido em 19 out
-    // 2026). Quem limita o contexto dela é a compactação.
+    // Memory lives in the files; the Telegram conversation is disposable: it resets every day
+    // at 4 am and after 2 idle hours, whichever comes first. From the chat only /new and /reset clear it.
+    // The dashboard one does not reset: it is `agent:<pessoa>:explicit:<id>`, type direct and without a
+    // channel, and with the global reset OpenClaw 2026.9.9 swaps the expired --session-id for
+    // another and the conversation loses its history (evaluateAgentSessionReuse, read on 19 Oct
+    // 2026). What limits its context is compaction.
     session: {
       dmScope: "per-channel-peer",
       reset: { mode: "none" },
       resetByChannel: { telegram: { mode: "daily", atHour: 4, idleMinutes: 120 }, ...(algumZap ? { whatsapp: { mode: "daily", atHour: 4, idleMinutes: 120 } } : {}) },
     },
 
-    // Diário: ao zerar a sessão, o gateway grava as últimas mensagens em memory/ do perfil.
-    // Sem isto, o que a pessoa não pediu para anotar some no reset (medido em 10 out 2026).
+    // Diary: on session reset, the gateway writes the last messages to the profile's memory/.
+    // Without this, whatever the person did not ask to note disappears on reset (measured on 10 Oct 2026).
     hooks: { internal: { enabled: true, entries: { "session-memory": { enabled: true, messages: 15 } } } },
 
-    // Skill Workshop do OpenClaw desligado: as skills do escritório são as de Skills/, com fila e
-    // aprovação do dono. No padrão ("auto") o gateway criava um cron semanal por perfil
-    // (skill-collection-review) e uma revisão escondida depois de cada turno grande, que grava
-    // em workshop-skills/ sem passar pelo dono. A revisão semanal rodava sem shell numa pasta
-    // vazia e gastava as 20 chamadas do teto procurando um "ls" (visto em 19, 25 e 26 out 2026).
+    // OpenClaw Skill Workshop off: the office's skills are those in Skills/, with the queue and
+    // the owner's approval. By default ("auto") the gateway created a weekly cron per profile
+    // (skill-collection-review) and a hidden review after each large turn, which writes
+    // to workshop-skills/ without going through the owner. The weekly review ran without a shell in an empty
+    // folder and spent the cap's 20 calls looking for an "ls" (seen on 19, 25 and 26 Oct 2026).
     //
-    // extraDirs: as skills do superpowers copiadas no motor (vendor/superpowers, ops/claude-code/superpowers.mjs), as
-    // mesmas que o Claude Code do painel carrega. Só aparecem para quem as tem no allowlist do perfil (o dono).
+    // extraDirs: the superpowers skills copied into the engine (vendor/superpowers, ops/claude-code/superpowers.mjs), the
+    // same ones the dashboard's Claude Code loads. They only show for those who have them in the profile allowlist (the owner).
     skills: { workshop: { autonomous: { mode: "off" } }, load: { extraDirs: ["${BRAIN_MOTOR}/vendor/superpowers/skills"] } },
 
-    // Dreaming desligado: no workspace do dono rodou duas semanas com modelo barato e
-    // quase não produziu fato aproveitável.
+    // Dreaming off: in the owner's workspace it ran for two weeks with a cheap model and
+    // produced almost no usable fact.
     //
-    // groq não vem no OpenClaw: é plugin oficial instalado à parte, na mesma versão do gateway
-    // (`ops/agente/gateway.sh plugins install @openclaw/groq-provider@<versão>`). Plugin de fora
-    // só carrega com `enabled: true` aqui; sem isso o gateway avisa "installed without explicit trust"
-    // (medido em 10 out 2026). O Telegram é canal do próprio OpenClaw: não precisa de entrada.
-    // O whatsapp também é plugin oficial de fora (`@openclaw/whatsapp@<versão>`) e só entra quando o canal entra.
+    // groq does not come with OpenClaw: it is an official plugin installed separately, at the same version as the gateway
+    // (`ops/agente/gateway.sh plugins install @openclaw/groq-provider@<version>`). An outside plugin
+    // only loads with `enabled: true` here; without it the gateway warns "installed without explicit trust"
+    // (measured on 10 Oct 2026). Telegram is a channel of OpenClaw itself: it needs no entry.
+    // whatsapp is also an official outside plugin (`@openclaw/whatsapp@<version>`) and only goes in when the channel does.
     //
-    // brain-tetos é o plugin deste repo (ops/agente/plugin) que aplica config/tetos.json: teto de
-    // chamadas de tool por turno e de gasto por pessoa por dia. O OpenClaw 2026.9.9 não tem
-    // esses tetos na config (loopDetection só corta repetição), então eles entram pelos ganchos
-    // before_tool_call e before_agent_reply. O segundo lê a conversa, daí allowConversationAccess.
+    // brain-tetos is this repo's plugin (ops/agente/plugin) that applies config/tetos.json: a cap on
+    // tool calls per turn and on spend per person per day. OpenClaw 2026.9.9 has no
+    // such caps in its config (loopDetection only cuts repetition), so they come in through the
+    // before_tool_call and before_agent_reply hooks. The second reads the conversation, hence allowConversationAccess.
     plugins: {
       load: { paths: ["${BRAIN_MOTOR}/ops/agente/plugin"] },
       entries: {
@@ -679,14 +679,14 @@ export function montarConfig(pessoas, integracoes = {}, modelo = MODELO_PADRAO, 
         ...(algumZap ? { whatsapp: { enabled: true } } : {}),
       },
     },
-    // Conversa por voz do painel: o gateway fala com o Google em tempo real. A chave fica no ambiente, não aqui.
+    // Dashboard voice conversation: the gateway talks to Google in real time. The key is in the environment, not here.
     ...(voz ? { talk: { consultThinkingLevel: "low", realtime: { provider: "google", providers: { google: { model: MODELO_VOZ, speakerVoice: VOZ_PADRAO } }, mode: "realtime", transport: "provider-websocket", brain: "agent-consult", instructions: instrucoesDaVoz(opcoes.idioma) } } } : {}),
   };
 }
 
-// Registro de agentes mais `__donas` (lerDonas(raiz).contas: id -> { toolkit, dona, apelido }) e `__migrado`: o que
-// montarConfig passa à regra única. Nunca lança: registro de agentes ilegível = só a Revy (como sem agentes); contas
-// ilegíveis = nenhuma conta da Composio para ninguém (registro migrado e vazio). `aoFalhar(err, onde)` recebe cada falha.
+// Agent registry plus `__donas` (lerDonas(raiz).contas: id -> { toolkit, dona, apelido }) and `__migrado`: what
+// montarConfig passes to the single rule. Never throws: unreadable agent registry = only Revy (as without agents); unreadable
+// accounts = no Composio account for anyone (registry migrated and empty). `aoFalhar(err, onde)` gets each failure.
 export function agentesParaConfig(raiz, aoFalhar = () => {}) {
   let agentes = {};
   try { agentes = lerAgentes(raiz); } catch (err) { aoFalhar(err, "agentes"); }

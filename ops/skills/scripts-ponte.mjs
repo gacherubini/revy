@@ -1,11 +1,11 @@
-// Ajuda para quem escreve script de skill (spec do agente da empresa, seção 7).
-// O executor (ops/skills/scripts.mjs) passa o endereço deste arquivo em process.argv[2]; o script não sabe o caminho:
+// Help for whoever writes a skill script (company agent spec, section 7).
+// The executor (ops/skills/scripts.mjs) passes this file's address in process.argv[2]; the script does not know the path:
 //   const { entrada, ponte, responder } = await import(process.argv[2]);
 //   const e = await entrada();
-//   const r = await ponte("brain_horas", { mes: "2026-09" });   // só nível 2, só tools do cabeçalho
-//   responder({ total: 1 });                                         // escreve {"saida":...} e sai com 0
-//   if (await ensaio()) responder({ faria: [...] });                  // nível 3: ensaio não muda nada, conta o que faria
-// Protocolo: linhas JSON. Entrada: 1ª linha de stdin {"entrada":...}; respostas da ponte vêm nas seguintes.
+//   const r = await ponte("brain_horas", { mes: "2026-09" });   // level 2 only, header tools only
+//   responder({ total: 1 });                                         // writes {"saida":...} and exits with 0
+//   if (await ensaio()) responder({ faria: [...] });                  // level 3: a rehearsal changes nothing, tells what it would do
+// Protocol: JSON lines. Input: 1st stdin line {"entrada":...}; bridge answers come on the following.
 import { createInterface } from "node:readline";
 
 const linhas = createInterface({ input: process.stdin })[Symbol.asyncIterator]();
@@ -35,7 +35,7 @@ export function entrada() {
     if (l === null) throw new Error("sem entrada");
     const dado = JSON.parse(l);
     modoEnsaio = dado.ensaio === true;
-    process.stdin.unref?.(); // sem ponte pendente, ler a entrada não segura o processo vivo
+    process.stdin.unref?.(); // without a pending bridge, reading the input does not keep the process alive
     bombear();
     return dado.entrada;
   });

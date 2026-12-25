@@ -1,8 +1,8 @@
-// Onde o gateway.sh roda: o workspace, o perfil do OpenClaw e se a instalação é local (PC do cliente).
-// Instalação local (cliente.json `local: true`) ou motor com estado/instalacao.json não roda no perfil padrão
-// (~/.openclaw): sem perfil, recusa. O motor de sempre, sem nenhum dos dois, segue no perfil padrão como antes.
+// Where gateway.sh runs: the workspace, the OpenClaw profile and whether the installation is local (the client's PC).
+// A local installation (cliente.json `local: true`) or an engine with estado/instalacao.json does not run on the default profile
+// (~/.openclaw): without a profile, it refuses. The usual engine, with neither, stays on the default profile as before.
 //
-//   node ops/agente/onde.mjs     três linhas: workspace (com /), perfil, 1|0; recusa no stderr e código 3
+//   node ops/agente/onde.mjs     three lines: workspace (with /), profile, 1|0; refusal on stderr and code 3
 import { resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { lerCliente, perfilDoOpenClaw } from "../comum/cliente.mjs";
@@ -14,9 +14,9 @@ export function ondeRodar({ env = process.env, motor = raizDoMotor() } = {}) {
   const workspace = raizDoWorkspace({ env, motor });
   const cliente = lerCliente(workspace);
   const local = cliente.local === true;
-  // Local ignora o BRAIN_PERFIL do shell, que pode ser de outro brain do mesmo PC: o gateway.sh gravaria na config dele. Com
-  // BRAIN_CONFIG junto, é quem chama (o portão de skills, os evals) pedindo um perfil descartável com a config pronta: sem
-  // ele, essa config iria para o perfil do brain.
+  // Local ignores the shell's BRAIN_PERFIL, which may belong to another brain on the same PC: gateway.sh would write into its config. With
+  // BRAIN_CONFIG along, it is the caller (the skills gate, the evals) asking for a disposable profile with a ready config: without
+  // it, that config would go to the brain's profile.
   const descartavel = local && env.BRAIN_CONFIG && env.BRAIN_PERFIL;
   const perfil = descartavel || (local ? (cliente.perfil ?? "") : perfilDoOpenClaw({ env, raiz: workspace }));
   if (!perfil && (local || lerInstalacao({ motor }))) throw new Error(RECUSA_PERFIL_PADRAO);

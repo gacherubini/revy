@@ -1,27 +1,27 @@
-// A tela de voz da Conversa: o botão Falar, a tela que cobre a página e a chamada em si (microfone, WebSocket do Google,
-// ferramentas, transcrição e o cartão de aprovação). Só o dono, com o módulo `voz` ligado; conversa.js carrega este arquivo
-// por import() quando o /api/agente traz `voz`. Nada daqui roda sem o clique: microfone e áudio só nascem dentro dele.
+// The Conversation voice screen: the Talk button, the screen covering the page and the call itself (microphone, Google WebSocket,
+// tools, transcription and approval card). Owner only, with `voz` module on; conversa.js loads this file
+// by import() when /api/agente brings `voz`. Nothing here runs without the click: microphone and audio are born inside it.
 import { tx, txDado, txData } from './idioma.mjs';
 import { TAXA_ENTRADA, TAXA_SAIDA, rotuloDaVoz, criarTranscritor, deBase64, deFloat, estadoDaVoz, legendaCurta, mensagemDeAudio, mensagemDeContexto, mensagemDeDecisao, mensagemDeJeito, nivel as nivelDe, paraPcm16, pcmDeBytes, pedidoDaChamada, reamostrar, respostaDeFerramenta, urlDoGoogle } from './voz.mjs';
 import { aprovacaoValida, situacaoDaAprovacao } from './passos.mjs';
 
-// Por que a chamada acabou sem a pessoa pedir: vira a linha de erro da Conversa.
+// Why the call ended without the person asking: becomes the Conversation error line.
 export const MOTIVOS_DA_VOZ = {
   teto: tx('A conversa por voz chegou ao tempo máximo.'),
   silencio: tx('A conversa por voz terminou depois de um tempo sem fala.'),
   queda: tx('A conversa por voz caiu. Toque em Falar para tentar de novo.'),
 };
 
-// Para o dono, só a frase de NAO_PRONTA; o técnico (`partes`: variável, .env, gateway) vai num "Detalhes" fechado.
+// For the owner, only the NAO_PRONTA sentence; the technical (`partes`: variable, .env, gateway) goes in a closed "Details".
 const NAO_PRONTA = tx('A voz ainda não está pronta. Avise quem instalou o Revy Agents.');
 const FRASE_GATEWAY = tx('O gateway ainda não carregou a voz. Reinicie o gateway.');
-// O servidor não conhece mais esta chamada (teto, segunda chamada, reinício do painel): a tela fecha como numa queda.
+// The server no longer knows this call (ceiling, second call, dashboard restart): the screen closes as on a drop.
 const encerradaNoServidor = (e) => [403, 404, 410].includes(e?.status);
 const AVISO_FIM = tx('Depois de colocar, reinicie o gateway e o painel.');
 const LEGENDA_CELULAR = 70, LEGENDA_TELA = 140;
 const ESPERA_PREPARO_MS = 15_000, ESPERA_INICIAR_MS = 30_000, AVISO_DECISAO_MS = 3000, PASSO_VIGIA_MS = 3000, ULTIMO_MINUTO_MS = 60_000;
 
-// O que falta no servidor, em frase. `partes` alterna texto e nome de variável (este último vai em <code>).
+// What is missing on the server, in a sentence. `partes` alternates text and variable name (the latter goes in <code>).
 export function fraseDaFalta(falta) {
   const lista = Array.isArray(falta) ? falta.filter((x) => typeof x === 'string') : [];
   const chave = !lista.length || lista.includes('GEMINI_API_KEY'), token = lista.includes('OPENCLAW_GATEWAY_TOKEN');
@@ -34,7 +34,7 @@ export function fraseDaFalta(falta) {
   return { status: tx('Falta configurar a voz'), texto: NAO_PRONTA, partes };
 }
 
-// A mensagem do servidor no /iniciar -> o que a tela mostra. "O gateway não carregou a voz" é o 503 de sessão recusada.
+// The server message on /iniciar -> what the screen shows. "O gateway não carregou a voz" is the 503 of refused session.
 export function quadroDoErroDeIniciar(mensagem) {
   const m = String(mensagem ?? '');
   if (/não está disponível agora/i.test(m)) return { estado: 'nao-pronta', sinal: 'reiniciar', status: tx('Falta reiniciar o agente'), texto: NAO_PRONTA, partes: [FRASE_GATEWAY] };
@@ -42,7 +42,7 @@ export function quadroDoErroDeIniciar(mensagem) {
   return { estado: 'nao-pronta', sinal: 'reiniciar', status: tx('Não consegui conectar a voz'), texto: m && m.length < 160 ? m : tx('Tente de novo em instantes.') };
 }
 
-// Microfone recusado ou ausente -> quadro. NotAllowed e Security: a pessoa (ou a política da página) bloqueou.
+// Microphone refused or absent -> box. NotAllowed and Security: the person (or page policy) blocked.
 export function quadroDoErroDeMicrofone(e) {
   const nome = e?.name ?? '';
   if (nome === 'NotFoundError' || nome === 'OverconstrainedError') return { estado: 'sem-suporte', sinal: 'mic', status: tx('Não achei um microfone'), texto: tx('Ligue um microfone neste aparelho e toque em Falar de novo.') };
@@ -51,8 +51,8 @@ export function quadroDoErroDeMicrofone(e) {
 }
 export const QUADRO_SEM_SUPORTE = { estado: 'sem-suporte', sinal: 'mic', status: tx('Este navegador não conversa por voz'), texto: tx('Abra o painel no Chrome, no Edge ou no Safari atualizado para usar a voz.') };
 
-// Contexto pré-carregado: cada camada do panorama é pedida assim que o /iniciar volta e entra na sessão assim que ela está
-// aberta. A que chega antes da sessão espera na fila; uma camada lenta não segura a rápida; falha ou camada vazia é ignorada.
+// Preloaded context: each panorama layer is requested as soon as /iniciar returns and enters the session as soon as it is
+// open. One arriving before the session waits in queue; a slow layer does not hold the fast; a failed or empty one is ignored.
 export function criarEntregaDeContexto({ enviar }) {
   let aberta = false;
   const fila = [];
@@ -126,12 +126,12 @@ export function montarVoz({ estado: estadoInicial, pedir, conversaAtual, csrf = 
   if (!document.querySelector('link[href="/voz.css"]')) document.head.append(el('link', { atributos: { rel: 'stylesheet', href: '/voz.css' } }));
   const d = montarDom();
   document.body.append(d.tela);
-  // O botão fica na caixa de mensagem, ao lado do microfone (antes do enviar); sem a caixa, no cabeçalho.
+  // The button is in the message box, beside the microphone (before send); without the box, in header.
   const mic = document.querySelector('#gravar');
   if (mic) mic.after(d.botao); else (document.querySelector('.cv-topo') ?? document.body).append(d.botao);
 
   const movel = matchMedia('(max-width:760px)'), reduzir = matchMedia('(prefers-reduced-motion: reduce)');
-  let c = null; // a chamada aberta; null com a tela fechada
+  let c = null; // the open call; null with screen closed
   let aberta = false;
 
   const tela = d.tela;
@@ -166,7 +166,7 @@ export function montarVoz({ estado: estadoInicial, pedir, conversaAtual, csrf = 
     d.encerrarTexto.textContent = tx('Encerrar');
   }
 
-  // A página de trás fica inerte enquanto a tela está aberta (Tab e leitor de tela ficam dentro dela).
+  // The page behind stays inert while the screen is open (Tab and screen reader stay inside).
   let inertes = [];
   function travarPagina() {
     inertes = [...document.body.children].filter((n) => n !== tela && !n.inert && n.tagName !== 'SCRIPT');
@@ -194,7 +194,7 @@ export function montarVoz({ estado: estadoInicial, pedir, conversaAtual, csrf = 
     const podeVoz = Boolean(navigator.mediaDevices?.getUserMedia && window.AudioContext && window.AudioWorkletNode && window.WebSocket);
     if (!podeVoz) { pintarQuadro(QUADRO_SEM_SUPORTE); return; }
     const nova = novaChamada(); c = nova;
-    // Os contextos de áudio nascem aqui, dentro do clique: o iPhone só libera o som assim.
+    // Audio contexts are born here, inside the click: iPhone only releases sound so.
     try {
       nova.entrada = new AudioContext({ sampleRate: TAXA_ENTRADA }); nova.saida = new AudioContext({ sampleRate: TAXA_SAIDA });
       nova.entrada.resume?.().catch(() => {}); nova.saida.resume?.().catch(() => {});
@@ -212,7 +212,7 @@ export function montarVoz({ estado: estadoInicial, pedir, conversaAtual, csrf = 
     };
   }
 
-  // Erro antes ou durante o preparo: uma frase simples na própria tela, nunca pilha de erro.
+  // Error before or during preparation: a simple sentence on screen itself, never an error stack.
   function falhar(e) {
     if (!c || c.fechada) return;
     if (c.dados?.chamada) pedir('/api/agente/voz/encerrar', { chamada: c.dados.chamada }).catch(() => {});
@@ -227,7 +227,7 @@ export function montarVoz({ estado: estadoInicial, pedir, conversaAtual, csrf = 
     catch (causa) { throw Object.assign(new Error('microfone'), { etapa: 'microfone', causa }); }
     chamada.trilhas = fluxo.getAudioTracks();
     if (chamada.fechada) { for (const t of fluxo.getTracks()) t.stop(); return; }
-    // A conversa da chamada fica congelada aqui: vale para o /iniciar e para a escolha do pedido de aprovação.
+    // The call conversation is frozen here: counts for /iniciar and for choosing the approval request.
     chamada.conversa = conversaAtual();
     let r;
     const limite = new AbortController(), espera = setTimeout(() => limite.abort(), ESPERA_INICIAR_MS);
@@ -236,11 +236,11 @@ export function montarVoz({ estado: estadoInicial, pedir, conversaAtual, csrf = 
     finally { clearTimeout(espera); }
     if (chamada.fechada) { pedir('/api/agente/voz/encerrar', { chamada: r.chamada }).catch(() => {}); return; }
     chamada.dados = r; chamada.minutos = Number(r.limites?.minutos) > 0 ? Number(r.limites.minutos) : 10; chamada.silencio = Number(r.limites?.silencioSegundos) > 0 ? Number(r.limites.silencioSegundos) : 60;
-    // A hora do servidor manda: o cartão de aprovação compara com ela, não com o relógio do aparelho.
+    // Server time rules: the approval card compares with it, not the device clock.
     chamada.desvio = Number.isFinite(r.inicio) ? r.inicio - Date.now() : 0;
-    // As camadas saem já, em paralelo ao microfone e à conexão com o Google; cada uma tem a sua requisição.
+    // Layers go already, in parallel with microphone and Google connection; each has its request.
     chamada.contexto = criarEntregaDeContexto({ enviar: (m) => enviar(chamada, m) });
-    // O jeito vai primeiro: a fila guarda a ordem, e as camadas só chegam depois de uma requisição.
+    // The manner goes first: the queue keeps order, and layers only arrive after a request.
     chamada.contexto.chegou(mensagemDeJeito(r.jeito));
     for (const camada of r.camadas ?? []) {
       pedir('/api/agente/voz/contexto', { chamada: r.chamada, camada }).then((x) => {
@@ -335,7 +335,7 @@ export function montarVoz({ estado: estadoInicial, pedir, conversaAtual, csrf = 
     pintarChamada();
   }
   function calar(chamada) {
-    for (const f of chamada.fontes) { f.onended = null; try { f.stop(); } catch { /* já parou */ } }
+    for (const f of chamada.fontes) { f.onended = null; try { f.stop(); } catch { /* already stopped */ } }
     chamada.fontes.clear(); chamada.proximo = 0; chamada.falando = false; pintarChamada();
   }
 
@@ -354,8 +354,8 @@ export function montarVoz({ estado: estadoInicial, pedir, conversaAtual, csrf = 
       resposta = parar.signal.aborted ? { cancelado: true } : { erro: tx('Não consegui consultar o agente agora.') };
     }
     chamada.consultas.delete(id);
-    // `depois`: o agente não terminou enquanto a voz esperava; a resposta chega escrita mais tarde.
-    // Cancelada pelo Google (barge-in) depois de enviada, a consulta segue no servidor: a escrita também chega.
+    // `depois`: the agent did not finish while voice waited; the reply arrives written later.
+    // Cancelled by Google (barge-in) after sent, the query goes on on server: the written one also arrives.
     if (resposta?.depois === true || (enviada && parar.signal.aborted)) chamada.pendente = true;
     if (chamada.fechada) return;
     if (!parar.signal.aborted) enviar(chamada, respostaDeFerramenta(id, nome, resposta?.depois ? { resultado: resposta.resultado } : resposta, sessao.model));
@@ -367,7 +367,7 @@ export function montarVoz({ estado: estadoInicial, pedir, conversaAtual, csrf = 
     chamada.ultimaAtividade = Date.now();
     chamada.legenda = { lado: role === 'user' ? 'user' : 'agente', texto };
     if (!chamada.aviso) pintarChamada();
-    // A conversa escrita recebe a fala na hora: o próximo save completo do painel leva a transcrição junto.
+    // The written conversation receives the speech at once: the next whole dashboard save takes the transcript along.
     aoFalar(role, texto, chamada.conversa);
     const envio = pedir('/api/agente/voz/fala', { chamada: chamada.dados.chamada, entryId: `${chamada.dados.chamada.slice(0, 8)}-${role === 'user' ? 'u' : 'a'}-${++contaFalas}`, role, texto })
       .catch((e) => { if (encerradaNoServidor(e)) fechar('queda'); });
@@ -375,12 +375,12 @@ export function montarVoz({ estado: estadoInicial, pedir, conversaAtual, csrf = 
     envio.then(() => chamada.salvando.delete(envio));
   }
 
-  // A cada segundo: o teto da chamada, o silêncio, o aviso do último minuto e a contagem do cartão.
+  // Every second: call ceiling, silence, last-minute warning and card count.
   function tique(chamada) {
     if (chamada.fechada) return;
     const agora = Date.now(), restante = chamada.minutos * 60_000 - (agora - chamada.t0);
     if (restante <= 0) return fechar('teto');
-    // Consultando o agente ou esperando aprovação não é silêncio.
+    // Querying the agent or waiting approval is not silence.
     if (chamada.consultas.size || chamada.cartao || chamada.falando) chamada.ultimaAtividade = agora;
     if (agora - chamada.ultimaAtividade > chamada.silencio * 1000) return fechar('silencio');
     const ultimo = restante <= ULTIMO_MINUTO_MS;
@@ -404,7 +404,7 @@ export function montarVoz({ estado: estadoInicial, pedir, conversaAtual, csrf = 
     chamada.quadro = requestAnimationFrame((x) => pintarNivel(chamada, x));
   }
 
-  // --- aprovação (só pelos botões da tela; nada que a voz ou a transcrição diga decide) ---
+  // --- approval (only by screen buttons; nothing voice or transcript says decides) ---
   async function vigiar(chamada) {
     if (chamada.fechada || chamada.vigiando) return;
     chamada.vigiando = true;
@@ -449,7 +449,7 @@ export function montarVoz({ estado: estadoInicial, pedir, conversaAtual, csrf = 
       await pedir('/api/aprovacoes/decidir', { id: a.id, decisao });
       (chamada.decididos ??= new Set()).add(a.id);
       chamada.cartao = null;
-      // A voz retoma pelo mesmo texto do cartão da conversa; só o botão chega aqui.
+      // Voice resumes by the same conversation card text; only the button gets here.
       enviar(chamada, mensagemDeDecisao({ decisao, titulo: a.titulo }));
       chamada.aviso = decisao === 'aceitar' ? { lado: 'aprovado', texto: tx('Aprovado. O agente continua.') } : { lado: 'recusado', texto: tx('Recusado. Nada foi feito.') };
       const fim = setTimeout(() => { chamada.timers.delete(fim); chamada.aviso = null; if (!chamada.fechada) pintarChamada(); }, AVISO_DECISAO_MS); chamada.timers.add(fim);
@@ -461,15 +461,15 @@ export function montarVoz({ estado: estadoInicial, pedir, conversaAtual, csrf = 
     } finally { chamada.decidindo = false; }
   }
 
-  // Tudo o que a chamada abriu fecha aqui: vigia, relógio, quadro, WebSocket, trilhas do microfone e áudio.
+  // All the call opened closes here: watchdog, clock, frame, WebSocket, microphone tracks and audio.
   function desmontarChamada() {
     const chamada = c; if (!chamada) return;
     chamada.fechada = true;
     clearInterval(chamada.vigia); clearInterval(chamada.tique); cancelAnimationFrame(chamada.quadro);
     for (const t of chamada.timers) clearTimeout(t);
     for (const p of chamada.consultas.values()) p.abort();
-    for (const f of chamada.fontes) { f.onended = null; try { f.stop(); } catch { /* já parou */ } }
-    if (chamada.ws) { chamada.ws.onclose = null; chamada.ws.onmessage = null; try { chamada.ws.close(); } catch { /* já fechado */ } }
+    for (const f of chamada.fontes) { f.onended = null; try { f.stop(); } catch { /* already stopped */ } }
+    if (chamada.ws) { chamada.ws.onclose = null; chamada.ws.onmessage = null; try { chamada.ws.close(); } catch { /* already closed */ } }
     for (const t of chamada.trilhas) t.stop();
     for (const ctx of [chamada.entrada, chamada.saida]) ctx?.close?.().catch(() => {});
     tela.style.setProperty('--nivel', '0');
@@ -479,8 +479,8 @@ export function montarVoz({ estado: estadoInicial, pedir, conversaAtual, csrf = 
   async function fechar(motivo = 'encerrar') {
     if (!aberta) return;
     const chamada = c, id = chamada?.dados?.chamada;
-    // Consulta que ficou preparando depois da voz: o servidor entrega a resposta escrita mais tarde e a Conversa
-    // precisa buscar essa resposta para o próximo save completo não apagá-la.
+    // A query still preparing after voice: the server delivers the written reply later and Conversation
+    // needs to fetch it so the next whole save does not erase it.
     const pendente = Boolean(chamada && !chamada.fechada && (chamada.pendente || chamada.consultas.size > 0));
     if (chamada && !chamada.fechada) { chamada.transcritor?.fechar('user'); chamada.transcritor?.fechar('assistant'); }
     const salvando = chamada ? [...chamada.salvando] : [];
@@ -488,7 +488,7 @@ export function montarVoz({ estado: estadoInicial, pedir, conversaAtual, csrf = 
     aberta = false;
     document.removeEventListener('keydown', aoTeclar, true);
     tela.hidden = true; soltarPagina();
-    // As últimas falas chegam ao servidor antes do recarregar, senão ele leria a conversa sem elas.
+    // The last speeches reach the server before reload, else it would read the conversation without them.
     await Promise.allSettled(salvando);
     if (id) pedir('/api/agente/voz/encerrar', { chamada: id }).catch(() => {});
     d.botao.focus();
@@ -502,13 +502,13 @@ export function montarVoz({ estado: estadoInicial, pedir, conversaAtual, csrf = 
     if (!aberta) return;
     const id = c?.dados?.chamada;
     desmontarChamada(); aberta = false;
-    // A página está saindo: o aviso ao servidor vai com keepalive (o `pedir` da página não aceita essa opção).
+    // Page leaving: the server notice goes with keepalive (the page `pedir` does not accept that option).
     if (id) fetch('/api/agente/voz/encerrar', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json', 'X-Painel-CSRF': csrf() }, body: JSON.stringify({ chamada: id }) }).catch(() => {});
   });
 
   return {
     atualizar(novo) { estado = novo ?? estado; },
-    // Conversa só de leitura ou agente fora do ar: não há chamada possível, o botão some (como a caixa de texto desliga).
+    // Read-only conversation or agent down: no call possible, the button vanishes (as the text box disables).
     bloquear(sim) { d.botao.toggleAttribute('hidden', Boolean(sim)); },
     ocupada: () => aberta,
   };

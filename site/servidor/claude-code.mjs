@@ -1,6 +1,6 @@
-// Claude Code no Chat: o que o painel chama em /api/claude-code/*. Junta o login (ops/claude-code/login.mjs), o repo citado,
-// a worktree da conversa (ciclo.mjs), as permissões (permissoes.mjs) e a execução do `claude` oficial (execucao.mjs).
-// Os passos vão para o mesmo arquivo que o agente usa (ops/agente/passos.mjs), então o painel os mostra ao vivo sem tela nova.
+// Claude Code in Chat: what the dashboard calls in /api/claude-code/*. Joins the login (ops/claude-code/login.mjs), the cited repo,
+// the conversation worktree (ciclo.mjs), the permissions (permissoes.mjs) and the execution of the official `claude` (execucao.mjs).
+// The steps go to the same file the agent uses (ops/agente/passos.mjs), so the dashboard shows them live without a new screen.
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { rm } from 'node:fs/promises';
@@ -78,62 +78,62 @@ import { semFormatoDoPainel } from '../publico/formato-do-painel.mjs';
 import { AVISO_RETOMOU, lerNotaDoHistorico } from './historico-da-conversa.mjs';
 import { criarVisto, ehTrabalho, trocaDe } from './visto-por-motor.mjs';
 
-// `alvo` fica abaixo de `base` (não é a própria base nem sai dela por ..).
+// `alvo` stays below `base` (it is not the base itself nor leaves it through ..).
 const dentroDe = (base, alvo) => { const r = relative(resolve(base), resolve(alvo)); return r !== '' && r !== '..' && !r.startsWith(`..${sep}`) && !isAbsolute(r); };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const LIMITE_TEXTO = 4000;
 const CACHE_LOGIN_MS = 30_000;
 const HOOK = fileURLToPath(new URL('../../ops/claude-code/trava-hook.mjs', import.meta.url));
-// Chat do agente de Prospecção: sem Bash (execucao.mjs TOOLS_ROTINA é a mesma forma de lista). A web entra com o deny de segredos.
-// `webNativa: false`: com outro modelo por trás, o WebSearch do Claude Code volta "ok" sem nenhum link; fica só a do MCP `pesquisa`.
+// Prospecting agent chat: without Bash (execucao.mjs TOOLS_ROTINA is the same list shape). The web comes in with the secrets deny.
+// `webNativa: false`: with another model behind, Claude Code's WebSearch returns "ok" without any link; only the MCP `pesquisa` one stays.
 const toolsDaProspeccao = ({ webNativa }) => `Read,Edit,Write,Glob,Grep,Skill,ToolSearch${webNativa ? ',WebFetch,WebSearch' : ''}`;
 const SEM_VAGA_DO_CLAUDE = 'O servidor está ocupado com outros processos do Claude. Tente em instantes.';
 const HOOK_APROVACAO = fileURLToPath(new URL('../../ops/claude-code/aprovacao-hook.mjs', import.meta.url));
-// Vai no sistema das etapas de antes do plano aprovado. As instruções do repo não entram sozinhas: as settings dele não são lidas.
+// Goes into the system of the stages before the approved plan. The repo instructions do not come in by themselves: its settings are not read.
 const SEM_PLANO_AINDA = (pasta) => `O dono ainda não aprovou o plano deste card. Nesta etapa não há terminal, rede nem conexões: leia o repo com Read, Glob e Grep (comece pelo CLAUDE.md e pelo AGENTS.md dele, se houver) e grave só dentro de ${pasta}. Se uma skill pedir comando, siga sem ele. O que só um comando responderia vai para o plano, como coisa que o Dev confere.`;
 const HOOK_SO_NA_PASTA = fileURLToPath(new URL('../../ops/claude-code/so-na-pasta-hook.mjs', import.meta.url));
 const HOOK_AJUDANTES = fileURLToPath(new URL('../../ops/claude-code/ajudantes-hook.mjs', import.meta.url));
-// Teto de ajudantes da etapa do card (a esteira sempre tem `Agent`): o do chat, ou mais se o Dev pode fazer mais tickets numa
-// volta. O lote pede um subagente por ticket, todos ao mesmo tempo, e `freios.ticketsJuntos` vai até TICKETS_JUNTOS_MAX.
+// Helper cap of the card stage (the pipeline always has `Agent`): the chat one, or more if the Dev can do more tickets in one
+// round. The batch asks for one subagent per ticket, all at the same time, and `freios.ticketsJuntos` goes up to TICKETS_JUNTOS_MAX.
 export const LIMITE_DE_AJUDANTES_DO_CARD = Math.max(LIMITE_DE_AJUDANTES, TICKETS_JUNTOS_MAX);
-// O hook do Bash da rotina (2.3): quem monta as settings (configuracaoDaRotina) usa este caminho, e rodarRotina confere.
+// The routine Bash hook (2.3): whoever builds the settings (configuracaoDaRotina) uses this path, and rodarRotina checks.
 export const HOOK_ROTINA = fileURLToPath(new URL('../../ops/claude-code/rotina-hook.mjs', import.meta.url));
 const OCUPADA = 'Esta conversa ainda está respondendo. Aguarde ou abra outra.';
-// Conversa de card: só a esteira fala nela. Uma mensagem comum rodaria o `fechar` com a escrita que a etapa liberou e
-// empurraria na branch padrão sem PR nem confirmação.
+// Card conversation: only the pipeline speaks in it. A common message would run `fechar` with the writing the stage released and
+// would push to the default branch without PR or confirmation.
 export const DO_CARD = 'Essa conversa é de um card da esteira; fale pelo card.';
-// Login vencido, na frase do seletor do painel (site/publico/claude-code.mjs): quem lê está no painel, não no terminal.
+// Expired login, in the dashboard selector's sentence (site/publico/claude-code.mjs): the reader is on the dashboard, not the terminal.
 const SEM_LOGIN = 'O Claude ainda não está ligado. Entre na sua conta em Configuração, passo Claude.';
 const LOGIN_EXPIROU = 'O login do Claude expirou. Entre de novo em Ajustes, Modelos.';
 const CHAVE_RECUSADA = 'O OpenCode recusou a chave (OPENCODE_API_KEY). Confira a assinatura do OpenCode Go e a chave no .env da VPS.';
-// Erro com frase de produto (falhaDoClaude, a falta da chave, o login): `paraODono` diz que a frase pode ir ao aviso mesmo
-// sendo 5xx; o 503 dela (`fixo`) não passa sozinho (sem chave, sem login, login expirado, chave recusada). A retomada do chat
-// (retomar-chat.mjs) não repete esses e mostra o motivo; os 503 sem `fixo` (conversa ocupada, sem vaga) seguem passageiros.
+// Error with a product sentence (falhaDoClaude, missing key, login): `paraODono` says the sentence may go to the notice even
+// being 5xx; its 503 (`fixo`) does not pass by itself (no key, no login, expired login, refused key). The chat resume
+// (retomar-chat.mjs) does not repeat these and shows the reason; the 503s without `fixo` (busy conversation, no slot) remain passing.
 export const doProduto = (status, frase) => Object.assign(erro(status, frase), { paraODono: true, ...(status === 503 && { fixo: true }) });
-// `livre`: conversa da Revy (repo só leitura incluso), sem sandbox, com shell livre na VPS (permissoes.mjs, ambiente.mjs).
-// `brain`: a conversa é do próprio brain (sem repo citado). A nota vai na primeira mensagem e de novo quando o modo muda
-// (conversa antiga que rodava só leitura ganha a nota uma vez).
+// `livre`: Revy conversation (read-only repo included), without sandbox, with free shell on the VPS (permissoes.mjs, ambiente.mjs).
+// `brain`: the conversation is about the brain itself (no repo cited). The note goes in the first message and again when the mode changes
+// (an old conversation that ran read only gets the note once).
 const DEPOIS_DO_COMMIT = (brain) => brain
   ? " No brain, o painel roda lint, skills:teste e npm test e só junta na main se passarem; depois de juntar, o deploy automático sobe em até 1 min. Não diga que está pronto ou no ar: se algo não entrar, o painel avisa na resposta."
   : " O servidor envia para a main do repo (ou abre um PR rascunho se não der). Não diga que está pronto ou no ar: o painel acrescenta à resposta o que aconteceu.";
-// --resume de uma sessão que o Claude Code não acha (histórico apagado, pasta de conta sem o link `projects`): a mensagem
-// roda de novo como conversa nova, com a nota da primeira mensagem, e o dono é avisado.
+// --resume of a session Claude Code cannot find (history deleted, account folder without the `projects` link): the message
+// runs again as a new conversation, with the first message note, and the owner is told.
 const SEM_CONVERSA = /No conversation found with session ID/i;
-// O teste da esteira para a mesma falha (ops/esteira/esteira.mjs), mais largo: a etapa não troca a frase de um erro que a
-// esteira vai tratar como sessão sumida (o id da sessão pode ter "401" ou "403", que a leitura da chave recusada pegaria).
+// The pipeline's test for the same failure (ops/esteira/esteira.mjs), wider: the stage does not swap the sentence of an error the
+// pipeline will treat as a vanished session (the session id may have "401" or "403", which the refused key reading would catch).
 const SEM_CONVERSA_NA_ESTEIRA = /No conversation found/i;
 const NOTA_RECOMECO = '[Painel: a sessão anterior desta conversa não abriu no Claude Code; esta é uma conversa nova, sem o histórico dela. Se precisar de algo de antes, pergunte.]';
-// "Rodar agora" (ou Esc) sem texto novo: o passo em curso é cortado e o turno novo precisa de uma `user` para começar. As mensagens
-// do dono que ainda esperavam entram junto, antes desta.
+// "Run now" (or Esc) without new text: the step in progress is cut and the new turn needs a `user` to start. The owner's
+// messages still waiting go in together, before this one.
 export const PAROU_PARA_OUVIR = '[Painel: o dono cortou o passo em curso para você ler já as mensagens dele acima. Responda a elas antes de usar qualquer ferramenta; depois siga o trabalho, se o pedido dele não mudar isso.]';
-// Ele leu a mensagem do meio e seguiu calado: o pensamento curto vira a resposta, senão vai o lembrete (CUTUCADA) e, no fim, o turno
-// curto (RESPONDA_O_MEIO). A regra é a mesma do chat e da etapa do card: meio-do-turno.mjs.
-// O recado que vai junto de cada mensagem do meio (OUVIU_NO_MEIO) também mora lá: o gateway (agente.mjs) manda o mesmo.
+// It read the midway message and stayed silent: the short thought becomes the reply, otherwise the reminder goes (CUTUCADA) and, at the end, the short
+// turn (RESPONDA_O_MEIO). The rule is the same for chat and the card stage: meio-do-turno.mjs.
+// The note that goes with each midway message (OUVIU_NO_MEIO) also lives there: the gateway (agente.mjs) sends the same.
 export { CUTUCADA, OUVIU_NO_MEIO, RESPONDA_O_MEIO };
 const NOTA_PARADO ='[Painel: o turno anterior foi parado pelo dono no meio. O que estava mexido está no commit "Save work in progress" da branch da conversa. Este aviso é só contexto: faça o que a mensagem abaixo pede. Só volte ao que parou se ela pedir.]';
-// Caminho absoluto: a worktree da conversa não é a pasta privado/ do dono, e o Read do Claude Code abre imagem e PDF.
-// As skills do superpowers mandam criar worktree, fazer merge e abrir PR (using-git-worktrees e
-// finishing-a-development-branch, que ficaram fora da cópia): aqui quem faz isso é o painel.
+// Absolute path: the conversation worktree is not the owner's privado/ folder, and Claude Code's Read opens image and PDF.
+// The superpowers skills tell to create a worktree, merge and open a PR (using-git-worktrees and
+// finishing-a-development-branch, which were left out of the copy): here the dashboard does that.
 const NOTA_SUPERPOWERS = " As skills do superpowers valem, menos os passos de criar worktree, juntar branch ou abrir PR: isso é do painel.";
 export const notaDeAnexosDoClaude = (caminhos) => `[Painel: o dono anexou ${caminhos.length === 1 ? 'um arquivo' : `${caminhos.length} arquivos`} a esta mensagem. Abra com Read antes de responder:\n${caminhos.map((c) => `- ${c}`).join('\n')}]`;
 const LUGAR_DO_SHELL = (container) => container
@@ -143,11 +143,11 @@ const NOTA = (cwd, branch, livre, brain, container) => livre
     ? `[Painel: conversa do Claude Code. Você trabalha numa worktree própria${branch ? ` (branch ${branch})` : ""} e tem ${LUGAR_DO_SHELL(container)} O servidor commita ao fim da mensagem; se mudou arquivo, a última linha da resposta é Commit: <resumo em inglês, imperativo, até 72 caracteres>.${DEPOIS_DO_COMMIT(brain)}${NOTA_SUPERPOWERS}]`
     : `[Painel: conversa do Claude Code. Você trabalha numa worktree própria${branch ? ` (branch ${branch})` : ""}. Não commite: o servidor commita ao fim da mensagem. Se mudou arquivo, a última linha da resposta é Commit: <resumo em inglês, imperativo, até 72 caracteres> (vira a mensagem do commit e o dono não a vê). Não rode git push nem gh pr: o servidor commita e envia para a main do repo (ou abre um PR rascunho se não der). O que não estiver nas permissões é negado: diga o que precisaria.${NOTA_SUPERPOWERS}]`;
 
-// Sem shell (app de desktop sem Acesso completo): escreve só na worktree e na pasta dele, sem Bash; o servidor commita como no modo comum.
+// Without shell (desktop app without Full access): writes only in the worktree and its folder, without Bash; the server commits as in common mode.
 const NOTA_SEM_SHELL = (branch) => `[Painel: conversa do Claude Code SEM TERMINAL. Você trabalha numa worktree própria${branch ? ` (branch ${branch})` : ""} e só tem Read, Edit, Write, Glob e Grep nela e na sua pasta, mais as conexões; não há Bash nem comandos. Se a tarefa precisar rodar algo neste computador, diga que isso pede o Acesso completo (menu da Revy perto do relógio). O servidor commita ao fim da mensagem; se mudou arquivo, a última linha da resposta é Commit: <resumo em inglês, imperativo, até 72 caracteres>.${NOTA_SUPERPOWERS}]`;
 
-// Agente que não vê todos os projetos: a worktree dele só tem o que ele vê, e o terminal roda na caixa (ou não existe). A nota não
-// diz o que ficou de fora.
+// An agent that does not see all projects: its worktree only has what it sees, and the terminal runs in the box (or does not exist). The note does not
+// say what was left out.
 const SEM_O_BRAIN = 'Este agente não vê todos os projetos, então não abre o repositório do brain.';
 const NOTA_DO_RESTRITO = (branch, { caixa, brain }) => `[Painel: conversa do Claude Code. Você trabalha numa worktree própria${branch ? ` (branch ${branch})` : ""}${brain ? " com a parte do brain que é sua" : ""}. ${caixa
   ? "O Bash roda numa caixa: lê e grava só na worktree, na sua pasta e em $TMPDIR (o que gravar em outro lugar some quando o comando acaba), e a internet passa por um proxy; os serviços deste computador (localhost) não respondem ali."
@@ -155,17 +155,17 @@ const NOTA_DO_RESTRITO = (branch, { caixa, brain }) => `[Painel: conversa do Cla
   ? "O git daqui é um repositório vazio, sem o histórico do brain: quem commita é o servidor, ao fim da mensagem, e só o que estiver em Projects/<projeto>/, Resources/ e Spaces/. Memória, skill, rotina e o resto do brain vão pelas tools do brain."
   : "Não commite nem rode git push: o servidor commita ao fim da mensagem e envia para a main do repo (ou abre um PR rascunho se não der)."} Se mudou arquivo, a última linha da resposta é Commit: <resumo em inglês, imperativo, até 72 caracteres>.${NOTA_SUPERPOWERS}]`;
 
-// A pasta da entrada é a mesma no OpenClaw (o workspace dela), no Claude Code e nas rotinas: sem isto o agente guardava na
-// worktree, o commit levava para a raiz do brain e o outro motor não achava. Vai no sistema de todo turno, para qualquer agente.
+// The input folder is the same in OpenClaw (its workspace), in Claude Code and in routines: without this the agent saved in the
+// worktree, the commit took it to the brain root and the other engine did not find it. Goes into the system of every turn, for any agent.
 export const notaDaPasta = (pasta) => `## Sua pasta
 
 ${pasta}
 
 É a mesma em qualquer modelo e nas suas rotinas. O que você guarda para as próximas vezes (diário, perfil, listas, medidas, anotações) fica nela, sempre pelo caminho absoluto; caminho relativo a "sua pasta" nas suas instruções quer dizer esta. Antes de dizer que não tem um registro, procure nela. Nunca guarde isso na worktree da conversa: a worktree é só para mudar arquivos do repositório que o dono pediu. O que muda nesta pasta não entra no commit da conversa, então não gera a linha Commit.`;
 
-// O AGENTE.md que a sincronização grava em privado/<dono>/agentes/<id>/; se ainda não existe, o mesmo texto do registro.
+// The AGENTE.md the sync writes in privado/<owner>/agentes/<id>/; if it does not exist yet, the same text from the registry.
 function instrucoesDoAgente(raiz, pessoa, id) {
-  try { return readFileSync(join(pastaDoAgente(raiz, pessoa, id), 'AGENTE.md'), 'utf8'); } catch { /* ainda não sincronizado */ }
+  try { return readFileSync(join(pastaDoAgente(raiz, pessoa, id), 'AGENTE.md'), 'utf8'); } catch { /* not yet synced */ }
   const a = lerAgentes(raiz)[id];
   return a ? `# ${a.nome}
 
@@ -177,10 +177,10 @@ ${a.instrucoes}
 ` : null;
 }
 
-// ---------- rotina por evento: o que rodarRotina confere antes de rodar ----------
-// O claude da rotina roda sem ninguém olhando, lendo texto de terceiro, com o GH_TOKEN no ambiente. As settings não vêm de
-// fora: rodarRotina monta as dela com configuracaoDaRotina (nenhum comando de hook de quem chama para conferir). De quem chama
-// vêm só os `hookArgs` abaixo; raiz, cwd e cabeça do hook são os da execução, já conferidos.
+// ---------- event routine: what rodarRotina checks before running ----------
+// The routine claude runs with nobody watching, reading third-party text, with GH_TOKEN in the environment. The settings do not come from
+// outside: rodarRotina builds its own with configuracaoDaRotina (no hook command from the caller to check). From the caller
+// come only the `hookArgs` below; root, cwd and hook head are the run's, already checked.
 const HOOK_ARGS_DA_ROTINA = ['entrada', 'sessao', 'cron', 'repo', 'pr'];
 const CAMPOS_DA_ROTINA = ['conta', 'cwd', 'texto', 'sistema', 'hookArgs', 'extraDirs', 'ghToken', 'sinal', 'quem'];
 function conferirHookArgs(h) {
@@ -189,11 +189,11 @@ function conferirHookArgs(h) {
   if (fora) throw new Error(`rodarRotina: hookArgs não aceita ${fora}`);
   if (['entrada', 'sessao', 'cron'].some((k) => typeof h[k] !== 'string') || ['repo', 'pr'].some((k) => h[k] != null && typeof h[k] !== 'string')) throw new Error('rodarRotina: hookArgs com valor que não é texto');
 }
-// Pastas da rotina por lista de permitidos (Read/Glob/Grep valem nelas inteiras): o cwd é filho direto de
-// <repos>/.worktrees/rotinas (a base de prepararBase) e a cabeça (extraDirs, no máximo uma: o hook conhece uma só) é
-// exatamente <raiz>/estado/rotinas/<uuid>/cabeca. Devolvem o caminho resolvido: é ele que vai ao rodar e ao hook.
-// As duas precisam existir e o caminho real tem de ser o esperado a partir do real da âncora: um link (symlink ou junction)
-// em qualquer ponto abaixo da âncora recusa. Segunda checagem: não ser nem conter o motor, o workspace ou a home.
+// Routine folders by allow list (Read/Glob/Grep count in them whole): the cwd is a direct child of
+// <repos>/.worktrees/rotinas (the base of prepararBase) and the head (extraDirs, at most one: the hook knows only one) is
+// exactly <raiz>/estado/rotinas/<uuid>/cabeca. They return the resolved path: that is what goes to rodar and to the hook.
+// Both need to exist and the real path has to be the expected one from the anchor's real one: a link (symlink or junction)
+// anywhere below the anchor refuses. Second check: it is not and does not contain the engine, workspace or home.
 const realDe = (p) => { try { return realpathSync.native(p); } catch { return null; } };
 const formasDe = (p) => { const r = resolve(p); const real = realDe(r); return real && real !== r ? [r, real] : [r]; };
 const cobre = (pasta, alvo) => { const r = relative(pasta, alvo); return r === '' || (r !== '..' && !r.startsWith(`..${sep}`) && !isAbsolute(r)); };
@@ -217,25 +217,25 @@ function conferirCabecaDaRotina(d, raiz, proibidas) {
   conferirPastaDaRotina(r, 'extraDirs', proibidas);
   return r;
 }
-// Só o que é seguro levar de um erro do rodar: a mensagem passa pela máscara e a pilha nasce aqui (a antiga leva a mensagem crua).
+// Only what is safe to take from a rodar error: the message goes through the mask and the stack is born here (the old one carries the raw message).
 const CAMPOS_DO_ERRO = ['cancelado', 'limite', 'janelas', 'gasto'];
 
-// `historico(pessoa, conversa, { limite })`: as últimas mensagens da conversa no banco do painel (conversas.historico), para a
-// sessão que recomeça sem a de antes (historico-da-conversa.mjs). Sem ele, o recomeço segue sem histórico, como antes.
+// `historico(person, conversation, { limite })`: the last messages of the conversation in the dashboard database (conversas.historico), for the
+// session that restarts without the previous one (historico-da-conversa.mjs). Without it, the restart goes on without history, as before.
 export function criarClaudeCode({ raiz, env = process.env, estadoPassos, agora = () => Date.now(), login = estadoDoClaude, rodar: rodarDeFora = rodarPadrao, ciclo, clonar = garantirClone, atualizar = atualizarSoLeitura, conferir = conferirPR, reposDir = pastaDeRepos(env), sandbox: temCaixa = temSandbox, binario, binArgs = [], home = homedir(), disponiveis = disponiveisPadrao, segredos = segredosPadrao, contas = lerContas, limites = { gravar: gravarLimites, ler: lerLimites }, executarLimites = executarSimples, vagas = criarVagas({ maximo: Infinity }), prospeccao: prospeccaoDoPainel = null, historico = null, openSource = () => null }) {
   const bin = binario ?? BINARIO(env);
-  // Todo `claude` daqui (chat, resumo, etapa de card, rotina) conta como uso das contas; a leitura dos limites, não (leitura-do-uso.mjs).
+  // Every `claude` from here (chat, summary, card stage, routine) counts as account use; the limits reading does not (leitura-do-uso.mjs).
   const usoRecente = criarUsoRecente({ agora }), rodar = (pedido) => usoRecente.durante(() => rodarDeFora(pedido));
   ciclo ??= criarCiclo({ raiz, reposDir, agora, env });
   const visto = criarVisto({ raiz });
   const ocupados = new Map();
-  // Cada turno solta só a trava que ele mesmo pegou (a entrada é o token): o finally de um não apaga a de outro.
+  // Each turn releases only the lock it took itself (the entry is the token): one's finally does not erase another's.
   const soltarTrava = (trava, dono) => { if (ocupados.get(trava) === dono) ocupados.delete(trava); };
-  // Etapas da esteira rodando agora (só para o andamento e o emUso). Um card pode ter duas: o Review e a Segurança.
+  // Pipeline stages running now (only for progress and emUso). A card may have two: Review and Security.
   const etapas = new Set();
   const naEtapa = (id) => [...etapas].some((t) => t.conversa === id);
-  // repo -> o preparo em curso (clone, fetch, worktree): dois cards do mesmo repo, ou os dois processos de um card, nunca o fazem ao
-  // mesmo tempo (o git trava as referências do clone, e o ciclo lê e grava o estado da conversa).
+  // repo -> the preparation in progress (clone, fetch, worktree): two cards of the same repo, or a card's two processes, never do it at
+  // the same time (git locks the clone refs, and the cycle reads and writes the conversation state).
   const preparando = new Map();
   function umPreparoPorVez(repo, preparar) {
     const p = (preparando.get(repo) ?? Promise.resolve()).catch(() => {}).then(preparar);
@@ -243,23 +243,23 @@ export function criarClaudeCode({ raiz, env = process.env, estadoPassos, agora =
     p.catch(() => {}).finally(() => { if (preparando.get(repo) === p) preparando.delete(repo); });
     return p;
   }
-  // Rotinas por evento rodando agora (só para o emUso da conta: não são conversa e não entram no andamento).
+  // Event routines running now (only for the account's emUso: they are not conversations and do not enter progress).
   const rotinas = new Set();
   const falhas = criarFalhas({ agora });
   const caches = new Map(), renovando = new Map();
-  // A pasta da conta só vale com o módulo ligado e fora da pessoal; desligado, tudo roda como antes.
+  // The account folder only counts with the module on and outside the personal one; off, everything runs as before.
   const ligado = () => moduloLigado('contasClaude', raiz);
   const ambienteDaConta = (conta) => (ligado() && conta !== 'pessoal' ? { CLAUDE_CONFIG_DIR: pastaDaConta(conta, home) } : null);
-  // Antes de rodar numa conta: a pasta e o link `projects` para o histórico da pessoal. A pasta pode faltar mesmo com a
-  // conta no registro (VPS nova, backup restaurado, login por SSH); sem o link o --resume não acharia a conversa.
+  // Before running on an account: the folder and the `projects` link to the personal history. The folder may be missing even with the
+  // account in the registry (new VPS, restored backup, login by SSH); without the link --resume would not find the conversation.
   const prepararConta = (conta) => { if (ligado() && conta !== 'pessoal') prepararPasta(conta, home); };
-  // A pasta de config do `claude` de um turno (onde ficam os transcripts): a da conta, a do ambiente do painel ou a ~/.claude.
+  // The `claude` config folder of a turn (where the transcripts stay): the account's, the dashboard environment's or ~/.claude.
   const pastaDeConfig = (envConta) => envConta?.CLAUDE_CONFIG_DIR || env.CLAUDE_CONFIG_DIR || join(home, '.claude');
-  // A dica de login de uma conta que não é a pessoal: rodar /login na VPS relogaria o ~/.claude, a conta errada.
+  // The login tip for an account that is not the personal one: running /login on the VPS would relogin ~/.claude, the wrong account.
   const comDica = (conta, valor) => (ligado() && conta !== 'pessoal' && valor?.estado === 'expirou'
     ? { ...valor, dica: `Entre de novo na conta ${conta} em Ajustes › Modelos.` } : valor);
 
-  // `rapido`: quem só pinta a bolinha (abrir o Chat) recebe o último valor na hora, mesmo velho, e a renovação corre em segundo plano.
+  // `rapido`: one that only paints the dot (opening Chat) receives the last value at once, even old, and the renewal runs in the background.
   async function estado({ forcar = false, rapido = false, conta = 'pessoal' } = {}) {
     const cache = caches.get(conta) ?? { quando: -Infinity, valor: null };
     const fresco = agora() - cache.quando < CACHE_LOGIN_MS;
@@ -275,39 +275,39 @@ export function criarClaudeCode({ raiz, env = process.env, estadoPassos, agora =
     caches.set(conta, { quando: agora(), valor });
     return valor;
   }
-  // Estado de todas as contas, para o seletor: o login de cada uma e o último uso guardado (ou null).
+  // State of all accounts, for the selector: each one's login and the last stored use (or null).
   async function listarContas() {
     const guardados = limites.ler(raiz);
     return Promise.all(contas(raiz).contas.map(async ({ nome }) => ({ nome, ...(await estado({ rapido: true, conta: nome })), limites: guardados[nome] ?? null })));
   }
-  // Claude Code (DeepSeek): a chave do OpenCode, e o provedor que o `rodar` usa no lugar da conta.
+  // Claude Code (DeepSeek): the OpenCode key, and the provider `rodar` uses in place of the account.
   const chaveDoOpencode = () => env[PROVEDORES_CLAUDE_CODE[CLAUDE_CODE_DEEPSEEK.ref].chave]?.trim() || null;
   const provedorDoOpencode = (chave, ref) => ({ ...PROVEDORES_CLAUDE_CODE[ref], chave });
-  // O custo estimado de cada turno na chave do OpenCode (na assinatura não há: ela não cobra por resposta) vai a quem o painel
-  // pôs em `contarGasto`, para o Consumo. Chat, retomada, rotina e Telegram passam todos por aqui.
+  // The estimated cost of each turn on the OpenCode key (on the subscription there is none: it does not charge per reply) goes to whoever the dashboard
+  // put in `contarGasto`, for Consumption. Chat, resume, routine and Telegram all pass through here.
   let aoGastar = null;
   const contarGasto = (fn) => { aoGastar = fn; };
-  // Soma os processos de um turno (`contar`) e grava uma linha no fim (`gravar`). Sem preço na tabela, não grava.
+  // Sums a turn's processes (`contar`) and writes one row at the end (`gravar`). Without a price in the table, writes nothing.
   function gastoDoTurno({ pessoa, conversa, modelo, turno = null }) {
     let custo = 0;
     return {
       contar(r) { custo += custoDoGasto(modelo, r?.gasto) ?? 0; turno?.gastou(r); return r; },
-      async gravar() { if (custo > 0 && aoGastar) { try { await aoGastar({ pessoa, conversa, modelo: refDoPreco(modelo), custo }); } catch { /* sem banco: o turno já foi */ } } },
+      async gravar() { if (custo > 0 && aoGastar) { try { await aoGastar({ pessoa, conversa, modelo: refDoPreco(modelo), custo }); } catch { /* without database: the turn already went */ } } },
     };
   }
-  // Uma linha por resposta na tabela `turnos`, para a tela Monitor (ops/observabilidade/turnos-do-claude.mjs): `fn` roda o turno e
-  // vai contando a ele o que aconteceu; a linha é gravada quando `fn` volta, sem ninguém esperar por ela.
+  // One row per reply in the `turnos` table, for the Monitor screen (ops/observabilidade/turnos-do-claude.mjs): `fn` runs the turn and
+  // keeps telling it what happened; the row is written when `fn` returns, without anyone waiting for it.
   async function comTurno(base, fn) {
     const turno = criarTurnoDoClaude({ raiz, agora, base: { ...base, agente: base.agente || REVY } });
     try { const r = await fn(turno); turno.acabou(r); return r; }
     catch (e) { turno.falhou(e); throw e; }
     finally { turno.gravar(); }
   }
-  // Conta e provedor de um turno (chat, resumo e etapa do card). Não lança nem mexe em disco: sem a chave do OpenCode volta
-  // `{ semChave: true }` e quem chama decide o erro (o 503 do chat, o Error da etapa). DeepSeek e Ember rodam sem conta
-  // (`conta: null`), sem login nem limite da assinatura. `preparar()` cria a pasta da conta (ou a do OpenCode) e devolve o
-  // ambiente e o provedor do `rodar`: o chat só a chama depois de conferir o login e a conta de novo.
-  // `versao`: a do Claude da assinatura que o ref pede (vai ao `--model`), ou null (o `rodar` usa a de fábrica).
+  // Account and provider of a turn (chat, summary and card stage). Does not throw or touch disk: without the OpenCode key returns
+  // `{ semChave: true }` and the caller decides the error (chat's 503, stage's Error). DeepSeek and Ember run without account
+  // (`conta: null`), without login or subscription limit. `preparar()` creates the account folder (or the OpenCode one) and returns the
+  // environment and provider of `rodar`: the chat only calls it after checking login and account again.
+  // `versao`: the subscription Claude one the ref asks for (goes to `--model`), or null (`rodar` uses the factory one).
   function motorDoTurno({ modelo, conta }) {
     const deepseek = ehClaudeCodeOpencode(modelo);
     const chave = deepseek ? chaveDoOpencode() : null;
@@ -319,28 +319,28 @@ export function criarClaudeCode({ raiz, env = process.env, estadoPassos, agora =
         if (daConta) prepararConta(daConta);
         return { envConta: deepseek ? { CLAUDE_CONFIG_DIR: prepararPastaDoOpencode(home) } : ambienteDaConta(daConta), provedor: deepseek ? provedorDoOpencode(chave, modelo) : null };
       },
-      // O uso das janelas só fica guardado com as contas ligadas: desligado, nada de arquivo novo.
+      // The window usage is only kept with accounts on: off, no new file.
       guardarUso: (janelas) => { if (janelas && ligado() && daConta) limites.gravar(raiz, daConta, janelas, agora()); },
       fraseDaConta: (limite) => fraseDoLimite(ligado() && daConta ? { ...limite, conta: daConta } : limite),
     };
   }
 
-  // Instruções, memória e MCP de uma entrada (chat ou etapa do card). `perfil` diz o que entra:
-  // - `navegador`: 'conversa' (o escolhido na conversa, com sonda; fora do ar, volta o nome em `semNavegador`), 'nenhum' ou
-  //   `{ saida, perfil }` (o Chromium próprio da etapa: quem chama confere as pastas, e aqui elas são criadas);
-  // - `prospeccaoDoDono`: o MCP da prospecção do dono (a Revy do dono, no chat);
-  // - `doAgente`: async () => ({ prefixo, servidores }), o que é só do agente de Prospecção no chat, chamado no ponto de sempre;
-  // - `memoriaSoComAprende`: a etapa só leva as anotações com o Aprende ligado; o chat as leva sempre;
-  // - `orientacao`: 'assinatura', 'provedor' ou null (a orientação dos ajudantes do chat);
-  // - `rotina` e `conexoes`: se a entrada pode ganhar o MCP rotina e as conexões dela;
-  // - `equipe`: se a entrada pode perguntar a outro agente (MCP equipe, só no chat; vai quando a pessoa tem agente). O agente de
-  //   Prospecção não pergunta: no gateway ele não tem tool nenhuma (ops/agente/config.mjs), e os dois motores dão o mesmo;
-  // - `pesquisa`: a pesquisa na internet (MCP pesquisa). Só o chat, para todo agente e todo modelo; a etapa do card não a leva;
-  // - `composioPorBusca`: a Composio no modo busca (duas tools no lugar de uma por ação dos apps; ops/conexoes/composio-busca.mjs).
-  // Ordem das chaves do MCP (o teste de paridade confere): conexões, prospecção do dono, navegador, o do agente de
-  // Prospecção, memória, rotina, equipe, pesquisa. Em nome repetido ganham os fixos: o navegador ganha da prospecção e todos ganham das conexões.
-  // Sistema: instruções do agente (com o prompt da Prospecção antes), memória, orientação.
-  // - `travado`: a entrada só lê (o chat das tarefas): fica sem o `aprender`, que escreve no pedido das outras entradas.
+  // Instructions, memory and MCP of an input (chat or card stage). `perfil` says what goes in:
+  // - `navegador`: 'conversa' (the one chosen in the conversation, with probe; offline, returns the name in `semNavegador`), 'nenhum' or
+  //   `{ saida, perfil }` (the stage's own Chromium: the caller checks the folders, and here they are created);
+  // - `prospeccaoDoDono`: the owner's prospecting MCP (the owner's Revy, in chat);
+  // - `doAgente`: async () => ({ prefixo, servidores }), what belongs only to the Prospecting agent in chat, called at the usual point;
+  // - `memoriaSoComAprende`: the stage only takes the notes with Learn on; chat always takes them;
+  // - `orientacao`: 'assinatura', 'provedor' or null (the chat helpers orientation);
+  // - `rotina` and `conexoes`: whether the input may get the rotina MCP and its connections;
+  // - `equipe`: whether the input may ask another agent (equipe MCP, only in chat; goes when the person has an agent). The
+  //   Prospecting agent does not ask: on the gateway it has no tool at all (ops/agente/config.mjs), and both engines give the same;
+  // - `pesquisa`: internet search (pesquisa MCP). Only chat, for every agent and model; the card stage does not take it;
+  // - `composioPorBusca`: Composio in search mode (two tools in place of one per app action; ops/conexoes/composio-busca.mjs).
+  // MCP key order (the parity test checks): connections, owner prospecting, browser, the Prospecting agent's,
+  // memory, routine, team, search. On a repeated name the fixed ones win: the browser wins over prospecting and all win over connections.
+  // System: agent instructions (with the Prospecting prompt first), memory, orientation.
+  // - `travado`: the input only reads (the tasks chat): it goes without `aprender`, which writes into the request of other inputs.
   async function extrasDaEntrada({ pessoa, agente, id, perfil }) {
     const m = mcpDaEntrada({ raiz, pessoa, agente: agente || REVY, env, busca: perfil.composioPorBusca === true });
     let mcpConfig = null, semNavegador = null;
@@ -348,9 +348,9 @@ export function criarClaudeCode({ raiz, env = process.env, estadoPassos, agora =
       const escolhido = ciclo.navegador(id);
       if (escolhido !== 'nenhum' && m.navegador) {
         const nome = NAVEGADORES.find((n) => n.id === escolhido)?.nome ?? escolhido;
-        // O do app abre sob demanda: sem sonda. O perfil fora do lugar (configMcp lança) conta como fora do ar.
+        // The app's opens on demand: no probe. A misplaced profile (configMcp throws) counts as offline.
         let vivo = escolhido === SOB_DEMANDA;
-        if (!vivo) try { vivo = (await disponiveis({ env })).find((n) => n.id === escolhido)?.ok === true; } catch { /* sonda falhou: tratado como fora do ar */ }
+        if (!vivo) try { vivo = (await disponiveis({ env })).find((n) => n.id === escolhido)?.ok === true; } catch { /* probe failed: treated as offline */ }
         if (vivo) try { mcpConfig = configMcp(escolhido, { env, home, raiz }); } catch (e) { vivo = false; console.error(`Painel: navegador ${escolhido}: ${e?.message ?? e}`); }
         if (!vivo) semNavegador = nome;
       }
@@ -366,13 +366,13 @@ export function criarClaudeCode({ raiz, env = process.env, estadoPassos, agora =
       sistema = [prefixo, sistema].filter(Boolean).join('\n\n');
       if (servidores) mcpConfig = { mcpServers: { ...mcpConfig?.mcpServers, ...servidores } };
     }
-    // "Aprende com você": as duas memórias vão no prompt (a worktree não é a pasta privada) e, com a chave ligada, a tool `aprender`.
+    // "Learns with you": both memories go into the prompt (the worktree is not the private folder) and, with the key on, the `aprender` tool.
     const aprende = !quemAprende(raiz, pessoa, idDaEntrada(pessoa, agente || REVY)).erro;
     if (aprende || !perfil.memoriaSoComAprende) {
       const memoria = contextoParaClaudeCode(raiz, pessoa, agente || REVY);
       if (memoria) sistema = [sistema, memoria].filter(Boolean).join('\n\n');
     }
-    // Quem usa cada skill (Ajustes): o que não é deste agente vai dito no prompt e barrado em settingsDaEntrada.
+    // Who uses each skill (Settings): what is not this agent's goes said in the prompt and barred in settingsDaEntrada.
     const fora = skillsForaDoAgente(raiz, agente || REVY);
     if (fora.length) sistema = [sistema, `Estas skills não são suas, não as leia nem siga: ${fora.join(', ')}.`].filter(Boolean).join('\n\n');
     const nome = notaDoNome(raiz, agente);
@@ -384,44 +384,44 @@ export function criarClaudeCode({ raiz, env = process.env, estadoPassos, agora =
     if (anota) mcpConfig = { mcpServers: { ...mcpConfig?.mcpServers, ...configMcpMemoria({ raiz, pessoa, agente: agente || REVY }) } };
     const rotina = perfil.rotina === true && moduloLigado('rotinas', raiz) && Boolean(agente) && agente !== REVY;
     if (rotina) mcpConfig = { mcpServers: { ...mcpConfig?.mcpServers, ...configMcpRotina({ raiz, pessoa, agente }) } };
-    // Perguntar a outro agente: a Revy e os agentes que a pessoa usa (agentesDaPessoa). Sem nenhum agente, a Revy fica sem.
+    // Ask another agent: Revy and the agents the person uses (agentesDaPessoa). Without any agent, Revy goes without.
     let equipe = false;
     if (perfil.equipe === true) { try { equipe = agentesDaPessoa(lerPessoas(raiz)[pessoa], lerAgentes(raiz)).length > 0; } catch { equipe = false; } }
     if (equipe) mcpConfig = { mcpServers: { ...mcpConfig?.mcpServers, ...configMcpEquipe({ raiz, pessoa, agente: agente || REVY, conversa: id }) } };
     const pesquisa = perfil.pesquisa === true;
     if (pesquisa) mcpConfig = { mcpServers: { ...mcpConfig?.mcpServers, ...configMcpPesquisa({ raiz }) } };
-    // As conexões ficam por baixo: os servidores fixos (navegador, prospecção, memória, rotina) ganham em nome repetido.
+    // The connections stay underneath: the fixed servers (browser, prospecting, memory, routine) win on a repeated name.
     const conexoes = perfil.conexoes ? Object.keys(m.servidores) : [];
     if (conexoes.length) mcpConfig = { mcpServers: { ...m.servidores, ...mcpConfig?.mcpServers } };
     return { mcpConfig, sistema, aprende: anota, prospeccao, rotina, equipe, pesquisa, conexoes, semNavegador };
   }
 
-  // As settings de uma entrada (chat ou etapa do card), a partir do que extrasDaEntrada montou: as permissões das conexões,
-  // do navegador, da prospecção, da memória e da rotina, o hook de aprovação (com a entrada e a sessão da conversa) e o dos
-  // ajudantes (`ajudantes`: `{ script, pasta, limite? }` ou null). Toda entrada escreve; o agente de Prospecção do chat tem a
-  // configuração dele (`prospeccaoDoAgente`: `{ pastaDoAgente, raiz, mcp, webNativa }`), sem terminal.
+  // The settings of an input (chat or card stage), from what extrasDaEntrada built: the permissions of connections,
+  // browser, prospecting, memory and routine, the approval hook (with the input and conversation session) and the
+  // helpers one (`ajudantes`: `{ script, pasta, limite? }` or null). Every input writes; the chat Prospecting agent has its own
+  // configuration (`prospeccaoDoAgente`: `{ pastaDoAgente, raiz, mcp, webNativa }`), without terminal.
   function settingsDaEntrada({ p, soLeitura, pessoa, agente, id, extras, ajudantes, prospeccaoDoAgente = null, rotina = null, vigiaNavegador = false }) {
-    // Turno de rotina: o hook confere a ação contra o que a pessoa aprovou nela. Id ou versão fora do formato: segue pedindo o "sim".
+    // Routine turn: the hook checks the action against what the person approved in it. Id or version out of format: keeps asking for the "yes".
     const daRotina = /^[a-z0-9-]{1,80}$/i.test(rotina?.id ?? '') && /^[0-9a-f]{1,64}$/.test(rotina?.versao ?? '') ? ['--rotina', rotina.id, '--rotina-versao', rotina.versao] : [];
     const sessao = { repoTravado: p.ub, soLeitura, navegador: Boolean(extras.mcpConfig?.mcpServers.navegador), vigiaNavegador, prospeccao: extras.prospeccao, aprende: extras.aprende, rotina: extras.rotina, equipe: extras.equipe, pesquisa: extras.pesquisa, conexoes: extras.conexoes, aprovacao: { script: HOOK_APROVACAO, args: ['--raiz', raiz, '--estado', estadoPassos(), '--entrada', idDaEntrada(pessoa, agente || REVY), '--sessao', id, ...(extras.travado ? ['--so-le'] : []), ...daRotina] }, ajudantes, node: process.execPath, script: HOOK, reposDir };
     const feitas = extras.travado ? configuracaoDoChatDeTarefas({ ...sessao, raiz }) : prospeccaoDoAgente ? configuracaoDoAgenteProspeccao({ ...sessao, ...prospeccaoDoAgente }) : configuracaoDaSessao({ ...sessao, escrita: true });
     return semAsSkillsDeFora(feitas, skillsForaDoAgente(raiz, agente || REVY));
   }
 
-  // A skill que não é do agente: nem pela leitura nem pelo terminal (o `deny` vale também nos ajudantes).
+  // A skill that is not the agent's: neither by reading nor by terminal (the `deny` also applies in helpers).
   const semAsSkillsDeFora = (s, fora) => (fora.length ? { ...s, permissions: { ...s.permissions, deny: [...(s.permissions?.deny ?? []), ...fora.flatMap((x) => [`Read(//**/Skills/${x}/**)`, `Edit(//**/Skills/${x}/**)`, `Bash(*Skills/${x}*)`])] } } : s);
 
-  // Falha de um turno do Claude Code, lida do mesmo jeito no chat e na etapa do card (o limite fica com quem chama: 429 no
-  // chat, volta à fila no card). `lancou`: o `rodar` lançou (`falha` é o erro) ou voltou com `erro` (`falha` é o resultado);
-  // os textos que contam como login diferem entre os dois. Volta `{ tipo: 'chave' | 'login' | 'outro', frase }`. O login que
-  // falhou no resultado confere o estado da conta de novo, para a dica certa; `dica()` é a do login quando o rodar lançou.
-  // O login que venceu: a conta com nome leva a dica dela; no app, a dica do app; no resto, a frase do seletor.
+  // A Claude Code turn failure, read the same way in chat and card stage (the limit stays with the caller: 429 in
+  // chat, back to queue on the card). `lancou`: `rodar` threw (`falha` is the error) or returned with `erro` (`falha` is the result);
+  // the texts that count as login differ between the two. Returns `{ tipo: 'chave' | 'login' | 'outro', frase }`. A login that
+  // failed in the result checks the account state again, for the right tip; `dica()` is the login one when rodar threw.
+  // The expired login: the named account takes its tip; in the app, the app tip; otherwise, the selector sentence.
   const fraseDoLogin = (conta, dica, nunca = false) => (nunca && conta === 'pessoal' && dica !== DICA_LOGIN_APP ? SEM_LOGIN : ligado() && conta !== 'pessoal' ? `O login da conta ${conta} expirou. ${dica}` : dica === DICA_LOGIN_APP ? `O login do Claude expirou. ${dica}` : LOGIN_EXPIROU);
-  // `modelo`: o ref do turno; a frase diz o nome dele como o seletor mostra (o Ember que falhou não vira "o Claude"). O 4xx
-  // definitivo do provedor (o modelo saiu do ar, o pedido não passa) é `tipo: 'modelo'`: repetir não resolve, a frase manda trocar.
+  // `modelo`: the turn's ref; the sentence says its name as the selector shows (an Ember that failed does not become "Claude"). The provider's
+  // definitive 4xx (model down, request does not pass) is `tipo: 'modelo'`: repeating does not solve, the sentence says to switch.
   async function falhaDoClaude(falha, { lancou, deepseek, conta, dica, modelo }) {
     const nome = nomeDoModelo(modelo, env);
-    // Antes do login: o texto do CLI para a conta sem esse modelo também fala em /login.
+    // Before login: the CLI text for an account without that model also mentions /login.
     const cru = (lancou ? falha?.message : falha?.erro) ?? '';
     if (!deepseek && contaSemOModelo(cru)) return { tipo: 'modelo', frase: fraseDaFalhaDefinitiva(cru, modelo, env) };
     if (lancou) {
@@ -438,17 +438,17 @@ export function criarClaudeCode({ raiz, env = process.env, estadoPassos, agora =
       const e2 = await estado({ forcar: true, conta });
       return { tipo: 'login', frase: fraseDoLogin(conta, e2.dica) };
     }
-    // O texto cru do CLI fica no log do painel; na tela, só o que fazer.
+    // The raw CLI text stays in the dashboard log; on screen, only what to do.
     console.error(`Painel: o Claude Code terminou com erro (${nome}): ${texto}`);
     const definitiva = fraseDaFalhaDefinitiva(texto, modelo, env);
     if (definitiva) return { tipo: 'modelo', frase: definitiva };
     return { tipo: 'outro', frase: `O ${nome} não conseguiu terminar. Tente de novo.` };
   }
 
-  // Os passos da conversa (o arquivo que a tela lê ao vivo, ops/agente/passos.mjs). `passo(e)` grava um evento e `aoEvento` é o
-  // que vai ao `rodar`; o `inicio` e o `fim` ficam com quem chama (no chat o `fim` vem depois do `fechar`). No chat todo evento
-  // vai aos passos. Na etapa (`etapa: true`, com `daEsteira`, o aoEvento do orquestrador), o texto ao vivo (`parcial`) vai só
-  // aos passos; o `turno` limpa o parcial na tela, porque a fala já entrou na conversa, e segue para a esteira com o resto.
+  // The conversation steps (the file the screen reads live, ops/agente/passos.mjs). `passo(e)` writes an event and `aoEvento` is what
+  // goes to `rodar`; `inicio` and `fim` stay with the caller (in chat `fim` comes after `fechar`). In chat every event
+  // goes to the steps. In the stage (`etapa: true`, with `daEsteira`, the orchestrator's aoEvento), the live text (`parcial`) goes only
+  // to the steps; `turno` clears the partial on screen, because the speech already entered the conversation, and goes on to the pipeline with the rest.
   function passosDoTurno(id, { etapa = false, daEsteira = null, turno = null } = {}) {
     const passo = (e) => { const t = agora(); turno?.evento(e, t); registrarPasso(estadoPassos(), id, e, { agora: t, segredos: segredos() }); };
     const aoEvento = etapa
@@ -458,7 +458,7 @@ export function criarClaudeCode({ raiz, env = process.env, estadoPassos, agora =
   }
   const apelidos = () => { try { return JSON.parse(readFileSync(join(raiz, 'config', 'claude-repos.json'), 'utf8')); } catch { return {}; } };
 
-  // O repo que a mensagem cita e que não é o da conversa, clonado para ler: { nome, slug, pasta }. Sem clone, sem `pasta`. Nunca lança.
+  // The repo the message cites that is not the conversation's, cloned for reading: { nome, slug, pasta }. Without clone, without `pasta`. Never throws.
   async function outroRepo(texto, repo, { soLeitura, donos }) {
     try {
       const achado = acharRepo(texto, { local: listarLocais(reposDir), apelidos: apelidos(), soLeitura, donos });
@@ -469,11 +469,11 @@ export function criarClaudeCode({ raiz, env = process.env, estadoPassos, agora =
     } catch { return null; }
   }
 
-  // `modelo`: 'claude-code' ou 'claude-code:<versão>' (assinatura, pela conta), ou 'claude-code-deepseek' (OpenCode Go, sem conta nem login).
-  // `skill` (com `chamada`), `projeto` e `resumo`: as mesmas notas e conferências do chat no gateway (contexto-da-conversa.mjs),
-  // com caminho absoluto; as pastas delas entram como --add-dir só de leitura.
-  // Anexos: os mesmos do chat do agente (salvos por /api/arquivos/enviar). O Claude Code recebe o caminho absoluto e abre com Read.
-  // Vale para o envio e para a mensagem do meio do turno: o mesmo formato, as mesmas recusas.
+  // `modelo`: 'claude-code' or 'claude-code:<version>' (subscription, by account), or 'claude-code-deepseek' (OpenCode Go, without account or login).
+  // `skill` (with `chamada`), `projeto` and `resumo`: the same notes and checks as the gateway chat (contexto-da-conversa.mjs),
+  // with absolute path; their folders go in as read-only --add-dir.
+  // Attachments: the same as the agent chat (saved by /api/arquivos/enviar). Claude Code receives the absolute path and opens with Read.
+  // Applies to sending and to the midway message: the same format, the same refusals.
   function conferirMensagem({ texto, anexos, pessoa }) {
     let arquivos = [];
     if (anexos !== undefined && anexos !== null) {
@@ -482,27 +482,27 @@ export function criarClaudeCode({ raiz, env = process.env, estadoPassos, agora =
       if (arquivos.some((a) => !a)) throw erro(400, 'Anexos inválidos.');
     }
     if (arquivos.length && typeof texto === 'string' && !texto.trim()) texto = arquivos.length === 1 ? 'Veja o anexo.' : 'Veja os anexos.';
-    if (typeof texto !== 'string' || !texto.trim() || semFormatoDoPainel(texto).length > LIMITE_TEXTO) throw erro(400, 'Texto inválido.'); // o limite é do que o dono escreveu
+    if (typeof texto !== 'string' || !texto.trim() || semFormatoDoPainel(texto).length > LIMITE_TEXTO) throw erro(400, 'Texto inválido.'); // the limit is for what the owner wrote
     try { validarTexto(texto); } catch (e) { throw erro(400, e.message); }
     return { texto, arquivos };
   }
 
-  // O anexo é salvo na pasta da pessoa, e o --restricted prende o Read às pastas de trabalho: vai para a pasta da entrada.
+  // The attachment is saved in the person's folder, and --restricted ties Read to the work folders: it goes to the input folder.
   function anexosDaEntrada(pessoa, agente, arquivos) {
     const id = agente || REVY;
     levarFotosAoAgente(raiz, pessoa, idDaEntrada(pessoa, id), arquivos.map((a) => a.nome), { tudo: true });
     return id === REVY ? arquivos.map((a) => a.caminho) : arquivos.map((a) => join(pastaDaEntrada(raiz, pessoa, id), 'arquivos', a.nome));
   }
 
-  // `ouvirNoMeio` (o chat do painel; a rotina no chat não): o processo roda com a entrada aberta e a mensagem que o dono escreve com o
-  // turno em curso entra na próxima pausa entre passos (mensagemNoMeio). A volta leva `noMeio` (as que o Claude leu, na ordem, para
-  // a conversa gravar entre a pergunta e a resposta) e `naoLidas` (as que ele não chegou a ler: o painel as manda como o próximo turno).
-  // Retomada depois de o painel reiniciar (retomar-chat.mjs): `nota` vai antes do pedido (o andamento segue com o texto do dono);
-  // `meioAntes` são as do meio do turno cortado, que entram na conversa antes da resposta, como lidas; `aoMeio(lista)` recebe as
-  // do meio a cada mudança (chegou, foi lida), para o painel guardar o turno em curso em disco.
-  // `tarefas` (tarefas-do-chat.mjs, paraOTurno): a conversa cuida das tarefas da equipe. Ela só lê, e as mudanças vão pelas tools tarefa_*,
-  // que valem enquanto este turno roda. Quem o passa é a rota da mensagem do dono e a retomada dela; nenhum outro turno tem as tools.
-  // `canal`: por onde o pedido chegou, para a tela Monitor (null: não conta).
+  // `ouvirNoMeio` (the dashboard chat; the chat routine does not): the process runs with the input open and the message the owner writes with
+  // the turn in progress enters at the next pause between steps (mensagemNoMeio). The return carries `noMeio` (those Claude read, in order, for
+  // the conversation to store between question and reply) and `naoLidas` (those it did not get to read: the dashboard sends them as the next turn).
+  // Resume after the dashboard restarts (retomar-chat.mjs): `nota` goes before the request (progress keeps the owner's text);
+  // `meioAntes` are the midway ones of the cut turn, which enter the conversation before the reply, as read; `aoMeio(list)` receives the
+  // midway ones on each change (arrived, was read), for the dashboard to keep the running turn on disk.
+  // `tarefas` (tarefas-do-chat.mjs, paraOTurno): the conversation handles the team tasks. It only reads, and changes go through the tarefa_* tools,
+  // which count while this turn runs. The one passing it is the owner message route and its resume; no other turn has the tools.
+  // `canal`: where the request came from, for the Monitor screen (null: does not count).
   const enviar = async (pedido) => comTurno({ pessoa: pedido?.pessoa, agente: pedido?.agente, modelo: pedido?.modelo ?? CLAUDE_CODE.ref, sessao: String(pedido?.conversa).toLowerCase(), conversa: pedido?.conversa, canal: pedido?.canal === undefined ? (pedido?.rotina ? 'rotina' : 'painel') : pedido.canal, rotina: pedido?.rotina?.id }, (turno) => (isOpenSourceId(raiz, pedido?.agente) ? talkTo(pedido, turno) : rodarTurno(pedido, turno)));
   // The open source agent: its own restricted run, with only its reading tools (ops/open-source/talk.mjs). No memory, project, skill,
   // account or attachment of the owner enters it, whatever the page sent. The model, effort and account are the ones of its card.
@@ -554,7 +554,7 @@ export function criarClaudeCode({ raiz, env = process.env, estadoPassos, agora =
     if (typeof conversa !== 'string' || !UUID.test(conversa)) throw erro(400, 'Conversa inválida.');
     if (esforco !== undefined && esforco !== null && !CLAUDE_CODE.esforcos.includes(esforco)) throw erro(400, 'Esforço indisponível para o Claude.');
     if (!ehClaudeCode(modelo)) throw erro(400, 'Modelo indisponível para o Claude.');
-    // Projeto fechado para a pessoa, skill ou projeto que não existem e resumo torto: recusa antes de rodar, como no gateway.
+    // Project closed to the person, skill or project that does not exist and crooked summary: refuses before running, as on the gateway.
     if (resumo !== null && resumo !== undefined) conferirResumo(resumo);
     exigirSemResumo(raiz, agente, resumo);
     const doProjeto = projeto !== null && projeto !== undefined ? projetoDaConversa(raiz, projeto, pessoa, agente) : null;
@@ -564,7 +564,7 @@ export function criarClaudeCode({ raiz, env = process.env, estadoPassos, agora =
       ...(skill !== null && skill !== undefined ? [notaDaSkill(raiz, skill, { chamada, base: raiz, agente: agente || REVY })] : []),
     ];
     const pastasLidas = pastasDoContexto(raiz, { skill, projeto: doProjeto });
-    // DeepSeek: a chave do OpenCode no lugar do login; sem conta, sem limite de assinatura e com pasta própria (contas.mjs).
+    // DeepSeek: the OpenCode key in place of login; without account, without subscription limit and with its own folder (contas.mjs).
     const motor = motorDoTurno({ modelo, conta });
     if (motor.semChave) throw doProduto(503, SEM_CHAVE_DO_DEEPSEEK);
     const { deepseek, versao, guardarUso, fraseDaConta } = motor;
@@ -572,67 +572,67 @@ export function criarClaudeCode({ raiz, env = process.env, estadoPassos, agora =
     if (!deepseek && !contas(raiz).contas.some((c) => c.nome === conta)) throw erro(400, 'Conta do Claude desconhecida.');
     const id = conversa.toLowerCase(), trava = `${pessoa}:${id}`;
     if (ocupados.has(trava)) throw erro(503, OCUPADA);
-    // Conversa de card (marcada pelo rodarEtapa no estado do ciclo), com ou sem etapa rodando: nunca pela rota comum.
+    // Card conversation (marked by rodarEtapa in the cycle state), with or without a stage running: never through the common route.
     if (naEtapa(id) || ciclo.estadoDe(id)?.card != null) throw erro(409, DO_CARD);
     const login = deepseek ? { estado: 'logado', dica: '' } : await estado({ forcar: true, conta });
     if (login.estado !== 'logado') throw doProduto(503, login.estado === 'ausente' ? login.dica : fraseDoLogin(conta, login.dica, login.nunca));
-    // A conferência do login leva segundos: a conta pode ter sido removida nesse meio tempo, e prepararConta recriaria a
-    // pasta. Daqui até o ocupados.set não há await, então remover depois disso já cai no 409 do emUso.
+    // The login check takes seconds: the account may have been removed in the meantime, and prepararConta would recreate the
+    // folder. From here to ocupados.set there is no await, so removing after this already falls into emUso's 409.
     if (!deepseek && !contas(raiz).contas.some((c) => c.nome === conta)) throw erro(400, 'Conta do Claude desconhecida.');
-    // Outro envio na mesma conversa pode ter passado pela primeira conferência e pegado a trava durante o login (como no resumir):
-    // sem conferir de novo, os dois subiam um `claude --resume` na mesma sessão.
+    // Another send in the same conversation may have passed the first check and taken the lock during login (as in resumir):
+    // without checking again, both would start a `claude --resume` on the same session.
     if (ocupados.has(trava)) throw erro(503, OCUPADA);
     if (naEtapa(id) || ciclo.estadoDe(id)?.card != null) throw erro(409, DO_CARD);
     const { envConta, provedor } = motor.preparar();
 
     const parar = new AbortController();
-    // fase: 'rodando' (o Claude trabalha; parar corta) ou 'fechando' (portão e junção; parar não tem o que cortar).
-    // O que o dono escreveu, sem a instrução do painel (comFormatoDoPainel): é o que o andamento mostra como fala dele e o que
-    // escolhe repo, PR e título. O pedido inteiro vai só ao Claude.
+    // phase: 'rodando' (Claude works; stop cuts) or 'fechando' (gate and merge; stop has nothing to cut).
+    // What the owner wrote, without the dashboard instruction (comFormatoDoPainel): that is what progress shows as their speech and what
+    // picks repo, PR and title. The whole request goes only to Claude.
     const doDono = semFormatoDoPainel(texto);
     const entrada = { dono: pessoa, conversa: id, texto: doDono, desde: agora(), parar, fase: 'rodando', conta, esforco: esforco ?? null, modelo, agente: agente && agente !== REVY ? agente : null };
-    // Mensagens do meio do turno. `ouvindo`: do começo até o último `claude` deste turno sair. `controle`: o do processo vivo (null
-    // enquanto ele não abriu, ou entre o que não achou a sessão e o que recomeça). `espera`: chegaram sem processo aberto; entram
-    // quando ele abrir. `meio`: todas, na ordem, com `entregue` (está no stdin dele) e `lida` (ele leu: o eco voltou).
+    // Midway messages. `ouvindo`: from start until this turn's last `claude` exits. `controle`: that of the live process (null
+    // while it has not opened, or between the one that did not find the session and the one that restarts). `espera`: arrived without an open process; they go in
+    // when it opens. `meio`: all, in order, with `entregue` (is in its stdin) and `lida` (it read: the echo came back).
     Object.assign(entrada, { ouvindo: ouvirNoMeio, controle: null, espera: [], meio: [] });
     for (const m of Array.isArray(meioAntes) ? meioAntes : []) {
       if (typeof m?.id === 'string' && typeof m.texto === 'string') entrada.meio.push({ id: m.id, texto: m.texto, anexos: Array.isArray(m.anexos) ? m.anexos.filter((a) => typeof a === 'string') : [], quando: Number.isFinite(m.quando) ? m.quando : agora(), entregue: true, lida: true });
     }
     entrada.mudouMeio = typeof aoMeio === 'function'
-      ? () => { try { aoMeio(entrada.meio.map(({ id: idm, texto: t, anexos: a, quando, lida }) => ({ id: idm, texto: t, anexos: a, quando, lida }))); } catch { /* guardar em disco nunca derruba o turno */ } }
+      ? () => { try { aoMeio(entrada.meio.map(({ id: idm, texto: t, anexos: a, quando, lida }) => ({ id: idm, texto: t, anexos: a, quando, lida }))); } catch { /* saving to disk never brings down the turn */ } }
       : () => {};
     const lerNoMeio = (c) => {
       entrada.controle = c;
       for (const m of entrada.espera.splice(0)) m.entregue = c.enviar(m.pedido, m.id) === true;
     };
-    // O turno em linha (meio-do-turno.mjs): onde cada mensagem do meio foi lida, o pensamento que vira resposta e o lembrete. É o
-    // que a conversa gravada usa para ficar na ordem do tempo; a tela corta igual, com os passos (passos.mjs, juntar).
+    // The inline turn (meio-do-turno.mjs): where each midway message was read, the thought that becomes a reply and the reminder. It is what
+    // the stored conversation uses to stay in time order; the screen cuts the same, with the steps (passos.mjs, juntar).
     const meio = criarMeioDoTurno({ mensagens: () => entrada.meio, controle: () => (entrada.ouvindo ? entrada.controle : null), pode: () => entrada.fase === 'rodando' && !parar.signal.aborted });
     const leu = (idm) => {
       if (!meio.leu(idm)) return;
       escrevendo = false;
-      // O que ele tinha acabado de dizer, inteiro: a tela só tem o pedaço que chegou ao vivo.
+      // What it had just said, whole: the screen only has the piece that arrived live.
       const dito = separarResumo(meio.cortesValidos().at(-1).parcial).resposta.trim();
       passo({ tipo: 'lida', id: idm, ...(dito && !soNadaAFazer(dito) && { texto: dito }) });
       entrada.mudouMeio();
     };
     const doMeio = (lidas) => entrada.meio.filter((m) => m.lida === lidas).map(({ id: idm, texto: t, anexos: a, quando }) => ({ id: idm, texto: t, ...(a.length && { anexos: a }), quando }));
     const cortesValidos = meio.cortesValidos;
-    // `partes`: a troca na ordem do tempo, [{ fala } | { meio: id }], só quando alguma lida cortou o turno (server.mjs grava assim).
-    // O Claude chegou a trabalhar neste turno? Então leu a nota do outro motor, mesmo que o turno falhe ou pare depois.
+    // `partes`: the exchange in time order, [{ fala } | { meio: id }], only when some read one cut the turn (server.mjs writes so).
+    // Did Claude get to work on this turn? Then it read the other engine's note, even if the turn fails or stops later.
     let trabalhou = false;
-    let escrevendo = false; // texto saindo depois da última mensagem lida
+    let escrevendo = false; // text coming out after the last read message
     const comMeio = (r) => {
       if (r.parado) { const voltam = semRespostaAoParar(cortesValidos(), escrevendo); for (const m of entrada.meio) if (voltam.has(m.id)) m.lida = false; }
       const noMeio = doMeio(true), naoLidas = doMeio(false);
       const partes = noMeio.length ? partesDoTurno(cortesValidos(), r.mensagem ?? '').map((x) => (x.tipo === 'meio' ? { meio: x.id } : { fala: mascarar(separarResumo(x.texto).resposta, segredos()) })) : [];
       if (partes.length) partes[partes.findLastIndex((x) => 'fala' in x)].fala = r.mensagem ?? '';
       const saida = { ...r, ...(noMeio.length && { noMeio }), ...(naoLidas.length && { naoLidas }), ...(partes.length > 1 && { partes }) };
-      // O que sai do turno passa a faltar ao gateway (visto-por-motor.mjs).
+      // What leaves the turn becomes missing for the gateway (visto-por-motor.mjs).
       visto.respondeu('claude', id, trocaDe(doDono, saida), segredos(), { emDia: !saida.parado || trabalhou });
       return saida;
     };
-    // A vaga global do processo `claude` sai logo antes do ocupados.set: daqui ao try não há throw, e o finally a solta.
+    // The `claude` process global slot is taken right before ocupados.set: from here to try there is no throw, and finally releases it.
     const soltarVaga = vagas.tentar();
     if (!soltarVaga) throw erro(503, SEM_VAGA_DO_CLAUDE);
     ocupados.set(trava, entrada);
@@ -640,23 +640,23 @@ export function criarClaudeCode({ raiz, env = process.env, estadoPassos, agora =
     falhas.limpar(pessoa, id);
     const { passo, aoEvento: gravarEvento } = passosDoTurno(id, { turno });
     const aoEvento = (e) => { trabalhou ||= ehTrabalho(e); if ((e?.tipo === 'parcial' || e?.tipo === 'texto') && String(e.texto ?? '').trim()) escrevendo = true; const antes = meio.evento(e); if (antes) gravarEvento(antes); gravarEvento(e); };
-    // Execução do agente de Prospecção (token do MCP): fecha logo que o claude acaba e, sem falta, no finally.
+    // Prospecting agent run (MCP token): closes as soon as claude ends and, failing that, in finally.
     let execProsp = null, notaDoCartao = null, doTurno = null, tmpDaCaixa = null, pastaDoRestrito = null;
     const gasto = gastoDoTurno({ pessoa, conversa: id, modelo, turno });
     const soltarExecucao = async (estado) => { if (execProsp) { const e = execProsp; execProsp = null; try { await fecharExecucao(prospeccaoDoPainel.banco, e.id, estado); } catch (err) { console.error(`Painel: não fechei a execução da prospecção: ${err?.message ?? err}`); } } };
     try {
-      // Repo: o da conversa (fixo desde a primeira mensagem) ou o que a mensagem cita; sem nenhum, o brain.
+      // Repo: the conversation's (fixed from the first message) or what the message cites; without any, the brain.
       const salvo = ciclo.estadoDe(id);
       let repo = null, semClone = null;
-      // Estado só com a liberação (Liberar antes da primeira mensagem) ainda não tem repo: segue para achar (revisão final, I1).
-      // Repos do cliente (config/cliente.json): os só leitura e as contas que a conversa comum aceita.
+      // A state with only the release (Release before the first message) has no repo yet: goes on to find it (final review, I1).
+      // Client repos (config/cliente.json): the read-only ones and the accounts the common conversation accepts.
       const { soLeitura: listaSL = [], donos = [] } = lerCliente(raiz).repos ?? {};
       const soLeitura = listaSoLeitura(listaSL);
       const porPasta = (nome) => soLeitura.find((s) => nomeDaPasta(s).toLowerCase() === String(nome).toLowerCase()) ?? null;
       if (salvo && salvo.nome !== undefined) repo = salvo.nome === null ? null : { nome: salvo.nome, repoTravado: salvo.repoTravado, slug: salvo.slug ?? null };
       else {
         let achado = acharRepo(doDono, { local: listarLocais(reposDir), apelidos: apelidos(), soLeitura, donos });
-        // No chat das tarefas o repo citado pode ainda nem existir: sem o clone a conversa segue, e a tarefa resolve o repo dela.
+        // In the tasks chat the cited repo may not even exist yet: without the clone the conversation goes on, and the task resolves its repo.
         if (achado && tarefas) {
           try { await clonar({ nome: achado.nome, repo: achado.repo, reposDir, executar, donos, soLeitura }); }
           catch (e) { console.error(`Painel: não clonei ${achado.nome} para ler: ${e.message}`); semClone = achado.nome; achado = null; }
@@ -664,7 +664,7 @@ export function criarClaudeCode({ raiz, env = process.env, estadoPassos, agora =
         if (achado) {
           try { await clonar({ nome: achado.nome, repo: achado.repo, reposDir, executar, donos, soLeitura }); }
           catch (e) { throw erro(400, `Não consegui preparar o repo ${achado.nome}: ${e.message}`); }
-          // Repo só leitura também é reconhecido pelo remoto: um clone com outro nome ganha a mesma trava de push.
+          // A read-only repo is also recognized by remote: a clone under another name gets the same push lock.
           let ub = slugSoLeitura(achado.repo, soLeitura) ?? porPasta(achado.nome);
           if (!ub) {
             ub = remotoSoLeitura(remotoDe(join(reposDir, achado.nome)), soLeitura);
@@ -673,20 +673,20 @@ export function criarClaudeCode({ raiz, env = process.env, estadoPassos, agora =
           repo = { nome: achado.nome, repoTravado: Boolean(ub), slug: ub ?? achado.repo ?? null };
         }
       }
-      // O repo só leitura é buscado pelo servidor a cada mensagem (só fetch); o Claude só lê. Falhar não impede a conversa.
+      // The read-only repo is fetched by the server on each message (fetch only); Claude only reads. Failing does not prevent the conversation.
       const slugUB = repo?.repoTravado ? (slugSoLeitura(repo.slug, soLeitura) ?? porPasta(repo.nome)) : null;
       let semPull = null;
       if (repo?.repoTravado) {
         const a = slugUB ? await atualizar({ pasta: join(reposDir, repo.nome), slug: slugUB, executar }) : { ok: false, motivo: 'o repo saiu de repos.soLeitura' };
         if (!a.ok) semPull = a.motivo || 'motivo desconhecido';
       }
-      // PR existente (revisão final, I4): só a primeira mensagem liberada escolhe a PR, num repo com slug conhecido; a PR
-      // rascunho da própria conversa não conta. Conferida aqui (dele, aberta, não de fork, head não protegida). Recusada vira
-      // aviso e a mensagem roda na branch da conversa. Outra PR depois de fixada é ignorada com aviso.
+      // Existing PR (final review, I4): only the first released message picks the PR, in a repo with a known slug; the conversation's own
+      // draft PR does not count. Checked here (theirs, open, not from a fork, unprotected head). Refused becomes a
+      // notice and the message runs on the conversation branch. Another PR after it is fixed is ignored with a notice.
       let pr = null, avisoPR = null;
       const est = ciclo.estadoDe(id);
       const slug = repo ? (repo.repoTravado ? slugUB : (repo.slug ?? est?.slug ?? null)) : null;
-      // Acesso completo sempre (19 dez 2026): a primeira mensagem (ou a primeira de uma conversa que era só leitura) escolhe a PR.
+      // Full access always (19 Dec 2026): the first message (or the first of a conversation that was read only) picks the PR.
       const primeiraLiberada = est?.modoVisto !== 'escrita';
       let citada = !tarefas && slug && (primeiraLiberada || est?.pr) ? acharPR(doDono, slug) : null;
       if (citada && est?.prAberta && String(est.prAberta).endsWith(`/pull/${citada}`)) citada = null;
@@ -695,12 +695,12 @@ export function criarClaudeCode({ raiz, env = process.env, estadoPassos, agora =
         const c = await conferir({ slug, numero: citada, executar });
         if (c.ok) pr = c; else avisoPR = `Não vou trabalhar na PR #${citada}: ${c.motivo}. Segui na branch da conversa.`;
       }
-      // A conversa das tarefas pode falar de outro repo: ele entra só para leitura, e a tarefa pedida nesta mensagem é nele.
+      // The tasks conversation may talk about another repo: it goes in only for reading, and the task asked in this message is in it.
       const outro = tarefas && !semClone ? await outroRepo(doDono, repo, { soLeitura, donos }) : null;
       if (outro?.pasta) pastasLidas.push(outro.pasta);
       const titulo = doDono.split('\n')[0];
-      // Quem não vê todos os projetos: lido com a trava da conversa já posta, então uma mudança daqui em diante para o turno
-      // (pararQuemPerdeu). O clone do brain tem todos.
+      // Whoever does not see all projects: read with the conversation lock already set, so a change from here on stops the turn
+      // (pararQuemPerdeu). The brain clone has all of them.
       const restrito = recorteDe(raiz, { pessoa, agente: agente || REVY });
       if (restrito && repo && ehCloneDoBrain(raiz, join(reposDir, repo.nome), repo.slug)) throw erro(403, SEM_O_BRAIN);
       let p;
@@ -712,36 +712,36 @@ export function criarClaudeCode({ raiz, env = process.env, estadoPassos, agora =
         p = await ciclo.preparar({ conversa: id, repo, titulo, pr: null, restrito });
       }
       passo({ tipo: 'inicio' });
-      // Toda conversa escreve (acesso completo, decisão do dono de 19 dez 2026). A Revy tem shell livre, sem sandbox
-      // (pedido de 01 dez 2026; repo só leitura também). Agente que não é a Revy escreve, mas nunca em modo livre (ambiente
-      // inteiro do painel, com as chaves da Composio).
+      // Every conversation writes (full access, owner's decision of 19 Dec 2026). Revy has a free shell, without sandbox
+      // (request of 01 Dec 2026; read-only repo too). An agent that is not Revy writes, but never in free mode (whole
+      // dashboard environment, with the Composio keys).
       const ehAgente = Boolean(agente && agente !== REVY);
-      // App de desktop sem Acesso completo (`terminal: false`): Claude Code sem Bash e nunca livre (claudeNoChat).
+      // Desktop app without Full access (`terminal: false`): Claude Code without Bash and never free (claudeNoChat).
       const semShell = lerCliente(raiz).terminal !== true;
-      // Com o chat das tarefas ligado, todo turno deste agente só lê, também o que não é fala do dono (rotina, apresentação): senão
-      // uma rotina criada na conversa rodaria com o terminal que a conversa não tem. `soLe`: a rotina que nasceu nele, mesmo depois de desligado.
+      // With the tasks chat on, every turn of this agent only reads, also what is not the owner's speech (routine, presentation): otherwise
+      // a routine created in the conversation would run with the terminal the conversation does not have. `soLe`: the routine born in it, even after turned off.
       const travado = Boolean(tarefas) || chatLigado(raiz, agente) || rotina?.soLe === true;
       const livre = !ehAgente && !semShell && !travado;
-      // Desligado o chat, o agente que esta rotina chamasse não teria como saber que o pedido veio dele (delegacao.mjs, vemDoChat): ela não chama.
+      // With the chat off, the agent this routine called would have no way to know the request came from it (delegacao.mjs, vemDoChat): it does not call.
       const soLeSemChat = rotina?.soLe === true && !chatLigado(raiz, agente);
-      // Agente de Prospecção: perfil sem terminal (settings e tools próprias); o MCP dele só com o módulo ligado e o banco à mão.
+      // Prospecting agent: profile without terminal (own settings and tools); its MCP only with the module on and the database at hand.
       const ehProspeccao = ehAgente && tipoDoAgente(lerAgentes(raiz)[agente]) === 'prospeccao';
       const pastaPropria = pastaDaEntrada(raiz, pessoa, agente || REVY);
       mkdirSync(pastaPropria, { recursive: true });
       const pastaProspeccao = ehProspeccao ? pastaPropria : null;
       const caixa = Boolean(restrito) && !semShell && !travado && !ehProspeccao && temCaixa();
       if (restrito) pastaDoRestrito = pastaPropria;
-      // Na caixa as temporárias do servidor somem: esta é a do turno, e sai com ele.
+      // In the box the server temporaries vanish: this is the turn's, and leaves with it.
       if (caixa) tmpDaCaixa = mkdtempSync(join(tmpdir(), 'revy-caixa-'));
       const envDaCaixa = caixa ? { TMPDIR: tmpDaCaixa, CLAUDE_CODE_TMPDIR: tmpDaCaixa, npm_config_cache: join(tmpDaCaixa, 'npm'), NODE_USE_ENV_PROXY: '1' } : null;
-      // Módulo `subagentes`: o chat abre ajudantes (Agent), com a escolha de modelo da assinatura ou o mesmo do provedor.
+      // `subagentes` module: chat opens helpers (Agent), with the subscription model choice or the provider's same one.
       const ajudantes = moduloLigado('subagentes', raiz);
-      // Navegador escolhido na conversa: fora do ar, a mensagem roda sem ele, e o Claude e o dono são avisados. As conexões
-      // (Composio, logins diretos, navegador) são as que a regra única dá a esta entrada, a Revy inclusive. A prospecção do dono
-      // vai sempre, com ou sem navegador (o disparo sai com Claude como modelo padrão). Agente que não é a Revy: as instruções
-      // dele (AGENTE.md) e só as contas que o dono deu a ele. Módulo `rotinas`: só conversa de agente que não é a Revy ganha o
-      // propor_cron (a Revy cria rotina pelo gateway; rotina da Revy roda com shell e a do dono agendada vai salva sem "sim").
-      // A Composio vai no modo busca: dois nomes no lugar de um por ação dos apps (eram 426 na Revy, 20 dez 2026).
+      // Browser chosen in the conversation: offline, the message runs without it, and Claude and the owner are told. The connections
+      // (Composio, direct logins, browser) are those the single rule gives this input, Revy included. The owner's prospecting
+      // always goes, with or without browser (the dispatch goes out with Claude as the default model). An agent that is not Revy: its
+      // instructions (AGENTE.md) and only the accounts the owner gave it. `rotinas` module: only the conversation of a non-Revy agent gets
+      // propor_cron (Revy creates routines through the gateway; Revy's routine runs with shell and the owner's scheduled one is saved without "yes").
+      // Composio goes in search mode: two names in place of one per app action (they were 426 on Revy, 20 Dec 2026).
       const extras = await extrasDaEntrada({ pessoa, agente, id, perfil: {
         navegador: 'conversa', prospeccaoDoDono: !ehAgente && ehDono(raiz, pessoa), memoriaSoComAprende: false,
         orientacao: ajudantes ? (provedor ? 'provedor' : 'assinatura') : null, rotina: true, equipe: !ehProspeccao && !soLeSemChat, pesquisa: true, conexoes: true, composioPorBusca: true, travado,
@@ -749,11 +749,11 @@ export function criarClaudeCode({ raiz, env = process.env, estadoPassos, agora =
           mkdirSync(pastaProspeccao, { recursive: true });
           const prefixo = promptDoAgente({ nome: lerAgentes(raiz)[agente].nome });
           if (!(prospeccaoDoPainel?.banco && moduloLigado('prospeccao', raiz))) return { prefixo };
-          // Lida antes de abrir a rodada nova: o que o dono decidiu no cartão desde a última resposta vai no começo do pedido.
-          try { notaDoCartao = await notaDasDecisoes(prospeccaoDoPainel.banco, { agente, conversa: id }); } catch { /* sem nota: o turno segue */ }
-          // O segundo pedido do mesmo agente dá 409 aqui (o índice único do banco), igual a qualquer 409 da rota.
+          // Read before opening the new round: what the owner decided on the card since the last reply goes at the start of the request.
+          try { notaDoCartao = await notaDasDecisoes(prospeccaoDoPainel.banco, { agente, conversa: id }); } catch { /* without note: the turn goes on */ }
+          // A second request of the same agent gives 409 here (the database unique index), the same as any 409 of the route.
           execProsp = await abrirExecucao(prospeccaoDoPainel.banco, { agente, conversa: id, pessoa });
-          // O token vai só no --mcp-config, que o rodar grava num arquivo 0600; nunca no argv nem em log.
+          // The token goes only in --mcp-config, which rodar writes to a 0600 file; never in argv or log.
           return { prefixo, servidores: configMcpDoAgenteDeProspeccao({ execucao: execProsp.id, token: execProsp.token, porta: prospeccaoDoPainel.porta, perfil: 'dono' }) };
         } : null,
       } });
@@ -769,7 +769,7 @@ export function criarClaudeCode({ raiz, env = process.env, estadoPassos, agora =
         prospeccaoDoAgente: ehProspeccao ? { pastaDoAgente: pastaProspeccao, raiz, mcp: execProsp !== null, webNativa: !provedor } : null }), pastasLidas);
       const doAgente = ehAgente ? semReescreverOAgente(settingsDoTurno, pastaPropria) : settingsDoTurno;
       const settings = !restrito ? doAgente : configuracaoDoRestrito(doAgente, { cwd: p.cwd, pasta: pastaPropria, tmp: tmpDaCaixa, raiz, reposDir, caixa, lidas: pastasLidas, gitDoClone: repo ? join(reposDir, repo.nome, '.git') : null, extras: [nodeDaHome()] });
-      // O agente de Prospecção não tem a nota de commit: escreve na pasta dele e o commit não é dele.
+      // The Prospecting agent has no commit note: it writes in its folder and the commit is not its own.
       const nota = ehProspeccao || travado ? null : restrito ? NOTA_DO_RESTRITO(p.branch, { caixa, brain: !repo }) : semShell ? NOTA_SEM_SHELL(p.branch) : NOTA(p.cwd, p.branch, livre, !repo, env.BRAIN_SUPERVISOR === 'docker');
       const avisos = [...((p.nota ?? p.primeira) && nota ? [nota] : []), ...(p.aviso ? [`[Painel: ${p.aviso}]`] : []), ...(semNavegador ? [`[Painel: o navegador ${semNavegador} não respondeu; esta mensagem rodou sem navegador.]`] : [])];
       if (ciclo.consumirParado(id)) avisos.unshift(NOTA_PARADO);
@@ -781,26 +781,26 @@ export function criarClaudeCode({ raiz, env = process.env, estadoPassos, agora =
       const dasTarefas = tarefas ? await tarefas.nota() : '';
       if (dasTarefas) avisos.push(dasTarefas);
       avisos.push(...notasDoContexto);
-      // Sessão nova numa conversa que já tem mensagens no banco (trocou de motor no seletor): as últimas vão antes de tudo, só
-      // o texto e só desta conversa da pessoa (historico-da-conversa.mjs). Conversa nova não tem o que contar e segue igual.
+      // A new session in a conversation that already has messages in the database (switched engine in the selector): the last ones go before everything, only
+      // the text and only from this person's conversation (historico-da-conversa.mjs). A new conversation has nothing to tell and goes on the same.
       const doBanco = p.primeira ? await lerNotaDoHistorico(historico, { pessoa, conversa: id, atual: doDono, segredos: segredos() }) : null;
       if (doBanco) avisos.unshift(doBanco.nota);
-      // Sessão que existe: só o que foi dito no gateway desde a última resposta daqui.
+      // A session that exists: only what was said on the gateway since the last reply from here.
       const doOutro = doBanco ? null : visto.nota('claude', id, segredos());
       if (doOutro) avisos.unshift(doOutro);
       const pedidoAoClaude = avisos.length ? `${avisos.join('\n')}\n\n${texto}` : texto;
-      // O turno anterior desta conversa já fechou (Parar, painel reiniciado): os ajudantes dele que o hook ainda conta não existem.
+      // The previous turn of this conversation already closed (Stop, dashboard restarted): its helpers the hook still counts do not exist.
       esquecerAjudantes(raiz, id);
       let r, recomecou = false, retomou = Boolean(doBanco), semResposta = [];
       const rodarCom = (primeira, pedido, troca = {}) => rodar({ bin, binArgs, cwd: p.cwd, texto: pedido, sessao: id, primeira, settings, livre, esforco: esforco ?? undefined, leitura: false, mcpConfig, sistema, ajudantes, ...(travado && { ferramentas: `${TOOLS_LEITURA}${ajudantes ? ',Agent' : ''}` }), ...(!ehProspeccao && !travado && (semShell || (restrito && !caixa)) && { ferramentas: toolsDoChat({ semShell: true, leitura: false, ajudantes }) }), ...(ehProspeccao && { ferramentas: `${toolsDaProspeccao({ webNativa: !provedor })}${ajudantes ? ',Agent' : ''}` }), extraDirs: [pastaPropria, ...(caixa ? [tmpDaCaixa] : []), ...pastasLidas], pluginDirs: tarefas ? [] : [PASTA_SUPERPOWERS], ...(versao && { modelo: versao }), provedor, parciais: true, sinal: parar.signal, aoEvento, ...((envConta || envDaCaixa) && { env: { ...envConta, ...envDaCaixa } }),
         ...(ouvirNoMeio && { entradaAberta: true, aoControle: lerNoMeio, aoLida: leu }),
         ...(typeof aoProcesso === 'function' && { aoProcesso }),
-        // A sessão existe desde o primeiro evento com session_id: cancelar ou cair depois disso não pode repetir --session-id.
+        // The session exists from the first event with session_id: cancelling or dropping after that cannot repeat --session-id.
         aoSessao: () => ciclo.iniciou(id), ...troca }).then(gasto.contar, (e) => { gasto.contar(e); throw e; });
-      // Mensagem do meio lida e sem resposta (semRespostaNoMeio): mais um turno na mesma sessão, só para responder a ela. Os passos
-      // dele entram no bloco ao vivo; o texto não (o parcial tomaria o lugar da resposta final na tela): ele volta em
-      // `respostaAoMeio` e entra na conversa logo depois da final (troca-do-turno.mjs, conversa.js concluir). Falhar aqui não
-      // derruba a resposta do turno.
+      // Midway message read and unanswered (semRespostaNoMeio): one more turn on the same session, only to answer it. Its
+      // steps go into the live block; the text does not (the partial would take the place of the final reply on screen): it returns in
+      // `respostaAoMeio` and enters the conversation right after the final one (troca-do-turno.mjs, conversa.js concluir). Failing here does not
+      // bring down the turn's reply.
       let respostaAoMeio = null;
       const responderOMeio = async () => {
         if (!r || r.erro || parar.signal.aborted) return null;
@@ -822,20 +822,20 @@ export function criarClaudeCode({ raiz, env = process.env, estadoPassos, agora =
         if (!p.primeira && SEM_CONVERSA.test(r?.erro ?? '')) {
           recomecou = true;
           console.error(`Painel: o Claude Code não achou a sessão da conversa ${id} no --resume; ${ondeEstaASessao({ configDir: pastaDeConfig(envConta), cwd: p.cwd, sessao: id })}.`);
-          // O processo que não abriu não leu nada: o que ele tinha recebido vai de novo para o que recomeça.
+          // The process that did not open read nothing: what it had received goes again to the one that restarts.
           for (const m of entrada.meio) if (!m.lida && m.entregue) { m.entregue = false; entrada.espera.push(m); }
-          // A sessão nova começa com as últimas mensagens da conversa, lidas do banco; sem elas (banco fora, conversa sem
-          // mensagens gravadas), com a nota de antes.
+          // The new session starts with the last messages of the conversation, read from the database; without them (database down, conversation without
+          // stored messages), with the previous note.
           const h = await lerNotaDoHistorico(historico, { pessoa, conversa: id, atual: doDono, segredos: segredos() });
           retomou = Boolean(h);
           try { r = await rodarCom(true, `${[h?.nota ?? NOTA_RECOMECO, ...(nota && !avisos.includes(nota) ? [nota] : []), ...(h ? avisos.filter((a) => a !== doOutro) : avisos)].join('\n')}\n\n${texto}`); } finally { entrada.controle = null; }
-          // Se o claude não gravou a sessão nem agora, o próximo --resume falha de novo: o log diz onde ela devia estar.
+          // If claude did not write the session even now, the next --resume fails again: the log says where it should be.
           if (!r?.erro) console.error(`Painel: depois do recomeço da conversa ${id}, ${ondeEstaASessao({ configDir: pastaDeConfig(envConta), cwd: p.cwd, sessao: id })}.`);
         }
-        // Ele respondeu à mensagem do meio e o turno acabou ali (nenhuma ferramenta depois da leitura): mais um turno na mesma
-        // sessão, ainda ouvindo, para seguir o trabalho (CONTINUE_O_TRABALHO, meio-do-turno.mjs). A resposta dele à mensagem
-        // vira texto entre passos, à vista logo depois dela; o turno novo é a continuação do mesmo bloco. Só NADA_A_FAZER, ou
-        // falha: vale a resposta de antes.
+        // It answered the midway message and the turn ended there (no tool after the reading): one more turn on the same
+        // session, still listening, to continue the work (CONTINUE_O_TRABALHO, meio-do-turno.mjs). Its reply to the message
+        // becomes text between steps, visible right after it; the new turn is the continuation of the same block. Only NADA_A_FAZER, or
+        // failure: the previous reply counts.
         const continuadas = new Set();
         for (let k = 0; k < MAX_CONTINUACOES && r && !r.erro && !parar.signal.aborted; k++) {
           const ids = paraContinuar(cortesValidos(), continuadas);
@@ -850,16 +850,16 @@ export function criarClaudeCode({ raiz, env = process.env, estadoPassos, agora =
           if (r?.erro || soNadaAFazer(seguiu)) { r = anterior; break; }
         }
         entrada.ouvindo = false;
-        // O processo morreu no turno que uma mensagem do meio abriu, antes do `result` dela (execucao.mjs semResposta): ela não
-        // foi respondida e volta como não lida (naoLidas), nunca como lida numa resposta que não fala dela.
+        // The process died on the turn a midway message opened, before its `result` (execucao.mjs semResposta): it was not
+        // answered and returns as unread (naoLidas), never as read in a reply that does not speak of it.
         semResposta = entrada.meio.filter((m) => m.lida && (r?.semResposta ?? []).includes(m.id));
         if (semResposta.length) { for (const m of semResposta) m.lida = false; entrada.mudouMeio(); }
         respostaAoMeio = await responderOMeio();
       } catch (e) {
         entrada.ouvindo = false;
         await soltarExecucao('interrompida');
-        // Parado pelo botão: não é erro. O que já estava mexido vira commit na branch da conversa e a resposta diz isso;
-        // a pergunta e os passos ficam na conversa (antes sumiam, e o texto voltava ao campo).
+        // Stopped by the button: not an error. What was already changed becomes a commit on the conversation branch and the reply says so;
+        // the question and steps stay in the conversation (before they vanished, and the text went back to the field).
         if (e?.cancelado) {
           ciclo.parou(id);
           const g = await ciclo.guardar({ conversa: id });
@@ -880,7 +880,7 @@ export function criarClaudeCode({ raiz, env = process.env, estadoPassos, agora =
         throw doProduto(502, f.frase);
       }
       entrada.fase = 'fechando';
-      // O Parar com o turno fechando corta o portão do brain (lint e testes, minutos); o push e a PR terminam (ciclo.fechar).
+      // Stop with the turn closing cuts the brain gate (lint and tests, minutes); push and PR finish (ciclo.fechar).
       entrada.pararFecho = new AbortController();
       await soltarExecucao(r.erro ? 'interrompida' : 'pronta');
       ciclo.iniciou(id);
@@ -894,7 +894,7 @@ export function criarClaudeCode({ raiz, env = process.env, estadoPassos, agora =
         throw doProduto(f.tipo === 'outro' || f.tipo === 'modelo' ? 502 : 503, f.frase);
       }
       guardarUso(r.janelas);
-      // A última linha "Commit: ..." é o resumo para a mensagem do commit; não vai ao dono.
+      // The last line "Commit: ..." is the summary for the commit message; it does not go to the owner.
       const { resposta, resumo } = resumoDoTurno(r.textos?.length ? r.textos : [r.texto]);
       const f = await ciclo.fechar({ conversa: id, resumo, sinal: entrada.pararFecho.signal });
       if (f.parado) {
@@ -902,17 +902,17 @@ export function criarClaudeCode({ raiz, env = process.env, estadoPassos, agora =
         const nota = `_Parado a pedido nos testes do brain. O que já estava feito ficou salvo num commit na branch \`${f.branch ?? p.branch}\`; nada foi juntado na main. A próxima mensagem continua dali._`;
         return comMeio({ mensagem: mascarar(`${resposta ? `${resposta}\n\n` : ''}${nota}`, segredos()), parado: true, custo: null, modelo, uso: r.uso, ...(conta && { conta }), ...(p.branch && { branch: p.branch }) });
       }
-      // Mensagem que chegou com o turno fechando abre outro turno no mesmo processo: cada um responde, e as falas vão juntas.
-      // A fala de um turno que fechava quando a mensagem do meio chegou já fica no bloco de antes dela (partes-do-turno.mjs): não repete.
+      // A message arriving with the turn closing opens another turn on the same process: each answers, and the speeches go together.
+      // The speech of a turn closing when the midway message arrived already stays in the block before it (partes-do-turno.mjs): not repeated.
       const ditas = new Set(cortesValidos().filter((i) => i.tipo === 'lida' && i.parcial.trim()).map((i) => separarResumo(i.parcial).resposta.trim()));
       const falas = (r.falas ?? []).map((t) => separarResumo(t).resposta).filter((t) => t.trim() && !ditas.has(t.trim()));
-      // Turno cortado sem `result` (semResposta): a fala dele ficou pela metade e não entra; valem as dos turnos que fecharam.
+      // A turn cut without `result` (semResposta): its speech was left half done and does not go in; those of the closed turns count.
       let mensagem = (falas.length > 1 || (semResposta.length && falas.length) ? falas.join('\n\n') : resposta) || '(sem texto)';
-      // Prospecção: proposta só se aprova no cartão; opção de "aprovar" na fala sai e uma linha aponta o cartão.
+      // Prospecting: a proposal is only approved on the card; an "approve" option in the speech leaves and a line points to the card.
       if (ehProspeccao) mensagem = semAprovacaoNaFala(mensagem).texto;
       if (retomou) mensagem = `${AVISO_RETOMOU}\n\n${mensagem}`;
       else if (recomecou) mensagem = `_O Claude não achou a conversa anterior; comecei uma nova, sem o histórico dela._\n\n${mensagem}`;
-      // As notas do painel no fim da resposta saem na língua da pessoa.
+      // The dashboard notes at the end of the reply come out in the person's language.
       const lingua = idiomaDaPessoa(raiz, pessoa), notaNossa = (texto) => { mensagem += `\n\n${fraseEm(lingua, texto)}`; }, notaPronta = (texto) => { mensagem += `\n\n_${texto}_`; };
       if (semResposta.length) notaNossa(`_O Claude parou antes de responder ${semResposta.length === 1 ? 'à sua última mensagem; ela não entrou' : `às suas ${semResposta.length} últimas mensagens; elas não entraram`} nesta resposta._`);
       if (semNavegador) notaNossa(`_O navegador ${semNavegador} não respondeu; esta mensagem rodou sem navegador._`);
@@ -921,19 +921,19 @@ export function criarClaudeCode({ raiz, env = process.env, estadoPassos, agora =
       if (f.foraDoCommit?.length) notaNossa(`_Imagens novas ficaram fora do commit (navegador ligado): ${f.foraDoCommit.slice(0, 5).join(', ')}${f.foraDoCommit.length > 5 ? (lingua === 'en' ? ` and ${f.foraDoCommit.length - 5} more` : ` e mais ${f.foraDoCommit.length - 5}`) : ''}. Estão na worktree ${p.cwd}; peça para commitar se forem de propósito._`);
       if (f.recusados?.length) notaNossa(`_Ficou fora do commit o que este agente não pode gravar: ${f.recusados.slice(0, 5).join(', ')}${f.recusados.length > 5 ? (lingua === 'en' ? ` and ${f.recusados.length - 5} more` : ` e mais ${f.recusados.length - 5}`) : ''}._`);
       if (f.mudou) {
-        // Deu certo no brain: nada a dizer. A linha técnica é de quem ligou os detalhes técnicos em Ajustes.
+        // Worked on the brain: nothing to say. The technical line is for whoever turned on technical details in Settings.
         let tecnico = false;
-        try { tecnico = preferenciasDe(raiz, pessoa).tecnico; } catch { /* sem perfil: vale o de fábrica, desligado */ }
+        try { tecnico = preferenciasDe(raiz, pessoa).tecnico; } catch { /* without profile: the factory one applies, off */ }
         if (f.juntou && tecnico) notaNossa(f.deploy ? `_Juntado em \`${f.em}\`: lint e testes passaram. Sobe na VPS em até 1 min._` : `_Juntado em \`${f.em}\`: lint e testes passaram._`);
         if (f.main) notaNossa(`_Enviado para \`${f.main}\` (${f.commit})._`);
         if (f.aviso) notaPronta(motivoEm(lingua, f.aviso));
         if (f.pr) notaNossa(`_PR rascunho: ${f.pr}_`);
-        // Só o motivo, numa linha: o relatório do lint ou dos testes não é resposta ao que o dono pediu e fica no log do painel.
+        // Only the reason, in one line: the lint or test report is not an answer to what the owner asked and stays in the dashboard log.
         if (f.erro) notaPronta(motivoEm(lingua, f.erro));
         if (f.tecnico && tecnico) notaPronta(motivoEm(lingua, f.tecnico));
         if (f.detalhe) console.error(`Painel: a conversa ${id} não entrou no brain: ${mascarar(f.detalhe, segredos())}`);
       }
-      // A resposta final também passa pela máscara: nem o banco, nem a resposta, nem o push levam segredo.
+      // The final reply also goes through the mask: neither the database, the reply nor the push carry a secret.
       mensagem = mascarar(mensagem, segredos());
       return comMeio({ mensagem, custo: null, modelo, uso: r.uso, ...(conta && { conta }), ...(p.branch && { branch: p.branch }), ...(respostaAoMeio && { respostaAoMeio }) });
     } catch (e) {
@@ -941,15 +941,15 @@ export function criarClaudeCode({ raiz, env = process.env, estadoPassos, agora =
       if (trabalhou) visto.leu('claude', id);
       throw e;
     } finally {
-      if (tmpDaCaixa) try { rmSync(tmpDaCaixa, { recursive: true, force: true }); } catch { /* fica na temporária */ }
+      if (tmpDaCaixa) try { rmSync(tmpDaCaixa, { recursive: true, force: true }); } catch { /* stays in the temporary */ }
       if (pastaDoRestrito) try { tirarLinksParaFora(pastaDoRestrito); } catch (e) { console.error(`Painel: não conferi os links da pasta do agente: ${e?.message ?? e}`); }
       doTurno?.fechar(); entrada.ouvindo = false; passo({ tipo: 'fim' }); soltarTrava(trava, entrada); soltarVaga(); await soltarExecucao('interrompida').catch(() => {}); await gasto.gravar(); }
   }
 
-  // Mensagem do dono com o turno do Claude Code em curso nesta conversa: vai ao stdin do processo e entra na próxima pausa entre
-  // passos, sem parar o trabalho. `agora` ("Rodar agora", Esc): corta o passo em curso e a mensagem abre o turno seguinte. Sem
-  // turno que ouça (nenhum, fechando, resumo, rotina, processo morto), volta `{ entregue: false }` e o painel a manda como o
-  // próximo turno. Com o processo ainda abrindo, ela espera e entra quando ele abrir. Não pega a trava: é do turno em curso.
+  // The owner's message with the Claude Code turn in progress in this conversation: goes to the process stdin and enters at the next pause between
+  // steps, without stopping the work. `agora` ("Run now", Esc): cuts the step in progress and the message opens the next turn. Without
+  // a listening turn (none, closing, summary, routine, dead process), returns `{ entregue: false }` and the dashboard sends it as the
+  // next turn. With the process still opening, it waits and enters when it opens. Does not take the lock: it belongs to the turn in progress.
   function mensagemNoMeio({ conversa, pessoa, texto, anexos, agora: jaNaHora = false }) {
     if (typeof conversa !== 'string' || !UUID.test(conversa)) throw erro(400, 'Conversa inválida.');
     const id = conversa.toLowerCase();
@@ -962,7 +962,7 @@ export function criarClaudeCode({ raiz, env = process.env, estadoPassos, agora =
       pedido: `${conferida.arquivos.length ? `${notaDeAnexosDoClaude(anexosDaEntrada(pessoa, t.agente, conferida.arquivos))}\n\n` : ''}${conferida.texto}\n\n${OUVIU_NO_MEIO}`,
     };
     if (!t.controle) { t.espera.push(m); t.meio.push(m); t.mudouMeio?.(); return { entregue: true, id: m.id }; }
-    // Sem await entre interromper e enviar: o turno cortado já tem a mensagem que abre o próximo.
+    // No await between interrupting and sending: the cut turn already has the message that opens the next one.
     if (jaNaHora) t.controle.interromper();
     if (t.controle.enviar(m.pedido, m.id) !== true) return { entregue: false };
     m.entregue = true;
@@ -971,7 +971,7 @@ export function criarClaudeCode({ raiz, env = process.env, estadoPassos, agora =
     return { entregue: true, id: m.id };
   }
 
-  // "Rodar agora" (ou Esc) com mensagens já entregues e ainda não lidas: corta o passo em curso para o Claude lê-las já.
+  // "Run now" (or Esc) with messages already delivered and not yet read: cuts the step in progress for Claude to read them now.
   function naFrente({ conversa, pessoa }) {
     if (typeof conversa !== 'string' || !UUID.test(conversa)) throw erro(400, 'Conversa inválida.');
     const t = ocupados.get(`${pessoa}:${conversa.toLowerCase()}`);
@@ -980,9 +980,9 @@ export function criarClaudeCode({ raiz, env = process.env, estadoPassos, agora =
     return { entregue: t.controle.enviar(PAROU_PARA_OUVIR) === true };
   }
 
-  // "Resumir e continuar em conversa nova" numa conversa do Claude Code: o mesmo pedido do gateway (PEDIDO_DE_RESUMO), na sessão
-  // da conversa (--resume, na worktree dela e na mesma conta), sem nenhuma tool nem MCP. Divide a trava com o envio. O texto
-  // volta para o painel abrir a conversa nova, que tem outro id e por isso começa outra sessão; nada é gravado aqui.
+  // "Summarize and continue in a new conversation" on a Claude Code conversation: the same request as the gateway (PEDIDO_DE_RESUMO), on the
+  // conversation session (--resume, in its worktree and on the same account), without any tool or MCP. Shares the lock with sending. The text
+  // returns for the dashboard to open the new conversation, which has another id and so starts another session; nothing is written here.
   const resumir = async (pedido) => (refuseChat(raiz, pedido?.agente), comTurno({ pessoa: pedido?.pessoa, agente: pedido?.agente, modelo: pedido?.modelo ?? CLAUDE_CODE.ref, sessao: String(pedido?.conversa).toLowerCase(), conversa: pedido?.conversa, canal: 'sistema' }, (turno) => rodarResumo(pedido, turno)));
   async function rodarResumo({ conversa, pessoa, conta = 'pessoal', modelo = CLAUDE_CODE.ref, sinal } = {}, turno) {
     if (typeof conversa !== 'string' || !UUID.test(conversa)) throw erro(400, 'Conversa inválida.');
@@ -1030,31 +1030,31 @@ export function criarClaudeCode({ raiz, env = process.env, estadoPassos, agora =
     return { resumo: resumoDaResposta(mascarar(texto, segredos())), custo: null, modelo, uso: r.uso ?? null, ...(conta && { conta }) };
   }
 
-  // Etapa da esteira (Desenvolvedor): o mesmo preparo do `enviar` (conta, worktree do card, navegador, instruções e Composio
-  // do agente), com stdin aberto e sem --restricted (decisão 7: a única exceção ao modo da conversa comum). Sem `ocupados`
-  // nem o 503: a vez do card é do orquestrador (ops/esteira/esteira.mjs), que também segura o deploy com `durante`.
-  // `navegador: { saida, perfil }` (no qa e no dev, quando a esteira pede): Chromium próprio da etapa (configMcpDoQa), sem a conta
-  // `navegador` nem o Chromium compartilhado; o perfil some no fim, os prints ficam. A etapa qa nunca usa o compartilhado.
-  // `pluginDirs`: o plugin com as skills que só o motor tem (ops/esteira/skills-do-motor.mjs), além do superpowers; só vale
-  // dentro de estado/esteira/.
-  // O Review e a Segurança só leem (TOOLS_CONFERENCIA e configuracaoDaConferencia): sem terminal, sem gravar arquivo, sem navegador,
-  // conexões nem a tool `aprender`. O relatório é a última fala, que a esteira grava.
-  // Card do chat (`exigePlano: true`): até o dono aprovar o plano, nenhuma etapa tem terminal, rede, conexão ou navegador, e só se grava na
-  // pasta do card (configuracaoDoPlano). O pedido dele pode ter saído de um texto que o chat leu, e uma rotina o cria sem ninguém olhando.
+  // Pipeline stage (Developer): the same preparation as `enviar` (account, card worktree, browser, instructions and the agent's
+  // Composio), with stdin open and without --restricted (decision 7: the only exception to the common conversation mode). Without `ocupados`
+  // or the 503: the card's turn belongs to the orchestrator (ops/esteira/esteira.mjs), which also holds the deploy with `durante`.
+  // `navegador: { saida, perfil }` (in qa and dev, when the pipeline asks): the stage's own Chromium (configMcpDoQa), without the
+  // `navegador` account or the shared Chromium; the profile vanishes at the end, the screenshots stay. The qa stage never uses the shared one.
+  // `pluginDirs`: the plugin with the skills only the engine has (ops/esteira/skills-do-motor.mjs), besides superpowers; only counts
+  // inside estado/esteira/.
+  // Review and Security only read (TOOLS_CONFERENCIA and configuracaoDaConferencia): no terminal, no file writing, no browser,
+  // connections or the `aprender` tool. The report is the last speech, which the pipeline writes.
+  // Chat card (`exigePlano: true`): until the owner approves the plan, no stage has terminal, network, connection or browser, and writes only in the
+  // card folder (configuracaoDoPlano). Its request may have come from a text the chat read, and a routine creates it with nobody watching.
   const rodarEtapa = async (pedido) => comTurno({ pessoa: pedido.card.pessoa, agente: pedido.card.agente, modelo: pedido.card.modelo ?? CLAUDE_CODE.ref, sessao: String(pedido.card.conversa).toLowerCase(), conversa: pedido.card.conversa, canal: 'fabrica', card: pedido.card.numero, etapa: pedido.etapa }, (turno) => rodarEtapaDoCard(pedido, turno));
   async function rodarEtapaDoCard({ card, etapa, texto, sessao, primeira, extraDirs = [], pluginDirs = [], aoPergunta, aoControle, aoEvento = null, aoProcesso, sinal, navegador = null }, turno) {
     const id = String(card.conversa).toLowerCase();
     turno.abrir();
-    // Card sem repo espera a resposta do dono (a etapa nem começa); slug torto nunca chega ao gh nem ao git.
+    // A card without repo waits for the owner's answer (the stage does not even start); a crooked slug never reaches gh or git.
     if (!repoValido(card.repo)) throw new Error('O card não tem um repo válido: escolha o repo antes de rodar a etapa.');
-    // Card no DeepSeek: a chave do OpenCode e a pasta dele, como no `enviar`, sem conta nem limite da assinatura. Sem a
-    // chave a etapa falha (o card trava com a frase) antes de tocar em qualquer coisa: nunca cai na conta do Claude.
+    // Card on DeepSeek: the OpenCode key and folder, as in `enviar`, without account or subscription limit. Without the
+    // key the stage fails (the card locks with the sentence) before touching anything: never falls to the Claude account.
     const motor = motorDoTurno({ modelo: card.modelo, conta: card.conta ?? 'pessoal' });
     if (motor.semChave) { turno.porque({ tipo: 'chave', frase: SEM_CHAVE_DO_DEEPSEEK }); throw new Error(SEM_CHAVE_DO_DEEPSEEK); }
     const { deepseek, conta, versao, guardarUso } = motor;
     const { envConta, provedor } = motor.preparar();
-    // O card do brain segue o fluxo de brain do ciclo (repo null), sem clonar o brain em reposDir; o slug vai à parte, para
-    // o push do card conferir o remoto do brain contra ele. Os outros: pasta por dono (pastaDoRepo) e clone conferido.
+    // The brain card follows the cycle's brain flow (repo null), without cloning the brain into reposDir; the slug goes apart, for
+    // the card push to check the brain remote against it. The others: folder per owner (pastaDoRepo) and checked clone.
     let repo = null;
     const cliente = lerCliente(raiz);
     const soLeitura = listaSoLeitura(cliente.repos?.soLeitura);
@@ -1069,13 +1069,13 @@ export function criarClaudeCode({ raiz, env = process.env, estadoPassos, agora =
     });
     const agente = card.agente;
     const proprio = (etapa === 'qa' || etapa === 'dev') && navegador?.saida && navegador?.perfil ? navegador : null;
-    // O perfil é apagado no fim: só vale dentro de estado/esteira/ da raiz, nunca um caminho qualquer.
+    // The profile is deleted at the end: only counts inside the root's estado/esteira/, never any path.
     if (proprio && ![proprio.saida, proprio.perfil].every((p) => dentroDe(pastaEsteira(raiz), p))) throw new Error('Pastas do navegador da etapa fora de estado/esteira.');
-    // Navegador: o próprio da etapa (qa e dev), ou o da conversa (sem aviso quando está fora do ar); o qa nunca usa o compartilhado.
-    // "Aprende com você" (decisão do dono de 19 dez 2026): com a chave ligada no agente, as anotações da pessoa e a tool
-    // `aprender` vão a toda etapa, como no chat. Desligada (o padrão de quem já existia), a etapa fica como era.
-    // O QA não recebe conta nenhuma (só o navegador do teste): as conexões entram nas outras etapas. A Composio da etapa segue
-    // com uma tool por ação, como sempre (sem `composioPorBusca`): o card do Desenvolvedor não muda.
+    // Browser: the stage's own (qa and dev), or the conversation's (without notice when offline); qa never uses the shared one.
+    // "Learns with you" (owner's decision of 19 Dec 2026): with the key on in the agent, the person's notes and the `aprender`
+    // tool go to every stage, as in chat. Off (the default of those that already existed), the stage stays as it was.
+    // QA receives no account (only the test browser): the connections go into the other stages. The stage's Composio stays
+    // with one tool per action, as always (without `composioPorBusca`): the Developer card does not change.
     const soConfere = DA_REVISAO.includes(etapa), semPlano = card.exigePlano === true && !soConfere, pastaDoCard = semPlano ? pastaDeTrabalho(raiz, card.numero) : null;
     const extras = await extrasDaEntrada({ pessoa: card.pessoa, agente, id, perfil: {
       navegador: semPlano ? 'nenhum' : proprio ?? (etapa !== 'qa' && !soConfere ? 'conversa' : 'nenhum'), prospeccaoDoDono: false, memoriaSoComAprende: true,
@@ -1083,16 +1083,16 @@ export function criarClaudeCode({ raiz, env = process.env, estadoPassos, agora =
     } });
     const sistema = semPlano ? [extras.sistema, SEM_PLANO_AINDA(pastaDoCard)].filter(Boolean).join('\n\n') : extras.sistema, mcpConfig = soConfere || semPlano ? null : extras.mcpConfig;
     const ajudantes = { script: HOOK_AJUDANTES, pasta: pastaDosAjudantes(raiz), limite: LIMITE_DE_AJUDANTES_DO_CARD };
-    // O Chromium próprio da etapa é limpo, sem login de ninguém: nunca pergunta. O da conversa segue a regra do chat.
+    // The stage's own Chromium is clean, without anyone's login: never asks. The conversation's follows the chat rule.
     const settings = semPlano ? configuracaoDoPlano({ ajudantes, node: process.execPath, hook: HOOK_SO_NA_PASTA, pasta: pastaDoCard, raiz })
       : soConfere ? configuracaoDaConferencia({ ajudantes, node: process.execPath })
-        // No card do chat, anexos/ é do dono em toda etapa: só o motor grava lá.
+        // In the chat card, anexos/ is the owner's at every stage: only the engine writes there.
         : soLeituraEm(settingsDaEntrada({ p, soLeitura, pessoa: card.pessoa, agente, id, extras, ajudantes, vigiaNavegador: !proprio }), card.exigePlano != null ? [join(pastaDeTrabalho(raiz, card.numero), PASTA_DOS_ANEXOS)] : []);
     const { passo, aoEvento: aoEventoDoTurno } = passosDoTurno(id, { etapa: true, daEsteira: aoEvento, turno });
-    // A mensagem que o dono escreve no card com a etapa rodando (esteira.mjs, mandar: `enviar(texto, id, doDono)`) segue a regra do
-    // chat (meio-do-turno.mjs): o eco da leitura grava o passo `lida` (a tela fecha ali o bloco do que ele fez e põe a mensagem
-    // embaixo), o pensamento curto antes da próxima ferramenta vira a resposta (um `texto`, que a esteira grava como a fala que
-    // responde), a calada ganha o lembrete e, no fim, o turno curto (respostaAoMeio).
+    // The message the owner writes on the card with the stage running (esteira.mjs, mandar: `enviar(texto, id, doDono)`) follows the
+    // chat rule (meio-do-turno.mjs): the reading echo writes the `lida` step (the screen closes there the block of what it did and puts the message
+    // below), the short thought before the next tool becomes the reply (a `texto`, which the pipeline writes as the speech that
+    // answers), the silent one gets the reminder and, at the end, the short turn (respostaAoMeio).
     const doMeio = [];
     let controleVivo = null;
     const meio = criarMeioDoTurno({ mensagens: () => doMeio, controle: () => controleVivo, pode: () => !sinal?.aborted });
@@ -1108,8 +1108,8 @@ export function criarClaudeCode({ raiz, env = process.env, estadoPassos, agora =
       });
     };
     const aoLida = (idm) => { if (meio.leu(idm)) passo({ tipo: 'lida', id: idm }); };
-    // O relatório de quem revisa não aparece ao vivo como fala (a tela o mostra no bloco dele). Com os dois lados rodando, só o que
-    // começou primeiro escreve o texto ao vivo: ele tem um lugar só na tela.
+    // The reviewer's report does not appear live as speech (the screen shows it in its block). With both sides running, only the one that
+    // started first writes the live text: it has only one place on screen.
     const paraATela = (e) => {
       if (!soConfere || (e.tipo !== 'parcial' && e.tipo !== 'texto')) return e;
       if (e.tipo === 'parcial' && [...etapas].find((t) => t.conversa === id) !== registro) return null;
@@ -1117,42 +1117,42 @@ export function criarClaudeCode({ raiz, env = process.env, estadoPassos, agora =
       return t === e.texto ? e : t || e.tipo === 'parcial' ? { ...e, texto: t } : null;
     };
     const aoEventoComMeio = (e) => { const antes = meio.evento(e); if (antes) aoEventoDoTurno(antes); const visto = paraATela(e); if (visto) aoEventoDoTurno(visto); };
-    // Com o outro lado da revisão já rodando, a tela segue no mesmo bloco: um começo e um fim só.
+    // With the other side of the review already running, the screen stays in the same block: one start and one end only.
     if (!naEtapa(id)) passo({ tipo: 'inicio' });
     passo({ tipo: 'etapa', etapa });
-    // Modelo e esforço vêm do banco e vão ao argv: só o que a lista conhece passa. O Claude Code roda sem --model (como no
-    // chat) e o DeepSeek com o modelo do provedor; só a versão escolhida no pedido (claude-code:haiku) e o alias
-    // solto (card antigo, e o `sonnet` do modeloDaEtapa) vão em --model.
+    // Model and effort come from the database and go to argv: only what the list knows passes. Claude Code runs without --model (as in
+    // chat) and DeepSeek with the provider model; only the version chosen in the request (claude-code:haiku) and the loose
+    // alias (old card, and modeloDaEtapa's `sonnet`) go in --model.
     const modeloClaude = versao ?? (aliasAntigo(card.modelo) ? card.modelo : null);
     const esforco = CLAUDE_CODE.esforcos.includes(card.esforco) ? card.esforco : null;
     const registro = { dono: card.pessoa, conversa: id, texto, desde: agora(), conta, modelo: deepseek || versao ? card.modelo : CLAUDE_CODE.ref, modeloClaude, esforco, agente: agente && agente !== REVY ? agente : null, card: card.numero, etapa };
     etapas.add(registro);
-    // Login expirado, chave recusada ou modelo fora do ar (4xx definitivo): o motivo do card leva a mesma frase do chat, no lugar
-    // do texto cru do CLI. O resto (silêncio, tempo, limite, cancelamento, sessão sumida e qualquer outro erro) segue como era,
-    // no nome do modelo do card. Falhar ao ler não troca nada.
+    // Expired login, refused key or model down (definitive 4xx): the card reason carries the same sentence as chat, in place of
+    // the raw CLI text. The rest (silence, time, limit, cancellation, vanished session and any other error) stays as it was,
+    // under the card model name. Failing to read swaps nothing.
     const fraseDaFalha = async (falha, lancou) => {
       const cru = (lancou ? falha?.message : falha?.erro) ?? '';
-      if (SEM_CONVERSA_NA_ESTEIRA.test(cru)) turno.esquecer(); // a esteira recomeça em sessão nova: ainda não houve resposta
+      if (SEM_CONVERSA_NA_ESTEIRA.test(cru)) turno.esquecer(); // the pipeline restarts in a new session: there was no reply yet
       if (falha?.cancelado || falha?.limite || SEM_CONVERSA_NA_ESTEIRA.test(cru)) return null;
       try {
         const f = await falhaDoClaude(falha, { lancou, deepseek, conta, modelo: card.modelo, dica: async () => (await estado({ forcar: true, conta })).dica });
         turno.porque(f, cru);
-        // `semLogin`: a esteira segura os outros cards desta conta. O DeepSeek não usa conta.
+        // `semLogin`: the pipeline holds the other cards of this account. DeepSeek uses no account.
         if (f.tipo === 'login' && !deepseek) falha.semLogin = true;
         if (f.tipo !== 'outro') return f.frase;
-        // O resto segue com o texto do CLI, mas no nome do modelo do card: a esteira só põe "O Claude terminou com erro:" na
-        // frente do que vem sem `fraseDoPainel`, e o card no DeepSeek ou no Ember não é o Claude.
+        // The rest goes on with the CLI text, but under the card model name: the pipeline only puts "Claude ended with error:" in
+        // front of what comes without `fraseDoPainel`, and a card on DeepSeek or Ember is not Claude.
         return lancou || !deepseek ? null : `O ${nomeDoModelo(card.modelo, env)} terminou com erro: ${falha?.erro ?? ''}`;
       } catch { return null; }
     };
-    // Um processo da etapa por vez: o de antes nesta sessão (parado, no limite, ou o painel que reiniciou) já fechou, e os ajudantes
-    // que o hook ainda conta dele não existem.
+    // One stage process at a time: the previous one on this session (stopped, at the limit, or the dashboard that restarted) already closed, and the
+    // helpers the hook still counts for it do not exist.
     esquecerAjudantes(raiz, sessao);
     try {
-      // Texto ao vivo (`parciais`), como no chat: só vai aos passos da conversa do card (passosDoTurno), nunca à esteira.
+      // Live text (`parciais`), as in chat: only goes to the steps of the card conversation (passosDoTurno), never to the pipeline.
       let r = await rodar({ bin, binArgs, cwd: p.cwd, texto, sessao, primeira, settings, esteira: true, livre: !semPlano, leitura: false, mcpConfig, sistema, pluginDirs: [PASTA_SUPERPOWERS, ...pluginDirs.filter((d) => dentroDe(pastaEsteira(raiz), d))], extraDirs, modelo: modeloClaude, provedor, esforco: esforco ?? undefined, parciais: true, sinal,
         ...(semPlano && { ferramentas: TOOLS_DO_PLANO, soNaPasta: pastaDoCard }),
-        // A resposta a card parado só lê: não edita, não roda comando, não chama ajudante.
+        // The reply to a stopped card only reads: does not edit, does not run commands, does not call a helper.
         ...(etapa === 'resposta' && { ferramentas: TOOLS_LEITURA }), ...(soConfere && { ferramentas: TOOLS_CONFERENCIA }),
         aoEvento: aoEventoComMeio, aoPergunta, aoControle: aoControleDaEtapa, aoLida, ...(aoProcesso && { aoProcesso }), ...(envConta && { env: envConta }),
         aoSessao: () => ciclo.iniciou(id) });
@@ -1160,9 +1160,9 @@ export function criarClaudeCode({ raiz, env = process.env, estadoPassos, agora =
       turno.gastou(r);
       guardarUso(r?.janelas);
       controleVivo = null;
-      // Mensagem lida e ainda sem resposta no fim do processo (nem texto, nem pensamento curto, nem depois do lembrete): mais um
-      // turno na mesma sessão, só de leitura, para responder a ela. A resposta vai à esteira como `texto` com `respostaAoMeio` e
-      // os ids, e entra na conversa do card logo depois da fala final. Falhar aqui não derruba a etapa.
+      // A message read and still unanswered at the end of the process (no text, no short thought, not even after the reminder): one more
+      // turn on the same session, read only, to answer it. The reply goes to the pipeline as `texto` with `respostaAoMeio` and
+      // the ids, and enters the card conversation right after the final speech. Failing here does not bring down the stage.
       const caladas = !r?.erro && !sinal?.aborted ? meio.caladas() : [];
       if (caladas.length) {
         try {
@@ -1177,7 +1177,7 @@ export function criarClaudeCode({ raiz, env = process.env, estadoPassos, agora =
           if (!e?.cancelado) console.error(`Painel: o turno que respondia à mensagem do meio do card falhou: ${e?.message ?? e}`);
         }
       }
-      // `fraseDoPainel`: a esteira usa o `erro` como motivo do card, sem o "O Claude terminou com erro:" na frente.
+      // `fraseDoPainel`: the pipeline uses `erro` as the card reason, without "Claude ended with error:" in front.
       const frase = r?.erro ? await fraseDaFalha(r, false) : null;
       if (frase) r = { ...r, erro: frase, fraseDoPainel: true };
       return r;
@@ -1190,19 +1190,19 @@ export function criarClaudeCode({ raiz, env = process.env, estadoPassos, agora =
     } finally {
       etapas.delete(registro);
       if (!naEtapa(id)) passo({ tipo: 'fim' });
-      // O `rodar` só volta com o scope da etapa parado: o Chromium já saiu e o perfil pode sumir.
-      if (proprio) await rm(proprio.perfil, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(() => { /* o recuperar apaga o que sobrar */ });
+      // `rodar` only returns with the stage scope stopped: Chromium has already exited and the profile can vanish.
+      if (proprio) await rm(proprio.perfil, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(() => { /* the recovery deletes whatever is left */ });
     }
   }
 
-  // Rotina por evento (Task 2.5): o `claude` de uma rotina, sem ninguém olhando, com o token do `gh` do servidor. O token vai
-  // só ao `env` do filho: nunca ao argv, ao log, ao erro nem ao resultado (os dois passam pela máscara com ele). Sem passos de
-  // conversa, sessão nova por execução, nunca livre nem esteira: --restricted, --strict-mcp-config sem MCP, dontAsk e
-  // --tools TOOLS_ROTINA (execucao.mjs). Read/Glob/Grep ficam presos ao cwd e aos extraDirs pelo --restricted; o Bash, ao hook
-  // da rotina nas settings. `safe.bareRepository=explicit` pelo ambiente: um repositório plantado pela PR não roda a config dele.
-  // `core.symlinks=false` também: o link que a PR traz vira arquivo de texto no checkout, no merge e no clone (a worktree já nasce
-  // assim, repos.mjs), e ler por ele não chega a arquivo de fora. O ambiente ganha da config do repositório; `git -c` pede.
-  // `quem`: { pessoa, agente, rotina }, para a linha da tela Monitor.
+  // Event routine (Task 2.5): a routine's `claude`, with nobody watching, with the server's `gh` token. The token goes
+  // only to the child `env`: never to argv, log, error or result (both go through the mask with it). Without conversation
+  // steps, a new session per run, never free or pipeline: --restricted, --strict-mcp-config without MCP, dontAsk and
+  // --tools TOOLS_ROTINA (execucao.mjs). Read/Glob/Grep are tied to cwd and extraDirs by --restricted; Bash, to the routine
+  // hook in the settings. `safe.bareRepository=explicit` by environment: a repository planted by the PR does not run its config.
+  // `core.symlinks=false` too: the link the PR brings becomes a text file on checkout, merge and clone (the worktree is already born
+  // so, repos.mjs), and reading through it does not reach an outside file. The environment wins over the repository config; `git -c` asks.
+  // `quem`: { pessoa, agente, rotina }, for the Monitor screen row.
   const rodarRotina = async (pedido = {}) => { const sessao = randomUUID(); return comTurno({ ...pedido.quem, modelo: CLAUDE_CODE.ref, sessao, canal: 'rotina' }, (turno) => rodarRotinaDeEvento(pedido, sessao, turno)); };
   async function rodarRotinaDeEvento(pedido, sessao, turno) {
     const fora = Object.keys(pedido).find((k) => !CAMPOS_DA_ROTINA.includes(k));
@@ -1246,8 +1246,8 @@ export function criarClaudeCode({ raiz, env = process.env, estadoPassos, agora =
   function cancelar({ conversa, pessoa }) {
     const t = ocupados.get(`${pessoa}:${String(conversa).toLowerCase()}`);
     if (!t) return false;
-    // Depois que o Claude terminou, o que resta é lint, teste e junção. O lint e os testes param (o commit fica na branch e nada
-    // é juntado); a junção e o push, um passo só, terminam. Sem o controle (ainda abrindo o fechamento), o de antes.
+    // After Claude finished, what is left is lint, test and merge. Lint and tests stop (the commit stays on the branch and nothing
+    // is merged); the merge and push, one step, finish. Without the control (closing still opening), the old way.
     if (t.fase === 'fechando') {
       if (!t.pararFecho) return { fechando: true };
       t.pararFecho.abort();
@@ -1256,14 +1256,14 @@ export function criarClaudeCode({ raiz, env = process.env, estadoPassos, agora =
     t.parar.abort();
     return true;
   }
-  // Agentes que perderam um projeto (server.mjs): o turno deles para, porque a worktree em que trabalham tem o que não é mais deles.
-  // O que já está fechando termina: o commit relê a regra (recorte.mjs).
+  // Agents that lost a project (server.mjs): their turn stops, because the worktree they work in has what is no longer theirs.
+  // What is already closing finishes: the commit rereads the rule (recorte.mjs).
   function pararQuemPerdeu(ids) {
     for (const t of ocupados.values()) if (ids.includes(t.agente) && t.fase === 'rodando') { t.perdeu = true; t.parar.abort(); }
   }
-  // Com modelo, esforço e conta: a página recarregada no meio do turno reabre a conversa como estava.
-  // As etapas da esteira entram com o card e a etapa: a conversa do card adota o turno como qualquer outro.
-  // `meio`: as mensagens do meio do turno, para a página que abre com ele rodando (F5) pô-las no lugar em que ele as leu.
+  // With model, effort and account: a page reloaded mid-turn reopens the conversation as it was.
+  // Pipeline stages enter with card and stage: the card conversation adopts the turn like any other.
+  // `meio`: the midway messages, so the page that opens with it running (F5) puts them where it read them.
   const andamento = (pessoa) => [...ocupados.values(), ...[...etapas].filter((t, i, todas) => todas.findIndex((x) => x.conversa === t.conversa) === i)].filter((t) => t.dono === pessoa && !t.resumo).map(({ conversa, texto, desde, esforco, conta, modelo, modeloClaude, agente, card, etapa, meio }) => ({ conversa, texto, desde, modelo, ...(card !== undefined && { modeloClaude: modeloClaude ?? null }), ...(agente && { agente }), ...(esforco && { esforco }), ...(conta && { conta }), ...(card !== undefined && { card, etapa }), ...(Array.isArray(meio) && meio.length && { meio: meio.map(({ id: idm, texto: t, anexos: a, quando, lida }) => ({ id: idm, texto: t, anexos: a, quando, lida })) }) }));
 
 
@@ -1276,19 +1276,19 @@ export function criarClaudeCode({ raiz, env = process.env, estadoPassos, agora =
 
   const listarNavegadores = () => disponiveis({ env });
 
-  // Pede ao CLI (prompt mínimo, modelo barato) o uso corrente das janelas da conta. Uma por conta de cada vez.
+  // Asks the CLI (minimal prompt, cheap model) the current usage of the account windows. One per account at a time.
   const atualizando = new Map();
-  // A conta tem algo rodando agora (um turno ou a leitura do uso)? Renomear ou remover espera acabar.
+  // Does the account have something running now (a turn or the usage reading)? Rename or remove waits for it to end.
   const emUso = (conta) => atualizando.has(conta) || [...ocupados.values(), ...etapas, ...rotinas].some((t) => t.conta === conta);
   function atualizarLimites(conta) {
     if (atualizando.has(conta)) return atualizando.get(conta);
     const envConta = ambienteDaConta(conta);
     const promessa = (async () => {
-      // Gasta modelo: ambiente pela lista de permitidas (nada do .env, sem chave de API) e fora do workspace, para não ler CLAUDE.md nem settings do projeto.
+      // Spends model: environment by the allow list (nothing of .env, no API key) and outside the workspace, so it does not read CLAUDE.md or project settings.
       const ambiente = { ...ambienteDoFilho(process.env), ...(envConta ?? {}) };
       for (const k of SEM_CHAVE) delete ambiente[k];
       prepararConta(conta);
-      // --restricted: sem settings nem hooks do usuário da conta, como no rodar.
+      // --restricted: without the account user's settings or hooks, as in rodar.
       const r = await executarLimites(bin, ['-p', 'ok', '--model', 'haiku', '--output-format', 'stream-json', '--verbose', '--restricted', '--strict-mcp-config', '--tools', ''], { tempo: 60000, cwd: tmpdir(), ambiente });
       const fluxo = criarFluxo();
       for (const linha of String(r?.stdout ?? '').split('\n')) fluxo.linha(linha);

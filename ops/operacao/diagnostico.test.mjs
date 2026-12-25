@@ -14,7 +14,7 @@ function raiz(pessoas = { ana: {} }) {
   return r;
 }
 
-test("diagnóstico offline informa pré-condições sem credenciais ou dados privados", () => {
+test("offline diagnostic reports preconditions without credentials or private data", () => {
   const r = raiz({ ana: { numero: "+5551900000001" } });
   const d = diagnostico.diagnosticar(r, { ambiente: { OPENCLAW_GATEWAY_TOKEN: "ficticio", OPENCODE_API_KEY: "ficticio", BRAIN_DB_URL: "postgres://ficticio" } });
   assert.equal(d.pronto, true);
@@ -23,7 +23,7 @@ test("diagnóstico offline informa pré-condições sem credenciais ou dados pri
   assert.equal(diagnostico.diagnosticar(r, { ambiente: { OPENCLAW_GATEWAY_TOKEN: "x", OPENCODE_API_KEY: "x" } }).pronto, false);
 });
 
-test("diagnóstico informa o Telegram (token e id do dono) sem exibir valores", () => {
+test("diagnostic reports Telegram (token and owner id) without showing values", () => {
   const achar = (d, id) => d.verificacoes.find((v) => v.id === id)?.estado;
   const sem = diagnostico.diagnosticar(raiz({ gustavo: { dono: true, telegram: null } }), { ambiente: {} });
   assert.equal(achar(sem, "TELEGRAM_BOT_TOKEN"), "pendente");
@@ -34,7 +34,7 @@ test("diagnóstico informa o Telegram (token e id do dono) sem exibir valores", 
   assert.doesNotMatch(JSON.stringify(com), /segredo-ficticio|1000000009/);
 });
 
-test("diagnóstico conta o grupo Brain do Telegram como canal de alerta, além do email", () => {
+test("diagnostic counts Telegram Brain group as alert channel, besides email", () => {
   const achar = (d, id) => d.verificacoes.find((v) => v.id === id);
   const telegram = { gustavo: { dono: true, telegram: { id: 1000000009, grupo: -1001, topicos: { alertas: 5 } } } };
   const AMB = { TELEGRAM_BOT_TOKEN: "123:segredo-ficticio" };
@@ -46,7 +46,7 @@ test("diagnóstico conta o grupo Brain do Telegram como canal de alerta, além d
   assert.equal(achar(diagnostico.diagnosticar(raiz(), { ambiente: email }), "alerta").estado, "ok");
 });
 
-test("diagnóstico distingue integração sem credencial e não executa serviço", () => {
+test("diagnostic distinguishes credentialless integration and runs no service", () => {
   const r = raiz({ ana: { dono: true } });
   writeFileSync(arquivoIntegracoes(r), JSON.stringify({ plaud: { url: "${PLAUD_MCP_URL}", tools: ["listar_gravacoes"] } }));
   const d = diagnostico.diagnosticar(r, { ambiente: {} });
@@ -55,7 +55,7 @@ test("diagnóstico distingue integração sem credencial e não executa serviço
   assert.deepEqual(readdirSync(join(r, "config")).sort(), ["integracoes.json", "pessoas.json"]);
 });
 
-test("registro corrompido não imprime conteúdo nem lança no diagnóstico", () => {
+test("corrupted registry neither prints content nor throws in diagnostic", () => {
   const r = raiz();
   writeFileSync(arquivoPessoas(r), "{conteudo-privado-ficticio");
   const d = diagnostico.diagnosticar(r, { ambiente: {} });
@@ -64,7 +64,7 @@ test("registro corrompido não imprime conteúdo nem lança no diagnóstico", ()
   assert.doesNotMatch(JSON.stringify(d), /conteudo-privado/);
 });
 
-test("MCP local responde sem modelo, conta, logs ou alteração do registro", () => {
+test("local MCP answers without model, account, logs or registry change", () => {
   const r = raiz();
   const antes = readdirSync(join(r, "config"));
   const res = diagnostico.verificarMcp(r, "ana");
@@ -73,7 +73,7 @@ test("MCP local responde sem modelo, conta, logs ou alteração do registro", ()
   assert.deepEqual(readdirSync(join(r, "config")), antes);
 });
 
-test("CLI funciona sem .env e sai com pendências, sem vazar o ambiente", () => {
+test("CLI works without .env and exits with pendings, without leaking environment", () => {
   const r = raiz();
   const res = spawnSync(process.execPath, [join(import.meta.dirname, "diagnostico.mjs"), "--json", "--mcp", "--raiz", r], { env: { PATH: process.env.PATH, SEGREDO_FICTICIO: "nao-expor-esta-string" }, encoding: "utf8" });
   assert.equal(res.status, 2, res.stderr);
@@ -82,7 +82,7 @@ test("CLI funciona sem .env e sai com pendências, sem vazar o ambiente", () => 
   assert.doesNotMatch(res.stdout + res.stderr, /nao-expor-esta-string/);
 });
 
-test("instalação local avisa quando o runtime do OpenClaw não é o fixo", () => {
+test("local install warns when OpenClaw runtime is not the pinned one", () => {
   const achar = (d) => d.verificacoes.find((v) => v.id === "openclaw-runtime");
   const motor = mkdtempSync(join(tmpdir(), "motor-"));
   writeFileSync(join(motor, "package.json"), JSON.stringify({ brain: { openclaw: "2026.9.6" } }));
@@ -99,14 +99,14 @@ test("instalação local avisa quando o runtime do OpenClaw não é o fixo", () 
   assert.equal(achar(diagnostico.diagnosticar(local, { ambiente: {}, motor })).estado, "ok");
 });
 
-test("instalação que não é local não tem a linha openclaw-runtime", () => {
+test("non-local install has no openclaw-runtime line", () => {
   const motor = mkdtempSync(join(tmpdir(), "motor-"));
   writeFileSync(join(motor, "package.json"), JSON.stringify({ brain: { openclaw: "2026.9.6" } }));
   const d = diagnostico.diagnosticar(raiz(), { ambiente: {}, motor });
   assert.equal(d.verificacoes.some((v) => v.id === "openclaw-runtime"), false);
 });
 
-// Um motor com o runtime em dia, para a linha openclaw-runtime não atrapalhar.
+// An engine with up-to-date runtime, so openclaw-runtime line does not interfere.
 function motorEmDia(t) {
   const motor = mkdtempSync(join(tmpdir(), "diagnostico-motor-"));
   writeFileSync(join(motor, "package.json"), JSON.stringify({ brain: { openclaw: "2026.9.6" } }));
@@ -124,7 +124,7 @@ function raizLocal(env) {
   return r;
 }
 
-test("instalação local lê o .env do workspace, só os nomes, e não cobra o que é da VPS", () => {
+test("local install reads workspace .env, names only, and does not charge what is VPS's", () => {
   const motor = motorEmDia();
   const r = raizLocal("OPENCLAW_GATEWAY_TOKEN=token-ficticio-1\nOPENCODE_API_KEY=chave-ficticia-2\nBRAIN_DB_URL=postgres://u:senha-ficticia-3@127.0.0.1:5434/brain\n");
   const d = diagnostico.diagnosticar(r, { ambiente: {}, motor });
@@ -137,7 +137,7 @@ test("instalação local lê o .env do workspace, só os nomes, e não cobra o q
   assert.equal(d.pronto, true);
 });
 
-test("instalação local sem modelo conectado: manda conectar, não marca pendente nem barra o pronto", () => {
+test("local install without connected model: says connect, does not mark pending or bar ready", () => {
   const motor = motorEmDia();
   const r = raizLocal("OPENCLAW_GATEWAY_TOKEN=token-ficticio-1\nBRAIN_DB_URL=postgres://u:s@127.0.0.1:5434/brain\n");
   const modelo = diagnostico.diagnosticar(r, { ambiente: {}, motor }).verificacoes.find((v) => v.id === "modelo");
@@ -146,7 +146,7 @@ test("instalação local sem modelo conectado: manda conectar, não marca penden
   assert.equal(diagnostico.diagnosticar(r, { ambiente: {}, motor }).verificacoes.some((v) => v.estado === "pendente" && /KEY|TOKEN/.test(v.id)), false);
 });
 
-test("instalação que não é local segue cobrando tudo, sem ler o .env", () => {
+test("non-local install keeps charging all, without reading .env", () => {
   const r = raiz({ ana: { dono: true } });
   writeFileSync(join(r, ".env"), "OPENCLAW_GATEWAY_TOKEN=token-ficticio-1\n");
   const d = diagnostico.diagnosticar(r, { ambiente: {} });
@@ -154,7 +154,7 @@ test("instalação que não é local segue cobrando tudo, sem ler o .env", () =>
   assert.equal(d.verificacoes.find((v) => v.id === "OPENCLAW_GATEWAY_TOKEN").estado, "pendente");
 });
 
-test("integração fora do ar aparece como pendente e não derruba o pronto", () => {
+test("down integration shows pending and does not take down ready", () => {
   const r = raiz({ ana: { numero: "+5551900000001" } });
   const ambiente = { OPENCLAW_GATEWAY_TOKEN: "x", OPENCODE_API_KEY: "x", BRAIN_DB_URL: "postgres://x" };
   const antes = diagnostico.diagnosticar(r, { ambiente });

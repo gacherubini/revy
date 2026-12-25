@@ -1,5 +1,5 @@
-// Config dos evals do modelo barato (#7). Um perfil só ("dono") com a pasta do
-// brain. Mesma política de tools de ops/agente/config.mjs.
+// Config of the cheap model evals (#7). A single profile ("dono") with the brain
+// folder. Same tool policy as ops/agente/config.mjs.
 //
 //   node ops/evals/rodar.mjs
 {
@@ -25,8 +25,8 @@
   agents: {
     ownership: "explicit",
     defaults: {
-      // Nenhuma skill do OpenClaw (clima, GitHub, Notion...): as da empresa o
-      // agente lê pela tool brain. Skill privada, quando existir, entra por perfil.
+      // No OpenClaw skill (weather, GitHub, Notion...): the company ones the
+      // agent reads through the brain tool. A private skill, when it exists, goes in per profile.
       skills: [],
       model: { primary: "opencode-go/deepseek-v4.1-flash" },
       timeoutSeconds: 120,

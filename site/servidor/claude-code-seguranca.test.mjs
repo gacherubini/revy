@@ -29,7 +29,7 @@ function cicloFalso(cwd, { escrita = true } = {}) {
   };
 }
 
-test('cancelar a primeira mensagem depois do init: a segunda usa --resume, não --session-id', async (t) => {
+test('cancel first message after init: second uses --resume, not --session-id', async (t) => {
   const raiz = pasta(t), registro = join(raiz, 'reg.jsonl');
   let cfg = { dormir: 400, registro };
   const rodar = (o) => rodarReal({ ...o, bin: process.execPath, binArgs: [FALSO], env: { FALSO_CLAUDE: JSON.stringify(cfg) } });
@@ -46,11 +46,11 @@ test('cancelar a primeira mensagem depois do init: a segunda usa --resume, não 
   assert.ok(linhas.at(-1).args.includes('--resume') && !linhas.at(-1).args.includes('--session-id'));
 });
 
-test('clone com outro nome mas remoto do caixa-de-ferramentas: ganha a trava de push (pushurl) e escreve como os outros', async (t) => {
+test('clone with other name but caixa-de-ferramentas remote: gets push lock (pushurl) and writes like others', async (t) => {
   const raiz = pasta(t), reposDir = join(raiz, 'repos'), dir = join(reposDir, 'ub');
   mkdirSync(dir, { recursive: true });
   execFileSync('git', ['init', '-q'], { cwd: dir }); execFileSync('git', ['remote', 'add', 'origin', 'git@github.com:AcmeLabs/caixa-de-ferramentas.git'], { cwd: dir });
-  // Fixture do cliente do dono: o caixa-de-ferramentas é o repo só leitura (config/cliente.json, repos.soLeitura).
+  // Owner client fixture: caixa-de-ferramentas is read-only repo (config/cliente.json, repos.soLeitura).
   mkdirSync(join(raiz, 'config'), { recursive: true }); writeFileSync(join(raiz, 'config', 'cliente.json'), JSON.stringify({ repos: { soLeitura: ['AcmeLabs/caixa-de-ferramentas'] } }));
   const clones = [], chamadas = [];
   const cc = criarClaudeCode({ raiz, estadoPassos: () => raiz, login: logado, ciclo: cicloFalso(raiz, { escrita: false }), reposDir, clonar: async (o) => { clones.push(!!o.repoTravado); }, rodar: async (o) => { chamadas.push(o); return { texto: 'ok', erro: null, sessao: o.sessao, custo: null, uso: null }; } });
@@ -60,7 +60,7 @@ test('clone com outro nome mas remoto do caixa-de-ferramentas: ganha a trava de 
   assert.ok(chamadas[0].settings.permissions.allow.includes('Edit'));
 });
 
-test('estado rápido devolve o último valor na hora e renova em segundo plano', async (t) => {
+test('quick state returns last value at once and renews in background', async (t) => {
   const raiz = pasta(t); let agora = 1000, chamadas = 0, valor = { estado: 'logado', dica: '' };
   const cc = criarClaudeCode({ raiz, estadoPassos: () => raiz, agora: () => agora, ciclo: cicloFalso(raiz), login: async () => { chamadas++; return valor; } });
   assert.equal((await cc.estado()).estado, 'logado');
@@ -71,7 +71,7 @@ test('estado rápido devolve o último valor na hora e renova em segundo plano',
   assert.equal(chamadas, 2);
 });
 
-// ---------- rotas: duas pessoas ----------
+// ---------- routes: two people ----------
 async function subir(t, claudeCode) {
   const raiz = await mkdtemp(join(tmpdir(), 'cc-rota2-')); t.after(() => rm(raiz, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
   await mkdir(join(raiz, 'config'), { recursive: true }); await mkdir(join(raiz, 'estado'), { recursive: true });
@@ -89,7 +89,7 @@ async function subir(t, claudeCode) {
   return { entrar, url };
 }
 
-test('rota: conversa de outra pessoa é 404 (mensagem e cancelar); sem sessão é 401', async (t) => {
+test('route: another person\'s conversation is 404 (message and cancel); without session 401', async (t) => {
   const cc = { estado: async () => ({ estado: 'logado', dica: '' }), enviar: async (a) => ({ mensagem: 'ok', custo: null, modelo: 'claude-code', uso: null }), cancelar: () => true, andamento: () => [], limpar: async () => [] };
   const { entrar, url } = await subir(t, cc);
   const ana = await entrar('ana'), bia = await entrar('bia');

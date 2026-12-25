@@ -1,6 +1,6 @@
-# Cria o ambiente do Python (.venv) num computador sem o ensurepip: no Ubuntu e no Debian ele vem num pacote à parte, o python3-venv,
-# que só o administrador instala. O pip sai do PyPI, numa versão fixa e conferida pelo sha256 antes de rodar.
-# Uso: python3 venv-sem-pip.py [--system-site-packages] <pasta>
+# Creates the Python environment (.venv) on a computer without ensurepip: on Ubuntu and Debian it comes in a separate package, python3-venv,
+# which only the administrator installs. pip comes from PyPI, at a fixed version checked by sha256 before running.
+# Usage: python3 venv-sem-pip.py [--system-site-packages] <folder>
 import hashlib
 import os
 import subprocess

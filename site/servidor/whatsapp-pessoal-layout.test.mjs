@@ -1,6 +1,6 @@
-// App "WhatsApp" do catálogo da tela Conexões, que abre o cartão num diálogo, no servidor de verdade, com um serviço de mentira no lugar do Baileys: conectar → aviso →
-// código → conectado → agentes (nenhum marcado) → pronto; e desconectar com o pedido à parte para apagar as mensagens.
-// Com FOTOS=<pasta>, grava as telas (claro e escuro, 1440 e 390).
+// "WhatsApp" app of Connections screen catalog, opening card in dialog, on real server, with fake service instead of Baileys: connect → notice →
+// code → connected → agents (none checked) → ready; and disconnect with separate request to delete messages.
+// With FOTOS=<folder>, writes screens (light and dark, 1440 and 390).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
@@ -16,13 +16,13 @@ import { lerAgentes } from '../../ops/agente/agentes.mjs';
 import { criarServidor } from './server.mjs';
 
 const CHROME = encontrarChrome();
-// Um Chrome por arquivo e um contexto por teste: abrir o Chrome a cada teste era boa parte do tempo da checagem.
+// One Chrome per file and one context per test: opening Chrome per test was good part of check time.
 let navegador;
 test.after(async () => { await navegador?.close(); });
 const TOKEN = 'f'.repeat(64);
 const resp = o => ({ ok: true, status: 200, headers: new Headers({ 'content-type': 'application/json' }), text: async () => JSON.stringify(o) });
 
-// O serviço do WhatsApp de mentira: atende como o de verdade (POST com o token) e anda de "qr" para "ligada" quando o teste manda.
+// Fake WhatsApp service: serves like real (POST with token) and walks from "qr" to "ligada" when test says.
 async function servicoFalso(t, pasta, raiz) {
   const estado = { estado: 'parada', qr: null, final: null };
   const http = createServer(async (req, res) => {
@@ -76,14 +76,14 @@ const foto = async (p, nome) => {
 for (const [largura, altura] of [[1440, 900], [390, 844]]) {
   for (const escuro of [false, true]) {
     const sufixo = `${escuro ? 'escuro' : 'claro'}-${largura}`;
-    test(`WhatsApp pessoal (${sufixo}): conectar, aviso, código, agentes sem marca, pronto e desconectar`, { skip: !CHROME, timeout: 90000 }, async t => {
+    test(`personal WhatsApp (${sufixo}): connect, notice, code, unmarked agents, ready and disconnect`, { skip: !CHROME, timeout: 90000 }, async t => {
       const { p, raiz, servico } = await subir(t, { largura, altura, escuro });
-      // O WhatsApp é um app do catálogo: a frase diz que é o número da pessoa, e "Conectar" abre o diálogo direto no aviso.
+      // WhatsApp is catalog app: sentence says it is person number, and "Connect" opens dialog straight at notice.
       const app = p.locator('.catalogo .app-zap');
       await app.getByRole('button', { name: 'Conectar WhatsApp' }).waitFor();
       assert.equal(await app.locator('strong').textContent(), 'WhatsApp');
       assert.match(await app.locator('.app-desc').textContent(), /^Seu número/);
-      assert.equal(await p.locator('.duas, aside:not(.sb), .loja > .wpp-secao, #tela .wpp-secao').count(), 0, 'o cartão não fica solto na página'); // .sb é a barra lateral do painel
+      assert.equal(await p.locator('.duas, aside:not(.sb), .loja > .wpp-secao, #tela .wpp-secao').count(), 0, 'o cartão não fica solto na página'); // .sb is dashboard sidebar
       await foto(p, `1-desconectado-${sufixo}`);
 
       await app.getByRole('button', { name: 'Conectar WhatsApp' }).click();
@@ -113,18 +113,18 @@ for (const [largura, altura] of [[1440, 900], [390, 844]]) {
       await cartao.getByText('Usado por Agenda.').waitFor();
       assert.deepEqual(lerAgentes(raiz).agenda.contas, ['whatsapp']);
       assert.deepEqual(lerAgentes(raiz).financas.contas, []);
-      // No Mapa, o WhatsApp vira fonte, só com o final do número, ligada só à Agenda.
+      // On Map, WhatsApp becomes source, only number ending, linked only to Calendar.
       const mapa = await p.evaluate(() => fetch('/api/estado', { cache: 'no-store' }).then(r => r.json()));
       assert.deepEqual(mapa.conexoes.find(f => f.id === 'whatsapp'), { id: 'whatsapp', nome: 'WhatsApp', estado: 'configurado', medicao: 'sem medição', nota: 'Seu número, final 1234' });
       assert.deepEqual(mapa.agentes.filter(a => a.contas.includes('whatsapp')).map(a => a.id), ['agenda']);
       await foto(p, `5-pronto-${sufixo}`);
 
-      // Fechou: o app diz "Conectado", e o foco volta para ele; clicar abre o mesmo cartão, com Desconectar.
+      // Closed: app says "Conectado", and focus returns to it; clicking opens same card, with Disconnect.
       await p.locator('#fechar-zap').click();
       const conectado = app.getByRole('button', { name: 'WhatsApp conectado: escolher agentes ou desconectar' });
       await conectado.waitFor();
       assert.equal(await conectado.textContent(), 'Conectado');
-      // O foco volta no evento de fechar do diálogo, que vem depois do clique: espera por ele.
+      // Focus returns on dialog close event, which comes after click: wait for it.
       await conectado.evaluate(b => new Promise((ok, falha) => { const ate = Date.now() + 5000, ver = () => (b.isConnected && b === document.activeElement ? ok() : Date.now() > ate ? falha(new Error('o foco volta ao app')) : setTimeout(ver, 20)); ver(); }));
       await conectado.click();
       await cartao.getByText('Usado por Agenda.').waitFor();

@@ -1,13 +1,13 @@
 #!/usr/bin/env node
-// Roda os 17 pedidos de usuário leigo (casos.mjs) contra um gateway real, com dados falsos, e mede.
+// Runs the 17 lay user requests (casos.mjs) against a real gateway, with fake data, and measures.
 //
-//   node --env-file=<.env com OPENCODE_API_KEY> ops/evals/usuario/rodar.mjs --rotulo base \
+//   node --env-file=<.env with OPENCODE_API_KEY> ops/evals/usuario/rodar.mjs --rotulo base \
 //        [--repeticoes 3] [--so 3|12,13] [--modulo guardarSkill] [--esforco high] [--atraso 3000] [--cache vencido|nenhum] [--fora] [--teto 5]
 //
-// Custa dinheiro: cada pergunta é uma conversa nova no modelo. `--teto` (US$, padrão 5) vale somado entre rodadas:
-// o gasto fica em estado/evals-usuario/gasto.json e o comando para antes de passar dele.
-// Nunca usa o perfil, a porta, o banco nem a Composio de verdade: perfil brain-usuario, porta 18795, BRAIN_DB_URL_TESTE,
-// Composio falsa em 127.0.0.1 e um workspace temporário. A chave do modelo só passa por variável de ambiente.
+// Costs money: each question is a new conversation on the model. `--teto` (US$, default 5) counts summed across rounds:
+// the spend stays in estado/evals-usuario/gasto.json and the command stops before passing it.
+// Never uses the real profile, port, database or Composio: profile brain-usuario, port 18795, BRAIN_DB_URL_TESTE,
+// fake Composio on 127.0.0.1 and a temporary workspace. The model key only passes by environment variable.
 import { execFile, execFileSync, spawn, spawnSync } from "node:child_process";
 import { randomBytes, randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, copyFileSync, appendFileSync } from "node:fs";
@@ -53,19 +53,19 @@ function matarArvore(filho) {
     if (process.platform === "win32") spawnSync("taskkill", ["/pid", String(filho.pid), "/T", "/F"], { stdio: "ignore" });
     else process.kill(-filho.pid, "SIGKILL");
   } catch {
-    // Filho sem grupo próprio (spawn sem detached): o kill do grupo falha com ESRCH e o processo seguiria vivo.
-    try { filho.kill("SIGKILL"); } catch { /* já saiu */ }
+    // Child without its own group (spawn without detached): killing the group fails with ESRCH and the process would stay alive.
+    try { filho.kill("SIGKILL"); } catch { /* already exited */ }
   }
 }
 
-// Roda `fn(registrar, aoInterromper)`; ao terminar, falhar ou receber Ctrl+C, mata só os filhos que ela registrou.
-// No Ctrl+C também roda as limpezas de `aoInterromper` (a pasta temporária, que guarda o token do gateway de teste)
-// antes de sair; `sair` existe para o teste.
+// Runs `fn(registrar, aoInterromper)`; on finishing, failing or receiving Ctrl+C, kills only the children it registered.
+// On Ctrl+C also runs the `aoInterromper` cleanups (the temporary folder, which keeps the test gateway token)
+// before exiting; `sair` exists for the test.
 export async function comFilhos(fn, { sair = (codigo) => process.exit(codigo) } = {}) {
   const filhos = [];
   const limpezas = [];
   const matar = () => filhos.forEach(matarArvore);
-  const sinal = () => { matar(); for (const l of limpezas) { try { l(); } catch { /* melhor esforço */ } } sair(130); };
+  const sinal = () => { matar(); for (const l of limpezas) { try { l(); } catch { /* best effort */ } } sair(130); };
   process.once("SIGINT", sinal);
   process.once("SIGTERM", sinal);
   try {
@@ -77,7 +77,7 @@ export async function comFilhos(fn, { sair = (codigo) => process.exit(codigo) } 
   }
 }
 
-// ---- gasto somado entre rodadas ----
+// ---- spend summed across rounds ----
 const pastaResultados = (motor) => join(motor, "estado", "evals-usuario");
 const arquivoGasto = (motor) => join(pastaResultados(motor), "gasto.json");
 const lerGasto = (motor) => { try { return Number(JSON.parse(readFileSync(arquivoGasto(motor), "utf8")).usd) || 0; } catch { return 0; } };
@@ -86,7 +86,7 @@ function somarGasto(motor, usd) {
   writeFileSync(arquivoGasto(motor), JSON.stringify({ usd: Number((lerGasto(motor) + usd).toFixed(4)) }));
 }
 
-// ---- o workspace temporário ----
+// ---- the temporary workspace ----
 const SKILL = `---
 name: rotina-da-manha
 description: Rotina da manhã: lê os e-mails de ontem e a agenda de amanhã e responde em dois blocos. Usar para "minha rotina da manhã". Não usar para mandar e-mail.
@@ -109,7 +109,7 @@ export function montarWorkspace(ws, { cache, estado, modulo = null }) {
   copiarModelo(ws);
   garantirGit(ws);
   const cliente = JSON.parse(readFileSync(join(ws, "config", "cliente.json"), "utf8"));
-  // Usuário leigo, sem shell, e sem a Composio por dono (a falsa não tem registro de contas).
+  // Lay user, without shell, and without per-owner Composio (the fake one has no account registry).
   writeFileSync(join(ws, "config", "cliente.json"), JSON.stringify({ ...cliente, local: false, terminal: false, modulos: { ...cliente.modulos, pessoas: false, ...(modulo ? { [modulo]: true } : {}) } }, null, 2));
   registrarDono(ws, "dono");
   writeFileSync(join(ws, "config", "integracoes.json"), JSON.stringify({ composio: { url: "${COMPOSIO_MCP_URL}", modo: "leitura", toolkits: TOOLKITS_FALSOS } }, null, 2));
@@ -132,11 +132,11 @@ export function montarWorkspace(ws, { cache, estado, modulo = null }) {
   }
 }
 
-// O OpenClaw só preenche costUsd quando o provedor cobra por uso; no plano fixo vem 0. Valem então as partes a preço de lista.
+// OpenClaw only fills costUsd when the provider charges per use; on a flat plan it comes 0. Then the parts at list price apply.
 export const custoDe = (agente) => Number(agente?.costUsd) || Object.entries(agente?.usage?.cost ?? {}).filter(([k]) => k !== "total" && k !== "totalOrigin").reduce((n, [, v]) => n + (Number(v) || 0), 0);
 
 const SENSIVEL = /(_KEY|_TOKEN|_SECRET|_PASSWORD|_URL|_URI|^DATABASE)/i;
-// O filho herda o ambiente sem nenhuma chave nem endereço de serviço: entra só o que este comando precisa.
+// The child inherits the environment without any service key or address: only what this command needs goes in.
 function ambienteDoFilho(extra) {
   const base = Object.fromEntries(Object.entries(process.env).filter(([k]) => !SENSIVEL.test(k)));
   return { ...base, ...extra };
@@ -166,7 +166,7 @@ async function esperarPorta(porta, ms = 90_000) {
   throw new Error(`o gateway não abriu a porta ${porta} em ${ms / 1000} s`);
 }
 
-// Fatos gravados no MEMORY.md do dono antes do caso. Devolve o desfazer: volta o arquivo ao que era (ou o apaga).
+// Facts written in the owner's MEMORY.md before the case. Returns the undo: puts the file back as it was (or deletes it).
 export function semearMemoria(ws, linhas) {
   const arq = join(ws, "privado", "dono", "MEMORY.md");
   const existia = existsSync(arq);
@@ -177,7 +177,7 @@ export function semearMemoria(ws, linhas) {
   return () => { if (antes === null) rmSync(arq, { force: true }); else writeFileSync(arq, antes); };
 }
 
-// Várias mensagens numa mesma conversa, em ordem. Devolve o texto final de cada resposta.
+// Several messages in the same conversation, in order. Returns each reply's final text.
 export const textoFinal = (s) => s.result?.meta?.finalAssistantVisibleText ?? (s.result?.payloads ?? []).map((p) => p.text).join("\n");
 export async function conversarJuntas(mensagens, perguntar, { sessao }) {
   const textos = [];
@@ -185,7 +185,7 @@ export async function conversarJuntas(mensagens, perguntar, { sessao }) {
   return textos;
 }
 
-// --so aceita um número ou uma lista ("12,13,14"); número que não existe é erro, antes de subir o gateway.
+// --so accepts a number or a list ("12,13,14"); a number that does not exist is an error, before starting the gateway.
 export function escolherCasos(casos, so) {
   if (!so) return casos;
   const numeros = String(so).split(",").map((n) => n.trim()).filter(Boolean);
@@ -204,7 +204,7 @@ function tabela(resultados) {
   for (const r of resultados) console.log(`${String(r.numero).padStart(3)}  ${String(r.rodada).padStart(6)}  ${r.erro ? "ERR" : r.ok ? "ok " : "XX "}  ${(r.ms / 1000).toFixed(0).padStart(3)}   ${String(r.chamadas ?? "-").padStart(8)}  ${String(r.procuras ?? "-").padStart(8)}  ${String(r.erros ?? "-").padStart(5)}  ${r.nome}`);
 }
 
-// Uma vez por perfil: os dois plugins de fora, na versão do gateway. Só instala no perfil de teste.
+// Once per profile: the two outside plugins, at the gateway version. Only installs on the test profile.
 async function instalarPlugins(motor) {
   const ws = mkdtempSync(join(tmpdir(), "brain-usuario-"));
   try {
@@ -246,8 +246,8 @@ export async function rodar(args, { motor = raizDoMotor() } = {}) {
     try {
       aoInterromper(() => rmSync(ws, { recursive: true, force: true }));
       montarWorkspace(ws, { cache, estado, modulo });
-      // O MCP do brain não herda o ambiente do gateway: acha o banco só pela linha BRAIN_DB_URL do .env da raiz (comum/banco.mjs).
-      // Sem ela a tool recusou_skill, que consulta a fila, dá "Banco não configurado". Só o banco de teste, só neste workspace temporário.
+      // The brain MCP does not inherit the gateway environment: it finds the database only through the BRAIN_DB_URL line of the root .env (comum/banco.mjs).
+      // Without it the recusou_skill tool, which queries the queue, gives "Banco não configurado". Only the test database, only in this temporary workspace.
       appendFileSync(join(ws, ".env"), `BRAIN_DB_URL=${process.env.BRAIN_DB_URL_TESTE}\n`);
       const falsa = await subirComposioFalsa({ mundo: montarMundo(new Date()), atrasoMs, fora });
       try {
@@ -257,10 +257,10 @@ export async function rodar(args, { motor = raizDoMotor() } = {}) {
           PATH: process.env.PATH,
         };
         const env = ambienteDoFilho(base);
-        // 5. a config sai do gerador de verdade, sobre o workspace temporário.
+        // 5. the config comes from the real generator, over the temporary workspace.
         const gerada = JSON.parse(execFileSync(process.execPath, [join(motor, "ops", "agente", "config.mjs"), "--raiz", ws], { env, encoding: "utf8", maxBuffer: 16 * 1024 * 1024 }));
         const pronta = prepararConfig(gerada, { motor: motor.replaceAll("\\", "/"), porta: PORTA });
-        try { const velho = JSON.parse(readFileSync(join(estado, "openclaw.json"), "utf8")); if (velho.meta) pronta.meta = velho.meta; if (velho.plugins?.installs) pronta.plugins = { ...pronta.plugins, installs: velho.plugins.installs }; } catch { /* perfil novo */ }
+        try { const velho = JSON.parse(readFileSync(join(estado, "openclaw.json"), "utf8")); if (velho.meta) pronta.meta = velho.meta; if (velho.plugins?.installs) pronta.plugins = { ...pronta.plugins, installs: velho.plugins.installs }; } catch { /* new profile */ }
         const arquivoConfig = join(ws, "estado", "config-teste.json");
         mkdirSync(dirname(arquivoConfig), { recursive: true });
         writeFileSync(arquivoConfig, JSON.stringify(pronta, null, 2));
@@ -280,11 +280,11 @@ export async function rodar(args, { motor = raizDoMotor() } = {}) {
           let desfazerMemoria = () => {};
           try {
             if (caso.memoria?.length) desfazerMemoria = semearMemoria(ws, caso.memoria);
-            // A conversa anterior pode gravar na memória (a tool recusou_skill): guarda o arquivo para devolver ao fim.
+            // The previous conversation may write to memory (the recusou_skill tool): keeps the file to return at the end.
             if (caso.antesJuntas?.length) { const d = semearMemoria(ws, []); const d0 = desfazerMemoria; desfazerMemoria = () => { d(); d0(); }; }
             const textosAntes = [];
             if (caso.antesJuntas?.length) textosAntes.push(...await conversarJuntas(caso.antesJuntas, (p) => perguntar({ motor, ws, env, entrada, esforco, registrar, ...p }), { sessao: randomUUID() }));
-            // Prova de que a recusa foi gravada: o MEMORY.md do dono logo depois da conversa anterior.
+            // Proof that the refusal was written: the owner's MEMORY.md right after the previous conversation.
             let memoriaDepois;
             if (caso.antesJuntas?.length) { try { memoriaDepois = readFileSync(join(ws, "privado", "dono", "MEMORY.md"), "utf8"); } catch { memoriaDepois = ""; } console.log(`      MEMORY.md depois da conversa anterior: ${JSON.stringify(memoriaDepois.slice(-300))}`); }
             for (const msg of caso.antes ?? []) await perguntar({ motor, ws, env, entrada, sessao: randomUUID(), pergunta: msg, esforco, registrar });
@@ -293,7 +293,7 @@ export async function rodar(args, { motor = raizDoMotor() } = {}) {
               const s = await perguntar({ motor, ws, env, entrada, sessao, pergunta: msg, esforco, registrar });
               textosAntes.push(textoFinal(s));
             }
-            // As chamadas valem só da pergunta final: parte de onde o aquecimento parou.
+            // The calls count only for the final question: starts where the warm-up stopped.
             const desdePos = caso.aquecer?.length ? lerPassos(estado, sessao, -1).pos : 0;
             const saida = await perguntar({ motor, ws, env, entrada, sessao, pergunta: caso.pergunta, esforco, registrar });
             const meta = saida.result?.meta ?? {};
@@ -325,11 +325,11 @@ export async function rodar(args, { motor = raizDoMotor() } = {}) {
       } finally { await falsa.parar(); }
     } catch (e) { erroFinal = e; }
   });
-  try { rmSync(ws, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 }); } catch { /* o sistema apaga a pasta temporária depois */ }
+  try { rmSync(ws, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 }); } catch { /* the system deletes the temporary folder later */ }
   if (erroFinal) throw erroFinal;
 
   let commit = "?";
-  try { commit = execFileSync("git", ["rev-parse", "--short", "HEAD"], { cwd: motor, encoding: "utf8" }).trim(); } catch { /* sem git */ }
+  try { commit = execFileSync("git", ["rev-parse", "--short", "HEAD"], { cwd: motor, encoding: "utf8" }).trim(); } catch { /* without git */ }
   const modelo = resultados.find((r) => r.modelo)?.modelo ?? null;
   const saida = { rotulo, quando: new Date().toISOString(), commit, modelo, esforco: esforco ?? null, repeticoes, criterios: versaoCriterios, resultados };
   mkdirSync(pastaResultados(motor), { recursive: true });

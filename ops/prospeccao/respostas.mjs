@@ -1,8 +1,8 @@
-// O lado do serviço da rodada de respostas: acha os leads prontos (despertador), grava a rodada `respostas` na fila com o lote
-// (pedirRespostas, que também dá o NOTIFY ao painel) e acompanha o fim dela pelo banco. Quem RODA o claude é o painel
-// (executor.mjs). Portado de antigo:servidor.mjs `vigiarUmaVez`, com o silêncio de 15 s.
+// The service side of the replies round: finds the ready leads (alarm clock), writes the `respostas` round in the queue with the batch
+// (pedirRespostas, which also gives the NOTIFY to the dashboard) and follows its end through the database. Who RUNS claude is the dashboard
+// (executor.mjs). Ported from the old servidor.mjs `vigiarUmaVez`, with the 15 s silence.
 //
-// O estado vive em `controle.despertador`; o jid é a chave dos pendentes. Nada de texto de lead sai daqui: o lote leva ids e ts.
+// The state lives in `controle.despertador`; the jid is the pending key. No lead text leaves here: the batch carries ids and ts.
 import { avisar, avisarDoAgente, textoDoAviso } from "./avisos.mjs";
 import { nomeSeguro } from "./chegada.mjs";
 import { ehClaudeCodeOpencode } from "../agente/modelo.mjs";
@@ -14,7 +14,7 @@ import { VALIDADE_DO_TOKEN_MS, lerRodada, pedirRespostas } from "./rodadas.mjs";
 
 const NA_FILA_MAX_MS = 10 * 60_000;
 
-/** O lead que o agente não deve responder agora: assumido, perdido (inclui "pediu para parar"), esperando o dono ou fora da fila. */
+/** The lead the agent must not answer now: taken over, lost (includes "asked to stop"), waiting for the owner or out of the queue. */
 const foraDoLote = (lead, agente) => !lead || lead.agente !== agente || lead.assumida === true || lead.etapa === "perdido" || lead.etapa === "fila" || Boolean(lead.aguardandoDono);
 
 export function criarRespostas({
@@ -37,9 +37,9 @@ export function criarRespostas({
   }
 
   /**
-   * Olha a rodada que o despertador diz estar rodando. `pronta` -> terminou ok; `falhou` -> terminou com falha (duas tentativas:
-   * aviso `desistiu`); `interrompida` (ou sumida) -> abandonou, sem contar tentativa. `na-fila`/`rodando`: ainda não terminou.
-   * Devolve `esperando` quando a rodada segue aberta. A rodada é lida ANTES do lock do controle: dentro dele só o re-check.
+   * Looks at the round the alarm clock says is running. `pronta` -> ended ok; `falhou` -> ended with failure (two attempts:
+   * `desistiu` notice); `interrompida` (or gone) -> abandoned, without counting an attempt. `na-fila`/`rodando`: not finished yet.
+   * Returns `esperando` while the round is still open. The round is read BEFORE the control lock: inside it only the re-check.
    */
   async function acompanhar(agente) {
     const antes = lerDespertador((await lerControle(banco, agente)).despertador).rodando;
@@ -58,14 +58,14 @@ export function criarRespostas({
     return "livre";
   }
 
-  /** Aviso do agente (sem lead), uma vez enquanto aberto: o dono vê no sino e, só na primeira vez, no Telegram. */
+  /** Agent notice (without lead), once while open: the owner sees it on the bell and, only the first time, on Telegram. */
   async function avisarAgente(agente, tipo) {
     const { novo } = await avisar(banco, { agente, tipo, agora: new Date(agora()) });
     const dono = novo ? donoDe(agente) : null;
     if (dono) await telegram({ agente, dono, texto: textoDoAviso(tipo), link: `${base}/prospeccao?agente=${encodeURIComponent(agente)}` });
   }
 
-  /** Rodada que travou: `rodando` além da validade do token (o fechamento falhou) vira `interrompida`; `na-fila` há mais de 10 min (painel fora) avisa o dono. */
+  /** Round that stalled: `rodando` past the token validity (closing failed) becomes `interrompida`; `na-fila` for more than 10 min (dashboard down) tells the owner. */
   async function desatolar(agente) {
     await banco.consultar(
       "update prospeccao_rodadas set estado = 'interrompida', fim = now(), token_hash = null where agente = $1 and tipo = 'respostas' and estado = 'rodando' and inicio <= now() - ($2::bigint * interval '1 millisecond')",
@@ -75,7 +75,7 @@ export function criarRespostas({
     if (velha) await avisarAgente(agente, "respostas-paradas");
   }
 
-  /** Monta o lote FORA do lock do controle (as consultas usam outras conexões do pool). `{ lote, descartar }`; cada item leva o `ultima` visto. */
+  /** Builds the batch OUTSIDE the control lock (the queries use other pool connections). `{ lote, descartar }`; each item carries the `ultima` seen. */
   async function montarLote(agente, d, agoraData) {
     const lote = [], descartar = [];
     for (const jid of prontas(d, agoraData, { silencioMs })) {
@@ -91,8 +91,8 @@ export function criarRespostas({
   }
 
   /**
-   * Um passo do relógio (ou da acordada) para um agente: acompanha o fim da rodada anterior e, se houver leads prontos, grava
-   * a próxima. Devolve `{ rodada, leads }`, ou `{ motivo }` quando não grava (`desligado`, `esperando`, `ninguem`).
+   * One step of the clock (or of the wake-up) for an agent: follows the end of the previous round and, if there are ready leads, writes
+   * the next one. Returns `{ rodada, leads }`, or `{ motivo }` when it does not write (`desligado`, `esperando`, `ninguem`).
    */
   async function rodada(agente) {
     if (parado || emCurso.has(agente)) return { motivo: "ocupado" };
@@ -102,20 +102,20 @@ export function criarRespostas({
       if (!cfg) return { motivo: "desligado" };
       await desatolar(agente);
       if ((await acompanhar(agente)) === "esperando") return { motivo: "esperando" };
-      // Rodada aberta que o despertador não conhece (a gravação do controle falhou depois do pedido): espera ela fechar.
+      // Open round the alarm clock does not know (writing the control failed after the request): wait for it to close.
       const { rows: [aberta] } = await banco.consultar("select 1 from prospeccao_rodadas where agente = $1 and tipo = 'respostas' and estado in ('na-fila', 'rodando') limit 1", [agente]);
       if (aberta) return { motivo: "esperando" };
-      // Modelo que não roda pelo OpenCode: respostas desligadas e UM aviso por agente (nunca escolhe Claude sozinho).
+      // Model that does not run through OpenCode: replies off and ONE notice per agent (never picks Claude on its own).
       const semProvedor = Boolean(cfg.modelo) && !ehClaudeCodeOpencode(cfg.modelo);
       if (semProvedor) await avisarAgente(agente, "respostas-sem-modelo");
       const ligado = cfg.respostasLigadas === true && Boolean(cfg.modelo) && !semProvedor;
       const agoraData = new Date(agora());
-      // Sem lock: lê o estado, liga/desliga e monta o lote.
+      // Without lock: reads the state, turns on/off and builds the batch.
       const atual = lerDespertador((await lerControle(banco, agente)).despertador);
       ligar(atual, ligado, cfg.modelo ?? null);
       const { lote, descartar } = await montarLote(agente, atual, agoraData);
       let saida = { motivo: "ninguem" };
-      // Com o lock: só o re-check (quem escreveu de novo no meio fica para o próximo passo), o insert + NOTIFY na MESMA transação e o `comecou`.
+      // With the lock: only the re-check (who wrote again midway stays for the next step), the insert + NOTIFY in the SAME transaction and `comecou`.
       try {
         await mudarDespertador(banco, agente, async (d, tx) => {
           ligar(d, ligado, cfg.modelo ?? null);
@@ -136,8 +136,8 @@ export function criarRespostas({
   }
 
   /**
-   * Chegou mensagem (ou a recusa dela escrever de novo): roda um passo quando o silêncio acabar. Outra mensagem antes disso
-   * adia o passo, então uma rajada acorda uma rodada só.
+   * A message arrived (or their refusal to write again): runs a step when the silence ends. Another message before that
+   * postpones the step, so a burst wakes only one round.
    */
   function acordar(agente) {
     if (parado) return;

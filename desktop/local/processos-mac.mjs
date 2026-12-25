@@ -1,18 +1,18 @@
-// Os processos no Mac: listar, achar quem segura uma porta e matar uma árvore. No Windows isso é PowerShell e taskkill
-// (modo-local.mjs). As leituras das saídas são puras, com teste em qualquer sistema.
+// Mac processes: list, find who holds a port and kill a tree. On Windows this is PowerShell and taskkill
+// (modo-local.mjs). Output readings are pure, tested on any system.
 import { execFile } from "node:child_process";
 import { basename } from "node:path";
 
 const rodar = (cmd, args) => new Promise((ok) => execFile(cmd, args, { encoding: "utf8", maxBuffer: 32 * 1024 * 1024, timeout: 20_000 }, (_e, saida) => ok(saida ?? "")));
-const PS = ["-xww", "-o", "pid=,ppid=,command="]; // -x: os da pessoa, com ou sem terminal
+const PS = ["-xww", "-o", "pid=,ppid=,command="]; // -x: the person's, with or without terminal
 
-// Os mesmos campos do Win32_Process, para as regras de logica-local.mjs valerem nos dois.
+// Same fields as Win32_Process, for logica-local.mjs rules to apply on both.
 export function lerPs(texto) {
   return String(texto).split("\n").map((l) => /^\s*(\d+)\s+(\d+)\s+(.+)$/.exec(l)).filter(Boolean)
     .map(([, pid, pai, linha]) => ({ ProcessId: Number(pid), ParentProcessId: Number(pai), CommandLine: linha.trim() }));
 }
 
-// `lsof -d txt -Fpn`: "p<pid>" e depois um "n<arquivo>" por arquivo de código aberto; o primeiro é o executável.
+// `lsof -d txt -Fpn`: "p<pid>" then an "n<file>" per open code file; the first is the executable.
 export function lerExecutaveis(texto) {
   const achados = new Map();
   let pid = null;
@@ -31,8 +31,8 @@ export function descendentes(lista, pid) {
   return todos;
 }
 
-// O executável vem do lsof e não da linha de comando: o OpenClaw e o Claude Code trocam o próprio título, e o ps passa a
-// mostrar só ele. Os do sistema ficam de fora da pergunta: são centenas e nunca são do app.
+// The executable comes from lsof not command line: OpenClaw and Claude Code change own title, and ps then
+// shows only that. System ones stay out of the question: they are hundreds and never the app's.
 export async function listarProcessosDoMac() {
   const lista = lerPs(await rodar("/bin/ps", PS)).filter((p) => p.ProcessId !== process.pid && !/^\/(System|usr\/libexec|Library\/Apple)\//.test(p.CommandLine));
   if (!lista.length) return [];
@@ -48,10 +48,10 @@ export async function quemEscutaNoMac(porta) {
 }
 
 const vivo = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
-const sinal = (pid, s) => { try { process.kill(pid, s); } catch { /* já saiu */ } };
+const sinal = (pid, s) => { try { process.kill(pid, s); } catch { /* already gone */ } };
 
-// Pede para a árvore sair e, passado o prazo, mata quem ficou. A lista sai antes do primeiro sinal: morto o pai, os filhos
-// passam para o launchd e se perderiam.
+// Asks the tree to leave and, after deadline, kills who stayed. List goes before first signal: with parent dead, children
+// move to launchd and would be lost.
 export async function matarArvoreNoMac(pid, { prazoMs = 5000 } = {}) {
   const todos = [pid, ...descendentes(lerPs(await rodar("/bin/ps", PS)), pid)];
   for (const p of todos) sinal(p, "SIGTERM");

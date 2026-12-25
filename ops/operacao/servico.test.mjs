@@ -12,7 +12,7 @@ const CONHOST = "C:\\Windows\\System32\\conhost.exe";
 const AMBIENTE = { SystemRoot: "C:\\Windows", ProgramFiles: "C:\\Program Files" };
 const tarefa = (nome, horarios) => montarTarefas(horarios).find((t) => t.nome === nome);
 
-// Um schtasks de mentira: guarda as chamadas e responde o que `resposta(comando, args)` mandar.
+// A fake schtasks: keeps calls and answers what `resposta(comando, args)` says.
 function sistema(resposta = () => ({})) {
   const chamadas = [];
   const executar = (comando, args) => {
@@ -22,7 +22,7 @@ function sistema(resposta = () => ({})) {
   return { chamadas, executar };
 }
 
-test("oito tarefas: gateway, painel e timer rápido a cada minuto, timer lento a cada 15, vigia a cada 5, resumo e backup diários, e o WhatsApp pessoal sem gatilho", () => {
+test("eight tasks: gateway, dashboard and fast timer every minute, slow every 15, watchdog every 5, daily digest and backup, and personal WhatsApp untriggered", () => {
   const t = montarTarefas();
   assert.deepEqual(t.map((x) => x.nome), ["gateway", "painel", "timer", "timer-lento", "vigia", "resumo", "backup", "whatsapp-pessoal", "prospeccao"]);
   assert.deepEqual([t[7].noLogon, t[7].aCadaMin, t[7].diarioAs], [undefined, undefined, undefined]);
@@ -35,24 +35,24 @@ test("oito tarefas: gateway, painel e timer rápido a cada minuto, timer lento a
   assert.throws(() => montarTarefas({ resumo: "8h" }), /horário inválido/);
 });
 
-test("comResumo: false tira o resumo da agenda", () => {
+test("comResumo: false takes digest off schedule", () => {
   assert.deepEqual(montarTarefas({ comResumo: false }).map((x) => x.nome), ["gateway", "painel", "timer", "timer-lento", "vigia", "backup", "whatsapp-pessoal", "prospeccao"]);
 });
 
-test("o túnel só entra quando pedido, logo depois do painel e com o mesmo ritmo", () => {
+test("tunnel only enters when asked, right after dashboard and at same pace", () => {
   const t = montarTarefas({ tunel: true });
   assert.deepEqual(t.map((x) => x.nome), ["gateway", "painel", "tunel", "timer", "timer-lento", "vigia", "resumo", "backup", "whatsapp-pessoal", "prospeccao"]);
   assert.deepEqual([t[2].noLogon, t[2].aCadaMin, t[2].limiteMin], [true, 1, undefined]);
 });
 
-test("a tarefa roda o próprio servico.mjs pelo conhost sem janela, com os caminhos entre aspas", () => {
+test("task runs own servico.mjs by windowless conhost, with quoted paths", () => {
   const a = acaoDaTarefa("timer", { raiz: RAIZ, motor: RAIZ, node: NODE, conhost: CONHOST });
   assert.equal(a.comando, CONHOST);
   assert.equal(a.argumentos, `--headless "${NODE}" "${join(RAIZ, "ops", "operacao", "servico.mjs")}" rodar timer --raiz "${RAIZ}"`);
   assert.equal(a.pasta, RAIZ);
 });
 
-test("XML do gateway: logon mais repetição de um minuto, sem limite de tempo, uma instância só", () => {
+test("gateway XML: logon plus one-minute repetition, no time limit, single instance", () => {
   const x = xmlDaTarefa(tarefa("gateway"), { raiz: RAIZ, node: NODE, conhost: CONHOST, usuario: "maquina\\dono" });
   assert.match(x, /^<\?xml version="1\.0" encoding="UTF-16"\?>/);
   assert.match(x, /<LogonTrigger>\s*<Enabled>true<\/Enabled>\s*<UserId>maquina\\dono<\/UserId>/);
@@ -63,7 +63,7 @@ test("XML do gateway: logon mais repetição de um minuto, sem limite de tempo, 
   assert.match(x, /<Arguments>--headless &quot;C:\\Program Files\\nodejs\\node\.exe&quot; .* rodar gateway /);
 });
 
-test("XML do timer e do backup: intervalo ou horário do dia, com limite, sem gatilho de logon", () => {
+test("timer and backup XML: interval or time of day, with limit, no logon trigger", () => {
   const opcoes = { raiz: RAIZ, node: NODE, conhost: CONHOST, usuario: "maquina\\dono" };
   const timer = xmlDaTarefa(tarefa("timer"), opcoes);
   assert.match(timer, /<Interval>PT1M<\/Interval>/);
@@ -76,13 +76,13 @@ test("XML do timer e do backup: intervalo ou horário do dia, com limite, sem ga
   assert.doesNotMatch(backup, /LogonTrigger|TimeTrigger/);
 });
 
-test("caminho com & ou < não quebra o XML", () => {
+test("path with & or < does not break XML", () => {
   const x = xmlDaTarefa(tarefa("vigia"), { raiz: "C:\\a&b<c", node: NODE, conhost: CONHOST, usuario: "m\\u" });
   assert.match(x, /<WorkingDirectory>C:\\a&amp;b&lt;c<\/WorkingDirectory>/);
   assert.doesNotMatch(x, /a&b/);
 });
 
-test("--dry-run não grava nem registra: só pergunta o usuário e devolve os comandos", () => {
+test("--dry-run neither writes nor registers: only asks user and returns commands", () => {
   const s = sistema();
   const r = instalar({ raiz: RAIZ, seco: true, node: NODE, ambiente: AMBIENTE, plataforma: "win32", existe: () => true, executar: s.executar });
   assert.deepEqual(s.chamadas, [["whoami"]]);
@@ -96,12 +96,12 @@ test("--dry-run não grava nem registra: só pergunta o usuário e devolve os co
   assert.deepEqual(r.avisos, []);
 });
 
-test("instalar grava cada XML em UTF-16 com BOM, registra as oito e sobe gateway, painel e túnel", () => {
+test("install writes each XML in UTF-16 with BOM, registers eight and starts gateway, dashboard and tunnel", () => {
   const pasta = mkdtempSync(join(tmpdir(), "servico-"));
   const s = sistema();
   instalar({ raiz: RAIZ, node: NODE, ambiente: AMBIENTE, plataforma: "win32", existe: () => true, executar: s.executar, pastaDosXml: pasta, horarios: { backup: "03:00" } });
   assert.deepEqual(readdirSync(pasta).sort(), ["backup.xml", "gateway.xml", "painel.xml", "prospeccao.xml", "resumo.xml", "timer-lento.xml", "timer.xml", "tunel.xml", "vigia.xml", "whatsapp-pessoal.xml"]);
-  // Sem gatilho: só o painel e o timer a disparam.
+  // Without trigger: only dashboard and timer fire it.
   assert.match(readFileSync(join(pasta, "whatsapp-pessoal.xml")).toString("utf16le"), /<Triggers>\s*<\/Triggers>/);
   const bytes = readFileSync(join(pasta, "backup.xml"));
   assert.deepEqual([bytes[0], bytes[1]], [0xff, 0xfe]);
@@ -125,7 +125,7 @@ test("instalar grava cada XML em UTF-16 com BOM, registra as oito e sobe gateway
   assert.deepEqual(s.chamadas[1].slice(4), ["/XML", join(pasta, "gateway.xml"), "/F"]);
 });
 
-test("sem o config.yml do cloudflared o túnel fica de fora", () => {
+test("without cloudflared config.yml tunnel stays out", () => {
   const casa = "C:\\Users\\dono";
   const existe = (p) => p !== join(casa, ".cloudflared", "config.yml");
   const r = instalar({ raiz: RAIZ, seco: true, node: NODE, ambiente: AMBIENTE, plataforma: "win32", existe, executar: sistema().executar, casa });
@@ -133,7 +133,7 @@ test("sem o config.yml do cloudflared o túnel fica de fora", () => {
   assert.equal(r.passos.at(-1).linha, "schtasks /Run /TN brain-painel");
 });
 
-test("acha o cloudflared do instalador ou do PATH", () => {
+test("finds installer's or PATH's cloudflared", () => {
   const ambiente = { "ProgramFiles(x86)": "C:\\x86", ProgramFiles: "C:\\pf", PATH: ["C:\\bin", "C:\\outro"].join(";") };
   const msi = join("C:\\x86", "cloudflared", "cloudflared.exe");
   assert.equal(acharCloudflared({ ambiente, existe: (p) => p === msi, plataforma: "win32" }), msi);
@@ -142,19 +142,19 @@ test("acha o cloudflared do instalador ou do PATH", () => {
   assert.equal(acharCloudflared({ ambiente, existe: () => false, plataforma: "win32" }), null);
 });
 
-test("acharCloudflared no linux divide o PATH por ':'", { skip: process.platform === "win32" && "caminhos e permissões POSIX: roda na VPS e no Mac" }, () => {
+test("acharCloudflared on linux splits PATH by ':'", { skip: process.platform === "win32" && "caminhos e permissões POSIX: roda na VPS e no Mac" }, () => {
   const achado = acharCloudflared({ plataforma: "linux", ambiente: { PATH: "/usr/bin:/opt/cf" }, existe: (c) => c === "/opt/cf/cloudflared" });
   assert.equal(achado, "/opt/cf/cloudflared");
 });
 
-test("schtasks que recusa uma tarefa para a instalação e diz qual", () => {
+test("schtasks refusing a task stops install and says which", () => {
   const pasta = mkdtempSync(join(tmpdir(), "servico-"));
   const s = sistema((comando, args) => (args.includes("brain-timer") ? { status: 1, stderr: "Acesso negado.\r\n" } : {}));
   assert.throws(() => instalar({ raiz: RAIZ, node: NODE, ambiente: AMBIENTE, plataforma: "win32", existe: () => true, executar: s.executar, pastaDosXml: pasta }), /schtasks recusou brain-timer \(código 1\): Acesso negado\./);
   assert.equal(s.chamadas.length, 5);
 });
 
-test("avisa quando falta o .env ou o Git Bash, e recusa fora do Windows", () => {
+test("warns when .env or Git Bash missing, and refuses outside Windows", () => {
   const r = instalar({ raiz: RAIZ, seco: true, node: NODE, ambiente: AMBIENTE, plataforma: "win32", existe: () => false, executar: sistema().executar });
   assert.equal(r.avisos.length, 2);
   assert.match(r.avisos[0], /falta o \.env/);
@@ -165,7 +165,7 @@ test("avisa quando falta o .env ou o Git Bash, e recusa fora do Windows", () => 
   assert.deepEqual(s.chamadas, []);
 });
 
-test("remover para e apaga cada tarefa; com --dry-run só lista", () => {
+test("remove stops and deletes each task; with --dry-run only lists", () => {
   const s = sistema((comando, args) => (args.includes("brain-resumo") ? { status: 1 } : {}));
   const r = remover({ raiz: RAIZ, plataforma: "win32", executar: s.executar });
   assert.equal(s.chamadas.length, 20);
@@ -177,7 +177,7 @@ test("remover para e apaga cada tarefa; com --dry-run só lista", () => {
   assert.deepEqual(seco.chamadas, []);
 });
 
-test("estado lê a linha do schtasks e marca a tarefa que não existe", () => {
+test("status reads schtasks line and marks missing task", () => {
   const s = sistema((comando, args) => (args.includes("brain-backup") ? { status: 1 } : { stdout: `"\\${args[2]}","11/10/2026 02:30:00","Pronto"\r\n` }));
   const e = estado({ raiz: RAIZ, plataforma: "win32", executar: s.executar });
   assert.deepEqual(e[0], { nome: "gateway", instalada: true, proxima: "11/10/2026 02:30:00", situacao: "Pronto" });
@@ -185,7 +185,7 @@ test("estado lê a linha do schtasks e marca a tarefa que não existe", () => {
   assert.deepEqual(s.chamadas[0], ["schtasks", "/Query", "/TN", "brain-gateway", "/FO", "CSV", "/NH"]);
 });
 
-test("acha o bash do Git, nunca o do PATH: pasta padrão, ou ao lado do git.exe", () => {
+test("finds Git bash, never PATH's: default folder, or beside git.exe", () => {
   const padrao = join("C:\\Program Files", "Git", "bin", "bash.exe");
   assert.equal(acharBash({ ambiente: AMBIENTE, existe: (c) => c === padrao, plataforma: "win32" }), padrao);
   const outro = { Path: "C:\\Windows\\System32;D:\\ferramentas\\Git\\cmd" };
@@ -195,14 +195,14 @@ test("acha o bash do Git, nunca o do PATH: pasta padrão, ou ao lado do git.exe"
   assert.equal(acharBash({ ambiente: {}, existe: () => false, plataforma: "linux" }), "bash");
 });
 
-// Uma pasta com git: o log de cada serviço fica no git-dir.
+// A folder with git: each service log in git-dir.
 function raizComGit() {
   const r = mkdtempSync(join(tmpdir(), "servico-"));
   execFileSync("git", ["init", "-q", r]);
   return r;
 }
 
-test("rodar: o gateway vai pelo bash do Git, o resto pelo node com o .env, e o código de saída volta", () => {
+test("rodar: gateway goes by Git bash, rest by node with .env, and exit code returns", () => {
   const r = raizComGit();
   const bash = join(r, "Git", "bin", "bash.exe");
   const chamadas = [];
@@ -224,17 +224,17 @@ test("rodar: o gateway vai pelo bash do Git, o resto pelo node com o .env, e o c
     [NODE, "--env-file=.env", join(motor, "ops", "operacao", "vigia.mjs"), "resumo"],
     [NODE, "--env-file=.env", join(motor, "ops", "operacao", "backup.mjs")],
   ]);
-  // O cwd é o workspace (o .env e os dados); o script vem do motor, e o filho recebe as duas raízes.
+  // cwd is workspace (.env and data); script comes from engine, child gets both roots.
   assert.equal(chamadas[0].opcoes.cwd, r);
   assert.equal(chamadas[1].opcoes.env.BRAIN_MOTOR, motor);
   assert.equal(chamadas[1].opcoes.env.BRAIN_WORKSPACE, r);
-  // O bash do Git entra na frente do PATH que o Windows deu, sem criar uma segunda chave.
+  // Git bash goes before PATH Windows gave, without creating second key.
   const caminhos = [dirname(bash), resolve(dirname(bash), "..", "usr", "bin"), "C:\\Windows\\System32"].join(delimiter);
   assert.equal(chamadas[1].opcoes.env.Path, caminhos);
   assert.equal(chamadas[1].opcoes.env.PATH, undefined);
 });
 
-test("rodar: o túnel chama o cloudflared com o config.yml dele; sem cloudflared não chama nada", () => {
+test("rodar: tunnel calls cloudflared with its config.yml; without cloudflared calls nothing", () => {
   const r = raizComGit();
   const chamadas = [];
   const executar = (comando, args) => (chamadas.push([comando, ...args]), { status: 0 });
@@ -246,7 +246,7 @@ test("rodar: o túnel chama o cloudflared com o config.yml dele; sem cloudflared
   assert.match(readFileSync(join(r, ".git", "brain-servico-tunel.log"), "utf8"), /cloudflared não encontrado/);
 });
 
-test("rodar: a saída vai para o log no git-dir, e serviço desconhecido ou sem bash não chama nada", () => {
+test("rodar: output goes to log in git-dir, and unknown or bash-less service calls nothing", () => {
   const r = raizComGit();
   const executar = (comando, args, opcoes) => {
     writeFileSync(opcoes.stdio[1], "saída do serviço\n");
@@ -261,7 +261,7 @@ test("rodar: a saída vai para o log no git-dir, e serviço desconhecido ou sem 
   assert.match(readFileSync(join(r, ".git", "brain-servico-gateway.log"), "utf8"), /Git Bash não encontrado/);
 });
 
-// Uma lista de processos de mentira no formato do ConvertTo-Json do PowerShell.
+// A fake process list in PowerShell ConvertTo-Json format.
 const PROCESSOS = [
   { ProcessId: 10, CommandLine: '"C:\WINDOWS\System32\conhost.exe" --headless "C:\node.exe" "C:\brain\ops\servico.mjs" rodar painel --raiz "C:\brain"' },
   { ProcessId: 11, CommandLine: "C:\node.exe C:\brain\ops\servico.mjs rodar painel --raiz C:\brain" },
@@ -274,7 +274,7 @@ const PROCESSOS = [
 const comProcessos = (lista = PROCESSOS) => sistema((comando) => (comando === "powershell" ? { stdout: JSON.stringify(lista) } : {}));
 const pidsMortos = (s) => s.chamadas.filter((c) => c[0] === "taskkill").map((c) => c[2]);
 
-test("reiniciar sem nome: gateway, painel e túnel, nessa ordem, e nunca o timer", () => {
+test("restart without name: gateway, dashboard and tunnel, in that order, never timer", () => {
   const s = comProcessos();
   const r = reiniciar([], { raiz: RAIZ, plataforma: "win32", ambiente: {}, executar: s.executar, pidProprio: 1 });
   assert.deepEqual(r.map((x) => x.nome), ["gateway", "painel", "tunel"]);
@@ -282,7 +282,7 @@ test("reiniciar sem nome: gateway, painel e túnel, nessa ordem, e nunca o timer
   assert.deepEqual(s.chamadas.filter((c) => c[0] === "schtasks").map((c) => c[3]), ["brain-gateway", "brain-painel", "brain-tunel"]);
 });
 
-test("reiniciar com nomes: só esses; nome desconhecido dá erro antes de matar qualquer coisa", () => {
+test("restart with names: only those; unknown name errors before killing anything", () => {
   const s = comProcessos();
   const r = reiniciar(["painel"], { raiz: RAIZ, plataforma: "win32", ambiente: {}, executar: s.executar, pidProprio: 1 });
   assert.deepEqual(r, [{ nome: "painel", mortos: [10, 11], subiu: true }]);
@@ -292,7 +292,7 @@ test("reiniciar com nomes: só esses; nome desconhecido dá erro antes de matar 
   assert.equal(n.chamadas.length, 0);
 });
 
-test("reiniciar o gateway mata também o órfão do perfil, e só o dele", () => {
+test("restarting gateway kills profile orphan too, only its own", () => {
   const s = comProcessos();
   const r = reiniciar(["gateway"], { raiz: RAIZ, plataforma: "win32", ambiente: { BRAIN_PERFIL: "vanusa" }, executar: s.executar, pidProprio: 1 });
   assert.deepEqual(r[0].mortos, [20, 21]);
@@ -301,19 +301,19 @@ test("reiniciar o gateway mata também o órfão do perfil, e só o dele", () =>
   assert.deepEqual(r2[0].mortos, [20, 22]);
 });
 
-test("o casamento do perfil e do serviço não vaza para nomes parecidos", () => {
+test("profile and service matching does not leak to similar names", () => {
   assert.equal(ehGatewayOrfao("vanusa", "node openclaw.mjs --profile vanusa-teste gateway"), false);
   assert.equal(ehGatewayOrfao("vanusa", "node openclaw.mjs --profile vanusa gateway"), true);
   assert.equal(ehGatewayOrfao("vanusa", "node openclaw.mjs --profile vanusa status"), false);
   assert.equal(ehGatewayOrfao("vanusa", "node outra.mjs --profile vanusa gateway"), false);
-  // Perfil vazio é o padrão do OpenClaw: gateway sem --profile vale; com --profile de outro perfil, não.
+  // Empty profile is OpenClaw default: gateway without --profile counts; with another profile's --profile, no.
   assert.equal(ehGatewayOrfao("", "node openclaw.mjs gateway"), true);
   assert.equal(ehGatewayOrfao("", "node openclaw.mjs --profile vanusa gateway"), false);
   assert.equal(ehDoServico("painel", "servico.mjs rodar painel2"), false);
   assert.equal(ehDoServico("painel", "servico.mjs rodar painel"), true);
 });
 
-test("reiniciar: mata antes de rodar a tarefa, e conta quando ela não sobe", () => {
+test("restart: kills before running task, and tells when it does not start", () => {
   const s = comProcessos();
   const falha = (comando, args) => (comando === "schtasks" ? { ...s.executar(comando, args), status: 1 } : s.executar(comando, args));
   const r = reiniciar(["painel"], { raiz: RAIZ, plataforma: "win32", ambiente: {}, executar: falha, pidProprio: 1 });
@@ -322,14 +322,14 @@ test("reiniciar: mata antes de rodar a tarefa, e conta quando ela não sobe", ()
   assert.deepEqual(ordem, ["powershell", "taskkill", "taskkill", "schtasks"]);
 });
 
-test("reiniciar aceita um processo só (o PowerShell não faz array) e recusa fora do Windows", () => {
+test("restart accepts single process (PowerShell makes no array) and refuses outside Windows", () => {
   const s = comProcessos(PROCESSOS[1]);
   assert.deepEqual(reiniciar(["painel"], { raiz: RAIZ, plataforma: "win32", executar: s.executar, pidProprio: 1 })[0].mortos, [11]);
   assert.throws(() => reiniciar([], { raiz: RAIZ, plataforma: "freebsd", executar: s.executar }), /só o Windows tem instalador/);
   assert.throws(() => reiniciar([], { raiz: RAIZ, plataforma: "darwin", executar: s.executar }), /só o Windows tem instalador/);
 });
 
-test("plists do macOS: rótulo, comando rodar, PATH com o node, logs e agenda de cada serviço", { skip: process.platform === "win32" && "caminhos e permissões POSIX: roda na VPS e no Mac" }, () => {
+test("macOS plists: label, rodar command, PATH with node, logs and schedule of each service", { skip: process.platform === "win32" && "caminhos e permissões POSIX: roda na VPS e no Mac" }, () => {
   const raiz = "/Users/g/brain";
   const node = "/Users/g/.nvm/v24/bin/node";
   const p = (n, o) => plistDoServico(n, { raiz, motor: raiz, node, ...o });
@@ -354,7 +354,7 @@ test("plists do macOS: rótulo, comando rodar, PATH com o node, logs e agenda de
   assert.throws(() => p("tunel"), /desconhecido/);
 });
 
-test("plists do macOS: gerarPlists escreve os arquivos e os comandos tiram o gateway antigo primeiro", () => {
+test("macOS plists: gerarPlists writes files and commands remove old gateway first", () => {
   const raiz = mkdtempSync(join(tmpdir(), "brain-plists-"));
   const feitos = gerarPlists({ raiz, motor: raiz, node: "/n/node" });
   assert.deepEqual(readdirSync(join(raiz, "estado", "launchd")).sort(), feitos.map((f) => `${f.label}.plist`).sort());
@@ -363,7 +363,7 @@ test("plists do macOS: gerarPlists escreve os arquivos e os comandos tiram o gat
   const cmds = comandosLaunchd(feitos, { uid: 501 });
   assert.equal(cmds[0], "launchctl bootout gui/501/ai.openclaw.gateway");
   assert.equal(cmds.filter((c) => c.startsWith("launchctl bootstrap gui/501")).length, 9);
-  // O do WhatsApp pessoal não sobe ao carregar nem volta sozinho: quem liga é o painel ou o timer.
+  // Personal WhatsApp one does not start on load nor return alone: dashboard or timer turns it on.
   const wpp = readFileSync(feitos.find((f) => f.nome === "whatsapp-pessoal").arquivo, "utf8");
   assert.match(wpp, /<key>RunAtLoad<\/key>\n\t<false\/>/);
   assert.doesNotMatch(wpp, /KeepAlive|StartInterval|StartCalendarInterval/);
@@ -381,7 +381,7 @@ test("unit: env do workspace, script do motor, cwd no workspace", () => {
   assert.match(service, /Environment=BRAIN_WORKSPACE=\/w\n/);
 });
 
-test("units do systemd: o que fica de pé reinicia sempre, a cada 10 s, e liga no login", () => {
+test("systemd units: what stays up always restarts, every 10 s, and starts on login", () => {
   for (const nome of ["gateway", "painel", "tunel", "xvfb", "novnc", "navegador"]) {
     const u = unitDoServico(nome, UNIT);
     assert.match(u.service, /Restart=always\nRestartSec=10\n/);
@@ -392,7 +392,7 @@ test("units do systemd: o que fica de pé reinicia sempre, a cada 10 s, e liga n
   assert.match(unitDoServico("navegador", UNIT).service, /After=brain-xvfb\.service/);
 });
 
-test("units do systemd: comando, pasta e fuso de todo serviço", () => {
+test("systemd units: command, folder and timezone of every service", () => {
   for (const nome of ["gateway", "timer", "backup"]) {
     const { service } = unitDoServico(nome, UNIT);
     assert.match(service, /Environment=TZ=America\/Sao_Paulo/);
@@ -403,7 +403,7 @@ test("units do systemd: comando, pasta e fuso de todo serviço", () => {
   assert.throws(() => unitDoServico("outro", UNIT), /serviço desconhecido: outro/);
 });
 
-test("units do systemd: PATH com a pasta do node primeiro (o node vem do nvm e o gateway.sh, o openclaw e os MCPs o chamam pelo PATH)", () => {
+test("systemd units: PATH with node folder first (node comes from nvm and gateway.sh, openclaw and MCPs call it by PATH)", () => {
   for (const nome of ["gateway", "painel", "tunel", "xvfb", "novnc", "navegador", "timer", "vigia", "backup"]) {
     const { service } = unitDoServico(nome, { motor: "/r", workspace: "/r", node: "/home/g/.nvm/versions/node/v24/bin/node" });
     assert.match(service, /\nEnvironment=PATH=\/home\/g\/\.nvm\/versions\/node\/v24\/bin:\/usr\/local\/bin:\/usr\/bin:\/bin\n/);
@@ -412,13 +412,13 @@ test("units do systemd: PATH com a pasta do node primeiro (o node vem do nvm e o
   assert.match(unitDoServico("gateway", { motor: "/r", workspace: "/r", node: "/meu 100%/bin/node" }).service, /\nEnvironment="PATH=\/meu 100%%\/bin:\/usr\/local\/bin:\/usr\/bin:\/bin"\n/);
 });
 
-test("units do systemd: caminho com espaço vai entre aspas e % e $ são escapados", () => {
+test("systemd units: path with space is quoted and % and $ escaped", () => {
   const { service } = unitDoServico("gateway", { motor: "/meu brain/100%", workspace: "/meu brain/100%", node: "/n" });
   assert.match(service, /ExecStart=\/n "--env-file=\/meu brain\/100%%\/\.env" "\/meu brain\/100%%\/ops\/operacao\/servico\.mjs" rodar gateway\n/);
   assert.match(unitDoServico("gateway", { motor: "/a$b", workspace: "/a$b", node: "/n" }).service, /--env-file=\/a\$\$b\/\.env/);
 });
 
-test("units do systemd: timers com o ritmo de cada rodada, todos Persistent, as diárias no horário", () => {
+test("systemd units: timers with each round pace, all Persistent, dailies on time", () => {
   const t = (nome) => unitDoServico(nome, UNIT).timer;
   assert.match(t("timer"), /OnUnitActiveSec=1min/);
   assert.match(t("timer-lento"), /OnUnitActiveSec=15min/);
@@ -434,7 +434,7 @@ test("units do systemd: timers com o ritmo de cada rodada, todos Persistent, as 
   assert.match(unitDoServico("timer-lento", UNIT).service, /TimeoutStartSec=60min/);
 });
 
-test("gerarUnits escreve os arquivos; o túnel só entra com TUNNEL_TOKEN no .env", { skip: process.platform === "win32" && "caminhos e permissões POSIX: roda na VPS e no Mac" }, () => {
+test("gerarUnits writes files; tunnel only enters with TUNNEL_TOKEN in .env", { skip: process.platform === "win32" && "caminhos e permissões POSIX: roda na VPS e no Mac" }, () => {
   const raiz = mkdtempSync(join(tmpdir(), "brain-units-"));
   const nomes = (feitos) => feitos.map((f) => f.nome);
   const sem = gerarUnits({ workspace: raiz, motor: "/m", node: "/n/node", deFora: join(raiz, "sem-clone") });
@@ -457,7 +457,7 @@ test("gerarUnits escreve os arquivos; o túnel só entra com TUNNEL_TOKEN no .en
 });
 
 
-test("comandosSystemd: copia, recarrega, liga o timer quando há e mantém de pé sem login", () => {
+test("comandosSystemd: copies, reloads, enables timer when present and keeps up without login", () => {
   const raiz = mkdtempSync(join(tmpdir(), "brain-units-"));
   const cmds = comandosSystemd(gerarUnits({ workspace: raiz, motor: "/m", node: "/n/node", deFora: join(raiz, "sem-clone") }));
   const i = (c) => cmds.indexOf(c);
@@ -470,7 +470,7 @@ test("comandosSystemd: copia, recarrega, liga o timer quando há e mantém de p�
   assert.ok(i("loginctl enable-linger $USER") > i("systemctl --user enable --now brain-backup.timer"));
 });
 
-test("reiniciar no linux chama systemctl --user restart, sem caçar processo", () => {
+test("restart on linux calls systemctl --user restart, without hunting process", () => {
   const s = sistema();
   const r = reiniciar(["gateway", "painel"], { raiz: RAIZ, plataforma: "linux", executar: s.executar });
   assert.deepEqual(s.chamadas, [
@@ -484,7 +484,7 @@ test("reiniciar no linux chama systemctl --user restart, sem caçar processo", (
   assert.throws(() => reiniciar(["outro"], { raiz: RAIZ, plataforma: "linux", executar: nunca }), /serviço desconhecido: outro/);
 });
 
-test("estado no linux lê o systemctl --user list-units e marca o que não está instalado", () => {
+test("status on linux reads systemctl --user list-units and marks what is not installed", () => {
   const saida = [
     "brain-gateway.service loaded active running Gateway do OpenClaw",
     "brain-vigia.service loaded inactive dead Vigia",
@@ -500,7 +500,7 @@ test("estado no linux lê o systemctl --user list-units e marca o que não está
   assert.equal(e.find((x) => x.nome === "backup").instalada, false);
 });
 
-test("novnc.sh é executável e liga o x11vnc na tela :99 ao noVNC em 127.0.0.1:6080", { skip: process.platform === "win32" && "caminhos e permissões POSIX: roda na VPS e no Mac" }, () => {
+test("novnc.sh is executable and links x11vnc on :99 screen to noVNC on 127.0.0.1:6080", { skip: process.platform === "win32" && "caminhos e permissões POSIX: roda na VPS e no Mac" }, () => {
   const arquivo = resolve(import.meta.dirname, "novnc.sh");
   assert.ok(statSync(arquivo).mode & 0o100);
   const texto = readFileSync(arquivo, "utf8");
@@ -508,7 +508,7 @@ test("novnc.sh é executável e liga o x11vnc na tela :99 ao noVNC em 127.0.0.1:
   assert.match(texto, /websockify --web \/usr\/share\/novnc 127\.0\.0\.1:6080 localhost:5900/);
 });
 
-test("rodar: xvfb chama o Xvfb na tela :99 e o novnc, o novnc.sh pelo bash", () => {
+test("rodar: xvfb calls Xvfb on :99 screen and novnc, novnc.sh by bash", () => {
   const r = raizComGit();
   const chamadas = [];
   const executar = (comando, args) => (chamadas.push([comando, ...args]), { status: 0 });
@@ -521,7 +521,7 @@ test("rodar: xvfb chama o Xvfb na tela :99 e o novnc, o novnc.sh pelo bash", () 
   ]);
 });
 
-test("rodar: o TUNNEL_TOKEN do .env chega ao cloudflared pelo ambiente", () => {
+test("rodar: .env TUNNEL_TOKEN reaches cloudflared by environment", () => {
   const r = raizComGit();
   let env;
   const executar = (comando, args, opcoes) => ((env = opcoes.env), { status: 0 });
@@ -529,7 +529,7 @@ test("rodar: o TUNNEL_TOKEN do .env chega ao cloudflared pelo ambiente", () => {
   assert.equal(env.TUNNEL_TOKEN, "t");
 });
 
-test("Windows: as tarefas levam o prefixo do cliente (config/cliente.json > prefixoUnits), como as units", () => {
+test("Windows: tasks take client prefix (config/cliente.json > prefixoUnits), like units", () => {
   const raiz = mkdtempSync(join(tmpdir(), "servico-cliente-"));
   mkdirSync(join(raiz, "config"));
   writeFileSync(join(raiz, "config", "cliente.json"), JSON.stringify({ prefixoUnits: "elio-" }));
@@ -540,7 +540,7 @@ test("Windows: as tarefas levam o prefixo do cliente (config/cliente.json > pref
   assert.deepEqual(remover({ raiz, seco: true, plataforma: "win32", executar: s.executar }).passos[0].linha, "schtasks /End /TN elio-gateway");
 });
 
-test("Prospecção: unit com MemoryMax e sem [Install], só volta se cair com erro; subir não mata o que já roda", () => {
+test("Prospecting: unit with MemoryMax and no [Install], only returns on error crash; starting does not kill running", () => {
   const { service, timer } = unitDoServico("prospeccao", { ...UNIT, casa: "/h" });
   assert.equal(timer, null);
   assert.match(service, /ops\/operacao\/servico\.mjs rodar prospeccao/);
@@ -555,7 +555,7 @@ test("Prospecção: unit com MemoryMax e sem [Install], só volta se cair com er
   assert.deepEqual(chamadas, ["systemctl --user start brain-prospeccao.service", "launchctl kickstart gui/501/dev.brain.prospeccao", "schtasks /Run /TN brain-prospeccao"]);
 });
 
-test("WhatsApp pessoal: unit sem [Install] e que só volta se cair com erro; subir não mata o que já roda", () => {
+test("personal WhatsApp: unit without [Install] that only returns on error crash; starting does not kill running", () => {
   const { service, timer } = unitDoServico("whatsapp-pessoal", { ...UNIT, casa: "/h" });
   assert.equal(timer, null);
   assert.match(service, /ops\/operacao\/servico\.mjs rodar whatsapp-pessoal/);
@@ -568,7 +568,7 @@ test("WhatsApp pessoal: unit sem [Install] e que só volta se cair com erro; sub
   assert.throws(() => subir("outro", { raiz: RAIZ, executar }), /serviço desconhecido/);
 });
 
-test("app de desktop: BRAIN_BASH vence o Git instalado; reiniciar só mata (o app sobe de novo) e subir não chama o agendador", () => {
+test("desktop app: BRAIN_BASH beats installed Git; restart only kills (app restarts) and start does not call scheduler", () => {
   const meu = "C:\\Revy\\mingit\\usr\\bin\\bash.exe";
   const padrao = join(AMBIENTE.ProgramFiles, "Git", "bin", "bash.exe");
   assert.equal(acharBash({ ambiente: { ...AMBIENTE, BRAIN_BASH: meu }, existe: () => true, plataforma: "win32" }), meu);
@@ -579,7 +579,7 @@ test("app de desktop: BRAIN_BASH vence o Git instalado; reiniciar só mata (o ap
   assert.equal(s.chamadas.filter((c) => c[0] === "schtasks").length, 0);
 });
 
-test("app de desktop: subir deixa o pedido na pasta que o app vigia, sem chamar o agendador", () => {
+test("desktop app: start leaves request in folder app watches, without calling scheduler", () => {
   const raiz = mkdtempSync(join(tmpdir(), "subir-app-"));
   const n = sistema();
   assert.equal(subir("whatsapp-pessoal", { raiz, plataforma: "win32", executar: n.executar, ambiente: { BRAIN_SUPERVISOR: "desktop" } }), true);
@@ -591,7 +591,7 @@ test("app de desktop: subir deixa o pedido na pasta que o app vigia, sem chamar 
 const DOCKER = { BRAIN_SUPERVISOR: "docker" };
 const raizNoDocker = (t) => { const raiz = mkdtempSync(join(tmpdir(), "servico-docker-")); t.after(() => rmSync(raiz, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 })); return raiz; };
 
-test("no Docker, reiniciar deixa o pedido, espera o supervisor atender e nunca chama o systemctl", (t) => {
+test("on Docker, restart leaves request, waits supervisor to serve and never calls systemctl", (t) => {
   const raiz = raizNoDocker(t), n = sistema(), pedido = join(raiz, PEDIDOS_DO_APP, "gateway.reiniciar");
   let esperas = 0;
   const dormir = () => { assert.ok(existsSync(pedido)); if (++esperas === 3) rmSync(pedido); };
@@ -600,20 +600,20 @@ test("no Docker, reiniciar deixa o pedido, espera o supervisor atender e nunca c
   assert.equal(n.chamadas.length, 0);
 });
 
-test("no Docker, reinício que ninguém atende diz que não subiu e não fica para depois", (t) => {
+test("on Docker, restart nobody serves says did not start and is not left for later", (t) => {
   const raiz = raizNoDocker(t);
   assert.deepEqual(reiniciar(["gateway", "painel"], { raiz, plataforma: "linux", ambiente: DOCKER, executar: sistema().executar, dormir: () => {} }).map((r) => r.subiu), [false, false]);
   assert.deepEqual(readdirSync(join(raiz, PEDIDOS_DO_APP)), []);
 });
 
-test("no Docker, subir deixa o pedido para o supervisor", (t) => {
+test("on Docker, start leaves request for supervisor", (t) => {
   const raiz = raizNoDocker(t), n = sistema();
   assert.equal(subir("whatsapp-pessoal", { raiz, plataforma: "linux", executar: n.executar, ambiente: DOCKER }), true);
   assert.equal(n.chamadas.length, 0);
   assert.deepEqual(readdirSync(join(raiz, PEDIDOS_DO_APP)), ["whatsapp-pessoal"]);
 });
 
-test("rodar: o Caddy do container roda com o Caddyfile da imagem e o domínio do .env do workspace", (t) => {
+test("rodar: container Caddy runs with image Caddyfile and workspace .env domain", (t) => {
   const r = mkdtempSync(join(tmpdir(), "servico-dominio-"));
   t.after(() => rmSync(r, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
   mkdirSync(join(r, "config"), { recursive: true });
@@ -627,7 +627,7 @@ test("rodar: o Caddy do container roda com o Caddyfile da imagem e o domínio do
   assert.equal(visto.env.PAINEL_DOMINIO, "painel.exemplo.com.br");
 });
 
-test("painel: falta de memória mata só o processo culpado, e não o serviço com todas as conversas; as outras units não mudam", () => {
+test("dashboard: out of memory kills only guilty process, not service with all conversations; other units unchanged", () => {
   const { service } = unitDoServico("painel", { ...UNIT, casa: "/h" });
   assert.match(service, /\[Service\][^[]*\nOOMPolicy=continue\n[^[]*Restart=always/);
   for (const nome of ["gateway", "timer", "prospeccao"]) assert.doesNotMatch(unitDoServico(nome, { ...UNIT, casa: "/h" }).service, /OOMPolicy/, nome);

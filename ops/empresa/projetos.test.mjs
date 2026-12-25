@@ -20,11 +20,11 @@ const dados = { nome: 'Obra São João', descricao: 'Casa na praia', icone: 'S',
 const hoje = new Date('2026-10-18T12:00:00Z');
 const rejeita = (fn, status) => assert.throws(fn, e => e.status === status);
 
-test('slugDe tira acento e junta com hífen', () => {
+test('slugDe strips accent and joins with hyphen', () => {
   assert.equal(slugDe('Obra São João!'), 'obra-sao-joao');
 });
 
-test('criar escreve os arquivos, a linha do índice e preserva o resto', t => {
+test('criar writes files, index line and preserves rest', t => {
   const raiz = fixture(t);
   const { slug, mexidos } = criarProjeto(raiz, { ...dados, instrucoes: 'Seja breve.' }, hoje);
   assert.equal(slug, 'obra-sao-joao');
@@ -44,7 +44,7 @@ test('criar escreve os arquivos, a linha do índice e preserva o resto', t => {
   assert.deepEqual(listarProjetos(raiz).map(x => x.slug), ['obra-sao-joao', 'obra-sao-joao-2']);
 });
 
-test('criar valida o formato', t => {
+test('criar validates format', t => {
   const raiz = fixture(t);
   rejeita(() => criarProjeto(raiz, { ...dados, colaboradores: ['fantasma'] }), 400);
   rejeita(() => criarProjeto(raiz, { ...dados, cor: 'azul' }), 400);
@@ -57,7 +57,7 @@ test('criar valida o formato', t => {
   assert.deepEqual(listarProjetos(raiz), []);
 });
 
-test('skills: criar e salvar guardam a lista, e ler sem o campo devolve []', t => {
+test('skills: create and save keep list, and reading without field returns []', t => {
   const raiz = fixture(t);
   const { slug } = criarProjeto(raiz, { ...dados, skills: ['anotar', 'resumo-manha'] }, hoje);
   assert.deepEqual(lerProjeto(raiz, slug).skills, ['anotar', 'resumo-manha']);
@@ -73,7 +73,7 @@ test('skills: criar e salvar guardam a lista, e ler sem o campo devolve []', t =
   assert.deepEqual(lerProjeto(raiz, 'antigo').skills, []);
 });
 
-test('skills valida formato: repetida some, inválida e demais voltam 400', t => {
+test('skills validates format: repeated vanishes, invalid and others return 400', t => {
   const raiz = fixture(t);
   const { slug } = criarProjeto(raiz, { ...dados, skills: ['anotar', 'anotar'] }, hoje);
   assert.deepEqual(lerProjeto(raiz, slug).skills, ['anotar']);
@@ -88,7 +88,7 @@ test('skills valida formato: repetida some, inválida e demais voltam 400', t =>
   assert.deepEqual(lerProjeto(raiz, slug).skills, ['anotar']);
 });
 
-test('fontes: criar e salvar guardam a lista, e ler sem o campo devolve []', t => {
+test('sources: create and save keep list, and reading without field returns []', t => {
   const raiz = fixture(t);
   const lista = [{ tipo: 'notion', url: 'https://www.notion.so/obra' }, { tipo: 'web', url: 'https://obra.example.com', nome: 'Site da obra' }];
   const { slug } = criarProjeto(raiz, { ...dados, fontes: lista }, hoje);
@@ -107,7 +107,7 @@ test('fontes: criar e salvar guardam a lista, e ler sem o campo devolve []', t =
   assert.deepEqual(lerProjeto(raiz, 'antigo').fontes, [], 'campo fora do formato');
 });
 
-test('fontes valida formato: tipo, http, limites, controles e duplicadas somem', t => {
+test('sources validates format: type, http, limits, controls and duplicates vanish', t => {
   const raiz = fixture(t);
   const base = { ...dados, nome: 'Fontes' };
   for (const tipo of ['Slack', 'rd station', '../x', 'a', '', 5, null, 'x'.repeat(41), 'a"b']) rejeita(() => criarProjeto(raiz, { ...base, fontes: [{ tipo, url: 'https://x.com' }] }), 400);
@@ -137,12 +137,12 @@ test('fontes valida formato: tipo, http, limites, controles e duplicadas somem',
   ]);
   rejeita(() => salvarProjeto(raiz, slug, { fontes: [{ tipo: 'web', url: 'sem http' }] }), 400);
   assert.equal(lerProjeto(raiz, slug).fontes.length, 3);
-  // Conexões do escritório (Composio, login próprio) entram com o id delas como tipo.
+  // Office connections (Composio, own login) enter with their id as type.
   salvarProjeto(raiz, slug, { fontes: [{ tipo: 'rd-station', url: 'https://crm.rdstation.com/deal/1' }, { tipo: 'github', url: 'https://github.com/a/b', nome: 'Repo' }] });
   assert.deepEqual(lerProjeto(raiz, slug).fontes, [{ tipo: 'rd-station', url: 'https://crm.rdstation.com/deal/1' }, { tipo: 'github', url: 'https://github.com/a/b', nome: 'Repo' }]);
 });
 
-test('imagem do projeto: confere pelos bytes, troca a anterior, sobrevive ao salvar e some ao remover', t => {
+test('project image: checks by bytes, replaces previous, survives save and vanishes on remove', t => {
   const raiz = fixture(t);
   const { slug } = criarProjeto(raiz, dados, hoje);
   const pasta = join(raiz, 'Projects', slug);
@@ -173,7 +173,7 @@ test('imagem do projeto: confere pelos bytes, troca a anterior, sobrevive ao sal
   rejeita(() => removerImagem(raiz, slug), 404);
 });
 
-test('salvar atualiza campos e a linha, mantendo slug e criado', t => {
+test('save updates fields and line, keeping slug and created', t => {
   const raiz = fixture(t);
   const { slug } = criarProjeto(raiz, dados, hoje);
   salvarProjeto(raiz, slug, { nome: 'Outro nome', descricao: 'Nova', instrucoes: 'Oi', colaboradores: ['bia'] });
@@ -184,7 +184,7 @@ test('salvar atualiza campos e a linha, mantendo slug e criado', t => {
   rejeita(() => salvarProjeto(raiz, slug, { colaboradores: ['x'] }), 400);
 });
 
-test('remover arquiva e move a linha para Encerrados', t => {
+test('remove archives and moves line to Encerrados', t => {
   const raiz = fixture(t);
   const { slug } = criarProjeto(raiz, dados, hoje);
   const { mexidos } = removerProjeto(raiz, slug);
@@ -198,7 +198,7 @@ test('remover arquiva e move a linha para Encerrados', t => {
   assert.equal(lerProjeto(raiz, slug), null);
 });
 
-test('arquivos: valida nome, tipo, bytes, duplicado e remove', t => {
+test('files: validates name, type, bytes, duplicate and removes', t => {
   const raiz = fixture(t);
   const { slug } = criarProjeto(raiz, dados, hoje);
   const pdf = Buffer.from('%PDF-1.4 x');
@@ -218,7 +218,7 @@ test('arquivos: valida nome, tipo, bytes, duplicado e remove', t => {
   rejeita(() => removerArquivo(raiz, slug, 'notas.md'), 404);
 });
 
-test('podeVer: dono, colaboradores e o perfil reflexao veem o projeto, os outros não', t => {
+test('podeVer: owner, collaborators and reflexao profile see project, others no', t => {
   const raiz = fixture(t);
   const { slug } = criarProjeto(raiz, dados, hoje);
   for (const rel of [`Projects/${slug}`, `Projects/${slug}/INSTRUCOES.md`, `Projects/${slug}/arquivos/a.pdf`]) {
@@ -239,7 +239,7 @@ test('podeVer: dono, colaboradores e o perfil reflexao veem o projeto, os outros
   assert.equal(podeVer(raiz, 'ana', `Archives/projetos/${slug}/INSTRUCOES.md`), true);
 });
 
-test('filtrarIndice tira as linhas de projetos que a pessoa não vê', t => {
+test('filtrarIndice removes lines of projects person does not see', t => {
   const raiz = fixture(t);
   const a = criarProjeto(raiz, dados, hoje).slug;
   const b = criarProjeto(raiz, { ...dados, nome: 'Outra', colaboradores: [] }, hoje).slug;
@@ -252,7 +252,7 @@ test('filtrarIndice tira as linhas de projetos que a pessoa não vê', t => {
   assert.equal(filtrarIndice(raiz, 'gustavo', 'Projects', idx), idx);
 });
 
-test('filtrarIndice olha todos os links da linha, em qualquer versão do caminho', t => {
+test('filtrarIndice looks at all line links, any path version', t => {
   const raiz = fixture(t);
   const a = criarProjeto(raiz, dados, hoje).slug;
   const b = criarProjeto(raiz, { ...dados, nome: 'Outra', colaboradores: [] }, hoje).slug;
@@ -266,14 +266,14 @@ test('filtrarIndice olha todos os links da linha, em qualquer versão do caminho
   assert.ok(!bia.includes(`${a}/`) && !bia.includes(`${b}/`), bia);
   const ana = filtrarIndice(raiz, 'ana', 'Projects', texto);
   assert.ok(ana.includes(`${a}/`) && !ana.includes(`${b}/`), ana);
-  // Arquivado a minúsculas: o link ../archives/... não escapa da regra.
+  // Lowercase archived: link ../archives/... does not escape the rule.
   const velho = `- [V](../archives/projetos/${b}/INSTRUCOES.md) e [W](../Archives/projetos/${b}/INSTRUCOES.md): encerrados`;
   assert.equal(filtrarIndice(raiz, 'bia', 'Projects', velho), '');
   assert.equal(filtrarIndice(raiz, 'ana', 'Projects', velho), '');
   assert.equal(filtrarIndice(raiz, 'gustavo', 'Projects', velho), velho);
 });
 
-test('podeVer: variações do caminho não furam a regra', t => {
+test('podeVer: path variations do not break rule', t => {
   const raiz = fixture(t);
   const { slug } = criarProjeto(raiz, dados, hoje);
   for (const rel of [`projects/${slug}/a`, `PROJECTS/${slug.toUpperCase()}/a`, `Projects//${slug}/a`, `Projects/./${slug}/a`, `/Projects/${slug}/a`, `./Archives/../Projects/${slug}/a`, `Projects/x/../${slug}/a`]) assert.equal(podeVer(raiz, 'bia', rel), false, rel);
@@ -282,7 +282,7 @@ test('podeVer: variações do caminho não furam a regra', t => {
   assert.equal(podeVer(raiz, 'ana', `/archives/projetos/${slug}/a`), true);
 });
 
-test('slug novo evita colisão com arquivados, e arquivar duas vezes funciona', t => {
+test('new slug avoids collision with archived, and archiving twice works', t => {
   const raiz = fixture(t);
   const a = criarProjeto(raiz, { ...dados, nome: 'Casa' }, hoje).slug;
   removerProjeto(raiz, a);
@@ -291,15 +291,15 @@ test('slug novo evita colisão com arquivados, e arquivar duas vezes funciona', 
   removerProjeto(raiz, b);
 });
 
-test('lerProjeto ignora link quebrado em arquivos/', t => {
+test('lerProjeto ignores broken link in arquivos/', t => {
   const raiz = fixture(t);
   const { slug } = criarProjeto(raiz, dados, hoje);
   if (!linkOuPular(t, () => symlinkSync(join(raiz, 'nada'), join(raiz, 'Projects', slug, 'arquivos', 'quebrado.pdf')))) return;
   assert.deepEqual(lerProjeto(raiz, slug).arquivos, []);
 });
 
-// Colheita de teste no formato assumido: <nome>/INSTRUCOES.md + <nome>/arquivos/, e uma linha
-// `- \`<nome>\` — <descrição>` por Project no _indice.md.
+// Test harvest in assumed format: <nome>/INSTRUCOES.md + <nome>/arquivos/, and a line
+// `- \`<nome>\` — <descrição>` per Project in _indice.md.
 function colheita(raiz, nome, { instrucoes, arquivos = {}, indice } = {}) {
   const base = join(raiz, 'Resources', 'claude-projects'), pasta = join(base, nome);
   mkdirSync(join(pasta, 'arquivos'), { recursive: true });
@@ -310,7 +310,7 @@ function colheita(raiz, nome, { instrucoes, arquivos = {}, indice } = {}) {
 }
 const indiceColheita = '# claude-projects\n\n- `Obra São João` — Casa na praia\n';
 
-test('listarColheita lê as pastas e não lança com pasta ilegível', t => {
+test('listarColheita reads folders and does not throw with unreadable folder', t => {
   const raiz = fixture(t);
   assert.deepEqual(listarColheita(raiz), []);
   const base = join(raiz, 'Resources', 'claude-projects');
@@ -325,7 +325,7 @@ test('listarColheita lê as pastas e não lança com pasta ilegível', t => {
   assert.deepEqual(l[1], { nome: 'Beta', pasta: 'Resources/claude-projects/Beta', temInstrucoes: false, arquivos: 0 });
 });
 
-test('importarDoClaude vira projeto com instruções, arquivos e linha no índice', t => {
+test('importarDoClaude becomes project with instructions, files and index line', t => {
   const raiz = fixture(t);
   colheita(raiz, 'Obra São João', {
     instrucoes: 'Seja breve.',
@@ -345,7 +345,7 @@ test('importarDoClaude vira projeto com instruções, arquivos e linha no índic
   assert.match(readFileSync(join(raiz, 'Projects', '_indice.md'), 'utf8'), /- \[Obra São João\]\(obra-sao-joao\/INSTRUCOES\.md\): Casa na praia/);
 });
 
-test('importarDoClaude aceita instrucoes.md minúsculo e fica sem descrição sem índice', t => {
+test('importarDoClaude accepts lowercase instrucoes.md and stays without description without index', t => {
   const raiz = fixture(t);
   const pasta = colheita(raiz, 'Sem-Indice');
   writeFileSync(join(pasta, 'instrucoes.md'), 'Do Claude.');
@@ -357,7 +357,7 @@ test('importarDoClaude aceita instrucoes.md minúsculo e fica sem descrição se
   assert.equal(p.nome, 'Sem Indice'); assert.equal(p.descricao, ''); assert.equal(p.instrucoes, 'Do Claude.');
 });
 
-test('importarDoClaude recusa nome com caminho, pasta inexistente e reimportação', t => {
+test('importarDoClaude refuses name with path, missing folder and reimport', t => {
   const raiz = fixture(t);
   for (const ruim of ['../x', 'a/b', 'a\\b', '', '.oculto']) rejeita(() => importarDoClaude(raiz, ruim), 400);
   rejeita(() => importarDoClaude(raiz, 'Nao Existe'), 404);
@@ -371,7 +371,7 @@ test('importarDoClaude recusa nome com caminho, pasta inexistente e reimportaç�
   assert.equal(listarProjetos(raiz).length, 1);
 });
 
-test('instruções acima do limite dão 400 sem criar projeto', t => {
+test('instructions over limit give 400 without creating project', t => {
   const raiz = fixture(t);
   colheita(raiz, 'Grande', { instrucoes: 'x'.repeat(20001) });
   rejeita(() => importarDoClaude(raiz, 'Grande'), 400);
@@ -380,7 +380,7 @@ test('instruções acima do limite dão 400 sem criar projeto', t => {
   assert.ok(!readFileSync(join(raiz, 'Projects', '_indice.md'), 'utf8').includes('Grande'));
 });
 
-test('cliente: grava só quando vem, valida o identificador e sobrevive a salvar sem o campo', (t) => {
+test('client: writes only when given, validates identifier and survives saving without field', (t) => {
   const r = fixture(t);
   const { slug } = criarProjeto(r, { ...dados, cliente: 'cliente-alfa' }, hoje);
   assert.equal(JSON.parse(readFileSync(join(r, 'Projects', slug, 'projeto.json'), 'utf8')).cliente, 'cliente-alfa');
@@ -391,7 +391,7 @@ test('cliente: grava só quando vem, valida o identificador e sobrevive a salvar
   assert.ok(!('cliente' in JSON.parse(readFileSync(join(r, 'Projects', sem.slug, 'projeto.json'), 'utf8'))));
 });
 
-test('contaClaude: grava só quando vem, valida o nome e sai com null ou vazio', (t) => {
+test('contaClaude: writes only when given, validates name and leaves with null or empty', (t) => {
   const r = fixture(t);
   const { slug } = criarProjeto(r, { ...dados, contaClaude: 'trabalho' }, hoje);
   assert.equal(JSON.parse(readFileSync(join(r, 'Projects', slug, 'projeto.json'), 'utf8')).contaClaude, 'trabalho');
@@ -410,7 +410,7 @@ test('contaClaude: grava só quando vem, valida o nome e sai com null ou vazio',
   assert.ok(!('contaClaude' in JSON.parse(readFileSync(join(r, 'Projects', sem.slug, 'projeto.json'), 'utf8'))));
 });
 
-test('o ícone aceita o nome de um desenho da tela e continua recusando texto qualquer', async () => {
+test('icon accepts name of a screen drawing and still refuses any text', async () => {
   const { DESENHOS, LOGOS } = await import('../../site/publico/projetos-comum.mjs').catch(() => ({ DESENHOS: null }));
   const { raiz } = { raiz: mkdtempSync(join(tmpdir(), 'icone-')) };
   mkdirSync(join(raiz, 'Projects')); mkdirSync(join(raiz, 'config'));

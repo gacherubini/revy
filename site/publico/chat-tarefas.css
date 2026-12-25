@@ -1,8 +1,8 @@
-/* As tarefas do Desenvolvedor dentro da conversa (chat-tarefas.mjs). O chat fica neutro: a cor do papel (--td, time-do-dev.css) só aparece
-   na faixa lateral do cartão, ao lado do rosto. --p é o px do desenho no tamanho de texto de 100%: tudo acompanha o A− e o A+. */
+/* The Developer tasks inside the conversation (chat-tarefas.mjs). The chat stays neutral: the role color (--td, time-do-dev.css) only appears
+   on the card side strip, beside the face. --p is the drawing's px at 100% text size: everything follows A− and A+. */
 .com-tarefas{--p:calc(var(--fs,17px)/17)}
 
-/* topo: o rosto e o nome no lugar do cabeçalho grande, e o Quadro com quantos esperam por ele */
+/* top: the face and name in place of the big header, and the Board with how many wait for them */
 .com-tarefas #cabeca-agente,.com-tarefas #nome-agente{display:none}
 .editor-page .com-tarefas .cv-topo h1{position:static;flex:0 1 auto;width:auto;height:auto;min-width:0;margin-left:6px;overflow:hidden;clip-path:none;text-overflow:ellipsis;white-space:nowrap;font-size:17px;letter-spacing:-.02em}
 #tarefas-rosto{flex:none;display:block;width:var(--t);height:var(--t);border-radius:32%;overflow:hidden;background:var(--raised)}
@@ -14,7 +14,7 @@
 .com-tarefas .cv-tamanho{margin-left:0}
 .com-tarefas .cv-topo .cv-ajustes{margin-left:0}
 
-/* a faixa da cor de quem está com a tarefa */
+/* the strip in the color of who has the task */
 .ch-ct,.ch-pede{position:relative}
 .ch-ct::before,.ch-pede::before{content:"";position:absolute;left:0;top:calc(10*var(--p));bottom:calc(10*var(--p));width:3px;border-radius:0 3px 3px 0;background:var(--td,transparent);transition:background .3s}
 .ch-pede::before{top:calc(16*var(--p));bottom:calc(16*var(--p))}
@@ -26,7 +26,7 @@
 .editor-page .ch-alvo:hover{background:none;color:var(--ink);text-decoration:underline;text-underline-offset:3px}
 .ch-quem b+.ch-alvo{margin-left:calc(6*var(--p))}
 
-/* no meio da conversa: a tarefa criada e a linha do que ele decidiu */
+/* mid-conversation: the created task and the line of what they decided */
 .ch-criadas{display:flex;flex-wrap:wrap;gap:calc(10*var(--p));margin:calc(4*var(--p)) 0 calc(22*var(--p))}
 .editor-page .ch-ct{display:grid;gap:calc(5*var(--p));flex:0 1 calc(310*var(--p));min-width:0;min-height:0;padding:calc(12*var(--p)) calc(16*var(--p)) calc(13*var(--p)) calc(18*var(--p));border:1px solid var(--line);border-radius:calc(14*var(--p));background:var(--surface);font-size:calc(16*var(--p));font-weight:400;text-align:left}
 .editor-page .ch-ct:hover{border-color:var(--line-forte);background:var(--surface)}
@@ -38,13 +38,13 @@
 .ch-nota>span:not(.ag-av){min-width:0;overflow-wrap:anywhere}
 .ch-nota .ag-av{position:absolute;left:0;top:calc(3*var(--p));display:block;width:calc(22*var(--p));height:calc(22*var(--p));border-radius:32%;overflow:hidden}
 .ch-nota .ag-av img{display:block;width:100%;height:100%;object-fit:cover}
-/* entrou na main: o verde do botão que a mandou, na moldura e num fundo leve */
+/* merged into main: the green of the button that sent it, on the frame and a light background */
 .ch-main{box-sizing:border-box;width:fit-content;max-width:min(calc(640*var(--p)),100%);margin:calc(10*var(--p)) 0 calc(20*var(--p));padding:calc(12*var(--p)) calc(18*var(--p)) calc(13*var(--p));border:1px solid color-mix(in srgb,var(--ok) 55%,var(--bg));border-radius:calc(14*var(--p));background:color-mix(in srgb,var(--ok) 15%,var(--bg));color:var(--ink);font-size:calc(16*var(--p));line-height:1.5}
 .ch-main p{margin:calc(6*var(--p)) 0 0;overflow-wrap:anywhere}
 .editor-page .ch-main .ch-alvo{display:inline;padding:0;color:var(--ink);font-size:inherit;font-weight:650;line-height:inherit}
 .ch-main a{display:inline-flex;align-items:center;min-height:calc(30*var(--p));color:var(--ink);font-size:calc(15*var(--p));text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--ok) 70%,var(--bg));text-underline-offset:3px}
-/* o app do cartão "entrou na main" (abrir-app.mjs). Os blocos têm a mesma cor nos dois temas, com o texto preto: o azul de quem trabalha, o
-   amarelo do app aberto, o rosa do erro e o pêssego do pedido mandado. */
+/* the app of the "merged into main" card (abrir-app.mjs). The blocks have the same color in both themes, with black text: the blue of who works, the
+   yellow of the open app, the pink of error and the peach of the sent request. */
 .ch-main.com-app{width:100%}
 .ap{margin-top:calc(12*var(--p));outline:none}
 .ap-b{margin-bottom:calc(12*var(--p));padding:calc(18*var(--p)) calc(20*var(--p));border-radius:calc(14*var(--p));color:#0a0a0a}
@@ -84,7 +84,7 @@
 .cv-msg.user.com-tarefa{flex-wrap:wrap}
 .ch-de{flex:1 0 100%;margin:0 4px calc(4*var(--p));color:var(--muted);font-size:calc(14.5*var(--p));line-height:1.35;text-align:right;overflow-wrap:anywhere}
 
-/* o pedido aberto, um por vez, e o que anda: a conversa segue embaixo deles */
+/* the open request, one at a time, and what is running: the conversation goes on below them */
 .ch-ponta{margin-bottom:calc(22*var(--p))}
 .ch-pede{width:min(calc(640*var(--p)),100%);box-sizing:border-box;margin:calc(22*var(--p)) 0 calc(10*var(--p));padding:calc(16*var(--p)) calc(20*var(--p)) calc(20*var(--p)) calc(22*var(--p));border:1px solid var(--line);border-radius:calc(18*var(--p));background:var(--surface);font-size:calc(16*var(--p));line-height:1.5}
 .ch-pede .ch-quem{margin-bottom:calc(10*var(--p))}
@@ -132,7 +132,7 @@
 .editor-page .ch-bt:hover{border-color:var(--ink);background:var(--raised)}
 .editor-page .ch-bt.cheio{border-color:var(--ink);background:var(--ink);color:var(--bg)}
 .editor-page .ch-bt.cheio:hover{background:color-mix(in srgb,var(--ink) 88%,var(--bg))}
-/* mandar na main e aprovar o plano: os únicos botões com cor do chat, a pedido do dono (DESIGN.md) */
+/* merge to main and approve the plan: the only colored buttons of the chat, at the owner's request (DESIGN.md) */
 .editor-page .ch-bt.verde{border-color:var(--ok);background:var(--ok);color:var(--bg)}
 .editor-page .ch-bt.verde:hover{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 88%,var(--ink))}
 .editor-page .ch-bt.quieto{min-height:calc(34*var(--p));padding:0;border:0;color:var(--muted);font-weight:500}
@@ -148,14 +148,14 @@
 .editor-page .ch-x:hover{background:var(--hover);color:var(--ink)}
 .ch-x svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
 
-/* o que está andando: uma linha que abre a lista */
+/* what is running: a line that opens the list */
 .ch-anda{margin:calc(16*var(--p)) 0 calc(6*var(--p));color:var(--muted);font-size:calc(16*var(--p));line-height:1.4}
 .ch-anda summary,.editor-page .ch-anda-um{display:flex;align-items:center;gap:calc(10*var(--p));width:fit-content;max-width:100%;min-height:calc(44*var(--p));padding:0;color:var(--muted);text-align:left}
 .ch-anda summary{list-style:none;cursor:pointer}
 .editor-page .ch-anda-um{border:0;background:none;font-size:calc(16*var(--p));font-weight:400}
 .ch-anda summary:hover,.editor-page .ch-anda-um:hover{background:none;color:var(--ink)}
 .ch-anda b{color:var(--ink);font-weight:650}
-/* o rosto pensando de conversa.css (.bt-av), na medida daqui; a margem é o que o balãozinho passa do rosto, para não cobrir o texto */
+/* the thinking face of conversa.css (.bt-av), at this measure; the margin is what the bubble exceeds the face, so as not to cover the text */
 .ch-anda .bt-av{--u:var(--p);--bt-av:calc(30*var(--p));flex:none;margin-right:13px}
 .ch-anda span{min-width:0;overflow-wrap:anywhere}
 .ch-anda small{flex:none;font-size:calc(15*var(--p));white-space:nowrap}
@@ -164,14 +164,14 @@
 .ch-anda[open] em{display:block}
 .ch-anda[open] :is(summary,.ch-anda-um){min-height:calc(52*var(--p))}
 .editor-page .ch-anda em .ch-alvo{padding:0;font-size:inherit}
-/* a lista rola, então corta: a folga em cima e à esquerda é do balãozinho e do halo */
+/* the list scrolls, so it cuts: the slack on top and left is the bubble's and halo's */
 .ch-anda ul{max-height:min(calc(320*var(--p)),42vh);margin:0 0 0 -14px;padding:calc(4*var(--p)) 0 0 14px;overflow:auto;overscroll-behavior:contain;list-style:none}
 
-/* a tarefa ligada ao campo */
+/* the task tied to the field */
 .ch-liga{flex:1 0 100%;display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0;padding:2px 4px calc(4*var(--p)) calc(12*var(--p));color:var(--muted);font-size:calc(15*var(--p))}
 .ch-liga span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
-/* conversa vazia */
+/* empty conversation */
 .com-tarefas .cv-inicio{gap:calc(16*var(--p));padding-top:clamp(12px,9vh,120px)}
 .com-tarefas .cv-inicio[hidden]{display:none}
 .com-tarefas #chat-inicio .ag-av{width:calc(100*var(--p));height:calc(100*var(--p));box-sizing:border-box;margin:0;padding:calc(6*var(--p));border-radius:calc(30*var(--p))}
@@ -207,6 +207,6 @@
   .editor-page .com-tarefas .cv-inicio h2{font-size:calc(27*var(--p))}
   .com-tarefas .cv-sugestoes{grid-template-columns:minmax(0,1fr)}
 }
-/* Sem lugar para o nome ao lado do Quadro: ele fica só para o leitor de tela, como no chat de todo agente no celular. */
+/* Without room for the name beside the Board: it stays only for the screen reader, as in every agent's chat on a phone. */
 @media (max-width:359px){.editor-page .com-tarefas .cv-topo h1{position:absolute;width:1px;height:1px;clip-path:inset(50%)}}
 @media (prefers-reduced-motion:reduce){.ap-passos li.agora::before{animation:none}.ap-barra i{transition:none}.ch-ponta summary svg,.ch-ct::before,.ch-pede::before{transition:none}}

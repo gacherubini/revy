@@ -1,9 +1,9 @@
-// Protocolo de uma mensagem JSON por linha (os MCP por stdio, os scripts de skill). O `readline` do Node também quebra a linha em U+2028 e
-// U+2029, que o JSON deixa crus dentro de um texto: a mensagem chegava em pedaços, nenhum era JSON, e quem chamou ficava sem resposta.
-// Texto colado de página ou de PDF traz esses caracteres. Aqui a linha acaba só no \n.
+// Protocol of one JSON message per line (the stdio MCPs, the skill scripts). Node's `readline` also breaks lines on U+2028 and
+// U+2029, which JSON leaves raw inside a string: the message arrived in pieces, none was JSON, and the caller got no reply.
+// Text pasted from a page or a PDF brings these characters. Here a line ends only at \n.
 import { StringDecoder } from "node:string_decoder";
 
-/** As linhas de um stream, sem o \n (nem o \r antes dele). A última vale mesmo sem \n no fim. */
+/** The lines of a stream, without the \n (nor the \r before it). The last one counts even without a final \n. */
 export async function* linhas(entrada) {
   const letras = new StringDecoder("utf8");
   let partes = [];
@@ -17,10 +17,10 @@ export async function* linhas(entrada) {
   if (ultima) yield ultima;
 }
 
-/** Chama `fn(linha)` a cada linha, sem esperar uma acabar para ler a outra. */
+/** Calls `fn(linha)` for each line, without waiting for one to finish before reading the next. */
 export async function aCadaLinha(entrada, fn) {
   for await (const linha of linhas(entrada)) fn(linha);
 }
 
-/** O JSON numa linha só para quem lê com o `readline`: U+2028 e U+2029 vão escapados. */
+/** The JSON on a single line for readers that use `readline`: U+2028 and U+2029 are escaped. */
 export const linhaJson = (valor) => `${JSON.stringify(valor).replace(/[\u2028\u2029]/g, (c) => (c === "\u2028" ? "\\u2028" : "\\u2029"))}\n`;

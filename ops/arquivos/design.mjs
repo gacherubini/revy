@@ -1,6 +1,6 @@
-// Design da pessoa: tirar cores e fontes de um PPTX de exemplo, mostrar o resumo e guardar em
-// privado/<pessoa>/design/ (tokens.json no mesmo formato de Resources/design/tokens.json, mais o logo).
-// Nada aqui lê ou grava fora da área privada de quem pediu: a pessoa vem do servidor MCP, nunca do pedido.
+// The person's design: take colors and fonts from a sample PPTX, show the summary and keep in
+// privado/<person>/design/ (tokens.json in the same format as Resources/design/tokens.json, plus the logo).
+// Nothing here reads or writes outside the requester's private area: the person comes from the MCP server, never from the request.
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { join, posix } from "node:path";
@@ -27,10 +27,10 @@ const luz = (h) => { const [r, g, b] = rgb(h).map((v) => { v /= 255; return v <=
 export const contraste = (a, b) => { const [x, y] = [luz(a), luz(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
 
 // ---------------------------------------------------------------------------
-// PPTX: abrir sem cair em zip bomb e ler o tema
+// PPTX: open without falling into a zip bomb and read the theme
 // ---------------------------------------------------------------------------
 
-// Duas passadas: a primeira só soma o que o zip declara (sem descomprimir nada); a segunda descomprime só o que importa.
+// Two passes: the first only sums what the zip declares (without decompressing anything); the second decompresses only what matters.
 function abrirPptx(buf, querer) {
   const dados = new Uint8Array(buf);
   if (dados[0] !== 0x50 || dados[1] !== 0x4b) throw new Error("esse arquivo não é um PPTX (zip)");
@@ -72,7 +72,7 @@ function coresDoTema(xml) {
 }
 const fonteDoTema = (xml, lado) => /<a:latin typeface="([^"]*)"/.exec(new RegExp(`<a:${lado}Font>[\\s\\S]*?</a:${lado}Font>`).exec(xml)?.[0] ?? "")?.[1] ?? null;
 
-// Logo "óbvio": uma só imagem (png/jpg) pequena no mestre ou nos layouts, e não um fundo. Mais de uma, ou nenhuma, não se adivinha.
+// "Obvious" logo: a single small image (png/jpg) on the master or layouts, and not a background. More than one, or none, is not guessed.
 function logoDoTema(z, tamanhoSlide) {
   const partes = Object.keys(z).filter((n) => /^ppt\/slide(Master|Layout)s\/slide(Master|Layout)\d+\.xml$/.test(n));
   const alvos = new Set();
@@ -94,7 +94,7 @@ function logoDoTema(z, tamanhoSlide) {
   return { logo: { nome, bytes, ext: EXT_LOGO[nome.split(".").pop().toLowerCase()] }, motivo: null };
 }
 
-// Tema real do PPTX: cores, fontes e, se for óbvio, o logo. Sem modelo olhar imagem.
+// Real PPTX theme: colors, fonts and, if obvious, the logo. Without a model looking at images.
 export function temaDoPptx(buf) {
   const z = abrirPptx(buf, (n) => /^ppt\/(presentation\.xml|theme\/theme\d+\.xml|slideMasters\/(_rels\/)?slideMaster\d+\.xml(\.rels)?|slideLayouts\/(_rels\/)?slideLayout\d+\.xml(\.rels)?|media\/[^/]+)$/.test(n));
   const mestre = Object.keys(z).filter((n) => /^ppt\/slideMasters\/slideMaster\d+\.xml$/.test(n)).sort((a, b) => parseInt(a.match(/(\d+)\.xml/)[1]) - parseInt(b.match(/(\d+)\.xml/)[1]))[0];
@@ -110,17 +110,17 @@ export function temaDoPptx(buf) {
 }
 
 // ---------------------------------------------------------------------------
-// Do tema para os dez lugares de cor do design
+// From the theme to the ten color places of the design
 // ---------------------------------------------------------------------------
 
-// Escurece (ou clareia) até a cor passar no contraste pedido contra `fundo`.
+// Darkens (or lightens) until the color passes the requested contrast against `fundo`.
 function ate(cor, fundo, minimo, alvo) {
   let c = cor;
   for (let i = 0; i < 20 && contraste(c, fundo) < minimo; i++) c = misturar(c, alvo, 0.12);
   return c;
 }
 
-// verde = fundo escuro das páginas (letra branca em cima); laranja = cor de destaque; o resto sai deles e do texto.
+// verde = dark page background (white text on top); laranja = accent color; the rest comes from them and the text.
 export function coresDoDesign(t) {
   const avisos = [];
   const BRANCO = "#FFFFFF", PRETO = "#000000";
@@ -133,7 +133,7 @@ export function coresDoDesign(t) {
   const fundo = t.lt2 && contraste(texto, t.lt2) >= 7 && luz(t.lt2) > 0.5 ? t.lt2 : misturar(superficie, texto, 0.06);
   const sobraAcento = acentos.filter((c) => c !== verde);
   const nota = (c) => Math.min(contraste(c, verde), contraste(c, fundo) * 1.5);
-  // A primeira cor de destaque do tema que aparece sobre o fundo escuro e sobre o claro; senão a que mais aparece.
+  // The first theme accent color that shows on both the dark and light background; otherwise the one that shows most.
   let laranja = sobraAcento.find((c) => contraste(c, verde) >= 3 && contraste(c, fundo) >= 1.5) ?? [...sobraAcento].sort((a, b) => nota(b) - nota(a))[0] ?? misturar(verde, BRANCO, 0.5);
   if (contraste(laranja, verde) < 3) { laranja = ate(laranja, verde, 3, BRANCO); avisos.push("clareei a cor de destaque para aparecer sobre o fundo escuro"); }
   const verdeMedio = ate(sobraAcento.find((c) => c !== laranja && contraste(c, superficie) >= 4.5) ?? misturar(verde, superficie, 0.2), superficie, 4.5, verde);
@@ -156,7 +156,7 @@ export function propostaDoTema(tema) {
 }
 
 // ---------------------------------------------------------------------------
-// Validação do que a pessoa (ou o modelo) manda
+// Validation of what the person (or the model) sends
 // ---------------------------------------------------------------------------
 
 function validarCores(c, onde = "cores") {
@@ -186,7 +186,7 @@ function validarFontes(f) {
   return r;
 }
 
-// O que precisa ser verdade para as páginas ficarem legíveis; devolve a lista do que falhou.
+// What needs to be true for pages to be readable; returns the list of what failed.
 export function problemasDeContraste(c) {
   const p = [];
   const ok = (a, b, min, texto) => { if (contraste(c[a], c[b]) < min) p.push(`${a} e ${b}: ${texto}`); };
@@ -225,7 +225,7 @@ function resumo(d) {
   return linhas.join("\n");
 }
 
-// Monta o design completo (base: o atual da pessoa, ou o padrão; depois o exemplo; depois o que ela corrigiu).
+// Assembles the full design (base: the person's current one, or the default; then the sample; then what they corrected).
 function montar(raiz, pessoa, { exemplo, cores, fontes, marca, logo }) {
   const atual = lerTokens(raiz, pessoa);
   const base = atual.origem === "pessoa" ? atual : { cores: TOKENS_PADRAO.cores, fontes: TOKENS_PADRAO.fontes };
@@ -265,7 +265,7 @@ function montar(raiz, pessoa, { exemplo, cores, fontes, marca, logo }) {
 
 const impressao = (d) => createHash("sha256").update(JSON.stringify({ c: d.cores, f: d.fontes, m: d.marca, e: d.exemploCaminho })).update(d.logo?.bytes ?? "").digest("hex");
 
-// Sem `confirmado`: só mostra o resumo e lembra do que mostrou. Com `confirmado: true`: grava, mas só o que foi mostrado.
+// Without `confirmado`: only shows the summary and remembers what it showed. With `confirmado: true`: writes, but only what was shown.
 export function guardarDesign({ raiz, pessoa, confirmado, ...pedido }, agora = Date.now()) {
   pessoaOk(pessoa);
   if (pedido.exemplo === undefined && pedido.cores === undefined && pedido.fontes === undefined && pedido.logo === undefined && pedido.marca === undefined) throw new Error("diga de onde vem o design: exemplo (um PPTX de arquivos/), cores, fontes, marca ou logo");
@@ -278,7 +278,7 @@ export function guardarDesign({ raiz, pessoa, confirmado, ...pedido }, agora = D
     return `PRÉVIA, nada foi guardado ainda. Mostre este resumo à pessoa e pergunte se pode guardar:\n${resumo(d)}${avisos}\nSe ela disser sim, chame guardar_design de novo com os mesmos argumentos e confirmado: true. Se corrigir algo, passe a correção em cores, fontes, marca ou logo.`;
   }
   let vista = null;
-  try { vista = JSON.parse(readFileSync(previa, "utf8")); } catch { /* nunca mostrou */ }
+  try { vista = JSON.parse(readFileSync(previa, "utf8")); } catch { /* never showed */ }
   if (!vista || vista.impressao !== marcaDoPedido || agora - vista.em > PREVIA_VALE_MS) throw new Error("antes de guardar, mostre o resumo à pessoa: chame guardar_design sem confirmado, espere o sim e chame de novo com os mesmos argumentos");
   mkdirSync(pasta, { recursive: true });
   const tokens = {
@@ -299,11 +299,11 @@ export function guardarDesign({ raiz, pessoa, confirmado, ...pedido }, agora = D
     if (!existsSync(join(destino, nome)) && readdirSync(destino).length < MAX_EXEMPLOS_GUARDADOS) copyFileSync(join(raiz, "privado", pessoa, d.exemploCaminho), join(destino, nome));
   }
   gravarAtomico(join(pasta, "tokens.json"), `${JSON.stringify(tokens, null, 2)}\n`);
-  try { writeFileSync(previa, "{}"); } catch { /* a prévia só vale uma vez */ }
+  try { writeFileSync(previa, "{}"); } catch { /* the preview only counts once */ }
   return `Design guardado. A partir de agora as apresentações e os arquivos que eu gerar para você usam:\n${resumo(d)}${avisos}`;
 }
 
-// O que a pessoa tem hoje, e, de um exemplo, o que dá para tirar dele.
+// What the person has today, and, from a sample, what can be taken from it.
 export async function designDoExemplo({ raiz, pessoa, caminho }) {
   pessoaOk(pessoa);
   if (caminho === undefined || caminho === null || caminho === "") {

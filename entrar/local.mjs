@@ -1,4 +1,4 @@
-// O Worker neste computador, sem a Cloudflare: para testar e para ver as páginas. `node entrar/local.mjs <cliente> [porta]`.
+// The Worker on this computer, without Cloudflare: to test and see pages. `node entrar/local.mjs <client> [port]`.
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -8,7 +8,7 @@ import { ARQUIVOS, DO_PAINEL } from './montar.mjs';
 
 const TIPOS = { css: 'text/css; charset=utf-8', svg: 'image/svg+xml', png: 'image/png', ttf: 'font/ttf', txt: 'text/plain' };
 
-// `opcoes`: as de criarEntrar. `servidor`: para subir com https nos testes.
+// `opcoes`: those of criarEntrar. `servidor`: to start with https in tests.
 export function servirEntrar({ servidor = createServer, esquema = 'http', ...opcoes }) {
   const atender = criarEntrar(opcoes);
   return servidor(async (pedido, resposta) => {

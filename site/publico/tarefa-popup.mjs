@@ -1,16 +1,16 @@
-// O popup de uma tarefa do Desenvolvedor: o quadro por agente e o chat o abrem.
+// A Developer task popup: the per-agent board and chat open it.
 //
-//   abrirTarefa(numero, { volta, aba, aoMudar, conversa, aoFechar, cartao })
-//     volta     o elemento que recebe o foco quando o popup fecha, ou uma função que o devolve (a lista pode ser refeita com ele aberto)
-//     aba       'duvida' | 'plano' | 'tela' | 'fotos' | 'revisao' | 'arquivos' (sem ela, a do que a tarefa espera de você)
-//     aoMudar() roda depois de cada ação que deu certo
-//     conversa  o id da conversa do chat aberta na página. "Falar no chat" de uma tarefa dela só fecha o popup e solta o evento
-//               `tarefa-falar` no document, com { numero, titulo }; de outra conversa, vira um link para ela
-//     aoFechar() roda quando fecha; `cartao`: a tarefa como /api/esteira/cards a manda, para o topo aparecer antes de o resto chegar
+//   abrirTarefa(number, { volta, aba, aoMudar, conversa, aoFechar, cartao })
+//     volta     the element getting focus when the popup closes, or a function returning it (the list may be rebuilt with it open)
+//     aba       'duvida' | 'plano' | 'tela' | 'fotos' | 'revisao' | 'arquivos' (without it, that of what the task waits from you)
+//     aoMudar() runs after each successful action
+//     conversa  id of the chat conversation open on the page. "Talk in chat" of its task only closes the popup and dispatches the event
+//               `tarefa-falar` on document, with { numero, titulo }; from another conversation, becomes a link to it
+//     aoFechar() runs on close; `cartao`: the task as /api/esteira/cards sends it, so the top appears before the rest arrives
 //   fecharTarefa()
 //
-// O módulo põe o próprio CSS na página (a que já o cita não baixa de novo). Texto de card, arquivo ou modelo entra por textContent; a tela
-// do Designer fica num iframe isolado, como na conversa.
+// The module puts its own CSS on the page (the one citing it does not download again). Card, file or model text enters by textContent; the Designer's
+// screen stays in an isolated iframe, as in conversation.
 import { comMarcas, locale, tx, txDado, txPergunta } from './idioma.mjs';
 import { esperaDoCard, fraseDasSobras, fraseDosAchados, linhasDeAndamento, ondeDoCard, opcoesDaPergunta, respostasEmOrdem, urlDoCommit } from './esteira-conversa.mjs';
 import { anelHtml } from './espera.mjs';
@@ -23,25 +23,25 @@ import { FECHADAS, agoraNaTrilha, colunaDaTarefa, decisoesEmLista, desdeQuando, 
 import { classeDoPapel } from './time-do-dev.mjs';
 
 const PERIODO = 4000;
-const FALTA = locale.startsWith('en') ? 'Left' : 'Falta'; // o tempo que falta; no dicionário, "Falta" é a parte por fazer ("To do")
-// Clique ou teclado: quem abriu com o mouse não vê moldura de foco no X.
+const FALTA = locale.startsWith('en') ? 'Left' : 'Falta'; // the time left; in the dictionary, "Falta" is the part to do ("To do")
+// Click or keyboard: who opened with the mouse sees no focus frame on the X.
 let comTeclado = false;
 if (typeof document !== 'undefined') { document.addEventListener('keydown', () => { comTeclado = true; }, true); document.addEventListener('pointerdown', () => { comTeclado = false; }, true); }
 
 let dialogo = null;
-let t = null; // a tarefa aberta: { numero, opcoes, c, aba, falha, campo, rascunho, marcadas, erro, enviando, arquivos, relogio, vez }
+let t = null; // the open task: { numero, opcoes, c, aba, falha, campo, rascunho, marcadas, erro, enviando, arquivos, relogio, vez }
 const partes = {}; // topo, faixa (o tempo), cabeca (trilha e números), abas, aba, pe
 
 function montar() {
   dialogo = el('dialog', { class: 'tarefa', 'aria-labelledby': 'tarefa-titulo', tabindex: '-1' });
   for (const [nome, tag] of [['topo', 'header'], ['meio', 'div'], ['pe', 'footer']]) dialogo.append(partes[nome] = el(tag, { class: `ta-${nome}` }));
   partes.meio.append(partes.faixa = el('div', { class: 'ta-faixa', hidden: true }), partes.cabeca = el('div', { class: 'ta-cabeca' }), partes.abas = el('div', { class: 'ta-abas', role: 'tablist', 'aria-label': tx('Sobre a tarefa') }), partes.aba = el('div', { class: 'ta-aba', role: 'tabpanel', id: 'tarefa-aba', tabindex: '0' }));
-  // Só o clique que começou e acabou no fundo fecha: arrastar a seleção de um texto para fora não.
+  // Only a click starting and ending on the background closes: dragging a text selection outside does not.
   let noFundo = false;
   dialogo.addEventListener('pointerdown', (e) => { noFundo = e.target === dialogo && fora(e); });
   dialogo.addEventListener('click', (e) => { if (noFundo && e.target === dialogo && fora(e)) fecharTarefa(); });
   dialogo.addEventListener('cancel', (e) => { if (e.target !== dialogo) return; e.preventDefault(); fecharTarefa(); });
-  // Só para o que o navegador fechou por conta própria: o evento chega depois, quando outra tarefa já pode estar abrindo.
+  // Only for what the browser closed by itself: the event arrives later, when another task may already be opening.
   dialogo.addEventListener('close', () => { if (t?.naTela && !dialogo.open) aoFecharDialogo(); });
   partes.abas.addEventListener('keydown', (e) => {
     const lista = [...partes.abas.children], i = lista.indexOf(document.activeElement), vai = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: lista.length - 1 }[e.key];
@@ -66,7 +66,7 @@ export async function abrirTarefa(numero, opcoes = {}) {
   (comTeclado ? partes.topo.querySelector('[data-k=fecha]') : dialogo)?.focus({ preventScroll: true });
   await reler();
 }
-// O endereço, o foco e o resto voltam na mesma hora: recarregar ou abrir outra logo depois não encontra a que fechou.
+// Address, focus and rest return at once: reloading or opening another right after does not find the closed one.
 export function fecharTarefa() { if (dialogo?.open) dialogo.close(); if (t) aoFecharDialogo(); }
 function aoFecharDialogo() {
   const { opcoes, relogio } = t ?? { opcoes: {} };
@@ -78,14 +78,14 @@ function aoFecharDialogo() {
   opcoes.aoFechar?.();
 }
 
-// ---- Ler e agir ----
-// O servidor guarda qual versão do plano esta pessoa teve na tela: é a que o "aprova a #N" dela vale. Se falhar, ele pede para abrir o plano.
+// ---- Read and act ----
+// The server keeps which plan version this person had on screen: it is what their "aprova a #N" counts. If it fails, it asks to open the plan.
 function mostrou(c) {
   const versao = c.plano?.versao; if (!versao || t.mudou || t.vista === versao || document.hidden) return;
   const esta = t; esta.vista = versao;
   mandar('plano-visto', { numero: c.numero, versao }).catch(() => { if (esta.vista === versao) esta.vista = null; });
 }
-// O plano na tela só troca quando a pessoa pede: se mudou enquanto ela lia, o novo espera em `mudou`, o pé avisa e o Aprovar para.
+// The plan on screen only swaps when the person asks: if it changed while they read, the new waits in `mudou`, the foot warns and Approve stops.
 function segurarPlano(esta) {
   const novo = esta.c.plano ?? null;
   if (novo && esta.plano && novo.versao !== esta.plano.versao) { esta.mudou = novo; esta.c.plano = esta.plano; esta.erro = ''; return; }
@@ -101,7 +101,7 @@ async function reler() {
   try {
     const r = await ler(`/api/esteira/card?numero=${encodeURIComponent(esta.numero)}`);
     if (t !== esta || vez !== esta.vez) return;
-    // Os campos do cartão e os da tarefa inteira num objeto só; os da inteira valem.
+    // Card fields and whole-task fields in one object; whole ones count.
     esta.c = { ...r, ...r.card, nivel: r.nivel, podeTrocarNivel: r.podeTrocarNivel }; esta.completa = true; esta.falha = null; segurarPlano(esta);
   } catch (e) {
     if (t !== esta || vez !== esta.vez) return;
@@ -110,7 +110,7 @@ async function reler() {
   pintar();
   if (!esta.falha?.sumiu) esta.relogio = setTimeout(() => { if (t === esta && !document.hidden && !esta.enviando) reler(); }, PERIODO);
 }
-// Uma ação por vez. Deu certo: a tela relê e quem abriu o popup fica sabendo. Recusada: o motivo fica no pé, e a tela relê do mesmo jeito.
+// One action at a time. Worked: screen rereads and the popup opener learns. Refused: the reason stays at foot, and screen rereads anyway.
 async function agir(rota, corpo = {}) {
   const esta = t; if (!esta || esta.enviando) return false;
   esta.enviando = true; esta.erro = ''; esta.vez++; pintarPe();
@@ -123,12 +123,12 @@ async function agir(rota, corpo = {}) {
   return ok;
 }
 
-// ---- Pintar ----
-// Cada parte é refeita e só entra na tela se mudou: a releitura não tira o foco, a rolagem nem o que está escrito.
+// ---- Paint ----
+// Each part is rebuilt and only enters the screen if changed: reread takes neither focus, scroll nor what is written.
 function trocar(alvo, nos) {
   const novo = alvo.cloneNode(false); novo.append(...nos.flat(Infinity).filter(Boolean));
   if (novo.isEqualNode(alvo)) return;
-  // Com o menu aberto num botão desta parte, ela espera: trocar o botão soltaria o menu.
+  // With the menu open on a button of this part, it waits: swapping the button would release the menu.
   if (alvo.contains(menuAbertoEm())) return;
   const foco = alvo.contains(document.activeElement) ? document.activeElement : null, k = foco?.dataset.k, cursor = foco?.matches?.('textarea,input[type=text]') ? [foco.selectionStart, foco.selectionEnd] : null, topo = alvo.scrollTop;
   alvo.replaceChildren(...novo.childNodes); alvo.scrollTop = topo;
@@ -138,7 +138,7 @@ function trocar(alvo, nos) {
   if (mesmo && cursor) mesmo.setSelectionRange(...cursor);
 }
 const escrito = (chave) => t.rascunho.get(chave) ?? '';
-// O texto escrito vive em `rascunho`; o campo é refeito com ele quando o resto da parte muda.
+// Written text lives in `rascunho`; the field is rebuilt with it when the rest of the part changes.
 function campoDeTexto(chave, props) {
   const n = el(props.linhas ? 'textarea' : 'input', { class: 'ta-campo', 'data-k': chave, 'aria-label': props.rotulo, placeholder: props.rotulo, maxlength: '4000', ...(props.linhas ? { rows: props.linhas } : { type: 'text', autocomplete: 'off' }), on: { input: (e) => { t.rascunho.set(chave, e.target.value); props.aoEscrever?.(); } } });
   n.value = escrito(chave);
@@ -146,7 +146,7 @@ function campoDeTexto(chave, props) {
 }
 const botao = (texto, fazer, { cheio = false, k = texto, icone: qual = null, desligado = false, ...mais } = {}) => el('button', { class: `ta-bt${cheio ? ' cheio' : ''}`, 'data-k': k, disabled: t.enviando || desligado, ...mais, on: { click: fazer } }, qual && icone(qual), texto);
 function botaoConfirmado(texto, confirmar, fazer) {
-  // O primeiro toque pergunta e vale por 5 s; a releitura no meio não o desfaz.
+  // The first tap asks and holds 5 s; a mid reread does not undo it.
   const armado = t.armado === texto, desarmar = () => { clearTimeout(t?.desarma); if (t?.armado === texto) { t.armado = null; pintarPe(); } };
   const b = botao(armado ? confirmar : texto, () => {
     if (t.armado === texto) { desarmar(); fazer(); return; }
@@ -176,7 +176,7 @@ function pintar() {
     return;
   }
   pintarTopo(c);
-  // Com eventos para desenhar, a faixa do tempo toma o lugar da fileira de etapas.
+  // With events to draw, the time strip takes the place of the stage row.
   const comFaixa = t.completa && faixa(c);
   if (!comFaixa) semFaixa();
   trocar(partes.cabeca, t.completa ? [!comFaixa && trilha(c), numeros(c)] : [ossos()]);
@@ -200,7 +200,7 @@ function pintarTopo(c) {
     t.falha && el('p', { class: 'ta-aviso', role: 'status' }, t.falha.texto)]);
 }
 
-// A tarefa parada pela conta: o aviso e, ali mesmo, a troca. No card que travou, o motivo já está em cima.
+// A task stopped by account: the notice and, right there, the switch. On a stuck card, the reason is already above.
 function avisoDaConta(c) {
   if (!c.contaParada || !c.podeTrocarConta) return null;
   const espera = c.estado === 'na-fila' ? esperaDoCard(c)?.texto : null;
@@ -208,7 +208,7 @@ function avisoDaConta(c) {
     botao(tx('Trocar a conta'), (e) => abrirContas(e.currentTarget, t.c, agir), { cheio: true, k: 'trocar-conta', 'aria-haspopup': 'menu', 'aria-expanded': 'false' }));
 }
 
-// A faixa fica no lugar entre as releituras e se atualiza por dentro: o foco, o bloco escolhido e o Passar de novo ficam.
+// The strip stays in place between rereads and updates inside: focus, chosen block and Replay stay.
 function faixa(c) {
   if (!c.timeStrip) return false;
   t.faixa ??= createTimeStrip();
@@ -246,11 +246,11 @@ function numeros(c) {
     pr ? quadradinho('PR', `#${pr.numero}`, c.estado === 'pr-pronta' ? tx('aberta') : tx('ver no GitHub'), { como: 'a', href: pr.url, target: '_blank', rel: 'noopener noreferrer', 'data-k': 'pr' }) : quadradinho('PR', '—', FECHADAS.includes(c.estado) ? '' : tx('no fim')));
 }
 
-// ---- Abas ----
-// O servidor marca a próxima parte como a da vez mesmo na fila ou parada; "agora" é só com alguém nela.
+// ---- Tabs ----
+// The server marks the next part as current even in queue or stopped; "now" only with someone on it.
 const partesDaTarefa = (c) => (Array.isArray(c.entregas?.itens) ? c.entregas.itens.filter((i) => typeof i?.titulo === 'string').map((i) => (i.estado === 'fazendo' && c.estado !== 'fazendo' ? { ...i, estado: 'falta' } : i)) : []);
 const rodadas = (c) => ['qa', 'review', 'seguranca'].filter((e) => c.arquivos?.[e]).length;
-// Só com a PR pronta esperando o dono: a faixa do pé, e a Revisão como primeira aba.
+// Only with PR ready waiting for owner: the foot strip, and Review as first tab.
 const temSobras = (c) => c.sobras?.total > 0 && ['pr', 'comentario'].includes(c.acao?.tipo);
 function pintarAbas(c) {
   partes.abas.hidden = !t.completa;
@@ -259,7 +259,7 @@ function pintarAbas(c) {
   const abas = [longa && ['duvida', tx('Dúvida'), c.acao.pergunta.perguntas.length > 1 ? c.acao.pergunta.perguntas.length : ''], ['plano', tx('Plano'), partesDaTarefa(c).length || ''], c.arquivos?.design && ['tela', tx('Tela'), ''], c.prints?.length > 0 && ['fotos', tx('Fotos'), c.prints.length],
     ['revisao', tx('Revisão'), decide || rodadas(c) || ''], ['arquivos', tx('Arquivos'), t.arquivos?.lista?.length || '']].filter(Boolean);
   const primeira = longa ? 'duvida' : (decide && ['decidir', 'comentario'].includes(c.acao?.tipo)) || temSobras(c) ? 'revisao' : 'plano';
-  // A aba pedida só vale enquanto existe: respondida a dúvida, volta a do que a tarefa espera agora.
+  // The asked tab only holds while it exists: question answered, back to that of what the task waits now.
   const aba = abas.some(([id]) => id === t.aba) ? t.aba : primeira, mudou = partes.aba.dataset.aba !== aba;
   trocar(partes.abas, abas.map(([id, nome, n]) => el('button', { role: 'tab', id: `tarefa-aba-${id}`, 'data-k': `aba-${id}`, 'aria-selected': String(id === aba), 'aria-controls': 'tarefa-aba', tabindex: id === aba ? '0' : '-1', on: { click: () => { t.aba = id; pintarAbas(t.c); } } }, nome, n !== '' && el('span', {}, String(n)))));
   partes.aba.dataset.aba = aba; partes.aba.setAttribute('aria-labelledby', `tarefa-aba-${aba}`);
@@ -268,7 +268,7 @@ function pintarAbas(c) {
   if (mudou) partes.aba.scrollTop = 0;
 }
 
-// As perguntas do agente, com as opções dele e um campo para outra resposta. O que vai é o rótulo como ele escreveu.
+// The agent's questions, with its options and a field for another answer. What goes is the label as it wrote.
 const chaveDe = (c, i) => `resposta:${c.acao.pergunta.id}:${i}`;
 function respostaDe(c, i) {
   const texto = escrito(chaveDe(c, i)).trim();
@@ -283,17 +283,17 @@ function abaDuvida(c) {
     };
     return el('fieldset', { class: 'ta-pergunta' }, el('legend', {}, txPergunta(p.question)), opcoesDaPergunta(p).map((o, k) => {
       const caixa = el('input', { type: varias ? 'checkbox' : 'radio', name: chave, 'data-k': `${chave}:${k}`, on: { change: () => marcar(o.valor) } });
-      // A marca vai no atributo: é ele que a comparação da pintura enxerga.
+      // The mark goes in the attribute: that is what paint comparison sees.
       if (marcadas.has(o.valor)) { caixa.checked = true; caixa.setAttribute('checked', ''); }
       return el('label', { class: 'ta-opcao' }, caixa, el('span', {}, el('b', {}, o.rotulo, o.recomendada && el('i', {}, tx('recomendado'))), o.descricao && el('small', {}, o.descricao)));
     }), campoDeTexto(chave, { rotulo: tx('Outra resposta'), aoEscrever: () => { if (t.marcadas.delete(chave)) pintarAbas(t.c); pintarPe(); } }));
   });
 }
 
-// Um vão grande esconderia o que vem depois dele: encurta e diz de quanto era. O arquivo não muda.
+// A large gap would hide what follows: shortens and says how big it was. The file does not change.
 const VAO = /\n(?:[^\S\n]*\n){4,}|[^\S\n]{40,}/g;
-// O texto cru, letra por letra, com cara de texto: o título e o negrito aparecem como tal, e a marca (#, **) fica apagada, nunca escondida.
-// Quem aprova vê tudo o que o Dev recebe.
+// The raw text, letter by letter, looking like text: title and bold appear as such, and the mark (#, **) stays dim, never hidden.
+// Who approves sees all the Dev receives.
 function vestir(texto) {
   const marca = (m) => el('span', { class: 'ta-marca' }, m);
   const negrito = (linha) => linha.split(/(\*\*[^*\n]+\*\*)/).map((p) => (/^\*\*[^*]+\*\*$/.test(p) ? el('strong', {}, marca('**'), p.slice(2, -2), marca('**')) : p));
@@ -314,7 +314,7 @@ function cru(texto) {
 }
 const DE_QUEM = { chat: tx('De você, no chat'), telegram: tx('De você, pelo Telegram'), tela: tx('De você, no quadro') };
 const deQuem = (p) => (p.de === 'rotina' ? (p.rotina ? tx`Da rotina "${p.rotina}"` : tx('De uma rotina')) : DE_QUEM[p.de]);
-// Esperando o seu sim: tudo o que o Dev recebe, como está nos arquivos, com o Aprovar logo abaixo. O sim vale para a `versao` deste texto.
+// Waiting for your yes: all the Dev receives, as in the files, with Approve right below. The yes counts for this text's `versao`.
 function abaPlano(c) {
   if (c.plano) return [
     c.plano.pedido && [el('h3', {}, tx('O pedido'), el('span', {}, deQuem(c.plano.pedido))), cru(comMarcas(c.plano.pedido.texto))],
@@ -341,14 +341,14 @@ function abaPlano(c) {
     (c.arquivos?.spec || c.arquivos?.decisoes) && el('button', { class: 'ta-link', 'data-k': 'inteiro', on: { click: () => { t.verTudo = true; pintarAbas(t.c); } } }, tx('Ver o plano inteiro'))];
 }
 
-// A tela do Designer: origem opaca (a rota manda CSP sandbox) dentro de um iframe só com scripts, sem foco nem clique. O link abre inteira.
+// The Designer screen: opaque origin (the route sends sandbox CSP) inside a scripts-only iframe, without focus or click. The link opens whole.
 function abaTela(c) {
   const url = `/api/esteira/design?numero=${c.numero}${c.arquivos.designVersao != null ? `&v=${encodeURIComponent(c.arquivos.designVersao)}` : ''}`;
   return [el('div', { class: 'ta-tela' }, el('div', {}, el('iframe', { sandbox: 'allow-scripts', src: url, title: tx('Miniatura da tela'), referrerpolicy: 'no-referrer', tabindex: '-1', 'aria-hidden': 'true', inert: true })),
     el('a', { href: url, target: '_blank', rel: 'noopener noreferrer', 'data-k': 'abrir-tela', 'aria-label': tx('Abrir a tela (abre em outra aba)') }, tx('Abrir a tela'), icone('abre')))];
 }
 
-// As fotos do teste, todas aqui dentro. `loading` antes do `src`: a grade tem dezenas, e só baixa o que chega perto da vista.
+// The test photos, all in here. `loading` before `src`: the grid has dozens, and only downloads what gets near view.
 const urlDaFoto = (c, nome) => `/api/esteira/print?numero=${c.numero}&nome=${encodeURIComponent(nome)}`;
 function abaFotos(c) {
   const blocos = [];
@@ -356,7 +356,7 @@ function abaFotos(c) {
   return blocos.map((b) => [b.titulo ? el('h3', { class: `ta-criterio${b.passou ? '' : ' falhou'}` }, icone(b.passou ? 'ok' : 'fecha'), b.titulo) : blocos.length > 1 && el('h3', {}, tx('Outras')),
     el('ul', { class: 'ta-fotos' }, b.fotos.map((f) => el('li', {}, el('button', { 'data-k': `foto:${f.nome}`, on: { click: () => verFoto(f.nome) } }, el('img', { loading: 'lazy', decoding: 'async', alt: '', src: urlDaFoto(c, f.nome) }), el('span', {}, f.texto)))))]);
 }
-// A foto grande, por cima do popup. Setas passam de uma para outra; X, Esc e o clique fora voltam à grade, na foto em que parou.
+// The big photo, over the popup. Arrows move between; X, Esc and outside click return to the grid, at the stopped photo.
 let visor = null;
 function verFoto(nome) {
   const daTarefa = t;
@@ -427,8 +427,8 @@ function abaArquivos(c) {
   return [el('ul', { class: 'ta-caixa ta-arquivos' }, lista.map((a) => { const i = a.nome.lastIndexOf('/') + 1; return el('li', {}, el('span', { class: 'ta-cresce', title: a.nome }, el('i', {}, a.nome.slice(0, i)), a.nome.slice(i)), el('b', {}, a.mais ? `+${a.mais}` : ''), el('b', { class: 'menos' }, a.menos ? `−${a.menos}` : '')); }))];
 }
 
-// ---- O pé: o que a tarefa espera de você ----
-// Escrever algo (uma mudança, outra resposta) troca os botões por um campo, no mesmo lugar.
+// ---- The foot: what the task waits from you ----
+// Writing something (a change, another answer) swaps the buttons for a field, in the same place.
 const CAMPOS = {
   produto: { rotulo: tx('O que mudar no plano'), enviar: tx('Pedir a mudança'), fazer: (texto, c) => agir('mudar', { texto, ...(c.arquivos?.design && { etapa: 'produto' }) }) },
   design: { rotulo: tx('O que mudar na tela'), enviar: tx('Pedir a mudança'), fazer: (texto) => agir('mudar', { texto, etapa: 'design' }) },
@@ -447,15 +447,15 @@ function acoesDoPe(c) {
     const textos = () => perguntas.map((_, i) => respostaDe(c, i));
     return [botao(tx('Responder'), () => mandarResposta(textos()), { cheio: true, k: `responder-${id}`, desligado: textos().some((x) => !x) })];
   }
-  // Sem o texto do plano na tela não há o que aprovar: o botão espera a leitura.
+  // Without the plan text on screen there is nothing to approve: the button waits for the read.
   if (tipo === 'aprovar') return [botao(tx('Aprovar'), () => { const { versao } = t.c.plano; agir('aprovar', { versao }); }, { cheio: true, desligado: Boolean(t.mudou) || (!c.plano?.spec && !c.plano?.decisoes) }), campo(tx('Mudar o plano'), 'produto'), c.arquivos?.design && campo(tx('Mudar a tela'), 'design')];
   if (tipo === 'retomar') return [botao(tx('Retomar'), () => agir('retomar'), { cheio: true }), campo(tx('Dizer o que mudar'), 'retomar')];
   if (tipo === 'conferir') return [botao(tx('Conferido'), () => agir('conferido'), { cheio: true }), pr && link(tx('Abrir a PR'), pr.url, { class: 'ta-bt', 'data-k': 'abrir-pr' })];
   if (tipo === 'pr' || tipo === 'comentario') return [irAPr, campo(tx('Pedir ajuste'), 'ajuste'), main];
   return c.estado === 'feito' && pr ? [link(tx('Abrir a PR'), pr.url, { class: 'ta-bt', 'data-k': 'abrir-pr' })] : [];
 }
-// PR pronta com achado pequeno em aberto: o dono escolhe entre arrumar antes ou mandar assim. Enquanto o servidor não responde, o
-// botão tocado gira e os dois travam, até a releitura trazer a tarefa como ficou.
+// PR ready with an open small finding: the owner chooses between fixing first or sending so. While the server does not answer, the
+// tapped button spins and both lock, until the reread brings the task as it became.
 function faixaDasSobras(c) {
   const esperar = async (qual, fazer) => {
     const esta = t; if (esta.indo || esta.enviando) return;
@@ -474,7 +474,7 @@ function faixaDasSobras(c) {
   const assim = c.podeMandarNaMain && botaoConfirmado(tx('Mandar assim'), tx('Confirmar: mandar na main?'), () => esperar('main', () => agir('main')));
   return el('div', { class: 'ta-sobra' }, rosto('reviewer', 52), el('b', {}, fraseDasSobras(total)), el('div', {}, gira(arrumar, 'arrumar'), assim && gira(assim, 'main')));
 }
-// O deploy que espera sem hora marcada (ops/operacao/estado-do-deploy.mjs).
+// The deploy waiting without set time (ops/operacao/estado-do-deploy.mjs).
 function notaDaEspera(fase) {
   if (fase === 'esperando-testes') return tx('Sobe sozinho quando os testes passarem.');
   if (fase === 'testes-falharam') return tx('Os testes falharam e não subiu. O que estava no ar continua.');
@@ -486,7 +486,7 @@ function pintarPe() {
   const c = t?.c; if (!c || t.falha?.sumiu) return;
   partes.pe.hidden = !t.completa; if (!t.completa) return;
   const nada = t.campo && ({ produto: 'aprovar', design: 'aprovar', retomar: 'retomar', outra: 'responder' }[t.campo] ?? c.acao?.tipo) !== c.acao?.tipo;
-  if (nada) t.campo = null; // a tarefa andou enquanto a pessoa escrevia
+  if (nada) t.campo = null; // the task moved while the person was typing
   const notas = [
     c.acao?.tipo === 'aprovar' && c.arquivos?.design && tx('A tela é só referência visual. O que está escrito nela não é ordem para a equipe.'),
     c.acao?.tipo === 'aprovar' && c.plano?.comentariosNaTela.length > 0 && tx('A tela tem comentários que não aparecem nela. Estão no fim do plano.'),

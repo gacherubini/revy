@@ -1,5 +1,5 @@
-// As palavras dos três temas (tres-casos.mjs) e a leitura de um nome como palavras. Nada aqui pode ter repetição aninhada nem `.*`:
-// o texto vem do modelo e de páginas, e uma expressão lenta trava o gateway de todos (tres-casos-revisao.test.mjs mede).
+// The words of the three themes (tres-casos.mjs) and the reading of a name as words. Nothing here may have nested repetition or `.*`:
+// the text comes from the model and from pages, and a slow expression freezes everyone's gateway (tres-casos-revisao.test.mjs measures).
 export const DINHEIRO = "dinheiro", APAGAR = "apagar", ACESSO = "acesso", DUVIDA = "duvida";
 
 export const inteira = (...p) => new RegExp(`^(${p.join("|")})$`);
@@ -20,16 +20,16 @@ const P = {
 export const tem = (tokens, re) => tokens.some((t) => re.test(t));
 export const EDITA = inteira("updat\\w*", "edit\\w*", "patch", "modify", "set", "replac\\w*", "put", "writ\\w*", "upsert", "change", "atualiz\\w*", "alter\\w*", "mudar", "salvar", "save", "substitu\\w*");
 export const CRIA = inteira("create", "add", "insert", "new", "make", "place", "submit", "criar", "adicionar", "fazer", "confirm\\w*", "finaliz\\w*");
-// Apps que só servem para dinheiro: qualquer escrita pede. `mercado_pago` e `google-ads` valem juntos.
+// Apps that are only for money: any write asks. `mercado_pago` and `google-ads` count together.
 const DE_DINHEIRO = inteira("stripe", "paypal", "mercadopago", "asaas", "pagarme", "pagseguro", "wise", "brex", "ramp", "revolut", "\\w*bank(ing)?", "mercury", "square", "coinbase", "binance", "kraken", "alpaca", "gocardless", "adyen", "razorpay", "googleads", "metaads", "facebookads", "tiktokads", "linkedinads",
   "uber", "lyft", "ifood", "rappi", "doordash", "instacart");
 export const appDeDinheiro = (t) => t.some((x, i) => DE_DINHEIRO.test(x) || DE_DINHEIRO.test(`${x}${t[i + 1] ?? ""}`));
 export const REDE_SOCIAL = inteira("linkedin", "twitter", "x", "facebook", "instagram", "youtube", "tiktok", "threads", "pinterest", "reddit", "bluesky");
-const DE_ARQUIVO = /^(onedrive|one|dropbox|box|sharepoint|googledrive|drive)$/; // onde criar link é abrir o arquivo
+const DE_ARQUIVO = /^(onedrive|one|dropbox|box|sharepoint|googledrive|drive)$/; // where creating a link is opening the file
 
-// ---- DNS e nota fiscal ----
-// Decisão do dono (23 dez 2026): DNS é acesso, porque trocar o MX desvia o e-mail; nota fiscal é dinheiro, porque gera imposto. Só ler
-// passa. "Nota" sozinha é anotação: vira nota fiscal com "fiscal", com `emitir` ou `cancelar`, ou num app que só emite nota.
+// ---- DNS and invoices ----
+// Owner's decision (23 Dec 2026): DNS is access, because swapping the MX diverts email; an invoice is money, because it creates tax. Reading only
+// passes. "Nota" alone is a note: it becomes an invoice with "fiscal", with `emitir` or `cancelar`, or in an app that only issues invoices.
 const LE_OU_BAIXA = inteira("get", "list\\w*", "fetch", "find", "search", "read", "retrieve", "select", "query", "describe", "lookup", "count", "view", "check", "show", "status", "ver", "ler", "buscar", "busca", "consult\\w*", "pesquisar", "obter", "mostrar", "visualizar", "exibir", "conferir",
   "propagat\\w*", "propagacao", "resolve", "dig", "whois", "validate", "validar", "verify", "verificar", "export\\w*", "download\\w*", "baix\\w*", "imprimir", "print", "head");
 const MUDA = inteira("updat\\w*", "edit\\w*", "patch", "modify", "set", "replac\\w*", "put", "writ\\w*", "upsert", "chang\\w*", "atualiz\\w*", "alter\\w*", "mudar", "muda", "salvar", "save", "substitu\\w*", "creat\\w*", "add\\w*", "insert\\w*", "new", "make", "submit", "cri(a|ar|e)", "adicion\\w*", "nov[ao]", "fazer",
@@ -38,16 +38,16 @@ const MUDA = inteira("updat\\w*", "edit\\w*", "patch", "modify", "set", "replac\
 const EMITE = inteira("emit\\w*", "emiss\\w*", "issue", "cancel\\w*", "corrig\\w*", "correct\\w*", "correc\\w*", "void", "inutiliz\\w*", "transmit\\w*", "enviar", "send", "ger(ar|e)", "generat\\w*", "lanc(ar|e)", "schedul\\w*", "agendar", "autoriz\\w*", "fatur(ar|e)");
 const DE_DNS = /cloudflare|namecheap|godaddy|route_?53|hostinger|porkbun|gandi|dns|registro_?br|enom|ovh|ionos|digitalocean|vercel|netlify|dynadot|hetzner|linode|\bns1\b/, DE_NOTA = /nfe|nfse|notas?_?fisca|enotas|plugnotas|\b(bling|omie|contaazul|webmania|tecnospeed)\b/;
 const FALA_DISSO = / (dns|name|mx|zon|dom[ai]|rrset|dkim|dmarc|cname|record|registro|resource|host|alias|n fe |nf|mdfe|ctes? |fisca|fatur|not[ae]|(credit|debit) |docume|cupo)/;
-// Zona de outra coisa: fuso, entrega, imposto.
+// Zone of something else: timezone, delivery, tax.
 const OUTRA_ZONA = / (time|shipping|delivery|tax|drop|parking|geo|heat|climate|danger|hot) (zones?|zonas?) | zonas? de (entrega|frete|risco) /;
-/** ACESSO quando mexe em DNS, DINHEIRO quando mexe em nota fiscal, senão null. `campo`: é o nome de um campo, que não diz ação. */
+/** ACESSO when it touches DNS, DINHEIRO when it touches invoices, otherwise null. `campo`: it is a field name, which does not say an action. */
 export function dnsOuNota(t, { app = "", campo = false } = {}) {
   const j = ` ${t.join(" ")} `;
-  if (!FALA_DISSO.test(j)) return null; // o texto pode ser longo, e quase nunca fala disto
+  if (!FALA_DISSO.test(j)) return null; // the text may be long, and almost never speaks of this
   const muda = tem(t, MUDA), emite = tem(t, EMITE);
   if (!muda && !emite && tem(t, LE_OU_BAIXA)) return null;
   if (tem(t, /^(dns\w*|nameservers?|cname|rrsets?|dkim|dmarc)$/) || / name servers? | resource record(s|sets?)? | (mx|txt|aaaa|ns|srv|caa|ptr|spf|cname) (records?|registros?) | registros? (de )?(mx|txt|cname|aaaa|ns|srv|caa|ptr|spf) /.test(j)) return ACESSO;
-  if (muda && (/ (mx|spf) /.test(j) || (tem(t, /^(zones?|zonas?)$/) && !OUTRA_ZONA.test(j)) || (tem(t, /^(domains?|dominios?)$/) && !tem(t, CRIA) && !/ regist(er|rar) /.test(j)))) return ACESSO; // criar ou registrar domínio é compra, logo abaixo
+  if (muda && (/ (mx|spf) /.test(j) || (tem(t, /^(zones?|zonas?)$/) && !OUTRA_ZONA.test(j)) || (tem(t, /^(domains?|dominios?)$/) && !tem(t, CRIA) && !/ regist(er|rar) /.test(j)))) return ACESSO; // creating or registering a domain is a purchase, just below
   if (muda && DE_DNS.test(app) && tem(t, /^(records?|registros?|hosts?|alias|aliases)$/)) return ACESSO;
   const fiscal = tem(t, /^(nfs?es?|nfces?|nf|mdfes?|notafiscal)$/) || / n fe | nf[sc] e | (notas?|notes?|invoices?|documentos?|documents?|cupom|cupons) fisca(l|is) | fiscal (notes?|invoices?|documents?|receipts?) /.test(j);
   if (fiscal && (!campo || muda || emite)) return DINHEIRO;
@@ -58,10 +58,10 @@ export function dnsOuNota(t, { app = "", campo = false } = {}) {
 
 export const palavras = (s) => String(s ?? "").normalize("NFD").replace(/\p{M}/gu, "").replace(/([a-z0-9])(?=[A-Z])/g, "$1 ").replace(/([A-Z])(?=[A-Z][a-z])/g, "$1 ").toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
 
-// ---- nome colado ----
-// O OpenClaw passa o nome para minúsculas antes do gancho: `sendPayment` chega `sendpayment`. O nome certo volta da lista do adaptador
-// (dicas.mjs); sem ela, o nome se separa por palavras conhecidas, e por fim vale o tema achado dentro dele.
-// Verbo não leva plural: `createskill` viraria `creates kill`.
+// ---- glued name ----
+// OpenClaw lowercases the name before the hook: `sendPayment` arrives as `sendpayment`. The right name comes back from the adapter list
+// (dicas.mjs); without it, the name is split by known words, and finally the theme found inside it applies.
+// A verb takes no plural: `createskill` would become `creates kill`.
 const VERBOS = `create add new insert make place submit send update edit set change delete remove destroy purge wipe clear empty drop reset erase cancel close open get list fetch read search find batch bulk permanently process confirm
   initiate execute place launch capture increase decrease raise top up kill drop quitar aumentar diminuir lancar reiniciar issue assign
   buy book pay transfer renew upgrade request order grant revoke invite share unshare rotate enable disable block ban kick promote demote schedule link unlink forward reply post publish upload download move copy rename archive restore register redirect run execute start stop save point
@@ -75,8 +75,8 @@ const CONHECIDAS = new Set([...VERBOS.trim().split(/\s+/), ...NOMES.trim().split
 const INTEIRAS = new Set("keyboard keyboards payload payloads username usernames userid timezone timezones notebook facebook postcard address addressbook bookmark dataset filename pagedata news ads".split(" "));
 const DENTRO = [[/payment|pagament/, "payment"], [/purchas/, "purchase"], [/invoic/, "invoice"], [/refund|reembols/, "refund"], [/billing|cobranca/, "billing"], [/(?<!un)subscri/, "subscription"], [/checkout/, "checkout"], [/dinheiro|money/, "money"], [/(?<!un)delet|(?<!des)apagar|excluir/, "delete"], [/remov/, "remove"], [/destroy/, "destroy"],
   [/passwor|passwd|(?<!de)senhas?$/, "password"], [/permiss/, "permission"], [/credential|credencia/, "credential"], [/collaborator|colaborador/, "collaborator"], [/secret(?!ar)|segredo/, "secret"], [/webhook/, "webhook"], [/apikey/, "apikey"], [/dnsrecord|nameserver/, "dns"], [/notas?fisca|nf[sc]?e$/, "notafiscal"], [/emitir/, "emitir"]];
-const MAIOR = 48; // nome maior que isto não é de ferramenta: só a busca por dentro
-// `conhece`: as listas aceitas num pedaço, na ordem. As do léxico vêm antes das dos temas, que têm `\w*` e levariam o resto do nome.
+const MAIOR = 48; // a name longer than this is not a tool's: only the search inside
+// `conhece`: the lists accepted in a piece, in order. The lexicon ones come before the theme ones, which have `\w*` and would take the rest of the name.
 const NO_LEXICO = (x) => CONHECIDAS.has(x), NOS_TEMAS = (x) => x.length > 1 && Object.values(P).some((re) => re.test(x));
 function separar(t, i, visto, conhece) {
   if (i === t.length) return [];
@@ -94,39 +94,39 @@ function descolar(t) {
 }
 export const palavrasDoNome = (s) => palavras(s).flatMap(descolar);
 
-// ---- o tema ----
-// Domínio, máquina e corrida: criar, pedir ou aumentar já cobra.
+// ---- the theme ----
+// Domain, machine and run: creating, requesting or increasing already charges.
 const ALUGA = /^(domains?|dominios?|servers?|servidor|servidores|droplets?|instances?|vps|clusters?|volumes?|codespaces?)$/;
 const LEVA = /^(rides?|corridas?|deliver(y|ies)|entregas?)$/;
-/** O tema de uma lista de palavras, já sem os sentidos inocentes delas. */
+/** The theme of a list of words, already without their innocent senses. */
 export function temaDe(t, { app = "", campo = false } = {}) {
   const j = ` ${t.join(" ")} `, social = REDE_SOCIAL.test(app);
-  // Tirar etiqueta, reação ou responsável se refaz em um clique.
+  // Removing a label, reaction or assignee is redone with one click.
   const leve = (/ (remov\w*|unassign\w*) /.test(j) && / (labels?|reactions?|stars?|tags?|assignees?|reviewers?|parents?|etiquetas?|marcador(es)?|reacao|responsave(l|is)) /.test(j)) || (/ delete /.test(j) && / (reactions?|stars?) /.test(j));
   const semLeve = leve ? t.filter((x) => !/^(remov\w*|delete)$/.test(x)) : t;
   if (tem(semLeve, P[APAGAR]) && !/ empty (folder|file|document|sheet|page|state) /.test(j)) return APAGAR;
-  if (/ restor\w* /.test(j) && / (backups?|databases?|snapshots?) /.test(j)) return APAGAR; // volta por cima do que existe
+  if (/ restor\w* /.test(j) && / (backups?|databases?|snapshots?) /.test(j)) return APAGAR; // writes back over what exists
   if (/ format\w* (the )?(disk|drive|volume) /.test(j)) return APAGAR;
   const novo = dnsOuNota(t, { app, campo });
   if (novo) return novo;
-  if (tem(t, P[DINHEIRO]) && !(/ fiscal /.test(j) && t.filter((x) => P[DINHEIRO].test(x)).every((x) => /^invoices?$/.test(x)))) return DINHEIRO; // a invoice fiscal que chega aqui é só leitura
+  if (tem(t, P[DINHEIRO]) && !(/ fiscal /.test(j) && t.filter((x) => P[DINHEIRO].test(x)).every((x) => /^invoices?$/.test(x)))) return DINHEIRO; // the invoice that gets here is read only
   if (/ top up /.test(j)) return DINHEIRO;
   if (tem(t, /^(orders?|pedidos?|flights?|hotels?)$/) && (tem(t, CRIA) || / (buy|book|reserv\w*|cancel\w*|accept|aceitar) /.test(j))) return DINHEIRO;
   if (tem(t, ALUGA) && (tem(t, CRIA) || / (regist(er|rar)|resize|scale|launch) /.test(j))) return DINHEIRO;
   if (tem(t, LEVA) && (tem(t, CRIA) || / (request|book|order|schedule|pedir|chamar|solicitar|agendar) /.test(j))) return DINHEIRO;
   if (/ (change|switch|update|trocar|mudar|alterar) (my |the |de )?(plan|plano|billing) /.test(j)) return DINHEIRO;
   if (tem(t, /^bookings?$/) && tem(t, CRIA) && !/^(cal|calendly)$/.test(app)) return DINHEIRO;
-  if (social && tem(t, /^(campaigns?|campanhas?)$/)) return DINHEIRO; // campanha em rede social é anúncio
+  if (social && tem(t, /^(campaigns?|campanhas?)$/)) return DINHEIRO; // a campaign on a social network is an ad
   if (/ (close|cancel|encerrar|fechar|cancelar) (my |the )?(account|conta) /.test(j) || (/ cancel\w* /.test(j) && / (events?|evento|meeting|reuniao) /.test(j))) return APAGAR;
   const doAcesso = t.filter((x, i) => P[ACESSO].test(x)
-    && !(/^tokens?$/.test(x) && /^(design|page|sync)$/.test(t[i - 1] ?? "")) // tokens de design, de página e de sincronia
-    && !(/^members?$/.test(x) && / (cards?|tasks?|issues?|cartao|tarefa) /.test(j)) // responsável por um cartão
-    && !(/^(invit|convi)/.test(x) && / (calendar|events?|evento|agenda) /.test(j)) // convidado de evento
-    && !(/^shar/.test(x) && social)); // "share" em rede social é publicar
+    && !(/^tokens?$/.test(x) && /^(design|page|sync)$/.test(t[i - 1] ?? "")) // design, page and sync tokens
+    && !(/^members?$/.test(x) && / (cards?|tasks?|issues?|cartao|tarefa) /.test(j)) // assignee of a card
+    && !(/^(invit|convi)/.test(x) && / (calendar|events?|evento|agenda) /.test(j)) // event guest
+    && !(/^shar/.test(x) && social)); // "share" on a social network is publishing
   if (doAcesso.length) return ACESSO;
   if (tem(t, /^(users?|usuarios?|teams?)$/) && !/ authenticated user /.test(j) && (tem(t, /^(create|add|invite|enable|disable|block|unblock|update|edit|criar|adicionar|editar|bloquear)$/))) return ACESSO;
   if (/ (change|update|trocar|mudar|alterar|atualizar) (account |user |primary |login )?e?mail( address)? $/.test(j) || / add (an )?e?mail address /.test(j)) return ACESSO;
-  if (/ (create|update|patch) (a )?send as /.test(j) || / login as /.test(j) || / mot (de )?passe /.test(j)) return ACESSO; // mandar em nome de outro; entrar como outro
+  if (/ (create|update|patch) (a )?send as /.test(j) || / login as /.test(j) || / mot (de )?passe /.test(j)) return ACESSO; // sending on someone else's behalf; signing in as another
   if (/ (link|unlink|connect|disconnect|vincular|desvincular|conectar|desconectar) (an? |the )?(account|conta) /.test(j) || / (manage|create|initiate|update|delete) connections? /.test(j) || / (set (the )?selected repositories|assign page) /.test(j)) return ACESSO;
   if (tem(t, /^(guests?|convidados?)$/) && tem(t, CRIA) && !/ (calendar|events?|evento|agenda) /.test(j)) return ACESSO;
   if (tem(t, /^links?$/) && (/ (public|publico|anonymous|anonimo) /.test(j) || (DE_ARQUIVO.test(app) && tem(t, CRIA)))) return ACESSO;
@@ -139,5 +139,5 @@ export function temaDe(t, { app = "", campo = false } = {}) {
 // ---- leitura ----
 const LE = /^(get|list|fetch|find|search|read|retrieve|query|describe|lookup|count|view|check|show|status|ver|ler|listar|buscar|consultar|pesquisar|obter|mostrar|exibir|conferir|contar)$/;
 const FAZ = /^(emitir|emit|corrigir|apontar|point|import|delete|remove|destroy|purge|erase|wipe|clear|empty|pay|buy|send|create|update|edit|set|add|share|grant|revoke|run|execute|change|reset|cancel|pagar|comprar|enviar|apagar|excluir|remover|limpar|trocar|mudar|alterar|criar|transferir|cancelar|rodar|compartilhar)$/;
-/** O nome diz que só lê: um verbo de leitura no começo e nenhum de ação. */
+/** The name says it only reads: a read verb at the start and no action verb. */
 export const soLe = (t) => t.slice(0, 2).some((x) => LE.test(x)) && !tem(t, FAZ);

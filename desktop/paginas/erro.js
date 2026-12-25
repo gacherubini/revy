@@ -5,5 +5,5 @@ document.getElementById("form").addEventListener("submit", (e) => {
   e.preventDefault();
   window.revy.tentarDeNovo();
 });
-// Volta sozinho quando a conexão voltar.
+// Returns by itself when connection returns.
 window.addEventListener("online", () => window.revy.tentarDeNovo());

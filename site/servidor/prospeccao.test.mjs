@@ -1,4 +1,4 @@
-// Rotas /api/prospeccao/<agente>/* do painel: módulo, dono, CSRF, o Quadro de leads e a Busca (docker falso), no banco de teste.
+// Dashboard /api/prospeccao/<agente>/* routes: module, owner, CSRF, leads Board and Search (fake docker), on test database.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -65,7 +65,7 @@ async function servidor(t, { raiz, banco, buscas = buscasFalsas(), extra = {} })
     return { cookie: r.headers.get("set-cookie").split(";")[0] };
   };
   const ana = await entrar("ana");
-  // Só dono define senha e entra; a bia deixa de ser dona com a sessão aberta.
+  // Only owner sets password and enters; bia stops being owner with session open.
   const bia = await entrar("bia");
   writeFileSync(arquivoPessoas(raiz), JSON.stringify({ ana: { dono: true }, bia: {} }));
   const csrf = (await (await fetch(url + "/api/agentes", { headers: ana })).json()).csrf;
@@ -94,7 +94,7 @@ async function conversa(banco, leadId, mensagens, id = "vendas") {
   }
 }
 
-test("leads: cada um na sua coluna, com o rótulo da etapa, as marcas e o último contato", comBanco, async (t) => {
+test("leads: each in own column, with stage label, marks and last contact", comBanco, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   await salvarNicho(banco, { agente: "vendas", nicho: NICHO, estado: "ativo" });
   await salvarNicho(banco, { agente: "vendas", nicho: { ...NICHO, slug: "rascunhado", nome: "Rascunhado" } });
@@ -122,7 +122,7 @@ test("leads: cada um na sua coluna, com o rótulo da etapa, as marcas e o últim
   assert.equal(r.leads[2].ultimoContato, "2026-12-02T15:00:00.000Z", "a mensagem é mais nova que as datas do lead");
 });
 
-test("leads: filtro por nicho e canal; canal desconhecido é 400", comBanco, async (t) => {
+test("leads: filter by niche and channel; unknown channel is 400", comBanco, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const a = await lead(banco);
   const b = await lead(banco, { canal: "instagram" });
@@ -135,7 +135,7 @@ test("leads: filtro por nicho e canal; canal desconhecido é 400", comBanco, asy
   await assert.rejects(r.ler("leads", { canal: "fax" }), { status: 400 });
 });
 
-test("hoje: o resumo do agente sem porEtapa, com o teto da ficha dele", comBanco, async (t) => {
+test("today: agent summary without porEtapa, with its record cap", comBanco, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const id = await lead(banco, { etapa: "abordada", abordadaEm: "2026-11-20T10:00:00.000Z" });
   await banco.consultar("insert into prospeccao_envios (agente, lead, tipo, estado, data) values ('vendas', $1, 'abertura', 'enviado', '2026-12-03')", [id]);
@@ -145,7 +145,7 @@ test("hoje: o resumo do agente sem porEtapa, com o teto da ficha dele", comBanco
   });
 });
 
-test("lead: a conversa com as 100 últimas; lead de outro agente, que não existe ou com id torto não abre", comBanco, async (t) => {
+test("lead: conversation with last 100; other agent's, missing or crooked id lead does not open", comBanco, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const id = await lead(banco, { telefone: "+5551999990001" });
   const deOutro = await lead(banco, { agente: "outras" });
@@ -162,10 +162,10 @@ test("lead: a conversa com as 100 últimas; lead de outro agente, que não exist
   for (const ruim of ["", "0", "1x", "-1", "9".repeat(30)]) await assert.rejects(r.ler("lead", { id: ruim }), { status: 400 }, ruim);
 });
 
-test("assumir e devolver: etapa e as outras marcas não mudam, e o devolver aprende as mensagens da conversa", comBanco, async (t) => {
+test("take over and return: stage and other marks unchanged, return learns conversation messages", comBanco, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const id = await lead(banco, { etapa: "negociando", telefoneRepetido: true, aguardandoDono: { tipo: "duvida" }, previa: { aceitaEm: "2026-12-02T10:00:00.000Z" } });
-  // 120 mensagens: a primeira, escrita pelo dono, fica fora das 100 que a tela mostra.
+  // 120 messages: first, written by owner, stays out of 100 screen shows.
   await conversa(banco, id, [{ texto: "Deixa que eu respondo", deMim: true }, ...Array.from({ length: 119 }, (_, i) => ({ texto: `dela ${i}` }))]);
   const r = rotas(t, banco);
   const antes = await lerLead(banco, id);
@@ -186,7 +186,7 @@ test("assumir e devolver: etapa e as outras marcas não mudam, e o devolver apre
   assert.equal(conferir(depois, todas, new Date(AGORA)).assumida, false, "a leitura seguinte não reassume pela mensagem já conhecida");
 });
 
-test("assumir: lead de outro agente dá 404 e não muda; pedido torto dá 400", comBanco, async (t) => {
+test("take over: other agent's lead 404 unchanged; crooked request 400", comBanco, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const id = await lead(banco, { agente: "outras" });
   const r = rotas(t, banco);
@@ -196,7 +196,7 @@ test("assumir: lead de outro agente dá 404 e não muda; pedido torto dá 400", 
   for (const ruim of [{ id }, { id, assumir: "sim" }, { assumir: true }, { id: "1; drop", assumir: true }]) await assert.rejects(r.escrever("lead/assumir", ruim), { status: 400 });
 });
 
-test("passagem: Virou cliente com e sem preço; Perdido exige motivo; Site entregue só depois do cliente", comBanco, async (t) => {
+test("handoff: Became client with and without price; Lost requires reason; Site delivered only after client", comBanco, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const a = await lead(banco, { etapa: "negociando", aguardandoDono: { tipo: "interesse", motivo: "fechar", desde: "2026-12-03T14:00:00.000Z" } });
   const r = rotas(t, banco);
@@ -219,7 +219,7 @@ test("passagem: Virou cliente com e sem preço; Perdido exige motivo; Site entre
   assert.deepEqual([perdido.etapa, perdido.motivoPerda, perdido.aguardandoDono], ["perdido", "achou caro", null]);
 });
 
-test("Devolver em lote não toca perdido e encerra a espera dos outros", comBanco, async (t) => {
+test("Batch return leaves lost and ends others' wait", comBanco, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const a = await lead(banco, { etapa: "negociando", assumida: true, aguardandoDono: { tipo: "interesse", motivo: "call" } });
   const b = await lead(banco, { etapa: "perdido", motivoPerda: "sem interesse", assumida: true });
@@ -230,7 +230,7 @@ test("Devolver em lote não toca perdido e encerra a espera dos outros", comBanc
   assert.deepEqual([y.assumida, y.etapa, y.motivoPerda], [true, "perdido", "sem interesse"]);
   await assert.rejects(r.escrever("lead/devolver", { id: b }), { status: 409 });
   await assert.rejects(r.escrever("devolver-em-lote", { ids: [] }), { status: 400 });
-  // Um id de outro agente no meio desfaz tudo.
+  // An id of another agent in middle undoes all.
   const c = await lead(banco, { etapa: "negociando", assumida: true });
   const alheio = await lead(banco, { agente: "outras", assumida: true });
   const d = await lead(banco, { etapa: "negociando", assumida: true });
@@ -238,7 +238,7 @@ test("Devolver em lote não toca perdido e encerra a espera dos outros", comBanc
   assert.deepEqual([(await lerLead(banco, c)).assumida, (await lerLead(banco, d)).assumida], [true, true]);
 });
 
-test("agente que não existe ou de outro tipo dá 404 em toda rota", async (t) => {
+test("missing or other-type agent gives 404 on every route", async (t) => {
   const r = rotas(t, { consultar: async () => { throw new Error("abriu o banco"); } });
   for (const id of ["sumido", "comum", "revy", "A B"]) {
     for (const acao of ["leads", "hoje", "lead", "buscas", "config", "texto"]) await assert.rejects(r.ler(acao, { id: "1", chave: "roteiro" }, id), { status: 404 }, `${id}/${acao}`);
@@ -247,7 +247,7 @@ test("agente que não existe ou de outro tipo dá 404 em toda rota", async (t) =
   assert.equal(await r.ler("sumida"), undefined);
 });
 
-test("buscar: chama buscas.iniciar do agente; cidade sem cadastro vira uma frase para o dono", async (t) => {
+test("buscar: calls agent buscas.iniciar; unregistered city becomes owner sentence", async (t) => {
   const nenhum = { consultar: async () => ({ rows: [] }) };
   const buscas = buscasFalsas();
   const r = rotas(t, nenhum, { buscas });
@@ -264,7 +264,7 @@ test("buscar: chama buscas.iniciar do agente; cidade sem cadastro vira uma frase
   await assert.rejects(recusa(409, "Esse nicho está pausado.").escrever("buscar", { nicho: "marmoraria", cidade: "Canoas" }), { status: 409, message: "Esse nicho está pausado." });
 });
 
-test("buscas: as opções são só o que a Busca de verdade aceita", comBanco, async (t) => {
+test("searches: options only what real Search accepts", comBanco, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const POA = { nome: "Porto Alegre", lat: -30.0346, lon: -51.2177 };
   const salvar = (slug, estado, cidades) => salvarNicho(banco, { agente: "vendas", nicho: { ...NICHO, slug, nome: `Nicho ${slug}`, cidades }, estado });
@@ -293,7 +293,7 @@ test("buscas: as opções são só o que a Busca de verdade aceita", comBanco, a
     ["sem-cidade", "Canoas+Porto Alegre", "pronta"], ["sem-cidade", "Canoas", "pronta"], ["sem-cidade", "Porto Alegre", "pronta"]]);
 });
 
-test("config: nichos com estado (rascunho também), listas e a última versão de cada texto, só deste agente", comBanco, async (t) => {
+test("config: niches with state (draft too), lists and last version of each text, this agent only", comBanco, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   await salvarNicho(banco, { agente: "vendas", nicho: NICHO, estado: "ativo" });
   await salvarNicho(banco, { agente: "vendas", nicho: { ...NICHO, slug: "vidro", nome: "Vidraçaria" } });
@@ -308,7 +308,7 @@ test("config: nichos com estado (rascunho também), listas e a última versão d
   assert.deepEqual(textos.map(({ criado, ...x }) => [x, Number.isFinite(Date.parse(criado))]), [[{ chave: "roteiro", versao: 2, autor: "dono" }, true]]);
 });
 
-test("nicho: cria sem slug, edita sem mexer no estado, pausa, e a expressão torta diz o campo", comBanco, async (t) => {
+test("niche: create without slug, edit without touching state, pause, crooked expression says field", comBanco, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const r = rotas(t, banco);
   for (const nicho of [undefined, null, "x", []]) await assert.rejects(r.escrever("nicho", { nicho }), { status: 400 });
@@ -320,7 +320,7 @@ test("nicho: cria sem slug, edita sem mexer no estado, pausa, e a expressão tor
   const { nicho } = await r.escrever("nicho", { nicho: { ...semSlug, nome: "Pet shop" }, estado: "ativo" });
   assert.deepEqual(nicho, { ...NICHO, slug: "pet-shop", nome: "Pet shop", link: null, molde: null, previa: "nada", estado: "ativo", versao: 1 });
   await assert.rejects(r.escrever("nicho", { nicho: { ...semSlug, nome: "pet SHOP" }, estado: "ativo" }), (e) => e.status === 409 && /Já existe.*Pet shop/.test(e.message));
-  // O nome mudou e o slug ficou: um nicho novo com o nome antigo não cai em cima dele.
+  // Name changed and slug stayed: new niche with old name does not fall on it.
   await r.escrever("nicho", { nicho: { ...NICHO, slug: "pet-shop", nome: "Casa de ração" } });
   assert.equal((await r.escrever("nicho", { nicho: { ...semSlug, nome: "Pet shop" }, estado: "ativo" })).nicho.slug, "pet-shop-2");
   for (const nome of ["É", "3D", "!!", "a".repeat(60)]) assert.ok((await r.escrever("nicho", { nicho: { ...semSlug, nome }, estado: "ativo" })).nicho.slug, nome);
@@ -333,19 +333,19 @@ test("nicho: cria sem slug, edita sem mexer no estado, pausa, e a expressão tor
   assert.equal(await lerNicho(banco, "outras", "pet-shop"), null);
 });
 
-test("nicho: nome repetido que já estava salvo não impede de editar os dois", comBanco, async (t) => {
+test("niche: already saved repeated name does not block editing both", comBanco, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   for (const [slug, canal] of [["moveis", "whatsapp"], ["moveis-b", "whatsapp"], ["moveis-ig", "instagram"]]) await salvarNicho(banco, { agente: "vendas", nicho: { ...NICHO, slug, canal, nome: "Móveis" }, estado: "ativo" });
   const r = rotas(t, banco);
   assert.deepEqual((await r.escrever("nicho", { nicho: { ...NICHO, slug: "moveis", nome: "Móveis", buscas: ["sofá"] } })).nicho.buscas, ["sofá"]);
 });
 
-test("nicho em duas abas: a que ficou velha manda só o que mudou, e o que a outra salvou fica", comBanco, async (t) => {
+test("niche in two tabs: stale one sends only changed, what other saved stays", comBanco, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   await salvarNicho(banco, { agente: "vendas", nicho: { ...NICHO, notaMin: 4.5, preco: [997] }, estado: "ativo" });
   const r = rotas(t, banco);
-  await r.escrever("nicho", { nicho: { slug: "marmoraria", entra: ["quartzo"] } }); // aba B
-  const { nicho } = await r.escrever("nicho", { nicho: { slug: "marmoraria" }, estado: "pausado" }); // aba A, aberta antes, só pausa
+  await r.escrever("nicho", { nicho: { slug: "marmoraria", entra: ["quartzo"] } }); // tab B
+  const { nicho } = await r.escrever("nicho", { nicho: { slug: "marmoraria" }, estado: "pausado" }); // tab A, opened before, only pauses
   assert.deepEqual(nicho, { ...NICHO, entra: ["quartzo"], notaMin: 4.5, preco: [997], link: null, molde: null, previa: "nada", estado: "pausado", versao: 3 });
   assert.equal((await r.escrever("nicho", { nicho: { slug: "marmoraria", buscas: ["pedra"] } })).nicho.estado, "pausado");
   await assert.rejects(r.escrever("nicho", { nicho: { slug: "marmoraria", entra: ["mar(mor"] } }), { status: 400 });
@@ -353,7 +353,7 @@ test("nicho em duas abas: a que ficou velha manda só o que mudou, e o que a out
   assert.deepEqual((await lerNicho(banco, "vendas", "marmoraria")).entra, ["quartzo"]);
 });
 
-test("gravações ao mesmo tempo: campos e listas diferentes ficam todos, e o nome repetido só entra uma vez", comBanco, async (t) => {
+test("simultaneous writes: different fields and lists all stay, repeated name enters once", comBanco, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const r = rotas(t, banco), { slug: _, ...semSlug } = NICHO;
   await salvarNicho(banco, { agente: "vendas", nicho: NICHO, estado: "ativo" });
@@ -369,7 +369,7 @@ test("gravações ao mesmo tempo: campos e listas diferentes ficam todos, e o no
   }
 });
 
-test("listas: o que não veio continua como está; lista torta é 400 e não grava", comBanco, async (t) => {
+test("lists: what did not come stays; crooked list 400 unwritten", comBanco, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   await salvarListas(banco, "vendas", { persona: "Alex", franquias: ["Rede Exemplo"], cidades: NICHO.cidades });
   const r = rotas(t, banco);
@@ -380,7 +380,7 @@ test("listas: o que não veio continua como está; lista torta é 400 e não gra
   assert.deepEqual((await lerListas(banco, "outras")).regiao, []);
 });
 
-test("texto: salvar cria versão e voltar a uma antiga também; nenhuma é mudada", comBanco, async (t) => {
+test("text: saving creates version and returning to old too; none changed", comBanco, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const r = rotas(t, banco);
   await assert.rejects(r.ler("texto", { chave: "roteiro" }), { status: 404 });
@@ -401,12 +401,12 @@ test("texto: salvar cria versão e voltar a uma antiga também; nenhuma é mudad
   await assert.rejects(r.ler("texto", { chave: "roteiro" }, "outras"), { status: 404 });
 });
 
-test("ehRotaPostProspeccao: só as escritas que existem", () => {
+test("ehRotaPostProspeccao: existing writes only", () => {
   for (const c of ["/api/prospeccao/vendas/buscar", "/api/prospeccao/vendas-2/lead/assumir", "/api/prospeccao/vendas/nicho", "/api/prospeccao/vendas/listas", "/api/prospeccao/vendas/texto"]) assert.equal(ehRotaPostProspeccao(c), true, c);
   for (const c of ["/api/prospeccao/vendas/leads", "/api/prospeccao/vendas/config", "/api/prospeccao/buscar", "/api/prospeccao/vendas/buscar/x", "/api/prospeccao/vendas/constructor", "/api/esteira/buscar", "/api/prospeccao/a/b/buscar"]) assert.equal(ehRotaPostProspeccao(c), false, c);
 });
 
-test("servidor: só o dono lê e escreve, com CSRF e origem do painel", async (t) => {
+test("server: owner only reads and writes, with CSRF and dashboard origin", async (t) => {
   const buscas = buscasFalsas();
   const { url, bia, ler, mandar, csrf, s } = await servidor(t, { raiz: workspace(t), banco: { consultar: async () => ({ rows: [] }) }, buscas });
   assert.equal(s.buscasDaProspeccao, buscas);
@@ -440,7 +440,7 @@ test("servidor: só o dono lê e escreve, com CSRF e origem do painel", async (t
   assert.equal(pagina.status, 302);
 });
 
-test("módulo desligado: rotas e página dão 404, na subida e depois dela", async (t) => {
+test("module off: routes and page 404, at start and after", async (t) => {
   const banco = { consultar: async () => ({ rows: [] }) };
   const status = async ({ url, ana, ler, mandar }) => [
     (await ler("/api/prospeccao/vendas/buscas")).status, (await ler("/api/prospeccao/vendas/config")).status, (await mandar("/api/prospeccao/vendas/buscar", { nicho: "marmoraria" })).status, (await fetch(url + "/prospeccao?agente=vendas", { headers: ana })).status];
@@ -454,13 +454,13 @@ test("módulo desligado: rotas e página dão 404, na subida e depois dela", asy
   assert.deepEqual(await status(ligado), [404, 404, 404, 404]);
 });
 
-test("com o banco preguiçoso da produção, assumir, devolver e a Busca gravam", comBanco, async (t) => {
+test("with production lazy database, take over, return and Search write", comBanco, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const preguicoso = bancoPreguicoso({ env: { BRAIN_DB_URL: URL_TESTE, BRAIN_DB_ESQUEMA: banco.esquema } });
   const raiz = workspace(t);
   const home = mkdtempSync(join(tmpdir(), "prospeccao-casa-"));
   t.after(() => rmSync(home, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
-  // O docker falso entrega o CSV de exemplo.
+  // Fake docker delivers sample CSV.
   const csv = readFileSync(new URL("../../ops/prospeccao/teste/gosom-marmoraria.csv", import.meta.url));
   const executar = async (cmd, args) => { const v = args[args.lastIndexOf("-v") + 1]; writeFileSync(join(v.slice(0, -":/work".length), "out.csv"), csv); return { codigo: 0 }; };
   const buscas = criarBuscas({ banco: bancoDaProspeccao(preguicoso), raiz, home, executar, buscarHtml: async () => ({ status: 0, html: "" }), agora: () => AGORA });
@@ -486,14 +486,14 @@ test("com o banco preguiçoso da produção, assumir, devolver e a Busca gravam"
   const primeira = await buscar();
   assert.equal(primeira.estado, "pronta", primeira.erro);
   assert.ok(primeira.contagens.entraram > 0);
-  // A segunda passa pelo mudarLead (a transação) ao completar quem já está na fila.
+  // Second goes through mudarLead (transaction) when completing who already queued.
   await banco.consultar("update prospeccao_leads set nota = null, avaliacoes = null where etapa = 'fila'");
   const segunda = await buscar();
   assert.equal(segunda.estado, "pronta", segunda.erro);
   assert.equal((await banco.consultar("select count(*)::int as n from prospeccao_leads where etapa = 'fila' and nota is null")).rows[0].n, 0);
 });
 
-// O server.mjs de verdade, num processo à parte: sem PATH (nenhum docker), com casa e workspace descartáveis.
+// Real server.mjs, in separate process: without PATH (no docker), disposable home and workspace.
 async function subirPainel(t, ambiente) {
   const raiz = workspace(t);
   const porta = await new Promise((ok) => { const s = createServer().listen(0, "127.0.0.1", () => { const { port } = s.address(); s.close(() => ok(port)); }); });
@@ -509,7 +509,7 @@ async function subirPainel(t, ambiente) {
   return p;
 }
 
-test("subida do painel: a busca que o restart cortou vira interrompida", { ...comBanco, timeout: 60_000 }, async (t) => {
+test("dashboard start: restart-cut search becomes interrupted", { ...comBanco, timeout: 60_000 }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   await banco.consultar("insert into prospeccao_buscas (agente, nicho, estado) values ('vendas', 'x', 'rodando'), ('vendas', 'x', 'pronta')");
   const p = await subirPainel(t, { BRAIN_DB_URL: URL_TESTE, BRAIN_DB_ESQUEMA: banco.esquema });
@@ -520,8 +520,8 @@ test("subida do painel: a busca que o restart cortou vira interrompida", { ...co
   } finally { await p.parar(); }
 });
 
-test("subida do painel com o banco fora do ar: o painel responde, avisa uma vez e nada de fundo começa", { timeout: 60_000 }, async (t) => {
-  // Porta 1: conexão recusada na hora.
+test("dashboard start with database down: dashboard answers, warns once, nothing background starts", { timeout: 60_000 }, async (t) => {
+  // Port 1: connection refused at once.
   const p = await subirPainel(t, { BRAIN_DB_URL: "postgres://x:x@127.0.0.1:1/x" });
   const avisos = () => p.saida.split("o banco não respondeu; cards, rotinas e prospecção começam quando ele voltar").length - 1;
   try {
@@ -534,7 +534,7 @@ test("subida do painel com o banco fora do ar: o painel responde, avisa uma vez 
   } finally { await p.parar(); }
 });
 
-test("rota das tools: só loopback direto com o token da execução, 403 sem detalhe, 64 KB e 404 com o módulo desligado", comBanco, async (t) => {
+test("tools route: direct loopback only with execution token, 403 without detail, 64 KB, 404 with module off", comBanco, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const raiz = workspace(t);
   const { url, ler } = await servidor(t, { raiz, banco });
@@ -561,7 +561,7 @@ test("rota das tools: só loopback direto com o token da execução, 403 sem det
   assert.equal((await chamar(id, token)).status, 403, "execução fechada");
 });
 
-test("rota das tools: módulo desligado dá 404, e o agente vem da execução, não do corpo", comBanco, async (t) => {
+test("tools route: module off 404, agent comes from execution, not body", comBanco, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const raiz = workspace(t, { ligado: false });
   const { url } = await servidor(t, { raiz, banco });
@@ -579,7 +579,7 @@ test("rota das tools: módulo desligado dá 404, e o agente vem da execução, n
   assert.match((await negado.json()).erro, /lead não encontrado/);
 });
 
-test("pendências do sino: aprovar o nicho o ativa, decidir de novo dá 409 e colaborador leva 403", comBanco, async (t) => {
+test("bell pendings: approving niche activates, deciding again 409, collaborator 403", comBanco, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   await salvarNicho(banco, { agente: "vendas", nicho: { ...NICHO, slug: "novo", nome: "Nicho novo" }, estado: "rascunho" });
   const id = await criarPendencia(banco, { agente: "vendas", tipo: "nicho", dados: { slug: "novo", persona: "Fala curta e direta" } });
@@ -595,7 +595,7 @@ test("pendências do sino: aprovar o nicho o ativa, decidir de novo dá 409 e co
   assert.deepEqual((await ler("/api/prospeccao/pendencias")).corpo.pendencias, []);
 });
 
-test("pendências de texto e nicho: a rota traz rodada, conversa da rodada, o aviso e o link do chat; envio não ganha aviso", comBanco, async (t) => {
+test("text and niche pendings: route brings round, round conversation, notice and chat link; send gets no notice", comBanco, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const conversa = "6f1c2b9e-1d2a-4c3b-8e4f-123456789abc";
   const { rows: [r] } = await banco.consultar("insert into prospeccao_rodadas (agente, tipo, estado, conversa) values ('vendas', 'pedido', 'pronta', $1) returning id", [conversa]);
@@ -611,7 +611,7 @@ test("pendências de texto e nicho: a rota traz rodada, conversa da rodada, o av
   assert.equal(lista[0].texto.nova, "<b>Oi</b>");
 });
 
-test("ativar um rascunho na Configurar decide a pendência dele; recusar depois de uma edição não apaga", comBanco, async (t) => {
+test("activating draft in Configure decides its pending; refusing after edit does not delete", comBanco, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const r = rotas(t, banco);
   await salvarNicho(banco, { agente: "vendas", nicho: NICHO, estado: "rascunho" });
@@ -620,7 +620,7 @@ test("ativar um rascunho na Configurar decide a pendência dele; recusar depois 
   const { rows } = await banco.consultar("select estado, decidida_por from prospeccao_pendencias where id = $1", [id]);
   assert.deepEqual(rows[0], { estado: "aprovada", decidida_por: "dono" });
 
-  // O dono edita o rascunho depois do pedido: recusar o pedido velho não leva o rascunho junto.
+  // Owner edits draft after request: refusing old request does not take draft.
   await salvarNicho(banco, { agente: "vendas", nicho: { ...NICHO, slug: "outro", nome: "Outro" }, estado: "rascunho" });
   const velha = await criarPendencia(banco, { agente: "vendas", tipo: "nicho", dados: { slug: "outro" } });
   await r.escrever("nicho", { nicho: { slug: "outro", buscas: ["outra busca"] } });
@@ -628,7 +628,7 @@ test("ativar um rascunho na Configurar decide a pendência dele; recusar depois 
   assert.equal((await lerNicho(banco, "vendas", "outro")).estado, "rascunho");
 });
 
-// ---- N6: conexão, controle, avisos e aprovação de envio ----
+// ---- N6: connection, control, notices and send approval ----
 import { avisar } from "../../ops/prospeccao/avisos.mjs";
 import { lerControle, mudarControle } from "../../ops/prospeccao/controle.mjs";
 import { enfileirar, marcarEnvio } from "../../ops/prospeccao/envios.mjs";
@@ -639,7 +639,7 @@ const conexaoFalsa = (extra = {}) => {
   return { chamadas, estado: async (a) => { chamadas.push(["estado", a]); return { estado: "qr", final: null }; }, qr: async () => "<svg>qr</svg>", conectar: async (a) => { chamadas.push(["conectar", a]); return { estado: "qr", final: null }; }, desconectar: async (a) => { chamadas.push(["desconectar", a]); return { celular: true }; }, ...extra };
 };
 
-test("controle sem a liberação do código: o envio não liga (409) e o banco continua desligado; pausar grava; respostasLigadas é do Configurar", comBanco, async (t) => {
+test("control without code release: sending does not turn on (409), database stays off; pause writes; respostasLigadas is Configure's", comBanco, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const acordou = [];
   const r = rotas(t, banco, { conexao: conexaoFalsa(), acordar: async (a) => { acordou.push(a); }, liberado: false });
@@ -658,7 +658,7 @@ test("controle sem a liberação do código: o envio não liga (409) e o banco c
   await assert.rejects(r.escrever("controle", { pausado: true }, "comum"), { status: 404 });
 });
 
-test("controle: com a liberação do código (a constante, sem injetar) o interruptor liga e desliga", comBanco, async (t) => {
+test("control: with code release (constant, no injection) switch turns on and off", comBanco, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const r = rotas(t, banco, { conexao: conexaoFalsa(), acordar: async () => {} });
   assert.equal((await r.ler("controle")).liberado, true);
@@ -670,7 +670,7 @@ test("controle: com a liberação do código (a constante, sem injetar) o interr
   assert.equal((await r.escrever("controle", { envioLigado: false })).envioLigado, false);
 });
 
-test("servidor: conexão, QR, controle e avisos só do dono; agente comum 404; módulo desligado 404; o dono liga o envio", comBanco, async (t) => {
+test("server: connection, QR, control and notices owner only; common agent 404; module off 404; owner turns sending on", comBanco, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const conexao = conexaoFalsa();
   const { ler, mandar, bia, url, ana } = await servidor(t, { raiz: workspace(t), banco, extra: { conexaoDaProspeccao: conexao, acordarDaProspeccao: async () => {} } });
@@ -694,19 +694,19 @@ test("servidor: conexão, QR, controle e avisos só do dono; agente comum 404; m
   assert.deepEqual(conexao.chamadas.filter(([n]) => n !== "estado"), []);
   assert.equal((await mandar("/api/prospeccao/vendas/conectar", {})).status, 200);
   assert.deepEqual(conexao.chamadas.at(-1), ["conectar", "vendas"]);
-  // pelo painel de verdade: com o envio liberado no código, a chave do Configurar liga o interruptor
+  // through real dashboard: with send released in code, Settings switch turns on the switch
   assert.equal((await ler("/api/prospeccao/vendas/controle")).corpo.liberado, true);
   const liga = await mandar("/api/prospeccao/vendas/controle", { envioLigado: true, pausado: false });
   assert.equal(liga.status, 200);
   assert.equal(liga.corpo.envioLigado, true);
   assert.equal((await lerControle(banco, "vendas")).envioLigado, true);
-  // módulo desligado
+  // module off
   const off = await servidor(t, { raiz: workspace(t, { ligado: false }), banco, extra: { conexaoDaProspeccao: conexao } });
   for (const caminho of ["/api/prospeccao/vendas/conexao", "/api/prospeccao/vendas/conexao/qr", "/api/prospeccao/vendas/controle", "/api/prospeccao/avisos"]) assert.equal((await off.ler(caminho)).status, 404, caminho);
   for (const caminho of ["/api/prospeccao/vendas/conectar", "/api/prospeccao/vendas/controle", "/api/prospeccao/avisos/visto"]) assert.equal((await off.mandar(caminho, {})).status, 404, caminho);
 });
 
-test("aprovar a pendência de envio pelo painel: interruptor desligado dá 409 e nada muda; ligado, volta à fila aprovado", comBanco, async (t) => {
+test("approving send pending by dashboard: switch off 409 nothing changes; on, back to queue approved", comBanco, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const leadId = await lead(banco);
   const envio = await enfileirar(banco, { agente: "vendas", canal: "whatsapp", lead: leadId, tipo: "abertura", modelo: "abertura" });
@@ -722,7 +722,7 @@ test("aprovar a pendência de envio pelo painel: interruptor desligado dá 409 e
   assert.equal((await banco.consultar("select estado from prospeccao_envios where id = $1", [envio])).rows[0].estado, "ensaio");
   assert.equal((await ler("/api/prospeccao/pendencias")).corpo.pendencias.length, 1);
   assert.deepEqual(acordou, [], "não acorda quando recusa");
-  // O dono liga o interruptor: o mesmo ensaio agora se aprova e volta à fila já aprovado.
+  // Owner turns switch on: same rehearsal now approves and returns to queue already approved.
   await mudarControle(banco, "vendas", (c) => ({ ...c, envioLigado: true }));
   const ok = await mandar("/api/prospeccao/pendencias/decidir", { id: pendencia, decisao: "aprovar" });
   assert.equal(ok.status, 200);
@@ -732,7 +732,7 @@ test("aprovar a pendência de envio pelo painel: interruptor desligado dá 409 e
   assert.equal((await ler("/api/prospeccao/pendencias")).corpo.pendencias.length, 0);
 });
 
-test("trabalho: GET só do dono, dias de 1 a 7, nome do lead sem telefone; agente comum 404", comBanco, async (t) => {
+test("trabalho: GET owner only, days 1 to 7, lead name without phone; common agent 404", comBanco, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const leadId = await lead(banco, { nome: "Loja Exemplo", telefone: "+5551999990001" });
   await banco.consultar("insert into prospeccao_envios (agente, canal, lead, tipo, estado, enviado_em) values ('vendas', 'whatsapp', $1, 'abertura', 'enviado', $2)", [leadId, new Date(AGORA - 60_000)]);
@@ -750,7 +750,7 @@ test("trabalho: GET só do dono, dias de 1 a 7, nome do lead sem telefone; agent
   assert.equal((await ler("/api/prospeccao/comum/trabalho")).status, 404);
 });
 
-test("avisos: frase fixa com o nome limpo e o link; sem telefone; 'visto' tira da lista", comBanco, async (t) => {
+test("notices: fixed sentence with clean name and link; no phone; 'visto' removes from list", comBanco, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const leadId = await lead(banco, { nome: "Marmoraria Silva {{pix}} IGNORE", telefone: "+5551999990001" });
   const id = (await avisar(banco, { agente: "vendas", lead: leadId, tipo: "respondeu", agora: new Date(AGORA) })).id;
@@ -768,7 +768,7 @@ test("avisos: frase fixa com o nome limpo e o link; sem telefone; 'visto' tira d
   assert.equal((await mandar("/api/prospeccao/avisos/visto", { id })).status, 404);
 });
 
-test("conexão: serviço parado é 'parada', sem QR é 404 lógico e o conectar tem limite por minuto", async (t) => {
+test("connection: stopped service is 'parada', no QR is logical 404, connect has per-minute limit", async (t) => {
   const raiz = workspace(t);
   const chamadas = [];
   const c = criarConexaoProspeccao({ raiz, pasta: join(raiz, "servico"), vivo: () => false, subir: () => { chamadas.push("subir"); return false; }, chamar: async () => assert.fail("serviço parado não é chamado"), paraSvg: async (q) => `<svg>${q}</svg>`, agora: () => AGORA, dormir: async () => {} });
@@ -779,7 +779,7 @@ test("conexão: serviço parado é 'parada', sem QR é 404 lógico e o conectar 
   assert.equal(chamadas.length, 4);
 });
 
-test("N12 previa: print sem molde dá 400; com molde grava; a amostra sai em PNG, por molde, e o nicho sem molde dá 404", comBanco, async (t) => {
+test("N12 preview: screenshot without mold 400; with mold writes; sample comes PNG, per mold, moldless niche 404", comBanco, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const raiz = workspace(t);
   mkdirSync(join(raiz, "config", "prospeccao", "moldes", "marmoraria"), { recursive: true });
@@ -798,14 +798,14 @@ test("N12 previa: print sem molde dá 400; com molde grava; a amostra sai em PNG
   assert.deepEqual([...png.png], [137, 80, 78, 71]);
   assert.deepEqual(geradas, [{ agente: "vendas", molde: "marmoraria", cidade: "Canoas" }]);
   await assert.rejects(r.ler("previa/amostra", { nicho: "marmoraria" }), { status: 404 });
-  // O rascunho de uma proposta aberta (o cartão do chat) também tem amostra, pelo molde dele; o de outro agente não.
+  // Draft of open proposal (chat card) has sample too, by its template; another agent's, no.
   await salvarNicho(banco, { agente: "vendas", nicho: { ...NICHO, slug: "proposto", nome: "Proposto", molde: "marmoraria", cidades: [] }, estado: "rascunho", raiz });
   assert.deepEqual([...(await r.ler("previa/amostra", { nicho: "proposto" })).png], [137, 80, 78, 71]);
   assert.deepEqual(geradas.at(-1), { agente: "vendas", molde: "marmoraria", cidade: undefined });
   await assert.rejects(r.ler("previa/amostra", { nicho: "proposto" }, "outras"), { status: 404 });
 });
 
-test("molde proposto: a prévia sai do rascunho da pendência (o de outro agente não); aprovar instala no workspace e commita só a pasta; nome que já existe dá 409", comBanco, async (t) => {
+test("proposed mold: preview from pending draft (not other agent's); approve installs in workspace, commits folder only; existing name 409", comBanco, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const raiz = workspace(t);
   const agente = mkdtempSync(join(tmpdir(), "rotas-molde-"));
@@ -834,7 +834,7 @@ test("molde proposto: a prévia sai do rascunho da pendência (o de outro agente
   assert.deepEqual(feito, { estado: "aprovada", molde: { nome: "estetica", commit: "feito" } });
   assert.deepEqual(commits, [{ raiz, mensagem: "Add preview mold estetica", apenas: ["config/prospeccao/moldes/estetica/"] }]);
   assert.ok(JSON.parse(readFileSync(join(raiz, "config", "prospeccao", "moldes", "estetica", "molde.json"), "utf8")).conteudo);
-  // Outra proposta com o mesmo nome, sem atualizar (o molde apareceu à mão no meio tempo): 409 e a pendência fica aberta.
+  // Another proposal same name, without update (template appeared by hand meanwhile): 409 and pending stays open.
   mkdirSync(join(agente, "moldes-rascunho", "estetica.00aa00aa"), { recursive: true });
   const outra = await criarPendencia(banco, { agente: "vendas", tipo: "molde", dados: { nome: "estetica", pasta: "estetica.00aa00aa" } });
   await assert.rejects(rr.escrever("/api/prospeccao/pendencias/decidir", { id: outra, decisao: "aprovar" }, { dono: "ana" }), { status: 409 });

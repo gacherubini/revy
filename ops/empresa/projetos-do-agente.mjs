@@ -1,8 +1,8 @@
-// Quais projetos cada agente vê. config/projetos-agentes.json: { "<agente>": ["slug", ...] }. Agente fora do arquivo vê
-// Todos, e é assim que agente novo nasce; no arquivo, vê só os da lista (vazia: nenhum), e projeto novo não entra sozinho.
-// A Revy e o agente que toca a esteira são fixos em Todos. A regra soma com a da pessoa (podeVer, projetos.mjs): as duas
-// têm de deixar. Todo ponto que lê, lista, busca, grava ou passa projeto adiante pergunta aqui; nenhum refaz a conta.
-// Na dúvida (arquivo ilegível, agente desconhecido, sem identidade) fecha.
+// Which projects each agent sees. config/projetos-agentes.json: { "<agent>": ["slug", ...] }. An agent outside the file sees
+// All, and that is how a new agent is born; in the file, it sees only those on the list (empty: none), and a new project does not get in by itself.
+// Revy and the agent that runs the pipeline are fixed at All. The rule adds to the person's (podeVer, projetos.mjs): both
+// have to allow. Every point that reads, lists, searches, writes or passes a project on asks here; none redoes the computation.
+// When in doubt (unreadable file, unknown agent, no identity) it closes.
 import { AsyncLocalStorage } from "node:async_hooks";
 import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import { basename, dirname, join, relative, sep } from "node:path";
@@ -13,11 +13,11 @@ import { listarProjetos } from "./projetos.mjs";
 
 export const ARQUIVO_PROJETOS_AGENTES = "config/projetos-agentes.json";
 const SLUG = /^[a-z0-9][a-z0-9-]{1,40}$/;
-// No Windows "pasta.", "pasta " e "pasta::$DATA" abrem a mesma pasta com outro nome; nos outros são nomes comuns.
+// On Windows "pasta.", "pasta " and "pasta::$DATA" open the same folder under another name; elsewhere they are ordinary names.
 const nomeEstranho = (s) => process.platform === "win32" && /[:<>"|?*]|[. ]$/.test(s);
 const RAIZES = ["projects", "archives", "resources", "spaces", "skills"];
 
-// Arquivo quebrado lança: quem barra fecha, e quem grava recusa em vez de escrever por cima.
+// A broken file throws: whoever bars closes, and whoever writes refuses instead of overwriting.
 export function lerAcesso(raiz) {
   const arquivo = join(raiz, ARQUIVO_PROJETOS_AGENTES);
   let texto;
@@ -30,10 +30,10 @@ export function lerAcesso(raiz) {
   return dados;
 }
 
-// Fixo em Todos pelo que o agente é: a Revy cuida de tudo, a esteira precisa do git e da máquina.
+// Fixed at All because of what the agent is: Revy looks after everything, the pipeline needs git and the machine.
 export const fixoDe = (id, ficha) => (id === REVY ? "revy" : tipoDoAgente(ficha) === "desenvolvedor" ? "esteira" : null);
 
-// Os slugs que o agente vê; null: Todos.
+// The slugs the agent sees; null: All.
 export function projetosDoAgente(raiz, agente) {
   if (agente === REVY) return null;
   try {
@@ -45,10 +45,10 @@ export function projetosDoAgente(raiz, agente) {
   } catch { return []; }
 }
 
-// Ninguém tem lista: não há o que conferir, e tudo segue como antes da regra. Arquivo ilegível conta como "há".
+// Nobody has a list: there is nothing to check, and everything goes on as before the rule. An unreadable file counts as "there is".
 export const haRegra = (raiz) => { try { return Object.keys(lerAcesso(raiz)).length > 0; } catch { return true; } };
 
-// `quem`: um agente, ou a corrente inteira de um pedido passado adiante (vale o que todos veem). Sem ninguém: fecha.
+// `quem`: an agent, or the whole chain of a passed-on request (what everyone sees counts). With nobody: closes.
 const corrente = (quem) => (Array.isArray(quem) ? quem : [quem]);
 export function ehRestrito(raiz, quem) {
   const todos = corrente(quem);
@@ -56,12 +56,12 @@ export function ehRestrito(raiz, quem) {
 }
 const slugLiberado = (raiz, quem, slug) => corrente(quem).length > 0 && corrente(quem).every((a) => { const v = projetosDoAgente(raiz, a); return v === null || v.includes(slug); });
 
-// Muda quando muda o que a corrente vê; vazia se todos veem tudo. Vai no nome da sessão entre agentes: a que já leu um projeto
-// não continua com quem não o vê.
+// Changes when what the chain sees changes; empty if everyone sees everything. Goes into the between-agents session name: one that already read a project
+// does not go on with whoever does not see it.
 export const marcaDoAcesso = (raiz, quem) => corrente(quem).map((a) => [a, projetosDoAgente(raiz, a)]).filter(([, l]) => l).map(([a, l]) => `${a}=${[...l].sort().join(",")}`).sort().join(";");
 
-// O caminho de verdade no disco, com o nome canônico de cada pasta (link, caixa e apelido 8.3 resolvidos). O que ainda não
-// existe entra como foi escrito, a partir da pasta que existe. Link quebrado ou pasta que não abre: null, não dá para saber.
+// The real path on disk, with each folder's canonical name (link, case and 8.3 alias resolved). What does not exist yet
+// goes in as written, from the folder that exists. A broken link or a folder that does not open: null, cannot know.
 function caminhoReal(raiz, rel) {
   const base = realpathSync.native(raiz), resto = [];
   for (let onde = join(raiz, rel); ; onde = dirname(onde)) {
@@ -74,9 +74,9 @@ function caminhoReal(raiz, rel) {
   }
 }
 
-// O projeto que um caminho relativo toca. "": não é de projeto; null: não dá para dizer (fecha). O `_indice.md` das pastas
-// de projeto passa, e quem o lê tira as linhas (filtrarLinks). A colheita do claude.ai traz projetos inteiros com outro nome:
-// nenhum agente restrito a lê. Pasta ou arquivo solto em Projects/ que não é projeto também não está na lista de ninguém.
+// The project a relative path touches. "": not a project one; null: cannot say (closes). The `_indice.md` of project
+// folders passes, and whoever reads it removes the lines (filtrarLinks). The claude.ai harvest brings whole projects under another name:
+// no restricted agent reads it. A loose folder or file in Projects/ that is not a project is not on anyone's list either.
 function slugDoCaminho(caminho) {
   const segs = String(caminho).replaceAll("\\", "/").split("/").filter((s) => s && s !== ".").map((s) => s.toLowerCase());
   if (segs.some((s) => s === ".." || nomeEstranho(s))) return null;
@@ -86,7 +86,7 @@ function slugDoCaminho(caminho) {
   return !dentro.length || (dentro.length === 1 && dentro[0] === "_indice.md") ? "" : dentro[0];
 }
 
-// `caminho` é relativo ao workspace ("Projects/obra/x.md") ou só o slug.
+// `caminho` is relative to the workspace ("Projects/obra/x.md") or just the slug.
 export function agenteVe(raiz, quem, caminho) {
   if (!ehRestrito(raiz, quem)) return true;
   if (typeof caminho !== "string") return false;
@@ -95,17 +95,17 @@ export function agenteVe(raiz, quem, caminho) {
   try { return passa(caminho) && passa(caminhoReal(raiz, caminho)); } catch { return false; }
 }
 
-// Os projetos de agora que o agente não vê (ativos).
+// The current projects the agent does not see (active ones).
 export const projetosFora = (raiz, quem) => listarProjetos(raiz).map((p) => p.slug).filter((s) => !slugLiberado(raiz, quem, s));
 
-// Quem pede, para o podeVer somar a regra do agente à da pessoa em tudo o que roda dentro de `fn`. O MCP do brain abre
-// um por chamada; o painel e o timer, que falam pelo dono, não abrem nenhum. `quem` vazio é pedido sem identidade: fecha.
+// Who asks, so podeVer adds the agent's rule to the person's in everything running inside `fn`. The brain MCP opens
+// one per call; the dashboard and timer, which speak for the owner, open none. Empty `quem` is a request without identity: closes.
 const pedido = new AsyncLocalStorage();
 export const comAgente = (quem, fn) => pedido.run({ quem: quem ?? [] }, fn);
 export const quemPede = () => pedido.getStore()?.quem;
 export const veNoPedido = (raiz, caminho) => { const p = pedido.getStore(); return !p || agenteVe(raiz, p.quem, caminho); };
 export const restritoNoPedido = (raiz) => { const p = pedido.getStore(); return Boolean(p) && ehRestrito(raiz, p.quem); };
-// O que é de um agente só (rotina, conversa) e o pedido restrito pode ver: é dele, e o projeto, se houver, está na lista.
+// What a restricted request may see of things owned by a single agent (routine, conversation): it is theirs, and the project, if any, is on the list.
 export function doAgenteNoPedido(raiz, { agente, projeto }) {
   const p = pedido.getStore();
   if (!p || !ehRestrito(raiz, p.quem)) return true;
@@ -118,11 +118,11 @@ export function doAgenteNoPedido(raiz, { agente, projeto }) {
 // ---------------------------------------------------------------------------
 const TRAVA = "estado/projetos-agentes.lock";
 const ESPERA_MS = 20, TENTATIVAS = 100;
-// Lê e grava com a trava na mão: duas abas, ou o painel e o timer, não apagam a mudança um do outro.
+// Reads and writes holding the lock: two tabs, or the dashboard and the timer, do not erase each other's change.
 function comTrava(raiz, fn) {
   const trava = join(raiz, TRAVA);
   mkdirSync(dirname(trava), { recursive: true });
-  // No Windows, abrir a trava que outro processo está apagando dá EPERM: é a mesma espera.
+  // On Windows, opening a lock another process is deleting gives EPERM: it is the same wait.
   const pegar = () => { try { return pegarTrava(trava, Date.now(), 10_000); } catch (e) { if (["EPERM", "EACCES", "EBUSY"].includes(e.code)) return false; throw e; } };
   for (let i = 0; !pegar(); i++) {
     if (i >= TENTATIVAS) throw erro(503, "Outra mudança em quem vê os projetos ainda está gravando. Tente de novo.");
@@ -133,7 +133,7 @@ function comTrava(raiz, fn) {
 function lerParaGravar(raiz) {
   try { return lerAcesso(raiz); } catch { throw erro(409, "O arquivo de quem vê cada projeto (config/projetos-agentes.json) está com erro. Corrija e salve de novo; nada foi salvo."); }
 }
-// Devolve o caminho relativo, para o commit, ou null se nada mudou.
+// Returns the relative path, for the commit, or null if nothing changed.
 function gravar(raiz, antes, depois) {
   const texto = (v) => JSON.stringify(Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1)).map(([id, l]) => [id, [...new Set(l)].sort()])), null, 2);
   if (texto(antes) === texto(depois)) return null;
@@ -147,8 +147,8 @@ function exigirMudavel(registro, agente) {
 }
 const exigirProjeto = (ativos, slug) => { if (typeof slug !== "string" || !ativos.includes(slug)) throw erro(400, "Esse projeto não existe mais."); };
 
-// As mudanças entram sobre o que está gravado agora, todas ou nenhuma. Quem estava em Todos e perde um projeto passa a ter a
-// lista dos outros projetos ativos; arquivado não entra, porque a tela não o mostra.
+// Changes go on top of what is written now, all or none. Whoever was on All and loses a project gets the
+// list of the other active projects; an archived one does not go in, because the screen does not show it.
 function mudar(raiz, mudancas) {
   const registro = lerAgentes(raiz), ativos = listarProjetos(raiz).map((p) => p.slug), vistas = new Map();
   for (const { agente, projeto, ve } of mudancas) {
@@ -169,11 +169,11 @@ function mudar(raiz, mudancas) {
   });
 }
 const listaDe = (v) => { if (!Array.isArray(v) || v.some((m) => !ehObjeto(m))) throw erro(400, "As mudanças devem ser uma lista."); return v; };
-// Os dois lados da mesma lista: o projeto diz quais agentes o veem; o agente diz quais projetos vê.
+// The two sides of the same list: the project says which agents see it; the agent says which projects it sees.
 export const definirNoProjeto = (raiz, projeto, mudancas) => { exigirProjeto(listarProjetos(raiz).map((p) => p.slug), projeto); return mudar(raiz, listaDe(mudancas).map(({ agente, ve }) => ({ agente, projeto, ve }))); };
 export const definirNoAgente = (raiz, agente, mudancas) => { exigirMudavel(lerAgentes(raiz), agente); return mudar(raiz, listaDe(mudancas).map(({ projeto, ve }) => ({ agente, projeto, ve }))); };
 
-// A lista inteira do agente: "todos" tira a entrada; uma lista troca a que havia.
+// The agent's whole list: "todos" removes the entry; a list replaces the one there was.
 export function definirAcesso(raiz, agente, projetos) {
   exigirMudavel(lerAgentes(raiz), agente);
   if (projetos !== "todos") {
@@ -187,9 +187,9 @@ export function definirAcesso(raiz, agente, projetos) {
   });
 }
 
-// Agente apagado sai do arquivo: outro com o mesmo id nasce em Todos.
+// A deleted agent leaves the file: another with the same id is born on All.
 export const esquecerAgente = (raiz, agente) => definirSemConferir(raiz, (acesso) => { const { [agente]: _fora, ...resto } = acesso; return resto; });
-// Projeto recriado com um slug que já foi de outro é projeto novo: sai das listas antes de existir.
+// A project recreated with a slug that was another's is a new project: it leaves the lists before existing.
 export const esquecerProjeto = (raiz, slug) => definirSemConferir(raiz, (acesso) => Object.fromEntries(Object.entries(acesso).map(([id, l]) => [id, l.filter((s) => s !== slug)])));
 function definirSemConferir(raiz, fn) {
   if (!existsSync(join(raiz, ARQUIVO_PROJETOS_AGENTES))) return null;

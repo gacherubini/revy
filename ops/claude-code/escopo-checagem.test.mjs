@@ -1,4 +1,4 @@
-// O scope da checagem e do portão (escopos.mjs), com sonda e spawn falsos: aqui só a montagem e a leitura do resultado.
+// The check and gate scope (escopos.mjs), with fake probe and spawn: here only assembly and result reading.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -10,7 +10,7 @@ import { portaoPadrao } from "./ciclo.mjs";
 const LINUX = { plataforma: "linux", temSystemdRun: true, envPainel: { XDG_RUNTIME_DIR: "/run/user/1000" }, sondar: () => ({ ok: true }) };
 const zerar = (t) => { reiniciarSondaSystemd(); t.after(() => reiniciarSondaSystemd()); };
 
-test("comandoNoEscopo: scope próprio com teto e choom, e o nome que a subida do painel para", (t) => {
+test("comandoNoEscopo: own scope with cap and choom, and the name dashboard startup stops", (t) => {
   zerar(t);
   const c = comandoNoEscopo({ bin: "npm", args: ["ci"], ambiente: { PATH: "/bin" }, teto: "2500M", ...LINUX });
   assert.equal(c.escopo, true); assert.equal(c.comando, "systemd-run");
@@ -24,7 +24,7 @@ test("comandoNoEscopo: scope próprio com teto e choom, e o nome que a subida do
   assert.deepEqual(parados, [`${c.unidade}.scope`]);
 });
 
-test("comandoNoEscopo: fora do Linux com systemd, com o teto desligado ou a sonda recusada, o comando sai como era", (t) => {
+test("comandoNoEscopo: outside Linux with systemd, with cap off or probe refused, command goes as was", (t) => {
   const pedido = { bin: "npm", args: ["ci"], ambiente: { PATH: "/bin" }, teto: "2500M", ...LINUX };
   for (const troca of [{ plataforma: "win32" }, { plataforma: "darwin" }, { temSystemdRun: false }, { envPainel: {} }, { teto: "0" }, { sondar: () => ({ ok: false }) }]) {
     zerar(t);
@@ -34,7 +34,7 @@ test("comandoNoEscopo: fora do Linux com systemd, com o teto desligado ou a sond
   }
 });
 
-test("lerFim: a marca do cgroup ou o shell morto por sinal é falta de memória; código comum é falha de teste", (t) => {
+test("lerFim: cgroup mark or shell killed by signal is out of memory; common code is test failure", (t) => {
   zerar(t);
   const c = comandoNoEscopo({ bin: "npm", args: ["test"], ambiente: {}, teto: "2500M", ...LINUX });
   const marca = c.args.find((a) => a.includes("oom_kill")).match(/echo (\S+)/)[1];
@@ -44,7 +44,7 @@ test("lerFim: a marca do cgroup ou o shell morto por sinal é falta de memória;
   assert.deepEqual(c.lerFim({ codigo: 0, saida: `ok\n${marca}\n` }), { semMemoria: false, saida: "ok\n" }, "passou mesmo assim");
 });
 
-test("o shell do scope devolve a saída e o código do comando, com argumento de espaço e aspas inteiro", (t) => {
+test("scope shell returns command output and code, with space and quoted argument whole", (t) => {
   zerar(t);
   if (spawnSync("sh", ["-c", "exit 0"]).status !== 0) return t.skip("sem sh");
   const c = comandoNoEscopo({ bin: "printf", args: ["%s|", 'a "b" $c'], ambiente: {}, teto: "2500M", ...LINUX });
@@ -55,10 +55,10 @@ test("o shell do scope devolve a saída e o código do comando, com argumento de
   assert.equal(spawnSync("sh", f.args.slice(f.args.indexOf("/bin/sh") + 1)).status, 7);
 });
 
-// O spawn do systemctl.
+// The systemctl spawn.
 const systemctl = (paradas) => (cmd, args) => { paradas.push([cmd, ...args].join(" ")); const p = new EventEmitter(); setImmediate(() => p.emit("close", 0)); return p; };
 
-test("portão do brain: cada etapa no scope, parado no fim; falta de memória volta em palavras", async (t) => {
+test("brain gate: each step in scope, stopped at end; out of memory returns in words", async (t) => {
   zerar(t);
   const paradas = [], chamadas = [];
   const escopo = { teto: "2500M", ...LINUX, spawn: systemctl(paradas) };
@@ -73,7 +73,7 @@ test("portão do brain: cada etapa no scope, parado no fim; falta de memória vo
   assert.equal(r.ok, false); assert.equal(r.semMemoria, true); assert.match(r.erro, /memória/); assert.doesNotMatch(r.erro, /npm test falhou/);
 });
 
-test("portão do brain com o Parar: o scope em curso é parado na hora", async (t) => {
+test("brain gate with Stop: running scope is stopped at once", async (t) => {
   zerar(t);
   const paradas = [], parar = new AbortController();
   let acabar;

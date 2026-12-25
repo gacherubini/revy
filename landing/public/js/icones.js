@@ -1,4 +1,4 @@
-// Os ícones da página, em SVG. DEEPSEEK é a marca do modelo, a mesma do painel.
+// The page icons, in SVG. DEEPSEEK is the model mark, same as the dashboard's.
 const traco = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
 export const ICONES = {
   conversa: traco("M4 5h16v11H9l-5 4z"),

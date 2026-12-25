@@ -1,5 +1,5 @@
-// Cada página do painel, na primeira abertura, num Chrome de verdade: todo link adiantado (módulo e leitura) é usado, nenhum
-// módulo importado ficou fora da lista, a leitura não sai duas vezes, e a CSP não barra nada. Dono e colaborador.
+// Each dashboard page, first opening, in real Chrome: every preloaded link (module and read) is used, no
+// imported module left off list, read does not go twice, and CSP bars nothing. Owner and collaborator.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
@@ -17,7 +17,7 @@ delete process.env.BRAIN_DB_URL;
 const sem = { skip: !CHROME, timeout: 180_000 };
 const CONVERSA = '00000000-0000-4000-8000-000000000001';
 const ENDERECOS = { '/quadro': ['', '?agente=dev', '?agente=chat'], '/conversa': ['', '?agente=fin', '?agente=dev', '?agente=revy', `?abrir=${CONVERSA}`, '?de=mapa'], '/agente': ['?id=fin', '?id=dev', '?id=revy'], '/prospeccao': ['', '?agente=fin'] };
-// Várias páginas abrem juntas: o Chrome é um só, guardado como promessa.
+// Several pages open together: Chrome is one, kept as promise.
 let chrome;
 const navegador = () => (chrome ??= chromium.launch({ executablePath: CHROME, headless: true }));
 test.after(async () => { await (await chrome)?.close(); });
@@ -43,7 +43,7 @@ async function abrir({ url, cookies }, endereco) {
   p.on('console', (m) => { if (/preload|Content Security Policy/i.test(m.text())) avisos.push(m.text()); });
   p.on('request', (r) => { const u = new URL(r.url()); if (r.method() === 'GET') pedidos.push({ e: u.pathname + (u.pathname.startsWith('/api/') ? u.search : ''), tipo: r.resourceType() }); });
   const r = await p.goto(url + endereco), html = await r.text();
-  await p.waitForTimeout(6500); // o aviso do Chrome de preload sem uso sai alguns segundos depois do load
+  await p.waitForTimeout(6500); // Chrome unused-preload warning comes some seconds after load
   await ctx.close();
   const links = (re) => [...html.matchAll(re)].map((m) => m[1]);
   return { status: r.status(), html, avisos, pedidos, modulos: links(/<link rel="modulepreload" href="([^"?]+)\?v=/g), leituras: links(/<link rel="preload" as="fetch" href="([^"]+)"/g) };
@@ -57,7 +57,7 @@ async function conferir(srv, lista, { idioma = 'pt' } = {}) {
     assert.deepEqual(x.avisos, [], endereco);
     const conta = (e) => x.pedidos.filter((q) => q.e === e).length;
     for (const m of x.modulos) assert.equal(conta(m), 1, `${endereco}: ${m} pedido ${conta(m)} vezes`);
-    // O que o navegador pediu como script e não estava no HTML: só o que é import() de propósito.
+    // What browser requested as script and not in HTML: only what is import() on purpose.
     const fora = x.pedidos.filter((q) => q.tipo === 'script' && !x.html.includes(`"${q.e}?v=`)).map((q) => q.e);
     assert.deepEqual(fora.filter((e) => !['/push.js', '/claude-contas.js', '/voz-perfil.js', '/voz-tela.js'].includes(e) && !e.startsWith('/tela/')), [], `${endereco}: módulo fora da lista`);
     assert.ok(x.leituras.length >= 3, endereco);
@@ -68,14 +68,14 @@ async function conferir(srv, lista, { idioma = 'pt' } = {}) {
   }));
 }
 
-test('dono, em português: toda página usa o que adiantou, sem módulo de fora', sem, async (t) => { await conferir(await subir(t), enderecos); });
-test('dono, em inglês: os textos do idioma vêm na mesma leva', sem, async (t) => { await conferir(await subir(t, { idioma: 'en' }), ['/', '/quadro?agente=dev', '/conversa?agente=dev', '/rotinas', '/agente?id=fin', '/mapa'], { idioma: 'en' }); });
-test('módulos desligados: as páginas que sobram usam o que adiantaram', sem, async (t) => {
+test('owner, Portuguese: every page uses what it preloaded, no outside module', sem, async (t) => { await conferir(await subir(t), enderecos); });
+test('owner, English: language texts come in same batch', sem, async (t) => { await conferir(await subir(t, { idioma: 'en' }), ['/', '/quadro?agente=dev', '/conversa?agente=dev', '/rotinas', '/agente?id=fin', '/mapa'], { idioma: 'en' }); });
+test('modules off: remaining pages use what they preloaded', sem, async (t) => {
   const srv = await subir(t, { modulos: {} });
   assert.equal((await fetch(srv.url + '/quadro', { headers: { cookie: srv.cookies.map((c) => `${c.name}=${c.value}`).join('; ') } })).status, 404);
   await conferir(srv, ['/', '/conversa', '/conversa?agente=fin', '/agente?id=fin', '/mapa', '/pessoas']);
 });
-test('a leitura principal de cada tela sai uma vez só na abertura', sem, async (t) => {
+test('each screen main read goes once on open', sem, async (t) => {
   const srv = await subir(t);
   for (const [endereco, leitura] of [['/quadro?agente=dev', '/api/esteira/cards?agente=dev'], ['/', '/api/agentes'], ['/', '/api/aprovacoes/pendentes'], ['/', '/api/esteira/esperando'], ['/rotinas', '/api/rotinas'], ['/conversa?agente=fin', '/api/conversas?agente=fin'], ['/conversa?agente=fin', '/api/agente'], ['/perfil', '/api/perfil'], ['/agente?id=fin', '/api/agentes?id=fin']]) {
     const ctx = await (await navegador()).newContext(); await ctx.addCookies(srv.cookies);

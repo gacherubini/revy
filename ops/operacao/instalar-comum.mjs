@@ -1,5 +1,5 @@
-// O que a instalação local e a manutenção dela (atualizar, desinstalar) usam juntas: códigos de saída, ambiente dos
-// processos filhos e o Postgres do workspace.
+// What the local installation and its maintenance (update, uninstall) use together: exit codes, environment of the
+// child processes and the workspace Postgres.
 import { spawnSync } from "node:child_process";
 import { ambienteLocal } from "../comum/ambiente-local.mjs";
 import { comandoDeParar, comandoDeSubir } from "../comum/banco-compose.mjs";
@@ -7,19 +7,19 @@ import { containerDoBanco, lerCliente } from "../comum/cliente.mjs";
 import { ambienteComRaizes, raizDoMotor } from "../comum/raizes.mjs";
 
 export const SAIDA = Object.freeze({ ok: 0, erro: 1, uso: 2, faltaRequisito: 10, faltaSenha: 11, configInvalida: 12, semSaude: 13, faltaIdentidade: 14 });
-export const MAX_SAIDA = 16 * 1024 * 1024; // o docker baixando a imagem passa do 1 MB padrão, e o spawnSync mataria o processo
+export const MAX_SAIDA = 16 * 1024 * 1024; // docker pulling the image exceeds the default 1 MB, and spawnSync would kill the process
 const TETO_BANCO_MS = 60_000;
 const TETO_PARAR_BANCO_MS = 120_000;
 
 export const SEM_INSTALACAO = "nada instalado neste motor: rode node ops/operacao/instalar.mjs";
 export const ABRA_O_DOCKER = "confira se o Docker está aberto";
 
-// O fim do stderr de um processo, ou o que houver no lugar dele.
+// The end of a process stderr, or whatever there is in its place.
 export const ultimaLinha = (r) => String(r.stderr ?? "").split(/\r?\n/).filter((l) => l.trim()).pop() ?? r.error?.code ?? "sem detalhe";
 
 export const dormirDeVerdade = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
-// Repete `conferir` até dar certo ou o prazo acabar. Confere ao menos uma vez e devolve a última resposta.
+// Repeats `conferir` until it works or the deadline ends. Checks at least once and returns the last answer.
 export async function ateDarCerto(conferir, { limiteMs, passoMs, dormir }) {
   const fim = Date.now() + limiteMs;
   for (;;) {
@@ -29,19 +29,19 @@ export async function ateDarCerto(conferir, { limiteMs, passoMs, dormir }) {
   }
 }
 
-// Ambiente dos filhos do instalador: o da instalação local, sem o perfil e a config que o shell apontar.
+// Environment of the installer's children: that of the local installation, without the profile and config the shell may point to.
 export function ambienteDaInstalacao(workspace, { motor, ambiente }) {
   const env = ambienteLocal(workspace, { ambiente });
   for (const nome of ["BRAIN_PERFIL", "BRAIN_RAIZ", "BRAIN_CONFIG", "BRAIN_CONFIG_GERAR"]) delete env[nome];
   return ambienteComRaizes(workspace, { env, motor });
 }
 
-// O banco.mjs importa o pg: só entra na hora de falar com o banco, porque os comandos da instalação têm de abrir sem o
-// node_modules (um npm ci cortado no meio o deixa vazio).
+// banco.mjs imports pg: only comes in when talking to the database, because the installation commands have to open without
+// node_modules (an npm ci cut midway leaves it empty).
 const comPg = () => import("../comum/banco.mjs");
 
-// O Postgres deste workspace, com a URL só do .env dele. `subir` volta quando o banco responde; `parar` guarda os dados, a
-// não ser com `apagarVolume`.
+// This workspace's Postgres, with the URL only from its .env. `subir` returns when the database answers; `parar` keeps the data,
+// unless with `apagarVolume`.
 export function bancoDoWorkspace(workspace, { motor = raizDoMotor(), executar = spawnSync, abrirBanco, dormir = dormirDeVerdade, limiteMs = TETO_BANCO_MS, ambiente = process.env } = {}) {
   const comBanco = async (fazer) => {
     const pg = await comPg();
@@ -49,7 +49,7 @@ export function bancoDoWorkspace(workspace, { motor = raizDoMotor(), executar = 
     try { return await fazer(banco, pg); } finally { await banco.fechar().catch(() => {}); }
   };
   const responde = () => comBanco((banco, { saude }) => saude(banco));
-  // Roda o compose deste workspace; se falha, lança `falhou` com o fim do que o docker disse.
+  // Runs this workspace's compose; if it fails, throws `falhou` with the end of what docker said.
   const compose = ({ args, env }, falhou, { timeout } = {}) => {
     const r = executar("docker", args, { cwd: workspace, env: { ...ambienteDaInstalacao(workspace, { motor, ambiente }), ...env }, encoding: "utf8", timeout, maxBuffer: MAX_SAIDA, windowsHide: true });
     if (r.status !== 0) throw new Error(`${falhou}: ${ultimaLinha(r)}`);

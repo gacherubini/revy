@@ -1,17 +1,17 @@
-// A máquina de estados do lead: port de lib/comandos.mjs e lib/estado.mjs do sistema antigo, com as
-// mesmas transições, travas e códigos de erro. Sem o envelope `estado.conversas`: cada função recebe o
-// lead e muda só ele; `registrar` devolve o registro do envio em vez de empurrar numa lista.
-// Funções puras: nada aqui lê disco, banco nem relógio (`agora` vem de fora).
+// The lead state machine: port of the old system's lib/comandos.mjs and lib/estado.mjs, with the
+// same transitions, locks and error codes. Without the `estado.conversas` envelope: each function receives the
+// lead and changes only it; `registrar` returns the send record instead of pushing onto a list.
+// Pure functions: nothing here reads disk, database or clock (`agora` comes from outside).
 //
-// Erros saem com `code`: 'entrada-invalida' | 'etapa' | 'preco' | 'cedo'.
-// Mensagens lidas da conversa chegam no formato antigo `{ de: 'eu'|'ela', texto, peloServidor? }`;
-// quem lê do banco adapta antes de chamar.
+// Errors come with `code`: 'entrada-invalida' | 'etapa' | 'preco' | 'cedo'.
+// Messages read from the conversation arrive in the old format `{ de: 'eu'|'ela', texto, peloServidor? }`;
+// whoever reads from the database adapts before calling.
 
 import { createHash } from "node:crypto";
 import { dataLocal, normalizar } from "./regras.mjs";
 
 export const ETAPAS = ["fila", "abordada", "respondeu", "viu-exemplo", "viu-print", "negociando", "call", "entrada-paga", "entregue", "perdido"];
-// Pelo `marcar`: fila/abordada vêm do registrar; entrada-paga/entregue só pelo confirmarPix.
+// Through `marcar`: fila/abordada come from registrar; entrada-paga/entregue only through confirmarPix.
 export const ETAPAS_LIVRES = ["respondeu", "viu-exemplo", "viu-print", "negociando", "call", "perdido"];
 export const ANTES_DO_PIX = ["respondeu", "viu-exemplo", "viu-print", "negociando", "call"];
 export const TIPOS_ENVIO = ["abertura", "lembrete", "follow-up", "previa", "resposta", "segunda"];
@@ -37,7 +37,7 @@ export const ROTULO_DA_ETAPA = {
   perdido: "perdido",
 };
 
-// viu-print fica fora: depende de quem respondeu (ver colunaDoLead).
+// viu-print stays out: it depends on who answered (see colunaDoLead).
 const COLUNA_DA_ETAPA = {
   fila: "fila",
   abordada: "abordado",
@@ -67,7 +67,7 @@ function exigirTexto(t, campo) {
 
 const reais = (v) => "R$ " + v.toFixed(2).replace(".", ",");
 
-/** Coluna do Quadro: só uma visão da `etapa`. viu-print só vira Interessado se uma pessoa respondeu. */
+/** Board column: only a view of `etapa`. viu-print only becomes Interested if a person replied. */
 export function colunaDoLead(lead) {
   if (lead.etapa === "viu-print") return lead.respostaDe === "gente" ? "interessado" : "abordado";
   const coluna = COLUNA_DA_ETAPA[lead.etapa];
@@ -92,8 +92,8 @@ function limpar(s) {
 }
 
 /**
- * O texto que o WhatsApp mostrou bate com o que foi enviado? Ignora *_~ (viram formatação),
- * e aceita só o começo (com pelo menos 40 caracteres) porque mensagem longa sai cortada em "Ler mais".
+ * Does the text WhatsApp showed match what was sent? Ignores *_~ (they become formatting),
+ * and accepts just the start (with at least 40 characters) because a long message comes out cut at "Read more".
  */
 export function bateTexto(enviado, renderizado) {
   const a = limpar(enviado);
@@ -102,8 +102,8 @@ export function bateTexto(enviado, renderizado) {
   return a === r || (a.startsWith(r) && r.length >= Math.min(a.length, 40));
 }
 
-// Da IA: mesmo hash, ou bate com a versão guardada (cortada em "Ler mais", sem *_~), ou a contém
-// inteira (prévia de link na frente).
+// From the AI: same hash, or matches the stored version (cut at "Read more", without *_~), or contains it
+// whole (link preview in front).
 function daIA(enviadas, renderizado) {
   const hash = hashDoTexto(renderizado);
   if (enviadas.some((e) => e.hash === hash)) return true;
@@ -114,7 +114,7 @@ function daIA(enviadas, renderizado) {
   });
 }
 
-/** Alguma mensagem minha que a IA não mandou? Texto solto conta como meu; a do servidor nunca conta. */
+/** Some message of mine the AI did not send? Loose text counts as mine; the server's never counts. */
 export function detectarAssumida(lead, mensagens) {
   return mensagens.some((m) => {
     if (typeof m === "string") return !daIA(lead.enviadasPelaIA, m);
@@ -123,7 +123,7 @@ export function detectarAssumida(lead, mensagens) {
   });
 }
 
-// Rede de segurança, não NLP: o agente julga o resto.
+// Safety net, not NLP: the agent judges the rest.
 const PEDIDOS_PARA_PARAR = [
   /\bpar(a|e|ar|em)\b\s+(de|com)\s+((me|nos|te|vos)\s+)?(mand|envi|cham|escrev|incomod|perturb|encher)/,
   /^(para|pare|parem|chega)[!.\s]*$/,
@@ -147,7 +147,7 @@ export function marcarPerdido(lead, motivo) {
   lead.motivoPerda = motivo;
 }
 
-/** O motivo da passagem em palavras, para a tela. Valor que não conhecemos cai pelo tipo (dúvida ou interesse). */
+/** The handoff reason in words, for the screen. A value we do not know falls by type (doubt or interest). */
 const MOTIVO_EM_PALAVRAS = {
   fechar: "quer fechar", proposta: "pediu proposta", call: "quer uma call", pagamento: "falou de pagamento",
   duvida: "dúvida que o agente não resolveu", irritado: "ficou irritado",
@@ -157,14 +157,14 @@ export function motivoEmPalavras(aguardandoDono) {
   return MOTIVO_EM_PALAVRAS[aguardandoDono.motivo] ?? (aguardandoDono.tipo === "duvida" ? MOTIVO_EM_PALAVRAS.duvida : MOTIVO_EM_PALAVRAS.fechar);
 }
 
-/** O dono resolveu a espera (fechou, perdeu ou devolveu): o lead deixa de ser "Esperando você". */
+/** The owner resolved the wait (closed, lost or returned): the lead stops being "Waiting for you". */
 export function encerrarEspera(lead) {
   lead.aguardandoDono = null;
 }
 
 /**
- * O dono diz que virou cliente: vai para entrada-paga sem passar pelo PIX (ele sabe do dinheiro). `preco` é opcional (em reais);
- * se vem, grava `precoAtual`. Só de abordada ou de uma etapa de conversa.
+ * The owner says it became a client: goes to entrada-paga without going through PIX (they know about the money). `preco` is optional (in reais);
+ * if it comes, writes `precoAtual`. Only from abordada or a conversation stage.
  */
 export function marcarCliente(lead, { preco } = {}, agora) {
   if (lead.etapa !== "abordada" && !ANTES_DO_PIX.includes(lead.etapa)) throw falha("etapa", `virar cliente não cabe em ${lead.etapa}`);
@@ -177,7 +177,7 @@ export function marcarCliente(lead, { preco } = {}, agora) {
   anotar(lead, `virou cliente pelo painel${lead.precoAtual != null ? ` (${reais(lead.precoAtual)})` : ""}`, agora);
 }
 
-/** O site foi entregue: só de entrada-paga. */
+/** The site was delivered: only from entrada-paga. */
 export function marcarEntregue(lead, agora) {
   if (lead.etapa !== "entrada-paga") throw falha("etapa", `entregar só depois de virar cliente (está em ${lead.etapa})`);
   lead.etapa = "entregue";
@@ -188,13 +188,13 @@ export function assumir(lead) {
   lead.assumida = true;
 }
 
-/** O lead espera o dono (coluna "Esperando você"). `tipo`: interesse (quer fechar) ou duvida. Não grava preço, PIX nem call. */
+/** The lead waits for the owner (the "Waiting for you" column). `tipo`: interest (wants to close) or doubt. Writes no price, PIX or call. */
 export function esperarDono(lead, tipo, agora, motivo) {
   if (!["interesse", "duvida"].includes(tipo)) throw falha("entrada-invalida", "use interesse|duvida");
   lead.aguardandoDono = { tipo, desde: new Date(agora).toISOString(), ...(motivo ? { motivo: String(motivo).slice(0, 300) } : {}) };
 }
 
-/** Quem respondeu à abertura: uma pessoa ou a resposta automática do comércio. */
+/** Who answered the opening: a person or the business's automatic reply. */
 export function respostaDe(lead, quem) {
   if (quem !== "gente" && quem !== "automatica") throw falha("entrada-invalida", "quem: gente|automatica");
   lead.respostaDe = quem;
@@ -207,8 +207,8 @@ function validarMensagens(mensagens) {
 }
 
 /**
- * O dono devolveu a conversa. Com a leitura atual, as mensagens dele que já estão na conversa passam a
- * contar como conhecidas, para o `conferir` não reassumir por causa delas.
+ * The owner returned the conversation. With the current reading, their messages already in the conversation start
+ * counting as known, so `conferir` does not take over again because of them.
  */
 export function devolver(lead, mensagens) {
   if (mensagens !== undefined) {
@@ -230,49 +230,49 @@ export function anotar(lead, nota, agora) {
   lead.notas = lead.notas ? `${lead.notas}\n${linha}` : linha;
 }
 
-/** Guarda o print da prévia: só o nome do arquivo dentro de prints/ (ex.: `7.png`), nunca um caminho. */
+/** Keeps the preview screenshot: only the file name inside prints/ (e.g. `7.png`), never a path. */
 export function guardarPrint(lead, arquivo) {
   if (typeof arquivo !== "string" || !/^[0-9]+\.png$/.test(arquivo)) throw falha("entrada-invalida", "o print deve ser o nome de um arquivo .png");
   lead.print = arquivo;
 }
 
-/** As etapas de quem mostrou interesse (respondeu à abertura e viu o link ou o print): só elas recebem follow-up. */
+/** The stages of those who showed interest (answered the opening and saw the link or screenshot): only they get follow-up. */
 export const ETAPAS_DO_FOLLOW_UP = Object.freeze(["viu-exemplo", "viu-print"]);
 const quandoViu = (lead) => (lead.etapa === "viu-print" ? lead.printEm : lead.exemploEm);
 
 /**
- * Por que o follow-up não sai agora: 'etapa' (fora de viu-exemplo e viu-print, já saiu, ela escreveu depois do
- * link ou do print, ou espera o dono), 'cedo' (o link ou o print saiu hoje) ou null (devido). Link sem data = mandado
- * antes da regra: já está devido; print sem data (importado) não recebe. Quem viu o print entra desde 17 dez 2026 (pedido do dono: na estética, retomar
- * quem mostrou interesse).
+ * Why the follow-up does not go now: 'etapa' (outside viu-exemplo and viu-print, already went, they wrote after the
+ * link or screenshot, or waits for the owner), 'cedo' (the link or screenshot went today) or null (due). A link without date = sent
+ * before the rule: already due; a screenshot without date (imported) does not get one. Whoever saw the screenshot goes in since 17 Dec 2026 (owner's request: in aesthetics, resume
+ * whoever showed interest).
  */
 export function motivoSemFollowUp(lead, agora) {
   if (!ETAPAS_DO_FOLLOW_UP.includes(lead.etapa) || lead.followUpEm != null || lead.aguardandoDono) return "etapa";
   const viu = quandoViu(lead);
-  // Print sem data veio da importação do serviço antigo: lead antigo não recebe retomada.
+  // A screenshot without date came from the old service import: an old lead gets no resumption.
   if (lead.etapa === "viu-print" && viu == null) return "etapa";
   if (lead.ultimaDelaEm != null && (viu == null || lead.ultimaDelaEm > viu)) return "etapa";
   if (viu != null && dataLocal(agora) <= dataLocal(new Date(viu))) return "cedo";
   return null;
 }
 
-/** O modelo do follow-up: quem viu o print recebe o texto do print; quem viu o link, o do link. */
+/** The follow-up template: whoever saw the screenshot gets the screenshot text; whoever saw the link, the link one. */
 export const modeloDoFollowUp = (lead) => (lead.etapa === "viu-print" ? "follow-up-print" : "follow-up");
 
-// Follow-up: um só, para quem está em viu-exemplo ou viu-print e não escreveu depois, no dia útil seguinte.
+// Follow-up: only one, to whoever is at viu-exemplo or viu-print and did not write afterwards, on the next business day.
 function checarFollowUp(lead, agora) {
   const motivo = motivoSemFollowUp(lead, agora);
   if (motivo === "cedo") throw falha("cedo", "follow-up só no dia útil seguinte ao do link ou do print");
   if (motivo) throw falha("etapa", "follow-up é um só, para viu-exemplo ou viu-print sem mensagem dela depois e sem espera do dono");
 }
 
-// O link da prévia: só depois de publicada e uma vez.
+// The preview link: only after published and once.
 function checarPrevia(lead) {
   if (!lead.previa?.publicadaEm || lead.previa.enviadaEm) throw falha("etapa", "link da prévia só depois de publicada e uma vez só");
 }
 
-// A 2ª (passo 2 da abertura) é para quem respondeu ao passo 1: precisa de mensagem dela depois da abertura, e de
-// print gerado ou de link no nicho (`temLink`) para ter o que mostrar.
+// The 2nd (step 2 of the opening) is for whoever answered step 1: needs their message after the opening, and
+// a generated screenshot or link in the niche (`temLink`) to have something to show.
 export function checarSegunda(lead, { temLink = false } = {}) {
   if (!lead.print && !temLink) throw falha("etapa", "sem print e sem link do nicho");
   if (lead.etapa !== "respondeu" && lead.etapa !== "abordada") {
@@ -284,9 +284,9 @@ export function checarSegunda(lead, { temLink = false } = {}) {
 }
 
 /**
- * Grava um envio já feito e devolve o registro dele `{ data, tipo }` (abertura/lembrete/follow-up contam
- * no teto). Recusa abertura fora de `fila`, segundo lembrete, follow-up fora da regra e qualquer envio
- * para `perdido`.
+ * Writes an already made send and returns its record `{ data, tipo }` (opening/reminder/follow-up count
+ * in the cap). Refuses opening outside `fila`, a second reminder, follow-up outside the rule and any send
+ * to `perdido`.
  */
 export function registrar(lead, tipo, texto, agora, { temLink = false } = {}) {
   if (!TIPOS_ENVIO.includes(tipo)) throw falha("entrada-invalida", `tipo ${tipo}: use ${TIPOS_ENVIO.join("|")}`);
@@ -312,7 +312,7 @@ export function registrar(lead, tipo, texto, agora, { temLink = false } = {}) {
   return { data: dataLocal(agora), tipo };
 }
 
-/** viu-exemplo guarda `exemploEm` (só a primeira vez): é dali que conta o dia do follow-up. */
+/** viu-exemplo keeps `exemploEm` (only the first time): the follow-up day counts from there. */
 export function marcar(lead, etapa, motivo, agora) {
   if (!ETAPAS_LIVRES.includes(etapa)) {
     throw falha("entrada-invalida", `marcar aceita ${ETAPAS_LIVRES.join("|")}; entrada-paga/entregue só com confirmarPix`);
@@ -327,10 +327,10 @@ const PROJETO = /^[a-z0-9][a-z0-9-]{0,57}$/;
 const PASSOS_PREVIA = ["aceita", "publicada", "enviada", "falhou", "apagada"];
 
 /**
- * Prévia com as fotos da loja. `args` = [passo, ...resto]:
- * aceita (a loja topou; de novo rearma uma que falhou) | publicada <projeto> <https://link> |
- * enviada (o link saiu) | falhou <motivo> (fica para o dono) | apagada (projeto apagado).
- * Perdido só aceita falhou e apagada (a limpeza continua).
+ * Preview with the store photos. `args` = [step, ...rest]:
+ * aceita (the store agreed; again rearms a failed one) | publicada <project> <https://link> |
+ * enviada (the link went) | falhou <reason> (left for the owner) | apagada (project deleted).
+ * Lost only accepts falhou and apagada (cleanup goes on).
  */
 export function previa(lead, args, agora) {
   const [passo, ...resto] = args ?? [];
@@ -360,7 +360,7 @@ export function previa(lead, args, agora) {
   }
 }
 
-/** Só o dono chama isto (ele viu o dinheiro na conta). */
+/** Only the owner calls this (they saw the money in the account). */
 export function confirmarPix(lead, qual, agora) {
   if (qual === "entrada") {
     if (!ANTES_DO_PIX.includes(lead.etapa)) throw falha("etapa", `entrada não cabe em ${lead.etapa}`);
@@ -386,11 +386,11 @@ export function confirmarCall(lead, quando, agora) {
 }
 
 /**
- * Confere as mensagens lidas da conversa ([{de:'eu'|'ela', texto, peloServidor?}]).
- * Envio do servidor que não estava registrado entra em `enviadasPelaIA` (e volta em `semRegistro`).
- * Mensagem minha que a IA não mandou → marca assumida. Devolve o que ela escreveu depois da última
- * mensagem minha e se pediu para parar; se pediu, já marca perdido (rede de segurança; o agente julga
- * o resto). Ela escreveu por último → guarda `ultimaDelaEm` (trava o follow-up).
+ * Checks the messages read from the conversation ([{de:'eu'|'ela', texto, peloServidor?}]).
+ * A server send not recorded goes into `enviadasPelaIA` (and returns in `semRegistro`).
+ * A message of mine the AI did not send → marks taken over. Returns what they wrote after my last
+ * message and whether they asked to stop; if so, marks lost (safety net; the agent judges
+ * the rest). They wrote last → keeps `ultimaDelaEm` (locks the follow-up).
  */
 export function conferir(lead, mensagens, agora) {
   validarMensagens(mensagens);
@@ -413,9 +413,9 @@ export function conferir(lead, mensagens, agora) {
   return { assumida: false, pediuParaParar: parar, novasDela, semRegistro };
 }
 
-/** Lembrete devido: 1 dia (ou `dias`) depois da abertura, um só, só no WhatsApp. */
+/** Due reminder: 1 day (or `dias`) after the opening, only one, only on WhatsApp. */
 export function devidoLembrete(lead, agora, { canal, dias = 1 }) {
-  // Quem não aceitou a solicitação de mensagem não recebe uma segunda no Instagram: sem lembrete.
+  // Whoever did not accept the message request does not get a second one on Instagram: no reminder.
   if (canal === "instagram") return false;
   return (
     lead.etapa === "abordada" &&
@@ -428,13 +428,13 @@ export function devidoLembrete(lead, agora, { canal, dias = 1 }) {
 
 const conta = (e) => CONTAM_NO_TETO.includes(e.tipo);
 
-/** Envios `{ data, tipo }` de hoje (dia de SP) que contam no teto: abertura, lembrete e follow-up. */
+/** Sends `{ data, tipo }` of today (SP day) counting in the cap: opening, reminder and follow-up. */
 export function enviosQueContamHoje(envios, agora) {
   const hoje = dataLocal(agora);
   return envios.filter((e) => e.data === hoje && conta(e)).length;
 }
 
-/** `primeiroDia` enquanto não houve envio que conta em dia anterior; depois, `diario`. */
+/** `primeiroDia` while there was no counting send on a previous day; after, `diario`. */
 export function tetoDoDia(envios, agora, { primeiroDia, diario }) {
   const hoje = dataLocal(agora);
   return envios.some((e) => conta(e) && e.data < hoje) ? diario : primeiroDia;

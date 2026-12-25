@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-// pegar-rapido.mjs roda no navegador: aqui ganha location, document.cookie, Cache Storage e fetch de mentira.
-// Cada teste importa uma cópia nova do módulo (ele lembra o cache aberto e o último csrf).
+// pegar-rapido.mjs runs in browser: here gets fake location, document.cookie, Cache Storage and fetch.
+// Each test imports a new module copy (it remembers open cache and last csrf).
 let copia = 0;
 const novoModulo = () => import(`./pegar-rapido.mjs?copia=${++copia}`);
 function cachesFalsos() {
@@ -14,7 +14,7 @@ function cachesFalsos() {
   };
   return { todos, open: async (n) => abrir(n), keys: async () => [...todos.keys()], delete: async (n) => todos.delete(n) };
 }
-// Servidor de mentira: `respostas[url]` = { status, corpo }; `atraso` segura a resposta até `soltar()`.
+// Fake server: `respostas[url]` = { status, corpo }; `atraso` holds answer until `soltar()`.
 function rede(respostas) {
   const pedidos = [];
   let soltar = () => {}, segurar = null;
@@ -36,7 +36,7 @@ function ambiente({ vista = 'abc', caches = cachesFalsos(), respostas }) {
 }
 const esperar = () => new Promise((r) => setTimeout(r, 10));
 
-test('sem guardado vem da rede; com guardado abre na hora e o novo chega por aoAtualizar só se mudou', async () => {
+test('without stored comes from network; with stored opens at once, new arrives via aoAtualizar only if changed', async () => {
   let n = 1;
   const { r } = ambiente({ respostas: { '/api/agentes': () => ({ corpo: { agentes: [n], csrf: 'C' } }) } });
   const { pegarRapido } = await novoModulo();
@@ -57,14 +57,14 @@ test('sem guardado vem da rede; com guardado abre na hora e o novo chega por aoA
   assert.deepEqual(novos, [{ agentes: [2], csrf: 'C' }]);
 });
 
-test('o csrf nunca vai para o cache; csrfDaRede devolve o da rede, mesmo quando a página abriu do guardado', async () => {
+test('csrf never cached; csrfDaRede returns network one, even when page opened from stored', async () => {
   let csrf = 'velho';
   const { caches, r } = ambiente({ respostas: { '/api/perfil': () => ({ corpo: { nome: 'Ana', csrf } }), '/api/agente': () => ({ corpo: { csrf: 'do-agente' } }) } });
   const m1 = await novoModulo();
   await m1.pegarRapido('/api/perfil'); await esperar();
   const guardado = await (await caches.open('painel-v1-dados-abc')).match('/api/perfil');
   assert.deepEqual(await guardado.json(), { nome: 'Ana' });
-  csrf = 'novo'; // o painel reiniciou
+  csrf = 'novo'; // dashboard restarted
   const m2 = await novoModulo();
   r.prender();
   const aberta = await m2.pegarRapido('/api/perfil');
@@ -76,7 +76,7 @@ test('o csrf nunca vai para o cache; csrfDaRede devolve o da rede, mesmo quando 
   assert.equal(await m3.csrfDaRede(), 'do-agente', 'sem leitura nenhuma, lê /api/agente');
 });
 
-test('rota fora da lista vai sempre à rede e nunca é guardada', async () => {
+test('off-list route always network, never stored', async () => {
   const { caches, r } = ambiente({ respostas: { '/api/canal-whatsapp/andamento': { corpo: { estado: 'ligando' } }, '/api/agentes/telegram/parear/qr?t=1': { corpo: {} } } });
   const { pegarRapido, LEITURAS } = await novoModulo();
   for (const nunca of ['/api/canal-whatsapp', '/api/canal-whatsapp/andamento', '/api/agente/andamento', '/api/tela/estado', '/api/whatsapp/estado', '/api/conversas', '/api/perfil/foto', '/api/agentes/andamento']) assert.equal(LEITURAS.has(nunca), false, nunca);
@@ -86,7 +86,7 @@ test('rota fora da lista vai sempre à rede e nunca é guardada', async () => {
   assert.equal(caches.todos.size, 0, 'nem abriu o cache');
 });
 
-test('sem a marca da sessão nada é guardado e o guardado de antes sai; marca nova apaga o da outra sessão e as páginas', async () => {
+test('without session mark nothing stored and earlier stored leaves; new mark deletes other session\'s and pages', async () => {
   const caches = cachesFalsos();
   ambiente({ caches, vista: 'ana', respostas: { '/api/perfil': { corpo: { nome: 'Ana' } } } });
   await (await novoModulo()).pegarRapido('/api/perfil'); await esperar();
@@ -104,7 +104,7 @@ test('sem a marca da sessão nada é guardado e o guardado de antes sai; marca n
   assert.deepEqual(await caches.keys(), ['painel-v1-arquivos'], 'sem sessão, nada de dado guardado');
 });
 
-test('403 e 404 também ficam guardados com o status; 5xx avisa a página e não mexe no guardado; 401 apaga tudo', async () => {
+test('403 and 404 also stored with status; 5xx warns page, keeps stored; 401 deletes all', async () => {
   let status = 200;
   const { caches } = ambiente({ respostas: { '/api/estado': () => ({ status, corpo: { ok: status } }), '/api/perfil': { corpo: { nome: 'Ana' } } } });
   const { pegarRapido } = await novoModulo();
@@ -116,7 +116,7 @@ test('403 e 404 também ficam guardados com o status; 5xx avisa a página e não
   assert.deepEqual(vistos, [500], 'a página fica sabendo do erro');
   const dados = await caches.open('painel-v1-dados-abc');
   assert.equal((await dados.match('/api/estado')).status, 200, 'o 5xx não apaga o guardado');
-  status = 404; // módulo desligado: a próxima visita já abre sabendo
+  status = 404; // module off: next visit already opens knowing
   await pegarRapido('/api/estado', () => {}); await esperar();
   const desligado = await pegarRapido('/api/estado', (r) => vistos.push(r.status));
   assert.equal(desligado.guardada, true); assert.equal(desligado.status, 404);
@@ -125,21 +125,21 @@ test('403 e 404 também ficam guardados com o status; 5xx avisa a página e não
   assert.ok(await dados.match('/api/perfil'), 'a outra rota fica');
   await caches.open('painel-v1-paginas');
   status = 401;
-  await pegarRapido('/api/perfil', () => {}); // ainda guardada: abre e a rede (200) confere
+  await pegarRapido('/api/perfil', () => {}); // still stored: opens and network (200) confirms
   const { pegarRapido: outro } = await novoModulo();
   globalThis.fetch = async () => new Response('{"erro":"Sessão encerrada."}', { status: 401 });
   await outro('/api/perfil', () => {}); await esperar();
   assert.deepEqual(await caches.keys(), [], 'sessão acabou: nada fica');
 });
 
-test('semCsrf: tira o csrf do topo e recusa o que não é JSON', async () => {
+test('semCsrf: removes top csrf and refuses non-JSON', async () => {
   const { semCsrf } = await novoModulo();
   assert.equal(semCsrf('{"a":1,"csrf":"x","b":{"csrf":"fica"}}'), '{"a":1,"b":{"csrf":"fica"}}');
   assert.equal(semCsrf('<html>'), null);
   assert.equal(semCsrf('[1,2]'), '[1,2]');
 });
 
-test('na abertura, duas telas que leem a mesma rota dividem um pedido; depois do primeiro toque cada uma pede a sua', async () => {
+test('on open, two screens reading same route share one request; after first touch each asks own', async () => {
   const { r } = ambiente({ respostas: { '/api/perfil': { corpo: { nome: 'Ana', csrf: 'C' } } } });
   const ouvintes = {};
   globalThis.addEventListener = (e, f) => { ouvintes[e] = f; };

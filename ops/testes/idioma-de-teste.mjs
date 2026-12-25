@@ -1,4 +1,4 @@
-// Uma pasta de workspace só com idiomas: a instalação, o dono e quem mais o teste quiser. Vale para tx e noIdiomaDe até o fim do teste.
+// A workspace folder only with languages: installation, owner and whoever else test wants. Holds for tx and noIdiomaDe until test end.
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

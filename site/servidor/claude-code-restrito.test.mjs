@@ -1,5 +1,5 @@
-// O turno do Claude Code de um agente que não vê todos os projetos: worktree recortada, terminal só na caixa (ou nenhum) e parada
-// quando ele perde um projeto. Ciclo e git de verdade; o `claude` é falso. Quem vê todos recebe exatamente o de antes.
+// Claude Code turn of an agent not seeing all projects: trimmed worktree, terminal only in box (or none) and stopping
+// when it loses a project. Real cycle and git; `claude` fake. Who sees all gets exactly as before.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -36,7 +36,7 @@ function montar(t, { caixa = true, terminal = true, rodar = async () => ({}) } =
   return { tmp, raiz, reposDir, cc, chamadas, enviar };
 }
 const barra = (p) => p.replaceAll('\\', '/');
-// Um clone de outro repo, já com o origin que o servidor confere; o fetch lê dele mesmo, sem rede.
+// A clone of another repo, already with origin server checks; fetch reads from itself, without network.
 function repo(reposDir, nome, url) {
   const dir = join(reposDir, nome); mkdirSync(dir); git(dir, 'init', '-q', '-b', 'main'); git(dir, 'config', 'user.email', 'a@x.invalid'); git(dir, 'config', 'user.name', 'a');
   grava(dir, 'a.txt', 'a'); git(dir, 'add', '-A'); git(dir, 'commit', '-q', '-m', 'a'); git(dir, 'remote', 'add', 'origin', url);
@@ -45,7 +45,7 @@ function repo(reposDir, nome, url) {
   return dir;
 }
 
-test('quem vê todos recebe o mesmo turno com ou sem lista de outro agente, e nunca a caixa', async (t) => {
+test('who sees all gets same turn with or without other agent list, and never the box', async (t) => {
   const { raiz, chamadas, enviar } = montar(t), conversa = [randomUUID(), randomUUID()];
   await enviar('corredor', conversa[0]); await enviar(null, conversa[1]);
   definirAcesso(raiz, 'zelador', []);
@@ -56,7 +56,7 @@ test('quem vê todos recebe o mesmo turno com ou sem lista de outro agente, e nu
   assert.deepEqual([chamadas[2].livre, chamadas[3].livre], [false, true]);
 });
 
-test('restrito com caixa: Bash só dentro dela, arquivo só nas pastas dele, e nada no pedido entrega o que ele não vê', async (t) => {
+test('restricted with box: Bash only inside, files only in its folders, nothing in request hands what it does not see', async (t) => {
   let viva = null;
   const { raiz, reposDir, chamadas, enviar } = montar(t, { rodar: (o) => { viva = { tmp: existsSync(o.env.TMPDIR), projetos: readdirSync(join(o.cwd, 'Projects')) }; } });
   definirAcesso(raiz, 'zelador', ['obra']);
@@ -80,7 +80,7 @@ test('restrito com caixa: Bash só dentro dela, arquivo só nas pastas dele, e n
   assert.match(o.texto, /numa caixa/);
 });
 
-test('sem caixa na máquina, ou sem terminal na instalação: o restrito não tem Bash', async (t) => {
+test('without box on machine, or without terminal on install: restricted has no Bash', async (t) => {
   for (const opcoes of [{ caixa: false }, { caixa: true, terminal: false }]) {
     const { raiz, chamadas, enviar } = montar(t, opcoes);
     definirAcesso(raiz, 'zelador', ['obra']);
@@ -91,7 +91,7 @@ test('sem caixa na máquina, ou sem terminal na instalação: o restrito não te
   }
 });
 
-test('o que ele grava fora do que vê fica fora do commit, e a resposta diz', async (t) => {
+test('what it writes outside what it sees stays out of commit, and answer says', async (t) => {
   const { raiz, enviar } = montar(t, { rodar: (o) => { grava(o.cwd, 'Projects/obra/nota.md', 'ok\n'); grava(o.cwd, 'Projects/vitrine/nota.md', 'x\n'); } });
   definirAcesso(raiz, 'zelador', ['obra']);
   const r = await enviar('zelador');
@@ -99,11 +99,11 @@ test('o que ele grava fora do que vê fica fora do commit, e a resposta diz', as
   assert.ok(existsSync(join(raiz, 'Projects/obra/nota.md'))); assert.equal(existsSync(join(raiz, 'Projects/vitrine/nota.md')), false);
 });
 
-test('o que a caixa deixa vazio na worktree não vira commit nem aviso, no brain e em outro repo', async (t) => {
+test('what box leaves empty in worktree becomes no commit or notice, in brain and other repo', async (t) => {
   const { raiz, reposDir, enviar } = montar(t, { rodar: (o) => {
     for (const n of ['HEAD', '.bashrc', '.gitconfig', '.gitmodules', '.mcp.json', '.profile', '.zshrc']) writeFileSync(join(o.cwd, n), '');
     rmSync(join(o.cwd, '.git'), { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }); grava(o.cwd, '.git/config', 'nada que preste');
-    grava(o.cwd, '.claude/.cc-writes/x', 'meio'); grava(o.cwd, '.claude/loop.md', ''); grava(o.cwd, '.git.claude-sandbox-quarantine-c4e60b7893dc', 'x'); // no Linux, ela também troca o .git que não reconhece
+    grava(o.cwd, '.claude/.cc-writes/x', 'meio'); grava(o.cwd, '.claude/loop.md', ''); grava(o.cwd, '.git.claude-sandbox-quarantine-c4e60b7893dc', 'x'); // on Linux, it also swaps the .git it does not recognize
     grava(o.cwd, existsSync(join(o.cwd, 'Projects')) ? 'Projects/obra/nota.md' : 'nota.md', 'ok\n');
   } });
   const dir = repo(reposDir, 'app', 'https://github.com/ana/app.git');
@@ -114,7 +114,7 @@ test('o que a caixa deixa vazio na worktree não vira commit nem aviso, no brain
   assert.equal(git(dir, 'show', '--name-only', '--format=', outro.branch), 'nota.md');
 });
 
-test('perdeu um projeto com o turno no ar: o turno para na hora, o dos outros segue', async (t) => {
+test('lost a project with turn live: turn stops at once, others go on', async (t) => {
   let rodando = 0;
   const { raiz, cc, enviar } = montar(t, { rodar: (o) => new Promise((ok, falha) => { rodando++; grava(o.cwd, 'Projects/vitrine/nota.md', 'x\n'); const fim = setTimeout(ok, 1500); o.sinal.addEventListener('abort', () => { clearTimeout(fim); falha(Object.assign(new Error('cancelado'), { cancelado: true })); }); }) });
   definirAcesso(raiz, 'zelador', ['obra', 'vitrine']);
@@ -128,7 +128,7 @@ test('perdeu um projeto com o turno no ar: o turno para na hora, o dos outros se
   assert.equal(git(raiz, 'log', '--all', '--format=%an', '--', 'Projects/vitrine/nota.md').split('\n').length, 1, 'só o commit de quem vê todos');
 });
 
-test('clone do brain: o restrito não abre; outro repo ele abre com a caixa, e o git do clone só para ler', async (t) => {
+test('brain clone: restricted does not open; other repo opens with box, and clone git read only', async (t) => {
   const { raiz, reposDir, chamadas, enviar } = montar(t);
   git(raiz, 'remote', 'add', 'origin', 'git@github.com:ana/meu-brain.git');
   repo(reposDir, 'copia', 'https://github.com/ana/meu-brain.git'); repo(reposDir, 'app', 'https://github.com/ana/app.git');
@@ -141,13 +141,13 @@ test('clone do brain: o restrito não abre; outro repo ele abre com a caixa, e o
   assert.ok(s.allowRead.includes(clone) && s.denyWrite.includes(clone) && !s.allowRead.includes(barra(reposDir)));
 });
 
-test('clone do brain com o remoto escrito de outro jeito, renomeado, ou de um fork: o restrito também não abre', async (t) => {
+test('brain clone with remote written otherwise, renamed, or from fork: restricted does not open either', async (t) => {
   const { raiz, reposDir, chamadas, enviar } = montar(t);
-  git(raiz, 'remote', 'add', 'origin', 'git@github-cerebro:ana/meu-brain.git'); // apelido do ssh, uma chave por repo
+  git(raiz, 'remote', 'add', 'origin', 'git@github-cerebro:ana/meu-brain.git'); // ssh alias, one key per repo
   const clonar = (nome, url) => { git(raiz, 'clone', '-q', '--no-local', raiz, join(reposDir, nome)); git(join(reposDir, nome), 'remote', 'set-url', 'origin', url); };
   clonar('copia', 'https://github.com/ana/meu-brain.git');
   clonar('antigo', 'https://github.com/bia/outro-nome.git');
-  // Sem a história (clone raso), vale o dono e o nome.
+  // Without history (shallow clone), owner and name count.
   mkdirSync(join(reposDir, 'raso')); git(join(reposDir, 'raso'), 'init', '-q', '-b', 'main'); git(join(reposDir, 'raso'), 'remote', 'add', 'origin', 'https://github.com/Ana/Meu-Brain');
   definirAcesso(raiz, 'zelador', ['obra']);
   for (const nome of ['copia', 'antigo', 'raso']) await assert.rejects(enviar('zelador', randomUUID(), { texto: `no repo ${nome}, arruma o readme` }), (e) => e.status === 403 && /não abre o repositório do brain/.test(e.message), nome);

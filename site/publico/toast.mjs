@@ -1,14 +1,14 @@
-// Aviso que some sozinho (toast): o jeito único de o painel dizer que algo deu certo. Erro de campo fica junto do campo.
-// O estilo `.toast` mora em casca.css; o contêiner é um `role="status"` para o leitor de tela anunciar texto e ação.
-// `acao` ({ texto, fazer }) põe um botão no aviso (Desfazer); com o mouse em cima ou o foco nele, o prazo para e,
-// quando os dois saem, recomeça.
-// `aoSumir(motivo)` roda quando o aviso vai embora sem a ação: 'prazo', ou 'saida' quando a página sai ou a aba some
-// (encerrarPendentes: quem grava nessa hora usa fetch com keepalive, porque a página pode não voltar).
-// `focar`: se o foco se perdeu (o botão que apagou sumiu da tela), vai para o botão da ação; esse foco não para o prazo.
-// `voltarFoco()`: devolve o elemento que recebe o foco quando o aviso sai com o foco dentro dele.
-// Aviso com `aoSumir` guarda algo pendente (o Desfazer de apagar): não é trocado. O que chega enquanto ele está na tela
-// espera na fila e aparece depois, na ordem; sem pendência, o aviso novo troca o anterior na hora, a não ser que o foco
-// esteja dentro dele (o "Ver" do sino): aí o novo também espera, para o foco não cair no body.
+// A notice vanishing by itself (toast): the dashboard's one way to say something worked. A field error stays by the field.
+// The `.toast` style lives in casca.css; the container is a `role="status"` for screen readers to announce text and action.
+// `acao` ({ texto, fazer }) puts a button on the notice (Undo); with the mouse over or focus on it, the deadline stops and,
+// when both leave, restarts.
+// `aoSumir(motivo)` runs when the notice goes away without the action: 'prazo', or 'saida' when the page leaves or tab hides
+// (encerrarPendentes: who writes then uses fetch with keepalive, since the page may not return).
+// `focar`: if focus got lost (the delete button left the screen), goes to the action button; this focus does not stop the deadline.
+// `voltarFoco()`: returns the element getting focus when the notice leaves with focus inside.
+// A notice with `aoSumir` keeps something pending (delete Undo): it is not replaced. What arrives while on screen
+// waits in queue and appears after, in order; without pending, the new replaces the previous at once, unless focus
+// is inside (the bell "See"): then the new also waits, so focus does not fall on body.
 let atual = null;
 let pendente = false;
 const fila = [];
@@ -18,7 +18,7 @@ export function mostrarAviso(texto, opcoes = {}) {
   mostrar(texto, opcoes);
 }
 
-// Sair da página ou esconder a aba fecha a janela do Desfazer: o que estava pendente (na tela e na fila) grava agora.
+// Leaving the page or hiding the tab closes the Undo window: what was pending (on screen and queue) writes now.
 export function encerrarPendentes() {
   const naFila = fila.filter(([, o]) => o.aoSumir);
   fila.splice(0, fila.length, ...fila.filter(([, o]) => !o.aoSumir));
@@ -35,8 +35,8 @@ function andar() {
   if (proximo) mostrar(...proximo);
 }
 
-// O contêiner nasce com o módulo, antes do primeiro aviso: leitor de tela costuma calar a primeira mudança de uma
-// região viva criada junto com ela.
+// The container is born with the module, before the first notice: screen readers often mute the first change of a
+// live region created with it.
 function caixaDeAvisos() {
   let caixa = document.getElementById('avisos');
   if (!caixa) {
@@ -50,7 +50,7 @@ if (typeof document !== 'undefined' && document.body) caixaDeAvisos();
 
 function mostrar(texto, { ms = 2600, acao, aoSumir, focar, voltarFoco } = {}) {
   const caixa = caixaDeAvisos();
-  // Com um diálogo modal aberto (a ficha da rotina), só a camada de cima aparece: o contêiner vira popover e sobe acima dele.
+  // With a modal dialog open (routine sheet), only the top layer shows: the container becomes popover and rises above it.
   if ('popover' in caixa) {
     caixa.popover ||= 'manual';
     if (caixa.matches(':popover-open') && document.querySelector('dialog:modal')) caixa.hidePopover();
@@ -77,9 +77,9 @@ function mostrar(texto, { ms = 2600, acao, aoSumir, focar, voltarFoco } = {}) {
     b.addEventListener('click', () => { sumir('acao'); acao.fazer(); });
     t.append(b);
   }
-  // O prazo para enquanto o mouse está em cima ou o foco posto pela pessoa está dentro, e recomeça quando os dois acabam.
-  // O foco posto pelo código (`focar`) não conta: senão, depois de apagar com o mouse, o aviso nunca mais sairia.
-  // Só o mouse em cima segura: no toque, o mouseenter emulado só sairia no próximo toque fora.
+  // The deadline stops while the mouse is over or the person's focus is inside, and restarts when both end.
+  // Focus set by code (`focar`) does not count: otherwise, after deleting with mouse, the notice never left.
+  // Only mouse over holds: on touch, the emulated mouseenter would only leave on the next outside tap.
   let mouse = false, foco = false;
   const marcar = (m, f) => {
     const antes = mouse || foco; mouse = m; foco = f;

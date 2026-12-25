@@ -1,14 +1,14 @@
-// Lê o cabeçalho de um binário do Mac (Mach-O, de uma arquitetura ou "fat"), para o recursos.mjs levar só as bibliotecas que
-// o Postgres usa e o empacotamento conferir e assinar cada binário. Puro: roda e tem teste em qualquer sistema.
+// Reads a Mac binary header (Mach-O, one architecture or "fat"), for recursos.mjs to take only libraries
+// Postgres uses and packaging to check and sign each binary. Pure: runs and is tested on any system.
 import { closeSync, lstatSync, openSync, readdirSync, readFileSync, readSync } from "node:fs";
 import { basename, join } from "node:path";
 
 const FAT = 0xcafebabe, MACHO64 = 0xfeedfacf;
 const ARQUITETURAS = { 0x01000007: "x64", 0x0100000c: "arm64" };
-const DYLIB = new Set([0x0c, 0x18, 0x1f]); // LOAD_DYLIB, LOAD_WEAK_DYLIB, REEXPORT_DYLIB (sem o bit LC_REQ_DYLD)
+const DYLIB = new Set([0x0c, 0x18, 0x1f]); // LOAD_DYLIB, LOAD_WEAK_DYLIB, REEXPORT_DYLIB (without LC_REQ_DYLD bit)
 
-// [{ arch, dylibs }] de cada fatia, ou null se não é Mach-O de 64 bits. (0xcafebabe também abre um .class do Java: lá o
-// "número de fatias" é a versão do Java, sempre acima de 40.)
+// [{ arch, dylibs }] per slice, or null if not 64-bit Mach-O. (0xcafebabe also opens a Java .class: there
+// "number of slices" is Java version, always above 40.)
 export function lerMachO(b) {
   if (b.length < 32) return null;
   let inicios = [0];
@@ -42,7 +42,7 @@ function pareceMachO(arquivo) {
   } finally { closeSync(fd); }
 }
 
-// Todo Mach-O dentro de `pasta` (links simbólicos não contam: o alvo já entra).
+// All Mach-O inside `pasta` (symlinks do not count: target already enters).
 export function binariosEm(pasta) {
   const achados = [];
   const andar = (d) => {
@@ -56,8 +56,8 @@ export function binariosEm(pasta) {
   return achados;
 }
 
-// Os nomes das bibliotecas que `programas` carregam de `lib` (por @rpath ou @loader_path), direto ou por outra biblioteca.
-// Lança se uma delas não está lá: o programa morreria ao abrir no Mac da pessoa.
+// Names of libraries `programas` load from `lib` (by @rpath or @loader_path), directly or through another library.
+// Throws if one is not there: the program would die on opening on the person's Mac.
 export function bibliotecasDe(programas, lib, { ler = readFileSync } = {}) {
   const precisa = new Set(), fila = [...programas];
   while (fila.length) {

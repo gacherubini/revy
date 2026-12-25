@@ -1,8 +1,8 @@
-// Oferta de guardar uma tarefa que deu certo como skill (módulo `guardarSkill`). Puro, sem I/O.
+// Offer to keep a task that went well as a skill (`guardarSkill` module). Pure, no I/O.
 export const FRASE_OFERTA = "Quer que eu guarde isso como skill?";
 export const fraseDaOferta = (idioma) => (idioma === "en" ? "Want me to save this as a skill?" : FRASE_OFERTA);
 
-// Acha a oferta num texto: "guarde/guardar/guardo ... como (uma) skill" ou "save ... as a skill".
+// Finds the offer in a text: "guarde/guardar/guardo ... como (uma) skill" or "save ... as a skill".
 export const OFERTA_RE = /guard\w*\b[^.?!\n]{0,40}\bcomo (uma )?skill|\bsave\b[^.?!\n]{0,40}\bas (a )?skill/i;
 
 const TELEGRAM_RE = /^agent:[a-z0-9-]+(?:--[a-z0-9-]+)?:telegram:direct:\d+$/;
@@ -18,7 +18,7 @@ Se ela disser sim, escreva o SKILL.md completo, com 2 a 5 casos, e chame brain_$
 Se ela disser não a essa pergunta, chame brain_${pessoa}__recusou_skill com a tarefa em poucas palavras e não ofereça de novo. Não chame para o não a uma skill que você já propôs: esse o sistema anota sozinho.`;
 }
 
-// "painel" | "telegram" quando é conversa com a pessoa; null em job, cron, heartbeat, delegação, rotina e outros canais.
+// "painel" | "telegram" when it is a conversation with the person; null in job, cron, heartbeat, delegation, routine and other channels.
 export function conversaComPessoa(ctx, { delegada = false, rotina = false } = {}) {
   if (!ctx || ctx.jobId || delegada || rotina) return null;
   if (ctx.trigger === "cron" || ctx.trigger === "heartbeat") return null;

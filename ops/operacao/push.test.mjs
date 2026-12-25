@@ -17,21 +17,21 @@ function raiz(cliente, pessoas) {
   return r;
 }
 
-test("chaves VAPID: geradas uma vez e guardadas", () => {
+test("VAPID keys: generated once and kept", () => {
   const raiz = mkdtempSync(join(tmpdir(), "push-"));
   const a = chavesVapid(raiz), b = chavesVapid(raiz);
   assert.equal(a.publicKey, b.publicKey);
   assert.ok(JSON.parse(readFileSync(arquivoConexao(raiz, "vapid"), "utf8")).privateKey);
 });
 
-test("inscrição só com https e chaves de tamanho certo", () => {
+test("subscription only with https and right-size keys", () => {
   assert.deepEqual(validarInscricao({ ...inscricao(), extra: 1 }), inscricao());
   for (const ruim of [{}, { endpoint: "http://x/1", keys: { p256dh: "a", auth: "b" } }, { endpoint: "https://x/1", keys: {} }, { endpoint: "https://x/1", keys: { p256dh: "a".repeat(300), auth: "b" } }]) {
     assert.throws(() => validarInscricao(ruim), /Inscrição de push inválida/);
   }
 });
 
-test("avisar: o aparelho com o painel visível não recebe, os outros sim; apaga a inscrição que morreu", { skip: semBanco }, async (t) => {
+test("avisar: device with dashboard visible does not get, others do; deletes dead subscription", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const raiz = mkdtempSync(join(tmpdir(), "push-"));
   const enviados = [];
@@ -44,7 +44,7 @@ test("avisar: o aparelho com o painel visível não recebe, os outros sim; apaga
   await push.inscrever("vanusa", inscricao(3));
   const agora = 10_000_000;
   await push.inscrever("gustavo", inscricao(4));
-  // o celular (4) está com o painel na tela; o PC (1) não. Ping sem endpoint ou de outra pessoa não conta.
+  // phone (4) has dashboard on screen; PC (1) not. Ping without endpoint or of another person does not count.
   await push.marcarPresenca("gustavo", inscricao(4).endpoint, agora);
   await push.marcarPresenca("gustavo", undefined, agora);
   await push.marcarPresenca("vanusa", inscricao(1).endpoint, agora);
@@ -56,7 +56,7 @@ test("avisar: o aparelho com o painel visível não recebe, os outros sim; apaga
   assert.deepEqual((await banco.consultar("select endpoint from push_inscricoes order by endpoint")).rows.map((r) => r.endpoint), ["https://push.exemplo.invalid/1", "https://push.exemplo.invalid/3", "https://push.exemplo.invalid/4"]);
 });
 
-test("esquecer: tira os aparelhos da pessoa, e só os dela", { skip: semBanco }, async (t) => {
+test("esquecer: removes person devices, only theirs", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const push = criarPush({ raiz: mkdtempSync(join(tmpdir(), "push-")), abrirBanco: async () => banco, env: {}, enviar: async () => {} });
   await push.inscrever("ana", inscricao(1)); await push.inscrever("ana", inscricao(2)); await push.inscrever("bia", inscricao(3));
@@ -65,7 +65,7 @@ test("esquecer: tira os aparelhos da pessoa, e só os dela", { skip: semBanco },
   assert.equal(await push.avisar("bia", { titulo: "x" }), 1);
 });
 
-test("aviso de proposta: título curto, corpo que diz o que é, toque abre a fila", () => {
+test("proposal notice: short title, body saying what it is, tap opens queue", () => {
   const skill = avisoDaProposta({ id: "a", tipo: "skill", pessoa: "ana", nome: "relatorio-cliente", quando: "Toda sexta, relatório do cliente." });
   assert.deepEqual(skill, { titulo: "Skill nova: relatorio-cliente", corpo: "@ana · Toda sexta, relatório do cliente.", url: "/mapa?fila", tag: "proposta-a" });
   assert.equal(avisoDaProposta({ id: "b", tipo: "edicao", pessoa: "gustavo", caminho: "Skills/anotar/SKILL.md" }).titulo, "Edição na skill anotar");
@@ -75,7 +75,7 @@ test("aviso de proposta: título curto, corpo que diz o que é, toque abre a fil
   assert.equal(avisoDaProposta({ id: "e", tipo: "desconhecido", pessoa: "ana" }).titulo, "Proposta de @ana");
 });
 
-test("aviso de proposta: sem abrir, igual ao de hoje; com abrir, ?fila=<id> e Ver mais", () => {
+test("proposal notice: without abrir, same as today; with abrir, ?fila=<id> and See more", () => {
   const p = { id: "p 1", tipo: "linha", pessoa: "ana", caminho: "MEMORY.md", linha: "- 2026-12-04: a reunião passou para as 10h (via @ana)" };
   const hoje = avisoDaProposta(p);
   assert.equal(hoje.url, "/mapa?fila");
@@ -83,7 +83,7 @@ test("aviso de proposta: sem abrir, igual ao de hoje; com abrir, ?fila=<id> e Ve
   assert.deepEqual(avisoDaProposta(p, { abrir: true }), { ...hoje, url: "/mapa?fila=p%201", verMais: true });
 });
 
-test("avisoDaPropostaPara segue o predicado da fila de várias pessoas", () => {
+test("avisoDaPropostaPara follows multi-person queue predicate", () => {
   const p = { id: "p1", tipo: "linha", pessoa: "ana", caminho: "MEMORY.md", linha: "- 2026-12-04: x (via @ana)" };
   assert.deepEqual(avisoDaPropostaPara(raiz({ modulos: {} }, ["gustavo", "ana"]), p), avisoDaProposta(p));
   assert.deepEqual(avisoDaPropostaPara(raiz({ modulos: { fila: true } }, ["gustavo"]), p), avisoDaProposta(p));
@@ -91,19 +91,19 @@ test("avisoDaPropostaPara segue o predicado da fila de várias pessoas", () => {
 });
 
 const PL = { id: "x", tipo: "linha", pessoa: "bia", caminho: "Projects/alfa/MEMORY.md", linha: "- 2026-12-04 [prazo · até 2026-12-20]: Entregar a planta (via @bia)" };
-test("aviso de linha sem a memória: igual ao de hoje", () => {
+test("line notice without memory: same as today", () => {
   assert.equal(avisoDaProposta(PL).titulo, "Anotar em MEMORY.md"); // fixa
   assert.deepEqual(avisoDaProposta(PL, { fatos: false }), avisoDaProposta(PL));
 });
 
-test("aviso de linha com a memória: tipo, projeto, prazo e quem", () => {
+test("line notice with memory: type, project, deadline and who", () => {
   const a = avisoDaProposta(PL, { fatos: true });
   assert.equal(a.titulo, "Prazo no projeto alfa");
   assert.equal(a.corpo, "Entregar a planta\n• Prazo: 20/12/2026\n• De: @bia");
   assert.equal(avisoDaProposta({ ...PL, tipo: "edicao" }, { fatos: true }).titulo, "Edição no projeto alfa");
 });
 
-test("avisoDaPropostaPara segue memoriaProjetos a cada chamada e mantém o abrir da fila multipessoa", () => {
+test("avisoDaPropostaPara follows memoriaProjetos each call and keeps multi-person queue abrir", () => {
   const sem = avisoDaProposta(PL);
   assert.deepEqual(avisoDaPropostaPara(raiz({ modulos: {} }, ["dono", "ana"]), PL), sem);
   assert.equal(avisoDaPropostaPara(raiz({ modulos: { memoriaProjetos: true } }, ["dono"]), PL).titulo, "Prazo no projeto alfa");
@@ -113,7 +113,7 @@ test("avisoDaPropostaPara segue memoriaProjetos a cada chamada e mantém o abrir
   assert.equal(as.verMais, true);
 });
 
-test("avisoDaProposta: rotina e script mostram o risco", () => {
+test("avisoDaProposta: routine and script show risk", () => {
   const um = avisoDaProposta({ id: "r", tipo: "cron", pessoa: "ana", riscos: ["Manda e-mail sozinha."] });
   assert.match(um.corpo, /Risco: Manda e-mail sozinha/);
   const varios = avisoDaProposta({ id: "s", tipo: "script", pessoa: "ana", caminho: "Skills/x/scripts/y.mjs", resumo: "Soma horas.", riscos: ["a", "b", "c"] });
@@ -121,14 +121,14 @@ test("avisoDaProposta: rotina e script mostram o risco", () => {
   assert.equal(avisoDaProposta({ id: "t", tipo: "cron", pessoa: "ana" }).corpo, "@ana propôs uma rotina. Toque para revisar.");
 });
 
-test("avisos para o app de desktop: guarda o que saiu, devolve só os novos e recentes, da pessoa", { skip: semBanco }, async (t) => {
+test("desktop app notices: keeps what went, returns only new and recent, person's", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const raiz = mkdtempSync(join(tmpdir(), "push-"));
   const push = criarPush({ raiz, abrirBanco: async () => banco, env: {}, enviar: async () => {} });
   const agora = 50_000_000_000;
-  // Primeira busca do app: só o ponto de partida, sem despejar nada.
+  // App's first fetch: only starting point, dumping nothing.
   assert.deepEqual(await push.avisosDesde("ana", undefined, { agora }), { ultimo: "0", avisos: [] });
-  // Sai sem nenhum aparelho inscrito e fica guardado do mesmo jeito.
+  // Goes out without any registered device and is stored anyway.
   assert.equal(await push.avisar("ana", { titulo: "Velho", corpo: "x", url: "/conversa", tag: "a" }, { agora: agora - 2 * 3600_000 }), 0);
   await push.avisar("ana", { titulo: "Resposta pronta", corpo: "O agente respondeu.", url: "/conversa?abrir=c1", tag: "r-c1" }, { agora });
   await push.avisar("bia", { titulo: "De outra pessoa" }, { agora });
@@ -136,10 +136,10 @@ test("avisos para o app de desktop: guarda o que saiu, devolve só os novos e re
   assert.deepEqual(avisos.map((a) => [a.titulo, a.corpo, a.url, a.tag]), [["Resposta pronta", "O agente respondeu.", "/conversa?abrir=c1", "r-c1"]]);
   assert.equal(ultimo, avisos[0].id);
   assert.deepEqual(await push.avisosDesde("ana", ultimo, { agora: agora + 2000 }), { ultimo, avisos: [] });
-  // Ponto que não é número ou à frente do banco: recomeça do último, sem avisos.
+  // Point not a number or ahead of database: restarts from last, without notices.
   assert.deepEqual(await push.avisosDesde("ana", "1; drop table push_avisos", { agora }), { ultimo, avisos: [] });
   assert.deepEqual(await push.avisosDesde("ana", "999999", { agora }), { ultimo, avisos: [] });
-  // Mais de 7 dias some na próxima gravação.
+  // Older than 7 days vanishes on next write.
   await push.avisar("ana", { titulo: "Bem depois" }, { agora: agora + 8 * 24 * 3600_000 });
   assert.deepEqual((await banco.consultar("select aviso->>'titulo' as t from push_avisos where pessoa = 'ana' order by id")).rows.map((r) => r.t), ["Bem depois"]);
 });

@@ -1,5 +1,5 @@
-// Quais agentes veem quais projetos, pelos dois lados: "Quem pode ver" (no projeto) e "Projetos que pode ver" (no
-// Configurar do agente). Os cliques só marcam na tela; o Salvar manda tudo num pedido (spec de 24 dez 2026).
+// Which agents see which projects, from both sides: "Who can see" (in the project) and "Projects it can see" (in the agent's
+// Settings). Clicks only mark on screen; Save sends all in one request (spec of 24 Dec 2026).
 import { tx } from './idioma.mjs';
 import { escapar as esc, PERSONAGENS } from './personagens.mjs';
 import { criarJanela } from './agente-janelas.mjs';
@@ -13,20 +13,20 @@ export const personagem = (a) => (PERSONAGENS.includes(a?.personagem) ? a.person
 export const agenteVe = (a, slug) => Boolean(a.fixo) || a.modo === 'todos' || a.projetos.includes(slug);
 const CANAL = { telegram: 'Telegram', whatsapp: 'WhatsApp' };
 
-// `csrf()` devolve o token de agora; `aoGravar(dados)` recebe a lista que o servidor devolveu.
+// `csrf()` returns the current token; `aoGravar(dados)` gets the list the server returned.
 export function janelasDeAcesso({ csrf, aoGravar, aoLer = () => {} }) {
   let J = null;
   const j = criarJanela({ id: 'dlg-acesso', classe: 'acesso', antesDeFechar: podeFechar, aoFechar: () => { J = null; } });
   const doAgente = () => J.dados?.agentes.find((a) => a.id === J.id);
 
-  // ---- o rascunho ----
+  // ---- the draft ----
   const modo = (a) => J.modo ?? a.modo;
   function marcado(a, slug) {
     if (J.tipo === 'projeto') return a.fixo ? true : J.marcas.get(a.id) ?? agenteVe(a, J.slug);
     if (a.fixo || modo(a) === 'todos') return true;
     return J.marcas.get(slug) ?? (J.base === 'tudo' || (J.base === 'servidor' && a.projetos.includes(slug)));
   }
-  // O corpo do pedido, ou null quando não há o que salvar.
+  // The request body, or null when there is nothing to save.
   function pedido() {
     if (!J?.dados) return null;
     if (J.tipo === 'projeto') {
@@ -43,7 +43,7 @@ export function janelasDeAcesso({ csrf, aoGravar, aoLer = () => {} }) {
     if (a.modo === 'escolhidos' && lista.length === a.projetos.length && lista.every((s) => a.projetos.includes(s))) return null;
     return { rota: ROTA, corpo: { agente: a.id, projetos: lista } };
   }
-  // O que desfaz a gravação: quem estava em Todos volta a Todos; o resto volta marca a marca.
+  // What undoes the write: whoever was in Todos goes back to Todos; the rest goes back mark by mark.
   function inverso(p, antes) {
     const era = (id) => antes.agentes.find((a) => a.id === id);
     if (p.corpo.projeto !== undefined) {
@@ -74,7 +74,7 @@ export function janelasDeAcesso({ csrf, aoGravar, aoLer = () => {} }) {
     return false;
   }
 
-  // ---- o desenho ----
+  // ---- the drawing ----
   const tile = (a) => {
     const on = J.tipo === 'quem' || marcado(a), preso = Boolean(a.fixo), onde = ['whatsapp', 'telegram'].find((c) => a.canais?.[c] && !preso), p = personagem(a);
     const dentro = `${onde ? `<span class="canal" title="${esc(tx`Responde no ${CANAL[onde]}`)}">${pastilhaDaConta({ toolkit: onde })}<span class="so-leitor">${esc(tx`Responde no ${CANAL[onde]}`)}</span></span>` : ''}<img class="b" src="/personagens/${p}.png" alt=""><b>${esc(a.nome)}</b>`;

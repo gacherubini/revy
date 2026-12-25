@@ -1,5 +1,5 @@
-// Lê texto de PDF, Word, planilha, apresentação e texto puro. Dois alcances:
-// `arquivos/...` é a área privada da pessoa; o resto é a pasta do brain, com as regras do `ler`.
+// Reads text from PDF, Word, spreadsheet, presentation and plain text. Two reaches:
+// `arquivos/...` is the person's private area; the rest is the brain folder, with the `ler` rules.
 import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { unzipSync, zipSync, strFromU8, strToU8 } from "fflate";
@@ -36,14 +36,14 @@ export function caminhoDe(raiz, pessoa, caminho) {
 const decodificar = (s) => s.replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16))).replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(+d))
   .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, "&");
 
-// Texto de um XML do Office: um parágrafo (</w:p>, </a:p>) por linha.
+// Text of an Office XML: one paragraph (</w:p>, </a:p>) per line.
 function textoXml(xml) {
   return xml.replace(/<(?:w:tab|a:tab)\b[^<>]*\/>/g, "\t").replace(/<\/(?:w:p|a:p)>|<(?:w:br|a:br)\b[^<>]*\/>/g, "\n")
     .replace(/<[^<>]+>/g, "").split("\n").map((l) => decodificar(l).trimEnd()).filter(Boolean).join("\n");
 }
 
-// Documento de fora: a primeira passada só soma o que o zip declara, a segunda descomprime o que `querer` pede. O fflate corta a
-// parte no tamanho declarado, então declarar menos não passa do teto.
+// Outside document: the first pass only sums what the zip declares, the second decompresses what `querer` asks. fflate cuts the
+// part at the declared size, so declaring less does not exceed the cap.
 function abrirZip(buf, querer = () => true) {
   const dados = new Uint8Array(buf);
   let total = 0;
@@ -68,8 +68,8 @@ function pptx(buf) {
   return { paginas: nomes.map((m) => textoXml(strFromU8(z[m[0]]))), rotulo: "slide" };
 }
 
-// O ExcelJS cria um objeto por célula de cada intervalo (mescla, validação, nome): "A1:XFD1048576" num arquivo de 5 KB acabava com
-// a memória. Para ler o texto só a mescla interessa, e até um teto de células.
+// ExcelJS creates one object per cell of each range (merge, validation, name): "A1:XFD1048576" in a 5 KB file ran out of
+// memory. For reading text only merges matter, and up to a cell cap.
 const colunaDe = (l) => [...l].reduce((n, c) => n * 26 + c.charCodeAt(0) - 64, 0);
 function semIntervaloEnorme(z) {
   let celulas = 0;
@@ -95,7 +95,7 @@ async function xlsx(buf) {
     let tamanho = 0, total = 0;
     ws.eachRow({ includeEmpty: false }, (row) => {
       total++;
-      if (linhas.length >= MAX_LINHAS_PLANILHA || tamanho > MAX_SAIDA) return; // passou da saída: o resto seria cortado de todo jeito
+      if (linhas.length >= MAX_LINHAS_PLANILHA || tamanho > MAX_SAIDA) return; // past the output: the rest would be cut anyway
       const cel = [];
       for (let i = 1; i <= row.cellCount; i++) {
         const v = row.getCell(i).value;
@@ -110,7 +110,7 @@ async function xlsx(buf) {
 
 const textoPuro = (texto) => ({ paginas: [texto], rotulo: null });
 
-// As linhas de um CSV; a quebra dentro de um campo entre aspas não separa linha. Guarda só as que podem caber e conta o resto.
+// The rows of a CSV; a break inside a quoted field does not split the row. Keeps only those that may fit and counts the rest.
 function csv(texto, comAspas = true) {
   if (texto.length <= MAX_SAIDA) return textoPuro(texto);
   const linhas = [];
@@ -124,11 +124,11 @@ function csv(texto, comAspas = true) {
     const c = texto[i];
     if (c === "\n" && !dentro) fechar(i);
     else if (c !== '"' || !comAspas) continue;
-    else if (!dentro) dentro = i === de || ",;\t".includes(texto[i - 1]); // aspa no meio do campo (cano de 5") é texto
+    else if (!dentro) dentro = i === de || ",;\t".includes(texto[i - 1]); // a quote in the middle of the field (5" pipe) is text
     else if (texto[i + 1] === '"') i++;
     else dentro = false;
   }
-  if (dentro) return csv(texto, false); // aspa que nunca fecha: vale a quebra de linha
+  if (dentro) return csv(texto, false); // a quote that never closes: the line break counts
   if (de < texto.length) fechar(texto.length);
   return { tabelas: [{ cabeca: "", linhas, total }] };
 }
@@ -155,7 +155,7 @@ async function pdf(buf) {
   return { paginas, rotulo: "página" };
 }
 
-// O corte sempre diz, no fim, quanto veio e de quanto: sem isso o agente trata o pedaço como o arquivo inteiro.
+// The cut always says, at the end, how much came out of how much: without that the agent treats the piece as the whole file.
 const avisoDeCorte = (veio, unidade, total, resto = "") => `(cortado: ${veio === 1 ? "veio" : "vieram"} ${veio} ${unidade}${veio === 1 ? "" : "s"} de ${total}${resto})`;
 
 function cortar({ paginas, rotulo }) {
@@ -174,7 +174,7 @@ function cortar({ paginas, rotulo }) {
   return partes.join("\n\n");
 }
 
-// Planilha e CSV: só linhas inteiras. `n` é o número da linha no arquivo; `total`, quantas ele tem (`linhas` traz só as que podem caber).
+// Spreadsheet and CSV: only whole rows. `n` is the row number in the file; `total`, how many it has (`linhas` brings only those that may fit).
 function cortarTabelas(tabelas) {
   const partes = [];
   let usado = 0;

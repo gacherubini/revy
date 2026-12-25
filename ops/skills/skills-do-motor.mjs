@@ -1,6 +1,6 @@
-// Skills do motor: a pasta Skills/ do motor e a do workspace se completam.
-// A resolução é por arquivo: o SKILL.md do workspace vale no lugar do motor; LOGS.md e LEARNINGS.md são sempre
-// do workspace; o motor nunca é gravado. Regra da spec de 2 dez.
+// Engine skills: the engine Skills/ folder and the workspace one complement each other.
+// Resolution is per file: the workspace SKILL.md replaces the engine's; LOGS.md and LEARNINGS.md are always
+// the workspace's; the engine is never written. Rule of the 2 Dec spec.
 import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync, rmSync, statSync } from "node:fs";
 import { dirname, join, resolve, sep } from "node:path";
 import { lerCliente, moduloLigado } from "../comum/cliente.mjs";
@@ -17,7 +17,7 @@ export const SKILLS_DO_MOTOR = Object.freeze({
   promover: { quando: "fato repetido da memória vira regra ou skill", modulo: "promocaoMemoria" },
 });
 
-// O índice em inglês, para o workspace em inglês. O nome da skill é o mesmo nos dois.
+// The English index, for the English workspace. The skill name is the same in both.
 const QUANDO_EN = Object.freeze({
   anotar: '"note this", "don\'t forget"',
   "captura-aprendizado": '"that went wrong, do it like this": skill correction',
@@ -32,7 +32,7 @@ const quandoDe = (raiz, nome) => (emIngles(raiz) ? QUANDO_EN[nome] : SKILLS_DO_M
 
 export const SO_DO_WORKSPACE = Object.freeze(["LOGS.md", "LEARNINGS.md"]);
 
-// Trocas por workspace, só para teste (como a fila do brain).
+// Per-workspace swaps, only for tests (like the brain queue).
 const pastas = new Map();
 
 export function usarSkillsDoMotor(raiz, pasta) {
@@ -57,7 +57,7 @@ function ehLink(caminho) {
   try { return lstatSync(caminho).isSymbolicLink(); } catch { return false; }
 }
 
-// Pasta de skill no motor: pasta de verdade (não link) com SKILL.md.
+// Skill folder in the engine: a real folder (not a link) with SKILL.md.
 function pastaDaSkill(raiz, nome) {
   const pasta = join(pastaDoMotor(raiz), nome);
   let st;
@@ -66,7 +66,7 @@ function pastaDaSkill(raiz, nome) {
   return ehArquivo(join(pasta, "SKILL.md")) ? pasta : null;
 }
 
-// Módulo que lança vale desligado.
+// A module that throws counts as off.
 function moduloAtivo(raiz, nome) {
   try { return moduloLigado(nome, raiz); } catch { return false; }
 }
@@ -142,8 +142,8 @@ function citadasNaTabela(texto) {
   return nomes;
 }
 
-// Arquivos de uma skill do motor, relativos com "/": recursivo, sem link, sem nome com ponto na frente,
-// sem os que são sempre do workspace, em ordem.
+// Files of an engine skill, relative with "/": recursive, without links, without names starting with a dot,
+// without those that are always the workspace's, in order.
 function arquivosDaSkill(pasta, rel = "") {
   const arquivos = [];
   for (const nome of readdirSync(pasta).sort()) {
@@ -156,14 +156,14 @@ function arquivosDaSkill(pasta, rel = "") {
   return arquivos.sort();
 }
 
-// Copia a skill do motor para o workspace antes de mudar (a cópia do workspace vale no lugar da do motor).
-// Confere tudo antes de tocar o disco. SKILL.md por último: é ele que faz a cópia valer.
-// Qualquer falha, na cópia ou no `depois`, apaga o que esta chamada criou e devolve o SKILLS.md de antes.
+// Copies the engine skill to the workspace before changing (the workspace copy replaces the engine's).
+// Checks everything before touching disk. SKILL.md last: it is what makes the copy count.
+// Any failure, in the copy or in `depois`, deletes what this call created and restores the previous SKILLS.md.
 export function trazerDoMotor(raiz, nome, { depois } = {}) {
   if (existsSync(join(raiz, "Skills", nome, "SKILL.md"))) throw new Error(`a skill ${nome} já está no workspace`);
   if (origemDaSkill(raiz, nome) !== "motor") throw new Error(`a skill ${nome} não vem do motor`);
   const origem = join(pastaDoMotor(raiz), nome);
-  const arquivos = arquivosDaSkill(origem); // relativos com "/", recursivo, sem link, sem nome com ponto na frente, sem SO_DO_WORKSPACE, em .sort()
+  const arquivos = arquivosDaSkill(origem); // relative with "/", recursive, without links, without names starting with a dot, without SO_DO_WORKSPACE, in .sort()
   for (const a of arquivos) {
     if (existsSync(join(raiz, "Skills", nome, a))) throw new Error(`Skills/${nome}/${a} já existe no workspace sem o SKILL.md: resolva antes`);
   }
@@ -187,8 +187,8 @@ export function trazerDoMotor(raiz, nome, { depois } = {}) {
     copiar("SKILL.md");
     depois?.();
   } catch (erro) {
-    // Cada remoção é independente: um caminho que não dá para apagar (filho de arquivo, por exemplo)
-    // não pode parar a limpeza do resto e deixar cópia pela metade no workspace.
+    // Each removal is independent: a path that cannot be deleted (child of a file, for example)
+    // must not stop cleaning the rest and leave a half copy in the workspace.
     const limpezas = [];
     const limpar = (fn) => { try { fn(); } catch (e) { limpezas.push(e); } };
     for (const c of criados.reverse()) {
@@ -206,7 +206,7 @@ export function trazerDoMotor(raiz, nome, { depois } = {}) {
   return [...arquivos.map((a) => `Skills/${nome}/${a}`), ...(novaTabela !== null ? ["SKILLS.md"] : [])];
 }
 
-// Pasta do workspace só com arquivos que são sempre do workspace: a skill do motor continua valendo.
+// A workspace folder with only files that are always the workspace's: the engine skill still counts.
 export function pastaSoComLog(raiz, nome) {
   if (!nomeDeSkillDoMotor(nome)) return false;
   const pasta = join(raiz, "Skills", nome);

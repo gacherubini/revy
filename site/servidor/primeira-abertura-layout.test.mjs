@@ -1,5 +1,5 @@
-// A primeira conta no navegador: as três saídas da primeira abertura, a conta criada com o Google no servidor e o caminho pelo app de
-// desktop, com o endereço do meio (entrar/) e um Google de mentira. FOTOS_ENTRADA=<pasta> grava o que o teste viu.
+// First account in browser: three exits of first opening, account created with Google on server and path by desktop
+// app, with middle address (entrar/) and fake Google. FOTOS_ENTRADA=<folder> writes what test saw.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
@@ -24,7 +24,7 @@ async function abrir(t, { largura = 1280, altura = 720, idioma = 'pt', google = 
   const nova = async () => {
     const ctx = await navegador.newContext({ viewport: { width: largura, height: altura }, reducedMotion: 'reduce', serviceWorkers: 'block' }); t.after(() => ctx.close());
     await ctx.addCookies([{ name: 'painel_idioma', value: idioma, url }]);
-    // As telas do painel perguntariam pelo Claude e pelo GitHub da máquina: aqui basta saber que chegou, com sessão, onde ia.
+    // Dashboard screens would ask about machine Claude and GitHub: here just knowing it arrived, with session, where it went suffices.
     await ctx.route((u) => u.origin === url && ['/', '/configuracoes'].includes(u.pathname), async (r) => { const x = await r.fetch({ maxRedirects: 0 }); return x.status() === 200 ? r.fulfill({ contentType: 'text/html', body: '<title>Painel</title>' }) : r.fulfill({ response: x }); });
     return ctx;
   };
@@ -37,13 +37,13 @@ async function abrir(t, { largura = 1280, altura = 720, idioma = 'pt', google = 
 const medir = (pg, seletores) => pg.evaluate((ss) => ({ fora: document.documentElement.scrollWidth - innerWidth, desce: document.documentElement.scrollHeight - innerHeight, caixas: ss.map((s) => { const r = document.querySelector(s).getBoundingClientRect(); return { s, lado: `${Math.round(r.left)}|${Math.round(r.width)}`, a: r.height, fim: r.bottom }; }) }), seletores);
 const botao = (pg, name) => pg.getByRole('button', { name, exact: true });
 
-for (const [largura, altura] of TELAS) test(`as telas de criar conta a ${largura}x${altura}: cabem, alinhadas, com o Google e sem ele`, sem, async (t) => {
+for (const [largura, altura] of TELAS) test(`create account screens at${largura}x${altura}: fit, aligned, with Google and without`, sem, async (t) => {
   for (const idioma of ['pt', 'en']) for (const google of [true, false]) {
     const o = { largura, altura, idioma, google }, nome = `${largura}-${idioma}${google ? '' : '-sem-google'}`, a = await abrir(t, o); await a.comecar();
     const conferir = async (pg, seletores, oque) => {
       const m = await medir(pg, seletores); assert.ok(m.fora <= 0, `${oque}: sobra ${m.fora}px de largura`); if (largura > 320) assert.ok(m.desce <= 0 && m.caixas.every((c) => c.fim <= altura), `${oque}: cabe sem rolar (${m.desce}px)`);
       assert.equal(new Set(m.caixas.map((c) => c.lado)).size, 1, JSON.stringify(m.caixas)); assert.ok(m.caixas.every((c) => c.a >= 44)); assert.equal(await pg.locator('.ou').count(), google ? 1 : 0);
-      // Um botão claro por tela: o do Google ou, sem ele, o de criar.
+      // One light button per screen: Google's or, without it, create one.
       const claros = await pg.locator('.lado button:visible').evaluateAll((bs) => bs.filter((b) => { const [r, v, z] = getComputedStyle(b).backgroundColor.match(/[\d.]+/g).map(Number); return r + v + z > 600; }).map((b) => b.className)); assert.deepEqual(claros, [google ? 'google' : 'acao'], oque);
     };
     await conferir(a.pg, [...(google ? ['.google'] : []), '#usuario', '#senha', '.acao', '#agora-nao'], 'primeira abertura'); assert.equal(await a.pg.evaluate(() => document.querySelectorAll('.passo p').length), 0, 'sem textinho explicando'); await a.foto(`comecar-${nome}`);
@@ -52,39 +52,39 @@ for (const [largura, altura] of TELAS) test(`as telas de criar conta a ${largura
   }
 });
 
-test('Continuar com Google na primeira abertura: vai, volta com a conta criada e cai onde a pessoa ia', sem, async (t) => {
+test('Continue with Google on first open: goes, returns with account created and lands where person was going', sem, async (t) => {
   const { p, pg, url, comecar, pedidos } = await abrir(t); await comecar();
   await botao(pg, 'Continuar com Google').click(); await pg.waitForURL(`${url}/configuracoes`); assert.match(await pg.title(), /Configuração|Painel/);
   assert.equal(lerGoogle(p.raiz).contas.ana.email, 'ana@gmail.com'); assert.ok(!pedidos.some((r) => /id_token=/.test(r)), 'o token não aparece em endereço nem em Referer'); assert.ok(pedidos.some((r) => /^GET http:\/\/127\.0\.0\.1:\d+\/google\?volta=/.test(r)));
-  // Voltar no navegador não mostra o token nem quebra nada.
+  // Browser back shows no token and breaks nothing.
   await pg.goBack().catch(() => {}); await pg.waitForLoadState(); assert.ok(!pg.url().includes('id_token'));
-  // Saiu: a porta tem o botão, e ele entra.
+  // Logged out: door has button, and it enters.
   await pg.context().clearCookies({ name: 'painel_sessao' }); await pg.goto(`${url}/entrar`); await pg.getByRole('link', { name: 'Continuar com Google' }).click(); await pg.waitForURL(`${url}/`); assert.match(await pg.title(), /Equipe|Painel/);
 });
 
-test('desistir no Google volta para a tela; "Agora não" abre o painel e a tela não aparece de novo', sem, async (t) => {
+test('giving up on Google returns to screen; "Agora não" opens dashboard and screen does not reappear', sem, async (t) => {
   const { p, g, pg, url, comecar } = await abrir(t); g.desistir = true; await comecar();
   await botao(pg, 'Continuar com Google').click(); await pg.waitForURL((u) => u.pathname === '/entrar/comecar' && u.origin === url && !u.hash); await botao(pg, 'Continuar com Google').waitFor(); assert.equal(await botao(pg, 'Continuar com Google').isEnabled(), true);
   await botao(pg, 'Agora não').click(); await pg.waitForURL(`${url}/configuracoes`); assert.ok(ficouParaDepois(p.raiz)); assert.ok(semConta(p.raiz));
   await pg.goto(`${url}/`); assert.equal(await pg.title(), 'Painel');
 });
 
-test('email e senha: o Enter cria a conta (e não abre o Google); a senha curta avisa na mesma tela', sem, async (t) => {
+test('email and password: Enter creates account (not opening Google); short password warns on same screen', sem, async (t) => {
   const { p, pg, url, comecar, pedidos, foto } = await abrir(t, { largura: 390, altura: 844 }); await comecar();
   await pg.getByLabel('Email ou usuário').fill('ana@exemplo.com'); await pg.locator('#senha').fill('curta'); await pg.keyboard.press('Enter');
   await pg.getByRole('alert').getByText('pelo menos 10').waitFor(); assert.equal(await pg.getByLabel('Email ou usuário').inputValue(), 'ana@exemplo.com'); assert.ok((await medir(pg, ['#agora-nao'])).desce <= 0, 'com o erro ainda cabe'); await foto('comecar-erro');
   await pg.locator('#senha').fill(SENHA); await pg.keyboard.press('Enter'); await pg.waitForURL(`${url}/configuracoes`); assert.equal(quemEntra(p.raiz, 'ana', SENHA), 'ana'); assert.ok(!pedidos.some((r) => /\/google/.test(r)));
 });
 
-test('criar conta no servidor com o Google: o código vai com o clique, e vazio não sai do lugar', sem, async (t) => {
+test('create account on server with Google: code goes with click, empty does not move', sem, async (t) => {
   const { p, pg, url } = await abrir(t, { supervisor: 'docker' }), codigo = novoCodigo(); await p.doRoot('codigo', normalizarCodigo(codigo)); await pg.goto(`${url}/entrar/criar`);
   await botao(pg, 'Continuar com Google').click(); assert.equal(pg.url(), `${url}/entrar/criar`); assert.equal(await pg.evaluate(() => document.activeElement.id), 'codigo');
   await pg.locator('#codigo').fill('ZZZZ-ZZZZ-ZZZZ'); await botao(pg, 'Continuar com Google').click(); await pg.getByRole('alert').getByText('Este código não vale').waitFor();
   await pg.goto(`${url}/entrar/criar#${codigo}`); await botao(pg, 'Continuar com Google').click(); await pg.waitForURL(`${url}/`); assert.equal(lerGoogle(p.raiz).contas.ana.email, 'ana@gmail.com'); assert.deepEqual(lerSenhas(p.raiz), {});
 });
 
-// O app de verdade é o Electron; aqui a ponte dele (preload.cjs) vira funções do teste, com o desktop/google.mjs de verdade e outro
-// navegador no lugar do navegador do computador.
+// Real app is Electron; here its bridge (preload.cjs) becomes test functions, with real desktop/google.mjs and another
+// browser in place of computer's browser.
 async function comoNoApp(a) {
   const fora = await a.nova(), abertos = [], conta = { entradas: 0, voltou: 0 };
   const app = criarGoogleDoApp({ abrirNoNavegador: async (url) => { const aba = await fora.newPage(); abertos.push(aba); await aba.goto(url); }, voltou: () => { conta.voltou++; } });
@@ -93,23 +93,23 @@ async function comoNoApp(a) {
   await a.pg.addInitScript(() => { window.revyApp = { entrar: () => window.__entrar(), google: { preparar: () => window.__preparar(), abrir: (u) => window.__abrir(u) } }; });
   return { abertos, conta, app };
 }
-test('dentro do app: o Google abre no navegador do computador e a janela do app entra sozinha', sem, async (t) => {
-  const a = await abrir(t), { abertos, conta } = await comoNoApp(a), { p, pg, url } = a; await a.comecar(); p.relogio.agora += 6 * MINUTO; // a sessão já não prova quem é: o app entra de novo
+test('inside app: Google opens in computer browser and app window enters by itself', sem, async (t) => {
+  const a = await abrir(t), { abertos, conta } = await comoNoApp(a), { p, pg, url } = a; await a.comecar(); p.relogio.agora += 6 * MINUTO; // session no longer proves who: app enters again
   await botao(pg, 'Continuar com Google').click(); await pg.waitForURL(`${url}/configuracoes`); assert.match(await pg.title(), /Configuração|Painel/); assert.equal(conta.entradas, 1); assert.equal(conta.voltou, 1);
   assert.equal(lerGoogle(p.raiz).contas.ana.email, 'ana@gmail.com'); assert.ok(!a.pedidos.some((r) => /127\.0\.0\.1:\d+\/(google|auth)/.test(r)), 'nada do Google dentro da janela do app');
   await abertos[0].waitForURL(`${url}/entrar/google/pronto`); await abertos[0].getByRole('heading', { name: 'Volte para o Revy Agents' }).waitFor(); assert.ok(!(await abertos[0].context().cookies()).some((c) => c.name === 'painel_sessao'), 'o navegador não ganha sessão');
 });
-test('dentro do app: desistir volta o botão, e clicar de novo começa outra ida', sem, async (t) => {
+test('inside app: giving up returns button, clicking again starts another go', sem, async (t) => {
   const a = await abrir(t), { abertos } = await comoNoApp(a), { p, g, pg, url } = a; await a.comecar(); g.desistir = true;
   await botao(pg, 'Continuar com Google').click(); await abertos.at(-1)?.waitForURL(`${url}/entrar/google/pronto`).catch(() => {}); await botao(pg, 'Continuar com Google').waitFor(); assert.ok(semConta(p.raiz));
   g.desistir = false; await botao(pg, 'Continuar com Google').click(); await pg.waitForURL(`${url}/configuracoes`); assert.ok(!semConta(p.raiz));
 });
-test('dentro do app: criar com senha também entra de novo antes, e a resposta do servidor aparece na tela', sem, async (t) => {
+test('inside app: creating with password also re-enters first, server answer shows on screen', sem, async (t) => {
   const a = await abrir(t), { conta } = await comoNoApp(a), { p, pg, url } = a; await a.comecar(); p.relogio.agora += 6 * MINUTO;
   await pg.getByLabel('Email ou usuário').fill('ana'); await pg.locator('#senha').fill(SENHA); await botao(pg, 'Criar conta').click(); await pg.waitForURL(`${url}/configuracoes`); assert.equal(conta.entradas, 1); assert.equal(quemEntra(p.raiz, 'ana', SENHA), 'ana');
 });
 
-test('Meu perfil: ligar sem senha, e desligar criando uma', sem, async (t) => {
+test('My profile: connect without password, and disconnect creating one', sem, async (t) => {
   for (const [largura, altura] of [[1280, 720], [390, 844]]) {
     const { p, pg, url, comecar, foto } = await abrir(t, { largura, altura }); await comecar('/perfil'); await botao(pg, 'Agora não').click(); await pg.waitForURL(`${url}/perfil`);
     await pg.locator('#google-abrir').click(); const janela = pg.getByRole('dialog', { name: 'Ligar o Google' }); await janela.waitFor(); assert.equal(await janela.locator('input:visible').count(), 0, 'não há senha a pedir'); await foto(`perfil-ligar-sem-senha-${largura}`);

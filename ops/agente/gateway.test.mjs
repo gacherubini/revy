@@ -1,5 +1,5 @@
-// Roda o gateway.sh de verdade (Git Bash) com HOME e USERPROFILE numa pasta temporária: o ~/.openclaw desta
-// máquina nunca entra. O `openclaw` falso só ecoa os argumentos.
+// Runs gateway.sh for real (Git Bash) with HOME and USERPROFILE in a temporary folder: this machine's ~/.openclaw
+// never enters. The fake `openclaw` only echoes the arguments.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -22,7 +22,7 @@ const pastaTemp = (t, prefixo) => {
   return dir;
 };
 
-// Ambiente sem nada do brain, do OpenClaw nem chave de modelo: o teste diz o que entra.
+// Environment with nothing of brain, OpenClaw or model key: the test says what enters.
 function ambienteLimpo({ casa, caminhos }) {
   const env = {};
   for (const [k, v] of Object.entries(process.env)) {
@@ -61,15 +61,15 @@ function rodarGateway(t, { cliente, modelo, env, pessoas, ambienteExtra = {}, ar
   return { ...r, casa, ws };
 }
 
-test("local sem perfil: recusa e não cria ~/.openclaw", { skip: PULAR }, (t) => {
+test("local without profile: refuses and does not create ~/.openclaw", { skip: PULAR }, (t) => {
   const r = rodarGateway(t, { cliente: { local: true }, args: ["config", "validate"] });
   assert.notEqual(r.status, 0);
   assert.match(r.stderr, /recuso o perfil padrão/);
   assert.equal(existsSync(join(r.casa, ".openclaw")), false);
 });
 
-test("motor com instalacao.json, sem variável nenhuma: recusa e não cria ~/.openclaw (R1)", { skip: PULAR }, (t) => {
-  // Cópia descartável do motor (só ops/): instalacao.json no motor de verdade mudaria o workspace dele.
+test("engine with instalacao.json, no variable at all: refuses and does not create ~/.openclaw (R1)", { skip: PULAR }, (t) => {
+  // Disposable engine copy (only ops/): instalacao.json in the real engine would change its workspace.
   const motor = pastaTemp(t, "motor-");
   cpSync(join(raizDoMotor(), "ops"), join(motor, "ops"), { recursive: true });
   cpSync(join(raizDoMotor(), "site"), join(motor, "site"), { recursive: true });
@@ -83,14 +83,14 @@ test("motor com instalacao.json, sem variável nenhuma: recusa e não cria ~/.op
   assert.equal(existsSync(join(r.casa, ".openclaw")), false);
 });
 
-test("local com perfil e sem runtime no motor: para, sem cair no openclaw do PATH e sem criar o estado", { skip: PULAR || (existsSync(join(raizDoMotor(), "runtime", "node_modules", ".bin", "openclaw")) && "este motor tem runtime") }, (t) => {
+test("local with profile and no runtime in engine: stops, without falling to PATH openclaw and without creating state", { skip: PULAR || (existsSync(join(raizDoMotor(), "runtime", "node_modules", ".bin", "openclaw")) && "este motor tem runtime") }, (t) => {
   const r = rodarGateway(t, { cliente: { local: true, perfil: "teste-x" }, args: ["config", "validate"], openclawFalso: true });
   assert.match(r.stderr, /falta o OpenClaw da instalação/);
   assert.equal(r.stdout.includes("OPENCLAW-FALSO"), false);
   for (const d of [".openclaw", ".openclaw-teste-x"]) assert.equal(existsSync(join(r.casa, d)), false);
 });
 
-test("perfil do cliente.json chega ao openclaw; sem modelo conectado, avisa e segue", { skip: PULAR }, (t) => {
+test("cliente.json profile reaches openclaw; without connected model, warns and goes on", { skip: PULAR }, (t) => {
   const r = rodarGateway(t, { cliente: { perfil: "teste-x" }, args: ["config", "validate"], openclawFalso: true });
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /OPENCLAW-FALSO --profile teste-x config validate/);
@@ -99,32 +99,32 @@ test("perfil do cliente.json chega ao openclaw; sem modelo conectado, avisa e se
   assert.equal(existsSync(join(r.casa, ".openclaw-teste-x", "openclaw.json")), true);
 });
 
-test("--so-config: gera a config do perfil e sai sem chamar o openclaw (o turno do chat do painel vai pelo WebSocket)", { skip: PULAR }, (t) => {
+test("--so-config: generates profile config and exits without calling openclaw (dashboard chat turn goes over WebSocket)", { skip: PULAR }, (t) => {
   const r = rodarGateway(t, { cliente: { perfil: "teste-x" }, args: ["--so-config"], openclawFalso: true });
   assert.equal(r.status, 0, r.stderr);
   assert.doesNotMatch(r.stdout, /OPENCLAW-FALSO/);
   assert.equal(existsSync(join(r.casa, ".openclaw-teste-x", "openclaw.json")), true);
 });
 
-test("--so-config sem a chave do modelo escolhido: para com a variável que falta, como o turno pelo CLI", { skip: PULAR }, (t) => {
+test("--so-config without chosen model key: stops with missing variable, as CLI turn", { skip: PULAR }, (t) => {
   const r = rodarGateway(t, { cliente: { perfil: "teste-x" }, modelo: { primary: "anthropic/claude-sonnet-5-5", fallbacks: [] }, env: "OPENCODE_API_KEY=x", args: ["--so-config"], openclawFalso: true });
   assert.notEqual(r.status, 0);
   assert.match(r.stderr, /falta ANTHROPIC_API_KEY para o modelo escolhido/);
 });
 
-test("modelo escolhido sem a chave dele: para com a variável que falta", { skip: PULAR }, (t) => {
+test("chosen model without its key: stops with missing variable", { skip: PULAR }, (t) => {
   const r = rodarGateway(t, { cliente: { perfil: "teste-x" }, modelo: { primary: "anthropic/claude-sonnet-5-5", fallbacks: [] }, env: "OPENCODE_API_KEY=x", args: ["config", "validate"], openclawFalso: true });
   assert.notEqual(r.status, 0);
   assert.match(r.stderr, /falta ANTHROPIC_API_KEY para o modelo escolhido/);
 });
 
-// Uma cópia do motor com um runtime cujo `openclaw` só ecoa: o modo local só aceita o do motor.
+// An engine copy with a runtime whose `openclaw` only echoes: local mode only accepts the engine's.
 function motorComRuntimeFalso(t) {
   const motor = pastaTemp(t, "motor-");
   cpSync(join(raizDoMotor(), "ops"), join(motor, "ops"), { recursive: true });
   cpSync(join(raizDoMotor(), "site"), join(motor, "site"), { recursive: true });
   cpSync(join(raizDoMotor(), "package.json"), join(motor, "package.json"));
-  mkdirSync(join(motor, "node_modules", "pg"), { recursive: true }); // o config.mjs importa o pg sem abrir banco
+  mkdirSync(join(motor, "node_modules", "pg"), { recursive: true }); // config.mjs imports pg without opening database
   writeFileSync(join(motor, "node_modules", "pg", "index.js"), "module.exports = {};\n");
   const bin = join(motor, "runtime", "node_modules", ".bin");
   mkdirSync(bin, { recursive: true });
@@ -133,7 +133,7 @@ function motorComRuntimeFalso(t) {
   return motor;
 }
 
-test("portão de skills numa instalação local: o perfil descartável recebe a config, e o ~/.openclaw-<perfil> do brain fica como estava", { skip: PULAR }, (t) => {
+test("skills gate on local install: disposable profile gets config, and brain ~/.openclaw-<profile> stays as was", { skip: PULAR }, (t) => {
   const motor = motorComRuntimeFalso(t);
   const casa = pastaTemp(t, "casa-");
   const ws = montarWorkspace(t, { cliente: { local: true, perfil: "revy" } });
@@ -143,7 +143,7 @@ test("portão de skills numa instalação local: o perfil descartável recebe a 
   const staging = pastaTemp(t, "staging-");
   mkdirSync(join(staging, "config"));
   writeFileSync(join(staging, "config", "pessoas.json"), JSON.stringify({ ana: { dono: true } }));
-  // O caminho do skills-qualidade --todas: o perfil do caso, a config dele e o ambiente com que ele chama o gateway.sh.
+  // The skills-qualidade --todas path: the case profile, its config and environment with which it calls gateway.sh.
   const alvo = prepararPerfilDoCaso({ raiz: ws, staging, caso: { perfil: "cliente", pedido: "oi" } });
   const [, ...args] = argumentosDoGateway({ perfil: alvo.perfil, sessao: "s1", pedido: "oi" });
   const script = join(motor, "ops", "agente", "gateway.sh").replaceAll("\\", "/");
@@ -156,16 +156,16 @@ test("portão de skills numa instalação local: o perfil descartável recebe a 
   assert.equal(readFileSync(vivo, "utf8"), '{"vivo": true}');
   assert.equal(readFileSync(join(casa, `.openclaw-${alvo.perfil}`, "openclaw.json"), "utf8"), readFileSync(alvo.arquivo, "utf8"));
 
-  // O BRAIN_PERFIL sozinho, de outro brain no shell, não leva a lugar nenhum além do perfil do workspace.
+  // BRAIN_PERFIL alone, from another brain in the shell, leads nowhere beyond the workspace profile.
   const soPerfil = rodar({ ...limpo, BRAIN_WORKSPACE: ws, BRAIN_PERFIL: "outro-brain" });
   assert.equal(soPerfil.status, 0, soPerfil.stderr);
   assert.match(soPerfil.stdout, /OPENCLAW-FALSO --profile revy agent/);
   assert.equal(existsSync(join(casa, ".openclaw-outro-brain")), false);
 });
 
-// O painel guarda o ambiente da largada e os filhos o herdam: o token do Telegram que ele tinha não pode vencer o .env,
-// senão trocar ou tirar o bot pela tela não vale até reiniciar o painel.
-test("token do Telegram velho no ambiente não vence o .env: sem a linha, a config sai sem o canal e sem a referência", { skip: PULAR }, (t) => {
+// The dashboard keeps the launch environment and children inherit it: the Telegram token it had cannot beat .env,
+// else swapping or removing the bot from the screen does not count until restarting the dashboard.
+test("old Telegram token in environment does not beat .env: without line, config comes out without channel and reference", { skip: PULAR }, (t) => {
   const pessoas = { ana: { dono: true, telegram: { id: 1000000001 } } };
   const velho = "111111111:VELHOVELHOVELHOVELHOVELHOVELHOVELHO";
   const r = rodarGateway(t, { cliente: { perfil: "teste-x" }, pessoas, ambienteExtra: { TELEGRAM_BOT_TOKEN: velho, TELEGRAM_BOT_TOKEN_FINANCAS: velho }, args: ["config", "validate"], openclawFalso: true });
@@ -173,14 +173,14 @@ test("token do Telegram velho no ambiente não vence o .env: sem a linha, a conf
   const config = readFileSync(join(r.casa, ".openclaw-teste-x", "openclaw.json"), "utf8");
   assert.ok(!config.includes("TELEGRAM_BOT_TOKEN"), "o token velho do ambiente vazou para a config");
   assert.ok(!config.includes(velho));
-  // Com a linha no .env a referência volta.
+  // With the line in .env the reference returns.
   const com = rodarGateway(t, { cliente: { perfil: "teste-x" }, pessoas, env: "TELEGRAM_BOT_TOKEN=222222222:NOVONOVONOVONOVONOVONOVONOVONOVONOVO", ambienteExtra: { TELEGRAM_BOT_TOKEN: velho }, args: ["config", "validate"], openclawFalso: true });
   assert.equal(com.status, 0, com.stderr);
   assert.match(readFileSync(join(com.casa, ".openclaw-teste-x", "openclaw.json"), "utf8"), /\$\{TELEGRAM_BOT_TOKEN\}/);
 });
 
-// O app de desktop (modo B) guarda o OpenClaw na pasta de dados dele e passa o caminho do Windows (C:/...) em BRAIN_RUNTIME.
-test("local com BRAIN_RUNTIME: usa o OpenClaw dessa pasta, mesmo com o motor sem runtime/", { skip: PULAR }, (t) => {
+// The desktop app (mode B) keeps OpenClaw in its data folder and passes the Windows path (C:/...) in BRAIN_RUNTIME.
+test("local with BRAIN_RUNTIME: uses that folder OpenClaw, even with engine without runtime/", { skip: PULAR }, (t) => {
   const motor = motorComRuntimeFalso(t);
   const fora = join(pastaTemp(t, "dados-app-"), "openclaw");
   cpSync(join(motor, "runtime"), fora, { recursive: true });
@@ -190,9 +190,9 @@ test("local com BRAIN_RUNTIME: usa o OpenClaw dessa pasta, mesmo com o motor sem
   assert.match(r.stdout, /OPENCLAW-FALSO --profile teste-x config validate/);
 });
 
-// O validador do painel (ops/agente/validador-config.mjs) sobe pelo gateway.sh com o ambiente do `config validate`: o
-// OpenClaw do runtime (o do app de desktop, por BRAIN_RUNTIME), e a config que o --so-config escreveu no perfil. O pacote
-// falso só tem o que o validador usa.
+// The dashboard validator (ops/agente/validador-config.mjs) starts via gateway.sh with the `config validate` environment: the
+// runtime's OpenClaw (the desktop app's, via BRAIN_RUNTIME), and the config --so-config wrote in the profile. The fake
+// package only has what the validator uses.
 function runtimeComOpenclawFalso(t) {
   const runtime = pastaTemp(t, "runtime-");
   const bin = join(runtime, "node_modules", ".bin");
@@ -214,7 +214,7 @@ export async function readConfigFileSnapshotWithPluginMetadata() {
   return runtime;
 }
 
-test("--validador: valida a config que o --so-config escreveu no perfil, pelo OpenClaw do runtime, sem gerar de novo", { skip: PULAR }, (t) => {
+test("--validador: validates config --so-config wrote in profile, by runtime OpenClaw, without regenerating", { skip: PULAR }, (t) => {
   const runtime = runtimeComOpenclawFalso(t), motor = raizDoMotor();
   const casa = pastaTemp(t, "casa-");
   const ws = montarWorkspace(t, { cliente: { local: true, perfil: "teste-x" } });
@@ -235,7 +235,7 @@ test("--validador: valida a config que o --so-config escreveu no perfil, pelo Op
   const recusa = resposta(rodar(["--validador"], '{"id":2}\n'));
   assert.equal(recusa.ok, false);
   assert.match(recusa.erro, /invalido: Unrecognized key/);
-  // O validador não gera a config: a inválida continua lá.
+  // The validator does not generate the config: the invalid one stays there.
   assert.equal(readFileSync(config, "utf8"), '{"invalido":true}');
 });
 

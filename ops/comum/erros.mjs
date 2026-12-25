@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// O registro de erros do agente: um arquivo por mês, estado/erros-AAAA-MM.log, uma
-// linha JSON por erro. Fica fora do git (*.log) e fora do alcance dos agentes
-// (ops/ não está na lista do que ops/empresa/brain.mjs deixa ler). Não guarda o texto
-// de resposta nem dado de integração: frases controladas nas fontes de produção.
-// Importa só node:* e git-sync.mjs: brain, pessoa e crons é que importam este.
+// The agent's error log: one file per month, estado/erros-YYYY-MM.log, one
+// JSON line per error. It stays out of git (*.log) and out of the agents' reach
+// (ops/ is not in the list of what ops/empresa/brain.mjs lets be read). It does not keep reply
+// text or integration data: controlled sentences at the production sources.
+// Imports only node:* and git-sync.mjs: brain, pessoa and crons are the ones that import this.
 //
 // Uso:
 //   node ops/comum/erros.mjs listar [--mes AAAA-MM] [--pessoa <slug>] [--origem <origem>]
@@ -18,14 +18,14 @@ import { noFuso } from "./fuso.mjs";
 
 const ORIGENS = ["tool", "cron", "timer", "agente", "mcps"];
 const SLUG = /^[a-z][a-z0-9-]*$/;
-// Os mesmos controles que ops/empresa/brain.mjs recusa: C0, C1, separadores de linha e direção do texto.
+// The same control characters that ops/empresa/brain.mjs rejects: C0, C1, line and text direction separators.
 const CONTROLE = /[\u0000-\u001f\u007f-\u009f\u2028\u2029\u202a-\u202e\u2066-\u2069]/g;
 const MAX_TIPO = 40;
 const MAX_FRASE = 200;
 const OMITIDA = "(omitida: parecia conter segredo)";
 
 const FORMATO = noFuso("en-CA", { year: "numeric", month: "2-digit", day: "2-digit" });
-// "AAAA-MM-DD" do instante, no dia de São Paulo.
+// "YYYY-MM-DD" of the instant, on the São Paulo day.
 export const diaDe = (ms) => FORMATO.format(new Date(ms));
 const mesDe = (ms) => diaDe(ms).slice(0, 7);
 
@@ -53,7 +53,7 @@ export function lerErros(raiz, { mes = mesDe(Date.now()), pessoa, origem } = {})
         && ORIGENS.includes(e.origem) && typeof e.tipo === "string" && /^[a-z0-9_.-]{1,40}$/.test(e.tipo)
         && typeof e.frase === "string") erros.push(e);
     } catch {
-      // linha cortada ou editada à mão: ignorada
+      // truncated or hand-edited line: ignored
     }
   }
   return erros.filter((e) => (pessoa === undefined || e.pessoa === pessoa) && (origem === undefined || e.origem === origem));
@@ -61,12 +61,12 @@ export function lerErros(raiz, { mes = mesDe(Date.now()), pessoa, origem } = {})
 
 const mesmoDia = (e, agora) => typeof e.quando === "string" && diaDe(Date.parse(e.quando)) === diaDe(agora);
 
-// Quantos erros dessa pessoa, origem e tipo já foram registrados no dia de `agora`.
+// How many errors of this person, origin and type have already been logged on the day of `agora`.
 export function contarDoDia(raiz, { pessoa, origem, tipo, agora = Date.now() }) {
   return lerErros(raiz, { mes: mesDe(agora), pessoa, origem }).filter((e) => e.tipo === tipo && mesmoDia(e, agora)).length;
 }
 
-// Devolve true se gravou. Argumento inválido lança; falha de disco, não: registrar erro não derruba quem chamou.
+// Returns true if it wrote. An invalid argument throws; a disk failure does not: logging an error does not bring down the caller.
 export function registrarErro(raiz, { pessoa = null, origem, tipo, frase, agora = Date.now(), unico = false }) {
   if (!ORIGENS.includes(origem)) throw new Error(`origem inválida: use ${ORIGENS.join(", ")}`);
   if (pessoa !== null && !(typeof pessoa === "string" && SLUG.test(pessoa))) throw new Error("pessoa inválida");
@@ -111,7 +111,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   for (const k of Object.keys(filtros)) if (filtros[k] === undefined) delete filtros[k];
   const [comando] = args;
   if (comando === "listar") {
-    // A linha vai ao terminal: a frase já saiu limpa na gravação, mas o arquivo pode ter sido editado.
+    // The line goes to the terminal: the sentence was cleaned when written, but the file may have been edited.
     for (const e of lerErros(raiz, filtros)) console.log([e.quando, e.pessoa ?? "-", e.origem, e.tipo, e.frase].map((c) => String(c).replace(CONTROLE, "?")).join("\t"));
   } else if (comando === "resumo") {
     console.log(JSON.stringify(resumir(lerErros(raiz, { mes: filtros.mes })), null, 2));

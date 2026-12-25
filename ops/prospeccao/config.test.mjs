@@ -6,14 +6,14 @@ import { PADRAO_CLIENTE } from "../comum/cliente.mjs";
 
 const recusa = (v, re) => assert.throws(() => validarProspeccao(v), (e) => e.status === 400 && re.test(e.message));
 
-test("sem bloco vale o padrão; parcial mescla por cima", () => {
+test("without block default counts; partial merges over", () => {
   assert.deepEqual(validarProspeccao(undefined), structuredClone(PROSPECCAO_PADRAO));
   assert.equal(validarProspeccao({ fila: { notaMin: 4.5 } }).fila.avaliacoesMin, 15);
   assert.equal(validarProspeccao({}).ritmo.whatsapp.intervalo.max, 8);
   assert.notEqual(validarProspeccao(undefined), PROSPECCAO_PADRAO);
 });
 
-test("o padrão é congelado e traz os números combinados", () => {
+test("default frozen and brings agreed numbers", () => {
   assert.ok(Object.isFrozen(PROSPECCAO_PADRAO) && Object.isFrozen(PROSPECCAO_PADRAO.ritmo.whatsapp.intervalo) && Object.isFrozen(PROSPECCAO_PADRAO.cobranca.escada));
   assert.deepEqual(PROSPECCAO_PADRAO.cobranca.escada, [997, 847, 767, 693]);
   assert.equal(PROSPECCAO_PADRAO.modelo, "claude-code-deepseek");
@@ -21,7 +21,7 @@ test("o padrão é congelado e traz os números combinados", () => {
   assert.equal(PROSPECCAO_PADRAO.dias.lembrete, 1);
 });
 
-test("recusa chave desconhecida, escada que sobe e intervalo invertido", () => {
+test("refuses unknown key, rising ladder and inverted interval", () => {
   recusa({ x: 1 }, /desconhecid/);
   recusa({ fila: { y: 1 } }, /desconhecid/);
   recusa({ cobranca: { escada: [700, 900] } }, /escada/);
@@ -29,7 +29,7 @@ test("recusa chave desconhecida, escada que sobe e intervalo invertido", () => {
   recusa({ ritmo: { whatsapp: { intervalo: { min: 9, max: 3 } } } }, /intervalo/);
 });
 
-test("faixas e tipos", () => {
+test("ranges and types", () => {
   recusa("texto", /objeto/);
   recusa({ modelo: "anthropic/claude-opus-5-5" }, /modelo/);
   recusa({ modelo: "claude-code:opus" }, /modelo/);
@@ -57,21 +57,21 @@ test("faixas e tipos", () => {
   recusa({ respostasLigadas: 1 }, /respostas/);
 });
 
-test("aceita valores válidos nas pontas", () => {
+test("accepts valid edge values", () => {
   const b = validarProspeccao({ modelo: "claude-code", esforco: "high", conta: "conta_1", busca: { profundidade: 20 }, ritmo: { horario: { inicio: 0, fim: 24, dias: [0, 6] } }, cobranca: { escada: [5], mensalidade: 0, entradaPct: 100 }, ensaio: { pix: false } });
   assert.equal(b.modelo, "claude-code"); assert.equal(b.conta, "conta_1"); assert.deepEqual(b.ritmo.horario.dias, [0, 6]);
   assert.equal(b.ensaio.pix, false); assert.equal(b.ensaio.abertura, true);
 });
 
-test("pastaDaProspeccao fica na pasta de dados do cliente", () => {
+test("pastaDaProspeccao stays in client data folder", () => {
   assert.equal(pastaDaProspeccao(PADRAO_CLIENTE, "/h", "pros"), posix.join("/h", PADRAO_CLIENTE.pastaDados, "prospeccao", "pros"));
 });
 
-test("a espera antes de responder e o horário das respostas: padrão, validação e mescla", () => {
+test("wait before answering and answer hours: default, validation and merge", () => {
   const p = validarProspeccao({});
   assert.deepEqual(p.ritmo.whatsapp.resposta, { min: 20, max: 45 });
   assert.deepEqual(p.ritmo.horarioRespostas, { inicio: 8, fim: 22, dias: [0, 1, 2, 3, 4, 5, 6] });
-  // Bloco antigo, sem as chaves novas: vale o padrão.
+  // Old block, without new keys: default applies.
   const antigo = validarProspeccao({ ritmo: { whatsapp: { diario: 12, intervalo: { min: 3, max: 5 } }, horario: { inicio: 9, fim: 18 } } });
   assert.deepEqual([antigo.ritmo.whatsapp.resposta, antigo.ritmo.horarioRespostas.inicio], [{ min: 20, max: 45 }, 8]);
   const b = validarProspeccao({ ritmo: { whatsapp: { resposta: { min: 0, max: 300 } }, horarioRespostas: { inicio: 7, fim: 23 } } });

@@ -1,6 +1,6 @@
-// Parar a qualquer momento, em todo agente (21 dez 2026). O card sem etapa ao vivo na tela (o servidor rodando os testes) mostra o
-// Parar e ouve o Esc; a mensagem que espera fica cinza até a resposta; no gateway (OpenClaw), o Esc com a mensagem esperando para
-// o turno e ela roda em seguida. Servidor real; agente, Claude Code e as rotas da esteira falsos. Fotos: PARAR_FOTOS=<pasta>.
+// Stop any time, on every agent (21 Dec 2026). Card without live stage on screen (server running tests) shows
+// Stop and hears Esc; waiting message stays grey until answer; on gateway (OpenClaw), Esc with message waiting stops
+// turn and it runs next. Real server; fake agent, Claude Code and pipeline routes. Photos: PARAR_FOTOS=<folder>.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
@@ -19,7 +19,7 @@ const FOTOS = process.env.PARAR_FOTOS;
 const sem = { skip: !CHROME, timeout: 60_000 };
 const T = Date.parse('2026-12-21T22:40:00Z');
 const ID = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
-// Agentes inventados: nada aqui depende do nome do Desenvolvedor.
+// Invented agents: nothing here depends on Developer name.
 const AGENTES = {
   'zq-obra-9': { personagem: 'trabalho', instrucoes: '', contas: [], nome: 'Obra', faz: 'Do pedido à PR', criadoEm: '2026-12-03T00:00:00Z', esteira: { etapas: { grill: true, produto: true, dev: true } } },
   'zq-ouvinte-7': { personagem: 'ideias', instrucoes: '', contas: [], nome: 'Ouvinte', faz: 'Trabalha no repo', criadoEm: '2026-12-06T00:00:00Z' },
@@ -76,14 +76,14 @@ async function abrir(t, caminho, { preparar, andamento } = {}) {
 const esperarPost = async (r, url) => { for (let i = 0; i < 80 && !r.posts.some((x) => x.url === url); i++) await r.p.waitForTimeout(50); return r.posts.find((x) => x.url === url); };
 const foto = async (p, nome) => { if (!FOTOS) return; mkdirSync(FOTOS, { recursive: true }); await p.screenshot({ path: join(FOTOS, nome) }); };
 
-// O card no meio dos testes do servidor: nenhum `claude` dele na lista de andamento, só a fase.
+// Card mid server tests: no `claude` of it in progress list, only phase.
 const NOS_TESTES = () => ({
   card: { numero: 7, titulo: 'Botão quadrado', repo: 'acme/app', estado: 'fazendo', etapa: 'dev', conversa: ID(7), atualizado: '2026-12-21T22:40:41Z', pr: null, motivo: null, esperandoVoce: false },
   etapas: [{ etapa: 'grill', estado: 'feita' }, { etapa: 'produto', estado: 'feita' }, { etapa: 'aprovacao', estado: 'feita' }, { etapa: 'dev', estado: 'agora' }, { etapa: 'pr', estado: 'falta' }],
   arquivos: { decisoes: '', spec: '# Spec' }, perguntaAberta: null, podeMandarNaMain: false, andamento: [{ id: 1, texto: 'Rodando os testes do que mudou.', quando: '2026-12-21T22:40:42Z', etapa: true }],
   fase: { nome: 'testes', texto: 'Rodando os testes', desde: T - 60_000 }, podeParar: true, respostas: 0,
 });
-// As rotas da esteira no navegador: o GET devolve `estado.card`; cada POST responde o que o teste combinou.
+// Pipeline routes in browser: GET returns `estado.card`; each POST answers what test arranged.
 function esteiraFalsa(estado, respostas = {}) {
   return async (p) => {
     await p.route('**/api/esteira/**', (rota) => {
@@ -97,7 +97,7 @@ function esteiraFalsa(estado, respostas = {}) {
 }
 const DO_CARD = `/conversa?agente=zq-obra-9&abrir=${ID(7)}`;
 
-test('card nos testes do servidor: o Parar aparece e para o card (sem etapa ao vivo na tela)', sem, async (t) => {
+test('card in server tests: Stop shows and stops card (no live stage on screen)', sem, async (t) => {
   const estado = { card: NOS_TESTES() };
   const r = await abrir(t, DO_CARD, { preparar: esteiraFalsa(estado, { '/api/esteira/parar': () => { estado.card = { ...estado.card, card: { ...estado.card.card, estado: 'travou', motivo: 'Você parou o card.' }, fase: null, podeParar: false }; return { card: estado.card.card }; } }) });
   await r.p.locator('.fase-viva').waitFor();
@@ -109,7 +109,7 @@ test('card nos testes do servidor: o Parar aparece e para o card (sem etapa ao v
   assert.deepEqual(r.erros, []);
 });
 
-// O Esc valeu: a fala fica cheia, sem aviso nenhum, e o sinal vivo ("pensando", ou o cartão da fase) é o que vem logo embaixo dela.
+// Esc counted: talk stays full, without notice, and live signal ("thinking", or phase card) comes right below.
 const cheiaComPensando = (p, fala) => p.waitForFunction((fala) => {
   const x = [...document.querySelectorAll('#conversa > .cv-msg.user')].find((d) => d.textContent.includes(fala));
   if (!x || x.classList.contains('na-fila') || x.querySelector('.cv-fila-card') || /Ele parou para te ouvir|Parando…/.test(x.parentElement.innerText)) return false;
@@ -117,7 +117,7 @@ const cheiaComPensando = (p, fala) => p.waitForFunction((fala) => {
   return Boolean((y?.matches('.digitando') ? y : y?.querySelector('.fase-viva'))?.getClientRects().length);
 }, fala, { timeout: 8000 });
 
-test('card nos testes do servidor: a mensagem fica cinza até a resposta; Esc para o que roda e a faz ser ouvida', sem, async (t) => {
+test('card in server tests: message stays gray until answer; Esc stops what runs and makes it heard', sem, async (t) => {
   const estado = { card: NOS_TESTES() };
   const r = await abrir(t, DO_CARD, { preparar: esteiraFalsa(estado, {
     '/api/esteira/mensagem': () => ({ entregue: false, respondendo: true }),
@@ -129,7 +129,7 @@ test('card nos testes do servidor: a mensagem fica cinza até a resposta; Esc pa
   const cinza = r.p.locator('.cv-msg.user.na-fila', { hasText: 'vamos puxar' });
   await cinza.waitFor();
   assert.match(await cinza.innerText(), /Esc para rodar agora/);
-  // Cinza de verdade: o desenho da fila (tracejada, sem fundo, texto apagado), não a bolha de uma mensagem lida.
+  // Truly grey: queue drawing (dashed, no background, faded text), not read message bubble.
   const tom = (sel) => r.p.locator(sel).evaluate((el) => { const s = getComputedStyle(el); return { contorno: s.outlineStyle, fundo: s.backgroundColor, cor: s.color }; });
   const espera = await tom('.cv-msg.user.na-fila .cv-corpo'), lida = await tom('#conversa .cv-msg.user:not(.na-fila) .cv-corpo');
   assert.equal(espera.contorno, 'dashed'); assert.equal(espera.fundo, 'rgba(0, 0, 0, 0)');
@@ -144,9 +144,9 @@ test('card nos testes do servidor: a mensagem fica cinza até a resposta; Esc pa
   assert.deepEqual(r.erros, []);
 });
 
-// Prova de 21 dez: o Dev acabava de fechar e a tela ainda o mostrava rodando quando a mensagem foi; ela ficou "Guardada para a próxima
-// etapa", sem Esc, e o Esc virou só o Parar. Quem sabe que ninguém a lê é o servidor (`respondendo`): ela fica cinza com o Rodar agora.
-test('card: a etapa que a tela ainda mostra acabou de fechar; o servidor diz que ninguém lê, e o Esc para e a faz ser ouvida', sem, async (t) => {
+// 21 Dec proof: Dev was closing and screen still showed it running when message went; it stayed "Stored for next
+// stage", without Esc, and Esc became only Stop. Who knows nobody reads it is server (`respondendo`): it stays grey with Run now.
+test('card: stage screen still shows just closed; server says nobody reads, Esc stops and makes it heard', sem, async (t) => {
   const estado = { card: NOS_TESTES() };
   const r = await abrir(t, DO_CARD, { andamento: [{ conversa: ID(7), texto: 'prompt da etapa', agente: 'zq-obra-9', card: 7, etapa: 'dev', desde: T }],
     preparar: esteiraFalsa(estado, { '/api/esteira/mensagem': () => ({ entregue: false, respondendo: true }), '/api/esteira/na-frente': () => ({ entregue: true, reaberta: true }) }) });
@@ -163,7 +163,7 @@ test('card: a etapa que a tela ainda mostra acabou de fechar; o servidor diz que
   assert.deepEqual(r.erros, []);
 });
 
-test('card nos testes do servidor: a resposta que chega tira o cinza da mensagem', sem, async (t) => {
+test('card in server tests: arriving answer removes message gray', sem, async (t) => {
   const estado = { card: NOS_TESTES() };
   const r = await abrir(t, DO_CARD, { preparar: esteiraFalsa(estado, { '/api/esteira/mensagem': () => ({ entregue: false, respondendo: true }) }) });
   await r.p.locator('.fase-viva').waitFor();
@@ -181,7 +181,7 @@ test('card nos testes do servidor: a resposta que chega tira o cinza da mensagem
   assert.deepEqual(r.erros, []);
 });
 
-test('gateway (agente inventado): Esc com a mensagem esperando para o turno e ela roda em seguida', { ...sem, timeout: 90_000 }, async (t) => {
+test('gateway (invented agent): Esc with waiting message stops turn and it runs next', { ...sem, timeout: 90_000 }, async (t) => {
   const lote = [{ tipo: 'inicio' }, { tipo: 'passo', fase: 'inicio', id: 'a', rotulo: 'Rodando um comando', detalhe: 'npm test' }];
   const r = await abrir(t, '/conversa?agente=zq-ouvinte-7', { preparar: (p) => p.route('**/api/agente/passos**', (rota) => {
     const desde = new URL(rota.request().url()).searchParams.get('desde');
@@ -211,8 +211,8 @@ test('gateway (agente inventado): Esc com a mensagem esperando para o turno e el
   assert.deepEqual(r.erros, []);
 });
 
-// 22 dez 2026, no celular dele: a mensagem do meio já lida ficou acima do "Parado a pedido" e não rodou. Vai para baixo e roda.
-for (const [lida, falou] of [[true, false], [true, true], [false, false]]) test(`gateway (agente inventado): Parar com a mensagem do meio ${lida ? 'lida e sem resposta' : 'ainda não lida'}${falou ? ', depois de ele já ter escrito' : ''}: ela desce para baixo do Parado e roda`, { ...sem, timeout: 90_000 }, async (t) => {
+// 22 Dec 2026, on his phone: mid message already read stayed above "Stopped on request" and did not run. Goes below and runs.
+for (const [lida, falou] of [[true, false], [true, true], [false, false]]) test(`gateway (invented agent): Stop with middle message${lida ? 'lida e sem resposta' : 'ainda não lida'}${falou ? ', depois de ele já ter escrito' : ''}: it goes below Stopped and runs`, { ...sem, timeout: 90_000 }, async (t) => {
   const lote = [{ tipo: 'inicio' }, ...(falou ? [{ tipo: 'texto', texto: 'Vou ler os oito.' }] : []), { tipo: 'passo', fase: 'inicio', id: 'a', rotulo: 'Lendo', detalhe: 'a.md' }];
   const r = await abrir(t, '/conversa?agente=zq-ouvinte-7', { preparar: (p) => p.route('**/api/agente/passos**', (rota) => {
     const desde = new URL(rota.request().url()).searchParams.get('desde');
@@ -235,8 +235,8 @@ for (const [lida, falou] of [[true, false], [true, true], [false, false]]) test(
   assert.deepEqual(r.erros, []);
 });
 
-// A mesma coisa com a conexão perdida no meio (celular com a tela apagada): a página fecha o turno pela conversa gravada.
-test('gateway (agente inventado): a página perdeu a conexão e o turno foi parado: a do meio sem resposta ainda desce e roda', { ...sem, timeout: 90_000 }, async (t) => {
+// Same with connection lost midway (phone screen off): page closes turn by stored conversation.
+test('gateway (invented agent): page lost connection and turn stopped: unanswered middle one still drops and runs', { ...sem, timeout: 90_000 }, async (t) => {
   const lote = [{ tipo: 'inicio' }, { tipo: 'passo', fase: 'inicio', id: 'a', rotulo: 'Lendo', detalhe: 'a.md' }];
   let conversa = null, vivo = true, cair, envios = 0;
   const r = await abrir(t, '/conversa?agente=zq-ouvinte-7', { preparar: async (p) => {
@@ -268,10 +268,10 @@ test('gateway (agente inventado): a página perdeu a conexão e o turno foi para
   assert.deepEqual(r.erros, []);
 });
 
-// 22 dez 2026: o dono mandou "ok" numa tela, a outra não mostrava o turno rodando, e o segundo "ok" ficou como "Sem resposta:
-// Esta conversa ainda está respondendo". O recado não falhou: a tela passa a mostrar o turno em curso e a mensagem entra nele.
+// 22 Dec 2026: owner sent "ok" on one screen, other did not show turn running, and second "ok" stayed as "No answer:
+// This conversation is still answering". Message did not fail: screen starts showing turn in progress and message enters it.
 for (const [motor, claudeCode] of [['gateway', false], ['Claude Code', true]]) {
-  test(`turno aberto em outra tela (${motor}, agente inventado): a tela mostra o turno e a mensagem entra nele, sem "Sem resposta"`, sem, async (t) => {
+  test(`turn open on another screen (${motor}, invented agent): screen shows turn and message enters it, without "Sem resposta"`, sem, async (t) => {
     let conversa = null; const meio = [];
     const r = await abrir(t, '/conversa?agente=zq-ouvinte-7', { preparar: async (p) => {
       await p.route('**/api/agente/mensagem', (x) => { conversa = JSON.parse(x.request().postData()).conversa; return x.fulfill({ status: 503, json: { erro: 'Esta conversa ainda está respondendo. Aguarde ou abra outra.' } }); });
@@ -292,7 +292,7 @@ for (const [motor, claudeCode] of [['gateway', false], ['Claude Code', true]]) {
   });
 }
 
-test('conversa ocupada sem turno em andamento no servidor: segue como falha, com o motivo e Tentar de novo', sem, async (t) => {
+test('busy conversation without server turn in progress: stays failure, with reason and Try again', sem, async (t) => {
   const r = await abrir(t, '/conversa?agente=zq-ouvinte-7', { preparar: (p) => p.route('**/api/agente/mensagem', (x) => x.fulfill({ status: 503, json: { erro: 'Esta conversa ainda está respondendo. Aguarde ou abra outra.' } })) });
   await r.p.locator('#pedido').fill('oi'); await r.p.keyboard.press('Enter');
   await r.p.getByText('Sem resposta').waitFor();

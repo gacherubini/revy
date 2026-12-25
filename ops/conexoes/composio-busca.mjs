@@ -1,11 +1,11 @@
-// Modo busca do adaptador da Composio (composio-mcp.mjs, BRAIN_COMPOSIO_BUSCA=1): no lugar de uma tool por ação dos apps,
-// duas. O Claude Code adia as tools dos MCPs, mas manda o NOME de cada uma em toda chamada: com as contas da Revy eram 426
-// nomes da Composio, uns 20 mil caracteres por chamada (20 dez 2026). Aqui vão dois nomes e a instrução do servidor, que diz
-// quais apps estão ligados. O resto é o mesmo adaptador: a lista é a de `listar()` (só o que a entrada pode usar, com o
-// parâmetro `conta`) e a execução é `executar()` (lista fechada e contas conferidas de novo).
-// O "sim" continua por ação: o hook de aprovação do Claude Code troca `usar_ferramenta` pela tool de verdade
-// (ops/claude-code/aprovacao-espera.mjs, chamadaDeVerdade) antes da regra de sempre.
-// Módulo puro, sem rede nem disco: o hook o importa só pelos nomes.
+// Search mode of the Composio adapter (composio-mcp.mjs, BRAIN_COMPOSIO_BUSCA=1): instead of one tool per app action,
+// two. Claude Code defers MCP tools, but sends the NAME of each in every call: with Revy's accounts there were 426
+// Composio names, some 20 thousand characters per call (20 Dec 2026). Here go two names and the server instruction, which says
+// which apps are connected. The rest is the same adapter: the list is `listar()`'s (only what the entry may use, with the
+// `conta` parameter) and execution is `executar()` (closed list and accounts checked again).
+// The "yes" remains per action: the Claude Code approval hook swaps `usar_ferramenta` for the real tool
+// (ops/claude-code/aprovacao-espera.mjs, chamadaDeVerdade) before the usual rule.
+// Pure module, no network or disk: the hook imports it only for the names.
 
 export const BUSCAR = 'buscar_ferramenta';
 export const USAR = 'usar_ferramenta';
@@ -14,10 +14,10 @@ export const MAX_ACHADOS = 15;
 
 const toolkitPeloNome = (tool) => String(tool).split('_')[0].toLowerCase();
 const palavras = (s) => String(s ?? '').toLowerCase().split(/[^a-z0-9]+/).filter((p) => p.length >= 2);
-// "email" acha "emails" e "issue" acha "issues": prefixo comum de 4 letras ou mais vale como a mesma palavra.
+// "email" finds "emails" and "issue" finds "issues": a common prefix of 4 letters or more counts as the same word.
 const casa = (p, termo) => p === termo || (p.length >= 4 && termo.length >= 4 && (p.startsWith(termo) || termo.startsWith(p)));
 
-// Os apps da entrada, a partir da lista que ela pode usar: o mesmo corte das contas que a lista já fez.
+// The entry's apps, from the list it may use: the same account cut the list already made.
 export const appsDaLista = (lista, toolkitDe = toolkitPeloNome) => [...new Set(lista.map((t) => toolkitDe(t.name)))].sort();
 
 export function ferramentasDaBusca(apps) {
@@ -57,9 +57,9 @@ export const instrucoesDaBusca = (apps) => apps.length
   ? `Apps conectados pela Composio: ${apps.join(', ')}. Para usar um deles: ${BUSCAR} com o que fazer (em inglês), depois ${USAR} com o nome e os argumentos que a busca devolveu. Ação com efeito pede o "sim" da pessoa.`
   : null;
 
-// As tools da lista que casam com a consulta, das que mais casam para as que menos: palavra no nome vale 3, só na descrição
-// vale 1. Sem palavra na consulta, as do app (ou da lista) em ordem. Cada achado leva o esquema inteiro, para o modelo chamar
-// `usar_ferramenta` sem outra volta.
+// The list tools matching the query, from best to worst match: a word in the name is worth 3, only in the description
+// it is worth 1. Without a word in the query, those of the app (or the list) in order. Each find carries the whole schema, for the model to call
+// `usar_ferramenta` without another round.
 export function buscarFerramentas(lista, { consulta, app, limite } = {}, toolkitDe = toolkitPeloNome) {
   const termos = [...new Set(palavras(consulta))];
   const n = Number.isInteger(limite) ? Math.min(Math.max(limite, 1), MAX_ACHADOS) : ACHADOS_PADRAO;

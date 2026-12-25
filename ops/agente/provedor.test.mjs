@@ -8,7 +8,7 @@ import { SEM_SALDO, lerProvedores, medirProvedores, problemasDoProvedor, provedo
 import { rodadaDoVigia, verificar } from "../operacao/vigia.mjs";
 import { arquivoPessoas, arquivoTetos } from "../comum/caminhos.mjs";
 
-// 12h de sábado em São Paulo.
+// 12h Saturday in São Paulo.
 const AGORA = Date.parse("2026-10-10T15:00:00Z");
 const MIN = 60 * 1000;
 const HORA = 60 * MIN;
@@ -22,10 +22,10 @@ function raiz() {
   return r;
 }
 
-// Resposta de GET /user/balance no formato de https://api-docs.deepseek.com/api/get-user-balance.
+// Response of GET /user/balance in the format of https://api-docs.deepseek.com/api/get-user-balance.
 const saldo = (total, { moeda = "USD", disponivel = true } = {}) => ({ is_available: disponivel, balance_infos: [{ currency: moeda, total_balance: total, granted_balance: "0.00", topped_up_balance: total }] });
 
-// Um provedor de mentira: anota cada pedido e responde por host.
+// A fake provider: records each request and answers by host.
 function rede({ go = 200, deepseek = saldo("12.50") } = {}) {
   const pedidos = [];
   const buscar = async (url, init) => {
@@ -43,17 +43,17 @@ function rede({ go = 200, deepseek = saldo("12.50") } = {}) {
 const medir = (r, net, extra = {}) => medirProvedores({ raiz: r, ambiente: CHAVES, buscar: net.buscar, agora: AGORA, ...extra });
 const de = (r, id) => situacaoDosProvedores(r).find((p) => p.id === id);
 
-test("principal e reserva saem da config do gateway", () => {
+test("main and fallback come from gateway config", () => {
   assert.deepEqual(provedoresDaConfig().map((p) => [p.id, p.papel, p.ref]), [["opencode-go", "principal", "opencode-go/deepseek-v4.1-flash"], ["deepseek", "reserva", "deepseek/deepseek-flash"]]);
 });
 
-test("antes da primeira medição nada é afirmado e nada é problema", () => {
+test("before first measurement nothing is asserted and nothing is problem", () => {
   const r = raiz();
   assert.deepEqual(situacaoDosProvedores(r).map((p) => [p.estado, p.saldo, p.motivo, p.quando]), [["sem-medicao", null, "ainda não medido", null], ["sem-medicao", null, "ainda não medido", null]]);
   assert.deepEqual(problemasDoProvedor(r), []);
 });
 
-test("DeepSeek: lê o saldo no formato da doc; OpenCode Go: chamada de 1 token e saldo nulo com motivo fixo", async () => {
+test("DeepSeek: reads balance in doc format; OpenCode Go: 1-token call and null balance with fixed reason", async () => {
   const r = raiz();
   const net = rede();
   await medir(r, net);
@@ -71,14 +71,14 @@ test("DeepSeek: lê o saldo no formato da doc; OpenCode Go: chamada de 1 token e
   assert.deepEqual(problemasDoProvedor(r), []);
 });
 
-test("a chave nunca vai para o arquivo de estado nem para o que o painel lê", async () => {
+test("key never goes to state file nor to what dashboard reads", async () => {
   const r = raiz();
   await medir(r, rede({ go: 401, deepseek: 401 }));
   const tudo = readFileSync(join(r, ".git/brain-provedor.json"), "utf8") + JSON.stringify(situacaoDosProvedores(r)) + JSON.stringify(problemasDoProvedor(r));
   for (const segredo of ["CHAVE_SECRETA", "CORPO_DE_ERRO", "Bearer"]) assert.ok(!tudo.includes(segredo), segredo);
 });
 
-test("chave recusada, saldo zerado e provedor mudo viram problema com texto fixo", async () => {
+test("refused key, zero balance and silent provider become problem with fixed text", async () => {
   const casos = [
     [{ go: 401 }, "provedor:opencode-go", "provedor opencode-go (principal): chave recusada"],
     [{ go: 402 }, "provedor:opencode-go", "provedor opencode-go (principal): sem saldo ou cota esgotada"],
@@ -96,20 +96,20 @@ test("chave recusada, saldo zerado e provedor mudo viram problema com texto fixo
   }
 });
 
-test("saldo abaixo do piso avisa, e o piso vem de config/tetos.json", async () => {
+test("balance below floor warns, and floor comes from config/tetos.json", async () => {
   const r = raiz();
   await medir(r, rede({ deepseek: saldo("1.50") }));
   assert.deepEqual(problemasDoProvedor(r), [{ chave: "provedor:deepseek:piso", detalhe: "provedor deepseek (reserva): saldo em US$ 1.50, abaixo do piso de US$ 2.00" }]);
   assert.equal(de(r, "deepseek").abaixoDoPiso, true);
   writeFileSync(arquivoTetos(r), JSON.stringify({ pisoSaldo: { USD: 1 } }));
   assert.deepEqual(problemasDoProvedor(r), []);
-  // Conta em yuan usa o piso em yuan.
+  // A yuan account uses the floor in yuan.
   const cny = raiz();
   await medir(cny, rede({ deepseek: saldo("10.00", { moeda: "CNY" }) }));
   assert.equal(problemasDoProvedor(cny)[0].detalhe, "provedor deepseek (reserva): saldo em CN¥ 10.00, abaixo do piso de CN¥ 15.00");
 });
 
-test("sem chave não há chamada nem problema: o painel mostra o motivo", async () => {
+test("without key there is no call or problem: dashboard shows reason", async () => {
   const r = raiz();
   const net = rede();
   await medirProvedores({ raiz: r, ambiente: { OPENCODE_API_KEY: "CHAVE_SECRETA_GO", DEEPSEEK_API_KEY: "" }, buscar: net.buscar, agora: AGORA });
@@ -118,14 +118,14 @@ test("sem chave não há chamada nem problema: o painel mostra o motivo", async 
   assert.deepEqual(problemasDoProvedor(r), []);
 });
 
-test("a chamada que gasta token sai uma vez por dia; o saldo, a cada 15 minutos", async () => {
+test("token-spending call runs once a day; balance, every 15 minutes", async () => {
   const r = raiz();
   const net = rede();
-  // Rodadas de 5 em 5 minutos durante 3 horas.
+  // Rounds every 5 minutes for 3 hours.
   for (let t = 0; t <= 3 * HORA; t += 5 * MIN) await medir(r, net, { agora: AGORA + t });
   assert.equal(net.para("opencode.ai").length, 1);
   assert.equal(net.para("deepseek.com").length, 13);
-  // Na madrugada seguinte ainda não; depois das 6h de São Paulo, de novo.
+  // Not yet in the next small hours; after 6h São Paulo, again.
   await medir(r, net, { agora: Date.parse("2026-10-11T08:00:00Z") });
   assert.equal(net.para("opencode.ai").length, 1);
   await medir(r, net, { agora: Date.parse("2026-10-11T09:05:00Z") });
@@ -135,7 +135,7 @@ test("a chamada que gasta token sai uma vez por dia; o saldo, a cada 15 minutos"
   assert.equal(net.para("opencode.ai").length, 3);
 });
 
-test("enquanto falha, confere de novo a cada rodada, e o problema some quando volta", async () => {
+test("while failing, rechecks each round, and problem vanishes when back", async () => {
   const r = raiz();
   const ruim = rede({ go: 401 });
   await medir(r, ruim);
@@ -145,7 +145,7 @@ test("enquanto falha, confere de novo a cada rodada, e o problema some quando vo
   assert.deepEqual(problemasDoProvedor(r), []);
 });
 
-test("arquivo de estado editado à mão só passa campos conferidos", () => {
+test("hand-edited state file only passes checked fields", () => {
   const r = raiz();
   writeFileSync(join(r, ".git/brain-provedor.json"), JSON.stringify({
     deepseek: { estado: "ok", quando: AGORA, saldo: { valor: 3, moeda: "USD", extra: "VAZOU" }, chave: "VAZOU" },
@@ -157,7 +157,7 @@ test("arquivo de estado editado à mão só passa campos conferidos", () => {
   assert.deepEqual(lerProvedores(r), {});
 });
 
-test("o vigia lê o problema do provedor e só manda email na segunda rodada seguida", async () => {
+test("watchdog reads provider problem and only emails on second round in a row", async () => {
   const r = raiz();
   const gateway = async () => ({ json: async () => ({ ready: true, failing: [] }) });
   await medir(r, rede({ deepseek: 401 }));

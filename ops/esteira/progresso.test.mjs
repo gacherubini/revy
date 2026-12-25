@@ -1,4 +1,4 @@
-// O progresso do card: só trabalho feito, nunca diminui, 100 só com a PR pronta; a frase do agora, o modo e a contagem.
+// Card progress: only work done, never decreases, 100 only with PR ready; the now sentence, mode and count.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { PESOS, caminhoDoCard, contagemDosCards, emAndamento, modoDoCard, progressoDoCard, proximasEtapas } from "./progresso.mjs";
@@ -12,7 +12,7 @@ const ev = (tipo, dados = {}) => ({ tipo, dados });
 const etapa = (e) => ev("etapa", { etapa: e, nova: true });
 const lote = (de, ate, total) => ev("entregas", { de, ate, total });
 const ver = (c, eventos, o = {}) => progressoDoCard({ card: c, eventos, ligadas: LIGADAS, partes: 4, ...o });
-// A ordem que vem: o Review e a Segurança juntos, depois o QA.
+// The coming order: Review and Security together, then QA.
 const ordemNova = (c, ligadas) => {
   if (c.etapa === "dev") return ["review", "seguranca"];
   if (c.etapa === "review" || c.etapa === "seguranca") return "qa";
@@ -20,7 +20,7 @@ const ordemNova = (c, ligadas) => {
   return seguinte(c, ligadas);
 };
 
-test("o caminho sai da função da ordem: a de hoje, a rápida e a nova com duas etapas juntas", () => {
+test("path comes from order function: today's, rapid and new with two stages together", () => {
   assert.deepEqual(caminhoDoCard(card(), LIGADAS), [["grill"], ["produto"], ["aprovacao"], ["dev"], ["review"], ["qa"], ["pr"]]);
   assert.deepEqual(caminhoDoCard(card(), { ...LIGADAS, seguranca: true }).slice(3), [["dev"], ["review", "seguranca"], ["qa"], ["pr"]]);
   assert.deepEqual(caminhoDoCard(card({ nivel: "rapida" }), LIGADAS), [["grill"], ["dev"], ["review"], ["pr"]]);
@@ -29,7 +29,7 @@ test("o caminho sai da função da ordem: a de hoje, a rápida e a nova com duas
   assert.deepEqual(caminhoDoCard(card(), LIGADAS, () => "dev").flat(), ["grill", "dev", "pr"], "ordem que dá volta não prende");
 });
 
-test("a dupla da revisão: o seguinte diz só o Review, e a Segurança entra junto quando o card precisa dela", () => {
+test("review pair: next says Review only, and Security enters along when card needs it", () => {
   const deLa = {
     seguinte: (c, l) => (c.etapa === "dev" ? "review" : c.etapa === "review" || c.etapa === "seguranca" ? "qa" : c.etapa === "qa" ? "pr" : seguinte(c, l)),
     DA_REVISAO: ["review", "seguranca"], precisa: (c, e) => e !== "seguranca" || c.nivel === "cuidadosa",
@@ -39,7 +39,7 @@ test("a dupla da revisão: o seguinte diz só o Review, e a Segurança entra jun
   assert.deepEqual(caminhoDoCard(card(), LIGADAS, proxima).slice(3), [["dev"], ["review"], ["qa"], ["pr"]]);
 });
 
-test("anda pelas etapas e pelos tickets; o relógio não muda nada; 100 só com a PR pronta", () => {
+test("walks stages and tickets; clock changes nothing; 100 only with PR ready", () => {
   const passos = [[etapa("grill"), "grill"], [ev("concluida", { etapa: "grill" })], [etapa("produto"), "produto"], [ev("concluida", { etapa: "produto" })], [etapa("dev"), "dev"],
     [lote(0, 1, 4)], [lote(1, 3, 4)], [lote(3, 4, 4)], [etapa("qa"), "qa"], [ev("qa")], [etapa("review"), "review"], [ev("review")]];
   const lidos = [], pcts = [];
@@ -53,7 +53,7 @@ test("anda pelas etapas e pelos tickets; o relógio não muda nada; 100 só com 
   for (const estado of ["pr-pronta", "conferir", "feito"]) assert.equal(ver(card({ estado, etapa: "review" }), lidos).pct, 100, estado);
 });
 
-test("devolvido pela revisão: fica onde estava, com corrigindo; a checagem vermelha do próprio Dev não é correção", () => {
+test("returned by review: stays where was, fixing; Dev own red check is not correction", () => {
   const ate = [ev("concluida", { etapa: "grill" }), ev("concluida", { etapa: "produto" }), etapa("dev"), lote(0, 4, 4), etapa("qa"), ev("qa"), etapa("review")];
   const antes = ver(card({ etapa: "review" }), ate);
   assert.equal(antes.corrigindo, false);
@@ -67,7 +67,7 @@ test("devolvido pela revisão: fica onde estava, com corrigindo; a checagem verm
   assert.equal(ver(card(), [etapa("dev"), ev("volta", { origem: "checagem" })]).corrigindo, false);
 });
 
-test("nunca diminui: nível que sobe, plano que cresce e pesos de cada nível", () => {
+test("never decreases: rising level, growing plan and each level weights", () => {
   const rapida = card({ nivel: "rapida", etapa: "review" });
   const lidos = [ev("concluida", { etapa: "grill" }), etapa("dev"), lote(0, 1, 1), etapa("review")];
   const antes = ver(rapida, lidos, { partes: null }).pct;
@@ -77,7 +77,7 @@ test("nunca diminui: nível que sobe, plano que cresce e pesos de cada nível", 
   assert.equal(ver(card(), dois, { partes: 9 }).pct, ver(card(), dois, { partes: 4 }).pct);
 });
 
-test("nunca diminui: cards sorteados, evento a evento, com volta, nível que sobe e as duas ordens", () => {
+test("never decreases: drawn cards, event by event, with round, rising level and both orders", () => {
   let semente = 3;
   const r = (n) => { semente = (semente * 48271) % 2147483647; return semente % n; };
   for (let caso = 0; caso < 300; caso++) {
@@ -101,7 +101,7 @@ test("nunca diminui: cards sorteados, evento a evento, com volta, nível que sob
   }
 });
 
-test("nunca diminui: ligar ou desligar etapas no Configurar no meio do card só vale na etapa seguinte, e não puxa a barra para trás", () => {
+test("never decreases: turning stages on or off in Settings mid card counts only next stage, and does not pull bar back", () => {
   const sem = ["grill", "produto", "design", "dev", "qa", "review"], com = [...sem, "seguranca"];
   const comeco = (e, ligadas) => ev("etapa", { etapa: e, nova: true, ligadas });
   const passos = [[comeco("grill", sem), "grill"], [ev("concluida", { etapa: "grill" })], [comeco("produto", sem), "produto"], [ev("concluida", { etapa: "produto" })], [comeco("dev", sem), "dev"],
@@ -110,7 +110,7 @@ test("nunca diminui: ligar ou desligar etapas no Configurar no meio do card só 
   let agora = "grill", maior = 0;
   for (const [e, muda] of passos) {
     lidos.push(e); agora = muda ?? agora;
-    // A tela relê o card com a Segurança desligada, ligada e desligada de novo, entre dois eventos.
+    // Screen rereads card with Security off, on and off again, between two events.
     for (const seguranca of [false, true, false]) {
       const { pct } = ver(card({ etapa: agora }), lidos, { ligadas: { ...LIGADAS, seguranca } });
       assert.ok(pct >= maior && pct < 100, `${maior} -> ${pct} em ${JSON.stringify(e)}, segurança ${seguranca}`);
@@ -120,13 +120,13 @@ test("nunca diminui: ligar ou desligar etapas no Configurar no meio do card só 
   assert.ok(maior > 90, String(maior));
 });
 
-test("nunca diminui: o plano reescrito que encolhe e cresce de novo", () => {
+test("never decreases: rewritten plan shrinking and growing again", () => {
   const lidos = [etapa("dev"), lote(0, 2, 4)];
   const pcts = [4, 3, 4, 9].map((partes) => ver(card(), lidos, { partes }).pct);
   assert.deepEqual(pcts, [...pcts].sort((a, b) => a - b));
 });
 
-test("depois da PR: o CI que falhou e o pedido do dono seguem em 100, com a frase certa", () => {
+test("after PR: failed CI and owner request stay at 100, with right sentence", () => {
   const lidos = [etapa("dev"), lote(0, 4, 4), etapa("qa"), ev("qa"), etapa("review"), ev("review"), ev("pr", { pr: "x" })];
   const ci = ver(card({ pr: "x" }), [...lidos, ev("volta", { origem: "ci" })]);
   assert.deepEqual(ci, { pct: 100, corrigindo: true, frase: "Corrigindo o teste que falhou no GitHub" });
@@ -135,7 +135,7 @@ test("depois da PR: o CI que falhou e o pedido do dono seguem em 100, com a fras
   assert.deepEqual(ver(card({ pr: "x" }), pedido), { pct: 100, corrigindo: true, frase: "Fazendo o que você pediu" });
 });
 
-test("a frase diz a parte do plano, a etapa, as duas juntas e quem espera quem", () => {
+test("sentence says plan part, stage, two together and who waits whom", () => {
   const frase = (c, eventos = [], o) => ver(card(c), eventos, o).frase;
   assert.equal(frase({}, [etapa("dev"), lote(0, 1, 4)]), "Escrevendo o código, parte 2 de 4");
   assert.equal(frase({}, [etapa("dev")], { partes: null }), "Escrevendo o código");
@@ -157,7 +157,7 @@ test("a frase diz a parte do plano, a etapa, as duas juntas e quem espera quem",
   assert.equal(frase({ etapa: "inventada" }), "Trabalhando");
 });
 
-test("etapas em andamento: a que fechou sai, a do Dev derruba as conferências", () => {
+test("running stages: closed one leaves, Dev one takes down checks", () => {
   assert.deepEqual(emAndamento(card({ etapa: "review" }), [etapa("review"), etapa("seguranca")]), ["review", "seguranca"]);
   assert.deepEqual(emAndamento(card({ etapa: "review" }), [etapa("review"), etapa("seguranca"), ev("review")]), ["seguranca"]);
   assert.deepEqual(emAndamento(card({ etapa: "review" }), [etapa("review"), ev("review")]), ["review"], "entre um e outro, a do card");
@@ -167,22 +167,22 @@ test("etapas em andamento: a que fechou sai, a do Dev derruba as conferências",
   assert.deepEqual(emAndamento(card({ estado: "na-fila" }), [etapa("dev")]), []);
 });
 
-test("card antigo, sem evento nenhum ou com evento torto, não quebra", () => {
+test("old card, without events or crooked event, does not break", () => {
   for (const eventos of [[], [{ tipo: "entregas" }, { tipo: "etapa", dados: null }, { tipo: "nivel" }, { tipo: "volta" }, { tipo: "subcard", dados: { subcard: "x" } }]]) {
     const r = ver(card({ nivel: null, tamanho: null, tela: null, tipo: null }), eventos, { partes: null });
     assert.ok(Number.isInteger(r.pct) && r.pct >= 0 && r.pct < 100);
   }
-  // Card de antes do evento `entregas`: vale o ticket em que ele está.
+  // Card from before the `entregas` event: the ticket it is on counts.
   assert.ok(ver(card({ subcard: 2 }), [etapa("dev"), ev("subcard", { subcard: 2 })]).pct > ver(card(), [etapa("dev")]).pct);
   assert.equal(ver(card({ estado: "cancelado" }), []).frase, "Cancelado");
 });
 
-test("os pesos mudam a barra: o Dev que pesa mais anda mais", () => {
+test("weights change bar: heavier Dev walks more", () => {
   const lidos = [etapa("dev"), lote(0, 4, 4)];
   assert.ok(ver(card(), lidos, { pesos: () => ({ ...PESOS, dev: PESOS.dev * 4 }) }).pct > ver(card(), lidos).pct);
 });
 
-test("modo: o nível e o motivo do último evento que o levou até ele; sem evento, sem motivo", () => {
+test("mode: level and reason of last event taking to it; without event, no reason", () => {
   assert.deepEqual(modoDoCard(card(), []), { nivel: "normal", motivo: null, por: null });
   const grill = ev("nivel", { de: null, para: "normal", por: "grill", motivo: "Tela nova na conversa" });
   assert.deepEqual(modoDoCard(card(), [grill]), { nivel: "normal", motivo: "Tela nova na conversa", por: "grill" });
@@ -193,7 +193,7 @@ test("modo: o nível e o motivo do último evento que o levou até ele; sem even
   assert.equal(modoDoCard(card({ nivel: null, estado: "grill", etapa: "grill" }), []), null, "o Grill ainda não escolheu");
 });
 
-test("contagem: cada card num lugar só; terminado e cancelado ficam de fora", () => {
+test("count: each card in one place only; finished and cancelled stay out", () => {
   const c = (estado, esperandoVoce = false) => ({ estado, esperandoVoce });
   assert.deepEqual(contagemDosCards([c("pr-pronta"), c("pr-pronta", true), c("travou", true), c("fazendo"), c("grill", true), c("grill"), c("na-fila"), c("feito"), c("cancelado"), c("conferir", true)]),
     { prontas: 1, esperando: 4, trabalhando: 2, fila: 1 });

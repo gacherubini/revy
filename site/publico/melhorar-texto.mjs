@@ -1,5 +1,5 @@
-// "Melhorar com IA" do Configurar, numa janela: a espera, a sugestão, "O que mudar?" e usar ou descartar. Nada grava aqui: usar o
-// texto troca o que está nos campos, e o Salvar da página é que grava.
+// Settings "Improve with AI", in a window: the wait, suggestion, "What to change?" and use or discard. Nothing writes here: using the
+// text swaps what is in the fields, and the page's Save writes.
 import { tx, txHtml } from './idioma.mjs';
 import { criarJanela } from './agente-janelas.mjs';
 import { mostrarAviso } from './toast.mjs';
@@ -8,8 +8,8 @@ import { limiteInstrucoes } from './agente-form.mjs';
 
 const osso = (classe) => `<span class="osso ${classe}"></span>`;
 
-// `melhorar(corpo, sinal)` chama a IA; `ler()` devolve { nome, faz, instrucoes }; `trocar({ faz, instrucoes })` escreve nos campos;
-// `semTexto()` roda quando não há o que melhorar.
+// `melhorar(corpo, sinal)` calls the AI; `ler()` returns { nome, faz, instrucoes }; `trocar({ faz, instrucoes })` writes into the fields;
+// `semTexto()` runs when there is nothing to improve.
 export function montarMelhorar({ botao, melhorar, ler, trocar, semTexto }) {
   let pedido = null, sugestao = null;
   const j = criarJanela({ id: 'dlg-melhorar', aoFechar: () => { parar(); sugestao = null; el('ajuste').value = ''; } });
@@ -20,12 +20,12 @@ export function montarMelhorar({ botao, melhorar, ler, trocar, semTexto }) {
   j.pe.innerHTML = txHtml`<button type="button" class="cf-bt" data-ai="cancelar" data-fechar>Cancelar</button><button type="button" class="cf-bt" data-ai="descartar" data-fechar hidden>Descartar</button><button type="button" class="cf-bt" data-ai="denovo" hidden>Tentar de novo</button><button type="button" class="cf-bt cheio" data-ai="usar" hidden>Usar este texto</button>`;
   j.pe.hidden = false;
   const el = (n) => j.el.querySelector(`[data-ai="${n}"]`);
-  // Para o pedido em curso; a resposta atrasada dele é ignorada.
+  // Stops the request in progress; its late response is ignored.
   function parar() { pedido?.abort(); pedido = null; }
   function pintar(erro = '') {
     const esperando = pedido !== null, tem = sugestao !== null && !esperando;
     j.titulo.textContent = esperando ? tx('Reescrevendo o seu texto…') : tem ? tx('É isso que você quer?') : tx('Melhorar com IA');
-    el('espera').hidden = !esperando; el('anel').innerHTML = esperando ? anelHtml(22) : ''; // o anel só existe enquanto se espera
+    el('espera').hidden = !esperando; el('anel').innerHTML = esperando ? anelHtml(22) : ''; // the ring only exists while waiting
     el('sug').hidden = !tem;
     el('erro').textContent = erro; el('erro').hidden = !erro;
     el('cancelar').hidden = tem; el('descartar').hidden = el('usar').hidden = !tem; el('denovo').hidden = esperando || tem;
@@ -45,7 +45,7 @@ export function montarMelhorar({ botao, melhorar, ler, trocar, semTexto }) {
       sugestao = { faz: d.faz.slice(0, 160), instrucoes: d.instrucoes.slice(0, limiteInstrucoes) };
       el('ajuste').value = '';
     } catch (x) { if (pedido !== meu) return; erro = x.message; }
-    // Com sugestão na tela, o erro aparece embaixo dela e ela continua valendo.
+    // With a suggestion on screen, the error appears below it and it remains valid.
     pedido = null; pintar(erro);
     el('sug-instrucoes').scrollTop = 0; j.meio.scrollTop = erro ? j.meio.scrollHeight : 0;
     el(sugestao ? 'usar' : 'denovo').focus({ preventScroll: true });
@@ -56,7 +56,7 @@ export function montarMelhorar({ botao, melhorar, ler, trocar, semTexto }) {
     trocar(novo); j.fechar();
     mostrarAviso(tx('Texto trocado.'), { ms: 10000, acao: { texto: tx('Desfazer'), fazer: () => {
       const agora = ler();
-      // Quem já escreveu por cima não perde o que escreveu.
+      // Who already typed over it does not lose what they typed.
       if (agora.faz !== novo.faz || agora.instrucoes !== novo.instrucoes) { mostrarAviso(tx('O texto já mudou depois da troca.')); return; }
       trocar({ faz, instrucoes }); mostrarAviso(tx('Voltou o seu texto.')); botao.focus();
     } } });

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// Os crons aprovados (config/crons.json) e quem os executa. A aprovação grava em
-// ops/empresa/brain.mjs; este arquivo valida o horário, decide o que está devido e roda.
-// Não importa ops/empresa/brain.mjs: é o brain que importa este.
+// The approved crons (config/crons.json) and who runs them. Approval writes in
+// ops/empresa/brain.mjs; this file validates the schedule, decides what is due and runs.
+// It does not import ops/empresa/brain.mjs: brain is the one that imports this.
 //
 // Uso:
 //   node ops/aprovacao/crons.mjs listar | remover <id> | log [n]   [--raiz <dir>]
@@ -28,30 +28,30 @@ import { OPEN_SOURCE } from "../open-source/config.mjs";
 const JANELA_MAX_MS = 60 * 60 * 1000;
 const NAO_RODOU = "não rodou, o servidor estava parado";
 const NADA = "NADA A ENVIAR";
-// Vai na frente de todo pedido agendado. Sem isto o modelo responde "já apontou, sem lembrete"
-// em vez da sentinela, e a pessoa receberia mensagem todo dia (medido em 10 out 2026).
-// Mas lembrete e mensagem fixa não são conferência: em 11 nov 2026 "mandar mensagem ao dono pedindo o
-// relatório X de exemplo" virou NADA A ENVIAR porque o modelo achou o "X de exemplo" um marcador. A rotina já
-// foi aprovada pelo dono: pedido de mandar, lembrar ou perguntar algo é a mensagem, sempre.
+// Goes in front of every scheduled request. Without this the model answers "already logged, no reminder"
+// instead of the sentinel, and the person would get a message every day (measured on 10 Oct 2026).
+// But a reminder and a fixed message are not a check: on 11 Nov 2026 "send a message to the owner asking for
+// example report X" became NADA A ENVIAR because the model took the "example X" for a placeholder. The routine
+// was already approved by the owner: a request to send, remind or ask something is the message, always.
 export const PREAMBULO = `[Execução agendada, aprovada pelo dono, sem ninguém do outro lado. Se existir skill para este pedido no SKILLS.md, abra e siga. Se o pedido é mandar, lembrar ou perguntar algo a alguém, a sua resposta é essa mensagem, escrita para quem vai ler, mesmo que o texto pareça um exemplo ou teste; nunca ${NADA}. Só quando o pedido é conferir algo e não há nada a avisar, responda exatamente ${NADA}. Não faça perguntas nem ofertas.]\n`;
-// A skill lembretes grava o pedido como "Lembrete: <o quê>". Se mesmo assim o modelo calar ou responder a
-// sentinela, o lembrete sai com o texto do pedido: lembrete que não chega não serve para nada.
+// The lembretes skill writes the request as "Lembrete: <what>". If even so the model stays silent or answers the
+// sentinel, the reminder goes out with the request text: a reminder that does not arrive is useless.
 const eLembrete = (pedido) => /^(?:lembrete|reminder)\b/i.test(String(pedido).trim());
-// Lembrete com minuto, hora, dia e mês fixos e qualquer dia da semana é de uma vez ("daqui 3 minutos", "dia 12 às 8h"):
-// entregue, sai da lista. Antes ficava e voltaria a disparar no mesmo dia do ano seguinte (VPS, 03/12/2026).
+// A reminder with fixed minute, hour, day and month and any weekday is one-off ("in 3 minutes", "on the 12th at 8"):
+// once delivered, it leaves the list. Before, it stayed and would fire again on the same day of the following year (VPS, 03/12/2026).
 export const eDeUmaVez = (c) => {
   const campos = String(c.horario ?? "").trim().split(/\s+/);
   return eLembrete(c.pedido) && campos.length === 5 && campos.slice(0, 4).every((v) => /^\d+$/.test(v)) && campos[4] === "*";
 };
-// Desligada pela tela de rotinas (peça 11): fica no arquivo e não roda. Sem o campo, ligada.
+// Turned off in the routines screen (piece 11): stays in the file and does not run. Without the field, on.
 export const rotinaLigada = (c) => c?.ligada !== false;
-// A rotina como está no arquivo agora, ou null se saiu ou foi desligada: a rodada lê a lista uma vez e pode levar minutos, e
-// nesse meio-tempo a pessoa desliga uma ou apaga o agente dela.
+// The routine as it is in the file now, or null if it left or was turned off: the run reads the list once and may take minutes, and
+// meanwhile the person turns one off or deletes its agent.
 export function rotinaAgora(raiz, id) {
   try { return lerCrons(raiz).find((c) => c.id === id && rotinaLigada(c)) ?? null; } catch { return null; }
 }
-// A última execução de cada cron, em palavras, pelo crons.log. Sem isto o agente dizia "não rodou" de uma rotina
-// que rodou e respondeu NADA A ENVIAR (11 nov 2026), e propunha outra no lugar.
+// The last run of each cron, in words, from crons.log. Without this the agent said "it did not run" about a routine
+// that ran and answered NADA A ENVIAR (11 Nov 2026), and proposed another in its place.
 export function ultimasExecucoes(raiz) {
   const arq = arquivoCronsLog(raiz);
   if (!existsSync(arq)) return {};
@@ -64,16 +64,16 @@ export function ultimasExecucoes(raiz) {
   return Object.fromEntries(Object.entries(ultimas).map(([id, x]) => [id,
     `${hora(x.quando)}, ${x.entregue ? "mensagem entregue" : x.erro ? `falhou (${x.erro})` : x.motivo === "nada a enviar" ? "rodou, mas não mandou nada (achou que não havia o que avisar)" : `nada entregue (${x.motivo ?? "sem motivo"})`}`]));
 }
-// Destinos do `enviaPara`: "rotinas" e "alertas" (tópicos do grupo no Telegram), "dono" (o chat privado do dono) ou o slug
-// da pessoa dona, que vira "dono". Número de telefone e JID de grupo (`...@g.us`) não são destino: o canal é o Telegram.
+// Destinations of `enviaPara`: "rotinas" and "alertas" (topics of the Telegram group), "dono" (the owner's private chat) or the slug
+// of the owner person, which becomes "dono". A phone number and a group JID (`...@g.us`) are not destinations: the channel is Telegram.
 const ERRO_TELEFONE = 'destino de número de telefone ou de grupo não vale: use "rotinas", "alertas", "dono" ou o slug de uma pessoa';
 export const eDestinoDeTelefone = (destino) => /@g\.us$/i.test(String(destino ?? "").trim()) || /^[+(]?\d[\d\s().-]{6,}$/.test(String(destino ?? "").trim());
 export function exigirSemTelefone(destino) {
   if (eDestinoDeTelefone(destino)) throw new Error(ERRO_TELEFONE);
 }
-// Os destinos que são tópicos do grupo: nenhuma pessoa cadastrada com esse nome os captura.
+// The destinations that are group topics: no registered person with that name captures them.
 export const DESTINOS_DE_TOPICO = ["rotinas", "alertas"];
-// Devolve o destino que o Telegram entende ("rotinas" | "alertas" | "dono") ou lança com a causa.
+// Returns the destination Telegram understands ("rotinas" | "alertas" | "dono") or throws with the cause.
 export function validarDestino(destino, pessoas = {}) {
   exigirSemTelefone(destino);
   const d = String(destino ?? "").trim().toLowerCase();
@@ -83,20 +83,20 @@ export function validarDestino(destino, pessoas = {}) {
   if (pessoa.dono) return "dono";
   throw new Error(`destino "${d}": o Telegram só entrega ao dono, "${d}" não é o dono`);
 }
-// Quanto uma rodada gasta com a chamada ao gateway antes de parar de iniciar crons: o resto fica para a seguinte.
+// How much a run spends on the gateway call before it stops starting crons: the rest waits for the next one.
 export const ORCAMENTO_PADRAO_MS = 5 * 60 * 1000;
 const ERRO_HORARIO = 'horário inválido: use os 5 campos do cron, por exemplo "0 8 * * 1-5"';
-// minuto, hora, dia do mês, mês, dia da semana (0 e 7 são domingo)
+// minute, hour, day of month, month, day of week (0 and 7 are Sunday)
 const FAIXAS = [[0, 59], [0, 23], [1, 31], [1, 12], [0, 7]];
 
-// A nota que abre a rotina de um projeto, no mesmo estilo da nota do painel: o agente precisa
-// saber de qual projeto é a tarefa e onde estão as instruções, os arquivos e a memória.
+// The note that opens a project routine, in the same style as the dashboard note: the agent needs
+// to know which project the task is from and where the instructions, files and memory are.
 export function notaDoProjeto(p) {
   const skills = p.skills.length ? ` Skills do projeto: ${p.skills.map((s) => `\`${s}\``).join(", ")}. Quando o pedido tocar nelas, abra Skills/<nome>/SKILL.md na pasta do brain.` : "";
   return `[Rotina do projeto "${p.nome}" (Projects/${p.slug}/). Leia Projects/${p.slug}/INSTRUCOES.md e use os arquivos em Projects/${p.slug}/arquivos/.${skills} Fatos novos vão por brain__propor para Projects/${p.slug}/MEMORY.md.]`;
 }
 
-// Os valores de um campo e se ele começa com `*` (o cron clássico trata `*/2` como curinga).
+// The values of a field and whether it starts with `*` (classic cron treats `*/2` as a wildcard).
 function lerCampo(texto, [min, max]) {
   const valores = new Set();
   for (const termo of texto.split(",")) {
@@ -123,9 +123,9 @@ export function validarHorario(horario) {
   return lerHorario(horario).campos.join(" ");
 }
 
-// O horário em português, para quem lê o painel: "De segunda a sexta, às 08:00", "a cada 30 minutos, das 09:00 às
-// 18:30". O que não couber numa frase curta (passo no dia, minutos soltos em várias horas) vira HORARIO_PERSONALIZADO:
-// a tela mostra a frase e guarda o cron cru numa dica (title), para quem instalou.
+// The schedule in Portuguese, for whoever reads the dashboard: "De segunda a sexta, às 08:00", "a cada 30 minutos, das 09:00 às
+// 18:30". What does not fit in a short sentence (step in the day, loose minutes over several hours) becomes HORARIO_PERSONALIZADO:
+// the screen shows the sentence and keeps the raw cron in a tooltip (title), for whoever installed it.
 export const HORARIO_PERSONALIZADO = "Horário personalizado";
 const DIAS_SEMANA = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
 const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
@@ -138,12 +138,12 @@ export function descreverHorario(horario) {
   let lidos, campos;
   try { ({ lidos, campos } = lerHorario(horario)); } catch { return "Horário inválido"; }
   const [min, hora, dia, mes, sem] = lidos;
-  // Passo no dia, no mês ou na semana ("*/2") não cabe em frase curta.
+  // A step in day, month or week ("*/2") does not fit in a short sentence.
   if (campos.slice(2).some((c) => c.includes("/"))) return HORARIO_PERSONALIZADO;
   const minutos = ordenados(min), horas = ordenados(hora);
   const semana = [...new Set(ordenados(sem).map((d) => d % 7))].sort((a, b) => a - b);
   const hm = (h, m) => `${doisDigitos(h)}:${doisDigitos(m)}`;
-  // Horas de uma faixa só ("9-18", ou "8-18/2"): da primeira à última vez que roda.
+  // Hours of a single range ("9-18", or "8-18/2"): from the first to the last time it runs.
   const faixa = /^\d+-\d+(\/\d+)?$/.test(campos[1]) && horas.length >= 2;
   const daAte = (mIni, mFim) => `das ${hm(horas[0], mIni)} às ${hm(horas.at(-1), mFim)}`;
   const passoHora = /\/(\d+)$/.exec(campos[1])?.[1];
@@ -170,7 +170,7 @@ export function descreverHorario(horario) {
   if (dia.curinga && sem.curinga) dias = mes.curinga ? "todo dia" : `todo dia${meses}`;
   else if (dia.curinga) dias = `${naSemana}${meses}`;
   else if (sem.curinga) dias = noMes;
-  else dias = `${noMes} e ${naSemana}`; // o cron junta os dois com "ou": roda em qualquer um deles
+  else dias = `${noMes} e ${naSemana}`; // cron joins the two with "or": runs on either
   return `${dias[0].toUpperCase()}${dias.slice(1)}, ${quando}`;
 }
 
@@ -183,13 +183,13 @@ function casaCampos([min, hora, dia, mes, sem], { minuto, horas, diaDoMes, mesDo
   const diaOk = !dia.curinga && !sem.curinga ? noDia || naSemana : noDia && naSemana;
   return min.valores.has(minuto) && hora.valores.has(horas) && mes.valores.has(mesDoAno) && diaOk;
 }
-// `parede`: o relógio da casa escrito como se fosse UTC.
+// `parede`: the local clock written as if it were UTC.
 const casaNaParede = (lidos, parede) => {
   const p = new Date(parede);
   return casaCampos(lidos, { minuto: p.getUTCMinutes(), horas: p.getUTCHours(), diaDoMes: p.getUTCDate(), mesDoAno: p.getUTCMonth() + 1, diaSemana: p.getUTCDay() });
 };
-// Na entrada do horário de verão a hora pulada não existe: a rotina dela roda no primeiro minuto que existe depois, este `t`.
-// Fora da virada `antes` e `depois` são iguais e a conta não faz nada.
+// When daylight saving starts the skipped hour does not exist: its routine runs in the first minute that exists after, this `t`.
+// Outside the change `antes` and `depois` are equal and the math does nothing.
 function casaPulada(lidos, t, antes, depois) {
   for (let p = t + antes; p < t + depois; p += 60_000) if (casaNaParede(lidos, p)) return true;
   return false;
@@ -199,14 +199,14 @@ export function casa(horario, data) {
   const p = Object.fromEntries(FORMATO.formatToParts(data).map((x) => [x.type, x.value]));
   const { lidos } = lerHorario(horario);
   if (casaCampos(lidos, { minuto: Number(p.minute), horas: Number(p.hour), diaDoMes: Number(p.day), mesDoAno: Number(p.month), diaSemana: SEMANA[p.weekday] })) return true;
-  // A virada cai sempre em hora ou meia hora: nos outros minutos não há o que olhar.
+  // The change always falls on an hour or half hour: the other minutes have nothing to look at.
   if (Number(p.minute) % 30) return false;
   const t = Math.floor(data.getTime() / 60_000) * 60_000;
   return casaPulada(lidos, t, deslocamento(t - 60_000), deslocamento(t));
 }
 
-// Cada minuto do dia da casa que contém `agora` em que o horário casa, em ordem.
-// O deslocamento é lido de meia em meia hora, que é onde o horário de verão vira. O teste compara com casa(), que usa Intl.
+// Each minute of the local day containing `agora` at which the schedule matches, in order.
+// The offset is read every half hour, which is where daylight saving changes. The test compares with casa(), which uses Intl.
 export function execucoesDoDia(horario, agora) {
   const { lidos } = lerHorario(horario);
   const inicio = instanteLocal(diaLocal(agora));
@@ -222,7 +222,7 @@ export function execucoesDoDia(horario, agora) {
   return lista;
 }
 
-// Crons com ao menos um minuto casando em (desde, ate], cada um uma vez. Janela de no máximo 60 minutos.
+// Crons with at least one matching minute in (desde, ate], each once. Window of at most 60 minutes.
 export function devidos(crons, desde, ate) {
   const inicio = Math.max(desde, ate - JANELA_MAX_MS);
   const minutos = [];
@@ -230,7 +230,7 @@ export function devidos(crons, desde, ate) {
   return crons.filter((c) => minutos.some((m) => casa(c.horario, m)));
 }
 
-// A última hora da rotina em (desde, ate] que passou sem ninguém rodar, ou null. Olha no máximo uma semana para trás.
+// The last time of the routine in (desde, ate] that passed without anyone running, or null. Looks at most one week back.
 const PERDIDA_MAX_MS = 7 * 24 * 3600_000;
 function ultimaPerdida(c, desde, ate) {
   const inicio = Math.max(desde, ate - PERDIDA_MAX_MS);
@@ -242,36 +242,36 @@ function ultimaPerdida(c, desde, ate) {
 }
 const quandoEra = (ms) => new Date(ms).toLocaleString(locale(), { timeZone: fuso(), day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 
-// O agente da rotina (campo opcional): sem ele, ou com "revy", a rotina é da Revy da pessoa. Só o dono tem agentes,
-// e o agente precisa estar em config/agentes.json. Devolve o id (ou undefined, para a Revy) ou lança 400.
+// The routine's agent (optional field): without it, or with "revy", the routine belongs to the person's Revy. Only the owner has agents,
+// and the agent must be in config/agentes.json. Returns the id (or undefined, for Revy) or throws 400.
 export function validarAgenteDaRotina(raiz, agente, pessoa) {
   if (agente === undefined || agente === null || agente === REVY) return undefined;
   if (typeof agente !== "string") throw erro(400, "agente da rotina inválido: use o id de um agente");
   let existe = false, fechado = false;
-  try { const agentes = lerAgentes(raiz); existe = Object.hasOwn(agentes, agente); fechado = existe && tipoDoAgente(agentes[agente]) === OPEN_SOURCE; } catch { /* registro quebrado: falha fechada */ }
+  try { const agentes = lerAgentes(raiz); existe = Object.hasOwn(agentes, agente); fechado = existe && tipoDoAgente(agentes[agente]) === OPEN_SOURCE; } catch { /* broken registry: fail closed */ }
   if (!existe) throw erro(400, `agente da rotina desconhecido: ${agente}`);
   if (fechado) throw erro(400, "o agente de código aberto não tem rotina: ele já olha o repositório sozinho");
   if (!eDono(raiz, pessoa)) throw erro(400, "só o dono tem agentes: a rotina de outra pessoa roda na Revy dela");
   return agente;
 }
 
-// A rotina que nasceu no chat das tarefas só lê (`soLe`), e quem garante isso é o turno do painel (site/servidor/claude-code.mjs). O gateway e o
-// executor de evento dão terminal: nela, eles não rodam nada.
+// A routine born in the task chat only reads (`soLe`), and the one that guarantees it is the dashboard turn (site/servidor/claude-code.mjs). The gateway and the
+// event executor give a terminal: in it, they run nothing.
 export const SO_LE_NO_PAINEL = "ela só pode ler, e fora da conversa do agente dela isso não se garante";
 
-// O agente em que a rotina roda de fato: o dela, se ainda existir, senão a Revy. `perdido` diz que o agente dela sumiu.
+// The agent the routine actually runs on: its own, if it still exists, otherwise Revy. `perdido` says its agent vanished.
 export function agenteDaRotina(raiz, cron) {
   if (cron?.agente === undefined || cron.agente === null || cron.agente === REVY) return { agente: REVY, perdido: false };
   try { return { agente: validarAgenteDaRotina(raiz, cron.agente, cron.pessoa) ?? REVY, perdido: false }; } catch { return { agente: REVY, perdido: true }; }
 }
 
-// O projeto da rotina, ou null: sumiu, foi arquivado, ou o agente dela não o vê (o mesmo que não existir).
+// The routine's project, or null: vanished, archived, or its agent does not see it (the same as not existing).
 export function projetoDaRotina(raiz, cron) {
   if (!cron?.projeto) return null;
   try { const p = lerProjeto(raiz, cron.projeto); return p && agenteVe(raiz, agenteDaRotina(raiz, cron).agente, `Projects/${p.slug}`) ? p : null; } catch { return null; }
 }
 
-// Valida os campos de agente de uma rotina na criação e devolve a rotina sem `agente` quando ele é a Revy.
+// Validates a routine's agent fields on creation and returns the routine without `agente` when it is Revy.
 export function validarCron(raiz, cron) {
   const { agente, ...resto } = cron;
   const valido = validarAgenteDaRotina(raiz, agente, cron.pessoa);
@@ -288,7 +288,7 @@ export function lerCrons(raiz) {
     throw new Error("config/crons.json corrompido");
   }
   if (!Array.isArray(lista)) throw new Error("config/crons.json corrompido");
-  // Entrada que não é objeto (um `null` posto à mão) não é cron.
+  // An entry that is not an object (a `null` put by hand) is not a cron.
   return lista.filter((c) => c && typeof c === "object" && !Array.isArray(c));
 }
 
@@ -298,14 +298,14 @@ export function removerCron(raiz, id) {
   gravarAtomico(arquivoCrons(raiz), JSON.stringify(lista.filter((c) => c.id !== id), null, 2) + "\n");
 }
 
-// Tolerante a como o modelo escreve a sentinela: crase, asteriscos, aspas, ponto final, caixa.
+// Tolerant to how the model writes the sentinel: backticks, asterisks, quotes, final period, case.
 export function eNada(texto) {
   const sem = (t) => t.replace(/^[\s`*"']+|[\s`*"']+$/g, "");
   return sem(sem(texto).replace(/\.$/, "")).toUpperCase() === NADA;
 }
 
-// O estado fica no git-dir, fora do versionado, como o brain-sync-estado.json. Fora de um repositório não há onde guardar: lança.
-// Onde mora o estado local que não vai para o git nem para o alcance dos agentes: a pasta .git.
+// The state lives in the git-dir, outside what is versioned, like brain-sync-estado.json. Outside a repository there is nowhere to keep it: throws.
+// Where the local state lives that goes neither to git nor within the agents' reach: the .git folder.
 export function pastaDeEstado(raiz) {
   return resolve(raiz, execFileSync("git", ["rev-parse", "--git-dir"], { cwd: raiz, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim());
 }
@@ -314,10 +314,10 @@ function arquivoDeEstado(raiz) {
   return join(pastaDeEstado(raiz), "brain-crons-estado.json");
 }
 
-// A rodada lenta do timer (ops/operacao/timer.mjs) tem batida própria: a dos crons vem da rápida.
+// The timer's slow run (ops/operacao/timer.mjs) has its own heartbeat: the crons one comes from the fast run.
 const arquivoDaLenta = (raiz) => join(pastaDeEstado(raiz), "brain-timer-lenta.json");
 export function marcarLenta(raiz, agora = Date.now()) {
-  try { gravarAtomico(arquivoDaLenta(raiz), JSON.stringify({ ultimaRodada: agora })); } catch { /* a vigia avisa se parar */ }
+  try { gravarAtomico(arquivoDaLenta(raiz), JSON.stringify({ ultimaRodada: agora })); } catch { /* the watch warns if it stops */ }
 }
 export function ultimaLenta(raiz) {
   try {
@@ -328,7 +328,7 @@ export function ultimaLenta(raiz) {
   }
 }
 
-// Quando o timer passou pelos crons pela última vez, em ms. É a batida que ops/operacao/vigia.mjs confere.
+// When the timer last went through the crons, in ms. It is the heartbeat ops/operacao/vigia.mjs checks.
 export function ultimaRodada(raiz) {
   try {
     const n = JSON.parse(readFileSync(arquivoDeEstado(raiz), "utf8")).ultimaRodada;
@@ -338,7 +338,7 @@ export function ultimaRodada(raiz) {
   }
 }
 
-// Mesmo critério de ehDono (ops/empresa/brain.mjs), que este módulo não pode importar.
+// Same criterion as ehDono (ops/empresa/brain.mjs), which this module cannot import.
 function eDono(raiz, pessoa) {
   try {
     const registro = JSON.parse(readFileSync(arquivoPessoas(raiz), "utf8"));
@@ -348,11 +348,11 @@ function eDono(raiz, pessoa) {
   }
 }
 
-// A entrega da resposta de uma rotina, a mesma para a de horário e a de evento: texto vazio e NADA A ENVIAR não saem;
-// o resto vai para `enviaPara` (ou para quem pediu) e, entregue, também para o sino do dono. Só este código escolhe o destino.
-// `conversa` (opcional): a conversa que a rotina abriu no painel. O sino ganha o botão para ela e a mensagem, o link
-// (só com o PAINEL_DOMINIO, que é o endereço de fora).
-// `avisar` (ops/operacao/aviso-de-agente.mjs): a resposta que saiu vira também push de quem pediu, com o nome do agente da rotina.
+// Delivery of a routine's reply, the same for time and event ones: empty text and NADA A ENVIAR do not go out;
+// the rest goes to `enviaPara` (or to the requester) and, once delivered, also to the owner's bell. Only this code chooses the destination.
+// `conversa` (optional): the conversation the routine opened in the dashboard. The bell gets the button to it and the message, the link
+// (only with PAINEL_DOMINIO, which is the outside address).
+// `avisar` (ops/operacao/aviso-de-agente.mjs): the reply that went out also becomes push for the requester, with the routine agent's name.
 export async function entregarResposta({ raiz, c, texto, enviar, registrar, falhas, anotar, agora, conversa = null, env = process.env, avisar = avisoDoAmbiente(raiz, { env }) }) {
   const link = conversa ? `/conversa?abrir=${encodeURIComponent(conversa)}` : null;
   const deFora = conversa ? linkDoCard(conversa, env) : null;
@@ -379,12 +379,12 @@ export async function entregarResposta({ raiz, c, texto, enviar, registrar, falh
       }
     }
   }
-  // O sino do painel guarda o resultado (e o lembrete) além do canal que entregou. O sino é do dono:
-  // rotina de outra pessoa não entra, senão o resultado dela aparece para ele.
+  // The dashboard bell keeps the result (and the reminder) besides the channel that delivered. The bell is the owner's:
+  // another person's routine does not go in, otherwise their result would show up for the owner.
   if (entregas.length && eDono(raiz, c.pessoa)) registrarAviso(raiz, { tipo: eLembrete(c.pedido) ? "lembrete" : "rotina", titulo: c.nome || c.pedido, texto, agora, link });
-  // O push, como o de qualquer agente: o "Me avisar" de quem pediu decide (resultado de rotina só no "Tudo"). O texto não vai.
+  // Push, like any agent's: the requester's "Notify me" decides (routine result only on "Everything"). The text does not go.
   if (avisar && texto.trim() && !eNada(texto)) {
-    // Sem nome, o push não leva o pedido à tela bloqueada: diz só "Lembrete" ou "Rotina terminou".
+    // Without a name, the push does not take the request to the lock screen: it only says "Reminder" or "Routine finished".
     const nome = String(c.nome ?? "").replace(/\s+/g, " ").trim();
     const titulo = noIdiomaDe(c.pessoa, () => (nome ? (eLembrete(c.pedido) ? tx`Lembrete: ${nome}` : tx`A rotina terminou: ${nome}`) : tx(eLembrete(c.pedido) ? "Lembrete" : "Rotina terminou")));
     try { await avisar({ pessoa: c.pessoa, agente: c.agente ?? null, evento: "rotina", titulo, conversa, link }); } catch { /* cortesia */ }
@@ -392,16 +392,16 @@ export async function entregarResposta({ raiz, c, texto, enviar, registrar, falh
   return { entregas };
 }
 
-// Quem entrega é este executor, e só para `enviaPara` (ou para quem pediu, se vazio). O agente não tem
-// tool de mensagem e este código não lê destino de nenhum outro lugar, nem da resposta.
-// `cadastrada(pessoa)` diz se a pessoa ainda está no registro: quem foi removida não tem perfil para rodar.
-// `orcamentoMs` limita o tempo de relógio (`relogio`) gasto na rodada: gasto o orçamento, nenhum cron novo
-// começa. Os que não começaram ficam no estado (`adiados`, por id) e abrem a fila da rodada seguinte.
-// `rotinas` (opcional, ops/aprovacao/rotinas.mjs): `marcar(sessao, c)` antes de chamar o gateway, para o gancho saber
-// que a sessão é desta rotina, e `encerrar(sessao, c)` depois, que cuida do que foi pulado.
-// `chat` (opcional, chatDasRotinas de ops/rotinas/no-chat.mjs): toda rotina de horário vira conversa nova no painel (a da Revy
-// também). A de agente que só roda no Claude Code (Prospecção) não passa pelo gateway: vai para a fila do painel, que a roda
-// na conversa.
+// The one who delivers is this executor, and only to `enviaPara` (or to the requester, if empty). The agent has no
+// message tool and this code reads no destination from anywhere else, not even from the reply.
+// `cadastrada(pessoa)` says whether the person is still in the registry: a removed one has no profile to run.
+// `orcamentoMs` limits the wall-clock time (`relogio`) spent in the run: once the budget is spent, no new cron
+// starts. Those that did not start are kept in the state (`adiados`, by id) and open the next run's queue.
+// `rotinas` (optional, ops/aprovacao/rotinas.mjs): `marcar(sessao, c)` before calling the gateway, so the hook knows
+// the session belongs to this routine, and `encerrar(sessao, c)` after, which takes care of what was skipped.
+// `chat` (optional, chatDasRotinas from ops/rotinas/no-chat.mjs): every time routine becomes a new conversation in the dashboard (Revy's
+// too). An agent that only runs on Claude Code (Prospecting) does not go through the gateway: it goes to the dashboard queue, which runs it
+// in the conversation.
 export async function rodarDevidos({ raiz, agora = Date.now(), perguntar, enviar, cadastrada, orcamentoMs = ORCAMENTO_PADRAO_MS, relogio = Date.now, rotinas, chat }) {
   const estado = arquivoDeEstado(raiz);
   let anterior;
@@ -412,34 +412,34 @@ export async function rodarDevidos({ raiz, agora = Date.now(), perguntar, enviar
     if (Array.isArray(lido.adiados)) pendentes = lido.adiados;
     if (typeof lido.emCurso === "string") cortada = lido.emCurso;
   } catch {
-    // Sem arquivo ou truncado (queda de energia): vale como primeira rodada.
+    // Without a file or truncated (power cut): counts as a first run.
   }
-  // Gravado antes de rodar: um cron lento ou quebrado não se repete na rodada seguinte. E gravado de novo a cada um que
-  // começa, com os que faltam (`adiados`) e o que está no ar (`emCurso`): se a rodada morrer no meio, a próxima sabe dos dois.
+  // Saved before running: a slow or broken cron does not repeat in the next run. And saved again for each one that
+  // starts, with the missing ones (`adiados`) and the one in flight (`emCurso`): if the run dies midway, the next knows of both.
   const anotarEstado = (faltam = [], emCurso) => gravarAtomico(estado, JSON.stringify({ ultimaRodada: agora, ...(faltam.length && { adiados: faltam }), ...(emCurso && { emCurso }) }));
   const rodados = [];
   const falhas = [];
   if (!Number.isFinite(anterior)) { anotarEstado(); return { rodados, falhas, adiados: 0 }; }
 
   const registrar = (linha) => { mkdirSync(dirname(arquivoCronsLog(raiz)), { recursive: true }); appendFileSync(arquivoCronsLog(raiz), JSON.stringify({ quando: new Date(agora).toISOString(), ...linha }) + "\n"); };
-  // Falha de cron também vai para o registro de erros (ops/comum/erros.mjs); "nada a enviar" e "sem canal" não são erro.
+  // A cron failure also goes to the error log (ops/comum/erros.mjs); "nothing to send" and "no channel" are not errors.
   const anotar = (c, erro) => registrarErro(raiz, { pessoa: /^[a-z][a-z0-9-]*$/.test(c.pessoa) ? c.pessoa : null, origem: "cron", tipo: "cron", frase: erro, agora });
-  // Horário inválido (entrada antiga ou editada à mão) falha só aquele cron.
+  // An invalid schedule (old or hand-edited entry) fails only that cron.
   const lista = [];
-  // Rotina de gatilho não tem horário: quem a roda é o passo rotinas-evento do timer.
+  // A trigger routine has no time: the timer's rotinas-evento step runs it.
   let existentes;
   try { existentes = lerCrons(raiz); } catch (err) { anotarEstado(pendentes, cortada); throw err; }
   const todos = existentes.filter(rotinaLigada).filter((c) => !c.gatilho);
-  // Os adiados da rodada anterior vão primeiro; quem também casou na janela nova roda uma vez só.
+  // The previous run's postponed ones go first; whatever also matched in the new window runs only once.
   lista.push(...todos.filter((c) => pendentes.includes(c.id)));
   const perdidas = [];
   for (const c of todos) {
     if (pendentes.includes(c.id)) continue;
     try {
-      // Nunca roda um minuto anterior à própria aprovação.
+      // Never runs a minute before its own approval.
       const desde = Math.max(anterior, Date.parse(c.aprovadoEm) || 0);
       lista.push(...devidos([c], desde, agora));
-      // Mais de uma hora parado: o que passou da janela não roda atrasado, mas o dono fica sabendo.
+      // Stopped for more than an hour: what passed the window does not run late, but the owner gets to know.
       const vez = desde < agora - JANELA_MAX_MS ? ultimaPerdida(c, desde, agora - JANELA_MAX_MS) : null;
       if (vez) perdidas.push({ c, vez });
     } catch (err) {
@@ -449,7 +449,7 @@ export async function rodarDevidos({ raiz, agora = Date.now(), perguntar, enviar
     }
   }
   anotarEstado(lista.map((c) => c.id));
-  // A que estava no ar quando a rodada anterior morreu pode já ter mandado mensagem ou mexido em algo: não roda de novo sozinha.
+  // The one in flight when the previous run died may already have sent a message or changed something: it does not run again by itself.
   const parada = existentes.find((c) => c.id === cortada);
   if (parada) {
     registrar({ id: parada.id, pessoa: parada.pessoa, erro: "parou no meio", quando: new Date(anterior).toISOString() });
@@ -457,7 +457,7 @@ export async function rodarDevidos({ raiz, agora = Date.now(), perguntar, enviar
     anotar(parada, "parou no meio");
     registrarAviso(raiz, { tipo: "alerta", titulo: parada.nome || parada.pedido, texto: tx`A rotina "${parada.nome || parada.pedido}" parou no meio, porque o servidor reiniciou. Ela não rodou de novo: veja se o que ela ia fazer ficou pronto.`, agora });
   }
-  // `quando` é a hora que ela perdeu: a tela junta por id e hora, e a mesma rotina pode rodar bem nesta rodada.
+  // `quando` is the time it missed: the screen joins by id and time, and the same routine may well run in this run.
   for (const { c, vez } of perdidas) {
     registrar({ id: c.id, pessoa: c.pessoa, erro: NAO_RODOU, quando: new Date(vez).toISOString() });
     falhas.push({ id: c.id, erro: NAO_RODOU, causa: NAO_RODOU });
@@ -484,8 +484,8 @@ export async function rodarDevidos({ raiz, agora = Date.now(), perguntar, enviar
       anotar(c, "pessoa removida");
       continue;
     }
-    // Rotina de projeto: o projeto pode ter sido arquivado desde a aprovação. Sem ele,
-    // o pedido não faz sentido; falha fixa, como as outras, e o cron não roda.
+    // Project routine: the project may have been archived since approval. Without it,
+    // the request makes no sense; fixed failure, like the others, and the cron does not run.
     let nota = "";
     if (c.projeto) {
       const projeto = projetoDaRotina(raiz, c);
@@ -497,7 +497,7 @@ export async function rodarDevidos({ raiz, agora = Date.now(), perguntar, enviar
       }
       nota = `${notaDoProjeto(projeto)}\n`;
     }
-    // Rotina de agente que foi apagado (ou registro ilegível): roda na Revy da pessoa e o dono fica sabendo.
+    // Routine of a deleted agent (or unreadable registry): runs on the person's Revy and the owner gets to know.
     const { agente, perdido } = agenteDaRotina(raiz, c), noPainel = Boolean(chat) && agente !== REVY && !perdido && chat.rodaNoPainel(c);
     if (c.soLe === true && !noPainel) {
       registrar({ id: c.id, pessoa: c.pessoa, erro: SO_LE_NO_PAINEL });
@@ -526,8 +526,8 @@ export async function rodarDevidos({ raiz, agora = Date.now(), perguntar, enviar
       await rotinas?.marcar(sessao, c);
       let texto = String(await perguntar(c.pessoa, PREAMBULO + nota + c.pedido, sessao, agente).finally(() => turnoTerminou(raiz, agente, sessao, comecou)));
       if (eLembrete(c.pedido) && (!texto.trim() || eNada(texto))) texto = c.pedido.trim();
-      // Toda execução vira conversa no painel, com a sessão dela: no agente da rotina, ou na Revy (sem agente, ou agente
-      // apagado). Falhar aqui não segura a entrega.
+      // Every run becomes a conversation in the dashboard, with its session: on the routine's agent, or on Revy (no agent, or agent
+      // deleted). Failing here does not hold up delivery.
       let conversa = null;
       if (chat) {
         try { conversa = await chat.registrar(perdido ? { ...c, agente: undefined } : c, { conversa: sessao, texto, agora }); } catch { conversa = null; }
@@ -542,14 +542,14 @@ export async function rodarDevidos({ raiz, agora = Date.now(), perguntar, enviar
         }
       }
     } catch (err) {
-      // Tempo esgotado não é gateway fora do ar: o dono lê no painel o que de fato aconteceu.
+      // A timeout is not a gateway outage: the owner reads in the dashboard what actually happened.
       const causa = /^passou do tempo/.test(err?.message ?? "") ? "passou do tempo e foi cortada" : "consulta ao gateway falhou";
       registrar({ id: c.id, pessoa: c.pessoa, erro: causa });
       await rotinaSemGateway({ raiz, pessoa: c.pessoa, agente, sessao, desde: comecou, rotina: c.id, erro: err?.message });
       falhas.push({ id: c.id, erro: err.message, causa });
       anotar(c, causa);
     }
-    // O que a rotina pulou vira pergunta para a pessoa; falhar aqui não desfaz a execução.
+    // What the routine skipped becomes a question to the person; failing here does not undo the run.
     try {
       await rotinas?.encerrar(sessao, c);
     } catch (err) {
@@ -561,7 +561,7 @@ export async function rodarDevidos({ raiz, agora = Date.now(), perguntar, enviar
   return { rodados, falhas, adiados: adiados.length };
 }
 
-// A rotina que o gateway não chegou a abrir também tem linha na tela Monitor. Carregado só aqui: o módulo de lá importa quem importa este.
+// The routine the gateway never managed to open also has a row on the Monitor screen. Loaded only here: that module imports the one importing this.
 export const rotinaSemGateway = (dados) => import("../observabilidade/turnos-do-gateway.mjs").then((m) => m.registrarSemGateway(dados)).catch(() => false);
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {

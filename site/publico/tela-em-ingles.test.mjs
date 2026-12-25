@@ -1,11 +1,11 @@
-// A tela com o <html lang="en-US">: o que o servidor grava em português (a chave da resposta, o rótulo da opção) sai em inglês
-// só no desenho, e o que volta para o servidor é o texto como foi gravado.
+// Screen with <html lang="en-US">: what server writes in Portuguese (answer key, option label) comes out in English
+// only in drawing, and what returns to server is text as stored.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 
 globalThis.document = { documentElement: { lang: 'en-US', dataset: {} } };
-// No navegador os dicionários vêm de /idiomas/…; aqui, da pasta ao lado.
+// In browser dictionaries come from /idiomas/…; here, from folder beside.
 registerHooks({ resolve: (s, c, proximo) => proximo(s.startsWith('/idiomas/') ? new URL(`.${s}`, import.meta.url).href : s === '/galaxia.mjs' ? new URL('./galaxia.mjs', import.meta.url).href : s, c) });
 
 const { resumoDaConta } = await import('./claude-contas.js');
@@ -23,7 +23,7 @@ const { dolar } = await import('./modelos-ui.js');
 const { MANTER, DESFAZER, PERGUNTA_DESFAZER, PERGUNTA_DO_REPO } = await import('../../ops/esteira/esteira.mjs');
 const { PERGUNTA_CRIAR, PERGUNTA_JA_EXISTE, opcaoDeCriar } = await import('../../ops/esteira/repo-novo.mjs');
 
-test('números, dinheiro e tamanho saem no formato inglês em toda tela', () => {
+test('numbers, money and size in English format on every screen', () => {
   assert.deepEqual([420, 8900, 36_400].map(tempoCurto), ['420 ms', '8.9s', '36s']);
   assert.deepEqual([940, 12_440, 158_100, 1_234_567].map(milhares), ['940', '12.4k', '158k', '1.2M']);
   assert.deepEqual([dinheiro(0.25), dinheiro(1234.5), usd(0.0042), dolar(0.0042)], ['US$ 0.25', 'US$ 1,234.50', 'US$ 0.0042', 'US$ 0.004']);
@@ -34,12 +34,12 @@ test('números, dinheiro e tamanho saem no formato inglês em toda tela', () => 
   assert.equal(tokensDaChamada({ entrada: 40, cacheLido: 15_000, cacheEscrito: 200, saida: 12 }), '15.2k input (15k from cache), 12 output');
 });
 
-test('os rótulos de leitor de tela saem no singular em inglês quando o número é 1', () => {
+test('screen reader labels come out in the singular in English when the number is 1', () => {
   assert.deepEqual([[0, 0], [1, 1], [2, 2]].map(([a, r]) => rotuloDoDiff(a, r)), ['0 lines added and 0 removed', '1 line added and 1 removed', '2 lines added and 2 removed']);
   assert.deepEqual([[0, 0], [1, 1], [2, 0]].map(([a, f]) => rotuloDasRotinas(a, f)), ['Ran on 0 days, failed on 0', 'Ran on 1 day, failed on 1', 'Ran on 2 days, failed on 0']);
 });
 
-test('as datas da fila de propostas e da lista de conversas saem na ordem do inglês', async () => {
+test('proposal queue and conversation list dates in English order', async () => {
   const { horaCurta } = await import('./equipe-lista.mjs');
   assert.equal(horaCurta(new Date(2026, 11, 6, 9, 0), new Date(2026, 11, 25, 12, 0)), '12/06');
   const { dataCurta, quando } = await import('../../ops/comum/fila-modelo.mjs');
@@ -47,7 +47,7 @@ test('as datas da fila de propostas e da lista de conversas saem na ordem do ing
   assert.match(quando('2026-12-25T15:00:00Z'), /^12\/25\/26, \d{1,2}:00\s[AP]M$/);
 });
 
-test('ferramenta que o painel não conhece: "Working", sem o nome dela, enquanto roda e no Trace', () => {
+test('unknown tool: "Working", without its name, while running and in Trace', () => {
   for (const detalhe of ['mcp__lojinha__empacotar_pedido · order 12', 'CarimbarNota']) {
     assert.deepEqual(fraseViva([{ rotulo: 'Trabalhando', detalhe }]), { frase: 'Working…', detalhe: '' });
     const [l] = montarTrace({ passos: [{ rotulo: 'Trabalhando', detalhe, ms: 900, ok: true, ini: 0 }] }).linhas;
@@ -55,12 +55,12 @@ test('ferramenta que o painel não conhece: "Working", sem o nome dela, enquanto
   }
 });
 
-test('contas do Claude: a conta com login diz "signed in"', () => {
+test('Claude accounts: logged account says "signed in"', () => {
   assert.equal(resumoDaConta({ nome: 'pessoal', estado: 'logado' }).estado, 'signed in');
   assert.equal(bolinha({ estado: 'logado' }).rotulo, 'signed in');
 });
 
-test('a pergunta do painel sai em inglês, e o valor da opção continua o que foi gravado', () => {
+test('dashboard question comes in English, option value stays as written', () => {
   assert.equal(txPergunta(PERGUNTA_DO_REPO), 'Which repo is this request for?');
   for (const p of [PERGUNTA_DESFAZER, PERGUNTA_CRIAR('ana/loja'), PERGUNTA_JA_EXISTE('ana/loja')]) assert.notEqual(txPergunta(p), p);
   const [criar, repo] = opcoesDaPergunta({ options: [{ label: opcaoDeCriar('ana/loja'), description: 'Ou escreva outro nome.' }, { label: 'ana/site' }] });
@@ -71,22 +71,22 @@ test('a pergunta do painel sai em inglês, e o valor da opção continua o que f
   assert.match(curta.pergunta, /^The reviewer wants to undo/);
 });
 
-test('a pergunta que o agente escreveu fica como ele a escreveu, mesmo parecida com um passo do painel', () => {
+test('agent-written question stays as written, even resembling dashboard step', () => {
   for (const p of ['Abrir a loja', 'Lendo o arquivo', 'Onde fica o botão?']) assert.equal(txPergunta(p), p);
 });
 
-test('a resposta que vira marco na conversa também sai em inglês', () => {
+test('answer becoming milestone in conversation also comes in English', () => {
   const [m] = marcosDaConversa([{ id: 'd', tipo: 'duvida', fechado: '2026-12-23T10:00:00Z', respostas: { [PERGUNTA_DO_REPO]: opcaoDeCriar('ana/loja') } }]);
   assert.match(m.texto, /"Create the private repo ana\/loja"/);
 });
 
-test('a nota que o painel junta à resposta sai em inglês; o resto da fala, não', () => {
+test('note dashboard appends to answer comes in English; rest of speech not', () => {
   assert.equal(comNotas('Li o arquivo.\n\n_Parado a pedido._'), 'Li o arquivo.\n\n_Stopped at your request._');
   assert.match(comNotas('_Parado a pedido. O que já estava feito ficou salvo num commit na branch `x/y`; a próxima mensagem continua dali e junta tudo._'), /saved in a commit on branch `x\/y`/);
   assert.equal(comNotas('Parado a pedido do cliente.'), 'Parado a pedido do cliente.');
 });
 
-test('o pedido inteiro: as marcas do painel saem em inglês; o que a pessoa escreveu, citado, não', async () => {
+test('whole request: dashboard marks in English; person-written, quoted, not', async () => {
   const { comMarcas } = await import('./idioma.mjs');
   const { MARCA_DA_FALA, MARCA_DO_TITULO } = await import('../servidor/tarefas-do-chat.mjs');
   for (const m of [MARCA_DO_TITULO(true), MARCA_DO_TITULO(false), MARCA_DA_FALA(true), MARCA_DA_FALA(false)]) assert.doesNotMatch(comMarcas(m), /título|mensagem|pedido/, m);

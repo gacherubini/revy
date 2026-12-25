@@ -1,7 +1,7 @@
-// O seletor único "✳ Claude Opus · Alto ⌄" dentro do campo de mensagem (spec de 19 dez 2026). Os <select> #escolher-modelo,
-// #escolher-versao, #escolher-esforco e #escolher-conta continuam sendo o estado (conversa.js lê e escreve neles); aqui só se
-// desenha o botão e o menu a partir deles, e a escolha no menu vira um `change` no select, que segue o caminho de sempre (troca
-// com aviso, esteira).
+// The single selector "✳ Claude Opus · High ⌄" inside the message field (spec of 19 Dec 2026). The <select> #escolher-modelo,
+// #escolher-versao, #escolher-esforco and #escolher-conta remain the state (conversa.js reads and writes them); here only
+// the button and menu are drawn from them, and a menu choice becomes a `change` on the select, which follows the usual path (switch
+// with notice, pipeline).
 import { tx } from './idioma.mjs';
 import { nomeDoLogin } from './claude-code.mjs';
 import { familiaDoModelo, maiuscula } from './chat-forma.mjs';
@@ -10,16 +10,16 @@ import { estadoDoRestante } from './limites-formato.mjs';
 const ICONES = {
   claude: '<svg viewBox="0 0 24 24" class="ic-claude"><path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6 5.6 18.4"/></svg>',
   deepseek: '<svg viewBox="0 0 24 24" class="ic-deepseek"><path d="M23.748 4.482c-.254-.124-.364.113-.512.234-.051.039-.094.09-.137.136-.372.397-.806.657-1.373.626-.829-.046-1.537.214-2.163.848-.133-.782-.575-1.248-1.247-1.548-.352-.156-.708-.311-.955-.65-.172-.241-.219-.51-.305-.774-.055-.16-.11-.323-.293-.35-.2-.031-.278.136-.356.276-.313.572-.434 1.202-.422 1.84.027 1.436.633 2.58 1.838 3.393.137.093.172.187.129.323-.082.28-.18.552-.266.833-.055.179-.137.217-.329.14a5.526 5.526 0 01-1.736-1.18c-.857-.828-1.631-1.742-2.597-2.458a11.365 11.365 0 00-.689-.471c-.985-.957.13-1.743.388-1.836.27-.098.093-.432-.779-.428-.872.004-1.67.295-2.687.684a3.055 3.055 0 01-.465.137 9.597 9.597 0 00-2.883-.102c-1.885.21-3.39 1.102-4.497 2.623C.082 8.606-.231 10.684.152 12.85c.403 2.284 1.569 4.175 3.36 5.653 1.858 1.533 3.997 2.284 6.438 2.14 1.482-.085 3.133-.284 4.994-1.86.47.234.962.327 1.78.397.63.059 1.236-.03 1.705-.128.735-.156.684-.837.419-.961-2.155-1.004-1.682-.595-2.113-.926 1.096-1.296 2.746-2.642 3.392-7.003.05-.347.007-.565 0-.845-.004-.17.035-.237.23-.256a4.173 4.173 0 001.545-.475c1.396-.763 1.96-2.015 2.093-3.517.02-.23-.004-.467-.247-.588zM11.581 18c-2.089-1.642-3.102-2.183-3.52-2.16-.392.024-.321.471-.235.763.09.288.207.486.371.739.114.167.192.416-.113.603-.673.416-1.842-.14-1.897-.167-1.361-.802-2.5-1.86-3.301-3.307-.774-1.393-1.224-2.887-1.298-4.482-.02-.386.093-.522.477-.592a4.696 4.696 0 011.529-.039c2.132.312 3.946 1.265 5.468 2.774.868.86 1.525 1.887 2.202 2.891.72 1.066 1.494 2.082 2.48 2.914.348.292.625.514.891.677-.802.09-2.14.11-3.054-.614zm1-6.44a.306.306 0 01.415-.287.302.302 0 01.2.288.306.306 0 01-.31.307.303.303 0 01-.304-.308zm3.11 1.596c-.2.081-.399.151-.59.16a1.245 1.245 0 01-.798-.254c-.274-.23-.47-.358-.552-.758a1.73 1.73 0 01.016-.588c.07-.327-.008-.537-.239-.727-.187-.156-.426-.199-.688-.199a.559.559 0 01-.254-.078c-.11-.054-.2-.19-.114-.358.028-.054.16-.186.192-.21.356-.202.767-.136 1.146.016.352.144.618.408 1.001.782.391.451.462.576.685.914.176.265.336.537.445.848.067.195-.019.354-.25.452z"/></svg>',
-  ember: '<svg viewBox="0 0 24 24" class="ic-ember"><path d="M6.915 4.03c-1.968 0-3.683 1.28-4.871 3.113C.704 9.208 0 11.883 0 14.449c0 .706.07 1.369.21 1.973a6.624 6.624 0 0 0 .265.86 5.297 5.297 0 0 0 .371.761c.696 1.159 1.818 1.927 3.593 1.927 1.497 0 2.633-.671 3.965-2.444.76-1.012 1.144-1.626 2.663-4.32l.756-1.339.186-.325c.061.1.121.196.183.3l2.152 3.595c.724 1.21 1.665 2.556 2.47 3.314 1.046.987 1.992 1.22 3.06 1.22 1.075 0 1.876-.355 2.455-.843a3.743 3.743 0 0 0 .81-.973c.542-.939.861-2.127.861-3.745 0-2.72-.681-5.357-2.084-7.45-1.282-1.912-2.957-2.93-4.716-2.93-1.047 0-2.088.467-3.053 1.308-.652.57-1.257 1.29-1.82 2.05-.69-.875-1.335-1.547-1.958-2.056-1.182-.966-2.315-1.303-3.454-1.303zm10.16 2.053c1.147 0 2.188.758 2.992 1.999 1.132 1.748 1.647 4.195 1.647 6.4 0 1.548-.368 2.9-1.839 2.9-.58 0-1.027-.23-1.664-1.004-.496-.601-1.343-1.878-2.832-4.358l-.617-1.028a44.908 44.908 0 0 0-1.255-1.98c.07-.109.141-.224.211-.327 1.12-1.667 2.118-2.602 3.358-2.602zm-10.201.553c1.265 0 2.058.791 2.675 1.446.307.327.737.871 1.234 1.579l-1.02 1.566c-.757 1.163-1.882 3.017-2.837 4.338-1.191 1.649-1.81 1.817-2.486 1.817-.524 0-1.038-.237-1.383-.794-.263-.426-.464-1.13-.464-2.046 0-2.221.63-4.535 1.66-6.088.454-.687.964-1.226 1.533-1.533a2.264 2.264 0 0 1 1.088-.285z"/></svg>', // Ember é da Meta: o logo da Meta
+  ember: '<svg viewBox="0 0 24 24" class="ic-ember"><path d="M6.915 4.03c-1.968 0-3.683 1.28-4.871 3.113C.704 9.208 0 11.883 0 14.449c0 .706.07 1.369.21 1.973a6.624 6.624 0 0 0 .265.86 5.297 5.297 0 0 0 .371.761c.696 1.159 1.818 1.927 3.593 1.927 1.497 0 2.633-.671 3.965-2.444.76-1.012 1.144-1.626 2.663-4.32l.756-1.339.186-.325c.061.1.121.196.183.3l2.152 3.595c.724 1.21 1.665 2.556 2.47 3.314 1.046.987 1.992 1.22 3.06 1.22 1.075 0 1.876-.355 2.455-.843a3.743 3.743 0 0 0 .81-.973c.542-.939.861-2.127.861-3.745 0-2.72-.681-5.357-2.084-7.45-1.282-1.912-2.957-2.93-4.716-2.93-1.047 0-2.088.467-3.053 1.308-.652.57-1.257 1.29-1.82 2.05-.69-.875-1.335-1.547-1.958-2.056-1.182-.966-2.315-1.303-3.454-1.303zm10.16 2.053c1.147 0 2.188.758 2.992 1.999 1.132 1.748 1.647 4.195 1.647 6.4 0 1.548-.368 2.9-1.839 2.9-.58 0-1.027-.23-1.664-1.004-.496-.601-1.343-1.878-2.832-4.358l-.617-1.028a44.908 44.908 0 0 0-1.255-1.98c.07-.109.141-.224.211-.327 1.12-1.667 2.118-2.602 3.358-2.602zm-10.201.553c1.265 0 2.058.791 2.675 1.446.307.327.737.871 1.234 1.579l-1.02 1.566c-.757 1.163-1.882 3.017-2.837 4.338-1.191 1.649-1.81 1.817-2.486 1.817-.524 0-1.038-.237-1.383-.794-.263-.426-.464-1.13-.464-2.046 0-2.221.63-4.535 1.66-6.088.454-.687.964-1.226 1.533-1.533a2.264 2.264 0 0 1 1.088-.285z"/></svg>', // Ember is Meta's: the Meta logo
   outro: '<svg viewBox="0 0 24 24" class="ic-outro"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>',
 };
-// O nome de cada esforço, igual no seletor do chat, na gaveta, no Novo pedido do card e no Configurar da Prospecção.
+// The name of each effort, same in chat selector, drawer, card New request and Prospecting Settings.
 export const NOMES_DO_ESFORCO = Object.freeze({ off: tx('sem raciocínio'), minimal: tx('mínimo'), low: tx('baixo'), medium: tx('médio'), high: tx('alto'), xhigh: tx('muito alto'), max: tx('máximo') });
 export const iconeDoModelo = (ref, nome) => ICONES[familiaDoModelo(ref, nome)];
 const CERTO = '<svg viewBox="0 0 24 24" class="cv-menu-certo" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>';
 
-// Os nós do HTML (conversa.html). Só o chat tem as versões do Claude (`selVersao`, `listaVersoes`, `blocoVersoes`) e as contas
-// (`selConta`, `listaContas`, `blocoConta`, `idadeConta`). `aoAbrir`: o menu acabou de abrir.
+// The HTML nodes (conversa.html). Only chat has Claude versions (`selVersao`, `listaVersoes`, `blocoVersoes`) and accounts
+// (`selConta`, `listaContas`, `blocoConta`, `idadeConta`). `aoAbrir`: the menu just opened.
 export function ligarSeletor({ caixa, botao, menu, selModelo, selVersao, selEsforco, selConta, listaModelos, listaVersoes, blocoVersoes, listaEsforcos, blocoEsforco, listaContas, blocoConta, idadeConta, nota, aoAbrir = () => {} }) {
   const aberto = () => !menu.hidden;
   function fechar(focar = false) {
@@ -29,14 +29,14 @@ export function ligarSeletor({ caixa, botao, menu, selModelo, selVersao, selEsfo
   }
   function abrir() {
     if (botao.disabled) return;
-    // O espaço entre o cabeçalho e o campo, medido agora: o campo cresce com o texto.
+    // The space between header and field, measured now: the field grows with text.
     menu.style.setProperty('--teto', `${Math.max(200, Math.round(caixa.getBoundingClientRect().top) - 80)}px`);
     menu.hidden = false; botao.setAttribute('aria-expanded', 'true');
     (menu.querySelector('[role=radio][aria-checked=true]:not([aria-disabled=true])') ?? menu.querySelector('[role=radio]:not([aria-disabled=true])') ?? botao).focus();
     aoAbrir();
   }
   const mudar = (sel, valor) => { if (sel.value === valor) return; sel.value = valor; sel.dispatchEvent(new Event('change', { bubbles: true })); };
-  // `chave` e `valor`: o data-* que diz de quem é o botão (data-modelo, data-versao, data-esforco, data-conta).
+  // `chave` and `valor`: the data-* saying whose the button is (data-modelo, data-versao, data-esforco, data-conta).
   function radio(rotulo, marcado, travado, aoClicar, classe, chave, valor) {
     const b = document.createElement('button');
     b.type = 'button'; b.dataset[chave] = valor; b.setAttribute('role', 'radio'); b.className = classe;
@@ -46,8 +46,8 @@ export function ligarSeletor({ caixa, botao, menu, selModelo, selVersao, selEsfo
     b.append(...rotulo);
     return b;
   }
-  // Setas dentro de um grupo de rádios, como o leitor de tela espera.
-  const comSetas = (grupo) => { if (grupo.dataset.setas) return; grupo.dataset.setas = '1'; grupo.addEventListener('keydown', (e) => { // uma vez só: a gaveta espelha de novo a cada abertura
+  // Arrows inside a radio group, as screen readers expect.
+  const comSetas = (grupo) => { if (grupo.dataset.setas) return; grupo.dataset.setas = '1'; grupo.addEventListener('keydown', (e) => { // once only: the drawer mirrors again on each opening
     const itens = [...grupo.querySelectorAll('[role=radio]:not([aria-disabled=true])')], i = itens.indexOf(document.activeElement);
     if (i < 0) return;
     const passo = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
@@ -55,7 +55,7 @@ export function ligarSeletor({ caixa, botao, menu, selModelo, selVersao, selEsfo
     e.preventDefault(); itens[(i + passo + itens.length) % itens.length].focus();
   }); };
   for (const grupo of [listaModelos, listaVersoes, listaEsforcos, listaContas]) if (grupo) comSetas(grupo);
-  // Redesenhar troca os botões: o foco volta para o mesmo item do grupo. Sem nenhum marcado, o Tab entra pelo primeiro.
+  // Redrawing swaps the buttons: focus returns to the same group item. With none marked, Tab enters by the first.
   function redesenhar(grupo, chave, nos) {
     const valor = grupo.contains(document.activeElement) ? document.activeElement.dataset[chave] : undefined;
     grupo.replaceChildren(...nos);
@@ -63,14 +63,14 @@ export function ligarSeletor({ caixa, botao, menu, selModelo, selVersao, selEsfo
     if (itens.length && !itens.some((b) => b.tabIndex === 0)) itens[0].tabIndex = 0;
     if (valor !== undefined) (itens.find((b) => b.dataset[chave] === valor) ?? itens.find((b) => b.tabIndex === 0))?.focus({ preventScroll: true });
   }
-  // Espelhos: a mesma escolha desenhada em outro lugar (a gaveta de ajustes). Mexer num repinta todos, porque o estado é o select.
+  // Mirrors: the same choice drawn elsewhere (the settings drawer). Touching one repaints all, because the state is the select.
   const espelhos = [];
   botao.addEventListener('click', () => (aberto() ? fechar() : abrir()));
   menu.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); fechar(true); } });
-  // Escolher redesenha os botões: o clicado já saiu da página quando chega aqui, e não é um clique fora.
+  // Choosing redraws the buttons: the clicked one already left the page when arriving here, and it is not an outside click.
   document.addEventListener('click', (e) => { if (aberto() && !caixa.contains(e.target) && e.target.isConnected) fechar(); });
-  // Pinta botão e menu a partir dos selects. `visivel` false esconde tudo; `fixo` trava o modelo, que aparece como texto, e
-  // `esforcoFixo` (igual a `fixo` se não vier) trava o esforço. No card aberto do Desenvolvedor só o modelo fica travado.
+  // Paints button and menu from the selects. `visivel` false hides all; `fixo` locks the model, shown as text, and
+  // `esforcoFixo` (equal to `fixo` if absent) locks effort. On the Developer's open card only the model is locked.
   let ultimo = {};
   function pintar(opcoes = ultimo) {
     ultimo = opcoes;
@@ -78,14 +78,14 @@ export function ligarSeletor({ caixa, botao, menu, selModelo, selVersao, selEsfo
     for (const e of espelhos) e.raiz.hidden = !visivel || !selModelo.options.length;
     caixa.hidden = !visivel || !selModelo.options.length;
     if (caixa.hidden) { fechar(); return; }
-    // Nenhum que roda (todos apagados): o botão diz isso em vez de mostrar um modelo que não dá para usar.
+    // None running (all off): the button says so instead of showing a model that cannot be used.
     const m = selModelo.selectedOptions[0] ?? { value: '', text: tx('Sem modelo') }, e = selEsforco.selectedOptions[0], versao = selVersao?.selectedOptions[0];
     const nome = versao ? `${m.text} ${versao.text}` : m.text;
     const ic = botao.querySelector('.cv-seletor-ic'); ic.innerHTML = iconeDoModelo(m.value, m.text);
     botao.querySelector('.cv-seletor-nome').textContent = nome;
     botao.classList.toggle('sem-modelo', !m.value);
-    const temEsforco = Boolean(e) && !selEsforco.parentElement.hidden; // o rótulo do select é o que conversa.js esconde
-    // Marcado mas sem rodar (o modelo salvo no Configurar da Prospecção, sem a chave): o botão diz isso no lugar do esforço.
+    const temEsforco = Boolean(e) && !selEsforco.parentElement.hidden; // the select label is what conversa.js hides
+    // Marked but not running (the model saved in Prospecting Settings, without the key): the button says so in place of effort.
     const semUso = Boolean(m.dataset?.aviso);
     botao.classList.toggle('sem-uso', semUso);
     botao.querySelector('.cv-seletor-esforco').textContent = semUso ? tx('Não conectado') : temEsforco ? maiuscula(e.text) : '';
@@ -97,22 +97,22 @@ export function ligarSeletor({ caixa, botao, menu, selModelo, selVersao, selEsfo
     desenharOpcoes({ listaModelos, listaVersoes, blocoVersoes, listaEsforcos, blocoEsforco }, fixo, esforcoFixo, temEsforco, () => fechar(true));
     for (const e of espelhos) desenharOpcoes(e, fixo, esforcoFixo, temEsforco, () => {});
     nota.textContent = notaTexto; nota.hidden = !notaTexto;
-    // Na gaveta a nota só aparece no card (modelo travado): fora dele a escolha vale como sempre.
+    // In the drawer the note only appears on a card (locked model): outside it the choice counts as usual.
     for (const e of espelhos) if (e.nota) { e.nota.textContent = fixo ? notaTexto : ''; e.nota.hidden = !fixo || !notaTexto; }
   }
   function desenharOpcoes(alvo, fixo, esforcoFixo, temEsforco, depoisDoEsforco) {
-    // O aviso igual em modelos seguidos (DeepSeek e Ember usam a mesma chave) aparece uma vez só, embaixo do último deles.
+    // The same notice on consecutive models (DeepSeek and Ember use the same key) appears once, below the last of them.
     const opcoes = [...selModelo.options];
     const avisoJunto = (o, i) => Boolean(o.dataset.aviso) && (opcoes[i - 1]?.dataset.aviso === o.dataset.aviso || opcoes[i + 1]?.dataset.aviso === o.dataset.aviso);
     const linhaDoModelo = (o, semAviso = false) => {
       const ic = document.createElement('span'); ic.className = 'cv-menu-ic'; ic.setAttribute('aria-hidden', 'true'); ic.innerHTML = iconeDoModelo(o.value, o.text);
       const texto = document.createElement('span'); texto.className = 'cv-menu-texto';
       const nome = document.createElement('b'); nome.textContent = o.text; texto.append(nome);
-      // O que não roda leva embaixo o aviso do que falta (o mesmo texto em todo agente, vindo do servidor).
+      // What does not run carries below it the notice of what is missing (same text on every agent, from the server).
       if (o.dataset.aviso && !semAviso) { const s = document.createElement('span'); s.className = 'cv-menu-aviso'; s.textContent = o.dataset.aviso; texto.append(s); }
       return [ic, texto];
     };
-    // Modelo travado: só o do card, como texto (sem cara de botão nem de rádio).
+    // Locked model: only the card's, as text (no button or radio look).
     alvo.listaModelos.setAttribute('role', fixo ? 'group' : 'radiogroup');
     if (fixo) {
       const o = selModelo.selectedOptions[0] ?? selModelo.options[0];
@@ -122,7 +122,7 @@ export function ligarSeletor({ caixa, botao, menu, selModelo, selVersao, selEsfo
     } else redesenhar(alvo.listaModelos, 'modelo', opcoes.flatMap((o, i) => {
       const junto = avisoJunto(o, i);
       const [ic, texto] = linhaDoModelo(o, junto);
-      // O ✓ é do que vai rodar: o marcado que não roda fica sem ele (o botão já diz "Não conectado").
+      // The ✓ is of what will run: a marked one not running has none (the button already says "Not connected").
       const marcado = o.value === selModelo.value, certo = document.createElement('span'); certo.innerHTML = marcado && !o.dataset.aviso ? CERTO : '';
       const b = radio([ic, texto, certo], marcado, fixo || selModelo.disabled || o.disabled, () => mudar(selModelo, o.value), 'cv-menu-item cv-menu-modelo-item', 'modelo', o.value);
       if (o.dataset.aviso) b.classList.add('sem-uso');
@@ -130,7 +130,7 @@ export function ligarSeletor({ caixa, botao, menu, selModelo, selVersao, selEsfo
       const nota = document.createElement('p'); nota.className = 'cv-menu-aviso cv-menu-aviso-junto'; nota.textContent = o.dataset.aviso;
       return [b, nota];
     }));
-    // As versões do Claude, logo embaixo dele. Sem versão a escolher (outro modelo, card), a parte se recolhe.
+    // Claude versions, right below it. Without version to choose (another model, card), the part collapses.
     if (alvo.blocoVersoes) {
       const versoes = [...selVersao.options];
       alvo.blocoVersoes.hidden = !versoes.length;
@@ -140,9 +140,9 @@ export function ligarSeletor({ caixa, botao, menu, selModelo, selVersao, selEsfo
     alvo.blocoEsforco.hidden = !temEsforco || !esforcos.length;
     redesenhar(alvo.listaEsforcos, 'esforco', esforcos.map((o) => radio([maiuscula(o.text)], o.value === selEsforco.value, esforcoFixo || selEsforco.disabled, () => { mudar(selEsforco, o.value); pintar(); depoisDoEsforco(); }, 'cv-menu-esforco', 'esforco', o.value)));
   }
-  // As contas do Claude: `{ itens: [{ nome, cincoHoras, semana }], escolhida, fixa, idade }`, com cada janela em porcentagem usada
-  // ou null (sem leitura); 'carregando' guarda o lugar delas; null esconde a parte. Pintada à parte: a leitura nova que chega com
-  // o menu aberto não mexe no resto dele.
+  // Claude accounts: `{ itens: [{ nome, cincoHoras, semana }], escolhida, fixa, idade }`, each window in used percentage
+  // or null (no read); 'carregando' keeps their place; null hides the part. Painted apart: a new read arriving with
+  // the menu open does not touch the rest.
   function pintarContas(contas) {
     blocoConta.hidden = !contas;
     if (!contas) return;
@@ -162,15 +162,15 @@ export function ligarSeletor({ caixa, botao, menu, selModelo, selVersao, selEsfo
       return linha;
     }));
   }
-  // `e`: { raiz, listaModelos, listaVersoes, blocoVersoes, listaEsforcos, blocoEsforco, nota? }. Devolve como tirar.
+  // `e`: { raiz, listaModelos, listaVersoes, blocoVersoes, listaEsforcos, blocoEsforco, nota? }. Returns how to remove.
   function espelhar(e) { espelhos.push(e); for (const grupo of [e.listaModelos, e.listaVersoes, e.listaEsforcos]) comSetas(grupo); pintar(); return () => espelhos.splice(espelhos.indexOf(e), 1); }
-  // O select pode mudar por fora (a troca com aviso volta atrás, a esteira escolhe): os espelhos acompanham.
+  // The select may change from outside (switch with notice goes back, pipeline chooses): mirrors follow.
   for (const sel of [selModelo, selVersao, selEsforco]) sel?.addEventListener('change', () => { if (espelhos.length) queueMicrotask(() => pintar()); });
   return { pintar, pintarContas, fechar, aberto, espelhar };
 }
 const no = (tag, classe, texto) => { const e = document.createElement(tag); if (classe) e.className = classe; if (texto !== undefined) e.textContent = texto; return e; };
-// Uma janela da conta: o nome, a barra e a porcentagem usada, na mesma régua do cartão de limites (âmbar com 20% ou menos
-// sobrando, rosa em 100%). O número está sempre escrito: a cor nunca é o único sinal.
+// An account window: name, bar and used percentage, on the same ruler as the limits card (amber with 20% or less
+// left, pink at 100%). The number is always written: color is never the only signal.
 function linhaDoUso(rotulo, uso) {
   const barra = no('span', 'cv-conta-barra'), cheio = no('i'), pct = no('span', 'cv-conta-pct', uso === null ? tx('sem leitura') : `${uso}%`);
   cheio.style.setProperty('--usado', `${uso ?? 0}%`); barra.append(cheio);
@@ -183,9 +183,9 @@ function ossoDaConta() {
   return linha;
 }
 
-// O mesmo seletor num formulário (o modelo das rodadas no Configurar da Prospecção): os dois <select> do campo continuam sendo
-// o estado e o valor que o Salvar lê; aqui se monta o botão e o menu do chat em volta deles (estilo em seletor-modelo.css).
-// `id`: prefixo único na página. Devolve { caixa, botao, pintar }; quem chama põe a `caixa` no lugar do campo.
+// The same selector in a form (rounds model in Prospecting Settings): the two field <select> remain
+// the state and value Save reads; here the chat button and menu are built around them (style in seletor-modelo.css).
+// `id`: unique prefix on the page. Returns { caixa, botao, pintar }; the caller puts `caixa` in the field place.
 export function seletorNoFormulario({ id, selModelo, selEsforco, nota = '' }) {
   const caixa = no('div', 'seletor-modelo'), botao = no('button', 'cv-seletor'), menu = no('div', 'cv-menu cv-menu-modelo');
   botao.type = 'button'; botao.setAttribute('aria-haspopup', 'dialog'); botao.setAttribute('aria-expanded', 'false'); botao.setAttribute('aria-controls', `${id}-menu`);
@@ -205,9 +205,9 @@ export function seletorNoFormulario({ id, selModelo, selEsforco, nota = '' }) {
   caixa.append(botao, menu);
   const s = ligarSeletor({ caixa, botao, menu, selModelo, selEsforco, listaModelos, listaEsforcos, blocoEsforco, nota: notaEl });
   const pintar = () => s.pintar({ notaTexto: nota });
-  // O select muda por fora (o Desfazer, o servidor): o botão acompanha.
+  // The select changes from outside (Undo, server): the button follows.
   for (const sel of [selModelo, selEsforco]) sel.addEventListener('change', () => queueMicrotask(pintar));
-  // Escolher o modelo fecha o menu, como no chat.
+  // Choosing the model closes the menu, as in chat.
   selModelo.addEventListener('change', () => s.fechar(true));
   return { caixa, botao, pintar, fechar: s.fechar };
 }

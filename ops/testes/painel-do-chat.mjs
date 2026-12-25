@@ -1,4 +1,4 @@
-// O painel inteiro com o chat das tarefas, para os testes: servidor HTTP, banco, esteira e o MCP de verdade; quem pede (`rodar`) é do teste.
+// The whole dashboard with task chat, for tests: HTTP server, database, pipeline and real MCP; who asks (`rodar`) is the test's.
 import { spawn } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -8,7 +8,7 @@ import { criarClaudeCode } from "../../site/servidor/claude-code.mjs";
 import { criarServidor } from "../../site/servidor/server.mjs";
 import { montar, nunca } from "./esteira-de-teste.mjs";
 
-// Uma chamada ao MCP, como o claude ou o gateway fariam: um processo, uma mensagem por linha.
+// One MCP call, as claude or gateway would: one process, one message per line.
 export function pedirAoMcp({ command, args, env }, metodo, params = {}) {
   return new Promise((ok, falha) => {
     const p = spawn(command, args, { env: { PATH: process.env.PATH, SYSTEMROOT: process.env.SYSTEMROOT, ...env }, stdio: ["pipe", "pipe", "ignore"] });
@@ -19,7 +19,7 @@ export function pedirAoMcp({ command, args, env }, metodo, params = {}) {
   });
 }
 
-// O ciclo do git, de mentira: toda conversa é do repo acme/x e lê a pasta `cwd`.
+// Fake git cycle: every conversation is of repo acme/x and reads folder `cwd`.
 function cicloFalso(cwd) {
   const estados = new Map();
   return {
@@ -29,7 +29,7 @@ function cicloFalso(cwd) {
   };
 }
 
-/** `bot`: o agente tem bot no Telegram, e o que ele manda vai para estado/telegram.jsonl. `rodar(o, usar)`: o turno. `usar(nome, args)` chama a ferramenta pelo MCP que o turno recebeu. `cwd`: a pasta que ele lê. */
+/** `bot`: agent has Telegram bot, and what it sends goes to estado/telegram.jsonl. `rodar(o, usar)`: the turn. `usar(nome, args)` calls tool by the MCP the turn got. `cwd`: folder it reads. */
 export async function painelDoChat(t, banco, { chat = true, cwd, claude = {}, bot = false, dominio = "", ...extra } = {}) {
   const m = montar(t, banco, { chat, rodar: { grill: nunca, produto: nunca, dev: nunca }, ciclo: { alcancaRepo: async (slug) => ({ ok: true, slug, permissao: "WRITE", arquivado: false }) }, ...extra });
   mkdirSync(join(m.raiz, "Projects", "x"), { recursive: true });
@@ -55,7 +55,7 @@ export async function painelDoChat(t, banco, { chat = true, cwd, claude = {}, bo
   const { csrf } = await (await fetch(`${url}/api/agente`, { headers: { cookie } })).json();
   const get = async (r) => (await fetch(url + r, { headers: { cookie } })).json();
   const post = async (r, corpo) => { const x = await fetch(url + r, { method: "POST", headers: { cookie, "content-type": "application/json", "x-painel-csrf": csrf }, body: JSON.stringify(corpo) }); return { status: x.status, ...(await x.json()) }; };
-  // O assert que falha dentro do turno falha o teste, e não só a resposta da rota.
+  // Assert failing inside turn fails test, not only route reply.
   const dizer = async (texto, conversa, rodar, mais = {}) => {
     if (rodar) roteiro.rodar = rodar;
     const r = await post("/api/claude-code/mensagem", { texto, conversa, agente: "dev", modelo: "claude-code:haiku", ...mais });

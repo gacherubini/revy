@@ -1,12 +1,12 @@
-// Estado do `claude` na VPS para a bolinha do seletor: logado / login expirou / binário ausente.
-// Fonte: `claude auth status` (JSON com loggedIn e loginExpiresAt, conferido no --help 2.1.332). Qualquer dúvida vale "expirou".
+// State of `claude` on the VPS for the selector dot: logged in / login expired / binary missing.
+// Source: `claude auth status` (JSON with loggedIn and loginExpiresAt, checked in --help 2.1.332). Any doubt counts as "expired".
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
-// CLAUDE_BIN manda. Sem ele, o instalador oficial (~/.local/bin/claude) antes do PATH: a unit do painel no systemd
-// não tem ~/.local/bin no PATH (visto na VPS em 30 nov 2026), e o painel acharia o Claude Code "ausente".
+// CLAUDE_BIN rules. Without it, the official installer (~/.local/bin/claude) before PATH: the dashboard unit in systemd
+// does not have ~/.local/bin on PATH (seen on the VPS on 30 Nov 2026), and the dashboard would find Claude Code "missing".
 export const BINARIO = (env = process.env, { home = homedir(), existe = existsSync } = {}) => {
   const fixo = env.CLAUDE_BIN?.trim();
   if (fixo) return fixo;
@@ -15,22 +15,22 @@ export const BINARIO = (env = process.env, { home = homedir(), existe = existsSy
 };
 const DICA_LOGIN_VPS = "Login expirou: rode /login na VPS.";
 const DICA_AUSENTE_VPS = "O binário claude não está instalado na VPS (instale o Claude Code oficial).";
-// App de desktop (BRAIN_SUPERVISOR=desktop): não há VPS nem terminal; o login e o Claude Code vêm do próprio app.
+// Desktop app (BRAIN_SUPERVISOR=desktop): there is no VPS or terminal; the login and Claude Code come from the app itself.
 export const DICA_LOGIN_APP = 'Entre no Claude: abra o menu do Revy Agents, escolha "Configuração" e depois o passo Claude.';
 const DICA_AUSENTE_APP = "O Claude Code ainda não foi baixado: feche o Revy Agents pelo ícone perto do relógio (Sair) e abra de novo.";
-// No container (docs/docker.md) o Claude Code é baixado a cada subida em que falta, e o login é pelo painel.
+// In the container (docs/docker.md) Claude Code is downloaded on every start where it is missing, and the login is through the dashboard.
 const DICA_LOGIN_DOCKER = "Entre na sua conta do Claude em Configuração.";
 const DICA_AUSENTE_DOCKER = "O Claude ainda está sendo baixado. Se não chegar em alguns minutos: docker compose restart revy.";
 const doApp = (ambiente) => ambiente.BRAIN_SUPERVISOR === "desktop";
 const TEMPO = 8000;
 
-// Roda o binário e junta stdout; nunca lança por status diferente de 0, só por não conseguir iniciar.
-// `env` é só o extra de quem chamou (a pasta da conta), por cima do ambiente do painel. `ambiente`, quando vem, é o
-// ambiente inteiro do filho, sem nada do painel (a chamada que gasta modelo usa a lista de permitidas).
+// Runs the binary and collects stdout; never throws for a non-zero status, only for failing to start.
+// `env` is only the caller's extra (the account folder), on top of the dashboard environment. `ambiente`, when given, is the
+// child's whole environment, with nothing from the dashboard (the call that spends a model uses the allowlist).
 export function executarSimples(bin, args, { tempo = TEMPO, env, ambiente, cwd } = {}) {
   return new Promise((ok, falha) => {
     let filho, saida = "", venceu = false;
-    // Com a pasta de uma conta, um CLAUDE_CODE_OAUTH_TOKEN do painel ganharia da pasta: `auth status` diria logada sem estar.
+    // With an account folder, a dashboard CLAUDE_CODE_OAUTH_TOKEN would beat the folder: `auth status` would say logged in without being.
     const comPainel = env && { ...process.env, ...env };
     if (comPainel?.CLAUDE_CONFIG_DIR && !Object.hasOwn(env, "CLAUDE_CODE_OAUTH_TOKEN")) delete comPainel.CLAUDE_CODE_OAUTH_TOKEN;
     try { filho = spawn(bin, args, { stdio: ["ignore", "pipe", "ignore"], windowsHide: true, shell: false, ...(cwd && { cwd }), ...(ambiente ? { env: ambiente } : comPainel && { env: comPainel }) }); } catch (e) { return falha(e); }
@@ -41,8 +41,8 @@ export function executarSimples(bin, args, { tempo = TEMPO, env, ambiente, cwd }
   });
 }
 
-// A versão que está rodando ("2.1.332 (Claude Code)" -> "2.1.332"). O sandbox só vale para a versão verificada:
-// o claude da VPS se atualiza sozinho, e uma versão que ignore uma chave do settings ligaria os testes sem caixa.
+// The running version ("2.1.332 (Claude Code)" -> "2.1.332"). The sandbox only holds for the verified version:
+// the VPS claude updates itself, and a version that ignores a settings key would run the tests without a box.
 export async function versaoDoClaude({ executar = executarSimples, bin = BINARIO() } = {}) {
   try {
     const r = await executar(bin, ["--version"]);
@@ -63,8 +63,8 @@ export async function estadoDoClaude({ executar = executarSimples, bin = BINARIO
   let info;
   try { info = JSON.parse(r.stdout); } catch { return { estado: "expirou", dica: DICA_LOGIN }; }
   if (info?.loggedIn !== true) {
-    // `nunca`: sem o arquivo do login, não há o que ter expirado; a tela diz "ainda não entrou". O estado segue "expirou",
-    // que é o que todo mundo lê para saber que esta conta não responde.
+    // `nunca`: without the login file, there is nothing to have expired; the screen says "not signed in yet". The state is still "expirou",
+    // which is what everyone reads to know this account does not respond.
     const pasta = env?.CLAUDE_CONFIG_DIR || ambiente.CLAUDE_CONFIG_DIR || join(home, ".claude");
     const nunca = info?.loggedIn === false && !existe(join(pasta, ".credentials.json"));
     return { estado: "expirou", dica: DICA_LOGIN, ...(nunca && { nunca }) };

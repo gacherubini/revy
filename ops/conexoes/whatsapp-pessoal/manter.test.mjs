@@ -13,7 +13,7 @@ function workspace(modulo) {
   return raiz;
 }
 
-test("o timer só liga o serviço com alguém conectado e ele parado", () => {
+test("timer only starts service with someone connected and it stopped", () => {
   const subidos = [];
   const subir = (nome) => (subidos.push(nome), true);
   const raiz = workspace(true), pasta = join(raiz, "fora");
@@ -29,7 +29,7 @@ test("o timer só liga o serviço com alguém conectado e ele parado", () => {
   assert.equal(manterServico(desligado, { pasta, subir }), "desligado");
 });
 
-test("servico.json com o pid deste processo conta como vivo; sem arquivo, não", () => {
+test("servico.json with this process pid counts alive; without file, no", () => {
   const pasta = mkdtempSync(join(tmpdir(), "wpp-vivo-"));
   assert.equal(servicoVivo(pasta), false);
   writeFileSync(join(pasta, "servico.json"), JSON.stringify({ porta: 1, token: "x".repeat(64), pid: process.pid }));

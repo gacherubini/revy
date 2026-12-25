@@ -1,4 +1,4 @@
-// Um painel de verdade, por HTTP, da instalação que nasce sem senha: com bilhete, código e o relógio do teste.
+// A real dashboard, over HTTP, of installation born without password: with ticket, code and test clock.
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, rm, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -12,10 +12,10 @@ import { definirSenha } from '../../../ops/pessoas/senha.mjs';
 
 export const DOMINIO = 'painel.exemplo.com.br', MINUTO = 60_000;
 const UID = process.getuid?.() ?? 0;
-// O cookie, no nome de sempre ou no de https (__Host-): quem confere "sem sessão" confere os dois.
+// Cookie, by usual name or https one (__Host-): who checks "without session" checks both.
 export const pote = (cookies, nome) => cookies.map((c) => c.split(';')[0]).find((c) => [`${nome}=`, `__Host-${nome}=`].some((n) => c.startsWith(n)) && !c.endsWith('='));
 
-// `supervisor`: quem roda o painel, "desktop" (o app) ou "docker". `senhaAntiga`: o PAINEL_SENHA. `buscarGoogle`: google-de-mentira.mjs.
+// `supervisor`: who runs dashboard, "desktop" (app) or "docker". `senhaAntiga`: PAINEL_SENHA. `buscarGoogle`: google-de-mentira.mjs.
 export async function subir(t, { supervisor = 'desktop', env = {}, senha, senhaAntiga, antes, buscarGoogle } = {}) {
   const raiz = await mkdtemp(join(tmpdir(), 'sem-senha-')), doContainer = await mkdtemp(join(tmpdir(), 'root-'));
   t.after(() => Promise.all([raiz, doContainer].map((p) => rm(p, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 }))));
@@ -38,7 +38,7 @@ export async function subir(t, { supervisor = 'desktop', env = {}, senha, senhaA
     });
     r.on('error', falha); r.end(corpo);
   });
-  // De fora: como o Caddy e o cloudflared entregam.
+  // From outside: as Caddy and cloudflared deliver.
   p.fora = (caminho, o = {}) => p.pedir(caminho, { ...o, host: DOMINIO, cabecalhos: { 'cf-connecting-ip': '203.0.113.9', ...o.cabecalhos } });
   p.formulario = (por, caminho, campos, cabecalhos = {}) => por(caminho, { metodo: 'POST', corpo: new URLSearchParams(campos).toString(), cabecalhos: { origin: por === p.fora ? `https://${DOMINIO}` : `http://localhost:${p.s.address().port}`, 'content-type': 'application/x-www-form-urlencoded', ...cabecalhos } });
   p.bilheteDoApp = () => { const b = novoBilhete(); p.s.guardarBilhete(hashDaProva(b)); return b; };

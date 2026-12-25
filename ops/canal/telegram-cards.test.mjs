@@ -1,4 +1,4 @@
-// O que a conversa do Telegram com um agente do painel lembra: o card em foco, os cards tocados por lá e a conversa do dia.
+// What the Telegram conversation with a dashboard agent remembers: focused card, cards touched there and day conversation.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -12,7 +12,7 @@ function raiz(t) {
   return r;
 }
 
-test("foco por agente: o último marcado vale; número inválido não grava", (t) => {
+test("focus per agent: last marked counts; invalid number does not write", (t) => {
   const r = raiz(t);
   assert.equal(lerFoco(r, "oficina"), null);
   marcarFoco(r, "oficina", 3, 1000);
@@ -24,7 +24,7 @@ test("foco por agente: o último marcado vale; número inválido não grava", (t
   assert.deepEqual(lerFoco(r, "outra"), { numero: 9, quando: 1500 });
 });
 
-test("card ligado ao Telegram: liga, desliga (o painel) e sobrevive a outro gravar; arquivo quebrado vale vazio", (t) => {
+test("card linked to Telegram: links, unlinks (dashboard) and survives another write; broken file counts empty", (t) => {
   const r = raiz(t);
   assert.equal(cardLigado(r, 4), false);
   ligarCard(r, 4);
@@ -43,7 +43,7 @@ test("card ligado ao Telegram: liga, desliga (o painel) e sobrevive a outro grav
   assert.equal(cardLigado(r, 8), true);
 });
 
-test("conversa do dia: a do mesmo dia volta; outro dia, nada", (t) => {
+test("day conversation: same day returns; other day, nothing", (t) => {
   const r = raiz(t);
   assert.equal(conversaDoDia(r, "vitrine", "20/12"), null);
   guardarConversaDoDia(r, "vitrine", "20/12", "c1");

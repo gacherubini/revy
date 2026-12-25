@@ -1,5 +1,5 @@
-// Pareamento da conta do dono com o bot da Revy: código aleatório, uso único, preso à sessão, só "/start <código>" exato.
-// O Telegram é um `buscar` falso (getMe e getUpdates) e o gateway, `regenerar`/`reiniciar` falsos. Nada chama a rede.
+// Pairing owner account with Revy bot: random code, one use, bound to session, only exact "/start <code>".
+// Telegram is fake `buscar` (getMe and getUpdates) and gateway, fake `regenerar`/`reiniciar`. Nothing calls network.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, readFile, rm } from 'node:fs/promises';
@@ -21,7 +21,7 @@ async function fixture(t, { dono = { dono: true }, env = `TELEGRAM_BOT_TOKEN=${R
   return raiz;
 }
 
-// Telegram falso: getMe do bot da Revy e getUpdates com fila. Cada pedido de getUpdates vai para `pedidos`.
+// Fake Telegram: Revy bot getMe and getUpdates with queue. Each getUpdates request goes to `pedidos`.
 function telegram({ fila = [], rede = false, conflito = false } = {}) {
   const pedidos = [];
   const f = async (url) => {
@@ -40,7 +40,7 @@ const gateway = () => { const ordem = []; return { ordem, regenerar: async () =>
 const codigoDe = (link) => new URL(link).searchParams.get('start');
 const esperar = (raiz, sessao, buscar, extra = {}) => esperarPareamento({ raiz, sessao, buscar, esperaMs: 30, ...gateway(), env: {}, ...extra });
 
-test('parear: link do bot com código forte [A-Za-z0-9_-], validade de 5 min, QR só da sessão que pediu', async (t) => {
+test('pair: bot link with strong code [A-Za-z0-9_-], 5 min validity, QR only for requesting session', async (t) => {
   const raiz = await fixture(t); const buscar = telegram();
   const r = await iniciarPareamento({ raiz, sessao: 's1', buscar });
   assert.equal(r.validadeMs, 5 * 60_000); assert.equal(VALIDADE_MS, 5 * 60_000);
@@ -53,7 +53,7 @@ test('parear: link do bot com código forte [A-Za-z0-9_-], validade de 5 min, QR
   assert.equal(linkDoPareamento({ raiz, sessao: 's1' }), outro.link);
 });
 
-test('parear: sem token 400; conta do dono já ligada 409; telegram oculto 409; sem dono 409; outra sessão com pareamento vivo 409', async (t) => {
+test('pair: without token 400; owner account already linked 409; telegram hidden 409; no owner 409; other session with live pairing 409', async (t) => {
   const buscar = telegram();
   await assert.rejects(iniciarPareamento({ raiz: await fixture(t, { env: 'X=1\n' }), sessao: 's', buscar }), (e) => e.status === 400);
   await assert.rejects(iniciarPareamento({ raiz: await fixture(t, { dono: { dono: true, telegram: { id: DONO_ID } } }), sessao: 's', buscar }), (e) => e.status === 409 && /já está ligada/.test(e.message));
@@ -64,7 +64,7 @@ test('parear: sem token 400; conta do dono já ligada 409; telegram oculto 409; 
   await assert.rejects(iniciarPareamento({ raiz: await fixture(t), sessao: 's', buscar: telegram({ rede: true }) }), (e) => e.status === 502);
 });
 
-test('o código vence em 5 min: a espera diz expirou e o QR some; depois outra sessão pode parear', async (t) => {
+test('code expires in 5 min: wait says expired and QR vanishes; then another session can pair', async (t) => {
   const raiz = await fixture(t); let agora = 1_000_000; const relogio = () => agora;
   await iniciarPareamento({ raiz, sessao: 's1', buscar: telegram(), agora: relogio });
   agora += VALIDADE_MS - 1;
@@ -75,7 +75,7 @@ test('o código vence em 5 min: a espera diz expirou e o QR some; depois outra s
   await iniciarPareamento({ raiz, sessao: 's2', buscar: telegram(), agora: relogio });
 });
 
-test('esperar sem mensagem: "esperando", pedindo só mensagens; sem pareamento ou de outra sessão: "expirou"', async (t) => {
+test('esperar without message: "esperando", asking messages only; without pairing or other session: "expirou"', async (t) => {
   const raiz = await fixture(t); const buscar = telegram();
   assert.deepEqual(await esperar(raiz, 's1', buscar), { estado: 'expirou' });
   await iniciarPareamento({ raiz, sessao: 's1', buscar });
@@ -84,7 +84,7 @@ test('esperar sem mensagem: "esperando", pedindo só mensagens; sem pareamento o
   assert.ok(buscar.pedidos.length >= 1); assert.equal(buscar.pedidos[0].permitidos, '["message"]');
 });
 
-test('só "/start <código>" exato em conversa privada vale; o resto é ignorado e a conta não é gravada', async (t) => {
+test('only exact "/start <code>" in private chat counts; rest ignored and account not written', async (t) => {
   const raiz = await fixture(t); const buscar = telegram(); const antes = await readFile(arquivoPessoas(raiz), 'utf8');
   const { link } = await iniciarPareamento({ raiz, sessao: 's1', buscar }); const c = codigoDe(link);
   buscar.fila.push(
@@ -98,12 +98,12 @@ test('só "/start <código>" exato em conversa privada vale; o resto é ignorado
   );
   assert.deepEqual(await esperar(raiz, 's1', buscar), { estado: 'esperando' });
   assert.equal(await readFile(arquivoPessoas(raiz), 'utf8'), antes);
-  // o que foi lido foi confirmado: a próxima leitura começa depois do último
+  // what was read was confirmed: next read starts after last
   assert.equal(buscar.pedidos.at(-1).offset, 23);
   assert.notEqual(linkDoPareamento({ raiz, sessao: 's1' }), null);
 });
 
-test('mensagem certa: grava o id do dono, regenera antes de reiniciar, confirma o offset e responde pronto; uso único', async (t) => {
+test('right message: writes owner id, regenerates before restart, confirms offset and answers ready; single use', async (t) => {
   const raiz = await fixture(t); const buscar = telegram(); const g = gateway();
   const { link } = await iniciarPareamento({ raiz, sessao: 's1', buscar }); const c = codigoDe(link);
   buscar.fila.push(msg(40, 'oi'), msg(41, `/start ${c}`));
@@ -113,13 +113,13 @@ test('mensagem certa: grava o id do dono, regenera antes de reiniciar, confirma 
   assert.equal(lerPessoas(raiz).ana.telegram.id, 1000000001);
   assert.deepEqual(g.ordem, ['regenerar', 'reiniciar']);
   assert.ok(buscar.pedidos.some((p) => p.offset === 42 && p.timeout === '0'), 'a mensagem do /start tem de ser confirmada');
-  // uso único: o código morreu, e repetir a mensagem não faz nada
+  // one use: code died, and repeating message does nothing
   assert.equal(linkDoPareamento({ raiz, sessao: 's1' }), null);
   assert.deepEqual(await esperar(raiz, 's1', buscar), { estado: 'expirou' });
   await assert.rejects(iniciarPareamento({ raiz, sessao: 's1', buscar }), (e) => e.status === 409);
 });
 
-test('conta que já é de outra pessoa do cadastro: 409, nada gravado e o código está gasto', async (t) => {
+test('account already another registered person\'s: 409, nothing written and code spent', async (t) => {
   const raiz = await fixture(t); const buscar = telegram(); const antes = await readFile(arquivoPessoas(raiz), 'utf8');
   const { link } = await iniciarPareamento({ raiz, sessao: 's1', buscar });
   buscar.fila.push(msg(1, `/start ${codigoDe(link)}`, { chat: { id: 1000000001, type: 'private' }, from: { id: 1000000001, is_bot: false } }));
@@ -128,7 +128,7 @@ test('conta que já é de outra pessoa do cadastro: 409, nada gravado e o códig
   assert.equal(linkDoPareamento({ raiz, sessao: 's1' }), null);
 });
 
-test('gateway recusou: o registro volta byte a byte, a config é gerada de novo e nada reinicia', async (t) => {
+test('gateway refused: registry returns byte for byte, config regenerated and nothing restarts', async (t) => {
   const raiz = await fixture(t); const buscar = telegram(); const antes = await readFile(arquivoPessoas(raiz), 'utf8'); const ordem = []; let n = 0;
   const { link } = await iniciarPareamento({ raiz, sessao: 's1', buscar });
   buscar.fila.push(msg(1, `/start ${codigoDe(link)}`));
@@ -136,7 +136,7 @@ test('gateway recusou: o registro volta byte a byte, a config é gerada de novo 
   assert.equal(await readFile(arquivoPessoas(raiz), 'utf8'), antes); assert.deepEqual(ordem, ['regenerar', 'regenerar']);
 });
 
-test('gateway sem subir: pronto, com aviso', async (t) => {
+test('gateway not up: ready, with notice', async (t) => {
   const raiz = await fixture(t); const buscar = telegram();
   const { link } = await iniciarPareamento({ raiz, sessao: 's1', buscar });
   buscar.fila.push(msg(1, `/start ${codigoDe(link)}`));
@@ -144,7 +144,7 @@ test('gateway sem subir: pronto, com aviso', async (t) => {
   assert.equal(r.estado, 'pronto'); assert.match(r.aviso, /^Conta ligada, mas o gateway não subiu/);
 });
 
-test('outro leitor no bot (409 do Telegram) e rede fora viram erro claro; o pareamento segue vivo; o token não vai no erro', async (t) => {
+test('another reader on bot (Telegram 409) and network out become clear error; pairing lives; token not in error', async (t) => {
   const raiz = await fixture(t);
   await iniciarPareamento({ raiz, sessao: 's1', buscar: telegram() });
   await assert.rejects(esperar(raiz, 's1', telegram({ conflito: true })), (e) => e.status === 409 && !e.message.includes(REVY));
@@ -152,7 +152,7 @@ test('outro leitor no bot (409 do Telegram) e rede fora viram erro claro; o pare
   assert.notEqual(linkDoPareamento({ raiz, sessao: 's1' }), null);
 });
 
-test('o navegador desistiu (sinal abortado): 499 e o pareamento segue vivo', async (t) => {
+test('browser gave up (aborted signal): 499 and pairing lives', async (t) => {
   const raiz = await fixture(t); const parar = new AbortController();
   await iniciarPareamento({ raiz, sessao: 's1', buscar: telegram() });
   const buscar = async (url, { signal }) => { parar.abort(); signal.throwIfAborted(); };
@@ -160,7 +160,7 @@ test('o navegador desistiu (sinal abortado): 499 e o pareamento segue vivo', asy
   assert.notEqual(linkDoPareamento({ raiz, sessao: 's1' }), null);
 });
 
-test('cancelar (o bot mudou ou saiu) derruba o pareamento', async (t) => {
+test('cancel (bot changed or left) drops pairing', async (t) => {
   const raiz = await fixture(t);
   await iniciarPareamento({ raiz, sessao: 's1', buscar: telegram() });
   cancelarPareamento(raiz);
@@ -168,7 +168,7 @@ test('cancelar (o bot mudou ou saiu) derruba o pareamento', async (t) => {
   assert.deepEqual(await esperar(raiz, 's1', telegram()), { estado: 'expirou' });
 });
 
-// Bot de um agente qualquer (id inventado): o pareamento corre pelo token dele, TELEGRAM_BOT_TOKEN_<ID>, e grava a mesma conta do dono.
+// Any agent's bot (invented id): pairing runs by its token, TELEGRAM_BOT_TOKEN_<ID>, and writes same owner account.
 const AGENTE_TOKEN = '123456789:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
 async function comAgente(t, { bot = true } = {}) {
   const raiz = await fixture(t, { env: `TELEGRAM_BOT_TOKEN=${REVY}\n${bot ? `TELEGRAM_BOT_TOKEN_ZETA_9=${AGENTE_TOKEN}\n` : ''}` });
@@ -182,13 +182,13 @@ function telegramDoAgente() {
     : f(url)), { base: f });
 }
 
-test('parear pelo bot de um agente: link do bot dele, getUpdates com o token dele, a conta do dono gravada', async (t) => {
+test('pair by agent bot: its bot link, getUpdates with its token, owner account written', async (t) => {
   const raiz = await comAgente(t); const buscar = telegramDoAgente(); const urls = [];
   const espia = async (url) => { urls.push(url); return buscar(url); };
   const r = await iniciarPareamento({ raiz, sessao: 's', buscar: espia, agente: 'zeta-9' });
   assert.match(r.link, /^https:\/\/t\.me\/zeta_k3f9_bot\?start=/);
   buscar.base.fila.push(msg(1, `/start ${codigoDe(r.link)}`));
-  // a espera de outro agente não pega este pareamento
+  // another agent's wait does not take this pairing
   assert.deepEqual(await esperar(raiz, 's', espia), { estado: 'expirou' });
   const fim = await esperar(raiz, 's', espia, { agente: 'zeta-9' });
   assert.equal(fim.estado, 'pronto');
@@ -196,7 +196,7 @@ test('parear pelo bot de um agente: link do bot dele, getUpdates com o token del
   assert.equal(lerPessoas(raiz).dono.telegram.id, DONO_ID);
 });
 
-test('parear pelo bot de um agente: sem bot 400 com o nome; agente que não existe 404; o cancelar de um agente não mexe no de outro', async (t) => {
+test('pair by agent bot: no bot 400 with name; missing agent 404; one agent cancel does not touch another\'s', async (t) => {
   await assert.rejects(iniciarPareamento({ raiz: await comAgente(t, { bot: false }), sessao: 's', buscar: telegram(), agente: 'zeta-9' }), (e) => e.status === 400 && /Zeta/.test(e.message));
   await assert.rejects(iniciarPareamento({ raiz: await comAgente(t), sessao: 's', buscar: telegram(), agente: 'nao-tem' }), (e) => e.status === 404);
   const raiz = await comAgente(t);

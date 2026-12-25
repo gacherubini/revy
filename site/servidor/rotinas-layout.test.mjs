@@ -1,5 +1,5 @@
-// O calendário de /rotinas no navegador: Dia, Semana e Mês, as faixas sem hora, 390 px, vazio e erro. Servidor real com os dados de
-// rotinas-fixture.mjs. A página de uma rotina fica em rotina-pagina-layout.test.mjs.
+// /rotinas calendar in browser: Day, Week and Month, strips without time, 390 px, empty and error. Real server with
+// rotinas-fixture.mjs data. A routine page in rotina-pagina-layout.test.mjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
@@ -11,13 +11,13 @@ import { AGENTES_MUITOS, CRONS, CRONS_MUITOS, CRONS_UMA_PESSOA, LOG_MUITOS } fro
 const opcoes = { skip: !CHROME, timeout: 60000 };
 const FOTOS = process.env.ROTINAS_FOTOS;
 
-test('desligado: /rotinas dá 404 e o item Rotinas some do trilho e do menu do perfil', opcoes, async (t) => {
+test('off: /rotinas 404 and Routines item leaves rail and profile menu', opcoes, async (t) => {
   const { p, url, cookie } = await abrir(t, { modulos: {}, caminho: '/mapa' });
   assert.equal((await fetch(url + '/rotinas', { headers: { cookie } })).status, 404);
   assert.equal(await p.locator('a[data-s="rotinas"]').count(), 0);
 });
 
-test('ligado: Rotinas vem depois de Mapa na barra, e não está no menu do perfil', opcoes, async (t) => {
+test('on: Routines comes after Map in bar, not in profile menu', opcoes, async (t) => {
   for (const largura of [1890, 390]) {
     const { p } = await abrir(t, { largura });
     if (largura <= 760) { await p.click('#sb-abrir'); await p.waitForTimeout(350); }
@@ -36,7 +36,7 @@ test('ligado: Rotinas vem depois de Mapa na barra, e não está no menu do perfi
   }
 });
 
-test('mapa com rotina desligada (módulo desligado): texto e etiqueta de desligada, ficha com "Desligada, não roda"', opcoes, async (t) => {
+test('map with disabled routine (module off): off text and label, record with "Desligada, não roda"', opcoes, async (t) => {
   const { p } = await abrir(t, { modulos: {}, caminho: '/mapa#rotinas' });
   await p.locator('button.linha[data-k="cron:r5"]').waitFor();
   assert.match(await p.locator('button.linha[data-k="cron:r5"] small').textContent(), /^Ana\. Desligada, não roda\. Última: /);
@@ -52,7 +52,7 @@ const nomes = (l) => l.evaluateAll((ns) => ns.map((n) => `${n.querySelector('tim
 const imagens = (p) => p.waitForFunction(() => [...document.images].every((i) => !i.checkVisibility() || i.complete));
 const titulo = (p) => p.locator('#rt-titulo').textContent();
 
-test('Semana: abre em hoje, de segunda a domingo lado a lado, com hora de São Paulo, marca e o rosto de quem faz', opcoes, async (t) => {
+test('Week: opens today, Monday to Sunday side by side, São Paulo time, brand and doer face', opcoes, async (t) => {
   const { p } = await abrir(t);
   assert.equal(await titulo(p), 'Dezembro 2026');
   assert.deepEqual(await p.locator('.rt-cabecas .rt-dia').allTextContents(), ['seg7', 'ter8', 'qua9', 'qui10', 'sex11', 'sáb12', 'dom13']);
@@ -69,7 +69,7 @@ test('Semana: abre em hoje, de segunda a domingo lado a lado, com hora de São P
   assert.ok(xs.every(([y, w]) => Math.abs(y - xs[0][0]) < 1 && Math.abs(w - xs[0][1]) < 1), 'colunas iguais, na mesma linha');
 });
 
-test('o rosto é o do agente da rotina, de qualquer agente; agente que não existe mais fica com a Revy', opcoes, async (t) => {
+test('face is routine agent\'s, any agent; vanished agent goes to Revy', opcoes, async (t) => {
   const { p } = await abrir(t, {
     agentes: { jardineiro: { nome: 'Jardineiro', personagem: 'vendas' }, torto: { nome: 'Torto', personagem: '"><img src=x>' } },
     crons: [{ id: 'a', pessoa: 'ana', agente: 'jardineiro', nome: 'Regar', horario: '0 15 * * *', pedido: 'x' }, { id: 'b', pessoa: 'ana', agente: 'sumiu', nome: 'Órfã', horario: '0 16 * * *', pedido: 'x' }, { id: 'c', pessoa: 'ana', agente: 'torto', nome: 'Torta', horario: '0 17 * * *', pedido: 'x' }], log: [],
@@ -78,7 +78,7 @@ test('o rosto é o do agente da rotina, de qualquer agente; agente que não exis
   assert.match(await cartoes(p, '2026-12-07').first().getAttribute('aria-label'), /Jardineiro/);
 });
 
-test('Semana em tela de notebook: o rosto não cobre a hora', opcoes, async (t) => {
+test('Week on notebook screen: face does not cover time', opcoes, async (t) => {
   const { p } = await abrir(t);
   for (const width of [820, 1180, 1280, 1340, 1366, 1440]) {
     await p.setViewportSize({ width, height: 800 });
@@ -87,7 +87,7 @@ test('Semana em tela de notebook: o rosto não cobre a hora', opcoes, async (t) 
   }
 });
 
-test('andar: setas por semana, Hoje volta; dia que passou mostra o que rodou, com a falha marcada', opcoes, async (t) => {
+test('moving: arrows by week, Today returns; past day shows what ran, failure marked', opcoes, async (t) => {
   const { p } = await abrir(t);
   await p.click('#rt-antes');
   assert.equal(await titulo(p), 'Nov – Dez 2026');
@@ -101,10 +101,10 @@ test('andar: setas por semana, Hoje volta; dia que passou mostra o que rodou, co
   assert.equal(await p.locator('.rt-coluna').first().getAttribute('data-dia'), '2026-12-14');
 });
 
-test('Dia: a faixa de dias troca o dia, três partes na largura toda, a próxima marcada e "Livre" no que está vazio', opcoes, async (t) => {
+test('Day: day strip swaps day, three parts full width, next marked, "Livre" on empty', opcoes, async (t) => {
   const { p } = await abrir(t);
   await p.click('.rt-vistas [data-vista=dia]');
-  // Com o mouse ainda em cima, o nome da vista escolhida se lê.
+  // With mouse still over, chosen view name reads.
   const cores = await p.locator('.rt-vistas [data-vista=dia]').evaluate((n) => [getComputedStyle(n).color, getComputedStyle(n).backgroundColor]);
   assert.notEqual(cores[0], cores[1]);
   assert.deepEqual(await p.locator('.rt-parte h3').allTextContents(), ['Manhã', 'Tarde', 'Noite']);
@@ -119,7 +119,7 @@ test('Dia: a faixa de dias troca o dia, três partes na largura toda, a próxima
   assert.equal(await p.locator('.rt-dia[aria-pressed=true]').getAttribute('data-dia'), '2026-12-13');
 });
 
-test('Mês: começa na segunda certa, rostos sem repetir, falha marcada, e clicar abre o Dia', opcoes, async (t) => {
+test('Month: starts right Monday, faces without repeat, failure marked, click opens Day', opcoes, async (t) => {
   const { p } = await abrir(t, { crons: CRONS_MUITOS, log: LOG_MUITOS, agentes: AGENTES_MUITOS });
   await p.click('.rt-vistas [data-vista=mes]');
   assert.equal(await p.locator('.rt-quadro').count(), 31);
@@ -135,7 +135,7 @@ test('Mês: começa na segunda certa, rostos sem repetir, falha marcada, e clica
   assert.equal(await p.locator('.rt-dia[aria-pressed=true]').getAttribute('data-dia'), '2027-01-06');
 });
 
-test('muitas no mesmo dia: a Semana mostra 5 e "+N mais", que abre o Dia com todas', opcoes, async (t) => {
+test('many same day: Week shows 5 and "+N mais", opening Day with all', opcoes, async (t) => {
   const { p } = await abrir(t, { crons: CRONS_MUITOS, log: LOG_MUITOS, agentes: AGENTES_MUITOS });
   const coluna = p.locator('.rt-coluna[data-dia="2026-12-08"]');
   assert.equal(await coluna.locator('.rt-cartao').count(), 5);
@@ -145,7 +145,7 @@ test('muitas no mesmo dia: a Semana mostra 5 e "+N mais", que abre o Dia com tod
   assert.equal(await semRolagem(p), true);
 });
 
-test('sem hora marcada: o dia todo, quando algo acontece, desligadas e horário que não se entende têm lugar', opcoes, async (t) => {
+test('no set time: all day, when something happens, disabled and unreadable time have place', opcoes, async (t) => {
   const fila = filaEmMemoria();
   await itemNaFila(fila, 'x#530', { ...PR }, 'falhou', Date.parse('2026-12-07T13:30:00.000Z'), 'entrega falhou');
   const { p } = await abrir(t, { modulos: MOD_EVENTO, fila, log: LOG_EVENTO, crons: [...CRONS, EVENTO, { ...EVENTO, id: 'ev2', nome: 'Parada', ligada: false }, { id: 'ruim', pessoa: 'ana', nome: 'Ruim', horario: 'quebrado', pedido: 'x' }] });
@@ -158,7 +158,7 @@ test('sem hora marcada: o dia todo, quando algo acontece, desligadas e horário 
   assert.equal(await p.locator('.rt-cartao[data-rotina=r5], .rt-cartao[data-rotina=r3]').count(), 0);
 });
 
-test('só rotinas de evento: sem calendário; com o módulo delas desligado, não aparecem', opcoes, async (t) => {
+test('event routines only: no calendar; with their module off, not shown', opcoes, async (t) => {
   const a = await abrir(t, { modulos: MOD_EVENTO, crons: [EVENTO], log: [] });
   assert.equal(await a.p.locator('#calendario').isVisible(), false);
   assert.equal(await a.p.locator('.rt-pilula').count(), 1);
@@ -166,7 +166,7 @@ test('só rotinas de evento: sem calendário; com o módulo delas desligado, nã
   assert.equal(await b.p.locator('.rt-pilula[data-rotina=ev]').count(), 0);
 });
 
-test('390 px: a semana abre no dia de hoje e rola dentro dela; nada passa da tela e os nomes aparecem inteiros', opcoes, async (t) => {
+test('390 px: week opens on today and scrolls inside; nothing past screen and names whole', opcoes, async (t) => {
   const { p } = await abrir(t, { largura: 390, agora: Date.parse('2026-12-10T15:00:00Z'), crons: [...CRONS_UMA_PESSOA, ...CRONS_MUITOS], agentes: AGENTES_MUITOS });
   const x = await p.locator('.rt-coluna[data-hoje]').evaluate((n) => n.getBoundingClientRect().left);
   assert.ok(x >= 0 && x < 60, `hoje na borda esquerda: ${x}`);
@@ -176,7 +176,7 @@ test('390 px: a semana abre no dia de hoje e rola dentro dela; nada passa da tel
   assert.equal(await p.locator('.rt-quadro').evaluateAll((ns) => ns.every((n) => n.scrollWidth <= n.clientWidth)), true, 'os rostos cabem no dia do mês');
 });
 
-test('Nova rotina: com um agente vai direto à conversa; com mais, pergunta quem faz', opcoes, async (t) => {
+test('New routine: one agent goes straight to conversation; more, asks who does', opcoes, async (t) => {
   const a = await abrir(t);
   await a.p.click('#nova-rotina'); await a.p.waitForURL(/\/conversa/);
   const b = await abrir(t, { agentes: { jardineiro: { nome: 'Jardineiro', personagem: 'vendas' } } });
@@ -189,7 +189,7 @@ test('Nova rotina: com um agente vai direto à conversa; com mais, pergunta quem
   assert.match(await b.p.locator('#cabeca-agente').textContent(), /Jardineiro/);
 });
 
-test('vazio e erro de leitura', opcoes, async (t) => {
+test('empty and read error', opcoes, async (t) => {
   const a = await abrir(t, { crons: null });
   assert.equal(await a.p.locator('#rotinas-vazio').isVisible(), true);
   assert.equal(await a.p.locator('#calendario').isVisible(), false);
@@ -201,7 +201,7 @@ test('vazio e erro de leitura', opcoes, async (t) => {
   await b.p.locator('.rt-cartao').first().waitFor();
 });
 
-test('nome escrito por alguém é texto, nunca HTML; movimento reduzido sem transição', opcoes, async (t) => {
+test('person-written name is text, never HTML; reduced motion without transition', opcoes, async (t) => {
   const { p } = await abrir(t, { crons: [{ id: 'a', pessoa: 'ana', nome: '<img src=x onerror=alert(1)>', horario: '0 15 * * *', pedido: 'x' }], log: [] });
   assert.equal(await cartoes(p, '2026-12-07').locator('.rt-cartao-nome').textContent(), '<img src=x onerror=alert(1)>');
   assert.equal(await p.locator('.rt-cartao-nome img').count(), 0);
@@ -210,7 +210,7 @@ test('nome escrito por alguém é texto, nunca HTML; movimento reduzido sem tran
 });
 
 for (const [largura, escuro] of [[1440, false], [1440, true], [1920, false], [390, false], [390, true]]) {
-  test(`fotos ${largura} ${escuro ? 'escuro' : 'claro'}`, { skip: !CHROME || !FOTOS }, async (t) => {
+  test(`photos ${largura} ${escuro ? 'escuro' : 'claro'}`, { skip: !CHROME || !FOTOS }, async (t) => {
     mkdirSync(FOTOS, { recursive: true });
     for (const [quantos, o] of [['poucos', { agentes: AGENTES_MUITOS, crons: CRONS_MUITOS.slice(0, 5), log: LOG_MUITOS }], ['muitos', { agentes: AGENTES_MUITOS, crons: CRONS_MUITOS, log: LOG_MUITOS }]]) {
       const { p } = await abrir(t, { largura, escuro, ...o }), foto = (n) => p.screenshot({ path: join(FOTOS, `${n}-${quantos}-${largura}-${escuro ? 'escuro' : 'claro'}.png`), fullPage: largura === 390 });
@@ -224,9 +224,9 @@ for (const [largura, escuro] of [[1440, false], [1440, true], [1920, false], [39
   });
 }
 
-test('a rotina pedida no endereço que o guardado ainda não tem abre quando a rede responde', opcoes, async (t) => {
+test('address-asked routine not yet in stored opens when network answers', opcoes, async (t) => {
   const { p, url } = await abrir(t);
-  // O que ficou da última visita, sem a r1: como antes de ela ser criada.
+  // What stayed from last visit, without r1: as before it was created.
   await p.waitForFunction(async () => { for (const n of await caches.keys()) if (n.startsWith('painel-v1-dados-') && await (await caches.open(n)).match('/api/rotinas')) return true; return false; });
   await p.evaluate(async () => {
     for (const n of await caches.keys()) {

@@ -1,21 +1,21 @@
-// Descobre, pelos arquivos do repo, como instalar e testar cada parte dele (JavaScript, Python, Go, Rust, PHP, Ruby, Java/Kotlin,
-// .NET, Elixir, Deno). Todo comando sai daqui, de uma lista fixa: do repo entram só nome de script, nome de pacote e caminho, e só
-// os que passam nas expressões abaixo. O CI (.github/workflows) serve de pista para escolher entre comandos daqui; nada dele roda.
+// Finds out, from the repo files, how to install and test each part of it (JavaScript, Python, Go, Rust, PHP, Ruby, Java/Kotlin,
+// .NET, Elixir, Deno). Every command comes from here, from a fixed list: from the repo only script names, package names and paths get in, and only
+// those that pass the expressions below. CI (.github/workflows) serves as a hint to choose among commands from here; nothing of it runs.
 //
-// Uma `unidade` é uma pasta com o manifesto de uma linguagem e com testes. Repo de uma unidade só roda sempre ela; com mais de
-// uma, só as que o diff toca. Ordem em cada unidade: script do repo (package.json, composer.json, deno.json, Makefile, justfile),
-// depois a convenção da linguagem. A linha Checagem do projeto e o comando do spec vêm antes disto tudo (comandos.mjs).
+// A `unidade` is a folder with a language manifest and tests. A single-unit repo always runs it; with more than
+// one, only those the diff touches. Order in each unit: repo script (package.json, composer.json, deno.json, Makefile, justfile),
+// then the language convention. The project's Check line and the spec command come before all of this (comandos.mjs).
 import { existsSync, lstatSync, readFileSync, readdirSync } from "node:fs";
 import { join, posix } from "node:path";
 import { spawnSync } from "node:child_process";
 
-// Vai entre aspas duplas para o sh e para o cmd.exe: letra (com acento), número, espaço e estes sinais, nunca " $ ` % ! \.
+// Goes between double quotes for sh and cmd.exe: letter (with accent), number, space and these signs, never " $ ` % ! \.
 const CAMINHO = /^[\p{L}\p{N}@+., _/-]+$/u;
 const caminhoOk = (c) => c === "" || (CAMINHO.test(c) && !c.startsWith("-") && !c.split("/").includes(".."));
-// Pastas que não são o projeto: dependências, exemplos e o que os testes usam de amostra.
+// Folders that are not the project: dependencies, examples and what tests use as samples.
 const FORA = /(?:^|\/)(?:node_modules|vendor|third_party|(?:__)?fixtures(?:__)?|testdata|examples?|samples?|docs?|templates?|dist|build|target|\.[^/]+)(?:\/|$)/i;
 const FUNDO = 4, MAX_UNIDADES = 12, MAX_ARQUIVOS = 60_000;
-// Mudança que nenhum teste olha.
+// A change no test looks at.
 const SEM_TESTE = /(?:^|\/)(?:LICENSE|CODEOWNERS|\.gitignore)$|^\.github\/|\.(?:md|mdx|txt|rst|png|jpe?g|gif|webp|svg|ico|pdf)$/i;
 
 const pastaDe = (f) => { const d = posix.dirname(f); return d === "." ? "" : d; };
@@ -37,7 +37,7 @@ function andar(pasta) {
   entrar("", 0);
   return achados;
 }
-// Os arquivos do repo (os ignorados pelo git ficam de fora). Fora de um repo git, os da pasta.
+// The repo files (those ignored by git stay out). Outside a git repo, those of the folder.
 export function arquivosDoRepo(pasta) {
   const r = spawnSync("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard"], { cwd: pasta, encoding: "utf8", timeout: 20_000, windowsHide: true, maxBuffer: 64 * 1024 * 1024 });
   return r.status === 0 ? r.stdout.split("\0").filter(Boolean) : andar(pasta);
@@ -48,20 +48,20 @@ function leitor(pasta) {
   return (f) => {
     if (!lidos.has(f)) {
       let t = "";
-      // Só arquivo comum e de tamanho de texto: um link do repo não leva a ler o que está fora dele.
-      try { const s = lstatSync(join(pasta, f)); if (s.isFile() && s.size < 4_000_000) t = readFileSync(join(pasta, f), "utf8"); } catch { /* sem o arquivo */ }
+      // Only a regular, text-sized file: a repo link does not lead to reading what is outside it.
+      try { const s = lstatSync(join(pasta, f)); if (s.isFile() && s.size < 4_000_000) t = readFileSync(join(pasta, f), "utf8"); } catch { /* without the file */ }
       lidos.set(f, t);
     }
     return lidos.get(f);
   };
 }
 const json = (t) => { try { const j = JSON.parse(t); return j && typeof j === "object" && !Array.isArray(j) ? j : null; } catch { return null; } };
-// JSON com comentário e vírgula sobrando (deno.jsonc).
+// JSON with comments and a trailing comma (deno.jsonc).
 const jsonc = (t) => json(t) ?? json(t.replace(/^\s*\/\/.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, "").replace(/,(\s*[}\]])/g, "$1"));
 
 export const temAlvoTest = (makefile) => /^test[ \t]*:(?!=)/m.test(makefile);
 
-// O texto dos comandos do CI, só para perguntar "o CI cita X?".
+// The text of the CI commands, only to ask "does CI cite X?".
 function pistas(arquivos, ler) {
   return arquivos.filter((f) => /^\.github\/workflows\/[^/]+\.ya?ml$/.test(f)).slice(0, 20).map(ler).join("\n");
 }
@@ -80,7 +80,7 @@ function gerenciadorJs(r, dir, pkg) {
   const declarado = /^(npm|pnpm|yarn|bun)@/.exec(String(pkg?.packageManager ?? ""))?.[1];
   return declarado ?? LOCKS_JS.find(([f]) => r.tem(dir, f))?.[1] ?? (r.tem(dir, "pnpm-workspace.yaml") ? "pnpm" : "npm");
 }
-// Sem lockfile no repo, o servidor não cria um: ele entraria no próximo commit do card.
+// Without a lockfile in the repo, the server creates none: it would go into the card's next commit.
 const SEM_LOCK = { npm: "npm install --no-package-lock", pnpm: "pnpm install --no-lockfile", bun: "bun install --no-save", yarn: "yarn install --no-lockfile" };
 function preparoJs(r, dir, pkg, g) {
   if (g === "npm") {
@@ -95,7 +95,7 @@ function preparoJs(r, dir, pkg, g) {
   const comLock = LOCKS_JS.some(([f, x]) => x === g && r.tem(dir, f));
   return comLock ? `${g} install --frozen-lockfile` : SEM_LOCK[g];
 }
-/** Quem instala e roda o package.json da raiz, e com que comando instala ("" se não há o que instalar). */
+/** Who installs and runs the root package.json, and with which command it installs ("" if there is nothing to install). */
 export function preparoDoPacote(pasta, pkg) {
   const r = { tem: (dir, f) => existsSync(join(pasta, dir, f)) }, gerenciador = gerenciadorJs(r, "", pkg);
   return { gerenciador, preparo: preparoJs(r, "", pkg, gerenciador) };
@@ -116,13 +116,13 @@ function unidadesJs(r) {
   const dirs = r.pastasCom(/^package\.json$/), saida = [];
   const pacotes = new Map(dirs.map((d) => [d, json(r.ler(r.em(d, "package.json")))]));
   const espacos = dirs.filter((d) => pacotes.get(d) && ehEspaco(r, d, pacotes.get(d)));
-  // `node --test` na raiz já roda os testes de todas as pastas do repo.
+  // `node --test` at the root already runs the tests of all repo folders.
   const raizRodaTudo = /^node --test$/.test(String(pacotes.get("")?.scripts?.test ?? "").trim());
   for (const dir of dirs) {
     const pkg = pacotes.get(dir);
     if (!pkg || (dir !== "" && raizRodaTudo)) continue;
     const espaco = espacos.find((e) => e !== dir && dentro(`${dir}/`, e));
-    // O script de teste da raiz do workspace (turbo, nx, npm test -ws) responde por todos os pacotes dela.
+    // The workspace root test script (turbo, nx, npm test -ws) answers for all its packages.
     if (espaco !== undefined && scriptDeTeste(pacotes.get(espaco))) continue;
     const casa = espaco ?? dir, g = gerenciadorJs(r, casa, pacotes.get(casa));
     const checagem = testarJs(r, dir, pkg, g, r.proprios(dir, dirs));
@@ -133,7 +133,7 @@ function unidadesJs(r) {
 }
 
 // ---- Python
-// Uma seção de TOML, do título até o próximo. Basta para saber se a chave existe e ler lista de texto simples.
+// A TOML section, from the title to the next. Enough to know whether the key exists and to read a simple text list.
 function secao(toml, nome) {
   const linhas = toml.split(/\r?\n/), i = linhas.findIndex((l) => l.trim() === `[${nome}]`);
   if (i < 0) return "";
@@ -154,7 +154,7 @@ const REQUISITOS = ["requirements.txt", "requirements-dev.txt", "requirements_de
   "requirements/dev.txt", "requirements/test.txt", "requirements/tests.txt"];
 const PYTHON_DO_VENV = (win) => (win ? ".venv\\Scripts\\python" : ".venv/bin/python");
 export const pythonDaqui = (tem) => ["python3", "python"].find((b) => tem(b)) ?? null;
-// Pasta sem manifesto nenhum (só test_*.py): o que o repo usa não está escrito, então o ambiente enxerga o que a máquina já tem.
+// Folder without any manifest (only test_*.py): what the repo uses is not written, so the environment sees what the machine already has.
 export function pytestSolto({ tem, win }) {
   const py = pythonDaqui(tem), v = PYTHON_DO_VENV(win);
   return py && { preparo: `${py} -m venv --system-site-packages .venv && ${v} -m pip install pytest`, checagem: `${v} -m pytest` };
@@ -174,7 +174,7 @@ function unidadesPy(r) {
     const comRuff = (/^\s*\[tool\.ruff/m.test(toml) || r.tem(dir, "ruff.toml") || r.tem(dir, ".ruff.toml")) && declara("ruff") && (!temTeste || /\bruff\b/.test(r.ci));
     const uv = r.tem(dir, "uv.lock") || /^\s*\[tool\.uv\b/m.test(toml), poetry = r.tem(dir, "poetry.lock") || /^\s*\[tool\.poetry\b/m.test(toml);
     const base = { dir, lingua: "Python", origem: "pytest" };
-    // `no` põe um comando dentro do ambiente do projeto; `extra` instala o que falta para testar.
+    // `no` puts a command inside the project environment; `extra` installs what is missing to test.
     const montar = ({ no, ativar, preparo, precisa }) => {
       const partes = [comRuff && no("ruff check"), temTeste && no(django ? "manage.py test" : "pytest")].filter(Boolean);
       saida.push({ ...base, checagem: partes.join(" && ") || null, preparo, ativar, precisa });
@@ -257,7 +257,7 @@ function unidadesDotnet(r) {
   if (!projetos.length) return [];
   const deTeste = projetos.filter((f) => /Microsoft\.NET\.Test\.Sdk|MSTest\.Sdk|<IsTestProject>\s*true/i.test(r.ler(f)));
   const topo = (fs) => fs.map(pastaDe).sort((a, b) => fundo(a) - fundo(b))[0];
-  // Solução na pasta mais alta: ela junta os projetos. Sem solução, os projetos de teste, a partir da raiz (eles puxam os outros).
+  // Solution in the highest folder: it joins the projects. Without a solution, the test projects, from the root (they pull the others).
   const dir = solucoes.length ? topo(solucoes) : "", aqui = solucoes.filter((f) => pastaDe(f) === dir);
   const alvos = aqui.length === 1 && deTeste.every((f) => dentro(f, dir)) ? [nomeDe(aqui[0])] : deTeste.map((f) => (dir ? posix.relative(dir, f) : f)).filter((f) => !f.startsWith(".."));
   return [{ dir, checagem: deTeste.length ? alvos.map((a) => `dotnet test "${a}" --no-restore --nologo`).join(" && ") : null, preparo: alvos.map((a) => `dotnet restore "${a}"`).join(" && "), precisa: [["dotnet", ".NET"]], origem: "dotnet" }];
@@ -269,14 +269,14 @@ function unidadesElixir(r) {
 function unidadesDeno(r) {
   const dirs = r.pastasCom(/^deno\.jsonc?$/);
   return dirs.flatMap((dir) => {
-    if (scriptDeTeste(json(r.ler(r.em(dir, "package.json"))))) return []; // o package.json já diz como testar
+    if (scriptDeTeste(json(r.ler(r.em(dir, "package.json"))))) return []; // package.json already says how to test
     const j = jsonc(r.ler(r.em(dir, r.tem(dir, "deno.json") ? "deno.json" : "deno.jsonc"))) ?? {};
     const testes = r.proprios(dir, dirs).some((f) => /(?:[._]test|(?:^|\/)test)\.[mc]?[jt]sx?$/.test(f));
     return [{ dir, declarado: Boolean(j.tasks?.test), checagem: j.tasks?.test ? "deno task test" : testes ? "deno test --allow-all" : null, preparo: "", precisa: [["deno", "Deno"]], origem: "deno" }];
   });
 }
 
-// Linguagem -> como achar as unidades dela e que arquivos são dela no diff.
+// Language -> how to find its units and which diff files are its own.
 const LINGUAGENS = [
   ["JavaScript", unidadesJs, /\.(?:[cm]?[jt]sx?|vue|svelte|astro|s?css|less)$|(?:^|\/)(?:package(?:-lock)?\.json|pnpm-lock\.yaml|yarn\.lock|bun\.lockb?|tsconfig[^/]*\.json)$/],
   ["Python", unidadesPy, /\.(?:pyi?|ipynb)$|(?:^|\/)(?:pyproject\.toml|setup\.cfg|Pipfile(?:\.lock)?|requirements[^/]*\.txt|uv\.lock|poetry\.lock|tox\.ini|pytest\.ini)$/],
@@ -290,7 +290,7 @@ const LINGUAGENS = [
   ["Deno", unidadesDeno, /\.(?:[cm]?[jt]sx?)$|(?:^|\/)deno\.(?:jsonc?|lock)$/],
 ];
 
-// Makefile ou justfile da unidade com o alvo `test`: é como o repo diz que se testa. Sem a ferramenta aqui, vale a convenção.
+// Unit Makefile or justfile with the `test` target: it is how the repo says it is tested. Without the tool here, the convention applies.
 function scriptDaPasta(r, dir) {
   if (temAlvoTest(r.ler(r.em(dir, "Makefile"))) && r.temBin("make")) return "make test";
   if (["justfile", "Justfile"].some((f) => /^@?test\b[^\n=]*:(?!=)/m.test(r.ler(r.em(dir, f)))) && r.temBin("just")) return "just test";
@@ -303,13 +303,13 @@ export function acharUnidades(pasta, { tem, win = process.platform === "win32", 
   const r = {
     validos, ler, em, win, temBin: tem, tem: (dir, f) => todos.has(em(dir, f)), ci: pistas(arquivos, ler),
     pastasCom: (re) => [...new Set(validos.filter((f) => re.test(nomeDe(f))).map(pastaDe))].filter((d) => fundo(d) <= FUNDO).sort((a, b) => fundo(a) - fundo(b) || a.localeCompare(b)),
-    // Os arquivos da pasta que não são de outra unidade da mesma linguagem, mais funda.
+    // The folder files that are not of another, deeper unit of the same language.
     proprios: (dir, dirs) => { const outras = dirs.filter((d) => d !== dir && dentro(`${d}/`, dir)); return validos.filter((f) => dentro(f, dir) && !outras.some((d) => dentro(f, d))); },
   };
   const todas = LINGUAGENS.flatMap(([lingua, achar, dela]) => achar(r).map((u) => ({ dirDoPreparo: u.dir, ...u, lingua, dela })));
   return todas.map((u) => {
     if (u.declarado) return u;
-    // O `make test` da pasta fala por uma linguagem só: a que tem testes ali, ou a primeira, se nenhuma tem. Com duas, cada uma no seu.
+    // The folder's `make test` speaks for one language only: the one with tests there, or the first, if none has. With two, each on its own.
     const vizinhas = todas.filter((o) => o.dir === u.dir && !o.declarado), comTeste = vizinhas.filter((o) => o.checagem);
     if (comTeste.length > 1 || (comTeste[0] ?? vizinhas[0]) !== u) return u;
     const script = scriptDaPasta(r, u.dir);
@@ -317,8 +317,8 @@ export function acharUnidades(pasta, { tem, win = process.platform === "win32", 
   }).filter((u) => u.checagem).slice(0, MAX_UNIDADES);
 }
 
-// As unidades que os arquivos mudados tocam: o arquivo de uma linguagem, a unidade dela mais funda que o contém; arquivo sem
-// linguagem (yaml, sql, html), as mais fundas que o contêm. `mudados` null (o git não comparou): todas.
+// The units the changed files touch: for a language's file, its deepest unit containing it; a file without
+// a language (yaml, sql, html), the deepest ones containing it. `mudados` null (git did not compare): all.
 export function tocadas(unidades, mudados) {
   if (!mudados) return unidades;
   const saida = new Set();
@@ -332,11 +332,11 @@ export function tocadas(unidades, mudados) {
 }
 
 export const naPasta = (dir, comando, win) => (!dir || !comando ? comando : win ? `pushd "${dir}" && ${comando} && popd` : `(cd "${dir}" && ${comando})`);
-// O que falta na máquina para rodar a unidade: o nome que o dono lê, ou null.
+// What is missing on the machine to run the unit: the name the owner reads, or null.
 const oQueFalta = (u, tem) => u.precisa.find(([bin]) => (bin === "python" ? !pythonDaqui(tem) : !tem(bin)))?.[1] ?? null;
 
-// `null`: nenhuma linguagem com testes. `nadaLigado`: há testes, e o diff não toca nenhum. `semFerramenta`: havia o que rodar, e
-// nada pôde. `avisos`: [{ lingua, ferramenta }] do que ficou de fora. `area(u)`: os testes ligados de um `node --test` na raiz.
+// `null`: no language with tests. `nadaLigado`: there are tests, and the diff touches none. `semFerramenta`: there was something to run, and
+// nothing could. `avisos`: [{ lingua, ferramenta }] of what was left out. `area(u)`: the linked tests of a root `node --test`.
 export function comandosDasLinguagens(pasta, { tem, win = process.platform === "win32", mudados = () => null, area = () => null, arquivos } = {}) {
   const todas = acharUnidades(pasta, { tem, win, ...(arquivos && { arquivos }) });
   if (!todas.length) return null;

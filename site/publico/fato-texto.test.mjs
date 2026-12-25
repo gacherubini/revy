@@ -4,7 +4,7 @@ import { dataDoTexto, pendenciaDoTexto } from './fato-texto.mjs';
 
 const hoje = new Date(2026, 9, 29);
 
-test('dataDoTexto: dia futuro fica no ano; dia que já passou vai para o próximo', () => {
+test('dataDoTexto: future day stays in year; past day goes to next', () => {
   assert.equal(dataDoTexto('laudo até 15/12', hoje), '2026-12-15');
   assert.equal(dataDoTexto('laudo até 29/10', hoje), '2026-10-29');
   assert.equal(dataDoTexto('laudo até 5/10', hoje), '2027-10-05');
@@ -12,14 +12,14 @@ test('dataDoTexto: dia futuro fica no ano; dia que já passou vai para o próxim
   assert.equal(dataDoTexto('laudo até 3/1', hoje), '2027-01-03');
 });
 
-test('dataDoTexto: sem data ou data impossível devolve vazio', () => {
+test('dataDoTexto: no date or impossible date returns empty', () => {
   assert.equal(dataDoTexto('laudo', hoje), '');
   assert.equal(dataDoTexto('até 31/2', hoje), '');
   assert.equal(dataDoTexto('até 40/13', hoje), '');
 });
 
-test('pendenciaDoTexto: lê prazos em inglês com by, today, tomorrow e dias da semana', () => {
-  // 2026-10-29 é quinta-feira (getDay() === 4).
+test('pendenciaDoTexto: reads English deadlines with by, today, tomorrow and weekdays', () => {
+  // 2026-10-29 is a Thursday (getDay() === 4).
   assert.deepEqual(pendenciaDoTexto('Send the contract by Friday', hoje), {
     tipo: 'pendência', ate: '2026-10-30', texto: 'Send the contract',
   });
@@ -43,7 +43,7 @@ test('pendenciaDoTexto: lê prazos em inglês com by, today, tomorrow e dias da 
   });
 });
 
-test('pendenciaDoTexto: mantém datas e dias da semana em português', () => {
+test('pendenciaDoTexto: keeps dates and weekdays in Portuguese', () => {
   assert.deepEqual(pendenciaDoTexto('Mandar o contrato até sexta', hoje), {
     tipo: 'pendência', ate: '2026-10-30', texto: 'Mandar o contrato',
   });

@@ -4,8 +4,8 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { abreviado, decimal, dinheiro, listaEmTexto, paraEditar, rotuloDasRotinas, rotuloDoDiff, tamanho } from './numeros.mjs';
 
-// A mesma conta em inglês está em tela-em-ingles.test.mjs.
-test('números da tela em português', () => {
+// Same count in English is in tela-em-ingles.test.mjs.
+test('screen numbers in Portuguese', () => {
   assert.deepEqual([decimal(8.94), decimal(8), decimal(1.5, 1, 1), decimal(2, 1, 1)], ['8,9', '8', '1,5', '2,0']);
   assert.deepEqual([0, 940, 12_340, 999_499, 999_500, 1_234_567].map((n) => abreviado(n)), ['0', '940', '12 mil', '999 mil', '1 mi', '1,2 mi']);
   assert.equal(abreviado(12_340, 1), '12,3 mil');
@@ -15,8 +15,8 @@ test('números da tela em português', () => {
   assert.equal(listaEmTexto(['Ana', 'Bia', 'Caio']), 'Ana, Bia e Caio');
 });
 
-// O formato da pessoa sai de `locale` (idioma.mjs). As telas da Prospecção e a do WhatsApp dela só existem em português.
-test('nenhuma tela traduzida fixa o formato brasileiro em número, dinheiro ou data', () => {
+// Person format comes from `locale` (idioma.mjs). Prospecting screens and its WhatsApp one only exist in Portuguese.
+test('no translated screen fixes Brazilian format in number, money or date', () => {
   const FORA = /^(prospeccao-.*|quadro-leads|whatsapp)\.m?js$/, FIXO = /toLocale(?:Date|Time)?String\(\s*(['"]pt-BR|\))|(Format|format)\(\s*['"]pt-BR|replace\(\s*['"]\.['"]\s*,\s*['"],['"]\s*\)/;
   const achados = [];
   for (const f of readdirSync(import.meta.dirname).filter((f) => /\.m?js$/.test(f) && !/\.test\.mjs$/.test(f) && !FORA.test(f))) {
@@ -25,7 +25,7 @@ test('nenhuma tela traduzida fixa o formato brasileiro em número, dinheiro ou d
   assert.deepEqual(achados, []);
 });
 
-test('os rótulos de leitor de tela usam o singular quando o número é 1', () => {
+test('screen reader labels use the singular when the number is 1', () => {
   assert.deepEqual([[0, 0], [1, 1], [2, 2], [1, 2]].map(([a, r]) => rotuloDoDiff(a, r)),
     ['0 linhas adicionadas e 0 removidas', '1 linha adicionada e 1 removida', '2 linhas adicionadas e 2 removidas', '1 linha adicionada e 2 removidas']);
   assert.deepEqual([[0, 0], [1, 1], [2, 0]].map(([a, f]) => rotuloDasRotinas(a, f)), ['Rodou em 0 dias, falhou em 0', 'Rodou em 1 dia, falhou em 1', 'Rodou em 2 dias, falhou em 0']);

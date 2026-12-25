@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Cada Mac monta o dmg e o zip da própria arquitetura e um latest-mac.yml só com eles; o atualizador lê um arquivo com os
-// dois. Junta as listas `files` no formato que o electron-builder grava, sem dependência (o job que publica não tem npm).
+// Each Mac builds the dmg and zip of its architecture and a latest-mac.yml with only them; the updater reads one file with
+// both. Joins the `files` lists in the format electron-builder writes, without dependency (the publishing job has no npm).
 //   node juntar-yml-mac.mjs <saida.yml> <um.yml> <outro.yml>
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";

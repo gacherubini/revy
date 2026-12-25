@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// Manda um aviso ao tópico "Alertas" do grupo no Telegram. Quem chama é outro serviço (o servidor
-// de prospecção), que roda este arquivo sem shell e sem --env-file, de outra pasta:
-//   node <raiz do brain>/ops/canal/avisar.mjs "<título>" "<texto>"
-// Por isso, como comando, ele carrega o .env do brain sozinho (sem sobrescrever o que já está no ambiente).
-// Sai 0 se enviou, 1 se não; na falha, uma linha curta no stderr.
+// Sends a notice to the "Alertas" topic of the Telegram group. The caller is another service (the prospecting
+// server), which runs this file without shell and without --env-file, from another folder:
+//   node <brain root>/ops/canal/avisar.mjs "<title>" "<text>"
+// So, as a command, it loads the brain .env on its own (without overwriting what is already in the environment).
+// Exits 0 if it sent, 1 if not; on failure, a short line on stderr.
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -11,9 +11,9 @@ import { enviarTelegram, configDoTelegram } from "./telegram.mjs";
 import { lerPessoas } from "../pessoas/pessoa.mjs";
 import { raizDoWorkspace } from "../comum/raizes.mjs";
 
-// Devolve { ok: true } ou { ok: false, erro }: "entrada-invalida" (texto vazio), "sem-telegram"
-// (sem token, dono ou tópico alertas) ou "falhou" (o Telegram recusou ou a rede caiu; `detalhe` leva a
-// causa, sem o token). Nunca lança.
+// Returns { ok: true } or { ok: false, erro }: "entrada-invalida" (empty text), "sem-telegram"
+// (no token, owner or alertas topic) or "falhou" (Telegram refused or the network went down; `detalhe` carries the
+// cause, without the token). Never throws.
 export async function avisar({ titulo = "", texto } = {}, { env = process.env, buscar = fetch, pessoas = {} } = {}) {
   if (typeof texto !== "string" || !texto.trim()) return { ok: false, erro: "entrada-invalida" };
   const cfg = configDoTelegram(env, pessoas);
@@ -23,7 +23,7 @@ export async function avisar({ titulo = "", texto } = {}, { env = process.env, b
     await enviarTelegram(cfg, { para: "alertas", texto: corpo }, { buscar });
     return { ok: true };
   } catch (err) {
-    // a mensagem do enviarTelegram não leva o token
+    // the enviarTelegram message does not carry the token
     return { ok: false, erro: "falhou", detalhe: err.message };
   }
 }
@@ -32,18 +32,18 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   const raiz = raizDoWorkspace();
   const arquivoEnv = resolve(raiz, ".env");
   if (existsSync(arquivoEnv)) {
-    // loadEnvFile não sobrescreve variável já definida no ambiente
+    // loadEnvFile does not overwrite a variable already set in the environment
     try {
       process.loadEnvFile(arquivoEnv);
     } catch {
-      // .env ilegível: segue com o ambiente que veio
+      // unreadable .env: go on with the environment that came
     }
   }
   let pessoas = {};
   try {
     pessoas = lerPessoas(raiz);
   } catch {
-    // pessoas.json ilegível: cai em sem-telegram
+    // unreadable pessoas.json: falls into sem-telegram
   }
   const [titulo, texto] = process.argv.slice(2);
   const r = await avisar({ titulo, texto }, { pessoas });

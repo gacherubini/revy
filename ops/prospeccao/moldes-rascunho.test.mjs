@@ -32,7 +32,7 @@ function cenario(t) {
   writeFileSync(join(base, "molde.json"), JSON.stringify({ nomes: ["Travessa Móveis", "Travessa"], cidadeMolde: "Porto Alegre" }));
   const fotos = pastaDasFotos(agente);
   mkdirSync(fotos, { recursive: true });
-  // Unsplash: só a ficha, com o endereço da foto (hotlink); Pexels: a ficha e o .jpg baixado.
+  // Unsplash: only the record, with photo address (hotlink); Pexels: record and downloaded .jpg.
   writeFileSync(join(fotos, "unsplash-AbC123.json"), JSON.stringify({ fonte: "unsplash", id: "AbC123", url: URL_U, autor: "Ana", perfil: "https://unsplash.com/@ana", pagina: "https://unsplash.com/photos/AbC123", licenca: "Unsplash License", tamanho: { largura: 1920, altura: 1280 } }));
   writeFileSync(join(fotos, "pexels-42.jpg"), "jpg");
   writeFileSync(join(fotos, "pexels-42.json"), JSON.stringify({ fonte: "pexels", id: "42", autor: "Leo", pagina: "https://www.pexels.com/photo/42/", licenca: "Pexels License", tamanho: { largura: 1880, altura: 1253 } }));
@@ -45,7 +45,7 @@ const ARGS = {
   fotos: [{ slot: "assets/hero-1600.webp", foto: "unsplash-AbC123", alt: "Rosto" }],
 };
 
-test("montarRascunho copia a base, grava a vitrine inteira e o conteúdo, referencia a foto do Unsplash sem arquivo e passa na conferência do molde", (t) => {
+test("montarRascunho copies base, writes whole vitrine and content, references Unsplash photo without file and passes mold check", (t) => {
   const { raiz, agente } = cenario(t);
   const r = montarRascunho({ raiz, pastaAgente: agente, args: ARGS });
   assert.match(r.pasta, /^estetica\.[0-9a-f]{8}$/);
@@ -56,25 +56,25 @@ test("montarRascunho copia a base, grava a vitrine inteira e o conteúdo, refere
   assert.deepEqual(molde.vitrine, VITRINE);
   assert.deepEqual(molde.nomes, ["Travessa Móveis", "Travessa"]);
   assert.ok(validarMolde(pasta, molde).ok);
-  // A foto do Unsplash não é copiada: o molde.json guarda o endereço e o crédito.
+  // Unsplash photo not copied: molde.json keeps address and credit.
   assert.ok(!existsSync(join(pasta, "assets", arquivoDaFoto("unsplash-AbC123"))));
   assert.deepEqual(molde.conteudo.fotos, [{ slot: "assets/hero-1600.webp", arquivo: URL_U, alt: "Rosto", credito: { nome: "Ana", perfil: "https://unsplash.com/@ana" } }]);
   assert.ok(!existsSync(join(pasta, "assets", "hero-1600.webp")), "a foto trocada da base não vai junto");
   const creditos = JSON.parse(readFileSync(join(pasta, "creditos.json"), "utf8"));
   assert.deepEqual(creditos[0], { url: URL_U, slot: "assets/hero-1600.webp", fonte: "unsplash", autor: "Ana", perfil: "https://unsplash.com/@ana", pagina: "https://unsplash.com/photos/AbC123", licenca: "Unsplash License" });
-  // O site do rascunho: texto do ramo novo, sem o showroom, com o nome do lead e a foto nova.
+  // Draft site: new trade text, without showroom, with lead name and new photo.
   const site = montarHtmlSite(readFileSync(join(pasta, "index.html"), "utf8"), { nome: "Loja Exemplo", cidade: "Canoas" }, molde);
   assert.ok(site.includes("Estética &amp; cuidado"));
   assert.ok(!site.includes("showroom"));
   assert.ok(site.includes("Loja Exemplo") && !site.includes("Travessa"));
   assert.ok(site.includes(`src="${URL_U.replaceAll("&", "&amp;")}"`));
-  // O crédito visível no rodapé, com os utm do app.
+  // Visible credit in footer, with app utm.
   assert.ok(site.includes(`<p class="fotos-credito">Fotos: <a href="https://unsplash.com/@ana?utm_source=brain_prospeccao&amp;utm_medium=referral" rel="noopener nofollow" target="_blank">Ana</a> no <a href="https://unsplash.com/?utm_source=brain_prospeccao&amp;utm_medium=referral" rel="noopener nofollow" target="_blank">Unsplash</a></p></body>`));
   assert.ok(site.includes(":root{--accent:#8A4B5C;--serif:'Fraunces', Georgia, serif}"));
   assert.equal(aplicarConteudo("x", null), "x");
 });
 
-test("montarRascunho com foto do Pexels copia o arquivo para assets/ e não põe crédito do Unsplash", (t) => {
+test("montarRascunho with Pexels photo copies file to assets/ and puts no Unsplash credit", (t) => {
   const { raiz, agente } = cenario(t);
   const r = montarRascunho({ raiz, pastaAgente: agente, args: { ...ARGS, fotos: [{ slot: "assets/hero-1600.webp", foto: "pexels-42" }] } });
   const pasta = rascunhoDe(agente, r.pasta);
@@ -85,7 +85,7 @@ test("montarRascunho com foto do Pexels copia o arquivo para assets/ e não põe
   assert.ok(!montarHtmlSite(readFileSync(join(pasta, "index.html"), "utf8"), { nome: "Loja Exemplo" }, molde).includes("fotos-credito"));
 });
 
-test("montarRascunho recusa nome com traversal, base que não existe, vitrine incompleta, foto não baixada e trecho que não existe, sem deixar pasta", (t) => {
+test("montarRascunho refuses traversal name, missing base, incomplete vitrine, undownloaded photo and missing excerpt, without leaving folder", (t) => {
   const { raiz, agente } = cenario(t);
   for (const nome of ["../x", "a/b", "Estetica", "", "x".repeat(41), "-x", "estetica\\..\\y"]) assert.throws(() => montarRascunho({ raiz, pastaAgente: agente, args: { ...ARGS, nome } }), (e) => e.status === 400, nome);
   assert.throws(() => montarRascunho({ raiz, pastaAgente: agente, args: { ...ARGS, base: "../../x" } }), /base/);
@@ -103,25 +103,25 @@ test("montarRascunho recusa nome com traversal, base que não existe, vitrine in
   assert.throws(() => rascunhoDe(agente, "estetica.00000000"), (e) => e.status === 404);
 });
 
-test("nome que já existe só com atualizar: true; atualizar um que não existe é recusado", (t) => {
+test("existing name only with atualizar: true; updating nonexistent refused", (t) => {
   const { raiz, agente } = cenario(t);
   assert.throws(() => montarRascunho({ raiz, pastaAgente: agente, args: { ...ARGS, nome: "moveis" } }), (e) => e.status === 409);
   assert.throws(() => montarRascunho({ raiz, pastaAgente: agente, args: { ...ARGS, atualizar: true } }), /Não existe molde estetica/);
   assert.ok(montarRascunho({ raiz, pastaAgente: agente, args: { ...ARGS, nome: "moveis", atualizar: true } }).atualizar);
 });
 
-test("instalarMolde põe o rascunho em config/prospeccao/moldes/<nome>/; nome que já existe sem atualizar dá 409; atualizar troca a pasta", (t) => {
+test("instalarMolde puts draft in config/prospeccao/moldes/<name>/; existing name without atualizar gives 409; atualizar swaps folder", (t) => {
   const { raiz, agente } = cenario(t);
   const r = montarRascunho({ raiz, pastaAgente: agente, args: ARGS });
   const feito = instalarMolde({ raiz, pastaAgente: agente, dados: { nome: "estetica", pasta: r.pasta } });
   assert.deepEqual(feito, { caminho: "config/prospeccao/moldes/estetica/", atualizou: false });
   const instalado = join(raiz, "config", "prospeccao", "moldes", "estetica");
   assert.ok(validarMolde(instalado, lerMolde(instalado)).ok);
-  // O molde aprovado leva o endereço e o crédito, não o arquivo da foto do Unsplash.
+  // Approved template takes address and credit, not Unsplash photo file.
   assert.equal(lerMolde(instalado).conteudo.fotos[0].arquivo, URL_U);
   assert.deepEqual(readdirSync(join(instalado, "assets")), []);
   assert.throws(() => instalarMolde({ raiz, pastaAgente: agente, dados: { nome: "estetica", pasta: r.pasta } }), (e) => e.status === 409);
-  // pasta de outro nome, traversal: recusados
+  // folder of another name, traversal: refused
   assert.throws(() => instalarMolde({ raiz, pastaAgente: agente, dados: { nome: "outro", pasta: r.pasta } }), (e) => e.status === 400);
   assert.throws(() => instalarMolde({ raiz, pastaAgente: agente, dados: { nome: "../estetica", pasta: r.pasta } }), (e) => e.status === 400);
   const r2 = montarRascunho({ raiz, pastaAgente: agente, args: { ...ARGS, atualizar: true, textos: [] } });
@@ -130,7 +130,7 @@ test("instalarMolde põe o rascunho em config/prospeccao/moldes/<nome>/; nome qu
   assert.deepEqual(readdirSync(join(raiz, "config", "prospeccao", "moldes")).sort(), ["estetica", "moveis"], "sem pasta temporária sobrando");
 });
 
-test("commitarMolde: só a pasta do molde, mensagem em inglês; git ocupado tenta de novo e vira pendente; erro do git não lança", async () => {
+test("commitarMolde: only mold folder, English message; busy git retries and becomes pending; git error does not throw", async () => {
   let pedido;
   assert.equal(await commitarMolde({ raiz: "/r", caminho: "config/prospeccao/moldes/estetica/", nome: "estetica", atualizou: false, sincronizar: async (o) => { pedido = o; return { status: "local" }; } }), "feito");
   assert.deepEqual(pedido, { raiz: "/r", mensagem: "Add preview mold estetica", apenas: ["config/prospeccao/moldes/estetica/"] });
@@ -142,7 +142,7 @@ test("commitarMolde: só a pasta do molde, mensagem em inglês; git ocupado tent
   assert.equal(await commitarMolde({ raiz: "/r", caminho: "c/", nome: "x", sincronizar: () => { throw new Error("boom"); } }), "falhou");
 });
 
-test("vitrineCompleta pede todos os tokens; resumo sem mudança diz só a vitrine", () => {
+test("vitrineCompleta asks all tokens; unchanged summary says only vitrine", () => {
   assert.deepEqual(vitrineCompleta(VITRINE), VITRINE);
   assert.throws(() => vitrineCompleta(null), /todos os tokens/);
   assert.throws(() => vitrineCompleta({ ...VITRINE, outro: 1 }), /desconhecido/);

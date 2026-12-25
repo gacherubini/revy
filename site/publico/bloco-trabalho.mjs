@@ -1,10 +1,10 @@
-// O bloco de trabalho do chat (mockup aprovado em 19 dez 2026, variante B "por tarefa"): o agente trabalhando, com o rosto
-// dele respirando e a frase do momento; dentro, os passos juntados pelo que ele está fazendo. Aqui só o cálculo, sem
-// `document`: conversa.js desenha. Vale para todo agente e todo modelo: nada aqui olha nome de agente.
+// The chat work block (mockup approved on 19 Dec 2026, variant B "by task"): the agent working, with its face
+// breathing and the sentence of the moment; inside, steps grouped by what it is doing. Here only the calculation, without
+// `document`: conversa.js draws. Applies to every agent and every model: nothing here looks at an agent name.
 //
-// As falas curtas do agente entre os passos (os eventos `texto`: "Rodando os testes do que mudou.", "Revisando o código.")
-// viram títulos de grupo e os passos seguintes entram nele. A fala curta que fecha um grupo ("Testes passaram.") vira o
-// selo dele. Sem nenhuma fala, o bloco é a lista simples de sempre.
+// The agent's short speeches between steps (the `texto` events: "Running tests of what changed.", "Reviewing the code.")
+// become group titles and the following steps go into it. A short speech closing a group ("Tests passed.") becomes its
+// badge. Without any speech, the block is the usual simple list.
 import { tx, txDado } from './idioma.mjs';
 import { fraseDoPasso, passoNaLista } from './cartao.mjs';
 import { rotuloDaEtapa } from './esteira-conversa.mjs';
@@ -12,13 +12,13 @@ import { resumirComando } from './resumo-comando.mjs';
 import { falhou } from './passos.mjs';
 import { detalheVisivel } from './preferencias.mjs';
 
-// Fala curta: uma linha só, até 160 letras (a mesma régua do balão curto do chat). Texto maior é o agente explicando: fica
-// como texto dentro do grupo.
+// Short speech: a single line, up to 160 letters (the same ruler as the chat's short bubble). Longer text is the agent explaining: stays
+// as text inside the group.
 export const MAX_FALA = 160;
 export const ehFala = (t) => typeof t === 'string' && t.trim().length > 0 && t.trim().length <= MAX_FALA && !t.trim().includes('\n');
 const semPonto = (t) => t.trim().replace(/[.…:;,!]+$/, '');
 const ehFerramenta = (p) => Boolean(p) && !p.texto && !p.divisor && !p.comentario && !p.reinicio;
-// Resultado que não deu certo ("Um teste falhou. Voltei para arrumar.") não leva o selo verde.
+// A result that did not work ("A test failed. Went back to fix it.") does not take the green badge.
 const RUIM = /\b(falhou|falharam|erro|erros|problemas?|não consegui|travou|recusou)\b/i;
 export const resultadoBom = (t) => !RUIM.test(String(t ?? ''));
 
@@ -26,18 +26,18 @@ const contar = (n, um, varios) => (n === 1 ? `1 ${um}` : `${n} ${varios}`);
 export const textoDosPassos = (n) => contar(n, tx('passo'), tx('passos'));
 export const textoDasFalhas = (n) => (n ? contar(n, tx('falhou'), tx('falharam')) : '');
 
-// `passos`: a lista do turno (passos.mjs), na ordem, com a `decisao` de cada um (passos.mjs, comDecisao): o passo que espera
-// o "sim" do dono (ou que ele recusou) não conta como falha. `fim`: o turno acabou. `resposta`: o texto da resposta gravada; o último
-// texto dos passos que é ela mesma sai, para não aparecer duas vezes (no selo e no balão).
-// Devolve { etapa, simples, grupos }: `etapa` é o nome da etapa da esteira (o primeiro divisor), `simples` diz que não há
-// fala nenhuma (a lista vai sem grupos) e cada grupo tem { titulo, tipo, itens, passos, falhas, resultado, resultadoBom, atual }.
-// O grupo sem fala antes ("Começando") tem `titulo` null; `tipo` 'etapa' é uma segunda etapa no mesmo turno.
+// `passos`: the turn list (passos.mjs), in order, with each one's `decisao` (passos.mjs, comDecisao): a step waiting
+// for the owner's "yes" (or that they refused) does not count as failure. `fim`: the turn ended. `resposta`: the stored reply text; the last
+// steps text that is itself leaves, so it does not appear twice (in the badge and bubble).
+// Returns { etapa, simples, grupos }: `etapa` is the pipeline stage name (the first divider), `simples` says there is no
+// speech at all (the list goes without groups) and each group has { titulo, tipo, itens, passos, falhas, resultado, resultadoBom, atual }.
+// The group without speech before ("Starting") has `titulo` null; `tipo` 'etapa' is a second stage in the same turn.
 export function montarBloco(passos, { fim = false, resposta = '' } = {}) {
   let lista = (Array.isArray(passos) ? passos : []).filter(Boolean);
   const ultimo = lista.at(-1), fala = String(resposta ?? '').trim();
   if (fim && ultimo?.texto && fala && fala.startsWith(ultimo.texto.trim())) lista = lista.slice(0, -1);
-  // A etapa da esteira é a do último divisor. Com uma etapa só no começo, ela vai no topo do bloco ("Conferir · ..."); com
-  // duas ou mais no mesmo turno, cada uma abre um grupo com o nome dela.
+  // The pipeline stage is that of the last divider. With a single stage at the start, it goes on top of the block ("Check · ..."); with
+  // two or more in the same turn, each opens a group with its name.
   const nomeDa = (p) => (p.etapa ? rotuloDaEtapa(p.etapa) : String(p.rotulo ?? '').replace(/^Começou a etapa /, ''));
   const divisores = lista.filter((p) => p.divisor);
   const etapa = divisores.length ? nomeDa(divisores.at(-1)) : null;
@@ -51,8 +51,8 @@ export function montarBloco(passos, { fim = false, resposta = '' } = {}) {
       fechar(); g = novo(nomeDa(p), 'etapa'); return;
     }
     if (p.texto && ehFala(p.texto)) {
-      // Fecha o grupo a fala que vem depois de passos e antes de outra fala (ou no fim do turno). Ao vivo, a última fala é o
-      // que ele começou agora: título.
+      // A group closes on the speech coming after steps and before another speech (or at the turn's end). Live, the last speech is what
+      // it started now: title.
       const prox = lista.slice(i + 1).find((x) => !x.comentario && !x.reinicio);
       const fecha = g.passos > 0 && !g.resultado && (prox ? Boolean(prox.divisor || (prox.texto && ehFala(prox.texto))) : fim);
       if (fecha) { g.resultado = semPonto(p.texto); g.resultadoBom = resultadoBom(p.texto); return; }
@@ -66,20 +66,20 @@ export function montarBloco(passos, { fim = false, resposta = '' } = {}) {
   return { etapa, simples, grupos: grupos.map((x, i) => ({ ...x, atual: !fim && i === grupos.length - 1 })) };
 }
 
-// A contagem no título do grupo: "6 passos"; o grupo atual ainda sem passo está "pensando"; o feito sem passo, nada.
+// The count in the group title: "6 steps"; the current group still without a step is "thinking"; a done one without step, nothing.
 export const contaDoGrupo = (g) => (g.passos ? textoDosPassos(g.passos) : g.atual ? tx('pensando') : '');
 
-// O passo como a pessoa lê: o comando de shell vira frase de gente ("Rodando testes · 3 arquivos", resumo-comando.mjs) e o
-// comando inteiro vai em `comando`, para o "ver comando" da linha. O Trace lê os passos crus e continua com o comando todo.
+// The step as the person reads it: the shell command becomes a human sentence ("Running tests · 3 files", resumo-comando.mjs) and the
+// whole command goes in `comando`, for the line's "see command". The Trace reads the raw steps and keeps the whole command.
 export function passoDeGente(p) {
   const q = passoNaLista(p);
   if (!q || q.texto || q.divisor || q.comentario || q.reinicio || fraseDoPasso(q.rotulo) !== 'Rodando um comando' || typeof q.detalhe !== 'string' || !q.detalhe.trim()) return q;
   const r = resumirComando(q.detalhe);
-  // `gente`: o detalhe é frase ("3 arquivos", "Python"); no comando que não reconheci ele é o próprio comando, e fica em mono.
+  // `gente`: the detail is a sentence ("3 files", "Python"); on an unrecognized command it is the command itself, and stays monospace.
   return { ...q, rotulo: r.frase, detalhe: r.detalhe, comando: q.detalhe, ...(r.frase !== 'Rodando um comando' && { gente: true }) };
 }
 
-// A frase viva do topo do bloco e o detalhe dela (o arquivo, a busca, o resumo do comando), ao lado. `tecnico`: a preferência da pessoa.
+// The live sentence at the block top and its detail (the file, search, command summary), beside. `tecnico`: the person's preference.
 export function fraseViva(passos, { parcial = '', tecnico } = {}) {
   const lista = (Array.isArray(passos) ? passos : []).filter((p) => p && !p.comentario && !p.reinicio);
   const rodando = lista.findLast((p) => ehFerramenta(p) && p.ok === undefined);
@@ -93,7 +93,7 @@ export function fraseViva(passos, { parcial = '', tecnico } = {}) {
   return { frase: tx('Pensando…'), detalhe: '' };
 }
 
-// Ícones dos passos (traço de 24px, sem preenchimento), pela frase do passo. Só constantes: entram por innerHTML.
+// Step icons (24px line, no fill), by the step sentence. Only constants: they enter by innerHTML.
 export const ICONES = Object.freeze({
   arq: 'M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 13h6M9 17h4',
   busca: 'M11 4a7 7 0 1 0 0 14a7 7 0 1 0 0-14zM20 20l-4.2-4.2',
@@ -114,10 +114,10 @@ export const ICONES = Object.freeze({
   ponto: 'M12 9.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0-5z',
   aviso: 'M12 3l10 18H2zM12 10v5M12 18h.01',
   chev: 'M9 6l6 6-6 6',
-  // O passo que um pedido de aprovação segurou (passos.mjs, decisaoDoPasso): o relógio enquanto espera, o traço se não foi feito.
+  // The step an approval request held (passos.mjs, decisaoDoPasso): the clock while waiting, the dash if not done.
   relogio: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18zM12 7.5V12l3 2',
   barrado: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18zM8 12h8',
-  // O painel reiniciou no meio do turno (retomar-chat.mjs): a volta, não um passo.
+  // The dashboard restarted midway through the turn (retomar-chat.mjs): the return, not a step.
   reinicio: 'M20 12a8 8 0 1 1-2.4-5.7M20 4v4.5h-4.5',
 });
 const POR_FRASE = {
@@ -138,6 +138,6 @@ export function iconeDoPasso(p) {
 }
 export const svgDoIcone = (nome, classe = '') => `<svg class="${classe}" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="${ICONES[nome] ?? ICONES.ponto}"/></svg>`;
 
-// A linha de andamento do servidor que é um resultado ("Testes passaram.", "Está no ar.") leva o check verde.
+// The server's progress line that is a result ("Tests passed.", "It is live.") takes the green check.
 const RESULTADO = /^(testes passaram|está no ar|entrou na main|pronto para você ver)\b/i;
 export const linhaDeResultado = (texto) => RESULTADO.test(String(texto ?? '').trim());

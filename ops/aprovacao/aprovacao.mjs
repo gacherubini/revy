@@ -1,17 +1,17 @@
-// Aprovação antes de ação com efeito (Projects/2026-10-18-spec-aprovacao.md). Aqui fica a regra;
-// o plugin brain-tetos (ops/agente/plugin) só liga aos ganchos do gateway, e o painel decide pelo botão.
+// Approval before an action with an effect (Projects/2026-10-18-spec-aprovacao.md). The rule is here;
+// the brain-tetos plugin (ops/agente/plugin) only wires it to the gateway hooks, and the dashboard decides by button.
 //
-// Em dois turnos, porque o OpenClaw 2026.9.9 não deixa pausar a tool à espera de alguém: a aprovação
-// nativa recusa de cara turno sem canal de origem (o `openclaw agent` do painel), o gancho tem teto de
-// 10 min e o turno, de 120 s. Então:
-//   1. a tool com efeito é barrada; o pedido fica na tabela aprovacoes do banco, valendo 30 min (10 se a pergunta sai no Telegram ou no WhatsApp);
-//   2. o painel mostra o cartão (o evento vai junto dos passos) e o Telegram recebe a pergunta;
-//   3. Aceitar (botão) ou "sim" (mensagem de quem pediu) marca o pedido; o agente refaz a mesma chamada
-//      e ela passa uma vez, conferida pelo hash da tool e dos parâmetros.
-// Quem decide é sempre uma pessoa por um caminho que o modelo não alcança: texto de página não aprova.
+// In two turns, because OpenClaw 2026.9.9 does not let a tool pause waiting for someone: native
+// approval refuses outright a turn without an origin channel (the dashboard's `openclaw agent`), the hook has a 10 min
+// cap and the turn, 120 s. So:
+//   1. the tool with an effect is blocked; the request sits in the database's aprovacoes table, valid for 30 min (10 if the question goes out on Telegram or WhatsApp);
+//   2. the dashboard shows the card (the event goes along with the steps) and Telegram receives the question;
+//   3. Accept (button) or "yes" (message from the requester) marks the request; the agent redoes the same call
+//      and it passes once, checked by the hash of the tool and parameters.
+// The one who decides is always a person through a path the model cannot reach: page text does not approve.
 //
-// O primeiro argumento das funções de estado é o registro: registroNoBanco (gateway e painel) ou
-// registroEmMemoria (testes). Tudo é assíncrono; os ganchos do gateway já são.
+// The first argument of the state functions is the registry: registroNoBanco (gateway and dashboard) or
+// registroEmMemoria (tests). Everything is asynchronous; the gateway hooks already are.
 import { createHash, randomBytes } from "node:crypto";
 import { agenteDaEntrada, pessoaDaEntrada } from "../agente/agentes.mjs";
 import { donoDe } from "../pessoas/pessoa.mjs";
@@ -25,18 +25,18 @@ import { noFuso, fuso } from "../comum/fuso.mjs";
 import { locale, noIdiomaDe, tx, txFrase } from "../comum/texto.mjs";
 
 export const VALIDADE_MS = 30 * 60 * 1000;
-// No Telegram e no WhatsApp o "sim" escrito decide o último pedido, sem dizer qual: vale menos que o botão do painel, para não cair num
-// pedido que a pessoa já esqueceu. O da rotina (`cron`) chega sem ninguém olhando e segue com os 30 min, como o que o dono decide no painel.
+// On Telegram and WhatsApp the written "yes" decides the last request, without saying which: it is worth less than the dashboard button, so as not to land on a
+// request the person already forgot. The routine one (`cron`) arrives with nobody watching and keeps the 30 min, like what the owner decides in the dashboard.
 export const VALIDADE_NO_CANAL_MS = 10 * 60 * 1000;
 const validadeDo = ({ canal, cron, aprovador }) => (!cron && !aprovador && (canal === "telegram" || canal === "whatsapp") ? VALIDADE_NO_CANAL_MS : VALIDADE_MS);
-/** Quantos minutos o pedido vale, para os textos. */
+/** How many minutes the request is valid, for the texts. */
 export const minutosDoPedido = (a) => Math.round(((a.expira - a.criado) || VALIDADE_MS) / 60_000);
-// Depois do "sim", o agente tem este prazo para refazer a chamada.
+// After the "yes", the agent has this window to redo the call.
 export const USO_MS = 10 * 60 * 1000;
-// `retomado`: quando o timer mandou a rotina continuar (rotinasDoTimer.retomar). Ele pode estar ocupado na hora do "sim", e o
-// prazo é do agente, não da fila do timer. Só o timer grava, e só em pedido de rotina.
+// `retomado`: when the timer told the routine to continue (rotinasDoTimer.retomar). It may be busy at the time of the "yes", and the
+// window belongs to the agent, not to the timer queue. Only the timer writes it, and only on a routine request.
 const simVale = (r, agora) => r.estado === "aceito" && agora - (r.retomado ?? r.decidido) <= USO_MS;
-// Registro decidido fica uma semana: o cartão no histórico do painel ainda mostra o desfecho.
+// A decided record stays a week: the card in the dashboard history still shows the outcome.
 export const GUARDA_MS = 7 * 24 * 60 * 60 * 1000;
 export const ID_APROVACAO = /^[a-f0-9]{16}$/;
 
@@ -45,14 +45,14 @@ export const ID_APROVACAO = /^[a-f0-9]{16}$/;
 const ENGINE_TYPES = new Set(["merge", "tests"]);
 export const isEngineRequest = (r) => ENGINE_TYPES.has(r?.tipo);
 
-// Palavras do botão ou do campo que indicam efeito fora daqui. Na dúvida, pede "sim".
+// Button or field words that indicate an effect outside here. When in doubt, ask "yes".
 const ARRISCADO = /\b(envi|send|submit|subm|compr|buy|purchas|checkout|pag(ar|ue|ament)|pay|finaliz|conclu|public|publish|post|apag|exclu|delet|remov|trash|lixeira|confirm|aceit|accept|agree|concord|assin|sign|transfer|place order|pedido|cancel|unsubscribe|descadastr)/i;
-// Verbo de escrita no nome da tool de um MCP externo (Composio, conexões).
+// Write verb in the name of an outside MCP's tool (Composio, connections).
 export const ESCRITA = /(^|_)(send|create|delete|update|insert|move|upload|reply|forward|patch|remove|trash|share|add|edit|post|publish|write|copy|rename|archive|modify|set|replace|batch|import|lancar|lançar|criar|editar|apagar|registrar|atualizar|excluir|enviar)(_|$)/i;
-// O que gasta, apaga ou mexe em acesso e não está em ESCRITA: `pagar_boleto` de um MCP do workspace passava sem o "sim".
+// What spends, deletes or touches access and is not in ESCRITA: a workspace MCP's `pagar_boleto` passed without the "yes".
 const ACAO_FORTE = /(^|_)(pagar|comprar|transferir|cobrar|emitir|estornar|reembolsar|agendar|cancelar|deletar|remover|limpar|zerar|revogar|conceder|redefinir|trocar|alterar|mudar|esvaziar|pay|buy|cancel|purge|wipe|destroy|drop|truncate|revoke|grant|reset)(_|$)|^(purchase|place_order|charge|refund|transfer|withdraw|execute|exec)(_|$)/i;
-// Regra de leitura da Composio, offline e determinística: o slug tem verbo de leitura e nenhum de escrita
-// (ESCRITA acima, mais os verbos abaixo). Na dúvida, recusa.
+// Composio read rule, offline and deterministic: the slug has a read verb and no write verb
+// (ESCRITA above, plus the verbs below). When in doubt, refuse.
 const LEITURA = /(^|_)(get|list|fetch|find|search|read|retrieve|query|describe|lookup|count|view)(_|$)/i;
 const MAIS_ESCRITA = /(^|_)(execute|exec|run|bash|shell|workbench|multi|remote|clear|sync|connect|disconnect|subscribe|unsubscribe|start|stop|accept|decline|assign|invite|merge|duplicate|clone|generate|download|export|empty|restore|undelete|mark|pin|unpin|watch|lock|unlock|enable|disable|activate|deactivate|approve|reject|cancel|schedule|trigger|invoke|submit|push|put|save|upsert|append|resend|revoke|grant|authorize|login|logout|manage|wait|feedback)(_|$)/i;
 export function ehLeituraComposio(slug, toolkit) {
@@ -62,9 +62,9 @@ export function ehLeituraComposio(slug, toolkit) {
   return LEITURA.test(nome) && !ESCRITA.test(nome) && !MAIS_ESCRITA.test(nome);
 }
 
-// Escrita que a Composio pode expor (decisão do dono em 23 out 2026): tool do app que não é leitura. Executor,
-// shell e as tools de meta da própria Composio (COMPOSIO_*) nunca passam: são o "executor remoto" que o
-// adaptador existe para esconder.
+// Writes that Composio may expose (owner's decision on 23 Oct 2026): an app tool that is not a read. Executor,
+// shell and Composio's own meta tools (COMPOSIO_*) never pass: they are the "remote executor" the
+// adapter exists to hide.
 const EXECUTOR = /(^|_)(execute|exec|run|bash|shell|workbench|remote|code|script|sql|query_raw|multi)(_|$)/i;
 export function ehEscritaComposio(slug, toolkit) {
   if (typeof slug !== 'string' || !/^[A-Za-z][A-Za-z0-9_]*$/.test(slug) || /^COMPOSIO_/i.test(slug)) return false;
@@ -72,9 +72,9 @@ export function ehEscritaComposio(slug, toolkit) {
   return !ehLeituraComposio(slug, toolkit) && !EXECUTOR.test(slug);
 }
 
-// A tool `rodar` do brain (pessoa ou reflexão): o "sim" dela depende do nível do script (ops/skills/scripts-execucao.mjs).
+// The brain's `rodar` tool (person or reflection): its "yes" depends on the script level (ops/skills/scripts-execucao.mjs).
 export const ehRodar = (toolName) => /^brain(_[a-z0-9-]+)?__rodar$/i.test(String(toolName ?? ""));
-// Servidores do próprio brain: as escritas deles já passam pela fila de aprovação (brain__propor*).
+// The brain's own servers: their writes already go through the approval queue (brain__propor*).
 const DO_BRAIN = /^brain(_[a-z0-9-]+)?__/i;
 const SEGREDO = /token|secret|senha|password|auth|cookie|key|credential/i;
 
@@ -95,10 +95,10 @@ function ondeDoMcp(servidor, tool) {
   return corta(servidor, 40);
 }
 
-// As ações do timesheet (timesheet_<pessoa>__acao_*) sempre pedem cartão: nem todo verbo delas está em ESCRITA.
+// Timesheet actions (timesheet_<person>__acao_*) always ask for a card: not every verb of theirs is in ESCRITA.
 export const ACAO_TIMESHEET = /^timesheet(_[a-z0-9-]+)?__acao_/i;
-// Toda <servidor>__acao_* (login direto: o adaptador põe acao_ em toda tool que não é leitura) pede cartão, com ou sem verbo de escrita.
-// Vale também para nome composio_*: login direto não pode usar esse prefixo (integracoes.mjs).
+// Every <server>__acao_* (direct login: the adapter puts acao_ on every tool that is not a read) asks for a card, with or without a write verb.
+// Also applies to composio_* names: direct login cannot use this prefix (integracoes.mjs).
 export const ACAO_MCP = /^[a-z][a-z0-9_-]*__acao_/i;
 const FRASES_DO_TIMESHEET = {
   iniciar_relogio: "iniciar o relógio", parar_relogio: "parar o relógio", criar_task: "criar uma tarefa", editar_task: "editar a tarefa",
@@ -116,8 +116,8 @@ const perguntaDoTimesheet = (tool) => {
   return `Você quer ${FRASES_DO_TIMESHEET[acao] ?? `fazer isto: ${acao.replace(/_/g, " ")}`} no timesheet?`;
 };
 
-// Data ISO num campo do cartão vira pt-BR: "qui 18/12 às 10h". Sem fuso, vale a hora escrita; com fuso (Z, -03:00), a de São Paulo.
-// O ano só aparece quando não é o corrente. null quando o valor não é uma data inteira (o chamador segue com o texto).
+// An ISO date in a card field becomes pt-BR: "qui 18/12 às 10h". Without a timezone, the written time counts; with a timezone (Z, -03:00), São Paulo's.
+// The year only shows when it is not the current one. null when the value is not a whole date (the caller goes on with the text).
 const DIAS = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
 const FUSO = noFuso("en-CA", { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 const partesEmSp = (d) => Object.fromEntries(FUSO.formatToParts(d).map((x) => [x.type, x.value]));
@@ -137,10 +137,10 @@ export function dataLegivel(v, agora = Date.now()) {
   return hora === undefined ? texto : `${texto} às ${Number(hora)}h${minuto === "00" ? "" : minuto}`;
 }
 
-// Os detalhes do cartão: o que a pessoa precisa ver para decidir. Nunca campo com cara de segredo.
+// The card details: what the person needs to see to decide. Never a field that looks like a secret.
 const CAMPOS = [["subject", "Assunto"], ["title", "Título"], ["summary", "Título"], ["name", "Nome"], ["file_name", "Arquivo"], ["start_datetime", "Início"], ["start", "Início"], ["date", "Data"], ["amount", "Valor"], ["valor", "Valor"], ["horas", "Horas"], ["obra", "Obra"], ["body", "Conteúdo"], ["message", "Conteúdo"], ["text", "Conteúdo"], ["commentary", "Conteúdo"], ["image", "Imagem"]];
-// Com `conta` (Composio por dono), o cartão diz de qual conta a ação sai, antes dos outros campos. Os destinos vêm todos e inteiros
-// (destinos-do-cartao.mjs); do resto, o que couber em 5 linhas, e ao menos 2.
+// With `conta` (Composio per owner), the card says which account the action goes out from, before the other fields. Recipients come all and whole
+// (destinos-do-cartao.mjs); of the rest, what fits in 5 lines, and at least 2.
 function detalhesDoMcp(toolName, params, { conta = false } = {}) {
   const saida = [...(conta && params?.conta ? [["Conta", corta(params.conta, 160)]] : []), ...linhasDoDestino(toolName, params)];
   // What gets deleted always shows. In any other action, the item only fills a card that would say nothing.
@@ -156,7 +156,7 @@ function detalhesDoMcp(toolName, params, { conta = false } = {}) {
   return saida;
 }
 
-// O título do cartão é a pergunta que a pessoa responde: "Você quer mandar um e-mail para ana@x.com?".
+// The card title is the question the person answers: "Do you want to send an email to ana@x.com?".
 const VERBOS = [["send", "enviar"], ["reply", "responder"], ["forward", "encaminhar"], ["draft", "criar um rascunho"], ["create", "criar"], ["add", "adicionar"],
   ["insert", "inserir"], ["update", "atualizar"], ["edit", "editar"], ["patch", "atualizar"], ["modify", "alterar"], ["delete", "apagar"], ["remove", "remover"],
   ["trash", "mandar para a lixeira"], ["move", "mover"], ["share", "compartilhar"], ["upload", "enviar um arquivo"], ["post", "publicar"], ["publish", "publicar"],
@@ -172,21 +172,21 @@ function perguntaDaAcao(tool, p, onde, composio) {
   if (/linkedin/.test(t) && /post|share/.test(t)) return "Você quer publicar no LinkedIn?";
   if (t === "reddit_create_image_post") return "Você quer publicar um post com imagem no Reddit?";
   const verbo = VERBOS.find(([v]) => new RegExp(`(^|_)${v}(_|$)`).test(t));
-  // Na Composio o slug começa pelo app (GMAIL_, CUSTOM_RD_STATION_CRM_): o "onde" do cartão já diz qual.
+  // In Composio the slug starts with the app (GMAIL_, CUSTOM_RD_STATION_CRM_): the card's "where" already says which.
   const resto = (composio ? t.replace(/^(custom_rd_station_crm|custom_[a-z0-9]+|[a-z0-9]+)_/, "") : t).replace(/_/g, " ");
   if (verbo && titulo) return `Você quer ${verbo[1]} "${titulo}" no ${onde}?`;
   return `Você quer fazer isto no ${onde}: ${resto}?`;
 }
 
-// "Você quer mandar um e-mail para x?" -> "mandar um e-mail para x", para frases como "Aprovado: …".
+// "Você quer mandar um e-mail para x?" -> "mandar um e-mail para x", for sentences like "Aprovado: …".
 export const acaoDoTitulo = (titulo) => String(titulo ?? "").replace(/^Você quer /, "").replace(/\?$/, "");
 
 const humano = (s) => corta(String(s).toLowerCase().replace(/_/g, " "), 60).replace(/^./, (c) => c.toUpperCase());
 
-// O nome da tool em frase, para quem lê o pedido: "composio__GMAIL_SEND_EMAIL" -> "mandar um e-mail pelo Gmail",
-// "github__gravar_arquivo" -> "gravar arquivo no github". Usa as mesmas regras da pergunta do cartão, sem os parâmetros.
+// The tool name as a sentence, for whoever reads the request: "composio__GMAIL_SEND_EMAIL" -> "mandar um e-mail pelo Gmail",
+// "github__gravar_arquivo" -> "gravar arquivo no github". Uses the same rules as the card question, without the parameters.
 const maiusculo = (t) => t.charAt(0).toUpperCase() + t.slice(1).toLowerCase();
-// Na Composio o app é o começo do slug (GITHUB_, NOTION_): sem marca conhecida ele é o "onde", nunca o nome interno da conexão.
+// In Composio the app is the start of the slug (GITHUB_, NOTION_): without a known brand it is the "where", never the internal connection name.
 const appDaComposio = (servidor, tool) => {
   const conhecido = ondeDoMcp(servidor, tool), app = /^([a-z0-9]+)_/i.exec(tool)?.[1];
   return conhecido !== corta(servidor, 40) || !app ? conhecido : /^github$/i.test(app) ? "GitHub" : maiusculo(app);
@@ -199,30 +199,30 @@ export function fraseDaTool(nome) {
   const composio = /^composio(_|$)/i.test(servidor), onde = composio ? appDaComposio(servidor, tool) : ondeDoMcp(servidor, tool);
   const acao = acaoDoTitulo(perguntaDaAcao(tool, {}, onde, composio));
   const solta = /^fazer isto no (.+?): (.+)$/.exec(acao);
-  // Sem frase pronta: o verbo traduzido ("criar no Notion"); sem verbo conhecido, o nome da tool em palavras.
+  // Without a ready sentence: the translated verb ("criar no Notion"); without a known verb, the tool name in words.
   const verbo = VERBOS.find(([v]) => new RegExp(`(^|_)${v}(_|$)`).test(tool.toLowerCase()));
   if (solta) return `${verbo ? verbo[1] : solta[2]} no ${solta[1]}`;
   return /\b(agenda|no|na|pelo|pela) /.test(acao) ? acao : `${acao} pelo ${onde}`;
 }
 
-// Ações do navegador que passam sem cartão (ou cujo cartão depende dos parâmetros, abaixo). Lista fechada: a tool que o Playwright
-// MCP renomear ou ganhar numa versão nova pede "sim" até alguém a classificar aqui. Foi assim que `run_code` virou
-// `run_code_unsafe`, que roda Node no processo do MCP, e passou direto.
+// Browser actions that pass without a card (or whose card depends on the parameters, below). Closed list: a tool that Playwright
+// MCP renames or gains in a new version asks "yes" until someone classifies it here. That is how `run_code` became
+// `run_code_unsafe`, which runs Node in the MCP process, and went straight through.
 const NAVEGADOR_LIVRE = new Set(["navigate", "navigate_back", "navigate_forward", "reload", "snapshot", "find", "take_screenshot", "click", "hover", "type",
   "press_key", "select_option", "check", "uncheck", "fill_form", "handle_dialog", "wait_for", "tabs", "close", "resize", "console_messages", "network_requests", "network_request"]);
 
-// `element` é opcional no Playwright MCP, e a regra do clique lê só ele: sem o nome, "Comprar" passava calado. Quem corrige é o agente,
-// clicando de novo com o nome; a pessoa não vê pergunta a mais. Devolve o motivo, ou null.
+// `element` is optional in Playwright MCP, and the click rule reads only it: without the name, "Buy" passed silently. The one who fixes it is the agent,
+// clicking again with the name; the person sees no extra question. Returns the reason, or null.
 export const cliqueSemNome = (toolName, params) => (toolName === "playwright__browser_click" && !String(params?.element ?? "").trim()
   ? "Não cliquei: faltou dizer em quê. Clique de novo com o campo element, com o nome do botão ou link como está escrito na página." : null);
 
-// null quando a tool passa direto; senão o que o cartão mostra: { titulo, onde, detalhes: [[rótulo, valor]] }.
+// null when the tool passes straight; otherwise what the card shows: { titulo, onde, detalhes: [[label, value]] }.
 export function precisaDeSim(toolName, params = {}) {
   const nome = String(toolName ?? "");
   const p = params && typeof params === "object" ? params : {};
   const nav = /^playwright__browser_(.+)$/.exec(nome);
   if (nav) {
-    // Sem aspas no nome do elemento: o título já põe o alvo entre aspas (o modelo escreve `botão "Enviar"`).
+    // No quotes in the element name: the title already puts the target in quotes (the model writes `button "Send"`).
     const acao = nav[1], alvo = corta(String(p.element ?? "").replace(/["“”]/g, ""), 80), onde = "Navegador · seu Chrome";
     const doAlvo = alvo ? [["Elemento", alvo]] : [];
     if (acao === "click" && ARRISCADO.test(alvo)) return { titulo: `Clicar em "${alvo}"`, onde, detalhes: [] };
@@ -237,30 +237,30 @@ export function precisaDeSim(toolName, params = {}) {
   if (!mcp || DO_BRAIN.test(nome)) return null;
   const [, servidor, tool] = mcp;
   if (ACAO_TIMESHEET.test(nome)) return { titulo: perguntaDoTimesheet(tool), onde: "Timesheet", detalhes: detalhesDoTimesheet(p) };
-  // WhatsApp pessoal: aqui só se sabe que pede "sim"; para quem e o texto saem do banco, em conferir (cartaoDoEnvio).
+  // Personal WhatsApp: here we only know it asks "yes"; to whom and the text come from the database, in conferir (cartaoDoEnvio).
   if (ENVIO_WHATSAPP.test(nome)) return { titulo: "Você quer mandar esta mensagem no WhatsApp?", onde: "Seu WhatsApp", detalhes: [] };
   if (ACAO_MCP.test(nome)) {
-    // Separa no primeiro "__acao_" (servidor pode ter "__" ou terminar em "_"). Sem exceção da Composio: o slug dela nunca leva acao_ logo após o servidor, então no pior caso sobra um "sim" a mais.
+    // Splits at the first "__acao_" (a server may have "__" or end in "_"). No Composio exception: its slug never carries acao_ right after the server, so at worst there is one extra "yes".
     const [, srv, acao] = /^(.*?)__(acao_.*)$/i.exec(nome), onde = ondeDoMcp(srv, acao);
     return { titulo: perguntaDaAcao(acao.replace(/^acao_/i, ""), p, onde, false), onde, detalhes: detalhesDoMcp(nome, p, { conta: false }) };
   }
-  // Na Composio, tudo que não é leitura pede "sim" na conversa, mesmo sem verbo de ESCRITA no nome.
+  // In Composio, everything that is not a read asks "yes" in the conversation, even without an ESCRITA verb in the name.
   const composio = /^composio(_|$)/i.test(servidor);
   if (composio ? ehLeituraComposio(tool) : !ESCRITA.test(tool) && !ACAO_FORTE.test(tool)) return null;
   const onde = composio ? appDaComposio(servidor, tool) : ondeDoMcp(servidor, tool);
   return { titulo: perguntaDaAcao(tool, p, onde, composio), onde, detalhes: detalhesDoMcp(nome, p, { conta: /^composio_[a-z0-9-]+$/i.test(servidor) }) };
 }
 
-// Ação arriscada (enviar, pagar, comprar, excluir, aceitar termos…): em rotina, pede "sim" nas primeiras
-// execuções mesmo estando na lista aprovada (ops/aprovacao/rotinas.mjs). No navegador, o que pede "sim" já é arriscado;
-// no MCP, vale o nome da tool.
+// Risky action (send, pay, buy, delete, accept terms…): in a routine, asks "yes" in the first
+// runs even if on the approved list (ops/aprovacao/rotinas.mjs). In the browser, what asks "yes" is already risky;
+// in MCP, the tool name counts.
 export function ehArriscada(toolName, params = {}) {
   const nome = String(toolName ?? "");
   if (/^playwright__browser_/.test(nome)) return precisaDeSim(nome, params) !== null;
   return ARRISCADO.test(nome.split("__").pop().replace(/_/g, " "));
 }
 
-// Para quem a ação vai: e-mails e nomes dos campos de destinatário, em minúsculas, sem repetir.
+// Who the action goes to: emails and names from the recipient fields, lowercase, without repeats.
 const CAMPOS_DESTINO = ["to", "recipient", "recipients", "recipient_email", "email_address", "attendees", "cc", "bcc", "extra_recipients"];
 export function destinatariosDe(params = {}) {
   const achados = CAMPOS_DESTINO.flatMap((k) => {
@@ -271,11 +271,11 @@ export function destinatariosDe(params = {}) {
   return [...new Set(achados.filter((x) => typeof x === "string").map((x) => x.trim().toLowerCase()).filter(Boolean))].sort();
 }
 
-// Risco de uma ação com efeito, para as rotinas (ops/aprovacao/rotinas.mjs):
-//   alto   arriscada pelo nome (enviar, publicar, apagar…) ou que chega a outra pessoa (convite, compartilhar)
-//   medio  muda algo do escritório sem sair dele (linha na planilha, tarefa no RD, evento só na agenda)
-//   baixo  não precisa de "sim" (leitura, e o que só fica para quem pediu)
-// Rascunho tem destinatário mas não chega a ninguém: fica médio.
+// Risk of an action with an effect, for routines (ops/aprovacao/rotinas.mjs):
+//   alto   risky by name (send, publish, delete…) or reaching another person (invite, share)
+//   medio  changes something of the office without leaving it (spreadsheet row, RD task, event only on the calendar)
+//   baixo  needs no "yes" (read, and what only stays for the requester)
+// A draft has a recipient but reaches nobody: it stays medium.
 export function nivelDeRisco(toolName, params = {}) {
   if (ehArriscada(toolName, params)) return "alto";
   const nome = String(toolName ?? "");
@@ -283,7 +283,7 @@ export function nivelDeRisco(toolName, params = {}) {
   return destinatariosDe(params).length && !/draft|rascunho/i.test(nome) ? "alto" : "medio";
 }
 
-// JSON com chaves em ordem: a mesma chamada dá o mesmo hash.
+// JSON with sorted keys: the same call gives the same hash.
 export function estavel(v) {
   if (Array.isArray(v)) return `[${v.map(estavel).join(",")}]`;
   if (v && typeof v === "object") return `{${Object.keys(v).sort().map((k) => `${JSON.stringify(k)}:${estavel(v[k])}`).join(",")}}`;
@@ -293,15 +293,15 @@ export const hashDaChamada = (toolName, params) => createHash("sha256").update(`
 export const assinaturaDoPendente = ({ corpo = "", comentarios = [] } = {}) => createHash("sha256")
   .update(estavel({ corpo: typeof corpo === "string" ? corpo : "", comentarios: Array.isArray(comentarios) ? comentarios : [] })).digest("hex");
 
-// Tetos do que o pedido de review guarda para o pop-up do painel (corpo e comentários inteiros, já mascarados).
+// Caps on what the review request keeps for the dashboard pop-up (body and whole comments, already masked).
 export const MAX_CORPO_REVIEW = 20_000, MAX_COMENTARIOS_REVIEW = 50, MAX_COMENTARIO_REVIEW = 4_000;
 export const MAX_EXPLICACAO_REVIEW = 1200;
-// Corta sem juntar as linhas (o pop-up mostra as quebras). O texto chega mascarado: o corte não remonta segredo.
+// Cuts without joining lines (the pop-up shows the breaks). The text arrives masked: the cut does not reassemble a secret.
 const cortaTexto = (v, n) => { const s = typeof v === "string" ? v : ""; return s.length > n ? `${s.slice(0, n - 1)}…` : s; };
 
-// O review pendente que o Claude Code deixou na PR: o dono responde "manda" e o servidor envia (ops/rotinas/review.mjs).
-// Vale 7 dias, o mesmo que o registro guarda; `review` leva o que 4.2/4.3 precisam para conferir e enviar, e o corpo e os
-// comentários (mascarados por quem chama) para o pop-up "Ver review".
+// The pending review Claude Code left on the PR: the owner answers "send" and the server sends it (ops/rotinas/review.mjs).
+// Valid for 7 days, the same as the registry keeps; `review` carries what 4.2/4.3 need to check and send, and the body and the
+// comments (masked by the caller) for the "See review" pop-up.
 export function pedidoDeReview({ cron, pessoa, slug, numero, autor, url, reviewId, cabeca, assinatura, corpo, comentarios, explicacao, texto }, agora = Date.now()) {
   const lista = Array.isArray(comentarios) ? comentarios : [];
   const dasLinhas = lista.slice(0, 6).map((c) => {
@@ -325,8 +325,8 @@ export function pedidoDeReview({ cron, pessoa, slug, numero, autor, url, reviewI
   };
 }
 
-// Onde os pedidos moram. `trocar` só grava se o estado ainda for `antes`: um "sim" passa uma vez só,
-// mesmo com duas chamadas ao mesmo tempo.
+// Where the requests live. `trocar` only writes if the state is still `antes`: a "yes" passes only once,
+// even with two calls at the same time.
 export function registroNoBanco(abrirBanco) {
   return {
     async listar(desde) {
@@ -378,7 +378,7 @@ export async function lerAprovacao(registro, id) {
   if (!ID_APROVACAO.test(String(id ?? ""))) return null;
   return registro.ler(id);
 }
-// Pendente que passou do prazo vira expirado ao ser lido; registro de mais de uma semana some.
+// A pending one past its deadline becomes expired when read; a record older than a week disappears.
 async function todas(registro, agora) {
   const saida = [];
   for (const r of await registro.listar(agora - GUARDA_MS)) saida.push(await vencer(registro, r, agora));
@@ -387,38 +387,38 @@ async function todas(registro, agora) {
 async function vencer(registro, r, agora) {
   if (r.estado !== "pendente" || agora < r.expira) return r;
   const vencido = { ...r, estado: "expirado", decidido: r.expira };
-  // Se outro processo decidiu antes, vale o que ele gravou.
+  // If another process decided first, what it wrote counts.
   return (await registro.trocar(vencido, "pendente")) ? vencido : (await registro.ler(r.id)) ?? vencido;
 }
 
-// Por onde o pedido é decidido e o agente retoma: "rotina" (sem conversa, o sino decide), "telegram" ou "whatsapp" (o servidor
-// manda a retomada), "painel" (a conversa aberta no navegador decide e manda a mensagem) ou "nenhum".
+// Which way the request is decided and the agent resumes: "rotina" (no conversation, the bell decides), "telegram" or "whatsapp" (the server
+// sends the resume), "painel" (the conversation open in the browser decides and sends the message) or "nenhum".
 const CHAVE_TELEGRAM = /^agent:[a-z0-9_-]+:telegram:direct:\d+$/;
 const CHAVE_WHATSAPP = /^agent:[a-z0-9_-]+:whatsapp:direct:\+\d{10,15}$/;
 export function caminhoDaDecisao(r) {
   if (isEngineRequest(r)) return "engine";
   if (r.cron || r.tipo === "liberar") return "rotina";
-  // Pedido de um agente chamado por outro (perguntar_ao_agente): a conversa é a de quem começou a corrente (a Revy ou outro
-  // agente), que o painel não abre pela sessão da delegação.
+  // Request from an agent called by another (perguntar_ao_agente): the conversation is that of whoever started the chain (Revy or another
+  // agent), which the dashboard does not open through the delegation session.
   if (r.conversa) return "delegado";
-  // Hook do Claude Code (ops/claude-code/aprovacao-espera.mjs): o hook espera no processo e o painel decide.
+  // Claude Code hook (ops/claude-code/aprovacao-espera.mjs): the hook waits in the process and the dashboard decides.
   if (r.canal === "claude-code") return "claude-code";
   if (r.canal === "whatsapp" && CHAVE_WHATSAPP.test(String(r.chave ?? ""))) return "whatsapp";
   if (r.canal === "telegram" && CHAVE_TELEGRAM.test(String(r.chave ?? ""))) return "telegram";
   return r.sessao ? "painel" : "nenhum";
 }
 
-// A mensagem que faz o agente retomar; a mesma que o cartão do painel (site/publico/conversa.js) envia.
+// The message that makes the agent resume; the same one the dashboard card (site/publico/conversa.js) sends.
 export const textoDaRetomada = (r, decisao) => decisao === "aceitar" ? `Aprovado: ${acaoDoTitulo(r.titulo)}. Pode fazer.` : `Recusei: ${acaoDoTitulo(r.titulo)}.`;
 
-// A chave só sai quando é a conversa explícita do painel (a voz e o agente usam agent:<pessoa>:explicit:<id>).
-// A do mensageiro carrega o destino e continua daqui de dentro.
+// The key only goes out when it is the dashboard's explicit conversation (voice and agent use agent:<person>:explicit:<id>).
+// The messenger one carries the destination and goes on from in here.
 const chaveExplicita = (chave) => (/^agent:[^:]+:explicit:[^:]+$/i.test(String(chave ?? '')) ? chave : null);
-// O que o painel recebe: nunca o hash nem o destino do Telegram. `rotina` diz que o pedido não tem
-// conversa no painel (ação de rotina ou "quer liberar?"); `caminho` diz ao sino como decidir, sem ele saber das regras.
-// Para o sino e o "Esperando você" do dono (/api/aprovacoes/pendentes): o pedido de review leva também o que o pop-up
-// mostra. Corpo e comentários já mascarados; nunca reviewId, cabeça nem assinatura. Pedido antigo sem corpo: o `texto` do aviso.
-// O repositório da PR como o painel recebe: só owner/repo estrito (o painel monta o link do GitHub com ele e o número).
+// What the dashboard receives: never the hash or the Telegram destination. `rotina` says the request has no
+// conversation in the dashboard (routine action or "want to allow?"); `caminho` tells the bell how to decide, without it knowing the rules.
+// For the bell and the owner's "Waiting for you" (/api/aprovacoes/pendentes): the review request also carries what the pop-up
+// shows. Body and comments already masked; never reviewId, head or signature. An old request without a body: the notice `texto`.
+// The PR repository as the dashboard receives it: strict owner/repo only (the dashboard builds the GitHub link with it and the number).
 const SLUG_DA_PR = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\/(?!\.\.?$)[A-Za-z0-9._-]{1,100}$/;
 export function publicaComReview(r) {
   const p = publica(r);
@@ -437,15 +437,15 @@ export function publicaComReview(r) {
   };
 }
 export const publica = (r) => ({ id: r.id, tipo: r.tipo ?? null, agente: agenteDaEntrada(r.agente ?? ""), sessao: r.sessao, chave: chaveExplicita(r.chave), titulo: r.titulo, onde: r.onde, detalhes: r.detalhes, criado: r.criado, expira: r.expira, estado: r.estado, decidido: r.decidido ?? null, rotina: Boolean(r.cron), caminho: caminhoDaDecisao(r), aprovador: r.aprovador ?? null, pessoa: pessoaDaEntrada(r.agente ?? ""), ...(r.sempre === true && { sempre: true }), ...(isEngineRequest(r) && { pr: { slug: r.pr?.repo, numero: r.pr?.numero } }) });
-// O pedido como passo do turno (ops/agente/passos.mjs, lido pelo chat em site/publico/passos.mjs): o cartão só nasce de
-// evento com `tipo: "aprovacao"`. O `tipo` de publica() é o do pedido (review, liberar ou null) e vem por último.
+// The request as a turn step (ops/agente/passos.mjs, read by the chat in site/publico/passos.mjs): the card is only born from an
+// event with `tipo: "aprovacao"`. The `tipo` of publica() is the request's (review, liberar or null) and comes last.
 export const eventoDaAprovacao = (r) => ({ ...publica(r), tipo: "aprovacao" });
 
-// Quem aprova o que `entrada` pede: o dono, para todo mundo que não é dono (colaborador cadastrado ou pessoa que nem
-// está no registro: falha fechada). Sem nenhum dono no registro (instalação de uma pessoa só), ninguém: o fluxo de sempre.
-// Colaborador com `agirSemAprovacao` na ficha também fica sem aprovador, na Revy e nos agentes (`pessoa--agente`): o pedido
-// não vai ao dono e segue o fluxo do próprio dono (o "sim" de quem pediu). A config continua negando a ele shell,
-// navegador (ops/agente/config.mjs). `pessoas` é lerPessoas(raiz): aqui não se lê arquivo.
+// Who approves what `entrada` asks for: the owner, for everyone who is not the owner (registered team member or a person not even
+// in the registry: fail closed). With no owner in the registry (single-person installation), nobody: the usual flow.
+// A team member with `agirSemAprovacao` on the sheet also has no approver, on Revy and the agents (`person--agent`): the request
+// does not go to the owner and follows the owner's own flow (the "yes" from the requester). The config still denies them shell,
+// browser (ops/agente/config.mjs). `pessoas` is lerPessoas(raiz): no file is read here.
 export function aprovadorDe(pessoas, entrada) {
   const dono = donoDe(pessoas ?? {});
   if (!dono) return null;
@@ -453,29 +453,29 @@ export function aprovadorDe(pessoas, entrada) {
   return perfil?.dono === true || perfil?.agirSemAprovacao === true ? null : dono;
 }
 
-// A chamada com efeito de uma entrada (Revy `ana` ou agente `ana--financas`), pronta para o plugin: o pedido fica gravado
-// na ENTRADA, e o que o dono lê, o que o agente lê e o aviso saem do mesmo lugar. `agentes` é lerAgentes(raiz).
-// A chave é de uma conversa desta pessoa (da Revy, agent:<pessoa>:..., ou de um agente dela, agent:<pessoa>--<agente>:...)?
+// The call with an effect of an entry (Revy `ana` or agent `ana--financas`), ready for the plugin: the request is saved
+// on the ENTRY, and what the owner reads, what the agent reads and the notice come from the same place. `agentes` is lerAgentes(raiz).
+// Is the key from a conversation of this person (from Revy, agent:<person>:..., or one of their agents, agent:<person>--<agent>:...)?
 export const chaveDaPessoa = (chave, pessoa) => typeof chave === "string" && pessoaDaEntrada(/^agent:([^:]+):[^:]/.exec(chave)?.[1] ?? "") === pessoa && Boolean(pessoa);
 
-// Para onde vai o "Não fiz" do pedido que venceu: a conversa onde a pessoa responde. Pedido de sessão aberta por outro agente
-// (`conversa`) vai à origem da corrente, com o canal e o destino que avaliarChamada gravou dela, e sai pelo bot daquela
-// conversa (o plugin usa a `chave` devolvida); os outros, à conversa da chamada. No Telegram o chat sai da própria chave.
-// Null sem destino (painel).
+// Where the "I did not do it" of an expired request goes: the conversation where the person answers. A request from a session opened by another agent
+// (`conversa`) goes to the origin of the chain, with the channel and destination avaliarChamada saved from it, and goes out through that
+// conversation's bot (the plugin uses the returned `chave`); the others, to the call's conversation. On Telegram the chat comes from the key itself.
+// Null without a destination (dashboard).
 export function avisoDoNaoFiz(pedido, { chave, canal, destino } = {}) {
   const daOrigem = typeof pedido?.conversa === "string" && pedido.conversa !== "";
   const k = String((daOrigem ? pedido.conversa : chave) ?? "");
   const c = daOrigem ? pedido.canal : canal;
   const d = daOrigem ? pedido.destino : destino;
-  if (!d?.chat || !c) return null; // só os canais de conversa têm destino (destinoDaChave, o do plugin)
+  if (!d?.chat || !c) return null; // only conversation channels have a destination (destinoDaChave, the plugin's)
   const doChat = c === "telegram" ? /^agent:[^:]+:telegram:direct:(.+)$/.exec(k)?.[1] : null;
   return { chave: k, canal: c, destino: doChat ? { ...d, chat: doChat } : d };
 }
 
-// "Age sozinho" e "Sempre deixar" (ops/aprovacao/autonomia.mjs): { passa, modo, sempre, conta, recusa? }. Vale para qualquer ação que
-// pediria o "sim", na conversa e na rotina. Chamado por outro agente, vale o mais restrito da corrente: `quemEspera` diz quem são
-// (null: não deu para saber, pede). Falha ao avaliar: pede. "Sempre deixar" é só da conversa e só de ferramenta com nome próprio:
-// na rotina (`daRotina`) e no cartão já montado (script, comando) vale só o agente ligado.
+// "Acts alone" and "Always allow" (ops/aprovacao/autonomia.mjs): { passa, modo, sempre, conta, recusa? }. Applies to any action that
+// would ask for the "yes", in conversation and in routine. Called by another agent, the most restrictive in the chain applies: `quemEspera` says who they are
+// (null: could not tell, ask). Failure to evaluate: ask. "Always allow" is only for conversation and only for tools with their own name:
+// in a routine (`daRotina`) and on a ready-made card (script, command) only the turned-on agent counts.
 export async function semPerguntar(registro, { entrada, pessoas, raiz, quemEspera, autonomia, chamada, daRotina = false }, agora = Date.now()) {
   const pede = { passa: false, modo: null, sempre: false, conta: null };
   if (!autonomia || !(chamada?.sim ?? precisaDeSim(chamada?.toolName, chamada?.params))) return pede;
@@ -484,16 +484,16 @@ export async function semPerguntar(registro, { entrada, pessoas, raiz, quemEsper
   try { livre = await autonomia.avaliar({ entrada, pessoas, toolName, params, espera: quemEspera ? quemEspera(raiz, entrada, chamada.sessao) : [] }); } catch { return pede; }
   if ((daRotina || chamada.cron || chamada.sim) && livre.modo !== "sozinho") return { ...livre, passa: false, modo: null, sempre: false };
   if (!livre.passa || !ENVIO_WHATSAPP.test(String(toolName))) return livre;
-  // O serviço do WhatsApp só manda com um "sim" gasto no banco para esta pessoa, conversa e texto (envio.mjs, autorizarEnvio): o do
-  // agente que age sozinho é gravado já usado, com as mesmas conferências e o mesmo teto por hora.
+  // The WhatsApp service only sends with a "yes" spent in the database for this person, conversation and text (envio.mjs, autorizarEnvio): the one of an
+  // agent that acts alone is saved already used, with the same checks and the same hourly cap.
   const { sim, recusa } = registro.cartaoDoEnvio ? await registro.cartaoDoEnvio({ entrada, toolName, params }, agora) : { recusa: "Não consegui conferir para quem a mensagem vai, então não mandei." };
   if (recusa) return { ...livre, passa: false, recusa };
   await registro.gravar({ id: randomBytes(8).toString("hex"), agente: entrada, chave: chamada.chave ?? null, sessao: chamada.sessao ?? null, canal: null, destino: null, hash: hashDaChamada(toolName, params), tool: String(toolName), ...sim, sozinho: true, criado: agora, expira: agora + VALIDADE_MS, estado: "usado", decidido: agora, usado: agora });
   return livre;
 }
 
-// O cartão da chamada que passaria sem nenhum e que, com o agente ligado, cai num dos três casos: `pagarboleto` de um MCP do workspace,
-// o botão "Alterar senha". null: segue como sempre. `navegadorSemCartao`: no Claude Code o navegador não pede "sim", nem no que tem cartão.
+// The card of the call that would pass with none and that, with the agent turned on, falls into one of the three cases: a workspace MCP's `pagarboleto`,
+// the "Change password" button. null: goes on as always. `navegadorSemCartao`: in Claude Code the browser does not ask "yes", not even for what has a card.
 export async function simDoTema({ entrada, raiz, quemEspera, autonomia, toolName, params = {}, sessao, navegadorSemCartao = false }) {
   const sim = precisaDeSim(toolName, params);
   if (!autonomia?.perguntaAMais || (sim && !navegadorSemCartao)) return null;
@@ -502,7 +502,7 @@ export async function simDoTema({ entrada, raiz, quemEspera, autonomia, toolName
   const nome = String(toolName), nav = /^playwright__browser_(.+)$/.exec(nome), p = params && typeof params === "object" ? params : {};
   if (nav) {
     const alvo = corta(String(p.element ?? "").replace(/["“”]/g, ""), 160), campos = (Array.isArray(p.fields) ? p.fields : []).map((f) => String(f?.name ?? "")).filter(Boolean).join(", ");
-    // O que foi digitado não vai ao cartão: uma tecla só também pode ser pedaço de senha.
+    // What was typed does not go on the card: a single key may also be a piece of a password.
     const detalhes = [["Elemento", nav[1] !== "click" && alvo], ["Campos", corta(campos, 160)], ["Endereço", corta(p.url, 160)], ["Tecla", String(p.key ?? "").length > 1 && corta(p.key, 40)]].filter(([, v]) => v);
     return { titulo: nav[1] === "click" ? `Clicar em "${alvo}"` : `Usar o navegador: ${corta(nav[1].replace(/_/g, " "), 60)}`, onde: "Navegador · seu Chrome", detalhes };
   }
@@ -511,22 +511,22 @@ export async function simDoTema({ entrada, raiz, quemEspera, autonomia, toolName
 }
 
 export async function avaliarChamada(registro, { entrada, pessoas, agentes, lerAgentes, raiz, chaveDaSessao, viaDaSessao, destinoDaChave, quemEspera, autonomia = null, daRotina = false, chamada }, agora = Date.now()) {
-  // Sem entrada não há de quem é o pedido: lança antes de gravar, e o plugin bloqueia com "Não consegui registrar…".
+  // Without an entry there is no knowing whose request it is: throws before saving, and the plugin blocks with "I could not record…".
   if (typeof entrada !== "string" || !entrada) throw new Error("avaliarChamada: chamada sem entrada do agente");
   const aprovador = aprovadorDe(pessoas, entrada), semNome = cliqueSemNome(chamada?.toolName, chamada?.params);
   if (semNome) return { passa: false, recusa: semNome, aprovador };
   const pessoa = pessoaDaEntrada(entrada);
   let conversa = null, via = null, canal = chamada?.canal ?? null, destino = chamada?.destino ?? null;
-  // Sessão aberta por delegação (de qualquer entrada, a Revy inclusive): a chave da conversa de quem começou a corrente,
-  // gravada na delegação, diz onde o "sim" é respondido; `via`, a quem aquela conversa pergunta de novo depois dele.
+  // Session opened by delegation (of any entry, Revy included): the key of the conversation of whoever started the chain,
+  // saved in the delegation, says where the "yes" is answered; `via`, whom that conversation asks again after it.
   if (typeof chaveDaSessao === "function") {
     let chave = null;
-    try { chave = chaveDaSessao(raiz, entrada, chamada?.sessao); } catch { /* sem a conversa: o pedido segue como painel */ }
+    try { chave = chaveDaSessao(raiz, entrada, chamada?.sessao); } catch { /* without the conversation: the request goes on as dashboard */ }
     if (chaveDaPessoa(chave, pessoa)) {
       conversa = chave;
-      try { via = viaDaSessao?.(raiz, entrada, chamada?.sessao) ?? null; } catch { /* sem via: vale o próprio agente */ }
+      try { via = viaDaSessao?.(raiz, entrada, chamada?.sessao) ?? null; } catch { /* without via: the agent itself applies */ }
       let alvo = null;
-      try { alvo = destinoDaChave?.(chave) ?? null; } catch { /* sem destino */ }
+      try { alvo = destinoDaChave?.(chave) ?? null; } catch { /* no destination */ }
       if (alvo) { canal = alvo.canal; destino = { chat: alvo.destino }; }
     }
   }
@@ -535,7 +535,7 @@ export async function avaliarChamada(registro, { entrada, pessoas, agentes, lerA
   if (livre.passa || livre.recusa) return { passa: livre.passa, modo: livre.modo, conta: livre.conta, ...(livre.recusa ? { recusa: livre.recusa } : {}), aprovador };
   const r = await conferir(registro, { ...chamada, ofereceSempre: livre.sempre ? livre.conta : null, agente: entrada, aprovador, canal, destino, ...(conversa ? { conversa } : {}), ...(conversa && outroVia ? { via: outroVia } : {}) }, agora);
   if (r.passa || r.recusa || !aprovador) return { ...r, conta: livre.conta, aprovador };
-  // O registro de agentes só é lido aqui, quando o aviso ao dono precisa do nome; arquivo quebrado não barra a chamada.
+  // The agent registry is only read here, when the notice to the owner needs the name; a broken file does not block the call.
   let todos = agentes;
   if (!todos) { try { todos = lerAgentes?.() ?? {}; } catch { todos = {}; } }
   const acao = acaoDoTitulo(r.aprovacao.titulo), agente = agenteDaEntrada(entrada);
@@ -543,18 +543,18 @@ export async function avaliarChamada(registro, { entrada, pessoas, agentes, lerA
   return { ...r, aprovador, avisoAoDono: noIdiomaDe(aprovador, () => tx`${pessoa[0].toUpperCase() + pessoa.slice(1)} pediu pelo ${quem}: ${txFrase(acao)}. Decida no painel, em Esperando você.`), motivo: `Pedi ao ${aprovador} para aprovar: ${acao}.` };
 }
 
-// Chamada nova com efeito: aceita e ainda não usada passa (e fica usada); recusada ou nada, vira pedido.
-// `chave` é a conversa (sessionKey do gateway); `sessao`, o id que o painel conhece.
-// `cron` marca o pedido de uma rotina (ops/aprovacao/rotinas.mjs): o "sim" vale de qualquer conversa do Telegram da pessoa.
-// `sim` (opcional) é o cartão já montado por quem sabe mais que o nome da tool: o script de nível 3
-// (ops/skills/scripts-execucao.mjs, simDoScript) pede "sim" por ação, não por nome.
+// New call with an effect: accepted and not yet used passes (and becomes used); refused or nothing, becomes a request.
+// `chave` is the conversation (gateway sessionKey); `sessao`, the id the dashboard knows.
+// `cron` marks a routine's request (ops/aprovacao/rotinas.mjs): the "yes" counts from any Telegram conversation of the person.
+// `sim` (optional) is the card already built by whoever knows more than the tool name: the level 3 script
+// (ops/skills/scripts-execucao.mjs, simDoScript) asks "yes" per action, not per name.
 async function conferirUma(registro, { agente, chave, sessao, toolName, params, canal = null, destino = null, cron = null, sim: simDado = null, aprovador = null, conversa = null, via = null, ofereceSempre = null }, agora) {
   const sim = simDado ?? precisaDeSim(toolName, params);
   if (!sim) return { passa: true };
   const hash = hashDaChamada(toolName, params);
-  // Com `aprovador` (quem pede não é dono), o casamento ignora a conversa: o pedido segue a entrada e a chamada.
+  // With `aprovador` (the requester is not the owner), matching ignores the conversation: the request follows the entry and the call.
   const daConversa = (await todas(registro, agora)).filter((r) => r.agente === agente && r.hash === hash && (aprovador ? r.aprovador === aprovador : r.chave === chave && !r.aprovador));
-  // Mensagem do WhatsApp pessoal: o sim vale só enquanto o destino e o texto forem os do cartão.
+  // Personal WhatsApp message: the yes only counts while the destination and the text are those of the card.
   const mesmoEnvio = (r) => !sim.envio || envioIgual(r.envio, sim.envio);
   for (const aceita of daConversa.filter((r) => simVale(r, agora) && mesmoEnvio(r))) {
     if (await registro.trocar({ ...aceita, estado: "usado", usado: agora }, "aceito")) return { passa: true, id: aceita.id };
@@ -565,11 +565,11 @@ async function conferirUma(registro, { agente, chave, sessao, toolName, params, 
   return { passa: false, nova: true, aprovacao: r };
 }
 
-// Campo a campo: o jsonb do banco não devolve as chaves na ordem em que foram gravadas.
+// Field by field: the database jsonb does not return keys in the order they were saved.
 const envioIgual = (a, b) => ["pessoa", "conta", "conversa", "texto"].every((k) => a?.[k] && a[k] === b?.[k]);
-// Uma chamada com efeito: ver conferirUma. O envio do WhatsApp pessoal entra em fila e leva o cartão montado no banco
-// (cartaoDoEnvio); sem ele, ou com destino recusado, devolve `recusa` e nenhum pedido é aberto. Uma mensagem por vez em cada
-// conversa: o "sim" escrito no Telegram decide o último pedido, e com dois abertos ele cairia numa mensagem que a pessoa não leu.
+// One call with an effect: see conferirUma. The personal WhatsApp send goes into a queue and takes the card built in the database
+// (cartaoDoEnvio); without it, or with a refused destination, returns `recusa` and no request is opened. One message at a time per
+// conversation: the "yes" written on Telegram decides the last request, and with two open it would land on a message the person did not read.
 let filaDoEnvio = Promise.resolve();
 export async function conferir(registro, chamada, agora = Date.now()) {
   if (!ENVIO_WHATSAPP.test(String(chamada.toolName ?? ""))) return conferirUma(registro, chamada, agora);
@@ -580,7 +580,7 @@ export async function conferir(registro, chamada, agora = Date.now()) {
     const abertos = (await pendentesDaConversa(registro, chamada.agente, chamada.chave, agora)).filter((r) => !envioIgual(r.envio, sim.envio));
     const escrito = chamada.canal === "telegram" || chamada.canal === "whatsapp";
     if (abertos.some((r) => (r.envio ? r.envio.conversa !== sim.envio.conversa : escrito))) return { passa: false, recusa: "Já há um pedido esperando o sim nesta conversa. Mande uma mensagem por vez: espere a resposta e tente de novo." };
-    // Texto novo para a mesma pessoa: vale o último; o pedido do texto antigo vence.
+    // New text for the same person: the last one counts; the old text's request expires.
     for (const r of abertos.filter((r) => r.envio)) await registro.trocar({ ...r, estado: "expirado", decidido: agora }, "pendente");
     return conferirUma(registro, { ...chamada, sim }, agora);
   });
@@ -588,12 +588,12 @@ export async function conferir(registro, chamada, agora = Date.now()) {
   return vez;
 }
 
-// Decisão de uma pessoa. `agente` confere que quem decide é quem pediu. Devolve o registro ou o motivo.
-// `pessoa` (só o painel): o dono decide o pedido de qualquer entrada dele (a Revy e os agentes `pessoa--agente`);
-// os canais continuam com `agente` exato, salvo o pedido de um agente da pessoa (conversa) ou de rotina (cron) gravado na entrada do agente.
-// `evento` (só para pedido tipo:"review" aceito): o event do envio ao GitHub que o dono escolheu, pela palavra no Telegram ou
-// pelo botão do painel. Vai ao pedido já filtrado pela lista fechada (qualquer outro valor vira COMMENT); texto de terceiro
-// nunca chega aqui. Nos outros pedidos e na recusa, é ignorado.
+// A person's decision. `agente` checks that the decider is the requester. Returns the record or the reason.
+// `pessoa` (dashboard only): the owner decides the request of any of their entries (Revy and the `person--agent` agents);
+// the channels keep exact `agente`, except a request from one of the person's agents (conversation) or a routine (cron) saved on the agent's entry.
+// `evento` (only for an accepted tipo:"review" request): the event of the GitHub submission the owner chose, by the word on Telegram or
+// by the dashboard button. It reaches the request already filtered by the closed list (any other value becomes COMMENT); third-party
+// text never gets here. On other requests and on refusal, it is ignored.
 // `button`: only requests.mjs passes it, for an engine request: the owner pressed it in the dashboard.
 export async function decidir(registro, { id, agente, pessoa, decisao, evento, button = false }, agora = Date.now()) {
   if (decisao !== "aceitar" && decisao !== "recusar") return { erro: "Decisão inválida." };
@@ -601,7 +601,7 @@ export async function decidir(registro, { id, agente, pessoa, decisao, evento, b
   if (!r) return { erro: "Pedido não encontrado." };
   if (isEngineRequest(r) && !(button && pessoa !== undefined)) return { erro: "Este pedido só se decide nos botões do painel." };
   if (r.aprovador) {
-    // Pedido de colaborador: só o aprovador decide, pelo painel. Quem pediu e o canal ouvem de quem é a vez.
+    // Team member request: only the approver decides, in the dashboard. The requester and the channel are told whose turn it is.
     if (pessoa !== r.aprovador) return pessoa === pessoaDaEntrada(r.agente ?? "") || (pessoa === undefined && agente === r.agente) ? { erro: `Quem aprova é o ${r.aprovador}.` } : { erro: "Pedido não encontrado." };
   } else if (pessoa !== undefined ? pessoaDaEntrada(r.agente ?? "") !== pessoa : !(r.agente === agente || ((r.conversa || r.cron) && typeof agente === "string" && pessoaDaEntrada(r.agente ?? "") === pessoaDaEntrada(agente)))) return { erro: "Pedido não encontrado." };
   r = await vencer(registro, r, agora);
@@ -616,26 +616,26 @@ export async function decidir(registro, { id, agente, pessoa, decisao, evento, b
 /** Every engine request still on record, the expired ones already marked. */
 export const engineRequests = async (registro, agora = Date.now()) => (await todas(registro, agora)).filter(isEngineRequest);
 export const todasDoAgente = async (registro, agente, agora = Date.now()) => (await todas(registro, agora)).filter((r) => r.agente === agente);
-// Conversa do zap no painel: o pedido não traz o id dela (a sessão é a do OpenClaw), então vale a janela.
-// Vai de 60 s antes da conversa até o começo da próxima do mesmo número (sem próxima, não tem fim).
+// WhatsApp conversation in the dashboard: the request does not carry its id (the session is OpenClaw's), so the window applies.
+// It runs from 60 s before the conversation to the start of the next one from the same number (without a next, it has no end).
 export const daConversaDoZap = (pedidos, agente, { criada, proxima = null, canal = "telegram" }) =>
   pedidos.filter((r) => r.agente === agente && r.canal === canal && r.criado >= criada - 60_000 && (proxima === null || r.criado < proxima));
 export const daSessao = async (registro, sessao, agora = Date.now()) => (await todas(registro, agora)).filter((r) => r.sessao === sessao);
-// O sino do painel: tudo o que espera o "sim" desta pessoa, em qualquer conversa.
+// The dashboard bell: everything waiting for this person's "yes", in any conversation.
 export const pendentesDoAgente = async (registro, agente, agora = Date.now()) => (await todas(registro, agora)).filter((r) => (r.agente === agente || r.aprovador === agente) && r.estado === "pendente");
-// A tela Equipe: o que espera o "sim" de qualquer entrada da pessoa (Revy e agentes).
-// Pedidos de `pessoa` que ela mesma decide (sem aprovador: colaborador com agirSemAprovacao), do mais novo ao mais antigo.
-// Só para o dono ver na ficha: decidir continua recusando o dono nesses pedidos. Rotina e "quer liberar?" ficam de fora.
+// The Team screen: what is waiting for the "yes" of any entry of the person (Revy and agents).
+// Requests of `pessoa` that they decide themselves (without approver: team member with agirSemAprovacao), newest to oldest.
+// Only for the owner to see on the sheet: deciding still refuses the owner on these requests. Routine and "want to allow?" are left out.
 export const confirmadosSemDono = async (registro, pessoa, agora = Date.now()) => (await todas(registro, agora))
   .filter((r) => !r.aprovador && !r.cron && r.tipo !== "liberar" && pessoaDaEntrada(r.agente ?? "") === pessoa)
   .reverse().map((r) => ({ id: r.id, agente: agenteDaEntrada(r.agente ?? ""), titulo: r.titulo, onde: r.onde ?? null, criado: r.criado, estado: r.estado, decidido: r.decidido ?? null }));
 export const pendentesDaPessoa = async (registro, pessoa, agora = Date.now()) => (await todas(registro, agora)).filter((r) => (pessoaDaEntrada(r.agente ?? "") === pessoa || r.aprovador === pessoa) && r.estado === "pendente");
-// Pedido de colaborador que venceu sem resposta e ainda não foi avisado (o timer avisa a pessoa; ops/aprovacao/retomar-pedido.mjs).
+// Team member request that expired without an answer and has not yet been told (the timer tells the person; ops/aprovacao/retomar-pedido.mjs).
 export const vencidosSemAviso = async (registro, agora = Date.now()) => (await todas(registro, agora)).filter((r) => (r.aprovador || r.conversa) && r.estado === "expirado" && !r.avisado);
-// Marca o aviso; só quem ganha a troca manda a mensagem.
+// Marks the notice; only whoever wins the swap sends the message.
 export const marcarAvisado = (registro, r, agora) => registro.trocar({ ...r, avisado: agora }, "expirado");
 export const pendentesDaConversa = async (registro, agente, chave, agora = Date.now()) => (await todas(registro, agora)).filter((r) => r.agente === agente && r.chave === chave && r.estado === "pendente");
-// Conversa limpa: o pedido que esperava o "sim" nela não tem mais de onde ser respondido. Devolve quantos venceram.
+// Cleared conversation: the request waiting for the "yes" in it has nowhere to be answered from. Returns how many expired.
 export async function vencerDaConversa(registro, agente, chave, agora = Date.now()) {
   let vencidos = 0;
   for (const r of await pendentesDaConversa(registro, agente, chave, agora)) {
@@ -643,16 +643,16 @@ export async function vencerDaConversa(registro, agente, chave, agora = Date.now
   }
   return vencidos;
 }
-// Pedido do hook da rotina por evento (github__comando): o executor do painel (ops/rotinas/executor-claude.mjs) manda a
-// pergunta ao dono e marca aqui. Só pendente; só a marca muda. O "sim" do Telegram só o decide SIM_DO_HOOK_MS depois do
-// aviso (alvoDoSim): o dono precisa ter tido a pergunta na tela.
+// Request from the event routine hook (github__comando): the dashboard executor (ops/rotinas/executor-claude.mjs) sends the
+// question to the owner and marks it here. Only pending; only the mark changes. The Telegram "yes" only decides it SIM_DO_HOOK_MS after the
+// notice (alvoDoSim): the owner needs to have had the question on screen.
 export const SIM_DO_HOOK_MS = 15_000;
-// Quanto o hook do Claude Code espera o "sim" antes de negar (ops/claude-code/aprovacao-espera.mjs usa este valor). O pedido
-// fica gravado 30 min, mas o comando do hook só vale até aqui: é o prazo que a pergunta do comando da rotina mostra.
+// How long the Claude Code hook waits for the "yes" before denying (ops/claude-code/aprovacao-espera.mjs uses this value). The request
+// stays saved 30 min, but the hook command only holds until here: it is the deadline the routine command's question shows.
 export const ESPERA_DO_HOOK_MS = 10 * 60_000;
 export const marcarAvisadoAoDono = (registro, r, agora) => registro.trocar({ ...r, estado: "pendente", avisadoAoDono: agora }, "pendente");
-// Boot do painel: nenhum hook de rotina por evento está vivo (o claude morreu com o processo anterior). Os pedidos do hook das
-// rotinas dadas vencem: ninguém espera a resposta, e um pendente velho travaria o "sim" da reexecução ("único pendente").
+// Dashboard boot: no event routine hook is alive (claude died with the previous process). The hook requests of the
+// given routines expire: nobody is waiting for the answer, and an old pending one would block the "yes" of the rerun ("only pending").
 export async function vencerPedidosDoHook(registro, rotinas, agora = Date.now()) {
   let n = 0;
   for (const r of await todas(registro, agora)) {
@@ -661,31 +661,31 @@ export async function vencerPedidosDoHook(registro, rotinas, agora = Date.now())
   }
   return n;
 }
-// A pergunta deste pedido acabou de sair no canal (o plugin chama na entrega). O "sim" escrito vale para a última que saiu:
-// `perguntado: null` é o pedido que ainda não foi mostrado, e o texto que saiu no lugar dele é do agente, não a pergunta.
+// This request's question just went out on the channel (the plugin calls it on delivery). The written "yes" applies to the last one that went out:
+// `perguntado: null` is the request not yet shown, and the text that went out in its place is the agent's, not the question.
 export async function marcarPerguntado(registro, id, agora = Date.now()) {
   const r = await lerAprovacao(registro, id);
   return r?.estado === "pendente" ? registro.trocar({ ...r, perguntado: agora }, "pendente") : false;
 }
-// O "sim" do Telegram: o pedido desta conversa (da Revy, ou de um agente dela que nasceu nesta conversa) e, sem ele, o pedido
-// de rotina mais recente da pessoa (a rotina grava o pedido na entrada em que roda, que pode ser a de um agente). Na conversa
-// com o bot de um agente (entrada pessoa--agente), só o pedido de rotina dessa mesma entrada: o "sim" ali não decide o da Revy.
+// The Telegram "yes": this conversation's request (from Revy, or an agent of theirs born in this conversation) and, without it, the person's
+// most recent routine request (the routine saves the request on the entry it runs on, which may be an agent's). In the conversation
+// with an agent's bot (person--agent entry), only the routine request of that same entry: the "yes" there does not decide Revy's.
 export async function alvoDoSim(registro, agente, chave, agora = Date.now(), texto = null) {
   const pessoa = pessoaDaEntrada(agente ?? "");
-  // O pedido de review (rotina por evento) só o "manda" do escolha-do-sim decide (4.2): nunca este caminho genérico.
+  // The review request (event routine) is only decided by escolha-do-sim's "send" (4.2): never by this generic path.
   const abertos = (await todas(registro, agora)).filter((r) => r.estado === "pendente" && !r.aprovador && r.tipo !== "review" && !isEngineRequest(r));
   const daConversa = abertos.filter((r) => (r.agente === agente && r.chave === chave) || (r.conversa && r.conversa === chave && pessoaDaEntrada(r.agente ?? "") === pessoa));
-  // Pedido de mensagem do WhatsApp pessoal: com outro aberto na conversa, ou vindo de rotina, o "sim" escrito não diz qual. Só o painel decide.
+  // Personal WhatsApp message request: with another open in the conversation, or coming from a routine, the written "yes" does not say which. Only the dashboard decides.
   const mostrados = daConversa.filter((r) => r.perguntado !== null).sort((a, b) => (a.perguntado ?? a.criado) - (b.perguntado ?? b.criado));
   if (daConversa.length > 1 && (daConversa.at(-1).envio || mostrados.at(-1)?.envio)) return null;
-  // Pedido aberto aqui cuja pergunta não saiu: o "sim" foi dado a outro texto. Vai ao agente, que repete a chamada e a pergunta sai.
+  // Request opened here whose question did not go out: the "yes" was given to another text. It goes to the agent, which repeats the call and the question goes out.
   if (daConversa.length && !mostrados.length) return null;
   const daEntrada = String(agente ?? "").includes("--") ? (r) => r.agente === agente : (r) => pessoaDaEntrada(r.agente ?? "") === pessoa;
   const alvo = mostrados.at(-1) ?? abertos.filter((r) => r.cron && !r.envio && r.tipo !== "review" && daEntrada(r)).at(-1) ?? null;
-  // Comando de shell da rotina por evento (hook; o texto do comando vem de terceiro): só "sim" ou "não" (yes, no) exatos, e só se for
-  // o único pedido aberto da pessoa. "ok", "s", "👍" dados a outra pergunta não o decidem; sem texto, não decide.
-  // E só SIM_DO_HOOK_MS depois de a pergunta dele ter saído ao dono (o executor marca `avisadoAoDono`): um "sim" que chega
-  // antes foi escrito para outra coisa.
+  // Event routine shell command (hook; the command text comes from a third party): only exact "sim" or "não" (yes, no), and only if it is
+  // the person's only open request. "ok", "s", "👍" given to another question do not decide it; without text, it does not decide.
+  // And only SIM_DO_HOOK_MS after its question went out to the owner (the executor marks `avisadoAoDono`): a "yes" arriving
+  // before that was written for something else.
   if (alvo?.tool === "github__comando") {
     if (!["sim", "yes", "nao", "no"].includes(normalizar(texto))) return null;
     if (!Number.isFinite(alvo.avisadoAoDono) || agora - alvo.avisadoAoDono < SIM_DO_HOOK_MS) return null;
@@ -695,16 +695,16 @@ export async function alvoDoSim(registro, agente, chave, agora = Date.now(), tex
   return alvo;
 }
 
-// O nome do pedido na pergunta "Qual?" (escolha-do-sim.mjs): o review pelo número da PR; o resto pela ação do título.
+// The name of the request in the "Which?" question (escolha-do-sim.mjs): the review by PR number; the rest by the title's action.
 export function nomeDoPedidoAberto(r) {
   if (r?.tipo !== "review") return acaoDoTitulo(r?.titulo);
   const n = Number.isInteger(r?.review?.numero) ? r.review.numero : Number(/#(\d+)/.exec(String(r?.titulo ?? ""))?.[1]);
   return Number.isInteger(n) && n >= 1 ? `o review da #${n}` : acaoDoTitulo(r?.titulo);
 }
 
-// Fonte dos pedidos de ação para o "qual?" do "sim" (escolha-do-sim.mjs). Dá no máximo um pedido, o mesmo que `alvoDoSim`
-// daria hoje; `executar` decide pelo id (a decisão reconfere dono, estado e validade) e avisa `aoDecidir` com o resultado.
-// `texto` (a mensagem): só as palavras de respostaDeTexto decidem pedido de ação ("manda" e "envia", que só o review aceita, não).
+// Source of action requests for the "which?" of the "yes" (escolha-do-sim.mjs). Gives at most one request, the same `alvoDoSim`
+// would give today; `executar` decides by id (the decision rechecks owner, state and validity) and notifies `aoDecidir` with the result.
+// `texto` (the message): only the words of respostaDeTexto decide an action request ("send" and "envia", which only the review accepts, do not).
 export function fonteDeAprovacoes({ registro, entrada, chave, escolhas: esc, texto = null, aoDecidir = async () => {}, agora = Date.now() }) {
   return {
     origem: "aprovacao",
@@ -712,16 +712,16 @@ export function fonteDeAprovacoes({ registro, entrada, chave, escolhas: esc, tex
       const sempre = ehSempreDeixar(texto);
       if (texto !== null && !respostaDeTexto(texto) && !sempre) return [];
       const r = await alvoDoSim(registro, entrada, chave, agora, texto);
-      // "sempre deixar" só responde ao pedido que ofereceu isso; nos outros, a mensagem vai ao agente.
+      // "always allow" only answers the request that offered it; on the others, the message goes to the agent.
       return r && (!sempre || r.sempre === true) ? [{ id: r.id, origem: "aprovacao", rotulo: acaoDoTitulo(r.titulo), criado: r.criado }] : [];
     },
     async executar(c, decisao, { porEscolha = false } = {}) {
-      // O comando do hook só se decide com "sim"/"não" exatos e ele sozinho (alvoDoSim): nunca pelo número de uma lista.
+      // The hook command is only decided with exact "sim"/"não" and on its own (alvoDoSim): never by a list number.
       if (porEscolha && (await lerAprovacao(registro, c.id))?.tool === "github__comando") {
         return { resposta: tx('Esse comando da rotina só se decide com só "sim" ou "não", sem outro pedido esperando, ou no painel, em Esperando você.') };
       }
       const d = await decidir(registro, { id: c.id, agente: entrada, decisao }, agora);
-      // Pedido já respondido ou expirado entre a pergunta e o número: não repete o efeito nem a nota.
+      // Request already answered or expired between the question and the number: does not repeat the effect or the note.
       if (d.erro) return undefined;
       if (porEscolha && esc?.notar) {
         const rotulo = limpo(c.rotulo);
@@ -735,29 +735,29 @@ export function fonteDeAprovacoes({ registro, entrada, chave, escolhas: esc, tex
   };
 }
 
-// Palavras do A23 (mensagem inteira, sem caixa nem acento): "manda", "pode mandar" e "envia" são do review; "sim" e as de
-// "não" (respostaDeTexto) servem a qualquer pergunta, então só alcançam o review enquanto o aviso dele é a última
-// pergunta ao dono (REVIEW_EM_PAUTA_MS depois de `avisadoAoDono`, gravado por ops/rotinas/review.mjs), e o "sim" ainda
-// assim só abre a confirmação (responderComReview).
-// A palavra escolhe o event do envio (lista fechada, ops/rotinas/constantes.mjs): manda = COMMENT, aprova = APPROVE,
-// pede mudança = REQUEST_CHANGES. Mesmas regras para as três (janela, "qual?", painel, bot de agente).
+// A23 words (whole message, ignoring case and accents): "manda", "pode mandar" and "envia" belong to the review; "sim" and the
+// "não" ones (respostaDeTexto) serve any question, so they only reach the review while its notice is the last
+// question to the owner (REVIEW_EM_PAUTA_MS after `avisadoAoDono`, written by ops/rotinas/review.mjs), and even then "sim"
+// only opens the confirmation (responderComReview).
+// The word chooses the submission event (closed list, ops/rotinas/constantes.mjs): manda = COMMENT, aprova = APPROVE,
+// pede mudança = REQUEST_CHANGES. Same rules for all three (window, "which?", dashboard, agent bot).
 const PALAVRAS_DO_REVIEW = [
   [/^(manda|pode mandar|envia|send it|send the review)$/, "COMMENT"],
-  [/^(aprova|pode aprovar|approve the pr)$/, "APPROVE"], // "approve" e "aprovo" NÃO: soa como um "sim" genérico e não pode aprovar a PR de um colega
+  [/^(aprova|pode aprovar|approve the pr)$/, "APPROVE"], // "approve" and "aprovo" NOT: they sound like a generic "yes" and must not approve a colleague's PR
   [/^(pede mudancas?|pedir mudancas|ask for changes)$/, "REQUEST_CHANGES"],
 ];
 const eventoDaPalavra = (t) => PALAVRAS_DO_REVIEW.find(([re]) => re.test(t))?.[1] ?? null;
 const ROTULO_DO_EVENTO = { APPROVE: (n) => `aprovar a PR #${n}`, REQUEST_CHANGES: (n) => `pedir mudanças na PR #${n}` };
 const ACAO_DO_EVENTO = { COMMENT: "Enviar o review", APPROVE: "Aprovar a PR", REQUEST_CHANGES: "Pedir mudanças na PR" };
-// O "sim" escrito sozinho, nas duas línguas.
+// The written "yes" alone, in both languages.
 const soSim = (texto) => ["sim", "yes"].includes(normalizar(texto));
 const emPauta = (r, agora) => Number.isFinite(r.avisadoAoDono) && agora >= r.avisadoAoDono && agora - r.avisadoAoDono <= REVIEW_EM_PAUTA_MS;
 const numeroDoReview = (r) => (Number.isInteger(r?.review?.numero) && r.review.numero >= 1 ? r.review.numero : null);
 
-// Fonte do pedido de review da rotina por evento (tipo:"review", ops/rotinas/review.mjs) para o "manda" e o "qual?".
-// Candidatos: os reviews pendentes da pessoa sem aprovador. Na conversa com o bot de um agente (entrada pessoa--agente),
-// só os dessa entrada, a mesma regra de alvoDoSim: o review é gravado na entrada da pessoa, então ali não há nenhum.
-// "manda"/"pode mandar"/"envia" listam todos; "sim"/"não" só os avisados há até REVIEW_EM_PAUTA_MS.
+// Source of the event routine review request (tipo:"review", ops/rotinas/review.mjs) for "send" and "which?".
+// Candidates: the person's pending reviews without approver. In the conversation with an agent's bot (person--agent entry),
+// only those of that entry, the same rule as alvoDoSim: the review is saved on the person's entry, so there are none there.
+// "manda"/"pode mandar"/"envia" list all; "sim"/"não" only those notified up to REVIEW_EM_PAUTA_MS ago.
 export function fonteDeReview({ registro, entrada, texto = null, agora = Date.now() }) {
   const pessoa = pessoaDaEntrada(entrada ?? "");
   const daEntrada = String(entrada ?? "").includes("--") ? (r) => r.agente === entrada : (r) => pessoaDaEntrada(r.agente ?? "") === pessoa;
@@ -773,7 +773,7 @@ export function fonteDeReview({ registro, entrada, texto = null, agora = Date.no
         .filter((r) => r.tipo === "review" && r.estado === "pendente" && !r.aprovador && daEntrada(r) && (propria || emPauta(r, agora)))
         .map((r) => {
           const n = numeroDoReview(r);
-          // O evento vem só da palavra do dono ("sim" e "não" não escolhem: COMMENT). O rótulo diz a ação no "Qual?".
+          // The event comes only from the owner's word ("sim" and "não" do not choose: COMMENT). The label says the action in "Which?".
           return { id: r.id, origem: "review", rotulo: evento && evento !== "COMMENT" && n !== null ? ROTULO_DO_EVENTO[evento](n) : nomeDoPedidoAberto(r), criado: r.criado, numero: n, emPauta: emPauta(r, agora), evento: evento ?? "COMMENT" };
         });
     },
@@ -793,8 +793,8 @@ export function fonteDeReview({ registro, entrada, texto = null, agora = Date.no
   };
 }
 
-// "manda" sem review pendente: se a vigia (ops/rotinas/review.mjs) encerrou o pedido há pouco porque o dono enviou ou apagou o
-// rascunho pelo GitHub, ou porque a PR fechou, o "manda" diz o porquê em vez de ficar mudo, só na janela do aviso (emPauta) e na mesma entrada (daEntrada). Sem isso, segue como antes (null).
+// "send" without a pending review: if the watch (ops/rotinas/review.mjs) closed the request recently because the owner submitted or deleted the
+// draft on GitHub, or because the PR closed, "send" says why instead of staying silent, only within the notice window (emPauta) and on the same entry (daEntrada). Without that, goes on as before (null).
 async function porqueOReviewSumiu(registro, entrada, agora) {
   const pessoa = pessoaDaEntrada(entrada ?? "");
   const daEntrada = String(entrada ?? "").includes("--") ? (r) => r.agente === entrada : (r) => pessoaDaEntrada(r.agente ?? "") === pessoa;
@@ -808,15 +808,15 @@ async function porqueOReviewSumiu(registro, entrada, agora) {
   return n === null ? tx("Esse review já foi enviado ou apagado no GitHub; não fiz nada.") : tx`Esse review da #${n} já foi enviado ou apagado no GitHub; não fiz nada.`;
 }
 
-// O `responder` do tratarMensagem (sim-no-canal.mjs) quando há fonte de review: as regras do review por cima de
-// responderNoCanal, que segue decidindo tudo o mais.
-//  - Resposta ao "Qual?" guardado (número da lista ou "não"): segue o módulo comum. Número fora da lista gasta a escolha e
-//    responde aqui (não vai para a colheita); outra mensagem gasta a escolha e segue como mensagem nova.
-//  - Com review candidato, todo pedido de ação pendente da pessoa (sem aprovador, qualquer conversa) conta (C1). Se algum
-//    não está entre os candidatos (alvoDoSim o esconde: hook recente ou sem aviso, dois abertos, envio do WhatsApp) ou é o
-//    comando do hook (que não entra em lista), nada é decidido e o dono vai ao painel.
-//  - Review sozinho e fora de pauta ("manda" dias depois do aviso), ou "sim" mesmo em pauta: não envia; pergunta com uma
-//    opção só (I2). Em pauta, "manda"/"pode mandar"/"envia" enviam e "não" recusa (recusar não publica nada).
+// The `responder` of tratarMensagem (sim-no-canal.mjs) when there is a review source: the review rules on top of
+// responderNoCanal, which still decides everything else.
+//  - Answer to a saved "Which?" (list number or "no"): the common module handles it. A number off the list spends the choice and
+//    answers here (does not go to the harvest); another message spends the choice and goes on as a new message.
+//  - With a review candidate, every pending action request of the person (without approver, any conversation) counts (C1). If any
+//    is not among the candidates (alvoDoSim hides it: recent hook or no notice, two open, WhatsApp send) or is the
+//    hook command (which does not go into a list), nothing is decided and the owner goes to the dashboard.
+//  - Review alone and off the agenda ("send" days after the notice), or "yes" even on the agenda: does not submit; asks with a
+//    single option (I2). On the agenda, "manda"/"pode mandar"/"envia" submit and "no" refuses (refusing publishes nothing).
 export function responderComReview({ registro, entrada, agora = Date.now() }) {
   const pessoa = pessoaDaEntrada(entrada ?? "");
   return async ({ texto, decisao, chave, fontes, escolhas: esc }) => {
@@ -836,7 +836,7 @@ export function responderComReview({ registro, entrada, agora = Date.now() }) {
       const porque = await porqueOReviewSumiu(registro, entrada, agora);
       return porque ? { resposta: porque } : r;
     }
-    // Lista uma vez só; responderNoCanal recebe as fontes com a lista já feita.
+    // List only once; responderNoCanal receives the sources with the list already built.
     const outras = [];
     for (const f of fontes) if (f !== review) outras.push({ f, lista: await f.candidatos() });
     const decidiveis = new Set(outras.flatMap((o) => o.lista.map((c) => c.id)));
@@ -847,11 +847,11 @@ export function responderComReview({ registro, entrada, agora = Date.now() }) {
       return { resposta: `${tx`Tem ${nomes.length} pedidos esperando e não sei a qual você respondeu:`}\n${nomes.join("\n")}\n${tx("Decida no painel, em Esperando você.")}` };
     }
     const fixas = [...outras.map(({ f, lista }) => ({ ...f, candidatos: async () => lista })), { ...review, candidatos: async () => reviews }];
-    // "sim" serve a qualquer pergunta (a da Revy também): sozinho, nunca envia o review, só abre a confirmação.
+    // "yes" serves any question (Revy's too): alone, it never submits the review, only opens the confirmation.
     if (decidiveis.size === 0 && reviews.length === 1 && (!reviews[0].emPauta || soSim(texto))) {
       esc.guardar(chave, { decisao, candidatos: reviews });
       const n = reviews[0].numero;
-      // A confirmação diz a ação: aprovar e pedir mudanças não podem passar por "Enviar o review".
+      // The confirmation says the action: approving and requesting changes cannot pass for "Submit the review".
       if (decisao !== "recusar" && reviews[0].evento !== "COMMENT") return { resposta: tx`${tx(ACAO_DO_EVENTO[reviews[0].evento])}${n === null ? "" : ` #${n}`}? Responda 1.` };
       const acao = tx(decisao === "recusar" ? "Descartar o review" : "Enviar o review");
       return { resposta: tx`${n === null ? acao : tx`${acao} da PR #${n}`}? Responda 1.` };
@@ -860,9 +860,9 @@ export function responderComReview({ registro, entrada, agora = Date.now() }) {
   };
 }
 
-// O que o plugin passa ao tratarMensagem (sim-no-canal.mjs) no before_agent_reply: a decisão da mensagem, as fontes e o
-// `responder`. `review` (Telegram com o módulo rotinasEvento ligado) põe a fonte do review; sem ela, é o caminho de antes:
-// respostaDeTexto + alvoDoSim. Na junção com a branch de guardar como skill, a fonte de skills entra na mesma lista.
+// What the plugin passes to tratarMensagem (sim-no-canal.mjs) in before_agent_reply: the message decision, the sources and the
+// `responder`. `review` (Telegram with the rotinasEvento module on) adds the review source; without it, it is the previous path:
+// respostaDeTexto + alvoDoSim. When merged with the keep-as-skill branch, the skill source goes into the same list.
 export function decidirPeloTexto(registro, { agente, chave, texto, escolhas: esc = escolhasDoSim(), aoDecidir = async () => {}, review = true }, agora = Date.now()) {
   const fontes = [fonteDeAprovacoes({ registro, entrada: agente, chave, escolhas: esc, texto, aoDecidir, agora })];
   if (review) fontes.push(fonteDeReview({ registro, entrada: agente, texto, agora }));
@@ -870,14 +870,14 @@ export function decidirPeloTexto(registro, { agente, chave, texto, escolhas: esc
   return { decisao, fontes, responder: responderComReview({ registro, entrada: agente, agora }) };
 }
 
-// A pergunta de rotina ("não fiz X, quer liberar?" e o "sim" de ação arriscada) sai pelo Bot API, fora da sessão do
-// agente. Esta nota vai no prompt dos canais de mensagem para ele saber do pedido quando a pessoa responde "pq?".
+// The routine question ("I did not do X, want to allow it?" and the "yes" of a risky action) goes out through the Bot API, outside the agent's
+// session. This note goes in the message channels' prompt so it knows about the request when the person answers "why?".
 export async function notaDosPedidosDeRotina(registro, agente, agora = Date.now()) {
   const abertos = (await todas(registro, agora)).filter((r) => pessoaDaEntrada(r.agente ?? "") === pessoaDaEntrada(agente ?? "") && r.estado === "pendente" && r.cron).slice(-3);
   if (!abertos.length) return "";
   const hora = (ms) => new Date(ms).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: fuso() });
-  // Pedido do hook da rotina por evento: título e comando vêm de texto que o claude escreveu depois de ler a PR de terceiro.
-  // Nada dele entra aqui (contexto de sistema da Revy): linha fixa, com o id da rotina só se for um nome simples.
+  // Request from the event routine hook: title and command come from text claude wrote after reading a third party's PR.
+  // Nothing of it goes in here (Revy's system context): a fixed line, with the routine id only if it is a simple name.
   const doHook = (r) => `- ${hora(r.criado)}: a rotina${/^[A-Za-z0-9_-]{1,64}$/.test(String(r.cron)) ? ` "${r.cron}"` : ""} pediu para rodar um comando (pergunta enviada no Telegram). Só "sim" ou "não", escritos assim, decidem; com outro pedido aberto, o dono decide no painel, em Esperando você.`;
   const doReview = (r) => {
     const n = Number.isInteger(r.review?.numero) ? r.review.numero : /#(\d+)/.exec(String(r.titulo ?? ""))?.[1];
@@ -894,10 +894,10 @@ export async function notaDosPedidosDeRotina(registro, agente, agora = Date.now(
   return ["Pedidos de rotina ainda sem resposta, que a pessoa recebeu fora desta conversa (a pergunta foi enviada pelo sistema):", ...linhas, fim].join("\n");
 }
 
-// O pedido de um agente chamado por outro chega à pessoa direto pelo canal, fora da sessão de quem começou a corrente (a Revy
-// ou outro agente). Esta nota diz a quem está na conversa onde ele nasceu o que fazer quando a pessoa responde "sim": pedir de
-// novo ao agente a quem perguntou primeiro (`via`; sem ele, o próprio agente do pedido). Só pedido desta conversa, pendente ou
-// aceito e ainda não usado.
+// The request of an agent called by another reaches the person straight through the channel, outside the session of whoever started the chain (Revy
+// or another agent). This note tells whoever is in the conversation where it was born what to do when the person answers "yes": ask
+// again the agent it asked first (`via`; without it, the request's own agent). Only a request of this conversation, pending or
+// accepted and not yet used.
 export async function notaDosPedidosDelegados(registro, entrada, chave, agora = Date.now(), agentes = {}) {
   if (!chave || typeof entrada !== "string") return "";
   const pessoa = pessoaDaEntrada(entrada);
@@ -912,9 +912,9 @@ export async function notaDosPedidosDelegados(registro, entrada, chave, agora = 
   return ["Pedidos de agentes seus que esperam o \"sim\" desta pessoa (ela recebeu a pergunta direto no canal, fora desta conversa):", ...linhas].join("\n");
 }
 
-// Resposta do Telegram e do WhatsApp: "sim" e "não" e as variações curtas; o resto não decide. O sim é a lista da proposta de
-// card e do chat do painel (proposta-de-card.mjs, SIM) mais os verbos de aprovação sem dúvida; palavra solta de conversa
-// ("ok", "beleza", "isso", "manda", 👍) não aprova.
+// Telegram and WhatsApp answer: "sim" and "não" and short variations; the rest does not decide. The yes is the list from the card
+// proposal and dashboard chat (proposta-de-card.mjs, SIM) plus unambiguous approval verbs; a stray conversation word
+// ("ok", "beleza", "isso", "manda", 👍) does not approve.
 const APROVO = new Set(["aprovo", "aprovado", "confirmo", "pode fazer", "approve", "approved", "i approve"]);
 const normalizar = (texto) => String(texto ?? "").trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[.!\s]+$/g, "");
 export function respostaDeTexto(texto) {
@@ -924,10 +924,10 @@ export function respostaDeTexto(texto) {
   return null;
 }
 
-// "sempre deixar", a terceira resposta do pedido que a oferece. A frase inteira: "sempre" sozinho responde a outras perguntas.
+// "always allow", the third answer of the request that offers it. The whole sentence: "always" alone answers other questions.
 export const ehSempreDeixar = (texto) => /^(pode )?sempre deixar$|^deixar sempre$|^always allow$/.test(normalizar(texto));
 
-// O que o modelo lê no lugar do resultado da tool.
+// What the model reads in place of the tool result.
 export function motivoDoBloqueio({ aprovacao, nova }) {
   const quando = new Date(aprovacao.expira).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: fuso() });
   return `Ação com efeito barrada até quem pediu aprovar (pedido ${aprovacao.id}, ${nova ? "aberto agora" : "ainda sem resposta"}, vale até ${quando}). `
@@ -935,19 +935,19 @@ export function motivoDoBloqueio({ aprovacao, nova }) {
     + `Quando a pessoa aprovar, refaça exatamente a mesma chamada, com os mesmos parâmetros. Se recusar, pergunte o que mudar.`;
 }
 
-// O push do pedido novo, no idioma de quem decide: o aprovador ou a própria pessoa.
+// The push of the new request, in the decider's language: the approver or the person.
 export const avisoDoPedido = (p) => noIdiomaDe(p.aprovador ?? p.agente, () => ({ titulo: tx("Precisa da sua aprovação"), corpo: `${txFrase(p.titulo)}${p.onde ? ` · ${txFrase(p.onde)}` : ""}` }));
 
-// Pergunta do Telegram, em texto: o mesmo resumo do cartão, no idioma de quem pediu (a entrada do pedido).
+// Telegram question, as text: the same summary as the card, in the requester's language (the request's entry).
 export const perguntaDoTelegram = (a) => noIdiomaDe(a.agente, () => perguntaEmTexto(a));
 function perguntaEmTexto(a) {
-  // Título novo já é a pergunta ("Você quer…?"); o antigo, gravado antes, era só o nome da ação.
-  // O destinatário que já aparece numa linha de baixo sai do título ("…para joao@x.com?" -> "…?").
+  // A new title is already the question ("Do you want…?"); the old one, saved before, was only the action name.
+  // A recipient already shown in a line below leaves the title ("…to joao@x.com?" -> "…?").
   const valores = new Set((a.detalhes ?? []).map(([, v]) => String(v)));
   const titulo = String(a.titulo).replace(/ (?:para|com) (.+)\?$/, (todo, quem) => (valores.has(quem) ? "?" : todo));
   const linhas = [titulo.endsWith("?") ? `*${txFrase(titulo)}* (${txFrase(a.onde)})` : tx`Posso fazer isto? *${txFrase(titulo)}* (${txFrase(a.onde)})`];
   for (const [r, v] of a.detalhes ?? []) linhas.push(`${txFrase(r)}: ${v}`);
-  // Comando da rotina: o hook nega em ESPERA_DO_HOOK_MS (não nos 30 min do pedido), e só "sim"/"não" exatos decidem.
+  // Routine command: the hook denies at ESPERA_DO_HOOK_MS (not at the request's 30 min), and only exact "sim"/"não" decide.
   const ate = (ms) => new Date(ms).toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit", timeZone: fuso() });
   if (a.tool === "github__comando" && Number.isFinite(a.criado)) linhas.push(tx`Responda só sim ou não, até ${ate(a.criado + ESPERA_DO_HOOK_MS)}.`);
   else if (a.tipo === "review") linhas.push(tx("Responda manda para enviar, aprova para aprovar ou pede mudança para pedir mudanças. Vale por 7 dias."));
@@ -956,9 +956,9 @@ function perguntaEmTexto(a) {
   return linhas.join("\n");
 }
 
-// Navegador no WhatsApp: quem lê não é técnico. "Rodar código na página (Navegador · seu Chrome)" com uma linha de
-// JavaScript deixa a pessoa sem saber o que aprova, e "seu Chrome" faz parecer que o celular dela seria usado.
-// Sem código, sem elemento, sem "Chrome": a ação em palavras. O cartão do painel segue com os detalhes.
+// Browser on WhatsApp: the reader is not technical. "Run code on the page (Browser · your Chrome)" with a line of
+// JavaScript leaves the person not knowing what they approve, and "your Chrome" makes it sound like their phone would be used.
+// No code, no element, no "Chrome": the action in words. The dashboard card keeps the details.
 const NAVEGADOR_NO_ZAP = [
   [/^Rodar código na página$/, "fazer uma ação automática na página que abri"],
   [/^Clicar em (.+)$/, (_, alvo) => `clicar em ${alvo}`],
@@ -976,9 +976,9 @@ function perguntaDoNavegador(a) {
   return linhas.join("\n");
 }
 
-// Pergunta do WhatsApp, em texto: o mesmo resumo do cartão.
+// WhatsApp question, as text: the same summary as the card.
 export function perguntaDoWhatsApp(a) {
   if (String(a.onde ?? "").startsWith("Navegador")) return noIdiomaDe(a.agente, () => perguntaDoNavegador(a));
-  // Mesmo texto da pergunta do Telegram para tudo que não é navegador.
+  // Same text as the Telegram question for everything that is not the browser.
   return perguntaDoTelegram(a);
 }

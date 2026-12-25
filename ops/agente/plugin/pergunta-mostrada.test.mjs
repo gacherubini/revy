@@ -1,5 +1,5 @@
-// O "sim" escrito no canal só decide o pedido cuja pergunta saiu nele. A pergunta troca a resposta final do agente
-// (ops/aprovacao/troca.mjs); pedido aberto que ninguém leu ali espera o painel, ou a pergunta sair.
+// The "yes" written on a channel only decides the request whose question went out there. The question swaps the agent's final reply
+// (ops/aprovacao/troca.mjs); an open request nobody read there waits for the dashboard, or for the question to go out.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -18,7 +18,7 @@ const mandar = (para) => ({ toolName: "composio__GMAIL_SEND_EMAIL", params: { re
 const final = (texto) => ["reply_payload_sending", { conversationId: "555" }, { kind: "final", sessionKey: DM, payload: { text: texto } }];
 const sim = ["before_agent_reply", dm, { cleanedBody: "sim" }];
 
-// `passos`: [gancho, ctx, ev], ou ["relogio", ms] para o tempo passar entre um e outro.
+// `passos`: [hook, ctx, ev], or ["relogio", ms] for time to pass between.
 async function rodar(t, passos) {
   const banco = await bancoDeTeste(t, { migrado: true });
   const ws = mkdtempSync(join(tmpdir(), "plugin-mostrada-"));
@@ -55,7 +55,7 @@ async function rodar(t, passos) {
   return { saidas: JSON.parse(r.stdout.trim().split("\n").pop()), estadoDe };
 }
 
-test("clique que não diz em que botão é barrado com o motivo; com o nome, segue a regra de sempre", { skip: semBanco }, async (t) => {
+test("click not saying which button is barred with reason; with name, follows usual rule", { skip: semBanco }, async (t) => {
   const clicar = (params) => ["before_tool_call", dm, { toolName: "playwright__browser_click", params }];
   const { saidas } = await rodar(t, [clicar({ target: "e12" }), clicar({ target: "e12", element: "link Ver detalhes" }), clicar({ target: "e12", element: "Comprar" })]);
   assert.equal(saidas[0]?.block, true);
@@ -64,7 +64,7 @@ test("clique que não diz em que botão é barrado com o motivo; com o nome, seg
   assert.equal(saidas[2].block, true);
 });
 
-test("com dois pedidos na conversa, o sim decide o que está escrito na pergunta, não o último aberto", { skip: semBanco }, async (t) => {
+test("with two requests in conversation, yes decides what is written in question, not last opened", { skip: semBanco }, async (t) => {
   const { saidas, estadoDe } = await rodar(t, [
     ["before_tool_call", dm, mandar("socia@exemplo.com")],
     ["before_tool_call", dm, mandar("outro@exemplo.com")],
@@ -76,12 +76,12 @@ test("com dois pedidos na conversa, o sim decide o que está escrito na pergunta
   assert.equal(estadoDe("outro@exemplo.com"), "pendente");
 });
 
-test("pergunta que não chegou a sair: o sim dado ao texto do agente não aprova o pedido", { skip: semBanco }, async (t) => {
+test("question that did not go out: yes given to agent text does not approve request", { skip: semBanco }, async (t) => {
   const { saidas, estadoDe } = await rodar(t, [
     ["before_tool_call", dm, mandar("outro@exemplo.com")],
     ["relogio", 130_000],
     final("Quer o resumo aqui mesmo?"), sim,
-    // O agente repete a chamada, a pergunta sai, e aí o sim vale.
+    // The agent repeats the call, the question goes out, and then the yes counts.
     ["before_tool_call", dm, mandar("outro@exemplo.com")],
     final("Posso mandar?"),
   ]);
@@ -90,7 +90,7 @@ test("pergunta que não chegou a sair: o sim dado ao texto do agente não aprova
   assert.match(saidas[4].payload.text, /outro@exemplo\.com/);
 });
 
-test("pedido do agente chamado por outro: a pergunta sai na conversa de quem começou, e só então o sim decide", { skip: semBanco }, async (t) => {
+test("request of agent called by another: question goes out in starter conversation, only then yes decides", { skip: semBanco }, async (t) => {
   const antes = await rodar(t, [["before_tool_call", doAgente, mandar("outro@exemplo.com")], sim]);
   assert.equal(antes.estadoDe("outro@exemplo.com"), "pendente");
   const depois = await rodar(t, [["before_tool_call", doAgente, mandar("outro@exemplo.com")], final("O ZQ-C quer mandar um resumo. Pode?"), sim]);

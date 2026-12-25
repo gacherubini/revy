@@ -4,14 +4,14 @@ import { VALIDADE_TROCA_MS, criarTroca, troca } from "./troca.mjs";
 
 const SESSAO = "agent:gustavo:telegram:direct:5551900000099";
 
-test("troca: a resposta final da mesma sessão vira a pergunta, uma vez só", () => {
+test("swap: same session final answer becomes question, once only", () => {
   const t = criarTroca();
   t.guardar(SESSAO, "+5551900000099", "*Você quer mandar um e-mail?*");
   assert.equal(t.tirar({ sessao: SESSAO, kind: "final" }), "*Você quer mandar um e-mail?*");
   assert.equal(t.tirar({ sessao: SESSAO, kind: "final" }), null);
 });
 
-test("troca: resumo de tool e bloco parcial não levam a pergunta", () => {
+test("swap: tool summary and partial block do not carry question", () => {
   const t = criarTroca();
   t.guardar(SESSAO, "+5551900000099", "pergunta");
   assert.equal(t.tirar({ sessao: SESSAO, kind: "tool" }), null);
@@ -19,7 +19,7 @@ test("troca: resumo de tool e bloco parcial não levam a pergunta", () => {
   assert.equal(t.tirar({ sessao: SESSAO, kind: "final" }), "pergunta");
 });
 
-test("troca: sem a chave da sessão, acha pelo chat, em id puro ou com prefixo", () => {
+test("swap: without session key, finds by chat, in pure id or with prefix", () => {
   const t = criarTroca();
   t.guardar(SESSAO, "+5551900000099", "pergunta");
   assert.equal(t.tirar({ numeros: ["+5551999999999"], kind: "final" }), null);
@@ -28,14 +28,14 @@ test("troca: sem a chave da sessão, acha pelo chat, em id puro ou com prefixo",
   assert.equal(t.tirar({ numeros: ["+5551900000099"], kind: "final" }), "outra");
 });
 
-test("troca: outra sessão não leva a pergunta desta", () => {
+test("swap: another session does not take this one's question", () => {
   const t = criarTroca();
   t.guardar(SESSAO, "+5551900000099", "pergunta");
   assert.equal(t.tirar({ sessao: "agent:ana:telegram:direct:5551911112222", numeros: ["+5551911112222"], kind: "final" }), null);
   assert.equal(t.tirar({ sessao: SESSAO, kind: "final" }), "pergunta");
 });
 
-test("troca: pergunta guardada há mais de 2 min não troca a resposta seguinte", () => {
+test("swap: question stored over 2 min does not swap next answer", () => {
   let agora = 1_000;
   const t = criarTroca({ agora: () => agora });
   t.guardar(SESSAO, "+5551900000099", "pergunta");
@@ -43,7 +43,7 @@ test("troca: pergunta guardada há mais de 2 min não troca a resposta seguinte"
   assert.equal(t.tirar({ sessao: SESSAO, kind: "final" }), null);
 });
 
-test("troca: pergunta nova da mesma sessão substitui a anterior", () => {
+test("swap: new question of same session replaces previous", () => {
   const t = criarTroca();
   t.guardar(SESSAO, "+5551900000099", "teste 6");
   t.guardar(SESSAO, "+5551900000099", "teste 7");
@@ -51,14 +51,14 @@ test("troca: pergunta nova da mesma sessão substitui a anterior", () => {
   assert.equal(t.tirar({ sessao: SESSAO, kind: "final" }), null);
 });
 
-test("troca: a instância do módulo é a mesma em toda importação do processo", async () => {
+test("swap: module instance is same in every process import", async () => {
   const outra = await import(`./troca.mjs?segunda=${Date.now()}`);
   assert.notEqual(outra.troca, undefined);
   troca.guardar("agent:x:telegram:direct:5551900000000", "+5551900000000", "compartilhada");
   assert.equal(outra.troca.tirar({ sessao: "agent:x:telegram:direct:5551900000000", kind: "final" }), "compartilhada");
 });
 
-test("pergunta de aprovação e resumo de skill saem juntos, pergunta primeiro, em qualquer ordem de gravação", () => {
+test("approval question and skill summary go together, question first, in any write order", () => {
   const t = criarTroca();
   t.guardar(SESSAO, "+5551900000099", "pergunta");
   t.guardar(SESSAO, "+5551900000099", "resumo", { resumo: true });

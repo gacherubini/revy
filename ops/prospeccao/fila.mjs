@@ -1,9 +1,9 @@
-// A Fila: lê o CSV do gosom, avalia cada loja pelos critérios do nicho e das listas do agente, classifica e audita o
-// site e lê o HTML dele com segurança. Port de lib/criterios.mjs do sistema antigo (ordem de recusa, constantes e
-// textos dos motivos sem mudança); a leitura dos sites vem de buscarUmaVez/buscarHtml de fila.mjs do antigo, agora
-// sem seguir redirect sozinho e sem nunca falar com endereço privado ou de loopback.
-// O HTML de um site é dado de terceiro: aqui ele só é lido por expressão regular, nunca executado; o que for adiante
-// (tela, rodada) passa por `textoDoHtml`.
+// The Queue: reads gosom's CSV, evaluates each store by the niche and agent list criteria, classifies and audits the
+// site and reads its HTML safely. Port of the old system's lib/criterios.mjs (refusal order, constants and
+// reason texts unchanged); site reading comes from the old fila.mjs's buscarUmaVez/buscarHtml, now
+// without following redirect by itself and never talking to a private or loopback address.
+// A site's HTML is third-party data: here it is only read by regular expression, never executed; whatever goes further
+// (screen, round) goes through `textoDoHtml`.
 import { request as pedirHttp } from "node:http";
 import { request as pedirHttps } from "node:https";
 import { Script, createContext } from "node:vm";
@@ -16,24 +16,24 @@ import { chaveTelefone, ehCelular, normalizar, paraE164 } from "./regras.mjs";
 
 /**
  * @typedef {Object} Loja
- * @property {string} id place_id (ou cid)
+ * @property {string} id place_id (or cid)
  * @property {string} nome
  * @property {string} categoria
  * @property {string|null} site
- * @property {string|null} telefone E.164, ou null se vazio/inválido
+ * @property {string|null} telefone E.164, or null if empty/invalid
  * @property {number} avaliacoes
- * @property {number} nota 0 quando vazio ou inválido
- * @property {string|null} foto miniatura do Maps em tamanho grande
+ * @property {number} nota 0 when empty or invalid
+ * @property {string|null} foto Maps thumbnail at large size
  * @property {string} cidade
  * @property {string} endereco
  */
 
-// Palavra inteira: sem letra ou dígito colado antes ou depois. O termo é texto do dono, não regex: vai escapado.
+// Whole word: without a letter or digit glued before or after. The term is owner text, not regex: goes escaped.
 const LETRA = String.raw`[\p{L}\d]`;
 const escapar = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const regexFranquia = (f) => new RegExp(`(?<!${LETRA})${escapar(f.trim())}(?!${LETRA})`, "iu");
 
-// Compilados uma vez por nicho e por lista, não uma vez por loja.
+// Compiled once per niche and per list, not once per store.
 const regexesDoNicho = new WeakMap();
 const regexesDasFranquias = new WeakMap();
 const trechosIgnorados = new WeakMap();
@@ -42,8 +42,8 @@ function memo(mapa, chave, fazer) {
   return mapa.get(chave);
 }
 
-// As expressões do nicho são texto do dono e rodam no processo do painel. `validarNicho` recusa as piores; as que sobram
-// rodam no `vm`, que interrompe uma expressão no meio quando o tempo acaba. O nome da loja é dado: entra como valor.
+// The niche expressions are owner text and run in the dashboard process. `validarNicho` refuses the worst; the remaining
+// run in `vm`, which interrupts an expression midway when time is up. The store name is data: goes in as a value.
 const TEMPO_DAS_EXPRESSOES = 250;
 const MAX_TEXTO = 200;
 const caixa = createContext(Object.create(null));
@@ -53,12 +53,12 @@ function categoriaServe(nicho, tipo) {
   try {
     return conferir.runInContext(caixa, { timeout: TEMPO_DAS_EXPRESSOES });
   } catch {
-    // Estourou o tempo, ou a expressão é grande demais para rodar.
+    // Timed out, or the expression is too big to run.
     throw Object.assign(new Error(`A busca parou: uma expressão do nicho "${nicho.nome}" é pesada demais para conferir os nomes das lojas. No Configurar do agente, em Fila, simplifique "Quem entra na fila" e "Quem fica de fora".`), { paraODono: true });
   }
 }
 
-/** Parser RFC 4180: campos entre aspas podem ter vírgula, aspas duplas e quebra de linha. */
+/** RFC 4180 parser: quoted fields may have commas, double quotes and line breaks. */
 function parsearCsv(texto) {
   const linhas = [];
   let campo = "";
@@ -83,7 +83,7 @@ function parsearCsv(texto) {
   return linhas.filter((l) => l.length > 1 || l[0] !== "");
 }
 
-// O Maps às vezes manda a cidade sem acento ("Sao Leopoldo").
+// Maps sometimes sends the city without accent ("Sao Leopoldo").
 function mesmaCidade(a, b) {
   const tira = (t) => normalizar(t).normalize("NFD").replace(/\p{M}/gu, "");
   return tira(a) === tira(b);
@@ -97,7 +97,7 @@ function cidadeDe(completeAddress) {
   }
 }
 
-/** Troca o tamanho da miniatura do Google (=w408-h521) por um grande; outras URLs ficam como estão. */
+/** Swaps the Google thumbnail size (=w408-h521) for a large one; other URLs stay as they are. */
 export function fotoGrande(url) {
   if (!url) return null;
   if (!/googleusercontent\.com/i.test(url)) return url;
@@ -140,19 +140,19 @@ export function auditarHtml(status, html) {
   if (status >= 400) sinais.push("fora-do-ar");
   if (!/<meta[^>]+name=["']?viewport/i.test(html)) sinais.push("sem-viewport");
   if (!/wa\.me|api\.whatsapp\.com|whatsapp:\/\//i.test(html)) sinais.push("sem-whatsapp");
-  // Fora do ar: o HTML é de página de erro, o resto dos sinais não diz nada.
+  // Down: the HTML is an error page, the rest of the signals say nothing.
   if (sinais[0] === "fora-do-ar") return { fraco: true, sinais: ["fora-do-ar"] };
   return { fraco: sinais.length > 0, sinais };
 }
 
-/** O limite da Fila: o do nicho, senão o do bloco `prospeccao` do agente (`limites`), senão `PROSPECCAO_PADRAO.fila`. */
+/** The Queue limit: the niche's, otherwise the agent `prospeccao` block's (`limites`), otherwise `PROSPECCAO_PADRAO.fila`. */
 const limiteDe = (campo, nicho, limites) => nicho?.[campo] ?? limites?.[campo] ?? PROSPECCAO_PADRAO.fila[campo];
 
 /**
- * Critérios na ordem antiga. Antes de tudo, um nome que contém um trecho de `listas.ignorar` sai como "já abordada"
- * (as iscas de fila.mjs:57-59 do antigo, agora dado). Depois: categoria, franquia, região, avaliações, nota, celular,
- * já abordada (id ou nome normalizado em `jaVistos`) e, por último, "telefone repetido" (`tel:<chave>` em `jaVistos`).
- * Lança (com `paraODono`) se as expressões do nicho passam do tempo. Região vazia não filtra. Nota mínima, avaliações mínimas e exige celular: ver `limiteDe`.
+ * Criteria in the old order. Before everything, a name containing a `listas.ignorar` excerpt comes out as "already approached"
+ * (the baits of the old fila.mjs:57-59, now data). Then: category, franchise, region, reviews, rating, mobile,
+ * already approached (id or normalized name in `jaVistos`) and, last, "repeated phone" (`tel:<key>` in `jaVistos`).
+ * Throws (with `paraODono`) if the niche expressions exceed the time. An empty region does not filter. Minimum rating, minimum reviews and requires mobile: see `limiteDe`.
  */
 export function avaliarLoja(loja, { nicho, listas = LISTAS_PADRAO, limites, jaVistos = new Set() }) {
   const nomeN = normalizar(loja.nome);
@@ -188,11 +188,11 @@ export function ordenarFila(itens) {
 }
 
 /**
- * Grava nota, avaliações e foto nos leads em `fila` cuja loja voltou na busca (por `placeId`); nota abaixo da mínima
- * (`limiteDe`: nicho, agente, padrão 4) sai com 'nota baixa'. Muda os próprios leads recebidos; quem não está em `fila` não muda. Quem grava é quem chama.
+ * Writes rating, reviews and photo on the `fila` leads whose store came back in the search (by `placeId`); rating below the minimum
+ * (`limiteDe`: niche, agent, default 4) comes out as 'nota baixa'. Changes the received leads themselves; whoever is not in `fila` does not change. The caller writes.
  * @param {Object[]} leadsNaFila
  * @param {Loja[]} lojas
- * @param {{ nicho?: Object, limites?: Object }} [opcoes] o nicho dos leads e o bloco `fila` do agente
+ * @param {{ nicho?: Object, limites?: Object }} [opcoes] the leads' niche and the agent `fila` block
  * @returns {{ mudados: Object[], cortados: number[] }}
  */
 export function completarFila(leadsNaFila, lojas, { nicho, limites } = {}) {
@@ -212,7 +212,7 @@ export function completarFila(leadsNaFila, lojas, { nicho, limites } = {}) {
   return { mudados: [...mudados], cortados };
 }
 
-// --- leitura segura dos sites ---
+// --- safe site reading ---
 
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36";
 const MAX_REDIRECTS = 5;
@@ -227,10 +227,10 @@ function descomprimir(res) {
   return fazer ? res.pipe(fazer()) : res;
 }
 
-// Um pedido, sem seguir redirect: devolve `{ status, location }` num redirect, senão `{ status, html }` cortado em
-// `maxBytes` (contados depois de descomprimir). Rejeita em erro de rede, de descompressão ou quando `sinal` aborta.
-// Toda saída passa por `fim`, que desmonta descompressor, resposta e pedido e solta o sinal: nada segue
-// descomprimindo nem fica com socket aberto depois que o pedido volta.
+// One request, without following redirect: returns `{ status, location }` on a redirect, otherwise `{ status, html }` cut at
+// `maxBytes` (counted after decompressing). Rejects on network or decompression error or when `sinal` aborts.
+// Every exit goes through `fim`, which tears down decompressor, response and request and releases the signal: nothing keeps
+// decompressing or stays with an open socket after the request returns.
 function pedir(alvo, { lookup, sinal, maxBytes }) {
   return new Promise((resolver, rejeitar) => {
     let pronto = false;
@@ -279,7 +279,7 @@ function pedir(alvo, { lookup, sinal, maxBytes }) {
   });
 }
 
-// Uma tentativa inteira, redirects inclusos, dentro de `tempo` ms. Erro, recusa ou tempo = status 0.
+// A whole attempt, redirects included, within `tempo` ms. Error, refusal or time = status 0.
 async function buscarUmaVez(url, { lookup, tempo, maxBytes }) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), tempo);
@@ -300,9 +300,9 @@ async function buscarUmaVez(url, { lookup, tempo, maxBytes }) {
 }
 
 /**
- * Lê o HTML de um site vindo do Maps. Só http(s); IP literal privado ou de loopback é recusado antes de conectar, e
- * nome é resolvido por `lookup` (padrão `lookupPublico`). Redirect manual, até 5, cada salto pelas mesmas regras.
- * Erro de rede, recusa ou tempo = `{ status: 0 }`, e status 0 ganha a próxima tentativa.
+ * Reads the HTML of a site from Maps. Only http(s); a private or loopback IP literal is refused before connecting, and
+ * a name is resolved by `lookup` (default `lookupPublico`). Manual redirect, up to 5, each hop under the same rules.
+ * Network error, refusal or time = `{ status: 0 }`, and status 0 gets the next attempt.
  */
 export async function buscarHtml(url, { lookup = lookupPublico, tempo = 10_000, tentativas = 2, maxBytes = 1_048_576 } = {}) {
   let r = FALHA;
@@ -317,7 +317,7 @@ function entidade(inteira, nome) {
   return Number.isInteger(n) && n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : inteira;
 }
 
-/** HTML de terceiro → só texto: sem comentário, script, estilo nem marcação, espaços juntados, até `max` caracteres. */
+/** Third-party HTML → text only: no comment, script, style or markup, spaces joined, up to `max` characters. */
 export function textoDoHtml(html, max = 20_000) {
   return String(html ?? "")
     .replace(/<!--[\s\S]*?(-->|$)/g, " ")

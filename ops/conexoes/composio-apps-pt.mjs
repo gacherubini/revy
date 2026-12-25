@@ -1,9 +1,9 @@
-// Nome, categoria e uma linha em português dos apps do catálogo da Composio (tela Conexões).
-// App que a Composio acrescentar e não está aqui aparece com a categoria traduzida e a frase em inglês dela.
-// O inglês de cada app e categoria fica em composio-apps-en.mjs.
-// Sem rede e sem cache, esta lista é o catálogo.
+// Name, category and one line in Portuguese of the apps in the Composio catalog (Connections screen).
+// An app Composio adds that is not here shows with the translated category and its English sentence.
+// The English of each app and category is in composio-apps-en.mjs.
+// Without network and without cache, this list is the catalog.
 //
-//   slug: [nome, categoria, o que faz]
+//   slug: [name, category, what it does]
 export const APPS_PT = {
   gmail: ['Gmail', 'Comunicação', 'Lê, procura e responde e-mails'],
   outlook: ['Outlook', 'Comunicação', 'E-mail, agenda e contatos da Microsoft'],
@@ -149,8 +149,8 @@ export const APPS_PT = {
   crowdin: ['Crowdin', 'Automação', 'Tradução de textos e sites'],
 };
 
-// Ordem das categorias na tela: as que um escritório usa primeiro.
+// Order of categories on screen: those an office uses first.
 export const ORDEM_CATEGORIAS = ['Comunicação', 'Produtividade', 'Documentos', 'Agenda', 'CRM e vendas', 'Atendimento', 'Marketing', 'Redes sociais', 'Anúncios', 'Design', 'Finanças', 'Vendas online', 'Dados', 'Desenvolvimento', 'Inteligência artificial', 'Educação', 'RH e recrutamento', 'Mídia', 'Automação', 'Segurança', 'Outros'];
 
-// Dentro da categoria, os mais conhecidos primeiro; o resto em ordem alfabética.
+// Within a category, the best known first; the rest in alphabetical order.
 export const POPULARES = ['gmail', 'whatsapp', 'slack', 'outlook', 'microsoft_teams', 'zoom', 'googlemeet', 'notion', 'googlesheets', 'trello', 'asana', 'clickup', 'monday', 'excel', 'googledrive', 'googledocs', 'dropbox', 'one_drive', 'googlecalendar', 'calendly', 'hubspot', 'pipedrive', 'salesforce', 'zendesk', 'intercom', 'mailchimp', 'instagram', 'facebook', 'linkedin', 'youtube', 'googleads', 'metaads', 'canva', 'figma', 'miro', 'stripe', 'quickbooks', 'shopify', 'google_analytics', 'github'];

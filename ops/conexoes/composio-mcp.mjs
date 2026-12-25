@@ -1,5 +1,5 @@
-// O Connect MCP tem executor e shell remotos. Aqui o agente só vê as tools escolhidas do app: leituras e escritas.
-// No modo busca (BRAIN_COMPOSIO_BUSCA=1, o chat do Claude Code) elas ficam atrás de duas tools: composio-busca.mjs.
+// The Connect MCP has remote executor and shell. Here the agent only sees the chosen tools of the app: reads and writes.
+// In search mode (BRAIN_COMPOSIO_BUSCA=1, the Claude Code chat) they sit behind two tools: composio-busca.mjs.
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -48,34 +48,34 @@ export function clienteComposio({ url, headers, buscar = fetch }) {
   };
 }
 
-// O gateway sobe este adaptador e pede a lista em cada conversa nova; buscar as definições na Composio
-// custava 2,7 s (9 nov 2026). Elas ficam em disco; passadas 24 h o cache completo ainda responde na hora e a renovação
-// roda em segundo plano. Só cache incompleto ou ausente espera a rede, até `prazoMs`. Com a rede fora, vale a cópia velha.
+// The gateway starts this adapter and asks for the list on every new conversation; fetching the definitions from Composio
+// cost 2.7 s (9 Nov 2026). They are kept on disk; after 24 h the complete cache still answers at once and the renewal
+// runs in the background. Only an incomplete or missing cache waits for the network, up to `prazoMs`. With the network down, the old copy counts.
 export const VALIDADE_DEFINICOES = 24 * 3600_000;
 const temTodas = (guardado, tools) => objeto(guardado?.definicoes) && tools.every(t => objeto(guardado.definicoes[t]?.input_schema));
 
 export function cacheEmDisco(arquivo) {
   return {
     ler: () => { try { return JSON.parse(readFileSync(arquivo, 'utf8')); } catch { return null; } },
-    gravar: (valor) => { try { gravarAtomico(arquivo, JSON.stringify(valor)); } catch { /* sem cache, só fica mais lento */ } },
+    gravar: (valor) => { try { gravarAtomico(arquivo, JSON.stringify(valor)); } catch { /* without cache, it is only slower */ } },
   };
 }
 
-// Erro que o agente pode ler como está (por exemplo "escolha a conta"); os outros viram a frase genérica.
+// An error the agent may read as is (for example "pick the account"); the others become the generic sentence.
 export class ErroDeUso extends Error {}
 
 const toolkitPeloNome = tool => String(tool).split('_')[0].toLowerCase();
 const PARAMETRO_CONTA = 'conta';
 
-// `contas(app)` devolve as contas que QUEM PERGUNTA pode usar ([{ id, apelido }]), ou null; pode ser valor direto ou Promise.
-// Sem ele, ou com null, a tool fica como sempre foi, sem `account`. Com lista vazia, as tools do app somem. `conta` fixa uma
-// conta só. Cada tool de app com contas ganha o parâmetro `conta` (enum dos apelidos) que vira `account` no MULTI_EXECUTE.
-// Sem `conta` e com uma só permitida, usa ela, leitura ou escrita. Com várias: a leitura consulta todas e marca a origem de
-// cada resultado; a escrita exige a escolha.
-// Colaborador (BRAIN_SO_LEITURA=1) só recebe as tools de leitura da lista, mesmo que ela tenha escrita.
+// `contas(app)` returns the accounts WHOEVER ASKS may use ([{ id, apelido }]), or null; may be a direct value or a Promise.
+// Without it, or with null, the tool stays as it always was, without `account`. With an empty list, the app's tools vanish. `conta` pins a
+// single account. Each app tool with accounts gets the `conta` parameter (enum of nicknames) which becomes `account` in MULTI_EXECUTE.
+// Without `conta` and with only one allowed, uses it, read or write. With several: a read queries all and marks the origin of
+// each result; a write demands the choice.
+// A collaborator (BRAIN_SO_LEITURA=1) only receives the read tools of the list, even if it has writes.
 export const ferramentasDoAdaptador = (tools, soLeitura) => soLeitura ? tools.filter(t => ehLeituraComposio(t)) : tools;
 
-// Apelidos únicos dentro do app: dois iguais ganham " (2)". A escolha do agente é por apelido; o `account` sai com o id.
+// Unique nicknames within the app: two equal ones get " (2)". The agent chooses by nickname; `account` goes out with the id.
 export const nomearContas = lista => {
   if (!Array.isArray(lista)) return null;
   const vistos = new Map();
@@ -121,12 +121,12 @@ export function criarLeituras({ tools: pedidas, chamar, cache = null, agora = Da
         if (nossa && !objeto(lista[POST_DE_TEXTO]?.input_schema)) return [];
         const t = nossa ? POST_NOSSO : lista[name];
         if (!objeto(t?.input_schema)) { faltam.push(name); return []; }
-        // Escrita vai marcada: o gancho do gateway pede "sim" antes (ops/aprovacao/aprovacao.mjs, precisaDeSim).
+        // A write goes marked: the gateway hook asks for the "yes" first (ops/aprovacao/aprovacao.mjs, precisaDeSim).
         return ehLeituraComposio(name)
           ? { name, description: `Somente leitura. ${t.description ?? name}`, inputSchema: t.input_schema, annotations: { readOnlyHint: true, destructiveHint: false } }
           : { name, description: `Ação com efeito: pede o "sim" da pessoa antes. ${t.description ?? name}`, inputSchema: t.input_schema, annotations: { readOnlyHint: false, destructiveHint: true } };
       });
-      // Uma tool sem definição não derruba as outras: fica de fora (só os nomes, sem segredo) e o aviso sai uma vez.
+      // A tool without definition does not take down the others: it stays out (names only, no secret) and the warning goes out once.
       if (faltam.length) console.error(`composio: ${faltam.length} tool(s) sem definição, ignoradas: ${faltam.slice(0, 20).join(', ')}`);
     }
     return schemas;
@@ -142,8 +142,8 @@ export function criarLeituras({ tools: pedidas, chamar, cache = null, agora = Da
       const app = toolkitDe(t.name);
       if (!porApp.has(app)) porApp.set(app, Promise.resolve().then(() => contas(app)).then(nomear, () => null));
       const cs = await porApp.get(app);
-      if (cs === null) { saida.push(t); continue; } // sem lista (ou não deu para conferir): a tool fica e a execução confere de novo
-      if (!cs.length) continue; // nenhuma conta permitida a esta pessoa: a tool nem aparece
+      if (cs === null) { saida.push(t); continue; } // no list (or could not check): the tool stays and execution checks again
+      if (!cs.length) continue; // no account allowed to this person: the tool does not even show
       const escrita = t.annotations?.readOnlyHint === false;
       const dica = escrita ? 'Conta de onde sai a ação.' : cs.length > 1 ? 'Conta a consultar. Sem ela, leio de todas e marco a origem.' : 'Conta a consultar.';
       const esquema = { ...t.inputSchema, properties: { ...(t.inputSchema.properties ?? {}), [PARAMETRO_CONTA]: { type: 'string', enum: cs.map(c => c.apelido), description: dica } } };
@@ -176,16 +176,16 @@ export function criarLeituras({ tools: pedidas, chamar, cache = null, agora = Da
   return { listar, executar, renovacao: async () => { await emRenovacao; } };
 }
 
-// `contas(app)` do adaptador de uma entrada (pessoa + agente): quem decide quais contas saem é a regra única
-// (conexoesDaEntrada, ops/conexoes/conexoes-da-entrada.mjs), a mesma da config do gateway. Aqui só se monta a lista de contas
-// que a regra confere, e se aplica o segundo portão: nunca sai conta que a regra nega.
-// Lista de contas: com o registro em disco migrado, ele (a conferência com a Composio roda em segundo plano, uma de cada vez,
-// no máximo uma por minuto). Sem migração e com `modulos.pessoas` ligado, espera a Composio, como sempre. Com pessoas
-// desligado e sem migração, nada de rede nem de escrita: valem as contas do config/integracoes.json (rótulos de hoje); sem
-// elas, a Revy do dono usa a conta única da Composio como antes (`null`, composioAoVivo da regra).
-// `pessoa` (BRAIN_PESSOA) é o dono das contas; `falante` (BRAIN_FALANTE) é quem conversa e é quem a regra confere (p).
-// Sem `falante`, só a Revy do dono vê as contas dele: agente sem falante não vê nenhuma. Sem `pessoa`, nenhuma conta.
-// Qualquer estado ilegível (pessoas, agentes, registro, integrações): nenhuma conta, nunca a lista sem conferir.
+// `contas(app)` of one entry's adapter (person + agent): which accounts go out is decided by the single rule
+// (conexoesDaEntrada, ops/conexoes/conexoes-da-entrada.mjs), the same as the gateway config. Here only the account list the rule
+// checks is assembled, and the second gate applies: an account the rule denies never goes out.
+// Account list: with the migrated disk record, it (the check against Composio runs in the background, one at a time,
+// at most one a minute). Without migration and with `modulos.pessoas` on, waits for Composio, as always. With pessoas
+// off and no migration, no network nor writing: the config/integracoes.json accounts count (today's labels); without
+// them, the owner's Revy uses the single Composio account as before (`null`, composioAoVivo of the rule).
+// `pessoa` (BRAIN_PESSOA) owns the accounts; `falante` (BRAIN_FALANTE) is who is talking and whom the rule checks (p).
+// Without `falante`, only the owner's Revy sees their accounts: an agent without speaker sees none. Without `pessoa`, no account.
+// Any unreadable state (people, agents, registry, integrations): no account, never the unchecked list.
 export function contasDoDono({ raiz, pessoa, agente = REVY, falante, apps, chamar, agora = Date.now }) {
   const quem = falante || (agente === REVY ? pessoa : '');
   let conferida = 0, emCurso = null;
@@ -197,7 +197,7 @@ export function contasDoDono({ raiz, pessoa, agente = REVY, falante, apps, chama
     try {
       const pessoasLigado = moduloLigado('pessoas', raiz);
       const base = lerConexoes(raiz);
-      // A regra primeiro: entrada que ela nega (Revy de colaborador, agente fora da ficha) não espera nem toca a Composio.
+      // The rule first: an entry it denies (a collaborator's Revy, an agent outside the sheet) neither waits for nor touches Composio.
       if (conexoesDaEntrada({ ...base, p: quem, a: agente }) === VAZIO) return [];
       let lista = contasDoRegistro(raiz), daConfig = false;
       if (lista) {
@@ -210,20 +210,20 @@ export function contasDoDono({ raiz, pessoa, agente = REVY, falante, apps, chama
       }
       const donas = daConfig ? base.donas : Object.fromEntries(lista.map(c => [c.id, { toolkit: c.toolkit, dona: c.dona ?? null, apelido: c.apelido }]));
       const r = conexoesDaEntrada({ ...base, donas, migrado: daConfig ? base.migrado : true, p: quem, a: agente });
-      // Sem pessoas: app sem conta listada na config fica na conta única, só para a Revy do dono (como antes).
+      // Without pessoas: an app without a listed account in config stays on the single account, only for the owner's Revy (as before).
       if (daConfig && (r.composioAoVivo || (agente === REVY && base.pessoas[quem]?.dono === true && !lista.some(c => c.toolkit === app)))) return null;
       const liberadas = new Set(r.composio);
       return lista.filter(c => c.toolkit === app && liberadas.has(c.id)).map(c => ({ id: c.id, apelido: c.apelido }));
     } catch { return []; }
     })();
-    if (falhaDeRede) throw falhaDeRede; // a Composio não respondeu: erro de uso, não estado ilegível
+    if (falhaDeRede) throw falhaDeRede; // Composio did not answer: a usage error, not unreadable state
     return contas;
   };
 }
 
-// O protocolo do adaptador (uma mensagem JSON-RPC por vez; null para notificação). `busca` (BRAIN_COMPOSIO_BUSCA=1, o chat do
-// Claude Code): no lugar das tools dos apps, buscar_ferramenta e usar_ferramenta (composio-busca.mjs), e a instrução do
-// servidor com os apps da entrada. A lista e a execução são as mesmas: `listar()` e `executar()` de criarLeituras.
+// The adapter protocol (one JSON-RPC message at a time; null for notification). `busca` (BRAIN_COMPOSIO_BUSCA=1, the Claude
+// Code chat): instead of the app tools, buscar_ferramenta and usar_ferramenta (composio-busca.mjs), and the server
+// instruction with the entry's apps. The list and execution are the same: `listar()` and `executar()` of criarLeituras.
 const FALHA_DE_USO = 'Não foi possível concluir esta leitura. Confira a conexão da conta na Composio.';
 export function criarServidor({ leituras, busca = false, toolkitDe = toolkitPeloNome }) {
   const texto = valor => ({ content: [{ type: 'text', text: JSON.stringify(valor) }] });
@@ -234,7 +234,7 @@ export function criarServidor({ leituras, busca = false, toolkitDe = toolkitPelo
     if (name !== USAR) throw new ErroDeUso(`Use ${BUSCAR} para achar a ferramenta e ${USAR} para rodá-la.`);
     const { ferramenta, argumentos = {} } = a;
     if (typeof ferramenta !== 'string' || !objeto(argumentos)) throw new ErroDeUso(`Passe "ferramenta" (o nome que ${BUSCAR} devolveu) e "argumentos" (um objeto).`);
-    // Só o que a lista desta entrada mostra: a mesma que a busca vê (contas conferidas). A execução confere de novo.
+    // Only what this entry's list shows: the same the search sees (accounts checked). Execution checks again.
     if (!(await leituras.listar()).some(t => t.name === ferramenta)) throw new ErroDeUso(`Ferramenta "${ferramenta.slice(0, 80)}" não está nas conexões desta conversa. Procure com ${BUSCAR}.`);
     return leituras.executar(ferramenta, argumentos);
   }
@@ -244,7 +244,7 @@ export function criarServidor({ leituras, busca = false, toolkitDe = toolkitPelo
     try {
       if (msg.method === 'initialize') {
         let instrucoes = null;
-        if (busca) { try { instrucoes = instrucoesDaBusca(appsDaLista(await leituras.listar(), toolkitDe)); } catch { /* sem a lista: o tools/list avisa */ } }
+        if (busca) { try { instrucoes = instrucoesDaBusca(appsDaLista(await leituras.listar(), toolkitDe)); } catch { /* without the list: tools/list warns */ } }
         result = { protocolVersion: '2025-03-26', capabilities: { tools: {} }, serverInfo: { name: 'composio-leitura', version: '1' }, ...(instrucoes ? { instructions: instrucoes } : {}) };
       } else if (msg.method === 'tools/list') {
         const lista = await leituras.listar();
@@ -273,17 +273,17 @@ async function iniciar() {
   const raiz = raizDoWorkspace();
   const i = lerIntegracoesAtivas(raiz).composio;
   if (!i || i.modo !== 'leitura') throw new Error('Composio de leitura não configurada');
-  // A conferência de contas roda sozinha, a cada minuto: falha dela não é falha de uso e não conta como queda.
+  // The account check runs by itself, every minute: its failure is not a usage failure and does not count as an outage.
   const chamarSemQueda = clienteComposio({ url: expandir(i.url), headers: Object.fromEntries(Object.entries(i.headers ?? {}).map(([k, v]) => [k, expandir(v)])) });
   const chamar = comQueda(chamarSemQueda, { raiz, nome: 'composio', apps: Object.keys(i.toolkits ?? {}) });
   const appDe = Object.fromEntries(Object.entries(i.toolkits ?? {}).flatMap(([app, ts]) => ts.map(t => [t, app])));
-  // Com BRAIN_PESSOA (um adaptador por dono, composio_<p>) as contas saem do registro em disco e só entram as que a
-  // pessoa pode usar (ops/conexoes/composio-donas.mjs). Consultar a Composio app por app custava ~1 s cada; a conferência
-  // (conta nova, apelido trocado) roda em segundo plano, uma vez por minuto, numa chamada só. Antes da migração não há
-  // registro: aí espera a Composio. Sem BRAIN_PESSOA, nenhuma conta sai.
+  // With BRAIN_PESSOA (one adapter per owner, composio_<p>) the accounts come from the disk record and only those the
+  // person may use go in (ops/conexoes/composio-donas.mjs). Querying Composio app by app cost ~1 s each; the check
+  // (new account, changed nickname) runs in the background, once a minute, in a single call. Before the migration there is no
+  // record: then it waits for Composio. Without BRAIN_PESSOA, no account goes out.
   const pessoa = process.env.BRAIN_PESSOA ?? '';
   const contas = contasDoDono({ raiz, pessoa, agente: process.env.BRAIN_AGENTE || REVY, falante: process.env.BRAIN_FALANTE?.trim() || undefined, apps: [...new Set(Object.values(appDe))], chamar: chamarSemQueda });
-  // Colaborador (BRAIN_SO_LEITURA): só as tools de leitura, mesmo que a lista do dono tenha escrita.
+  // Collaborator (BRAIN_SO_LEITURA): only the read tools, even if the owner's list has writes.
   const soLeitura = process.env.BRAIN_SO_LEITURA === '1';
   const agente = process.env.BRAIN_AGENTE || REVY, falante = process.env.BRAIN_FALANTE?.trim() || (agente === REVY ? pessoa : '');
   const leituras = criarLeituras({ lerImagem: leitorDeImagem({ raiz, pessoa: falante, agente }), tools: ferramentasDoAdaptador(i.tools, soLeitura), cache: cacheEmDisco(join(raiz, 'estado', 'cache', 'composio-definicoes.json')), contas, toolkitDe: t => appDe[t] ?? toolkitPeloNome(t), chamar });

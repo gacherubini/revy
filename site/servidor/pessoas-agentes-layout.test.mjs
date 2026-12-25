@@ -1,4 +1,4 @@
-// Acesso por agente: na ficha da pessoa (Pessoas) e em "Quem fala com ele" (Configurar). O POST do gateway é interceptado.
+// Access per agent: on person sheet (People) and "Who talks to it" (Settings). Gateway POST intercepted.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
@@ -11,7 +11,7 @@ import { definirSenha } from '../../ops/pessoas/senha.mjs';
 import { criarServidor } from './server.mjs';
 
 const CHROME = encontrarChrome();
-// Um Chrome por arquivo e um contexto por teste: abrir o Chrome a cada teste era boa parte do tempo da checagem.
+// One Chrome per file and one context per test: opening Chrome per test was good part of check time.
 let navegador;
 test.after(async () => { await navegador?.close(); });
 const AGENTES = { revy: { nome: 'Revy', personagem: 'revy', faz: 'Cuida de tudo.', modelo: 'openclaw', contas: [], criadoEm: '2026-11-01T00:00:00.000Z' },
@@ -29,7 +29,7 @@ async function subir(t, { caminho, largura = 1920, altura = 1000, ana }) {
   const url = `http://127.0.0.1:${s.address().port}`;
   navegador ??= await chromium.launch({ executablePath: CHROME, headless: true });
   const ctx = await navegador.newContext({ viewport: { width: largura, height: altura }, reducedMotion: 'reduce', colorScheme: 'light' });
-  // O contexto fecha antes do servidor, e o servidor derruba as conexões abertas antes de fechar.
+  // Context closes before server, and server drops open connections before closing.
   t.after(async () => { await ctx.close(); s.closeAllConnections(); await new Promise(r => s.close(r)); });
   const entrada = await fetch(url + '/entrar', { method: 'POST', redirect: 'manual', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ usuario: 'gustavo', senha: 'senha-do-gustavo-123' }) });
   const [nome, valor] = entrada.headers.get('set-cookie').split(';')[0].split('=');
@@ -40,11 +40,11 @@ async function subir(t, { caminho, largura = 1920, altura = 1000, ana }) {
   return { p, posts };
 }
 
-test('Pessoas: tocar no Finanças da Ana manda a lista; "Todos" manda "todos"; o dono tem texto fixo', { skip: !CHROME, timeout: 60000 }, async t => {
+test('People: tapping Finanças on Ana sends list; "Todos" sends "todos"; owner has fixed text', { skip: !CHROME, timeout: 60000 }, async t => {
   const { p, posts } = await subir(t, { caminho: '/pessoas?pessoa=ana', ana: {} });
   await p.waitForSelector('#agentes-pessoa .boneco');
   assert.deepEqual(await p.locator('#agentes-pessoa .boneco b').allTextContents(), ['Revy', 'Finanças', 'Vendas']);
-  // A Revy é de todos: não é botão.
+  // Revy is for all: not a button.
   assert.deepEqual(await p.locator('#agentes-pessoa [role=switch]').evaluateAll(l => l.map(e => [e.dataset.agente, e.getAttribute('aria-checked')])), [['financas', 'false'], ['vendas', 'false']]);
   const financas = p.locator('#agentes-pessoa [data-agente=financas]');
   await financas.click();
@@ -56,7 +56,7 @@ test('Pessoas: tocar no Finanças da Ana manda a lista; "Todos" manda "todos"; o
   await p.waitForSelector('#agentes-todos[aria-checked=true]');
   assert.deepEqual(posts[1], { pessoa: 'ana', agentes: 'todos' });
   assert.equal(await p.locator('#agentes-pessoa [role=switch][aria-checked=true]').count(), 2);
-  // Com "Todos" ligado, tocar num personagem tira só ele.
+  // With "All" on, tapping a character removes only it.
   await financas.click();
   await p.waitForSelector('#agentes-todos[aria-checked=false]');
   assert.deepEqual(posts[2], { pessoa: 'ana', agentes: ['vendas'] });
@@ -66,8 +66,8 @@ test('Pessoas: tocar no Finanças da Ana manda a lista; "Todos" manda "todos"; o
   assert.match(await p.locator('#aba-lado').textContent(), /O dono usa todos os agentes/);
 });
 
-// O botão da casca (.editor-page) tem 44 px de altura mínima e fundo próprio no hover: a chave não pode herdar nenhum dos dois.
-test('Pessoas: "Todos os agentes" é um interruptor de 44x26, a 1920 e a 390, sem rolagem para o lado', { skip: !CHROME, timeout: 60000 }, async t => {
+// Shell button (.editor-page) has 44 px min height and own hover background: switch cannot inherit either.
+test('People: "Todos os agentes" is 44x26 switch, at 1920 and 390, no side scroll', { skip: !CHROME, timeout: 60000 }, async t => {
   for (const largura of [1920, 390]) {
     const { p } = await subir(t, { caminho: '/pessoas?pessoa=ana', ana: {}, largura, altura: 900 });
     await p.waitForSelector('#agentes-todos');
@@ -78,7 +78,7 @@ test('Pessoas: "Todos os agentes" é um interruptor de 44x26, a 1920 e a 390, se
   }
 });
 
-test('Pessoas: as abas trocam o painel, as setas andam entre elas e o endereço guarda a escolhida', { skip: !CHROME, timeout: 60000 }, async t => {
+test('People: tabs swap panel, arrows move between, address keeps chosen', { skip: !CHROME, timeout: 60000 }, async t => {
   const { p } = await subir(t, { caminho: '/pessoas?pessoa=ana', ana: {} });
   await p.waitForSelector('#agentes-pessoa .boneco');
   await p.click('#aba-acesso');
@@ -90,7 +90,7 @@ test('Pessoas: as abas trocam o painel, as setas andam entre elas e o endereço 
   assert.equal(await p.evaluate(() => document.activeElement.id), 'aba-atividade');
 });
 
-test('Pessoas: adicionar já com os agentes escolhidos grava pela mesma rota da ficha', { skip: !CHROME, timeout: 60000 }, async t => {
+test('People: adding with agents chosen writes by same record route', { skip: !CHROME, timeout: 60000 }, async t => {
   const { p, posts } = await subir(t, { caminho: '/pessoas?pessoa=ana', ana: {} });
   await p.waitForSelector('#agentes-pessoa .boneco');
   await p.click('#abrir-novo');
@@ -102,9 +102,9 @@ test('Pessoas: adicionar já com os agentes escolhidos grava pela mesma rota da 
   assert.equal(posts[0].pessoa, 'bia');
 });
 
-test('Configurar: a linha da Ana aparece ligada, a do dono fica fixa e o link leva a /pessoas', { skip: !CHROME, timeout: 60000 }, async t => {
+test('Configure: Ana line shows on, owner\'s fixed, link leads to /pessoas', { skip: !CHROME, timeout: 60000 }, async t => {
   const { p, posts } = await subir(t, { caminho: '/agente?id=financas', ana: { agentes: ['financas', 'vendas'] } });
-  // A linha nasce vazia e enche quando as pessoas chegam.
+  // Line born empty and fills when people arrive.
   await p.waitForFunction(() => document.querySelector('#abre-pessoas small')?.textContent === 'Você e Ana');
   await p.locator('#abre-pessoas').click();
   const ana = p.locator('#quem-fala li', { hasText: 'Ana' }), dono = p.locator('#quem-fala li', { hasText: 'Gustavo' });
@@ -122,7 +122,7 @@ test('Configurar: a linha da Ana aparece ligada, a do dono fica fixa e o link le
   assert.deepEqual(posts, [{ pessoa: 'ana', agentes: ['vendas'] }], 'os outros agentes da Ana ficam');
 });
 
-test('Configurar da Revy: todos aparecem, todos fixos', { skip: !CHROME, timeout: 60000 }, async t => {
+test('Configure Revy: all show, all fixed', { skip: !CHROME, timeout: 60000 }, async t => {
   const { p } = await subir(t, { caminho: '/agente?id=revy', ana: {} });
   await p.locator('#abre-pessoas').click();
   assert.equal(await p.locator('#quem-fala li .fixo').count(), 2);

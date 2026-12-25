@@ -15,7 +15,7 @@
 .fila-retorno{margin-top:8px;font-size:12px;color:var(--muted)}.fila-retorno.problem{color:var(--red)}
 .fila-editor{max-height:40%;overflow:auto;padding:14px 20px;border-bottom:1px solid var(--line);flex-shrink:0}.fila-editor:empty{display:none}
 .fila-editor .fila-card footer{position:sticky;bottom:-14px;margin-top:0;padding:10px 0;background:var(--raised)}
-/* Fatos do cartão: rótulo à esquerda, valor ao lado, sem despejar o conteúdo longo. */
+/* Card facts: label on the left, value beside, without dumping long content. */
 .fila-fatos{display:grid;gap:6px;margin:0 0 10px}.fila-fato{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:10px;align-items:baseline}
 .fila-fato dt{color:var(--muted);font-size:12px}.fila-fato dd{margin:0;overflow-wrap:anywhere}
 .fila-parecer{display:inline-block;margin-right:4px;padding:0 9px;border-radius:999px;font-size:12px;font-weight:650;color:var(--green);background:color-mix(in srgb,var(--green) 14%,transparent)}
@@ -33,7 +33,7 @@
 .fila-mais>pre{margin:0;border:0;border-radius:0 0 8px 8px;max-height:none}
 .fila-casos{display:grid;gap:0}.fila-caso{display:grid;gap:2px;padding:10px 12px;border-top:1px solid var(--line)}.fila-caso:first-child{border-top:0}
 .fila-caso strong{font-size:13px}.fila-caso-espera{color:var(--muted);font:12px/1.6 var(--mono);overflow-wrap:anywhere}
-/* Diff em blocos */
+/* Diff in blocks */
 .fila-diff{font:12px/1.65 var(--mono)}
 .fila-diff-resumo{margin:0;padding:8px 12px;border-bottom:1px solid var(--line);font:12px var(--mono);color:var(--muted)}
 .fila-diff-resumo .mais{color:var(--green);margin-right:8px}.fila-diff-resumo .menos{color:var(--red);margin-right:6px}
@@ -55,7 +55,7 @@
 .fila-riscos strong{color:var(--red)}
 .fila-riscos ul{margin:6px 0 0;padding-left:18px}
 .fila-riscos li{margin:2px 0}
-/* Fato em cartão: a frase em negrito e os campos em bullet. */
+/* Fact on a card: the sentence in bold and fields as bullets. */
 .fila-corpo .fila-titulo{margin:10px 0 8px;font-size:15px;font-weight:650;line-height:1.45;letter-spacing:-.01em;color:var(--ink);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
 .fila-itens{margin:0;padding:0;list-style:none;display:grid;gap:4px;font-size:13px;line-height:1.55;color:var(--muted)}
 .fila-itens li{position:relative;padding-left:14px;overflow-wrap:anywhere}
@@ -66,7 +66,7 @@
 .fila-card[tabindex]{cursor:pointer;transition:border-color .15s}
 .fila-card[tabindex]:hover{border-color:var(--claro)}
 .fila-card[tabindex]:focus-visible{outline:2px solid var(--gelo);outline-offset:2px}
-/* Pop-up de leitura da proposta. */
+/* Proposal reading popup. */
 .fila-det{width:min(680px,calc(100vw - 32px));max-height:min(760px,calc(100dvh - 32px));padding:0;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink);font-family:Manrope,system-ui,sans-serif;box-shadow:0 24px 70px rgba(0,0,0,.55);overflow:hidden}
 .fila-det[open]{display:flex;flex-direction:column;animation:fila-det-entra .28s var(--mola)}
 .fila-det::backdrop{background:rgba(0,0,0,.72);backdrop-filter:blur(3px)}

@@ -1,50 +1,50 @@
 #!/usr/bin/env node
-// Backup noturno da pasta de estado do OpenClaw (~/.openclaw, ou ~/.openclaw-<perfil> com
-// BRAIN_PERFIL): sessões, credenciais e conversas. Nada disso está no git; sem a cópia,
-// perder o disco é reconfigurar tudo e recomeçar. O mesmo arquivo leva o que a VPS precisa para
-// renascer: o .env e o estado/ do repositório, o perfil do navegador (BRAIN_NAVEGADOR=perfil; sem
-// as pastas de cache), ~/.claude/.credentials.json e ~/.config/gh/ (logins do Claude Code e do gh). Com BRAIN_DB_URL no ambiente, o mesmo
-// arquivo leva um pg_dump do banco do brain (brain-banco.dump, formato custom), tirado
-// de dentro do container (BRAIN_DB_CONTAINER, padrão <projetoBanco de config/cliente.json>-banco-1).
+// Nightly backup of the OpenClaw state folder (~/.openclaw, or ~/.openclaw-<profile> with
+// BRAIN_PERFIL): sessions, credentials and conversations. None of this is in git; without the copy,
+// losing the disk means reconfiguring everything and starting over. The same file takes what the VPS needs to
+// be reborn: the repository .env and estado/, the browser profile (BRAIN_NAVEGADOR=perfil; without
+// the cache folders), ~/.claude/.credentials.json and ~/.config/gh/ (Claude Code and gh logins). With BRAIN_DB_URL in the environment, the same
+// file takes a pg_dump of the brain database (brain-banco.dump, custom format), taken
+// from inside the container (BRAIN_DB_CONTAINER, default <projetoBanco from config/cliente.json>-banco-1).
 //
-// O ARQUIVO GERADO CONTÉM CREDENCIAIS, por isso é cifrado (ops/operacao/cifra.mjs, AES-256-GCM) com o
-// BACKUP_CHAVE: sai openclaw[-<perfil>]-AAAA-MM-DD.tgz.gbb e o .tgz claro é apagado. Na VPS (linux) sem
-// a chave o backup falha ("BACKUP_CHAVE ausente"); em outras máquinas sem a chave fica o .tgz claro,
-// e aí o destino precisa ser privado: pasta de nuvem
-// de uma conta só do dono ou disco externo guardado. Nunca pasta compartilhada com a
-// equipe, nunca dentro deste repositório (o timer commitaria e empurraria).
+// THE GENERATED FILE CONTAINS CREDENTIALS, so it is encrypted (ops/operacao/cifra.mjs, AES-256-GCM) with
+// BACKUP_CHAVE: it comes out openclaw[-<profile>]-YYYY-MM-DD.tgz.gbb and the clear .tgz is deleted. On the VPS (linux) without
+// the key the backup fails ("BACKUP_CHAVE ausente"); on other machines without the key the clear .tgz stays,
+// and then the destination has to be private: a cloud folder
+// of an account only the owner has, or a stored external disk. Never a folder shared with the
+// team, never inside this repository (the timer would commit and push it).
 //
-// Config pelo ambiente (o .env):
-//   BACKUP_DESTINO   pasta que já existe, fora da máquina (nuvem sincronizada ou disco externo)
-//   BACKUP_CHAVE     32 bytes em base64 que cifram o backup (guarde uma cópia fora da VPS)
-//   BACKUP_MANTER    opcional, quantas noites ficam (padrão 14)
-//   BRAIN_PERFIL     opcional, o mesmo de ops/agente/gateway.sh (vazio: ~/.openclaw, sem perfil)
+// Config from the environment (.env):
+//   BACKUP_DESTINO   a folder that already exists, off the machine (synced cloud or external disk)
+//   BACKUP_CHAVE     32 bytes in base64 that encrypt the backup (keep a copy off the VPS)
+//   BACKUP_MANTER    optional, how many nights stay (default 14)
+//   BRAIN_PERFIL     optional, the same as ops/agente/gateway.sh (empty: ~/.openclaw, no profile)
 //
-// Um arquivo por noite (openclaw[-<perfil>]-AAAA-MM-DD.tgz[.gbb]), gravado com outro nome e só
-// renomeado depois de conferido. As pastas cache/, tmp/ e npm/ ficam de fora, e em qualquer pasta
-// node_modules, as cópias *.pre-startup-migration-*.bak e .openclaw-install-backups: o OpenClaw as
-// refaz (npm/ são os pacotes dos plugins, que ele reinstala; restaurar pede internet).
-// Banco SQLite em uso entra pela cópia do próprio SQLite (copia-sqlite.mjs); se um não copiar, o backup da noite falha.
-// Falha vira alerta (ops/operacao/alerta.mjs); backup atrasado quem percebe é ops/operacao/vigia.mjs.
-// Este arquivo não imprime nome nem conteúdo do que copia, só contagem e tamanho.
+// One file per night (openclaw[-<profile>]-YYYY-MM-DD.tgz[.gbb]), written under another name and only
+// renamed after checking. The cache/, tmp/ and npm/ folders are left out, and in any folder
+// node_modules, the *.pre-startup-migration-*.bak copies and .openclaw-install-backups: OpenClaw
+// rebuilds them (npm/ are the plugin packages, which it reinstalls; restoring needs internet).
+// An SQLite database in use goes in through SQLite's own copy (copia-sqlite.mjs); if one does not copy, the night's backup fails.
+// A failure becomes an alert (ops/operacao/alerta.mjs); ops/operacao/vigia.mjs notices a late backup.
+// This file prints neither names nor contents of what it copies, only count and size.
 //
-// Com BACKUP_S3_* no .env, o arquivo da noite (o cifrado) também sobe para um bucket, o R2 da Cloudflare (ops/operacao/nuvem.mjs).
-// Aí o BACKUP_DESTINO pode ser uma pasta local fora do repo: a cópia de fora é a do bucket.
+// With BACKUP_S3_* in .env, the night's file (the encrypted one) also goes to a bucket, Cloudflare R2 (ops/operacao/nuvem.mjs).
+// Then BACKUP_DESTINO may be a local folder outside the repo: the off-site copy is the bucket's.
 //
-// Uso:
-//   node --env-file=.env ops/operacao/backup.mjs [--raiz <dir>]    sai com 2 se falhou, 1 sem BACKUP_DESTINO,
-//                                                                  3 se só a cópia na nuvem falhou
-//   node --env-file=.env ops/operacao/backup.mjs restaurar <arquivo.gbb> <pasta>
-//                                       decifra e extrai numa pasta vazia (recusa pasta com conteúdo)
+// Usage:
+//   node --env-file=.env ops/operacao/backup.mjs [--raiz <dir>]    exits with 2 if it failed, 1 without BACKUP_DESTINO,
+//                                                                  3 if only the cloud copy failed
+//   node --env-file=.env ops/operacao/backup.mjs restaurar <file.gbb> <folder>
+//                                       decrypts and extracts into an empty folder (refuses a folder with content)
 //
-// Na instalação local (`local` no cliente.json) ele roda sozinho uma vez por dia, pela rodada lenta do timer (backupLocal),
-// em ~/Revy-backups, e leva o workspace inteiro. A chave nasce no primeiro, no .env do workspace.
+// On a local installation (`local` in cliente.json) it runs on its own once a day, through the timer's slow run (backupLocal),
+// into ~/Revy-backups, and takes the whole workspace. The key is born on the first one, in the workspace .env.
 //
-// Restaurar: na pasta ficam o estado do OpenClaw na raiz (credentials/, agents/...), .env e estado/ do
-// repositório, e .claude/, .config/gh/, .local/share/... com o caminho relativo à casa. Com o gateway parado,
-// copie cada parte para o lugar dela (a do OpenClaw vai para ~/.openclaw[-<perfil>]). Se copiar por cima de uma pasta que já
-// existe, apague antes os *.sqlite-wal e *.sqlite-shm dela: são do banco velho e estragam o restaurado.
-// O banco: com o Postgres de pé (node ops/comum/banco.mjs subir), docker exec -i <projetoBanco>-banco-1 pg_restore -U brain -d brain --clean --if-exists < brain-banco.dump
+// Restoring: the folder holds the OpenClaw state at the root (credentials/, agents/...), the repository .env and estado/,
+// and .claude/, .config/gh/, .local/share/... with the path relative to home. With the gateway stopped,
+// copy each part to its place (OpenClaw's goes to ~/.openclaw[-<profile>]). If copying over a folder that already
+// exists, first delete its *.sqlite-wal and *.sqlite-shm: they belong to the old database and spoil the restored one.
+// The database: with Postgres up (node ops/comum/banco.mjs subir), docker exec -i <projetoBanco>-banco-1 pg_restore -U brain -d brain --clean --if-exists < brain-banco.dump
 import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { createReadStream, createWriteStream, existsSync, mkdirSync, mkdtempSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -67,17 +67,17 @@ import { definirVariavel, lerVariaveis } from "../comum/env-arquivo.mjs";
 import { fuso } from "../comum/fuso.mjs";
 
 const MANTER_PADRAO = 14;
-// npm/ são os pacotes dos plugins: 1,2 GB e 92 mil arquivos nesta máquina (medido em 10 out 2026), tudo reinstalável.
+// npm/ are the plugin packages: 1.2 GB and 92 thousand files on this machine (measured on 10 Oct 2026), all reinstallable.
 const FORA = ["cache", "tmp", "npm"];
-// Dentro das pastas que vão: node_modules de plugin (extensions/<plugin>/node_modules chegou a 51 mil entradas
-// na madrugada de 9 nov 2026, depois do `plugins update`), cópias de segurança que o OpenClaw cria ao atualizar
-// e pasta de instalações antigas. Tudo reinstalável. Cache, Code Cache e GPUCache são do Chromium do perfil do navegador (ele as refaz). Bancos, credentials/ (inclui creds.json.bak), agents/ e config ficam.
-const EXCLUIR_DENTRO = ["node_modules", ".openclaw-install-backups", "*.pre-startup-migration-*.bak", "Cache", "Code Cache", "GPUCache", "Singleton*"]; // Singleton*: a trava do Chromium aberto
+// Inside the folders that go: plugin node_modules (extensions/<plugin>/node_modules reached 51 thousand entries
+// in the early hours of 9 Nov 2026, after `plugins update`), safety copies OpenClaw creates on update
+// and old installation folders. All reinstallable. Cache, Code Cache and GPUCache belong to the browser profile's Chromium (it rebuilds them). Databases, credentials/ (includes creds.json.bak), agents/ and config stay.
+const EXCLUIR_DENTRO = ["node_modules", ".openclaw-install-backups", "*.pre-startup-migration-*.bak", "Cache", "Code Cache", "GPUCache", "Singleton*"]; // Singleton*: the lock of the open Chromium
 const TEMPO_MS = 30 * 60 * 1000;
 const DIA_MS = 24 * 60 * 60 * 1000;
 
-// Só a pasta e os números: quem chama decide o que mostrar. Sem BACKUP_DESTINO devolve null.
-// Perfil vazio é o padrão do OpenClaw: ~/.openclaw, e os arquivos se chamam openclaw-AAAA-MM-DD.tgz.
+// Only the folder and numbers: the caller decides what to show. Without BACKUP_DESTINO returns null.
+// An empty profile is OpenClaw's default: ~/.openclaw, and the files are called openclaw-YYYY-MM-DD.tgz.
 export function configDoBackup(ambiente = process.env, casa = homedir()) {
   const destino = ambiente.BACKUP_DESTINO?.trim();
   if (!destino) return null;
@@ -86,27 +86,27 @@ export function configDoBackup(ambiente = process.env, casa = homedir()) {
   return { destino: resolve(destino), perfil, estado: join(casa, `.openclaw${sufixoDo(perfil)}`), manter: Number.isInteger(manter) && manter > 0 ? manter : MANTER_PADRAO };
 }
 
-// "" para o perfil padrão, "-<perfil>" para os outros: o mesmo nome na pasta de estado e no arquivo.
+// "" for the default profile, "-<profile>" for the others: the same name in the state folder and the file.
 const padraoDe = (perfil) => new RegExp(`^openclaw${sufixoDo(perfil.replace(/[^A-Za-z0-9_-]/g, ""))}-\\d{4}-\\d{2}-\\d{2}\\.tgz(\\.gbb)?$`);
 
-// Os backups do destino, do mais novo para o mais velho (a data está no nome). Lança se a pasta não abre.
+// The destination backups, newest to oldest (the date is in the name). Throws if the folder does not open.
 export function listarBackups(destino, perfil) {
   const padrao = padraoDe(perfil);
   return readdirSync(destino).filter((n) => padrao.test(n)).sort().reverse();
 }
 
-// Quando o backup mais novo foi gravado, em ms; null se não há nenhum. É o que ops/operacao/vigia.mjs confere.
+// When the newest backup was written, in ms; null if there is none. It is what ops/operacao/vigia.mjs checks.
 export function ultimoBackup(destino, perfil) {
   const [novo] = listarBackups(destino, perfil);
   return novo ? statSync(join(destino, novo)).mtimeMs : null;
 }
 
-// No Windows o tar do sistema (bsdtar) entende C:\; o do Git Bash leria "C:" como máquina remota.
+// On Windows the system tar (bsdtar) understands C:\; Git Bash's would read "C:" as a remote machine.
 function tarDoSistema() {
   return process.platform === "win32" ? join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tar.exe") : "tar";
 }
 
-// Pastas temporárias do .tgz claro; as de uma noite que morreu no meio ficam para trás e são varridas depois de 1 dia.
+// Temporary folders of the clear .tgz; those of a night that died midway are left behind and swept after 1 day.
 const PREFIXO_CLARO = "brain-claro-", PREFIXO_DUMP = "brain-dump-";
 function varrerClaros(tmp, agora) {
   try {
@@ -114,7 +114,7 @@ function varrerClaros(tmp, agora) {
       if (![PREFIXO_CLARO, PREFIXO_DUMP].some((p) => nome.startsWith(p))) continue;
       try { if (agora - statSync(join(tmp, nome)).mtimeMs > DIA_MS) rmSync(join(tmp, nome), { recursive: true, force: true }); } catch { /* sumiu no meio */ }
     }
-  } catch { /* tmp ilegível: não é motivo para falhar o backup */ }
+  } catch { /* unreadable tmp: no reason to fail the backup */ }
 }
 
 function executarTar(args) {
@@ -124,18 +124,18 @@ function executarTar(args) {
 
 export const NOME_DUMP = "brain-banco.dump";
 
-// pg_dump do database brain para uma pasta temporária. Devolve a pasta (quem chama apaga); lança com causa fixa.
-// `rodar(args)` roda o docker e devolve { status, stdout: Buffer }. Nada da saída é impresso.
-// Pasta dos temporários do backup (dump e .tgz claro com credenciais): na home, que o sandbox do Claude Code nega
-// inteira, e não no /tmp, que ele lê (o proxy de rede da caixa precisa do /tmp). Fora de estado/, que o backup empacota.
+// pg_dump of the brain database into a temporary folder. Returns the folder (the caller deletes); throws with a fixed cause.
+// `rodar(args)` runs docker and returns { status, stdout: Buffer }. Nothing of the output is printed.
+// Folder of the backup temporaries (dump and clear .tgz with credentials): in home, which the Claude Code sandbox denies
+// entirely, and not in /tmp, which it reads (the box's network proxy needs /tmp). Outside estado/, which the backup packs.
 export function pastaTemporaria(casa = homedir()) {
   const pasta = join(casa, ".cache", "brain-backup");
   mkdirSync(pasta, { recursive: true, mode: 0o700 });
   return pasta;
 }
 
-// As conversas do WhatsApp pessoal ficam de fora (só a estrutura vai): são cópia de 90 dias do celular, e o backup sem
-// BACKUP_CHAVE sai claro. A sessão do aparelho também não vai: mora fora de tudo o que o backup leva.
+// Personal WhatsApp conversations stay out (only the structure goes): they are a 90-day copy of the phone, and the backup without
+// BACKUP_CHAVE comes out clear. The device session does not go either: it lives outside everything the backup takes.
 const OPCOES_DO_DUMP = ["--format=custom", "--exclude-table-data=whatsapp_pessoal_*"];
 
 function guardarDump(r, tmp) {
@@ -145,7 +145,7 @@ function guardarDump(r, tmp) {
   return pasta;
 }
 
-// Quem é o banco da URL, para pg_dump e pg_restore. A senha vai pelo ambiente: argumento aparece na lista de processos.
+// Who the URL's database is, for pg_dump and pg_restore. The password goes through the environment: an argument shows in the process list.
 export function acessoDaUrl(url) {
   const u = new URL(url);
   return {
@@ -154,7 +154,7 @@ export function acessoDaUrl(url) {
   };
 }
 
-// Dentro do container da Revy não há docker para chamar: o pg_dump da imagem fala com o banco pela rede.
+// Inside the Revy container there is no docker to call: the image's pg_dump talks to the database over the network.
 export function despejarPorUrl({ url, tmp = tmpdir(), rodar = (args, env) => spawnSync(process.env.BRAIN_PG_DUMP?.trim() || "pg_dump", args, { windowsHide: true, env: { ...process.env, ...env }, timeout: TEMPO_MS, maxBuffer: 4 * 1024 * 1024 * 1024 }) }) {
   const { args, env } = acessoDaUrl(url);
   return guardarDump(rodar([...args, ...OPCOES_DO_DUMP], env), tmp);
@@ -181,13 +181,13 @@ key somewhere else (a password manager works). Without it, the backup can't be o
 const MANTER_LOCAL = 7;
 const ESPERA_DA_FALHA_MS = 3 * 60 * 60 * 1000;
 
-// O ambiente do backup de uma instalação local, com a pasta padrão e a chave criadas se faltam. Fora dela, o ambiente como veio.
+// The backup environment of a local installation, with the default folder and key created if missing. Outside it, the environment as it came.
 export function ambienteDoLocal({ raiz, ambiente = process.env, casa = homedir() }) {
   const cliente = lerCliente(raiz);
   if (cliente.local !== true || noDocker(ambiente)) return ambiente;
   const doEnv = lerVariaveis(raiz), padrao = join(casa, "Revy-backups");
   const env = { ...ambiente, BACKUP_MANTER: String(MANTER_LOCAL), ...doEnv, BRAIN_PERFIL: ambiente.BRAIN_PERFIL ?? cliente.perfil ?? "", BACKUP_DESTINO: doEnv.BACKUP_DESTINO?.trim() || padrao };
-  // Só a pasta padrão nasce sozinha: a que a pessoa escolheu e sumiu é um disco desligado.
+  // Only the default folder is born on its own: the one the person chose and vanished is an unplugged disk.
   if (env.BACKUP_DESTINO === padrao) {
     mkdirSync(padrao, { recursive: true, mode: 0o700 });
     writeFileSync(join(padrao, "LEIA-ME.txt"), LEIA_ME);
@@ -196,14 +196,14 @@ export function ambienteDoLocal({ raiz, ambiente = process.env, casa = homedir()
   return env;
 }
 
-// O backup do dia numa instalação local; null quando não é a vez. Depois de uma falha, tenta de novo só em 3 h.
+// The day's backup on a local installation; null when it is not its turn. After a failure, tries again only in 3 h.
 export async function backupLocal({ raiz, ambiente = process.env, casa = homedir(), agora = Date.now(), rodada = rodadaDoBackup }) {
   if (lerCliente(raiz).local !== true || noDocker(ambiente)) return null;
   const env = ambienteDoLocal({ raiz, ambiente, casa }), { destino, perfil } = configDoBackup(env, casa);
   if (existsSync(destino) && !faltaBackupDeHoje({ destino, perfil, agora })) return null;
   const marca = join(raiz, "estado", "backup-falhou");
   if (existsSync(marca) && agora - statSync(marca).mtimeMs < ESPERA_DA_FALHA_MS) return null;
-  // Antes da rodada: a que morre no meio (computador desligado, limite de tempo) também espera.
+  // Before the run: one that dies midway (computer turned off, time limit) also waits.
   mkdirSync(dirname(marca), { recursive: true });
   writeFileSync(marca, "");
   const r = await rodada({ raiz, ambiente: env, casa, agora });
@@ -211,24 +211,24 @@ export async function backupLocal({ raiz, ambiente = process.env, casa = homedir
   return r;
 }
 
-// No container o backup não tem hora marcada: PC desligado às 2h30 faria pular o dia. De hora em hora o supervisor pergunta.
+// In the container the backup has no set time: a PC off at 2:30 would skip the day. The supervisor asks every hour.
 const BACKUP_A_PARTIR = "02:30";
 export function faltaBackupDeHoje({ destino, perfil, agora = Date.now() }) {
   const hora = new Intl.DateTimeFormat("en-GB", { timeZone: fuso(), hour: "2-digit", minute: "2-digit" }).format(agora);
   return hora >= BACKUP_A_PARTIR && !listarBackups(destino, perfil).some((nome) => nome.includes(diaDe(agora)));
 }
 
-// Causa em texto fixo: é ela que vai para o alerta. O resto do erro (caminho, saída do tar) não sai daqui.
+// Cause in fixed text: it is what goes into the alert. The rest of the error (path, tar output) does not leave here.
 const dentroDe = (pasta, caminho) => {
   const r = relative(pasta, caminho);
   return r === "" || (!r.startsWith("..") && !/^([A-Za-z]:|[\\/])/.test(r));
 };
 
-// O que vai além do estado do OpenClaw, só o que existe: argumentos do tar no formato `-C <base> <caminho>`.
-// .env, estado/ e a pasta dos agentes de cada pessoa (fora do git: é onde eles guardam o que anotam) do repositório; na casa, os logins do Claude Code (o de ~/.claude e o de cada conta em ~/.claude-contas/<nome>,
-// só o .credentials.json: o histórico é o mesmo da pessoal) e do gh e o perfil do navegador (`navegador`, absoluto).
-// Os caminhos da casa ficam relativos a ela; um perfil fora da casa fica relativo à raiz do disco.
-// `workspaceInteiro`: no container o workspace não tem cópia no GitHub, então vai todo, e não só o .env e o estado/.
+// What goes beyond the OpenClaw state, only what exists: tar arguments in the `-C <base> <path>` format.
+// The repository .env, estado/ and each person's agents folder (outside git: it is where they keep what they note); in home, the Claude Code logins (that of ~/.claude and each account's in ~/.claude-contas/<name>,
+// only .credentials.json: the history is the same as the personal one) and gh's and the browser profile (`navegador`, absolute).
+// Home paths are relative to it; a profile outside home is relative to the disk root.
+// `workspaceInteiro`: in the container the workspace has no GitHub copy, so it goes whole, and not just .env and estado/.
 export function extrasDoBackup({ raiz, casa, navegador, workspaceInteiro = false }) {
   const doWorkspace = workspaceInteiro ? [[dirname(resolve(raiz)), basename(resolve(raiz))]] : [[resolve(raiz), ".env"], [resolve(raiz), "estado"], ...pastasDosAgentes(raiz)];
   const itens = [...doWorkspace, [casa, join(".claude", ".credentials.json")], ...loginsDasContas(casa), [casa, join(".config", "gh")]];
@@ -253,23 +253,23 @@ function loginsDasContas(casa) {
 
 const tarFalhou = (r) => falha(`tar saiu com código ${r.status ?? "nenhum (tempo esgotado ou não encontrado)"}`);
 const foraDaCopia = (nome) => EXCLUIR_DENTRO.some((p) => new RegExp(`^${p.split("*").map(escapar).join(".*")}$`).test(nome));
-// Os argumentos `-C <base> <caminho>` de extrasDoBackup, de volta em pares.
+// The `-C <base> <path>` arguments of extrasDoBackup, back into pairs.
 const paresDe = (extras) => Array.from({ length: extras.length / 3 }, (_, i) => [extras[3 * i + 1], extras[3 * i + 2]]);
 
-// Um backup. Devolve { arquivo, bytes, entradas, removidos }; lança com causa fixa se algo falhar,
-// sem deixar arquivo pela metade com o nome final. `executar(args)` roda o tar e devolve { status, stdout }.
-// `despejar`, quando vem, devolve a pasta com o dump do banco, que entra no mesmo .tgz.
-// Com `chave` (BACKUP_CHAVE) o .tgz é feito numa pasta 0700 do `tmp` (nunca no destino, que pode ser nuvem sincronizada),
-// cifrado para .tgz.gbb e apagado; na VPS (`plataforma` linux) sem chave não há backup. `casa` e `navegador`
-// (perfil do Chromium, absoluto) vêm de quem chama. No linux o tar GNU sai com 1 quando um arquivo muda ou some durante a
-// leitura (o Chromium do perfil está vivo): isso vale, 2 ou mais não. Em outras plataformas qualquer aviso é falha.
+// One backup. Returns { arquivo, bytes, entradas, removidos }; throws with a fixed cause if something fails,
+// without leaving a half file with the final name. `executar(args)` runs tar and returns { status, stdout }.
+// `despejar`, when given, returns the folder with the database dump, which goes into the same .tgz.
+// With `chave` (BACKUP_CHAVE) the .tgz is made in a 0700 folder of `tmp` (never in the destination, which may be a synced cloud),
+// encrypted to .tgz.gbb and deleted; on the VPS (`plataforma` linux) without a key there is no backup. `casa` and `navegador`
+// (Chromium profile, absolute) come from the caller. On linux GNU tar exits with 1 when a file changes or vanishes during
+// reading (the profile's Chromium is alive): that counts, 2 or more does not. On other platforms any warning is a failure.
 export async function fazerBackup({ raiz, estado, destino, perfil = "", manter = MANTER_PADRAO, agora = Date.now(), executar = executarTar, despejar = null, chave = "", casa = homedir(), navegador = null, plataforma = process.platform, tmp = tmpdir(), workspaceInteiro = false }) {
   if (!chave && plataforma === "linux") throw falha("BACKUP_CHAVE ausente");
   if (chave) {
     try { validarChave(chave); } catch (err) { throw falha(err.message); }
   }
   if (!existsSync(estado) || !statSync(estado).isDirectory()) throw falha("pasta de estado do OpenClaw não existe");
-  // Destino que sumiu é disco desligado ou nuvem desmontada: criar a pasta esconderia isso.
+  // A vanished destination is an unplugged disk or unmounted cloud: creating the folder would hide that.
   if (!existsSync(destino) || !statSync(destino).isDirectory()) throw falha("destino do backup não existe ou não é pasta");
   if (dentroDe(resolve(raiz), destino)) throw falha("destino do backup fica dentro do repositório");
   if (dentroDe(estado, destino)) throw falha("destino do backup fica dentro da pasta de estado");
@@ -283,29 +283,29 @@ export async function fazerBackup({ raiz, estado, destino, perfil = "", manter =
   let parcial = claro + ".parcial";
   if (chave) varrerClaros(tmp, agora);
   try {
-    // Banco sem dump também é falha: o backup da noite sairia sem o histórico.
+    // A database without dump is also a failure: the night's backup would go without the history.
     if (despejar) dump = despejar();
     if (chave) {
-      // O claro com credenciais nunca vai para o destino: pasta só do dono no tmp, apagada no fim.
+      // The clear file with credentials never goes to the destination: an owner-only folder in tmp, deleted at the end.
       temp = mkdtempSync(join(tmp, PREFIXO_CLARO));
       parcial = join(temp, "backup.tgz");
     }
-    // Sem chave o .tgz claro é o arquivo final: já nasce 0600 (o tar grava dentro do arquivo existente).
+    // Without a key the clear .tgz is the final file: it is born 0600 (tar writes into the existing file).
     writeFileSync(parcial, "", { mode: 0o600 });
-    // Qualquer aviso do tar (arquivo que não abriu) conta como falha: backup sem a credencial não serve.
+    // Any tar warning (a file that did not open) counts as failure: a backup without the credential is useless.
     const aoVivo = plataforma === "linux";
     const empacotar = (modo, saida, exclusao = []) => {
       const feito = executar([modo, saida, "-C", estado, ...(aoVivo ? ["--warning=no-file-changed", "--warning=no-file-removed"] : []), ...EXCLUIR_DENTRO.map((p) => `--exclude=${p}`), ...exclusao, ...entradas, ...extrasDoBackup({ raiz, casa, navegador, workspaceInteiro }), ...(dump ? ["-C", dump, NOME_DUMP] : [])]);
       if (feito.status !== 0 && !(aoVivo && feito.status === 1)) throw tarFalhou(feito);
     };
-    // O perfil do navegador fica de fora da cópia: o Chromium aberto tranca os bancos dele, e o backup falharia toda noite.
+    // The browser profile is left out of the copy: the open Chromium locks its databases, and the backup would fail every night.
     const bancos = [...entradas.map((e) => [estado, e]), ...paresDe(extrasDoBackup({ raiz, casa, workspaceInteiro }))].flatMap(([base, caminho]) => bancosEm(base, caminho, foraDaCopia));
     if (!bancos.length) empacotar("-czf", parcial);
     else {
       copias = mkdtempSync(join(tmp, PREFIXO_CLARO));
       let copiados;
       try { copiados = await copiarBancos(bancos, join(copias, "bancos")); } catch { throw falha("um banco SQLite não pôde ser copiado"); }
-      // Sem os originais, depois as cópias no mesmo caminho (o tar só acrescenta em arquivo sem gzip), e o gzip no fim.
+      // Without the originals, then the copies in the same path (tar only appends to a file without gzip), and gzip at the end.
       const cru = join(copias, "backup.tar"), exclusao = join(copias, "exclusao");
       const gnu = /GNU tar/.test(executar(["--version"]).stdout);
       writeFileSync(exclusao, exclusoes(copiados, gnu), { mode: 0o600 });
@@ -326,9 +326,9 @@ export async function fazerBackup({ raiz, estado, destino, perfil = "", manter =
     }
     const bytes = statSync(parcial).size;
     renameSync(parcial, final);
-    // Um .tgz claro do mesmo dia (de antes da chave) não fica ao lado do cifrado.
+    // A clear .tgz of the same day (from before the key) does not stay next to the encrypted one.
     if (chave) rmSync(claro, { force: true });
-    // Só depois de um backup bom os velhos saem.
+    // Only after a good backup do the old ones go.
     const removidos = listarBackups(destino, perfil).slice(manter);
     for (const nome of removidos) rmSync(join(destino, nome), { force: true });
     return { arquivo: final, bytes, entradas: quantas, removidos: removidos.length };
@@ -343,8 +343,8 @@ export async function fazerBackup({ raiz, estado, destino, perfil = "", manter =
   }
 }
 
-// Restaura um .tgz.gbb numa pasta vazia (ou que ainda não existe): decifra para um .tgz temporário ao lado
-// da pasta, extrai e apaga o temporário. Devolve { entradas }. Erros com causa fixa, sem chave nem caminhos.
+// Restores a .tgz.gbb into an empty (or not yet existing) folder: decrypts to a temporary .tgz next to
+// the folder, extracts and deletes the temporary. Returns { entradas }. Errors with fixed cause, without key or paths.
 export async function restaurarBackup({ arquivo, pasta, chave, executar = executarTar }) {
   if (!chave) throw falha("BACKUP_CHAVE ausente");
   if (!arquivo || !existsSync(arquivo) || !statSync(arquivo).isFile()) throw falha("arquivo de backup não existe");
@@ -364,7 +364,7 @@ export async function restaurarBackup({ arquivo, pasta, chave, executar = execut
     if (lido.status !== 0 || !entradas) throw falha("o arquivo restaurado não abre");
     return { entradas };
   } catch (err) {
-    // Pasta que esta chamada criou não fica pela metade; a que já existia (vazia) só perde o que foi extraído.
+    // A folder this call created is not left half done; one that already existed (empty) only loses what was extracted.
     if (criada) rmSync(alvo, { recursive: true, force: true });
     else for (const n of existsSync(alvo) ? readdirSync(alvo) : []) rmSync(join(alvo, n), { recursive: true, force: true });
     throw err;
@@ -373,13 +373,13 @@ export async function restaurarBackup({ arquivo, pasta, chave, executar = execut
   }
 }
 
-// Depois do backup local, a cópia no bucket (ops/operacao/nuvem.mjs) com a mesma retenção.
-// Falha aqui não desfaz o local: vira alerta próprio e `nuvem: "falhou"` no resultado.
+// After the local backup, the copy to the bucket (ops/operacao/nuvem.mjs) with the same retention.
+// A failure here does not undo the local one: it becomes its own alert and `nuvem: "falhou"` in the result.
 async function copiarParaNuvem({ raiz, ambiente, cfg, arquivo, agora, enviar, buscar }) {
   const nuvem = configDaNuvem(ambiente);
   if (!nuvem) return { nuvem: "desligada" };
   try {
-    // Nunca sobe arquivo sem cifra: credenciais em claro não saem desta máquina.
+    // Never uploads an unencrypted file: clear credentials do not leave this machine.
     if (!arquivo.endsWith(".gbb")) throw falha("BACKUP_CHAVE ausente");
     await enviarArquivo(nuvem, arquivo, { buscar });
     const removidosNuvem = await podarNuvem(nuvem, cfg.perfil, cfg.manter, { buscar });
@@ -391,7 +391,7 @@ async function copiarParaNuvem({ raiz, ambiente, cfg, arquivo, agora, enviar, bu
   }
 }
 
-// O perfil do Chromium só entra com BRAIN_NAVEGADOR=perfil, ou servico (o do container); sem a pasta (ainda sem login) não há o que guardar.
+// The Chromium profile only goes in with BRAIN_NAVEGADOR=perfil, or servico (the container's); without the folder (no login yet) there is nothing to keep.
 function perfilDoNavegador(raiz, ambiente, casa) {
   const modo = ambiente.BRAIN_NAVEGADOR?.trim();
   if (modo !== "perfil" && modo !== "servico") return null;
@@ -403,7 +403,7 @@ function perfilDoNavegador(raiz, ambiente, casa) {
   }
 }
 
-// O que o agendador chama: faz o backup e, se falhar, manda o alerta. Nunca lança.
+// What the scheduler calls: does the backup and, if it fails, sends the alert. Never throws.
 export async function rodadaDoBackup({ raiz, ambiente = process.env, casa, agora = Date.now(), executar, enviar, despejar, buscar, plataforma, tmp }) {
   const cfg = configDoBackup(ambiente, casa);
   if (!cfg) return { status: "sem-destino" };

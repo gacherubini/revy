@@ -1,4 +1,4 @@
--- Push do painel (ops/operacao/push.mjs): uma inscrição por aparelho e navegador, de uma pessoa.
+-- Dashboard push (ops/operacao/push.mjs): one subscription per device and browser, of one person.
 create table push_inscricoes (
   endpoint text primary key,
   pessoa text not null,
@@ -7,7 +7,7 @@ create table push_inscricoes (
 );
 create index push_da_pessoa on push_inscricoes (pessoa);
 
--- Último ping de uma aba aberta da pessoa, em ms. Aba aberta: o painel avisa sozinho e o push não sai.
+-- Last ping from a person's open tab, in ms. Tab open: the dashboard notifies by itself and push is not sent.
 create table presenca (
   pessoa text primary key,
   visto bigint not null

@@ -6,7 +6,7 @@ import { arquivoPessoas } from "../comum/caminhos.mjs";
 import { inserirNaSecao } from "./indices.mjs";
 import { esquecerProjeto, restritoNoPedido, veNoPedido } from './projetos-do-agente.mjs';
 
-// Upload de arquivo do projeto (o painel manda base64): teto, conferência do conteúdo e nome limpo.
+// Project file upload (the dashboard sends base64): cap, content check and clean name.
 export const MAX_REFERENCIA = 20 * 1024 * 1024;
 export const MAGIC = { png: b => b.subarray(0, 4).toString('hex') === '89504e47', jpg: b => b[0] === 0xff && b[1] === 0xd8, webp: b => b.subarray(0, 4).toString() === 'RIFF' && b.subarray(8, 12).toString() === 'WEBP', pdf: b => b.subarray(0, 4).toString() === '%PDF', zip: b => b[0] === 0x50 && b[1] === 0x4b };
 export function base64(s, max) {
@@ -31,17 +31,17 @@ const COR = /^#[0-9A-Fa-f]{6}$/;
 const MAX_INSTRUCOES = 20000;
 const MAX_SKILLS = 20;
 const NOME_SKILL = /^[a-z][a-z0-9-]*$/;
-// Tipo da fonte: os quatro de sempre ou o id de uma conexão do escritório (Composio, login próprio),
-// que é aberto. Só letras minúsculas, números e hífen: o tipo vai cru na nota da conversa.
+// Source type: the usual four or the id of an office connection (Composio, own login),
+// which is open-ended. Only lowercase letters, numbers and hyphen: the type goes raw into the conversation note.
 const TIPO_FONTE = /^[a-z][a-z0-9-]{1,39}$/;
 const MAX_FONTES = 10;
 const MAX_URL_FONTE = 300;
 const MAX_NOME_FONTE = 80;
 const CONTROLES = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/;
 const INDICE = 'Projects/_indice.md';
-// Endereços do painel em /api/projetos/: projeto com esse nome ganha o sufixo -2.
+// Dashboard addresses under /api/projetos/: a project with that name gets the -2 suffix.
 const RESERVADOS = ['acesso', 'colheita'];
-// Nomes de desenho da tela (projetos-comum.mjs) com mais de 4 letras; os curtos já passam no limite.
+// Screen drawing names (projetos-comum.mjs) longer than 4 letters; the short ones already pass the limit.
 const DESENHOS_LONGOS = ['codigo', 'maleta', 'capelo', 'coracao', 'lampada', 'globo', 'grafico', 'livro', 'foguete', 'caixa', 'pasta', 'github'];
 const ehObjeto = x => x !== null && typeof x === 'object' && !Array.isArray(x);
 const gravarJson = (a, v) => gravarAtomico(a, JSON.stringify(v, null, 2) + '\n');
@@ -57,8 +57,8 @@ function slugValido(slug) {
   return slug;
 }
 
-// Fonte do projeto: página do Notion, pasta do Drive, site ou link de outra conexão (url com http).
-// O agente só cita o link na nota da conversa; quem busca o conteúdo é ele.
+// Project source: Notion page, Drive folder, site or link of another connection (url with http).
+// The agent only cites the link in the conversation note; it is the one that fetches the content.
 function validarFonte(f) {
   if (!ehObjeto(f)) throw erro(400, 'fontes: cada fonte precisa de tipo e url.');
   if (typeof f.tipo !== 'string' || !TIPO_FONTE.test(f.tipo)) throw erro(400, 'fontes: tipo com letras minúsculas, números e hífen.');
@@ -75,7 +75,7 @@ function validarFonte(f) {
   return nome ? { tipo: f.tipo, url, nome } : { tipo: f.tipo, url };
 }
 
-// Repetida some, como em colaboradores; a ordem é a do painel.
+// A repeated one disappears, as in collaborators; the order is the dashboard's.
 function validarFontes(lista) {
   const itens = lista ?? [];
   if (!Array.isArray(itens)) throw erro(400, 'fontes: lista de fontes.');
@@ -99,7 +99,7 @@ function validar(d, pessoas) {
   if (/[[\]]/.test(nome)) throw erro(400, 'nome: sem colchetes.');
   const descricao = texto(d.descricao ?? '', 'descricao', 0, 300);
   const icone = texto(d.icone ?? '', 'icone', 0, 16);
-  // Um emoji ou letra, ou o nome de um desenho da tela (projetos-comum.mjs).
+  // An emoji or letter, or the name of a screen drawing (projetos-comum.mjs).
   if ([...icone].length > 4 && !DESENHOS_LONGOS.includes(icone)) throw erro(400, 'icone: até 4 caracteres.');
   if (typeof d.cor !== 'string' || !COR.test(d.cor)) throw erro(400, 'cor: use #RRGGBB.');
   if (!Array.isArray(d.colaboradores ?? [])) throw erro(400, 'colaboradores: lista de perfis.');
@@ -126,7 +126,7 @@ function instrucoesValidas(t) {
 }
 
 const linhaDe = (p, slug) => `- [${p.nome}](${slug}/INSTRUCOES.md): ${p.descricao}`.trimEnd();
-// Índice da pasta do projeto e da pasta de arquivos: uma linha por item, como no resto da pasta.
+// Index of the project folder and of the files folder: one line per item, as in the rest of the folder.
 const indiceDoProjeto = p => [
   `# ${p.nome}`,
   '',
@@ -137,8 +137,8 @@ const indiceDoProjeto = p => [
   '',
 ].join('\n');
 const INDICE_ARQUIVOS = '# Arquivos\n\nUm arquivo por linha.\n';
-// Todo link da linha, relativo à pasta do índice, resolvido: mesma conta em qualquer versão do texto.
-// A comparação sem diferenciar maiúsculas usa o mesmo critério do podeVer.
+// Every link of the line, relative to the index folder, resolved: the same computation in any version of the text.
+// The case-insensitive comparison uses the same criterion as podeVer.
 const alvosDe = (linha, base) => [...linha.matchAll(/\]\(([^)\s]+)\)/g)].map(m => posix.join(base, m[1]).toLowerCase());
 const aponta = (linha, slug, base) => alvosDe(linha, base).some(alvo => alvo.startsWith(`${posix.join(base, slug)}/`.toLowerCase()));
 
@@ -159,14 +159,14 @@ export function listarProjetos(raiz) {
     .sort((a, b) => String(a.nome).localeCompare(String(b.nome), 'pt-BR'));
 }
 
-// Imagem do projeto: um arquivo só, Projects/<slug>/imagem.<png|jpg|webp>, que substitui o emoji
-// ou a letra no crachá. Fica fora de arquivos/ para não virar arquivo de conhecimento.
+// Project image: a single file, Projects/<slug>/imagem.<png|jpg|webp>, which replaces the emoji
+// or letter on the badge. Kept outside arquivos/ so it does not become a knowledge file.
 export const MAX_IMAGEM = 2 * 1024 * 1024;
 export const TIPOS_IMAGEM = { png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp' };
 const nomesImagem = Object.keys(TIPOS_IMAGEM).map(ext => `imagem.${ext}`);
 function imagemDe(pasta) {
   for (const nome of nomesImagem) {
-    try { const st = lstatSync(join(pasta, nome)); if (st.isFile()) return { nome, formato: extensao(nome), versao: Math.floor(st.mtimeMs) }; } catch { /* não há */ }
+    try { const st = lstatSync(join(pasta, nome)); if (st.isFile()) return { nome, formato: extensao(nome), versao: Math.floor(st.mtimeMs) }; } catch { /* there is none */ }
   }
   return null;
 }
@@ -233,7 +233,7 @@ export function removerProjeto(raiz, slug) {
   return { mexidos: [`Projects/${slug}/`, `Archives/projetos/${slug}/`, INDICE] };
 }
 
-// O formato vem dos bytes, não do nome: png, jpg ou webp, até MAX_IMAGEM. Troca a anterior.
+// The format comes from the bytes, not the name: png, jpg or webp, up to MAX_IMAGEM. Replaces the previous one.
 export function definirImagem(raiz, slug, bytes) {
   if (!lerProjeto(raiz, slugValido(slug))) throw erro(404, 'Projeto não encontrado.');
   if (!Buffer.isBuffer(bytes) || !bytes.length) throw erro(400, 'Imagem inválida.');
@@ -260,7 +260,7 @@ function arquivoDoProjeto(raiz, slug, nome) {
   return { n, pasta: join(pastaDe(raiz, slug), 'arquivos') };
 }
 
-// Toda pasta tem índice; depois de subir ou tirar um arquivo, o de arquivos/ é refeito.
+// Every folder has an index; after uploading or removing a file, the arquivos/ one is remade.
 function atualizarIndiceArquivos(pasta) {
   const arquivos = readdirSync(pasta, { withFileTypes: true })
     .filter((d) => d.isFile() && !d.name.startsWith('.') && d.name !== '_indice.md')
@@ -290,10 +290,10 @@ export function removerArquivo(raiz, slug, nome) {
   return { nome: n, mexidos: [`Projects/${slug}/arquivos/`, `Projects/${slug}/arquivos/_indice.md`] };
 }
 
-// Colheita do claude.ai. Formato assumido (a colheita em si ainda não existe no repo): a pasta
-// Resources/claude-projects/<nome>/ traz INSTRUCOES.md (ou instrucoes.md) e uma subpasta arquivos/
-// com os brutos, e o _indice.md lista uma linha por Project: `- \`<nome>\` — <descrição>`.
-// Daqui só se lê: quem escreve na colheita é o Claude Code com o Chrome do dono.
+// claude.ai harvest. Assumed format (the harvest itself does not exist in the repo yet): the folder
+// Resources/claude-projects/<name>/ brings INSTRUCOES.md (or instrucoes.md) and an arquivos/ subfolder
+// with the raw files, and _indice.md lists one line per Project: `- \`<name>\` — <description>`.
+// Only read from here: Claude Code with the owner's Chrome writes the harvest.
 const COLHEITA = 'Resources/claude-projects';
 const COR_PADRAO = '#A3A3A3';
 
@@ -304,7 +304,7 @@ function nomeDaColheita(nome) {
   return n;
 }
 
-// Nome legível: hífen e sublinhado viram espaço, como o Project aparece no claude.ai.
+// Readable name: hyphen and underscore become a space, as the Project appears on claude.ai.
 const legivelDe = nome => nome.replace(/[-_]+/g, ' ').replace(/\s+/g, ' ').trim();
 
 export function listarColheita(raiz) {
@@ -314,11 +314,11 @@ export function listarColheita(raiz) {
   const lista = itens.filter(i => i.isDirectory() && !i.name.startsWith('.')).map(i => {
     const pasta = join(dir, i.name);
     let arquivos = 0;
-    // Conta só o que a importação leva: arquivos de topo com extensão aceita.
+    // Counts only what the import takes: top files with an accepted extension.
     try {
       arquivos = readdirSync(join(pasta, 'arquivos'), { withFileTypes: true })
         .filter(a => a.isFile() && !a.name.startsWith('.') && EXT_PROJETO.includes(extensao(a.name))).length;
-    } catch { /* sem arquivos/ ou pasta ilegível */ }
+    } catch { /* no arquivos/ or unreadable folder */ }
     return {
       nome: i.name,
       pasta: `${COLHEITA}/${i.name}`,
@@ -342,17 +342,17 @@ function descricaoDaColheita(raiz, nome) {
 export function importarDoClaude(raiz, nome) {
   const n = nomeDaColheita(nome);
   const bruto = join(raiz, COLHEITA, n);
-  // lstat: pasta da colheita é diretório de verdade; symlink não vale como fonte.
+  // lstat: a harvest folder is a real directory; a symlink does not count as a source.
   let ehPasta = false;
   try { ehPasta = lstatSync(bruto).isDirectory(); } catch { ehPasta = false; }
   if (!ehPasta) throw erro(404, 'Nada para importar.');
   const legivel = legivelDe(n), slug = slugDe(legivel);
-  // Reimportar não mexe em nada: projeto ativo com o mesmo slug ou o mesmo nome.
+  // Reimporting touches nothing: an active project with the same slug or the same name.
   if ((slug && existsSync(pastaDe(raiz, slug))) || listarProjetos(raiz).some(p => p.slug === slug || String(p.nome).toLowerCase() === legivel.toLowerCase())) {
     throw erro(409, 'Já existe um projeto com esse nome.');
   }
   const arqInstrucoes = ['INSTRUCOES.md', 'instrucoes.md'].map(a => join(bruto, a)).find(a => existsSync(a));
-  // criarProjeto valida as instruções antes de gravar: acima de MAX_INSTRUCOES dá 400 sem criar nada.
+  // criarProjeto validates the instructions before writing: above MAX_INSTRUCOES it gives 400 without creating anything.
   const { slug: criado, mexidos } = criarProjeto(raiz, {
     nome: legivel,
     descricao: descricaoDaColheita(raiz, n),
@@ -367,20 +367,20 @@ export function importarDoClaude(raiz, nome) {
     arquivos = readdirSync(join(bruto, 'arquivos'), { withFileTypes: true })
       .filter(a => a.isFile() && !a.name.startsWith('.') && EXT_PROJETO.includes(extensao(a.name)))
       .map(a => a.name).sort();
-  } catch { /* sem arquivos/ */ }
+  } catch { /* no arquivos/ */ }
   for (const nomeArquivo of arquivos) {
-    // adicionarArquivo dá o nome seguro, confere extensão e magic bytes e responde 409 em duplicado.
+    // adicionarArquivo gives the safe name, checks extension and magic bytes and answers 409 on duplicate.
     const { nome: salvo } = adicionarArquivo(raiz, criado, nomeArquivo, readFileSync(join(bruto, 'arquivos', nomeArquivo)));
     importados.push(salvo);
   }
   return { slug: criado, importados, mexidos: importados.length ? [...mexidos, `Projects/${criado}/arquivos/`] : mexidos };
 }
 
-// Regra de acesso: dentro de uma pasta de projeto (com projeto.json), só o dono e os colaboradores.
-// O caminho é normalizado aqui também: quem chama pode mandar `..`, barras duplas, barra inicial ou
-// maiúsculas (o disco pode não diferenciar), mas um `..` que sobe acima da raiz é recusado. A mesma
-// slug vale nos dois lugares: um projeto arquivado continua fechado pelo caminho antigo.
-// Dentro do pedido de um agente (comAgente, projetos-do-agente.mjs) a regra dele vale junto: uma nunca afrouxa a outra.
+// Access rule: inside a project folder (with projeto.json), only the owner and collaborators.
+// The path is normalized here too: the caller may send `..`, double slashes, a leading slash or
+// uppercase (the disk may not distinguish), but a `..` going above the root is refused. The same
+// slug applies in both places: an archived project stays closed by the old path.
+// Inside an agent's request (comAgente, projetos-do-agente.mjs) its rule applies too: one never loosens the other.
 export function podeVer(raiz, pessoa, relativo) {
   if (!veNoPedido(raiz, relativo)) return false;
   const bruto = String(relativo).replaceAll('\\', '/').split('/').filter(Boolean);
@@ -395,7 +395,7 @@ export function podeVer(raiz, pessoa, relativo) {
   if (!alvo) return true;
   const pastas = bases.flatMap(base => existsSync(base) ? readdirSync(base).filter(n => n.toLowerCase() === alvo && existsSync(join(base, n, 'projeto.json'))).map(n => join(base, n)) : []);
   if (!pastas.length) return true;
-  // A reflexão lê os MEMORY.md de todos os projetos para a promoção mensal; só propõe, o dono aprova.
+  // Reflection reads every project's MEMORY.md for the monthly promotion; it only proposes, the owner approves.
   if (pessoa === PERFIL_REFLEXAO) return true;
   const perfil = pessoasDe(raiz)[pessoa];
   if (!ehObjeto(perfil)) return false;
@@ -403,10 +403,10 @@ export function podeVer(raiz, pessoa, relativo) {
   return pastas.every(p => { const col = lerJson(join(p, 'projeto.json'), {}).colaboradores; return Array.isArray(col) && col.includes(pessoa); });
 }
 
-// Tira as linhas cujo link aponta para projeto que a pessoa não vê. O link é lido como relativo à
-// pasta do índice, que é como o dono escreve (`alfa/...`, `../Archives/projetos/<slug>/...` em
-// qualquer caixa) e como o próprio texto resolve ao abrir do disco. Confere TODOS os links da
-// linha: um link liberado não carrega um proibido junto.
+// Removes the lines whose link points to a project the person does not see. The link is read as relative to the
+// index folder, which is how the owner writes (`alfa/...`, `../Archives/projetos/<slug>/...` in
+// any case) and how the text itself resolves when opened from disk. Checks ALL links of the
+// line: an allowed link does not carry a forbidden one along.
 function normalizarCaminho(caminho) {
   const partes = [];
   for (const seg of String(caminho).split('/')) {
@@ -418,7 +418,7 @@ function normalizarCaminho(caminho) {
 }
 export function filtrarLinks(raiz, pessoa, rel, texto) {
   const base = (rel || '').replace(/\/+$/, '');
-  // No índice dos projetos, linha solta pode falar de um que o agente não vê: para ele ficam os títulos e as linhas com link.
+  // In the projects index, a loose line may talk about one the agent does not see: for it only the titles and lines with a link stay.
   const soComLink = restritoNoPedido(raiz) && /^(projects|archives\/projetos)$/i.test(base);
   return texto.split('\n').filter(l => {
     const links = [...l.matchAll(/\]\(([^)\s]+)\)/g)];
@@ -430,7 +430,7 @@ export function filtrarLinks(raiz, pessoa, rel, texto) {
   }).join('\n');
 }
 
-// O _indice.md de Projects/ e o de Archives/projetos/; mora aqui para haver uma fonte só da regra.
+// The _indice.md of Projects/ and of Archives/projetos/; it lives here so there is a single source of the rule.
 export function filtrarIndice(raiz, pessoa, rel, texto) {
   return filtrarLinks(raiz, pessoa, rel, texto);
 }

@@ -11,7 +11,7 @@ import { aCadaLinha, linhaJson, linhas } from "./linhas.mjs";
 const COLADO = "antes\u2028meio\u2029fim 👍";
 const ler = async (pedacos) => { const r = []; for await (const l of linhas(Readable.from(pedacos))) r.push(l); return r; };
 
-test("a linha acaba só no \\n, venha o texto partido onde vier", async () => {
+test("line ends only at \\n, wherever text comes split", async () => {
   const msg = JSON.stringify({ a: COLADO }), bytes = Buffer.from(`${msg}\r\n\n${msg}\nfim`);
   assert.deepEqual(await ler([bytes]), [msg, "", msg, "fim"]);
   assert.deepEqual(await ler([...bytes].map((b) => Buffer.from([b]))), [msg, "", msg, "fim"], "byte a byte: o caractere não se parte");
@@ -19,7 +19,7 @@ test("a linha acaba só no \\n, venha o texto partido onde vier", async () => {
   assert.deepEqual(await ler([]), []);
 });
 
-test("aCadaLinha não espera uma resposta para ler a próxima linha", async () => {
+test("aCadaLinha does not wait an answer to read next line", async () => {
   const vistas = [];
   let soltar;
   const presa = new Promise((r) => { soltar = r; });
@@ -28,13 +28,13 @@ test("aCadaLinha não espera uma resposta para ler a próxima linha", async () =
   soltar();
 });
 
-test("linhaJson: uma linha para qualquer leitor, com o mesmo valor", () => {
+test("linhaJson: one line for any reader, with same value", () => {
   const l = linhaJson({ a: COLADO });
   assert.doesNotMatch(l, /[\u2028\u2029]/);
   assert.deepEqual(JSON.parse(l), { a: COLADO });
 });
 
-// Os servidores de verdade, por stdio: a chamada com o texto colado tem de ter resposta.
+// The real servers, over stdio: a call with pasted text must get an answer.
 const INTEGRACOES = { app: { url: "https://mcp.test/mcp", login: "oauth", tools: ["ler_pagina"] }, composio: { url: "${COMPOSIO_URL}", modo: "leitura", toolkits: {} } };
 const SERVIDORES = {
   "ops/empresa/brain-mcp.mjs": {},
@@ -44,7 +44,7 @@ const SERVIDORES = {
   "ops/conexoes/composio-mcp.mjs": { COMPOSIO_URL: "http://127.0.0.1:1/mcp" },
   "ops/claude-code/teste/mcp-eco.mjs": {},
 };
-for (const [arquivo, env] of Object.entries(SERVIDORES)) test(`${arquivo}: U+2028 e U+2029 dentro da chamada não a deixam sem resposta`, { timeout: 60_000 }, async (t) => {
+for (const [arquivo, env] of Object.entries(SERVIDORES)) test(`${arquivo}: U+2028 and U+2029 inside call do not leave it unanswered`, { timeout: 60_000 }, async (t) => {
   const raiz = mkdtempSync(join(tmpdir(), "linhas-"));
   mkdirSync(join(raiz, "config"));
   writeFileSync(join(raiz, "config", "pessoas.json"), JSON.stringify({ ana: { dono: true } }));
@@ -59,9 +59,9 @@ for (const [arquivo, env] of Object.entries(SERVIDORES)) test(`${arquivo}: U+202
   assert.deepEqual(ids.sort(), [1, 2], erro);
 });
 
-// Quem lê protocolo com o `readline` volta a ter o defeito. Ficam de fora a conversa no terminal (readline/promises), o validador (só recebe
-// ids) e a ponte dos scripts (roda sem acesso a outro arquivo; quem escreve para ela usa linhaJson).
-test("nenhum servidor lê o stdin com o readline", () => {
+// Who reads protocol with `readline` gets the defect back. Left out: the terminal conversation (readline/promises), the validator (only receives
+// ids) and the scripts bridge (runs without access to another file; who writes to it uses linhaJson).
+test("no server reads stdin with readline", () => {
   const LIVRES = ["ops/agente/validador-config.mjs", "ops/skills/scripts-ponte.mjs"];
   const arquivos = ["ops", "site/servidor"].flatMap((d) => readdirSync(join(raizDoMotor(), d), { recursive: true }).map((f) => `${d}/${f.replaceAll("\\", "/")}`));
   const achados = arquivos.filter((f) => /\.mjs$/.test(f) && !/\.test\.mjs$|node_modules/.test(f) && /from ["']node:readline["']/.test(readFileSync(join(raizDoMotor(), f), "utf8")));

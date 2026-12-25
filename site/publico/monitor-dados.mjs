@@ -1,5 +1,5 @@
-// Os números, as datas e as frases da tela Monitor, sem DOM (monitor-dados.test.mjs roda isto fora do navegador). O que o
-// servidor manda é número, dia e motivo fechado; a frase é montada aqui, no idioma da tela.
+// The numbers, dates and sentences of the Monitor screen, without DOM (monitor-dados.test.mjs runs this outside the browser). What
+// the server sends is number, day and closed reason; the sentence is built here, in the screen language.
 import { locale, tx, txDado } from './idioma.mjs';
 import { FUSO } from './fuso.mjs';
 
@@ -11,7 +11,7 @@ export function dinheiro(v) {
   return new Intl.NumberFormat(locale, { style: 'currency', currency: 'USD', minimumFractionDigits: casas, maximumFractionDigits: casas }).format(v);
 }
 export const porcento = (parte, todo) => `${(todo ? Math.round(1000 * parte / todo) / 10 : 0).toLocaleString(locale)}%`;
-// 5,7 s · 26 s · 3 min · 1 h 20 min. Sem medida, um traço.
+// 5,7 s · 26 s · 3 min · 1 h 20 min. Without measure, a dash.
 export function tempo(ms) {
   if (!Number.isFinite(ms)) return '–';
   const s = ms / 1000;
@@ -22,23 +22,23 @@ export function tempo(ms) {
   return h ? `${h} h${min % 60 ? ` ${min % 60} min` : ''}` : `${min} min`;
 }
 
-// ---- dias e horas ----
+// ---- days and hours ----
 const pt = locale === 'pt-BR';
-// O dia do servidor ("2026-12-22") já é o do fuso do painel: formatar em UTC ao meio-dia nunca o empurra para o vizinho.
+// The server's day ("2026-12-22") is already that of the dashboard time zone: formatting in UTC at noon never pushes it to the neighbor.
 const doDia = (dia, formato) => new Intl.DateTimeFormat(locale, { timeZone: 'UTC', ...formato }).format(new Date(`${dia}T12:00:00Z`));
 export const diaCurto = (dia) => doDia(dia, pt ? { day: 'numeric', month: 'numeric' } : { day: 'numeric', month: 'short' });
 export const diaLongo = (dia) => doDia(dia, pt ? { weekday: 'long', day: 'numeric', month: 'long' } : { weekday: 'long', month: 'short', day: 'numeric' });
 export const horaCurta = (h) => (pt ? `${h}h` : new Intl.DateTimeFormat(locale, { timeZone: 'UTC', hour: 'numeric' }).format(new Date(Date.UTC(2026, 0, 1, h))));
 export const quandoFoi = (iso) => new Intl.DateTimeFormat(locale, { timeZone: FUSO, day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }).format(new Date(iso));
-// O dia, no fuso do painel, de um instante: "2026-12-22".
+// The day, in the dashboard time zone, of an instant: "2026-12-22".
 export const diaDe = (quando) => new Intl.DateTimeFormat('en-CA', { timeZone: FUSO, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(quando));
 export const seteDias = (hoje = Date.now()) => Array.from({ length: 7 }, (_, i) => { const d = new Date(`${diaDe(hoje)}T12:00:00Z`); d.setUTCDate(d.getUTCDate() - 6 + i); return d.toISOString().slice(0, 10); });
 export const nomeDoPonto = (x) => (x.dia ? diaCurto(x.dia) : horaCurta(x.hora));
 export const nomeInteiro = (x) => (x.dia ? diaLongo(x.dia) : horaCurta(x.hora));
-// O dia de antes do primeiro registro não é um dia de zero respostas: não há registro dele.
+// The day before the first record is not a day of zero replies: there is no record of it.
 export const antesDoRegistro = (x, inicio) => Boolean(x.dia && inicio && x.dia < diaDe(inicio));
 
-// ---- as medidas dos quatro cartões e do gráfico ----
+// ---- the measures of the four cards and the chart ----
 export const MEDIDAS = {
   n: { nome: tx('Respostas'), texto: (x) => numero(x.n), cor: 'dado' },
   tempo: { nome: tx('Tempo normal'), texto: (x) => tempo(x.tempo), cor: 'dado' },
@@ -46,17 +46,17 @@ export const MEDIDAS = {
   custo: { nome: tx('Gastos'), texto: (x) => dinheiro(x.custo), cor: 'dado' },
   tokens: { nome: tx('Tokens'), texto: (x) => curto(x.tokens), cor: 'dado' },
 };
-// Sem preço em nenhuma resposta (só assinatura do Claude), o quarto cartão é o de tokens.
+// Without price on any reply (Claude subscription only), the fourth card is the token one.
 export const medidasDe = (total) => ['n', 'tempo', 'falhas', total.custo == null ? 'tokens' : 'custo'];
 export const medidaValida = (pedida, total) => { const l = medidasDe(total); return l.includes(pedida) ? pedida : pedida === 'custo' || pedida === 'tokens' ? l[3] : 'n'; };
 
-// ---- a frase do alto ----
+// ---- the top sentence ----
 export function veredito({ total, serie }, { dia = null } = {}) {
   const { n, falhas } = total, tom = falhas ? 'erro' : n ? 'ok' : 'nada';
   if (!n) return { tom, texto: dia ? tx('Nenhuma resposta neste dia.') : tx('Nenhuma resposta neste período.') };
   if (!falhas) return { tom, texto: n === 1 ? tx('Tudo certo. 1 resposta, e deu certo.') : tx`Tudo certo. ${numero(n)} respostas, nenhuma falhou.` };
   const de = [numero(falhas), numero(n)];
-  // Mais da metade das falhas num dia só: a frase já diz qual.
+  // More than half the failures on one day: the sentence already says which.
   const pior = dia ? null : serie.filter((x) => x.dia).sort((a, b) => b.falhas - a.falhas)[0];
   if (pior && falhas > 2 && pior.falhas / falhas >= 0.6 && serie.length > 1) {
     const x = numero(pior.falhas), todas = pior.falhas === falhas;
@@ -67,15 +67,15 @@ export function veredito({ total, serie }, { dia = null } = {}) {
   }
   return { tom, texto: falhas === 1 ? tx`${de[0]} de ${de[1]} respostas falhou.` : tx`${de[0]} de ${de[1]} respostas falharam.` };
 }
-// A linha de baixo de cada cartão: contra o período de antes, ou desde quando há registro. Cabe numa linha só, ao lado das
-// outras três; `inteira` é a frase completa, que o mouse mostra.
+// The line below each card: against the previous period, or since when there is record. Fits one line, beside the
+// other three; `inteira` is the full sentence, which hover shows.
 export function apoioDoCartao(medida, { total, anterior, inicio, periodo, serie }, { dia = null } = {}, inteira = false) {
   if (medida === 'tempo') return !Number.isFinite(total.p90) ? '' : inteira ? tx`9 em cada 10 em até ${tempo(total.p90)}` : tx`9 em 10 até ${tempo(total.p90)}`;
   if (medida === 'falhas') return total.n ? porcento(total.falhas, total.n) : '';
   if (medida === 'custo') return tx`${curto(total.tokens)} tokens`;
   if (medida !== 'n') return '';
   if (anterior?.n) {
-    // Hoje ainda não acabou, e o servidor corta o trecho de antes nesta mesma hora: a frase não promete um período inteiro.
+    // Today is not over yet, and the server cuts the previous stretch at this same hour: the sentence does not promise a whole period.
     const d = Math.round(100 * (total.n - anterior.n) / anterior.n), v = `${d > 0 ? '+' : ''}${numero(d)}%`;
     if (dia && dia !== serie.at(-1)?.dia) return inteira ? tx`${v} contra o dia anterior` : tx`${v} contra a véspera`;
     if (periodo === 1 || dia) return inteira ? tx`${v} contra ontem até esta hora` : tx`${v} contra ontem`;
@@ -98,10 +98,10 @@ const CANAIS = {
   agente: tx('a pedido de outro agente'), fabrica: tx('numa tarefa'), sistema: tx('por conta própria'),
 };
 export const noCanal = (c) => (Object.hasOwn(CANAIS, c ?? '') ? CANAIS[c] : '');
-// O rótulo que o servidor grava em português (ferramenta, passo, frase da falha), no idioma da tela.
+// The label the server writes in Portuguese (tool, step, failure sentence), in the screen language.
 export const rotulo = (s) => { const t = String(s ?? ''), d = txDado(t); return d === t ? tx(t) : d; };
 
-// O botão que resolve. `resolver` vem pronto em Erros; na Visão geral ele sai do motivo.
+// The button that solves. `resolver` comes ready on Errors; on Overview it comes from the reason.
 export const RESOLVE_O_MOTIVO = { login: 'login', conexao: 'conexao', limite: 'limite', teto: 'limite' };
 const SEGURO = /^[\w.-]{1,60}$/;
 export function comoResolver(resolver, alvo = null) {
@@ -115,14 +115,14 @@ export function comoResolver(resolver, alvo = null) {
   }
 }
 
-// O que o relógio das rotinas faz sozinho e a pessoa reconhece (o tipo que ops/operacao/timer.mjs registra). Fora daqui, vai o tipo cru.
+// What the routine clock does by itself and the person recognizes (the type ops/operacao/timer.mjs records). Outside this, the raw type goes.
 const DO_RELOGIO = {
   backup: tx('A cópia de segurança falhou'), sync: tx('Não consegui guardar as mudanças no git'), 'sem-push': tx('Não consegui enviar as mudanças ao GitHub'),
   conflito: tx('As mudanças daqui e do GitHub não se juntam'), segredo: tx('Um arquivo com senha ficou fora do git'), crons: tx('As rotinas não rodaram'),
 };
-// O que falhou numa linha de Erros: o título é a coisa ou o motivo, e `detalhe` é a frase gravada, só quando ela diz mais.
+// What failed in an Errors line: the title is the thing or the reason, and `detalhe` is the stored sentence, only when it says more.
 const ORIGEM = { cron: tx('Rotina'), tool: tx('Ferramenta'), timer: tx('Relógio das rotinas'), agente: tx('Agente'), mcps: tx('Conexões') };
-// A frase padrão que o servidor grava para cada motivo diz o mesmo que o título: não se repete embaixo dele.
+// The default sentence the server writes for each reason says the same as the title: it is not repeated below it.
 const FRASE_PADRAO = {
   limite: tx('O modelo chegou ao limite de uso.'), login: tx('O modelo recusou o acesso.'), modelo: tx('O modelo não conseguiu responder.'),
   tempo: tx('O modelo demorou demais.'), conexao: tx('A conexão com o modelo caiu.'), teto: tx('O limite de gasto do dia acabou.'),
@@ -140,7 +140,7 @@ export function linhaDoErro(e) {
 }
 
 const REDONDO = [1, 2, 4, 10, 20, 40, 60, 120, 240, 600, 1200, 2400, 3600, 7200, 14400].map((x) => x * 1000);
-// O alto do eixo: um número redondo cuja metade também é. Contagem não tem meio.
+// The top of the axis: a round number whose half is also round. A count has no half.
 export function teto(maior, medida) {
   if (!(maior > 0)) return medida === 'tempo' ? 1000 : medida === 'custo' ? 0.1 : 2;
   if (medida === 'tempo') return REDONDO.find((x) => x >= maior) ?? Math.ceil(maior / 7.2e6) * 7.2e6;

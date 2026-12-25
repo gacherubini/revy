@@ -1,16 +1,16 @@
-// Navegador do PC no app de desktop (modo local, BRAIN_SUPERVISOR=desktop). Na VPS o Chromium é o do serviço
-// <prefixo>navegador (ops/operacao/navegador-vps.mjs); no PC da pessoa esse serviço não existe. Aqui o Chromium do
-// Playwright abre na tela dela, com perfil persistente na pasta de dados do app (BRAIN_NAVEGADOR_PERFIL): ela entra numa
-// conta uma vez (o LinkedIn, por exemplo) e os agentes usam a mesma sessão. Claude Code e OpenClaw usam o mesmo Chromium.
+// The PC browser in the desktop app (local mode, BRAIN_SUPERVISOR=desktop). On the VPS Chromium is the one of the service
+// <prefix>navegador (ops/operacao/navegador-vps.mjs); on the person's PC this service does not exist. Here Playwright's
+// Chromium opens on their screen, with a persistent profile in the app data folder (BRAIN_NAVEGADOR_PERFIL): they sign into an
+// account once (LinkedIn, for example) and the agents use the same session. Claude Code and OpenClaw use the same Chromium.
 //
-// O Playwright MCP liga por --cdp-endpoint num porteiro deste processo (loopback, porta livre). O porteiro só age quando o
-// MCP conecta, isto é, na primeira ação de navegador do turno: baixa o Chromium se falta (uma vez só), abre o Chromium se
-// está fechado e devolve o websocket dele. Nada abre na tela de quem não pediu navegador, e a janela que a pessoa fechou
-// abre de novo na próxima ação. O Chromium sai destacado e sobrevive ao fim do turno; o app o fecha ao desligar (é um
-// programa da pasta de dados dele: processosDoApp, desktop/local/logica-local.mjs).
+// Playwright MCP connects by --cdp-endpoint to a doorman of this process (loopback, free port). The doorman only acts when the
+// MCP connects, that is, on the first browser action of the turn: downloads Chromium if missing (only once), opens Chromium if
+// closed and returns its websocket. Nothing opens on the screen of whoever did not ask for a browser, and the window the person closed
+// opens again on the next action. Chromium goes out detached and survives the end of the turn; the app closes it on shutdown (it is a
+// program of its data folder: processosDoApp, desktop/local/logica-local.mjs).
 //
-// Rodado como script é o MCP `navegador` do Claude Code no app (configMcp, ops/claude-code/navegadores.mjs): sobe o porteiro
-// e o cli.js do Playwright MCP com os argumentos recebidos. O do OpenClaw é ops/conexoes/navegador-mcp.mjs (BRAIN_NAVEGADOR=local).
+// Run as a script it is the `navegador` MCP of Claude Code in the app (configMcp, ops/claude-code/navegadores.mjs): starts the doorman
+// and Playwright MCP's cli.js with the received arguments. OpenClaw's is ops/conexoes/navegador-mcp.mjs (BRAIN_NAVEGADOR=local).
 import { spawn } from "node:child_process";
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, rmSync } from "node:fs";
 import { createServer } from "node:http";
@@ -19,10 +19,10 @@ import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { raizDoMotor } from "../comum/raizes.mjs";
 
-// O motor roda dentro do app de desktop (o app põe isto no ambiente de todo serviço: ambienteDosServicos).
+// The engine runs inside the desktop app (the app puts this in every service's environment: ambienteDosServicos).
 export const noApp = (env = process.env) => env.BRAIN_SUPERVISOR === "desktop";
 
-// O OpenClaw corta a chamada de MCP em 60 s (PRAZO_MCP_MS): esperar o download mais abrir o Chromium cabe nisso.
+// OpenClaw cuts the MCP call at 60 s (PRAZO_MCP_MS): waiting for the download plus opening Chromium fits in that.
 export const ESPERA_DOWNLOAD_MS = 35_000;
 export const ESPERA_ABRIR_MS = 20_000;
 export const PRAZO_CDP_MS = ESPERA_DOWNLOAD_MS + ESPERA_ABRIR_MS + 5_000;
@@ -33,16 +33,16 @@ export const AVISO_NAO_ABRIU = "O navegador não abriu. Feche a janela dele, se 
 
 const dormir = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
-// Porta 0: o Chromium escolhe uma livre e a grava em DevToolsActivePort, na pasta do perfil. Assim a porta é sempre a deste
-// perfil, nunca a de outro programa (um Chrome com depuração na 9222, por exemplo).
+// Port 0: Chromium picks a free one and writes it to DevToolsActivePort, in the profile folder. So the port is always this
+// profile's, never another program's (a Chrome with debugging on 9222, for example).
 export function argsDoChromium(perfil) {
   return [`--user-data-dir=${perfil}`, "--remote-debugging-address=127.0.0.1", "--remote-debugging-port=0", "--no-first-run", "--no-default-browser-check", "about:blank"];
 }
 
-// Os argumentos do Playwright MCP para ligar no porteiro.
+// Playwright MCP arguments to connect to the doorman.
 export const argsDoCdp = (url) => ["--cdp-endpoint", url, "--cdp-timeout", String(PRAZO_CDP_MS)];
 
-// DevToolsActivePort: porta na linha 1, caminho do websocket do browser na linha 2. Arquivo ausente ou estranho: null.
+// DevToolsActivePort: port on line 1, browser websocket path on line 2. Missing or strange file: null.
 export function portaAtiva(perfil) {
   try {
     const [porta, caminho = ""] = readFileSync(join(perfil, "DevToolsActivePort"), "utf8").split(/\r?\n/);
@@ -51,8 +51,8 @@ export function portaAtiva(perfil) {
   } catch { return null; }
 }
 
-// O Chromium deste perfil, de pé: o /json/version da porta do arquivo, com o websocket do arquivo (outro programa que
-// pegou a porta depois de o Chromium cair não conta). Devolve o JSON ou null.
+// This profile's Chromium, up: the /json/version of the file's port, with the file's websocket (another program that
+// took the port after Chromium went down does not count). Returns the JSON or null.
 export async function chromiumVivo(perfil, { buscar = fetch } = {}) {
   const a = portaAtiva(perfil);
   if (!a) return null;
@@ -64,8 +64,8 @@ export async function chromiumVivo(perfil, { buscar = fetch } = {}) {
   } catch { return null; }
 }
 
-// Pronto = o executável e o marcador que o Playwright grava no fim da instalação, na pasta chromium-<versão> (um download
-// cortado no meio deixa o executável sem o marcador).
+// Ready = the executable and the marker Playwright writes at the end of the install, in the chromium-<version> folder (a download
+// cut midway leaves the executable without the marker).
 export function chromiumInstalado(executavel) {
   if (!existsSync(executavel)) return false;
   for (let d = dirname(executavel); d !== dirname(d); d = dirname(d)) {
@@ -74,14 +74,14 @@ export function chromiumInstalado(executavel) {
   return true;
 }
 
-// A última linha da saída que diz algo (as do rastro da pilha, "at ...", ficam de fora).
+// The last output line that says something (stack trace ones, "at ...", are left out).
 const ultimaLinha = (arquivo) => {
   try { return readFileSync(arquivo, "utf8").split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !/^at\s/.test(l)).at(-1)?.slice(0, 200) ?? ""; } catch { return ""; }
 };
 
-// Baixa só o Chromium com janela (sem o headless shell do QA) com o Playwright do motor, na PLAYWRIGHT_BROWSERS_PATH do
-// ambiente (a pasta de dados do app). Destacado e com a saída num arquivo: segue se o MCP sair no meio (fim do turno), e dois
-// downloads ao mesmo tempo esperam um ao outro (trava do próprio Playwright). Devolve a promessa do fim: { ok } ou { erro }.
+// Downloads only the windowed Chromium (without QA's headless shell) with the engine's Playwright, into the PLAYWRIGHT_BROWSERS_PATH of the
+// environment (the app data folder). Detached and with output to a file: goes on if the MCP exits midway (end of turn), and two
+// downloads at once wait for each other (Playwright's own lock). Returns the end promise: { ok } or { erro }.
 export function baixarChromium({ env = process.env, node = process.execPath, cli = join(raizDoMotor(), "node_modules", "playwright", "cli.js"), gerar = spawn, temporaria = tmpdir() } = {}) {
   const log = join(temporaria, `brain-navegador-download-${process.pid}.log`);
   const fd = openSync(log, "w");
@@ -99,8 +99,8 @@ export function baixarChromium({ env = process.env, node = process.execPath, cli
   });
 }
 
-// Abre o Chromium destacado: não é filho preso ao MCP, que sai no fim do turno. O arquivo velho sai antes, para a espera
-// só ver a porta nova.
+// Opens Chromium detached: it is not a child tied to the MCP, which exits at the end of the turn. The old file goes first, so the wait
+// only sees the new port.
 export function abrirChromium({ executavel, perfil, gerar = spawn }) {
   mkdirSync(perfil, { recursive: true });
   rmSync(join(perfil, "DevToolsActivePort"), { force: true });
@@ -109,9 +109,9 @@ export function abrirChromium({ executavel, perfil, gerar = spawn }) {
   filho.unref?.();
 }
 
-// garantir(): o JSON do /json/version do Chromium do perfil, depois de baixar (se falta) e abrir (se fechado). Falha lança
-// com a frase para a pessoa. Um download e uma abertura por vez neste processo. O download que falhou é avisado uma vez, na
-// chamada seguinte ao fim dele; a outra depois baixa de novo.
+// garantir(): the /json/version JSON of the profile's Chromium, after downloading (if missing) and opening (if closed). Failure throws
+// with the sentence for the person. One download and one opening at a time in this process. A failed download is reported once, on the
+// call following its end; the next one downloads again.
 export function criarGarantia({ perfil, executavel, instalado = chromiumInstalado, baixar, abrir = abrirChromium, buscar = fetch, esperaDownload = ESPERA_DOWNLOAD_MS, esperaAbrir = ESPERA_ABRIR_MS, intervalo = 250, log = (m) => console.error(m) }) {
   let download = null, abrindo = null;
   async function instalar() {
@@ -143,9 +143,9 @@ export function criarGarantia({ perfil, executavel, instalado = chromiumInstalad
   };
 }
 
-// O porteiro: só GET /json/version, só com Host de loopback (uma página não chega aqui por DNS rebinding). Falha vira um
-// websocket para o próprio porteiro, que responde 503 com a frase: o Playwright põe o corpo da recusa no erro, e assim a
-// frase chega ao agente. Devolve { url, porta, fechar }.
+// The doorman: only GET /json/version, only with a loopback Host (a page does not get here by DNS rebinding). Failure becomes a
+// websocket to the doorman itself, which answers 503 with the sentence: Playwright puts the refusal body in the error, and so the
+// sentence reaches the agent. Returns { url, porta, fechar }.
 export function iniciarPorteiro({ garantir }) {
   const avisos = new Map();
   let n = 0;
@@ -176,8 +176,8 @@ export function iniciarPorteiro({ garantir }) {
   });
 }
 
-// O porteiro do perfil com o Chromium do Playwright do motor. O playwright-core lê PLAYWRIGHT_BROWSERS_PATH ao carregar: por
-// isso o import é aqui dentro, com o ambiente do processo já pronto.
+// The profile's doorman with the engine's Playwright Chromium. playwright-core reads PLAYWRIGHT_BROWSERS_PATH on load: that is
+// why the import is inside here, with the process environment already ready.
 export async function porteiroDoPerfil({ perfil, env = process.env }) {
   if (typeof perfil !== "string" || !isAbsolute(perfil)) throw new Error("BRAIN_NAVEGADOR_PERFIL precisa ser um caminho absoluto");
   const { chromium } = await import("playwright-core");

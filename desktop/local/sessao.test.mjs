@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { cookiesDoLogin, entrarComBilhete } from "./sessao.mjs";
 
-test("os cookies do login do painel viram cookies da sessão da janela, com o prazo e o HttpOnly de cada um", () => {
+test("dashboard login cookies become window session cookies, each expiry and HttpOnly", () => {
   const agora = 1_000_000_000_000;
   const c = cookiesDoLogin(["painel_sessao=abc; HttpOnly; SameSite=Lax; Path=/; Max-Age=2592000", "painel_vista=xyz; SameSite=Lax; Path=/; Max-Age=2592000"], "http://127.0.0.1:8787", { agora });
   assert.deepEqual(c, [
@@ -12,7 +12,7 @@ test("os cookies do login do painel viram cookies da sessão da janela, com o pr
   assert.deepEqual(cookiesDoLogin([], "http://127.0.0.1:1"), []);
 });
 
-test("entrar com bilhete: insiste até o painel conhecer o bilhete, com Origin e a sessão que sai, e desiste com o motivo", async () => {
+test("sign in with ticket: insists until dashboard knows ticket, with Origin and leaving session, gives up with reason", async () => {
   const pedidos = [], responder = (vezesDeErro) => async (url, o) => { pedidos.push({ url, ...o }); return pedidos.length <= vezesDeErro ? new Response("", { status: 401 }) : new Response(null, { status: 303, headers: { "set-cookie": "painel_sessao=nova; Path=/; HttpOnly" } }); };
   const c = await entrarComBilhete("http://127.0.0.1:1", "b1", { cookie: "painel_sessao=velha", buscar: responder(2), pausaMs: 1 });
   assert.equal(c[0].value, "nova"); assert.equal(pedidos.length, 3);

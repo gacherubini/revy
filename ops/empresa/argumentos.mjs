@@ -1,6 +1,6 @@
-// O modelo do gateway às vezes chama as tools do brain com o nome do argumento em inglês ou trocado
-// (log da VPS, 03/12/2026: `ler` com `path`, `buscar` com `consulta`). Em vez de falhar, o nome conhecido
-// vira o certo: só quando o certo é obrigatório e faltou, o apelido veio, e a tool não declara o apelido.
+// The gateway model sometimes calls the brain tools with the argument name in English or swapped
+// (VPS log, 03/12/2026: `ler` with `path`, `buscar` with `consulta`). Instead of failing, the known name
+// becomes the right one: only when the right one is required and missing, the alias came, and the tool does not declare the alias.
 const APELIDOS = {
   caminho: ["path", "file_path", "filepath", "file", "arquivo"],
   texto: ["consulta", "query", "q", "text", "busca", "termo"],

@@ -1,6 +1,6 @@
-// O roteiro da demo. Cada agente tem conversas prontas: `pede` é a sugestão, `chaves` acham a conversa quando a pessoa
-// escreve do jeito dela, e `faz` são os passos: passo (trabalho), diz (resposta), pedido (espera o "sim") e aviso (outro
-// agente chama). Tudo inventado.
+// The demo script. Each agent has ready conversations: `pede` is the suggestion, `chaves` find the conversation when the person
+// writes their way, and `faz` are the steps: passo (work), diz (reply), pedido (waits for "yes") and aviso (another
+// agent calls). All invented.
 export const AGENTES = {
   revy: { nome: "Revy", papel: "Agente principal", oi: "Oi! Eu cuido do seu dia e chamo os outros quando precisa. O que você quer resolver?", conversas: [
     { pede: "O que eu tenho hoje?", chaves: /hoje|dia|agenda|tenho/i, faz: [
@@ -41,14 +41,14 @@ export const AGENTES = {
       { passo: "Leu 8 emails" }, { diz: "Tem um: a <b>Carla</b>, que eu já atendi na semana passada, quer trocar um tênis que ficou apertado. Ela comprou há 5 dias, então está no prazo." },
       { passo: "Respondeu a Carla" }, { diz: "Já respondi que pode trocar e perguntei o número. A etiqueta da troca está pronta." }] }] },
 };
-export const ROTINAS = [ // [dia 0-4, hora, nome, agente]
+export const ROTINAS = [ // [day 0-4, hour, name, agent]
   [0, "08:00", "Resumo do dia", "revy"], [0, "09:00", "Buscar empresas", "prospeccao"], [0, "18:00", "Clientes sem resposta", "atendimento"],
   [1, "08:00", "Resumo do dia", "revy"], [1, "10:00", "Revisar PRs", "trabalho"],
   [2, "08:00", "Resumo do dia", "revy"], [2, "09:00", "Buscar empresas", "prospeccao"], [2, "12:00", "Contas da semana", "financas"],
   [3, "08:00", "Resumo do dia", "revy"], [3, "10:00", "Revisar PRs", "trabalho"], [3, "17:00", "Planejar amanhã", "agenda"],
   [4, "08:00", "Resumo do dia", "revy"], [4, "16:00", "Fechar a semana", "financas"], [4, "18:00", "Clientes sem resposta", "atendimento"],
 ];
-// O comparar. Só entra o que está escrito na página ou no repositório do próprio produto; conferido em 23/12/2026.
+// The comparison. Only what is written on the product's own page or repository enters; checked on 23/12/2026.
 export const RIVAIS = {
   openbot: { nome: "OpenBot", fontes: [["Repositório do OpenBot", "https://github.com/openbot-hub/openbot"], ["Agentes", "https://github.com/openbot-hub/openbot/blob/main/docs/architecture/agents.md"], ["Site", "https://openbot.run"]], linhas: [
     ["Licença", "MIT: grátis para você e para a empresa", "PolyForm Noncommercial: a empresa precisa comprar licença"],
@@ -70,13 +70,13 @@ export const RIVAIS = {
     ["Licença", "MIT", "MIT"]],
     nos: "Você quer um time para o dia a dia, com cada um no seu canto.", eles: "Você quer um agente só, que melhora com o uso, e vive no terminal." },
 };
-// O bloco de empresas: o que cada pessoa alcança. As regras são as do motor (docs/arquitetura.md, "Modelo de permissões").
+// The companies block: what each person reaches. Rules are the engine's (docs/arquitetura.md, "Modelo de permissões").
 export const PESSOAS = [
   { nome: "Paula", papel: "Dona", agentes: ["revy", "financas", "agenda", "trabalho", "prospeccao", "atendimento"], regras: [["Contas", "Todas, também o email pessoal dela"], ["Autonomia", "As rotinas e os agentes que ela liberou agem sozinhos"], ["Limite por dia", "US$ 5"]] },
   { nome: "Rafa", papel: "Vendas", agentes: ["revy", "agenda", "prospeccao", "atendimento"], regras: [["Contas", "Email da loja e agenda da equipe"], ["Autonomia", "O que sai da empresa passa pela Paula"], ["Limite por dia", "US$ 1"]] },
   { nome: "Carol", papel: "Financeiro", agentes: ["revy", "financas", "agenda"], regras: [["Contas", "Planilha de contas e agenda da equipe"], ["Autonomia", "Decide sem esperar a Paula"], ["Limite por dia", "US$ 2"]] },
 ];
-// O quadro da fábrica: uma tarefa em cada mão, como no quadro do Desenvolvedor.
+// The factory board: a task in each hand, as on the Developer board.
 export const QUADRO = [
   { quem: 'carreira', papel: 'PM', tarefa: 'Entrar com o Google', onde: 'Lendo o código', feito: 1 },
   { quem: 'trabalho', papel: 'Dev', tarefa: 'Frete por CEP', onde: 'Escrevendo o código, parte 3 de 4', feito: 4 },

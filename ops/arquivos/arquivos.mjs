@@ -1,6 +1,6 @@
-// Gera PDF, HTML, Word, planilha, CSV e apresentação a partir de um conteúdo
-// estruturado, com o design de Resources/design/tokens.json. Só escreve em
-// privado/<pessoa>/arquivos/.
+// Generates PDF, HTML, Word, spreadsheet, CSV and presentation from structured
+// content, with the design of Resources/design/tokens.json. Only writes to
+// privado/<person>/arquivos/.
 import { lerCliente } from "../comum/cliente.mjs";
 import { comoRelatorio, htmlApresentacao } from "./apresentacao.mjs";
 import { caminhoDe } from "./documentos.mjs";
@@ -55,7 +55,7 @@ function booleano(v, campo) {
 export const MODELOS = ["relatorio", "apresentacao"];
 const AP = { detalhes: 4, linhas: 4, numeros: 4, colunas: 5, pares: 8, conclusao: 300, paragrafos: 3, itens: 8, texto: 700 };
 
-// Objeto com campos de texto obrigatórios e opcionais, cada um com o seu limite.
+// Object with required and optional text fields, each with its limit.
 function campos(x, campo, obrigatorios, opcionais = {}) {
   if (!ehObjeto(x)) throw new Error(`${campo}: precisa ser um objeto com ${Object.keys(obrigatorios).join(" e ")}`);
   const r = {};
@@ -64,13 +64,13 @@ function campos(x, campo, obrigatorios, opcionais = {}) {
   return r;
 }
 
-// Apresentação: cada seção é uma página 16:9 de tamanho fixo. O que não cabe volta como erro para o agente
-// dividir em outra seção, em vez de sair cortado. Tabela longa continua sozinha na página seguinte.
+// Presentation: each section is a fixed-size 16:9 page. What does not fit returns as an error for the agent
+// to split into another section, instead of coming out cut. A long table continues by itself on the next page.
 const BLOCOS = ["tabela", "grafico", "numeros", "colunas", "pares", "preco", "foto", "fotoLado", "mosaico"];
 const IMAGENS = { texto: 400, itens: 3, paragrafos: 2, mosaicoMin: 2, mosaicoMax: 4, bytes: 12 * 1024 * 1024 };
 
-// Referência a uma imagem da pasta do brain: só o caminho relativo e a legenda. O arquivo é aberto
-// depois (resolverImagens), porque a validação não conhece a pasta.
+// Reference to an image of the brain folder: only the relative path and caption. The file is opened
+// later (resolverImagens), because validation does not know the folder.
 function imagemRef(x, campo) {
   if (!ehObjeto(x)) throw new Error(`${campo}: precisa ser um objeto com arquivo (caminho da imagem na pasta do brain) e legenda opcional`);
   const arquivo = texto(x.arquivo, `${campo}.arquivo`, 240).trim().replaceAll("\\", "/");
@@ -207,7 +207,7 @@ export function validarConteudo(c) {
         const formatos = formatosDaTabela(sec.tabela);
         if (sec.tabela.total && !colunas.some((_, j) => colunaNumerica(linhas, j) && formatos[j] !== "porcentagem")) throw new Error(`${n}.tabela.total: a tabela precisa de ao menos uma coluna numérica somável`);
       }
-      // Na apresentação: linhas em negrito (subtotal), a última como resultado (faixa escura) e a nota de premissas.
+      // In the presentation: bold rows (subtotal), the last as result (dark band) and the assumptions note.
       if (t.destaques !== undefined) sec.tabela.destaques = lista(t.destaques, `${n}.tabela.destaques`, LIMITES.linhas).map((x, j) => {
         if (!Number.isInteger(x) || x < 0 || x >= linhas.length) throw new Error(`${n}.tabela.destaques[${j}]: use o número da linha, de 0 a ${linhas.length - 1}`);
         return x;
@@ -250,7 +250,7 @@ export function validarConteudo(c) {
 const MIMES = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp" };
 const MIMES_FONTE = { woff2: ["font/woff2", "woff2"], woff: ["font/woff", "woff"], ttf: ["font/ttf", "truetype"], otf: ["font/otf", "opentype"] };
 
-// Largura e altura de png, jpg ou webp lendo o cabeçalho; null se não reconhece.
+// Width and height of png, jpg or webp reading the header; null if not recognized.
 export function dimensoesImagem(b) {
   const d = medir(b);
   return d && d.w > 0 && d.h > 0 ? d : null;
@@ -273,7 +273,7 @@ function medir(b) {
       if (t === "VP8L") { const v = b.readUInt32LE(21); return { w: 1 + (v & 0x3fff), h: 1 + ((v >> 14) & 0x3fff) }; }
       if (t === "VP8 ") return { w: b.readUInt16LE(26) & 0x3fff, h: b.readUInt16LE(28) & 0x3fff };
     }
-  } catch { /* cabeçalho curto */ }
+  } catch { /* short header */ }
   return null;
 }
 
@@ -282,16 +282,16 @@ const imagemUri = (arquivo, mime) => (existsSync(arquivo) ? `data:${mime};base64
 export const FAMILIA = /^[A-Za-z][A-Za-z0-9 -]{0,39}$/, HEX = /^#[0-9A-Fa-f]{6}$/;
 export const CORES_RESERVA = { verde: "#2E3D38", verdeMedio: "#4C665E", marrom: "#615142", marromEscuro: "#2C2216", laranja: "#CB6D31", fundo: "#ECECEC", superficie: "#FFFFFF", texto: "#0F0F0F", textoSecundario: "#7B7B7B", borda: "#E7E7E7" };
 
-// Design neutro embutido: vale quando nem a pessoa nem a instalação têm tokens.json (instalação nova não dá erro).
+// Built-in neutral design: applies when neither the person nor the installation has tokens.json (a new installation does not error).
 export const TOKENS_PADRAO = Object.freeze({
   cores: Object.freeze({ verde: "#1F2A3A", verdeMedio: "#3E566B", marrom: "#4A4A4A", marromEscuro: "#1C1C1C", laranja: "#C8641E", fundo: "#EEF0F2", superficie: "#FFFFFF", texto: "#111111", textoSecundario: "#6B6B6B", borda: "#DDE0E3" }),
   fontes: Object.freeze({ texto: "Arial", titulo: "Georgia", tituloEstilo: "normal" }),
 });
 
-// Pasta do design da pessoa, dentro da área privada dela. Só o nome validado de pessoa entra no caminho.
+// The person's design folder, inside their private area. Only the validated person name goes into the path.
 export const pastaDoDesign = (raiz, pessoa) => join(raiz, "privado", pessoa, "design");
 const PESSOA = /^[a-z][a-z0-9-]*$/;
-// Realpath da pasta sai de privado/<pessoa>/ (link para fora não vale): devolve o caminho se for seguro, senão null.
+// The folder realpath leaves privado/<person>/ (an outside link does not count): returns the path if safe, otherwise null.
 function pastaSegura(raiz, pessoa) {
   if (typeof pessoa !== "string" || !PESSOA.test(pessoa)) return null;
   const pasta = pastaDoDesign(raiz, pessoa);
@@ -303,19 +303,19 @@ function pastaSegura(raiz, pessoa) {
   } catch { return null; }
 }
 
-// Quem manda no design, nesta ordem: o da pessoa (privado/<pessoa>/design), o da instalação (Resources/design)
-// e o padrão embutido. Um agente chamado em nome de uma pessoa nunca olha a pasta de outra.
+// Who rules the design, in this order: the person's (privado/<person>/design), the installation's (Resources/design)
+// and the built-in default. An agent called on behalf of a person never looks at another's folder.
 export function lerTokens(raiz, pessoa) {
   const daPessoa = pastaSegura(raiz, pessoa);
-  if (daPessoa) { try { return { ...lerTokensDe(raiz, daPessoa, true), origem: "pessoa" }; } catch { /* arquivo ilegível: cai para o próximo */ } }
+  if (daPessoa) { try { return { ...lerTokensDe(raiz, daPessoa, true), origem: "pessoa" }; } catch { /* unreadable file: falls to the next */ } }
   const pasta = join(raiz, "Resources", "design");
   if (existsSync(join(pasta, "tokens.json"))) return { ...lerTokensDe(raiz, pasta, false), origem: "instalacao" };
   return { ...lerTokensDe(raiz, null, false, TOKENS_PADRAO), origem: "padrao" };
 }
 
-// O tokens.json é editado à mão no repositório: campo fora do padrão cai no valor de reserva
-// em vez de virar lixo no CSS, no ARGB da planilha ou na fonte do slide.
-// `pessoal`: o logo e as fontes só valem dentro da pasta do design da pessoa.
+// tokens.json is edited by hand in the repository: a field outside the pattern falls to the fallback value
+// instead of becoming junk in the CSS, the spreadsheet ARGB or the slide font.
+// `pessoal`: logo and fonts only count inside the person's design folder.
 function lerTokensDe(raiz, pasta, pessoal, dados) {
   const t = dados ?? JSON.parse(readFileSync(join(pasta, "tokens.json"), "utf8"));
   const dentro = (p) => { try { return !relative(realpathSync(pasta), realpathSync(p)).startsWith(".."); } catch { return false; } };
@@ -353,10 +353,10 @@ function lerTokensDe(raiz, pasta, pessoal, dados) {
   };
 }
 
-// Abre as imagens das peças de foto e põe o data URI em `uri`. O caminho passa pelas regras do brain__ler
-// (caminhoDe, a mesma do ler_documento): as pastas da empresa que esta pessoa pode ver e os anexos dela (arquivos/...), nunca privado/ de outra pessoa
-// nem projeto alheio. Fora do alcance responde igual a "não achei", para não revelar que o arquivo existe.
-// A mensagem de erro é para o agente repassar sem o caminho técnico ao usuário final.
+// Opens the images of the photo pieces and puts the data URI in `uri`. The path goes through the brain__ler rules
+// (caminhoDe, the same as ler_documento): company folders this person may see and their attachments (arquivos/...), never another person's privado/
+// nor someone else's project. Out of reach answers the same as "not found", so as not to reveal the file exists.
+// The error message is for the agent to pass on without the technical path to the end user.
 export function resolverImagens(c, raiz, pessoa) {
   const abrir = (ref, campo) => {
     let real;
@@ -593,12 +593,12 @@ function matarArvore(filho) {
   try {
     if (process.platform === "win32") spawnSync("taskkill", ["/pid", String(filho.pid), "/T", "/F"], { stdio: "ignore" });
     else process.kill(-filho.pid, "SIGKILL");
-  } catch { /* já saiu */ }
+  } catch { /* already gone */ }
 }
 
 function rodarChrome(chrome, args) {
   return new Promise((ok, falha) => {
-    // detached: o Chrome vira líder de grupo e o kill(-pid) derruba também os filhos.
+    // detached: Chrome becomes group leader and kill(-pid) also takes down the children.
     const filho = spawn(chrome, args, { stdio: "ignore", detached: true, windowsHide: true });
     const matar = () => matarArvore(filho);
     let estourou = false;
@@ -640,7 +640,7 @@ const celulaCsv = (v) => {
   return /[;"\r\n]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s;
 };
 
-// Separador ";" e decimal com vírgula: o Excel em português abre sem assistente.
+// ";" separator and decimal comma: Portuguese Excel opens without a wizard.
 function csv(c) {
   const blocos = c.secoes.filter((s) => s.tabela).map((s) => {
     const totais = totaisTabela(s.tabela);
@@ -855,8 +855,8 @@ async function docx(c, k) {
 
 const FORMATO_EXCEL = { moeda: '"R$" #,##0.00', porcentagem: "0.0%", data: "dd/mm/yyyy", texto: "@" };
 
-// "#,##0.##" deixa o ponto sobrando em número inteiro ("80.", e "0." no eixo do gráfico): coluna só de
-// inteiros sai sem casa decimal, a que tem decimal sai com duas.
+// "#,##0.##" leaves a stray point on whole numbers ("80.", and "0." on the chart axis): an all-integer
+// column comes out without decimals, one with decimals comes out with two.
 const formatoNumero = (valores) => (valores.filter(ehNumero).every((v) => Number.isInteger(Number(v))) ? "#,##0" : "#,##0.00");
 const formatoExcel = (f, valores) => (f === "numero" ? formatoNumero(valores) : FORMATO_EXCEL[f] ?? "@");
 
@@ -994,7 +994,7 @@ async function xlsx(c, k) {
         const primeira = cab.number + 1;
         const valores = totais.map((v, j) => {
           if (j === 0) return "Total";
-          // Vazia de verdade: "" vira string compartilhada, e há visualizador que lê o índice dela como número.
+          // Truly empty: "" becomes a shared string, and some viewers read its index as a number.
           if (v === null) return null;
           const letra = ws.getColumn(j + 1).letter;
           return { formula: `SUM(${letra}${primeira}:${letra}${fimDados})`, result: v };
@@ -1062,13 +1062,13 @@ function chartXml(g, k) {
   const cat = `${ref}!$A$${g.primeira}:$A$${g.ultima}`;
   const val = `${ref}!$B$${g.primeira}:$B$${g.ultima}`;
   const formato = formatoNumero(g.valores);
-  // Cópia dos rótulos e valores no próprio gráfico: visualizador que não recalcula a planilha (e as linhas
-  // de apoio ficam ocultas) desenhava as barras sem o nome de cada uma.
+  // Copy of labels and values inside the chart itself: a viewer that does not recalculate the spreadsheet (and the
+  // helper rows are hidden) drew the bars without each one's name.
   const pontos = (lista) => `<c:ptCount val="${lista.length}"/>${lista.map((v, j) => `<c:pt idx="${j}"><c:v>${esc(String(v))}</c:v></c:pt>`).join("")}`;
   const categorias = `<c:cat><c:strRef><c:f>${cat}</c:f><c:strCache>${pontos(g.rotulos)}</c:strCache></c:strRef></c:cat>`;
   const valores = `<c:val><c:numRef><c:f>${val}</c:f><c:numCache><c:formatCode>${formato}</c:formatCode>${pontos(g.valores)}</c:numCache></c:numRef></c:val>`;
-  // Barras deitadas: o Excel põe a primeira categoria embaixo. maxMin a leva para cima, na ordem da tabela,
-  // e crosses max devolve o eixo dos valores para baixo.
+  // Horizontal bars: Excel puts the first category at the bottom. maxMin takes it to the top, in table order,
+  // and crosses max puts the value axis back at the bottom.
   const barras = g.tipo !== "linha";
   const titulo = g.titulo
     ? `<c:title><c:tx><c:rich><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr sz="1400" b="1"><a:solidFill><a:srgbClr val="${marrom}"/></a:solidFill><a:latin typeface="${fonte}"/></a:defRPr></a:pPr><a:r><a:rPr lang="pt-BR" sz="1400" b="1"/><a:t>${esc(g.titulo)}</a:t></a:r></a:p></c:rich></c:tx><c:overlay val="0"/></c:title>`
@@ -1304,7 +1304,7 @@ export async function gerarArquivo({ raiz, pessoa, formato, conteudo, nome }) {
     const html = htmlApresentacao(c, k);
     dados = formato === "pdf" ? await pdf(html) : Buffer.from(html, "utf8");
   } else {
-    // Relatório A4 e os outros formatos: as peças da apresentação viram itens e parágrafos.
+    // A4 report and the other formats: the presentation pieces become items and paragraphs.
     const r = comoRelatorio(c);
     if (formato === "html") dados = Buffer.from(htmlDoModelo(r, k), "utf8");
     else if (formato === "pdf") dados = await pdf(htmlDoModelo(r, k));
@@ -1328,5 +1328,5 @@ export async function gerarArquivo({ raiz, pessoa, formato, conteudo, nome }) {
   }
 }
 
-// Usadas pelo modelo de apresentação (apresentacao.mjs).
+// Used by the presentation template (apresentacao.mjs).
 export { esc, fmt, formatosDaTabela, totaisTabela, numerica, ehNumero, svgGrafico };

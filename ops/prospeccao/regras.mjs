@@ -1,24 +1,24 @@
-// Regras puras da prospecção: relógio de SP, escada de preço, texto e telefone. Port de lib/regras.mjs,
-// lib/telefone.mjs e de partes de lib/comandos.mjs e lib/estado.mjs do sistema antigo. Nada aqui lê
-// disco nem relógio: `agora` vem de fora. Os números padrão (escada, tetos) moram na configuração.
+// Pure prospecting rules: SP clock, price ladder, text and phone. Port of the old system's lib/regras.mjs,
+// lib/telefone.mjs and parts of lib/comandos.mjs and lib/estado.mjs. Nothing here reads
+// disk or clock: `agora` comes from outside. The default numbers (ladder, caps) live in the configuration.
 
 export const FUSO = "America/Sao_Paulo";
 
-// Data vinda do banco (Date ou texto) em ISO ou em ms; null e undefined viram null.
+// A date from the database (Date or text) in ISO or ms; null and undefined become null.
 export const iso = (d) => (d == null ? null : new Date(d).toISOString());
 export const ms = (d) => (d == null ? null : new Date(d).getTime());
 export const HORARIO_PADRAO = { inicio: 9, fim: 18, dias: [1, 2, 3, 4, 5] };
 
 const DIAS = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
 
-/** 'AAAA-MM-DD' no fuso de SP. */
+/** 'YYYY-MM-DD' in the SP time zone. */
 export function dataLocal(agora) {
   return new Intl.DateTimeFormat("en-CA", {
     timeZone: FUSO, year: "numeric", month: "2-digit", day: "2-digit",
   }).format(agora);
 }
 
-/** Início inclusivo, fim exclusivo. */
+/** Start inclusive, end exclusive. */
 export function dentroDoHorario(agora, horario = HORARIO_PADRAO) {
   const partes = new Intl.DateTimeFormat("en-US", {
     timeZone: FUSO, weekday: "short", hour: "numeric", hour12: false,
@@ -28,7 +28,7 @@ export function dentroDoHorario(agora, horario = HORARIO_PADRAO) {
   return horario.dias.includes(dia) && hora >= horario.inicio && hora < horario.fim;
 }
 
-/** Horas de horário comercial entre `desde` e `agora`, em passos de 5 min (olha no máximo 30 dias para trás). */
+/** Business hours between `desde` and `agora`, in 5 min steps (looks at most 30 days back). */
 export function horasUteis(desde, agora, horario = HORARIO_PADRAO) {
   const PASSO = 5 * 60 * 1000;
   const fim = agora.getTime();
@@ -40,7 +40,7 @@ export function horasUteis(desde, agora, horario = HORARIO_PADRAO) {
   return (passos * 5) / 60;
 }
 
-/** null -> primeiro degrau; último degrau (ou fora da escada) -> null (sem desconto adiante). */
+/** null -> first step; last step (or off the ladder) -> null (no further discount). */
 export function proximoPreco(atual, escada) {
   if (atual == null) return escada[0];
   const i = escada.indexOf(atual);
@@ -59,7 +59,7 @@ function semPrefixo(texto) {
   return d;
 }
 
-/** Telefone brasileiro em E.164 (+55 + DDD + número), ou null. */
+/** Brazilian phone in E.164 (+55 + area code + number), or null. */
 export function paraE164(texto) {
   const d = semPrefixo(texto);
   if (d.length !== 10 && d.length !== 11) return null;
@@ -72,7 +72,7 @@ export function ehCelular(e164) {
   return nacional.length === 11 && nacional[2] === "9";
 }
 
-/** Telefone reduzido a DDD + 8 dígitos: o jid do WhatsApp no RS vem sem o 9 extra. */
+/** Phone reduced to area code + 8 digits: the WhatsApp jid in RS comes without the extra 9. */
 export function chaveTelefone(tel) {
   if (!tel) return null;
   let d = String(tel).replace(/\D/g, "");

@@ -16,14 +16,14 @@ function raizCom(t, { bot = true, telegram = true } = {}) {
 }
 const dep = (enviadas, falha) => ({ variaveis: () => ({ TELEGRAM_BOT_TOKEN_VENDAS: "tok" }), enviar: async (cfg, msg) => { if (falha) throw new Error("rede"); enviadas.push([cfg, msg]); } });
 
-test("avisarNoTelegram: manda pelo bot do agente ao chat do dono, sem telefone nem texto de lead", async (t) => {
+test("avisarNoTelegram: sends by agent bot to owner chat, without phone or lead text", async (t) => {
   const enviadas = [];
   assert.equal(await avisarNoTelegram({ raiz: raizCom(t), agente: "vendas", dono: "ana", link: "/prospeccao?agente=vendas" }, dep(enviadas)), true);
   assert.deepEqual([enviadas[0][0], enviadas[0][1].para], [{ token: "tok", dono: 4242 }, "dono"]);
   assert.match(enviadas[0][1].texto, /Vendas está esperando você/);
 });
 
-test("avisarNoTelegram: sem bot, sem Telegram do dono ou sem token não faz nada; falha de envio não lança", async (t) => {
+test("avisarNoTelegram: without bot, owner Telegram or token does nothing; send failure does not throw", async (t) => {
   const enviadas = [];
   assert.equal(await avisarNoTelegram({ raiz: raizCom(t, { bot: false }), agente: "vendas", dono: "ana", link: "/x" }, dep(enviadas)), false);
   assert.equal(await avisarNoTelegram({ raiz: raizCom(t, { telegram: false }), agente: "vendas", dono: "ana", link: "/x" }, dep(enviadas)), false);

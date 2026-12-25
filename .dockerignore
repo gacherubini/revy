@@ -1,4 +1,4 @@
-# Só o que a Revy usa em pé entra na imagem.
+# Only what Revy uses standing enters the image.
 .git
 .github
 **/node_modules
@@ -22,7 +22,7 @@ backups
 Dockerfile
 compose.yml
 .dockerignore
-# do app de desktop, só o supervisor
+# of the desktop app, only the supervisor
 desktop/*
 !desktop/local
 desktop/local/*

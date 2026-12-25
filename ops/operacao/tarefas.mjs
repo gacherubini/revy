@@ -1,4 +1,4 @@
-// Tarefas que o workspace declara em config/tarefas.json: scripts do cliente (ex.: tarefas/exemplo.mjs), fora do motor, rodados pela rodada lenta do timer no horário. `{ "<nome>": { "arquivo": "tarefas/x.mjs", "diarioAs": "06:00" | "cada": "1h", "env": ["VAR", ...] } }`. Mesmas regras de config/mcps.json (ops/agente/mcps-workspace.mjs). O script recebe só as variáveis declaradas, mais BRAIN_MOTOR e BRAIN_WORKSPACE, roda com cwd no workspace e importa do motor o que precisar; o que ele mexer vai no commit do git-sync da mesma rodada. Resultado no log das rotinas (estado/crons.log, linha com `tarefa` e sem `id`). Sem config/tarefas.json nada roda e nada é escrito.
+// Tasks the workspace declares in config/tarefas.json: client scripts (e.g. tarefas/exemplo.mjs), outside the engine, run by the timer slow run on schedule. `{ "<name>": { "arquivo": "tarefas/x.mjs", "diarioAs": "06:00" | "cada": "1h", "env": ["VAR", ...] } }`. Same rules as config/mcps.json (ops/agente/mcps-workspace.mjs). The script receives only the declared variables, plus BRAIN_MOTOR and BRAIN_WORKSPACE, runs with cwd in the workspace and imports from the engine what it needs; what it touches goes into the git-sync commit of the same run. Result in the routines log (estado/crons.log, line with `tarefa` and without `id`). Without config/tarefas.json nothing runs and nothing is written.
 import { spawn } from "node:child_process";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
@@ -23,18 +23,18 @@ const CHAVE_RESUMO = /^[a-z][a-zA-Z0-9]{0,30}$/;
 
 export const TEMPO_MAX_MS = 600000;
 
-// O `cada` em minutos, já validado contra CADA.
+// `cada` in minutes, already validated against CADA.
 function minutosDe(cada) {
   const [, n, unidade] = CADA.exec(cada);
   return Number(n) * (unidade === "h" ? 60 : 1);
 }
 
-// O primeiro motivo que impede a tarefa de existir; null quando ela vale.
+// The first reason that stops the task from existing; null when it is valid.
 function motivo(raiz, nome, m, env) {
   if (!NOME.test(nome)) return "nome inválido";
   if (!objetoSimples(m)) return "não é um objeto";
   const a = m.arquivo;
-  // A barra invertida é recusada, não trocada por "/": no Linux ela é letra de nome de arquivo.
+  // The backslash is refused, not replaced by "/": on Linux it is a filename character.
   if (typeof a !== "string" || !a.trim() || isAbsolute(a) || a.includes("\\") || !/\.(mjs|js)$/.test(a)) return "arquivo inválido";
   const abs = resolve(raiz, a);
   const rel = relative(resolve(raiz), abs);
@@ -61,7 +61,7 @@ export function lerTarefas(raiz, { env = process.env, registrar = registrarErro 
   const invalidas = [];
   const avisar = (nome, motivo) => {
     invalidas.push({ nome, motivo });
-    try { registrar(raiz, { origem: "timer", tipo: "tarefa-invalida", frase: `${nome}: ${motivo}`, unico: true }); } catch { /* log indisponível */ }
+    try { registrar(raiz, { origem: "timer", tipo: "tarefa-invalida", frase: `${nome}: ${motivo}`, unico: true }); } catch { /* log unavailable */ }
   };
   let dado;
   try {
@@ -101,7 +101,7 @@ function executar(abs, { cwd, env, tempoMaxMs }) {
   return new Promise((fim) => {
     let saida = "", erro = "", passou = false, filho;
     const cortar = (s) => (s.length > MAX_SAIDA ? s.slice(-MAX_SAIDA) : s);
-    // No POSIX o filho lidera o próprio grupo, para o timeout matar também os netos que herdaram o stdio.
+    // On POSIX the child leads its own group, so the timeout also kills grandchildren that inherited stdio.
     const grupo = lideraGrupo();
     try { filho = spawn(process.execPath, [abs], { cwd, env, windowsHide: true, detached: grupo, stdio: ["ignore", "pipe", "pipe"] }); }
     catch { return fim({ causa: "não iniciou", saida, erro }); }
@@ -121,12 +121,12 @@ function executar(abs, { cwd, env, tempoMaxMs }) {
     filho.stderr.on("data", (d) => { erro = cortar(erro + d); });
     filho.on("error", () => concluir("não iniciou"));
     filho.on("close", (codigo) => concluir(causaDe(codigo)));
-    // Um neto com o pipe aberto segura o 'close': no 'exit' esperamos um instante a saída e soltamos.
+    // A grandchild with the pipe open holds 'close': on 'exit' we wait a moment for the output and let go.
     filho.on("exit", (codigo) => { setTimeout(() => concluir(causaDe(codigo)), passou ? 0 : 500).unref(); });
   });
 }
 
-// A última linha não vazia, se for um objeto simples: só números finitos e booleanos, nas 10 primeiras chaves válidas.
+// The last non-empty line, if it is a simple object: only finite numbers and booleans, in the first 10 valid keys.
 function resumoDe(saida) {
   const linhas = String(saida ?? "").split("\n").filter((l) => l.trim());
   if (!linhas.length) return undefined;
@@ -143,7 +143,7 @@ function resumoDe(saida) {
   return Object.keys(resumo).length ? resumo : undefined;
 }
 
-// A linha do Error, não o rodapé "Node.js v..." que o Node põe depois do stack.
+// The Error line, not the "Node.js v..." footer Node puts after the stack.
 function linhaDoErro(texto) {
   const linhas = String(texto ?? "").split("\n").map((l) => l.trim()).filter(Boolean);
   const comErro = linhas.find((l) => l.includes("Error:"));

@@ -1,5 +1,5 @@
-// A página /card/<n>/prints: todos os prints do QA de um card numa tela só, para o dono logado. HTML montado aqui, sem JavaScript
-// (a CSP da rota não deixa nenhum). Tudo que veio do card (título, nome de critério, nome de arquivo) passa por `escapar`.
+// The /card/<n>/prints page: all the QA screenshots of a card on a single screen, for the signed-in owner. HTML built here, without JavaScript
+// (the route CSP allows none). Everything that came from the card (title, criterion name, file name) goes through `escapar`.
 import { escapar } from '../publico/personagens.mjs';
 
 export const CSP_DOS_PRINTS = "default-src 'none'; img-src 'self'; style-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
@@ -7,7 +7,7 @@ const APAGADOS = 'Os prints deste card já foram apagados. Eles ficam guardados 
 const SEM_PRINT = 'Este card não tem prints.';
 
 const urlDoPrint = (numero, nome) => `/api/esteira/print?numero=${encodeURIComponent(numero)}&nome=${encodeURIComponent(nome)}`;
-// Do print, os critérios que o citam (na ordem deles) e se algum falhou. Só entram os prints que existem na pasta.
+// From the screenshot, the criteria that cite it (in their order) and whether any failed. Only screenshots that exist in the folder go in.
 function agrupar(criterios, prints) {
   const existentes = new Set(prints), porNome = new Map();
   for (const c of Array.isArray(criterios) ? criterios : []) {
@@ -19,7 +19,7 @@ function agrupar(criterios, prints) {
       porNome.set(nome, g);
     }
   }
-  // Falhas primeiro, na ordem dos critérios que falharam; depois o resto, na ordem em que os critérios citaram cada print.
+  // Failures first, in the order of the failed criteria; then the rest, in the order the criteria cited each screenshot.
   const falhas = [...new Set((Array.isArray(criterios) ? criterios : []).filter((c) => c && !c.passou).flatMap((c) => (Array.isArray(c.prints) ? c.prints : [])).filter((n) => porNome.has(n)))];
   const resto = [...porNome.keys()].filter((n) => !falhas.includes(n));
   return { citados: [...falhas, ...resto].map((n) => porNome.get(n)), soltos: prints.filter((n) => !porNome.has(n)) };

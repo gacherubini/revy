@@ -1,5 +1,5 @@
-// "Trocar a conta" no navegador: o menu "…" da tarefa, o botão no aviso de tarefa parada pela conta (quadro, popup e conversa do
-// card) e o seletor do chat no card. Rotas /api/esteira stubadas. Prints: TROCA_CONTA_FOTOS=<pasta>.
+// "Switch account" in browser: task "…" menu, button in notice of task stopped by account (board, popup and card
+// conversation) and card chat selector. /api/esteira routes stubbed. Screenshots: TROCA_CONTA_FOTOS=<folder>.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
@@ -24,7 +24,7 @@ const T = {
 const parado = (i, extra = {}) => tarefa(7, 'na-fila', { titulo: T[i].titulo, contaParada: 'limite', podeTrocarConta: true, motivo: 'limite da conta pessoal', retomarEm: new Date(AGORA + 3 * 3600000).toISOString(), papeis: [], podeTrocarNivel: false, progresso: { pct: 40, corrigindo: false, frase: T[i].frase }, ...extra });
 const travado = (i) => tarefa(8, 'travou', { titulo: T[i].titulo, contaParada: 'login', podeTrocarConta: true, motivo: T[i].login, acao: { tipo: 'retomar' }, esperandoVoce: true, progresso: { pct: 40, corrigindo: false, frase: T[i].login } });
 const itens = (p) => p.locator('.tf-menu [role^=menuitem]');
-// Cada linha do menu: altura, recuo do texto e do ícone, contados da borda do menu.
+// Each menu line: height, text and icon indent, counted from menu edge.
 const linhas = (p) => p.evaluate(() => { const m = document.querySelector('.tf-menu').getBoundingClientRect(); return [...document.querySelectorAll('.tf-menu [role^=menuitem]')].map((x) => { const r = x.getBoundingClientRect(), de = (el) => (el ? Math.round(el.getBoundingClientRect().left - m.left) : null); return { texto: x.querySelector('b').textContent, altura: Math.round(r.height), linha: de(x), icone: de(x.querySelector('svg.tf-i')), rotulo: de(x.querySelector('b')) }; }); });
 async function menuInteiro(p, altura) {
   const l = await linhas(p), [um] = l;
@@ -32,7 +32,7 @@ async function menuInteiro(p, altura) {
   for (const x of l) assert.deepEqual([x.altura, x.linha, x.icone, x.rotulo], [altura, um.linha, um.icone, um.rotulo], x.texto);
   assert.ok(um.icone >= 14, `o ícone encosta na borda: ${um.icone}`);
 }
-// O menu aberto num aviso: alinhado à esquerda do botão e dentro da área da conversa.
+// Menu open in notice: aligned left of button and inside conversation area.
 async function dentroDaConversa(p, botao, largura) {
   const [m, b, c] = [await p.locator('.tf-menu').boundingBox(), await botao.boundingBox(), await p.locator('#conversa').boundingBox()];
   assert.ok(m.x >= c.x && m.x + m.width <= Math.min(largura, c.x + c.width), `menu ${m.x}+${m.width} fora de ${c.x}+${c.width}`);
@@ -40,7 +40,7 @@ async function dentroDaConversa(p, botao, largura) {
 }
 
 for (const idioma of ['pt', 'en']) for (const [tela, [largura, altura]] of Object.entries(TELAS)) {
-  test(`quadro e popup: aviso com o botão, menu com o uso e a troca (${idioma}, ${tela})`, sem, async (t) => {
+  test(`board and popup: notice with button, menu with use and swap (${idioma}, ${tela})`, sem, async (t) => {
     const x = T[idioma];
     const { p, estado } = await abrirQuadro(t, nav ??= await navegar(CHROME), { largura, altura, idioma, cards: [parado(idioma), travado(idioma)] });
     await p.locator('[data-k=col-fila]').click();
@@ -64,7 +64,7 @@ for (const idioma of ['pt', 'en']) for (const [tela, [largura, altura]] of Objec
   });
 }
 
-// ---- A conversa do card ----
+// ---- The card conversation ----
 const CARD = ID(8);
 async function conversa(t, idioma, card, { largura, altura }, chat = null) {
   const raiz = await mkdtemp(join(tmpdir(), 'troca-conta-')); t.after(() => rm(raiz, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 }));
@@ -109,7 +109,7 @@ async function conversa(t, idioma, card, { largura, altura }, chat = null) {
 }
 
 for (const idioma of ['pt', 'en']) for (const [tela, [largura, altura]] of Object.entries(TELAS)) {
-  test(`conversa do card: o botão no aviso do limite troca a conta (${idioma}, ${tela})`, sem, async (t) => {
+  test(`card conversation: limit notice button swaps account (${idioma}, ${tela})`, sem, async (t) => {
     const x = T[idioma], card = { ...parado(idioma, { numero: 8 }), numero: 8, conversa: CARD };
     const { p, estado } = await conversa(t, idioma, card, { largura, altura });
     const botao = p.locator('.es-troca-conta button');
@@ -124,7 +124,7 @@ for (const idioma of ['pt', 'en']) for (const [tela, [largura, altura]] of Objec
   });
 }
 
-test('conversa do card com o login vencido: o botão fica no card que travou, e o seletor do chat também troca', sem, async (t) => {
+test('card conversation with expired login: button stays on stuck card, chat selector swaps too', sem, async (t) => {
   const card = { ...travado('pt'), conversa: CARD };
   const { p, estado } = await conversa(t, 'pt', card, { largura: 1440, altura: 900 });
   await p.locator('.es-troca-conta button').waitFor(); await foto(p, 'conversa-login-computador-pt');
@@ -135,7 +135,7 @@ test('conversa do card com o login vencido: o botão fica no card que travou, e 
 });
 
 for (const idioma of ['pt', 'en']) for (const [tela, [largura, altura]] of Object.entries(TELAS)) for (const motivo of ['limite', 'login']) {
-  test(`conversa principal: a tarefa parada (${motivo}) pede a troca de conta, e o bloco some quando ela anda (${idioma}, ${tela})`, sem, async (t) => {
+  test(`main conversation: the stopped task (${motivo}) asks account swap, block vanishes when it moves (${idioma}, ${tela})`, sem, async (t) => {
     const x = T[idioma], de = { conversa: ID(7), desde: new Date(AGORA - 30000).toISOString() };
     const card = motivo === 'limite' ? parado(idioma, de) : parado(idioma, { ...de, contaParada: 'login', retomarEm: null, motivo: 'login da conta pessoal expirado' });
     const { p, estado } = await conversa(t, idioma, card, { largura, altura }, true);

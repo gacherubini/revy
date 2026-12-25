@@ -1,5 +1,5 @@
--- Custo de cada resposta do painel (o costUsd que o gateway devolve), para o total da conversa, o do mês e
--- o teto do Claude por pessoa (spec do banco, seção 6). A conversa guarda o modelo e o esforço escolhidos.
+-- Cost of each dashboard reply (the costUsd the gateway returns), for the conversation total, the monthly one and
+-- the Claude cap per person (database spec, section 6). The conversation keeps the chosen model and effort.
 create table gastos (
   id bigserial primary key,
   pessoa text not null,

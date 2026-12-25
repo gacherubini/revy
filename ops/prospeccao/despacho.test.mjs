@@ -17,14 +17,14 @@ import { listarPendencias } from "./pendencias.mjs";
 import { guardaDaProspeccao, ultimaNossa } from "./whatsapp/guarda.mjs";
 
 const comBanco = { skip: semBanco };
-const DIA = Date.parse("2026-12-03T15:00:00Z"); // quinta, 12h em SP
-const NOITE = Date.parse("2026-12-03T22:00:00Z"); // 19h em SP: fechado
-const ABRE = Date.parse("2026-12-04T12:00:00Z"); // sexta, 9h em SP
+const DIA = Date.parse("2026-12-03T15:00:00Z"); // Thursday, 12h in SP
+const NOITE = Date.parse("2026-12-03T22:00:00Z"); // 19h in SP: closed
+const ABRE = Date.parse("2026-12-04T12:00:00Z"); // Friday, 9h in SP
 const NICHO = { slug: "marmoraria", nome: "Marmoraria", canal: "whatsapp", buscas: ["marmoraria"], cidades: [{ nome: "Canoas", lat: -29.9, lon: -51.1 }], entra: ["m[áa]rmor"], corta: [], link: "https://exemplo.test/site" };
 const SEM_ENSAIO = Object.fromEntries(Object.keys(PROSPECCAO_PADRAO.ensaio).map((k) => [k, false]));
 
 let n = 0;
-/** Um socket falso que conta `sendMessage`; a sessão falsa grava o eco do envio pela guarda de verdade. */
+/** Fake socket counting `sendMessage`; fake session writes send echo by real guard. */
 async function montar(t, { liberado = false, ligado = true, ensaio = PROSPECCAO_PADRAO.ensaio, esperaAckMs = 20, estado = "ligada", agora = DIA, extraDespacho = {} } = {}) {
   const banco = await bancoDeTeste(t, { migrado: true });
   const raiz = mkdtempSync(join(tmpdir(), "despacho-"));
@@ -76,7 +76,7 @@ async function montar(t, { liberado = false, ligado = true, ensaio = PROSPECCAO_
   return { banco, raiz, ctx, sessao, despacho, guarda, chegada, novoLead, conversaDe, abertura, estadoDe };
 }
 
-test("envio desligado: nada sai e nasce uma pendência de ensaio com o texto renderizado", comBanco, async (t) => {
+test("sending off: nothing goes and a dry-run pending is born with rendered text", comBanco, async (t) => {
   const c = await montar(t, { liberado: false });
   const { lead, envio } = await c.abertura();
   assert.equal(await c.despacho.tique("vendas"), "ensaio");
@@ -90,7 +90,7 @@ test("envio desligado: nada sai e nasce uma pendência de ensaio com o texto ren
   assert.equal((await lerLead(c.banco, lead)).etapa, "fila");
 });
 
-test("aprovado à força no banco com a liberação falsa continua ensaio", comBanco, async (t) => {
+test("force approved in database with false release stays dry run", comBanco, async (t) => {
   const c = await montar(t, { liberado: false, ensaio: SEM_ENSAIO });
   const { envio } = await c.abertura();
   await marcarEnvio(c.banco, envio, { aprovado: true });
@@ -98,7 +98,7 @@ test("aprovado à força no banco com a liberação falsa continua ensaio", comB
   assert.equal(c.ctx.mandadas.length, 0);
 });
 
-test("com a constante do código (liberada): interruptor ligado e sem ensaio sai direto, sem pendência; desligado nada sai", comBanco, async (t) => {
+test("with code constant (released): switch on and no dry run goes direct, without pending; off nothing goes", comBanco, async (t) => {
   const c = await montar(t, { ensaio: SEM_ENSAIO, extraDespacho: { liberado: ENVIO_LIBERADO } });
   await c.abertura();
   assert.equal(await c.despacho.tique("vendas"), "enviado");
@@ -110,7 +110,7 @@ test("com a constante do código (liberada): interruptor ligado e sem ensaio sai
   assert.equal(d.ctx.mandadas.length, 0);
 });
 
-test("liberado, ligado e sem ensaio: sai, registra abordada, conta no teto, marca servidor e não assume o lead", comBanco, async (t) => {
+test("released, on and no dry run: goes, records abordada, counts in cap, marks server and does not take over lead", comBanco, async (t) => {
   const c = await montar(t, { liberado: true, ensaio: SEM_ENSAIO });
   const { lead, envio } = await c.abertura();
   assert.equal(await c.despacho.tique("vendas"), "enviado");
@@ -130,7 +130,7 @@ test("liberado, ligado e sem ensaio: sai, registra abordada, conta no teto, marc
   assert.equal(teto.n, 1);
 });
 
-test("o eco do envio chega antes do rastro do servidor: a resposta não deixa o lead assumido", comBanco, async (t) => {
+test("send echo arrives before server trail: reply does not leave lead taken over", comBanco, async (t) => {
   const c = await montar(t, { liberado: true, ensaio: SEM_ENSAIO });
   const lead = await c.novoLead({ etapa: "abordada", abordadaEm: new Date(DIA - 3_600_000).toISOString(), ultimaDelaEm: new Date(DIA - 60_000).toISOString() });
   await c.conversaDe(lead, [{ deMim: false, texto: "oi", ts: DIA - 60_000 }]);
@@ -141,7 +141,7 @@ test("o eco do envio chega antes do rastro do servidor: a resposta não deixa o 
   assert.equal((await lerLead(c.banco, lead)).assumida, false);
 });
 
-test("caiu entre sendMessage e registrar: recuperar registra sem confirmação e não manda de novo", comBanco, async (t) => {
+test("fell between sendMessage and registrar: recuperar records unconfirmed and does not resend", comBanco, async (t) => {
   const c = await montar(t, { liberado: true, ensaio: SEM_ENSAIO });
   const { lead, envio } = await c.abertura();
   await marcarEnvio(c.banco, envio, { estado: "enviando", texto: "Oi, tudo bem? Aqui é Lia." });
@@ -153,7 +153,7 @@ test("caiu entre sendMessage e registrar: recuperar registra sem confirmação e
   assert.equal(c.ctx.mandadas.length, 0);
 });
 
-test("sem ack em 20 s: enviado com confirmado false e o próximo tique não reenvia; o ack que chega depois confirma", comBanco, async (t) => {
+test("no ack in 20 s: sent with confirmado false and next tick does not resend; later ack confirms", comBanco, async (t) => {
   const c = await montar(t, { liberado: true, ensaio: SEM_ENSAIO, esperaAckMs: 30 });
   const { envio } = await c.abertura();
   assert.equal(await c.despacho.tique("vendas"), "enviado");
@@ -169,7 +169,7 @@ test("sem ack em 20 s: enviado com confirmado false e o próximo tique não reen
   assert.equal((await d.estadoDe(b.envio)).confirmado, true);
 });
 
-test("lead pediu para parar depois de pegar o envio e antes do sendMessage: recusa e nada sai", comBanco, async (t) => {
+test("lead asked to stop after send picked and before sendMessage: refuses and nothing goes", comBanco, async (t) => {
   const c = await montar(t, { liberado: true, ensaio: SEM_ENSAIO });
   const { lead, envio } = await c.abertura();
   c.ctx.ganchos.existe = () => mudarLead(c.banco, lead, (l) => { l.etapa = "perdido"; l.motivoPerda = "pediu para parar"; });
@@ -178,7 +178,7 @@ test("lead pediu para parar depois de pegar o envio e antes do sendMessage: recu
   assert.equal((await c.estadoDe(envio)).estado, "recusado");
 });
 
-test("fora do horário fica na fila e sai às 9h de SP", comBanco, async (t) => {
+test("off hours stays queued and goes at 9h SP", comBanco, async (t) => {
   const c = await montar(t, { liberado: true, ensaio: SEM_ENSAIO, agora: NOITE });
   const { envio } = await c.abertura();
   assert.equal(await c.despacho.tique("vendas"), "espera");
@@ -190,7 +190,7 @@ test("fora do horário fica na fila e sai às 9h de SP", comBanco, async (t) => 
   assert.equal(c.ctx.mandadas.length, 1);
 });
 
-test("o Trabalho do chat: fila parada fora do horário vira um evento só; recusa vira evento com o motivo, sem telefone", comBanco, async (t) => {
+test("chat Work: queue stopped off hours becomes one event; refusal becomes event with reason, without phone", comBanco, async (t) => {
   const c = await montar(t, { liberado: true, ensaio: SEM_ENSAIO, agora: NOITE });
   await c.abertura(); await c.abertura();
   assert.equal(await c.despacho.tique("vendas"), "espera");
@@ -206,7 +206,7 @@ test("o Trabalho do chat: fila parada fora do horário vira um evento só; recus
   assert.deepEqual(rows.map((r) => [Number(r.lead), r.dados]), [[lead, { tipo: "abertura", motivo: "lead sem telefone" }]]);
 });
 
-test("imagem fora de prints/ é recusada e nada sai", comBanco, async (t) => {
+test("image outside prints/ refused and nothing goes", comBanco, async (t) => {
   const c = await montar(t, { liberado: true, ensaio: SEM_ENSAIO });
   const lead = await c.novoLead({ etapa: "abordada", abordadaEm: new Date(DIA - 3_600_000).toISOString(), ultimaDelaEm: new Date(DIA - 60_000).toISOString() });
   await c.conversaDe(lead);
@@ -216,7 +216,7 @@ test("imagem fora de prints/ é recusada e nada sai", comBanco, async (t) => {
   assert.equal((await c.estadoDe(envio)).estado, "recusado");
 });
 
-test("segunda com print sai com a imagem e a legenda, passa na frente da abertura e não conta no intervalo", comBanco, async (t) => {
+test("second with screenshot goes with image and caption, jumps ahead of opening and does not count in interval", comBanco, async (t) => {
   const c = await montar(t, { liberado: true, ensaio: SEM_ENSAIO });
   writeFileSync(join(c.raiz, "prints", "1.png"), Buffer.from([137, 80, 78, 71]));
   const a = await c.abertura();
@@ -232,7 +232,7 @@ test("segunda com print sai com a imagem e a legenda, passa na frente da abertur
   assert.equal((await c.estadoDe(a.envio)).estado, "enviado");
 });
 
-test("20 aberturas na fila: a resposta enfileirada depois sai no primeiro sendMessage", comBanco, async (t) => {
+test("20 queued openings: reply queued later goes on first sendMessage", comBanco, async (t) => {
   const c = await montar(t, { liberado: true, ensaio: SEM_ENSAIO });
   for (let i = 0; i < 20; i += 1) await c.abertura();
   const lead = await c.novoLead({ etapa: "abordada", abordadaEm: new Date(DIA - 3_600_000).toISOString(), ultimaDelaEm: new Date(DIA - 60_000).toISOString() });
@@ -243,7 +243,7 @@ test("20 aberturas na fila: a resposta enfileirada depois sai no primeiro sendMe
   assert.equal((await c.estadoDe(resposta)).estado, "enviado");
 });
 
-test("agente pausado: a resposta sai e nenhuma abertura sai", comBanco, async (t) => {
+test("paused agent: reply goes and no opening goes", comBanco, async (t) => {
   const c = await montar(t, { liberado: true, ensaio: SEM_ENSAIO });
   await mudarControle(c.banco, "vendas", (x) => ({ ...x, pausado: true }));
   const a = await c.abertura();
@@ -256,7 +256,7 @@ test("agente pausado: a resposta sai e nenhuma abertura sai", comBanco, async (t
   assert.equal((await c.estadoDe(a.envio)).estado, "na-fila");
 });
 
-test("a abertura espera o intervalo entre frios; a resposta logo depois não espera", comBanco, async (t) => {
+test("opening waits cold interval; reply right after does not", comBanco, async (t) => {
   const c = await montar(t, { liberado: true, ensaio: SEM_ENSAIO });
   await c.abertura();
   const b = await c.abertura();
@@ -270,7 +270,7 @@ test("a abertura espera o intervalo entre frios; a resposta logo depois não esp
   assert.equal(c.ctx.mandadas.length, 2);
 });
 
-test("follow-up com mensagem nossa recente de outra rodada espera 1 h em vez de ser perdido", comBanco, async (t) => {
+test("follow-up with our recent message from another round waits 1 h instead of being lost", comBanco, async (t) => {
   const c = await montar(t, { liberado: true, ensaio: SEM_ENSAIO });
   const lead = await c.novoLead({ etapa: "viu-exemplo", abordadaEm: new Date(DIA - 5 * 86_400_000).toISOString(), exemploEm: new Date(DIA - 2 * 86_400_000).toISOString() });
   await c.conversaDe(lead, [{ deMim: true, texto: "oi", ts: DIA - 3_600_000, servidor: { papel: "resposta", rodada: 5 } }]);
@@ -281,7 +281,7 @@ test("follow-up com mensagem nossa recente de outra rodada espera 1 h em vez de 
   assert.equal(c.ctx.mandadas.length, 0);
 });
 
-test("recusa de abertura vira aviso nao-enviado sem texto de lead; sessão fora do ar não faz nada", comBanco, async (t) => {
+test("opening refusal becomes nao-enviado notice without lead text; dead session does nothing", comBanco, async (t) => {
   const c = await montar(t, { liberado: true, ensaio: SEM_ENSAIO });
   const { lead, envio } = await c.abertura({ etapa: "abordada" });
   assert.equal(await c.despacho.tique("vendas"), "recusado");
@@ -294,7 +294,7 @@ test("recusa de abertura vira aviso nao-enviado sem texto de lead; sessão fora 
   assert.equal((await d.estadoDe(x.envio)).estado, "na-fila");
 });
 
-test("acordar roda já, um envio por vez, e quem chega durante o envio roda de novo ao terminar", comBanco, async (t) => {
+test("acordar runs now, one send at a time, and arrivals during send run again on end", comBanco, async (t) => {
   const c = await montar(t, { liberado: true, ensaio: SEM_ENSAIO });
   const leads = [];
   for (let i = 0; i < 2; i += 1) {
@@ -313,7 +313,7 @@ test("acordar roda já, um envio por vez, e quem chega durante o envio roda de n
   assert.equal(c.ctx.maxOcupadas, 1);
 });
 
-test("o controle é relido antes de mandar: envio desligado no meio volta a ensaio, pausa segura o frio", comBanco, async (t) => {
+test("control reread before sending: sending off midway returns to dry run, pause holds cold", comBanco, async (t) => {
   const c = await montar(t, { liberado: true, ensaio: SEM_ENSAIO });
   const { envio } = await c.abertura();
   c.ctx.ganchos.existe = () => mudarControle(c.banco, "vendas", (x) => ({ ...x, envioLigado: false }));
@@ -323,7 +323,7 @@ test("o controle é relido antes de mandar: envio desligado no meio volta a ensa
   c.ctx.ganchos.existe = undefined;
   assert.equal(await c.despacho.tique("vendas"), "ensaio");
   assert.equal(c.ctx.mandadas.length, 0);
-  // Pausa no meio: o frio espera, nada sai.
+  // Pause midway: cold waits, nothing goes.
   const d = await montar(t, { liberado: true, ensaio: SEM_ENSAIO });
   const { envio: outro } = await d.abertura();
   d.ctx.ganchos.existe = () => mudarControle(d.banco, "vendas", (x) => ({ ...x, pausado: true }));
@@ -334,7 +334,7 @@ test("o controle é relido antes de mandar: envio desligado no meio volta a ensa
   assert.ok(new Date(e.ate).getTime() > DIA);
 });
 
-test("nicho pausado: a abertura fica na fila e nada sai; pausado no meio do envio também segura; a resposta sai", comBanco, async (t) => {
+test("paused niche: opening stays queued and nothing goes; paused mid send also holds; reply goes", comBanco, async (t) => {
   const c = await montar(t, { liberado: true, ensaio: SEM_ENSAIO });
   const { envio } = await c.abertura();
   c.ctx.ganchos.existe = () => salvarNicho(c.banco, { agente: "vendas", nicho: NICHO, estado: "pausado" });
@@ -349,13 +349,13 @@ test("nicho pausado: a abertura fica na fila e nada sai; pausado no meio do envi
   assert.equal((await c.estadoDe(envio)).estado, "na-fila");
 });
 
-test("agente sumido do registro não derruba o tique", comBanco, async (t) => {
+test("agent vanished from registry does not take down tick", comBanco, async (t) => {
   const c = await montar(t, { liberado: true, ensaio: SEM_ENSAIO, extraDespacho: { configDe: () => undefined } });
   await c.abertura();
   assert.equal(await c.despacho.tique("vendas"), "vazio");
 });
 
-test("chegada durante o envio do lead vai para a reconferência e roda ao fim do envio", comBanco, async (t) => {
+test("arrival during lead send goes to recheck and runs at send end", comBanco, async (t) => {
   const reconferir = new Set(), chamadas = [];
   const c = await montar(t, { liberado: true, ensaio: SEM_ENSAIO, extraDespacho: { reconferir, conferirDe: async (a) => { chamadas.push(a); } } });
   const { lead } = await c.abertura();
@@ -365,7 +365,7 @@ test("chegada durante o envio do lead vai para a reconferência e roda ao fim do
   assert.equal(reconferir.size, 0);
 });
 
-test("recusa 'ela escreveu de novo': o lead volta ao despertador e a rodada é acordada", comBanco, async (t) => {
+test("refusal 'she wrote again': lead returns to alarm and round woken", comBanco, async (t) => {
   const acordadas = [];
   const c = await montar(t, { liberado: true, ensaio: SEM_ENSAIO, extraDespacho: { despertar: (agente) => acordadas.push(agente) } });
   const lead = await c.novoLead({ etapa: "abordada", abordadaEm: new Date(DIA - 3_600_000).toISOString() });
@@ -378,7 +378,7 @@ test("recusa 'ela escreveu de novo': o lead volta ao despertador e a rodada é a
   assert.deepEqual(acordadas, ["vendas"]);
 });
 
-test("N9: resposta com chave PIX posta à mão na fila é barrada, nada sai e o lead vai para Esperando você", comBanco, async (t) => {
+test("N9: reply with PIX key hand put in queue is barred, nothing goes and lead goes to Waiting for you", comBanco, async (t) => {
   const c = await montar(t, { liberado: true, ensaio: SEM_ENSAIO });
   const avisosTelegram = [];
   const lead = await c.novoLead({ etapa: "respondeu", nomeExibicao: "Zuki", abordadaEm: new Date(DIA - 3_600_000).toISOString(), ultimaDelaEm: new Date(DIA - 60_000).toISOString() });
@@ -400,7 +400,7 @@ test("N9: resposta com chave PIX posta à mão na fila é barrada, nada sai e o 
   assert.ok(!JSON.stringify(avisosTelegram).includes("51999990001"));
 });
 
-test("N9: pendência de ensaio aprovada com PIX no texto também é barrada", comBanco, async (t) => {
+test("N9: approved dry-run pending with PIX in text also barred", comBanco, async (t) => {
   const c = await montar(t, { liberado: true, ensaio: SEM_ENSAIO });
   const lead = await c.novoLead({ etapa: "respondeu", abordadaEm: new Date(DIA - 3_600_000).toISOString(), ultimaDelaEm: new Date(DIA - 60_000).toISOString() });
   await c.conversaDe(lead, [{ deMim: false, texto: "oi", ts: DIA - 60_000 }]);
@@ -411,7 +411,7 @@ test("N9: pendência de ensaio aprovada com PIX no texto também é barrada", co
   assert.ok((await lerLead(c.banco, lead)).aguardandoDono);
 });
 
-// ---------- espera de gente antes de responder ----------
+// ---------- person wait before answering ----------
 const HORA_SP = (hhmm, dia = "2026-12-03") => Date.parse(`${dia}T${hhmm}-03:00`);
 async function respostaRecente(c, { ts = c.ctx.relogio - 2_000, texto = "Faço sim, quer ver?" } = {}) {
   const lead = await c.novoLead({ etapa: "abordada", abordadaEm: new Date(ts - 3_600_000).toISOString(), ultimaDelaEm: new Date(ts).toISOString() });
@@ -420,7 +420,7 @@ async function respostaRecente(c, { ts = c.ctx.relogio - 2_000, texto = "Faço s
   return { lead, conversa, envio, ts, texto };
 }
 
-test("resposta recém-gerada espera 20 s da mensagem dela sem segurar a fila; na hora sai com 'digitando…'", comBanco, async (t) => {
+test("freshly generated reply waits 20 s from her message without holding queue; then goes with 'typing…'", comBanco, async (t) => {
   const c = await montar(t, { liberado: true, ensaio: SEM_ENSAIO });
   const r = await respostaRecente(c);
   const a = await c.abertura();
@@ -429,7 +429,7 @@ test("resposta recém-gerada espera 20 s da mensagem dela sem segurar a fila; na
   const e = await c.estadoDe(r.envio);
   assert.deepEqual([e.estado, new Date(e.ate).getTime()], ["na-fila", alvo]);
   assert.deepEqual(c.ctx.agendados, [alvo - c.ctx.relogio]);
-  // Enquanto espera, o resto da fila anda.
+  // While waiting, rest of queue moves.
   assert.equal(await c.despacho.tique("vendas"), "enviado");
   assert.equal((await c.estadoDe(a.envio)).estado, "enviado");
   c.ctx.relogio = alvo;
@@ -439,7 +439,7 @@ test("resposta recém-gerada espera 20 s da mensagem dela sem segurar a fila; na
   assert.deepEqual(c.ctx.dormiu, [digitarMs(r.texto)]);
 });
 
-test("acordar: a resposta agendada não para o laço; a abertura atrás dela sai no mesmo acordar", comBanco, async (t) => {
+test("acordar: scheduled reply does not stop loop; opening behind goes in same acordar", comBanco, async (t) => {
   const c = await montar(t, { liberado: true, ensaio: SEM_ENSAIO });
   const r = await respostaRecente(c);
   const a = await c.abertura();
@@ -448,7 +448,7 @@ test("acordar: a resposta agendada não para o laço; a abertura atrás dela sai
   assert.equal((await c.estadoDe(r.envio)).estado, "na-fila");
 });
 
-test("ela escreve de novo durante a espera: na hora, a resposta velha é recusada e a rodada é acordada", comBanco, async (t) => {
+test("she writes again during wait: at the time, old reply refused and round woken", comBanco, async (t) => {
   const acordadas = [];
   const c = await montar(t, { liberado: true, ensaio: SEM_ENSAIO, extraDespacho: { despertar: (agente) => acordadas.push(agente) } });
   const r = await respostaRecente(c);
@@ -460,7 +460,7 @@ test("ela escreve de novo durante a espera: na hora, a resposta velha é recusad
   assert.deepEqual([c.ctx.mandadas.length, acordadas], [0, ["vendas"]]);
 });
 
-test("horário das respostas: 21:59 sai depois da espera; 22:01 e 07:59 ficam para as 8h", comBanco, async (t) => {
+test("answer hours: 21:59 goes after wait; 22:01 and 07:59 held to 8h", comBanco, async (t) => {
   const c = await montar(t, { liberado: true, ensaio: SEM_ENSAIO, agora: HORA_SP("21:59:00") });
   const tarde = await respostaRecente(c);
   assert.equal(await c.despacho.tique("vendas"), "agendado");
@@ -484,7 +484,7 @@ test("horário das respostas: 21:59 sai depois da espera; 22:01 e 07:59 ficam pa
   assert.equal(c.ctx.mandadas.length, 2);
 });
 
-test("resposta que vai a ensaio não espera: vira pedido no sino na hora", comBanco, async (t) => {
+test("reply going to dry run does not wait: becomes bell request at once", comBanco, async (t) => {
   const c = await montar(t, { liberado: true });
   await respostaRecente(c);
   assert.equal(await c.despacho.tique("vendas"), "ensaio");

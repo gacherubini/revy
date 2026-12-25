@@ -1,4 +1,4 @@
-// O Design desenha sem navegador: o motor fotografa a tela e retoma a sessão uma vez para ele conferir.
+// Design draws without browser: engine photographs screen and resumes session once for it to check.
 import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -21,7 +21,7 @@ async function rodarCard(t, design, cam) {
   return { banco, m, card, doDesign: m.chamadas.filter((c) => c.etapa === "design") };
 }
 
-test("Design fechado: fotografa, retoma a mesma sessão uma vez com as fotos e refaz a foto da tela corrigida", { skip: semBanco }, async (t) => {
+test("Design closed: photographs, resumes same session once with photos and retakes corrected screen photo", { skip: semBanco }, async (t) => {
   const cam = camera();
   let n = 0;
   const { banco, m, card, doDesign } = await rodarCard(t, (o) => tela(`Relatórios ${++n}`)(o), cam);
@@ -32,21 +32,21 @@ test("Design fechado: fotografa, retoma a mesma sessão uma vez com as fotos e r
   assert.ok(doDesign[1].texto.includes(join(pasta, "telas", "inicio-desktop.png")));
   assert.ok(doDesign[1].texto.includes(join(pasta, "telas", "inicio-celular.png")));
   assert.match(doDesign[1].texto, /Abra cada foto com Read/);
-  // A segunda foto é só para o QA: não abre outra conferência.
+  // The second photo is only for QA: opens no other check.
   assert.equal(cam.fotos.length, 2);
   assert.deepEqual((await tipos(banco, card.numero, "viu-a-tela")).map((e) => [e.dados.arquivos, e.dados.final === true]),
     [[["inicio-desktop.png", "inicio-celular.png"], false], [["inicio-desktop.png", "inicio-celular.png"], true]]);
   assert.equal((await lerCard(banco, card.numero)).estado, "spec-para-aprovar");
 });
 
-test("Conferência que não muda a tela não fotografa de novo", { skip: semBanco }, async (t) => {
+test("check not changing screen does not photograph again", { skip: semBanco }, async (t) => {
   const cam = camera();
   const { doDesign } = await rodarCard(t, tela("Relatórios"), cam);
   assert.equal(doDesign.length, 2);
   assert.equal(cam.fotos.length, 1);
 });
 
-test("Foto que falha, ou que lança, não segura o card", { skip: semBanco }, async (t) => {
+test("failing or throwing photo does not hold card", { skip: semBanco }, async (t) => {
   for (const resposta of [() => ({ ok: false, motivo: "sem Chromium" }), () => { throw new Error("caiu"); }]) {
     const cam = camera(resposta);
     const { banco, card, doDesign } = await rodarCard(t, tela("Relatórios"), cam);
@@ -57,11 +57,11 @@ test("Foto que falha, ou que lança, não segura o card", { skip: semBanco }, as
   }
 });
 
-test("Painel que reinicia no meio da conferência não a repete", { skip: semBanco }, async (t) => {
+test("dashboard restarting mid check does not repeat it", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const cam = camera();
   let n = 0;
-  // A segunda rodada do Design (a conferência) nunca termina: o painel "cai" nela.
+  // The second Design run (the check) never ends: the dashboard "crashes" in it.
   const m = montar(t, banco, { rodar: { ...comTela(true), design: (o) => (++n === 1 ? tela("Relatórios")(o) : new Promise(() => {})) }, fotografar: cam.fotografar });
   const card = await m.esteira.criarCard(PEDIDO);
   await ate(() => n === 2);

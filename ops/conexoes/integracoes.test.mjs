@@ -10,7 +10,7 @@ import { arquivoIntegracoes, arquivoPessoas } from "../comum/caminhos.mjs";
 
 const composio = () => ({ url: "${COMPOSIO_MCP_URL}", headers: { Authorization: "Bearer ${COMPOSIO_MCP_TOKEN}" }, tools: ["GMAIL_FETCH_EMAILS", "GOOGLEDRIVE_LIST_FILES"] });
 
-test('Composio Connect usa um adaptador que só expõe leituras concretas', () => {
+test('Composio Connect uses an adapter exposing only concrete reads', () => {
   const i = { composio: { ...composio(), modo: 'leitura', tools: ['GMAIL_FETCH_EMAILS', 'GOOGLEDRIVE_FIND_FILE'] } };
   const cfg = montarConfig({ gustavo: { dono: true }, ana: {} }, i);
   assert.equal(cfg.mcp.servers.composio, undefined);
@@ -20,7 +20,7 @@ test('Composio Connect usa um adaptador que só expõe leituras concretas', () =
   for (const tool of ['COMPOSIO_MULTI_EXECUTE_TOOL', 'COMPOSIO_REMOTE_BASH_TOOL', 'GOOGLESHEETS_EXECUTE_SQL']) assert.throws(() => montarConfig({ gustavo: { dono: true } }, { composio: { ...i.composio, tools: [tool] } }));
 });
 
-test("MCPs externos entram só no perfil escolhido como dono e só com tools explícitas", () => {
+test("external MCPs enter only in chosen profile as owner and only with explicit tools", () => {
   const config = montarConfig({ ana: { dono: true }, bia: { extra: { id: 2 } } }, { composio: composio() });
   assert.equal(config.mcp.servers.composio.url, "${COMPOSIO_MCP_URL}");
   assert.deepEqual(config.mcp.servers.composio.headers, { Authorization: "Bearer ${COMPOSIO_MCP_TOKEN}" });
@@ -33,18 +33,18 @@ test("MCPs externos entram só no perfil escolhido como dono e só com tools exp
   assert.ok(!config.agents.entries.bia.tools.allow.some((t) => t.startsWith("composio__")));
 });
 
-test("ter outros campos ou nome dono não concede acesso aos MCPs externos", () => {
+test("having other fields or name owner grants no external MCP access", () => {
   assert.throws(() => montarConfig({ dono: { extra: { id: 1 } } }, { composio: composio() }), /dono/);
   assert.throws(() => montarConfig({ ana: { dono: "true" } }), /dono/);
 });
 
-test("integração desativada não ganha servidor nem permissão", () => {
+test("disabled integration gets no server or permission", () => {
   const config = montarConfig({ ana: { dono: true } }, { composio: { ...composio(), ativa: false } });
   assert.equal(config.mcp.servers.composio, undefined);
   assert.ok(!config.agents.entries.ana.tools.allow.some((t) => t.startsWith("composio__")));
 });
 
-test("segredos literais, wildcard, integração desconhecida e campos extras são recusados", () => {
+test("literal secrets, wildcard, unknown integration and extra fields refused", () => {
   for (const integracoes of [
     { composio: { ...composio(), url: "https://exemplo.invalid/credencial" } },
     { composio: { ...composio(), headers: { Authorization: "Bearer valor-ficticio" } } },
@@ -56,7 +56,7 @@ test("segredos literais, wildcard, integração desconhecida e campos extras sã
   ]) assert.throws(() => montarConfig({ ana: { dono: true } }, integracoes), /integração/);
 });
 
-test("CLI lê integrações ao gerar a config, sem resolver credenciais do ambiente", () => {
+test("CLI reads integrations generating config, without resolving environment credentials", () => {
   const r = mkdtempSync(join(tmpdir(), "integracoes-"));
   mkdirSync(dirname(arquivoPessoas(r)), { recursive: true });
   writeFileSync(arquivoPessoas(r), JSON.stringify({ ana: { dono: true }, bia: {} }));
@@ -68,7 +68,7 @@ test("CLI lê integrações ao gerar a config, sem resolver credenciais do ambie
   assert.doesNotMatch(res.stdout, /credencial-ficticia-no-ambiente/);
 });
 
-test('nomes livres e modo oauth com URL literal https; segredos literais seguem recusados', () => {
+test('free names and oauth mode with literal https URL; literal secrets still refused', () => {
   const oauth = { login: 'oauth', nome: 'Linear', url: 'https://mcp.linear.app/mcp', tools: ['ler', 'buscar'] };
   const ok = validarIntegracoes({ linear: oauth });
   assert.deepEqual(ok.linear, { url: oauth.url, transport: 'streamable-http', login: 'oauth', nome: 'Linear', tools: ['buscar', 'ler'] });
@@ -87,14 +87,14 @@ test('nomes livres e modo oauth com URL literal https; segredos literais seguem 
 
 import { ehLeituraComposio } from "./integracoes.mjs";
 
-test('regra de leitura da Composio: verbo de leitura, sem escrita, sem meta-tools', () => {
+test('Composio read rule: read verb, no write, no meta-tools', () => {
   for (const t of ['GMAIL_FETCH_EMAILS', 'GOOGLESHEETS_BATCH_GET', 'CUSTOM_RD_STATION_CRM_DEALS_LIST', 'GOOGLECALENDAR_FIND_FREE_SLOTS', 'FIGMA_GET_FILE_NODES', 'GOOGLEDRIVE_LIST_PERMISSIONS']) assert.equal(ehLeituraComposio(t), true, t);
   for (const t of ['GMAIL_SEND_EMAIL', 'GMAIL_CREATE_EMAIL_DRAFT', 'GOOGLEDRIVE_DELETE_FILE', 'GOOGLESHEETS_UPDATE_VALUES_BATCH', 'GMAIL_GET_AND_DELETE', 'CUSTOM_RD_STATION_CRM_DEALS_CREATE', 'GOOGLECALENDAR_CALENDAR_LIST_WATCH', 'GMAIL_DOWNLOAD_THING', 'GMAIL_MODIFY_THING', 'COMPOSIO_SEARCH_TOOLS', 'COMPOSIO_GET_TOOL_SCHEMAS', 'COMPOSIO_MULTI_EXECUTE_TOOL', 'COMPOSIO_REMOTE_WORKBENCH', 'COMPOSIO_REMOTE_BASH_TOOL', 'GMAIL_GET_EXECUTE', 'GMAIL_THING', '', 'get emails']) assert.equal(ehLeituraComposio(t), false, t);
   assert.equal(ehLeituraComposio('GMAIL_FETCH_EMAILS', 'gmail'), true);
   assert.equal(ehLeituraComposio('GMAIL_FETCH_EMAILS', 'googledrive'), false);
 });
 
-test('toolkits: cada tool pertence a um app; leitura e escrita do app passam, executor não', () => {
+test('toolkits: each tool belongs to an app; app read and write pass, executor no', () => {
   const base = { url: '${COMPOSIO_MCP_URL}', modo: 'leitura' };
   const ok = validarIntegracoes({ composio: { ...base, toolkits: { custom_rd_station_crm: ['CUSTOM_RD_STATION_CRM_DEALS_LIST'], gmail: ['GMAIL_LIST_LABELS', 'GMAIL_FETCH_EMAILS'] } } }).composio;
   assert.deepEqual(ok.tools, ['CUSTOM_RD_STATION_CRM_DEALS_LIST', 'GMAIL_FETCH_EMAILS', 'GMAIL_LIST_LABELS']);
@@ -103,13 +103,13 @@ test('toolkits: cada tool pertence a um app; leitura e escrita do app passam, ex
   assert.deepEqual(legado.toolkits, { gmail: ['GMAIL_FETCH_EMAILS'] });
   assert.deepEqual(validarIntegracoes({ composio: { ...base, toolkits: { gmail: ['GMAIL_SEND_EMAIL', 'GMAIL_FETCH_EMAILS'] } } }).composio.tools, ['GMAIL_FETCH_EMAILS', 'GMAIL_SEND_EMAIL']);
   for (const toolkits of [{ gmail: ['GMAIL_RUN_SCRIPT'] }, { gmail: ['GOOGLEDRIVE_FIND_FILE'] }, []]) assert.throws(() => validarIntegracoes({ composio: { ...base, toolkits } }), /inválida/);
-  // Sem tool nenhuma a Composio vale (o catálogo preenche depois): app com lista vazia some, não recusa.
+  // Composio works without any tool (catalog fills later): app with empty list vanishes, does not refuse.
   assert.deepEqual(validarIntegracoes({ composio: { ...base, toolkits: { gmail: [] } } }).composio.tools, []);
   assert.throws(() => validarIntegracoes({ composio: { ...base, toolkits: { gmail: ['GMAIL_FETCH_EMAILS'] }, tools: ['GMAIL_FETCH_EMAILS'] } }), /inválida/);
   assert.throws(() => validarIntegracoes({ outra: { url: '${X}', toolkits: { gmail: ['GMAIL_FETCH_EMAILS'] }, tools: undefined } }), /inválida/);
 });
 
-test('contas: mais de uma por app, com id e rótulo; sem a lista nada muda', () => {
+test('accounts: more than one per app, with id and label; without list nothing changes', () => {
   const base = { url: '${COMPOSIO_MCP_URL}', modo: 'leitura', toolkits: { gmail: ['GMAIL_FETCH_EMAILS'], outlook: ['OUTLOOK_LIST_EVENTS'] } };
   const sem = validarIntegracoes({ composio: base }).composio;
   assert.equal('contas' in sem, false);
@@ -117,17 +117,17 @@ test('contas: mais de uma por app, com id e rótulo; sem a lista nada muda', () 
   assert.deepEqual(validarIntegracoes({ composio: { ...base, contas } }).composio.contas, contas);
   assert.deepEqual(validarIntegracoes({ composio: { ...base, contas: [] } }).composio.contas, undefined);
   for (const ruim of [
-    [{ app: 'gmail', conta: 'ca_aaa', rotulo: 'x' }, { app: 'gmail', conta: 'ca_bbb', rotulo: 'x' }], // rótulo repetido no app
-    [{ app: 'gmail', conta: 'ca_aaa', rotulo: 'a1' }, { app: 'outlook', conta: 'ca_aaa', rotulo: 'a2' }], // mesma conta duas vezes
-    [{ app: 'github', conta: 'ca_aaa', rotulo: 'a1' }], // app que não está nos toolkits
+    [{ app: 'gmail', conta: 'ca_aaa', rotulo: 'x' }, { app: 'gmail', conta: 'ca_bbb', rotulo: 'x' }], // repeated label in app
+    [{ app: 'gmail', conta: 'ca_aaa', rotulo: 'a1' }, { app: 'outlook', conta: 'ca_aaa', rotulo: 'a2' }], // same account twice
+    [{ app: 'github', conta: 'ca_aaa', rotulo: 'a1' }], // app not in toolkits
     [{ app: 'gmail', conta: 'ca aaa', rotulo: 'a1' }], [{ app: 'gmail', conta: 'ca_aaa', rotulo: 'Pessoal 1' }],
     [{ app: 'gmail', conta: 'ca_aaa', rotulo: 'a1', senha: 'x' }], [{ app: 'gmail', conta: 'ca_aaa' }], {}, 'gmail',
   ]) assert.throws(() => validarIntegracoes({ composio: { ...base, contas: ruim } }), /inválida/);
-  assert.throws(() => validarIntegracoes({ composio: { url: '${X}', tools: ['GMAIL_FETCH_EMAILS'], contas } }), /inválida/); // formato sem modo leitura
+  assert.throws(() => validarIntegracoes({ composio: { url: '${X}', tools: ['GMAIL_FETCH_EMAILS'], contas } }), /inválida/); // format without read mode
   assert.throws(() => validarIntegracoes({ outra: { url: '${X}', tools: ['x'], contas } }), /inválida/);
 });
 
-test("login direto não pode se chamar composio_x", async () => {
+test("direct login cannot be named composio_x", async () => {
   const { validarIntegracoes } = await import("./integracoes.mjs");
   assert.throws(() => validarIntegracoes({ composio_x: { login: "oauth", url: "https://x.test/mcp", tools: ["a"] } }));
 });

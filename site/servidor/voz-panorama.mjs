@@ -1,10 +1,10 @@
-// Panorama da conversa por voz. Ao abrir a chamada o servidor começa a buscar o que a pessoa costuma perguntar
-// (projetos, agenda, e-mail) e o navegador entrega cada camada ao Gemini assim que ela chega.
-// A voz responde dali na hora e só consulta o agente completo para detalhe.
+// Voice conversation overview. On opening the call the server starts fetching what the person usually asks
+// (projects, calendar, email) and the browser delivers each layer to Gemini as it arrives.
+// The voice answers from there at once and only queries the full agent for detail.
 //
-// Cada fonte devolve `{ fonte, texto }` curto e legível por voz. Falha, demora ou falta de conexão nunca derrubam
-// a chamada: a camada some (sem conexão) ou vira uma linha "indisponível agora" (erro, tempo).
-// Acesso: projeto restrito/privado só entra para quem pode ver (podeVer); Composio só para dono.
+// Each source returns `{ fonte, texto }`, short and readable by voice. Failure, delay or missing connection never bring down
+// the call: the layer vanishes (no connection) or becomes a line "unavailable now" (error, time).
+// Access: a restricted/private project only goes in for whoever can see (podeVer); Composio only for owner.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { FILTROS, paraItem } from '../../ops/conexoes/fontes-coleta.mjs';
@@ -21,13 +21,13 @@ export const LIMITE_CAMADA = 5000;
 export const LIMITE_TOTAL = 20000;
 export const TEMPO_FONTE_MS = 8000;
 const CONTROLES = new RegExp('[\\u0000-\\u0008\\u000b-\\u001f\\u007f-\\u009f\\u2028\\u2029]', 'g');
-// Faltou conexão no app: a camada é pulada em silêncio (diferente de erro, que vira "indisponível").
+// Missing connection in the app: the layer is skipped silently (unlike error, which becomes "unavailable").
 export class SemConexao extends Error {}
 
 const limpo = (s) => String(s ?? '').replace(CONTROLES, ' ').replace(/\s+/g, ' ').trim();
 const corta = (s, n) => { const t = limpo(s); return t.length > n ? `${t.slice(0, n - 1).trimEnd()}…` : t; };
 
-// Corta no limite sem deixar uma linha pela metade quando dá para evitar.
+// Cuts at the limit without leaving a line halfway when it can be avoided.
 export function limitar(texto, max) {
   const t = String(texto ?? '').trim();
   if (t.length <= max) return t;
@@ -40,8 +40,8 @@ const diaCurto = (iso) => data(iso, { weekday: 'short', day: '2-digit', month: '
 const hora = (iso) => data(iso, { hour: '2-digit', minute: '2-digit' });
 const dia = (iso) => data(iso, { day: '2-digit', month: '2-digit' });
 
-// ---- leitura da Composio ----
-// Sucesso: data.results[0].response.data. Falha: isError, com o motivo em data.results[0].error.
+// ---- Composio read ----
+// Success: data.results[0].response.data. Failure: isError, with the reason in data.results[0].error.
 export function lerCamadaComposio(r) {
   const t = r?.structuredContent ?? r?.content?.find((c) => c.type === 'text')?.text;
   let j;
@@ -55,7 +55,7 @@ export function lerCamadaComposio(r) {
   return d;
 }
 
-// ---- formatadores (puros) ----
+// ---- formatters (pure) ----
 export function formatarAgenda(d) {
   const eventos = (Array.isArray(d?.items) ? d.items : []).filter((e) => objeto(e) && e.status !== 'cancelled');
   if (!eventos.length) return 'Nenhum compromisso nos próximos 7 dias.';
@@ -76,7 +76,7 @@ export function formatarEmails(d) {
   }).join('\n');
 }
 
-// Projetos que a pessoa vê, com o que está vivo no MEMORY.md de cada um: responsável, etapa, prazo, pendência.
+// Projects the person sees, with what is alive in each one's MEMORY.md: owner, stage, deadline, pending item.
 const TIPOS_PANORAMA = ['responsável', 'etapa', 'prazo', 'pendência'];
 export function formatarProjetos(projetos) {
   if (!projetos.length) return 'Nenhum projeto.';
@@ -90,31 +90,31 @@ export function formatarProjetos(projetos) {
 export function projetosVisiveis(raiz, pessoa) {
   return listarProjetos(raiz).filter((p) => podeVer(raiz, pessoa, `Projects/${p.slug}`)).map((p) => {
     let texto = '';
-    try { texto = readFileSync(join(raiz, 'Projects', p.slug, 'MEMORY.md'), 'utf8'); } catch { /* projeto sem memória */ }
+    try { texto = readFileSync(join(raiz, 'Projects', p.slug, 'MEMORY.md'), 'utf8'); } catch { /* project without memory */ }
     const fatos = fatosDe(texto).filter((f) => TIPOS_PANORAMA.includes(f.tipo) && !f.substituido && !f.resolvido);
-    // Etapa e responsável são únicos: o fato mais novo vale.
+    // Stage and owner are unique: the newest fact counts.
     const vistos = new Set();
     const vivos = [...fatos].sort((a, b) => (a.data < b.data ? 1 : -1)).filter((f) => (f.tipo === 'prazo' || f.tipo === 'pendência') || (vistos.has(f.tipo) ? false : vistos.add(f.tipo)));
     return { nome: p.nome || p.slug, cliente: p.cliente ?? '', fatos: vivos.slice(0, 8) };
   });
 }
 
-// ---- fontes ----
-// Uma fonte é { id, nome, ler: async () => texto | null }. `ler` pode lançar SemConexao (camada some) ou qualquer erro
-// (vira "indisponível"). O texto vazio some.
+// ---- sources ----
+// A source is { id, nome, ler: async () => texto | null }. `ler` may throw SemConexao (layer vanishes) or any error
+// (becomes "unavailable"). Empty text vanishes.
 export function fontesDaPessoa({ raiz, pessoa, dono, agora = Date.now, chamar, env = process.env }) {
-  // O nome vem do perfil (ou do slug): sem ele a voz chamava a pessoa por um nome inventado.
+  // The name comes from the profile (or slug): without it the voice called the person by an invented name.
   const fontes = [
     { id: 'pessoa', nome: 'Com quem você fala', ler: async () => `Você está falando com ${nomeDe(raiz, pessoa)}.` },
     { id: 'projetos', nome: 'Projetos', ler: async () => formatarProjetos(projetosVisiveis(raiz, pessoa)) },
   ];
   if (!dono) return fontes;
-  // Cada fonte lê todas as contas que este dono pode usar (as da empresa e as dele: ops/conexoes/composio-donas.mjs),
-  // uma chamada por conta, em paralelo, com `account`. Com mais de uma conta, cada bloco leva o apelido.
+  // Each source reads all accounts this owner can use (the company ones and theirs: ops/conexoes/composio-donas.mjs),
+  // one call per account, in parallel, with `account`. With more than one account, each block takes the nickname.
   let composio;
   const clienteC = () => { composio ??= chamar ?? chamarComposio({ raiz }); if (!composio) throw new SemConexao("Composio não configurada"); return composio; };
   const contasDe = async (app) => {
-    const registro = contasDoRegistro(raiz); // sem rede; antes da migração consulta a Composio
+    const registro = contasDoRegistro(raiz); // no network; before the migration queries Composio
     return registro ? registro.filter((c) => c.toolkit === app && podeUsar(c, pessoa, dono)) : contasPermitidas(raiz, pessoa, app, { chamar: clienteC(), dono });
   };
   const porConta = async (tool, app, args, formatar) => {
@@ -133,9 +133,9 @@ export function fontesDaPessoa({ raiz, pessoa, dono, agora = Date.now, chamar, e
   return fontes;
 }
 
-// ---- execução ----
-// Começa todas as fontes de uma vez. Devolve as camadas na ordem das fontes; `promessa` de cada uma nunca rejeita:
-// resolve `{ fonte, texto }` ou `null` (nada a mostrar). O teto total vale na ordem de chegada.
+// ---- execution ----
+// Starts all sources at once. Returns the layers in source order; each one's `promessa` never rejects:
+// resolves `{ fonte, texto }` or `null` (nothing to show). The total cap counts in arrival order.
 export function iniciarPanorama({ fontes, tempoMs = TEMPO_FONTE_MS, limiteCamada = LIMITE_CAMADA, limiteTotal = LIMITE_TOTAL, registrar = (m) => console.error(m), agendar = setTimeout, desagendar = clearTimeout }) {
   let usado = 0;
   return fontes.map((f) => ({

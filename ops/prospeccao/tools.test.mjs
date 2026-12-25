@@ -1,4 +1,4 @@
-// Tools do agente de Prospecção: o que o dono vê de um lead, o perfil de cada execução e o rascunho de nicho.
+// Prospecting agent tools: what owner sees of a lead, profile of each run and niche draft.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -26,7 +26,7 @@ const dono = { agente: "vendas", perfil: "dono", dono: "ana", execucao: null };
 const lead = (banco, extra = {}) => inserirLead(banco, { agente: "vendas", canal: "whatsapp", nicho: "marmoraria", nome: "Loja Exemplo", cidade: "Canoas", ...extra });
 const tools = (banco, extra = {}) => criarTools({ banco, buscas: { iniciar: async () => assert.fail("sem busca") }, raiz: "/nao-usada", agora: () => AGORA, ...extra });
 
-test("visaoDoDono: só a lista fechada; o nome do Maps vai cortado em 80 e marcado como dado", () => {
+test("visaoDoDono: closed list only; Maps name goes cut at 80 and marked as data", () => {
   const l = {
     id: 5, agente: "vendas", canal: "whatsapp", nicho: "marmoraria", nome: INJECAO, cidade: "Canoas", categoria: INJECAO, site: "https://x.example", endereco: INJECAO,
     notas: INJECAO, motivo: INJECAO, motivoPerda: INJECAO, telefone: "+5551999990001", nota: 4.5, avaliacoes: 30, grupo: "sem-site", etapa: "fila", assumida: false,
@@ -43,7 +43,7 @@ test("visaoDoDono: só a lista fechada; o nome do Maps vai cortado em 80 e marca
   assert.equal(visaoDoDono(l).nomeDoMaps, undefined, "sem o pedido, o nome nem sai");
 });
 
-test("perfil: tool fora do perfil é recusada, e os nomes saem com o prefixo do servidor", comBanco, async (t) => {
+test("profile: tool outside profile refused, and names come with server prefix", comBanco, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const ferramentas = tools(banco);
   await assert.rejects(ferramentas.executar({ ...dono, perfil: "respostas" }, "nichos", {}), /tool indisponível/);
@@ -55,7 +55,7 @@ test("perfil: tool fora do perfil é recusada, e os nomes saem com o prefixo do 
   assert.deepEqual(definicoesDoPerfil("dono").map((d) => d.name), PERFIS.dono);
 });
 
-test("lead de outro agente é 'lead não encontrado'; a fila filtra por nicho e marca o nome como dado", comBanco, async (t) => {
+test("another agent's lead is 'lead não encontrado'; queue filters by niche and marks name as data", comBanco, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const meu = await lead(banco, { nome: INJECAO });
   await lead(banco, { nicho: "outro", nome: "Outra Loja" });
@@ -71,7 +71,7 @@ test("lead de outro agente é 'lead não encontrado'; a fila filtra por nicho e 
   assert.equal(fila.leads[0].nomeDoMaps.dado.length, 80);
 });
 
-test("rascunho_nicho: pendência com versao e base do banco, persona só nos dados, molde no nicho, e instagram recusado", comBanco, async (t) => {
+test("rascunho_nicho: pending with version and base from database, persona only in data, mold in niche, and instagram refused", comBanco, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const raizMoldes = mkdtempSync(join(tmpdir(), "moldes-"));
   t.after(() => rmSync(raizMoldes, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
@@ -103,7 +103,7 @@ test("rascunho_nicho: pendência com versao e base do banco, persona só nos dad
   assert.equal((await listarPendencias(banco)).length, 1);
 });
 
-test("rascunho_nicho de novo (o Ajustar do chat): a proposta aberta de mesmo nome ou slug sai recusada pelo sistema e o rascunho dela vai junto; nicho ativo continua barrando", comBanco, async (t) => {
+test("rascunho_nicho again (chat Adjust): open proposal of same name or slug comes out refused by system and its draft goes along; active niche still bars", comBanco, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const ferramentas = tools(banco);
   const primeira = await ferramentas.executar(dono, "rascunho_nicho", { ...NICHO, slug: undefined, nome: "Pet shop", entra: ["pet"] });
@@ -112,15 +112,15 @@ test("rascunho_nicho de novo (o Ajustar do chat): a proposta aberta de mesmo nom
   assert.deepEqual(rows.map((r) => [Number(r.id), r.estado, r.decidida_por]), [[primeira.pendencia, "recusada", "sistema"], [segunda.pendencia, "aberta", null]]);
   const nichos = await listarNichos(banco, "vendas");
   assert.deepEqual(nichos.map((n) => [n.slug, n.estado, n.entra]), [[segunda.slug, "rascunho", ["banho e tosa"]]]);
-  // Pelo slug também troca, mesmo com outro nome.
+  // By slug swaps too, even with another name.
   const terceira = await ferramentas.executar(dono, "rascunho_nicho", { ...NICHO, slug: segunda.slug, nome: "Pet shop e banho" });
   assert.equal((await listarPendencias(banco)).map((p) => p.id).join(), String(terceira.pendencia));
-  // Ativo não é proposta aberta: o mesmo slug segue 409.
+  // Active is not open proposal: same slug follows 409.
   await salvarNicho(banco, { agente: "vendas", nicho: NICHO, estado: "ativo" });
   await assert.rejects(ferramentas.executar(dono, "rascunho_nicho", { ...NICHO, nome: "Marmoraria 2" }), (e) => e.status === 409);
 });
 
-test("rascunho_texto de novo na mesma chave troca a proposta aberta; outra chave não mexe", comBanco, async (t) => {
+test("rascunho_texto again on same key swaps open proposal; other key untouched", comBanco, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const f = tools(banco);
   const a = await f.executar(dono, "rascunho_texto", { chave: "abertura", texto: "um" });
@@ -130,7 +130,7 @@ test("rascunho_texto de novo na mesma chave troca a proposta aberta; outra chave
   assert.deepEqual((await listarPendencias(banco, { estado: "recusada" })).map((p) => [p.id, p.decididaPor]), [[a.pendencia, "sistema"]]);
 });
 
-test("proposta de texto e de nicho avisa o dono no Telegram uma vez, com o link do chat do agente; sem dono, nada; falha não desfaz", comBanco, async (t) => {
+test("text and niche proposal warns owner on Telegram once, with agent chat link; without owner, nothing; failure does not undo", comBanco, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const raiz = mkdtempSync(join(tmpdir(), "aviso-proposta-"));
   t.after(() => rmSync(raiz, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
@@ -153,7 +153,7 @@ test("proposta de texto e de nicho avisa o dono no Telegram uma vez, com o link 
   assert.match(r.aviso, /cartão do texto/);
 });
 
-test("rascunho_texto: a base vem do banco, não do argumento", comBanco, async (t) => {
+test("rascunho_texto: base comes from database, not argument", comBanco, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   await novaVersao(banco, { agente: "vendas", chave: "abertura", texto: "um", autor: "dono" });
   const feito = await tools(banco).executar(dono, "rascunho_texto", { chave: "abertura", texto: "dois", base: 77, versao: 77 });
@@ -163,7 +163,7 @@ test("rascunho_texto: a base vem do banco, não do argumento", comBanco, async (
   assert.equal(p.dados.versao, undefined);
 });
 
-test("pesquisar_nicho só devolve o que o servidor já sabe: nenhuma rede", comBanco, async (t) => {
+test("pesquisar_nicho only returns what server already knows: no network", comBanco, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   await salvarNicho(banco, { agente: "vendas", nicho: NICHO, estado: "ativo" });
   const rede = globalThis.fetch;
@@ -177,7 +177,7 @@ test("pesquisar_nicho só devolve o que o servidor já sabe: nenhuma rede", comB
   assert.equal((await lerNicho(banco, "vendas", "marmoraria")).versao, 1);
 });
 
-test("estado: só números, com o ritmo da ficha do agente", comBanco, async (t) => {
+test("estado: numbers only, with agent record pace", comBanco, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const raiz = mkdtempSync(join(tmpdir(), "tools-"));
   t.after(() => rmSync(raiz, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 }));
@@ -189,7 +189,7 @@ test("estado: só números, com o ritmo da ficha do agente", comBanco, async (t)
   assert.ok(!JSON.stringify(e).includes("IGNORE"));
 });
 
-test("pesquisar_nicho: a lista ignorar vai como contagem e amostra cortada, marcada como dado", comBanco, async (t) => {
+test("pesquisar_nicho: ignorar list goes as count and cut sample, marked as data", comBanco, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   await salvarListas(banco, "vendas", { ignorar: Array.from({ length: 60 }, (_, i) => `loja ${i} ${"x".repeat(90)}`) });
   const { listas } = await tools(banco).executar(dono, "pesquisar_nicho", {});
@@ -198,7 +198,7 @@ test("pesquisar_nicho: a lista ignorar vai como contagem e amostra cortada, marc
   assert.ok(listas.ignorar.amostra.every((i) => i.dado.length === 80));
 });
 
-test("passar_ao_dono: marca o lead como esperando o dono (interesse), avisa e não grava preço nem PIX", comBanco, async (t) => {
+test("passar_ao_dono: marks lead waiting owner (interest), warns and writes neither price nor PIX", comBanco, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const id = await lead(banco, { etapa: "negociando" });
   const avisos = [];
@@ -212,31 +212,31 @@ test("passar_ao_dono: marca o lead como esperando o dono (interesse), avisa e n�
   assert.equal(visaoDoDono(depois).aguardandoDono, true);
   assert.deepEqual(avisos.map((a) => [a.agente, a.dono]), [["vendas", "ana"]]);
   assert.ok(!/pix|R\$/i.test(JSON.stringify(depois.aguardandoDono) + JSON.stringify(avisos)));
-  // Aviso que falha não desfaz a passagem.
+  // Failing notice does not undo pass.
   const id2 = await lead(banco, { nome: "Outra" });
   const r2 = await tools(banco, { avisar: async () => { throw new Error("push fora"); } }).executar(dono, "passar_ao_dono", { id: id2, motivo: "quer começar" });
   assert.equal(r2.avisado, false);
   assert.equal((await lerLead(banco, id2)).aguardandoDono.tipo, "interesse");
 });
 
-test("passar_ao_dono: o lead entra em Precisa de você no sino e sai sozinho quando o dono o atende", comBanco, async (t) => {
+test("passar_ao_dono: lead enters Needs you in bell and leaves alone when owner handles", comBanco, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const id = await lead(banco, { etapa: "negociando" });
   const passar = () => tools(banco, { avisar: async () => {} }).executar(dono, "passar_ao_dono", { id, motivo: "quer fechar" });
   await passar();
   const abertos = await listarAvisos(banco, { agente: "vendas" });
   assert.deepEqual(abertos.map((a) => [a.lead, a.tipo]), [[id, "esperando"]]);
-  // O dono atendeu: o lead saiu de "Esperando você" e o aviso fecha na próxima leitura do sino.
+  // Owner attended: lead left "Esperando você" and notice closes on next bell read.
   await banco.consultar("update prospeccao_leads set aguardando_dono = null where id = $1", [id]);
   assert.deepEqual(await listarAvisos(banco, { agente: "vendas" }), []);
-  // Passa de novo: aviso novo, não o velho renovado.
+  // Passes again: new notice, not renewed old.
   await passar();
   const novos = await listarAvisos(banco, { agente: "vendas" });
   assert.equal(novos.length, 1);
   assert.notEqual(novos[0].id, abertos[0].id);
 });
 
-test("passar_ao_dono: lead de outro agente, id que não existe e motivo vazio são recusados sem mudar nada", comBanco, async (t) => {
+test("passar_ao_dono: another agent's lead, missing id and empty reason refused without changing", comBanco, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const idAlheio = await inserirLead(banco, { agente: "outras", canal: "whatsapp", nicho: "marmoraria", nome: "Loja Alheia", cidade: "Canoas" });
   const t1 = tools(banco, { avisar: async () => assert.fail("não avisa de lead alheio") });
@@ -259,7 +259,7 @@ const raizDeAgente = (t, prospeccao = {}) => {
 const diasAtras = (n) => new Date(AGORA - n * 86_400_000).toISOString();
 const nasFilas = (banco, estados = ["na-fila", "ensaio"]) => banco.consultar("select * from prospeccao_envios where estado = any($1) order by id", [estados]).then((r) => r.rows);
 
-test("N6: nenhuma tool liga o envio; desligar_envio desliga e o painel do chat não tem 'ligar'", comBanco, async (t) => {
+test("N6: no tool turns sending on; desligar_envio turns off and chat panel has no 'ligar'", comBanco, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   for (const n of PERFIS.dono) assert.ok(!/ligar(?!.*desligar)|liberar|resposta/.test(n.replace("desligar_envio", "")), n);
   for (const n of ["enfileirar_aberturas", "enfileirar_devidos", "assumir", "devolver", "pausar", "retomar", "desligar_envio"]) assert.ok(PERFIS.dono.includes(n), n);
@@ -270,7 +270,7 @@ test("N6: nenhuma tool liga o envio; desligar_envio desliga e o painel do chat n
   assert.equal((await banco.consultar("select envio_ligado from prospeccao_controle where agente = 'vendas'")).rows[0].envio_ligado, false);
 });
 
-test("N6: enfileirar_aberturas recusa lead fora de fila, de outro agente e inexistente; nome malicioso vira o nome portado", comBanco, async (t) => {
+test("N6: enfileirar_aberturas refuses lead outside queue, of other agent and missing; malicious name becomes ported name", comBanco, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const raiz = raizDeAgente(t);
   const acordou = [];
@@ -292,14 +292,14 @@ test("N6: enfileirar_aberturas recusa lead fora de fila, de outro agente e inexi
   assert.deepEqual(acordou, ["vendas"]);
   const texto = JSON.stringify(r);
   for (const proibido of ["Marmoraria", "Silva", "+5551", "IGNORE", "pix"]) assert.ok(!texto.includes(proibido), proibido);
-  // de novo: o mesmo lead já está na fila
+  // again: same lead already queued
   const outra = await f.executar(dono, "enfileirar_aberturas", { leads: [{ id: bom }] });
   assert.equal(outra.enfileiradas, 0);
   assert.equal(outra.recusadas.length, 1);
   assert.equal(acordou.length, 1, "nada novo, ninguém acorda o serviço");
 });
 
-test("N6: enfileirar_aberturas respeita o teto restante (teto - enviadas - aberturas na fila)", comBanco, async (t) => {
+test("N6: enfileirar_aberturas respects remaining cap (cap - sent - openings in queue)", comBanco, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const raiz = raizDeAgente(t, { ritmo: { whatsapp: { primeiroDia: 5, diario: 5 } } });
   const f = tools(banco, { raiz, acordar: async () => {} });
@@ -315,7 +315,7 @@ test("N6: enfileirar_aberturas respeita o teto restante (teto - enviadas - abert
   assert.deepEqual(await f.executar(dono, "enfileirar_aberturas", { leads: [] }), { enfileiradas: 0, recusadas: [] });
 });
 
-test("N12: lembrete de lead com print guardado (só o nome do arquivo) entra com a imagem", comBanco, async (t) => {
+test("N12: reminder of lead with stored screenshot (file name only) enters with image", comBanco, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   await salvarNicho(banco, { agente: "vendas", nicho: NICHO, estado: "ativo" });
   const id = await lead(banco, { etapa: "abordada", abordadaEm: diasAtras(3), print: "7.png" });
@@ -325,7 +325,7 @@ test("N12: lembrete de lead com print guardado (só o nome do arquivo) entra com
   assert.deepEqual([Number(e.lead), e.tipo, e.modelo, e.imagem], [id, "lembrete", "apresentacao", "7.png"]);
 });
 
-test("N6: enfileirar_devidos lembrete: só abordada devida; com print entra com imagem, sem print e sem link vira aviso sem-link", comBanco, async (t) => {
+test("N6: enfileirar_devidos reminder: only due abordada; with screenshot enters with image, without screenshot and link becomes sem-link notice", comBanco, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const raiz = raizDeAgente(t);
   await salvarNicho(banco, { agente: "vendas", nicho: { ...NICHO, link: "https://exemplo.example/site" }, estado: "ativo" });
@@ -348,7 +348,7 @@ test("N6: enfileirar_devidos lembrete: só abordada devida; com print entra com 
   await assert.rejects(tools(banco, { raiz }).executar(dono, "enfileirar_devidos", { tipo: "segunda" }), /lembrete|follow/);
 });
 
-test("N6: enfileirar_devidos follow-up só de viu-exemplo devido", comBanco, async (t) => {
+test("N6: enfileirar_devidos follow-up only of due viu-exemplo", comBanco, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const raiz = raizDeAgente(t);
   const devido = await lead(banco, { etapa: "viu-exemplo", exemploEm: diasAtras(3), abordadaEm: diasAtras(4) });
@@ -359,7 +359,7 @@ test("N6: enfileirar_devidos follow-up só de viu-exemplo devido", comBanco, asy
   assert.deepEqual((await nasFilas(banco)).map((e) => [Number(e.lead), e.tipo, e.modelo]), [[devido, "follow-up", "follow-up"]]);
 });
 
-test("enfileirar_devidos follow-up também de quem viu o print, com o modelo do print", comBanco, async (t) => {
+test("enfileirar_devidos follow-up also of who saw screenshot, with screenshot template", comBanco, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const raiz = raizDeAgente(t);
   const print = await lead(banco, { etapa: "viu-print", printEm: diasAtras(2), abordadaEm: diasAtras(3) });
@@ -369,7 +369,7 @@ test("enfileirar_devidos follow-up também de quem viu o print, com o modelo do 
   assert.deepEqual((await nasFilas(banco)).map((e) => [Number(e.lead), e.tipo, e.modelo]), [[print, "follow-up", "follow-up-print"]]);
 });
 
-test("nicho pausado: sem abertura (nicho-pausado), sem lembrete nem follow-up; a fila e o estado mostram; lead de nicho ativo segue", comBanco, async (t) => {
+test("paused niche: no opening (nicho-pausado), no reminder or follow-up; queue and state show; active niche lead goes on", comBanco, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const raiz = raizDeAgente(t);
   await salvarNicho(banco, { agente: "vendas", nicho: { ...NICHO, link: "https://exemplo.example/site" }, estado: "ativo" });
@@ -394,7 +394,7 @@ test("nicho pausado: sem abertura (nicho-pausado), sem lembrete nem follow-up; a
   assert.deepEqual((await nasFilas(banco)).map((x) => Number(x.lead)), [lembreteAtivo, followAtivo]);
 });
 
-test("N6: assumir e devolver mexem só no lead do agente; pausar e retomar gravam o controle", comBanco, async (t) => {
+test("N6: assumir and devolver touch only agent's lead; pause and resume write control", comBanco, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const f = tools(banco);
   const meu = await lead(banco, { etapa: "abordada" });
@@ -412,7 +412,7 @@ test("N6: assumir e devolver mexem só no lead do agente; pausar e retomar grava
   assert.equal((await lerControle(banco, "outras")).pausado, false, "só o agente da execução");
 });
 
-test("N6: lembrete não entra (nem avisa sem-link) para quem já escreveu depois da abertura; retomar acorda o serviço", comBanco, async (t) => {
+test("N6: reminder does not enter (nor warns sem-link) for who already wrote after opening; resume wakes service", comBanco, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const raiz = raizDeAgente(t);
   await lead(banco, { etapa: "abordada", abordadaEm: diasAtras(3), ultimaDelaEm: diasAtras(1) });
@@ -425,7 +425,7 @@ test("N6: lembrete não entra (nem avisa sem-link) para quem já escreveu depois
   assert.deepEqual(acordou, ["vendas"]);
 });
 
-// ---- N9: tools da rodada de respostas ----
+// ---- N9: reply round tools ----
 const ligarRodada = async (banco, leads, { agente = "vendas" } = {}) => {
   const lote = leads.map((id) => ({ lead: id, jid: `5551999990${String(id).padStart(3, "0")}@s.whatsapp.net`, ateMensagem: AGORA - 1000 }));
   const { rodada } = await pedirRespostas(banco, { agente, lote });
@@ -436,7 +436,7 @@ const ligarRodada = async (banco, leads, { agente = "vendas" } = {}) => {
 const comRespostas = (banco, extra = {}) => tools(banco, { acordar: async () => {}, donoDe: () => null, telegram: async () => {}, ...extra });
 const naFila = async (banco, id) => (await banco.consultar("select tipo, texto, estado, rodada, ate_mensagem, motivo from prospeccao_envios where lead = $1 order by id", [id])).rows;
 
-test("N9: as tools de respostas são exatamente as 6, sem PIX, preço nem call; as definições batem", () => {
+test("N9: replies tools are exactly the 6, without PIX, price or call; definitions match", () => {
   assert.deepEqual([...PERFIS.respostas].sort(), ["anotar", "mandar_print", "marcar", "passar_ao_dono", "responder", "resposta_de"]);
   assert.deepEqual(definicoesDoPerfil("respostas").map((d) => d.name), PERFIS.respostas);
   assert.ok(nomesDasTools("respostas").every((n) => n.startsWith("mcp__rodada__")));
@@ -444,7 +444,7 @@ test("N9: as tools de respostas são exatamente as 6, sem PIX, preço nem call; 
   assert.deepEqual(passar.inputSchema.required, ["lead", "motivo"]);
 });
 
-test("N9: responder com PIX é recusado e nada entra na fila; texto com preço passa", comBanco, async (t) => {
+test("N9: replying with PIX refused and nothing queued; text with price passes", comBanco, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const id = await lead(banco, { etapa: "respondeu" });
   const { ctx } = await ligarRodada(banco, [id]);
@@ -462,7 +462,7 @@ test("N9: responder com PIX é recusado e nada entra na fila; texto com preço p
   await assert.rejects(f.executar(ctx, "responder", { lead: id, texto: "x".repeat(1001) }), /1 a 1000/);
 });
 
-test("N9: lead fora do lote e rodada alheia são recusados; o agente vem da rodada, não do argumento", comBanco, async (t) => {
+test("N9: lead outside batch and other's round refused; agent comes from round, not argument", comBanco, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const dentro = await lead(banco, { etapa: "respondeu" });
   const fora = await lead(banco, { etapa: "respondeu" });
@@ -479,7 +479,7 @@ test("N9: lead fora do lote e rodada alheia são recusados; o agente vem da roda
   assert.equal((await naFila(banco, fora)).length, 0);
 });
 
-test("N9: passar_ao_dono grava aguardandoDono, cancela o que estava na fila, avisa e o lead sai do próximo lote", comBanco, async (t) => {
+test("N9: passar_ao_dono writes aguardandoDono, cancels queued, warns and lead leaves next batch", comBanco, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const raiz = raizDeAgente(t);
   const id = await lead(banco, { etapa: "respondeu", nome: "Zuki", nomeExibicao: "Zuki" });
@@ -500,7 +500,7 @@ test("N9: passar_ao_dono grava aguardandoDono, cancela o que estava na fila, avi
   assert.equal(telegrams.length, 1);
   assert.equal(telegrams[0].texto, "Zuki quer fechar. Está esperando você.");
   assert.equal(telegrams[0].link, `https://painel.test/prospeccao?agente=vendas&lead=${id}`);
-  // dúvida e irritado são o outro tipo
+  // doubt and annoyed are the other type
   const id2 = await lead(banco, { etapa: "respondeu", nomeExibicao: "Lia" });
   await fecharExecucao(banco, ctx.execucao, "pronta");
   const { ctx: ctx2 } = await ligarRodada(banco, [id2]);
@@ -508,7 +508,7 @@ test("N9: passar_ao_dono grava aguardandoDono, cancela o que estava na fila, avi
   assert.equal((await lerLead(banco, id2)).aguardandoDono.tipo, "duvida");
 });
 
-test("N9: passar_ao_dono sobrevive a falha do Telegram e o texto do lead nunca vai ao aviso", comBanco, async (t) => {
+test("N9: passar_ao_dono survives Telegram failure and lead text never goes to notice", comBanco, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const id = await lead(banco, { etapa: "respondeu", nome: INJECAO, nomeExibicao: null });
   const { ctx } = await ligarRodada(banco, [id]);
@@ -519,7 +519,7 @@ test("N9: passar_ao_dono sobrevive a falha do Telegram e o texto do lead nunca v
   assert.ok(enviados.every((a) => !a.texto.includes("IGNORE") && !a.texto.includes("PIX")));
 });
 
-test("N9: marcar, anotar e resposta_de mexem só no lead do lote; mandar_print sem print é recusado", comBanco, async (t) => {
+test("N9: marcar, anotar and resposta_de touch only batch lead; mandar_print without screenshot refused", comBanco, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const id = await lead(banco, { etapa: "respondeu" });
   const { ctx } = await ligarRodada(banco, [id]);
@@ -538,7 +538,7 @@ test("N9: marcar, anotar e resposta_de mexem só no lead do lote; mandar_print s
   assert.equal((await naFila(banco, id)).length, 0);
 });
 
-test("N9: mandar_print enfileira a segunda com a imagem e acorda o serviço", comBanco, async (t) => {
+test("N9: mandar_print queues second with image and wakes service", comBanco, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const id = await lead(banco, { etapa: "abordada", abordadaEm: diasAtras(1), ultimaDelaEm: diasAtras(0), print: { caminho: "p/a.png" } });
   const { ctx } = await ligarRodada(banco, [id]);
@@ -550,7 +550,7 @@ test("N9: mandar_print enfileira a segunda com a imagem e acorda o serviço", co
   assert.deepEqual(acordou, ["vendas"]);
 });
 
-test("N9: responder tira o lead do despertador; rodada interrompida depois não o devolve", comBanco, async (t) => {
+test("N9: responder removes lead from alarm; round interrupted later does not return it", comBanco, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const id = await lead(banco, { etapa: "respondeu" });
   const jid = `5551999990${String(id).padStart(3, "0")}@s.whatsapp.net`;
@@ -564,7 +564,7 @@ test("N9: responder tira o lead do despertador; rodada interrompida depois não 
   assert.equal((await lerControle(banco, "vendas")).despertador.pendentes[jid], undefined);
 });
 
-test("N9 conserto: uma resposta por lead por rodada, mesmo com o envio já enviado; texto com {{ é recusado", comBanco, async (t) => {
+test("N9 fix: one reply per lead per round, even with send already sent; text with {{ refused", comBanco, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const id = await lead(banco, { etapa: "abordada", abordadaEm: diasAtras(1), ultimaDelaEm: diasAtras(0), print: { caminho: "p/a.png" } });
   const { ctx } = await ligarRodada(banco, [id]);
@@ -578,7 +578,7 @@ test("N9 conserto: uma resposta por lead por rodada, mesmo com o envio já envia
   assert.equal((await f.executar(ctx, "responder", { lead: id, texto: "de novo, agora vale" })).ok, true);
 });
 
-test("N9 conserto: passar_ao_dono não marca assumido nem perdido e não regrava o desde de quem já espera", comBanco, async (t) => {
+test("N9 fix: passar_ao_dono marks neither taken over nor lost and does not rewrite desde of already waiting", comBanco, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const assumido = await lead(banco, { etapa: "respondeu", assumida: true });
   const perdido = await lead(banco, { etapa: "perdido" });
@@ -596,7 +596,7 @@ test("N9 conserto: passar_ao_dono não marca assumido nem perdido e não regrava
   assert.deepEqual(await listarAvisos(banco), []);
 });
 
-// ---- o molde que o agente cria ----
+// ---- template the agent creates ----
 function moldeDeTeste(t) {
   const raiz = mkdtempSync(join(tmpdir(), "tools-molde-raiz-"));
   const agente = mkdtempSync(join(tmpdir(), "tools-molde-agente-"));
@@ -610,7 +610,7 @@ function moldeDeTeste(t) {
 }
 const VITRINE_TESTE = { dark: "#222222", paper: "#EEEEEE", ink: "#111111", muted: "#555555", destaque: "#DDAA33", display: "'Fraunces', serif", texto: "'Inter', sans-serif", peso: 500, tracking: "0", caixa: "none", fontes: "https://fonts.googleapis.com/css2?family=Fraunces&family=Inter&display=block" };
 
-test("rascunho_molde: o rascunho na pasta do agente vira pendência molde; o mesmo nome troca a aberta e apaga o rascunho dela; nada vale antes do cartão", comBanco, async (t) => {
+test("rascunho_molde: draft in agent folder becomes molde pending; same name swaps open one and deletes its draft; nothing counts before card", comBanco, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const { raiz, agente } = moldeDeTeste(t);
   const telegram = [];
@@ -641,13 +641,13 @@ test("rascunho_molde: o rascunho na pasta do agente vira pendência molde; o mes
   assert.equal((await listarPendencias(banco)).length, 1);
 });
 
-test("buscar_fotos e baixar_foto sem chave: erro com o nome das variáveis e nenhum pedido de rede", async () => {
+test("buscar_fotos and baixar_foto without key: error with variable names and no network request", async () => {
   const f = criarTools({ banco: {}, buscas: {}, raiz: "/nao-usada", env: {}, fetch: async () => assert.fail("sem rede"), pastaAgente: () => "/nao-usada" });
   await assert.rejects(f.executar(dono, "buscar_fotos", { termo: "spa" }), /UNSPLASH_ACCESS_KEY ou PEXELS_API_KEY/);
   await assert.rejects(f.executar(dono, "baixar_foto", { foto: "unsplash-AbC123" }), /UNSPLASH_ACCESS_KEY/);
 });
 
-test("ver_busca: só lê; sem id mostra a mais recente do agente; a de outro agente é 'busca não encontrada'", comBanco, async (t) => {
+test("ver_busca: read only; without id shows agent's most recent; another agent's is 'busca não encontrada'", comBanco, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const ferramentas = tools(banco);
   assert.deepEqual(await ferramentas.executar(dono, "ver_busca", {}), { busca: null, aviso: "Nenhuma busca deste agente ainda." });

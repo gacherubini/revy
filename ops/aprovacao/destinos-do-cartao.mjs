@@ -1,7 +1,7 @@
-// Para onde a ação vai: as linhas do cartão, que mostram todo destino, de qualquer ferramenta e sem corte (é o que a pessoa precisa
-// ler antes do "sim"), o resumo do passo na conversa e o destino que fica no registro de uso.
+// Where the action goes: the card lines, which show every destination, of any tool and without cuts (it is what the person needs
+// to read before the "yes"), the step summary in the conversation and the destination kept in the usage log.
 
-// O nome do campo, em snake_case e minúsculas -> o rótulo da linha. A ordem é a das linhas.
+// The field name, in snake_case and lowercase -> the line label. The order is that of the lines.
 const ROTULOS = [
   ["Para", /^(to|para|recipients?|to_(emails?|recipients?|addresses|number|user)|recipient_(emails?|ids?)|emails?|email_address(es)?|phones?|phone_numbers?|destinat\w*|user_ids?_to|to_user_ids?|dest(ination)?_(emails?|numbers?))$/],
   ["Convidados", /^(attendees?(_\w+)?|guests?(_emails?)?|invitees?(_\w+)?|participants?(_\w+)?|members?|collaborators?|reviewers|team_reviewers|share_with|shared_with)$/],
@@ -22,7 +22,7 @@ const emCobra = (k) => k.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase();
 const rotuloDe = (k) => ROTULOS.find(([, re]) => re.test(k))?.[0] ?? null;
 const vazio = (v) => v === undefined || v === null || v === "" || (Array.isArray(v) && !v.length);
 
-// Senha e chave nunca aparecem, em nenhum nível: nem no cartão, nem no registro de uso.
+// Password and key never appear, at any level: neither on the card nor in the usage log.
 export const SEGREDO = /token|secret|senha|passw|passcode|auth(?!or(s|_|$))|cookie|api_?key|private_?key|^(.*_)?key$|credential|credencia|^(pin|otp|cvv|cvc)$/i;
 export const semSegredo = (k, v) => (k && SEGREDO.test(emCobra(k)) && !vazio(v) ? "•••" : v);
 function emTexto(v) {
@@ -31,10 +31,10 @@ function emTexto(v) {
     const onde = v.email ?? v.address ?? v.emailAddress ?? v.id;
     return onde !== undefined && Object.keys(v).length <= 3 ? emTexto(onde) : JSON.stringify(v, semSegredo);
   }
-  if (typeof v === "string" && /^\s*[[{]/.test(v)) { try { return emTexto(JSON.parse(v)); } catch { /* é só texto */ } }
+  if (typeof v === "string" && /^\s*[[{]/.test(v)) { try { return emTexto(JSON.parse(v)); } catch { /* it is only text */ } }
   return String(v).replace(/\s+/g, " ").trim();
 }
-// `private: false` e `public: true` querem dizer a mesma coisa: a pessoa lê uma palavra só.
+// `private: false` and `public: true` mean the same thing: the person reads a single word.
 function visibilidade(k, v) {
   const sim = /^true$/i.test(String(v)), nao = /^false$/i.test(String(v));
   if (!sim && !nao) return emTexto(v);
@@ -44,7 +44,7 @@ function visibilidade(k, v) {
 }
 
 const FUNDO = 4;
-/** [[rótulo, valor]] com todo destino, permissão e visibilidade que a chamada leva. */
+/** [[label, value]] with every destination, permission and visibility the call carries. */
 export function linhasDoDestino(toolName, params = {}) {
   const linhas = new Map();
   const por = (rotulo, texto) => { if (texto) { const l = linhas.get(rotulo) ?? []; if (!l.includes(texto)) l.push(texto); linhas.set(rotulo, l); } };
@@ -84,11 +84,11 @@ export function touchedItem(params) {
 }
 
 const LUGAR = new Set(["Permissão", "Quem pode ver"]), GENTE = new Set(["Para", "Convidados", "Cópia", "Cópia oculta", "Canal", "Comunidade", "Repositório"]);
-/** O destino em uma linha, para o registro de uso ("" quando a chamada não leva nenhum). */
+/** The destination in one line, for the usage log ("" when the call carries none). */
 export const destinoDaAcao = (toolName, params) => linhasDoDestino(toolName, params).filter(([r]) => !LUGAR.has(r)).map(([, v]) => v).join(", ").slice(0, 500);
 
 const LE = /(^|_)(get|list|fetch|find|search|read|retrieve|query)(_|$)/i;
-/** Para o passo da conversa: para quem foi e o quê ("ana@x.com · Orçamento"). "" em leitura e no que não vai a ninguém. */
+/** For the conversation step: to whom it went and what ("ana@x.com · Orçamento"). "" on reads and on what goes to nobody. */
 export function alvoDaAcao(toolName, params) {
   const nome = String(toolName ?? ""), i = nome.lastIndexOf("__");
   if (i < 0 || LE.test(nome.slice(i + 2)) || !params || typeof params !== "object" || Array.isArray(params)) return "";

@@ -1,7 +1,7 @@
-// Quem aponta para uma conta do Claude pelo nome: o `conta-claude:` do SKILL.md de cada skill e o `contaClaude` do
-// projeto.json de cada projeto. Renomear a conta troca o nome nos dois; remover (`para` null) tira o campo. Sem isso
-// a skill e o projeto ficariam apontando para uma conta que não existe. Devolve os caminhos mexidos, para o commit.
-// `mexidos` é preenchido à medida que grava: se estourar no meio, quem chamou ainda sabe o que já mudou.
+// Who points to a Claude account by name: each skill's SKILL.md `conta-claude:` and each project's projeto.json `contaClaude`.
+// Renaming the account swaps the name in both; removing (`para` null) removes the field. Without this
+// the skill and project would point to an account that does not exist. Returns the touched paths, for the commit.
+// `mexidos` is filled as it writes: if it blows midway, the caller still knows what already changed.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { gravarAtomico } from '../../ops/comum/util.mjs';

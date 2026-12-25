@@ -1,7 +1,7 @@
-/* Buscar e ligar um app novo (site/publico/ligar-app.mjs). Em repouso é um convite tracejado; com foco vira campo
-   sólido. A espera tem uma faixa correndo na base; o app achado entra como cartão com a marca grande. */
+/* Search and connect a new app (site/publico/ligar-app.mjs). At rest a dashed invitation; with focus becomes a solid
+   field. The wait has a running strip at the base; the found app enters as a card with the big mark. */
 .ligar{margin-top:10px;container-type:inline-size}
-/* Botões próprios, de especificidade baixa: a tela que usa o componente pode trocar. */
+/* Own buttons, low specificity: the screen using the component may change. */
 .ligar button{font-family:inherit;cursor:pointer}
 .ligar :where(.primary-button){min-height:44px;padding:0 18px;border-radius:10px;border:1px solid var(--acao);background:var(--acao);color:var(--on-accent);font-size:14px;font-weight:700}
 .ligar :where(.primary-button):hover:not(:disabled){background:var(--accent);border-color:var(--accent)}
@@ -12,7 +12,7 @@
 .ligar-busca{position:relative;display:flex;align-items:center;gap:10px;min-height:52px;padding:0 6px 0 16px;border:1.5px dashed var(--line-forte);border-radius:12px;background:transparent;overflow:hidden;transition:border-color .2s,background .2s}
 .ligar-busca:hover{border-color:var(--line-forte)}
 .ligar-busca:focus-within{border-style:solid;border-color:var(--claro);background:var(--surface);box-shadow:var(--ring)}
-/* O anel global de :focus-visible (revy-tokens.css) cairia no input de dentro e riscaria as bordas da pílula; o foco aparece na pílula. */
+/* The global :focus-visible ring (revy-tokens.css) would fall on the inner input and mark the pill edges; focus shows on the pill. */
 .ligar-busca input:focus,.ligar-busca input:focus-visible{outline:0;box-shadow:none;border:0}
 .ligar-busca>svg{flex:none;width:18px;height:18px;fill:none;stroke:var(--claro);stroke-width:2;stroke-linecap:round}
 .ligar-busca input{flex:1;min-width:0;min-height:48px;border:0;padding:0;background:none;color:var(--ink);font:inherit;font-size:15px;font-weight:600;outline:0}
@@ -46,11 +46,11 @@
 .ligar-entrar{white-space:nowrap}
 .ligar-nota{grid-column:2/-1;margin:0;font-size:13px;line-height:1.55;color:var(--muted)}
 .ligar-cartao>.ligar-nota{margin-top:6px}
-/* App que pede um app de desenvolvedor da pessoa: a frase é o conteúdo do cartão, e os botões ficam embaixo dela. */
+/* An app asking a developer app of the person: the sentence is the card content, and buttons stay below it. */
 .ligar-falta{grid-column:2/-1;grid-row:span 2;margin:0;font-size:15px;line-height:1.5;color:var(--ink);text-wrap:pretty}
 .ligar-falta~.ligar-acoes:last-child{grid-column:2/-1;margin-left:0}
 .ligar .ligar-guia{display:inline-flex;align-items:center;justify-content:center;color:var(--on-accent);text-align:center;text-decoration:none}
-/* Sem lugar para os dois, o segundo botão desce; o texto do primeiro não quebra. */
+/* Without room for both, the second button goes down; the first's text does not wrap. */
 .ligar .ligar-acoes>.ligar-guia{flex:1 0 auto;white-space:nowrap}
 .ligar .ligar-guia:focus-visible{outline:2px solid var(--gelo);outline-offset:2px}
 
@@ -80,7 +80,7 @@
 .ligar-msg:empty{display:none}
 .ligar-msg.erro{color:var(--red)}
 
-/* Pela largura do componente, não da tela: na aba Conexões ele mora num painel estreito. */
+/* By the component width, not the screen: on the Connections tab it lives in a narrow panel. */
 @container (max-width:520px){
   .ligar-cartao{grid-template-columns:auto minmax(0,1fr)}
   .ligar-acoes{grid-column:1/-1;grid-row:auto;flex-wrap:wrap}

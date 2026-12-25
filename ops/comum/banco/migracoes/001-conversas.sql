@@ -1,6 +1,6 @@
--- Histórico das conversas por pessoa, do painel e do WhatsApp (spec do banco, seção 2).
--- "Apagar conversa" só marca oculta. As mensagens são regravadas por inteiro a cada salvar:
--- a última gravação vence.
+-- Conversation history per person, from the dashboard and WhatsApp (database spec, section 2).
+-- "Delete conversation" only marks it hidden. Messages are rewritten in full on every save:
+-- the last write wins.
 create table conversas (
   id uuid primary key,
   pessoa text not null,
@@ -18,7 +18,7 @@ create table mensagens (
   ordem integer not null,
   papel text not null check (papel in ('user', 'assistant')),
   texto text not null,
-  -- O resto do que o painel desenha (skill, anexos, passos, aprovações).
+  -- The rest of what the dashboard draws (skill, attachments, steps, approvals).
   dados jsonb not null default '{}',
   primary key (conversa, ordem)
 );

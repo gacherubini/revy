@@ -1,12 +1,12 @@
-// Áudio do painel vira texto: Groq, whisper-large-v3-turbo (decisão de 10 out 2026, ver README).
-// O áudio sai da máquina para o Groq e não é gravado em disco nem em log. A chave vem do
-// ambiente do processo do painel (GROQ_API_KEY) e nunca chega ao navegador. Sem reserva:
-// se o Groq falha, a pessoa é avisada para escrever.
+// Dashboard audio becomes text: Groq, whisper-large-v3-turbo (decision of 10 Oct 2026, see README).
+// The audio leaves the machine to Groq and is not written to disk or log. The key comes from the
+// dashboard process environment (GROQ_API_KEY) and never reaches the browser. No fallback:
+// if Groq fails, the person is told to type.
 const URL_GROQ = 'https://api.groq.com/openai/v1/audio/transcriptions';
 const MODELO = 'whisper-large-v3-turbo';
-// O que o MediaRecorder dos navegadores grava, e a extensão que o Groq espera no nome do arquivo.
+// What the browsers' MediaRecorder records, and the extension Groq expects in the file name.
 const TIPOS = { 'audio/webm': 'webm', 'audio/ogg': 'ogg', 'audio/mp4': 'm4a', 'audio/mpeg': 'mp3', 'audio/wav': 'wav' };
-// 2 minutos de Opus ficam bem abaixo disto; o gateway usa 1024 bytes como piso para áudio de mensagem.
+// 2 minutes of Opus stay well below this; the gateway uses 1024 bytes as a floor for message audio.
 export const MAX_AUDIO_BYTES = 4 * 1024 * 1024;
 const MIN_AUDIO_BYTES = 1024;
 const MAX_TEXTO = 4000;
@@ -20,7 +20,7 @@ export function audioLigado(ambiente = process.env) {
   return Boolean(ambiente.GROQ_API_KEY?.trim());
 }
 
-// `base64` e `tipo` vêm do navegador. Devolve o texto; lança erro com `status` e frase que pode ir para a tela.
+// `base64` and `tipo` come from the browser. Returns the text; throws an error with `status` and a sentence that may go to screen.
 export async function transcrever({ base64, tipo }, { ambiente = process.env, buscar = fetch } = {}) {
   const chave = ambiente.GROQ_API_KEY?.trim();
   if (!chave) throw recusa('A conversa por áudio ainda não foi ligada.', 503);
@@ -42,7 +42,7 @@ export async function transcrever({ base64, tipo }, { ambiente = process.env, bu
   } catch {
     throw recusa('Não foi possível transcrever agora. Escreva a mensagem.', 502);
   }
-  // O corpo do erro do Groq não sai daqui: pode repetir dados do pedido.
+  // Groq's error body does not leave here: it may repeat request data.
   if (!resposta.ok) throw recusa('Não foi possível transcrever agora. Escreva a mensagem.', 502);
   let texto;
   try {

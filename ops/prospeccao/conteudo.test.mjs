@@ -15,7 +15,7 @@ const HTML = `<!doctype html><html><head><title>Travessa</title><style>p{color:r
 <footer>Rodapé</footer></body></html>`;
 const CSS = `:root{\n  --accent:#2F4B3F; --brass:#C6A06A;\n  --serif:"Young Serif",Georgia,serif;\n  --wrap:1240px; --line:rgba(0,0,0,.1);\n}`;
 
-test("validarConteudo: aceita o formato fechado e recusa campo desconhecido, HTML, cor e fonte fora do formato", () => {
+test("validarConteudo: accepts closed format and refuses unknown field, HTML, color and font outside format", () => {
   const ok = validarConteudo({ textos: [{ de: "Projeto 3D & grátis", para: "Avaliação grátis" }], secoes: ["hero", "manifesto"], cores: { "--accent": "#aa0000" },
     familias: { "--serif": "'Fraunces', Georgia, serif" }, fontes: "https://fonts.googleapis.com/css2?family=Fraunces&display=block", fotos: [{ slot: "assets/sala-800.webp", arquivo: "assets/foto-0123456789ab.jpg", alt: "Sala clara" }] });
   assert.equal(ok.textos.length, 1);
@@ -29,7 +29,7 @@ test("validarConteudo: aceita o formato fechado e recusa campo desconhecido, HTM
   ]) assert.throws(() => validarConteudo(ruim), (e) => e.status === 400, JSON.stringify(ruim));
 });
 
-test("textos, seções, fotos e variáveis saem do HTML e do CSS; script, style e comentário ficam de fora", () => {
+test("texts, sections, photos and variables leave HTML and CSS; script, style and comment stay out", () => {
   const m = mapaDoMolde(HTML, CSS);
   assert.deepEqual(m.secoes, ["hero", "condicoes", "manifesto"]);
   assert.ok(m.textos.includes("Projeto 3D & grátis"));
@@ -41,7 +41,7 @@ test("textos, seções, fotos e variáveis saem do HTML e do CSS; script, style 
   assert.equal(secoesDoHtml("<main><section><section></section></section></main>"), null);
 });
 
-test("conferirConteudo: trecho, seção, variável e slot que não existem viram problema; o nome da loja não some", () => {
+test("conferirConteudo: nonexistent excerpt, section, variable and slot become problem; store name does not vanish", () => {
   const c = validarConteudo({ textos: [{ de: "não existe", para: "x" }, { de: "A Travessa entrega no prazo.", para: "Entregamos no prazo." }],
     secoes: ["condicoes", "hero"], cores: { "--nada": "#fff" }, familias: { "--accent": "'X', serif" }, fotos: [{ slot: "assets/outra.webp", arquivo: "assets/foto-0123456789ab.jpg" }] });
   const p = conferirConteudo(HTML, CSS, c, ["Travessa"]).join("\n");
@@ -49,7 +49,7 @@ test("conferirConteudo: trecho, seção, variável e slot que não existem viram
   assert.deepEqual(conferirConteudo(HTML, CSS, validarConteudo({ textos: [{ de: "A Travessa entrega no prazo.", para: "A Travessa cuida de você." }] }), ["Travessa"]), []);
 });
 
-test("aplicarConteudo troca só o texto do corpo, escapa, reordena e esconde seções, troca a foto e põe as variáveis depois do CSS", () => {
+test("aplicarConteudo swaps only body text, escapes, reorders and hides sections, swaps photo and puts variables after CSS", () => {
   const c = validarConteudo({
     textos: [{ de: "Projeto 3D & grátis", para: "Avaliação & retorno" }, { de: "sob medida", para: "com carinho" }],
     secoes: ["hero", "manifesto"], cores: { "--accent": "#aa0000" }, familias: { "--serif": "'Fraunces', serif" },
@@ -65,7 +65,7 @@ test("aplicarConteudo troca só o texto do corpo, escapa, reordena e esconde se�
   assert.ok(!out.includes("srcset"));
   assert.ok(out.includes('<link href="https://fonts.googleapis.com/css2?family=Fraunces&amp;display=block" rel="stylesheet"><style>:root{--accent:#aa0000;--serif:\'Fraunces\', serif}</style></head>'));
   assert.ok(out.includes("<title>Travessa</title>"), "head não muda");
-  // Reordenar põe a seção de volta na ordem pedida
+  // Reordering puts section back in requested order
   const r = aplicarConteudo(HTML, validarConteudo({ secoes: ["hero", "manifesto", "condicoes"] }));
   assert.ok(r.indexOf('class="manifesto"') < r.indexOf('id="condicoes"'));
   assert.equal(aplicarConteudo(HTML, null), HTML);
@@ -75,7 +75,7 @@ test("aplicarConteudo troca só o texto do corpo, escapa, reordena e esconde se�
   assert.ok(semLink.includes('<li><a href="#outra">Outra</a></li>'));
 });
 
-test("textosDoHtml decodifica entidades e junta espaços; o texto trocado entra escapado", () => {
+test("textosDoHtml decodes entities and joins spaces; swapped text enters escaped", () => {
   assert.deepEqual(textosDoHtml("<body><p>A&nbsp;&amp;\n  B</p></body>"), ["A & B"]);
   const out = aplicarConteudo("<body><p> A &amp; B </p></body>", validarConteudo({ textos: [{ de: "A & B", para: "C \"D\" 'E'" }] }));
   assert.equal(out, "<body><p> C &quot;D&quot; &#39;E&#39; </p></body>");
@@ -84,7 +84,7 @@ test("textosDoHtml decodifica entidades e junta espaços; o texto trocado entra 
 const U = "https://images.unsplash.com/photo-1517841905240?ixid=M3wxfDB8MXxhbGx8&ixlib=rb-4.0.3&w=1920&q=80&fm=jpg&fit=max";
 const ANA = { nome: "Ana", perfil: "https://unsplash.com/@ana" };
 
-test("foto do Unsplash: só https://images.unsplash.com, canônico, e sempre com o crédito { nome, perfil }", () => {
+test("Unsplash photo: only https://images.unsplash.com, canonical, and always with credit { nome, perfil }", () => {
   assert.ok(fotoDoUnsplash(U));
   for (const ruim of [U.replace("https:", "http:"), U.replace("images.unsplash.com", "images.unsplash.com.evil.com"), U.replace("images.unsplash.com", "images.unsplash.com:444"),
     U.replace("https://", "https://u@"), `${U}#x`, U.replace("?", "/../x?"), U.replace("?", "\"?"), "https://plus.unsplash.com/p?ixid=a", "https://images.pexels.com/p?w=1", "javascript:alert(1)", 1]) {
@@ -98,7 +98,7 @@ test("foto do Unsplash: só https://images.unsplash.com, canônico, e sempre com
   assert.throws(() => validarConteudo({ fotos: [{ slot: "assets/a.webp", arquivo: "assets/foto-0123456789ab.jpg", credito: ANA }] }), /só vale para foto do Unsplash/);
 });
 
-test("aplicarConteudo com foto do Unsplash: src remoto escapado e a linha de crédito visível, com os utm do app, um link por fotógrafo", () => {
+test("aplicarConteudo with Unsplash photo: escaped remote src and visible credit line, with app utm, one link per photographer", () => {
   const c = validarConteudo({ fotos: [
     { slot: "assets/hero-1600.webp", arquivo: U, credito: ANA },
     { slot: "assets/sala-800.webp", arquivo: U.replace("1517841905240", "99"), credito: ANA },

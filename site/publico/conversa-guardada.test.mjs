@@ -8,7 +8,7 @@ const armazem = () => {
 };
 const comSessao = (marca) => { globalThis.document = { cookie: marca ? `x=1; painel_vista=${marca}` : '' }; };
 
-test('juntarGuardado: junta a parte ao agente, marca a hora e fica só com os mais recentes', () => {
+test('juntarGuardado: joins part to agent, stamps time, keeps newest only', () => {
   let g = null;
   for (let i = 0; i < MAX_AGENTES + 2; i++) g = juntarGuardado(g, `a${i}`, { hist: `<li>${i}</li>` }, 1000 + i);
   assert.equal(g.v, VERSAO);
@@ -18,11 +18,11 @@ test('juntarGuardado: junta a parte ao agente, marca a hora e fica só com os ma
   assert.deepEqual(g.agentes.a5, { hist: '<li>5</li>', cabeca: 'c', em: 5000 });
 });
 
-test('juntarGuardado: guardado de outra versão é descartado', () => {
+test('juntarGuardado: other version stored is discarded', () => {
   assert.deepEqual(juntarGuardado({ v: 0, agentes: { velho: {} } }, 'novo', { hist: '' }, 1), { v: VERSAO, agentes: { novo: { hist: '', em: 1 } } });
 });
 
-test('guardar e ler: por sessão; a sessão nova apaga a da outra, e sem sessão nada é guardado', () => {
+test('store and read: per session; new session deletes other\'s, without session nothing stored', () => {
   const a = armazem();
   comSessao(null); guardarConversaCedo('dev', { hist: 'x' }, a); assert.equal(a.length, 0);
   comSessao('s1'); guardarConversaCedo('dev', { hist: 'x', esteira: true }, a);

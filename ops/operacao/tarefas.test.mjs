@@ -17,17 +17,17 @@ function ws(t, { tarefas, arquivos = {} } = {}) {
   return raiz;
 }
 const ENV = { ...process.env, A: "valor-a" };
-// O registrar de verdade (registrarErro com unico) separa por dia com Date.now(), porque lerTarefas não recebe agora.
-// Na produção está certo; aqui o stub só conta as chamadas. Não "consertar" passando agora ao lerTarefas.
+// Real register (registrarErro with unico) splits by day with Date.now(), because lerTarefas takes no now.
+// In production it is right; here stub only counts calls. Do not "fix" by passing now to lerTarefas.
 const NADA = () => assert.fail("não devia registrar");
 const X = { "tarefas/x.mjs": "console.log('{}');\n" };
 const linhasDoLog = (raiz) => readFileSync(join(raiz, "estado", "crons.log"), "utf8").trim().split("\n").map((l) => JSON.parse(l));
 
-test("lerTarefas: sem config/tarefas.json, nada e nenhum erro", (t) => {
+test("lerTarefas: without config/tarefas.json, nothing and no error", (t) => {
   assert.deepEqual(lerTarefas(ws(t), { env: ENV, registrar: NADA }), { tarefas: {}, invalidas: [] });
 });
 
-test("lerTarefas: diarioAs e cada válidos, normalizados", (t) => {
+test("lerTarefas: valid diarioAs and cada, normalized", (t) => {
   const raiz = ws(t, { arquivos: X, tarefas: { coleta: { arquivo: "tarefas/x.mjs", diarioAs: "06:00", env: ["A"] }, hora: { arquivo: "tarefas/x.mjs", cada: "1h", env: [] } } });
   assert.deepEqual(lerTarefas(raiz, { env: ENV, registrar: NADA }), { invalidas: [], tarefas: {
     coleta: { arquivo: "tarefas/x.mjs", env: ["A"], diarioAs: "06:00" },
@@ -52,7 +52,7 @@ const INVALIDAS = {
   "cada 1d": [{ t: { arquivo: "tarefas/x.mjs", cada: "1d", env: [] } }, "t", /cada inválido/],
 };
 for (const [caso, [tarefas, nome, motivo]] of Object.entries(INVALIDAS)) {
-  test(`lerTarefas: ${caso} fica de fora e vira um registro`, (t) => {
+  test(`lerTarefas: ${caso} stays out and becomes a record`, (t) => {
     const erros = [];
     const r = lerTarefas(ws(t, { arquivos: { ...X, "tarefas/x.txt": "" }, tarefas }), { env: ENV, registrar: (_, e) => erros.push(e) });
     assert.deepEqual(r.tarefas, {});
@@ -65,7 +65,7 @@ for (const [caso, [tarefas, nome, motivo]] of Object.entries(INVALIDAS)) {
   });
 }
 
-test("lerTarefas: link dentro do workspace que aponta para fora fica de fora", { skip: process.platform === "win32" && "link simbólico pede permissão no Windows" }, (t) => {
+test("lerTarefas: link inside workspace pointing outside stays out", { skip: process.platform === "win32" && "link simbólico pede permissão no Windows" }, (t) => {
   const fora = mkdtempSync(join(tmpdir(), "tarefas-fora-"));
   t.after(() => rmSync(fora, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
   writeFileSync(join(fora, "fora.mjs"), "console.log('{}');\n");
@@ -77,7 +77,7 @@ test("lerTarefas: link dentro do workspace que aponta para fora fica de fora", {
   assert.match(r.invalidas[0].motivo, /arquivo fora do workspace/);
 });
 
-test("lerTarefas: arquivo que não é JSON, ou não é objeto, registra e não lança", (t) => {
+test("lerTarefas: non-JSON or non-object file records and does not throw", (t) => {
   for (const [texto, motivo] of [["{ quebrado", /não é JSON válido/], ["[]", /não é um objeto/]]) {
     const erros = [];
     const r = lerTarefas(ws(t, { tarefas: texto }), { env: ENV, registrar: (_, e) => erros.push(e) });
@@ -88,16 +88,16 @@ test("lerTarefas: arquivo que não é JSON, ou não é objeto, registra e não l
   }
 });
 
-test("devida: diarioAs no fuso de São Paulo, uma vez por dia de lá", () => {
+test("devida: diarioAs in São Paulo timezone, once per day there", () => {
   const t = { diarioAs: "06:00" };
-  assert.equal(devida(t, undefined, Date.parse("2026-12-05T08:59:00Z")), false); // 05:59 em São Paulo
+  assert.equal(devida(t, undefined, Date.parse("2026-12-05T08:59:00Z")), false); // 05:59 in São Paulo
   assert.equal(devida(t, undefined, Date.parse("2026-12-05T09:00:00Z")), true);
   assert.equal(devida(t, { ok: "2026-12-05" }, Date.parse("2026-12-05T12:00:00Z")), false);
-  assert.equal(devida(t, { ok: "2026-12-04", tentativa: Date.parse("2026-12-05T09:00:00Z") }, Date.parse("2026-12-05T09:15:00Z")), true); // falhou às 06:00, tenta de novo
-  assert.equal(devida(t, { ok: "2026-12-05" }, Date.parse("2026-12-06T02:00:00Z")), false); // 23:00 do dia 5 em São Paulo
+  assert.equal(devida(t, { ok: "2026-12-04", tentativa: Date.parse("2026-12-05T09:00:00Z") }, Date.parse("2026-12-05T09:15:00Z")), true); // failed at 06:00, tries again
+  assert.equal(devida(t, { ok: "2026-12-05" }, Date.parse("2026-12-06T02:00:00Z")), false); // 23:00 of day 5 in São Paulo
 });
 
-test("devida: cada conta da última tentativa, com um minuto de folga", () => {
+test("devida: cada counts from last attempt, with one minute slack", () => {
   const t = { cada: "1h", minutos: 60 };
   const agora = Date.parse("2026-12-05T12:00:00Z");
   assert.equal(devida(t, undefined, agora), true);
@@ -105,22 +105,22 @@ test("devida: cada conta da última tentativa, com um minuto de folga", () => {
   assert.equal(devida(t, { tentativa: agora - 58 * 60_000 }, agora), false);
 });
 
-test("rodarTarefas: sem config/tarefas.json devolve null e não cria estado nem log", async (t) => {
+test("rodarTarefas: without config/tarefas.json returns null and creates no state or log", async (t) => {
   const raiz = ws(t);
   assert.equal(await rodarTarefas(raiz, { env: ENV, registrar: NADA }), null);
   assert.ok(!existsSync(join(raiz, ".git", "brain-tarefas-estado.json")));
   assert.ok(!existsSync(join(raiz, "estado", "crons.log")));
 });
 
-test("rodarTarefas: pasta fora do git e sem config/tarefas.json devolve null sem chamar o git", async (t) => {
-  // pastaDeEstado (crons.mjs:199) lança fora de um repositório: devolver null prova que a saída cedo vem antes dele.
+test("rodarTarefas: folder outside git and without config/tarefas.json returns null without calling git", async (t) => {
+  // pastaDeEstado (crons.mjs:199) throws outside a repository: returning null proves early exit comes first.
   const raiz = mkdtempSync(join(tmpdir(), "tarefas-sem-git-"));
   t.after(() => rmSync(raiz, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
   assert.equal(await rodarTarefas(raiz, { env: ENV, registrar: NADA }), null);
   assert.deepEqual(readdirSync(raiz), []);
 });
 
-test("rodarTarefas: o filho recebe as duas raízes e só as variáveis declaradas; o log leva só o resumo numérico", async (t) => {
+test("rodarTarefas: child receives both roots and only declared variables; log takes only numeric summary", async (t) => {
   const espia = [
     'import { writeFileSync } from "node:fs";',
     'writeFileSync("saida.json", JSON.stringify({ cwd: process.cwd(), motor: process.env.BRAIN_MOTOR, workspace: process.env.BRAIN_WORKSPACE, gh: process.env.GH_CONFIG_DIR, chaves: Object.keys(process.env) }));',
@@ -141,7 +141,7 @@ test("rodarTarefas: o filho recebe as duas raízes e só as variáveis declarada
   assert.equal(saida.workspace, raiz);
   assert.ok(saida.chaves.includes("A"));
   for (const k of ["SEGREDO", "BRAIN_DB_URL", "TELEGRAM_BOT_TOKEN", "BRAIN_RAIZ"]) assert.ok(!saida.chaves.includes(k), k);
-  // GH_CONFIG_DIR fica, numa pasta vazia: sem ele, o gh do script acharia o login do dono pelo HOME.
+  // GH_CONFIG_DIR stays, in empty folder: without it script gh would find owner login by HOME.
   assert.ok(saida.chaves.includes("GH_CONFIG_DIR"));
   assert.ok(saida.gh && existsSync(saida.gh));
   assert.deepEqual(readdirSync(saida.gh), []);
@@ -151,7 +151,7 @@ test("rodarTarefas: o filho recebe as duas raízes e só as variáveis declarada
   assert.equal(ultimoEnvio(raiz), null);
 });
 
-test("rodarTarefas: diarioAs que falha tenta de novo na rodada seguinte; depois de dar certo, só amanhã", async (t) => {
+test("rodarTarefas: failing diarioAs retries next round; after success, only tomorrow", async (t) => {
   const talvez = 'import { existsSync } from "node:fs";\nif (existsSync("falhar")) { console.error("linha 1\\ndeu errado"); process.exit(1); }\nconsole.log(JSON.stringify({ feitos: 1 }));\n';
   const raiz = ws(t, { arquivos: { "tarefas/talvez.mjs": talvez, falhar: "" }, tarefas: { talvez: { arquivo: "tarefas/talvez.mjs", diarioAs: "06:00", env: [] } } });
   const erros = [];
@@ -170,20 +170,20 @@ test("rodarTarefas: diarioAs que falha tenta de novo na rodada seguinte; depois 
   assert.ok(!JSON.stringify(log).includes("deu errado"));
 });
 
-test("rodarTarefas: tarefa que passa do tempo é parada e a seguinte roda", async (t) => {
+test("rodarTarefas: task over time is stopped and next runs", async (t) => {
   const raiz = ws(t, {
     arquivos: { "tarefas/trava.mjs": "setInterval(() => {}, 1000);\n", "tarefas/ok.mjs": "console.log('{}');\n" },
     tarefas: { trava: { arquivo: "tarefas/trava.mjs", cada: "1h", env: [] }, ok: { arquivo: "tarefas/ok.mjs", cada: "1h", env: [] } },
   });
-  // O limite vale para as duas: 3 s dá ao ok.mjs tempo de subir o Node no PC com pouca memória e o Defender;
-  // o trava.mjs nunca termina, então passa do limite de qualquer jeito.
+  // Limit counts for both: 3 s gives ok.mjs time to start Node on low memory PC with Defender;
+  // trava.mjs never ends, so passes limit anyway.
   const r = await rodarTarefas(raiz, { env: ENV, tempoMaxMs: 3000, registrar: () => {} });
   assert.deepEqual(r.falhas, [{ tarefa: "trava", causa: "passou do tempo máximo" }]);
   assert.deepEqual(r.rodadas.map((x) => [x.tarefa, x.ok]), [["trava", false], ["ok", true]]);
 });
 
-test("rodarTarefas: neto com o stdio herdado não segura a rodada, e o neto morre junto", async (t) => {
-  // O neto herda o stdout/stderr do filho: sem matar o grupo, o 'close' não vem e a rodada fica parada.
+test("rodarTarefas: grandchild with inherited stdio does not hold round, and dies along", async (t) => {
+  // Grandchild inherits child stdout/stderr: without killing group, 'close' does not come and round stays stuck.
   const neto = [
     'import { spawn } from "node:child_process";',
     'import { writeFileSync } from "node:fs";',
@@ -198,8 +198,8 @@ test("rodarTarefas: neto com o stdio herdado não segura a rodada, e o neto morr
   const pidDoNeto = () => {
     try { return Number(readFileSync(join(raiz, "neto.pid"), "utf8")); } catch { return 0; }
   };
-  // Se a rodada falhar antes de matar o neto, o teste não pode deixar o processo vivo.
-  t.after(() => { try { const pid = pidDoNeto(); if (pid > 0) process.kill(pid, "SIGKILL"); } catch { /* já morreu */ } });
+  // If round fails before killing grandchild, test cannot leave process alive.
+  t.after(() => { try { const pid = pidDoNeto(); if (pid > 0) process.kill(pid, "SIGKILL"); } catch { /* already dead */ } });
   const inicio = Date.now();
   const r = await rodarTarefas(raiz, { env: ENV, tempoMaxMs: 3000, registrar: () => {} });
   const decorrido = Date.now() - inicio;
@@ -208,7 +208,7 @@ test("rodarTarefas: neto com o stdio herdado não segura a rodada, e o neto morr
   assert.ok(decorrido < 15000, `a rodada demorou ${decorrido} ms`);
   const pid = pidDoNeto();
   assert.ok(pid > 0, "a tarefa não gravou o pid do neto");
-  // Best-effort: o sistema pode demorar um instante para soltar o pid depois do kill.
+  // Best-effort: system may take a moment to release pid after kill.
   const fim = Date.now() + 10000;
   let vivo = true;
   while (vivo && Date.now() < fim) {
@@ -218,13 +218,13 @@ test("rodarTarefas: neto com o stdio herdado não segura a rodada, e o neto morr
   assert.equal(vivo, false, `o neto ${pid} continuou vivo`);
 });
 
-test("rodarTarefas: stdout grande e última linha que não é JSON não quebram nem viram resumo", async (t) => {
+test("rodarTarefas: big stdout and non-JSON last line break nothing and become no summary", async (t) => {
   const raiz = ws(t, { arquivos: { "tarefas/muito.mjs": 'process.stdout.write("x".repeat(300000) + "\\nfim\\n");\n' }, tarefas: { muito: { arquivo: "tarefas/muito.mjs", cada: "1h", env: [] } } });
   const r = await rodarTarefas(raiz, { env: ENV, registrar: NADA });
   assert.deepEqual(r.rodadas.map((x) => [x.ok, "resumo" in x]), [[true, false]]);
 });
 
-test("rodarTarefas: erro não tratado vai ao journal pela linha do Error, não pelo rodapé do Node", async (t) => {
+test("rodarTarefas: unhandled error goes to journal by Error line, not Node footer", async (t) => {
   const raiz = ws(t, { arquivos: { "tarefas/lanca.mjs": 'throw new Error("quebrou aqui");\n' }, tarefas: { lanca: { arquivo: "tarefas/lanca.mjs", cada: "1h", env: [] } } });
   const linhas = [];
   const antes = console.error;
@@ -237,7 +237,7 @@ test("rodarTarefas: erro não tratado vai ao journal pela linha do Error, não p
   assert.doesNotMatch(linhas[0], /Node\.js v/);
 });
 
-test("rodarTarefas: declaração inválida vira falha com o motivo, não roda e não escreve no log", async (t) => {
+test("rodarTarefas: invalid declaration becomes failure with reason, does not run or write log", async (t) => {
   const raiz = ws(t, { arquivos: X, tarefas: { t: { arquivo: "tarefas/x.mjs", cada: "1h", env: ["FALTA"] } } });
   const r = await rodarTarefas(raiz, { env: ENV, registrar: () => {} });
   assert.deepEqual(r, { rodadas: [], falhas: [{ tarefa: "t", causa: "declaração inválida: variável faltando no .env: FALTA" }] });

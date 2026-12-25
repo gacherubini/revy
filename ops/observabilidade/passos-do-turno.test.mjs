@@ -1,4 +1,4 @@
-// O passo a passo de uma resposta na tela Monitor: nome da lista fechada, começo, duração e se deu certo. O conteúdo nunca sai.
+// Step by step of a reply on Monitor screen: name from closed list, start, duration and whether it worked. Content never leaves.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -14,7 +14,7 @@ const modelo = (id, desde, ms) => ({ tipo: "modelo", fase: "fim", id, desde: T +
 const passo = (id, rotulo, desde, ms, extra = {}) => [[desde, { tipo: "passo", fase: "inicio", id, tool: "x", rotulo, detalhe: "SEGREDO do pedido", ...(extra.skill && { skill: extra.skill }) }], [desde + ms, { tipo: "passo", fase: "fim", id, tool: "x", rotulo, desde: T + desde, ms, ok: true, saida: "SEGREDO da saída", ...extra }]];
 const turno = (sessao, extra = {}) => ({ sessao, quando: new Date(T).toISOString(), duracao: 20_000, ...extra });
 
-test("modelo e ferramentas na ordem em que começaram; só nome, começo, duração e ok", (t) => {
+test("model and tools in start order; only name, start, duration and ok", (t) => {
   const estado = pasta(t);
   gravar(estado, "s1", [[0, { tipo: "inicio" }], [0, { tipo: "pensamento", texto: "SEGREDO pensado" }], [5700, modelo("m1", 0, 5700)], ...passo("a", "Editando arquivos", 5700, 400), [6200, { tipo: "texto", texto: "SEGREDO dito" }], ...passo("b", "Lendo arquivos", 6300, 100, { ok: false }), [9000, modelo("m2", 6500, 2500)], [9000, { tipo: "fim" }]]);
   const r = passosDoTurno(estado, turno("s1"));
@@ -27,7 +27,7 @@ test("modelo e ferramentas na ordem em que começaram; só nome, começo, duraç
   assert.doesNotMatch(JSON.stringify(r), /SEGREDO/);
 });
 
-test("o erro do passo que falhou só vai com `comErro`: o fim da saída, mascarado, até 300 caracteres", (t) => {
+test("failed step error only goes with `comErro`: output end, masked, up to 300 characters", (t) => {
   const estado = pasta(t), longa = `${"começo ".repeat(200)}ghp_${"a1B2".repeat(9)}\nCannot find module 'x'`;
   gravar(estado, "s1", [[0, { tipo: "inicio" }], ...passo("a", "Rodando um comando", 10, 20, { ok: false, saida: longa }), ...passo("b", "Lendo arquivos", 40, 20), [90, { tipo: "fim" }]]);
   assert.deepEqual(passosDoTurno(estado, turno("s1")).map((p) => "erro" in p), [false, false]);
@@ -38,13 +38,13 @@ test("o erro do passo que falhou só vai com `comErro`: o fim da saída, mascara
   assert.equal("erro" in b, false);
 });
 
-test("nome fora da lista fechada não sai: agente chamado, skill e rótulo solto viram o nome da lista", (t) => {
+test("name outside closed list does not go: called agent, skill and loose label become list name", (t) => {
   const estado = pasta(t);
   gravar(estado, "s1", [[0, { tipo: "inicio" }], ...passo("a", "Perguntei ao Jurídico", 1, 2), ...passo("b", "Não consegui perguntar ao Zé", 4, 2), ...passo("c", "Usando MINHA_TOOL", 7, 2), ...passo("d", "Lendo arquivos", 10, 2, { skill: "folha-da-fulana" }), [90, { tipo: "fim" }]]);
   assert.deepEqual(passosDoTurno(estado, turno("s1")).map((p) => p.nome), ["Perguntando a um agente", "Perguntando a um agente", "Trabalhando", "Seguindo um procedimento"]);
 });
 
-test("a chamada que esperou o sim não é falha; o envelope tool_call não aparece duas vezes", (t) => {
+test("call that waited the yes is not failure; tool_call envelope does not appear twice", (t) => {
   const estado = pasta(t);
   gravar(estado, "s1", [[0, { tipo: "inicio" }],
     [1, { tipo: "passo", fase: "inicio", id: "env", tool: "tool_call", rotulo: "Mandando o e-mail" }], [2, { tipo: "passo", fase: "inicio", id: "a", tool: "gmail_send", rotulo: "Mandando o e-mail" }],
@@ -53,7 +53,7 @@ test("a chamada que esperou o sim não é falha; o envelope tool_call não apare
   assert.deepEqual(passosDoTurno(estado, turno("s1"), { comErro: true }), [{ nome: "Mandando o e-mail", tipo: "ferramenta", desde: 2, ms: 7, ok: true }]);
 });
 
-test("a resposta cortada no meio: o que estava aberto vai até o fim dela, sem ok", (t) => {
+test("answer cut midway: what was open runs to its end, without ok", (t) => {
   const estado = pasta(t);
   gravar(estado, "s1", [[0, { tipo: "inicio" }], [3000, modelo("m1", 0, 3000)], [3000, { tipo: "passo", fase: "inicio", id: "a", tool: "x", rotulo: "Rodando um comando" }]]);
   assert.deepEqual(passosDoTurno(estado, turno("s1", { duracao: 120_000, resultado: "falhou" })), [
@@ -65,7 +65,7 @@ test("a resposta cortada no meio: o que estava aberto vai até o fim dela, sem o
   assert.equal(passosDoTurno(estado, turno("s2", { duracao: 1005, resultado: "parado" }))[0].ok, true, "a pessoa parou: não é erro");
 });
 
-test("acha a resposta certa na conversa; sem ela no arquivo, ou sem arquivo, null", (t) => {
+test("finds right answer in conversation; without it in file, or without file, null", (t) => {
   const estado = pasta(t), H = 3_600_000;
   gravar(estado, "s1", [[0, { tipo: "inicio" }], ...passo("a", "Lendo arquivos", 1, 2), [9000, { tipo: "fim" }], [H, { tipo: "inicio" }], ...passo("b", "Editando arquivos", H + 1, 2), [H + 9000, { tipo: "fim" }]]);
   const nomes = (ms) => passosDoTurno(estado, turno("s1", { quando: new Date(T + ms).toISOString() }))?.map((p) => p.nome) ?? null;

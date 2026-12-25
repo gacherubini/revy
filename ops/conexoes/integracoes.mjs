@@ -1,12 +1,12 @@
-// MCPs externos da empresa. O operador escolhe as tools de leitura; só os
-// perfis marcados como dono recebem essa lista. Credenciais ficam no ambiente.
+// The company's external MCPs. The operator chooses the read tools; only the
+// profiles marked as owner receive this list. Credentials stay in the environment.
 import { readFileSync } from "node:fs";
 import { ehLeituraComposio, ehEscritaComposio } from "../aprovacao/aprovacao.mjs";
 import { arquivoIntegracoes } from "../comum/caminhos.mjs";
 import { lerCatalogo } from "./composio-catalogo.mjs";
 import { ehObjeto as objeto } from "../comum/util.mjs";
 
-// As regras de leitura e escrita da Composio moram em ops/aprovacao/aprovacao.mjs, junto da regra do "sim".
+// Composio's read and write rules live in ops/aprovacao/aprovacao.mjs, next to the "yes" rule.
 export { ehLeituraComposio, ehEscritaComposio };
 
 // The Reddit post with an image is ours (reddit-imagem.mjs): Composio only posts text and links. It exists where the text post exists and
@@ -41,7 +41,7 @@ export function validarIntegracoes(integracoes) {
   for (const nome of Object.keys(integracoes).sort()) {
     let i = integracoes[nome];
     if (!NOME.test(nome) || /^(brain|timesheet|composio|whatsapp)_/.test(nome) || nome === "playwright" || nome === "whatsapp" || !objeto(i)) recusar();
-    // Formato novo da Composio (sem lista de tools): `modo` é preenchido, é ele que o resto do motor usa para reconhecê-la.
+    // Composio new format (without tool list): `modo` is filled in, it is what the rest of the engine uses to recognize it.
     if (nome === "composio" && i.modo === undefined && i.login === undefined && i.tools === undefined && i.toolkits === undefined) i = { ...i, modo: "leitura" };
     if (Object.keys(i).some((k) => !["url", "headers", "tools", "toolkits", "contas", "ativa", "modo", "login", "nome"].includes(k))) recusar();
     if (i.login !== undefined && (i.login !== "oauth" || i.modo !== undefined || i.headers !== undefined || nome === "composio")) recusar();
@@ -50,9 +50,9 @@ export function validarIntegracoes(integracoes) {
     if (i.ativa !== undefined && typeof i.ativa !== "boolean") recusar();
     if (typeof i.url !== "string" || !(i.login === "oauth" ? URL_OAUTH.test(i.url) : REFERENCIA.test(i.url))) recusar();
     if (i.headers !== undefined && (!objeto(i.headers) || Object.entries(i.headers).some(([k, v]) => !/^[A-Za-z0-9-]+$/.test(k) || typeof v !== "string" || !HEADER.test(v)))) recusar();
-    // Composio: `toolkits` guarda a que app cada tool pertence; `tools` é derivado (e aceito sozinho, no formato antigo).
-    // O nome `modo: "leitura"` ficou do piloto: hoje quer dizer "pelo adaptador filtrado", que expõe as leituras e,
-    // desde 23 out 2026, as escritas do app (cada uma pede "sim" na conversa). Executor e shell nunca entram.
+    // Composio: `toolkits` keeps which app each tool belongs to; `tools` is derived (and accepted alone, in the old format).
+    // The name `modo: "leitura"` is left from the pilot: today it means "through the filtered adapter", which exposes reads and,
+    // since 23 Oct 2026, the app's writes (each asks for the "yes" in the conversation). Executor and shell never go in.
     let toolkits;
     if (i.toolkits !== undefined) {
       if (i.modo !== 'leitura' || i.tools !== undefined || !objeto(i.toolkits) || Object.entries(i.toolkits).some(([k, v]) => !NOME.test(k) || !Array.isArray(v) || v.some((t) => !daComposio(t, k)))) recusar();
@@ -64,8 +64,8 @@ export function validarIntegracoes(integracoes) {
       toolkits = {};
       for (const t of i.tools) (toolkits[t.split('_')[0].toLowerCase()] ??= []).push(t);
     }
-    // Composio com várias contas por app: cada uma é { app, conta, rotulo }. `conta` é o id da conexão na Composio e
-    // `rotulo` é o nome que o agente enxerga ("pessoal1"). Sem a lista, o app usa a conta única de sempre.
+    // Composio with several accounts per app: each one is { app, conta, rotulo }. `conta` is the connection id in Composio and
+    // `rotulo` is the name the agent sees ("pessoal1"). Without the list, the app uses the usual single account.
     let contas;
     if (i.contas !== undefined) {
       if (i.modo !== 'leitura' || !Array.isArray(i.contas)) recusar();
@@ -86,8 +86,8 @@ export function validarIntegracoes(integracoes) {
   return ativas;
 }
 
-// A lista de tools da Composio = o que o dono já tinha ligado + tudo que a descoberta achou de cada app (leitura e escrita;
-// escrita continua pedindo "sim"). Pura. Executor e COMPOSIO_* ficam de fora pela mesma regra do validador.
+// The Composio tool list = what the owner already had connected + everything discovery found of each app (read and write;
+// writes still ask for the "yes"). Pure. Executor and COMPOSIO_* stay out by the same validator rule.
 export function comCatalogo(integracoes, catalogo) {
   const c = integracoes?.composio;
   if (!objeto(c) || c.login !== undefined || !objeto(catalogo)) return integracoes;
@@ -97,11 +97,11 @@ export function comCatalogo(integracoes, catalogo) {
     const slugs = lista.map((t) => (typeof t === "string" ? t : t?.slug)).filter((t) => daComposio(t, app));
     if (slugs.length) achadas[app] = slugs;
   }
-  if (c.modo === undefined && c.tools !== undefined) return integracoes; // direto, sem o adaptador: não é o formato da Composio
+  if (c.modo === undefined && c.tools !== undefined) return integracoes; // direct, without the adapter: not the Composio format
   const { tools, ...resto } = c;
   let toolkits = objeto(c.toolkits) ? c.toolkits : {};
   if (c.toolkits === undefined && tools !== undefined) {
-    // Formato antigo só com `tools`: agrupa por app, como o validador faria. Lista torta fica como está (o validador recusa).
+    // Old format with only `tools`: groups by app, as the validator would. A crooked list stays as is (the validator refuses).
     if (!Array.isArray(tools) || tools.some((t) => typeof t !== "string")) return integracoes;
     toolkits = {};
     for (const t of tools) (toolkits[t.split("_")[0].toLowerCase()] ??= []).push(t);
@@ -111,7 +111,7 @@ export function comCatalogo(integracoes, catalogo) {
   return { ...integracoes, composio: { ...resto, ...(c.modo === undefined ? { modo: "leitura" } : {}), toolkits: juntos } };
 }
 
-// Quem lê tools (adaptador, scripts, tela, config) usa esta; `lerIntegracoes` cru fica para quem grava o arquivo.
+// Whoever reads tools (adapter, scripts, screen, config) uses this one; the raw `lerIntegracoes` is for whoever writes the file.
 export const lerIntegracoesComCatalogo = (raiz) => comCatalogo(lerIntegracoes(raiz), lerCatalogo(raiz));
 export function lerIntegracoesAtivas(raiz) {
   return validarIntegracoes(lerIntegracoesComCatalogo(raiz));

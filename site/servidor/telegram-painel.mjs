@@ -1,26 +1,26 @@
-// O dono escreve ao bot do Desenvolvedor ou da Prospecção no Telegram; o gancho do gateway entrega a mensagem aqui pela
-// ponte de ops/canal/telegram-painel.mjs. O painel faz o mesmo que a tela faria, pelas mesmas funções.
+// The owner writes to the Developer's or Prospecting's bot on Telegram; the gateway hook delivers the message here through the
+// bridge of ops/canal/telegram-painel.mjs. The dashboard does the same the screen would, by the same functions.
 //
-// Desenvolvedor: o que aponta um card vai direto a ele por rotasEsteira.escrever, a mesma porta do "Novo pedido" e dos botões
-// do card, sem modelo no meio:
-//   - "#12 texto" (ou "card 12: texto") fala com o card 12; "novo pedido: …" (ou /novo) abre um card.
-//   - Com um card em foco (o do último aviso de plano, pergunta, PR pronta ou travou que saiu pelo bot do agente, ou o último que
-//     o dono criou ou tocou por aqui, ops/canal/telegram-cards.mjs, enquanto não terminou e por até 12 h; a fala do card não muda
-//     o foco; sem foco, o único card andando do agente): "parar" para a etapa; "retomar" retoma o card travado; "aprovar" aprova
-//     o plano; a pergunta aberta recebe a mensagem como resposta (o número escolhe a opção); com uma etapa rodando, a mensagem
-//     entra nela, como o campo da conversa do card. Só palavra explícita aprova ou retoma: "continua" e "segue" são conversa.
-//   - Com mais de um card esperando o dono (plano ou pergunta), aprovar, responder e parar pedem o "#N": sem ele, a resposta
-//     lista os cards que esperam.
-//   - O "sim" à proposta de card que o Dev fez na conversa (ops/canal/proposta-de-card.mjs) abre o card com o pedido proposto.
-//     Com um card esperando o dono, o "sim" solto fica ambíguo: o painel pergunta qual dos dois, e a proposta segue viva.
-// O resto (nenhum card andando, mais de um sem nada que aponte um, card em foco parado) não é daqui: vai ao gateway, e o Dev
-// conversa normalmente; se for pedido de trabalho, ele propõe o card e só o "sim" do dono o abre.
-// A resposta curta volta na hora; as falas do card que respondem ao dono, as perguntas e os avisos chegam pelo bot do agente
+// Developer: what points to a card goes straight to it by rotasEsteira.escrever, the same door as "New request" and the card
+// buttons, without a model in between:
+//   - "#12 text" (or "card 12: text") talks to card 12; "new request: …" (or /novo) opens a card.
+//   - With a card in focus (that of the last plan, question, ready PR or stuck notice that went out by the agent bot, or the last
+//     the owner created or touched through here, ops/canal/telegram-cards.mjs, while not finished and for up to 12 h; the card speech does not change
+//     focus; without focus, the agent's only running card): "stop" stops the stage; "resume" resumes the stuck card; "approve" approves
+//     the plan; the open question takes the message as answer (the number picks the option); with a stage running, the message
+//     goes into it, like the card conversation field. Only an explicit word approves or resumes: "continue" and "go on" are conversation.
+//   - With more than one card waiting for the owner (plan or question), approving, answering and stopping ask for the "#N": without it, the reply
+//     lists the waiting cards.
+//   - The "yes" to the card proposal the Dev made in conversation (ops/canal/proposta-de-card.mjs) opens the card with the proposed request.
+//     With a card waiting for the owner, a loose "yes" is ambiguous: the dashboard asks which of the two, and the proposal stays alive.
+// The rest (no running card, more than one with nothing pointing to one, stopped card in focus) is not from here: goes to the gateway, and the Dev
+// chats normally; if it is a work request, it proposes the card and only the owner's "yes" opens it.
+// The short reply returns at once; the card speeches answering the owner, the questions and notices arrive by the agent bot
 // (ops/esteira/avisos.mjs).
 //
-// Prospecção: o turno roda no Claude Code do painel, na conversa do dia "Telegram", com as mesmas ferramentas e permissões do
-// chat do painel (claudeCode.enviar, como ops/rotinas/no-chat.mjs). Proposta continua só no cartão do painel: o Telegram
-// recebe a fala e o link para aprovar. A resposta sai pelo bot do agente quando o turno acaba.
+// Prospecting: the turn runs on the dashboard's Claude Code, in the day's "Telegram" conversation, with the same tools and permissions as
+// the dashboard chat (claudeCode.enviar, like ops/rotinas/no-chat.mjs). A proposal stays only on the dashboard card: Telegram
+// gets the speech and the link to approve. The reply goes out by the agent bot when the turn ends.
 import { randomUUID } from "node:crypto";
 import { lerAgentes } from "../../ops/agente/agentes.mjs";
 import { NO_CHAT, OPEN_SOURCE } from "../../ops/open-source/config.mjs";
@@ -39,29 +39,29 @@ import { locale, noIdiomaDe, perguntaEm, tx, txFrase } from "../../ops/comum/tex
 
 const FOCO_MS = 12 * 3600_000;
 const FECHADOS = ["feito", "cancelado"];
-// Os estados em que o card anda ou espera o dono no meio do trabalho: o "card andando" quando não há foco.
+// The states where the card moves or waits for the owner mid-work: the "running card" when there is no focus.
 const ANDANDO = ["grill", "na-fila", "fazendo", "spec-para-aprovar", "travou"];
-// Os estados com uma etapa rodando: a mensagem solta ao card em foco entra nela.
+// The states with a stage running: a loose message to the card in focus goes into it.
 const RODANDO = ["grill", "fazendo"];
 const ESCOLHA = /^\s*(?:#|card\s+#?)(\d{1,9})\b\s*[:.\-–—]?\s*/i;
 const NOVO = /^\s*(?:\/novo(?:@\w+)?|novo\s+(?:pedido|card)|new\s+(?:request|card))\s*[:.\-–—]?\s*/i;
 const normal = (t) => String(t ?? "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^\p{L}\p{N} ]/gu, " ").replace(/\s+/g, " ").trim();
 const PARAR = new Set(["para", "parar", "pare", "stop", "pode parar", "para o card", "parar o card", "para tudo", "stop it", "stop the card"]);
-// Aprovar o plano e retomar o card travado pedem a palavra explícita; "continua", "segue" e "pode seguir" são conversa.
+// Approving the plan and resuming a stuck card require the explicit word; "continue", "go on" and "carry on" are conversation.
 const APROVAR = new Set(["aprovar", "aprovo", "aprova", "aprovado", "pode aprovar", "aprova o plano", "aprovar o plano", "aprovo o plano", "plano aprovado", "approve", "approved", "approve it", "approve the plan"]);
 const RETOMAR = new Set(["retomar", "retoma", "retome", "pode retomar", "retoma o card", "retomar o card", "resume", "resume it", "resume the card"]);
-// Os estados em que o card pode esperar o dono: o plano (spec-para-aprovar) ou a pergunta aberta de uma etapa.
+// The states where the card may wait for the owner: the plan (spec-para-aprovar) or a stage's open question.
 const ESPERA = ["grill", "fazendo", "spec-para-aprovar"];
 const TITULO_CURTO = 40;
 const RECOMENDADA = /\s*\((?:recommended|recomendad[oa])\)/gi;
 const semMarca = (t) => normal(String(t ?? "").replace(RECOMENDADA, ""));
 const ESTADOS = { grill: "entendendo o pedido", "na-fila": "na fila", fazendo: "em andamento", "spec-para-aprovar": "plano esperando aprovação", travou: "travado" };
 const diaDe = (ms, idioma = "pt-BR") => new Date(ms).toLocaleDateString(idioma, { timeZone: fuso(), day: "2-digit", month: "2-digit" });
-// Turno da Prospecção que passa disto ganha um "Trabalhando nisso" antes da resposta.
+// A Prospecting turn exceeding this gets a "Working on it" before the reply.
 const AVISO_DEMORA_MS = 20_000;
 const NOTA_TELEGRAM = "[Painel: o dono escreveu pelo Telegram. Ele não vê os cartões daqui: o que for de aprovar continua no cartão do painel, e ele abre pelo link que vai junto. Responda curto, como no celular.]\n\n";
 
-// As respostas para `responder` a partir do texto do dono: número de opção, o rótulo de uma opção ou texto livre.
+// The answers for `responder` from the owner's text: option number, an option's label or free text.
 export function respostasDoTexto(perguntas, texto) {
   const lista = (Array.isArray(perguntas) ? perguntas : []).filter((p) => typeof p?.question === "string");
   const limpo = String(texto ?? "").trim();
@@ -69,7 +69,7 @@ export function respostasDoTexto(perguntas, texto) {
     const ops = (Array.isArray(p.options) ? p.options : []).filter((o) => typeof o?.label === "string");
     if (/^\d{1,2}$/.test(t)) { const o = ops[Number(t) - 1]; if (o) return o.label; }
     const n = semMarca(t);
-    // O rótulo como a pessoa o leu também vale: a opção do painel em inglês responde com o texto gravado.
+    // The label as the person read it also counts: the option on the English dashboard answers with the stored text.
     return ops.find((o) => [o.label, perguntaEm("en", o.label.replace(RECOMENDADA, ""))].some((r) => semMarca(r) === n))?.label ?? null;
   };
   if (lista.length === 1) return { [lista[0].question]: opcao(lista[0], limpo) ?? limpo };
@@ -81,15 +81,15 @@ export function respostasDoTexto(perguntas, texto) {
 }
 
 /**
- * `rotasEsteira`: a de site/servidor/esteira.mjs (null sem o módulo). `enviarPeloAgente(agente, texto)`: manda ao dono pelo bot
- * do agente (lança se não der). `pendencias(agente, conversa)`: quantas propostas abertas a conversa deixou (só Prospecção).
- * `durante(fn)` segura o deploy enquanto o turno roda. `proporDaFala(pessoa, agente, fala)`: a proposta de rotina escrita na
- * fala vira o cartão de aprovar, como no chat do painel.
+ * `rotasEsteira`: that of site/servidor/esteira.mjs (null without the module). `enviarPeloAgente(agente, texto)`: sends to the owner by the agent
+ * bot (throws if it fails). `pendencias(agente, conversa)`: how many open proposals the conversation left (Prospecting only).
+ * `durante(fn)` holds the deploy while the turn runs. `proporDaFala(pessoa, agente, fala)`: the routine proposal written in the
+ * speech becomes the approve card, as in the dashboard chat.
  */
 export function criarTelegramNoPainel({ raiz, banco, rotasEsteira = null, claudeCode = null, conversas = null, enviarPeloAgente, pendencias = async () => 0, proporDaFala = async () => {}, agora = () => Date.now(), durante = (fn) => fn(), env = process.env, avisoDemoraMs = AVISO_DEMORA_MS, tarefas = null }) {
   const emVoo = new Set();
   const acompanhar = (p) => { emVoo.add(p); p.finally(() => emVoo.delete(p)); return p; };
-  // A fila da Prospecção pelo Telegram, por agente: uma mensagem por vez, na ordem em que chegaram.
+  // The Prospecting queue through Telegram, per agent: one message at a time, in arrival order.
   const filas = new Map();
 
   // ---------------- Desenvolvedor ----------------
@@ -103,7 +103,7 @@ export function criarTelegramNoPainel({ raiz, banco, rotasEsteira = null, claude
     if (andando.length === 1) return { card: andando[0], porFoco: false };
     return andando.length ? { varios: andando } : null;
   }
-  // "#12 texto" (ou "card 12: texto"): o dono escolhe o card.
+  // "#12 text" (or "card 12: text"): the owner picks the card.
   async function cardPedido(pessoa, agente, numero) {
     const c = await lerCard(banco, numero);
     return c && c.agente === agente && c.pessoa === pessoa && !FECHADOS.includes(c.estado) ? c : null;
@@ -113,7 +113,7 @@ export function criarTelegramNoPainel({ raiz, banco, rotasEsteira = null, claude
     try { return (await rotasEsteira.ler("/api/esteira/card", new URLSearchParams({ conversa: card.conversa }), { dono: pessoa }))?.perguntaAberta ?? null; }
     catch { return null; }
   };
-  // Os cards do agente que esperam o dono: o plano para aprovar ou uma pergunta aberta. [{ card, tipo: "plano" | "pergunta" }]
+  // The agent cards waiting for the owner: the plan to approve or an open question. [{ card, tipo: "plano" | "pergunta" }]
   async function esperandoDono(pessoa, agente) {
     const itens = [];
     for (const c of (await listarCards(banco, { agente, estados: ESPERA })).filter((x) => x.pessoa === pessoa)) {
@@ -148,8 +148,8 @@ export function criarTelegramNoPainel({ raiz, banco, rotasEsteira = null, claude
     if (!rotasEsteira) return { tratada: false };
     const novo = NOVO.exec(texto);
     try {
-      // O "sim" à proposta que o Dev acabou de fazer: o card nasce com o pedido proposto, pela mesma rota do Novo pedido.
-      // Um "sim" solto com um plano ou uma pergunta esperando o dono pode ser a resposta ao card: ele diz qual, e a proposta segue.
+      // The "yes" to the proposal the Dev just made: the card is born with the proposed request, by the same New request route.
+      // A loose "yes" with a plan or question waiting for the owner may be the answer to the card: they say which, and the proposal stays.
       const proposto = pedidoValido(proposta);
       if (proposto && ehConfirmacao(texto)) {
         if (!confirmaAbrir(texto)) {
@@ -169,22 +169,22 @@ export function criarTelegramNoPainel({ raiz, banco, rotasEsteira = null, claude
         achado = { card: c, porFoco: true }; escolhido = true;
       } else achado = await cardEmFoco(pessoa, agente);
       const palavra = normal(texto);
-      // Sem "#N", com mais de um card esperando o dono: o foco não decide quem é aprovado, parado ou respondido.
+      // Without "#N", with more than one card waiting for the owner: focus does not decide which is approved, stopped or answered.
       const varios = async () => { const e = escolhido ? [] : await esperandoDono(pessoa, agente); return e.length > 1 ? { tratada: true, resposta: quaisEsperam(e) } : null; };
       if (PARAR.has(palavra) || APROVAR.has(palavra)) { const lista = await varios(); if (lista) return lista; }
-      // Nenhum card, ou mais de um sem nada que aponte um: conversa com o Dev no gateway.
+      // No card, or more than one with nothing pointing to one: chat with the Dev on the gateway.
       if (!achado || achado.varios) return { tratada: false };
       const { card, porFoco } = achado, n = card.numero;
       const aprovar = APROVAR.has(palavra) && card.estado === "spec-para-aprovar", retomar = RETOMAR.has(palavra) && card.estado === "travou";
       const comando = PARAR.has(palavra) || aprovar || retomar;
       const pergunta = comando ? null : await perguntaAberta(card, pessoa);
       const temPergunta = Boolean(pergunta?.id && pergunta.perguntas?.length);
-      // Card em foco parado (na fila, plano esperando, travado) e a mensagem não é comando nem resposta: é conversa.
+      // Stopped card in focus (queued, plan waiting, stuck) and the message is neither command nor answer: it is conversation.
       if (!escolhido && !comando && !temPergunta && !RODANDO.includes(card.estado)) return { tratada: false };
       if (temPergunta) { const lista = await varios(); if (lista) return lista; }
-      // Com o chat das tarefas, "aprovar" sem o número pode ser a resposta a outro assunto: o modelo pede a confirmação, com os botões.
+      // With the tasks chat, "approve" without the number may be the answer to another subject: the model asks for confirmation, with buttons.
       if ((aprovar || retomar) && !escolhido && chatLigado(raiz, agente)) return { tratada: false };
-      // A marca vem antes da ação: a fala que responde ao dono pode chegar antes de a rota voltar.
+      // The mark comes before the action: the speech answering the owner may arrive before the route returns.
       tocou(agente, n);
       try {
         if (PARAR.has(palavra)) {
@@ -192,7 +192,7 @@ export function criarTelegramNoPainel({ raiz, banco, rotasEsteira = null, claude
           return { tratada: true, resposta: tx`Parei o card #${n}. Escreva "retomar" para seguir, ou "#${n}" e o que mudar.` };
         }
         if (aprovar) {
-          // A do chat, só na versão que o popup mostrou por último a ele: aqui o plano não cabe.
+          // The chat one, only on the version the popup last showed them: the plan does not fit here.
           const versao = nasceuNoChat(card) ? await rotasEsteira.planoVisto({ pessoa, numero: n }) : undefined;
           if (versao === null) {
             const link = await linkDaTarefa({ raiz, banco }, card, env);
@@ -222,13 +222,13 @@ export function criarTelegramNoPainel({ raiz, banco, rotasEsteira = null, claude
     }
   }
 
-  // ---------------- Prospecção ----------------
+  // ---------------- Prospecting ----------------
   const comLinkDoCartao = (fala, conversa) => {
     const link = linkDoCard(conversa, env);
     return fala.replace(NOTA_DO_CARTAO, link ? tx`Para aprovar, abra o cartão da proposta no painel: ${link}` : tx("Para aprovar, abra o cartão da proposta na conversa do Telegram, no painel."));
   };
 
-  // Os blocos da fala são do painel (cartão de opções, proposta de rotina): no Telegram viram texto.
+  // The speech blocks belong to the dashboard (options card, routine proposal): on Telegram they become text.
   const paraOTelegram = (fala, link) => {
     const { texto, opcoes, rotinas } = lerBlocos(fala);
     const partes = [texto];
@@ -285,7 +285,7 @@ export function criarTelegramNoPainel({ raiz, banco, rotasEsteira = null, claude
   }
 
   return {
-    /** { tratada, resposta? }. `tratada: false`: não é daqui, o gateway segue como antes. */
+    /** { tratada, resposta? }. `tratada: false`: not from here, the gateway goes on as before. */
     async receber({ entrada, texto, proposta = null }) {
       if (typeof texto !== "string" || !texto.trim()) return { tratada: false };
       const quem = entradaDoPainel(raiz, entrada);
@@ -294,7 +294,7 @@ export function criarTelegramNoPainel({ raiz, banco, rotasEsteira = null, claude
       if (!Object.hasOwn(lerAgentes(raiz), agente)) return { tratada: false };
       if (tipo === OPEN_SOURCE) return { tratada: true, resposta: txFrase(NO_CHAT) };
       if (tipo === "desenvolvedor") {
-        // O botão de uma confirmação do chat das tarefas: nem comando de card, nem fala para o modelo.
+        // A tasks chat confirmation button: neither card command nor speech for the model.
         try {
           const resposta = await tarefas?.doTelegram({ pessoa, agente, texto });
           if (resposta) { tarefas.calou(entrada); return { tratada: true, resposta }; }
@@ -303,14 +303,14 @@ export function criarTelegramNoPainel({ raiz, banco, rotasEsteira = null, claude
           return { tratada: true, resposta: e?.status ? txFrase(e.message) : tx("Não consegui falar com a esteira agora. Tente de novo em instantes.") };
         }
         const r = await doDesenvolvedor({ pessoa, agente, texto: texto.trim(), proposta });
-        // O que segue para o modelo é a fala do dono que as ferramentas de tarefa conferem (tarefas-do-chat.mjs); a tratada aqui encerra a anterior.
+        // What goes on to the model is the owner speech the task tools check (tarefas-do-chat.mjs); the one handled here closes the previous.
         if (r.tratada) tarefas?.calou(entrada); else tarefas?.falou({ entrada, pessoa, agente, texto: texto.trim() });
         return r;
       }
       if (tipo === "prospeccao") return daProspeccao({ pessoa, agente, texto: texto.trim() });
       return { tratada: false };
     },
-    /** A nota para o prompt do Dev na conversa solta: os cards andando com o dono. Vazia para outro agente ou sem card. */
+    /** The note for the Dev prompt in the loose conversation: the owner's running cards. Empty for another agent or without card. */
     async contexto({ entrada }) {
       const quem = entradaDoPainel(raiz, entrada);
       if (!quem || quem.tipo !== "desenvolvedor" || !rotasEsteira) return { nota: "" };
@@ -319,10 +319,10 @@ export function criarTelegramNoPainel({ raiz, banco, rotasEsteira = null, claude
       const linhas = andando.slice(0, 12).map((c) => `#${c.numero} ${c.titulo} (${ESTADOS[c.estado] ?? c.estado}${c.repo ? `, ${c.repo}` : ""})`);
       return { nota: `Cards andando com o dono:\n${linhas.join("\n")}\nSe ele perguntar, liste-os; para falar com um, ele começa a mensagem com # e o número.` };
     },
-    /** Espera os turnos em segundo plano (testes). */
+    /** Waits for the background turns (tests). */
     ocioso: async () => { while (emVoo.size) await Promise.allSettled([...emVoo]); },
   };
 }
 
-// O card de uma conversa (para os avisos acharem o agente do card).
+// A conversation's card (for notices to find the card's agent).
 export const cardDe = (banco) => async (conversa) => (typeof conversa === "string" && conversa ? cardDaConversa(banco, conversa) : null);

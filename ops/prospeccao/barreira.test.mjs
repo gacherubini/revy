@@ -12,15 +12,15 @@ const PASSA = ["Oi! Tudo bem?", "Fica R$ 997 o site", "a mensalidade é 69 por m
   "sai por 997 reais", "o valor é 850 à vista", "fica pronto rápido, depende das fotos", "o pixel do Google mede as visitas", "entrada de 50% e o resto na entrega",
   "não sou agência", "diferente de agência", "transferência de domínio", "o doc com a proposta", "a chave do sucesso é o site", "a conta fecha em 997"];
 
-test("barreira: barra PIX, chave, comprovante, boleto, transferência e dados bancários", () => {
+test("barrier: bars PIX, key, receipt, boleto, transfer and bank data", () => {
   for (const t of BARRA) assert.equal(barrarTexto(t), "pix", t);
 });
 
-test("barreira: preço, valor, horário e conversa de pagamento sem PIX passam", () => {
+test("barrier: price, value, time and PIX-less payment talk pass", () => {
   for (const t of PASSA) assert.equal(barrarTexto(t), null, t);
 });
 
-test("barreira: acento, caixa e entrada torta", () => {
+test("barrier: accent, case and crooked input", () => {
   assert.equal(barrarTexto("TRANSFERÊNCIA bancária"), "pix");
   assert.equal(barrarTexto(""), null);
   assert.equal(barrarTexto(null), null);

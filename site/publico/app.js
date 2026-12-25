@@ -27,7 +27,7 @@ function icone(id) {
   const n=document.createElementNS('http://www.w3.org/2000/svg','svg');
   n.setAttribute('viewBox','0 0 24 24');n.setAttribute('aria-hidden','true');n.classList.add('inline-icon');n.innerHTML=iconeFonte(id);return n;
 }
-// Pastilha de uma fonte ou provedor: a marca preenchida quando existe, senão o ícone de traço do sistema.
+// Tablet of a source or provider: the filled mark when it exists, otherwise the system's line icon.
 function pastilha(id,modelo,classe,imagem) {
   const marca=marcaFonte(id,modelo,imagem),chip=elemento('span',undefined,'brand-chip'+(marca?.clara?' light':'')+(classe?' '+classe:''));
   if(!marca){chip.append(icone(id));return chip;}
@@ -38,29 +38,29 @@ function hora(v) {
   return v?new Intl.DateTimeFormat(locale,{timeZone:FUSO,day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}).format(new Date(v)):tx('Sem registro');
 }
 function campos(campos) {
-  // O terceiro item, quando vem, é a dica do valor (o cron cru do horário personalizado).
+  // The third item, when it comes, is the value's tip (the raw cron of the custom time).
   const lista=elemento('dl');for(const [nome,valor,dica] of campos){const dd=elemento('dd',String(valor));if(dica)dd.title=dica;lista.append(elemento('dt',nome),dd);}return lista;
 }
 function nomePessoa(id) {return estado.pessoas.find(p=>p.id===id)?.nome || id;}
-// O perfil em foco: a pessoa escolhida, ou a dona do cron escolhido. Filtra rotinas, erros e atividade.
+// The profile in focus: the chosen person, or the owner of the chosen cron. Filters routines, errors and activity.
 function pessoaSelecionada() {
   if(!selecionado)return null;
-  if(selecionado.tipo==='pessoa')return selecionado.agente?null:selecionado.id;   // agente não é pessoa: erros e atividade não trazem o agente, ficam sem filtro
+  if(selecionado.tipo==='pessoa')return selecionado.agente?null:selecionado.id;   // an agent is not a person: errors and activity do not bring the agent, stay without filter
   return selecionado.tipo==='cron'?estado.crons.find(c=>c.id===selecionado.id)?.pessoa??null:null;
 }
-// O agente em foco: só com agentes no estado, o escolhido no anel. Filtra as rotinas (o agente de cada uma está no estado).
+// The agent in focus: only with agents in the state, the one chosen in the ring. Filters routines (each one's agent is in the state).
 function agenteSelecionado() {return estado.agentes&&selecionado?.tipo==='pessoa'&&selecionado.agente?selecionado.id:null;}
 function itemSelecionado() {
   if(!selecionado)return null;
   return {fonte:estado.conexoes,cron:estado.crons,skill:estado.skills,pessoa:selecionado.agente?estado.agentes:estado.pessoas}[selecionado.tipo]?.find(i=>i.id===selecionado.id)||null;
 }
 const falhou=(item)=>item.estado==='falha recente'||item.resultado==='falha';
-// O valor do servidor fica como é; na tela, "sem token" (navegador sem o código da extensão) vira "não conectado".
+// The server value stays as is; on screen, "no token" (browser without the extension code) becomes "not connected".
 const rotuloEstado=(e)=>e==='sem token'?tx('não conectado'):tx(String(e??''));
 const relogio=v=>new Intl.DateTimeFormat(locale,{timeZone:FUSO,hour:'2-digit',minute:'2-digit'}).format(new Date(v));
 const quantos=(n,um,varios)=>`${new Intl.NumberFormat(locale).format(n)} ${n===1?um:varios}`;
 const frase=t=>t?t[0].toUpperCase()+t.slice(1):'';
-// Os valores do dia são pequenos (US$ 0,018 de 0,50): abaixo de dez centavos entram três casas.
+// Day values are small (US$ 0.018 of 0.50): below ten cents three places go in.
 function dinheiro(v,moeda='USD') {
   if(v>0&&v<0.0005)return tx('menos de ')+dinheiro(0.001,moeda);
   const casas=v>0&&v<0.1?3:2;
@@ -69,12 +69,12 @@ function dinheiro(v,moeda='USD') {
 const NOMES_PROVEDOR={'opencode-go':tx('OpenCode Go'),opencode:'OpenCode',deepseek:'DeepSeek'};
 const PAPEIS={principal:tx('Principal'),reserva:tx('Reserva'),outro:tx('Fora da configuração')};
 
-// Ficha do nó escolhido, no canto do mapa.
+// Card of the chosen node, in the map corner.
 function desenharDetalhe(item,tipo) {
   const d=$('detalhe');d.replaceChildren();
   $('tipo-selecao').textContent={fonte:tx('Fonte do escritório'),cron:tx('Tarefa agendada'),skill:tx('Repertório do agente'),pessoa:item.personagem?tx('Agente'):tx('Perfil da pessoa')}[tipo];
   const titulo=elemento('h3');
-  if(tipo==='pessoa'&&item.personagem){const av=elemento('span');av.innerHTML=avatarHtml(item,96,'deco');ajustarAvatares(av);titulo.append(av.firstElementChild);}   // avatarHtml escapa o nome
+  if(tipo==='pessoa'&&item.personagem){const av=elemento('span');av.innerHTML=avatarHtml(item,96,'deco');ajustarAvatares(av);titulo.append(av.firstElementChild);}   // avatarHtml escapes the name
   else if(tipo==='pessoa')titulo.append(elemento('span',item.nome[0],'avatar'));
   else if(tipo==='fonte')titulo.append(pastilha(item.id,item.modelo,item.estado==='não configurado'?'off':'',item.marca));
   else {const p=elemento('i',undefined,'ponto');p.style.setProperty('--c',falhou(item)?'var(--red)':COR_TIPO[tipo]);titulo.append(p);}
@@ -116,7 +116,7 @@ function desenharDetalhe(item,tipo) {
     if(tipo==='skill'||tipo==='cron'){const b=elemento('button',tipo==='skill'?tx('Apagar skill'):tx('Apagar rotina'),'acao perigo');b.type='button';b.addEventListener('click',()=>pedirApagar(item,tipo));acoes.append(b);}
   if(tipo==='fonte'&&item.removivel){const r=removerConexao(item,true);acoes.append(r.gatilho);d.append(acoes,r.area);}else d.append(acoes);
 }
-// Apagar pede confirmação num pop-up: diz o que some e que não tem volta.
+// Delete asks confirmation in a popup: says what disappears and that there is no way back.
 function pedirApagar(item,tipo) {
   const d=$('apagar'),nome=item.nome||item.id,skill=tipo==='skill';
   $('apagar-titulo').textContent=skill?tx`Apagar a skill ${nome}?`:tx`Apagar a rotina ${nome}?`;
@@ -130,9 +130,9 @@ function pedirApagar(item,tipo) {
   d.showModal();$('apagar-nao').focus();
 }
 $('apagar-nao').addEventListener('click',()=>$('apagar').close());
-// Clique fora da caixa (no fundo escuro) fecha, como o Cancelar.
+// Clicking outside the box (on the dark background) closes, like Cancel.
 $('apagar').addEventListener('click',e=>{const r=$('apagar').getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)$('apagar').close();});
-// O pedido, quem recebe e as ações da rotina: não vêm no /api/estado, a ficha busca à parte.
+// The routine's request, recipients and actions: not in /api/estado, the card fetches them apart.
 const SIM_DA_ACAO={nao:tx('passa direto'),liberada:tx('passa sem "sim" para quem já recebeu; destinatário novo pergunta')};
 function oQueFaz(item) {
   const caixa=elemento('div',undefined,'rotina-faz');caixa.append(elemento('p',tx('Carregando o que esta rotina faz…')));
@@ -150,7 +150,7 @@ function oQueFaz(item) {
   }).catch(e=>caixa.replaceChildren(elemento('p',e.message||tx('Não foi possível ler a rotina.'))));
   return caixa;
 }
-// Ação arriscada com cinco execuções aprovadas: o dono tira o "sim" desta rotina. Clique duplo para confirmar.
+// Risky action with five approved runs: the owner removes this routine's "yes". Double click to confirm.
 function liberarNaRotina(item) {
   const caixa=elemento('div',undefined,'liberar'),msg=elemento('p',undefined,'remover-erro');msg.setAttribute('role','alert');
   caixa.append(elemento('p',tx('Estas ações já tiveram cinco execuções aprovadas. Liberadas, rodam sem pedir "sim".')));
@@ -169,7 +169,7 @@ function liberarNaRotina(item) {
   caixa.append(msg);return caixa;
 }
 function selecionar(item,tipo,noMapa=true) {
-  selecionado={id:item.id,tipo,agente:!!item.personagem};   // pessoa e agente dividem o tipo pessoa; a lista Pessoas não traz agente
+  selecionado={id:item.id,tipo,agente:!!item.personagem};   // person and agent share the person type; the People list brings no agent
   if(noMapa)mapa.selecionar(tipo,item.id);
   desenharDetalhe(item,tipo);$('ficha').classList.add('on');
   renderSecao(false);
@@ -180,21 +180,21 @@ function limparSelecao(noMapa=true) {
   renderSecao(false);
 }
 
-// O atalho no topo de Rotinas e Skills: abre a conversa já no modo de criação.
+// The shortcut at the top of Routines and Skills: opens the conversation already in creation mode.
 function nova(texto,tipo) {
   const p=elemento('p',undefined,'nova'),a=elemento('a',texto,'acao pri');a.href='/conversa?criar='+tipo;a.dataset.k='nova:'+tipo;p.append(a);return p;
 }
-// Seções: cada uma devolve o resumo do cabeçalho e preenche o corpo do painel lateral.
+// Sections: each returns the header summary and fills the side panel body.
 function lista(itens) {
   const ul=elemento('ul',undefined,'linhas');itens.forEach((li,i)=>{li.style.setProperty('--i',i);ul.append(li);});return ul;
 }
-// Navegador: o token da extensão do Chrome. O formulário é criado uma vez, como o de adicionar fonte:
-// para o dono, o token é "o código da extensão" e reiniciar o gateway é "quando o agente reiniciar".
-// a leitura a cada 5 s redesenha a ficha, mas o que se colou fica.
+// Browser: the Chrome extension token. The form is created once, like the add source one:
+// for the owner, the token is "the extension code" and restarting the gateway is "when the agent restarts".
+// the 5 s read redraws the card, but what was pasted stays.
 let formNavegador=null;
 function criarNavegador() {
   const caixa=elemento('div',undefined,'navegador');
-  // Situação no topo: conectado (e se o agente já usa) ou sem token.
+  // Situation at the top: connected (and whether the agent already uses it) or no token.
   const status=elemento('div',undefined,'nav-status'),marca=elemento('span',undefined,'nav-marca'),textos=elemento('div'),titulo=elemento('strong'),detalhe=elemento('p');
   marca.setAttribute('aria-hidden','true');textos.append(titulo,detalhe);status.append(marca,textos);status.setAttribute('role','status');
   const passos=elemento('ol',undefined,'passos');
@@ -205,7 +205,7 @@ function criarNavegador() {
     try{const r=await api('/api/fontes/navegador',{token:i.value});i.value='';mostrarAviso(r.reiniciar?tx('Código salvo. O agente passa a usar o navegador quando reiniciar.'):tx('Código salvo. O agente já reiniciou e usa o navegador.'),{ms:5000});troca.open=false;await atualizar();}
     catch(x){msg.textContent=x.message||tx('Não foi possível salvar o código.');}
     b.disabled=false;};
-  // Com token, os passos e o campo ficam recolhidos em "Trocar token"; sem token, abertos.
+  // With token, the steps and field are collapsed in "Change token"; without token, open.
   const troca=elemento('details',undefined,'nav-troca'),resumo=elemento('summary',tx('Trocar código'));troca.append(resumo,passos,f);
   caixa.append(status,troca,msg);
   let anterior=null;
@@ -221,7 +221,7 @@ function criarNavegador() {
     resumo.hidden=!ok;
     b.textContent=ok?tx('Trocar código'):tx('Salvar código');return caixa;}};
 }
-// Chave "Coletar fatos" (Email). Desligar sempre vale; ligar o servidor recusa sem a conta da Empresa escolhida, e a dica aparece sob a chave.
+// "Collect facts" switch (Email). Turning off always works; the server refuses turning on without the Company account chosen, and the tip shows under the switch.
 const COLETA_DO_ITEM={email:'email'};
 const painelColeta=new Map();
 function coletaDoApp(item) {
@@ -241,7 +241,7 @@ function coletaDoApp(item) {
   });
   l.append(elemento('span',tx('Coletar fatos')),c,trilho);li.append(l);lista.append(li);caixa.append(lista,msg);painelColeta.set(item.id,{caixa,salvando:()=>salvando,sincronizar});return caixa;
 }
-// Remover conexão (só fontes ligadas pelo painel): ícone/botão discreto → confirmação inline → aviso (toast).
+// Remove connection (only sources connected from the dashboard): discreet icon/button → inline confirmation → notice (toast).
 let fecharConfirmacao=null;
 function removerConexao(item,detalhe=false) {
   const nome=item.nome||item.id,t=item.remocao?.tipo,ehComposio=t==='composio';
@@ -284,7 +284,7 @@ function linhaProvedor(p,ultimo) {
   topo.append(elemento('strong',NOMES_PROVEDOR[p.id]||p.id),elemento('span',PAPEIS[p.papel]||p.papel,'tag'));
   if(ultimo&&ultimo.modelo===p.modelo){const t=elemento('span',tx('Respondeu por último'),'tag');t.style.setProperty('--c',p.papel==='reserva'?'var(--amber)':'var(--green)');topo.append(t);}
   const partes=[topo,elemento('small',String(p.modelo||'').split('/').slice(1).join('/')||p.modelo||tx('Modelo não informado'))];
-  // Sem saldo, o motivo vai escrito: zero ou traço passariam por medição.
+  // Without balance, the reason goes written: zero or dash would pass for a measure.
   if(p.estado==='falha')partes.push(elemento('small',tx('Falha na medição: ')+(p.falha||tx('sem detalhe'))+'.'));
   else if(p.saldo)partes.push(elemento('small',dinheiro(p.saldo.valor,p.saldo.moeda)+tx(' de saldo.')));
   else partes.push(elemento('small',frase(p.motivo||tx('sem medição'))+'.'));
@@ -292,8 +292,8 @@ function linhaProvedor(p,ultimo) {
   if(p.quando)partes.push(elemento('small',tx`Medido às ${relogio(p.quando)}.`));
   const li=fixa(partes);li.firstChild.prepend(pastilha(p.id,null,p.estado==='sem-chave'||p.estado==='sem-medicao'?'off':''));return li;
 }
-// Cada pessoa no Consumo: quanto gastou hoje contra o teto, quanto foi de cada modelo e, para quem tem teto
-// que bloqueia, o Liberar mais. A escolha aberta e o valor digitado sobrevivem à leitura a cada 5 s.
+// Each person in Consumption: how much they spent today against the cap, how much was from each model and, for those with a
+// blocking cap, Release more. The open choice and typed value survive the 5 s read.
 let liberando=null,tetoDigitado='';
 function cartaoPessoa(p) {
   const li=elemento('li',undefined,'cp'),topo=elemento('div',undefined,'cp-topo'),nome=nomePessoa(p.id),valor=elemento('span',undefined,'cp-valor'),barra=elemento('div',undefined,'medidor');
@@ -357,10 +357,10 @@ function botaoComposio() {
   };
   caixa.append(b,msg);return caixa;
 }
-// Buscar e ligar app novo (site/publico/ligar-app.mjs). Criado uma vez: a leitura a cada 5 s redesenha a seção, mas o que se digitou fica.
+// Search and connect a new app (site/publico/ligar-app.mjs). Created once: the 5 s read redraws the section, but what was typed stays.
 let adicionar;
 const criarAdicionar=()=>criarLigarApp({api,aoLigar:()=>atualizar()});
-// Contas de um app da Composio na ficha da fonte (site/publico/contas-app.mjs). Criado uma vez, como o de adicionar fonte.
+// Accounts of a Composio app on the source card (site/publico/contas-app.mjs). Created once, like the add source one.
 const contasDoApp=criarContasDoApp({elemento,api,aoMudar:()=>atualizar()});
 const SECOES={
   saude:{titulo:tx('Saúde'),render(c) {
@@ -385,7 +385,7 @@ const SECOES={
       :tx`${dinheiro(u.total.usd)} hoje, em ${quantos(u.total.chamadasModelo,tx('resposta'),tx('respostas'))}.`};
   }},
   pessoas:{titulo:tx('Pessoas no escritório'),tipo:'pessoa',render(c) {
-    // Papel, liberações e registro de uso ficam na tela Pessoas (/pessoas).
+    // Role, releases and use record live on the People screen (/pessoas).
     const p=elemento('p',undefined,'nova'),a=elemento('a',tx('Permissões e uso'),'acao pri');a.href='/pessoas';a.dataset.k='nova:pessoas';p.append(a);c.append(p);
     c.append(estado.pessoas.length?lista(estado.pessoas.map(p=>linha(p,'pessoa',`${p.papel==='dono'?tx('Dono do escritório'):tx('Colaborador')}. ${p.ultimaAtividade?tx('Último registro: ')+hora(p.ultimaAtividade):tx('Sem atividade registrada')}`,`${p.crons} cron${p.crons===1?'':'s'}`,elemento('span',p.nome[0],'avatar'))))
       :vazio(tx('Nenhuma pessoa cadastrada. Os perfis aparecerão depois do cadastro.')));
@@ -429,10 +429,10 @@ const SECOES={
     return {resumo:(pessoa?nomePessoa(pessoa):tx('Todos os perfis'))+(selecionado&&selecionado.tipo!=='pessoa'?` / ${selecionado.id}`:'')+tx('. Apenas metadados operacionais.')};
   }},
 };
-// Redesenha a seção aberta. Na leitura a cada 5 s mantém o foco do teclado e não repete a entrada das linhas.
+// Redraws the open section. On the 5 s read keeps keyboard focus and does not repeat the line entrance.
 function renderSecao(entrando) {
   if(!secao)return;
-  // Aberta pelo endereço antes da primeira leitura: título já certo, conteúdo chega com o estado.
+  // Opened by address before the first read: title already right, content arrives with the state.
   if(!estado){$('secao-titulo').textContent=SECOES[secao].titulo;$('secao-resumo').textContent=tx('Carregando…');$('secao-resumo').dataset.estado='';$('corpo').replaceChildren();return;}
   const corpo=$('corpo'),foco=corpo.contains(document.activeElement)?document.activeElement.dataset.k:null,rolagem=corpo.scrollTop;
   corpo.replaceChildren();corpo.classList.toggle('entra',entrando);
@@ -444,14 +444,14 @@ function renderSecao(entrando) {
 function abrirSecao(id,manter) {
   if(id==='mapa'||(id===secao&&!manter))id=null;
   const mudou=id!==secao;secao=id;
-  // O Painel do menu fica aceso com o mapa e com qualquer aba dele; a aba Mapa, com o mapa e com as seções do menu.
+  // The menu's Dashboard stays lit with the map and any of its tabs; the Map tab, with the map and menu sections.
   const acesos={trilho:'mapa'};
   for(const a of document.querySelectorAll('#trilho [data-s],#eu-menu [data-s]')){if(a.dataset.s===acesos[a.parentElement.id])a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');}
   $('painel').classList.toggle('on',!!secao);mapa.abrirPainel(!!secao);mapa.destacar(secao?SECOES[secao].tipo:null);
   renderSecao(mudou);
 }
 
-// Cada nó do mapa tem um botão dentro do <canvas>: é por ele que teclado e leitor de tela chegam ao nó.
+// Each map node has a button inside the <canvas>: it is how keyboard and screen reader reach the node.
 let nosNaTela='';
 const NOME_TIPO={pessoa:tx('pessoa'),agente:tx('agente'),cron:tx('rotina'),skill:tx('skill'),fonte:tx('fonte')};
 function renderNosDoMapa() {
@@ -474,8 +474,8 @@ function render(novos) {
   $('dados-avisos').hidden=!estado.avisos.length;
   $('dados-avisos').textContent=tx('Alguns dados locais estão indisponíveis. Confira os arquivos de configuração.');
 }
-// Lê o estado e redesenha se mudou. `primeira`: a abertura da página, que vem do guardado (pegar-rapido.mjs) e recebe o
-// estado da rede por trás; as releituras (a cada 5 s, o botão Atualizar) vão sempre à rede.
+// Reads the state and redraws if changed. `primeira`: the page opening, which comes from the stored copy (pegar-rapido.mjs) and gets the
+// network state behind; rereads (every 5 s, the Refresh button) always go to the network.
 async function atualizar(primeira=false) {
   if(ocupado)return;ocupado=true;$('atualizar').disabled=true;
   try {
@@ -491,7 +491,7 @@ async function receber(resposta) {
     if(resposta.status===401){location.href='/entrar';return;}if(!resposta.ok)throw new Error();
     const novo=await resposta.json(),chave=e=>JSON.stringify(e);
     const novas=estado?novo.atividade.filter(e=>!anterior.has(chave(e))):[];
-    // A hora da leitura do uso muda a cada pedido: fora da assinatura, senão a seção aberta redesenharia a cada 5 s.
+    // The use read time changes on each request: out of the signature, or the open section would redraw every 5 s.
     const proximaAssinatura=JSON.stringify({...novo,atualizadoEm:null,consumo:novo.consumo&&{...novo.consumo,uso:null}});estado=novo;
     anterior=new Set(novo.atividade.map(chave));
     if(assinatura!==proximaAssinatura){assinatura=proximaAssinatura;render(novas);}
@@ -501,9 +501,9 @@ async function receber(resposta) {
 $('atualizar').addEventListener('click',()=>ocupar($('atualizar'),tx('Atualizando…'),atualizar));
 $('limpar').addEventListener('click',()=>limparSelecao());
 $('fechar-painel').addEventListener('click',()=>abrirSecao(null));
-// No trilho as seções são links (/#skills): aqui abrem sem sair da página; Conversa navega.
+// On the trail the sections are links (/#skills): here they open without leaving the page; Conversation navigates.
 for(const a of document.querySelectorAll('#trilho [data-s],#eu-menu [data-s]'))if(a.dataset.s==='mapa'||(Object.hasOwn(SECOES,a.dataset.s)&&a.getAttribute('href').startsWith('/mapa#')))a.addEventListener('click',e=>{e.preventDefault();if(estado)abrirSecao(a.dataset.s);});
-// Organização do mapa: um botão que mostra a vista atual e abre as quatro num menu pequeno.
+// Map organization: a button that shows the current view and opens the four in a small menu.
 const abrirVistas=(aberto,foco)=>{$('vistas').hidden=!aberto;$('vista-botao').setAttribute('aria-expanded',String(aberto));if(aberto&&foco)$('vistas').querySelector('[aria-checked=true]').focus();if(!aberto&&foco)$('vista-botao').focus();};
 $('vista-botao').addEventListener('click',()=>abrirVistas($('vistas').hidden,true));
 $('vistas').addEventListener('keydown',e=>{const bs=[...$('vistas').children],i=bs.indexOf(document.activeElement);if(e.key==='Escape'){e.stopPropagation();abrirVistas(false,true);}else if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();bs[(i+(e.key==='ArrowDown'?1:-1)+bs.length)%bs.length].focus();}});
@@ -521,14 +521,14 @@ addEventListener('keydown',e=>{
   if(e.key==='/'){e.preventDefault();busca.focus();busca.select();return;}
   const v=VISTAS[Number(e.key)-1];if(v)trocarVista(v);
 });
-// As outras páginas apontam para uma seção daqui pelo endereço: /#skills abre Skills. Abre já na carga,
-// sem esperar /api/estado, para o menu não acender Painel e só depois trocar para a seção pedida.
+// Other pages point to a section here by address: /#skills opens Skills. Opens right on load,
+// without waiting for /api/estado, so the menu does not light Dashboard and only then switch to the requested section.
 function abrirDoEndereco() {const id=location.hash.slice(1);if(Object.hasOwn(SECOES,id)&&!document.querySelector(`#trilho [data-s="${id}"],#eu-menu [data-s="${id}"]`)?.hidden)abrirSecao(id,true);}
 addEventListener('hashchange',abrirDoEndereco);
-// A volta do login de um app (/mapa?fonte=<id>) abre Conexões e segue para o resumo das ferramentas.
+// Returning from an app login (/mapa?fonte=<id>) opens Connections and goes on to the tools summary.
 function voltaDoLogin() {
   const q=new URLSearchParams(location.search);
-  // Vindo de Pessoas ("Ligar outro aplicativo"): abre Conexões já no Adicionar fonte.
+  // Coming from People ("Connect another app"): opens Connections already on Add source.
   if(q.get('nova')==='fonte'){history.replaceState(null,'','/mapa#conexoes');abrirSecao('conexoes',true);(adicionar??=criarAdicionar()).focar();return;}
   if(!q.has('fonte')&&!q.has('fonte_erro'))return;
   history.replaceState(null,'','/mapa');abrirSecao('conexoes',true);(adicionar??=criarAdicionar()).retornar(q.get('fonte'));

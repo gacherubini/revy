@@ -15,7 +15,7 @@ function pasta(t) {
 }
 const ETAPAS = Object.keys(SKILLS_DA_ETAPA);
 
-test("o motor traz toda skill da esteira que não é embutida nem do superpowers, com o name igual à pasta", () => {
+test("engine brings every pipeline skill not built-in nor superpowers, with name equal to folder", () => {
   const superpowers = skillsDoSuperpowers();
   for (const etapa of ETAPAS) {
     for (const n of SKILLS_DA_ETAPA[etapa]) {
@@ -27,7 +27,7 @@ test("o motor traz toda skill da esteira que não é embutida nem do superpowers
   assert.ok(existsSync(join(PASTA_SKILLS_DO_MOTOR, "ORIGEM.md")));
 });
 
-test("a skill de terceiro leva a licença junto", () => {
+test("third-party skill carries license", () => {
   for (const n of readdirSync(join(PASTA_SKILLS_DO_MOTOR, "skills"))) {
     if (n === "research-skills-matt") continue;
     const dir = join(PASTA_SKILLS_DO_MOTOR, "skills", n);
@@ -35,7 +35,7 @@ test("a skill de terceiro leva a licença junto", () => {
   }
 });
 
-test("instalação nova (sem conta, kit nem plugin): nada falta, o que não é do superpowers vem do motor", (t) => {
+test("new install (no account, kit or plugin): nothing missing, what is not superpowers comes from engine", (t) => {
   const home = pasta(t);
   for (const etapa of ETAPAS) {
     const { faltam, doMotor } = procurarSkills(etapa, { conta: "pessoal", home });
@@ -48,27 +48,27 @@ test("instalação nova (sem conta, kit nem plugin): nada falta, o que não é d
   assert.equal(skillExiste("grilling", { home, motor: null }), false, "motor: null olha só os lugares da pessoa");
 });
 
-test("a skill da conta vence a do motor: não vem do motor", (t) => {
+test("account skill beats engine one: does not come from engine", (t) => {
   const home = pasta(t);
   mkdirSync(join(home, ".claude", "skills", "grilling"), { recursive: true });
   writeFileSync(join(home, ".claude", "skills", "grilling", "SKILL.md"), "# grilling\n");
   assert.deepEqual(procurarSkills("grill", { conta: "pessoal", home }).doMotor, ["research-skills-matt", "domain-modeling"]);
 });
 
-test("motor sem a skill (pasta errada): ela falta, como antes", (t) => {
+test("engine without skill (wrong folder): missing, as before", (t) => {
   const home = pasta(t);
   const { faltam, doMotor } = procurarSkills("grill", { conta: "pessoal", home, motor: join(home, "nada") });
   assert.deepEqual(faltam, ["grilling", "research-skills-matt", "domain-modeling"]);
   assert.deepEqual(doMotor, []);
 });
 
-test("montarPluginDoMotor: plugin só com as pedidas; lista vazia apaga e devolve null", (t) => {
+test("montarPluginDoMotor: plugin with requested only; empty list deletes and returns null", (t) => {
   const destino = join(pasta(t), "skills-do-motor");
   assert.equal(montarPluginDoMotor(["grilling", "ponytail"], destino), destino);
   assert.equal(JSON.parse(readFileSync(join(destino, ".claude-plugin", "plugin.json"), "utf8")).name, NOME_DO_PLUGIN);
   assert.deepEqual(readdirSync(join(destino, "skills")).sort(), ["grilling", "ponytail"]);
   assert.ok(existsSync(join(destino, "skills", "grilling", "LICENSE")));
-  // Refeito na etapa seguinte: a que saiu da lista some.
+  // Redone on next stage: the one out of list vanishes.
   montarPluginDoMotor(["to-spec"], destino);
   assert.deepEqual(readdirSync(join(destino, "skills")), ["to-spec"]);
   assert.equal(montarPluginDoMotor([], destino), null);

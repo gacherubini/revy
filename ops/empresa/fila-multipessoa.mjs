@@ -1,4 +1,4 @@
-// Fila de quem aprova (menu Propostas, cartão legível, pop-up): só com o módulo fila e mais de uma pessoa; lido a cada chamada porque o painel não reinicia no deploy.
+// Approver queue (Propostas menu, readable card, pop-up): only with the fila module and more than one person; read on every call because the dashboard does not restart on deploy.
 import { moduloLigado } from "../comum/cliente.mjs";
 import { lerPessoas } from "../pessoas/pessoa.mjs";
 

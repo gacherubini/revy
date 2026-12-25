@@ -1,6 +1,6 @@
-// "Aprende com você" na tela: /memoria com as preferências da pessoa e de cada agente (1440 claro e escuro, 390 escuro, sem rolagem lateral,
-// editar e esquecer) e a linha "Anotei" na conversa (uma vez só, também depois de recarregar, nos dois motores). Servidor real.
-// Fotos: AGENTE_FOTOS=<pasta>.
+// "Learns from you" on screen: /memoria with person's and each agent's preferences (1440 light and dark, 390 dark, no sideways scroll,
+// edit and forget) and "Noted" line in conversation (once only, also after reload, both engines). Real server.
+// Photos: AGENTE_FOTOS=<folder>.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, readFile, rm } from 'node:fs/promises';
@@ -71,12 +71,12 @@ const semRolagem = (p) => p.evaluate(() => document.documentElement.scrollWidth 
 
 const capa = (p, nome) => p.locator('.capa', { hasText: nome });
 
-test('memória: a estante tem o caderno da pessoa, o da Revy e só o de quem está anotando; a capa abre o caderno, com endereço próprio', sem, async (t) => {
+test('memory: shelf has person notebook, Revy\'s and only of who is noting; cover opens notebook, own address', sem, async (t) => {
   const r = await subir(t);
   await r.p.locator('.capa').first().waitFor();
   assert.deepEqual(await r.p.locator('.capa strong').allTextContents(), ['Você', 'Revy', 'Finanças', 'Vendas']);
   assert.deepEqual(await r.p.locator('.capa small').allTextContents(), ['em branco', '3 anotações', '2 anotações', '1 anotação']);
-  // O da pessoa abre primeiro, só com os fatos dela; as preferências ficam no da Revy.
+  // Person's opens first, only their facts; preferences stay on Revy's.
   assert.equal(await r.p.locator('#cad-titulo').innerText(), 'Sobre você');
   assert.equal(await r.p.locator('.caderno', { hasText: 'sem emoji nas respostas' }).count(), 0);
   await foto(r.p, 'caderno-voce-1440-claro.png');
@@ -84,7 +84,7 @@ test('memória: a estante tem o caderno da pessoa, o da Revy e só o de quem est
   assert.equal(await r.p.locator('#cad-titulo').innerText(), 'Revy');
   assert.deepEqual(await r.p.locator('.caderno .mem-texto').allTextContents(), ['valores sempre em reais, com centavos', 'respostas curtas, no máximo cinco linhas', 'sem emoji nas respostas']);
   assert.match(await r.p.locator('.mem-grupo .mem-nota').innerText(), /todos os seus agentes/);
-  await r.p.waitForFunction(() => document.getElementById('estante').scrollTop === 0); // o nome na capa não é cortado
+  await r.p.waitForFunction(() => document.getElementById('estante').scrollTop === 0); // name on cover not cut
   await foto(r.p, 'caderno-revy-1440-claro.png');
   await capa(r.p, 'Finanças').click();
   assert.equal(new URL(r.p.url()).search, '?agente=financas');
@@ -94,10 +94,10 @@ test('memória: a estante tem o caderno da pessoa, o da Revy e só o de quem est
   assert.deepEqual(await r.p.locator('.caderno .mem-texto').allTextContents(), ['mostra a tabela antes do resumo', 'fecha o mês no dia 28, não no dia 30']);
   await r.p.waitForFunction(() => { const i = document.querySelector('.cad-bicho'); return i?.complete && i.naturalWidth > 0; }, null, { timeout: 5000 });
   await foto(r.p, 'caderno-financas-1440-claro.png');
-  // Voltar do navegador fecha o caderno do agente; o endereço direto abre nele.
+  // Browser back closes agent notebook; direct address opens it.
   await r.p.goBack();
   assert.equal(await r.p.locator('#cad-titulo').innerText(), 'Revy');
-  // Desligado, o caderno só abre pelo endereço (link em Configurar) e sai da estante ao trocar.
+  // Off, notebook only opens by address (link in Settings) and leaves shelf when switching.
   await r.p.goto(r.url + '/memoria?agente=agenda');
   await r.p.locator('#cad-titulo', { hasText: 'Agenda' }).waitFor();
   assert.match(await r.p.locator('.cad-branco').innerText(), /Agenda ainda não anotou nada/);
@@ -109,14 +109,14 @@ test('memória: a estante tem o caderno da pessoa, o da Revy e só o de quem est
   await r.p.goBack();
   await r.p.locator('#cad-titulo', { hasText: 'Agenda' }).waitFor();
   assert.equal(await r.p.locator('.capa[aria-current=page] strong').innerText(), 'Agenda');
-  // Agente que não existe mais cai no caderno da pessoa.
+  // Agent that no longer exists falls to person's notebook.
   await r.p.goto(r.url + '/memoria?agente=fantasma');
   await r.p.locator('#cad-titulo', { hasText: 'Sobre você' }).waitFor();
   assert.ok(await semRolagem(r.p));
   assert.deepEqual(r.erros, []);
 });
 
-test('memória: a chave Aprende com você liga e desliga só ela; recusada, volta como estava', sem, async (t) => {
+test('memory: Learns with you switch turns only it; refused, returns as was', sem, async (t) => {
   let recusa = false;
   const r = await subir(t, { caminho: '/memoria?agente=agenda', recusar: () => recusa });
   const chave = r.p.getByRole('switch', { name: 'Aprende com você' });
@@ -136,7 +136,7 @@ test('memória: a chave Aprende com você liga e desliga só ela; recusada, volt
   assert.deepEqual(await ler(), { ...antes, aprende: true });
 });
 
-test('memória: editar e esquecer no caderno do agente escrevem no arquivo certo, também trocando de caderno no meio', sem, async (t) => {
+test('memory: edit and forget in agent notebook write right file, also swapping notebook midway', sem, async (t) => {
   const r = await subir(t, { caminho: '/memoria?agente=financas' });
   const cad = r.p.locator('.caderno');
   await cad.locator('.mem-item').first().locator('.mem-bt', { hasText: 'Editar' }).click();
@@ -145,7 +145,7 @@ test('memória: editar e esquecer no caderno do agente escrevem no arquivo certo
   await cad.locator('.mem-texto', { hasText: 'dia 27' }).waitFor();
   assert.match(await readFile(join(r.raiz, 'privado/ana/agentes/financas/MEMORY.md'), 'utf8'), /^- 2026-12-11: fecha o mês no dia 27$/m);
   assert.deepEqual(r.commits.at(-1), ['privado/ana/agentes/financas/MEMORY.md']);
-  // Esquecer e trocar de caderno antes do aviso sair: não reaparece na volta, e Desfazer devolve.
+  // Forget and switch notebook before notice goes: does not reappear on return, and Undo gives back.
   const esquecer = async () => { await cad.locator('.mem-item', { hasText: 'dia 28' }).locator('.mem-bt', { hasText: 'Esquecer' }).click(); await capa(r.p, 'Vendas').click(); };
   await esquecer();
   assert.equal(await capa(r.p, 'Finanças').locator('small').innerText(), '1 anotação');
@@ -155,7 +155,7 @@ test('memória: editar e esquecer no caderno do agente escrevem no arquivo certo
   assert.equal(await cad.locator('.mem-texto:visible', { hasText: 'dia 28' }).count(), 1);
   assert.equal(await capa(r.p, 'Finanças').locator('small').innerText(), '2 anotações');
   await esquecer();
-  // A última anotação do Vendas: o caderno dele fica em branco, sem sair da estante.
+  // Sales last note: its notebook goes blank, without leaving shelf.
   await r.p.waitForResponse('**/memoria/esquecer', { timeout: 15_000 });
   assert.doesNotMatch(await readFile(join(r.raiz, 'privado/ana/agentes/financas/MEMORY.md'), 'utf8'), /dia 28/);
   await cad.locator('.mem-item').first().locator('.mem-bt', { hasText: 'Esquecer' }).click();
@@ -166,7 +166,7 @@ test('memória: editar e esquecer no caderno do agente escrevem no arquivo certo
   assert.deepEqual(r.erros, []);
 });
 
-test('memória: ensinar com o caderno de um agente aberto volta ao da pessoa, onde ficou guardado', sem, async (t) => {
+test('memory: teaching with agent notebook open returns to person\'s, where stored', sem, async (t) => {
   const r = await subir(t, { caminho: '/memoria?agente=financas' });
   await r.p.locator('#mem-novo').fill('Prefiro reunião de manhã');
   await r.p.getByRole('button', { name: 'Guardar' }).click();
@@ -176,12 +176,12 @@ test('memória: ensinar com o caderno de um agente aberto volta ao da pessoa, on
 });
 
 for (const [nome, largura, escuro] of [['1440-escuro', 1440, true], ['390-escuro', 390, true], ['820-claro', 820, false]]) {
-  test(`memória a ${nome}: o caderno do agente cabe sem rolagem lateral`, sem, async (t) => {
+  test(`memory at${nome}: agent notebook fits without side scroll`, sem, async (t) => {
     const r = await subir(t, { largura, altura: largura > 700 ? 900 : 844, escuro, caminho: '/memoria?agente=financas' });
     await r.p.locator('.cad-bicho').waitFor();
     await r.p.locator('.cad-bicho').evaluate((i) => i.decode());
     assert.ok(await semRolagem(r.p));
-    await r.p.waitForFunction(() => { const c = document.querySelector('.capa[aria-current]').getBoundingClientRect(); return c.left >= 0 && c.right <= innerWidth; }); // a capa aberta fica à vista
+    await r.p.waitForFunction(() => { const c = document.querySelector('.capa[aria-current]').getBoundingClientRect(); return c.left >= 0 && c.right <= innerWidth; }); // open cover stays in view
     const alvo = await r.p.locator('.troca').evaluate((e) => getComputedStyle(e, '::before').inset);
     assert.equal(alvo, '-9px');
     await foto(r.p, `caderno-financas-${nome}.png`);
@@ -189,7 +189,7 @@ for (const [nome, largura, escuro] of [['1440-escuro', 1440, true], ['390-escuro
   });
 }
 
-test('conversa: a pílula Memória sai do passo, aparece uma vez e continua depois de recarregar', sem, async (t) => {
+test('conversation: Memory pill leaves step, shows once and stays after reload', sem, async (t) => {
   const r = await subir(t, { caminho: '/conversa?agente=financas', largura: 1440, altura: 900 });
   await r.p.locator('#workspace:not(.carregando)').waitFor();
   await r.p.locator('.hist-titulo', { hasText: 'Com a linha' }).click();
@@ -201,7 +201,7 @@ test('conversa: a pílula Memória sai do passo, aparece uma vez e continua depo
   await r.p.locator('#workspace:not(.carregando)').waitFor();
   await r.p.locator('.hist-titulo', { hasText: 'Com a linha' }).click();
   assert.equal(await r.p.locator('.cv-memoria').count(), 1);
-  // O modelo já escreveu a linha: o painel não mostra duas.
+  // Model already wrote line: dashboard shows no two.
   await r.p.locator('.hist-titulo', { hasText: 'O modelo já escreveu' }).click();
   await r.p.locator('.cv-msg.assistant').last().waitFor();
   assert.equal(await r.p.locator('.cv-memoria').count(), 0);
@@ -212,7 +212,7 @@ test('conversa: a pílula Memória sai do passo, aparece uma vez e continua depo
   assert.deepEqual(r.erros, []);
 });
 
-test('conversa ao vivo: o passo da ferramenta vira a pílula Memória, é salva com a mensagem e fica depois de recarregar', sem, async (t) => {
+test('live conversation: tool step becomes Memory pill, saved with message and stays after reload', sem, async (t) => {
   const r = await subir(t, { caminho: '/conversa?agente=financas', enviar: async (a, estado) => {
     const sessao = a.conversa;
     registrarPasso(estado, sessao, { tipo: 'inicio' });

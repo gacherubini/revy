@@ -1,9 +1,9 @@
-// O despacho da fila de envio: um tique por agente, um envio por vez. Resposta e `segunda` passam na frente de tudo e não
-// esperam o intervalo, mas esperam como gente (`quandoResponder`: 20-45 s da mensagem dela, "digitando…" no fim, só no
-// horário das respostas): o envio ganha um `ate` e o despacho segue com os outros até lá; abertura, lembrete e follow-up (os "frios") respeitam travas, horário, teto e intervalo. É o único
-// que chama `sendMessage` (pela sessão). Sai de verdade só com `ENVIO_LIBERADO` e o interruptor do agente ligados e o ensaio do
-// tipo desligado; senão o envio vira pendência de ensaio (o sino).
-// Portado do laço de envio de antigo:servidor.mjs (envio, consulta do número, ack), sobre a sessão do motor.
+// The send queue dispatch: one tick per agent, one send at a time. Reply and `segunda` go ahead of everything and do not
+// wait for the interval, but wait like a person (`quandoResponder`: 20-45 s from their message, "typing…" at the end, only in the
+// reply hours): the send gets an `ate` and the dispatch goes on with the others until then; opening, reminder and follow-up (the "cold" ones) respect locks, hours, cap and interval. It is the only one
+// that calls `sendMessage` (through the session). Really goes out only with `ENVIO_LIBERADO` and the agent switch on and the type's
+// rehearsal off; otherwise the send becomes a rehearsal pending item (the bell).
+// Ported from the send loop of the old servidor.mjs (send, number lookup, ack), over the engine session.
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { isAbsolute, join } from "node:path";
@@ -37,7 +37,7 @@ const PARAR_ATE_MS = 25_000;
 const RASTRO_DE_ACKS = 2_000;
 const PADROES = new URL("./modelos-padrao/", import.meta.url);
 
-// `falha(code, frase)` das travas e do render (code em minúsculas e hífen), não erro do banco (code "23505").
+// `falha(code, sentence)` of the locks and render (code lowercase and hyphen), not a database error (code "23505").
 const ehFalha = (e) => e instanceof Error && typeof e.code === "string" && /^[a-z][a-z-]*$/.test(e.code);
 
 function modeloPadrao(chave) {
@@ -47,11 +47,11 @@ function modeloPadrao(chave) {
 
 /**
  * @param {object} deps
- *   sessaoDe(agente) -> sessão (estado, enviar, existe, assentar) ou null; guardaDe(agente) -> guarda (esquecerLeads);
- *   ocupados: Set compartilhado com a chegada (o eco do nosso envio não é "o dono escreveu"); agora: () => ms;
- *   configDe(agente) -> bloco `prospeccao`; pastaDePrints(agente) -> a prints/ do agente.
- *   agendar(fn, ms) -> cancelar: acorda o agente na hora de uma resposta agendada (o tique de 15 s também pega);
- *   dormir(ms): o "digitando…" antes da resposta (a sessão precisa ter `digitando(jid, ligado)`).
+ *   sessaoDe(agente) -> session (estado, enviar, existe, assentar) or null; guardaDe(agente) -> guard (esquecerLeads);
+ *   ocupados: Set shared with arrival (the echo of our send is not "the owner wrote"); agora: () => ms;
+ *   configDe(agente) -> `prospeccao` block; pastaDePrints(agente) -> the agent's prints/.
+ *   agendar(fn, ms) -> cancel: wakes the agent at the time of a scheduled reply (the 15 s tick also catches it);
+ *   dormir(ms): the "typing…" before the reply (the session needs `digitando(jid, ligado)`).
  * @returns {{ tique(agente): Promise<string>, acordar(agente): Promise<void>, recuperar(): Promise<number>, parar(): Promise<void>, aoAck({ id, status }): void }}
  */
 export function criarDespacho({
@@ -124,22 +124,22 @@ export function criarDespacho({
   // ---------- desfechos ----------
   async function recusar(agente, envio, lead, motivo) {
     await banco.consultar("update prospeccao_envios set estado = 'recusado', motivo = $2 where id = $1 and estado in ('na-fila', 'enviando')", [envio.id, motivo.slice(0, 300)]);
-    // O Trabalho do chat mostra a recusa; "ela escreveu de novo" não é falha (a rodada seguinte responde) e fica de fora.
+    // The chat's Work view shows the refusal; "they wrote again" is not a failure (the next round answers) and stays out.
     if (!motivo.startsWith("ela-escreveu")) {
       await registrarEvento(banco, { agente, lead: lead?.id ?? null, tipo: "recusado", dados: { tipo: envio.tipo, motivo: motivo.slice(0, 160) } }).catch(() => {});
     }
     if (FRIOS.includes(envio.tipo) && lead && lead.etapa !== "perdido" && !lead.assumida) {
       await avisar(banco, { agente, lead: lead.id, tipo: "nao-enviado", agora: agoraData() });
     }
-    // "Ela escreveu de novo": a resposta já não vale; o lead volta ao despertador e a próxima rodada lê tudo de novo.
+    // "They wrote again": the reply no longer counts; the lead goes back to the alarm clock and the next round reads everything again.
     if (envio.tipo === "resposta" && lead && motivo.startsWith("ela-escreveu")) {
       if (await chegouNoBanco(banco, { agente, lead: lead.id, agora: agora() })) despertar(agente);
     }
     return "recusado";
   }
 
-  // Texto de resposta ou segunda com PIX ou dados de pagamento (a tool barra antes; aqui pega o que foi posto à mão ou aprovado no ensaio):
-  // nada sai, o lead vai para "Esperando você" e o dono é avisado (sino e Telegram, só com o nome limpo).
+  // Reply or second text with PIX or payment data (the tool bars it earlier; here catches what was put by hand or approved in rehearsal):
+  // nothing goes out, the lead goes to "Waiting for you" and the owner is told (bell and Telegram, with the clean name only).
   async function barrado(agente, envio, lead) {
     const resultado = await recusar(agente, envio, lead, "pix");
     if (lead.etapa === "perdido" || lead.assumida) return resultado;
@@ -160,7 +160,7 @@ export function criarDespacho({
     return "espera";
   }
 
-  // Resposta agendada: acorda o agente na hora dela (sem isso, sairia no tique seguinte, até 15 s depois).
+  // Scheduled reply: wakes the agent at its time (without this it would go on the next tick, up to 15 s later).
   function acordarEm(agente, ate) {
     if (parando) return;
     const cancelar = agendar(() => { despertadores.delete(cancelar); acordar(agente); }, Math.max(0, ate.getTime() - agora()));
@@ -189,10 +189,10 @@ export function criarDespacho({
     let bytes;
     if (envio.imagem) {
       try { const pasta = pastaDePrints(agente);
-        // `lead.print` guarda só o nome dentro de prints/ (ex.: 7.png); o caminho completo continua valendo.
+        // `lead.print` keeps only the name inside prints/ (e.g. 7.png); the full path still works.
         bytes = readFileSync(soEmPrints(isAbsolute(envio.imagem) ? envio.imagem : join(pasta, envio.imagem), { pasta })); } catch { return recusar(agente, envio, lead, "imagem fora da pasta de prints ou ilegível"); }
     }
-    // Pega o envio: dali em diante só este tique mexe nele (o cancelamento do lead só alcança `na-fila`).
+    // Takes the send: from there on only this tick touches it (lead cancellation only reaches `na-fila`).
     const { rowCount } = await banco.consultar(
       "update prospeccao_envios set estado = 'enviando', texto = $2, variacao = $3, data = $4, enviado_em = $5 where id = $1 and estado = 'na-fila'",
       [envio.id, t, variacao ?? null, hoje, agoraData()]);
@@ -208,19 +208,19 @@ export function criarDespacho({
         }
         if (!jid) return await recusar(agente, envio, lead, "sem WhatsApp");
       }
-      // A última conferência antes de mandar: ela pode ter pedido para parar enquanto o número era consultado.
+      // The last check before sending: they may have asked to stop while the number was being looked up.
       const atual = await lerLead(banco, lead.id);
       if (!atual || atual.etapa === "perdido" || atual.assumida) return await recusar(agente, envio, atual ?? lead, atual?.assumida ? "o dono assumiu" : "pediu para parar");
-      // O controle também pode ter mudado desde o tique: envio desligado volta a ensaio; pausa segura o que é frio.
+      // The control may also have changed since the tick: sending off goes back to rehearsal; pause holds what is cold.
       const controleAgora = await lerControle(banco, agente);
       const cfg = configDe(agente);
       const devolver = (ate) => marcarEnvio(banco, envio.id, { estado: "na-fila", ate }).then(() => "espera");
       if (!cfg || destino({ liberado, controle: controleAgora, ensaio: cfg.ensaio, envio: { tipo: envio.tipo, aprovado: envio.aprovado }, lead: atual, agora: agoraData() }) === "ensaio") return await devolver(null);
       if (controleAgora.pausado && FRIOS.includes(envio.tipo)) return await devolver(new Date(agora() + ESPERA_SEM_CONEXAO_MS));
-      // O dono pode ter pausado o nicho desde o tique: o frio volta para a fila, parado até o nicho voltar.
+      // The owner may have paused the niche since the tick: the cold one goes back to the queue, stopped until the niche returns.
       if (FRIOS.includes(envio.tipo) && atual.nicho && (await nichosParados(banco, agente)).has(atual.nicho)) return await devolver(null);
       guardaDe(agente)?.esquecerLeads?.();
-      // "digitando…" nos últimos segundos da espera; falhar aqui não segura a resposta.
+      // "typing…" in the last seconds of the wait; failing here does not hold the reply.
       const digitando = digitarMs > 0 && typeof sessao.digitando === "function";
       if (digitando) {
         await Promise.resolve(sessao.digitando(jid, true)).catch(() => {});
@@ -234,7 +234,7 @@ export function criarDespacho({
         if (e?.status === 503) { await marcarEnvio(banco, envio.id, { estado: "na-fila", ate: new Date(agora() + ESPERA_SEM_CONEXAO_MS) }); return "espera"; }
         return await recusar(agente, envio, lead, "o envio falhou");
       }
-      // Daqui para a frente a mensagem saiu: nada abaixo desfaz nem reenvia. O que falhar fica para `recuperar`.
+      // From here on the message went out: nothing below undoes or resends. What fails is left for `recuperar`.
       let motivo = null;
       try {
         await sessao.assentar();
@@ -256,12 +256,12 @@ export function criarDespacho({
       return "enviado";
     } finally {
       ocupados.delete(lead.id);
-      // Quem escreveu durante o envio é conferida agora, com o rastro do envio já gravado.
+      // Whoever wrote during sending is checked now, with the send trail already stored.
       if (reconferir.delete(lead.id)) await Promise.resolve(conferirDe({ agente, lead: lead.id })).catch(() => {});
     }
   }
 
-  // ---------- um tique ----------
+  // ---------- one tick ----------
   async function uma(agente) {
     const sessao = await sessaoDe(agente);
     if (!sessao || sessao.estado().estado !== "ligada") return { resultado: "sem-sessao" };
@@ -272,7 +272,7 @@ export function criarDespacho({
     const lead = envio.lead === null ? null : await lerLead(banco, envio.lead);
     if (!lead || lead.agente !== agente) return { resultado: await recusar(agente, envio, null, "o lead não existe mais"), rapido };
     const cfg = configDe(agente);
-    // Agente tirado do registro com algo ainda na fila: nada a fazer, e o tique não cai.
+    // An agent removed from the registry with something still queued: nothing to do, and the tick does not fall.
     if (!cfg) return { resultado: "vazio" };
     const [nicho, listas, conversa] = await Promise.all([lead.nicho ? lerNicho(banco, agente, lead.nicho) : null, lerListas(banco, agente), conversaDoLead(agente, lead.id)]);
     let t, decisao;
@@ -288,14 +288,14 @@ export function criarDespacho({
       });
     } catch (e) {
       if (!ehFalha(e)) throw e;
-      // Quem já recebeu algo nosso ou escreveu e ficou sem resposta não perde o lembrete nem o follow-up: espera.
+      // Whoever already received something of ours or wrote and was left unanswered does not lose the reminder or follow-up: wait.
       if ((e.code === "ja-enviada" || e.code === "pendente") && (envio.tipo === "lembrete" || envio.tipo === "follow-up")) {
         return { resultado: await esperar(envio, new Date(agora() + ESPERA_DE_RECUSA_MS)) };
       }
       return { resultado: await recusar(agente, envio, lead, `${e.code}: ${e.message}`), rapido };
     }
     if (decisao.espera) {
-      // Fora do horário ou teto do dia: a fila parou. Um evento por motivo e hora de volta, não um por envio.
+      // Outside hours or day cap: the queue stopped. One event per reason and return time, not one per send.
       if (decisao.espera === "horario" || decisao.espera === "teto") {
         await registrarEvento(banco, { agente, tipo: "parado", dados: { motivo: decisao.espera, ate: decisao.ate.toISOString() }, unico: ["motivo", "ate"] }).catch(() => {});
       }
@@ -303,14 +303,14 @@ export function criarDespacho({
     }
     const ctx = { lead, sessao, conversa, nicho, listas, texto: t.texto, variacao: t.variacao, esperarMin: decisao.esperarMin };
     const para = destino({ liberado, controle, ensaio: cfg.ensaio, envio: { tipo: envio.tipo, aprovado: envio.aprovado }, lead, agora: agoraData() });
-    // Resposta que sai de verdade espera como gente; a que vai a ensaio não (o dono aprova depois, e aí já passou).
+    // A reply that really goes out waits like a person; one going to rehearsal does not (the owner approves later, and by then it has passed).
     if (para === "enviar" && rapido) {
       const quando = quandoResponder({ base: envio.ateMensagem ?? conversa?.info?.ultimaDelaTs, agora: agoraData(), ritmo: cfg.ritmo, canal: envio.canal,
         texto: t.texto, jaAgendada: envio.ate != null, sortear });
       if (quando.ate) {
         await esperar(envio, quando.ate);
         acordarEm(agente, quando.ate);
-        // `rapido`: o laço do acordar segue com o resto da fila; esta fica de fora até o `ate`.
+        // `rapido`: the wake loop goes on with the rest of the queue; this one stays out until `ate`.
         return { resultado: "agendado", rapido: true };
       }
       ctx.digitarMs = quando.digitarMs;
@@ -319,7 +319,7 @@ export function criarDespacho({
     return { resultado, rapido: rapido && resultado !== "espera" && resultado !== "vazio" };
   }
 
-  // ---------- trava por agente ----------
+  // ---------- per-agent lock ----------
   async function tique(agente) {
     if (parando) return "parado";
     if (emCurso.has(agente)) return "ocupado";
@@ -331,7 +331,7 @@ export function criarDespacho({
     }
   }
 
-  /** Roda já, sem esperar o relógio. Se o agente está ocupado, roda de novo ao terminar; resposta atrás de resposta segue direto. */
+  /** Runs now, without waiting for the clock. If the agent is busy, runs again when done; reply after reply goes straight on. */
   function acordar(agente) {
     if (parando) return Promise.resolve();
     repetir.add(agente);
@@ -342,13 +342,13 @@ export function criarDespacho({
           let r;
           do { r = await uma(agente); } while (r.rapido && !parando);
         }
-      } catch { /* o próximo tique tenta de novo */ } finally { emCurso.delete(agente); }
+      } catch { /* the next tick tries again */ } finally { emCurso.delete(agente); }
     })();
     emCurso.set(agente, p);
     return p;
   }
 
-  /** Na subida: o que ficou `enviando` já saiu ou não, e não dá para saber. Vira `enviado` sem confirmação; nunca reenvia. */
+  /** On start: what was left `enviando` went out or not, and it cannot be known. Becomes `enviado` without confirmation; never resends. */
   async function recuperar() {
     const { rows } = await banco.consultar(
       `update prospeccao_envios set estado = 'enviado', confirmado = false where estado = 'enviando'
@@ -358,19 +358,19 @@ export function criarDespacho({
       try {
         const nicho = r.nicho ? await lerNicho(banco, r.agente, r.nicho) : null;
         await mudarLead(banco, Number(r.lead), (l) => { registrar(l, r.tipo, r.texto, new Date(r.enviado_em ?? agora()), { temLink: Boolean(nicho?.link) }); });
-      } catch { /* a etapa mudou no meio: o envio fica como enviado, sem registro no lead */ }
+      } catch { /* the stage changed midway: the send stays as sent, without record on the lead */ }
     }
     return rows.length;
   }
 
-  /** Não pega envio novo e espera o que está em curso (até 25 s). */
+  /** Takes no new send and waits for the one in progress (up to 25 s). */
   async function parar() {
     parando = true;
     for (const cancelar of despertadores) cancelar();
     despertadores.clear();
     let t;
     const limite = new Promise((ok) => { t = setTimeout(ok, PARAR_ATE_MS); t.unref?.(); });
-    // Repete: o ack de um envio que termina agora entra em `pendentes` só depois do `parar`.
+    // Repeats: the ack of a send finishing now only goes into `pendentes` after `parar`.
     const vazio = async () => { while (emCurso.size || pendentes.size) await Promise.allSettled([...emCurso.values(), ...pendentes]); };
     await Promise.race([vazio(), limite]);
     clearTimeout(t);

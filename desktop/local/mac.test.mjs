@@ -1,4 +1,4 @@
-// O modo local no Mac: as regras que dependem da plataforma, testadas em qualquer sistema.
+// Local mode on Mac: platform rules tested on any system.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -15,7 +15,7 @@ import { descendentes, lerExecutaveis, lerPs } from "./processos-mac.mjs";
 const APP = "/Applications/Minha Pasta/Revy.app/Contents", DADOS = "/Users/ana/Library/Application Support/Revy", WS = "/Users/ana/Revy";
 const NODE = `${APP}/MacOS/node`, MOTOR = `${APP}/Resources/motor`;
 
-test("recursos: a pasta é git no Mac e mingit no Windows", () => {
+test("resources: folder is git on Mac and mingit on Windows", () => {
   const de = (plataforma) => recursos({ resourcesPath: "R", existe: () => true, plataforma });
   assert.equal(de("darwin").mingit, join("R", "git"));
   assert.equal(de("win32").mingit, join("R", "mingit"));
@@ -23,7 +23,7 @@ test("recursos: a pasta é git no Mac e mingit no Windows", () => {
   assert.equal(gitDoMinGit("G", "win32"), join("G", "cmd", "git.exe"));
 });
 
-test("ambiente dos serviços: PATH do Mac com o que o app traz na frente e o Homebrew no fim, sem nada do Git Bash", () => {
+test("services environment: Mac PATH with app bundle first and Homebrew last, nothing of Git Bash", () => {
   const opcoes = { node: NODE, motor: MOTOR, workspace: WS, mingit: `${APP}/Resources/git`, runtime: `${DADOS}/openclaw`, claude: `${DADOS}/claude`, bin: `${DADOS}/bin`, gh: `${DADOS}/gh/bin`, pgDump: "/p/pg_dump" };
   const e = ambienteDosServicos({ PATH: "/usr/bin:/bin", HOME: "/Users/ana", BRAIN_PERFIL: "outro" }, opcoes, "darwin");
   assert.equal(e.PATH, [`${APP}/MacOS`, `${DADOS}/bin`, `${DADOS}/gh/bin`, `${APP}/Resources/git/bin`, "/usr/bin", "/bin", "/opt/homebrew/bin", "/usr/local/bin"].join(":"));
@@ -38,14 +38,14 @@ test("ambiente dos serviços: PATH do Mac com o que o app traz na frente e o Hom
   assert.match(ambienteDosServicos({}, opcoes, "darwin").PATH, /:\/usr\/bin:\/bin:/, "sem PATH nenhum ainda acha o bash");
 });
 
-test("npm e npx: sh com aspas que aguentam espaço e apóstrofo, e sempre no modo Node", () => {
+test("npm and npx: sh with quotes surviving space and apostrophe, always in Node mode", () => {
   const a = atalhosDoNpm({ node: "/Users/ana d'or/node", npm: "/R r/npm/bin/npm-cli.js" }, "darwin");
   assert.deepEqual(Object.keys(a), ["npm", "npx"]);
   assert.equal(a.npm, `#!/bin/sh\nexport ELECTRON_RUN_AS_NODE=1\nexec '/Users/ana d'\\''or/node' '/R r/npm/bin/npm-cli.js' "$@"\n`);
   assert.match(a.npx, /'\/R r\/npm\/bin\/npx-cli\.js'/);
 });
 
-test("ps e lsof: pid, pai e linha com espaço; o executável é o primeiro arquivo de cada processo", () => {
+test("ps and lsof: pid, parent and line with space; executable is first file of each process", () => {
   assert.deepEqual(lerPs(`  10     1 ${NODE} ${MOTOR}/ops/x.mjs\n\n 11 10 openclaw-gateway\nlixo\n`), [
     { ProcessId: 10, ParentProcessId: 1, CommandLine: `${NODE} ${MOTOR}/ops/x.mjs` }, { ProcessId: 11, ParentProcessId: 10, CommandLine: "openclaw-gateway" },
   ]);
@@ -53,13 +53,13 @@ test("ps e lsof: pid, pai e linha com espaço; o executável é o primeiro arqui
   assert.deepEqual([...m], [[10, NODE], [11, "/bin/bash"]]);
 });
 
-test("árvore: filhos e netos, sem os de fora e sem laço", () => {
+test("tree: children and grandchildren, without outsiders or loop", () => {
   const p = (ProcessId, ParentProcessId) => ({ ProcessId, ParentProcessId });
   assert.deepEqual(descendentes([p(2, 1), p(3, 2), p(4, 3), p(5, 1), p(6, 2)], 2), [3, 6, 4]);
   assert.deepEqual(descendentes([p(2, 3), p(3, 2)], 2), [3]);
 });
 
-test("varredura: o node do app (mesmo com outro título), o git dele, a pasta de dados e o serviço desta raiz; nunca o app nem o Postgres", () => {
+test("sweep: app node (even other title), its git, data folder and this root service; never app or Postgres", () => {
   const lista = [
     { ProcessId: 1, ExecutablePath: `${APP}/MacOS/Revy`, CommandLine: `${APP}/MacOS/Revy` },
     { ProcessId: 2, ExecutablePath: NODE, CommandLine: "openclaw-gateway" },
@@ -77,7 +77,7 @@ test("varredura: o node do app (mesmo com outro título), o git dele, a pasta de
   assert.equal(donoDaPorta(lista[5], identidade), "outro");
 });
 
-test("node ao lado do app: já vem no pacote; faltando, é erro (criar quebraria a assinatura), menos no desenvolvimento", (t) => {
+test("node beside app: already in package; missing is error (creating would break signature), except in development", (t) => {
   const pasta = mkdtempSync(join(tmpdir(), "mac-"));
   t.after(() => rmSync(pasta, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
   writeFileSync(join(pasta, "Revy"), "app");
@@ -90,7 +90,7 @@ test("node ao lado do app: já vem no pacote; faltando, é erro (criar quebraria
   assert.equal(existsSync(join(pasta, "node")), true);
 });
 
-test("banco: sem socket Unix no Mac; postmaster.pid que hoje é de outro programa sai sem ninguém receber sinal", async (t) => {
+test("database: no Unix socket on Mac; postmaster.pid now of another program leaves with nobody signaled", async (t) => {
   assert.equal(argumentosDeSubir({ dados: "/d", porta: 5555, log: "/l", plataforma: "darwin" })[6], "-p 5555 -c listen_addresses=127.0.0.1 -c unix_socket_directories=");
   assert.equal(argumentosDeSubir({ dados: "/d", porta: 5555, log: "/l", plataforma: "win32" })[6], "-p 5555 -c listen_addresses=127.0.0.1");
   const dados = join(mkdtempSync(join(tmpdir(), "mac-")), "pg");
@@ -106,7 +106,7 @@ test("banco: sem socket Unix no Mac; postmaster.pid que hoje é de outro program
   assert.deepEqual(await banco.parar(), { modo: "parado" });
 });
 
-test("gh e tar por plataforma: zip da arquitetura do Mac, sem a pasta da versão", () => {
+test("gh and tar per platform: Mac architecture zip, without version folder", () => {
   assert.equal(ghDaPlataforma("darwin", "arm64"), GH_MAC.arm64);
   assert.match(ghDaPlataforma("darwin", "x64").url, /macOS_amd64\.zip$/);
   assert.equal(ghDaPlataforma("win32", "x64"), GH);

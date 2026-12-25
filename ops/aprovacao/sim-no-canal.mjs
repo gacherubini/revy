@@ -1,16 +1,16 @@
-// O que o plugin faz com a mensagem do dono antes de o modelo lê-la (gancho before_agent_reply): "sim"/"não",
-// "1"/"2" depois de "Qual?", pedido de "texto inteiro" da skill e "1, 3" da colheita. O plugin só monta as
-// dependências (fontes, escolhas, colheita) e chama aqui; assim o fluxo é testado com fakes (ops/aprovacao/sim-no-canal.test.mjs).
+// What the plugin does with the owner's message before the model reads it (before_agent_reply hook): "yes"/"no",
+// "1"/"2" after "Which?", request for the skill's "full text" and "1, 3" from the harvest. The plugin only builds the
+// dependencies (sources, choices, harvest) and calls here; so the flow is tested with fakes (ops/aprovacao/sim-no-canal.test.mjs).
 //
 //   tratarMensagem({ quem, canal, texto, decisao, chave, fontes, escolhas, desde, textoDaSkill, colheita, responder })
-//     -> { handled: true, reply: { text } }  responder sem o modelo
-//     -> undefined                           o modelo segue (com ou sem pedido já decidido)
+//     -> { handled: true, reply: { text } }  answer without the model
+//     -> undefined                           the model goes on (with or without a request already decided)
 //
-// `quem` é a entrada de quem escreveu (pessoa ou pessoa--agente): toda resposta pronta sai no idioma dela.
-// `desde` (ms, opcional): a pergunta mais recente do bot foi a oferta de skill feita nesse instante, então o "sim"/"não" é dela
-// e nenhuma fonte entrega pedido que já esperava antes (`criado < desde`).
-// `textoDaSkill()` e `colheita()` são preguiçosos: só rodam no Telegram (e `textoDaSkill` só se o plugin o passa,
-// isto é, com o módulo guardarSkill ligado). Sem ele, o caminho é o de antes do módulo.
+// `quem` is the entry of whoever wrote (person or person--agent): every ready answer goes out in their language.
+// `desde` (ms, optional): the bot's most recent question was the skill offer made at that instant, so the "yes"/"no" belongs to it
+// and no source delivers a request that was already waiting before (`criado < desde`).
+// `textoDaSkill()` and `colheita()` are lazy: they only run on Telegram (and `textoDaSkill` only if the plugin passes it,
+// that is, with the guardarSkill module on). Without it, the path is the one from before the module.
 import { noIdiomaDe } from "../comum/texto.mjs";
 import { responderNoCanal } from "./escolha-do-sim.mjs";
 
@@ -18,8 +18,8 @@ const responde = (text) => ({ handled: true, reply: { text } });
 
 export const tratarMensagem = ({ quem, ...m }) => noIdiomaDe(quem, () => tratar(m));
 async function tratar({ canal, texto, decisao, chave, fontes, escolhas, desde = null, textoDaSkill = null, pedeTextoInteiro = () => false, colheita = async () => undefined, responder = responderNoCanal }) {
-  // Primeiro a escolha guardada e o sim/não: qualquer mensagem que não seja a resposta a "Qual?" gasta a escolha,
-  // então um "texto inteiro" com uma lista falsa não chega logo antes do "1" do dono.
+  // First the saved choice and the yes/no: any message that is not the answer to "Which?" spends the choice,
+  // so a "full text" with a fake list does not arrive right before the owner's "1".
   const recentes = Number.isFinite(desde) ? fontes.map((f) => ({ ...f, candidatos: async () => (await f.candidatos()).filter((c) => !(c.criado < desde)) })) : fontes;
   const r = await responder({ texto, decisao, chave, fontes: recentes, escolhas });
   if (r?.resposta) return responde(r.resposta);

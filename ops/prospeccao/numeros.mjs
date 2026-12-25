@@ -1,23 +1,23 @@
-// Os números da prospecção por nicho, para o dono decidir onde focar: abordados, quem respondeu e quem conversou de
-// verdade, até onde cada lead chegou, perdas, tempo até a 1ª resposta e envios. Só lê. Sai só número e rótulo fixo:
-// nada de nome, telefone ou texto de mensagem.
+// Prospecting numbers per niche, for the owner to decide where to focus: approached, who replied and who really
+// talked, how far each lead got, losses, time to the 1st reply and sends. Read only. Outputs only number and fixed label:
+// nothing of name, phone or message text.
 //
-// "Chegou à etapa" é "chegou alguma vez". O histórico de etapas (prospeccao_eventos, tipo 'etapa') só existe desde
-// 16/12/2026; antes disso a etapa passada é inferida da etapa atual e das marcas de hora do lead:
-// - abordado: abordada_em, etapa atual depois da fila, envio que saiu ou mensagem dela (perdido sem nada disso não conta);
-// - respondeu: resposta_de, ultima_dela_em, mensagem dela depois da abertura, print enviado (a 2ª mensagem só sai
-//   depois de resposta dela) ou etapa de conversa (respondeu, viu-exemplo, negociando, call, cliente);
-// - conversou (a taxa): quase toda empresa tem resposta automática no WhatsApp, e ela dispara uma vez, na 1ª mensagem.
-//   Conversou quem escreveu depois da nossa segunda mensagem (a 1ª nossa depois da 1ª dela: resposta, segunda, prévia
-//   ou follow-up; abertura e lembrete não contam). As mensagens dela a até 60 s uma da outra são uma rajada só, e a 1ª
-//   rajada nunca conta como "depois". Também conversou: resposta_de 'gente' (o agente julgou), quem chegou a negociando
-//   ou além e quem foi passado ao dono. resposta_de 'automatica' só conversou se escreveu depois da nossa segunda.
-//   Quem respondeu e não conversou: "automaticas" se marcada automática, senão "soUmaVez" (inclui lead antigo sem
-//   histórico de mensagens, que não dá para provar);
-// - viu-print: print_em ou a etapa; viu-exemplo: exemplo_em, prévia enviada, follow-up (só sai para viu-exemplo) ou a etapa;
-// - negociando: a etapa negociando ou uma depois dela (call, entrada-paga, entregue); fechados: entrada-paga ou entregue;
-// - passados ao dono: aguardando_dono agora ou um aviso 'esperando' do lead;
-// - perdido só a etapa atual (é final): quem se perdeu numa etapa intermediária antes de 16/12 só conta nas marcas de hora.
+// "Reached the stage" is "reached it ever". The stage history (prospeccao_eventos, type 'etapa') only exists since
+// 16/12/2026; before that the past stage is inferred from the current stage and the lead's time marks:
+// - approached: abordada_em, current stage past the queue, send that went out or their message (lost with none of these does not count);
+// - replied: resposta_de, ultima_dela_em, their message after the opening, screenshot sent (the 2nd message only goes
+//   after their reply) or a conversation stage (respondeu, viu-exemplo, negociando, call, client);
+// - talked (the rate): almost every business has an automatic reply on WhatsApp, and it fires once, on the 1st message.
+//   Talked: who wrote after our second message (the 1st of ours after their 1st: reply, segunda, preview
+//   or follow-up; opening and reminder do not count). Their messages up to 60 s apart are one burst, and the 1st
+//   burst never counts as "after". Also talked: resposta_de 'gente' (the agent judged), who reached negotiating
+//   or beyond and who was passed to the owner. resposta_de 'automatica' only talked if they wrote after our second.
+//   Who replied and did not talk: "automaticas" if marked automatic, otherwise "soUmaVez" (includes an old lead without
+//   message history, which cannot be proven);
+// - viu-print: print_em or the stage; viu-exemplo: exemplo_em, preview sent, follow-up (only goes to viu-exemplo) or the stage;
+// - negotiating: the negociando stage or one after it (call, entrada-paga, entregue); closed: entrada-paga or entregue;
+// - passed to the owner: aguardando_dono now or an 'esperando' notice of the lead;
+// - lost only the current stage (it is final): who was lost at an intermediate stage before 16/12 only counts in the time marks.
 import { erro } from "../comum/util.mjs";
 import { listarNichos } from "./nichos.mjs";
 import { ms } from "./regras.mjs";
@@ -30,7 +30,7 @@ const MOTIVOS_DA_PASSAGEM = ["fechar", "proposta", "call", "pagamento", "duvida"
 const MAX_CHAVES = 12;
 export const NOTA = "Etapas anteriores a 16/12 inferidas das marcas de hora do lead; taxas em % dos abordados. A taxa conta só quem conversou (escreveu depois da nossa segunda mensagem); resposta automática e quem só respondeu uma vez ficam fora. taxaQualquerResposta conta toda resposta.";
 
-/** "tudo" | "7d" | "30d" | "AAAA-MM-DD" → Date ou null (tudo). */
+/** "tudo" | "7d" | "30d" | "YYYY-MM-DD" → Date or null (all). */
 export function lerDesde(desde, agora) {
   if (desde === undefined || desde === null || desde === "" || desde === "tudo") return null;
   if (typeof desde !== "string") throw erro(400, "desde: use tudo, 7d, 30d ou uma data AAAA-MM-DD.");
@@ -56,7 +56,7 @@ const somar = (mapa, chave) => mapa.set(chave, (mapa.get(chave) ?? 0) + 1);
 const RAJADA_MS = 60 * 1000;
 const NOSSA_SEGUNDA = ["resposta", "segunda", "previa", "follow-up"];
 
-/** Ela escreveu depois da nossa segunda mensagem? dela/nossas: ts em ms, depois da abertura. */
+/** Did they write after our second message? dela/nossas: ts in ms, after the opening. */
 export function escreveuDepoisDaSegunda(dela, nossas) {
   if (!dela.length) return false;
   const ts = [...dela].sort((a, b) => a - b);
@@ -71,11 +71,11 @@ export function escreveuDepoisDaSegunda(dela, nossas) {
   return ts.some((t) => t > corte);
 }
 
-/** O que um lead viveu, inferido (ver o topo do arquivo). */
+/** What a lead lived, inferred (see the top of the file). */
 function percurso(l, { eventos, primeira, passou, enviosDoLead, dela = [], nossas = [] }) {
   const foi = (etapas) => etapas.includes(l.etapa) || etapas.some((e) => eventos?.has(e));
   const tipos = enviosDoLead ?? new Set();
-  // Lead antigo perdido sem abordada_em, mas com mensagem dela ou envio que saiu, foi abordado.
+  // An old lost lead without abordada_em, but with their message or a send that went out, was approached.
   const abordado = l.abordada_em != null || (l.etapa !== "fila" && l.etapa !== "perdido") || Boolean(eventos?.has("abordada"))
     || tipos.size > 0 || l.ultima_dela_em != null || primeira != null;
   const conversa = foi(CONVERSA);
@@ -165,8 +165,8 @@ export async function numerosDoAgente(banco, { agente, nicho, desde: desdeTexto,
       `select id, nicho, cidade, grupo, etapa, resposta_de, abordada_em, lembrete_em, follow_up_em, exemplo_em, print_em,
               ultima_dela_em, aguardando_dono, motivo_perda, previa->>'enviadaEm' as previa_enviada, criado
        from prospeccao_leads where agente = $1 and ($2::text is null or nicho = $2)`, [agente, soNicho]),
-    // As mensagens depois da abertura (ts em ms), sem texto. As nossas que saíram como abertura ou lembrete não contam
-    // como "nossa segunda".
+    // The messages after the opening (ts in ms), without text. Ours that went out as opening or reminder do not count
+    // as "our second".
     banco.consultar(
       `select c.lead, m.de_mim, m.ts from prospeccao_mensagens m
        join prospeccao_conversas c on c.id = m.conversa join prospeccao_leads l on l.id = c.lead

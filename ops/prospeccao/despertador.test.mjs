@@ -4,7 +4,7 @@ import {
   abandonou, chegou, comecou, ligar, novoDespertador, prontas, respondida, soltar, soltarNaMao, terminou, travar,
 } from './despertador.mjs'
 
-test('rodada parada pelo Gustavo não conta tentativa e a loja continua esperando', () => {
+test('round stopped by Gustavo counts no attempt and store keeps waiting', () => {
   const d = novoDespertador()
   const J1 = '5551000000001@s.whatsapp.net'
   ligar(d, true)
@@ -16,7 +16,7 @@ test('rodada parada pelo Gustavo não conta tentativa e a loja continua esperand
   assert.deepEqual(prontas(d, new Date(Date.UTC(2026, 9, 27, 13, 3)), { silencioMs: 15_000 }), [J1])
 })
 
-test('terminou ok devolve quem saiu dos pendentes (quem escreveu no meio fica)', () => {
+test('finished ok returns who left pendings (who wrote midway stays)', () => {
   const d = novoDespertador()
   const [A, B] = ['5551000000001@s.whatsapp.net', '5551000000002@s.whatsapp.net']
   const t = Date.UTC(2026, 9, 27, 13, 0)
@@ -30,8 +30,8 @@ test('terminou ok devolve quem saiu dos pendentes (quem escreveu no meio fica)',
 })
 
 const J = '5551999998888@s.whatsapp.net'
-const TERCA_10H = Date.UTC(2026, 9, 27, 13, 0) // terça, 10h em SP
-const DOMINGO_23H = Date.UTC(2026, 10, 2, 2, 0) // domingo, 23h em SP
+const TERCA_10H = Date.UTC(2026, 9, 27, 13, 0) // Tuesday, 10h in SP
+const DOMINGO_23H = Date.UTC(2026, 10, 2, 2, 0) // Sunday, 23h in SP
 const em = (ms, s) => new Date(ms + s * 1000)
 const SIL = { silencioMs: 15_000 }
 
@@ -41,11 +41,11 @@ const novoLigado = () => {
   return d
 }
 
-test('novoDespertador começa desligado', () => {
+test('novoDespertador starts off', () => {
   assert.equal(novoDespertador().ligado, false)
 })
 
-test('desligado não acorda ninguém; ao ligar acorda as acumuladas', () => {
+test('off wakes nobody; on enabling wakes accumulated', () => {
   const d = novoDespertador()
   chegou(d, J, em(TERCA_10H, 0))
   assert.deepEqual(prontas(d, em(TERCA_10H, 90), SIL), [])
@@ -53,14 +53,14 @@ test('desligado não acorda ninguém; ao ligar acorda as acumuladas', () => {
   assert.deepEqual(prontas(d, em(TERCA_10H, 90), SIL), [J])
 })
 
-test('ligado responde fora do horário', () => {
+test('on answers off hours', () => {
   const d = novoDespertador()
   chegou(d, J, new Date(DOMINGO_23H))
   ligar(d, true)
   assert.deepEqual(prontas(d, em(DOMINGO_23H, 90), SIL), [J])
 })
 
-test('três mensagens seguidas acordam uma vez, 15 s depois da última', () => {
+test('three messages in row wake once, 15 s after last', () => {
   const d = novoLigado()
   chegou(d, J, em(TERCA_10H, 0))
   chegou(d, J, em(TERCA_10H, 20))
@@ -69,14 +69,14 @@ test('três mensagens seguidas acordam uma vez, 15 s depois da última', () => {
   assert.deepEqual(prontas(d, em(TERCA_10H, 56), SIL), [J])
 })
 
-test('com o agente rodando, nada', () => {
+test('with agent running, nothing', () => {
   const d = novoLigado()
   chegou(d, J, em(TERCA_10H, 0))
   comecou(d, ['outro@s.whatsapp.net'], em(TERCA_10H, 10))
   assert.deepEqual(prontas(d, em(TERCA_10H, 100), SIL), [])
 })
 
-test('trava do Gustavo segura por 30 min', () => {
+test('Gustavo lock holds 30 min', () => {
   const d = novoLigado()
   chegou(d, J, em(TERCA_10H, 0))
   travar(d, em(TERCA_10H, 0))
@@ -87,7 +87,7 @@ test('trava do Gustavo segura por 30 min', () => {
   assert.deepEqual(prontas(d, em(TERCA_10H, 32 * 60), SIL), [J])
 })
 
-test('falha volta uma vez; na segunda desiste', () => {
+test('failure returns once; second time gives up', () => {
   const d = novoLigado()
   chegou(d, J, em(TERCA_10H, 0))
   comecou(d, [J], em(TERCA_10H, 100))
@@ -98,7 +98,7 @@ test('falha volta uma vez; na segunda desiste', () => {
   assert.deepEqual(prontas(d, em(TERCA_10H, 300), SIL), [])
 })
 
-test('acumulada com 1 falha anterior entra uma vez ao ligar e some no ok', () => {
+test('accumulated with 1 earlier failure enters once on enabling and vanishes on ok', () => {
   const d = novoDespertador()
   chegou(d, J, em(TERCA_10H, 0))
   ligar(d, true)
@@ -111,7 +111,7 @@ test('acumulada com 1 falha anterior entra uma vez ao ligar e some no ok', () =>
   assert.equal(d.pendentes[J], undefined)
 })
 
-test('ok tira dos pendentes', () => {
+test('ok removes from pendings', () => {
   const d = novoLigado()
   chegou(d, J, em(TERCA_10H, 0))
   comecou(d, [J], em(TERCA_10H, 100))
@@ -119,7 +119,7 @@ test('ok tira dos pendentes', () => {
   assert.deepEqual(prontas(d, em(TERCA_10H, 300), SIL), [])
 })
 
-test('mensagem que chega durante a execução fica para a próxima', () => {
+test('message arriving during run stays for next', () => {
   const d = novoLigado()
   chegou(d, J, em(TERCA_10H, 0))
   comecou(d, [J], em(TERCA_10H, 100))
@@ -128,14 +128,14 @@ test('mensagem que chega durante a execução fica para a próxima', () => {
   assert.deepEqual(prontas(d, em(TERCA_10H, 300), SIL), [J])
 })
 
-test('respondida tira o jid', () => {
+test('answered removes jid', () => {
   const d = novoLigado()
   chegou(d, J, em(TERCA_10H, 0))
   respondida(d, J)
   assert.deepEqual(prontas(d, em(TERCA_10H, 100), SIL), [])
 })
 
-test('resposta mais antiga que a última mensagem dela não tira da fila', () => {
+test('reply older than her last message does not remove from queue', () => {
   const d = novoLigado()
   chegou(d, J, em(TERCA_10H, 30))
   respondida(d, J, em(TERCA_10H, 10).getTime())
@@ -144,7 +144,7 @@ test('resposta mais antiga que a última mensagem dela não tira da fila', () =>
   assert.deepEqual(prontas(d, em(TERCA_10H, 200), SIL), [])
 })
 
-test('trava com o agente rodando é recusada', () => {
+test('lock with agent running refused', () => {
   const d = novoLigado()
   comecou(d, [J], em(TERCA_10H, 0))
   assert.deepEqual(travar(d, em(TERCA_10H, 1)), { ok: false, erro: 'agente-rodando' })
@@ -153,7 +153,7 @@ test('trava com o agente rodando é recusada', () => {
   assert.equal(travar(d, em(TERCA_10H, 2)).ok, true)
 })
 
-test('trava nunca encurta: a do pedido (600 min) segura mesmo com um W trava no meio', () => {
+test('lock never shortens: request\'s (600 min) holds even with a W locks midway', () => {
   const d = novoLigado()
   chegou(d, J, em(TERCA_10H, 0))
   travar(d, em(TERCA_10H, 0), 600)
@@ -162,14 +162,14 @@ test('trava nunca encurta: a do pedido (600 min) segura mesmo com um W trava no 
   assert.deepEqual(prontas(d, em(TERCA_10H, 40 * 60), SIL), [])
 })
 
-test('soltar na mão solta a trava', () => {
+test('hand release frees lock', () => {
   const d = novoLigado()
   travar(d, em(TERCA_10H, 0), 600)
   assert.deepEqual(soltarNaMao(d), { ok: true })
   assert.equal(d.trava, null)
 })
 
-test('o despertador lembra o modelo de quem ligou as respostas', () => {
+test('alarm remembers model of who turned replies on', () => {
   const d = novoDespertador()
   assert.equal(d.modelo, null)
   ligar(d, true, 'claude')

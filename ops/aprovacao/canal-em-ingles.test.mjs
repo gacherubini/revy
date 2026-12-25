@@ -1,5 +1,5 @@
-// Toda resposta pronta do Telegram e do WhatsApp sai no idioma de quem está falando, com qualquer agente (aqui, um
-// inventado). A instalação e o dono estão em português; só a zoe escolheu inglês. Em português o texto é o de sempre.
+// Every canned Telegram and WhatsApp reply goes in the language of who is speaking, with any agent (here an
+// invented one). Installation and owner are in Portuguese; only zoe chose English. In Portuguese the text is the usual.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -37,7 +37,7 @@ const review = (numero, criado) => ({
 });
 const email = (reg, agente, criado, params = {}) => conferir(reg, { agente, chave: "dm", sessao: "s", toolName: "composio__GMAIL_SEND_EMAIL", params: { recipient_email: "joe@example.com", subject: "Hi", body: "x", ...params } }, criado);
 
-test("review em inglês: qual deles, a escolha, o yes que só confirma, o não e a PR que fechou", async (t) => {
+test("review in English: which one, pick, yes that only confirms, no and closed PR", async (t) => {
   casa(t);
   const reg = registroEmMemoria(), esc = criarEscolhas({ agora: () => T });
   await reg.gravar(review(7, T - 2000));
@@ -55,7 +55,7 @@ test("review em inglês: qual deles, a escolha, o yes que só confirma, o não e
   assert.equal(await falar(fechou, "zoe", "send it", esc), "PR #9 is already closed; I didn't do anything.");
 });
 
-test("review e outro pedido juntos: a lista sai em inglês, com o dado como está", async (t) => {
+test("review and another request together: list comes in English, data as is", async (t) => {
   casa(t);
   const reg = registroEmMemoria(), esc = criarEscolhas({ agora: () => T });
   await reg.gravar(review(7, T - 2000));
@@ -64,7 +64,7 @@ test("review e outro pedido juntos: a lista sai em inglês, com o dado como est�
   assert.match(texto, /There are 2 requests waiting/); assert.match(texto, /the review of #7/); assert.match(texto, /joe@example\.com/); assert.doesNotMatch(texto, PT);
 });
 
-test("o comando da rotina aceita yes e no exatos, como sim e não", async (t) => {
+test("routine command accepts exact yes and no, like sim and não", async (t) => {
   casa(t);
   for (const [palavra, estado] of [["yes", "aceito"], ["no", "recusado"], ["sim", "aceito"], ["ok", "pendente"], ["yep", "pendente"]]) {
     const reg = registroEmMemoria();
@@ -75,7 +75,7 @@ test("o comando da rotina aceita yes e no exatos, como sim e não", async (t) =>
   }
 });
 
-test("a skill proposta na conversa: resumo, texto inteiro e respostas na língua da pessoa", async (t) => {
+test("skill proposed in conversation: summary, whole text and answers in person language", async (t) => {
   const raiz = casa(t, { dono: true }), chave = "agent:zoe--horta:telegram:direct:1";
   usarFila(raiz, filaEmMemoria());
   const p = { id: "p1", tipo: "skill", estado: "pendente", conversa: chave, pessoa: "zoe", nome: "water-plan", quando: "When they ask", criadaEm: new Date(T).toISOString(), conteudo: "---\nname: water-plan\n---\n\n# water-plan\n\n## Steps\n1. Check the soil\n2. Water it\n\n## Known errors\nNone.\nReally.\n" };
@@ -86,11 +86,11 @@ test("a skill proposta na conversa: resumo, texto inteiro e respostas na língua
   for (const s of ["the full text is wrong", "show"]) assert.ok(!pedeTextoInteiro(s), s);
   const fonte = fonteDeSkills({ raiz, entrada: "zoe--horta", chave });
   assert.equal((await fonte.executar({ id: "x", rotulo: "guardar a skill water-plan" }, "aceitar")).resposta, "I didn't save the skill water-plan: that request is no longer waiting.");
-  // Em português, os mesmos textos de sempre (skill-na-conversa.test.mjs confere um a um).
+  // In Portuguese, the usual texts (skill-na-conversa.test.mjs checks one by one).
   assert.match(resumoDaSkill({ ...p, pessoa: "rui" }, { podeAprovar: true }), /^Skill nova: water-plan\nQuando usar: When they ask\nPassos:\n/);
 });
 
-test("as perguntas que saem sozinhas seguem a pessoa, não o dono: pedido, rotina, itens antigos e link da resposta", async (t) => {
+test("questions going out alone follow person, not owner: request, routine, old items and answer link", async (t) => {
   const raiz = casa(t);
   const reg = registroEmMemoria(), de = async (agente) => (await email(reg, agente, T, { subject: agente })).aprovacao;
   for (const pergunta of [perguntaDoTelegram, perguntaDoWhatsApp]) {
@@ -106,7 +106,7 @@ test("as perguntas que saem sozinhas seguem a pessoa, não o dono: pedido, rotin
   assert.equal(pushes[1], "A rotina terminou: Water"); assert.doesNotMatch(pushes[0], PT);
 });
 
-test("o aviso ao dono sai na língua dele, mesmo quando quem pediu usa outra", async (t) => {
+test("owner notice goes in their language, even when requester uses another", async (t) => {
   const chamada = { chave: "dm", sessao: "s", toolName: "composio__GMAIL_SEND_EMAIL", params: { recipient_email: "joe@example.com", subject: "Hi", body: "x" }, canal: "telegram" };
   const aviso = async (raiz, entrada, pessoas) => (await avaliarChamada(registroEmMemoria(), { entrada, pessoas, raiz, agentes: { horta: { nome: "Garden" } }, chamada }, T)).avisoAoDono;
   assert.match(await aviso(casa(t), "zoe--horta", { rui: { dono: true }, zoe: {} }), /^Zoe pediu pelo Garden: mandar um e-mail.*\. Decida no painel, em Esperando você\.$/);

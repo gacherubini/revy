@@ -1,14 +1,14 @@
 #!/usr/bin/env node
-// Monta desktop/recursos/, o que o app do modo B leva em resources/ (o depois-de-empacotar.cjs copia):
-//   motor/     o motor deste repo (arquivos do git, sem testes, desktop/, docs/, landing/ e entrar/) com o node_modules de produção
-//   mingit/    Windows: o Git para Windows mínimo, com uma cópia do sh.exe (bash 5) chamada bash.exe
-//   git/       Mac: o git do GitHub Desktop (dugite-native); o bash é o do sistema
-//   postgres/  Windows: os binários do embedded-postgres, sem as DLLs do pgAdmin, e o pg_dump e o pg_restore da mesma
-//              versão. Mac: os do pacote oficial, só da arquitetura deste Mac e só as bibliotecas que eles usam
-//   npm/       o npm que baixa o Claude Code na primeira abertura (o Electron não traz npm), e o OpenClaw se o de openclaw/ falhar
-//   openclaw/  o OpenClaw da versão fixa do motor já instalado, num tgz só, e a ficha dele (desktop/local/openclaw-pronto.mjs)
-// Rodar de novo refaz o motor e o resto só se falta. No Mac o resultado é só da arquitetura do Node que roda o script
-// (arquivo `arquitetura`): cada dmg sai de um Mac do seu tipo. Uso: npm run recursos (Windows e Mac)
+// Builds desktop/recursos/, what the mode B app carries in resources/ (depois-de-empacotar.cjs copies):
+//   motor/     this repo's engine (git files, without tests, desktop/, docs/, landing/ and entrar/) with production node_modules
+//   mingit/    Windows: the minimal Git for Windows, with a copy of sh.exe (bash 5) called bash.exe
+//   git/       Mac: GitHub Desktop's git (dugite-native); bash is the system's
+//   postgres/  Windows: embedded-postgres binaries, without pgAdmin DLLs, plus pg_dump and pg_restore of the same
+//              version. Mac: those of the official package, this Mac's architecture only and only the libraries they use
+//   npm/       the npm downloading Claude Code on first opening (Electron brings no npm), and OpenClaw if openclaw/ fails
+//   openclaw/  the engine's fixed-version OpenClaw already installed, in one tgz, and its sheet (desktop/local/openclaw-pronto.mjs)
+// Running again rebuilds engine and the rest only if missing. On Mac result is only of the Node architecture running the script
+// (`arquitetura` file): each dmg comes from a Mac of its kind. Use: npm run recursos (Windows and Mac)
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { chmodSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, readlinkSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync, copyFileSync } from "node:fs";
@@ -26,7 +26,7 @@ const FORA_DO_MOTOR = [/^desktop\//, /^docs\//, /^landing\//, /^entrar\//, /\.te
 
 const passo = (t) => console.log(`recursos: ${t}`);
 
-// O tar do Windows e o do Mac (bsdtar) abrem zip; o do Git Bash, se vier antes no PATH, não.
+// Windows and Mac tar (bsdtar) open zip; Git Bash's, if first in PATH, do not.
 const TAR = tarDoSistema();
 const MAC = process.platform === "darwin";
 async function baixarZip(nome, { url, sha256 }) {
@@ -49,7 +49,7 @@ async function mingit() {
   mkdirSync(pasta, { recursive: true });
   execFileSync(TAR, ["-xf", arquivo, "-C", pasta]);
   rmSync(arquivo);
-  // O serviço do gateway roda `exec bash ...` e o Claude Code quer um bash.exe: o sh.exe do MinGit é o bash 5.
+  // The gateway service runs `exec bash ...` and Claude Code wants a bash.exe: MinGit's sh.exe is bash 5.
   copyFileSync(join(pasta, "usr", "bin", "sh.exe"), join(pasta, "usr", "bin", "bash.exe"));
 }
 
@@ -70,8 +70,8 @@ async function gitDoMac() {
   chmodSync(join(pasta, "bin", "git"), 0o755);
 }
 
-// O zip oficial serve às duas arquiteturas e tem a mesma biblioteca copiada com até três nomes (eram links): fica uma cópia de
-// cada, só da arquitetura deste Mac, e os outros nomes voltam a ser links, relativos.
+// The official zip serves both architectures and has the same library copied with up to three names (were links): one copy of
+// each stays, this Mac's architecture only, and other names become links again, relative.
 async function postgresDoMac() {
   const pasta = join(SAIDA, "postgres");
   if (POSTGRES_MAC.programas.every((f) => existsSync(join(pasta, "bin", f)))) return passo("postgres já está");
@@ -89,7 +89,7 @@ async function postgresDoMac() {
   const programas = POSTGRES_MAC.programas.map((f) => join("bin", f));
   const bibliotecas = bibliotecasDe([...programas, ...modulos].map((f) => join(tudo, f)), join(tudo, "lib"));
   for (const f of [...programas, ...modulos]) soDestaArquitetura(join(tudo, f), join(novo, f));
-  const jaFoi = new Map(); // conteúdo -> nome
+  const jaFoi = new Map(); // content -> name
   for (const nome of bibliotecas) {
     const hash = createHash("sha256").update(readFileSync(join(tudo, "lib", nome))).digest("hex");
     if (jaFoi.has(hash)) symlinkSync(jaFoi.get(hash), join(novo, "lib", nome));
@@ -121,7 +121,7 @@ function motor() {
     copyFileSync(de, para);
   }
   passo(`motor: ${arquivos.length} arquivos; instalando as dependências de produção`);
-  // npm.cmd só roda pelo shell no Windows; a linha é fixa, sem nada de fora.
+  // npm.cmd only runs via shell on Windows; the line is fixed, nothing from outside.
   const r = spawnSync("npm ci --omit=dev --no-fund --no-audit", { cwd: pasta, stdio: "inherit", shell: true });
   if (r.status !== 0) throw new Error("npm ci do motor falhou");
 }
@@ -142,11 +142,11 @@ function npm() {
   const pasta = join(SAIDA, "npm");
   if (existsSync(join(pasta, "bin", "npm-cli.js"))) return passo("npm já está");
   passo("copiando o npm");
-  // Os links de .bin ficam relativos: sem o verbatim o Node os troca pelo caminho absoluto desta máquina.
+  // .bin links stay relative: without verbatim Node swaps them for this machine's absolute path.
   cpSync(join(DESKTOP, "node_modules", "npm"), pasta, { recursive: true, ...(MAC && { verbatimSymlinks: true }) });
 }
 
-// Link que sai da pasta (ou não chega a lugar nenhum) faz o codesign recusar o app inteiro sem dizer qual é.
+// A link leaving the folder (or going nowhere) makes codesign refuse the whole app without saying which.
 function conferirLinks(pasta) {
   const raiz = realpathSync(pasta);
   for (const f of readdirSync(pasta, { recursive: true, withFileTypes: true })) {
@@ -156,16 +156,16 @@ function conferirLinks(pasta) {
   }
 }
 
-// O OpenClaw como o app instalaria na primeira abertura (o mesmo npm, a mesma linha), num tgz. Os módulos nativos dele vêm
-// prontos para a plataforma do Node que roda este script (N-API), e ele serve. Os .map (uns 6 mil arquivos que nada lê para
-// rodar) ficam de fora: menos arquivo para gravar. Extrair o tgz na primeira abertura leva segundos; o npm, minutos.
+// OpenClaw as the app would install on first opening (same npm, same line), in a tgz. Its native modules come
+// ready for the platform of the Node running this script (N-API), and that serves. The .map (some 6 thousand files nothing reads to
+// run) stay out: fewer files to write. Extracting tgz on first opening takes seconds; npm, minutes.
 function openclaw() {
   const pasta = join(SAIDA, "openclaw");
   const versao = JSON.parse(readFileSync(join(REPO, "package.json"), "utf8")).brain.openclaw;
   const [pacote, ficha] = [join(pasta, nomeDoPacote(versao)), join(pasta, nomeDaFicha(versao))];
   if (existsSync(pacote) && existsSync(ficha)) return passo(`openclaw ${versao} já está`);
   passo(`instalando o OpenClaw ${versao}`);
-  rmSync(pasta, { recursive: true, force: true }); // a versão de antes não vai junto
+  rmSync(pasta, { recursive: true, force: true }); // the previous version does not go along
   const montando = join(SAIDA, "openclaw-montando");
   rmSync(montando, { recursive: true, force: true });
   mkdirSync(montando, { recursive: true });
@@ -186,7 +186,7 @@ function openclaw() {
   mkdirSync(pasta, { recursive: true });
   if (MAC) assinarBinarios(montando);
   const tar = TAR;
-  // COPYFILE_DISABLE: sem ele o tar do Mac guarda os atributos de cada arquivo num "._nome" ao lado.
+  // COPYFILE_DISABLE: without it Mac tar stores each file's attributes in a "._name" beside.
   execFileSync(tar, ["-czf", pacote, "-C", montando, "."], { stdio: ["ignore", "ignore", "ignore"], env: { ...process.env, COPYFILE_DISABLE: "1" } });
   const entradas = execFileSync(tar, ["-tzf", pacote], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }).split(/\r?\n/).filter(Boolean).length;
   writeFileSync(ficha, `${JSON.stringify({ versao, entradas })}\n`);

@@ -22,13 +22,13 @@ async function cenario(t) {
   const registro = registroNoBanco(async () => banco);
   const chamar = (params, extra = {}) => conferir(registro, { agente: ENTRADA, chave: "agent:caio--recados:explicit:1", sessao: "1", toolName: TOOL, params, ...extra });
   const aceitar = (id) => decidir(registro, { id, pessoa: "caio", decisao: "aceitar" });
-  // O caminho inteiro até o sim ser gasto no gateway.
+  // The whole path until yes is spent on gateway.
   const comSim = async (params) => { const r = await chamar(params); assert.equal(r.passa, false); await aceitar(r.aprovacao.id); assert.equal((await chamar(params)).passa, true); return r.aprovacao.id; };
   const enviar = (conversa, texto, extra = {}) => autorizarEnvio({ banco, pessoa: "caio", conversa, texto, podeUsar, ...extra }, extra.agora);
   return { banco, g, registro, chamar, aceitar, comSim, enviar };
 }
 
-test("o cartão mostra nome, número e o texto inteiro, vindos do banco", { skip: semBanco }, async (t) => {
+test("card shows name, number and whole text, from database", { skip: semBanco }, async (t) => {
   const { chamar } = await cenario(t);
   const texto = `${"linha comprida ".repeat(60)}\nfim`;
   const { aprovacao } = await chamar({ conversa: ANA, texto, nome: "Bia Reis" });
@@ -38,7 +38,7 @@ test("o cartão mostra nome, número e o texto inteiro, vindos do banco", { skip
   assert.match(perguntaDoTelegram(aprovacao), /fim\nResponda sim ou não/);
 });
 
-test("um sim manda uma mensagem, e só aquela", { skip: semBanco }, async (t) => {
+test("one yes sends one message, and only that", { skip: semBanco }, async (t) => {
   const { comSim, enviar } = await cenario(t);
   const id = await comSim({ conversa: ANA, texto: "chego às 10" });
   const negada = /não tem o sim/;
@@ -49,7 +49,7 @@ test("um sim manda uma mensagem, e só aquela", { skip: semBanco }, async (t) =>
   await assert.rejects(enviar(ANA, "chego às 10"), negada);
 });
 
-test("sem sim, com sim recusado ou só aceito e não gasto, o serviço nega", { skip: semBanco }, async (t) => {
+test("without yes, with refused yes or only accepted and unspent, service denies", { skip: semBanco }, async (t) => {
   const { chamar, aceitar, enviar, registro } = await cenario(t);
   await assert.rejects(enviar(ANA, "oi"), { status: 403 });
   const { aprovacao } = await chamar({ conversa: ANA, texto: "oi" });
@@ -62,20 +62,20 @@ test("sem sim, com sim recusado ou só aceito e não gasto, o serviço nega", { 
   await assert.rejects(enviar(BIA, "oi"), { status: 403 });
 });
 
-test("dois pedidos iguais ao mesmo tempo gastam o sim uma vez só", { skip: semBanco }, async (t) => {
+test("two equal requests at once spend yes once only", { skip: semBanco }, async (t) => {
   const { comSim, enviar } = await cenario(t);
   await comSim({ conversa: ANA, texto: "oi" });
   const r = await Promise.allSettled([enviar(ANA, "oi"), enviar(ANA, "oi"), enviar(ANA, "oi")]);
   assert.equal(r.filter((x) => x.status === "fulfilled").length, 1);
 });
 
-test("o sim vence: usado há mais de dois minutos não manda", { skip: semBanco }, async (t) => {
+test("yes expires: used over two minutes ago does not send", { skip: semBanco }, async (t) => {
   const { comSim, enviar } = await cenario(t);
   await comSim({ conversa: ANA, texto: "oi" });
   await assert.rejects(enviar(ANA, "oi", { agora: Date.now() + FOLGA_DO_SIM_MS + 5000 }), { status: 403 });
 });
 
-test("o sim de uma pessoa não serve para o WhatsApp de outra, nem para agente desmarcado", { skip: semBanco }, async (t) => {
+test("one person yes does not serve another's WhatsApp, nor unmarked agent", { skip: semBanco }, async (t) => {
   const { banco, comSim, enviar, chamar } = await cenario(t);
   const dela = guardaDe(banco, "dora");
   await dela.ligar("5511900000009");
@@ -83,11 +83,11 @@ test("o sim de uma pessoa não serve para o WhatsApp de outra, nem para agente d
   await comSim({ conversa: ANA, texto: "oi" });
   await assert.rejects(enviar(ANA, "oi", { pessoa: "dora" }), { status: 403 });
   await assert.rejects(enviar(ANA, "oi", { podeUsar: (entrada) => entrada !== ENTRADA }), { status: 403 });
-  // Agente de uma pessoa com o servidor de outra: nem abre pedido.
+  // Agent of one person with another's server: opens no request.
   assert.match((await chamar({ conversa: ANA, texto: "oi" }, { agente: "dora--recados" })).recusa, /outra pessoa/);
 });
 
-test("número que nunca conversou, contato sem número e texto ruim nem abrem pedido", { skip: semBanco }, async (t) => {
+test("number never conversed, numberless contact and bad text open no request", { skip: semBanco }, async (t) => {
   const { chamar, registro, enviar } = await cenario(t);
   for (const [params, motivo] of [
     [{ conversa: DESCONHECIDO, texto: "oi" }, /já conversou/], [{ conversa: "+55 11 96666-0000", texto: "oi" }, /já conversou/], [{ conversa: "", texto: "oi" }, /já conversou/],
@@ -98,17 +98,17 @@ test("número que nunca conversou, contato sem número e texto ruim nem abrem pe
   await assert.rejects(enviar(DESCONHECIDO, "oi"), { status: 400 });
 });
 
-test("teto por hora: barra no cartão e no envio", { skip: semBanco }, async (t) => {
+test("per-hour cap: bars on card and on send", { skip: semBanco }, async (t) => {
   const { banco, comSim, enviar, chamar } = await cenario(t);
   for (let i = 0; i < ENVIOS_POR_HORA - 1; i++) await banco.consultar("insert into whatsapp_pessoal_envios (aprovacao, pessoa, conta, conversa) values ($1, 'caio', $2, $3)", [`a${i}`, CONTA, ANA]);
   await comSim({ conversa: ANA, texto: "a última" });
-  // Outro envio entrou entre o sim e a vez desta: o serviço conta de novo.
+  // Another send entered between yes and this turn: service counts again.
   await banco.consultar("insert into whatsapp_pessoal_envios (aprovacao, pessoa, conta, conversa) values ('x', 'caio', $1, $2)", [CONTA, ANA]);
   await assert.rejects(enviar(ANA, "a última"), { status: 429 });
   assert.match((await chamar({ conversa: BIA, texto: "oi" })).recusa, /na última hora/);
 });
 
-test("uma por vez: outro destinatário espera, texto novo para o mesmo vence o antigo", { skip: semBanco }, async (t) => {
+test("one at a time: other recipient waits, new text for same expires old", { skip: semBanco }, async (t) => {
   const { chamar, registro, aceitar } = await cenario(t);
   const a = (await chamar({ conversa: ANA, texto: "primeira versão" })).aprovacao;
   assert.match((await chamar({ conversa: BIA, texto: "oi" })).recusa, /uma mensagem por vez/);
@@ -116,13 +116,13 @@ test("uma por vez: outro destinatário espera, texto novo para o mesmo vence o a
   assert.equal((await registro.ler(a.id)).estado, "expirado");
   assert.match((await aceitar(a.id)).erro, /expirou/);
   assert.equal((await chamar({ conversa: ANA, texto: "segunda versão" })).aprovacao.id, b.id);
-  // Chamadas juntas, como o modelo faz em paralelo: só uma abre pedido.
+  // Calls together, as model does in parallel: only one opens request.
   await registro.trocar({ ...b, estado: "expirado" }, "pendente");
   const r = await Promise.all([chamar({ conversa: ANA, texto: "x" }), chamar({ conversa: BIA, texto: "y" })]);
   assert.deepEqual(r.map((x) => Boolean(x.recusa)), [false, true]);
 });
 
-test("rotina sempre pede, e o sim escrito não decide pedido de rotina nem com dois abertos", { skip: semBanco }, async (t) => {
+test("routine always asks, and written yes does not decide routine request even with two open", { skip: semBanco }, async (t) => {
   const { chamar, registro } = await cenario(t);
   assert.equal(decidirNaRotina({ id: "r", liberadas: ["whatsapp__acao_enviar_mensagem"], arriscadas: { whatsapp__acao_enviar_mensagem: 99 } }, TOOL, { conversa: ANA, texto: "oi" }), "pedir");
   const r = await chamar({ conversa: ANA, texto: "oi" }, { cron: "resumo", chave: "agent:caio:cron" });
@@ -134,7 +134,7 @@ test("rotina sempre pede, e o sim escrito não decide pedido de rotina nem com d
   assert.equal(await alvoDoSim(registro, "caio", chave), null);
 });
 
-test("no Claude Code o destino recusado volta como motivo, sem esperar ninguém", { skip: semBanco }, async (t) => {
+test("in Claude Code refused destination returns as reason, waiting nobody", { skip: semBanco }, async (t) => {
   const { registro, aceitar, enviar } = await cenario(t);
   const pessoas = { caio: { nome: "Caio", dono: true } };
   const pedir = (input, aoPedido) => esperarAprovacao({ registro, entrada: "caio", sessao: "s1", tool: "mcp__whatsapp__acao_enviar_mensagem", params: input, pessoas, lerAgentes: () => ({}), raiz: ".", conexoes: ["whatsapp"], aoPedido, dormir: async () => {} });
@@ -143,7 +143,7 @@ test("no Claude Code o destino recusado volta como motivo, sem esperar ninguém"
   assert.equal((await enviar(ANA, "oi")).conversa.id, ANA);
 });
 
-test("sem como conferir o destino, nada passa", async () => {
+test("without way to check destination, nothing passes", async () => {
   assert.ok(precisaDeSim("mcp__whatsapp__acao_enviar_mensagem") && precisaDeSim("whatsapp__acao_enviar_mensagem"));
   const r = await conferir(registroEmMemoria(), { agente: "caio", chave: "c", toolName: TOOL, params: { conversa: ANA, texto: "oi" } });
   assert.deepEqual([r.passa, typeof r.recusa], [false, "string"]);

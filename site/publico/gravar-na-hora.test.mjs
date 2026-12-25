@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { criarGravador } from './gravar-na-hora.mjs';
 
-// Um servidor de mentira que responde quando o teste manda, na ordem que o teste quiser.
+// A fake server answering when test says, in order test wants.
 function mesa() {
   const pedidos = [], avisos = [], servidor = {};
   const g = criarGravador({
@@ -12,7 +12,7 @@ function mesa() {
   return { g, pedidos, avisos, servidor, ate: async (n) => { for (let i = 0; i < 20 && pedidos.length < n; i++) await null; assert.equal(pedidos.length, n); }, respiro: () => new Promise((r) => setImmediate(r)) };
 }
 
-test('três cliques seguidos na mesma chave: um pedido por vez, e o servidor termina com o último', async () => {
+test('three clicks in a row same key: one request at a time, server ends with last', async () => {
   const { g, pedidos, avisos, servidor, ate, respiro } = mesa();
   g.receber('conta:a', false);
   g.mudar('conta:a', true); g.mudar('conta:a', false); g.mudar('conta:a', true);
@@ -25,7 +25,7 @@ test('três cliques seguidos na mesma chave: um pedido por vez, e o servidor ter
   assert.deepEqual(avisos, ['gravou conta:a', 'gravou conta:a']);
 });
 
-test('desligar enquanto o ligar está no caminho manda o desligar depois dele, nunca junto', async () => {
+test('turning off while on is in flight sends off after it, never together', async () => {
   const { g, pedidos, servidor, ate, respiro } = mesa();
   g.receber('aprende', false); g.mudar('aprende', true); await ate(1);
   g.mudar('aprende', false); await respiro();
@@ -34,7 +34,7 @@ test('desligar enquanto o ligar está no caminho manda o desligar depois dele, n
   assert.equal(servidor.aprende, false); assert.equal(g.gravando(), false);
 });
 
-test('a recusa volta ao que está no servidor; chaves diferentes não se esperam nem se desfazem', async () => {
+test('refusal returns to server value; different keys neither wait nor undo each other', async () => {
   const { g, pedidos, avisos, ate, respiro } = mesa();
   g.receber('conta:a', false); g.receber('personagem', 'ideias');
   g.mudar('conta:a', true); g.mudar('personagem', 'agenda'); await ate(2);
@@ -43,7 +43,7 @@ test('a recusa volta ao que está no servidor; chaves diferentes não se esperam
   assert.deepEqual(avisos, ['gravou personagem', 'falhou conta:a: Não deu.']);
 });
 
-test('se a pessoa já pediu outra coisa quando a primeira falhou, vale a nova', async () => {
+test('if person already asked other when first failed, new one counts', async () => {
   const { g, pedidos, avisos, ate, respiro } = mesa();
   g.receber('personagem', 'ideias'); g.mudar('personagem', 'agenda'); await ate(1);
   g.mudar('personagem', 'vendas'); pedidos[0].recusar('Não deu.'); await ate(2);
@@ -51,7 +51,7 @@ test('se a pessoa já pediu outra coisa quando a primeira falhou, vale a nova', 
   assert.equal(g.valor('personagem'), 'vendas'); assert.deepEqual(avisos, ['gravou personagem']);
 });
 
-test('leitura atrasada no meio de uma gravação não desfaz o que a pessoa pediu', async () => {
+test('late read mid write does not undo what person asked', async () => {
   const { g, pedidos, ate, respiro } = mesa();
   g.receber('aprende', false); g.mudar('aprende', true); await ate(1);
   g.receber('aprende', false); assert.equal(g.valor('aprende'), true);

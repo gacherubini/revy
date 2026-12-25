@@ -1,5 +1,5 @@
-// A tela "preparando": a barra (a conta fica em progresso.js), os passos e o erro. O app manda os avisos por
-// window.revy.aoProgresso: { passo, texto, fracao?, teto? }, { passo: "pronto" } ou { erro, voltar }.
+// The "preparing" screen: the bar (calculation is in progresso.js), steps and error. The app sends notices through
+// window.revy.aoProgresso: { passo, texto, fracao?, teto? }, { passo: "pronto" } or { erro, voltar }.
 const { criarProgresso, suavizar, porcento, textoDaFalta } = window.RevyProgresso;
 const relogio = () => performance.now() / 1000;
 const conta = criarProgresso({ inicio: relogio() });
@@ -49,14 +49,14 @@ function pintar() {
     if (caixa.textContent !== detalhe) caixa.textContent = detalhe;
   }
 
-  // O leitor de tela ouve a troca de passo, não cada número.
+  // The screen reader hears the step change, not each number.
   const anuncio = foto.fim ? RevyTextos.traduzir("Pronto. Abrindo o painel.") : nomeDe(foto.atual);
   if (anuncio !== anunciado && !foto.erro) {
     anunciado = anuncio;
     $("anuncio").textContent = anuncio;
   }
 
-  // Quanto falta muda no máximo a cada 3 s, para não ficar pulando.
+  // Time left changes at most every 3 s, so it does not jump around.
   if (t - faltaEm >= 3 || foto.faltaS === null) {
     const texto = RevyTextos.traduzir(textoDaFalta(foto.faltaS));
     if ($("resta").textContent !== texto) { $("resta").textContent = texto; faltaEm = t; }
@@ -69,10 +69,10 @@ function pintar() {
     $("titulo").textContent = RevyTextos.traduzir("Pronto");
     $("sub").textContent = RevyTextos.traduzir("Abrindo o painel.");
   }
-  return !foto.erro && !(foto.fim && mostrado >= 1); // false: nada mais muda
+  return !foto.erro && !(foto.fim && mostrado >= 1); // false: nothing else changes
 }
 
-// Com movimento reduzido a barra não desliza: muda quando chega novidade e uma vez por segundo.
+// With reduced motion the bar does not slide: changes when news arrives and once per second.
 function seguir() {
   if (pintar() && !parado.matches) requestAnimationFrame(seguir);
 }

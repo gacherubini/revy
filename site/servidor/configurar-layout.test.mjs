@@ -1,5 +1,5 @@
-// A tela Configurar por função: o que cabe na janela, o que grava na hora, o que espera o Salvar e o que acontece quando o
-// servidor falha. A medida fina (texto cortado, botão em cima de botão) é da varredura (agente-varredura.test.mjs).
+// Settings screen by function: what fits window, what writes at once, what waits Save and what happens when
+// server fails. Fine measure (cut text, button over button) is sweep's (agente-varredura.test.mjs).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PERSONAGENS } from '../publico/personagens.mjs';
@@ -12,7 +12,7 @@ const partes = (posts) => posts.filter((x) => x.rota === '/api/agentes/parte').m
 const aviso = (p, texto) => p.locator('.toast', { hasText: texto }).waitFor();
 const ligada = (p, seletor) => p.locator(seletor).getAttribute('aria-checked');
 
-for (const idioma of ['pt', 'en']) test(`cabe inteira na janela, com as três colunas terminando juntas (${idioma})`, com, async (t) => {
+for (const idioma of ['pt', 'en']) test(`fits whole in window, three columns ending together (${idioma})`, com, async (t) => {
   const { p, abrir } = await montarTela(t, { idioma });
   for (const id of ['revy', 'financas', 'desenvolvedor', 'vendas']) {
     await abrir(id);
@@ -32,14 +32,14 @@ for (const idioma of ['pt', 'en']) test(`cabe inteira na janela, com as três co
   }
 });
 
-test('os campos têm respiro: 48 px de altura no computador, e o texto das Instruções não encosta na borda', com, async (t) => {
+test('fields have room: 48 px height on computer, and Instructions text does not touch edge', com, async (t) => {
   const { p, abrir } = await montarTela(t);
   await p.setViewportSize({ width: 1635, height: 848 });
   await abrir('revy');
   assert.deepEqual(await p.evaluate(() => [Math.round(document.querySelector('.cf-tela .nome input').getBoundingClientRect().height), getComputedStyle(document.querySelector('#cf-instrucoes')).paddingTop]), [48, '14px']);
 });
 
-test('no celular: uma coluna, Salvar fixo no pé e nada atrás dele no fim da página', com, async (t) => {
+test('on phone: one column, Save fixed at bottom and nothing behind it at page end', com, async (t) => {
   const { p, abrir } = await montarTela(t);
   await p.setViewportSize({ width: 390, height: 844 }); await abrir('financas');
   const pe = () => p.locator('#barra-salvar').evaluate((e) => { const r = e.getBoundingClientRect(); return [getComputedStyle(e).position, Math.round(innerHeight - r.bottom), r.top]; });
@@ -51,7 +51,7 @@ test('no celular: uma coluna, Salvar fixo no pé e nada atrás dele no fim da p�
   assert.equal(esquerda.length, 1, 'uma coluna só');
 });
 
-test('contas: um quadro por serviço com o número; a janela mostra nome e endereço, e a chave grava só aquela conta', com, async (t) => {
+test('accounts: one box per service with count; window shows name and address, and switch writes only that account', com, async (t) => {
   const { p, abrir, posts } = await montarTela(t);
   await abrir('revy');
   assert.equal(await p.locator('#app-gmail b').textContent(), '3');
@@ -64,10 +64,10 @@ test('contas: um quadro por serviço com o número; a janela mostra nome e ender
   assert.deepEqual(partes(posts), [{ conta: 'gmail_trabalho', ligada: false }]); assert.ok(posts[0].csrf);
   assert.equal(await p.locator('#app-gmail b').textContent(), '2');
   await p.keyboard.press('Escape');
-  await p.waitForFunction(() => document.activeElement?.id === 'app-gmail'); // o quadro foi redesenhado; o foco volta ao novo
+  await p.waitForFunction(() => document.activeElement?.id === 'app-gmail'); // frame redrawn; focus returns to new
 });
 
-test('várias contas Gmail sem apelido: o e-mail separa uma da outra; a que o servidor não sabe o e-mail ganha número', com, async (t) => {
+test('several nicknameless Gmail accounts: email separates them; one server does not know gets number', com, async (t) => {
   const { p, abrir, posts, agentes } = await montarTela(t);
   const g = (id, endereco) => ({ id, toolkit: 'gmail', apelido: '', marca: null, ...(endereco && { endereco }) });
   agentes.opcoes = [g('g1', 'ana@example.com'), g('g2', 'ana@northwind.example'), g('g3'), g('g4')]; agentes.financas.contas = [g('g1')];
@@ -77,7 +77,7 @@ test('várias contas Gmail sem apelido: o e-mail separa uma da outra; a que o se
   assert.deepEqual(partes(posts), [{ conta: 'g2', ligada: true }]);
 });
 
-test('serviços demais: a última casa vira "+N" e abre a lista de todos', com, async (t) => {
+test('too many services: last slot becomes "+N" and opens full list', com, async (t) => {
   const { p, abrir, agentes } = await montarTela(t);
   agentes.muitas = true; await abrir('comprido');
   assert.equal(await p.locator('#apps > *').count(), 8);
@@ -88,7 +88,7 @@ test('serviços demais: a última casa vira "+N" e abre a lista de todos', com, 
   assert.equal(new Set(nomes).size, nomes.length, 'sem duas linhas iguais');
 });
 
-test('o servidor recusa: a chave volta, a tela diz por quê e o texto por salvar continua no campo', com, async (t) => {
+test('server refuses: switch returns, screen says why and unsaved text stays', com, async (t) => {
   const { p, abrir, posts } = await montarTela(t, { api: (rota, corpo) => (corpo && rota === '/api/agentes/parte' ? { status: 500, json: { erro: 'O disco encheu.' } } : undefined) });
   await abrir('revy');
   await p.locator('#cf-instrucoes').fill('Texto por salvar.');
@@ -106,7 +106,7 @@ test('o servidor recusa: a chave volta, a tela diz por quê e o texto por salvar
   assert.deepEqual(partes(posts).at(-1), { instrucoes: 'Texto por salvar.' });
 });
 
-test('duas gravações seguidas com a primeira demorando: saem em ordem, cada uma só com a sua parte', com, async (t) => {
+test('two writes in row with first slow: go in order, each with only its part', com, async (t) => {
   const { segura, soltar } = segurar(); let vezes = 0;
   const { p, abrir, posts } = await montarTela(t, { api: async (rota, corpo) => { if (corpo && rota === '/api/agentes/parte' && ++vezes === 1) await segura; } });
   await abrir('revy');
@@ -121,7 +121,7 @@ test('duas gravações seguidas com a primeira demorando: saem em ordem, cada um
   assert.equal(await ligada(p, '[data-aprende]'), 'true');
 });
 
-test('personagem e modelo gravam na hora; as setas do teclado escolhem', com, async (t) => {
+test('character and model write at once; keyboard arrows choose', com, async (t) => {
   const { p, abrir, posts } = await montarTela(t);
   await abrir('revy');
   await p.locator('#trocar-p').focus(); await p.keyboard.press('Enter');
@@ -146,7 +146,7 @@ test('personagem e modelo gravam na hora; as setas do teclado escolhem', com, as
   assert.doesNotMatch(escolhas.at(-1).modelo, /sonnet/);
 });
 
-test('Desfazer volta o texto gravado; nome vazio não salva e diz por quê', com, async (t) => {
+test('Undo returns written text; empty name does not save and says why', com, async (t) => {
   const { p, abrir, posts } = await montarTela(t);
   await abrir('financas');
   await p.locator('#cf-nome').fill('  '); await p.locator('#salvar').click();
@@ -158,7 +158,7 @@ test('Desfazer volta o texto gravado; nome vazio não salva e diz por quê', com
   assert.deepEqual(posts, []);
 });
 
-test('sair com texto por salvar pergunta; Salvar e sair grava antes; sem mudança, o link vai direto', com, async (t) => {
+test('leaving with unsaved text asks; Save and leave writes first; unchanged, link goes direct', com, async (t) => {
   const { p, abrir, posts } = await montarTela(t);
   await abrir('financas');
   await p.locator('#cf-faz').fill('Outra frase.');
@@ -175,7 +175,7 @@ test('sair com texto por salvar pergunta; Salvar e sair grava antes; sem mudanç
   assert.equal(partes(posts).length, 1);
 });
 
-test('fechar a aba com texto por salvar: o navegador pergunta; sem mudança, não', com, async (t) => {
+test('closing tab with unsaved text: browser asks; unchanged, no', com, async (t) => {
   const { p, abrir } = await montarTela(t); let perguntas = 0;
   p.on('dialog', (d) => { perguntas++; assert.equal(d.type(), 'beforeunload'); return d.accept(); });
   await abrir('financas'); await p.locator('#cf-faz').click(); await p.reload(); await p.locator('#cf-faz').waitFor();
@@ -185,7 +185,7 @@ test('fechar a aba com texto por salvar: o navegador pergunta; sem mudança, nã
 });
 
 const TERMINAL = 'Este agente tem terminal. Pelo terminal ele pode tudo na máquina onde o Revy Agents roda, sem exceção e sem perguntar: gastar, apagar, trocar senhas e mudar esta própria escolha.';
-test('Age sozinho: a dica diz o perigo e a pergunta usa o nome do agente; o parágrafo do terminal só em quem tem', com, async (t) => {
+test('Acts alone: tooltip says danger and question uses agent name; terminal paragraph only on who has', com, async (t) => {
   const { p, abrir } = await montarTela(t);
   for (const [id, nome, terminal] of [['revy', 'Revy', false], ['financas', 'Finanças', false], ['desenvolvedor', 'Desenvolvedor', true]]) {
     await abrir(id);
@@ -200,13 +200,13 @@ test('Age sozinho: a dica diz o perigo e a pergunta usa o nome do agente; o par�
   }
 });
 
-test('Age sozinho ligado é discreto: a linha, o ícone e a chave mudam, a caixa e o título não; o menu ganha o triângulo', com, async (t) => {
+test('Acts alone on is discreet: line, icon and switch change, box and title no; menu gains triangle', com, async (t) => {
   const { p, abrir, posts } = await montarTela(t);
   await abrir('revy');
   const cara = () => p.evaluate(() => { const c = (s) => getComputedStyle(document.querySelector(s)); return { fundo: c('#sozinho').backgroundColor, sombra: c('#sozinho').boxShadow, borda: c('#sozinho').borderTopWidth, cena: c('#cena').boxShadow + c('#cena').outlineStyle, titulo: document.querySelector('h1').innerHTML }; });
   const antes = await cara();
   await p.locator('[data-sozinho]').click();
-  // Até o painel dizer se há senha, o botão espera e o Enter não vale.
+  // Until dashboard says whether there is password, button waits and Enter does not count.
   await p.locator('#cf-senha').fill(SENHA); await p.locator('#dlg-certeza [data-sim]:enabled').waitFor(); await p.keyboard.press('Enter');
   await p.locator('#sozinho.on').waitFor();
   assert.deepEqual(posts.map((x) => x.corpo), [{ id: 'revy', autonomia: 'sozinho', senha: SENHA }]);
@@ -216,7 +216,7 @@ test('Age sozinho ligado é discreto: a linha, o ícone e a chave mudam, a caixa
   await p.locator('#sb [aria-label*="Revy"][aria-label*="age sozinho"], #sb a:has(.sb-so)').first().waitFor();
 });
 
-test('Age sozinho recusado pelo servidor continua desligado, com a frase dentro da pergunta', com, async (t) => {
+test('Acts alone refused by server stays off, with sentence inside question', com, async (t) => {
   let resposta = { status: 403, json: { erro: 'Senha errada.' } };
   const { p, abrir } = await montarTela(t, { api: (rota, corpo) => (corpo && rota === '/api/agentes/autonomia' ? resposta : undefined) });
   await abrir('revy');
@@ -234,7 +234,7 @@ test('Age sozinho recusado pelo servidor continua desligado, com a frase dentro 
   assert.equal(await p.locator('#cf-senha').inputValue(), ''); assert.equal(await pergunta.getByRole('alert').count(), 0, 'abre limpa de novo');
 });
 
-test('Sempre deixar: a lista abre com o serviço de cada ação, e "Voltar a perguntar" tira uma', com, async (t) => {
+test('Always allow: list opens with each action service, and "Voltar a perguntar" removes one', com, async (t) => {
   const { p, abrir, posts } = await montarTela(t);
   await abrir('revy');
   assert.equal(await p.locator('#sempre .brand-chip').count(), 2);
@@ -246,7 +246,7 @@ test('Sempre deixar: a lista abre com o serviço de cada ação, e "Voltar a per
   assert.equal(await p.locator('#dlg-sempre [data-tirar]').count(), 1); assert.equal(await p.locator('#sempre .brand-chip').count(), 1);
 });
 
-test('dado estranho no nome, na conta e na pessoa nunca vira HTML', com, async (t) => {
+test('odd data in name, account and person never becomes HTML', com, async (t) => {
   const mau = '<img src=x onerror=alert(1)>';
   const { p, abrir, agentes } = await montarTela(t, { api: (rota) => (rota === '/api/pessoas' ? { json: { pessoas: [{ id: 'ana', nome: mau, papel: 'dono' }, { id: 'marco', nome: mau, papel: 'colaborador', agentes: ['financas'] }] } } : rota === '/api/rotinas' ? { json: { rotinas: [{ id: 'r', agente: 'financas', nome: mau, quando: mau, ligada: true }] } } : undefined) });
   Object.assign(agentes.financas, { nome: mau, contas: [{ id: 'z', toolkit: 'gmail', apelido: mau }], sempre: [{ acao: 'composio__gmail_send_email', frase: mau }] });
@@ -257,11 +257,11 @@ test('dado estranho no nome, na conta e na pessoa nunca vira HTML', com, async (
   assert.equal(await p.locator('h1').textContent(), `Configurar ${mau}`);
 });
 
-test('quem não é dono não configura, nem o agente que pode usar', com, async (t) => {
+test('non-owner does not configure, not even agent they may use', com, async (t) => {
   const { p, url } = await montarTela(t, { quem: 'bia' });
   await p.goto(`${url}/agente?id=financas`);
   await p.waitForFunction(() => location.pathname !== '/agente' || document.querySelector('.nao-existe'));
   assert.equal(await p.locator('#form, [data-sozinho], #apps').count(), 0);
   const csrf = 'x', codigos = await p.evaluate(async (c) => Promise.all(['parte', 'autonomia', 'salvar'].map(async (r) => (await fetch(`/api/agentes/${r}`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-painel-csrf': c }, body: JSON.stringify({ id: 'financas', dados: { nome: 'X' }, autonomia: 'sozinho', senha: 'senha-de-teste-123' }) })).status)), csrf);
-  assert.deepEqual(codigos, [401, 401, 401]); // deixou de ser dona: a sessão acabou
+  assert.deepEqual(codigos, [401, 401, 401]); // stopped being owner: session ended
 });

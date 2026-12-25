@@ -2,14 +2,14 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { situacaoAgora } from "./situacao.mjs";
 
-const agora = Date.parse("2026-12-13T18:00:00Z"); // 15:00 em BRT
+const agora = Date.parse("2026-12-13T18:00:00Z"); // 15:00 in BRT
 const card = { numero: 3, repo: "acme/motor", titulo: "Botão" };
 const ev = (tipo, dados, quando = "2026-12-13T17:10:00Z") => ({ tipo, dados, quando: new Date(quando) });
 const ENTROU = ev("entrou", { commit: "a".repeat(40), repo: "acme/motor", por: "pr" });
 const leitor = (s, repo = "acme/motor") => ({ situacao: async () => s, repo: async () => repo });
 const com = (s, lidos = [ENTROU], repo) => situacaoAgora({ card, lidos, deploy: leitor(s, repo), agora, arquivo: "/m/.git/brain-deploy.json" });
 
-test("situação: sem PR, com a PR aberta e depois de entrar na main, sempre com a hora", async () => {
+test("situation: without PR, with PR open and after merging to main, always with time", async () => {
   const sem = await situacaoAgora({ card, lidos: [], agora, arquivo: "/m/.git/brain-deploy.json" });
   assert.match(sem, /^Situação agora \(13\/12 às 15:00/); assert.match(sem, /na VPS, no mesmo servidor do painel/); assert.match(sem, /ainda não tem PR/);
   assert.match(sem, /\/m\/\.git\/brain-deploy\.json/);
@@ -18,7 +18,7 @@ test("situação: sem PR, com a PR aberta e depois de entrar na main, sempre com
   assert.match(await situacaoAgora({ card, lidos: [ev("main", { commit: "abc" }, "2026-12-12T17:10:00Z")], agora, arquivo: null }), /entrou na main em 12\/12 às 14:10/);
 });
 
-test("situação: cada estado do deploy em palavras", async () => {
+test("situation: each deploy state in words", async () => {
   const casos = [
     [{ fase: "no-ar", quando: new Date("2026-12-13T17:30:00Z") }, /no ar desde 14:30/], [{ fase: "no-ar", quando: null }, /está no ar/],
     [{ fase: "caido", servicos: ["gateway"] }, /subiu, mas não voltou: gateway/], [{ fase: "falhou", motivo: "npm ci falhou" }, /não subiu: npm ci falhou/],
@@ -30,7 +30,7 @@ test("situação: cada estado do deploy em palavras", async () => {
   for (const [s, frase] of casos) assert.match(await com(s), frase, s.fase);
 });
 
-test("situação: só na espera do deploy o agente sabe que publicar já é pelo botão Publicar agora, e que ele não publica", async () => {
+test("situation: only while awaiting deploy agent knows publishing now is by Publicar agora button, and it does not publish", async () => {
   const segurando = await com({ fase: "segurando", sobeAs: new Date("2026-12-13T18:10:00Z"), sha: "a".repeat(40) });
   assert.match(segurando, /sobe às 15:10/);
   assert.match(segurando, /botão "Publicar agora" no card/);
@@ -38,7 +38,7 @@ test("situação: só na espera do deploy o agente sabe que publicar já é pelo
   for (const s of [{ fase: "subindo" }, { fase: "no-ar", quando: null }, { fase: "na-main" }]) assert.doesNotMatch(await com(s), /Publicar agora/, s.fase);
 });
 
-test("situação: outro repo, commit desconhecido ou leitor que falha não falam do deploy; segredo no motivo sai mascarado", async () => {
+test("situation: other repo, unknown commit or failing reader do not mention deploy; secret in reason masked", async () => {
   assert.doesNotMatch(await com({ fase: "no-ar", quando: null }, [ENTROU], "acme/outro"), /no ar|brain-deploy/);
   assert.doesNotMatch(await com({ fase: "no-ar", quando: null }, [ev("entrou", { commit: null, repo: "acme/motor" })]), /no ar/);
   const quebrado = await situacaoAgora({ card, lidos: [ENTROU], agora, arquivo: null, deploy: { repo: async () => { throw new Error("x"); }, situacao: async () => { throw new Error("x"); } } });

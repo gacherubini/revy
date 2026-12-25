@@ -1,6 +1,6 @@
-// Um item da fila, desenhado igual em todo agente: no chat comum (a fila do navegador, `fila-envio.mjs`) e na conversa de card
-// (a mensagem que já foi à esteira e espera o agente ler entre um passo e outro). Clicar abre Rodar agora, Editar e Tirar.
-// O que cada ação faz fica com quem chama; aqui só o desenho. Sem estado: quem chama guarda se o item está aberto.
+// A queue item, drawn the same on every agent: in common chat (the browser queue, `fila-envio.mjs`) and in card conversation
+// (the message already sent to the pipeline waiting for the agent to read between steps). Clicking opens Run now, Edit and Remove.
+// What each action does belongs to the caller; here only the drawing. Stateless: the caller keeps whether the item is open.
 
 import { tx } from './idioma.mjs';
 const criar = (doc, tag, texto, classe) => {
@@ -16,12 +16,12 @@ export const ACOES_DA_FILA = Object.freeze([
   ['tirar', tx('Tirar'), 'cv-fila-tirar'],
 ]);
 
-// A dica do item que pode passar na frente. No teclado é o Esc; no toque (ou na tela estreita, onde quase sempre é toque) não
-// há Esc, e o que vale é tocar no item, que abre o Rodar agora.
+// The tip of an item that may pass ahead. On keyboard it is Esc; on touch (or narrow screen, where it is almost always touch) there is
+// no Esc, and tapping the item counts, which opens Run now.
 export const TOQUE = '(hover: none), (max-width: 520px)';
 export const dicaRodarAgora = (janela = globalThis) => (janela.matchMedia?.(TOQUE).matches ? tx('Na fila · toque para rodar agora') : tx('Na fila · Esc para rodar agora'));
 
-// Os anexos do item numa linha discreta: formato e nome de cada um. `anexos`: [{ nome, formato }].
+// The item attachments on a discreet line: format and name of each. `anexos`: [{ nome, formato }].
 export function linhaDeAnexos(doc, anexos) {
   const ul = criar(doc, 'ul', null, 'cv-fila-anexos');
   ul.setAttribute('aria-label', anexos.length === 1 ? tx('1 anexo') : tx`${anexos.length} anexos`);
@@ -34,15 +34,15 @@ export function linhaDeAnexos(doc, anexos) {
   return ul;
 }
 
-// Monta o item dentro de `alvo` (o <li> da fila comum ou a bolha da mensagem do card) e devolve { gatilho, acoes }.
-// - `texto`: o item ainda não está na conversa e a bolha tracejada é dele (chat comum). Sem `texto`, o alvo já mostra a
-//   mensagem (card): a dica entra no fim da bolha dela (`.cv-corpo`), com a classe `cv-fila-card`, e tocar na bolha vale
-//   como tocar na dica. Nos dois o desenho é um só: texto, anexos e dica dentro da mesma bolha tracejada.
-// - `anexos`: [{ nome, formato }] que vão junto quando o item rodar. No card, a linha deles só aparece enquanto a mensagem
-//   espera (conversa.css); lida, a mensagem volta a mostrar as miniaturas de sempre.
-// - `acoes`: { agora, editar, tirar }, funções. A que falta não aparece; sem nenhuma, a dica fica parada.
-// - `aberto` e `aoAlternar`: quem chama decide se as ações aparecem.
-// - `citada`: a pergunta que o `texto` responde (cartão de pergunta), pequena em cima dele.
+// Builds the item inside `alvo` (the common queue <li> or the card message bubble) and returns { gatilho, acoes }.
+// - `texto`: the item is not yet in the conversation and the dashed bubble is its own (common chat). Without `texto`, the target already shows the
+//   message (card): the tip enters at its bubble end (`.cv-corpo`), with class `cv-fila-card`, and tapping the bubble counts
+//   as tapping the tip. In both the drawing is one: text, attachments and tip inside the same dashed bubble.
+// - `anexos`: [{ nome, formato }] going along when the item runs. On the card, their line only shows while the message
+//   waits (conversa.css); read, the message shows the usual thumbnails again.
+// - `acoes`: { agora, editar, tirar }, functions. The missing one does not show; with none, the tip stays still.
+// - `aberto` and `aoAlternar`: the caller decides whether actions show.
+// - `citada`: the question `texto` answers (question card), small above it.
 export function itemDaFila(alvo, { texto, citada, anexos = [], dica, aberto = false, acoes = {}, aoAlternar } = {}) {
   const doc = alvo.ownerDocument;
   const temAcoes = ACOES_DA_FILA.some(([chave]) => typeof acoes[chave] === 'function');
@@ -56,10 +56,10 @@ export function itemDaFila(alvo, { texto, citada, anexos = [], dica, aberto = fa
   } else {
     gatilho = criar(doc, 'button', dica, 'cv-fila-card cv-fila-dica');
     const bolha = bolhaDaMensagem(alvo);
-    // Quem chama pode desenhar o item de novo (o aviso não foi): a linha de anexos e a da dica de antes saem.
+    // The caller may draw the item again (the notice did not go): the previous attachments and tip lines leave.
     bolha.querySelectorAll(':scope > .cv-fila-anexos, :scope > .cv-fila-linha').forEach((n) => n.remove());
     if (anexos.length) bolha.append(linhaDeAnexos(doc, anexos));
-    // A dica numa linha própria; quem tira a dica (`.cv-fila-card`) deixa a linha vazia, que não ocupa altura.
+    // The tip on its own line; whoever removes the tip (`.cv-fila-card`) leaves the line empty, taking no height.
     const linha = criar(doc, 'span', null, 'cv-fila-linha');
     linha.append(gatilho);
     bolha.append(linha);
@@ -89,8 +89,8 @@ export function itemDaFila(alvo, { texto, citada, anexos = [], dica, aberto = fa
   return { gatilho, acoes: caixa };
 }
 
-// A bolha da mensagem do card. Mensagem só de anexo não tem bolha (conversa.js montarFala): ganha uma, que só aparece
-// enquanto a mensagem espera (`cv-fila-so-anexo`, conversa.css).
+// The card message bubble. An attachment-only message has no bubble (conversa.js montarFala): gets one, which only shows
+// while the message waits (`cv-fila-so-anexo`, conversa.css).
 function bolhaDaMensagem(alvo) {
   const corpo = alvo.querySelector('.cv-corpo');
   if (corpo) return corpo;

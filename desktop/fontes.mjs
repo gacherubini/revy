@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// Junta o código-fonte dos programas GPL e LGPL que o instalador do Windows leva (Git, bash e os que vêm com eles), na versão
-// exata, em dist/Revy-<versão>-codigo-fonte-de-terceiros.tar. As licenças pedem que ele fique ao lado do instalador. No Mac,
-// o do git e da libiconv que vão no dmg, em ...-codigo-fonte-de-terceiros-mac.tar. Roda depois do recursos.mjs. Um endereço que não responde para tudo: sem os fontes não se publica.
+// Joins the source code of GPL and LGPL programs the Windows installer carries (Git, bash and those coming with them), at exact
+// version, in dist/Revy-<versão>-codigo-fonte-de-terceiros.tar. Licenses ask it to sit beside the installer. On Mac,
+// that of git and libiconv going in the dmg, in ...-codigo-fonte-de-terceiros-mac.tar. Runs after recursos.mjs. An unresponsive address stops all: no publishing without sources.
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
@@ -20,7 +20,7 @@ const pasta = join(DESKTOP, "dist", "fontes"), saida = join(DESKTOP, "dist", `Re
 rmSync(pasta, { recursive: true, force: true });
 mkdirSync(pasta, { recursive: true });
 
-// O mingw e o msys têm pacotes de mesmo nome (gcc, gettext): o mingw já traz o prefixo no arquivo.
+// mingw and msys have same-named packages (gcc, gettext): mingw already brings the prefix in the file.
 const nomeDe = (url) => /^https:\/\/github\.com\/[^/]+\/([^/]+)\/archive\//.test(url) ? `${RegExp.$1}-${basename(url)}` : basename(url);
 async function baixar(url) {
   for (let vez = 1; ; vez++) {

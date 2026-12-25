@@ -1,4 +1,4 @@
-// Uma conversa que vai e volta entre os motores (o gateway e o Claude Code): cada um recebe, uma vez, o que foi dito com o outro.
+// A conversation going back and forth between engines (gateway and Claude Code): each gets, once, what was said with other.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -18,8 +18,8 @@ function pasta(t) {
 }
 const vezes = (texto, parte) => texto.split(parte).length - 1;
 
-// O painel inteiro que importa aqui: os dois motores sobre a mesma pasta, o banco (o que as rotas gravam) e as sessões, que
-// sobrevivem ao reinício. `reiniciar` cria os motores de novo, como o painel que sobe.
+// The whole dashboard that matters here: both engines over same folder, database (what routes write) and sessions, which
+// survive restart. `reiniciar` creates engines again, like dashboard starting.
 function painel(t) {
   const raiz = pasta(t), banco = [], sessoes = new Map(), noClaude = [], noGateway = [], proximo = { claude: [], gateway: [] };
   let sessaoNoGateway = false, cc, gw;
@@ -49,7 +49,7 @@ function painel(t) {
 }
 
 for (const modelo of ['claude-code', 'claude-code-deepseek', 'claude-code-ember']) {
-  test(`ida e volta (${modelo} e gateway): cada motor recebe uma vez o que foi dito com o outro, também depois de reiniciar`, async (t) => {
+  test(`round trip (${modelo} and gateway): each engine gets once what was said with other, also after restart`, async (t) => {
     const p = painel(t), claude = (texto) => p.claude(texto, { modelo });
     assert.doesNotMatch(await claude('T1 orçamento 100'), /<historico>/);
     assert.equal(vezes((await p.gateway('T2 agora é 777')).pedido, 'T1 orçamento 100'), 1);
@@ -68,14 +68,14 @@ for (const modelo of ['claude-code', 'claude-code-deepseek', 'claude-code-ember'
   });
 }
 
-test('conversa num motor só não leva nota nenhuma', async (t) => {
+test('single-engine conversation carries no note', async (t) => {
   const p = painel(t);
   await p.claude('a'); assert.doesNotMatch(await p.claude('b'), /<historico>/);
   const q = painel(t);
   await q.gateway('a'); assert.doesNotMatch((await q.gateway('b')).pedido, /<historico>/);
 });
 
-test('turno que falha: sem o modelo ter lido, a nota vai de novo; se ele chegou a trabalhar, não repete; o que falhou não vai ao outro motor', async (t) => {
+test('failing turn: if model did not read, note goes again; if it worked, no repeat; failed not to other engine', async (t) => {
   const p = painel(t);
   await p.claude('T1'); await p.gateway('T2 777');
   p.proximo.claude.push(async () => { throw new Error('não abriu'); });
@@ -92,7 +92,7 @@ test('turno que falha: sem o modelo ter lido, a nota vai de novo; se ele chegou 
   assert.match(g, /T7/); assert.doesNotMatch(g, /T3 falha|T6 falha|T8 falha/);
 });
 
-test('turno parado pelo dono entra para o outro motor', async (t) => {
+test('owner-stopped turn enters for other engine', async (t) => {
   const p = painel(t);
   await p.claude('T1'); await p.gateway('T2');
   p.proximo.claude.push(async () => { throw Object.assign(new Error('parado'), { cancelado: true }); });
@@ -100,7 +100,7 @@ test('turno parado pelo dono entra para o outro motor', async (t) => {
   assert.match((await p.gateway('T4')).pedido, /Pessoa: T3 apaga a planilha\nVocê: _Parado a pedido/);
 });
 
-test('mensagem do meio que o motor leu vai junto para o outro; a que ele não leu não', async (t) => {
+test('middle message engine read goes to other; unread no', async (t) => {
   const p = painel(t);
   await p.claude('T1'); await p.gateway('T2');
   const meioAntes = [{ id: 'm1', texto: 'usa a planilha nova', anexos: [], quando: 1 }];
@@ -108,7 +108,7 @@ test('mensagem do meio que o motor leu vai junto para o outro; a que ele não le
   assert.match((await p.gateway('T4')).pedido, /Pessoa: T3\nPessoa: usa a planilha nova\nVocê: claude 2/);
 });
 
-test('sessão que sumiu: vai o histórico inteiro, sem repetir o que faltava', async (t) => {
+test('vanished session: whole history goes, without repeating missing', async (t) => {
   const p = painel(t);
   await p.claude('T1'); await p.gateway('T2 777'); await p.claude('T3'); await p.gateway('T4 888');
   p.proximo.claude.push(async () => ({ erro: 'No conversation found with session ID' }));
@@ -120,7 +120,7 @@ test('sessão que sumiu: vai o histórico inteiro, sem repetir o que faltava', a
   assert.match(g.mensagem, /Retomei/);
 });
 
-test('teto: uma longa temporada num motor não estoura a nota do outro, e as mais novas ficam', async (t) => {
+test('cap: long season on one engine does not blow other\'s note, newest stay', async (t) => {
   const p = painel(t);
   await p.claude('T1'); await p.gateway('T2');
   for (let i = 0; i < 30; i++) await p.claude(`n${i} ${'x'.repeat(1500)}`);
@@ -129,7 +129,7 @@ test('teto: uma longa temporada num motor não estoura a nota do outro, e as mai
   assert.match(g, /Pessoa: n29 /); assert.doesNotMatch(g, /Pessoa: n0 /);
 });
 
-test('guardado em disco: segredo mascarado, id torto não vira caminho, arquivo estragado não derruba', (t) => {
+test('stored on disk: secret masked, crooked id not path, broken file takes nothing down', (t) => {
   const raiz = pasta(t), v = criarVisto({ raiz });
   v.respondeu('claude', CONVERSA, [{ papel: 'user', texto: 'a chave é sk-segredo-123456789' }], ['sk-segredo-123456789']);
   assert.doesNotMatch(v.nota('gateway', CONVERSA), /sk-segredo/);
@@ -140,7 +140,7 @@ test('guardado em disco: segredo mascarado, id torto não vira caminho, arquivo 
   v.respondeu('claude', CONVERSA, [{ papel: 'user', texto: 'de novo' }]); assert.match(v.nota('gateway', CONVERSA), /de novo/);
 });
 
-test('pelo CLI do gateway a nota também vai antes do pedido', async (t) => {
+test('via gateway CLI note also goes before request', async (t) => {
   const { EventEmitter } = await import('node:events');
   let args;
   const gerar = (_c, a) => { args = a; const f = new EventEmitter(); f.stdout = new EventEmitter(); f.stderr = new EventEmitter(); setImmediate(() => { f.stdout.emit('data', Buffer.from('{"result":{"payloads":[{"text":"ok"}]}}')); f.emit('close', 0); }); return f; };

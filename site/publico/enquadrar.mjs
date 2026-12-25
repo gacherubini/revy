@@ -1,12 +1,12 @@
-// Enquadrar a foto do perfil: arrastar dentro do círculo e aproximar (controle, roda, pinça, teclado), com a prévia
-// redonda. O que sobe é o quadrado já recortado (LADO x LADO), então a foto sai igual em todo lugar em que aparece.
+// Frame the profile photo: drag inside the circle and zoom (control, wheel, pinch, keyboard), with the round
+// preview. What uploads is the already cut square (LADO x LADO), so the photo looks the same everywhere it appears.
 import { tx, txHtml } from './idioma.mjs';
 
 export const LADO = 512;
 const ZOOM_MAX = 4;
 
-// O recorte em pixels da imagem. `zoom` 1 é a imagem cobrindo o quadrado; `cx` e `cy` são o centro do recorte, e nunca
-// deixam sobrar borda.
+// The cut in image pixels. `zoom` 1 is the image covering the square; `cx` and `cy` are the cut center, and never
+// let an edge be left over.
 export function recorte({ largura, altura, zoom = 1, cx = largura / 2, cy = altura / 2 }) {
   const z = Math.min(ZOOM_MAX, Math.max(1, zoom)), lado = Math.min(largura, altura) / z;
   const dentro = (v, total) => Math.min(total - lado / 2, Math.max(lado / 2, v));
@@ -25,7 +25,7 @@ function montar() {
   document.body.append(janela);
 }
 
-/** Abre o popup com a imagem (ImageBitmap) centralizada. Volta o JPEG em base64, ou null se a pessoa desistir. */
+/** Opens the popup with the image (ImageBitmap) centered. Returns the JPEG in base64, or null if the person gives up. */
 export function enquadrar(imagem) {
   if (!janela) montar();
   const $ = sel => janela.querySelector(sel);
@@ -42,7 +42,7 @@ export function enquadrar(imagem) {
     zoom.value = String(r.zoom); desenhar(palco); desenhar(previa);
     palco.dataset.recorte = [r.zoom, r.cx, r.cy].map(n => Math.round(n * 100) / 100).join(' ');
   };
-  // `dx`, `dy` em pixels da tela: a foto acompanha o dedo, então o recorte anda ao contrário.
+  // `dx`, `dy` in screen pixels: the photo follows the finger, so the cut moves the opposite way.
   const mover = (dx, dy) => { const k = r.lado / palco.getBoundingClientRect().width; mudar({ cx: r.cx - dx * k, cy: r.cy - dy * k }); };
 
   const dedos = new Map();

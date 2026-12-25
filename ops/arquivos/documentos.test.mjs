@@ -11,7 +11,7 @@ import { linkOuPular } from "../testes/teste-fs.mjs";
 import { arquivoPessoas } from "../comum/caminhos.mjs";
 import { raizDoMotor } from "../comum/raizes.mjs";
 
-// Design fixo de teste (ops/arquivos/teste/design): o motor não depende do design de um cliente.
+// Fixed test design (ops/arquivos/teste/design): engine does not depend on a client's design.
 const DESIGN = join(raizDoMotor(), "ops", "arquivos", "teste", "design");
 const MOTOR = raizDoMotor();
 const CHROME = process.env.CHROME_PATH || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
@@ -30,7 +30,7 @@ function raiz() {
 const ler = (r, caminho) => lerDocumento({ raiz: r, pessoa: "ana", caminho });
 
 for (const formato of ["docx", "xlsx", "pptx", "csv", ...(existsSync(CHROME) ? ["pdf"] : [])]) {
-  test(`lê ${formato} gerado`, async () => {
+  test(`reads${formato} gerado`, async () => {
     const r = raiz();
     const g = await gerarArquivo({ raiz: r, pessoa: "ana", formato, conteudo });
     const t = await ler(r, g.relativo.replace(/^.*?(arquivos\/)/, "$1"));
@@ -41,7 +41,7 @@ for (const formato of ["docx", "xlsx", "pptx", "csv", ...(existsSync(CHROME) ? [
   });
 }
 
-test("recusa travessia, outra pessoa e symlink", async (t) => {
+test("refuses traversal, other person and symlink", async (t) => {
   const r = raiz();
   mkdirSync(join(r, "privado", "ana", "arquivos"), { recursive: true });
   if (!linkOuPular(t, () => symlinkSync(join(r, "privado", "outra", "arquivos", "x.txt"), join(r, "privado", "ana", "arquivos", "l.txt")))) return;
@@ -50,13 +50,13 @@ test("recusa travessia, outra pessoa e symlink", async (t) => {
   }
 });
 
-test("empresa: lê Resources e recusa privado", async () => {
+test("company: reads Resources and refuses private", async () => {
   const r = raiz();
   writeFileSync(join(r, "Resources", "n.txt"), "oi empresa");
   assert.equal(await ler(r, "Resources/n.txt"), "oi empresa");
 });
 
-test("limite de tamanho, truncamento e formato", async () => {
+test("size limit, truncation and format", async () => {
   const r = raiz();
   const d = join(r, "privado", "ana", "arquivos");
   mkdirSync(d, { recursive: true });
@@ -72,7 +72,7 @@ test("limite de tamanho, truncamento e formato", async () => {
   await assert.rejects(ler(r, "arquivos/ruim.pdf"), /PDF/);
 });
 
-// Corte com aviso: sem ele o agente somava as linhas que vieram e dava o total como se fosse o do arquivo inteiro.
+// Cut with notice: without it agent added the rows that came and gave total as whole file's.
 const LIMITE = 60_000;
 function pasta() {
   const r = raiz(), d = join(r, "privado", "ana", "arquivos");
@@ -84,10 +84,10 @@ function pasta() {
   };
   return { ler: (n) => ler(r, `arquivos/${n}`), grava: (n, c) => writeFileSync(join(d, n), c), planilha };
 }
-// Tira o aviso do fim e devolve o que veio antes dele, para conferir que são linhas inteiras do original.
+// Removes end notice and returns what came before, to check they are whole original lines.
 const semAviso = (t, aviso) => { assert.ok(t.endsWith(aviso), t.slice(-160)); return t.slice(0, -aviso.length); };
 
-test("CSV de 5.000 linhas: corta em linha inteira e diz quantas vieram e qual é a última", async () => {
+test("5,000-line CSV: cuts at whole line and says how many came and which is last", async () => {
   const p = pasta(), linhas = Array.from({ length: 5000 }, (_, i) => `${i + 1},2026-12-01,cliente ${i + 1},${i * 3}`);
   for (const [nome, fim] of [["sem.csv", ""], ["com.csv", "\n"]]) {
     p.grava(nome, linhas.join("\n") + fim);
@@ -99,7 +99,7 @@ test("CSV de 5.000 linhas: corta em linha inteira e diz quantas vieram e qual é
   }
 });
 
-test("CSV: quebra dentro de aspas não separa linha; polegada solta e aspa sem fim não estragam a conta", async () => {
+test("CSV: break inside quotes does not split line; loose inch and endless quote do not spoil count", async () => {
   const p = pasta(), enche = (l) => Array.from({ length: 3000 }, (_, i) => l(i + 1));
   const conta = async (linhas) => { p.grava("a.csv", linhas.join("\n")); const t = await p.ler("a.csv"), m = /\n\(cortado: vieram (\d+) linhas de (\d+), até a linha (\d+)\)$/.exec(t); assert.equal(t.slice(0, m.index), linhas.slice(0, m[1]).join("\n")); return [m[2], m[1] === m[3]]; };
   assert.deepEqual(await conta(enche((i) => `${i};"rua ""A""\nfundos ${i}, bloco ;";10`)), ["3000", true]);
@@ -107,7 +107,7 @@ test("CSV: quebra dentro de aspas não separa linha; polegada solta e aspa sem f
   assert.deepEqual(await conta(enche((i) => `${i},${i === 9 ? '"sem fim' : "obra número tal"},10`)), ["3000", true]);
 });
 
-test("arquivo no limite ou abaixo dele sai como é, sem aviso; um caractere a mais já corta", async () => {
+test("file at or below limit comes as is, without notice; one character more cuts", async () => {
   const p = pasta(), linha = "a,b,1\r\n", cheio = linha.repeat(8571) + "xyz";
   assert.equal(cheio.length, LIMITE);
   for (const nome of ["cheio.csv", "cheio.txt", "cheio.md"]) { p.grava(nome, cheio); assert.equal(await p.ler(nome), cheio, nome); }
@@ -121,7 +121,7 @@ test("arquivo no limite ou abaixo dele sai como é, sem aviso; um caractere a ma
   const t = await p.ler("limite.xlsx"); assert.equal(t.length, LIMITE); assert.doesNotMatch(t, /cortado/);
 });
 
-test("Excel de uma aba só: avisa no corte por tamanho e no de 2.000 linhas, com o número da linha na planilha", async () => {
+test("single-sheet Excel: warns on size cut and on 2,000 line cut, with sheet line number", async () => {
   const p = pasta(), larga = "observação comprida da obra ".repeat(4).trim();
   await p.planilha("larga.xlsx", { Vendas: [["n", "obs"], ...Array.from({ length: 1500 }, (_, i) => [i + 2, larga])] });
   const t = await p.ler("larga.xlsx"), n = Number(/vieram (\d+) linhas/.exec(t)?.[1]);
@@ -129,15 +129,15 @@ test("Excel de uma aba só: avisa no corte por tamanho e no de 2.000 linhas, com
   assert.equal(corpo.length, n + 1); assert.equal(corpo.at(-1), `${n}\t${larga}`);
   await p.planilha("longa.xlsx", { Vendas: Array.from({ length: 5000 }, (_, i) => [i + 1]) });
   assert.match(await p.ler("longa.xlsx"), /\n2000\n\(cortado: vieram 2000 linhas de 5000, até a linha 2000\)$/);
-  // Linha em branco não vem no texto: o número da última é o da planilha, não a contagem.
+  // Blank line does not come in text: last number is sheet's, not count.
   await p.planilha("furada.xlsx", { Vendas: Array.from({ length: 6000 }, (_, i) => (i % 2 ? null : [i + 1])) });
   assert.match(await p.ler("furada.xlsx"), /\n3999\n\(cortado: vieram 2000 linhas de 3000, até a linha 3999\)$/);
-  // Poucas linhas espalhadas até lá embaixo cabem inteiras: nada foi cortado.
+  // Few lines scattered far down fit whole: nothing cut.
   await p.planilha("esparsa.xlsx", { Vendas: Object.assign(Array(9000).fill(null), { 0: ["a"], 8999: ["z"] }) });
   assert.equal(await p.ler("esparsa.xlsx"), "[planilha Vendas]\na\nz");
 });
 
-test("Excel de várias abas: a que não coube inteira vem até onde deu, e o fim diz quantas abas vieram", async () => {
+test("multi-sheet Excel: one not fitting whole comes as far as it went, and end says how many sheets came", async () => {
   const p = pasta(), larga = "x".repeat(300), aba = (n) => Array.from({ length: n }, (_, i) => [i + 1, larga]);
   await p.planilha("abas.xlsx", { Jan: aba(100), Fev: aba(150), Mar: aba(5) });
   const t = await p.ler("abas.xlsx"), n = Number(/vieram (\d+) linhas/.exec(t)?.[1]);
@@ -146,7 +146,7 @@ test("Excel de várias abas: a que não coube inteira vem até onde deu, e o fim
   assert.ok(t.length < LIMITE + 200);
 });
 
-test("Word, slides e linha gigante também dizem que foram cortados", async () => {
+test("Word, slides and giant line also say they were cut", async () => {
   const p = pasta(), paragrafo = (n) => `<w:p>${"p".repeat(n)}</w:p>`;
   p.grava("longo.docx", zipSync({ "word/document.xml": strToU8(paragrafo(70_000)) }));
   assert.match(await p.ler("longo.docx"), /^p{60000}\n\n\(cortado: vieram 60000 caracteres de 70000\)$/);
@@ -159,8 +159,8 @@ test("Word, slides e linha gigante também dizem que foram cortados", async () =
   assert.match(await p.ler("gigante.csv"), /^g{60000}\n\(cortado: veio 1 linha de 2, e a linha 1 veio pela metade\)$/);
 });
 
-// Arquivo pequeno que, aberto, encheria a memória do servidor (chega como anexo de conversa ou de e-mail).
-test("documento de fora feito para encher a memória é recusado ou lido sem estourar", { timeout: 60_000 }, async () => {
+// Small file that, opened, would fill server memory (arrives as chat or email attachment).
+test("outside document made to fill memory refused or read without blowing", { timeout: 60_000 }, async () => {
   const r = raiz(), d = join(r, "privado", "ana", "arquivos");
   mkdirSync(d, { recursive: true });
   const cheio = new Uint8Array(101 * 1024 * 1024).fill(32);
@@ -168,7 +168,7 @@ test("documento de fora feito para encher a memória é recusado ou lido sem est
   writeFileSync(join(d, "bomba.pptx"), zipSync({ "ppt/slides/slide1.xml": cheio }));
   writeFileSync(join(d, "bomba.xlsx"), zipSync({ "xl/workbook.xml": cheio }));
   for (const f of ["docx", "pptx", "xlsx"]) await assert.rejects(ler(r, `arquivos/bomba.${f}`), /grande demais depois de aberto/, f);
-  // O que o leitor não usa não conta: um vídeo dentro da apresentação não impede a leitura.
+  // What reader does not use does not count: video inside presentation does not stop reading.
   writeFileSync(join(d, "video.docx"), zipSync({ "word/document.xml": strToU8("<w:p>oi</w:p>"), "word/media/v.mp4": cheio }));
   assert.equal(await ler(r, "arquivos/video.docx"), "oi");
   writeFileSync(join(d, "tags.docx"), zipSync({ "word/document.xml": new Uint8Array(3 * 1024 * 1024).fill(60) }));
@@ -177,7 +177,7 @@ test("documento de fora feito para encher a memória é recusado ou lido sem est
   assert.ok(Date.now() - t0 < 5000, "marcação sem fim não trava");
 });
 
-test("planilha com intervalo da folha inteira é lida, com a mescla pequena no lugar", { timeout: 60_000 }, async () => {
+test("spreadsheet with whole-sheet range read, with small merge in place", { timeout: 60_000 }, async () => {
   const r = raiz();
   const g = await gerarArquivo({ raiz: r, pessoa: "ana", formato: "xlsx", conteudo });
   const d = join(r, "privado", "ana", "arquivos"), z = unzipSync(new Uint8Array(readFileSync(join(d, g.relativo.split(/[\\/]/).pop()))));
@@ -191,7 +191,7 @@ test("planilha com intervalo da folha inteira é lida, com a mescla pequena no l
   assert.match(t, /mesclada\tmesclada/);
 });
 
-test("empresa: documento de projeto alheio é recusado como fora do alcance", async () => {
+test("company: another's project document refused as out of reach", async () => {
   const r = raiz();
   mkdirSync(join(r, "Projects", "alfa", "arquivos"), { recursive: true });
   mkdirSync(dirname(arquivoPessoas(r)), { recursive: true });
@@ -203,7 +203,7 @@ test("empresa: documento de projeto alheio é recusado como fora do alcance", as
   assert.equal(bia, "sigilo");
 });
 
-test("empresa: ler_documento de _indice.md sai filtrado", async () => {
+test("company: ler_documento of _indice.md comes filtered", async () => {
   const r = raiz();
   mkdirSync(dirname(arquivoPessoas(r)), { recursive: true });
   mkdirSync(join(r, "Projects", "alfa"), { recursive: true });

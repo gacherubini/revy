@@ -1,6 +1,6 @@
-// O Trabalho do agente de Prospecção no chat dele (/conversa?agente=vendas): a faixa fechada com o resumo de hoje, a lista
-// aberta com hora e link do lead, a atualização ao vivo e o 390px. Servidor, registro de agentes e banco de teste de verdade.
-// Pula sem Chrome ou sem BRAIN_DB_URL_TESTE. PRINT_TRABALHO=<pasta> grava os prints (1440 claro e escuro, 390).
+// Prospecting agent Work in its chat (/conversa?agente=vendas): closed strip with today summary, open list
+// with time and lead link, live update and 390px. Server, agent registry and real test database.
+// Skips without Chrome or BRAIN_DB_URL_TESTE. PRINT_TRABALHO=<folder> writes screenshots (1440 light and dark, 390).
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -21,10 +21,10 @@ const CHROME = process.env.BRAIN_PRINT_CHROMIUM || encontrarChrome();
 const sem = { skip: semBanco || (!CHROME && "sem Chrome"), timeout: 60_000 };
 const PRINTS = process.env.PRINT_TRABALHO;
 const MIN = 60_000;
-// Tudo dentro de hoje em SP e na ordem do roteiro, mesmo perto da meia-noite. Cortar no começo do dia juntava todos os
-// eventos no mesmo instante logo depois da meia-noite, e a ordem da lista virava sorteio: com pouco dia, os minutos encolhem
-// na mesma proporção. Nos 20 s antes da virada, ou nos 10 s depois, o semeio espera (no máximo 30 s): a tela tem de ver o
-// mesmo "hoje" que o semeio.
+// All inside today in SP and in script order, even near midnight. Cutting at day start joined all
+// events at same instant right after midnight, and list order became draw: with little day, minutes shrink
+// same proportion. In the 20 s before turn, or 10 s after, seeding waits (at most 30 s): screen must see
+// same "today" as seeding.
 const DIA = 86_400_000, ROTEIRO = 90 * MIN;
 const inicioDoDia = (agora) => { const s = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date(agora)); return Date.parse(`${s}T03:00:00Z`); };
 let ha;
@@ -84,7 +84,7 @@ async function abrir(t, { largura = 1440, altura = 900, tema = "light" } = {}) {
   t.after(() => ctx.close());
   ctx.setDefaultTimeout(8000);
   await ctx.addCookies([{ name: nome, value: valor, url }]);
-  await ctx.addInitScript((tema) => { try { localStorage.setItem("revy-tema", tema); } catch { /* sem armazenamento */ } }, tema);
+  await ctx.addInitScript((tema) => { try { localStorage.setItem("revy-tema", tema); } catch { /* no storage */ } }, tema);
   const erros = [];
   const p = await ctx.newPage();
   p.on("pageerror", (x) => erros.push(x.message));
@@ -95,7 +95,7 @@ async function abrir(t, { largura = 1440, altura = 900, tema = "light" } = {}) {
 }
 const esconderAvisoDoModelo = (p) => p.evaluate(() => { const n = document.getElementById("agente-motivo"); if (n) n.style.display = "none"; });
 
-test("fechado: uma linha com o resumo de hoje; aberto: hora, frase e link do lead, em ordem, sem telefone nem HTML do lead", sem, async (t) => {
+test("closed: one line with today's summary; open: time, sentence and lead link, in order, no phone or lead HTML", sem, async (t) => {
   const { p, ids } = await abrir(t);
   const faixa = p.locator("#faixa-trabalho");
   const resumo = faixa.locator(".tb-resumo");
@@ -129,18 +129,18 @@ test("fechado: uma linha com o resumo de hoje; aberto: hora, frase e link do lea
   assert.equal(await abre.getAttribute("aria-expanded"), "false");
 });
 
-test("ao vivo: o que acontece com a aba aberta entra no fim da lista", sem, async (t) => {
+test("live: what happens with tab open enters list end", sem, async (t) => {
   const { p, banco, ids } = await abrir(t);
   await p.waitForFunction(() => document.querySelector("#faixa-trabalho .tb-resumo")?.textContent.startsWith("Hoje: 3"));
   await p.locator("#faixa-trabalho").getByRole("button").click();
   await banco.consultar("insert into prospeccao_envios (agente, canal, lead, tipo, estado, enviado_em) values ('vendas', 'whatsapp', $1, 'lembrete', 'enviado', now())", [ids[1]]);
-  // A releitura sai a cada 20 s; voltar à aba relê na hora.
+  // Reread goes every 20 s; returning to tab rereads at once.
   await p.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
   await p.waitForFunction(() => document.querySelector("#faixa-trabalho .tb-ev:last-child .tb-frase")?.textContent === "Mandei o lembrete para Studio Pele Viva");
   assert.match(await p.locator("#faixa-trabalho .tb-resumo").textContent(), /1 lembrete/);
 });
 
-test("390px: a faixa cabe sem rolar de lado; aberta, a lista rola por dentro", sem, async (t) => {
+test("390px: strip fits without side scroll; open, list scrolls inside", sem, async (t) => {
   const { p } = await abrir(t, { largura: 390, altura: 844 });
   await p.waitForFunction(() => document.querySelector("#faixa-trabalho .tb-resumo")?.textContent.startsWith("Hoje: 3"));
   await p.locator("#faixa-trabalho").getByRole("button").click();
@@ -151,7 +151,7 @@ test("390px: a faixa cabe sem rolar de lado; aberta, a lista rola por dentro", s
   if (PRINTS) { await esconderAvisoDoModelo(p); await p.screenshot({ path: join(PRINTS, "trabalho-390.png") }); }
 });
 
-test("tema escuro (só o print)", { ...sem, skip: sem.skip || (!PRINTS && "só com PRINT_TRABALHO") }, async (t) => {
+test("dark theme (screenshot only)", { ...sem, skip: sem.skip || (!PRINTS && "só com PRINT_TRABALHO") }, async (t) => {
   const { p } = await abrir(t, { tema: "dark" });
   await p.waitForFunction(() => document.querySelector("#faixa-trabalho .tb-resumo")?.textContent.startsWith("Hoje: 3"));
   await p.locator("#faixa-trabalho").getByRole("button").click();

@@ -1,4 +1,4 @@
-// Tabela GFM de pipes, sem DOM: o painel monta os nós, os testes só olham os dados.
+// GFM pipe table, without DOM: the dashboard builds nodes, tests only look at data.
 const SEPARADOR = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/;
 const NUMERO = /^[-+(]?\s*(R\$|US\$|\$|€)?\s*[-+]?\d[\d.,\s]*\s*(%|h|min|k|mi|M)?\)?$/i;
 
@@ -10,8 +10,8 @@ export function celulas(linha) {
 }
 export const ehNumero = c => NUMERO.test(c.trim());
 
-// Lê uma tabela que começa em linhas[i]: cabeçalho, separador e linhas até a primeira sem pipe.
-// Devolve { cab, alinhos, corpo, proximo } ou null. Alinha à direita se o separador pede (---:) ou se a coluna é só número.
+// Reads a table starting at linhas[i]: header, separator and lines up to the first without pipe.
+// Returns { cab, alinhos, corpo, proximo } or null. Right aligns if the separator asks (---:) or the column is only numbers.
 export function lerTabela(linhas, i) {
   const cabecalho = linhas[i], sep = linhas[i + 1];
   if (cabecalho === undefined || sep === undefined || !cabecalho.includes('|') || !sep.includes('-') || !SEPARADOR.test(sep)) return null;
@@ -34,8 +34,8 @@ export function lerTabela(linhas, i) {
   return { cab, alinhos, corpo, proximo: k };
 }
 
-// Linha `MEDIA:<caminho>` sozinha (até 3 espaços antes, caminho entre aspas ou não), fora de cerca de código.
-// Devolve o texto sem essas linhas e os caminhos achados.
+// A `MEDIA:<path>` line alone (up to 3 spaces before, path quoted or not), outside code fence.
+// Returns the text without those lines and the paths found.
 export function extrairMedia(texto) {
   const saida = [], midias = []; let cerca = null;
   for (const linha of String(texto).split('\n')) {
@@ -47,9 +47,9 @@ export function extrairMedia(texto) {
   }
   return { texto: saida.join('\n').replace(/\n{3,}/g, '\n\n').trimEnd(), midias };
 }
-// Linha "Fonte: Spaces/revy/MEMORY.md · github (repos.lista)" (regra 8 do RULES.md); "Source:" na instalação em inglês.
-// Devolve os pedaços, com `caminho` nos que são arquivo .md da pasta da Revy, ou null se a linha não é de fonte.
-// O caminho é só relativo e sem ponto na frente de nenhum trecho; quem decide se a pessoa pode ver é o servidor.
+// Line "Fonte: Spaces/revy/MEMORY.md · github (repos.lista)" (rule 8 of RULES.md); "Source:" on the English installation.
+// Returns pieces, with `caminho` on those that are Revy folder .md files, or null if not a source line.
+// The path is only relative and without a leading dot on any segment; whether the person may see is the server's decision.
 const CAMINHO_FONTE = /^[\p{L}\p{N}_-][\p{L}\p{N}_. -]*(\/[\p{L}\p{N}_-][\p{L}\p{N}_. -]*)*\.md$/u;
 export function partesDaFonte(linha) {
   const m = String(linha).match(/^\s*((?:Fonte|Source):\s*)(\S.*)$/);
@@ -63,7 +63,7 @@ export function partesDaFonte(linha) {
   });
   return partes;
 }
-// As linhas "Fonte: ..." (e o "Fonte:" que vem depois de uma frase, no fim da linha) saem do corpo (fora de cerca de código) e vêm em partes: o chat as mostra como "N fontes", recolhidas.
+// "Fonte: ..." lines (and the "Fonte:" after a sentence, at line end) leave the body (outside code fence) and come in parts: the chat shows them as "N sources", collapsed.
 export function separarFontes(texto) {
   const corpo = [], fontes = []; let cerca = null;
   for (const linha of String(texto).split('\n')) {
@@ -72,15 +72,15 @@ export function separarFontes(texto) {
     if (c) { cerca = c[1]; corpo.push(linha); continue; }
     const f = partesDaFonte(linha);
     if (f) { fontes.push(f); continue; }
-    // "Fonte:" no meio do parágrafo, depois do fim de uma frase (o modelo nem sempre pula a linha): sai do mesmo jeito.
+    // "Fonte:" mid-paragraph, after a sentence end (the model does not always break the line): leaves the same way.
     const m = linha.match(/^(.*?[.!?)][*_"”']*)\s+((?:Fonte|Source):\s*\S.*)$/);
     if (m && (m[1].match(/`/g) ?? []).length % 2 === 0) { corpo.push(m[1]); fontes.push(partesDaFonte(m[2])); } else corpo.push(linha);
   }
   return { corpo: fontes.length ? corpo.join('\n').replace(/\n{3,}/g, '\n\n').trimEnd() : String(texto), fontes };
 }
-// Texto de uma linha em pedaços: texto, negrito/itálico (com filhos), código e link (só http/https; o resto fica texto cru).
-// `aberto` (resposta ainda chegando): marca sem par vai até o fim e marca solta no fim some, para não piscar `**` na tela.
-// `_itálico_` só fora de palavra: nome_de_arquivo e snake_case ficam como estão.
+// One line's text in pieces: text, bold/italic (with children), code and link (only http/https; the rest stays raw text).
+// `aberto` (reply still arriving): an unpaired mark goes to the end and a loose mark at the end vanishes, so `**` does not flash on screen.
+// `_italic_` only outside a word: file_name and snake_case stay as is.
 const FECHADO = /`([^`]+)`|\[([^\]\n]+)\]\(([^)\s]+)\)|\*\*(\S(?:[\s\S]*?\S)?)\*\*(?!\*)|\*([^\s*](?:[^*]*[^\s*])?)\*|(?<![\p{L}\p{N}_])_([^\s_](?:[^_\n]*[^\s_])?)_(?![\p{L}\p{N}_])/.source;
 const ABERTO = /`([^`]+)$|\*\*(\S[\s\S]*)$|\*([^\s*][^*]*)$/.source;
 export function pedacosInline(texto, { aberto = false } = {}) {
@@ -98,8 +98,8 @@ export function pedacosInline(texto, { aberto = false } = {}) {
   solto(t.slice(pos));
   return saida;
 }
-// Só o que está em /privado/<pessoa>/arquivos/<nome> vira rota do painel (o nome é o último trecho).
-// No Windows o caminho vem com barra invertida.
+// Only what is in /privado/<person>/arquivos/<name> becomes a dashboard route (the name is the last segment).
+// On Windows the path comes with backslash.
 export function nomeNoPainel(caminho) {
   const m = String(caminho).replaceAll('\\', '/').match(/\/privado\/[^/]+\/arquivos\/((?:prints\/)?[^/]+)$/);
   return m && !m[1].split('/').includes('..') ? m[1] : null;

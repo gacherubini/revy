@@ -1,7 +1,7 @@
-# Quem já tem o app instalado recebe a versão nova sozinho: prova isso num Windows limpo antes de publicar. Instala a versão
-# publicada, cria dados, atualiza pelo próprio app e confere (desktop/windows-atualizacao.mjs). Não publica nada.
-#   gh workflow run windows-atualizacao-teste.yml -f rodada=<id de uma rodada do desktop-release com publicar=false>
-#   gh workflow run windows-atualizacao-teste.yml --ref <ramo>      sem rodada: monta o instalador do ramo aqui mesmo
+# Who already has the app installed gets the new version by itself: proves this on a clean Windows before publishing. Installs the published
+# version, creates data, updates by the app itself and checks (desktop/windows-atualizacao.mjs). Publishes nothing.
+#   gh workflow run windows-atualizacao-teste.yml -f rodada=<id of a desktop-release run with publicar=false>
+#   gh workflow run windows-atualizacao-teste.yml --ref <branch>      without run: builds the branch installer right here
 name: windows-atualizacao-teste
 on:
   workflow_dispatch:
@@ -21,7 +21,7 @@ permissions:
   contents: read
   actions: read
 jobs:
-  # Os mesmos passos do job windows do desktop-release, sem o código-fonte de terceiros.
+  # The same steps as desktop-release windows job, without third-party source code.
   instalador:
     if: ${{ !inputs.rodada }}
     runs-on: windows-latest
@@ -47,7 +47,7 @@ jobs:
   windows:
     needs: instalador
     if: ${{ !cancelled() && !inputs.so_o_banco && (inputs.rodada || needs.instalador.result == 'success') }}
-    # A segunda máquina tem as ferramentas do Git no PATH, de outra versão das que vão no app.
+    # The second machine has Git tools on PATH, of another version than those in the app.
     strategy:
       fail-fast: false
       matrix:
@@ -85,7 +85,7 @@ jobs:
           path: desktop/dist/teste-windows
           if-no-files-found: ignore
           retention-days: 7
-  # O PC desligado, ou o app caído, no meio da primeira subida do gateway: ele tem de voltar sozinho (desktop/windows-gateway-interrompido.mjs).
+  # PC turned off, or app crashed, mid first gateway start: it must return by itself (desktop/windows-gateway-interrompido.mjs).
   interrompido:
     needs: instalador
     if: ${{ !cancelled() && inputs.interromper && !inputs.so_o_banco && (inputs.rodada || needs.instalador.result == 'success') }}
@@ -111,7 +111,7 @@ jobs:
           github-token: ${{ github.token }}
       - run: npm install --prefix libs --no-audit --no-fund playwright-core
       - run: node desktop/windows-gateway-interrompido.mjs "$(dirname "$(find nova -name latest.yml)")" libs ${{ matrix.atraso }}
-  # O gateway morto enquanto cria o banco de estado: monta esse estado de propósito, confere que derruba, e que com o conserto volta.
+  # Gateway dead while creating state database: builds that state on purpose, checks it brings down, and with the fix returns.
   banco:
     needs: instalador
     if: ${{ !cancelled() && (inputs.interromper || inputs.so_o_banco) && (inputs.rodada || needs.instalador.result == 'success') }}
@@ -152,5 +152,5 @@ jobs:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
       - run: docker build -t revy:local .
-      # Os .test.mjs não entram na imagem: este vai montado, e usa o Node, o ps e o motor dela.
+      # .test.mjs files do not enter the image: this one goes mounted, and uses its Node, ps and engine.
       - run: docker run --rm --entrypoint node -v "$PWD/ops/agente/trava-dos-plugins.test.mjs:/app/ops/agente/trava-dos-plugins.test.mjs:ro" revy:local --test ops/agente/trava-dos-plugins.test.mjs

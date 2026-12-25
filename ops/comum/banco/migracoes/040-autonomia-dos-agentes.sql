@@ -1,6 +1,6 @@
--- O que cada agente faz sem perguntar (regra em ops/aprovacao/autonomia.mjs). Mora aqui, e não em config/agentes.json, para um
--- arquivo editado ou um git pull não ligarem nada.
--- `nascido`: o criadoEm do agente. Um agente apagado e criado de novo com o mesmo id não herda nada do antigo.
+-- What each agent does without asking (rule in ops/aprovacao/autonomia.mjs). It lives here, not in config/agentes.json, so that an
+-- edited file or a git pull does not turn anything on.
+-- `nascido`: the agent's criadoEm. An agent deleted and recreated with the same id inherits nothing from the old one.
 create table autonomia_agentes (
   agente text not null,
   nascido text not null default '',
@@ -8,7 +8,7 @@ create table autonomia_agentes (
   quando timestamptz not null default now(),
   primary key (agente, nascido)
 );
--- "Sempre deixar": a ação, na conta em que ela foi liberada, para aquele agente.
+-- "Always allow": the action, on the account where it was allowed, for that agent.
 create table autonomia_sempre (
   agente text not null,
   nascido text not null default '',
@@ -19,7 +19,7 @@ create table autonomia_sempre (
   quando timestamptz not null default now(),
   primary key (agente, nascido, conta, acao)
 );
--- Quem mudou o quê e quando. Fica mesmo depois que o agente é apagado.
+-- Who changed what and when. It stays even after the agent is deleted.
 create table autonomia_historico (
   id bigserial primary key,
   agente text not null,
@@ -29,11 +29,11 @@ create table autonomia_historico (
   por text not null,
   quando timestamptz not null default now()
 );
--- Como a ação passou, para o dono ler na ficha da pessoa. Vazio: leitura, ou ação que não pede o "sim".
+-- How the action went through, for the owner to read on the person's sheet. Empty: a read, or an action that does not ask for the "yes".
 alter table registro_uso add column passou text check (passou in ('sozinho', 'sempre', 'aprovado'));
--- De qual conta saiu e para onde foi, só em ação com efeito. O conteúdo segue fora: dele fica o hash.
+-- Which account it came from and where it went, only for actions with an effect. The content stays out: only its hash is kept.
 alter table registro_uso add column conta text;
 alter table registro_uso add column destino text;
--- O id da chamada no motor. O Claude Code só sabe se deu certo depois, e acerta a linha por ele.
+-- The call id in the engine. Claude Code only learns later whether it worked, and fixes the row by it.
 alter table registro_uso add column chamada text;
 create index registro_uso_por_chamada on registro_uso (chamada) where chamada is not null;

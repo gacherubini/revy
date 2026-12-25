@@ -1,27 +1,27 @@
-// O painel avisa, por um arquivo em .git/, que tem conversa em andamento (Claude Code ou agente). O deploy
-// (ops/operacao/deploy.mjs) lê esse arquivo e não reinicia o painel nem o gateway enquanto ele vale: o restart do
-// systemd mata a árvore inteira do painel, inclusive o `claude` de uma conversa no meio.
+// The dashboard signals, through a file in .git/, that there is a conversation in progress (Claude Code or agent). The deploy
+// (ops/operacao/deploy.mjs) reads this file and does not restart the dashboard or gateway while it holds: systemd's restart
+// kills the whole dashboard tree, including the `claude` of a conversation midway.
 //
-// O arquivo guarda o pid do painel. Painel que caiu sem apagar deixa um pid morto, e aí o arquivo não vale.
+// The file keeps the dashboard pid. A dashboard that fell without deleting leaves a dead pid, and then the file does not count.
 import { readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { gravarAtomico } from "../comum/util.mjs"; // o deploy nunca lê o arquivo pela metade: ilegível vale como livre
+import { gravarAtomico } from "../comum/util.mjs"; // the deploy never reads the file half: unreadable counts as free
 
 export const NOME_DO_MARCADOR = "brain-painel-ocupado.json";
 export const arquivoDoMarcador = (pastaDeEstado) => join(pastaDeEstado, NOME_DO_MARCADOR);
 
-// `durante(fn)`: o arquivo existe enquanto houver pelo menos uma chamada em andamento.
-// `cede`: trabalho que se retoma barato depois de um restart (a checagem do card). O arquivo diz `cede: true` enquanto só houver desse, e o
-// deploy que já espera há muito passa na frente dele.
-// `limparJa: false`: a sobra só sai em `limpar()`, depois que o painel ganha a porta (antes, o arquivo pode ser do que está rodando).
+// `durante(fn)`: the file exists while there is at least one call in progress.
+// `cede`: work that resumes cheaply after a restart (the card check). The file says `cede: true` while there is only that kind, and the
+// deploy that has been waiting long goes ahead of it.
+// `limparJa: false`: leftovers only go in `limpar()`, after the dashboard gets the port (before, the file may belong to the one running).
 export function criarOcupacao(arquivo, { pid = process.pid, agora = () => Date.now(), limparJa = true } = {}) {
   let andamento = 0, firmes = 0, desde = null;
-  // Sobra de um painel anterior que caiu: este processo começa livre.
+  // Leftover of a previous dashboard that fell: this process starts free.
   const limpar = () => rmSync(arquivo, { force: true });
   if (limparJa) limpar();
   const marcar = () => {
     if (!andamento) return limpar();
-    try { gravarAtomico(arquivo, JSON.stringify({ pid, desde, ...(!firmes && { cede: true }) })); } catch { /* sem o marcador o deploy só não espera */ }
+    try { gravarAtomico(arquivo, JSON.stringify({ pid, desde, ...(!firmes && { cede: true }) })); } catch { /* without the marker the deploy just does not wait */ }
   };
   return {
     limpar,
@@ -50,7 +50,7 @@ const processoVivo = (pid) => {
   }
 };
 
-// { ocupado, desde, cede? } pelo arquivo; pid morto ou arquivo ilegível vale como livre.
+// { ocupado, desde, cede? } from the file; a dead pid or unreadable file counts as free.
 export function painelOcupado(arquivo, { vivo = processoVivo } = {}) {
   let dados;
   try {

@@ -1,22 +1,22 @@
-// Suíte noturna do motor: o workflow .github/workflows/suite-noturna.yml roda a suíte inteira (`node --test`) uma vez por
-// noite no GitHub Actions, nunca na VPS (.github/workflows/README.md). Este módulo é o lado da VPS:
+// Engine nightly suite: the .github/workflows/suite-noturna.yml workflow runs the whole suite (`node --test`) once a
+// night on GitHub Actions, never on the VPS (.github/workflows/README.md). This module is the VPS side:
 //
-//   - `falhasDoTap`: lê a saída TAP da suíte e devolve "arquivo › teste" de cada falha. O workflow a chama para montar o
-//     artifact pequeno (falhas.txt) que o card cita.
-//   - `olharSuiteNoturna`: o passo do timer lento. Com o gh do servidor, olha a última execução terminada na main; vermelha
-//     e ainda não tratada, abre UM card para o Desenvolvedor no repo do motor, pelo mesmo caminho do painel (conversa +
-//     card no banco), já na fila: o tique da esteira abre o Grill quando a vaga do dono estiver livre.
+//   - `falhasDoTap`: reads the suite's TAP output and returns "file › test" for each failure. The workflow calls it to build the
+//     small artifact (falhas.txt) the card cites.
+//   - `olharSuiteNoturna`: the slow timer step. With the server gh, looks at the last finished run on main; red
+//     and not yet handled, opens ONE card for the Developer in the engine repo, through the same path as the dashboard (conversation +
+//     card in the database), already in the queue: the pipeline tick opens the Grill when the owner's slot is free.
 //
-// Vermelha em que nenhum job chegou a rodar um passo (cota, pagamento ou runner) não é trabalho para o Desenvolvedor: vira um
-// alerta ao dono, no máximo um por dia.
+// A red one where no job got to run a step (quota, payment or runner) is not work for the Developer: it becomes an
+// alert to the owner, at most one a day.
 //
-// Nunca duplica: o run tratado fica em <git-dir do workspace>/brain-suite-noturna.json e, com um card "Suíte noturna
-// vermelha" ainda aberto, não abre outro. Só age onde o deploy automático do motor roda (o brain-deploy.json do checkout
-// do motor): o PC e as instalações dos amigos nunca abrem esse card. Nada aqui lança no caminho comum: o gh que falha só
-// adia para a próxima rodada.
+// Never duplicates: the handled run is kept in <workspace git-dir>/brain-suite-noturna.json and, with a "Suíte noturna
+// vermelha" card still open, does not open another. Only acts where the engine auto deploy runs (the engine checkout's
+// brain-deploy.json): the PC and friends' installations never open this card. Nothing here throws on the common path: a failing gh just
+// postpones to the next run.
 //
-// À mão (o que o workflow roda): node ops/operacao/suite-noturna.mjs falhas <saida.tap> [--raiz <pasta>]
-//                                 node ops/operacao/suite-noturna.mjs arquivos sem-tela|inteira [--raiz <pasta>]
+// By hand (what the workflow runs): node ops/operacao/suite-noturna.mjs falhas <output.tap> [--raiz <folder>]
+//                                 node ops/operacao/suite-noturna.mjs arquivos sem-tela|inteira [--raiz <folder>]
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -40,20 +40,20 @@ import { falhasDosJobs, vermelha } from "./testes-do-github.mjs";
 import { fuso } from "../comum/fuso.mjs";
 
 export const WORKFLOW = "suite-noturna.yml";
-// O `--branch main` do gh também traz a PR que veio da main de um fork: a lista de falhas dela é texto de um desconhecido e viraria
-// pedido do dono ao Desenvolvedor.
+// gh's `--branch main` also brings the PR that came from a fork's main: its failure list is a stranger's text and would become the
+// owner's request to the Developer.
 const EVENTOS_DA_CASA = new Set(["schedule", "workflow_dispatch"]);
 export const PREFIXO_DO_TITULO = "Suíte noturna vermelha";
 export const ARQUIVO_DO_ESTADO = "brain-suite-noturna.json";
-// O artifact de cada parte do workflow: suite-falhas-<parte>, com falhas.txt dentro.
+// The artifact of each workflow part: suite-falhas-<part>, with falhas.txt inside.
 export const PADRAO_DO_ARTIFACT = "suite-falhas-*";
-// Card nesses estados já saiu das mãos do Desenvolvedor: a próxima noite vermelha abre outro.
+// A card in these states has already left the Developer's hands: the next red night opens another.
 const FECHADOS = new Set(["feito", "cancelado", "conferir"]);
 const MAX_NO_PEDIDO = 30;
 const MAX_FALHAS = 200;
 
-// As entradas do TAP do `node --test`: cada `ok`/`not ok N - nome`, em qualquer nível, com o que o bloco YAML dela diz
-// (o arquivo do `location:`, que só a falha traz, e o `failureType`).
+// The `node --test` TAP entries: each `ok`/`not ok N - name`, at any level, with what its YAML block says
+// (the `location:` file, which only a failure brings, and `failureType`).
 function entradasDoTap(saida) {
   const linhas = String(saida ?? "").split(/\r?\n/);
   const entradas = [];
@@ -75,14 +75,14 @@ function entradasDoTap(saida) {
   return entradas;
 }
 
-// Caminho relativo a `raiz`, com barra normal; fora dela, inteiro.
+// Path relative to `raiz`, with forward slashes; outside it, whole.
 const curtoDe = (raiz) => (f) => {
   const rel = raiz ? relative(raiz, f) : "";
   return (rel && !rel.startsWith("..") ? rel : f).replace(/\\/g, "/");
 };
 
-// "arquivo › teste" de cada falha. Pai que só falhou porque um filho falhou (failureType subtestsFailed) sai: o filho já diz.
-// O arquivo inteiro que falhou (não carregou, saiu com erro) tem o próprio caminho como nome e vai uma vez só.
+// "file › test" for each failure. A parent that only failed because a child failed (failureType subtestsFailed) goes: the child already says.
+// The whole file that failed (did not load, exited with error) has its own path as name and goes only once.
 export function falhasDoTap(saida, { raiz = null } = {}) {
   const curto = curtoDe(raiz);
   const itens = [];
@@ -97,15 +97,15 @@ export function falhasDoTap(saida, { raiz = null } = {}) {
   return itens.slice(0, MAX_FALHAS);
 }
 
-// Os dois modos do workflow: "inteira" (domingo e à mão) e "sem-tela" (as outras noites). Teste de tela é o arquivo que
-// abre um navegador: importa o playwright, procura o Chrome com encontrarChrome ou se chama *-layout (o navegador pode vir de um arquivo comum). O critério mora só aqui; o workflow pede
-// a lista com `arquivos <modo>`.
+// The two workflow modes: "inteira" (Sunday and by hand) and "sem-tela" (the other nights). A screen test is the file that
+// opens a browser: imports playwright, looks for Chrome with encontrarChrome or is called *-layout (the browser may come from a shared file). The criterion lives only here; the workflow asks for
+// the list with `arquivos <mode>`.
 export const MODOS = Object.freeze(["sem-tela", "inteira"]);
 export const ABRE_NAVEGADOR = /from\s*['"]playwright['"]|import\(\s*['"]playwright['"]\s*\)|encontrarChrome\(/;
 const TESTE = /\.test\.[cm]?js$/, TELA_NO_NOME = /-layout(-\d+)?\.test\.[cm]?js$/;
 const FORA = new Set(["node_modules", ".git"]);
 
-// Os arquivos de teste que o `node --test` acharia sozinho (*.test.mjs/js/cjs fora de node_modules), relativos à raiz.
+// The test files `node --test` would find by itself (*.test.mjs/js/cjs outside node_modules), relative to the root.
 export function arquivosDeTeste(raiz) {
   const achados = [];
   const andar = (rel) => {
@@ -127,7 +127,7 @@ export function arquivosDaSuite(raiz, modo) {
   return modo === "inteira" ? todos : todos.filter((f) => !TELA_NO_NOME.test(f) && !ehDeTela(readFileSync(join(raiz, f), "utf8")));
 }
 
-// A execução que conta: a mais nova já terminada (a que ainda roda espera a próxima rodada do timer).
+// The run that counts: the newest already finished (one still running waits for the next timer run).
 export function ultimaTerminada(lista) {
   const terminadas = (Array.isArray(lista) ? lista : []).filter((r) => r?.status === "completed" && r.databaseId);
   terminadas.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
@@ -136,7 +136,7 @@ export function ultimaTerminada(lista) {
 
 export { vermelha };
 
-// A data do run no fuso de Brasília (a noite em que ele rodou), AAAA-MM-DD.
+// The run date in the Brasília time zone (the night it ran), YYYY-MM-DD.
 export function dataDoRun(run) {
   const d = new Date(run?.createdAt ?? NaN);
   if (Number.isNaN(d.getTime())) return "?";
@@ -168,15 +168,15 @@ export function pedidoDoCard(run, falhas) {
 
 const abertoDaSuite = (c) => !FECHADOS.has(c.estado) && String(c.titulo ?? "").startsWith(PREFIXO_DO_TITULO);
 
-// O Desenvolvedor: o agente com esteira (o de id "desenvolvedor" primeiro, se houver mais de um).
+// The Developer: the agent with a pipeline (the one with id "desenvolvedor" first, if there is more than one).
 export function agenteDaEsteira(raiz) {
   const comEsteira = Object.entries(lerAgentes(raiz)).filter(([, a]) => a?.esteira).map(([id]) => id);
   return comEsteira.includes("desenvolvedor") ? "desenvolvedor" : (comEsteira[0] ?? null);
 }
 
-// O card pelo caminho do criarCard da esteira (ops/esteira/esteira.mjs): a conversa com o pedido como primeira mensagem,
-// conta e modelo do padrão, o projeto do repo. Em vez de abrir o Grill aqui (o timer não roda `claude`), o card vai para a
-// fila com a etapa grill: o tique do painel o abre como abriria o card que o dono criou.
+// The card through the pipeline's criarCard path (ops/esteira/esteira.mjs): the conversation with the request as first message,
+// default account and model, the repo project. Instead of opening the Grill here (the timer does not run `claude`), the card goes to the
+// queue with the grill stage: the dashboard tick opens it as it would open a card the owner created.
 export async function abrirCard(banco, { raiz, agente, pessoa, repo, pedido, env = process.env }) {
   const escolha = escolhaDoCard({}, env);
   const conta = ehClaudeCodeOpencode(escolha.modelo) ? null : contaEfetiva({ registro: lerContas(raiz) }).conta;
@@ -190,8 +190,8 @@ export async function abrirCard(banco, { raiz, agente, pessoa, repo, pedido, env
 
 const lerEstado = (arquivo) => lerJson(arquivo, {}) ?? {};
 
-// O dono/nome do origin do motor, como o painel lê para o "Está no ar": vale também o apelido de host do ssh
-// (git@github-motor:dono/nome.git, o da VPS).
+// The engine origin's owner/name, as the dashboard reads it for "It's live": the ssh host alias also counts
+// (git@github-motor:owner/name.git, the VPS one).
 async function slugDoMotor(motor) {
   try { return await criarLeitorDoDeploy({ motor }).repo(); } catch { return null; }
 }
@@ -200,7 +200,7 @@ function deployDoMotor(motor) {
   try { return existsSync(join(pastaDeEstado(motor), "brain-deploy.json")); } catch { return false; }
 }
 
-// Os falhas.txt de cada parte, baixados para uma pasta temporária. null: o gh não baixou (o card sai só com o link).
+// The falhas.txt of each part, downloaded to a temporary folder. null: gh did not download (the card goes with just the link).
 async function falhasDoRun({ gh, slug, id }) {
   const pasta = mkdtempSync(join(tmpdir(), "suite-noturna-"));
   try {
@@ -228,13 +228,13 @@ function ghDe(executar) {
   };
 }
 
-// Uma olhada. Devolve o que fez ({ pulou }, { verde }, { jaTratado }, { naoRodou }, { cardAberto }, { card }), para o log e os testes.
-// `motor`/`slug`/`noDeploy`/`agente`/`pessoa` vêm do ambiente; os testes passam os seus.
+// One look. Returns what it did ({ pulou }, { verde }, { jaTratado }, { naoRodou }, { cardAberto }, { card }), for the log and tests.
+// `motor`/`slug`/`noDeploy`/`agente`/`pessoa` come from the environment; tests pass their own.
 export async function olharSuiteNoturna({
   raiz, motor = raiz, abrirBanco, executar = executarPadrao, env = process.env,
   slug, noDeploy, agente, pessoa, arquivoDoEstado, abrir = abrirCard, alertar = (o) => alertarDeVerdade(raiz, o),
 }) {
-  // Na ordem, e só o necessário: fora da VPS do deploy, nada além de um existsSync.
+  // In order, and only what is needed: outside the deploy VPS, nothing beyond an existsSync.
   if (!(noDeploy ?? deployDoMotor(motor))) return { pulou: "sem deploy automático do motor aqui" };
   slug ??= await slugDoMotor(motor);
   if (!slug) return { pulou: "o motor não tem origin no GitHub" };
@@ -252,11 +252,11 @@ export async function olharSuiteNoturna({
   if (!run) return { pulou: "nenhuma execução terminada" };
   if (!vermelha(run)) return { verde: run.databaseId };
   const estado = lerEstado(arquivoDoEstado);
-  // Por tentativa: rodada de novo depois de acertar a cobrança, a mesma execução pode ficar vermelha de verdade.
+  // Per attempt: rerun after fixing billing, the same run may turn really red.
   const tentativa = `${run.databaseId}:${run.attempt ?? 1}`;
   if (estado.run === run.databaseId || estado.naoRodou === tentativa) return { jaTratado: run.databaseId };
   let jobs = null;
-  try { jobs = JSON.parse((await gh(["run", "view", String(run.databaseId), "--repo", slug, "--json", "jobs"])).stdout).jobs; } catch { /* sem ler os jobs, vale o card */ }
+  try { jobs = JSON.parse((await gh(["run", "view", String(run.databaseId), "--repo", slug, "--json", "jobs"])).stdout).jobs; } catch { /* without reading the jobs, the card stands */ }
   const { nomes, rodou } = falhasDosJobs(jobs);
   if (nomes.length && !rodou) {
     const saiu = await alertar({ chave: "suite-noturna:nao-rodou", assunto: "suíte noturna não rodou", linhas: ["Os testes da noite não rodaram: o GitHub recusou. Confira Billing.", run.url] });

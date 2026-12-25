@@ -1,5 +1,5 @@
-// Catálogo local da Composio (ignorado pelo git, como composio-contas.json): o que a descoberta achou por app.
-// Fica num arquivo próprio, só com node:fs, node:path e caminhos.mjs, para integracoes.mjs poder lê-lo sem ciclo.
+// Local Composio catalog (ignored by git, like composio-contas.json): what discovery found per app.
+// It has its own file, only with node:fs, node:path and caminhos.mjs, so integracoes.mjs can read it without a cycle.
 import { readFileSync } from 'node:fs';
 import { gravarAtomico } from '../comum/util.mjs';
 import { arquivoConexao } from '../comum/caminhos.mjs';

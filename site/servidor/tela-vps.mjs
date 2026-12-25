@@ -3,12 +3,12 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { statusNaCloudflare } from './status-na-cloudflare.mjs';
 
-// Proxy da tela da VPS: repassa o noVNC (HTTP) e o WebSocket para o websockify local.
-// Só valida caminho e repassa; auth e Origin ficam no server.mjs.
-// `sandbox`: o painel só importa os módulos daqui (vps.js). Uma página aberta direto não pode rodar na origem dele: com a tela
-// desligada, quem atende nesta porta pode ser outro programa.
+// VPS screen proxy: passes noVNC (HTTP) and WebSocket to the local websockify.
+// Only validates the path and passes; auth and Origin stay in server.mjs.
+// `sandbox`: the dashboard only imports the modules from here (vps.js). A page opened directly cannot run on its origin: with the screen
+// off, whoever answers on this port may be another program.
 const CSP = "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; frame-ancestors 'self'; sandbox";
-// Credenciais do painel não vão para o websockify.
+// Dashboard credentials do not go to websockify.
 const SEM_REPASSE = new Set(['cookie', 'authorization', 'origin']);
 const PERMITIDO = /^[A-Za-z0-9._/-]+$/;
 
@@ -17,7 +17,7 @@ function responder(resposta, status, texto) {
   resposta.end(texto);
 }
 
-// A senha do VNC, sorteada pelo novnc.sh a cada subida. Sem arquivo (a tela subiu antes desta versão), null: ela não pede senha.
+// The VNC password, drawn by novnc.sh at each start. Without a file (the screen started before this version), null: it asks no password.
 export function senhaDaTela(raiz) {
   try { return readFileSync(join(raiz, 'estado', 'conexoes', 'tela-senha'), 'utf8').trim() || null; } catch { return null; }
 }
@@ -51,7 +51,7 @@ export function criarTela({ host = '127.0.0.1', porta = 6080, conectar = net.con
       const encerrar = () => { socket.destroy(); alvo.destroy(); };
       alvo.on('error', encerrar); socket.on('error', encerrar);
       alvo.on('close', encerrar); socket.on('close', encerrar);
-      alvo.on('end', encerrar); socket.on('end', encerrar); // meia-conexão não serve para WebSocket
+      alvo.on('end', encerrar); socket.on('end', encerrar); // half-connection does not serve for WebSocket
       alvo.on('connect', () => {
         const linhas = ['GET /websockify HTTP/1.1'];
         for (let i = 0; i < pedido.rawHeaders.length; i += 2) {

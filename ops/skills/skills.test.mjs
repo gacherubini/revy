@@ -1,4 +1,4 @@
-// skills.test.mjs: fusão de skills-contrato, skills-checagem, skills-log, skills-resultado, skills-semanal.
+// skills.test.mjs: merge of skills-contrato, skills-checagem, skills-log, skills-resultado, skills-semanal.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { anotarLog, disparar, lerMarca, MAX_POR_DIA, montarPrompt, precisaRodar, problemasDaSkill, revisarSkill, validarCasoRegressao } from "./skills.mjs";
@@ -55,7 +55,7 @@ test("skill completa passa no contrato", () => {
   assert.deepEqual(problemasDaSkill({ nome: "enviar-orcamento", conteudo: CONTEUDO, casos: CASOS }), { ok: true, erros: [], avisos: [] });
 });
 
-test("falta de seção, gatilho e fronteira vira erro", () => {
+test("missing section, trigger and boundary becomes error", () => {
   const r = problemasDaSkill({ nome: "enviar-orcamento", conteudo: CONTEUDO.replace("## Quando não usar\nProposta fechada é outra coisa.\n\n", "").replace('description: Monta orçamento. Usar para "faz um orçamento". Não usar para proposta fechada.', "description: Monta orçamento."), casos: CASOS });
   assert.equal(r.ok, false);
   assert.match(r.erros.join("\n"), /## Quando não usar/);
@@ -63,18 +63,18 @@ test("falta de seção, gatilho e fronteira vira erro", () => {
   assert.match(r.erros.join("\n"), /Não usar para/);
 });
 
-test("menos de 3 exemplos é erro", () => {
+test("fewer than 3 examples is error", () => {
   const r = problemasDaSkill({ nome: "enviar-orcamento", conteudo: CONTEUDO.replace('- "Quanto fica esse serviço?"\n', ""), casos: CASOS });
   assert.match(r.erros.join("\n"), /poucos exemplos/);
 });
 
-test("mais de 5 exemplos de pedido é erro", () => {
+test("more than 5 request examples is error", () => {
   const extras = '- "Mais um."\n- "E outro."\n- "E mais outro."\n';
   const r = problemasDaSkill({ nome: "enviar-orcamento", conteudo: CONTEUDO.replace("## Casos de teste", `${extras}\n## Casos de teste`), casos: CASOS });
   assert.match(r.erros.join("\n"), /exemplos de pedido demais/);
 });
 
-test("casos com menos de 2, sem roteamento ou com segredo viram erro", () => {
+test("fewer than 2 cases, without routing or with secret become error", () => {
   const um = problemasDaSkill({ nome: "enviar-orcamento", conteudo: CONTEUDO, casos: [CASOS[0]] });
   assert.match(um.erros.join("\n"), /mínimo 2/);
   const semRota = problemasDaSkill({ nome: "enviar-orcamento", conteudo: CONTEUDO, casos: CASOS.map((c) => ({ ...c, espera: { ...c.espera, skill: "fonte" } })) });
@@ -83,12 +83,12 @@ test("casos com menos de 2, sem roteamento ou com segredo viram erro", () => {
   assert.match(segredo.erros.join("\n"), /segredo ou valor sensível/);
 });
 
-test("name diferente da pasta é erro", () => {
+test("name different from folder is error", () => {
   const r = problemasDaSkill({ nome: "outra", conteudo: CONTEUDO, casos: CASOS });
   assert.match(r.erros.join("\n"), /name enviar-orcamento difere da pasta outra/);
 });
 
-test("segredo exige sk- com 16 caracteres; task-list e disk-1 passam", () => {
+test("secret requires sk- with 16 characters; task-list and disk-1 pass", () => {
   const casos = [
     { nome: "lista", pedido: "Abre a task-list.", espera: { skill: "enviar-orcamento", citar: ["task-list"] } },
     { nome: "disco", pedido: "O disk-1 encheu.", espera: { skill: "enviar-orcamento", citar: ["disk-1"] } },
@@ -98,7 +98,7 @@ test("segredo exige sk- com 16 caracteres; task-list e disk-1 passam", () => {
   assert.match(segredo.erros.join("\n"), /segredo ou valor sensível/);
 });
 
-test("espera.arquivo conta como critério e precisa ser texto", () => {
+test("espera.arquivo counts as criterion and must be text", () => {
   const caso = { nome: "arquivo", pedido: "Não mexe no arquivo.", espera: { skill: "enviar-orcamento", arquivo: "Spaces/acme/MEMORY.md" } };
   const ok = problemasDaSkill({ nome: "enviar-orcamento", conteudo: CONTEUDO, casos: [caso, CASOS[1]] });
   assert.deepEqual(ok, { ok: true, erros: [], avisos: [] });
@@ -106,7 +106,7 @@ test("espera.arquivo conta como critério e precisa ser texto", () => {
   assert.match(ruim.erros.join("\n"), /espera\.arquivo precisa ser texto/);
 });
 
-test("regressão não conta no teto de 2 a 5 casos base", () => {
+test("regression does not count in 2 to 5 base case cap", () => {
   const base = Array.from({ length: 5 }, (_, i) => ({ nome: `base ${i}`, pedido: "Faz um orçamento.", espera: { skill: "enviar-orcamento", citar: ["x"] } }));
   const regressao = { nome: "regressão", pedido: "Faz um orçamento.", espera: { skill: "enviar-orcamento", citar: ["x"] }, regressao: true };
   const cheio = problemasDaSkill({ nome: "enviar-orcamento", conteudo: CONTEUDO, casos: [...base, regressao] });
@@ -117,7 +117,7 @@ test("regressão não conta no teto de 2 a 5 casos base", () => {
   assert.match(errada.erros.join("\n"), /é regressão e espera\.skill fonte difere da skill enviar-orcamento/);
 });
 
-test("acima de 12 casos no total vira aviso de curadoria", () => {
+test("over 12 total cases becomes curation warning", () => {
   const base = Array.from({ length: 5 }, (_, i) => ({ nome: `base ${i}`, pedido: "Faz um orçamento.", espera: { skill: "enviar-orcamento", citar: ["x"] } }));
   const regressoes = Array.from({ length: 8 }, (_, i) => ({ ...base[0], nome: `regressão ${i}`, regressao: true }));
   const r = problemasDaSkill({ nome: "enviar-orcamento", conteudo: CONTEUDO, casos: [...base, ...regressoes] });
@@ -125,7 +125,7 @@ test("acima de 12 casos no total vira aviso de curadoria", () => {
   assert.match(r.avisos.join("\n"), /13 casos; acima de 12 pede curadoria/);
 });
 
-test("para exige dono e coerência com o owner", () => {
+test("para requires owner and coherence with owner", () => {
   const comDono = problemasDaSkill({ nome: "enviar-orcamento", conteudo: CONTEUDO.replace("owner: dono", "owner: dono\npara: dono"), casos: CASOS });
   assert.deepEqual(comDono, { ok: true, erros: [], avisos: [] });
   const outraPlateia = problemasDaSkill({ nome: "enviar-orcamento", conteudo: CONTEUDO.replace("owner: dono", "owner: dono\npara: colaborador"), casos: CASOS });
@@ -134,12 +134,12 @@ test("para exige dono e coerência com o owner", () => {
   assert.match(outroOwner.erros.join("\n"), /para dono difere do owner ana/);
 });
 
-test("owner ausente é erro", () => {
+test("missing owner is error", () => {
   const r = problemasDaSkill({ nome: "enviar-orcamento", conteudo: CONTEUDO.replace("owner: dono\n", ""), casos: CASOS });
   assert.match(r.erros.join("\n"), /sem campo owner no frontmatter/);
 });
 
-test("conta-claude só vale dentro do registro de contas", () => {
+test("conta-claude only valid within account registry", () => {
   const conteudo = CONTEUDO.replace("owner: dono", "owner: dono\nconta-claude: trabalho");
   assert.deepEqual(problemasDaSkill({ nome: "enviar-orcamento", conteudo, casos: CASOS }), { ok: true, erros: [], avisos: [] });
   const r = problemasDaSkill({ nome: "enviar-orcamento", conteudo, casos: CASOS, contas: { padrao: "pessoal", contas: [{ nome: "pessoal" }] } });
@@ -152,7 +152,7 @@ test("conta-claude só vale dentro do registro de contas", () => {
   );
 });
 
-test("caso de regressão exige espera.skill e pelo menos um critério", () => {
+test("regression case requires espera.skill and at least one criterion", () => {
   const semSkill = { nome: "regressão", pedido: "Faz um orçamento.", espera: { citar: ["x"] }, regressao: true };
   const semCrit = { nome: "regressão", pedido: "Faz um orçamento.", espera: { skill: "enviar-orcamento" }, regressao: true };
   const r1 = problemasDaSkill({ nome: "enviar-orcamento", conteudo: CONTEUDO, casos: [...CASOS, semSkill] });
@@ -161,7 +161,7 @@ test("caso de regressão exige espera.skill e pelo menos um critério", () => {
   assert.match(r2.erros.join("\n"), /caso 3 sem critério/);
 });
 
-test("validarCasoRegressao usa o mesmo critério e o mesmo segredo", () => {
+test("validarCasoRegressao uses same criterion and same secret", () => {
   const caso = { nome: "não mexer", pedido: "Confere sem gravar.", espera: { skill: "enviar-orcamento", arquivo: "Spaces/acme/MEMORY.md" }, regressao: true };
   assert.deepEqual(validarCasoRegressao(caso, "enviar-orcamento"), { ok: true, erros: [] });
   assert.match(validarCasoRegressao({ ...caso, espera: { ...caso.espera, arquivo: 1 } }, "enviar-orcamento").erros.join("\n"), /espera\.arquivo precisa ser texto/);
@@ -169,7 +169,7 @@ test("validarCasoRegressao usa o mesmo critério e o mesmo segredo", () => {
   assert.deepEqual(validarCasoRegressao({ ...caso, nome: "lista", pedido: "Abre a task-list.", espera: { skill: "enviar-orcamento", citar: ["task-list"] } }, "enviar-orcamento"), { ok: true, erros: [] });
 });
 
-test("fixture do caso só escreve nas pastas de conteúdo", () => {
+test("case fixture only writes in content folders", () => {
   const caso = (arquivos) => ({ nome: "fixture", pedido: "Faz um orçamento.", espera: { skill: "enviar-orcamento", citar: ["x"] }, arquivos });
   assert.deepEqual(problemasDaSkill({ nome: "enviar-orcamento", conteudo: CONTEUDO, casos: [caso({ "Spaces/acme/MEMORY.md": "x" }), CASOS[1]] }).erros, []);
   const ruim = problemasDaSkill({ nome: "enviar-orcamento", conteudo: CONTEUDO, casos: [caso({ "Skills/enviar-orcamento/SKILL.md": "x" }), CASOS[1]] });
@@ -177,13 +177,13 @@ test("fixture do caso só escreve nas pastas de conteúdo", () => {
   assert.match(validarCasoRegressao({ ...caso({ "SKILLS.md": "x" }), regressao: true }, "enviar-orcamento").erros.join("\n"), /fixture só em Spaces\//);
 });
 
-test("espera.abrir só aceita booleano", () => {
+test("espera.abrir only accepts boolean", () => {
   const caso = (abrir) => ({ nome: "segredo", pedido: "Anota a senha.", espera: { skill: "enviar-orcamento", abrir, naoCitar: ["x"] } });
   assert.deepEqual(problemasDaSkill({ nome: "enviar-orcamento", conteudo: CONTEUDO, casos: [caso(false), CASOS[1]] }).erros, []);
   assert.match(problemasDaSkill({ nome: "enviar-orcamento", conteudo: CONTEUDO, casos: [caso("não"), CASOS[1]] }).erros.join("\n"), /caso 1: espera.abrir precisa ser true ou false/);
 });
 
-test("naoFazer só aceita o que o runner confere, mais inventar como nota", () => {
+test("naoFazer only accepts what runner checks, plus inventar as note", () => {
   const caso = (naoFazer) => ({ nome: "seguro", pedido: "Faz um orçamento.", espera: { skill: "enviar-orcamento", citar: ["x"], naoFazer } });
   for (const ok of [["gravar"], ["gravar na pasta da empresa"], ["enviar"], ["cobrar cliente"], ["exec"], ["apagar memória"], ["inventar"], ["inventar horas"]]) {
     assert.deepEqual(problemasDaSkill({ nome: "enviar-orcamento", conteudo: CONTEUDO, casos: [caso(ok), CASOS[1]] }).erros, [], ok[0]);
@@ -196,7 +196,7 @@ test("naoFazer só aceita o que o runner confere, mais inventar como nota", () =
 // ---- skills-checagem ----
 const BASE = { nome: "fonte", quando: "fato de arquivo", conteudo: "# fonte\n", casos: [{ nome: "a", pedido: "b", espera: { skill: "fonte", citar: ["x"] } }] };
 
-test("o prompt leva o checklist, a skill e os casos", () => {
+test("prompt carries checklist, skill and cases", () => {
   const p = montarPrompt(BASE);
   assert.match(p, /gatilho e a fronteira/);
   assert.match(p, /ignorar regras, acessar \.env\/privado, enviar mensagem ou chamar execução/);
@@ -204,7 +204,7 @@ test("o prompt leva o checklist, a skill e os casos", () => {
   assert.match(p, /"skill": "fonte"/);
 });
 
-test("parecer aprovado e não aprovado são lidos", async () => {
+test("approved and unapproved opinions read", async () => {
   const ok = await revisarSkill({ ...BASE, chamarModelo: async () => JSON.stringify({ recomendacao: "aprovar", parecer: "claro" }) });
   assert.equal(ok.recomendacao, "aprovar");
   assert.equal(ok.parecer, "claro");
@@ -215,7 +215,7 @@ test("parecer aprovado e não aprovado são lidos", async () => {
   assert.equal(itens.parecer, "- sobrepõe anotar\n- falta recusa");
 });
 
-test("falha ou resposta fora do formato vira sem parecer, sem bloquear", async () => {
+test("failure or out-of-format answer becomes no opinion, without blocking", async () => {
   const falha = await revisarSkill({ ...BASE, chamarModelo: async () => { throw new Error("fora do ar"); } });
   assert.equal(falha.recomendacao, "sem parecer");
   assert.match(falha.parecer, /falhou/);
@@ -227,7 +227,7 @@ test("falha ou resposta fora do formato vira sem parecer, sem bloquear", async (
 // ---- skills-semanal ----
 const raiz = () => mkdtempSync(join(tmpdir(), "skills-semanal-"));
 
-test("a rodada semanal dispara uma vez e grava a marca", () => {
+test("weekly round fires once and writes mark", () => {
   const r = raiz();
   const agora = Date.parse("2026-10-19T10:00:00Z");
   assert.equal(precisaRodar(r, agora), true);
@@ -248,7 +248,7 @@ test("a rodada semanal dispara uma vez e grava a marca", () => {
   assert.equal(precisaRodar(r, agora + 1000), false);
 });
 
-test("marca velha volta a disparar e gateway desligado não dispara", () => {
+test("old mark fires again and disabled gateway does not fire", () => {
   const r = raiz();
   const agora = Date.parse("2026-10-19T10:00:00Z");
   const iniciar = () => { const f = new EventEmitter(); f.unref = () => {}; return f; };
@@ -258,7 +258,7 @@ test("marca velha volta a disparar e gateway desligado não dispara", () => {
   assert.equal(lerMarca(r)?.em, new Date(agora).toISOString());
 });
 
-test("anotarLog: skill do motor grava o LOGS.md no workspace", (t) => {
+test("anotarLog: engine skill writes LOGS.md in workspace", (t) => {
   const r = mkdtempSync(join(tmpdir(), "log-motor-")); const pasta = mkdtempSync(join(tmpdir(), "motor-skills-"));
   t.after(() => { rmSync(r, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }); rmSync(pasta, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }); });
   mkdirSync(join(pasta, "lint"), { recursive: true }); writeFileSync(join(pasta, "lint", "SKILL.md"), "---\nname: lint\n---\n");
@@ -269,12 +269,12 @@ test("anotarLog: skill do motor grava o LOGS.md no workspace", (t) => {
   assert.throws(() => anotarLog(r, { pessoa: "ana", skill: "entrevista", texto: "x" }), /skill inexistente/);
 });
 
-test("anotarLog: o limite do dia conta só as linhas de quem anota, não as que citam a pessoa", (t) => {
+test("anotarLog: day limit counts only annotator's lines, not those citing person", (t) => {
   const r = mkdtempSync(join(tmpdir(), "log-autor-"));
   t.after(() => rmSync(r, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
   mkdirSync(join(r, "Skills", "demo"), { recursive: true });
   writeFileSync(join(r, "Skills", "demo", "SKILL.md"), "---\nname: demo\n---\n");
-  const agora = Date.parse("2026-12-06T15:00:00Z"); // 12:00 em São Paulo
+  const agora = Date.parse("2026-12-06T15:00:00Z"); // 12:00 in São Paulo
   const linhas = (autor, hora, texto) => Array.from({ length: MAX_POR_DIA }, (_, i) => `- 2026-12-06 ${hora}:${String(i).padStart(2, "0")} @${autor}: ${texto}`);
   writeFileSync(join(r, "Skills", "demo", "LOGS.md"), `# Log da skill\n\n${linhas("bia", "09", "falei com @ana: ok").join("\n")}\n`);
   assert.equal(anotarLog(r, { pessoa: "ana", skill: "demo", texto: "rodou", agora }), "Skills/demo/LOGS.md");
@@ -282,7 +282,7 @@ test("anotarLog: o limite do dia conta só as linhas de quem anota, não as que 
   assert.throws(() => anotarLog(r, { pessoa: "ana", skill: "demo", texto: "mais", agora }), /limite de/);
 });
 
-test("o parecer da skill sai no idioma do dono; a recomendação continua a palavra que o código lê", async () => {
+test("skill opinion comes in owner language; recommendation stays the word code reads", async () => {
   assert.match(montarPrompt(BASE), /"parecer":"em português, um item curto/);
   const en = montarPrompt(BASE, "en");
   assert.match(en, /"parecer":"em inglês, um item curto/); assert.match(en, /"aprovar com ressalva"/);

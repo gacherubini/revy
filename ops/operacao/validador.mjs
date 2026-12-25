@@ -1,11 +1,11 @@
-// O lado do painel do validador que fica aberto (ops/agente/validador-config.mjs, por `gateway.sh --validador`): um
-// processo por painel, aberto quando a tela que salva agente abre (`aquecer`) ou no primeiro pedido, e fechado depois
-// de `ociosoMs` sem uso (uns 300 MB enquanto aberto). Os pedidos andam um por vez.
+// The dashboard side of the validator that stays open (ops/agente/validador-config.mjs, through `gateway.sh --validador`): one
+// process per dashboard, opened when the screen that saves an agent opens (`aquecer`) or on the first request, and closed after
+// `ociosoMs` without use (some 300 MB while open). Requests go one at a time.
 //
-// `validar()` resolve com a resposta da validação aceita, rejeita com `recusada: true` quando o OpenClaw recusou a
-// config, e com `indisponivel: true` quando não deu para validar aqui (validador não sobe, caiu, passou do prazo, ou o
-// .env/OpenClaw mudaram desde a subida): aí quem pede valida pelo CLI, como antes.
-// `jaValidada()`: a config em uso e o .env são os mesmos da última validação aceita (sha256 dos dois).
+// `validar()` resolves with the accepted validation response, rejects with `recusada: true` when OpenClaw refused the
+// config, and with `indisponivel: true` when it could not validate here (validator does not start, fell, timed out, or
+// .env/OpenClaw changed since start): then the requester validates through the CLI, as before.
+// `jaValidada()`: the config in use and .env are the same as the last accepted validation (sha256 of both).
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -23,16 +23,16 @@ const abrirPeloGateway = (raiz) => spawn("bash", [GATEWAY_SH, "--validador"], { 
 
 export function criarValidador({ raiz, ociosoMs = OCIOSO_MS, prazoMs = PRAZO_MS, abrir = () => abrirPeloGateway(raiz) } = {}) {
   let filho = null, relogio = null, seq = 0, fila = Promise.resolve(), aceita = null;
-  // Os pedidos esperando resposta, por processo: o que sai só derruba os dele.
+  // The requests waiting for an answer, per process: one leaving only drops its own.
   const esperandoDe = new WeakMap();
   const largar = (f, motivo) => { const esperando = esperandoDe.get(f); for (const p of esperando.values()) { clearTimeout(p.prazo); p.reject(indisponivel(motivo)); } esperando.clear(); };
-  // Fecha pelo stdin (o validador sai sozinho; no Windows matar o bash não mata o node dele) e só depois mata.
+  // Closes through stdin (the validator exits by itself; on Windows killing bash does not kill its node) and only then kills.
   function fechar() {
     clearTimeout(relogio);
     const f = filho; filho = null;
     if (!f) return;
-    try { f.stdin.end(); } catch { /* já fechou */ }
-    setTimeout(() => { try { f.kill(); } catch { /* já saiu */ } }, 5000).unref();
+    try { f.stdin.end(); } catch { /* already closed */ }
+    setTimeout(() => { try { f.kill(); } catch { /* already exited */ } }, 5000).unref();
     largar(f, "fechado");
   }
   const adiarFechamento = () => { clearTimeout(relogio); relogio = setTimeout(fechar, ociosoMs); relogio.unref(); };
@@ -58,7 +58,7 @@ export function criarValidador({ raiz, ociosoMs = OCIOSO_MS, prazoMs = PRAZO_MS,
     f.stdin.on("error", () => {});
     const saiu = () => { if (filho === f) { filho = null; clearTimeout(relogio); } largar(f, erros.trim().split("\n").pop() || "o validador saiu"); };
     f.on("exit", saiu); f.on("error", saiu);
-    // O painel não espera o validador para sair.
+    // The dashboard does not wait for the validator to exit.
     f.unref?.(); for (const s of [f.stdin, f.stdout, f.stderr]) s?.unref?.();
     return f;
   }
@@ -67,7 +67,7 @@ export function criarValidador({ raiz, ociosoMs = OCIOSO_MS, prazoMs = PRAZO_MS,
     const f = abrirSeFechado(), id = ++seq, esperando = esperandoDe.get(f);
     return new Promise((resolve, reject) => {
       const prazo = setTimeout(() => { esperando.delete(id); reject(indisponivel("passou do prazo")); if (filho === f) fechar(); }, prazoMs);
-      // O prazo fica com ref: enquanto há pedido esperando, o processo não sai (o validador e os pipes não seguram o painel).
+      // The deadline is ref'd: while there is a request waiting, the process does not exit (the validator and pipes do not hold the dashboard).
       esperando.set(id, { resolve, reject, prazo });
       f.stdin.write(JSON.stringify({ id }) + "\n");
     });
@@ -92,7 +92,7 @@ export function criarValidador({ raiz, ociosoMs = OCIOSO_MS, prazoMs = PRAZO_MS,
       const config = lerOuNada(aceita.caminho), env = lerOuNada(aceita.arquivoEnv);
       return config !== null && hash(config) === aceita.config && hash(env ?? "") === aceita.env;
     },
-    // A tela que salva agente abriu: sobe o validador (e valida a config em uso) para o salvar achar tudo carregado.
+    // The screen that saves an agent opened: starts the validator (and validates the config in use) so saving finds everything loaded.
     aquecer() { if (filho) adiarFechamento(); else { abrirSeFechado(); validar().catch(() => {}); } },
     parar: fechar,
     get aberto() { return filho !== null; },

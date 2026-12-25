@@ -1,7 +1,7 @@
-// Guarda da ligação entre as peças da rotina por evento com executor claude-code, de ponta a ponta:
-// executor (vigia) -> rodarRotina (settings reais) -> hook real em subprocesso (o comando das settings, por `sh -c`, como o
-// Claude Code roda) -> registro no Postgres de teste -> pergunta ao dono -> alvoDoSim -> decidir -> o hook sai 0.
-// Só o `claude` é falso: o `rodar` pega as settings que rodarRotina montou e roda o hook com elas. Pula sem banco ou sem shell.
+// Guard of the link between pieces of event routine with claude-code executor, end to end:
+// executor (watcher) -> rodarRotina (real settings) -> real hook in subprocess (settings command, by `sh -c`, as
+// Claude Code runs) -> record in test Postgres -> question to owner -> alvoDoSim -> decidir -> hook exits 0.
+// Only `claude` is fake: `rodar` takes settings rodarRotina built and runs hook with them. Skips without database or shell.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -15,7 +15,7 @@ import { criarClaudeCode } from "../../site/servidor/claude-code.mjs";
 import { criarExecutorDeRotinas } from "./executor-claude.mjs";
 import { filaEmMemoria } from "./fila.mjs";
 
-// O shell dos hooks: `sh` no Linux; no Windows, o bash do Git (sem ele, pula).
+// Hook shell: `sh` on Linux; on Windows, Git bash (without it, skips).
 const BASH_DO_GIT = "C:/Program Files/Git/bin/bash.exe";
 const SHELL = process.platform === "win32" ? (existsSync(BASH_DO_GIT) ? BASH_DO_GIT : null) : "/bin/sh";
 const pular = semBanco || (SHELL ? false : "sem shell para rodar o hook");
@@ -44,7 +44,7 @@ async function ate(cond, ms = 20_000) {
   }
 }
 
-test("hook real -> registro -> vigia -> alvoDoSim -> o sim libera o hook", { skip: pular, timeout: 120_000 }, async (t) => {
+test("real hook -> registry -> watchdog -> alvoDoSim -> yes releases hook", { skip: pular, timeout: 120_000 }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const registro = registroNoBanco(async () => banco);
   const raiz = mkdtempSync(join(tmpdir(), "integ-raiz-")), reposDir = mkdtempSync(join(tmpdir(), "integ-repos-"));
@@ -54,7 +54,7 @@ test("hook real -> registro -> vigia -> alvoDoSim -> o sim libera o hook", { ski
   writeFileSync(join(raiz, "config", "pessoas.json"), JSON.stringify({ dono1: { dono: true }, colab: {} }));
   writeFileSync(arquivoCrons(raiz), JSON.stringify([CRON]));
 
-  // git e gh do servidor, falsos: clone, worktree e o token.
+  // server git and gh, fake: clone, worktree and token.
   const executar = async (cmd, args) => {
     if (cmd === "gh" && args[0] === "auth") return { status: 0, stdout: `${TOKEN}\n`, stderr: "" };
     if (cmd === "gh" && args[0] === "repo" && args[1] === "clone") { mkdirSync(args[3], { recursive: true }); return { status: 0, stdout: "", stderr: "" }; }
@@ -64,7 +64,7 @@ test("hook real -> registro -> vigia -> alvoDoSim -> o sim libera o hook", { ski
     return { status: 0, stdout: "", stderr: "" };
   };
 
-  // O `claude` falso: roda o comando do hook das settings, com o env do filho mais o banco de teste.
+  // Fake `claude`: runs settings hook command, with child env plus test database.
   const visto = {};
   const rodar = async (o) => {
     visto.opcoes = o;
@@ -72,7 +72,7 @@ test("hook real -> registro -> vigia -> alvoDoSim -> o sim libera o hook", { ski
     const env = { ...process.env, ...o.env, BRAIN_DB_URL: URL_TESTE, BRAIN_DB_ESQUEMA: banco.esquema };
     visto.leitura = await rodarHook(visto.command, "gh pr view 7 --repo acme/app", env);
     visto.negar = await rodarHook(visto.command, "gh auth token", env);
-    visto.pedir = await rodarHook(visto.command, "gh pr close 7 --repo acme/app", env); // espera o sim
+    visto.pedir = await rodarHook(visto.command, "gh pr close 7 --repo acme/app", env); // waits for yes
     return { texto: "Tudo certo." };
   };
   const claudeCode = criarClaudeCode({ raiz, env: process.env, estadoPassos: () => null, rodar, reposDir, contas: () => ({ contas: [{ nome: "pessoal" }] }), segredos: () => [] });
@@ -84,7 +84,7 @@ test("hook real -> registro -> vigia -> alvoDoSim -> o sim libera o hook", { ski
   await fila.registrar("r1", [ITEM], { estado: "fila", agora: Date.now() });
   const rodando = ex.tique();
 
-  // O vigia achou o pedido que o hook gravou e mandou a pergunta.
+  // Watcher found request hook wrote and sent question.
   await ate(() => enviados.length >= 1);
   const pedidos = (await pendentesDaPessoa(registro, "dono1")).filter((r) => r.tool === "github__comando");
   assert.equal(pedidos.length, 1, "o hook gravou um pedido");
@@ -98,7 +98,7 @@ test("hook real -> registro -> vigia -> alvoDoSim -> o sim libera o hook", { ski
   await ate(async () => Number.isFinite((await lerAprovacao(registro, p.id))?.avisadoAoDono));
   const marcado = await lerAprovacao(registro, p.id);
 
-  // O "sim" pelo Telegram do dono: só "sim" exato e só 15 s depois do aviso.
+  // The "yes" by owner Telegram: only exact "sim" and only 15 s after notice.
   const chaveTg = "agent:main:telegram:direct:123";
   assert.equal(await alvoDoSim(registro, "dono1", chaveTg, marcado.avisadoAoDono + 1000, "sim"), null, "antes de 15 s não decide");
   assert.equal(await alvoDoSim(registro, "dono1", chaveTg, marcado.avisadoAoDono + 16_000, "ok"), null, "ok não decide");
@@ -111,7 +111,7 @@ test("hook real -> registro -> vigia -> alvoDoSim -> o sim libera o hook", { ski
   assert.equal(visto.negar.code, 2);
   assert.equal(visto.pedir.code, 0, `o sim libera o hook: ${visto.pedir.err}`);
   assert.equal((await lerAprovacao(registro, p.id)).estado, "usado");
-  // --cwd/--cabeca do hook são o cwd e a cabeça do claude; o alvo vem do item; o token nunca no comando nem nas settings.
+  // --hook cwd/--cabeca are claude cwd and head; target comes from item; token never in command or settings.
   const q = (s) => `'${s.replaceAll("'", "'\\''")}'`;
   assert.ok(visto.command.includes(`--cwd ${q(visto.opcoes.cwd)}`), "--cwd = cwd do claude");
   assert.ok(visto.command.includes(`--cabeca ${q(visto.opcoes.extraDirs[0])}`), "--cabeca = extraDirs[0]");

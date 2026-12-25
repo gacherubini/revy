@@ -1,11 +1,11 @@
-// O executor da rodada de respostas: roda no painel (é dele a vaga do `claude`). O serviço grava a rodada `respostas` em
-// `prospeccao_rodadas` (`na-fila`) e avisa com NOTIFY; aqui um LISTEN numa conexão própria acorda na hora e um tique de reserva
-// pega o que o aviso perdeu. A rodada vira `rodando` com token, toma a vaga PRIORITÁRIA, roda o `claude` no modo restrito (só o MCP
-// da rodada, perfil `respostas`) com o modelo do bloco do agente (DeepSeek) e fecha `pronta`/`falhou`/`interrompida`; a vaga
-// sai num `finally`. O Claude só roda quando o dono o escolhe no bloco (`modelo: "claude-code"`): aí vai pela assinatura, na pasta da
-// conta do bloco (padrão `pessoal1`), sem provedor e sem chave de API. Modelo fora da lista falha a rodada; nunca cai no Claude sozinho.
+// The replies round executor: runs on the dashboard (the `claude` slot is its). The service writes the `respostas` round in
+// `prospeccao_rodadas` (`na-fila`) and notifies with NOTIFY; here a LISTEN on its own connection wakes at once and a backup tick
+// catches what the notice missed. The round becomes `rodando` with a token, takes the PRIORITY slot, runs `claude` in restricted mode (only the round's
+// MCP, profile `respostas`) with the model of the agent block (DeepSeek) and closes `pronta`/`falhou`/`interrompida`; the slot
+// is released in a `finally`. Claude only runs when the owner picks it in the block (`modelo: "claude-code"`): then it goes through the subscription, in the block account's
+// folder (default `pessoal1`), without provider and without API key. A model outside the list fails the round; never falls to Claude on its own.
 //
-// Nada de lead vai a log, ao `erro` da rodada ou ao prompt: o prompt leva só ids; o resto o agente lê pelas tools.
+// Nothing of a lead goes to log, the round `erro` or the prompt: the prompt carries only ids; the rest the agent reads through the tools.
 import { randomUUID } from "node:crypto";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -25,10 +25,10 @@ import { CANAL_DA_RODADA, fecharExecucao, pegarRodada } from "./rodadas.mjs";
 import { nomesDasTools } from "./tools.mjs";
 
 const TIQUE_MS = 5000, RECONECTAR_MS = 3000;
-/** Tempo máximo do `claude` de uma rodada: o token vale 31 min (rodadas.mjs), o `rodar` corta aos 25. */
+/** Maximum time of a round's `claude`: the token lasts 31 min (rodadas.mjs), `rodar` cuts at 25. */
 const TEMPO_MAX_MS = 25 * 60_000;
 
-/** Uma conexão `pg` só para o LISTEN (o pool não serve: a conexão precisa ficar presa). */
+/** A `pg` connection just for LISTEN (the pool does not work: the connection needs to stay held). */
 export const abrirEscutaDoBanco = ({ raiz, env = process.env }) => async () => {
   const cliente = new pg.Client({ connectionString: urlDoBanco({ raiz, env }), connectionTimeoutMillis: 3000, keepAlive: true });
   cliente.on("error", () => {});
@@ -47,8 +47,8 @@ export function criarExecutor({
   let parado = true, varrendo = false, denovo = false, escuta = null, relogio = null, religando = null;
 
   /**
-   * Modelo do bloco -> como o `claude` roda. DeepSeek/Ember: provedor do OpenCode com a chave do ambiente, na pasta do OpenCode.
-   * Claude (só se o dono escolheu): sem provedor, login da pasta da conta do bloco, que precisa existir no registro. Outro: erro fixo.
+   * Block model -> how `claude` runs. DeepSeek/Ember: OpenCode provider with the environment key, in the OpenCode folder.
+   * Claude (only if the owner chose): no provider, login of the block account folder, which needs to exist in the registry. Other: fixed error.
    */
   const falhaFixa = (motivo) => Object.assign(new Error(motivo), { motivo });
   function motorDoAgente(agente) {
@@ -67,10 +67,10 @@ export function criarExecutor({
     return { provedor: { ...base, chave }, configDir: pastaDoProvedor(), nome: registro.nome };
   }
 
-  // A linha da tela Monitor: ninguém pediu esta resposta na conversa, então `sistema`, na conta do dono.
+  // The Monitor screen row: nobody asked for this reply in the conversation, so `sistema`, on the owner's account.
   function turnoDaRodada(agente, sessao) {
     let pessoa = null, modelo = null;
-    try { pessoa = Object.entries(lerPessoas(raiz)).find(([, p]) => p?.dono === true)?.[0]; modelo = lerAgentes(raiz)[agente]?.prospeccao?.modelo; } catch { /* sem dono, sem linha */ }
+    try { pessoa = Object.entries(lerPessoas(raiz)).find(([, p]) => p?.dono === true)?.[0]; modelo = lerAgentes(raiz)[agente]?.prospeccao?.modelo; } catch { /* without owner, no row */ }
     const turno = criarTurnoDoClaude({ raiz, base: { pessoa, agente, canal: "sistema", modelo, sessao } });
     turno.abrir();
     return turno;
@@ -104,7 +104,7 @@ export function criarExecutor({
     }
   }
 
-  /** Pega rodadas na fila enquanto houver vaga. Chamadas juntas viram uma varredura só (+ uma repetição). */
+  /** Takes queued rounds while there is a slot. Calls together become a single sweep (+ one repeat). */
   async function processar() {
     if (parado) return;
     if (varrendo) { denovo = true; return; }
@@ -144,7 +144,7 @@ export function criarExecutor({
       await cliente.query(`listen ${CANAL_DA_RODADA}`);
       if (parado) { cliente.removeAllListeners(); cliente.on("error", () => {}); await cliente.end(); return; }
       escuta = cliente;
-      // O que entrou na fila enquanto a escuta estava caída.
+      // What entered the queue while the listener was down.
       processar().catch(() => {});
     } catch { dizer("falha: escuta"); cair(); }
   }
@@ -158,7 +158,7 @@ export function criarExecutor({
     relogio.unref?.();
   }
 
-  /** Para o tique e a escuta, corta o que está rodando (vira `interrompida`) e espera fechar. */
+  /** Stops the tick and listener, cuts what is running (becomes `interrompida`) and waits to close. */
   async function parar() {
     parado = true;
     clearInterval(relogio);

@@ -1,12 +1,12 @@
 #!/usr/bin/env node
-// O serviço da prospecção: uma sessão do WhatsApp por agente conectado, a chegada das mensagens dos leads, o despacho da
-// fila de envio e os relógios. Sobe quando alguém conecta pelo painel e sai sozinho quando não há sessão viva. Escuta só em
-// 127.0.0.1, porta livre, com um token novo a cada subida (servico.json, 0600). Quem chama é o painel e o timer
-// (servico-comum.mjs, chamarServico). Molde: ops/conexoes/whatsapp-pessoal/servico.mjs.
+// The prospecting service: one WhatsApp session per connected agent, the arrival of lead messages, the send queue
+// dispatch and the clocks. Starts when someone connects through the dashboard and exits by itself when there is no live session. Listens only on
+// 127.0.0.1, free port, with a new token on each start (servico.json, 0600). Callers are the dashboard and the timer
+// (servico-comum.mjs, chamarServico). Model: ops/conexoes/whatsapp-pessoal/servico.mjs.
 //
-// A resposta e a saída do processo nunca levam texto de mensagem, nome nem telefone: só a rota e um motivo fixo.
+// The response and process output never carry message text, name or phone: only the route and a fixed reason.
 //
-// Uso: node ops/prospeccao/servico.mjs   (o systemd, o launchd ou a tarefa do Windows rodam isto)
+// Usage: node ops/prospeccao/servico.mjs   (systemd, launchd or the Windows task run this)
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { createServer } from "node:http";
 import { rmSync } from "node:fs";
@@ -49,14 +49,14 @@ export function criarServico({
   const exigirAgente = (agente) => {
     if (!moduloLigado(MODULO, raiz)) throw erro(403, "A prospecção está desligada nesta instalação.");
     let bloco = null;
-    try { if (agenteValido(agente)) bloco = lerAgentes(raiz)[agente]?.prospeccao ?? null; } catch { /* arquivo quebrado: ninguém passa */ }
+    try { if (agenteValido(agente)) bloco = lerAgentes(raiz)[agente]?.prospeccao ?? null; } catch { /* broken file: nobody passes */ }
     if (!bloco) throw erro(403, "Esse agente não faz prospecção.");
   };
   const agentesDeProspeccao = () => { try { return Object.entries(lerAgentes(raiz)).filter(([, a]) => a?.prospeccao).map(([id]) => id); } catch { return []; } };
   const link = (agente, lead) => `${base}/prospeccao?agente=${encodeURIComponent(agente)}${lead ? `&lead=${lead}` : ""}`;
   const pastaDePrints = (agente) => join(pastaDaProspeccao(lerCliente(raiz), casa, agente), "prints");
 
-  // Banco, chegada e despacho nascem juntos na primeira vez que alguém precisa (e `recuperar` roda nessa hora, uma vez).
+  // Database, arrival and dispatch are born together the first time someone needs them (and `recuperar` runs then, once).
   function nucleo() {
     nucleoPromessa ??= (async () => {
       const banco = await abrirBanco();
@@ -87,7 +87,7 @@ export function criarServico({
     if (dono) await telegram({ agente, dono, texto: textoDoAviso("desconectado"), link: link(agente) });
   }
 
-  // O que o painel e o timer leem com o serviço parado. Queda de rede não muda a situação: o agente continua conectado.
+  // What the dashboard and timer read with the service stopped. A network drop does not change the situation: the agent stays connected.
   async function anotar({ pessoa: agente, estado, numero }) {
     try {
       const antes = lerSituacoes(pasta)[agente];
@@ -135,7 +135,7 @@ export function criarServico({
       exigirAgente(agente);
       const s = await sessaoDe(agente);
       if (VIVAS.has(s.estado().estado)) return publico(agente);
-      // Sessão que o painel já tinha como ligada (ou que abriu em outro lugar) volta sem QR.
+      // A session the dashboard already had as on (or that opened elsewhere) comes back without QR.
       if (["ligada", "substituida"].includes(lerSituacoes(pasta)[agente]?.situacao) && temSessao(raiz, agente, { casa })) await s.ligar();
       else await s.parear();
       return publico(agente);
@@ -147,7 +147,7 @@ export function criarServico({
       guardas.delete(agente);
       return r;
     },
-    // O painel avisa quando o dono aprova ou enfileira algo: o envio sai agora, sem esperar o relógio.
+    // The dashboard notifies when the owner approves or queues something: the send goes now, without waiting for the clock.
     "/acordar": async ({ agente }) => {
       exigirAgente(agente);
       const { despacho, respostas } = await nucleo();
@@ -170,7 +170,7 @@ export function criarServico({
   async function atender(req, res) {
     const responder = (status, dado) => { res.writeHead(status, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" }); res.end(JSON.stringify(dado)); };
     const rota = req.url;
-    // Quem chama quer o serviço: o relógio do ócio recomeça, e não sai no meio do pedido.
+    // The caller wants the service: the idle clock restarts, and it does not exit mid-request.
     emCurso++;
     paradoDesde = null;
     try {
@@ -186,15 +186,15 @@ export function criarServico({
     }
   }
 
-  // ---------- relógios ----------
-  // Módulo desligado com o serviço de pé: sai. A situação das sessões fica, para o timer religar quando o módulo voltar.
+  // ---------- clocks ----------
+  // Module off with the service up: exits. The session situation stays, for the timer to start it again when the module returns.
   function desligadoPeloModulo() {
     if (moduloLigado(MODULO, raiz)) return false;
     encerrar();
     return true;
   }
 
-  /** A cada 15 s: um tique do despacho e um passo da rodada de respostas para cada agente com sessão ligada. */
+  /** Every 15 s: a dispatch tick and a replies round step for each agent with a session on. */
   async function tique() {
     if (desligadoPeloModulo()) return;
     if (!nucleoPronto) return;
@@ -202,7 +202,7 @@ export function criarServico({
     await Promise.allSettled(ligadas.flatMap((agente) => [nucleoPronto.despacho.tique(agente), nucleoPronto.respostas.rodada(agente)]));
   }
 
-  // D12: o ensaio do dia anterior (hora de SP) vence, e o envio dele deixa de esperar o sim.
+  // D12: the previous day's rehearsal (SP time) expires, and its send stops waiting for the yes.
   async function vencerEnsaios(banco) {
     await banco.consultar(
       `with vencidas as (
@@ -212,7 +212,7 @@ export function criarServico({
        where estado = 'ensaio' and pendencia in (select id from vencidas)`, [dataLocal(new Date(agora()))]);
   }
 
-  // O lead que espera o dono: depois que ele viu o aviso, passadas 2 horas úteis sem resolver, avisa de novo (uma vez por vez).
+  // The lead waiting for the owner: after they saw the notice, 2 business hours without resolving, notify again (once at a time).
   async function reavisar(banco, agente) {
     const { rows: esperando } = await banco.consultar(
       "select id from prospeccao_leads where agente = $1 and aguardando_dono is not null and jsonb_typeof(aguardando_dono) = 'object' and etapa <> 'perdido' and not assumida", [agente]);
@@ -228,7 +228,7 @@ export function criarServico({
     }
   }
 
-  /** A cada 60 s: o vencimento dos ensaios e o reaviso. */
+  /** Every 60 s: rehearsal expiry and the re-notice. */
   async function minuto() {
     if (desligadoPeloModulo()) return;
     const { banco } = await nucleo();
@@ -236,7 +236,7 @@ export function criarServico({
     for (const agente of agentesDeProspeccao()) await reavisar(banco, agente);
   }
 
-  /** A cada 60 s: o print de um lead novo (um por vez na instalação), para quem tem prévia "print" no nicho. */
+  /** Every 60 s: the screenshot of a new lead (one at a time in the installation), for those with a "print" preview in the niche. */
   async function previas() {
     if (desligadoPeloModulo()) return;
     const { prints } = await nucleo();
@@ -248,9 +248,9 @@ export function criarServico({
   function conferirOcio() {
     const viva = [...sessoes.values()].some((s) => VIVAS.has(s.estado().estado));
     if (viva) { paradoDesde = null; return; }
-    // Pedido em curso (um /conectar que ainda não deixou a sessão viva) não é ócio: sair agora o mataria no meio.
+    // A request in progress (a /conectar that has not yet left the session alive) is not idleness: exiting now would kill it midway.
     if (emCurso) return;
-    // Relógio de parede, não o `agora` injetado: o ócio é do processo.
+    // Wall clock, not the injected `agora`: idleness belongs to the process.
     paradoDesde ??= Date.now();
     if (Date.now() - paradoDesde >= ociosoMs) encerrar();
   }
@@ -261,7 +261,7 @@ export function criarServico({
     await new Promise((ok, nao) => { servidor.once("error", nao); servidor.listen(0, "127.0.0.1", ok); });
     gravarPrivado(join(pasta, "servico.json"), JSON.stringify({ porta: servidor.address().port, token, pid: process.pid }));
     if (moduloLigado(MODULO, raiz)) {
-      // Banco ainda subindo (a máquina acabou de ligar): tenta de novo até ele responder.
+      // Database still starting (the machine just turned on): tries again until it answers.
       const religar = (agente) => {
         const ligar = () => sessaoDe(agente)
           .then((s) => (temSessao(raiz, agente, { casa }) ? s.ligar() : anotar({ pessoa: agente, estado: "deslogada" })))
@@ -270,7 +270,7 @@ export function criarServico({
         ligar();
       };
       const agentes = new Set(agentesDeProspeccao());
-      // Situação de agente que perdeu o bloco (ou foi apagado): sem isto o timer subiria o serviço a cada minuto à toa.
+      // Situation of an agent that lost the block (or was deleted): without this the timer would start the service every minute for nothing.
       for (const agente of Object.keys(lerSituacoes(pasta))) if (!agentes.has(agente)) gravarSituacao(pasta, agente, null);
       let ligadas = 0;
       for (const [agente, s] of Object.entries(lerSituacoes(pasta))) {
@@ -278,7 +278,7 @@ export function criarServico({
         ligadas++;
         religar(agente);
       }
-      // Sem ninguém para religar, o `recuperar` (envio que ficou pela metade) roda mesmo assim.
+      // With nobody to reconnect, `recuperar` (a half-done send) runs anyway.
       if (!ligadas) {
         const aquecer = () => nucleo().then(() => esperandoBanco.delete("nucleo"), () => { dizer("falha: banco"); if (servidor) setTimeout(aquecer, 10_000).unref(); });
         esperandoBanco.add("nucleo");
@@ -299,7 +299,7 @@ export function criarServico({
     const s = servidor;
     servidor = null;
     for (const r of relogios) clearInterval(r);
-    // Primeiro o despacho: o envio em curso e o ack dele precisam da sessão de pé para o registro ficar completo.
+    // Dispatch first: the send in progress and its ack need the session up for the record to be complete.
     nucleoPronto?.respostas.parar();
     await nucleoPronto?.despacho.parar().catch(() => {});
     for (const sessao of sessoes.values()) sessao.fechar();
@@ -315,19 +315,19 @@ export function criarServico({
 
 async function principal() {
   const dizer = (t) => process.stdout.write(`prospeccao: ${t}\n`);
-  // Biblioteca que escrever no console poderia levar conteúdo de conversa para o log do sistema.
+  // A library writing to the console could take conversation content to the system log.
   for (const m of ["log", "info", "warn", "error", "debug", "trace", "dir"]) console[m] = () => {};
-  // Tudo que este processo cria é só da pessoa do sistema (as credenciais da sessão inclusive).
+  // Everything this process creates belongs only to the system user (session credentials included).
   process.umask(0o077);
   const raiz = raizDoWorkspace(), pasta = pastaDoServico(raiz);
   if (!moduloLigado(MODULO, raiz)) { dizer("módulo desligado"); return; }
-  // Já há um de pé: duas sessões iguais derrubam uma à outra. 403 também é resposta de serviço vivo.
+  // One is already up: two equal sessions knock each other down. 403 is also an answer from a live service.
   if (lerServico(pasta)) {
     const vivo = await chamarServico(pasta, "/estado", { agente: "" }, { prazoMs: 3000 }).then(() => true, (e) => e.status === 403);
     if (vivo) { dizer("já está de pé"); return; }
   }
   const { abrirSocketDeVerdade } = await import("../conexoes/whatsapp-pessoal/baileys.mjs");
-  // Link absoluto no Telegram (só vira clicável com https://); sem domínio, o relativo.
+  // Absolute link on Telegram (only becomes clickable with https://); without domain, the relative one.
   const dominio = String(process.env.PAINEL_DOMINIO ?? "").trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/+$/, "");
   const servico = criarServico({ raiz, base: dominio ? `https://${dominio}` : "", abrirBanco: bancoPreguicoso({ raiz }), abrirSocket: abrirSocketDeVerdade, dizer, aoEncerrar: () => process.exit(0) });
   process.on("unhandledRejection", () => dizer("falha: interna"));

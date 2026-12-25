@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// O modo local do Mac de verdade, como a pessoa usa: copia o Revy.app do dmg para uma pasta com espaço, abre pelo Finder
-// (`open`), cria a conta pela tela, cria um agente e uma conversa, fecha, troca o app como o atualizador faz, abre de novo,
-// derruba no susto e abre outra vez. Confere que os dados ficam e que nada sobra rodando.
-// Só para um Mac descartável (.github/workflows/mac-local-teste.yml): usa a pasta de dados e a casa da conta que roda.
+// Real Mac local mode, as person uses: copies Revy.app from dmg to a folder with space, opens by Finder
+// (`open`), creates account on screen, creates an agent and conversation, closes, swaps app as updater does, reopens,
+// kills abruptly and opens again. Checks data stays and nothing keeps running.
+// Only for a disposable Mac (.github/workflows/mac-local-teste.yml): uses data folder and home of the account running.
 //   node mac-de-ponta-a-ponta.mjs <Revy.dmg>
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
@@ -38,7 +38,7 @@ async function ate(frase, conferir, limiteS, passoMs = 1000) {
   throw new Error(`${frase}: não aconteceu em ${limiteS} s${ultimo ? ` (${ultimo.message})` : ""}`);
 }
 
-// Tudo o que é do app, pelo executável de verdade (lsof) ou pela linha de comando.
+// All of the app, by real executable (lsof) or command line.
 function processos() {
   const linhas = rodar("ps", ["-axww", "-o", "pid=,ppid=,command="]).split("\n").map((l) => /^\s*(\d+)\s+(\d+)\s+(.+)$/.exec(l)).filter(Boolean);
   const exes = new Map();
@@ -64,7 +64,7 @@ async function abrir() {
 const noPainel = () => ate("o painel na janela", async () => {
   const erro = await pagina.evaluate(() => (location.protocol === "file:" ? document.body.innerText : "")).catch(() => "");
   if (/Something stopped|Algo parou/.test(erro)) { console.log(erro); throw Object.assign(new Error("a tela mostrou erro"), { fatal: true }); }
-  // Sem conta, a primeira abertura pergunta como a pessoa quer entrar: o teste segue sem conta.
+  // Without account, first opening asks how person wants to enter: test goes without account.
   if (/\/entrar\/comecar/.test(pagina.url())) { dizer("a tela de entrada apareceu: Agora não"); await pagina.click("#agora-nao", { timeout: 10_000 }).catch(() => {}); }
   return /^http:\/\/127\.0\.0\.1:\d+\/(configuracoes|conversa)/.test(pagina.url()) && pagina.url();
 }, 420);
@@ -89,7 +89,7 @@ async function fechar() {
   const p = principal();
   const antes = Date.now();
   await navegador.close().catch(() => {});
-  const pediu = spawnSync("osascript", ["-l", "JavaScript", "-e", `ObjC.import("AppKit"); $.NSRunningApplication.runningApplicationWithProcessIdentifier(${p.pid}).terminate`], { encoding: "utf8", timeout: 20_000 }); // o mesmo pedido do "Encerrar" do Dock
+  const pediu = spawnSync("osascript", ["-l", "JavaScript", "-e", `ObjC.import("AppKit"); $.NSRunningApplication.runningApplicationWithProcessIdentifier(${p.pid}).terminate`], { encoding: "utf8", timeout: 20_000 }); // same request as Dock's "Quit"
   if (pediu.stdout?.trim() === "true") dizer("encerrado pelo pedido do sistema, como no Dock");
   else { dizer(`o sistema não pôde pedir para sair (${pediu.stdout?.trim()} ${pediu.stderr?.trim()}); vai o SIGTERM`); process.kill(p.pid, "SIGTERM"); }
   await ate("o app sair", () => !principal(), 90, 500);
@@ -123,7 +123,7 @@ try {
   for (const b of principais) assert.deepEqual(lerMachO(readFileSync(b)).map((f) => f.arch), [process.arch], b);
   dizer(`assinatura: app e ${binarios.length} binários válidos; Postgres, git e node só ${process.arch} (${principais.length})`);
 
-  // Como vem do navegador: a marca de quarentena em cada arquivo, já com o "Abrir Mesmo Assim" da pessoa no app (0x40).
+  // As from browser: quarantine mark on each file, already with person's "Open Anyway" on app (0x40).
   const marcar = (alvo, bits, extra = []) => spawnSync("xattr", ["-w", ...extra, "com.apple.quarantine", `${bits};00000000;Safari;`, alvo]);
   marcar(RES, "0181", ["-r"]);
   marcar(APP, "01c1");
@@ -149,7 +149,7 @@ try {
   dizer(`Postgres: ${(await consultar("select version()"))[0].version}; base: ${JSON.stringify((await consultar("select datlocprovider, daticulocale from pg_database where datname = 'brain'"))[0])}`);
   dizer(`gateway escutando na ${await gatewayDePe()}`);
 
-  // 2. Um agente, uma conversa e o "reiniciar gateway" do motor
+  // 2. An agent, a conversation and the engine "restart gateway"
   const { PERSONAGENS } = await import(pathToFileURL(join(RES, "motor", "ops", "agente", "agentes.mjs")).href);
   const gatewayAntes = servicos("gateway").map((p) => p.pid);
   const criado = await api("/api/agentes/criar", { dados: { nome: "Agente do Mac", personagem: PERSONAGENS[0], faz: "Testa", instrucoes: "Responda curto.", contas: [] } });
@@ -157,7 +157,7 @@ try {
   const ids = { agente: criado.corpo.id, conversa: randomUUID() };
   const salva = await api("/api/conversas/salvar", { id: ids.conversa, titulo: "Teste", agente: ids.agente, mensagens: [{ role: "user", texto: "Guarde esta frase" }, { role: "assistant", texto: "Guardada" }] });
   assert.equal(salva.status, 200, JSON.stringify(salva));
-  // O painel reinicia o gateway por aqui quando muda uma conta ou uma chave (criar agente ele recarrega sem reiniciar).
+  // Dashboard restarts gateway through here when an account or key changes (creating agent it reloads without restart).
   const saiu = JSON.stringify(rodar(join(APP, "Contents", "MacOS", "node"), [join(RES, "motor", "ops", "operacao", "servico.mjs"), "reiniciar", "gateway", "--raiz", WS], { env: { HOME: CASA, PATH: "/usr/bin:/bin:/usr/sbin:/sbin", ELECTRON_RUN_AS_NODE: "1", BRAIN_SUPERVISOR: "desktop" } }));
   dizer(`reiniciar gateway: ${saiu}`);
   await ate("o gateway trocar de processo", () => servicos("gateway").length === 1 && !gatewayAntes.includes(servicos("gateway")[0].pid), 60);
@@ -165,7 +165,7 @@ try {
   await conferirDados(ids);
   dizer(`agente ${ids.agente} e conversa gravados; o gateway reiniciou (${gatewayAntes} → ${servicos("gateway").map((p) => p.pid)})`);
 
-  // 3. O que os serviços usam: git de dentro do app (também por https), backup do banco, npm, Claude Code
+  // 3. What services use: git from inside app (also over https), database backup, npm, Claude Code
   const limpo = { HOME: CASA, PATH: "/usr/bin:/bin" }, git = join(RES, "git", "bin", "git");
   dizer(`${rodar(git, ["--version"], { env: limpo })}; commits no workspace: ${rodar(git, ["-C", WS, "log", "--oneline"], { env: limpo }).split("\n").length}`);
   assert.match(rodar(git, ["ls-remote", "https://github.com/git/git.git", "HEAD"], { env: limpo }), /^[0-9a-f]{40}\s+HEAD$/);
@@ -174,7 +174,7 @@ try {
   dizer(`git por https e pg_dump ok; npm ${rodar(join(DADOS, "bin", "npm"), ["--version"], { env: limpo })}; Claude Code ${rodar(join(DADOS, "claude-code", "node_modules", "@anthropic-ai", "claude-code", "bin", "claude.exe"), ["--version"], { env: limpo })}`);
   dizer(`processos com tudo de pé:\n${mostrar(processos().filter((p) => !p.linha.includes("--type=")))}`);
 
-  // 4. Fechar; o app usado continua com a assinatura inteira (nada escreve dentro dele); trocar como o atualizador
+  // 4. Close; used app keeps whole signature (nothing writes inside it); swap as updater does
   await fechar();
   rodar("codesign", ["--verify", "--deep", "--strict", APP]);
   const io = ioDoMac({ reiniciar() {} }), baixado = join(PASTA, "baixado", "Revy.app");
@@ -193,7 +193,7 @@ try {
   await gatewayDePe();
   await pagina.screenshot({ path: join(SAIDA, "3-de-novo.png") });
 
-  // 6. Queda: o app morre sem desligar nada e abre de novo
+  // 6. Crash: app dies without turning anything off and opens again
   await navegador.close().catch(() => {});
   process.kill(principal().pid, "SIGKILL");
   await dormir(3000);
@@ -213,7 +213,7 @@ try {
   dizer("PASSOU");
 } catch (e) {
   console.error(`FALHOU: ${e.stack ?? e.message}`);
-  try { await pagina?.screenshot({ path: join(SAIDA, "falha.png"), timeout: 5000 }); console.log(await pagina.evaluate(() => document.body.innerText.slice(0, 1500))); } catch { /* sem página */ }
+  try { await pagina?.screenshot({ path: join(SAIDA, "falha.png"), timeout: 5000 }); console.log(await pagina.evaluate(() => document.body.innerText.slice(0, 1500))); } catch { /* without page */ }
   console.log(`processos:\n${mostrar(processos())}`);
   const fim = (arquivo) => { if (existsSync(arquivo)) console.log(`\n--- ${arquivo}\n${readFileSync(arquivo, "utf8").split("\n").slice(-60).join("\n")}`); };
   fim(join(DADOS, "logs", "revy.log"));

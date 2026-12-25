@@ -1,4 +1,4 @@
-// A página de uma rotina (/rotinas?id=) no navegador: horário, liga/desliga, últimas vezes, Detalhes e Apagar.
+// A routine page (/rotinas?id=) in browser: time, on/off, last times, Details and Delete.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -12,7 +12,7 @@ const opcoes = { skip: !CHROME, timeout: 60000 };
 const pagina = (t, id, o = {}) => abrir(t, { ...o, caminho: `/rotinas?id=${id}` });
 const marcados = (p) => p.locator('#dias [aria-pressed=true]').evaluateAll((ns) => ns.map((n) => n.textContent));
 
-test('clicar no cartão abre a página; o voltar do navegador e o botão devolvem a lista, a vista e o foco', opcoes, async (t) => {
+test('clicking card opens page; browser back and button return list, view and focus', opcoes, async (t) => {
   const { p } = await abrir(t);
   await p.click('.rt-vistas [data-vista=dia]');
   for (const volta of [() => p.goBack(), () => p.click('#voltar')]) {
@@ -28,7 +28,7 @@ test('clicar no cartão abre a página; o voltar do navegador e o botão devolve
   }
 });
 
-test('aberta pelo endereço: Voltar vai para a lista; id que não existe cai na lista', opcoes, async (t) => {
+test('opened by address: Back goes to list; missing id falls to list', opcoes, async (t) => {
   const a = await pagina(t, 'r1');
   await a.p.click('#voltar');
   assert.match(a.p.url(), /\/rotinas$/); assert.equal(await a.p.locator('#lista').isVisible(), true);
@@ -36,7 +36,7 @@ test('aberta pelo endereço: Voltar vai para a lista; id que não existe cai na 
   assert.match(b.p.url(), /\/rotinas$/); assert.equal(await b.p.locator('#rotina').isVisible(), false);
 });
 
-test('a página diz a próxima vez, quem faz, o pedido e as últimas vezes; cena e ficha terminam na mesma linha', opcoes, async (t) => {
+test('page says next time, who does, request and last times; scene and record end same line', opcoes, async (t) => {
   const { p } = await pagina(t, 'regar', { agentes: { jardineiro: { nome: 'Jardineiro', personagem: 'vendas' } }, crons: [{ id: 'regar', pessoa: 'ana', agente: 'jardineiro', nome: 'Regar', horario: '0 9 * * 1-5', pedido: 'Regue tudo.' }],
     log: [{ quando: '2026-12-07T12:00:00.000Z', id: 'regar', pessoa: 'ana', conversa: '0a0a0a0a-1111-4222-8333-444444444444', erro: 'entrega falhou' }, { quando: '2026-12-04T12:00:00.000Z', id: 'regar', pessoa: 'ana', entregue: true }] });
   assert.deepEqual([await p.locator('#proxima-rotulo').textContent(), await p.locator('#proxima').textContent()], ['Próxima', 'Amanhã, 09:00']);
@@ -51,7 +51,7 @@ test('a página diz a próxima vez, quem faz, o pedido e as últimas vezes; cena
   assert.deepEqual(cena, ficha);
 });
 
-test('horário: 24 h em qualquer língua do navegador; dias livres; Desfazer volta e Salvar grava', opcoes, async (t) => {
+test('time: 24 h in any browser language; free days; Undo returns, Save writes', opcoes, async (t) => {
   const { p, raiz } = await pagina(t, 'r1');
   assert.equal(await p.locator('#hora-h option').count(), 24);
   assert.equal(await p.locator('#hora-h option').last().textContent(), '23');
@@ -73,7 +73,7 @@ test('horário: 24 h em qualquer língua do navegador; dias livres; Desfazer vol
   assert.deepEqual(await p.locator('.rt-cartao[data-rotina=r1]').evaluateAll((ns) => ns.map((n) => n.closest('.rt-coluna').dataset.dia)), ['2026-12-07', '2026-12-09', '2026-12-11']);
 });
 
-test('sem nenhum dia não dá para salvar; erro do servidor aparece e guarda o que a pessoa mudou', opcoes, async (t) => {
+test('without any day cannot save; server error shows and keeps change', opcoes, async (t) => {
   const { p } = await pagina(t, 'r2', { rotas: { '**/api/rotinas/horario': { status: 409, contentType: 'application/json', body: '{"erro":"falhou de propósito"}' } } });
   for (let d = 0; d < 7; d += 1) await p.click(`#dias [data-semana="${d}"]`);
   assert.deepEqual([await p.locator('#salvar').textContent(), await p.locator('#salvar').isDisabled()], ['Escolha um dia', true]);
@@ -83,7 +83,7 @@ test('sem nenhum dia não dá para salvar; erro do servidor aparece e guarda o q
   assert.equal(await p.locator('#salvar').textContent(), 'Salvar');
 });
 
-test('uma leitura nova não apaga o horário que a pessoa está mudando', opcoes, async (t) => {
+test('new read does not erase time being changed', opcoes, async (t) => {
   const { p } = await pagina(t, 'r1');
   await p.click('#dias [data-semana="6"]');
   const lida = p.waitForResponse('**/api/rotinas'); await p.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await lida;
@@ -92,7 +92,7 @@ test('uma leitura nova não apaga o horário que a pessoa está mudando', opcoes
   assert.equal(await p.locator('#salvar-barra').isVisible(), true);
 });
 
-test('ligar e desligar grava, apaga a cena e mantém o foco; com erro, o interruptor volta', opcoes, async (t) => {
+test('toggling writes, dims scene and keeps focus; on error switch returns', opcoes, async (t) => {
   const { p, raiz } = await pagina(t, 'r1');
   await p.focus('#ligada'); await p.keyboard.press('Space');
   await p.locator('#cena[data-desligada]').waitFor();
@@ -105,7 +105,7 @@ test('ligar e desligar grava, apaga a cena e mantém o foco; com erro, o interru
   assert.equal(await b.p.locator('#ligada').getAttribute('aria-checked'), 'true');
 });
 
-test('lembrete de uma vez e horário fora do comum: em palavras, com Mudar pela conversa; o cron cru só na dica', opcoes, async (t) => {
+test('one-time reminder and unusual time: in words, Change via conversation; raw cron only in tooltip', opcoes, async (t) => {
   const a = await pagina(t, 'r4');
   assert.equal(await a.p.locator('#ligada').isVisible(), false);
   assert.equal(await a.p.locator('#horario').isVisible(), false);
@@ -115,7 +115,7 @@ test('lembrete de uma vez e horário fora do comum: em palavras, com Mudar pela 
   assert.deepEqual([await b.p.locator('#quando').textContent(), await b.p.locator('#quando').getAttribute('title')], ['Horário personalizado', '0 8 */2 * *']);
 });
 
-test('rotina de um agente apagado: diz de quem era e religa', opcoes, async (t) => {
+test('deleted agent routine: says whose it was and re-enables', opcoes, async (t) => {
   const { p, raiz } = await abrir(t);
   const arquivo = join(raiz, 'config', 'crons.json');
   writeFileSync(arquivo, JSON.stringify(JSON.parse(readFileSync(arquivo, 'utf8')).map((c) => (['r1', 'r4'].includes(c.id) ? { ...c, ligada: false, veioDe: 'Zeca Inventado' } : c))));
@@ -127,7 +127,7 @@ test('rotina de um agente apagado: diz de quem era e religa', opcoes, async (t) 
   }
 });
 
-test('evento: gatilho em palavras, quando olhou, sem horário; título de terceiro é texto e só URL do GitHub vira link', opcoes, async (t) => {
+test('event: trigger in words, when looked, no time; third-party title is text, only GitHub URL becomes link', opcoes, async (t) => {
   const fila = filaEmMemoria(), titulo = 'PR <img src=x onerror=alert(1)>';
   await fila.gravarFonte('ev', { consultada: AGORA - 2 * 60000 });
   await itemNaFila(fila, 'a/b#1', { ...PR, titulo, url: 'https://github.com/a/b/pull/1', github: { slug: 'a/b', numero: 1 } }, 'feito', Date.parse('2026-12-07T13:20:00.000Z'));
@@ -144,7 +144,7 @@ test('evento: gatilho em palavras, quando olhou, sem horário; título de tercei
   assert.equal(lerRotina(raiz, 'ev').ligada, false);
 });
 
-test('Detalhes: de quem é, para onde vai e as ações; Apagar pede confirmação e volta para a lista', opcoes, async (t) => {
+test('Details: whose, where it goes, actions; Delete asks confirmation and returns to list', opcoes, async (t) => {
   const { p, raiz } = await abrir(t);
   await p.locator('.rt-cartao[data-rotina=r1]').first().click();
   await p.locator('#pedido p').waitFor(); await p.click('#detalhes-abrir');
@@ -158,7 +158,7 @@ test('Detalhes: de quem é, para onde vai e as ações; Apagar pede confirmaçã
   assert.equal(await p.locator('.rt-cartao[data-rotina=r1]').count(), 0);
 });
 
-test('Detalhes: a ação sai em palavras, também a da ferramenta que o painel não conhece', opcoes, async (t) => {
+test('Details: action comes in words, also unknown tool one', opcoes, async (t) => {
   const base = { id: 'embalar', pessoa: 'ana', nome: 'Embalar', horario: '0 9 * * 1-5', pedido: 'embala os pedidos', enviaPara: ['rotinas'] };
   const { p } = await pagina(t, 'embalar', { crons: [{ ...base, versao: versaoDaRotina(base), acoes: ['composio__GMAIL_SEND_EMAIL', 'lojinha__empacotar_pedido'] }] });
   await p.click('#detalhes-abrir');
@@ -166,7 +166,7 @@ test('Detalhes: a ação sai em palavras, também a da ferramenta que o painel n
   assert.doesNotMatch(await p.locator('#detalhes').textContent(), /__|GMAIL_/);
 });
 
-test('390 px: a página cabe na tela, com e sem a barra de salvar', opcoes, async (t) => {
+test('390 px: page fits screen, with and without save bar', opcoes, async (t) => {
   const { p } = await pagina(t, 'r2', { largura: 390 });
   assert.equal(await semRolagem(p), true);
   await p.click('#dias [data-semana="6"]');

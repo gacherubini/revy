@@ -13,7 +13,7 @@ import {
 const NODE = "C:\\Runtimes\\node24\\node.exe";
 const AMBIENTE = { SystemRoot: "C:\\Windows", ProgramFiles: "C:\\Program Files" };
 
-// Workspace de uma instalação local: git (o log do serviço fica no git-dir) e o cliente.json do modelo.
+// Local installation workspace: git (service log in git-dir) and template cliente.json.
 function workspaceLocal(cliente = { local: true, perfil: "revy", prefixoUnits: "revy-" }) {
   const ws = mkdtempSync(join(tmpdir(), "servico-local-"));
   execFileSync("git", ["init", "-q", ws]);
@@ -24,7 +24,7 @@ function workspaceLocal(cliente = { local: true, perfil: "revy", prefixoUnits: "
 
 const SID = "S-1-5-21-1111111111-222222222-3333333333-1001";
 
-// Agendador e PowerShell de mentira: guarda as chamadas; o PowerShell devolve `processos` no formato do ConvertTo-Json.
+// Fake scheduler and PowerShell: keeps calls; PowerShell returns `processos` in ConvertTo-Json format.
 function sistema(processos = []) {
   const chamadas = [];
   const executar = (comando, args) => {
@@ -38,16 +38,16 @@ function sistema(processos = []) {
 
 const linhaDoServico = (nome, raiz) => `"C:\\WINDOWS\\System32\\conhost.exe" --headless "${NODE}" "C:\\motor\\ops\\operacao\\servico.mjs" rodar ${nome} --raiz "${raiz}"`;
 
-test("montarTarefas local: só gateway, painel, timer, timer-lento, vigia e o WhatsApp pessoal", () => {
+test("local montarTarefas: only gateway, dashboard, timer, slow timer, watchdog and personal WhatsApp", () => {
   assert.deepEqual(montarTarefas({ local: true, tunel: true }).map((t) => t.nome), ["gateway", "painel", "timer", "timer-lento", "vigia", "whatsapp-pessoal"]);
   assert.deepEqual([...CONJUNTO_LOCAL], ["gateway", "painel", "timer", "timer-lento", "vigia", "whatsapp-pessoal"]);
   assert.ok(Object.isFrozen(CONJUNTO_LOCAL));
 });
 
-test("instalar no Windows, local: registra as seis com o prefixo do cliente e sobe gateway e painel, mesmo com cloudflared", () => {
+test("install on Windows, local: registers six with client prefix and starts gateway and dashboard, even with cloudflared", () => {
   const ws = workspaceLocal();
   const s = sistema();
-  // existe() diz sim a tudo, inclusive ao cloudflared e ao ~/.cloudflared/config.yml.
+  // existe() says yes to everything, including cloudflared and ~/.cloudflared/config.yml.
   instalar({ raiz: ws, node: NODE, ambiente: AMBIENTE, plataforma: "win32", existe: () => true, executar: s.executar, pastaDosXml: mkdtempSync(join(tmpdir(), "servico-xml-")), casa: "C:\\Users\\amigo" });
   const criadas = s.chamadas.filter((c) => c[0] === "schtasks" && c[1] === "/Create").map((c) => c[3]);
   const disparadas = s.chamadas.filter((c) => c[0] === "schtasks" && c[1] === "/Run").map((c) => c[3]);
@@ -55,7 +55,7 @@ test("instalar no Windows, local: registra as seis com o prefixo do cliente e so
   assert.deepEqual(disparadas, ["revy-gateway", "revy-painel"]);
 });
 
-test("instalar no Windows: local usa o SID na tarefa, que não tem acento para estragar; fora do modo local, o nome do whoami", () => {
+test("install on Windows: local uses SID in task, no accent to spoil; outside local mode, whoami name", () => {
   const xmls = (ws, s) => instalar({ raiz: ws, node: NODE, ambiente: AMBIENTE, plataforma: "win32", existe: () => false, executar: s.executar, pastaDosXml: mkdtempSync(join(tmpdir(), "servico-xml-")), casa: "C:\\Users\\amigo" }).xmls;
   const usuarios = (xml) => [...xml.matchAll(/<UserId>([^<]*)<\/UserId>/g)].map((m) => m[1]);
   const local = sistema();
@@ -68,7 +68,7 @@ test("instalar no Windows: local usa o SID na tarefa, que não tem acento para e
   assert.throws(() => xmls(workspaceLocal(), { executar: semSid }), /não descobri o usuário/);
 });
 
-test("rodar, local: exporta BRAIN_PERFIL do cliente.json e põe a pasta do node na frente do PATH", () => {
+test("rodar, local: exports BRAIN_PERFIL from cliente.json and puts node folder first in PATH", () => {
   const ws = workspaceLocal();
   const bash = "C:\\Program Files\\Git\\bin\\bash.exe";
   const motor = join(ws, "motor");
@@ -77,17 +77,17 @@ test("rodar, local: exporta BRAIN_PERFIL do cliente.json e põe a pasta do node 
   const opcoes = { raiz: ws, motor, node: NODE, bash, executar };
   rodar("gateway", { ...opcoes, ambiente: { Path: "C:\\Windows\\System32" } });
   assert.equal(env.BRAIN_PERFIL, "revy");
-  // O node do serviço antes do Git Bash: o gateway.sh e o openclaw acham o mesmo node pelo PATH. Compara a linha
-  // inteira: fora do Windows o delimitador é ":", que também está no "C:" dos caminhos de exemplo.
+  // The service node before Git Bash: gateway.sh and openclaw find same node by PATH. Compares whole
+  // line: outside Windows delimiter is ":", also in "C:" of sample paths.
   assert.equal(env.Path, [dirname(NODE), dirname(bash), resolve(dirname(bash), "..", "usr", "bin"), "C:\\Windows\\System32"].join(delimiter));
-  // O perfil é o do cliente.json: um shell com o BRAIN_PERFIL de outro brain não o troca.
+  // Profile is cliente.json's: shell with another brain's BRAIN_PERFIL does not swap it.
   rodar("gateway", { ...opcoes, ambiente: { BRAIN_PERFIL: "outro", Path: "x" } });
   assert.equal(env.BRAIN_PERFIL, "revy");
   rodar("painel", { ...opcoes, ambiente: { Path: "x" } });
   assert.equal(env.BRAIN_PERFIL, "revy");
 });
 
-test("rodar: só o painel do app fica com a entrada padrão, por onde chegam os bilhetes", () => {
+test("rodar: only app dashboard keeps standard input, where tickets arrive", () => {
   const ws = workspaceLocal({ local: true }), entrada = (nome, supervisor) => {
     let stdio;
     rodar(nome, { raiz: ws, motor: join(ws, "motor"), node: NODE, bash: "bash", ambiente: { Path: "x", ...(supervisor && { BRAIN_SUPERVISOR: supervisor }) }, executar: (comando, args, opcoes) => ((stdio = opcoes.stdio), { status: 0 }) });
@@ -97,14 +97,14 @@ test("rodar: só o painel do app fica com a entrada padrão, por onde chegam os 
   assert.deepEqual([entrada("gateway", "desktop"), entrada("timer", "desktop"), entrada("painel", "docker"), entrada("painel")], ["ignore", "ignore", "ignore", "ignore"]);
 });
 
-test("rodar, local sem perfil: o BRAIN_PERFIL de fora não chega ao filho", () => {
+test("rodar, local without profile: outside BRAIN_PERFIL does not reach child", () => {
   const ws = workspaceLocal({ local: true });
   let env;
   rodar("painel", { raiz: ws, motor: join(ws, "motor"), node: NODE, bash: "bash", ambiente: { Path: "x", BRAIN_PERFIL: "outro" }, executar: (comando, args, opcoes) => ((env = opcoes.env), { status: 0 }) });
   assert.equal("BRAIN_PERFIL" in env, false);
 });
 
-test("rodar fora do modo local: o perfil do cliente.json vai ao filho, mas o PATH não ganha a pasta do node", () => {
+test("rodar outside local mode: cliente.json profile goes to child, but PATH gets no node folder", () => {
   const ws = workspaceLocal({ perfil: "revy" });
   const bash = "C:\\Program Files\\Git\\bin\\bash.exe";
   let env;
@@ -112,19 +112,19 @@ test("rodar fora do modo local: o perfil do cliente.json vai ao filho, mas o PAT
   rodar("gateway", { raiz: ws, motor: join(ws, "motor"), node: NODE, bash, ambiente: { Path: "C:\\Windows\\System32" }, executar });
   assert.equal(env.BRAIN_PERFIL, "revy");
   assert.equal(env.Path.split(delimiter)[0], dirname(bash));
-  // Sem perfil em lugar nenhum, a variável nem aparece.
+  // Without profile anywhere, variable does not even appear.
   const semPerfil = workspaceLocal({});
   rodar("gateway", { raiz: semPerfil, motor: join(semPerfil, "motor"), node: NODE, bash, ambiente: { Path: "x" }, executar });
   assert.equal("BRAIN_PERFIL" in env, false);
 });
 
-// Variável de usuário do Windows, ou do shell, que é de outra instalação.
+// Windows user or shell variable that is another installation's.
 const DE_FORA = {
   ANTHROPIC_API_KEY: "de-fora", DEEPSEEK_API_KEY: "de-fora", OPENCLAW_STATE_DIR: "C:\\outro", OPENCLAW_CONFIG_PATH: "C:\\outro\\openclaw.json",
   OPENCLAW_HOME: "C:\\outro", COMPOSE_PROJECT_NAME: "outro",
 };
 
-test("rodar, local: chave de modelo e OPENCLAW_* de fora não chegam ao serviço; as do .env do workspace chegam", () => {
+test("rodar, local: outside model key and OPENCLAW_* do not reach service; workspace .env ones do", () => {
   const ws = workspaceLocal();
   writeFileSync(join(ws, ".env"), "DEEPSEEK_API_KEY=do-workspace\nOPENCLAW_GATEWAY_TOKEN=abc\nBRAIN_PERFIL=do-env\nTZ=UTC\n");
   const motor = join(ws, "motor");
@@ -140,7 +140,7 @@ test("rodar, local: chave de modelo e OPENCLAW_* de fora não chegam ao serviço
   }
 });
 
-test("rodar fora do modo local: o ambiente do filho é o de sempre, com o que veio de fora e sem o .env", () => {
+test("rodar outside local mode: child environment as usual, with outside values and without .env", () => {
   const ws = workspaceLocal({ perfil: "revy" });
   writeFileSync(join(ws, ".env"), "DEEPSEEK_API_KEY=do-workspace\n");
   const motor = join(ws, "motor");
@@ -151,18 +151,18 @@ test("rodar fora do modo local: o ambiente do filho é o de sempre, com o que ve
     rodar(nome, { raiz: ws, motor, node: NODE, executar: (comando, args, opcoes) => ((env = opcoes.env), { status: 0 }), ...extra });
     return env;
   };
-  // Linux: bash do PATH, nada muda no PATH.
+  // Linux: PATH bash, nothing changes in PATH.
   assert.deepEqual(envDe("painel", { bash: "bash", ambiente: { ...base, PATH: "/usr/bin" } }), {
     ...base, PATH: "/usr/bin", BRAIN_PERFIL: "revy", BRAIN_MOTOR: motor, BRAIN_WORKSPACE: ws,
   });
-  // Windows: Git Bash na frente, uma chave só.
+  // Windows: Git Bash first, one key only.
   assert.deepEqual(envDe("gateway", { bash, ambiente: { ...base, PATH: "velho", Path: "atual", BRAIN_PERFIL: "outro", BRAIN_RAIZ: "C:\\outro" } }), {
     ...base, Path: [dirname(bash), resolve(dirname(bash), "..", "usr", "bin"), "atual"].join(delimiter),
     BRAIN_PERFIL: "outro", BRAIN_MOTOR: motor, BRAIN_WORKSPACE: ws, BRAIN_RAIZ: ws, BRAIN_SERVICO_LOG: join(ws, ".git", "brain-servico-gateway.log"),
   });
 });
 
-// Duas instalações no mesmo PC: o gateway deste workspace, o de outro workspace (com nome parecido), os órfãos.
+// Two installations on same PC: this workspace's gateway, another's (similar name), orphans.
 function processosDeDoisWorkspaces(ws) {
   return [
     { ProcessId: 20, CommandLine: linhaDoServico("gateway", ws) },
@@ -175,7 +175,7 @@ function processosDeDoisWorkspaces(ws) {
   ];
 }
 
-test("reiniciar no Windows, local: mata só o gateway deste workspace e o órfão do perfil do cliente.json", () => {
+test("restart on Windows, local: kills only this workspace gateway and cliente.json profile orphan", () => {
   const ws = workspaceLocal();
   const s = sistema(processosDeDoisWorkspaces(ws));
   const r = reiniciar(["gateway"], { raiz: ws, plataforma: "win32", ambiente: {}, executar: s.executar, pidProprio: 1 });
@@ -184,7 +184,7 @@ test("reiniciar no Windows, local: mata só o gateway deste workspace e o órfã
   assert.deepEqual(s.chamadas.filter((c) => c[0] === "schtasks"), [["schtasks", "/Run", "/TN", "revy-gateway"]]);
 });
 
-test("parar mata a mesma árvore e não dispara a tarefa", () => {
+test("parar kills same tree and does not fire task", () => {
   const ws = workspaceLocal();
   const s = sistema(processosDeDoisWorkspaces(ws));
   const r = parar(["gateway"], { raiz: ws, plataforma: "win32", ambiente: {}, executar: s.executar, pidProprio: 1 });
@@ -195,7 +195,7 @@ test("parar mata a mesma árvore e não dispara a tarefa", () => {
   assert.throws(() => parar(["nada"], { raiz: ws, plataforma: "win32", executar: s.executar }), /serviço desconhecido: nada/);
 });
 
-test("reiniciar sem raiz (o vigia, dentro da tarefa): vale o BRAIN_WORKSPACE do ambiente, e só o deste workspace morre", () => {
+test("restart without root (watchdog, inside task): environment BRAIN_WORKSPACE counts, only this workspace's dies", () => {
   const ws = workspaceLocal();
   const s = sistema(processosDeDoisWorkspaces(ws));
   const r = reiniciar(["gateway"], { plataforma: "win32", ambiente: { BRAIN_WORKSPACE: ws }, executar: s.executar, pidProprio: 1 });
@@ -203,13 +203,13 @@ test("reiniciar sem raiz (o vigia, dentro da tarefa): vale o BRAIN_WORKSPACE do 
   assert.deepEqual(s.chamadas.filter((c) => c[0] === "schtasks"), [["schtasks", "/Run", "/TN", "revy-gateway"]]);
 });
 
-test("local sem perfil: nunca mata o gateway do perfil padrão do OpenClaw", () => {
+test("local without profile: never kills OpenClaw default profile gateway", () => {
   const ws = workspaceLocal({ local: true, prefixoUnits: "revy-" });
   const s = sistema(processosDeDoisWorkspaces(ws));
   assert.deepEqual(parar(["gateway"], { raiz: ws, plataforma: "win32", ambiente: {}, executar: s.executar, pidProprio: 1 })[0].mortos, [20]);
 });
 
-test("BRAIN_PERFIL de outro brain no shell: parar e reiniciar, local, deixam vivo o gateway dele; fora do modo local vale o do shell", () => {
+test("another brain's BRAIN_PERFIL in shell: stop and restart, local, leave its gateway alive; outside local, shell counts", () => {
   const orfao = (ProcessId, perfil) => ({ ProcessId, CommandLine: `"${NODE}" C:\\motor\\openclaw.mjs --profile ${perfil} gateway` });
   const processos = [orfao(40, "revy"), orfao(41, "outro")];
   const opcoes = (raiz) => ({ raiz, plataforma: "win32", ambiente: { BRAIN_PERFIL: "outro" }, executar: sistema(processos).executar, pidProprio: 1 });
@@ -220,7 +220,7 @@ test("BRAIN_PERFIL de outro brain no shell: parar e reiniciar, local, deixam viv
   assert.deepEqual(reiniciar(["gateway"], opcoes(workspaceLocal({ perfil: "revy" })))[0].mortos, [41]);
 });
 
-test("lista de processos: local pede UTF-8 ao PowerShell; fora do modo local, o comando é o de sempre", () => {
+test("process list: local asks PowerShell for UTF-8; outside local mode, command as usual", () => {
   const scriptDe = (cliente) => {
     const s = sistema([]);
     parar(["gateway"], { raiz: workspaceLocal(cliente), plataforma: "win32", ambiente: {}, executar: s.executar });
@@ -232,9 +232,9 @@ test("lista de processos: local pede UTF-8 ao PowerShell; fora do modo local, o 
   assert.equal(scriptDe({}), "Get-CimInstance Win32_Process | Select-Object ProcessId,CommandLine | ConvertTo-Json -Compress");
 });
 
-test("pasta com acento: o PowerShell de verdade devolve a linha do processo certa", { skip: process.platform !== "win32" && "só no Windows" }, async (t) => {
+test("accented folder: real PowerShell returns right process line", { skip: process.platform !== "win32" && "só no Windows" }, async (t) => {
   const raiz = "C:\\Users\\João Conceição\\brain";
-  // Um node parado com a cara do serviço. Só ele é encerrado, pelo próprio filho que este teste abriu.
+  // A stopped node looking like service. Only it is ended, by the child this test opened.
   const filho = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)", "servico.mjs", "rodar", "gateway", "--raiz", raiz], { stdio: "ignore", windowsHide: true });
   t.after(() => filho.kill());
   await once(filho, "spawn");
@@ -244,7 +244,7 @@ test("pasta com acento: o PowerShell de verdade devolve a linha do processo cert
   assert.equal(achado.pai, process.pid);
 });
 
-test("pausar desliga as cinco tarefas antes de matar, porque todas disparam sozinhas; retomar liga de novo", () => {
+test("pausar disables five tasks before killing, since all fire alone; retomar enables again", () => {
   const ws = workspaceLocal();
   const s = sistema([...processosDeDoisWorkspaces(ws), { ProcessId: 50, CommandLine: linhaDoServico("vigia", ws) }, { ProcessId: 51, CommandLine: linhaDoServico("vigia", "C:\\outro") }]);
   const opcoes = { raiz: ws, plataforma: "win32", ambiente: { BRAIN_PERFIL: "outro" }, executar: s.executar, pidProprio: 1 };
@@ -256,9 +256,9 @@ test("pausar desliga as cinco tarefas antes de matar, porque todas disparam sozi
   assert.deepEqual(s.chamadas, CONJUNTO_LOCAL.map((n) => ["schtasks", "/Change", "/TN", `revy-${n}`, "/ENABLE"]));
 });
 
-test("pausar e retomar: tarefa que não existe passa; a que existe, ou que não dá para conferir, é dita, e o pausar não mata nada", () => {
+test("pausar and retomar: missing task passes; existing or uncheckable one is said, and pausar kills nothing", () => {
   const ws = workspaceLocal();
-  // `lista`: o que o agendador responde quando se pergunta quais tarefas existem.
+  // `lista`: what scheduler answers when asked which tasks exist.
   const que = (lista) => {
     const s = sistema([]);
     const executar = (comando, args) => {
@@ -271,7 +271,7 @@ test("pausar e retomar: tarefa que não existe passa; a que existe, ou que não 
   const semTarefa = que({ status: 0, stdout: JSON.stringify([{ nome: "revy-gateway", linha: "x" }]), stderr: "" });
   pausar(semTarefa.opcoes);
   assert.deepEqual(retomar(semTarefa.opcoes), []);
-  // O Ctrl-C derruba também estes filhos: pergunta sem resposta não é tarefa que não existe.
+  // Ctrl-C also takes these children down: unanswered question is not nonexistent task.
   for (const lista of [{ status: 0, stdout: JSON.stringify({ nome: "revy-vigia", linha: "x" }), stderr: "" }, { status: 1, stdout: "", stderr: "" }]) {
     const recusa = que(lista);
     assert.throws(() => pausar(recusa.opcoes), /não desliguei a tarefa revy-vigia/);
@@ -280,7 +280,7 @@ test("pausar e retomar: tarefa que não existe passa; a que existe, ou que não 
   }
 });
 
-test("dentroDeServico: acha o serviço acima deste processo, só se é deste workspace", () => {
+test("dentroDeServico: finds service above this process, only if this workspace's", () => {
   const ws = workspaceLocal();
   const processos = (raiz) => [
     { ProcessId: 10, ParentProcessId: 2, CommandLine: linhaDoServico("painel", raiz) },
@@ -297,7 +297,7 @@ test("dentroDeServico: acha o serviço acima deste processo, só se é deste wor
   assert.equal(em(ws, 99), null);
 });
 
-test("trava do git que um serviço morto deixou: sai só em instalação local, sem processo dela e sem git nenhum rodando", () => {
+test("git lock left by dead service: leaves only on local install, without its process and no git running", () => {
   const ws = workspaceLocal(CLIENTE_MAC);
   const trava = join(ws, ".git", "index.lock");
   const porPs = (linhas) => ({ status: 0, stdout: linhas.map((l, i) => `${i + 10} 1 ${l}`).join("\n"), stderr: "" });
@@ -320,7 +320,7 @@ test("trava do git que um serviço morto deixou: sai só em instalação local, 
   }
 });
 
-test("dentroDeServico no Linux: o cgroup deste processo diz a unit, mesmo solto do pai; só vale a deste workspace", () => {
+test("dentroDeServico on Linux: this process cgroup tells unit, even detached from parent; only this workspace's counts", () => {
   const ws = workspaceLocal(CLIENTE_MAC);
   const executar = () => assert.fail("basta ler o cgroup");
   const em = (cgroup) => dentroDeServico({ raiz: ws, plataforma: "linux", executar, cgroup: () => cgroup });
@@ -331,7 +331,7 @@ test("dentroDeServico no Linux: o cgroup deste processo diz a unit, mesmo solto 
   assert.equal(dentroDeServico({ raiz: ws, plataforma: "linux", executar, cgroup: () => { throw new Error("ENOENT"); } }), null);
 });
 
-test("dentroDeServico no macOS: pelo nome que o launchd põe no ambiente ou pelo serviço acima deste processo, só o deste workspace", () => {
+test("dentroDeServico on macOS: by name launchd puts in environment or by service above, only this workspace's", () => {
   const ws = workspaceLocal(CLIENTE_MAC);
   const servico = (nome, raiz) => `/usr/local/bin/node --env-file=${join(raiz, ".env")} /opt/motor/ops/operacao/servico.mjs rodar ${nome}`;
   const ps = (raiz) => `    1     0 /sbin/launchd\n   10     1 ${servico("painel", raiz)}\n   11    10 node server.mjs\n   12    11 claude\n   13    12 node ops/operacao/instalar.mjs --atualizar\n   30     1 openclaw --profile revy gateway\n   31    30 node instalar.mjs\n   40     1 -zsh\n`;
@@ -348,13 +348,13 @@ test("dentroDeServico no macOS: pelo nome que o launchd põe no ambiente ou pelo
   assert.throws(() => dentroDeServico({ raiz: ws, plataforma: "darwin", pidProprio: 1, ambiente: {}, executar: () => ({ status: 1, stdout: "", stderr: "negado" }) }), /não consegui listar os processos: negado/);
 });
 
-test("reiniciar local sem nome: só gateway e painel (não há tarefa do túnel)", () => {
+test("local restart without name: only gateway and dashboard (no tunnel task)", () => {
   const ws = workspaceLocal();
   const s = sistema([]);
   assert.deepEqual(reiniciar([], { raiz: ws, plataforma: "win32", ambiente: {}, executar: s.executar, pidProprio: 1 }).map((x) => x.nome), ["gateway", "painel"]);
 });
 
-test("ehDoServico com raiz: --raiz igual sem diferença de caixa, com \\ ou /, com ou sem aspas; nome parecido não casa", () => {
+test("ehDoServico with root: --raiz equal ignoring case, with \\ or /, quoted or not; similar name no match", () => {
   const raiz = "C:\\Users\\Amigo\\brain";
   const linha = (r) => `node C:\\motor\\ops\\operacao\\servico.mjs rodar gateway --raiz ${r}`;
   assert.equal(ehDoServico("gateway", linha('"C:\\Users\\Amigo\\brain"'), raiz), true);
@@ -365,14 +365,14 @@ test("ehDoServico com raiz: --raiz igual sem diferença de caixa, com \\ ou /, c
   assert.equal(ehDoServico("gateway", linha('"C:\\Users\\Amigo"'), raiz), false);
   assert.equal(ehDoServico("gateway", "node C:\\motor\\ops\\operacao\\servico.mjs rodar gateway", raiz), false);
   assert.equal(ehDoServico("painel", linha(raiz), raiz), false);
-  // Sem raiz, como antes: qualquer workspace.
+  // Without root, as before: any workspace.
   assert.equal(ehDoServico("gateway", linha('"C:\\outro"')), true);
 });
 
-// ---- macOS e Linux, modo local ----
+// ---- macOS and Linux, local mode ----
 const CLIENTE_MAC = { local: true, perfil: "revy", prefixoUnits: "revy-", rotuloMac: "dev.revy." };
 const MOTOR = "/opt/motor";
-// `executar` falso: guarda [comando, ...args]; `respostas` troca a resposta de uma chamada pela linha dela.
+// fake `executar`: keeps [command, ...args]; `respostas` swaps a call's answer by its line.
 function falso(respostas = {}) {
   const chamadas = [];
   const executar = (comando, args) => {
@@ -384,7 +384,7 @@ function falso(respostas = {}) {
 const casaTemporaria = () => mkdtempSync(join(tmpdir(), "servico-casa-"));
 const agentes = (casa) => join(casa, "Library", "LaunchAgents");
 
-test("macOS local: seis plists em ~/Library/LaunchAgents, com TZ, carregados por bootstrap; nunca o ai.openclaw.gateway", () => {
+test("local macOS: six plists in ~/Library/LaunchAgents, with TZ, loaded by bootstrap; never ai.openclaw.gateway", () => {
   const ws = workspaceLocal(CLIENTE_MAC);
   const casa = casaTemporaria();
   const { chamadas, executar } = falso();
@@ -403,7 +403,7 @@ test("macOS local: seis plists em ~/Library/LaunchAgents, com TZ, carregados por
   assert.ok(r.passos.every((p) => typeof p.linha === "string" && p.linha.startsWith("launchctl ")));
 });
 
-test("macOS local: o bootstrap tenta de novo enquanto o bootout não terminou", () => {
+test("local macOS: bootstrap retries while bootout has not finished", () => {
   const ws = workspaceLocal(CLIENTE_MAC);
   const casa = casaTemporaria();
   const alvo = `launchctl bootstrap gui/501 ${join(agentes(casa), "dev.revy.gateway.plist")}`;
@@ -421,7 +421,7 @@ test("macOS local: o bootstrap tenta de novo enquanto o bootout não terminou", 
   assert.equal(r.passos.length, 12);
 });
 
-test("macOS local: bootstrap recusado cinco vezes para e diz qual", () => {
+test("local macOS: bootstrap refused five times stops and says which", () => {
   const ws = workspaceLocal(CLIENTE_MAC);
   const casa = casaTemporaria();
   const plist = join(agentes(casa), "dev.revy.gateway.plist");
@@ -433,7 +433,7 @@ test("macOS local: bootstrap recusado cinco vezes para e diz qual", () => {
   assert.ok(!chamadas.some((c) => c.join(" ").includes("dev.revy.painel")));
 });
 
-test("macOS local: remover tira e apaga; reiniciar usa kickstart -k; estado lê launchctl print", () => {
+test("local macOS: remove unloads and deletes; restart uses kickstart -k; status reads launchctl print", () => {
   const ws = workspaceLocal(CLIENTE_MAC);
   const casa = casaTemporaria();
   instalar({ raiz: ws, motor: MOTOR, node: "/usr/local/bin/node", plataforma: "darwin", executar: falso().executar, casa, uid: 501 });
@@ -454,25 +454,25 @@ test("macOS local: remover tira e apaga; reiniciar usa kickstart -k; estado lê 
   assert.deepEqual(linhas[1], { nome: "painel", rotulo: "dev.revy.painel", instalada: false });
 });
 
-test("Linux local: units em ~/.config/systemd/user, daemon-reload e enable --now do timer ou do service; só o conjunto local", () => {
+test("local Linux: units in ~/.config/systemd/user, daemon-reload and enable --now of timer or service; local set only", () => {
   const ws = workspaceLocal(CLIENTE_MAC);
   const casa = casaTemporaria();
   const { executar, linhas } = falso();
   instalar({ raiz: ws, motor: MOTOR, node: "/usr/bin/node", plataforma: "linux", executar, casa });
   const pasta = join(casa, ".config", "systemd", "user");
   assert.deepEqual(readdirSync(pasta).sort(), ["revy-gateway.service", "revy-painel.service", "revy-timer-lento.service", "revy-timer-lento.timer", "revy-timer.service", "revy-timer.timer", "revy-vigia.service", "revy-vigia.timer", "revy-whatsapp-pessoal.service"]);
-  // O WhatsApp pessoal fica só instalado: quem o liga é o painel ou o timer.
+  // Personal WhatsApp only installed: dashboard or timer turns it on.
   assert.deepEqual(linhas(), ["systemctl --user daemon-reload", ...["revy-gateway.service", "revy-painel.service", "revy-timer.timer", "revy-timer-lento.timer", "revy-vigia.timer"].map((u) => `systemctl --user enable --now ${u}`)]);
   assert.match(readFileSync(join(pasta, "revy-gateway.service"), "utf8"), /Environment=TZ=America\/Sao_Paulo/);
 });
 
-test("Linux local: systemctl recusado para e diz qual", () => {
+test("local Linux: refused systemctl stops and says which", () => {
   const ws = workspaceLocal(CLIENTE_MAC);
   const { executar } = falso({ "systemctl --user enable --now revy-painel.service": { status: 1, stdout: "", stderr: "Failed\n" } });
   assert.throws(() => instalar({ raiz: ws, motor: MOTOR, node: "/usr/bin/node", plataforma: "linux", executar, casa: casaTemporaria() }), /systemctl --user recusou revy-painel\.service \(código 1\): Failed/);
 });
 
-test("Linux local: remover desliga, apaga e recarrega; estado só olha o conjunto local", () => {
+test("local Linux: remove disables, deletes and reloads; status looks at local set only", () => {
   const ws = workspaceLocal(CLIENTE_MAC);
   const casa = casaTemporaria();
   instalar({ raiz: ws, motor: MOTOR, node: "/usr/bin/node", plataforma: "linux", executar: falso().executar, casa });
@@ -484,7 +484,7 @@ test("Linux local: remover desliga, apaga e recarrega; estado só olha o conjunt
   assert.deepEqual(lista.map((l) => l.nome), [...CONJUNTO_LOCAL]);
 });
 
-test("registros: o motor e o workspace que cada serviço registrado aponta, lidos da tarefa, do plist ou da unit", () => {
+test("registros: engine and workspace each registered service points to, read from task, plist or unit", () => {
   const ws = workspaceLocal(CLIENTE_MAC);
   const motor = "C:\\Users\\João\\meu motor";
   const raiz = "C:\\Users\\João\\brain";
@@ -513,7 +513,7 @@ test("registros: o motor e o workspace que cada serviço registrado aponta, lido
   }
 });
 
-test("registros: plist ou unit vazio, cortado ou ilegível não é de ninguém e diz o arquivo; inteiro e sem as raízes é de outro programa", () => {
+test("registros: empty, cut or unreadable plist or unit is nobody's and names file; whole without roots is other program", () => {
   const ws = workspaceLocal(CLIENTE_MAC);
   for (const [plataforma, rotulo, pasta, nome, inteiro] of [
     ["darwin", "dev.revy.gateway", agentes, "dev.revy.gateway.plist", "<plist version=\"1.0\"><dict><key>Label</key><string>x</string></dict></plist>"],
@@ -524,7 +524,7 @@ test("registros: plist ou unit vazio, cortado ou ilegível não é de ninguém e
     instalar({ raiz: ws, motor: MOTOR, node: "/usr/bin/node", plataforma, executar: falso().executar, casa, uid: 501 });
     const arquivo = join(pasta(casa), nome);
     const bom = readFileSync(arquivo, "utf8");
-    const noCaminho = bom.indexOf(MOTOR.split("\\").join(plataforma === "linux" ? "/" : "\\"), bom.indexOf("BRAIN_MOTOR")) + 2; // "C:" ou "/x": metade do caminho não é o caminho
+    const noCaminho = bom.indexOf(MOTOR.split("\\").join(plataforma === "linux" ? "/" : "\\"), bom.indexOf("BRAIN_MOTOR")) + 2; // "C:" or "/x": half a path is not the path
     for (const texto of ["", bom.slice(0, 60), bom.slice(0, noCaminho)]) {
       writeFileSync(arquivo, texto);
       assert.deepEqual(ler(), [{ rotulo, motor: null, workspace: null, arquivo }], JSON.stringify(texto));
@@ -532,17 +532,17 @@ test("registros: plist ou unit vazio, cortado ou ilegível não é de ninguém e
     writeFileSync(arquivo, inteiro);
     assert.deepEqual(ler(), [{ rotulo, motor: null, workspace: null, alheio: true }]);
     rmSync(arquivo);
-    mkdirSync(arquivo); // existe e o readFileSync não lê
+    mkdirSync(arquivo); // exists and readFileSync does not read
     assert.deepEqual(ler(), [{ rotulo, motor: null, workspace: null, arquivo }]);
   }
 });
 
-test("plist e unit entram inteiros: escritos ao lado e trocados de nome, sem sobra na pasta", () => {
+test("plist and unit enter whole: written aside and renamed, no leftover in folder", () => {
   for (const [plataforma, pasta, nome] of [["darwin", agentes, "dev.revy.gateway.plist"], ["linux", (casa) => join(casa, ".config", "systemd", "user"), "revy-gateway.service"]]) {
     const casa = casaTemporaria();
     const opcoes = { raiz: workspaceLocal(CLIENTE_MAC), motor: MOTOR, node: "/usr/bin/node", plataforma, executar: falso().executar, casa, uid: 501 };
     instalar(opcoes);
-    // Um segundo nome do arquivo antigo: gravar por cima mudaria os dois; trocar de nome deixa este como estava.
+    // A second name of old file: writing over would change both; renaming leaves it as it was.
     const antigo = join(casa, "antigo");
     writeFileSync(join(pasta(casa), nome), "antigo");
     linkSync(join(pasta(casa), nome), antigo);
@@ -553,7 +553,7 @@ test("plist e unit entram inteiros: escritos ao lado e trocados de nome, sem sob
   }
 });
 
-test("fora do modo local, macOS e Linux continuam sem instalador", () => {
+test("outside local mode, macOS and Linux still without installer", () => {
   const wsNaoLocal = workspaceLocal({ prefixoUnits: "brain-" });
   const { chamadas, executar } = falso();
   for (const plataforma of ["darwin", "linux"]) {
@@ -564,9 +564,9 @@ test("fora do modo local, macOS e Linux continuam sem instalador", () => {
   assert.deepEqual(chamadas, []);
 });
 
-// Digest das units da VPS (não local) gerado ANTES da mudança da Tarefa 8: a VPS tem de seguir igual. O do timer mudou de
-// propósito em 21b7f92 (TimeoutStartSec de 30 para 70 min, rotina com 30 min no gateway).
-test("fora do modo local, as units do Linux saem idênticas às de antes", () => {
+// Digest of VPS units (not local) generated BEFORE Task 8 change: VPS must stay equal. The timer one changed on
+// purpose in 21b7f92 (TimeoutStartSec 30 to 70 min, routine with 30 min on gateway).
+test("outside local mode, Linux units come identical to before", () => {
   const esperado = {
     gateway: "afff22cb26f7628b", painel: "6ac5149158daff6e", tunel: "bf20cc611f3239f6", xvfb: "9adb1bb66803c4fa", novnc: "4fe4bde52af880de",
     navegador: "9c552fb2bbcd62f2", timer: "d95e9de7475cf5c8", "timer-lento": "74f4c9765acd4098", vigia: "34ceff87b7fd6f02",
@@ -578,7 +578,7 @@ test("fora do modo local, as units do Linux saem idênticas às de antes", () =>
   }
 });
 
-test("app do Mac: parar e reiniciar acham o serviço pela raiz inteira, derrubam a árvore e não chamam o launchd", () => {
+test("Mac app: stop and restart find service by whole root, take down tree and do not call launchd", () => {
   const ws = workspaceLocal();
   const no = "/Applications/Revy.app/Contents/MacOS/node", servico = (nome, raiz) => `${no} /m/ops/operacao/servico.mjs rodar ${nome} --raiz ${raiz}`;
   const ps = `   10     1 ${servico("gateway", ws)}\n   11    10 openclaw-gateway\n   12    11 ${no} mcp.mjs\n   20     1 ${servico("painel", ws)}\n   21    20 ${no} server.mjs\n   30     1 ${servico("gateway", `${ws} 2`)}\n   40     1 openclaw --profile outro gateway\n`;

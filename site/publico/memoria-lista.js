@@ -1,10 +1,10 @@
 import { tx } from './idioma.mjs';
 import { PERSONAGENS } from '/personagens.mjs';
 import { pegarRapido } from '/pegar-rapido.mjs';
-// Memória (só o dono): o que o agente guarda sobre ele, com Editar, Esquecer (com Desfazer) e Ensinar.
-// Na estante, o caderno da pessoa (quem ela é e os fatos gerais), o da Revy (preferências que valem para todos) e o de cada agente que
-// anota sozinho ("Aprende com você"). Desligado, o caderno só abre pelo endereço, que Configurar traz.
-// O servidor monta a lista e dá um id a cada item; a tela só devolve o id e o texto que mostrou.
+// Memory (owner only): what the agent keeps about them, with Edit, Forget (with Undo) and Teach.
+// On the shelf, the person's notebook (who they are and general facts), Revy's (preferences valid for all) and that of each agent that
+// takes notes by itself ("Learns with you"). Turned off, the notebook only opens by the address, which Settings brings.
+// The server builds the list and gives an id to each item; the screen only returns the id and the text it showed.
 const MESES = [tx('jan'), tx('fev'), tx('mar'), tx('abr'), tx('mai'), tx('jun'), tx('jul'), tx('ago'), tx('set'), tx('out'), tx('nov'), tx('dez')];
 const el = (tag, classe, texto) => { const e = document.createElement(tag); if (classe) e.className = classe; if (texto != null) e.textContent = texto; return e; };
 const dataCurta = (d, hoje = new Date()) => {
@@ -27,8 +27,8 @@ export async function montarMemoria({ pedir, avisar, csrf }) {
     if (!r.ok) throw new Error();
     const d = await r.json(); d.agentes ??= []; return d;
   };
-  // `guardado`: na abertura, a lista vem do que o navegador guardou (pegar-rapido.mjs) e a da rede, se mudou, redesenha;
-  // menos no meio de uma edição ou de um Esquecer que ainda pode ser desfeito. Depois disso, sempre da rede.
+  // `guardado`: on opening, the list comes from what the browser kept (pegar-rapido.mjs) and the network's, if changed, redraws;
+  // except mid-edit or mid-Forget that can still be undone. After that, always from the network.
   async function carregar({ guardado = false } = {}) {
     const url = '/api/perfil/memoria';
     dados = await receber(await (guardado ? pegarRapido(url, async (r) => {
@@ -36,12 +36,12 @@ export async function montarMemoria({ pedir, avisar, csrf }) {
         const novo = await receber(r);
         if (raiz.querySelector('.mem-edita') || todos().some((i) => i.saindo)) return;
         dados = novo; desenhar();
-      } catch { /* erro depois do guardado: fica a lista na tela */ }
+      } catch { /* error after the stored copy: the list stays on screen */ }
     }) : fetch(url, { cache: 'no-store' })));
     desenhar();
   }
-  // Outro lugar mudou o arquivo: a lista é relida e a pessoa é avisada.
-  const recarregar = async e => { try { await carregar(); } catch { /* fica a lista de antes */ } avisar(e.message); };
+  // Another place changed the file: the list is reread and the person is warned.
+  const recarregar = async e => { try { await carregar(); } catch { /* the previous list stays */ } avisar(e.message); };
 
   function linha(item, { rotulo = false, data = false } = {}) {
     const li = el('li', 'mem-item'); li.dataset.id = item.id;
@@ -85,20 +85,20 @@ export async function montarMemoria({ pedir, avisar, csrf }) {
     entrada.focus(); entrada.select();
   }
 
-  // Some na hora; só vai ao servidor quando o aviso com Desfazer vai embora (como apagar conversa).
-  // Esquecer uma linha puxa as de baixo do mesmo arquivo uma posição para cima: os ids acompanham.
+  // Vanishes at once; only goes to the server when the notice with Undo goes away (like deleting a conversation).
+  // Forgetting a line pulls those below in the same file one position up: the ids follow.
   function esquecerItem(item, li) {
     const irmaos = [...li.parentElement.children], pos = irmaos.indexOf(li);
     const proximo = () => { const bts = li.parentElement?.querySelectorAll('.mem-item:not([hidden]) .mem-bt:first-of-type'); return bts?.[Math.min(pos, bts.length - 1)] ?? campo; };
     li.hidden = true; item.saindo = true; recontar();
-    // Trocou de caderno nesse meio tempo: a linha volta quando o caderno dela for desenhado de novo.
+    // Switched notebook meanwhile: the line returns when its notebook is drawn again.
     const volta = () => { delete item.saindo; li.hidden = false; recontar(); if (!li.isConnected && !caderno.querySelector('.editando')) desenharCaderno(); };
     avisar(tx('Esquecido.'), {
       ms: 6000, focar: true,
       acao: { texto: tx('Desfazer'), fazer: () => { volta(); li.querySelector('.mem-bt')?.focus(); } },
       aoSumir: async motivo => {
         try {
-          // Página saindo: o fetch normal pode ser cortado; keepalive termina o envio (a resposta ninguém lê).
+          // Page leaving: a normal fetch may be cut; keepalive finishes the send (nobody reads the response).
           if (motivo === 'saida') { fetch('/api/perfil/memoria/esquecer', { method: 'POST', keepalive: true, headers: { 'content-type': 'application/json', 'x-painel-csrf': csrf() }, body: JSON.stringify({ id: item.id, antes: item.texto }) }).catch(() => {}); return; }
           await pedir('/api/perfil/memoria/esquecer', { id: item.id, antes: item.texto });
           const [pref, n] = [item.id.slice(0, item.id.lastIndexOf(':')), Number(item.id.slice(item.id.lastIndexOf(':') + 1))];
@@ -111,7 +111,7 @@ export async function montarMemoria({ pedir, avisar, csrf }) {
     });
   }
 
-  // ---- estante e caderno. O caderno aberto vem do endereço (?agente=<id>); sem ele, o da pessoa.
+  // ---- shelf and notebook. The open notebook comes from the address (?agente=<id>); without it, the person's.
   const vivos = itens => itens.filter(i => !i.saindo);
   const aberto = () => dados.agentes.find(a => a.id === new URLSearchParams(location.search).get('agente')) ?? null;
   const daPessoa = () => [...dados.quem, ...dados.lembro, ...dados.areas.flatMap(a => a.itens)];
@@ -119,7 +119,7 @@ export async function montarMemoria({ pedir, avisar, csrf }) {
     const n = vivos(a ? a.itens : daPessoa()).length;
     return n ? `${n} ${n === 1 ? tx('anotação') : tx('anotações')}` : tx('em branco');
   };
-  // A grossura do caderno acompanha quantas anotações ele tem. O CSP barra style="": vai pelo CSSOM.
+  // The notebook thickness follows how many notes it has. CSP blocks style="": goes through CSSOM.
   const engrossar = (e, a) => e.style.setProperty('--folhas', Math.min(9, 2 + vivos(a ? a.itens : daPessoa()).length));
   const cor = a => `cor-${a ? (PERSONAGENS.includes(a.personagem) ? a.personagem : 'revy') : 'voce'}`;
   const bicho = (a, classe) => { const i = el('img', classe); i.src = `/personagens/${PERSONAGENS.includes(a.personagem) ? a.personagem : 'revy'}.png`; i.alt = ''; i.width = i.height = 512; i.draggable = false; return i; };
@@ -138,13 +138,13 @@ export async function montarMemoria({ pedir, avisar, csrf }) {
     });
     return c;
   }
-  // Só quem anota fica na estante; o caderno aberto também, para a pessoa saber onde está.
+  // Only who takes notes stays on the shelf; the open notebook too, so the person knows where they are.
   const naEstante = () => [null, ...dados.agentes.filter(a => a.aprende || a === aberto())];
   const arrumar = () => { const certos = naEstante(); if ([...estante.children].map(c => c.dataset.caderno).join() !== certos.map(a => a?.id ?? '').join()) estante.replaceChildren(...certos.map(capa)); };
   const marcar = () => { arrumar(); const id = aberto()?.id ?? ''; for (const c of estante.children) { if (c.dataset.caderno === id) c.setAttribute('aria-current', 'page'); else c.removeAttribute('aria-current'); } };
   const recontar = () => { for (const c of estante.children) { const a = dados.agentes.find(x => x.id === c.dataset.caderno) ?? null; c.querySelector('small').textContent = contagem(a); engrossar(c, a); } engrossar(caderno, aberto()); };
 
-  // O personagem sai da capa e vai para a página, quando o navegador sabe fazer e a pessoa não pediu menos movimento.
+  // The character leaves the cover and goes to the page, when the browser can and the person did not ask for less motion.
   function abrir(a, c) {
     const trocar = () => { history.pushState(null, '', endereco(a)); desenharCaderno(); marcar(); };
     if (!document.startViewTransition || matchMedia('(prefers-reduced-motion:reduce)').matches) return trocar();
@@ -153,11 +153,11 @@ export async function montarMemoria({ pedir, avisar, csrf }) {
     if (novo) novo.style.viewTransitionName = 'bicho';
     document.startViewTransition(() => { if (novo) novo.style.viewTransitionName = ''; trocar(); });
   }
-  // O pé das capas fica atrás do caderno: focar uma não pode rolar a estante para baixo e cortar o nome.
+  // The cover feet stay behind the notebook: focusing one cannot scroll the shelf down and cut the name.
   estante.addEventListener('scroll', () => { if (estante.scrollTop) estante.scrollTop = 0; });
   addEventListener('popstate', () => { if (dados) { desenharCaderno(); marcar(); } });
 
-  const LIMITE = 12; // Lista maior abre inteira no "Ver as N".
+  const LIMITE = 12; // A longer list opens whole in "See all N".
   function lista(itens, opcoes) {
     const vis = vivos(itens), ul = el('ul', 'mem-lista'); ul.append(...vis.slice(0, LIMITE).map(i => linha(i, opcoes)));
     if (vis.length <= LIMITE) return [ul];
@@ -213,7 +213,7 @@ export async function montarMemoria({ pedir, avisar, csrf }) {
     folhas.append(esq, dir); caderno.className = `caderno ${cor(a)}`; engrossar(caderno, a); caderno.replaceChildren(folhas);
     document.title = tx`${a ? `${a.nome} · ` : ''}Memória · Revy Agents`;
   }
-  // Com muitos agentes a estante rola de lado: a capa do caderno aberto fica à vista.
+  // With many agents the shelf scrolls sideways: the open notebook's cover stays in view.
   const mostrarCapa = () => { const c = estante.querySelector('[aria-current]'); if (c) estante.scrollLeft = c.offsetLeft + c.offsetWidth / 2 - estante.clientWidth / 2; };
   function desenhar() {
     estante.replaceChildren(...naEstante().map(capa));
@@ -228,12 +228,12 @@ export async function montarMemoria({ pedir, avisar, csrf }) {
     try {
       const r = await pedir('/api/perfil/memoria/ensinar', { texto });
       dados.lembro.unshift(r.item); campo.value = ''; aviso('');
-      if (aberto()) history.pushState(null, '', endereco(null)); // o que se ensina aqui vale para todos: mostra onde ficou
+      if (aberto()) history.pushState(null, '', endereco(null)); // what is taught here applies to all: shows where it went
       desenhar(); avisar(tx('Guardado. Vale para todos os seus agentes.'));
     } catch (err) { aviso(err.message, true); campo.focus(); }
     b.disabled = false;
   });
   campo.addEventListener('input', () => aviso(''));
 
-  try { await carregar({ guardado: true }); raiz.hidden = false; requestAnimationFrame(mostrarCapa); } catch { /* sem leitura, a seção não aparece */ }
+  try { await carregar({ guardado: true }); raiz.hidden = false; requestAnimationFrame(mostrarCapa); } catch { /* without a read, the section does not appear */ }
 }

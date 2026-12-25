@@ -1,13 +1,13 @@
-// O fim de um arquivo de linhas JSON com `quando`, sem ler o arquivo todo: o crons.log cresce para sempre e a tela Monitor só quer 30 dias.
+// The end of a file of JSON lines with `quando`, without reading the whole file: crons.log grows forever and the Monitor screen only wants 30 days.
 import { closeSync, openSync, readSync, statSync } from "node:fs";
 
 const BLOCO = 256 * 1024, MAX_BYTES = 16 * 1024 * 1024;
-// Uma linha pode levar a hora que a rotina perdeu, dias atrás: só um punhado de linhas velhas seguidas diz que o começo chegou.
+// A line may carry the time the routine missed, days back: only a handful of old lines in a row says the start was reached.
 const AMOSTRA = 20;
 
 const quandoDe = (linha) => { try { return Date.parse(JSON.parse(linha).quando); } catch { return NaN; } };
 
-/** As linhas do fim do arquivo que cobrem de `desde` (ms) para cá. Pode trazer algumas mais velhas: quem chama confere a hora. */
+/** The lines at the end of the file covering from `desde` (ms) to now. May bring some older: the caller checks the time. */
 export function linhasDesde(arquivo, desde, { bloco = BLOCO, maxBytes = MAX_BYTES } = {}) {
   let tamanho;
   try { tamanho = statSync(arquivo).size; } catch { return []; }
@@ -19,7 +19,7 @@ export function linhasDesde(arquivo, desde, { bloco = BLOCO, maxBytes = MAX_BYTE
       inicio -= n;
       readSync(fd, parte, 0, n, inicio);
       buf = Buffer.concat([parte, buf]);
-      // A primeira linha pode ter vindo pela metade.
+      // The first line may have come in half.
       const horas = buf.toString("utf8").split("\n", AMOSTRA + 1).slice(1).map(quandoDe).filter(Number.isFinite);
       if (horas.length && Math.max(...horas) < desde) break;
     }

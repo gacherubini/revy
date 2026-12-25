@@ -1,5 +1,5 @@
-// O Google no Meu perfil: a janela que liga a conta e a que desliga. A ida sai daqui com a senha conferida (quem não tem senha só precisa
-// ter acabado de entrar); a volta cai em /perfil?google=..., que vira um aviso.
+// Google on My profile: the window linking the account and the one unlinking. The trip leaves here with password checked (who has none only needs
+// to have just signed in); return falls on /perfil?google=..., which becomes a notice.
 import { tx } from './idioma.mjs';
 import { campoDeSenha, comEntradaNova } from './criar-senha.mjs';
 import { googleNoApp } from './google-no-app.mjs';
@@ -12,7 +12,7 @@ const AVISOS = {
   ocupada: tx('Essa conta do Google já abre o perfil de outra pessoa.'),
 };
 
-// `desligou(google, criouSenha)`: a página guarda o que mudou. Quem não tinha senha acaba de criar uma.
+// `desligou(google, criouSenha)`: the page keeps what changed. Who had no password just created one.
 export function montarGoogle({ pedir: pedirUma, avisar, semSenha, desligou }) {
   const pedir = (rota, corpo) => comEntradaNova(() => pedirUma(rota, corpo)), campo = campoDeSenha($('g-senha'));
   const janela = $('google-janela'), form = $('google-form'), raiz = document.documentElement;
@@ -57,7 +57,7 @@ export function montarGoogle({ pedir: pedirUma, avisar, semSenha, desligou }) {
       else location.assign((await pedir('/api/perfil/google', corpo)).url);
     } catch (err) { dizer(err.message); } finally { livre(); }
   });
-  // Dentro do app o Google abre no navegador do computador. Enquanto isso a janela segue livre: clicar de novo abre outra vez.
+  // Inside the app Google opens in the computer's browser. Meanwhile the window stays free: clicking again opens again.
   async function peloApp(corpo, livre) {
     const esta = ++vez;
     try { if (await googleNoApp(async (doApp) => { const r = await pedir('/api/perfil/google', { ...corpo, ...doApp }); livre(); $('google-ir-texto').textContent = tx('Continue no navegador'); return r; })) return; }

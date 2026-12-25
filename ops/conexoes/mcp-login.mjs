@@ -1,5 +1,5 @@
-// Login de MCP remoto (autorização do MCP, spec 2025-06-18): descoberta, registro dinâmico, PKCE e troca do código.
-// Funções puras com `buscar` injetável. Os tokens ficam em estado/conexoes/<nome>.json (0600, fora do git) e nunca vão ao navegador.
+// Remote MCP login (MCP authorization, spec 2025-06-18): discovery, dynamic registration, PKCE and code exchange.
+// Pure functions with injectable `buscar`. Tokens are kept in estado/conexoes/<name>.json (0600, outside git) and never go to the browser.
 import { randomBytes, createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync, chmodSync } from 'node:fs';
 import { join } from 'node:path';
@@ -24,12 +24,12 @@ export function gravarConexao(raiz, nome, dados) {
 }
 
 /**
- * O `fetch` de um app: o que o servidor dele indica (login, token) só pode ser lugar público. O endereço que o dono digitou é livre,
- * porque pode ser um MCP da rede dele; o que veio do catálogo (`doCatalogo`), não.
+ * An app's `fetch`: what its server points to (login, token) may only be a public place. The address the owner typed is free,
+ * because it may be an MCP on their network; what came from the catalog (`doCatalogo`), no.
  */
 export const buscaDoApp = ({ url, doCatalogo, buscar }) => buscaPublica({ digitado: doCatalogo ? undefined : url, buscar });
 
-// Sem 401 não há OAuth: ou o servidor é aberto (`aberto`) ou pede um token colado.
+// Without 401 there is no OAuth: either the server is open (`aberto`) or it asks for a pasted token.
 export async function descobrir({ url, doCatalogo, buscar: pedir }) {
   if (!https(url)) throw falha('O endereço do MCP precisa começar com https://.');
   const buscar = buscaDoApp({ url, doCatalogo, buscar: pedir });

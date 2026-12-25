@@ -1,18 +1,18 @@
 #!/usr/bin/env node
-// Hook do Claude Code para `Agent` (módulo `subagentes`): até LIMITE ajudantes abertos por conversa, ajudante não abre
-// outro (o `claude` 2.1.332 dá `Agent` ao ajudante; sonda do card 4) e nada em segundo plano (a resposta espera todos). O tipo `fork` roda
-// sempre em segundo plano, mesmo sem `run_in_background`: a etapa encerra antes dele e o trabalho se perde.
-// Cada ajudante aberto é um arquivo `<pasta>/<session_id>/<tool_use_id>`: PreToolUse cria e conta, PostToolUse(Failure) apaga.
-// O processo que morre não roda o Post: o painel apaga a pasta da sessão quando o processo seguinte começa (ajudantes-pasta.mjs).
-// Criar antes de contar: dois PreToolUse ao mesmo tempo podem os dois negar, nunca os dois passar do limite.
-// Fail-closed no PreToolUse, como o trava-hook: negar é sair com 2 e o motivo no stderr.
-// `--limite N` troca o LIMITE do chat (a etapa do card passa o dela, permissoes.mjs); ilegível nega todo ajudante.
+// Claude Code hook for `Agent` (`subagentes` module): up to LIMITE open helpers per conversation, a helper does not open
+// another (`claude` 2.1.332 gives `Agent` to the helper; card 4 probe) and nothing in the background (the reply waits for all). The `fork` type
+// always runs in the background, even without `run_in_background`: the stage ends before it and the work is lost.
+// Each open helper is a file `<folder>/<session_id>/<tool_use_id>`: PreToolUse creates and counts, PostToolUse(Failure) deletes.
+// A process that dies does not run Post: the dashboard deletes the session folder when the next process starts (ajudantes-pasta.mjs).
+// Create before counting: two PreToolUse at the same time may both deny, never both go past the limit.
+// Fail-closed on PreToolUse, like trava-hook: denying is exiting with 2 and the reason on stderr.
+// `--limite N` swaps the chat LIMITE (the card stage passes its own, permissoes.mjs); unreadable denies every helper.
 import { mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { LIMITE } from "../agente/ajudantes.mjs";
 import { TEMPO_MAX_DO_TURNO_MS } from "./tempo-do-turno.mjs";
 
-// Nenhum turno do chat passa do teto (tempoMax em execucao.mjs): arquivo mais velho é de um claude que morreu.
+// No chat turn goes past the cap (tempoMax in execucao.mjs): an older file belongs to a claude that died.
 const VELHO_MS = TEMPO_MAX_DO_TURNO_MS;
 const ID = /^[\w-]{1,200}$/;
 
@@ -45,7 +45,7 @@ process.stdin.on("end", () => {
   for (const f of readdirSync(dir)) {
     const p = join(dir, f);
     let idade;
-    try { idade = Date.now() - statSync(p).mtimeMs; } catch { continue; } // outro hook apagou agora
+    try { idade = Date.now() - statSync(p).mtimeMs; } catch { continue; } // another hook deleted it just now
     if (idade > VELHO_MS) rmSync(p, { force: true }); else abertos++;
   }
   if (abertos > limite) { rmSync(meu, { force: true }); negar(`Já há ${limite} ajudantes rodando nesta conversa. Espere um terminar.`); }

@@ -1,4 +1,4 @@
-/* Notificações: sino no canto superior direito, painel que desce dele e aviso discreto. */
+/* Notifications: bell at the top right corner, panel dropping from it and discreet notice. */
 .notif-sino{position:fixed;z-index:9;top:12px;right:12px;width:44px;height:44px;padding:0;display:grid;place-items:center;border:1px solid var(--line);border-radius:12px;color:var(--muted);cursor:pointer;transition:color .2s,border-color .2s,background .2s}
 .notif-sino:hover,.notif-sino[aria-expanded=true]{color:var(--ink);border-color:var(--claro)}
 .notif-sino svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
@@ -17,7 +17,7 @@
 .notif-x{border:0;background:none;color:var(--muted);font-size:22px;line-height:1;width:44px;height:44px;border-radius:8px;cursor:pointer}
 .notif-x:hover{color:var(--ink);background:var(--raised)}
 .notif-x:focus-visible{outline:2px solid var(--gelo);outline-offset:-2px}
-/* Limpar: ação de texto, quieta, ao lado do fechar; só esconde do sino. A linha embaixo confirma e oferece Desfazer por 6 s. */
+/* Clear: a text action, quiet, beside close; only hides from the bell. The line below confirms and offers Undo for 6 s. */
 .notif-limpar{min-height:40px;padding:0 12px;border:0;border-radius:8px;background:none;color:var(--muted);font:600 13px Manrope,system-ui,sans-serif;cursor:pointer}
 .notif-limpar:hover:not(:disabled){color:var(--ink);background:var(--raised)}
 .notif-limpar:disabled{opacity:.45;cursor:default}
@@ -29,13 +29,13 @@
 .notif-desfazer:hover{background:var(--raised)}
 .notif-scroll{flex:1;min-height:0;overflow-y:auto;overflow-x:clip;overscroll-behavior:contain;scrollbar-gutter:stable}
 .notif-avisos{position:fixed;z-index:9;right:16px;top:64px;display:flex;flex-direction:column;gap:8px}
-/* O aviso simples do sino é o mesmo toast do resto do painel (toast.mjs, casca.css); aqui só o cartão da proposta. */
+/* The bell's simple notice is the same toast as the rest of the dashboard (toast.mjs, casca.css); here only the proposal card. */
 .notif-cartao{font:600 13px Manrope,system-ui,sans-serif;color:var(--ink);border:1px solid var(--claro);border-radius:10px;backdrop-filter:blur(14px);animation:notif-entra .3s var(--mola);transition:opacity .25s,transform .25s}
 .notif-cartao.saindo{opacity:0;transform:translateY(-6px)}
 @keyframes notif-entra{from{opacity:0;transform:translateY(-8px)}}
 @media(max-width:700px){.notif{left:8px;right:8px;top:56px;bottom:12px;width:auto}.notif-sino{right:8px;top:8px}}
 @media(prefers-reduced-motion:reduce){.notif,.notif-fundo,.notif-cartao,.notif-sino svg{transition:none;animation:none}}
-/* Colheita da semana, por dentro: agrupada por tipo. */
+/* Weekly harvest, inside: grouped by type. */
 .notif-colheita-corpo{display:grid;gap:14px;padding:4px 12px 14px}
 .notif-colheita-corpo>p{margin:0;color:var(--muted);font-size:12px}
 .col-grupo{display:grid;gap:6px;min-width:0}
@@ -50,7 +50,7 @@
 .col-numero b{font-size:22px;line-height:1.2;letter-spacing:-.03em}.col-numero span{color:var(--muted);font-size:12px}
 .col-bruto{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.55 var(--mono);color:var(--ink)}
 .col-itens{display:grid;gap:6px}
-/* Cartão de proposta da fila compartilhada: título em negrito, itens e Ver mais. */
+/* Shared queue proposal card: bold title, items and See more. */
 .notif-cartao{position:relative;display:grid;gap:6px;justify-items:start;padding:12px 44px 10px 16px;background:color-mix(in srgb,var(--surface) 97%,transparent);cursor:pointer;box-shadow:0 12px 34px rgba(0,0,0,.45)}
 .notif-cartao strong{font-size:14px;font-weight:650;line-height:1.4;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
 .notif-cartao ul{margin:0;padding:0 0 0 14px;display:grid;gap:2px;font-size:12px;font-weight:500;line-height:1.5;color:var(--muted)}
@@ -60,11 +60,11 @@
 .notif-cartao .notif-cartao-x{position:absolute;top:4px;right:4px;width:36px;height:36px;border:0;border-radius:6px;background:none;color:var(--muted);font-size:20px;line-height:1;cursor:pointer}
 .notif-cartao .notif-cartao-x:hover{color:var(--ink);background:var(--raised)}
 .notif-cartao button:focus-visible{outline:2px solid var(--gelo);outline-offset:1px}
-/* Linhas do cartão do sim (Para, Mensagem...), para decidir sabendo o quê. */
+/* Lines of the yes card (To, Message...), to decide knowing what. */
 .pedido-linhas{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 10px;margin:6px 0 2px;font-size:13px;line-height:1.5}
 .pedido-linhas dt{color:var(--muted)}
 .pedido-linhas dd{margin:0;overflow-wrap:anywhere;white-space:pre-line}
-/* "Ver review" no cartão do review (sino e Equipe) e o pop-up dele (review-popup.mjs). Texto da review sempre como texto. */
+/* "See review" on the review card (bell and Team) and its popup (review-popup.mjs). Review text always as text. */
 .ver-review{justify-self:start;display:inline-flex;align-items:center;min-height:44px;margin:6px 0 2px;padding:8px 14px;border:1px solid var(--line-forte,var(--line));border-radius:8px;background:transparent;color:var(--ink);font:650 13px Manrope,system-ui,sans-serif;cursor:pointer}
 .ver-review:hover{background:var(--hover)}
 .ver-review:focus-visible{outline:2px solid var(--gelo);outline-offset:2px}
@@ -101,10 +101,10 @@
 .rev-pop button:focus-visible,.rev-pop-link:focus-visible{outline:2px solid var(--gelo);outline-offset:2px}
 @media(max-width:560px){.rev-pop>header{padding-left:16px}.rev-pop-miolo{padding:18px 16px 22px}.rev-pop>footer{padding:10px 16px}.rev-pop-acoes button{flex:1 1 40%}.rev-pop-acoes button:last-child{margin-left:0}}
 @media(prefers-reduced-motion:reduce){.rev-pop[open]{animation:none}}
-/* Explicação em português no topo do pop-up da review; a review em inglês vem abaixo do subtítulo. */
+/* Portuguese explanation at the top of the review popup; the English review comes below the subtitle. */
 .rev-pop-explica{max-width:70ch;margin:0 0 20px;padding:14px 16px;border-left:3px solid var(--ink);background:var(--hover);font-size:16px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
 .rev-pop-sub{margin:22px 0 10px;font-size:13px;font-weight:650;color:var(--muted)}
-/* ---------- A gaveta: "Precisa de você" e "Para saber" (sino-itens.mjs monta cada item) ---------- */
+/* ---------- The drawer: "Needs you" and "For your information" (sino-itens.mjs builds each item) ---------- */
 .notif-scroll{padding-top:8px}
 .notif-grupo[hidden],.notif-push[hidden],.notif-vazio[hidden],.notif-dica[hidden]{display:none}
 .notif-grupo-titulo{display:flex;align-items:baseline;gap:8px;margin:12px 20px 8px;font:650 13px/1.4 Manrope,system-ui,sans-serif;color:var(--muted)}
@@ -117,7 +117,7 @@
 .notif-vazio{display:flex;align-items:center;gap:10px;margin:6px 20px 14px;color:var(--muted);font-size:13px}
 .notif-vazio::before{content:"✓";flex:none;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,var(--ok) 14%,var(--surface));color:var(--ok);font-weight:700;font-size:12px}
 
-/* Um item: rosto, o que aconteceu, o que fazer, uma ação. */
+/* An item: face, what happened, what to do, one action. */
 .notif-item{position:relative;display:grid;grid-template-columns:36px minmax(0,1fr);gap:4px 12px;padding:14px 12px;border-radius:12px;color:var(--ink);font-size:13px;line-height:1.5}
 .voce .notif-item{margin-bottom:6px;background:color-mix(in srgb,var(--warn) 6%,var(--surface))}
 .notif-item>*:not(.notif-rosto):not(.notif-dispensar){grid-column:2;min-width:0}
@@ -128,7 +128,7 @@
 .notif-rosto.cor-agenda{--c:#A05208}.notif-rosto.cor-vendas{--c:#2F7034}.notif-rosto.cor-atendimento{--c:#1F4FA8}.notif-rosto.cor-carreira{--c:#2A3F86}
 .notif-rosto.cor-prospeccao{--c:#7C2C8C}.notif-rosto.cor-ideias{--c:#7D5A00}.notif-rosto.cor-saude{--c:#3F6212}.notif-rosto.cor-professor{--c:#8F1D1D}.notif-rosto.cor-advogado{--c:#4A0F20}.notif-rosto.cor-medico{--c:#2B7A9B}.notif-rosto.cor-chef{--c:#8A5A2B}.notif-rosto.cor-viagem{--c:#0E6E73}.notif-rosto.cor-designer{--c:#A3285F}.notif-rosto.cor-dados{--c:#8F6400}.notif-rosto.cor-economias{--c:#1D3FB8}.notif-rosto.cor-rotina{--c:#1F4FA8}.notif-rosto.cor-pessoa{--c:#8A8A8A}
 :root:not([data-theme=light]) .notif-rosto.cor-revy{background:#3A3A3A}
-/* Aviso de agente: o rosto do personagem dentro do mesmo círculo, com a cor dele por trás. */
+/* Agent notice: the character face inside the same circle, with its color behind. */
 .notif-rosto.com-foto{overflow:hidden}.notif-rosto.com-foto img{width:100%;height:100%;object-fit:cover;display:block}
 .notif-titulo{margin:0;padding-right:28px;font-size:13.5px;font-weight:650;line-height:1.4;overflow-wrap:anywhere}
 .notif-fazer{margin:0;color:var(--muted);font-size:12.5px;white-space:pre-line;overflow-wrap:anywhere}
@@ -148,12 +148,12 @@
 .notif-mais-botao:hover{color:var(--ink)}
 .notif-pe{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;margin-top:8px}
 .notif-pri{display:inline-flex;align-items:center;min-height:40px;padding:0 16px;border:0;border-radius:8px;background:var(--acao);color:var(--on-accent);font:650 13px Manrope,system-ui,sans-serif;text-decoration:none;cursor:pointer}
-/* Link com cara de botão: .casa a{color:inherit} (painel.css) ganharia de .notif-pri e deixaria o texto na cor da página. */
+/* Link with a button look: .casa a{color:inherit} (painel.css) would beat .notif-pri and leave the text in page color. */
 a.notif-pri.notif-pri{color:var(--on-accent)}
 .notif-pri:hover{background:color-mix(in srgb,var(--acao) 85%,var(--surface))}
 .notif-sec{min-height:40px;padding:0 8px;border:0;border-radius:8px;background:none;color:var(--muted);font:600 13px Manrope,system-ui,sans-serif;cursor:pointer}
 .notif-sec:hover{color:var(--ink);background:var(--raised)}
-/* Link em texto ao lado do botão (Abrir no GitHub): o tom do recusar, sublinhado por ser link. a.x.x ganha de .casa a. */
+/* Text link beside the button (Open on GitHub): the refuse tone, underlined as a link. a.x.x beats .casa a. */
 a.notif-link.notif-link{display:inline-flex;align-items:center;min-height:40px;padding:0 4px;color:var(--muted);font:600 13px Manrope,system-ui,sans-serif;text-decoration:underline;text-underline-offset:3px}
 a.notif-link.notif-link:hover{color:var(--ink)}
 .notif-pe button:disabled{opacity:.5;cursor:progress}
@@ -170,14 +170,14 @@ a.notif-link.notif-link:hover{color:var(--ink)}
 .fila-card .fila-retorno{margin:4px 0 0;font-size:12px;color:var(--muted)}
 .fila-card .fila-retorno:empty{display:none}
 
-/* Para saber: linhas finas por dia; o ponto aceso marca o que chegou desde a última abertura. */
+/* For your information: thin lines per day; the lit dot marks what arrived since the last opening. */
 .saber .notif-item{grid-template-columns:36px minmax(0,1fr);padding:12px;border-bottom:1px solid var(--line);border-radius:0}
 .saber .notif-itens>.notif-item:last-child{border-bottom:0}
 .saber .notif-rosto{grid-row:1/span 2}
 .saber .notif-titulo{padding-right:48px;font-weight:600}
 .saber .notif-pe{margin-top:2px}
 .saber .notif-pe:not(:has(button,a)){position:absolute;top:12px;right:12px;margin:0}
-/* Para saber é leitura: o link para a conversa ou o Quadro fica contornado, mais quieto que o botão cheio de Precisa de você. */
+/* For your information is reading: the link to conversation or Board is outlined, quieter than the full button of Needs you. */
 .saber a.notif-pri.notif-pri{min-height:36px;padding:0 14px;border:1px solid var(--line);background:transparent;color:var(--ink)}
 .saber a.notif-pri.notif-pri:hover{background:var(--raised)}
 .saber .notif-sec{padding-left:0}
@@ -189,7 +189,7 @@ a.notif-link.notif-link:hover{color:var(--ink)}
 .notif-colheita-corpo{display:grid;gap:14px;padding:6px 0 4px}
 .notif-colheita-corpo[hidden]{display:none}
 
-/* Push: uma linha no pé da gaveta. */
+/* Push: one line at the drawer foot. */
 .notif-push{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;margin:12px 12px 16px;padding:12px 14px;border:1px dashed var(--line-forte);border-radius:12px;color:var(--muted);font-size:12.5px}
 .notif-push-texto{flex:1;min-width:200px;margin:0}
 .notif-push-ativar{min-height:36px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:none;color:var(--ink);font:600 13px Manrope,system-ui,sans-serif;cursor:pointer}
@@ -201,7 +201,7 @@ a.notif-link.notif-link:hover{color:var(--ink)}
 .notif-push-msg code{display:block;margin-top:6px;font:11px/1.5 var(--mono);overflow-wrap:anywhere}
 .notif-push.ok{border-style:solid;color:var(--ok)}
 
-/* Pop-up da review (escolha única) e o das mensagens em ensaio: mesma caixa. */
+/* Review popup (single choice) and rehearsal messages popup: same box. */
 .rev-pop-cab{flex-direction:column;align-items:flex-start;gap:4px;padding-top:6px}
 .rev-pop-resumo{margin:0;color:var(--muted);font-size:12.5px;line-height:1.5}
 .rev-pop>footer{display:grid;gap:12px}
@@ -231,9 +231,9 @@ a.notif-link.notif-link:hover{color:var(--ink)}
   .saber .notif-titulo{padding-right:0}
 }
 @media(prefers-reduced-motion:no-preference){.notif-item{transition:background .2s,opacity .2s}}
-/* Sem nada esperando, aviso novo acende só o ponto (sem número). */
+/* With nothing waiting, a new notice lights only the dot (no number). */
 .notif-sino .sinal:not(.n){top:7px;right:7px;width:8px;min-width:8px;padding:0}
 .notif .fila-corpo pre,.notif .fila-diff{max-height:none;overflow-y:visible}
-/* As propostas da fila entram como item do sino: sem a moldura do cartão de fila.css. */
+/* Queue proposals enter as bell items: without the fila.css card frame. */
 .notif .notif-lista>.fila-lista{display:block}
 .notif .notif-item.fila-card{border:0;padding:14px 12px;border-radius:12px;line-height:1.5}

@@ -1,5 +1,5 @@
-// A tela Configurar com um agente inventado, para os testes de medida: as páginas saem do servidor de verdade e as leituras da API
-// daqui, com nomes, contas e estados que a pasta temporária não teria.
+// The Settings screen with an invented agent, for measurement tests: pages come from the real server and the API reads
+// from here, with names, accounts and states the temporary folder would not have.
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -31,7 +31,7 @@ export const AGENTES = {
   vendas: { ...comum, id: 'vendas', tipo: 'prospeccao', nome: 'Prospecção', personagem: 'prospeccao', faz: 'Acha negócios no Google Maps, monta a fila e prepara a abordagem.', instrucoes: '', prospeccao: structuredClone(PROSPECCAO_PADRAO) },
   conteudo: { ...comum, id: 'conteudo', nome: 'Conteúdo', personagem: 'divulgacao', grupo: 'Estúdio', faz: 'Escreve os posts.', instrucoes: '' },
 };
-// Tudo comprido de uma vez: nome, papel, grupo, contas, serviços e modelo no limite que o servidor aceita.
+// Everything long at once: name, role, group, accounts, services and model at the limit the server accepts.
 const LONGO = 'Atendimento ao Cliente do Estúdio Norte';
 export const COMPRIDO = { ...AGENTES.financas, id: 'comprido', terminal: true, nome: LONGO, papel: 'Coordenadora Geral A', grupo: 'Relacionamento com clientes A', faz: 'Responde quem escreve, organiza os pedidos por prioridade, avisa a equipe do que está atrasado e fecha cada conversa com um resumo.',
   contas: [{ ...CONTAS[0], apelido: 'Caixa compartilhada do atendimento da matriz', endereco: 'atendimento.compartilhado.matriz@northwind-studio.example' }, ...CONTAS.slice(1), ...MAIS],
@@ -41,13 +41,13 @@ const NOMES = ['revy', 'financas', 'desenvolvedor', 'vendas', 'conteudo'];
 
 let navegador;
 export const fecharNavegador = async () => { await (await navegador)?.close(); navegador = undefined; };
-// `api(caminho, corpo, padrao)` pode trocar uma resposta: devolve { status, json } ou undefined para a de sempre.
+// `api(path, body, default)` can swap a response: returns { status, json } or undefined for the usual one.
 export async function montarTela(t, { api = () => undefined, idioma = 'pt', tema = 'dark', quem = 'ana' } = {}) {
   const raiz = await mkdtemp(join(tmpdir(), 'configurar-')); t.after(() => rm(raiz, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 }));
   await mkdir(join(raiz, 'config'), { recursive: true }); await mkdir(join(raiz, 'estado', 'marcas', 'composio'), { recursive: true }); await writeFile(join(raiz, '.env'), '');
   await writeFile(join(raiz, 'config', 'cliente.json'), JSON.stringify({ modulos: { pessoas: true, desenvolvedor: true, prospeccao: true } }));
   const gente = (bia) => writeFile(join(raiz, relativo.pessoas), JSON.stringify({ ana: { dono: true }, bia: { agentes: ['financas'], ...bia } }));
-  await gente({ dono: true }); // só dono entra com senha: a Bia entra e depois deixa de ser
+  await gente({ dono: true }); // only the owner signs in with a password: Bia signs in and then stops being one
   await writeFile(arquivoAgentes(raiz), JSON.stringify({ agentes: { financas: { nome: 'Finanças', personagem: 'financas', faz: '', instrucoes: '', contas: [] } } }));
   definirSenha(raiz, quem, SENHA);
   const s = criarServidor({ raiz, agora: () => Date.now(), buscar: async () => ({ json: async () => ({}) }) });
@@ -63,7 +63,7 @@ export async function montarTela(t, { api = () => undefined, idioma = 'pt', tema
   await biscoitos(idioma);
   await ctx.addInitScript((x) => { if (!localStorage.getItem('revy-tema')) localStorage.setItem('revy-tema', x); }, tema);
   const seletores = seletoresDosTipos({ env: { OPENCODE_API_KEY: 'x', DEEPSEEK_API_KEY: 'x' }, claudeCode: true });
-  // Quem não é dono fala com o servidor de verdade: é ele que recusa.
+  // Whoever is not the owner talks to the real server: it is the one that refuses.
   const real = quem !== 'ana', posts = [], agentes = structuredClone({ ...AGENTES, comprido: COMPRIDO });
   const daLista = () => NOMES.map((i) => { const { instrucoes: _, sempre: __, terminal: ___, ...a } = agentes[i]; return a; });
   const resposta = (u, corpo) => {

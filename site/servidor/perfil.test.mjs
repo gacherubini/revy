@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { preferenciasDe, salvarPreferencias, salvarNome, nomeDe } from './perfil.mjs';
 
-test('preferências da pessoa: detalhes técnicos desligados por padrão e escolha por agente', async (t) => {
+test('person preferences: technical details off by default and per-agent choice', async (t) => {
   const raiz = await mkdtemp(join(tmpdir(), 'perfil-')); t.after(() => rm(raiz, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
   assert.deepEqual(preferenciasDe(raiz, 'ana'), { tecnico: false, escolhas: {} });
   assert.equal(salvarPreferencias(raiz, 'ana', { tecnico: true }).tecnico, true);
@@ -20,7 +20,7 @@ test('preferências da pessoa: detalhes técnicos desligados por padrão e escol
   assert.throws(() => salvarPreferencias(raiz, 'ana', { escolha: { agente: '../x', modelo: 'm' } }), /inválida/);
 });
 
-test('sem nome no perfil, vale o digitado na instalação, com acento e "da" minúsculo; de outro slug, não', async (t) => {
+test('without name in profile, the one typed at install counts, with accent and lowercase "da"; other slug no', async (t) => {
   const raiz = await mkdtemp(join(tmpdir(), 'perfil-')); t.after(() => rm(raiz, { recursive: true, force: true }));
   assert.equal(nomeDe(raiz, 'joao-da-silva'), 'Joao Da Silva');
   await mkdir(join(raiz, 'config'), { recursive: true });

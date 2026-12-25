@@ -1,27 +1,27 @@
-# A suíte do motor (`node --test`) no GitHub Actions, toda noite. Nunca na VPS: lá ela já derrubou a máquina por falta
-# de memória (7 dez 2026).
+# The engine suite (`node --test`) on GitHub Actions, every night. Never on the VPS: there it already brought the machine down for lack
+# of memory (7 Dec 2026).
 #
-# Dois modos (o critério de "teste de tela" mora em ops/operacao/suite-noturna.mjs, `arquivos <modo>`):
-#   - sem-tela: de segunda a sábado, 06:00 UTC (03:00 em Brasília). Tudo menos os arquivos que abrem navegador. Teto 15 min.
-#   - inteira: domingo, 06:00 UTC. A suíte toda, com o Chromium do Playwright. Teto 35 min.
-# À mão (Run workflow) escolhe o modo; a PR que mexe neste arquivo roda o sem-tela.
+# Two modes (the "screen test" criterion lives in ops/operacao/suite-noturna.mjs, `arquivos <mode>`):
+#   - sem-tela: Monday to Saturday, 06:00 UTC (03:00 Brasília). All except files opening a browser. Ceiling 15 min.
+#   - inteira: Sunday, 06:00 UTC. The whole suite, with Playwright's Chromium. Ceiling 35 min.
+# By hand (Run workflow) choose the mode; a PR touching this file runs sem-tela.
 #
-# Custo, como rodar à mão e o card automático quando fica vermelha: .github/workflows/README.md.
+# Cost, how to run by hand and the automatic card when it turns red: .github/workflows/README.md.
 #
-# - `decidir` (segundos): escolhe o modo e, na rodada agendada, para aqui se a main não mudou desde a última execução verde
-#   do MESMO modo (o modo vai no nome do run). À mão e na PR, roda sempre.
-# - `suite`: Postgres (pgvector, como na VPS) para BRAIN_DB_URL_TESTE, o Chromium só no modo inteira, e a suíte. O que
-#   falhou vira o artifact suite-falhas-1 (falhas.txt, 7 dias), que o timer lento da VPS lê para abrir o card do
-#   Desenvolvedor (ops/operacao/suite-noturna.mjs).
+# - `decidir` (seconds): chooses mode and, on scheduled run, stops here if main did not change since last green run
+#   of the SAME mode (mode goes in run name). By hand and on PR, always runs.
+# - `suite`: Postgres (pgvector, like VPS) for BRAIN_DB_URL_TESTE, Chromium only in inteira mode, and the suite. What
+#   failed becomes artifact suite-falhas-1 (falhas.txt, 7 days), which the VPS slow timer reads to open the Developer
+#   card (ops/operacao/suite-noturna.mjs).
 #
-# Sem segredo: só o token automático do próprio run, para o `decidir` ler as execuções anteriores.
+# Without secret: only the run's automatic token, for `decidir` to read previous runs.
 name: suite-noturna
 run-name: "suite-noturna: ${{ (github.event_name == 'schedule' && github.event.schedule == '0 6 * * 0') && 'inteira' || (github.event_name == 'workflow_dispatch' && inputs.modo) || 'sem-tela' }}"
 
 on:
   schedule:
-    - cron: "0 6 * * 1-6" # sem-tela, 03:00 em Brasília
-    - cron: "0 6 * * 0" # inteira, domingo
+    - cron: "0 6 * * 1-6" # sem-tela, 03:00 Brasília
+    - cron: "0 6 * * 0" # inteira, Sunday
   workflow_dispatch:
     inputs:
       modo:
@@ -79,10 +79,10 @@ jobs:
     needs: decidir
     if: needs.decidir.outputs.rodar == 'true'
     runs-on: ubuntu-latest
-    # O teto do custo: 15 min no sem-tela, 35 no inteira (o `timeout` do passo corta a suíte 2 min antes e ela fica
-    # vermelha). Concorrência 2: são 2 vCPUs, e com 4 a suíte ficou mais lenta (validação de 20 dez 2026).
+    # Cost ceiling: 15 min on sem-tela, 35 on inteira (the step `timeout` cuts the suite 2 min before and it stays
+    # red). Concurrency 2: it is 2 vCPUs, and with 4 the suite got slower (validation of 20 Dec 2026).
     timeout-minutes: ${{ needs.decidir.outputs.modo == 'inteira' && 35 || 15 }}
-    # A inteira passou de 33 min em 22 dez 2026: vai em três partes, cada uma com um terço dos arquivos.
+    # The inteira passed 33 min on 22 Dec 2026: goes in three parts, each with a third of files.
     strategy:
       fail-fast: false
       matrix:
@@ -116,7 +116,7 @@ jobs:
         with:
           node-version: "24"
 
-      # Os caches são salvos logo depois de montados, não no fim do job: com a suíte vermelha, o fim nunca salvaria.
+      # Caches are saved right after built, not at job end: with red suite, the end would never save.
       - id: nm
         name: Cache das dependências
         uses: actions/cache/restore@v4
@@ -130,7 +130,7 @@ jobs:
         if: steps.nm.outputs.cache-hit != 'true'
         run: |
           npm ci --no-audit --no-fund
-          # Do desktop, só as de produção (js-yaml, electron-updater): o Electron não é baixado.
+          # From desktop, only production ones (js-yaml, electron-updater): Electron is not downloaded.
           npm ci --prefix desktop --omit=dev --ignore-scripts --no-audit --no-fund
 
       - if: steps.nm.outputs.cache-hit != 'true'
@@ -141,7 +141,7 @@ jobs:
             desktop/node_modules
           key: ${{ steps.nm.outputs.cache-primary-key }}
 
-      # O Chromium só no modo inteira: o sem-tela não roda nenhum arquivo que abre navegador.
+      # Chromium only in inteira mode: sem-tela runs no file opening a browser.
       - id: pw
         if: env.TELA == 'true'
         name: Versão do Playwright
@@ -170,8 +170,8 @@ jobs:
           if [ "${TELA}" = "true" ]; then
             echo "CHROME_PATH=$(node -p "require('playwright').chromium.executablePath()")" >> "$GITHUB_ENV"
           fi
-          # O Ubuntu 24.04 barra o namespace do sandbox do Chrome; o PDF (ops/arquivos) chama o Chrome sem --no-sandbox.
-          # Vale também no sem-tela: o runner já traz o Google Chrome, e um teste que gera PDF por dentro o acha sozinho.
+          # Ubuntu 24.04 blocks Chrome sandbox namespace; the PDF (ops/arquivos) calls Chrome without --no-sandbox.
+          # Also counts in sem-tela: the runner already brings Google Chrome, and a test generating PDF inside finds it by itself.
           sudo sysctl -qw kernel.apparmor_restrict_unprivileged_userns=0
           git config --global user.name "suite-noturna"
           git config --global user.email "suite-noturna@users.noreply.github.com"
@@ -182,7 +182,7 @@ jobs:
           mapfile -t arquivos < <(node ops/operacao/suite-noturna.mjs arquivos "${MODO}")
           echo "modo ${MODO}: ${#arquivos[@]} arquivos de teste"
           if [ "${TELA}" = "true" ]; then teto=33m; else teto=13m; fi
-          # Teste travado falha em 3 min em vez de comer a noite.
+          # A stuck test fails in 3 min instead of eating the night.
           if [ "${TELA}" = "true" ]; then partes=3; else partes=1; fi
           timeout "${teto}" node --test --test-concurrency=2 --test-timeout=180000 --test-shard="${PARTE}/${partes}" \
             --test-reporter=dot --test-reporter-destination=stdout \

@@ -10,7 +10,7 @@ const pronto = (x) => ({ structuredContent: { successful: true, data: { results:
 const semConexao = (kit) => ({ isError: true, structuredContent: { successful: false, data: { results: [{ error: `No active connection found for toolkit(s) '${kit}' in this session.`, tool_slug: 'X', index: 0 }] } } });
 const silencio = () => {};
 
-test('limitar corta no teto e prefere fechar numa linha inteira', () => {
+test('limitar cuts at cap, prefers whole line', () => {
   assert.equal(limitar('curto', 50), 'curto');
   const t = Array.from({ length: 40 }, (_, i) => `- linha numero ${i}`).join('\n');
   const c = limitar(t, 200);
@@ -18,7 +18,7 @@ test('limitar corta no teto e prefere fechar numa linha inteira', () => {
   assert.ok(/numero \d+…$/.test(c));
 });
 
-test('formatadores: agenda e e-mails saem em linhas curtas para a voz', () => {
+test('formatters: agenda and emails come as short lines for voice', () => {
   const agenda = formatarAgenda({ items: [{ summary: 'Reunião com Beto Teste', start: { dateTime: '2026-11-12T10:00:00-03:00' }, end: { dateTime: '2026-11-12T11:00:00-03:00' }, location: 'Sala 2', attendees: [{ email: 'beto@exemplo.test' }, { self: true, email: 'eu@exemplo.test' }] }, { summary: 'Cancelado', status: 'cancelled', start: { dateTime: '2026-11-12T12:00:00-03:00' } }] });
   assert.match(agenda, /10:00–11:00: Reunião com Beto Teste, em Sala 2 \(com beto@exemplo.test\)/);
   assert.ok(!agenda.includes('Cancelado') && !agenda.includes('eu@exemplo.test'));
@@ -28,23 +28,23 @@ test('formatadores: agenda e e-mails saem em linhas curtas para a voz', () => {
   assert.match(email, /10\/11 de Ana <ana@exemplo.test>, assunto "Orçamento": Segue o orçamento/);
 });
 
-test('formatarProjetos lista nome, cliente e os fatos vivos', () => {
+test('formatarProjetos lists name, client and live facts', () => {
   const t = formatarProjetos([{ nome: 'Projeto Alfa', cliente: 'cliente-alfa', fatos: [{ tipo: 'etapa', texto: 'Estrutura' }, { tipo: 'prazo', ate: '2026-11-30', texto: 'Entrega' }] }, { nome: 'Vazio', cliente: '', fatos: [] }]);
   assert.equal(t, '- Projeto Alfa (cliente cliente-alfa)\n    etapa: Estrutura\n    prazo até 30/11: Entrega\n- Vazio');
 });
 
-test('lerCamadaComposio: devolve os dados, e separa "sem conexão" de erro comum', () => {
+test('lerCamadaComposio: returns data, separates "no connection" from common error', () => {
   assert.deepEqual(lerCamadaComposio(pronto({ items: [] })), { items: [] });
   assert.throws(() => lerCamadaComposio(semConexao('gmail')), SemConexao);
   assert.throws(() => lerCamadaComposio({ isError: true, content: [{ type: 'text', text: '{}' }] }), (e) => !(e instanceof SemConexao));
   assert.throws(() => lerCamadaComposio(null), (e) => !(e instanceof SemConexao));
 });
 
-// --- execução ---
+// --- execution ---
 const fonte = (id, ler) => ({ id, nome: id.toUpperCase(), ler });
 const esperar = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
-test('iniciarPanorama: cada camada chega sozinha e a lenta não segura a rápida', async () => {
+test('iniciarPanorama: each layer arrives alone, slow does not hold fast', async () => {
   const camadas = iniciarPanorama({ registrar: silencio, fontes: [fonte('lenta', async () => { await esperar(80); return 'devagar'; }), fonte('rapida', async () => 'logo')] });
   assert.deepEqual(camadas.map((c) => c.id), ['lenta', 'rapida']);
   const ordem = [];
@@ -52,7 +52,7 @@ test('iniciarPanorama: cada camada chega sozinha e a lenta não segura a rápida
   assert.deepEqual(ordem, ['RAPIDA', 'LENTA']);
 });
 
-test('iniciarPanorama: limite por camada e no total', async () => {
+test('iniciarPanorama: per-layer and total limit', async () => {
   const camadas = iniciarPanorama({ registrar: silencio, limiteCamada: 100, limiteTotal: 150, fontes: [fonte('a', async () => 'x'.repeat(500)), fonte('b', async () => 'y'.repeat(500)), fonte('c', async () => 'z')] });
   const [a, b, c] = await Promise.all(camadas.map((x) => x.promessa));
   assert.equal(a.texto.length, 100);
@@ -61,7 +61,7 @@ test('iniciarPanorama: limite por camada e no total', async () => {
   assert.ok(LIMITE_CAMADA <= 6000 && LIMITE_TOTAL <= 20000);
 });
 
-test('iniciarPanorama: fonte que demora além do tempo vira "indisponível agora", sem travar as outras', async () => {
+test('iniciarPanorama: overtime source becomes "unavailable now", without blocking others', async () => {
   const log = [];
   const t0 = Date.now();
   const camadas = iniciarPanorama({ registrar: (m) => log.push(m), tempoMs: 40, fontes: [fonte('crm', () => new Promise(() => {})), fonte('agenda', async () => 'ok')] });
@@ -72,7 +72,7 @@ test('iniciarPanorama: fonte que demora além do tempo vira "indisponível agora
   assert.match(log[0], /crm/);
 });
 
-test('iniciarPanorama: erro vira "indisponível"; sem conexão a camada some em silêncio', async () => {
+test('iniciarPanorama: error becomes "unavailable"; no connection layer silently vanishes', async () => {
   const log = [];
   const camadas = iniciarPanorama({ registrar: (m) => log.push(m), fontes: [fonte('a', async () => { throw new Error('boom'); }), fonte('b', async () => { throw new SemConexao('x'); }), fonte('c', async () => '')] });
   const [a, b, c] = await Promise.all(camadas.map((x) => x.promessa));
@@ -82,7 +82,7 @@ test('iniciarPanorama: erro vira "indisponível"; sem conexão a camada some em 
   assert.equal(log.length, 1);
 });
 
-// --- permissão ---
+// --- permission ---
 async function empresa(t) {
   const raiz = await mkdtemp(join(tmpdir(), 'panorama-')); t.after(() => rm(raiz, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
   await mkdir(join(raiz, 'config'), { recursive: true });
@@ -98,7 +98,7 @@ async function empresa(t) {
   return raiz;
 }
 
-test('projetos: a dona vê todos; quem não é dono só vê onde é colaborador, e nada de restrito/ entra', async (t) => {
+test('projects: owner sees all; non-owner only where collaborator, nothing of restrito/', async (t) => {
   const raiz = await empresa(t);
   const chamou = [];
   const doDono = fontesDaPessoa({ raiz, pessoa: 'ana', dono: true, chamar: async (...a) => { chamou.push(a); return pronto({}); } });
@@ -118,7 +118,7 @@ test('projetos: a dona vê todos; quem não é dono só vê onde é colaborador,
   assert.ok(semDono() <= 2, 'só a dona chamou a Composio');
 });
 
-test('Composio só para dono: quem não é dono recebe só projetos, sem tocar na Composio', async (t) => {
+test('Composio owner only: non-owner gets projects only, without touching Composio', async (t) => {
   const raiz = await empresa(t);
   let chamadas = 0;
   const chamar = async () => { chamadas++; return pronto({}); };
@@ -129,7 +129,7 @@ test('Composio só para dono: quem não é dono recebe só projetos, sem tocar n
   assert.equal(chamadas, 2);
 });
 
-test('fontesDaPessoa: o dono recebe pessoa, projetos, agenda e e-mail; os outros, só pessoa e projetos', async (t) => {
+test('fontesDaPessoa: owner gets person, projects, agenda and email; others person and projects', async (t) => {
   const raiz = await empresa(t);
   let chamadas = 0;
   const chamar = async () => { chamadas++; return pronto({}); };
@@ -138,7 +138,7 @@ test('fontesDaPessoa: o dono recebe pessoa, projetos, agenda e e-mail; os outros
   assert.equal(chamadas, 0, 'montar a lista não chama a Composio');
 });
 
-test('fixa: fontesDaPessoa não chama a Composio ao montar a lista, só no ler', async (t) => {
+test('pins: fontesDaPessoa does not call Composio building list, only on reading', async (t) => {
   const raiz = await empresa(t);
   let chamadas = 0;
   const chamar = async () => { chamadas++; return pronto({}); };
@@ -149,9 +149,9 @@ test('fixa: fontesDaPessoa não chama a Composio ao montar a lista, só no ler',
   assert.equal(chamadas, 1, 'a Composio só é chamada quando a camada lê');
 });
 
-test('Composio do dono: lê cada conta permitida com account, marca a origem e uma conexão ausente só tira a camada', async (t) => {
+test('owner Composio: reads each allowed account with account, marks origin, absent connection drops layer only', async (t) => {
   const raiz = await empresa(t);
-  // Agenda: uma da empresa e uma pessoal da ana (as duas entram) e uma pessoal da bia (nunca entra). Gmail sem conta.
+  // Calendar: a company one and ana's personal (both enter) and bia's personal (never). Gmail without account.
   await writeFile(join(raiz, 'config', 'composio-contas.json'), JSON.stringify({ migrado: true, pendentes: [], contas: {
     cal_emp: { toolkit: 'googlecalendar', dona: 'empresa', apelido: 'Empresa' },
     cal_ana: { toolkit: 'googlecalendar', dona: 'ana', apelido: 'Ana pessoal' },
@@ -171,16 +171,16 @@ test('Composio do dono: lê cada conta permitida com account, marca a origem e u
   assert.match(r.agenda.texto, /Conta "Empresa":\n- .*Visita ao cliente/);
   assert.match(r.agenda.texto, /Conta "Ana pessoal":\n- .*Dentista/);
   assert.deepEqual(vistos.filter(([t]) => t === 'GOOGLECALENDAR_EVENTS_LIST').map(([, , acc]) => acc).sort(), ['cal_ana', 'cal_emp']);
-  assert.ok(!vistos.some(([t]) => t === 'GMAIL_FETCH_EMAILS')); // sem conta liberada, nem chama
+  assert.ok(!vistos.some(([t]) => t === 'GMAIL_FETCH_EMAILS')); // without released account, does not even call
   assert.equal(r.email, null);
   const agenda = vistos.find(([t]) => t === 'GOOGLECALENDAR_EVENTS_LIST')[1];
   assert.equal(agenda.timeMin, '2026-11-11T15:00:00.000Z');
   assert.equal(agenda.timeMax, '2026-11-18T15:00:00.000Z');
 });
 
-test('Composio sem configuração some em silêncio', async (t) => {
+test('unconfigured Composio silently vanishes', async (t) => {
   const raiz = await empresa(t);
-  // Sem config/integracoes.json, chamarComposio({ raiz }) devolve null.
+  // Without config/integracoes.json, chamarComposio({ raiz }) returns null.
   const camadas = iniciarPanorama({ fontes: fontesDaPessoa({ raiz, pessoa: 'ana', dono: true }).filter((f) => f.id === 'agenda'), registrar: (m) => assert.fail(m) });
   assert.equal(await camadas[0].promessa, null);
 });

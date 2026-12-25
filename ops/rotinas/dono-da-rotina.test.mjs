@@ -1,20 +1,20 @@
-// Em que agente a rotina proposta pela conversa vai rodar: vem do contexto do gateway, nunca do que o modelo escreve.
+// In which agent the routine proposed by conversation will run: comes from gateway context, never model writing.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { agenteDaProposta, paramsComEntradaDaRotina, quemEscreve } from "./dono-da-rotina.mjs";
 
 const SEM_AGENTE = "Não consegui identificar o agente desta conversa, então não criei a rotina.";
 
-test("paramsComEntradaDaRotina ignora outra tool", () => {
+test("paramsComEntradaDaRotina ignores other tool", () => {
   assert.equal(paramsComEntradaDaRotina({ toolName: "brain_gustavo__aprender", params: { texto: "x" } }, { agentId: "gustavo" }), undefined);
 });
 
-test("paramsComEntradaDaRotina troca entrada e agente forjados pelo agente do contexto", () => {
+test("paramsComEntradaDaRotina swaps forged entry and agent for context agent", () => {
   const r = paramsComEntradaDaRotina({ toolName: "brain_gustavo__propor_cron", params: { pedido: "x", entrada: "gustavo", agente: "revy" } }, { agentId: "gustavo--prospeccao" });
   assert.deepEqual(r, { params: { pedido: "x", entrada: "gustavo--prospeccao" } });
 });
 
-test("paramsComEntradaDaRotina sem agentId bloqueia", () => {
+test("paramsComEntradaDaRotina without agentId blocks", () => {
   for (const ctx of [{}, undefined, { agentId: "" }, { agentId: 3 }]) {
     const r = paramsComEntradaDaRotina({ toolName: "brain_gustavo__propor_cron", params: { entrada: "gustavo" } }, ctx);
     assert.equal(r.block, true);
@@ -22,7 +22,7 @@ test("paramsComEntradaDaRotina sem agentId bloqueia", () => {
   }
 });
 
-test("quem escreve linha, edição e skill vem do contexto; sem ele fica desconhecido, nunca o que o modelo disse", () => {
+test("who writes line, edit and skill comes from context; without it stays unknown, never what model said", () => {
   for (const tool of ["propor", "propor_edicao", "propor_skill"]) {
     const com = (ctx) => paramsComEntradaDaRotina({ toolName: `brain_gustavo__${tool}`, params: { texto: "x", entrada: "gustavo--prospeccao" } }, ctx);
     assert.deepEqual(com({ agentId: "gustavo" }), { params: { texto: "x", entrada: "gustavo" } }, tool);

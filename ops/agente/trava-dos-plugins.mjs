@@ -1,18 +1,18 @@
-// O gateway morto no meio da subida (o app caiu, o PC desligou, um reinício) deixa no banco de estado do OpenClaw a trava
-// `core:plugin-lifecycle`. Ela não diz que processo a tomou (payload_json nulo), então o OpenClaw não sabe que o dono morreu:
-// o gateway seguinte espera calado os 5 minutos do prazo dela, sem escutar a porta (2026.9.6, medido em 24 dez 2026 num
-// Windows limpo: desktop/windows-gateway-interrompido.mjs). A `core:agent-database-maintenance` nasce igual, sem dono: com ela o
-// gateway desiste de subir até o minuto dela vencer. A das migrações, ao lado, traz o dono e o OpenClaw a solta sozinho.
+// A gateway killed in the middle of startup (the app crashed, the PC turned off, a restart) leaves in OpenClaw's state database the lock
+// `core:plugin-lifecycle`. It does not say which process took it (null payload_json), so OpenClaw does not know the owner died:
+// the next gateway silently waits the 5 minutes of its deadline, without listening on the port (2026.9.6, measured on 24 Dec 2026 on a
+// clean Windows: desktop/windows-gateway-interrompido.mjs). `core:agent-database-maintenance` is born the same way, ownerless: with it the
+// gateway gives up starting until its minute expires. The migrations one, beside it, carries the owner and OpenClaw releases it by itself.
 //
-// Morto enquanto o OpenClaw grava no banco (o caso visto foi na criação dele), deixa a gravação pela metade num diário,
-// openclaw.sqlite-journal. O OpenClaw abre o banco só para leitura ao subir; assim o SQLite não pode desfazê-la, e ele sai com
-// "attempt to write a readonly database" toda vez. Abrir para gravação basta: o próprio SQLite desfaz, e o que já estava
-// gravado fica. Aqui ninguém apaga diário nem banco.
+// Killed while OpenClaw is writing to the database (the case seen was while creating it), it leaves the write half done in a journal,
+// openclaw.sqlite-journal. OpenClaw opens the database read-only when starting; so SQLite cannot undo it, and it exits with
+// "attempt to write a readonly database" every time. Opening for writing is enough: SQLite itself undoes it, and what was already
+// saved stays. Nothing here deletes a journal or a database.
 //
-// O gateway.sh chama isto antes de subir. Só mexe se nenhum OpenClaw de pé é mais velho que a trava, ou que a última gravação:
-// quem nasceu depois não pode ser o dono. Na dúvida (não deu para listar os processos) não mexe, e o gateway sobe como antes.
+// gateway.sh calls this before starting. It only acts if no running OpenClaw is older than the lock, or than the last write:
+// whoever was born later cannot be the owner. When in doubt (could not list processes) it does not act, and the gateway starts as before.
 //
-//   node ops/agente/trava-dos-plugins.mjs <pasta de estado do OpenClaw>      (perfil em BRAIN_PERFIL)
+//   node ops/agente/trava-dos-plugins.mjs <OpenClaw state folder>      (profile in BRAIN_PERFIL)
 import { spawnSync } from "node:child_process";
 import { existsSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -20,12 +20,12 @@ import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 
 const TRAVAS = "scope in ('core:plugin-lifecycle', 'core:agent-database-maintenance') and lease_key = 'global' and payload_json is null";
-// O programa openclaw, por qualquer caminho, ou o título que ele dá ao próprio processo no Mac e no Linux (openclaw-gateway).
+// The openclaw program, by any path, or the title it gives its own process on Mac and Linux (openclaw-gateway).
 const OPENCLAW = /(^|[\\/"\s])openclaw(-[a-z]+|\.mjs|\.cmd|\.exe)?"?(\s|$)/i;
 
 const executarDeVerdade = (comando, args) => spawnSync(comando, args, { encoding: "utf8", windowsHide: true, timeout: 20_000, maxBuffer: 64e6, env: { ...process.env, LC_ALL: "C" } });
 
-// [{ desde (ms), linha }] ou null se não deu para ler. O próprio comando sempre aparece na lista: vazia é falha.
+// [{ desde (ms), linha }] or null if it could not be read. The command itself always shows in the list: empty is a failure.
 function processos(plataforma, executar) {
   const windows = plataforma === "win32";
   const r = windows
@@ -37,18 +37,18 @@ function processos(plataforma, executar) {
   return lista.length ? lista : null;
 }
 
-// Um OpenClaw que pode ter tomado a trava, ou começado a gravação. Outro perfil tem outro banco. O validador do painel
-// (validador-config.mjs) traz o caminho do openclaw na linha, fica aberto e não toma trava nenhuma.
+// An OpenClaw that may have taken the lock, or started the write. Another profile has another database. The dashboard validator
+// (validador-config.mjs) has the openclaw path on its command line, stays open and takes no lock.
 function podeSerDono({ desde, linha }, { instante, perfil, folga }) {
   if (desde > instante + folga || !OPENCLAW.test(linha) || /validador-config\.mjs/.test(linha)) return false;
   const outro = /--profile[\s=]+"?([^\s"]+)/.exec(linha)?.[1];
   return !outro || outro === perfil;
 }
 
-// true só com a certeza de que quem escreveu até `instante` já morreu.
+// true only with certainty that whoever wrote up to `instante` has already died.
 function donoMorreu(instante, { perfil, plataforma, executar }) {
   const vivos = processos(plataforma, executar);
-  // O ps corta a hora no segundo e, no Linux, a conta dele pode errar mais um.
+  // ps cuts the time at the second and, on Linux, its math may be off by one more.
   return !!vivos && !vivos.some((p) => podeSerDono(p, { instante, perfil, folga: plataforma === "win32" ? 0 : 2000 }));
 }
 
@@ -59,24 +59,24 @@ function noBanco(arquivo, readOnly, usar) {
 }
 const lerVersao = (db) => db.prepare("pragma user_version").get();
 
-// true se havia uma gravação pela metade e o SQLite a desfez. Banco são, ou em WAL (que a leitura recupera sozinha), nem é aberto
-// para gravação. Lança se não mexeu porque o dono pode estar vivo, ou se o banco não abre por outro motivo.
+// true if there was a half write and SQLite undid it. A healthy database, or in WAL (which reading recovers by itself), is not even opened
+// for writing. Throws if it did not act because the owner may be alive, or if the database does not open for another reason.
 export function desfazerGravacaoPelaMetade({ estado, perfil = "", plataforma = process.platform, executar = executarDeVerdade }) {
   const arquivo = bancoDe(estado);
   if (!existsSync(arquivo)) return false;
-  try { noBanco(arquivo, true, lerVersao); return false; } catch (e) { if ((e.errcode & 0xff) !== 8) throw e; } // 8 = SQLITE_READONLY; a do diário é a 776
+  try { noBanco(arquivo, true, lerVersao); return false; } catch (e) { if ((e.errcode & 0xff) !== 8) throw e; } // 8 = SQLITE_READONLY; the journal one is 776
   const ultima = Math.max(...["", "-journal", "-wal"].map((s) => statSync(arquivo + s, { throwIfNoEntry: false })?.mtimeMs ?? 0));
   if (!donoMorreu(ultima, { perfil, plataforma, executar })) throw new Error("há uma gravação pela metade, e quem a começou pode estar de pé");
   noBanco(arquivo, false, lerVersao);
   return true;
 }
 
-// true se soltou alguma. Lança se o banco não abre ou mudou de esquema: quem chama segue sem isso.
+// true if it released any. Throws if the database does not open or changed schema: the caller goes on without it.
 export function soltarTravaDosPlugins({ estado, perfil = "", plataforma = process.platform, agora = Date.now(), executar = executarDeVerdade }) {
   const arquivo = bancoDe(estado);
   if (!existsSync(arquivo)) return false;
   const presas = noBanco(arquivo, true, (db) => db.prepare(`select owner, created_at as criada from state_leases where ${TRAVAS} and expires_at > ?`).all(agora));
-  // Pela mais nova: quem não é mais velho que ela não é dono de nenhuma.
+  // By the newest: whoever is not older than it is not the owner of any.
   if (!presas.length || !donoMorreu(Math.max(...presas.map((p) => p.criada)), { perfil, plataforma, executar })) return false;
   return noBanco(arquivo, false, (db) => {
     const soltar = db.prepare(`delete from state_leases where ${TRAVAS} and owner = ?`);

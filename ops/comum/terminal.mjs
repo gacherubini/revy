@@ -1,9 +1,9 @@
-// Leitura de uma linha sem eco, para senha e chave. Sem terminal de verdade, recusa na hora: quem roda
-// por um agente não tem TTY, e esperar digitação ali travaria para sempre.
+// Reads one line without echo, for password and key. Without a real terminal, refuses right away: whoever runs
+// through an agent has no TTY, and waiting for typing there would hang forever.
 export const SAIDA_SEM_TERMINAL = 2;
 export const SAIDA_CANCELADO = 130;
 
-// Erro com código próprio, para a CLI sair com número que o chamador distingue de erro de verdade.
+// Error with its own code, so the CLI exits with a number the caller can tell apart from a real error.
 const erroComCodigo = (mensagem, codigo) => Object.assign(new Error(mensagem), { codigo });
 
 export function lerEscondido(pergunta, { entrada = process.stdin, saida = process.stdout } = {}) {
@@ -12,7 +12,7 @@ export function lerEscondido(pergunta, { entrada = process.stdin, saida = proces
     saida.write(pergunta);
     entrada.setRawMode(true); entrada.resume(); entrada.setEncoding("utf8");
     let texto = "";
-    // Todo caminho de saída passa por aqui: terminal de volta ao normal e nenhum ouvinte pendurado.
+    // Every exit path goes through here: terminal back to normal and no listener left hanging.
     const fim = () => {
       entrada.off("data", ler); entrada.off("end", acabou); entrada.off("close", acabou); entrada.off("error", acabou);
       entrada.setRawMode(false); entrada.pause(); saida.write("\n");

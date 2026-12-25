@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 
-// tema.js é script clássico no <head>: roda num contexto com documento, localStorage e botões de mentira.
+// tema.js is classic script in <head>: runs in context with fake document, localStorage and buttons.
 const CODIGO = readFileSync(new URL('./tema.js', import.meta.url), 'utf8');
 
 function botao(passo) {
@@ -30,19 +30,19 @@ function abrir(guardado, barra, { largura = 1920, fina } = {}) {
   return { fs: () => props.get('--fs'), guardado: () => guardados.get('revy-tamanho'), botoes, aviso, clicar, classes };
 }
 
-test('sem escolha guardada, o texto abre em 17px, maior que os 15 de antes', () => {
+test('without stored choice, text opens at 17px, bigger than earlier 15', () => {
   const p = abrir();
   assert.equal(p.fs(), '17px');
   assert.equal(p.botoes[1].textContent, '100%');
 });
 
-test('o tamanho guardado volta ao abrir; valor fora da lista vale o padrão', () => {
+test('stored size returns on open; off-list value uses default', () => {
   assert.equal(abrir('20').fs(), '20px');
   assert.equal(abrir('19').fs(), '17px');
   assert.equal(abrir('lixo').fs(), '17px');
 });
 
-test('A+ e A- andam pelos passos, param nos limites e o do meio volta ao padrão', () => {
+test('A+ and A- walk steps, stop at limits, middle one returns default', () => {
   const p = abrir('20');
   p.clicar(1);
   assert.equal(p.fs(), '22px');
@@ -60,11 +60,11 @@ test('A+ e A- andam pelos passos, param nos limites e o do meio volta ao padrão
   assert.equal(p.botoes[2].disabled, false);
 });
 
-test('a barra lateral recolhida volta recolhida antes da primeira pintura; sem escolha, aberta', () => {
+test('collapsed sidebar returns collapsed before first paint; no choice, open', () => {
   assert.ok(abrir(undefined, 'fechada').classes.has('sb-fechada'));
   assert.ok(!abrir().classes.has('sb-fechada'));
   assert.ok(!abrir(undefined, 'aberta').classes.has('sb-fechada'));
-  // A página que pede largura abre com ela recolhida em tela estreita, a não ser que a pessoa a tenha aberto.
+  // Page asking width opens with it collapsed on narrow screen, unless person opened it.
   const quadro = (barra, largura) => abrir(undefined, barra, { largura, fina: 1500 }).classes.has('sb-fechada');
   assert.deepEqual([quadro(undefined, 1440), quadro('aberta', 1440), quadro(undefined, 1635), quadro('fechada', 1635)], [true, false, false, true]);
 });

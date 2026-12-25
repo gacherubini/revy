@@ -1,4 +1,4 @@
-// Os cabeçalhos que valem para o painel inteiro: quem pode segurar a janela dele, quem pode carregar o que ele serve e quando o navegador deve exigir https.
+// Headers for whole dashboard: who may hold its window, who may load what it serves and when browser must require https.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
@@ -28,31 +28,31 @@ async function subir(t) {
   return { url, cookie, ler: (rota, headers = {}) => fetch(url + rota, { headers: { cookie, ...headers }, redirect: 'manual' }) };
 }
 
-test('toda resposta fecha a janela e os arquivos do painel para outros sites', async (t) => {
+test('every answer closes window and dashboard files to other sites', async (t) => {
   const { url, ler } = await subir(t);
   for (const r of [await fetch(url + '/entrar'), await ler('/'), await ler('/conversa'), await ler('/api/perfil'), await ler('/casca.css'), await ler('/nao-existe'), await fetch(url + '/api/perfil')]) {
     assert.equal(r.headers.get('cross-origin-opener-policy'), 'same-origin-allow-popups', r.url);
     assert.equal(r.headers.get('cross-origin-resource-policy'), 'same-origin', r.url);
   }
-  // A norma manda recusar numa aba a resposta com `sandbox` e COOP juntos.
+  // Standard says refuse in a tab the response with `sandbox` and COOP together.
   const solto = await ler('/api/empresa?caminho=MEMORY.md');
   assert.equal(solto.status, 200); assert.match(solto.headers.get('content-security-policy'), /sandbox/);
   assert.equal(solto.headers.get('cross-origin-opener-policy'), null);
   assert.equal(solto.headers.get('cross-origin-resource-policy'), 'same-origin');
 });
 
-test('HSTS de 180 dias, sem os subdomínios, só para quem chegou por https', async (t) => {
+test('180 day HSTS, without subdomains, only for who arrived by https', async (t) => {
   const { ler } = await subir(t);
   const hsts = async (headers) => (await ler('/entrar', headers)).headers.get('strict-transport-security');
   assert.equal(await hsts({}), null, 'na máquina, por http');
   assert.equal(await hsts({ 'cf-connecting-ip': '203.0.113.9' }), HSTS, 'pelo túnel');
   assert.equal(await hsts({ 'cf-connecting-ip': '203.0.113.9', 'x-forwarded-proto': 'https' }), HSTS, 'pelo Caddy');
   assert.equal(await hsts({ 'cf-connecting-ip': '203.0.113.9', 'x-forwarded-proto': 'http' }), null, 'túnel aberto por http');
-  // Quem manda é o painel: com a linha também no Caddy sairiam dois prazos.
+  // Dashboard rules: with line also in Caddy two deadlines would go out.
   assert.doesNotMatch(readFileSync(new URL('../../ops/docker/Caddyfile', import.meta.url), 'utf8'), /Strict-Transport-Security/i);
 });
 
-test('no navegador: a aba do login de fora continua ao alcance do painel e o arquivo com sandbox abre', { skip: !CHROME, timeout: 60000 }, async (t) => {
+test('in browser: outside login tab stays reachable by dashboard and sandboxed file opens', { skip: !CHROME, timeout: 60000 }, async (t) => {
   const { url, cookie } = await subir(t);
   const fora = createServer((_, r) => { r.setHeader('Content-Type', 'text/html'); r.end('<title>login de fora</title>'); });
   await new Promise((r) => fora.listen(0, '127.0.0.1', r)); t.after(() => { fora.closeAllConnections(); return new Promise((r) => fora.close(r)); });
@@ -60,7 +60,7 @@ test('no navegador: a aba do login de fora continua ao alcance do painel e o arq
   const navegador = await chromium.launch({ executablePath: CHROME, headless: true }); t.after(() => navegador.close());
   const ctx = await navegador.newContext(), [name, value] = cookie.split('='); await ctx.addCookies([{ name, value, url }]);
   const p = await ctx.newPage(); await p.goto(url + '/mapa');
-  // Como o "Conectar": a aba abre vazia, perde o caminho de volta e vai para o login de outro site.
+  // Like "Connect": tab opens empty, loses way back and goes to another site's login.
   const [aba] = await Promise.all([ctx.waitForEvent('page'), p.evaluate((l) => { window.aba = window.open('', '_blank'); window.aba.opener = null; window.aba.location = l; }, login)]);
   await aba.waitForURL(login); assert.equal(await aba.title(), 'login de fora');
   assert.equal(await p.evaluate(() => window.aba.closed), false);

@@ -1,7 +1,7 @@
-// Um clique na barra é uma carga de documento só, também logo depois de um deploy, e nenhuma página junta módulos de duas
-// versões. Em 24 dez 2026 cada tela pintava duas vezes depois de um deploy: abria do guardado e recarregava sozinha.
-// O deploy é de mentira: um repasse na frente do painel troca todo `?v=` (e a versão do painel) por outro, e desfaz a troca
-// no pedido, sem mexer em arquivo nenhum do repositório.
+// A bar click is one document load only, also right after deploy, and no page joins modules of two
+// versions. On 24 Dec 2026 each screen painted twice after deploy: opened from cache and reloaded alone.
+// Deploy is fake: a relay in front of dashboard swaps every `?v=` (and dashboard version) for another, undoes swap
+// on request, without touching any repo file.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -32,7 +32,7 @@ async function subir(t) {
   await new Promise((ok) => s.listen(0, '127.0.0.1', ok)); t.after(() => new Promise((ok) => { s.closeAllConnections(); s.close(ok); }));
 
   let deploy = 0;
-  const trocadas = new Map(); // versão de mentira -> { real, deploy }
+  const trocadas = new Map(); // fake version -> { real, deploy }
   const trocar = (real) => {
     if (!deploy) return real;
     const falsa = createHash('sha256').update(`${real} ${deploy}`).digest('hex').slice(0, 12);
@@ -65,10 +65,10 @@ async function subir(t) {
 async function abrirPainel(t, srv) {
   const navegador = await chromium.launch({ executablePath: CHROME, headless: true }); t.after(() => navegador.close());
   const ctx = await navegador.newContext({ viewport: { width: 1280, height: 800 } }); await ctx.addCookies(srv.cookies);
-  // Cada documento que abre nesta aba entra na conta, mesmo o que recarrega logo em seguida.
+  // Each document opening in this tab counts, even one reloading right after.
   await ctx.addInitScript(() => { sessionStorage.setItem('cargas', Number(sessionStorage.getItem('cargas') || 0) + 1); });
   const p = await ctx.newPage(), erros = [];
-  // "Transition was aborted/skipped…": o Chrome desistiu da animação entre duas telas; a tela abriu, e não é erro nosso.
+  // "Transition was aborted/skipped…": Chrome gave up animation between screens; screen opened, not our error.
   p.on('pageerror', (e) => { if (!/^Transition was /.test(e.message)) erros.push(e.message); });
   await p.goto(srv.url + '/');
   await p.waitForFunction(() => navigator.serviceWorker.controller);
@@ -76,11 +76,11 @@ async function abrirPainel(t, srv) {
   return { p, erros };
 }
 
-// Clica no item da barra e devolve quantos documentos abriram e de que deploys são os scripts do que ficou na tela.
+// Clicks bar item and returns how many documents opened and of which deploys the scripts on screen are.
 async function clicar(p, srv, destino) {
   await p.evaluate(() => sessionStorage.setItem('cargas', 0));
   await Promise.all([p.waitForURL(srv.url + destino, { waitUntil: 'load' }), p.locator(`.sb a[href="${destino}"]`).first().click()]);
-  await p.waitForTimeout(1500); // a recarga sozinha vinha logo depois de abrir
+  await p.waitForTimeout(1500); // self reload came right after opening
   const { cargas, scripts } = await p.evaluate(() => ({
     cargas: Number(sessionStorage.getItem('cargas')),
     scripts: [...document.querySelectorAll('script[src*="?v="]'), ...document.querySelectorAll('link[rel="modulepreload"]')].map((n) => n.src || n.href)
@@ -89,7 +89,7 @@ async function clicar(p, srv, destino) {
   return { cargas, deploys: [...new Set(scripts.map(srv.deployDa))] };
 }
 
-// A tela guardada pelo service worker já é da versão nova?
+// Is screen stored by service worker already new version's?
 const guardadasNovas = (p, telas) => p.waitForFunction(async (lista) => {
   const atual = (await (await fetch('/api/versao-painel', { cache: 'no-store' })).json()).versao;
   const cache = await caches.open('painel-v1-paginas');
@@ -97,12 +97,12 @@ const guardadasNovas = (p, telas) => p.waitForFunction(async (lista) => {
   return true;
 }, telas, { polling: 500, timeout: 40_000 });
 
-test('um clique na barra abre um documento só: na primeira vez, na repetida e logo depois de um deploy', sem, async (t) => {
+test('one bar click opens single document: first time, repeat and right after deploy', sem, async (t) => {
   const srv = await subir(t), { p, erros } = await abrirPainel(t, srv);
   for (const volta of ['primeira', 'repetida']) for (const tela of TELAS) assert.deepEqual(await clicar(p, srv, tela), { cargas: 1, deploys: [0] }, `${volta}: ${tela}`);
   for (const n of [1, 2]) {
     srv.publicar();
-    // A próxima pergunta da versão (a cada 10 s, ou na volta à aba) avisa o worker, que busca as telas por trás.
+    // Next version question (every 10 s, or on tab return) warns worker, which fetches screens behind.
     await p.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
     await guardadasNovas(p, TELAS.filter((x) => x !== '/'));
     for (const tela of TELAS) assert.deepEqual(await clicar(p, srv, tela), { cargas: 1, deploys: [n] }, `deploy ${n}: ${tela}`);
@@ -110,7 +110,7 @@ test('um clique na barra abre um documento só: na primeira vez, na repetida e l
   assert.deepEqual(erros, []);
 });
 
-test('sem confirmação recente da versão (app parado durante o deploy), o clique vai à rede em vez de abrir a velha e recarregar', sem, async (t) => {
+test('without recent version confirmation (app stopped during deploy), click goes to network instead of old open and reload', sem, async (t) => {
   const srv = await subir(t), { p } = await abrirPainel(t, srv);
   for (const tela of TELAS) await clicar(p, srv, tela);
   for (const [i, tela] of ['/mapa', '/rotinas', '/conversa?agente=fin'].entries()) {

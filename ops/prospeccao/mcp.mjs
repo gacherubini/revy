@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// O MCP das tools de Prospecção, por stdio (uma mensagem JSON por linha). Não tem banco: cada tools/call vira um POST na rota de
-// loopback /api/prospeccao/rodada/<execução>/tool do painel, com o token da execução. O token vem do `env` do --mcp-config
-// (arquivo 0600 que o claude-code escreve), nunca do argv.
+// The MCP of the Prospecting tools, over stdio (one JSON message per line). Has no database: each tools/call becomes a POST on the
+// dashboard loopback route /api/prospeccao/rodada/<run>/tool, with the run token. The token comes from the `env` of --mcp-config
+// (0600 file claude-code writes), never from argv.
 import { pathToFileURL } from "node:url";
 import { join } from "node:path";
 import { aCadaLinha } from "../comum/linhas.mjs";
@@ -11,7 +11,7 @@ import { definicoesDoPerfil, servidorDoPerfil } from "./tools.mjs";
 
 export { conferirToken, novoToken };
 
-/** O bloco `mcpServers` do agente: `prospeccao_agente` para o chat do dono, `rodada` para as rodadas. */
+/** The agent's `mcpServers` block: `prospeccao_agente` for the owner chat, `rodada` for the rounds. */
 export function configMcp({ execucao, token, porta, perfil, motor = raizDoMotor(), node = process.execPath }) {
   return { [servidorDoPerfil(perfil)]: {
     command: node,

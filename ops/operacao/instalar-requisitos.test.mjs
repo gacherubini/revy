@@ -14,12 +14,12 @@ function base(extra = {}) {
   return { chamadas, opcoes: { plataforma: "linux", versaoNode: "24.16.0", executar, ambiente: { PATH: "/usr/bin:/opt/claude", USER: "ana" }, existe: () => true, node: "/usr/bin/node", ...extra } };
 }
 
-test("tudo presente: nenhuma falta, só o aviso do Docker no login", () => {
+test("all present: no missing, only Docker login notice", () => {
   const { opcoes } = base();
   assert.deepEqual(conferirRequisitos(opcoes), { faltas: [], avisos: [AVISO_LOGIN] });
 });
 
-test("Node 24.14.1 e Node 25 faltam; 24.16.0 e 24.22.2 servem", () => {
+test("Node 24.14.1 and Node 25 missing; 24.16.0 and 24.22.2 work", () => {
   for (const [v, falta] of [["24.14.1", true], ["25.0.0", true], ["24.16.0", false], ["24.22.2", false]]) {
     const { opcoes } = base({ versaoNode: v });
     const f = conferirRequisitos(opcoes).faltas.find((x) => x.item === "node");
@@ -28,7 +28,7 @@ test("Node 24.14.1 e Node 25 faltam; 24.16.0 e 24.22.2 servem", () => {
   }
 });
 
-test("sem npm ao lado do Node e sem git: as duas faltas", () => {
+test("without npm beside Node and without git: both missing", () => {
   const { opcoes } = base({
     existe: (p) => !String(p).includes("npm-cli.js"),
     executar: (cmd) => (cmd === "git" ? { status: 1 } : { status: 0, stdout: "Linger=yes" }),
@@ -38,7 +38,7 @@ test("sem npm ao lado do Node e sem git: as duas faltas", () => {
   assert.deepEqual(faltas.find((f) => f.item === "git").como, "Git: git-scm.com");
 });
 
-test("Windows sem Git Bash e Docker parado: as duas faltas, com o como", () => {
+test("Windows without Git Bash and Docker stopped: both missing, with how", () => {
   const chamadas = [];
   const { opcoes } = base({
     plataforma: "win32",
@@ -55,7 +55,7 @@ test("Windows sem Git Bash e Docker parado: as duas faltas, com o como", () => {
   assert.ok(!chamadas.includes("loginctl"));
 });
 
-test("Windows: claude.cmd no PATH com ';' evita o aviso", () => {
+test("Windows: claude.cmd in PATH with ';' avoids notice", () => {
   const { opcoes } = base({
     plataforma: "win32",
     ambiente: { Path: "C:\\a;C:\\Users\\ana\\npm", ProgramFiles: "C:\\Program Files" },
@@ -65,7 +65,7 @@ test("Windows: claude.cmd no PATH com ';' evita o aviso", () => {
   assert.deepEqual(conferirRequisitos(opcoes).avisos, [AVISO_LOGIN]);
 });
 
-test("Linux sem linger: falta com o comando; macOS não pergunta linger", () => {
+test("Linux without linger: missing with command; macOS does not ask linger", () => {
   const sem = base({ executar: (cmd) => (cmd === "loginctl" ? { status: 0, stdout: "Linger=no\n" } : { status: 0, stdout: "ok" }) });
   const f = conferirRequisitos(sem.opcoes).faltas;
   assert.deepEqual(f, [{ item: "linger", como: "rode loginctl enable-linger $USER (pode pedir sua senha)" }]);
@@ -75,14 +75,14 @@ test("Linux sem linger: falta com o comando; macOS não pergunta linger", () => 
   assert.ok(!mac.chamadas.some((c) => c.cmd === "loginctl"));
 });
 
-test("sem claude no PATH: aviso, não falta", () => {
+test("without claude in PATH: notice, not missing", () => {
   const { opcoes } = base({ existe: (p) => !/claude/.test(String(p)) });
   const r = conferirRequisitos(opcoes);
   assert.deepEqual(r.faltas, []);
   assert.deepEqual(r.avisos, ["sem o Claude Code (claude), o Claude no Chat do painel não aparece", AVISO_LOGIN]);
 });
 
-test("toda chamada real leva timeout", () => {
+test("every real call takes timeout", () => {
   const { opcoes, chamadas } = base();
   conferirRequisitos(opcoes);
   assert.ok(chamadas.length >= 3);

@@ -1,5 +1,5 @@
-// O plugin põe a regra de guardar como skill no prompt só nas conversas com a pessoa e só com o módulo ligado.
-// Mesmo molde de entrada.test.mjs: um subprocesso registra o plugin com uma api de mentira.
+// The plugin puts the save-as-skill rule in the prompt only in conversations with the person and only with module on.
+// Same mold as entrada.test.mjs: a subprocess registers the plugin with a fake api.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -46,19 +46,19 @@ function rodar(t, ctxs, { ligado = true, prompt = "", idioma } = {}) {
 const painel = { agentId: "gustavo", sessionKey: "agent:gustavo:explicit:c1", sessionId: "c1" };
 const agente = { agentId: "gustavo--financas", sessionKey: "agent:gustavo--financas:telegram:direct:1", sessionId: "s1" };
 
-test("módulo ligado: o painel e o Telegram recebem a regra, com a ferramenta da pessoa", (t) => {
+test("module on: dashboard and Telegram get rule, with person tool", (t) => {
   const r = rodar(t, [painel, agente]);
   assert.ok(r[0].includes(FRASE_OFERTA) && r[0].includes("brain_gustavo__propor_skill"));
   assert.ok(r[1].includes("brain_gustavo__propor_skill"), "a pessoa da entrada, não o id cru");
   assert.ok(!r[1].includes("brain_gustavo--financas__"));
 });
 
-test("com a pessoa em inglês, qualquer agente recebe a pergunta da oferta em inglês", (t) => {
+test("with person in English, any agent gets offer question in English", (t) => {
   const r = rodar(t, [painel, { agentId: "gustavo--horta", sessionKey: "agent:gustavo--horta:telegram:direct:1", sessionId: "s2" }], { idioma: "en" });
   for (const texto of r) { assert.ok(texto.includes(fraseDaOferta("en")) && texto.includes("brain_gustavo__propor_skill")); assert.ok(!texto.includes(FRASE_OFERTA)); }
 });
 
-test("job, WhatsApp e módulo desligado não recebem a regra", (t) => {
+test("job, WhatsApp and module off do not get rule", (t) => {
   const r = rodar(t, [{ ...painel, jobId: "j" }, { agentId: "gustavo", sessionKey: "agent:gustavo:whatsapp:direct:+5511999999999", sessionId: "w" }]);
   assert.ok(!r[0].includes(FRASE_OFERTA));
   assert.ok(!r[1].includes(FRASE_OFERTA));
@@ -66,7 +66,7 @@ test("job, WhatsApp e módulo desligado não recebem a regra", (t) => {
   assert.ok(!off[0].includes(FRASE_OFERTA));
 });
 
-test("reflexão, perfil de teste de skill e prompt de cron não recebem a regra", (t) => {
+test("reflection, skill test profile and cron prompt do not get rule", (t) => {
   const r = rodar(t, [
     { agentId: "reflexao", sessionKey: "agent:reflexao:explicit:r1", sessionId: "r1" },
     { agentId: "skills-dono-abcd", sessionKey: "agent:skills-dono-abcd:explicit:s1", sessionId: "s1" },
@@ -77,14 +77,14 @@ test("reflexão, perfil de teste de skill e prompt de cron não recebem a regra"
   assert.ok(!cron[0].includes(FRASE_OFERTA), "prompt com PREAMBULO");
 });
 
-// before_tool_call de propor_skill: a conversa vem do contexto. Sem banco a consulta de rotina falha e o fallback é
-// rotina = true (nunca ligar o "sim" da skill numa rotina): por isso o teste com módulo ligado usa o Postgres de teste.
+// before_tool_call of propor_skill: conversation comes from context. Without database the routine query fails and fallback is
+// rotina = true (never wire the skill "yes" in a routine): so the test with module on uses test Postgres.
 const BANCO_FORA = { BRAIN_DB_URL: "postgres://x:y@127.0.0.1:1/z", BRAIN_DB_ESQUEMA: "" };
 const DELEGADA = "66666666-7777-8888-9999-000000000000";
 const PROPOR = "brain_gustavo__propor_skill";
 
-// chamadas: [ctx, toolName, params]. Devolve, por chamada, o params final (o do último gancho que devolveu) ou null, sem o selo de
-// quem chamou (quem-chama.test.mjs).
+// chamadas: [ctx, toolName, params]. Returns, per call, the final params (of last hook returned) or null, without the caller
+// stamp (quem-chama.test.mjs).
 function rodarTools(t, chamadas, { ligado = true, banco = BANCO_FORA, motor = raizDoMotor() } = {}) {
   const ws = mkdtempSync(join(tmpdir(), "plugin-oferta-tool-"));
   t.after(() => rmSync(ws, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
@@ -117,7 +117,7 @@ function rodarTools(t, chamadas, { ligado = true, banco = BANCO_FORA, motor = ra
 
 const forjada = { conversa: "forjada", sessao: "forjada" };
 
-test("propor_skill com módulo ligado e banco: a chave da conversa vem do contexto; rotina, delegação e job ficam sem conversa", { skip: semBanco }, async (t) => {
+test("propor_skill with module on and database: conversation key comes from context; routine, delegation and job stay without conversation", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   await vinculosNoBanco(async () => banco).marcar("s-rotina", { id: "c1", pessoa: "gustavo" });
   const [conversa, rotina, delegada, job, cron, zap, outra] = rodarTools(t, [
@@ -135,7 +135,7 @@ test("propor_skill com módulo ligado e banco: a chave da conversa vem do contex
   assert.deepEqual(outra, forjada, "outra tool: o gancho não mexe nos params");
 });
 
-test("M2: quem escreve a skill, a linha e a edição vem do contexto; o agente que o modelo forjou não vale, nem com o módulo quebrado", (t) => {
+test("M2: who writes skill, line and edit comes from context; agent model forged does not count, even with broken module", (t) => {
   const mau = { ...forjada, entrada: "gustavo--pesquisa" }, ctx = { ...painel, agentId: "gustavo" };
   const vazio = mkdtempSync(join(tmpdir(), "motor-sem-modulo-"));
   t.after(() => rmSync(vazio, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
@@ -146,7 +146,7 @@ test("M2: quem escreve a skill, a linha e a edição vem do contexto; o agente q
   assert.notEqual(rodarTools(t, [[ctx, PROPOR, mau]], { motor: vazio })[0].entrada, mau.entrada);
 });
 
-test("recusou_skill com módulo ligado e banco: conversa e sessao vêm do contexto, o que o modelo forjou é sobrescrito; fora da conversa ficam null", { skip: semBanco }, async (t) => {
+test("recusou_skill with module on and database: conversa and sessao come from context, what model forged is overwritten; outside conversation stay null", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const RECUSOU = "brain_gustavo__recusou_skill";
   const [conversa, job, cron, delegada, zap] = rodarTools(t, [
@@ -161,8 +161,8 @@ test("recusou_skill com módulo ligado e banco: conversa e sessao vêm do contex
   for (const [nome, x] of Object.entries({ job, cron, delegada, zap })) { assert.equal(x?.conversa, null, nome); assert.equal(x?.sessao, null, nome); }
 });
 
-test("módulo skill-na-conversa ilegível: outra tool sai sem params extras e propor_skill/recusou_skill saem com os nulos", (t) => {
-  // Cópia do motor sem o módulo: o import dele falha, o resto do plugin carrega.
+test("unreadable skill-na-conversa module: other tool goes without extra params and propor_skill/recusou_skill go with nulls", (t) => {
+  // Engine copy without the module: its import fails, the rest of the plugin loads.
   const vazio = mkdtempSync(join(tmpdir(), "motor-sem-modulo-"));
   t.after(() => rmSync(vazio, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
   cpSync(join(raizDoMotor(), "ops"), join(vazio, "ops"), { recursive: true });
@@ -176,20 +176,20 @@ test("módulo skill-na-conversa ilegível: outra tool sai sem params extras e pr
   for (const x of [propor, recusou]) { assert.equal(x.conversa, null); assert.equal(x.sessao, null); }
 });
 
-test("propor_skill com módulo ligado mas sem banco: na dúvida sobre rotina, não liga a conversa", (t) => {
+test("propor_skill with module on but no database: in doubt about routine, does not link conversation", (t) => {
   const [x] = rodarTools(t, [[painel, PROPOR, forjada]]);
   assert.equal(x.conversa, null);
   assert.equal(x.sessao, null);
 });
 
-test("propor_skill com módulo desligado: conversa e sessao do modelo viram null", (t) => {
+test("propor_skill with module off: model conversa and sessao become null", (t) => {
   const [x] = rodarTools(t, [[painel, PROPOR, forjada]], { ligado: false });
   assert.equal(x.conversa, null);
   assert.equal(x.sessao, null);
 });
 
-// "sim" no Telegram (before_agent_reply) e resumo da proposta (after_tool_call + reply_payload_sending).
-// passos: [gancho, ctx, evento]; devolve o primeiro retorno que não é undefined, por passo.
+// "sim" on Telegram (before_agent_reply) and proposal summary (after_tool_call + reply_payload_sending).
+// passos: [hook, ctx, event]; returns the first non-undefined return, per step.
 function rodarGanchos(t, passos, { ligado = true, banco = BANCO_FORA, arquivos = {} } = {}) {
   const ws = mkdtempSync(join(tmpdir(), "plugin-sim-"));
   t.after(() => rmSync(ws, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
@@ -222,15 +222,15 @@ function rodarGanchos(t, passos, { ligado = true, banco = BANCO_FORA, arquivos =
 const TG = { agentId: "gustavo", sessionKey: "agent:gustavo:telegram:direct:1", sessionId: "s-tg" };
 const TG_ZAP = { agentId: "gustavo", sessionKey: "agent:gustavo:whatsapp:direct:+5511999999999", sessionId: "w" };
 
-test("módulo desligado: sim, não, número e texto inteiro no Telegram seguem para o modelo como hoje", (t) => {
+test("module off: yes, no, number and whole text on Telegram go to model as today", (t) => {
   const r = rodarGanchos(t, ["sim", "não", "1", "texto inteiro", "1, 3"].map((cleanedBody) => ["before_agent_reply", TG, { cleanedBody }]), { ligado: false });
-  // Sem banco o caminho antigo cai no catch e devolve undefined (null aqui); com número e dono a colheita também não acha propostas.
+  // Without database the old path falls to catch and returns undefined (null here); with number and owner the harvest finds no proposals either.
   assert.deepEqual(r, [null, null, null, null, null]);
   const zap = rodarGanchos(t, [["before_agent_reply", TG_ZAP, { cleanedBody: "sim" }]], { ligado: false });
   assert.deepEqual(zap, [null]);
 });
 
-test("módulo desligado: propor_skill não troca a resposta final", (t) => {
+test("module off: propor_skill does not swap final answer", (t) => {
   const r = rodarGanchos(t, [
     ["after_tool_call", TG, { toolName: PROPOR, params: {} }],
     ["reply_payload_sending", {}, { sessionKey: TG.sessionKey, kind: "final", payload: { text: "oi" } }],
@@ -238,14 +238,14 @@ test("módulo desligado: propor_skill não troca a resposta final", (t) => {
   assert.deepEqual(r, [null, null]);
 });
 
-test("módulo ligado sem banco: sim e texto inteiro falham fechado, o modelo segue", (t) => {
+test("module on without database: yes and whole text fail closed, model goes on", (t) => {
   const r = rodarGanchos(t, ["sim", "texto inteiro", "1"].map((cleanedBody) => ["before_agent_reply", TG, { cleanedBody }]));
   assert.deepEqual(r, [null, null, null]);
 });
 
 const SKILL_MD = "---\nname: x\n---\n\n# x\n\n## Passos\n1. Abrir a planilha\n2. Somar\n\n## Formato de saída\nUma linha.\n";
 
-test("módulo ligado e banco: resumo troca a resposta, texto inteiro responde, o 1 depois dele não escolhe nada", { skip: semBanco }, async (t) => {
+test("module on and database: summary swaps answer, whole text answers, 1 after it picks nothing", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const { criarFila } = await import("../../empresa/fila.mjs");
   const agora = Date.now();
@@ -275,7 +275,7 @@ async function proporSkill(banco) {
   await criarFila(async () => banco).inserir({ id: "p1", tipo: "skill", estado: "pendente", pessoa: "gustavo", nome: "fechar-mes", quando: "no fim do mes", conteudo: SKILL_MD, criadaEm: new Date(Date.now() - 30_000).toISOString(), conversa: TG.sessionKey, sessao: null });
 }
 
-test("ação barrada e propor_skill no mesmo turno: a pergunta e o resumo saem, pergunta primeiro", { skip: semBanco }, async (t) => {
+test("barred action and propor_skill same turn: question and summary come out, question first", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   await proporSkill(banco);
   const r = rodarGanchos(t, [
@@ -288,20 +288,20 @@ test("ação barrada e propor_skill no mesmo turno: a pergunta e o resumo saem, 
   assert.ok(texto.indexOf("Rodar código na página") >= 0 && texto.indexOf("Skill nova: fechar-mes") > texto.indexOf("Rodar código na página"), texto);
 });
 
-// A resposta do turno sai com a pergunta do pedido barrado.
+// The turn reply goes with the barred request question.
 const RESPOSTA = ["reply_payload_sending", {}, { sessionKey: TG.sessionKey, kind: "final", payload: { text: "Posso?" } }];
-test("o sim logo depois da oferta de skill não aprova o pedido que já esperava; sem a oferta, aprova", { skip: semBanco }, async (t) => {
+test("yes right after skill offer does not approve request already waiting; without offer, approves", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const sim = ["before_agent_reply", TG, { cleanedBody: "sim" }];
   const pendentes = async () => (await banco.consultar("select estado from aprovacoes")).rows.map((x) => x.estado);
   const env = { banco: aprov(banco) };
   rodarGanchos(t, [acaoBarrada("r1"), RESPOSTA], env);
   assert.deepEqual(await pendentes(), ["pendente"]);
-  // Oferta depois do pedido, com o módulo ligado, e o sim: o pedido segue pendente.
+  // Offer after the request, with module on, and the yes: the request stays pending.
   const o = rodarGanchos(t, [["reply_payload_sending", {}, { sessionKey: TG.sessionKey, kind: "final", payload: { text: "Pronto. Quer que eu guarde isso como skill?" } }], sim], env);
   assert.equal(o[1], null);
   assert.deepEqual(await pendentes(), ["pendente"]);
-  // Sem a oferta, o mesmo sim aprova.
+  // Without the offer, the same yes approves.
   rodarGanchos(t, [sim], env);
   assert.deepEqual(await pendentes(), ["aceito"]);
 });
@@ -352,7 +352,7 @@ const skillDe = async (banco, id, nome, antes = 3600_000, conteudo = SKILL_MD) =
 };
 const estadoDaSkill = async (banco, id) => (await banco.consultar("select estado from propostas where id = $1", [id])).rows[0]?.estado;
 
-test("módulo desligado e banco: o sim aprova (mesmo depois da frase da oferta), o não recusa, números vão ao modelo", { skip: semBanco }, async (t) => {
+test("module off and database: yes approves (even after offer sentence), no refuses, numbers go to model", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const env = { ligado: false, banco: aprov(banco) };
   const a = rodarGanchos(t, [acaoBarrada("r1"), OFERTA, sim], env);
@@ -371,7 +371,7 @@ test("módulo desligado e banco: o sim aprova (mesmo depois da frase da oferta),
   assert.ok(sinais.includes("recusa_sim"), JSON.stringify(sinais));
 });
 
-test("skill antiga pendente + oferta nova: o sim e o não vão ao modelo e a skill antiga continua pendente", { skip: semBanco }, async (t) => {
+test("old pending skill + new offer: yes and no go to model and old skill stays pending", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   await skillDe(banco, "p1", "fechar-mes");
   const env = { banco: aprov(banco) };
@@ -380,10 +380,10 @@ test("skill antiga pendente + oferta nova: o sim e o não vão ao modelo e a ski
   assert.equal(await estadoDaSkill(banco, "p1"), "pendente");
 });
 
-test("resumo que não chegou (troca vencida): o sim mostra o resumo e não grava; o segundo sim grava", { skip: semBanco }, async (t) => {
+test("summary that did not arrive (expired swap): yes shows summary and does not write; second yes writes", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   await skillDe(banco, "p1", "fechar-mes", 30_000, SKILL_VALIDA("fechar-mes"));
-  // after_tool_call guarda o resumo, mas a resposta final sai sem a troca (outra conversa/sessão, ou troca vencida): nunca foi visto.
+  // after_tool_call keeps the summary, but the final reply goes without the swap (another conversation/session, or expired swap): never seen.
   const r = rodarGanchos(t, [
     ["after_tool_call", TG, { toolName: PROPOR, params: {} }],
     ["reply_payload_sending", {}, { sessionKey: "agent:gustavo:telegram:direct:999", kind: "final", payload: { text: "ok" } }],
@@ -396,7 +396,7 @@ test("resumo que não chegou (troca vencida): o sim mostra o resumo e não grava
   assert.ok(!/^Skill nova/.test(r[3].reply.text), "o segundo sim decide, não repete o resumo");
 });
 
-test("resumo entregue pela troca: o primeiro sim já decide", { skip: semBanco }, async (t) => {
+test("summary delivered by swap: first yes already decides", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   await skillDe(banco, "p1", "fechar-mes", 30_000);
   const r = rodarGanchos(t, [
@@ -408,7 +408,7 @@ test("resumo entregue pela troca: o primeiro sim já decide", { skip: semBanco }
   assert.ok(!/^Skill nova/.test(r[2].reply.text), r[2].reply.text);
 });
 
-test("duas skills no mesmo turno: escolher a que o resumo não mostrou devolve o resumo dela e não grava", { skip: semBanco }, async (t) => {
+test("two skills same turn: choosing one summary did not show returns its summary and does not write", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   await skillDe(banco, "p1", "alfa", 40_000);
   await skillDe(banco, "p2", "beta", 30_000);

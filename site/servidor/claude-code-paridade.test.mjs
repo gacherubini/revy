@@ -1,14 +1,14 @@
-// Paridade do chat (`enviar`) e da etapa do card (`rodarEtapa`): o que cada caso entrega ao `rodar` (o `claude` oficial),
-// comparado com o registro guardado em claude-code-paridade.json. É a rede de proteção do plano "miolo comum card/chat":
-// enquanto a refatoração só move código, o registro não muda nem um byte.
+// Parity of chat (`enviar`) and card stage (`rodarEtapa`): what each case hands to `rodar` (official `claude`),
+// compared with record in claude-code-paridade.json. Safety net of the "common core card/chat" plan:
+// while refactoring only moves code, record does not change a byte.
 //
-// O `rodar` aqui é falso: grava as opções que recebe (args e flags, settings e permissões, MCP na ordem, ambiente, cwd e
-// pastas extras, prompt de sistema, notas do pedido e sessão) e também o argv que o `argumentos` de execucao.mjs monta com elas,
-// do mesmo jeito que o `rodar` de verdade. Caminhos temporários, a pasta do motor, a home, o node e os segredos viram marcadores,
-// para o registro ser o mesmo em qualquer máquina (PC Windows, Actions em Linux).
+// `rodar` here is fake: writes options it gets (args and flags, settings and permissions, MCP in order, environment, cwd and
+// extra folders, system prompt, request notes and session) and also argv that execucao.mjs `argumentos` builds with them,
+// like real `rodar`. Temporary paths, engine folder, home, node and secrets become markers,
+// so record is same on any machine (Windows PC, Linux Actions).
 //
-// Regravar: ATUALIZAR_PARIDADE=1 node --test site/servidor/claude-code-paridade.test.mjs
-// Regravar é aceitar uma mudança no que o `claude` recebe: a PR que regrava diz qual diferença do JSON é de propósito e por quê.
+// Rewrite: ATUALIZAR_PARIDADE=1 node --test site/servidor/claude-code-paridade.test.mjs
+// Rewriting is accepting a change in what `claude` gets: PR rewriting says which JSON difference is on purpose and why.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -32,15 +32,15 @@ definirBrain(BRAIN);
 const CONVERSA = '3a1b2c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d';
 const SESSAO_DA_ETAPA = '6f5e4d3c-2b1a-4c9d-8e7f-a1b2c3d4e5f6';
 const PESSOA = 'ana';
-// Agentes de id inventado: nada aqui depende do nome de um agente de verdade.
+// Invented-id agents: nothing here depends on a real agent name.
 const COMUM = 'zk-comum-41', DEV = 'zk-dev-77', DEV_CONEXOES = 'zk-dev-conexoes-78', PROSP = 'zk-prosp-52';
-// Segredos falsos: no registro viram <segredo:NOME>. O ambiente do painel também é falso (o real muda por máquina).
+// Fake secrets: in record become <segredo:NOME>. Dashboard environment fake too (real one varies by machine).
 const SEGREDOS = { OPENCODE_API_KEY: 'oc-segredo-teste-1', COMPOSIO_MCP_URL_TESTE: 'https://composio.invalid/mcp/segredo-2', COMPOSIO_MCP_TOKEN_TESTE: 'tok-segredo-teste-3', GH_TOKEN: 'gho_segredo-teste-4', ANTHROPIC_API_KEY: 'sk-ant-segredo-teste-5', CLAUDE_CODE_OAUTH_TOKEN: 'oauth-segredo-teste-6' };
 const ENV_DO_PAINEL = { PATH: '/usr/local/bin:/usr/bin', HOME: '/home/painel', LANG: 'C.UTF-8', LC_ALL: 'C.UTF-8', XDG_RUNTIME_DIR: '/run/user/1000', ...SEGREDOS };
 const MCP_ARQUIVO = '<mcp>/mcp.json';
 const sondaDosNavegadores = async () => [{ id: 'vps-playwright', ok: true }, { id: 'pc-playwright', ok: false }];
 
-// ---------- workspace de teste ----------
+// ---------- test workspace ----------
 function montarRaiz(t, { cliente = {}, aprende = [], contasClaude = false } = {}) {
   const raiz = mkdtempSync(join(tmpdir(), 'cc-paridade-'));
   t.after(() => rmSync(raiz, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 }));
@@ -65,7 +65,7 @@ function montarRaiz(t, { cliente = {}, aprende = [], contasClaude = false } = {}
     writeFileSync(join(raiz, 'privado', PESSOA, 'agentes', id, 'AGENTE.md'), `# ${a.nome}\n\n${a.faz}\n\n## Instruções\n\n${a.instrucoes}\n`);
     writeFileSync(join(raiz, 'privado', PESSOA, 'agentes', id, 'MEMORY.md'), '# Memória\n\n- 2026-12-18: PR sempre em inglês\n');
   }
-  // Skill e projeto, para o caso do chat com contexto.
+  // Skill and project, for chat with context case.
   for (const s of ['anotar', 'orcar']) { mkdirSync(join(raiz, 'Skills', s), { recursive: true }); writeFileSync(join(raiz, 'Skills', s, 'SKILL.md'), `# ${s}\n`); }
   writeFileSync(join(raiz, 'SKILLS.md'), '| Skill | Quando |\n|---|---|\n| `anotar` | anota |\n| `orcar` | orça |\n');
   mkdirSync(join(raiz, 'Projects', 'casa-lima', 'arquivos'), { recursive: true });
@@ -74,7 +74,7 @@ function montarRaiz(t, { cliente = {}, aprende = [], contasClaude = false } = {}
   return raiz;
 }
 
-// Ciclo falso e determinístico: worktree fixa dentro da raiz, a conversa de card fica marcada como no ciclo de verdade.
+// Fake deterministic cycle: fixed worktree inside root, card conversation marked as in real cycle.
 function cicloFalso(raiz, { navegador = 'nenhum', iniciada = false } = {}) {
   const estados = new Map();
   return {
@@ -97,13 +97,13 @@ function criar(raiz, { ciclo, rodar, env = {} }) {
   return criarClaudeCode({ raiz, env: { ...SEGREDOS, ...env }, home: join(raiz, 'casa'), estadoPassos: () => join(raiz, 'passos'), login: async () => ({ estado: 'logado', dica: '' }), ciclo, rodar, reposDir: join(raiz, 'repos'), clonar: async () => {}, atualizar: async () => ({ ok: true }), segredos: () => Object.values(SEGREDOS), disponiveis: sondaDosNavegadores });
 }
 
-// ---------- o que o rodar recebe, sem nada que mude por máquina ----------
-// Funções viram marcador (só importa se vieram); os caminhos e segredos são trocados no normalizador().
+// ---------- what rodar receives, with nothing varying by machine ----------
+// Functions become marker (only matters if they came); paths and secrets swapped in normalizador().
 const FUNCOES = ['aoEvento', 'aoSessao', 'aoControle', 'aoLida', 'aoPergunta', 'aoProcesso'];
 const ehFuncao = (v) => typeof v === 'function';
 
-// O ambiente do filho como o `rodar` de verdade o monta (execucao.mjs, fora do modo restrito), a partir do ambiente falso do painel.
-// É uma cópia daquelas linhas: o plano não mexe no execucao.mjs; se mexer, esta cópia muda junto.
+// Child environment as real `rodar` builds it (execucao.mjs, outside restricted mode), from fake dashboard environment.
+// A copy of those lines: plan does not touch execucao.mjs; if it does, this copy changes too.
 function ambienteDoClaude(o) {
   const env = o.env ?? {};
   const ambiente = { ...(o.livre ? ambienteLivre(ENV_DO_PAINEL) : ambienteDoFilho(ENV_DO_PAINEL, { ghConfigDir: '<gh-vazio>' })), ...env };
@@ -120,8 +120,8 @@ function ambienteDoClaude(o) {
   return Object.fromEntries(Object.keys(ambiente).sort().map((k) => [k, ambiente[k]]));
 }
 
-// O argv que o `rodar` de verdade passaria ao `claude` (a mesma chamada de execucao.mjs). O --settings e o
-// --append-system-prompt são conferidos aqui contra os campos `settings` e `sistema` e viram marcador, para não repetir.
+// The argv real `rodar` would pass to `claude` (same call as execucao.mjs). --settings and
+// --append-system-prompt are checked here against `settings` and `sistema` fields and become marker, not to repeat.
 function argvDoClaude(o) {
   const args = argumentos({ sessao: o.sessao, primeira: o.primeira, settings: o.settings, esforco: o.esforco, extraDirs: o.livre ? [...(o.extraDirs ?? []), homedir()] : o.extraDirs, leitura: o.leitura, esteira: o.esteira, entradaAberta: o.entradaAberta, mcpConfig: o.mcpConfig ? MCP_ARQUIVO : null, pluginDirs: o.pluginDirs, modelo: o.provedor ? (o.provedor.modelo ?? null) : (o.modelo ?? null), sistema: o.sistema, ajudantes: o.ajudantes, ferramentas: o.ferramentas, parciais: o.parciais });
   return args.map((a, i) => {
@@ -146,8 +146,8 @@ function registroDe(o) {
   };
 }
 
-// Troca caminhos por marcadores (o mais longo antes: a raiz temporária mora dentro da home no Windows) e segredos por
-// <segredo:NOME>. Cada caminho entra cru, com barras normais e na forma das regras de permissão do Windows (//c/...).
+// Swaps paths for markers (longest first: temporary root lives inside home on Windows) and secrets for
+// <segredo:NOME>. Each path enters raw, with forward slashes and in Windows permission rule form (//c/...).
 function normalizador(raiz) {
   const bases = [[raiz, '<raiz>'], [raizDoMotor(), '<motor>'], [process.execPath, '<node>'], [homedir(), '<homedir>'], [tmpdir(), '<tmp>']];
   const trocas = [];
@@ -164,7 +164,7 @@ function normalizador(raiz) {
     let r = s;
     for (const [nome, valor] of segredos) r = r.split(valor).join(`<segredo:${nome}>`);
     for (const [de, para] of trocas) r = r.split(de).join(para);
-    // O resto do caminho depois de um marcador sai com barra normal (no Windows o join usa \).
+    // Rest of path after a marker goes with forward slash (on Windows join uses \).
     r = r.replace(/(<(?:raiz|motor|node|homedir|tmp)>)([\\/][^\s"'`,;)\]]*)/g, (_, m, resto) => m + resto.replace(/\\/g, '/'));
     return r.split(usuario).join('como o usuário <usuario>');
   };
@@ -177,11 +177,11 @@ function normalizador(raiz) {
   return ir;
 }
 
-// ---------- os casos ----------
-// chat: as mesmas opções que a rota do painel passa ao enviar (ouvirNoMeio, aoMeio, aoProcesso).
-// `env(raiz)`: o que o ambiente do painel tem a mais nesse caso (o app de desktop põe BRAIN_SUPERVISOR e as pastas de dados).
+// ---------- the cases ----------
+// chat: same options dashboard route passes to enviar (ouvirNoMeio, aoMeio, aoProcesso).
+// `env(raiz)`: what dashboard environment has extra in this case (desktop app sets BRAIN_SUPERVISOR and data folders).
 const chat = (nome, { pedido = {}, raiz: r = {}, ciclo: c = {}, env = () => ({}) } = {}) => ({ nome, tipo: 'chat', pedido, raiz: r, ciclo: c, env });
-// etapa: o card como a esteira o entrega ao rodarEtapa (modelo e esforço já pela etapa, a pasta do card em extraDirs).
+// stage: card as pipeline hands to rodarEtapa (model and effort already by stage, card folder in extraDirs).
 const etapa = (nome, e, { card = {}, raiz: r = {}, ciclo: c = {}, navegador = false, primeira = true } = {}) => ({ nome, tipo: 'etapa', etapa: e, card, raiz: r, ciclo: c, navegador, primeira });
 
 const CASOS = [
@@ -244,10 +244,10 @@ async function rodarCaso(t, caso) {
   return normalizador(raiz)(registroDe(recebidas[0]));
 }
 
-test('paridade: o que o chat e a etapa do card entregam ao claude é o mesmo do registro guardado', async (t) => {
+test('parity: what chat and card stage hand claude is same as stored record', async (t) => {
   const atual = {};
   for (const caso of CASOS) atual[caso.nome] = JSON.parse(JSON.stringify(await rodarCaso(t, caso)));
-  // Nada de caminho de máquina nem segredo pode sobrar no registro.
+  // No machine path nor secret may be left in record.
   const json = JSON.stringify(atual, null, 2);
   for (const valor of Object.values(SEGREDOS)) assert.ok(!json.includes(valor), 'segredo no registro');
   for (const p of [tmpdir(), homedir(), raizDoMotor()]) for (const f of [p, p.replace(/\\/g, '/')]) assert.ok(!json.includes(f), `caminho de máquina no registro: ${f}`);
@@ -255,8 +255,8 @@ test('paridade: o que o chat e a etapa do card entregam ao claude é o mesmo do 
   assert.ok(existsSync(REGISTRO), 'sem registro: rode com ATUALIZAR_PARIDADE=1 para gravar');
   const guardado = JSON.parse(readFileSync(REGISTRO, 'utf8'));
   assert.deepEqual(Object.keys(atual), Object.keys(guardado), 'a lista de casos mudou: regrave com ATUALIZAR_PARIDADE=1 e justifique na PR');
-  // Caso a caso: a falha diz qual caso mudou e mostra a diferença dele.
-  // O deepEqual mostra a diferença; a comparação do texto pega também a ordem das chaves (a ordem do MCP e das settings).
+  // Case by case: failure says which case changed and shows its diff.
+  // deepEqual shows diff; text compare also catches key order (MCP and settings order).
   for (const nome of Object.keys(guardado)) {
     const aviso = `paridade quebrou em "${nome}". Se a mudança é de propósito, regrave com ATUALIZAR_PARIDADE=1 e justifique a diferença na PR.`;
     assert.deepEqual(atual[nome], guardado[nome], aviso);

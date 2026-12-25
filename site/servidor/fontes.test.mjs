@@ -29,7 +29,7 @@ const rede = async (url, o = {}) => {
   return j('', 404);
 };
 
-test('fontes: dono, CSRF, busca oficial, login OAuth, resumo e confirmação', async t => {
+test('sources: owner, CSRF, official search, OAuth login, summary and confirmation', async t => {
   const raiz = await mkdtemp(join(tmpdir(), 'fontes-')); t.after(() => rm(raiz, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 })); await mkdir(join(raiz, 'config'), { recursive: true }); await mkdir(join(raiz, 'estado'), { recursive: true });
   await writeFile(arquivoPessoas(raiz), JSON.stringify({ ana: { dono: true } })); await writeFile(arquivoIntegracoes(raiz), '{}'); await writeFile(join(raiz, '.env'), '');
   const { criarServidor } = await import('./server.mjs');
@@ -81,7 +81,7 @@ test('fontes: dono, CSRF, busca oficial, login OAuth, resumo e confirmação', a
   assert.ok(!JSON.stringify(estado).includes('SEGREDO'));
 });
 
-test('fontes: sem MCP oficial, cai na Composio e devolve o endereço de login dela', async t => {
+test('sources: without official MCP, falls to Composio and returns its login address', async t => {
   const raiz = await mkdtemp(join(tmpdir(), 'fontes-')); t.after(() => rm(raiz, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 })); await mkdir(join(raiz, 'config'), { recursive: true }); await mkdir(join(raiz, 'estado'), { recursive: true });
   await writeFile(arquivoPessoas(raiz), JSON.stringify({ ana: { dono: true } })); await writeFile(join(raiz, '.env'), '');
   await writeFile(arquivoIntegracoes(raiz), JSON.stringify({ composio: { ativa: true, modo: 'leitura', url: '${COMPOSIO_MCP_URL}', headers: { Authorization: 'Bearer ${COMPOSIO_MCP_TOKEN}' }, tools: ['GMAIL_FETCH_EMAILS'] } }));
@@ -105,7 +105,7 @@ test('fontes: sem MCP oficial, cai na Composio e devolve o endereço de login de
   assert.deepEqual(await post('/api/fontes/entrar', { id: 'trello' }), { url: 'https://connect.composio.dev/l' });
 });
 
-test('fontes: registro fora do ar, a Composio em paralelo responde no lugar', async t => {
+test('sources: registry down, parallel Composio answers instead', async t => {
   const raiz = await mkdtemp(join(tmpdir(), 'fontes-')); t.after(() => rm(raiz, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 })); await mkdir(join(raiz, 'config'), { recursive: true }); await mkdir(join(raiz, 'estado'), { recursive: true });
   await writeFile(arquivoPessoas(raiz), JSON.stringify({ ana: { dono: true } })); await writeFile(join(raiz, '.env'), '');
   await writeFile(arquivoIntegracoes(raiz), JSON.stringify({ composio: { ativa: true, modo: 'leitura', url: '${COMPOSIO_MCP_URL}', headers: { Authorization: 'Bearer ${COMPOSIO_MCP_TOKEN}' }, tools: ['GMAIL_FETCH_EMAILS'] } }));
@@ -129,7 +129,7 @@ test('fontes: registro fora do ar, a Composio em paralelo responde no lugar', as
   assert.deepEqual(await post('/api/fontes/entrar', { id: 'trello' }), { url: 'https://connect.composio.dev/l' });
 });
 
-// Busca com dois catálogos falsos: a Composio responde pelo endereço fake; o registro, pelo endereço do registro. Conta o que foi chamado.
+// Search with two fake catalogs: Composio answers by fake address; registry, by registry address. Counts what was called.
 async function subirBusca(t, { integracoes, env, chamadas, naComposio }) {
   const raiz = await mkdtemp(join(tmpdir(), 'fontes-')); t.after(() => rm(raiz, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 })); await mkdir(join(raiz, 'config'), { recursive: true }); await mkdir(join(raiz, 'estado'), { recursive: true });
   await writeFile(arquivoPessoas(raiz), JSON.stringify({ ana: { dono: true } })); await writeFile(join(raiz, '.env'), '');
@@ -154,7 +154,7 @@ async function subirBusca(t, { integracoes, env, chamadas, naComposio }) {
 const COMPOSIO_LIGADA = { composio: { ativa: true, modo: 'leitura', url: '${COMPOSIO_MCP_URL}', headers: { Authorization: 'Bearer ${COMPOSIO_MCP_TOKEN}' }, tools: ['GMAIL_FETCH_EMAILS'] } };
 const ENV_COMPOSIO = { COMPOSIO_MCP_URL: 'http://fake', COMPOSIO_MCP_TOKEN: 't' };
 
-test('busca: app nos dois catálogos, vem o da Composio e o registro nem é consultado', async t => {
+test('search: app in both catalogs, Composio\'s comes and registry not even queried', async t => {
   const chamadas = [];
   const post = await subirBusca(t, { integracoes: COMPOSIO_LIGADA, env: ENV_COMPOSIO, chamadas, naComposio: true });
   const c = await post('/api/fontes/buscar', { nome: 'Linear' });
@@ -162,7 +162,7 @@ test('busca: app nos dois catálogos, vem o da Composio e o registro nem é cons
   assert.deepEqual(chamadas, ['composio']);
 });
 
-test('busca: fora da Composio, cai no registro oficial com login direto', async t => {
+test('search: outside Composio, falls to official registry with direct login', async t => {
   const chamadas = [];
   const post = await subirBusca(t, { integracoes: COMPOSIO_LIGADA, env: ENV_COMPOSIO, chamadas, naComposio: false });
   const c = await post('/api/fontes/buscar', { nome: 'Linear' });
@@ -170,7 +170,7 @@ test('busca: fora da Composio, cai no registro oficial com login direto', async 
   assert.deepEqual(chamadas, ['composio', 'registro']);
 });
 
-test('busca: Composio não ligada, vai direto ao registro', async t => {
+test('search: Composio not linked, goes straight to registry', async t => {
   const chamadas = [];
   const post = await subirBusca(t, { integracoes: {}, env: {}, chamadas, naComposio: true });
   const c = await post('/api/fontes/buscar', { nome: 'Linear' });
@@ -179,14 +179,14 @@ test('busca: Composio não ligada, vai direto ao registro', async t => {
 });
 
 import { humanizarTool } from './fontes.mjs';
-test('humanizarTool: título do app ou nome em frase', () => {
+test('humanizarTool: app title or name as sentence', () => {
   assert.equal(humanizarTool({ name: 'notion-search' }), 'Notion search');
   assert.equal(humanizarTool({ name: 'a', annotations: { title: 'Buscar no Notion' } }), 'Buscar no Notion');
   assert.equal(humanizarTool({ name: 'search_notion', title: 'Ler' }), 'Ler');
   assert.equal(humanizarTool({ name: 'fetch__x-y' }), 'Fetch x y');
 });
 
-test('fontes/remover: só oauth, só o dono com CSRF, tira só essa entrada e os arquivos, revoga se der', async t => {
+test('fontes/remover: oauth only, owner only with CSRF, removes only that entry and files, revokes if possible', async t => {
   const raiz = await mkdtemp(join(tmpdir(), 'rem-')); t.after(() => rm(raiz, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
   await mkdir(join(raiz, 'config'), { recursive: true }); await mkdir(join(raiz, relativo.conexoes), { recursive: true }); await mkdir(join(raiz, 'estado/marcas/fontes'), { recursive: true });
   const oauth = u => ({ ativa: true, login: 'oauth', nome: 'X', url: u, tools: ['a'] });
@@ -216,12 +216,12 @@ test('fontes/remover: só oauth, só o dono com CSRF, tira só essa entrada e os
   assert.equal(await readFile(arquivoIntegracoes(raiz), 'utf8'), JSON.stringify(resto, null, 2) + '\n');
   await assert.rejects(stat(arquivoConexao(raiz, 'linear'))); await assert.rejects(stat(join(raiz, 'estado/marcas/fontes/linear.ico')));
   await stat(arquivoConexao(raiz, 'notion')); await stat(join(raiz, 'estado/marcas/fontes/notion.ico'));
-  // sem endpoint: remove sem revogar; endpoint que falha: ignora
+  // without endpoint: removes without revoking; failing endpoint: ignores
   assert.deepEqual(await (await post('/api/fontes/remover', { id: 'notion' }, ok)).json(), { id: 'notion', revogado: false });
   assert.equal(chamadas.length, 1);
 });
 
-test('fontes/remover composio e integracao: lista, remove só o toolkit, recusa mantém, núcleo rejeitado, dono+CSRF', async t => {
+test('fontes/remover composio and integracao: list, removes only toolkit, refusal keeps, core rejected, owner+CSRF', async t => {
   const raiz = await mkdtemp(join(tmpdir(), 'remc-')); t.after(() => rm(raiz, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
   await mkdir(join(raiz, 'config'), { recursive: true }); await mkdir(join(raiz, 'estado'), { recursive: true });
   const integ = { composio: { ativa: true, modo: 'leitura', url: '${COMPOSIO_MCP_URL}', tools: ['GMAIL_FETCH_EMAILS'] }, plaud: { ativa: true, url: '${PLAUD_MCP_URL}', tools: ['a'] } };
@@ -248,12 +248,12 @@ test('fontes/remover composio e integracao: lista, remove só o toolkit, recusa 
   const { csrf } = await (await fetch(url + '/api/agente', { headers: h })).json();
   assert.equal((await post('/api/fontes/remover', { id: 'gmail', tipo: 'composio' }, h)).status, 403);
   const ok = { ...h, 'x-painel-csrf': csrf };
-  // sem estar listado (ou fora do catálogo): nada vai à Composio
+  // without being listed (or outside catalog): nothing goes to Composio
   assert.equal((await post('/api/fontes/remover', { id: 'gmail', tipo: 'composio' }, ok)).status, 404);
   assert.equal((await post('/api/fontes/remover', { id: 'qualquer', tipo: 'composio' }, ok)).status, 404);
   assert.equal(chamadas.length, 0);
   const contasAchadas = async () => { chamadas.length = 0; return (await post('/api/composio/atualizar', {}, ok)).json(); };
-  // contasRede responde "active" a qualquer toolkit do catálogo: serve para listar
+  // contasRede answers "active" to any catalog toolkit: serves to list
   const antes = (await contasAchadas()).contas.map(c => c.toolkit);
   assert.ok(antes.includes('gmail') && antes.includes('googledrive'));
   chamadas.length = 0;
@@ -265,9 +265,9 @@ test('fontes/remover composio e integracao: lista, remove só o toolkit, recusa 
   recusa = false; chamadas.length = 0;
   assert.deepEqual(await (await post('/api/fontes/remover', { id: 'gmail', tipo: 'composio' }, ok)).json(), { id: 'gmail', tipo: 'composio' });
   assert.deepEqual(chamadas, [[{ name: 'gmail', action: 'list' }], [{ name: 'gmail', action: 'remove', account_id: 'ca_1' }, { name: 'gmail', action: 'remove', account_id: 'ca_2' }]]);
-  // saiu da lista em memória: nova remoção é 404
+  // left in-memory list: new removal is 404
   assert.equal((await post('/api/fontes/remover', { id: 'gmail', tipo: 'composio' }, ok)).status, 404);
-  // integracao: tira só a entrada, formato preservado; núcleo e tipos inválidos rejeitados
+  // integracao: removes only entry, format preserved; core and invalid types rejected
   for (const ruim of [{ id: 'brain', tipo: 'integracao' }, { id: 'whatsapp', tipo: 'integracao' }, { id: 'github', tipo: 'integracao' }, { id: 'modelo', tipo: 'integracao' }, { id: 'plaud', tipo: 'xis' }]) assert.equal((await post('/api/fontes/remover', ruim, ok)).status, 400, ruim.id);
   assert.deepEqual(await (await post('/api/fontes/remover', { id: 'plaud', tipo: 'integracao' }, ok)).json(), { id: 'plaud', tipo: 'integracao' });
   const { plaud, ...resto } = integ;
@@ -276,7 +276,7 @@ test('fontes/remover composio e integracao: lista, remove só o toolkit, recusa 
   assert.equal(await readFile(arquivoIntegracoes(raiz), 'utf8'), '{}\n');
 });
 
-test('fontes/navegador: fonte fixa do dono, token colado fica fora do git por perfil, troca e remoção', async t => {
+test('fontes/navegador: fixed owner source, pasted token stays outside git per profile, swap and removal', async t => {
   const raiz = await mkdtemp(join(tmpdir(), 'nav-')); t.after(() => rm(raiz, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 })); await mkdir(join(raiz, 'config'), { recursive: true }); await mkdir(join(raiz, 'estado'), { recursive: true });
   await writeFile(arquivoPessoas(raiz), JSON.stringify({ ana: {}, gustavo: { dono: true } })); await writeFile(arquivoIntegracoes(raiz), '{}'); await writeFile(join(raiz, '.env'), '');
   const { criarServidor } = await import('./server.mjs');
@@ -296,7 +296,7 @@ test('fontes/navegador: fonte fixa do dono, token colado fica fora do git por pe
   assert.equal((await post('/api/fontes/navegador', { token: 'tok-abc12345' }, h)).status, 403);
   for (const ruim of ['', 'curto', 'com espaço aqui', 7]) assert.equal((await post('/api/fontes/navegador', { token: ruim }, ok)).status, 400, String(ruim));
   assert.deepEqual(religou, []);
-  // Salvar gera a config e reinicia o gateway na hora: o agente já usa o navegador.
+  // Save generates config and restarts gateway at once: agent already uses browser.
   assert.deepEqual(await (await post('/api/fontes/navegador', { token: ' tok-abc12345 ' }, ok)).json(), { id: 'navegador', reiniciar: false });
   assert.deepEqual(religou, ['config', 'gateway']);
   assert.deepEqual(JSON.parse(await readFile(arquivoConexao(raiz, 'navegador'), 'utf8')), { tokens: { gustavo: 'tok-abc12345' } });
@@ -305,12 +305,12 @@ test('fontes/navegador: fonte fixa do dono, token colado fica fora do git por pe
   assert.deepEqual([com.estado, com.removivel, com.remocao], ['configurado', true, { tipo: 'navegador', id: 'navegador' }]);
   const estado = await (await fetch(url + '/api/estado', { headers: h })).text();
   assert.ok(!estado.includes('tok-abc12345'));
-  // Reinício que falha: o token fica salvo e a tela diz que vale quando o agente reiniciar.
+  // Failing restart: token saved and screen says it counts when agent restarts.
   falhar = true;
   assert.deepEqual(await (await post('/api/fontes/navegador', { token: 'tok-trocado-99' }, ok)).json(), { id: 'navegador', reiniciar: true });
   falhar = false;
   assert.deepEqual(JSON.parse(await readFile(arquivoConexao(raiz, 'navegador'), 'utf8')), { tokens: { gustavo: 'tok-trocado-99' } });
-  // O nome é reservado: fonte OAuth não pode ocupar o arquivo do navegador.
+  // Name reserved: OAuth source cannot take browser file.
   assert.equal((await post('/api/fontes/descartar', { id: 'navegador' }, ok)).status, 400);
   assert.equal((await post('/api/fontes/remover', { id: 'navegador' }, ok)).status, 400);
   assert.deepEqual(await (await post('/api/fontes/remover', { id: 'navegador', tipo: 'navegador' }, ok)).json(), { id: 'navegador', tipo: 'navegador', reiniciar: false });
@@ -319,7 +319,7 @@ test('fontes/navegador: fonte fixa do dono, token colado fica fora do git por pe
   assert.equal((await post('/api/fontes/remover', { id: 'navegador', tipo: 'navegador' }, ok)).status, 404);
 });
 
-test('fontes/navegador: token só no .env aparece como configurado, sem remoção pelo painel; sem dono, não há fonte', async t => {
+test('fontes/navegador: .env-only token shows configured, without dashboard removal; without owner, no source', async t => {
   const { snapshot } = await import('./estado.mjs');
   const raiz = await mkdtemp(join(tmpdir(), 'nav-')); t.after(() => rm(raiz, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 })); await mkdir(join(raiz, 'config'), { recursive: true }); await mkdir(join(raiz, 'estado'), { recursive: true });
   await writeFile(arquivoPessoas(raiz), JSON.stringify({ gustavo: { dono: true } }));
@@ -329,7 +329,7 @@ test('fontes/navegador: token só no .env aparece como configurado, sem remoçã
   assert.equal((await snapshot({ raiz, agora, buscar: saude, ambiente: {} })).conexoes.find(c => c.id === 'navegador'), undefined);
 });
 
-test('fontes/navegador: diz quando o token foi salvo e se o gateway já subiu com ele', async t => {
+test('fontes/navegador: says when token saved and whether gateway already started with it', async t => {
   const raiz = await mkdtemp(join(tmpdir(), 'nav-')), oc = await mkdtemp(join(tmpdir(), 'oc-'));
   t.after(() => Promise.all([rm(raiz, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }), rm(oc, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 })]));
   await mkdir(join(raiz, 'config'), { recursive: true }); await mkdir(join(raiz, relativo.conexoes), { recursive: true });
@@ -342,32 +342,32 @@ test('fontes/navegador: diz quando o token foi salvo e se o gateway já subiu co
   await utimes(token, new Date('2026-10-18T21:45:00Z'), new Date('2026-10-18T21:45:00Z'));
   let f = await fonte();
   assert.deepEqual([f.estado, f.ativo, f.salvoEm], ['configurado', false, '2026-10-18T21:45:00.000Z']);
-  // Gateway subiu antes do token: ainda sem navegador.
+  // Gateway started before token: still no browser.
   await writeFile(config, JSON.stringify({ mcp: { servers: { playwright: { command: 'node' } } } }));
   await utimes(config, new Date('2026-10-18T21:40:00Z'), new Date('2026-10-18T21:40:00Z'));
   assert.equal((await fonte()).ativo, false);
-  // Subiu depois, com o servidor na config: ativo.
+  // Started after, with server in config: active.
   await utimes(config, new Date('2026-10-18T21:47:00Z'), new Date('2026-10-18T21:47:00Z'));
   assert.equal((await fonte()).ativo, true);
-  // Subiu depois, mas sem o servidor: não.
+  // Started after, but without server: no.
   await writeFile(config, JSON.stringify({ mcp: { servers: {} } }));
   assert.equal((await fonte()).ativo, false);
 });
 
-test('login de fonte: localhost volta por http; pelo túnel do domínio volta por https; o resto é recusado', async () => {
+test('source login: localhost returns by http; domain tunnel by https; rest refused', async () => {
   const { enderecoDeRetorno } = await import('./server.mjs');
   assert.equal(enderecoDeRetorno({ host: '127.0.0.1:8787', dominio: null, doTunel: false }), 'http://127.0.0.1:8787/api/fontes/retorno');
   assert.equal(enderecoDeRetorno({ host: 'localhost:8787', dominio: 'painel.exemplo.com', doTunel: false }), 'http://localhost:8787/api/fontes/retorno');
   assert.equal(enderecoDeRetorno({ host: 'painel.exemplo.com', dominio: 'painel.exemplo.com', doTunel: true }), 'https://painel.exemplo.com/api/fontes/retorno');
   assert.equal(enderecoDeRetorno({ host: 'PAINEL.exemplo.com', dominio: 'painel.exemplo.com', doTunel: true }), 'https://painel.exemplo.com/api/fontes/retorno');
-  // domínio certo mas sem passar pelo túnel, ou túnel com outro host: recusa
+  // right domain but not via tunnel, or tunnel with other host: refuses
   assert.equal(enderecoDeRetorno({ host: 'painel.exemplo.com', dominio: 'painel.exemplo.com', doTunel: false }), null);
   assert.equal(enderecoDeRetorno({ host: 'outro.exemplo.com', dominio: 'painel.exemplo.com', doTunel: true }), null);
   assert.equal(enderecoDeRetorno({ host: 'painel.exemplo.com', dominio: null, doTunel: true }), null);
   assert.equal(enderecoDeRetorno({ host: '', dominio: null, doTunel: false }), null);
 });
 
-// Composio falsa para testar `entrar` e `remover` direto no módulo, com o liga/desliga de pessoas.
+// Fake Composio to test `entrar` and `remover` straight on module, with people on/off.
 import { existsSync, writeFileSync } from 'node:fs';
 import { criarFontes } from './fontes.mjs';
 import { lerDonas } from '../../ops/conexoes/composio-donas.mjs';
@@ -388,13 +388,13 @@ async function fontesComposio(t, { ligado, recusa = false, estragar = false }) {
     return { ok: true, status: 200, headers: new Headers(), text: async () => JSON.stringify({ jsonrpc: '2.0', id: m.id, result: { isError: recusa && a.action === 'add', structuredContent: { data: dados } } }) };
   };
   const armado = { v: false }, base = { COMPOSIO_MCP_URL: 'http://fake', COMPOSIO_MCP_TOKEN: 't' };
-  // `estragar`: depois de armado, ao ler o env (dentro de chamarComposio, já validado o integracoes), deixa o integracoes.json ilegível.
+  // `estragar`: once armed, on reading env (inside chamarComposio, integracoes already validated), makes integracoes.json unreadable.
   const env = estragar ? new Proxy(base, { get(o, k) { if (armado.v) writeFileSync(arquivoIntegracoes(raiz), '{ quebrado'); return o[k]; } }) : base;
   const fontes = criarFontes({ raiz, env, buscar, buscarMarcas: async () => ({ ok: false }), agora: () => agora });
   return { raiz, fontes, chamadas, noAdd, armado };
 }
 
-test('ligado: entrar num app registra pendente da empresa com o nome do app, e o segundo vira "Gmail 2"', async t => {
+test('on: entering app registers company pending with app name, second becomes "Gmail 2"', async t => {
   const { raiz, fontes, chamadas } = await fontesComposio(t, { ligado: true });
   await fontes.procurar({ nome: 'Gmail' });
   await fontes.entrar({ id: 'gmail' });
@@ -403,16 +403,16 @@ test('ligado: entrar num app registra pendente da empresa com o nome do app, e o
   assert.deepEqual(chamadas.filter(a => a.action === 'add').map(a => a.alias), ['Gmail', 'Gmail 2']);
 });
 
-test('ligado: falha da Composio ao entrar desfaz o pendente', async t => {
+test('on: Composio failure entering undoes pending', async t => {
   const { raiz, fontes, noAdd } = await fontesComposio(t, { ligado: true, recusa: true });
   await fontes.procurar({ nome: 'Gmail' });
   await assert.rejects(fontes.entrar({ id: 'gmail' }), /endereço de login/);
-  // Na hora em que a Composio foi chamada, o pendente da empresa já estava gravado; depois da falha, não sobra nada.
+  // When Composio was called, company pending already written; after failure, nothing left.
   assert.deepEqual(noAdd, [[['gmail', 'Gmail', 'empresa']]]);
   assert.deepEqual(lerDonas(raiz).pendentes, []);
 });
 
-test('ligado: registro ilegível faz entrar falhar na hora, sem ficar procurando apelido', async t => {
+test('on: unreadable registry makes entering fail at once, without searching nickname', async t => {
   const { fontes, chamadas, armado } = await fontesComposio(t, { ligado: true, estragar: true });
   await fontes.procurar({ nome: 'Gmail' });
   armado.v = true;
@@ -420,7 +420,7 @@ test('ligado: registro ilegível faz entrar falhar na hora, sem ficar procurando
   assert.equal(chamadas.some(a => a.action === 'add'), false);
 });
 
-test('ligado: remover tira só a conta pedida', async t => {
+test('on: remove takes only asked account', async t => {
   const { fontes, chamadas } = await fontesComposio(t, { ligado: true });
   const lista = [{ toolkit: 'gmail', id: 'gmail_a' }, { toolkit: 'gmail', id: 'gmail_b' }];
   assert.deepEqual(await fontes.remover({ id: 'gmail', tipo: 'composio', conta: 'gmail_a' }, lista), { id: 'gmail', tipo: 'composio', conta: 'gmail_a' });
@@ -428,7 +428,7 @@ test('ligado: remover tira só a conta pedida', async t => {
   await assert.rejects(fontes.remover({ id: 'gmail', tipo: 'composio', conta: 'gmail_z' }, lista), /não está ligada/);
 });
 
-test('desligado: entrar não manda alias nem grava o registro; remover tira o app inteiro', async t => {
+test('off: entering sends no alias nor writes registry; remove takes whole app', async t => {
   const { raiz, fontes, chamadas } = await fontesComposio(t, { ligado: false });
   await fontes.procurar({ nome: 'Gmail' });
   await fontes.entrar({ id: 'gmail' });
@@ -441,7 +441,7 @@ test('desligado: entrar não manda alias nem grava o registro; remover tira o ap
   assert.equal(existsSync(join(raiz, 'config', 'composio-contas.json')), false);
 });
 
-test('confirmar grava todas as tools do login direto, com acao_ nas de escrita', async () => {
+test('confirm writes all direct login tools, with acao_ on write ones', async () => {
   const { criarFontes } = await import('./fontes.mjs'), { gravarConexao } = await import('../../ops/conexoes/mcp-login.mjs');
   const raiz2 = await mkdtemp(join(tmpdir(), 'fontes-t34-'));
   gravarConexao(raiz2, 'linear', { nome: 'Linear', url: 'https://mcp.linear.app/mcp', bearer: 'T' });
@@ -454,20 +454,20 @@ test('confirmar grava todas as tools do login direto, com acao_ nas de escrita',
   assert.deepEqual(m.linear.tools, ['acao_save_issue', 'get_issue', 'list_issues']);
 });
 
-test('catálogo: "Conectar" entra direto pelo id do app da lista, sem busca; app fora da lista é recusado', async t => {
+test('catalog: "Conectar" enters direct by list app id, without search; app outside list refused', async t => {
   const { raiz, fontes, chamadas } = await fontesComposio(t, { ligado: false });
   await mkdir(pastaConexoes(raiz), { recursive: true });
   await writeFile(join(pastaConexoes(raiz), 'composio-apps.json'), JSON.stringify({ em: Date.now(), apps: [{ slug: 'fathom', nome: 'Fathom', descricao: '', categorias: ['productivity & project management'], gerenciado: true }] }));
   assert.deepEqual(await fontes.entrar({ id: 'fathom', catalogo: true }), { url: 'https://connect.composio.dev/l' });
   assert.deepEqual(chamadas.map(a => [a.name, a.action]), [['fathom', 'add']]);
-  // Fora de NOMES: passa a ser listado nas contas (senão a conta ligada nunca aparecia).
+  // Outside NOMES: becomes listed in accounts (else connected account never appeared).
   assert.ok(CATALOGO_COMPOSIO.includes('fathom'));
   assert.equal(JSON.parse(await readFile(join(pastaConexoes(raiz), 'composio-extras.json'), 'utf8')).fathom, 'Fathom');
   await assert.rejects(fontes.entrar({ id: 'naoexiste', catalogo: true }), /saiu do catálogo/);
   await assert.rejects(fontes.entrar({ id: '../x', catalogo: true }), /saiu do catálogo/);
 });
 
-test('app sem login pronto na Composio: a busca avisa antes, e o login recusado diz o que falta', async t => {
+test('app without ready login on Composio: search warns before, refused login says what is missing', async t => {
   const { raiz, fontes } = await fontesComposio(t, { ligado: true, recusa: true });
   await mkdir(pastaConexoes(raiz), { recursive: true });
   await writeFile(join(pastaConexoes(raiz), 'composio-apps.json'), JSON.stringify({ em: Date.now(), apps: [{ slug: 'gmail', nome: 'Gmail', descricao: '', categorias: [], gerenciado: false, semLogin: true }] }));
@@ -476,11 +476,11 @@ test('app sem login pronto na Composio: a busca avisa antes, e o login recusado 
   assert.deepEqual(lerDonas(raiz).pendentes, []);
 });
 
-test('fontes: o app conectado não toma o arquivo do painel que mora na mesma pasta', async t => {
+test('sources: connected app does not take dashboard file in same folder', async t => {
   const raiz = await mkdtemp(join(tmpdir(), 'fontes-nome-')); t.after(() => rm(raiz, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
   await mkdir(join(raiz, relativo.conexoes), { recursive: true });
   const { criarFontes } = await import('./fontes.mjs');
-  // Servidor sem login: entrar já grava a conexão.
+  // Server without login: entrar already writes connection.
   const fontes = criarFontes({ raiz, env: {}, buscar: async () => new Response('{}', { status: 200, headers: { 'content-type': 'application/json' } }) });
   for (const id of ['senhas', 'conta', 'vapid', 'aparelhos', 'navegador']) {
     const arquivo = join(raiz, relativo.conexoes, `${id}.json`); await writeFile(arquivo, '{"do":"painel"}');

@@ -1,5 +1,5 @@
-// Monitor, Visão geral: a frase que responde "está tudo certo?", os quatro cartões que trocam o gráfico, o gráfico (ou a
-// tabela) com o clique que filtra o dia, o que falhou, e embaixo agentes, ferramentas, rotinas e a fábrica de software.
+// Monitor, Overview: the sentence answering "is everything OK?", the four cards switching the chart, the chart (or
+// table) with the click filtering the day, what failed, and below agents, tools, routines and the software factory.
 import { tx } from './idioma.mjs';
 import { rotuloDasRotinas } from './numeros.mjs';
 import { NOME_DA_ETAPA, PAPEL_DA_ETAPA } from '/tarefa-forma.mjs';
@@ -8,14 +8,14 @@ import { apoioDoCartao, comoResolver, diaCurto, diaLongo, fraseDoMotivo, medidas
 import { desenhar, esconderDica, miniatura } from '/monitor-grafico.mjs';
 import { caraDe, cartao, h, icone, linkQueResolve, rosto, s } from '/monitor-pecas.mjs';
 
-const CABEM = 5; // linhas de uma lista antes do "Ver todos"
-const NA_TELA = 4; // o que falhou, na Visão geral; o resto está em Erros
+const CABEM = 5; // lines of a list before "See all"
+const NA_TELA = 4; // what failed, on Overview; the rest is in Errors
 
 export function criarGeral(lugar, { mudar, abrirPassos, agenteDe }) {
   let dados = null, S = null, grafico = null, medido = '';
-  const abertas = new Set(); // as listas com "Ver todos" aberto
+  const abertas = new Set(); // lists with "See all" open
 
-  // A lista com até cinco linhas e o botão que abre o resto: os três cartões da fileira ficam da mesma altura.
+  // The list with up to five lines and the button opening the rest: the three cards of the row stay at the same height.
   const lista = (id, classe, linhas) => {
     const todas = abertas.has(id) || linhas.length <= CABEM;
     return [h('ul', { class: `mo-lista ${classe}` }, todas ? linhas : linhas.slice(0, CABEM)),
@@ -85,7 +85,7 @@ export function criarGeral(lugar, { mudar, abrirPassos, agenteDe }) {
     })));
   };
 
-  // O tamanho do gráfico vem do CSS; mudou (janela, barra recolhida, cartão vizinho mais alto), redesenha.
+  // The chart size comes from CSS; changed (window, collapsed bar, taller neighbor card), redraws.
   const redesenhar = () => {
     if (!grafico?.isConnected || !grafico.clientWidth) return;
     medido = `${grafico.clientWidth}x${grafico.clientHeight}`;
@@ -102,7 +102,7 @@ export function criarGeral(lugar, { mudar, abrirPassos, agenteDe }) {
       h('div', { class: `mo-fileira de-${fileira.length}` }, fileira), ...(dados.fabrica?.etapas?.length ? [fabrica()] : []));
     redesenhar();
     if (grafico) olho.observe(grafico);
-    // Quem estava no teclado continua no mesmo lugar; o chip que sumiu devolve o foco à coluna do dia.
+    // Who was on the keyboard stays in the same place; a vanished chip returns focus to the day column.
     if (foco) (lugar.querySelector(`[data-foco="${foco}"]`) ?? lugar.querySelector('.mo-col[tabindex="0"]'))?.focus({ preventScroll: true });
   }
   return { pintar(novos, estado) { dados = novos; S = estado; repintar(); } };

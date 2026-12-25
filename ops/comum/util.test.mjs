@@ -10,7 +10,7 @@ import { dormirParado, dentroDeEstado, ehObjeto, erro, escapar, gravarAtomico, l
 
 const pasta = () => mkdtempSync(join(tmpdir(), "util-"));
 
-test("gravarAtomico grava o conteúdo e não deixa o temporário", () => {
+test("gravarAtomico writes content and leaves no temporary", () => {
   const a = join(pasta(), "x.json");
   gravarAtomico(a, "um");
   gravarAtomico(a, "dois");
@@ -18,8 +18,8 @@ test("gravarAtomico grava o conteúdo e não deixa o temporário", () => {
   assert.deepEqual(readdirSync(dirname(a)), ["x.json"]);
 });
 
-// Painel, timer e gateway gravam o mesmo arquivo: com um temporário só, o rename de um levava o do outro (ENOENT) ou meio JSON.
-test("dois processos gravando o mesmo arquivo não perdem gravação nem deixam JSON quebrado", async () => {
+// Dashboard, timer and gateway write the same file: with a single temporary, one's rename took the other's (ENOENT) or half JSON.
+test("two processes writing same file lose no write nor leave broken JSON", async () => {
   const a = join(pasta(), "x.json"), UTIL = pathToFileURL(join(import.meta.dirname, "util.mjs")).href;
   gravarAtomico(a, "[]");
   const codigo = `import { gravarAtomico } from ${JSON.stringify(UTIL)}; import { readFileSync } from "node:fs";
@@ -36,14 +36,14 @@ test("dois processos gravando o mesmo arquivo não perdem gravação nem deixam 
   assert.deepEqual(readdirSync(dirname(a)), ["x.json"]);
 });
 
-test("gravarAtomico que falha tira o temporário e deixa o arquivo como estava", () => {
+test("failing gravarAtomico removes temporary and leaves file as it was", () => {
   const d = pasta(), a = join(d, "x");
-  mkdirSync(join(a, "dentro"), { recursive: true }); // uma pasta no lugar do arquivo: o rename falha
+  mkdirSync(join(a, "dentro"), { recursive: true }); // a folder in place of the file: rename fails
   assert.throws(() => gravarAtomico(a, "um"));
   assert.deepEqual(readdirSync(d), ["x"]);
 });
 
-test("lerJson lê o arquivo e devolve o padrão se faltar ou estiver quebrado", () => {
+test("lerJson reads file and returns default if missing or broken", () => {
   const d = pasta(), ok = join(d, "ok.json"), ruim = join(d, "ruim.json");
   writeFileSync(ok, '{"a":1}');
   writeFileSync(ruim, "{nao");
@@ -53,13 +53,13 @@ test("lerJson lê o arquivo e devolve o padrão se faltar ou estiver quebrado", 
   assert.equal(lerJson(ruim, 7), 7);
 });
 
-test("erro leva o status", () => {
+test("erro carries status", () => {
   const e = erro(404, "sumiu");
   assert.ok(e instanceof Error);
   assert.equal(e.status, 404);
   assert.equal(e.message, "sumiu");
 });
-test("dentroDeEstado aceita apenas arquivos dentro de estado", () => {
+test("dentroDeEstado accepts only files inside estado", () => {
   const raiz = pasta();
   const estado = join(raiz, "estado");
 
@@ -82,30 +82,30 @@ test("dentroDeEstado aceita apenas arquivos dentro de estado", () => {
   // A filename starting with two dots is still a valid filename.
   assert.equal(dentroDeEstado(raiz, join(estado, "..notes")), true);
 });
-test("escapar neutraliza os metacaracteres de regex", () => {
+test("escapar neutralizes regex metacharacters", () => {
   const texto = "a.b*c(d)[e]";
   assert.ok(new RegExp(`^${escapar(texto)}$`).test(texto));
   assert.equal(new RegExp(escapar("a.c")).test("abc"), false);
 });
 
-test("ehObjeto: só objeto simples", () => {
+test("ehObjeto: plain object only", () => {
   assert.equal(ehObjeto({}), true);
   assert.equal(ehObjeto({ a: 1 }), true);
   for (const v of [null, undefined, [], "x", 1, true]) assert.equal(ehObjeto(v), false, String(v));
 });
 
-test("semAcento: minúsculas e sem acento", () => {
+test("semAcento: lowercase and no accent", () => {
   assert.equal(semAcento("Configurações À Vista"), "configuracoes a vista");
   assert.equal(semAcento("já"), "ja");
 });
 
-test("dormirParado espera o tempo pedido", () => {
+test("dormirParado waits requested time", () => {
   const t0 = Date.now();
   dormirParado(30);
   assert.ok(Date.now() - t0 >= 25);
 });
 
-test("opcao lê o valor depois de --nome; sem ele, null", () => {
+test("opcao reads value after --name; without it, null", () => {
   assert.equal(opcao("caso", ["node", "x.mjs", "--caso", "a"]), "a");
   assert.equal(opcao("caso", ["node", "x.mjs"]), null);
   assert.equal(opcao("caso", ["node", "x.mjs", "--caso"]), undefined);

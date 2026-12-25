@@ -1,5 +1,5 @@
-/* Trabalho (prospeccao-trabalho.mjs): a faixa do agente de Prospecção no topo do chat, da família da peça Passos.
-   Monocromática; cor só no sinal da linha (amarelo precisa de você, vermelho problema), sempre com o texto ao lado. */
+/* Work (prospeccao-trabalho.mjs): the Prospecting agent strip at the chat top, of the Steps piece family.
+   Monochrome; color only on the line signal (yellow needs you, red problem), always with text beside. */
 .tb-raiz{margin:0 8px 8px}
 .tb-raiz[hidden]{display:none}
 .tb{border-radius:12px;background:var(--raised);font-size:13px}
@@ -8,12 +8,12 @@
 .tb-abre:focus-visible,.tb-lead:focus-visible{outline:2px solid var(--gelo);outline-offset:-2px;border-radius:10px}
 .tb-titulo{flex:none;font-weight:700;color:var(--ink)}
 .tb-resumo{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text-muted);font-weight:550}
-/* aberto, o resumo de hoje vai para o topo do bloco do dia: a linha fica só com o título e o Recolher */
+/* open, today's summary goes to the top of the day block: the line keeps only title and Collapse */
 .tb.aberto .tb-resumo{visibility:hidden}
 .tb-ver{flex:none;color:var(--text-muted);font-weight:600}
 .tb-ver::after{content:"";display:inline-block;width:6px;height:6px;margin:0 0 2px 7px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);transition:transform .2s var(--mola)}
 .tb.aberto .tb-ver::after{margin-bottom:-2px;transform:rotate(-135deg)}
-/* aberto: a lista rola por dentro e segue o fim, a não ser que a pessoa tenha subido nela */
+/* open: the list scrolls inside and follows the end, unless the person scrolled up in it */
 .tb-corpo{max-height:min(46vh,360px);overflow-y:auto;padding:0 14px 10px;border-top:1px solid var(--line);overscroll-behavior:contain}
 .tb-corpo[hidden]{display:none}
 .tb-dia+.tb-dia{border-top:1px solid var(--line)}
@@ -26,7 +26,7 @@
 .tb-frase{min-width:0;overflow-wrap:anywhere;color:var(--ink)}
 .tb-lead{color:inherit;font-weight:650;text-decoration:underline;text-decoration-color:var(--line-forte);text-underline-offset:3px}
 .tb-lead:hover{text-decoration-color:currentColor}
-/* o sinal: um ponto antes da frase; o nome dele vai escondido para leitor de tela */
+/* the signal: a dot before the sentence; its name goes hidden for screen readers */
 .tb-voce .tb-frase::before,.tb-erro .tb-frase::before{content:"";display:inline-block;width:7px;height:7px;margin:0 7px 1px 0;border-radius:50%;vertical-align:middle}
 .tb-voce .tb-frase::before{background:var(--warn)}
 .tb-erro .tb-frase::before{background:var(--error)}

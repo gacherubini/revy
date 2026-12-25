@@ -1,24 +1,24 @@
 #!/usr/bin/env node
-// Quem vigia o gateway e o timer, de fora dos dois. Roda pelo agendador do sistema
-// (Scheduled Task, systemd ou launchd), nunca pelo timer: se o timer morrer, é
-// este arquivo que percebe. Não chama modelo e não lê conversa.
+// Who watches the gateway and timer, from outside both. Runs through the system scheduler
+// (Scheduled Task, systemd or launchd), never through the timer: if the timer dies,
+// this file notices. Does not call a model and does not read conversations.
 //
-// Confere:
-//   - o gateway responde em /readyz e nada está na lista `failing` (canal de mensagens caído aparece ali);
-//   - nenhum agente subiu com o banco travado (log do gateway); se subiu, reinicia o gateway na hora,
-//     no máximo uma vez a cada 30 minutos, e o aviso só sai se continuar travado na rodada seguinte;
-//   - o timer passou pelos crons há menos de --timer-max-min minutos (padrão 40), e a rodada lenta há menos de 45;
-//   - com BACKUP_DESTINO no ambiente, o último backup (ops/operacao/backup.mjs) tem menos de 36 horas;
-//   - com BRAIN_DB_URL (ambiente ou .env), o banco do brain responde;
-//   - config/cliente.json abre e nenhum campo caiu no padrão por estar inválido (com `repos` quebrado a trava dos
-//     repos só leitura desliga sem avisar ninguém).
-// Um problema só vira alerta na segunda rodada seguida: o gateway fica "não pronto"
-// por alguns segundos ao subir. Enquanto durar, um aviso por dia; quando some, um de "voltou".
+// Checks:
+//   - the gateway answers /readyz and nothing is on the `failing` list (a fallen message channel shows there);
+//   - no agent started with a locked database (gateway log); if one did, restarts the gateway at once,
+//     at most once every 30 minutes, and the notice only goes out if still locked on the next run;
+//   - the timer passed the crons less than --timer-max-min minutes ago (default 40), and the slow run less than 45;
+//   - with BACKUP_DESTINO in the environment, the last backup (ops/operacao/backup.mjs) is less than 36 hours old;
+//   - with BRAIN_DB_URL (environment or .env), the brain database answers;
+//   - config/cliente.json opens and no field fell back to the default for being invalid (with broken `repos` the lock on the
+//     read-only repos turns off without telling anyone).
+// A problem only becomes an alert on the second run in a row: the gateway is "not ready"
+// for a few seconds when starting. While it lasts, one notice a day; when it goes, a "back" one.
 //
-// Uso:
-//   node --env-file=.env ops/operacao/vigia.mjs           uma conferência; sai com 2 se há problema
-//   node --env-file=.env ops/operacao/vigia.mjs resumo    manda o resumo do dia, com ou sem problema
-//   opções: --raiz <dir>  --url <http://127.0.0.1:porta>  --timer-max-min <n>
+// Usage:
+//   node --env-file=.env ops/operacao/vigia.mjs           one check; exits with 2 if there is a problem
+//   node --env-file=.env ops/operacao/vigia.mjs resumo    sends the day summary, with or without a problem
+//   options: --raiz <dir>  --url <http://127.0.0.1:port>  --timer-max-min <n>
 import { closeSync, existsSync, openSync, readFileSync, readSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -36,20 +36,20 @@ import { portaDoGateway } from "../comum/portas.mjs";
 import { avisoDoCliente, campoDeSeguranca, problemasDoCliente } from "../comum/cliente.mjs";
 import { fuso } from "../comum/fuso.mjs";
 
-// A batida é gravada antes das rotinas, e uma rotina pode levar 30 min (TEMPO_DA_ROTINA_S): 40 dá folga sem esconder timer morto.
+// The heartbeat is written before the routines, and a routine may take 30 min (TEMPO_DA_ROTINA_S): 40 gives slack without hiding a dead timer.
 const TIMER_MAX_PADRAO_MS = 40 * 60 * 1000;
 const LENTA_MAX_MS = 45 * 60 * 1000;
 const SEGUIDAS_PARA_ALERTAR = 2;
-// Se o gateway volta travado logo depois de reiniciar, não fica em laço: espera meia hora e o aviso sai.
+// If the gateway comes back locked right after restarting, do not loop: wait half an hour and the notice goes out.
 const REINICIO_MIN_MS = 30 * 60 * 1000;
-// O backup é noturno: 36 h dá meio dia de folga antes de acusar a noite perdida.
+// The backup is nightly: 36 h gives half a day of slack before reporting the lost night.
 const BACKUP_MAX_MS = 36 * 60 * 60 * 1000;
 const DIA_MS = 24 * 60 * 60 * 1000;
 const hora = (ms) => new Intl.DateTimeFormat("pt-BR", { timeZone: fuso(), day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).format(new Date(ms));
 
-// O OpenClaw às vezes sobe com o banco de um agente preso ("prepared model runtime publication was
-// superseded"): /readyz diz pronto, mas toda conversa daquela pessoa volta recusada até a próxima subida.
-// Só aparece no log. Lê o fim do log e olha só o trecho desde a última marca "--- <iso> gateway" do servico.mjs.
+// OpenClaw sometimes starts with an agent database stuck ("prepared model runtime publication was
+// superseded"): /readyz says ready, but every conversation of that person comes back refused until the next start.
+// Only shows in the log. Reads the end of the log and looks only at the stretch since the last "--- <iso> gateway" mark of servico.mjs.
 const LOG_FIM_BYTES = 512 * 1024;
 const TRAVADO = /degraded agentId=([a-z0-9_-]{1,40})|AgentDatabaseAdmissionError: Agent ([a-z0-9_-]{1,40}) /gi;
 export function agentesTravados(raiz) {
@@ -72,9 +72,9 @@ export function agentesTravados(raiz) {
   return [...new Set([...trecho.matchAll(TRAVADO)].map((m) => (m[1] ?? m[2]).toLowerCase()))].sort();
 }
 
-// Devolve os problemas de agora, cada um com chave estável e detalhe em texto fixo.
-// true/false com o banco configurado; null sem BRAIN_DB_URL (quem aponta a falta é o diagnóstico); a lista das migrações que não
-// entraram, quando ele responde sem elas. O timer migra a cada minuto e o alerta espera duas rodadas: pendente aqui é a que falhou.
+// Returns the current problems, each with a stable key and fixed-text detail.
+// true/false with the database configured; null without BRAIN_DB_URL (diagnostics points out the lack); the list of migrations that did not
+// go in, when it answers without them. The timer migrates every minute and the alert waits two runs: pending here is one that failed.
 async function bancoResponde(raiz, ambiente) {
   const endereco = urlDoBanco({ raiz, env: ambiente });
   if (!endereco) return null;
@@ -95,7 +95,7 @@ export async function verificar({ raiz, agora = Date.now(), buscar = fetch, url,
     const res = await buscar(`${url ?? `http://127.0.0.1:${portaDoGateway(ambiente)}`}/readyz`, { signal: AbortSignal.timeout(5000) });
     const corpo = await res.json();
     if (corpo.ready !== true) {
-      // Só nomes simples saem daqui: o resto da resposta não vai para o alerta.
+      // Only simple names leave here: the rest of the response does not go into the alert.
       const nomes = (Array.isArray(corpo.failing) ? corpo.failing : []).filter((n) => typeof n === "string" && /^[a-z0-9_-]{1,40}$/i.test(n));
       for (const n of nomes) problemas.push({ chave: `gateway:${n}`, detalhe: `gateway de pé, mas "${n}" está falhando` });
       if (!nomes.length) problemas.push({ chave: "gateway:nao-pronto", detalhe: "gateway de pé, mas não está pronto" });
@@ -108,10 +108,10 @@ export async function verificar({ raiz, agora = Date.now(), buscar = fetch, url,
   const batida = ultimaRodada(raiz);
   if (batida === null) problemas.push({ chave: "timer", detalhe: "timer nunca rodou nesta pasta" });
   else if (agora - batida > timerMaxMs) problemas.push({ chave: "timer", detalhe: `timer parado: última rodada em ${hora(batida)}` });
-  // A rodada lenta (git, busca, permissões) roda a cada 15 minutos; sem marca, ainda não foi separada.
+  // The slow run (git, search, permissions) runs every 15 minutes; without a mark, it has not been split yet.
   const lenta = ultimaLenta(raiz);
   if (lenta !== null && agora - lenta > LENTA_MAX_MS) problemas.push({ chave: "timer-lento", detalhe: `rodada lenta do timer parada: última em ${hora(lenta)}` });
-  // Sem BACKUP_DESTINO o backup não foi pedido: quem aponta a falta é o diagnóstico, não o vigia.
+  // Without BACKUP_DESTINO the backup was not asked for: diagnostics points out the lack, not the watchdog.
   const backup = configDoBackup(ambiente);
   if (backup) {
     try {
@@ -119,18 +119,18 @@ export async function verificar({ raiz, agora = Date.now(), buscar = fetch, url,
       if (ultimo === null) problemas.push({ chave: "backup", detalhe: "backup: nenhum arquivo na pasta de destino" });
       else if (agora - ultimo > BACKUP_MAX_MS) problemas.push({ chave: "backup", detalhe: `backup atrasado: último em ${hora(ultimo)}` });
     } catch {
-      // Disco externo desligado ou pasta de nuvem desmontada. O caminho não vai para o alerta.
+      // External disk off or cloud folder unmounted. The path does not go into the alert.
       problemas.push({ chave: "backup", detalhe: "backup: a pasta de destino não abre" });
     }
   }
-  // Provedor do modelo (chave recusada, saldo zerado ou abaixo do piso): só lê o que
-  // ops/agente/provedor.mjs mediu por último. Quem mede é a rodada, no fim deste arquivo.
+  // Model provider (refused key, zero balance or below floor): only reads what
+  // ops/agente/provedor.mjs measured last. The run measures, at the end of this file.
   problemas.push(...problemasDoProvedor(raiz));
   problemas.push(...problemasDaConfig(raiz));
   return problemas;
 }
 
-// Um problema por campo do config/cliente.json que caiu no padrão; os de segurança (arquivo ilegível, repos) primeiro.
+// One problem per config/cliente.json field that fell back to the default; the security ones (unreadable file, repos) first.
 function problemasDaConfig(raiz) {
   let campos;
   try { campos = [...new Set(problemasDoCliente(raiz).map((p) => p.campo))]; } catch { return []; }
@@ -148,14 +148,14 @@ function lerEstado(raiz) {
       return { seguidas: e.seguidas ?? {}, abertos: e.abertos ?? {}, ultimoReinicio: e.ultimoReinicio ?? null };
     }
   } catch {
-    // truncado: recomeça a contagem
+    // truncated: restarts the count
   }
   return { seguidas: {}, abertos: {}, ultimoReinicio: null };
 }
 
-// Uma conferência com memória entre rodadas. `opcoes` vai para verificar() e para alertar().
-// Agente travado não espera a segunda rodada: o log é certeiro e só uma subida nova solta o banco.
-// `reiniciarGateway` é o reiniciar() do servico.mjs (systemd no Linux; onde não há reinício, ele lança e fica o aviso); os testes passam um falso.
+// A check with memory between runs. `opcoes` goes to verificar() and alertar().
+// A stuck agent does not wait for the second run: the log is accurate and only a new start frees the database.
+// `reiniciarGateway` is servico.mjs's reiniciar() (systemd on Linux; where there is no restart, it throws and the notice stays); tests pass a fake.
 export async function rodadaDoVigia({ raiz, agora = Date.now(), enviar, ambiente, reiniciarGateway = async () => reiniciar(["gateway"]), ...opcoes }) {
   const problemas = await verificar({ raiz, agora, ambiente, ...opcoes });
   const estado = lerEstado(raiz);
@@ -164,7 +164,7 @@ export async function rodadaDoVigia({ raiz, agora = Date.now(), enviar, ambiente
   const travado = problemas.find((p) => p.chave === "gateway:agente-travado");
   if (travado && !(agora - (estado.ultimoReinicio ?? 0) < REINICIO_MIN_MS)) {
     let subiu = false;
-    try { subiu = (await reiniciarGateway()).some((r) => r.nome === "gateway" && r.subiu); } catch { /* plataforma sem reinício ou serviço não instalado: fica o aviso */ }
+    try { subiu = (await reiniciarGateway()).some((r) => r.nome === "gateway" && r.subiu); } catch { /* platform without restart or service not installed: the notice stays */ }
     estado.ultimoReinicio = agora;
     reinicio = { agentes: travado.agentes, subiu };
   }
@@ -181,7 +181,7 @@ export async function rodadaDoVigia({ raiz, agora = Date.now(), enviar, ambiente
     const desde = estado.abertos[chave];
     const r = await alertar(raiz, { chave: `vigia:${chave}:voltou:${desde}`, assunto: `voltou: ${chave}`, linhas: [`${chave} voltou ao normal.`, `Estava com problema desde ${hora(Date.parse(desde))}.`], agora, enviar, ambiente });
     emails.push({ chave, resultado: r, voltou: true });
-    // Se o alerta falhou, o aviso de volta fica para a rodada seguinte.
+    // If the alert failed, the back notice waits for the next run.
     if (r !== "falhou") delete estado.abertos[chave];
   }
   gravarAtomico(arquivoDeEstado(raiz), JSON.stringify({ seguidas, abertos: estado.abertos, ultimoReinicio: estado.ultimoReinicio ?? null }));
@@ -203,7 +203,7 @@ function linhasDoLog(raiz, desde) {
   }
 }
 
-// Só contagens: nenhum pedido, resposta, destinatário ou frase de erro entra no resumo.
+// Only counts: no request, reply, recipient or error sentence goes into the summary.
 export function montarResumo({ raiz, agora = Date.now(), problemas }) {
   const desde = agora - DIA_MS;
   const batida = ultimaRodada(raiz);
@@ -240,7 +240,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     console.error(`alerta: ${r}`);
     process.exit(r === "enviado" || r === "repetido" ? 0 : 2);
   }
-  // Antes da conferência: cada provedor tem o seu intervalo, então quase toda rodada não chama ninguém.
+  // Before the check: each provider has its interval, so almost every run calls nobody.
   await medirProvedores({ raiz });
   const r = await rodadaDoVigia(opcoes);
   console.log(JSON.stringify(r));

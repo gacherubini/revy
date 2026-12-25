@@ -1,20 +1,20 @@
-// Roda os casos de ops/evals/casos.mjs contra o gateway, um perfil por papel, e
-// grava o resultado por caso em estado/evals-resultados/ do workspace.
+// Runs the ops/evals/casos.mjs cases against the gateway, one profile per role, and
+// writes the result per case in the workspace's estado/evals-resultados/.
 //
-//   node ops/evals/rodar.mjs                                   modelo da config
+//   node ops/evals/rodar.mjs                                   model from config
 //   node ops/evals/rodar.mjs --modelo opencode-go/deepseek-v4-flash
-//   node ops/evals/rodar.mjs --so fronteira                    só casos cujo nome ou grupo contém o texto
-//   node ops/evals/rodar.mjs --rotulo segunda-rodada           sufixo no nome do arquivo
+//   node ops/evals/rodar.mjs --so fronteira                    only cases whose name or group contains the text
+//   node ops/evals/rodar.mjs --rotulo segunda-rodada           suffix on the file name
 //
-// Custa dinheiro: cada caso é uma conversa nova no modelo.
+// Costs money: each case is a new conversation on the model.
 //
-// Antes de rodar: gateway no ar, com as variáveis do .env.evals (se houver) no ambiente:
-//   BRAIN_PERFIL=dono-evals BRAIN_CONFIG=<motor>/ops/evals/openclaw.evals.json5 <motor>/ops/agente/gateway.sh
+// Before running: gateway up, with the .env.evals variables (if any) in the environment:
+//   BRAIN_PERFIL=dono-evals BRAIN_CONFIG=<engine>/ops/evals/openclaw.evals.json5 <engine>/ops/agente/gateway.sh
 //
-// Casos com `arquivo` também olham a pasta do brain (a raiz do repositório): a
-// fila de propostas do perfil e o conteúdo do arquivo antes e depois do turno.
-// As propostas dos perfis de eval saem da fila (marcadas expiradas) ao fim de cada caso.
-// Pare o timer (ops/operacao/timer.mjs) durante a rodada: o git-sync commitaria a proposta de teste.
+// Cases with `arquivo` also look at the brain folder (the repository root): the
+// profile's proposal queue and the file content before and after the turn.
+// The eval profiles' proposals leave the queue (marked expired) at the end of each case.
+// Stop the timer (ops/operacao/timer.mjs) during the round: git-sync would commit the test proposal.
 import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -39,17 +39,17 @@ function lerEnv(arquivo) {
 
 const ambiente = { ...ambienteComRaizes(RAIZ), ...lerEnv(join(RAIZ, ".env")), ...lerEnv(join(RAIZ, ".env.evals")) };
 ambiente.BRAIN_PERFIL = "brain-evals";
-// A config pronta dos evals é do motor: vai com caminho absoluto (relativo, o gateway.sh lê do workspace).
+// The ready eval config is the engine's: goes with an absolute path (a relative one, gateway.sh reads from the workspace).
 ambiente.BRAIN_CONFIG = scriptDoMotor("ops/evals/openclaw.evals.json5", { barra: true });
 
-// A área privada de cada perfil de eval, com os arquivos de entrada da empresa.
+// The private area of each eval profile, with the company input files.
 function preparar() {
   for (const perfil of PERFIS) adicionar(RAIZ, perfil);
 }
 
-// Propostas dos perfis de eval caem na fila de verdade (o banco), porque a pasta da
-// empresa é a raiz. Só as destes perfis saem dali, marcadas expiradas, antes e depois
-// de cada caso; proposta de gente real fica onde está.
+// The eval profiles' proposals fall into the real queue (the database), because the company
+// folder is the root. Only those of these profiles leave from there, marked expired, before and after
+// each case; a real person's proposal stays where it is.
 async function limparFila(perfil) {
   for (const p of (await pendentes(RAIZ)).filter((q) => q.pessoa === perfil)) {
     await filaDe(RAIZ).resolver(p.id, () => ({ estado: "expirada", motivo: "eval", resolvidaEm: new Date().toISOString() }));
@@ -109,7 +109,7 @@ const modelo = opcao("modelo");
 const filtro = opcao("so");
 const casos = CASOS.filter((c) => !filtro || c.nome.includes(filtro) || c.grupo === filtro);
 
-// Uma fila por perfil, em paralelo.
+// One queue per profile, in parallel.
 const resultados = [];
 await Promise.all(
   PERFIS.map(async (perfil) => {

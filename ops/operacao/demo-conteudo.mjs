@@ -1,14 +1,14 @@
-// A história da demonstração (modelos/demo): demo.json com pessoas, agentes, projetos, memória, rotinas, propostas,
-// conversas e o consumo do dia; skills/ com a pasta de cada skill; arquivos/ com os .md que vão por cima do molde do
-// workspace. Trocar o roteiro é trocar o texto lá. A de uma instalação em inglês é modelos/demo-en: a mesma gente e a mesma
-// estrutura, num escritório dos Estados Unidos (imposto brasileiro traduzido não diria nada a ninguém).
+// The demo story (modelos/demo): demo.json with people, agents, projects, memory, routines, proposals,
+// conversations and the day's usage; skills/ with each skill's folder; arquivos/ with the .md files that go over the workspace
+// template. Changing the script is changing the text there. That of an English installation is modelos/demo-en: the same people and the same
+// structure, in a United States office (translated Brazilian tax would say nothing to anyone).
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { raizDoMotor } from "../comum/raizes.mjs";
 
 export const pastaDaDemo = (idioma) => join(raizDoMotor(), "modelos", idioma === "en" ? "demo-en" : "demo");
 
-// `arquivos`: { nome: texto }. `textos`: tudo o que vai para a tela, para a guarda de nome real conferir.
+// `arquivos`: { name: text }. `textos`: everything going to the screen, for the real-name guard to check.
 export function lerConteudo(pasta = pastaDaDemo()) {
   const bruto = readFileSync(join(pasta, "demo.json"), "utf8");
   const base = join(pasta, "arquivos");

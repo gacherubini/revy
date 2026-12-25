@@ -1,5 +1,5 @@
-// Processo à parte da delegação: node ops/agente/delegacao-processo.mjs <arquivo do pedido>
-// Roda o agente na entrada dele, grava a resposta e entrega no canal se a tool já desistiu de esperar.
+// Separate delegation process: node ops/agente/delegacao-processo.mjs <request file>
+// Runs the agent in its entry, saves the reply and delivers it to the channel if the tool has already stopped waiting.
 import { dirname, resolve } from "node:path";
 import { rodarDelegacao } from "./delegacao.mjs";
 

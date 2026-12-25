@@ -8,19 +8,19 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { conferirAmbiente, prepararConfig, garantirPortaLivre, comFilhos, semearMemoria, conversarJuntas, escolherCasos, montarWorkspace } from "./rodar.mjs";
 
-test("recusa banco de verdade e banco ausente", () => {
+test("refuses real and missing database", () => {
   assert.throws(() => conferirAmbiente({ OPENCODE_API_KEY: "x" }), /BRAIN_DB_URL_TESTE/);
   assert.throws(() => conferirAmbiente({ OPENCODE_API_KEY: "x", BRAIN_DB_URL: "a", BRAIN_DB_URL_TESTE: "a" }), /mesmo banco/);
   assert.throws(() => conferirAmbiente({ BRAIN_DB_URL_TESTE: "a" }), /OPENCODE_API_KEY/);
   assert.doesNotThrow(() => conferirAmbiente({ OPENCODE_API_KEY: "x", BRAIN_DB_URL: "a", BRAIN_DB_URL_TESTE: "b" }));
 });
 
-test("a config de teste muda só a porta e os caminhos do motor", () => {
+test("test config changes only port and engine paths", () => {
   const c = prepararConfig({ gateway: { port: 18789 }, plugins: { load: { paths: ["${BRAIN_MOTOR}/p"] } } }, { motor: "/m", porta: 18795 });
   assert.deepEqual(c, { gateway: { port: 18795 }, plugins: { load: { paths: ["/m/p"] } } });
 });
 
-test("porta ocupada: erro que diz a porta, sem matar ninguém", async (t) => {
+test("busy port: error saying port, without killing anyone", async (t) => {
   const srv = net.createServer();
   await new Promise((ok) => srv.listen(0, "127.0.0.1", ok));
   t.after(() => srv.close());
@@ -29,7 +29,7 @@ test("porta ocupada: erro que diz a porta, sem matar ninguém", async (t) => {
   assert.ok(srv.listening);
 });
 
-test("falha no meio termina com o filho morto", async () => {
+test("midway failure ends with child dead", async () => {
   let filho;
   await assert.rejects(comFilhos(async (registrar) => {
     filho = registrar(spawn(process.execPath, ["-e", "setInterval(()=>{},1000)"], { stdio: "ignore" }));
@@ -40,14 +40,14 @@ test("falha no meio termina com o filho morto", async () => {
   assert.ok(filho.exitCode !== null || filho.signalCode);
 });
 
-test("custo: costUsd quando há; senão as partes a preço de lista", async () => {
+test("cost: costUsd when present; else parts at list price", async () => {
   const { custoDe } = await import("./rodar.mjs");
   assert.equal(custoDe({ costUsd: 0.5, usage: { cost: { input: 1 } } }), 0.5);
   assert.equal(Number(custoDe({ costUsd: 0, usage: { cost: { total: 0, totalOrigin: "x", input: 0.001, output: 0.002 } } }).toFixed(6)), 0.003);
   assert.equal(custoDe({}), 0);
 });
 
-test("Ctrl+C: apaga a pasta temporária, mata os filhos e sai com 130", async (t) => {
+test("Ctrl+C: deletes temp folder, kills children and exits 130", async (t) => {
   const { mkdtempSync, existsSync } = await import("node:fs");
   const { tmpdir } = await import("node:os");
   const { join } = await import("node:path");
@@ -69,7 +69,7 @@ test("Ctrl+C: apaga a pasta temporária, mata os filhos e sai com 130", async (t
 
 const LINHA = "- 2026-12-01: Não quer guardar como skill: resumo da Loja";
 
-test("semearMemoria cria o arquivo e o desfazer o apaga", () => {
+test("semearMemoria creates file and undo deletes it", () => {
   const ws = mkdtempSync(join(tmpdir(), "sem-"));
   const arq = join(ws, "privado", "dono", "MEMORY.md");
   const desfazer = semearMemoria(ws, [LINHA]);
@@ -78,7 +78,7 @@ test("semearMemoria cria o arquivo e o desfazer o apaga", () => {
   assert.equal(existsSync(arq), false);
 });
 
-test("semearMemoria acrescenta ao fim e o desfazer devolve o que havia", () => {
+test("semearMemoria appends and undo returns what was", () => {
   const ws = mkdtempSync(join(tmpdir(), "sem-"));
   const arq = join(ws, "privado", "dono", "MEMORY.md");
   mkdirSync(join(ws, "privado", "dono"), { recursive: true });
@@ -91,7 +91,7 @@ test("semearMemoria acrescenta ao fim e o desfazer devolve o que havia", () => {
   assert.equal(readFileSync(arq, "utf8"), "# Memória\n\n- fato antigo\n");
 });
 
-test("--so aceita lista e recusa número que não existe", () => {
+test("--so accepts list and refuses nonexistent number", () => {
   const casos = [{ numero: 11 }, { numero: 12 }, { numero: 13 }, { numero: 14 }];
   assert.deepEqual(escolherCasos(casos, "12,13").map((c) => c.numero), [12, 13]);
   assert.deepEqual(escolherCasos(casos, "14").map((c) => c.numero), [14]);
@@ -99,7 +99,7 @@ test("--so aceita lista e recusa número que não existe", () => {
   assert.throws(() => escolherCasos(casos, "12,99"), /99/);
 });
 
-test("--modulo liga modulos.<nome> no cliente.json do workspace temporário", () => {
+test("--modulo turns on modulos.<name> in temp workspace cliente.json", () => {
   const ws = mkdtempSync(join(tmpdir(), "mod-"));
   montarWorkspace(ws, { cache: "nenhum", estado: ws, modulo: "guardarSkill" });
   const cliente = JSON.parse(readFileSync(join(ws, "config", "cliente.json"), "utf8"));
@@ -110,7 +110,7 @@ test("--modulo liga modulos.<nome> no cliente.json do workspace temporário", ()
   assert.notEqual(JSON.parse(readFileSync(join(ws2, "config", "cliente.json"), "utf8")).modulos.guardarSkill, true);
 });
 
-test("conversarJuntas manda as mensagens na mesma sessão, em ordem, e devolve os textos das respostas", async () => {
+test("conversarJuntas sends messages in same session, in order, and returns answer texts", async () => {
   const vistas = [];
   const perguntar = async ({ sessao, pergunta }) => { vistas.push([sessao, pergunta]); return { result: { meta: { finalAssistantVisibleText: "r:" + pergunta } } }; };
   const textos = await conversarJuntas(["a", "b"], perguntar, { sessao: "s1" });

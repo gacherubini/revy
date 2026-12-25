@@ -1,19 +1,19 @@
-// Barra de contexto da conversa e aviso antes de trocar de modelo (spec do agente da empresa, seção 1).
-// Só conta: quem desenha é conversa.js. O `uso` de cada resposta vem do gateway (site/servidor/agente.mjs,
-// usoDoTurno) ou da cópia do Telegram (ops/canal/historico.mjs) e fica na mensagem do histórico.
+// Conversation context bar and warning before switching model (company agent spec, section 1).
+// Calculation only: conversa.js draws. Each reply's `uso` comes from the gateway (site/servidor/agente.mjs,
+// usoDoTurno) or the Telegram copy (ops/canal/historico.mjs) and stays on the history message.
 import { tx } from './idioma.mjs';
 import { abreviado, dinheiro } from './numeros.mjs';
 export const ALERTA = 0.6, CRITICO = 0.85;
 const MAX_TOKENS = 10_000_000;
-// Onde toda conversa compacta (JANELA_DE_COMPACTACAO em ops/agente/modelo.mjs; o navegador não importa de ops/). A barra mede
-// até aqui, não até a janela do modelo: resposta antiga gravada com "de 1.000 mil" também passa a mostrar 400 mil.
+// Where every conversation compacts (JANELA_DE_COMPACTACAO in ops/agente/modelo.mjs; the browser does not import from ops/). The bar measures
+// up to here, not up to the model window: an old reply stored with "of 1,000 thousand" also starts showing 400 thousand.
 export const COMPACTA_EM = 400000;
 
 export const usd = v => dinheiro(v, 4);
-// 42000 -> "42 mil"; abaixo de 10 mil, uma casa ("1,5 mil").
+// 42000 -> "42 thousand"; below 10 thousand, one decimal ("1.5 thousand").
 export const mil = n => abreviado(n, n < 10000 ? 1 : 0);
 
-// O que veio do banco ou do navegador: só números no formato da barra; o resto some.
+// What came from the database or browser: only numbers in the bar format; the rest vanishes.
 export function usoValido(m) {
   const u = m?.uso;
   if (!u || typeof u !== 'object' || Array.isArray(u) || !Number.isInteger(u.contexto) || u.contexto < 0 || u.contexto > MAX_TOKENS) return {};
@@ -24,7 +24,7 @@ export function usoValido(m) {
 
 export const ultimoUso = msgs => msgs.findLast(m => m.role === 'assistant' && m.uso)?.uso ?? null;
 
-// Cor da barra de contexto pela fração da janela.
+// Context bar color by the window fraction.
 const nivelDaFracao = f => f >= CRITICO ? 'critico' : f >= ALERTA ? 'alerta' : 'ok';
 
 export function nivelDoContexto(uso) {
@@ -32,8 +32,8 @@ export function nivelDoContexto(uso) {
   return nivelDaFracao(uso.contexto / uso.janela);
 }
 
-// "Contexto 42 mil de 400 mil · 88% em cache · US$ 0,03 nesta conversa". Sem uso, só o custo; sem nada, null.
-// `texto` é a leitura inteira (leitor de tela); `partes` é o que a tela desenha, número em destaque e o resto apagado.
+// "Context 42 thousand of 400 thousand · 88% cached · US$ 0.03 in this conversation". Without use, only the cost; without anything, null.
+// `texto` is the whole read (screen reader); `partes` is what the screen draws, number highlighted and the rest dimmed.
 export function barraDeContexto(msgs) {
   const uso = ultimoUso(msgs), comCusto = msgs.filter(m => Number.isFinite(m.custo));
   const partes = [];
@@ -49,7 +49,7 @@ export function barraDeContexto(msgs) {
   return { texto: frases.join(' · '), partes, nivel, fracao: uso?.janela ? uso.contexto / uso.janela : null };
 }
 
-// Modelo novo não tem o cache desta conversa: a próxima resposta relê o contexto inteiro a preço cheio.
+// A new model does not have this conversation's cache: the next reply rereads the whole context at full price.
 export function avisoDeTroca(msgs, modelo) {
   const uso = ultimoUso(msgs);
   if (!uso || !modelo) return null;

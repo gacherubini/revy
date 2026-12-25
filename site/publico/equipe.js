@@ -1,4 +1,4 @@
-// Tela Equipe: a Revy em cima, os outros numa lista, uma linha cada um (GET /api/agentes, só o dono), e o que espera o "sim" (GET /api/aprovacoes/pendentes).
+// Team screen: Revy on top, others in a list, one line each (GET /api/agentes, owner only), and what waits for "yes" (GET /api/aprovacoes/pendentes).
 import { tx, txDado, txHtml } from './idioma.mjs';
 import { avatarHtml, ajustarAvatares, FAZ_REVY, PERSONAGENS } from '/personagens.mjs';
 import { decidirPedido, urlDaConversa, tituloDoPedido, quemDecide, linhasDoPedido } from '/decidir-aprovacao.mjs';
@@ -26,8 +26,8 @@ const SETA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6
 const MAIS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
 const cor = (a) => `cor-${PERSONAGENS.includes(a.personagem) ? a.personagem : 'revy'}`;
 
-// Uma linha por agente (a Revy, maior, em cima): rosto, nome e papel, a última mensagem, o estado e a hora (a Revy, sem papel nem hora). O link
-// da conversa e o da engrenagem são irmãos, nunca um dentro do outro. Pedido esperando vence "Trabalhando" (pintarTrabalho só liga a classe).
+// One line per agent (Revy, bigger, on top): face, name and role, last message, state and time (Revy, without role or time). The conversation
+// link and the gear link are siblings, never one inside another. A waiting request beats "Working" (pintarTrabalho only toggles the class).
 function linha(a, n, { destaque = false, configurar = true, agora }) {
   const r = resumo(a, agora);
   const papel = !destaque && typeof a.papel === 'string' && a.papel ? `<span class="eq-papel">${esc(a.papel)}</span>` : '';
@@ -40,12 +40,12 @@ function linha(a, n, { destaque = false, configurar = true, agora }) {
   return destaque ? `<div class="eq-item eq-revy ${cor(a)}" data-id="${esc(a.id)}">${dentro}</div>` : `<li class="eq-item ${cor(a)}" data-id="${esc(a.id)}">${dentro}</li>`;
 }
 
-// Sem nenhum agente além da Revy, a lista convida a criar o primeiro (só o dono cria).
+// Without any agent besides Revy, the list invites to create the first (only the owner creates).
 const CONVITE = txHtml`<a class="eq-criar" href="/agentes/novo"><span class="eq-criar-ico">${MAIS}</span><b>Criar um agente</b></a>`;
 const ERRO = txHtml('<div class="eq-erro" role="alert"><p>Não deu para carregar a equipe.</p><button type="button" class="acao pri" id="eq-de-novo">Tentar de novo</button></div>');
 
-// Duas partes: a Revy em cima e os outros na lista (soltos primeiro, sem título, depois os grupos). `medidas` diz quantas
-// linhas, partes e títulos há: o CSS divide a altura da janela por elas (equipe.css, --lh).
+// Two parts: Revy on top and others in the list (loose first, without title, then groups). `medidas` says how many
+// lines, parts and titles there are: CSS divides the window height by them (equipe.css, --lh).
 function listaHtml(agentes, contagem, agora, { configurar, falhou }) {
   const { revy, soltos, grupos } = organizar(agentes);
   const l = (a, extra) => linha(a, contagem[a.id] || 0, { configurar, agora, ...extra });
@@ -57,13 +57,13 @@ function listaHtml(agentes, contagem, agora, { configurar, falhou }) {
   };
 }
 
-// As três leituras abrem do guardado (pegar-rapido.mjs) e, se a rede trouxer outra coisa, `aoAtualizar` recebe o novo.
-// `ler(resposta)` vira o valor da tela; falha de rede é `falha`.
+// The three reads open from the stored copy (pegar-rapido.mjs) and, if the network brings something else, `aoAtualizar` gets the new.
+// `ler(response)` becomes the screen value; network failure is `falha`.
 async function leitura(url, ler, falha, aoAtualizar) {
   try { return await ler(await pegarRapido(url, (r) => ler(r).catch(() => falha).then(aoAtualizar))); } catch {}
   return falha;
 }
-// 403 é o colaborador (vê só a Revy); outra falha é erro de leitura, que a lista mostra com "Tentar de novo".
+// 403 is the collaborator (sees only Revy); another failure is read error, which the list shows with "Try again".
 const agentes = (aoAtualizar = () => {}) => leitura('/api/agentes', async (r) => {
   if (r.ok) return { lista: (await r.json()).agentes, falhou: false };
   return { lista: SO_REVY, falhou: r.status !== 403 };
@@ -74,7 +74,7 @@ const pendentes = (aoAtualizar) => leitura('/api/aprovacoes/pendentes', async (r
   return [];
 }, [], aoAtualizar);
 
-// Cards do Desenvolvedor que esperam o dono. Módulo desligado (404), colaborador (403) ou rede fora: nada a mostrar.
+// Developer cards waiting for the owner. Module off (404), collaborator (403) or network down: nothing to show.
 const esperandoCards = (aoAtualizar) => leitura('/api/esteira/esperando', async (r) => (r.ok ? (await r.json()).itens ?? [] : []), [], aoAtualizar);
 const FRASE_CARD = { aprovar: tx('Aprovar spec'), pergunta: tx('Responder pergunta'), travou: tx('Travou'), conferir: tx('Conferir no ar'), comentario: tx('Comentário na PR') };
 
@@ -83,10 +83,10 @@ function quando(ms) {
   return m < 1 ? tx('agora') : m < 60 ? tx`há ${m} min` : tx`há ${Math.round(m / 60)} h`;
 }
 
-// O csrf nunca vem do guardado: é o da rede (pegar-rapido.mjs).
+// The csrf never comes from the stored copy: it is the network's (pegar-rapido.mjs).
 const pegarCsrf = csrfDaRede;
 
-// Sem modelo conectado a equipe abre igual, mas o painel diz o que falta em vez de falhar na primeira conversa.
+// Without a connected model the team opens the same, but the panel says what is missing instead of failing on the first conversation.
 {
   const avisar = async (r) => {
     try {
@@ -94,7 +94,7 @@ const pegarCsrf = csrfDaRede;
       const aviso = document.getElementById('sem-modelo'), texto = dados.agente?.aviso;
       if (!aviso) return;
       aviso.textContent = texto ?? ''; aviso.hidden = !texto;
-      // Como no chat: o botão abre o assistente no passo que resolve (só o dono recebe avisoPasso).
+      // As in chat: the button opens the wizard at the step that solves (only the owner gets avisoPasso).
       const passo = dados.agente?.avisoPasso;
       if (texto && ['claude', 'deepseek'].includes(passo)) { const a = document.createElement('a'); a.className = 'aviso-acao'; a.href = `/configuracoes?passo=${passo}`; a.textContent = tx('Conectar'); aviso.append(' ', a); }
     } catch {}
@@ -104,8 +104,8 @@ const pegarCsrf = csrfDaRede;
 
 const time = document.getElementById('equipe'), paginaRevy = document.getElementById('revy'), espera = document.getElementById('espera');
 const ladoEspera = espera.closest('aside'), ossoTime = time.querySelector('.osso-tela').cloneNode(true);
-// O que chega da rede depois do guardado entra aqui e a tela se redesenha. A rede pode chegar antes das outras
-// leituras: aí o valor novo fica (`ja`) e o desenho espera a tela ficar pronta.
+// What arrives from the network after the stored copy enters here and the screen redraws. The network may arrive before the other
+// reads: then the new value stays (`ja`) and drawing waits for the screen to be ready.
 let lista, falhou, abertas, doQuadro, pronto = false;
 const ja = {};
 const novo = (k, f) => (v) => { ja[k] = true; f(v); if (pronto) { receber(); desenhar(); } };
@@ -120,7 +120,7 @@ if (!ja.cards) doQuadro = cards;
 let porId, soColaborador, caughtUp;
 // Cards taken out here, before the server's mark arrives with a new reading.
 const hidden = new Set();
-// Só o dono cria agente (e configura). Sem nenhum além da Revy, o convite da lista é o botão, e o do topo some.
+// Only the owner creates agent (and configures). With none besides Revy, the list invitation is the button, and the top one vanishes.
 function receber() {
   porId = Object.fromEntries(lista.map((a) => [a.id, a]));
   soColaborador = lista === SO_REVY;
@@ -128,15 +128,15 @@ function receber() {
 }
 receber();
 const dono = (p) => p.agente || 'revy';
-// Os cards do quadro são do agente da esteira (o Desenvolvedor): contam no crachá dele e levam o rosto dele.
+// Board cards belong to the pipeline agent (the Developer): count in its badge and take its face.
 const daEsteira = () => lista.find((a) => a.esteira !== undefined);
 
-// Quem tem turno em curso: a mesma leitura da barra lateral, sem redesenhar a lista (o foco fica onde está).
+// Who has a running turn: the same read as the sidebar, without redrawing the list (focus stays where it is).
 let trabalhando = new Set();
 function pintarTrabalho() { for (const e of document.querySelectorAll('.eq-item')) e.classList.toggle('trabalhando', trabalhando.has(e.dataset.id)); }
 async function lerTrabalho() {
   if (document.hidden) return;
-  try { const r = await lerJunto('/api/agente/andamento'); if (r.ok) { trabalhando = trabalhandoPorAgente((await r.json()).andamento); pintarTrabalho(); } } catch { /* sem rede: fica como estava */ }
+  try { const r = await lerJunto('/api/agente/andamento'); if (r.ok) { trabalhando = trabalhandoPorAgente((await r.json()).andamento); pintarTrabalho(); } } catch { /* no network: stays as it was */ }
 }
 
 function desenhar() {
@@ -170,20 +170,20 @@ function desenhar() {
   });
   const pedidosHtml = abertas.length ? abertas.map((p) => {
     const a = porId[dono(p)] ?? { id: 'revy', nome: tx('Agente apagado'), personagem: 'revy' };
-    const alheio = Boolean(p.aprovador); // pedido de um colaborador: quem decide é o dono, e ele não abre a conversa do outro (o do agente delegado, `delegado`, também não tem conversa aberta aqui)
-    const aguarda = alheio && soColaborador; // o colaborador vê o próprio pedido; decidir daria 403
+    const alheio = Boolean(p.aprovador); // a collaborator request: the owner decides, and they do not open the other's conversation (the delegated agent one, `delegado`, also has no open conversation here)
+    const aguarda = alheio && soColaborador; // the collaborator sees their own request; deciding would give 403
     const titulo = tituloDoPedido(p, a.nome);
     const { sim, nao } = rotulosDoPedido(p);
     const acoes = aguarda ? txHtml`<small>Esperando ${esc(quemDecide(p))} decidir</small>` : `<button type="button" class="acao pri" data-id="${esc(p.id)}" data-d="aceitar">${esc(sim)}</button>${eventosDoPedido(p).map((e) => `<button type="button" class="acao" data-id="${esc(p.id)}" data-d="aceitar" data-e="${esc(e.evento)}">${esc(e.rotulo)}</button>`).join('')}<button type="button" class="acao" data-id="${esc(p.id)}" data-d="recusar">${esc(nao)}</button>`;
     const conversa = aguarda || alheio || p.caminho === 'delegado' ? '' : txHtml`<a class="acao fantasma" href="${esc(urlDaConversa(p))}">Abrir conversa</a>`;
-    // Review: o cartão diz só de qual PR é; o texto e as decisões ficam no pop-up (os botões seguem na linha, escondidos,
-    // e o rodapé do pop-up clica neles). Sem "Abrir conversa": a rotina não tem conversa que explique o review.
+    // Review: the card says only which PR; text and decisions are in the popup (buttons stay on the line, hidden,
+    // and the popup footer clicks them). Without "Open conversation": the routine has no conversation explaining the review.
     if (temReview(p) && !aguarda) {
       const linhas = new Map(linhasDoPedido(p));
       const n = Number(linhas.get('Comentários'));
       const resumo = [linhas.get('PR'), Number.isInteger(n) && n > 0 ? tx`${n} ${n === 1 ? tx('comentário') : tx('comentários')} no código` : null].filter(Boolean).join(', ');
       const ocultos = acoes.replace(/<button /g, '<button hidden ');
-      // O link da PR só do repositório e do número guardados (link-pr.mjs), em texto ao lado do "Ver review".
+      // The PR link only from the stored repository and number (link-pr.mjs), as text beside "See review".
       const pr = linkDaPR(p.review?.slug, p.review?.numero);
       const github = pr ? txHtml`<a class="acao fantasma" href="${esc(pr)}" target="_blank" rel="noopener noreferrer">Abrir no GitHub</a>` : '';
       return txHtml`<section class="aviso ${cor(a)}" aria-label="Pedido de ${esc(a.nome)}">${avatarHtml(a, 44)}<div class="q"><div class="quem"><strong>${esc(a.nome)}</strong><small>${quando(p.criado)}</small></div><p>${esc(titulo)}</p>${resumo ? `<small class="pedido-resumo">${esc(resumo)}</small>` : ''}${typeof p.review?.explicacao === 'string' && p.review.explicacao.trim() ? `<p class="pedido-explica">${esc(p.review.explicacao)}</p>` : ''}<div class="acoes"><button type="button" class="acao pri" data-ver="${esc(p.id)}">Ver review</button>${github}${ocultos}</div></div></section>`;
@@ -211,7 +211,7 @@ lerTrabalho();
 setInterval(lerTrabalho, 20_000);
 document.addEventListener('visibilitychange', lerTrabalho);
 
-// Erro de leitura: "Tentar de novo" lê a equipe outra vez, com o esqueleto no lugar enquanto espera.
+// Read error: "Try again" reads the team again, with the skeleton in place while waiting.
 time.addEventListener('click', async (ev) => {
   if (!ev.target.closest('#eq-de-novo')) return;
   time.prepend(ossoTime.cloneNode(true)); time.setAttribute('aria-busy', 'true');
@@ -243,7 +243,7 @@ espera.addEventListener('click', async (ev) => {
   item.append(line); item.querySelector('button').focus();
 });
 
-// "Ver review": o pop-up com o texto inteiro; o rodapé clica os botões da linha, que caem no handler abaixo.
+// "See review": the popup with the whole text; the footer clicks the line buttons, which fall in the handler below.
 espera.addEventListener('click', (ev) => {
   const ver = ev.target.closest('button[data-ver]'); if (!ver) return;
   const id = ver.dataset.ver, pedido = abertas.find((p) => p.id === id); if (!pedido) return;
@@ -252,7 +252,7 @@ espera.addEventListener('click', (ev) => {
 });
 espera.addEventListener('click', (ev) => {
   const b = ev.target.closest('button[data-id]'); if (!b) return;
-  // Decidido no pop-up do review, o botão da linha está escondido: quem mostra a espera é o "Ver review".
+  // Decided in the review popup, the line button is hidden: "See review" shows the wait.
   const visivel = b.hidden ? b.closest('.acoes').querySelector('button[data-ver]') ?? b : b;
   ocupar(visivel, tx('Enviando…'), () => decidir(b));
 });
@@ -263,7 +263,7 @@ async function decidir(b) {
   try {
     const pedido = abertas.find((p) => p.id === b.dataset.id);
     const r = await decidirPedido(pedido ?? { id: b.dataset.id }, b.dataset.d, pegarCsrf, b.dataset.e);
-    if (r.navegou) return; // pedido do painel: a conversa decide e o agente retoma lá
+    if (r.navegou) return; // a dashboard request: the conversation decides and the agent resumes there
     if (!r.ok) return falhou(r.erro || tx('Não foi possível concluir.'));
     abertas = abertas.filter((p) => p.id !== b.dataset.id); desenhar();
     // Only the answer given here brings the sun or moon up; opening the page does not.

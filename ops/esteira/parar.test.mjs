@@ -1,5 +1,5 @@
-// O Parar do painel no card (agentes iguais, entrega 1): o mesmo Parar de todo agente. Corta a etapa viva, o card fica parado
-// esperando o dono (não é cancelado) e a próxima mensagem segue na mesma sessão. Banco de teste e `rodarEtapa` falso.
+// The dashboard Stop on card (equal agents, delivery 1): same Stop as any agent. Cuts live stage, card stays stopped
+// awaiting owner (not cancelled) and next message goes on in same session. Test database and fake `rodarEtapa`.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -34,9 +34,9 @@ async function ate(cond, ms = 5000) {
   }
 }
 
-// Esteira com um processo falso que fica aberto até `fechar` (o stdin aberto do Claude Code). O abort derruba a rodada
-// como o execucao faz. `processos[i]`: o i-ésimo processo, de qualquer etapa.
-// `extra`: troca partes do criarEsteira (a checagem de verdade, um ciclo que segura a PR ou a main).
+// Pipeline with a fake process that stays open until `fechar` (Claude Code's open stdin). Abort takes the run down
+// as execucao does. `processos[i]`: the i-th process, of any stage.
+// `extra`: swaps parts of criarEsteira (real check, a cycle holding PR or main).
 function montar(t, banco, extra = {}) {
   const raiz = pasta(t, "parar-raiz-"), home = pasta(t, "parar-home-");
   mkdirSync(join(raiz, "config"), { recursive: true });
@@ -83,7 +83,7 @@ async function cardNoDev(m, banco) {
   return mudar(banco, c.numero, { estado: "na-fila", etapa: "dev", despacho: randomUUID(), tipo: "feature", tamanho: "medio", tela: false });
 }
 
-test("Parar no Dev: corta a etapa, o card fica parado esperando você (não cancelado), sem aviso de Travou; a mensagem segue na mesma sessão", { skip: semBanco }, async (t) => {
+test("Stop in Dev: cuts stage, card stays stopped waiting you (not cancelled), without Travou notice; message goes same session", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const m = montar(t, banco);
   const card = await cardNoDev(m, banco);
@@ -95,7 +95,7 @@ test("Parar no Dev: corta a etapa, o card fica parado esperando você (não canc
   assert.equal(parado.estado, "travou");
   assert.equal(parado.motivo, PARADO_PELO_DONO);
   assert.equal(parado.retomar, true, "a etapa já tinha começado: volta na mesma sessão");
-  // O trabalho até o Parar fica na conversa: uma fala marcada como parada, onde a tela põe o bloco da etapa com os passos.
+  // Work until Stop stays in conversation: talk marked as stopped, where screen puts the stage block with steps.
   const falaDoParar = m.regs.map(([, c]) => c).filter((c) => c.id === card.conversa).flatMap((c) => c.mensagens).filter((x) => x.parado === true);
   assert.equal(falaDoParar.length, 1);
   assert.equal(falaDoParar[0].role, "assistant");
@@ -110,7 +110,7 @@ test("Parar no Dev: corta a etapa, o card fica parado esperando você (não canc
   const tipos = (await eventos(banco, card.numero)).map((e) => e.tipo);
   assert.ok(tipos.includes("parado"));
   assert.ok(!tipos.includes("cancelado") && !tipos.includes("travou"));
-  // A próxima mensagem reabre o Dev na sessão de antes, com o que ele escreveu.
+  // The next message reopens Dev in previous session, with what they wrote.
   assert.deepEqual(await m.esteira.mensagem({ numero: card.numero, texto: "agora use azul" }), { entregue: false, reaberta: true });
   const voltou = await lerCard(banco, card.numero);
   assert.equal(voltou.estado, "na-fila"); assert.equal(voltou.retomar, true); assert.equal(voltou.motivo, null);
@@ -121,7 +121,7 @@ test("Parar no Dev: corta a etapa, o card fica parado esperando você (não canc
   await m.esteira.cancelar(card.numero); await m.esteira.ocioso();
 });
 
-test("Parar no Grill (etapa com o dono): o card para, e a mensagem reabre a etapa na hora, na mesma sessão", { skip: semBanco }, async (t) => {
+test("Stop in Grill (owner stage): card stops, and message reopens stage at once, same session", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const m = montar(t, banco);
   const card = await m.esteira.criarCard({ pessoa: "gustavo", agente: "dev", repo: "acme/app", pedido: "Botão de exportar\nNa tela de relatórios." });
@@ -139,7 +139,7 @@ test("Parar no Grill (etapa com o dono): o card para, e a mensagem reabre a etap
   await m.esteira.cancelar(card.numero); await m.esteira.ocioso();
 });
 
-test("Parar com nada rodando (PR pronta) ou em card que terminou: 409, e nada muda", { skip: semBanco }, async (t) => {
+test("Stop with nothing running (PR ready) or finished card: 409, nothing changes", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const m = montar(t, banco);
   const card = await cardNoDev(m, banco);
@@ -151,7 +151,7 @@ test("Parar com nada rodando (PR pronta) ou em card que terminou: 409, e nada mu
   await assert.rejects(m.esteira.parar(999999), (e) => e.status === 404);
 });
 
-test("Retomar de um card travado de verdade (não parado) começa a etapa do zero, como antes", { skip: semBanco }, async (t) => {
+test("Resume of really blocked card (not stopped) starts stage from zero, as before", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const m = montar(t, banco);
   const card = await cardNoDev(m, banco);
@@ -160,10 +160,10 @@ test("Retomar de um card travado de verdade (não parado) começa a etapa do zer
   assert.equal(c.estado, "na-fila"); assert.equal(c.retomar, false);
 });
 
-// ---- 21 dez 2026: parar em toda fase. No card 21 os testes do servidor rodaram 20 min (a base junto), o Parar não aparecia e a
-// API dizia que nada rodava; a mensagem do dono ficou 13 min só com "Li. Estou rodando os testes e já te respondo." ----
+// ---- 21 Dec 2026: stop in every phase. On card 21 server tests ran 20 min (base alongside), Stop did not appear and
+// API said nothing running; owner's message stayed 13 min with only "Li. Estou rodando os testes e já te respondo." ----
 
-// A checagem de verdade (checagem.mjs), com um teste que só dorme e grava o pid: dá para ver o processo morrer.
+// The real check (checagem.mjs), with a test that only sleeps and writes pid: one can see the process die.
 const DORME = 'node -e "require(\'fs\').writeFileSync(process.env.PIDFILE,String(process.pid));setTimeout(()=>{},120000)"';
 function testesQueDormem(t) {
   const dir = pasta(t, "parar-testes-"), pid = join(dir, "pid.txt");
@@ -173,7 +173,7 @@ function testesQueDormem(t) {
   };
 }
 const vivoOPid = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
-// O Dev roda e fecha; o servidor entra nos testes e o teste que dorme está de pé.
+// Dev runs and closes; server enters tests and the sleeping test is up.
 async function nosTestes(m, banco, testes) {
   const card = await cardNoDev(m, banco);
   await m.esteira.tique(); await ate(() => m.processos.length === 1);
@@ -184,7 +184,7 @@ async function nosTestes(m, banco, testes) {
   return { card, pid: Number(readFileSync(testes.pid, "utf8")) };
 }
 
-test("Parar nos testes do servidor: a árvore do teste morre, o card fica parado esperando você; a mensagem retoma o Dev na mesma sessão", { skip: semBanco, timeout: 60_000 }, async (t) => {
+test("Stop in server tests: test tree dies, card stays stopped waiting you; message resumes Dev same session", { skip: semBanco, timeout: 60_000 }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const testes = testesQueDormem(t);
   const m = montar(t, banco, { checagem: testes.checagem });
@@ -209,7 +209,7 @@ test("Parar nos testes do servidor: a árvore do teste morre, o card fica parado
   await m.esteira.cancelar(card.numero); await m.esteira.ocioso();
 });
 
-test("Mensagem nos testes do servidor: um agente responde já, dizendo o que roda e que dá para parar; sem a linha \"Li.\"", { skip: semBanco, timeout: 60_000 }, async (t) => {
+test("message in server tests: an agent answers at once, saying what runs and can be stopped; without \"Li.\" line", { skip: semBanco, timeout: 60_000 }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const testes = testesQueDormem(t);
   const m = montar(t, banco, { checagem: testes.checagem });
@@ -231,7 +231,7 @@ test("Mensagem nos testes do servidor: um agente responde já, dizendo o que rod
   await m.esteira.cancelar(card.numero); await m.esteira.ocioso();
 });
 
-test("Esc com a mensagem cinza nos testes do servidor: corta os testes e a resposta só de leitura; a mensagem reabre o Dev, que a lê", { skip: semBanco, timeout: 60_000 }, async (t) => {
+test("Esc with grey message in server tests: cuts tests and read-only answer; message reopens Dev, which reads it", { skip: semBanco, timeout: 60_000 }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const testes = testesQueDormem(t);
   const m = montar(t, banco, { checagem: testes.checagem });
@@ -251,7 +251,7 @@ test("Esc com a mensagem cinza nos testes do servidor: corta os testes e a respo
   await m.esteira.cancelar(card.numero); await m.esteira.ocioso();
 });
 
-test("Esc com texto escrito nos testes do servidor: a mensagem entra e o que roda para, como o Esc com ela esperando", { skip: semBanco, timeout: 60_000 }, async (t) => {
+test("Esc with typed text in server tests: message enters and running stops, like Esc with it waiting", { skip: semBanco, timeout: 60_000 }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const testes = testesQueDormem(t);
   const m = montar(t, banco, { checagem: testes.checagem });
@@ -264,7 +264,7 @@ test("Esc com texto escrito nos testes do servidor: a mensagem entra e o que rod
   await m.esteira.cancelar(card.numero); await m.esteira.ocioso();
 });
 
-test("Parar com a PR abrindo: o gh termina (um passo só), o card para; o Retomar abre a PR de novo e ela fica pronta", { skip: semBanco, timeout: 60_000 }, async (t) => {
+test("Stop with PR opening: gh finishes (one step only), card stops; Resume opens PR again and it gets ready", { skip: semBanco, timeout: 60_000 }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   let soltar = null, entregas = 0;
   const m2 = montar(t, banco, { ciclo: {
@@ -287,7 +287,7 @@ test("Parar com a PR abrindo: o gh termina (um passo só), o card para; o Retoma
   assert.equal(c.estado, "pr-pronta"); assert.equal(c.pr, "https://github.com/gustavocardoso/x/pull/9"); assert.equal(entregas, 2);
 });
 
-test("Parar com o card na fila: ele não começa; a mensagem o solta", { skip: semBanco }, async (t) => {
+test("Stop with card queued: it does not start; message releases it", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const m = montar(t, banco);
   const card = await cardNoDev(m, banco);
@@ -302,7 +302,7 @@ test("Parar com o card na fila: ele não começa; a mensagem o solta", { skip: s
   await m.esteira.cancelar(card.numero); await m.esteira.ocioso();
 });
 
-test("Parar a etapa que respondia a mensagem do dono: o tique não responde por conta própria; a próxima mensagem leva a que ficou", { skip: semBanco }, async (t) => {
+test("Stop stage answering owner message: tick does not answer on own; next message carries the remaining", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const m = montar(t, banco);
   const card = await cardNoDev(m, banco);
@@ -311,7 +311,7 @@ test("Parar a etapa que respondia a mensagem do dono: o tique não responde por 
   assert.equal((await m.esteira.mensagem({ numero: card.numero, texto: "me explique de novo" })).reaberta, true);
   await m.esteira.tique(); await ate(() => m.processos.length === 2);
   await m.esteira.parar(card.numero);
-  // Sem esperar o tique: um turno de resposta que abrisse aqui o seguraria.
+  // Without waiting tick: an answer turn opened here would hold it.
   const volta = m.esteira.tique(); await Promise.race([volta, new Promise((r) => setTimeout(r, 1500))]);
   const etapas = m.chamadas.map((c) => c.etapa);
   if (etapas.length > 2) await m.esteira.cancelar(card.numero);
@@ -324,7 +324,7 @@ test("Parar a etapa que respondia a mensagem do dono: o tique não responde por 
   await m.esteira.cancelar(card.numero); await m.esteira.ocioso();
 });
 
-test("Parar com um turno só de resposta (card travado): o turno para, não vira linha nem resposta, e não volta sozinho", { skip: semBanco }, async (t) => {
+test("Stop with answer-only turn (blocked card): turn stops, becomes no line or answer, and does not return alone", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const m = montar(t, banco);
   const card = await cardNoDev(m, banco);
@@ -344,7 +344,7 @@ test("Parar com um turno só de resposta (card travado): o turno para, não vira
   assert.equal(m.processos.length, 1);
 });
 
-test("Parar indo para a main: o envio é um passo só; o Parar espera ele acabar e diz isso", { skip: semBanco, timeout: 30_000 }, async (t) => {
+test("Stop going to main: send is single step; Stop waits it end and says so", { skip: semBanco, timeout: 30_000 }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   let soltar = null;
   const m = montar(t, banco, { ciclo: {

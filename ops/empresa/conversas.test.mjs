@@ -6,7 +6,7 @@ import { agentes, daPessoa, doProjeto, janelaDoZap, listar, MAX_MSGS, ocultar, p
 
 const msgs = [{ role: "user", texto: "oi", skill: "anotar" }, { role: "assistant", texto: "olá", passos: [{ rotulo: "Lendo", ms: 3, ok: true }] }];
 
-test("validar recusa o que o painel não desenha", () => {
+test("validar refuses what dashboard does not draw", () => {
   const id = randomUUID();
   assert.throws(() => validar({ id: "x", mensagens: [] }), /Conversa inválida/);
   assert.throws(() => validar({ id, projeto: "../x", mensagens: [] }), /Projeto inválido/);
@@ -15,19 +15,19 @@ test("validar recusa o que o painel não desenha", () => {
   assert.equal(validar({ id: id.toUpperCase(), titulo: "  a \n b ", mensagens: [] }).titulo, "a b");
 });
 
-test("validar: a versão do Claude escolhida na conversa fica gravada", () => {
+test("validar: Claude version chosen in conversation is stored", () => {
   assert.equal(validar({ id: randomUUID(), modelo: "claude-code:haiku", mensagens: [] }).modelo, "claude-code:haiku");
   assert.throws(() => validar({ id: randomUUID(), modelo: "claude code", mensagens: [] }), /Modelo inválido/);
 });
 
-test("validar: a conta do Claude segue a regra do nome da conta", () => {
+test("validar: Claude account follows account name rule", () => {
   const id = randomUUID();
   assert.equal(validar({ id, contaClaude: "trabalho", mensagens: [] }).contaClaude, "trabalho");
   assert.equal(validar({ id, mensagens: [] }).contaClaude, null);
   for (const contaClaude of ["../x", "Trabalho", "", 3]) assert.throws(() => validar({ id, contaClaude, mensagens: [] }), /Conta do Claude inválida/);
 });
 
-test("a conta do Claude grava, lista e não some quando o navegador salva sem ela", { skip: semBanco }, async (t) => {
+test("Claude account writes, lists and does not vanish when browser saves without it", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const id = randomUUID();
   await registrar(banco, "gustavo", { id, modelo: "claude-code", contaClaude: "trabalho", mensagens: msgs });
@@ -41,7 +41,7 @@ test("a conta do Claude grava, lista e não some quando o navegador salva sem el
   assert.equal((await listar(banco, "gustavo")).find((c) => c.id === sem).contaClaude, undefined);
 });
 
-test("salvar e listar: só as da pessoa, com os dados extras, a mais nova primeiro", { skip: semBanco }, async (t) => {
+test("save and list: only person's, with extra data, newest first", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const a = randomUUID(), b = randomUUID();
   await salvar(banco, "gustavo", { id: a, titulo: "primeira", projeto: "obra-x", mensagens: msgs });
@@ -54,7 +54,7 @@ test("salvar e listar: só as da pessoa, com os dados extras, a mais nova primei
   assert.equal(lista[0].canal, "painel");
 });
 
-test("a tela com menos mensagens não apaga as do banco e conversa alheia não muda", { skip: semBanco }, async (t) => {
+test("screen with fewer messages does not erase database ones and another's conversation does not change", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const id = randomUUID();
   await salvar(banco, "gustavo", { id, titulo: "x", mensagens: msgs });
@@ -64,7 +64,7 @@ test("a tela com menos mensagens não apaga as do banco e conversa alheia não m
   assert.equal((await listar(banco, "gustavo"))[0].titulo, "x");
 });
 
-test("ocultar some da lista só para a dona; salvar de novo traz de volta", { skip: semBanco }, async (t) => {
+test("ocultar removes from list only for owner; saving again brings back", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const id = randomUUID();
   await salvar(banco, "gustavo", { id, titulo: "x", mensagens: msgs });
@@ -75,7 +75,7 @@ test("ocultar some da lista só para a dona; salvar de novo traz de volta", { sk
   assert.equal((await listar(banco, "gustavo")).length, 1);
 });
 
-test("conversa do WhatsApp é só leitura no painel", { skip: semBanco }, async (t) => {
+test("WhatsApp conversation is read-only on dashboard", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const id = randomUUID();
   await banco.consultar("insert into conversas (id, pessoa, canal, titulo) values ($1, 'gustavo', 'telegram', 'zap')", [id]);
@@ -83,7 +83,7 @@ test("conversa do WhatsApp é só leitura no painel", { skip: semBanco }, async 
   assert.equal((await listar(banco, "gustavo"))[0].canal, "telegram");
 });
 
-test("registrar: o servidor grava a troca sem o navegador, e o salvar do painel depois completa", { skip: semBanco }, async (t) => {
+test("registrar: server writes exchange without browser, and later dashboard save completes", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const id = randomUUID().toUpperCase();
   const troca = (pergunta, resposta) => [{ role: "user", texto: pergunta, skill: "anotar" }, { role: "assistant", texto: resposta, custo: 0.01, modelo: "deepseek/deepseek-chat" }];
@@ -95,11 +95,11 @@ test("registrar: o servidor grava a troca sem o navegador, e o salvar do painel 
   assert.equal(c.canal, "painel");
   assert.deepEqual(c.mensagens.map((m) => m.texto), ["procure um vídeo de gritaria e abra no máximo, por favor", "Abri.", "e o volume?", "No máximo."]);
   assert.equal(c.mensagens[1].custo, 0.01);
-  // O navegador que recebeu a resposta manda a versão com passos e prints: ela completa a do servidor.
+  // The browser that got the answer sends version with steps and screenshots: it completes the server's.
   const passos = [{ rotulo: "abriu o vídeo", ok: true }];
   await salvar(banco, "gustavo", { id, titulo: "meu título", mensagens: c.mensagens.map((m, i) => (i === 3 ? { ...m, passos } : m)) });
   assert.deepEqual((await listar(banco, "gustavo"))[0].mensagens, [...c.mensagens.slice(0, 3), { ...c.mensagens[3], passos }]);
-  // Escondida volta a aparecer quando chega mensagem nova.
+  // Hidden reappears when a new message arrives.
   await ocultar(banco, "gustavo", [id]);
   await registrar(banco, "gustavo", { id, mensagens: troca("de novo", "Feito.") });
   const [volta] = await listar(banco, "gustavo");
@@ -107,7 +107,7 @@ test("registrar: o servidor grava a troca sem o navegador, e o salvar do painel 
   assert.equal(volta.mensagens.length, 6);
 });
 
-test("registrar não toca conversa alheia nem do WhatsApp", { skip: semBanco }, async (t) => {
+test("registrar touches neither another's nor WhatsApp conversation", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const zap = randomUUID(), dela = randomUUID();
   await banco.consultar("insert into conversas (id, pessoa, canal, titulo) values ($1, 'gustavo', 'telegram', 'zap')", [zap]);
@@ -118,7 +118,7 @@ test("registrar não toca conversa alheia nem do WhatsApp", { skip: semBanco }, 
   assert.equal((await listar(banco, "vanusa"))[0].mensagens.length, 2);
 });
 
-test("janelaDoZap: abertura da conversa do zap e da próxima do mesmo número; painel e alheia dão null", { skip: semBanco }, async (t) => {
+test("janelaDoZap: zap conversation opening and next of same number; dashboard and another's give null", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const a = randomUUID(), b = randomUUID(), p = randomUUID();
   for (const [id, pessoa, canal, ms] of [[a, "ana", "telegram", 1_000_000], [b, "ana", "telegram", 5_000_000], [p, "ana", "painel", 2_000_000]])
@@ -130,7 +130,7 @@ test("janelaDoZap: abertura da conversa do zap e da próxima do mesmo número; p
   assert.equal(await janelaDoZap(banco, "ana", "x"), null);
 });
 
-test("janelaDoZap: a janela de uma conversa do WhatsApp termina na próxima do WhatsApp, não na do Telegram", { skip: semBanco }, async (t) => {
+test("janelaDoZap: WhatsApp conversation window ends at next WhatsApp one, not Telegram", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const [w1, t1, w2] = [randomUUID(), randomUUID(), randomUUID()];
   for (const [id, canal, ms] of [[w1, "whatsapp", 1_000_000], [t1, "telegram", 2_000_000], [w2, "whatsapp", 5_000_000]])
@@ -140,8 +140,8 @@ test("janelaDoZap: a janela de uma conversa do WhatsApp termina na próxima do W
   assert.deepEqual(await janelaDoZap(banco, "ana", w2), { criada: 5_000_000, proxima: null, canal: "whatsapp" });
 });
 
-// Sem banco: a linha que o banco devolve vira a janela, com o canal da conversa (é ele que filtra os cartões de aprovação).
-test("janelaDoZap devolve o canal da conversa junto com a janela, sem precisar do banco", async () => {
+// Without database: row database returns becomes window, with conversation channel (it filters approval cards).
+test("janelaDoZap returns conversation channel with window, without needing database", async () => {
   const consultas = [];
   const banco = { consultar: async (sql, params) => { consultas.push(sql); return { rows: [{ criada: "1000000", proxima: null, canal: "whatsapp" }] }; } };
   assert.deepEqual(await janelaDoZap(banco, "ana", randomUUID()), { criada: 1_000_000, proxima: null, canal: "whatsapp" });
@@ -149,22 +149,22 @@ test("janelaDoZap devolve o canal da conversa junto com a janela, sem precisar d
   assert.equal(await janelaDoZap({ consultar: async () => ({ rows: [] }) }, "ana", randomUUID()), null);
 });
 
-test("conversa por agente: o histórico de cada agente é separado e as antigas continuam da Revy", { skip: semBanco }, async (t) => {
+test("conversation per agent: each agent history separate and old ones remain Revy's", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const [revy, fin, antiga, explicita] = [randomUUID(), randomUUID(), randomUUID(), randomUUID()];
   await salvar(banco, "gustavo", { id: revy, titulo: "revy", mensagens: msgs });
   await salvar(banco, "gustavo", { id: fin, titulo: "fin", agente: "financas", mensagens: msgs });
   await registrar(banco, "gustavo", { id: explicita, agente: "revy", mensagens: msgs });
-  // Conversa de antes da coluna: sem agente no banco.
+  // Conversation from before the column: without agent in database.
   await banco.consultar("insert into conversas (id, pessoa, titulo, modelo) values ($1, 'gustavo', 'antiga', 'gpt-x')", [antiga]);
   const dela = (await listar(banco, "gustavo", { agente: "financas" })).map((c) => c.id);
   assert.deepEqual(dela, [fin]);
   const daRevy = (await listar(banco, "gustavo")).map((c) => c.id).sort();
   assert.deepEqual(daRevy, [revy, antiga, explicita].sort());
   assert.equal((await listar(banco, "gustavo", { agente: "financas" }))[0].agente, "financas");
-  // 'revy' é gravado como null.
+  // 'revy' is stored as null.
   assert.equal((await banco.consultar("select agente from conversas where id = $1", [explicita])).rows[0].agente, null);
-  // Salvar de novo com outro agente não muda o dono; registrar também não.
+  // Saving again with another agent does not change owner; registrar neither.
   await salvar(banco, "gustavo", { id: fin, titulo: "fin", agente: "revy", mensagens: msgs });
   await registrar(banco, "gustavo", { id: fin, agente: "outro", mensagens: msgs });
   assert.equal((await daPessoa(banco, fin, "gustavo")).agente, "financas");
@@ -173,24 +173,24 @@ test("conversa por agente: o histórico de cada agente é separado e as antigas 
   assert.equal((await listar(banco, "gustavo", { agente: "financas" })).length, 1);
 });
 
-test("validar: o agente segue a regra do slug", () => {
+test("validar: agent follows slug rule", () => {
   assert.equal(validar({ id: randomUUID(), agente: "financas", mensagens: [] }).agente, "financas");
   assert.equal(validar({ id: randomUUID(), agente: "revy", mensagens: [] }).agente, null);
   assert.equal(validar({ id: randomUUID(), mensagens: [] }).agente, null);
   assert.throws(() => validar({ id: randomUUID(), agente: "A b", mensagens: [] }), { status: 400 });
 });
 
-test("previa: tira o markdown simples, colapsa espaços e corta em 140", () => {
+test("previa: strips simple markdown, collapses spaces and cuts at 140", () => {
   assert.equal(previa("## Título\n\n**Fechado**, veja [o link](http://x.y) e `código`.\n- item"), "Título Fechado, veja o link e código. item");
   assert.equal(previa("```js\nlet a = 1;\n```\ndepois"), "let a = 1; depois");
   assert.equal(previa("   "), "");
   const longa = previa("palavra ".repeat(60));
   assert.equal(longa.length, 140);
   assert.ok(longa.endsWith("…"));
-  assert.equal(previa("<img src=x onerror=alert(1)>"), "<img src=x onerror=alert(1)>"); // o escape é da tela
+  assert.equal(previa("<img src=x onerror=alert(1)>"), "<img src=x onerror=alert(1)>"); // escaping is the screen's
 });
 
-test("agentes: todo agente que já teve conversa, de qualquer pessoa, ocultas também; a Revy (null) não", { skip: semBanco }, async (t) => {
+test("agentes: every agent that ever had conversation, anyone's, hidden too; Revy (null) no", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true }), oculta = randomUUID();
   await registrar(banco, "gustavo", { id: oculta, agente: "divulgacao", mensagens: msgs }); await ocultar(banco, "gustavo", [oculta]);
   await registrar(banco, "ana", { id: randomUUID(), agente: "vendas", mensagens: msgs });
@@ -199,7 +199,7 @@ test("agentes: todo agente que já teve conversa, de qualquer pessoa, ocultas ta
   assert.deepEqual((await agentes(banco)).sort(), ["divulgacao", "vendas"]);
 });
 
-test("ultimasPorAgente: a última mensagem de cada agente da pessoa, Revy como null, sem oculta nem de outra pessoa", { skip: semBanco }, async (t) => {
+test("ultimasPorAgente: last message of each person agent, Revy as null, without hidden or another person's", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const conv = (agente, mensagens) => registrar(banco, "gustavo", { id: randomUUID(), agente, mensagens });
   const velha = randomUUID();
@@ -207,7 +207,7 @@ test("ultimasPorAgente: a última mensagem de cada agente da pessoa, Revy como n
   await banco.consultar("update conversas set atualizada = now() - interval '2 days' where id = $1", [velha]);
   await conv("financas", [{ role: "user", texto: "quanto sobrou?" }, { role: "assistant", texto: "**Sobraram** R$ 10" }]);
   await conv(undefined, [{ role: "assistant", texto: "oi" }, { role: "user", texto: "bom dia" }]);
-  // A rotina que não tinha o que avisar é mais nova que as duas e não conta, como quer que o modelo escreva o recado.
+  // The routine with nothing to report is newer than both and does not count, however the model writes the note.
   for (const texto of ["NADA A ENVIAR", "**`Nada a enviar`.**"]) for (const agente of ["financas", undefined]) await conv(agente, [{ role: "user", texto: "rotina" }, { role: "assistant", texto }]);
   await conv("vazio", []);
   const oculta = randomUUID();
@@ -224,7 +224,7 @@ test("ultimasPorAgente: a última mensagem de cada agente da pessoa, Revy como n
   assert.ok(Date.now() - Date.parse(u.financas.quando) < 60_000, "vale a conversa mais nova, não a de dois dias atrás");
 });
 
-test("registrar com título: vale ao criar; depois a conversa só cresce e o título fica", { skip: semBanco }, async (t) => {
+test("registrar with title: counts on creation; later conversation only grows and title stays", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const id = randomUUID();
   await registrar(banco, "gustavo", { id, agente: "prospeccao", mensagens: [{ role: "user", texto: "Enfileirar as aberturas do dia", rotina: { nome: "Manhã" } }] }, { titulo: "Rotina: Manhã — 17/12" });
@@ -237,7 +237,7 @@ test("registrar com título: vale ao criar; depois a conversa só cresce e o tí
   assert.equal((await listar(banco, "gustavo")).find((x) => x.id === sem).titulo, "oi tudo bem");
 });
 
-test("renomear com `de`: só troca se o título ainda é aquele (a esteira não passa por cima do nome que o dono deu)", { skip: semBanco }, async (t) => {
+test("renaming with `de`: only swaps if title is still that (pipeline does not override name owner gave)", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const id = randomUUID();
   await registrar(banco, "gustavo", { id, agente: "dev", mensagens: [{ role: "user", texto: "No repo acme/app: faça X" }] }, { titulo: "Faça X" });
@@ -248,7 +248,7 @@ test("renomear com `de`: só troca se o título ainda é aquele (a esteira não 
   assert.equal((await listar(banco, "gustavo", { agente: "dev" }))[0].titulo, "Meu nome");
 });
 
-test("renomear: o título do dono fica, e o salvar do painel (que manda o começo da pergunta) não o troca", { skip: semBanco }, async (t) => {
+test("renaming: owner title stays, and dashboard save (sending question start) does not swap it", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const id = randomUUID();
   await salvar(banco, "gustavo", { id, titulo: "oi", agente: "financas", mensagens: msgs });
@@ -259,19 +259,19 @@ test("renomear: o título do dono fica, e o salvar do painel (que manda o começ
   assert.equal(c.titulo, "Fechamento de novembro"); assert.equal(c.tituloProprio, true); assert.equal(c.mensagens.length, 3);
   await registrar(banco, "gustavo", { id, agente: "financas", mensagens: [{ role: "assistant", texto: "certo" }] });
   assert.equal((await listar(banco, "gustavo", { agente: "financas" }))[0].titulo, "Fechamento de novembro");
-  // Outra pessoa, id ruim e título vazio ou longo: recusa, e nada muda.
+  // Another person, bad id and empty or long title: refuses, and nothing changes.
   await assert.rejects(renomear(banco, "vanusa", id, "tomada"), (e) => e.status === 404);
   await assert.rejects(renomear(banco, "gustavo", "x", "a"), (e) => e.status === 400);
   for (const titulo of ["", "  ", "x".repeat(81), "a\u0007b", null]) await assert.rejects(renomear(banco, "gustavo", id, titulo), (e) => e.status === 400, JSON.stringify(titulo));
   assert.equal((await listar(banco, "gustavo", { agente: "financas" }))[0].titulo, "Fechamento de novembro");
-  // A conversa da Revy (agente null) também.
+  // Revy conversation (agent null) too.
   const daRevy = randomUUID();
   await salvar(banco, "gustavo", { id: daRevy, titulo: "oi", mensagens: msgs });
   await renomear(banco, "gustavo", daRevy, "Da Revy");
   assert.equal((await listar(banco, "gustavo")).find((x) => x.id === daRevy).titulo, "Da Revy");
 });
 
-test("doProjeto: de qualquer agente, só as da pessoa e do projeto, sem as escondidas", { skip: semBanco }, async (t) => {
+test("doProjeto: any agent, only person's and project's, without hidden", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const [a, b, c, d] = [randomUUID(), randomUUID(), randomUUID(), randomUUID()];
   await salvar(banco, "gustavo", { id: a, titulo: "um", projeto: "obra", mensagens: msgs });

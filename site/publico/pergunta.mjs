@@ -1,12 +1,12 @@
-// Pergunta com opções na fala do agente (SOUL.md): a última lista de 2 a 4 "1. ...", com um "?" na linha logo acima
-// ou na anterior a ela (o modelo às vezes põe "Se ajudar, escolha:" entre as duas). Uma linha de fecho depois da lista
-// é tolerada e vai para `depois`. Lista sem "?" perto (passos, resumo) não vira cartão. Sem esse formato, null.
+// Question with options in agent speech (SOUL.md): the last list of 2 to 4 "1. ...", with a "?" on the line right above
+// or the one before it (the model sometimes puts "If it helps, choose:" between). A closing line after the list
+// is tolerated and goes to `depois`. A list without "?" near (steps, summary) does not become a card. Without this format, null.
 const OPCAO = /^(\d)[.)]\s+(.+)$/;
-// O cartão é texto puro: sai a marcação de negrito e itálico (** e *).
+// The card is plain text: bold and italic marks (** and *) leave.
 const semNegrito = s => s.replace(/\*+/g, '').trim();
 export function lerPergunta(texto) {
   const linhas = String(texto ?? '').trimEnd().split('\n');
-  // Até um parágrafo de uma linha depois da lista.
+  // Up to a one-line paragraph after the list.
   const ultimo = linhas.findLastIndex(l => OPCAO.test(l.trim()));
   if (ultimo < 0) return null;
   const depois = linhas.slice(ultimo + 1).filter(l => l.trim());
@@ -20,7 +20,7 @@ export function lerPergunta(texto) {
   }
   while (i >= 0 && !linhas[i].trim()) i--;
   if (opcoes.length < 2 || opcoes.length > 4 || opcoes.some((o, k) => o.n !== k + 1) || i < 0) return null;
-  // O "?" na linha de cima, ou na de antes dela; o cartão leva as duas.
+  // The "?" on the line above, or the one before it; the card takes both.
   let topo = i;
   if (!linhas[i].includes('?')) {
     let j = i - 1;
@@ -33,17 +33,17 @@ export function lerPergunta(texto) {
 }
 const igual = (a, b) => a.trim().replace(/\s+/g, ' ').toLowerCase() === b.trim().replace(/\s+/g, ' ').toLowerCase();
 const mesmoTexto = (opcoes, r) => opcoes.findIndex(o => igual(o, r));
-// Qual opção a resposta escolheu: o texto dela, o número ("2", "2.") ou os dois ("2. Semana vazia"). Só a mensagem inteira vale:
-// "2 coisas que quero mudar" é texto livre e dá -1.
+// Which option the reply chose: its text, the number ("2", "2.") or both ("2. Semana vazia"). Only the whole message counts:
+// "2 coisas que quero mudar" is free text and gives -1.
 export function opcaoEscolhida(opcoes, resposta) {
   const r = String(resposta ?? '').trim(), i = mesmoTexto(opcoes, r);
   if (i >= 0) return i;
   const m = r.match(/^(\d{1,2})(?:[.)]\s*(.*))?$/s), n = m ? Number(m[1]) - 1 : -1;
   return n >= 0 && n < opcoes.length && (!m[2] || igual(m[2], opcoes[n])) ? n : -1;
 }
-// Várias escolhas voltam numa mensagem só: separadas por vírgula, ou uma por linha quando alguma opção tem vírgula dentro.
+// Several choices return in one message: comma separated, or one per line when some option has a comma inside.
 export const juntarEscolhas = (opcoes, escolhas) => escolhas.join(opcoes.some(o => o.includes(',')) ? '\n' : ', ');
-// As opções (índices) que a resposta escolheu; vazio quando ela é texto livre.
+// The options (indices) the reply chose; empty when it is free text.
 export function escolhidasDe({ opcoes, varias = false }, resposta) {
   const r = String(resposta ?? '').trim();
   if (!varias) { const i = opcaoEscolhida(opcoes, r); return i < 0 ? [] : [i]; }
@@ -54,32 +54,32 @@ export function escolhidasDe({ opcoes, varias = false }, resposta) {
   return [];
 }
 
-// A resposta que leva a pergunta junto (havia mais de uma aberta, ou a conversa já tinha andado): a pergunta citada, uma linha
-// em branco, a resposta. O agente lê a qual pergunta ela responde, e a tela também, ao recarregar e no outro aparelho.
+// A reply carrying the question along (more than one was open, or the conversation had moved on): the quoted question, a blank
+// line, the answer. The agent reads which question it answers, and so does the screen, on reload and on another device.
 const CITADA = 300;
 const umaLinha = t => { const s = String(t ?? '').replace(/\s+/g, ' ').trim(); return s.length > CITADA ? `${s.slice(0, CITADA - 1).trimEnd()}…` : s; };
 export const citarPergunta = (pergunta, resposta) => `> ${umaLinha(pergunta)}\n\n${resposta}`;
 export function lerCitada(texto) {
   const m = String(texto ?? '').match(/^> ([^\n]+)\n\n(\S[\s\S]*)$/);
-  return m && m[1].length <= CITADA ? { pergunta: m[1], resposta: m[2] } : null; // citação maior foi a pessoa que escreveu
+  return m && m[1].length <= CITADA ? { pergunta: m[1], resposta: m[2] } : null; // a longer quote was the person's own writing
 }
 const chave = pergunta => umaLinha(pergunta).replace(/[*_`]/g, '').toLowerCase();
 
-// O estado de cada pergunta da conversa, só pelas mensagens dela: o mesmo ao vivo, ao recarregar e no outro aparelho.
-// `falas`, em ordem: { role, texto, perguntas: [{ pergunta, opcoes, varias }], vale }. `vale: false` é a mensagem que não chegou
-// ao agente. `nota(texto)`: o aviso de que a mensagem foi tirada da fila; a resposta tirada deixa de valer.
-// `qualquer`: a conversa de tarefa, onde a fala seguinte, qualquer que seja, encerra a pergunta.
-// Devolve uma linha por pergunta: { respondida, resposta, escolhidas, repetida (feita de novo depois), antiga (já há outras) }.
+// The state of each question in the conversation, only from its messages: the same live, on reload and on another device.
+// `falas`, in order: { role, texto, perguntas: [{ pergunta, opcoes, varias }], vale }. `vale: false` is a message that did not reach
+// the agent. `nota(texto)`: the notice that the message was removed from the queue; a removed reply stops counting.
+// `qualquer`: the task conversation, where the next speech, whatever it is, closes the question.
+// Returns one line per question: { respondida, resposta, escolhidas, repetida (asked again later), antiga (there are others) }.
 export function estadoDasPerguntas(falas, { nota = null, qualquer = false } = {}) {
   const todas = [];
-  let ultima = -1, comPerguntas = -1; // a última fala do agente, e a última com perguntas
+  let ultima = -1, comPerguntas = -1; // the last agent speech, and the last with questions
   const aberta = e => !e.respondida && !e.repetida;
   const responder = (e, texto, resposta) => Object.assign(e, { respondida: true, resposta, escolhidas: escolhidasDe(e.p, resposta), de: texto });
   falas.forEach((f, k) => {
     const texto = String(f.texto ?? '').trim();
     if (qualquer) for (const e of todas.filter(aberta)) { responder(e, texto, f.role === 'user' ? texto : ''); if (!e.escolhidas.length) e.resposta = ''; }
     if (f.role === 'assistant') {
-      if (!texto && !f.perguntas?.length) return; // só passos: não é fala
+      if (!texto && !f.perguntas?.length) return; // steps only: not speech
       ultima = k;
       if (!f.perguntas?.length) return;
       comPerguntas = k;
@@ -98,7 +98,7 @@ export function estadoDasPerguntas(falas, { nota = null, qualquer = false } = {}
       if (alvo) responder(alvo, texto, citada.resposta);
       return;
     }
-    // Sem citação: a única pergunta aberta da última fala. Com mais de uma, só o texto que é opção de uma delas; número não diz qual.
+    // Without quote: the only open question of the last speech. With more than one, only text that is an option of one of them; a number does not say which.
     const abertas = todas.filter(e => e.k === ultima && aberta(e));
     const servem = abertas.filter(e => (abertas.length === 1 || !/^\d+[.)]?$/.test(texto)) && escolhidasDe(e.p, texto).length);
     if (servem.length === 1) responder(servem[0], texto, texto);

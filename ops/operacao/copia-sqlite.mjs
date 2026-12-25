@@ -1,10 +1,10 @@
-// Cópia dos bancos SQLite em uso para o backup. O tar lê o arquivo enquanto o gateway escreve: o .sqlite sai de um instante e o
-// -wal de outro, e o banco restaurado vem corrompido ou nem abre. Aqui a cópia é a do próprio SQLite, de um instante só.
+// Copy of the SQLite databases in use for the backup. tar reads the file while the gateway writes: the .sqlite comes out from one instant and the
+// -wal from another, and the restored database comes corrupted or does not even open. Here the copy is SQLite's own, from a single instant.
 import { closeSync, existsSync, mkdirSync, openSync, readSync, readdirSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 const CABECALHO = Buffer.from("SQLite format 3\0");
-// Trava do OpenClaw, sem dado dentro: fica presa enquanto ele roda e não daria para copiar. Vai como arquivo comum.
+// OpenClaw's lock, with no data inside: stays held while it runs and could not be copied. Goes as a plain file.
 const TRAVA = /[-.](lock|writer)\.sqlite$/;
 const TENTATIVAS = 5;
 
@@ -15,10 +15,10 @@ function eBanco(arquivo) {
     fd = openSync(arquivo, "r");
     const b = Buffer.alloc(CABECALHO.length);
     return readSync(fd, b, 0, b.length, 0) === b.length && b.equals(CABECALHO);
-  } catch { return false; /* sumiu ou não abre: quem reclama é o tar */ } finally { if (fd !== undefined) closeSync(fd); }
+  } catch { return false; /* vanished or does not open: tar is the one that complains */ } finally { if (fd !== undefined) closeSync(fd); }
 }
 
-// Os bancos de [base, caminho] (arquivo ou pasta): { origem, nome }, com o nome que têm dentro do tar. Não segue link.
+// The databases of [base, path] (file or folder): { origem, nome }, with the name they have inside tar. Does not follow links.
 export function bancosEm(base, caminho, pular) {
   const achados = [];
   const olhar = (nome, pasta) => {
@@ -28,11 +28,11 @@ export function bancosEm(base, caminho, pular) {
     for (const i of itens) if (!pular(i.name) && (i.isDirectory() || i.isFile())) olhar(`${nome}/${i.name}`, i.isDirectory());
   };
   const nome = caminho.replaceAll("\\", "/");
-  try { olhar(nome, statSync(join(base, caminho)).isDirectory()); } catch { /* sumiu: o tar reclama */ }
+  try { olhar(nome, statSync(join(base, caminho)).isDirectory()); } catch { /* vanished: tar complains */ }
   return achados;
 }
 
-// Copia cada um para `pasta`, com o mesmo caminho do tar. Lança se algum não copiar.
+// Copies each into `pasta`, with the same tar path. Throws if one does not copy.
 export async function copiarBancos(bancos, pasta) {
   const { backup, DatabaseSync } = await import("node:sqlite");
   const copiados = [];
@@ -43,7 +43,7 @@ export async function copiarBancos(bancos, pasta) {
       let db;
       try {
         db = new DatabaseSync(origem, { readOnly: true, timeout: 10_000 });
-        // Tudo num passo só: em passos, cada escrita do gateway faria a cópia recomeçar.
+        // All in one step: in steps, each gateway write would restart the copy.
         await backup(db, destino, { rate: 2 ** 31 - 1 });
         break;
       } catch (e) {
@@ -57,6 +57,6 @@ export async function copiarBancos(bancos, pasta) {
   return copiados;
 }
 
-// Linhas do --exclude-from: o banco original e os arquivos de lado dele, só naquele caminho. GNU tar prende no começo com
-// --anchored (que vem antes); o bsdtar (Windows e Mac), com ^.
+// --exclude-from lines: the original database and its side files, only on that path. GNU tar anchors at the start with
+// --anchored (which comes before); bsdtar (Windows and Mac), with ^.
 export const exclusoes = (bancos, gnu) => bancos.flatMap(({ nome }) => ["", "-wal", "-shm", "-journal"].map((f) => `${gnu ? "" : "^"}${nome.replace(/[\\*?[\]]/g, "\\$&")}${f}`)).join("\n") + "\n";

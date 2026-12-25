@@ -22,17 +22,17 @@ const escreverCliente = (r, modulos) => {
 };
 const recusa = (fn, mensagem) => assert.throws(fn, (e) => e.status === 400 && e.message === mensagem);
 
-test('sem arquivo, só a conta pessoal', () => {
+test('without file, only personal account', () => {
   assert.deepEqual(lerContas(raiz()), { padrao: 'pessoal', contas: [{ nome: 'pessoal' }] });
 });
 
-test('módulo desligado ignora o arquivo do registro', () => {
+test('module off ignores registry file', () => {
   const r = raiz();
   escrever(r, { padrao: 'trabalho', contas: [{ nome: 'trabalho' }] });
   assert.deepEqual(lerContas(r), { padrao: 'pessoal', contas: [{ nome: 'pessoal' }] });
 });
 
-test('módulo ligado lê o registro e descarta entrada inválida', (t) => {
+test('module on reads registry and drops invalid entry', (t) => {
   assert.ok(MODULOS.includes('contasClaude'));
   const r = raiz();
   escreverCliente(r, { contasClaude: true });
@@ -40,7 +40,7 @@ test('módulo ligado lê o registro e descarta entrada inválida', (t) => {
   assert.deepEqual(lerContas(r), { padrao: 'pessoal', contas: [{ nome: 'pessoal' }, { nome: 'trabalho' }] });
 });
 
-test('pastaDaConta: pessoal em ~/.claude, outra em ~/.claude-contas/<nome>; nome inválido é 400', () => {
+test('pastaDaConta: personal in ~/.claude, other in ~/.claude-contas/<name>; invalid name is 400', () => {
   assert.equal(pastaDaConta('pessoal', '/h'), join('/h', '.claude'));
   assert.equal(pastaDaConta('trabalho', '/h'), join('/h', '.claude-contas', 'trabalho'));
   assert.equal(pastaDaConta('a'.repeat(31), '/h'), join('/h', '.claude-contas', 'a'.repeat(31)));
@@ -49,7 +49,7 @@ test('pastaDaConta: pessoal em ~/.claude, outra em ~/.claude-contas/<nome>; nome
 
 const registro = { padrao: 'trabalho', contas: [{ nome: 'pessoal' }, { nome: 'trabalho' }, { nome: 'casa' }] };
 
-test('contaEfetiva: escolhida > skill > projeto > padrão', () => {
+test('contaEfetiva: chosen > skill > project > default', () => {
   assert.deepEqual(contaEfetiva({ registro, escolhida: 'casa', skill: 'trabalho', projeto: 'pessoal' }), { conta: 'casa', aviso: null });
   assert.deepEqual(contaEfetiva({ registro, skill: 'casa', projeto: 'trabalho' }), { conta: 'casa', aviso: null });
   assert.deepEqual(contaEfetiva({ registro, projeto: 'casa' }), { conta: 'casa', aviso: null });
@@ -57,14 +57,14 @@ test('contaEfetiva: escolhida > skill > projeto > padrão', () => {
   assert.deepEqual(contaEfetiva({ registro, escolhida: '', skill: undefined, projeto: null }), { conta: 'trabalho', aviso: null });
 });
 
-test('contaEfetiva: conta pedida que sumiu vira o primeiro aviso, e o padrão ausente cai em pessoal', () => {
+test('contaEfetiva: requested account that vanished becomes first notice, and missing default falls to pessoal', () => {
   assert.deepEqual(contaEfetiva({ registro, escolhida: 'sumiu', skill: 'casa' }), { conta: 'casa', aviso: 'A conta sumiu não existe mais; usando casa.' });
   assert.deepEqual(contaEfetiva({ registro, escolhida: 'sumiu', skill: 'foi', projeto: 'casa' }), { conta: 'casa', aviso: 'A conta sumiu não existe mais; usando casa.' });
   assert.deepEqual(contaEfetiva({ registro: { padrao: 'sumiu', contas: [{ nome: 'pessoal' }] } }), { conta: 'pessoal', aviso: 'A conta sumiu não existe mais; usando pessoal.' });
   assert.deepEqual(contaEfetiva({ registro: { padrao: 'pessoal', contas: [{ nome: 'pessoal' }] }, escolhida: 'sumiu' }), { conta: 'pessoal', aviso: 'A conta sumiu não existe mais; usando pessoal.' });
 });
 
-test('prepararPasta cria a pasta e o link projects para ~/.claude/projects', () => {
+test('prepararPasta creates folder and projects link to ~/.claude/projects', () => {
   const home = casa();
   const pasta = prepararPasta('trabalho', home);
   assert.equal(pasta, join(home, '.claude-contas', 'trabalho'));
@@ -76,7 +76,7 @@ test('prepararPasta cria a pasta e o link projects para ~/.claude/projects', () 
   assert.equal(prepararPasta('trabalho', home), pasta);
 });
 
-test('prepararPasta liga skills a ~/.claude/skills (criando se faltar)', () => {
+test('prepararPasta links skills to ~/.claude/skills (creating if missing)', () => {
   const home = casa();
   const pasta = prepararPasta('trabalho', home);
   const link = join(pasta, 'skills');
@@ -85,7 +85,7 @@ test('prepararPasta liga skills a ~/.claude/skills (criando se faltar)', () => {
   assert.equal(prepararPasta('trabalho', home), pasta);
 });
 
-test('prepararPasta não mexe numa pasta skills de verdade', () => {
+test('prepararPasta does not touch a real skills folder', () => {
   const home = casa();
   const pasta = join(home, '.claude-contas', 'trabalho');
   mkdirSync(join(pasta, 'skills'), { recursive: true });
@@ -95,13 +95,13 @@ test('prepararPasta não mexe numa pasta skills de verdade', () => {
   assert.equal(readFileSync(join(pasta, 'skills', 'minha.txt'), 'utf8'), 'oi');
 });
 
-test('prepararPasta da pessoal não cria link skills', () => {
+test('prepararPasta of personal creates no skills link', () => {
   const home = casa();
   prepararPasta('pessoal', home);
   assert.equal(existsSync(join(home, '.claude', 'skills')), false);
 });
 
-test('adicionarConta cria a pasta, entra no registro e grava JSON com 2 espaços e quebra no fim', () => {
+test('adicionarConta creates folder, enters registry and writes JSON with 2 spaces and trailing newline', () => {
   const r = raiz(), home = casa();
   const saida = adicionarConta(r, 'trabalho', { home });
   assert.deepEqual(saida, {
@@ -112,7 +112,7 @@ test('adicionarConta cria a pasta, entra no registro e grava JSON com 2 espaços
   assert.ok(existsSync(join(home, '.claude-contas', 'trabalho')));
 });
 
-test('adicionarConta recusa nome repetido, inclusive pessoal, sem mexer no arquivo', () => {
+test('adicionarConta refuses repeated name, pessoal included, without touching file', () => {
   const r = raiz(), home = casa();
   adicionarConta(r, 'trabalho', { home });
   const antes = readFileSync(arquivo(r), 'utf8');
@@ -121,7 +121,7 @@ test('adicionarConta recusa nome repetido, inclusive pessoal, sem mexer no arqui
   assert.equal(readFileSync(arquivo(r), 'utf8'), antes);
 });
 
-test('gravarContas grava o registro normalizado, com pessoal sempre, e devolve mexidos', () => {
+test('gravarContas writes normalized registry, with pessoal always, and returns touched', () => {
   const r = raiz();
   const saida = gravarContas(r, { padrao: 'trabalho', contas: [{ nome: 'trabalho' }] });
   assert.deepEqual(saida, {
@@ -132,7 +132,7 @@ test('gravarContas grava o registro normalizado, com pessoal sempre, e devolve m
   recusa(() => gravarContas(r, { padrao: 'pessoal', contas: [{ nome: 'Mau' }] }), 'Nome de conta inválido.');
 });
 
-test('renomearConta move a pasta e o padrão acompanha', () => {
+test('renomearConta moves folder and default follows', () => {
   const r = raiz(), home = casa();
   adicionarConta(r, 'trabalho', { home });
   gravarContas(r, { padrao: 'trabalho', contas: [{ nome: 'trabalho' }] });
@@ -145,7 +145,7 @@ test('renomearConta move a pasta e o padrão acompanha', () => {
   assert.equal(realpathSync(join(home, '.claude-contas', 'escritorio', 'projects')), realpathSync(join(home, '.claude', 'projects')));
 });
 
-test('renomearConta de conta que não é padrão mantém o padrão', () => {
+test('renomearConta of non-default account keeps default', () => {
   const r = raiz(), home = casa();
   adicionarConta(r, 'trabalho', { home });
   adicionarConta(r, 'casa', { home });
@@ -155,7 +155,7 @@ test('renomearConta de conta que não é padrão mantém o padrão', () => {
   assert.deepEqual(saida.registro.contas.map((c) => c.nome), ['pessoal', 'trabalho', 'pessoal2']);
 });
 
-test('renomearConta recusa pessoal, nome repetido e conta que não existe', () => {
+test('renomearConta refuses pessoal, repeated name and missing account', () => {
   const r = raiz(), home = casa();
   adicionarConta(r, 'trabalho', { home });
   adicionarConta(r, 'casa', { home });
@@ -164,7 +164,7 @@ test('renomearConta recusa pessoal, nome repetido e conta que não existe', () =
   recusa(() => renomearConta(r, 'sumiu', 'outra', { home }), 'Conta não encontrada.');
 });
 
-test('removerConta apaga a pasta e, se era o padrão, volta o padrão para pessoal', () => {
+test('removerConta deletes folder and, if was default, default returns to pessoal', () => {
   const r = raiz(), home = casa();
   adicionarConta(r, 'trabalho', { home });
   gravarContas(r, { padrao: 'trabalho', contas: [{ nome: 'trabalho' }] });
@@ -176,7 +176,7 @@ test('removerConta apaga a pasta e, se era o padrão, volta o padrão para pesso
   assert.equal(existsSync(join(home, '.claude-contas', 'trabalho')), false);
 });
 
-test('removerConta não apaga o histórico compartilhado: o link projects sai, o ~/.claude/projects fica', () => {
+test('removerConta does not delete shared history: projects link leaves, ~/.claude/projects stays', () => {
   const r = raiz(), home = casa();
   adicionarConta(r, 'trabalho', { home });
   const conversa = join(home, '.claude', 'projects', 'x', 'sessao.jsonl');
@@ -187,7 +187,7 @@ test('removerConta não apaga o histórico compartilhado: o link projects sai, o
   assert.equal(readFileSync(conversa, 'utf8'), 'historico');
 });
 
-test('removerConta mantém as skills e o histórico pessoais, mesmo com os links dentro da conta', () => {
+test('removerConta keeps personal skills and history, even with links inside account', () => {
   const r = raiz(), home = casa();
   adicionarConta(r, 'trabalho', { home });
   const skill = join(home, '.claude', 'skills', 'x', 'SKILL.md');
@@ -201,7 +201,7 @@ test('removerConta mantém as skills e o histórico pessoais, mesmo com os links
   assert.equal(readFileSync(conversa, 'utf8'), 'historico');
 });
 
-test('removerConta de conta que não é padrão mantém o padrão', () => {
+test('removerConta of non-default account keeps default', () => {
   const r = raiz(), home = casa();
   adicionarConta(r, 'trabalho', { home });
   adicionarConta(r, 'casa', { home });
@@ -211,7 +211,7 @@ test('removerConta de conta que não é padrão mantém o padrão', () => {
   assert.deepEqual(saida.registro.contas.map((c) => c.nome), ['pessoal', 'trabalho']);
 });
 
-test('removerConta recusa pessoal e conta que não existe', () => {
+test('removerConta refuses pessoal and missing account', () => {
   const r = raiz();
   recusa(() => removerConta(r, 'pessoal', { home: casa() }), 'A conta pessoal não pode ser removida.');
   recusa(() => removerConta(r, 'sumiu', { home: casa() }), 'Conta não encontrada.');

@@ -1,18 +1,18 @@
-// Trava dos repos só leitura (config/cliente.json, repos.soLeitura) e do push em geral. Duas camadas usam este arquivo: o hook
-// PreToolUse (trava-hook.mjs) e, por baixo, as regras de deny (permissoes.mjs). O clone ainda tem pushurl inválido (repos.mjs),
-// e a sessão só leitura nem tem Bash (execucao.mjs: --tools Read,Glob,Grep); liberada, o hook recebe --escrita.
-// A lista vem do servidor no comando do hook (--so-leitura), nunca da entrada do hook nem de arquivo que o modelo alcance.
-// Conservador de propósito: na dúvida, recusa. Quem empurra a branch da conversa é o servidor, nunca o Claude.
+// Lock of the read-only repos (config/cliente.json, repos.soLeitura) and of push in general. Two layers use this file: the PreToolUse
+// hook (trava-hook.mjs) and, underneath, the deny rules (permissoes.mjs). The clone also has an invalid pushurl (repos.mjs),
+// and the read-only session does not even have Bash (execucao.mjs: --tools Read,Glob,Grep); released, the hook gets --escrita.
+// The list comes from the server in the hook command (--so-leitura), never from the hook input or a file the model reaches.
+// Conservative on purpose: when in doubt, refuse. The server is the one who pushes the conversation branch, never Claude.
 import { spawnSync } from "node:child_process";
 import { citaSoLeitura, pastaSoLeitura, remotoSoLeitura } from "./so-leitura.mjs";
 
-// O caminho (clone ou worktree) é de um repo só leitura: um trecho do caminho é o nome da pasta dele.
+// The path (clone or worktree) belongs to a read-only repo: a piece of the path is its folder name.
 export const ehSoLeitura = (caminho, soLeitura = []) => pastaSoLeitura(caminho, soLeitura) !== null;
 
-// O texto de mensagem de commit pode falar de "push" ou "gh": sai antes da busca.
+// Commit message text may mention "push" or "gh": it goes before the search.
 export const semMensagens = (c) => c.replace(/(?:-m|--message(?:=|\s+)|-F)\s*(?:"[^"]*"|'[^']*')/g, " ");
 
-// O comando mais o que vem embrulhado nele: $(...), `...`, bash -c "...", eval "...".
+// The command plus what comes wrapped in it: $(...), `...`, bash -c "...", eval "...".
 export function expandir(comando) {
   const todos = new Set([comando]);
   const fila = [comando];
@@ -32,19 +32,19 @@ const GH = /(^|[\s;&|(`"'=])gh(?:\.exe)?(\s|$)/g;
 const GH_PERIGOSO = /(^|[\s;&|(`"'=])gh(?:\.exe)?\s+(?:pr\s+merge|repo\s+(?:delete|archive)|release\s+delete)\b/;
 const HTTP_GITHUB = /\b(?:curl|wget|http|https)\b[^\n;&|]*api\.github\.com/i;
 export const GIT_ALTERA_REMOTO = /(^|[^\w.-])git(?:\.exe)?(?![\w-])[^\n;&|]*?(?:\bremote\s+(?:add|set-url|rename|remove|rm)\b|\bconfig\b[^\n;&|]*(?:pushurl|remote\.|url\.))/i;
-// Flags que fazem o git gravar arquivo (git log --output=x) ou rodar programa externo: nunca.
+// Flags that make git write a file (git log --output=x) or run an external program: never.
 export const GIT_GRAVA = /(^|[^\w.-])git(?:\.exe)?(?![\w-])[^\n;&|]*?\s(?:--output(?:=|\s|$)|--ext-diff|--textconv|-o(?:\s|$))/;
 const GH_LEITURA = /^gh(?:\.exe)?\s+pr\s+(?:view|list|diff|checks|status)(?:\s|$)/;
 
-// `escrita`: o servidor subiu a sessão do repo só leitura com a escrita liberada pelo dono (marca --escrita no comando do hook,
-// que vem do --settings e o modelo não grava). Sem ela, nenhum Bash ali. `soLeitura`: a lista do cliente (vazia: só a trava
-// de push e de gh vale).
+// `escrita`: the server started the read-only repo session with writing released by the owner (--escrita mark in the hook command,
+// which comes from --settings and the model does not write). Without it, no Bash there. `soLeitura`: the client list (empty: only the push
+// and gh lock applies).
 export function analisar(comando, { cwd = "", remoto = "", escrita = false, soLeitura = [] } = {}) {
   const pastaUB = ehSoLeitura(cwd, soLeitura) || remotoSoLeitura(remoto, soLeitura) !== null;
   if (pastaUB && escrita !== true) return { bloqueado: true, motivo: "este repo é só leitura: nenhum comando Bash é permitido ali." };
   const texto = String(comando ?? "");
   const partes = expandir(texto).map(semMensagens);
-  // Liberado, o trabalho passa, mas gh, API do GitHub e remoto seguem proibidos como em qualquer menção a um repo só leitura.
+  // Released, the work passes, but gh, GitHub API and remote stay forbidden as in any mention of a read-only repo.
   const noUB = pastaUB || citaSoLeitura(texto, soLeitura);
   const algum = (re) => partes.some((p) => re.test(p));
   if (algum(PUSH)) return { bloqueado: true, motivo: noUB ? "git push é proibido no repo só leitura." : "git push não é do Claude: o servidor empurra a branch da conversa." };
@@ -55,16 +55,16 @@ export function analisar(comando, { cwd = "", remoto = "", escrita = false, soLe
     if (algum(HTTP_GITHUB)) return { bloqueado: true, motivo: "chamada à API do GitHub é proibida no repo só leitura." };
     if (algum(GIT_ALTERA_REMOTO)) return { bloqueado: true, motivo: "o remoto do repo só leitura não pode ser mexido (push desligado)." };
   }
-  // gh só lê PR. Aspas, variável e substituição em git/gh passam (decisão do dono, 30 nov 2026): um push escondido
-  // (git pu''sh) não é pego aqui; o que o impede é a sessão não alcançar credencial nenhuma (ambiente sem token e sem ~/.config/gh
-  // na sessão restrita do repo só leitura).
+  // gh only reads PRs. Quotes, variable and substitution in git/gh pass (owner's decision, 30 Nov 2026): a hidden push
+  // (git pu''sh) is not caught here; what stops it is that the session reaches no credential (environment without token and without ~/.config/gh
+  // in the restricted session of the read-only repo).
   for (const p of partes) {
     for (const m of p.matchAll(GH)) if (!GH_LEITURA.test(p.slice(m.index + m[1].length))) return { bloqueado: true, motivo: "gh só pode ler PR (gh pr view/list/diff/checks/status); escrita é do servidor." };
   }
   return { bloqueado: false, motivo: "" };
 }
 
-// Remoto do clone em `cwd`; vazio se não for repositório ou o git falhar.
+// Remote of the clone at `cwd`; empty if it is not a repository or git fails.
 export function remotoDe(cwd) {
   if (!cwd) return "";
   try {

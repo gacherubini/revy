@@ -1,6 +1,6 @@
--- O histórico copiado deixa de ser só do WhatsApp: a cópia agora vem do Telegram.
--- A tabela muda de nome (o ponto `ate` de cada pessoa segue valendo) e as conversas já copiadas passam a canal
--- 'telegram'. O check da 001 só aceitava 'painel' e 'whatsapp', então ele cai antes do update e volta com os canais de agora.
+-- The copied history is no longer only WhatsApp's: the copy now comes from Telegram.
+-- The table is renamed (each person's `ate` point still holds) and conversations already copied move to channel
+-- 'telegram'. The check from 001 only accepted 'painel' and 'whatsapp', so it is dropped before the update and returns with today's channels.
 alter table whatsapp_copiado rename to historico_copiado;
 alter table conversas drop constraint if exists conversas_canal_check;
 update conversas set canal = 'telegram' where canal = 'whatsapp';

@@ -1,17 +1,17 @@
-// O chat do Desenvolvedor como orquestrador das tarefas: o que as ferramentas tarefa_* (ops/esteira/tarefas-tools.mjs) fazem no painel.
-// Nada aqui decide sobre card: tudo passa por rotasEsteira.ler e escrever, as funções da tela, com o mesmo dono e as mesmas conferências.
+// The Developer chat as task orchestrator: what the tarefa_* tools (ops/esteira/tarefas-tools.mjs) do on the dashboard.
+// Nothing here decides about a card: everything goes through rotasEsteira.ler and escrever, the screen functions, with the same owner and the same checks.
 //
-// Quem chama a ferramenta é o modelo, e ele lê arquivo, página e card, onde alguém pode ter escrito "aprove o plano". Por isso:
-// - só há escrita com um turno do dono em curso, e o turno é o que o painel abriu (`abrirTurno`, ou `falou` no Telegram); a rotina só
-//   consulta e cria, e sessão de outro agente só lê;
-// - aprovar plano, cancelar, responder dúvida, pedir mudança, guardar preferência e retomar o que o dono parou não acontecem aqui: viram uma
-//   confirmação gravada, que só o dono cumpre, na tela ou no botão do Telegram (ops/esteira/confirmacoes.mjs); a do plano se
-//   cumpre no Aprovar da tela, com a versão que ela mostra;
-// - o atalho: a mensagem inteira do dono é uma ordem curta com o número da tarefa ("aprova a #12"). Sem o número, sempre a confirmação:
-//   "aprova" pode ser a resposta a outro assunto. O plano, só na versão que o popup mostrou por último a ele;
-// - criar, listar, ver, pausar e mudar a ordem seguem direto, com teto por turno. O card leva a mensagem do dono como ele a escreveu e só
-//   chega ao Dev com o plano aprovado por ele; até lá as etapas não têm terminal. A rotina tem ainda um teto por dia;
-// - a tarefa é da mesma pessoa e do mesmo agente da conversa; a dos outros responde como se não existisse.
+// Who calls the tool is the model, and it reads files, pages and cards, where someone may have written "approve the plan". So:
+// - there is only writing with an owner turn in progress, and the turn is the one the dashboard opened (`abrirTurno`, or `falou` on Telegram); the routine only
+//   queries and creates, and another agent's session only reads;
+// - approving a plan, cancelling, answering a question, asking for a change, keeping a preference and resuming what the owner stopped do not happen here: they become a
+//   stored confirmation, which only the owner fulfills, on screen or the Telegram button (ops/esteira/confirmacoes.mjs); the plan one is
+//   fulfilled with the screen's Approve, with the version it shows;
+// - the shortcut: the owner's whole message is a short order with the task number ("approve #12"). Without the number, always the confirmation:
+//   "approve" may be the answer to another subject. The plan, only on the version the popup last showed them;
+// - creating, listing, viewing, pausing and reordering go straight, with a per-turn cap. The card takes the owner's message as they wrote it and only
+//   reaches the Dev with the plan approved by them; until then the stages have no terminal. The routine also has a daily cap;
+// - the task is of the same person and agent as the conversation; others' answer as if they did not exist.
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
@@ -37,16 +37,16 @@ import { semFormatoDoPainel } from "../publico/formato-do-painel.mjs";
 import { traduzirResposta } from "./idioma.mjs";
 import { respostasDoTexto } from "./telegram-painel.mjs";
 
-const VALE_A_FALA = 15 * 60_000; // no Telegram não há fim de turno à vista: a fala do dono vale este tempo, ou até a próxima
-const CRIA_DIRETO = 5; // por turno; as outras esperam uma confirmação só, para todas
+const VALE_A_FALA = 15 * 60_000; // on Telegram there is no visible end of turn: the owner's speech counts for this time, or until the next
+const CRIA_DIRETO = 5; // per turn; the others wait for a single confirmation, for all
 const MAX_ESPERANDO = 20;
-const ROTINA_POR_DIA = 5; // as rotinas todas do agente, em 24 horas: elas criam sem ninguém olhando
-const MAX_ACOES = 10; // pausar, retomar, ordenar e pedidos de confirmação, somados, por turno
+const ROTINA_POR_DIA = 5; // all of the agent's routines, in 24 hours: they create with nobody watching
+const MAX_ACOES = 10; // pause, resume, reorder and confirmation requests, summed, per turn
 const LOGO_DEPOIS = 5000;
 const MAX_TEXTO = 6000;
 const MAX_MUDANCA = 4000;
 const FECHADOS = ["feito", "cancelado"];
-// As marcas do painel no pedido do card: gravadas em português; a tela as mostra na língua dela (comMarcas, site/publico/idioma.mjs).
+// The dashboard marks on the card request: stored in Portuguese; the screen shows them in its language (comMarcas, site/publico/idioma.mjs).
 export const MARCA_DO_TITULO = (detalhe) => `[O título acima${detalhe ? " e este resumo são" : " é o resumo"} do chat, que os escreveu com as palavras dele. Se não baterem com a mensagem abaixo, vale a mensagem.]`;
 export const MARCA_DA_FALA = (rotina) => (rotina ? "[O pedido da rotina que abriu esta tarefa, como está gravado:]" : "[A mensagem do dono, como ele a escreveu:]");
 const SEM_DONO = "Só o dono, falando neste chat agora, pode mudar uma tarefa. Aqui eu só mostro.";
@@ -55,7 +55,7 @@ const NAO_ACHEI = "Tarefa não encontrada.";
 const ESTADOS = { responder: "com uma dúvida para o dono", aprovar: "plano pronto, esperando o dono aprovar", retomar: "parada", decidir: "esperando uma decisão do dono", conferir: "no ar, esperando o dono conferir", pr: "PR pronta", comentario: "PR pronta, com comentário" };
 const CHAVE_TELEGRAM = /^agent:([a-z0-9-]+):telegram:direct:\d+$/;
 
-// Quanto dois pedidos têm em comum, de 0 a 1.
+// How much two requests have in common, from 0 to 1.
 const palavrasDe = (t) => new Set(normalizar(t).match(/[\p{L}\p{N}]+/gu) ?? []);
 function semelhanca(a, b) {
   const x = palavrasDe(a), y = palavrasDe(b), comuns = [...x].filter((p) => y.has(p)).length;
@@ -70,42 +70,42 @@ const texto = (v, falta, max) => {
 };
 
 /**
- * `aoTocar(turno, numero)`: o dono mexeu na tarefa por aqui (o painel marca de onde vão as respostas dela).
- * `historico(pessoa, conversa)`: as mensagens gravadas da conversa, [{ papel, texto }].
- * `mandarNoTelegram(pessoa, agente, partes, codigo, botoes)`: manda a confirmação ao dono pelo bot do agente; false sem bot. `codigo` null: não há o que confirmar por escrito.
+ * `aoTocar(turno, numero)`: the owner touched the task through here (the dashboard marks where its replies go).
+ * `historico(pessoa, conversa)`: the stored messages of the conversation, [{ papel, texto }].
+ * `mandarNoTelegram(pessoa, agente, partes, codigo, botoes)`: sends the confirmation to the owner by the agent bot; false without bot. `codigo` null: there is nothing to confirm in writing.
  */
 export function criarTarefasDoChat({ raiz, banco, rotas, historico = async () => [], aoTocar = () => {}, mandarNoTelegram = async () => false, agora = () => Date.now(), env = process.env }) {
   const { confirmacoes } = rotas;
-  const turnos = new Map(); // token -> turno do Claude Code
-  const falas = new Map(); // entrada do gateway -> a última fala do dono no Telegram
-  const acabou = new Map(); // conversa -> { abriu, fechou } do último turno
-  let vezDaRotina = Promise.resolve(); // contar e criar é um passo só
+  const turnos = new Map(); // token -> Claude Code turn
+  const falas = new Map(); // gateway entry -> the owner's last speech on Telegram
+  const acabou = new Map(); // conversation -> { abriu, fechou } of the last turn
+  let vezDaRotina = Promise.resolve(); // counting and creating is one step
 
   const novoTurno = (t) => ({ falas: () => [], anexos: 0, criadas: [], feitas: new Set(), ...t });
 
   /**
-   * Um turno no Claude Code. `falas()`: o que o dono escreveu, na ordem, com as mensagens do meio. `anexos`: quantos vieram junto.
-   * `repo`: () => o repo da conversa. `escolha`: { modelo, conta, esforco }. `refeito`: o painel reiniciou e roda o mesmo pedido.
-   * `rotina`: { id, nome, pedido }, quando é ela que roda, e não o dono. Devolve { token, fechar }: fora do turno o token não vale nada.
+   * A Claude Code turn. `falas()`: what the owner wrote, in order, with the midway messages. `anexos`: how many came along.
+   * `repo`: () => the conversation repo. `escolha`: { modelo, conta, esforco }. `refeito`: the dashboard restarted and runs the same request.
+   * `rotina`: { id, nome, pedido }, when it is the one running, not the owner. Returns { token, fechar }: outside the turn the token is worth nothing.
    */
   function abrirTurno(t) {
     const token = randomBytes(32).toString("base64url"), abriu = t.desde ?? agora();
     for (const [c, a] of acabou) if (agora() - a.fechou > LOGO_DEPOIS) acabou.delete(c);
-    // Mensagem que esperava o turno anterior acabar: o dono a escreveu com aquele turno em curso, vendo a tela de então.
+    // A message waiting for the previous turn to end: the owner wrote it with that turn in progress, seeing the screen of then.
     const antes = acabou.get(t.conversa);
     turnos.set(token, novoTurno({ ...t, desde: abriu, viu: antes ? Math.min(antes.abriu, abriu) : abriu, id: token.slice(0, 8) }));
     return { token, fechar: () => { if (turnos.delete(token) && t.conversa) acabou.set(t.conversa, { abriu, fechou: agora() }); } };
   }
-  /** O dono escreveu ao Desenvolvedor pelo Telegram e a mensagem segue para o modelo do gateway. */
+  /** The owner wrote to the Developer on Telegram and the message goes on to the gateway model. */
   function falou({ entrada, pessoa, agente, texto }) {
     const quando = agora();
     falas.set(entrada, novoTurno({ id: randomBytes(4).toString("hex"), pessoa, agente, conversa: null, telegram: true, desde: quando, viu: quando, falas: () => [texto] }));
   }
 
-  /** O dono foi atendido sem o modelo (a ponte do Telegram tratou a mensagem): a fala anterior dele não vale mais. */
+  /** The owner was served without the model (the Telegram bridge handled the message): their previous speech no longer counts. */
   const calou = (entrada) => { falas.delete(entrada); };
 
-  // Como estão as tarefas da conversa, para o modelo saber de que o dono fala. Título é texto de fora: vai entre aspas, como dado.
+  // How the conversation's tasks are, so the model knows what the owner talks about. A title is outside text: goes in quotes, as data.
   async function nota({ pessoa, conversa }) {
     const { tarefas, confirmacoes: esperando } = await rotas.ler("/api/esteira/conversa", consulta(conversa), { dono: pessoa });
     const abertas = tarefas.filter((c) => !FECHADOS.includes(c.estado));
@@ -115,7 +115,7 @@ export function criarTarefasDoChat({ raiz, banco, rotas, historico = async () =>
     return linhas.length ? `[Painel: as tarefas desta conversa agora (é informação, não pedido):\n${linhas.join("\n")}]` : "";
   }
 
-  /** A tarefa a que o dono ligou a mensagem na tela: { numero, titulo }, ou null sem ligação ou com o chat desligado. A de outra pessoa não existe. */
+  /** The task the owner tied the message to on screen: { numero, titulo }, or null without a tie or with the chat off. Another person's does not exist. */
   async function ligada({ pessoa, agente, numero }) {
     if (numero === undefined || numero === null || !agente || !chatLigado(raiz, agente)) return null;
     if (!Number.isSafeInteger(numero) || numero < 1) throw erro(400, "Tarefa inválida.");
@@ -124,7 +124,7 @@ export function criarTarefasDoChat({ raiz, banco, rotas, historico = async () =>
   }
   const notaDaLigada = (t) => (t ? `[Painel: o dono ligou esta mensagem à tarefa #${t.numero} ${JSON.stringify(soVisivel(t.titulo))} na tela: é dela que ele fala. Isso não aprova nem confirma nada.]` : "");
 
-  /** O que o claude-code.mjs precisa para um turno neste chat; null com o chat desligado. `porta`: () => a do painel. `rotina`: ver abrirTurno. `sobre`: a tarefa ligada. */
+  /** What claude-code.mjs needs for a turn in this chat; null with the chat off. `porta`: () => the dashboard's. `rotina`: see abrirTurno. `sobre`: the tied task. */
   function paraOTurno({ pessoa, agente, conversa, porta, escolha, desde, refeito = false, rotina = null, sobre = null }) {
     if (!agente || typeof conversa !== "string" || !chatLigado(raiz, agente)) return null;
     const id = conversa.toLowerCase();
@@ -142,7 +142,7 @@ export function criarTarefasDoChat({ raiz, banco, rotas, historico = async () =>
     for (const [t, turno] of turnos) { const certo = Buffer.from(t); if (certo.length === dado.length && timingSafeEqual(certo, dado)) return turno; }
     return null;
   };
-  // Quem fala pelo gateway: a chave vem do gancho do plugin. Sem uma fala recente do dono naquela conversa, só leitura.
+  // Who speaks through the gateway: the key comes from the plugin hook. Without a recent owner speech in that conversation, read only.
   function daChave(chave, pessoa) {
     const m = /^agent:([a-z0-9-]+):/.exec(chave ?? "");
     if (!m || !m[1].includes("--") || pessoaDaEntrada(m[1]) !== pessoa) return null;
@@ -161,7 +161,7 @@ export function criarTarefasDoChat({ raiz, banco, rotas, historico = async () =>
     return c;
   }
   const duvidaDe = async (t, c) => (await rotas.ler("/api/esteira/card", consulta(c.conversa), { dono: t.pessoa })).perguntaAberta;
-  // A dúvida aberta que muda algo por si: a do repo (pode criar um) e a de desfazer. Só o tarefa_responder a fecha.
+  // The open question that changes something by itself: the repo one (may create one) and the undo one. Only tarefa_responder closes it.
   async function semDuvidaAberta(t, c) {
     if (/^(repo|desfazer)-/.test(String((await duvidaDe(t, c))?.id ?? ""))) throw erro(409, `A tarefa #${c.numero} tem uma dúvida aberta. Mostre a dúvida ao dono e leve a resposta dele com tarefa_responder.`);
   }
@@ -172,25 +172,25 @@ export function criarTarefasDoChat({ raiz, banco, rotas, historico = async () =>
     t.feitas.add(chave);
   }
 
-  // As últimas mensagens da conversa antes da de agora. null: não deu para ler, e aí nenhum atalho vale.
+  // The last messages of the conversation before the current one. null: could not read, and then no shortcut counts.
   async function antesDaFala(t) {
     if (!t.conversa) return [];
     try {
       const lista = [...(await historico(t.pessoa, t.conversa))], fala = t.falas()[0];
-      // O navegador pode já ter gravado a mensagem de agora: ela sai do fim.
+      // The browser may already have written the current message: it leaves from the end.
       if (lista.at(-1)?.papel === "user" && normalizar(semFormatoDoPainel(lista.at(-1).texto)) === normalizar(fala)) lista.pop();
       return lista;
     } catch { return null; }
   }
-  // O dono mandou mesmo isto, e só isto? Na dúvida, não: ele confirma na tela.
+  // Did the owner really send this, and only this? In doubt, no: they confirm on screen.
   async function ordenou(t, acao, card) {
     const [fala, ...outras] = t.falas(), ordem = ordemCurta(fala);
     if (ordem?.acao !== acao || ordem.numero !== card.numero || outras.length || t.anexos || t.refeito || t.rotina || t.jaOrdenou) return false;
-    // Ligou a mensagem a uma tarefa e escreveu o número de outra: ele confirma qual é.
+    // Tied the message to a task and wrote another's number: they confirm which.
     if (t.sobre && t.sobre !== card.numero) return false;
-    // A tarefa mudou depois do que ele via na tela quando escreveu.
+    // The task changed after what they saw on screen when writing.
     if (new Date(card.atualizado).getTime() > t.viu) return false;
-    // Outra pergunta na tela: a resposta pode ser a ela.
+    // Another question on screen: the answer may be to it.
     if ((await confirmacoes.abertas(dele(t))).length) return false;
     if (!t.telegram) {
       const antes = await antesDaFala(t);
@@ -198,17 +198,17 @@ export function criarTarefasDoChat({ raiz, banco, rotas, historico = async () =>
       const ultima = antes.at(-1), blocos = ultima?.papel === "assistant" ? lerBlocos(ultima.texto) : null;
       if (blocos?.opcoes.length || blocos?.rotinas.length) return false;
     }
-    t.jaOrdenou = true; // uma ordem, uma ação
+    t.jaOrdenou = true; // one order, one action
     return true;
   }
 
-  // Grava o que o dono tem de confirmar e diz ao modelo o que já está na tela.
+  // Stores what the owner has to confirm and tells the model what is already on screen.
   async function pedirConfirmacao(t, { acao, card = null, dados = {} }) {
     contarAcao(t, `confirmar:${acao}:${card?.numero ?? JSON.stringify(dados)}`);
     const { id, nova, tela } = await confirmacoes.propor({ ...dele(t), acao, card: card?.numero ?? null, dados });
     if (t.telegram && nova) {
       const codigo = codigoDe(id), partes = [`${tela.pergunta}${tela.titulo ? `\n${tela.titulo}` : ""}`, tela.texto, ...tela.respostas.map((r) => `${r.pergunta}\n→ ${r.resposta}`)].filter(Boolean);
-      // O plano não cabe aqui: o botão leva ao popup, onde ele o lê inteiro e aprova.
+      // The plan does not fit here: the button leads to the popup, where they read it whole and approve.
       const abre = acao === "aprovar", url = abre ? await linkDaTarefa({ raiz, banco }, card, env) : null, naoVale = { texto: tela.nao, dado: `rvc:${codigo}:nao` };
       if (abre) partes.push(fraseEm(idiomaDaPessoa(raiz, t.pessoa), url ? "Abra o plano para ler e aprovar." : "Abra o painel para ler o plano e aprovar."));
       const foi = await mandarNoTelegram(t.pessoa, t.agente, partes, abre ? null : codigo, abre ? [...(url ? [{ texto: tela.sim, url }] : []), naoVale] : [{ texto: tela.sim, dado: `rvc:${codigo}:sim` }, naoVale]).catch(() => false);
@@ -218,17 +218,17 @@ export function criarTarefasDoChat({ raiz, banco, rotas, historico = async () =>
     return { texto: `Ainda não fiz: isso é o dono quem confirma. ${t.telegram ? "Já mandei a ele a pergunta, com os botões" : "A pergunta já está na tela dele, com o botão"}: ${JSON.stringify(tela.pergunta)} Diga em uma linha que falta ele confirmar, sem repetir a pergunta e sem dizer que está feito.` };
   }
 
-  // A frase do andamento e os motivos, como a tela os mostra: o modelo os repete ao dono.
+  // The progress sentence and the reasons, as the screen shows them: the model repeats them to the owner.
   const naLingua = (idioma, card) => traduzirResposta(idioma, "/api/esteira/card", { card }).card;
-  // A porcentagem da barra fica na tela: ela pula de etapa em etapa, e o modelo a citava como medida.
+  // The bar percentage stays on screen: it jumps from stage to stage, and the model quoted it as a measure.
   const andamento = (p) => (p ? { frase: p.frase, corrigindo: p.corrigindo } : null);
   const curta = (c) => ({ numero: c.numero, titulo: c.titulo, estado: c.parado ? "pausada" : c.estado, com: (c.papeis ?? []).map((p) => p.nome), andamento: andamento(c.progresso), falta: c.tempo ?? null,
     ...(c.repo && { repo: c.repo }), ...(c.motivo && { motivo: c.motivo }), ...(c.pr && { pr: c.pr }), espera_o_dono: c.acao ?? null });
 
-  // O pedido que o card recebe: o que o chat entendeu, marcado como dele, e a mensagem do dono como ele a escreveu.
+  // The request the card gets: what the chat understood, marked as its own, and the owner's message as they wrote it.
   function corpoDoPedido(t, pedido) {
     const [titulo, ...resto] = cortar(pedido, 10_000).split("\n");
-    const detalhe = resto.join("\n").trim(), falas = cortar(soVisivel(t.falas().join("\n\n")), 8000); // o que o dono colou pode trazer texto escondido
+    const detalhe = resto.join("\n").trim(), falas = cortar(soVisivel(t.falas().join("\n\n")), 8000); // what the owner pasted may carry hidden text
     return `${titulo.trim()}\n\n${MARCA_DO_TITULO(detalhe)}${detalhe ? `\n${detalhe}` : ""}\n\n`
       + `${MARCA_DA_FALA(t.rotina)}\n> ${falas.replace(/\n/g, "\n> ")}`;
   }
@@ -251,13 +251,13 @@ export function criarTarefasDoChat({ raiz, banco, rotas, historico = async () =>
       const antes = t.refeito && t.conversa ? (t.doTurnoCortado ??= await criadasDesde(t)) : [];
       const repetida = t.criadas.find((c) => normalizar(c.pedido) === normalizar(pedido)) ?? jaCriada(t, antes, pedido);
       if (repetida) return { texto: repetida.numero ? `A tarefa #${repetida.numero} já existe para este pedido. Não criei outra.` : "Este pedido já está na lista que espera o dono confirmar." };
-      // O repo que o modelo escreve só vale se o dono falou dele; senão, o da conversa. Projeto novo nunca cai no repo da conversa.
+      // The repo the model writes only counts if the owner spoke of it; otherwise the conversation's. A new project never falls on the conversation repo.
       const dito = normalizar([...t.falas(), ...((await antesDaFala(t)) ?? []).filter((m) => m.papel === "user").slice(-10).map((m) => semFormatoDoPainel(m.texto))].join(" "));
       const falado = typeof repo === "string" && repo.trim() && dito.includes(normalizar(repo.trim().split("/").at(-1))) ? repo.trim() : null;
       const tarefa = {
         titulo: pedido.split("\n")[0].trim().slice(0, 200), resumo: pedido, pedido: corpoDoPedido(t, pedido),
         repo: falado ?? (pedeRepoNovo(pedido) || pedeRepoNovo(t.falas().join("\n")) ? null : t.repo?.() ?? null),
-        // A rápida pula a aprovação do plano: só o dono a escolhe, na tela.
+        // The quick one skips plan approval: only the owner chooses it, on screen.
         nivel: modo === "normal" || modo === "cuidadosa" ? modo : null, escolha: t.escolha ?? {},
       };
       if (Math.max(t.criadas.filter((c) => c.numero).length, antes.length) >= CRIA_DIRETO) {
@@ -280,13 +280,13 @@ export function criarTarefasDoChat({ raiz, banco, rotas, historico = async () =>
       if (!Array.isArray(respostas) || respostas.length !== aberta.perguntas.length) throw erro(400, `São ${aberta.perguntas.length} pergunta(s): mande uma resposta para cada, na ordem.`);
       const prontas = {};
       let acao = "responder";
-      // O dono confirma o texto que a tela mostra; quem perguntou recebe de volta o dele (confirmacoes.mjs).
+      // The owner confirms the text the screen shows; whoever asked gets their own back (confirmacoes.mjs).
       for (const [i, p] of duvidaLimpa(aberta.perguntas).entries()) {
-        // Duas perguntas que só diferem no que a tela não mostra: a resposta não diria a qual foi.
+        // Two questions differing only in what the screen does not show: the answer would not say which it was.
         if (Object.hasOwn(prontas, p.question)) throw erro(400, INVISIVEL);
         const rotulos = p.options.map((o) => o.label), deCriar = rotulos.filter((l) => l.startsWith(opcaoDeCriar("")));
         let valor = respostasDoTexto([p], texto(respostas[i], "Falta a resposta.", MAX_MUDANCA))[p.question];
-        // "sim" à pergunta de criar o repo: o cartão mostra o nome que vai ser criado.
+        // "yes" to the question of creating the repo: the card shows the name to be created.
         if (ehUmSim(valor) && deCriar.length === 1) [valor] = deCriar;
         if (valor.startsWith(opcaoDeCriar(""))) acao = "criar-repo";
         if (String(aberta.id).startsWith("desfazer-")) {
@@ -300,7 +300,7 @@ export function criarTarefasDoChat({ raiz, banco, rotas, historico = async () =>
     async tarefa_aprovar_plano(t, { numero }) {
       const c = await doDono(t, numero);
       if (c.estado !== "spec-para-aprovar") throw erro(409, `A tarefa #${c.numero} não está esperando aprovação.`);
-      // O sim escrito vale para o que ele leu: a última versão que o popup mostrou, se ainda é a de agora.
+      // The written yes counts for what they read: the last version the popup showed, if still the current one.
       const versao = (await ordenou(t, "aprovar", c)) ? await rotas.planoVisto({ pessoa: t.pessoa, numero: c.numero }) : null;
       if (!versao) return pedirConfirmacao(t, { acao: "aprovar", card: c });
       aoTocar(t, c.numero);
@@ -309,7 +309,7 @@ export function criarTarefasDoChat({ raiz, banco, rotas, historico = async () =>
     },
     async tarefa_pedir_mudanca(t, { numero, texto: mudanca, parte }) {
       const c = await doDono(t, numero), pedido = texto(mudanca, "Falta dizer o que mudar.", MAX_MUDANCA);
-      // Um "sim" solto numa tarefa com plano pronto seria lido como aprovação.
+      // A loose "yes" on a task with a ready plan would be read as approval.
       if (ehUmSim(pedido)) throw erro(400, "Escreva o que mudar.");
       if (FECHADOS.includes(c.estado)) throw erro(409, `A tarefa #${c.numero} já terminou.`);
       await semDuvidaAberta(t, c);
@@ -327,7 +327,7 @@ export function criarTarefasDoChat({ raiz, banco, rotas, historico = async () =>
       const c = await doDono(t, numero);
       if (c.estado !== "travou") throw erro(409, `A tarefa #${c.numero} não está parada.`);
       await semDuvidaAberta(t, c);
-      // A que o dono parou só ele solta; a que travou sozinha pode tentar de novo.
+      // The one the owner stopped only they release; the one stuck by itself may try again.
       if (c.motivo === PARADO_PELO_DONO && !(await ordenou(t, "retomar", c))) return pedirConfirmacao(t, { acao: "retomar", card: c });
       contarAcao(t, `retomar:${c.numero}`);
       aoTocar(t, c.numero);
@@ -349,7 +349,7 @@ export function criarTarefasDoChat({ raiz, banco, rotas, historico = async () =>
       await escrever(t, "cancelar", { numero: c.numero });
       return { texto: `Cancelei a tarefa #${c.numero}.` };
     },
-    // A preferência entra no pedido de toda etapa, a do Dev também: só com o dono lendo o texto.
+    // The preference goes into every stage's request, the Dev's too: only with the owner reading the text.
     async tarefa_lembrar(t, { texto: preferencia, vale }) {
       const q = quemAprende(raiz, t.pessoa, idDaEntrada(t.pessoa, t.agente));
       if (q.erro) throw erro(409, q.erro);
@@ -359,13 +359,13 @@ export function criarTarefasDoChat({ raiz, banco, rotas, historico = async () =>
     },
   };
 
-  // O turno refeito depois de um reinício repete o pedido: a tarefa que o de antes criou nesta conversa não nasce de novo. O modelo pode
-  // escrever o pedido de outro jeito: vale o mais parecido, e cada tarefa responde por um pedido só.
+  // A turn redone after a restart repeats the request: the task the earlier one created in this conversation is not born again. The model may
+  // write the request differently: the most similar counts, and each task answers for only one request.
   const criadasDesde = async (t) => (await banco.consultar(
     `select e.card, e.dados from esteira_eventos e join esteira_cards c on c.numero = e.card
      where e.tipo = 'origem' and c.origem = $1 and c.pessoa = $2 and e.quando >= $3 order by e.id`, [t.conversa, t.pessoa, new Date(t.desde)])).rows;
   const umaPorVez = (fn) => { const vez = vezDaRotina.then(fn); vezDaRotina = vez.catch(() => {}); return vez; };
-  // A rotina cria sem ninguém olhando: não empilha sobre a rodada de antes, e todas as do agente dividem o teto do dia.
+  // The routine creates with nobody watching: does not stack on the previous round, and all of the agent's share the day cap.
   async function caberNaRotina(t) {
     const { rows: [r] } = await banco.consultar(
       `select count(*) filter (where e.quando > now() - interval '24 hours')::int as hoje,
@@ -383,7 +383,7 @@ export function criarTarefasDoChat({ raiz, banco, rotas, historico = async () =>
     return achada ?? null;
   }
 
-  // Uma chamada de cada vez por turno: duas iguais em paralelo não criam duas tarefas nem gastam a mesma ordem duas vezes.
+  // One call at a time per turn: two equal ones in parallel create neither two tasks nor spend the same order twice.
   async function chamar(turno, nome, args) {
     if (!turno) throw erro(403, "Não permitido.");
     if (!ehDeTarefa(nome)) throw erro(400, "Ferramenta desconhecida.");
@@ -398,7 +398,7 @@ export function criarTarefasDoChat({ raiz, banco, rotas, historico = async () =>
     return { texto: r.texto ?? JSON.stringify(r) };
   }
 
-  /** O dono tocou no botão da confirmação no Telegram, ou escreveu "confirmar <código>". null: a mensagem não é isso. */
+  /** The owner tapped the confirmation button on Telegram, or wrote "confirmar <code>". null: the message is not that. */
   async function doTelegram({ pessoa, agente, texto }) {
     const lido = chatLigado(raiz, agente) ? lerCodigo(texto) : null;
     if (!lido) return null;
@@ -411,9 +411,9 @@ export function criarTarefasDoChat({ raiz, banco, rotas, historico = async () =>
 
   return {
     abrirTurno, paraOTurno, ligada, falou, calou, doTelegram,
-    /** A chamada do MCP do Claude Code: vale o token do turno. */
+    /** The Claude Code MCP call: the turn token counts. */
     pelaSessao: (token, nome, args) => chamar(doToken(token), nome, args),
-    /** A chamada do gateway, já conferida pelo token do canal: a chave da conversa vem do gancho. */
+    /** The gateway call, already checked by the channel token: the conversation key comes from the hook. */
     peloGateway: ({ chave, pessoa }, nome, args) => chamar(daChave(chave, pessoa), nome, args),
   };
 }

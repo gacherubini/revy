@@ -1,6 +1,6 @@
-// Scopes `brain-claude-*` vivem fora do cgroup do painel e sobrevivem ao restart dele.
-// Só o serviço do painel roda o `claude`, então na subida do serviço todo scope existente é órfão. Um processo fora
-// do serviço (uma conversa liberada rodando o server na mão) não pode parar os scopes dos claude vivos.
+// `brain-claude-*` scopes live outside the dashboard cgroup and survive its restart.
+// Only the dashboard service runs `claude`, so when the service starts every existing scope is an orphan. A process outside
+// the service (a released conversation running the server by hand) must not stop the scopes of live claudes.
 import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { comandoDoClaude, pararArvoreDoClaude } from "./execucao.mjs";
@@ -15,7 +15,7 @@ export function pararEscoposOrfaos({ plataforma = process.platform, executar = s
   let doServico = false;
   try {
     doServico = String(cgroup()).split("\n").some((linha) => linha.trim().endsWith(`/${prefixoUnits}painel.service`));
-  } catch { /* sem cgroup legível: não dá para provar que é o serviço */ }
+  } catch { /* no readable cgroup: there is no way to prove it is the service */ }
   if (!doServico) {
     console.log("Painel: fora do serviço do painel, scopes de claude não são tocados.");
     return { parados: 0, pulado: "fora do serviço do painel" };
@@ -34,10 +34,10 @@ export function pararEscoposOrfaos({ plataforma = process.platform, executar = s
   }
 }
 
-// O lint, os testes e o `npm ci` do servidor rodam código que o modelo escreveu: num scope próprio, com o teto de memória do `claude`,
-// quem estoura morre ali e não derruba o painel. O nome casa com o que o pararEscoposOrfaos para na subida. Fora do Linux com systemd o
-// comando volta como veio (`escopo: false`). O shell do scope conta, no fim, se o sistema matou alguém dele por memória: sem isso o
-// `node --test` só diz que um teste falhou.
+// The server's lint, tests and `npm ci` run code the model wrote: in their own scope, with `claude`'s memory cap,
+// whoever overflows dies there and does not bring down the dashboard. The name matches what pararEscoposOrfaos stops on startup. Outside Linux with systemd the
+// command comes back as it came (`escopo: false`). The scope shell tells, at the end, whether the system killed one of its own for memory: without this
+// `node --test` only says a test failed.
 const MARCA_DE_MEMORIA = "revy-sem-memoria-";
 export const FALTOU_MEMORIA = "Faltou memória para os testes, e o sistema encerrou um processo deles. Isso não é um teste que falhou.";
 export function comandoNoEscopo({ bin, args = [], ambiente, teto = process.env.CLAUDE_MEMORIA_MAX ?? "2500M", spawn, ...sonda }) {
@@ -49,9 +49,9 @@ export function comandoNoEscopo({ bin, args = [], ambiente, teto = process.env.C
   let parada = null;
   return {
     ...c, unidade, escopo: true,
-    // Para o que sobrou no scope (tempo esgotado, Parar, servidor que o teste deixou). Uma vez só; nunca rejeita.
+    // Stops what was left in the scope (timeout, Stop, a server the test left behind). Only once; never rejects.
     parar: () => (parada ??= pararArvoreDoClaude({ unidade, escopo: true, env: c.env, ...(spawn && { executar: spawn }) })),
-    // `codigo` null: o próprio shell morreu por sinal, e quem chamou não o matou.
+    // `codigo` null: the shell itself died by signal, and the caller did not kill it.
     lerFim: ({ codigo, saida }) => ({ semMemoria: codigo !== 0 && (codigo === null || saida.includes(marca)), saida: saida.replace(`${marca}\n`, "") }),
   };
 }

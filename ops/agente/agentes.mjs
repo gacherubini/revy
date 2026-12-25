@@ -1,4 +1,4 @@
-// Registro de agentes do dono: config/agentes.json, id -> agente. A Revy sempre existe.
+// Registry of the owner's agents: config/agentes.json, id -> agent. Revy always exists.
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { arquivoAgentes, relativo } from "../comum/caminhos.mjs";
@@ -12,9 +12,9 @@ import { erro, gravarAtomico, ID_CONTA, ehObjeto as objeto } from "../comum/util
 export const REVY = "revy";
 export const PERSONAGENS = Object.freeze(["revy", "carreira", "trabalho", "financas", "prospeccao", "ideias", "atendimento", "agenda", "vendas", "divulgacao", "saude", "professor", "advogado", "medico", "chef", "viagem", "designer", "dados", "economias"]);
 export const CONTAS_ESPECIAIS = Object.freeze(["navegador", "timesheet"]);
-// Conta que "todas" não inclui: só entra marcada de propósito (na Revy, em `maisContas`).
+// Account that "all" does not include: only goes in when marked on purpose (on Revy, in `maisContas`).
 export const SO_MARCADAS = Object.freeze(["whatsapp"]);
-// Conta que já existiu e não existe mais (o GitHub do brain, por token). Ficha antiga que ainda a lista é lida sem erro; ela some na próxima gravação.
+// Account that once existed and no longer does (the brain's GitHub, by token). An old sheet that still lists it is read without error; it goes away on the next save.
 const CONTAS_APOSENTADAS = Object.freeze(["github"]);
 const semAposentadas = (v) => v.filter((c) => !CONTAS_APOSENTADAS.includes(c));
 
@@ -23,9 +23,9 @@ const ID_AGENTE = /^[a-z](?:[a-z0-9]|-(?=[a-z0-9]))*$/;
 const REVY_PADRAO = { nome: "Revy", personagem: "revy", faz: "", instrucoes: "", contas: "todas", semContas: [], maisContas: [] };
 
 const contaValida = (c) => typeof c === "string" && (CONTAS_ESPECIAIS.includes(c) || ID_CONTA.test(c));
-// semContas da Revy: o que o dono desmarcou. Só tira do universo dela, nunca acrescenta; lido de arquivo, o inválido some.
+// Revy's semContas: what the owner unchecked. It only removes from Revy's set, never adds; read from a file, invalid entries disappear.
 const semContasLidas = (v) => (Array.isArray(v) ? [...new Set(v.filter(contaValida))] : []);
-// maisContas da Revy: o contrário, o que só entra marcado. Só nomes de SO_MARCADAS; qualquer outro some.
+// Revy's maisContas: the opposite, what only goes in when marked. Only names in SO_MARCADAS; any other disappears.
 const maisContasLidas = (v) => (Array.isArray(v) ? SO_MARCADAS.filter((c) => v.includes(c)) : []);
 function validarSemContas(v) {
   if (!Array.isArray(v)) throw erro(400, "As contas desmarcadas devem ser uma lista.");
@@ -36,20 +36,20 @@ function validarSemContas(v) {
 
 export function idValido(id) { return typeof id === "string" && ID_AGENTE.test(id); }
 
-// Id da entrada no gateway: a Revy é só a pessoa; os outros agentes são pessoa--agente.
+// Entry id in the gateway: Revy is just the person; the other agents are person--agent.
 export function idDaEntrada(pessoa, agente) { return agente === REVY ? pessoa : `${pessoa}--${agente}`; }
 export function pessoaDaEntrada(entrada) { const i = entrada.indexOf("--"); return i < 0 ? entrada : entrada.slice(0, i); }
 export function agenteDaEntrada(entrada) { const i = entrada.indexOf("--"); return i < 0 ? REVY : entrada.slice(i + 2); }
-// A Revy chamada por outro agente (perguntar_ao_agente, ops/agente/delegacao.mjs) roda numa entrada à parte, pessoa--revy,
-// com o perfil de agente (ops/agente/config.mjs): sem shell, sem navegador, arquivo só na área dela.
+// Revy called by another agent (perguntar_ao_agente, ops/agente/delegacao.mjs) runs in a separate entry, person--revy,
+// with the agent profile (ops/agente/config.mjs): no shell, no browser, files only in its own area.
 export function entradaDaRevyChamada(pessoa) { return `${pessoa}--${REVY}`; }
 export function ehRevyChamada(entrada) { return typeof entrada === "string" && entrada.endsWith(`--${REVY}`) && agenteDaEntrada(entrada) === REVY; }
 
-// As entradas do gateway de cada pessoa: a Revy (o slug da pessoa) e os agentes (pessoa--agente) que já têm pasta em
-// estado/agents. Olhar a pasta, e não o registro de agentes, cobre também a conversa de um agente apagado.
+// Each person's gateway entries: Revy (the person's slug) and the agents (person--agent) that already have a folder in
+// estado/agents. Looking at the folder, not the agent registry, also covers the conversation of a deleted agent.
 export function entradasDasPessoas(pessoas, estado) {
   let pastas = [];
-  try { pastas = readdirSync(join(estado, "agents")); } catch { /* sem pasta: só as Revys */ }
+  try { pastas = readdirSync(join(estado, "agents")); } catch { /* no folder: only the Revys */ }
   const agentes = pastas.filter((n) => { const i = n.indexOf("--"); return i > 0 && pessoas.includes(n.slice(0, i)) && idValido(n.slice(i + 2)); }).sort();
   return [...pessoas, ...agentes];
 }
@@ -59,7 +59,7 @@ export function slugDoNome(nome, existentes = []) {
     .replace(/[^a-z0-9]+/g, "-").replace(/-+/g, "-").replace(/^-|-$/g, "").slice(0, 40).replace(/-$/, "");
   if (!base) base = "agente";
   else if (!/^[a-z]/.test(base)) base = `agente-${base}`;
-  // 40 já com o prefixo e o sufixo: o banco de conversas recusa id maior que 41 (ops/empresa/conversas.mjs).
+  // 40 already with prefix and suffix: the conversation database rejects an id longer than 41 (ops/empresa/conversas.mjs).
   const cortar = (max) => base.slice(0, max).replace(/-$/, "");
   let slug = cortar(40);
   for (let n = 2; existentes.includes(slug); n++) slug = `${cortar(40 - `-${n}`.length)}-${n}`;
@@ -88,23 +88,23 @@ export function validarAgente(dados) {
   const esteira = dados.esteira !== undefined ? { esteira: validarEsteira(dados.esteira) } : {};
   const prospeccao = dados.prospeccao !== undefined ? { prospeccao: validarProspeccao(dados.prospeccao) } : {};
   const openSource = dados.openSource !== undefined ? { openSource: validateOpenSource(dados.openSource) } : {};
-  // Etiqueta curta e grupo da lista da Equipe: opcionais, uma linha só; vazio fica fora do registro.
+  // Short label and group of the Team list: optional, one line only; empty stays out of the record.
   const curto = (campo, rotulo) => {
     if (dados[campo] === undefined) return {};
     const t = texto(campo, rotulo, false).replace(/\s+/g, " ");
     return t ? { [campo]: t } : {};
   };
-  // `aprende`: grava sozinho as preferências de quem fala com ele. Vale para todo tipo (Desenvolvedor e Prospecção também).
+  // `aprende`: saves by itself the preferences of whoever talks to it. Applies to every type (Developer and Prospecting too).
   if (dados.aprende !== undefined && typeof dados.aprende !== "boolean") throw erro(400, "A chave 'Aprende com você' deve ser ligada ou desligada.");
   const aprende = dados.aprende === true && !openSource.openSource ? { aprende: true } : {};
   return { nome, personagem: dados.personagem, faz, instrucoes, contas: openSource.openSource ? [] : [...new Set(contasDoAgente)], ...curto("papel", "O papel"), ...curto("grupo", "O grupo"), ...aprende, ...esteira, ...prospeccao, ...openSource };
 }
 
 const DOIS_TIPOS = "Um agente não pode ser de dois tipos.";
-// O bloco que dá o tipo ao agente (tipoDoAgente).
+// The block that gives the agent its type (tipoDoAgente).
 const BLOCOS = ["esteira", "prospeccao", "openSource"];
 
-// Raiz do arquivo: { agentes: { id: agente }, apagados: [id] }. Ausente = vazio; quebrado ou de forma errada lança.
+// File root: { agentes: { id: agent }, apagados: [id] }. Missing = empty; broken or wrongly shaped throws.
 function lerRaiz(raiz) {
   const arquivo = arquivoAgentes(raiz);
   let texto;
@@ -120,7 +120,7 @@ function lerRaiz(raiz) {
 }
 const lerArquivo = (raiz) => lerRaiz(raiz).agentes ?? {};
 
-// Bloco `esteira` gravado à mão ou por versão antiga: inválido vale o padrão e avisa, nunca lança.
+// `esteira` block written by hand or by an old version: an invalid one takes the default and warns, never throws.
 function esteiraLida(id, bruto) {
   try { return validarEsteira(bruto); } catch (e) {
     console.warn(`config/agentes.json: esteira de ${id} inválida (${e.message}); vale o padrão`);
@@ -129,7 +129,7 @@ function esteiraLida(id, bruto) {
 }
 const comEsteiraLida = (id, a) => (objeto(a) && a.esteira !== undefined ? { ...a, esteira: esteiraLida(id, a.esteira) } : a);
 
-// Bloco `prospeccao`: mesma regra da esteira, inválido vale o padrão e avisa.
+// `prospeccao` block: same rule as the pipeline's, an invalid one takes the default and warns.
 function prospeccaoLida(id, bruto) {
   try { return validarProspeccao(bruto); } catch (e) {
     console.warn(`config/agentes.json: prospeccao de ${id} inválida (${e.message}); vale o padrão`);
@@ -138,8 +138,8 @@ function prospeccaoLida(id, bruto) {
 }
 const comProspeccaoLida = (id, a) => (objeto(a) && a.prospeccao !== undefined ? { ...a, prospeccao: prospeccaoLida(id, a.prospeccao) } : a);
 
-// O tipo sai do bloco que o agente tem: esteira = desenvolvedor, prospeccao = prospecção, openSource = open-source, nenhum = comum.
-// O openSource vem primeiro e vale até inválido: é o tipo fechado, e na dúvida ele continua fechado.
+// The type comes from the block the agent has: esteira = developer, prospeccao = prospecting, openSource = open-source, none = common.
+// openSource comes first and counts even when invalid: it is the closed type, and in doubt it stays closed.
 export function tipoDoAgente(agente) {
   if (agente?.openSource !== undefined) return OPEN_SOURCE;
   if (agente?.esteira !== undefined) return "desenvolvedor";
@@ -162,9 +162,9 @@ function gravar(raiz, agentes, resto = {}) {
   return relativo.agentes;
 }
 
-// Com o Claude escolhido, a conta dele precisa existir no registro (lerContas) quando o dono a escolhe agora: conta nova, ou o
-// modelo que passa a ser o Claude. Conta que sumiu do registro depois não trava o Salvar de outra coisa; a rodada é que falha.
-// DeepSeek e Ember não usam conta: o que sobrou no campo não importa.
+// With Claude chosen, its account must exist in the registry (lerContas) when the owner picks it now: a new account, or the
+// model that becomes Claude. An account that later vanishes from the registry does not block saving something else; the run is what fails.
+// DeepSeek and Ember use no account: whatever is left in the field does not matter.
 function conferirContaDaProspeccao(raiz, novo, antigo) {
   if (!novo || novo.modelo !== CLAUDE_CODE.ref || (antigo && novo.conta === antigo.conta && novo.modelo === antigo.modelo)) return;
   const existentes = lerContas(raiz).contas.map((c) => c.nome);
@@ -172,26 +172,26 @@ function conferirContaDaProspeccao(raiz, novo, antigo) {
   if (novo.conta === null && !existentes.includes(CONTA_DA_PROSPECCAO)) throw erro(400, `A conta da prospecção padrão (${CONTA_DA_PROSPECCAO}) não existe: escolha uma conta do Claude.`);
 }
 
-// A conta do agente de código aberto precisa existir quando é escolhida; a que sumiu depois não trava o Salvar de outra coisa.
+// The open source agent's account must exist when chosen; one that vanished later does not block saving something else.
 function conferirContaDoOpenSource(raiz, novo, antigo) {
   if (!novo || novo.account === antigo?.account) return;
   if (!lerContas(raiz).contas.some((c) => c.nome === novo.account)) throw erro(400, "A conta do Claude do agente de código aberto não existe.");
 }
 
-// Os ids que já foram de um agente. O id é o que liga a conversa, a pasta e a sessão ao agente: reusado, o novo abriria com as
-// conversas do antigo na lista. `apagados` é anotado ao apagar; a pasta é a que a sincronização não tirou (sem AGENTE.md, ou de
-// quem saiu do registro).
+// The ids that have already belonged to an agent. The id links the conversation, folder and session to the agent: reused, the new one would open with the
+// old one's conversations in the list. `apagados` is noted on deletion; the folder is the one the sync did not remove (without AGENTE.md, or of
+// someone who left the registry).
 function idsUsados(raiz) {
   const pastas = (p) => { try { return readdirSync(p); } catch { return []; } }, privado = join(raiz, "privado");
   const { agentes = {}, apagados } = lerRaiz(raiz);
   return [REVY, ...Object.keys(agentes), ...(Array.isArray(apagados) ? apagados : []), ...pastas(privado).flatMap((pessoa) => pastas(join(privado, pessoa, "agentes")))];
 }
 
-// `usados`: outros ids que não podem voltar (os que têm conversa no banco, que daqui não se lê).
+// `usados`: other ids that cannot come back (those with conversations in the database, which cannot be read from here).
 export function criarAgente(raiz, dados, agora = Date.now(), usados = []) {
-  // `faltaSeApresentar`: só o agente criado agora se apresenta na primeira conversa; a Revy e os que já existem ficam sem a marca.
+  // `faltaSeApresentar`: only the agent created now introduces itself in the first conversation; Revy and existing ones have no mark.
   const agente = { ...validarAgente(dados), criadoEm: new Date(agora).toISOString(), ...(dados.openSource === undefined && { faltaSeApresentar: true }) };
-  // Desenvolvedor novo já nasce com o chat das tarefas; o que já existia só muda se o dono ligar.
+  // A new Developer is born with the task chat; an existing one only changes if the owner turns it on.
   if (agente.esteira && dados.esteira.chat === undefined) agente.esteira = { ...agente.esteira, chat: true };
   conferirContaDaProspeccao(raiz, agente.prospeccao, null);
   conferirContaDoOpenSource(raiz, agente.openSource, null);
@@ -204,32 +204,32 @@ export function salvarAgente(raiz, id, dados) {
   const gravado = lerArquivo(raiz);
   if (id !== REVY && !Object.hasOwn(gravado, id)) throw erro(404, `Agente não encontrado: ${id}.`);
   const novo = validarAgente(dados);
-  // O bloco que não veio continua gravado (abaixo): mandar o do outro tipo deixaria o agente com os dois.
+  // The block that did not come stays saved (below): sending the other type's block would leave the agent with both.
   for (const um of BLOCOS) for (const outro of BLOCOS) {
     if (um !== outro && dados[um] !== undefined && gravado[id]?.[outro] !== undefined) throw erro(400, DOIS_TIPOS);
   }
-  // O tipo de código aberto só nasce no criar: um agente que já conversou tem histórico, rotinas e memória que não podem ir para ele.
+  // The open source type is only born on create: an agent that already talked has history, routines and memory that cannot move to it.
   if (dados.openSource !== undefined && gravado[id]?.openSource === undefined) throw erro(400, "Um agente que já existe não vira de código aberto: crie outro.");
-  // Quem não manda `esteira` (a tela Configurar antiga) não apaga o bloco gravado.
+  // Whoever does not send `esteira` (the old Configure screen) does not erase the saved block.
   if (dados?.esteira === undefined && gravado[id]?.esteira !== undefined) novo.esteira = esteiraLida(id, gravado[id].esteira);
-  // O painel não edita os freios e manda a esteira sem eles: o que já está gravado fica, em vez de voltar ao padrão.
+  // The dashboard does not edit the brakes and sends the pipeline without them: what is already saved stays, instead of going back to the default.
   if (dados?.esteira !== undefined && dados.esteira.freios === undefined && gravado[id]?.esteira?.freios !== undefined) novo.esteira = { ...novo.esteira, freios: esteiraLida(id, gravado[id].esteira).freios };
-  // Idem para o chat da esteira: a tela não o conhece e não o desliga.
+  // Same for the pipeline chat: the screen does not know it and does not turn it off.
   if (dados?.esteira !== undefined && dados.esteira.chat === undefined && gravado[id]?.esteira?.chat === true) novo.esteira = { ...novo.esteira, chat: true };
-  // Idem para `prospeccao`: salvar sem o bloco não o apaga.
+  // Same for `prospeccao`: saving without the block does not erase it.
   if (dados?.prospeccao === undefined && gravado[id]?.prospeccao !== undefined) novo.prospeccao = prospeccaoLida(id, gravado[id].prospeccao);
   else conferirContaDaProspeccao(raiz, novo.prospeccao, gravado[id]?.prospeccao !== undefined ? prospeccaoLida(id, gravado[id].prospeccao) : null);
-  // Idem para `openSource`; o agente dele segue sem conta e sem aprender, mande o que a tela mandar.
+  // Same for `openSource`; its agent stays without accounts and without learning, whatever the screen sends.
   if (gravado[id]?.openSource !== undefined) {
     if (dados.openSource === undefined) novo.openSource = gravado[id].openSource;
     else conferirContaDoOpenSource(raiz, novo.openSource, gravado[id].openSource);
     novo.contas = []; delete novo.aprende;
   }
-  // O bot do Telegram é ligado por definirBot, não pelo formulário: salvar sem `telegram` não o apaga. O número do
-  // agente idem (definirNumeroDoAgente): a ficha nunca o manda nem o apaga.
+  // The Telegram bot is connected by definirBot, not by the form: saving without `telegram` does not erase it. The agent's
+  // number likewise (definirNumeroDoAgente): the sheet never sends or erases it.
   if (id !== REVY && gravado[id]?.telegram !== undefined) novo.telegram = gravado[id].telegram;
   if (id !== REVY && gravado[id]?.whatsapp === true) novo.whatsapp = true; else delete novo.whatsapp;
-  // Quem não manda papel, grupo, `aprende` ou `cor` (a ficha nunca manda a cor) não os apaga; a Revy fica fora dos grupos.
+  // Whoever does not send role, group, `aprende` or `cor` (the sheet never sends the color) does not erase them; Revy stays outside groups.
   for (const campo of ["papel", "grupo", ...(novo.openSource === undefined ? ["aprende"] : []), "cor"]) if (dados?.[campo] === undefined && gravado[id]?.[campo] !== undefined) novo[campo] = gravado[id][campo];
   if (id === REVY) delete novo.grupo;
   const semContas = dados?.semContas !== undefined ? validarSemContas(dados.semContas) : semContasLidas(gravado[REVY]?.semContas);
@@ -239,7 +239,7 @@ export function salvarAgente(raiz, id, dados) {
   return { id, agente, arquivo };
 }
 
-// Marca uma conta de SO_MARCADAS em `ids` e tira de todos os outros, sem tocar no resto das fichas. Devolve o arquivo, ou null se nada mudou.
+// Marks a SO_MARCADAS account in `ids` and removes it from all others, without touching the rest of the sheets. Returns the file, or null if nothing changed.
 export function marcarConta(raiz, conta, ids) {
   if (!SO_MARCADAS.includes(conta)) throw erro(400, "Conta inválida.");
   if (!Array.isArray(ids)) throw erro(400, "Os agentes devem ser uma lista.");
@@ -254,7 +254,7 @@ export function marcarConta(raiz, conta, ids) {
   return JSON.stringify(novo) === JSON.stringify(gravado) ? null : gravar(raiz, novo);
 }
 
-// Liga ou desliga só a chave "Aprende com você" (tela Memória): o resto da ficha fica como está no arquivo.
+// Turns only the "Learns from you" switch on or off (Memory screen): the rest of the sheet stays as it is in the file.
 export function definirAprende(raiz, id, ligado) {
   if (typeof ligado !== "boolean") throw erro(400, "A chave 'Aprende com você' deve ser ligada ou desligada.");
   const gravado = lerArquivo(raiz);
@@ -266,8 +266,8 @@ export function definirAprende(raiz, id, ligado) {
   return { id, agente, arquivo };
 }
 
-// Cor da conversa (gaveta de ajustes do chat): "#rrggbb" guardado em minúscula, ou null para voltar ao padrão. Mexe só na
-// chave; a Revy também tem a dela. Não muda nada no gateway: é só a tela.
+// Conversation color (chat settings drawer): "#rrggbb" saved in lowercase, or null to go back to the default. Touches only that
+// key; Revy has its own too. Changes nothing in the gateway: it is only the screen.
 const COR = /^#[0-9a-f]{6}$/i;
 export function definirCor(raiz, id, cor) {
   if (cor !== null && (typeof cor !== "string" || !COR.test(cor))) throw erro(400, "Cor inválida.");
@@ -279,9 +279,9 @@ export function definirCor(raiz, id, cor) {
   return { id, agente, arquivo };
 }
 
-// A apresentação do agente novo. `faltaSeApresentar` só sai quando a fala foi gravada (`concluirApresentacao`). Quem pede a
-// apresentação reivindica antes de rodar: `apresentacaoIniciadaEm` impede a segunda aba (uma fala). Reivindicação com mais de
-// 10 min e sem fala (reinício do painel no meio) vale de novo; `devolverApresentacao` reabre na hora quando a fala falhou.
+// The new agent's introduction. `faltaSeApresentar` is only removed when the message was saved (`concluirApresentacao`). Whoever asks for the
+// introduction claims it before running: `apresentacaoIniciadaEm` blocks the second tab (one message). A claim older than
+// 10 min without a message (dashboard restarted midway) counts again; `devolverApresentacao` reopens it at once when the message failed.
 const ESPERA_DA_APRESENTACAO_MS = 10 * 60 * 1000;
 export function reivindicarApresentacao(raiz, id, agora = Date.now()) {
   if (id === REVY || !idValido(id)) return false;
@@ -301,7 +301,7 @@ function tirarDaApresentacao(raiz, id, campos) {
 export const concluirApresentacao = (raiz, id) => tirarDaApresentacao(raiz, id, ["faltaSeApresentar", "apresentacaoIniciadaEm"]);
 export const devolverApresentacao = (raiz, id) => tirarDaApresentacao(raiz, id, ["apresentacaoIniciadaEm"]);
 
-// Bot do Telegram do agente: a conta no gateway e a variável do token no .env saem do id do agente.
+// The agent's Telegram bot: the gateway account and the token variable in .env come from the agent id.
 export const contaDoBot = (id) => `agente-${id}`;
 export const variavelDoBot = (id) => `TELEGRAM_BOT_TOKEN_${id.toUpperCase().replaceAll("-", "_")}`;
 
@@ -312,7 +312,7 @@ export function botDoAgente(agente) {
   return { usuario: t.usuario, id: t.id };
 }
 
-// Grava (ou, com null, tira) o bloco `telegram` do agente. Só guarda usuário e id, nunca o token.
+// Saves (or, with null, removes) the agent's `telegram` block. Keeps only username and id, never the token.
 export function definirBot(raiz, id, bot) {
   if (id === REVY) throw erro(400, "A Revy usa o bot principal; não tem bot de agente.");
   const gravado = lerArquivo(raiz);
@@ -327,8 +327,8 @@ export function definirBot(raiz, id, bot) {
   return { arquivo: gravar(raiz, { ...gravado, [id]: agente }) };
 }
 
-// Liga (true) ou tira o número próprio do agente: a conta agente-<id> do gateway (ops/canal/whatsapp.mjs). A Revy usa o
-// canal de sempre (modulos do cliente) e não passa por aqui.
+// Turns the agent's own number on (true) or off: the gateway account agente-<id> (ops/canal/whatsapp.mjs). Revy uses the
+// usual channel (client modules) and does not go through here.
 export function definirNumeroDoAgente(raiz, id, ligado) {
   if (id === REVY) throw erro(400, "A Revy usa o canal principal; não tem número de agente.");
   if (typeof ligado !== "boolean") throw erro(400, "Ligado deve ser verdadeiro ou falso.");

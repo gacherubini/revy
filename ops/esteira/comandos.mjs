@@ -5,23 +5,23 @@ import { ehOBrain } from "./config.mjs";
 import { comandosDasLinguagens, pytestSolto, temAlvoTest } from "./linguagens.mjs";
 import { lerComandos } from "./pasta.mjs";
 
-// Repo em que `npm test` é só `node --test`: a checagem roda os testes ligados ao que a branch mudou, não a suíte. No motor
-// são 250 arquivos: estourava os 20 min e já derrubou a VPS por memória. Ligado = o teste que mudou, o que importa ou cita o
-// arquivo mudado e o que tem o mesmo começo de nome (equipe.css -> equipe-layout.test.mjs). Sem teste ligado, ou sem conseguir
-// comparar com a branch padrão, vale o `npm test`.
+// Repo where `npm test` is just `node --test`: the check runs the tests linked to what the branch changed, not the suite. In the engine
+// there are 250 files: it overran the 20 min and has already taken the VPS down for memory. Linked = the test that changed, the one that imports or cites the
+// changed file and the one with the same name start (equipe.css -> equipe-layout.test.mjs). Without a linked test, or unable to
+// compare with the default branch, `npm test` applies.
 const EH_TESTE = /\.test\.[cm]?js$/;
-// O que o `node --test` sem arquivos também roda: a pasta test/ e os outros nomes de teste, e TypeScript.
+// What `node --test` without files also runs: the test/ folder and the other test names, and TypeScript.
 const OUTRO_TESTE = /(?:^|\/)(?:test\/.*|test-[^/]*|(?:[^/]*[._-])?test)\.[cm]?[jt]s$/;
 const CAMINHO_SEGURO = /^[\w@./-]+$/;
 export const MAX_TESTES = 25;
-// Arquivo citado por mais testes que isto é o centro do repo (o servidor): dele valem só os testes de mesmo nome.
+// A file cited by more tests than this is the center of the repo (the server): only the same-name tests count for it.
 const MAX_CITADO = 12;
 const semFinal = (f) => basename(f).replace(/\.[^.]+$/, "");
 const doGit = (cwd, args) => { const r = spawnSync("git", args, { cwd, encoding: "utf8", timeout: 20_000, windowsHide: true }); return r.status === 0 ? r.stdout.split(args.includes("-z") ? "\0" : /\r?\n/).filter(Boolean) : null; };
-// `desde`: o commit da última checagem verde do card. Com ele, só o que mudou depois dela; fora da história do HEAD (ou sem ele),
-// desde a branch padrão. null: o git não deu a comparação, ou o teste em jogo não cabe na linha de comando (nome com espaço ou acento) ou
-// não é `*.test.js`: vale o `npm test`. []: comparou e nada liga a teste. O `-z` traz os nomes sem aspas nem escape.
-// `apagados`: também o que o card tirou (para saber que linguagem ele tocou).
+// `desde`: the commit of the card's last green check. With it, only what changed after it; outside HEAD's history (or without it),
+// since the default branch. null: git could not compare, or the test at play does not fit on the command line (name with space or accent) or
+// is not `*.test.js`: `npm test` applies. []: compared and nothing links to a test. `-z` brings the names without quotes or escapes.
+// `apagados`: also what the card removed (to know which language it touched).
 export function arquivosDaMudanca(cwd, { git = doGit, desde = null, apagados = false } = {}) {
   const valeODesde = typeof desde === "string" && /^[0-9a-f]{7,64}$/i.test(desde) && git(cwd, ["merge-base", "--is-ancestor", desde, "HEAD"]) !== null;
   let base = valeODesde ? desde : null;
@@ -45,7 +45,7 @@ export function testesDaMudanca(cwd, { git = doGit, desde = null } = {}) {
   const textos = new Map(testes.map((t) => { try { return [t, readFileSync(join(cwd, t), "utf8")]; } catch { return [t, ""]; } }));
   const cita = (t, f) => ["\"", "'", "`"].some((aspa) => textos.get(t).includes(`/${basename(f)}${aspa}`));
   const citados = codigo.filter((f) => testes.filter((t) => cita(t, f)).length <= MAX_CITADO);
-  // Nota: 0 o teste que mudou, 1 o de mesmo nome, 2 o que só importa ou cita. O teto corta pelos de nota maior.
+  // Score: 0 the test that changed, 1 the same-name one, 2 the one that only imports or cites. The cap cuts the higher scores.
   const nota = (t) => {
     if (mudou.has(t)) return 0;
     const nome = basename(t).replace(EH_TESTE, "");
@@ -56,8 +56,8 @@ export function testesDaMudanca(cwd, { git = doGit, desde = null } = {}) {
   return !ligados.length && fora.size ? null : ligados;
 }
 
-// A resposta fica guardada por binário enquanto o processo vive: o spawnSync trava o event loop (até 10 s) e a checagem
-// pergunta a cada volta do Dev. O "não tem" vale 1 min: o dono lê o aviso, instala e a próxima volta já acha, sem reiniciar nada.
+// The answer is cached per binary while the process lives: spawnSync blocks the event loop (up to 10 s) and the check
+// asks on every Dev loop. The "not there" holds for 1 min: the owner reads the notice, installs and the next loop finds it, without restarting anything.
 const binarios = new Map();
 const VALE_O_NAO_MS = 60_000;
 const COMO_PERGUNTAR = { go: ["version"], java: ["-version"] };
@@ -68,13 +68,13 @@ export function binarioExiste(nome, { rodar = spawnSync, agora = Date.now } = {}
   try {
     const r = rodar(nome, COMO_PERGUNTAR[nome] ?? ["--version"], { stdio: "ignore", timeout: 10000, shell: process.platform === "win32" });
     tem = !r.error && r.status === 0;
-  } catch { /* sem o binário */ }
+  } catch { /* without the binary */ }
   binarios.set(nome, { tem, ate: agora() + VALE_O_NAO_MS });
   return tem;
 }
 
-// Teste em shell ou pytest, quando o repo não tem `test` no package.json nem no Makefile. Só entra arquivo do próprio repo:
-// nome seguro, pasta de testes conhecida, arquivo comum (link simbólico fica de fora, porque pode apontar para fora do repo).
+// Shell or pytest test, when the repo has no `test` in package.json or Makefile. Only a file of the repo itself gets in:
+// safe name, known test folder, ordinary file (a symbolic link stays out, because it may point outside the repo).
 const EH_SH = /^(?:test[\w.-]*|[\w.-]*[_-]test)\.sh$/i;
 const arquivoComum = (caminho) => { try { return lstatSync(caminho).isFile(); } catch { return false; } };
 export function testesShell(pasta) {
@@ -94,15 +94,15 @@ function temPytest(pasta) {
   const le = (f) => { try { return readFileSync(join(pasta, f), "utf8"); } catch { return ""; } };
   if (existsSync(join(pasta, "pytest.ini")) || /\[tool\.pytest/.test(le("pyproject.toml")) || /\[tool:pytest\]|\[pytest\]/.test(le("setup.cfg")) || /\[pytest\]/.test(le("tox.ini"))) return true;
   for (const dir of ["", "tests", "test"]) {
-    try { if (readdirSync(join(pasta, dir)).some((n) => /^(?:test_.*|.*_test)\.py$/.test(n) || n === "conftest.py")) return true; } catch { /* sem a pasta */ }
+    try { if (readdirSync(join(pasta, dir)).some((n) => /^(?:test_.*|.*_test)\.py$/.test(n) || n === "conftest.py")) return true; } catch { /* without the folder */ }
   }
   return false;
 }
 
-// O comando de teste que o spec do card indica (linha "Testes: `...`", "Como testar: `...`"). O spec é texto que o Dev escreve a
-// partir do card, então só vale comando de uma lista curta, rodando arquivo do próprio repo: bash/sh num .sh que existe, pytest,
-// `make test` e `node --test` com arquivos. Nada com ;, &&, |, $, crase, redirecionamento, caminho absoluto ou "..".
-// Fora disso devolve null e a checagem cai na detecção do repo.
+// The test command the card spec indicates (line "Testes: `...`", "Como testar: `...`"). The spec is text Dev writes from the
+// card, so only a command from a short list counts, running a file of the repo itself: bash/sh on an existing .sh, pytest,
+// `make test` and `node --test` with files. Nothing with ;, &&, |, $, backtick, redirection, absolute path or "..".
+// Outside that returns null and the check falls back to repo detection.
 const LINHA_DO_SPEC = /^\s*[-*]?\s*(?:testes?|como testar|rodar os testes|comando de teste|test command|how to test)\s*:\s*`([^`\n]+)`/im;
 const ARQ_SEGURO = (a) => CAMINHO_SEGURO.test(a) && !a.startsWith("-") && !a.startsWith("/") && !a.split("/").includes("..");
 export function comandoDoSpec(spec, pasta) {
@@ -125,8 +125,8 @@ const temMakeTest = (pasta) => {
   try { return temAlvoTest(readFileSync(join(pasta, "Makefile"), "utf8")); } catch { return false; }
 };
 
-// Quantos arquivos de teste a checagem roda juntos: os de tela abrem um Chrome cada um. `ESTEIRA_TESTES_JUNTOS` no .env do
-// painel (inteiro de 1 a 8) troca o padrão de 2, que cabe na VPS de 8 GB; vazio ou fora disso vale o padrão.
+// How many test files the check runs together: screen ones open a Chrome each. `ESTEIRA_TESTES_JUNTOS` in the dashboard .env
+// (integer from 1 to 8) changes the default of 2, which fits the 8 GB VPS; empty or outside that, the default applies.
 export const TESTES_JUNTOS = 2;
 const MAX_TESTES_JUNTOS = 8;
 export function testesJuntos(env = process.env) {
@@ -135,18 +135,18 @@ export function testesJuntos(env = process.env) {
   return n >= 1 && n <= MAX_TESTES_JUNTOS ? n : TESTES_JUNTOS;
 }
 
-// O que faltou na máquina nunca é falha de teste nem volta ao Dev: `semFerramenta` (nada rodou) ou `avisos` junto do que rodou,
-// [{ lingua, ferramenta }]. Quem diz isso ao dono e à PR é o ferramentas.mjs.
+// What was missing on the machine is never a test failure nor goes back to Dev: `semFerramenta` (nothing ran) or `avisos` along with what ran,
+// [{ lingua, ferramenta }]. ferramentas.mjs is who tells the owner and the PR.
 const falta = (lingua, ferramenta, origem) => ({ semFerramenta: true, preparo: "", origem, avisos: [{ lingua, ferramenta }] });
 
-// Na ordem: o comando do spec, as linguagens do repo (linguagens.mjs), o Makefile da raiz, teste em shell e pytest solto.
-// Num `node --test`, só os testes ligados ao que mudou em relação à main (com `desde`, depois da última checagem verde).
-// Comparou e nada liga a teste: `nadaLigado`, e nada roda.
+// In order: the spec command, the repo languages (linguagens.mjs), the root Makefile, shell test and loose pytest.
+// In a `node --test`, only the tests linked to what changed against main (with `desde`, after the last green check).
+// Compared and nothing links to a test: `nadaLigado`, and nothing runs.
 export function detectarComandos(pasta, { tem = binarioExiste, ligados = testesDaMudanca, mudados = arquivosDaMudanca, desde = null, env = process.env, spec = "", win = process.platform === "win32" } = {}) {
   const doSpec = comandoDoSpec(spec, pasta);
   if (doSpec) return tem(doSpec.bin) ? { checagem: doSpec.cmd, preparo: "", origem: "spec" } : falta(null, doSpec.bin, "spec");
-  // A suíte inteira de `node --test` nunca roda na VPS: passa do teto de tempo e já derrubou a máquina por memória.
-  // Só sem git para comparar (pasta que não é repo) ela é o que resta.
+  // The whole `node --test` suite never runs on the VPS: it goes past the time cap and has already taken the machine down for memory.
+  // Only without git to compare (a folder that is not a repo) is it what remains.
   const area = () => {
     const testes = ligados(pasta, desde ? { desde } : {});
     if (testes?.length) return { checagem: `node --test --test-concurrency=${testesJuntos(env)} ${testes.join(" ")}` };
@@ -161,7 +161,7 @@ export function detectarComandos(pasta, { tem = binarioExiste, ligados = testesD
   return { semTestes: true };
 }
 
-// `desde`: o commit da última checagem verde, para a checagem de um ticket que não é o último (detectarComandos).
+// `desde`: the commit of the last green check, for checking a ticket that is not the last (detectarComandos).
 export function comandosDoCard({ raiz, card, worktree, detectar = detectarComandos, brain, desde = null, spec = "", instrucoes = undefined }) {
   if (ehOBrain(card?.repo, brain === undefined ? {} : { brain })) return null;
   const cmds = lerComandos(raiz, card?.projeto, instrucoes);

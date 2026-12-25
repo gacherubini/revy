@@ -1,10 +1,10 @@
-// A Busca: roda o gosom (Docker) por cidade e, ao fim de cada uma, lê o out.csv dela e enche a Fila. Trabalho do processo
-// do painel. O andamento (cidade atual, cidades feitas, gosom que saiu com 0) fica no banco: painel reiniciado no meio
-// retoma a busca na subida (`recuperar`), da primeira cidade sem leads gravados.
-// O comando é o de lib/maps.mjs do antigo, com argumentos fixos e validados, sem shell: `docker run` livre aceita
-// `-v /:/host`, `--privileged` e qualquer imagem. O fluxo da Fila é o de fila.mjs:44-83 do antigo, com os mesmos
-// textos de motivo; o `alvo` do nicho corta depois da classificação do site ("fora do alvo").
-// Nenhum log aqui imprime nome de loja nem telefone.
+// The Search: runs gosom (Docker) per city and, at the end of each, reads its out.csv and fills the Queue. Work of the dashboard
+// process. Progress (current city, cities done, gosom that exited with 0) is in the database: a dashboard restarted midway
+// resumes the search on start (`recuperar`), from the first city without stored leads.
+// The command is the one of the old lib/maps.mjs, with fixed and validated arguments, without shell: a free `docker run` accepts
+// `-v /:/host`, `--privileged` and any image. The Queue flow is that of the old fila.mjs:44-83, with the same
+// reason texts; the niche's `alvo` cuts after the site classification ("off target").
+// No log here prints a store name or phone.
 import { spawn } from "node:child_process";
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -18,10 +18,10 @@ import { inserirLead, jaVistos, listarLeads, mudarLead } from "./leads.mjs";
 import { lerListas, lerNicho } from "./nichos.mjs";
 import { iso, normalizar } from "./regras.mjs";
 
-// Presa pelo digest: a imagem lê a internet dentro do servidor, e uma troca no Docker Hub não pode entrar sozinha.
+// Pinned by digest: the image reads the internet inside the server, and a swap on Docker Hub must not get in by itself.
 const IMAGEM = "gosom/google-maps-scraper:v1.30.1@sha256:f77e7ca726750bf46dfad9a1e4713d52dcd7870afcec3e834f2859fa8eb8a05a";
 const GEO = /^(-?\d{1,2}(?:\.\d{1,8})?),(-?\d{1,3}(?:\.\d{1,8})?)$/;
-// `<projetoBanco>-busca-<id>`: o projeto separa as instalações que dividem um Docker (ids de cada banco se repetem).
+// `<projetoBanco>-busca-<id>`: the project separates the installations sharing a Docker (each database's ids repeat).
 const NOME = /^[a-z0-9][a-z0-9_-]*-busca-\d+$/;
 const TETO_POR_CIDADE = 20 * 60_000;
 const TETO_RM = 60_000;
@@ -29,8 +29,8 @@ const SEM_DOCKER = "A Busca precisa do Docker no servidor.";
 const AVISO_REGIAO = "as lojas de lá serão cortadas: mude a região no Configurar";
 
 /**
- * O docker fixo do gosom, em argumentos separados. `pasta` é absoluta e sem ":" (fora a letra do disco), `geo` é
- * `<lat>,<lon>` em decimal, `profundidade` inteiro de 1 a 20 e `nome` é `<projeto>-busca-<id>`. Fora disso, lança.
+ * The fixed gosom docker command, in separate arguments. `pasta` is absolute and without ":" (except the drive letter), `geo` is
+ * `<lat>,<lon>` in decimal, `profundidade` an integer from 1 to 20 and `nome` is `<project>-busca-<id>`. Outside that, throws.
  */
 export function comandoGosom({ pasta, geo, profundidade, nome }) {
   const semDisco = typeof pasta === "string" ? pasta.replace(/^[A-Za-z]:(?=[\\/])/, "") : "";
@@ -51,15 +51,15 @@ export function comandoGosom({ pasta, geo, profundidade, nome }) {
   };
 }
 
-/** Uma linha do queries.txt por busca do nicho: `"<busca> <cidade>"`. */
+/** One queries.txt line per niche search: `"<search> <city>"`. */
 export function consultasDaCidade(nicho, cidade) {
   return nicho.buscas.map((b) => `${b} ${cidade.nome}`);
 }
 
-// Até 8 casas, sem zero à direita e nunca em notação científica (o GEO do gosom não a aceita).
+// Up to 8 places, without trailing zeros and never in scientific notation (gosom's GEO does not accept it).
 const decimal = (n) => n.toFixed(8).replace(/\.?0+$/, "");
 
-/** `lat,lon` da cidade, até 8 casas. Lança se lat/lon não são números dentro da faixa. */
+/** The city's `lat,lon`, up to 8 places. Throws if lat/lon are not numbers within range. */
 export function geoDe(cidade) {
   if (!cidade || typeof cidade !== "object") throw new Error("cidade sem latitude e longitude");
   const { lat, lon } = cidade;
@@ -69,15 +69,15 @@ export function geoDe(cidade) {
 }
 
 /**
- * Roda `cmd` sem shell, com stdout e stderr no arquivo `log` (ou descartados). Volta `{ codigo }`. Passado o `tempo`,
- * ou com o `sinal` abortado, mata com SIGKILL e volta `{ codigo: null, esgotado: true }` na hora, sem esperar o
- * `close`: o `docker run` sem TTY repassa o SIGTERM ao container e fica esperando ele sair. Lança só se o processo não
- * sobe (ENOENT = sem o comando).
+ * Runs `cmd` without shell, with stdout and stderr in the `log` file (or discarded). Returns `{ codigo }`. Past `tempo`,
+ * or with `sinal` aborted, kills with SIGKILL and returns `{ codigo: null, esgotado: true }` at once, without waiting for
+ * `close`: `docker run` without TTY passes SIGTERM to the container and waits for it to exit. Throws only if the process does not
+ * start (ENOENT = no command).
  */
 export function executarPadrao(cmd, args, { tempo = TETO_POR_CIDADE, log, sinal } = {}) {
   return new Promise((ok, falha) => {
     let fd = null;
-    const fechar = () => { if (fd !== null) { try { closeSync(fd); } catch { /* já fechado */ } fd = null; } };
+    const fechar = () => { if (fd !== null) { try { closeSync(fd); } catch { /* already closed */ } fd = null; } };
     let filho;
     try {
       if (log) fd = openSync(log, "a");
@@ -92,7 +92,7 @@ export function executarPadrao(cmd, args, { tempo = TETO_POR_CIDADE, log, sinal 
       fechar();
       fazer();
     };
-    const parar = () => fim(() => { try { filho.kill("SIGKILL"); } catch { /* já saiu */ } ok({ codigo: null, esgotado: true }); });
+    const parar = () => fim(() => { try { filho.kill("SIGKILL"); } catch { /* already exited */ } ok({ codigo: null, esgotado: true }); });
     const relogio = setTimeout(parar, tempo);
     if (sinal?.aborted) parar();
     else sinal?.addEventListener("abort", parar, { once: true });
@@ -107,13 +107,13 @@ const paraBusca = (r) => ({
   cidadeAtual: r.cidade_atual == null ? null : Number(r.cidade_atual), cidadesFeitas: Number(r.cidades_feitas ?? 0),
 });
 
-// Busca que caiu rodando (o painel reiniciou no meio) é retomada até este número de vezes; na seguinte, vira `falhou`.
+// A search that fell while running (the dashboard restarted midway) is resumed up to this many times; on the next, it becomes `falhou`.
 export const MAX_RETOMADAS = 3;
 const ABERTAS = ["na-fila", "rodando"];
 
 /**
- * O andamento de uma busca do agente, para a tool ver_busca: a `id` dada ou, sem ela, a mais recente. Só leitura.
- * null se o agente não tem essa busca (ou nenhuma).
+ * Progress of an agent search, for the ver_busca tool: the given `id` or, without it, the most recent. Read only.
+ * null if the agent does not have this search (or any).
  */
 export async function verBusca(banco, agente, id = null) {
   const { rows: [r] } = id == null
@@ -129,7 +129,7 @@ export async function verBusca(banco, agente, id = null) {
   };
 }
 
-// As contagens de uma cidade somadas às das anteriores.
+// One city's counts added to the previous ones.
 function somarContagens(a, b) {
   if (!a) return b;
   const sairam = { ...a.sairam };
@@ -137,7 +137,7 @@ function somarContagens(a, b) {
   return { lidas: a.lidas + b.lidas, entraram: a.entraram + b.entraram, semSite: a.semSite + b.semSite, siteFraco: a.siteFraco + b.siteFraco, sairam };
 }
 
-// O Maps às vezes manda a cidade sem acento: compara sem caixa e sem acento.
+// Maps sometimes sends the city without accent: compares without case and accent.
 const chaveCidade = (t) => normalizar(t).normalize("NFD").replace(/\p{M}/gu, "");
 
 function cidadeAvulsa(c) {
@@ -148,10 +148,10 @@ function cidadeAvulsa(c) {
   return { nome: c.nome, lat: c.lat, lon: c.lon };
 }
 
-/** As cidades de uma busca sem cidade escolhida: as do nicho ou, se ele não tem, as padrão do agente (as listas). */
+/** The cities of a search without a chosen city: the niche's or, if it has none, the agent's default ones (the lists). */
 export const cidadesDoNicho = (nicho, listas) => (nicho.cidades?.length ? nicho.cidades : listas.cidades ?? []);
 
-// Sem `cidade`: as de cidadesDoNicho. Nome: do nicho, depois das listas. Objeto: `{ nome, lat, lon }` validado.
+// Without `cidade`: those of cidadesDoNicho. Name: from the niche, then the lists. Object: validated `{ nome, lat, lon }`.
 function cidadesDaBusca(nicho, listas, cidade) {
   if (cidade === undefined || cidade === null) {
     const cidades = cidadesDoNicho(nicho, listas);
@@ -169,19 +169,19 @@ function cidadesDaBusca(nicho, listas, cidade) {
 
 /**
  * @param {{ banco: { consultar: Function, transacao?: Function }, raiz: string, home?: string,
- *   executar?: Function, buscarHtml?: Function, agora?: () => number, cronometro?: () => number }} deps `cronometro`: ms, só para medir intervalos
+ *   executar?: Function, buscarHtml?: Function, agora?: () => number, cronometro?: () => number }} deps `cronometro`: ms, only for measuring intervals
  */
 export function criarBuscas({
   banco, raiz, home = homedir(), executar = executarPadrao, buscarHtml = buscarHtmlPadrao, agora = () => Date.now(),
   tetoPorCidade = TETO_POR_CIDADE, cronometro = () => performance.now(),
 }) {
-  // Um container por vez na instalação: as buscas entram numa fila em memória.
+  // One container at a time per installation: searches go into an in-memory queue.
   let cadeia = Promise.resolve();
   const agoraData = () => new Date(agora());
 
-  // O nome leva o projeto do banco: `recuperar` e o `rm -f` do teto só tocam containers desta instalação.
+  // The name carries the database project: `recuperar` and the cap's `rm -f` only touch this installation's containers.
   const nomeDoContainer = (id) => `${lerCliente(raiz).projetoBanco}-busca-${id}`;
-  // `docker rm -f` pelo executar injetado, com teto próprio: nem um rm travado segura a busca.
+  // `docker rm -f` through the injected executar, with its own cap: not even a stuck rm holds the search.
   const removerContainer = (nome) => new Promise((ok) => {
     const relogio = setTimeout(ok, TETO_RM);
     executar("docker", ["rm", "-f", nome], { tempo: TETO_RM }).catch(() => {}).finally(() => { clearTimeout(relogio); ok(); });
@@ -201,8 +201,8 @@ export function criarBuscas({
     return pasta;
   }
 
-  // O gosom numa cidade. `{ colhida, nota }`: colhida quando ele saiu com código 0 (o out.csv dela está completo);
-  // nota quando passou do teto ou saiu com erro. O out.csv, mesmo parcial, fica na pasta para a entrada da cidade.
+  // gosom in one city. `{ colhida, nota }`: colhida when it exited with code 0 (its out.csv is complete);
+  // nota when it passed the cap or exited with an error. The out.csv, even partial, stays in the folder for the city entry.
   async function colherCidade({ id, agente, nicho, profundidade }, cidade, n) {
     const nome = nomeDoContainer(id);
     const pasta = pastaDaCidade(agente, id, n);
@@ -210,7 +210,7 @@ export function criarBuscas({
     rmSync(join(pasta, "out.csv"), { force: true });
     writeFileSync(join(pasta, "queries.txt"), consultasDaCidade(nicho, cidade).join("\n") + "\n");
     const { cmd, args } = comandoGosom({ pasta, geo: geoDe(cidade), profundidade, nome });
-    // O teto é da busca, não do executar: a cidade fecha como esgotada mesmo que o `close` do cliente nunca venha.
+    // The cap is the search's, not executar's: the city closes as exhausted even if the client `close` never comes.
     const ctrl = new AbortController();
     let relogio;
     const estouro = new Promise((ok) => { relogio = setTimeout(() => ok({ codigo: null, esgotado: true }), tetoPorCidade); });
@@ -226,7 +226,7 @@ export function criarBuscas({
       clearTimeout(relogio);
     }
     if (r?.esgotado) {
-      // SIGKILL no cliente e, na hora, o container sai pelo nome: matar o `docker run` não para o container.
+      // SIGKILL on the client and, at once, the container leaves by name: killing `docker run` does not stop the container.
       ctrl.abort();
       await removerContainer(nome);
       return { colhida: false, nota: `${cidade.nome}: o gosom passou de 20 min e foi parado.` };
@@ -235,18 +235,18 @@ export function criarBuscas({
     return { colhida: true, nota: null };
   }
 
-  // As lojas do out.csv da cidade `n`; sem o arquivo, nenhuma.
+  // The stores of city `n`'s out.csv; without the file, none.
   function lojasDaCidade(agente, id, n) {
     const csv = join(pastaDaCidade(agente, id, n), "out.csv");
     return existsSync(csv) ? lerCsvGosom(readFileSync(csv, "utf8")) : [];
   }
 
-  // fila.mjs:44-83 do antigo, sobre o banco, para as lojas de uma cidade. `vistos` são os place_id dos CSVs das cidades
-  // anteriores desta busca (a "duplicada no CSV" vale entre cidades). `gravar(q, contagens)` roda na mesma transação dos
-  // inserts: a cidade entra inteira junto com o andamento da busca, ou nada dela entra.
+  // The old fila.mjs:44-83, over the database, for one city's stores. `vistos` are the place_ids of the CSVs of previous
+  // cities of this search (the "duplicate in CSV" applies across cities). `gravar(q, counts)` runs in the same transaction as the
+  // inserts: the city goes in whole together with the search progress, or nothing of it goes in.
   async function encherFila({ agente, nicho, listas, limites, lojas, vistos, gravar }) {
     const opcoes = { nicho, limites };
-    // Os leads em `fila` do nicho que voltaram na busca ganham nota, avaliações e foto novas (o `--completar` do antigo).
+    // The niche's `fila` leads that came back in the search get new rating, reviews and photo (the old `--completar`).
     const naFila = await listarLeads(banco, { agente, nicho: nicho.slug, etapas: ["fila"] });
     const { mudados } = completarFila(naFila, lojas, opcoes);
     for (const l of mudados) await mudarLead(banco, l.id, (lead) => { completarFila([lead], lojas, opcoes); });
@@ -259,7 +259,7 @@ export function criarBuscas({
     const candidatos = [];
     let devolvido = cronometro();
     for (const loja of lojas) {
-      // Conferir as lojas é trabalho direto no processo do painel: a cada 50 ms ele volta a atender.
+      // Checking stores is direct work in the dashboard process: every 50 ms it goes back to serving.
       if (cronometro() - devolvido > 50) { await new Promise((ok) => setImmediate(ok)); devolvido = cronometro(); }
       if (vistos.has(loja.id)) { sai("duplicada no CSV"); continue; }
       vistos.add(loja.id);
@@ -295,7 +295,7 @@ export function criarBuscas({
           cidade: loja.cidade, categoria: loja.categoria, site: loja.site, endereco: loja.endereco, nota: loja.nota,
           avaliacoes: loja.avaliacoes, foto: loja.foto, grupo, motivo, etapa: "fila",
         });
-        // O place_id já foi conferido acima: o que sobra de conflito é outra loja da mesma busca com o mesmo telefone.
+        // The place_id was already checked above: what is left of conflict is another store of the same search with the same phone.
         if (id === null) { saidas["telefone repetido"] = (saidas["telefone repetido"] || 0) + 1; continue; }
         if (grupo === "sem-site") semSite++;
         else siteFraco++;
@@ -310,7 +310,7 @@ export function criarBuscas({
   async function rodar(trabalho) {
     const { id, agente, cidades } = trabalho;
     try {
-      // Retomada: o andamento vem do banco. `inicio` fica o da primeira vez (o teto de espera do deploy conta dele).
+      // Resume: progress comes from the database. `inicio` stays the first time's (the deploy's wait cap counts from it).
       const { rows: [atual] } = await banco.consultar(
         "update prospeccao_buscas set estado = 'rodando', inicio = coalesce(inicio, $2), fim = null where id = $1 returning cidades_feitas, colhidas, contagens, erro",
         [id, agoraData()]);
@@ -318,7 +318,7 @@ export function criarBuscas({
       const colhidas = new Set((Array.isArray(atual?.colhidas) ? atual.colhidas : []).map(Number));
       let contagens = atual?.contagens ?? null;
       const notas = atual?.erro ? [atual.erro] : [];
-      // "duplicada no CSV" entre cidades: os place_id das cidades que já entraram, relidos do disco.
+      // "duplicate in CSV" across cities: the place_ids of already entered cities, reread from disk.
       const vistos = new Set();
       for (let n = 0; n < feitas; n++) for (const loja of lojasDaCidade(agente, id, n)) vistos.add(loja.id);
 
@@ -336,7 +336,7 @@ export function criarBuscas({
         const erroAte = notas.length ? notas.join(" ") : null;
         const daCidade = await encherFila({
           ...trabalho, lojas, vistos,
-          // Só grava se ninguém gravou esta cidade antes: a mesma cidade nunca entra duas vezes nas contagens.
+          // Only writes if nobody wrote this city before: the same city never enters the counts twice.
           gravar: async (q, c) => {
             const r = await q("update prospeccao_buscas set cidades_feitas = $2, contagens = $3, erro = $4 where id = $1 and cidades_feitas = $5",
               [id, n + 1, JSON.stringify(somarContagens(contagens, c)), erroAte, n]);
@@ -361,21 +361,21 @@ export function criarBuscas({
     }
   }
 
-  // As buscas que este processo já pôs na fila: o `recuperar` da subida não as toma por sobra de um painel anterior.
+  // The searches this process already queued: the start `recuperar` does not take them as leftovers of a previous dashboard.
   const deste = new Set();
   const enfileirar = (trabalho) => {
     deste.add(trabalho.id);
     cadeia = cadeia.then(() => rodar(trabalho));
   };
 
-  // O que a busca precisa do nicho e da ficha do agente, lido agora.
+  // What the search needs from the niche and the agent sheet, read now.
   function montarTrabalho({ id, agente, nicho, listas, cidades }) {
     const bloco = lerAgentes(raiz)[agente]?.prospeccao ?? PROSPECCAO_PADRAO;
     const profundidade = nicho.profundidade ?? bloco.busca?.profundidade ?? PROSPECCAO_PADRAO.busca.profundidade;
     return { id, agente, nicho, listas, limites: bloco.fila, cidades, profundidade };
   }
 
-  // Uma busca que a subida achou aberta: volta para a fila a partir da primeira cidade sem leads gravados, ou fecha.
+  // A search the start found open: goes back to the queue from the first city without stored leads, or closes.
   async function retomar(r) {
     const id = Number(r.id);
     const cidades = Array.isArray(r.cidades) ? r.cidades : [];
@@ -383,7 +383,7 @@ export function criarBuscas({
     const fechar = (estado, texto) => banco.consultar(
       "update prospeccao_buscas set estado = $2, erro = $3, cidade_atual = null, fim = $4 where id = $1", [id, estado, texto, agoraData()]);
     if (!idValido(r.agente) || !cidades.length) return fechar("interrompida", r.erro ?? null);
-    // Só conta como retomada a que caiu rodando: a que estava só na fila nunca começou.
+    // Only the one that fell while running counts as resumed: one only queued never started.
     const retomadas = Number(r.retomadas ?? 0) + (r.estado === "rodando" ? 1 : 0);
     if (retomadas > MAX_RETOMADAS) {
       const onde = cidades[r.cidade_atual ?? feitas]?.nome;
@@ -398,7 +398,7 @@ export function criarBuscas({
   }
 
   return {
-    /** Põe a busca na fila e volta logo: `{ id, avisos }`. Só nicho `ativo`. */
+    /** Puts the search in the queue and returns at once: `{ id, avisos }`. Only `ativo` niche. */
     async iniciar({ agente, nicho: slug, cidade, rodada = null }) {
       if (!idValido(agente)) throw erro(400, "Agente inválido.");
       const nicho = await lerNicho(banco, agente, slug);
@@ -420,9 +420,9 @@ export function criarBuscas({
     },
 
     /**
-     * Na subida: o que estava na fila ou rodando volta para a fila desta subida, da primeira cidade sem leads gravados;
-     * as cidades já colhidas reaproveitam o out.csv. Sem cidades, ou com o nicho fora de `ativo`, vira `interrompida`;
-     * caída mais de MAX_RETOMADAS vezes, `falhou`. O container que sobrou sai antes. Volta quantas buscas tratou.
+     * On start: what was queued or running goes back to this start's queue, from the first city without stored leads;
+     * already harvested cities reuse out.csv. Without cities, or with the niche out of `ativo`, becomes `interrompida`;
+     * fallen more than MAX_RETOMADAS times, `falhou`. The leftover container leaves first. Returns how many searches it handled.
      */
     async recuperar() {
       const { rows } = await banco.consultar("select * from prospeccao_buscas where estado = any($1) order by id", [ABERTAS]);
@@ -434,7 +434,7 @@ export function criarBuscas({
       return sobras.length;
     },
 
-    /** As `n` buscas mais recentes do agente, da mais nova para a mais velha. */
+    /** The agent's `n` most recent searches, newest to oldest. */
     async ultimas(agente, n = 10) {
       const { rows } = await banco.consultar("select * from prospeccao_buscas where agente = $1 order by id desc limit $2", [agente, n]);
       return rows.map(paraBusca);

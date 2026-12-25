@@ -1,9 +1,9 @@
-// Captura do microfone fora da thread da tela: junta as amostras em blocos de ~40 ms e manda para a página.
-// Roda dentro do AudioWorklet (escopo global próprio), por isso não importa nada.
+// Microphone capture off the screen thread: joins samples in ~40 ms blocks and sends to page.
+// Runs inside AudioWorklet (own global scope), so imports nothing.
 class CapturaDeVoz extends AudioWorkletProcessor {
   constructor() {
     super();
-    // 40 ms na taxa do contexto (16 kHz: 640 amostras).
+    // 40 ms at context rate (16 kHz: 640 samples).
     this.tamanho = Math.round(sampleRate * 0.04);
     this.bloco = new Float32Array(this.tamanho);
     this.usado = 0;

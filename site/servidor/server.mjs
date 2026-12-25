@@ -165,39 +165,39 @@ import { comprimivel, criarCompressao, formaAceita } from './compressao.mjs';
 const PASTA = dirname(fileURLToPath(import.meta.url));
 const PUBLICA = resolve(PASTA, '../publico');
 const COMUM = resolve(PASTA, '../../ops/comum');
-// Páginas html: rota -> arquivo em site/publico/. Passam por pagina(), que encaixa o trilho.
+// html pages: route -> file in site/publico/. They go through pagina(), which fits in the trail.
 export const PAGINAS = {
   '/': 'equipe.html', '/mapa': 'index.html', '/conexoes': 'conexoes.html', '/configuracoes': 'configuracoes.html', '/ajustes': 'ajustes.html', '/perfil': 'perfil.html', '/memoria': 'memoria.html', '/projetos': 'projetos.html', '/pessoas': 'pessoas.html',
   '/skill': 'skill.html', '/conversa': 'conversa.html', '/vps': 'vps.html', '/whatsapp': 'whatsapp.html',
-  // Tela de rotinas (peça 11): só com o módulo rotinas, lido a cada pedido, e só o dono.
+  // Routines screen (piece 11): only with the rotinas module, read on each request, and only the owner.
   '/rotinas': 'rotinas.html',
-  // Monitor: o que os agentes responderam, falharam e gastaram. Só o dono; o item fica no menu da pessoa.
+  // Monitor: what agents answered, failed and spent. Only the owner; the item stays in the person's menu.
   '/monitor': 'monitor.html',
-  // Quadro do Desenvolvedor (entrega 1): só com o módulo desenvolvedor, lido a cada pedido, e só o dono.
+  // Developer board (delivery 1): only with the desenvolvedor module, read on each request, and only the owner.
   '/quadro': 'quadro.html',
-  // Quadro de leads do agente de Prospecção: só com o módulo prospeccao, lido a cada pedido, e só o dono.
+  // Prospecting agent's leads board: only with the prospeccao module, read on each request, and only the owner.
   '/prospeccao': 'quadro-leads.html',
-  // Criar e configurar agente: só o dono (a API recusa os outros); o trilho acende a Equipe.
+  // Create and configure agent: only the owner (the API refuses others); the trail lights up Team.
   '/agentes/novo': 'agente-novo.html', '/agente': 'agente.html',
 };
-// Os dois módulos de navegador que ficam em ops/comum porque o backend também os importa.
+// The two browser modules that live in ops/comum because the backend also imports them.
 const COMUNS = { '/diff.mjs': 'diff.mjs', '/fila-modelo.mjs': 'fila-modelo.mjs' };
-// `?v=` nos endereços do painel, para o navegador guardar JS, CSS e fonte entre páginas (site/servidor/versao-estatica.mjs).
+// `?v=` on the dashboard addresses, for the browser to keep JS, CSS and fonts between pages (site/servidor/versao-estatica.mjs).
 const VERSAO = criarVersaoEstatica({ pastas: [PUBLICA], arquivos: Object.fromEntries(Object.entries(COMUNS).map(([e, n]) => [e, resolve(COMUM, n)])) });
-// O quadro por agente, no lugar do de três raias, para o Desenvolvedor com o chat das tarefas ligado (esteira.chat).
+// The per-agent board, in place of the three-lane one, for the Developer with the tasks chat on (esteira.chat).
 const QUADRO_POR_AGENTE = 'quadro-agentes.html';
 const comprimir = criarCompressao();
-// Todo o resto de site/publico/ sai por extensão, com sessão. Html só pela tabela PAGINAS.
+// All the rest of site/publico/ goes out by extension, with a session. Html only through the PAGINAS table.
 const TIPOS = {
   '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.ttf': 'font/ttf', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg',
 };
-// Imagem do painel montada no JS (personagem, ícone) não leva `?v=`: em vez de `no-store`, fica um dia guardada e mais uma
-// semana servindo enquanto o navegador confere por trás, com ETag para a conferência voltar 304 sem corpo.
+// Dashboard image built in JS (character, icon) takes no `?v=`: instead of `no-store`, it stays kept one day and another
+// week serving while the browser checks behind, with ETag so the check returns 304 without body.
 const IMAGEM_GUARDADA = 'private, max-age=86400, stale-while-revalidate=604800';
-// Caminho de um arquivo estático em site/publico/, ou null. Barra `..`, nomes que começam com _ ou .,
-// testes e qualquer coisa que saia da pasta.
-// O caminho como o arquivoPublico o resolve (decodificado, caixa baixa); se não decodifica, vale o bruto.
+// Path of a static file in site/publico/, or null. Bars `..`, names starting with _ or .,
+// tests and anything leaving the folder.
+// The path as arquivoPublico resolves it (decoded, lowercase); if it does not decode, the raw one counts.
 function caminhoDecodificado(caminho) {
   try { return decodeURIComponent(caminho).toLowerCase(); } catch { return caminho; }
 }
@@ -214,42 +214,42 @@ function arquivoPublico(caminho) {
   if (!arquivo.startsWith(PUBLICA + sep)) return null;
   return { arquivo, tipo };
 }
-// Pré-carregamento (Speculation Rules): passar o mouse num link do painel já monta a página ao fundo, e o clique troca
-// na hora. A Tela fica fora (abriria a conexão do noVNC à toa), assim como o login, as APIs e o noVNC. O `/mapa?fila` também: abre a gaveta e marca os avisos como lidos. Página
-// pré-carregada fica oculta, então o ping de presença do push não roda; os POSTs do painel só saem com clique.
+// Prerendering (Speculation Rules): hovering a dashboard link already builds the page in the background, and the click switches
+// at once. Screen stays out (it would open the noVNC connection for nothing), as do login, APIs and noVNC. `/mapa?fila` too: opens the drawer and marks the notices read. A prerendered
+// page stays hidden, so the push presence ping does not run; the dashboard POSTs only go out with a click.
 const ESPECULACAO = JSON.stringify({
   prerender: [{
     where: { and: [{ href_matches: '/*' }, { not: { href_matches: ['/whatsapp', '/whatsapp\\?*', '/canal-whatsapp', '/canal-whatsapp\\?*', '/vps', '/vps\\?*', '/mapa\\?fila*', '/entrar', '/entrar\\?*', '/entrar/*', '/api/*', '/tela/*'] } }] },
     eagerness: 'moderate',
   }],
 });
-// A barra lateral (trilho.html) é uma só: cada página traz a marca <!--trilho--> e o servidor a encaixa,
-// acendendo o item da página pedida. O item Tela já sai pronto daqui: visível para o dono, fora do HTML
-// para os outros. Decidir no navegador fazia o trilho pular a cada página e sumir com o item quando a checagem demorava.
+// The sidebar (trilho.html) is one: each page brings the <!--trilho--> mark and the server fits it in,
+// lighting up the item of the requested page. The Screen item already comes ready from here: visible for the owner, out of the HTML
+// for others. Deciding in the browser made the trail jump on each page and vanish with the item when the check took long.
 const TRILHO_ATIVO = { '/': 'equipe', '/mapa': 'mapa', '/conexoes': 'conexoes', '/configuracoes': 'configuracoes', '/ajustes': 'ajustes', '/skill': 'skills', '/projetos': 'projetos', '/pessoas': 'pessoas', '/perfil': 'perfil', '/memoria': 'memoria', '/vps': 'tela', '/whatsapp': 'whatsapp', '/rotinas': 'rotinas', '/monitor': 'monitor', '/quadro': 'equipe', '/prospeccao': 'equipe', '/agentes/novo': 'equipe', '/agente': 'equipe' };
 async function pagina(arquivo, caminho, dono = false, fila = false, rotinas = false, ocultar = [], idioma = 'pt', raiz = null, { consulta = '', navegador = '' } = {}) {
-  // O fuso vai no <html>, como o idioma; `data-fuso-vazio` pede à página o do aparelho (instalação nova, só com o dono).
+  // The time zone goes on <html>, like the language; `data-fuso-vazio` asks the page for the device one (new installation, only with the owner).
   const html = (await readFile(resolve(PUBLICA, arquivo), 'utf8')).replace('<html lang="pt-BR"', `$& data-fuso="${fusoDe(raiz)}"${dono && semFusoEscolhido(raiz) ? ' data-fuso-vazio' : ''}`);
   if (!html.includes('<!--trilho-->')) return traduzirHtml(idioma, html);
   let trilho = await readFile(resolve(PUBLICA, 'trilho.html'), 'utf8');
-  // Itens só do dono (Tela, WhatsApp) levam data-dono; o de Propostas leva data-fila e só aparece com a fila de várias pessoas (ops/empresa/fila-multipessoa.mjs).
+  // Owner-only items (Screen, WhatsApp) carry data-dono; the Proposals one carries data-fila and only appears with the multi-person queue (ops/empresa/fila-multipessoa.mjs).
   trilho = dono ? trilho.replace(/(<a [^>]*) data-dono hidden>/g, '$1>') : trilho.replace(/^<a [^>]*data-dono.*\r?\n/gm, '');
   trilho = fila ? trilho.replace(/(<a [^>]*) data-fila hidden>/g, '$1 data-fila>') : trilho.replace(/^<a [^>]*data-fila.*\r?\n/gm, '');
-  // Rotinas fica no trilho principal, só para o dono (data-dono) e com a tela ligada; desligada, o item sai inteiro.
+  // Routines stays in the main trail, only for the owner (data-dono) and with the screen on; off, the item leaves whole.
   if (!rotinas) trilho = trilho.replace(/^<a [^>]*data-rotinas.*\r?\n/gm, '');
-  // Telas que o workspace tirou do painel (config/cliente.json > ocultar) saem do menu inteiras.
+  // Screens the workspace removed from the dashboard (config/cliente.json > ocultar) leave the menu entirely.
   for (const s of ocultar) trilho = trilho.replace(new RegExp(`^<a [^>]*data-s="${s}".*\r?\n`, 'm'), '');
-  // A versão do painel com que esta página saiu: a pílula "Nova versão do painel" compara com /api/versao-painel.
+  // The dashboard version this page came out with: the "New dashboard version" pill compares with /api/versao-painel.
   trilho = trilho.replace('data-versao=""', `data-versao="${VERSAO.geral()}"`);
-  // O quadro por agente é do agente: acende o rosto dele na lista (trilho.js), e não a Equipe.
+  // The per-agent board belongs to the agent: lights up its face on the list (trilho.js), not Team.
   const doAgente = arquivo === QUADRO_POR_AGENTE ? new URLSearchParams(consulta).get('agente') : null, ativo = TRILHO_ATIVO[caminho];
   const aceso = /^[\w-]+$/.test(doAgente ?? '') ? trilho.replace('id="sb-lista"', `id="sb-lista" data-atual="${doAgente}"`) : trilho.replace(`data-s="${ativo}"`, `data-s="${ativo}" aria-current="page"`);
   const pronta = traduzirHtml(idioma, html.replace('<!--trilho-->', () => aceso));
-  // Módulos e leituras da página pedidos já no <head>, em vez de em cascata.
+  // Page modules and reads requested already in <head>, instead of in cascade.
   return adiantar(pronta, { caminho, consulta, idioma, versao: VERSAO, navegador });
 }
-// O manifest e os ícones são buscados sem cookie pelo navegador, e a página de entrar usa a fonte e a malha; o service worker precisa da raiz
-// para valer no painel todo. Nada aqui tem dado.
+// The manifest and icons are fetched without cookie by the browser, and the sign-in page uses the font and mesh; the service worker needs the root
+// to apply to the whole dashboard. Nothing here has data.
 const PUBLICOS = {
   '/entrar.css': ['entrar.css', 'text/css; charset=utf-8'],
   '/entrar.js': ['entrar.js', 'text/javascript; charset=utf-8'],
@@ -270,25 +270,25 @@ const PUBLICOS = {
   '/icone-mascara.png': ['icone-mascara.png', 'image/png'],
   '/icone-apple.png': ['icone-apple.png', 'image/png'],
 };
-// Base64 ocupa 4/3 do áudio, mais a moldura do JSON.
+// Base64 takes 4/3 of the audio, plus the JSON frame.
 const LIMITE_CORPO_AUDIO = Math.ceil(MAX_AUDIO_BYTES * 4 / 3) + 1024;
-// Uma conversa inteira vai a cada gravação: 100 mensagens com passos passam de 256 KB.
+// A whole conversation goes on each write: 100 messages with steps pass 256 KB.
 const LIMITE_CONVERSA = 2 * 1048576;
 const CSP = "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' blob:; form-action 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'";
-// O noVNC pinta os retângulos JPEG/PNG do servidor carregando-os como <img src="data:...">; sem data: a fila de
-// desenho trava e a tela fica cinza. Só /vps abre essa exceção.
+// noVNC paints the server's JPEG/PNG rectangles by loading them as <img src="data:...">; without data: the draw
+// queue locks and the screen goes gray. Only /vps opens this exception.
 const CSP_VPS = CSP.replace("img-src 'self' blob:", "img-src 'self' blob: data:");
-// Voz: o navegador fala direto com o Google por WebSocket. Só a /conversa do dono, com o módulo voz ligado; desligado, vale a CSP de sempre.
+// Voice: the browser talks straight to Google by WebSocket. Only the owner's /conversa, with the voz module on; off, the usual CSP applies.
 const CSP_VOZ = CSP.replace("connect-src 'self'", "connect-src 'self' wss://generativelanguage.googleapis.com");
 const ROTA_VOZ_PERFIL = '/api/perfil/voz';
 const ROTAS_VOZ = ['/api/agente/voz/iniciar', '/api/agente/voz/contexto', '/api/agente/voz/ferramenta', '/api/agente/voz/fala', '/api/agente/voz/encerrar'];
-// Por https a sessão anda no nome __Host-, que o navegador só aceita do próprio host: um app aberto num subdomínio (porta-dos-apps.mjs)
-// punha outro painel_sessao por cima e derrubava o login. Em http, onde esse nome não existe, é o de sempre.
+// Over https the session goes under the __Host- name, which the browser only accepts from the host itself: an app opened on a subdomain (porta-dos-apps.mjs)
+// put another painel_sessao on top and broke the login. Over http, where that name does not exist, it is the usual one.
 const COOKIE = 'painel_sessao', COOKIE_HTTPS = `__Host-${COOKIE}`;
 const SESSAO_MS = 90 * 24 * 3600000;
-// Quanto uma chamada de /api/claude-contas/esperar segura o pedido: abaixo do minuto de proxies e navegadores.
+// How long an /api/claude-contas/esperar call holds the request: below the minute of proxies and browsers.
 const ESPERA_DO_LOGIN_MS = 50_000;
-// Erros do ops/empresa/brain.mjs são frases curtas sem status: o painel dá o status pela frase.
+// ops/empresa/brain.mjs errors are short sentences without status: the dashboard gives the status from the sentence.
 function erroDaFila(falha) {
   if (falha.status) return falha;
   if (/o arquivo mudou desde a proposta/.test(falha.message)) return erro(409, 'O arquivo mudou desde a proposta. Recuse e peça de novo.');
@@ -305,20 +305,20 @@ function cookieSessao(cabecalho, procurado = COOKIE) {
   }
   return '';
 }
-// Quem entrou antes do nome novo ainda traz o antigo: ele vale até a pessoa entrar de novo ou sair. Em http o novo é ignorado: ali
-// quem o tivesse posto seria outro programa em localhost.
+// Whoever signed in before the new name still brings the old one: it counts until the person signs in again or out. Over http the new one is ignored: there
+// whoever had set it would be another program on localhost.
 const tokenDaSessao = (cabecalho, https) => (https && cookieSessao(cabecalho, COOKIE_HTTPS)) || cookieSessao(cabecalho);
 const semSessao = (nome, https) => `${nome}=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0${https ? '; Secure' : ''}`;
-// Marca da sessão que o JS da página lê (pegar-rapido.mjs): os dados que o navegador guarda ficam num cache com ela no
-// nome, então outra sessão (outra pessoa no mesmo navegador) nunca abre o guardado da anterior. Não dá acesso a nada:
-// o servidor não a lê, e ela é um hash do token, não o token.
+// Session mark the page JS reads (pegar-rapido.mjs): the data the browser keeps stays in a cache with it in the
+// name, so another session (another person in the same browser) never opens the previous one's. Gives access to nothing:
+// the server does not read it, and it is a hash of the token, not the token.
 const COOKIE_VISTA = 'painel_vista';
 const vistaDe = token => sha(`painel-vista\0${token}`).slice(0, 24);
 
-// `dominio` é o endereço público do túnel (PAINEL_DOMINIO): atrás do Cloudflare o Origin é ele, por https.
+// `dominio` is the tunnel's public address (PAINEL_DOMINIO): behind Cloudflare the Origin is it, over https.
 function origemPermitida(pedido, dominio = null) {
   if (!pedido.headers.origin) return true;
-  // Com Referrer-Policy no-referrer o navegador envia Origin: null nos formulários da própria página.
+  // With Referrer-Policy no-referrer the browser sends Origin: null on the page's own forms.
   if (pedido.headers.origin === 'null') return pedido.headers['sec-fetch-site'] === 'same-origin';
   let origem;
   try { origem = new URL(pedido.headers.origin); } catch { return false; }
@@ -338,29 +338,29 @@ function proteger(resposta) {
   resposta.setHeader('X-Content-Type-Options', 'nosniff');
   resposta.setHeader('Referrer-Policy', 'no-referrer');
   resposta.setHeader('Content-Security-Policy', CSP);
-  // Os logins abrem outra aba e o painel precisa seguir com ela na mão: daí o allow-popups.
+  // The logins open another tab and the dashboard needs to keep it in hand: hence allow-popups.
   resposta.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
   resposta.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
-  // Por esta marca o navegador dos agentes reconhece o painel em qualquer endereço e sai dele (ops/conexoes/navegador-trava.mjs).
+  // By this mark the agents' browser recognizes the dashboard at any address and leaves it (ops/conexoes/navegador-trava.mjs).
   resposta.setHeader('Server-Timing', MARCA);
 }
 
-// O git pode levar segundos (push sem rede, rebase): roda o git-sync num processo à parte para o painel seguir respondendo.
-// Sem `mensagem` o commit diz o que mudou ("Update MEMORY.md"); o autor é sempre o dono (config/identidade-git.json).
+// git may take seconds (push without network, rebase): runs git-sync in a separate process so the dashboard keeps answering.
+// Without `mensagem` the commit says what changed ("Update MEMORY.md"); the author is always the owner (config/identidade-git.json).
 export function sincronizarEmFilho({ raiz, mensagem, apenas }) {
   return new Promise((ok, falha) => execFile(process.execPath, [resolve(PASTA, '../../ops/empresa/git-sync.mjs'), '--raiz', raiz, ...(mensagem ? ['--mensagem', mensagem] : []), '--apenas', apenas.join(',')], { timeout: 150000 }, (problema, saida) => {
-    // O script sai com 2 quando há alerta, mas o resultado continua na saída.
+    // The script exits with 2 when there is an alert, but the result stays in the output.
     try { ok(JSON.parse(saida)); } catch { falha(problema ?? new Error('git-sync sem resultado')); }
   }));
 }
 
-// Para onde o login OAuth de uma fonte volta. Local: http no próprio host. Pela VPS (PAINEL_DOMINIO), só o pedido que
-// chegou pelo túnel com o host do domínio volta, e por https: é o endereço que o app de fora (Linear etc.) alcança.
+// Where a source's OAuth login returns to. Local: http on the host itself. Through the VPS (PAINEL_DOMINIO), only the request that
+// arrived by the tunnel with the domain host returns, and over https: it is the address the outside app (Linear etc.) reaches.
 export function enderecoDeRetorno(pedido) {
   const origem = origemDoPainel(pedido);
   return origem && `${origem}/api/fontes/retorno`;
 }
-// `portas`: só estas valem no próprio host. Sem elas um programa desta máquina pediria a volta para a porta dele.
+// `portas`: only these count on the host itself. Without them a program on this machine would ask the return to its port.
 export function origemDoPainel({ host, dominio, doTunel, portas = null }) {
   const h = String(host ?? '').trim().toLowerCase(), local = /^(?:localhost|127\.0\.0\.1):(\d+)$/.exec(h);
   if (local) return !portas || portas.includes(Number(local[1])) ? `http://${h}` : null;
@@ -368,27 +368,27 @@ export function origemDoPainel({ host, dominio, doTunel, portas = null }) {
   return null;
 }
 
-// `doRoot`: onde o terminal do dono deixa o bilhete e o código no container, e de quem tem de ser o arquivo (bilhete.mjs).
+// `doRoot`: where the owner's terminal leaves the ticket and code in the container, and whose the file must be (bilhete.mjs).
 export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, uid: 0 }, buscarGoogle = (...a) => fetch(...a), autonomia: autonomiaDada = null, telaVps = criarTela(), agora = () => Date.now(), env, prospeccao = criarProspeccao({ env: env ?? process.env }), canalWhatsapp = criarCanalWhatsapp({ raiz, agora }), agente = criarAgente({ raiz, env }), sincronizar = sincronizarEmFilho, reiniciar = reiniciarServicos, regenerarConfig = null, validador = null, comandoGateway = undefined, esperaPareamentoMs = undefined, buscarMcp = fetch, buscarProvedor = fetch, loginGithub = criarLoginGithub({ env: env ?? process.env }), pausaSync = 1000, periodoVarredura = 60000, buscar, buscarTelegram, telegram = criarTelegram({ raiz, ambiente: env ?? process.env, buscar: buscarTelegram, agora }), audio = { ligado: () => audioLigado(env ?? process.env), transcrever: (dados) => transcrever(dados, { ambiente: env ?? process.env }) }, conferirTelegram = false, conferirWhatsapp = false, retomar = (r, decisao) => retomarNoCanal(raiz, r, decisao), retomarColaborador = (r, decisao) => retomarPedido({ raiz, aprovacao: r, decisao }), estadoOpenClaw, buscarContas, buscarMarcas, buscarFontes, buscarApps = fetch, buscarGithub = fetch, ownersLogin = ownersGithub, banco = bancoPreguicoso({ raiz, env: env ?? process.env }), fila = filaNoBanco(typeof banco === 'function' ? banco : async () => banco), conversas = criarConversas(banco), aprovacoes = registroNoBanco(banco), push = criarPush({ raiz, abrirBanco: banco, env: env ?? process.env }), gastos = criarGastos(banco), claudeCode = criarClaudeCode({ raiz, env: env ?? process.env, estadoPassos: () => estadoOpenClaw ?? estadoDoOpenClaw() }), limitesProvedores = criarLimitesProvedores({ raiz, env: env ?? process.env, agora }), sinais = sinaisNoBanco(banco), uso = usoNoBanco(banco), sino = dispensadosNoBanco(typeof banco === 'function' ? banco : async () => banco), ocupacao = null, fontes = criarFontes({ raiz, env: env ?? process.env, buscar: buscarFontes, buscarMarcas: buscarFontes, pausa: buscarFontes ? async () => {} : undefined }),
   conectarVoz, voz = criarVoz({ env: env ?? process.env, agora, conectar: conectarVoz, ajustes: () => lerVozDoCliente(raiz), panorama: ({ pessoa, camadas }) => iniciarPanorama({ fontes: fontesDaPessoa({ raiz, pessoa, dono: true, env: env ?? process.env }).filter((f) => f.id === 'pessoa' || camadas?.[f.id] !== false) }) }), casaClaude = homedir(), deploy = criarLeitorDoDeploy({ motor: raizDoMotor() }), loginClaude = criarLoginClaude({ home: casaClaude, env: env ?? process.env }), esteira: esteiraInjetada, preferenciasDeAviso: preferenciasInjetadas = null, recomecarSessoes = null, buscasDaProspeccao: buscasInjetadas, conexaoDaProspeccao: conexaoInjetada, acordarDaProspeccao: acordarInjetado, printsDaProspeccao: printsInjetados, turnosDoChat = criarTurnosEmCurso({ pasta: PASTA_DOS_TURNOS(raiz) }), lerGateway = null, pararUnidade = pararScopeDoChat, abortarNoGateway = (t) => abortarTurnoNoGateway({ raiz, entrada: t.entrada ?? t.dono, conversa: t.conversa.toLowerCase(), env: env ?? process.env }), matarOrfao = (t) => matarClaudeOrfao({ pid: t.processo.pid, marca: t.conversa }), esperasDaRetomada = {} }) {
-  // Estado do Telegram para o bloco Saúde. Perguntar ao bot custa uma ida à rede, então fica
-  // guardado por um minuto e é renovado em segundo plano: a leitura do painel nunca espera por ele.
-  const logosFalhas = new Map(); // logo de app do catálogo que não veio: slug -> hora da tentativa
+  // Telegram state for the Health block. Asking the bot costs a network trip, so it stays
+  // kept for one minute and is renewed in the background: the dashboard read never waits for it.
+  const logosFalhas = new Map(); // catalog app logo that did not come: slug -> time of the attempt
   const canal = { estado: undefined, quando: -Infinity, lendo: false };
-  // Conversa em andamento segura o deploy automático (ops/operacao/ocupado.mjs); sem `ocupacao` (testes) não marca nada.
+  // A running conversation holds the automatic deploy (ops/operacao/ocupado.mjs); without `ocupacao` (tests) marks nothing.
   const durante = (fn, opcoes) => (ocupacao ? ocupacao.durante(fn, opcoes) : fn());
-  // Quem está usando o Claude ou o OpenCode agora: o que roda no Claude Code conta sozinho; no gateway, só o modelo do OpenCode.
+  // Who is using Claude or OpenCode now: what runs on Claude Code counts alone; on the gateway, only the OpenCode model.
   const usoRecente = claudeCode.usoRecente ?? criarUsoRecente({ agora });
   const noGateway = (escolha, fn) => (provedorDe(escolha?.modelo) === 'opencode-go' ? usoRecente.durante(fn) : fn());
-  // Config nova do gateway, gerada e validada antes de valer (ops/operacao/timer.mjs); com `validador`, sem subir o CLI a cada vez.
+  // New gateway config, generated and validated before counting (ops/operacao/timer.mjs); with `validador`, without starting the CLI each time.
   const regenerar = regenerarConfig ?? gerarConfigPeloGatewayAssincrono(raiz, { validador });
-  // Retomar depois de reiniciar (retomar-chat.mjs): os turnos que o painel anterior deixou no meio. A rota de cada motor grava o
-  // turno em curso (turnosDoChat.abrir) e o apaga quando a troca já está no banco; o que sobrou é retomado na subida
-  // (servidor.retomarChat, chamado por iniciar()). Aqui fica o que a rota faz depois da resposta: banco, gasto, rotina e push.
+  // Resume after restarting (retomar-chat.mjs): the turns the previous dashboard left midway. Each engine's route writes the
+  // running turn (turnosDoChat.abrir) and deletes it when the exchange is already in the database; what is left is resumed on start
+  // (servidor.retomarChat, called by iniciar()). Here is what the route does after the reply: database, spend, routine and push.
   const estadoDosPassos = () => estadoOpenClaw ?? estadoDoOpenClaw();
-  // As do meio que o agente não chegou a ler (`naoLidas` do claude-code.mjs): ficam na conversa depois da resposta, como perguntas
-  // pendentes (`naoLida`), para não sumirem se a página recarregar antes da resposta HTTP. A página viva as põe de volta na fila
-  // dela e o próximo salvar regrava a conversa sem elas; a que abre depois as mostra com o botão Mandar (conversa.js).
+  // The midway ones the agent did not get to read (claude-code.mjs `naoLidas`): stay in the conversation after the reply, as pending
+  // questions (`naoLida`), so they do not vanish if the page reloads before the HTTP response. The live page puts them back in its
+  // queue and the next save rewrites the conversation without them; one opening later shows them with the Send button (conversa.js).
   const pendentesDoMeio = (r) => (Array.isArray(r?.naoLidas) ? r.naoLidas : []).filter(m => typeof m?.texto === 'string' && m.texto.trim()).map(m => ({ role: 'user', texto: m.texto, naoLida: true, ...(Number.isFinite(m.quando) && { quando: m.quando }), ...(m.anexos?.length && { anexos: m.anexos.map(nome => ({ nome })) }) }));
   const horaDaTroca = (agente, falas, desde) => (agente && esteiraLigada() && chatLigado(raiz, agente) ? comHora(falas, desde, agora()) : falas);
   const gravarRetomado = async (t, r) => {
@@ -402,31 +402,31 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
       await conversas.registrar(t.dono, { id: t.conversa, projeto: typeof t.projeto === 'string' ? t.projeto : null, modelo: t.motor === 'claude-code' ? (t.modelo ?? null) : (t.escolha?.modelo ?? null), esforco: (t.motor === 'claude-code' ? t.esforco : t.escolha?.esforco) ?? null, ...(t.agente && { agente: t.agente }), ...(comConta && { contaClaude: t.conta }), mensagens: [...horaDaTroca(t.agente, trocaDoTurno(pergunta, r, fala), t.comecou ?? t.desde), ...pendentesDoMeio(r)] });
     } catch (e) { if (!e?.status) console.error(`Painel: a conversa retomada não foi gravada: ${e?.message ?? e}`); }
     if (t.agente) turnoTerminou(raiz, t.agente, t.conversa.toLowerCase(), t.comecou ?? t.desde, agora());
-    // Resposta copiada do gateway: o turno não passou pelo agente.enviar, que diria ao outro motor o que ele perdeu.
+    // Reply copied from the gateway: the turn did not go through agente.enviar, which would tell the other engine what it missed.
     if (r.recuperada) criarVisto({ raiz }).respondeu('gateway', t.conversa, trocaDe(t.texto, r), segredosPadrao());
     if (t.motor === 'openclaw') {
-      // Copiada do gateway ou interrompida: ninguém mediu o turno, e o gasto sai da transcrição.
+      // Copied from the gateway or interrupted: nobody measured the turn, and the spend comes from the transcript.
       const custo = Number.isFinite(r.custo) ? r.custo : await gastoNoGateway({ estado: estadoDosPassos(), entrada: t.entrada ?? t.dono, conversa: t.conversa, desde: t.comecou ?? t.desde });
-      if (Number.isFinite(custo)) { try { await gastos.registrar({ pessoa: t.dono, conversa: t.conversa, modelo, custo }); } catch { /* sem banco */ } }
+      if (Number.isFinite(custo)) { try { await gastos.registrar({ pessoa: t.dono, conversa: t.conversa, modelo, custo }); } catch { /* without database */ } }
     }
-    if (!r.interrompido && !r.parado && t.podePropor) { try { await proporRotinaDaFala(raiz, t.dono, t.agente ?? REVY, texto, agora()); } catch { /* a fala já foi */ } }
-    // O aviso de agente de sempre: "Respondeu" só no Tudo do Me avisar; a resposta cortada pelo reinício pede o dono. Nunca lança.
+    if (!r.interrompido && !r.parado && t.podePropor) { try { await proporRotinaDaFala(raiz, t.dono, t.agente ?? REVY, texto, agora()); } catch { /* the speech already went */ } }
+    // The usual agent notice: "Answered" only in Everything of Notify me; a reply cut by the restart asks the owner. Never throws.
     await avisoDeAgente.avisar({ pessoa: t.dono, agente: t.agente ?? null, evento: r.interrompido ? 'interrompida' : 'resposta', titulo: r.interrompido ? INTERROMPIDA : RESPONDEU, conversa: t.conversa });
   };
-  // A linha da conversa no banco: null se ela não existe, undefined se o banco não respondeu.
+  // The conversation row in the database: null if it does not exist, undefined if the database did not answer.
   const gravadaDe = async (conversa, pessoa) => { try { return typeof conversa === 'string' ? await conversas.daPessoa?.(conversa.toLowerCase(), pessoa) ?? null : null; } catch { return undefined; } };
-  // Agente que perdeu um projeto: o turno dele no Claude Code para (a pasta em que ele trabalha tem o projeto) e as conversas no
-  // Telegram e no WhatsApp recomeçam. O gateway demora e pode estar fora: não segura a resposta, e o timer passa de novo.
+  // Agent that lost a project: its Claude Code turn stops (the folder it works in has the project) and the conversations on
+  // Telegram and WhatsApp restart. The gateway is slow and may be down: does not hold the response, and the timer passes again.
   const quemPerdeuProjeto = (desde) => {
     let perderam = [];
-    try { perderam = Object.entries(anotarPerdas(raiz, desde)).filter(([, quando]) => quando >= desde).map(([id]) => id); } catch { /* regra ilegível: cada uso já fecha */ }
+    try { perderam = Object.entries(anotarPerdas(raiz, desde)).filter(([, quando]) => quando >= desde).map(([id]) => id); } catch { /* unreadable rule: each use already closes */ }
     if (!perderam.length) return;
     claudeCode?.pararQuemPerdeu?.(perderam);
     Promise.resolve().then(() => recomecarSessoes?.()).catch((e) => console.error(`Painel: as conversas de ${perderam.join(', ')} no Telegram e no WhatsApp não recomeçaram; o timer tenta de novo: ${e?.message ?? e}`));
   };
-  // A conversa segue com este agente? Não, se ele perdeu um projeto depois de ela começar (ops/empresa/projeto-perdido.mjs).
+  // Does the conversation go on with this agent? No, if it lost a project after it started (ops/empresa/projeto-perdido.mjs).
   const exigirQueContinue = (agenteId, conversa, gravada, comecou = agora()) => exigirConversa(raiz, agenteId, { conversa, projeto: gravada?.projeto ?? null, desde: gravada === undefined ? undefined : gravada ? new Date(gravada.criada).getTime() : comecou, agora: agora() });
-  // O envio de novo, pelo mesmo motor e com o mesmo pedido da rota. Agente apagado: 404, e a conversa fica com Continuar.
+  // The resend, by the same engine and with the same route request. Deleted agent: 404, and the conversation keeps Continue.
   const rodarRetomado = async (t, { nota, meioAntes, unidade, aoMeio, aoProcesso }) => {
     const motor = t.agente ? motorDoAgente(raiz, t.dono, t.agente) : null;
     if (motor) exigirQueContinue(motor.agente, t.conversa.toLowerCase(), await gravadaDe(t.conversa, t.dono), t.comecou ?? t.desde);
@@ -442,7 +442,7 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
       ...(t.tela && { tela: t.tela }), ...(t.criar && { criar: t.criar }), ...(t.resumo && { resumo: t.resumo }), escolha: t.escolha ?? {}, pessoa: t.sessao ?? undefined, ...(motor && { entrada: motor.entrada, agente: motor.agente }), nota, unidade,
       ouvirNoMeio: true, meioAntes, aoMeio, gastoDesde: t.comecou ?? t.desde }));
   };
-  // A linha "o painel reiniciou" nos passos ao vivo; as do meio que entram pela nota contam como lidas (a tela as sobe).
+  // The "the dashboard restarted" line in the live steps; the midway ones going in through the note count as read (the screen moves them up).
   const marcarRetomada = (t, modo, lidas = []) => {
     for (const id of lidas) gravarPasso(estadoDosPassos(), t.conversa.toLowerCase(), { tipo: 'lida', id }, { agora: agora(), segredos: segredosPadrao() });
     gravarPasso(estadoDosPassos(), t.conversa.toLowerCase(), { tipo: 'retomada', modo }, { agora: agora(), segredos: segredosPadrao() });
@@ -452,11 +452,11 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
     lerGateway: lerGateway ?? ((t) => turnoNoGateway({ estado: estadoDosPassos(), entrada: t.entrada ?? t.dono, conversa: t.conversa.toLowerCase(), desde: t.desde })),
     ...esperasDaRetomada,
   });
-  // O Claude Code nasce antes do servidor (iniciar): o gasto dele na chave do OpenCode entra no Consumo por aqui.
+  // Claude Code is born before the server (iniciar): its spend on the OpenCode key goes into Consumption through here.
   claudeCode?.contarGasto?.((g) => gastos.registrar(g));
-  // Uma conversa responde num motor por vez: a trava de cada motor só vê o próprio, e a pessoa pode trocar de modelo com um turno
-  // no meio. Vale da entrada na rota até a resposta estar gravada, e guarda o agente do turno. Em memória: o reinício a solta, e o
-  // turno que ele cortou fica com a retomada. A mensagem no meio do turno entra por outra rota (no-meio) e não passa aqui.
+  // A conversation answers on one engine at a time: each engine's lock only sees its own, and the person may switch model with a turn
+  // midway. Holds from entering the route until the reply is written, and keeps the turn's agent. In memory: the restart releases it, and the
+  // turn it cut stays with the resume. A midway message goes in by another route (no-meio) and does not pass here.
   const conversasEmCurso = new Map();
   const ocuparConversa = (quem, conversa, agente = null) => {
     if (typeof conversa !== 'string') return () => {};
@@ -465,7 +465,7 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
     conversasEmCurso.set(chave, turno);
     return () => { if (conversasEmCurso.get(chave) === turno) conversasEmCurso.delete(chave); };
   };
-  // O que um agente tem no meio, para o apagar esperar: um card aberto dele ou um turno (chat, retomada, rotina, Telegram).
+  // What an agent has midway, for delete to wait: an open card of its or a turn (chat, resume, routine, Telegram).
   const trabalhoDoAgente = async (id) => {
     const card = esteiraLigada() ? (await listarCards(bancoEsteira, { agente: id })).find((c) => c.estado !== 'feito' && c.estado !== 'cancelado') : null;
     if (card) return { card: card.numero };
@@ -473,74 +473,74 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
     const respondendo = [...conversasEmCurso.values()].some(dele) || Object.keys(lerPessoas(raiz)).some((p) => [claudeCode, agente, retomada].some((m) => (m?.andamento?.(p) ?? []).some(dele)));
     return respondendo ? { respondendo } : null;
   };
-  // Esteira do Desenvolvedor (entrega 1): só existe com o módulo ligado na subida. Desligado, nada muda no painel.
-  // Em produção `banco` é a função preguiçosa (ops/comum/banco.mjs); a esteira e as rotas dela esperam o objeto com `consultar`.
-  // WhatsApp pessoal da tela Conexões (whatsapp-pessoal.mjs): o da própria pessoa, não o canal WhatsApp da Revy.
+  // Developer pipeline (delivery 1): only exists with the module on at start. Off, nothing changes on the dashboard.
+  // In production `banco` is the lazy function (ops/comum/banco.mjs); the pipeline and its routes expect the object with `consultar`.
+  // Personal WhatsApp of the Connections screen (whatsapp-pessoal.mjs): the person's own, not Revy's WhatsApp channel.
   const autonomia = autonomiaDada ?? naTabela(typeof banco === 'function' ? banco : async () => banco);
   const whatsappPessoal = criarWhatsappPessoal({ raiz, abrirBanco: typeof banco === 'function' ? banco : async () => banco, paraSvg: (t) => QRCode.toString(t, { type: 'svg', margin: 1 }), agora });
   const bancoEsteira = typeof banco === 'function' ? { consultar: async (...a) => (await banco()).consultar(...a) } : banco;
-  // O bot de um agente, no privado do dono (enviarPeloBotDoAgente: só ao id cadastrado, com o token do agente). false sem bot.
+  // An agent's bot, in the owner's private chat (enviarPeloBotDoAgente: only to the registered id, with the agent token). false without bot.
   const peloBotDoAgente = async (pessoa, agente, texto, mais) => {
     const entrada = idDaEntrada(pessoa, agente);
     if (agente === REVY || !contaDaEntrada(raiz, entrada)) return false;
     await enviosDoMotor(raiz, { ambiente: env ?? process.env }).enviarPeloBot({ entrada, chat: lerPessoas(raiz)[pessoa]?.telegram?.id }, texto, mais);
     return true;
   };
-  // Os avisos do card saem pelo bot do agente do card, se ele tem um (o dono responde ao card por lá); senão pelo principal.
-  // Avisos de agente (ops/operacao/aviso-de-agente.mjs): o mesmo push, sino e Telegram para todo agente, com o nome e o rosto dele
-  // e o "Me avisar" de cada pessoa (a gaveta de ajustes, /api/avisos/me-avisar).
-  // O "Me avisar" de cada pessoa por agente; os testes sem banco injetam um nível fixo.
+  // The card notices go out by the card agent's bot, if it has one (the owner answers the card there); otherwise by the main one.
+  // Agent notices (ops/operacao/aviso-de-agente.mjs): the same push, bell and Telegram for every agent, with its name and face
+  // and each person's "Notify me" (the settings drawer, /api/avisos/me-avisar).
+  // Each person's "Notify me" per agent; tests without database inject a fixed level.
   const preferenciasDeAviso = preferenciasInjetadas ?? preferenciasNoBanco(typeof banco === 'function' ? banco : async () => banco);
   const avisoDeAgente = criarAvisoDeAgente({ raiz, push, preferencias: preferenciasDeAviso, agora });
   const avisosDaEsteira = () => criarAvisos({
     enviarAoDono: enviosDoMotor(raiz, { ambiente: env ?? process.env }).enviarAoDono, env: env ?? process.env,
-    // Só o aviso de plano, pergunta, PR pronta ou travou muda o foco do Telegram (`foco`); a fala do card não.
+    // Only the plan, question, ready PR or stuck notice changes Telegram's focus (`foco`); the card speech does not.
     enviarPeloAgente: async (card, texto, { foco = false } = {}) => { const foi = await peloBotDoAgente(card.pessoa, card.agente, texto); if (foi && foco) marcarFoco(raiz, card.agente, card.numero, agora()); return foi; },
     cardDe: cardDe(bancoEsteira), ligado: (numero) => cardLigado(raiz, numero),
-    // Os eventos do card vão também ao push e ao sino, como os de qualquer agente.
+    // The card events also go to push and bell, like any agent's.
     avisarAgente: avisoDeAgente.avisar, caminhoDe: (card) => caminhoDaTarefa({ raiz, banco: bancoEsteira }, card),
   });
   const esteira = moduloLigado('desenvolvedor', raiz)
     ? (esteiraInjetada ?? criarEsteira({
         raiz, banco: bancoEsteira, claudeCode, ciclo: claudeCode.ciclo, sincronizar, conversas, agora, durante, env: env ?? process.env, home: casaClaude, vagas: claudeCode.vagas ?? null, matarOrfao: matarClaudeOrfao,
         avisos: avisosDaEsteira(),
-        // O vigia das PRs prontas lê CI e comentários com o gh do servidor (ops/esteira/vigia.mjs).
+        // The ready PRs watcher reads CI and comments with the server's gh (ops/esteira/vigia.mjs).
         github: criarLeitorGitHub(),
-        // Onde o commit de cada card está a caminho da produção: "Está no ar" sai quando o deploy dele termina.
+        // Where each card's commit is on the way to production: "It is live" goes out when its deploy ends.
         deploy,
-        // Os passos da etapa vão para o mesmo registro das conversas comuns (/api/agente/passos).
+        // The stage steps go to the same record as common conversations (/api/agente/passos).
         registrarPasso: (conversa, evento) => gravarPasso(estadoOpenClaw ?? estadoDoOpenClaw(), conversa, evento, { agora: agora(), segredos: segredosPadrao() }),
       }))
     : null;
-  // O "Abrir o app" do card na main: roda o app e o mostra por outra porta, com outra origem (porta-dos-apps.mjs).
+  // The "Open the app" of the card on main: runs the app and shows it on another port, with another origin (porta-dos-apps.mjs).
   const appsDoPainel = esteira ? ligarApps({ raiz, banco: bancoEsteira, env: env ?? process.env, agora, estadoDe: (c) => claudeCode.ciclo?.estadoDe?.(c), portaDoPainel: () => servidor.address()?.port }) : null;
   const rotasEsteira = esteira ? criarRotasEsteira({ raiz, banco: bancoEsteira, esteira, claudeCode, deploy, env: env ?? process.env, apps: appsDoPainel.apps, sino }) : null;
   const esteiraLigada = () => rotasEsteira !== null && moduloLigado('desenvolvedor', raiz);
-  // O chat do Desenvolvedor que cria e acompanha as tarefas (esteira.chat na config do agente, desligado por padrão).
+  // The Developer chat that creates and follows tasks (esteira.chat in the agent config, off by default).
   const tarefasDoChat = rotasEsteira ? criarTarefasDoChat({
     raiz, banco: bancoEsteira, rotas: rotasEsteira, agora, env: env ?? process.env, historico: async (pessoa, conversa) => (await conversas.historico?.(pessoa, conversa)) ?? [],
-    // As respostas da tarefa vão para onde o dono falou dela: o Telegram, ou só o painel.
-    aoTocar: (turno, numero) => { try { if (turno.telegram) { marcarFoco(raiz, turno.agente, numero, agora()); ligarCard(raiz, numero, agora()); } else desligarCard(raiz, numero); } catch { /* sem a marca, nada muda */ } },
-    // A confirmação vai crua: o texto é do modelo, e nada nele vira link nem negrito.
+    // The task replies go where the owner spoke about it: Telegram, or only the dashboard.
+    aoTocar: (turno, numero) => { try { if (turno.telegram) { marcarFoco(raiz, turno.agente, numero, agora()); ligarCard(raiz, numero, agora()); } else desligarCard(raiz, numero); } catch { /* without the mark, nothing changes */ } },
+    // The confirmation goes raw: the text is the model's, and nothing in it becomes link or bold.
     mandarNoTelegram: async (pessoa, agente, partes, codigo, botoes) => peloBotDoAgente(pessoa, agente, [...partes, codigo && tx`Sem os botões, escreva: confirmar ${codigo}`].filter(Boolean).join('\n\n'), { cru: true, botoes }),
   }) : null;
-  // `agente`: o da conversa, já conferido. Sem ele, com o chat desligado ou fora da esteira: nada, e o turno é o de sempre.
+  // `agente`: the conversation's, already checked. Without it, with the chat off or outside the pipeline: nothing, and the turn is the usual.
   const comTarefas = (t) => { const tarefas = tarefasDoChat?.paraOTurno({ ...t, porta: () => servidor.address()?.port }); return tarefas ? { tarefas } : {}; };
-  // Agente de Prospecção: como a esteira, só existe com o módulo ligado na subida. Um criarBuscas por processo (a fila
-  // de containers mora nele); quem recupera as buscas interrompidas é a subida do painel, em iniciar().
+  // Prospecting agent: like the pipeline, only exists with the module on at start. One criarBuscas per process (the container
+  // queue lives in it); the one recovering interrupted searches is the dashboard start, in iniciar().
   const bancoProspeccao = bancoDaProspeccao(banco);
   const buscasDaProspeccao = moduloLigado('prospeccao', raiz) ? (buscasInjetadas ?? criarBuscas({ banco: bancoProspeccao, raiz, home: casaClaude, agora })) : null;
-  // A passagem ao dono (tool passar_ao_dono): push e Telegram, pelo aviso de agente. O sino é o aviso `esperando` do lead
-  // (prospeccao_avisos, em "Precisa de você"), que a tool abre; o push diz o agente e "Lead N quer fechar", sem o motivo.
+  // The handoff to the owner (tool passar_ao_dono): push and Telegram, through the agent notice. The bell is the lead's `esperando` notice
+  // (prospeccao_avisos, in "Needs you"), which the tool opens; the push says the agent and "Lead N wants to close", without the reason.
   const avisarDaProspeccao = async ({ agente, dono, titulo, texto }) => {
     await avisoDeAgente.avisar({ pessoa: dono ?? null, agente, evento: 'lead', titulo, texto, link: `/prospeccao?agente=${encodeURIComponent(agente)}`,
-      // Telegram: pelo bot do agente, se ele tem um (a função já não faz nada sem bot e nunca lança).
-      // Link absoluto quando há domínio (o Telegram só torna clicável com https://); sem domínio, o relativo.
+      // Telegram: by the agent's bot, if it has one (the function already does nothing without bot and never throws).
+      // Absolute link when there is a domain (Telegram only makes it clickable with https://); without domain, the relative one.
       telegram: dono ? () => avisarNoTelegram({ raiz, agente, dono, link: `${dominio ? `https://${dominio}` : ''}/prospeccao?agente=${encodeURIComponent(agente)}` }) : null });
   };
   const rotasProspeccao = buscasDaProspeccao ? criarRotasProspeccao({ raiz, banco: bancoProspeccao, buscas: buscasDaProspeccao, agora, avisar: avisarDaProspeccao, sincronizar, pausaSync, paraSvg: (qr) => QRCode.toString(qr, { type: 'svg' }), ...(conexaoInjetada && { conexao: conexaoInjetada }), ...(acordarInjetado && { acordar: acordarInjetado }), ...(printsInjetados && { prints: printsInjetados }) }) : null;
   const prospeccaoLigada = () => rotasProspeccao !== null && moduloLigado('prospeccao', raiz);
-  // O dono escreve ao bot do Desenvolvedor ou da Prospecção: o gancho do gateway entrega aqui (ops/canal/telegram-painel.mjs).
+  // The owner writes to the Developer's or Prospecting's bot: the gateway hook delivers here (ops/canal/telegram-painel.mjs).
   const tokenDoCanal = randomBytes(32).toString('base64url');
   const telegramNoPainel = criarTelegramNoPainel({
     raiz, banco: bancoEsteira, rotasEsteira, claudeCode, conversas, agora, durante, env: env ?? process.env, tarefas: tarefasDoChat,
@@ -556,35 +556,35 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
     canal.lendo = true;
     telegram.estado().then(r => { canal.estado = r; }, () => { canal.estado = undefined; }).finally(() => { canal.quando = agora(); canal.lendo = false; });
   };
-  // Estado do canal WhatsApp para a Saúde: a mesma guarda de um minuto, e só com o canal ativo (lido a cada pedido).
-  // Sem o canal ativo o gateway não é consultado.
+  // WhatsApp channel state for Health: the same one-minute keep, and only with the channel active (read on each request).
+  // Without the channel active the gateway is not queried.
   const zap = { estado: undefined, quando: -Infinity, lendo: false };
   const renovarZap = () => {
     if (!conferirWhatsapp || zap.lendo || agora() - zap.quando < 60_000 || !whatsappAtivo(raiz)) return;
     zap.lendo = true;
     canalWhatsapp.estado().then(r => { zap.estado = r?.estado; }, () => { zap.estado = undefined; }).finally(() => { zap.quando = agora(); zap.lendo = false; });
   };
-  // Ligar e desligar o canal pela tela (Configurar da Revy): em segundo plano, um por vez, com desfazer em cada falha.
+  // Connect and disconnect the channel through the screen (Revy's Settings): in the background, one at a time, with undo on each failure.
   const ligacaoWhatsapp = criarLigacaoWhatsapp({ raiz, canal: canalWhatsapp, regenerar: () => regenerar(), reiniciar: () => reiniciar(['gateway'],{raiz}), agora, comando: comandoGateway });
-  // O bot da Revy mudou (conectado, trocado ou tirado): o getMe guardado, o estado da Saúde e o pareamento em curso valiam para o bot de antes.
+  // Revy's bot changed (connected, swapped or removed): the kept getMe, the Health state and the pairing in progress were for the previous bot.
   const aoMudarTelegram = () => { telegram.esquecer?.(); canal.estado = undefined; canal.quando = -Infinity; cancelarPareamento(raiz); };
-  // Contas conectadas na Composio: só mudam quando a pessoa pede pelo botão; nunca se consulta por conta própria.
-  // A lista fica em disco para sobreviver ao reinício do painel.
-  // O módulo de pessoas é lido a cada pedido: o deploy não reinicia o painel (moduloLigado em ops/comum/cliente.mjs).
+  // Accounts connected on Composio: only change when the person asks with the button; never queried on its own.
+  // The list stays on disk to survive the dashboard restart.
+  // The people module is read on each request: the deploy does not restart the dashboard (moduloLigado in ops/comum/cliente.mjs).
   const pessoasLigado = () => moduloLigado('pessoas', raiz);
-  // A tela mostra cada pessoa pelo nome; sem cadastro legível, o id.
+  // The screen shows each person by name; without a readable registry, the id.
   const nomeOuId = (id) => { try { return nomeDe(raiz, id); } catch { return id; } };
-  // Voz: lido a cada pedido, como o de pessoas. Desligado, as rotas e os arquivos voz* não existem (404 de sempre).
+  // Voice: read on each request, like the people one. Off, the voz* routes and files do not exist (the usual 404).
   const vozLigada = () => moduloLigado('voz', raiz);
-  // terminal: false no config/cliente.json: sem Claude Code no Chat (shell no host do painel), a não ser que o app de
-  // desktop o peça sem shell (claudeSemTerminal; claudeNoChat). O nome ficou: é o portão do Claude Code no Chat.
+  // terminal: false in config/cliente.json: no Claude Code in Chat (shell on the dashboard host), unless the desktop
+  // app asks for it without shell (claudeSemTerminal; claudeNoChat). The name stayed: it is the Claude Code in Chat gate.
   const terminalLigado = () => claudeNoChat(lerCliente(raiz));
-  // Contas do Claude Code: lido a cada pedido. Desligado, a rota dos limites não existe.
-  // O que o Meu perfil mostra além do nome e da foto. `telegram` só quando o canal vale para quem olha (o dono, ou o
-  // colaborador com várias pessoas no Telegram); o id nunca sai.
-  // De onde este pedido veio, para o Google voltar para lá. A porta é a do painel ou, no Docker, a de fora (REVY_PORTA).
+  // Claude Code accounts: read on each request. Off, the limits route does not exist.
+  // What My profile shows besides name and photo. `telegram` only when the channel counts for whoever looks (the owner, or the
+  // collaborator with several people on Telegram); the id never goes out.
+  // Where this request came from, for Google to return there. The port is the dashboard's or, on Docker, the outside one (REVY_PORTA).
   const origemDoGoogle = (pedido) => origemDoPainel({ host: pedido.headers.host, dominio, doTunel: doTunel(pedido), portas: [pedido.socket.localPort, Number((env ?? process.env).REVY_PORTA)] });
-  // A conta do Google ligada, ou null para ligar. Sem conta e sem ter como ligar daqui, nada: o atalho não aparece.
+  // The linked Google account, or null to link. Without account and without a way to link from here, nothing: the shortcut does not appear.
   const googleDoPerfil = (eu, pedido) => {
     const email = emailDoGoogle(raiz, eu), pode = origemDoGoogle(pedido) && google.config();
     return email || pode ? { google: { email } } : {};
@@ -595,73 +595,73 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
   const contasClaudeLigado = () => moduloLigado('contasClaude', raiz);
   const contasComposio = criarContasComposio({ raiz, env: env ?? process.env, buscar: buscarContas, buscarMarcas, ligado: pessoasLigado });
   const atualizarContas = contasComposio.atualizar;
-  // Login por pessoa (ops/pessoas/senha.mjs): usuário é o slug do perfil dono. Enquanto não houver estado/conexoes/senhas.json,
-  // vale o PAINEL_SENHA antigo com o usuário `dono`, que entra no perfil do único dono (ou PAINEL_DONO).
+  // Login per person (ops/pessoas/senha.mjs): user is the slug of the owner profile. While there is no estado/conexoes/senhas.json,
+  // the old PAINEL_SENHA applies with the user `dono`, which signs into the single owner's profile (or PAINEL_DONO).
   const senhaAntiga = typeof senha === 'string' && senha.trim() ? digest('dono:' + senha) : null;
   const temSenhas = () => Object.keys(lerSenhas(raiz)).length > 0;
-  // No app e no Docker a instalação pode não ter senha: entra-se com bilhete (bilhete.mjs). Arquivo de senhas ilegível não é "sem senha".
+  // In the app and Docker the installation may have no password: one enters with a ticket (bilhete.mjs). An unreadable password file is not "no password".
   const supervisor = (env ?? process.env).BRAIN_SUPERVISOR, noDocker = supervisor === 'docker';
   const semSenha = () => !senhaAntiga && !temSenhas();
-  // De uma pessoa: quem criou a conta com o Google entra sem ter senha nenhuma.
+  // Of one person: whoever created the account with Google signs in without having any password.
   const semSenhaDe = pessoa => { const senhas = lerSenhas(raiz); return Object.keys(senhas).length ? !Object.hasOwn(senhas, pessoa) : !senhaAntiga; };
   const semConta = () => { try { return !senhaAntiga && instalacaoSemConta(raiz); } catch { return false; } };
   if (!['desktop', 'docker'].includes(supervisor) && semSenha()) throw new Error('painel: senha obrigatória');
   const csrf = randomBytes(32).toString('base64url');
-  // Painel publicado pelo Cloudflare Tunnel (Resources/painel-publico.md). O cloudflared roda nesta máquina e
-  // fala com o painel por 127.0.0.1; só então o IP de quem acessa vem de CF-Connecting-IP. Sem PAINEL_DOMINIO
-  // o cabeçalho é ignorado: qualquer um poderia mandá-lo para fugir do bloqueio por IP.
+  // Dashboard published through Cloudflare Tunnel (Resources/painel-publico.md). cloudflared runs on this machine and
+  // talks to the dashboard by 127.0.0.1; only then the visitor's IP comes from CF-Connecting-IP. Without PAINEL_DOMINIO
+  // the header is ignored: anyone could send it to escape the IP block.
   const dominio = String((env ?? process.env).PAINEL_DOMINIO ?? '').trim().toLowerCase() || null;
   const doTunel = pedido => Boolean(dominio) && ['127.0.0.1','::1','::ffff:127.0.0.1'].includes(pedido.socket.remoteAddress) && typeof pedido.headers['cf-connecting-ip'] === 'string';
   const porHttps = pedido => doTunel(pedido) || pedido.headers['x-forwarded-proto'] === 'https';
   const ipDe = pedido => doTunel(pedido) ? pedido.headers['cf-connecting-ip'].trim().slice(0, 64) : pedido.socket.remoteAddress ?? '';
   const permitida = pedido => origemPermitida(pedido, dominio);
-  // Sem senha nem Google, o painel só abre neste computador: de fora (domínio, túnel, IP da rede) nenhuma sessão vale, e sobra a porta.
+  // Without password or Google, the dashboard only opens on this computer: from outside (domain, tunnel, network IP) no session counts, and only the door is left.
   const deFora = pedido => !ehDesteComputador(pedido, { docker: noDocker });
-  // No computador da pessoa e sem conta: a primeira página que ela abre vira a de entrar, até ela criar a conta ou dizer "Agora não".
-  // A demonstração não pergunta: a empresa inventada não é de ninguém.
+  // On the person's computer and without account: the first page they open becomes the sign-in one, until they create the account or say "Not now".
+  // The demo does not ask: the invented company belongs to nobody.
   const noComputador = supervisor === 'desktop' || (noDocker && !dominio);
   const primeiraVez = () => noComputador && semConta() && (env ?? process.env).REVY_DEMO !== '1' && !existsSync(resolve(raiz, 'config/demo.json')) && !ficouParaDepois(raiz);
   const trancado = pedido => deFora(pedido) && semConta();
-  // O bilhete e a criação da conta só existem nos nomes da instalação (loopback.mjs). Sem conta, o painel inteiro: ali não há senha
-  // que segure um site de fora. Com conta, não: o nome do Tailscale ou de um proxy da pessoa não está em configuração nenhuma.
+  // The ticket and account creation only exist on the installation names (loopback.mjs). Without account, the whole dashboard: there is no password
+  // there to hold back an outside site. With account, no: the Tailscale name or a person's proxy is in no configuration.
   const SO_NOS_NOSSOS = ['/entrar/bilhete', '/entrar/criar', COMECAR];
   const hostEstranho = (pedido, caminho) => !ehNomeDaInstalacao(pedido, dominio) && (SO_NOS_NOSSOS.includes(caminho) || (!chegouPorIp(pedido) && semConta()));
-  // Sinais de aprendizado (ops/empresa/sinais.mjs): gravar nunca atrapalha a resposta.
+  // Learning signals (ops/empresa/sinais.mjs): writing never gets in the way of the reply.
   const sinalizar = sinal => { sinais.registrar(sinal).catch(() => {}); };
   const reformulou = detectorDeReformulacao();
-  // Teto do Claude da pessoa (config/tetos.json); arquivo ilegível vale o padrão.
+  // The person's Claude cap (config/tetos.json); an unreadable file counts as the default.
   const tetosDe = pessoa => { let t; try { t = lerTetos(raiz); } catch { t = validarTetos({}); } return tetoDe(t, pessoa); };
   const tetoDoClaude = pessoa => tetosDe(pessoa).claudeUsdPorMes;
-  // Claude Code logado (o dono, com o Claude no Chat): o "conecte um modelo" vira "falta a chave do gateway".
+  // Claude Code signed in (the owner, with Claude in Chat): the "connect a model" becomes "the gateway key is missing".
   const claudeLogado = async () => { try { return terminalLigado() && (await claudeCode.estado({rapido:true}))?.estado === 'logado'; } catch { return false; } };
-  // O aviso do topo da conversa (agente.aviso e, para quem só roda no Claude Code, avisoSoClaudeCode). `cc`: o login do Claude Code, ou null.
+  // The conversation top notice (agente.aviso and, for whoever only runs on Claude Code, avisoSoClaudeCode). `cc`: the Claude Code login, or null.
   const avisosDoTopo = cc => {
-    if (!agente.confereModelo) return {}; // agente de teste (sem .env a conferir): vale o aviso que ele deu
+    if (!agente.confereModelo) return {}; // test agent (no .env to check): the notice it gave counts
     const claude = cc?.estado === 'logado', ambiente = env ?? process.env;
     return { aviso: avisoDeModelo(ambiente, { claudeCode: claude }), avisoSoClaudeCode: avisoDeModelo(ambiente, { claudeCode: claude, soClaudeCode: true }) };
   };
-  // O seletor de modelo de cada tipo de agente (ops/agente/modelo.mjs, seletorDoTipo), com o aviso do topo que vale para ele: a
-  // tela escolhe pelo `tipo` do agente da conversa, sem saber qual motor roda por baixo.
-  // Só o dono escolhe modelo (o colaborador fica no padrão do gateway): para ele a lista vem vazia, com o aviso.
+  // The model selector of each agent type (ops/agente/modelo.mjs, seletorDoTipo), with the top notice that applies to it: the
+  // screen chooses by the conversation agent's `tipo`, without knowing which engine runs underneath.
+  // Only the owner chooses model (the collaborator stays on the gateway default): for them the list comes empty, with the notice.
   const seletoresDoTopo = (cc, dono) => {
     const avisos = avisosDoTopo(cc), seletores = seletoresDosTipos({ env: env ?? process.env, precos: PRECOS, claudeCode: terminalLigado() });
     return Object.fromEntries(Object.entries(seletores).map(([tipo, s]) => [tipo, { ...(dono ? s : { modelos: [], padrao: null }),
       ...('aviso' in avisos && { aviso: TIPOS_SO_CLAUDE_CODE.includes(tipo) ? avisos.avisoSoClaudeCode : avisos.aviso }) }]));
   };
-  // O passo do assistente (/configuracoes?passo=) que tira o aviso de modelo: o aviso só sai com o Claude fora, então onde o
-  // painel usa o Claude o primeiro passo é entrar nele; sem o Claude no Chat, só a chave do DeepSeek resolve.
+  // The wizard step (/configuracoes?passo=) that removes the model notice: the notice only shows with Claude out, so where the
+  // dashboard uses Claude the first step is signing into it; without Claude in Chat, only the DeepSeek key solves it.
   const passoDoAviso = cc => (terminalLigado() && cc?.estado !== 'logado' ? 'claude' : 'deepseek');
-  // Turno que vai pelo gateway sem chave nenhuma: o texto diz o que falta (com o Claude logado, só a chave do gateway).
-  // O Claude Code é só do dono: para o colaborador vale o texto de sempre.
-  const semGateway = async quem => { let doDono = false; try { doDono = lerPessoas(raiz)[quem]?.dono === true; } catch { /* sem pessoas.json */ } return erro(503, conecteUmModelo(env ?? process.env, { claudeCode: doDono && await claudeLogado() })); };
-  // Modelo da conversa. O Claude tem teto por pessoa no mês; bateu, ou o banco não deixa conferir, volta ao padrão sem
-  // Claude e avisa. Sem outro modelo conectado, recusa em vez de responder com o Claude.
+  // A turn going through the gateway without any key: the text says what is missing (with Claude signed in, only the gateway key).
+  // Claude Code belongs only to the owner: for the collaborator the usual text applies.
+  const semGateway = async quem => { let doDono = false; try { doDono = lerPessoas(raiz)[quem]?.dono === true; } catch { /* without pessoas.json */ } return erro(503, conecteUmModelo(env ?? process.env, { claudeCode: doDono && await claudeLogado() })); };
+  // The conversation model. Claude has a per-person monthly cap; hit it, or the database cannot check, goes back to the default without
+  // Claude and warns. Without another connected model, refuses instead of answering with Claude.
   const escolhaComTeto = async (dados, quem) => {
     if (!provedoresConectados(env ?? process.env).length) throw await semGateway(quem);
     const escolha = escolhaDaConversa(dados, env ?? process.env);
     if (!ehClaude(escolha.modelo)) return { escolha, aviso: null };
     let claudeMes = null;
-    try { claudeMes = (await gastos.resumo(quem,{agora:agora()})).claudeMes; } catch { /* banco fora */ }
+    try { claudeMes = (await gastos.resumo(quem,{agora:agora()})).claudeMes; } catch { /* database down */ }
     const teto = tetoDoClaude(quem);
     if (claudeMes !== null && claudeMes < teto) return { escolha, aviso: null };
     const reserva = padraoDaConversa(env ?? process.env, { semClaude: true });
@@ -674,28 +674,28 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
     if (!reserva) throw erro(429, motivo);
     return { escolha: reserva, aviso: `${motivo} A conversa voltou para o DeepSeek.` };
   };
-  // A conversa é de quem a gravou no banco. Ainda não gravada (primeira mensagem) ou com o banco fora,
-  // vale a pessoa que a usou primeiro neste processo. Os passos ao vivo de uma conversa só voltam para ela.
+  // The conversation belongs to whoever wrote it in the database. Not yet written (first message) or with the database down,
+  // the person who first used it in this process counts. A conversation's live steps only return to them.
   const donoDaConversa = new Map();
   const daPessoa = async (conversa, pessoa) => {
     let dona = null;
-    try { dona = await conversas.donaDe(conversa); } catch { /* banco fora: segue o mapa deste processo */ }
+    try { dona = await conversas.donaDe(conversa); } catch { /* database down: this process's map goes on */ }
     if (dona) return dona === pessoa;
     if (!donoDaConversa.has(conversa)) donoDaConversa.set(conversa, pessoa);
     return donoDaConversa.get(conversa) === pessoa;
   };
-  // Voz: a resposta que ficou pronta depois de a chamada acabar vai para a conversa e avisa por push (como /api/agente/mensagem).
+  // Voice: a reply ready after the call ended goes to the conversation and notifies by push (like /api/agente/mensagem).
   voz.aoEntregar(async ({ pessoa, conversa, texto, erro }) => {
     await conversas.registrar(pessoa, { id: conversa, projeto: null, modelo: null, esforco: null, mensagens: [{ role: 'assistant', texto }] });
-    // Falha depois de a voz desligar: o aviso diz o que houve, não que há resposta pronta, e pede o dono (passa no padrão).
+    // Failure after the voice hangs up: the notice says what happened, not that there is a ready reply, and asks the owner (passes by default).
     avisoDeAgente.avisar(avisoDaVoz({ pessoa, conversa, erro })).catch(() => {});
   });
-  // token -> { pessoa, validade }; pessoa null é o login antigo. Fica em disco (sessoes.mjs) e sobrevive ao reinício.
+  // token -> { pessoa, validade }; pessoa null is the old login. Stays on disk (sessoes.mjs) and survives restart.
   const marcaDaSenha = (pessoa) => {
     const senhas = lerSenhas(raiz);
-    // Login antigo (sem pessoa): vale para o PAINEL_SENHA de agora, e acaba quando a primeira senha por pessoa é criada.
+    // Old login (without person): counts for the current PAINEL_SENHA, and ends when the first per-person password is created.
     if (pessoa === null) return Object.keys(senhas).length || !senhaAntiga ? false : sha(`sessao\0${senhaAntiga.toString('hex')}`).slice(0, 16);
-    // Só dono entra no painel: quem deixa de ser perde a sessão no pedido seguinte. Sem o arquivo (o git trocando), não dá para saber.
+    // Only an owner enters the dashboard: whoever stops being one loses the session on the next request. Without the file (git swapping), it cannot be known.
     if (!existsSync(arquivoPessoas(raiz))) return null;
     return lerPessoas(raiz)[pessoa]?.dono === true && sha(`sessao\0${senhas[pessoa] ?? ''}`).slice(0, 16);
   };
@@ -705,7 +705,7 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
   const inicialDe = nome => lerInicial((env ?? process.env)[nome]);
   const bilhetes = criarBilhetes({ agora, dono: donoDaInstalacao, ninguemEntrou: () => !existsSync(arquivoDasSessoes), ...(noDocker && { ...doRoot, inicial: inicialDe('REVY_BILHETE_INICIAL') }) });
   const codigos = noDocker ? criarCodigos({ agora, ...doRoot, inicial: inicialDe('REVY_CODIGO_INICIAL') }) : null;
-  // Quem perdeu a sessão perde também os avisos. O banco fora não segura a troca da senha.
+  // Whoever loses the session also loses the notices. A database down does not hold the password change.
   const semAvisosDe = async (pessoa) => { try { await push.esquecer(pessoa); } catch (e) { console.error(`Painel: não tirei os aparelhos inscritos no push: ${e?.message ?? e}`); } };
   const limites = criarLimites({ agora });
   function entrar(usuario, tentativa) {
@@ -714,10 +714,10 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
     return { pessoa: null };
   }
 
-  // A senha de quem já entrou, pedida de novo. No login antigo (sem estado/conexoes/senhas.json) vale o PAINEL_SENHA.
+  // The password of whoever already signed in, asked again. On the old login (without estado/conexoes/senhas.json) PAINEL_SENHA applies.
   const senhaDe = (pessoa, tentativa) => (temSenhas() ? quemEntra(raiz, pessoa, tentativa) === pessoa : Boolean(senhaAntiga) && timingSafeEqual(digest(`dono:${tentativa}`), senhaAntiga));
 
-  // A mesma, com o limite de tentativas: tudo o que pede a senha a quem já está dentro.
+  // The same, with the attempt limit: everything that asks the password of whoever is already inside.
   const senhaConfere = (pessoa, tentativa) => {
     const regra = limites.dentro(pessoa);
     if (limites.cheio(regra)) throw erro(429, 'Muitas tentativas. Aguarde um minuto e tente de novo.');
@@ -725,12 +725,12 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
     (certa ? limites.acertou : limites.errou)(regra);
     return certa;
   };
-  // Sem senha para pedir, vale ter acabado de entrar, com bilhete ou com o Google: quem copiou o cookie de uma sessão velha não passa.
+  // Without a password to ask, having just signed in counts, with ticket or Google: whoever copied the cookie of an old session does not pass.
   const exigirRecente = (sessao, pessoa) => {
     if (sessao.bilhete > agora() - RECENTE_MS) return;
     throw Object.assign(erro(403, emailDoGoogle(raiz, pessoa) && google.config() ? 'Por segurança, saia e entre de novo com o Google.' : supervisor === 'desktop' ? 'Por segurança, entre de novo: clique no ícone do Revy Agents perto do relógio e em Abrir no navegador.' : `Por segurança, entre de novo. No terminal: ${COMANDO_ENTRAR}`), { codigo: 'entre-de-novo' });
   };
-  // O que pede a senha a quem já está dentro. De quem não tem senha, a que vier aqui passa a ser a dele.
+  // What asks the password of whoever is already inside. For whoever has no password, the one that comes here becomes theirs.
   const provar = (sessao, token, pessoa, tentativa) => {
     if (!semSenhaDe(pessoa)) return senhaConfere(pessoa, tentativa);
     exigirRecente(sessao, pessoa);
@@ -744,7 +744,7 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
     raiz, publica: PUBLICA, env: env ?? process.env, google, limites, entrar, versao: VERSAO, semConta, bilhetes, codigos, dono: donoDaInstalacao, primeiraVez, noComputador, exigirRecente, paginas: PAGINAS,
     marcaDe: marcaDaSenha, derrubar: pessoa => { sessoes.derrubar(pessoa); void semAvisosDe(pessoa); },
     aparelhos: criarAparelhos({ arquivo: arquivoConexao(raiz, 'aparelhos'), marcaDe: marcaDaSenha }),
-    // Pela internet o cookie só anda em https e nunca vai junto de pedido vindo de outro site.
+    // Over the internet the cookie only travels on https and never goes with a request from another site.
     abrirSessao: (nova, pessoa, seguro, { provou = false } = {}) => {
       sessoes.set(nova, { pessoa, validade: agora() + SESSAO_MS, ...(provou && { bilhete: agora() }) });
       const fim = `Path=/; Max-Age=${SESSAO_MS / 1000}${seguro ? '; Secure' : ''}`;
@@ -752,12 +752,12 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
     },
   });
 
-  // Só o dono vê a tela da VPS. Sessão sem pessoa (login antigo) vale o único dono.
+  // Only the owner sees the VPS screen. A session without person (old login) counts as the single owner.
   const donoDaSessao = sessao => {
     try { return lerPessoas(raiz)[sessao.pessoa ?? agente.estado(undefined).dono]?.dono === true; } catch { return false; }
   };
 
-  // Streams da tela abertos: token da sessão -> sockets. Caem no /sair, na expiração e se a sessão deixa de ser do dono.
+  // Open screen streams: session token -> sockets. They drop on /sair, on expiry and if the session stops being the owner's.
   const telasAbertas = new Map();
   const fecharTelas = token => { for (const s of telasAbertas.get(token) ?? []) s.destroy(); telasAbertas.delete(token); };
   const sairDaSessao = token => { sessoes.delete(token); canalWhatsapp.encerrarSessao(token); fecharTelas(token); };
@@ -768,13 +768,13 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
 
   const servidor = createServer(async (pedido, resposta) => {
     proteger(resposta);
-    // 180 dias só de https, e só para quem já chegou por ele (túnel ou Caddy): na máquina o painel é http.
+    // 180 days of https only, and only for those who already arrived by it (tunnel or Caddy): on the machine the dashboard is http.
     if ((pedido.headers['x-forwarded-proto'] ?? (doTunel(pedido) ? 'https' : 'http')) === 'https') resposta.setHeader('Strict-Transport-Security', 'max-age=15552000');
     const terminar = (status, texto) => {
       resposta.statusCode = statusNaCloudflare(pedido, status);
-      // A norma manda recusar numa aba a resposta com `sandbox` e COOP juntos (o Chrome de hoje ainda abre).
+      // The standard says to refuse in a tab the response with `sandbox` and COOP together (today's Chrome still opens it).
       if (/\bsandbox\b/.test(resposta.getHeader('Content-Security-Policy'))) resposta.removeHeader('Cross-Origin-Opener-Policy');
-      // A página de endereço errado é texto puro, sem passar pelo json() que traduz.
+      // The wrong-address page is plain text, without going through json() which translates.
       if (texto === 'Página não encontrada.') texto = traduzirFrase(idioma(), texto);
       resposta.end(pedido.method === 'HEAD' ? undefined : texto);
     };
@@ -787,7 +787,7 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
     }
     if (hostEstranho(pedido, caminho)) return terminar(421, '');
 
-    // Um arquivo do painel. Pedido com a versão de agora: fica guardado no navegador e sai comprimido (compressao.mjs).
+    // A dashboard file. Requested with the current version: stays kept in the browser and goes out compressed (compressao.mjs).
     const terminarArquivo = async (conteudo, tipo) => {
       if (caminho === '/sw.js' || !VERSAO.daVersaoAtual(caminho, consulta)) return terminar(200, conteudo);
       resposta.setHeader('Cache-Control', GUARDAR);
@@ -806,7 +806,7 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
     const aberta = sessaoAtual?.validade > agora() && !trancado(pedido);
     const publico = () => porHttps(pedido);
     const idioma = () => {
-      let pessoa = null; try { pessoa = aberta ? idiomaEscolhido(raiz, sessaoAtual.pessoa ?? Object.entries(lerPessoas(raiz)).find(([, p]) => p?.dono === true)?.[0]) : null; } catch { /* sem pessoas.json: vale o cookie */ }
+      let pessoa = null; try { pessoa = aberta ? idiomaEscolhido(raiz, sessaoAtual.pessoa ?? Object.entries(lerPessoas(raiz)).find(([, p]) => p?.dono === true)?.[0]) : null; } catch { /* without pessoas.json: the cookie counts */ }
       return idiomaDoPedido({ cookie: pedido.headers.cookie, pessoa, instalacao: lerCliente(raiz).idioma });
     };
     try {
@@ -822,10 +822,10 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
       if (PUBLICOS[caminho] && leitura) {
         resposta.setHeader('Content-Type', PUBLICOS[caminho][1]);
         const conteudo = await readFile(resolve(PUBLICA, PUBLICOS[caminho][0]));
-        // O service worker sai com o `?v=` do sw-cache.js que ele carrega: muda um, muda o outro, e o navegador atualiza.
+        // The service worker goes out with the `?v=` of the sw-cache.js it loads: change one, the other changes, and the browser updates.
         return await terminarArquivo(caminho === '/sw.js' ? VERSAO.marcar(conteudo.toString('utf8'), caminho) : conteudo, PUBLICOS[caminho][1]);
       }
-      // Sem sessão também: o navegador a busca sozinho, e o 302 para o login virava aviso no console. Não tem dado nenhum.
+      // Without session too: the browser fetches it on its own, and the 302 to login became a console warning. It has no data.
       if (caminho === '/especulacao.json' && leitura) {
         resposta.setHeader('Content-Type', 'application/speculationrules+json');
         return terminar(200, ESPECULACAO);
@@ -835,7 +835,7 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
         resposta.setHeader('Cache-Control', 'no-store');
         return terminar(200, JSON.stringify({ painel: 'ok', modelo: provedoresConectados(env ?? process.env).length ? 'conectado' : 'conecte um modelo' }));
       }
-      // A ponte do Telegram (gancho do gateway, na mesma máquina): sem cookie nem CSRF; vale o token do canal, só por loopback direto.
+      // The Telegram bridge (gateway hook, on the same machine): no cookie or CSRF; the channel token counts, only by direct loopback.
       if (caminho === ROTA_CANAL_TELEGRAM) {
         if (pedido.method !== 'POST') return json(405,{erro:'Método não permitido.'});
         const bearer = /^Bearer (\S{1,200})$/.exec(pedido.headers.authorization ?? '')?.[1] ?? '';
@@ -849,8 +849,8 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
         const proposta = typeof dadosCanal.proposta?.pedido === 'string' ? { pedido: dadosCanal.proposta.pedido } : null;
         return json(200,await telegramNoPainel.receber({ entrada: dadosCanal.entrada, texto: dadosCanal.texto, proposta }));
       }
-      // As ferramentas do chat do Desenvolvedor (tarefas-do-chat.mjs), por loopback direto: o token do turno do Claude Code, ou o do canal
-      // com a chave da conversa que o gancho do gateway pôs.
+      // The Developer chat tools (tarefas-do-chat.mjs), by direct loopback: the Claude Code turn token, or the channel one
+      // with the conversation key the gateway hook put.
       if (caminho === ROTA_TAREFAS) {
         if (!esteiraLigada()) return json(404,{erro:'Página não encontrada.'});
         if (pedido.method !== 'POST') return json(405,{erro:'Método não permitido.'});
@@ -862,7 +862,7 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
         const doCanal = dado.length === certo.length && timingSafeEqual(dado, certo);
         return json(200, doCanal ? await tarefasDoChat.peloGateway({ chave: t?.chave, pessoa: t?.pessoa }, t?.nome, t?.args) : await tarefasDoChat.pelaSessao(bearer, t?.nome, t?.args));
       }
-      // As tools da prospecção (MCP do claude, na mesma máquina): sem cookie nem CSRF; vale o token da execução, só por loopback direto.
+      // The prospecting tools (claude's MCP, on the same machine): no cookie or CSRF; the run token counts, only by direct loopback.
       const rotaTool = ROTA_TOOL.exec(caminho);
       if (rotaTool) {
         if (!prospeccaoLigada()) return json(404,{erro:'Página não encontrada.'});
@@ -892,11 +892,11 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
         if (!permitida(pedido)) return terminar(403, 'Origem não permitida.');
         sairDaSessao(token);
         resposta.setHeader('Set-Cookie', [...(publico() ? [semSessao(COOKIE_HTTPS, true)] : []), semSessao(COOKIE, publico()), `${COOKIE_VISTA}=; SameSite=Lax; Path=/; Max-Age=0`]);
-        // O que o navegador guardou desta pessoa (páginas e dados) vai embora com ela.
+        // What the browser kept of this person (pages and data) goes away with them.
         resposta.setHeader('Clear-Site-Data', '"cache"');
         return ir(303, '/entrar');
       }
-      // A versão do painel de agora (versao-estatica.mjs): a página aberta compara com a dela e oferece recarregar.
+      // The current dashboard version (versao-estatica.mjs): the open page compares with its own and offers to reload.
       if (caminho === '/api/versao-painel' && leitura) {
         resposta.setHeader('Cache-Control', 'no-store');
         return json(200, { versao: VERSAO.geral() });
@@ -906,7 +906,7 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
         resposta.setHeader('Cache-Control', 'no-store');
         return json(200, { disponivel: await telaVps.disponivel(), senha: senhaDaTela(raiz) });
       }
-      // WhatsApp da prospecção: só o estado da conexão e o pedido do dono. Nunca conversa.
+      // Prospecting WhatsApp: only the connection state and the owner's request. Never conversation.
       if ((caminho === '/api/whatsapp/estado' || caminho === '/api/whatsapp/qr') && leitura) {
         if (!donoDaSessao(sessaoAtual)) return json(403, { erro: 'Só o dono vê o WhatsApp.' });
         resposta.setHeader('Cache-Control', 'no-store');
@@ -925,62 +925,62 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
         return await telaVps.http(pedido, resposta, caminho);
       }
       if (/^\/api\/(skills|empresa|agente|claude-code|claude-contas|aprovacoes|fila|telegram|composio|fontes|arquivos|projetos|conversas|push|avisos|sino|rotinas|agentes|esteira|prospeccao|pessoas|perfil|consumo|canal-whatsapp|whatsapp-pessoal|limites|configuracoes|ajustes|banco|monitor)(\/|$)/.test(caminho)) {
-        // O dono edita a pasta da Revy direto: não passa pela fila, mas o git acompanha como nas aprovações.
-        // Quem está no painel: a pessoa da sessão; o login antigo (pessoa null) cai no único dono ou em PAINEL_DONO.
+        // The owner edits Revy's folder directly: does not go through the queue, but git follows as in approvals.
+        // Who is on the dashboard: the session person; the old login (null person) falls to the single owner or PAINEL_DONO.
         const estadoDoAgente = () => agente.estado(sessaoAtual.pessoa ?? undefined);
-        // Modelo e esforço são do dono: de colaborador a lista vai vazia e a escolha na mensagem é ignorada (vale o padrão).
+        // Model and effort belong to the owner: for a collaborator the list goes empty and the choice in the message is ignored (default counts).
         const ehDono = () => lerPessoas(raiz)[sessaoAtual.pessoa ?? estadoDoAgente().dono]?.dono === true;
-        // Com `agente`: só o dono; a entrada vem do registro, e o modelo e o esforço são os da conversa (os que o navegador mandou,
-        // como na Revy). Sem `agente`: null, tudo como antes.
+        // With `agente`: only the owner; the entry comes from the registry, and model and effort are the conversation's (those the browser sent,
+        // as on Revy). Without `agente`: null, all as before.
         const motorDaConversa = async (d, quem) => {
           if (d.agente === undefined || d.agente === null) {
-            // Sem `agente` numa conversa que é de um agente: rodaria na entrada da Revy com o id da conversa dele.
+            // Without `agente` on a conversation that belongs to an agent: it would run on Revy's entry with that conversation's id.
             let g = null;
-            try { g = typeof d.conversa === 'string' ? await conversas.daPessoa?.(d.conversa.toLowerCase(),quem) : null; } catch { /* banco fora */ }
+            try { g = typeof d.conversa === 'string' ? await conversas.daPessoa?.(d.conversa.toLowerCase(),quem) : null; } catch { /* database down */ }
             if (g?.agente) throw erro(404,'Conversa não encontrada.');
             return null;
           }
           if (!ehDono()) throw erro(403,'Só o dono.');
           const motor = motorDoAgente(raiz,quem,d.agente);
-          // Banco fora: a conferência de agente é pulada de propósito (o mesmo recuo da conferência de dono), a conversa não existe para conferir.
+          // Database down: the agent check is skipped on purpose (the same fallback as the owner check), the conversation does not exist to check.
           const gravada = typeof d.conversa === 'string' ? await gravadaDe(d.conversa,quem) : null;
           if (gravada && !mesmoAgente(gravada.agente,motor.agente)) throw erro(404,'Conversa não encontrada.');
           if (typeof d.conversa === 'string') exigirQueContinue(motor.agente,d.conversa.toLowerCase(),gravada);
           return motor;
         };
         const escolhaPermitida = d => ehDono() ? d : {...d,modelo:undefined,esforco:undefined};
-        // O commit sai como o dono, com a mensagem que o git-sync monta pelo que mudou ("Add Projects/obra/").
+        // The commit goes out as the owner, with the message git-sync builds from what changed ("Add Projects/obra/").
         const gravarNoGit = async apenas => {
           try { let s; for (let i = 0; i < 5; i++) { if (i) await new Promise(ok => setTimeout(ok,pausaSync)); s = await sincronizar({raiz,apenas}); if (s.status !== 'ocupado') break; } return s.status; } catch { return 'falhou'; }
         };
-        // Primeira fala do agente novo: `apresentacao: true` no lugar do texto. A marca sai ANTES de rodar (duas abas, uma fala) e o
-        // pedido que o agente recebe é do servidor, não do navegador; ele não vira mensagem do dono. Devolve como desfazer, ou null.
+        // New agent's first speech: `apresentacao: true` in place of text. The mark leaves BEFORE running (two tabs, one speech) and the
+        // request the agent gets is the server's, not the browser's; it does not become an owner message. Returns how to undo, or null.
         const comecarApresentacao = async (d, motor, quem) => {
           if (d.apresentacao !== true) return null;
           if (!motor) throw erro(400,'A apresentação é de um agente.');
-          // A conversa precisa ter um id válido e ainda não existir (sem mensagens) antes de a marca ser reivindicada.
+          // The conversation needs a valid id and must not exist yet (no messages) before the mark is claimed.
           if (typeof d.conversa !== 'string' || !/^[0-9a-f-]{36}$/i.test(d.conversa)) throw erro(400,'Conversa inválida.');
           let existente = null;
-          try { existente = await conversas.daPessoa?.(d.conversa.toLowerCase(),quem); } catch { /* banco fora: não há como conferir */ }
+          try { existente = await conversas.daPessoa?.(d.conversa.toLowerCase(),quem); } catch { /* database down: no way to check */ }
           if (existente) throw erro(409,'Essa conversa já começou.');
           if (!reivindicarApresentacao(raiz,motor.agente,agora())) throw erro(409,'Esse agente já se apresentou.');
           try { d.texto = pedidoDeApresentacao(raiz,quem,motor.agente); } catch (e) { devolverApresentacao(raiz,motor.agente); throw e; }
           await gravarNoGit([relativo.agentes]);
-          // A marca só sai quando a fala foi gravada (`concluir`); se falhar, `desfazer` reabre na hora.
-          return Object.assign(() => devolverApresentacao(raiz,motor.agente),{concluir:() => { try { concluirApresentacao(raiz,motor.agente); } catch { /* a marca fica; vale de novo em 10 min */ } }});
+          // The mark only leaves when the speech was written (`concluir`); if it fails, `desfazer` reopens at once.
+          return Object.assign(() => devolverApresentacao(raiz,motor.agente),{concluir:() => { try { concluirApresentacao(raiz,motor.agente); } catch { /* the mark stays; counts again in 10 min */ } }});
         };
-        // Só as rotas do painel conhecem os blocos de opções e de rotina: a instrução vai junto da mensagem daquela vez, a todo
-        // agente, a Revy também (agentes iguais). O bloco de rotina só propõe (proporRotinaDaFala): quem cria é o Criar do dono.
-        const paraOAgente = (texto) => typeof texto === 'string' && texto.trim() ? comFormatoDoPainel(texto) : texto; // vazio segue vazio: a validação do 400 vê o que o dono mandou
-        // A proposta de rotina escrita na fala: do agente da conversa, ou da Revy (sem `agente`) só para o dono, como o propor_cron dela.
+        // Only the dashboard routes know the options and routine blocks: the instruction goes with that message's turn, to every
+        // agent, Revy too (equal agents). The routine block only proposes (proporRotinaDaFala): the owner's Create is what creates.
+        const paraOAgente = (texto) => typeof texto === 'string' && texto.trim() ? comFormatoDoPainel(texto) : texto; // empty stays empty: the 400 validation sees what the owner sent
+        // The routine proposal written in the speech: from the conversation agent, or from Revy (without `agente`) only for the owner, like its propor_cron.
         const proporDaFala = async (quem,motor,fala) => { if (motor || ehDono()) await proporRotinaDaFala(raiz,quem,motor?.agente ?? REVY,fala,agora()); };
         const dono = () => { const e = estadoDoAgente(); if (!e.disponivel) throw erro(503, e.motivo); return e.dono; };
-        // Quem está no painel (a pessoa da sessão; o login antigo cai no único dono) e se pode mexer nas contas da Composio: só dono.
+        // Who is on the dashboard (the session person; the old login falls to the single owner) and whether they may touch Composio accounts: only the owner.
         const eu = () => sessaoAtual.pessoa ?? estadoDoAgente().dono;
-        // Opções do formulário de agente: contas e personagens. O modelo não é do agente, é da conversa.
+        // Agent form options: accounts and characters. The model is not the agent's, it is the conversation's.
         const opcoesAgente = async () => opcoesDoAgente({raiz,env:env ?? process.env,pessoa:eu(),claudeCode:terminalLigado()});
         const podeComposio = () => !sessaoAtual.pessoa || ehDono();
-        // Os dois "Melhorar com IA": modelo padrão da conversa, cancela se a tela desistir, registra o custo e não guarda cache.
+        // The two "Improve with AI": conversation default model, cancels if the screen gives up, records the cost and keeps no cache.
         const melhoriaComModelo = async (pedir, { esforco } = {}) => {
           const desistiu = new AbortController();
           resposta.on('close', () => { if (!resposta.writableEnded) desistiu.abort(); });
@@ -989,12 +989,12 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
           const aceita = esforco && MODELOS.find((m) => m.ref === padrao.modelo)?.esforcos.includes(esforco);
           const escolha = aceita ? { ...padrao, esforco } : padrao;
           const r = await noGateway(escolha, () => pedir(escolha, desistiu.signal));
-          try { await gastos.registrar({pessoa:quem,conversa:null,modelo:r.modelo ?? escolha.modelo,custo:r.custo ?? 0}); } catch { /* sem banco: o custo fica de fora */ }
+          try { await gastos.registrar({pessoa:quem,conversa:null,modelo:r.modelo ?? escolha.modelo,custo:r.custo ?? 0}); } catch { /* without database: the cost stays out */ }
           resposta.setHeader('Cache-Control','no-store');
           return r;
         };
         if (['GET','HEAD'].includes(pedido.method)) {
-          // O link da linha "Fonte:" da conversa: arquivo .md da pasta da Revy, nas regras do brain__ler (podeVer, sem travessia).
+          // The link of the conversation "Source:" line: .md file of Revy's folder, under brain__ler rules (podeVer, no traversal).
           if (caminho === '/api/empresa') {
             const alvo = new URL(pedido.url,'http://localhost').searchParams.get('caminho') ?? '';
             let texto;
@@ -1003,7 +1003,7 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
             resposta.setHeader('Content-Security-Policy',"default-src 'none'; sandbox");
             return terminar(200,texto);
           }
-          // Catálogo de apps da tela Conexões: só o dono, como as contas. A chave da Composio não entra aqui.
+          // App catalog of the Connections screen: only the owner, like the accounts. The Composio key does not go in here.
           if (caminho === '/api/composio/apps') {
             if (!podeComposio()) return json(403,{erro:'Só o dono.'});
             return json(200,await lerApps({ raiz, agora, buscar: buscarApps, idioma: idioma() }));
@@ -1031,7 +1031,7 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
             resposta.setHeader('Content-Security-Policy',aberto ? "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; frame-ancestors 'self'" : "default-src 'none'; sandbox");
             return terminar(200,await readFile(a.caminho));
           }
-          // A tela Monitor (monitor.mjs): o que os agentes fizeram, o que falhou e o passo a passo de uma resposta.
+          // The Monitor screen (monitor.mjs): what agents did, what failed and the step by step of a reply.
           if (/^\/api\/monitor(\/|$)/.test(caminho)) {
             if (!ehDono()) throw erro(403,'Só o dono.');
             resposta.setHeader('Cache-Control','no-store');
@@ -1039,7 +1039,7 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
             return json(r.status,r.corpo);
           }
           if (caminho === '/api/rotinas' && rotinasLigado(raiz)) { if (!ehDono()) throw erro(403,'Só o dono.'); resposta.setHeader('Cache-Control','no-store'); const quando = agora(); const estado = estadoRotinas(raiz,{agora:quando,fila}); const eventos = await estadoEventos(raiz,{fila,agora:quando}); return json(200,{...estado,eventos:[...eventos,...routineRows(raiz)],csrf}); }
-          // A ficha da tarefa agendada: o pedido e os destinos não vão no /api/estado, só aqui, para o dono logado.
+          // The scheduled task sheet: the request and destinations do not go in /api/estado, only here, for the signed-in owner.
           if (caminho.startsWith('/api/rotinas/')) {
             dono();
             const cron = lerCrons(raiz).find(c => c.id === decodeURIComponent(caminho.slice(13)));
@@ -1047,7 +1047,7 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
             resposta.setHeader('Cache-Control','no-store');
             return json(200,{...detalheDaRotina(cron), canal: canalDaRotina(cron, lerPessoas(raiz))});
           }
-          // Print do QA: ramo próprio, binário (o GET genérico abaixo responde JSON). Só o dono, módulo ligado.
+          // QA screenshot: own branch, binary (the generic GET below answers JSON). Only the owner, module on.
           if (caminho === '/api/esteira/print') {
             if (!esteiraLigada()) return json(404,{erro:'Página não encontrada.'});
             if (!ehDono()) throw erro(403,'Só o dono.');
@@ -1058,8 +1058,8 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
             resposta.setHeader('Cache-Control','no-store');
             return terminar(200,dados);
           }
-          // Tela do card (design.html): origem opaca. O sandbox sem allow-same-origin isola do painel com ou sem iframe, e o
-          // default-src 'none' cobre o connect-src: o HTML não faz pedido nenhum. Troca a CSP do painel só nesta resposta.
+          // Card screen (design.html): opaque origin. The sandbox without allow-same-origin isolates from the dashboard with or without iframe, and
+          // default-src 'none' covers connect-src: the HTML makes no request. Replaces the dashboard CSP only on this response.
           if (caminho === '/api/esteira/design') {
             if (!esteiraLigada()) return json(404,{erro:'Página não encontrada.'});
             if (!ehDono()) throw erro(403,'Só o dono.');
@@ -1072,7 +1072,7 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
             resposta.setHeader('Cache-Control','no-store');
             return terminar(200,dados);
           }
-          // Esteira do Desenvolvedor: só o dono; com o módulo desligado a rota não existe.
+          // Developer pipeline: only the owner; with the module off the route does not exist.
           if (caminho.startsWith('/api/esteira/')) {
             if (!esteiraLigada()) return json(404,{erro:'Página não encontrada.'});
             if (!ehDono()) throw erro(403,'Só o dono.');
@@ -1081,32 +1081,32 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
             resposta.setHeader('Cache-Control','no-store');
             return json(200,{...corpo,csrf});
           }
-          // Agente de Prospecção (Quadro de leads e Busca): só o dono; com o módulo desligado a rota não existe.
+          // Prospecting agent (leads Board and Search): only the owner; with the module off the route does not exist.
           if (caminho.startsWith('/api/prospeccao/')) {
             if (!prospeccaoLigada()) return json(404,{erro:'Página não encontrada.'});
             if (!ehDono()) throw erro(403,'Só o dono.');
             const corpo = await rotasProspeccao.ler(caminho,new URL(pedido.url,'http://localhost').searchParams);
             if (corpo === undefined) return json(404,{erro:'Página não encontrada.'});
             resposta.setHeader('Cache-Control','no-store');
-            // O QR do pareamento é a única resposta que não é JSON.
+            // The pairing QR is the only response that is not JSON.
             if (typeof corpo.svg === 'string') { resposta.setHeader('Content-Type','image/svg+xml'); return terminar(200,corpo.svg); }
-            // O print de amostra da Prévia é PNG.
+            // The Preview sample screenshot is PNG.
             if (Buffer.isBuffer(corpo.png)) { resposta.setHeader('Content-Type','image/png'); return terminar(200,corpo.png); }
             return json(200,{...corpo,csrf});
           }
-          // Tela Equipe: os agentes do dono e as contas de cada um. Só o dono.
+          // Team screen: the owner's agents and each one's accounts. Only the owner.
           if (caminho === '/api/agentes/opcoes') { if (!ehDono()) throw erro(403,'Só o dono.'); validador?.aquecer(); baixarMarcasDosModelos({raiz,env:env ?? process.env,buscar:buscarMarcas}).catch(() => {}); resposta.setHeader('Cache-Control','no-store'); return json(200,{...await opcoesAgente(),csrf}); }
-          // As rotinas deste agente para a conversa dele: propostas pendentes e já criadas (só o dono).
+          // This agent's routines for its conversation: pending proposals and already created (only the owner).
           if (caminho === '/api/agentes/rotinas') { if (!ehDono()) throw erro(403,'Só o dono.'); resposta.setHeader('Cache-Control','no-store'); return json(200,await rotinasDoAgente(raiz,eu(),new URL(pedido.url,'http://localhost').searchParams.get('id') ?? '')); }
-          // A etapa em curso de um criar, salvar ou apagar (o `pedido` que o navegador mandou no POST). Só o dono.
+          // The current step of a create, save or delete (the `pedido` the browser sent on the POST). Only the owner.
           if (caminho === '/api/agentes/andamento') { if (!ehDono()) throw erro(403,'Só o dono.'); resposta.setHeader('Cache-Control','no-store'); return json(200,{etapa:etapaDoPedido(new URL(pedido.url,'http://localhost').searchParams.get('pedido'))}); }
           if (caminho === '/api/agentes') { if (!ehDono()) throw erro(403,'Só o dono.'); resposta.setHeader('Cache-Control','no-store'); const idUm=new URL(pedido.url,'http://localhost').searchParams.get('id'); if (idUm !== null) validador?.aquecer(); const estado=estadoAgentes(raiz,eu(),idUm); estado.agentes=await comAutonomia({raiz,banco:autonomia,agentes:estado.agentes,frase:fraseDaTool,comLista:idUm!==null}); if(idUm===null) estado.agentes=await comUltimas(estado.agentes,()=>conversas.ultimasPorAgente?.(eu())); return json(200,{...estado,csrf}); }
-          // Bot do Telegram do agente: o estado (sem o token) e o QR de https://t.me/<usuario>. Só o dono.
-          // O da Revy (id=revy) é o bot principal: o estado traz também o que falta para ela responder.
+          // Agent Telegram bot: the state (without the token) and the QR of https://t.me/<user>. Only the owner.
+          // Revy's (id=revy) is the main bot: the state also brings what is missing for it to answer.
           if (caminho === '/api/agentes/telegram' || caminho === '/api/agentes/telegram/qr' || caminho === '/api/agentes/telegram/parear/qr') {
             if (!ehDono()) throw erro(403,'Só o dono.');
             resposta.setHeader('Cache-Control','no-store');
-            // O QR do link de pareamento: só da sessão que pediu, e só enquanto o código vale.
+            // The pairing link QR: only for the session that asked, and only while the code counts.
             if (caminho === '/api/agentes/telegram/parear/qr') {
               const link = linkDoPareamento({raiz,sessao:token,agora});
               if (!link) return json(404,{erro:'Sem pareamento agora.'});
@@ -1120,9 +1120,9 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
             resposta.setHeader('Content-Type','image/svg+xml');
             return terminar(200,await QRCode.toString(bot.link,{type:'svg'}));
           }
-          // WhatsApp pessoal: o estado e o QR de quem está na tela, só do próprio dono.
+          // Personal WhatsApp: the state and QR of whoever is on screen, only the owner's own.
           if (caminho === '/api/whatsapp-pessoal') { if (!ehDono()) throw erro(403,'Só o dono.'); resposta.setHeader('Cache-Control','no-store'); return json(200,{...await whatsappPessoal.estado(eu()),csrf}); }
-          // Tela Pessoas: papel, marca e exceções (config/pessoas.json) e o registro de uso do banco. Só o dono.
+          // People screen: role, mark and exceptions (config/pessoas.json) and the database use record. Only the owner.
           if (caminho === '/api/pessoas') { dono(); resposta.setHeader('Cache-Control','no-store'); return json(200,{...estadoPessoas(raiz,agora(),env ?? process.env),csrf}); }
           if (caminho === '/api/pessoas/uso') {
             dono();
@@ -1130,7 +1130,7 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
             resposta.setHeader('Cache-Control','no-store');
             return json(200,{uso:await uso.listar({pessoa,limite:50})});
           }
-          // O que um colaborador com "agir sem aprovação" confirmou sozinho: o dono só lê (decidir recusa o dono nesses pedidos).
+          // What a collaborator with "act without approval" confirmed alone: the owner only reads (deciding refuses the owner on these requests).
           if (caminho === '/api/pessoas/pedidos') {
             dono();
             const pessoa = pessoaValida(raiz,new URL(pedido.url,'http://localhost').searchParams.get('pessoa'));
@@ -1140,7 +1140,7 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
             try { pedidos = await confirmadosSemDono(aprovacoes,pessoa,agora()); } catch { throw erro(503,'O registro de pedidos não está disponível agora.'); }
             return json(200,{pedidos});
           }
-          // Meu perfil: quem está na sessão (o login antigo cai no dono). A foto de qualquer pessoa vale para o avatar.
+          // My profile: who is in the session (the old login falls to the owner). Any person's photo counts for the avatar.
           if (caminho === '/api/perfil') {
             const eu = sessaoAtual.pessoa ?? estadoDoAgente().dono;
             if (!eu) throw erro(503,'Nenhum dono cadastrado em config/pessoas.json.');
@@ -1148,7 +1148,7 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
             resposta.setHeader('Cache-Control','no-store');
             return json(200,{...lerPerfil(raiz,eu),...preferenciasDe(raiz,eu),idioma:idioma(),...(ehDono() && {fuso:fusoDe(raiz)}),papel:registro.dono === true ? 'dono' : 'colaborador',...perfilExtra(eu,registro),temSenha:Object.hasOwn(lerSenhas(raiz),eu),...(semSenhaDe(eu) && {semSenha:true}),...(ehDono() && googleDoPerfil(eu,pedido)),minSenha:MIN_SENHA,...(contasClaudeLigado() && ehDono() && {contasClaude:{padrao:lerContas(raiz).padrao,contas:await claudeCode.contas()}}),...(vozLigada() && ehDono() && {voz:{ajustes:lerVozDoCliente(raiz) ?? normalizarVoz(AJUSTES_PADRAO),opcoes:opcoesDaVoz()}}),csrf});
           }
-          // "Sua semana": só as conversas de quem está na sessão, e só dos agentes que a pessoa ainda usa.
+          // "Your week": only the conversations of who is in the session, and only of agents the person still uses.
           if (caminho === '/api/perfil/semana') {
             const eu = sessaoAtual.pessoa ?? estadoDoAgente().dono;
             if (!eu) throw erro(503,'Nenhum dono cadastrado em config/pessoas.json.');
@@ -1158,10 +1158,10 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
             resposta.setHeader('Cache-Control','no-store');
             return json(200,{agentes:linhas.filter(l => meus.has(l.agente) && registro[l.agente]).map(l => ({ id:l.agente, nome:registro[l.agente].nome, personagem:registro[l.agente].personagem, conversas:l.conversas, ultima:l.ultima }))});
           }
-          // O que o agente sabe do dono (USER.md, MEMORY.md): só o dono lê.
+          // What the agent knows about the owner (USER.md, MEMORY.md): only the owner reads.
           if (caminho === '/api/perfil/memoria') {
             if (!ehDono()) throw erro(403,'Só o dono vê o que guardo sobre ele.');
-            // A Memória e a gaveta da conversa salvam o "Aprende com você" e as instruções do agente.
+            // Memory and the conversation drawer save "Learns with you" and the agent instructions.
             validador?.aquecer();
             resposta.setHeader('Cache-Control','no-store');
             return json(200,listarMemoria(raiz,sessaoAtual.pessoa ?? estadoDoAgente().dono));
@@ -1173,7 +1173,7 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
             resposta.setHeader('Content-Security-Policy',"default-src 'none'; sandbox");
             return terminar(200,await readFile(f.caminho));
           }
-          // `nomes`: a tela mostra cada pessoa pelo nome, não pelo id (estadoProjetos guarda o formato de antes).
+          // `nomes`: the screen shows each person by name, not id (estadoProjetos keeps the earlier format).
           if (caminho === '/api/projetos') {
             const e = await estadoProjetos(raiz,{memoria:memoriaProjetosLigada(raiz) && ehDono(),hoje:hojeEmSaoPaulo(agora())});
             return json(200,{...e,nomes:Object.fromEntries((e.pessoas ?? []).map(id=>[id,nomeOuId(id)])),...(contasClaudeLigado() && (!sessaoAtual.pessoa || ehDono()) && {contasClaude:lerContas(raiz)}),csrf});
@@ -1183,7 +1183,7 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
           if (caminho.startsWith('/api/projetos/')) {
             const [slug, sub, ...nomeParte] = caminho.slice(14).split('/');
             if (!sub) return json(200,{...projetoDe(raiz,slug),csrf});
-            // Memória do projeto (peça 5): só com memoriaProjetosLigada, lida a cada pedido. Desligada, cai no 404 de arquivo de hoje.
+            // Project memory (piece 5): only with memoriaProjetosLigada, read on each request. Off, falls to today's file 404.
             if (sub === 'memoria' && !nomeParte.length && memoriaProjetosLigada(raiz)) {
               if (!ehDono()) throw erro(403,'Só o dono.');
               resposta.setHeader('Cache-Control','no-store');
@@ -1212,29 +1212,29 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
             resposta.setHeader('Content-Security-Policy',aberto ? "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; frame-ancestors 'self'" : "default-src 'none'; sandbox");
             return terminar(200,await readFile(a.caminho));
           }
-          // Passos do turno (ops/agente/passos.mjs): o navegador pergunta de tempos em tempos desde o byte `desde`.
+          // Turn steps (ops/agente/passos.mjs): the browser asks from time to time since byte `desde`.
           if (caminho === '/api/agente/passos') {
             const quem = dono();
             const q = new URL(pedido.url,'http://localhost').searchParams, conversa = q.get('conversa');
             if (!/^[0-9a-f-]{36}$/i.test(conversa ?? '')) return json(400,{erro:'Conversa inválida.'});
             if (!(await daPessoa(conversa.toLowerCase(), quem))) return json(404,{erro:'Conversa não encontrada.'});
             resposta.setHeader('Cache-Control','no-store');
-            // `desde=turno`: o turno em andamento desde o começo (a conversa reaberta depois de um F5 redesenha o que já houve).
-            // `agora`: a hora do servidor, a mesma dos `t` dos eventos. A primeira leitura sai junto com o envio: com ela a tela sabe
-            // quanto o turno esperou até o `inicio` (o CLI do gateway subindo, o repo preparado) e o Trace mostra essa espera.
+            // `desde=turno`: the running turn since the start (a conversation reopened after an F5 redraws what already happened).
+            // `agora`: the server time, the same as the events' `t`. The first read goes with the send: with it the screen knows
+            // how long the turn waited until the `inicio` (the gateway CLI starting, the repo prepared) and the Trace shows that wait.
             if (q.get('desde') === 'turno') return json(200,{...lerTurnoAtual(estadoOpenClaw ?? estadoDoOpenClaw(),conversa),agora:agora()});
             return json(200,{...lerPassos(estadoOpenClaw ?? estadoDoOpenClaw(),conversa,Number(q.get('desde') ?? -1)),agora:agora()});
           }
-          // Os turnos acabados da conversa, para o Trace de resposta gravada sem passos (rotina, etapa da esteira, Prospecção).
-          // Sem o pensamento nem a saída das ferramentas, salvo a do passo que falhou, cortada no fim (fimDaSaida): é ela que
-          // explica a falha no Trace. A saída já vem mascarada do motor (registrarPasso).
+          // The finished turns of the conversation, for the Trace of a reply written without steps (routine, pipeline stage, Prospecting).
+          // Without the thought or tool output, except that of the failed step, cut at the end (fimDaSaida): it is what
+          // explains the failure in the Trace. The output already comes masked from the engine (registrarPasso).
           if (caminho === '/api/agente/turnos') {
             const quem = dono();
             const conversa = new URL(pedido.url,'http://localhost').searchParams.get('conversa');
             if (!/^[0-9a-f-]{36}$/i.test(conversa ?? '')) return json(400,{erro:'Conversa inválida.'});
             if (!(await daPessoa(conversa.toLowerCase(), quem))) return json(404,{erro:'Conversa não encontrada.'});
-            // Conversa do Telegram/WhatsApp: os passos ficam na sessão do gateway, que a resposta copiada guarda (ops/canal/historico.mjs).
-            // Só vale a sessão cujo id de conversa, refeito aqui, é esta conversa da pessoa: não dá para ler a sessão de outra.
+            // Telegram/WhatsApp conversation: the steps stay in the gateway session, which the copied reply keeps (ops/canal/historico.mjs).
+            // Only counts the session whose conversation id, rebuilt here, is this person's conversation: another's session cannot be read.
             const q = new URL(pedido.url,'http://localhost').searchParams, sessaoDoCanal = q.get('sessao');
             let arquivo = conversa;
             if (sessaoDoCanal !== null) {
@@ -1243,8 +1243,8 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
               arquivo = sessaoDoCanal;
             }
             resposta.setHeader('Cache-Control','no-store');
-            // Só o passo tem saída de ferramenta: no `modelo` e no `resumo`, `saida` são os tokens de saída e ficam (tirá-los
-            // de tudo fazia o Trace da etapa somar só a entrada fora do cache: "Tokens 32" num turno de 1,1 mi).
+            // Only the step has tool output: on `modelo` and `resumo`, `saida` are the output tokens and stay (removing them
+            // from all made the stage Trace add only the input outside the cache: "Tokens 32" in a 1.1 mi turn).
             const leve = (e) => {
               if (e.tipo === 'pensamento' || e.tipo === 'parcial') return null;
               if (e.tipo !== 'passo') return e;
@@ -1253,81 +1253,81 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
             };
             return json(200,{ turnos: lerTurnos(estadoOpenClaw ?? estadoDoOpenClaw(),arquivo).map((t) => ({ ...t, eventos: t.eventos.map(leve).filter(Boolean) })) });
           }
-          // Pedidos de aprovação desta conversa (ops/aprovacao/aprovacao.mjs): o cartão pergunta o estado ao abrir e ao esperar.
+          // Approval requests of this conversation (ops/aprovacao/aprovacao.mjs): the card asks the state on opening and while waiting.
           if (caminho === '/api/aprovacoes') {
             const quem = dono(), conversa = new URL(pedido.url,'http://localhost').searchParams.get('conversa');
             if (!/^[0-9a-f-]{36}$/i.test(conversa ?? '')) return json(400,{erro:'Conversa inválida.'});
-            // Conversa do Telegram: o pedido guarda a sessão do OpenClaw, não o id desta conversa; vale a janela dela.
+            // Telegram conversation: the request keeps the OpenClaw session, not this conversation id; its window counts.
             let janela = null;
-            try { janela = await conversas.janelaDoZap(quem,conversa.toLowerCase()); } catch { /* banco fora: trata como conversa do painel */ }
+            try { janela = await conversas.janelaDoZap(quem,conversa.toLowerCase()); } catch { /* database down: treats as a dashboard conversation */ }
             if (janela) return json(200,{aprovacoes:daConversaDoZap(await todasDoAgente(aprovacoes,quem),quem,janela).map(publica)});
-            // O pedido fica na entrada do agente da conversa (`pessoa--agente`; a Revy é a própria pessoa): vale o agente gravado, nunca o do navegador.
+            // The request stays on the conversation agent entry (`pessoa--agente`; Revy is the person itself): the stored agent counts, never the browser's.
             let entrada = quem;
-            try { const gravada = await conversas.daPessoa?.(conversa.toLowerCase(),quem); if (gravada?.agente) entrada = idDaEntrada(quem,gravada.agente); } catch { /* banco fora: trata como a Revy */ }
+            try { const gravada = await conversas.daPessoa?.(conversa.toLowerCase(),quem); if (gravada?.agente) entrada = idDaEntrada(quem,gravada.agente); } catch { /* database down: treats as Revy */ }
             return json(200,{aprovacoes:(await daSessao(aprovacoes,conversa,agora())).filter(r => r.agente === entrada).map(publica)});
           }
-          // O sino: o que espera o "sim" do dono em qualquer conversa.
-          // pessoaNome/aprovadorNome: o pedido de colaborador mostra as pessoas pelo nome, não pelo id.
+          // The bell: what waits for the owner's "yes" in any conversation.
+          // pessoaNome/aprovadorNome: a collaborator request shows people by name, not id.
           if (caminho === '/api/aprovacoes/pendentes') return json(200,{aprovacoes:(await pendentesDaPessoa(aprovacoes,dono(),agora())).map(publicaComReview).map(a=>a.aprovador?{...a,pessoaNome:nomeOuId(a.pessoa),aprovadorNome:nomeOuId(a.aprovador)}:a)});
-          // Histórico da pessoa da sessão (ops/empresa/conversas.mjs), painel e Telegram. Banco fora vira 503 com a frase fixa.
+          // Session person history (ops/empresa/conversas.mjs), dashboard and Telegram. Database down becomes 503 with the fixed sentence.
           if (caminho === '/api/conversas') {
-            // ?agente=<id>: só as conversas desse agente (a Revy inclui as antigas, sem agente). Só o dono fala com agentes.
+            // ?agente=<id>: only that agent's conversations (Revy includes the old ones, without agent). Only the owner talks to agents.
             const busca = new URL(pedido.url,'http://localhost').searchParams, agente = busca.get('agente'), umaId = busca.get('id');
-            // ?id=<conversa>: a conversa da pessoa com o agente dela (a página abre ?abrir= sem saber de quem é).
+            // ?id=<conversation>: the person's conversation with its agent (the page opens ?abrir= without knowing whose it is).
             if (umaId !== null) {
               const gravada = await conversas.daPessoa?.(umaId.toLowerCase(),dono());
               if (!gravada) return json(404,{erro:'Conversa não encontrada.'});
-              // Conversa com tarefas: elas e os avisos já vêm prontos (o mesmo de /api/esteira/conversa, que a tela relê).
+              // Conversation with tasks: they and the notices already come ready (the same as /api/esteira/conversa, which the screen rereads).
               const comChat = ehDono() && gravada.agente && esteiraLigada() && chatLigado(raiz, gravada.agente);
               const doChat = comChat ? traduzirResposta(idioma(), '/api/esteira/conversa', await rotasEsteira.ler('/api/esteira/conversa',new URLSearchParams({conversa:umaId}),{dono:dono()})) : null;
               return json(200,{conversa:{id:gravada.id ?? umaId.toLowerCase(),...(ehDono() && gravada.agente && {agente:gravada.agente}),...doChat}});
             }
             if (!agente) return json(200,{conversas:await conversas.listar(dono())});
             const quem = dono(); if (!ehDono()) throw erro(403,'Só o dono.');
-            // Com o chat das tarefas, a conversa própria da tarefa nascida nele não é um item; `com`: a que a página tem aberta vem mesmo assim.
+            // With the tasks chat, a task's own conversation born in it is not an item; `com`: the one the page has open comes anyway.
             return json(200,{conversas:await conversas.listar(quem,{agente,...(esteiraLigada() && chatLigado(raiz,agente) && {semTarefas:true,com:busca.get('com')})})});
           }
-          // Turnos que o agente ainda está respondendo: quem volta à página redesenha a pergunta e a bolha.
+          // Turns the agent is still answering: whoever returns to the page redraws the question and bubble.
           if (caminho === '/api/agente/andamento') {
             resposta.setHeader('Cache-Control','no-store');
             const vivos = [...agente.andamento(sessaoAtual.pessoa ?? undefined),...(ehDono() ? claudeCode.andamento(dono()).map(a => ({...a,claudeCode:true})) : [])];
-            // Turno que o painel anterior deixou no meio e esta subida está retomando: segue em andamento para a página que voltou.
+            // A turn the previous dashboard left midway and this start is resuming: stays in progress for the page that returned.
             let retomando = [];
-            try { const ja = new Set(vivos.map(a => a.conversa)); retomando = retomada.andamento(dono()).filter(a => !ja.has(a.conversa)); } catch { /* sem dono: nada a retomar */ }
+            try { const ja = new Set(vivos.map(a => a.conversa)); retomando = retomada.andamento(dono()).filter(a => !ja.has(a.conversa)); } catch { /* without owner: nothing to resume */ }
             return json(200,{andamento:[...vivos,...retomando],falhas:[...(agente.falhas?.(sessaoAtual.pessoa ?? undefined) ?? []),...(ehDono() ? claudeCode.falhas?.(dono()) ?? [] : [])]}); }
           if (caminho === '/api/claude-code/estado') {
             if (!terminalLigado()) return json(404,{erro:'Página não encontrada.'});
             if (!ehDono()) throw erro(403,'Só o dono usa o Claude.');
             resposta.setHeader('Cache-Control','no-store');
-            // ?conversa=<id>: junta o navegador da conversa (o Chat pinta o seletor).
+            // ?conversa=<id>: adds the conversation browser (the Chat paints the selector).
             const conversa = new URL(pedido.url,'http://localhost').searchParams.get('conversa');
-            // Com as contas ligadas, junta a lista (login e uso de cada uma) e a padrão, para o seletor da Conversa.
+            // With the accounts on, adds the list (login and use of each) and the default, for the Conversation selector.
             const base = {...(await claudeCode.estado()),...(contasClaudeLigado() && {contas:await claudeCode.contas(),padrao:lerContas(raiz).padrao})};
             if (!conversa) return json(200,base);
             if (!(await daPessoa(conversa.toLowerCase(), dono()))) return json(404,{erro:'Conversa não encontrada.'});
             return json(200,{...base,navegador:claudeCode.navegador(conversa),navegadores:await claudeCode.listarNavegadores()});
           }
-          // A chave pública VAPID, para o navegador se inscrever no push.
-          // Resultado de rotina, lembrete e alerta: o que o sino mostra além dos pedidos de aprovação.
-          // Quanto resta das assinaturas (Claude e OpenCode Go), para o cartão de limite do trilho. ?atualizar=1 relê o OpenCode.
-          // Configurações (o assistente e o aviso do sino): o que falta dos quatro obrigatórios. Só o dono; nada de segredo,
-          // só se está ligado. `sessao` muda a cada login: o aviso dispensado no sino volta no próximo login se ainda faltar algo.
-          // O GitHub são dois acessos à mesma conta: o `gh` do Desenvolvedor e a conta GitHub da Composio dos agentes
-          // (configuracoes-modelo.mjs, partesDoGithub). Os dois saem juntos aqui e em /api/configuracoes/github (o app GitHub
-          // de Conexões), para a pessoa ver o mesmo estado nos dois lugares. Nada de token: só se está ligado e o nome da conta.
+          // The VAPID public key, for the browser to subscribe to push.
+          // Routine, reminder and alert results: what the bell shows besides approval requests.
+          // How much is left of the subscriptions (Claude and OpenCode Go), for the trail limit card. ?atualizar=1 rereads OpenCode.
+          // Settings (the wizard and bell notice): what is missing of the four required. Only the owner; no secret,
+          // only whether it is connected. `sessao` changes on each login: a notice dismissed in the bell returns on the next login if something still misses.
+          // GitHub is two accesses to the same account: the Developer's `gh` and the agents' Composio GitHub account
+          // (configuracoes-modelo.mjs, partesDoGithub). Both go out together here and in /api/configuracoes/github (the GitHub app
+          // in Connections), so the person sees the same state in both places. No token: only whether it is connected and the account name.
           const composioLigada = () => {
             const ambiente = env ?? process.env;
             let integracoes = {};
-            try { integracoes = lerIntegracoes(raiz); } catch { /* ilegível: a Composio conta como desligada */ }
+            try { integracoes = lerIntegracoes(raiz); } catch { /* unreadable: Composio counts as off */ }
             return Boolean(ambiente.COMPOSIO_MCP_URL && ambiente.COMPOSIO_MCP_TOKEN && integracoes.composio && integracoes.composio.ativa !== false);
           };
           const githubJunto = async () => {
             const dev = await loginGithub.estado().catch(() => ({gh:false,logado:false,conta:null}));
             let c = null;
-            try { c = contasComposio.vistas(eu()).find(x => x.toolkit === 'github') ?? null; } catch { /* registro ilegível: conta como não ligado */ }
+            try { c = contasComposio.vistas(eu()).find(x => x.toolkit === 'github') ?? null; } catch { /* unreadable registry: counts as not connected */ }
             return {...dev,agentes:{ligado:Boolean(c),conta:c?.conta || null}};
           };
-          // A faixa "banco fora do ar" (aviso-banco.mjs). Fora do /saude, que o Docker e o instalador leem sem esperar o banco.
+          // The "database is down" strip (aviso-banco.mjs). Outside /saude, which Docker and the installer read without waiting for the database.
           if (caminho === '/api/banco') {
             resposta.setHeader('Cache-Control','no-store');
             const estado = await estadoDoBanco(servidor.abrirBanco);
@@ -1360,10 +1360,10 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
           }
           if (caminho === '/api/limites') { if (!ehDono()) throw erro(403,'Só o dono vê os limites.'); resposta.setHeader('Cache-Control','no-store'); return json(200,await limitesProvedores.ler({atualizar:new URL(pedido.url,'http://localhost').searchParams.get('atualizar') === '1',claudeLigado:Boolean(terminalLigado())})); }
           if (caminho === '/api/avisos') { if (!ehDono()) throw erro(403,'Só o dono vê os avisos.'); resposta.setHeader('Cache-Control','no-store'); return json(200,lerAvisos(raiz)); }
-          // O que o dono tirou do sino (só esconde; decidir continua onde o item mora). Vale em todo aparelho.
+          // What the owner removed from the bell (only hides; deciding stays where the item lives). Applies on every device.
           if (caminho === '/api/sino/dispensados') { if (!ehDono()) throw erro(403,'Só o dono.'); resposta.setHeader('Cache-Control','no-store'); let dispensados; try { dispensados = await sino.listar(eu()); } catch { throw erro(503,'O registro do sino não está disponível agora.'); } return json(200,{dispensados}); }
           if (caminho === '/api/push') { dono(); return json(200,{chave:push.chavePublica()}); }
-          // Ajustes: os agentes com o "Me avisar" do dono que pede. De colaborador vai vazio.
+          // Settings: the agents with the owner's "Notify me" who asks. For a collaborator it goes empty.
           if (caminho === '/api/ajustes') { resposta.setHeader('Cache-Control','no-store'); return json(200,{...await dadosDosAjustes({raiz,dono:ehDono() ? dono() : null,preferenciasDeAviso,estado:estadoOpenClaw ?? estadoDoOpenClaw()}),versao:VERSAO.geral().slice(0,7),csrf}); }
           if (caminho === '/api/avisos/me-avisar') {
             const id = new URL(pedido.url,'http://localhost').searchParams.get('agente') || 'revy';
@@ -1371,22 +1371,22 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
             resposta.setHeader('Cache-Control','no-store');
             return json(200,{agente:id,nivel:await preferenciasDeAviso.ler(dono(),id),niveis:NIVEIS_DE_AVISO});
           }
-          // O app de desktop (Electron não recebe Web Push) busca aqui os avisos que saíram depois do último que mostrou.
+          // The desktop app (Electron does not get Web Push) fetches here the notices that went out after the last it showed.
           if (caminho === '/api/push/avisos') { const quem = dono(); resposta.setHeader('Cache-Control','no-store'); return json(200,await push.avisosDesde(quem,new URL(pedido.url,'http://localhost').searchParams.get('desde'),{agora:agora()})); }
-          // `modelos`: o que o seletor da conversa oferece (só com chave do provedor), e o padrão.
-          // `donoNome`: a tela diz "Agente de Ana", não o id do perfil.
+          // `modelos`: what the conversation selector offers (only with the provider key), and the default.
+          // `donoNome`: the screen says "Ana's agent", not the profile id.
           if (caminho === '/api/agente') { const cc = ehDono() && terminalLigado() ? await claudeCode.estado({rapido:true}) : null; return json(200,{tela:(q=>contextoDaTela(raiz,{de:q.get('de'),skill:q.get('skill'),pessoa:q.get('pessoa'),projeto:q.get('projeto')}))(new URL(pedido.url,'http://localhost').searchParams),agente:(e=>(a=>({...a,...(ehDono() && (a.aviso || a.avisoSoClaudeCode) && {avisoPasso:passoDoAviso(cc)})}))({...e,...(e.dono && {donoNome:nomeOuId(e.dono)}),...avisosDoTopo(cc)}))(estadoDoAgente()),exemplos:exemplosDaPessoa(raiz,{dono:Boolean(estadoDoAgente().dono),semente:Math.floor(Number(agora())/864e5)+(sessaoAtual.pessoa ?? '').length}),audio:audio.ligado(),guardarSkill:moduloLigado('guardarSkill',raiz),modelos:ehDono() ? opcoesDaConversa(env ?? process.env,PRECOS,{claudeCode:terminalLigado()}) : [],seletores:seletoresDoTopo(cc,ehDono()),claudeCode:cc && contasClaudeLigado() ? {...cc,contasLigadas:true} : cc,padrao:padraoDaConversa(env ?? process.env),preferencias:(eu=>eu?preferenciasDe(raiz,eu):{tecnico:false,escolhas:{}})(sessaoAtual.pessoa ?? estadoDoAgente().dono),...(vozLigada() && ehDono() && {voz:{...voz.estado(),...voz.limites()}}),csrf}); }
-          // A colheita da semana (ops/empresa/colheita.mjs), a mesma lista que vai ao dono pelo Telegram.
+          // The week's harvest (ops/empresa/colheita.mjs), the same list that goes to the owner by Telegram.
           if (caminho === '/api/fila/colheita') {
             dono();
             const c = await colherTudo(raiz,{agora:agora(),sinais,pendentes:() => pendentes(raiz)});
             return json(200,{texto:formatar(c),itens:c.candidatos.length});
           }
-          // Só o dono vê o canal do Telegram: o bot responde? quando saiu o último aviso?
+          // Only the owner sees the Telegram channel: does the bot answer? when did the last notice go out?
           if (caminho === '/api/telegram') { if (!ehDono()) throw erro(403,'Só o dono vê o Telegram.'); return json(200,await telegram.estado()); }
-          // Canal WhatsApp de um agente (`?agente=`, sem ele a Revy): com o WhatsApp dele fora do gateway o QR dá 404.
-          // O estado e o andamento do ligar respondem também desligado: é por eles que a tela do agente liga o canal.
-          // Agente de esteira ou de prospecção dá 404 (agenteDoZap): a tela esconde o painel.
+          // An agent's WhatsApp channel (`?agente=`, without it Revy): with its WhatsApp out of the gateway the QR gives 404.
+          // The state and connect progress answer also when off: it is through them that the agent screen connects the channel.
+          // A pipeline or prospecting agent gives 404 (agenteDoZap): the screen hides the panel.
           if (caminho === '/api/canal-whatsapp' || caminho === '/api/canal-whatsapp/andamento' || (whatsappLigado(raiz) && caminho === '/api/canal-whatsapp/qr')) {
             if (!ehDono()) throw erro(403,'Só o dono vê o canal WhatsApp.');
             resposta.setHeader('Cache-Control','no-store');
@@ -1399,17 +1399,17 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
             resposta.setHeader('Content-Type','image/png');
             return terminar(200,png);
           }
-          // As skills propostas numa conversa do painel (módulo guardarSkill). Só as da pessoa dona da conversa: a sessão sozinha não basta
-          // (o MCP não amarra sessao à conversa). A dona e o dono da instalação veem; outra pessoa leva 404. Estado que muda: fora de LEITURAS.
+          // Skills proposed in a dashboard conversation (guardarSkill module). Only those of the conversation owner person: the session alone is not enough
+          // (the MCP does not tie session to conversation). The owner person and the installation owner see; another person gets 404. State that changes: outside LEITURAS.
           if (caminho === '/api/fila/skills') {
             if (!moduloLigado('guardarSkill',raiz)) return json(404,{erro:'Página não encontrada.'});
             resposta.setHeader('Cache-Control','no-store');
             const conversa = new URL(pedido.url,'http://localhost').searchParams.get('conversa');
             if (!/^[0-9a-f-]{36}$/i.test(conversa ?? '')) throw erro(400,'Conversa inválida.');
             const quem = eu(), id = conversa.toLowerCase();
-            // Dona gravada no banco; ainda não gravada, ou com o banco fora, só vale a própria pessoa (nunca a de outra).
+            // Owner stored in the database; not yet stored, or with the database down, only the person themself counts (never another's).
             let dona = null;
-            try { dona = await conversas.donaDe(id); } catch { /* banco fora */ }
+            try { dona = await conversas.donaDe(id); } catch { /* database down */ }
             dona ??= quem;
             if (dona !== quem && !ehDono()) return json(404,{erro:'Conversa não encontrada.'});
             const lista = await filaDe(raiz).daConversa({sessao:id});
@@ -1424,15 +1424,15 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
               catch { return {...p,atual:null,mudou:true}; }
             });
             let agentes = {};
-            try { agentes = lerAgentes(raiz); } catch { /* registro ilegível: o cartão mostra o id do agente */ }
-            // O horário em palavras vai nos dois modos; `personalizado` diz à tela que o cron cru vai na dica.
+            try { agentes = lerAgentes(raiz); } catch { /* unreadable registry: the card shows the agent id */ }
+            // The time in words goes in both modes; `personalizado` tells the screen the raw cron goes in the tip.
             const comHorario = lista.map(p => { if (p.tipo !== 'cron') return p; if (p.gatilho) return {...p,evento:linhasDoEvento(p,agentes),executorTipo:executorDe(p).tipo}; const quandoTexto = descreverHorario(p.horario); return {...p,quandoTexto,...(p.agente && p.agente !== 'revy' && {agenteNome:agentes[p.agente]?.nome ?? p.agente}),...(quandoTexto === HORARIO_PERSONALIZADO && {personalizado:true})}; });
             if (!filaMultipessoa(raiz)) return json(200,{pendentes:comHorario});
             return json(200,{pendentes:comHorario,multipessoa:true});
           }
         }
         const rotas = ['/api/conversas/salvar','/api/conversas/ocultar','/api/conversas/renomear','/api/avisos/lidos','/api/sino/dispensar','/api/sino/desfazer','/api/push/inscrever','/api/push/presenca','/api/avisos/me-avisar','/api/skills/salvar',...(contasClaudeLigado() ? ['/api/skills/conta'] : []),'/api/agente/mensagem','/api/agente/no-meio','/api/agente/cancelar','/api/claude-code/mensagem','/api/claude-code/no-meio','/api/claude-code/na-frente','/api/claude-code/resumir','/api/claude-code/cancelar','/api/claude-code/navegador',...(terminalLigado() ? ['/api/limites/atualizar','/api/limites/menu'] : []),...(contasClaudeLigado() ? ['/api/claude-contas/limites','/api/claude-contas/adicionar','/api/claude-contas/codigo','/api/claude-contas/esperar','/api/claude-contas/renomear','/api/claude-contas/remover'] : []),'/api/agente/resumir','/api/agente/audio','/api/aprovacoes/decidir','/api/arquivos/enviar','/api/fila/aprovar','/api/fila/recusar','/api/canal-whatsapp/ligar','/api/canal-whatsapp/desconectar',...(whatsappLigado(raiz) ? ['/api/canal-whatsapp/conectar','/api/canal-whatsapp/esperar'] : []),'/api/composio/atualizar','/api/composio/ligar','/api/configuracoes/chave','/api/configuracoes/github/entrar','/api/configuracoes/github/esperar',...(pessoasLigado() ? ['/api/composio/adicionar','/api/composio/renomear','/api/composio/dona'] : []),'/api/fontes/buscar','/api/fontes/entrar','/api/fontes/token','/api/fontes/navegador','/api/fontes/ferramentas','/api/fontes/confirmar','/api/fontes/descartar','/api/fontes/remover',...(coletaFontesLigada(raiz) ? ['/api/fontes/coletar'] : []),'/api/projetos/acesso','/api/projetos/acesso/projeto','/api/projetos/criar','/api/projetos/importar','/api/projetos/salvar','/api/projetos/remover','/api/projetos/arquivo','/api/projetos/remover-arquivo','/api/projetos/imagem','/api/projetos/remover-imagem',...(memoriaProjetosLigada(raiz) ? ['/api/projetos/fato','/api/projetos/fato-acao'] : []),'/api/projetos/melhorar','/api/rotinas/liberar','/api/rotinas/remover',...(rotinasLigado(raiz) ? ['/api/rotinas/ligar','/api/rotinas/horario'] : []),'/api/skills/remover','/api/skills/revogar-script','/api/pessoas/salvar','/api/pessoas/adicionar','/api/pessoas/agentes','/api/agentes/melhorar','/api/agentes/criar','/api/agentes/salvar','/api/agentes/parte','/api/agentes/autonomia','/api/agentes/aprende','/api/agentes/cor','/api/agentes/apagar',...(openSourceOn(raiz) ? ['/api/agentes/github-key','/api/agentes/github-key/remove'] : []),'/api/agentes/telegram/conectar','/api/agentes/telegram/desconectar','/api/agentes/telegram/parear','/api/agentes/telegram/parear/esperar','/api/pessoas/timesheet',...(telegramMultipessoaLigado(raiz) ? ['/api/pessoas/telegram'] : []),'/api/consumo/liberar','/api/ajustes/skill','/api/ajustes/silencio','/api/ajustes/limite','/api/perfil/salvar','/api/perfil/preferencias','/api/perfil/fuso','/api/perfil/foto','/api/perfil/remover-foto','/api/perfil/senha','/api/perfil/google','/api/perfil/google-desligar','/api/perfil/memoria/ensinar','/api/perfil/memoria/editar','/api/perfil/memoria/esquecer',...(esteiraLigada() ? ROTAS_POST_ESTEIRA : []),...(prospeccaoLigada() && ehRotaPostProspeccao(caminho) ? [caminho] : [])];
-        // Voz: as cinco rotas só existem com o módulo ligado; desligado, caem no 404 de rota desconhecida.
+        // Voice: the five routes only exist with the module on; off, they fall to the unknown route 404.
         if (vozLigada()) rotas.push(...ROTAS_VOZ);
         if (vozLigada()) rotas.push(ROTA_VOZ_PERFIL);
         rotas.push(...ROTAS_POST_WHATSAPP_PESSOAL);
@@ -1441,13 +1441,13 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
         if (typeof pedido.headers['x-painel-csrf'] !== 'string' || !timingSafeEqual(digest(pedido.headers['x-painel-csrf']),digest(csrf))) return json(403,{erro:'Reabra a página para continuar.',codigo:'csrf'});
         if (!permitida(pedido)) return json(403,{erro:'Origem não permitida.'});
         if (pedido.headers['content-type']?.split(';')[0] !== 'application/json') return json(400,{erro:'Envie JSON.'});
-        // O áudio vem em base64 dentro do JSON: só essa rota aceita corpo grande.
+        // The audio comes in base64 inside JSON: only this route accepts a large body.
         const texto = await corpo(pedido, caminho === '/api/agente/audio' ? LIMITE_CORPO_AUDIO : caminho === '/api/arquivos/enviar' ? Math.ceil(MAX_ANEXO*4/3)+4096 : caminho === '/api/projetos/arquivo' ? LIMITE_ARQUIVO_PROJETO : caminho === '/api/projetos/imagem' ? LIMITE_IMAGEM_PROJETO : caminho === '/api/perfil/foto' ? LIMITE_FOTO : caminho === '/api/conversas/salvar' ? LIMITE_CONVERSA : 262144);
         let dados;
         try {dados=JSON.parse(texto);} catch {throw erro(400,'JSON inválido.');}
         if (!dados || typeof dados!=='object' || Array.isArray(dados)) throw erro(400,'Pedido inválido.');
         if (caminho.startsWith('/api/agente/voz/')) {
-          // Voz é do dono. Cada chamada é da pessoa que a abriu (a voz confere); a conversa é conferida no iniciar.
+          // Voice belongs to the owner. Each call is of the person who opened it (the voice checks); the conversation is checked on start.
           if (!ehDono()) throw erro(403,'Só o dono usa a voz.');
           const quem = dono();
           resposta.setHeader('Cache-Control','no-store');
@@ -1456,22 +1456,22 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
             const conversa = typeof dados.conversa === 'string' ? dados.conversa.toLowerCase() : '';
             if (!/^[0-9a-f-]{36}$/.test(conversa)) return json(400,{erro:'Conversa inválida.'});
             if (!(await daPessoa(conversa, quem))) return json(404,{erro:'Conversa não encontrada.'});
-            // A voz fala na sessão da Revy: numa conversa de agente ela cairia na entrada errada.
+            // The voice speaks in Revy's session: in an agent conversation it would fall on the wrong entry.
             let dela = null;
-            try { dela = await conversas.daPessoa?.(conversa,quem); } catch { /* banco fora */ }
+            try { dela = await conversas.daPessoa?.(conversa,quem); } catch { /* database down */ }
             if (dela?.agente) return json(409,{erro:'A voz ainda não fala com este agente.'});
-            // O navegador pode desistir durante o sino do catálogo; aí o servidor para e não cria a sessão.
+            // The browser may give up during the catalog bell; then the server stops and does not create the session.
             const parar = new AbortController();
             resposta.on('close',() => { if (!resposta.writableEnded) parar.abort(); });
-            // `inicio` é a hora do servidor: o navegador conta o tempo da chamada a partir dela.
+            // `inicio` is the server time: the browser counts the call time from it.
             const r = await voz.iniciar({pessoa:quem,conversa,sinal:parar.signal});
-            // Enquanto a chamada existir o deploy espera (até o teto do servidor), como espera por um turno em andamento.
+            // While the call exists the deploy waits (up to the server cap), as it waits for a running turn.
             if (typeof voz.fim === 'function') Promise.resolve(durante(() => voz.fim({ pessoa: quem, chamada: r.chamada }))).catch(() => {});
             return json(200,{...r,inicio:agora()});
           }
           if (acao === 'contexto') return json(200,await voz.contexto({pessoa:quem,chamada:dados.chamada,camada:dados.camada}));
           if (acao === 'ferramenta') {
-            // O navegador desistiu de esperar (interrompeu, desligou): só a espera da voz para, o agente segue.
+            // The browser gave up waiting (interrupted, hung up): only the voice wait stops, the agent goes on.
             const parar = new AbortController();
             resposta.on('close',() => { if (!resposta.writableEnded) parar.abort(); });
             const r = await durante(() => voz.ferramenta({pessoa:quem,chamada:dados.chamada,id:dados.id,nome:dados.nome,args:dados.args,sinal:parar.signal}));
@@ -1486,8 +1486,8 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
           }
           if (acao === 'encerrar') return json(200,await voz.encerrar({pessoa:quem,chamada:dados.chamada}));
         }
-        // O token do navegador só vale com a config gerada de novo e o gateway de pé outra vez: faz os dois agora, como a
-        // Composio. Falhou o reinício: `reiniciar: true`, e a tela diz que vale quando o agente reiniciar.
+        // The browser token only counts with the config generated again and the gateway up again: does both now, like
+        // Composio. If the restart failed: `reiniciar: true`, and the screen says it takes effect when the agent restarts.
         const religarNavegador = () => naFila(raiz, async () => {
           try { await regenerar(); await reiniciar(['gateway'],{raiz}); return { reiniciar: false }; }
           catch { return { reiniciar: true }; }
@@ -1502,14 +1502,14 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
             return json(200,await fontes.entrar(dados,retorno,idioma()));
           }
           if (acao === 'remover' && pessoasLigado() && dados.tipo === 'composio') {
-            // Ligado, a conta é uma só, pelo id, e só entre as que esta pessoa vê.
+            // Connected, the account is a single one, by id, and only among those this person sees.
             if (typeof dados.conta !== 'string') throw erro(400,'Diga qual conta remover.');
             const r = await fontes.remover(dados, contasComposio.vistas(eu()), quem);
             contasComposio.esquecer(r.conta);
             return json(200, r);
           }
           if (acao === 'remover') {
-            // Desligado, remover é por app. Um pedido por conta não vira remoção do app inteiro.
+            // Disconnected, removing is per app. A per-account request does not become removal of the whole app.
             if (dados.conta !== undefined) throw erro(400,'Remover uma conta só vale com o módulo de pessoas ligado.');
             const r = await fontes.remover(dados, contasComposio.vistas(), quem);
             if (r.tipo === 'navegador') return json(200, { ...r, ...(await religarNavegador()) });
@@ -1517,7 +1517,7 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
             return json(200, r);
           }
           if (acao === 'navegador') { const r = await fontes.guardarNavegador(dados, quem); return json(200, { ...r, ...(await religarNavegador()) }); }
-          // Coleta de fatos (peça 5): só com coletaFontesLigada; a conta lida é a escolhida em coleta-fontes.json, e só se é de dona empresa.
+          // Fact collection (piece 5): only with coletaFontesLigada; the account read is the one chosen in coleta-fontes.json, and only if it belongs to a company owner.
           if (acao === 'coletar') {
             if (typeof dados.id !== 'string' || !Object.hasOwn(FONTES_COLETA, dados.id)) throw erro(400,'Fonte desconhecida.');
             if (typeof dados.ligada !== 'boolean') throw erro(400,'Pedido inválido.');
@@ -1531,14 +1531,14 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
           }
           return json(200,await ({buscar:fontes.procurar,token:fontes.guardarToken,ferramentas:fontes.ferramentas,confirmar:fontes.confirmar,descartar:fontes.descartar,remover:fontes.remover})[acao](dados));
         }
-        // "Melhorar com IA": sessão nova e descartável no modelo padrão da conversa; não grava conversa.
-        // O texto volta para a pessoa aceitar ou descartar; nada é salvo aqui.
+        // "Improve with AI": a new disposable session on the conversation default model; writes no conversation.
+        // The text returns for the person to accept or discard; nothing is saved here.
         if (caminho === '/api/projetos/melhorar') {
           const r = await melhoriaComModelo((escolha,sinal) => agente.melhorar({texto:dados.texto,escolha,sinal,pessoa:sessaoAtual.pessoa ?? undefined}));
           return json(200,{texto:r.texto});
         }
-        // Quem vê cada projeto: gravada, a regra já vale na próxima chamada. O commit fala com o remoto e segue sem segurar a resposta;
-        // o que ele não levar, o timer commita.
+        // Who sees each project: once stored, the rule applies on the next call. The commit talks to the remote and goes on without holding the response;
+        // what it does not carry, the timer commits.
         if (caminho === '/api/projetos/acesso' || caminho === '/api/projetos/acesso/projeto') {
           if (!ehDono()) throw erro(403,'Só o dono.');
           const quando = agora(), { arquivo, ...r } = mudarAcesso(raiz,dados,{doProjeto:caminho.endsWith('/projeto')});
@@ -1548,7 +1548,7 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
         }
         if (caminho.startsWith('/api/projetos/')) {
           if (['fato','fato-acao'].includes(caminho.slice(14)) && !ehDono()) throw erro(403,'Só o dono.');
-          // A conta padrão do projeto é do Claude Code do dono: quem não é dono, ou o módulo desligado, não mexe nela.
+          // The project default account is the owner's Claude Code: a non-owner, or the module off, does not touch it.
           if (dados && typeof dados === 'object' && 'contaClaude' in dados && !(contasClaudeLigado() && (!sessaoAtual.pessoa || ehDono()))) delete dados.contaClaude;
           const quando = agora(), r = acaoProjeto(raiz,caminho.slice(14),dados,hojeEmSaoPaulo(quando));
           if (r.mexidos.includes(ARQUIVO_PROJETOS_AGENTES)) quemPerdeuProjeto(quando);
@@ -1571,22 +1571,22 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
             try {
               const atual = (await estadoEventos(raiz,{fila,agora:quando})).find((e) => e.id === rotina.id);
               if (atual) rotina = atual;
-            } catch { /* sem a fila, devolve o evento básico; a próxima leitura da tela completa */ }
+            } catch { /* without the queue, returns the basic event; the next screen read completes it */ }
           }
           return json(200,{rotina,commit:await gravarNoGit(r.mexidos)});
         }
-        // O botão "Liberar" do painel: tira o "sim" da ação arriscada depois de cinco execuções aprovadas.
+        // The dashboard "Release" button: removes the "yes" from the risky action after five approved runs.
         if (caminho === '/api/rotinas/liberar') {
           const por = dono(), pessoas = lerPessoas(raiz);
           try { liberarArriscada(raiz,String(dados.id ?? ''),String(dados.tool ?? ''),{por,ehDono:p => pessoas[p]?.dono === true}); }
           catch (falha) { throw erro(409, falha.message); }
           return json(200,{commit:await gravarNoGit([relativo.crons])});
         }
-        // A config do agente acompanha na próxima rodada do timer (ops/operacao/timer.mjs, passo permissoes).
+        // The agent config follows on the next timer round (ops/operacao/timer.mjs, permissoes step).
         if (caminho.startsWith('/api/perfil/')) {
           const eu = sessaoAtual.pessoa ?? estadoDoAgente().dono;
           if (!eu) throw erro(503,'Nenhum dono cadastrado em config/pessoas.json.');
-          // O jeito da voz: só o dono, lista fechada; vale a partir da próxima chamada.
+          // The voice style: only the owner, closed list; applies from the next call.
           if (caminho === ROTA_VOZ_PERFIL) {
             if (!ehDono()) throw erro(403,'Só o dono ajusta a voz.');
             const ajustes = validarVoz(dados);
@@ -1597,7 +1597,7 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
             const acao = caminho.slice(20), feito = acao === 'ensinar' ? ensinarMemoria(raiz,dados,hojeEmSaoPaulo(agora())) : acao === 'editar' ? editarMemoria(raiz,dados,eu) : esquecerMemoria(raiz,dados,eu);
             return json(200,{commit:await gravarNoGit(feito.mexidos),...(feito.item && {item:feito.item})});
           }
-          // O fuso é um só, da casa toda: rotina, lembrete e hora escrita. `soSeVazio`: a página preenchendo a instalação nova.
+          // The time zone is one, for the whole household: routine, reminder and written time. `soSeVazio`: the page filling the new installation.
           if (caminho === '/api/perfil/fuso') {
             if (!ehDono()) throw erro(403,'Só o dono muda o fuso horário.');
             if (dados?.soSeVazio === true && !semFusoEscolhido(raiz)) return json(200,{fuso:fusoDe(raiz)});
@@ -1612,8 +1612,8 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
           if (caminho === '/api/perfil/salvar') return json(200,salvarNome(raiz,eu,dados.nome));
           if (caminho === '/api/perfil/foto') return json(200,definirFoto(raiz,eu,base64(dados.base64,MAX_FOTO)));
           if (caminho === '/api/perfil/remover-foto') return json(200,removerFoto(raiz,eu));
-          // O Google é mais uma chave da porta: ligar e desligar pedem a senha, como trocar a senha. Quem não tem senha liga logo depois de
-          // entrar, e para desligar cria uma: sem ela ninguém mais entraria.
+          // Google is one more door key: connecting and disconnecting ask the password, like changing it. Whoever has no password connects right after
+          // signing in, and to disconnect creates one: without it nobody else would get in.
           if (caminho === '/api/perfil/google' || caminho === '/api/perfil/google-desligar') {
             if (!ehDono()) throw erro(403,'Só o dono.');
             if (caminho === '/api/perfil/google-desligar') {
@@ -1631,8 +1631,8 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
             if (cookie) resposta.setHeader('Set-Cookie', cookie);
             return json(200,ida);
           }
-          // Trocar a senha pede a atual; a primeira de uma instalação sem senha não tem atual. No login antigo, depois da troca o usuário
-          // passa a ser o da pessoa.
+          // Changing the password asks the current one; the first of an installation without password has no current one. On the old login, after the change the user
+          // becomes the person's.
           if (semSenhaDe(eu)) { provar(sessaoAtual,token,eu,dados.nova); return json(200,{ok:true,usuario:usuarioDaPessoa(raiz,eu)}); }
           if (!senhaConfere(eu,String(dados.atual ?? ''))) throw erro(400,'A senha atual não confere.');
           try { definirSenha(raiz,eu,String(dados.nova ?? '')); } catch (e) { throw erro(400,e.message.replace(/^a senha/,'A senha nova')); }
@@ -1640,12 +1640,12 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
           await semAvisosDe(eu);
           return json(200,{ok:true,usuario:usuarioDaPessoa(raiz,eu)});
         }
-        // Liberar mais no Consumo: só o dono. "hoje" vale até a meia-noite; "teto" muda o teto do dia de vez.
-        // Quem usa cada skill: só o dono (vale nos dois motores, ops/skills/quem-usa.mjs).
+        // Release more in Consumption: only the owner. "hoje" counts until midnight; "teto" changes the day cap for good.
+        // Who uses each skill: only the owner (applies on both engines, ops/skills/quem-usa.mjs).
         if (caminho === '/api/ajustes/skill') { dono(); const arquivo = gravarQuemUsa(raiz,dados); return json(200,{ok:true,commit:await gravarNoGit([arquivo])}); }
-        // Horário de silêncio dos avisos: o de quem pede (o push é do dono).
+        // Notice quiet hours: that of who asks (push is the owner's).
         if (caminho === '/api/ajustes/silencio') { const arquivo = gravarSilencio(raiz,dono(),dados); return json(200,{ok:true,commit:await gravarNoGit([arquivo])}); }
-        // Limite de gasto por dia de um agente: só o dono.
+        // An agent's daily spend limit: only the owner.
         if (caminho === '/api/ajustes/limite') { dono(); gravarLimite(raiz,dados); return json(200,{limites:await limitesDosAgentes({raiz,agentes:agentesDoRegistro(raiz),estado:estadoOpenClaw ?? estadoDoOpenClaw()}),commit:await gravarNoGit([relativo.tetos])}); }
         if (caminho === '/api/consumo/liberar') {
           dono(); const pessoa = pessoaValida(raiz,dados.pessoa);
@@ -1653,7 +1653,7 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
           return json(200,{teto,commit:await gravarNoGit([relativo.tetos])});
         }
         if (caminho === '/api/pessoas/adicionar') { dono(); const r = adicionarPessoa(raiz,dados,agora()); return json(200,{...r,commit:await gravarNoGit(r.mexidos)}); }
-        // Id do Telegram de uma pessoa (peça 4): só com telegramMultipessoa, lido a cada pedido; só o dono; o id não volta para a tela.
+        // A person's Telegram id (piece 4): only with telegramMultipessoa, read on each request; only the owner; the id does not go back to the screen.
         if (caminho === '/api/pessoas/telegram') { dono(); if (!ehDono()) throw erro(403,'Só o dono.'); const r = await definirTelegramPelaTela(raiz,dados,{regenerar,agora:agora()}); return json(200,{...r,commit:await gravarNoGit(r.mexidos)}); }
         if (caminho === '/api/pessoas/timesheet') {
           dono();
@@ -1669,26 +1669,26 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
         if (caminho.startsWith('/api/esteira/')) {
           if (!ehDono()) throw erro(403,'Só o dono.'); dono();
           const r = await rotasEsteira.escrever(caminho,dados,{dono:dono(),pedinte:{host:pedido.headers.host,local:!deFora(pedido),vale:() => { const s = sessoes.get(token); return s?.validade > agora() && donoDaSessao(s); }}});
-          // O dono escreveu ao card pelo painel: as respostas dele ficam no painel, não vão mais ao Telegram.
+          // The owner wrote to the card through the dashboard: their replies stay on the dashboard, no longer go to Telegram.
           if (r === undefined) return json(404,{erro:'Página não encontrada.'});
           const tocado = caminho === '/api/esteira/confirmacao' ? (r.sim ? r.numero : null) : caminho.startsWith('/api/esteira/app/') ? null : dados?.numero;
-          if (Number.isSafeInteger(tocado)) { try { desligarCard(raiz, tocado); } catch { /* sem a marca, nada muda */ } }
+          if (Number.isSafeInteger(tocado)) { try { desligarCard(raiz, tocado); } catch { /* without the mark, nothing changes */ } }
           return json(200,r);
         }
         if (caminho.startsWith('/api/prospeccao/')) {
           if (!ehDono()) throw erro(403,'Só o dono.');
           return json(200,await rotasProspeccao.escrever(caminho,dados,{dono:dono()}));
         }
-        // Bot do Telegram do agente: o token vai só para o .env e não volta na resposta; o commit leva só config/agentes.json.
+        // Agent Telegram bot: the token goes only to .env and does not come back in the response; the commit takes only config/agentes.json.
         if (caminho === '/api/agentes/telegram/conectar' || caminho === '/api/agentes/telegram/desconectar') {
           if (!ehDono()) throw erro(403,'Só o dono.'); dono();
           const gateway = { raiz, id: dados.id, regenerar, reiniciar: () => reiniciar(['gateway'],{raiz}), env: env ?? process.env, aoMudar: aoMudarTelegram };
           const { mexidos, ...r } = caminho.endsWith('/conectar') ? await conectarTelegram({ ...gateway, token: dados.token, buscar: buscarTelegram }) : await desconectarTelegram(gateway);
-          // A Revy só mexe no .env (fora do git): sem arquivo para commitar, nada de git-sync (lista vazia pegaria tudo).
+          // Revy only touches .env (outside git): no file to commit, no git-sync (an empty list would take everything).
           return json(200,{ ...r, ...(mexidos.length && { commit: await gravarNoGit(mexidos) }) });
         }
-        // Pareamento da conta do dono pelo bot de um agente (a Revy ou outro qualquer): o código é da sessão que pediu (uma espera
-        // longa, a tela chama de novo).
+        // Pairing the owner's account through an agent's bot (Revy's or any other): the code belongs to the session that asked (a long
+        // wait, the screen calls again).
         if (caminho === '/api/agentes/telegram/parear' || caminho === '/api/agentes/telegram/parear/esperar') {
           if (!ehDono()) throw erro(403,'Só o dono.'); dono();
           resposta.setHeader('Cache-Control','no-store');
@@ -1699,24 +1699,24 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
           const { mexidos, ...r } = await esperarPareamento({ raiz, sessao: token, agente: dados.id, buscar: buscarTelegram, agora, sinal: parar.signal, esperaMs: esperaPareamentoMs, regenerar, reiniciar: () => reiniciar(['gateway'],{raiz}), env: env ?? process.env, aoMudar: aoMudarTelegram });
           return json(200,{ ...r, ...(mexidos?.length && { commit: await gravarNoGit(mexidos) }) });
         }
-        // Cor da conversa (gaveta de ajustes do chat): só a tela usa, então grava e commita sem passar pelo gateway.
+        // Conversation color (chat settings drawer): only the screen uses it, so it writes and commits without going through the gateway.
         if (caminho === '/api/agentes/cor') {
           if (!ehDono()) throw erro(403,'Só o dono.');
           const r = definirCor(raiz, dados.id, dados.cor ?? null);
           return json(200,{ id: r.id, cor: r.agente.cor ?? null, commit: await gravarNoGit([r.arquivo]) });
         }
-        // "Age sozinho" (ligar exige a senha de quem pede, com o mesmo limite de tentativas do login) e o desfazer do "Sempre deixar". Mora no banco, fora do git, e vale na próxima ação: os
-        // motores perguntam a cada chamada. Um agente por pedido.
+        // "Acts on its own" (turning on asks the password of who asks, with the same attempt limit as login) and undoing "Always allow". Lives in the database, outside git, and applies on the next action: the
+        // engines ask on each call. One agent per request.
         if (caminho === '/api/agentes/autonomia') {
           if (!ehDono()) throw erro(403,'Só o dono.');
           const quem = { raiz, banco: autonomia, por: eu(), id: dados.id };
           const conferirSenha = () => provar(sessaoAtual,token,eu(),dados.senha);
           return json(200,{ ...(dados.tirar !== undefined ? await tirarSempre({...quem,nome:dados.tirar}) : await mudarAutonomia({...quem,autonomia:dados.autonomia,conferirSenha})), commit: false });
         }
-        // "Melhorar com IA" do "Quem ele é": devolve a sugestão e não grava nada.
+        // "Improve with AI" of "Who it is": returns the suggestion and writes nothing.
         if (caminho === '/api/agentes/melhorar') {
           if (!ehDono()) throw erro(403,'Só o dono.');
-          // A pessoa espera na tela: esforço baixo quando o modelo aceita.
+          // The person waits on screen: low effort when the model accepts it.
           const r = await melhoriaComModelo((escolha,sinal) => agente.melhorarAgente({nome:dados.nome,faz:dados.faz,instrucoes:dados.instrucoes,ajuste:dados.ajuste,anterior:dados.anterior,escolha,sinal,pessoa:sessaoAtual.pessoa ?? undefined}), {esforco:'low'});
           return json(200,{faz:r.faz,instrucoes:r.instrucoes});
         }
@@ -1739,15 +1739,15 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
         if (caminho === '/api/agentes/criar' || caminho === '/api/agentes/salvar' || caminho === '/api/agentes/parte' || caminho === '/api/agentes/aprende' || caminho === '/api/agentes/apagar') {
           if (!ehDono()) throw erro(403,'Só o dono.'); dono();
           const { mexidos, ...r } = await aplicarAgente({ raiz, acao: caminho.slice(13), id: dados.id, dados: dados.dados, regenerar, reiniciar: () => reiniciar(['gateway'],{raiz}), agora: agora(), env: env ?? process.env, pessoa: eu(), trabalho: trabalhoDoAgente, usados: () => conversas.agentes?.(), pedido: dados.pedido, gravar: gravarNoGit });
-          // O que ele fazia sozinho sai junto. Banco fora: as linhas que ficarem não valem para outro agente (autonomia-banco.mjs, `nascido`).
+          // What it did alone leaves along. Database down: rows that remain do not apply to another agent (autonomia-banco.mjs, `nascido`).
           if (caminho === '/api/agentes/apagar') await autonomia.apagar(dados.id,eu()).catch(e => console.error(`Painel: a autonomia do agente apagado não saiu do banco: ${e?.message ?? e}`));
           const proposta = caminho === '/api/agentes/criar' && dados.modelo ? await proporRotinaDoModelo({ raiz, pessoa: eu(), agente: r.id, modelo: dados.modelo, agora: agora() }) : null;
-          // A IA escolhida no Novo agente é a da conversa dele, para esta pessoa: a mesma preferência que o seletor do chat grava.
+          // The AI chosen in New agent is that of its conversation, for this person: the same preference the chat selector stores.
           if (caminho === '/api/agentes/criar' && dados.escolha) { try { salvarPreferencias(raiz,eu(),{escolha:{...dados.escolha,agente:r.id}}); } catch (e) { console.warn(`agente ${r.id}: a escolha da IA não foi guardada: ${e.message}`); } }
           return json(200,proposta ? { ...r, proposta } : r);
         }
         if (caminho === '/api/conversas/salvar') { const quem = dono(); if (dados.agente && !ehDono()) throw erro(403,'Só o dono.');
-          // A conversa não passa para um projeto que o agente dela não vê; a que já era dele segue guardada.
+          // The conversation does not pass to a project its agent does not see; one already its own stays stored.
           if (dados.agente && typeof dados.projeto === 'string' && !agenteVe(raiz,dados.agente,dados.projeto) && (await gravadaDe(dados.id,quem))?.projeto !== dados.projeto) throw erro(400,'Projeto inválido.');
           return json(200,await conversas.salvar(quem,dados)); }
         if (caminho === '/api/avisos/lidos') { if (!ehDono()) throw erro(403,'Só o dono vê os avisos.'); marcarLidos(raiz); return json(200,{ok:true}); }
@@ -1760,15 +1760,15 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
         }
         if (caminho === '/api/push/inscrever') return json(200,await push.inscrever(dono(),dados));
         if (caminho === '/api/push/presenca') { await push.marcarPresenca(dono(),dados.endpoint,agora(),{vendo:typeof dados.vendo === 'string' ? dados.vendo : null,fora:dados.fora === true}); return json(200,{ok:true}); }
-        // "Me avisar" de um agente, da gaveta de ajustes: só da própria pessoa, em todos os aparelhos dela.
+        // An agent's "Notify me", from the settings drawer: only the person's own, on all their devices.
         if (caminho === '/api/avisos/me-avisar') {
           const id = dados.agente === undefined || dados.agente === null ? 'revy' : dados.agente;
           if (!idValido(id) || !Object.hasOwn(lerAgentes(raiz), id)) throw erro(404,'Esse agente não existe mais.');
           return json(200,await preferenciasDeAviso.gravar(dono(),id,dados.nivel));
         }
         if (caminho === '/api/conversas/ocultar') return json(200,await conversas.ocultar(dono(),dados.ids));
-        // Renomear, para a conversa de qualquer agente: só o dono. A conversa de card fica com o título do card (o do Quadro,
-        // da PR e dos avisos): renomear só a conversa deixaria dois nomes para a mesma coisa.
+        // Rename, for any agent's conversation: only the owner. A card conversation keeps the card title (the Board one,
+        // the PR's and the notices'): renaming only the conversation would leave two names for the same thing.
         if (caminho === '/api/conversas/renomear') {
           if (!ehDono()) throw erro(403,'Só o dono.');
           if (esteiraLigada() && await rotasEsteira.ehDeCard(dados.id)) throw erro(409,'A conversa de um card leva o título do card.');
@@ -1784,7 +1784,7 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
           const { mexidos, erroAoReiniciar } = await ligarComposio({raiz,env:env ?? process.env,url:dados.url,chave:dados.chave,buscar:buscarMcp,regenerar,reiniciar:() => reiniciar(['gateway'],{raiz})});
           return json(200,{ok:true,...(erroAoReiniciar && {aviso:'Ligado, mas o assistente não reiniciou sozinho. Tente de novo em instantes.'}),commit:await gravarNoGit(mexidos)});
         }
-        // GitHub do Desenvolvedor pelo código de aparelho (github-login.mjs): só o dono e só sem login; o token fica no gh.
+        // Developer GitHub by device code (github-login.mjs): only the owner and only without login; the token stays in gh.
         if (caminho === '/api/configuracoes/github/entrar' || caminho === '/api/configuracoes/github/esperar') {
           if (!ehDono()) throw erro(403,'Só o dono.');
           resposta.setHeader('Cache-Control','no-store');
@@ -1793,7 +1793,7 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
           resposta.once('close',() => parar.abort());
           return json(200,await loginGithub.esperar({sinal:parar.signal}));
         }
-        // A chave do DeepSeek (direto ou OpenCode Go) pelo passo de Configurações. Só o dono; a chave não volta na resposta.
+        // The DeepSeek key (direct or OpenCode Go) through the Settings step. Only the owner; the key does not come back in the response.
         if (caminho === '/api/configuracoes/chave') {
           if (!ehDono()) throw erro(403,'Só o dono.');
           const { mexidos, aviso, erroAoReiniciar } = await ligarChaveDeModelo({raiz,env:env ?? process.env,provedor:dados.provedor,chave:dados.chave,buscar:buscarProvedor,regenerar,reiniciar:() => reiniciar(['gateway'],{raiz})});
@@ -1806,7 +1806,7 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
           return json(200,contasComposio.definirDona(dados,eu()));
         }
         if (caminho === '/api/skills/salvar') { if (sessaoAtual.pessoa && !ehDono()) throw erro(403,'Só o dono.'); return json(200,salvarSkill(raiz,dados)); }
-        // Conta padrão da skill: só o dono; troca, acrescenta ou tira só a linha do frontmatter do SKILL.md.
+        // Skill default account: only the owner; swaps, adds or removes only the SKILL.md frontmatter line.
         if (caminho === '/api/skills/conta') {
           if (sessaoAtual.pessoa && !ehDono()) throw erro(403,'Só o dono.');
           if (dados.conta !== null && !lerContas(raiz).contas.some(c => c.nome === dados.conta)) throw erro(400,'Conta do Claude desconhecida.');
@@ -1815,9 +1815,9 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
           gravarAtomico(arquivo,trocarContaDaSkill(await readFile(arquivo,'utf8'),dados.conta));
           return json(200,{contaClaude:dados.conta,commit:await gravarNoGit([relative(realpathSync(raiz),arquivo).split(sep).join('/')])});
         }
-        // Apagar skill ou rotina: só o dono, pela confirmação da ficha. Grava direto e o git acompanha.
+        // Delete skill or routine: only the owner, through the sheet's confirmation. Writes directly and git follows.
         if (caminho === '/api/skills/remover') { dono(); const r = removerSkill(raiz,dados.skill); if (lerQuemUsa(raiz)[dados.skill]) r.mexidos.push(definirQuemUsa(raiz,dados.skill,null)); return json(200,{...r,commit:await gravarNoGit(r.mexidos)}); }
-        // Revogar script de nível 3: só o dono. Volta a rodar só com nova proposta aprovada.
+        // Revoke level 3 script: only the owner. It runs again only with a new approved proposal.
         if (caminho === '/api/skills/revogar-script') {
           const por = sessaoAtual.pessoa ?? dono(), pessoas = lerPessoas(raiz);
           let rel;
@@ -1831,12 +1831,12 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
           removerCron(raiz,dados.id);
           return json(200,{id:dados.id,commit:await gravarNoGit([relativo.crons])});
         }
-        // Devolve só o texto: quem envia ao agente é a pessoa, depois de conferir a transcrição.
+        // Returns only the text: the person sends to the agent after checking the transcription.
         if (caminho === '/api/agente/audio') { resposta.setHeader('Cache-Control','no-store'); return json(200,{texto:await audio.transcrever({base64:dados.audio,tipo:dados.tipo})}); }
         if (caminho === '/api/arquivos/enviar') { resposta.setHeader('Cache-Control','no-store'); return json(200,salvarAnexo(raiz,dono(),dados)); }
-        // Aceitar ou Recusar no cartão: só o dono do painel, e só pedido feito no perfil dele.
+        // Accept or Refuse on the card: only the dashboard owner, and only a request made on their profile.
         if (caminho === '/api/aprovacoes/decidir') {
-          // "Sempre deixar": só o dono, só no Aceitar, e só no pedido que o servidor gravou como liberável (ops/aprovacao/autonomia.mjs).
+          // "Always allow": only the owner, only on Accept, and only on the request the server stored as releasable (ops/aprovacao/autonomia.mjs).
           if (dados.sempre === true) {
             if (!ehDono()) throw erro(403,'Só o dono muda o que o agente faz sozinho.');
             if (dados.decisao !== 'aceitar' || (await lerAprovacao(aprovacoes,dados.id))?.sempre !== true) throw erro(400,'Esta ação sempre pede o seu sim.');
@@ -1851,19 +1851,19 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
           const r = await decidir(aprovacoes,{id:dados.id,pessoa:dono(),decisao:dados.decisao,evento:dados.evento},agora());
           if (r.erro) return json(/^Quem aprova/.test(r.erro) ? 403 : 409,{erro:r.erro,...(r.aprovacao && {aprovacao:publica(r.aprovacao)})});
           if (r.aprovacao.estado === 'recusado') sinalizar({pessoa:dono(),tipo:'recusa_sim',conversa:r.aprovacao.sessao ?? null,detalhe:{titulo:r.aprovacao.titulo,onde:r.aprovacao.onde,tool:r.aprovacao.tool}});
-          // O sim desta vez já vale; se a lista não gravar, o agente só volta a perguntar na próxima.
+          // This time's yes already counts; if the list does not write, the agent just asks again next time.
           let avisoSempre = false;
           if (dados.sempre === true) { try { await liberarSempre({raiz,banco:autonomia,por:eu(),pedido:r.aprovacao,acao:nomeDaAcao(r.aprovacao.tool),frase:fraseDaTool(r.aprovacao.tool)}); } catch (e) { console.error(`Painel: o "Sempre deixar" não foi guardado: ${e?.message ?? e}`); avisoSempre = true; } }
-          // "Quer liberar?" de uma rotina: o Aceitar acrescenta a tool à lista aprovada dela.
+          // A routine's "Want to allow?": Accept adds the tool to its approved list.
           if (r.aprovacao.estado === 'aceito' && r.aprovacao.tipo === 'liberar') { liberarAcao(raiz,r.aprovacao.cron,r.aprovacao.tool); await gravarNoGit([relativo.crons]); }
-          // Pedido do Telegram ou do WhatsApp: o agente retoma lá. Sem esperar, para não segurar a resposta do clique.
-          // Pedido de colaborador (aprovador) ou de agente delegado (conversa): a conversa de quem pediu continua, ou ele recebe o aviso de recusa.
+          // Telegram or WhatsApp request: the agent resumes there. Without waiting, so the click response is not held.
+          // A collaborator (approver) or delegated agent (conversation) request: the requester's conversation continues, or they get the refusal notice.
           if ((r.aprovacao.aprovador || r.aprovacao.conversa) && caminhoDaDecisao(r.aprovacao) !== 'claude-code') Promise.resolve().then(() => retomarColaborador(r.aprovacao,dados.decisao)).catch(() => console.error('Painel: a conversa de quem pediu não foi retomada.'));
           const canalDoPedido = r.aprovacao.aprovador ? 'nenhum' : caminhoDaDecisao(r.aprovacao);
           if (['telegram','whatsapp'].includes(canalDoPedido)) Promise.resolve().then(() => retomar(r.aprovacao,dados.decisao)).catch(() => console.error(`Painel: o agente não retomou a conversa do ${canalDoPedido === 'whatsapp' ? 'WhatsApp' : 'Telegram'}.`));
           return json(200,{aprovacao:publica(r.aprovacao),...(avisoSempre && {avisoSempre:true})});
         }
-        // "Resumir e continuar em conversa nova": o resumo sai da sessão da conversa, no modelo dela.
+        // "Summarize and continue in a new conversation": the summary comes from the conversation session, on its model.
         if (caminho === '/api/agente/resumir') {
           const desistiu = new AbortController();
           resposta.on('close', () => { if (!resposta.writableEnded) desistiu.abort(); });
@@ -1872,14 +1872,14 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
           if (motor?.soClaudeCode) throw erro(409,'Este agente não roda nesse modelo. Escolha outro no seletor.');
           const { escolha, aviso } = await escolhaComTeto(escolhaPermitida(dados), quem);
           const r = await noGateway(escolha, () => agente.resumir({conversa:dados.conversa,escolha,sinal:desistiu.signal,pessoa:sessaoAtual.pessoa ?? undefined,...(motor && {entrada:motor.entrada})}));
-          try { await gastos.registrar({pessoa:quem,conversa:dados.conversa.toLowerCase(),modelo:r.modelo ?? escolha.modelo,custo:r.custo ?? 0}); } catch { /* sem banco: o custo fica só na resposta */ }
+          try { await gastos.registrar({pessoa:quem,conversa:dados.conversa.toLowerCase(),modelo:r.modelo ?? escolha.modelo,custo:r.custo ?? 0}); } catch { /* without database: the cost stays only in the response */ }
           resposta.setHeader('Cache-Control','no-store');
           return json(200,{...r,escolha,...(aviso && {aviso})});
         }
-        // Botão de parar: o único jeito de cortar um turno. Fechar a aba ou ir para outra tela não para o agente.
+        // Stop button: the only way to cut a turn. Closing the tab or going to another screen does not stop the agent.
         if (caminho === '/api/agente/cancelar') {
           if (typeof dados.conversa === 'string' && !(await daPessoa(dados.conversa.toLowerCase(), dono()))) return json(404,{erro:'Conversa não encontrada.'});
-          // Turno que esta subida ainda retoma (esperando o gateway ou o envio de novo): o Parar vale para ele também.
+          // A turn this start is still resuming (waiting for the gateway or the resend): Stop applies to it too.
           return json(200,{cancelado:agente.cancelar({conversa:dados.conversa,pessoa:sessaoAtual.pessoa ?? undefined}) || (typeof dados.conversa === 'string' && retomada.cancelar(dono(),dados.conversa))});
         }
         if (caminho === '/api/claude-code/cancelar') {
@@ -1888,8 +1888,8 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
           const c = claudeCode.cancelar({conversa:dados.conversa,pessoa:dono()});
           return json(200,c?.fechando ? {cancelado:false,fechando:true} : {cancelado:c || retomada.cancelar(dono(),dados.conversa)});
         }
-        // Mensagem com o turno do Claude Code em curso: entra na próxima pausa entre passos (`agora`: corta o passo). Sem turno que
-        // ouça, `entregue: false` e a tela a manda como o próximo turno. Na-frente: corta o passo para ele ler as que esperam.
+        // A message with the Claude Code turn in progress: goes in at the next pause between steps (`agora`: cuts the step). Without a turn that
+        // listens, `entregue: false` and the screen sends it as the next turn. Na-frente: cuts the step so it reads the waiting ones.
         if (caminho === '/api/claude-code/no-meio' || caminho === '/api/claude-code/na-frente') {
           if (!ehDono()) throw erro(403,'Só o dono usa o Claude.');
           if (typeof dados.conversa !== 'string' || !(await daPessoa(dados.conversa.toLowerCase(), dono()))) return json(404,{erro:'Conversa não encontrada.'});
@@ -1905,10 +1905,10 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
           resposta.setHeader('Cache-Control','no-store');
           return json(200,await claudeCode.escolherNavegador({conversa:dados.conversa,id:dados.navegador}));
         }
-        // Uso das janelas de 5 horas e 7 dias de uma conta: só dono e só com o módulo das contas ligado.
-        // Cartão de limite: relê de verdade o uso de uma conta do Claude (a mesma leitura de Ajustes, um prompt mínimo
-        // no haiku, uma por conta de cada vez) e devolve os limites já com ela. O navegador pede conta por conta.
-        // Qual conta do Claude o item do trilho mostra (vale em todo aparelho); a escolha fica fora do git.
+        // Use of an account's 5-hour and 7-day windows: only the owner and only with the accounts module on.
+        // Limit card: really rereads an account's use of Claude (the same read as Settings, a minimal prompt
+        // on haiku, one per account at a time) and returns the limits already with it. The browser asks account by account.
+        // Which Claude account the trail item shows (applies on every device); the choice stays outside git.
         if (caminho === '/api/limites/menu') {
           if (!ehDono()) throw erro(403,'Só o dono vê os limites.');
           if (typeof dados.conta !== 'string' || !lerContas(raiz).contas.some(c => c.nome === dados.conta)) throw erro(400,'Conta do Claude desconhecida.');
@@ -1929,9 +1929,9 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
           resposta.setHeader('Cache-Control','no-store');
           return json(200,{janelas:await claudeCode.atualizarLimites(dados.conta)});
         }
-        // Contas de Ajustes, Modelos. Adicionar serve também para "Entrar de novo": registra se for nova e abre o login, que
-        // devolve o link; o código colado vai para o mesmo processo. Adicionar, renomear e remover viram commit do dono.
-        // Esperar: no PC da pessoa o login termina sozinho, sem código; a tela pergunta de novo enquanto vier { fim: false }.
+        // Settings accounts, Models. Add also serves "Sign in again": registers if new and opens the login, which
+        // returns the link; the pasted code goes to the same process. Add, rename and remove become owner commits.
+        // Wait: on the person's PC the login finishes alone, without code; the screen asks again while { fim: false } comes.
         if (/^\/api\/claude-contas\/(adicionar|codigo|esperar|renomear|remover)$/.test(caminho)) {
           if (!ehDono()) throw erro(403,'Só o dono usa o Claude.');
           resposta.setHeader('Cache-Control','no-store');
@@ -1940,7 +1940,7 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
           if (acao === 'adicionar') {
             const nome = texto(dados.nome);
             const commit = existe(nome) ? null : await gravarNoGit(adicionarConta(raiz, nome, { home: casaClaude }).mexidos);
-            // A pasta e o link do histórico também para conta que já estava no registro (VPS nova, backup, login por SSH).
+            // The history folder and link also for an account already in the registry (new VPS, backup, SSH login).
             prepararPasta(nome, casaClaude);
             return json(200,{...(await loginClaude.comecar(nome)),commit});
           }
@@ -1960,14 +1960,14 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
             return json(200,{fim:true,estado:await claudeCode.estado({ forcar: true, conta: nome })});
           }
           const de = acao === 'renomear' ? texto(dados.de) : texto(dados.nome), para = acao === 'renomear' ? texto(dados.para) : null;
-          // Com um turno ou a leitura do uso rodando na conta, mexer na pasta dela deixaria o claude gravando no lugar velho.
-          // Um login aberto e esquecido não segura: ele é encerrado antes.
+          // With a turn or use read running on the account, touching its folder would leave claude writing to the old place.
+          // An open forgotten login does not hold: it is closed first.
           if (claudeCode.emUso?.(de)) throw erro(409,`A conta ${de} está em uso agora. Espere terminar e tente de novo.`);
           const r = acao === 'renomear' ? renomearConta(raiz, de, para, { home: casaClaude }) : removerConta(raiz, de, { home: casaClaude });
           loginClaude.encerrar(de);
-          // Skills e projetos que apontavam para ela seguem o nome novo (ou ficam sem conta), no mesmo commit; o uso e as
-          // conversas também. Conversa que o banco não conseguiu trocar cai na padrão com aviso, na hora de rodar.
-          // O registro já mudou: se a troca estourar no meio, o que já foi gravado vai mesmo assim para o commit e o erro diz o que faltou.
+          // Skills and projects pointing to it follow the new name (or stay without account), in the same commit; the use and
+          // conversations too. A conversation the database could not switch falls to the default with a notice, at run time.
+          // The registry already changed: if the swap bursts midway, what was written goes to commit anyway and the error says what is missing.
           const mexidos = [...r.mexidos];
           let falhou = null;
           try { trocarReferencias(raiz, de, para, mexidos); moverLimites(raiz, de, para); } catch (e) { falhou = e; }
@@ -1982,23 +1982,23 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
         if (caminho === '/api/claude-code/mensagem' || caminho === '/api/claude-code/resumir') {
           if (!ehDono()) throw erro(403,'Só o dono usa o Claude.');
           if (typeof dados.conversa === 'string' && !(await daPessoa(dados.conversa.toLowerCase(), dono()))) return json(404,{erro:'Conversa não encontrada.'});
-          // Conversa de card: só a esteira fala nela (o claude-code.mjs também recusa pela marca do ciclo).
+          // Card conversation: only the pipeline speaks in it (claude-code.mjs also refuses by the cycle mark).
           if (esteiraLigada() && await rotasEsteira.ehDeCard(dados.conversa)) throw erro(409,DO_CARD);
           const quem = dono(), pedidoEm = agora(), conversaDoTurno = typeof dados.conversa === 'string' ? dados.conversa.toLowerCase() : null;
-          // Com `agente`: a entrada vem do registro; o modelo e o esforço são os da conversa, como na Revy.
+          // With `agente`: the entry comes from the registry; model and effort are the conversation's, as on Revy.
           const motor = await motorDaConversa(dados,quem);
           // The open source agent runs with the model, the effort and the account of its card, whatever the page sent.
           if (motor?.conta) Object.assign(dados,{modelo:motor.modelo,esforco:motor.esforco});
-          // Claude Code com DeepSeek (OpenCode Go): só com a chave no ambiente; não usa conta, então não grava nem devolve conta.
+          // Claude Code with DeepSeek (OpenCode Go): only with the key in the environment; uses no account, so it neither writes nor returns one.
           const modeloCC = dados.modelo === undefined || dados.modelo === null ? CLAUDE_CODE.ref : dados.modelo;
           if (!ehClaudeCode(modeloCC) || (ehClaudeCodeOpencode(modeloCC) && !temClaudeCodeDeepseek(env ?? process.env))) throw erro(400,'Modelo indisponível para o Claude.');
           const comConta = contasClaudeLigado() && versaoDoClaude(modeloCC) !== null;
-          // Desligado, a conta é sempre a pessoal (o ~/.claude de hoje), venha o que vier do navegador. Ligado, a mesma regra
-          // do navegador: a escolhida e, sem ela (aba aberta antes de ligar), a padrão do registro; conta que sumiu cai com aviso.
+          // Off, the account is always the personal one (today's ~/.claude), whatever comes from the browser. On, the same browser
+          // rule: the chosen one and, without it (tab opened before connecting), the registry default; a vanished account falls with a notice.
           const { conta, aviso: avisoConta } = motor?.conta ? { conta: motor.conta, aviso: null } : contasClaudeLigado()
             ? contaEfetiva({ registro: lerContas(raiz), escolhida: typeof dados.conta === 'string' ? dados.conta : null })
             : { conta: 'pessoal', aviso: null };
-          // "Resumir e continuar": o resumo sai da sessão da conversa no Claude Code (claude-code.mjs resumir), no modelo e na conta dela.
+          // "Summarize and continue": the summary comes from the Claude Code conversation session (claude-code.mjs resumir), on its model and account.
           if (caminho === '/api/claude-code/resumir') {
             const desistiu = new AbortController();
             resposta.on('close', () => { if (!resposta.writableEnded) desistiu.abort(); });
@@ -2007,28 +2007,28 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
             return json(200,{...r,escolha:{modelo:modeloCC,esforco:dados.esforco ?? null,...(comConta && {conta,...(avisoConta && {avisoConta})})}});
           }
           if (typeof dados.conversa === 'string' && retomada.ocupada(quem,dados.conversa)) throw erro(503,RETOMANDO);
-          // Continuar do aviso de interrompido: as do meio que o agente não leu vão numa nota antes do pedido; a bolha fica só com o pedido.
+          // Continue of the interrupted notice: the midway ones the agent did not read go in a note before the request; the bubble keeps only the request.
           const notaContinuar = dados.continuar === true && typeof dados.conversa === 'string' ? notaDoContinuar(turnosDoChat.lerContinuar(quem,dados.conversa.toLowerCase())) : null;
-          // A tarefa a que o dono ligou a mensagem na tela (chat do Desenvolvedor): vai numa nota do painel, e o texto fica como ele escreveu.
+          // The task the owner tied the message to on screen (Developer chat): goes in a dashboard note, and the text stays as they wrote it.
           const sobre = (await tarefasDoChat?.ligada({pessoa:quem,agente:motor?.agente,numero:dados.tarefa})) ?? null;
-          // O marcador de ocupado cobre a rota toda (envio, gravação e push): o deploy não reinicia o painel no meio.
+          // The busy marker covers the whole route (send, write and push): the deploy does not restart the dashboard midway.
           const soltarConversa = ocuparConversa(quem,dados.conversa,motor?.agente);
           const desfazerApresentacao = await comecarApresentacao(dados,motor,quem).catch(e => { soltarConversa(); throw e; });
-          // O turno em curso fica em disco até a troca ir para o banco, com as mensagens do meio (retomar-chat.mjs).
+          // The running turn stays on disk until the exchange goes to the database, with the midway messages (retomar-chat.mjs).
           const turno = desfazerApresentacao || typeof dados.conversa !== 'string' ? null : turnosDoChat.abrir({ motor:'claude-code', dono:quem, conversa:dados.conversa.toLowerCase(), agente:motor?.agente ?? null, ...(sobre && {sobre}), texto:typeof dados.texto === 'string' ? dados.texto : '', ...(typeof dados.skill === 'string' && {skill:dados.skill,chamada:dados.chamada === true}), ...(Array.isArray(dados.anexos) && dados.anexos.length && {anexos:dados.anexos.filter(a => typeof a === 'string')}), ...(typeof dados.projeto === 'string' && {projeto:dados.projeto}), ...(typeof dados.resumo === 'string' && {resumo:dados.resumo}), modelo:modeloCC, esforco:typeof dados.esforco === 'string' ? dados.esforco : null, ...(conta && {conta}), ...(notaContinuar && {nota:notaContinuar}), podePropor:true, desde:agora(), comecou:agora() });
           const r = await durante(async () => {
             const anexos = Array.isArray(dados.anexos) && dados.anexos.length ? dados.anexos : undefined;
-            // Skill, projeto e resumo: as mesmas notas do chat no gateway (contexto-da-conversa.mjs).
+            // Skill, project and summary: the same notes as the gateway chat (contexto-da-conversa.mjs).
             const contexto = {...(dados.skill !== undefined && dados.skill !== null && {skill:dados.skill,chamada:dados.chamada === true}),...(dados.projeto !== undefined && dados.projeto !== null && {projeto:dados.projeto}),...(dados.resumo !== undefined && dados.resumo !== null && {resumo:dados.resumo})};
             const r = await claudeCode.enviar({texto:paraOAgente(dados.texto),conversa:dados.conversa,esforco:dados.esforco,pessoa:quem,conta,anexos,modelo:modeloCC,...contexto,...(motor && {agente:motor.agente}),ouvirNoMeio:!desfazerApresentacao,...(desfazerApresentacao && {canal:'sistema'}),...(notaContinuar && {nota:notaContinuar}),...(turno && {aoMeio:(meio) => turno.atualizar({meio}),aoProcesso:(processo) => turno.atualizar({processo})}),
-              // A apresentação não é fala do dono: sem as ferramentas de tarefa.
+              // The introduction is not an owner speech: without the task tools.
               ...(!desfazerApresentacao && comTarefas({pessoa:quem,agente:motor?.agente,conversa:dados.conversa,escolha:{modelo:modeloCC,conta:comConta ? conta : null,esforco:dados.esforco ?? null},desde:pedidoEm,sobre}))});
-            // Turno que terminou (respondido ou parado): o guardado de um Continuar antigo sai, usado ou não (o aviso dele já não é a última fala).
+            // A finished turn (answered or stopped): the old Continue store leaves, used or not (its notice is no longer the last speech).
             if (typeof dados.conversa === 'string') turnosDoChat.apagarContinuar(dados.conversa.toLowerCase());
             const pergunta = {role:'user',texto:dados.texto,...(typeof dados.skill === 'string' && {skill:dados.skill}),...(anexos && {anexos:anexos.map(nome => ({nome}))}),...(sobre && {tarefa:sobre.numero})};
-            // As mensagens que o Claude leu no meio do turno ficam onde ele as leu, entre os blocos da resposta (troca-do-turno.mjs).
+            // The messages Claude read in the middle of the turn stay where it read them, between the reply blocks (troca-do-turno.mjs).
             const fala = {role:'assistant',texto:r.mensagem,modelo:r.modelo,...(r.uso && {uso:r.uso})};
-            // A apresentação não grava a pergunta: o pedido escondido nunca é mensagem do dono.
+            // The introduction does not write the question: the hidden request is never an owner message.
             try { await conversas.registrar(quem,{id:dados.conversa,projeto:typeof dados.projeto === 'string' ? dados.projeto : null,modelo:modeloCC,esforco:dados.esforco ?? null,...(motor && {agente:motor.agente}),...(comConta && {contaClaude:conta}),mensagens:desfazerApresentacao ? horaDaTroca(motor?.agente,[fala]) : [...horaDaTroca(motor?.agente,trocaDoTurno(pergunta,r,fala),pedidoEm),...pendentesDoMeio(r)]}); } catch (e) { if (!e?.status) console.error(`Painel: a conversa não foi gravada pelo servidor: ${e?.message ?? e}`); }
             desfazerApresentacao?.concluir();
             await proporDaFala(quem,motor,r.mensagem);
@@ -2038,8 +2038,8 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
           resposta.setHeader('Cache-Control','no-store');
           return json(200,{...r,escolha:{modelo:modeloCC,esforco:dados.esforco ?? null,...(comConta && {conta,...(avisoConta && {avisoConta})})}});
         }
-        // Mensagem com o turno do gateway em curso (qualquer agente e modelo do OpenClaw): vai ao turno, que a lê na próxima
-        // fronteira entre ferramentas (agente.mjs, mensagemNoMeio). Sem turno que ouça, `entregue: false` e a tela a põe na fila.
+        // A message with the gateway turn in progress (any OpenClaw agent and model): goes to the turn, which reads it at the next
+        // boundary between tools (agente.mjs, mensagemNoMeio). Without a turn that listens, `entregue: false` and the screen queues it.
         if (caminho === '/api/agente/no-meio') {
           if (typeof dados.conversa !== 'string' || !(await daPessoa(dados.conversa.toLowerCase(), dono()))) return json(404,{erro:'Conversa não encontrada.'});
           if (esteiraLigada() && await rotasEsteira.ehDeCard(dados.conversa)) throw erro(409,DO_CARD);
@@ -2048,15 +2048,15 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
           return json(200,await agente.mensagemNoMeio({conversa:dados.conversa,pessoa:sessaoAtual.pessoa ?? undefined,texto:dados.texto,anexos}));
         }
         if (caminho === '/api/agente/mensagem') {
-          // O agente segue mesmo com a aba fechada: a troca vai para o banco e o push avisa. Quem para é /api/agente/cancelar.
+          // The agent goes on even with the tab closed: the exchange goes to the database and push notifies. What stops it is /api/agente/cancelar.
           if (typeof dados.conversa === 'string' && !(await daPessoa(dados.conversa.toLowerCase(), dono()))) return json(404,{erro:'Conversa não encontrada.'});
-          // "Meu navegador" só vale para quem está na máquina do gateway; pelo túnel vira o PC do escritório.
-          // Conversa de card: só a esteira fala nela, e ela roda no Claude Code (o gateway não é o motor do card).
+          // "My browser" only counts for whoever is on the gateway machine; through the tunnel it becomes the office PC.
+          // Card conversation: only the pipeline speaks in it, and it runs on Claude Code (the gateway is not the card's engine).
           if (esteiraLigada() && await rotasEsteira.ehDeCard(dados.conversa)) throw erro(409,DO_CARD);
           const naMaquina = !doTunel(pedido) && ['127.0.0.1','::1','::ffff:127.0.0.1'].includes(pedido.socket.remoteAddress);
           const navegador = dados.navegador === 'meu' && !naMaquina ? 'escritorio' : dados.navegador;
           const quem = dono();
-          // Com `agente`: a entrada vem do registro do agente; o modelo e o esforço são os da conversa, como na Revy.
+          // With `agente`: the entry comes from the agent registry; model and effort are the conversation's, as on Revy.
           const motor = await motorDaConversa(dados,quem);
           if (motor?.soClaudeCode) throw erro(409,'Esse modelo não roda neste agente. Escolha outro no seletor.');
           const { escolha, aviso } = await escolhaComTeto(escolhaPermitida(dados), quem);
@@ -2064,13 +2064,13 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
           const refeita = typeof dados.texto === 'string' && dados.apresentacao !== true ? reformulou(quem, dados.texto, agora()) : null;
           if (refeita) sinalizar({pessoa:quem,tipo:'reformulada',conversa:conversaDoSinal,detalhe:refeita});
           if (typeof dados.conversa === 'string' && retomada.ocupada(quem,dados.conversa)) throw erro(503,RETOMANDO);
-          // Continuar do aviso de interrompido: as do meio que o agente não leu vão numa nota antes do pedido; a bolha fica só com o pedido.
+          // Continue of the interrupted notice: the midway ones the agent did not read go in a note before the request; the bubble keeps only the request.
           const notaContinuar = dados.continuar === true && typeof dados.conversa === 'string' ? notaDoContinuar(turnosDoChat.lerContinuar(quem,dados.conversa.toLowerCase())) : null;
-          // O marcador de ocupado cobre a rota toda (envio, gastos, gravação e push): o deploy não reinicia o painel no meio.
+          // The busy marker covers the whole route (send, spends, write and push): the deploy does not restart the dashboard midway.
           const soltarConversa = ocuparConversa(quem,dados.conversa,motor?.agente);
           const desfazerApresentacao = await comecarApresentacao(dados,motor,quem).catch(e => { soltarConversa(); throw e; });
-          // O turno em curso fica em disco até a troca ir para o banco: o painel que reiniciar no meio o retoma (retomar-chat.mjs).
-          // A apresentação não: a marca dela volta sozinha em 10 min. `unidade`: o scope do CLI, que segue vivo sem o painel.
+          // The running turn stays on disk until the exchange goes to the database: a dashboard restarting midway resumes it (retomar-chat.mjs).
+          // The introduction does not: its mark returns alone in 10 min. `unidade`: the CLI scope, which stays alive without the dashboard.
           const unidade = `brain-chat-${randomUUID()}`;
           const turno = desfazerApresentacao || typeof dados.conversa !== 'string' ? null : turnosDoChat.abrir({ motor:'openclaw', dono:quem, sessao:sessaoAtual.pessoa ?? null, conversa:dados.conversa.toLowerCase(), agente:motor?.agente ?? null, entrada:motor?.entrada ?? null, texto:typeof dados.texto === 'string' ? dados.texto : '', ...(typeof dados.skill === 'string' && {skill:dados.skill,chamada:dados.chamada === true}), ...(Array.isArray(dados.anexos) && dados.anexos.length && {anexos:dados.anexos.filter(a => typeof a === 'string')}), ...(typeof dados.projeto === 'string' && {projeto:dados.projeto}), ...(navegador && {navegador}), ...(dados.tela && typeof dados.tela === 'object' && {tela:dados.tela}), ...(dados.criar && typeof dados.criar === 'object' && {criar:dados.criar}), ...(typeof dados.resumo === 'string' && {resumo:dados.resumo}), escolha, unidade, ...(notaContinuar && {nota:notaContinuar}), podePropor:Boolean(motor || ehDono()), desde:agora(), comecou:agora() });
           const r = await durante(async () => {
@@ -2078,27 +2078,27 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
           try { r = await noGateway(escolha, () => agente.enviar({...dados,texto:paraOAgente(dados.texto),navegador,escolha,pessoa:sessaoAtual.pessoa ?? undefined,entrada:motor?.entrada,agente:motor?.agente,unidade,nota:notaContinuar,ouvirNoMeio:!desfazerApresentacao,...(turno && {aoMeio:(meio) => turno.atualizar({meio})})})); }
           catch (e) {
             if (e.status === 499) sinalizar({pessoa:quem,tipo:'cortado',conversa:conversaDoSinal});
-            if (e.custo > 0) { try { await gastos.registrar({pessoa:quem,conversa:conversaDoSinal,modelo:escolha.modelo,custo:e.custo}); } catch { /* sem banco */ } }
+            if (e.custo > 0) { try { await gastos.registrar({pessoa:quem,conversa:conversaDoSinal,modelo:escolha.modelo,custo:e.custo}); } catch { /* without database */ } }
             throw e;
           }
-          // Turno que terminou (respondido ou parado): o guardado de um Continuar antigo sai, usado ou não.
+          // A finished turn (answered or stopped): the old Continue store leaves, used or not.
           if (typeof dados.conversa === 'string') turnosDoChat.apagarContinuar(dados.conversa.toLowerCase());
           if (r.parado) sinalizar({pessoa:quem,tipo:'cortado',conversa:conversaDoSinal});
-          try { await gastos.registrar({pessoa:quem,conversa:dados.conversa?.toLowerCase() ?? null,modelo:r.modelo ?? escolha.modelo,custo:r.custo ?? 0}); } catch { /* sem banco: o custo fica só na resposta */ }
-          // A troca vai para o histórico já aqui: o celular com a tela apagada não chega a salvar. O salvar do navegador, se vier, regrava com passos e prints.
+          try { await gastos.registrar({pessoa:quem,conversa:dados.conversa?.toLowerCase() ?? null,modelo:r.modelo ?? escolha.modelo,custo:r.custo ?? 0}); } catch { /* without database: the cost stays only in the response */ }
+          // The exchange goes to history already here: a phone with the screen off never gets to save. The browser save, if it comes, rewrites with steps and screenshots.
           const pergunta = {role:'user',texto:dados.texto,...(typeof dados.skill === 'string' && {skill:dados.skill}),...(Array.isArray(dados.anexos) && dados.anexos.length && {anexos:dados.anexos.map(nome => ({nome}))})};
           const fala = {role:'assistant',texto:r.mensagem,...(Number.isFinite(r.custo) && {custo:r.custo}),...(r.modelo && {modelo:r.modelo}),...(r.uso && {uso:r.uso})};
-          // As mensagens que ele leu no meio do turno ficam onde ele as leu, entre os blocos da resposta (troca-do-turno.mjs).
+          // The messages it read in the middle of the turn stay where it read them, between the reply blocks (troca-do-turno.mjs).
           try { await conversas.registrar(quem,{id:dados.conversa,projeto:dados.projeto ?? null,modelo:escolha.modelo ?? null,esforco:escolha.esforco ?? null,...(motor && {agente:motor.agente}),mensagens:desfazerApresentacao ? [fala] : [...trocaDoTurno(pergunta,r,fala),...pendentesDoMeio(r)]}); } catch (e) { if (!e?.status) console.error(`Painel: a conversa não foi gravada pelo servidor: ${e?.message ?? e}`); }
           desfazerApresentacao?.concluir();
           await proporDaFala(quem,motor,r.mensagem);
-          // Resposta pronta com a aba fechada ou o celular bloqueado: push. O texto não vai na notificação (tela bloqueada).
+          // Reply ready with the tab closed or phone locked: push. The text does not go in the notification (locked screen).
           if (typeof dados.conversa === 'string') avisoDeAgente.avisar({pessoa:quem,agente:motor?.agente ?? null,evento:'resposta',titulo:RESPONDEU,conversa:dados.conversa}).catch(() => {});
           return r;
           }).catch(e => { desfazerApresentacao?.(); throw e; }).finally(() => { if (motor && conversaDoTurno) turnoTerminou(raiz,motor.agente,conversaDoTurno,pedidoEm,agora()); turno?.fechar(); soltarConversa(); });
           return json(200,{...r,escolha,...(aviso && {aviso})});
         }
-        // WhatsApp pessoal: só o dono, sempre o da própria sessão (whatsapp-pessoal.mjs).
+        // Personal WhatsApp: only the owner, always that of their own session (whatsapp-pessoal.mjs).
         if (caminho.startsWith('/api/whatsapp-pessoal/')) {
           if (!ehDono()) throw erro(403,'Só o dono.');
           resposta.setHeader('Cache-Control','no-store');
@@ -2111,15 +2111,15 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
           if (!ehDono()) throw erro(403,'Só o dono conecta o canal WhatsApp.');
           resposta.setHeader('Cache-Control','no-store');
           const pessoa = sessaoAtual.pessoa ?? estadoDoAgente().dono;
-          // O agente vem no corpo (`agente`); sem ele, a Revy.
+          // The agent comes in the body (`agente`); without it, Revy.
           const pedido = typeof dados.agente === 'string' ? dados.agente : undefined;
-          // Ligar o canal (e trocar o número): começa em segundo plano; o andamento vem do GET /andamento.
+          // Connect the channel (and change the number): starts in the background; the progress comes from GET /andamento.
           if (caminho === '/api/canal-whatsapp/ligar') return json(200,ligacaoWhatsapp.ligar({numero:dados.numero,gravar:gravarNoGit,agente:pedido}));
           if (caminho === '/api/canal-whatsapp/desconectar') return json(200,await ligacaoWhatsapp.desligar({pessoa,gravar:gravarNoGit,agente:pedido}));
           const { agente, conta } = agenteDoZap(raiz, pedido);
           if (!whatsappDoAgente(raiz, agente)) return json(404,{erro:'Página não encontrada.'});
           if (caminho === '/api/canal-whatsapp/conectar') return json(200,await canalWhatsapp.iniciar({sessao:token,pessoa,conta}));
-          // O navegador que desiste de esperar aborta o pedido; o fluxo segue valendo para a próxima chamada.
+          // A browser that gives up waiting aborts the request; the flow keeps counting for the next call.
           const parar = new AbortController();
           resposta.once('close',() => parar.abort());
           return json(200,await canalWhatsapp.esperar({sessao:token,pessoa,sinal:parar.signal,conta}));
@@ -2130,7 +2130,7 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
           const p = await aprovar(raiz,dados.id,{por,peloPainel:true});
           let commit;
           try {
-            // O timer pode estar com a trava do git-sync: tenta de novo, sem parar o painel enquanto espera.
+            // The timer may hold the git-sync lock: tries again, without stopping the dashboard while waiting.
             let r;
             for (let i = 0; i < 5; i++) {
               if (i) await new Promise(ok => setTimeout(ok,pausaSync));
@@ -2144,14 +2144,14 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
       }
       if (!['GET','HEAD'].includes(pedido.method)) { resposta.setHeader('Allow','GET, HEAD'); return terminar(405,'Painel somente leitura.'); }
       if (caminho === '/api/estado') {
-        // Consumo de todos, conexões e rotinas: só o dono (o login antigo cai no dono do agente).
+        // Everyone's consumption, connections and routines: only the owner (the old login falls to the agent owner).
         if (sessaoAtual.pessoa && lerPessoas(raiz)[sessaoAtual.pessoa]?.dono !== true) return json(403,{erro:'Só o dono.'});
         resposta.setHeader('Content-Type', 'application/json; charset=utf-8');
         renovarCanal(); renovarZap();
         const estado = await snapshot({ raiz, agora: agora(), buscar, ambiente: env ?? process.env, telegram: canal.estado, canalWhatsapp: zap.estado, estadoOpenClaw, contasComposio: contasComposio.vistas(sessaoAtual.pessoa ?? agente.estado(undefined).dono), pessoa: sessaoAtual.pessoa ?? agente.estado(undefined).dono, claudeLogado: await claudeLogado() });
         if (typeof estado.saude?.resumo === 'string') estado.saude = { ...estado.saude, resumo: traduzirFrase(idioma(), estado.saude.resumo), itens: (estado.saude.itens ?? []).map((i) => ({ ...i, nome: traduzirFrase(idioma(), i.nome), texto: traduzirFrase(idioma(), i.texto) })) };
         if (estado.consumo?.provedores) estado.consumo = { ...estado.consumo, provedores: estado.consumo.provedores.map((p) => ({ ...p, ...(p.motivo && { motivo: traduzirFrase(idioma(), p.motivo) }), ...(p.falha && { falha: traduzirFrase(idioma(), p.falha) }) })) };
-        // Nome só das fontes nossas: o das outras é o que a pessoa ligou.
+        // Name only of our sources: the others' is what the person connected.
         const daCasa = new Set(['brain', 'modelo', 'navegador']);
         if (Array.isArray(estado.conexoes)) estado.conexoes = estado.conexoes.map((c) => ({ ...c, ...(daCasa.has(c.id) && { nome: traduzirFrase(idioma(), c.nome) }), ...(c.nota && { nota: traduzirFrase(idioma(), c.nota) }) }));
         return json(200, estado);
@@ -2159,8 +2159,8 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
       const marca = /^\/marcas\/composio\/([a-z0-9_]+)\.svg$/.exec(caminho);
       if (marca) {
         let svg = await readFile(resolve(pastaMarcas(raiz), marca[1] + '.svg')).catch(() => null);
-        // Logo de app do catálogo: baixada na primeira vez que a tela pede (a CSP não deixa a página buscar fora).
-        // Só app da lista e uma tentativa por hora, para a rota não virar um baixador de qualquer coisa.
+        // Catalog app logo: downloaded the first time the screen asks (the CSP does not let the page fetch outside).
+        // Only apps on the list and one attempt per hour, so the route does not become a downloader of anything.
         if (!svg && appDoCatalogo(raiz, marca[1]) && !(agora() - (logosFalhas.get(marca[1]) ?? -Infinity) < 3_600_000)) {
           await baixarMarcas({ raiz, slugs: [marca[1]], buscar: buscarMarcas }).catch(() => {});
           svg = await readFile(resolve(pastaMarcas(raiz), marca[1] + '.svg')).catch(() => null);
@@ -2169,7 +2169,7 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
         if (!svg) return terminar(404, 'Página não encontrada.');
         resposta.setHeader('Content-Type', 'image/svg+xml');
         resposta.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'");
-        // Logo de conta: muda quase nunca, então fica guardado como as outras imagens do painel.
+        // Account logo: rarely changes, so it stays kept like the other dashboard images.
         resposta.setHeader('Cache-Control', IMAGEM_GUARDADA);
         return terminar(200, svg);
       }
@@ -2182,7 +2182,7 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
         resposta.setHeader('Cache-Control', IMAGEM_GUARDADA);
         return terminar(200, img);
       }
-      // A página antiga do canal virou o bloco da Revy em Configurar: quem tinha o endereço guardado cai lá.
+      // The old channel page became Revy's block in Settings: whoever had the address kept falls there.
       if (caminho === '/canal-whatsapp') {
         if (!donoDaSessao(sessaoAtual)) return terminar(403, 'Só o dono vê o canal WhatsApp.');
         return ir(302, '/agente?id=revy#whatsapp');
@@ -2194,7 +2194,7 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
         if (!rotinasLigado(raiz)) return terminar(404, 'Página não encontrada.');
         if (!donoDaSessao(sessaoAtual)) return terminar(403, 'Só o dono vê as rotinas.');
       }
-      // Todos os prints do QA de um card numa página só (sem JavaScript, CSP própria). Só o dono, módulo ligado.
+      // All the QA screenshots of a card on one page (no JavaScript, own CSP). Only the owner, module on.
       const dePrints = /^\/card\/([1-9]\d{0,8})\/prints$/.exec(caminho);
       if (dePrints) {
         if (!esteiraLigada()) return terminar(404, 'Página não encontrada.');
@@ -2219,17 +2219,17 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
       if (PAGINAS[caminho]) {
         resposta.setHeader('Content-Type', 'text/html; charset=utf-8');
         resposta.setHeader('Speculation-Rules', '"/especulacao.json"');
-        // Sessão aberta antes desta marca existir (ou com a marca apagada): a página a recebe aqui.
+        // A session opened before this mark existed (or with the mark erased): the page gets it here.
         if (cookieSessao(pedido.headers.cookie, COOKIE_VISTA) !== vistaDe(token)) {
           resposta.setHeader('Set-Cookie', `${COOKIE_VISTA}=${vistaDe(token)}; SameSite=Lax; Path=/; Max-Age=${Math.max(0, Math.floor((sessaoAtual.validade - agora()) / 1000))}${publico() ? '; Secure' : ''}`);
         }
         if (caminho === '/vps') resposta.setHeader('Content-Security-Policy', CSP_VPS);
-        // Voz ligada e dono: a conversa pode abrir o WebSocket do Google. Desligado, a CSP é a de sempre.
+        // Voice on and owner: the conversation may open Google's WebSocket. Off, the CSP is the usual one.
         if (caminho === '/conversa' && vozLigada() && donoDaSessao(sessaoAtual)) resposta.setHeader('Content-Security-Policy', CSP_VOZ);
         const arquivo = caminho === '/quadro' && chatLigado(raiz, new URLSearchParams(consulta).get('agente') ?? '') ? QUADRO_POR_AGENTE : PAGINAS[caminho];
         return terminar(200, VERSAO.marcar(await pagina(arquivo, caminho, donoDaSessao(sessaoAtual), donoDaSessao(sessaoAtual) && filaMultipessoa(raiz), donoDaSessao(sessaoAtual) && rotinasLigado(raiz), ocultar, idioma(), raiz, { consulta, navegador: pedido.headers['user-agent'] }), caminho));
       }
-      // Arquivos voz*: com o módulo desligado são o mesmo 404 de arquivo que não existe.
+      // voz* files: with the module off they are the same 404 as a nonexistent file.
       if (/^\/voz[-.]/.test(caminhoDecodificado(caminho)) && !vozLigada()) return terminar(404, 'Página não encontrada.');
       const estatico = COMUNS[caminho] ? { arquivo: resolve(COMUM, COMUNS[caminho]), tipo: TIPOS['.mjs'] } : arquivoPublico(caminho);
       if (!estatico) return terminar(404, 'Página não encontrada.');
@@ -2244,8 +2244,8 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
       }
       await terminarArquivo(/^text\/(javascript|css)/.test(estatico.tipo) ? VERSAO.marcar(conteudo.toString('utf8'), caminho) : conteudo, estatico.tipo);
     } catch (falha) {
-      // Resposta que já começou não muda de status: fecha. E `status` de comando que falhou é código de saída (1, 128), não HTTP:
-      // o Node recusa ou deixa o pedido pendurado, e a mensagem dele não é para a tela.
+      // A response already started does not change status: closes. And a failed command's `status` is an exit code (1, 128), not HTTP:
+      // Node refuses or leaves the request hanging, and its message is not for the screen.
       if (resposta.headersSent) return resposta.destroy();
       const status = Number.isInteger(falha?.status) && falha.status >= 400 && falha.status <= 599 ? falha.status : null;
       if (caminho.startsWith('/api/')) return json(status ?? (falha?.code === 'ENOENT' ? 404 : 500),{erro:status ? falha.message : caminho.startsWith('/api/skills') ? 'Não foi possível abrir a skill.' : 'Não foi possível concluir. Tente atualizar.',...(falha?.codigo && {codigo:falha.codigo})});
@@ -2254,7 +2254,7 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
   });
 
   servidor.on('upgrade', (pedido, socket, cabeca) => {
-    const recusar = linha => { socket.on('error', () => {}); /* cliente que não lê não segura o socket aberto */ socket.setTimeout(2000, () => socket.destroy()); socket.end(`HTTP/1.1 ${linha}\r\nConnection: close\r\n\r\n`, () => socket.destroy()); };
+    const recusar = linha => { socket.on('error', () => {}); /* a client that does not read does not hold the socket open */ socket.setTimeout(2000, () => socket.destroy()); socket.end(`HTTP/1.1 ${linha}\r\nConnection: close\r\n\r\n`, () => socket.destroy()); };
     const token = tokenDaSessao(pedido.headers.cookie, porHttps(pedido));
     const sessao = sessoes.get(token);
     if (!(sessao?.validade > agora()) || trancado(pedido)) return recusar('401 Unauthorized');
@@ -2270,26 +2270,26 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
   servidor.on('close', () => appsDoPainel?.encerrar());
   servidor.esteira = esteira;
   servidor.telegramNoPainel = telegramNoPainel;
-  // A rotina do chat das tarefas consulta e cria; o resto espera o dono na conversa. Só a do dono, como o chat.
+  // The tasks chat routine queries and creates; the rest waits for the owner in the conversation. Only the owner's, like the chat.
   servidor.tarefasDaRotina = ({ pedido, rotina, nomeDaRotina, ...t }) => (lerPessoas(raiz)[t.pessoa]?.dono === true ? comTarefas({ ...t, desde: agora(), rotina: { id: rotina, nome: nomeDaRotina, pedido } }) : {});
-  // O gancho do gateway acha a porta e o token da ponte do Telegram aqui (estado/canal-interno.json, 0600).
+  // The gateway hook finds the Telegram bridge port and token here (estado/canal-interno.json, 0600).
   servidor.on('listening', () => { try { const { port, address } = servidor.address(); abrirCanalInterno(raiz, port, tokenDoCanal, address); } catch (e) { console.error(`Painel: a ponte do Telegram não abriu: ${e?.message ?? e}`); } });
   servidor.guardarBilhete = bilhetes.guardar;
   servidor.buscasDaProspeccao = buscasDaProspeccao;
-  // O aviso de agente deste processo: as rotinas no chat avisam pela mesma janela de agrupar que o chat e o card.
+  // This process's agent notice: routines in chat notify by the same grouping window as the chat and card.
   servidor.avisarAgente = avisoDeAgente.avisar;
   // Plain text to the owner: through the agent's bot, or the main one when it has none.
   servidor.telegramDoAgente = async (pessoa, agente, texto) => { if (!(await peloBotDoAgente(pessoa, agente, texto, { cru: true }))) await enviosDoMotor(raiz, { ambiente: env ?? process.env }).enviarAoDono(texto, { cru: true }); };
   // The runner of the open source agent, set when the background work starts.
   servidor.openSource = null;
-  // O executor das rotinas por evento (iniciar) usa o mesmo banco e o mesmo registro de pedidos do painel.
+  // The event routines executor (iniciar) uses the same database and request registry as the dashboard.
   servidor.abrirBanco = typeof banco === 'function' ? banco : async () => banco;
   servidor.aprovacoes = aprovacoes;
-  // Voz: fecha as chamadas abertas (e a conexão com o gateway) quando o painel para. O SIGTERM do deploy chama isto direto.
+  // Voice: closes the open calls (and the gateway connection) when the dashboard stops. The deploy SIGTERM calls this directly.
   servidor.on('close', () => { voz.encerrarTodas().catch(() => {}); });
   servidor.encerrarVoz = () => voz.encerrarTodas().catch(() => {});
-  // O uso das contas lido sozinho enquanto há uso (leitura-do-uso.mjs); iniciar() chama o tique uma vez por minuto.
-  const OPENCODE = 'opencode:go'; // o ':' não cabe em nome de conta
+  // The account use read alone while there is use (leitura-do-uso.mjs); iniciar() calls the tick once per minute.
+  const OPENCODE = 'opencode:go'; // ':' does not fit in an account name
   servidor.leituraDoUso = criarLeituraDoUso({
     emUso: usoRecente.emUso, agora,
     contas: async () => {
@@ -2298,28 +2298,28 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
     },
     ler: (id) => (id === OPENCODE ? limitesProvedores.ler({ atualizar: true, claudeLigado: false }) : claudeCode.atualizarLimites(id)),
   });
-  // Na subida (iniciar), depois de parar os scopes órfãos do claude: retoma os turnos do chat que o painel anterior deixou no meio.
+  // On start (iniciar), after stopping claude's orphan scopes: resumes the chat turns the previous dashboard left midway.
   servidor.retomarChat = () => retomada.retomar();
   return servidor;
 }
 
 const OCUPADA = 'Esta conversa ainda está respondendo. Aguarde ou abra outra.';
 const RETOMANDO = 'Esta conversa ainda está respondendo: o painel reiniciou e está retomando a resposta. Aguarde.';
-// O Parar de um turno retomado que ainda corre no gateway: parar o scope do CLI (agente.mjs) manda SIGTERM ao CLI, que aborta o
-// turno no gateway. Só o nome que o painel dá (brain-chat-<uuid>), só no linux.
+// Stop of a resumed turn still running on the gateway: stopping the CLI scope (agente.mjs) sends SIGTERM to the CLI, which aborts the
+// turn on the gateway. Only the name the dashboard gives (brain-chat-<uuid>), only on linux.
 function pararScopeDoChat(unidade) {
   if (process.platform !== 'linux' || !/^brain-chat-[0-9a-f-]{36}$/.test(String(unidade))) return Promise.resolve();
   return new Promise((ok) => execFile('systemctl', ['--user', 'stop', `${unidade}.scope`], { timeout: 10_000 }, () => ok()));
 }
 
-// Onde o painel escuta. Padrão loopback; PAINEL_HOST=0.0.0.0 (ou o IP da rede de casa) abre para a rede local.
-// Fora do loopback o acesso é http puro: o cookie fica sem Secure e o CSRF aceita só o Origin igual ao Host do pedido.
+// Where the dashboard listens. Default loopback; PAINEL_HOST=0.0.0.0 (or the home network IP) opens to the local network.
+// Outside loopback access is plain http: the cookie has no Secure and CSRF accepts only Origin equal to the request Host.
 export function hospedeDoPainel(env = process.env) {
   const host = String(env.PAINEL_HOST ?? '').trim();
   if (!host) return '127.0.0.1';
   if (!isIP(host)) throw new Error('PAINEL_HOST inválido');
-  // Com PAINEL_DOMINIO o painel é público pelo túnel + Access, que chega por loopback: escutar na rede passaria por fora do Access.
-  // No container isso é papel do compose.yml, que publica a porta só para a própria máquina; em loopback ela não chegaria aqui.
+  // With PAINEL_DOMINIO the dashboard is public through the tunnel + Access, which arrives by loopback: listening on the network would bypass Access.
+  // In the container that is compose.yml's role, which publishes the port only to the machine itself; on loopback it would not arrive here.
   if (env.BRAIN_SUPERVISOR === 'docker') return host;
   if (String(env.PAINEL_DOMINIO ?? '').trim() && !['127.0.0.1', '::1'].includes(host)) throw new Error('PAINEL_HOST fora do loopback com PAINEL_DOMINIO: o painel público só escuta em 127.0.0.1');
   return host;
@@ -2330,15 +2330,15 @@ function iniciar() {
     const porta = Number(process.env.PAINEL_PORT || 8787);
     if (!Number.isInteger(porta) || porta < 1 || porta > 65535) throw new Error();
     const raizDoPainel = raizDoWorkspace();
-    // O banco é um só para o painel e para o chat do agente de Prospecção (que abre a execução do token do MCP); a porta é a real,
-    // a que o MCP usa no loopback.
+    // The database is one for the dashboard and the Prospecting agent chat (which opens the MCP token run); the port is the real one,
+    // the one the MCP uses on loopback.
     const banco = bancoPreguicoso({ raiz: raizDoPainel, env: process.env });
-    // O histórico das conversas no banco: a sessão que o motor perdeu recomeça com as últimas mensagens (historico-da-conversa.mjs).
+    // Conversation history in the database: a session the engine lost restarts with the last messages (historico-da-conversa.mjs).
     const conversasDoBanco = criarConversas(banco);
     const historico = (pessoa, id, opcoes) => conversasDoBanco.historico(pessoa, id, opcoes);
     const claudeCode = criarClaudeCode({ raiz: raizDoPainel, env: process.env, estadoPassos: () => estadoDoOpenClaw(), vagas: criarVagas({ maximo: maximoDeProcessos(process.env) }), prospeccao: { banco: bancoDaProspeccao(banco), porta }, historico, openSource: () => servidor.openSource });
     let ocupacao = null;
-    try { ocupacao = criarOcupacao(arquivoDoMarcador(pastaDeEstado(raizDoPainel)), { limparJa: false }); } catch { /* fora do git: sem deploy automático para segurar */ }
+    try { ocupacao = criarOcupacao(arquivoDoMarcador(pastaDeEstado(raizDoPainel)), { limparJa: false }); } catch { /* outside git: no automatic deploy to hold */ }
     const validador = criarValidador({ raiz: raizDoPainel });
     const servidor = criarServidor({
       raiz: raizDoPainel,
@@ -2346,39 +2346,39 @@ function iniciar() {
       senha: process.env.PAINEL_SENHA,
       conferirTelegram: true,
       conferirWhatsapp: true,
-      // De onde sai o uso por pessoa do bloco "consumo": a pasta de estado do OpenClaw deste perfil.
+      // Where the per-person use of the "consumption" block comes from: this profile's OpenClaw state folder.
       estadoOpenClaw: estadoDoOpenClaw(),
       claudeCode,
       agente: criarAgente({ raiz: raizDoPainel, historico }),
       conversas: conversasDoBanco,
       banco,
       recomecarSessoes: () => cuidarDasSessoesPeloGateway(raizDoPainel, { so: 'recomecar', chamar: chamarGateway(raizDoPainel), registro: registroNoBanco(banco) })(Date.now()),
-      // Salvar agente valida a config do gateway num validador aberto (ops/operacao/validador.mjs), não pelo CLI a cada vez.
+      // Saving an agent validates the gateway config in an open validator (ops/operacao/validador.mjs), not through the CLI each time.
       validador,
     });
     servidor.on('close', () => validador.parar());
-    // O trabalho de fundo é de um painel só por banco (ops/comum/painel-unico.mjs): a cópia que um card ou uma pessoa abrir com o
-    // mesmo banco mostra as telas e não reabre card, rotina nem conversa. Começa quando o banco responde.
+    // The background work belongs to a single dashboard per database (ops/comum/painel-unico.mjs): a copy a card or a person opens with the
+    // same database shows the screens and reopens no card, routine or conversation. Starts when the database answers.
     let pararRespostas = null;
     const comecarFundo = () => quandoForOPainel(() => {
-      // Turnos do chat comum que o reinício cortou (retomar-chat.mjs): depois do pararEscoposOrfaos, nenhum claude antigo mexe na
-      // worktree enquanto a conversa roda de novo.
+      // Common chat turns the restart cut (retomar-chat.mjs): after pararEscoposOrfaos, no old claude touches the
+      // worktree while the conversation runs again.
       servidor.retomarChat().catch((e) => console.error(`Painel: o chat não retomou: ${e?.message ?? e}`));
-      // Worktrees de conversa do Claude Code paradas há 7 dias saem (a branch fica).
+      // Claude Code conversation worktrees idle for 7 days leave (the branch stays).
       claudeCode.limpar().catch(() => {});
       setInterval(() => claudeCode.limpar().catch(() => {}), 6 * 3600_000).unref();
-      // Com o Claude ou o OpenCode em uso, o uso de cada conta é lido a cada 10 minutos (leitura-do-uso.mjs).
+      // With Claude or OpenCode in use, each account's use is read every 10 minutes (leitura-do-uso.mjs).
       setInterval(() => servidor.leituraDoUso.tique(), 60_000).unref();
-      // Esteira (módulo desenvolvedor): os scopes órfãos já pararam acima; só então o recuperar reabre as etapas, e só depois
-      // o despachante começa (na hora, com o relógio de rede). O servidor ao fechar para os dois.
+      // Pipeline (desenvolvedor module): the orphan scopes already stopped above; only then recuperar reopens the stages, and only then
+      // the dispatcher starts (at once, with the network clock). Closing the server stops both.
       if (servidor.esteira) {
         servidor.on('close', ligarEsteira(servidor.esteira, raizDoPainel));
       }
-      // Prospecção: busca que o restart cortou vira interrompida e o container dela sai.
-      // E a execução do chat que ficou `rodando` morreu com o processo: fecha, senão o agente trava no 409 e o token seguiria vivo.
+      // Prospecting: a search the restart cut becomes interrupted and its container leaves.
+      // And the chat run left `rodando` died with the process: closes, otherwise the agent locks on 409 and the token would stay alive.
       if (moduloLigado('prospeccao', raizDoPainel)) {
-        // Rodada de respostas: o serviço grava `na-fila` + NOTIFY e o executor roda o claude restrito aqui, na vaga do painel.
-        // Só depois de fechar o que ficou `rodando`: a que estava `na-fila` segue na fila.
+        // Response round: the service writes `na-fila` + NOTIFY and the executor runs the restricted claude here, in the dashboard slot.
+        // Only after closing what was left `rodando`: the one `na-fila` stays in the queue.
         const executorDeRespostas = criarExecutorDeRespostas({ raiz: raizDoPainel, banco: bancoDaProspeccao(banco), vagas: claudeCode.vagas, porta, rodar: (pedido) => claudeCode.usoRecente.durante(() => rodarDoClaude(pedido)), env: process.env, bin: BINARIO(process.env) });
         pararRespostas = () => executorDeRespostas.parar().catch(() => {});
         recuperarExecucoes(bancoDaProspeccao(banco)).catch((e) => console.error(`Painel: as execuções da prospecção não se recuperaram: ${e?.message ?? e}`)).then(() => executorDeRespostas.iniciar());
@@ -2390,9 +2390,9 @@ function iniciar() {
       });
       servidor.openSource.start();
       servidor.buscasDaProspeccao?.recuperar().catch((e) => console.error(`Painel: as buscas da prospecção não se recuperaram: ${e?.message ?? e}`));
-      // Rotina de horário de agente que conversa no Claude Code (o de esteira e o de Prospecção): o timer abre a conversa e
-      // põe o item na fila; aqui ela roda no Claude Code, nessa conversa, como uma mensagem do chat (ops/rotinas/no-chat.mjs).
-      // Um item por vez, a cada 30 s. Sem rotina desses agentes, o tique não consulta o banco.
+      // Scheduled routine of an agent that converses on Claude Code (the pipeline and Prospecting ones): the timer opens the conversation and
+      // queues the item; here it runs on Claude Code, in that conversation, like a chat message (ops/rotinas/no-chat.mjs).
+      // One item at a time, every 30 s. Without routines of these agents, the tick does not query the database.
       {
         const rotinasNoChat = criarRotinasNoChat({
           raiz: raizDoPainel, fila: filaNoBanco(servidor.abrirBanco), conversas: criarConversas(banco), claudeCode,
@@ -2406,12 +2406,12 @@ function iniciar() {
           relogioNoChat.unref();
         });
       }
-      // As respostas de antes da tela Monitor existir entram uma vez, devagar, depois de o painel assentar.
+      // Replies from before the Monitor screen existed go in once, slowly, after the dashboard settles.
       const importar = setTimeout(() => { importarPassos({ raiz: raizDoPainel, consultar: async (...a) => (await banco()).consultar(...a) }).catch((e) => console.error(`Painel: as respostas antigas não entraram no Monitor: ${e?.message ?? e}`)); }, 20_000);
       importar.unref();
       servidor.on('close', () => clearTimeout(importar));
-      // Rotinas por evento com executor claude-code: só com o módulo ligado na subida; desligado, nada é criado. O recuperar
-      // devolve à fila o que morreu com o processo anterior e só depois o relógio de 60 s começa. Um item por vez.
+      // Event routines with the claude-code executor: only with the module on at start; off, nothing is created. recuperar
+      // returns to the queue what died with the previous process and only then the 60 s clock starts. One item at a time.
       if (moduloLigado('rotinasEvento', raizDoPainel)) {
         const executorRotinas = criarExecutorDeRotinas({
           raiz: raizDoPainel, fila: filaNoBanco(servidor.abrirBanco), claudeCode, esteira: servidor.esteira, registro: servidor.aprovacoes, github: criarGitHub(),
@@ -2426,15 +2426,15 @@ function iniciar() {
         });
       }
     }, { raiz: raizDoPainel });
-    // Nada que mexe no que já está rodando acontece antes de a porta ser deste processo: com a porta tomada, quem está nela é o
-    // painel de verdade, com as conversas e o marcador dele. `listening` vem antes de qualquer pedido.
+    // Nothing touching what is already running happens before the port belongs to this process: with the port taken, whoever is on it is the
+    // real dashboard, with its conversations and marker. `listening` comes before any request.
     let soltarFundo = null;
     servidor.on('close', () => soltarFundo?.());
     servidor.once('listening', () => {
-      // Scope de `claude` sobrevive ao restart do painel: na subida todo que existir é órfão.
+      // A `claude` scope survives a dashboard restart: on start every one that exists is an orphan.
       const { parados } = pararEscoposOrfaos({ prefixoUnits: lerCliente(raizDoPainel).prefixoUnits });
       if (parados > 0) console.log(`Painel: ${parados} scope(s) de claude órfão(s) parado(s).`);
-      try { ocupacao?.limpar(); } catch { /* sem apagar a sobra o deploy só espera à toa */ }
+      try { ocupacao?.limpar(); } catch { /* without erasing the leftover the deploy just waits for nothing */ }
       soltarFundo = comecarFundo();
       servidor.apps?.iniciar();
     });
@@ -2443,20 +2443,20 @@ function iniciar() {
       console.error(`Painel: não foi possível abrir a porta local (${e?.code ?? 'erro'}).`);
       process.exit(1);
     });
-    // Deploy (systemd) manda SIGTERM: fecha as chamadas de voz antes de sair, para o Google não continuar a sessão.
+    // Deploy (systemd) sends SIGTERM: closes the voice calls before exiting, so Google does not continue the session.
     const encerrar = () => {
       servidor.encerrarVoz?.();
-      // Corta a rodada de respostas em andamento (vira `interrompida`) antes de sair.
+      // Cuts the running response round (becomes `interrompida`) before exiting.
       Promise.allSettled([pararRespostas?.(), servidor.openSource?.stop(), servidor.apps?.encerrar()]).finally(() => servidor.close(() => process.exit(0)));
       setTimeout(() => process.exit(0), 10_000).unref();
     };
-    // Promessa sem `catch` em qualquer canto derrubaria o painel com todas as conversas junto: fica no log.
+    // A promise without `catch` anywhere would bring down the dashboard with all the conversations: it goes to the log.
     process.on('unhandledRejection', (e) => console.error(`Painel: promessa sem tratamento: ${e?.stack ?? e}`));
     process.once('SIGTERM', encerrar);
     process.once('SIGINT', encerrar);
-    // O app de desktop manda pela entrada padrão o hash de cada bilhete que vai usar (desktop/local/supervisor.mjs, `enviar`). Só no app: no
-    // Linux outro processo do mesmo usuário escreveria nela por /proc.
-    if (process.env.BRAIN_SUPERVISOR === 'desktop') aCadaLinha(process.stdin, (linha) => { try { servidor.guardarBilhete(JSON.parse(linha).bilhete); } catch { /* não é nosso */ } }).catch(() => {});
+    // The desktop app sends by standard input the hash of each ticket it will use (desktop/local/supervisor.mjs, `enviar`). Only in the app: on
+    // Linux another process of the same user would write to it through /proc.
+    if (process.env.BRAIN_SUPERVISOR === 'desktop') aCadaLinha(process.stdin, (linha) => { try { servidor.guardarBilhete(JSON.parse(linha).bilhete); } catch { /* not ours */ } }).catch(() => {});
     const host = hospedeDoPainel();
     servidor.listen(porta, host, () => console.log(`Painel local em http://${host}:${porta}`));
   } catch {

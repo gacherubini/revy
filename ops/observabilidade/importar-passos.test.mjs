@@ -1,4 +1,4 @@
-// A carga única das respostas antigas, dos arquivos de passos para a tabela `turnos`: quem entra, por onde, e nada de texto.
+// The one-time load of old answers, from steps files to `turnos` table: who enters, from where, and no text.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -46,7 +46,7 @@ function montar(t) {
   return { raiz, estado, consultar, T };
 }
 
-test("entra quem tem dono certo, com agente inventado, card, rotina e Telegram; conversa apagada, sessão desconhecida e a de 500 dias não", async (t) => {
+test("who has right owner enters, with invented agent, card, routine and Telegram; deleted conversation, unknown session and 500-day one no", async (t) => {
   const { raiz, estado, consultar, T } = montar(t), turnos = turnosEmMemoria({ agora: () => AGORA });
   const n = await importarPassos({ raiz, estado, consultar, turnos, agora: () => AGORA, pausaMs: 0 });
   const linhas = turnos.linhas.map((l) => [l.sessao, l.quando.getTime() - T, l.agente, l.canal, l.motor, l.rotina, l.card, l.etapa, l.resultado]);
@@ -65,12 +65,12 @@ test("entra quem tem dono certo, com agente inventado, card, rotina e Telegram; 
   for (const s of SEGREDOS) assert.ok(!JSON.stringify(turnos.linhas).includes(s), s);
 });
 
-test("uma vez só: com a marca não roda de novo; sem banco não marca; interrompida, continua com o mesmo corte", async (t) => {
+test("once only: with mark does not run again; without database does not mark; interrupted, resumes with same cutoff", async (t) => {
   const { raiz, estado, consultar, T } = montar(t), turnos = turnosEmMemoria({ agora: () => AGORA });
   const base = { raiz, estado, consultar, agora: () => AGORA, pausaMs: 0 };
   assert.equal(await importarPassos({ ...base, turnos: null }), null);
   assert.ok(!existsSync(arquivoTurnosImportados(raiz)));
-  // O banco cai no meio.
+  // Database drops midway.
   let n = 0;
   await assert.rejects(importarPassos({ ...base, turnos: { ...turnos, registrar: async (x) => { if (++n > 3) throw Object.assign(new Error("fora"), { status: 503 }); return turnos.registrar(x); } } }));
   assert.equal(turnos.linhas.length, 3);
@@ -83,7 +83,7 @@ test("uma vez só: com a marca não roda de novo; sem banco não marca; interrom
   assert.ok(T);
 });
 
-test("com linhas gravadas ao vivo, só entra o que é mais velho que a primeira delas", async (t) => {
+test("with live written lines, only what is older than first of them enters", async (t) => {
   const { raiz, estado, consultar, T } = montar(t), turnos = turnosEmMemoria({ agora: () => AGORA });
   await turnos.registrar({ quando: T + 7000, pessoa: "ana", agente: "revy", canal: "painel", motor: "openclaw", sessao: "viva", resultado: "ok" });
   await importarPassos({ raiz, estado, consultar, turnos, agora: () => AGORA, pausaMs: 0 });
@@ -91,7 +91,7 @@ test("com linhas gravadas ao vivo, só entra o que é mais velho que a primeira 
   assert.equal(turnos.linhas.length, 7);
 });
 
-test("lerRespostas: reinício do painel, nova tentativa do mesmo run e a rodada que segue sozinha", async (t) => {
+test("lerRespostas: dashboard restart, new attempt of same run and self-continuing round", async (t) => {
   const pasta = mkdtempSync(join(tmpdir(), "importar-ler-")), arquivo = join(pasta, "a.jsonl");
   t.after(() => rmSync(pasta, { recursive: true, force: true }));
   writeFileSync(arquivo, texto([
@@ -104,7 +104,7 @@ test("lerRespostas: reinício do painel, nova tentativa do mesmo run e a rodada 
   assert.deepEqual(r.map((x) => [x.quando, x.fim, x.ok, x.motor, x.sistema]), [[1, 9, true, "claude-code", false], [20, 30, true, "openclaw", false], [32, 40, true, "openclaw", true]]);
 });
 
-test("no banco de verdade: as consultas valem e a carga entra uma vez", { skip: semBanco }, async (t) => {
+test("real database: queries work and load enters once", { skip: semBanco }, async (t) => {
   const { raiz, estado } = montar(t), banco = await bancoDeTeste(t, { migrado: true });
   await banco.consultar("insert into conversas (id, pessoa, agente) values ($1, 'ana', $2)", [CHAT, AGENTE]);
   const turnos = turnosNoBanco(async () => banco), consultar = (...a) => banco.consultar(...a);

@@ -1,5 +1,5 @@
-/* Passos (passos-trilho.mjs): o trilho de etapas no topo da conversa de um agente que trabalha por passos.
-   Monocromático; cor só para a situação (verde feito, amarelo esperando você, vermelho travou), sempre com texto. */
+/* Steps (passos-trilho.mjs): the stage trail at the top of the conversation of an agent working by steps.
+   Monochrome; color only for the situation (green done, yellow waiting for you, red stuck), always with text. */
 .ps-raiz{container-type:inline-size;margin:0 8px 8px}
 .ps-raiz[hidden]{display:none}
 .com-card .ps-raiz{margin:0 12px 4px}
@@ -8,11 +8,11 @@
 .ps-linha{display:flex;align-items:center;gap:0 4px;padding:0 4px 0 2px}
 .ps-abre{flex:1 1 0;min-width:min-content;display:flex;align-items:center;min-height:52px;margin:0;padding:0 8px;border:0;border-radius:10px;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
 .ps-abre:hover{background:color-mix(in srgb,var(--hover) 55%,transparent)}
-/* Um anel só: o --ring global (revy-tokens.css) somado ao contorno virava a borda branca dupla. O trilho leva o do painel
-   (gelo, 2px, por fora); os botões de dentro da lista ficam por dentro, que a lista corta o que passa da borda. */
+/* A single ring: the global --ring (revy-tokens.css) added to the outline became a double white edge. The trail takes the dashboard's
+   (ice, 2px, outside); the buttons inside the list stay inside, since the list cuts what passes the edge. */
 .ps button:focus-visible{outline:2px solid var(--gelo);outline-offset:-2px;border-radius:10px;box-shadow:none}
 .ps .ps-abre:focus-visible{outline-offset:2px}
-/* a bola de cada passo */
+/* each step's dot */
 .ps-bola{flex:none;display:grid;place-items:center;width:18px;height:18px;border:1.5px solid var(--line-forte);border-radius:50%;transition:background .25s,border-color .25s}
 .ps-ok{width:10px;height:10px;stroke-width:3}
 .ps .feita .ps-bola{border-color:transparent;background:color-mix(in srgb,var(--ok) 18%,transparent);color:var(--ok)}
@@ -24,7 +24,7 @@
 .ps-travou .agora .ps-bola{border-color:var(--error)}.ps-travou .agora .ps-bola::after{background:var(--error)}
 .ps-sit{flex:none;color:var(--text-muted);font-weight:600;white-space:nowrap}
 .ps-voce .ps-sit{color:var(--warn)}.ps-travou .ps-sit{color:var(--error)}.ps-pronto .ps-sit{color:var(--ok)}
-/* o trilho: os passos ligados por traços todos iguais, que dividem por igual o espaço que sobra */
+/* the trail: steps connected by equal dashes, which split the leftover space equally */
 .ps-trilho{display:flex;align-items:center;flex:1 1 auto;min-width:0}
 .ps-passo{display:flex;align-items:center;gap:6px;flex:none;color:var(--text-muted);font-weight:550;white-space:nowrap}
 .ps-passo.agora,.ps-fim{color:var(--ink);font-weight:700}
@@ -34,7 +34,7 @@
 .ps-pronto .ps-fim{color:var(--ok)}
 .ps-bloco{display:flex;flex-direction:column;gap:1px;line-height:1.2}
 .ps-bloco .ps-sit{font-size:11.5px}
-/* o lado: nível e links, sempre à vista e à direita */
+/* the side: level and links, always in view and on the right */
 .ps-lado{display:flex;align-items:center;flex:none;gap:4px;margin-left:auto}
 .ps-lado:empty{display:none}
 .es-nivel{display:inline-flex;align-items:center}
@@ -59,7 +59,7 @@
 .es-link-icone .es-link-longo,.es-link-icone .es-link-curto{display:none}
 .es-link-icone .es-link-svg{display:block}
 .ps-extra .es-nivel-opcoes{margin:0 6px 8px}
-/* a lista aberta: um passo por linha, com o tempo e o link de cada um */
+/* the open list: one step per line, with each one's time and link */
 .ps-lista{display:grid;grid-template-rows:0fr;transition:grid-template-rows .22s var(--ps-mola)}
 .ps-lista.on{grid-template-rows:1fr}
 .ps-lista-dentro{overflow:hidden;visibility:hidden;transition:visibility 0s .22s}
@@ -81,7 +81,7 @@
 .ps-pe-acao{margin-left:auto}
 .ps-pe-acao:empty{display:none}
 .ps .ps-pe .es-link{min-height:44px}
-/* estreito: só o passo atual com nome, os outros viram bolinhas; sete passos, o nível e o link cabem em 360 sem rolar */
+/* narrow: only the current step with name, others become dots; seven steps, level and link fit in 360 without scroll */
 @container (max-width:779px){
   .ps-abre{padding:0 4px}
   .ps-bloco .ps-sit{font-size:11px}
@@ -95,8 +95,8 @@
   .es-link-longo{display:none}.es-link-curto{display:inline}
 }
 @media (prefers-reduced-motion:reduce){.ps *,.ps *::before,.ps *::after,.ps-lista{animation:none!important;transition:none!important}}
-/* Trilho mais leve (spec de 19 dez 2026): sem caixa nem traços; feita é um ✓ verde, a atual uma bolinha que respira e
-   as que faltam um pontinho. Uma linha fina embaixo separa o trilho da conversa. */
+/* Lighter trail (spec of 19 Dec 2026): no box nor dashes; done is a green ✓, current a breathing dot and
+   those missing a tiny point. A thin line below separates the trail from the conversation. */
 .ps{border-radius:0;background:transparent;border-bottom:1px solid var(--line)}
 .ps-abre{min-height:44px}
 .ps-abre:hover{background:transparent}

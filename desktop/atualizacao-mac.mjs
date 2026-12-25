@@ -1,15 +1,15 @@
-// Atualização no Mac sem conta de desenvolvedor da Apple. O electron-updater no Mac (Squirrel.Mac) só aceita app assinado
-// com Developer ID; o nosso é ad-hoc (`identity: "-"`). Então o Mac tem este atualizador, e o Windows segue no
+// Mac update without Apple developer account. electron-updater on Mac (Squirrel.Mac) only accepts an app signed
+// with Developer ID; ours is ad-hoc (`identity: "-"`). So the Mac has this updater, and Windows stays on
 // electron-updater (atualizacao.mjs).
 //
-// Caminho: lê o latest-mac.yml do release mais recente de gacherubini/revy-releases, compara a versão, baixa o .zip da
-// arquitetura deste Mac, confere o sha512 do yml antes de qualquer coisa, abre com `ditto` numa pasta só dele e confere o
-// Revy.app de dentro (bundle id, versão, `codesign --verify`). No "Reiniciar", troca o bundle: o atual vira .old, o novo
-// entra no lugar e o .old sai; se falha no meio, o .old volta. Sem permissão de escrever onde o app está (rodando do dmg,
-// da quarentena do macOS ou de uma pasta de outro usuário), não baixa: a pílula vira "Nova versão · Baixar".
+// Path: reads latest-mac.yml of the latest release of gacherubini/revy-releases, compares version, downloads the .zip of
+// this Mac's architecture, checks the yml sha512 before anything, opens with `ditto` in its own folder and checks the
+// inner Revy.app (bundle id, version, `codesign --verify`). On "Restart", swaps the bundle: current becomes .old, new
+// takes place and .old leaves; if it fails midway, .old returns. Without write permission where the app is (running from dmg,
+// macOS quarantine or another user's folder), does not download: the pill becomes "New version · Download".
 //
-// Este arquivo imita a parte do autoUpdater que o criarAtualizacao usa (on, checkForUpdates, quitAndInstall), para o
-// agendamento e os avisos serem os mesmos do Windows. Tudo o que toca disco, rede ou processo vem em `io` (ioDoMac abaixo).
+// This file imitates the part of autoUpdater that criarAtualizacao uses (on, checkForUpdates, quitAndInstall), so
+// scheduling and notices are the same as Windows. Everything touching disk, network or process comes in `io` (ioDoMac below).
 import { EventEmitter } from "node:events";
 import { createHash } from "node:crypto";
 import { execFile } from "node:child_process";
@@ -27,7 +27,7 @@ export const PAGINA_DO_RELEASE = `${REPO}/releases/latest`;
 export const BUNDLE_ID = "com.revy.desktop";
 const PREFIXO_DOS_ARQUIVOS = "/gacherubini/revy-releases/releases/download/";
 
-// --- versão ---
+// --- version ---
 const SEMVER = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?$/;
 export function lerVersao(texto) {
   const m = SEMVER.exec(String(texto ?? "").trim().replace(/^v/, ""));
@@ -35,7 +35,7 @@ export function lerVersao(texto) {
   return { numeros: [Number(m[1]), Number(m[2]), Number(m[3])], pre: m[4] ? m[4].split(".") : [] };
 }
 
-// -1, 0 ou 1; null se uma das duas não é semver. Pré-versão (0.4.0-beta.1) vem antes da versão (0.4.0).
+// -1, 0 or 1; null if either is not semver. Pre-release (0.4.0-beta.1) comes before the version (0.4.0).
 export function compararVersoes(a, b) {
   const x = lerVersao(a), y = lerVersao(b);
   if (!x || !y) return null;
@@ -56,7 +56,7 @@ export function compararVersoes(a, b) {
 export const eMaisNova = (nova, atual) => compararVersoes(nova, atual) === 1;
 
 // --- latest-mac.yml ---
-// O que o electron-builder grava: version, files[{ url, sha512, size }] (mais path/sha512 do primeiro, que não usamos).
+// What electron-builder writes: version, files[{ url, sha512, size }] (plus path/sha512 of the first, which we do not use).
 export function lerYml(texto) {
   let dados;
   try { dados = yaml.load(String(texto), { schema: yaml.JSON_SCHEMA }); } catch { throw new Error("latest-mac.yml ilegível"); }
@@ -68,7 +68,7 @@ export function lerYml(texto) {
   return { versao, arquivos };
 }
 
-// O .zip deste Mac: o da arquitetura (Revy-<versão>-arm64-mac.zip / -x64-mac.zip) ou, na falta, um universal.
+// This Mac's .zip: the architecture one (Revy-<versão>-arm64-mac.zip / -x64-mac.zip) or, lacking it, a universal one.
 export function escolherArquivo(arquivos, arch) {
   const zips = (arquivos ?? []).filter((f) => /\.zip$/i.test(nomeDaUrl(f.url)));
   const tem = (f, a) => new RegExp(`[-_.]${a}[-_.]`, "i").test(nomeDaUrl(f.url));
@@ -76,15 +76,15 @@ export function escolherArquivo(arquivos, arch) {
 }
 const nomeDaUrl = (url) => String(url ?? "").split(/[/?#]/).filter(Boolean).pop() ?? "";
 
-// Só o repositório de instaladores, por https, sem usuário nem porta.
+// Only the installers repository, over https, without user or port.
 export function dentroDoRepo(url) {
   let u;
   try { u = new URL(String(url)); } catch { return false; }
   return u.protocol === "https:" && u.hostname === "github.com" && !u.port && !u.username && !u.password && u.pathname.startsWith(PREFIXO_DOS_ARQUIVOS);
 }
 
-// O endereço de download de um arquivo do yml. O yml traz o nome solto (o electron-builder grava assim); um endereço
-// inteiro só passa se for do próprio repositório. Nunca segue para outro lugar.
+// The download address of a yml file. The yml brings a loose name (electron-builder writes so); a full address
+// only passes if from the repository itself. Never follows elsewhere.
 export function urlDoArquivo(versao, url) {
   if (!lerVersao(versao)) throw new Error(`versão inválida: ${versao}`);
   const texto = String(url ?? "");
@@ -93,14 +93,14 @@ export function urlDoArquivo(versao, url) {
   throw new Error(`endereço recusado no latest-mac.yml: ${texto.slice(0, 120)}`);
 }
 
-// O sha512 do yml é base64; o calculado também. Os dois têm de existir e bater.
+// The yml sha512 is base64; the computed too. Both must exist and match.
 export function hashConfere(esperado, obtido) {
   const a = String(esperado ?? "").trim(), b = String(obtido ?? "").trim();
   return a.length > 0 && a === b;
 }
 
-// --- o Revy.app ---
-// Info.plist em XML (o electron-builder grava assim).
+// --- the Revy.app ---
+// Info.plist in XML (electron-builder writes so).
 export function lerInfoPlist(xml) {
   const chave = (k) => new RegExp(`<key>${k}</key>\\s*<string>([^<]*)</string>`).exec(String(xml))?.[1] ?? null;
   return { id: chave("CFBundleIdentifier"), versao: chave("CFBundleShortVersionString") };
@@ -112,7 +112,7 @@ export function bundleDoExe(exe) {
   return m ? m[1] : null;
 }
 
-// Lugares onde trocar o app não faz sentido: o dmg montado e a cópia que o macOS abre da quarentena (App Translocation).
+// Places where swapping the app makes no sense: the mounted dmg and the copy macOS opens from quarantine (App Translocation).
 export function lugarRecusado(bundle) {
   if (!bundle) return "não achei o Revy.app";
   if (bundle.startsWith("/Volumes/")) return "rodando de dentro do dmg";
@@ -120,8 +120,8 @@ export function lugarRecusado(bundle) {
   return null;
 }
 
-// A troca do bundle, como dados: o novo é copiado ao lado do atual (mesmo disco, para o rename ser atômico), o atual
-// vira .old, o novo entra no lugar e o .old sai. `desfazer` roda se a troca falha depois de tirar o atual do lugar.
+// The bundle swap, as data: the new is copied beside the current (same disk, for rename to be atomic), current
+// becomes .old, new takes place and .old leaves. `desfazer` runs if swap fails after removing current from place.
 export function planoDeTroca(atual, extraido) {
   const novo = `${atual}.novo`, velho = `${atual}.old`;
   return {
@@ -133,8 +133,8 @@ export function planoDeTroca(atual, extraido) {
   };
 }
 
-// Roda o plano. `io`: { remover, copiar, renomear, existe }. Falhou ao preparar ou ao tirar o atual: ele fica como
-// estava. Falhou ao pôr o novo: o .old volta. Sobrar o .old depois de trocar não é erro.
+// Runs the plan. `io`: { remover, copiar, renomear, existe }. Failed preparing or removing current: it stays as
+// it was. Failed putting new: .old returns. A leftover .old after swapping is not an error.
 export async function trocarBundle(plano, io, log = () => {}) {
   const rodar = ([op, ...args]) => io[op](...args);
   try {
@@ -159,13 +159,13 @@ export async function trocarBundle(plano, io, log = () => {}) {
   for (const p of plano.limpar) await rodar(p).catch((e) => log(`atualização: sobrou ${plano.velho} (${e.message})`));
 }
 
-// --- o atualizador ---
-// `versao`: a do app; `exe`: app.getPath("exe"); `arch`: "arm64" ou "x64"; `pasta`: onde baixa e abre o zip.
+// --- the updater ---
+// `versao`: the app's; `exe`: app.getPath("exe"); `arch`: "arm64" or "x64"; `pasta`: where it downloads and opens the zip.
 export function criarAtualizadorMac({ versao, exe, arch, pasta, io, log = () => {} }) {
   const at = new EventEmitter();
   let pronto = null;
   at.acao = "reiniciar";
-  at.setFeedURL = () => {}; // o endereço é fixo (URL_DO_YML)
+  at.setFeedURL = () => {}; // the address is fixed (URL_DO_YML)
 
   at.checkForUpdates = async () => {
     const info = lerYml(await io.buscarTexto(URL_DO_YML));
@@ -207,7 +207,7 @@ export function criarAtualizadorMac({ versao, exe, arch, pasta, io, log = () => 
     at.emit("update-downloaded", { version: info.versao });
   };
 
-  // Troca o bundle e reinicia. Rejeita se não trocou (o app segue na versão atual).
+  // Swaps the bundle and restarts. Rejects if not swapped (app stays on current version).
   at.quitAndInstall = async () => {
     if (!pronto) throw new Error("nada baixado");
     await trocarBundle(planoDeTroca(pronto.bundle, pronto.novo), io, log);
@@ -218,7 +218,7 @@ export function criarAtualizadorMac({ versao, exe, arch, pasta, io, log = () => 
   return at;
 }
 
-// --- disco, rede e processos, de verdade (só no Mac) ---
+// --- disk, network and processes, for real (Mac only) ---
 const rodarProg = promisify(execFile);
 export function ioDoMac({ reiniciar }) {
   return {
@@ -229,7 +229,7 @@ export function ioDoMac({ reiniciar }) {
       if (texto.length > 64 * 1024) throw new Error("latest-mac.yml grande demais");
       return texto;
     },
-    // Grava o arquivo e devolve o sha512 em base64, calculado no caminho.
+    // Writes the file and returns the sha512 in base64, computed on the way.
     async baixar(url, destino) {
       if (!dentroDoRepo(url)) throw new Error(`endereço recusado: ${url}`);
       const r = await fetch(url);

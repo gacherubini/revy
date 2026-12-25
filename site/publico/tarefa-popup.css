@@ -1,4 +1,4 @@
-/* O popup de uma tarefa (tarefa-popup.mjs) e o menu "…" dela (tarefa-acoes.mjs), no quadro por agente e no chat. DESIGN.md, "Popup da tarefa". */
+/* A task's popup (tarefa-popup.mjs) and its "…" menu (tarefa-acoes.mjs), on the per-agent board and chat. DESIGN.md, "Popup da tarefa". */
 @import url(/time-do-dev.css);
 .tf-rosto{flex:none;display:block;width:var(--t,28px);height:var(--t,28px)}.tf-rosto img{display:block;width:100%;height:100%;object-fit:contain}
 .tf-menu{position:fixed;z-index:50;inset:auto;box-sizing:border-box;min-width:210px;max-width:min(320px,100vw - 16px);max-height:calc(100dvh - 16px);margin:0;padding:6px;overflow:hidden auto;border:1px solid var(--line);border-radius:14px;background:var(--surface);box-shadow:0 16px 40px rgb(0 0 0/.35);color:var(--ink);font:450 15px/1.45 var(--font-body)}
@@ -84,7 +84,7 @@
 .tarefa .ta-bt:not(:disabled):hover{background:var(--raised);box-shadow:inset 0 0 0 1px var(--ink)}.tarefa .ta-bt.cheio{background:var(--ink);box-shadow:none;color:var(--bg)}.tarefa .ta-bt.cheio:not(:disabled):hover{background:color-mix(in srgb,var(--ink) 86%,var(--bg))}
 .ta-bt.certo{color:var(--error)}.ta-nota{color:var(--muted);font-size:14px}.ta-erro{color:var(--error);font-size:14px;overflow-wrap:anywhere}
 .ta-mudou{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;font-size:14px}
-/* Sobraram achados pequenos (PR pronta): faixa amarela com o Reviewer; texto quase preto nos dois temas. */
+/* Small findings left (PR ready): yellow strip with the Reviewer; near-black text in both themes. */
 .ta-sobra{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:10px 12px;border-radius:16px;background:#fff0bf;color:#0a0a0a}
 .ta-sobra>b{flex:1;min-width:190px;font:700 17px/1.3 var(--font-display);letter-spacing:-.02em}.ta-sobra>div{display:flex;gap:8px}
 .tarefa .ta-sobra .ta-bt{min-height:46px;box-shadow:inset 0 0 0 1px #0a0a0a;color:#0a0a0a}.tarefa .ta-sobra .ta-bt:not(:disabled):hover{background:#ffe28c;box-shadow:inset 0 0 0 1px #0a0a0a}
@@ -93,7 +93,7 @@
 .ta-atalhos{display:flex;flex-wrap:wrap;gap:4px 20px}.tarefa .ta-atalhos .ta-link{margin:0}
 .ta-osso{display:grid;gap:12px;padding:6px 0}.ta-osso i{height:12px;border-radius:6px;background:var(--raised)}.ta-osso i:nth-child(2){width:70%}.ta-osso i:nth-child(3){width:45%}
 
-/* A faixa do tempo (task-time-strip.mjs): o total, o personagem em cima do bloco escolhido, a faixa e um item por papel. */
+/* The time strip (task-time-strip.mjs): the total, the character above the chosen block, the strip and one item per role. */
 .ts{--you:var(--warn);padding-bottom:8px}[data-theme=light] .ts{--you:#c98a00}.ts-total{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:38px}.ts-sum{font:700 30px/1 var(--font-display);letter-spacing:-.035em;white-space:nowrap}
 .tarefa .ts-replay{flex:none;min-height:38px;white-space:nowrap}.tarefa .ts-replay svg{width:14px;height:14px;fill:currentColor}
 .ts-stage{position:relative;height:64px;margin-top:2px;--x:50%}
@@ -113,14 +113,14 @@
 .ts-face{flex:none;display:grid;place-items:center;width:34px;height:34px;border-radius:50%}.ts-face i{width:30px;height:30px;border-radius:50%;background:var(--you)}
 .ts-roles .now .ts-face{box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--td,var(--you))}
 .ts-roles .todo{color:var(--muted)}.ts-roles .todo .ag-av{filter:grayscale(1);opacity:.38}
-/* Com a faixa, o alto e as abas apertam um pouco: a aba precisa do lugar dela. */
+/* With the strip, the top and the tabs tighten a bit: the tab needs its room. */
 @media(min-width:761px){.tarefa:has(.ts) .ta-topo{gap:6px;padding-top:14px;padding-bottom:12px}.tarefa:has(.ts) .ta-abas{margin:4px 0 10px}.tarefa:has(.ts) .ta-nm{padding-block:7px}.tarefa:has(.ts) .ta-pe{padding-block:10px}}
 
-/* Com altura para isso, o cabeçalho, a trilha e os números ficam parados e só a aba rola. */
+/* With height for it, header, trail and numbers stay still and only the tab scrolls. */
 @media(min-width:761px) and (min-height:660px){.ta-meio{display:flex;flex-direction:column;overflow:hidden;padding-bottom:0}.ta-meio>*{flex:none}.ta-meio>.ta-aba{flex:1;min-height:0;overflow:hidden auto;padding-bottom:18px}}
-/* Janela baixa com a faixa: o cabeçalho rola junto com a aba, senão ela ficaria com uma fresta. */
+/* Short window with the strip: the header scrolls with the tab, otherwise only a sliver of the tab would remain. */
 @media(min-width:761px) and (min-height:660px) and (max-height:839px){.tarefa:has(.ts) .ta-meio{display:block;overflow:hidden auto;padding-bottom:18px}.tarefa:has(.ts) .ta-meio>.ta-aba{overflow:visible;padding-bottom:0}}
-/* No celular, uma folha que sobe de baixo. */
+/* On a phone, a sheet rising from below. */
 @media(max-width:760px){
   .tarefa{inset:auto 0 0;width:100%;height:calc(100% - 20px);margin:0;border-width:1px 0 0;border-radius:22px 22px 0 0}
   .ta-topo{padding:10px 16px 14px}.tarefa .ta-ico{width:44px;height:44px}.ta-meio{padding:0 16px 20px}.ta-pe{padding:12px 16px calc(12px + env(safe-area-inset-bottom))}

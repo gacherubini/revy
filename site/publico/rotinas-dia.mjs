@@ -1,5 +1,5 @@
-// As contas da tela de rotinas (a semana): hora da casa, dias, partes do dia, leitura do horário cron e o estado de cada cartão.
-// Sem DOM: roda no navegador e no teste. O fuso é o da instalação (fuso.mjs).
+// The routines screen calculations (the week): house time, days, parts of day, cron schedule reading and each card state.
+// Without DOM: runs in browser and test. The time zone is the installation's (fuso.mjs).
 import { idioma, locale, tx } from './idioma.mjs';
 import { deslocamento } from './fuso.mjs';
 const SEMANA = [tx('domingo'), tx('segunda'), tx('terça'), tx('quarta'), tx('quinta'), tx('sexta'), tx('sábado')];
@@ -20,7 +20,7 @@ export const diasEntre = (a, b) => Math.round((Date.parse(`${b}T00:00:00Z`) - Da
 export const somarDias = (dia, n) => new Date(meioDia(dia).getTime() + n * 864e5).toISOString().slice(0, 10);
 export const diaDaSemana = (dia) => meioDia(dia).getUTCDay();
 
-// "Hoje", "Amanhã", "Ontem" ou o dia da semana.
+// "Today", "Tomorrow", "Yesterday" or the weekday.
 export function nomeDoDia(hoje, dia) {
   const k = diasEntre(hoje, dia);
   if (k === 0) return tx('Hoje');
@@ -30,26 +30,26 @@ export function nomeDoDia(hoje, dia) {
   return s[0].toUpperCase() + s.slice(1);
 }
 export const dataCurta = (dia) => { const d = meioDia(dia); return diaDoMes(d); };
-// A semana de segunda a domingo que contém o dia, e os dias do mês dele.
+// The Monday-to-Sunday week containing the day, and its month days.
 export const semanaDe = (dia) => { const seg = somarDias(dia, -((diaDaSemana(dia) + 6) % 7)); return Array.from({ length: 7 }, (_, i) => somarDias(seg, i)); };
 export function mesDe(dia) {
   const d = meioDia(dia), n = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate(), um = `${dia.slice(0, 8)}01`;
   return Array.from({ length: n }, (_, i) => somarDias(um, i));
 }
-// O mesmo dia n meses adiante; o 31 cai no último dia do mês mais curto.
+// The same day n months ahead; the 31st falls on the last day of a shorter month.
 export function somarMeses(dia, n) {
   const d = meioDia(dia), alvo = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + n, 1, 12)), dias = mesDe(alvo.toISOString().slice(0, 10));
   return dias[Math.min(d.getUTCDate(), dias.length) - 1];
 }
 const inicial = (t) => t[0].toUpperCase() + t.slice(1);
-// "Dezembro 2026"; a semana que pega dois meses, "Nov – Dez 2026".
+// "December 2026"; a week spanning two months, "Nov – Dec 2026".
 export function tituloDosDias(dias) {
   const a = meioDia(dias[0]), z = meioDia(dias.at(-1));
   if (a.getUTCMonth() === z.getUTCMonth()) return `${inicial(MESES[z.getUTCMonth()])} ${z.getUTCFullYear()}`;
   return `${inicial(MESES_CURTOS[a.getUTCMonth()])} – ${inicial(MESES_CURTOS[z.getUTCMonth()])} ${z.getUTCFullYear()}`;
 }
 
-// As três partes do Dia: até 12h, até 18h e o resto. A madrugada entra na manhã.
+// The Day's three parts: up to 12h, up to 18h and the rest. The small hours enter the morning.
 export const PARTES = [[0, tx('Manhã')], [12 * 60, tx('Tarde')], [18 * 60, tx('Noite')]];
 export const parteDoDia = (min) => PARTES.filter(([m]) => min >= m).at(-1)[1];
 
@@ -59,7 +59,7 @@ export function passadoCurto(iso, hoje) {
   if (n === 1) return tx`ontem ${horaSP(iso)}`;
   return `${SEMANA_CURTA[d.getUTCDay()]} ${d.getUTCDate()} ${MESES_CURTOS[d.getUTCMonth()]}, ${horaSP(iso)}`;
 }
-// ---- o horário cron, lido no navegador: horas do dia, dias da semana, intervalo, data do lembrete ----
+// ---- the cron schedule, read in the browser: hours of day, weekdays, interval, reminder date ----
 function campo(texto, min, max) {
   const s = new Set();
   for (const parte of texto.split(',')) {
@@ -72,7 +72,7 @@ function campo(texto, min, max) {
   }
   return [...s].sort((x, y) => x - y);
 }
-// Mais de 12 horários no dia (o mesmo corte do servidor, que manda `hoje: null`) vira uma faixa, não 48 cartões.
+// More than 12 times in a day (the same cut as the server, which sends `hoje: null`) becomes a strip, not 48 cards.
 export function lerHorario(r) {
   const c = String(r.horario ?? '').trim().split(/\s+/);
   const vazio = { horas: [], dias: new Set(), intervalo: null, data: null, diasDoMes: null, meses: null };
@@ -96,16 +96,16 @@ export function rodaNoDia(r, dia, h = lerHorario(r)) {
   if (h.diasDoMes) return h.diasDoMes.includes(d.getUTCDate());
   return h.dias.has(d.getUTCDay());
 }
-// O nome da combinação de dias, só quando ela tem um.
+// The name of the days combination, only when it has one.
 export function diasEmTexto(dias) {
   const t = [...dias].sort().join();
   return t === '0,1,2,3,4,5,6' ? tx('Todo dia') : t === '1,2,3,4,5' ? tx('Segunda a sexta') : t === '0,6' ? tx('Sábado e domingo') : '';
 }
 
 export const PALAVRA = { entregue: tx('Entregue'), nada: tx('Nada a avisar'), falha: tx('Falhou'), 'sem entrega': tx('Não entregou'), 'sem registro': tx('Não ficou registrado') };
-// A marca do cartão: deu certo, falhou ou rodou sem entregar. O que não se sabe fica sem marca.
+// The card mark: worked, failed or ran without delivering. The unknown stays unmarked.
 export const marcaDe = (estado) => ({ entregue: 'ok', nada: 'ok', falha: 'falha', 'sem entrega': 'alerta' })[estado] ?? '';
-// A próxima vez, até um ano à frente: "Hoje, 18:00", "Sexta, 09:00", "9 de janeiro, 09:00". Null quando não há.
+// The next time, up to a year ahead: "Today, 18:00", "Friday, 09:00", "January 9, 09:00". Null when none.
 export function proximaVez(r, { hoje, agoraMin }) {
   const h = lerHorario(r);
   if (h.intervalo) return h.intervalo;
@@ -115,9 +115,9 @@ export function proximaVez(r, { hoje, agoraMin }) {
   }
   return null;
 }
-// As execuções de um dia, em ordem de hora e depois de nome. A que roda o dia todo não entra: ela tem lugar próprio.
-// Dia que passou é o que rodou de verdade (`historico`, na hora em que rodou, mesmo que o horário tenha mudado depois). Hoje e
-// o que vem saem do horário; a desligada só aparece hoje se já rodou.
+// A day's runs, ordered by time then name. One running all day does not enter: it has its own place.
+// A past day is what really ran (`historico`, at the time it ran, even if the schedule changed after). Today and
+// what is coming come from the schedule; a turned-off one only appears today if it already ran.
 export function vezesDoDia(rotinas, dia, { hoje, agoraMin }) {
   const vezes = [], n = diasEntre(hoje, dia);
   for (const r of rotinas) {

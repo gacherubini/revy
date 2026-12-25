@@ -1,7 +1,7 @@
-// Um áudio guardado vira texto no Groq, com o mesmo modelo e idioma da config de áudio do gateway (whisper-large-v3-turbo,
-// pt). Tudo em memória: nada vai para disco. A chave vem só do ambiente do processo (GROQ_API_KEY). O corpo de erro do Groq
-// e a chave nunca saem daqui: os erros levam só `status` e uma frase fixa para o agente.
-// Módulo próprio (não o do painel, site/servidor/transcricao.mjs) porque este card só mexe nesta pasta.
+// A stored audio becomes text on Groq, with the same model and language as the gateway's audio config (whisper-large-v3-turbo,
+// pt). All in memory: nothing goes to disk. The key comes only from the process environment (GROQ_API_KEY). Groq's error body
+// and the key never leave here: errors carry only `status` and a fixed sentence for the agent.
+// Its own module (not the dashboard's, site/servidor/transcricao.mjs) because this card only touches this folder.
 import { erro } from "../../comum/util.mjs";
 
 const URL_GROQ = "https://api.groq.com/openai/v1/audio/transcriptions";
@@ -15,8 +15,8 @@ const NAO_TRANSCREVEU = "Não consegui transcrever esse áudio agora. Não sei o
 
 export const chaveDoGroq = (ambiente = process.env) => ambiente.GROQ_API_KEY?.trim() || null;
 
-// `fazer(sinal)` corre contra o relógio: estourou, rejeita com `aoEstourar` e aborta o sinal. Sempre aborta no fim,
-// para não sobrar download ou conexão pendurada.
+// `fazer(sinal)` runs against the clock: on timeout, rejects with `aoEstourar` and aborts the signal. Always aborts at the end,
+// so no download or connection is left hanging.
 export async function comPrazo(ms, aoEstourar, fazer) {
   const controle = new AbortController();
   let relogio;
@@ -25,7 +25,7 @@ export async function comPrazo(ms, aoEstourar, fazer) {
   } finally { clearTimeout(relogio); controle.abort(); }
 }
 
-// Devolve o texto falado; lança erro com `status` (503 sem chave, 415 formato, 502 falha ou vazio, 504 prazo).
+// Returns the spoken text; throws an error with `status` (503 no key, 415 format, 502 failure or empty, 504 deadline).
 export async function transcreverAudio(bytes, mimetype, { ambiente = process.env, buscar = fetch, prazoMs = PRAZO_DA_TRANSCRICAO_MS } = {}) {
   const chave = chaveDoGroq(ambiente);
   if (!chave) throw erro(503, SEM_CHAVE);

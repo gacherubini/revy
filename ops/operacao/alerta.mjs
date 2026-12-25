@@ -1,22 +1,22 @@
 #!/usr/bin/env node
-// O alerta que chega ao dono. Quem chama é o timer (alerta de rodada) e o vigia
-// (gateway ou timer parado, resumo do dia).
+// The alert that reaches the owner. Callers are the timer (run alert) and the watchdog
+// (gateway or timer stopped, daily summary).
 //
-// Canal: o tópico "Alertas" do grupo no Telegram (TELEGRAM_BOT_TOKEN no .env e grupo com tópico
-// `alertas` em config/pessoas.json); sem isso, email por SMTP, sem dependência. Sem nenhum dos
-// dois nada é enviado e quem chamou fica sabendo ("sem-canal"). Telegram que falha não cai no
-// email na mesma chamada: devolve "falhou" e a rodada seguinte tenta de novo.
+// Channel: the "Alertas" topic of the Telegram group (TELEGRAM_BOT_TOKEN in .env and a group with the
+// `alertas` topic in config/pessoas.json); without that, email over SMTP, with no dependency. Without either
+// nothing is sent and the caller finds out ("sem-canal"). A failing Telegram does not fall back to
+// email on the same call: returns "falhou" and the next run tries again.
 //
-// Config do email pelo ambiente (o .env, fora do git):
-//   ALERTA_PARA           quem recebe
-//   ALERTA_SMTP_HOST      servidor, com TLS direto (porta 465; STARTTLS na 587 não é suportado)
-//   ALERTA_SMTP_USUARIO   login; no Gmail, o endereço
-//   ALERTA_SMTP_SENHA     senha; no Gmail, uma senha de app
-//   ALERTA_SMTP_PORTA     opcional, padrão 465
-//   ALERTA_DE             opcional, padrão o usuário
+// Email config from the environment (.env, outside git):
+//   ALERTA_PARA           who receives
+//   ALERTA_SMTP_HOST      server, with direct TLS (port 465; STARTTLS on 587 is not supported)
+//   ALERTA_SMTP_USUARIO   login; on Gmail, the address
+//   ALERTA_SMTP_SENHA     password; on Gmail, an app password
+//   ALERTA_SMTP_PORTA     optional, default 465
+//   ALERTA_DE             optional, default the user
 //
-// Uso:
-//   node --env-file=.env ops/operacao/alerta.mjs teste     manda um alerta de teste pelo canal ativo
+// Usage:
+//   node --env-file=.env ops/operacao/alerta.mjs teste     sends a test alert through the active channel
 import { idiomaDoDono } from "../comum/texto.mjs";
 import { alertaNoIdioma } from "./alerta-idioma.mjs";
 import { existsSync, readFileSync } from "node:fs";
@@ -47,7 +47,7 @@ export function configDoAlerta(ambiente = process.env) {
 
 const b64 = (texto) => Buffer.from(texto, "utf8").toString("base64");
 
-// Assunto em palavras codificadas de até 45 bytes: cabe no limite de 75 da RFC 2047 com acento.
+// Subject in encoded words of up to 45 bytes: fits RFC 2047's limit of 75 with accents.
 function codificarAssunto(assunto) {
   const partes = [];
   let atual = "";
@@ -74,12 +74,12 @@ export function montarMensagem(cfg, { assunto, texto, agora = Date.now() }) {
     "Content-Type: text/plain; charset=utf-8",
     "Content-Transfer-Encoding: base64",
     "",
-    // Corpo em base64: nenhuma linha começa com ponto e nada do texto vira comando.
+    // Body in base64: no line starts with a dot and nothing of the text becomes a command.
     ...(b64(String(texto)).match(/.{1,76}/g) ?? [""]),
   ].join("\r\n");
 }
 
-// Uma conversa SMTP inteira. O erro leva só o passo e o código do servidor, nunca a senha nem a resposta.
+// A whole SMTP conversation. The error carries only the step and the server code, never the password or the response.
 export async function enviarEmail(cfg, mensagem, { conectar = (c) => conectarTls({ host: c.host, port: c.porta, servername: c.host }) } = {}) {
   const socket = conectar(cfg);
   socket.setEncoding("utf8");
@@ -98,7 +98,7 @@ export async function enviarEmail(cfg, mensagem, { conectar = (c) => conectarTls
   socket.on("data", (pedaco) => {
     buffer += pedaco;
     for (;;) {
-      // Resposta de várias linhas: "250-..." repetido e a última com espaço depois do código.
+      // Multi-line response: repeated "250-..." and the last one with a space after the code.
       const m = /^(?:\d{3}-[^\n]*\n)*\d{3}(?: [^\n]*)?\r?\n/.exec(buffer);
       if (!m) break;
       buffer = buffer.slice(m[0].length);
@@ -148,13 +148,13 @@ export async function enviarEmail(cfg, mensagem, { conectar = (c) => conectarTls
 
 const arquivoDeEstado = (raiz) => join(pastaDeEstado(raiz), "brain-alertas-estado.json");
 
-// Canal ativo: Telegram (precisa de grupo com tópico alertas), senão email, senão null.
+// Active channel: Telegram (needs a group with the alertas topic), otherwise email, otherwise null.
 export function canalDoAlerta(raiz, ambiente = process.env) {
   let pessoas = {};
   try {
     pessoas = lerPessoas(raiz);
   } catch {
-    // pessoas.json ilegível: sem Telegram, cai para o email
+    // unreadable pessoas.json: no Telegram, falls back to email
   }
   const telegram = configDoTelegram(ambiente, pessoas);
   if (telegram && telegram.grupo != null && telegram.topicos?.alertas != null) return { tipo: "telegram", cfg: telegram };
@@ -167,10 +167,10 @@ const enviarPeloCanal = (canal, mensagem, buscar) =>
     ? enviarTelegram(canal.cfg, { para: "alertas", texto: `${mensagem.assunto}\n${mensagem.texto}`.trimEnd() }, { buscar })
     : enviarEmail(canal.cfg, mensagem);
 
-// Manda no máximo um alerta por chave por dia (dia de São Paulo). Devolve "enviado",
-// "repetido", "sem-canal" ou "falhou"; nunca lança. Só marca a chave quando o envio deu certo,
-// então a rodada seguinte tenta de novo. O texto passa pelo mesmo filtro do registro de erros.
-// `enviar` (teste) troca o canal; `buscar` troca o fetch do Telegram.
+// Sends at most one alert per key per day (São Paulo day). Returns "enviado",
+// "repetido", "sem-canal" or "falhou"; never throws. Only marks the key when sending worked,
+// so the next run tries again. The text goes through the same filter as the error log.
+// `enviar` (test) swaps the channel; `buscar` swaps Telegram's fetch.
 export async function alertar(raiz, { chave, assunto: assuntoPt, linhas: linhasPt, agora = Date.now(), ambiente = process.env, enviar, buscar }) {
   try {
     const canal = enviar ? {} : canalDoAlerta(raiz, ambiente);
@@ -181,13 +181,13 @@ export async function alertar(raiz, { chave, assunto: assuntoPt, linhas: linhasP
     try {
       if (existsSync(arquivo)) enviados = JSON.parse(readFileSync(arquivo, "utf8"));
     } catch {
-      // truncado: vale como vazio, no pior caso um alerta repetido
+      // truncated: counts as empty, at worst one repeated alert
     }
     if (enviados[chave] === hoje) return "repetido";
     const idioma = idiomaDoDono(), assunto = alertaNoIdioma(idioma, assuntoPt), linhas = linhasPt.map((l) => alertaNoIdioma(idioma, l));
     const mensagem = { assunto: `[brain] ${limparFrase(assunto)}`, texto: linhas.map(limparFrase).join("\n") + "\n", agora };
     await (enviar ?? ((m) => enviarPeloCanal(canal, m, buscar)))(mensagem);
-    // Só as chaves de hoje ficam: o arquivo não cresce.
+    // Only today's keys stay: the file does not grow.
     const deHoje = Object.fromEntries(Object.entries(enviados).filter(([, dia]) => dia === hoje));
     gravarAtomico(arquivo, JSON.stringify({ ...deHoje, [chave]: hoje }));
     registrarAviso(raiz, { tipo: "alerta", titulo: limparFrase(assunto), texto: linhas.map(limparFrase).join(String.fromCharCode(10)), agora });

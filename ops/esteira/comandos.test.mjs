@@ -14,42 +14,42 @@ const pasta = (arquivos) => {
 const PKG = JSON.stringify({ scripts: { test: "node --test" } });
 const sim = () => true;
 
-test("npm com lockfile: npm test e npm ci", () => {
+test("npm with lockfile: npm test and npm ci", () => {
   const r = detectarComandos(pasta({ "package.json": PKG, "package-lock.json": "{}" }), { tem: sim });
   assert.deepEqual(r, { checagem: "npm test", preparo: "npm ci", origem: "package.json" });
 });
 
-test("pnpm: usa o lockfile; sem o binário nada roda e o aviso diz o que falta", () => {
+test("pnpm: uses lockfile; without binary nothing runs and notice says what is missing", () => {
   const p = pasta({ "package.json": PKG, "pnpm-lock.yaml": "" });
   assert.deepEqual(detectarComandos(p, { tem: sim }), { checagem: "pnpm test", preparo: "pnpm install --frozen-lockfile", origem: "package.json" });
   assert.deepEqual(detectarComandos(p, { tem: (b) => b !== "pnpm" }), { semFerramenta: true, preparo: "", origem: "linguagens", avisos: [{ lingua: "JavaScript", ferramenta: "pnpm" }] });
 });
 
-test("yarn sem o binário volta o aviso; com ele, install frozen", () => {
+test("yarn without binary returns notice; with it, frozen install", () => {
   const p = pasta({ "package.json": PKG, "yarn.lock": "" });
   assert.equal(detectarComandos(p, { tem: sim }).preparo, "yarn install --frozen-lockfile");
   assert.deepEqual(detectarComandos(p, { tem: () => false }).avisos, [{ lingua: "JavaScript", ferramenta: "yarn" }]);
 });
 
-test("sem lockfile: npm install só com dependências", () => {
+test("without lockfile: npm install only with dependencies", () => {
   const com = JSON.stringify({ scripts: { test: "x" }, devDependencies: { a: "1" } });
   assert.equal(detectarComandos(pasta({ "package.json": com }), { tem: sim }).preparo, "npm install --no-package-lock", "não cria lockfile que entraria no commit do card");
   assert.equal(detectarComandos(pasta({ "package.json": PKG }), { tem: sim }).preparo, "");
 });
 
-test("teste padrão do npm init e pasta vazia dão semTestes", () => {
+test("default npm init test and empty folder give semTestes", () => {
   const padrao = JSON.stringify({ scripts: { test: 'echo "Error: no test specified" && exit 1' } });
   assert.deepEqual(detectarComandos(pasta({ "package.json": padrao }), { tem: sim }), { semTestes: true });
   assert.deepEqual(detectarComandos(pasta({}), { tem: sim }), { semTestes: true });
 });
 
-test("Makefile com alvo test; package.json quebrado cai nele", () => {
+test("Makefile with test target; broken package.json falls to it", () => {
   const mk = "test:\n\tgo test ./...\n";
   assert.deepEqual(detectarComandos(pasta({ Makefile: mk }), { tem: sim }), { checagem: "make test", preparo: "", origem: "Makefile" });
   assert.equal(detectarComandos(pasta({ "package.json": "{quebrado", Makefile: mk }), { tem: sim }).checagem, "make test");
 });
 
-test("comandosDoCard: projeto vence; brain dá null; sem worktree dá null", () => {
+test("comandosDoCard: project wins; brain gives null; without worktree gives null", () => {
   const raiz = mkdtempSync(join(tmpdir(), "raiz-"));
   mkdirSync(join(raiz, "Projects", "loja"), { recursive: true });
   writeFileSync(join(raiz, "Projects", "loja", "INSTRUCOES.md"), "Checagem: `make check`\nPreparo: `make deps`\n");
@@ -61,7 +61,7 @@ test("comandosDoCard: projeto vence; brain dá null; sem worktree dá null", () 
   assert.equal(comandosDoCard({ ...base, card: { repo: "o/x", projeto: null } }).checagem, "npm test");
 });
 
-test("binarioExiste pergunta uma vez por binário e guarda a resposta enquanto o processo vive", () => {
+test("binarioExiste asks once per binary and keeps answer while process lives", () => {
   const chamadas = [];
   const rodar = (nome) => { chamadas.push(nome); return { status: nome === "cmd-cache-tem" ? 0 : 1 }; };
   assert.equal(binarioExiste("cmd-cache-tem", { rodar }), true);
@@ -69,20 +69,20 @@ test("binarioExiste pergunta uma vez por binário e guarda a resposta enquanto o
   assert.equal(binarioExiste("cmd-cache-falta", { rodar }), false);
   assert.equal(binarioExiste("cmd-cache-falta", { rodar }), false);
   assert.deepEqual(chamadas, ["cmd-cache-tem", "cmd-cache-falta"]);
-  // O dono leu o aviso e instalou: um minuto depois a pergunta é feita de novo; o que já tinha não volta a ser perguntado.
+  // The owner read the notice and installed: a minute later the question is asked again; what was there is not asked again.
   const depois = () => Date.now() + 61_000;
   assert.equal(binarioExiste("cmd-cache-falta", { rodar: () => ({ status: 0 }), agora: depois }), true);
   binarioExiste("cmd-cache-tem", { rodar, agora: depois });
   assert.equal(chamadas.length, 2);
 });
 
-test("go e java: a pergunta da versão é a deles (go --version sai com erro)", () => {
+test("go and java: version question is theirs (go --version errors)", () => {
   const vistos = {};
   for (const b of ["go", "java"]) binarioExiste(b, { rodar: (nome, args) => { vistos[nome] = args; return { status: 0 }; } });
   assert.deepEqual(vistos, { go: ["version"], java: ["-version"] });
 });
 
-test("node --test: a checagem roda só os testes ligados à mudança da branch; sem mudança, nada roda", () => {
+test("node --test: check runs only tests linked to branch change; without change, nothing runs", () => {
   const p = pasta({
     "package.json": JSON.stringify({ scripts: { test: "node --test" } }),
     "a/espera.mjs": "1", "a/espera.test.mjs": "", "a/equipe.css": "1", "s/equipe-layout.test.mjs": "", "s/usa.test.mjs": 'import x from "../a/espera.mjs";',
@@ -96,7 +96,7 @@ test("node --test: a checagem roda só os testes ligados à mudança da branch; 
   assert.deepEqual(testesDaMudanca(p), ["a/espera.test.mjs", "s/equipe-layout.test.mjs", "s/usa.test.mjs"]);
   assert.equal(detectarComandos(p, { tem: sim }).checagem, "node --test --test-concurrency=2 a/espera.test.mjs s/equipe-layout.test.mjs s/usa.test.mjs");
 });
-test("ESTEIRA_TESTES_JUNTOS: quantos arquivos de teste a checagem roda juntos; vazio ou inválido vale 2", () => {
+test("ESTEIRA_TESTES_JUNTOS: how many test files check runs together; empty or invalid means 2", () => {
   const p = pasta({ "package.json": PKG });
   const ligados = () => ["a.test.mjs", "b.test.mjs"];
   const checagem = (env) => detectarComandos(p, { tem: sim, ligados, env }).checagem;
@@ -105,11 +105,11 @@ test("ESTEIRA_TESTES_JUNTOS: quantos arquivos de teste a checagem roda juntos; v
   assert.equal(checagem({ ESTEIRA_TESTES_JUNTOS: " 1 " }), "node --test --test-concurrency=1 a.test.mjs b.test.mjs");
   for (const ruim of ["", "0", "-3", "2.5", "quatro", "4; rm -rf /", "99"]) assert.equal(checagem({ ESTEIRA_TESTES_JUNTOS: ruim }), "node --test --test-concurrency=2 a.test.mjs b.test.mjs", ruim);
 });
-test("outro comando de teste no package.json segue como é", () => {
+test("other test command in package.json goes as is", () => {
   assert.equal(detectarComandos(pasta({ "package.json": JSON.stringify({ scripts: { test: "vitest run" } }) }), { tem: sim, ligados: () => ["x.test.js"] }).checagem, "npm test");
 });
 
-test("desde a última checagem verde: só os testes do que mudou depois dela; nada ligado não roda nada; desde inválido vale a branch", () => {
+test("since last green check: only tests of what changed after it; nothing linked runs nothing; invalid since means branch", () => {
   const p = pasta({
     "package.json": JSON.stringify({ scripts: { test: "node --test" } }),
     "a/espera.mjs": "1", "a/espera.test.mjs": "", "a/equipe.css": "1", "s/equipe-layout.test.mjs": "", "a/nada.mjs": "1", "LEIA.md": "1",
@@ -121,17 +121,17 @@ test("desde a última checagem verde: só os testes do que mudou depois dela; na
   writeFileSync(join(p, "LEIA.md"), "2"); g("commit", "-q", "-am", "ticket 2");
   assert.deepEqual(testesDaMudanca(p, { desde: verde }), []);
   assert.deepEqual(detectarComandos(p, { tem: sim, desde: verde }), { nadaLigado: true, preparo: "", origem: "package.json" });
-  // Sem o desde (último ticket, QA), o card inteiro: o teste do ticket 1 volta.
+  // Without desde (last ticket, QA), the whole card: ticket 1's test returns.
   assert.equal(detectarComandos(p, { tem: sim }).checagem, "node --test --test-concurrency=2 s/equipe-layout.test.mjs");
   writeFileSync(join(p, "a/espera.mjs"), "2");
   assert.deepEqual(testesDaMudanca(p, { desde: verde }), ["a/espera.test.mjs"]);
   assert.equal(detectarComandos(p, { tem: sim, desde: verde }).checagem, "node --test --test-concurrency=2 a/espera.test.mjs");
-  // Commit fora da história do HEAD, ou que nem é sha: vale a comparação com a branch padrão.
+  // A commit outside HEAD history, or not even a sha: comparison with default branch applies.
   assert.deepEqual(testesDaMudanca(p, { desde: "0123456789abcdef0123456789abcdef01234567" }), ["a/espera.test.mjs", "s/equipe-layout.test.mjs"]);
   assert.deepEqual(testesDaMudanca(p, { desde: "--output=x" }), ["a/espera.test.mjs", "s/equipe-layout.test.mjs"]);
 });
 
-test("git que falha: testesDaMudanca dá null e a checagem cai no npm test, com ou sem desde", () => {
+test("failing git: testesDaMudanca gives null and check falls to npm test, with or without since", () => {
   const p = pasta({ "package.json": JSON.stringify({ scripts: { test: "node --test" } }) });
   assert.equal(testesDaMudanca(p, { git: () => null }), null);
   assert.equal(detectarComandos(p, { tem: sim, ligados: () => null, desde: "abc1234" }).checagem, "npm test");
@@ -140,7 +140,7 @@ test("git que falha: testesDaMudanca dá null e a checagem cai no npm test, com 
   assert.deepEqual(pedidos, [{ desde: "abc1234" }]);
 });
 
-test("comandosDoCard passa o desde ao detectar só quando há", () => {
+test("comandosDoCard passes desde to detectar only when present", () => {
   const raiz = mkdtempSync(join(tmpdir(), "raiz-"));
   const vistos = [];
   const detectar = (wt, o) => { vistos.push(o); return { nadaLigado: true }; };
@@ -149,20 +149,20 @@ test("comandosDoCard passa o desde ao detectar só quando há", () => {
   assert.deepEqual(vistos, [{ desde: "abc1234" }, undefined]);
 });
 
-test("testes em shell: test_*.sh e tests/*.sh rodam com bash; sem bash volta o aviso", () => {
+test("shell tests: test_*.sh and tests/*.sh run with bash; without bash returns notice", () => {
   const p = pasta({ "test_a.sh": "exit 0", "tests/b.sh": "exit 0", "build.sh": "x", "README.md": "" });
   assert.deepEqual(detectarComandos(p, { tem: sim }), { checagem: "bash test_a.sh && bash tests/b.sh", preparo: "", origem: "shell" });
   assert.deepEqual(detectarComandos(p, { tem: (b) => b !== "bash" }).avisos, [{ lingua: "shell", ferramenta: "bash" }]);
   assert.deepEqual(detectarComandos(pasta({ "build.sh": "x" }), { tem: sim }), { semTestes: true });
 });
 
-test("package.json e Makefile vencem o shell; shell vence o pytest", () => {
+test("package.json and Makefile beat shell; shell beats pytest", () => {
   assert.equal(detectarComandos(pasta({ "package.json": PKG, "test_a.sh": "" }), { tem: sim }).origem, "package.json");
   assert.equal(detectarComandos(pasta({ Makefile: "test:\n\tx\n", "test_a.sh": "" }), { tem: sim }).origem, "Makefile");
   assert.equal(detectarComandos(pasta({ "test_a.sh": "", "test_x.py": "" }), { tem: sim }).origem, "shell");
 });
 
-test("pytest sem manifesto: ambiente na pasta do card, que enxerga o que a máquina já tem; sem python volta o aviso", () => {
+test("pytest without manifest: environment in card folder, which sees what machine already has; without python returns notice", () => {
   const p = pasta({ "tests/test_x.py": "" });
   assert.deepEqual(detectarComandos(p, { tem: (b) => b === "python3", win: false }),
     { preparo: "python3 -m venv --system-site-packages .venv && .venv/bin/python -m pip install pytest", checagem: ".venv/bin/python -m pytest", origem: "pytest" });
@@ -170,7 +170,7 @@ test("pytest sem manifesto: ambiente na pasta do card, que enxerga o que a máqu
   assert.deepEqual(detectarComandos(p, { tem: () => false }).avisos, [{ lingua: "Python", ferramenta: "Python" }]);
 });
 
-test("comando do spec: só lista curta e arquivo do repo; o resto cai na detecção", () => {
+test("spec command: only short list and repo file; rest falls to detection", () => {
   const p = pasta({ "scripts/rodar.sh": "", "package.json": PKG, "package-lock.json": "{}" });
   const com = (c) => detectarComandos(p, { tem: sim, spec: `# Spec\n- Testes: \`${c}\`\n` });
   assert.deepEqual(com("bash scripts/rodar.sh"), { checagem: "bash scripts/rodar.sh", preparo: "", origem: "spec" });
@@ -180,14 +180,14 @@ test("comando do spec: só lista curta e arquivo do repo; o resto cai na detecç
   assert.deepEqual(detectarComandos(p, { tem: (b) => b !== "bash", spec: "Testes: `bash scripts/rodar.sh`" }).avisos, [{ lingua: null, ferramenta: "bash" }]);
 });
 
-test("comandosDoCard repassa o spec ao detectar", () => {
+test("comandosDoCard passes spec to detectar", () => {
   const vistas = [];
   const raiz = mkdtempSync(join(tmpdir(), "raiz-"));
   comandosDoCard({ raiz, card: { repo: "o/x", projeto: null }, worktree: "/x", brain: "o/brain", spec: "Testes: `make test`", detectar: (...a) => { vistas.push(a[1]); return {}; } });
   assert.deepEqual(vistas, [{ spec: "Testes: `make test`" }]);
 });
 
-// Um repo com a branch `card` a partir da main; `mudar` são os arquivos que o card mexeu.
+// A repo with the `card` branch from main; `mudar` are the files the card touched.
 function repoDoCard(arquivos, mudar) {
   const p = pasta({ "package.json": PKG, ...arquivos });
   const git = (...a) => { const r = spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@x.invalid", "-c", "commit.gpgsign=false", "-c", "core.autocrlf=false", ...a], { cwd: p, encoding: "utf8" }); assert.equal(r.status, 0, r.stderr); return r.stdout; };
@@ -197,7 +197,7 @@ function repoDoCard(arquivos, mudar) {
   return p;
 }
 
-test("teste que o node roda sem se chamar *.test.js: a mudança cai no npm test, não em \"nada ligado\"", () => {
+test("test node runs without being *.test.js: change falls to npm test, not \"nada ligado\"", () => {
   for (const nome of ["test/soma.js", "src/soma-test.js", "src/soma_test.mjs", "test-soma.cjs", "src/test.js", "src/soma.test.ts"]) {
     const novo = repoDoCard({ "src/soma.js": "1\n" }, { [nome]: "quebrado\n" });
     assert.equal(detectarComandos(novo, { tem: sim }).checagem, "npm test", `${nome} mudou`);
@@ -208,7 +208,7 @@ test("teste que o node roda sem se chamar *.test.js: a mudança cai no npm test,
   assert.equal(detectarComandos(nada, { tem: sim }).nadaLigado, true, "sem mudança, nada roda");
 });
 
-test("teste com espaço ou acento no nome: mudou, vai para o npm test; ligado a outro, os de nome comum seguem sozinhos", () => {
+test("test with space or accent in name: changed, goes to npm test; linked to another, common-named go alone", () => {
   for (const nome of ["src/relatório.test.mjs", "src/meu relatorio.test.mjs"]) {
     assert.equal(detectarComandos(repoDoCard({ "src/a.mjs": "1\n" }, { [nome]: "x\n" }), { tem: sim }).checagem, "npm test", nome);
     const misto = repoDoCard({ "src/a.mjs": "1\n", "src/a.test.mjs": "import './a.mjs'\n", [nome]: "x\n" }, { "src/a.mjs": "2\n" });
@@ -216,7 +216,7 @@ test("teste com espaço ou acento no nome: mudou, vai para o npm test; ligado a 
   }
 });
 
-test("código com acento no nome ainda acha o teste dele", () => {
+test("code with accent in name still finds its test", () => {
   const p = repoDoCard({ "src/relatório.mjs": "1\n", "src/b.test.mjs": "import './relatório.mjs'\n" }, { "src/relatório.mjs": "2\n" });
   assert.match(detectarComandos(p, { tem: sim }).checagem, /src\/b\.test\.mjs$/);
 });

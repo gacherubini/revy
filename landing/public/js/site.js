@@ -5,7 +5,7 @@ import { ICONES } from "./icones.js";
 import { acordar, som, tocar } from "./sons.js";
 
 const { AGENTES, PESSOAS, QUADRO, RIVAIS, ROTINAS } = EN ? emIngles : emPortugues;
-// Os caminhos partem deste arquivo, porque a página em inglês fica em /en/.
+// Paths start from this file, because the English page lives at /en/.
 const ASSETS = new URL("../assets/", import.meta.url).pathname;
 const $ = (id) => document.getElementById(id), ids = Object.keys(AGENTES);
 const el = (tag, classe, html) => { const e = document.createElement(tag); if (classe) e.className = classe; if (html !== undefined) e.innerHTML = html; return e; };
@@ -47,7 +47,7 @@ function pintarLados() {
   $("texto").placeholder = T.mensagemPara(a.nome);
   $("menu").hidden = true; $("modelo").setAttribute("aria-expanded", "false");
 }
-// Como no painel: as conversas de hoje ficam embaixo do agente aberto. Clicar leva até a pergunta.
+// As on the dashboard: today's conversations stay below the open agent. Clicking takes to the question.
 function pintarHistorico() {
   const falas = vista === "conversa" ? nosDe(atual).filter((n) => n.className === "eu") : [];
   historico.replaceChildren(...(falas.length ? [el("small", "", T.hoje)] : []), ...falas.map((n) => { const b = el("button", "", "<span></span>"); b.type = "button"; b.firstChild.textContent = n.textContent; b.addEventListener("click", () => tela.scrollTo({ top: n.offsetTop - tela.offsetTop - 16, behavior: calmo ? "auto" : "smooth" })); return b; }));
@@ -56,7 +56,7 @@ function pintarHistorico() {
 function pintarSugestoes() {
   const e = estado[atual], livres = AGENTES[atual].conversas.map((c, i) => [c, i]).filter(([, i]) => !e.feitas.has(i));
   $("sugestoes").replaceChildren(...(e.ocupado ? [] : livres).map(([c, i]) => { const b = el("button", "", c.pede); b.type = "button"; b.addEventListener("click", () => conversar(atual, i, c.pede)); return b; }));
-  if (vista === "conversa") noFim(); // as sugestões mudam a altura da conversa
+  if (vista === "conversa") noFim(); // suggestions change the conversation height
 }
 const falaDela = (id, dentro) => { const f = el("div", `ela cor-${id}`); f.append(...dentro); return f; };
 function nosDe(id) { return estado[id].nos ??= [falaDela(id, [el("div", "dito", AGENTES[id].oi)])]; }
@@ -84,7 +84,7 @@ function cartaoPedido(p, aoDecidir) {
   sim.addEventListener("click", () => decidir(true)); nao.addEventListener("click", () => decidir(false));
   return c;
 }
-// A conversa roda até o fim mesmo se a pessoa trocar de agente; o que chega fora da tela vira contador e aviso.
+// The conversation runs to the end even if the person switches agent; what arrives off screen becomes a counter and notice.
 async function conversar(id, i, texto) {
   const e = estado[id]; if (e.ocupado) return;
   const vez = ++e.vez, vale = () => e.vez === vez, c = AGENTES[id].conversas[i];
@@ -95,7 +95,7 @@ async function conversar(id, i, texto) {
   const tirar = () => { pontos.remove(); const n = nosDe(id), k = n.indexOf(pontos); if (k >= 0) n.splice(k, 1); };
   tirar();
   let bloco = null; const caixa = () => { if (!bloco) { bloco = falaDela(id, []); por(id, bloco); } return bloco; };
-  // O trabalho aparece passo a passo e, quando acaba, vira uma linha que abre e fecha.
+  // The work appears step by step and, when done, becomes a line that opens and closes.
   const quantos = c ? c.faz.filter((x) => x.passo).length : 0, comecou = Date.now(); let trab = null;
   const guardar = () => { if (!trab || trab.classList.contains("pronto")) return; trab.classList.add("pronto"); trab.open = false; trab.firstChild.innerHTML = `${T.passos(quantos)}, ${Math.max(1, Math.round((Date.now() - comecou) / 1000))} s${ICONES.seta}`; };
   const chegou = (nome) => { const longe = id !== atual || vista !== "conversa"; if (longe) { e.conta++; pintarLados(); } tocar(longe ? "aviso" : nome); if (!longe) noFim(); };
@@ -130,10 +130,10 @@ $("modelo").addEventListener("click", () => { const abre = $("menu").hidden; $("
 document.addEventListener("click", (e) => { if (!e.target.closest(".escrever")) { $("menu").hidden = true; $("modelo").setAttribute("aria-expanded", "false"); } });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("menu").hidden) { $("menu").hidden = true; $("modelo").focus(); } });
 abrir("revy");
-// A primeira conversa começa sozinha quando a janela aparece, sem som (o navegador só libera depois de um clique).
+// The first conversation starts by itself when the window appears, without sound (the browser only releases after a click).
 new IntersectionObserver((v, o) => { if (v.some((x) => x.isIntersecting)) { o.disconnect(); setTimeout(() => { if (atual === "revy" && !estado.revy.vez) conversar("revy", 0, AGENTES.revy.conversas[0].pede); }, 900); } }, { threshold: .35 }).observe(document.querySelector(".janela"));
 
-/* ---- O que faz ---- */
+/* ---- What it does ---- */
 {
   $("feitos").append(...T.feitos.map(([hora, id, texto]) => el("li", "", `<time>${hora}</time>${rosto(id)}<span><b>${AGENTES[id].nome}</b>${texto}</span>`)));
   $("dias").append(...T.semana.map(([d, dia], i) => { const b = el("button", "", d); b.type = "button"; b.setAttribute("aria-label", dia); b.setAttribute("aria-pressed", String(i < 5)); b.addEventListener("click", () => { b.setAttribute("aria-pressed", String(b.getAttribute("aria-pressed") !== "true")); tocar("enviar"); }); return b; }));
@@ -147,25 +147,25 @@ function verComo(p) {
   $("regras").innerHTML = p.regras.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("");
 }
 $("pessoas").append(...PESSOAS.map((p) => { const b = el("button", "", `<b>${p.nome}</b>${p.papel}`); b.type = "button"; b.dataset.nome = p.nome; b.addEventListener("click", () => { verComo(p); tocar("enviar"); }); return b; })); verComo(PESSOAS[1]);
-/* ---- Fábrica de software ---- */
+/* ---- Software factory ---- */
 {
-  // O personagem pula uma vez quando a pessoa passa o mouse ou toca no quadrado.
+  // The character jumps once when the person hovers or taps the square.
   for (const li of document.querySelectorAll(".cartaz li")) {
     li.addEventListener("pointerenter", () => li.classList.add("pula"));
     li.addEventListener("animationend", () => li.classList.remove("pula"));
   }
-  // O quadro é uma figura: o botão da coluna "com você" não clica.
+  // The board is a figure: the "with you" column button does not click.
   $("colunas").innerHTML = QUADRO.map((q) => `<div><p><img src="${ASSETS}turma/${q.quem}-rosto.webp" alt="" loading="lazy" width="160" height="160"><b>${q.papel}</b></p><div><b>${q.tarefa}</b><span>${q.onde}</span>${q.botao ? `<u>${q.botao}</u>` : `<i style="--feito:${q.feito}"></i>`}</div></div>`).join("");
 }
-/* ---- A gravação da fábrica: anda sozinha quando aparece, como uma animação ---- */
+/* ---- The factory recording: plays by itself when it appears, like an animation ---- */
 function animacao(v, barra) {
   const caps = [...barra.children], ini = caps.map((b) => Number(b.dataset.t));
   const marcar = () => { const n = ini.findLastIndex((s) => v.currentTime >= s - .05); caps.forEach((b, i) => b.setAttribute("aria-pressed", String(i === n))); };
   marcar(); v.addEventListener("timeupdate", marcar); v.addEventListener("seeked", marcar);
   let carregado, parado = calmo;
-  // Baixa inteiro antes de tocar: assim dá para pular de etapa em qualquer servidor.
+  // Downloads whole before playing: so one can jump between stages on any server.
   const carregar = () => carregado ??= fetch(v.getAttribute("src")).then((r) => { if (!r.ok) throw r.status; return r.blob(); }).then((b) => new Promise((ok) => { const onde = v.currentTime; v.addEventListener("loadedmetadata", () => { v.currentTime = onde; ok(); }, { once: true }); v.src = URL.createObjectURL(b); v.load(); })).catch(() => {});
-  // Se o navegador não deixar tocar com som, toca mudo.
+  // If the browser does not allow playing with sound, plays muted.
   const tocarFilme = () => v.play().catch(() => { if (v.muted) return; v.muted = true; v.play().catch(() => {}); });
   caps.forEach((b, i) => b.addEventListener("click", async () => { await carregar(); v.currentTime = ini[i]; marcar(); if (!calmo) { parado = false; tocarFilme(); } }));
   v.addEventListener("click", async () => { await carregar(); parado = !v.paused; if (parado) v.pause(); else tocarFilme(); });
@@ -173,7 +173,7 @@ function animacao(v, barra) {
   return (doComeco) => { if (doComeco) v.currentTime = 0; parado = false; tocarFilme(); };
 }
 animacao($("filme"), $("capitulos"));
-// O caso do CRM tem um corte em pé para o celular, com a tela do tamanho que dá para ler.
+// The CRM case has a vertical cut for phones, with the screen at a readable size.
 {
   const v = $("caso");
   if (matchMedia("(max-width: 760px)").matches) Object.assign(v, { poster: `${v.dataset.cel}.webp`, src: `${v.dataset.cel}.mp4`, width: 880, height: 1100 });
@@ -185,7 +185,7 @@ animacao($("filme"), $("capitulos"));
   ver.addEventListener("click", () => rodar(false));
   somBotao.hidden = false; pintar();
 }
-// Um vídeo com som por vez.
+// One video with sound at a time.
 document.addEventListener("volumechange", (e) => { if (e.target.muted) return; for (const outro of document.querySelectorAll("video")) if (outro !== e.target) outro.muted = true; }, true);
 /* ---- Comparar ---- */
 function comparar(id) {

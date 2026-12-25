@@ -1,6 +1,6 @@
-// Chat ao vivo, servidor: o turno do Claude Code no chat (qualquer agente, aqui um de id inventado) grava o texto que ainda está
-// sendo escrito como `parcial` nos passos, pedaço a pedaço, antes do `fim`; a resposta final é o texto inteiro e não sobra parcial.
-// O do gateway (DeepSeek, Ember) está em ops/agente/plugin/ao-vivo.test.mjs. Usa o claude-falso, nunca um Claude de verdade.
+// Live chat, server: Claude Code chat turn (any agent, here invented id) writes text still
+// being written as `parcial` in steps, piece by piece, before `fim`; final answer is whole text and no partial remains.
+// Gateway one (DeepSeek, Ember) in ops/agente/plugin/ao-vivo.test.mjs. Uses claude-falso, never real Claude.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -39,7 +39,7 @@ function cicloFalso(cwd) {
 }
 const delta = (texto) => ({ escrever: JSON.stringify({ type: 'stream_event', event: { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: texto } }, session_id: S }) });
 
-test('chat no Claude Code: o texto entra nos passos em pedaços que crescem antes do fim, e a resposta é o texto inteiro', async (t) => {
+test('chat on Claude Code: text enters steps in growing pieces before end, and answer is whole text', async (t) => {
   const raiz = raizComAgente(t);
   const pedacos = ['Li o README. ', 'Ele explica a instalação ', 'e o deploy, ', 'mas falta o comando de teste.'];
   const inteiro = pedacos.join('');
@@ -49,7 +49,7 @@ test('chat no Claude Code: o texto entra nos passos em pedaços que crescem ante
   const cc = criarClaudeCode({ raiz, estadoPassos: () => raiz, login: async () => ({ estado: 'logado', dica: '' }), ciclo: cicloFalso(raiz), segredos: () => [], binario: process.execPath, binArgs: [FALSO], env: {},
     rodar: (o) => rodarReal({ ...o, temSystemdRun: false, env: { ...o.env, FALSO_CLAUDE: JSON.stringify({ roteiro }) } }) });
   t.after(() => cc.cancelar({ conversa: CONVERSA, pessoa: 'ana' }));
-  // O que a tela leria a cada leitura, até o fim do turno.
+  // What screen would read on each read, until turn end.
   const vistos = [];
   let acabou = false;
   const turno = cc.enviar({ texto: 'lê o README', conversa: CONVERSA, pessoa: 'ana', agente: AGENTE, ouvirNoMeio: true }).finally(() => { acabou = true; });

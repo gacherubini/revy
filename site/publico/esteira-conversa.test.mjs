@@ -8,12 +8,12 @@ const PERGUNTAS = [
   { question: 'Quais telas?', header: 'Telas', multiSelect: true, options: [{ label: 'Lista', description: '' }, { label: 'Detalhe', description: '' }] },
 ];
 
-test('passosDoCard: uma entrada por etapa com o nome em português, a atual marcada e as puladas fora', () => {
+test('passosDoCard: one entry per stage with Portuguese name, current marked, skipped out', () => {
   const p = passosDoCard([{ etapa: 'grill', estado: 'feita' }, { etapa: 'produto', estado: 'feita' }, { etapa: 'design', estado: 'pulada' }, { etapa: 'dev', estado: 'agora' }, { etapa: 'pr', estado: 'falta' }]);
   assert.deepEqual(p.map((x) => [x.id, x.nome, x.estado]), [['grill', 'Entender', 'feita'], ['produto', 'Plano', 'feita'], ['dev', 'Fazer', 'agora'], ['pr', 'Revisar', 'falta']]);
 });
 
-test('passosDoCard: só a etapa feita que deixou arquivo leva link; ms só quando o servidor manda um número', () => {
+test('passosDoCard: only done stage that left file has link; ms only when server sends number', () => {
   const etapas = [{ etapa: 'grill', estado: 'feita', ms: 180_000 }, { etapa: 'produto', estado: 'agora', ms: 'x' }, { etapa: 'dev', estado: 'falta' }];
   const p = passosDoCard(etapas, { decisoes: '- A', spec: 'rascunho' });
   assert.deepEqual(p[0].link, { chave: 'decisoes', texto: 'Ver as decisões' });
@@ -25,7 +25,7 @@ test('passosDoCard: só a etapa feita que deixou arquivo leva link; ms só quand
   assert.deepEqual(passosDoCard(null), []);
 });
 
-test('situacaoDoCard: cada estado diz quem está com o card, em texto', () => {
+test('situacaoDoCard: each state says who has card, in text', () => {
   const s = (card, extra = {}) => situacaoDoCard({ card, ...extra });
   assert.deepEqual(s({ estado: 'fazendo' }), { situacao: 'trabalhando', rotulo: 'Trabalhando' });
   assert.deepEqual(s({ estado: 'grill' }), { situacao: 'trabalhando', rotulo: 'Trabalhando' });
@@ -42,15 +42,15 @@ test('situacaoDoCard: cada estado diz quem está com o card, em texto', () => {
   assert.deepEqual(s({ estado: 'travou', parado: true }, { perguntaAberta: { id: 'desfazer-1' } }), { situacao: 'voce', rotulo: 'Parado' });
   assert.equal(s({ estado: 'cancelado', esperandoVoce: true }).situacao, null, 'cancelado não respira nem pede nada');
 });
-test('situacaoDoCard e linhaDoTopo: o card pronto que só responde ao dono não volta para "Etapa 3 de 6 · Fazer"', () => {
+test('situacaoDoCard and linhaDoTopo: ready card only answering owner does not return to "Etapa 3 de 6 · Fazer"', () => {
   assert.deepEqual(situacaoDoCard({ card: { estado: 'fazendo', respondendo: true } }), { situacao: 'trabalhando', rotulo: 'Respondendo' });
   assert.deepEqual(situacaoDoCard({ card: { estado: 'na-fila', respondendo: true } }), { situacao: null, rotulo: 'Na fila' });
   assert.deepEqual(situacaoDoCard({ card: { estado: 'fazendo', respondendo: true }, perguntaAberta: { id: 'p1' } }), { situacao: 'voce', rotulo: 'Esperando você' }, 'pergunta dele vem antes');
-  // O servidor manda todas feitas enquanto ele responde: sem passo atual, a linha do topo não tem "Etapa".
+  // Server sends all done while it answers: no current step, top line has no "Step".
   const feitas = passosDoCard(['grill', 'produto', 'aprovacao', 'dev', 'review', 'pr'].map((etapa) => ({ etapa, estado: 'feita' })));
   assert.equal(linhaDoTopo(feitas, null), '');
 });
-test('opcoesDaPergunta: a marca de recomendada sai do rótulo, mas o valor que volta é o do agente', () => {
+test('opcoesDaPergunta: recommended mark leaves label, returned value is agent\'s', () => {
   assert.deepEqual(opcoesDaPergunta({ options: [{ label: 'Nova rota (Recommended)', description: 'Cria /x' }, { label: 'Reusar' }, { label: ' ' }, null] }), [
     { valor: 'Nova rota (Recommended)', rotulo: 'Nova rota', descricao: 'Cria /x', recomendada: true },
     { valor: 'Reusar', rotulo: 'Reusar', descricao: '', recomendada: false },
@@ -59,12 +59,12 @@ test('opcoesDaPergunta: a marca de recomendada sai do rótulo, mas o valor que v
   assert.equal(semMarca('Lista (recomendado), Detalhe (Recommended)'), 'Lista, Detalhe');
 });
 
-test('respostasEmOrdem: uma por pergunta, pela ordem; sem resposta fica de fora', () => {
+test('respostasEmOrdem: one per question, in order; unanswered out', () => {
   assert.deepEqual(respostasEmOrdem(PERGUNTAS, ['Reusar', 'Lista, Detalhe']), { 'Qual abordagem?': 'Reusar', 'Quais telas?': 'Lista, Detalhe' });
   assert.deepEqual(respostasEmOrdem(PERGUNTAS, ['Outra coisa']), { 'Qual abordagem?': 'Outra coisa' });
 });
 
-test('qaHtml: texto do arquivo entra escapado, nunca como elemento', () => {
+test('qaHtml: file text enters escaped, never as element', () => {
   const html = qaHtml({ criterios: [{ numero: 1, passou: true, titulo: '<img src=x onerror=alert(1)>', evidencia: '<script>x</script>', prints: [] }], prints: [], numero: 7 });
   assert.doesNotMatch(html, /<img src=x/);
   assert.doesNotMatch(html, /<script/);
@@ -75,7 +75,7 @@ test('qaHtml: texto do arquivo entra escapado, nunca como elemento', () => {
 const CRIT = (n, falham = []) => Array.from({ length: n }, (_, i) => ({ numero: i + 1, passou: !falham.includes(i + 1), titulo: `Critério ${i + 1}`, evidencia: `evidência ${i + 1}`, prints: [`c${i + 1}.png`] }));
 const PRINTS12 = Array.from({ length: 12 }, (_, i) => `p${i + 1}.png`);
 
-test('qaHtml: a linha diz quantos passaram, no singular e no plural, com o sinal à parte', () => {
+test('qaHtml: line says how many passed, singular and plural, with signal apart', () => {
   const todos = qaHtml({ criterios: CRIT(16), prints: [], numero: 7 });
   assert.match(texto(todos), /Testes: 16 de 16 passaram/);
   assert.match(todos, /<details/);
@@ -86,7 +86,7 @@ test('qaHtml: a linha diz quantos passaram, no singular e no plural, com o sinal
   assert.match(texto(todos), /✓/);
 });
 
-test('qaHtml: aberto só com falha; abre só o que falhou e o botão traz o resto', () => {
+test('qaHtml: open only with failure; opens failed only, button brings rest', () => {
   const falhou = qaHtml({ criterios: CRIT(16, [4, 9]), prints: [], numero: 7 });
   assert.match(falhou, /<details[^>]*\sopen/);
   assert.equal((falhou.match(/class="es-criterio /g) ?? []).length, 2);
@@ -102,7 +102,7 @@ test('qaHtml: aberto só com falha; abre só o que falhou e o botão traz o rest
   assert.doesNotMatch(qaHtml({ criterios: CRIT(16, [4]), prints: [], numero: 7, aberto: false }), /<details[^>]*\sopen/);
 });
 
-test('qaHtml: sem miniatura; o link dos prints fica fora do details, com o número certo e o total', () => {
+test('qaHtml: no thumbnail; screenshots link outside details, with right count and total', () => {
   const html = qaHtml({ criterios: CRIT(16), prints: PRINTS12, numero: 7 });
   assert.doesNotMatch(html, /<img /);
   const link = html.match(/<a [^>]*>([^<]*)<\/a>/);
@@ -112,17 +112,17 @@ test('qaHtml: sem miniatura; o link dos prints fica fora do details, com o núme
   assert.doesNotMatch(qaHtml({ criterios: CRIT(16), prints: [], numero: 7 }), /<a /);
 });
 
-test('qaHtml: texto do arquivo entra escapado; sem critério e sem print não há bloco', () => {
+test('qaHtml: file text escaped; no criterion and no screenshot, no block', () => {
   const html = qaHtml({ criterios: [{ numero: 1, passou: false, titulo: '<img src=x onerror=alert(1)>', evidencia: '<script>x</script>', prints: [] }], prints: [], numero: 7 });
   assert.doesNotMatch(html, /<img /); assert.doesNotMatch(html, /<script/);
   assert.match(html, /&lt;img src=x onerror=alert\(1\)&gt;/); assert.match(html, /&lt;script&gt;/);
   assert.equal(qaHtml({ criterios: [], prints: [], numero: 7 }), '');
-  // Rodada nova sem critério ainda, com os prints da anterior: só o link, sem contagem de zero.
+  // New round without criterion yet, with previous screenshots: link only, no zero count.
   const soPrints = qaHtml({ criterios: [], prints: PRINTS12, numero: 7 });
   assert.doesNotMatch(soPrints, /0 de 0|<details/); assert.match(soPrints, /Ver prints \(12\)/);
 });
 
-test('achadosHtml: nada grave, problemas para corrigir e nada a corrigir, no singular e no plural', () => {
+test('achadosHtml: nothing serious, problems to fix and nothing to fix, singular and plural', () => {
   const leve = (id) => ({ id, bloqueante: false, local: 'a.js', texto: 'leve' }), grave = (id) => ({ id, bloqueante: true, local: 'b.js', texto: '<b>grave</b>' });
   assert.match(texto(achadosHtml([leve('R1'), leve('R2'), leve('R3'), leve('R4'), leve('R5')])), /✓ Conferência: nada grave, 5 observações/);
   assert.match(texto(achadosHtml([leve('R1')])), /Conferência: nada grave, 1 observação(?!s)/);
@@ -137,7 +137,7 @@ test('achadosHtml: nada grave, problemas para corrigir e nada a corrigir, no sin
   assert.match(achadosHtml([grave('S1')], seg), /class="es-recolhe es-review es-seguranca"/);
 });
 
-test('achadosHtml: aberto só com problema, que abre sozinho e mostra só eles; texto escapado', () => {
+test('achadosHtml: open only with problem, opens alone and shows only them; text escaped', () => {
   const achados = [{ id: 'R1', bloqueante: false, local: 'a.js', texto: 'leve' }, { id: 'R2', bloqueante: true, local: 'b.js', texto: '<b>grave</b>' }];
   const html = achadosHtml(achados);
   assert.match(html, /<details[^>]*\sopen/);
@@ -150,7 +150,7 @@ test('achadosHtml: aberto só com problema, que abre sozinho e mostra só eles; 
   assert.doesNotMatch(achadosHtml([achados[0]]), /<details[^>]*\sopen/);
 });
 
-test('discordanciaHtml: o motivo do Dev e os dois botões com data-decisao', () => {
+test('discordanciaHtml: Dev reason and two buttons with data-decisao', () => {
   const html = discordanciaHtml({ achado: 'R2', motivo: '<i>x</i>' });
   assert.match(html, /data-decisao="manter"[^>]*>Manter achado</);
   assert.match(html, /data-decisao="descartar"[^>]*>Descartar achado</);
@@ -158,7 +158,7 @@ test('discordanciaHtml: o motivo do Dev e os dois botões com data-decisao', () 
   assert.match(html, /Por quê/);
 });
 
-test('designHtml: a miniatura isolada e só para ver, e um link para a rota do design em outra aba', () => {
+test('designHtml: isolated view-only thumbnail and link to design route in other tab', () => {
   const html = designHtml(7);
   assert.doesNotMatch(html, /<script|allow-same-origin/);
   assert.match(html, /<iframe sandbox="allow-scripts" src="\/api\/esteira\/design\?numero=7"[^>]* inert>/);
@@ -168,13 +168,13 @@ test('designHtml: a miniatura isolada e só para ver, e um link para a rota do d
   assert.match(html, /aria-label="Abrir a tela \(abre em outra aba\)"/);
 });
 
-test('designHtml: a versão da tela entra no link, para ele mudar quando o Design reescreve; o número é escapado', () => {
+test('designHtml: screen version in link, so it changes when Design rewrites; number escaped', () => {
   assert.match(designHtml(7, 1765400000123), /<a [^>]*href="\/api\/esteira\/design\?numero=7&amp;v=1765400000123"/);
   const mau = designHtml('7"><b>', 1);
   assert.doesNotMatch(mau, /<b>/);
 });
 
-test('comentarioHtml: o texto do terceiro fica como texto, o link só vale para github.com e os botões levam o id', () => {
+test('comentarioHtml: third-party text stays text, link only for github.com, buttons carry id', () => {
   const html = comentarioHtml({ id: 'rc-1', autor: 'fulano', texto: '<img src=x onerror=alert(1)>', url: 'https://github.com/a/b/pull/1#rc-1', local: 'a.mjs:9' });
   assert.doesNotMatch(html, /<img/);
   assert.match(html, /&lt;img src=x onerror=alert\(1\)&gt;/);
@@ -188,20 +188,20 @@ test('comentarioHtml: o texto do terceiro fica como texto, o link só vale para 
   assert.doesNotMatch(comentarioHtml({ id: 'rc-3', autor: 'x', texto: 't', url: 'https://github.com.evil.example/x' }), /<a /);
 });
 
-test('comentarioHtml: decidido troca os botões por Atendido ou Ignorado', () => {
+test('comentarioHtml: decided swaps buttons for Addressed or Ignored', () => {
   const c = { id: 'rc-1', autor: 'fulano', texto: 't', url: '' };
   assert.doesNotMatch(comentarioHtml(c, { decidido: 'ignorado' }), /<button/);
   assert.match(texto(comentarioHtml(c, { decidido: 'ignorado' })), /Ignorado/);
   assert.match(texto(comentarioHtml(c, { decidido: 'atendido' })), /Atendido/);
 });
 
-test('ondeDoCard: o projeto ou o nome do repo em palavras; o slug inteiro só na dica', () => {
+test('ondeDoCard: project or repo name in words; whole slug only in tooltip', () => {
   assert.deepEqual(ondeDoCard({ repo: 'dono/loja-nova', projeto: null }), { texto: 'Loja nova', dica: 'dono/loja-nova' });
   assert.deepEqual(ondeDoCard({ repo: 'dono/app-a', projeto: 'casa-azul' }), { texto: 'Casa azul', dica: 'dono/app-a · projeto casa-azul' });
   assert.deepEqual(ondeDoCard({ repo: null, projeto: null }), { texto: null, dica: '' });
 });
 
-test('esperaDoCard: na fila ou entre etapas mostra trabalho; no limite diz a hora da volta; parado, nada', () => {
+test('esperaDoCard: queued or between stages shows work; at limit says return time; stopped, nothing', () => {
   const agora = new Date(2026, 11, 13, 5, 30), antes = (s) => new Date(agora - s * 1000).toISOString();
   assert.deepEqual(esperaDoCard({ estado: 'na-fila', atualizado: antes(2) }, agora), { tipo: 'trabalhando', texto: 'Começando…' });
   assert.deepEqual(esperaDoCard({ estado: 'fazendo', atualizado: antes(900) }, agora), { tipo: 'trabalhando', texto: 'Começando…' });
@@ -216,7 +216,7 @@ test('esperaDoCard: na fila ou entre etapas mostra trabalho; no limite diz a hor
   assert.equal(esperaDoCard(), null);
 });
 
-test('bolinhaDoCard: vermelha trabalhando, amarela com você (pergunta aberta inclusive), cinza na fila, nada no fim', () => {
+test('bolinhaDoCard: red working, yellow with you (open question included), gray queued, nothing at end', () => {
   for (const estado of ['grill', 'produto', 'fazendo']) assert.equal(bolinhaDoCard({ estado }), 'trabalhando');
   assert.equal(bolinhaDoCard({ estado: 'grill', esperandoVoce: true }), 'voce');
   for (const estado of ['spec-para-aprovar', 'travou', 'pr-pronta']) assert.equal(bolinhaDoCard({ estado }), 'voce');
@@ -224,14 +224,14 @@ test('bolinhaDoCard: vermelha trabalhando, amarela com você (pergunta aberta in
   for (const estado of ['feito', 'cancelado', undefined]) assert.equal(bolinhaDoCard({ estado }), null);
 });
 
-test('linkDoAndamento: caminho do painel e https do GitHub passam, em texto ou objeto; o resto some', () => {
+test('linkDoAndamento: dashboard path and GitHub https pass, as text or object; rest vanishes', () => {
   assert.deepEqual(linkDoAndamento('/card/7/prints'), { texto: 'Abrir', href: '/card/7/prints' });
   assert.deepEqual(linkDoAndamento({ texto: 'Ver a PR', url: 'https://github.com/a/b/pull/3' }), { texto: 'Ver a PR', href: 'https://github.com/a/b/pull/3' });
   assert.equal(linkDoAndamento('https://github.com/a/b/pull/3').texto, 'Ver as mudanças');
   for (const ruim of ['//evil.com/x', '/\\evil.com', 'http://github.com/a', 'https://evil.com/a', 'https://github.com.evil.com/a', 'javascript:alert(1)', '/a b', '', null, undefined, 3, {}, { url: 'https://x.com' }]) assert.equal(linkDoAndamento(ruim), null, String(ruim));
 });
 
-test('linhasDeAndamento: hora em BRT, link validado, "Está no ar" marcada, no máximo 60 e entrada ruim fora', () => {
+test('linhasDeAndamento: BRT time, validated link, "Está no ar" marked, at most 60, bad input out', () => {
   const l = linhasDeAndamento([{ id: 'a', texto: 'Entrou na main.', quando: '2026-12-13T17:10:00Z' }, { id: 'b', texto: 'Pronto.', quando: '2026-12-13T17:11:00Z', link: '//x.com' }, { id: 'c', texto: 'Está no ar.', quando: '2026-12-13T17:20:00Z' }, { texto: '', quando: '2026-12-13T17:21:00Z' }, { texto: 'sem hora', quando: 'x' }, null]);
   assert.deepEqual(l.map((x) => [x.id, x.hora, x.noAr, x.link]), [['a', '14:10', false, null], ['b', '14:11', false, null], ['c', '14:20', true, null]]);
   const muitas = Array.from({ length: 80 }, (_, i) => ({ id: `e${i}`, texto: `t${i}`, quando: new Date(Date.UTC(2026, 11, 13, 12, 0, i)).toISOString() }));
@@ -240,28 +240,28 @@ test('linhasDeAndamento: hora em BRT, link validado, "Está no ar" marcada, no m
   assert.deepEqual(linhasDeAndamento(undefined), []);
 });
 
-test('linhasDeAndamento: com a fase viva a linha igual a ela sai; a de uma rodada anterior fica; sem fase tudo fica', () => {
+test('linhasDeAndamento: with live phase line equal leaves; earlier round one stays; without phase all stay', () => {
   const lista = [{ id: 'velha', texto: 'Rodando os testes do que mudou.', quando: '2026-12-13T16:00:00Z' }, { id: 'volta', texto: 'Um teste falhou. Voltei para arrumar.', quando: '2026-12-13T16:30:00Z' }, { id: 'nova', texto: 'Rodando os testes do que mudou.', quando: '2026-12-13T17:00:05Z' }];
-  const fase = { nome: 'testes', texto: 'Rodando os testes', desde: Date.parse('2026-12-13T17:00:00Z') }; // como o servidor manda
+  const fase = { nome: 'testes', texto: 'Rodando os testes', desde: Date.parse('2026-12-13T17:00:00Z') }; // as server sends
   assert.deepEqual(linhasDeAndamento(lista, fase).map((x) => x.id), ['velha', 'volta']);
   assert.deepEqual(linhasDeAndamento(lista, null).map((x) => x.id), ['velha', 'volta', 'nova']);
   assert.deepEqual(linhasDeAndamento(lista, { texto: 'outra coisa', desde: '2026-12-13T17:00:00Z' }).map((x) => x.id), ['velha', 'volta', 'nova']);
 });
 
-test('faseViva: precisa de texto e de hora de começo', () => {
+test('faseViva: needs text and start time', () => {
   assert.deepEqual(faseViva({ nome: 'pr', texto: ' Abrindo a PR. ', desde: '2026-12-13T17:00:00Z' }), { nome: 'pr', texto: 'Abrindo a PR.', desde: Date.parse('2026-12-13T17:00:00Z') });
   for (const ruim of [null, undefined, {}, { texto: 'x' }, { texto: '', desde: '2026-12-13T17:00:00Z' }, { texto: 'x', desde: 'ontem' }]) assert.equal(faseViva(ruim), null);
 });
 
-// ---- Nível e gasto do card ----
-test('nivelDoCard: só aparece com valor conhecido; podeTrocarNivel precisa ser true', () => {
+// ---- Card level and spend ----
+test('nivelDoCard: shows only with known value; podeTrocarNivel must be true', () => {
   assert.deepEqual(nivelDoCard({ nivel: 'rapida', podeTrocarNivel: true }), { valor: 'rapida', rotulo: 'Rápida', pode: true });
   assert.deepEqual(nivelDoCard({ nivel: 'cuidadosa', podeTrocarNivel: false }), { valor: 'cuidadosa', rotulo: 'Cuidadosa', pode: false });
   assert.equal(nivelDoCard({ nivel: 'normal' }).pode, false);
   for (const ruim of [undefined, null, {}, { nivel: 'turbo' }, { nivel: 3 }, { nivel: '__proto__' }]) assert.equal(nivelDoCard(ruim), null);
 });
 
-test('nivelHtml: um botão só com o nome e a seta quando pode; só o nome quando não; nada sem nível', () => {
+test('nivelHtml: one button with name and arrow when allowed; name only otherwise; nothing without level', () => {
   const com = nivelHtml({ valor: 'normal', rotulo: 'Normal', pode: true });
   assert.equal(texto(com), 'Normal');
   assert.match(com, /<button type="button" class="es-nivel-trocar" aria-expanded="false" aria-haspopup="true" aria-label="Nível: Normal\. Trocar"><span class="es-nivel-nome">Normal<\/span><svg class="ps-seta"/);
@@ -273,7 +273,7 @@ test('nivelHtml: um botão só com o nome e a seta quando pode; só o nome quand
   assert.equal(nivelHtml(null), '');
 });
 
-test('opcoesDeNivelHtml: três opções com a frase de cada uma, a atual marcada, todas no Tab, e travadas enquanto manda', () => {
+test('opcoesDeNivelHtml: three options with each sentence, current marked, all on Tab, locked while sending', () => {
   const html = opcoesDeNivelHtml('normal');
   assert.equal(texto(html), 'Rápida Faço e reviso. Normal Faço, testo o que mudou e reviso. Cuidadosa Faço, testo tudo e reviso com atenção à segurança.');
   assert.deepEqual(html.match(/aria-checked="(true|false)"/g), ['aria-checked="false"', 'aria-checked="true"', 'aria-checked="false"']);
@@ -281,7 +281,7 @@ test('opcoesDeNivelHtml: três opções com a frase de cada uma, a atual marcada
   assert.equal((opcoesDeNivelHtml('normal', { enviando: true }).match(/ disabled/g) ?? []).length, 3);
 });
 
-test('linhaDeGasto: modo simples não mostra token; modo técnico mostra compacto com o cache', () => {
+test('linhaDeGasto: simple mode shows no token; technical shows compact with cache', () => {
   const T = { tecnico: true };
   const g = (soma, ms = 24 * 60_000) => ({ ms, entrada: soma, cacheLido: 0, cacheEscrito: 0, saida: 0 });
   const grande = { ms: 24 * 60_000, entrada: 100_000, cacheLido: 2_500_000, cacheEscrito: 400_000, saida: 100_000 };
@@ -296,16 +296,16 @@ test('linhaDeGasto: modo simples não mostra token; modo técnico mostra compact
   assert.doesNotMatch(linhaDeGasto(g(2_000_000)), /token|mi\b|cache/);
 });
 
-test('linhaDeGasto: sem dado, ou com dado estranho, nada', () => {
+test('linhaDeGasto: without or odd data, nothing', () => {
   for (const ruim of [undefined, null, {}, 'x', { ms: 'a', entrada: 'b' }, { ms: 0, entrada: 0, cacheLido: 0, cacheEscrito: 0, saida: 0 }, { ms: -5, entrada: -1 }]) assert.equal(linhaDeGasto(ruim), null);
 });
 
-test('qaHtml: critério pendente mostra "conferir no ar"', () => {
+test('qaHtml: pending criterion shows "conferir no ar"', () => {
   const h = qaHtml({ criterios: [{ numero: 2, passou: true, pendente: true, titulo: 'Bot responde', evidencia: 'ver no Telegram' }], numero: 1, aberto: true });
   assert.match(texto(h), /Bot responde.*conferir no ar/);
 });
 
-test('linhaDeBarreira: diz o que o QA e o Review barraram; etapa que nunca fechou fica fora', () => {
+test('linhaDeBarreira: says what QA and Review blocked; never-closed stage out', () => {
   assert.equal(linhaDeBarreira({ qa: false, review: false }), 'Testes: passaram de primeira · Conferência: sem pedido de ajuste');
   assert.equal(linhaDeBarreira({ qa: true, review: null }), 'Testes: pediram ajuste');
   assert.equal(linhaDeBarreira({ qa: false, review: true }), 'Testes: passaram de primeira · Conferência: pediu ajuste');
@@ -313,11 +313,11 @@ test('linhaDeBarreira: diz o que o QA e o Review barraram; etapa que nunca fecho
   assert.equal(linhaDeBarreira(undefined), '');
 });
 
-// ---- topo do card: linha embaixo do trilho e painel de entregas ----
+// ---- card top: line under rail and delivery panel ----
 const PASSOS8 = ['Entender', 'Plano', 'Tela', 'Aprovação', 'Fazer', 'Testar', 'Conferir', 'Revisar'].map((nome, i) => ({ id: String(i), nome, estado: i < 4 ? 'feita' : i === 4 ? 'agora' : 'falta' }));
 const ENTREGAS = (n) => ({ total: 3, feitas: n, itens: ['Estado', 'Rota <b>x</b>', 'Botão'].map((titulo, i) => ({ numero: i + 1, titulo, criterios: i ? [] : [1, 2, 3, 5], estado: i < n ? 'feita' : i === n ? 'fazendo' : 'falta', commit: i < n ? 'e41c0a7aa' : null })) });
 
-test('faixaDeCriterios e urlDoCommit', () => {
+test('faixaDeCriterios and urlDoCommit', () => {
   assert.equal(faixaDeCriterios([5, 1, 2, 3, 3]), 'C1–C3, C5');
   assert.equal(faixaDeCriterios([]), '');
   assert.equal(faixaDeCriterios(null), '');
@@ -326,7 +326,7 @@ test('faixaDeCriterios e urlDoCommit', () => {
   assert.equal(urlDoCommit('../x', 'e41c0a7'), null);
 });
 
-test('linhaDoTopo: entrega em andamento, todas feitas, sem lista', () => {
+test('linhaDoTopo: delivery in progress, all done, no list', () => {
   assert.equal(linhaDoTopo(PASSOS8, ENTREGAS(1)), 'Fazendo a entrega 2 de 3 · Etapa 5 de 8');
   assert.equal(linhaDoTopo(PASSOS8, ENTREGAS(3)), '3 de 3 entregas feitas · Etapa 5 de 8');
   const dois = ENTREGAS(0); dois.itens[1].estado = 'fazendo';
@@ -335,7 +335,7 @@ test('linhaDoTopo: entrega em andamento, todas feitas, sem lista', () => {
   assert.equal(linhaDoTopo(PASSOS8.map((p) => ({ ...p, estado: 'feita' })), null), '');
 });
 
-test('entregasHtml: contagem, barra, chips, commit com link e título escapado; sem lista, nada', () => {
+test('entregasHtml: count, bar, chips, commit with link and escaped title; no list, nothing', () => {
   const h = entregasHtml(ENTREGAS(1), { repo: 'dono/repo' });
   assert.match(texto(h), /^Entregas do plano 1 de 3/);
   assert.equal((h.match(/<i class="feita">/g) ?? []).length, 1);

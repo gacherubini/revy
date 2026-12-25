@@ -13,7 +13,7 @@ function raizDeTeste(t) {
 }
 const comArquivos = (dir, ...nomes) => { mkdirSync(dir, { recursive: true }); for (const n of nomes) writeFileSync(join(dir, n), ""); return dir; };
 
-test("esquecerAjudantes: apaga só a pasta da sessão; as outras sessões ficam", (t) => {
+test("esquecerAjudantes: erases only session folder; other sessions stay", (t) => {
   const raiz = raizDeTeste(t), sessao = randomUUID(), outra = randomUUID();
   comArquivos(join(pastaDosAjudantes(raiz), sessao), "t1", "t2");
   comArquivos(join(pastaDosAjudantes(raiz), outra), "t3");
@@ -22,14 +22,14 @@ test("esquecerAjudantes: apaga só a pasta da sessão; as outras sessões ficam"
   assert.deepEqual(readdirSync(join(pastaDosAjudantes(raiz), outra)), ["t3"]);
 });
 
-test("esquecerAjudantes: sem pasta (nenhum ajudante aberto), não faz nada e não lança", (t) => {
+test("esquecerAjudantes: without folder (no helper opened), does nothing and does not throw", (t) => {
   const raiz = raizDeTeste(t);
   assert.equal(esquecerAjudantes(raiz, randomUUID()), false);
   comArquivos(pastaDosAjudantes(raiz));
   assert.equal(esquecerAjudantes(raiz, randomUUID()), false);
 });
 
-test("esquecerAjudantes: sessão que não é UUID não apaga nada (nem a pasta de todos, nem fora dela)", (t) => {
+test("esquecerAjudantes: session not UUID erases nothing (neither all folder, nor outside)", (t) => {
   const raiz = raizDeTeste(t), base = pastaDosAjudantes(raiz), sessao = randomUUID();
   comArquivos(join(base, sessao), "t1");
   comArquivos(join(raiz, "estado", "outra-coisa"), "importante");
@@ -40,7 +40,7 @@ test("esquecerAjudantes: sessão que não é UUID não apaga nada (nem a pasta d
   assert.deepEqual(readdirSync(join(raiz, "estado", "outra-coisa")), ["importante"]);
 });
 
-test("esquecerAjudantes: a pasta da sessão que é link para fora não é seguida nem apagada", (t) => {
+test("esquecerAjudantes: session folder that is outward link is not followed or erased", (t) => {
   const raiz = raizDeTeste(t), base = pastaDosAjudantes(raiz), sessao = randomUUID();
   const fora = comArquivos(join(raiz, "fora"), "importante");
   mkdirSync(base, { recursive: true });
@@ -50,7 +50,7 @@ test("esquecerAjudantes: a pasta da sessão que é link para fora não é seguid
   assert.deepEqual(readdirSync(fora), ["importante"]);
 });
 
-test("esquecerAjudantes: a pasta de todos que é link para fora não é seguida", (t) => {
+test("esquecerAjudantes: all folder that is outward link is not followed", (t) => {
   const raiz = raizDeTeste(t), sessao = randomUUID();
   const fora = comArquivos(join(raiz, "fora", sessao), "importante");
   mkdirSync(join(raiz, "estado"), { recursive: true });
@@ -60,7 +60,7 @@ test("esquecerAjudantes: a pasta de todos que é link para fora não é seguida"
   assert.deepEqual(readdirSync(fora), ["importante"]);
 });
 
-test("esquecerAjudantes: arquivo no lugar da pasta da sessão fica como está", (t) => {
+test("esquecerAjudantes: file in place of session folder stays as is", (t) => {
   const raiz = raizDeTeste(t), sessao = randomUUID();
   comArquivos(pastaDosAjudantes(raiz), sessao);
   assert.equal(esquecerAjudantes(raiz, sessao), false);

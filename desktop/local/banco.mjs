@@ -1,16 +1,16 @@
-// O Postgres do modo B, sem Docker: os binários do embedded-postgres, governados pelo pg_ctl.
+// Mode B Postgres, without Docker: embedded-postgres binaries, governed by pg_ctl.
 //
-// Por que pg_ctl e não o embedded-postgres: ele sobe o postgres.exe como filho direto, com a saída num pipe do node.
-// No Windows, quando esse node sai, o postmaster morre sem desligar e deixa filhos órfãos (visto em 19 dez: sobrou um
-// postgres --forkavlauncher), o postmaster.pid fica apontando para um pid morto e o `pg_ctl stop` seguinte falha
-// ("could not send stop signal" ou "server does not shut down"). Com o `pg_ctl start -l <log>` o servidor não depende do
-// app: sobrevive a uma queda dele, e o `pg_ctl stop` acha o postmaster pelo pid certo e desliga com checkpoint.
+// Why pg_ctl and not embedded-postgres: it starts postgres.exe as a direct child, with output in a node pipe.
+// On Windows, when that node exits, the postmaster dies without shutting down and leaves orphans (seen 19 Dec: a
+// postgres --forkavlauncher remained), postmaster.pid stays pointing at a dead pid and the next `pg_ctl stop` fails
+// ("could not send stop signal" or "server does not shut down"). With `pg_ctl start -l <log>` the server does not depend on the
+// app: survives its crash, and `pg_ctl stop` finds the postmaster by the right pid and shuts down with checkpoint.
 //
-// No Mac vale o mesmo caminho (o pg_ctl põe o postmaster na sessão dele). Lá o banco também não abre o socket Unix: o painel
-// fala por TCP, e o caminho do socket tem limite de 104 letras. E LC_ALL=C: app aberto pelo Finder não tem LANG, e sem ela o
-// macOS cria threads ao descobrir o idioma e o postmaster se recusa a subir ("became multithreaded during startup").
+// Mac follows the same path (pg_ctl puts the postmaster in its own session). There the database also opens no Unix socket: dashboard
+// talks over TCP, and the socket path has a 104-letter limit. And LC_ALL=C: an app opened by Finder has no LANG, and without it
+// macOS creates threads to discover language and the postmaster refuses to start ("became multithreaded during startup").
 //
-// A saída do pg_ctl vai para arquivo, nunca para pipe: o postmaster herda os handles e o node esperaria o pipe fechar.
+// pg_ctl output goes to file, never pipe: the postmaster inherits handles and node would wait for the pipe to close.
 import { spawn, spawnSync } from "node:child_process";
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -21,7 +21,7 @@ import { recursos } from "./caminhos.mjs";
 export const pastaDosBinarios = () => recursos().postgres;
 
 export function argumentosDoInitdb({ dados, usuario, arquivoSenha }) {
-  // ICU pt-BR: lower(), ilike e a ordenação acertam acento; a busca usa a config 'portuguese' de qualquer jeito.
+  // ICU pt-BR: lower(), ilike and sorting handle accents; search uses the 'portuguese' config anyway.
   return ["-D", dados, "-U", usuario, `--pwfile=${arquivoSenha}`, "-A", "scram-sha-256", "-E", "UTF8", "--locale-provider=icu", "--icu-locale=pt-BR", "--locale=C"];
 }
 
@@ -29,16 +29,16 @@ export function argumentosDeSubir({ dados, porta, log, plataforma = process.plat
   return ["start", "-D", dados, "-l", log, "-o", `-p ${porta} -c listen_addresses=127.0.0.1${plataforma === "darwin" ? " -c unix_socket_directories=" : ""}`, "-w", "-t", "60"];
 }
 
-// Roda e espera, com a saída num arquivo. Devolve { status, saida }.
+// Runs and waits, with output in a file. Returns { status, saida }.
 function rodar(comando, args, { saida, env = process.env }) {
   return new Promise((ok) => {
     mkdirSync(dirname(saida), { recursive: true });
     const fd = openSync(saida, "w");
     let filho;
     const fim = (status) => {
-      try { closeSync(fd); } catch { /* já fechado */ }
+      try { closeSync(fd); } catch { /* already closed */ }
       let texto = "";
-      try { texto = readFileSync(saida, "utf8"); } catch { /* sem saída */ }
+      try { texto = readFileSync(saida, "utf8"); } catch { /* without output */ }
       ok({ status, saida: texto.trim() });
     };
     try {
@@ -53,8 +53,8 @@ function rodar(comando, args, { saida, env = process.env }) {
 
 const PARADO = 3; // pg_ctl status: "no server running"
 
-// O pid é de um Postgres? Depois de uma queda de energia o postmaster.pid fica, e o número pode ser agora de outro programa
-// da pessoa: no Mac o `pg_ctl stop` mandaria o sinal para ele (no Windows vai por um pipe que só o Postgres tem).
+// Is the pid a Postgres? After a power cut postmaster.pid stays, and the number may now be another program of the
+// person: on Mac `pg_ctl stop` would signal it (on Windows it goes by a pipe only Postgres has).
 const ehPostgresNoMac = (pid, dados) => {
   const linha = spawnSync("/bin/ps", ["-ww", "-p", String(pid), "-o", "command="], { encoding: "utf8" }).stdout ?? "";
   return linha.includes("postgres") && linha.includes(dados);
@@ -77,7 +77,7 @@ export function bancoEmbutido({ bin = pastaDosBinarios(), dados, porta, usuario 
     return (await pgCtl(["status", "-D", dados])).status !== PARADO;
   }
 
-  // O pid do postmaster, da primeira linha do postmaster.pid; null sem arquivo.
+  // The postmaster pid, from first line of postmaster.pid; null without file.
   function pidDoPostmaster() {
     try { return Number(readFileSync(join(dados, "postmaster.pid"), "utf8").split(/\r?\n/)[0]) || null; } catch { return null; }
   }
@@ -85,10 +85,10 @@ export function bancoEmbutido({ bin = pastaDosBinarios(), dados, porta, usuario 
   return {
     arquivoDeLog,
     rodando,
-    // initdb na primeira vez. A senha vai por um arquivo temporário que sai logo em seguida.
+    // initdb the first time. Password goes by a temporary file that leaves right after.
     async criarSeFalta() {
       if (existsSync(join(dados, "PG_VERSION"))) return false;
-      rmSync(dados, { recursive: true, force: true }); // initdb cortado no meio deixa a pasta pela metade
+      rmSync(dados, { recursive: true, force: true }); // initdb cut midway leaves the folder halfway
       mkdirSync(dirname(dados), { recursive: true });
       const arquivoSenha = join(tmpdir(), `revy-pg-${randomBytes(6).toString("hex")}`);
       writeFileSync(arquivoSenha, `${senha}\n`, { mode: 0o600 });
@@ -101,7 +101,7 @@ export function bancoEmbutido({ bin = pastaDosBinarios(), dados, porta, usuario 
       log("banco: criado");
       return true;
     },
-    // Um banco de pé de antes (o app caiu) sai primeiro: a porta pode ter mudado e o .env manda.
+    // A database still up from before (app crashed) leaves first: the port may have changed and .env rules.
     async subir() {
       if (await rodando()) {
         log("banco: havia um de pé de antes; desligando");
@@ -111,8 +111,8 @@ export function bancoEmbutido({ bin = pastaDosBinarios(), dados, porta, usuario 
       if (r.status !== 0) throw new Error(`o banco não subiu (pg_ctl ${r.status}); veja ${arquivoDeLog}`);
       log(`banco: de pé na porta ${porta}`);
     },
-    // fast: derruba as conexões e faz o checkpoint. Se não sair em 30 s, immediate (recupera pelo WAL na próxima
-    // subida, sem perder o que foi confirmado). Só por último mata a árvore do postmaster.
+    // fast: drops connections and checkpoints. If it does not leave in 30 s, immediate (recovers by WAL on next
+    // start, losing nothing confirmed). Only last kills the postmaster tree.
     async parar() {
       if (!(await rodando())) return { modo: "parado" };
       for (const [modo, prazo] of [["fast", "30"], ["immediate", "15"]]) {
@@ -124,7 +124,7 @@ export function bancoEmbutido({ bin = pastaDosBinarios(), dados, porta, usuario 
         log(`banco: o stop ${modo} não bastou: ${r.saida.split(/\r?\n/).pop()}`);
       }
       const pid = pidDoPostmaster();
-      if (pid && mac) { try { process.kill(pid, "SIGKILL"); } catch { /* já saiu */ } }
+      if (pid && mac) { try { process.kill(pid, "SIGKILL"); } catch { /* already gone */ } }
       else if (pid) await rodar("taskkill", ["/PID", String(pid), "/T", "/F"], { saida: saidaDoPgCtl });
       rmSync(join(dados, "postmaster.pid"), { force: true });
       log("banco: morto à força");

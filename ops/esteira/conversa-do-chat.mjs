@@ -1,10 +1,10 @@
-// As tarefas de uma conversa do chat do Desenvolvedor e os avisos que voltam para ela, prontos para a tela. Nada disto acorda o modelo
-// nem é escrito na conversa: sai do card e do diário de eventos dele, então um reinício não repete nem perde aviso.
-// Um aviso por fato: a tarefa criada, a dúvida, o plano para aprovar, a PR pronta, a que entrou na main e o que travou. Devolvida pela revisão não é aviso:
-// aparece só na etapa da tarefa. Funções puras.
+// The tasks of a Developer chat conversation and the notices that come back to it, ready for the screen. None of this wakes the model
+// or is written in the conversation: it comes from the card and its event log, so a restart neither repeats nor loses a notice.
+// One notice per fact: task created, question, plan to approve, PR ready, the one that entered main and what got stuck. Returned by review is not a notice:
+// it only shows in the task stage. Pure functions.
 import { emAndamento } from "./progresso.mjs";
 
-// Quem faz cada etapa, como o dono vê a equipe.
+// Who does each stage, as the owner sees the team.
 export const PAPEIS = Object.freeze({
   pm: "PM", designer: "Designer", dev: "Dev", reviewer: "Reviewer", seguranca: "Segurança", qa: "QA",
 });
@@ -12,7 +12,7 @@ const DA_ETAPA = { grill: "pm", produto: "pm", aprovacao: "pm", design: "designe
 const papel = (etapa) => { const id = DA_ETAPA[etapa]; return id ? { id, nome: PAPEIS[id] } : null; };
 const FORA = ["feito", "cancelado", "pr-pronta", "conferir"];
 
-// Quem está com a tarefa agora: um, ou dois com o Review e a Segurança juntos. Pronta ou encerrada, ninguém.
+// Who has the task now: one, or two with Review and Security together. Ready or closed, nobody.
 export function papeisDe(card, eventos = []) {
   if (FORA.includes(card.estado)) return [];
   const etapas = emAndamento(card, eventos).filter(Boolean);
@@ -20,7 +20,7 @@ export function papeisDe(card, eventos = []) {
   return lista.filter((p, i) => lista.findIndex((x) => x.id === p.id) === i);
 }
 
-// O que a tarefa espera do dono agora, ou null. `pergunta`: a aberta. `decidir`: há achado em discordância. `comentarios`: há comentário de terceiro.
+// What the task expects from the owner now, or null. `pergunta`: the open one. `decidir`: there is a finding in disagreement. `comentarios`: there is a third party comment.
 export function acaoDe(card, { pergunta = null, parado = false, decidir = false, comentarios = false } = {}) {
   if (pergunta) return { tipo: "responder", pergunta };
   if (card.estado === "spec-para-aprovar") return { tipo: "aprovar" };
@@ -30,10 +30,10 @@ export function acaoDe(card, { pergunta = null, parado = false, decidir = false,
   return null;
 }
 
-// O que faz a tarefa parar e esperar o dono, e o que a põe para andar de novo.
+// What makes the task stop and wait for the owner, and what gets it moving again.
 const PARA = ["fato", "pergunta"], ANDA = ["resposta", "pergunta-expirou", "aprovado", "retomado", "volta", "etapa"];
-// Desde quando a tarefa está assim, para a conversa pôr na ordem do tempo o pedido dela e a linha do que anda: quando ela pediu o que
-// espera do dono (`acao`), ou quando voltou a andar. Trocar de etapa sozinha não muda a hora.
+// Since when the task has been like this, so the conversation puts its request and the progress line in time order: when it asked what it
+// expects from the owner (`acao`), or when it got moving again. Changing stage alone does not change the time.
 export function desdeQuando(card, eventos, { acao = null, avisos = [] } = {}) {
   const ultimo = (...tipos) => eventos.findLast((e) => tipos.includes(e.tipo))?.quando;
   if (acao?.tipo === "responder") return avisos.findLast((a) => a.tipo === "duvida" && a.aberto)?.quando ?? card.atualizado ?? null;
@@ -45,8 +45,8 @@ export function desdeQuando(card, eventos, { acao = null, avisos = [] } = {}) {
 const DO_FATO = { "spec-para-aprovar": "plano", "pr-pronta": "pr-pronta", travou: "travou" };
 const textoDasPerguntas = (e) => JSON.stringify((e.dados?.perguntas ?? []).map((p) => p?.question));
 
-// Os avisos de um card, do mais velho ao mais novo. `aberto`: ainda espera o dono. `fechado`: quando ele respondeu a dúvida ou aprovou o
-// plano. `id` não muda entre duas leituras: a tela não repete.
+// A card's notices, from oldest to newest. `aberto`: still waiting for the owner. `fechado`: when they answered the question or approved the
+// plan. `id` does not change between two reads: the screen does not repeat.
 export function avisosDoCard(card, eventos, { pergunta = null, limpar = (t) => t } = {}) {
   const base = { numero: card.numero, titulo: card.titulo };
   const avisos = [{ ...base, id: `criada-${card.numero}`, tipo: "criada", quando: card.criado ?? null, aberto: false }];
@@ -56,7 +56,7 @@ export function avisosDoCard(card, eventos, { pergunta = null, limpar = (t) => t
   for (const e of eventos) {
     if (e.tipo === "etapa") etapa = e.dados?.etapa ?? etapa;
     if (e.tipo === "pergunta" && e.dados?.perguntas?.length) {
-      // O painel reiniciou e o agente perguntou o mesmo de novo: é a mesma dúvida, com o id que recebe a resposta agora.
+      // The dashboard restarted and the agent asked the same again: it is the same question, with the id that receives the answer now.
       const antes = avisos.findLast((a) => a.tipo === "duvida");
       const resposta = respostas.get(e.dados.id);
       const dela = { pergunta: { id: e.dados.id, perguntas: e.dados.perguntas }, aberto: pergunta?.id === e.dados.id, ...(resposta?.respostas && { respostas: resposta.respostas, fechado: resposta.quando }) };
@@ -64,13 +64,13 @@ export function avisosDoCard(card, eventos, { pergunta = null, limpar = (t) => t
       else avisos.push({ ...base, id: `duvida-${e.dados.id}`, tipo: "duvida", quando: e.quando, papel: papel(etapa ?? "grill"), chave: textoDasPerguntas(e), ...dela });
     }
     if (e.tipo === "aprovado") { const plano = avisos.findLast((a) => a.tipo === "plano"); if (plano) Object.assign(plano, { aprovado: true, fechado: e.quando }); }
-    // Um por merge, venha do botão, da conversa ou do GitHub. O Mandar na main grava os dois eventos; a tarefa antiga só tem o `main`.
+    // One per merge, whether from the button, the conversation or GitHub. Send to main saves both events; the old task only has `main`.
     if ((e.tipo === "main" || e.tipo === "entrou") && !naMain) {
       naMain = { ...base, id: `main-${e.id}`, tipo: "na-main", quando: e.quando, aberto: false, pr: avisos.findLast((a) => a.pr)?.pr ?? card.pr ?? null };
       avisos.push(naMain);
     }
     if (e.tipo === "no-ar" && naMain) naMain.noAr = true;
-    if (e.tipo === "fato" && e.dados?.estado === "pr-pronta") naMain = null; // outra PR, outro merge
+    if (e.tipo === "fato" && e.dados?.estado === "pr-pronta") naMain = null; // another PR, another merge
     const tipo = e.tipo === "fato" ? DO_FATO[e.dados?.estado] : null;
     if (tipo) {
       avisos.push({ ...base, id: `fato-${e.id}`, tipo, quando: e.quando, aberto: e === ultimoFato && card.estado === e.dados.estado,

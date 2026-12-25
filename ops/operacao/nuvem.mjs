@@ -1,15 +1,15 @@
-// Cópia do backup noturno (o .tgz.gbb, já cifrado) num bucket S3 fora desta máquina: o R2 da Cloudflare.
-// Sem SDK: a assinatura v4 da AWS em HMAC do node:crypto e o fetch do Node, como o alerta.mjs faz com o SMTP.
+// Copy of the nightly backup (the .tgz.gbb, already encrypted) to an S3 bucket off this machine: Cloudflare R2.
+// Without SDK: the AWS v4 signature in node:crypto HMAC and Node's fetch, as alerta.mjs does with SMTP.
 //
-// Config pelo ambiente (o .env). Sem as quatro primeiras, o backup fica só na pasta local:
-//   BACKUP_S3_ENDPOINT   https://<conta>.r2.cloudflarestorage.com (o ID da conta aparece no painel do R2)
-//   BACKUP_S3_BUCKET     nome do bucket, privado, só para isto
-//   BACKUP_S3_CHAVE      o Access Key ID de um token de API do R2 com acesso só a esse bucket
-//   BACKUP_S3_SEGREDO    o Secret Access Key desse token
-//   BACKUP_S3_REGIAO     opcional, padrão auto (é o que o R2 usa)
+// Config from the environment (.env). Without the first four, the backup stays only in the local folder:
+//   BACKUP_S3_ENDPOINT   https://<account>.r2.cloudflarestorage.com (the account ID shows on the R2 dashboard)
+//   BACKUP_S3_BUCKET     bucket name, private, only for this
+//   BACKUP_S3_CHAVE      the Access Key ID of an R2 API token with access only to that bucket
+//   BACKUP_S3_SEGREDO    that token's Secret Access Key
+//   BACKUP_S3_REGIAO     optional, default auto (what R2 uses)
 //
-// Endereço no estilo caminho (<endpoint>/<bucket>/<chave>). Erros saem com causa fixa: nem
-// chave, nem segredo, nem resposta do servidor vão para o email.
+// Path-style address (<endpoint>/<bucket>/<key>). Errors come out with a fixed cause: neither
+// key, nor secret, nor server response go into the email.
 import { createHash, createHmac } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { basename } from "node:path";
@@ -28,11 +28,11 @@ export function configDaNuvem(ambiente = process.env) {
 
 const sha256 = (dados) => createHash("sha256").update(dados).digest("hex");
 const hmac = (chave, texto) => createHmac("sha256", chave).update(texto).digest();
-// Codificação da AWS: tudo menos A-Z a-z 0-9 - _ . ~ vira %XX.
+// AWS encoding: everything but A-Z a-z 0-9 - _ . ~ becomes %XX.
 const codificar = (s) => encodeURIComponent(s).replace(/[!'()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
 
-// Cabeçalhos assinados de um pedido (AWS Signature Version 4, serviço s3).
-// `cabecalhos` são os extras que entram na assinatura; host, x-amz-date e x-amz-content-sha256 sempre entram.
+// Signed headers of a request (AWS Signature Version 4, s3 service).
+// `cabecalhos` are the extras that go into the signature; host, x-amz-date and x-amz-content-sha256 always go in.
 export function assinar({ chave, segredo, regiao, metodo, url, cabecalhos = {}, hashCorpo, agora = Date.now() }) {
   const amzData = new Date(agora).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
   const dia = amzData.slice(0, 8);
@@ -61,7 +61,7 @@ async function pedido(cfg, metodo, chaveObjeto, { query = "", corpo, buscar = fe
   }
 }
 
-// Sobe o arquivo com o próprio nome como chave e confere pelo HEAD que o tamanho bate.
+// Uploads the file with its own name as key and checks by HEAD that the size matches.
 export async function enviarArquivo(cfg, arquivo, { buscar } = {}) {
   const corpo = readFileSync(arquivo);
   const chave = basename(arquivo);
@@ -84,10 +84,10 @@ export async function apagarObjeto(cfg, chave, { buscar } = {}) {
   if (!r.ok && r.status !== 404) throw falha(`remoção na nuvem recusada (HTTP ${r.status})`);
 }
 
-// openclaw<sufixo>-AAAA-MM-DD.tgz: o perfil padrão (vazio) não tem sufixo. O backup.mjs nomeia o arquivo com o mesmo sufixo.
+// openclaw<suffix>-YYYY-MM-DD.tgz: the default (empty) profile has no suffix. backup.mjs names the file with the same suffix.
 export const sufixoDo = (perfil) => (perfil ? `-${perfil}` : "");
 
-// Mesma retenção da pasta local: ficam as `manter` noites mais novas deste perfil. Devolve quantas saíram.
+// Same retention as the local folder: the `manter` newest nights of this profile stay. Returns how many left.
 export async function podarNuvem(cfg, perfil, manter, { buscar } = {}) {
   const padrao = new RegExp(`^openclaw${sufixoDo(perfil.replace(/[^A-Za-z0-9_-]/g, ""))}-\\d{4}-\\d{2}-\\d{2}\\.tgz(\\.gbb)?$`);
   const velhos = (await listarObjetos(cfg, `openclaw${sufixoDo(perfil)}-`, { buscar })).filter((k) => padrao.test(k)).sort().reverse().slice(manter);

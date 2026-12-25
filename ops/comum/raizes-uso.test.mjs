@@ -1,5 +1,5 @@
-// Guarda estática da regra das duas raízes (ops/comum/raizes.mjs): lê ou grava dado → raizDoWorkspace();
-// acha código (ops/, site/) → raizDoMotor(). Cada achado sai como arquivo:linha, para a falha já dizer onde mexer.
+// Static guard of the two roots rule (ops/comum/raizes.mjs): reads or writes data → raizDoWorkspace();
+// finds code (ops/, site/) → raizDoMotor(). Each finding comes as file:line, so the failure already says where to change.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
@@ -20,8 +20,8 @@ function arquivos(pasta) {
   return lista;
 }
 
-// Tira comentários (/* */ e // no começo da linha ou depois de espaço; "https://" e "Skills/*/x" ficam) mantendo as
-// linhas, para o número da linha continuar certo.
+// Removes comments (/* */ and // at line start or after space; "https://" and "Skills/*/x" stay) keeping
+// lines, so line numbers stay right.
 function semComentarios(texto) {
   return texto
     .replace(/(^|\s)\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ""))
@@ -45,18 +45,18 @@ export function achadosForaDe(fora, regex) {
 }
 const achados = (regex) => achadosForaDe([], regex);
 
-test("ninguém sobe pastas para achar a raiz", () => {
+test("nobody climbs folders to find the root", () => {
   assert.deepEqual(achados(/["']\.\.["']\s*,\s*["']\.\.["']|["']\.\.\/\.\.["']|process\.argv\[1\][^\n]{0,40}\.\./), []);
 });
 
-test("nenhum caminho de código montado a partir da raiz de dados", () => {
+test("no code path built from data root", () => {
   assert.deepEqual(achados(/\b(raiz|RAIZ)\b[^;\n]{0,40}["'`](ops|site)[\/"'`]/), []);
 });
 
-test("nenhum dado gravado dentro de ops/", () => {
+test("no data written inside ops/", () => {
   assert.deepEqual(achadosForaDe([], /["'`]ops\/evals\/(casos-aprendizado|resultados)/), []);
 });
 
-test("nenhum spawn com script relativo ao cwd", () => {
+test("no spawn with script relative to cwd", () => {
   assert.deepEqual(achadosForaDe(["ops/operacao/deploy.mjs"], /(spawn|spawnSync|execFile|fork)\([^)]*["'`](ops|site)\//), []);
 });

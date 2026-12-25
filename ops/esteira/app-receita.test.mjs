@@ -9,14 +9,14 @@ const pasta = (t) => { const p = mkdtempSync(join(tmpdir(), "receita-")); t.afte
 const BOA = { preparo: "./preparar.sh", comando: "./rodar.sh --porta {porta}", caminho: "/entrar?a=1", acesso: [{ usuario: "helena", senha: "exemplo-2026" }] };
 const doCard = (raiz, numero, dados) => { const p = join(raiz, "estado/esteira", String(numero)); mkdirSync(p, { recursive: true }); writeFileSync(join(p, "app.json"), typeof dados === "string" ? dados : JSON.stringify(dados)); };
 
-test("receita boa passa inteira; o que falta ganha o padrão", () => {
+test("good recipe passes whole; what is missing gets default", () => {
   assert.deepEqual(validarReceita(BOA), BOA);
   assert.deepEqual(validarReceita({ comando: " npm start " }), { preparo: "", comando: "npm start", caminho: "/", acesso: [] });
   assert.deepEqual(validarReceita({ abre: false }), { abre: false });
   assert.deepEqual(validarReceita({ comando: "x", acesso: [{ usuario: "ana" }] }).acesso, [{ usuario: "ana", senha: "" }]);
 });
 
-test("receita torta não vale", () => {
+test("crooked recipe does not count", () => {
   const ruins = [
     null, [], "x", {}, { comando: "" }, { comando: "   " }, { comando: 3 }, { comando: "a\nb" }, { comando: "a\u0000b" }, { comando: "a\u202eb" }, { comando: "a\u200bb" }, { comando: "x".repeat(2001) },
     { ...BOA, preparo: "a\nb" }, { ...BOA, preparo: 1 }, { ...BOA, caminho: "entrar" }, { ...BOA, caminho: "//site.com" }, { ...BOA, caminho: "/\\site.com" }, { ...BOA, caminho: "https://site.com/" }, { ...BOA, caminho: "/a b" }, { ...BOA, caminho: "/a\nb" },
@@ -26,7 +26,7 @@ test("receita torta não vale", () => {
   for (const r of ruins) assert.equal(validarReceita(r), null, JSON.stringify(r));
 });
 
-test("o app.json do card: arquivo que falta, torto ou grande demais não derruba nada", (t) => {
+test("card app.json: missing, crooked or oversized file takes down nothing", (t) => {
   const raiz = pasta(t);
   assert.equal(lerReceitaDoCard(raiz, 1), null);
   doCard(raiz, 1, "{ torto"); assert.equal(lerReceitaDoCard(raiz, 1), null);
@@ -35,7 +35,7 @@ test("o app.json do card: arquivo que falta, torto ou grande demais não derruba
   mkdirSync(join(raiz, "estado/esteira/2/app.json"), { recursive: true }); assert.equal(lerReceitaDoCard(raiz, 2), null);
 });
 
-test("os casos simples: package.json com dev ou start, e o index.html solto", (t) => {
+test("simple cases: package.json with dev or start, and loose index.html", (t) => {
   const p = pasta(t), pkg = (x) => writeFileSync(join(p, "package.json"), JSON.stringify(x));
   assert.equal(detectarReceita(p), null);
   writeFileSync(join(p, "index.html"), "oi"); assert.deepEqual([detectarReceita(p).estatico, detectarReceita(p).comando], [true, ""]);
@@ -48,7 +48,7 @@ test("os casos simples: package.json com dev ou start, e o index.html solto", (t
   pkg({ scripts: { dev: "concurrently \"vite\" \"node api\"" } }); assert.equal(detectarReceita(p).comando, "pnpm run dev");
 });
 
-test("a receita fica por repo, fora da pasta do card", (t) => {
+test("recipe stays per repo, outside card folder", (t) => {
   const raiz = pasta(t), card = (numero, repo = "Acme/Loja") => ({ numero, repo });
   assert.equal(chaveDoRepo("Acme/Loja"), "acme__loja"); assert.equal(chaveDoRepo("../x"), null); assert.equal(pastaDoApp(raiz, "a/../b"), null);
   assert.equal(guardarReceita({ raiz, card: card(1) }), null);
@@ -57,14 +57,14 @@ test("a receita fica por repo, fora da pasta do card", (t) => {
   doCard(raiz, 3, BOA); guardarReceita({ raiz, card: card(3) });
   rmSync(join(raiz, "estado/esteira"), { recursive: true });
   assert.deepEqual(receitaDoRepo(raiz, "acme/loja"), { ...BOA, numero: 3 });
-  // Um card que não abre no navegador, ou que não deixou receita, não apaga a que já serve.
+  // A card that does not open in the browser, or left no recipe, does not erase the one that serves.
   doCard(raiz, 4, { abre: false }); assert.equal(guardarReceita({ raiz, card: card(4) }).numero, 3);
   assert.equal(guardarReceita({ raiz, card: card(5) }).numero, 3);
   doCard(raiz, 6, { comando: "make up" }); assert.equal(guardarReceita({ raiz, card: card(6) }).comando, "make up");
   writeFileSync(join(pastaDoApp(raiz, "acme/loja"), "receita.json"), "{"); assert.equal(receitaDoRepo(raiz, "acme/loja"), null);
 });
 
-test("sem receita do QA, vale a detectada, e a do QA toma o lugar dela", (t) => {
+test("without QA recipe, detected counts, and QA one takes its place", (t) => {
   const raiz = pasta(t), codigo = pasta(t), card = (numero) => ({ numero, repo: "acme/site" });
   writeFileSync(join(codigo, "index.html"), "oi");
   assert.equal(guardarReceita({ raiz, card: card(1), codigo }).estatico, true); assert.equal(receitaDoRepo(raiz, "acme/site").estatico, true);
@@ -75,13 +75,13 @@ test("sem receita do QA, vale a detectada, e a do QA toma o lugar dela", (t) => 
   assert.equal(guardarReceita({ raiz, card: card(4), codigo }).numero, 3);
 });
 
-test("o que o QA lê traz o caminho do arquivo e um exemplo que passa na validação", () => {
+test("what QA reads brings file path and an example passing validation", () => {
   const texto = pedirReceita("/estado/esteira/7"), exemplo = JSON.parse(texto.split("\n")[1]);
   assert.ok(texto.includes("app.json")); assert.ok(validarReceita(exemplo));
   assert.match(texto, /escutando só em 127\.0\.0\.1/); assert.match(texto, /0\.0\.0\.0 o painel fecha/); assert.match(texto, /nunca com localhost:\{porta\}/);
 });
 
-test("o pedido ao Desenvolvedor fica por repo até ele abrir de novo", (t) => {
+test("request to Developer stays per repo until it opens again", (t) => {
   const raiz = mkdtempSync(join(tmpdir(), "receita-")); t.after(() => rmSync(raiz, { recursive: true, force: true }));
   assert.equal(pedidoDoRepo(raiz, "acme/loja"), null); guardarPedido(raiz, "acme/loja", { tipo: "arrumar", numero: 7 });
   assert.deepEqual(pedidoDoRepo(raiz, "Acme/Loja"), { tipo: "arrumar", numero: 7 }); assert.equal(pedidoDoRepo(raiz, "acme/blog"), null); assert.equal(pedidoDoRepo(raiz, null), null);

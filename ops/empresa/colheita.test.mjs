@@ -18,7 +18,7 @@ const semLint = () => ({ categorias: [] });
 const erro = (r, extra = {}) => registrarErro(r, { pessoa: "ana", origem: "tool", tipo: "brain__ler", frase: "SEGREDO-DA-FRASE", agora: T, ...extra });
 const colherSem = (r, agora = T) => colher(r, { agora, lint: semLint });
 
-test("agrupa por origem e tipo, só a partir de 2 ocorrências", () => {
+test("groups by origin and type, only from 2 occurrences", () => {
   const r = pasta();
   erro(r, { agora: dias(3) });
   erro(r, { pessoa: "bia", agora: dias(1) });
@@ -29,7 +29,7 @@ test("agrupa por origem e tipo, só a partir de 2 ocorrências", () => {
   assert.deepEqual(candidatos[0], { chave: "erro:tool:brain__ler", fonte: "erro", origem: "tool", tipo: "brain__ler", vezes: 3, pessoas: 2, primeiro: "2026-10-09", ultimo: "2026-10-11" });
 });
 
-test("a janela de 7 dias atravessa dois meses e deixa de fora o que é mais velho", () => {
+test("7-day window crosses two months and leaves older out", () => {
   const r = pasta();
   const agora = Date.parse("2026-11-03T15:00:00Z");
   erro(r, { agora: Date.parse("2026-10-30T12:00:00Z") });
@@ -40,7 +40,7 @@ test("a janela de 7 dias atravessa dois meses e deixa de fora o que é mais velh
   assert.deepEqual(candidatos.map((c) => [c.chave, c.vezes, c.primeiro, c.ultimo]), [["erro:tool:brain__ler", 2, "2026-10-30", "2026-11-02"]]);
 });
 
-test("a frase nunca aparece na saída", () => {
+test("sentence never shows in output", () => {
   const r = pasta();
   erro(r); erro(r);
   const saida = JSON.stringify(colherSem(r)) + formatar(colherSem(r));
@@ -48,11 +48,11 @@ test("a frase nunca aparece na saída", () => {
   assert.match(formatar(colherSem(r)), /^1\. Erro repetido: tool\/brain__ler, 2 vezes, 1 pessoa, 2026-10-12$/m);
 });
 
-test("semana sem candidatos dá uma linha só", () => {
+test("week without candidates gives one line", () => {
   assert.equal(formatar(colherSem(pasta())), "Colheita: nada novo esta semana.");
 });
 
-test("falha do gate de skills entra na colheita", () => {
+test("skills gate failure enters harvest", () => {
   const r = pasta();
   mkdirSync(join(r, "estado/evals-resultados"), { recursive: true });
   writeFileSync(join(r, "estado/evals-resultados/skills-2026-10-21.json"), JSON.stringify({
@@ -63,7 +63,7 @@ test("falha do gate de skills entra na colheita", () => {
   assert.match(formatar(c), /Skill fonte: caso\(s\) fato da pasta falharam \(estado\/evals-resultados\/skills-2026-10-21\.json\)/);
 });
 
-test("resolver esconde o grupo e ocorrência nova depois da data o traz de volta", () => {
+test("resolver hides group and new occurrence after date brings it back", () => {
   const r = pasta();
   erro(r, { agora: dias(2) }); erro(r, { agora: dias(2) + 1 });
   resolver(r, "erro:tool:brain__ler", { agora: dias(1) });
@@ -77,11 +77,11 @@ test("resolver esconde o grupo e ocorrência nova depois da data o traz de volta
   assert.equal(candidatos[0].vezes, 2);
 });
 
-test("resolver recusa achado do lint", () => {
+test("resolver refuses a lint finding", () => {
   assert.throws(() => resolver(pasta(), "lint:a.md:x"), /lint/);
 });
 
-test("achados de erro do lint entram, os de info não, e a lista é limitada", () => {
+test("lint error findings enter, info no, and list limited", () => {
   const r = pasta();
   const lint = () => ({ categorias: [
     { id: "info", nivel: "info", achados: [{ arquivo: "i.md", linha: null, mensagem: "só info" }] },
@@ -97,7 +97,7 @@ test("achados de erro do lint entram, os de info não, e a lista é limitada", (
   assert.ok(!texto.includes("só info"));
 });
 
-test("estado quebrado e linha de log inválida não derrubam a colheita", () => {
+test("broken state and invalid log line do not take down harvest", () => {
   const r = pasta();
   erro(r); erro(r);
   appendFileSync(arquivoErros(r, "2026-10"), "{cortada\n");
@@ -109,7 +109,7 @@ test("estado quebrado e linha de log inválida não derrubam a colheita", () => 
   assert.deepEqual(Object.keys(JSON.parse(readFileSync(arquivoColheitaEstado(r), "utf8")).resolvidos), ["erro:tool:brain__ler"]);
 });
 
-test("CLI: entrada inválida imprime uso e sai com erro", () => {
+test("CLI: invalid input prints usage and exits with error", () => {
   const r = pasta();
   mkdirSync(dirname(arquivoPessoas(r)), { recursive: true });
   for (const args of [["resolver"], ["resolver", "1"], ["lixo"], ["resolver", "lint:x:y"]]) {
@@ -119,12 +119,12 @@ test("CLI: entrada inválida imprime uso e sai com erro", () => {
   }
 });
 
-test("proposta de rotina na colheita leva o nome dela; sem isso a linha saía vazia e a gaveta a mostrava crua", async () => {
+test("routine proposal in harvest carries its name; without it line came empty and drawer showed it raw", async () => {
   const c = await colherTudo(pasta(), { agora: Date.now(), pendentes: async () => [{ id: "p1", tipo: "cron", pessoa: "ana", nome: "Resumo da manhã", horario: "0 8 * * *", pedido: "Resumir" }], lint: () => ({ categorias: [] }) });
   assert.match(formatar(c), /^1\. Proposta de @ana \(rotina\): Resumo da manhã$/m);
 });
 
-test("com o dono em inglês, a lista da semana sai em inglês e o que a pessoa escreveu fica como está", (t) => {
+test("with owner in English, week list comes in English and what person wrote stays", (t) => {
   idiomaDeTeste(t, { perfis: { rui: "en" } });
   const candidatos = [
     { fonte: "proposta", tipo: "confirmacao", alvo: "MEMORY.md", linha: "- Prefere café" }, { fonte: "proposta", tipo: "cron", pessoa: "ana", alvo: "Horta" }, { fonte: "rotina-evento", pessoa: "ana", alvo: "Horta" },

@@ -1,6 +1,6 @@
-// O plugin roda dentro do gateway e importa código do motor. Com o workspace noutra pasta (sem ops/),
-// ele precisa achar consumo, contexto, passos e os módulos de aprovação no motor; se não achar, os
-// tetos e a guarda de aprovação somem sem erro visível (só uma linha no log do gateway).
+// The plugin runs inside the gateway and imports engine code. With workspace in another folder (without ops/),
+// it must find consumption, context, steps and approval modules in the engine; if not found, the
+// ceilings and approval guard vanish without visible error (only a line in gateway log).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -12,10 +12,10 @@ import { raizDoMotor } from "../../comum/raizes.mjs";
 
 const PLUGIN = pathToFileURL(join(raizDoMotor(), "ops", "agente", "plugin", "index.js")).href;
 
-test("plugin carrega consumo, contexto e passos do motor com workspace sem ops/", (t) => {
+test("plugin loads engine consumption, context and steps with workspace without ops/", (t) => {
   const ws = mkdtempSync(join(tmpdir(), "plugin-ws-"));
   t.after(() => rmSync(ws, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
-  // Registra com uma api de mentira e espera os import() do plugin resolverem ou falharem.
+  // Registers with a fake api and waits for the plugin import() to resolve or fail.
   const script = `
     const erros = [];
     const api = { on() {}, logger: { error: (m) => erros.push(m), warn() {} } };

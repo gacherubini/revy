@@ -1,6 +1,6 @@
-// Quem chamou uma tool do brain, no gateway. O MCP do brain é um processo por pessoa, dividido entre a Revy e os agentes dela,
-// e só o plugin sabe de que entrada e de que sessão vem a chamada. Ele põe um selo nos params, por cima do que o modelo mandar,
-// assinado com uma chave de estado/ que agente nenhum do gateway lê: com o plugin fora do ar, selo inventado não vale nada.
+// Who called a brain tool, in the gateway. The brain MCP is one process per person, shared between Revy and their agents,
+// and only the plugin knows which entry and session the call comes from. It puts a seal in the params, over whatever the model sends,
+// signed with a key from estado/ that no gateway agent reads: with the plugin down, an invented seal is worth nothing.
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -24,14 +24,14 @@ function chaveDe(raiz, { criar = false } = {}) {
 }
 const assinar = (chave, corpo) => createHmac("sha256", chave).update(corpo).digest("base64url");
 
-// Sem hora: a mesma chamada repetida tem os mesmos params, e é assim que o gateway percebe o modelo em círculos.
+// No time: the same repeated call has the same params, and that is how the gateway notices a model going in circles.
 export function selar(raiz, params, { entrada, sessao, tool }) {
   const corpo = Buffer.from(JSON.stringify([entrada ?? null, sessao ?? null, tool])).toString("base64url");
   return { ...params, [CAMPO]: `${corpo}.${assinar(chaveDe(raiz, { criar: true }), corpo)}` };
 }
 
-// A corrente inteira do pedido, de quem começou até quem chamou a tool. Selo torto, de outra pessoa, de outra tool, ou pedido
-// de outro agente que já não dá para conferir: [] (ninguém), e quem recebe fecha.
+// The whole chain of the request, from whoever started to whoever called the tool. A malformed seal, from another person, another tool, or a request
+// from another agent that can no longer be checked: [] (nobody), and the receiver closes.
 export function quemChamou(raiz, selo, { pessoa, tool }) {
   try {
     const [corpo, assinatura] = String(selo ?? "").split("."), certa = assinar(chaveDe(raiz), corpo);

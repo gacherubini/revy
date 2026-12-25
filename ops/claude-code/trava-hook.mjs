@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// Hook PreToolUse do Claude Code para Bash: recusa push, gh de escrita e os repos só leitura (ops/claude-code/trava.mjs).
-// Fail-closed: negar é sair com 2 e o motivo no stderr; qualquer exceção, entrada ilegível ou dúvida também nega.
-// O comando do hook ainda termina em "|| exit 2" (permissoes.mjs), para o node quebrado também negar.
+// Claude Code PreToolUse hook for Bash: refuses push, writing gh and the read-only repos (ops/claude-code/trava.mjs).
+// Fail-closed: denying is exiting with 2 and the reason on stderr; any exception, unreadable input or doubt also denies.
+// The hook command still ends in "|| exit 2" (permissoes.mjs), so a broken node also denies.
 import { analisar, remotoDe } from "./trava.mjs";
 import { lerArgumentoDoHook } from "./so-leitura.mjs";
 
@@ -18,7 +18,7 @@ process.stdin.on("end", () => {
     if (e?.tool_name !== "Bash") return;
     const comando = e?.tool_input?.command;
     if (typeof comando !== "string") return negar("trava: comando ilegível.");
-    // A marca e a lista só leitura vêm do comando do hook (permissoes.mjs), nunca da entrada: o JSON do PreToolUse não decide.
+    // The mark and the read-only list come from the hook command (permissoes.mjs), never from the input: the PreToolUse JSON does not decide.
     const r = analisar(comando, { cwd: e.cwd ?? "", remoto: remotoDe(e.cwd), escrita: process.argv.includes("--escrita"), soLeitura: lerArgumentoDoHook(process.argv) });
     if (r.bloqueado) negar(r.motivo);
   } catch (erro) { negar(`trava: erro ao analisar (${erro?.message ?? erro}).`); }

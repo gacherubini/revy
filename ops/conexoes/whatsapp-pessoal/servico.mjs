@@ -1,13 +1,13 @@
 #!/usr/bin/env node
-// O serviço do WhatsApp pessoal: segura a sessão de cada pessoa e é o único que envia. Sobe quando alguém conecta pelo
-// painel e sai sozinho quando não há ninguém conectado nem conectando. Escuta só em 127.0.0.1, porta livre, com um token
-// novo a cada subida (servico.json, 0600, na pasta do serviço). Quem chama é o painel e o MCP (comum.mjs, chamarServico).
+// The personal WhatsApp service: holds each person's session and is the only one that sends. Starts when someone connects through the
+// dashboard and exits on its own when nobody is connected or connecting. Listens only on 127.0.0.1, free port, with a new
+// token on every start (servico.json, 0600, in the service folder). Callers are the dashboard and MCP (comum.mjs, chamarServico).
 //
-// A resposta e a saída do processo nunca levam texto, nome ou número de conversa: só a rota e um motivo fixo.
-// Transcrever um áudio baixa só aquele, na hora em que o agente pede, em memória, e manda ao Groq (transcricao.mjs). O
-// endereço e a chave da mídia, a chave do Groq e o que foi falado nunca vão para o log nem para a frase de erro.
+// The response and process output never carry conversation text, name or number: only the route and a fixed reason.
+// Transcribing an audio downloads only that one, when the agent asks, in memory, and sends it to Groq (transcricao.mjs). The
+// media address and key, the Groq key and what was said never go to the log or the error sentence.
 //
-// Uso: node ops/conexoes/whatsapp-pessoal/servico.mjs   (o systemd, o launchd ou a tarefa do Windows rodam isto)
+// Usage: node ops/conexoes/whatsapp-pessoal/servico.mjs   (systemd, launchd or the Windows task run this)
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { createServer } from "node:http";
 import { rmSync } from "node:fs";
@@ -28,7 +28,7 @@ import { criarSessao } from "./sessao.mjs";
 import { chaveDoGroq, comPrazo, SEM_CHAVE, transcreverAudio } from "./transcricao.mjs";
 
 const OCIOSO_MS = 30_000, MAX_CORPO = 64 * 1024, PRAZO_DO_ENVIO_MS = 30_000;
-// Download 15 s + transcrição 35 s ficam abaixo dos 55 s que o MCP espera (o gateway corta a ferramenta em 60 s).
+// 15 s download + 35 s transcription stay below the 55 s the MCP waits (the gateway cuts the tool at 60 s).
 const PRAZO_DO_DOWNLOAD_MS = 15_000, MAX_SEGUNDOS = 300, MAX_BYTES = 5 * 1024 * 1024;
 const GRANDE = "Esse áudio é grande demais para transcrever (até 5 minutos e 5 MB). Peça à pessoa para ouvir no celular.";
 const VIVAS = new Set(["conectando", "qr", "ligada", "esperando"]);
@@ -39,7 +39,7 @@ const AVISOS = {
 };
 const SEM_CONFIRMACAO = "O WhatsApp não confirmou o envio. Não mande de novo antes de a pessoa conferir no celular se a mensagem saiu.";
 
-// `baixar(midia, { signal })` devolve os pedaços do áudio (async iterable); `buscar` é o fetch do Groq.
+// `baixar(midia, { signal })` returns the audio pieces (async iterable); `buscar` is Groq's fetch.
 export function criarServico({ raiz, pasta, abrirBanco, abrirSocket, baixar, buscar = fetch, ambiente = process.env, agora = Date.now, ociosoMs = OCIOSO_MS, prazoMs = PRAZO_DO_ENVIO_MS,
   prazoBaixarMs = PRAZO_DO_DOWNLOAD_MS, prazoGroqMs, agendar, dizer = () => {}, aoEncerrar = () => {} }) {
   const token = randomBytes(32).toString("hex"), sessoes = new Map(), esperandoBanco = new Set();
@@ -50,7 +50,7 @@ export function criarServico({ raiz, pasta, abrirBanco, abrirSocket, baixar, bus
   const exigirDono = (p) => { if (!pessoaValida(p) || !ehDono(p)) throw erro(403, "Só o dono conecta o WhatsApp dele."); };
   const exigirModulo = () => { if (!moduloLigado(MODULO, raiz)) throw erro(403, "A conexão com o WhatsApp está desligada nesta instalação."); };
 
-  // O que a tela e a config leem com o serviço parado. Queda de rede não muda a situação: o agente continua com a conta.
+  // What the screen and config read with the service stopped. A network drop does not change the status: the agent keeps the account.
   function anotar({ pessoa, estado, numero }) {
     const antes = lerSituacoes(raiz)[pessoa];
     if (estado === "ligada") {
@@ -76,8 +76,8 @@ export function criarServico({ raiz, pasta, abrirBanco, abrirSocket, baixar, bus
     return sessoes.get(pessoa);
   }
 
-  // O áudio inteiro em memória, contando os bytes: passou do teto, para no meio. Erro de dentro (que pode citar o endereço
-  // da mídia) vira frase fixa.
+  // The whole audio in memory, counting bytes: past the cap, stops midway. An inner error (which may quote the media
+  // address) becomes a fixed sentence.
   const baixarAudio = (midia) => comPrazo(prazoBaixarMs, erro(504, "O download do áudio demorou demais. Tente de novo daqui a pouco."), async (signal) => {
     const partes = [], teto = erro(413, GRANDE);
     let total = 0;
@@ -102,7 +102,7 @@ export function criarServico({ raiz, pasta, abrirBanco, abrirSocket, baixar, bus
       exigirModulo(); exigirDono(pessoa);
       const s = await sessaoDe(pessoa);
       if (VIVAS.has(s.estado().estado)) return publico(pessoa);
-      // Sessão que abriu em outro lugar ainda vale: volta sem QR.
+      // A session that opened elsewhere is still valid: comes back without QR.
       if (lerSituacoes(raiz)[pessoa]?.situacao === "substituida" && temSessao(pasta, pessoa)) await s.ligar();
       else await s.parear();
       return publico(pessoa);
@@ -119,7 +119,7 @@ export function criarServico({ raiz, pasta, abrirBanco, abrirSocket, baixar, bus
       if (s?.estado().estado !== "ligada") throw erro(503, "O WhatsApp está sem conexão agora. Não mandei.");
       const banco = await abrirBanco();
       const pedido = await autorizarEnvio({ banco, pessoa, conversa, texto, podeUsar }, agora());
-      // O número do sim é o desta sessão: sessão trocada no meio não envia pela conta nova.
+      // The number of the yes is this session's: a session swapped midway does not send through the new account.
       if (pedido.conta !== s.estado().numero) throw erro(409, "O WhatsApp conectado mudou. Não mandei.");
       let relogioDoEnvio;
       try {
@@ -131,7 +131,7 @@ export function criarServico({ raiz, pasta, abrirBanco, abrirSocket, baixar, bus
       await marcarEnviada(banco, pedido.aprovacao).catch(() => {});
       return { enviada: true };
     },
-    // Só baixa a mídia: nada de lido, recibo ou presença no celular.
+    // Only downloads the media: no read mark, receipt or presence on the phone.
     "/transcrever": async ({ pessoa, conversa, id }) => {
       exigirModulo(); exigirDono(pessoa);
       if (sessoes.get(pessoa)?.estado().estado !== "ligada") throw erro(503, "O WhatsApp está sem conexão agora. Tente de novo daqui a pouco.");
@@ -188,7 +188,7 @@ export function criarServico({ raiz, pasta, abrirBanco, abrirSocket, baixar, bus
     gravarPrivado(join(pasta, "servico.json"), JSON.stringify({ porta: servidor.address().port, token, pid: process.pid }));
     for (const pessoa of Object.keys(lerSituacoes(raiz))) {
       if (!moduloLigado(MODULO, raiz) || !ehDono(pessoa) || lerSituacoes(raiz)[pessoa].situacao !== "ligada") continue;
-      // Banco ainda subindo (a máquina acabou de ligar): tenta de novo até ele responder.
+      // Database still starting (the machine just turned on): tries again until it answers.
       const ligar = () => sessaoDe(pessoa).then((s) => (temSessao(pasta, pessoa) ? s.ligar() : anotar({ pessoa, estado: "deslogada" })))
         .then(() => esperandoBanco.delete(pessoa), () => { dizer("falha: banco"); if (servidor) setTimeout(ligar, 10_000).unref(); });
       esperandoBanco.add(pessoa);
@@ -216,13 +216,13 @@ export function criarServico({ raiz, pasta, abrirBanco, abrirSocket, baixar, bus
 
 async function principal() {
   const dizer = (t) => process.stdout.write(`whatsapp-pessoal: ${t}\n`);
-  // Biblioteca que escrever no console poderia levar conteúdo de conversa para o log do sistema.
+  // A library writing to the console could take conversation content to the system log.
   for (const m of ["log", "info", "warn", "error", "debug", "trace", "dir"]) console[m] = () => {};
-  // Tudo que este processo cria é só da pessoa do sistema (as credenciais da sessão inclusive).
+  // Everything this process creates belongs only to the system user (session credentials included).
   process.umask(0o077);
   const raiz = raizDoWorkspace(), pasta = pastaDoServico(raiz);
   if (!moduloLigado(MODULO, raiz)) { dizer("módulo desligado"); return; }
-  // Já há um de pé: dois com a mesma sessão derrubam um ao outro. 403 também é resposta de serviço vivo.
+  // One is already up: two with the same session take each other down. 403 is also an answer from a live service.
   if (lerServico(pasta)) {
     const vivo = await chamarServico(pasta, "/estado", { pessoa: "" }, { prazoMs: 3000 }).then(() => true, (e) => e.status === 403);
     if (vivo) { dizer("já está de pé"); return; }

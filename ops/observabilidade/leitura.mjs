@@ -1,5 +1,5 @@
-// As contas da tela Monitor em cima da tabela `turnos` (uma linha por resposta, migração 043). As somas são do Postgres; daqui saem
-// números, nomes e ids. Nome de arquivo de passos e conversa de outra pessoa não saem: a conversa só aparece para quem é dono dela.
+// The Monitor screen computations over the `turnos` table (one row per reply, migration 043). The sums are Postgres's; from here come
+// numbers, names and ids. Step file names and another person's conversation do not leave: the conversation only shows to its owner.
 import { ETAPAS } from "../esteira/config.mjs";
 import { TIPOS_DO_TRABALHO, trabalhoPorEtapa } from "../esteira/tempo.mjs";
 import { diaLocal, instanteLocal, noFuso } from "../comum/fuso.mjs";
@@ -12,9 +12,9 @@ export const MAX_GRUPOS = 200;
 export const somarDias = (dia, n) => new Date(Date.parse(`${dia}T00:00:00Z`) + n * DIA_MS).toISOString().slice(0, 10);
 
 const RELOGIO = noFuso("en-GB", { hourCycle: "h23", hour: "2-digit", minute: "2-digit" });
-/** Os instantes do pedido, no relógio da casa. `itens` e `marcas` são da série (sempre o período inteiro; marca i abre o item i e
- * a última fecha); `de` e `ate` são do resto, que com `dia` fala só daquele dia. O período de antes, de `antes` a `antesAte`, tem o mesmo
- * tamanho: quando o último dia é hoje, que não acabou, ele também para nesta hora do relógio, senão toda manhã pareceria uma queda. */
+/** The request instants, on the home clock. `itens` and `marcas` belong to the series (always the whole period; mark i opens item i and
+ * the last closes); `de` and `ate` belong to the rest, which with `dia` speaks only of that day. The previous period, from `antes` to `antesAte`, has the same
+ * size: when the last day is today, which has not ended, it also stops at this clock time, otherwise every morning would look like a drop. */
 export function janela({ periodo, dia = null, agora }) {
   const hoje = diaLocal(agora), amanha = instanteLocal(somarDias(hoje, 1));
   const itens = periodo === 1 ? Array.from({ length: 24 }, (_, hora) => ({ hora })) : Array.from({ length: periodo }, (_, i) => ({ dia: somarDias(hoje, i + 1 - periodo) }));
@@ -34,9 +34,9 @@ const SOMAS = `count(*) filter (where ${RESPOSTA})::int as n,
   percentile_cont(0.9) within group (order by t.duracao_ms) filter (where ${ESPERADA}) as p90,
   sum(t.custo)::float8 as custo,
   coalesce(sum(coalesce(t.entrada, 0) + coalesce(t.saida, 0) + coalesce(t.cache_lido, 0) + coalesce(t.cache_escrito, 0)), 0)::float8 as tokens`;
-// $1 e $2: o intervalo; $3: o agente, ou nulo para todos.
+// $1 and $2: the interval; $3: the agent, or null for all.
 const NO_PEDIDO = "t.quando >= $1::timestamptz and t.quando < $2::timestamptz and ($3::text is null or t.agente = $3)";
-// A conversa some para quem não é dono dela, e também a que foi apagada: não há o que abrir.
+// The conversation vanishes for whoever does not own it, and also the deleted one: there is nothing to open.
 const conversaDe = (eu) => `left join conversas c on c.id = t.conversa and c.pessoa = ${eu} and not c.oculta`;
 
 const iso = (ms) => new Date(ms).toISOString();
@@ -86,7 +86,7 @@ async function falhas(banco, { de, ate }, agente, eu) {
   return rows.map((r) => ({ agente: r.agente, motivo: r.motivo, n: r.n, ultimo: { id: Number(r.id), quando: r.quando.toISOString(), ...conversa(r) } }));
 }
 
-// O diário dos cards que fecharam alguma etapa no intervalo. Dos dados do evento, só o que a conta usa: nunca o texto da pergunta.
+// The diary of cards that closed some stage in the interval. From the event data, only what the computation uses: never the question text.
 async function fabrica(banco, { de, ate }, agente) {
   const { rows } = await banco.consultar(`select e.card, e.tipo, e.quando, jsonb_build_object('etapa', e.dados->'etapa', 'ms', e.dados->'ms', 'id', e.dados->'id') as dados
     from esteira_eventos e where e.tipo = any($4) and e.quando < $2::timestamptz and e.card in (
@@ -104,20 +104,20 @@ async function fabrica(banco, { de, ate }, agente) {
   return { cards: quantos, etapas: ETAPAS.filter((e) => porEtapa.has(e)).map((etapa) => ({ etapa, ms: Math.round(porEtapa.get(etapa).reduce((s, x) => s + x, 0) / porEtapa.get(etapa).length) })) };
 }
 
-/** Tudo de GET /api/monitor que vem do banco. `eu`: quem pergunta. */
+/** Everything of GET /api/monitor that comes from the database. `eu`: who asks. */
 export async function resumoDoPeriodo(banco, { janela: j, agente = null, eu }) {
   const [t, s, a, fe, fa, fb] = await Promise.all([totais(banco, j, agente), serie(banco, j, agente), porAgente(banco, j, agente), ferramentas(banco, j, agente), falhas(banco, j, agente, eu), fabrica(banco, j, agente)]);
   return { ...t, serie: s, agentes: a, ferramentas: fe, falhas: fa, fabrica: fb };
 }
 
-/** Uma linha, com o nome do arquivo de passos (`sessao`), que não sai do servidor. null: não existe. */
+/** One row, with the step file name (`sessao`), which does not leave the server. null: does not exist. */
 export async function umTurno(banco, { id, eu }) {
   const { rows: [r] } = await banco.consultar(`select t.id, t.quando, t.agente, t.motivo, t.resultado, t.duracao_ms, t.erro, t.sessao, c.id as conversa, c.titulo from turnos t ${conversaDe("$2")} where t.id = $1`, [id, eu]);
   return r ? { id: Number(r.id), quando: r.quando.toISOString(), agente: r.agente, motivo: r.motivo, resultado: r.resultado, duracao: r.duracao_ms, erro: r.erro, sessao: r.sessao, ...conversa(r) } : null;
 }
 
-// ---- a lista de erros ----
-// Grupos com quantos, de quando a quando, os últimos ids e a conversa do mais novo. `total`: a soma de `n` de todos, também dos que o limite cortou.
+// ---- the error list ----
+// Groups with how many, from when to when, the last ids and the newest one's conversation. `total`: the sum of `n` of all, also those the limit cut.
 const PONTAS = `min(t.quando) as primeira, max(t.quando) as ultima, (array_agg(t.id order by t.quando desc, t.id desc))[1:${MAX_TURNOS}] as turnos`;
 async function grupos(banco, { de, ate }, agente, eu, { colunas, soma, origem, onde }) {
   const { rows } = await banco.consultar(`with g as (select ${colunas}, ${soma}::int as n, ${PONTAS}, (sum(${soma}) over ())::int as total
@@ -126,7 +126,7 @@ async function grupos(banco, { de, ate }, agente, eu, { colunas, soma, origem, o
   return { total: rows[0]?.total ?? 0, grupos: rows.map(({ total, turnos, primeira, ultima, conversa: c, n, ...chave }) => ({ ...chave, n, primeira: primeira.toISOString(), ultima: ultima.toISOString(), turnos: turnos.map(Number), conversa: c })) };
 }
 
-/** As respostas que falharam. O canal `sistema` ninguém pediu, e a falha de uma rotina conhecida é da rotina (falhasDeRotina). */
+/** The failed replies. The `sistema` channel nobody asked for, and a known routine's failure belongs to the routine (falhasDeRotina). */
 export async function errosDeResposta(banco, { janela: j, agente = null, eu }) {
   const r = await grupos(banco, j, agente, eu, { colunas: "t.agente, t.canal, t.motivo, t.erro", soma: "count(*)", origem: "turnos t", onde: "t.resultado = 'falhou' and t.canal <> 'sistema' and not (t.canal = 'rotina' and t.rotina is not null)" });
   return { ...r, grupos: r.grupos.map((g) => ({ ...g, motivo: g.motivo ?? "outro" })) };
@@ -134,8 +134,8 @@ export async function errosDeResposta(banco, { janela: j, agente = null, eu }) {
 export const errosDeFerramenta = (banco, { janela: j, agente = null, eu }) => grupos(banco, j, agente, eu, { colunas: "t.agente, f.nome", soma: "sum(f.erros)", origem: "turnos t cross join lateral jsonb_to_recordset(t.ferramentas) f (nome text, erros int)", onde: "t.ferramentas <> '[]' and f.erros > 0" });
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
-/** As respostas de rotina que falharam, da mais velha à mais nova (`erraram`: as ferramentas com erro nelas), e quais das `conversas` (as do crons.log) são de quem pergunta.
- * A `conversa` da linha serve para casar com o log, e pode ser de outra pessoa: só sai para a tela a que estiver em `minhas`. */
+/** The failed routine replies, oldest to newest (`erraram`: the tools with errors in them), and which of the `conversas` (those of crons.log) belong to the asker.
+ * The row's `conversa` is used to match with the log, and may be another person's: only those in `minhas` go to the screen. */
 export async function falhasDeRotina(banco, { janela: { de, ate }, eu, conversas = [] }) {
   const { rows } = await banco.consultar("select t.id, t.rotina, t.agente, t.motivo, t.erro, t.quando, t.duracao_ms, t.conversa, array(select f.nome from jsonb_to_recordset(t.ferramentas) f (nome text, erros int) where f.erros > 0) as erraram from turnos t where t.quando >= $1::timestamptz and t.quando < $2::timestamptz and t.canal = 'rotina' and t.rotina is not null and t.resultado = 'falhou' order by t.quando, t.id", [iso(de), iso(ate)]);
   const linhas = rows.map((r) => ({ id: Number(r.id), rotina: r.rotina, agente: r.agente, motivo: r.motivo ?? "outro", erro: r.erro, quando: r.quando.getTime(), ate: r.quando.getTime() + (r.duracao_ms ?? 0), conversa: r.conversa, erraram: r.erraram }));
@@ -144,14 +144,14 @@ export async function falhasDeRotina(banco, { janela: { de, ate }, eu, conversas
   return { linhas, minhas: new Set(minhas) };
 }
 
-// A folga entre a gravação do registro e a da resposta.
+// The slack between writing the log and writing the reply.
 const FOLGA_MS = 60_000;
-/** Do registro de erros (estado/erros-*.log), os índices das linhas que já aparecem por uma resposta que falhou, pelo teto de gasto
- * ou por uma ferramenta com erro da mesma pessoa. `casos`: [{ tipo, pessoa, nome (rótulo da ferramenta), de, ate }]. */
+/** From the error log (estado/erros-*.log), the indexes of lines already shown by a failed reply, by the spending cap
+ * or by a tool with error of the same person. `casos`: [{ tipo, pessoa, nome (tool label), de, ate }]. */
 export async function coberturaDosErros(banco, casos) {
   if (!casos.length) return new Set();
   const nomes = [...new Set(casos.filter((c) => c.tipo === "ferramenta").map((c) => c.nome))];
-  // Uma leitura só, das que falharam ou erraram numa dessas ferramentas; o casamento é aqui, sem uma busca por linha do registro.
+  // A single read, of those that failed or erred in one of these tools; the matching is here, without a search per log line.
   const { rows } = await banco.consultar(`select t.pessoa, t.canal, t.motivo, t.resultado = 'falhou' as falhou, t.quando, t.duracao_ms, f.nomes
     from turnos t left join lateral (select array_agg(x.nome) as nomes from jsonb_to_recordset(t.ferramentas) x (nome text, erros int) where x.erros > 0 and x.nome = any($3)) f on cardinality($3::text[]) > 0
     where t.quando >= $1::timestamptz - interval '1 day' and t.quando < $2::timestamptz and t.pessoa = any($4) and (t.resultado = 'falhou' or f.nomes is not null)`,

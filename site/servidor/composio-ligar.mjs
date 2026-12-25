@@ -1,6 +1,6 @@
-// O dono cola a URL e a chave da Composio no painel. Confere com a Composio antes de gravar, guarda no .env
-// (o gateway lê com `set -a; . .env`), cria a entrada `composio` se faltar, regenera a config e reinicia o gateway.
-// A chave nunca sai daqui: nem na resposta, nem no erro, nem no commit (o .env não entra em `mexidos`).
+// The owner pastes the Composio URL and key on the dashboard. Checks with Composio before writing, stores in .env
+// (the gateway reads it with `set -a; . .env`), creates the `composio` entry if missing, regenerates the config and restarts the gateway.
+// The key never leaves here: not in the response, nor the error, nor the commit (.env is not in `mexidos`).
 import { chmodSync, existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { arquivoIntegracoes, relativo } from '../../ops/comum/caminhos.mjs';
@@ -10,7 +10,7 @@ import { clienteComposio } from '../../ops/conexoes/composio-mcp.mjs';
 import { lerIntegracoes } from '../../ops/conexoes/integracoes.mjs';
 import { naFila } from './agentes.mjs';
 
-// Lista de permitidos: o bash lê o .env sem aspas, então `&`, `;`, `$`, crase, aspas, espaço e `#` não podem entrar.
+// Allow list: bash reads .env without quotes, so `&`, `;`, `$`, backtick, quotes, space and `#` cannot go in.
 const URL_SEGURA = /^https:\/\/[A-Za-z0-9.-]+(:\d{1,5})?(\/[A-Za-z0-9._\-/%+=,:@]*)?(\?[A-Za-z0-9._\-/%+=,:@]*)?$/;
 const CHAVE_SEGURA = /^[A-Za-z0-9._+/=-]{8,500}$/;
 const ENTRADA = { ativa: true, url: '${COMPOSIO_MCP_URL}', headers: { 'x-consumer-api-key': '${COMPOSIO_MCP_TOKEN}' }, modo: 'leitura' };
@@ -43,7 +43,7 @@ export async function ligarComposio({ raiz, env, url, chave, buscar = fetch, reg
     } catch {
       throw erro(400, 'A Composio recusou o endereço ou a chave. Confira e cole de novo.');
     }
-    // Lido só agora, depois da rede: outra rotina pode ter gravado o integracoes.json enquanto a Composio respondia.
+    // Read only now, after the network: another routine may have written integracoes.json while Composio was answering.
     const integracoes = lerIntegracoes(raiz);
     const arqEnv = join(raiz, '.env'), arqInteg = arquivoIntegracoes(raiz);
     const guardado = { env: lerOuNull(arqEnv), integ: lerOuNull(arqInteg), url: env.COMPOSIO_MCP_URL, token: env.COMPOSIO_MCP_TOKEN };
@@ -62,7 +62,7 @@ export async function ligarComposio({ raiz, env, url, chave, buscar = fetch, reg
       throw e;
     }
     const mexidos = criou || reativou ? [relativo.integracoes] : [];
-    // A config já foi gerada: se o gateway não reinicia, o arquivo mexido ainda precisa ir ao commit.
+    // The config was already generated: if the gateway does not restart, the touched file still needs to go to the commit.
     try { await reiniciar(); } catch { return { mexidos, erroAoReiniciar: true }; }
     return { mexidos };
   });

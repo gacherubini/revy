@@ -1,12 +1,12 @@
-// Importador do formato antigo (estado.json, wa-guarda.json e prints/) para as tabelas do agente de Prospecção.
-// Genérico: o que é de um dono (nichos, listas, persona, nomes das variáveis antigas) vem do arquivo de mapa, que fica
-// no workspace e não tem dado de lead nem segredo.
-// A origem só é lida. Rodar de novo não duplica nem desfaz o que mudou depois: lead já importado, nicho, lista, texto e
-// chave PIX que já existem ficam como estão.
+// Importer of the old format (estado.json, wa-guarda.json and prints/) into the Prospecting agent tables.
+// Generic: what belongs to one owner (niches, lists, persona, names of old variables) comes from the map file, which stays
+// in the workspace and has no lead data or secret.
+// The source is only read. Running again neither duplicates nor undoes what changed since: an already imported lead, niche, list, text and
+// PIX key that already exist stay as they are.
 //
-// Uso: node ops/prospeccao/importar.mjs --agente <id> --origem <pasta dados> --mapa <arquivo>
-//        [--textos <pasta references>] [--env-antigo <arquivo>] [--seco]
-// Sai só JSON de contagens: nunca telefone, nome de loja, texto nem a chave, inclusive nos erros.
+// Usage: node ops/prospeccao/importar.mjs --agente <id> --origem <data folder> --mapa <file>
+//        [--textos <references folder>] [--env-antigo <file>] [--seco]
+// Outputs only JSON of counts: never a phone, store name, text or the key, errors included.
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, join, resolve } from "node:path";
@@ -27,23 +27,23 @@ import { validarTexto } from "./textos.mjs";
 
 const MAX_MENSAGENS = 500;
 const ESTADOS_DO_NICHO = ["rascunho", "ativo", "pausado"];
-// Campos do lead antigo copiados com o mesmo nome. Ausente ou null fica de fora: vale o padrão da tabela.
+// Fields of the old lead copied with the same name. Absent or null stays out: the table default applies.
 const COPIADOS = [
   "nome", "instagram", "telefone", "cidade", "nota", "avaliacoes", "foto", "grupo", "motivo", "etapa", "motivoPerda",
   "precoAtual", "assumida", "previa", "print", "abordadaEm", "lembreteEm", "followUpEm", "exemploEm", "printEm",
   "ultimaDelaEm", "audioEm", "respostaDe", "notas",
 ];
-// O que identifica o lead não muda numa atualização (e mudar o telefone poderia bater num índice único).
+// What identifies the lead does not change on an update (and changing the phone could hit a unique index).
 const IDENTIDADE = new Set(["placeId", "instagram", "telefone", "chaveTelefone", "telefoneRepetido"]);
 
 export const variavelDoPix = (agente) => `PROSPECCAO_PIX_${agente.toUpperCase().replaceAll("-", "_")}`;
 
 const contarPor = (lista, campo) => lista.reduce((n, l) => ({ ...n, [l[campo]]: (n[l[campo]] ?? 0) + 1 }), {});
 
-// A chave PIX num texto: a grafia guardada casa sempre, mesmo colada em letra ou número. Além dela, a chave como alguém
-// a digitaria: os mesmos caracteres, com ou sem separador entre eles, fora de um número maior (e de uma palavra maior, se
-// a chave tem letra). O que não é separador (o @ de um e-mail) tem de estar lá. Chave curta casaria à toa: só a guardada.
-// Sem diferenciar maiúscula: `enviadasPelaIA` vem em minúsculas.
+// The PIX key in a text: the stored spelling always matches, even glued to a letter or number. Besides it, the key as someone
+// would type it: the same characters, with or without a separator between them, outside a longer number (and a longer word, if
+// the key has a letter). What is not a separator (the @ of an email) must be there. A short key would match at random: only the stored one.
+// Case-insensitive: `enviadasPelaIA` comes in lowercase.
 function regexDaChave(pix) {
   if ((pix.match(/[\p{L}\p{N}]/gu) ?? []).length < 8) return new RegExp(escapar(pix), "gi");
   const caracteres = pix.replace(/[\s.\-/()+]/g, "");
@@ -52,7 +52,7 @@ function regexDaChave(pix) {
   return new RegExp(`\\+?(?:${escapar(pix)}|(?<!${vizinho})${digitada}(?!${vizinho}))`, "giu");
 }
 
-// Troca a chave PIX por `{{pix}}` em todo texto de `v`.
+// Replaces the PIX key with `{{pix}}` in every text of `v`.
 function semChave(v, pix) {
   if (!pix) return v;
   const chave = regexDaChave(pix);
@@ -88,7 +88,7 @@ function planejarLead(id, antigo, { mapa, canalDe, pix }) {
   return lead;
 }
 
-// Conversas gravadas com sufixo de aparelho no jid (`:2@`) viram uma só, sem repetir mensagem.
+// Conversations stored with a device suffix in the jid (`:2@`) become one, without repeating a message.
 function juntarJids(conversas) {
   const juntas = new Map();
   for (const [jid, c] of Object.entries(conversas)) {
@@ -103,9 +103,9 @@ function juntarJids(conversas) {
   return [...juntas.values()].map((c) => ({ ...c, mensagens: [...c.mensagens.values()].sort((a, b) => a.ts - b.ts) }));
 }
 
-// O lead da conversa: pelo telefone (gravado, ou os dígitos do jid quando ele é um número). Se mais de um tem o mesmo,
-// fica quem já foi abordado: quem só está na fila não tem conversa. O nome só vale em @lid sem telefone nenhum e quando
-// um lead só tem esse nome: na dúvida a conversa é ignorada, porque pode ser particular ou de outra loja.
+// The conversation's lead: by phone (stored, or the jid digits when it is a number). If more than one has the same,
+// the one already approached stays: one only in the queue has no conversation. The name only counts in @lid without any phone and when
+// only one lead has that name: in doubt the conversation is ignored, because it may be private or from another store.
 function acharLead(conversa, leads, titulos) {
   const doJid = conversa.jid.endsWith("@s.whatsapp.net") ? conversa.jid.split("@")[0] : null;
   const chave = chaveTelefone(conversa.telefone) ?? chaveTelefone(doJid);
@@ -125,8 +125,8 @@ const paraMensagem = (m, pix) => ({
 });
 
 /**
- * Lê a origem já carregada e monta tudo que `aplicar` grava, sem tocar em disco nem banco. `prints` são os nomes dos
- * arquivos da pasta; `textos` é `[{ chave, texto }]`. `contagens` é a saída do modo seco.
+ * Reads the already loaded source and assembles everything `aplicar` writes, without touching disk or database. `prints` are the names of the
+ * folder's files; `textos` is `[{ chave, texto }]`. `contagens` is the dry mode output.
  */
 export function planejar({ estado, guarda, mapa, pix, prints, textos = [] }) {
   const { nichos, listas } = conferirMapa(mapa);
@@ -151,7 +151,7 @@ export function planejar({ estado, guarda, mapa, pix, prints, textos = [] }) {
     if (!lead) { enviosSemLead++; continue; }
     if (!TIPOS_ENVIO.includes(e.tipo)) throw erro(400, `O envio ${i} da origem tem tipo desconhecido.`);
     envios.push({ lead: e.id, tipo: e.tipo, data: e.data, canal: lead.canal, nicho: lead.nicho, chave: `imp:${i}` });
-    // Já recebeu a proposta: conta como lembrado e não ganha um lembrete novo.
+    // Already received the proposal: counts as reminded and gets no new reminder.
     if (lead.etapa === "abordada" && (e.tipo === "segunda" || e.tipo === "lembrete")) lead.lembreteEm ??= `${e.data}T12:00:00-03:00`;
   }
 
@@ -176,8 +176,8 @@ export function planejar({ estado, guarda, mapa, pix, prints, textos = [] }) {
   };
 }
 
-// Grava o lead e devolve o id. Já importado ou já fora da fila: fica como está, porque dali em diante quem manda é o
-// agente novo. Achado antes pela Busca e ainda na fila: recebe o histórico da origem.
+// Writes the lead and returns the id. Already imported or already out of the queue: stays as is, because from there on the
+// new agent rules. Found earlier by the Search and still queued: receives the source history.
 async function gravarLead(tx, agente, lead, contas) {
   const { rows } = await tx.consultar("select id, agente, importado, etapa from prospeccao_leads where place_id = $1", [lead.placeId]);
   const atual = rows[0];
@@ -190,7 +190,7 @@ async function gravarLead(tx, agente, lead, contas) {
     contas.leads.atualizados++;
     return id;
   }
-  // Outro lead do banco já tem esse telefone: entra com a marca, como as duplicatas da própria origem.
+  // Another lead in the database already has this phone: goes in with the mark, like the duplicates of the source itself.
   const id = await inserirLead(tx, { ...lead, agente }) ?? await inserirLead(tx, { ...lead, agente, telefoneRepetido: true });
   if (id === null) throw erro(409, "Um lead da origem tem o mesmo Instagram de outro já gravado. Nada foi importado.");
   contas.leads.novos++;
@@ -211,10 +211,10 @@ async function gravarConversa(tx, agente, c, lead, contas) {
   contas.mensagens += rowCount;
 }
 
-// Só o que falta: nicho pelo slug, lista vazia, texto sem versão nenhuma.
+// Only what is missing: niche by slug, empty list, text without any version.
 async function gravarPadroes(tx, agente, { nichos, listas, textos }) {
-  // A mesma trava do Configurar, e antes dos nichos, na mesma ordem dele (agente, depois nicho): uma lista ou um nicho
-  // salvo na tela enquanto a importação roda não é apagado por ela, e as duas nunca esperam uma pela outra.
+  // The same lock as Settings, and before the niches, in the same order as it (agent, then niche): a list or a niche
+  // saved on screen while the import runs is not erased by it, and the two never wait for each other.
   await travarAgente(tx, agente);
   for (const { estado, dados } of nichos) {
     await tx.consultar(
@@ -234,8 +234,8 @@ async function gravarPadroes(tx, agente, { nichos, listas, textos }) {
 }
 
 /**
- * Grava o plano inteiro numa transação e conta só o que entrou agora; `mantidos` são os leads da Busca que já tinham
- * saído da fila. Nada aqui captura 23505: duplicata é `on conflict`.
+ * Writes the whole plan in one transaction and counts only what went in now; `mantidos` are the Search leads that had already
+ * left the queue. Nothing here catches 23505: duplicate is `on conflict`.
  */
 export function aplicar(banco, plano, { agente }) {
   return banco.transacao(async (q) => {
@@ -256,15 +256,15 @@ export function aplicar(banco, plano, { agente }) {
   });
 }
 
-// A mensagem do JSON.parse cita um pedaço do arquivo, que aqui é dado de lead.
+// The JSON.parse message quotes a piece of the file, which here is lead data.
 function lerJsonDaOrigem(arquivo) {
   const texto = readFileSync(arquivo, "utf8");
   try { return JSON.parse(texto); } catch { throw erro(400, `${basename(arquivo)} não é um JSON válido.`); }
 }
 
 /**
- * Importa a pasta `origem` pelo arquivo `mapa`. `seco`: só conta, sem gravar nada nem usar o banco. De verdade, devolve
- * as mesmas contagens com `leads`, `envios`, `conversas` e `mensagens` do que entrou nesta rodada.
+ * Imports the `origem` folder by the `mapa` file. `seco`: only counts, without writing anything or using the database. For real, returns
+ * the same counts with `leads`, `envios`, `conversas` and `mensagens` of what went in this round.
  */
 export async function importar({ raiz, banco, home, agente, origem, mapa: arquivoDoMapa, textos: pastaDosTextos, envAntigo, seco = false, avisar = console.error }) {
   const mapa = lerJsonDaOrigem(arquivoDoMapa);
@@ -295,7 +295,7 @@ export async function importar({ raiz, banco, home, agente, origem, mapa: arquiv
     const destino = resolve(pastaDaProspeccao(lerCliente(raiz), home, agente), "prints");
     if (plano.prints.length) mkdirSync(destino, { recursive: true });
     for (const p of plano.prints) if (!existsSync(join(destino, p))) copyFileSync(join(prints, p), join(destino, p));
-    // Chave que o dono já trocou no painel não volta para a antiga.
+    // A key the owner already changed on the dashboard does not go back to the old one.
     if (pix && !lerVariaveis(raiz)[variavelDoPix(agente)]) definirVariavel(raiz, variavelDoPix(agente), pix);
   } catch (e) {
     throw erro(500, `O banco já foi gravado, mas os prints ou a chave PIX não (${e.code ?? "erro"}). Rode de novo para completar.`);
@@ -305,7 +305,7 @@ export async function importar({ raiz, banco, home, agente, origem, mapa: arquiv
 
 const USO = "Uso: node ops/prospeccao/importar.mjs --agente <id> --origem <pasta dados> --mapa <arquivo> [--textos <pasta references>] [--env-antigo <arquivo>] [--seco]";
 
-// O Postgres cita o valor recusado na mensagem; aqui sai só o código e o lugar. `severity` só vem em erro dele.
+// Postgres quotes the refused value in the message; here only the code and place come out. `severity` only comes in its own errors.
 function fraseDoErro(e) {
   if (!e.status && e.severity) return `O banco recusou a importação (${[e.code, e.table, e.column ?? e.constraint].filter(Boolean).join(", ")}). Nada foi gravado.`;
   return e.message;

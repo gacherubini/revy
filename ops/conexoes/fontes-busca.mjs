@@ -1,5 +1,5 @@
-// Procura um app para virar fonte: primeiro o registro oficial de MCP (só o servidor do próprio dono do domínio),
-// depois a Composio. Também guarda a logo do app em estado/marcas/fontes/ do workspace (fora do git).
+// Looks for an app to become a source: first the official MCP registry (only the server of the domain owner),
+// then Composio. Also keeps the app logo in the workspace estado/marcas/fontes/ (outside git).
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -13,7 +13,7 @@ const INTERMEDIARIOS = ['smithery.ai', 'pipeworx.io', 'usefulapi.com', 'mcp.ai',
 const limpo = t => String(t ?? '').toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, '');
 const sub = (host, dominio) => host === dominio || host.endsWith('.' + dominio);
 
-// "app.linear/linear" -> linear.app: o namespace reverso diz quem publicou.
+// "app.linear/linear" -> linear.app: the reverse namespace says who published.
 export const dominioDoNome = nome => { const p = String(nome).split('/')[0].split('.'); return p.length >= 2 && !(p[0] === 'io' && p[1] === 'github') ? p.reverse().join('.') : null; };
 
 export function filtrarRegistro(servidores, digitado) {
@@ -37,8 +37,8 @@ const arquivoCache = raiz => arquivoConexao(raiz, 'registro-cache');
 const lerCache = raiz => { try { return JSON.parse(readFileSync(arquivoCache(raiz), 'utf8')) ?? {}; } catch { return {}; } };
 const gravarCache = (raiz, c) => { try { mkdirSync(pastaConexoes(raiz), { recursive: true }); writeFileSync(arquivoCache(raiz), JSON.stringify(c)); } catch {} };
 
-// A primeira consulta de um nome leva 10-33 s no servidor do registro; depois ~1 s. Uma tentativa só, 45 s;
-// só repete (uma vez) se a resposta chegou com corpo vazio/inválido, nunca depois de estourar o tempo.
+// The first query of a name takes 10-33 s on the registry server; then ~1 s. A single attempt, 45 s;
+// only repeats (once) if the answer arrived with an empty/invalid body, never after timing out.
 export async function buscarNoRegistro({ nome, raiz, agora = Date.now, buscar = fetch, pausa = ms => new Promise(ok => setTimeout(ok, ms)) }) {
   const k = chave(nome), cache = raiz ? lerCache(raiz) : {};
   if (cache[k] && agora() - cache[k].em < VALIDADE) return cache[k].resultado;
@@ -59,7 +59,7 @@ export async function buscarNoRegistro({ nome, raiz, agora = Date.now, buscar = 
 }
 
 const resultadoDe = r => { const t = r?.structuredContent ?? r?.content?.find(c => c.type === 'text')?.text; try { return typeof t === 'string' ? JSON.parse(t) : t; } catch { return null; } };
-// A Composio não tem busca por nome estável: pergunta pelo apelido e aceita só uma resposta que o reconhece.
+// Composio has no stable name search: asks by the nickname and accepts only an answer that recognizes it.
 export async function buscarNaComposio({ nome, chamar }) {
   const base = String(nome).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
   for (const slug of new Set([base.replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, ''), base.replace(/[^a-z0-9]/g, '')])) {
@@ -73,7 +73,7 @@ export async function buscarNaComposio({ nome, chamar }) {
   return null;
 }
 const acharRedirect = v => { if (!v || typeof v !== 'object') return null; for (const [k, x] of Object.entries(v)) { if (/^redirect_?url$/i.test(k) && typeof x === 'string' && /^https:\/\//.test(x)) return x; const a = acharRedirect(x); if (a) return a; } return null; };
-// `semLogin`: o app só entra com um app de desenvolvedor da pessoa (semLoginPronto, composio-apps.mjs).
+// `semLogin`: the app only gets in with the person's developer app (semLoginPronto, composio-apps.mjs).
 export async function conectarNaComposio({ toolkit, chamar, apelido, semLogin = false }) {
   const r = await chamar('COMPOSIO_MANAGE_CONNECTIONS', { toolkits: [{ name: toolkit, action: 'add', ...(apelido ? { alias: apelido } : {}) }] });
   const url = r?.isError ? null : acharRedirect(resultadoDe(r));
@@ -82,7 +82,7 @@ export async function conectarNaComposio({ toolkit, chamar, apelido, semLogin = 
   return url;
 }
 
-// Logos: a do registro, senão o ícone do próprio domínio. Limite de tamanho como em composio.mjs.
+// Logos: the registry one, otherwise the icon of the domain itself. Size limit as in composio.mjs.
 const MAX = 200_000, TIPOS = [[/^image\/svg\+xml/, 'svg'], [/^image\/png/, 'png'], [/^image\/(x-icon|vnd\.microsoft\.icon)/, 'ico']];
 export const pastaFontes = raiz => join(raiz, 'estado', 'marcas', 'fontes');
 export const marcaDaFonte = (raiz, id) => /^[a-z][a-z0-9_]{0,40}$/.test(id) ? ['svg', 'png', 'ico'].filter(e => existsSync(join(pastaFontes(raiz), `${id}.${e}`))).map(e => `/marcas/fontes/${id}.${e}`)[0] : undefined;

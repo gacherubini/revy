@@ -1,22 +1,22 @@
 #!/usr/bin/env node
-// Rotinas que não travam (Projects/2026-10-19-spec-banco-e-aprendizado.md, seção 4).
+// Routines that do not get stuck (Projects/2026-10-19-spec-banco-e-aprendizado.md, section 4).
 //
-// A proposta do cron lista as ações com efeito que a rotina fará (`acoes`, por tool). Aprovar o cron
-// aprova essas ações com qualquer argumento: na execução elas passam. Ação fora da lista é pulada
-// (o gancho responde "pule e continue", sem abrir pedido) e, no fim, a pessoa dona da rotina recebe
-// "não fiz X, quer liberar?"; o "sim" acrescenta a tool. Cada ação tem um risco (nivelDeRisco, em
-// ops/aprovacao/aprovacao.mjs): médio passa; alto (enviar, publicar, apagar, convidar, compartilhar) pede "sim" nas
-// cinco primeiras execuções e, depois delas, sempre que aparecer um destinatário que esta rotina ainda não
-// usou com "sim" (decisão de 24 out 2026). Um dono
-// também pode liberar antes (botão "Liberar" na tarefa, no painel, ou a linha de comando abaixo). Editar horário,
-// pedido, enviaPara ou projeto pela conversa muda a versão: lista, contagem e liberação deixam de valer. Pela tela
-// de rotinas o dono muda só o horário, e a versão acompanha: o clique dele vale como o sim (peça 11).
+// The cron proposal lists the actions with an effect the routine will take (`acoes`, per tool). Approving the cron
+// approves those actions with any argument: at run time they pass. An action outside the list is skipped
+// (the hook answers "skip and continue", without opening a request) and, at the end, the person who owns the routine gets
+// "I did not do X, want to allow it?"; the "yes" adds the tool. Each action has a risk (nivelDeRisco, in
+// ops/aprovacao/aprovacao.mjs): medium passes; high (send, publish, delete, invite, share) asks for "yes" in the
+// first five runs and, after those, whenever a recipient appears that this routine has not yet
+// used with a "yes" (decision of 24 Oct 2026). An owner
+// can also allow it beforehand ("Allow" button on the task, in the dashboard, or the command line below). Editing the time,
+// request, enviaPara or project through the conversation changes the version: list, count and allowance stop applying. In the routines
+// screen the owner changes only the time, and the version follows: their click counts as the yes (piece 11).
 //
-// O timer grava o vínculo sessão → cron (tabela rotinas_em_execucao) antes de chamar o gateway; o
-// gancho do plugin consulta esse vínculo para saber que a chamada é de rotina.
+// The timer writes the session → cron link (rotinas_em_execucao table) before calling the gateway; the
+// plugin hook looks up this link to know the call comes from a routine.
 //
-// Uso:
-//   node ops/aprovacao/rotinas.mjs liberar <cron> <tool> --por <dono>   ação arriscada passa sem "sim" (depois de 5)
+// Usage:
+//   node ops/aprovacao/rotinas.mjs liberar <cron> <tool> --por <owner>   risky action passes without "yes" (after 5)
 import { createHash, randomBytes } from "node:crypto";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -31,11 +31,11 @@ import { noIdiomaDe, tx, txFrase } from "../comum/texto.mjs";
 
 export const EXECUCOES_COM_SIM = 5;
 export const MAX_ACOES = 20;
-// Pedido de liberação vale três dias, como a proposta da fila.
+// An allow request is valid for three days, like the queue proposal.
 export const VALIDADE_LIBERAR_MS = 72 * 60 * 60 * 1000;
 const NOME_DE_TOOL = /^[A-Za-z][A-Za-z0-9_-]{0,80}$/;
 
-// No gateway cada perfil vê o servidor com o próprio nome (composio_dono__x); a lista guarda o nome comum.
+// In the gateway each profile sees the server under its own name (composio_dono__x); the list keeps the common name.
 export const nomeComum = (tool) => String(tool ?? "").replace(/^([a-z0-9]+)_[a-z0-9-]+__/i, "$1__");
 
 export function validarAcoes(acoes) {
@@ -46,7 +46,7 @@ export function validarAcoes(acoes) {
   return [...new Set(acoes.map((a) => nomeComum(a.trim())))];
 }
 
-// O que a ação de risco alto pode causar, em uma frase, para quem aprova a rotina. Por regra, sem modelo.
+// What the high risk action can cause, in one sentence, for whoever approves the routine. By rule, no model.
 const RISCO_POR_TIPO = [
   [/send|enviar|reply|forward|mail/i, "Manda e-mail ou mensagem sozinha: se o dado de origem trouxer o destinatário errado, vai para a pessoa errada e não dá para desfazer."],
   [/publish|post|publicar/i, "Publica em nome do escritório: o texto sai para o público sem alguém conferir antes."],
@@ -56,8 +56,8 @@ const RISCO_POR_TIPO = [
 ];
 const RISCO_GENERICO = "Faz uma ação que chega a outras pessoas ou não se desfaz.";
 
-// Riscos para o dono ler antes de aprovar a rotina: vazio se nenhuma ação for de risco alto.
-// Uma frase por tipo de ação, mais a regra de perguntar (5 primeiras execuções e destinatário novo).
+// Risks for the owner to read before approving the routine: empty if no action is high risk.
+// One sentence per action type, plus the rule for asking (first 5 runs and new recipient).
 export function riscosDaRotina({ acoes = [], enviaPara = [] } = {}) {
   const altas = acoes.filter((a) => nivelDeRisco(a) === "alto");
   if (!altas.length) return [];
@@ -72,15 +72,15 @@ export function riscosDaRotina({ acoes = [], enviaPara = [] } = {}) {
   return frases.slice(0, 5);
 }
 
-// O que define a rotina para o dono: mudou isto, a aprovação das ações não vale mais.
+// What defines the routine for the owner: change this, and the approval of the actions no longer holds.
 export function versaoDaRotina({ horario, pedido, enviaPara = [], projeto = null, agente = null, gatilho = null, executor = null, entrega = null }) {
-  // Rotina de evento: o gatilho, o executor e a entrega também definem o que o dono aprovou.
+  // Event routine: the trigger, the executor and the delivery also define what the owner approved.
   if (gatilho) return createHash("sha256").update(estavel(["evento", gatilho, executor, entrega ?? null, pedido, enviaPara, projeto ?? null, agente ?? null])).digest("hex").slice(0, 16);
-  // O agente só entra na conta quando existe: a versão das rotinas de antes não muda.
+  // The agent only counts when it exists: the version of earlier routines does not change.
   return createHash("sha256").update(JSON.stringify(agente ? [horario, pedido, enviaPara, projeto ?? null, agente] : [horario, pedido, enviaPara, projeto ?? null])).digest("hex").slice(0, 16);
 }
 
-// Lista, contagem e liberação só valem para a versão aprovada.
+// List, count and allowance only apply to the approved version.
 function daVersao(cron) {
   const vale = typeof cron?.versao === "string" && cron.versao === versaoDaRotina(cron);
   return {
@@ -91,29 +91,29 @@ function daVersao(cron) {
   };
 }
 
-// O gateway entrega o nome da tool em minúsculas (composio__gmail_send_email); a lista guarda como foi
-// aprovada (composio__GMAIL_SEND_EMAIL). Compara sem caixa e devolve o nome da lista.
+// The gateway delivers the tool name lowercased (composio__gmail_send_email); the list keeps it as it was
+// approved (composio__GMAIL_SEND_EMAIL). Compares ignoring case and returns the list's name.
 const canonica = (v, tool) => { const t = nomeComum(tool).toLowerCase(); return v.acoes.find((a) => a.toLowerCase() === t) ?? nomeComum(tool); };
 const naLista = (v, tool) => v.acoes.some((a) => a.toLowerCase() === nomeComum(tool).toLowerCase());
 
-// A contagem não libera rotina de evento (com `gatilho`): a entrada é texto de terceiro. Só a liberação manual vale.
+// The count does not release an event routine (with `gatilho`): the input is third-party text. Only the manual allowance counts.
 const liberada = (v, tool, cron) => v.liberadas.includes(tool) || (!cron?.gatilho && (Number(v.contagem[tool]) || 0) >= EXECUCOES_COM_SIM);
 
-// "passa", "pular" ou "pedir" (fluxo normal de aprovação). Só é chamada para tool que precisaria de "sim".
+// "passa", "pular" or "pedir" (normal approval flow). Only called for a tool that would need a "yes".
 export function decidirNaRotina(cron, toolName, params) {
-  // Mensagem do WhatsApp pessoal nunca sai sozinha: nem na lista, nem liberada, nem depois das cinco primeiras.
+  // A personal WhatsApp message never goes out by itself: not on the list, not allowed, not after the first five.
   if (ENVIO_WHATSAPP.test(String(toolName ?? ""))) return "pedir";
   const v = daVersao(cron);
   if (!naLista(v, toolName)) return "pular";
   const tool = canonica(v, toolName);
-  // Arriscada pede "sim" nas EXECUCOES_COM_SIM primeiras; depois da quinta aprovada passa sozinha
-  // (decisão do dono em 23 out 2026). A liberação manual continua valendo.
+  // Risky asks for "yes" in the first EXECUCOES_COM_SIM; after the fifth approved one it passes by itself
+  // (owner's decision on 23 Oct 2026). The manual allowance still applies.
   if (nivelDeRisco(toolName, params) !== "alto") return "passa";
   if (!liberada(v, tool, cron)) return "pedir";
   return destinatariosNovos(cron, toolName, params).length ? "pedir" : "passa";
 }
 
-// Destinatários desta chamada que a rotina nunca usou com "sim" nesta ação.
+// Recipients of this call that the routine has never used with a "yes" on this action.
 export function destinatariosNovos(cron, toolName, params) {
   const v = daVersao(cron);
   const conhecidos = new Set(v.destinatarios[canonica(v, toolName)] ?? []);
@@ -129,17 +129,17 @@ function mudarCron(raiz, id, mudar) {
   return c;
 }
 
-// Desligar mantém a rotina no arquivo; religar apaga o campo, para a entrada voltar igual ao que era.
+// Turning off keeps the routine in the file; turning on erases the field, so the entry returns to what it was.
 export function ligarRotina(raiz, id, ligada) {
   if (typeof ligada !== "boolean") throw new Error("ligada: true ou false");
   return mudarCron(raiz, id, (c) => {
-    // Religar vale: o lembrete de um agente apagado passa desligado para a Revy.
+    // Turning on counts: a deleted agent's reminder moves turned off to Revy.
     if (eDeUmaVez(c) && !ligada) throw new Error("lembrete de uma vez não desliga: apague ou mude pela conversa");
     if (ligada) delete c.ligada; else c.ligada = false;
   });
 }
 
-// O clique do dono no horário vale como o sim: a versão que valia acompanha o horário novo.
+// The owner's click on the time counts as the yes: the version that applied follows the new time.
 export function mudarHorarioDaRotina(raiz, id, horario) {
   const novo = validarHorario(horario);
   return mudarCron(raiz, id, (c) => {
@@ -150,7 +150,7 @@ export function mudarHorarioDaRotina(raiz, id, horario) {
   });
 }
 
-// O "sim" do "quer liberar?": a tool entra na lista da versão atual.
+// The "yes" of "want to allow?": the tool goes into the current version's list.
 export function liberarAcao(raiz, id, tool) {
   return mudarCron(raiz, id, (c, v) => {
     c.versao = versaoDaRotina(c);
@@ -161,7 +161,7 @@ export function liberarAcao(raiz, id, tool) {
   });
 }
 
-// Uma execução arriscada aprovada a mais; os destinatários dela passam a ser conhecidos desta rotina.
+// One more risky run approved; its recipients become known to this routine.
 export function contarArriscada(raiz, id, tool, params = {}) {
   return mudarCron(raiz, id, (c, v) => {
     const t = canonica(v, tool);
@@ -171,7 +171,7 @@ export function contarArriscada(raiz, id, tool, params = {}) {
   });
 }
 
-// As arriscadas que já passaram de EXECUCOES_COM_SIM aprovadas e ainda pedem "sim": o painel mostra o botão.
+// The risky ones that already passed EXECUCOES_COM_SIM approvals and still ask "yes": the dashboard shows the button.
 export function prontasParaLiberar(cron) {
   const v = daVersao(cron);
   return Object.entries(v.contagem)
@@ -179,9 +179,9 @@ export function prontasParaLiberar(cron) {
     .map(([t]) => t);
 }
 
-// O que a ficha da rotina mostra ao dono: o pedido, quem recebe e cada ação aprovada, com o "sim".
-// `frase`: a ação em palavras (o painel só mostra o nome da ferramenta com os detalhes técnicos ligados).
-// `sim`: "nao" (passa direto), "pede" (arriscada, ainda pede) ou "liberada" (arriscada, um dono liberou).
+// What the routine sheet shows the owner: the request, who receives and each approved action, with the "yes".
+// `frase`: the action in words (the dashboard only shows the tool name with technical details on).
+// `sim`: "nao" (passes straight), "pede" (risky, still asks) or "liberada" (risky, an owner allowed it).
 export function detalheDaRotina(cron) {
   const v = daVersao(cron);
   return {
@@ -193,12 +193,12 @@ export function detalheDaRotina(cron) {
       const arriscada = ehArriscada(tool) || Object.hasOwn(v.contagem, tool);
       return { tool, frase: fraseDaTool(tool), sim: !arriscada ? "nao" : liberada(v, tool, cron) ? "liberada" : "pede", aprovadas: Number(v.contagem[tool]) || 0, destinatarios: v.destinatarios[tool] ?? [] };
     }),
-    // Lista aprovada para outra versão (horário ou pedido mudou): as ações são puladas até novo "sim".
+    // List approved for another version (time or request changed): the actions are skipped until a new "yes".
     versaoMudou: typeof cron.versao === "string" && cron.versao !== versaoDaRotina(cron),
   };
 }
 
-// Depois da quinta aprovada, um dono tira o "sim" da ação arriscada desta rotina.
+// After the fifth approved, an owner removes the "yes" from this routine's risky action.
 export function liberarArriscada(raiz, id, tool, { por, ehDono }) {
   if (!ehDono(por)) throw new Error("só um dono libera ação arriscada de rotina");
   return mudarCron(raiz, id, (c, v) => {
@@ -209,7 +209,7 @@ export function liberarArriscada(raiz, id, tool, { por, ehDono }) {
   });
 }
 
-// ---- vínculo sessão → rotina, no banco ----
+// ---- session → routine link, in the database ----
 
 export function vinculosNoBanco(abrirBanco) {
   const q = async (sql, valores) => (await abrirBanco()).consultar(sql, valores);
@@ -226,7 +226,7 @@ export function vinculosNoBanco(abrirBanco) {
     async aguardar(sessao, aprovacao) {
       await q("update rotinas_em_execucao set aguardando = $2 where sessao = $1", [sessao, aprovacao]);
     },
-    // A execução acabou: devolve o vínculo. Com pedido de "sim" aberto ele fica, para o timer retomar depois.
+    // The run is over: gives back the link. With an open "yes" request it stays, for the timer to resume later.
     async encerrar(sessao) {
       const r = (await q("select sessao, cron, pessoa, puladas, aguardando from rotinas_em_execucao where sessao = $1", [sessao])).rows[0] ?? null;
       if (r && !r.aguardando) await q("delete from rotinas_em_execucao where sessao = $1", [sessao]);
@@ -255,11 +255,11 @@ export function vinculosEmMemoria() {
   };
 }
 
-// O pedido "não fiz X, quer liberar?", no mesmo registro das aprovações: o sino do painel mostra,
-// e o "sim" do Telegram decide. `tipo: "liberar"` diz que a decisão mexe na rotina, não refaz tool.
+// The "I did not do X, want to allow it?" request, in the same registry as approvals: the dashboard bell shows it,
+// and the Telegram "yes" decides it. `tipo: "liberar"` says the decision changes the routine, does not redo a tool.
 export function pedidoDeLiberar(cron, tool, agora = Date.now()) {
   const nome = cron.nome || cron.pedido.slice(0, 40), acao = fraseDaTool(nomeComum(tool));
-  // `tool` guarda o nome cru, que é o que o Liberar grava na rotina; título e detalhes levam a frase, que é o que a pessoa lê.
+  // `tool` keeps the raw name, which is what Allow writes into the routine; title and details carry the sentence, which is what the person reads.
   return {
     id: randomBytes(8).toString("hex"), tipo: "liberar", agente: cron.pessoa, chave: `rotina:${cron.id}`, sessao: null, canal: null, destino: null,
     hash: null, tool: nomeComum(tool), cron: cron.id,
@@ -268,13 +268,13 @@ export function pedidoDeLiberar(cron, tool, agora = Date.now()) {
   };
 }
 
-// As duas perguntas vão à pessoa da rotina, no idioma dela.
+// Both questions go to the routine's person, in their language.
 export const perguntaDeLiberar = (cron, puladas) => noIdiomaDe(cron.pessoa, () => tx`Na rotina "${cron.nome || cron.pedido.slice(0, 40)}" não fiz: ${puladas.map((t) => txFrase(fraseDaTool(t))).join(", ")}. Quer liberar? Responda sim ou não.`);
 
-// "Tem N esperando, faço essas também?": ao criar a rotina por evento, o que já existia só entra na fila com o "sim" do
-// dono. Mesmo registro e mesmo "sim" do Telegram do pedido de liberar; `tipo: "atrasados"` diz que a decisão não refaz
-// tool nem mexe na lista da rotina: quem age é `liberarAtrasados`, no timer. Sem resposta em 24 h o pedido vence e os
-// itens de antes nunca rodam.
+// "There are N waiting, do those too?": when creating an event routine, what already existed only enters the queue with the owner's
+// "yes". Same registry and same Telegram "yes" as the allow request; `tipo: "atrasados"` says the decision does not redo
+// a tool or touch the routine list: the one that acts is `liberarAtrasados`, in the timer. Without an answer in 24 h the request expires and the
+// earlier items never run.
 export function pedidoDeAtrasados(cron, n, agora = Date.now()) {
   const nome = cron.nome || cron.pedido.slice(0, 40);
   return {
@@ -287,8 +287,8 @@ export function pedidoDeAtrasados(cron, n, agora = Date.now()) {
 
 export const perguntaDeAtrasados = (cron, n) => noIdiomaDe(cron.pessoa, () => tx`A rotina "${cron.nome || cron.pedido.slice(0, 40)}" começou. Já tem ${n} esperando de antes dela. Faço essas também? Responda sim ou não.`);
 
-// O "sim" foi dado: os itens de antes vão para a fila, uma vez. Só pedido aceito e ainda dentro dos 24 h conta; recusado,
-// pendente ou vencido não toca em nada. Quem ganha a troca aceito -> usado é quem libera (dois processos não liberam duas vezes).
+// The "yes" was given: the earlier items go to the queue, once. Only an accepted request still within 24 h counts; refused,
+// pending or expired touches nothing. Whoever wins the accepted -> used swap is the one that releases (two processes do not release twice).
 export async function liberarAtrasados({ registro, fila, agora = Date.now() }) {
   let liberados = 0;
   for (const r of await registro.listar(0)) {

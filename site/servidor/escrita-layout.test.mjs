@@ -1,6 +1,6 @@
-// A resposta escrita aos poucos, na tela (card 21, critério 17): servidor real e Chrome, agentes de id inventado, os dois
-// motores e a conversa de card. A cada quadro o teste anota o texto à vista da última fala do agente: ele cresce, nunca encolhe,
-// nunca volta e chega ao total. Fotos: ESCRITA_FOTOS=<pasta>.
+// Answer written gradually on screen (card 21, criterion 17): real server and Chrome, invented-id agents, both
+// engines and card conversation. Each frame test notes visible text of agent's last talk: it grows, never shrinks,
+// never goes back and reaches total. Photos: ESCRITA_FOTOS=<folder>.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
@@ -25,7 +25,7 @@ let navegador;
 test.after(async () => { await navegador?.close(); });
 const foto = async (p, nome) => { if (!FOTOS) return; mkdirSync(FOTOS, { recursive: true }); await p.screenshot({ path: join(FOTOS, nome) }); };
 
-// `turno(ev, a)`: o que o motor grava e devolve em cada envio.
+// `turno(ev, a)`: what engine writes and returns each send.
 async function abrir(t, { turno, modelo, caminho = `/conversa?agente=${AGENTE}`, gravadas = [], movimento = true, altura = 900, preparar, andamento = [] } = {}) {
   const raiz = await mkdtemp(join(tmpdir(), 'escrita-')); t.after(() => rm(raiz, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 }));
   for (const d of ['config', 'estado/openclaw']) await mkdir(join(raiz, d), { recursive: true });
@@ -63,7 +63,7 @@ async function abrir(t, { turno, modelo, caminho = `/conversa?agente=${AGENTE}`,
   if (modelo) await p.evaluate((m) => { const x = document.getElementById('escolher-modelo'); x.value = m; x.dispatchEvent(new Event('change', { bubbles: true })); }, modelo);
   return { p, erros, envios, banco, mandar: async (texto = 'confere os pedidos') => { await p.locator('#pedido').fill(texto); await p.locator('#enviar').click(); } };
 }
-// A cada quadro, depois da pintura: o texto da última fala do agente (ao vivo ou gravada) e a distância do fim da conversa.
+// Each frame, after paint: agent's last talk text (live or stored) and distance from conversation end.
 const QUADROS = () => {
   window.__q = [];
   const marca = () => {
@@ -76,10 +76,10 @@ const QUADROS = () => {
   requestAnimationFrame(() => setTimeout(marca, 0));
 };
 const zerar = (p) => p.evaluate(() => { window.__q = []; });
-// O gravador anota um instante depois do quadro: a leitura espera dois, senão o último ainda não está na lista.
+// Recorder notes an instant after frame: reading waits two, else last not yet in list.
 const quadros = (p, comeco) => p.evaluate(async (c) => { for (let i = 0; i < 2; i++) await new Promise((ok) => requestAnimationFrame(() => setTimeout(ok, 0))); return window.__q.filter((q) => c.startsWith(q.texto.slice(0, 8))); }, comeco);
 const inteira = (p, visto = VISTO) => p.waitForFunction((v) => [...document.querySelectorAll('#conversa > .cv-msg.assistant:not(.digitando) > .cv-corpo')].at(-1)?.textContent === v, visto, { timeout: 20_000 });
-// Cresce letra a letra: cada quadro continua o anterior, nenhum salto, e chega ao total.
+// Grows letter by letter: each frame continues previous, no jump, reaches total.
 function conferirEscrita(qs, visto = VISTO, { salto = 40 } = {}) {
   assert.ok(qs.length > 20, `muitos tamanhos (${qs.length})`);
   assert.ok(qs[0].texto.length <= 12, `começa com pouco (${qs[0].texto.length})`);
@@ -93,7 +93,7 @@ function conferirEscrita(qs, visto = VISTO, { salto = 40 } = {}) {
 }
 
 for (const [motor, modelo] of [['gateway', undefined], ['claude-code', 'claude-code']]) {
-  test(`de uma vez (${motor}, agente inventado): a resposta é escrita do começo ao fim, formatada, e o Copiar leva o texto inteiro`, sem, async (t) => {
+  test(`at once (${motor}, invented agent): answer written start to end, formatted, and Copy takes whole text`, sem, async (t) => {
     const r = await abrir(t, { modelo, turno: async (ev) => { ev({ tipo: 'inicio' }); await esperar(500); ev({ tipo: 'fim', ok: true }); return { mensagem: RESPOSTA }; } });
     await r.mandar();
     await r.p.waitForFunction(() => window.__q.at(-1)?.texto.length > 60);
@@ -113,7 +113,7 @@ for (const [motor, modelo] of [['gateway', undefined], ['claude-code', 'claude-c
     assert.deepEqual(r.erros, []);
   });
 
-  test(`em pedaços (${motor}, agente inventado): a gravada chega no meio da escrita e continua do mesmo ponto, com os mesmos nós e a seleção`, sem, async (t) => {
+  test(`in pieces (${motor}, invented agent): written one arrives mid writing and continues from same point, same nodes and selection`, sem, async (t) => {
     const r = await abrir(t, { modelo, turno: async (ev) => {
       ev({ tipo: 'inicio' });
       for (let n = 40; n < RESPOSTA.length; n += 40) { ev({ tipo: 'parcial', texto: RESPOSTA.slice(0, n) }); await esperar(250); }
@@ -121,7 +121,7 @@ for (const [motor, modelo] of [['gateway', undefined], ['claude-code', 'claude-c
     } });
     await r.mandar();
     await r.p.waitForFunction(() => window.__q.at(-1)?.texto.length > 30 && document.querySelector('.cv-msg.digitando .cv-parcial p'));
-    // No fim do turno o campo de escrever ganha o foco (focarSemTeclado), e só isso já solta a seleção: aqui ele não ganha.
+    // At turn end the write field gets focus (focarSemTeclado), and that alone drops selection: here it does not.
     await r.p.evaluate(() => { document.getElementById('pedido').focus = () => {}; const m = document.querySelector('.cv-msg.digitando'), x = m.querySelector('.cv-parcial p'); m.__vivo = x.__vivo = true; const n = document.createTreeWalker(x, NodeFilter.SHOW_TEXT).nextNode(); getSelection().setBaseAndExtent(n, 0, n, 7); });
     await inteira(r.p);
     const qs = await quadros(r.p, VISTO); conferirEscrita(qs);
@@ -135,7 +135,7 @@ for (const [motor, modelo] of [['gateway', undefined], ['claude-code', 'claude-c
 const GRAVADA = { id: ID(1), titulo: 'Pedidos', agente: AGENTE, mensagens: [{ role: 'user', texto: 'confere', quando: Date.now() - 5000 }, { role: 'assistant', texto: RESPOSTA, quando: Date.now() - 1000 }] };
 const OUTRA = { id: ID(2), titulo: 'Outra', agente: AGENTE, mensagens: [{ role: 'user', texto: 'oi' }, { role: 'assistant', texto: 'Tudo certo na outra conversa.' }] };
 
-test('conversa reaberta, recarregada e trocada: a fala antiga entra inteira', sem, async (t) => {
+test('reopened, reloaded and switched conversation: old speech enters whole', sem, async (t) => {
   const r = await abrir(t, { gravadas: [GRAVADA, OUTRA], caminho: `/conversa?agente=${AGENTE}&abrir=${ID(1)}` });
   await inteira(r.p); assert.deepEqual((await quadros(r.p, VISTO)).map((q) => q.texto.length), [VISTO.length]);
   await r.p.reload(); await inteira(r.p); assert.deepEqual((await quadros(r.p, VISTO)).map((q) => q.texto.length), [VISTO.length]);
@@ -145,7 +145,7 @@ test('conversa reaberta, recarregada e trocada: a fala antiga entra inteira', se
   assert.deepEqual(r.erros, []);
 });
 
-test('movimento reduzido: a resposta entra inteira', sem, async (t) => {
+test('reduced motion: answer enters whole', sem, async (t) => {
   const r = await abrir(t, { movimento: false, turno: async (ev) => { ev({ tipo: 'inicio' }); await esperar(300); ev({ tipo: 'fim', ok: true }); return { mensagem: RESPOSTA }; } });
   await r.mandar(); await inteira(r.p);
   assert.deepEqual((await quadros(r.p, VISTO)).map((q) => q.texto.length), [VISTO.length]);
@@ -156,7 +156,7 @@ const LONGA = Array.from({ length: 24 }, (_, i) => `Parágrafo ${i + 1}: ${'as f
 const longaVista = LONGA.replaceAll('\n\n', '');
 const deUmaVez = (mensagem) => async (ev) => { ev({ tipo: 'inicio' }); await esperar(300); ev({ tipo: 'fim', ok: true }); return { mensagem }; };
 
-test('rolagem: segue o fim enquanto escreve; quem sobe um pouco não é puxado; "ir ao fim" termina a escrita', sem, async (t) => {
+test('scroll: follows end while writing; who scrolls up a bit not pulled; "ir ao fim" finishes writing', sem, async (t) => {
   const r = await abrir(t, { altura: 600, turno: deUmaVez(LONGA) });
   await r.mandar();
   await r.p.waitForFunction(() => { const c = document.getElementById('conversa'); return c.scrollHeight > c.clientHeight + 300; });
@@ -173,7 +173,7 @@ test('rolagem: segue o fim enquanto escreve; quem sobe um pouco não é puxado; 
   assert.deepEqual(r.erros, []);
 });
 
-test('trocar de conversa no meio da escrita e voltar: inteira; aba escondida: inteira', sem, async (t) => {
+test('switching conversation mid writing and back: whole; hidden tab: whole', sem, async (t) => {
   const r = await abrir(t, { gravadas: [OUTRA], turno: deUmaVez(LONGA) });
   await r.mandar(); await r.p.waitForFunction(() => window.__q.at(-1)?.texto.length > 40);
   await r.p.locator('.hist-abrir', { hasText: 'Outra' }).click(); await inteira(r.p, 'Tudo certo na outra conversa.');
@@ -185,7 +185,7 @@ test('trocar de conversa no meio da escrita e voltar: inteira; aba escondida: in
   assert.deepEqual(r.erros, []);
 });
 
-test('Parar no meio: o que já tinha chegado fica na fala, e continua lá depois de recarregar', sem, async (t) => {
+test('Stop midway: what arrived stays in speech, and remains after reload', sem, async (t) => {
   const r = await abrir(t, { turno: async (ev, { parado }) => { ev({ tipo: 'inicio' }); ev({ tipo: 'parcial', texto: RESPOSTA.slice(0, 110) }); await parado; ev({ tipo: 'fim', ok: false }); return { mensagem: '_Parado a pedido._', parado: true }; } });
   await r.mandar(); await r.p.waitForFunction(() => window.__q.at(-1)?.texto.length > 20);
   await r.p.locator('#cancelar').click();
@@ -196,13 +196,13 @@ test('Parar no meio: o que já tinha chegado fica na fala, e continua lá depois
   assert.deepEqual(r.erros, []);
 });
 
-test('página recarregada no meio do turno, depois Parar: o que já tinha chegado fica, na tela e na conversa gravada', sem, async (t) => {
+test('page reloaded mid turn, then Stop: what arrived stays, on screen and in written conversation', sem, async (t) => {
   const andamento = [], conversa = ID(3), pergunta = { role: 'user', texto: 'confere os pedidos', quando: Date.now() - 60_000 };
   const gravadas = [{ id: conversa, titulo: 'Pedidos', agente: AGENTE, mensagens: [pergunta] }], lote = [{ tipo: 'inicio', t: Date.now() - 60_000 }, { tipo: 'parcial', texto: RESPOSTA.slice(0, 110) }];
   andamento.push({ conversa, texto: pergunta.texto, agente: AGENTE, desde: Date.now() - 60_000 });
   const r = await abrir(t, { andamento, gravadas, caminho: `/conversa?agente=${AGENTE}&abrir=${conversa}`, preparar: (p) => p.route('**/api/agente/passos**', (x) => { const d = new URL(x.request().url()).searchParams.get('desde'), de = d === 'turno' ? 0 : d === '-1' ? lote.length : Number(d); return x.fulfill({ json: { pos: lote.length, eventos: lote.slice(de) } }); }) });
   await r.p.waitForFunction(() => window.__q.length); assert.equal(await r.p.evaluate(() => window.__q[0].texto), VISTO.slice(0, 110));
-  // O servidor grava só o aviso e larga o turno.
+  // Server writes only notice and drops turn.
   r.banco[0] = { ...r.banco[0], mensagens: [pergunta, { role: 'assistant', texto: '_Parado a pedido._', quando: Date.now() }] };
   lote.push({ tipo: 'fim', ok: false, t: Date.now() }); andamento.splice(0);
   const visto = `${VISTO.slice(0, 110)}Parado a pedido.`; await inteira(r.p, visto);
@@ -213,10 +213,10 @@ test('página recarregada no meio do turno, depois Parar: o que já tinha chegad
   assert.deepEqual(r.erros, []);
 });
 
-// ---- conversa de card (as rotas da esteira respondidas no navegador), num agente inventado ----
+// ---- card conversation (pipeline routes answered in browser), on invented agent ----
 const CARD = (card = {}) => ({ card: { numero: 7, titulo: 'Mesa', repo: 'casa/app', estado: 'grill', etapa: 'grill', conversa: ID(7), atualizado: '2026-12-10T15:00:00Z', pr: null, motivo: null, esperandoVoce: false, ...card },
   etapas: [{ etapa: 'grill', estado: 'agora' }, { etapa: 'dev', estado: 'falta' }], arquivos: { decisoes: '', spec: '' }, perguntaAberta: null, podeMandarNaMain: false });
-// `ha`: há quanto tempo a etapa começou.
+// `ha`: how long ago stage started.
 async function abrirCard(t, { ha = 0 } = {}) {
   const desde = Date.now() - ha, msgs = [{ role: 'user', texto: 'Fazer a mesa', quando: desde - 60_000 }], estado = { card: CARD() };
   const lote = [{ tipo: 'inicio', t: desde }, { tipo: 'etapa', etapa: 'grill' }], andamento = [{ conversa: ID(7), texto: 'x', agente: COM_CARD, card: 7, etapa: 'grill', desde }];
@@ -226,12 +226,12 @@ async function abrirCard(t, { ha = 0 } = {}) {
   } });
   return { ...r, msgs, estado, lote, andamento };
 }
-test('card (agente inventado): o texto do passo é escrito, a fala gravada chega no meio e continua dele; a que a esteira grava sozinha também é escrita', sem, async (t) => {
+test('card (invented agent): step text is written, written speech arrives midway and continues it; pipeline-written alone also written', sem, async (t) => {
   const r = await abrirCard(t), { msgs, estado, lote, andamento } = r;
   await r.p.locator('.cv-msg.digitando .cv-cartao').waitFor(); await esperar(600); await zerar(r.p);
   lote.push({ tipo: 'parcial', texto: RESPOSTA });
   await r.p.waitForFunction(() => window.__q.at(-1)?.texto.length > 30); await foto(r.p, 'card-no-meio.png');
-  // O passo fecha com a escrita no meio: a fala é gravada e o card segue.
+  // Step closes with writing midway: talk is stored and card goes on.
   lote.push({ tipo: 'fim', t: Date.now() }); msgs.push({ role: 'assistant', texto: RESPOSTA, quando: Date.now() }); andamento.splice(0);
   estado.card = CARD({ estado: 'produto', etapa: 'produto', atualizado: '2026-12-10T15:42:00Z' });
   await inteira(r.p); conferirEscrita(await quadros(r.p, VISTO));
@@ -242,7 +242,7 @@ test('card (agente inventado): o texto do passo é escrito, a fala gravada chega
   assert.deepEqual(r.erros, []);
 });
 
-test('card parado: o que já tinha chegado fica acima do aviso, e a releitura que muda a fala não o tira', sem, async (t) => {
+test('stopped card: what arrived stays above notice, reread changing speech does not remove', sem, async (t) => {
   const r = await abrirCard(t), { msgs, estado, lote, andamento } = r, visto = `${VISTO.slice(0, 110)}Parado a pedido.`;
   await r.p.locator('.cv-msg.digitando .cv-cartao').waitFor(); await esperar(600); await zerar(r.p);
   lote.push({ tipo: 'parcial', texto: RESPOSTA.slice(0, 110) }); await r.p.waitForFunction(() => window.__q.at(-1)?.texto.length > 30);
@@ -255,7 +255,7 @@ test('card parado: o que já tinha chegado fica acima do aviso, e a releitura qu
   assert.deepEqual(r.erros, []);
 });
 
-test('card recarregado no meio do passo: o que já tinha chegado entra inteiro e o resto é escrito; a mensagem lida fecha a fala sem reescrever', sem, async (t) => {
+test('card reloaded mid step: what arrived enters whole and rest written; read message closes speech without rewriting', sem, async (t) => {
   const r = await abrirCard(t, { ha: 60_000 }), { lote } = r, parte = RESPOSTA.slice(0, 110);
   lote.push({ tipo: 'parcial', texto: parte });
   await r.p.waitForFunction(() => window.__q.length); await r.p.reload(); await r.p.waitForFunction(() => window.__q?.length);

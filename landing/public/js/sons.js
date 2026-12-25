@@ -1,14 +1,14 @@
-// Os sons da Revy, feitos na hora com Web Audio: não há arquivo para baixar. Quatro momentos, sempre curtos e baixos.
+// Revy's sounds, made live with Web Audio: no file to download. Four moments, always short and low.
 let ctx = null;
 export const som = { ligado: true };
-const NOTAS = { // [frequência, começo em s, duração em s, volume]
+const NOTAS = { // [frequency, start in s, duration in s, volume]
   enviar: [[523, 0, .07, .11], [784, .045, .1, .1]],
   resposta: [[659, 0, .2, .12], [988, .085, .34, .1]],
   aviso: [[784, 0, .16, .13], [1047, .12, .16, .13], [1319, .24, .46, .12]],
   feito: [[523, 0, .12, .1], [659, .07, .12, .1], [784, .14, .12, .1], [1047, .21, .4, .11]],
 };
-// Só soa depois de um clique ou tecla: antes disso o navegador não deixa, e ninguém quer uma página que apita sozinha.
-export function acordar() { try { ctx ??= new AudioContext(); if (ctx.state === "suspended") ctx.resume(); } catch { /* sem áudio */ } }
+// Only sounds after a click or key: before that the browser does not allow it, and nobody wants a page beeping by itself.
+export function acordar() { try { ctx ??= new AudioContext(); if (ctx.state === "suspended") ctx.resume(); } catch { /* without audio */ } }
 export function tocar(nome) {
   if (!som.ligado || !ctx || ctx.state !== "running") return;
   const t0 = ctx.currentTime + .01;

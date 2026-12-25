@@ -1,5 +1,5 @@
-// Chromium do Claude Code na tela :99 da VPS, com CDP em loopback. O systemd o mantém de pé;
-// o Playwright MCP de cada conversa só conecta (--cdp-endpoint), então a página sobrevive entre mensagens.
+// Claude Code's Chromium on the VPS :99 screen, with CDP on loopback. systemd keeps it up;
+// each conversation's Playwright MCP only connects (--cdp-endpoint), so the page survives between messages.
 import { spawn } from "node:child_process";
 import { homedir } from "node:os";
 import { pathToFileURL } from "node:url";
@@ -7,7 +7,7 @@ import { lerCliente, pastaNavegadorClaudeCode } from "../comum/cliente.mjs";
 
 export function argumentosChromium({ home = homedir(), porta = 9222, cliente = lerCliente() } = {}) {
   return [
-    "--no-sandbox", // o AppArmor da VPS bloqueia userns sem privilégio (o Playwright também passa isto)
+    "--no-sandbox", // the VPS AppArmor blocks unprivileged userns (Playwright also passes this)
     "--remote-debugging-address=127.0.0.1",
     `--remote-debugging-port=${porta}`,
     `--user-data-dir=${pastaNavegadorClaudeCode(cliente, home)}`,

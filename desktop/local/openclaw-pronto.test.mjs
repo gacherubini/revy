@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { extrairComTar, pacoteDaVersao, tarDoSistema } from "./openclaw-pronto.mjs";
 
-test("pacoteDaVersao: acha o tgz da versão pedida pela ficha; outra versão, ficha estragada ou sem pasta dá null", () => {
+test("pacoteDaVersao: finds tgz of requested version by record; other version, broken record or no folder gives null", () => {
   const pasta = mkdtempSync(join(tmpdir(), "oc-pronto-"));
   writeFileSync(join(pasta, "openclaw-2026.9.6.tgz"), "x");
   writeFileSync(join(pasta, "openclaw-2026.9.6.json"), JSON.stringify({ versao: "2026.9.6", entradas: 31000 }));
@@ -19,7 +19,7 @@ test("pacoteDaVersao: acha o tgz da versão pedida pela ficha; outra versão, fi
 
 const SEM_TAR = !["win32", "darwin"].includes(process.platform) || !existsSync(tarDoSistema()) ? "só no Windows e no Mac, com o tar do sistema" : false;
 
-test("extrairComTar: extrai com o tar do Windows e a fração chega a 1; arquivo estragado sai com erro", { skip: SEM_TAR }, async () => {
+test("extrairComTar: extracts with Windows tar, fraction reaches 1; broken file exits with error", { skip: SEM_TAR }, async () => {
   const base = mkdtempSync(join(tmpdir(), "oc-tar-"));
   const origem = join(base, "origem");
   mkdirSync(join(origem, "node_modules", "openclaw"), { recursive: true });
@@ -45,7 +45,7 @@ test("extrairComTar: extrai com o tar do Windows e a fração chega a 1; arquivo
   assert.ok(ruim.stderr.trim());
 });
 
-test("extrairComTar: tar que não existe vira status 1, sem lançar", async () => {
+test("extrairComTar: missing tar becomes status 1, without throwing", async () => {
   const r = await extrairComTar({ tar: join(tmpdir(), "nao-existe", "tar.exe") })("a.tgz", tmpdir());
   assert.equal(r.status, 1);
   assert.match(r.stderr, /ENOENT/);

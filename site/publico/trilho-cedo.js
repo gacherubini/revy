@@ -1,5 +1,5 @@
-// Primeira pintura da barra lateral com o que a última página guardou (trilho-guardado.mjs). Script comum, sem módulo,
-// logo depois do HTML da barra: roda antes da primeira tela, então pessoa, agentes e limites já entram na troca de página.
+// First paint of the sidebar with what the last page kept (trilho-guardado.mjs). Plain script, no module,
+// right after the bar HTML: runs before first screen, so person, agents and limits already enter on page switch.
 (() => {
   try {
     const m = /(?:^|;\s*)painel_vista=([A-Za-z0-9_-]+)/.exec(document.cookie)?.[1]; if (!m) return;
@@ -9,7 +9,7 @@
     const nome = document.getElementById('eu-nome'); if (nome && typeof g.nome === 'string') nome.textContent = g.nome;
     const papel = document.getElementById('eu-papel'); if (papel && typeof g.papel === 'string') papel.textContent = g.papel;
     const ags = document.getElementById('sb-lista'); if (ags && typeof g.agentes === 'string') ags.innerHTML = g.agentes;
-    // Na Conversa o agente do endereço já sai aceso: sem isto o destaque sumia na troca de página e voltava depois.
+    // On Conversation the address agent comes lit: without this the highlight vanished on page switch and returned later.
     if (ags && location.pathname === '/conversa') {
       const q = new URLSearchParams(location.search);
       if (!q.has('abrir')) ags.dataset.atual = q.get('agente') || 'revy';
@@ -25,5 +25,5 @@
       }
       document.documentElement.style.setProperty('--limites-n', String(Number(g.limitesN) || 0));
     }
-  } catch { /* guardado torto: espera a rede */ }
+  } catch { /* crooked stored value: wait for the network */ }
 })();

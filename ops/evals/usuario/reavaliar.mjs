@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// Reavalia, sem modelo e sem custo, uma rodada guardada: node ops/evals/usuario/reavaliar.mjs <rotulo> [--criterios 2] [--passos <pasta>] [--sessoes <json>]
-// Grava <rotulo>-v<N>.json ao lado; o arquivo original nunca é tocado.
-// Notas: `avaliar` roda de novo sobre o texto guardado (até 1.500 caracteres). Com os passos da sessão (campo `sessao`, ou
-// uma lista alinhada em --sessoes para rodadas antigas), as medidas de chamada e erro são refeitas pelo jeito atual de contar.
+// Re-evaluates, without model and without cost, a stored round: node ops/evals/usuario/reavaliar.mjs <label> [--criterios 2] [--passos <folder>] [--sessoes <json>]
+// Writes <label>-v<N>.json alongside; the original file is never touched.
+// Scores: `avaliar` runs again over the stored text (up to 1,500 characters). With the session steps (field `sessao`, or
+// a list aligned in --sessoes for old rounds), the call and error measures are redone by the current way of counting.
 import { readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -20,7 +20,7 @@ export function reavaliar(rodada, { versao = 2, passosDe = () => null } = {}) {
     const eventos = passosDe(r);
     const m = eventos ? medir(eventos, 0) : null;
     const novo = { ...r, ...(m ? { chamadas: m.chamadas, procuras: m.procuras, erros: m.erros, desconhecidas: m.desconhecidas, tentadas: m.tentadas } : {}) };
-    // O texto guardado vai até 1.500 caracteres nas rodadas antigas: cortado, o critério pode não achar o que a resposta tinha.
+    // The stored text goes up to 1,500 characters in old rounds: cut, the criterion may not find what the reply had.
     if (r.erro || !caso) return novo;
     if ((r.texto ?? "").length >= LIMITE_TEXTO_ANTIGO) return { ...novo, reavaliado: false };
     const falhas = avaliar({ ...caso, espera: esperaDe(caso, versao) }, { ferramentas: [], texto: r.texto ?? "", tentadas: novo.tentadas ?? [], chamadas: novo.chamadas, erros: novo.erros, textosAntes: r.textosAntes ?? [] });

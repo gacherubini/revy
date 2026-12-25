@@ -1,9 +1,9 @@
-// Ajuda dos testes que usam o Postgres de verdade (database brain_teste, BRAIN_DB_URL_TESTE).
-// Sem a variável, `semBanco` é o motivo do skip; com ela, cada teste ganha um schema próprio, apagado no fim.
+// Help for tests using real Postgres (database brain_teste, BRAIN_DB_URL_TESTE).
+// Without the variable, `semBanco` is skip reason; with it, each test gets own schema, erased at end.
 import { abrir, migrar } from "../comum/banco.mjs";
 
 export const URL_TESTE = process.env.BRAIN_DB_URL_TESTE;
-// A variável aponta para um database que nunca foi criado (3D000): pula como sem a variável. Postgres parado continua falhando.
+// Variable points to database never created (3D000): skips like without variable. Stopped Postgres still fails.
 const naoCriado = async () => {
   const b = abrir(URL_TESTE);
   try { await b.consultar("select 1"); return false; } catch (e) { return e.cause?.code === "3D000"; } finally { await b.fechar(); }

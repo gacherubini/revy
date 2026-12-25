@@ -1,7 +1,7 @@
-// Bot do Telegram de um agente pelo painel (tela Configurar): conectar, desconectar e o estado. Só o dono chega aqui.
-// O token vai só para o .env do workspace (TELEGRAM_BOT_TOKEN_<ID>); o registro guarda o @ e o id do bot. Nenhuma
-// resposta, erro ou log leva o token. Conectar e desconectar rodam na fila das telas de agentes; se o gateway recusa a
-// config nova, .env e registro voltam ao que eram.
+// An agent's Telegram bot through the dashboard (Settings screen): connect, disconnect and the state. Only the owner gets here.
+// The token goes only to the workspace .env (TELEGRAM_BOT_TOKEN_<ID>); the registry keeps the bot's @ and id. No
+// response, error or log carries the token. Connect and disconnect run in the agent screens' queue; if the gateway refuses the
+// new config, .env and registry go back to what they were.
 import { chmodSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { REVY, botDoAgente, definirBot, idValido, lerAgentes, variavelDoBot } from '../../ops/agente/agentes.mjs';
@@ -23,7 +23,7 @@ const VARIAVEL_REVY = 'TELEGRAM_BOT_TOKEN';
 const MODULO_DESLIGADO = 'Os bots de agente no Telegram não estão ligados neste servidor.';
 const NAO_SUBIU = (feito) => `${feito}, mas o gateway não subiu de novo. Confira o painel de serviços.`;
 
-// O .env de antes, byte a byte, quando ninguém mexeu nele depois desta tela; senão só a linha da variável volta.
+// The previous .env, byte by byte, when nobody touched it after this screen; otherwise only the variable's line comes back.
 function devolverEnv(raiz, variavel, { antes, depois, antigo }) {
   const arquivo = join(raiz, '.env');
   try {
@@ -34,12 +34,12 @@ function devolverEnv(raiz, variavel, { antes, depois, antigo }) {
       if (process.platform !== 'win32') chmodSync(temporario, 0o600);
       return renameSync(temporario, arquivo);
     }
-  } catch { /* cai na troca da linha */ }
+  } catch { /* falls to swapping the line */ }
   definirVariavel(raiz, variavel, antigo ?? null);
 }
 
-// O painel guarda o ambiente da largada e os filhos herdam: depois de mexer no .env, o ambiente deste processo passa a
-// valer o que o arquivo diz (a variável some quando a linha some). Quem lê do ambiente (Saúde, getMe, avisos) vê o novo.
+// The dashboard keeps the start environment and the children inherit it: after touching .env, this process's environment now
+// holds what the file says (the variable vanishes when the line vanishes). Whoever reads from the environment (Health, getMe, notices) sees the new one.
 function sincronizarAmbiente(raiz, ambiente, nomes) {
   if (!ambiente || typeof ambiente !== 'object') return;
   let variaveis = {};
@@ -50,7 +50,7 @@ function sincronizarAmbiente(raiz, ambiente, nomes) {
 const semOcultar = (raiz) => { if (lerCliente(raiz).ocultar.includes('telegram')) throw erro(409, OCULTO); };
 const tokenDaRevy = (raiz) => lerVariaveis(raiz)[VARIAVEL_REVY]?.trim() || '';
 
-// O agente que o painel pode ligar a um bot: id válido, não a Revy, existente.
+// The agent the dashboard may link to a bot: valid id, not Revy, existing.
 function agenteDoBot(raiz, id) {
   if (!idValido(id)) throw erro(400, 'Agente inválido.');
   if (id === REVY) throw erro(400, 'A Revy usa o bot principal; não tem bot de agente.');
@@ -59,7 +59,7 @@ function agenteDoBot(raiz, id) {
   return { registro, agente: registro[id] };
 }
 
-// getMe guardado por 5 min por agente (como site/servidor/telegram.mjs). A chave leva o id do bot: outro bot não herda.
+// getMe kept for 5 min per agent (like site/servidor/telegram.mjs). The key carries the bot id: another bot does not inherit.
 const guardados = new Map();
 const chave = (raiz, id) => `${raiz}\u0000${id}`;
 
@@ -71,8 +71,8 @@ async function reiniciarComAviso(reiniciar, feito) {
   return undefined;
 }
 
-// O bot da Revy: um só por instalação, no .env como TELEGRAM_BOT_TOKEN. Não precisa do módulo dos bots de agente.
-// `aoMudar` roda quando o .env muda (e quando volta): o servidor zera o cache do getMe e cancela o pareamento em curso.
+// Revy's bot: only one per installation, in .env as TELEGRAM_BOT_TOKEN. Does not need the agent bots module.
+// `aoMudar` runs when .env changes (and when it reverts): the server clears the getMe cache and cancels the pairing in progress.
 async function conectarRevy({ raiz, token, regenerar, reiniciar, buscar, env, aoMudar = () => {} }) {
   semOcultar(raiz);
   const registro = lerAgentes(raiz);
@@ -85,7 +85,7 @@ async function conectarRevy({ raiz, token, regenerar, reiniciar, buscar, env, ao
   const arquivoEnv = join(raiz, '.env'), envAntes = lerTexto(arquivoEnv), antigo = lerVariaveis(raiz)[VARIAVEL_REVY];
   let envDepois = null;
   const desfazer = () => {
-    if (envDepois !== null) { try { devolverEnv(raiz, VARIAVEL_REVY, { antes: envAntes, depois: envDepois, antigo }); } catch { /* o ambiente abaixo segue o arquivo */ } }
+    if (envDepois !== null) { try { devolverEnv(raiz, VARIAVEL_REVY, { antes: envAntes, depois: envDepois, antigo }); } catch { /* the environment below follows the file */ } }
     sincronizarAmbiente(raiz, env, [VARIAVEL_REVY]);
   };
   try { definirVariavel(raiz, VARIAVEL_REVY, limpo); envDepois = lerTexto(arquivoEnv); }
@@ -102,7 +102,7 @@ async function conectarRevy({ raiz, token, regenerar, reiniciar, buscar, env, ao
   return { telegram: { usuario: lido.usuario }, falta: faltaDaConta(raiz), mexidos: [], ...(aviso && { aviso }) };
 }
 
-// "pessoa": há bot, mas o dono ainda não ligou a conta dele (sem telegram.id, a Revy não responde a ninguém).
+// "pessoa": there is a bot, but the owner has not yet linked their account (without telegram.id, Revy answers nobody).
 function contaDoDono(raiz) {
   let perfil;
   try { perfil = donoDoTelegram(lerPessoas(raiz))?.[1]; } catch { perfil = undefined; }
@@ -110,8 +110,8 @@ function contaDoDono(raiz) {
 }
 const faltaDaConta = (raiz) => contaDoDono(raiz).tem ? null : 'pessoa';
 
-// Tira a variável, regenera (a config nova não cita mais o token; volta a linha se o gateway recusar) e reinicia.
-// A conta do dono, o grupo e os tópicos ficam em config/pessoas.json.
+// Removes the variable, regenerates (the new config no longer cites the token; the line comes back if the gateway refuses) and restarts.
+// The owner's account, group and topics stay in config/pessoas.json.
 async function desconectarRevy({ raiz, regenerar, reiniciar, env, aoMudar = () => {} }) {
   if (!Object.hasOwn(lerVariaveis(raiz), VARIAVEL_REVY)) return { telegram: null, mexidos: [] };
   const arquivoEnv = join(raiz, '.env'), envAntes = lerTexto(arquivoEnv), antigo = lerVariaveis(raiz)[VARIAVEL_REVY];
@@ -121,7 +121,7 @@ async function desconectarRevy({ raiz, regenerar, reiniciar, env, aoMudar = () =
   guardados.delete(chave(raiz, REVY)); aoMudar();
   try { await regenerar(); }
   catch {
-    try { devolverEnv(raiz, VARIAVEL_REVY, { antes: envAntes, depois: envDepois, antigo }); } catch { /* o ambiente abaixo segue o arquivo */ }
+    try { devolverEnv(raiz, VARIAVEL_REVY, { antes: envAntes, depois: envDepois, antigo }); } catch { /* the environment below follows the file */ }
     sincronizarAmbiente(raiz, env, [VARIAVEL_REVY]); aoMudar();
     await regenerar().catch(() => {});
     throw erro(500, 'O gateway recusou; o bot continua conectado.');
@@ -140,10 +140,10 @@ export function conectarTelegram({ raiz, id, token, regenerar, reiniciar, buscar
     const lido = await lerBot(limpo, { buscar });
     if (!lido.ok) throw lido.motivo === 'rede' ? erro(502, SEM_TELEGRAM) : erro(400, TOKEN_RUIM);
     if (!lido.usuario) throw erro(400, TOKEN_RUIM);
-    // O mesmo bot em dois agentes (ou no da Revy) faria duas contas do gateway lerem as mesmas mensagens.
+    // The same bot on two agents (or on Revy's) would make two gateway accounts read the same messages.
     const outro = Object.entries(registro).find(([outroId, a]) => outroId !== id && botDoAgente(a)?.id === lido.id);
     if (outro) throw erro(409, `Esse bot já está ligado a ${outro[1].nome}.`);
-    // O getMe já conferiu que o id do bot é o número antes do ":" do token; o da Revy sai do token dela do mesmo jeito.
+    // getMe already checked that the bot id is the number before ":" in the token; Revy's comes from its token the same way.
     const tokenRevy = lerVariaveis(raiz).TELEGRAM_BOT_TOKEN?.trim() || env?.TELEGRAM_BOT_TOKEN?.trim() || '';
     if (tokenRevy && tokenRevy.split(':')[0] === String(lido.id)) throw erro(409, `Esse bot já está ligado a ${registro[REVY].nome}.`);
 
@@ -151,7 +151,7 @@ export function conectarTelegram({ raiz, id, token, regenerar, reiniciar, buscar
     const envAntes = lerTexto(arquivoEnv), regAntes = lerTexto(arquivoReg), antigo = lerVariaveis(raiz)[variavel];
     let envDepois = null;
     const desfazer = () => {
-      if (envDepois !== null) { try { devolverEnv(raiz, variavel, { antes: envAntes, depois: envDepois, antigo }); } catch { /* o registro abaixo também volta */ } }
+      if (envDepois !== null) { try { devolverEnv(raiz, variavel, { antes: envAntes, depois: envDepois, antigo }); } catch { /* the registry below also reverts */ } }
       devolver(arquivoReg, regAntes);
     };
     try {
@@ -164,26 +164,26 @@ export function conectarTelegram({ raiz, id, token, regenerar, reiniciar, buscar
     try { await regenerar(); }
     catch {
       desfazer(); sincronizarAmbiente(raiz, env, [variavel]);
-      // O gateway.sh já trocou a config pela recusada antes de validar: gera de novo, agora com o .env e o registro de antes.
+      // gateway.sh already swapped the config for the refused one before validating: generates again, now with the previous .env and registry.
       await regenerar().catch(() => {});
       throw erro(500, 'O gateway recusou; nada foi salvo.');
     }
-    // O pareamento que corria pelo bot de antes valia para ele: o código morre com a troca.
+    // The pairing that was running through the previous bot was for it: the code dies with the swap.
     cancelarPareamento(raiz, id);
-    // Conta nova ou token novo só valem com o gateway reiniciado (o reload a quente só pega bindings).
+    // A new account or new token only counts with the gateway restarted (hot reload only picks up bindings).
     const aviso = await reiniciarComAviso(reiniciar, 'Conectado');
     const falta = faltaDaConta(raiz);
     return { telegram: { usuario: lido.usuario }, ...(falta && { falta }), mexidos: [relativo.agentes], ...(aviso && { aviso }) };
   });
 }
 
-// Tira o bloco, regenera (volta o bloco se o gateway recusar), tira a variável do .env e reinicia o gateway.
-// Funciona com o módulo desligado: é o caminho para limpar um bot que ficou.
+// Removes the block, regenerates (the block comes back if the gateway refuses), removes the variable from .env and restarts the gateway.
+// Works with the module off: it is the way to clean a leftover bot.
 export function desconectarTelegram({ raiz, id, regenerar, reiniciar, env = process.env, aoMudar }) {
   if (id === REVY) return naFila(raiz, () => desconectarRevy({ raiz, regenerar, reiniciar, env, aoMudar }));
   return naFila(raiz, async () => {
     const { agente } = agenteDoBot(raiz, id), variavel = variavelDoBot(id);
-    // Nada ligado (clique repetido): sem config nova nem gateway reiniciado.
+    // Nothing linked (repeated click): no new config or gateway restart.
     if (!botDoAgente(agente) && !Object.hasOwn(lerVariaveis(raiz), variavel)) return { telegram: null, mexidos: [relativo.agentes] };
     const arquivoReg = arquivoAgentes(raiz), regAntes = lerTexto(arquivoReg);
     try { definirBot(raiz, id, null); }
@@ -201,17 +201,17 @@ export function desconectarTelegram({ raiz, id, regenerar, reiniciar, env = proc
   });
 }
 
-// O @ e o link do bot do agente pelo registro, sem rede; null sem bot. Valida o agente como as outras rotas.
+// The agent bot's @ and link from the registry, without network; null without bot. Validates the agent like the other routes.
 export function botDaTela(raiz, id) {
   if (id === REVY) throw erro(400, 'Use botDaRevy para a Revy.');
   const bot = botDoAgente(agenteDoBot(raiz, id).agente);
   return bot ? { usuario: bot.usuario, link: `https://t.me/${bot.usuario}` } : null;
 }
 
-// O que o bloco Telegram do Configurar mostra: o bot, se ele responde ao getMe com o token do .env e, sem bot, a
-// sugestão de nome e @ para o BotFather. `conectado` é null quando não deu para conferir (rede, 429, 5xx): não vira
-// "recusado" e não fica guardado, para o próximo pedido perguntar de novo. Com o módulo desligado, ou o Telegram em `ocultar`, dá 409 e a tela some,
-// a não ser que um bot tenha ficado: aí o estado volta, para o dono poder desconectar.
+// What the Telegram block of Settings shows: the bot, whether it answers getMe with the .env token and, without a bot, the
+// name and @ suggestion for BotFather. `conectado` is null when it could not be checked (network, 429, 5xx): does not become
+// "refused" and is not kept, so the next request asks again. With the module off, or Telegram in `ocultar`, gives 409 and the screen vanishes,
+// unless a bot was left: then the state comes back, for the owner to disconnect.
 export async function estadoTelegram({ raiz, id, buscar, agora = Date.now() }) {
   if (id === REVY) return estadoDaRevy({ raiz, buscar, agora });
   const { agente } = agenteDoBot(raiz, id);
@@ -233,13 +233,13 @@ export async function estadoTelegram({ raiz, id, buscar, agora = Date.now() }) {
       }
     }
   }
-  // O mesmo formato da Revy: sem a conta do dono ligada, o gateway não sobe a conta do bot do agente (ops/agente/config.mjs),
-  // então o bot existe mas não responde; a tela pede o pareamento, que pode ser feito pelo próprio bot do agente.
+  // The same format as Revy's: without the owner's account linked, the gateway does not start the agent bot's account (ops/agente/config.mjs),
+  // so the bot exists but does not answer; the screen asks for pairing, which can be done through the agent's own bot.
   const conta = contaDoDono(raiz);
   return { configurado: Boolean(salvo), bot, conectado, falta: salvo && !conta.tem ? 'pessoa' : null, grupo: conta.grupo, sugestao: bot ? null : sugestaoDeBot({ id, nome: agente.nome }) };
 }
 
-// O bot da Revy pelo token do .env: o @ e o link vêm do getMe (a Revy não tem bot no registro). Sem conferir (rede), bot null.
+// Revy's bot from the .env token: the @ and link come from getMe (Revy has no bot in the registry). Without checking (network), bot null.
 async function lerBotDaRevy({ raiz, buscar, agora }) {
   const token = tokenDaRevy(raiz);
   if (!token) return { configurado: false, bot: null, conectado: false };
@@ -260,7 +260,7 @@ async function estadoDaRevy({ raiz, buscar, agora }) {
   return { revy: true, configurado, bot, conectado, falta: configurado && !conta.tem ? 'pessoa' : null, grupo: conta.grupo, sugestao: configurado ? null : sugestaoDeBot({ id: REVY, nome }) };
 }
 
-// O link do bot da Revy para o QR da tela. null sem token ou sem como conferir.
+// The Revy bot link for the screen's QR. null without token or without a way to check.
 export async function botDaRevy({ raiz, buscar, agora = Date.now() }) {
   semOcultar(raiz);
   return (await lerBotDaRevy({ raiz, buscar, agora })).bot;

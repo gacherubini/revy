@@ -1,6 +1,6 @@
-// Quadro de leads do agente de Prospecção: a faixa Hoje, os cards em 5 colunas, a conversa de um lead com Assumir e Devolver,
-// e a Busca. Relê a cada 10 s com a aba à vista. Nome de loja, cidade e mensagem são texto de fora: entram sempre por
-// textContent, nunca por innerHTML.
+// Prospecting agent lead board: the Today strip, cards in 5 columns, a lead's conversation with Take over and Hand back,
+// and Search. Rereads every 10 s with the tab in view. Shop name, city and message are outside text: always enter by
+// textContent, never innerHTML.
 const PERIODO = 10_000;
 const CANAL = { whatsapp: 'WhatsApp', instagram: 'Instagram' };
 const VAZIO = { fila: 'Ninguém na fila.', abordado: 'Ninguém esperando resposta.', interessado: 'Nenhuma conversa aberta.', cliente: 'Nenhum cliente ainda.', perdido: 'Nenhum perdido.' };
@@ -11,7 +11,7 @@ const agente = new URLSearchParams(location.search).get('agente') || '';
 const rota = (acao) => `/api/prospeccao/${encodeURIComponent(agente)}/${acao}`;
 const estreita = matchMedia('(max-width:900px)');
 
-// `quando` em ISO → "há 2 h". O <time> guarda a data, e a releitura só troca o texto.
+// `quando` in ISO → "2 h ago". The <time> keeps the date, and reread only swaps the text.
 function desde(quando) {
   const t = Date.parse(quando ?? '');
   if (!Number.isFinite(t)) return '';
@@ -33,18 +33,18 @@ async function pedir(url, corpo) {
   if (dados.csrf) csrf = dados.csrf;
   return dados;
 }
-// O que chega depois de a pessoa fechar a conversa ou a janela vai para o quadro. Sem linhas, some.
+// What arrives after the person closes the conversation or window goes to the board. Without lines, vanishes.
 function avisar(...linhas) { $('recado-texto').replaceChildren(...linhas.map((l) => el('p', '', l))); $('recado').hidden = !linhas.length; }
-// Botão desligado perde o foco para a página; só volta se a pessoa não foi para outro lugar.
+// A disabled button loses focus to the page; only returns if the person did not go elsewhere.
 const devolverFoco = (botao) => { if ([document.body, botao.closest('dialog')].includes(document.activeElement)) botao.focus(); };
 const mostrarFalha = (id, texto) => { $(id).textContent = texto ?? ''; $(id).hidden = !texto; };
 
 // ---------- cards ----------
-let quadro = null; // a última leitura boa deste filtro; null = nada para mostrar
-let nichos = []; // os do filtro, pausados também; não dependem dele: ficam quando o quadro sai
-let soEsperando = false; // filtro "Esperando você": só no navegador
-let desenhado = ''; // o que está na tela, para a releitura igual não mexer em nada
-const abertos = new Map(); // coluna → quantos cards além do lote
+let quadro = null; // the last good read of this filter; null = nothing to show
+let nichos = []; // the filter's ones, paused too; do not depend on it: stay when the board leaves
+let soEsperando = false; // "Waiting for you" filter: only in the browser
+let desenhado = ''; // what is on screen, so an equal reread changes nothing
+const abertos = new Map(); // column → how many cards beyond the batch
 const lote = () => (estreita.matches ? 5 : 8);
 const nomeDe = (l) => l.nomeExibicao || l.nome;
 const nomeDoNicho = (slug) => nichos.find((n) => n.slug === slug)?.nome;
@@ -66,7 +66,7 @@ function cartao(l) {
   b.addEventListener('click', () => abrirLead(l));
   return b;
 }
-// A Fila fica na ordem de saída; nas outras, primeiro quem espera a pessoa e depois o contato mais recente.
+// Queue stays in send order; in the others, first who waits for the person and then the most recent contact.
 const porUrgencia = (a, b) => b.marcas.aguardandoVoce - a.marcas.aguardandoVoce || String(b.ultimoContato ?? '').localeCompare(String(a.ultimoContato ?? ''));
 
 function desenhar() {
@@ -106,7 +106,7 @@ function desenhar() {
 }
 const focarCard = (id) => $('colunas').querySelector(`[data-id="${id}"]`)?.focus({ preventScroll: true });
 
-// Troca as opções sem perder a escolha, se ela ainda existe.
+// Swaps options without losing the choice, if it still exists.
 function opcoes(select, lista) {
   const antes = select.value;
   select.replaceChildren(...lista.map((n) => { const o = el('option', '', n.nome); o.value = n.slug; return o; }));
@@ -118,7 +118,7 @@ function trocarNichos(novos) {
   opcoes($('filtro-nicho'), [{ slug: '', nome: 'Todos os nichos' }, ...nichos]);
 }
 
-// ---------- Hoje e última busca ----------
+// ---------- Today and last search ----------
 function desenharHoje(h) {
   const item = (nome, valor, n, classe = '') => { const d = el('div', n ? classe : 'zero'); d.append(el('dt', '', nome), el('dd', '', valor)); return d; };
   const retomar = h.devidos.lembrete + h.devidos.followUp;
@@ -130,7 +130,7 @@ function desenharHoje(h) {
     item('Aguardando você', String(h.aguardandoVoce), h.aguardandoVoce, 'atencao'));
 }
 
-// O erro gravado é técnico (pode ter caminho e comando): a tela diz só o que a pessoa pode fazer.
+// The stored error is technical (may have path and command): the screen says only what the person can do.
 function porQueFalhou(erro) {
   if (/Docker/.test(erro ?? '')) return 'Falta preparar o servidor para buscar no Maps.';
   if (/passou de 20 min/.test(erro ?? '')) return 'O Maps demorou demais. Tente uma cidade por vez.';
@@ -150,8 +150,8 @@ function fraseDaBusca(b) {
 }
 function trocarTexto(alvo, texto) { if (alvo.textContent !== texto) alvo.textContent = texto; }
 
-// ---------- leitura ----------
-let volta = 0; // só a leitura mais nova desenha: filtro trocado no meio não recebe a resposta do filtro antigo
+// ---------- reading ----------
+let volta = 0; // only the newest read draws: a filter swapped midway does not get the old filter's response
 async function ler() {
   if (!agente) return;
   const minha = ++volta;
@@ -162,12 +162,12 @@ async function ler() {
     const { csrf: _, ...lido } = l.value;
     quadro = lido;
     trocarNichos(lido.nichos);
-    // Nesta entrega só há um canal: sem lead de outro e sem filtro escolhido, o filtro de canal não aparece.
+    // In this delivery there is only one channel: without a lead of another and no chosen filter, the channel filter does not appear.
     $('filtro-canal').parentElement.hidden = !$('filtro-canal').value && new Set((lido.leads ?? []).map((x) => x.canal)).size < 2;
     $('filtros').hidden = false; $('abrir-busca').hidden = false; $('quadro-erro').hidden = true;
   } else falhou(`${l.reason.message}${quadro ? ' Os cards abaixo são da última leitura.' : ''}`);
   desenhar();
-  // Com o quadro inteiro fora, o erro dele basta; os outros dois só falam quando a falha é só deles.
+  // With the whole board out, its error is enough; the other two only speak when the failure is theirs alone.
   const foraDoAr = l.status === 'rejected';
   if (h.status === 'fulfilled') desenharHoje(h.value);
   $('hoje').hidden = h.status === 'rejected'; $('hoje-erro').hidden = h.status === 'fulfilled' || foraDoAr;
@@ -183,7 +183,7 @@ function falhou(texto) { trocarTexto($('quadro-erro-texto'), texto); $('quadro-e
 
 let pedindoLote = false;
 $('filtro-espera').addEventListener('click', () => { soEsperando = !soEsperando; pedindoLote = false; mostrarFalha('lote-erro'); abertos.clear(); desenhar(); });
-// Dois toques: o primeiro pede a confirmação no próprio botão, o segundo devolve.
+// Two taps: the first asks confirmation on the button itself, the second hands back.
 $('devolver-lote').addEventListener('click', async () => {
   const b = $('devolver-lote'), ids = quadro.leads.filter((l) => l.esperando && l.etapa !== 'perdido').map((l) => l.id);
   if (!pedindoLote) { pedindoLote = true; b.textContent = `Confirmar: devolver ${ids.length}`; setTimeout(() => { if (pedindoLote) { pedindoLote = false; desenhar(); } }, 6000); return; }
@@ -201,7 +201,7 @@ $('filtro-canal').addEventListener('change', filtrar);
 $('quadro-tentar').addEventListener('click', () => ler());
 estreita.addEventListener('change', desenhar);
 
-// ---------- a conversa do lead ----------
+// ---------- the lead conversation ----------
 let aberto = null, conversaNaTela = '';
 function desenharLead(l) {
   aberto = l;
@@ -212,7 +212,7 @@ function desenharLead(l) {
   $('lead-assumir').textContent = l.marcas.assumida ? 'Devolver' : 'Assumir';
   desenharPassagem(l);
 }
-// Os botões que cabem na etapa: cliente sai de abordada e das conversas; entregue, só do cliente; perdido não vale para cliente.
+// Buttons fitting the stage: client leaves approached and conversations; delivered, only from client; lost does not apply to client.
 const CONVERSA = ['abordada', 'respondeu', 'viu-exemplo', 'viu-print', 'negociando', 'call'];
 let formAberto = null;
 function desenharPassagem(l) {
@@ -226,7 +226,7 @@ function desenharPassagem(l) {
 }
 function fala(m) {
   const li = el('li', `fala${m.deMim ? ' minha' : ''}`);
-  // O banco guarda um marcador no lugar da chave PIX.
+  // The database keeps a marker in place of the PIX key.
   li.append(el('small', '', `${m.deMim ? 'Enviada' : 'Loja'} · ${dataHora.format(m.ts)}`), el('p', '', m.texto ? m.texto.replaceAll('{{pix}}', '[chave PIX]') : 'Mensagem sem texto.'));
   return li;
 }
@@ -245,7 +245,7 @@ async function lerConversa() {
   let lido, falha;
   try { lido = await pedir(rota(`lead?id=${id}`)); } catch (e) { falha = e; }
   if (minha !== voltaDaConversa || aberto?.id !== id) return;
-  // Abre na mais nova; depois só desce se a pessoa já estava no fim.
+  // Opens at the newest; then only scrolls down if the person was already at the end.
   const rolo = $('lead-rolo'), noFim = !conversaNaTela || rolo.scrollHeight - rolo.scrollTop - rolo.clientHeight < 40;
   const descer = () => { if (noFim) rolo.scrollTop = rolo.scrollHeight; };
   $('conversa-carregando').hidden = true;
@@ -268,7 +268,7 @@ const FORMS = {
   cliente: { rotulo: 'Quanto foi combinado, em reais? (opcional)', ok: 'Virou cliente', campo: { inputMode: 'decimal', placeholder: 'ex.: 847' } },
   perdido: { rotulo: 'Por que foi perdido?', ok: 'Marcar como perdido', campo: { required: true, maxLength: 300 } },
 };
-// Aceita 847, 847,50 e 1.000,50 (ponto de milhar).
+// Accepts 847, 847,50 and 1.000,50 (thousands dot).
 const reais = (v) => Number(/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(v) ? v.replaceAll('.', '').replace(',', '.') : v.replace(',', '.'));
 const CORPO = { cliente: (v) => (v ? { preco: reais(v) } : {}), perdido: (v) => ({ motivo: v }) };
 function abrirForm(qual) {
@@ -310,10 +310,10 @@ $('conversa-tentar').addEventListener('click', () => lerConversa());
 $('lead-assumir').addEventListener('click', async () => {
   const botao = $('lead-assumir'), { id, marcas } = aberto, nome = nomeDe(aberto), comFoco = document.activeElement === botao;
   botao.disabled = true; mostrarFalha('lead-acao-erro'); avisar();
-  voltaDaConversa++; // a leitura que já saiu traria a marca antiga
+  voltaDaConversa++; // the read already sent would bring the old mark
   try {
     const { lead } = await pedir(rota('lead/assumir'), { id, assumir: !marcas.assumida });
-    // De novo: uma releitura pode ter saído no meio do pedido, com a marca antiga.
+    // Again: a reread may have left mid-request, with the old mark.
     if (aberto?.id === id) { voltaDaConversa++; desenharLead(lead); }
     ler();
   } catch (e) {
@@ -323,8 +323,8 @@ $('lead-assumir').addEventListener('click', async () => {
 });
 $('lead').addEventListener('close', () => { const id = aberto?.id; aberto = null; focarCard(id); });
 
-// ---------- Pausar e Retomar ----------
-// Pausado é do agente, não do lead: nenhuma abertura nem lembrete sai; as respostas continuam.
+// ---------- Pause and Resume ----------
+// Paused is the agent's, not the lead's: no opening or reminder goes out; replies go on.
 let mudandoPausa = false, pausado = false;
 function desenharPausa(sim) {
   pausado = sim;
@@ -339,8 +339,8 @@ $('pausar').addEventListener('click', async () => {
   finally { mudandoPausa = false; b.disabled = false; if (comFoco) devolverFoco(b); }
 });
 
-// ---------- a Busca ----------
-// Só o que a Busca aceita: nicho ativo e as cidades dele. null = ainda não deu para ler.
+// ---------- Search ----------
+// Only what Search accepts: active niche and its cities. null = could not read yet.
 let opcoesDaBusca = null, enviando = false, abertura = 0;
 function trocarOpcoesDaBusca(novas) {
   if (JSON.stringify(novas) === JSON.stringify(opcoesDaBusca)) return;
@@ -373,7 +373,7 @@ $('busca-form').addEventListener('submit', async (e) => {
   try {
     const { avisos } = await pedir(rota('buscar'), { nicho: $('busca-nicho').value, cidade: $('busca-cidade').value });
     const linhas = avisos.length ? ['A busca começou, mas atenção:', ...avisos] : [];
-    if (naJanela()) $('busca-cidade').value = ''; // fechada e reaberta, a cidade já é a da próxima busca
+    if (naJanela()) $('busca-cidade').value = ''; // closed and reopened, the city is already the next search's
     if (!naJanela()) avisar(...linhas);
     else if (linhas.length) {
       $('busca-avisos').replaceChildren(...linhas.map((l) => el('p', '', l)));
@@ -390,7 +390,7 @@ $('busca-fechar').addEventListener('click', () => $('busca').close());
 $('lead-fechar').addEventListener('click', () => $('lead').close());
 for (const id of ['lead', 'busca']) $(id).addEventListener('click', (e) => { if (e.target === $(id)) $(id).close(); });
 
-// Releitura a cada 10 s só com a aba à vista; escondida ou deixada, o relógio para.
+// Reread every 10 s only with the tab in view; hidden or left, the clock stops.
 let relogio = null;
 function parar() { if (relogio !== null) { clearTimeout(relogio); relogio = null; } }
 function agendar() { parar(); if (!document.hidden) relogio = setTimeout(async () => { relogio = null; await ler(); agendar(); }, PERIODO); }
@@ -402,6 +402,6 @@ if (!agente) {
   falhou('Abra o quadro pela conversa do agente.');
   $('quadro-tentar').hidden = true; $('quadro-status').textContent = ''; $('quadro').removeAttribute('aria-busy');
 } else {
-  pedir(`/api/agentes?id=${encodeURIComponent(agente)}`).then((r) => { $('quadro-agente').textContent = r.agentes[0].nome; }).catch(() => { /* o quadro vale sem o nome */ });
+  pedir(`/api/agentes?id=${encodeURIComponent(agente)}`).then((r) => { $('quadro-agente').textContent = r.agentes[0].nome; }).catch(() => { /* the board holds without the name */ });
   ler().then(agendar);
 }

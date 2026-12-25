@@ -1,5 +1,5 @@
-// O card que não pode ficar preso: banco que pisca, painel que cai, processo órfão, vaga que some, login vencido. Banco de teste e
-// `rodarEtapa` falso. Cada teste nasceu de um defeito provado na auditoria de 22 dez 2026.
+// The card that cannot get stuck: flickering database, crashing dashboard, orphan process, vanishing slot, expired login. Test database and
+// fake `rodarEtapa`. Each test born from a defect proven in the 22 Dec 2026 audit.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -35,8 +35,8 @@ async function ate(cond, ms = 5000) {
   }
 }
 
-// `rodar(o, n)`: o papel do claude, em qualquer etapa. `relogio.ms`: a hora da esteira, que o teste adianta. `onde`: a raiz e a home de
-// outra montagem (o painel que subiu de novo no mesmo workspace).
+// `rodar(o, n)`: claude's role, in any stage. `relogio.ms`: pipeline time, which test advances. `onde`: root and home of
+// another assembly (dashboard restarted on same workspace).
 function montar(t, banco, { rodar = async () => DEV, ciclo = {}, etapas = { qa: false, review: false, seguranca: false }, onde = null, login = null, ...extra } = {}) {
   const raiz = onde?.raiz ?? pasta(t, "rob-raiz-"), home = onde?.home ?? pasta(t, "rob-home-");
   if (!onde) {
@@ -67,7 +67,7 @@ function montar(t, banco, { rodar = async () => DEV, ciclo = {}, etapas = { qa: 
     temporizador: { definir: (fn, ms) => ({ fn, ms }), limpar: () => {} },
     ...extra,
   });
-  // Encerra o que ficou aberto antes de o banco de teste sair.
+  // Closes what stayed open before the test database goes.
   t.after(async () => { for (const c of await listarCards(banco).catch(() => [])) await esteira.cancelar(c.numero).catch(() => {}); });
   return { raiz, home, esteira, chamadas, falas, relogio };
 }
@@ -76,16 +76,16 @@ async function cardEm(m, banco, campos = {}) {
   writeFileSync(join(pastaDeTrabalho(m.raiz, c.numero), "spec.md"), SPEC);
   return mudar(banco, c.numero, { estado: "na-fila", etapa: "dev", despacho: randomUUID(), tipo: "feature", tamanho: "medio", tela: false, ...campos });
 }
-// Um tique com o minuto do relógio do painel passado.
+// A tick with the dashboard clock minute passed.
 const minuto = async (m) => { m.relogio.ms += 60_000; await m.esteira.tique(); await new Promise((r) => setTimeout(r, 30)); };
 const tipos = async (banco, numero, tipo) => (await eventos(banco, numero)).filter((e) => e.tipo === tipo);
-// O banco que cai: `queda.fora` recusa tudo, como o Postgres reiniciando.
+// The falling database: `queda.fora` refuses everything, like Postgres restarting.
 function comQueda(banco) {
   const queda = { fora: false };
   return { queda, banco: { ...banco, consultar: (...a) => (queda.fora ? Promise.reject(Object.assign(new Error("Banco fora do ar"), { status: 503 })) : banco.consultar(...a)) } };
 }
 
-test("banco que cai no fim da etapa: o card fica sem dono e o segundo tique o devolve à fila; ele chega à PR", { skip: semBanco }, async (t) => {
+test("database dropping at stage end: card left without owner and second tick returns it to queue; it reaches PR", { skip: semBanco }, async (t) => {
   const real = await bancoDeTeste(t, { migrado: true }), { banco, queda } = comQueda(real);
   const m = montar(t, banco, { rodar: async (_, n) => { if (n === 1) queda.fora = true; return DEV; } });
   const c = await cardEm(m, real);
@@ -99,7 +99,7 @@ test("banco que cai no fim da etapa: o card fica sem dono e o segundo tique o de
   assert.equal(m.chamadas[1].primeira, false, "segue na mesma sessão");
 });
 
-test("dois tiques em seguida, sem o tempo passar, não bastam para dar o card por perdido", { skip: semBanco }, async (t) => {
+test("two ticks in a row, without time passing, are not enough to call card lost", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const m = montar(t, banco);
   const c = await cardEm(m, banco, { estado: "fazendo" });
@@ -107,7 +107,7 @@ test("dois tiques em seguida, sem o tempo passar, não bastam para dar o card po
   assert.equal((await lerCard(banco, c.numero)).estado, "fazendo");
 });
 
-test("Grill sem dono: reabre na mesma sessão no segundo tique; com pergunta aberta ou sem repo, espera", { skip: semBanco }, async (t) => {
+test("ownerless Grill: reopens same session on second tick; with open question or no repo, waits", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const m = montar(t, banco, { rodar: nunca });
   const despacho = randomUUID(), sessao = randomUUID();
@@ -122,7 +122,7 @@ test("Grill sem dono: reabre na mesma sessão no segundo tique; com pergunta abe
   for (const c of [comPergunta, semRepo]) assert.equal((await lerCard(banco, c.numero)).despacho, c.despacho, "não mexeu");
 });
 
-test("card vivo nunca é dado por perdido: etapa rodando, checagem, PR abrindo, processo fechando, indo para a main e resposta que espera a vaga", { skip: semBanco }, async (t) => {
+test("live card never called lost: stage running, check, PR opening, process closing, going to main and answer waiting slot", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const quatro = async (m) => { for (let i = 0; i < 4; i++) await minuto(m); };
   const intacto = async (m, c, nome, chamadas = 1) => {
@@ -134,7 +134,7 @@ test("card vivo nunca é dado por perdido: etapa rodando, checagem, PR abrindo, 
     assert.equal((await tipos(banco, c.numero, "recuperado")).length, 0, nome);
     await m.esteira.cancelar(c.numero);
   };
-  { // `vivas`: o claude do Dev e o do Grill.
+  { // `vivas`: the Dev claude and the Grill one.
     const m = montar(t, banco, { rodar: nunca });
     const c = await cardEm(m, banco); await m.esteira.tique(); await ate(() => m.chamadas.length === 1);
     await intacto(m, c, "Dev rodando");
@@ -142,18 +142,18 @@ test("card vivo nunca é dado por perdido: etapa rodando, checagem, PR abrindo, 
     await ate(() => m.chamadas.length === 2);
     await intacto(m, g, "Grill rodando");
   }
-  { // `vivas` sozinha: a rodada espera a vaga do computador e o claude ainda nem abriu.
+  { // `vivas` alone: the run waits for the computer slot and claude has not even opened.
     const m = montar(t, banco, { vagas: { livres: () => 1, tentar: () => null, esperar: () => () => {} } });
     const c = await cardEm(m, banco); await m.esteira.tique(); await ate(async () => (await lerCard(banco, c.numero)).sessao);
     await intacto(m, c, "esperando a vaga do computador", 0);
   }
-  { // Pergunta aberta com o processo vivo.
+  { // Open question with live process.
     const m = montar(t, banco, { rodar: async (o) => { await o.aoPergunta({ id: "q", perguntas: [] }); return nunca(); } });
     const g = await m.esteira.criarCard({ pessoa: "gustavo", agente: "dev", repo: "gustavocardoso/x", pedido: "Pergunta" });
     await ate(() => m.esteira.perguntaAberta(g.numero).length === 1);
     await intacto(m, g, "pergunta aberta");
   }
-  { // `fases`: a checagem, e a PR do Retomar, que não tem rodada nenhuma.
+  { // `fases`: the check, and Resume's PR, which has no run.
     let checando = false;
     const m = montar(t, banco, { checagem: { rodarChecagem: () => { checando = true; return nunca(); } } });
     const c = await cardEm(m, banco); await m.esteira.tique(); await ate(() => checando);
@@ -168,7 +168,7 @@ test("card vivo nunca é dado por perdido: etapa rodando, checagem, PR abrindo, 
     assert.equal(m.esteira.vivo(c.numero), false, "a PR do Retomar corre sem rodada");
     await intacto(m, c, "PR do Retomar", 0);
   }
-  { // `rodando`: a rodada saiu, o processo ainda fecha (o rodarEtapa não voltou).
+  { // `rodando`: the run left, the process still closes (rodarEtapa not back).
     let fechar;
     const m = montar(t, banco, { claudeCode: { rodarEtapa: () => new Promise((ok) => { fechar = () => ok(DEV); }) } });
     const c = await cardEm(m, banco); await m.esteira.tique(); await ate(() => fechar);
@@ -178,7 +178,7 @@ test("card vivo nunca é dado por perdido: etapa rodando, checagem, PR abrindo, 
     await intacto(m, c, "processo fechando", 0);
     fechar();
   }
-  { // `mandando`: o card muda de estado por fora enquanto o push corre.
+  { // `mandando`: the card changes state from outside while push runs.
     let indo = false;
     const m = montar(t, banco, { ciclo: { mandarNaPadrao: () => { indo = true; return nunca(); } } });
     const c = await cardEm(m, banco, { estado: "pr-pronta", pr: PR });
@@ -186,7 +186,7 @@ test("card vivo nunca é dado por perdido: etapa rodando, checagem, PR abrindo, 
     await mudar(banco, c.numero, { estado: "fazendo" });
     await intacto(m, c, "indo para a main", 0);
   }
-  { // `presos`: o dono respondeu, mas outro card está com ele. A resposta espera a vaga; ninguém abre por fora.
+  { // `presos`: the owner answered, but another card has them. The answer waits for the slot; nobody opens from outside.
     const m = montar(t, banco, { rodar: async (o) => { if (o.card.titulo === "Primeiro") await o.aoPergunta({ id: "qa", perguntas: [] }); return nunca(); } });
     const a = await m.esteira.criarCard({ pessoa: "gustavo", agente: "dev", repo: "gustavocardoso/x", pedido: "Primeiro" });
     await ate(() => m.esteira.perguntaAberta(a.numero).length === 1);
@@ -198,7 +198,7 @@ test("card vivo nunca é dado por perdido: etapa rodando, checagem, PR abrindo, 
   }
 });
 
-test("Grill sem dono com outro card já com o dono: espera a vez, sem tirar ninguém da vaga, e abre quando ela libera", { skip: semBanco }, async (t) => {
+test("ownerless Grill with another card already with owner: waits turn, taking nobody's slot, and opens when it frees", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const m = montar(t, banco, { rodar: async (o) => { if (o.card.titulo === "Vivo") await o.aoPergunta({ id: "q", perguntas: [] }); return nunca(); } });
   const vivo = await m.esteira.criarCard({ pessoa: "gustavo", agente: "dev", repo: "gustavocardoso/x", pedido: "Vivo" });
@@ -212,7 +212,7 @@ test("Grill sem dono com outro card já com o dono: espera a vez, sem tirar ning
   assert.equal(m.chamadas[1].card.numero, perdido.numero);
 });
 
-test("etapa que falha ao abrir depois de pegar o card: trava com o motivo, não fica em fazendo", { skip: semBanco }, async (t) => {
+test("stage failing to open after taking card: blocks with reason, does not stay fazendo", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const m = montar(t, banco, { etapas: { qa: true, review: false, seguranca: false }, detectar: () => { throw new Error("não li o package.json"); } });
   const c = await cardEm(m, banco, { etapa: "qa" });
@@ -224,7 +224,7 @@ test("etapa que falha ao abrir depois de pegar o card: trava com o motivo, não 
   assert.equal(m.esteira.vivo(c.numero), false);
 });
 
-test("painel que cai sem systemd: o pid do claude e o da checagem ficam no card, e a volta mata o órfão antes de mexer no card", { skip: semBanco }, async (t) => {
+test("dashboard falling without systemd: claude and check pid stay on card, and return kills orphan before touching card", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   let checando = false;
   const m = montar(t, banco, {
@@ -235,14 +235,14 @@ test("painel que cai sem systemd: o pid do claude e o da checagem ficam no card,
   await m.esteira.tique(); await ate(async () => (await lerCard(banco, c.numero)).pid === 8765);
   const vivo = await lerCard(banco, c.numero);
   assert.equal(checando, vivo.despacho, "a checagem leva o despacho na linha de comando");
-  // Outro painel no mesmo workspace: o de antes morreu sem encerrar nada.
+  // Another dashboard on the same workspace: the previous one died without closing anything.
   const ordem = [];
   const outro = montar(t, banco, { onde: m, rodar: nunca, ciclo: { salvarWip: async () => { ordem.push("wip"); return { mudou: true, commit: "1" }; } },
     matarOrfao: async (o) => { ordem.push([o.pid, o.marca, o.nome ?? "claude"]); return o.nome ? "matou" : "outro"; } });
   await outro.esteira.recuperar();
   assert.deepEqual(ordem, [[8765, vivo.sessao, "claude"], [8765, vivo.despacho, "revy-checagem"]], "o Dev já tinha fechado e o trabalho dele está no commit: não há WIP a guardar");
   assert.equal((await lerCard(banco, c.numero)).estado, "na-fila");
-  // Caiu com o Dev trabalhando: primeiro o órfão morre, depois o WIP.
+  // Crashed with Dev working: first the orphan dies, then WIP.
   const d = await cardEm(m, banco, { estado: "fazendo", sessao: randomUUID(), pid: 5555 });
   ordem.length = 0;
   await outro.esteira.recuperar();
@@ -250,7 +250,7 @@ test("painel que cai sem systemd: o pid do claude e o da checagem ficam no card,
   assert.equal((await lerCard(banco, d.numero)).estado, "na-fila");
 });
 
-test("claude órfão que não morre: o card trava com o motivo, sem abrir um segundo na mesma worktree", { skip: semBanco }, async (t) => {
+test("orphan claude not dying: card blocks with reason, without opening second on same worktree", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const m = montar(t, banco, { rodar: nunca, matarOrfao: async () => "nao-morreu" });
   const c = await cardEm(m, banco, { estado: "fazendo", sessao: randomUUID(), pid: 4321 });
@@ -260,7 +260,7 @@ test("claude órfão que não morre: o card trava com o motivo, sem abrir um seg
   assert.equal(m.chamadas.length, 0);
 });
 
-test("checagem morta por falta de memória: o card diz isso, sem devolver ao Dev como teste que falhou", { skip: semBanco }, async (t) => {
+test("check killed by out of memory: card says so, without returning to Dev as failed test", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const m = montar(t, banco, { checagem: { rodarChecagem: async () => ({ ok: false, semMemoria: true, saida: "not ok 1 - a\nFaltou memória para os testes.", assinatura: "sem memória", fase: "checagem" }) } });
   const c = await cardEm(m, banco);
@@ -269,11 +269,11 @@ test("checagem morta por falta de memória: o card diz isso, sem devolver ao Dev
   assert.equal(depois.estado, "travou"); assert.match(depois.motivo, /[Ff]altou memória/);
   assert.equal(m.chamadas.length, 1, "o Dev não foi chamado de novo");
   assert.equal(m.falas.some((f) => /testes falharam/i.test(f.texto)), false);
-  // Retomar roda a checagem do que ficou, em vez de dar o pedido por respondido.
+  // Resume runs the check of what stayed, instead of taking the request as answered.
   assert.equal((await tipos(banco, c.numero, "wip")).length, 1);
 });
 
-test("repo com a branch padrão master: a falha que ela já tem não volta ao Dev", { skip: semBanco }, async (t) => {
+test("repo with default branch master: failure it already has does not return to Dev", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const refs = [], falha = { ok: false, saida: "not ok 1 - velha", assinatura: "v", fase: "checagem" };
   const m = montar(t, banco, { ciclo: { estadoDe: () => ({ worktree: "/wt", padrao: "master" }) }, checagem: { rodarChecagem: async () => falha },
@@ -284,7 +284,7 @@ test("repo com a branch padrão master: a falha que ela já tem não volta ao De
   assert.equal((await lerCard(banco, c.numero)).estado, "pr-pronta");
 });
 
-test("npm ci sem rede ou sem disco: a checagem repete uma vez; se passar, segue sem o Dev", { skip: semBanco }, async (t) => {
+test("npm ci without network or disk: check repeats once; if passes, goes without Dev", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   let n = 0;
   const m = montar(t, banco, { checagem: { rodarChecagem: async () => (++n === 1 ? { ok: false, saida: "npm error code ETIMEDOUT", assinatura: "a", fase: "preparo", codigo: 1 } : { ok: true, saida: "ok", assinatura: "" }) } });
@@ -294,7 +294,7 @@ test("npm ci sem rede ou sem disco: a checagem repete uma vez; se passar, segue 
   assert.equal(n, 2); assert.equal(m.chamadas.length, 1);
 });
 
-test("npm ci que falha duas vezes por rede: o card trava com o motivo de verdade; a falha de preparo que é do código segue ao Dev", { skip: semBanco }, async (t) => {
+test("npm ci failing twice by network: card blocks with real reason; code prepare failure goes to Dev", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   for (const [saida, frase] of [["npm error code ENOTFOUND registry.npmjs.org", /internet/], ["npm error ENOSPC: no space left on device", /disco/]]) {
     let n = 0;
@@ -314,7 +314,7 @@ test("npm ci que falha duas vezes por rede: o card trava com o motivo de verdade
   assert.equal((await tipos(banco, c.numero, "volta")).at(-1).dados.origem, "checagem");
 });
 
-test("card novo cujo Grill não abre: fica com dono desde a criação, trava com o motivo e volta no Retomar; a resposta traz o card", { skip: semBanco }, async (t) => {
+test("new card whose Grill does not open: owned since creation, blocks with reason and returns on Resume; answer carries card", { skip: semBanco }, async (t) => {
   const real = await bancoDeTeste(t, { migrado: true });
   let cai = 1;
   const banco = { ...real, consultar: (sql, v) => (/update esteira_cards set .*sessao/.test(sql) && cai-- > 0 ? Promise.reject(new Error("Banco fora do ar")) : real.consultar(sql, v)) };
@@ -326,7 +326,7 @@ test("card novo cujo Grill não abre: fica com dono desde a criação, trava com
   assert.equal(m.chamadas[0].etapa, "grill");
 });
 
-test("banco que cai logo depois de criar o card: nem o travar grava, e o tique abre o Grill quando ele volta", { skip: semBanco }, async (t) => {
+test("database dropping right after creating card: not even block writes, and tick opens Grill when back", { skip: semBanco }, async (t) => {
   const real = await bancoDeTeste(t, { migrado: true });
   let fora = false;
   const banco = { ...real, consultar: (sql, v) => { if (/update esteira_cards set .*sessao/.test(sql)) fora ??= true; return fora ? Promise.reject(new Error("Banco fora do ar")) : real.consultar(sql, v); } };
@@ -340,7 +340,7 @@ test("banco que cai logo depois de criar o card: nem o travar grava, e o tique a
   assert.equal(m.chamadas[0].etapa, "grill");
 });
 
-test("duas mensagens no card travado: um turno de cada vez, e a segunda é respondida logo depois da primeira", { skip: semBanco }, async (t) => {
+test("two messages on blocked card: one turn at a time, second answered right after first", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   let juntos = 0, pico = 0; const soltar = [];
   const m = montar(t, banco, { rodar: async (o) => { juntos++; pico = Math.max(pico, juntos); await new Promise((ok) => soltar.push(ok)); juntos--; return { texto: `resposta ${o.texto.match(/> (.*)/)[1]}`, erro: null }; } });
@@ -354,7 +354,7 @@ test("duas mensagens no card travado: um turno de cada vez, e a segunda é respo
   assert.equal(m.chamadas.length, 2);
 });
 
-test("mensagem que o tique acha sem resposta (o painel reiniciou): o turno corre à parte, sem segurar o despachante", { skip: semBanco }, async (t) => {
+test("message tick finds unanswered (dashboard restarted): turn runs apart, without holding dispatcher", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   let soltar;
   const m = montar(t, banco, { rodar: async (o) => (o.etapa === "resposta" ? new Promise((ok) => { soltar = () => ok({ texto: "foi o freio", erro: null }); }) : nunca()) });
@@ -366,7 +366,7 @@ test("mensagem que o tique acha sem resposta (o painel reiniciou): o turno corre
   soltar(); await ate(async () => (await tipos(banco, c.numero, "respondida")).length === 1);
 });
 
-test("card travado sem vaga no computador: a mensagem ganha uma linha só, não abre outro claude, e é respondida quando a vaga libera", { skip: semBanco }, async (t) => {
+test("blocked card without computer slot: message gets one line only, no other claude opens, answered when slot frees", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   let livres = 0;
   const vagas = { livres: () => livres, esperar: () => {}, tentar: () => (livres > 0 ? (livres--, () => { livres++; }) : null) };
@@ -382,13 +382,13 @@ test("card travado sem vaga no computador: a mensagem ganha uma linha só, não 
   assert.equal(livres, 1, "a vaga voltou");
 });
 
-test("card novo sem o gh instalado: a recusa diz como instalar", { skip: semBanco }, async (t) => {
+test("new card without gh installed: refusal says how to install", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const m = montar(t, banco, { ciclo: { alcancaRepo: async () => ({ erro: "x", dica: "Instale o GitHub CLI." }) } });
   await assert.rejects(m.esteira.criarCard({ pessoa: "gustavo", agente: "dev", repo: "gustavocardoso/x", pedido: "Exportar" }), (e) => e.status === 400 && e.message === "Instale o GitHub CLI.");
 });
 
-test("login do Claude vencido: o primeiro card trava com o aviso e os outros da conta esperam na fila; com o login de volta, andam", { skip: semBanco }, async (t) => {
+test("expired Claude login: first card blocks with notice and others of account wait in queue; login back, they move", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   let logado = false; const consultas = [];
   const m = montar(t, banco, {
@@ -411,7 +411,7 @@ test("login do Claude vencido: o primeiro card trava com o aviso e os outros da 
   assert.equal((await lerCard(banco, cards[1].numero)).motivo, null);
 });
 
-test("login vencido e o dono toca em Retomar no card que travou: a fila da conta anda na hora", { skip: semBanco }, async (t) => {
+test("expired login and owner taps Resume on blocked card: account queue moves at once", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   let logado = false;
   const m = montar(t, banco, { login: async () => ({ estado: "expirou" }), rodar: async () => { if (logado) return DEV; throw Object.assign(new Error("O login do Claude expirou."), { semLogin: true }); } });
@@ -424,7 +424,7 @@ test("login vencido e o dono toca em Retomar no card que travou: a fila da conta
   assert.deepEqual([(await lerCard(banco, a.numero)).estado, (await lerCard(banco, b.numero)).estado], ["pr-pronta", "pr-pronta"]);
 });
 
-test("Mandar na main com o vigia no meio: a PR que o próprio envio fechou não cancela o card, e o CI não o devolve ao Dev", { skip: semBanco }, async (t) => {
+test("Mandar na main with watcher midway: PR own send closed does not cancel card, and CI does not return it to Dev", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   let seguir, lidas = 0;
   const m = montar(t, banco, { ciclo: { estadoDaPR: async () => "fechada", mandarNaPadrao: () => new Promise((ok) => { seguir = () => ok({ main: "main", commit: "abc1234", commitInteiro: "a".repeat(40) }); }) },
@@ -438,7 +438,7 @@ test("Mandar na main com o vigia no meio: a PR que o próprio envio fechou não 
   assert.equal((await indo).estado, "feito");
 });
 
-test("vigia que já perguntava pela PR quando o dono tocou em Mandar na main: a resposta velha não cancela o card", { skip: semBanco }, async (t) => {
+test("watcher already asking PR when owner tapped Mandar na main: stale answer does not cancel card", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   let responder, seguir;
   const m = montar(t, banco, { ciclo: { estadoDaPR: () => new Promise((ok) => { responder = ok; }), mandarNaPadrao: () => new Promise((ok) => { seguir = () => ok({ main: "main", commit: "abc1234" }); }) } });
@@ -450,7 +450,7 @@ test("vigia que já perguntava pela PR quando o dono tocou em Mandar na main: a 
   seguir(); assert.equal((await indo).estado, "feito");
 });
 
-test("painel que caiu entre o push na main e o fim do card: a PR fechada com o código na main vira feito; sem o código, cancelado; sem saber, espera", { skip: semBanco }, async (t) => {
+test("dashboard fell between push to main and card end: closed PR with code on main becomes feito; without code, cancelado; unknown, waits", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const sha = "b".repeat(40);
   for (const [entrou, estado] of [[async () => ({ commit: sha, main: "main" }), "feito"], [async () => null, "cancelado"], [async () => { throw new Error("sem rede"); }, "pr-pronta"]]) {

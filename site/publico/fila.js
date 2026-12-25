@@ -12,7 +12,7 @@ function el(tag, texto, classe) {
 }
 const SINAL = { adicionada: '+', removida: '−', igual: '' };
 const linhaDiff = l => { const d = el('div', undefined, 'dl ' + l.tipo); d.append(el('span', SINAL[l.tipo], 'dl-sinal'), el('span', l.texto || ' ', 'dl-texto')); return d; };
-// Diff em blocos: mudanças com pouco contexto, trechos iguais resumidos e sequências longas recolhidas.
+// Diff in blocks: changes with little context, equal stretches summarized and long sequences collapsed.
 function blocosDiff(antes, depois) {
   const linhas = diferenca(antes, depois), { adicionadas, removidas } = contagemDoDiff(linhas);
   const caixa = el('div', undefined, 'fila-diff'); caixa.setAttribute('role', 'group'); caixa.setAttribute('aria-label', tx('Alterações propostas'));
@@ -41,14 +41,14 @@ function caso(c) {
   const d = el('div', undefined, 'fila-caso'), [nome, pedido, espera] = linhasDoCaso(c).map(l => l.replace(/^[^:]+: /, ''));
   d.append(el('strong', nome), el('span', pedido, 'fila-caso-pedido'), el('span', tx('Espera: ') + espera, 'fila-caso-espera')); return d;
 }
-// Bloco "O que pode dar errado" (até 5 itens) para quem aprova.
+// "What may go wrong" block (up to 5 items) for whoever approves.
 function riscos(p) {
   if (!Array.isArray(p.riscos) || !p.riscos.length) return null;
   const b = el('div', undefined, 'fila-riscos'), ul = el('ul');
   for (const r of p.riscos.slice(0, 5)) ul.append(el('li', r));
   b.append(el('strong', tx('O que pode dar errado')), ul); return b;
 }
-// Itens "rótulo: valor" em negrito e bullet: é o que substitui a linha crua no cartão e no pop-up.
+// "label: value" items in bold and bullet: it replaces the raw line on the card and popup.
 function listaDeItens(itens) {
   const ul = el('ul', undefined, 'fila-itens');
   for (const { rotulo, valor } of itens) { const li = el('li'); li.append(el('b', rotulo + ': '), valor); ul.append(li); }
@@ -65,7 +65,7 @@ function resumoLinha(p) {
   if (r.link) c.append(linkDaFonte(r.link));
   return c;
 }
-// Pop-up da proposta de fato: a frase em destaque, os campos, os avisos completos e a linha crua só sob pedido.
+// Fact proposal popup: the sentence highlighted, the fields, full warnings and the raw line only on request.
 function detalheLinha(p) {
   const r = resumoDaProposta(p), c = el('div', undefined, 'fila-corpo');
   const itens = r.itens.filter(i => i.rotulo !== 'Substitui' && i.rotulo !== 'Atenção');
@@ -77,7 +77,7 @@ function detalheLinha(p) {
   c.append(...avisos.childNodes, recolhivel(tx('Ver como fica gravado'), el('pre', p.linha)));
   return c;
 }
-// `multi`: fila compartilhada ligada. Só ela troca o horário cru da rotina pelo texto do servidor e o "ninguém" por "só quem pediu".
+// `multi`: shared queue on. Only it swaps the raw routine time for the server text and "nobody" for "only who asked".
 function corpo(p, multi) {
   const c = el('div', undefined, 'fila-corpo'), tipo = tipoDe(p);
   if (tipo === 'linha') {
@@ -118,7 +118,7 @@ function corpo(p, multi) {
     const fatos = el('dl', undefined, 'fila-fatos');
     fatos.append(fato(tx('De'), 'arquivos/' + p.origem), fato(tx('Para'), p.caminho), fato(tx('Tamanho'), Math.max(1, Math.round((p.bytes ?? 0) / 1024)) + ' KB')); c.append(fatos);
   } else if (tipo === 'script') {
-    // Quem aprova precisa ler o código: nível 3 roda direto na máquina.
+    // Whoever approves needs to read the code: level 3 runs directly on the machine.
     const fatos = el('dl', undefined, 'fila-fatos');
     fatos.append(fato(tx('Script'), p.skill + '/' + p.acao), fato(tx('Nível'), p.nivel === 3 ? tx('3 · roda na máquina') : String(p.nivel)));
     if (p.tools?.length) fatos.append(fato(tx('Tools'), p.tools.join(', ')));
@@ -139,15 +139,15 @@ function corpo(p, multi) {
   } else if (tipo === 'cron') {
     const fatos = el('dl', undefined, 'fila-fatos');
     if (p.nome) fatos.append(fato(tx('Nome'), p.nome));
-    // Rotina de um agente específico (a da Revy não manda o campo).
+    // A specific agent's routine (Revy's does not send the field).
     if (p.agenteNome) fatos.append(fato(tx('Agente'), p.agenteNome));
-    // `quandoTexto` vem do servidor ("Todo dia, às 09:25"); o cron cru só se faltar, ou na dica do horário personalizado.
-    // Rotina por evento: o servidor manda Dispara, Quem faz, Entrega e Pode no lugar do horário (que ela não tem).
+    // `quandoTexto` comes from the server ("Every day, at 09:25"); the raw cron only if missing, or in the custom time tip.
+    // Event routine: the server sends Fires, Who does, Delivers and Can in place of time (it has none).
     const quando = Array.isArray(p.evento) ? p.evento.map(([rotulo, texto]) => fato(rotulo, texto)) : [fato(tx('Horário'), p.quandoTexto || p.horario)];
     if (p.personalizado && !p.evento) quando[0].querySelector('dd').title = p.horario;
     fatos.append(...quando, fato(tx('Pedido'), p.pedido), fato(tx('Envia para'), (p.enviaPara || []).join(', ') || (multi ? tx('só quem pediu') : tx('ninguém')))); c.append(fatos);
-    // O que a rotina pode fazer sem perguntar: aprovar a rotina aprova estas ações.
-    // Claude Code não usa a lista de ações (o que ele pode está na linha Pode): "só lê e responde" seria falso.
+    // What the routine may do without asking: approving the routine approves these actions.
+    // Claude Code does not use the action list (what it may do is on the Can line): "only reads and answers" would be false.
     const claudeCode = p.executorTipo === 'claude-code';
     if (!claudeCode) c.append(el('p', p.acoes?.length ? tx('Ações com efeito aprovadas junto: ') + p.acoes.join(', ') : tx('Sem ação com efeito: só lê e responde.'), p.acoes?.length ? 'fila-aviso' : 'fila-vazio'));
     if (riscos(p)) c.append(riscos(p));
@@ -161,18 +161,18 @@ function corpo(p, multi) {
 }
 
 // criarFila({ container, skill?, csrf: () => token, aoResolver?, aoExpirar?, aoMudar?, aoLer?, sino? }) -> { atualizar, abrirProposta }
-// `sino` ({ modelo, montar, oculto? }, de notificacoes.js): cada proposta vira um item do sino, com o conteúdo inteiro recolhido; a linha
-// de estado só aparece quando tem o que dizer (aprovada, já resolvida, erro).
-// `aoMudar(n)` avisa quantas propostas pendentes há, para a pílula da Conversa.
-// `aoLer({ pendentes, multipessoa })` entrega a resposta de cada leitura.
-// `multipessoa` (vindo de /api/fila) liga o cartão legível e o pop-up; ausente, a fila é a de uma pessoa e nada disso existe.
+// `sino` ({ modelo, montar, oculto? }, from notificacoes.js): each proposal becomes a bell item, with the whole content collapsed; the state
+// line only shows when there is something to say (approved, already resolved, error).
+// `aoMudar(n)` warns how many pending proposals there are, for the Conversation pill.
+// `aoLer({ pendentes, multipessoa })` delivers each read's response.
+// `multipessoa` (from /api/fila) turns on the readable card and popup; absent, the queue is one person's and none of this exists.
 export function criarFila({ container, skill, csrf, aoResolver, aoExpirar, aoMudar, aoLer, sino }) {
   const estado = el('p', tx('Lendo propostas…'), 'fila-status'), lista = el(sino ? 'ul' : 'div', undefined, sino ? 'fila-lista notif-itens' : 'fila-lista');
   if (sino) estado.hidden = true;
   estado.setAttribute('role', 'status');
   container.replaceChildren(estado, lista);
   let ocupado = false, aviso = '', ultima, itens = [], dialogo, multi = false;
-  // `resolvida`: a chave da lista no momento em que "já foi resolvida" apareceu (null = não aparece). Sai quando a lista muda ou alguém decide.
+  // `resolvida`: the list key at the moment "already resolved" appeared (null = does not appear). Leaves when the list changes or someone decides.
   let resolvida = null;
   async function pedir(url, dados) {
     const resposta = await fetch(url, dados ? {
@@ -202,7 +202,7 @@ export function criarFila({ container, skill, csrf, aoResolver, aoExpirar, aoMud
       return false;
     }
   }
-  // Pop-up de leitura: um <dialog> nativo prende o foco, fecha com Esc e devolve o foco a quem abriu.
+  // Reading popup: a native <dialog> traps focus, closes with Esc and returns focus to the opener.
   function fecharDetalhe() { dialogo?.close(); }
   function mostrarDetalhe(p) {
     resolvida = null;
@@ -224,7 +224,7 @@ export function criarFila({ container, skill, csrf, aoResolver, aoExpirar, aoMud
     for (const b of [aprovar, recusar, ant, prox]) b.type = 'button';
     ant.disabled = i <= 0; prox.disabled = i >= itens.length - 1;
     ant.addEventListener('click', () => mostrarDetalhe(itens[i - 1])); prox.addEventListener('click', () => mostrarDetalhe(itens[i + 1]));
-    // Decidiu: segue para a próxima da fila, ou fecha quando acabou.
+    // Decided: goes to the next in queue, or closes when done.
     const decidir = async acao => {
       if (!await resolver(p, acao, [aprovar, recusar], retorno)) return;
       if (itens.length) mostrarDetalhe(itens[Math.min(i, itens.length - 1)]); else fecharDetalhe();
@@ -237,7 +237,7 @@ export function criarFila({ container, skill, csrf, aoResolver, aoExpirar, aoMud
     if (!dialogo.open) dialogo.showModal();
     miolo.scrollTop = 0; x.focus();
   }
-  // Abre o pop-up de uma proposta. Se outro dono já a resolveu, diz isso no lugar do contador e a gaveta segue como está.
+  // Opens a proposal's popup. If another owner already resolved it, says so in place of the counter and the drawer stays as is.
   async function abrirProposta(id) {
     if (!multi) return;
     if (!itens.some(x => x.id === id)) await atualizar();
@@ -245,8 +245,8 @@ export function criarFila({ container, skill, csrf, aoResolver, aoExpirar, aoMud
     if (p) mostrarDetalhe(p);
     else { resolvida = ultima ?? ''; estado.textContent = tx('Essa proposta já foi resolvida.'); estado.hidden = false; }
   }
-  // Item do sino: rosto, frase, o que fazer e a ação com verbo; o conteúdo (diff, código, casos) fica em "Ver os detalhes",
-  // que na fila compartilhada abre o pop-up e na de uma pessoa abre no lugar.
+  // Bell item: face, sentence, what to do and the verb action; content (diff, code, cases) is in "See details",
+  // which in the shared queue opens the popup and in one person's opens in place.
   function itemDoSino(p) {
     const m = sino.modelo(p, { tipo: tipoDe(p), resumo: resumoDaProposta(p), multi });
     const retorno = el('p', undefined, 'fila-retorno');
@@ -277,7 +277,7 @@ export function criarFila({ container, skill, csrf, aoResolver, aoExpirar, aoMud
     recusar.addEventListener('click', () => resolver(p, 'recusar', botoes, retorno));
     const rodape = el('footer'); rodape.append(aprovar, recusar);
     if (!multi) { card.append(topo, dest, corpo(p), rodape, retorno); return card; }
-    // O cartão inteiro abre o pop-up; botão, link, bloco recolhível e texto sendo selecionado seguem fazendo o que já faziam.
+    // The whole card opens the popup; button, link, collapsible block and text being selected keep doing what they did.
     card.tabIndex = 0; card.setAttribute('aria-label', tx('Abrir proposta: ') + resumoDaProposta(p).titulo);
     card.addEventListener('click', e => {
       if (e.target.closest('a,button,details') || String(getSelection())) return;
@@ -287,9 +287,9 @@ export function criarFila({ container, skill, csrf, aoResolver, aoExpirar, aoMud
       if (e.target !== card || (e.key !== 'Enter' && e.key !== ' ')) return;
       e.preventDefault(); mostrarDetalhe(p);
     });
-    // Fato: frase e bullets, sem a linha crua nem o caminho. Os outros tipos seguem inteiros, porque quem aprova precisa ler o conteúdo no cartão.
+    // Fact: sentence and bullets, without the raw line or path. Other types stay whole, because whoever approves must read the content on the card.
     if (tipoDe(p) === 'linha') { tipo.textContent = resumoDaProposta(p).rotulo; card.append(topo, resumoLinha(p), rodape, retorno); }
-    // Rotina: o nome do arquivo não diz nada a quem aprova.
+    // Routine: the file name says nothing to whoever approves.
     else card.append(topo, ...(tipoDe(p) === 'cron' ? [] : [dest]), corpo(p, true), rodape, retorno);
     return card;
   }
@@ -299,11 +299,11 @@ export function criarFila({ container, skill, csrf, aoResolver, aoExpirar, aoMud
       const { pendentes, multipessoa } = await pedir('/api/fila');
       if (ocupado) return;
       multi = multipessoa === true; itens = filtrarPorSkill(pendentes, skill);
-      // No sino, o que o dono dispensou não entra (sino.oculto); a proposta segue decidível nas outras telas.
+      // In the bell, what the owner dismissed does not enter (sino.oculto); the proposal stays decidable on other screens.
       if (sino?.oculto) itens = itens.filter(p => !sino.oculto(sino.modelo(p, { tipo: tipoDe(p), resumo: resumoDaProposta(p), multi })));
       if (!multi) { fecharDetalhe(); resolvida = null; }
-      // Só redesenha se a fila mudou: a leitura periódica não pode tirar foco, rolagem nem aviso de um cartão.
-      // O formato do cartão entra na chave: o módulo liga e desliga sem recarregar a página.
+      // Only redraws if the queue changed: the periodic read cannot take focus, scroll or a card's notice.
+      // The card format enters the key: the module turns on and off without reloading the page.
       const chave = JSON.stringify([multi, itens]);
       if (chave !== ultima) { ultima = chave; if (chave !== resolvida) resolvida = null; lista.replaceChildren(...itens.map(cartao)); }
       aoLer?.({ pendentes, multipessoa: multi });

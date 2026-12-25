@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// Pré-condições locais. Não conecta serviços, chama modelo nem imprime valores.
-// --mcp exercita apenas initialize/tools/list do brain por stdio. A linha de comando também
-// pergunta ao banco se ele responde (select 1), sem ler dado nenhum.
+// Local preconditions. Does not connect services, call a model or print values.
+// --mcp only exercises the brain's initialize/tools/list over stdio. The command line also
+// asks the database whether it answers (select 1), without reading any data.
 import { spawnSync } from "node:child_process";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -38,7 +38,7 @@ export function verificarMcp(raiz, pessoa) {
 }
 
 export function diagnosticar(raiz, { ambiente = process.env, mcp = false, motor = raizDoMotor() } = {}) {
-  // Instalação local: a única fonte é o .env do workspace, e só os nomes importam. O resto do ambiente não vale.
+  // Local installation: the only source is the workspace .env, and only the names matter. The rest of the environment does not count.
   const local = lerCliente(raiz).local === true;
   if (local) ambiente = lerVariaveis(raiz);
   const verificacoes = [];
@@ -60,18 +60,18 @@ export function diagnosticar(raiz, { ambiente = process.env, mcp = false, motor 
   else if (chave === 'ANTHROPIC_API_KEY' && ambiente.CLAUDE_API_KEY?.trim()) anotar(chave, 'ok', 'CLAUDE_API_KEY no ambiente; valor não exibido');
   else exigir(chave);
   exigir("OPENCLAW_GATEWAY_TOKEN");
-  // Só na instalação no PC do cliente: na VPS o OpenClaw vem de fora do motor e a versão do Node não é cobrada.
+  // Only on the installation on the client's PC: on the VPS OpenClaw comes from outside the engine and the Node version is not enforced.
   if (local) {
     const fixa = versaoFixa(motor);
     const emDia = runtimeEmDia(motor);
     anotar("openclaw-runtime", emDia ? "ok" : "pendente", emDia ? `runtime ${fixa}` : `runtime ${descreverRuntime(motor)}, fixo ${fixa}: rode node ops/operacao/instalar.mjs --atualizar`);
   }
-  // Reserva de modelo, áudio, alerta, backup e Telegram são só da VPS: numa instalação local não se aplicam.
-  // Não impedem o gateway de subir, mas sem elas o agente fica mudo se o provedor cair e ninguém é avisado.
+  // Model fallback, audio, alert, backup and Telegram belong to the VPS only: they do not apply to a local installation.
+  // They do not stop the gateway from starting, but without them the agent goes mute if the provider goes down and nobody is told.
   if (!local) anotar("DEEPSEEK_API_KEY", ambiente.DEEPSEEK_API_KEY?.trim() ? "ok" : "pendente", "reserva de modelo; sem ela não há fallback");
   if (!local) anotar("GROQ_API_KEY", ambiente.GROQ_API_KEY?.trim() ? "ok" : "pendente", "transcrição de áudio; sem ela o agente não entende áudio");
   if (!local) anotar("alerta", canalDoAlerta(raiz, ambiente) ? "ok" : "pendente", "canal de alerta: grupo Brain do Telegram com tópico alertas (config/pessoas.json) ou email (ALERTA_* no ambiente); sem canal o alerta fica só no stderr");
-  // Sem banco não há histórico, fila nem aprovação: o painel e as tools respondem "banco fora do ar".
+  // Without database there is no history, queue or approval: the dashboard and tools answer "database down".
   anotar("BRAIN_DB_URL", urlDoBanco({ raiz, env: ambiente }) ? "ok" : "pendente", "endereço do banco do brain (ambiente ou .env); valor não exibido");
   if (!local) anotar("BACKUP_DESTINO", ambiente.BACKUP_DESTINO?.trim() ? "ok" : "pendente", "pasta do backup noturno; sem ela as sessões e credenciais não têm cópia");
   if (!local) anotar("backup-nuvem", configDaNuvem(ambiente) ? "ok" : "pendente", "cópia do backup num bucket (BACKUP_S3_*); sem ela, só se BACKUP_DESTINO for nuvem ou disco externo há cópia fora da máquina");
@@ -107,7 +107,7 @@ export function diagnosticar(raiz, { ambiente = process.env, mcp = false, motor 
   };
 }
 
-// A saúde do banco, à parte porque precisa esperar a resposta. Sem endereço, nada a conferir.
+// Database health, apart because it needs to wait for the answer. Without an address, nothing to check.
 export async function conferirBanco(raiz, ambiente = process.env) {
   const url = urlDoBanco({ raiz, env: ambiente });
   if (!url) return null;

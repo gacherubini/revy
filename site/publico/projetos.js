@@ -1,4 +1,4 @@
-// Projetos: a lista, o projeto aberto (sem abas) e as janelas. Quem vê o quê é do acesso-projetos.mjs.
+// Projects: the list, open project (no tabs) and windows. Who sees what is acesso-projetos.mjs.
 import { locale, tx } from './idioma.mjs';
 import { escapar as esc } from './personagens.mjs';
 import { criarJanela } from './agente-janelas.mjs';
@@ -21,10 +21,10 @@ const COM_DATA = ['prazo', 'pendência'];
 const ROT = { 'responsável': tx('Responsável'), etapa: tx('Etapa'), prazo: tx('Prazo'), 'pendência': tx('Pendência'), 'decisão': tx('Decisão'), contato: tx('Contato'), contrato: tx('Contrato'), regra: tx('Regra'), nota: tx('Nota') };
 const EXEMPLO = { 'responsável': tx('Quem responde pelo projeto'), etapa: tx('Em que etapa o projeto está'), 'decisão': tx('O que foi decidido'), contato: tx('Nome, telefone ou e-mail'), contrato: tx('O que vale no contrato') };
 
-// D: a lista (/api/projetos). acesso: null enquanto lê, 'sem' para quem não é o dono, ou a lista de agentes.
+// D: the list (/api/projetos). access: null while reading, 'sem' for non-owners, or the agent list.
 let D = null, csrf = '', acesso = null, skills = [];
 let V = { slug: null }, P = null, M = null, conversas = null, rotinas = [], nasceu = null;
-// Apagado na tela e esperando o aviso sair para gravar (o Desfazer).
+// Deleted on screen and waiting for the notice to leave to write (the Undo).
 const escondidos = new Set();
 let gravando = 0;
 
@@ -38,13 +38,13 @@ const folha = (nome) => {
   const e = nome.split('.').pop().toLowerCase(), r = { jpeg: 'jpg' }[e] ?? e;
   return `<svg class="folha f-${esc(r)}" viewBox="0 0 30 36" aria-hidden="true"><path class="p" d="M4 0h16l10 10v22a4 4 0 0 1-4 4H4a4 4 0 0 1-4-4V4a4 4 0 0 1 4-4Z"/><path class="d" d="M20 0v6a4 4 0 0 0 4 4h6Z"/><text x="15" y="27" text-anchor="middle">${esc(r.toUpperCase())}</text></svg>`;
 };
-// A CSP barra style="": os tamanhos vão em data-t e entram pelo CSSOM, como as cores.
+// CSP blocks style="": sizes go in data-t and enter through CSSOM, like colors.
 function vestir(raiz) {
   pintarCores(raiz);
   for (const e of raiz.querySelectorAll('[data-t]')) e.style.setProperty('--t', `${e.dataset.t}px`);
 }
 
-// ---- quem vê ----
+// ---- who sees ----
 const agentes = () => (acesso && acesso !== 'sem' ? acesso.agentes : []);
 const quemVe = (slug) => agentes().filter((a) => agenteVe(a, slug));
 function pilha(lista, max = 6) {
@@ -59,7 +59,7 @@ async function lerAcesso() {
 }
 const janelasAcesso = janelasDeAcesso({ csrf: () => csrf, aoLer: (d) => { acesso = d; desenhar(); }, aoGravar: (d) => { acesso = d; desenhar(); } });
 
-// ---- a lista ----
+// ---- the list ----
 const projetos = () => (D?.projetos ?? []).filter((p) => p.slug !== CASA && !escondidos.has(`projeto:${p.slug}`));
 const casaDe = () => D?.projetos.find((p) => p.slug === CASA);
 function telaLista() {
@@ -80,7 +80,7 @@ const esqueletoLista = () => `<div class="pagina esqueleto" aria-busy="true" ari
 const esqueletoProjeto = () => `<div class="tela esqueleto" aria-busy="true" aria-label="${esc(tx('Carregando'))}"><header class="topo"><button type="button" class="volta" data-a="voltar">${svg(I.volta)}${esc(tx('Projetos'))}</button><div class="titulo"><span class="osso o-emb p"></span><span class="osso o-titulo"></span></div></header><div class="aberto"><div class="cena"></div><div class="quadros">${ossos(D?.memoria === false ? 2 : 4, '<div class="quadro"><span class="osso"></span><span class="osso"></span><span class="osso"></span></div>')}</div></div></div>`;
 const erroNaTela = (texto) => `<div class="pagina deu-errado"><p role="alert">${esc(texto)}</p>${bt('reler', esc(tx('Tentar de novo')))}${V.slug ? bt('voltar', esc(tx('Projetos')), 'nu') : ''}</div>`;
 
-// ---- a memória do projeto aberto ----
+// ---- the open project's memory ----
 const chaveFato = (f) => `${f.caminho}|${f.linha}`;
 const vivos = (lista) => (lista ?? []).filter((f) => !f.substituido && !f.resolvido && !escondidos.has(chaveFato(f)));
 const atrasado = (f) => f.situacao?.classe === 'atrasado';
@@ -111,7 +111,7 @@ const linhaDe = (l) => {
   if (!m) return { tipo: 'nota', texto: l };
   return { tipo: (m[1] ?? '').split(' · ').find((t) => ROT[t]) ?? 'nota', texto: m[2].replace(/\s*\(conf\. [\d-]+\)$/, '').replace(/\s*\(via [^)]*\)$/, '') };
 };
-// O que um agente aprendeu (ou quer mudar) e espera o sim.
+// What an agent learned (or wants to change) and awaits the yes.
 function pedidoHtml(x) {
   const l = linhaDe(x.texto), a = agentes().find((g) => g.nome === x.fonte || g.id === x.fonte);
   const antes = x.contradiz?.texto ?? x.antigo;
@@ -119,8 +119,8 @@ function pedidoHtml(x) {
   return `<div class="pedido">${a ? rosto(a, 32) : svg(I.fato)}<span class="texto">${esc(l.texto)}${x.ate ? ` <small>${esc(tx`até ${curta(x.ate)}`)}</small>` : ''}${antes ? `<small>${esc(tx`Hoje: ${antes}`)}</small>` : ''}${quem && !a ? `<small>${quem}</small>` : ''}</span>${ico('recusar', 'x', antes ? tx('Ficar com o de hoje') : tx('Não guardar'), '', ` data-v="${esc(x.propostaId)}"`)}${ico('guardar', 'certo', antes ? tx('Ficar com o novo') : tx('Guardar'), 'sim', ` data-v="${esc(x.propostaId)}"`)}</div>`;
 }
 
-// ---- o projeto aberto ----
-/* A turma do projeto, de pé na cor dele: [centro, chão, tamanho] de trás para a frente. A Revy fica na frente. */
+// ---- the open project ----
+/* The project crew, standing in their color: [center, floor, size] back to front. Revy stays in front. */
 const LUGARES = { 1: [[50, 2, 132]], 2: [[32, 33, 90], [67, 0, 100]], 3: [[28, 44, 80], [72, 44, 80], [50, 0, 102]], 4: [[28, 46, 76], [72, 46, 76], [28, 0, 86], [72, 0, 86]], 5: [[19, 50, 64], [81, 50, 64], [50, 56, 64], [28, 0, 86], [72, 0, 86]], 6: [[19, 55, 60], [81, 55, 60], [50, 60, 60], [27, 27, 72], [73, 27, 72], [50, 0, 84]] };
 function turma(lista) {
   const seis = lista.slice(0, 6), ordem = [...seis.filter((a) => a.fixo !== 'revy'), ...seis.filter((a) => a.fixo === 'revy')];
@@ -149,7 +149,7 @@ function telaProjeto() {
 }
 const urlConversa = (a) => `/conversa?${new URLSearchParams({ ...(a && a.fixo !== 'revy' && a.id !== 'revy' && { agente: a.id }), projeto: V.slug })}`;
 
-/* Só linhas inteiras dentro de cada quadro: a que não cabe some, e o número do título conta todas. */
+/* Only whole lines inside each frame: one that does not fit vanishes, and the title number counts all. */
 function caber() {
   const estreito = matchMedia('(max-width:1040px)').matches, texto = main.querySelector('.texto-c');
   texto?.classList.toggle('curto', texto.scrollHeight <= texto.clientHeight + 1);
@@ -162,7 +162,7 @@ function caber() {
 addEventListener('resize', caber);
 document.fonts?.ready.then(caber);
 
-// Redesenha a tela sem perder o foco nem a rolagem.
+// Redraws the screen without losing focus or scroll.
 let desenhado = '';
 function desenhar() {
   if (!D || (V.slug && V.slug !== CASA && !P)) return;
@@ -218,7 +218,7 @@ async function lerConversas(slug) {
 async function irProjeto(slug) {
   const meu = ++vez;
   V = { slug }; P = null; M = null; rotinas = []; conversas = null;
-  colocar(esqueletoProjeto()); main.scrollTop = 0; scrollTo(0, 0); // no celular quem rola é a página
+  colocar(esqueletoProjeto()); main.scrollTop = 0; scrollTo(0, 0); // on a phone the page is what scrolls
   try {
     if (!D) { await lerLista(); if (meu !== vez) return; colocar(esqueletoProjeto()); }
     if (acesso === null) lerAcesso();
@@ -236,7 +236,7 @@ function ir(slug) {
   return slug ? irProjeto(slug) : irLista();
 }
 
-// ---- apagar com Desfazer: sai da tela agora e grava quando o aviso vai embora ----
+// ---- delete with Undo: leaves the screen now and writes when the notice goes away ----
 function adiar(chave, texto, gravar) {
   escondidos.add(chave);
   const redesenhar = () => { desenhar(); if (J) desenharJanela(); };
@@ -258,14 +258,14 @@ function adiar(chave, texto, gravar) {
 // ---- as janelas ----
 let J = null;
 const j = criarJanela({ id: 'janela', antesDeFechar, aoFechar: () => { J = null; devolverAvisos(); } });
-// O aviso entra na janela enquanto ela está aberta. Mudar de lugar fecha o popover dele: reabre, senão o Desfazer some.
+// The notice enters the window while it is open. Moving it closes its popover: reopens, else Undo vanishes.
 function devolverAvisos() {
   const a = $('avisos');
   if (!a || !j.el.contains(a)) return;
   document.body.append(a);
   if (a.popover && a.querySelector('.toast')) a.showPopover();
 }
-// Na hora, e não só no evento close (que vem depois): o aviso de quem acabou de salvar já nasce fora.
+// At once, not only on the close event (which comes later): the notice of who just saved is born outside.
 function fecharJanela() { devolverAvisos(); j.el.close(); }
 const sujo = () => Boolean(J?.sujo?.());
 function antesDeFechar() {
@@ -282,7 +282,7 @@ function abrirJanela(tipo, dados = {}) {
   J = { tipo, ...dados };
   desenharJanela();
   j.abrir('[data-fechar]');
-  // Dentro da janela modal, senão o Desfazer do aviso não recebe o clique.
+  // Inside the modal window, else the notice's Undo does not get the click.
   const a = $('avisos'); if (a) j.el.append(a);
   if (matchMedia('(pointer:fine)').matches) j.el.querySelector('[autofocus], .nova input')?.focus();
 }
@@ -308,7 +308,7 @@ function desenharJanela() {
   }
   if (foco && !j.el.contains(document.activeElement)) j.el.querySelector('[data-fechar]').focus({ preventScroll: true });
 }
-// Enquanto grava, a janela não fecha nem aceita outro clique.
+// While writing, the window neither closes nor accepts another click.
 async function travando(botao, frase, fazer) {
   if (j.el.hasAttribute('data-travado')) return false;
   j.el.setAttribute('data-travado', '');
@@ -455,7 +455,7 @@ async function enviarArquivos(lista) {
   else if (J?.tipo !== 'arquivos') mostrarAviso(erros.join(' '), { ms: 8000 });
 }
 
-// A imagem do projeto: num projeto que já existe vale na hora; num novo vai junto com o Criar.
+// The project image: on an existing project it counts at once; on a new one it goes with Create.
 async function escolherImagem(a, botao) {
   if (!a) return;
   const ruim = !TIPOS_IMAGEM.includes(a.type) ? tx('Use uma imagem png, jpg ou webp.') : a.size > MAX_IMAGEM ? tx('Imagem acima de 2 MB. Reduza e tente de novo.') : null;
@@ -475,7 +475,7 @@ async function criar(botao) {
   let slug = null, semImagem = null;
   if (!await travando(botao, tx('Criando'), async () => {
     ({ slug } = await post('/api/projetos/criar', { nome, descricao: '', icone: icone || desenhoDoNome(nome), cor, colaboradores: [], skills: [], instrucoes: '' }));
-    // O projeto já existe: se a imagem falhar, ele fica sem ela e o aviso diz o porquê.
+    // The project already exists: if the image fails, it stays without it and the notice says why.
     if (imagem) try { await post('/api/projetos/imagem', { slug, base64: await ler64(imagem) }, { ms: 60000 }); } catch (e) { semImagem = e.message; }
     await lerLista().catch(() => {});
   })) return;
@@ -516,7 +516,7 @@ async function salvarTexto(botao) {
     fecharJanela(); desenhar(); mostrarAviso(tx('Salvo'));
     return;
   }
-  // As regras da casa são linhas da memória: o que saiu do texto é apagado, o que entrou é guardado.
+  // House rules are memory lines: what left the text is deleted, what entered is kept.
   const linhas = texto.split('\n').map((l) => l.trim()).filter(Boolean), tinha = regras();
   if (linhas.some((l) => l.length > 500)) { J.falha = tx('Cada regra vai até 500 caracteres.'); desenharJanela(); return; }
   if (!await travando(botao, tx('Salvando'), async () => {
@@ -553,7 +553,7 @@ async function guardarFato(botao) {
   if (!await travando(botao, '', async () => {
     if (anexo) {
       const ruim = recusaArquivo(anexo); if (ruim) throw new Error(ruim);
-      // Se o arquivo subiu e o fato falhou, tentar de novo não reenvia (daria "já existe").
+      // If the file uploaded and the fact failed, retrying does not resend (would give "already exists").
       if (J.subiu?.de !== anexo) J.subiu = { de: anexo, nome: (await post('/api/projetos/arquivo', { slug, nome: anexo.name, base64: await ler64(anexo) }, { ms: 120000 })).nome };
       fato.texto = fato.texto ? `${fato.texto} (arquivo: ${J.subiu.nome})` : tx`Contrato: ${J.subiu.nome}`;
     }
@@ -572,7 +572,7 @@ function apagarOuResolver(chaveDele, acao) {
   const texto = acao === 'apagar' ? (COM_DATA.includes(f.tipo) ? tx('Apagado') : tx('Esquecido')) : f.tipo === 'prazo' ? tx('Prazo entregue') : tx('Resolvida');
   adiar(chaveDele, texto, () => post('/api/projetos/fato-acao', { slug, caminho: f.caminho, linha: f.linha, acao }, { keepalive: true }));
 }
-// Conferir, adiar, guardar e recusar gravam na hora, com o botão esperando.
+// Check, postpone, keep and refuse write at once, with the button waiting.
 async function gravarNaHora(botao, fazer, certo) {
   const rodar = async () => { try { await fazer(); } finally { await recarregarSemErro(); } };
   if (j.el.open) { if (!await travando(botao, '', rodar)) return; desenharJanela(); }
@@ -582,7 +582,7 @@ async function gravarNaHora(botao, fazer, certo) {
 }
 async function recarregarSemErro() {
   if (V.slug === CASA) { M = await pedir(`${urlProjeto(CASA)}/memoria`).catch(() => M); return; }
-  try { const r = await lerProjeto(V.slug); P = r.p; M = r.m; } catch { /* fica o que está na tela */ }
+  try { const r = await lerProjeto(V.slug); P = r.p; M = r.m; } catch { /* what is on screen stays */ }
 }
 
 async function melhorar(botao) {
@@ -596,7 +596,7 @@ async function melhorar(botao) {
   j.el.querySelector('.sugestao .texto')?.focus();
 }
 
-// A Nova conversa troca de página: o anel diz que o clique valeu e o segundo clique não repete.
+// New conversation switches page: the ring says the click counted and a second click does not repeat.
 function indo(link) {
   if (link.getAttribute('aria-busy') === 'true') return false;
   link.setAttribute('aria-busy', 'true');
@@ -716,7 +716,7 @@ j.el.addEventListener('change', (ev) => {
   else if (campo.matches('[data-arquivos]')) { const l = [...campo.files]; campo.value = ''; enviarArquivos(l); }
   else if (campo.matches('[data-anexo]')) { const a = campo.files[0]; campo.value = ''; const ruim = a && recusaArquivo(a); J.falha = ruim || null; J.anexo = ruim ? null : a; desenharJanela(); }
 });
-// Arquivo solto em cima do quadro Arquivos ou da área da janela; imagem solta em cima da cara do projeto.
+// A file dropped on the Files frame or window area; an image dropped on the project face.
 for (const tipo of ['dragover', 'dragleave', 'drop']) document.addEventListener(tipo, (ev) => {
   const q = ev.target.closest?.('[data-quadro="arquivos"], .pouso, .cara');
   if (!q || !P || !ev.dataTransfer?.types?.includes('Files')) return;

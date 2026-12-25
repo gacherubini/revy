@@ -1,4 +1,4 @@
-// Toda frase que a pessoa lê no app tem inglês: as telas, os menus, os avisos e os erros. E o português fica igual.
+// Every sentence person reads in app has English: screens, menus, notices and errors. Portuguese stays equal.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
@@ -11,11 +11,11 @@ const aqui = dirname(fileURLToPath(import.meta.url)), { EN, idiomaDe, usar, trad
 const ler = (...p) => readFileSync(join(aqui, ...p), "utf8");
 const IGUAIS = new Set(["English", "Português", "Revy Agents", "Revy", "github.com/signup", "…", "0", "%", "."]);
 
-test("o idioma do computador, para quem já usava o app: português no pt, inglês no resto", () => {
+test("computer language, for who used app: Portuguese on pt, English otherwise", () => {
   assert.deepEqual(["pt-BR", "pt-PT", "pt", "en-US", "es-ES", "", undefined].map(idiomaDe), ["pt", "pt", "pt", "en", "en", "en", "en"]);
 });
 
-test("cada texto das telas tem inglês, e a tela carrega o dicionário antes do próprio script", () => {
+test("each screen text has English, screen loads dictionary before own script", () => {
   for (const nome of readdirSync(join(aqui, "paginas")).filter((f) => f.endsWith(".html"))) {
     const html = ler("paginas", nome), corpo = html.slice(html.indexOf("<body"));
     const textos = [...corpo.replace(/<script[\s\S]*?<\/script>/g, "").matchAll(/>([^<]+)</g), ...corpo.matchAll(/(?:aria-label|placeholder)="([^"]+)"/g)].map((m) => m[1].trim()).filter((x) => x && !IGUAIS.has(x));
@@ -24,7 +24,7 @@ test("cada texto das telas tem inglês, e a tela carrega o dicionário antes do 
   }
 });
 
-test("menus, avisos e andamento têm inglês; em português a frase não muda", () => {
+test("menus, notices and progress have English; in Portuguese sentence unchanged", () => {
   const main = ler("main.mjs"), rotulos = [...main.matchAll(/(?:label|title|content|erro): (?:tx\()?"([^"]+)"/g)].map((m) => m[1]);
   const andamento = ["local/modo-local.mjs", "local/tarefa.mjs"].flatMap((f) => [...ler(f).matchAll(/texto(?:: | = (?:\w+ \? )?)"([^"]+)"/g)].map((m) => m[1]).filter(Boolean));
   assert.ok(rotulos.length > 20 && andamento.length > 5);
@@ -33,7 +33,7 @@ test("menus, avisos e andamento têm inglês; em português a frase não muda", 
   usar("en"); assert.equal(traduzir("Sair"), "Quit");
 });
 
-test("frases com valor: o valor volta igual, e a causa também é traduzida", () => {
+test("sentences with value: value returns same, cause also translated", () => {
   usar("en");
   assert.equal(traduzir("Reiniciar para atualizar (1.2.3)"), "Restart to update (1.2.3)");
   assert.equal(traduzir("Não deu para entrar: o login do GitHub não terminou"), "Couldn't sign in: the GitHub sign-in didn't finish");

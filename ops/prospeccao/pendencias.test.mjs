@@ -7,7 +7,7 @@ import { lerTexto, novaVersao } from "./textos.mjs";
 
 const nicho = { slug: "pet", nome: "Pet shop", canal: "whatsapp", buscas: ["pet shop"], cidades: [], entra: ["pet"], corta: [], link: null };
 
-test("aprovar o nicho muda o rascunho para ativo; a pendência sai da lista de abertas", { skip: semBanco }, async (t) => {
+test("approving niche changes draft to active; pending leaves open list", { skip: semBanco }, async (t) => {
   const b = await bancoDeTeste(t, { migrado: true });
   await salvarNicho(b, { agente: "vendas", nicho, estado: "rascunho" });
   const id = await criarPendencia(b, { agente: "vendas", tipo: "nicho", dados: { slug: "pet" }, rodada: 7 });
@@ -20,7 +20,7 @@ test("aprovar o nicho muda o rascunho para ativo; a pendência sai da lista de a
   assert.ok(feitas[0].decidida);
 });
 
-test("recusar a pendência apaga o rascunho; decidir duas vezes dá 409", { skip: semBanco }, async (t) => {
+test("refusing pending deletes draft; deciding twice gives 409", { skip: semBanco }, async (t) => {
   const b = await bancoDeTeste(t, { migrado: true });
   await salvarNicho(b, { agente: "vendas", nicho, estado: "rascunho" });
   const id = await criarPendencia(b, { agente: "vendas", tipo: "nicho", dados: { slug: "pet" } });
@@ -30,14 +30,14 @@ test("recusar a pendência apaga o rascunho; decidir duas vezes dá 409", { skip
   await assert.rejects(decidirPendencia(b, { id: 9999, decisao: "aprovar", por: "dono" }), { status: 404 });
 });
 
-test("aprovar um nicho que sumiu desfaz a decisão e dá 409", { skip: semBanco }, async (t) => {
+test("approving vanished niche undoes decision and gives 409", { skip: semBanco }, async (t) => {
   const b = await bancoDeTeste(t, { migrado: true });
   const id = await criarPendencia(b, { agente: "vendas", tipo: "nicho", dados: { slug: "pet" } });
   await assert.rejects(decidirPendencia(b, { id, decisao: "aprovar", por: "dono" }), { status: 409 });
   assert.equal((await listarPendencias(b, {})).length, 1);
 });
 
-test("aprovar texto cria a versão 2 com autor pendencia:<id>; a 1 continua legível", { skip: semBanco }, async (t) => {
+test("approving text creates version 2 with author pendencia:<id>; 1 stays readable", { skip: semBanco }, async (t) => {
   const b = await bancoDeTeste(t, { migrado: true });
   await novaVersao(b, { agente: "vendas", chave: "roteiro", texto: "velho", autor: "painel" });
   const id = await criarPendencia(b, { agente: "vendas", tipo: "texto", dados: { chave: "roteiro", texto: "novo" } });
@@ -47,7 +47,7 @@ test("aprovar texto cria a versão 2 com autor pendencia:<id>; a 1 continua leg�
   assert.equal((await lerTexto(b, "vendas", "roteiro", 1)).texto, "velho");
 });
 
-test("recusar texto não grava versão; envio, pix e call só mudam de estado", { skip: semBanco }, async (t) => {
+test("refusing text writes no version; send, pix and call only change state", { skip: semBanco }, async (t) => {
   const b = await bancoDeTeste(t, { migrado: true });
   const a = await criarPendencia(b, { agente: "vendas", tipo: "texto", dados: { chave: "roteiro", texto: "novo" } });
   await decidirPendencia(b, { id: a, decisao: "recusar", por: "dono" });
@@ -56,7 +56,7 @@ test("recusar texto não grava versão; envio, pix e call só mudam de estado", 
   assert.deepEqual(await decidirPendencia(b, { id: p, decisao: "aprovar", por: "dono" }), { estado: "aprovada" });
 });
 
-test("pendência com tipo, dados ou decisão inválidos é recusada", { skip: semBanco }, async (t) => {
+test("pending with invalid type, data or decision refused", { skip: semBanco }, async (t) => {
   const b = await bancoDeTeste(t, { migrado: true });
   await assert.rejects(criarPendencia(b, { agente: "vendas", tipo: "outro", dados: {} }), { status: 400 });
   await assert.rejects(criarPendencia(b, { agente: "vendas", tipo: "nicho", dados: {} }), { status: 400 });
@@ -66,7 +66,7 @@ test("pendência com tipo, dados ou decisão inválidos é recusada", { skip: se
   await assert.rejects(decidirPendencia(b, { id, decisao: "aprovar", por: "" }), { status: 400 });
 });
 
-test("re-salvar o rascunho depois da pendência faz a aprovação dar 409 e deixa o nicho como está", { skip: semBanco }, async (t) => {
+test("re-saving draft after pending makes approval give 409 and leaves niche as is", { skip: semBanco }, async (t) => {
   const b = await bancoDeTeste(t, { migrado: true });
   await salvarNicho(b, { agente: "vendas", nicho, estado: "rascunho" });
   const id = await criarPendencia(b, { agente: "vendas", tipo: "nicho", dados: { slug: "pet" } });
@@ -77,7 +77,7 @@ test("re-salvar o rascunho depois da pendência faz a aprovação dar 409 e deix
   assert.equal((await listarPendencias(b, {})).length, 1);
 });
 
-test("aprovar com a versão igual ativa o rascunho; o texto que mudou depois do pedido dá 409", { skip: semBanco }, async (t) => {
+test("approving with equal version activates draft; text changed after request gives 409", { skip: semBanco }, async (t) => {
   const b = await bancoDeTeste(t, { migrado: true });
   await salvarNicho(b, { agente: "vendas", nicho, estado: "rascunho" });
   await salvarNicho(b, { agente: "vendas", nicho, estado: "rascunho" });
@@ -92,7 +92,7 @@ test("aprovar com a versão igual ativa o rascunho; o texto que mudou depois do 
   assert.equal((await lerTexto(b, "vendas", "roteiro")).texto, "outro");
 });
 
-// ---- pendência de envio (ensaio) ----
+// ---- send pending item (rehearsal) ----
 import { enfileirar, marcarEnvio } from "./envios.mjs";
 import { mudarControle } from "./controle.mjs";
 import { inserirLead } from "./leads.mjs";
@@ -106,13 +106,13 @@ async function envioEmEnsaio(b) {
 }
 const estadoDo = async (b, envio) => (await b.consultar("select estado, aprovado, motivo from prospeccao_envios where id = $1", [envio])).rows[0];
 
-test("aprovar envio com a liberação falsa ou o interruptor desligado: 409 'Envio desligado.' e nada muda", { skip: semBanco }, async (t) => {
+test("approving send with false release or switch off: 409 'Envio desligado.' and nothing changes", { skip: semBanco }, async (t) => {
   const b = await bancoDeTeste(t, { migrado: true });
   const { envio, pendencia } = await envioEmEnsaio(b);
   await mudarControle(b, "vendas", (c) => ({ ...c, envioLigado: true }));
-  // interruptor ligado, mas a liberação do código falsa
+  // switch on, but code release false
   await assert.rejects(decidirPendencia(b, { id: pendencia, decisao: "aprovar", por: "dono", liberado: false }), { status: 409, message: "Envio desligado." });
-  // liberação da constante (verdadeira), mas o interruptor desligado
+  // constant release (true), but switch off
   await mudarControle(b, "vendas", (c) => ({ ...c, envioLigado: false }));
   await assert.rejects(decidirPendencia(b, { id: pendencia, decisao: "aprovar", por: "dono" }), { status: 409, message: "Envio desligado." });
   assert.equal((await estadoDo(b, envio)).estado, "ensaio");
@@ -120,7 +120,7 @@ test("aprovar envio com a liberação falsa ou o interruptor desligado: 409 'Env
   assert.equal((await listarPendencias(b, {})).length, 1, "a pendência segue aberta");
 });
 
-test("aprovar envio com tudo ligado volta à fila aprovado; recusar vira recusado e uma pendência não decide duas vezes", { skip: semBanco }, async (t) => {
+test("approving send with all on returns to approved queue; refusing becomes refused and a pending does not decide twice", { skip: semBanco }, async (t) => {
   const b = await bancoDeTeste(t, { migrado: true });
   const a = await envioEmEnsaio(b);
   await mudarControle(b, "vendas", (c) => ({ ...c, envioLigado: true }));
@@ -130,13 +130,13 @@ test("aprovar envio com tudo ligado volta à fila aprovado; recusar vira recusad
   assert.equal(dep.aprovado, true);
   await assert.rejects(decidirPendencia(b, { id: a.pendencia, decisao: "aprovar", por: "dono", liberado: true }), { status: 409 });
   const c = await envioEmEnsaio(b);
-  // recusar não depende do interruptor
+  // refusing does not depend on switch
   await mudarControle(b, "vendas", (x) => ({ ...x, envioLigado: false }));
   assert.deepEqual(await decidirPendencia(b, { id: c.pendencia, decisao: "recusar", por: "dono" }), { estado: "recusada" });
   assert.deepEqual(await estadoDo(b, c.envio), { estado: "recusado", motivo: "recusado pelo dono", aprovado: false });
 });
 
-test("listar traz a conversa da rodada que criou a pendência (null sem rodada)", { skip: semBanco }, async (t) => {
+test("listar brings conversation of round that created pending (null without round)", { skip: semBanco }, async (t) => {
   const b = await bancoDeTeste(t, { migrado: true });
   const conversa = "0b7f3c1a-9e2d-4f5a-8b6c-abcdefabcdef";
   const { rows: [r] } = await b.consultar("insert into prospeccao_rodadas (agente, tipo, estado, conversa) values ('vendas', 'pedido', 'pronta', $1) returning id", [conversa]);
@@ -145,7 +145,7 @@ test("listar traz a conversa da rodada que criou a pendência (null sem rodada)"
   assert.deepEqual((await listarPendencias(b)).map((p) => [p.rodada, p.conversa]), [[Number(r.id), conversa], [null, null]]);
 });
 
-test("substituirAbertas recusa só as abertas do mesmo alvo, tipo e agente", { skip: semBanco }, async (t) => {
+test("substituirAbertas refuses only open ones of same target, type and agent", { skip: semBanco }, async (t) => {
   const b = await bancoDeTeste(t, { migrado: true });
   const a = await criarPendencia(b, { agente: "vendas", tipo: "texto", dados: { chave: "abertura", texto: "a" } });
   await criarPendencia(b, { agente: "vendas", tipo: "texto", dados: { chave: "lembrete", texto: "b" } });
@@ -158,13 +158,13 @@ test("substituirAbertas recusa só as abertas do mesmo alvo, tipo e agente", { s
   await assert.rejects(substituirAbertas(b, { agente: "vendas", tipo: "envio", alvos: ["x"] }), { status: 400 });
 });
 
-test("avisoDaProposta: a mesma frase do sino e do Telegram, com o nome cortado", () => {
+test("avisoDaProposta: same sentence of bell and Telegram, with cut name", () => {
   assert.equal(avisoDaProposta("texto", { nomeDoAgente: "Vendas", chave: "abertura" }), "Vendas propôs um texto: abertura");
   assert.equal(avisoDaProposta("nicho", { nomeDoAgente: "Vendas", nome: "x".repeat(200) }).length, "Vendas propôs um nicho: ".length + 80);
   assert.throws(() => avisoDaProposta("envio", { nomeDoAgente: "Vendas" }), { status: 400 });
 });
 
-test("notaDasDecisoes: o que o dono decidiu no cartão desde a última rodada da conversa; troca do sistema e rodada antiga não contam", { skip: semBanco }, async (t) => {
+test("notaDasDecisoes: what owner decided on card since last conversation round; system swap and old round do not count", { skip: semBanco }, async (t) => {
   const b = await bancoDeTeste(t, { migrado: true });
   const conversa = "5d0e8a3c-2b1f-4c6d-9e7a-0f1b2c3d4e5f";
   assert.equal(await notaDasDecisoes(b, { agente: "vendas", conversa }), null, "sem rodada, nada");
@@ -183,7 +183,7 @@ test("notaDasDecisoes: o que o dono decidiu no cartão desde a última rodada da
   assert.equal(await notaDasDecisoes(b, { agente: "outras", conversa }), null);
 });
 
-test("molde: aprovar chama instalarMolde dentro da transação (lança = nada muda); sem ela, 409; recusar só muda o estado; entra na nota e no aviso", { skip: semBanco }, async (t) => {
+test("mold: approving calls instalarMolde inside transaction (throws = nothing changes); without it, 409; refusing only changes state; enters note and notice", { skip: semBanco }, async (t) => {
   const b = await bancoDeTeste(t, { migrado: true });
   const conversa = "00000000-0000-4000-8000-0000000000aa";
   await b.consultar("insert into prospeccao_rodadas (agente, pessoa, tipo, estado, conversa, criada) values ('vendas', 'ana', 'pedido', 'pronta', $1, now() - interval '10 minutes')", [conversa]);

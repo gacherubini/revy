@@ -1,6 +1,6 @@
-// O quadro por agente: as tarefas do Desenvolvedor com o chat ligado (esteira.chat), uma coluna por papel. Sem o chat, a página é quadro.html.
-// Clicar numa tarefa abre o popup dela (tarefa-popup.mjs); `?tarefa=N` abre a página já com ele. As colunas ficam no lugar e só o cartão que
-// mudou é trocado, então a releitura de 10 s não tira o foco nem a rolagem.
+// The board per agent: the Developer's tasks with chat on (esteira.chat), a column per role. Without chat, the page is quadro.html.
+// Clicking a task opens its popup (tarefa-popup.mjs); `?tarefa=N` opens the page already with it. Columns stay in place and only a changed
+// card is swapped, so the 10 s reread takes neither focus nor scroll.
 import { tx, txPergunta } from './idioma.mjs';
 import { ondeDoCard, respostasEmOrdem } from './esteira-conversa.mjs';
 import { pegarRapido } from './pegar-rapido.mjs';
@@ -11,20 +11,20 @@ import { classeDoPapel } from './time-do-dev.mjs';
 import { abrirTarefa } from './tarefa-popup.mjs';
 
 const PERIODO = 10_000;
-const DUAS_ABERTAS = 1580; // com menos largura de quadro, abrir a Fila recolhe o Pronto, e o contrário
+const DUAS_ABERTAS = 1580; // with less board width, opening Queue collapses Done, and the reverse
 const $ = (id) => document.getElementById(id);
 const busca = new URLSearchParams(location.search), agente = busca.get('agente') || '';
 
-let cards = null; // o último quadro bom: uma releitura que falha não o apaga
+let cards = null; // the last good board: a failing reread does not erase it
 let outros = null;
-const abertas = new Set(); // fila e pronto começam recolhidas a cada visita
-let vistas = null; // numero → coluna no último desenho: quem mudou de coluna se destaca um instante
-let puxada = null; // o número da tarefa que está sendo arrastada
+const abertas = new Set(); // queue and done start collapsed on each visit
+let vistas = null; // number → column on the last drawing: who changed column stands out for an instant
+let puxada = null; // the number of the task being dragged
 const enviando = new Set();
 const atual = (numero) => cards?.find((c) => c.numero === numero);
 const naFila = () => (cards ?? []).filter((c) => c.estado === 'na-fila' && colunaDaTarefa(c) === 'fila').sort((a, b) => a.lugar - b.lugar || a.numero - b.numero);
 
-// ---- Cartão ----
+// ---- Card ----
 function acoesDoCartao(c) {
   const parado = enviando.has(c.numero), n = c.numero;
   const botao = (texto, fazer, cheio, k = texto) => el('button', { class: `qa-bt${cheio ? ' cheio' : ''}`, disabled: parado, 'data-k': `${k}-${n}`, on: { click: fazer } }, texto);
@@ -32,7 +32,7 @@ function acoesDoCartao(c) {
   const curta = perguntaCurta(c.acao), pr = prDaTarefa(c.pr);
   switch (c.acao?.tipo) {
     case 'responder': return curta ? curta.opcoes.map((o) => botao(o.rotulo, () => agir(n, 'responder', { id: c.acao.pergunta.id, respostas: respostasEmOrdem(c.acao.pergunta.perguntas, [o.valor]) }), false, `op-${c.acao.pergunta.id}-${o.valor}`)) : [abre(tx('Responder'), 'duvida', true)];
-    case 'aprovar': return [abre(tx('Ver o plano'), 'plano', true)]; // o sim fica no popup, ao lado do plano inteiro
+    case 'aprovar': return [abre(tx('Ver o plano'), 'plano', true)]; // the yes stays in the popup, beside the whole plan
     case 'decidir': case 'comentario': return [abre(tx('Decidir'), 'revisao', true)];
     case 'retomar': return [botao(tx('Retomar'), () => agir(n, 'retomar'), true)];
     case 'conferir': return [botao(tx('Conferido'), () => agir(n, 'conferido'), true)];
@@ -40,13 +40,13 @@ function acoesDoCartao(c) {
     default: return [];
   }
 }
-// Parada pela conta (limite ou login vencido): a troca, no próprio cartão.
+// Stopped by account (limit or expired login): the switch, on the card itself.
 function trocaNoCartao(c) {
   if (!c.contaParada || !c.podeTrocarConta) return null;
   const n = c.numero;
   return el('button', { class: `qa-bt${c.contaParada === 'login' ? '' : ' cheio'}`, disabled: enviando.has(n), 'data-k': `conta-${n}`, 'aria-haspopup': 'menu', 'aria-expanded': 'false', on: { click: (e) => { const t = atual(n); if (t) abrirContas(e.currentTarget, t, (rota, corpo) => agir(n, rota, corpo)); } } }, tx('Trocar a conta'));
 }
-// O que a tarefa diz de si no cartão. Na fila, de quem ela espera; pronta, desde quando e a PR; com você, a pergunta.
+// What the task says of itself on the card. In queue, whom it waits; done, since when and the PR; with you, the question.
 function dizer(c, coluna) {
   if (coluna === 'fila') {
     const antes = atual(c.esperandoCard);
@@ -63,7 +63,7 @@ function barra(pct) {
 }
 function cartao(c, coluna, chegou) {
   const papeis = papeisDaTarefa(c), quieta = coluna === 'fila' || coluna === 'pronto', onde = ondeDoCard(c), tempo = quieta || coluna === 'voce' ? '' : faixaDeTempo(c.tempo), frase = dizer(c, coluna), n = c.numero;
-  // Revisão e Segurança andam juntas num cartão só, na coluna do Reviewer, e a frase do servidor diz as duas. Sozinha, a Segurança diz o nome.
+  // Review and Security go together on one card, in the Reviewer column, and the server sentence says both. Alone, Security says its name.
   const nome = papeis.length === 1 && papeis[0] === 'seguranca' ? nomeDoPapel('seguranca') : '';
   const pct = c.progresso?.pct;
   return el('article', { class: ['qa-tc', classeDoPapel(papeis[0]), chegou && 'chega'].filter(Boolean).join(' '), 'data-n': n, 'data-estado': c.estado, draggable: coluna === 'fila' && c.estado === 'na-fila' ? 'true' : null },
@@ -76,7 +76,7 @@ function cartao(c, coluna, chegou) {
     tempo && el('span', { class: 'qa-meta' }, tempo));
 }
 
-// ---- Colunas ----
+// ---- Columns ----
 const partes = new Map(); // id → { sec, lista, n, botao }
 function montar() {
   $('qa-colunas').append(...COLUNAS.map(({ id, nome, papel, dobra }) => {
@@ -119,20 +119,20 @@ function desenhar() {
     n.textContent = quantas ? String(quantas) : ''; sec.classList.toggle('vazia', !itens.length);
   }
   vistas = onde;
-  if (foco && k && document.activeElement !== foco) focar(k); // trocado ou só mudado de lugar, ele perde o foco
+  if (foco && k && document.activeElement !== foco) focar(k); // swapped or only moved, it loses focus
   const andando = cards.filter((c) => !['fila', 'voce', 'pronto'].includes(onde.get(c.numero))).length;
   const resumo = [por.voce.length > 0 && el('b', {}, tx`${por.voce.length} esperando você`), andando > 0 && el('span', {}, tx`${andando} andando`), prontas > 0 && el('span', {}, prontas > 1 ? tx`${prontas} prontas` : tx`${prontas} pronta`)].filter(Boolean);
   $('qa-resumo').replaceChildren(...resumo);
 }
 const focar = (k) => $('qa-colunas').querySelector(`[data-k="${CSS.escape(k)}"]`)?.focus({ preventScroll: true });
 $('qa-colunas').addEventListener('animationend', (e) => e.target.classList.remove('chega'));
-// O cartão inteiro abre a tarefa; os botões dele continuam sendo deles, e selecionar um texto não abre.
+// The whole card opens the task; its buttons stay theirs, and selecting text does not open.
 $('qa-colunas').addEventListener('click', (e) => {
   const c = e.target.closest('.qa-tc');
   if (c && !e.target.closest('button,a') && !String(getSelection())) abrir(Number(c.dataset.n));
 });
 
-// ---- Arrastar na Fila (o mesmo que Subir, Descer e Passar na frente do menu) ----
+// ---- Drag in Queue (same as Move up, Move down and Jump ahead of the menu) ----
 const lista = () => partes.get('fila').lista;
 $('qa-colunas').addEventListener('dragstart', (e) => {
   const c = e.target.closest?.('.qa-tc[draggable=true]'); if (!c) return;
@@ -159,7 +159,7 @@ $('qa-colunas').addEventListener('dragend', () => {
   if (lugar) agir(n, 'ordem', { lugar: lugar.antesDe === primeira ? 'primeira' : lugar }); else desenhar();
 });
 
-// ---- Agir e abrir ----
+// ---- Act and open ----
 async function agir(numero, rota, corpo = {}) {
   if (enviando.has(numero)) return;
   enviando.add(numero); if (rota !== 'ordem') desenhar();
@@ -171,7 +171,7 @@ async function agir(numero, rota, corpo = {}) {
 const noEndereco = (numero) => { const u = new URL(location.href); if (numero) u.searchParams.set('tarefa', numero); else u.searchParams.delete('tarefa'); history.replaceState(history.state, '', u); };
 function abrir(numero, aba = null) {
   noEndereco(numero);
-  // O cartão pode ter mudado de coluna, ou ido para uma recolhida, com o popup aberto.
+  // The card may have changed column, or gone to a collapsed one, with the popup open.
   const volta = () => { const b = $('qa-colunas').querySelector(`[data-k="abre-${numero}"]`), col = atual(numero) && colunaDaTarefa(atual(numero)); return b?.checkVisibility() ? b : $('qa-colunas').querySelector(`[data-k="col-${col}"]`) ?? $('qa-colunas'); };
   return abrirTarefa(numero, { aba, cartao: atual(numero) ?? null, volta, aoMudar: reler, aoFechar: () => { noEndereco(null); reler(); } });
 }
@@ -179,7 +179,7 @@ function abrir(numero, aba = null) {
 // ---- Ler ----
 function lerOutros(v) {
   if (!v) return null;
-  // Conversa de tarefa já aparece como cartão; aqui só o que não tem um.
+  // A task conversation already appears as card; here only what has none.
   return [...(v.conversas ?? []).filter((c) => c.card === undefined).map((c) => ({ titulo: (c.texto || tx('Conversa')).slice(0, 60), desde: desdeQuando(c.desde) })),
     ...(v.rotinas ?? []).map((r) => ({ titulo: tx`Rotina ${r.cron ?? r.sessao ?? ''}`.trim(), desde: desdeQuando(r.criada) }))];
 }
@@ -197,8 +197,8 @@ async function resposta(r) {
 const pegar = async (url, aoAtualizar) => resposta(await (aoAtualizar ? pegarRapido(url, (r) => resposta(r).then(aoAtualizar, () => {})) : fetch(url, { cache: 'no-store' })).catch(() => { throw new Error(tx('Sem conexão com o painel.')); }));
 
 let vez = 0;
-// `guardado`: a primeira leitura abre do que o navegador guardou e o quadro da rede redesenha por trás. "Também rodando" lê os processos da
-// máquina, demora mais e entra depois, na linha dela. Só a leitura mais nova pinta: uma ação relê por cima da que estava no ar.
+// `guardado`: the first read opens from what the browser kept and the network board redraws behind. "Also running" reads the machine
+// processes, takes longer and enters after, on its line. Only the newest read paints: an action rereads over the one in flight.
 async function ler(guardado = false) {
   const minha = ++vez, comCards = (d) => { if (minha !== vez) return; cards = Array.isArray(d.cards) ? d.cards : []; $('qa-erro').hidden = true; $('qa-status').textContent = ''; $('qa').removeAttribute('aria-busy'); desenhar(); desenharOutros(); };
   const comOutros = (d) => { if (minha !== vez) return; outros = lerOutros(d); desenharOutros(); };
@@ -223,7 +223,7 @@ $('qa-tentar').addEventListener('click', reler);
 montar();
 $('qa-voltar').href = `/conversa?agente=${encodeURIComponent(agente)}`;
 const comNome = (d) => { const nome = d.agentes?.[0]?.nome; if (nome) { document.title = tx`Quadro · ${nome}`; $('qa-agente').textContent = nome; $('qa-agente').title = nome; } };
-pegar(`/api/agentes?id=${encodeURIComponent(agente)}`, comNome).then(comNome).catch(() => { /* o quadro vale sem o nome */ });
+pegar(`/api/agentes?id=${encodeURIComponent(agente)}`, comNome).then(comNome).catch(() => { /* the board holds without the name */ });
 const pedida = busca.get('tarefa');
 if (/^[1-9]\d{0,8}$/.test(pedida ?? '')) abrir(Number(pedida));
 ler(true).then(agendar);

@@ -1,13 +1,13 @@
 import { tx } from './idioma.mjs';
 import { escapar as esc } from './personagens.mjs';
-// Espera do painel. Ação demorada de agente (criar, salvar, apagar): o anel girando e o texto da etapa que o servidor está
-// rodando, lido de GET /api/agentes/andamento. Tela carregando: o esqueleto (.osso-tela) dentro das regiões .carrega
-// com aria-busy=true (casca.css) até os dados chegarem.
+// Dashboard wait. Slow agent action (create, save, delete): the spinning ring and the text of the step the server is
+// running, read from GET /api/agentes/andamento. Screen loading: the skeleton (.osso-tela) inside the .carrega regions
+// with aria-busy=true (casca.css) until data arrives.
 
-// Decorativo: quem informa é o texto ao lado. Parado (movimento reduzido), continua um arco com o ponto na ponta.
+// Decorative: the text beside informs. Still (reduced motion), it remains an arc with the dot at the tip.
 export const anelHtml = (tamanho = 26) => `<svg class="anel" width="${tamanho}" height="${tamanho}" viewBox="0 0 40 40" aria-hidden="true"><circle class="anel-trilha" cx="20" cy="20" r="16"/><g class="anel-gira"><circle class="anel-arco" cx="20" cy="20" r="16" pathLength="100" stroke-dasharray="30 70" transform="rotate(-90 20 20)"/><circle class="anel-ponto" cx="20" cy="4" r="2.8" transform="rotate(108 20 20)"/></g></svg>`;
 
-// Trava o botão na hora (clique duplo não manda duas vezes) e só mostra o anel depois de 150 ms, para não piscar.
+// Locks the button at once (double click does not send twice) and only shows the ring after 150 ms, so as not to flash.
 export async function ocupar(botao, frase, fazer) {
   if (botao.getAttribute('aria-busy') === 'true') return;
   const antes = botao.innerHTML, largura = botao.offsetWidth, estava = botao.disabled;
@@ -21,13 +21,13 @@ export async function ocupar(botao, frase, fazer) {
 }
 
 const APOIO = { validar: tx('O gateway confere a config inteira antes de ligar o agente.') };
-// getRandomValues funciona fora de https (randomUUID não); 32 hex cabe no formato que o servidor aceita.
+// getRandomValues works outside https (randomUUID does not); 32 hex fits the format the server accepts.
 const novoPedido = () => [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('');
 
-// Mostra em `regiao` (role=status) o anel e `primeira` na hora; chama `enviar(pedido)` e, enquanto ele não volta, lê a
-// etapa a cada 500 ms. Ao terminar (certo ou errado) esvazia a região e devolve ou relança o resultado do `enviar`.
-// `manter: true` deixa o anel quando dá certo, para quem troca de página em seguida.
-// `anel: false` deixa só o texto (o Novo agente põe o anel em volta do retrato).
+// Shows in `regiao` (role=status) the ring and `primeira` at once; calls `enviar(pedido)` and, while it does not return, reads the
+// step every 500 ms. On finishing (right or wrong) empties the region and returns or rethrows the `enviar` result.
+// `manter: true` leaves the ring when it works, for who switches page next.
+// `anel: false` leaves only the text (New agent puts the ring around the portrait).
 export async function acaoComEtapas(regiao, enviar, { primeira, anel = true, manter = false }) {
   const pedido = novoPedido();
   let chave = null, fim = false;
@@ -43,15 +43,15 @@ export async function acaoComEtapas(regiao, enviar, { primeira, anel = true, man
       try {
         const { etapa } = await (await fetch(`/api/agentes/andamento?pedido=${pedido}`, { cache: 'no-store' })).json();
         if (!fim && etapa && etapa.chave !== chave) mostrar(etapa.chave, etapa.texto);
-      } catch { /* a leitura falhou: o último texto fica */ }
+      } catch { /* the read failed: the last text stays */ }
     }
   })();
   let certo = false;
   try { const r = await enviar(pedido); certo = true; return r; } finally { fim = true; if (!certo || !manter) regiao.replaceChildren(); }
 }
 
-// Tira o aria-busy das regiões .carrega quando `ler()` termina, certo ou errado: o esqueleto dá lugar ao conteúdo ou
-// ao erro que a tela já mostra do jeito dela.
+// Removes aria-busy from .carrega regions when `ler()` ends, right or wrong: the skeleton gives way to content or
+// to the error the screen already shows its way.
 export async function esperarTela(ler) {
   try { return await ler(); } finally { document.querySelectorAll('.carrega[aria-busy=true]').forEach((r) => r.removeAttribute('aria-busy')); }
 }

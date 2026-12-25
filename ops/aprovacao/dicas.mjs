@@ -1,6 +1,6 @@
-// O que o app diz da própria ferramenta: { nome, descricao, destrutiva }, ou null. O gancho só recebe nome e parâmetros, então a dica
-// vem dos arquivos que os adaptadores já deixam em disco: as definições da Composio e, no login direto, a lista do servidor
-// (gravarDicas). `nome` é o da ferramenta com a caixa certa: o OpenClaw entrega tudo em minúsculas e cortado (nomes-openclaw.mjs).
+// What the app says about its own tool: { nome, descricao, destrutiva }, or null. The hook only receives name and parameters, so the hint
+// comes from the files the adapters already leave on disk: the Composio definitions and, in direct login, the server list
+// (gravarDicas). `nome` is the tool's with the right case: OpenClaw delivers everything lowercased and cut (nomes-openclaw.mjs).
 import { mkdirSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { nomeDaToolNoOpenclaw, nomesDeServidorNoOpenclaw } from "../agente/nomes-openclaw.mjs";
@@ -11,14 +11,14 @@ const arquivoDe = (raiz, nome) => noCache(raiz, `dicas-${String(nome).replace(/[
 
 export function gravarDicas(raiz, nome, tools) {
   const dicas = Object.fromEntries(tools.map((t) => [t.name, { descricao: String(t.description ?? "").slice(0, 600), destrutiva: t.annotations?.destructiveHint === true }]));
-  try { mkdirSync(join(raiz, "estado", "cache"), { recursive: true }); gravarAtomico(arquivoDe(raiz, nome), JSON.stringify(dicas)); } catch { /* sem dica, valem o nome e os parâmetros */ }
+  try { mkdirSync(join(raiz, "estado", "cache"), { recursive: true }); gravarAtomico(arquivoDe(raiz, nome), JSON.stringify(dicas)); } catch { /* without a hint, the name and parameters apply */ }
 }
 
 const minusculas = (s) => String(s).toLowerCase();
-// Os arquivos do servidor: o do próprio nome e os que o OpenClaw entregaria com este nome (maiúsculas, corte).
+// The server's files: the one with its own name and those OpenClaw would deliver under this name (uppercase, cut).
 function listasDe(raiz, servidor) {
   let nomes = [];
-  try { nomes = readdirSync(join(raiz, "estado", "cache")).flatMap((a) => /^dicas-(.+)\.json$/.exec(a)?.[1] ?? []); } catch { /* sem cache */ }
+  try { nomes = readdirSync(join(raiz, "estado", "cache")).flatMap((a) => /^dicas-(.+)\.json$/.exec(a)?.[1] ?? []); } catch { /* no cache */ }
   return nomes.filter((n) => minusculas(n) === minusculas(servidor) || minusculas(nomesDeServidorNoOpenclaw([n]).get(n)) === minusculas(servidor));
 }
 

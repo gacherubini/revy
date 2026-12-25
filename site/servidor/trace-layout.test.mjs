@@ -1,6 +1,6 @@
-// Trace do turno e pílula de Memória na conversa, com servidor real e Chrome. Um turno de 36 s pelo caminho de verdade
-// (eventos do motor no arquivo de passos -> painel ao vivo -> mensagem gravada): 4 chamadas ao modelo, 5 ferramentas,
-// duas em paralelo, uma que falhou e uma espera. Claro e escuro, 1440 e 390. Fotos: TRACE_FOTOS=<pasta>.
+// Turn Trace and Memory pill in conversation, with real server and Chrome. A 36 s turn by real path
+// (engine events in steps file -> live dashboard -> stored message): 4 model calls, 5 tools,
+// two parallel, one failed and a wait. Light and dark, 1440 and 390. Photos: TRACE_FOTOS=<folder>.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
@@ -30,7 +30,7 @@ const BANCO = [
   { id: ID(3), titulo: 'Com uma anotação', agente: 'financas', mensagens: [{ role: 'user', texto: 'sem tabela' }, { role: 'assistant', texto: 'Certo.', passos: [anotei('sem tabela, só lista')] }] },
 ];
 
-// O turno de 36 s, em ms depois do começo. [evento, quando].
+// The 36 s turn, in ms after start. [event, when].
 const S = (s) => Math.round(s * 1000);
 function gravarTurno(estado, sessao, { parcial = false, etapa, erro = 'error: failed to push some refs' } = {}) {
   const ev = (e, s) => registrarPasso(estado, sessao, e, { agora: T + S(s) });
@@ -53,7 +53,7 @@ function gravarTurno(estado, sessao, { parcial = false, etapa, erro = 'error: fa
   agenda(); gmail();
   modelo(3, 16.5, 18.0, { entrada: 14_800, saida: 260, cacheLido: 39_500 }, 'Subo o resumo para o repositório.');
   tool('d', 'Rodando um comando', 'git push origin resumo-do-dia', 18.2, 19.4, false)();
-  if (parcial) { tool('e', 'Esperando as partes', '', 19.6, 25.6); return; } // a espera ainda roda
+  if (parcial) { tool('e', 'Esperando as partes', '', 19.6, 25.6); return; } // wait still running
   tool('e', 'Esperando as partes', '2 de 2 partes voltaram', 19.6, 25.6)();
   modelo(4, 27.5, 35.6, { entrada: 13_100, saida: 1_190, cacheLido: 40_500 });
   ev({ tipo: 'resumo', ms: 36_000, chamadas: 4, ferramentas: 5, erros: 1, entrada: 54_200, saida: 2_180, cacheLido: 158_100, cacheEscrito: 0 }, 36);
@@ -67,7 +67,7 @@ async function subir(t, { largura = 1440, altura = 900, escuro = false, parcial 
   await writeFile(join(raiz, '.env'), '');
   await writeFile(join(raiz, 'config', 'cliente.json'), JSON.stringify({ nome: 'Casa Teste', modulos: {} }));
   await writeFile(arquivoPessoas(raiz), JSON.stringify({ ana: { dono: true } }));
-  // `teste-novo`: um agente que só existe nesta fixture. O cartão e o Trace saem do caminho comum, sem nada por nome de agente.
+  // `teste-novo`: an agent existing only in this fixture. Card and Trace come from common path, nothing by agent name.
   await writeFile(arquivoAgentes(raiz), JSON.stringify({ agentes: { revy: { nome: 'Revy', personagem: 'revy', contas: 'todas' }, financas: { nome: 'Finanças', personagem: 'financas', faz: 'Cuida das contas.', instrucoes: '', contas: [], criadoEm: '2026-12-01T00:00:00Z' }, 'teste-novo': { nome: 'Teste Novo', personagem: 'financas', faz: 'Agente criado agora.', instrucoes: '', contas: [], criadoEm: '2026-12-19T00:00:00Z' }, 'oficina-q7': { nome: 'Oficina Q7', personagem: 'trabalho', cor: '#2F9E6E', faz: 'Agente de id inventado.', instrucoes: '', contas: [], criadoEm: '2026-12-19T00:00:00Z' } } }));
   definirSenha(raiz, 'ana', 'senha-da-ana-123');
   const estado = join(raiz, 'estado', 'openclaw');
@@ -102,19 +102,19 @@ async function mandarTurno(r) {
   await r.p.locator('#pedido').fill('o que chegou hoje? sobe o resumo');
   await r.p.locator('#enviar').click();
   await r.p.waitForFunction(() => !document.querySelector('.cv-msg.pending'), null, { timeout: 30_000 });
-  await r.p.locator('.cv-msg.assistant:not(.digitando) .cv-cartao-trace').waitFor(); // o ao vivo some quando a resposta entra
+  await r.p.locator('.cv-msg.assistant:not(.digitando) .cv-cartao-trace').waitFor(); // live vanishes when answer enters
   await r.p.waitForFunction(() => !document.querySelector('.cv-msg.digitando'));
 }
 
 for (const [nome, opcoes] of [['claro-desktop', {}], ['escuro-desktop', { escuro: true }], ['claro-390', { largura: 390, altura: 844 }], ['escuro-390', { largura: 390, altura: 844, escuro: true }]]) {
-  test(`trace ${nome}: o turno ao vivo vira o botão Trace; a janela mostra números, a linha do tempo e a legenda`, sem, async (t) => {
+  test(`trace ${nome}: live turn becomes Trace button; window shows numbers, timeline and legend`, sem, async (t) => {
     const r = await subir(t, opcoes);
     const celular = opcoes.largura === 390;
     await mandarTurno(r);
     const msg = r.p.locator('.cv-msg.assistant').last();
     await msg.scrollIntoViewIfNeeded();
     await foto(celular ? r.p : msg, `linha-${nome}.png`);
-    // O que foi gravado com a mensagem: o início de cada passo e as chamadas, para o Trace depois de recarregar.
+    // What was stored with message: start of each step and calls, for Trace after reload.
     const gravada = r.posts.filter((x) => x.url === '/api/conversas/salvar').at(-1).corpo.mensagens.at(-1);
     assert.deepEqual(gravada.passos.filter((p) => p.rotulo).map((p) => p.ini), [3600, 7400, 7500, 18_200, 19_600]);
     assert.equal(gravada.trace.modelos.length, 4);
@@ -129,14 +129,14 @@ for (const [nome, opcoes] of [['claro-desktop', {}], ['escuro-desktop', { escuro
     assert.equal(await janela.locator('.tr-linha').count(), 9);
     assert.deepEqual(await janela.locator('.tr-lento').allTextContents(), ['Mais lento']);
     assert.equal(await janela.locator('.tr-linha.falhou .tr-rotulo').innerText(), 'Rodando um comando');
-    // O comando aparece na linha, embaixo do rótulo; no celular (coluna de 148px) só no bloco aberto.
+    // Command shows on line, below label; on phone (148px column) only in open block.
     const cmd = janela.locator('.tr-linha.falhou .tr-detalhe');
     assert.equal(await cmd.textContent(), 'git push origin resumo-do-dia');
     assert.equal(await cmd.isVisible(), !celular);
     if (!celular) assert.equal(await janela.locator('.tr-linha', { hasText: 'Olhando o Gmail' }).locator('.tr-detalhe').innerText(), 'is:unread newer_than:1d');
     assert.equal(await janela.locator('.tr-mae .tr-rotulo').innerText(), 'Finanças');
     assert.deepEqual(await janela.locator('.tr-marca').allInnerTexts(), ['0s', '10s', '20s', '30s']);
-    // Os dois em paralelo se sobrepõem na faixa.
+    // The two parallel ones overlap in the strip.
     const caixa = async (texto) => janela.locator('.tr-linha', { hasText: texto }).locator('.tr-barra').boundingBox();
     const [g, a] = [await caixa('Olhando o Gmail'), await caixa('Olhando a agenda')];
     assert.ok(a.x < g.x + g.width && a.x > g.x, 'a agenda começa dentro do Gmail');
@@ -153,7 +153,7 @@ for (const [nome, opcoes] of [['claro-desktop', {}], ['escuro-desktop', { escuro
       await foto(r.p, `janela-${nome}-rolada.png`);
       await janela.locator('.tr-rola').evaluate((e) => { e.scrollLeft = 0; });
     }
-    // Ctrl+F vai para a busca; a busca filtra; Esc fecha e devolve o foco ao botão.
+    // Ctrl+F goes to search; search filters; Esc closes and returns focus to button.
     await r.p.keyboard.press('Control+f');
     assert.equal(await r.p.evaluate(() => document.activeElement?.closest('.tr-busca') !== null), true);
     await r.p.keyboard.type('agenda');
@@ -169,7 +169,7 @@ for (const [nome, opcoes] of [['claro-desktop', {}], ['escuro-desktop', { escuro
 }
 
 for (const [nome, opcoes] of [['claro', {}], ['escuro', { escuro: true }]]) {
-  test(`memória ${nome}: a pílula diz quantas o agente salvou, fica recolhida e abre a lista`, sem, async (t) => {
+  test(`memory${nome}: pill says how many agent saved, collapsed, opens list`, sem, async (t) => {
     const r = await subir(t, opcoes);
     await r.p.locator('.hist-titulo', { hasText: 'Com três anotações' }).click();
     const pilula = r.p.locator('.cv-memoria');
@@ -184,7 +184,7 @@ for (const [nome, opcoes] of [['claro', {}], ['escuro', { escuro: true }]]) {
     await foto(msg, `memoria-aberta-${nome}.png`);
     await r.p.locator('.hist-titulo', { hasText: 'Com uma anotação' }).click();
     await r.p.locator('.cv-memoria summary', { hasText: 'Memória: 1 salva' }).waitFor();
-    // Mensagem antiga, sem início medido: o Trace desenha em sequência e diz isso.
+    // Old message, without measured start: Trace draws in sequence and says so.
     await r.p.locator('.hist-titulo', { hasText: 'Fechamento antigo' }).click();
     await r.p.locator('.cv-cartao-trace').click();
     const janela = r.p.locator('dialog.tr[open]');
@@ -196,10 +196,10 @@ for (const [nome, opcoes] of [['claro', {}], ['escuro', { escuro: true }]]) {
   });
 }
 
-// ---- 19 dez: Trace em tudo. O turno ao vivo já abre o Trace (parcial, que se atualiza) e a resposta gravada sem passos
-// (rotina, etapa da esteira) ganha o do turno que o motor gravou para a conversa. ----
+// ---- 19 Dec: Trace everywhere. Live turn already opens Trace (partial, updating) and stored answer without steps
+// (routine, pipeline stage) gains that of turn engine recorded for conversation. ----
 const VARIANTES = [['claro-1440', {}], ['escuro-1440', { escuro: true }], ['claro-390', { largura: 390, altura: 844 }], ['escuro-390', { largura: 390, altura: 844, escuro: true }]];
-for (const [nome, opcoes] of VARIANTES) test(`trace ao vivo ${nome}: o cartão do turno que roda tem o botão Trace; a janela diz "ao vivo" e mostra o passo que ainda roda`, sem, async (t) => {
+for (const [nome, opcoes] of VARIANTES) test(`live trace${nome}: running turn card has Trace button; window says "ao vivo" and shows still running step`, sem, async (t) => {
   const r = await subir(t, { ...opcoes, parcial: true });
   await r.p.locator('#pedido').fill('o que chegou hoje?');
   await r.p.locator('#enviar').click();
@@ -215,7 +215,7 @@ for (const [nome, opcoes] of VARIANTES) test(`trace ao vivo ${nome}: o cartão d
   assert.deepEqual(r.erros, []);
 });
 
-for (const [nome, opcoes] of VARIANTES) test(`trace de resposta gravada sem passos ${nome} (etapa ou rotina): o turno gravado para a conversa vira a linha com Trace`, sem, async (t) => {
+for (const [nome, opcoes] of VARIANTES) test(`trace of written answer without steps${nome} (stage or routine): turn written to conversation becomes line with Trace`, sem, async (t) => {
   const SEM = { id: ID(4), titulo: 'Etapa do card', agente: 'financas', mensagens: [{ role: 'user', texto: 'faça', quando: T - 1000 }, { role: 'assistant', texto: 'Pronto: subi o resumo.', quando: T + 36_500 }] };
   BANCO.push(SEM); t.after(() => BANCO.splice(BANCO.indexOf(SEM), 1));
   const r = await subir(t, { ...opcoes, caminho: `/conversa?agente=financas&abrir=${ID(4)}`, antes: (estado) => gravarTurno(estado, ID(4), { etapa: 'dev' }) });
@@ -233,11 +233,11 @@ for (const [nome, opcoes] of VARIANTES) test(`trace de resposta gravada sem pass
   assert.deepEqual(r.erros, []);
 });
 
-// O comando que falhou e por quê (pedido de 19 dez: "Rodando um comando" falhou depois de 5 min e não dava para saber qual
-// nem o erro). A etapa lida do motor traz a saída do passo que falhou; ela entra só como texto (uma saída com <img onerror>
-// e <script> não roda nada).
+// Command that failed and why (19 Dec request: "Running a command" failed after 5 min and one could not know which
+// nor error). Stage read from engine carries output of failed step; it enters as text only (output with <img onerror>
+// and <script> runs nothing).
 const ERRO_HOSTIL = 'npm ERR! code ELIFECYCLE\n<img src=x onerror="window.__xss=1"><script>window.__xss=2</script>\nError: Command failed after 5 min 52s';
-for (const [nome, opcoes] of VARIANTES) test(`trace ${nome}: clicar no passo que falhou abre o comando inteiro e a saída do erro, só como texto`, sem, async (t) => {
+for (const [nome, opcoes] of VARIANTES) test(`trace ${nome}: clicking failed step opens whole command and error output, text only`, sem, async (t) => {
   const SEM = { id: ID(5), titulo: 'Conferir do card', agente: 'financas', mensagens: [{ role: 'user', texto: 'confere', quando: T - 1000 }, { role: 'assistant', texto: 'Conferi: o push falhou.', quando: T + 36_500 }] };
   BANCO.push(SEM); t.after(() => BANCO.splice(BANCO.indexOf(SEM), 1));
   const r = await subir(t, { ...opcoes, caminho: `/conversa?agente=financas&abrir=${ID(5)}`, antes: (estado) => gravarTurno(estado, ID(5), { etapa: 'review', erro: ERRO_HOSTIL }) });
@@ -245,12 +245,12 @@ for (const [nome, opcoes] of VARIANTES) test(`trace ${nome}: clicar no passo que
   await r.p.locator('.cv-msg.assistant .cv-cartao-trace').click();
   const janela = r.p.locator('dialog.tr[open]');
   await janela.waitFor();
-  // Os tokens de saída do resumo chegam pela rota da etapa (antes ela os tirava junto com a saída das ferramentas).
+  // Summary output tokens arrive by stage route (before it stripped them with tool output).
   assert.equal(await janela.locator('.tr-num', { hasText: 'Tokens' }).locator('dd').innerText(), '214 mil');
   const linha = janela.locator('.tr-linha.falhou');
   const botao = linha.locator('.tr-passo');
   assert.equal(await botao.getAttribute('aria-expanded'), 'false');
-  // Clique na linha do tempo da linha também abre.
+  // Clicking line timeline also opens.
   await linha.locator('.tr-faixa').click({ position: { x: 5, y: 10 } });
   assert.equal(await botao.getAttribute('aria-expanded'), 'true');
   const bloco = linha.locator('.tr-det');
@@ -264,26 +264,26 @@ for (const [nome, opcoes] of VARIANTES) test(`trace ${nome}: clicar no passo que
   assert.equal(await semRolagem(r.p), true);
   const caixa = await bloco.boundingBox();
   assert.ok(caixa.x >= 0 && caixa.x + caixa.width <= (celular ? 390 : 1440) + 1, 'o bloco cabe na largura');
-  // Passo que deu certo não traz saída (a rota só manda a do erro).
+  // Successful step brings no output (route only sends error's).
   await janela.locator('.tr-linha', { hasText: 'Lendo as anotações' }).locator('.tr-passo').click();
   assert.deepEqual(await janela.locator('.tr-linha', { hasText: 'Lendo as anotações' }).locator('.tr-det-titulo').allInnerTexts(), ['ARQUIVO']);
   await janela.locator('.tr-linha', { hasText: 'Lendo as anotações' }).locator('.tr-passo').click();
   await bloco.scrollIntoViewIfNeeded();
   await foto(r.p, `aberto-${nome}.png`);
-  // Teclado: Enter fecha, Espaço abre de novo.
+  // Keyboard: Enter closes, Space reopens.
   await botao.focus(); await r.p.keyboard.press('Enter');
   assert.equal(await botao.getAttribute('aria-expanded'), 'false'); assert.equal(await bloco.isVisible(), false);
   await r.p.keyboard.press(' ');
   assert.equal(await botao.getAttribute('aria-expanded'), 'true');
-  // A busca acha pelo comando.
+  // Search finds by command.
   await r.p.keyboard.press('Control+f'); await r.p.keyboard.type('resumo-do-dia');
   assert.deepEqual(await janela.locator('.tr-linha:visible .tr-rotulo').allInnerTexts(), ['Rodando um comando']);
   assert.deepEqual(r.erros, []);
 });
 
-// ---- 19 dez: cartão e Trace em toda resposta, de todo modelo, motor e agente. ----
-// Gateway (DeepSeek ou Ember pelo OpenClaw): o fim da chamada ao modelo, o resumo e o `fim` saem de hooks que o OpenClaw não
-// espera (llm_output, agent_end), então chegam ao arquivo de passos depois da resposta. Aqui eles são gravados 400 ms depois.
+// ---- 19 Dec: card and Trace on every answer, every model, engine and agent. ----
+// Gateway (DeepSeek or Ember by OpenClaw): model call end, summary and `fim` come from hooks OpenClaw does not
+// wait (llm_output, agent_end), so reach steps file after answer. Here written 400 ms after.
 const DEPOIS_DA_RESPOSTA = 400;
 function turnoDoGateway({ tool = false } = {}) {
   return async (estado, a) => {
@@ -314,14 +314,14 @@ async function mandar(r, texto) {
   return r.p.locator('.cv-msg.assistant').last();
 }
 
-for (const [nome, opcoes] of VARIANTES) test(`trace ${nome}: "oi" ao DeepSeek pelo gateway, num agente novo, tem o cartão com Ver passos e Trace, mesmo com o fim chegando depois da resposta`, sem, async (t) => {
+for (const [nome, opcoes] of VARIANTES) test(`trace ${nome}: "oi" to DeepSeek via gateway, new agent, has card with See steps and Trace, even with end after answer`, sem, async (t) => {
   const r = await subir(t, { ...opcoes, caminho: NOVO, agenteDaConversa: 'teste-novo', turno: turnoDoGateway() });
   const msg = await mandar(r, 'oi');
   const card = msg.locator('.cv-cartao');
   await card.waitFor();
   assert.equal(await card.locator('.cv-cartao-frase').innerText(), '1 passo');
   assert.equal(await card.locator('.cv-cartao-trace').count(), 1);
-  // O que vai para o banco: a chamada com início, tempo, tokens e cache, e o resumo; nenhum passo inventado.
+  // What goes to database: call with start, time, tokens and cache, and summary; no invented step.
   const gravada = r.posts.filter((x) => x.url === '/api/conversas/salvar').at(-1).corpo.mensagens.at(-1);
   assert.equal(gravada.passos, undefined);
   assert.deepEqual(gravada.trace.modelos.map(({ ms, entrada, saida, cacheLido, cacheEscrito }) => [ms, entrada, saida, cacheLido, cacheEscrito]), [[1600, 40, 12, 15_000, 200]]);
@@ -347,7 +347,7 @@ for (const [nome, opcoes] of VARIANTES) test(`trace ${nome}: "oi" ao DeepSeek pe
   assert.deepEqual(r.erros, []);
 });
 
-for (const [nome, opcoes] of VARIANTES) test(`trace ${nome}: DeepSeek pelo gateway com ferramenta mostra o passo da ferramenta e as duas chamadas no Trace`, sem, async (t) => {
+for (const [nome, opcoes] of VARIANTES) test(`trace ${nome}: DeepSeek via gateway with tool shows tool step and two calls in Trace`, sem, async (t) => {
   const r = await subir(t, { ...opcoes, caminho: NOVO, agenteDaConversa: 'teste-novo', turno: turnoDoGateway({ tool: true }) });
   const msg = await mandar(r, 'tem algo pendente?');
   const card = msg.locator('.cv-cartao');
@@ -366,9 +366,9 @@ for (const [nome, opcoes] of VARIANTES) test(`trace ${nome}: DeepSeek pelo gatew
   assert.deepEqual(r.erros, []);
 });
 
-// Resposta já gravada, de qualquer motor: a do Claude Code com DeepSeek ou Ember (usage zerado, só o tempo) e a do Claude
-// (com tokens). E a de rotina, sem passos, que acha o turno só do modelo no arquivo do motor.
-test('trace: resposta curta gravada do Claude Code (com e sem tokens) e de rotina sem passos ganham o cartão e o Trace', sem, async (t) => {
+// Already stored answer, any engine: Claude Code with DeepSeek or Ember (usage zeroed, time only) and Claude
+// (with tokens). And routine one, without steps, finding turn only of model in engine file.
+test('trace: short written Claude Code answer (with and without tokens) and stepless routine gain card and Trace', sem, async (t) => {
   const CC = { id: ID(6), titulo: 'Oi pelo Claude Code', agente: 'teste-novo', mensagens: [
     { role: 'user', texto: 'oi' }, { role: 'assistant', texto: 'Oi! (DeepSeek no Claude Code)', duracao: 2100, trace: { modelos: [{ ini: 100, ms: 1900 }], resumo: { ms: 2000, chamadas: 1, ferramentas: 0, erros: 0 } } },
     { role: 'user', texto: 'oi de novo' }, { role: 'assistant', texto: 'Oi! (Claude)', duracao: 2600, trace: { modelos: [{ ini: 150, ms: 2300, entrada: 4, cacheLido: 14_541, cacheEscrito: 200, saida: 148 }] } },
@@ -398,9 +398,9 @@ test('trace: resposta curta gravada do Claude Code (com e sem tokens) e de rotin
   assert.deepEqual(r.erros, []);
 });
 
-// O arquivo real da VPS (19 dez): o gateway da 2026.9.6 com o plugin anterior não gravava o fim da chamada ao modelo. O
-// turno tem só inicio, a chamada aberta, o resumo (2,2 s, 1 chamada) e o fim, e o pensamento depois do fim. O cartão
-// usa o resumo: "1 passo · tempo · Trace".
+// Real VPS file (19 Dec): 2026.9.6 gateway with previous plugin did not write model call end. Turn
+// has only start, open call, summary (2.2 s, 1 call) and end, and thought after end. Card
+// uses summary: "1 step · time · Trace".
 function turnoSemFimDaChamada() {
   return async (estado, a) => {
     const t0 = Date.now(), ev = (e, ms) => registrarPasso(estado, a.conversa, e, { agora: t0 + ms });
@@ -413,7 +413,7 @@ function turnoSemFimDaChamada() {
     return { mensagem: 'Teste recebido.', modelo: 'opencode-go/deepseek-v4.1-flash', uso: null };
   };
 }
-for (const [nome, opcoes] of VARIANTES) test(`trace ${nome}: "teste" ao DeepSeek com o arquivo real da VPS, sem o fim da chamada, tem cartão e Trace pelo resumo`, sem, async (t) => {
+for (const [nome, opcoes] of VARIANTES) test(`trace ${nome}: "teste" to DeepSeek with real VPS file, without call end, has card and Trace by summary`, sem, async (t) => {
   const r = await subir(t, { ...opcoes, caminho: NOVO, agenteDaConversa: 'teste-novo', turno: turnoSemFimDaChamada() });
   const msg = await mandar(r, 'teste');
   const card = msg.locator('.cv-cartao');
@@ -436,12 +436,12 @@ for (const [nome, opcoes] of VARIANTES) test(`trace ${nome}: "teste" ao DeepSeek
   assert.deepEqual(r.erros, []);
 });
 
-// ---- 19 dez: o bloco de trabalho (mockup aprovado, variante "por tarefa"). O turno ao vivo mostra o rosto do agente
-// respirando, a frase do momento e o detalhe; sem falas, a lista simples; com falas, os grupos. Vale para todo agente: um id
-// inventado, que só existe nesta fixture, ganha o mesmo bloco. Fotos em 1920, 1440 e 390, claro e escuro. ----
+// ---- 19 Dec: work block (approved mockup, "per task" variant). Live turn shows agent face
+// breathing, moment sentence and detail; without talk, simple list; with talk, groups. Holds for every agent: invented
+// id, existing only in this fixture, gets same block. Photos 1920, 1440 and 390, light and dark. ----
 const LARGURAS = [['1920', { largura: 1920, altura: 1000 }], ['1440', {}], ['390', { largura: 390, altura: 844 }]];
 const TEMAS = [['claro', {}], ['escuro', { escuro: true }]];
-// Um turno que fica rodando até `soltar()`: os eventos entram de uma vez e o último passo segue aberto.
+// A turn running until `soltar()`: events enter at once and last step stays open.
 function turnoPreso(eventos, resposta) {
   let soltar; const preso = new Promise((ok) => { soltar = ok; });
   const turno = async (estado, a) => {
@@ -457,11 +457,11 @@ function turnoPreso(eventos, resposta) {
 }
 const PASSO = (id, rotulo, detalhe, ok = true, saida = 'ok') => [{ tipo: 'passo', fase: 'inicio', id, tool: 'x', rotulo, detalhe }, ...(ok === null ? [] : [{ tipo: 'passo', fase: 'fim', id, tool: 'x', rotulo, ms: 1300, desde: Date.now() - 1300, ok, saida }])];
 
-// O painel nunca viu estas ferramentas: nem a do MCP inventado, nem a de um motor novo (sem `__`). Com os detalhes técnicos desligados
-// o nome delas não aparece em lugar nenhum da página, rodando ou depois; ligados, aparece.
+// Dashboard never saw these tools: neither invented MCP one, nor new engine one (without `__`). With technical details off
+// their name shows nowhere on page, running or after; on, shows.
 const INVENTADAS = ['mcp__lojinha__empacotar_pedido · 12', 'CarimbarNota · 9'], NOME_DELAS = /lojinha|empacotar|CarimbarNota/;
 const tudoDaPagina = (p) => p.evaluate(() => document.body.innerText + [...document.querySelectorAll('#conversa *, dialog *')].flatMap((e) => ['title', 'aria-label'].map((a) => e.getAttribute(a) ?? '')).join(' ') + [...document.querySelectorAll('#conversa details, dialog *')].map((e) => e.textContent).join(' '));
-for (const [idioma, textos] of [['pt', ['Trabalhando', 'Trabalhando…']], ['en', ['Working', 'Working…']]]) test(`ferramenta desconhecida (${idioma}): sem o nome dela ao vivo, na lista, depois e no Trace`, sem, async (t) => {
+for (const [idioma, textos] of [['pt', ['Trabalhando', 'Trabalhando…']], ['en', ['Working', 'Working…']]]) test(`unknown tool (${idioma}): without its live name, in list, after and in Trace`, sem, async (t) => {
   const [feito, vivo] = textos, preso = turnoPreso([{ tipo: 'inicio' }, ...PASSO('a', 'Trabalhando', INVENTADAS[0]), ...PASSO('b', 'Trabalhando', INVENTADAS[1], null)], 'Pedido 12 pronto.');
   const r = await subir(t, { turno: preso.turno, idioma });
   await r.p.locator('#pedido').fill('empacota');
@@ -482,7 +482,7 @@ for (const [idioma, textos] of [['pt', ['Trabalhando', 'Trabalhando…']], ['en'
   await foto(r.p, `desconhecida-trace-${idioma}.png`);
   assert.deepEqual(r.erros, []);
 });
-test('ferramenta desconhecida com os detalhes técnicos ligados: o nome aparece', sem, async (t) => {
+test('unknown tool with technical details on: name shows', sem, async (t) => {
   const preso = turnoPreso([{ tipo: 'inicio' }, ...PASSO('a', 'Trabalhando', INVENTADAS[0], null)], 'Pedido 12 pronto.');
   const r = await subir(t, { turno: preso.turno, tecnico: true });
   await r.p.locator('#pedido').fill('empacota');
@@ -492,7 +492,7 @@ test('ferramenta desconhecida com os detalhes técnicos ligados: o nome aparece'
   await r.p.waitForFunction(() => !document.querySelector('.cv-msg.digitando'), null, { timeout: 15_000 });
 });
 
-for (const [largura, tamanho] of LARGURAS) for (const [tema, cor] of TEMAS) test(`bloco ${largura} ${tema}: a Revy com poucos passos e sem falas trabalha com o rosto vivo, a frase e a lista simples`, sem, async (t) => {
+for (const [largura, tamanho] of LARGURAS) for (const [tema, cor] of TEMAS) test(`block ${largura} ${tema}: Revy with few steps and no speeches works with live face, sentence and simple list`, sem, async (t) => {
   const preso = turnoPreso([{ tipo: 'inicio' }, ...PASSO('a', 'Olhando a agenda', 'domingo, 20 dez'), ...PASSO('b', 'Lendo o e-mail', 'não lidos · 9', null)], 'Amanhã você tem um almoço às 12h30 no Vila Nova. O contador pediu o extrato de novembro até segunda.');
   const r = await subir(t, { ...tamanho, ...cor, caminho: '/conversa', agenteDaConversa: null, turno: preso.turno });
   await r.p.locator('#pedido').fill('O que tenho amanhã?');
@@ -502,7 +502,7 @@ for (const [largura, tamanho] of LARGURAS) for (const [tema, cor] of TEMAS) test
   assert.equal(await bloco.locator('.bt-av.vivo .ag-av img').getAttribute('src'), '/personagens/revy-rosto.png');
   assert.equal(await bloco.locator('.bt-det').innerText(), 'não lidos · 9');
   assert.match(await bloco.locator('.cv-cartao-tempo').innerText(), /^\d+ s$/);
-  // Aberto ao vivo, sem falas: a lista simples, sem grupos; o passo que roda brilha.
+  // Open live, without talk: simple list, no groups; running step shines.
   await bloco.locator('.cv-passo').nth(1).waitFor();
   assert.equal(await bloco.locator('.bt-grupo').count(), 0);
   assert.deepEqual(await bloco.locator('.cv-passo-nome').allInnerTexts(), ['Olhando a agenda', 'Lendo o e-mail…']);
@@ -521,7 +521,7 @@ for (const [largura, tamanho] of LARGURAS) for (const [tema, cor] of TEMAS) test
   assert.deepEqual(r.erros, []);
 });
 
-test('bloco: um agente de id inventado ganha o mesmo bloco, com o rosto dele, e as falas viram grupos que abrem e fecham', sem, async (t) => {
+test('block: invented-id agent gets same block with its face, speeches become groups opening and closing', sem, async (t) => {
   const preso = turnoPreso([
     { tipo: 'inicio' }, { tipo: 'texto', texto: 'Entendendo o código.' }, ...PASSO('a', 'Lendo arquivos', 'site/publico/equipe.js'), ...PASSO('b', 'Procurando nos arquivos', '"paraCsv"'),
     { tipo: 'texto', texto: 'Testando.' }, ...PASSO('c', 'Rodando um comando', 'npm run lint', false, "41:7  error  'linhas' is assigned a value but never used"), ...PASSO('d', 'Rodando um comando', 'npm run lint', null),
@@ -532,23 +532,23 @@ test('bloco: um agente de id inventado ganha o mesmo bloco, com o rosto dele, e 
   const bloco = r.p.locator('.cv-msg.digitando .cv-cartao.bt.ao-vivo');
   await bloco.locator('.bt-grupo').nth(1).waitFor({ timeout: 8000 });
   assert.equal(await bloco.locator('.bt-av.vivo .ag-av img').getAttribute('src'), '/personagens/trabalho-rosto.png');
-  // O comando vira frase de gente (resumo-comando.mjs): "npm run lint" é conferir o estilo; o cru fica no "ver comando".
+  // Command becomes people sentence (resumo-comando.mjs): "npm run lint" is check style; raw stays in "see command".
   assert.equal(await bloco.locator('.cv-cartao-frase').innerText(), 'Conferindo o estilo do código…');
   const grupos = bloco.locator('.bt-grupo');
   assert.deepEqual(await grupos.locator(':scope > summary').allInnerTexts().then((l) => l.map((x) => x.replace(/\s+/g, ' ').trim())), ['Entendendo o código · 2 passos', 'Testando · 2 passos 1 falhou']);
   assert.deepEqual(await grupos.evaluateAll((l) => l.map((d) => d.open)), [false, true], 'só o grupo atual vem aberto');
-  // O passo que falhou: pílula e "Ver erro" com a saída, só como texto.
+  // Failed step: pill and "See error" with output, text only.
   const erro = bloco.locator('.cv-passo.erro');
   assert.equal(await erro.locator('.bt-falhou').innerText(), 'falhou');
   await erro.locator('.cv-passo-saida > summary').click();
   assert.match(await erro.locator('.cv-passo-saida pre:not(.cv-passo-cmd)').innerText(), /never used/);
   assert.equal(await erro.locator('.cv-passo-saida pre.cv-passo-cmd').innerText(), '$ npm run lint');
-  // Abrir o grupo feito e fechar o atual: a escolha fica nas leituras seguintes.
+  // Open done group and close current: choice stays in next reads.
   await grupos.nth(0).locator(':scope > summary').click();
   await grupos.nth(1).locator(':scope > summary').click();
   await r.p.waitForTimeout(1600);
   assert.deepEqual(await bloco.locator('.bt-grupo').evaluateAll((l) => l.map((d) => d.open)), [true, false]);
-  // Fechar o bloco inteiro deixa só a frase.
+  // Closing whole block leaves only sentence.
   await bloco.locator('.cv-cartao-topo').click();
   await bloco.locator('.cv-cartao-dentro').waitFor({ state: 'detached' });
   preso.soltar();
@@ -559,10 +559,10 @@ test('bloco: um agente de id inventado ganha o mesmo bloco, com o rosto dele, e 
   assert.deepEqual(r.erros, []);
 });
 
-// Caça de pisca (19 dez, noite): um turno inteiro, quadro a quadro, na Revy e num agente de id inventado. Os passos chegam, o
-// agente fala no meio, um passo falha, a resposta entra e o bloco recolhe: nada some e volta, nada aparece duas vezes, quem
-// está no fim continua no fim e nada cru (JSON, markdown, id) aparece.
-for (const [quem, caminho, agenteDaConversa] of [['Revy', '/conversa', null], ['agente de id inventado', '/conversa?agente=oficina-q7', 'oficina-q7']]) for (const [largura, tamanho] of [['1440', {}], ['390', { largura: 390, altura: 844, escuro: true }]]) test(`bloco ${quem} ${largura}: o turno inteiro, do primeiro passo à resposta, sem pisca, sem pulo e sem repetir`, sem, async (t) => {
+// Flicker hunt (19 Dec, night): a whole turn, frame by frame, on Revy and invented-id agent. Steps arrive,
+// agent talks midway, a step fails, answer enters and block collapses: nothing vanishes and returns, nothing shows twice, who
+// is at end stays at end and nothing raw (JSON, markdown, id) shows.
+for (const [quem, caminho, agenteDaConversa] of [['Revy', '/conversa', null], ['agente de id inventado', '/conversa?agente=oficina-q7', 'oficina-q7']]) for (const [largura, tamanho] of [['1440', {}], ['390', { largura: 390, altura: 844, escuro: true }]]) test(`block ${quem} ${largura}: whole turn, first step to answer, without blink, jump or repeat`, sem, async (t) => {
   const preso = turnoPreso([
     { tipo: 'inicio' }, { tipo: 'texto', texto: 'Olhando o que mudou.' }, ...PASSO('a', 'Lendo arquivos', 'site/publico/equipe.js'), ...PASSO('b', 'Rodando um comando', 'git diff --stat origin/main...HEAD | tail -30'),
     { tipo: 'texto', texto: 'Rodando os testes.' }, ...PASSO('c', 'Rodando um comando', 'node --test site/publico/a.test.mjs site/publico/b.test.mjs 2>&1 | tail -20', false, '✖ a.test.mjs › soma\n# fail 1'), ...PASSO('d', 'Rodando um comando', 'npm test', null),

@@ -1,11 +1,11 @@
-// Põe desktop/recursos/ (motor, git, Postgres, npm, OpenClaw) em resources/ do app. Não é extraResources porque o
-// electron-builder tira toda pasta node_modules dali, e o motor e o npm precisam das deles. Roda antes da assinatura.
+// Puts desktop/recursos/ (engine, git, Postgres, npm, OpenClaw) in the app's resources/. Not extraResources because
+// electron-builder removes every node_modules folder there, and engine and npm need theirs. Runs before signing.
 const { execFileSync } = require("node:child_process");
 const { copyFileSync, cpSync, existsSync, readFileSync } = require("node:fs");
 const { join } = require("node:path");
 
 const PASTAS = { win32: ["motor", "mingit", "postgres", "npm", "openclaw"], darwin: ["motor", "git", "postgres", "npm", "openclaw"] };
-const ARQUITETURA = { 1: "x64", 3: "arm64" }; // o enum Arch do electron-builder
+const ARQUITETURA = { 1: "x64", 3: "arm64" }; // electron-builder's Arch enum
 
 exports.default = async function depoisDeEmpacotar({ appOutDir, electronPlatformName, arch, packager }) {
   const pastas = PASTAS[electronPlatformName];
@@ -14,21 +14,21 @@ exports.default = async function depoisDeEmpacotar({ appOutDir, electronPlatform
   const mac = electronPlatformName === "darwin";
   const conteudo = mac ? join(appOutDir, `${packager.appInfo.productFilename}.app`, "Contents") : appOutDir;
   if (mac) {
-    // O recursos/ é de uma arquitetura só: dmg de Intel com binário de chip Apple não abriria nada.
+    // recursos/ is of one architecture only: an Intel dmg with Apple-chip binary would open nothing.
     const de = existsSync(join(origem, "arquitetura")) ? readFileSync(join(origem, "arquitetura"), "utf8").trim() : "nenhuma";
     if (de !== ARQUITETURA[arch]) throw new Error(`recursos/ é de ${de} e o app é ${ARQUITETURA[arch]}: rode npm run recursos num Mac dessa arquitetura`);
   }
   for (const pasta of pastas) {
     const de = join(origem, pasta);
     if (!existsSync(de)) throw new Error(`falta recursos/${pasta}: rode npm run recursos`);
-    // No Mac há links simbólicos (bibliotecas, .bin): sem o verbatim o Node os trocaria pelo caminho absoluto desta máquina.
+    // On Mac there are symlinks (libraries, .bin): without verbatim Node would swap them for this machine's absolute path.
     cpSync(de, join(conteudo, mac ? "Resources" : "resources", pasta), { recursive: true, ...(mac && { verbatimSymlinks: true }) });
   }
   if (!mac) return;
-  // O executável do app com o nome `node`, ao lado dele: com ELECTRON_RUN_AS_NODE ele é o Node dos serviços (no Windows o
-  // app cria o node.exe ao abrir; aqui um arquivo novo depois da assinatura a quebraria). Tem uns 50 KB: o resto é o Framework.
+  // The app executable under the name `node`, beside it: with ELECTRON_RUN_AS_NODE it is the services' Node (on Windows the
+  // app creates node.exe on opening; here a new file after signing would break it). About 50 KB: the rest is the Framework.
   const node = join(conteudo, "MacOS", "node");
   copyFileSync(join(conteudo, "MacOS", packager.appInfo.productFilename), node);
-  // O Electron de Intel vem sem assinatura, e o codesign recusa o app com um programa sem assinatura ao lado do principal.
+  // Intel Electron comes unsigned, and codesign refuses the app with an unsigned program beside the main one.
   execFileSync("codesign", ["--force", "--sign", "-", "--timestamp=none", node], { stdio: "inherit" });
 };

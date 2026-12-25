@@ -1,7 +1,7 @@
-// Gaveta de ajustes do chat (spec de 19 dez 2026): o botão de engrenagem ao lado do sino abre, à direita, um painel de 372px
-// (no celular, a tela toda) com o rosto do agente, a cor da conversa, o modelo e o esforço (os mesmos do campo: mexer num
-// mexe no outro), as instruções e a memória (subtelas), um resumo do resto do Configurar, o "Me avisar" (o push deste agente
-// para a pessoa, subtela) e o link para o Configurar. Repete parte do Configurar de propósito: é o atalho de dentro da conversa.
+// Chat settings drawer (spec of 19 Dec 2026): the gear button beside the bell opens, on the right, a 372px panel
+// (on a phone, the whole screen) with the agent face, the conversation color, model and effort (the same as the field: touching one
+// touches the other), instructions and memory (subscreens), a summary of the rest of Settings, "Notify me" (this agent's push
+// for the person, subscreen) and the link to Settings. Repeats part of Settings on purpose: it is the shortcut from inside the conversation.
 import { tx } from './idioma.mjs';
 import { pegar, enviar } from './agente-api.mjs';
 import { CORES, NIVEIS_DE_AVISO, NIVEL_PADRAO_DE_AVISO, cadernoDoAgente, corDoAgente, linhasDaGaveta, nomeDaCor, rotuloDoNivel, salvarInstrucoes } from './gaveta-dados.mjs';
@@ -11,8 +11,8 @@ const el = (tag, classe, texto) => { const e = document.createElement(tag); if (
 const SETA = '<svg viewBox="0 0 24 24" aria-hidden="true" class="gv-seta"><path d="m9 6 6 6-6 6"/></svg>';
 const CERTO = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>';
 
-// `agente()` devolve { id, nome?, fixo }: o id do agente da conversa ('revy' na Revy). `csrf()` o token da página.
-// `aoCor(cor)` pinta a conversa na hora; `rosto(a)` o HTML do avatar. `seletor`: o do campo (seletor-modelo.mjs).
+// `agente()` returns { id, nome?, fixo }: the conversation agent id ('revy' on Revy). `csrf()` the page token.
+// `aoCor(cor)` paints the conversation at once; `rosto(a)` the avatar HTML. `seletor`: the field's (seletor-modelo.mjs).
 export function ligarGaveta({ botao, raiz, seletor, agente, csrf, aoCor, rosto }) {
   const $ = (id) => raiz.querySelector(`#${id}`);
   const principal = $('gv-principal'), sub = $('gv-sub'), subCorpo = $('gv-sub-corpo'), subTitulo = $('gv-sub-titulo');
@@ -37,7 +37,7 @@ export function ligarGaveta({ botao, raiz, seletor, agente, csrf, aoCor, rosto }
   }
   botao.addEventListener('click', () => (aberta() ? fechar() : abrir()));
   for (const b of raiz.querySelectorAll('[data-gv-fechar]')) b.addEventListener('click', fechar);
-  // No documento, não só na gaveta: o botão que se desliga enquanto salva solta o foco no <body>.
+  // On the document, not only the drawer: a button that disables itself while saving releases focus to <body>.
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape' || !aberta() || (e.target !== document.body && !raiz.contains(e.target))) return;
     e.preventDefault(); e.stopPropagation();
@@ -45,7 +45,7 @@ export function ligarGaveta({ botao, raiz, seletor, agente, csrf, aoCor, rosto }
   });
   $('gv-voltar').addEventListener('click', () => voltar(true));
 
-  // As leituras saem ao abrir, juntas; a gaveta mostra o que já tem e completa quando chegam.
+  // Reads go out on opening, together; the drawer shows what it has and completes when they arrive.
   function carregar() {
     const id = agente().id;
     carregando ??= Promise.all([
@@ -63,7 +63,7 @@ export function ligarGaveta({ botao, raiz, seletor, agente, csrf, aoCor, rosto }
     $('gv-configurar').href = `/agente?id=${encodeURIComponent(agente().id)}`;
   }
 
-  // ---- Cor da conversa: 8 amostras e a cor livre. Pinta na hora e grava logo depois (a última escolha ganha). ----
+  // ---- Conversation color: 8 swatches and free color. Paints at once and writes right after (the last choice wins). ----
   const corAtual = () => corDoAgente(dados ?? agente().fixo);
   function pintarCores() {
     const atual = corAtual(), caixa = $('gv-cores');
@@ -103,7 +103,7 @@ export function ligarGaveta({ botao, raiz, seletor, agente, csrf, aoCor, rosto }
     );
   }
 
-  // ---- Linhas: instruções e memória abrem subtelas; o resto resume o Configurar e leva para ele. ----
+  // ---- Lines: instructions and memory open subscreens; the rest summarizes Settings and takes there. ----
   function pintarLinhas() {
     const ul = $('gv-linhas'), a = dados;
     ul.replaceChildren();
@@ -127,7 +127,7 @@ export function ligarGaveta({ botao, raiz, seletor, agente, csrf, aoCor, rosto }
     }
   }
 
-  // ---- Notificações: a linha "Me avisar" com o nível de agora; a subtela escolhe. ----
+  // ---- Notifications: the "Notify me" line with the current level; the subscreen chooses. ----
   function pintarAvisos() {
     const ul = $('gv-avisos');
     if (!aviso) { ul.replaceChildren(el('li', 'gv-vazio', tx('Não consegui ler as notificações agora.'))); return; }
@@ -174,7 +174,7 @@ export function ligarGaveta({ botao, raiz, seletor, agente, csrf, aoCor, rosto }
     pintarAparelho(aparelho);
   }
 
-  // Este aparelho recebe push? Sem permissão, o botão pede; bloqueado, diz onde liberar. Ativo, nada a dizer.
+  // Does this device get push? Without permission, the button asks; blocked, says where to release. Active, nothing to say.
   async function pintarAparelho(caixa) {
     let push;
     try { push = await import('/push.js'); } catch { return; }
@@ -193,7 +193,7 @@ export function ligarGaveta({ botao, raiz, seletor, agente, csrf, aoCor, rosto }
     caixa.replaceChildren(texto, b);
   }
 
-  // `origem`: a linha que abriu a subtela, que ganha o foco na volta.
+  // `origem`: the line that opened the subscreen, which gets focus on return.
   let origem = null;
   function irPara(titulo, corpo) {
     origem = raiz.contains(document.activeElement) ? document.activeElement.id || null : null;

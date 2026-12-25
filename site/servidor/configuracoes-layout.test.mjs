@@ -1,6 +1,6 @@
-// Configurações no servidor de verdade (HTML, CSS, trilho e menu), com as rotas de cada passo trocadas por stubs no
-// navegador: o assistente percorre Claude, DeepSeek, Composio, GitHub, Telegram e WhatsApp e termina no Resumo.
-// FOTOS=<pasta> guarda os prints de cada tela em claro e escuro.
+// Settings on real server (HTML, CSS, rail and menu), with each step's routes swapped for stubs in
+// browser: assistant goes through Claude, DeepSeek, Composio, GitHub, Telegram and WhatsApp and ends at Summary.
+// FOTOS=<folder> keeps screenshots of each screen light and dark.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
@@ -16,7 +16,7 @@ const CHROME = encontrarChrome();
 let navegador;
 test.after(async () => { await navegador?.close(); });
 
-// O estado que as rotas falsas devolvem; cada teste mexe nele conforme o passo avança.
+// State fake routes return; each test touches it as step advances.
 function estadoInicial() {
   return {
     cfg: { claude: { disponivel: true, logado: true, dica: null, contas: [{ nome: 'pessoal', estado: 'logado', uso: 0.37 }] }, deepseek: { via: null }, composio: { ligada: false }, github: { gh: true, logado: false, conta: null, agentes: { ligado: false, conta: null } }, desktop: false, sessao: 'abc123', csrf: 'csrf-falso' },
@@ -26,7 +26,7 @@ function estadoInicial() {
   };
 }
 
-// `app`: a página dentro do app de desktop (a ponte revyApp do preload, falsa, conta os cliques em p.estado via window.__dev).
+// `app`: page inside desktop app (preload revyApp bridge, fake, counts clicks in p.estado via window.__dev).
 async function subir(t, { largura = 1440, altura = 900, tema = 'light', estado = estadoInicial(), hash = '', app = false } = {}) {
   const raiz = await mkdtemp(join(tmpdir(), 'config-')); t.after(() => rm(raiz, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 }));
   await mkdir(join(raiz, 'config'), { recursive: true }); await mkdir(join(raiz, 'estado'), { recursive: true }); await writeFile(join(raiz, '.env'), '');
@@ -53,7 +53,7 @@ async function subir(t, { largura = 1440, altura = 900, tema = 'light', estado =
   await ctx.route('**/api/agentes/telegram?id=revy', (r) => (e.tg409 ? json(r, { erro: 'O Telegram está desligado.' }, 409) : json(r, e.tg)));
   await ctx.route('**/api/whatsapp-pessoal', (r) => json(r, e.zap));
   await ctx.route('**/api/claude-contas/adicionar', (r) => { e.pedidos.push(['adicionar', corpoDe(r)]); return json(r, { url: 'https://claude.ai/oauth/authorize?code=true' }); });
-  // O login que termina sozinho (no PC): com e.claudeSozinho a espera devolve o fim e a conta logada; sem, vence o tempo.
+  // Login ending alone (on PC): with e.claudeSozinho wait returns end and logged account; without, time runs out.
   await ctx.route('**/api/claude-contas/esperar', async (r) => {
     const c = corpoDe(r); (e.esperas ??= []).push(c.nome);
     await new Promise(ok => setTimeout(ok, 300));
@@ -66,7 +66,7 @@ async function subir(t, { largura = 1440, altura = 900, tema = 'light', estado =
   await ctx.route('**/api/composio/ligar', (r) => { const c = corpoDe(r); e.pedidos.push(['composio', c]); e.cfg.composio.ligada = true; return json(r, { ok: true }); });
   await ctx.route('**/api/configuracoes/github/entrar', (r) => { e.pedidos.push(['github', corpoDe(r)]); return json(r, { codigo: 'WDJB-MJHT', url: 'https://github.com/login/device' }); });
   await ctx.route('**/api/configuracoes/github/esperar', async (r) => { await new Promise(ok => setTimeout(ok, 300)); if (!e.githubPronto) return json(r, { estado: 'esperando' }); e.cfg.github = { ...e.cfg.github, logado: true, conta: 'bruno-dev' }; return json(r, { estado: 'pronto', conta: 'bruno-dev' }); });
-  // A conta GitHub dos agentes, pelo mesmo diálogo de Conexões: o login abre numa aba; ao voltar, a lista é relida.
+  // Agents GitHub account, by same Connections dialog: login opens in tab; on return, list reread.
   await ctx.route('**/api/fontes/entrar', (r) => { e.pedidos.push(['fontes', corpoDe(r)]); return json(r, { url: 'https://composio.example/login' }); });
   await ctx.route('**/api/composio/atualizar', (r) => { const c = corpoDe(r); e.pedidos.push(['atualizar', c]); if (c.toolkit === 'github') e.cfg.github.agentes = { ligado: true, conta: '@bruno-dev' }; return json(r, { contas: [] }); });
   await ctx.route('**/api/agentes/telegram/conectar', (r) => { const c = corpoDe(r); e.pedidos.push(['telegram', c]); e.tg = { ...e.tg, configurado: true, conectado: true, falta: 'pessoa', bot: { usuario: 'revy_bruno_ab12_bot' }, sugestao: null }; return json(r, { telegram: { usuario: 'revy_bruno_ab12_bot' }, falta: 'pessoa' }); });
@@ -75,7 +75,7 @@ async function subir(t, { largura = 1440, altura = 900, tema = 'light', estado =
   const p = await ctx.newPage(); p.erros = [];
   p.on('pageerror', x => p.erros.push(x.message));
   p.on('console', m => m.type() === 'error' && !/Failed to load resource/.test(m.text()) && p.erros.push(m.text()));
-  // Os logins abrem outra aba: o teste só fecha.
+  // Logins open another tab: test only closes.
   ctx.on('page', (nova) => { if (nova !== p) nova.close().catch(() => {}); });
   await p.goto(url + '/configuracoes' + hash);
   p.estado = e; p.url = url;
@@ -86,7 +86,7 @@ const foto = async (p, nome) => { if (process.env.FOTOS) await p.screenshot({ pa
 const titulo = (p) => p.locator('#passo h2').first().innerText();
 const placar = (p) => p.locator('.cx-conta').innerText();
 
-test('sem hash abre no primeiro obrigatório que falta; placar e opcionais contam', { skip: !CHROME, timeout: 60000 }, async t => {
+test('without hash opens on first missing required; score and optionals count', { skip: !CHROME, timeout: 60000 }, async t => {
   const p = await subir(t);
   await p.locator('#passo h2').waitFor();
   assert.match(await titulo(p), /^OpenCode/);
@@ -95,7 +95,7 @@ test('sem hash abre no primeiro obrigatório que falta; placar e opcionais conta
   assert.deepEqual(p.erros, []);
 });
 
-test('Claude: a conta com o uso, e uma segunda conta pelo login e pelo código', { skip: !CHROME, timeout: 60000 }, async t => {
+test('Claude: account with use, and second account by login and code', { skip: !CHROME, timeout: 60000 }, async t => {
   const p = await subir(t, { hash: '#claude' });
   await p.locator('.cx-conta-li').first().waitFor();
   assert.match(await p.locator('.cx-conta-li').first().innerText(), /pessoal[\s\S]*37% usado nas 5 horas/);
@@ -115,12 +115,12 @@ test('Claude: a conta com o uso, e uma segunda conta pelo login e pelo código',
   assert.deepEqual(p.erros, []);
 });
 
-test('Claude no PC: o login termina sozinho, sem código; a tela segue e diz que conectou', { skip: !CHROME, timeout: 60000 }, async t => {
+test('Claude on PC: login finishes itself, without code; screen follows and says connected', { skip: !CHROME, timeout: 60000 }, async t => {
   const e = estadoInicial(); e.cfg.claude.contas = [{ nome: 'pessoal', estado: 'expirou', uso: null }]; e.cfg.claude.logado = false;
   const p = await subir(t, { hash: '#claude', estado: e });
   await p.getByRole('button', { name: 'Entrar', exact: true }).click();
   await p.locator('#codigo-conta').waitFor();
-  // O código é a reserva: o texto não promete um código e a tela mostra que está esperando.
+  // Code is reserve: text promises no code and screen shows it is waiting.
   assert.match(await p.locator('.cx-conta-login').innerText(), /Se entrou direto, é só esperar[\s\S]*Esperando o login do Claude[\s\S]*Se o navegador mostrar um código, cole aqui/);
   await foto(p, 'claude-esperando');
   for (let i = 0; i < 60 && !p.estado.esperas?.includes('pessoal'); i++) await p.waitForTimeout(50);
@@ -136,7 +136,7 @@ test('Claude no PC: o login termina sozinho, sem código; a tela segue e diz que
   assert.deepEqual(p.erros, []);
 });
 
-test('Claude na VPS: com a espera vencendo, o código colado continua funcionando', { skip: !CHROME, timeout: 60000 }, async t => {
+test('Claude on VPS: with wait expiring, pasted code still works', { skip: !CHROME, timeout: 60000 }, async t => {
   const e = estadoInicial(); e.cfg.claude.contas = [{ nome: 'pessoal', estado: 'expirou', uso: null }]; e.cfg.claude.logado = false;
   const p = await subir(t, { hash: '#claude', estado: e });
   await p.getByRole('button', { name: 'Entrar', exact: true }).click();
@@ -147,14 +147,14 @@ test('Claude na VPS: com a espera vencendo, o código colado continua funcionand
   await p.getByRole('button', { name: 'Confirmar' }).click();
   await p.locator('.cx-conta-li .ponto.ok').waitFor();
   assert.deepEqual(p.estado.pedidos.at(-1), ['codigo', { nome: 'pessoal', codigo: 'codigo-do-claude' }]);
-  // Confirmado o código, a espera para.
+  // Code confirmed, waiting stops.
   const depois = p.estado.esperas.length;
   await new Promise(ok => setTimeout(ok, 900));
   assert.ok(p.estado.esperas.length <= depois + 1, 'a espera parou');
   assert.deepEqual(p.erros, []);
 });
 
-test('DeepSeek: escolhe onde tem, o link certo, chave recusada e depois ligada', { skip: !CHROME, timeout: 60000 }, async t => {
+test('DeepSeek: chooses where, right link, refused key and then connected', { skip: !CHROME, timeout: 60000 }, async t => {
   const p = await subir(t, { hash: '#deepseek' });
   await p.locator('#chave-ds').waitFor();
   assert.equal(await p.locator('#passo a.cx-abrir').getAttribute('href'), 'https://opencode.ai/auth');
@@ -175,7 +175,7 @@ test('DeepSeek: escolhe onde tem, o link certo, chave recusada e depois ligada',
   assert.deepEqual(p.erros, []);
 });
 
-test('Composio: liga com o endereço fixo e sugere quatro apps, com o caminho para Conexões', { skip: !CHROME, timeout: 60000 }, async t => {
+test('Composio: connects with fixed address and suggests four apps, with path to Connections', { skip: !CHROME, timeout: 60000 }, async t => {
   const p = await subir(t, { hash: '#composio' });
   await p.locator('#chave-composio').waitFor();
   assert.equal(await p.locator('#passo a.cx-abrir').getAttribute('href'), 'https://dashboard.composio.dev');
@@ -192,7 +192,7 @@ test('Composio: liga com o endereço fixo e sugere quatro apps, com o caminho pa
   assert.deepEqual(p.erros, []);
 });
 
-test('GitHub: o código de aparelho, o link para o GitHub e a espera até autorizar', { skip: !CHROME, timeout: 60000 }, async t => {
+test('GitHub: device code, GitHub link and wait until authorized', { skip: !CHROME, timeout: 60000 }, async t => {
   const p = await subir(t, { hash: '#github' });
   await p.getByRole('button', { name: 'Entrar no GitHub' }).click();
   await p.locator('.cx-codigo strong').waitFor();
@@ -203,14 +203,14 @@ test('GitHub: o código de aparelho, o link para o GitHub e a espera até autori
   await foto(p, 'github');
   p.estado.githubPronto = true;
   await p.locator('#gh-dev').getByText('Conectado · bruno-dev').waitFor();
-  // Só o Desenvolvedor: o GitHub ainda não está pronto, e a linha dos agentes diz o que falta.
+  // Developer only: GitHub not ready yet, and agents line says what is missing.
   assert.equal(await placar(p), '1 de 4 prontos');
   assert.match(await p.locator('#gh-agentes').innerText(), /Ligue a Composio antes/);
   assert.equal(await p.getByRole('button', { name: 'Continuar' }).isDisabled(), true);
   assert.deepEqual(p.erros, []);
 });
 
-test('GitHub: um passo, dois acessos; pronto só com o Desenvolvedor e os agentes, e o Resumo diz qual falta', { skip: !CHROME, timeout: 60000 }, async t => {
+test('GitHub: one step, two accesses; ready only with Developer and agents, and Summary says which missing', { skip: !CHROME, timeout: 60000 }, async t => {
   const e = estadoInicial(); e.cfg.composio.ligada = true; e.cfg.github = { gh: true, logado: true, conta: 'bruno-dev', agentes: { ligado: false, conta: null } };
   const p = await subir(t, { hash: '#github', estado: e });
   await p.locator('#gh-agentes').waitFor();
@@ -222,13 +222,13 @@ test('GitHub: um passo, dois acessos; pronto só com o Desenvolvedor e os agente
   assert.equal(await placar(p), '2 de 4 prontos');
   assert.equal(await p.getByRole('button', { name: 'Continuar' }).isDisabled(), true);
   await foto(p, 'github-falta-agentes');
-  // O Resumo diz qual acesso falta.
+  // Summary says which access is missing.
   await p.evaluate(() => { location.hash = '#resumo'; });
   await p.locator('#l-github').waitFor();
   assert.match(await p.locator('#l-github').innerText(), /Falta o acesso dos agentes/);
   assert.equal(await p.locator('#l-github .acao').innerText(), 'Configurar');
   await p.locator('#l-github .acao').click();
-  // Conectar os agentes abre o mesmo diálogo de Conexões, no GitHub da Composio.
+  // Connect agents opens same Connections dialog, on Composio GitHub.
   await p.getByRole('button', { name: 'Conectar o GitHub dos agentes' }).click();
   assert.equal(await p.locator('#ligar').evaluate(d => d.open), true);
   await p.getByText('Entre no GitHub na aba que abriu').waitFor();
@@ -248,7 +248,7 @@ test('GitHub: um passo, dois acessos; pronto só com o Desenvolvedor e os agente
   assert.deepEqual(p.erros, []);
 });
 
-test('GitHub: só os agentes conectados (pela Composio), falta o Desenvolvedor', { skip: !CHROME, timeout: 60000 }, async t => {
+test('GitHub: only agents connected (by Composio), Developer missing', { skip: !CHROME, timeout: 60000 }, async t => {
   const e = estadoInicial(); e.cfg.composio.ligada = true; e.cfg.github.agentes = { ligado: true, conta: '@bruno-dev' };
   const p = await subir(t, { hash: '#github', estado: e });
   await p.locator('#gh-agentes').getByText('Conectado · @bruno-dev').waitFor();
@@ -260,7 +260,7 @@ test('GitHub: só os agentes conectados (pela Composio), falta o Desenvolvedor',
   assert.deepEqual(p.erros, []);
 });
 
-test('GitHub sem o gh aqui: o Desenvolvedor é pelo terminal e não conta; os agentes bastam', { skip: !CHROME, timeout: 60000 }, async t => {
+test('GitHub without gh here: Developer by terminal and does not count; agents suffice', { skip: !CHROME, timeout: 60000 }, async t => {
   const e = estadoInicial(); e.cfg.github = { gh: false, logado: false, conta: null, agentes: { ligado: false, conta: null } };
   const p = await subir(t, { hash: '#github', estado: e });
   await p.locator('#gh-dev').getByText(/pelo terminal/).waitFor();
@@ -273,7 +273,7 @@ test('GitHub sem o gh aqui: o Desenvolvedor é pelo terminal e não conta; os ag
   assert.equal(await p.getByRole('button', { name: 'Continuar' }).isDisabled(), false);
 });
 
-test('GitHub dentro do app de desktop: sem o gh, o botão abre o Preparar o Desenvolvedor; com ele, o navegador dos testes', { skip: !CHROME, timeout: 60000 }, async t => {
+test('GitHub in desktop app: without gh, button opens Prepare Developer; with it, test browser', { skip: !CHROME, timeout: 60000 }, async t => {
   const e = estadoInicial(); e.cfg.github = { gh: false, logado: false, conta: null, agentes: { ligado: false, conta: null } }; e.cfg.desktop = true;
   const p = await subir(t, { hash: '#github', estado: e, app: true });
   await p.getByText(/Falta o GitHub CLI neste computador. O app baixa/).waitFor();
@@ -284,21 +284,21 @@ test('GitHub dentro do app de desktop: sem o gh, o botão abre o Preparar o Dese
   const p2 = await subir(t, { hash: '#github', estado: e2, app: true });
   await p2.getByText(/navegador que o Desenvolvedor usa para testar as telas/).waitFor();
   await foto(p2, 'github-app');
-  // No navegador comum (sem a ponte do app) nada disso aparece, mesmo com desktop no estado.
+  // In common browser (without app bridge) none appears, even with desktop in state.
   const p3 = await subir(t, { hash: '#github', estado: estadoInicial() });
   await p3.getByRole('button', { name: 'Entrar no GitHub' }).waitFor();
   assert.equal(await p3.getByRole('button', { name: 'Preparar o Desenvolvedor' }).count(), 0);
   assert.deepEqual([...p.erros, ...p2.erros, ...p3.erros], []);
 });
 
-test('Telegram: o mesmo painel do Configurar dos agentes, já no BotFather (nome e @ com o dono), o token, o pareamento e o bot pareado', { skip: !CHROME, timeout: 60000 }, async t => {
+test('Telegram: same panel as agents Configure, already on BotFather (name and @ with owner), token, pairing and paired bot', { skip: !CHROME, timeout: 60000 }, async t => {
   const p = await subir(t, { hash: '#telegram' });
   const tg = p.locator('#passo #telegram.canal');
   await tg.locator('.cn-copias').waitFor();
   assert.equal(await tg.getByRole('link', { name: /Abra o BotFather/ }).getAttribute('href'), 'https://t.me/BotFather');
   assert.match(await tg.locator('.cn-passos > li').first().textContent(), /\/newbot/);
   assert.deepEqual(await tg.locator('.cn-copias code').allInnerTexts(), ['Revy do Bruno', 'revy_bruno_ab12_bot']);
-  // Sem bot, o passo é o próprio pedido: não há "Cancelar" que volte para um painel vazio.
+  // Without bot, step is the request itself: no "Cancel" returning to empty panel.
   assert.equal(await tg.getByRole('button', { name: 'Cancelar' }).count(), 0);
   await foto(p, 'telegram');
   await tg.getByLabel('Token que o BotFather mandou').fill('123456789:AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw');
@@ -312,7 +312,7 @@ test('Telegram: o mesmo painel do Configurar dos agentes, já no BotFather (nome
   assert.deepEqual(p.erros, []);
 });
 
-test('Telegram desligado nesta instalação (409): o passo diz isso, sem painel', { skip: !CHROME, timeout: 60000 }, async t => {
+test('Telegram off on this install (409): step says so, without panel', { skip: !CHROME, timeout: 60000 }, async t => {
   const e = estadoInicial(); e.tg409 = true;
   const p = await subir(t, { hash: '#telegram', estado: e });
   await p.getByText('O Telegram não está ligado neste painel.').waitFor();
@@ -320,7 +320,7 @@ test('Telegram desligado nesta instalação (409): o passo diz isso, sem painel'
   assert.deepEqual(p.erros.filter((x) => !/409/.test(x)), []);
 });
 
-test('Telegram: colar o token inteiro conecta sozinho', { skip: !CHROME, timeout: 60000 }, async t => {
+test('Telegram: pasting whole token connects by itself', { skip: !CHROME, timeout: 60000 }, async t => {
   const p = await subir(t, { hash: '#telegram' });
   const campo = p.locator('#passo #tg-token');
   await campo.waitFor();
@@ -330,7 +330,7 @@ test('Telegram: colar o token inteiro conecta sozinho', { skip: !CHROME, timeout
   assert.deepEqual(p.estado.pedidos.at(-1), ['telegram', { id: 'revy', token: '123456789:AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw' }]);
 });
 
-test('WhatsApp: o mesmo cartão da tela Conexões dentro do passo', { skip: !CHROME, timeout: 60000 }, async t => {
+test('WhatsApp: same card as Connections screen inside step', { skip: !CHROME, timeout: 60000 }, async t => {
   const p = await subir(t, { hash: '#whatsapp' });
   await p.locator('#passo .wpp').waitFor();
   assert.equal(await p.locator('#passo .wpp-secao > h2').isVisible(), false, 'sem o título repetido');
@@ -339,7 +339,7 @@ test('WhatsApp: o mesmo cartão da tela Conexões dentro do passo', { skip: !CHR
   await foto(p, 'whatsapp');
 });
 
-test('Resumo: Concluir leva à lista com Mudar e Configurar; #resumo abre direto', { skip: !CHROME, timeout: 60000 }, async t => {
+test('Summary: Finish leads to list with Change and Configure; #resumo opens direct', { skip: !CHROME, timeout: 60000 }, async t => {
   const p = await subir(t, { hash: '#fim' });
   await p.getByRole('button', { name: 'Concluir' }).click();
   await p.locator('#linhas li').first().waitFor();
@@ -356,21 +356,21 @@ test('Resumo: Concluir leva à lista com Mudar e Configurar; #resumo abre direto
   assert.match(await titulo(p), /^OpenCode/);
 });
 
-test('?passo= abre direto no passo (o link do sino e do chat)', { skip: !CHROME, timeout: 60000 }, async t => {
+test('?passo= opens direct on step (bell and chat link)', { skip: !CHROME, timeout: 60000 }, async t => {
   const p = await subir(t, { hash: '?passo=github' });
   await p.getByRole('button', { name: 'Entrar no GitHub' }).waitFor();
   assert.match(await titulo(p), /^GitHub/);
   assert.equal(new URL(p.page?.url?.() ?? await p.evaluate(() => location.href)).search, '');
 });
 
-test('tudo pronto: abre no Resumo', { skip: !CHROME, timeout: 60000 }, async t => {
+test('all ready: opens on Summary', { skip: !CHROME, timeout: 60000 }, async t => {
   const e = estadoInicial(); e.cfg.deepseek.via = 'opencode-go'; e.cfg.composio.ligada = true; e.cfg.github = { gh: true, logado: true, conta: 'bruno-dev', agentes: { ligado: true, conta: '@bruno-dev' } };
   const p = await subir(t, { estado: e });
   await p.locator('#linhas li').first().waitFor();
   assert.equal(await placar(p), '4 de 4 prontos');
 });
 
-test('menu da pessoa: Configurações no grupo Avançado, marcado nesta página', { skip: !CHROME, timeout: 60000 }, async t => {
+test('person menu: Settings in Advanced group, marked on this page', { skip: !CHROME, timeout: 60000 }, async t => {
   const p = await subir(t);
   await p.locator('#eu-botao').click();
   const item = p.locator('#eu-menu a[data-s="configuracoes"]');
@@ -380,7 +380,7 @@ test('menu da pessoa: Configurações no grupo Avançado, marcado nesta página'
   await foto(p, 'menu');
 });
 
-test('celular 390: os passos viram pílulas, tudo cabe na largura, claro e escuro', { skip: !CHROME, timeout: 60000 }, async t => {
+test('phone 390: steps become pills, all fits width, light and dark', { skip: !CHROME, timeout: 60000 }, async t => {
   for (const tema of ['light', 'dark']) {
     const p = await subir(t, { largura: 390, altura: 844, tema, hash: '#telegram' });
     await p.locator('#passo .cn-copias').waitFor();
@@ -389,8 +389,8 @@ test('celular 390: os passos viram pílulas, tudo cabe na largura, claro e escur
   }
 });
 
-// Só com FOTOS: cada tela em 1440 e 390, claro e escuro, para a revisão.
-test('prints de cada passo', { skip: !CHROME || !process.env.FOTOS, timeout: 240000 }, async t => {
+// With FOTOS only: each screen at 1440 and 390, light and dark, for review.
+test('screenshots of each step', { skip: !CHROME || !process.env.FOTOS, timeout: 240000 }, async t => {
   for (const [largura, altura] of [[1440, 900], [390, 844]]) for (const tema of ['light', 'dark']) {
     const sufixo = `${largura}-${tema === 'light' ? 'claro' : 'escuro'}`;
     const e = estadoInicial(); e.cfg.claude.contas.push({ nome: 'trabalho', estado: 'logado', uso: 0.08 });

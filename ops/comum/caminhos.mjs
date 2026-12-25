@@ -1,9 +1,9 @@
-// Onde mora cada dado do brain. Todo código lê e grava por aqui, nunca montando "ops/..." à mão.
-// config/ é versionado; estado/ fica fora do git inteiro.
-// Toda função recebe `raiz` para os testes usarem pasta temporária.
+// Where each piece of brain data lives. All code reads and writes through here, never building "ops/..." by hand.
+// config/ is versioned; estado/ is entirely outside git.
+// Every function takes `raiz` so tests can use a temporary folder.
 import { join } from "node:path";
 
-// Caminhos relativos à raiz, com barra normal: servem a git add, mensagens e leitores que já recebem `raiz`.
+// Paths relative to the root, with forward slashes: used for git add, messages and readers that already receive `raiz`.
 export const relativo = {
   pessoas: "config/pessoas.json",
   crons: "config/crons.json",
@@ -30,7 +30,7 @@ export const relativo = {
 export const relErros = (mes) => `estado/erros-${mes}.log`;
 export const relConexao = (nome) => `${relativo.conexoes}/${nome}.json`;
 
-// Pastas da raiz que são do sistema: o agente nunca lê, lista, busca nem propõe nelas, e a limpeza as ignora.
+// Root folders that belong to the system: the agent never reads, lists, searches or proposes in them, and cleanup ignores them.
 export const PASTAS_INTERNAS = ["ops", "config", "estado"];
 
 const em = (chave) => (raiz) => join(raiz, relativo[chave]);
@@ -56,7 +56,7 @@ export const pastaClaudeCode = em("claudeCode");
 export const pastaEsteira = em("esteira");
 export const pastaApps = em("apps");
 export const arquivoErros = (raiz, mes) => join(raiz, relErros(mes));
-// Tokens e caches de conexão: <pastaConexoes>/<nome>.json (composio-contas, senhas, vapid, navegador, tokens OAuth...).
+// Connection tokens and caches: <pastaConexoes>/<name>.json (composio-contas, senhas, vapid, navegador, OAuth tokens...).
 export const arquivoConexao = (raiz, nome) => join(pastaConexoes(raiz), nome + ".json");
-// Os arquivos do painel nessa pasta que passariam por id de app: nenhum app conectado usa esses nomes. Com hífen não precisa entrar aqui.
+// Dashboard files in this folder that would pass for an app id: no connected app uses these names. With a hyphen it does not need to be listed here.
 export const NOMES_DO_PAINEL = new Set(["senhas", "conta", "vapid", "aparelhos", "navegador"]);

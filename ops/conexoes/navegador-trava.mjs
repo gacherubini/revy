@@ -1,21 +1,21 @@
-// O navegador dos agentes não abre o painel: nele a pessoa está com a sessão aberta, e um clique do agente aprovaria a
-// própria ação, ligaria uma permissão ou trocaria uma senha. Vale em todo modo (Chrome da pessoa pela extensão, Chromium do
-// serviço, do app, da VPS e do QA) e nos dois motores.
+// The agents' browser does not open the dashboard: in it the person has the session open, and an agent click would approve its
+// own action, turn on a permission or change a password. Applies in every mode (the person's Chrome through the extension, the service's,
+// the app's, the VPS's and QA's Chromium) and on both engines.
 //
-// O --blocked-origins do Playwright casa a origem exata e não olha redirecionamento. Este arquivo entra pelo --init-page e
-// roda dentro do MCP, em cada aba, antes da primeira ação nela:
-//   - pedido para um endereço do painel é cortado (página, iframe, fetch, imagem, nova aba), por porta e domínio, em qualquer
-//     host: 127.0.0.1, localhost, IP da rede, nome que aponta para cá;
-//   - o que chega por redirecionamento, ou por uma porta que ninguém previu (túnel do SSH), é reconhecido pela marca que o
-//     servidor do painel põe em toda resposta (MARCA). A origem entra na lista e a aba vai para about:blank;
-//   - o script de cada página faz a mesma conferência antes do primeiro script dela, o que cobre o que veio do cache.
-// Erro aqui faz toda ação de navegador falhar (o Playwright não deixa a aba pronta): fecha, não abre.
+// Playwright's --blocked-origins matches the exact origin and does not look at redirects. This file goes in through --init-page and
+// runs inside the MCP, in each tab, before the first action in it:
+//   - a request to a dashboard address is cut (page, iframe, fetch, image, new tab), by port and domain, on any
+//     host: 127.0.0.1, localhost, network IP, a name pointing here;
+//   - what arrives by redirect, or by a port nobody foresaw (SSH tunnel), is recognized by the mark the
+//     dashboard server puts on every response (MARCA). The origin goes on the list and the tab goes to about:blank;
+//   - each page's script does the same check before its first script, which covers what came from cache.
+// An error here makes every browser action fail (Playwright does not leave the tab ready): closes, does not open.
 export const MARCA = "revy-painel";
 const temMarca = (cabecalho) => new RegExp(`(^|[,\\s])${MARCA}(?=$|[;,\\s])`).test(String(cabecalho ?? ""));
 const LOCAL = /^(localhost|.*\.localhost|127\..*|0\.0\.0\.0|\[::\]|\[::1\]|\[::ffff:.*\])$/;
 
-// `origens`: a lista do --blocked-origins ("http://127.0.0.1:8787;https://painel.exemplo.com"). Porta própria do painel
-// bloqueia em qualquer host; 80 e 443 são da internet inteira, então ali só vale o host da lista ou o desta máquina.
+// `origens`: the --blocked-origins list ("http://127.0.0.1:8787;https://painel.exemplo.com"). The dashboard's own port
+// blocks on any host; 80 and 443 belong to the whole internet, so there only the listed host or this machine's counts.
 export function criarLista(origens = "") {
   const portas = new Set(), hosts = new Set(), exatas = new Set();
   for (const o of String(origens).split(";").filter(Boolean)) {
@@ -24,7 +24,7 @@ export function criarLista(origens = "") {
   }
   return {
     portas: [...portas], hosts: [...hosts],
-    juntar: (url) => { try { exatas.add(new URL(url).origin); } catch { /* sem origem */ } },
+    juntar: (url) => { try { exatas.add(new URL(url).origin); } catch { /* no origin */ } },
     bloqueia(url) {
       let u; try { u = new URL(url); } catch { return false; }
       if (!/^(https?|wss?):$/.test(u.protocol)) return false;
@@ -34,7 +34,7 @@ export function criarLista(origens = "") {
   };
 }
 
-// Roda na página, antes dos scripts dela (e de novo nas que já estavam abertas). Devolve se a página é do painel.
+// Runs on the page, before its scripts (and again on the ones already open). Returns whether the page is the dashboard's.
 function naPagina({ portas, hosts, marca }) {
   const porta = location.port || (location.protocol === "https:" ? "443" : "80");
   const marcada = performance.getEntriesByType("navigation").some((n) => (n.serverTiming ?? []).some((s) => s.name === marca));
@@ -44,8 +44,8 @@ function naPagina({ portas, hosts, marca }) {
 }
 
 const prontos = new WeakMap();
-// O navegador do QA nasce limpo, sem a sessão de ninguém, e precisa abrir a cópia do painel que o card sobe para testar o próprio
-// Revy. Ali valem as portas e o domínio do painel de verdade, e a marca não. Quem liga é configMcpDoQa, no processo do MCP.
+// The QA browser is born clean, with nobody's session, and needs to open the dashboard copy the card starts to test Revy
+// itself. There the real dashboard's ports and domain count, and the mark does not. configMcpDoQa turns it on, in the MCP process.
 export const VARIAVEL_LIMPO = "BRAIN_NAVEGADOR_LIMPO";
 const marcaQueVale = (env = process.env) => (env[VARIAVEL_LIMPO] === "1" ? null : MARCA);
 
@@ -54,7 +54,7 @@ async function prepararContexto(context, lista) {
   await context.route((url) => lista.bloqueia(url.href), (rota) => rota.abort("blockedbyclient"));
   await context.addInitScript(naPagina, dados);
   const fugir = (page) => page.goto("about:blank").catch(() => {});
-  // O pedido que veio de redirecionamento não passa pela rota acima: aqui a aba sai antes de a resposta chegar.
+  // A request that came from a redirect does not go through the route above: here the tab leaves before the response arrives.
   context.on("request", (r) => { if (r.isNavigationRequest() && lista.bloqueia(r.url())) paginaDe(r, fugir); });
   context.on("response", (r) => {
     if (!marca || !temMarca(r.headers()["server-timing"])) return;
@@ -62,10 +62,10 @@ async function prepararContexto(context, lista) {
     if (r.request().isNavigationRequest()) paginaDe(r.request(), fugir);
   });
 }
-// frame() lança enquanto a navegação ainda não tem aba.
-const paginaDe = (pedido, fazer) => { try { void fazer(pedido.frame().page()); } catch { /* a página cuida: naPagina */ } };
+// frame() throws while the navigation has no tab yet.
+const paginaDe = (pedido, fazer) => { try { void fazer(pedido.frame().page()); } catch { /* the page takes care: naPagina */ } };
 
-// O --blocked-origins vai na linha do MCP em todo modo; sem ele, as portas padrão.
+// --blocked-origins goes on the MCP line in every mode; without it, the default ports.
 export function origensDaLinha(argv = process.argv) {
   const i = argv.indexOf("--blocked-origins");
   return i > 0 && argv[i + 1] ? argv[i + 1] : "http://127.0.0.1:8787;http://127.0.0.1:18789;http://127.0.0.1:6080";
@@ -79,15 +79,15 @@ export default async function travar({ page }, { lista = null } = {}) {
   }
   const { lista: l, pronto } = prontos.get(context);
   await pronto;
-  // A aba que já estava aberta no painel, ou que abriu antes de a trava chegar nela.
+  // The tab already open on the dashboard, or that opened before the lock reached it.
   const url = page.url();
   if (!/^https?:/.test(url)) return;
   const dados = { portas: l.portas, hosts: l.hosts, marca: marcaQueVale() };
   if (l.bloqueia(url) || await page.evaluate(naPagina, dados).catch(() => false)) { l.juntar(url); await sair(page); }
 }
 
-// Tira a aba do painel. Outra saída (`fugir`, ou o script da página) pode estar em curso: as duas navegações se cancelam, e o erro
-// de uma não pode deixar o navegador inteiro sem funcionar. O que vale é onde a aba parou; se ainda não saiu, ela é fechada.
+// Takes the tab out of the dashboard. Another exit (`fugir`, or the page script) may be in progress: the two navigations cancel each other, and the error
+// of one must not leave the whole browser not working. What counts is where the tab stopped; if it has not left yet, it is closed.
 async function sair(page) {
   for (let i = 0; i < 5; i++) {
     await page.goto("about:blank").catch(() => {});

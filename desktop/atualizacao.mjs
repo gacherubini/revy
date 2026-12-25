@@ -1,24 +1,24 @@
-// Atualização automática (electron-updater). De onde vem: `build.publish` do package.json, o único lugar (o
-// electron-builder grava o app-update.yml do pacote a partir dele). REVY_ATUALIZACAO_URL troca por um servidor genérico
-// (teste com um servidor local servindo latest.yml e o instalador). Confere ao abrir e a cada poucas horas, baixa em
-// segundo plano e, com tudo baixado, pede "Reiniciar para atualizar". Quem reinicia desliga serviços e banco antes.
+// Automatic update (electron-updater). Where from: `build.publish` of package.json, the only place
+// (electron-builder writes the package's app-update.yml from it). REVY_ATUALIZACAO_URL swaps for a generic server
+// (test with a local server serving latest.yml and installer). Checks on opening and every few hours, downloads in
+// background and, with all downloaded, asks "Restart to update". Who restarts turns off services and database first.
 export const PRIMEIRA_EM_MS = 30_000;
 export const A_CADA_MS = 4 * 60 * 60_000;
 
-// Fonte para o setFeedURL: null = a do pacote (app-update.yml).
+// Source for setFeedURL: null = the package's (app-update.yml).
 export function fonteDaAtualizacao(env = process.env) {
   const url = String(env.REVY_ATUALIZACAO_URL ?? "").trim();
   return /^https?:\/\//.test(url) ? { provider: "generic", url } : null;
 }
 
-// `atualizador`: o autoUpdater (ou um falso nos testes). `aoPronto(versao)`: a versão nova já baixada.
-// `aoMudar()`: conferindo, baixando ou de volta ao normal (o menu da bandeja mostra o estado).
+// `atualizador`: the autoUpdater (or a fake in tests). `aoPronto(version)`: new version already downloaded.
+// `aoMudar()`: checking, downloading or back to normal (the tray menu shows the state).
 export function criarAtualizacao({ atualizador, env = process.env, log = () => {}, aoPronto = () => {}, aoMudar = () => {}, relogio = globalThis }) {
   let pronta = null, conferindo = false, relogioDaProxima = null, ligada = false, baixando = null, achou = null;
   const fonte = fonteDaAtualizacao(env);
   if (fonte) atualizador.setFeedURL(fonte);
   atualizador.autoDownload = true;
-  atualizador.autoInstallOnAppQuit = true; // quem sair pelo menu depois de baixar também sai atualizado
+  atualizador.autoInstallOnAppQuit = true; // who quits from the menu after downloading also leaves updated
   atualizador.on("update-available", (i) => { log(`atualização ${i?.version}: baixando`); baixando = i?.version ?? "nova"; achou = "nova"; aoMudar(); });
   atualizador.on("update-not-available", () => { log("atualização: já na última"); achou = "ultima"; });
   atualizador.on("error", (e) => { log(`atualização: ${e?.message ?? e}`); achou = "erro"; if (baixando) { baixando = null; aoMudar(); } });
@@ -30,7 +30,7 @@ export function criarAtualizacao({ atualizador, env = process.env, log = () => {
     aoPronto(pronta);
   });
 
-  // O que achou: "nova" (baixando ou já baixada), "ultima", "erro"; "ocupada" se já está conferindo ou baixando.
+  // What it found: "nova" (downloading or downloaded), "ultima", "erro"; "ocupada" if already checking or downloading.
   async function conferir() {
     if (pronta) return "nova";
     if (conferindo || baixando) return "ocupada";
@@ -52,11 +52,11 @@ export function criarAtualizacao({ atualizador, env = process.env, log = () => {
     get pronta() { return pronta; },
     get conferindo() { return conferindo; },
     get baixando() { return baixando; },
-    // "reiniciar" (baixada, pronta para instalar) ou "baixar" (o atualizador do Mac não pode trocar o app onde ele está:
-    // a pessoa baixa pela página do release).
+    // "reiniciar" (downloaded, ready to install) or "baixar" (the Mac updater cannot swap the app where it is:
+    // the person downloads from the release page).
     get acao() { return atualizador.acao ?? "reiniciar"; },
-    // Só depois de desligar serviços e banco: o instalador fecha o app e troca os arquivos. No Mac (atualizacao-mac.mjs)
-    // devolve uma promessa que rejeita se a troca falhou.
+    // Only after turning off services and database: the installer closes the app and swaps files. On Mac (atualizacao-mac.mjs)
+    // returns a promise rejecting if the swap failed.
     instalar() { return atualizador.quitAndInstall(true, true); },
   };
 }

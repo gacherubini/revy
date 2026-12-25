@@ -1,4 +1,4 @@
-/* Página Projetos: a lista, o projeto aberto e as janelas. O emblema e as janelas de acesso vêm de acesso.css. */
+/* Projects page: the list, open project and windows. Emblem and access windows come from acesso.css. */
 body.projetos-pagina{margin:0;display:flex;flex-direction:column;height:100dvh;overflow:hidden;padding-left:var(--sb-ocupa);background:var(--bg) url(/fundo.svg);color:var(--ink);font:500 16px/1.5 Manrope,system-ui,sans-serif;font-synthesis:none}
 .projetos-pagina [hidden]{display:none!important}
 .projetos-pagina main{flex:1;min-height:0;overflow:auto;outline:0;scrollbar-width:thin}
@@ -10,7 +10,7 @@ body.projetos-pagina{margin:0;display:flex;flex-direction:column;height:100dvh;o
 :where(.projetos-pagina main,.projetos-pagina .cf-dlg) svg{flex:none;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .projetos-pagina :is(main,.cf-dlg) :focus-visible{outline:2px solid var(--ink);outline-offset:3px;box-shadow:none}
 
-/* botões */
+/* buttons */
 .projetos-pagina .cf-bt{display:inline-flex;flex:none;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 18px;border-radius:13px;background:var(--raised);color:var(--ink);font-weight:650;line-height:1.2;text-decoration:none;text-align:center;white-space:nowrap}.projetos-pagina .cf-bt:hover{background:var(--hover)}
 .projetos-pagina .cf-bt svg{width:18px;height:18px;margin-left:-2px}.projetos-pagina .cf-bt.cheio{background:var(--ink);color:var(--bg)}.projetos-pagina .cf-bt.cheio:hover{background:color-mix(in srgb,var(--ink) 88%,var(--bg))}.projetos-pagina .cf-bt.nu{padding:0 12px;background:none;color:var(--muted)}.projetos-pagina .cf-bt.nu:hover{color:var(--ink)}
 .projetos-pagina .cf-bt.ruim{padding:0;background:none;color:var(--perigo-txt)}.projetos-pagina .cf-bt.ruim:hover{text-decoration:underline;text-underline-offset:4px}.projetos-pagina .cf-bt.risco{background:none;color:var(--perigo-txt);box-shadow:inset 0 0 0 1.5px var(--perigo-linha)}.projetos-pagina .cf-bt.risco:hover{background:var(--perigo-fundo)}
@@ -19,7 +19,7 @@ body.projetos-pagina{margin:0;display:flex;flex-direction:column;height:100dvh;o
 .chave{flex:none;width:50px;height:30px;padding:3px;border-radius:99px;background:var(--line-forte);transition:background .15s}.projetos-pagina .cf-dlg button.chave{padding:3px;background:var(--line-forte)}.chave::before{content:"";display:block;width:24px;height:24px;border-radius:50%;background:var(--bg);transition:transform .18s var(--mola)}[data-theme=light] .chave::before{background:#fff}
 .projetos-pagina .cf-dlg button.chave[aria-checked=true]{background:var(--ink)}.chave[aria-checked=true]::before{transform:translateX(20px)}
 
-/* rosto, pilha de rostos, folha do arquivo */
+/* face, face stack, file sheet */
 .rosto{flex:none;display:block;width:var(--t,28px);height:var(--t,28px);border-radius:50%;background:var(--tom);overflow:hidden}.rosto img{display:block;width:100%;height:100%;object-fit:cover}.rosto.tom-revy{--tom:#ffe28c}
 .pilha{display:flex;flex:none;align-items:center}.pilha>*+*{margin-left:-8px}.pilha .rosto,.pilha b{box-shadow:0 0 0 2.5px var(--fundo,var(--raised))}.pilha b{display:grid;place-items:center;height:var(--t,28px);min-width:var(--t,28px);padding:0 6px;border-radius:99px;background:var(--hover);font-size:13px;font-weight:700}
 .projetos-pagina .folha{flex:none;width:30px;height:36px;stroke:none}.folha .p{fill:var(--f,#6b6b6b)}.folha .d{fill:rgb(255 255 255/.45)}.folha text{fill:#fff;font:800 8.5px Manrope,sans-serif;letter-spacing:-.02em}
@@ -39,7 +39,7 @@ body.projetos-pagina{margin:0;display:flex;flex-direction:column;height:100dvh;o
 .contador{margin-top:6px;color:var(--muted);font-size:14px;text-align:end}
 .sugestao{display:grid;gap:10px}.sugestao h3{font-size:16px}.sugestao .texto{height:min(340px,40dvh);overflow:auto;padding:16px 18px;border-radius:14px;background:var(--raised);line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
 
-/* lista */
+/* list */
 .pagina{display:flex;flex-direction:column;gap:24px;width:min(100% - 144px,1120px);min-height:100%;margin:0 auto;padding:32px 0}
 .cabeca{display:flex;flex:none;align-items:center;gap:10px;height:44px}.projetos-pagina .cabeca h1{flex:1;font-size:34px;font-weight:700;line-height:1.1}
 .cabeca .cf-bt i{width:8px;height:8px;border-radius:50%;background:var(--warn)}
@@ -54,7 +54,7 @@ body.projetos-pagina{margin:0;display:flex;flex-direction:column;height:100dvh;o
 .primeiro div{padding-left:64px}.projetos-pagina .primeiro h2{font-size:48px;font-weight:700;line-height:1.06;letter-spacing:-.05em;text-wrap:balance}.projetos-pagina .primeiro .cf-bt{margin-top:28px;min-height:52px;padding:0 24px;background:#0a0a0a;color:#fff}
 .primeiro img{justify-self:center;align-self:end;width:min(100%,520px);height:auto;margin-bottom:-14px}
 
-/* o projeto aberto: a cena à esquerda e quatro quadros iguais, tudo em uma tela */
+/* the open project: the scene on the left and four equal frames, all on one screen */
 .tela{display:flex;flex-direction:column;gap:16px;height:100%;min-height:680px;padding:18px 24px 24px}
 .projetos-pagina .topo .volta{display:inline-flex;align-items:center;gap:8px;min-height:32px;color:var(--muted);font-weight:600}.projetos-pagina .topo .volta:hover{color:var(--ink)}.projetos-pagina .topo .volta svg{width:17px;margin-left:-5px}
 .titulo{display:flex;align-items:center;gap:14px;min-height:44px;margin-top:4px}.titulo .emb{--t:44px}.projetos-pagina .titulo h1{flex:1;font-size:clamp(28px,2.7vw,40px);font-weight:700;line-height:1.1;letter-spacing:-.035em;overflow-wrap:anywhere}.projetos-pagina .titulo .cf-bt.claro{color:var(--ink);background:none}.projetos-pagina .titulo .cf-bt.claro:hover{background:var(--raised)}
@@ -79,13 +79,13 @@ body.projetos-pagina{margin:0;display:flex;flex-direction:column;height:100dvh;o
 .projetos-pagina .bola{flex:none;display:grid;place-items:center;width:24px;height:24px;border:2px solid var(--line-forte);border-radius:50%;color:transparent;position:relative}.bola::after{content:"";position:absolute;inset:-10px}.projetos-pagina .bola:hover{border-color:var(--ink);color:var(--ink)}.projetos-pagina .bola svg{width:14px;height:14px;stroke-width:3}
 .projetos-pagina .texto-c{display:flex;align-items:flex-start;flex:1;min-height:0;padding:0 12px;overflow:hidden;line-height:1.6;white-space:pre-line;overflow-wrap:anywhere;-webkit-mask:linear-gradient(#000 72%,transparent);mask:linear-gradient(#000 72%,transparent)}.projetos-pagina .texto-c.curto{-webkit-mask:none;mask:none}
 .projetos-pagina .sem-nada{flex:1;display:grid;place-content:center;justify-items:center;gap:12px;margin:0 6px 6px;border-radius:16px;font-weight:650;text-align:center}.sem-nada>span{display:grid;place-items:center;width:52px;height:52px;border-radius:50%;background:var(--hover);transition:transform .2s var(--mola)}.sem-nada:hover>span{transform:scale(1.1)}.projetos-pagina .sem-nada svg{width:22px;height:22px}.projetos-pagina .sem-nada.pousa{border:1.5px dashed var(--line-forte)}
-/* o que um agente aprendeu e espera o sim */
+/* what an agent learned and awaits the yes */
 .pedido{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:center;gap:4px 10px;margin:0 2px 6px;padding:8px 8px 8px 10px;border-radius:14px;background:var(--hover);font-weight:600;line-height:1.35}
 .pedido>span.texto{overflow-wrap:anywhere}.quadro .pedido>span.texto{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}.pedido small{display:block;color:var(--muted);font-weight:600}.pedido a{color:inherit}
 .projetos-pagina .pedido .cf-ico{width:40px;height:40px;border-radius:50%;background:var(--raised);color:var(--ink)}.projetos-pagina .pedido .cf-ico.sim{background:var(--ink);color:var(--bg)}.projetos-pagina .pedido .cf-ico svg{width:18px;height:18px;stroke-width:2.2}
 .pedido>svg{margin:0 4px;color:var(--muted)}
 
-/* dentro das janelas */
+/* inside the windows */
 .nova{display:flex;gap:8px;margin-bottom:12px}.nova input{flex:1}.projetos-pagina .nova .cf-bt{min-height:52px}
 .nova .entrada{flex:1;position:relative;display:flex}.nova .entrada input{padding-right:52px!important}
 .projetos-pagina .nova .pop-data{position:absolute;right:4px;top:4px;display:flex;align-items:center;justify-content:center;gap:6px;height:44px;min-width:44px;border-radius:12px;color:var(--muted)}.projetos-pagina .nova .pop-data:hover{background:var(--raised)}
@@ -103,7 +103,7 @@ body.projetos-pagina{margin:0;display:flex;flex-direction:column;height:100dvh;o
 .projetos-pagina .pouso{display:grid;place-content:center;justify-items:center;gap:10px;width:100%;height:128px;margin-bottom:10px;border:1.5px dashed var(--line-forte);border-radius:18px;font-weight:650;text-align:center}.projetos-pagina .pouso:hover{background:var(--raised)}.projetos-pagina .pouso.solta{border-color:var(--ink)}
 .enviando{display:flex;align-items:center;gap:14px;min-height:60px;font-weight:550;overflow-wrap:anywhere;animation:aparece 0s .15s both}.enviando .anel{width:24px;height:24px;margin:0 3px}
 .lista+.lista,.enviando+.lista{border-top:1px solid var(--line)}
-/* a cara do projeto, na criação e na edição */
+/* the project face, on creation and editing */
 .cara{position:relative;display:grid;place-items:center;height:184px;border-radius:20px;background:var(--fc);color:var(--ft);transition:background .25s}.cara .emb{--t:96px;background:#fff;color:color-mix(in srgb,var(--p) 88%,#000);box-shadow:0 14px 34px rgb(0 0 0/.28)}.cara .emb.pula{animation:nasce .35s var(--mola)}.projetos-pagina .cara .trocar{position:absolute;top:8px;right:8px;display:flex;align-items:center;gap:8px;min-height:44px;padding:0 12px;border-radius:12px;font-size:15px;font-weight:650}
 .paleta{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:6px}.paleta.icones{grid-template-columns:repeat(9,minmax(0,1fr))}.paleta svg.logo{stroke:none;fill:currentColor}.paleta svg.logo path[stroke]{fill:none;stroke:currentColor}.projetos-pagina .paleta :is(button,label){position:relative;display:grid;place-items:center;height:44px;border-radius:13px;background:var(--raised);cursor:pointer}.projetos-pagina .paleta :is(button,label):hover{background:var(--hover)}.projetos-pagina .paleta :is(.cor,.outra-cor){background:none}.paleta .cor::before,.paleta .outra-cor::before{content:"";width:30px;height:30px;border-radius:50%;background:var(--p)}.paleta .outra-cor::before{background:conic-gradient(#e4572e,#f2c14e,#2da44e,#3b82f6,#7c5cff,#d6336c,#e4572e)}.paleta input[type=color]{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}.paleta [aria-checked=true]{outline:2.5px solid var(--ink)!important;outline-offset:-1px}
 .imagem-acoes{display:flex;flex-wrap:wrap;gap:10px}
@@ -111,7 +111,7 @@ body.projetos-pagina{margin:0;display:flex;flex-direction:column;height:100dvh;o
 .lin.escolhe{position:relative}.projetos-pagina .lin.escolhe select{position:absolute;inset:0;width:100%;opacity:0;cursor:pointer}.lin.escolhe:focus-within{outline:2px solid var(--ink);outline-offset:3px}option{background:var(--raised);color:var(--ink)}
 .projetos-pagina .elenco a.ag{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding:10px 8px 12px;border-radius:20px;background:var(--tom);color:#0a0a0a;font-family:Sora,sans-serif;text-align:center;text-decoration:none;overflow:hidden}a.ag:hover img.b{transform:translateY(-4px)}a.ag .anel{position:absolute;top:10px;right:10px}a.ag .anel-arco{stroke:#0a0a0a}a.ag .anel-ponto{fill:#0a0a0a}
 
-/* espera: o esqueleto tem o tamanho do que vem, e só aparece depois de 150 ms */
+/* wait: the skeleton has the size of what comes, and only appears after 150 ms */
 .esqueleto{animation:aparece 0s .15s both}.esqueleto .proj,.esqueleto .quadro,.esqueleto .cena{background:var(--raised);box-shadow:none}
 .esqueleto .osso{border-radius:8px}.esqueleto .osso.o-emb{width:56px;height:56px;border-radius:30%}.esqueleto .osso.o-nome{width:60%;height:20px;margin-top:auto}.esqueleto .osso.o-pe{width:84px;height:28px;margin-top:12px;border-radius:99px}.esqueleto .osso.o-titulo{width:min(320px,60%);height:34px}.esqueleto .osso.o-emb.p{width:44px;height:44px}.esqueleto .quadro{gap:14px;padding:22px}.esqueleto .quadro .osso{height:14px}.esqueleto .quadro .osso:first-child{width:40%;height:20px;margin-bottom:8px}.esqueleto .quadro .osso:nth-child(3){width:80%}
 .deu-errado.pagina{justify-content:center;align-items:center}
@@ -137,7 +137,7 @@ body.projetos-pagina{margin:0;display:flex;flex-direction:column;height:100dvh;o
 @media(max-width:350px){.grade{gap:8px}.projetos-pagina .proj{padding:12px}.nova{flex-direction:column}.projetos-pagina .cabeca .cf-bt{font-size:14px;gap:6px}.paleta,.paleta.icones{grid-template-columns:repeat(5,minmax(0,1fr))}.pedido{grid-template-columns:auto minmax(0,1fr) auto auto;gap:4px 6px}}
 @media(prefers-reduced-motion:reduce){.projetos-pagina *,.projetos-pagina *::before{transition:none!important}.proj.nasceu,.cara .emb.pula{animation:none}}
 
-/* o calendário da pendência (seletor-data.mjs); a janela é a camada de cima, então ele abre dentro dela */
+/* the pending item calendar (seletor-data.mjs); the window is the top layer, so it opens inside it */
 .cal{position:fixed;z-index:3;margin:0;width:300px;max-width:calc(100vw - 16px);box-sizing:border-box;padding:10px;border:1px solid var(--line-forte);border-radius:12px;background:var(--raised);box-shadow:0 18px 48px rgba(0,0,0,.65);animation:cal-abre .14s ease-out}
 @keyframes cal-abre{from{opacity:0}to{opacity:1}}
 .cal[hidden]{display:none}

@@ -1,15 +1,15 @@
-// O agente lê mensagens de estranhos e roda ferramentas com qualquer argumento: todo arquivo que uma ferramenta lê ou
-// grava por pedido dele fica em <pasta da prospecção>/prints/, fora das pastas de sessão e perfil.
-// Vale o caminho real (links seguidos), não o escrito: um link dentro de prints/ para fora é recusado.
-// Portado de antigo:lib/caminho.mjs (soEmDados); a pasta agora vem de quem chama.
+// The agent reads messages from strangers and runs tools with any argument: every file a tool reads or
+// writes at its request stays in <prospecting folder>/prints/, outside the session and profile folders.
+// The real path counts (links followed), not the written one: a link inside prints/ pointing outside is refused.
+// Ported from the old lib/caminho.mjs (soEmDados); the folder now comes from the caller.
 import { lstatSync, realpathSync } from "node:fs";
 import { basename, dirname, join, resolve, sep } from "node:path";
 
 export const FORA = "arquivo-fora-de-prints";
 const PROIBIDAS = ["wa-sessao", "perfil-chrome", "perfil-instagram"];
 
-// Caminho real: a parte que existe passa pelo realpath e o resto (arquivo novo, pasta nova) vai por cima.
-// Link quebrado ou erro que não seja "não existe" dá null.
+// Real path: the existing part goes through realpath and the rest (new file, new folder) goes on top.
+// A broken link or an error other than "does not exist" gives null.
 function caminhoReal(abs) {
   const resto = [];
   let atual = abs;
@@ -22,7 +22,7 @@ function caminhoReal(abs) {
     try {
       lstatSync(atual);
       return null;
-    } catch { /* não existe: sobe um nível */ }
+    } catch { /* does not exist: go up a level */ }
     const pai = dirname(atual);
     if (pai === atual) return null;
     resto.unshift(basename(atual));
@@ -31,9 +31,9 @@ function caminhoReal(abs) {
 }
 
 /**
- * Caminho real de `arg` (relativo ao cwd) se ele cai dentro de `pasta` (a prints/ da prospecção) e fora de
- * wa-sessao/, perfil-chrome/ e perfil-instagram/. Senão lança um erro com code FORA.
- * `gravar` só muda a mensagem; a regra é a mesma para ler e gravar.
+ * Real path of `arg` (relative to cwd) if it falls inside `pasta` (prospecting's prints/) and outside
+ * wa-sessao/, perfil-chrome/ and perfil-instagram/. Otherwise throws an error with code FORA.
+ * `gravar` only changes the message; the rule is the same to read and write.
  */
 export function soEmPrints(arg, { gravar = false, pasta } = {}) {
   const recusa = () => Object.assign(

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ehBaseDeRotina, acharRepo as acharRepoCru, atualizarSoLeitura, garantirClone as garantirCloneCru, pastaDoRepo as pastaDoRepoCru, permitidoNaConversa, PUSHURL_INVALIDA, prepararBase as prepararBaseCru, removerBase, REF_VALIDA } from './repos.mjs';
 
-// Fixture do cliente do dono (config/cliente.json, repos): a conta dele e o caixa-de-ferramentas só leitura.
+// Owner client fixture (config/cliente.json, repos): their account and caixa-de-ferramentas read only.
 const UB = 'AcmeLabs/caixa-de-ferramentas';
 const VPS = { donos: ['gustavocardoso'], soLeitura: [UB] };
 const acharRepo = (t, o = {}) => acharRepoCru(t, { ...VPS, ...o });
@@ -16,7 +16,7 @@ import { join, resolve } from 'node:path';
 const apelidos = { 'caixa-de-ferramentas': { repo: 'AcmeLabs/caixa-de-ferramentas', apelidos: ['caixa'] }, crm: { repo: 'gustavocardoso/loja-virtual', apelidos: ['crm'] } };
 const local = ['agenda', 'site'];
 
-test('acha o repo citado: pasta local, apelido, dono/nome explícito, caixa-de-ferramentas', () => {
+test('finds cited repo: local folder, alias, explicit owner/name, caixa-de-ferramentas', () => {
   assert.deepEqual(acharRepo('no agenda, corrige o botão', { local, apelidos }), { nome: 'agenda', repo: null });
   assert.deepEqual(acharRepo('No CRM, muda a mensagem', { local, apelidos }), { nome: 'crm', repo: 'gustavocardoso/loja-virtual' });
   assert.deepEqual(acharRepo('olha o gustavocardoso/novo-app e lista os arquivos', { local, apelidos }), { nome: 'novo-app', repo: 'gustavocardoso/novo-app' });
@@ -24,11 +24,11 @@ test('acha o repo citado: pasta local, apelido, dono/nome explícito, caixa-de-f
   assert.deepEqual(acharRepo('lê AcmeLabs/caixa-de-ferramentas', { local, apelidos }), { nome: 'caixa-de-ferramentas', repo: 'AcmeLabs/caixa-de-ferramentas' });
 });
 
-test('sem repo citado volta null (o brain)', () => {
+test('no cited repo returns null (the brain)', () => {
   assert.equal(acharRepo('cria uma skill de resumo semanal', { local, apelidos }), null);
 });
 
-test('recusa dono de fora, caminho torto e nome com barra', () => {
+test('refuses outside owner, crooked path and name with slash', () => {
   for (const t of ['clona outro/x', 'no repo ../x', 'gustavocardoso/../etc', 'gustavocardoso/a/b/c', 'AcmeLabs/outro-repo', 'no repo /etc/passwd'])
     assert.equal(acharRepo(t, { local, apelidos }), null, t);
 });
@@ -39,7 +39,7 @@ function falso(existentes = []) {
   return { chamadas, executar, existe: (p) => existentes.includes(p) };
 }
 
-test('clona na primeira vez com gh, só de repo permitido, e não clona de novo', async () => {
+test('clones first time with gh, only allowed repo, and does not clone again', async () => {
   const f = falso();
   await garantirClone({ nome: 'crm', repo: 'gustavocardoso/bot', reposDir: '/r', ...f });
   assert.deepEqual(f.chamadas[0], ['gh', 'repo', 'clone', 'gustavocardoso/bot', '/r/crm']);
@@ -50,7 +50,7 @@ test('clona na primeira vez com gh, só de repo permitido, e não clona de novo'
   await assert.rejects(garantirClone({ nome: '../x', repo: 'gustavocardoso/x', reposDir: '/r', ...falso() }), /nome/i);
 });
 
-test('caixa-de-ferramentas: pushurl inválido logo depois do clone e também com o clone já existente', async () => {
+test('caixa-de-ferramentas: invalid pushurl right after clone and also with existing clone', async () => {
   const f = falso();
   await garantirClone({ nome: 'caixa-de-ferramentas', repo: 'AcmeLabs/caixa-de-ferramentas', reposDir: '/r', ...f });
   assert.deepEqual(f.chamadas.at(-1), ['git', '-C', '/r/caixa-de-ferramentas', 'config', 'remote.origin.pushurl', PUSHURL_INVALIDA]);
@@ -60,7 +60,7 @@ test('caixa-de-ferramentas: pushurl inválido logo depois do clone e também com
   assert.ok(!PUSHURL_INVALIDA.includes('github.com'));
 });
 
-test('falha ao configurar o pushurl derruba a preparação (sem trava, sem sessão no caixa-de-ferramentas)', async () => {
+test('failing to set pushurl takes down preparation (no lock, no session in caixa-de-ferramentas)', async () => {
   const executar = async (cmd, args) => (args.includes('config') ? { status: 1, stdout: '', stderr: 'x' } : { status: 0, stdout: '', stderr: '' });
   await assert.rejects(garantirClone({ nome: 'caixa-de-ferramentas', repo: 'AcmeLabs/caixa-de-ferramentas', reposDir: '/r', executar, existe: () => true }), /pushurl/);
 });
@@ -78,7 +78,7 @@ function gitFalso(config = CONFIG_UB, pull = { status: 0, stdout: '', stderr: ''
   return { chamadas, executar, pulls: () => chamadas.filter((c) => c.args.includes('fetch') || c.args.includes('pull')) };
 }
 
-test('caixa-de-ferramentas: o servidor puxa só fast-forward, com ambiente mínimo e git sem nada que execute', async () => {
+test('caixa-de-ferramentas: server pulls fast-forward only, with minimal environment and git with nothing that executes', async () => {
   const antes = process.env.GITHUB_TOKEN;
   process.env.GITHUB_TOKEN = 'SEGREDO_DO_ENV';
   try {
@@ -102,7 +102,7 @@ test('caixa-de-ferramentas: o servidor puxa só fast-forward, com ambiente míni
   }
 });
 
-test('caixa-de-ferramentas: config local fora da lista ou remoto trocado não puxa', async () => {
+test('caixa-de-ferramentas: local config outside list or swapped remote does not pull', async () => {
   for (const extra of ['core.fsmonitor=/tmp/x', 'filter.x.smudge=sh -c id', 'core.sshcommand=ssh -o x', 'include.path=/tmp/c', 'url.https://evil/.insteadof=https://github.com/']) {
     const f = gitFalso([...CONFIG_UB, extra]);
     const r = await atualizarRepoTravado({ pasta: '/r/caixa-de-ferramentas', executar: f.executar });
@@ -118,7 +118,7 @@ test('caixa-de-ferramentas: config local fora da lista ou remoto trocado não pu
   }
 });
 
-test('caixa-de-ferramentas: dois pulls na mesma pasta não se sobrepõem', async () => {
+test('caixa-de-ferramentas: two pulls in same folder do not overlap', async () => {
   let rodando = 0, maximo = 0;
   const executar = async (cmd, args) => {
     if (args.includes('--list')) return { status: 0, stdout: CONFIG_UB.join('\n'), stderr: '' };
@@ -131,15 +131,15 @@ test('caixa-de-ferramentas: dois pulls na mesma pasta não se sobrepõem', async
   assert.equal(maximo, 1);
 });
 
-test('caixa-de-ferramentas: falha no pull não derruba a conversa', async () => {
+test('caixa-de-ferramentas: pull failure does not take down conversation', async () => {
   const falha = gitFalso(CONFIG_UB, { status: 1, stdout: '', stderr: 'fatal: Not possible to fast-forward, aborting.\nmais' }).executar;
   assert.deepEqual(await atualizarRepoTravado({ pasta: '/r/caixa-de-ferramentas', executar: falha }), { ok: false, motivo: 'fatal: Not possible to fast-forward, aborting.' });
   const quebra = async () => { throw new Error('spawn git ENOENT'); };
   assert.deepEqual(await atualizarRepoTravado({ pasta: '/r/caixa-de-ferramentas', executar: quebra }), { ok: false, motivo: 'spawn git ENOENT' });
 });
 
-// ---------- cards da esteira: qualquer repo (repo livre) ----------
-test('pastaDoRepo: dono de donosMain fica com o nome; os outros ganham <dono minúsculo>--<nome>', async () => {
+// ---------- pipeline cards: any repo (free repo) ----------
+test('pastaDoRepo: donosMain owner keeps name; others get <lowercase owner>--<name>', async () => {
   assert.equal(pastaDoRepo('acme/App', { donos: ['dono1'] }), 'acme--App');
   assert.equal(pastaDoRepo('Dono1/x', { donos: ['dono1'] }), 'x');
   assert.equal(pastaDoRepo('ACME/app', { donos: [] }), 'acme--app');
@@ -162,7 +162,7 @@ function remotoFalso(url, existentes = []) {
   return { chamadas, executar, existe: (p) => existentes.includes(p) };
 }
 
-test('garantirClone de card: clona qualquer repo válido com gh, nunca slug hostil', async () => {
+test('card garantirClone: clones any valid repo with gh, never hostile slug', async () => {
   const f = falso();
   assert.equal(await garantirClone({ card: true, repo: 'acme/app', nome: 'acme--app', reposDir: '/r', ...f }), '/r/acme--app');
   assert.deepEqual(f.chamadas, [['gh', 'repo', 'clone', 'acme/app', '/r/acme--app']]);
@@ -173,7 +173,7 @@ test('garantirClone de card: clona qualquer repo válido com gh, nunca slug host
   }
 });
 
-test('garantirClone de card: pasta que já existe tem que ser do mesmo repo', async () => {
+test('card garantirClone: existing folder must be of same repo', async () => {
   for (const url of ['https://github.com/acme/app.git', 'git@github.com:ACME/App.git', 'https://github.com/acme/app']) {
     const f = remotoFalso(url, ['/r/acme--app']);
     assert.equal(await garantirClone({ card: true, repo: 'acme/app', nome: 'acme--app', reposDir: '/r', ...f }), '/r/acme--app', url);
@@ -186,14 +186,14 @@ test('garantirClone de card: pasta que já existe tem que ser do mesmo repo', as
   await assert.rejects(garantirClone({ card: true, repo: 'acme/app', nome: 'app', reposDir: '/r', ...outro }), (e) => e.message === 'A pasta app em ~/repos é de outro repo (dono1/app).');
   const semRemoto = remotoFalso(null, ['/r/app']);
   await assert.rejects(garantirClone({ card: true, repo: 'acme/app', nome: 'app', reposDir: '/r', ...semRemoto }), /A pasta app em ~\/repos é de outro repo/);
-  // github.com/acme/app no meio de outra URL não passa por um clone do acme/app.
+  // github.com/acme/app inside another URL does not pass for a clone of acme/app.
   for (const url of ['https://evil.example/github.com/acme/app.git', 'ext::sh -c id github.com/acme/app']) {
     const f = remotoFalso(url, ['/r/acme--app']);
     await assert.rejects(garantirClone({ card: true, repo: 'acme/app', nome: 'acme--app', reposDir: '/r', ...f }), /é de outro repo/, url);
   }
 });
 
-test('garantirClone sem card segue só com os repos permitidos', async () => {
+test('garantirClone without card goes only with allowed repos', async () => {
   await assert.rejects(garantirClone({ nome: 'x', repo: 'outro/x', reposDir: '/r', ...falso() }), /não permitido/);
   await assert.rejects(garantirClone({ nome: 'acme--app', repo: 'acme/app', reposDir: '/r', ...falso() }), /não permitido/);
 });
@@ -208,7 +208,7 @@ function gitBase(falha = () => false) {
   return { chamadas, executar };
 }
 
-test('busca e cria worktree destacada na base', async () => {
+test('fetches and creates detached worktree on base', async () => {
   const { chamadas, executar } = gitBase();
   assert.equal(await prepararBase({ pasta: PASTA, base: 'main', destino: DESTINO, executar }), DESTINO);
   assert.deepEqual(chamadas[0].slice(0, 2), ['git', ['-C', PASTA, ...TRAVAS_GIT, 'fetch', 'origin', 'main']]);
@@ -217,7 +217,7 @@ test('busca e cria worktree destacada na base', async () => {
   assert.equal(chamadas.length, 2);
 });
 
-test('caixa-de-ferramentas busca pelo atualizarRepoTravado (config conferida)', async () => {
+test('caixa-de-ferramentas fetches by atualizarRepoTravado (checked config)', async () => {
   const pasta = '/r/caixa-de-ferramentas';
   const chamadas = [];
   const executar = async (cmd, args, o = {}) => {
@@ -233,7 +233,7 @@ test('caixa-de-ferramentas busca pelo atualizarRepoTravado (config conferida)', 
   await assert.rejects(prepararBase({ pasta, base: 'main', destino: '/r/.worktrees/rotinas/u2', repoTravado: true, executar: ruim }), /só leitura/);
 });
 
-test('base inválida lança antes de chamar o git', async () => {
+test('invalid base throws before calling git', async () => {
   const { chamadas, executar } = gitBase();
   for (const base of ['-x', 'a..b', '', 'a b', 'a;b', '$(x)', undefined, 'x'.repeat(201)])
     await assert.rejects(prepararBase({ pasta: PASTA, base, destino: DESTINO, executar }));
@@ -241,19 +241,19 @@ test('base inválida lança antes de chamar o git', async () => {
   assert.ok(REF_VALIDA.test('feat/x-1.2'));
 });
 
-test('destino fora de .worktrees/rotinas lança antes do git', async () => {
+test('destination outside .worktrees/rotinas throws before git', async () => {
   const { chamadas, executar } = gitBase();
   for (const destino of ['/etc', '/r/app', '/r/.worktrees/rotinas', '/r/.worktrees/rotinas/a/b', '/r/.worktrees/rotinas/..', '', undefined])
     await assert.rejects(prepararBase({ pasta: PASTA, base: 'main', destino, executar }), undefined, String(destino));
   assert.equal(chamadas.length, 0);
 });
 
-test('falha do fetch ou do worktree add lança', async () => {
+test('fetch or worktree add failure throws', async () => {
   await assert.rejects(prepararBase({ pasta: PASTA, base: 'main', destino: DESTINO, executar: gitBase((a) => a.includes('fetch')).executar }), /busquei/);
   await assert.rejects(prepararBase({ pasta: PASTA, base: 'main', destino: DESTINO, executar: gitBase((a) => a.includes('worktree')).executar }), /worktree/);
 });
 
-test('removerBase tira a worktree e não lança se o git falhar', async () => {
+test('removerBase removes worktree and does not throw if git fails', async () => {
   const { chamadas, executar } = gitBase();
   await removerBase({ pasta: PASTA, destino: DESTINO, executar });
   assert.deepEqual(chamadas[0].slice(0, 2), ['git', ['-C', PASTA, ...TRAVAS_GIT, 'worktree', 'remove', '--force', DESTINO]]);
@@ -261,19 +261,19 @@ test('removerBase tira a worktree e não lança se o git falhar', async () => {
   await removerBase({ pasta: PASTA, destino: DESTINO, executar: gitBase(() => true).executar });
 });
 
-test('removerBase não toca em destino fora da pasta de worktrees', async () => {
+test('removerBase does not touch destination outside worktrees folder', async () => {
   const { chamadas, executar } = gitBase();
   for (const destino of ['/etc', '/r/app', '/r/.worktrees/rotinas', '/r/.worktrees/rotinas/..', '', undefined]) await removerBase({ pasta: PASTA, destino, executar });
   assert.equal(chamadas.length, 0);
 });
 
-test('ehBaseDeRotina: só filho direto de <repos>/.worktrees/rotinas', () => {
+test('ehBaseDeRotina: only direct child of <repos>/.worktrees/rotinas', () => {
   const repos = resolve('/srv/repos');
   assert.equal(ehBaseDeRotina(repos, join(repos, '.worktrees', 'rotinas', 'r1')), true);
   for (const d of [join(repos, '.worktrees', 'rotinas'), join(repos, '.worktrees', 'rotinas', 'r1', 'x'), join(repos, '.worktrees', 'rotinas', '..', 'r1'), join(repos, 'x'), resolve('/etc'), '', undefined]) assert.equal(ehBaseDeRotina(repos, d), false, String(d));
 });
 
-test('o clone roda sem o GITHUB_TOKEN do .env: o gh usa o login guardado, que alcança a org da Acme', async () => {
+test('clone runs without .env GITHUB_TOKEN: gh uses stored login, which reaches Acme org', async () => {
   const antes = { GITHUB_TOKEN: process.env.GITHUB_TOKEN, GH_TOKEN: process.env.GH_TOKEN };
   process.env.GITHUB_TOKEN = 'token-do-env'; process.env.GH_TOKEN = 'outro-token';
   try {
@@ -290,8 +290,8 @@ test('o clone roda sem o GITHUB_TOKEN do .env: o gh usa o login guardado, que al
   }
 });
 
-// ---------- repos do cliente: listas vazias (o padrão) e a do dono ----------
-test('sem repos.soLeitura, um caixa-de-ferramentas de outra conta é um repo comum (pasta com dono, sem pushurl inválido)', async () => {
+// ---------- client repos: empty lists (default) and the owner's ----------
+test('without repos.soLeitura, another account caixa-de-ferramentas is common repo (folder with owner, no invalid pushurl)', async () => {
   assert.deepEqual(acharRepoCru('no repo acme/caixa-de-ferramentas', {}), { nome: 'acme--caixa-de-ferramentas', repo: 'acme/caixa-de-ferramentas' });
   assert.equal(pastaDoRepoCru('acme/caixa-de-ferramentas', {}), 'acme--caixa-de-ferramentas');
   assert.equal(pastaDoRepoCru('AcmeLabs/caixa-de-ferramentas', {}), 'acmelabs--caixa-de-ferramentas', 'sem a lista, nem o do dono tem pasta especial');
@@ -300,7 +300,7 @@ test('sem repos.soLeitura, um caixa-de-ferramentas de outra conta é um repo com
   assert.ok(!f.chamadas.some((c) => c.includes('remote.origin.pushurl')), 'nada de pushurl inválido');
 });
 
-test('com repos.soLeitura, só o repo da lista tem a pasta e a trava; outro dono com o mesmo nome ganha pasta própria', async () => {
+test('with repos.soLeitura, only list repo has folder and lock; other owner same name gets own folder', async () => {
   assert.equal(pastaDoRepo('gustavocardoso/caixa-de-ferramentas', { donos: ['gustavocardoso'] }), 'gustavocardoso--caixa-de-ferramentas');
   assert.deepEqual(acharRepo('no gustavocardoso/caixa-de-ferramentas'), { nome: 'gustavocardoso--caixa-de-ferramentas', repo: 'gustavocardoso/caixa-de-ferramentas' });
   assert.deepEqual(acharRepoCru('lê acme/somente agora', { soLeitura: ['acme/somente'] }), { nome: 'somente', repo: 'acme/somente' });
@@ -309,21 +309,21 @@ test('com repos.soLeitura, só o repo da lista tem a pasta e a trava; outro dono
   assert.deepEqual(f.chamadas, [['git', '-C', '/r/somente', 'config', 'remote.origin.pushurl', PUSHURL_INVALIDA]]);
 });
 
-test('sem repos.donos, a conversa comum aceita qualquer dono/nome válido; caminho torto não', async () => {
+test('without repos.donos, common conversation accepts any valid owner/name; crooked path no', async () => {
   assert.equal(permitidoNaConversa('acme/app', {}), true);
   for (const ruim of ['../x', 'a/b/c', 'acme/..', '-x/y', 'acme/-x', '', null]) assert.equal(permitidoNaConversa(ruim, {}), false, String(ruim));
   const f = falso();
   assert.equal(await garantirCloneCru({ nome: 'acme--app', repo: 'acme/app', reposDir: '/r', ...f }), '/r/acme--app');
   assert.deepEqual(f.chamadas[0], ['gh', 'repo', 'clone', 'acme/app', '/r/acme--app']);
   for (const ruim of ['../x', 'a/b/c']) await assert.rejects(garantirCloneCru({ nome: 'x', repo: ruim, reposDir: '/r', ...falso() }), /não permitido/, ruim);
-  // o chat acha o repo por endereço do GitHub ou depois de "repo"; caminho de arquivo não vira repo
+  // chat finds the repo by GitHub address or after "repo"; a file path does not become repo
   assert.deepEqual(acharRepoCru('no repo acme/app, corrige o login', {}), { nome: 'acme--app', repo: 'acme/app' });
   assert.deepEqual(acharRepoCru('olha https://github.com/acme/app/pull/3', {}), { nome: 'acme--app', repo: 'acme/app' });
   for (const t of ['no repo ../x', 'no repo a/b/c', 'edita site/servidor.mjs', 'e/ou isso', 'acme/app'])
     assert.equal(acharRepoCru(t, {}), null, t);
 });
 
-test('com repos.donos do dono, acme/app é recusado na conversa comum, como antes', async () => {
+test('with owner repos.donos, acme/app refused in common conversation, as before', async () => {
   assert.equal(permitidoNaConversa('acme/app', VPS), false);
   assert.equal(permitidoNaConversa('gustavocardoso/x', VPS), true);
   assert.equal(permitidoNaConversa(UB, VPS), true);
@@ -331,7 +331,7 @@ test('com repos.donos do dono, acme/app é recusado na conversa comum, como ante
   assert.equal(acharRepo('no repo acme/app'), null);
 });
 
-test('o fetch do repo só leitura confere o remoto contra o slug da lista', async () => {
+test('read-only repo fetch checks remote against list slug', async () => {
   const comUrl = (url) => async (cmd, args) => (args.includes('--list') ? { status: 0, stdout: [...CONFIG_UB.filter((l) => !l.startsWith('remote.origin.url=')), `remote.origin.url=${url}`].join('\n'), stderr: '' } : { status: 0, stdout: '', stderr: '' });
   assert.deepEqual(await atualizarSoLeitura({ pasta: '/r/somente', slug: 'acme/somente', executar: comUrl('https://github.com/acme/somente.git') }), { ok: true });
   assert.equal((await atualizarSoLeitura({ pasta: '/r/somente', slug: 'acme/somente', executar: comUrl('https://github.com/AcmeLabs/caixa-de-ferramentas.git') })).ok, false);

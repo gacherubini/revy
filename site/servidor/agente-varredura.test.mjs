@@ -1,6 +1,6 @@
-// Varredura da tela Configurar: em muitas larguras e alturas, nos dois idiomas, com nomes no limite, procura texto fora da caixa,
-// texto cortado, palavra partida, botão em cima de botão e página que rola. Aqui roda a versão curta; `VARREDURA=completa` passa por
-// 25 larguras de 320 a 2560 e três alturas, em todos os agentes.
+// Settings screen sweep: in many widths and heights, both languages, with names at limit, looks for text outside box,
+// cut text, split word, button over button and scrolling page. Here runs short version; `VARREDURA=completa` goes through
+// 25 widths from 320 to 2560 and three heights, on all agents.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CHROME, fecharNavegador, montarTela, SENHA } from './agente-tela-teste.mjs';
@@ -8,14 +8,14 @@ import { CHROME, fecharNavegador, montarTela, SENHA } from './agente-tela-teste.
 const TUDO = process.env.VARREDURA === 'completa';
 test.after(fecharNavegador);
 
-// Roda na página. Só o <small> (o resumo embaixo do rótulo) pode terminar em reticências.
+// Runs on page. Only <small> (summary under label) may end in ellipsis.
 function mede() {
   const out = [], janela = [...document.querySelectorAll('dialog[open]')].at(-1), raiz = janela ?? document.querySelector('main'), vis = (e) => e.checkVisibility({ visibilityProperty: true });
   const caixas = 'button,a.cf-bt,a.cf-app,.cf-lin,.cf-perigo,.cf-cena,.cf-item,dialog,section,.cf-topo', doc = document.documentElement;
   if (doc.scrollWidth > innerWidth) out.push('PÁGINA rola de lado');
   if (innerWidth > 1180 && !janela && doc.scrollHeight > innerHeight) out.push('PÁGINA rola para baixo');
   if (janela) { const m = janela.querySelector('.cf-d-meio'); if (m && m.scrollWidth > m.clientWidth + 1) out.push('JANELA rola de lado'); const r = janela.getBoundingClientRect(); if (r.left < 0 || r.right > innerWidth || r.top < 0 || r.bottom > innerHeight) out.push('JANELA maior que a tela'); }
-  // O pedaço que aparece: dentro de uma lista que rola, o que está rolado para fora não conta.
+  // The visible part: inside scrolling list, what is scrolled out does not count.
   const rola = (e) => { for (let x = e; x && raiz.contains(x); x = x.parentElement) if (/auto|scroll/.test(getComputedStyle(x).overflowY) && x.scrollHeight > x.clientHeight + 1) return x; return null; };
   const visto = (e, r) => { const x = rola(e); if (!x) return r; const v = x.getBoundingClientRect(); return { left: r.left, right: r.right, top: Math.max(r.top, v.top), bottom: Math.min(r.bottom, v.bottom) }; };
   const w = document.createTreeWalker(raiz, NodeFilter.SHOW_TEXT);
@@ -30,7 +30,7 @@ function mede() {
     for (let e = p; e && e !== c.parentElement; e = e.parentElement) { const s = getComputedStyle(e); if ((s.overflowX !== 'visible' && e.scrollWidth > e.clientWidth + 1) || (s.overflowY === 'hidden' && e.scrollHeight > e.clientHeight + 1 && !e.matches('dialog,.cf-cena'))) { cortado = e; break; } }
     if (cortado) { if (cortado.tagName !== 'SMALL') out.push(`cortado: ${nome}`); } else if (t.left < q.left - 1 || t.right > q.right + 1 || t.top < q.top - 1 || t.bottom > q.bottom + 1) out.push(`fora da caixa: ${nome}`);
   }
-  // A barra do Salvar flutua no celular de propósito.
+  // Save bar floats on phone on purpose.
   const bs = [...raiz.querySelectorAll('button,a.cf-bt,a.cf-app,a.cf-elo,.cf-lin,.cf-perigo,.cf-rot,input,textarea,h1,.cf-cena')].filter((e) => vis(e) && !e.closest('.cf-salva')).map((e) => [e, visto(e.parentElement, e.getBoundingClientRect())]);
   for (let i = 0; i < bs.length; i++) for (let j = i + 1; j < bs.length; j++) {
     const [x, a] = bs[i], [y, c] = bs[j]; if (x.contains(y) || y.contains(x)) continue;
@@ -80,8 +80,8 @@ async function varrer(t, id, idioma) {
 }
 
 const CASOS = TUDO ? ['revy', 'financas', 'comprido', 'desenvolvedor', 'vendas', 'conteudo'].flatMap((id) => [[id, 'pt'], [id, 'en']]) : [['comprido', 'pt'], ['comprido', 'en'], ['revy', 'en'], ['financas', 'pt'], ['desenvolvedor', 'pt']];
-test('Configurar: nada cortado, fora da caixa ou em cima de outro, e a página não rola no computador', { skip: !CHROME, timeout: TUDO ? 1_200_000 : 90_000 }, async (t) => {
-  // allSettled: se uma tela falhar, as outras terminam antes de o navegador fechar.
+test('Configure: nothing cut, out of box or over another, and page does not scroll on computer', { skip: !CHROME, timeout: TUDO ? 1_200_000 : 90_000 }, async (t) => {
+  // allSettled: if a screen fails, others finish before browser closes.
   const voltas = await Promise.allSettled(CASOS.map(([id, idioma]) => varrer(t, id, idioma)));
   const ruim = voltas.find((x) => x.status === 'rejected'); if (ruim) throw ruim.reason;
   const feitos = voltas.map((x) => x.value);

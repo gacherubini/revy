@@ -1,10 +1,10 @@
-// Conexão "WhatsApp" da tela Conexões: o WhatsApp da própria pessoa, que os agentes marcados consultam como consultam o
-// Gmail. Nada aqui é do canal WhatsApp da Revy (canal-whatsapp.mjs). Quem chama (server.mjs) já conferiu que é o dono; a
-// pessoa vem da sessão, nunca do navegador.
+// The "WhatsApp" connection of the Connections screen: the person's own WhatsApp, which the marked agents query as they query
+// Gmail. Nothing here is from Revy's WhatsApp channel (canal-whatsapp.mjs). The caller (server.mjs) already checked it is the owner; the
+// person comes from the session, never from the browser.
 //
-// O serviço (ops/conexoes/whatsapp-pessoal/servico.mjs) só roda com alguém conectado: conectar liga o módulo na primeira
-// vez (config/cliente.json) e sobe o serviço; desconectar tira o aparelho no celular, apaga a sessão e desmarca a conta de
-// todos os agentes. As mensagens guardadas só saem com o pedido à parte.
+// The service (ops/conexoes/whatsapp-pessoal/servico.mjs) only runs with someone connected: connecting turns the module on the first
+// time (config/cliente.json) and starts the service; disconnecting removes the device on the phone, erases the session and unmarks the account from
+// all agents. Stored messages only leave with the separate request.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { lerAgentes, marcarConta, REVY } from '../../ops/agente/agentes.mjs';
@@ -23,7 +23,7 @@ const CONECTAR_POR_MINUTO = 4;
 function clienteCru(raiz) {
   try { return JSON.parse(readFileSync(join(raiz, ARQUIVO_CLIENTE), 'utf8')); } catch (e) { if (e.code === 'ENOENT') return {}; throw erro(409, 'O config/cliente.json está com erro. Corrija antes de conectar.'); }
 }
-// `false` escrito à mão esconde a conexão; ausente, ela aparece e liga ao conectar.
+// A hand-written `false` hides the connection; absent, it appears and turns on when connecting.
 export const whatsappEscondido = (raiz) => { try { return clienteCru(raiz)?.modulos?.[MODULO] === false; } catch { return true; } };
 
 function ligarModulo(raiz) {
@@ -37,7 +37,7 @@ function ligarModulo(raiz) {
 export function criarWhatsappPessoal({ raiz, pasta = pastaDoServico(raiz), abrirBanco, subir = () => subirServico(SERVICO, { raiz }), chamar = chamarServico, vivo = servicoVivo, paraSvg, agora = Date.now, dormir = (ms) => new Promise((ok) => setTimeout(ok, ms)), esperaMs = 20_000 }) {
   const tentativas = new Map();
 
-  // Liga o serviço e espera ele atender. Lança 503 com frase fixa se não subir.
+  // Starts the service and waits for it to answer. Throws 503 with a fixed sentence if it does not start.
   async function servico() {
     if (vivo(pasta) && lerServico(pasta)) return;
     if (!subir()) throw erro(503, 'Não consegui ligar o serviço do WhatsApp. Confira os serviços do brain e tente de novo.');
@@ -61,12 +61,12 @@ export function criarWhatsappPessoal({ raiz, pasta = pastaDoServico(raiz), abrir
     const s = lerSituacoes(raiz)[pessoa] ?? null;
     let vivoAgora = null;
     if (moduloLigado(MODULO, raiz) && vivo(pasta)) {
-      try { vivoAgora = await chamar(pasta, '/estado', { pessoa }, { prazoMs: 3000 }); } catch { /* fora: vale a situação gravada */ }
+      try { vivoAgora = await chamar(pasta, '/estado', { pessoa }, { prazoMs: 3000 }); } catch { /* down: the stored situation counts */ }
     }
     const situacao = vivoAgora && vivoAgora.estado !== 'parada' ? vivoAgora.estado : s?.situacao ?? 'desconectada';
     const qr = vivoAgora?.qr && paraSvg ? await paraSvg(vivoAgora.qr) : null;
     let mensagens = null;
-    try { mensagens = await guardaDe(await abrirBanco(), pessoa).quantas(); } catch { /* banco fora */ }
+    try { mensagens = await guardaDe(await abrirBanco(), pessoa).quantas(); } catch { /* database down */ }
     return { disponivel: true, situacao, final: vivoAgora?.final ?? s?.final ?? null, qr, agentes: s ? agentesDe() : [], mensagens };
   }
 
@@ -82,7 +82,7 @@ export function criarWhatsappPessoal({ raiz, pasta = pastaDoServico(raiz), abrir
     return { situacao: r.estado, final: r.final, qr: r.qr && paraSvg ? await paraSvg(r.qr) : null, mexidos: mexido ? [mexido] : [] };
   }
 
-  // Quem pode usar: só agentes que existem; nenhum vem marcado sozinho.
+  // Who can use: only agents that exist; none comes marked by itself.
   async function escolherAgentes(pessoa, ids, regenerar) {
     if (!Array.isArray(ids) || ids.some((id) => typeof id !== 'string') || ids.length > 100) throw erro(400, 'Lista de agentes inválida.');
     if (lerSituacoes(raiz)[pessoa]?.situacao !== 'ligada') throw erro(409, 'Conecte o WhatsApp antes de escolher os agentes.');
@@ -97,7 +97,7 @@ export function criarWhatsappPessoal({ raiz, pasta = pastaDoServico(raiz), abrir
       try { await servico(); await chamar(pasta, '/desconectar', { pessoa }, { prazoMs: 30_000 }); }
       catch { celular = false; }
     }
-    // Sem o serviço, a sessão sai daqui mesmo; o aparelho pode seguir na lista do celular até a pessoa tirar.
+    // Without the service, the session leaves from here anyway; the device may stay on the phone list until the person removes it.
     apagarSessao(pasta, pessoa);
     gravarSituacao(raiz, pessoa, null);
     const arquivo = marcarConta(raiz, CONTA, []);

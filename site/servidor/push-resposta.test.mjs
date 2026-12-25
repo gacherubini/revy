@@ -1,5 +1,5 @@
-// Push de "resposta pronta" igual para todo agente e os dois motores, pelo aviso de agente (ops/operacao/aviso-de-agente.mjs): o título
-// é o nome do agente da conversa ("Revy", "Programa"), nunca "Claude Code", e o ícone é o rosto dele. Agentes de id inventado.
+// "Answer ready" push same for every agent and both engines, by agent notice (ops/operacao/aviso-de-agente.mjs): title
+// is conversation agent name ("Revy", "Programa"), never "Claude Code", and icon is its face. Invented-id agents.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
@@ -44,7 +44,7 @@ async function subir(t, { banco, nivel, semPush = false } = {}) {
   return { raiz, avisos, esquecidos, post, get };
 }
 
-test('trocar a senha tira os aparelhos inscritos no push, como tira as outras sessões; sem banco a troca vale igual', async (t) => {
+test('changing password removes push devices, like other sessions; without database change counts too', async (t) => {
   for (const semPush of [false, true]) {
     const s = await subir(t, { semPush });
     assert.equal((await s.post('/api/perfil/senha', { atual: 'errada', nova: 'outra-senha-da-ana' })).status, 400);
@@ -54,7 +54,7 @@ test('trocar a senha tira os aparelhos inscritos no push, como tira as outras se
   }
 });
 
-test('push: o nome do agente da conversa, igual pelo gateway e pelo Claude Code (com o Me avisar em Tudo)', async (t) => {
+test('push: conversation agent name, same by gateway and Claude Code (with Notify me on All)', async (t) => {
   const s = await subir(t, { nivel: 'tudo' });
   const casos = [
     ['/api/agente/mensagem', { conversa: ID(1), texto: 'oi' }, ['Revy', 'revy', 'revy']],
@@ -66,7 +66,7 @@ test('push: o nome do agente da conversa, igual pelo gateway e pelo Claude Code 
   for (const [i, [rota, corpo, [nome, personagem, agente]]] of casos.entries()) {
     const r = await s.post(rota, corpo);
     assert.equal(r.status, 200, `${rota} ${await r.clone().text()}`);
-    // O push sai depois da resposta, sem segurar a rota.
+    // Push goes after answer, without holding route.
     for (let k = 0; k < 100 && s.avisos.length <= i; k++) await new Promise((ok) => setTimeout(ok, 10));
     const [pessoa, aviso] = s.avisos.at(-1);
     assert.equal(pessoa, 'ana');
@@ -75,7 +75,7 @@ test('push: o nome do agente da conversa, igual pelo gateway e pelo Claude Code 
   assert.equal(s.avisos.length, casos.length);
 });
 
-test('quemAvisa: Revy com o nome do registro; agente que sumiu ou registro quebrado caem em "O agente"', async (t) => {
+test('quemAvisa: Revy with registry name; vanished agent or broken registry fall to "O agente"', async (t) => {
   const s = await subir(t);
   assert.equal(quemAvisa(s.raiz, null).nome, 'Revy');
   assert.equal(quemAvisa(s.raiz, 'revy').nome, 'Revy');
@@ -84,7 +84,7 @@ test('quemAvisa: Revy com o nome do registro; agente que sumiu ou registro quebr
   assert.equal(quemAvisa(s.raiz, 'zq-comum-41').nome, 'O agente');
 });
 
-test('/api/avisos/me-avisar: lê e grava o nível da pessoa por agente; agente que não existe dá 404; nível estranho, 400', { skip: semBanco }, async (t) => {
+test('/api/avisos/me-avisar: reads and writes person level per agent; missing agent 404; odd level 400', { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const s = await subir(t, { banco });
   assert.deepEqual(await (await s.get('/api/avisos/me-avisar?agente=zq-comum-41')).json(), { agente: 'zq-comum-41', nivel: 'precisa', niveis: ['tudo', 'precisa', 'nada'] }, 'sem escolha: Quando precisar de você');
@@ -94,7 +94,7 @@ test('/api/avisos/me-avisar: lê e grava o nível da pessoa por agente; agente q
   assert.equal((await s.post('/api/avisos/me-avisar', { agente: 'zq-sumiu-1', nivel: 'nada' })).status, 404);
   assert.equal((await s.get('/api/avisos/me-avisar?agente=../x')).status, 404);
   assert.equal((await s.post('/api/avisos/me-avisar', { agente: 'zq-comum-41', nivel: 'sempre' })).status, 400);
-  // A resposta pronta só vira push com "Tudo": no padrão (a Revy, sem escolha) e em "Nada" (zq-comum-41) ela não sai.
+  // Ready answer only becomes push with "Everything": on default (Revy, no choice) and "Nothing" (zq-comum-41) it does not go.
   await s.post('/api/avisos/me-avisar', { agente: 'zq-comum-41', nivel: 'nada' });
   assert.equal((await s.post('/api/agente/mensagem', { conversa: ID(20), texto: 'oi' })).status, 200);
   await new Promise((ok) => setTimeout(ok, 150));

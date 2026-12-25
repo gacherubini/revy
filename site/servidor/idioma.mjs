@@ -1,6 +1,6 @@
-// O idioma de cada pedido e a tradução do que o servidor escreve: o HTML das páginas e as mensagens das respostas.
-// Ordem: a escolha da pessoa (config/perfis/), o cookie (vale na tela de entrar, antes de saber quem é), o idioma da
-// instalação (config/cliente.json > idioma) e, sem nada, português.
+// The language of each request and the translation of what the server writes: the page HTML and response messages.
+// Order: the person's choice (config/perfis/), the cookie (counts on the sign-in screen, before knowing who it is), the installation
+// language (config/cliente.json > idioma) and, without anything, Portuguese.
 import textosDoPainel from '../publico/idiomas/en.mjs';
 import textosDoServidor from './idioma-en.mjs';
 import { horarioEmIngles } from './idioma-horario.mjs';
@@ -18,14 +18,14 @@ export function idiomaDoPedido({ cookie = '', pessoa = null, instalacao = null }
 }
 export const cookieDoIdioma = (idioma, seguro) => `${COOKIE_IDIOMA}=${idioma}; SameSite=Lax; Path=/; Max-Age=31536000${seguro ? '; Secure' : ''}`;
 
-// As chaves com {0} viram padrão, para achar a frase que já chegou com o valor dentro ("A conta x não existe.").
+// Keys with {0} become a pattern, to find the sentence that already arrived with the value inside ("A conta x não existe.").
 const escapar = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const padroes = Object.fromEntries(Object.entries(TEXTOS).map(([idioma, textos]) => [idioma, Object.keys(textos).filter((c) => /\{\d+\}/.test(c) && (c.replace(/\{\d+\}/g, '').match(/\p{L}/gu) ?? []).length >= 6)
   .sort((a, b) => b.length - a.length)
   .map((chave) => ({ chave, ordem: [...chave.matchAll(/\{(\d+)\}/g)].map((m) => Number(m[1])), regex: new RegExp(`^${chave.split(/\{\d+\}/).map(escapar).join('([\\s\\S]+?)')}$`) }))]));
 
-// O valor de um {0}. A conta que vem com a instalação se chama "pessoal" nos dados e tem nome próprio em cada língua, como no
-// seletor; a conta que a pessoa nomeou passa como está. O dia que o servidor escreveu ("25/12, 11:15") muda de ordem.
+// The value of a {0}. The account that comes with the installation is called "pessoal" in the data and has its own name in each language, as in
+// the selector; the account the person named passes as is. The day the server wrote ("25/12, 11:15") changes order.
 const valorNaFrase = (textos, chave, i, v) => (v === 'pessoal' && chave.includes(`conta {${i}}`) ? textos.pessoal ?? v : diaEmIngles(v));
 
 export function traduzirFrase(idioma, frase) {
@@ -41,7 +41,7 @@ export function traduzirFrase(idioma, frase) {
   return frase;
 }
 
-// O motivo de um card travado: a frase do painel e, dentro dela, o que faltou na etapa. A tela só o mostra, então pode vir pronto.
+// The reason of a stuck card: the dashboard sentence and, inside it, what was missing in the stage. The screen only shows it, so it may come ready.
 export function traduzirMotivo(idioma, motivo) {
   const textos = TEXTOS[idioma];
   if (Object.hasOwn(textos, motivo)) return textos[motivo];
@@ -54,8 +54,8 @@ export function traduzirMotivo(idioma, motivo) {
   return motivo;
 }
 
-// O motivo do modo do card, quando é frase nossa (progresso.mjs): o do Grill é texto do agente e passa como está. O assunto que vai
-// dentro ("login e senha e banco") é uma lista: cada nome é traduzido, e só depois os " e " que os juntam.
+// The reason of the card mode, when it is our sentence (progresso.mjs): the Grill one is agent text and passes as is. The subject that goes
+// inside ("login e senha e banco") is a list: each name is translated, and only then the " e " joining them.
 const MODO_NOSSO = ['dono', 'sensivel', 'sem-lista'];
 const ASSUNTOS = ['login e senha', 'permissões', 'banco', 'uma parte sensível do projeto'];
 function traduzirModo(idioma, motivo) {
@@ -73,16 +73,16 @@ export function traduzirHtml(idioma, html) {
   return trocarTextosDoHtml(html, (s) => traduzirFrase(idioma, s)).replace('<html lang="pt-BR"', `<html lang="${LOCALES[idioma]}"`);
 }
 
-// Uma resposta da API. `erro` e `aviso` do topo são sempre do servidor. No resto, só a frase inteira que o servidor escreve
-// (idioma-en.mjs): o dado da pessoa passa como está. Em conversa e card só os campos de ROTULOS: a tela lê o resto do texto
-// deles para achar o passo. Do card, também a `frase` do agora e o motivo do modo, que só a tela lê. As listas de PRONTAS são só para
-// ler: o aviso do card e a falha da conversa vêm traduzidos.
+// An API response. The top `erro` and `aviso` are always the server's. In the rest, only the whole sentence the server writes
+// (idioma-en.mjs): the person's data passes as is. In conversation and card only the ROTULOS fields: the screen reads the rest of their
+// text to find the step. From the card, also the `frase` of now and the mode reason, which only the screen reads. The PRONTAS lists are only for
+// reading: the card notice and conversation failure come translated.
 const SEM_DENTRO = /^\/api\/(esteira|conversas?|agente|claude-code\/(?:mensagem|no-meio|resumir))(\/|$)/;
 const ROTULOS = new Set(['aviso', 'dica', 'faz', 'indisponivel']);
 const PRONTAS = { avisos: ['texto', 'motivo'], falhas: ['motivo'] };
-// O horário de uma rotina, escrito por descreverHorario.
+// A routine's time, written by descreverHorario.
 const HORARIOS = new Set(['quando', 'quandoTexto']);
-// A tela Monitor só recebe frase nossa em `erro`: `motivo` é código ("modelo", "limite"), e título de conversa e nome de rotina são da pessoa.
+// The Monitor screen only receives our sentence in `erro`: `motivo` is a code ("modelo", "limite"), and conversation title and routine name belong to the person.
 const DO_MONITOR = /^\/api\/monitor(\/|$)/;
 const soOErro = (idioma, v, campo) => (typeof v === 'string' ? (campo === 'erro' ? traduzirFrase(idioma, v) : v) : Array.isArray(v) ? v.map((x) => soOErro(idioma, x)) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, soOErro(idioma, x, k)])) : v);
 export function traduzirResposta(idioma, caminho, valor) {

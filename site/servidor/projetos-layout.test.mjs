@@ -1,6 +1,6 @@
-// A página Projetos no servidor de verdade: cabe em 1440, 390 e 320 (claro e escuro, PT e EN), os fluxos inteiros
-// e o que aparece enquanto o servidor demora, falha ou não responde.
-// FOTOS=<pasta> guarda as fotos dos estados.
+// Projects page on real server: fits 1440, 390 and 320 (light and dark, PT and EN), whole flows
+// and what shows while server is slow, fails or does not answer.
+// FOTOS=<folder> keeps state photos.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -19,7 +19,7 @@ const fechada = (p) => p.waitForFunction(() => !document.querySelector('dialog[o
 const esperar = async (vale, ms = 9000) => { for (const fim = Date.now() + ms; !(await vale());) { assert.ok(Date.now() < fim, 'não aconteceu a tempo'); await new Promise((ok) => setTimeout(ok, 50)); } };
 const abrirProjeto = async (p, slug = 'revy') => { await p.click(`.proj[data-v="${slug}"]`); await p.waitForSelector('.tela:not(.esqueleto) .quadros'); };
 
-// Nada passa da largura da tela, nem na página nem dentro da janela aberta.
+// Nothing passes screen width, neither page nor open window.
 async function cabe(p, onde) {
   const fora = await p.evaluate(() => {
     const largura = document.documentElement.clientWidth, d = document.querySelector('dialog[open]'), raiz = d ?? document.querySelector('main');
@@ -33,11 +33,11 @@ async function cabe(p, onde) {
   });
   assert.deepEqual(fora, [], onde);
 }
-// Quadros na mesma linha começam e terminam juntos.
+// Frames on same line start and end together.
 const caixas = (p, sel) => p.locator(sel).evaluateAll((es) => es.map((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.x), Math.round(r.y), Math.round(r.right), Math.round(r.bottom)]; }));
 
 for (const [largura, altura, tema, idioma] of [[1440, 900, 'dark', null], [1440, 900, 'light', 'en'], [390, 844, 'light', null], [390, 844, 'dark', 'en'], [320, 700, 'dark', null], [320, 700, 'light', 'en']]) {
-  test(`cabe em ${largura}, ${tema}, ${idioma ?? 'pt'}: lista, projeto e janelas`, opcoes, async (t) => {
+  test(`fits at${largura}, ${tema}, ${idioma ?? 'pt'}: list, project and windows`, opcoes, async (t) => {
     const { p, semErros } = await subir(t, { largura, altura, tema, idioma });
     const nome = (n) => `${largura}-${tema}-${idioma ?? 'pt'}-${n}`;
     await p.waitForSelector('.proj .pilha');
@@ -64,7 +64,7 @@ for (const [largura, altura, tema, idioma] of [[1440, 900, 'dark', null], [1440,
       await p.click(sel);
       await p.waitForSelector('dialog[open] :is(.lista, .elenco, textarea, .cara)');
       await cabe(p, n); await foto(p, nome(n));
-      // alvo de toque: todo botão da janela tem 44px de um lado ou de outro (a bolinha estende o alvo por fora)
+      // touch target: every window button has 44px one side or other (dot extends target outward)
       const pequenos = await p.locator('dialog[open] :is(button, a.cf-bt):not(.bola):visible').evaluateAll((es) => es.filter((e) => e.getBoundingClientRect().height < 39.5).map((e) => e.outerHTML.slice(0, 80)));
       assert.deepEqual(pequenos, [], `alvos em ${n}`);
       await p.keyboard.press('Escape'); await fechada(p);
@@ -73,7 +73,7 @@ for (const [largura, altura, tema, idioma] of [[1440, 900, 'dark', null], [1440,
   });
 }
 
-test('menu do nome: Projetos está nele, aceso na página, e a barra cabe em 1440×700 e no celular', opcoes, async (t) => {
+test('name menu: Projects is in it, lit on page, bar fits 1440×700 and phone', opcoes, async (t) => {
   const { p } = await subir(t, { largura: 1440, altura: 700 });
   assert.equal(await p.locator('.sb-secoes [data-s=projetos]').count(), 0);
   await p.click('#eu-botao');
@@ -93,7 +93,7 @@ test('menu do nome: Projetos está nele, aceso na página, e a barra cabe em 144
   await foto(c.p, '390-gaveta');
 });
 
-test('criar: só o nome, cor e ícone sorteados que dá para trocar, e um clique duplo cria um só', opcoes, async (t) => {
+test('create: name only, swappable random color and icon, double click creates one', opcoes, async (t) => {
   const { p, raiz, pedidos, semErros } = await subir(t);
   await atrasar(p, '**/api/projetos/criar', 800);
   await p.click('[data-a=criar]');
@@ -120,7 +120,7 @@ test('criar: só o nome, cor e ícone sorteados que dá para trocar, e um clique
   semErros();
 });
 
-test('editar: nome e frase, falha mantém o que foi digitado, e fechar com mudança pergunta', opcoes, async (t) => {
+test('edit: name and sentence, failure keeps typed, closing with change asks', opcoes, async (t) => {
   const { p, raiz } = await subir(t);
   await abrirProjeto(p);
   await p.click('.titulo [data-a=editar]');
@@ -142,7 +142,7 @@ test('editar: nome e frase, falha mantém o que foi digitado, e fechar com mudan
   assert.deepEqual([f.nome, f.descricao, f.icone, f.cor], ['Revy novo', 'O painel e o site', 'revy', '#d6336c']);
 });
 
-test('arquivar: confirma, some da lista, Desfazer devolve; sem Desfazer, arquiva', opcoes, async (t) => {
+test('archive: confirms, leaves list, Undo returns; without Undo, archives', opcoes, async (t) => {
   const { p, raiz } = await subir(t);
   await abrirProjeto(p, 'faculdade');
   const arquivar = async () => { await p.click('.titulo [data-a=editar]'); await p.click('[data-a=arquivar]'); await p.click('[data-a=arquivar-sim]'); await p.waitForSelector('.grade'); };
@@ -157,7 +157,7 @@ test('arquivar: confirma, some da lista, Desfazer devolve; sem Desfazer, arquiva
   assert.equal(await p.locator('[data-v=faculdade]').count(), 0);
 });
 
-test('instruções e Melhorar com IA: grava, desfaz a sugestão e não perde texto na falha', opcoes, async (t) => {
+test('instructions and Improve with AI: writes, undoes suggestion, loses no text on failure', opcoes, async (t) => {
   const { p, raiz } = await subir(t);
   await abrirProjeto(p);
   await p.route('**/api/projetos/melhorar', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ texto: 'Texto melhorado.' }) }));
@@ -178,7 +178,7 @@ test('instruções e Melhorar com IA: grava, desfaz a sugestão e não perde tex
   await p.waitForSelector('.texto-c:text("Falar simples.")');
 });
 
-test('pendências e memória: anotar com data, resolver com Desfazer, e o sim do que um agente aprendeu', opcoes, async (t) => {
+test('pendings and memory: note with date, resolve with Undo, and yes to what agent learned', opcoes, async (t) => {
   const { p, raiz, pedidos } = await subir(t);
   await abrirProjeto(p);
   const memoria = () => texto(raiz, 'Projects/revy/MEMORY.md');
@@ -198,7 +198,7 @@ test('pendências e memória: anotar com data, resolver com Desfazer, e o sim do
   assert.equal(await linha.count(), 1);
   assert.equal(pedidos.filter((x) => x.rota === '/api/projetos/fato-acao').length, 0, 'desfeito, nada foi gravado');
   await linha.locator('.bola').click();
-  // espera a resposta, e não o arquivo: no Windows, ler enquanto o servidor troca o arquivo faz a gravação falhar
+  // waits the answer, not file: on Windows, reading while server swaps file makes write fail
   const resolveu = await p.waitForResponse((r) => r.url().endsWith('/api/projetos/fato-acao'), { timeout: 15000 });
   assert.equal(resolveu.status(), 200);
   assert.match(await memoria(), /resolvido 2026-12-24\]: Gravar o vídeo/);
@@ -213,7 +213,7 @@ test('pendências e memória: anotar com data, resolver com Desfazer, e o sim do
   assert.match(await memoria(), /\[decisão · você\]: O domínio vence em março/);
 });
 
-test('regras da casa: uma por linha; o que sai é apagado e o que entra é guardado', opcoes, async (t) => {
+test('house rules: one per line; leaving erased, entering kept', opcoes, async (t) => {
   const { p, raiz } = await subir(t);
   await p.click('[data-a=casa]');
   await p.waitForSelector('#janela textarea');
@@ -224,7 +224,7 @@ test('regras da casa: uma por linha; o que sai é apagado e o que entra é guard
   assert.match(m, /Avise antes de publicar/); assert.doesNotMatch(m, /Nunca apague/);
 });
 
-test('arquivos: cada um mostra a espera, o recusado diz o porquê, e apagar tem Desfazer', opcoes, async (t) => {
+test('files: each shows wait, refused says why, delete has Undo', opcoes, async (t) => {
   const { p, raiz } = await subir(t);
   await abrirProjeto(p);
   await atrasar(p, '**/api/projetos/arquivo', 700);
@@ -242,7 +242,7 @@ test('arquivos: cada um mostra a espera, o recusado diz o porquê, e apagar tem 
   await esperar(() => !existsSync(join(raiz, 'Projects/revy/arquivos/nota.txt')));
 });
 
-test('quem pode ver: os cliques só marcam, um Salvar manda tudo, Todos pergunta uma vez e o outro lado vê', opcoes, async (t) => {
+test('who can see: clicks only mark, one Save sends all, All asks once, other side sees', opcoes, async (t) => {
   const { p, raiz, url, pedidos, semErros } = await subir(t);
   await abrirProjeto(p);
   await p.click('.cena .trocar');
@@ -269,7 +269,7 @@ test('quem pode ver: os cliques só marcam, um Salvar manda tudo, Todos pergunta
   await fechada(p);
   assert.deepEqual(pedidos.map((x) => x.rota), ['/api/projetos/acesso/projeto']);
   assert.deepEqual(pedidos[0].corpo, { projeto: 'revy', mudancas: [{ agente: 'nutricionista', ve: false }, { agente: 'atendimento', ve: true }] });
-  // do lado do agente
+  // from agent side
   await p.goto(url + '/agente?id=nutricionista');
   await p.waitForSelector('#abre-projetos small:text("7 de 8")');
   await foto(p, 'agente-linha-projetos');
@@ -280,7 +280,7 @@ test('quem pode ver: os cliques só marcam, um Salvar manda tudo, Todos pergunta
   await p.click('#dlg-acesso [data-a=salvar]'); await fechada(p);
   await p.waitForSelector('#abre-projetos small:text("8 de 8")');
   assert.deepEqual(pedidos.at(-1).corpo, { agente: 'nutricionista', mudancas: [{ projeto: 'revy', ve: true }] });
-  // Desfazer volta
+  // Undo brings it back
   await p.click('.toast-acao');
   await p.waitForSelector('#abre-projetos small:text("7 de 8")');
   await p.goto(url + '/projetos?projeto=revy');
@@ -289,9 +289,9 @@ test('quem pode ver: os cliques só marcam, um Salvar manda tudo, Todos pergunta
   semErros();
 });
 
-test('popup do agente: Todos ↔ escolhidos, erro 500 e sem resposta mantêm as marcas', opcoes, async (t) => {
+test('agent popup: All ↔ chosen, 500 error and no answer keep marks', opcoes, async (t) => {
   const { p, ctx, url, pedidos } = await subir(t);
-  // o prazo de 30 s do pedido vira 1,5 s para o teste não esperar
+  // 30 s request deadline becomes 1.5 s so test does not wait
   await ctx.addInitScript(() => { const o = window.setTimeout.bind(window); window.setTimeout = (f, ms, ...a) => o(f, ms === 30000 ? 1500 : ms, ...a); });
   await p.goto(url + '/agente?id=revy');
   await p.waitForSelector('#abre-projetos small:text("Todos")');
@@ -320,14 +320,14 @@ test('popup do agente: Todos ↔ escolhidos, erro 500 e sem resposta mantêm as 
   await p.waitForSelector('#abre-projetos small:text("Todos")');
 });
 
-test('Nova conversa abre o chat já no projeto, só com quem o vê', opcoes, async (t) => {
+test('New conversation opens chat already in project, only with who sees it', opcoes, async (t) => {
   const { p, url } = await subir(t);
   await abrirProjeto(p, 'consultoria');
   await p.click('.nova-c');
   assert.deepEqual(await p.locator('#janela .ag b').allTextContents(), ['Revy', 'Desenvolvedor', 'Prospecção', 'Nutricionista', 'Finanças']);
   assert.equal(await p.locator('#janela .ag', { hasText: 'Finanças' }).getAttribute('href'), '/conversa?agente=financas&projeto=consultoria');
   assert.equal(await p.locator('#janela .ag', { hasText: 'Revy' }).getAttribute('href'), '/conversa?projeto=consultoria');
-  // segura a troca de página, para dar para olhar a espera
+  // holds page change, so waiting can be seen
   await p.evaluate(() => document.addEventListener('click', (e) => e.preventDefault(), { capture: true }));
   await p.locator('#janela .ag', { hasText: 'Finanças' }).click();
   await p.waitForSelector('#janela .ag[aria-busy=true] .anel');
@@ -337,7 +337,7 @@ test('Nova conversa abre o chat já no projeto, só com quem o vê', opcoes, asy
   assert.equal(await p.locator('#chip-projeto .cv-projeto-icone svg').count(), 1, 'o ícone desenhado, não o nome dele');
 });
 
-test('espera ao abrir: esqueleto do tamanho do que vem, só depois de 150 ms, e falha com Tentar de novo', opcoes, async (t) => {
+test('wait on open: skeleton sized like coming, only after 150 ms, failure with Try again', opcoes, async (t) => {
   const { p, url } = await subir(t);
   await atrasar(p, /\/api\/projetos$/, 3000);
   await p.goto(url + '/projetos', { waitUntil: 'commit' });
@@ -366,7 +366,7 @@ test('espera ao abrir: esqueleto do tamanho do que vem, só depois de 150 ms, e 
   await p.waitForSelector('.tela:not(.esqueleto) .quadros');
 });
 
-test('sem permissão para o acesso (não é o dono): sem Quem pode ver e Nova conversa direto na Revy', opcoes, async (t) => {
+test('without access permission (not owner): no Who can see, New conversation straight to Revy', opcoes, async (t) => {
   const { p, url, semErros } = await subir(t, { memoria: false });
   await p.route('**/api/projetos/acesso', (r) => r.fulfill({ status: 403, contentType: 'application/json', body: JSON.stringify({ erro: 'Só o dono.' }) }));
   await p.goto(url + '/projetos?projeto=consultoria');
@@ -377,7 +377,7 @@ test('sem permissão para o acesso (não é o dono): sem Quem pode ver e Nova co
   semErros();
 });
 
-test('imagem do projeto: aparece na prévia, vai junto ao criar, fica no cartão e dá para tirar', opcoes, async (t) => {
+test('project image: shows in preview, goes on create, stays on card, removable', opcoes, async (t) => {
   const { p, raiz, semErros } = await subir(t);
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhWpMIQAAAABJRU5ErkJggg==', 'base64');
   const carregou = (sel) => p.waitForFunction((s) => { const i = document.querySelector(s); return i && i.complete && i.naturalWidth > 0; }, sel);

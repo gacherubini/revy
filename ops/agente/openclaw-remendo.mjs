@@ -1,31 +1,31 @@
-// Remendos no dist do OpenClaw instalado, reaplicados a cada subida do gateway. Reinstalar o OpenClaw desfaz os
-// remendos; por isso o gateway.sh chama este script. Trecho que não existe mais (versão nova) só gera aviso.
+// Patches on the installed OpenClaw dist, reapplied on every gateway startup. Reinstalling OpenClaw undoes the
+// patches; that is why gateway.sh calls this script. A snippet that no longer exists (new version) only produces a warning.
 //
-// deepseek-v4.1-flash: o OpenClaw só devolve o reasoning_content do DeepSeek ao opencode-go quando o id é
-// exatamente deepseek-v4-flash ou deepseek-v4-pro. O nosso deepseek-v4.1-flash fica de
-// fora e a API responde 400 "reasoning_content ... must be passed back" no pedido
-// seguinte a uma tool (medido em 22 out 2026, igual até a 2026.10.10-beta.3).
+// deepseek-v4.1-flash: OpenClaw only returns DeepSeek's reasoning_content to opencode-go when the id is
+// exactly deepseek-v4-flash or deepseek-v4-pro. Our deepseek-v4.1-flash is left
+// out and the API answers 400 "reasoning_content ... must be passed back" on the request
+// following a tool (measured on 22 Oct 2026, same up to 2026.10.10-beta.3).
 //
-// texto ao vivo: no openai-completions (DeepSeek, Ember), depois do raciocínio o @openclaw/ai segura todo o texto até o fim da
-// mensagem (o partitioner das tags de raciocínio entra em modo estrito) e o OpenClaw também (`isReasoningCompletionsText`):
-// o evento `assistant` sai uma vez só, com tudo (OpenClaw 2026.9.6, medido em 20 dez 2026 num gateway descartável com um
-// modelo falso que pensa e depois escreve). Dois remendos, sem mudar o que o OpenClaw entrega a canal nenhum nem como ele
-// lê o texto: o wrapper do streamFn da tentativa põe `brainRunId` nas opções do modelo, o transporte do completions o leva
-// adiante (ele refaz as opções com uma lista fixa), e o stream passa cada pedaço de texto cru, com esse runId, às funções
-// que o plugin do brain põe em globalThis[Symbol.for("brain.texto-cru")] (ops/agente/plugin/index.js). Faltando um dos
-// três, nada muda.
+// live text: in openai-completions (DeepSeek, Ember), after reasoning @openclaw/ai holds all the text until the end of the
+// message (the reasoning tag partitioner enters strict mode) and so does OpenClaw (`isReasoningCompletionsText`):
+// the `assistant` event goes out only once, with everything (OpenClaw 2026.9.6, measured on 20 Dec 2026 on a disposable gateway with a
+// fake model that thinks and then writes). Two patches, without changing what OpenClaw delivers to any channel or how it
+// reads the text: the attempt's streamFn wrapper puts `brainRunId` in the model options, the completions transport carries it
+// forward (it rebuilds the options from a fixed list), and the stream passes each raw text piece, with that runId, to the functions
+// the brain plugin puts in globalThis[Symbol.for("brain.texto-cru")] (ops/agente/plugin/index.js). If any of the
+// three is missing, nothing changes.
 //
-// 410 definitivo: o OpenClaw lê o HTTP 410 como "timeout" e repete o mesmo modelo até 8 vezes (~75 s) dizendo "This is
-// usually temporary". O 410 do provedor é o modelo que saiu do ar (20 dez 2026, 2026.9.6): passa a valer como o 404
-// (model_not_found), que não repete. 429 e 5xx seguem repetindo.
+// Definitive 410: OpenClaw reads HTTP 410 as "timeout" and retries the same model up to 8 times (~75 s) saying "This is
+// usually temporary". The provider's 410 is a model that went offline (20 Dec 2026, 2026.9.6): it now counts as a 404
+// (model_not_found), which is not retried. 429 and 5xx are still retried.
 //
-// tool_search em lote: o DeepSeek manda `limit` no pedido inteiro ({ queries: [...], limit: 20 }) e o OpenClaw recusa ("set
-// limit on each batch query"); corrigido, o modelo põe 20 em cada consulta e a soma passa de 50 ("may request at most 50").
-// Cada recusa custa uma ida ao modelo (~1 s) e aparece como passo que falhou (21 dez 2026, 2026.9.6). Dois remendos: o
-// `limit` do lote vale para cada consulta que não tem o seu, e a soma acima de 50 é dividida entre as consultas em vez de
-// recusada (no máximo 16 consultas: cada uma fica com pelo menos 3).
+// batched tool_search: DeepSeek sends `limit` on the whole request ({ queries: [...], limit: 20 }) and OpenClaw refuses ("set
+// limit on each batch query"); once fixed, the model puts 20 in each query and the sum goes past 50 ("may request at most 50").
+// Each refusal costs a trip to the model (~1 s) and shows as a failed step (21 Dec 2026, 2026.9.6). Two patches: the
+// batch `limit` applies to each query that has none of its own, and a sum above 50 is split among the queries instead of
+// refused (at most 16 queries: each gets at least 3).
 //
-//   node ops/agente/openclaw-remendo.mjs <pasta do binário openclaw>
+//   node ops/agente/openclaw-remendo.mjs <openclaw binary folder>
 import { existsSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -82,25 +82,25 @@ export const REMENDOS = Object.freeze([
   },
 ]);
 
-// npm com --prefix põe o binário ao lado de node_modules; o runtime do perfil, em node_modules/.bin.
+// npm with --prefix puts the binary next to node_modules; the profile runtime, in node_modules/.bin.
 export function pastaDist(pastaBin) {
   const candidatos = [join(pastaBin, "node_modules/openclaw/dist"), join(pastaBin, "../openclaw/dist")];
-  try { candidatos.push(join(dirname(realpathSync(join(pastaBin, "openclaw"))), "dist")); } catch { /* sem o binário aqui */ }
+  try { candidatos.push(join(dirname(realpathSync(join(pastaBin, "openclaw"))), "dist")); } catch { /* no binary here */ }
   for (const p of candidatos) {
     if (existsSync(p)) return p;
   }
   return null;
 }
 
-// O dist de cada pacote remendado: o do openclaw e o do @openclaw/ai, que fica dentro dele (npm -g) ou ao lado (runtime).
+// The dist of each patched package: openclaw's and @openclaw/ai's, which sits inside it (npm -g) or beside it (runtime).
 export function pastasDosPacotes(distOpenclaw) {
   const pacote = dirname(distOpenclaw);
   const ai = [join(pacote, "node_modules/@openclaw/ai/dist"), join(pacote, "../@openclaw/ai/dist")].find((p) => existsSync(p)) ?? null;
   return { openclaw: distOpenclaw, "@openclaw/ai": ai };
 }
 
-// { <nome>: { aplicado, jaEstava } }: arquivos remendados agora e arquivos que já estavam, por remendo. `dist`: a pasta dist do
-// openclaw (os remendos do @openclaw/ai vão no dele, ao lado) ou { <pacote>: pasta }.
+// { <name>: { aplicado, jaEstava } }: files patched now and files that already were, per patch. `dist`: openclaw's dist
+// folder (the @openclaw/ai patches go in its own, beside it) or { <package>: folder }.
 export function remendar(dist, remendos = REMENDOS) {
   const pastas = typeof dist === "string" ? pastasDosPacotes(dist) : dist;
   const contas = Object.fromEntries(remendos.map((r) => [r.nome, { aplicado: 0, jaEstava: 0 }]));

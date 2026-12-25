@@ -1,5 +1,5 @@
-// OpenClaw numa versão fixa, instalado dentro do motor (runtime/, fora do git). A versão vem de package.json → brain.openclaw.
-// Todo processo passa por `executar`; o npm roda como `node npm-cli.js`, sem shell.
+// OpenClaw at a fixed version, installed inside the engine (runtime/, outside git). The version comes from package.json → brain.openclaw.
+// Every process goes through `executar`; npm runs as `node npm-cli.js`, without shell.
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync } from "node:fs";
 import { join, posix, resolve, win32 } from "node:path";
@@ -10,7 +10,7 @@ export function versaoFixa(motor = raizDoMotor()) {
   return JSON.parse(readFileSync(join(motor, "package.json"), "utf8")).brain.openclaw;
 }
 
-// O app de desktop guarda o runtime na pasta de dados dele (BRAIN_RUNTIME): o motor vem dentro do app e é trocado a cada versão.
+// The desktop app keeps the runtime in its data folder (BRAIN_RUNTIME): the engine comes inside the app and is replaced on each version.
 export function pastaDoRuntime(motor = raizDoMotor(), { env = process.env } = {}) {
   return env.BRAIN_RUNTIME ? resolve(env.BRAIN_RUNTIME) : join(motor, "runtime");
 }
@@ -28,20 +28,20 @@ function versaoNaPasta(pasta) {
   }
 }
 
-// A versão que o npm terminou de instalar. O package.json do openclaw aparece antes das dependências dele: cortado ali, o
-// runtime teria a versão nova e faltaria metade.
+// The version npm finished installing. openclaw's package.json appears before its dependencies: cut there, the
+// runtime would have the new version and half missing.
 const marcaDeCompleto = (motor) => join(pastaDoRuntime(motor), ".completo");
 const terminou = (motor, versao) => {
   try { return readFileSync(marcaDeCompleto(motor), "utf8").trim() === versao; } catch { return false; }
 };
 
-// O runtime é o da versão fixa e foi instalado até o fim.
+// The runtime is the fixed version's and was installed to the end.
 export function runtimeEmDia(motor = raizDoMotor()) {
   const fixa = versaoFixa(motor);
   return versaoDoRuntime(motor) === fixa && terminou(motor, fixa);
 }
 
-// A versão que está em runtime/, para dizer à pessoa.
+// The version in runtime/, to tell the person.
 export function descreverRuntime(motor = raizDoMotor()) {
   const instalada = versaoDoRuntime(motor);
   return instalada && !terminou(motor, instalada) ? `${instalada} pela metade` : (instalada ?? "ausente");
@@ -56,8 +56,8 @@ export function acharNpm({ node = process.execPath, plataforma = process.platfor
   return existe(caminho) ? caminho : null;
 }
 
-// `executar` pode devolver uma promessa (o app de desktop lê o log do npm enquanto ele roda, para a barra de progresso):
-// aí rodarNpm também devolve uma promessa.
+// `executar` may return a promise (the desktop app reads npm's log while it runs, for the progress bar):
+// then rodarNpm also returns a promise.
 export function rodarNpm(args, { cwd, node = process.execPath, npm = acharNpm({ node }), executar = spawnSync } = {}) {
   if (!npm) throw new Error("npm não encontrado ao lado do Node");
   const r = executar(node, [npm, ...args], { cwd, encoding: "utf8", shell: false });
@@ -68,8 +68,8 @@ const depois = (valor, fn) => (typeof valor?.then === "function" ? valor.then(fn
 
 const apagar = (pasta) => rmSync(pasta, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 });
 
-// No Windows o antivírus examina os arquivos que o npm acabou de gravar, e uma janela aberta na pasta a segura: o rename
-// falha com EPERM, EBUSY ou EACCES por uns segundos. O npm insiste até 60 s; aqui, até TENTATIVAS vezes, ESPERA_MS entre elas.
+// On Windows the antivirus examines the files npm just wrote, and a window open in the folder holds it: rename
+// fails with EPERM, EBUSY or EACCES for a few seconds. npm insists for up to 60 s; here, up to TENTATIVAS times, ESPERA_MS apart.
 const PRESA = new Set(["EPERM", "EBUSY", "EACCES"]);
 const TENTATIVAS = 10;
 const ESPERA_MS = 1_000;
@@ -87,8 +87,8 @@ function renomearTeimoso(de, para, { renomear, dormir }) {
 
 const PRESA_POR = (pasta, codigo) => `o sistema não deixou trocar a pasta ${pasta} (${codigo}), mesmo esperando uns segundos. A causa provável é o antivírus examinando os arquivos novos, ou uma janela aberta na pasta (Explorer, terminal, editor)`;
 
-// Uma troca cortada entre os dois renames deixa o runtime em runtime.velho: ele volta antes de tudo. O que sobrou de outra
-// tentativa sai.
+// A swap cut between the two renames leaves the runtime in runtime.velho: it comes back before anything. What was left of another
+// attempt goes.
 function arrumarTroca(motor, opcoes) {
   const atual = pastaDoRuntime(motor);
   if (!existsSync(atual) && existsSync(`${atual}.velho`)) renomearTeimoso(`${atual}.velho`, atual, opcoes);
@@ -96,8 +96,8 @@ function arrumarTroca(motor, opcoes) {
   apagar(`${atual}.novo`);
 }
 
-// runtime.novo toma o lugar de runtime, que vai para runtime.velho e depois sai. Arquivo preso que não solta vira uma frase
-// que diz onde está o OpenClaw que funcionava; o resto sobe como veio.
+// runtime.novo takes runtime's place, which goes to runtime.velho and then leaves. A stuck file that does not let go becomes a sentence
+// saying where the OpenClaw that worked is; the rest rises as it came.
 function trocar(motor, opcoes) {
   const atual = pastaDoRuntime(motor);
   const [novo, velho] = [`${atual}.novo`, `${atual}.velho`];
@@ -112,7 +112,7 @@ function trocar(motor, opcoes) {
     renomearTeimoso(novo, atual, opcoes);
   } catch (e) {
     let voltou = !tinha;
-    if (tinha) try { renomearTeimoso(velho, atual, opcoes); voltou = true; } catch { /* fica em runtime.velho; o arrumarTroca o devolve */ }
+    if (tinha) try { renomearTeimoso(velho, atual, opcoes); voltou = true; } catch { /* stays in runtime.velho; arrumarTroca returns it */ }
     if (!PRESA.has(e.code)) throw e;
     const antes = !tinha ? "" : voltou
       ? " O OpenClaw de antes continua no lugar e funcionando."
@@ -122,10 +122,10 @@ function trocar(motor, opcoes) {
   apagar(velho);
 }
 
-// Com `forcar`, roda o npm mesmo em dia. O npm instala numa pasta ao lado, do zero (ele aceita um pacote cortado no meio
-// se o package.json está lá), e ela só toma o lugar do runtime depois que ele termina: um npm que falha, uma ou várias
-// vezes, não tira o runtime que funcionava. `renomear` e `dormir` são para os testes. Com `executar` que devolve promessa,
-// devolve promessa.
+// With `forcar`, runs npm even when up to date. npm installs in a folder beside, from scratch (it accepts a package cut midway
+// if package.json is there), and it only takes the runtime's place after it finishes: an npm that fails, one or several
+// times, does not remove the runtime that worked. `renomear` and `dormir` are for tests. With an `executar` that returns a promise,
+// returns a promise.
 export function instalarRuntime({ motor = raizDoMotor(), node, npm, executar, forcar = false, renomear = renameSync, dormir = dormirParado } = {}) {
   const fixa = versaoFixa(motor);
   arrumarTroca(motor, { renomear, dormir });
@@ -144,10 +144,10 @@ export function instalarRuntime({ motor = raizDoMotor(), node, npm, executar, fo
   });
 }
 
-// O app de desktop do Windows traz o OpenClaw da versão fixa já instalado num arquivo só (`arquivo`, o node_modules
-// empacotado pelo desktop/recursos.mjs): extrair leva segundos, e o npm, minutos. Vai para a mesma pasta ao lado e faz a
-// mesma troca do npm. `extrair(arquivo, destino)` devolve promessa de { status, stderr }. Arquivo que não dá o OpenClaw
-// da versão fixa inteiro lança sem tocar no runtime que havia: quem chama cai no npm.
+// The Windows desktop app brings OpenClaw of the fixed version already installed in a single file (`arquivo`, the node_modules
+// packed by desktop/recursos.mjs): extracting takes seconds, and npm, minutes. It goes to the same folder beside and does the
+// same swap as npm. `extrair(arquivo, destino)` returns a promise of { status, stderr }. A file that does not give the whole fixed
+// version of OpenClaw throws without touching the runtime there was: the caller falls back to npm.
 export async function instalarDoPacote({ motor = raizDoMotor(), arquivo, extrair, renomear = renameSync, dormir = dormirParado } = {}) {
   const fixa = versaoFixa(motor);
   arrumarTroca(motor, { renomear, dormir });

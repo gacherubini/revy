@@ -1,13 +1,13 @@
-// Config do agente de Prospecção: modelo, busca, fila, ritmo, cobrança, prazos e o ensaio. Tudo tem padrão; o dono
-// só muda o que quer, e o bloco gravado é sempre completo (mescla por cima do padrão).
+// Prospecting agent config: model, search, queue, pace, charging, deadlines and the rehearsal. Everything has a default; the owner
+// only changes what they want, and the stored block is always complete (merged over the default).
 import { erro, ID_CONTA, ehObjeto as objeto } from "../comum/util.mjs";
 export { pastaDaProspeccao } from "../comum/cliente.mjs";
 import { CLAUDE_CODE, ehClaudeCodeOpencode } from "../agente/modelo.mjs";
 
 const congelar = (o) => { for (const v of Object.values(o)) if (v !== null && typeof v === "object") congelar(v); return Object.freeze(o); };
 
-// Conta do Claude das rodadas quando o bloco escolhe o Claude e não diz qual (escolha do dono, 16 dez 2026). Precisa existir
-// em config/contas-claude.json (lerContas): o Salvar recusa e o executor falha a rodada se não existir.
+// Claude account of the rounds when the block picks Claude and does not say which (owner's choice, 16 Dec 2026). It needs to exist
+// in config/contas-claude.json (lerContas): Save refuses and the executor fails the round if it does not.
 export const CONTA_DA_PROSPECCAO = "pessoal1";
 
 export const PROSPECCAO_PADRAO = congelar({
@@ -15,10 +15,10 @@ export const PROSPECCAO_PADRAO = congelar({
   busca: { profundidade: 10 },
   fila: { notaMin: 4, avaliacoesMin: 15, exigeCelular: true },
   ritmo: {
-    // `resposta`: segundos de espera antes de responder a quem escreveu (sorteada entre min e max, contada da mensagem dela).
+    // `resposta`: seconds of waiting before answering whoever wrote (drawn between min and max, counted from their message).
     whatsapp: { primeiroDia: 20, diario: 30, intervalo: { min: 3, max: 8 }, resposta: { min: 20, max: 45 } },
     instagram: { primeiroDia: 10, diario: 15, intervalo: { min: 8, max: 15 }, resposta: { min: 20, max: 45 } },
-    // `horario` vale para os envios frios; `horarioRespostas`, para resposta e segunda (fora dele a resposta espera a abertura).
+    // `horario` applies to cold sends; `horarioRespostas`, to reply and second (outside it the reply waits for opening).
     horario: { inicio: 9, fim: 18, dias: [1, 2, 3, 4, 5] },
     horarioRespostas: { inicio: 8, fim: 22, dias: [0, 1, 2, 3, 4, 5, 6] },
   },
@@ -30,7 +30,7 @@ export const PROSPECCAO_PADRAO = congelar({
 
 const inteiro = (n, min, max) => Number.isInteger(n) && n >= min && n <= max;
 
-// Mescla `v` por cima de `base`: chave fora de `base` é recusada; `quando(chave, valor)` valida cada folha.
+// Merges `v` over `base`: a key outside `base` is refused; `quando(key, value)` validates each leaf.
 function mesclar(v, base, rotulo, folha) {
   if (v === undefined) return structuredClone(base);
   if (!objeto(v)) throw erro(400, `${rotulo} deve ser um objeto.`);

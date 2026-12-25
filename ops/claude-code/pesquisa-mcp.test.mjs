@@ -8,14 +8,14 @@ import { configuracaoDaConferencia, configuracaoDaSessao, configuracaoDoAgentePr
 
 const TOOLS = ["mcp__pesquisa__web_search", "mcp__pesquisa__web_fetch"];
 
-test("configMcpPesquisa: só a raiz no ambiente, e o servidor existe", () => {
+test("configMcpPesquisa: only root in environment, and server exists", () => {
   const { pesquisa } = configMcpPesquisa({ raiz: "/srv/brain", node: "/usr/bin/node" });
   assert.equal(pesquisa.command, "/usr/bin/node");
   assert.deepEqual(pesquisa.env, { BRAIN_RAIZ: "/srv/brain" });
   assert.ok(pesquisa.args[0].endsWith(join("ops", "conexoes", "pesquisa-web-mcp.mjs")) && existsSync(pesquisa.args[0]));
 });
 
-test("permissões: a sessão com pesquisa libera as duas tools, também no chat que só lê; sem ela e nas sessões sem rede, nenhuma", () => {
+test("permissions: session with search releases two tools, also in read-only chat; without it and in offline sessions, none", () => {
   const chat = { node: "node", script: "h", reposDir: "/r" };
   for (const s of [configuracaoDaSessao({ ...chat, escrita: true, pesquisa: true }), configuracaoDoChatDeTarefas({ ...chat, raiz: "/b", pesquisa: true })]) {
     assert.ok(TOOLS.every((x) => s.permissions.allow.includes(x)));
@@ -26,14 +26,14 @@ test("permissões: a sessão com pesquisa libera as duas tools, também no chat 
   assert.deepEqual(configuracaoRestrita(["mcp__rodada__x"]).permissions.allow, ["mcp__rodada__x"]);
 });
 
-test("Prospecção sem o Claude de verdade: a pesquisa nativa sai do allow e entra no deny", () => {
+test("Prospecting without real Claude: native search leaves allow and enters deny", () => {
   const base = { pastaDoAgente: "/b/p", raiz: "/b", node: "node", script: "h", reposDir: "/r", pesquisa: true };
   const claude = configuracaoDoAgenteProspeccao(base).permissions, outro = configuracaoDoAgenteProspeccao({ ...base, webNativa: false }).permissions;
   for (const x of ["WebSearch", "WebFetch"]) { assert.ok(claude.allow.includes(x) && !claude.deny.includes(x)); assert.ok(!outro.allow.includes(x) && outro.deny.includes(x)); }
   for (const p of [claude, outro]) assert.ok(TOOLS.every((x) => p.allow.includes(x)));
 });
 
-test("os passos dizem o mesmo que os do gateway, com o que foi pedido", () => {
+test("steps say same as gateway ones, with what was asked", () => {
   const f = criarFluxo({ cwd: "/w" });
   const uso = (id, name, input) => f.linha(JSON.stringify({ type: "assistant", message: { content: [{ type: "tool_use", id, name, input }] } })).find((e) => e.tipo === "passo");
   const busca = uso("a", TOOLS[0], { objective: "preço do café", search_queries: ["café"] }), pagina = uso("b", TOOLS[1], { url: "https://exemplo.com/a" });

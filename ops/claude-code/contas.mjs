@@ -1,6 +1,6 @@
-// Registro das contas do Claude Code: a `pessoal` é ~/.claude; as outras moram em ~/.claude-contas/<nome>
-// e aparecem no seletor do painel. Desligado o módulo contasClaude, vale só a pessoal.
-// Quem commita é a rota do servidor: as funções daqui devolvem `mexidos` para o `gravarNoGit`.
+// Registry of Claude Code accounts: `pessoal` is ~/.claude; the others live in ~/.claude-contas/<name>
+// and show in the dashboard selector. With the contasClaude module off, only the personal one applies.
+// The one who commits is the server route: the functions here return `mexidos` for `gravarNoGit`.
 import { existsSync, lstatSync, mkdirSync, renameSync, rmSync, symlinkSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
@@ -19,7 +19,7 @@ function conferirNome(nome) {
   return nome;
 }
 
-// Arquivo torto não derruba a tela: entrada inválida some, repetida fica uma vez, e pessoal sempre existe.
+// A malformed file does not break the screen: an invalid entry disappears, a repeated one stays once, and the personal one always exists.
 function normalizar(bruto) {
   const nomes = [];
   const vistos = new Set([PESSOAL]);
@@ -37,7 +37,7 @@ function lerRegistro(raiz) {
   return normalizar(lerJson(arquivo(raiz)));
 }
 
-// Para gravar vale o contrário: nome inválido é erro do chamador, não some calado.
+// For saving the opposite applies: an invalid name is the caller's error, it does not vanish silently.
 function prepararRegistro(registro) {
   if (!registro || typeof registro !== 'object' || Array.isArray(registro) || !Array.isArray(registro.contas)) {
     throw erro(400, 'Registro de contas inválido.');
@@ -88,7 +88,7 @@ export function gravarContas(raiz, registro) {
   return { registro: limpo, mexidos: [RELATIVO] };
 }
 
-// O login de cada conta fica junto da pasta dela; o `projects` é o mesmo da pessoal para o Claude ver o histórico.
+// Each account's login stays next to its folder; `projects` is the same as the personal one so Claude sees the history.
 export function prepararPasta(nome, home = homedir()) {
   conferirNome(nome);
   const pasta = pastaDaConta(nome, home);
@@ -99,8 +99,8 @@ export function prepararPasta(nome, home = homedir()) {
   return pastaComHistorico(pasta, home);
 }
 
-// Claude Code (DeepSeek): pasta própria, sem login nenhum (a chave do OpenCode vai pelo ambiente), fora do registro de
-// contas para não virar opção do seletor. O `projects` é o da pessoal: a conversa troca de modelo e segue o histórico.
+// Claude Code (DeepSeek): its own folder, without any login (the OpenCode key goes through the environment), outside the account
+// registry so it does not become a selector option. `projects` is the personal one: the conversation switches model and keeps the history.
 export const pastaDoOpencode = (home = homedir()) => join(home, '.claude-opencode');
 export const prepararPastaDoOpencode = (home = homedir()) => pastaComHistorico(pastaDoOpencode(home), home);
 
@@ -119,7 +119,7 @@ function pastaComHistorico(pasta, home) {
   mkdirSync(pasta, { recursive: true, mode: 0o700 });
   const link = join(pasta, 'projects');
   if (!existsSync(link)) symlinkSync(projects, link, 'junction');
-  // As skills também são as da pessoal. Se `skills` já existe (pasta de verdade ou link, até quebrado), fica como está.
+  // The skills are also the personal ones. If `skills` already exists (a real folder or a link, even broken), it stays as is.
   const skills = join(home, '.claude', 'skills');
   mkdirSync(skills, { recursive: true });
   const linkSkills = join(pasta, 'skills');

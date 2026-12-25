@@ -1,5 +1,5 @@
-// Gaveta de ajustes do chat (gaveta-ajustes.mjs): o que ela mostra, sem `document`. A cor da conversa, o corpo do salvar das
-// instruções (o mesmo da tela Configurar) e as linhas de resumo, cada uma só quando há o que dizer.
+// Chat settings drawer (gaveta-ajustes.mjs): what it shows, without `document`. The conversation color, the body of saving
+// instructions (the same as the Settings screen) and the summary lines, each only when there is something to say.
 import { tx } from './idioma.mjs';
 import { rotuloDaEtapa } from './esteira-conversa.mjs';
 import { nomeDaConta } from './nomes-contas.mjs';
@@ -9,17 +9,17 @@ export const CORES = Object.freeze([
   { nome: tx('Rosa'), cor: '#e25c9e' }, { nome: tx('Âmbar'), cor: '#e0a020' }, { nome: tx('Coral'), cor: '#ef6b4d' }, { nome: tx('Grafite'), cor: '#8a8f98' },
 ]);
 const HEX = /^#[0-9a-f]{6}$/i;
-// Sem escolha: azul no agente que trabalha por cards, grafite no resto (a Revy incluída) e no Desenvolvedor com o chat ligado, onde a cor
-// é só a de quem está com a tarefa (chat-tarefas.css).
+// Without choice: blue on the agent working by cards, graphite on the rest (Revy included) and on the Developer with chat on, where color
+// is only that of who has the task (chat-tarefas.css).
 export const corDoAgente = (a) => (typeof a?.cor === 'string' && HEX.test(a.cor) ? a.cor.toLowerCase() : a?.esteira && a.esteira.chat !== true ? '#4f7df3' : '#8a8f98');
 export const nomeDaCor = (cor) => CORES.find((c) => c.cor === String(cor).toLowerCase())?.nome ?? tx('Outra');
 
-// O salvar de /api/agentes/salvar com as instruções novas. Esteira, prospecção, papel, grupo, aprende e cor não vão: o servidor
-// mantém os gravados.
+// The /api/agentes/salvar save with the new instructions. Pipeline, prospecting, role, group, learns and color do not go: the server
+// keeps the stored ones.
 export const salvarInstrucoes = (a, instrucoes) => ({ nome: a.nome, personagem: a.personagem, faz: a.faz ?? '', instrucoes: String(instrucoes).trim(), contas: (a.contas ?? []).map((c) => c.id) });
 
 const contar = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
-// As linhas de resumo da gaveta: { chave, rotulo, valor }. `rotinas` null é o módulo desligado (a linha some).
+// The drawer summary lines: { chave, rotulo, valor }. `rotinas` null is the module off (the line vanishes).
 export function linhasDaGaveta(a, { rotinas = null } = {}) {
   // The open source agent has none of these: no accounts, channels, people or routines of its own.
   if (a?.tipo === 'open-source') return [];
@@ -42,15 +42,15 @@ export function linhasDaGaveta(a, { rotinas = null } = {}) {
   return linhas;
 }
 
-// O caderno do agente na memória do dono (/api/perfil/memoria). `agenteId` null é a Revy. Agente de cards não tem caderno.
+// The agent notebook in the owner's memory (/api/perfil/memoria). `agenteId` null is Revy. A card agent has no notebook.
 export const cadernoDoAgente = (memoria, agenteId) => (Array.isArray(memoria?.agentes) ? memoria.agentes.find((c) => c.id === (agenteId ?? 'revy')) ?? null : null);
 
-// "Me avisar" (o push deste agente para quem está no painel; ops/operacao/aviso-de-agente.mjs). A ordem é a da tela.
+// "Notify me" (this agent's push for whoever is on the dashboard; ops/operacao/aviso-de-agente.mjs). The order is the screen's.
 export const NIVEIS_DE_AVISO = Object.freeze([
   { nivel: 'tudo', rotulo: tx('Tudo'), explica: tx('Cada resposta pronta e cada novidade, como PR pronta ou no ar.') },
   { nivel: 'precisa', rotulo: tx('Quando precisar de você'), explica: tx('Só o que espera você: pergunta, plano para aprovar, PR pronta, travou.') },
   { nivel: 'nada', rotulo: tx('Nada'), explica: tx('Nenhum push deste agente. O sino e o Telegram continuam.') },
 ]);
-// Sem escolha gravada vale "Quando precisar de você", para todo agente (o mesmo NIVEL_PADRAO do servidor, aviso-de-agente.mjs).
+// Without stored choice "When it needs you" counts, for every agent (the same NIVEL_PADRAO of the server, aviso-de-agente.mjs).
 export const NIVEL_PADRAO_DE_AVISO = 'precisa';
 export const rotuloDoNivel = (nivel) => (NIVEIS_DE_AVISO.find((n) => n.nivel === nivel) ?? NIVEIS_DE_AVISO.find((n) => n.nivel === NIVEL_PADRAO_DE_AVISO)).rotulo;

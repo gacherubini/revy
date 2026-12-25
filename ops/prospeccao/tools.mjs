@@ -1,5 +1,5 @@
-// As tools do agente de Prospecção. O agente de cada chamada vem do contexto (a linha da execução no banco), nunca de um
-// argumento. Texto de lead é dado de terceiro: o dono só vê os campos de CAMPOS_DO_DONO, e o nome do Maps vai cortado e marcado.
+// The Prospecting agent's tools. Each call's agent comes from the context (the run row in the database), never from an
+// argument. Lead text is third-party data: the owner only sees the CAMPOS_DO_DONO fields, and the Maps name goes cut and marked.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { lerAgentes, slugDoNome } from "../agente/agentes.mjs";
@@ -30,10 +30,10 @@ import { chamarServico, pastaDoServico } from "./servico-comum.mjs";
 const TOOLS_DO_DONO = ["estado", "numeros", "fila", "ver_lead", "nichos", "buscar", "ver_busca", "rascunho_texto", "pesquisar_nicho", "rascunho_nicho",
   "ver_molde", "buscar_fotos", "baixar_foto", "rascunho_molde", "passar_ao_dono",
   "enfileirar_aberturas", "enfileirar_devidos", "assumir", "devolver", "pausar", "retomar", "desligar_envio"];
-// `pedido` é o chat do dono antigo (mesma lista); `respostas` é a rodada de respostas (2b); `construtor` não existe mais. Nenhuma tool liga o envio:
-// isso é do interruptor do painel (e só com a liberação do código). Respostas ligadas é campo do bloco, no Configurar.
+// `pedido` is the old owner chat (same list); `respostas` is the replies round (2b); `construtor` no longer exists. No tool turns sending on:
+// that belongs to the dashboard switch (and only with the code release). Replies on is a block field, in Settings.
 export const PERFIS = Object.freeze({ dono: TOOLS_DO_DONO, pedido: TOOLS_DO_DONO, respostas: ["anotar", "mandar_print", "marcar", "passar_ao_dono", "responder", "resposta_de"], construtor: [] });
-/** A execução (prospeccao_rodadas.tipo) diz o perfil. */
+/** The run (prospeccao_rodadas.tipo) gives the profile. */
 export const PERFIL_DO_TIPO = Object.freeze({ pedido: "dono", respostas: "respostas", construtor: "construtor" });
 
 export const servidorDoPerfil = (perfil) => (perfil === "dono" || perfil === "pedido" ? "prospeccao_agente" : "rodada");
@@ -45,7 +45,7 @@ const MAX_NOME = 80;
 const dado = (v, max) => ({ dado: String(v ?? "").slice(0, max) });
 const numero = (v) => (typeof v === "number" && Number.isFinite(v) ? v : null);
 
-/** O lead como o dono o vê: lista fechada. Sem notas, motivos, categoria, site, endereço, telefone nem mensagens. */
+/** The lead as the owner sees it: closed list. No notes, reasons, category, site, address, phone or messages. */
 export function visaoDoDono(lead, { nomeDoMaps = false, contagens = null } = {}) {
   const v = {
     id: lead.id, nicho: dado(lead.nicho, 40).dado, canal: lead.canal, cidade: dado(lead.cidade, 40), etapa: lead.etapa, coluna: colunaDoLead(lead),
@@ -112,7 +112,7 @@ const DEFINICOES = {
   desligar_envio: ["Desliga o interruptor de envio: o que estiver na fila vira ensaio. Ligar de novo é só pelo painel.", objeto({})],
   passar_ao_dono: ["Passa o lead ao dono quando ele QUER FECHAR (aceitou o preço, perguntou como pagar, pediu para começar). Só pergunta de preço não passa.", objeto({ id: { type: "integer" }, motivo: texto("por que o lead quer fechar, em uma frase") }, ["id", "motivo"])],
 };
-// A rodada de respostas tem as dela (`passar_ao_dono` aqui leva `lead` e um motivo de lista fechada). O lote vem da rodada, nunca de argumento.
+// The replies round has its own (`passar_ao_dono` here takes `lead` and a reason from a closed list). The batch comes from the round, never from an argument.
 export const MOTIVOS_DA_PASSAGEM = Object.freeze(["fechar", "proposta", "call", "pagamento", "duvida", "irritado"]);
 const FRASE_DA_PASSAGEM = { fechar: "quer fechar", proposta: "pediu uma proposta", call: "pediu uma call", pagamento: "perguntou do pagamento", duvida: "tem uma dúvida", irritado: "precisa de você agora" };
 const LEAD = { lead: { type: "integer", description: "id do lead, um dos que estão no lote desta rodada" } };
@@ -124,7 +124,7 @@ const DEFINICOES_DA_RODADA = {
   resposta_de: ["Diz quem respondeu à abertura: uma pessoa ou a resposta automática do comércio.", objeto({ ...LEAD, quem: texto("gente ou automatica") }, ["lead", "quem"])],
   passar_ao_dono: ["Passa o lead ao dono e NÃO responde a ele: quer fechar (aceitou o preço, perguntou como pagar, pediu para começar), proposta, call, pagamento, dúvida que você não resolve ou irritado. Pergunta de preço não passa: você responde.", objeto({ ...LEAD, motivo: texto(MOTIVOS_DA_PASSAGEM.join(", ")) }, ["lead", "motivo"])],
 };
-/** As definições MCP de um perfil, sem banco: o servidor MCP (processo à parte) só precisa disto. */
+/** The MCP definitions of a profile, without database: the MCP server (separate process) only needs this. */
 export const definicoesDoPerfil = (perfil) => (PERFIS[perfil] ?? []).map((name) => { const [description, inputSchema] = (perfil === "respostas" ? DEFINICOES_DA_RODADA : DEFINICOES)[name]; return { name, description, inputSchema }; });
 
 const idDe = (v) => {
@@ -140,43 +140,43 @@ const textoOpcional = (v, rotulo) => {
   return v;
 };
 
-// Link absoluto no Telegram (só vira clicável com https://); sem domínio, o relativo.
+// Absolute link on Telegram (only becomes clickable with https://); without domain, the relative one.
 const dominioDoAmbiente = () => { const d = String(process.env.PAINEL_DOMINIO ?? "").trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/+$/, ""); return d ? `https://${d}` : ""; };
 const MAX_RESPOSTA = 1000;
 const MAX_NOTA = 500;
-// As frases de falha das etapas são fixas (sem texto de lead): viram 400 para o agente ler.
+// The stage failure sentences are fixed (no lead text): they become 400 for the agent to read.
 const comoErro = (e) => (e?.status ? e : typeof e?.code === "string" && /^[a-z][a-z-]*$/.test(e.code) ? erro(400, e.message) : e);
 const MAX_IGNORAR = 20;
 const MAX_LOTE = 100;
 const ARTIGOS = ["da", "do", "das", "dos"];
-// O nome da abertura: o do dono se passar pela validação; senão o do Maps limpo (também validado); senão null.
+// The opening name: the owner's if it passes validation; otherwise the cleaned Maps one (also validated); otherwise null.
 function nomeParaEnvio(escolhido, lead, listas) {
   for (const tentar of [() => escolhido, () => nomeDeExibicao(lead.nome, { regiao: listas?.regiao ?? [] })]) {
-    try { const v = tentar(); if (v !== undefined && v !== null) return validarNomeExibicao(v); } catch { /* tenta o próximo */ }
+    try { const v = tentar(); if (v !== undefined && v !== null) return validarNomeExibicao(v); } catch { /* try the next */ }
   }
   return null;
 }
 /** @param {{ banco: { consultar: Function, transacao: Function }, buscas: { iniciar: Function }, raiz: string, agora?: () => number, avisar?: (aviso: { agente: string, dono: string|null, titulo: string, texto: string }) => unknown }} deps
- *  `avisar` leva o aviso ao sino e ao push; sem ele a passagem só marca o lead. */
+ *  `avisar` takes the notice to the bell and push; without it the handoff only marks the lead. */
 export function criarTools({
   banco, buscas, raiz, agora = () => Date.now(), avisar = null, acordar = null, base = dominioDoAmbiente(),
   pastaAgente = (agente) => pastaDoAgente(raiz, agente), env = process.env, fetch = globalThis.fetch, regravarFoto,
   telegram = (aviso) => avisarDoAgente({ raiz, ...aviso }), donoDe = () => donoDaInstalacao(lerPessoas(raiz)),
 }) {
-  // Depois de enfileirar, o serviço despacha já. Serviço parado ou lento: em silêncio, o relógio dele pega depois.
-  const acordarServico = acordar ?? (async (agente) => { try { await chamarServico(pastaDoServico(raiz), "/acordar", { agente }, { prazoMs: 3000 }); } catch { /* sem serviço */ } });
+  // After queueing, the service dispatches at once. Service stopped or slow: silently, its clock catches it later.
+  const acordarServico = acordar ?? (async (agente) => { try { await chamarServico(pastaDoServico(raiz), "/acordar", { agente }, { prazoMs: 3000 }); } catch { /* without service */ } });
   const noAgente = (agente, fazer) => banco.transacao(async (q) => { const tx = { consultar: q }; await travarAgente(tx, agente); return fazer(tx); });
   const aberto = async (tx, lead, tipo) => (await tx.consultar("select 1 from prospeccao_envios where lead = $1 and tipo = $2 and estado in ('na-fila', 'enviando', 'ensaio')", [lead, tipo])).rows.length > 0;
 
-  // A proposta de texto ou nicho avisa o dono no Telegram (o mesmo aviso do sino), uma vez por pendência, com o link do chat do
-  // agente. Cortesia: a pendência já existe, então falha aqui não desfaz nada.
+  // The text or niche proposal tells the owner on Telegram (the same notice as the bell), once per pending item, with the link to the agent
+  // chat. Courtesy: the pending item already exists, so a failure here undoes nothing.
   async function avisarProposta(agente, tipo, dados) {
     try {
       const dono = donoDe(agente);
       if (!dono) return;
       const nomeDoAgente = lerAgentes(raiz)[agente]?.nome ?? agente;
       await telegram({ agente, dono, texto: avisoDaProposta(tipo, { nomeDoAgente, ...dados }), link: `${base}${linkDaProposta(agente)}` });
-    } catch { /* sem aviso */ }
+    } catch { /* without notice */ }
   }
 
   const marcarFez = (contexto) => (contexto.execucao ? banco.consultar("update prospeccao_rodadas set fez = true where id = $1", [contexto.execucao]) : null);
@@ -188,7 +188,7 @@ export function criarTools({
     return { enviadas: c.enviadas, recebidas: c.recebidas };
   }
 
-  // ---- a rodada de respostas: o lote e o agente vêm da rodada gravada no banco, nunca do que o modelo mandou ----
+  // ---- the replies round: the batch and agent come from the round stored in the database, never from what the model sent ----
   async function doLote(contexto, args) {
     const rodada = contexto.execucao ? await lerRodada(banco, contexto.execucao) : null;
     if (!rodada || rodada.tipo !== "respostas" || rodada.agente !== contexto.agente) throw erro(403, "Não permitido.");
@@ -198,7 +198,7 @@ export function criarTools({
     const lead = doAgente(await lerLead(banco, id), contexto.agente);
     return { id, item, lead, rodada: rodada.id };
   }
-  // Uma resposta por lead por rodada: o que já saiu (ou espera sair) conta; recusado e cancelado não.
+  // One reply per lead per round: what already went (or waits to go) counts; refused and cancelled do not.
   const jaRespondido = async (lead, rodada) => {
     const { rows } = await banco.consultar("select 1 from prospeccao_envios where lead = $1 and rodada = $2 and tipo in ('resposta', 'segunda') and estado not in ('recusado', 'cancelado') limit 1", [lead, rodada]);
     if (rows.length) throw erro(400, "já respondi este lead nesta rodada");
@@ -254,7 +254,7 @@ export function criarTools({
       const { id, item, lead } = await doLote(contexto, args);
       if (!MOTIVOS_DA_PASSAGEM.includes(args.motivo)) throw erro(400, `O motivo deve ser um de: ${MOTIVOS_DA_PASSAGEM.join(", ")}.`);
       const tipo = args.motivo === "duvida" || args.motivo === "irritado" ? "duvida" : "interesse";
-      // Assumido ou perdido não é marcado; quem já espera o dono não ganha outro `desde`.
+      // Taken over or lost is not marked; one already waiting for the owner does not get another `desde`.
       let jaEsperava = false, marcou = true;
       await mudarLead(banco, id, (l) => {
         doAgente(l, contexto.agente);
@@ -263,11 +263,11 @@ export function criarTools({
         esperarDono(l, tipo, agora(), args.motivo);
       });
       if (!marcou) return { ok: false, lead: id, motivo: "lead assumido ou perdido; não responda" };
-      // Passou ao dono: a resposta que estava na fila para este lead já não vale.
+      // Passed to the owner: the reply queued for this lead no longer counts.
       await cancelarDoLead(banco, id, "passou ao dono");
       await respondidaNoBanco(banco, { agente: contexto.agente, lead: id, ts: item.ateMensagem });
       await marcarFez(contexto);
-      // O aviso é cortesia: o lead já está marcado, então uma falha do sino ou do Telegram não desfaz a passagem.
+      // The notice is courtesy: the lead is already marked, so a bell or Telegram failure does not undo the handoff.
       if (jaEsperava) return { ok: true, lead: id, coluna: "esperando-voce" };
       try {
         const { novo } = await avisarDoLead(banco, { agente: contexto.agente, lead: id, tipo: "esperando", agora: new Date(agora()) });
@@ -276,7 +276,7 @@ export function criarTools({
           const nome = nomeSeguro(lead, await lerListas(banco, contexto.agente)) ?? "O lead";
           await telegram({ agente: contexto.agente, dono, texto: `${nome} ${FRASE_DA_PASSAGEM[args.motivo]}. Está esperando você.`, link: `${base}/prospeccao?agente=${encodeURIComponent(contexto.agente)}&lead=${id}` });
         }
-      } catch { /* sem aviso */ }
+      } catch { /* without notice */ }
       return { ok: true, lead: id, coluna: "esperando-voce" };
     },
   };
@@ -293,7 +293,7 @@ export function criarTools({
     async fila({ agente }, args) {
       const nicho = typeof args.nicho === "string" && args.nicho ? args.nicho : undefined;
       const [todos, parados] = await Promise.all([listarLeads(banco, { agente, nicho, etapas: ["fila"] }), nichosParados(banco, agente)]);
-      // Lead de nicho pausado não se abre: fica fora da lista, só contado.
+      // A paused niche lead is not opened: stays off the list, only counted.
       const leads = todos.filter((l) => !parados.has(l.nicho));
       return { total: leads.length, deNichoPausado: todos.length - leads.length, leads: leads.slice(0, 30).map((l) => visaoDoDono(l, { nomeDoMaps: true })) };
     },
@@ -319,8 +319,8 @@ export function criarTools({
       return { busca: null, aviso: "Nenhuma busca deste agente ainda." };
     },
     async rascunho_texto(contexto, args) {
-      // Só `chave` e `texto`: a base da comparação vem do banco, em criarPendencia. A aberta da mesma chave (o dono pediu um
-      // ajuste) sai recusada pelo sistema: fica só a proposta nova.
+      // Only `chave` and `texto`: the comparison base comes from the database, in criarPendencia. The open one with the same key (the owner asked for an
+      // adjustment) comes out refused by the system: only the new proposal stays.
       const { agente } = contexto;
       const pendencia = await banco.transacao(async (q) => {
         const tx = { consultar: q };
@@ -336,7 +336,7 @@ export function criarTools({
       const [nichos, listas] = await Promise.all([listarNichos(banco, agente), lerListas(banco, agente)]);
       const tema = typeof args.nicho === "string" ? normalizar(args.nicho) : "";
       const doTema = tema ? nichos.filter((n) => normalizar(`${n.slug} ${n.nome}`).includes(tema)) : nichos;
-      // `ignorar` guarda trechos de nome de loja já abordada: texto de terceiro. Só a contagem e uma amostra cortada, marcada como dado.
+      // `ignorar` keeps excerpts of already approached store names: third-party text. Only the count and a cut sample, marked as data.
       const { ignorar = [], ...resto } = listas ?? {};
       return {
         nichos: doTema.map((n) => ({ slug: n.slug, nome: n.nome, estado: n.estado, buscas: n.buscas, molde: n.molde ?? null })),
@@ -350,14 +350,14 @@ export function criarTools({
       if (!motivo) throw erro(400, "Diga por que o lead quer fechar.");
       const id = idDe(args.id);
       doAgente(await lerLead(banco, id), contexto.agente);
-      // O agente do lead foi conferido acima; mudarLead trava a linha e grava só aguardandoDono.
+      // The lead's agent was checked above; mudarLead locks the row and writes only aguardandoDono.
       await mudarLead(banco, id, (l) => { doAgente(l, contexto.agente); esperarDono(l, "interesse", agora(), motivo); });
       await marcarFez(contexto);
-      // O aviso é cortesia: o lead já está marcado, então uma falha do sino ou do push não desfaz a passagem.
-      // O sino: o aviso `esperando` do lead, em "Precisa de você"; ele sai sozinho quando o dono atende o lead.
-      try { await avisarDoLead(banco, { agente: contexto.agente, lead: id, tipo: "esperando", agora: new Date(agora()) }); } catch { /* sem sino */ }
+      // The notice is courtesy: the lead is already marked, so a bell or push failure does not undo the handoff.
+      // The bell: the lead's `esperando` notice, in "Needs you"; it leaves by itself when the owner attends the lead.
+      try { await avisarDoLead(banco, { agente: contexto.agente, lead: id, tipo: "esperando", agora: new Date(agora()) }); } catch { /* without bell */ }
       let avisado = false;
-      try { await avisar?.({ agente: contexto.agente, dono: contexto.dono ?? null, titulo: `Lead ${id} quer fechar`, texto: motivo.slice(0, 300) }); avisado = Boolean(avisar); } catch { /* sem aviso */ }
+      try { await avisar?.({ agente: contexto.agente, dono: contexto.dono ?? null, titulo: `Lead ${id} quer fechar`, texto: motivo.slice(0, 300) }); avisado = Boolean(avisar); } catch { /* without notice */ }
       return { ok: true, lead: id, coluna: "esperando-voce", avisado };
     },
     async enfileirar_aberturas({ agente }, args, contexto) {
@@ -410,10 +410,10 @@ export function criarTools({
         let enfileiradas = 0;
         for (const lead of devidos) {
           if (await aberto(tx, lead.id, args.tipo)) { recusadas.push({ id: lead.id, motivo: "ja-na-fila" }); continue; }
-          // Quem já escreveu depois da abertura sai como `segunda` (resposta dela), não como lembrete.
+          // Whoever wrote after the opening goes as `segunda` (reply to them), not as reminder.
           if (lembrete && lead.ultimaDelaEm && lead.abordadaEm && lead.ultimaDelaEm > lead.abordadaEm) continue;
           const imagem = lembrete ? caminhoDoPrint(lead.print) : null;
-          // O passo 2 mostra o print ou o link do nicho; sem nenhum dos dois não há o que mandar.
+          // Step 2 shows the screenshot or the niche link; without either there is nothing to send.
           if (lembrete && !imagem && !(await temLink(lead.nicho))) {
             await avisarDoLead(tx, { agente, lead: lead.id, tipo: "sem-link", agora: agoraData });
             recusadas.push({ id: lead.id, motivo: "sem-link" });
@@ -436,7 +436,7 @@ export function criarTools({
     },
     async devolver({ agente }, args, contexto) {
       const id = idDe(args.id);
-      // O lead fica travado enquanto a conversa é lida; devolver aprende a conversa inteira.
+      // The lead stays locked while the conversation is read; devolver learns the whole conversation.
       await banco.transacao((q) => {
         const tx = { consultar: q };
         return mudarLead(tx, id, async (l) => { doAgente(l, agente); devolverLead(l, (await mensagensDoLead(tx, id, { ultimas: null })).map(paraLeitura)); });
@@ -463,14 +463,14 @@ export function criarTools({
     async rascunho_molde(contexto, args) {
       const { agente } = contexto;
       const pastaDoRascunho = pastaAgente(agente);
-      // Monta e confere antes de abrir a transação: o rascunho é uma pasta nova, só vale se a pendência nascer.
+      // Builds and checks before opening the transaction: the draft is a new folder, only counts if the pending item is born.
       const r = montarRascunho({ raiz, pastaAgente: pastaDoRascunho, args });
       let feito;
       try {
         feito = await banco.transacao(async (q) => {
           const tx = { consultar: q };
           await travarAgente(tx, agente);
-          // Proposta aberta do mesmo nome (o dono pediu um ajuste): sai recusada pelo sistema e o rascunho dela vai junto.
+          // An open proposal of the same name (the owner asked for an adjustment): comes out refused by the system and its draft goes along.
           const trocadas = await substituirAbertas(tx, { agente, tipo: "molde", alvos: [r.nome] });
           const dados = { nome: r.nome, base: r.base, atualizar: r.atualizar, pasta: r.pasta, resumo: r.resumo, creditos: r.creditos };
           return { pendencia: await criarPendencia(tx, { agente, tipo: "molde", dados, rodada: contexto.execucao ?? null }), trocadas };
@@ -488,13 +488,13 @@ export function criarTools({
       const { agente } = contexto;
       if (args.canal !== undefined && args.canal !== "whatsapp") throw erro(400, "Canal recusado: só WhatsApp nesta entrega.");
       const persona = textoOpcional(args.persona, "persona");
-      // Só os campos do nicho, um a um: `versao`, `base` e `dados` do argumento nunca passam.
+      // Only the niche fields, one by one: `versao`, `base` and `dados` of the argument never pass.
       const campos = ["nome", "slug", "buscas", "cidades", "profundidade", "entra", "corta", "alvo", "notaMin", "avaliacoesMin", "exigeCelular", "preco", "trechos", "link", "molde", "previa"];
       const base = Object.fromEntries(campos.filter((c) => args[c] !== undefined).map((c) => [c, args[c]]));
       const feito = await banco.transacao(async (q) => {
         const tx = { consultar: q };
         await travarAgente(tx, agente);
-        // Proposta aberta com o mesmo nome ou slug (o dono pediu um ajuste): sai recusada pelo sistema e o rascunho dela vai junto.
+        // An open proposal with the same name or slug (the owner asked for an adjustment): comes out refused by the system and its draft goes along.
         const antes = await listarNichos(tx, agente, { estados: ["rascunho"] });
         const mesmoNome = typeof args.nome === "string" ? normalizar(args.nome) : null;
         const trocadas = await substituirAbertas(tx, { agente, tipo: "nicho", alvos: antes.filter((s) => s.slug === args.slug || normalizar(s.nome) === mesmoNome).map((s) => s.slug) });
@@ -519,7 +519,7 @@ export function criarTools({
 
   return {
     definicoes: definicoesDoPerfil,
-    /** `contexto = { agente, perfil, dono, execucao }`; `args` é o que o modelo mandou. */
+    /** `contexto = { agente, perfil, dono, execucao }`; `args` is what the model sent. */
     async executar(contexto, nome, args = {}) {
       if (!Object.hasOwn(PERFIS, contexto.perfil) || !PERFIS[contexto.perfil].includes(nome)) throw erro(400, "tool indisponível");
       if (args === null || typeof args !== "object" || Array.isArray(args)) throw erro(400, "Os argumentos devem ser um objeto.");

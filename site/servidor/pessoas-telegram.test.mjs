@@ -1,4 +1,4 @@
-// Campo do id do Telegram na ficha da pessoa (peça 4): no desktop e no celular, ligado e desligado. Todos os ids são falsos.
+// Telegram id field on person sheet (piece 4): desktop and phone, on and off. All ids fake.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
@@ -43,7 +43,7 @@ async function abrir(t, { largura = 1440, ligado = true } = {}) {
   return { raiz, page, ficha };
 }
 
-for (const largura of [1440, 390]) test(`ficha com o Telegram ligado a ${largura} px`, { skip: !CHROME }, async (t) => {
+for (const largura of [1440, 390]) test(`record with Telegram linked at${largura} px`, { skip: !CHROME }, async (t) => {
   const { page, ficha } = await abrir(t, { largura });
   await ficha('carla');
   assert.equal((await page.locator('#telegram-ligar').textContent()).trim(), 'Trocar');
@@ -58,7 +58,7 @@ for (const largura of [1440, 390]) test(`ficha com o Telegram ligado a ${largura
   assert.equal(await page.locator('#ficha-telegram').count(), 0);
 });
 
-test('ligar o id na ficha da dani grava no registro', { skip: !CHROME }, async (t) => {
+test('linking id on dani record writes registry', { skip: !CHROME }, async (t) => {
   const { raiz, page, ficha } = await abrir(t);
   await ficha('dani');
   await page.fill('#telegram-id', '990000000004');
@@ -70,17 +70,17 @@ test('ligar o id na ficha da dani grava no registro', { skip: !CHROME }, async (
   assert.equal((await page.locator('#telegram-ligar').textContent()).trim(), 'Trocar');
 });
 
-test('salvar uma liberação na ficha da carla não faz o bloco do Telegram sumir', { skip: !CHROME }, async (t) => {
+test('saving release on carla record does not make Telegram block vanish', { skip: !CHROME }, async (t) => {
   const { page, ficha } = await abrir(t);
   await ficha('carla');
-  await page.click('.app.solta .text-button'); // tira a liberação de uma conexão que não existe mais: muda o rascunho
+  await page.click('.app.solta .text-button'); // removes release of a connection that no longer exists: changes draft
   await page.waitForSelector('#barra:not([hidden])');
   await page.click('#salvar');
   await page.locator('.toast', { hasText: /^Salvo\./ }).waitFor();
   assert.equal(await page.locator('#ficha-telegram').count(), 1);
 });
 
-test('desligado: nenhuma ficha tem o bloco do Telegram', { skip: !CHROME }, async (t) => {
+test('off: no record has Telegram block', { skip: !CHROME }, async (t) => {
   const { page, ficha } = await abrir(t, { ligado: false });
   for (const p of ['carla', 'dani', 'gustavo']) { await ficha(p); assert.equal(await page.locator('#ficha-telegram').count(), 0, p); }
 });

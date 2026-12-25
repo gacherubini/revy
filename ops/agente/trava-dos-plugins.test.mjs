@@ -9,7 +9,7 @@ import { desfazerGravacaoPelaMetade, soltarTravaDosPlugins } from "./trava-dos-p
 const CRIADA = Date.parse("2026-12-24T22:27:19.696Z"), AGORA = CRIADA + 20_000, ANTES = CRIADA - 4000, DEPOIS = CRIADA + 15_000;
 const NODE = "C:\\Revy\\node.exe", CLI = "C:/Users/a/AppData/Roaming/Revy/openclaw/node_modules/.bin/../openclaw/openclaw.mjs";
 
-// O estado que o OpenClaw 2026.9.6 deixa: a trava sem o processo dono e, ao lado, a das migrações, que traz o dono.
+// The state OpenClaw 2026.9.6 leaves: the lock without the owner process and, beside it, the migrations one, which carries the owner.
 function estado(t, { dono = null, vence = CRIADA + 300_000, criada = CRIADA, tabela = true, manutencao = null } = {}) {
   const pasta = mkdtempSync(join(tmpdir(), "trava-"));
   t.after(() => rmSync(pasta, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
@@ -40,7 +40,7 @@ test("trava dos plugins: sem quem a criou de pé, sai só ela", (t) => {
   assert.equal(soltar(pasta, () => assert.fail("sem trava não lista processos")), false);
 });
 
-test("trava da manutenção: nasce sem dono como a dos plugins e sai junto; quem é mais velho que a última segura as duas", (t) => {
+test("maintenance lock: born without owner like plugins one and leaves together; who is older than last holds both", (t) => {
   const pasta = estado(t, { manutencao: CRIADA + 5000 });
   assert.equal(soltar(pasta, noWindows([CRIADA + 2000, `${NODE} ${CLI} --profile revy gateway`])), false);
   assert.deepEqual(travas(pasta), ["core:agent-database-maintenance", ...AS_DUAS]);
@@ -95,12 +95,12 @@ test("trava dos plugins: sem banco não faz nada; esquema novo lança, e o gatew
 });
 
 test("trava dos plugins: a lista de processos desta máquina é lida de verdade", (t) => {
-  // Nenhum processo é mais velho que uma trava de 1970: ela só fica se a leitura da lista falhou.
+  // No process is older than a 1970 lock: it only stays if reading the list failed.
   assert.equal(soltarTravaDosPlugins({ estado: estado(t, { criada: 1000 }), perfil: "revy", agora: AGORA }), true);
 });
 
-// O banco com uma linha gravada de verdade e uma transação grande que não terminou, copiado no meio dela: é o que fica no disco
-// de um processo morto. Em WAL, a linha só está no -wal.
+// The database with one row really written and a big unfinished transaction, copied midway: what stays on disk
+// of a dead process. In WAL, the row is only in -wal.
 function bancoCortado(t, { wal = false } = {}) {
   const pasta = mkdtempSync(join(tmpdir(), "cortado-")), vivo = join(pasta, "vivo.sqlite"), arquivo = join(pasta, "state", "openclaw.sqlite");
   t.after(() => rmSync(pasta, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
@@ -118,7 +118,7 @@ function bancoCortado(t, { wal = false } = {}) {
   db.close();
   return { pasta, arquivo };
 }
-// Como o OpenClaw abre ao subir.
+// How OpenClaw opens on start.
 const soLeitura = (arquivo, sql) => { const db = new DatabaseSync(arquivo, { readOnly: true }); try { return db.prepare(sql).all().map((l) => Object.values(l)[0]); } finally { db.close(); } };
 const TABELAS = "select name from sqlite_schema order by name";
 const desfazer = (pasta, executar, extra = {}) => desfazerGravacaoPelaMetade({ estado: pasta, perfil: "revy", plataforma: "win32", executar, ...extra });

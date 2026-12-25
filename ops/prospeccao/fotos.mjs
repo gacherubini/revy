@@ -1,9 +1,9 @@
-// Fotos para o molde que o agente de Prospecção cria: busca só no Unsplash e no Pexels, pelas APIs deles, com a chave da instalação
-// (UNSPLASH_ACCESS_KEY, PEXELS_API_KEY). O endereço da foto nunca vem do modelo: o id volta à API e a URL sai da resposta dela.
-// Unsplash (regras da API): a foto não é baixada nem hospedada aqui. A ficha guarda o endereço em images.unsplash.com (hotlink, com
-// o ixid), o fotógrafo e a página; o aviso de download (links.download_location) vai uma vez, quando a foto é escolhida; o site do
-// molde mostra o crédito no rodapé (conteudo.mjs). Pexels: download com lista fixa de hosts em cada salto, tipo, tamanho e bytes
-// mágicos conferidos, regravada como JPEG no navegador travado (foto-processo.mjs). Ao lado de cada foto fica um .json com a ficha.
+// Photos for the mold the Prospecting agent creates: searches only Unsplash and Pexels, through their APIs, with the installation key
+// (UNSPLASH_ACCESS_KEY, PEXELS_API_KEY). The photo address never comes from the model: the id goes back to the API and the URL comes from its answer.
+// Unsplash (API rules): the photo is not downloaded or hosted here. The record keeps the address at images.unsplash.com (hotlink, with
+// the ixid), the photographer and the page; the download notice (links.download_location) goes once, when the photo is chosen; the mold
+// site shows the credit in the footer (conteudo.mjs). Pexels: download with a fixed host list at each hop, type, size and magic
+// bytes checked, rewritten as JPEG in the locked-down browser (foto-processo.mjs). Next to each photo is a .json with the record.
 import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -13,7 +13,7 @@ import { erro } from "../comum/util.mjs";
 import { fotoDoUnsplash, perfilDoUnsplash } from "./conteudo.mjs";
 import { rodarNoScope } from "./print.mjs";
 
-// images.unsplash.com fica fora: a foto do Unsplash nunca é baixada pelo motor, só referenciada.
+// images.unsplash.com stays out: the Unsplash photo is never downloaded by the engine, only referenced.
 export const HOSTS = Object.freeze(["api.unsplash.com", "api.pexels.com", "images.pexels.com"]);
 export const CHAVES = Object.freeze({ unsplash: "UNSPLASH_ACCESS_KEY", pexels: "PEXELS_API_KEY" });
 const LICENCA = { unsplash: "Unsplash License (https://unsplash.com/license)", pexels: "Pexels License (https://www.pexels.com/license/)" };
@@ -25,21 +25,21 @@ const TIPOS = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
 const ID = { unsplash: /^[A-Za-z0-9_-]{4,40}$/, pexels: /^\d{1,12}$/ };
 export const FOTO = /^(unsplash|pexels)-([A-Za-z0-9_-]{1,40})$/;
 
-/** O host da lista fixa, em https, porta padrão, sem usuário. Fora disso: false. */
+/** The host is on the fixed list, on https, default port, without user. Otherwise: false. */
 export function urlPermitida(href) {
   let u;
   try { u = new URL(href); } catch { return false; }
   return u.protocol === "https:" && !u.port && !u.username && !u.password && HOSTS.includes(u.hostname);
 }
 
-/** As fontes com chave configurada. */
+/** The sources with a configured key. */
 export const fontesComChave = (env = process.env) => Object.keys(CHAVES).filter((f) => String(env[CHAVES[f]] ?? "").trim());
 
 const semChave = () => erro(400, `Nenhuma chave de banco de fotos configurada: o dono precisa pôr ${CHAVES.unsplash} ou ${CHAVES.pexels} no .env da instalação. Sem ela não há fotos; siga sem trocar fotos.`);
 
 /**
- * GET com a lista fixa em cada salto: o redirecionamento não é seguido pelo fetch, e o destino passa pela mesma regra.
- * Devolve a resposta final (2xx) ou lança.
+ * GET with the fixed list at each hop: fetch does not follow the redirect, and the destination goes through the same rule.
+ * Returns the final response (2xx) or throws.
  */
 export async function buscarSeguro(url, { fetch = globalThis.fetch, cabecalhos = {} } = {}) {
   let atual = url;
@@ -50,7 +50,7 @@ export async function buscarSeguro(url, { fetch = globalThis.fetch, cabecalhos =
       const destino = r.headers.get("location");
       if (!destino) throw erro(502, "O banco de fotos redirecionou sem destino.");
       atual = new URL(destino, atual).href;
-      // Só manda a chave para a API, nunca para outro host.
+      // Only sends the key to the API, never to another host.
       if (new URL(atual).hostname !== new URL(url).hostname) cabecalhos = {};
       continue;
     }
@@ -60,7 +60,7 @@ export async function buscarSeguro(url, { fetch = globalThis.fetch, cabecalhos =
   throw erro(502, "Redirecionamentos demais.");
 }
 
-/** O corpo inteiro, com teto: passou de `max` (pelo content-length ou lendo), lança. */
+/** The whole body, with a cap: past `max` (by content-length or reading), throws. */
 async function lerComTeto(r, max) {
   const declarado = Number(r.headers.get("content-length"));
   if (Number.isFinite(declarado) && declarado > max) throw erro(400, "Arquivo grande demais.");
@@ -83,11 +83,11 @@ async function json(url, opcoes) {
 const cabecalhoDe = (fonte, env) => (fonte === "unsplash"
   ? { Authorization: `Client-ID ${String(env[CHAVES.unsplash]).trim()}`, "Accept-Version": "v1" }
   : { Authorization: String(env[CHAVES.pexels]).trim() });
-// Texto de terceiro (descrição, autor): curto e marcado como dado.
+// Third-party text (description, author): short and marked as data.
 const dado = (v, max) => ({ dado: String(v ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").slice(0, max) });
 
 const limpo = (v, max) => String(v ?? "").replace(/[\u0000-\u001f\u007f<>]/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
-// Parâmetros do redimensionamento dinâmico do Unsplash sobre urls.raw (o ixid que vem nela fica).
+// Unsplash dynamic resize parameters over urls.raw (the ixid that comes in it stays).
 const TAMANHO_UNSPLASH = { w: "1920", q: "80", fm: "jpg", fit: "max" };
 
 const paraResultado = {
@@ -95,7 +95,7 @@ const paraResultado = {
   pexels: (f) => ({ foto: `pexels-${f.id}`, descricao: dado(f.alt, 160), autor: dado(f.photographer, 80), largura: f.width, altura: f.height }),
 };
 
-/** Até `quantas` fotos (máx. 15) de `termo` nas fontes com chave. Sem chave nenhuma: erro 400 com a frase para o dono. */
+/** Up to `quantas` photos (max 15) of `termo` in the sources with a key. Without any key: error 400 with the sentence for the owner. */
 export async function buscarFotos({ termo, fonte, quantas = 8, orientacao = "landscape", env = process.env, fetch = globalThis.fetch }) {
   const t = typeof termo === "string" ? termo.trim() : "";
   if (t.length < 2 || t.length > 100) throw erro(400, "O termo da busca deve ter de 2 a 100 caracteres.");
@@ -116,7 +116,7 @@ export async function buscarFotos({ termo, fonte, quantas = 8, orientacao = "lan
   return { fotos };
 }
 
-/** Os dados da foto direto da API (nunca do modelo): a URL de download, o autor, a página e, no Unsplash, o ping de download. */
+/** The photo data straight from the API (never from the model): the download URL, the author, the page and, on Unsplash, the download ping. */
 async function detalhes(fonte, id, { env, fetch }) {
   const cabecalhos = cabecalhoDe(fonte, env);
   if (fonte === "unsplash") {
@@ -135,7 +135,7 @@ async function detalhes(fonte, id, { env, fetch }) {
   return { url: String(f?.src?.large2x ?? f?.src?.large ?? ""), autor: String(f?.photographer ?? "").slice(0, 120), pagina: String(f?.url ?? "").slice(0, 300), ping: null, cabecalhos };
 }
 
-/** O tipo pelos bytes mágicos (JPEG, PNG, WebP), ou null. */
+/** The type by magic bytes (JPEG, PNG, WebP), or null. */
 export function tipoPelosBytes(b) {
   if (b.length > 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return "jpg";
   if (b.length > 8 && b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return "png";
@@ -143,12 +143,12 @@ export function tipoPelosBytes(b) {
   return null;
 }
 
-/** O nome do arquivo da foto no molde: hash do id, sem nada que venha do modelo. */
+/** The photo file name in the mold: hash of the id, with nothing coming from the model. */
 export const arquivoDaFoto = (foto) => `foto-${createHash("sha256").update(foto).digest("hex").slice(0, 12)}.jpg`;
 
 const PROCESSO = join(dirname(fileURLToPath(import.meta.url)), "foto-processo.mjs");
 
-/** Decodifica e regrava como JPEG (até 1920 px de largura) no navegador travado. `{ ok, largura, altura }` ou `{ ok: false, motivo }`. */
+/** Decodes and rewrites as JPEG (up to 1920 px wide) in the locked-down browser. `{ ok, largura, altura }` or `{ ok: false, motivo }`. */
 export async function regravar({ entrada, saida, executar = rodarNoScope, tempoMs = 60_000 }) {
   const r = await executar({ comando: process.execPath, args: [PROCESSO, "--entrada", entrada, "--saida", saida], tempoMs });
   if (r.estourou) return { ok: false, motivo: "tempo" };
@@ -159,9 +159,9 @@ export async function regravar({ entrada, saida, executar = rodarNoScope, tempoM
 }
 
 /**
- * Escolhe `foto` ("unsplash-<id>" ou "pexels-<id>") para o molde. Pexels: baixa para `pasta` como <foto>.jpg, com <foto>.json ao
- * lado (fonte, autor, página, licença, quando). Unsplash: só a ficha, com o hotlink e o crédito (escolherDoUnsplash). Já
- * escolhida: devolve a que existe, sem ir à rede.
+ * Chooses `foto` ("unsplash-<id>" or "pexels-<id>") for the mold. Pexels: downloads to `pasta` as <foto>.jpg, with <foto>.json
+ * beside it (source, author, page, license, when). Unsplash: only the record, with hotlink and credit (escolherDoUnsplash). Already
+ * chosen: returns the existing one, without going to the network.
  */
 export async function baixarFoto({ foto, pasta, env = process.env, fetch = globalThis.fetch, regravarFoto = regravar, agora = Date.now }) {
   const m = typeof foto === "string" ? FOTO.exec(foto) : null;
@@ -197,7 +197,7 @@ export async function baixarFoto({ foto, pasta, env = process.env, fetch = globa
   return { foto, ...f.tamanho, autor: f.autor, licenca: f.licenca };
 }
 
-/** O aviso de download do Unsplash: só https://api.unsplash.com/photos/<id>/download..., com a chave. */
+/** The Unsplash download notice: only https://api.unsplash.com/photos/<id>/download..., with the key. */
 const pingDoUnsplash = (href, id) => {
   if (!urlPermitida(href)) return false;
   const u = new URL(href);
@@ -205,8 +205,8 @@ const pingDoUnsplash = (href, id) => {
 };
 
 /**
- * Unsplash: nada é baixado. Grava a ficha com o endereço da foto em images.unsplash.com, o fotógrafo, o perfil e a página, depois
- * de mandar o aviso de download (uma vez por foto escolhida: já escolhida, devolve a ficha sem ir à rede).
+ * Unsplash: nothing is downloaded. Writes the record with the photo address at images.unsplash.com, the photographer, profile and page, after
+ * sending the download notice (once per chosen photo: already chosen, returns the record without going to the network).
  */
 async function escolherDoUnsplash({ foto, id, pasta, env, fetch, agora }) {
   const ficha = join(pasta, `${foto}.json`);
@@ -216,7 +216,7 @@ async function escolherDoUnsplash({ foto, id, pasta, env, fetch, agora }) {
   if (!fotoDoUnsplash(d.url)) throw erro(502, "O banco de fotos devolveu um endereço fora de images.unsplash.com.");
   if (!d.autor || !perfilDoUnsplash(d.perfil)) throw erro(502, "O banco de fotos não devolveu o fotógrafo da foto.");
   if (!pingDoUnsplash(d.ping, id)) throw erro(502, "O banco de fotos não devolveu o aviso de download da foto.");
-  // Regra da API: o aviso de download vai quando a foto é usada. Sem ele, a foto não é escolhida.
+  // API rule: the download notice goes when the photo is used. Without it, the photo is not chosen.
   try { await buscarSeguro(d.ping, { fetch, cabecalhos: d.cabecalhos }); } catch { throw erro(502, "O Unsplash não recebeu o aviso de download; tente de novo."); }
   const dados = { fonte: "unsplash", id, url: d.url, autor: d.autor, perfil: d.perfil, pagina: d.pagina, licenca: LICENCA.unsplash, escolhida: new Date(agora()).toISOString(), tamanho: d.tamanho };
   mkdirSync(pasta, { recursive: true });
@@ -225,8 +225,8 @@ async function escolherDoUnsplash({ foto, id, pasta, env, fetch, agora }) {
 }
 
 /**
- * A ficha de uma foto pronta para o molde ({ fonte, id, autor, pagina, licenca, ... }) ou null. Pexels: a ficha e o .jpg baixado.
- * Unsplash: só a ficha, com `url` em images.unsplash.com, o autor e o perfil conferidos.
+ * The record of a photo ready for the mold ({ fonte, id, autor, pagina, licenca, ... }) or null. Pexels: the record and the downloaded .jpg.
+ * Unsplash: only the record, with `url` at images.unsplash.com, author and profile checked.
  */
 export function fichaDaFoto(pasta, foto) {
   const m = typeof foto === "string" ? FOTO.exec(foto) : null;

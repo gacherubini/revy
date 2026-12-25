@@ -8,7 +8,7 @@ import { definirVariavel, lerVariaveis } from "./env-arquivo.mjs";
 const pasta = () => mkdtempSync(join(tmpdir(), "env-"));
 const COM = "# chaves\nA=1\nTS_TOKEN_ANA=velho\nB=2\n";
 
-test("troca só a linha certa, mantém o comentário e as outras", () => {
+test("changes only the right line, keeps comment and others", () => {
   const r = pasta();
   try {
     writeFileSync(join(r, ".env"), COM);
@@ -18,7 +18,7 @@ test("troca só a linha certa, mantém o comentário e as outras", () => {
   } finally { rmSync(r, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }); }
 });
 
-test("null remove a linha; sem a linha entra no fim; sem arquivo cria", () => {
+test("null removes line; without line goes at end; without file creates", () => {
   const r = pasta();
   try {
     writeFileSync(join(r, ".env"), COM);
@@ -35,7 +35,7 @@ test("null remove a linha; sem a linha entra no fim; sem arquivo cria", () => {
   } finally { rmSync(r, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }); }
 });
 
-test("recusa nome fora de [A-Z_][A-Z0-9_]* e valor com quebra de linha", () => {
+test("refuses name outside [A-Z_][A-Z0-9_]* and value with line break", () => {
   const r = pasta();
   try {
     for (const nome of ["ts", "1A", "A-B", "A=B", ""]) assert.throws(() => definirVariavel(r, nome, "x"), /nome de variável/, nome);
@@ -45,7 +45,7 @@ test("recusa nome fora de [A-Z_][A-Z0-9_]* e valor com quebra de linha", () => {
   } finally { rmSync(r, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }); }
 });
 
-test("lerVariaveis lê nome=valor, tira aspas externas e ignora comentário; sem arquivo devolve {}", () => {
+test("lerVariaveis reads name=value, strips outer quotes and ignores comment; without file returns {}", () => {
   const raiz = mkdtempSync(join(tmpdir(), "env-ler-"));
   assert.deepEqual(lerVariaveis(raiz), {});
   writeFileSync(join(raiz, ".env"), "# c\nA=1\nexport B=\"dois\"\nA=3\nVAZIA=\n");

@@ -1,5 +1,5 @@
-// O que do Configurar da Prospecção não toca a tela: resumos, o bloco que vai no salvar, a lista de cidades e o erro do
-// servidor no campo certo. As seções em si são testadas no navegador (site/servidor/prospeccao-config-layout.test.mjs).
+// What of Prospecting Settings does not touch screen: summaries, block going on save, city list and server
+// error on right field. Sections themselves tested in browser (site/servidor/prospeccao-config-layout.test.mjs).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PROSPECCAO_PADRAO, validarProspeccao } from '../../ops/prospeccao/config.mjs';
@@ -7,7 +7,7 @@ import { validarListas, validarNicho } from '../../ops/prospeccao/nichos.mjs';
 import { validarTexto } from '../../ops/prospeccao/textos.mjs';
 import { campoDoErro, cidadesDoTexto, comBloco, comEnsaioTodo, ensaioResumido, semTitulo, textoDasCidades } from './prospeccao-config.mjs';
 
-test('semTitulo: uma linha por parte da tela, com o singular e o que falta', () => {
+test('semTitulo: one line per screen part, with singular and missing', () => {
   assert.equal(semTitulo('envio', { ligado: false, liberado: true }), 'Conversas novas pausadas');
   assert.equal(semTitulo('envio', { ligado: true, liberado: true }), 'Abrindo conversas novas');
   assert.equal(semTitulo('envio', { ligado: false, liberado: false }), 'Ainda não liberado nesta versão');
@@ -19,7 +19,7 @@ test('semTitulo: uma linha por parte da tela, com o singular e o que falta', () 
   assert.equal(semTitulo('nichos', { ativo: 0, pausado: 0, rascunho: 0 }), 'Nenhum ainda');
 });
 
-test('ensaioResumido e comEnsaioTodo: a chave "Aprovar cada mensagem" resume todos os tipos e muda todos', () => {
+test('ensaioResumido and comEnsaioTodo: "Aprovar cada mensagem" switch summarizes all types and changes all', () => {
   const todos = { abertura: true, lembrete: true, 'follow-up': true, segunda: true, resposta: true };
   assert.equal(ensaioResumido(todos), 'todos');
   assert.equal(ensaioResumido(Object.fromEntries(Object.keys(todos).map((k) => [k, false]))), 'nenhum');
@@ -33,20 +33,20 @@ test('ensaioResumido e comEnsaioTodo: a chave "Aprovar cada mensagem" resume tod
   assert.equal(bloco.ensaio.lembrete, false, 'não mexe no bloco de entrada');
 });
 
-test('comBloco: muda só os campos da tela, leva o resto do bloco e nada de fora dele', () => {
+test('comBloco: changes screen fields only, carries rest of block and nothing outside', () => {
   const bloco = validarProspeccao({ ritmo: { whatsapp: { primeiroDia: 7 } }, cobranca: { mensalidade: 80 }, respostasLigadas: false });
   const tela = { modelo: 'claude-code', esforco: 'max', conta: 'loja', profundidade: 5, notaMin: 4.5, avaliacoesMin: 30, exigeCelular: false };
   const novo = comBloco(bloco, tela);
   assert.deepEqual(novo, { ...bloco, modelo: 'claude-code', esforco: 'max', conta: 'loja', busca: { profundidade: 5 }, fila: { notaMin: 4.5, avaliacoesMin: 30, exigeCelular: false } });
   assert.deepEqual(validarProspeccao(novo), novo);
   assert.deepEqual(Object.keys(novo).sort(), Object.keys(PROSPECCAO_PADRAO).sort(), 'sem nichos, listas nem textos');
-  // O que a linha do Envio mostra: conversas por dia, horário e dias da semana.
+  // What Send line shows: conversations per day, time and weekdays.
   const envio = comBloco(bloco, { ...tela, diario: 12, inicio: 8, fim: 20, diasDaSemana: [1, 2, 3, 4, 5, 6] });
   assert.deepEqual([envio.ritmo.whatsapp.diario, envio.ritmo.horario, envio.ritmo.whatsapp.primeiroDia], [12, { inicio: 8, fim: 20, dias: [1, 2, 3, 4, 5, 6] }, 7]);
   assert.deepEqual(validarProspeccao(envio), envio);
 });
 
-test('comBloco: a espera antes de responder e o horário das respostas (os dias ficam como estavam)', () => {
+test('comBloco: wait before answering and reply hours (days stay)', () => {
   const bloco = validarProspeccao({ ritmo: { horarioRespostas: { dias: [1, 2, 3, 4, 5] } } });
   const tela = { modelo: 'claude-code', esforco: null, conta: null, profundidade: 10, notaMin: 4, avaliacoesMin: 15, exigeCelular: true };
   const novo = comBloco(bloco, { ...tela, esperaResposta: { min: 30, max: 90 }, horarioRespostas: { inicio: 7, fim: 23 } });
@@ -57,7 +57,7 @@ test('comBloco: a espera antes de responder e o horário das respostas (os dias 
   assert.deepEqual(comBloco(bloco, tela).ritmo, bloco.ritmo, 'sem os campos, nada muda');
 });
 
-test('cidades: uma por linha, do jeito que o Google Maps copia, e de volta', () => {
+test('cities: one per line, as Google Maps copies, and back', () => {
   const lidas = [{ nome: 'Canoas', lat: -29.9178, lon: -51.1839 }, { nome: 'São Leopoldo, RS', lat: -29.76, lon: -51.14 }, { nome: 'Macapá', lat: 0.03, lon: -51 }];
   assert.deepEqual(cidadesDoTexto('Canoas, -29.9178, -51.1839\n\n  São Leopoldo, RS -29.76 -51.14 \r\nMacapá;0,03;-51'), { cidades: lidas });
   assert.deepEqual(cidadesDoTexto(textoDasCidades(lidas)), { cidades: lidas });
@@ -68,7 +68,7 @@ test('cidades: uma por linha, do jeito que o Google Maps copia, e de volta', () 
   }
 });
 
-test('campoDoErro: a frase do servidor vai para o campo dela, com o nome que a tela usa', () => {
+test('campoDoErro: server sentence goes to its field, with screen name', () => {
   const frase = (fazer) => { try { fazer(); } catch (e) { return campoDoErro(e.message); } throw new Error('não recusou'); };
   const nicho = { slug: 'marmoraria', nome: 'Marmoraria', canal: 'whatsapp', buscas: ['marmoraria'], entra: ['granito'] };
   const casos = [
@@ -101,8 +101,8 @@ test('campoDoErro: a frase do servidor vai para o campo dela, com o nome que a t
     assert.doesNotMatch(r.frase, /campo (entra|corta|buscas|nome|link|cidades)\b|compila|regiao/);
   }
   assert.equal(campoDoErro('Já existe um nicho com o nome "Pet shop".').campo, 'nome');
-  // Início e fim moram no mesmo campo, o Horário.
+  // Start and end live in same field, Time.
   for (const f of ['O fim do horário deve ser depois do início.', 'O início do horário deve ser um inteiro de 0 a 24.']) assert.equal(campoDoErro(f).campo, 'horario');
-  // O que não é destas seções fica para quem chamou (o erro da página ou o do formulário).
+  // What is not of these sections stays for caller (page error or form's).
   for (const outra of ['O nome não pode ficar vazio.', 'Conta inválida: x.', 'O painel não respondeu.']) assert.deepEqual(campoDoErro(outra), { campo: null, frase: outra });
 });

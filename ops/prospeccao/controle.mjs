@@ -1,5 +1,5 @@
-// O controle do envio de cada agente: ligado ou não, trava, pausa, despertador e rodízio de variações.
-// `mudarControle` lê com `for update` numa transação e grava o que a função devolver.
+// Each agent's send control: on or off, lock, pause, alarm clock and variation rotation.
+// `mudarControle` reads with `for update` in a transaction and writes what the function returns.
 import { erro } from "../comum/util.mjs";
 import { iso } from "./regras.mjs";
 
@@ -8,14 +8,14 @@ const lido = (r) => ({
   pausado: r.pausado, despertador: r.despertador, rodizio: r.rodizio,
 });
 
-/** `travar` (dentro de uma transação) lê com `for update`: uma mudança simultânea espera esta transação acabar. */
+/** `travar` (inside a transaction) reads with `for update`: a simultaneous change waits for this transaction to finish. */
 export async function lerControle(banco, agente, { travar = false } = {}) {
   await banco.consultar("insert into prospeccao_controle (agente) values ($1) on conflict do nothing", [agente]);
   const { rows } = await banco.consultar(`select * from prospeccao_controle where agente = $1${travar ? " for update" : ""}`, [agente]);
   return lido(rows[0]);
 }
 
-/** `fn(controle, tx)` (`tx.consultar` roda na mesma transação) devolve o controle novo (ou muda o recebido). Grava tudo numa transação. */
+/** `fn(controle, tx)` (`tx.consultar` runs in the same transaction) returns the new control (or changes the received one). Writes everything in one transaction. */
 export async function mudarControle(banco, agente, fn) {
   if (typeof fn !== "function") throw erro(400, "Falta a função que muda o controle.");
   const trabalho = async (tx) => {

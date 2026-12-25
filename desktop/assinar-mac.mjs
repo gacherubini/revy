@@ -1,6 +1,6 @@
-// Assinatura dos binários que o app do Mac leva fora do Electron (Postgres, git e os módulos nativos do motor). O chip da
-// Apple mata na hora um binário sem assinatura. Quem já tem assinatura válida (a do dono do projeto) fica como veio; o
-// resto recebe a ad-hoc. O electron-builder assina o app depois e pula estas pastas (package.json, signIgnore).
+// Signing of binaries the Mac app carries outside Electron (Postgres, git and the engine's native modules). Apple's
+// chip kills an unsigned binary at once. Who already has a valid signature (the project owner's) stays as is; the
+// rest get ad-hoc. electron-builder signs the app after and skips these folders (package.json, signIgnore).
 import { spawnSync } from "node:child_process";
 import { binariosEm } from "./macho.mjs";
 

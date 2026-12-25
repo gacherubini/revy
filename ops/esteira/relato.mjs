@@ -1,9 +1,9 @@
-// O que o chat conta quando o dono pergunta de uma tarefa: há quanto tempo ela está onde está, quanto cada etapa trabalhou, quem a devolveu
-// e por quê. Os tempos vão já calculados, porque quem lê é o modelo. Funções puras sobre o card e o diário de eventos.
+// What the chat tells when the owner asks about a task: how long it has been where it is, how long each stage worked, who returned it
+// and why. The times go already computed, because the model reads them. Pure functions over the card and the event log.
 import { cardDaEspera } from "./lugar.mjs";
 import { emAndamento } from "./progresso.mjs";
 
-// Na língua do dono: o modelo copia estas palavras para a resposta.
+// In the owner's language: the model copies these words into the reply.
 export const TEXTOS = Object.freeze({
   pt: {
     etapas: { grill: "entender o pedido (PM)", produto: "plano (PM)", design: "tela (Designer)", aprovacao: "aprovação do plano (dono)", dev: "código (Dev)", review: "revisão (Reviewer)", seguranca: "segurança (Segurança)", qa: "testes (QA)", pr: "PR (Dev)" },
@@ -25,7 +25,7 @@ export const TEXTOS = Object.freeze({
 const MAX_VOLTAS = 5, MAX_ITENS = 5, MAX_ITEM = 300;
 const ms = (v) => { const t = new Date(v ?? NaN).getTime(); return Number.isFinite(t) ? t : null; };
 
-/** "12 min", "1 h 20 min", "2 d 3 h"; '' sem medida. */
+/** "12 min", "1 h 20 min", "2 d 3 h"; '' without a measure. */
 export function duracao(valor, idioma = "pt") {
   if (!Number.isFinite(valor) || valor < 0) return "";
   const m = Math.round(valor / 60_000);
@@ -37,8 +37,8 @@ export function duracao(valor, idioma = "pt") {
 const cortar = (t) => { const s = String(t ?? "").trim(); return s.length > MAX_ITEM ? `${s.slice(0, MAX_ITEM)}…` : s; };
 
 /**
- * `etapas`: as da tela, com o `ms` que os processos de cada uma levaram (etapasDoCard). `pergunta`: há dúvida aberta. `parado`: o dono a pausou.
- * `modo`: { nivel, motivo } (modoDoCard). `limpar`: tira segredo do texto que veio de fora.
+ * `etapas`: the screen ones, with the `ms` each one's processes took (etapasDoCard). `pergunta`: there is an open question. `parado`: the owner paused it.
+ * `modo`: { nivel, motivo } (modoDoCard). `limpar`: strips secrets from text that came from outside.
  */
 export function relatoDoCard({ card, eventos = [], etapas = [], pergunta = false, parado = false, modo = null, limpar = (t) => t, idioma = "pt", agora = Date.now() }) {
   const T = TEXTOS[idioma] ?? TEXTOS.pt, tempo = (v) => duracao(v, idioma), nome = (etapa) => T.etapas[etapa] ?? etapa;
@@ -46,7 +46,7 @@ export function relatoDoCard({ card, eventos = [], etapas = [], pergunta = false
   const rodando = ["grill", "fazendo"].includes(card.estado) && !pergunta;
   const abertas = rodando ? emAndamento(card, eventos) : [], atuais = abertas.length ? abertas : [card.etapa ?? "grill"];
   const comecos = (etapa) => eventos.filter((e) => e.tipo === "etapa" && e.dados?.etapa === etapa && e.dados.nova !== false);
-  // Na fila, parada ou com o dono: desde o último fato do diário que não é aviso nem conta de tokens. Rodando: desde o começo desta rodada.
+  // In the queue, stopped or with the owner: since the last log fact that is not a notice or token count. Running: since the start of this run.
   const mudou = eventos.findLast((e) => !["andamento", "gasto", "aviso", "mensagem", "respondida"].includes(e.tipo))?.quando ?? card.atualizado ?? card.criado;
   const outro = card.estado === "na-fila" ? cardDaEspera(card.motivo) : null, volta = ms(card.retomarEm);
   const situacao = pergunta ? T.pergunta : card.estado === "travou" ? (parado ? T.pausada : T.travada) : T.situacoes[card.estado]

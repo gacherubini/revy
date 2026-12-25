@@ -1,6 +1,6 @@
-// A aba Skills dos Ajustes: cada skill com quem a usa (rostos) e a skill nova. Sem escolha gravada a skill vale para todo
-// agente, inclusive o que for criado depois. A skill nova é escrita na conversa, como sempre: aqui só se diz o nome, o
-// que ela faz e quem usa.
+// The Skills tab of Preferences: each skill with who uses it (faces) and the new skill. Without a stored choice the skill applies to every
+// agent, including ones created later. The new skill is written in chat, as always: here you only give the name, what
+// it does and who uses it.
 import { tx } from './idioma.mjs';
 import { slugDeSkill } from './criar.mjs';
 import { criarJanela } from '/agente-janelas.mjs';
@@ -27,7 +27,7 @@ export async function montarSkills(lugar, dados) {
     pintarCores(lugar);
   };
 
-  // O bloco "Quem usa" das duas janelas. `escolhidos`: null (todos) ou o conjunto de ids. Devolve a leitura do que ficou.
+  // The "Who uses" block of both windows. `escolhidos`: null (all) or the set of ids. Returns the read of what remained.
   function quem(lugarDoBloco, escolhidos) {
     let todos = escolhidos === null;
     const marcados = new Set(escolhidos ?? agentes.map((a) => a.id));
@@ -40,7 +40,7 @@ export async function montarSkills(lugar, dados) {
       const b = ev.target.closest('button'); if (!b) return;
       if (b.dataset.a === 'todos') { todos = !todos; desenhar(); lugarDoBloco.querySelector('[data-a="todos"]').focus(); return; }
       const id = b.dataset.v;
-      // Com "todos" ligado, tocar num rosto tira só ele.
+      // With "all" on, tapping a face removes only it.
       if (todos) { todos = false; marcados.clear(); for (const a of agentes) marcados.add(a.id); }
       if (marcados.has(id)) marcados.delete(id); else marcados.add(id);
       desenhar(); lugarDoBloco.querySelector(`[data-v="${CSS.escape(id)}"]`).focus();
@@ -83,7 +83,7 @@ export async function montarSkills(lugar, dados) {
       try {
         const lista = escolhido();
         if (lista !== null) await guardar(nome, lista);
-        // O texto vai pelo navegador (não pelo endereço): a conversa de criação abre com os dois campos preenchidos.
+        // The text goes through the browser (not the address): the creation conversation opens with both fields filled.
         sessionStorage.setItem(NOVA_SKILL, JSON.stringify({ nome, faz }));
         location.href = '/conversa?criar=skill';
       } catch (e) { falhar(e.message); }

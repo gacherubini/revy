@@ -1,4 +1,4 @@
-// "até 5/10" digitado no Novo fato vira AAAA-MM-DD: o ano é o corrente, ou o próximo se o dia já passou.
+// "até 5/10" typed in New fact becomes YYYY-MM-DD: the year is the current one, or next if the day already passed.
 export function dataDoTexto(texto, hoje = new Date()) {
   const m = texto.match(/\baté\s+(\d{1,2})\/(\d{1,2})/i);
   if (!m) return '';
@@ -13,7 +13,7 @@ export function dataDoTexto(texto, hoje = new Date()) {
   return `${ano}-${String(mes).padStart(2, '0')}-${String(dia).padStart(2, '0')}`;
 }
 
-// "até 5/10" é prazo; um dia solto no fim ("até sexta", "amanhã", "by Friday", "tomorrow") dá a data de uma pendência.
+// "até 5/10" is a deadline; a loose day at the end ("até sexta", "amanhã", "by Friday", "tomorrow") gives the date of a pending item.
 const DIAS = {
   domingo: 0, sunday: 0,
   segunda: 1, monday: 1,

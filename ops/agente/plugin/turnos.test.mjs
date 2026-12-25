@@ -1,6 +1,6 @@
-// A linha por resposta (tabela turnos) pelo plugin de verdade: um subprocesso o registra com uma api de mentira, como em
-// trace.test.mjs, e o registro de respostas vai para a memória. O que mais importa aqui: segredo, comando, caminho e texto de
-// conversa passam por todos os ganchos e nenhum chega à linha.
+// The per-reply line (turnos table) by the real plugin: a subprocess registers it with a fake api, as in
+// trace.test.mjs, and the reply record goes to memory. What matters most here: secret, command, path and conversation
+// text pass through all hooks and none reaches the line.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -12,7 +12,7 @@ import { raizDoMotor } from "../../comum/raizes.mjs";
 
 const url = (...p) => pathToFileURL(join(raizDoMotor(), "ops", ...p)).href;
 
-// `roteiro`: [gancho, ctx, evento] ou ["evento", { runId, stream, data }]. Devolve as linhas da memória. `semMemoria`: sem banco.
+// `roteiro`: [hook, ctx, event] or ["evento", { runId, stream, data }]. Returns the memory lines. `semMemoria`: no database.
 function rodar(t, roteiro, { semMemoria = false } = {}) {
   const ws = mkdtempSync(join(tmpdir(), "plugin-turnos-"));
   t.after(() => rmSync(ws, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
@@ -53,7 +53,7 @@ const CTX = { sessionId: CONVERSA, sessionKey: `agent:ana--zq-inventado-7:explic
 const SEGREDOS = ["sk-ant-api03-SEGREDOSEGREDO", "SENHA_DO_BANCO", "/home/ana/financas.xlsx", "C:\\\\Users\\\\ana", "rm -rf", "minha mensagem secreta", "resposta confidencial", "ana@exemplo.com", "Carlos Cliente"];
 const TUDO = SEGREDOS.join(" | ").replaceAll("\\\\", "\\");
 
-test("resposta com ferramentas: uma linha, com a hora do `inicio` dos passos, e nenhum segredo, comando, caminho ou texto nela", (t) => {
+test("answer with tools: one line, with steps `inicio` time, and no secret, command, path or text in it", (t) => {
   const uso = { input: 100, output: 20, cacheRead: 3000, cacheWrite: 0 };
   const tool = (toolCallId, toolName, params) => ({ toolName, toolCallId, params, durationMs: 40, result: { content: [{ type: "text", text: TUDO }] } });
   const chamadas = [tool("c1", "exec", { command: `cat ${TUDO}` }), tool("c2", "read", { path: "/home/ana/financas.xlsx" }), { ...tool("c3", "ferramenta_nova", { x: TUDO }), error: TUDO }, tool("c4", "brain_ana__perguntar_ao_agente", { agente: "Carlos Cliente", pedido: TUDO })];
@@ -75,7 +75,7 @@ test("resposta com ferramentas: uma linha, com a hora do `inicio` dos passos, e 
   for (const s of SEGREDOS) assert.ok(!JSON.stringify(linhas).includes(s), s);
 });
 
-test("falha, parada e nova tentativa: o erro cru do provedor não fica, e o Parar não é falha", (t) => {
+test("failure, stop and retry: raw provider error does not stay, and Stop is not failure", (t) => {
   const c = (runId) => ({ ...CTX, runId }), abrir = (runId) => ["llm_input", c(runId), { provider: "p", model: "m", prompt: TUDO }];
   const { linhas } = rodar(t, [
     abrir("r1"), ["agent_end", c("r1"), { success: false, error: `HTTP 503 ${TUDO}`, messages: [] }],
@@ -85,7 +85,7 @@ test("falha, parada e nova tentativa: o erro cru do provedor não fica, e o Para
   for (const s of SEGREDOS) assert.ok(!JSON.stringify(linhas).includes(s), s);
 });
 
-test("sem banco o plugin segue igual: passos gravados, nenhuma linha, nenhum aviso", (t) => {
+test("without database plugin goes on equal: steps written, no line, no warning", (t) => {
   const { linhas, avisos, passos } = rodar(t, [["llm_input", CTX, {}], ["agent_end", CTX, { success: true, messages: [] }], ["llm_output", CTX, {}]], { semMemoria: true });
   assert.deepEqual([linhas, avisos], [[], []]);
   assert.deepEqual(passos(CONVERSA).filter((e) => e.tipo !== "modelo").map((e) => e.tipo), ["inicio", "resumo", "fim"]);

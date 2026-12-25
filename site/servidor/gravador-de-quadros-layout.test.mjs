@@ -1,5 +1,5 @@
-// O gravador de quadros mede o que foi pintado: conteúdo que cresce e é preso no fim antes da pintura não é pulo, por mais lento que
-// o quadro seja; conversa que sai do fim de verdade é.
+// Frame recorder measures what was painted: content growing and pinned at end before paint is no jump, however slow
+// the frame; conversation truly leaving end is.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { chromium } from 'playwright';
@@ -20,8 +20,8 @@ async function medir(t, prende) {
   }, prende);
   await p.evaluate(GRAVADOR);
   await p.waitForTimeout(200);
-  // Cresce logo depois de um quadro (a mensagem do MessageChannel chega antes dos timers), e o quadro seguinte demora: é o que a
-  // máquina ocupada faz.
+  // Grows right after a frame (MessageChannel message arrives before timers), and next frame is slow: what
+  // busy machine does.
   await p.evaluate(async () => {
     const d = document.getElementById('d'), canal = new MessageChannel(), lento = () => { const t = performance.now(); while (performance.now() - t < 160); };
     canal.port1.onmessage = () => { d.style.height = `${d.offsetHeight + 60}px`; };
@@ -32,9 +32,9 @@ async function medir(t, prende) {
   });
   return analisarQuadros(await p.evaluate(() => window.__quadros)).foraDoFim;
 }
-test('gravador: o que é preso no fim antes da pintura não conta como pulo, mesmo com o quadro lento', { skip: !CHROME }, async (t) => {
+test('recorder: what is stuck to end before paint does not count as jump, even with slow frame', { skip: !CHROME }, async (t) => {
   assert.deepEqual(await medir(t, true), []);
 });
-test('gravador: a conversa que sai do fim conta', { skip: !CHROME }, async (t) => {
+test('recorder: conversation leaving end counts', { skip: !CHROME }, async (t) => {
   assert.ok((await medir(t, false)).length > 0);
 });

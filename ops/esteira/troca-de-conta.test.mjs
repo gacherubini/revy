@@ -1,4 +1,4 @@
-// Trocar a conta do Claude de uma tarefa: na fila, parada pelo limite, com a etapa rodando e com o login vencido.
+// Switching a task's Claude account: queued, stopped by limit, with stage running and with expired login.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { bancoDeTeste, semBanco } from "../testes/banco-teste.mjs";
@@ -13,7 +13,7 @@ const limite = () => Object.assign(new Error("limite"), { limite: { tipo: "five_
 const semLogin = () => ({ erro: "O login do Claude expirou.", fraseDoPainel: true, semLogin: true });
 const parada = async (banco, numero) => contaParada(await lerCard(banco, numero), await (await import("./cards.mjs")).eventos(banco, numero));
 const andamentos = async (banco, numero) => (await tipos(banco, numero, "andamento")).map((e) => e.dados.texto).filter((t) => t.startsWith("Conta"));
-// Como o painel deixa uma conta nova: a pasta dela com as skills e o histórico da pessoal.
+// How the dashboard leaves a new account: its folder with skills and personal history.
 function montarCom(t, banco, mais = {}) {
   const m = montar(t, banco, { contas: CONTAS, ...mais });
   prepararPasta("trabalho", m.home);
@@ -22,7 +22,7 @@ function montarCom(t, banco, mais = {}) {
 const trocar = (m, numero, conta = "trabalho") => m.esteira.trocarConta({ numero, conta, pessoa: "gustavo" });
 const contasDas = (m) => m.chamadas.map((c) => c.card.conta);
 
-test("na fila pelo limite: trocar a conta tira a espera e o card roda já na outra", { skip: semBanco }, async (t) => {
+test("queued by limit: switching account removes wait and card runs on other at once", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const agora = Date.now();
   const m = montarCom(t, banco, { uso: { pessoal: { janelas: { cincoHoras: { uso: 1, renovaEm: agora + 3_600_000 } }, lidoEm: agora } } });
@@ -37,7 +37,7 @@ test("na fila pelo limite: trocar a conta tira a espera e o card roda já na out
   assert.deepEqual(await andamentos(banco, card.numero), ["Conta trocada para trabalho; sigo agora."]);
 });
 
-test("etapa parada pelo limite: a outra conta retoma a mesma sessão, com o WIP guardado", { skip: semBanco }, async (t) => {
+test("stage stopped by limit: other account resumes same session, with WIP stored", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const m = montarCom(t, banco, { rodar: { dev: (o) => { if (o.card.conta === "pessoal") throw limite(); return DEV; } } });
   const card = await cardEm(m, banco, { conta: "pessoal" });
@@ -53,7 +53,7 @@ test("etapa parada pelo limite: a outra conta retoma a mesma sessão, com o WIP 
 });
 
 for (const [nome, fim] of [["o limite", () => { throw limite(); }], ["o login vencido", semLogin]]) {
-  test(`trocada com a etapa rodando, ${nome} da conta antiga não segura o card: ele segue na nova`, { skip: semBanco }, async (t) => {
+  test(`switched with stage running,${nome} of old account does not hold card: it goes on new`, { skip: semBanco }, async (t) => {
     const banco = await bancoDeTeste(t, { migrado: true });
     let soltar;
     const solto = new Promise((ok) => { soltar = ok; });
@@ -75,7 +75,7 @@ for (const [nome, fim] of [["o limite", () => { throw limite(); }], ["o login ve
   });
 }
 
-test("login vencido: o card que travou e o que esperava na fila andam na outra conta", { skip: semBanco }, async (t) => {
+test("expired login: blocked card and queued one move on other account", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const m = montarCom(t, banco, { rodar: { dev: (o) => (o.card.conta === "pessoal" ? semLogin() : DEV) } });
   const [a, b] = [await cardEm(m, banco, { conta: "pessoal" }), await cardEm(m, banco, { conta: "pessoal" })];
@@ -89,7 +89,7 @@ test("login vencido: o card que travou e o que esperava na fila andam na outra c
   assert.deepEqual([(await lerCard(banco, a.numero)).estado, (await lerCard(banco, b.numero)).estado], ["pr-pronta", "pr-pronta"]);
 });
 
-test("travado por outro motivo: trocar a conta não retoma sozinho", { skip: semBanco }, async (t) => {
+test("blocked by other reason: switching account does not resume alone", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const m = montarCom(t, banco);
   const card = await cardEm(m, banco, { estado: "travou", motivo: "a mesma falha 3 vezes", conta: "pessoal" });
@@ -99,7 +99,7 @@ test("travado por outro motivo: trocar a conta não retoma sozinho", { skip: sem
   assert.equal(m.chamadas.length, 0);
 });
 
-test("recusas: conta que não existe, card de outra pessoa, card fechado e card no DeepSeek", { skip: semBanco }, async (t) => {
+test("refusals: missing account, another person's card, closed card and DeepSeek card", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const m = montarCom(t, banco);
   const card = await cardEm(m, banco, { conta: "pessoal" });

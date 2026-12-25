@@ -14,7 +14,7 @@ async function fixture(t) {
 }
 const respondeOk = (pedidos) => async (url) => { pedidos.push(url); return { ok: true, status: 200, json: async () => ({ ok: true, result: { username: 'gustavo_bot' } }) }; };
 
-test('getMe fica em cache por 5 minutos e volta a perguntar depois', async t => {
+test('getMe cached 5 minutes, asks again after', async t => {
   const raiz = await fixture(t);
   const pedidos = []; let agora = 1_000_000;
   const tg = criarTelegram({ raiz, ambiente: { TELEGRAM_BOT_TOKEN: '1:segredo' }, buscar: respondeOk(pedidos), agora: () => agora });
@@ -25,13 +25,13 @@ test('getMe fica em cache por 5 minutos e volta a perguntar depois', async t => 
   assert.equal(pedidos.length, 2);
 });
 
-test('sem token não há pedido: desconectado', async t => {
+test('without token no request: offline', async t => {
   const raiz = await fixture(t);
   const tg = criarTelegram({ raiz, ambiente: {}, buscar: async () => assert.fail('sem token não chama a API') });
   assert.deepEqual(await tg.estado(), { conectado: false, bot: null, ultimoEnvio: null });
 });
 
-test('ultimoEnvio é a última rotina entregue do crons.log', async t => {
+test('ultimoEnvio is last delivered routine of crons.log', async t => {
   const raiz = await fixture(t);
   const linhas = [
     { quando: '2026-11-28T10:00:00.000Z', id: 'a', entregue: true },

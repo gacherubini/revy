@@ -1,13 +1,13 @@
-// Sinais de aprendizado (spec do banco, seção 8): o que o uso mostra sem pedir nada à pessoa.
-// Recusa de "sim", recusa na fila (com motivo), registrar_falha, turno cortado, pergunta reformulada
-// logo depois e a própria reflexão noturna. Quem lê: a reflexão noturna e a colheita semanal.
+// Learning signals (database spec, section 8): what usage shows without asking the person anything.
+// A refused "yes", a refusal in the queue (with reason), registrar_falha, a cut turn, a question rephrased
+// right after and the nightly reflection itself. Readers: the nightly reflection and the weekly harvest.
 //
-// Gravar é melhor esforço: banco fora ou não configurado não pode atrapalhar quem gerou o sinal.
+// Writing is best effort: a database down or not configured must not disturb whoever generated the signal.
 import { resolve } from "node:path";
 import { bancoPreguicoso, urlDoBanco } from "../comum/banco.mjs";
 
 export const TIPOS = ["recusa_sim", "recusa_fila", "falha", "cortado", "reformulada", "reflexao"];
-// Pergunta reformulada: parecida com a anterior da mesma pessoa, em até 5 min.
+// Rephrased question: similar to the previous one of the same person, within 5 min.
 export const JANELA_REFORMULADA_MS = 5 * 60 * 1000;
 export const LIMIAR_PARECIDA = 0.5;
 
@@ -25,7 +25,7 @@ export function sinaisNoBanco(abrirBanco) {
   };
 }
 
-// Um registro por raiz, aberto no primeiro sinal. Sem BRAIN_DB_URL não grava (testes, máquina sem banco).
+// One recorder per root, opened on the first signal. Without BRAIN_DB_URL it does not write (tests, machine without database).
 const porRaiz = new Map();
 export function sinaisDe(raiz) {
   const chave = resolve(raiz);
@@ -38,7 +38,7 @@ export async function registrarSinal(raiz, sinal) {
   try { await sinaisDe(raiz)?.registrar(sinal); return true; } catch { return false; }
 }
 
-// Semelhança por trigramas (o pg_trgm, feito aqui para não depender da extensão em cada schema de teste).
+// Trigram similarity (pg_trgm, done here so as not to depend on the extension in every test schema).
 function trigramas(texto) {
   const t = ` ${String(texto).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, " ").trim()} `;
   const s = new Set();
@@ -53,14 +53,14 @@ export function semelhanca(a, b) {
   return comuns / (x.size + y.size - comuns);
 }
 
-// A nova pergunta é a anterior (`{ texto, quando }`) refeita? Mesma regra no painel e no Telegram.
+// Is the new question the previous one (`{ texto, quando }`) redone? Same rule on the dashboard and Telegram.
 export function refeita(antes, texto, agora) {
   if (!antes || agora < antes.quando || agora - antes.quando > JANELA_REFORMULADA_MS || !texto.trim()) return null;
   const s = semelhanca(antes.texto, texto);
   return s >= LIMIAR_PARECIDA ? { anterior: antes.texto.slice(0, 300), semelhanca: Math.round(s * 100) / 100 } : null;
 }
 
-// Lembra a última pergunta de cada pessoa neste processo. `ver` diz se a nova é a mesma pergunta refeita.
+// Remembers each person's last question in this process. `ver` says whether the new one is the same question redone.
 export function detectorDeReformulacao() {
   const ultima = new Map();
   return (pessoa, texto, agora = Date.now()) => {

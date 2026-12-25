@@ -1,5 +1,5 @@
-// Inglês dos pedidos de aprovação (ops/aprovacao/aprovacao.mjs): o título, o rótulo e o lugar. O pedido é gravado em
-// português, que é o que o servidor compara; aqui só se traduz na hora de mostrar (txDado no painel, txFrase no Telegram).
+// English of approval requests (ops/aprovacao/aprovacao.mjs): title, label and place. The request is written in
+// Portuguese, which the server compares; here only translated at show time (txDado on dashboard, txFrase on Telegram).
 const VERBOS = {
   enviar: 'send', responder: 'reply to', encaminhar: 'forward', 'criar um rascunho': 'create a draft of', criar: 'create', adicionar: 'add', inserir: 'insert',
   atualizar: 'update', editar: 'edit', alterar: 'change', apagar: 'delete', remover: 'remove', 'mandar para a lixeira': 'trash', mover: 'move',
@@ -12,7 +12,7 @@ const TIMESHEET = {
   'rejeitar as férias': 'reject the vacation', 'lançar uma despesa': 'record an expense', 'aprovar a despesa': 'approve the expense',
   'rejeitar a despesa': 'reject the expense', 'lançar um bônus': 'record a bonus', 'editar o bônus': 'edit the bonus', 'apagar o bônus': 'delete the bonus',
 };
-// O que vem depois de "Você quer": cada um vale na pergunta inteira e solto ("não pôde mandar um e-mail").
+// What comes after "Você quer": each counts in the whole question and alone ("não pôde mandar um e-mail").
 const ACOES = {
   'responder o e-mail': 'reply to the email', 'encaminhar o e-mail': 'forward the email', 'mandar um e-mail': 'send an email', 'criar um rascunho de e-mail': 'create an email draft',
   'responder o e-mail para {0}': 'reply to the email to {0}', 'encaminhar o e-mail para {0}': 'forward the email to {0}', 'mandar um e-mail para {0}': 'send an email to {0}',
@@ -25,7 +25,7 @@ const ACOES = {
 };
 export default {
   ...Object.fromEntries(Object.entries(ACOES).flatMap(([pt, en]) => [[`Você quer ${pt}?`, `Do you want to ${en}?`], [pt, en]])),
-  // O nome da ação sem os dados dela, como a rotina a descreve (fraseDaTool).
+  // The action name without its data, as the routine describes it (fraseDaTool).
   ...Object.fromEntries(['responder o e-mail', 'encaminhar o e-mail', 'mandar um e-mail', 'criar um rascunho de e-mail', 'compartilhar o arquivo'].map((pt) => [`${pt} pelo {0}`, `${ACOES[pt]} through {0}`])),
   ...Object.fromEntries(Object.entries(VERBOS).map(([pt, en]) => [`${pt} no {0}`, `${en.replace(/ (to|of)$/, '')} in {0}`])),
   'Usar o navegador: {0}': 'Use the browser: {0}', 'Clicar em "{0}"': 'Click "{0}"', 'Rodar código na página': 'Run code on the page', 'Enviar arquivo pela página': 'Upload a file through the page',
@@ -34,14 +34,14 @@ export default {
   'confirmar um aviso do site': 'confirm a notice on the site', 'preencher um formulário do site': 'fill in a form on the site',
   'Enviar o review da #{0}': 'Send the review of #{0}', 'Liberar a rotina "{0}" para {1}': 'Allow the routine "{0}" to {1}',
   'Rodar a rotina "{0}" nos {1} itens que já esperavam': 'Run the routine "{0}" on the {1} items that were already waiting',
-  // Onde e rótulos dos detalhes.
+  // Where and detail labels.
   'Google Agenda': 'Google Calendar', 'Navegador · seu Chrome': 'Browser · your Chrome', 'Seu WhatsApp': 'Your WhatsApp', 'Script de skill (roda na máquina)': 'Skill script (runs on the machine)',
   Rotina: 'Routine', Para: 'To', Convidados: 'Guests', 'Cópia': 'Cc', 'Permissão': 'Permission', Assunto: 'Subject', 'Título': 'Title', Nome: 'Name', Arquivo: 'File', Arquivos: 'Files',
   'Início': 'Start', Fim: 'End', Data: 'Date', Valor: 'Amount', Horas: 'Hours', Obra: 'Site', 'Conteúdo': 'Content', Conta: 'Account', Projeto: 'Project', Tarefa: 'Task', Texto: 'Text',
   Pessoa: 'Person', 'Vai para': 'Moves to', 'A anterior vai para': 'The previous one moves to', Etapa: 'Stage', Prioridade: 'Priority', Prazo: 'Deadline', 'Responsáveis': 'Owners',
   Adicionar: 'Add', Tirar: 'Remove', Motivo: 'Reason', 'Descrição': 'Description', Nota: 'Note', Item: 'Item', Elemento: 'Element', 'Código': 'Code', Comando: 'Command',
   'Comentários': 'Comments', Dispara: 'Triggers', Mensagem: 'Message', 'Ação que ficou de fora': 'Action left out', 'Itens que já esperavam': 'Items already waiting',
-  // Para onde a ação vai (ops/aprovacao/destinos-do-cartao.mjs).
+  // Where the action goes (ops/aprovacao/destinos-do-cartao.mjs).
   'Cópia oculta': 'Bcc', Canal: 'Channel', Comunidade: 'Community', Imagem: 'Image', 'Repositório': 'Repository', Agenda: 'Calendar', Pasta: 'Folder', 'Página': 'Page', 'Quem pode ver': 'Who can see it',
   'público': 'public', 'só quem tem acesso': 'only people with access',
   // Merge and test release (ops/open-source/requests.mjs).

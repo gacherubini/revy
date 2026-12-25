@@ -20,7 +20,7 @@ const n1 = [{ acao: "a", nivel: 1 }];
 const n2 = [{ acao: "a", nivel: 2, tools: ["composio__LISTAR", "composio__ENVIAR"] }];
 const n3 = [{ acao: "a", nivel: 3 }];
 
-test("executar: devolve o JSON e registra o uso como leitura", async () => {
+test("executar: returns JSON and records use as read", async () => {
   const raiz = raizCom(n1, "const e = await entrada(); responder({ dobro: e.x * 2 });");
   const uso = usoEmMemoria(); usarUso(raiz, uso);
   const t = await executar(raiz, { pessoa: "ana", skill: "demo", acao: "a", entrada: { x: 3 } });
@@ -29,7 +29,7 @@ test("executar: devolve o JSON e registra o uso como leitura", async () => {
   assert.deepEqual([l.alvo, l.tipo, l.modo, l.resultado], ["demo/a", "script", "leitura", "ok"]);
 });
 
-test("executar: erro do script e skill inexistente viram texto e uso", async () => {
+test("executar: script error and missing skill become text and use", async () => {
   const raiz = raizCom(n1, "throw new Error('boom');");
   const uso = usoEmMemoria(); usarUso(raiz, uso);
   assert.match(await executar(raiz, { pessoa: "ana", skill: "demo", acao: "a", entrada: {} }), /^Erro no script: /);
@@ -37,14 +37,14 @@ test("executar: erro do script e skill inexistente viram texto e uso", async () 
   assert.deepEqual((await uso.daPessoa("ana")).map((l) => l.resultado).reverse(), ["erro", "barrado"]);
 });
 
-test("executar: saída grande é cortada", async () => {
+test("executar: big output cut", async () => {
   const raiz = raizCom(n1, "responder({ t: 'x'.repeat(50000) });");
   usarUso(raiz, usoEmMemoria());
   const t = await executar(raiz, { pessoa: "ana", skill: "demo", acao: "a", entrada: {} });
   assert.ok(t.length < 20_100 && /cortado/.test(t));
 });
 
-test("nível 2: ponte injetada responde; tool recusada vira erro e uso barrado", async () => {
+test("level 2: injected bridge answers; refused tool becomes error and barred use", async () => {
   const raiz = raizCom(n2, "await entrada(); const h = await ponte('composio__LISTAR', {}); responder({ h });");
   const uso = usoEmMemoria(); usarUso(raiz, uso);
   const ok = await executar(raiz, { pessoa: "ana", skill: "demo", acao: "a", entrada: {}, ponte: async () => [1, 2] });
@@ -56,7 +56,7 @@ test("nível 2: ponte injetada responde; tool recusada vira erro e uso barrado",
   assert.equal((await uso.daPessoa("ana"))[0].resultado, "barrado");
 });
 
-test("ponte: só leitura, só quem pode, só o listado", async () => {
+test("bridge: read only, only who may, only listed", async () => {
   const raiz = mkdtempSync(join(tmpdir(), "raiz-"));
   const chamadas = [];
   const integracoes = { composio: { modo: "leitura", url: "${U}", headers: {}, tools: ["GMAIL_FETCH_EMAILS"] }, outra: { url: "${U}", tools: ["LISTAR", "ENVIAR"] } };
@@ -74,7 +74,7 @@ const aprovacoes = [{ por: "vanusa", papel: "dono", quando: "2026-10-23T12:00:00
 const aprovar = (raiz) => registrarAprovacao(raiz, "demo", "a", { proposta: "p1", aprovacoes, agora: Date.parse("2026-10-23T12:01:00Z") });
 const rodar = (raiz) => { usarUso(raiz, usoEmMemoria()); return executar(raiz, { pessoa: "gustavo", skill: "demo", acao: "a", entrada: {} }); };
 
-test("nível 3: sem aprovação da versão atual não roda nem pede sim", async () => {
+test("level 3: without current version approval neither runs nor asks yes", async () => {
   const raiz = raizCom(n3, "responder({ ok: true });");
   assert.equal(simDoScript(raiz, "demo", "a", {}), null);
   assert.match(await rodar(raiz), /não foi aprovada/);
@@ -84,7 +84,7 @@ test("nível 3: sem aprovação da versão atual não roda nem pede sim", async 
   assert.match(await rodar(raiz), /não foi aprovada/);
 });
 
-test("nível 3: mudar as chaves declaradas também derruba a aprovação", () => {
+test("level 3: changing declared keys also drops approval", () => {
   const raiz = raizCom(n3, "responder({});");
   aprovar(raiz);
   assert.ok(simDoScript(raiz, "demo", "a", {}));
@@ -93,7 +93,7 @@ test("nível 3: mudar as chaves declaradas também derruba a aprovação", () =>
   assert.equal(estadoDosScripts(raiz, "demo")[0].aprovacao, null);
 });
 
-test("nível 3: revogar corta até nova aprovação; só dono revoga", async () => {
+test("level 3: revoking cuts until new approval; only owner revokes", async () => {
   const raiz = raizCom(n3, "responder({});");
   aprovar(raiz);
   assert.throws(() => revogarScript(raiz, "demo", "a", { por: "ana", ehDono: (p) => p === "gustavo" }), /só um dono/);
@@ -104,7 +104,7 @@ test("nível 3: revogar corta até nova aprovação; só dono revoga", async () 
   assert.equal(estadoDosScripts(raiz, "demo")[0].bloqueio, null);
 });
 
-test("estado dos scripts: quem aprovou, contagem e o que passa sozinho", () => {
+test("scripts status: who approved, count and what passes alone", () => {
   const raiz = raizCom(n3, "responder({});");
   aprovar(raiz);
   for (let i = 0; i < EXECUCOES_COM_SIM; i++) contarScript(raiz, "demo", "a");
@@ -116,7 +116,7 @@ test("estado dos scripts: quem aprovou, contagem e o que passa sozinho", () => {
   assert.deepEqual(estadoDosScripts(raizCom(n1, ""), "demo"), [{ acao: "a", nivel: 1, tools: [], chaves: [] }]);
 });
 
-test("nível 3: pede sim até 5 execuções; liberação e versão do código", async () => {
+test("level 3: asks yes up to 5 runs; release and code version", async () => {
   const raiz = raizCom(n3, "responder({});");
   const dono = { por: "gustavo", ehDono: (p) => p === "gustavo" };
   assert.throws(() => liberarScript(raiz, "demo", "a", dono), /não foi aprovada/);
@@ -128,19 +128,19 @@ test("nível 3: pede sim até 5 execuções; liberação e versão do código", 
   assert.ok(simDoScript(raiz, "demo", "a", {}));
   assert.throws(() => liberarScript(raiz, "demo", "a", { ...dono, por: "ana" }), /só um dono/);
   contarScript(raiz, "demo", "a");
-  assert.equal(simDoScript(raiz, "demo", "a", {}), null); // depois de 5, passa sozinho (igual às rotinas)
+  assert.equal(simDoScript(raiz, "demo", "a", {}), null); // after 5, passes by itself (same as routines)
   liberarScript(raiz, "demo", "a", dono);
   writeFileSync(join(raiz, "Skills", "demo", "scripts", "a.mjs"), "// outro código\n");
-  assert.equal(simDoScript(raiz, "demo", "a", {}), null); // versão nova sem aprovação: barrada, sem cartão
+  assert.equal(simDoScript(raiz, "demo", "a", {}), null); // new version without approval: barred, without card
   aprovar(raiz);
   assert.ok(simDoScript(raiz, "demo", "a", {}));
   assert.equal(aprovadasDoScript(raiz, "demo", "a"), 0);
-  // níveis 1 e 2 nunca pedem sim
+  // levels 1 and 2 never ask yes
   assert.equal(simDoScript(raizCom(n1, ""), "demo", "a", {}), null);
   assert.equal(simDoScript(raizCom(n2, ""), "demo", "a", {}), null);
 });
 
-test("gancho: brain_<pessoa>__rodar de nível 3 vira pedido, passa uma vez após o sim; sem sim passa direto", async () => {
+test("hook: level 3 brain_<person>__rodar becomes request, passes once after yes; without yes passes directly", async () => {
   assert.ok(ehRodar("brain_ana__rodar") && ehRodar("brain__rodar") && !ehRodar("brain_ana__ler"));
   const raiz = raizCom(n3, "responder({});");
   aprovar(raiz);
@@ -156,7 +156,7 @@ test("gancho: brain_<pessoa>__rodar de nível 3 vira pedido, passa uma vez após
   assert.equal((await conferir(reg, { ...chamada, sim: null }, 1004)).passa, true);
 });
 
-// Ponte da Composio com o módulo de pessoas: o script só usa conta que a pessoa que o roda pode usar.
+// Composio bridge with people module: script only uses account the person running it may use.
 function composioFalsa({ ligado = true, registro }) {
   const raiz = mkdtempSync(join(tmpdir(), "raiz-"));
   mkdirSync(join(raiz, "config"), { recursive: true });
@@ -175,7 +175,7 @@ function composioFalsa({ ligado = true, registro }) {
 }
 const C = (dona, apelido) => ({ toolkit: "gmail", dona, apelido });
 
-test("ponte da Composio, pessoas ligado: com uma conta permitida usa só ela, e a de outro dono nunca", async () => {
+test("Composio bridge, people on: with one allowed account uses only it, never another owner's", async () => {
   const { ponte, executadas } = composioFalsa({ registro: { g_emp: C("empresa", "Contato"), g_cris: C("cris", "Da Cris") } });
   assert.deepEqual(await ponte("bia")("composio__GMAIL_FETCH_EMAILS", {}), { ok: 1 });
   assert.equal(executadas[0].account, "g_emp");
@@ -183,7 +183,7 @@ test("ponte da Composio, pessoas ligado: com uma conta permitida usa só ela, e 
   assert.equal(executadas.length, 1);
 });
 
-test("ponte da Composio, pessoas ligado: com várias e sem escolha usa a da empresa se for uma só; senão pede `conta`", async () => {
+test("Composio bridge, people on: with several and no choice uses company one if single; else asks `conta`", async () => {
   const { ponte, executadas } = composioFalsa({ registro: { g_emp: C("empresa", "Contato"), g_bia: C("bia", "Da Bia"), g_emp2: C("empresa", "Vendas") } });
   await assert.rejects(ponte("bia")("composio__GMAIL_FETCH_EMAILS", {}), /conta/);
   assert.equal(executadas.length, 0);
@@ -195,14 +195,14 @@ test("ponte da Composio, pessoas ligado: com várias e sem escolha usa a da empr
   assert.equal(so.executadas.length, 1);
 });
 
-test("ponte da Composio, pessoas ligado: sem conta permitida recusa com erro claro; colaborador é recusado", async () => {
+test("Composio bridge, people on: without allowed account refuses with clear error; collaborator refused", async () => {
   const { ponte, executadas } = composioFalsa({ registro: { g_cris: C("cris", "Da Cris"), g_sem: C(null, "Sem dona") } });
   await assert.rejects(ponte("bia")("composio__GMAIL_FETCH_EMAILS", {}), /nenhuma conta liberada/i);
   await assert.rejects(ponte("ana")("composio__GMAIL_FETCH_EMAILS", {}), new RegExp(RECUSA));
   assert.equal(executadas.length, 0);
 });
 
-test("ponte da Composio, pessoas desligado: a chamada segue sem `account`, como antes", async () => {
+test("Composio bridge, people off: call goes without `account`, as before", async () => {
   const { ponte, executadas } = composioFalsa({ ligado: false, registro: { g_cris: C("cris", "Da Cris") } });
   assert.deepEqual(await ponte("bia")("composio__GMAIL_FETCH_EMAILS", {}), { ok: 1 });
   assert.deepEqual(executadas[0], { tool_slug: "GMAIL_FETCH_EMAILS", arguments: {} });

@@ -7,7 +7,7 @@ const ev = (id, tipo, dados = {}) => ({ id, tipo, dados, quando: `t${id}` });
 const Q = (id, question = "Qual cor?") => ({ id, perguntas: [{ question, options: [{ label: "Azul" }] }] });
 const tipos = (l) => l.map((a) => a.tipo);
 
-test("papéis: cada etapa é de alguém; a revisão pode ter dois; pronta não é de ninguém", () => {
+test("roles: each stage is someone's; review may have two; ready is nobody's", () => {
   const nomes = (c, e) => papeisDe(c, e).map((p) => p.nome);
   assert.deepEqual(nomes(card({ estado: "grill", etapa: "grill" })), ["PM"]);
   assert.deepEqual(nomes(card({ estado: "grill", etapa: "produto" })), ["PM"]);
@@ -19,7 +19,7 @@ test("papéis: cada etapa é de alguém; a revisão pode ter dois; pronta não �
   for (const estado of ["pr-pronta", "feito", "cancelado", "conferir"]) assert.deepEqual(nomes(card({ estado })), []);
 });
 
-test("a ação aberta: uma só, e nenhuma quando o trabalho anda sozinho", () => {
+test("open action: one only, and none when work runs alone", () => {
   assert.equal(acaoDe(card()), null);
   assert.deepEqual(acaoDe(card({ estado: "grill" }), { pergunta: Q("q1") }), { tipo: "responder", pergunta: Q("q1") });
   assert.deepEqual(acaoDe(card({ estado: "spec-para-aprovar" })), { tipo: "aprovar" });
@@ -28,20 +28,20 @@ test("a ação aberta: uma só, e nenhuma quando o trabalho anda sozinho", () =>
   assert.deepEqual(acaoDe(card({ estado: "pr-pronta", pr: "u" })), { tipo: "pr", pr: "u" });
 });
 
-test("avisos: um por fato, na ordem; devolvida pela revisão não aparece", () => {
+test("notices: one per fact, in order; returned by review does not show", () => {
   const l = avisosDoCard(card({ estado: "pr-pronta", pr: "u" }), [ev(1, "etapa", { etapa: "grill" }), ev(2, "pergunta", Q("q1")), ev(3, "resposta", { id: "q1", respostas: { "Qual cor?": "Azul" } }),
     ev(4, "fato", { estado: "spec-para-aprovar" }), ev(5, "aprovado"), ev(6, "etapa", { etapa: "dev" }), ev(7, "volta", { origem: "review" }), ev(8, "barrou", { etapa: "review", barrou: true }), ev(9, "fato", { estado: "pr-pronta", pr: "u" })]);
   assert.deepEqual(tipos(l), ["criada", "duvida", "plano", "pr-pronta"]);
   assert.deepEqual(l.map((a) => a.aberto), [false, false, false, true]);
   assert.deepEqual(l[1].respostas, { "Qual cor?": "Azul" });
   assert.equal(l[1].papel.nome, "PM");
-  // Quando o dono respondeu e quando aprovou: a tela põe a linha dessa hora na conversa.
+  // When the owner answered and approved: the screen puts that time's line in the conversation.
   assert.deepEqual(l.map((a) => [a.fechado ?? null, a.aprovado ?? null]), [[null, null], [ev(3).quando, null], [ev(5).quando, true], [null, null]]);
   assert.equal(l[3].pr, "u");
   assert.equal(new Set(l.map((a) => a.id)).size, 4);
 });
 
-test("avisos: a pergunta refeita depois do reinício é a mesma dúvida, com o id novo; outra pergunta é outra", () => {
+test("notices: question remade after restart is same doubt, with new id; another question is another", () => {
   const eventos = [ev(1, "pergunta", Q("q1")), ev(2, "etapa", { etapa: "grill" }), ev(3, "pergunta", Q("q2"))];
   const l = avisosDoCard(card({ estado: "grill", etapa: "grill" }), eventos, { pergunta: { id: "q2" } }).filter((a) => a.tipo === "duvida");
   assert.equal(l.length, 1);
@@ -50,32 +50,32 @@ test("avisos: a pergunta refeita depois do reinício é a mesma dúvida, com o i
   assert.equal(avisosDoCard(card(), [ev(1, "pergunta", Q("q1")), ev(2, "resposta", { id: "q1", respostas: { a: "b" } }), ev(3, "pergunta", Q("q2"))]).filter((a) => a.tipo === "duvida").length, 2, "já respondida: perguntar de novo é outra dúvida");
 });
 
-test("avisos: travou leva o motivo limpo e quem estava com ela; destravada, fecha", () => {
+test("notices: blocked carries clean reason and who had it; unblocked, closes", () => {
   const eventos = [ev(1, "etapa", { etapa: "qa" }), ev(2, "fato", { estado: "travou", motivo: "token abc" })];
   const [, t] = avisosDoCard(card({ estado: "travou", etapa: "qa" }), eventos, { limpar: (x) => x.replace("abc", "•••") });
   assert.deepEqual([t.tipo, t.motivo, t.papel.nome, t.aberto], ["travou", "token •••", "QA", true]);
   assert.equal(avisosDoCard(card({ estado: "fazendo" }), eventos)[1].aberto, false);
 });
 
-test("avisos: cada merge é um aviso, pelo botão ou pelo GitHub, com a PR dele e se já está no ar", () => {
+test("notices: each merge is a notice, by button or GitHub, with its PR and whether live", () => {
   const url = (n) => `https://github.com/a/b/pull/${n}`, feito = card({ estado: "feito", pr: url(2) });
   const naMain = (eventos) => avisosDoCard(feito, eventos).filter((a) => a.tipo === "na-main").map((a) => [a.quando, a.pr, a.noAr ?? false]);
   const botao = [ev(1, "fato", { estado: "pr-pronta", pr: url(1) }), ev(2, "main", { commit: "abc" }), ev(3, "entrou", { commit: "abcdef", por: "main" })];
   assert.deepEqual(naMain(botao), [["t2", url(1), false]], "os dois eventos do botão são um merge só");
   assert.deepEqual(naMain([ev(1, "fato", { estado: "pr-pronta", pr: url(1) }), ev(2, "feito"), ev(3, "entrou", { por: "pr" })]), [["t3", url(1), false]]);
-  // O dono pediu um ajuste depois do merge: a PR nova é outro cartão.
+  // The owner asked a tweak after merge: the new PR is another card.
   const dois = [...botao, ev(4, "no-ar"), ev(5, "volta", { origem: "dono" }), ev(6, "fato", { estado: "pr-pronta", pr: url(2) }), ev(7, "entrou", { por: "pr" })];
   assert.deepEqual(naMain(dois), [["t2", url(1), true], ["t7", url(2), false]]);
   assert.deepEqual(naMain([ev(2, "main")]), [["t2", url(2), false]], "tarefa antiga, sem o fato");
 });
 
-test("avisos: mandada para a main pelo dono vira um aviso, na hora em que foi", () => {
+test("notices: sent to main by owner becomes notice, at the time it was", () => {
   const l = avisosDoCard(card({ estado: "feito" }), [ev(1, "fato", { estado: "pr-pronta", pr: "u" }), ev(2, "main", { main: "main", commit: "abc" }), ev(3, "fato", { estado: "feito" })]);
   assert.deepEqual(tipos(l), ["criada", "pr-pronta", "na-main"]);
   assert.deepEqual([l[2].id, l[2].quando, l[2].aberto, l[2].numero], ["main-2", "t2", false, 12]);
 });
 
-test("desde quando: a hora em que pediu o dono ou voltou a andar; trocar de etapa sozinha não muda", () => {
+test("since when: time it asked owner or started moving again; switching stage alone does not change", () => {
   const desde = (c, eventos, pergunta = null) => { const x = card(c); return desdeQuando(x, eventos, { acao: acaoDe(x, { pergunta }), avisos: avisosDoCard(x, eventos, { pergunta }) }); };
   const andou = [ev(1, "etapa", { etapa: "grill" }), ev(2, "pergunta", Q("q1"))];
   assert.equal(desde({ estado: "grill" }, [ev(1, "etapa", { etapa: "grill" })]), card().criado);

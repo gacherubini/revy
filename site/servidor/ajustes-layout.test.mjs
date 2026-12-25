@@ -1,5 +1,5 @@
-// Ajustes no navegador, com o servidor de verdade e dados inventados: as abas, o colaborador, o "Age sozinho" com a
-// senha, o "Me avisar" e o tamanho do texto. FOTOS=<pasta> guarda os prints em claro e escuro em quatro larguras.
+// Settings in browser, real server and invented data: tabs, collaborator, "Acts on its own" with
+// password, "Me avisar" and text size. FOTOS=<folder> keeps screenshots light and dark in four widths.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, readFile, rm } from 'node:fs/promises';
@@ -42,7 +42,7 @@ async function subir(t, { largura = 1440, altura = 900, tema = 'light', hash = '
   await ctx.addCookies([{ name: nome, value: valor, url }]);
   await ctx.addInitScript((tm) => { try { localStorage.setItem('revy-tema', tm); } catch {} }, tema);
   await ctx.route('**/api/perfil', async (r) => { const real = await (await r.fetch()).json(); await r.fulfill({ contentType: 'application/json', body: JSON.stringify({ ...real, contasClaude: CONTAS }) }); });
-  // `app`: a ponte que o app de computador põe na página (desktop/preload.cjs); `antigo` é a do 0.4.0, sem esteComputador.
+  // `app`: bridge desktop app puts on page (desktop/preload.cjs); `antigo` is 0.4.0's, without esteComputador.
   if (app) await ctx.addInitScript((d) => {
     let ligado = false; window.feitas = [];
     window.revyApp = { abrirComOComputador: async (v) => { if (typeof v === 'boolean') ligado = v; return ligado; } };
@@ -60,7 +60,7 @@ const largura = (p) => p.evaluate(() => { const m = document.querySelector('.aj'
 const abrir = async (p, aba) => { await p.evaluate((a) => { location.hash = a; }, aba); await p.locator(`.aj-folha[data-aba="${aba.split('/')[0]}"] :is(.aj-cartao,.cc-prov)`).first().waitFor(); await p.waitForFunction(() => !document.querySelector('.aj-folha .aj-vazio')?.textContent.startsWith('Lendo')); };
 const ABAS = ['geral', 'notificacoes', 'modelos', 'agentes', 'skills', 'atualizacoes'];
 
-test('o dono vê todas as abas, sem sobra para o lado, no celular e no computador', sem, async (t) => {
+test('owner sees all tabs, no side overflow, on phone and computer', sem, async (t) => {
   for (const [w, h] of [[390, 844], [1440, 900], [1920, 1080], [1909, 820]]) {
     for (const tema of ['light', 'dark']) {
       const p = await subir(t, { largura: w, altura: h, tema });
@@ -75,7 +75,7 @@ test('o dono vê todas as abas, sem sobra para o lado, no celular e no computado
   }
 });
 
-test('Age sozinho pede a senha do painel; o nível de aviso e o tamanho do texto ficam guardados', sem, async (t) => {
+test('Acts alone asks dashboard password; notice level and text size stored', sem, async (t) => {
   const p = await subir(t);
   await abrir(p, 'agentes');
   const chave = p.locator('[data-a="sozinho:financas"]');
@@ -107,7 +107,7 @@ test('Age sozinho pede a senha do painel; o nível de aviso e o tamanho do texto
   assert.deepEqual(p.erros, []);
 });
 
-test('skills: quem usa fica guardado e a skill nova abre a conversa preenchida', sem, async (t) => {
+test('skills: who uses is stored and new skill opens conversation prefilled', sem, async (t) => {
   for (const [w, h] of [[390, 844], [1440, 900]]) {
     const p = await subir(t, { largura: w, altura: h });
     await abrir(p, 'skills');
@@ -132,7 +132,7 @@ test('skills: quem usa fica guardado e a skill nova abre a conversa preenchida',
   }
 });
 
-test('silêncio e limite por agente ficam guardados; quem estourou pode liberar mais', sem, async (t) => {
+test('quiet and per-agent limit stored; who blew it can release more', sem, async (t) => {
   for (const [w, h] of [[390, 844], [1440, 900]]) {
     const p = await subir(t, { largura: w, altura: h });
     const gravado = async (arq) => JSON.parse(await readFile(join(p.raiz, 'config', arq), 'utf8'));
@@ -162,14 +162,14 @@ test('silêncio e limite por agente ficam guardados; quem estourou pode liberar 
   }
 });
 
-test('os títulos das linhas começam no mesmo x, o cabeçalho do limite alinha com a caixa e no celular o título fica no lugar', sem, async (t) => {
+test('line titles start at same x, limit header aligns with box and on phone title stays', sem, async (t) => {
   const p = await subir(t);
   const xs = () => p.locator('.aj-folha .aj-cartao .aj-linha:not(.aj-titulos) .aj-txt b').evaluateAll((e) => [...new Set(e.map((x) => Math.round(x.getBoundingClientRect().x)))]);
   assert.equal((await xs()).length, 1, `geral: ${await xs()}`);
   await abrir(p, 'agentes');
   const x = (s) => p.locator(s).first().evaluate((e) => Math.round(e.getBoundingClientRect().x));
   assert.equal(await x('.aj-titulos .aj-limite'), await x('.aj-agente .aj-escolha'));
-  // O texto do cabeçalho (não só a coluna) começa onde a caixa começa.
+  // Header text (not only column) starts where box starts.
   const doTexto = await p.locator('.aj-titulos .aj-limite').evaluate((e) => { const r = document.createRange(); r.selectNodeContents(e); return Math.round(r.getBoundingClientRect().x); });
   assert.equal(doTexto, await x('.aj-agente .aj-escolha'));
 
@@ -191,7 +191,7 @@ test('os títulos das linhas começam no mesmo x, o cabeçalho do limite alinha 
   assert.equal(titulos[0], `${outro.x},${outro.y}`);
 });
 
-test('em inglês não sobra frase em português nas abas', sem, async (t) => {
+test('in English no Portuguese sentence left in tabs', sem, async (t) => {
   const p = await subir(t, { idioma: 'en' });
   for (const aba of ABAS) {
     await abrir(p, aba);
@@ -203,23 +203,23 @@ test('em inglês não sobra frase em português nas abas', sem, async (t) => {
   assert.deepEqual(p.erros, []);
 });
 
-// ---- "Neste computador": só dentro do app de computador ----
+// ---- "On this computer": only inside desktop app ----
 const LOCAL = { local: true, onde: null, pasta: 'C:\\Users\\bruno\\Documents\\Revy', versao: '0.4.1', busca: true };
 const linhasDe = (p) => p.locator('.aj-folha .aj-linha .aj-txt').evaluateAll((l) => l.map((x) => [...x.children].map((c) => c.textContent)));
 
-test('Neste computador não existe no navegador, e o endereço dela cai em Geral', sem, async (t) => {
+test('This computer does not exist in browser, and its address falls to General', sem, async (t) => {
   const p = await subir(t, { hash: '#computador' });
   assert.equal(await p.locator('#aj-abas a[href="#computador"]').count(), 0);
   assert.equal(await p.locator('.aj-folha').getAttribute('data-aba'), 'geral');
 });
 
-test('no app local: onde roda, a pasta e o navegador; cada botão pede só a sua ação', sem, async (t) => {
+test('local app: where it runs, folder and browser; each button asks only its action', sem, async (t) => {
   for (const [w, h, tema] of [[1440, 900, 'light'], [390, 844, 'dark']]) {
     const p = await subir(t, { largura: w, altura: h, tema, hash: '#computador', app: { aqui: LOCAL, respostas: { 'pasta': false } } });
     assert.deepEqual(await linhasDe(p), [['Abrir quando o computador ligar'], ['Onde os agentes rodam', 'Neste computador'], ['Pasta da Revy', LOCAL.pasta], ['Usar no navegador']]);
     if (process.env.FOTOS) await p.screenshot({ path: join(process.env.FOTOS, `computador-${tema}-${w}.png`) });
     assert.ok(await largura(p) <= 0);
-    // Tudo alinhado: os botões terminam na mesma beirada, e os textos começam na mesma coluna.
+    // All aligned: buttons end on same edge, and texts start on same column.
     const medidas = await p.locator('.aj-folha .aj-linha').evaluateAll((l) => l.map((x) => [Math.round(x.querySelector('.aj-txt').getBoundingClientRect().left), Math.round(x.lastElementChild.getBoundingClientRect().right)]));
     assert.equal(new Set(medidas.map(String)).size, 1, JSON.stringify(medidas));
     const chave = p.getByRole('switch', { name: 'Abrir quando o computador ligar' });
@@ -233,7 +233,7 @@ test('no app local: onde roda, a pasta e o navegador; cada botão pede só a sua
   }
 });
 
-test('no app ligado a um servidor: o endereço dele e a troca, sem a pasta; no app antigo, só abrir com o computador', sem, async (t) => {
+test('app linked to server: its address and swap, without folder; old app, only open with computer', sem, async (t) => {
   const p = await subir(t, { hash: '#computador', app: { aqui: { local: false, onde: 'brain.exemplo.com', pasta: null, versao: '0.4.1', busca: true } } });
   assert.deepEqual(await linhasDe(p), [['Abrir quando o computador ligar'], ['Onde os agentes rodam', 'brain.exemplo.com']]);
   const velho = await subir(t, { hash: '#computador', app: { antigo: true } });
@@ -241,7 +241,7 @@ test('no app ligado a um servidor: o endereço dele e a troca, sem a pasta; no a
   await abrir(velho, 'atualizacoes'); assert.equal(await velho.locator('.aj-folha .aj-linha').count(), 1);
 });
 
-test('Atualizações no app mostra a versão dele, e procurar conta o que achou', sem, async (t) => {
+test('app Updates shows its version, and checking says what it found', sem, async (t) => {
   const p = await subir(t, { hash: '#atualizacoes', app: { aqui: LOCAL, respostas: { atualizacao: 'O Revy Agents já está na versão mais nova (0.4.1).' } } });
   assert.deepEqual((await linhasDe(p))[0], ['Versão do app', '0.4.1']);
   if (process.env.FOTOS) await p.screenshot({ path: join(process.env.FOTOS, 'computador-versao.png') });

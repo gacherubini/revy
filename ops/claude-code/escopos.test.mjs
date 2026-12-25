@@ -18,7 +18,7 @@ function falso(respostas) {
 }
 const base = (executar, extra = {}) => ({ plataforma: 'linux', temSystemdRun: true, executar, cgroup: () => CG_PAINEL, ...extra });
 
-test('no serviço do painel: um stop só com todos os brain-claude-* e teto de 30 s', () => {
+test('in dashboard service: a single stop with all brain-claude-* and 30 s cap', () => {
   const { chamadas, opcoesDe, executar } = falso((_c, args) => args.includes('list-units')
     ? { status: 0, stdout: 'brain-claude-aaa.scope loaded active running x\n\nbrain-claude-bbb.scope loaded active running y\nfora.scope loaded active running z\n' }
     : { status: 0, stdout: '' });
@@ -30,7 +30,7 @@ test('no serviço do painel: um stop só com todos os brain-claude-* e teto de 3
   assert.equal(opcoesDe[1].timeout, 30_000);
 });
 
-test('cgroup de um scope brain-claude-* ou de uma sessão: nenhuma chamada', () => {
+test('cgroup of a brain-claude-* scope or a session: no call', () => {
   for (const cg of [CG_SCOPE, CG_SESSAO]) {
     const { chamadas, executar } = falso(() => ({ status: 0, stdout: 'brain-claude-a.scope loaded\n' }));
     const r = pararEscoposOrfaos(base(executar, { cgroup: () => cg }));
@@ -39,14 +39,14 @@ test('cgroup de um scope brain-claude-* ou de uma sessão: nenhuma chamada', () 
   }
 });
 
-test('cgroup ilegível: nenhuma chamada', () => {
+test('unreadable cgroup: no call', () => {
   const { chamadas, executar } = falso(() => ({ status: 0, stdout: '' }));
   const r = pararEscoposOrfaos(base(executar, { cgroup: () => { throw new Error('sem /proc'); } }));
   assert.equal(r.parados, 0);
   assert.equal(chamadas.length, 0);
 });
 
-test('prefixo próprio exige /<prefixo>painel.service', () => {
+test('own prefix requires /<prefix>painel.service', () => {
   const { chamadas, executar } = falso((_c, args) => args.includes('list-units')
     ? { status: 0, stdout: 'brain-claude-a.scope loaded\n' }
     : { status: 0, stdout: '' });
@@ -57,24 +57,24 @@ test('prefixo próprio exige /<prefixo>painel.service', () => {
   assert.equal(chamadas.length, 2);
 });
 
-test('fora do linux não chama nada', () => {
+test('outside linux calls nothing', () => {
   const { chamadas, executar } = falso(() => ({ status: 0, stdout: '' }));
   assert.deepEqual(pararEscoposOrfaos(base(executar, { plataforma: 'win32' })), { parados: 0 });
   assert.equal(chamadas.length, 0);
 });
 
-test('sem systemd-run não chama nada', () => {
+test('without systemd-run calls nothing', () => {
   const { chamadas, executar } = falso(() => ({ status: 0, stdout: '' }));
   assert.deepEqual(pararEscoposOrfaos(base(executar, { temSystemdRun: false })), { parados: 0 });
   assert.equal(chamadas.length, 0);
 });
 
-test('status 1 ou exceção devolve 0 sem lançar', () => {
+test('status 1 or exception returns 0 without throwing', () => {
   assert.deepEqual(pararEscoposOrfaos(base(() => ({ status: 1, stdout: '' }))), { parados: 0 });
   assert.deepEqual(pararEscoposOrfaos(base(() => { throw new Error('x'); })), { parados: 0 });
 });
 
-test('stop com falha não conta', () => {
+test('failed stop does not count', () => {
   const { executar } = falso((_c, args) => args.includes('list-units')
     ? { status: 0, stdout: 'brain-claude-a.scope loaded\n' }
     : { status: 1, stdout: '' });

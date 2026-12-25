@@ -1,4 +1,4 @@
-// Ficha de uma fonte da Composio: a seção Contas aparece no painel, no desktop e no celular. A Composio é um dublê.
+// A Composio source sheet: Accounts section shows on dashboard, desktop and phone. Composio is double.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
@@ -11,7 +11,7 @@ import { definirSenha } from '../../ops/pessoas/senha.mjs';
 import { encontrarChrome } from '../../ops/arquivos/arquivos.mjs';
 
 const CHROME = encontrarChrome();
-// Um Chrome por arquivo e um contexto por teste: abrir o Chrome a cada teste era boa parte do tempo da checagem.
+// One Chrome per file and one context per test: opening Chrome per test was good part of check time.
 let navegador;
 test.after(async () => { await navegador?.close(); });
 const AGORA = Date.parse('2026-11-11T15:00:00Z');
@@ -48,7 +48,7 @@ async function subir(t, { ligado = true } = {}) {
   return { raiz, url, entrar };
 }
 
-// Entra como a dona, atualiza a lista de contas (as duas nascem da empresa) e abre a ficha do Email/Gmail.
+// Enters as owner, updates account list (both born company's) and opens Email/Gmail sheet.
 async function abrir(t, { largura, ligado = true } = {}) {
   const { url, entrar } = await subir(t, { ligado });
   if (ligado) assert.equal((await (await entrar('gustavo', 'senha-do-gustavo-123')).post('/api/composio/atualizar')).status, 200);
@@ -60,14 +60,14 @@ async function abrir(t, { largura, ligado = true } = {}) {
   await page.fill('#usuario', 'gustavo');
   await page.fill('#senha', 'senha-do-gustavo-123');
   await Promise.all([page.waitForURL(url + '/'), page.click('button[type=submit]')]);
-  await page.goto(url + '/mapa');   // / abre a Equipe; o Mapa mora em /mapa
+  await page.goto(url + '/mapa');   // / opens Team; Map lives in /mapa
   await page.waitForSelector('#nos-do-mapa [data-k="fonte:email"]', { state: 'attached' });
   await page.evaluate(() => document.querySelector('#nos-do-mapa [data-k="fonte:email"]').click());
   await page.waitForSelector('.ficha.on');
   return page;
 }
 
-for (const largura of [1440, 390]) test(`contas do Gmail na ficha da fonte a ${largura} px`, { skip: !CHROME }, async (t) => {
+for (const largura of [1440, 390]) test(`Gmail accounts on source record at${largura} px`, { skip: !CHROME }, async (t) => {
   const page = await abrir(t, { largura });
   await page.waitForSelector('.contas-lista li');
   assert.deepEqual(await page.$$eval('.contas-lista li', (ls) => ls.map((l) => l.textContent.includes('Da equipe'))), [true, true]);
@@ -75,7 +75,7 @@ for (const largura of [1440, 390]) test(`contas do Gmail na ficha da fonte a ${l
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'sem rolagem horizontal');
 });
 
-test('desligado: a ficha da fonte não tem seção Contas', { skip: !CHROME }, async (t) => {
+test('off: source record has no Accounts section', { skip: !CHROME }, async (t) => {
   const page = await abrir(t, { largura: 1440, ligado: false });
   assert.equal(await page.locator('.contas-app').count(), 0);
 });

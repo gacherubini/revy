@@ -1,6 +1,6 @@
-// "Ferramentas à mão": o nome completo das ferramentas mais usadas que o perfil pode chamar, no prompt de cada turno.
-// Sem ele o modelo procurava com tool_search/tool_describe antes de cada chamada, ou chamava o nome curto e errava.
-// O plugin brain-tetos acrescenta o texto depois do TOOLS.md. Nada aqui pode derrubar um turno: sem config, sem guia.
+// "Tools at hand": the full name of the most used tools the profile can call, in the prompt of every turn.
+// Without it the model searched with tool_search/tool_describe before each call, or called the short name and failed.
+// The brain-tetos plugin adds the text after TOOLS.md. Nothing here may bring down a turn: without config, no guide.
 import { readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { permissoesDoPerfil, servidoresDoOpenclaw } from "./contexto.mjs";
@@ -16,7 +16,7 @@ export const MAX_CARACTERES = 6000;
 const MAX_COMPOSIO = 7;
 const MAX_ACEITOS = 6;
 
-// Ordem de prioridade. O brain é o da própria pessoa; a Composio e o Linear levam o prefixo do servidor do perfil.
+// Priority order. The brain is the person's own; Composio and Linear carry the prefix of the profile's server.
 export const PREFERIDAS = {
   brain: ["buscar", "ler", "ler_documento", "listar"],
   composio: ["GMAIL_FETCH_EMAILS", "GOOGLECALENDAR_EVENTS_LIST_ALL_CALENDARS", "GOOGLECALENDAR_EVENTS_LIST", "OUTLOOK_SEARCH_MESSAGES", "GOOGLEDRIVE_FIND_FILE", "GOOGLEDOCS_GET_DOCUMENT_BY_ID", "GOOGLESHEETS_BATCH_GET", "GITHUB_FIND_PULL_REQUESTS"],
@@ -44,14 +44,14 @@ const DESCRICAO = {
 };
 
 const casa = (padrao, nome) => padrao === nome || (padrao.endsWith("*") && nome.startsWith(padrao.slice(0, -1)));
-// O id que o modelo vê: o servidor com o nome que o OpenClaw lhe dá (`seguros`, de nomesDeServidorNoOpenclaw; corta em 30)
-// e a tool cortada para caber em 64. Sem `seguros`, o nome declarado.
+// The id the model sees: the server with the name OpenClaw gives it (`seguros`, from nomesDeServidorNoOpenclaw; cuts at 30)
+// and the tool cut to fit in 64. Without `seguros`, the declared name.
 const idNoOpenclaw = (seguros, servidor, tool) => nomeDaToolNoOpenclaw(seguros?.get(servidor) ?? servidor, tool);
 const pessoaDe = (entrada) => { const i = String(entrada).indexOf("--"); return i < 0 ? String(entrada) : String(entrada).slice(0, i); };
 
-// Candidatos que o allow libera: o id completo é o do próprio allow (explícito) ou o prefixo do servidor + nome (curinga).
-// O curinga só vale para a tool que existe para a entrada (`existentes`, de toolsDaEntrada): sem isso o guia mandava
-// chamar direto tool de app que a pessoa não tem. O allow já vem com o nome do OpenClaw (config.mjs, usarNomesDoOpenclaw).
+// Candidates the allow permits: the full id is the allow's own (explicit) or the server prefix + name (wildcard).
+// The wildcard only applies to a tool that exists for the entry (`existentes`, from toolsDaEntrada): without this the guide told the model to
+// call directly an app tool the person does not have. The allow already comes with the OpenClaw name (config.mjs, usarNomesDoOpenclaw).
 function idsPermitidos(allow, deny, existentes, { prefixo, nome }) {
   const ids = new Set();
   for (const a of allow) {
@@ -105,7 +105,7 @@ export function montarGuia({ entrada, tools, definicoes = {}, existentes = new S
   return `${cab}\n${saida.join("\n")}`;
 }
 
-// ---- leitura do que o plugin precisa (cada chamada, com cache por data de modificação; qualquer falha = sem guia) ----
+// ---- reading of what the plugin needs (each call, cached by modification date; any failure = no guide) ----
 const cache = new Map();
 function lerCached(arquivo) {
   try {
@@ -118,9 +118,9 @@ function lerCached(arquivo) {
   } catch { return null; }
 }
 
-// Ids das tools que existem para a entrada, pela regra única: na Composio, as dos apps das contas dela (ao vivo, todas as
-// da integração); no login direto que ela tem, as `tools` do integracoes.json. Sem raiz ou com arquivo ilegível, nenhuma.
-// Com `seguros` (nomesDeServidorNoOpenclaw), o id é o que o OpenClaw dá: servidor cortado em 30, nome inteiro em 64.
+// Ids of the tools that exist for the entry, by the single rule: in Composio, those of the apps of its accounts (live, all of
+// the integration's); in the direct login it has, the `tools` of integracoes.json. Without root or with an unreadable file, none.
+// With `seguros` (nomesDeServidorNoOpenclaw), the id is the one OpenClaw gives: server cut at 30, whole name at 64.
 export function toolsDaEntrada(raiz, entrada, seguros = null) {
   try {
     const c = lerConexoes(raiz);
@@ -135,8 +135,8 @@ export function toolsDaEntrada(raiz, entrada, seguros = null) {
   } catch { return new Set(); }
 }
 
-// `estado`: pasta do estado do OpenClaw ; `raiz`: workspace (estado/cache/composio-definicoes.json); `chave`: sessionKey do turno.
-// Perfil com ajudantes (sessions_spawn no allow, modulos.subagentes) ganha a orientação deles, só na conversa pelo painel.
+// `estado`: OpenClaw state folder ; `raiz`: workspace (estado/cache/composio-definicoes.json); `chave`: the turn's sessionKey.
+// A profile with helpers (sessions_spawn in allow, modulos.subagentes) gets their guidance, only in the dashboard conversation.
 export function guiaDoPerfil({ estado, raiz, entrada, chave }) {
   try {
     if (!estado || !entrada) return "";

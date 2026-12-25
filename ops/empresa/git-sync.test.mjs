@@ -10,10 +10,10 @@ import { acharSegredos, brainNoGithub, donoDoCaminho, sync } from "./git-sync.mj
 const AQUI = dirname(fileURLToPath(import.meta.url));
 const SCRIPT = join(AQUI, "git-sync.mjs");
 const GITATTRIBUTES = readFileSync(resolve(AQUI, "../../.gitattributes"), "utf8");
-// A identidade do dono (config/identidade-git.json): todo commit do sync sai com ela, como autor e como committer.
+// Owner identity (config/identidade-git.json): every sync commit goes with it, as author and committer.
 const DONO = { nome: "dono-teste", email: "dono@exemplo.invalid" };
 const COMO_DONO = `${DONO.nome} <${DONO.email}>|${DONO.nome} <${DONO.email}>`;
-// Montado em pedaços para o arquivo de teste não parecer conter um segredo.
+// Assembled in pieces so the test file does not seem to contain a secret.
 const TOKEN_FALSO = "gh" + "p_" + "a1B2".repeat(9);
 
 function git(cwd, ...args) {
@@ -33,8 +33,8 @@ function clonar(remoto, destino) {
   return destino;
 }
 
-// Um remoto vazio, o clone do PC do brain e um segundo clone para simular
-// alguém mexendo no repo por fora.
+// An empty remote, the brain PC clone and a second clone to simulate
+// someone touching repo from outside.
 function montar({ comIdentidade = true } = {}) {
   const base = mkdtempSync(join(tmpdir(), "sync-"));
   const remoto = join(base, "remoto.git");
@@ -69,7 +69,7 @@ function limpo(raiz) {
   return git(raiz, "status", "--porcelain") === "";
 }
 
-test("donoDoCaminho: o que está na área privada é da pessoa; o resto não tem dono", () => {
+test("donoDoCaminho: private area content is person's; rest has no owner", () => {
   assert.equal(donoDoCaminho("privado/ana/MEMORY.md"), "ana");
   assert.equal(donoDoCaminho("privado/bia/memory/2026-10-09.md"), "bia");
   assert.equal(donoDoCaminho("privado/ana.md"), null);
@@ -79,7 +79,7 @@ test("donoDoCaminho: o que está na área privada é da pessoa; o resto não tem
   assert.equal(donoDoCaminho("Spaces/acme/MEMORY.md"), null);
 });
 
-test("acharSegredos acha token, chave privada e endereço iCal, com a linha e sem o valor", () => {
+test("acharSegredos finds token, private key and iCal address, with line and without value", () => {
   const texto = ["linha normal", `token do github: ${TOKEN_FALSO}`, "-----BEGIN RSA " + "PRIVATE KEY-----",
     "https://calendar.google.com/calendar/ical/x%40y/" + "private-0123456789abcdef/basic.ics",
     "senha" + ": Abc12345defg678"].join("\n");
@@ -88,19 +88,19 @@ test("acharSegredos acha token, chave privada e endereço iCal, com a linha e se
   assert.ok(achados.every((a) => a.tipo && !JSON.stringify(a).includes("a1B2")));
 });
 
-test("acharSegredos não acusa texto comum sobre segredo", () => {
+test("acharSegredos does not flag common text about secret", () => {
   const texto = "Segredo nunca vai para arquivo. Senha, token, chave: recuso.\nO token: vem do cofre.\n- 2026-10-09: fato.";
   assert.deepEqual(acharSegredos(texto), []);
 });
 
-test("nada pendente: limpo, sem commit", () => {
+test("nothing pending: clean, without commit", () => {
   const { pc } = montar();
   const r = sync({ raiz: pc });
   assert.equal(r.status, "limpo");
   assert.equal(log(pc).length, 1);
 });
 
-test("pausado: a rodada automática não commita; a da aprovação (apenas) segue", () => {
+test("paused: automatic round does not commit; approval one (apenas) goes on", () => {
   const { pc } = montar();
   writeFileSync(join(pc, ".git", "brain-sync-pausado"), "refactor\n");
   escrever(pc, "ops/novo.mjs", "export const x = 1;\n");
@@ -115,7 +115,7 @@ test("pausado: a rodada automática não commita; a da aprovação (apenas) segu
   assert.equal(sync({ raiz: pc }).commits.length, 1);
 });
 
-test("duas pessoas: um commit por pasta privada, como o dono, e os dois no remoto", () => {
+test("two people: one commit per private folder, as owner, and both on remote", () => {
   const { pc, remoto } = montar();
   escrever(pc, "privado/ana/MEMORY.md", "- 2026-10-09: prefere resposta curta.\n");
   escrever(pc, "privado/bia/MEMORY.md", "- 2026-10-09: me chama de Bia.\n");
@@ -128,7 +128,7 @@ test("duas pessoas: um commit por pasta privada, como o dono, e os dois no remot
   for (const c of r.commits) assert.equal(arquivosDoCommit(pc, c.sha).length, 1);
 });
 
-test("arquivo compartilhado sai como o dono, com mensagem normal sobre o que mudou", () => {
+test("shared file comes out as owner, with normal message about what changed", () => {
   const { pc } = montar();
   escrever(pc, "Skills/x/SKILL.md", "---\nname: x\n---\n");
   appendFileSync(join(pc, "MEMORY.md"), "- 2026-10-09: outro fato.\n");
@@ -138,7 +138,7 @@ test("arquivo compartilhado sai como o dono, com mensagem normal sobre o que mud
   assert.equal(git(pc, "log", "-1", "--format=%B").trim(), "Update MEMORY.md, Skills/x/SKILL.md");
 });
 
-test("mensagem pelo que mudou: só novos é Add, só apagados é Delete, o resto é Update; mais de 3 resume", () => {
+test("message by change: only new is Add, only deleted is Delete, rest is Update; over 3 summarizes", () => {
   const { pc } = montar();
   escrever(pc, "Skills/x/SKILL.md", "x\n");
   sync({ raiz: pc });
@@ -151,7 +151,7 @@ test("mensagem pelo que mudou: só novos é Add, só apagados é Delete, o resto
   assert.equal(log(pc)[0], "dono-teste|Add Skills/a.md, Skills/b.md, Skills/c.md (+1)");
 });
 
-test("commit do sync ignora commit.gpgsign do usuário: nenhuma janela de senha em segundo plano", () => {
+test("sync commit ignores user commit.gpgsign: no password window in background", () => {
   const { pc } = montar();
   git(pc, "config", "commit.gpgsign", "true");
   git(pc, "config", "gpg.program", join(pc, "nao-existe-gpg"));
@@ -159,7 +159,7 @@ test("commit do sync ignora commit.gpgsign do usuário: nenhuma janela de senha 
   assert.equal(sync({ raiz: pc }).commits.length, 1);
 });
 
-test("sem a identidade do dono configurada: não commita e lança; sem nada a commitar segue limpo", () => {
+test("without owner identity configured: does not commit and throws; with nothing to commit stays clean", () => {
   const { pc } = montar({ comIdentidade: false });
   assert.equal(sync({ raiz: pc }).status, "limpo");
   escrever(pc, "privado/ana/MEMORY.md", "ana\n");
@@ -168,7 +168,7 @@ test("sem a identidade do dono configurada: não commita e lança; sem nada a co
   assert.equal(existsSync(join(pc, ".git/brain-sync.lock")), false);
 });
 
-test("reverter o commit de uma pessoa não mexe no da outra", () => {
+test("reverting one person commit does not touch other's", () => {
   const { pc } = montar();
   escrever(pc, "privado/ana/MEMORY.md", "ana\n");
   escrever(pc, "privado/bia/MEMORY.md", "bia\n");
@@ -179,7 +179,7 @@ test("reverter o commit de uma pessoa não mexe no da outra", () => {
   assert.equal(readFileSync(join(pc, "privado/bia/MEMORY.md"), "utf8"), "bia\n");
 });
 
-test("arquivo apagado também vira commit", () => {
+test("deleted file also becomes commit", () => {
   const { pc, remoto } = montar();
   escrever(pc, "privado/ana/MEMORY.md", "ana\n");
   sync({ raiz: pc });
@@ -190,7 +190,7 @@ test("arquivo apagado também vira commit", () => {
   assert.equal(git(remoto, "ls-tree", "-r", "--name-only", "main").includes("privado/ana/MEMORY.md"), false);
 });
 
-test("sem rede: o commit fica local e sobe na rodada seguinte", () => {
+test("without network: commit stays local and goes up next round", () => {
   const { pc, remoto } = montar();
   git(pc, "remote", "set-url", "origin", join(remoto, "..", "nao-existe.git"));
   escrever(pc, "privado/ana/MEMORY.md", "ana\n");
@@ -205,7 +205,7 @@ test("sem rede: o commit fica local e sobe na rodada seguinte", () => {
   assert.deepEqual(log(remoto, "main"), log(pc));
 });
 
-test("offline por mais que o limite vira alerta de push parado", () => {
+test("offline past limit becomes stalled push alert", () => {
   const { pc, remoto } = montar();
   git(pc, "remote", "set-url", "origin", join(remoto, "..", "nao-existe.git"));
   escrever(pc, "privado/ana/MEMORY.md", "ana\n");
@@ -215,7 +215,7 @@ test("offline por mais que o limite vira alerta de push parado", () => {
   assert.equal(depois.alertas[0].tipo, "sem-push");
 });
 
-test("segredo fica fora do commit e gera alerta; o resto entra", () => {
+test("secret stays out of commit and raises alert; rest enters", () => {
   const { pc, remoto } = montar();
   escrever(pc, "privado/ana/MEMORY.md", `ok\ntoken: ${TOKEN_FALSO}\n`);
   escrever(pc, "privado/bia/MEMORY.md", "bia\n");
@@ -228,7 +228,7 @@ test("segredo fica fora do commit e gera alerta; o resto entra", () => {
   assert.equal(readFileSync(join(pc, "privado/ana/MEMORY.md"), "utf8").includes(TOKEN_FALSO), true);
 });
 
-test("segredo acrescentado em arquivo já versionado: só a linha nova é examinada", () => {
+test("secret added to already versioned file: only new line examined", () => {
   const { pc } = montar();
   appendFileSync(join(pc, "MEMORY.md"), `- 2026-10-09: a chave é ${TOKEN_FALSO}\n`);
   const r = sync({ raiz: pc });
@@ -236,7 +236,7 @@ test("segredo acrescentado em arquivo já versionado: só a linha nova é examin
   assert.equal(log(pc).length, 1);
 });
 
-test("mudança de fora sem conflito: rebase sozinho, tudo no remoto", () => {
+test("outside change without conflict: rebase alone, all on remote", () => {
   const { pc, fora, remoto } = montar();
   escrever(fora, "Skills/nova/SKILL.md", "nova\n");
   git(fora, "add", "-A");
@@ -250,7 +250,7 @@ test("mudança de fora sem conflito: rebase sozinho, tudo no remoto", () => {
   assert.equal(log(pc).length, 3);
 });
 
-test("nada local, mas alguém empurrou de fora: a mudança chega ao PC", () => {
+test("nothing local, but someone pushed from outside: change reaches PC", () => {
   const { pc, fora } = montar();
   escrever(fora, "Skills/nova/SKILL.md", "nova\n");
   git(fora, "add", "-A");
@@ -261,7 +261,7 @@ test("nada local, mas alguém empurrou de fora: a mudança chega ao PC", () => {
   assert.ok(existsSync(join(pc, "Skills/nova/SKILL.md")));
 });
 
-test("dois acréscimos na mesma memória, um de fora e um local, ficam os dois", () => {
+test("two additions to same memory, one outside and one local, both stay", () => {
   const { pc, fora, remoto } = montar();
   appendFileSync(join(fora, "MEMORY.md"), "- 2026-10-09: fato de fora.\n");
   git(fora, "commit", "-q", "-am", "de fora");
@@ -275,7 +275,7 @@ test("dois acréscimos na mesma memória, um de fora e um local, ficam os dois",
   assert.match(memoria, /fato inicial/);
 });
 
-test("conflito: trabalho local preservado, alerta, e o timer segue funcionando", () => {
+test("conflict: local work preserved, alert, and timer keeps working", () => {
   const { pc, fora, remoto } = montar();
   escrever(fora, "RULES.md", "# RULES.md\n\n1. Regra de fora.\n");
   git(fora, "commit", "-q", "-am", "de fora");
@@ -292,7 +292,7 @@ test("conflito: trabalho local preservado, alerta, e o timer segue funcionando",
   assert.equal(existsSync(join(pc, ".git/rebase-merge")), false);
   assert.match(git(remoto, "show", "main:RULES.md"), /Regra de fora/);
 
-  // Rodada seguinte: mesmo conflito, mas o trabalho novo ainda é commitado.
+  // Next round: same conflict, but new work still committed.
   escrever(pc, "privado/ana/MEMORY.md", "ana\n");
   const r2 = sync({ raiz: pc });
   assert.equal(r2.status, "conflito");
@@ -301,7 +301,7 @@ test("conflito: trabalho local preservado, alerta, e o timer segue funcionando",
   assert.ok(limpo(pc));
 });
 
-test("conflito resolvido por fora: volta ao normal e o alerta some", () => {
+test("conflict resolved outside: back to normal and alert vanishes", () => {
   const { pc, fora } = montar();
   escrever(fora, "RULES.md", "# RULES.md\n\n1. Regra de fora.\n");
   git(fora, "commit", "-q", "-am", "de fora");
@@ -316,7 +316,7 @@ test("conflito resolvido por fora: volta ao normal e o alerta some", () => {
   assert.deepEqual(r.alertas, []);
 });
 
-test("trava: com outra execução em andamento, não roda git", () => {
+test("lock: with another run in progress, runs no git", () => {
   const { pc } = montar();
   writeFileSync(join(pc, ".git/brain-sync.lock"), "123");
   escrever(pc, "privado/ana/MEMORY.md", "ana\n");
@@ -325,7 +325,7 @@ test("trava: com outra execução em andamento, não roda git", () => {
   assert.equal(log(pc).length, 1);
 });
 
-test("trava esquecida por execução que morreu é tomada", () => {
+test("forgotten lock by dead run is taken", () => {
   const { pc } = montar();
   const trava = join(pc, ".git/brain-sync.lock");
   writeFileSync(trava, "123");
@@ -336,7 +336,7 @@ test("trava esquecida por execução que morreu é tomada", () => {
   assert.equal(existsSync(trava), false);
 });
 
-test("rebase largado pela metade é desfeito antes de começar", () => {
+test("rebase left half done is undone before starting", () => {
   const { pc, fora } = montar();
   escrever(fora, "RULES.md", "# RULES.md\n\n1. Regra de fora.\n");
   git(fora, "commit", "-q", "-am", "de fora");
@@ -353,7 +353,7 @@ test("rebase largado pela metade é desfeito antes de começar", () => {
   assert.match(readFileSync(join(pc, "RULES.md"), "utf8"), /Regra local/);
 });
 
-test("dois perfis gravando ao mesmo tempo, timer e hook juntos: dois commits íntegros", async () => {
+test("two profiles writing at once, timer and hook together: two intact commits", async () => {
   const { pc, remoto } = montar();
   escrever(pc, "privado/ana/MEMORY.md", "ana\n");
   escrever(pc, "privado/bia/MEMORY.md", "bia\n");
@@ -372,7 +372,7 @@ test("dois perfis gravando ao mesmo tempo, timer e hook juntos: dois commits ín
   git(pc, "fsck", "--no-progress");
 });
 
-test("apenas: commita só os caminhos pedidos, como o dono, e deixa o resto pendente", () => {
+test("apenas: commits only asked paths, as owner, and leaves rest pending", () => {
   const { pc } = montar();
   appendFileSync(join(pc, "MEMORY.md"), "- 2026-10-09: fato aprovado (via @ana)\n");
   escrever(pc, "fila/resolvidas/abc.json", "{}\n");
@@ -384,7 +384,7 @@ test("apenas: commita só os caminhos pedidos, como o dono, e deixa o resto pend
   assert.equal(git(pc, "status", "--porcelain", "--untracked-files=all"), "?? Skills/outra/SKILL.md");
 });
 
-test("mensagem dada: um commit só com ela, mesmo com arquivo privado e compartilhado juntos", () => {
+test("given message: single commit with it, even with private and shared file together", () => {
   const { pc } = montar();
   escrever(pc, "privado/ana/MEMORY.md", "- 2026-10-09: fato (via @ana)\n");
   escrever(pc, "ops/evals/casos-aprendizado.json", "[]\n");
@@ -395,7 +395,7 @@ test("mensagem dada: um commit só com ela, mesmo com arquivo privado e comparti
   assert.equal(autoria(pc), COMO_DONO);
 });
 
-test("linha de comando com --apenas e --mensagem commita só os caminhos pedidos, com a mensagem", () => {
+test("command line with --apenas and --mensagem commits only asked paths, with message", () => {
   const { pc } = montar();
   appendFileSync(join(pc, "MEMORY.md"), "- 2026-10-09: fato aprovado (via @ana)\n");
   escrever(pc, "Skills/outra/SKILL.md", "sem relação\n");
@@ -406,7 +406,7 @@ test("linha de comando com --apenas e --mensagem commita só os caminhos pedidos
   assert.equal(git(pc, "status", "--porcelain", "--untracked-files=all"), "?? Skills/outra/SKILL.md");
 });
 
-test("painel: o sync da aprovação roda num processo à parte e devolve o status", async () => {
+test("dashboard: approval sync runs in separate process and returns status", async () => {
   const { sincronizarEmFilho } = await import("../../site/servidor/server.mjs");
   const { pc, remoto } = montar();
   appendFileSync(join(pc, "MEMORY.md"), "- 2026-10-09: fato aprovado (via @ana)\n");
@@ -419,7 +419,7 @@ test("painel: o sync da aprovação roda num processo à parte e devolve o statu
   assert.equal(git(pc, "status", "--porcelain", "--untracked-files=all"), "?? Skills/outra/SKILL.md");
 });
 
-test("sem remoto (workspace local): commita, não busca nem empurra e não alerta, nem depois de 2 h", () => {
+test("without remote (local workspace): commits, fetches and pushes nothing and no alert, not even after 2 h", () => {
   const { pc } = montar();
   git(pc, "remote", "remove", "origin");
   escrever(pc, "privado/ana/MEMORY.md", "ana\n");
@@ -436,14 +436,14 @@ test("sem remoto (workspace local): commita, não busca nem empurra e não alert
   assert.equal(log(pc).length, 3);
 });
 
-test("com remoto: busca e empurra como antes", () => {
+test("with remote: fetches and pushes as before", () => {
   const { pc, remoto } = montar();
   escrever(pc, "privado/ana/MEMORY.md", "ana\n");
   assert.equal(sync({ raiz: pc }).status, "ok");
   assert.deepEqual(log(remoto, "main"), log(pc));
 });
 
-test("o brain tem cópia no GitHub? Na dúvida (apelido de ssh) vale que tem; pasta e outro servidor não", () => {
+test("does brain have GitHub copy? In doubt (ssh alias) counts as yes; folder and other server no", () => {
   const raiz = mkdtempSync(join(tmpdir(), "remoto-"));
   try {
     assert.equal(brainNoGithub(raiz), false, "sem git");

@@ -1,6 +1,6 @@
-// Ganchos do plugin para os ajudantes (regra em ops/agente/ajudantes.mjs): abrir e esperar ajudante só na conversa
-// do painel, e o ajudante nunca pede o "sim" (quem chamou pede). Mesmo molde de whatsapp.test.mjs: um subprocesso
-// registra o plugin com uma api de mentira e roda todos os handlers de before_tool_call de cada chamada.
+// Plugin hooks for helpers (rule in ops/agente/ajudantes.mjs): open and wait helper only in the dashboard
+// conversation, and a helper never asks the "yes" (the caller asks). Same mold as whatsapp.test.mjs: a subprocess
+// registers the plugin with a fake api and runs all before_tool_call handlers of each call.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -25,12 +25,12 @@ function montar(t, modulos = { subagentes: true }) {
   writeFileSync(join(ws, "config", "cliente.json"), JSON.stringify({ modulos }));
   writeFileSync(join(ws, "config", "pessoas.json"), JSON.stringify({ bia: { dono: true } }));
   writeFileSync(join(ws, "config", "agentes.json"), JSON.stringify({ pesquisa: { nome: "Pesquisa" } }));
-  // Delegação da Revy para bia--pesquisa: a sessão do agente aponta a conversa de onde veio (ops/agente/delegacao.mjs).
+  // Delegation from Revy to bia--pesquisa: the agent session points to the conversation it came from (ops/agente/delegacao.mjs).
   writeFileSync(join(ws, "estado/delegacoes/bia/agentes/pesquisa/sessoes", `${DELEGADA}.chave`), "agent:bia:telegram:direct:1");
   return ws;
 }
 
-// chamadas: [ctx, toolName, params]. Devolve, por chamada, todos os resultados definidos dos handlers.
+// chamadas: [ctx, toolName, params]. Returns, per call, all defined results of the handlers.
 function rodar(ws, chamadas, banco = BANCO_FORA) {
   const script = `
     const handlers = {};
@@ -60,7 +60,7 @@ const painel = { agentId: "bia", sessionKey: `agent:bia:explicit:${CONVERSA}`, s
 const ajudante = { agentId: "bia", sessionKey: "agent:bia:subagent:9a1b-22", sessionId: "s-filho", runId: "r2", trigger: "user" };
 const abrir = { task: "ler a pasta A", collect: true };
 
-test("fora do painel, e com o módulo desligado, abrir e esperar ajudante é barrado", (t) => {
+test("outside dashboard, and with module off, opening and waiting helper is barred", (t) => {
   const ws = montar(t);
   const r = rodar(ws, [
     [{ ...painel, sessionKey: "agent:bia:telegram:direct:1", sessionId: "s-tg" }, "sessions_spawn", abrir],
@@ -74,20 +74,20 @@ test("fora do painel, e com o módulo desligado, abrir e esperar ajudante é bar
   for (const x of desligado) assert.deepEqual(motivos(x), [SO_PAINEL]);
 });
 
-test("ajudante não abre outro; sem collect o resultado viria depois do turno", (t) => {
+test("helper does not open another; without collect result would come after turn", (t) => {
   const ws = montar(t);
   const [neto, semCollect] = rodar(ws, [[ajudante, "sessions_spawn", abrir], [painel, "sessions_spawn", { task: "ler" }]]);
   assert.deepEqual(motivos(neto), ["Ajudante não abre outro ajudante."]);
   assert.deepEqual(motivos(semCollect), ["Abra o ajudante com collect: true e espere com agents_wait."]);
 });
 
-test("sem o banco para conferir se é rotina, o ajudante não abre", (t) => {
+test("without database to check if routine, helper does not open", (t) => {
   const [r] = rodar(montar(t), [[painel, "sessions_spawn", abrir]]);
   assert.equal(motivos(r).length, 1);
   assert.match(motivos(r)[0], /não abri o ajudante/);
 });
 
-test("no ajudante, a ação que pediria o sim é barrada sem pedido de aprovação; tool comum passa", (t) => {
+test("in helper, action asking yes is barred without approval request; common tool passes", (t) => {
   const ws = montar(t);
   const [email, leitura] = rodar(ws, [
     [ajudante, "composio_bia__GMAIL_SEND_EMAIL", { recipient_email: "fornecedor@exemplo.com", subject: "Pedido" }],
@@ -95,12 +95,12 @@ test("no ajudante, a ação que pediria o sim é barrada sem pedido de aprovaç�
   ]);
   const m = motivos(email);
   assert.ok(m.some((x) => /^Precisa do sim do dono: .*fornecedor@exemplo\.com\. Não faça\. Devolva a quem te chamou o que faltou fazer\.$/.test(x)), JSON.stringify(m));
-  // Com o banco fora, chegar ao registro daria "Não consegui registrar o pedido de aprovação".
+  // With the database down, reaching the record would give "Não consegui registrar o pedido de aprovação".
   assert.ok(!m.some((x) => /registrar o pedido/.test(x)), JSON.stringify(m));
   assert.deepEqual(motivos(leitura), []);
 });
 
-test("com o banco: no painel o ajudante abre; na rotina não; o sim do ajudante não grava pedido", { skip: semBanco }, async (t) => {
+test("with database: on dashboard helper opens; in routine no; helper yes writes no request", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   await vinculosNoBanco(async () => banco).marcar("s-rotina", { id: "c1", pessoa: "bia" });
   const ws = montar(t);

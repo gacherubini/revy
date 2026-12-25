@@ -12,7 +12,7 @@ import { montarConfig } from '../agente/config.mjs';
 
 const U = '${COMPOSIO_MCP_URL}';
 
-test('catálogo: salvar e ler; composio.mjs reexporta o mesmo leitor', () => {
+test('catalog: save and read; composio.mjs reexports same reader', () => {
   const raiz = mkdtempSync(join(tmpdir(), 'cat-'));
   assert.deepEqual(lerCatalogo(raiz), {});
   salvarCatalogo(raiz, { gmail: [{ slug: 'GMAIL_FETCH_EMAILS' }] });
@@ -20,14 +20,14 @@ test('catálogo: salvar e ler; composio.mjs reexporta o mesmo leitor', () => {
   assert.equal(reexportado, lerCatalogo);
 });
 
-test('comCatalogo junta catálogo e lista antiga, sem executor nem COMPOSIO_*', () => {
+test('comCatalogo joins catalog and old list, without executor or COMPOSIO_*', () => {
   const r = comCatalogo({ composio: { url: U, modo: 'leitura', toolkits: { gmail: ['GMAIL_FETCH_EMAILS'] } } },
     { gmail: [{ slug: 'GMAIL_SEND_EMAIL', escrita: true }, { slug: 'GMAIL_RUN_SCRIPT' }, { slug: 'COMPOSIO_MULTI_EXECUTE_TOOL' }, { slug: 'GMAIL_FETCH_EMAILS' }], _escritas: ['gmail'] });
   assert.deepEqual(r.composio.toolkits.gmail, ['GMAIL_FETCH_EMAILS', 'GMAIL_SEND_EMAIL']);
   assert.equal(r.composio.toolkits._escritas, undefined);
 });
 
-test('comCatalogo é pura e ignora catálogo sem Composio', () => {
+test('comCatalogo is pure and ignores catalog without Composio', () => {
   const i = { composio: { url: U, modo: 'leitura', toolkits: { gmail: ['GMAIL_FETCH_EMAILS'] } } };
   const antes = JSON.stringify(i);
   comCatalogo(i, { gmail: [{ slug: 'GMAIL_SEND_EMAIL' }] });
@@ -35,7 +35,7 @@ test('comCatalogo é pura e ignora catálogo sem Composio', () => {
   assert.deepEqual(comCatalogo({ github: { url: U, tools: ['x'] } }, { gmail: [{ slug: 'GMAIL_SEND_EMAIL' }] }), { github: { url: U, tools: ['x'] } });
 });
 
-test('Composio sem tool nenhuma é válida (instalação nova), formato novo sem modo', () => {
+test('Composio without any tool is valid (new install), new format without mode', () => {
   const novo = { composio: { ativa: true, url: U, headers: { 'x-consumer-api-key': '${COMPOSIO_MCP_TOKEN}' } } };
   const v = validarIntegracoes(novo);
   assert.deepEqual(v.composio.toolkits, {});
@@ -48,7 +48,7 @@ test('Composio sem tool nenhuma é válida (instalação nova), formato novo sem
   assert.deepEqual(com.composio.tools, ['GMAIL_FETCH_EMAILS', 'GMAIL_SEND_EMAIL']);
 });
 
-test('toda escrita que o catálogo põe na lista ainda pede "sim"', () => {
+test('every write catalog puts in list still asks "sim"', () => {
   const com = validarIntegracoes(comCatalogo({ composio: { url: U, headers: {} } }, { gmail: [{ slug: 'GMAIL_FETCH_EMAILS' }, { slug: 'GMAIL_SEND_EMAIL', escrita: true }, { slug: 'GMAIL_DELETE_MESSAGE', escrita: true }] }));
   assert.ok(com.composio.tools.includes('GMAIL_SEND_EMAIL'));
   for (const t of com.composio.tools.filter(t => !/FETCH/.test(t))) {
@@ -58,7 +58,7 @@ test('toda escrita que o catálogo põe na lista ainda pede "sim"', () => {
   assert.equal(precisaDeSim('composio__GMAIL_FETCH_EMAILS', {}), null);
 });
 
-test('instalação do Gustavo: as tools ligadas hoje continuam todas na lista ativa', () => {
+test('Gustavo install: tools on today all stay in active list', () => {
   const toolkits = {
     gmail: ['GMAIL_FETCH_EMAILS', 'GMAIL_SEND_EMAIL'], googlecalendar: ['GOOGLECALENDAR_EVENTS_LIST', 'GOOGLECALENDAR_CREATE_EVENT'],
     googledrive: ['GOOGLEDRIVE_FIND_FILE'], googlesheets: ['GOOGLESHEETS_BATCH_GET'], github: ['GITHUB_LIST_COMMITS'],
@@ -74,12 +74,12 @@ test('instalação do Gustavo: as tools ligadas hoje continuam todas na lista at
   for (const t of Object.values(toolkits).flat()) assert.ok(depois.tools.includes(t), t);
 });
 
-test('formato antigo só com tools + modo leitura segue aceito com catálogo', () => {
+test('old format only with tools + read mode still accepted with catalog', () => {
   const r = validarIntegracoes(comCatalogo({ composio: { url: U, modo: 'leitura', tools: ['GMAIL_FETCH_EMAILS'] } }, { gmail: [{ slug: 'GMAIL_SEND_EMAIL' }] })).composio;
   assert.deepEqual(r.tools, ['GMAIL_FETCH_EMAILS', 'GMAIL_SEND_EMAIL']);
 });
 
-test('adaptador com lista vazia lista [] e não cai', async () => {
+test('adapter with empty list lists [] and does not fall', async () => {
   const chamar = async () => { throw new Error('não deve chamar'); };
   const l = criarLeituras({ tools: [], chamar });
   assert.deepEqual(await l.listar(), []);
@@ -87,7 +87,7 @@ test('adaptador com lista vazia lista [] e não cai', async () => {
   assert.throws(() => criarLeituras({ tools: ['COMPOSIO_MULTI_EXECUTE_TOOL'], chamar }), /explícitas/);
 });
 
-test('catálogo com chave herdada do Object (constructor) não derruba a leitura', () => {
+test('catalog with inherited Object key (constructor) does not take down read', () => {
   const r = comCatalogo({ composio: { url: '${U}', modo: 'leitura', toolkits: {} } }, { constructor: [{ slug: 'CONSTRUCTOR_GET_X' }] });
   assert.doesNotThrow(() => validarIntegracoes(r));
 });

@@ -2,9 +2,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
 
-// Na VPS o painel fica atrás do login da Cloudflare. O navegador busca o manifesto sem cookie,
-// a não ser que o link peça; sem cookie a Cloudflare devolve a tela de login e o "Instalar app" vira atalho.
-test("toda página com manifesto pede o cookie do login ao buscá-lo", async () => {
+// On VPS dashboard sits behind Cloudflare login. Browser fetches manifest without cookie,
+// unless link asks; without cookie Cloudflare returns login screen and "Install app" becomes shortcut.
+test("every page with manifest requests login cookie fetching it", async () => {
   const pasta = new URL("./", import.meta.url);
   const paginas = (await readdir(pasta)).filter((n) => n.endsWith(".html"));
   const comManifesto = [];

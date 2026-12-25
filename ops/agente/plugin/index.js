@@ -1,30 +1,30 @@
-// Plugin do gateway que aplica os tetos de config/tetos.json. Roda dentro do processo do
-// OpenClaw, carregado por plugins.load.paths (ops/agente/config.mjs). Aqui só tem a ligação com
-// os ganchos: a regra está em criarGuarda, de ops/operacao/consumo.mjs, e é testada lá.
+// Gateway plugin that applies the caps of config/tetos.json. Runs inside the OpenClaw
+// process, loaded by plugins.load.paths (ops/agente/config.mjs). Only the wiring to the
+// hooks is here: the rule is in criarGuarda, in ops/operacao/consumo.mjs, and is tested there.
 //
-//   before_agent_reply   antes de chamar o modelo: quem estourou o gasto do dia recebe a frase fixa
-//   before_tool_call     antes de cada tool: passou do teto do turno, a chamada é recusada
-//   before_prompt_build  põe RULES, WORKSPACE e SKILLS no prompt (ops/agente/contexto.mjs)
+//   before_agent_reply   before calling the model: whoever blew the day's spend gets the fixed sentence
+//   before_tool_call     before each tool: past the turn cap, the call is refused
+//   before_prompt_build  puts RULES, WORKSPACE and SKILLS in the prompt (ops/agente/contexto.mjs)
 //
-// O mesmo plugin também grava os passos do turno para o painel (ops/agente/passos.mjs) e barra ação
-// com efeito até quem pediu aprovar (ops/aprovacao/aprovacao.mjs). Ficam aqui para não criar outro
-// plugin na config. Na conversa pelo Telegram só o agente manda mensagem.
+// The same plugin also records the turn's steps for the dashboard (ops/agente/passos.mjs) and blocks actions
+// with an effect until the requester approves (ops/aprovacao/aprovacao.mjs). They live here so as not to create another
+// plugin in the config. In the Telegram conversation only the agent sends messages.
 //
-// O OpenClaw carrega este arquivo com require(), que não aceita módulo com await no topo
-// (os de ops/ têm, no trecho de linha de comando). Por isso ops/operacao/consumo.mjs entra por
-// import() e pelo caminho inteiro (medido em 10 out 2026).
+// OpenClaw loads this file with require(), which does not accept a module with top-level await
+// (those in ops/ have it, in the command line section). So ops/operacao/consumo.mjs comes in through
+// import() and by the full path (measured on 10 Oct 2026).
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { pastaDoEstado } from "./estado.js";
 
-// Código vem do motor (BRAIN_MOTOR, senão a pasta deste repo); dado vem do workspace (BRAIN_WORKSPACE, senão a mesma).
-// Sem import de ops/ aqui: o OpenClaw carrega o plugin com require() (ver ops/operacao/consumo.test.mjs).
+// Code comes from the engine (BRAIN_MOTOR, otherwise this repo's folder); data comes from the workspace (BRAIN_WORKSPACE, otherwise the same).
+// No ops/ import here: OpenClaw loads the plugin with require() (see ops/operacao/consumo.test.mjs).
 const MOTOR = resolve(process.env.BRAIN_MOTOR || fileURLToPath(new URL("../../..", import.meta.url)));
 const WORKSPACE = resolve(process.env.BRAIN_WORKSPACE || MOTOR);
 
 const ESTADO = () => pastaDoEstado(process.env, homedir());
-// O mesmo nome do remendo (ops/agente/openclaw-remendo.mjs): um Set global de funções (runId, pedaço de texto cru).
+// The same name as in the patch (ops/agente/openclaw-remendo.mjs): a global Set of functions (runId, raw text piece).
 const TEXTO_CRU = "brain.texto-cru";
 
 export default {
@@ -33,14 +33,14 @@ export default {
   description: "Teto de chamadas de tool por turno e de gasto por pessoa por dia.",
   register(api) {
     const ultimoRun = new Map();
-    // O agentId do gateway é a entrada: a pessoa (a Revy dela) ou pessoa--agente. Regra de pessoa lê a pessoa; sessão fica com o id cru.
-    // A entrada do gateway (`ana` ou `ana--financas`): é com ela que os pedidos de aprovação são gravados e decididos.
+    // The gateway agentId is the entry: the person (their Revy) or person--agent. A person rule reads the person; the session keeps the raw id.
+    // The gateway entry (`ana` or `ana--financas`): approval requests are saved and decided with it.
     const entradaDoCtx = (ctx) => ctx?.agentId;
     const pessoaDoCtx = (ag, ctx) => (typeof ctx?.agentId === "string" ? ag.pessoaDaEntrada(ctx.agentId) : ctx?.agentId);
-    // OPENCLAW_STATE_DIR é a pasta do perfil que o próprio gateway está usando.
+    // OPENCLAW_STATE_DIR is the folder of the profile the gateway itself is using.
     const guarda = import(pathToFileURL(join(MOTOR, "ops", "operacao", "consumo.mjs")).href)
       .then((m) => m.criarGuarda({ raiz: WORKSPACE, estado: process.env.OPENCLAW_STATE_DIR || m.estadoDoOpenClaw() }));
-    // Se a guarda não carregar, os ganchos deixam passar e o motivo fica no log do gateway.
+    // If the guard does not load, the hooks let things through and the reason goes to the gateway log.
     guarda.catch((erro) => api.logger?.error?.(`brain-tetos: tetos desligados, ops/operacao/consumo.mjs não carregou: ${erro?.message}`));
     const com = (fn) => async (evento, ctx) => {
       let g;
@@ -53,23 +53,23 @@ export default {
       return r;
     }));
 
-    // RULES, WORKSPACE e SKILLS no prompt: o OpenClaw não injeta esses nomes (ops/agente/contexto.mjs).
+    // RULES, WORKSPACE and SKILLS in the prompt: OpenClaw does not inject these names (ops/agente/contexto.mjs).
     const contexto = import(pathToFileURL(join(MOTOR, "ops", "agente", "contexto.mjs")).href);
     contexto.catch((erro) => api.logger?.error?.(`brain-tetos: contexto extra desligado, ops/agente/contexto.mjs não carregou: ${erro?.message}`));
-    // "Aprende com você": memória geral da pessoa (agente que não é a Revy) e, com a chave ligada, a instrução (ops/empresa/preferencias.mjs).
+    // "Learns from you": the person's general memory (agent that is not Revy) and, with the switch on, the instruction (ops/empresa/preferencias.mjs).
     const preferencias = import(pathToFileURL(join(MOTOR, "ops", "empresa", "preferencias.mjs")).href);
     preferencias.catch((erro) => api.logger?.error?.(`brain-tetos: preferências desligadas, ops/empresa/preferencias.mjs não carregou: ${erro?.message}`));
-    // Em que idioma responder (ops/agente/idioma.mjs): vazio em português.
+    // Which language to answer in (ops/agente/idioma.mjs): empty in Portuguese.
     const idiomas = import(pathToFileURL(join(MOTOR, "ops", "agente", "idioma.mjs")).href).catch(() => null);
     const idiomaDe = async (ctx) => { try { return (await idiomas).idiomaDaPessoa(WORKSPACE, pessoaDoCtx(await modulo("agente/agentes.mjs"), ctx)); } catch { return "pt"; } };
     const idiomaDoTurno = async (ctx) => { try { return (await idiomas).regraDeIdioma(WORKSPACE, pessoaDoCtx(await modulo("agente/agentes.mjs"), ctx)); } catch { return ""; } };
     const nomeDoTurno = async (ctx) => { try { return (await modulo("agente/nome-do-agente.mjs")).notaDoNome(WORKSPACE, (await modulo("agente/agentes.mjs")).agenteDaEntrada(String(entradaDoCtx(ctx) ?? ""))); } catch { return ""; } };
     const preferenciasDoTurno = async (ctx) => { try { return (await preferencias).contextoDePreferencias(WORKSPACE, entradaDoCtx(ctx)); } catch { return ""; } };
-    // No WhatsApp vai junto o pedido de narrar as etapas (ops/agente/progresso-zap.mjs, notaDaNarracao).
+    // On WhatsApp the request to narrate the stages goes along (ops/agente/progresso-zap.mjs, notaDaNarracao).
     const notaNarracao = import(pathToFileURL(join(MOTOR, "ops", "agente", "progresso-zap.mjs")).href).then((m) => m.notaDaNarracao).catch(() => () => "");
     const quedas = import(pathToFileURL(join(MOTOR, "ops", "conexoes", "quedas.mjs")).href).catch(() => null);
     const guia = import(pathToFileURL(join(MOTOR, "ops", "agente", "guia-tools.mjs")).href).catch(() => null);
-    // Por último, para o resto do prompt continuar em cache. Qualquer falha aqui: sem aviso.
+    // Last, so the rest of the prompt stays cached. Any failure here: no notice.
     const avisoDeQuedaDoTurno = async (ctx) => {
       try {
         const q = await quedas;
@@ -77,10 +77,10 @@ export default {
         return (await contexto).avisoDeQueda(q.integracoesFora(WORKSPACE), (await contexto).permissoesDoPerfil(ESTADO(), entradaDoCtx(ctx)).allow);
       } catch { return ""; }
     };
-    // Guardar como skill (ops/agente/oferta-skill.mjs): o cálculo ligado/delegada/rotina/pessoa fica num lugar só, para o
-    // prompt e o "sim" não divergirem. Devolve { canal, pessoa } ou null. A consulta de rotina vai ao banco, então só roda
-    // depois dos filtros baratos (módulo, formato da chave, jobId/trigger, delegação). Se ela falhar: "oferecer" trata como
-    // conversa (oferecer é inofensivo); "ligar" trata como rotina (nunca ligar o "sim" da skill numa rotina).
+    // Keep as skill (ops/agente/oferta-skill.mjs): the on/delegated/routine/person calculation lives in one place, so the
+    // prompt and the "yes" do not diverge. Returns { canal, pessoa } or null. The routine query goes to the database, so it only runs
+    // after the cheap filters (module, key format, jobId/trigger, delegation). If it fails: "oferecer" treats it as a
+    // conversation (offering is harmless); "ligar" treats it as a routine (never turn on the skill "yes" in a routine).
     const oferta = import(pathToFileURL(join(MOTOR, "ops", "agente", "oferta-skill.mjs")).href).catch(() => null);
     const contextoDaConversa = async (ctx, { emDuvida = "oferecer" } = {}) => {
       try {
@@ -94,23 +94,23 @@ export default {
         const canal = o.conversaComPessoa(ctx, { delegada, rotina });
         if (!canal) return null;
         const pessoa = pessoaDoCtx(await modulo("agente/agentes.mjs"), ctx);
-        // Reflexão, promoção e perfis de teste de skill (skills-*) não são pessoa: sem pessoa cadastrada, sem oferta.
+        // Reflection, promotion and skill test profiles (skills-*) are not a person: without a registered person, no offer.
         if (pessoa === (await modulo("pessoas/pessoa-base.mjs")).PERFIL_REFLEXAO) return null;
         if (!Object.hasOwn((await modulo("pessoas/pessoa.mjs")).lerPessoas(WORKSPACE), String(pessoa))) return null;
         return { canal, pessoa };
       } catch { return null; }
     };
     const regraDoTurno = async (ctx, ev) => {
-      // Cron, reflexão e promoção levam o PREAMBULO ("Não faça perguntas nem ofertas"): mesmo sem banco, ficam fora.
+      // Cron, reflection and promotion carry the PREAMBULO ("Do not ask questions or make offers"): even without a database, they stay out.
       if (String(ev?.prompt ?? "").startsWith((await modulo("aprovacao/crons.mjs")).PREAMBULO)) return "";
       const c = await contextoDaConversa(ctx);
       return c ? (await oferta).regraDaOferta(c.pessoa, await idiomaDe(ctx)) : "";
     };
-    // Quem usa cada skill (Ajustes): a linha some do prompt e a leitura é barrada para o agente que não a tem.
+    // Who uses each skill (Settings): the line disappears from the prompt and reading is blocked for an agent that does not have it.
     const semSkills = async (ctx) => { try { return (await modulo("skills/quem-usa.mjs")).skillsForaDoAgente(WORKSPACE, (await modulo("agente/agentes.mjs")).agenteDaEntrada(String(entradaDoCtx(ctx) ?? ""))); } catch { return []; } };
     api.on("before_tool_call", async (ev = {}, ctx = {}) => {
       try { return (await modulo("skills/quem-usa.mjs")).barrarSkill(WORKSPACE, (await modulo("agente/agentes.mjs")).agenteDaEntrada(String(ctx.agentId ?? "")), ev.toolName, ev.params); } catch {
-        // Sem conseguir conferir, não abre arquivo de skill.
+        // Without being able to check, do not open the skill file.
         return /skills[\\/]/i.test(String(ev.params?.caminho ?? ev.params?.path ?? ev.params?.file_path ?? "")) ? { block: true, blockReason: "Não consegui conferir quem usa esta skill, então não abri." } : undefined;
       }
     });
@@ -124,43 +124,43 @@ export default {
     api.on("before_tool_call", com((g, evento, ctx) => g.antesDaTool({ agentId: ctx?.agentId, runId: ctx?.runId ?? evento?.runId, toolName: evento?.toolName })));
     api.on("agent_end", com((g, evento, ctx) => g.fimDoTurno({ runId: ctx?.runId ?? evento?.runId })));
 
-    // Passos ao vivo para o painel. Observar nunca pode quebrar o turno.
+    // Live steps for the dashboard. Observing can never break the turn.
     const passos = import(pathToFileURL(join(MOTOR, "ops", "agente", "passos.mjs")).href).then((m) => ({ m }));
     passos.catch((erro) => api.logger?.error?.(`brain-tetos: passos desligados, ops/agente/passos.mjs não carregou: ${erro?.message}`));
-    // Para o rótulo "Perguntei ao <nome>": a delegação resolve o agente como a tool resolve (nome do registro, ou recusa).
+    // For the "Asked <name>" label: the delegation resolves the agent as the tool resolves it (registry name, or refusal).
     const moduloDelegacao = import(pathToFileURL(join(MOTOR, "ops", "agente", "delegacao.mjs")).href).catch(() => null);
-    // `quem`: o agente desta entrada (a Revy em `ana`, o agente em `ana--x`), que não pergunta a si mesmo.
+    // `quem`: this entry's agent (Revy in `ana`, the agent in `ana--x`), which does not ask itself.
     const opcoesDoPasso = async (ev, ctx, modelo) => {
       const d = await moduloDelegacao, pessoa = /^brain_([a-z0-9-]+)__perguntar_ao_agente$/.exec(String(ev?.toolName ?? ""))?.[1];
       const ent = String(ctx?.agentId ?? ""), quem = ent.includes("--") ? ent.slice(ent.indexOf("--") + 2) : "revy";
       return { modelo, ...(d && pessoa && { alvoDe: (pedido) => d.alvoDaDelegacao(WORKSPACE, pessoa, pedido, { quem }) }) };
     };
-    const observa = (fn) => async (evento, ctx) => { try { const p = await passos; fn(p, evento ?? {}, ctx ?? {}); } catch { /* sem passos */ } return undefined; };
-    // A sessão do turno, para passos, texto ao vivo, aprovações e o resto deste plugin: o id da sessão do gateway. Na chave do
-    // painel (`agent:<entrada>:explicit:<conversa>`) vale a conversa quando a sessão tem outro id: a voz (talk.client.create)
-    // cria a sessão da chave com id próprio, e o que ela faz tem de cair na conversa. O CLI (--session-id), a delegação, a
-    // rotina e o turno digitado usam o próprio id na chave, então nada muda para eles; Telegram e WhatsApp não têm essa chave.
+    const observa = (fn) => async (evento, ctx) => { try { const p = await passos; fn(p, evento ?? {}, ctx ?? {}); } catch { /* no steps */ } return undefined; };
+    // The turn's session, for steps, live text, approvals and the rest of this plugin: the gateway session id. On the
+    // dashboard key (`agent:<entrada>:explicit:<conversa>`) the conversation applies when the session has another id: voice (talk.client.create)
+    // creates the key's session with its own id, and what it does has to land in the conversation. The CLI (--session-id), delegation,
+    // routine and typed turn use their own id in the key, so nothing changes for them; Telegram and WhatsApp do not have this key.
     const sessao = (ctx) => {
       const id = ctx.sessionId, conversa = /^agent:[^:]+:explicit:([^:]+)$/i.exec(String(ctx.sessionKey ?? ""))?.[1];
       return conversa && (!id || String(id).toLowerCase() !== conversa.toLowerCase()) ? conversa : (id ?? ctx.sessionKey);
     };
     const chave = (ctx) => ctx.sessionKey ?? sessao(ctx);
-    // `agora`: a hora que o evento já usou (o `desde` do fim do passo); sem ela, o `t` do arquivo lê o relógio de novo.
+    // `agora`: the time the event already used (the step end's `desde`); without it, the file's `t` reads the clock again.
     const gravar = (p, ctx, e, agora) => { turnos?.passo(sessao(ctx), e, agora); return p.m.registrarPasso(ESTADO(), sessao(ctx), e, agora === undefined ? {} : { agora }); };
-    // Uma linha por resposta para a tela Monitor (ops/observabilidade/turnos-do-gateway.mjs). Nenhum gancho espera por ela, e
-    // nada dela lança: sem o módulo ou sem o banco, só não há linha.
+    // One line per reply for the Monitor screen (ops/observabilidade/turnos-do-gateway.mjs). No hook waits for it, and
+    // nothing of it throws: without the module or without the database, there is just no line.
     let turnos = null;
     import(pathToFileURL(join(MOTOR, "ops", "observabilidade", "turnos-do-gateway.mjs")).href)
       .then((m) => { turnos = m.criarTurnosDoGateway({ raiz: WORKSPACE, vinculoDaSessao: async (sess) => (await aprovacao).vinculos.daSessao(sess) }); })
       .catch((erro) => api.logger?.warn?.(`brain-tetos: registro de respostas desligado, ops/observabilidade/turnos-do-gateway.mjs não carregou: ${erro?.message}`));
-    // Só a hora da mensagem: é ela que diz se foi a pessoa que cortou o turno em curso no Telegram ou no WhatsApp.
+    // Only the message time: it is what says whether the person cut the running turn on Telegram or WhatsApp.
     api.on("message_received", (_ev, ctx) => { turnos?.chegou(ctx?.sessionKey); });
-    const medidores = new Map(); // sessão -> medidor do turno (ops/agente/passos.mjs, criarMedidor)
-    // Chamadas barradas esperando o "sim" (ops/agente/passos.mjs, criarEsperas): o fim delas não é falha.
+    const medidores = new Map(); // session -> turn meter (ops/agente/passos.mjs, criarMedidor)
+    // Calls blocked waiting for the "yes" (ops/agente/passos.mjs, criarEsperas): their end is not a failure.
     let esperas = null;
     const esperasDe = (p) => (esperas ??= p.m.criarEsperas());
-    // Texto ao vivo: os eventos `assistant` do gateway trazem o runId, não a sessão; os ganchos trazem os dois (sessaoDoRun).
-    // `ditos`: o texto entre passos já gravado no turno, para o do before_tool_call e o do llm_output não saírem duas vezes.
+    // Live text: the gateway's `assistant` events carry the runId, not the session; the hooks carry both (sessaoDoRun).
+    // `ditos`: the text between steps already saved in the turn, so before_tool_call's and llm_output's do not go out twice.
     let parciais = null;
     const sessaoDoRun = new Map(), ditos = new Map();
     const chaveDoDito = (t) => String(t ?? "").replace(/\s+/g, " ").trim();
@@ -172,11 +172,11 @@ export default {
       gravar(p, ctx, { tipo: "texto", texto });
     };
     passos.then((p) => { parciais = p.m.criarParciais?.({ gravar: (sess, e) => { turnos?.passo(sess, e); p.m.registrarPasso(ESTADO(), sess, e); } }) ?? null; }, () => {});
-    // `thinking` (o raciocínio, acumulado em `data.text`) chega aos poucos em todo modelo que pensa. `assistant` só chega aos
-    // poucos em modelo que não pensa: no openai-completions (DeepSeek, Ember) o OpenClaw 2026.9.6 segura o texto que vem depois
-    // do raciocínio até o fim da mensagem. Esse texto chega pelos remendos de ops/agente/openclaw-remendo.mjs: o stream do
-    // modelo chama as funções de TEXTO_CRU com o runId e cada pedaço cru, que só vale na chamada em que o modelo pensou (nas
-    // outras o `assistant` já chega aos poucos, limpo). `crus`: runId -> { texto, pensou } da chamada ao modelo em curso.
+    // `thinking` (the reasoning, accumulated in `data.text`) arrives bit by bit on every model that thinks. `assistant` only arrives
+    // bit by bit on a model that does not think: in openai-completions (DeepSeek, Ember) OpenClaw 2026.9.6 holds the text that comes after
+    // reasoning until the end of the message. That text arrives through the patches in ops/agente/openclaw-remendo.mjs: the model
+    // stream calls the TEXTO_CRU functions with the runId and each raw piece, which only counts in the call where the model thought (in the
+    // others `assistant` already arrives bit by bit, clean). `crus`: runId -> { texto, pensou } of the current model call.
     const crus = new Map();
     const sessaoDoEvento = (ev) => sessaoDoRun.get(ev.runId) ?? (typeof ev.sessionId === "string" && ev.sessionId ? sessao(ev) : null);
     const ouvirEventos = api.runtime?.events?.onAgentEvent;
@@ -192,7 +192,7 @@ export default {
             const cru = crus.get(ev.runId);
             if (cru) cru.pensou = true;
             parciais.pensou(sess, ev.data?.text);
-          } catch { /* o texto ao vivo nunca derruba o turno */ }
+          } catch { /* live text never brings down the turn */ }
         });
       } catch (erro) { api.logger?.warn?.(`brain-tetos: sem texto ao vivo no painel: ${erro?.message}`); }
     }
@@ -207,10 +207,10 @@ export default {
       } catch { /* idem */ }
     });
     const esquecerRuns = (sess) => { for (const [run, s] of sessaoDoRun) if (s === sess) { sessaoDoRun.delete(run); crus.delete(run); } };
-    // Fim do turno: fecha a chamada que ficou aberta, grava o resumo e o `fim`. No OpenClaw 2026.9.6 o agent_end vem ANTES
-    // do llm_output da mesma tentativa (attempt.ts dispara o agent_end; o llm_output sai depois, na finalização), e os dois
-    // sem espera. Por isso o agent_end só marca o fim: quem fecha é o llm_output que ainda vem, ou, se ele não vier
-    // (tentativa com erro não roda o llm_output), o relógio, com o usage da última resposta que o agent_end trouxe.
+    // End of turn: closes the call left open, writes the summary and `fim`. In OpenClaw 2026.9.6 agent_end comes BEFORE
+    // the llm_output of the same attempt (attempt.ts fires agent_end; llm_output goes out later, at finalization), and both
+    // without waiting. So agent_end only marks the end: what closes it is the llm_output still to come, or, if it does not come
+    // (a failed attempt does not run llm_output), the clock, with the usage of the last reply agent_end brought.
     const ESPERA_DO_LLM_OUTPUT = 1500;
     const fecharTurno = (p, ctx, sess) => {
       const medidor = medidores.get(sess);
@@ -225,53 +225,53 @@ export default {
       ultimoRun.delete(sess); ditos.delete(sess); esquecerRuns(sess);
     };
     api.on("llm_input", observa((p, ev, ctx) => {
-      if (medidores.get(sessao(ctx))?.acabou) fecharTurno(p, ctx, sessao(ctx)); // o turno anterior não pode ficar sem fim
+      if (medidores.get(sessao(ctx))?.acabou) fecharTurno(p, ctx, sessao(ctx)); // the previous turn cannot be left without an end
       if (ctx.runId) { sessaoDoRun.set(ctx.runId, sessao(ctx)); crus.set(ctx.runId, { texto: "", pensou: false }); }
-      parciais?.abrir(sessao(ctx)); // cada volta do modelo escreve do zero
-      if (ctx.runId && ctx.runId === ultimoRun.get(sessao(ctx))) return; // uma volta do modelo por tool; o turno começa uma vez
+      parciais?.abrir(sessao(ctx)); // each model round writes from scratch
+      if (ctx.runId && ctx.runId === ultimoRun.get(sessao(ctx))) return; // one model round per tool; the turn starts once
       ultimoRun.set(sessao(ctx), ctx.runId);
       ditos.delete(sessao(ctx));
-      const quando = Date.now(); // a mesma hora nos passos e na linha da resposta: a tela acha uns pela outra
+      const quando = Date.now(); // the same time in the steps and in the reply line: the screen finds one through the other
       gravar(p, ctx, { tipo: "inicio", run: ctx.runId ?? null }, quando);
       turnos?.abrir(sessao(ctx), ctx, ev, quando);
       medidores.set(sessao(ctx), p.m.criarMedidor());
     }));
-    // Trace do painel: cada volta do modelo (llm_input até llm_output) vira um evento `modelo` com o tempo e os tokens dela.
+    // Dashboard Trace: each model round (llm_input to llm_output) becomes a `modelo` event with its time and tokens.
     api.on("llm_input", observa((p, ev, ctx) => { const m = medidores.get(sessao(ctx)); if (m) gravar(p, ctx, m.modeloInicio()); }));
     api.on("llm_output", observa((p, ev, ctx) => {
       const m = medidores.get(sessao(ctx)), e = m?.modeloFim(ev.lastAssistant, ev.usage);
       if (e) gravar(p, ctx, e);
       turnos?.saida(sessao(ctx), ev);
-      // Pensamento e texto entre passos antes do `fim`: o chat para de ler no `fim` (na VPS o agent_end já chegou).
+      // Thinking and text between steps before `fim`: the chat stops reading at `fim` (on the VPS agent_end has already arrived).
       const texto = p.m.pensamentoDe(ev.lastAssistant);
       if (texto) gravar(p, ctx, { tipo: "pensamento", texto });
-      // Texto antes de uma tool é "texto entre passos"; a resposta final (sem tool) o runner entrega.
+      // Text before a tool is "text between steps"; the final reply (without a tool) is delivered by the runner.
       if (p.m.chamouTool(ev.lastAssistant)) { const falado = p.m.textoDe(ev.lastAssistant); if (falado) gravarDito(p, ctx, falado); }
       if (m?.acabou) fecharTurno(p, ctx, sessao(ctx));
     }));
-    // O ctx do before_tool_call não traz o modelo; o do before_agent_reply traz (sonda do card 4). Vai no passo do ajudante.
+    // The before_tool_call ctx does not carry the model; before_agent_reply's does (card 4 probe). It goes in the helper's step.
     const modeloDaSessao = new Map();
     api.on("before_agent_reply", observa((p, ev, ctx) => { if (ctx.modelId) modeloDaSessao.set(sessao(ctx), ctx.modelId); }));
-    // O texto que o modelo escreveu antes da tool vira "texto entre passos" antes do passo (o parcial dele sai da tela).
+    // The text the model wrote before the tool becomes "text between steps" before the step (its partial leaves the screen).
     api.on("before_tool_call", async (ev, ctx) => {
       try {
         const p = await passos, c = ctx ?? {};
         if (c.runId) sessaoDoRun.set(c.runId, sessao(c));
-        // A chamada ao modelo acabou na tool: o texto cru da próxima começa do zero (o llm_input não vem a cada chamada).
+        // The model call ended at the tool: the raw text of the next one starts from zero (llm_input does not come on every call).
         const cru = crus.get(c.runId);
         if (cru) { cru.texto = ""; cru.pensou = false; }
         const falado = parciais?.fechar(sessao(c));
         if (falado) gravarDito(p, c, falado);
         esperasDe(p).comecou(c.runId, ev?.toolName);
         gravar(p, c, p.m.eventoDeTool("inicio", ev ?? {}, await opcoesDoPasso(ev, ctx, modeloDaSessao.get(sessao(c)))));
-      } catch { /* sem passos */ }
+      } catch { /* no steps */ }
       return undefined;
     });
-    // Nome do print/PDF do navegador sem pasta: devolve params que o OpenClaw junta aos da chamada.
+    // Browser screenshot/PDF name without a folder: returns params that OpenClaw merges with the call's.
     api.on("before_tool_call", async (ev) => { try { return (await passos).m.arquivoDoNavegador(ev ?? {}); } catch { return undefined; } });
-    // Toda tool do brain leva o selo de quem chamou (ops/agente/quem-chama.mjs): é ele que decide que projetos ela mostra. O OpenClaw
-    // fica com os params do último gancho, inteiros, então todo gancho daqui que devolve params de tool do brain passa por comSelo.
-    // Sem conseguir selar a chamada segue sem selo, e o MCP fecha o que depende dele.
+    // Every brain tool carries the caller's seal (ops/agente/quem-chama.mjs): it is what decides which projects it shows. OpenClaw
+    // keeps the last hook's params, whole, so every hook here that returns params of a brain tool goes through comSelo.
+    // If it cannot seal, the call goes on without a seal, and the MCP closes whatever depends on it.
     const comSelo = (gancho) => async (ev, ctx) => {
       const r = await gancho(ev, ctx);
       if (!r?.params) return r;
@@ -281,40 +281,40 @@ export default {
       } catch (erro) { api.logger?.warn?.(`brain-tetos: tool do brain sem selo de quem chamou: ${erro?.message}`); return r; }
     };
     api.on("before_tool_call", comSelo(async (ev) => (/^brain(_[a-z0-9-]+)?__/.test(String(ev?.toolName ?? "")) ? { params: ev.params ?? {} } : undefined)));
-    // perguntar_ao_agente: a chave, a sessão e o turno reais entram nos params, por cima do que o modelo mandar (a tool só
-    // entrega a agente da própria pessoa e lê a corrente dos arquivos). Params devolvidos juntam aos da chamada; os outros
-    // ganchos devolvem só block ou undefined. Sem o gancho a tool é barrada: a chave nunca fica a do modelo.
+    // perguntar_ao_agente: the real key, session and turn go into the params, over whatever the model sends (the tool only
+    // delivers to an agent of the same person and reads the chain from files). Returned params merge with the call's; the other
+    // hooks return only block or undefined. Without the hook the tool is blocked: the key is never the model's.
     api.on("before_tool_call", comSelo(async (ev, ctx) => {
       try { return (await modulo("agente/delegacao.mjs")).paramsComChave(ev ?? {}, ctx ?? {}); } catch {
         return /^brain_[a-z0-9-]+__perguntar_ao_agente$/.test(String(ev?.toolName ?? "")) ? { block: true, blockReason: "Não consegui identificar esta conversa, então não passei o pedido." } : undefined;
       }
     }));
-    // tarefa_*: a conversa vem do contexto, nunca do modelo; o painel confere nela a fala do dono. Sem o gancho a tool é barrada.
+    // tarefa_*: the conversation comes from the context, never from the model; the dashboard checks the owner's words in it. Without the hook the tool is blocked.
     api.on("before_tool_call", comSelo(async (ev, ctx) => {
       if (!/^brain_[a-z0-9-]+__tarefa_/.test(String(ev?.toolName ?? ""))) return undefined;
       try { return (await modulo("esteira/tarefas-tools.mjs")).paramsDaTarefa(ev, ctx ?? {}) ?? { block: true, blockReason: "Ferramenta desconhecida." }; } catch {
         return { block: true, blockReason: "Não consegui identificar esta conversa, então não mexi na tarefa." };
       }
     }));
-    // aprender: a entrada (de que agente é a anotação) vem do contexto, nunca do modelo. Sem o gancho a tool é barrada, não adivinhada.
+    // aprender: the entry (which agent the note belongs to) comes from the context, never from the model. Without the hook the tool is blocked, not guessed.
     api.on("before_tool_call", comSelo(async (ev, ctx) => {
       try { return (await modulo("empresa/preferencias.mjs")).paramsComEntrada(ev ?? {}, ctx ?? {}); } catch {
         return /^brain_[a-z0-9-]+__aprender$/.test(String(ev?.toolName ?? "")) ? { block: true, blockReason: "Não consegui identificar o agente desta conversa, então não anotei." } : undefined;
       }
     }));
-    // propor_cron: o agente em que a rotina roda (a entrada) vem do contexto, nunca do modelo. Sem o gancho a tool é barrada.
+    // propor_cron: the agent the routine runs in (the entry) comes from the context, never from the model. Without the hook the tool is blocked.
     api.on("before_tool_call", comSelo(async (ev, ctx) => {
       try { return (await modulo("rotinas/dono-da-rotina.mjs")).paramsComEntradaDaRotina(ev ?? {}, ctx ?? {}); } catch {
         return /^brain_[a-z0-9-]+__propor_cron$/.test(String(ev?.toolName ?? "")) ? { block: true, blockReason: "Não consegui identificar o agente desta conversa, então não criei a rotina." } : undefined;
       }
     }));
-    // propor_skill: a conversa de onde a proposta nasceu vem do contexto, nunca do modelo. Fora de conversa com a pessoa
-    // (módulo desligado, rotina, delegação, job, outro canal) vai `conversa: null`, porque params omitidos não apagam os do modelo.
-    // Na dúvida sobre rotina o contexto não liga (emDuvida: "ligar" trata como rotina).
-    // Quem escreve (a entrada) vai junto: o OpenClaw fica com os params do último gancho, inteiros, e os do gancho de cima se perdem.
+    // propor_skill: the conversation where the proposal was born comes from the context, never from the model. Outside a conversation with the person
+    // (module off, routine, delegation, job, other channel) it goes `conversa: null`, because omitted params do not erase the model's.
+    // When in doubt about a routine the context does not turn it on (emDuvida: "ligar" treats it as a routine).
+    // Who writes (the entry) goes along: OpenClaw keeps the last hook's params, whole, and the upper hook's are lost.
     api.on("before_tool_call", comSelo(async (ev, ctx) => {
-      // Mesmo nome que PROPOR_SKILL_RE de skill-na-conversa.mjs (propor_skill e recusou_skill). Fica aqui, antes do import,
-      // para que um import quebrado nunca ponha nulos nos params das outras tools.
+      // Same name as PROPOR_SKILL_RE in skill-na-conversa.mjs (propor_skill and recusou_skill). It stays here, before the import,
+      // so that a broken import never puts nulls in the params of other tools.
       if (!/^brain_[a-z0-9-]+__(?:propor_skill|recusou_skill)$/.test(String(ev?.toolName ?? ""))) return undefined;
       try {
         const sk = await modulo("empresa/skill-na-conversa.mjs");
@@ -323,7 +323,7 @@ export default {
         return sk.paramsComConversa({ ...ev, params }, ctx ?? {}, { ligado: !!c, delegada: false, rotina: false });
       } catch { return { params: { ...(ev?.params ?? {}), entrada: null, conversa: null, sessao: null } }; }
     }));
-    // GitHub num pedido passado adiante: a conexão é de quem foi chamado, mas quem espera a resposta pode não ver todos os projetos
+    // GitHub in a request passed on: the connection belongs to the one called, but whoever waits for the reply may not see all projects
     // (semGithub, ops/conexoes/conexoes-da-entrada.mjs).
     api.on("before_tool_call", async (ev = {}, ctx = {}) => {
       if (!/^(composio[a-z0-9_-]*__github|github__)/i.test(String(ev?.toolName ?? ""))) return undefined;
@@ -339,25 +339,25 @@ export default {
         const sim = ev?.error ? esperasDe(p).doFim(c.runId, ev) : null;
         const fim = p.m.eventoDeTool("fim", ev ?? {}, { ...opcoes, agora, ...(sim && { sim }) });
         gravar(p, c, fim, agora);
-        medidores.get(sessao(c))?.tool(fim.ok || Boolean(fim.sim)); // esperando o sim não é erro
+        medidores.get(sessao(c))?.tool(fim.ok || Boolean(fim.sim)); // waiting for the yes is not an error
         const print = p.m.eventoDePrint(ev ?? {});
         if (print) gravar(p, c, print);
-      } catch { /* sem passos */ }
+      } catch { /* no steps */ }
       return undefined;
     });
 
-    // Aprovação antes de ação com efeito (regra em ops/aprovacao/aprovacao.mjs). A tool com efeito é barrada até
-    // quem pediu aceitar no painel ou responder "sim" no Telegram; aí o agente refaz e ela passa uma vez.
-    // Os pedidos moram no banco do brain (ops/comum/banco.mjs, que traz o `pg` do node_modules do repositório).
-    // Rotina (ops/aprovacao/rotinas.mjs): o timer marca a sessão antes de rodar; aqui a lista aprovada decide.
+    // Approval before an action with an effect (rule in ops/aprovacao/aprovacao.mjs). The tool with an effect is blocked until
+    // the requester accepts in the dashboard or answers "yes" on Telegram; then the agent redoes it and it passes once.
+    // Requests live in the brain database (ops/comum/banco.mjs, which brings `pg` from the repository's node_modules).
+    // Routine (ops/aprovacao/rotinas.mjs): the timer marks the session before running; here the approved list decides.
     const modulo = (nome) => import(pathToFileURL(join(MOTOR, "ops", nome)).href);
-    // Permissão por pessoa (regra em ops/aprovacao/permissoes.mjs): barra integração sem liberação, escrita sobre
-    // liberação de leitura e liberação vencida, antes do pedido de "sim". Cada tool chamada entra no
-    // registro de uso (ops/operacao/uso.mjs). O gancho de aprovação marca aqui a tool que ele barrou.
+    // Per-person permission (rule in ops/aprovacao/permissoes.mjs): blocks integration without a grant, writes on
+    // a read grant and expired grants, before the "yes" request. Every tool called goes into the
+    // usage log (ops/operacao/uso.mjs). The approval hook marks here the tool it blocked.
     const barrados = new Set();
-    // Como a ação com efeito passou ("sozinho", "sempre", "aprovado") e de qual conta saiu, para o registro de uso. Mesma chave de barrados.
+    // How the action with an effect went through ("sozinho", "sempre", "aprovado") and which account it came from, for the usage log. Same key as barrados.
     const passadas = new Map();
-    // A mesma conta de chaveDaChamada (permissoes.mjs): o gancho marca mesmo quando a regra não carrega.
+    // The same computation as chaveDaChamada (permissoes.mjs): the hook marks even when the rule does not load.
     const daChamada = (ctx, ev) => (ev?.toolCallId ? `id:${ev.toolCallId}` : ctx?.runId ? `${ctx.runId}:${ev?.toolName ?? ""}` : null);
     const marcarPassada = (ctx, ev, r) => { const c = daChamada(ctx, ev), passou = r.modo ?? (r.id ? "aprovado" : null); if (!c || !passou) return; barrados.delete(c); if (passadas.size > 500) passadas.delete(passadas.keys().next().value); passadas.set(c, { passou, conta: r.conta?.apelido || r.conta?.id }); };
     const marcarBarrado = (ctx, ev) => { const c = daChamada(ctx, ev); if (c) barrados.add(c); turnos?.barrou(sessao(ctx ?? {}), ev?.toolCallId); };
@@ -373,11 +373,11 @@ export default {
       return p.antes({ agente: p.pessoaDe(ctx), toolName: ev.toolName, params: ev.params, doAgente: p.agenteDe(ctx) });
     });
     api.on("after_tool_call", async (ev = {}, ctx = {}) => {
-      try { await (await porteiro).depois({ agente: (await porteiro).pessoaDe(ctx), toolName: ev.toolName, params: ev.params, error: ev.error, runId: ctx.runId, toolCallId: ev.toolCallId, doAgente: (await porteiro).agenteDe(ctx) }); } catch { /* registro de uso é melhor esforço */ }
+      try { await (await porteiro).depois({ agente: (await porteiro).pessoaDe(ctx), toolName: ev.toolName, params: ev.params, error: ev.error, runId: ctx.runId, toolCallId: ev.toolCallId, doAgente: (await porteiro).agenteDe(ctx) }); } catch { /* the usage log is best effort */ }
       return undefined;
     });
 
-    // Para o agente delegado: de onde veio a conversa da Revy (ops/agente/delegacao.mjs). Sem o módulo, o pedido segue como painel.
+    // For the delegated agent: where Revy's conversation came from (ops/agente/delegacao.mjs). Without the module, the request goes on as dashboard.
     const delegacao = modulo("agente/delegacao.mjs").catch(() => null);
     const aprovacao = Promise.all([modulo("aprovacao/aprovacao.mjs"), modulo("comum/banco.mjs"), modulo("aprovacao/rotinas.mjs"), modulo("aprovacao/crons.mjs"), modulo("pessoas/pessoa.mjs"), modulo("operacao/push.mjs"), modulo("empresa/sinais.mjs"), modulo("empresa/aprendizado.mjs"), modulo("empresa/brain.mjs"), modulo("skills/scripts-execucao.mjs"), modulo("agente/agentes.mjs"), modulo("agente/ajudantes.mjs"), modulo("aprovacao/autonomia.mjs"), modulo("aprovacao/autonomia-banco.mjs")])
       .then(([a, b, r, c, p, push, s, ap, br, se, ag, aj, au, aub]) => {
@@ -385,42 +385,42 @@ export default {
         const bancoDaAutonomia = aub.naTabela(abrir);
         return { ...a, liberarSempre: (por, pedido) => aub.liberarSempre({ raiz: WORKSPACE, banco: bancoDaAutonomia, por, pedido, acao: au.nomeDaAcao(pedido.tool), frase: a.fraseDaTool(pedido.tool) }), autonomia: au.autonomiaDe({ raiz: WORKSPACE, banco: bancoDaAutonomia }), ajudantes: aj, rotinas: r, lerCrons: c.lerCrons, lerPessoas: p.lerPessoas, lerAgentes: ag.lerAgentes, registro: a.registroNoBanco(abrir), vinculos: r.vinculosNoBanco(abrir), push: push.criarPush({ raiz: WORKSPACE, abrirBanco: abrir }), sinais: s.sinaisNoBanco(abrir), aprendizado: ap, brain: br, scripts: se, pessoaDe: (ctx) => pessoaDoCtx(ag, ctx), entradaDe: entradaDoCtx };
       });
-    // Pedido novo também vai por push para quem está sem o painel aberto (ops/operacao/push.mjs). Falhar aqui não muda a decisão.
-    // Pedido de colaborador ou de um agente delegado: a conversa dele o dono não abre, então o aviso leva à Equipe (a página inicial), onde ele decide.
+    // A new request also goes by push to whoever does not have the dashboard open (ops/operacao/push.mjs). Failing here does not change the decision.
+    // A request from a team member or a delegated agent: the owner does not open its conversation, so the notice leads to Team (the home page), where they decide.
     const avisarPorPush = (a, pessoa, pedido) => a.push.avisar(pessoa, { ...a.avisoDoPedido(pedido), url: pedido.aprovador || pedido.conversa ? "/" : pedido.sessao ? `/conversa?abrir=${encodeURIComponent(pedido.sessao)}` : "/conversa", tag: `aprov-${pedido.id}` })
       .catch((e) => api.logger?.warn?.(`brain-tetos: push do pedido falhou: ${e?.message}`));
     aprovacao.catch((erro) => api.logger?.error?.(`brain-tetos: aprovação desligada, ops/aprovacao/aprovacao.mjs ou ops/comum/banco.mjs não carregou (ação com efeito fica barrada): ${erro?.message}`));
-    // No gancho de tool o OpenClaw pode não mandar `channel`: o canal vem em `requester.channel`, e `channelId` pode
-    // chegar com o id de quem fala, por isso ele fica por último.
-    // A chave da sessão ("agent:<pessoa>:telegram:direct:<id>") sempre chega e traz canal e id do chat.
+    // In the tool hook OpenClaw may not send `channel`: the channel comes in `requester.channel`, and `channelId` may
+    // arrive with the speaker's id, which is why it comes last.
+    // The session key ("agent:<person>:telegram:direct:<id>") always arrives and brings the channel and chat id.
     const daChave = (ctx) => String(ctx.sessionKey ?? "").match(/^agent:[^:]+:([^:]+):direct:(.+)$/);
     const canalDe = (ctx) => ctx.channel ?? ctx.messageProvider ?? ctx.requester?.channel ?? ctx.turnSourceChannel ?? daChave(ctx)?.[1] ?? ctx.channelId ?? null;
     const semPessoa = (ctx) => !!ctx.jobId || /^(cron|heartbeat)$/.test(String(ctx.trigger ?? ""));
-    // Propostas de card do Dev na conversa solta pelo Telegram, por conversa: { pedido, em }. Uma por processo, como as ofertas.
+    // The Dev's card proposals in a loose Telegram conversation, per conversation: { pedido, em }. One per process, like the offers.
     const propostasDeCard = (globalThis[Symbol.for("brain.proposta-de-card")] ??= new Map());
-    // O dono escreve ao bot do Desenvolvedor ou da Prospecção: a mensagem vai ao painel antes do modelo, e o painel cria e toca o
-    // card (ou roda o turno da Prospecção) pelas mesmas funções da tela (ops/canal/telegram-painel.mjs). Colaborador, outro agente,
-    // outro canal ou o painel fora do ar: segue o gateway, como antes.
+    // The owner writes to the Developer or Prospecting bot: the message goes to the dashboard before the model, and the dashboard creates and drives the
+    // card (or runs the Prospecting turn) through the same functions as the screen (ops/canal/telegram-painel.mjs). A team member, another agent,
+    // another channel or the dashboard down: the gateway goes on, as before.
     api.on("before_agent_reply", async (ev = {}, ctx = {}) => {
       try {
         if (canalDe(ctx) !== "telegram" || semPessoa(ctx)) return undefined;
         const ponte = await modulo("canal/telegram-painel.mjs");
         const entrada = entradaDoCtx(ctx);
         if (!ponte.entradaDoPainel(WORKSPACE, entrada)) return undefined;
-        // A proposta de card da resposta anterior do Dev vale para esta mensagem só (ops/canal/proposta-de-card.mjs).
+        // The card proposal from the Dev's previous reply applies to this message only (ops/canal/proposta-de-card.mjs).
         const guardada = propostasDeCard.get(chave(ctx));
         propostasDeCard.delete(chave(ctx));
         const { propostaViva } = await modulo("canal/proposta-de-card.mjs");
         const proposta = propostaViva(guardada) ? { pedido: guardada.pedido } : null;
         const r = await ponte.entregarAoPainel({ raiz: WORKSPACE, entrada, texto: ev.cleanedBody, proposta });
-        // O "sim" ficou ambíguo (um card também espera o dono): o painel perguntou qual, e a proposta segue para a próxima mensagem.
+        // The "yes" became ambiguous (a card is also waiting for the owner): the dashboard asked which one, and the proposal moves on to the next message.
         if (r?.manterProposta && proposta) propostasDeCard.set(chave(ctx), guardada);
         if (!r) return undefined;
         return r.resposta ? { handled: true, reply: { text: r.resposta } } : { handled: true };
       } catch (erro) { api.logger?.warn?.(`brain-tetos: a mensagem do Telegram não foi ao painel: ${erro?.message}`); return undefined; }
     }, { priority: 100, eligibleTriggers: ["user"] });
-    // Mensagem fora da conversa vai ao privado do dono pela Bot API ou, com telegramMultipessoa, ao privado de quem
-    // conversava (ops/aprovacao/fora-da-conversa.mjs). O token vem do ambiente do gateway (TELEGRAM_BOT_TOKEN).
+    // A message outside the conversation goes to the owner's private chat through the Bot API or, with telegramMultipessoa, to the private chat of whoever
+    // was talking (ops/aprovacao/fora-da-conversa.mjs). The token comes from the gateway environment (TELEGRAM_BOT_TOKEN).
     const telegram = Promise.all([modulo("canal/telegram.mjs"), modulo("pessoas/pessoa.mjs")]);
     telegram.catch((erro) => api.logger?.error?.(`brain-tetos: envio pelo Telegram desligado: ${erro?.message}`));
     const enviarAoDono = async (texto) => {
@@ -429,35 +429,35 @@ export default {
       if (!cfg) throw new Error("Telegram não configurado");
       await t.enviarTelegram(cfg, { para: "dono", texto });
     };
-    // Envio pelo WhatsApp (ops/canal/whatsapp.mjs): pergunta de rotina, "Não fiz" e narração.
+    // Send over WhatsApp (ops/canal/whatsapp.mjs): routine question, "I did not do it" and narration.
     const zap = modulo("canal/whatsapp.mjs");
     zap.catch((erro) => api.logger?.error?.(`brain-tetos: envio pelo WhatsApp desligado: ${erro?.message}`));
     const enviarPeloZap = async (destino, texto) => (await zap).enviarWhatsapp(destino, texto, { raiz: WORKSPACE });
-    // Para quem vai a mensagem fora da conversa. Se o módulo não carregar, vale o caminho de antes (dono ou número).
+    // Who the out-of-conversation message goes to. If the module does not load, the previous path applies (owner or number).
     const fora = modulo("aprovacao/fora-da-conversa.mjs");
     fora.catch((erro) => api.logger?.error?.(`brain-tetos: fora da conversa só pelo caminho antigo: ${erro?.message}`));
-    // Na conversa pelo Telegram só o agente manda mensagem: a pergunta de aprovação troca o texto da resposta
-    // final dele (ops/aprovacao/troca.mjs, uma lista por processo). Sem troca, sai o texto do agente como veio.
-    // A troca vai no reply_payload_sending: o message_sending não roda na resposta do agente (teste de 24 out).
+    // In the Telegram conversation only the agent sends messages: the approval question replaces the text of its final
+    // reply (ops/aprovacao/troca.mjs, one list per process). Without a swap, the agent's text goes out as it came.
+    // The swap goes in reply_payload_sending: message_sending does not run on the agent's reply (test of 24 Oct).
     const troca = modulo("aprovacao/troca.mjs").then((m) => m.troca);
     troca.catch((erro) => api.logger?.error?.(`brain-tetos: troca da pergunta desligada, ops/aprovacao/troca.mjs não carregou: ${erro?.message}`));
-    // Uma por processo, como a troca: o gancho que vê a oferta e o que lê o "sim" podem cair em registros diferentes.
+    // One per process, like the swap: the hook that sees the offer and the one that reads the "yes" may fall in different registrations.
     const ofertasVistas = (globalThis[Symbol.for("brain.oferta-vista")] ??= new Map());
-    // Skills cujo resumo chegou à pessoa (ou foi mostrado pelo "sim") e os resumos que esperam a troca. Também uma por processo.
+    // Skills whose summary reached the person (or was shown by the "yes") and the summaries waiting for the swap. Also one per process.
     const skillsVistas = (globalThis[Symbol.for("brain.skills-vistas")] ??= new Set());
     const resumosEmTroca = (globalThis[Symbol.for("brain.resumos-em-troca")] ??= new Map());
     api.on("reply_payload_sending", async (ev = {}, ctx = {}) => {
       try {
         const saiu = (await troca).retirar({ sessao: ev.sessionKey ?? ctx.sessionKey, numeros: [ctx.conversationId, ctx.senderId], kind: ev.kind }), texto = saiu?.texto ?? null;
-        // O "sim" escrito decide a pergunta que saiu. Sem a marca (banco fora), ele vai ao agente e a pergunta sai de novo.
+        // The written "yes" decides the question that went out. Without the mark (database down), it goes to the agent and the question goes out again.
         if (saiu?.id) try { const a = await aprovacao; await a.marcarPerguntado(a.registro, saiu.id); } catch (e) { api.logger?.warn?.(`brain-tetos: a pergunta saiu sem a marca: ${e?.message}`); }
-        // Última fala do bot foi a oferta de guardar como skill (e não uma pergunta de aprovação): o próximo "sim" é dela.
-        // Só no Telegram direto: o painel não passa pelo before_agent_reply e a marca nunca sairia do mapa.
+        // The bot's last message was the offer to keep as a skill (and not an approval question): the next "yes" belongs to it.
+        // Only on direct Telegram: the dashboard does not go through before_agent_reply and the mark would never leave the map.
         const sessaoDaOferta = ev.sessionKey ?? ctx.sessionKey;
         if (!texto && ev.kind === "final" && sessaoDaOferta && /^agent:[^:]+:telegram:direct:/.test(String(sessaoDaOferta)) && (await guardarSkillLigado())) {
           if ((await modulo("agente/oferta-skill.mjs")).OFERTA_RE.test(String(ev.payload?.text ?? ""))) ofertasVistas.set(sessaoDaOferta, Date.now());
         }
-        // O resumo de uma skill só conta como visto quando a troca o levou na resposta.
+        // A skill summary only counts as seen when the swap carried it in the reply.
         if (texto && ev.kind === "final") for (const [id, r] of resumosEmTroca) {
           if (texto.includes(r.resumo)) { skillsVistas.add(id); resumosEmTroca.delete(id); }
           else if (Date.now() - r.em > 5 * 60 * 1000) resumosEmTroca.delete(id);
@@ -466,8 +466,8 @@ export default {
         return await comPropostaDeCard(ev, ctx);
       } catch { return undefined; }
     });
-    // O bloco ```card da resposta do Dev ao dono no Telegram: sai do texto, vira a pergunta fixa e fica guardado até a próxima
-    // mensagem dele (ops/canal/proposta-de-card.mjs). O card só nasce com o "sim", no painel.
+    // The ```card block of the Dev's reply to the owner on Telegram: it leaves the text, becomes the fixed question and is kept until their next
+    // message (ops/canal/proposta-de-card.mjs). The card is only born with the "yes", in the dashboard.
     async function comPropostaDeCard(ev, ctx) {
       const sessaoDaResposta = ev.sessionKey ?? ctx.sessionKey;
       const doTelegram = /^agent:([^:]+):telegram:direct:/.exec(String(sessaoDaResposta ?? ""));
@@ -482,7 +482,7 @@ export default {
     api.on("before_tool_call", async (ev = {}, ctx = {}) => {
       let a;
       try { a = await aprovacao; } catch {
-        // Sem a regra, falha fechada para o que pode ter efeito: navegador e MCP de fora.
+        // Without the rule, fail closed for whatever may have an effect: browser and outside MCPs.
         const nome = String(ev.toolName ?? "");
         if (/^playwright__/.test(nome) || (/__/.test(nome) && !/^brain(_[a-z0-9-]+)?__/i.test(nome))) {
           marcarBarrado(ctx, ev);
@@ -493,23 +493,23 @@ export default {
       try {
         const semNome = a.cliqueSemNome(ev.toolName, ev.params);
         if (semNome) { marcarBarrado(ctx, ev); return { block: true, blockReason: semNome }; }
-        // brain__rodar com script de nível 3 ainda não liberado pede "sim"; níveis 1 e 2 passam.
+        // brain__rodar with a level 3 script not yet approved asks for "yes"; levels 1 and 2 pass.
         const simRodar = a.ehRodar(ev.toolName) ? a.scripts.simDoScript(WORKSPACE, ev.params?.skill, ev.params?.acao, ev.params?.entrada) : null;
         const dl = await delegacao, quemEspera = dl?.quemEspera ?? (() => null);
-        // O chat das tarefas, e o agente que ele chama, só leem: ali "Age sozinho" e "Sempre deixar" não valem.
+        // The task chat, and the agent it calls, only read: there "Acts alone" and "Always allow" do not apply.
         const autonomia = dl?.turnoSoLe(WORKSPACE, a.entradaDe(ctx), sessao(ctx)) ? a.autonomia.soLendo() : a.autonomia;
-        // O agente que age sozinho pergunta também pela ferramenta sem cartão que gasta, apaga ou muda acesso. Não deu para saber: como antes.
+        // The agent that acts alone also asks for a tool without a card that spends, deletes or changes access. Could not tell: as before.
         const simPronto = simRodar ?? await a.simDoTema({ entrada: a.entradaDe(ctx), raiz: WORKSPACE, quemEspera, autonomia, toolName: ev.toolName, params: ev.params, sessao: sessao(ctx) }).catch(() => null);
         const sim = simPronto ?? a.precisaDeSim(ev.toolName, ev.params);
         if (!sim) return undefined;
-        // Ajudante não tem conversa para o cartão: barra antes do registro, sem pedido nem aviso; quem chamou pede o "sim".
+        // A helper has no conversation for the card: block before registering, with no request or notice; the caller asks for the "yes".
         const doAjudante = a.ajudantes.decidir({ tool: ev.toolName, sessao: { chave: ctx.sessionKey }, sim: { titulo: a.acaoDoTitulo(sim.titulo) } });
         if (!doAjudante.ok) { marcarBarrado(ctx, ev); return { block: true, blockReason: doAjudante.motivo }; }
         const vinculo = await a.vinculos.daSessao(sessao(ctx));
         const cron = vinculo ? a.lerCrons(WORKSPACE).find((c) => c.id === vinculo.cron) : null;
         const regra = { entrada: a.entradaDe(ctx), pessoas: a.lerPessoas(WORKSPACE), raiz: WORKSPACE, quemEspera, autonomia: cron?.soLe === true ? a.autonomia.soLendo() : autonomia };
-        // O agente que age sozinho age também na rotina (ops/aprovacao/autonomia.mjs); os outros seguem a lista aprovada.
-        // Rotina apagada no meio do turno: ele para de agir por ela.
+        // The agent that acts alone also acts in the routine (ops/aprovacao/autonomia.mjs); the others follow the approved list.
+        // Routine deleted mid-turn: it stops acting for it.
         if (vinculo ? cron : semPessoa(ctx)) {
           const livre = await a.semPerguntar(a.registro, { ...regra, daRotina: true, chamada: { chave: chave(ctx), sessao: sessao(ctx), toolName: ev.toolName, params: ev.params, sim: simPronto } });
           if (livre.recusa) { marcarBarrado(ctx, ev); return { block: true, blockReason: livre.recusa }; }
@@ -520,20 +520,20 @@ export default {
         const canal = canalDe(ctx);
         const destino = canal === "telegram" ? { chat: ctx.chatId ?? daChave(ctx)?.[2] ?? ctx.senderId ?? ctx.requester?.senderId, conta: ctx.accountId ?? ctx.requester?.accountId }
           : canal === "whatsapp" ? { chat: ctx.chatId ?? ctx.senderId ?? ctx.requester?.senderId ?? daChave(ctx)?.[2], conta: ctx.accountId ?? ctx.requester?.accountId } : null;
-        // Quem não é dono pede ao dono: o pedido segue a entrada e a chamada, e só o painel dele decide (ops/aprovacao/retomar-pedido.mjs retoma a conversa).
-        // `lerAgentes` é lida só quando o aviso ao dono precisa do nome do agente: arquivo quebrado não barra o pedido.
+        // A non-owner asks the owner: the request follows the entry and the call, and only the owner's dashboard decides (ops/aprovacao/retomar-pedido.mjs resumes the conversation).
+        // `lerAgentes` is only read when the notice to the owner needs the agent name: a broken file does not block the request.
         const r = await a.avaliarChamada(a.registro, { ...regra, lerAgentes: () => a.lerAgentes(WORKSPACE), chaveDaSessao: dl?.chaveDaSessao, viaDaSessao: dl?.viaDaSessao, destinoDaChave: dl?.destinoDaChave, chamada: { chave: chave(ctx), sessao: sessao(ctx), toolName: ev.toolName, params: ev.params, canal, destino, sim: simPronto } });
         if (r.recusa) { marcarBarrado(ctx, ev); return { block: true, blockReason: r.recusa }; }
         const aprovador = r.aprovador;
         if (r.passa) { marcarPassada(ctx, ev, r); if (simRodar && r.id) a.scripts.contarScript(WORKSPACE, ev.params.skill, ev.params.acao); return undefined; }
-        // O cartão do painel vem junto dos passos do turno; a cada novo bloqueio ele aparece de novo.
-        // `passo`: a chamada que o pedido segura, para o painel mostrar "esperando seu sim" nela e não "falhou".
-        try { const p = await passos; gravar(p, ctx, { ...a.eventoDaAprovacao(r.aprovacao), passo: String(ev.toolCallId ?? "") }); esperasDe(p).barrou(ctx.runId, ev.toolName, r.aprovacao.id); } catch { /* sem passos: o pedido segue no registro */ }
-        // Pedido de um agente chamado por outro: o cartão vai também à conversa do painel onde a pessoa está (a origem da corrente).
+        // The dashboard card comes along with the turn's steps; on each new block it appears again.
+        // `passo`: the call the request holds, so the dashboard shows "waiting for your yes" on it and not "failed".
+        try { const p = await passos; gravar(p, ctx, { ...a.eventoDaAprovacao(r.aprovacao), passo: String(ev.toolCallId ?? "") }); esperasDe(p).barrou(ctx.runId, ev.toolName, r.aprovacao.id); } catch { /* no steps: the request goes on in the registry */ }
+        // Request from an agent called by another: the card also goes to the dashboard conversation where the person is (the origin of the chain).
         try {
           const origem = /^agent:[^:]+:explicit:([0-9a-f-]+)$/i.exec(String(r.aprovacao.conversa ?? ""))?.[1];
           if (origem && origem !== String(sessao(ctx))) (await passos).m.registrarPasso(ESTADO(), origem, a.eventoDaAprovacao(r.aprovacao));
-        } catch { /* sem o cartão na origem: o sino e a Equipe ainda mostram o pedido */ }
+        } catch { /* without the card at the origin: the bell and Team still show the request */ }
         if (aprovador) {
           if (r.nova) {
             avisarPorPush(a, aprovador, r.aprovacao);
@@ -543,13 +543,13 @@ export default {
           return { block: true, blockReason: r.motivo };
         }
         if (r.nova) avisarPorPush(a, a.pessoaDe(ctx), r.aprovacao);
-        // Pedido novo ou ainda aberto: a mensagem do agente vira a pergunta nos dois casos.
-        // Chamado por outro agente, a resposta que leva a pergunta é a da conversa de quem começou a corrente.
+        // A new or still open request: the agent's message becomes the question in both cases.
+        // Called by another agent, the reply that carries the question is that of the conversation of whoever started the chain.
         const { conversa: origem, canal: canalDaOrigem, destino: chatDaOrigem } = r.aprovacao;
         const onde = destino?.chat ? { chave: chave(ctx), canal, chat: destino.chat } : origem && chatDaOrigem?.chat ? { chave: origem, canal: canalDaOrigem, chat: chatDaOrigem.chat } : null;
-        if (onde) try { (await troca).guardar(onde.chave, onde.chat, onde.canal === "whatsapp" ? a.perguntaDoWhatsApp(r.aprovacao) : a.perguntaDoTelegram(r.aprovacao), { id: r.aprovacao.id }); } catch { /* sem troca: sai o texto do agente */ }
-        // "Não fiz" vai à conversa onde a pessoa responde: na sessão aberta por outro agente, a da origem da corrente
-        // (r.aprovacao.conversa, com canal e destino dela), pelo bot daquela conversa.
+        if (onde) try { (await troca).guardar(onde.chave, onde.chat, onde.canal === "whatsapp" ? a.perguntaDoWhatsApp(r.aprovacao) : a.perguntaDoTelegram(r.aprovacao), { id: r.aprovacao.id }); } catch { /* no swap: the agent's text goes out */ }
+        // "I did not do it" goes to the conversation where the person answers: in a session opened by another agent, the one of the chain's origin
+        // (r.aprovacao.conversa, with its channel and destination), through that conversation's bot.
         const aviso30 = a.avisoDoNaoFiz(r.aprovacao, { chave: ctx.sessionKey, canal, destino });
         if (r.nova && aviso30) {
           const id = r.aprovacao.id, minutos = a.minutosDoPedido(r.aprovacao);
@@ -557,7 +557,7 @@ export default {
             try { if ((await a.lerAprovacao(a.registro, id))?.estado !== "pendente") return; } catch { return; }
             const aviso = await modulo("comum/texto.mjs").then((t) => t.noIdiomaDe(a.pessoaDe(ctx), () => t.tx`Não fiz: ${t.txFrase(r.aprovacao.titulo)}. Não houve resposta em ${minutos} min.`)).catch(() => `Não fiz: ${r.aprovacao.titulo}. Não houve resposta em ${minutos} min.`);
             const antigo = () => (aviso30.canal === "whatsapp" ? enviarPeloZap(aviso30.destino, aviso) : enviarAoDono(aviso));
-            // Conversa com o bot de um agente: o aviso sai pelo mesmo bot (fora-da-conversa.mjs) e nunca cai no privado do dono.
+            // Conversation with an agent's bot: the notice goes out through the same bot (fora-da-conversa.mjs) and never falls into the owner's private chat.
             const doBotDoAgente = /^agent:[^:]+--[^:]+:telegram:direct:/.test(aviso30.chave);
             let envio;
             try {
@@ -575,8 +575,8 @@ export default {
         return { block: true, blockReason: "Não consegui registrar o pedido de aprovação, então a ação não foi feita." };
       }
     });
-    // propor_skill no Telegram: o resumo da proposta recém-criada vira a resposta final do agente (mesma troca da pergunta de
-    // aprovação), para a pessoa ver os passos e dizer "sim" ali. Só proposta desta conversa, de menos de 2 min, com o módulo ligado.
+    // propor_skill on Telegram: the summary of the newly created proposal becomes the agent's final reply (same swap as the approval
+    // question), so the person sees the steps and says "yes" there. Only a proposal from this conversation, less than 2 min old, with the module on.
     api.on("after_tool_call", async (ev = {}, ctx = {}) => {
       try {
         if (!/^brain_[a-z0-9-]+__propor_skill$/.test(String(ev.toolName ?? "")) || ev.error) return undefined;
@@ -590,18 +590,18 @@ export default {
         if (!p) return undefined;
         const resumo = sk.resumoDaSkill(p, { podeAprovar: br.ehDono(WORKSPACE, pessoa) });
         (await troca).guardar(chave(ctx), chat, resumo, { resumo: true });
-        // A troca guarda um resumo por conversa: o de antes (de outra skill) não vai mais sair.
+        // The swap keeps one summary per conversation: the earlier one (from another skill) will no longer go out.
         for (const [id, r] of resumosEmTroca) if (r.chave === chave(ctx)) resumosEmTroca.delete(id);
         resumosEmTroca.set(p.id, { chave: chave(ctx), resumo, em: Date.now() });
-      } catch { /* sem o resumo, sai o texto do agente */ }
+      } catch { /* without the summary, the agent's text goes out */ }
       return undefined;
     });
-    // Ajudantes (regra em ops/agente/ajudantes.mjs): abrir e esperar só na conversa do painel, com modulos.subagentes.
-    // Painel, rotina do timer e delegação têm a mesma forma de chave: o vínculo de rotina (banco) e o arquivo da
-    // delegação separam. Sem conseguir conferir, barra.
+    // Helpers (rule in ops/agente/ajudantes.mjs): open and wait only in the dashboard conversation, with modulos.subagentes.
+    // Dashboard, timer routine and delegation have the same key shape: the routine link (database) and the delegation
+    // file tell them apart. Unable to check, block.
     const cliente = modulo("comum/cliente.mjs");
     api.on("before_tool_call", async (ev = {}, ctx = {}) => {
-      // Os nomes ficam aqui (e não em TOOLS_DE_AJUDANTE) para barrar mesmo quando a regra não carrega.
+      // The names live here (and not in TOOLS_DE_AJUDANTE) so as to block even when the rule does not load.
       if (!/^(sessions_spawn|agents_wait)$/.test(String(ev.toolName ?? ""))) return undefined;
       const barrar = (motivo) => { marcarBarrado(ctx, ev); return { block: true, blockReason: motivo }; };
       try {
@@ -611,7 +611,7 @@ export default {
         const s = { chave: ctx.sessionKey, jobId: ctx.jobId, gatilho: ctx.trigger, delegada: dl.sessaoDelegada(WORKSPACE, String(ctx.agentId ?? ""), sessao(ctx)) };
         const antes = a.ajudantes.decidir({ ...base, sessao: s });
         if (!antes.ok) return barrar(antes.motivo);
-        // O banco só é consultado quando o resto já deixou.
+        // The database is only queried when everything else has already allowed.
         const d = a.ajudantes.decidir({ ...base, sessao: { ...s, rotina: !!(await a.vinculos.daSessao(sessao(ctx))) } });
         return d.ok ? undefined : barrar(d.motivo);
       } catch (erro) {
@@ -619,9 +619,9 @@ export default {
         return barrar("Não consegui conferir se esta conversa é do painel, então não abri o ajudante.");
       }
     });
-    // Sessão aberta por outro agente (perguntar_ao_agente): comando na máquina, script e prospecção, que têm efeito fora sem
-    // passar pelo "sim", ficam barrados. Segunda camada: a config já nega isso às entradas de agente, a Revy chamada
-    // (pessoa--revy) inclusive. O padrão fica aqui também: sem a regra carregada, barra.
+    // Session opened by another agent (perguntar_ao_agente): machine command, script and prospecting, which have an outside effect without
+    // going through the "yes", are blocked. Second layer: the config already denies this to agent entries, the called Revy
+    // (person--revy) included. The pattern is here too: without the rule loaded, block.
     api.on("before_tool_call", async (ev = {}, ctx = {}) => {
       if (!/^(exec|process|code_execution|bash|wait|tool_search_code)$|^brain_[a-z0-9-]+__(rodar|prospeccao_.+)$/i.test(String(ev.toolName ?? ""))) return undefined;
       try {
@@ -638,7 +638,7 @@ export default {
         return { block: true, blockReason: "Não consegui conferir se este pedido veio de outro agente, então não fiz." };
       }
     });
-    // O agente a quem o chat das tarefas pergunta não grava (barradoPeloChat): esse chat só lê, e o pedido não dá a volta por aqui.
+    // The agent the task chat asks does not write (barradoPeloChat): that chat only reads, and the request does not get around through here.
     api.on("before_tool_call", async (ev = {}, ctx = {}) => {
       if (!/^(write|edit|apply_patch)$|^brain_/i.test(String(ev.toolName ?? ""))) return undefined;
       const motivo = (await delegacao.catch(() => null))?.barradoPeloChat(WORKSPACE, String(ctx.agentId ?? ""), sessao(ctx), ev.toolName);
@@ -646,9 +646,9 @@ export default {
       marcarBarrado(ctx, ev);
       return { block: true, blockReason: motivo };
     });
-    // Ação com efeito numa rotina. Na lista aprovada passa; fora dela é pulada sem abrir pedido (o timer
-    // pergunta no fim se a pessoa quer liberar); arriscada nas primeiras execuções pede o "sim" da pessoa
-    // dona da rotina, pelo Telegram e pelo sino, e o timer retoma a rotina depois do "sim".
+    // Action with an effect in a routine. On the approved list it passes; outside it is skipped without opening a request (the timer
+    // asks at the end whether the person wants to allow it); a risky one in the first runs asks for the "yes" of the person
+    // who owns the routine, through Telegram and the bell, and the timer resumes the routine after the "yes".
     async function naRotina(a, vinculo, ev, ctx, sim = null) {
       const cron = a.lerCrons(WORKSPACE).find((c) => c.id === vinculo.cron);
       const d = cron ? a.rotinas.decidirNaRotina(cron, ev.toolName, ev.params) : "pular";
@@ -662,14 +662,14 @@ export default {
       let destino = dona?.dono && dona.telegram ? { chat: String(dona.telegram.id) } : null, canal = destino ? "telegram" : null;
       let enviar = null;
       try {
-        // Cada pessoa no próprio Telegram (com o módulo); sem Telegram, a dona com número recebe pelo WhatsApp.
+        // Each person on their own Telegram (with the module); without Telegram, an owner with a number receives it on WhatsApp.
         enviar = await fora;
         ({ canal, destino } = enviar.destinoDaRotina(WORKSPACE, cron.pessoa, { estado: ESTADO() }));
       } catch {
         enviar = null;
-        // Sem o módulo novo, o caminho de antes.
+        // Without the new module, the previous path.
         if (!destino && dona?.numero) {
-          try { const z = await zap; if (z.whatsappAtivo(WORKSPACE)) { destino = { chat: z.numeroParaEnvio(ESTADO(), dona.numero) }; canal = "whatsapp"; } } catch { /* sem o canal, como hoje */ }
+          try { const z = await zap; if (z.whatsappAtivo(WORKSPACE)) { destino = { chat: z.numeroParaEnvio(ESTADO(), dona.numero) }; canal = "whatsapp"; } } catch { /* without the channel, as today */ }
         }
       }
       const r = await a.conferir(a.registro, { agente: a.entradaDe(ctx), chave: chave(ctx), sessao: sessao(ctx), toolName: ev.toolName, params: ev.params, canal, destino, cron: cron.id, sim });
@@ -686,54 +686,54 @@ export default {
       return { block: true, blockReason: `Ação arriscada desta rotina espera o "sim" de @${cron.pessoa} (pedido ${r.aprovacao.id}). Pare aqui e diga em uma linha o que ia fazer; depois do "sim" a rotina continua.` };
     }
     const doMensageiro = (canal) => canal === "telegram" || canal === "whatsapp";
-    // A pergunta de rotina chega à pessoa fora da sessão: sem esta nota, um "pq?" depois dela fica sem contexto.
+    // The routine question reaches the person outside the session: without this note, a "why?" after it has no context.
     api.on("before_prompt_build", async (ev = {}, ctx = {}) => {
       const canal = canalDe(ctx);
       if (!doMensageiro(canal) || ctx.jobId || !ctx.agentId) return undefined;
       const partes = [];
       try {
         const a = await aprovacao, nota = await a.notaDosPedidosDeRotina(a.registro, a.entradaDe(ctx));
-        // Pedido de agente que a pessoa recebeu direto no canal: a Revy precisa saber o que fazer com o "sim" (ops/aprovacao/aprovacao.mjs).
+        // An agent request the person received straight on the channel: Revy needs to know what to do with the "yes" (ops/aprovacao/aprovacao.mjs).
         let agentes = {};
-        try { agentes = a.lerAgentes(WORKSPACE); } catch { /* sem nomes: vale o id */ }
+        try { agentes = a.lerAgentes(WORKSPACE); } catch { /* without names: the id will do */ }
         partes.push(nota, await a.notaDosPedidosDelegados(a.registro, a.entradaDe(ctx), chave(ctx), Date.now(), agentes));
-      } catch { /* sem as notas de pedido, a do canal ainda vale */ }
-      // No Telegram: escolha por número feita no "Qual?" (a nota vale uma vez), a nota do Desenvolvedor e a proposta de skill esperando o "sim" desta conversa.
+      } catch { /* without the request notes, the channel one still applies */ }
+      // On Telegram: choice by number made in the "Which?" (the note applies once), the Developer note and the skill proposal waiting for this conversation's "yes".
       if (canal === "telegram") {
-        try { partes.push((await modulo("aprovacao/escolha-do-sim.mjs")).escolhas().nota(chave(ctx))); } catch { /* sem a nota da escolha */ }
-        // Quem fala com o Desenvolvedor no Telegram: card, spec e PR são feitos no painel (ops/agente/nota-do-canal.mjs).
+        try { partes.push((await modulo("aprovacao/escolha-do-sim.mjs")).escolhas().nota(chave(ctx))); } catch { /* without the choice note */ }
+        // Whoever talks to the Developer on Telegram: card, spec and PR are done in the dashboard (ops/agente/nota-do-canal.mjs).
         try {
           const entrada = String(entradaDoCtx(ctx) ?? ""), id = entrada.includes("--") ? entrada.slice(entrada.indexOf("--") + 2) : "";
           const [{ lerAgentes }, { notaDoDesenvolvedor, notaDaProspeccao }] = await Promise.all([modulo("agente/agentes.mjs"), modulo("agente/nota-do-canal.mjs")]);
           const ponte = await modulo("canal/telegram-painel.mjs");
           if (id && ponte.entradaDoPainel(WORKSPACE, entrada)?.tipo === "desenvolvedor") {
-            // O dono com o Dev: conversa solta, e o pedido de trabalho vira proposta de card (ops/canal/proposta-de-card.mjs).
-            // Com o chat das tarefas ligado, ele cria e cuida delas com as ferramentas tarefa_* (ops/esteira/tarefas-tools.mjs).
+            // The owner with the Dev: loose conversation, and a work request becomes a card proposal (ops/canal/proposta-de-card.mjs).
+            // With the task chat on, it creates and looks after them with the tarefa_* tools (ops/esteira/tarefas-tools.mjs).
             const { REGRA_DA_PROPOSTA } = await modulo("canal/proposta-de-card.mjs"), { REGRA_DO_CHAT, chatLigado } = await modulo("esteira/tarefas-tools.mjs");
             partes.push(chatLigado(WORKSPACE, id) ? REGRA_DO_CHAT : REGRA_DA_PROPOSTA, await ponte.contextoDoPainel({ raiz: WORKSPACE, entrada }));
           } else if (id) {
             const agente = lerAgentes(WORKSPACE)[id], dominio = process.env.PAINEL_DOMINIO;
             partes.push(notaDoDesenvolvedor({ agente, id, dominio }), notaDaProspeccao({ agente, id, dominio }));
           }
-        } catch { /* sem a nota, o resto segue */ }
+        } catch { /* without the note, the rest goes on */ }
         try {
           if (await guardarSkillLigado()) partes.push((await modulo("empresa/skill-na-conversa.mjs")).notaDasSkills(await skillsPendentes(await aprovacao, ctx), { vista: (id) => skillsVistas.has(id) }));
-        } catch { /* sem a nota das skills */ }
+        } catch { /* without the skills note */ }
       }
       const texto = partes.filter(Boolean).join("\n\n");
       return texto ? { appendSystemContext: texto } : undefined;
     });
-    // "sim"/"não" de quem pediu, no Telegram: decide o pedido mais recente desta conversa antes de o
-    // modelo ler a mensagem. O modelo vê o "sim" e refaz a chamada; o "não", e pergunta o que mudar.
-    // Sem pedido na conversa, vale para o pedido de rotina mais recente da pessoa (o primeiro "sim" vale).
-    // O fluxo mora em ops/aprovacao/sim-no-canal.mjs (o mesmo da branch de guardar como skill); aqui só se montam as
-    // fontes, a cada mensagem (aprovacao.mjs decidirPeloTexto). No Telegram, com o módulo rotinasEvento ligado, entra a
-    // fonte do review: "manda" o decide e, com mais de um pedido, o bot pergunta qual (ops/aprovacao/escolha-do-sim.mjs).
-    // Com o módulo guardarSkill ligado o mesmo "sim" também decide a proposta de skill da conversa. Módulo desligado:
-    // só a fonte de aprovações, que decide o pedido mais recente da conversa como sempre.
+    // "yes"/"no" from the requester, on Telegram: decides the most recent request of this conversation before the
+    // model reads the message. The model sees the "yes" and redoes the call; the "no", and asks what to change.
+    // With no request in the conversation, it applies to the person's most recent routine request (the first "yes" counts).
+    // The flow lives in ops/aprovacao/sim-no-canal.mjs (the same as the keep-as-skill branch); here only the sources are
+    // built, on every message (aprovacao.mjs decidirPeloTexto). On Telegram, with the rotinasEvento module on, the
+    // review source comes in: "send" decides it and, with more than one request, the bot asks which (ops/aprovacao/escolha-do-sim.mjs).
+    // With the guardarSkill module on the same "yes" also decides the conversation's skill proposal. Module off:
+    // only the approvals source, which decides the conversation's most recent request as always.
     const rotinasEventoLigado = async () => { try { return (await cliente).moduloLigado("rotinasEvento", WORKSPACE) === true; } catch { return false; } };
     const guardarSkillLigado = async () => { try { return (await cliente).moduloLigado("guardarSkill", WORKSPACE) === true; } catch { return false; } };
-    // Propostas de skill pendentes desta conversa para o dono (as mesmas que a fonte do "sim" listaria).
+    // Pending skill proposals of this conversation for the owner (the same ones the "yes" source would list).
     const skillsPendentes = async (a, ctx) => {
       const [sk, br] = await Promise.all([modulo("empresa/skill-na-conversa.mjs"), modulo("empresa/brain.mjs")]);
       const ids = new Set((await sk.fonteDeSkills({ raiz: WORKSPACE, entrada: a.entradaDe(ctx), chave: chave(ctx) }).candidatos()).map((c) => c.id));
@@ -747,21 +747,21 @@ export default {
         const a = await aprovacao;
         const telegramComSkill = canal === "telegram" && await guardarSkillLigado();
         const [esc, sim, sk] = await Promise.all([modulo("aprovacao/escolha-do-sim.mjs"), modulo("aprovacao/sim-no-canal.mjs"), telegramComSkill ? modulo("empresa/skill-na-conversa.mjs") : null]);
-        // O "sim" pela fonte tem o mesmo efeito do "sim" de antes: registra a recusa e libera a ação da rotina.
+        // The "yes" via the source has the same effect as the earlier "yes": records the refusal and releases the routine action.
         const aoDecidir = async (d) => {
-          if (d.erro) return; // corrida: já decidido por outro caminho
+          if (d.erro) return; // race: already decided another way
           if (d.aprovacao?.estado === "recusado") a.sinais.registrar({ pessoa: a.pessoaDe(ctx), tipo: "recusa_sim", conversa: d.aprovacao.sessao ?? null, detalhe: { titulo: d.aprovacao.titulo, onde: d.aprovacao.onde, tool: d.aprovacao.tool, canal } }).catch(() => {});
           if (d.sempre && a.lerPessoas(WORKSPACE)[a.pessoaDe(ctx)]?.dono === true) await a.liberarSempre(a.pessoaDe(ctx), d.aprovacao).catch((e) => api.logger?.warn?.(`brain-tetos: "sempre deixar" não foi guardado: ${e?.message}`));
           if (d.aprovacao?.estado === "aceito" && d.aprovacao.tipo === "liberar") a.rotinas.liberarAcao(WORKSPACE, d.aprovacao.cron, d.aprovacao.tool);
         };
         const review = canal === "telegram" && await rotinasEventoLigado();
         const { decisao, fontes, responder } = a.decidirPeloTexto(a.registro, { agente: a.entradaDe(ctx), chave: chave(ctx), texto: ev.cleanedBody, escolhas: esc.escolhas(), aoDecidir, review });
-        // Com o módulo ligado, o "sim" logo depois da oferta de skill não aprova pedido que já esperava antes dela
-        // (a oferta é a pergunta mais recente). A marca vale para uma mensagem só e por 30 min.
+        // With the module on, the "yes" right after the skill offer does not approve a request that was already waiting before it
+        // (the offer is the most recent question). The mark applies to one message only and for 30 min.
         const vista = ofertasVistas.get(chave(ctx));
         ofertasVistas.delete(chave(ctx));
         const daOferta = telegramComSkill && vista && Date.now() - vista < 30 * 60 * 1000 ? vista : null;
-        // "envia" (palavra do review) não pode aceitar sozinho a oferta de skill: a fonte de skills só vê candidatos em "sim"/"não".
+        // "send" (the review word) cannot by itself accept the skill offer: the skill source only sees candidates on "yes"/"no".
         if (telegramComSkill) {
           const f = sk.fonteDeSkills({ raiz: WORKSPACE, entrada: a.entradaDe(ctx), chave: chave(ctx), vista: (id) => skillsVistas.has(id), marcarVista: (id) => skillsVistas.add(id) });
           fontes.push({ ...f, candidatos: async () => (a.respostaDeTexto(ev.cleanedBody) ? f.candidatos() : []) });
@@ -775,8 +775,8 @@ export default {
       } catch (erro) { api.logger?.warn?.(`brain-tetos: resposta de aprovação não foi lida: ${erro?.message}`); }
       return undefined;
     });
-    // "1, 3" do dono no Telegram: aprova as propostas desses números da última colheita entregue
-    // (ops/empresa/aprendizado.mjs). Responde sozinho, sem o modelo; o commit sai na rodada seguinte do timer.
+    // "1, 3" from the owner on Telegram: approves the proposals with those numbers from the last delivered harvest
+    // (ops/empresa/aprendizado.mjs). It answers by itself, without the model; the commit goes out in the timer's next run.
     async function respostaDaColheita(a, ev, ctx) {
       const numeros = a.aprendizado.numerosDaResposta(ev.cleanedBody);
       if (!numeros || a.lerPessoas(WORKSPACE)[a.pessoaDe(ctx)]?.dono !== true) return undefined;
@@ -791,8 +791,8 @@ export default {
       const texto = [feitas.length ? tx`Aprovei: ${feitas.join(", ")}.` : "", fora.length ? tx`Não aprovei: ${fora.join("; ")}.` : ""].filter(Boolean).join(" ");
       return { handled: true, reply: { text: texto } };
     }
-    // WhatsApp: anota a forma do número que chegou (o envio da rotina usa essa) e narra as etapas
-    // (ops/agente/progresso-zap.mjs). Um narrador por processo, como a troca: os ganchos podem cair em registros diferentes.
+    // WhatsApp: notes the form of the number that arrived (the routine send uses that one) and narrates the stages
+    // (ops/agente/progresso-zap.mjs). One narrator per process, like the swap: the hooks may fall in different registrations.
     const formas = Promise.all([zap, modulo("pessoas/pessoa.mjs")]);
     formas.catch((erro) => api.logger?.error?.(`brain-tetos: anotação de número desligada: ${erro?.message}`));
     const narrador = Promise.all([modulo("agente/progresso-zap.mjs"), zap]).then(([m, z]) => ({ m, n: (globalThis[Symbol.for("brain.narrador-zap")] ??= m.criarNarrador({ enviar: (d, t) => z.enviarWhatsapp(d, t, { raiz: WORKSPACE }) })) }));
@@ -802,12 +802,12 @@ export default {
         if (canalDe(ctx) !== "whatsapp") return undefined;
         const [z, p] = await formas;
         z.anotarNumero(ESTADO(), p.lerPessoas(WORKSPACE), ctx.senderId ?? ctx.requester?.senderId);
-      } catch { /* sem anotação, o envio usa o número do cadastro */ }
+      } catch { /* without a note, the send uses the registered number */ }
       try {
         if (canalDe(ctx) !== "whatsapp" || semPessoa(ctx)) return undefined;
         const chat = ctx.chatId ?? ctx.senderId ?? ctx.requester?.senderId ?? daChave(ctx)?.[2];
         (await narrador).n.comecar(chave(ctx), { chat, conta: ctx.accountId ?? ctx.requester?.accountId });
-      } catch { /* melhor esforço */ }
+      } catch { /* best effort */ }
       return undefined;
     });
     api.on("llm_output", async (ev = {}, ctx = {}) => {
@@ -815,20 +815,20 @@ export default {
         if (canalDe(ctx) !== "whatsapp") return undefined;
         const { m, n } = await narrador;
         if (n.ativo(chave(ctx))) n.narrar(chave(ctx), m.narracaoDe(ev.lastAssistant)).catch(() => {});
-      } catch { /* melhor esforço */ }
+      } catch { /* best effort */ }
       return undefined;
     });
     api.on("agent_end", async (ev = {}, ctx = {}) => {
-      try { if (canalDe(ctx) === "whatsapp") (await narrador).n.fim(chave(ctx)); } catch { /* melhor esforço */ }
+      try { if (canalDe(ctx) === "whatsapp") (await narrador).n.fim(chave(ctx)); } catch { /* best effort */ }
       return undefined;
     });
     api.on("agent_end", observa((p, ev, ctx) => {
       const sess = sessao(ctx), medidor = medidores.get(sess);
-      parciais?.encerrar(sess); // o texto que ainda chegar deste turno não sai depois do `fim`
+      parciais?.encerrar(sess); // text still arriving from this turn does not go out after `fim`
       turnos?.acabou(sess, ctx, ev);
       if (!medidor) { gravar(p, ctx, { tipo: "fim", ok: ev.success !== false }); turnos?.fechar(sess); ultimoRun.delete(sess); ditos.delete(sess); esquecerRuns(sess); return; }
       medidor.acabou = { ok: ev.success !== false, mensagens: ev.messages };
-      // Chamada já fechada (llm_output antes do agent_end): fecha agora. Aberta: espera o llm_output que ainda vem.
+      // Call already closed (llm_output before agent_end): close now. Open: wait for the llm_output still to come.
       if (!medidor.aberta()) return fecharTurno(p, ctx, sess);
       medidor.relogio = setTimeout(() => fecharTurno(p, ctx, sess), ESPERA_DO_LLM_OUTPUT);
       medidor.relogio.unref?.();

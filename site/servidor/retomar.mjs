@@ -1,4 +1,4 @@
-// Retoma o agente no Telegram ou no WhatsApp depois que o dono decide um pedido pelo sino do painel.
+// Resumes the agent on Telegram or WhatsApp after the owner decides a request through the dashboard bell.
 import { spawn } from 'node:child_process';
 import { caminhoDaDecisao, textoDaRetomada } from '../../ops/aprovacao/aprovacao.mjs';
 import { entradaDoBotDaChave } from '../../ops/aprovacao/fora-da-conversa.mjs';
@@ -9,12 +9,12 @@ import { ambienteComRaizes, scriptDoMotor } from "../../ops/comum/raizes.mjs";
 
 const DEZ_MIN = 600_000;
 
-// Mesmo caminho do agente do painel: ops/agente/gateway.sh pelo bash do Git (o do PATH, no Windows, costuma ser o WSL).
-// O texto começa com "Aprovado"/"Recusei", nunca com "/", então o bash não o converte em caminho.
-// Conversa com o bot de um agente: --reply-account leva a conta dele junto do canal e do chat. Sem ela, o OpenClaw 2026.9.6
-// entrega pela conta padrão (o bot da Revy) mesmo na sessão do bot do agente. Se a conta saiu do gateway (bot desconectado,
-// módulo desligado), a retomada não sai: nunca pelo bot da Revy. A Revy segue sem conta, como sempre.
-// `iniciar` existe para o teste apontar para um processo falso.
+// Same path as the dashboard agent: ops/agente/gateway.sh through Git's bash (the PATH one, on Windows, is usually WSL).
+// The text starts with "Approved"/"Refused", never with "/", so bash does not convert it into a path.
+// A conversation with an agent's bot: --reply-account takes its account along with the channel and chat. Without it, OpenClaw 2026.9.6
+// delivers by the default account (Revy's bot) even in the agent bot session. If the account left the gateway (bot disconnected,
+// module off), the resume does not go out: never by Revy's bot. Revy goes on without account, as always.
+// `iniciar` exists for the test to point to a fake process.
 export function retomarNoTelegram(raiz, r, decisao, { iniciar = spawn } = {}) {
   const chat = /:telegram:direct:(\d+)$/.exec(r.chave)?.[1];
   if (!chat) return Promise.reject(new Error('chave sem chat do Telegram'));
@@ -29,10 +29,10 @@ export function retomarNoTelegram(raiz, r, decisao, { iniciar = spawn } = {}) {
   });
 }
 
-// Igual à do Telegram, com o número da chave (e a forma dele que o WhatsApp aceita) como destino.
-// Conversa com o número de um agente (agent:<pessoa>--<agente>:whatsapp:direct:<n>): sai pela conta dele (--reply-account);
-// sem a conta no gateway, não sai, e nunca pelo número da Revy.
-// `estado` e `iniciar` existem para o teste apontar para um estado e um processo falsos.
+// The same as Telegram's, with the key's number (and the form of it WhatsApp accepts) as destination.
+// A conversation with an agent's number (agent:<person>--<agent>:whatsapp:direct:<n>): goes out by its account (--reply-account);
+// without the account on the gateway, it does not go out, and never by Revy's number.
+// `estado` and `iniciar` exist for the test to point to a fake state and process.
 export function retomarNoWhatsapp(raiz, r, decisao, { estado = estadoDoOpenClaw(), iniciar = spawn } = {}) {
   const numero = /(\+\d+)$/.exec(r.chave)?.[1];
   if (!numero) return Promise.reject(new Error('chave sem número'));
@@ -47,7 +47,7 @@ export function retomarNoWhatsapp(raiz, r, decisao, { estado = estadoDoOpenClaw(
   });
 }
 
-// O canal sai da chave do pedido: o mesmo que o painel usa para decidir se o servidor retoma.
+// The channel comes from the request key: the same the dashboard uses to decide whether the server resumes.
 export function retomarNoCanal(raiz, r, decisao, opcoes) {
   return caminhoDaDecisao(r) === 'whatsapp' ? retomarNoWhatsapp(raiz, r, decisao, opcoes) : retomarNoTelegram(raiz, r, decisao, opcoes);
 }

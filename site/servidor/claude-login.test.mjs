@@ -1,4 +1,4 @@
-// Login de conta do Claude pelo painel com um processo falso no lugar do `claude auth login`.
+// Claude account login by dashboard with fake process instead of `claude auth login`.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
@@ -7,7 +7,7 @@ import { criarLoginClaude } from './claude-login.mjs';
 
 const LINK = 'https://claude.ai/oauth/authorize?code=true&client_id=abc&state=xyz';
 
-// Processo de mentira: imprime o link como o CLI 2.1.332 e, ao receber o código, sai com `saida`.
+// Fake process: prints link like CLI 2.1.332 and, on getting code, exits with `saida`.
 function processoFalso({ imprime = `If the browser didn't open, visit:\n${LINK}\nPaste code here if prompted > `, saida = 0 } = {}) {
   const chamadas = [];
   const iniciar = (bin, args, opcoes) => {
@@ -23,7 +23,7 @@ function processoFalso({ imprime = `If the browser didn't open, visit:\n${LINK}\
   return { iniciar, chamadas };
 }
 
-test('abre o login na pasta da conta, devolve o link e manda o código ao mesmo processo', async () => {
+test('opens login in account folder, returns link and sends code to same process', async () => {
   const f = processoFalso();
   const l = criarLoginClaude({ bin: 'claude', home: '/casa', env: { PATH: '/bin', HOME: '/casa', ANTHROPIC_API_KEY: 'nao', SEGREDO: 'nao' }, iniciar: f.iniciar });
   assert.deepEqual(await l.comecar('trabalho'), { url: LINK });
@@ -37,14 +37,14 @@ test('abre o login na pasta da conta, devolve o link e manda o código ao mesmo 
   assert.equal(l.aberto('trabalho'), false);
 });
 
-test('a pessoal loga no ~/.claude de sempre, sem CLAUDE_CONFIG_DIR', async () => {
+test('pessoal logs in usual ~/.claude, without CLAUDE_CONFIG_DIR', async () => {
   const f = processoFalso();
   const l = criarLoginClaude({ bin: 'claude', home: '/casa', env: { PATH: '/bin' }, iniciar: f.iniciar });
   await l.comecar('pessoal');
   assert.equal(f.chamadas[0].opcoes.env.CLAUDE_CONFIG_DIR, undefined);
 });
 
-test('código recusado pelo CLI devolve ok falso; código torto e login fechado são recusados antes', async () => {
+test('code refused by CLI returns ok false; crooked code and closed login refused before', async () => {
   const f = processoFalso({ saida: 1 });
   const l = criarLoginClaude({ bin: 'claude', home: '/casa', env: {}, iniciar: f.iniciar });
   await assert.rejects(l.codigo('trabalho', 'abc123#def456'), { status: 409 });
@@ -54,7 +54,7 @@ test('código recusado pelo CLI devolve ok falso; código torto e login fechado 
   assert.deepEqual(await l.codigo('trabalho', 'abc123#def456'), { ok: false });
 });
 
-test('CLI que sai sem link vira 502; abrir de novo encerra o login anterior da conta', async () => {
+test('CLI exiting without link becomes 502; reopening ends account previous login', async () => {
   const sem = criarLoginClaude({ bin: 'claude', home: '/casa', env: {}, iniciar: processoFalso({ imprime: null }).iniciar });
   await assert.rejects(sem.comecar('trabalho'), { status: 502 });
   const f = processoFalso();
@@ -64,19 +64,19 @@ test('CLI que sai sem link vira 502; abrir de novo encerra o login anterior da c
   assert.equal(f.chamadas[1].p.morto, undefined);
 });
 
-test('nome de conta inválido não abre processo', async () => {
+test('invalid account name opens no process', async () => {
   const f = processoFalso();
   const l = criarLoginClaude({ bin: 'claude', home: '/casa', env: {}, iniciar: f.iniciar });
   await assert.rejects(l.comecar('../fora'), { status: 400 });
   assert.equal(f.chamadas.length, 0);
 });
 
-test('dois cliques seguidos: o primeiro login morre e não derruba o segundo', async () => {
+test('two clicks in row: first login dies and does not take down second', async () => {
   const chamadas = [];
   const iniciar = (bin, args, opcoes) => {
     const p = new EventEmitter(); p.stdout = new EventEmitter(); p.stderr = new EventEmitter();
     p.stdin = { write() {}, on() {} };
-    // O processo morto avisa que fechou, como o de verdade.
+    // Dead process warns it closed, like real one.
     p.kill = () => { p.morto = true; setImmediate(() => p.emit('close', null)); };
     chamadas.push(p);
     setImmediate(() => p.stdout.emit('data', `visit:\n${LINK}\nPaste code here if prompted > `));
@@ -92,7 +92,7 @@ test('dois cliques seguidos: o primeiro login morre e não derruba o segundo', a
   assert.equal(chamadas[1].morto, undefined);
 });
 
-// No PC da pessoa o navegador alcança o localhost do CLI: o login termina sem código e o CLI sai sozinho.
+// On person's PC browser reaches CLI localhost: login ends without code and CLI exits alone.
 function processoQueSaiSozinho(saida) {
   const chamadas = [];
   const iniciar = () => {
@@ -108,7 +108,7 @@ function processoQueSaiSozinho(saida) {
   return { iniciar, chamadas };
 }
 
-test('login que termina sozinho com 0: esperarFim devolve ok sem código nenhum', async () => {
+test('login finishing itself with 0: esperarFim returns ok without code', async () => {
   const f = processoQueSaiSozinho(0);
   const l = criarLoginClaude({ bin: 'claude', home: '/casa', env: {}, iniciar: f.iniciar });
   await l.comecar('pessoal');
@@ -120,19 +120,19 @@ test('login que termina sozinho com 0: esperarFim devolve ok sem código nenhum'
   assert.equal(l.aberto('pessoal'), false);
 });
 
-test('login que termina sozinho com erro: esperarFim devolve ok falso', async () => {
+test('login finishing itself with error: esperarFim returns ok false', async () => {
   const f = processoQueSaiSozinho(1);
   const l = criarLoginClaude({ bin: 'claude', home: '/casa', env: {}, iniciar: f.iniciar });
   await l.comecar('pessoal');
   const fim = l.esperarFim('pessoal', 5000);
   f.chamadas[0].sair();
   assert.deepEqual(await fim, { ok: false });
-  // O código colado depois de um fim com erro não vai a um CLI que já saiu.
+  // Code pasted after error end does not go to already-exited CLI.
   await assert.rejects(l.codigo('pessoal', 'abc123#def456'), { status: 409 });
   assert.equal(f.chamadas[0].recebido, '');
 });
 
-test('código colado depois que o CLI saiu sozinho devolve o mesmo sucesso, sem escrever no stdin', async () => {
+test('code pasted after CLI exited returns same success, without writing stdin', async () => {
   const f = processoQueSaiSozinho(0);
   const l = criarLoginClaude({ bin: 'claude', home: '/casa', env: {}, iniciar: f.iniciar });
   await l.comecar('pessoal');
@@ -140,25 +140,25 @@ test('código colado depois que o CLI saiu sozinho devolve o mesmo sucesso, sem 
   f.chamadas[0].sair();
   await fim;
   assert.deepEqual(await l.codigo('pessoal', 'abc123#def456'), { ok: true });
-  // A espera que chega depois do fim também vê o resultado.
+  // Wait arriving after end also sees result.
   assert.deepEqual(await l.esperarFim('pessoal', 5000), { ok: true });
   assert.equal(f.chamadas[0].recebido, '');
 });
 
-test('esperarFim com o tempo vencido devolve null e o login segue aberto para o código', async () => {
+test('expired esperarFim returns null and login stays open for code', async () => {
   const f = processoFalso();
   const l = criarLoginClaude({ bin: 'claude', home: '/casa', env: {}, iniciar: f.iniciar });
   await l.comecar('trabalho');
   assert.equal(await l.esperarFim('trabalho', 20), null);
   assert.equal(l.aberto('trabalho'), true);
   assert.equal(f.chamadas[0].p.morto, undefined);
-  // A espera e o código ao mesmo tempo (a VPS): os dois veem o fim.
+  // Wait and code at once (VPS): both see end.
   const espera = l.esperarFim('trabalho', 5000);
   assert.deepEqual(await l.codigo('trabalho', 'abc123#def456'), { ok: true });
   assert.deepEqual(await espera, { ok: true });
 });
 
-test('esperarFim sem login aberto, ou com o login trocado no meio, é 409', async () => {
+test('esperarFim without open login, or login swapped midway, is 409', async () => {
   const f = processoQueSaiSozinho(0);
   const l = criarLoginClaude({ bin: 'claude', home: '/casa', env: {}, iniciar: f.iniciar });
   await assert.rejects(l.esperarFim('pessoal', 20), { status: 409 });

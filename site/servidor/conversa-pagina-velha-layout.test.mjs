@@ -1,8 +1,8 @@
-// Mensagem perdida (21 dez 2026): a Conversa abriu sem a lista de conversas na barra e o envio sumiu com a mensagem.
-// A página veio do guardado do service worker, de antes de um deploy: o HTML citava /trilho.js com o `?v=` velho e o
-// conversa.js (novo) importava o de agora. O navegador rodava dois trilho.js; o que não sabia do agente aberto refazia a
-// lista de agentes e levava junto a caixa da lista de conversas (#cv-hist), e o renderHist da abertura e do envio quebrava.
-// Servidor real, agente falso; o HTML velho é simulado trocando o `?v=` do trilho.js na resposta da página.
+// Lost message (21 Dec 2026): Conversation opened without conversation list on bar and send vanished with message.
+// Page came from service worker cache, from before a deploy: HTML cited /trilho.js with old `?v=` and new
+// conversa.js imported current one. Browser ran two trilho.js; one not knowing open agent rebuilt
+// agent list and took conversation list box (#cv-hist), and renderHist of opening and send broke.
+// Real server, fake agent; old HTML simulated swapping trilho.js `?v=` in page response.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
@@ -48,7 +48,7 @@ async function abrir(t, { velho = false } = {}) {
   const e = await fetch(url + '/entrar', { method: 'POST', redirect: 'manual', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ usuario: 'ana', senha: 'senha-da-ana-123' }) });
   const [nome, valor] = e.headers.get('set-cookie').split(';')[0].split('=');
   navegador ??= await chromium.launch({ executablePath: CHROME, headless: true });
-  // Sem o service worker: a rota abaixo precisa ver a página (pedido que o worker atende o Playwright não intercepta).
+  // Without service worker: route below needs to see page (request worker answers Playwright does not intercept).
   const ctx = await navegador.newContext({ viewport: { width: 1440, height: 900 }, locale: 'pt-BR', serviceWorkers: 'block' });
   t.after(() => ctx.close());
   await ctx.addCookies([{ name: nome, value: valor, url }]);
@@ -56,7 +56,7 @@ async function abrir(t, { velho = false } = {}) {
   const erros = [], posts = [];
   p.on('pageerror', (x) => erros.push(x.message));
   p.on('request', (r) => { if (r.method() === 'POST') posts.push({ url: new URL(r.url()).pathname, corpo: JSON.parse(r.postData() || '{}') }); });
-  // A página guardada de antes do deploy: o HTML cita o trilho.js de outra versão; o conversa.js importa o de agora.
+  // Page stored from before deploy: HTML cites another version trilho.js; conversa.js imports current.
   if (velho) await p.route((u) => u.pathname === '/conversa', async (r) => {
     const resp = await r.fetch();
     await r.fulfill({ response: resp, body: (await resp.text()).replace(/\/trilho\.js\?v=[0-9a-f]+/, '/trilho.js?v=000000000000') });
@@ -65,20 +65,20 @@ async function abrir(t, { velho = false } = {}) {
 }
 const pronta = (p) => p.locator('#workspace:not(.carregando)').waitFor();
 
-test('página velha (dois trilho.js): a lista de conversas fica na barra, embaixo da Revy, e a abertura não quebra', sem, async (t) => {
+test('old page (two trilho.js): conversation list stays in bar, under Revy, and open does not break', sem, async (t) => {
   const r = await abrir(t, { velho: true });
   await r.p.goto(r.url + '/conversa?agente=desenvolvedor');
   await pronta(r.p);
   await r.p.goto(r.url + '/conversa?agente=revy');
   await pronta(r.p);
-  // As duas leituras da barra (uma por trilho.js) já voltaram; o "Carregando" já saiu.
+  // Both bar reads (one per trilho.js) already back; "Loading" already gone.
   await r.p.waitForFunction(() => document.querySelectorAll('#sb-lista > .sb-ag').length === 2 && !document.querySelector('#sb-lista .sb-ag:not([data-id])'));
   await r.p.waitForTimeout(300);
   assert.equal(await r.p.evaluate(() => performance.getEntriesByType('resource').filter((e) => /\/trilho\.js\?/.test(e.name)).length), 2, 'a página carregou os dois trilho.js');
   assert.deepEqual(r.erros, []);
   assert.equal(await r.p.locator('#sb-lista .sb-ag[data-id="revy"] #cv-hist #historico').count(), 1, 'a lista mora embaixo da Revy');
   assert.deepEqual(await r.p.locator('#historico .hist-titulo').allTextContents(), ['Conversa da Revy', 'Outra da Revy']);
-  // E dá para conversar: a mensagem vai para a conversa da tela e volta respondida.
+  // And one can talk: message goes to screen conversation and returns answered.
   await r.p.locator(`#historico li[data-id="${ID(2)}"] .hist-abrir`).click();
   await r.p.locator('.cv-msg.assistant', { hasText: 're: antiga' }).waitFor();
   await r.p.fill('#pedido', 'oi depois do deploy');
@@ -91,7 +91,7 @@ test('página velha (dois trilho.js): a lista de conversas fica na barra, embaix
   assert.deepEqual(r.erros, []);
 });
 
-test('a lista de conversas quebrando no envio não perde a mensagem: ela vai, aparece e volta respondida', sem, async (t) => {
+test('conversation list breaking on send does not lose message: it goes, shows and returns answered', sem, async (t) => {
   const r = await abrir(t);
   await r.p.goto(r.url + '/conversa');
   await pronta(r.p);
@@ -104,15 +104,15 @@ test('a lista de conversas quebrando no envio não perde a mensagem: ela vai, ap
   await r.p.locator('.cv-msg.assistant', { hasText: 'feito' }).last().waitFor();
   const envio = r.posts.find((x) => x.url === '/api/agente/mensagem');
   assert.equal(envio?.corpo.texto, 'não pode sumir');
-  // A conversa do envio é a da tela, não outra guardada; o servidor recebeu a mensagem.
+  // Send conversation is screen's, not another stored; server got message.
   assert.equal(envio.corpo.conversa, ID(2));
   assert.equal(r.envios.length, 1);
   assert.equal(await r.p.locator('.cv-msg.assistant', { hasText: 're: antiga' }).count(), 1, 'a tela segue na conversa do envio');
 });
 
-test('abertura que quebrou no meio: Enter não manda para uma conversa que não está na tela; a mensagem fica no campo com o motivo', sem, async (t) => {
+test('open breaking midway: Enter does not send to conversation not on screen; message stays in field with reason', sem, async (t) => {
   const r = await abrir(t);
-  // Uma resposta torta do andamento quebra a abertura depois de o agente já estar lido (o campo fica liberado).
+  // A crooked progress answer breaks opening after agent already read (field stays enabled).
   await r.p.route((u) => u.pathname === '/api/agente/andamento', (rota) => rota.fulfill({ status: 200, contentType: 'application/json', body: '{"andamento":null}' }));
   await r.p.goto(r.url + '/conversa');
   await pronta(r.p);

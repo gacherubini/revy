@@ -13,7 +13,7 @@ function workspace(modulo) {
   return raiz;
 }
 
-test("o timer só liga o serviço com algum agente conectado e ele parado", () => {
+test("timer only starts service with some agent connected and it stopped", () => {
   const subidos = [];
   const subir = (nome) => (subidos.push(nome), true);
   const raiz = workspace(true), pasta = mkdtempSync(join(tmpdir(), "prosp-manter-pasta-"));

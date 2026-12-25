@@ -1,6 +1,6 @@
-// Ganchos do plugin numa sessão do WhatsApp: nota de narração, anotação da forma do número e narração das
-// etapas. Telegram e painel seguem o caminho de antes. Mesmo molde de raizes.test.mjs: um subprocesso registra o
-// plugin com uma api de mentira que guarda os handlers por nome, e o transporte de envio é o arquivo falso.
+// Plugin hooks in a WhatsApp session: narration note, number form note and stage
+// narration. Telegram and dashboard follow the previous path. Same mold as raizes.test.mjs: a subprocess registers the
+// plugin with a fake api keeping handlers by name, and the send transport is the fake file.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -25,7 +25,7 @@ function montar(t, modulos = { whatsapp: true }) {
   return { ws, estado: join(ws, "estado-perfil"), saida: join(ws, "estado", "zap.jsonl") };
 }
 
-// passos: [nome do gancho, ctx, ev?]. Devolve o primeiro resultado definido de cada passo.
+// passos: [hook name, ctx, ev?]. Returns the first defined result of each step.
 function rodarPlugin({ ws, estado, saida }, passos) {
   const script = `
     const handlers = {};
@@ -55,7 +55,7 @@ const linhas = (p) => (existsSync(p) ? readFileSync(p, "utf8").trim().split("\n"
 const zapCtx = { sessionKey: `agent:bia:whatsapp:direct:${NUMERO}`, agentId: "bia", runId: "r1" };
 const fala = { lastAssistant: { content: [{ type: "text", text: "Vou ler a memória." }, { type: "toolCall" }] } };
 
-test("turno do WhatsApp leva a nota de narração; Telegram e painel não", (t) => {
+test("WhatsApp turn carries narration note; Telegram and dashboard no", (t) => {
   const m = montar(t);
   const r = rodarPlugin(m, [
     ["contexto", { sessionKey: `agent:bia:whatsapp:direct:${NUMERO}`, workspaceDir: m.ws }],
@@ -69,7 +69,7 @@ test("turno do WhatsApp leva a nota de narração; Telegram e painel não", (t) 
   assert.doesNotMatch(r[3]?.appendSystemContext ?? "", /Conversa pelo WhatsApp/);
 });
 
-test("llm_input do WhatsApp anota a forma do número que chegou; do Telegram não", (t) => {
+test("WhatsApp llm_input notes number form that arrived; Telegram's no", (t) => {
   const m = montar(t);
   rodarPlugin(m, [["llm_input", { sessionKey: "agent:bia:telegram:direct:1", senderId: SEM_NONO, agentId: "bia" }]]);
   assert.equal(existsSync(join(m.estado, "whatsapp-numeros.json")), false);
@@ -77,13 +77,13 @@ test("llm_input do WhatsApp anota a forma do número que chegou; do Telegram nã
   assert.deepEqual(lerJson(join(m.estado, "whatsapp-numeros.json")), { [NUMERO]: SEM_NONO });
 });
 
-test("narração: a linha escrita junto de uma tool sai pelo transporte do WhatsApp, uma vez", (t) => {
+test("narration: line written with a tool goes by WhatsApp transport, once", (t) => {
   const m = montar(t);
   rodarPlugin(m, [["llm_input", zapCtx], ["llm_output", zapCtx, fala], ["llm_output", zapCtx, fala], ["agent_end", zapCtx]]);
   assert.deepEqual(linhas(m.saida).map((l) => [l.chat, l.texto]), [[NUMERO, "Vou ler a memória."]]);
 });
 
-test("narração: Telegram e rotina não narram", (t) => {
+test("narration: Telegram and routine do not narrate", (t) => {
   const m = montar(t);
   const tg = { sessionKey: "agent:bia:telegram:direct:1", agentId: "bia" };
   const rotina = { ...zapCtx, jobId: "j1" };
@@ -91,7 +91,7 @@ test("narração: Telegram e rotina não narram", (t) => {
   assert.deepEqual(linhas(m.saida), []);
 });
 
-test("módulo desligado: sessão de Telegram passa pelos mesmos ganchos sem escrever nada do WhatsApp", (t) => {
+test("module off: Telegram session passes same hooks without writing anything of WhatsApp", (t) => {
   const m = montar(t, {});
   const tg = { sessionKey: "agent:bia:telegram:direct:1", senderId: "1", agentId: "bia" };
   rodarPlugin(m, [["contexto", { ...tg, workspaceDir: m.ws }], ["llm_input", tg], ["llm_output", tg, fala], ["agent_end", tg]]);
@@ -99,7 +99,7 @@ test("módulo desligado: sessão de Telegram passa pelos mesmos ganchos sem escr
   assert.equal(existsSync(join(m.estado, "whatsapp-numeros.json")), false);
 });
 
-test("com a pessoa em inglês, a nota de narração do WhatsApp pede as etapas em inglês", (t) => {
+test("with person in English, WhatsApp narration note asks steps in English", (t) => {
   const m = montar(t);
   writeFileSync(join(m.ws, "config", "cliente.json"), JSON.stringify({ modulos: { whatsapp: true }, idioma: "en" }));
   const [r] = rodarPlugin(m, [["contexto", { sessionKey: `agent:bia--horta:whatsapp:direct:${NUMERO}`, agentId: "bia--horta", workspaceDir: m.ws }]]);

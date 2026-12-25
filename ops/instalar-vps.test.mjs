@@ -1,4 +1,4 @@
-// O instalador do servidor (instalar-vps.sh) e os guias que mandam colá-lo. A instalação em si se prova num Ubuntu limpo, com --ensaio.
+// Server installer (instalar-vps.sh) and guides saying to paste it. Install itself proven on clean Ubuntu, with --ensaio.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -8,22 +8,22 @@ import { raizDoMotor } from "./comum/raizes.mjs";
 
 const motor = raizDoMotor(), ler = (f) => readFileSync(join(motor, f), "utf8"), script = ler("ops/instalar-vps.sh");
 
-test("o instalador cabe no campo de cloud-init, executa, e um download cortado não roda pela metade", () => {
+test("installer fits cloud-init field, runs, and cut download does not run half", () => {
   assert.match(script, /^#!\/bin\/bash\n/); assert.ok(Buffer.byteLength(script) < 16_384, "alguns provedores aceitam só 16 KB");
   assert.match(script, /\n# [^\n]*\nprincipal "\$@"\n$/);
-  // Fora das funções só há ajustes e variáveis.
+  // Outside functions there are only settings and variables.
   for (const linha of script.replace(/^\w+\(\) \{\n[\s\S]*?^\}$/gm, "").split("\n").filter((l) => l && !l.startsWith("#"))) assert.match(linha, /^(set |umask |[A-Z]+=|idioma=|\w+\(\) \{.*\}( #.*)?$|principal "\$@"$)/, linha);
   assert.match(execFileSync("git", ["ls-files", "-s", "ops/instalar-vps.sh"], { cwd: motor, encoding: "utf8" }), /^100755/);
 });
 
-test("o firewall só abre o SSH, 80 e 443, e o código não vai para o registro", () => {
+test("firewall opens only SSH, 80 and 443, and code does not go to log", () => {
   assert.deepEqual([...script.matchAll(/ufw allow (\S+)/g)].map((m) => m[1]), ['"$porta/tcp";']); assert.match(script, /for porta in \$portas 80 443; do/);
   assert.doesNotMatch(script, /set -x|curl [^\n]*-k\b|--insecure|allow-unauthenticated/);
   for (const [linha] of script.matchAll(/^.*entrar --codigo.*$/gm)) assert.match(linha, /> "\$ENTRADA" 2>> "\$LOG"/);
   assert.match(script, /-u root revy revy entrar --codigo/); assert.match(script, /so_do_root "\$ENTRADA"\n/);
 });
 
-test("os guias mandam colar o endereço do próprio instalador, com opções que ele conhece", () => {
+test("guides say paste installer own address, with options it knows", () => {
   const [, repo] = /^REPO=https:\/\/github\.com\/(\S+)\.git$/m.exec(script), url = `https://raw.githubusercontent.com/${repo}/main/ops/instalar-vps.sh`;
   assert.ok(script.includes(url));
   for (const guia of ["docs/instalar.md", "docs/en/instalar.md"]) {

@@ -1,5 +1,5 @@
-// A Busca: o comando fixo do gosom (port de test/maps.test.mjs do antigo) e o trabalho do painel, com um `executar`
-// falso que copia um CSV sintético para o out.csv da cidade. Nenhum teste roda o Docker de verdade. Tudo é dado falso.
+// The Search: gosom fixed command (port of test/maps.test.mjs of old) and dashboard job, with fake `executar`
+// copying synthetic CSV to city out.csv. No test runs real Docker. All data fake.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -30,10 +30,10 @@ function pastas(t) {
   return { raiz, home };
 }
 
-// A pasta montada em /work, tirada dos argumentos do docker.
+// Folder mounted on /work, taken from docker arguments.
 const pastaDoWork = (args) => args.find((a) => a.endsWith(":/work"))?.slice(0, -":/work".length);
 
-// `executar` falso: registra [cmd, args], copia o CSV (ou grava `csv`) no out.csv da pasta, espera `antes` se houver.
+// fake `executar`: records [cmd, args], copies CSV (or writes `csv`) to folder out.csv, waits `antes` if any.
 function falso({ csv, antes, resposta = { codigo: 0 } } = {}) {
   const chamadas = [];
   const executar = async (cmd, args) => {
@@ -73,9 +73,9 @@ async function preparar(t, { nicho = MARMORARIA, estado = "ativo", listas, exec 
   return { b, raiz, home, buscas, chamadas: exec.chamadas };
 }
 
-// --- port de test/maps.test.mjs ---
+// --- port of test/maps.test.mjs ---
 
-test("recusa geo e depth fora do formato estrito", () => {
+test("refuses geo and depth outside strict format", () => {
   const pasta = join(tmpdir(), "brain-busca-1");
   for (const geo of [undefined, "", "-30.0346", "-30.0346, -51.2177", "91,10", "10,181", "-30.0346,-51.2177 --privileged", "1e1,2", "-30.0346;-51.2177"]) {
     assert.throws(() => comandoGosom({ pasta, geo, profundidade: 10, nome: "brain-busca-1" }), /geo/, String(geo));
@@ -91,7 +91,7 @@ test("recusa geo e depth fora do formato estrito", () => {
   assert.equal(geoDe({ lat: 1e-9, lon: 180 }), "0,180");
 });
 
-test("o comando é o docker fixo do gosom, em argumentos separados, sem shell", () => {
+test("command is gosom's fixed docker, in separate arguments, without shell", () => {
   const pasta = "/home/u/.local/share/brain/prospeccao/vendas/buscas/7/0";
   assert.deepEqual(comandoGosom({ pasta, geo: "-30.0346,-51.2177", profundidade: 10, nome: "brain-busca-7" }), {
     cmd: "docker",
@@ -109,11 +109,11 @@ test("o comando é o docker fixo do gosom, em argumentos separados, sem shell", 
   }
 });
 
-test("as consultas da cidade são a busca do nicho mais o nome da cidade", () => {
+test("city queries are niche search plus city name", () => {
   assert.deepEqual(consultasDaCidade({ buscas: ["marmoraria", "granito sob medida"] }, POA), ["marmoraria Porto Alegre", "granito sob medida Porto Alegre"]);
 });
 
-test("o executar padrão grava a saída no log, devolve o código e para no tempo", async (t) => {
+test("default executar writes output to log, returns code and stops on time", async (t) => {
   const { home } = pastas(t);
   const log = join(home, "gosom.log");
   assert.deepEqual(await executarPadrao(process.execPath, ["-e", "console.log('saida'); console.error('erro'); process.exit(3)"], { tempo: 10_000, log }), { codigo: 3 });
@@ -122,8 +122,8 @@ test("o executar padrão grava a saída no log, devolve o código e para no temp
   await assert.rejects(executarPadrao("comando-que-nao-existe-brain", [], { tempo: 5000 }), (e) => e.code === "ENOENT");
 });
 
-test("o executar padrão mata com SIGKILL: um filho que ignora SIGTERM não segura o tempo nem o aviso de parar", async () => {
-  // O `docker run` sem TTY repassa o SIGTERM ao container e fica esperando; o SIGKILL ele não pega.
+test("default executar kills with SIGKILL: child ignoring SIGTERM holds neither time nor stop notice", async () => {
+  // `docker run` without TTY forwards SIGTERM to container and waits; SIGKILL it does not catch.
   const teimoso = ["-e", "process.on('SIGTERM', () => {}); setInterval(() => {}, 1000)"];
   const inicio = Date.now();
   assert.deepEqual(await executarPadrao(process.execPath, teimoso, { tempo: 300 }), { codigo: null, esgotado: true });
@@ -133,11 +133,11 @@ test("o executar padrão mata com SIGKILL: um filho que ignora SIGTERM não segu
   assert.ok(Date.now() - inicio < 10_000, `demorou ${Date.now() - inicio} ms`);
 });
 
-// --- o trabalho do painel ---
+// --- the dashboard job ---
 
-test("busca grava os aceitos em fila com nicho, grupo e contagens", { skip: semBanco }, async (t) => {
+test("busca writes accepted as fila with niche, group and counts", { skip: semBanco }, async (t) => {
   const { b, buscas, chamadas, raiz, home } = await preparar(t);
-  // Já está no banco, em fila, com nota velha: a busca completa a nota e as avaliações e conta "já está no estado".
+  // Already in database, queued, with old rating: search completes rating and reviews and counts "já está no estado".
   const velho = await inserirLead(b, { agente: "vendas", canal: "whatsapp", nicho: "marmoraria", placeId: "fake-marm-07", nome: "Marmoraria Exemplo Sete", telefone: "+5551999990017", nota: 4.0, avaliacoes: 45 });
 
   const { id, avisos } = await buscas.iniciar({ agente: "vendas", nicho: "marmoraria" });
@@ -165,7 +165,7 @@ test("busca grava os aceitos em fila com nicho, grupo e contagens", { skip: semB
   assert.equal(completado.nota, 4.2);
   assert.equal(completado.avaliacoes, 50);
 
-  // Um container, com o nome da busca, a pasta dela fora do git e a consulta da cidade.
+  // A container, with search name, its folder outside git and city query.
   assert.equal(chamadas.length, 1);
   const [cmd, args] = chamadas[0];
   assert.equal(cmd, "docker");
@@ -177,7 +177,7 @@ test("busca grava os aceitos em fila com nicho, grupo e contagens", { skip: semB
   assert.equal(readFileSync(join(pasta, "queries.txt"), "utf8"), "marmoraria Porto Alegre\n");
 });
 
-test("alvo do nicho corta depois da classificação do site, com 'fora do alvo'", { skip: semBanco }, async (t) => {
+test("niche target cuts after site classification, with 'fora do alvo'", { skip: semBanco }, async (t) => {
   const { b, buscas } = await preparar(t, { nicho: { ...MARMORARIA, alvo: ["site-fraco"] } });
   const { id } = await buscas.iniciar({ agente: "vendas", nicho: "marmoraria" });
   await esperarEstado(b, id, "pronta");
@@ -185,12 +185,12 @@ test("alvo do nicho corta depois da classificação do site, com 'fora do alvo'"
   assert.equal(contagens.entraram, 1);
   assert.equal(contagens.siteFraco, 1);
   assert.equal(contagens.semSite, 0);
-  assert.equal(contagens.sairam["fora do alvo"], 2); // as duas sem site (01 e 07)
+  assert.equal(contagens.sairam["fora do alvo"], 2); // the two without site (01 and 07)
   assert.equal(contagens.sairam["site bom"], 1);
   assert.deepEqual((await listarLeads(b, { agente: "vendas", etapas: ["fila"] })).map((l) => l.placeId), ["fake-marm-02"]);
 });
 
-test("rede social e site inacessível entram com os motivos antigos; telefone repetido no mesmo CSV sai", { skip: semBanco }, async (t) => {
+test("social network and unreachable site enter with old reasons; repeated phone in same CSV leaves", { skip: semBanco }, async (t) => {
   const cab = "title,category,website,phone,review_count,place_id,complete_address,review_rating";
   const cidade = '"{""city"":""Porto Alegre""}"';
   const csv = [
@@ -211,7 +211,7 @@ test("rede social e site inacessível entram com os motivos antigos; telefone re
   ]);
 });
 
-test("duas cidades: um container por cidade, em sequência, e o CSV repetido sai como duplicada", { skip: semBanco }, async (t) => {
+test("two cities: one container per city, in sequence, and repeated CSV comes as duplicate", { skip: semBanco }, async (t) => {
   const { b, buscas, chamadas } = await preparar(t, { nicho: { ...MARMORARIA, cidades: [POA, CANOAS], profundidade: 3 } });
   const { id } = await buscas.iniciar({ agente: "vendas", nicho: "marmoraria" });
   await esperarEstado(b, id, "pronta");
@@ -225,7 +225,7 @@ test("duas cidades: um container por cidade, em sequência, e o CSV repetido sai
   assert.equal(contagens.sairam["duplicada no CSV"], 9);
 });
 
-test("sem cidade: valem as do nicho e, se ele não tem, as do agente; sem nenhuma, a recusa diz onde cadastrar", { skip: semBanco }, async (t) => {
+test("without city: niche's count and, if none, agent's; with none, refusal says where to register", { skip: semBanco }, async (t) => {
   const listas = { regiao: [], cidades: [CANOAS, POA] };
   const { b, buscas } = await preparar(t, { nicho: { ...MARMORARIA, cidades: [] }, listas, exec: falso({ csv: null }) });
   await salvarNicho(b, { agente: "vendas", nicho: { ...MARMORARIA, slug: "com-cidade", cidades: [POA] }, estado: "ativo" });
@@ -239,7 +239,7 @@ test("sem cidade: valem as do nicho e, se ele não tem, as do agente; sem nenhum
   for (const id of [1, 2]) await esperarEstado(b, id, "pronta");
 });
 
-test("cidade: nome do nicho ou das listas, ou lat/lon; fora da região vira aviso; desconhecida é recusada", { skip: semBanco }, async (t) => {
+test("city: niche or list name, or lat/lon; out of region becomes warning; unknown refused", { skip: semBanco }, async (t) => {
   const listas = { regiao: ["Porto Alegre"], cidades: [CANOAS] };
   const { b, buscas, chamadas } = await preparar(t, { listas });
   const r1 = await buscas.iniciar({ agente: "vendas", nicho: "marmoraria", cidade: "canoas", rodada: 42 });
@@ -262,7 +262,7 @@ test("cidade: nome do nicho ou das listas, ou lat/lon; fora da região vira avis
   assert.equal((await buscas.ultimas("vendas")).length, 3);
 });
 
-test("nicho em rascunho é recusado", { skip: semBanco }, async (t) => {
+test("draft niche refused", { skip: semBanco }, async (t) => {
   const { buscas, chamadas } = await preparar(t, { estado: "rascunho" });
   await assert.rejects(buscas.iniciar({ agente: "vendas", nicho: "marmoraria" }), (e) => e.status === 409 && /rascunho/.test(e.message));
   await assert.rejects(buscas.iniciar({ agente: "vendas", nicho: "vidracaria" }), (e) => e.status === 404);
@@ -270,7 +270,7 @@ test("nicho em rascunho é recusado", { skip: semBanco }, async (t) => {
   assert.equal(chamadas.length, 0);
 });
 
-test("duas buscas não rodam juntas: a segunda espera a primeira", { skip: semBanco }, async (t) => {
+test("two searches do not run together: second waits first", { skip: semBanco }, async (t) => {
   let soltar;
   const porta = new Promise((r) => { soltar = r; });
   const exec = falso({ antes: (n) => (n === 1 ? porta : undefined) });
@@ -288,11 +288,11 @@ test("duas buscas não rodam juntas: a segunda espera a primeira", { skip: semBa
   assert.equal(chamadas.length, 2);
 });
 
-// Cabeçalho do gosom e uma loja por nome, todas de nota e celular que passam.
+// gosom header and one shop per name, all with passing rating and mobile.
 const csvDe = (nomes) => ["title,category,place_id,review_count,review_rating,phone,complete_address",
   ...nomes.map((n, i) => `${n},Marmoraria,lugar-${i},40,4.8,(51) 9${String(99990000 + i).slice(-8)},"{""city"":""Canoas""}"`)].join("\n");
 
-test("expressão pesada demais: a busca falha dizendo o nicho, nada entra na fila e a próxima busca roda", { skip: semBanco, timeout: 30_000 }, async (t) => {
+test("too heavy expression: search fails naming niche, nothing enters queue and next search runs", { skip: semBanco, timeout: 30_000 }, async (t) => {
   const exec = falso({ csv: csvDe(["a".repeat(200), "Marmoraria Dois"]) });
   const { b, buscas } = await preparar(t, { exec, nicho: { ...MARMORARIA, entra: [`${"\\w*".repeat(10)}!`] } });
   const { id } = await buscas.iniciar({ agente: "vendas", nicho: "marmoraria" });
@@ -304,9 +304,9 @@ test("expressão pesada demais: a busca falha dizendo o nicho, nada entra na fil
   await esperarEstado(b, (await buscas.iniciar({ agente: "vendas", nicho: "marmoraria" })).id, "pronta");
 });
 
-test("conferindo as lojas, o painel volta a atender quando o relógio passa de 50 ms, e só então", { skip: semBanco }, async (t) => {
-  // O relógio é injetado: cada leitura anda `passo` ms. Cada leitura agenda uma marca para a próxima volta do painel;
-  // uma marca já contada na leitura seguinte quer dizer que o painel atendeu entre as duas.
+test("while checking stores, dashboard answers again when clock passes 50 ms, and only then", { skip: semBanco }, async (t) => {
+  // Injected clock: each read moves `passo` ms. Each read schedules a mark for next dashboard loop;
+  // a mark already counted on next read means dashboard served between both.
   const rodar = async (passo) => {
     let agora = 0, marcas = 0, vezes = 0, antes = 0;
     const cronometro = () => { if (marcas > antes) vezes++; antes = marcas; setImmediate(() => { marcas++; }); return (agora += passo); };
@@ -318,7 +318,7 @@ test("conferindo as lojas, o painel volta a atender quando o relógio passa de 5
   assert.equal(await rodar(1), 0, "relógio parado: nenhuma volta à toa");
 });
 
-test("sem Docker a busca falha com o aviso, e a próxima ainda roda", { skip: semBanco }, async (t) => {
+test("without Docker search fails with notice, and next still runs", { skip: semBanco }, async (t) => {
   let vez = 0;
   const chamadas = [];
   const executar = async (cmd, args) => {
@@ -337,7 +337,7 @@ test("sem Docker a busca falha com o aviso, e a próxima ainda roda", { skip: se
   await esperarEstado(b, outra.id, "pronta");
 });
 
-test("gosom que passa do tempo é parado e removido; o que ele gravou ainda é lido", { skip: semBanco }, async (t) => {
+test("overtime gosom stopped and removed; what it wrote is still read", { skip: semBanco }, async (t) => {
   const exec = falso({ resposta: { codigo: null, esgotado: true } });
   const { b, buscas, chamadas } = await preparar(t, { exec });
   const { id } = await buscas.iniciar({ agente: "vendas", nicho: "marmoraria" });
@@ -348,7 +348,7 @@ test("gosom que passa do tempo é parado e removido; o que ele gravou ainda é l
   assert.equal(r.erro, "Porto Alegre: o gosom passou de 20 min e foi parado.");
 });
 
-test("cliente do docker que nunca fecha: no teto o container sai na hora e a busca segue para a próxima cidade", { skip: semBanco }, async (t) => {
+test("docker client never closing: at cap container leaves at once and search goes to next city", { skip: semBanco }, async (t) => {
   const chamadas = [];
   const sinais = [];
   const executar = (cmd, args, opcoes = {}) => {
@@ -356,7 +356,7 @@ test("cliente do docker que nunca fecha: no teto o container sai na hora e a bus
     if (args[0] !== "run") return Promise.resolve({ codigo: 0 });
     sinais.push(opcoes.sinal);
     copyFileSync(FIXTURE, join(pastaDoWork(args), "out.csv"));
-    // A primeira cidade nunca termina, nem depois do kill: o `close` não vem.
+    // First city never ends, not even after kill: `close` does not come.
     return chamadas.filter(([, a]) => a[0] === "run").length === 1 ? new Promise(() => {}) : Promise.resolve({ codigo: 0 });
   };
   const { b, buscas } = await preparar(t, { exec: { executar, chamadas }, nicho: { ...MARMORARIA, cidades: [POA, CANOAS] }, projeto: "casa-a", tetoPorCidade: 150 });
@@ -374,7 +374,7 @@ test("cliente do docker que nunca fecha: no teto o container sai na hora e a bus
   assert.equal(r.contagens.lidas, 16);
 });
 
-test("duas instalações no mesmo Docker: o nome leva o projeto, e recuperar A nunca remove o container de B", { skip: semBanco }, async (t) => {
+test("two installs on same Docker: name carries project, and recovering A never removes B container", { skip: semBanco }, async (t) => {
   const a = await preparar(t, { projeto: "casa-a" });
   const b = await preparar(t, { projeto: "casa-b" });
   const ida = await a.buscas.iniciar({ agente: "vendas", nicho: "marmoraria" });
@@ -390,14 +390,14 @@ test("duas instalações no mesmo Docker: o nome leva o projeto, e recuperar A n
   assert.equal(b.chamadas.length, 0);
 });
 
-test("gosom que sai com erro e não grava nada: a busca falha com o código", { skip: semBanco }, async (t) => {
+test("gosom exiting with error writing nothing: search fails with code", { skip: semBanco }, async (t) => {
   const { b, buscas } = await preparar(t, { exec: falso({ csv: null, resposta: { codigo: 125 } }) });
   const { id } = await buscas.iniciar({ agente: "vendas", nicho: "marmoraria" });
   await esperarEstado(b, id, "falhou");
   assert.equal((await buscas.ultimas("vendas"))[0].erro, "Porto Alegre: o gosom saiu com código 125.");
 });
 
-test("recuperar marca rodando como interrompida e remove o container", { skip: semBanco }, async (t) => {
+test("recuperar marks running as interrupted and removes container", { skip: semBanco }, async (t) => {
   const { b, buscas, chamadas } = await preparar(t);
   const { rows: [{ id }] } = await b.consultar("insert into prospeccao_buscas (agente, nicho, estado) values ('vendas', 'marmoraria', 'rodando') returning id");
   await b.consultar("insert into prospeccao_buscas (agente, nicho, estado) values ('vendas', 'marmoraria', 'pronta')");
@@ -407,7 +407,7 @@ test("recuperar marca rodando como interrompida e remove o container", { skip: s
   assert.ok((await buscas.ultimas("vendas"))[1].fim);
 });
 
-test("recuperar ignora erro do docker rm", { skip: semBanco }, async (t) => {
+test("recuperar ignores docker rm error", { skip: semBanco }, async (t) => {
   const executar = async () => { throw Object.assign(new Error("spawn docker ENOENT"), { code: "ENOENT" }); };
   const { b, buscas } = await preparar(t, { exec: { executar, chamadas: [] } });
   await b.consultar("insert into prospeccao_buscas (agente, nicho, estado) values ('vendas', 'marmoraria', 'na-fila')");
@@ -415,9 +415,9 @@ test("recuperar ignora erro do docker rm", { skip: semBanco }, async (t) => {
   assert.equal((await buscas.ultimas("vendas"))[0].estado, "interrompida");
 });
 
-// --- entrada por cidade e retomada ---
+// --- input per city and resume ---
 
-// Uma promessa que só termina quando o teste manda: o "painel" antigo fica parado nela, como se tivesse caído ali.
+// A promise ending only when test says: old "dashboard" stays stopped on it, as if it fell there.
 function parado(t) {
   let falhar;
   const promessa = new Promise((_, f) => { falhar = f; });
@@ -426,13 +426,13 @@ function parado(t) {
 }
 const geoDaChamada = ([, a]) => a[a.indexOf("-geo") + 1];
 
-test("os leads de cada cidade entram na Fila assim que ela termina, e o andamento fica na busca", { skip: semBanco }, async (t) => {
+test("each city leads enter Queue as soon as it ends, and progress stays on search", { skip: semBanco }, async (t) => {
   let soltar;
   const porta = new Promise((r) => { soltar = r; });
   const exec = falso({ antes: (n) => (n === 2 ? porta : undefined) });
   const { b, buscas } = await preparar(t, { exec, nicho: { ...MARMORARIA, cidades: [POA, CANOAS] } });
   const { id } = await buscas.iniciar({ agente: "vendas", nicho: "marmoraria" });
-  // A cidade feita e a seguinte são gravadas uma depois da outra: espera as duas.
+  // Done city and next are written one after another: wait for both.
   let meio;
   for (let i = 0; i < 200; i++) { meio = await verBusca(b, "vendas"); if (meio?.cidadesFeitas === 1 && meio.cidadeAtual === "Canoas") break; await new Promise((r) => setTimeout(r, 25)); }
   assert.deepEqual({ ...meio, inicio: !!meio.inicio }, {
@@ -449,7 +449,7 @@ test("os leads de cada cidade entram na Fila assim que ela termina, e o andament
   assert.equal(await verBusca(b, "outro", id), null, "busca de outro agente não aparece");
 });
 
-test("painel reiniciado no meio: a busca volta da primeira cidade sem leads gravados, relendo os CSVs já feitos, sem duplicar", { skip: semBanco }, async (t) => {
+test("dashboard restarted midway: search resumes from first city without written leads, rereading done CSVs, without duplicating", { skip: semBanco }, async (t) => {
   const pendura = parado(t);
   const exec = falso({ antes: (n) => (n === 2 ? pendura : undefined) });
   const nicho = { ...MARMORARIA, cidades: [POA, CANOAS] };
@@ -458,7 +458,7 @@ test("painel reiniciado no meio: a busca volta da primeira cidade sem leads grav
   for (let i = 0; i < 200 && (await verBusca(b, "vendas"))?.cidadesFeitas !== 1; i++) await new Promise((r) => setTimeout(r, 25));
   const { rows: [antes] } = await b.consultar("select inicio from prospeccao_buscas where id = $1", [id]);
 
-  // O painel novo: outro criarBuscas sobre o mesmo banco e a mesma pasta.
+  // New dashboard: another criarBuscas on same database and folder.
   const exec2 = falso();
   const novo = criarBuscas({ banco: b, raiz, home, executar: exec2.executar, buscarHtml });
   assert.equal(await novo.recuperar(), 1);
@@ -478,8 +478,8 @@ test("painel reiniciado no meio: a busca volta da primeira cidade sem leads grav
   assert.equal(new Set(ids).size, ids.length);
 });
 
-test("gosom que terminou antes da queda não roda de novo: o out.csv dele entra na retomada, sem lead em dobro", { skip: semBanco }, async (t) => {
-  // O painel antigo cai conferindo os sites de Porto Alegre: o gosom de lá saiu com 0, os leads ainda não entraram.
+test("gosom finished before fall does not rerun: its out.csv enters resume, without double lead", { skip: semBanco }, async (t) => {
+  // Old dashboard drops checking Porto Alegre sites: gosom there exited 0, leads not yet in.
   const pendura = parado(t);
   const { b, raiz, home, buscas, chamadas } = await preparar(t, { html: () => pendura });
   const { id } = await buscas.iniciar({ agente: "vendas", nicho: "marmoraria" });
@@ -502,7 +502,7 @@ test("gosom que terminou antes da queda não roda de novo: o out.csv dele entra 
   assert.equal((await listarLeads(b, { agente: "vendas" })).length, 3);
 });
 
-test("retomada tem teto: caída rodando mais vezes que o teto vira falhou; na fila não conta; nicho pausado vira interrompida", { skip: semBanco }, async (t) => {
+test("resume has cap: falling while running more times than cap becomes failed; in queue does not count; paused niche becomes interrupted", { skip: semBanco }, async (t) => {
   const { b, buscas, chamadas } = await preparar(t, { nicho: { ...MARMORARIA, cidades: [POA, CANOAS] } });
   await salvarNicho(b, { agente: "vendas", nicho: { ...MARMORARIA, slug: "pausado" }, estado: "pausado" });
   const cidades = JSON.stringify([POA, CANOAS]);

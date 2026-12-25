@@ -14,16 +14,16 @@ const linhas = (r, mes) => readFileSync(join(r, `estado/erros-${mes}.log`), "utf
 const T = Date.parse("2026-10-12T15:00:00Z");
 const base = (extra = {}) => ({ pessoa: "ana", origem: "tool", tipo: "ler", frase: "fora do alcance", agora: T, ...extra });
 
-test("grava a linha com os campos certos no arquivo do mês de São Paulo", () => {
+test("writes line with right fields in São Paulo month file", () => {
   const r = pasta();
-  // 01/11 02:00 UTC ainda é 31/10 em São Paulo.
+  // 01/11 02:00 UTC is still 31/10 in São Paulo.
   const agora = Date.parse("2026-11-01T02:00:00Z");
   assert.equal(registrarErro(r, base({ agora })), true);
   assert.equal(existsSync(arquivoErros(r, "2026-11")), false);
   assert.deepEqual(linhas(r, "2026-10"), [{ quando: "2026-11-01T02:00:00.000Z", pessoa: "ana", origem: "tool", tipo: "ler", frase: "fora do alcance" }]);
 });
 
-test("pessoa pode ser nula; origem e pessoa inválidas lançam", () => {
+test("person can be null; invalid origin and person throw", () => {
   const r = pasta();
   assert.equal(registrarErro(r, base({ pessoa: null, origem: "timer" })), true);
   assert.equal(linhas(r, "2026-10")[0].pessoa, null);
@@ -32,7 +32,7 @@ test("pessoa pode ser nula; origem e pessoa inválidas lançam", () => {
   for (const p of ["Ana", "1a", "a b", "../x", ""]) assert.throws(() => registrarErro(r, base({ pessoa: p })), /pessoa/);
 });
 
-test("tipo é normalizado: minúsculas, só [a-z0-9_.-], 40 caracteres, vazio vira outro", () => {
+test("type is normalized: lowercase, only [a-z0-9_.-], 40 characters, empty becomes outro", () => {
   const r = pasta();
   registrarErro(r, base({ tipo: "Propor_Skill" }));
   registrarErro(r, base({ tipo: "a b/c" }));
@@ -42,7 +42,7 @@ test("tipo é normalizado: minúsculas, só [a-z0-9_.-], 40 caracteres, vazio vi
   assert.deepEqual(linhas(r, "2026-10").map((l) => l.tipo), ["propor_skill", "a-b-c", "x".repeat(40), "outro", "outro"]);
 });
 
-test("frase vira uma linha, sem controle, sem espaço repetido, até 200 caracteres", () => {
+test("sentence becomes one line, no control chars, no repeated space, up to 200 characters", () => {
   const r = pasta();
   registrarErro(r, base({ frase: "a\nb\r\nc  \u001b[31md\u009be\u202ef  g" }));
   registrarErro(r, base({ frase: "y".repeat(300) }));
@@ -52,7 +52,7 @@ test("frase vira uma linha, sem controle, sem espaço repetido, até 200 caracte
   assert.doesNotMatch(readFileSync(arquivoErros(r, "2026-10"), "utf8"), /[\u001b\u009b\u202e]/);
 });
 
-test("frase com cara de segredo é omitida", () => {
+test("sentence looking like secret is omitted", () => {
   const r = pasta();
   const token = "gh" + "p_" + "a1B2".repeat(9);
   registrarErro(r, base({ frase: `falhou com ${token}` }));
@@ -61,25 +61,25 @@ test("frase com cara de segredo é omitida", () => {
   assert.doesNotMatch(bruto, /a1B2/);
 });
 
-test("unico não repete no mesmo dia de São Paulo e repete no dia seguinte", () => {
+test("unico does not repeat same São Paulo day and repeats next day", () => {
   const r = pasta();
   assert.equal(registrarErro(r, base({ unico: true })), true);
   assert.equal(registrarErro(r, base({ unico: true, agora: T + 3600_000 })), false);
   assert.equal(registrarErro(r, base({ unico: true, frase: "outra" })), true);
   assert.equal(registrarErro(r, base({ unico: true, pessoa: null })), true);
   assert.equal(registrarErro(r, base({ unico: true, agora: T + 24 * 3600_000 })), true);
-  assert.equal(registrarErro(r, base({ agora: T + 7200_000 })), true); // sem unico, grava
+  assert.equal(registrarErro(r, base({ agora: T + 7200_000 })), true); // without unico, writes
   assert.equal(linhas(r, "2026-10").length, 5);
 });
 
-test("falha de escrita devolve false sem lançar", () => {
+test("write failure returns false without throwing", () => {
   const r = pasta();
   writeFileSync(join(r, "estado"), "sou um arquivo");
   assert.equal(registrarErro(r, base()), false);
   assert.equal(registrarErro(r, base({ unico: true })), false);
 });
 
-test("lerErros filtra, ignora linha quebrada e arquivo ausente dá []", () => {
+test("lerErros filters, ignores broken line and missing file gives []", () => {
   const r = pasta();
   assert.deepEqual(lerErros(r, { mes: "2026-10" }), []);
   registrarErro(r, base());
@@ -92,7 +92,7 @@ test("lerErros filtra, ignora linha quebrada e arquivo ausente dá []", () => {
   assert.deepEqual(lerErros(r, { mes: "2026-09" }), []);
 });
 
-test("contarDoDia conta por pessoa, origem e tipo no dia de São Paulo", () => {
+test("contarDoDia counts by person, origin and type on São Paulo day", () => {
   const r = pasta();
   for (let i = 0; i < 3; i++) registrarErro(r, base({ origem: "agente", tipo: "nao-atendido" }));
   registrarErro(r, base({ origem: "agente", tipo: "nao-atendido", pessoa: "bia" }));
@@ -100,7 +100,7 @@ test("contarDoDia conta por pessoa, origem e tipo no dia de São Paulo", () => {
   assert.equal(contarDoDia(r, { pessoa: "ana", origem: "agente", tipo: "nao-atendido", agora: T }), 3);
 });
 
-test("resumir conta por origem, tipo e pessoa e lista os repetidos", () => {
+test("resumir counts by origin, type and person and lists repeated", () => {
   const e = (extra) => ({ pessoa: "ana", origem: "tool", tipo: "ler", frase: "f1", ...extra });
   const res = resumir([e(), e(), e({ pessoa: null, origem: "timer", tipo: "sync", frase: "f2" }), e({ frase: "f3", pessoa: "bia" })]);
   assert.equal(res.total, 4);
@@ -111,7 +111,7 @@ test("resumir conta por origem, tipo e pessoa e lista os repetidos", () => {
   assert.equal(resumir([]).total, 0);
 });
 
-test("CLI: listar com filtros e resumo", () => {
+test("CLI: list with filters and summary", () => {
   const r = pasta();
   registrarErro(r, base({ agora: Date.now() }));
   registrarErro(r, base({ agora: Date.now(), pessoa: "bia", origem: "cron", tipo: "cron", frase: "c1: falhou" }));
@@ -127,7 +127,7 @@ test("CLI: listar com filtros e resumo", () => {
   assert.equal(rodar("nada").status, 1);
 });
 
- test("linhas com campos ou data inválidos não apagam a contagem válida", () => {
+ test("lines with invalid fields or date do not erase valid count", () => {
   const r = pasta();
   for (let i = 0; i < 20; i++) registrarErro(r, base({ origem: "agente", tipo: "nao-atendido" }));
   const arquivo = arquivoErros(r, "2026-10");
@@ -136,12 +136,12 @@ test("CLI: listar com filtros e resumo", () => {
   assert.equal(contarDoDia(r, { pessoa: "ana", origem: "agente", tipo: "nao-atendido", agora: T }), 20);
   assert.equal(lerErros(r, { mes: "2026-10" }).length, 20);
  });
- test("falha real de leitura não vira contagem zero", () => {
+ test("real read failure does not become zero count", () => {
   const r = pasta();
   mkdirSync(arquivoErros(r, "2026-10"), { recursive: true });
   assert.throws(() => contarDoDia(r, { pessoa: "ana", origem: "agente", tipo: "nao-atendido", agora: T }));
  });
- test("resumir conta chaves herdadas como dados", () => {
+ test("resumir counts inherited keys as data", () => {
   const res = resumir([{ origem: "tool", tipo: "constructor", pessoa: "constructor", frase: "__proto__" }, { origem: "tool", tipo: "constructor", pessoa: "constructor", frase: "__proto__" }]);
   assert.equal(res.porTipo.constructor, 2);
   assert.equal(res.porPessoa.constructor, 2);

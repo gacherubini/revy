@@ -1,4 +1,4 @@
-// Avisos do sino: um aberto por lead e tipo. O Telegram reaproveita ./aviso-telegram.mjs.
+// Bell notices: one open per lead and type. Telegram reuses ./aviso-telegram.mjs.
 import { erro } from "../comum/util.mjs";
 
 export { avisarDoAgente, avisarNoTelegram } from "./aviso-telegram.mjs";
@@ -18,7 +18,7 @@ const FRASES = {
   desconectado: () => "O WhatsApp da prospecção desconectou.",
 };
 
-/** Frase fixa por tipo. `nomeExibicao` já passou por `limparNome`; nada de telefone nem de texto de lead. */
+/** Fixed sentence per type. `nomeExibicao` already went through `limparNome`; nothing of phone or lead text. */
 export function textoDoAviso(tipo, { nomeExibicao } = {}) {
   if (!FRASES[tipo]) throw erro(400, "O tipo do aviso é inválido.");
   return FRASES[tipo](nomeExibicao || "O lead");
@@ -30,9 +30,9 @@ const lido = (r) => ({
   visto: r.visto?.toISOString() ?? null, vistoPor: r.visto_por,
 });
 
-// O aviso `esperando` vale enquanto o lead espera o dono. Lead atendido (saiu de "Esperando você") ou que voltou a esperar
-// depois do aviso aberto (passagem nova) fecha o aviso velho: o sino tira o item sozinho, e a passagem nova abre outro e
-// avisa de novo. `desde` ilegível (lead importado) conta como antigo: o aviso fica.
+// The `esperando` notice counts while the lead waits for the owner. A lead attended (left "Waiting for you") or that went back to waiting
+// after the notice was opened (new handoff) closes the old notice: the bell removes the item by itself, and the new handoff opens another and
+// notifies again. An unreadable `desde` (imported lead) counts as old: the notice stays.
 const DESDE = "case when l.aguardando_dono->>'desde' ~ '^\\d{4}-\\d{2}-\\d{2}T' then (l.aguardando_dono->>'desde')::timestamptz else '-infinity'::timestamptz end";
 async function fecharAtendidos(banco, { agente = null, lead = null } = {}) {
   await banco.consultar(
@@ -43,7 +43,7 @@ async function fecharAtendidos(banco, { agente = null, lead = null } = {}) {
   );
 }
 
-/** Abre o aviso do lead e tipo, ou renova o que já está aberto. `novo` é true só quando abriu. */
+/** Opens the lead and type notice, or renews the already open one. `novo` is true only when it opened. */
 export async function avisar(banco, { agente, lead = null, tipo, agora = new Date() }) {
   if (!TIPOS_DE_AVISO.includes(tipo)) throw erro(400, "O tipo do aviso é inválido.");
   if (tipo === "esperando" && lead !== null) await fecharAtendidos(banco, { lead });

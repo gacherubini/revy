@@ -15,7 +15,7 @@ function raiz(t, pessoas = { gustavo: { dono: true }, vanusa: { dono: true }, an
   return r;
 }
 
-test("hash scrypt: confere a senha certa, recusa a errada e registro estragado; sal diferente a cada vez", () => {
+test("scrypt hash: right password passes, wrong and broken record refused; salt different each time", () => {
   const h = hashDaSenha("cavalo-correto-bateria");
   assert.match(h, /^scrypt\$32768\$8\$1\$[\w-]+\$[\w-]+$/);
   assert.ok(conferirSenha("cavalo-correto-bateria", h));
@@ -24,7 +24,7 @@ test("hash scrypt: confere a senha certa, recusa a errada e registro estragado; 
   for (const ruim of [undefined, "", "scrypt$1$2", h.replace("scrypt", "bcrypt"), h.replace("$32768$", "$99999999$"), h.slice(0, -4)]) assert.equal(conferirSenha("cavalo-correto-bateria", ruim), false, String(ruim));
 });
 
-test("definir grava só o hash, só para dono e com tamanho mínimo; remover tira", (t) => {
+test("definir writes only hash, only for owner and with minimum length; remover removes", (t) => {
   const r = raiz(t);
   assert.deepEqual(lerSenhas(r), {});
   assert.throws(() => definirSenha(r, "ana", "senha-bem-longa"), /não é dono/);
@@ -42,7 +42,7 @@ test("definir grava só o hash, só para dono e com tamanho mínimo; remover tir
   assert.throws(() => lerSenhas(r), /corrompido/);
 });
 
-test("quemEntra: usuário é o slug do perfil; senha errada, desconhecido ou ex-dono não entram", (t) => {
+test("quemEntra: user is profile slug; wrong password, unknown or former owner do not enter", (t) => {
   const r = raiz(t);
   definirSenha(r, "gustavo", "senha-do-gustavo");
   definirSenha(r, "vanusa", "senha-da-vanusa");
@@ -55,7 +55,7 @@ test("quemEntra: usuário é o slug do perfil; senha errada, desconhecido ou ex-
   assert.equal(quemEntra(r, "vanusa", "senha-da-vanusa"), null);
 });
 
-test("pedirSenhaNova grava quando as duas batem e recusa quando não", async (t) => {
+test("pedirSenhaNova writes when both match and refuses when not", async (t) => {
   const rd = raiz(t, { ana: { dono: true } });
   const certas = ["senha-bem-longa", "senha-bem-longa"];
   await pedirSenhaNova(rd, "ana", { ler: async () => certas.shift() });
@@ -66,7 +66,7 @@ test("pedirSenhaNova grava quando as duas batem e recusa quando não", async (t)
   assert.equal(quemEntra(rd, "ana", "uma-senha-longa"), null);
 });
 
-test("trocar a senha pelo terminal tira os aparelhos que recebem aviso, só os da pessoa", { skip: semBanco }, async (t) => {
+test("changing password by terminal removes devices receiving notices, only person's", { skip: semBanco }, async (t) => {
   const r = raiz(t), banco = await bancoDeTeste(t, { migrado: true }), avisos = [];
   const quem = async () => (await banco.consultar("select pessoa from push_inscricoes order by pessoa")).rows.map((l) => l.pessoa);
   for (const p of ["gustavo", "vanusa"]) await banco.consultar("insert into push_inscricoes (endpoint, pessoa, chaves) values ($1, $2, $3)", [`https://push.exemplo.invalid/${p}`, p, {}]);

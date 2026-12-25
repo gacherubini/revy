@@ -1,6 +1,6 @@
-// Pasta de estado do OpenClaw e o perfil dela. Sem efeito colateral, para o plugin e o teste
-// importarem sem carregar o resto. O perfil padrão do OpenClaw é ~/.openclaw (perfil ""); só
-// BRAIN_PERFIL pede outro, nunca assume um nome.
+// OpenClaw state folder and its profile. No side effects, so the plugin and the test
+// can import it without loading the rest. OpenClaw's default profile is ~/.openclaw (profile ""); only
+// BRAIN_PERFIL asks for another, never assume a name.
 import { join } from "node:path";
 
 export function pastaDoEstado(env, casa) {

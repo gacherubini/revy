@@ -26,7 +26,7 @@ function raiz(pessoas = { ana: { dono: true }, bia: {}, dev: { desenvolvedor: tr
 }
 const propor = (r, extra = {}) => proporScript(r, { pessoa: "bia", skill: "calc", acao: "dobrar", nivel: 1, codigo: CODIGO, casos: CASOS, chamarModelo: aprova, rodarTestes: passa, ...extra });
 
-test("checagem que falha: erro diz a etapa e nada entra na fila", async () => {
+test("failing check: error says step and nothing enters queue", async () => {
   const r = raiz();
   await assert.rejects(propor(r, { codigo: 'fetch("http://x")' }), /etapa código.*fetch/);
   await assert.rejects(propor(r, { rodarTestes: async () => ({ ok: false, saida: "boom" }) }), /etapa testes.*boom/);
@@ -35,13 +35,13 @@ test("checagem que falha: erro diz a etapa e nada entra na fila", async () => {
   assert.equal((await pendentes(r)).length, 0);
 });
 
-test("script com nome ou texto que a tela não mostra é recusado", async () => {
+test("script with name or text screen does not show is refused", async () => {
   const r = raiz();
   await assert.rejects(() => propor(r, { codigo: CODIGO.replace("await entrada()", "await entrada(), \u3164 = 1") }), /não mostra/);
   assert.deepEqual(await pendentes(r), []);
 });
 
-test("nível 1: o dono aprova e os arquivos e o frontmatter são gravados", async () => {
+test("level 1: owner approves and files and frontmatter written", async () => {
   const r = raiz();
   const p = await propor(r);
   assert.equal(p.tipo, "script");
@@ -53,7 +53,7 @@ test("nível 1: o dono aprova e os arquivos e o frontmatter são gravados", asyn
   assert.equal(readFileSync(join(r, "Skills/calc/SKILL.md"), "utf8"), MD.replace("description: contas\n", 'description: contas\nscripts: [{"acao":"dobrar","nivel":1}]\n'));
 });
 
-test("trocar um script existente mexe só na linha scripts:", async () => {
+test("swapping existing script touches only scripts: line", async () => {
   const r = raiz();
   writeFileSync(join(r, "Skills/calc/SKILL.md"), MD.replace("---\n\n", 'scripts: [{"acao":"outro","nivel":1}]\n---\n\n'));
   const p = await propor(r);
@@ -61,7 +61,7 @@ test("trocar um script existente mexe só na linha scripts:", async () => {
   assert.match(readFileSync(join(r, "Skills/calc/SKILL.md"), "utf8"), /^---\nname: calc\ndescription: contas\nscripts: \[\{"acao":"outro","nivel":1\},\{"acao":"dobrar","nivel":1\}\]\n---\n\nCorpo da skill\.\n$/);
 });
 
-test("nível 3: dono e desenvolvedor, pessoas diferentes", async () => {
+test("level 3: owner and developer, different people", async () => {
   const r = raiz();
   const p = await propor(r, { nivel: 3, codigo: CODIGO3, pessoa: "cai" });
   const a = await aprovar(r, p.id, { por: "ana" });
@@ -86,7 +86,7 @@ test("nível 3: dono e desenvolvedor, pessoas diferentes", async () => {
   assert.equal(e.bloqueio, null);
 });
 
-test("nível 3: as chaves vão na declaração, no rascunho e na versão aprovada", async () => {
+test("level 3: keys go in declaration, draft and approved version", async () => {
   const r = raiz();
   const p = await propor(r, { nivel: 3, codigo: CODIGO3, pessoa: "cai", chaves: ["RD_TOKEN"] });
   assert.match(rascunho(p, r), /Chaves do .env que recebe: RD_TOKEN/);
@@ -97,7 +97,7 @@ test("nível 3: as chaves vão na declaração, no rascunho e na versão aprovad
   await assert.rejects(propor(r, { nivel: 2, chaves: ["RD_TOKEN"] }), /só o nível 3 recebe chaves/);
 });
 
-test("nível 3: quem é dono e desenvolvedor não conta duas vezes", async () => {
+test("level 3: who is owner and developer does not count twice", async () => {
   const r = raiz();
   const p = await propor(r, { nivel: 3, codigo: CODIGO3, pessoa: "cai" });
   const a = await aprovar(r, p.id, { por: "dd" });
@@ -107,14 +107,14 @@ test("nível 3: quem é dono e desenvolvedor não conta duas vezes", async () =>
   assert.equal((await aprovar(r, p.id, { por: "dev" })).estado, "aprovada");
 });
 
-test("recusar tira o script da fila sem gravar", async () => {
+test("refusing removes script from queue without writing", async () => {
   const r = raiz();
   const p = await propor(r);
   assert.equal((await recusar(r, p.id, { por: "ana", motivo: "não" })).estado, "recusada");
   assert.equal(existsSync(join(r, "Skills/calc/scripts")), false);
 });
 
-test("rodarCasos roda os casos de verdade no isolamento do nível", async () => {
+test("rodarCasos runs real cases in level isolation", async () => {
   const r = raiz();
   assert.deepEqual(await rodarCasos(r, { skill: "calc", acao: "dobrar", nivel: 1, codigo: CODIGO, casos: CASOS, tempoMs: 20_000 }), { ok: true, saida: "" });
   const ruim = [{ nome: "dobra", entrada: { n: 2 }, saida: { dobro: 5 } }];
@@ -123,7 +123,7 @@ test("rodarCasos roda os casos de verdade no isolamento do nível", async () => 
   assert.match(f.saida, /dobra/);
 });
 
-test("casos inválidos ou grandes demais são recusados antes da checagem", async () => {
+test("invalid or oversized cases refused before check", async () => {
   const r = raiz();
   await assert.rejects(propor(r, { casos: [] }), /casos/);
   await assert.rejects(propor(r, { casos: [{ nome: "x", entrada: {} }] }), /saida ou erro/);
@@ -132,7 +132,7 @@ test("casos inválidos ou grandes demais são recusados antes da checagem", asyn
   assert.equal((await propor(r, { casos: JSON.stringify(CASOS) })).casos.length, 1);
 });
 
-test("nível 3: script que não trata ensaio volta na etapa código", async () => {
+test("level 3: script not handling rehearsal returns to code stage", async () => {
   const r = raiz();
   await assert.rejects(propor(r, { nivel: 3, pessoa: "cai" }), /etapa código.*ensaio/);
 });

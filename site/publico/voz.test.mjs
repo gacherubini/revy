@@ -4,7 +4,7 @@ import { CABECALHO_CONTEXTO, MAX_TITULO_DECISAO, criarTranscritor, deBase64, deF
 
 const BOM = 'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained';
 
-test('urlDoGoogle aceita só o WebSocket do Google Live e põe o token em access_token', () => {
+test('urlDoGoogle accepts only Google Live WebSocket, puts token in access_token', () => {
   const u = new URL(urlDoGoogle({ websocketUrl: BOM + '?x=1', clientSecret: 'auth_tokens/abc' }));
   assert.equal(u.hostname, 'generativelanguage.googleapis.com');
   assert.equal(u.searchParams.get('access_token'), 'auth_tokens/abc');
@@ -20,7 +20,7 @@ test('urlDoGoogle aceita só o WebSocket do Google Live e põe o token em access
   ]) assert.throws(() => urlDoGoogle(ruim));
 });
 
-test('PCM16: ida e volta, limites e bytes ímpares', () => {
+test('PCM16: round trip, limits and odd bytes', () => {
   const f = Float32Array.from([0, 0.5, -0.5, 1, -1, 2, -2]);
   const p = paraPcm16(f);
   assert.deepEqual([...p], [0, 16383, -16384, 32767, -32768, 32767, -32768]);
@@ -28,18 +28,18 @@ test('PCM16: ida e volta, limites e bytes ímpares', () => {
   assert.ok(Math.abs(volta[1] - 0.5) < 1e-3 && volta[3] === 1 && volta[4] === -1);
   const bytes = new Uint8Array(p.buffer);
   assert.deepEqual([...pcmDeBytes(deBase64(paraBase64(bytes)))], [...p]);
-  // quadro com byteOffset ímpar (subarray) e tamanho ímpar
+  // frame with odd byteOffset (subarray) and odd size
   const base = new Uint8Array([9, 1, 0, 2, 0, 3]);
   assert.deepEqual([...pcmDeBytes(base.subarray(1))], [1, 2]);
   assert.equal(pcmDeBytes(new Uint8Array(0)).length, 0);
 });
 
-test('base64 aguenta blocos grandes', () => {
+test('base64 handles large blocks', () => {
   const grande = new Uint8Array(200000).map((_, i) => i % 251);
   assert.deepEqual(deBase64(paraBase64(grande)), grande);
 });
 
-test('reamostrar muda o tamanho na proporção e preserva uma rampa', () => {
+test('reamostrar changes size proportionally, preserves ramp', () => {
   const rampa = Float32Array.from({ length: 480 }, (_, i) => i / 480);
   const r = reamostrar(rampa, 48000, 16000);
   assert.equal(r.length, 160);
@@ -47,19 +47,19 @@ test('reamostrar muda o tamanho na proporção e preserva uma rampa', () => {
   assert.equal(reamostrar(rampa, 16000, 16000), rampa);
 });
 
-test('nivel é o RMS do bloco', () => {
+test('nivel is block RMS', () => {
   assert.equal(nivel(new Float32Array(10)), 0);
   assert.ok(Math.abs(nivel(Float32Array.from([1, -1, 1, -1])) - 1) < 1e-9);
   assert.equal(nivel(new Float32Array(0)), 0);
 });
 
-test('mensagem de áudio leva o PCM em base64 com a taxa', () => {
+test('audio message carries PCM in base64 with rate', () => {
   const m = mensagemDeAudio(Int16Array.from([1, -2, 300]), 16000);
   assert.equal(m.realtimeInput.audio.mimeType, 'audio/pcm;rate=16000');
   assert.deepEqual([...pcmDeBytes(deBase64(m.realtimeInput.audio.data))], [1, -2, 300]);
 });
 
-test('scheduling WHEN_IDLE só nos modelos que aceitam', () => {
+test('WHEN_IDLE scheduling only on models accepting it', () => {
   assert.equal(usaScheduling('gemini-3.8-live'), true);
   assert.equal(usaScheduling('models/gemini-3.8-live'), true);
   assert.equal(usaScheduling('gemini-3.1-flash-live-preview'), false);
@@ -71,7 +71,7 @@ test('scheduling WHEN_IDLE só nos modelos que aceitam', () => {
   assert.deepEqual(respostaDeFerramenta('c1', 'x', 'texto solto', '').toolResponse.functionResponses[0].response, { output: 'texto solto' });
 });
 
-test('mensagemDeContexto: cabeçalho fixo, turno do usuário e turno ainda aberto', () => {
+test('mensagemDeContexto: fixed header, user turn and turn still open', () => {
   const m = mensagemDeContexto({ fonte: 'Agenda', texto: '- 10:00 reunião' });
   assert.equal(m.clientContent.turnComplete, false);
   assert.equal(m.clientContent.turns[0].role, 'user');
@@ -82,12 +82,12 @@ test('mensagemDeContexto: cabeçalho fixo, turno do usuário e turno ainda abert
 
 const textoDoTurno = (m) => m.clientContent.turns[0].parts[0].text;
 
-test('mensagemDeDecisao: aceitar e recusar viram a fala que retoma o pedido', () => {
+test('mensagemDeDecisao: accept and refuse become speech resuming request', () => {
   assert.deepEqual(mensagemDeDecisao({ decisao: 'aceitar', titulo: 'Enviar e-mail para Beto Teste' }), { clientContent: { turns: [{ role: 'user', parts: [{ text: 'Aprovado: Enviar e-mail para Beto Teste. Pode fazer.' }] }], turnComplete: true } });
   assert.equal(textoDoTurno(mensagemDeDecisao({ decisao: 'recusar', titulo: 'Enviar e-mail para Beto Teste' })), 'Recusei: Enviar e-mail para Beto Teste.');
 });
 
-test('mensagemDeDecisao: limpa o título como o transcritor e corta em 200 contando a reticência', () => {
+test('mensagemDeDecisao: cleans title like transcriber, cuts at 200 counting ellipsis', () => {
   assert.equal(MAX_TITULO_DECISAO, 200);
   assert.equal(textoDoTurno(mensagemDeDecisao({ decisao: 'aceitar', titulo: '  Enviar\n\te-mail   para Beto  ' })), 'Aprovado: Enviar e-mail para Beto. Pode fazer.');
   assert.equal(textoDoTurno(mensagemDeDecisao({ decisao: 'aceitar', titulo: '<noise> Apagar {pause} arquivo' })), 'Aprovado: Apagar arquivo. Pode fazer.');
@@ -96,12 +96,12 @@ test('mensagemDeDecisao: limpa o título como o transcritor e corta em 200 conta
   assert.equal(textoDoTurno(mensagemDeDecisao({ decisao: 'aceitar', titulo: 'a'.repeat(198) + ' bbbb' })), 'Aprovado: ' + 'a'.repeat(198) + '…. Pode fazer.');
 });
 
-test('mensagemDeDecisao: título vazio vira "o pedido" e decisão fora de aceitar/recusar lança', () => {
+test('mensagemDeDecisao: empty title becomes "o pedido", decision outside accept/refuse throws', () => {
   for (const titulo of ['', '   ', undefined, null]) assert.equal(textoDoTurno(mensagemDeDecisao({ decisao: 'aceitar', titulo })), 'Aprovado: o pedido. Pode fazer.');
   for (const decisao of ['sim', 'Aceitar', undefined]) assert.throws(() => mensagemDeDecisao({ decisao, titulo: 'x' }), /decisão inválida/);
 });
 
-test('pedidoDaChamada: só o pendente desta conversa, criado depois do início e que não é rotina', () => {
+test('pedidoDaChamada: only this conversation pending, created after start, not routine', () => {
   const p1 = { id: 'p1', sessao: 'abc-123', criado: 1500, estado: 'pendente', rotina: false };
   const p2 = { id: 'p2', sessao: 'agent:ana:explicit:abc-123', criado: 2000, estado: 'pendente', rotina: false };
   const p3 = { id: 'p3', sessao: 'outra-conversa', criado: 3000, estado: 'pendente', rotina: false };
@@ -117,15 +117,15 @@ test('pedidoDaChamada: só o pendente desta conversa, criado depois do início e
   const t1 = { id: 't1', sessao: 'abc-123', criado: 1600, estado: 'pendente' };
   const t2 = { id: 't2', sessao: 'abc-123', criado: 1600, estado: 'pendente' };
   assert.equal(pedidoDaChamada([t1, t2], chamada), t1);
-  // A conversa que nasceu pela voz: o OpenClaw dá à sessão um id próprio e o plugin grava esse id em `sessao`;
-  // a chave (`agent:<pessoa>:explicit:<conversa>`) é o que ainda aponta para a conversa aberta.
+  // Conversation born by voice: OpenClaw gives session own id and plugin writes that id in `sessao`;
+  // key (`agent:<pessoa>:explicit:<conversa>`) is what still points to open conversation.
   const c1 = { id: 'c1', sessao: 'id-do-openclaw', chave: 'agent:ana:explicit:abc-123', criado: 1700, estado: 'pendente', rotina: false };
   assert.equal(pedidoDaChamada([c1], chamada), c1);
   const c2 = { id: 'c2', sessao: 'id-do-openclaw', chave: 'agent:ana:explicit:outra-conversa', criado: 1800, estado: 'pendente', rotina: false };
   assert.equal(pedidoDaChamada([c2], chamada), null);
 });
 
-test('transcritor: a pessoa chega completa; o assistente junta pedaços até fechar', () => {
+test('transcriber: person arrives complete; assistant joins pieces until close', () => {
   const finais = [], parciais = [];
   const t = criarTranscritor({ aoFinal: (r, x) => finais.push([r, x]), aoParcial: (r, x) => parciais.push([r, x]) });
   t.pedaco('user', { text: ' Quantas horas ' });
@@ -135,13 +135,13 @@ test('transcritor: a pessoa chega completa; o assistente junta pedaços até fec
   assert.deepEqual(parciais.at(-1), ['assistant', 'Foram doze horas.']);
   assert.equal(t.pendente('assistant'), 'Foram doze horas.');
   t.fechar('assistant');
-  t.fechar('assistant'); // fechar de novo não repete
+  t.fechar('assistant'); // closing again does not repeat
   assert.deepEqual(finais, [['user', 'Quantas horas'], ['assistant', 'Foram doze horas.']]);
   t.pedaco('assistant', { text: 'Fim', finished: true });
   assert.deepEqual(finais.at(-1), ['assistant', 'Fim']);
 });
 
-test('legenda: curta fica inteira; longa mostra o fim sem cortar palavra', () => {
+test('caption: short stays whole; long shows end without cutting word', () => {
   assert.equal(legendaCurta('  oi   tudo bem  '), 'oi tudo bem');
   const longa = Array.from({ length: 60 }, (_, i) => `palavra${i}`).join(' ');
   const l = legendaCurta(longa, 80);
@@ -149,7 +149,7 @@ test('legenda: curta fica inteira; longa mostra o fim sem cortar palavra', () =>
   assert.equal(legendaCurta(null), '');
 });
 
-test('relógio e estado', () => {
+test('clock and state', () => {
   assert.equal(relogio(0), '00:00');
   assert.equal(relogio(125_000), '02:05');
   assert.equal(relogio(-5), '00:00');
@@ -158,7 +158,7 @@ test('relógio e estado', () => {
   assert.equal(estadoDaVoz({ pensando: false, falando: false }), 'ouvindo');
 });
 
-test('transcritor: marcadores do Gemini como <no speech> e {pause} não viram fala', () => {
+test('transcriber: Gemini markers like <no speech> and {pause} not speech', () => {
   const finais = [];
   const t = criarTranscritor({ aoFinal: (r, x) => finais.push([r, x]) });
   t.pedaco('assistant', { text: '<no speech>{pause}', finished: true });
@@ -166,14 +166,14 @@ test('transcritor: marcadores do Gemini como <no speech> e {pause} não viram fa
   assert.deepEqual(finais, [['assistant', 'Olá tudo bem']]);
 });
 
-test('mensagemDeJeito: o bloco vai como turno do usuário que não fecha o turno; sem texto, nada', async () => {
+test('mensagemDeJeito: block goes as user turn not closing turn; no text, nothing', async () => {
   const { mensagemDeJeito } = await import('./voz.mjs');
   const m = mensagemDeJeito('JEITO DA CONVERSA\nSeu nome é Jarvis.');
   assert.deepEqual(m, { clientContent: { turns: [{ role: 'user', parts: [{ text: 'JEITO DA CONVERSA\nSeu nome é Jarvis.' }] }], turnComplete: false } });
   for (const vazio of [undefined, null, '', '   ', 5]) assert.equal(mensagemDeJeito(vazio), null);
 });
 
-test('rotuloDaVoz: com nome o status o carrega; sem nome fica como hoje', async () => {
+test('rotuloDaVoz: with name status carries it; without stays as today', async () => {
   const { rotuloDaVoz, ROTULOS } = await import('./voz.mjs');
   assert.equal(rotuloDaVoz('ouvindo', 'Jarvis'), 'Jarvis está ouvindo');
   assert.equal(rotuloDaVoz('falando', 'Jarvis'), 'Jarvis está falando');

@@ -1,5 +1,5 @@
-// A faixa "banco fora do ar" no servidor de verdade: aparece em toda página quando o banco cai, some quando volta, e não
-// existe numa instalação sem banco. FOTOS=<pasta> guarda os prints.
+// "Database down" strip on real server: appears on every page when database drops, vanishes when back, and does not
+// exist in installation without database. FOTOS=<folder> keeps screenshots.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
@@ -28,7 +28,7 @@ async function subir(t, { banco } = {}) {
 }
 const caido = { consultar: async () => { throw Object.assign(new Error('Banco fora do ar. Avise o dono.'), { status: 503 }); } };
 
-test('GET /api/banco: fora, ok e sem banco; o /saude segue 200 sem esperar o banco', async (t) => {
+test('GET /api/banco: down, ok and no database; /saude stays 200 without waiting database', async (t) => {
   const ler = async ({ url, cookie }, rota = '/api/banco') => { const r = await fetch(url + rota, { headers: { cookie }, redirect: 'manual' }); return { status: r.status, corpo: r.status === 200 ? await r.json() : null }; };
   const fora = await subir(t, { banco: caido });
   assert.deepEqual((await ler(fora)).corpo, { banco: 'fora', comando: 'docker compose up -d' });
@@ -38,7 +38,7 @@ test('GET /api/banco: fora, ok e sem banco; o /saude segue 200 sem esperar o ban
   assert.deepEqual((await ler(await subir(t))).corpo, { banco: 'sem' });
 });
 
-for (const [largura, altura, tema] of [[1440, 900, 'light'], [390, 844, 'light'], [1440, 900, 'dark']]) test(`a faixa aparece com o banco fora e some quando ele volta (${largura} px, ${tema})`, sem, async (t) => {
+for (const [largura, altura, tema] of [[1440, 900, 'light'], [390, 844, 'light'], [1440, 900, 'dark']]) test(`strip shows with database down and vanishes when back (${largura} px, ${tema})`, sem, async (t) => {
   let vivo = false;
   const { url, cookie } = await subir(t, { banco: { consultar: async (...a) => { if (!vivo) return caido.consultar(...a); return { rows: [], rowCount: 0 }; } } });
   navegador ??= await chromium.launch({ executablePath: CHROME, headless: true });

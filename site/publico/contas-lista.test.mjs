@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { separarConexoes } from './separar-conexoes.mjs';
 
-test('separarConexoes: navegador e timesheet (conta: true) vão para os apps; fontes fixas ficam fora', () => {
+test('separarConexoes: browser and timesheet (conta: true) go to apps; fixed sources out', () => {
   const nav = { id: 'navegador', nome: 'Navegador', estado: 'configurado', conta: true };
   const ts = { id: 'timesheet', nome: 'Timesheet', estado: 'configurado', conta: true };
   const fixas = ['brain', 'telegram', 'modelo'].map((id) => ({ id, estado: 'configurado' }));
@@ -11,6 +11,6 @@ test('separarConexoes: navegador e timesheet (conta: true) vão para os apps; fo
   assert.deepEqual(itens, []);
 });
 
-test('separarConexoes: navegador sem conta (sem token) não entra', () => {
+test('separarConexoes: browser without account (tokenless) not in', () => {
   assert.deepEqual(separarConexoes([{ id: 'navegador', estado: 'sem token' }]).soApps, []);
 });

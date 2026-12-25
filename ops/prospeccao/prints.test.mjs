@@ -40,7 +40,7 @@ async function montar(t, { nicho = NICHO } = {}) {
   return { banco, raiz, prints, chamadas, pasta, lead, abertura, roteiro: (r) => { roteiro = r; } };
 }
 
-test("gera o print do lead com abertura na fila, só um por vez, e guarda o nome relativo; site-fraco fica de fora", comBanco, async (t) => {
+test("generates screenshot of lead with queued opening, one at a time, and keeps relative name; weak-site stays out", comBanco, async (t) => {
   const c = await montar(t);
   const a = await c.lead(), b = await c.lead(), fraco = await c.lead({ grupo: "site-fraco" }), semAbertura = await c.lead();
   for (const id of [a, b, fraco]) await c.abertura(id);
@@ -56,7 +56,7 @@ test("gera o print do lead com abertura na fila, só um por vez, e guarda o nome
   assert.ok(!existsSync(join(c.pasta, `${fraco}.png`)));
 });
 
-test("print com o arquivo sumido é refeito; nicho sem prévia print não gera", comBanco, async (t) => {
+test("screenshot with vanished file redone; niche without screenshot preview does not generate", comBanco, async (t) => {
   const c = await montar(t);
   const a = await c.lead({ etapa: "abordada" });
   await c.prints.passo("vendas");
@@ -69,7 +69,7 @@ test("print com o arquivo sumido é refeito; nicho sem prévia print não gera",
   assert.equal(d.chamadas.length, 0);
 });
 
-test("foto que falha refaz sem foto", comBanco, async (t) => {
+test("failing photo redoes without photo", comBanco, async (t) => {
   const c = await montar(t);
   const id = await c.lead();
   await c.abertura(id);
@@ -79,7 +79,7 @@ test("foto que falha refaz sem foto", comBanco, async (t) => {
   assert.equal((await lerLead(c.banco, id)).print, `${id}.png`);
 });
 
-test("duas falhas avisam sem-print e o lead não é tentado de novo", comBanco, async (t) => {
+test("two failures warn sem-print and lead not retried", comBanco, async (t) => {
   const c = await montar(t);
   const id = await c.lead();
   await c.abertura(id);
@@ -92,7 +92,7 @@ test("duas falhas avisam sem-print e o lead não é tentado de novo", comBanco, 
   assert.equal(c.chamadas.length, 2);
 });
 
-test("amostra: pedidos juntos dividem uma geração; a falha vale por 30 s sem nova chamada", comBanco, async (t) => {
+test("sample: requests together share one generation; failure holds 30 s without new call", comBanco, async (t) => {
   const c = await montar(t);
   let agora = 1_000_000;
   const prints = criarPrints({ banco: c.banco, raiz: c.raiz, agora: () => agora, pastaDePrints: () => c.pasta, gerarPrint: async (a) => { c.chamadas.push(a); await new Promise((ok) => setTimeout(ok, 20)); return { ok: false, motivo: "falha" }; } });
@@ -107,7 +107,7 @@ test("amostra: pedidos juntos dividem uma geração; a falha vale por 30 s sem n
   assert.equal(c.chamadas.length, 2);
 });
 
-test("molde reprovado avisa o dono uma vez e não trava os leads de outros nichos", comBanco, async (t) => {
+test("failed mold warns owner once and does not block other niches leads", comBanco, async (t) => {
   const c = await montar(t);
   await salvarNicho(c.banco, { agente: "vendas", nicho: { ...NICHO, slug: "outro", nome: "Outro", molde: "marmoraria" }, estado: "ativo", raiz: c.raiz });
   const ruim = await c.lead(), bom = await c.lead({ nicho: "outro" });
@@ -120,7 +120,7 @@ test("molde reprovado avisa o dono uma vez e não trava os leads de outros nicho
   assert.deepEqual(avisos.map((a) => [a.lead, a.tipo]), [[null, "molde-ruim"]]);
 });
 
-test("assinatura da vitrine: o nome do dono; sem ele, a persona curta; senão ninguém", () => {
+test("vitrine signature: owner name; without it, short persona; else nobody", () => {
   const raiz = mkdtempSync(join(tmpdir(), "prints-assina-"));
   try {
     assert.equal(assinaturaDaVitrine(raiz, { persona: "Ana" }), "Ana");
@@ -132,7 +132,7 @@ test("assinatura da vitrine: o nome do dono; sem ele, a persona curta; senão ni
   } finally { rmSync(raiz, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }); }
 });
 
-test("o print leva a assinatura do dono, ou a persona do agente", comBanco, async (t) => {
+test("screenshot carries owner signature, or agent persona", comBanco, async (t) => {
   const c = await montar(t);
   await salvarListas(c.banco, "vendas", { persona: "Ana" });
   await c.abertura(await c.lead());
@@ -144,7 +144,7 @@ test("o print leva a assinatura do dono, ou a persona do agente", comBanco, asyn
   assert.equal(c.chamadas[1].dados.assinatura, "Ana Exemplo");
 });
 
-test("amostra de um rascunho de molde: gera da pasta do rascunho, num arquivo próprio, sem confundir com o molde de mesmo nome", comBanco, async (t) => {
+test("sample of mold draft: generates from draft folder, in own file, without confusing with same-named mold", comBanco, async (t) => {
   const c = await montar(t);
   const rascunho = mkdtempSync(join(tmpdir(), "rascunho-"));
   t.after(() => rmSync(rascunho, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));

@@ -17,19 +17,19 @@ function motorTemporario(fixa = "2026.9.6", instalada = null) {
   return motor;
 }
 
-test("versão fixa do OpenClaw e do Node lidas do package.json do motor", () => {
+test("pinned OpenClaw and Node version read from engine package.json", () => {
   assert.equal(versaoFixa(), "2026.9.6");
   const pkg = JSON.parse(readFileSync(join(raizDoMotor(), "package.json"), "utf8"));
   assert.equal(pkg.engines.node, ">=24.16 <25");
   assert.equal(readFileSync(join(raizDoMotor(), ".nvmrc"), "utf8").trim(), "24");
 });
 
-test("runtime/ e estado/ ficam fora do git do motor (R4)", () => {
+test("runtime/ and estado/ stay out of engine git (R4)", () => {
   const linhas = readFileSync(join(raizDoMotor(), ".gitignore"), "utf8").split(/\r?\n/);
   assert.ok(["runtime/", "runtime.novo/", "runtime.velho/", "estado/"].every((l) => linhas.includes(l)));
 });
 
-test("pastaDoRuntime e versaoDoRuntime leem do disco a cada chamada", () => {
+test("pastaDoRuntime and versaoDoRuntime read from disk on every call", () => {
   const motor = motorTemporario();
   assert.equal(pastaDoRuntime(motor), join(motor, "runtime"));
   assert.equal(versaoDoRuntime(motor), null);
@@ -40,21 +40,21 @@ test("pastaDoRuntime e versaoDoRuntime leem do disco a cada chamada", () => {
   assert.equal(versaoDoRuntime(motor), null);
 });
 
-test("pastaDoRuntime: BRAIN_RUNTIME (app de desktop) manda; sem ele, runtime/ do motor", () => {
+test("pastaDoRuntime: BRAIN_RUNTIME (desktop app) rules; without it, engine runtime/", () => {
   const motor = motorTemporario();
   const fora = mkdtempSync(join(tmpdir(), "runtime-app-"));
   assert.equal(pastaDoRuntime(motor, { env: { BRAIN_RUNTIME: fora } }), fora);
   assert.equal(pastaDoRuntime(motor, { env: {} }), join(motor, "runtime"));
 });
 
-test("acharNpm: ao lado do node no Windows, em lib/node_modules nos outros", () => {
+test("acharNpm: beside node on Windows, in lib/node_modules elsewhere", () => {
   const sempre = () => true;
   assert.equal(acharNpm({ node: "C:\\n\\node.exe", plataforma: "win32", existe: sempre }), win32.join("C:\\n", "node_modules", "npm", "bin", "npm-cli.js"));
   assert.equal(acharNpm({ node: "/u/bin/node", plataforma: "linux", existe: sempre }), posix.join("/u/bin", "..", "lib", "node_modules", "npm", "bin", "npm-cli.js"));
   assert.equal(acharNpm({ node: "/u/bin/node", plataforma: "linux", existe: () => false }), null);
 });
 
-test("rodarNpm roda node npm-cli.js sem shell e lança sem npm", () => {
+test("rodarNpm runs node npm-cli.js without shell and throws without npm", () => {
   const chamadas = [];
   const executar = (...a) => { chamadas.push(a); return { status: 0, stderr: "" }; };
   rodarNpm(["ls"], { cwd: "/x", node: "/n/node", npm: "/n/npm-cli.js", executar });
@@ -65,7 +65,7 @@ test("rodarNpm roda node npm-cli.js sem shell e lança sem npm", () => {
   assert.throws(() => rodarNpm(["ls"], { cwd: "/x", npm: null, executar }), /npm não encontrado ao lado do Node/);
 });
 
-test("instalarRuntime em dia não chama o npm; diferente instala a versão fixa no runtime do motor", () => {
+test("up-to-date instalarRuntime does not call npm; different installs pinned version in engine runtime", () => {
   const chamadas = [];
   const executar = (...a) => { chamadas.push(a); return { status: 0, stderr: "" }; };
   const npm = "/n/npm-cli.js";
@@ -76,7 +76,7 @@ test("instalarRuntime em dia não chama o npm; diferente instala a versão fixa 
   assert.deepEqual(chamadas[0].slice(1)[0], [npm, "install", "--prefix", join(motor, "runtime.novo"), "--no-fund", "--no-audit", "--save-exact", "openclaw@2026.9.6"]);
 });
 
-// npm falso: com status 0, deixa no --prefix o openclaw da versão pedida, cortado ou não; com outro, só um pedaço.
+// fake npm: with status 0, leaves in --prefix the requested version openclaw, cut or not; with another, only a piece.
 const npmQue = (status, visto = []) => (node, args) => {
   const prefixo = args[args.indexOf("--prefix") + 1];
   visto.push(prefixo);
@@ -86,7 +86,7 @@ const npmQue = (status, visto = []) => (node, args) => {
   return { status, stderr: "cortado" };
 };
 
-test("npm que falha, uma vez ou duas: o runtime que funcionava fica inteiro, e não sobra pasta da tentativa", () => {
+test("npm failing once or twice: working runtime stays whole, and no attempt folder left", () => {
   const motor = motorTemporario("2026.9.6", "2026.1.1");
   const opcoes = { motor, node: "/n/node", npm: "/n/npm-cli.js" };
   for (let vez = 0; vez < 2; vez++) {
@@ -95,15 +95,15 @@ test("npm que falha, uma vez ou duas: o runtime que funcionava fica inteiro, e n
     assert.equal(readFileSync(join(motor, "runtime", ".completo"), "utf8"), "2026.1.1\n");
     assert.equal(existsSync(join(motor, "runtime.novo")), false);
   }
-  // Forçado em dia, a mesma coisa.
+  // Forced up to date, same thing.
   const emDia = motorTemporario("2026.9.6", "2026.9.6");
   assert.throws(() => instalarRuntime({ motor: emDia, node: "/n/node", npm: "/n/npm-cli.js", forcar: true, executar: npmQue(1) }), /cortado/);
   assert.equal(runtimeEmDia(emDia), true);
 });
 
-test("runtime novo vai numa pasta ao lado e só troca de lugar com o velho depois do npm; a marca vem junto", () => {
+test("new runtime goes in side folder and swaps with old only after npm; mark comes along", () => {
   const motor = motorTemporario("2026.9.6", "2026.9.6");
-  writeFileSync(join(motor, "runtime", ".completo"), ""); // pela metade
+  writeFileSync(join(motor, "runtime", ".completo"), ""); // halfway
   const visto = [];
   assert.equal(instalarRuntime({ motor, node: "/n/node", npm: "/n/npm-cli.js", executar: npmQue(0, visto) }), "instalado");
   assert.deepEqual(visto, [join(motor, "runtime.novo")]);
@@ -111,7 +111,7 @@ test("runtime novo vai numa pasta ao lado e só troca de lugar com o velho depoi
   for (const p of ["runtime.novo", "runtime.velho"]) assert.equal(existsSync(join(motor, p)), false);
 });
 
-test("troca cortada entre os dois nomes: o velho volta para o lugar antes de qualquer outra coisa", () => {
+test("swap cut between two names: old returns to place before anything else", () => {
   const motor = motorTemporario("2026.9.6", "2026.9.6");
   renameSync(join(motor, "runtime"), join(motor, "runtime.velho"));
   mkdirSync(join(motor, "runtime.novo"));
@@ -119,13 +119,13 @@ test("troca cortada entre os dois nomes: o velho volta para o lugar antes de qua
   for (const p of ["runtime.novo", "runtime.velho"]) assert.equal(existsSync(join(motor, p)), false);
 });
 
-test("npm que falha: lança com a última linha, nada de 'em-dia'", () => {
+test("failing npm: throws with last line, nothing 'em-dia'", () => {
   const executar = () => ({ status: 1, stderr: "a\nERR 404\n" });
   assert.throws(() => instalarRuntime({ motor: motorTemporario(), node: "/n/node", npm: "/n/npm-cli.js", executar }), /npm não instalou o OpenClaw 2026\.9\.6: ERR 404/);
 });
 
-// rename falso: falha com `codigo` quando a origem é uma das pastas de `falhaDe` (runtime, runtime.novo, runtime.velho), `vezes`
-// vezes cada (Infinity: sempre); o resto é o rename de verdade.
+// fake rename: fails with `codigo` when origin is one of `falhaDe` folders (runtime, runtime.novo, runtime.velho), `vezes`
+// times each (Infinity: always); rest is real rename.
 const renomearQue = (codigo, { falhaDe, vezes = Infinity }) => {
   const falhas = new Map();
   const pastas = [falhaDe].flat();
@@ -139,7 +139,7 @@ const renomearQue = (codigo, { falhaDe, vezes = Infinity }) => {
   };
 };
 
-test("EPERM e EBUSY na troca: tenta de novo com espera e troca (R7)", () => {
+test("EPERM and EBUSY on swap: retries with wait and swaps (R7)", () => {
   for (const codigo of ["EPERM", "EBUSY"]) {
     const motor = motorTemporario("2026.9.6", "2026.1.1");
     const esperas = [];
@@ -151,7 +151,7 @@ test("EPERM e EBUSY na troca: tenta de novo com espera e troca (R7)", () => {
   }
 });
 
-test("EPERM que não passa: o OpenClaw de antes fica no lugar e a frase diz por quê e o que fazer (R7)", () => {
+test("persistent EPERM: previous OpenClaw stays in place and sentence says why and what to do (R7)", () => {
   for (const falhaDe of ["runtime", "runtime.novo"]) {
     const motor = motorTemporario("2026.9.6", "2026.1.1");
     const esperas = [];
@@ -174,7 +174,7 @@ test("EPERM que não passa: o OpenClaw de antes fica no lugar e a frase diz por 
   }
 });
 
-test("EPERM na primeira instalação, sem OpenClaw de antes: não promete um que não existe (R7)", () => {
+test("EPERM on first install, without previous OpenClaw: promises none that does not exist (R7)", () => {
   const motor = motorTemporario("2026.9.6");
   const renomear = renomearQue("EPERM", { falhaDe: "runtime.novo" });
   assert.throws(
@@ -183,19 +183,19 @@ test("EPERM na primeira instalação, sem OpenClaw de antes: não promete um que
   );
 });
 
-test("EPERM também ao pôr o de antes de volta: a frase diz onde ele ficou, e a próxima rodada o devolve (R7)", () => {
+test("EPERM also putting previous back: sentence says where it stayed, and next round returns it (R7)", () => {
   const motor = motorTemporario("2026.9.6", "2026.1.1");
   const renomear = renomearQue("EPERM", { falhaDe: ["runtime.novo", "runtime.velho"] });
   assert.throws(
     () => instalarRuntime({ motor, node: "/n/node", npm: "/n/npm-cli.js", executar: npmQue(0), renomear, dormir: () => {} }),
     (e) => e.message.includes(join(motor, "runtime.velho")) && /volta para o lugar/.test(e.message) && !/continua no lugar/.test(e.message),
   );
-  // A próxima rodada põe o de antes no lugar antes do npm; com o npm falhando, é ele que fica.
+  // Next round puts previous back before npm; with npm failing, it stays.
   assert.throws(() => instalarRuntime({ motor, node: "/n/node", npm: "/n/npm-cli.js", executar: npmQue(1) }), /cortado/);
   assert.equal(versaoDoRuntime(motor), "2026.1.1");
 });
 
-test("erro de troca que não é de arquivo preso não se repete (R7)", () => {
+test("swap error not from locked file does not repeat (R7)", () => {
   const motor = motorTemporario("2026.9.6", "2026.1.1");
   const esperas = [];
   const renomear = renomearQue("ENOSPC", { falhaDe: "runtime" });
@@ -204,7 +204,7 @@ test("erro de troca que não é de arquivo preso não se repete (R7)", () => {
   assert.equal(versaoDoRuntime(motor), "2026.1.1");
 });
 
-test("executar que devolve promessa (o app lê o log do npm): rodarNpm e instalarRuntime devolvem promessa, com o mesmo fim", async () => {
+test("executar returning promise (app reads npm log): rodarNpm and instalarRuntime return promise, with same end", async () => {
   const lento = (status) => (node, args) => Promise.resolve(npmQue(status)(node, args));
   const r = rodarNpm(["ls"], { cwd: "/x", node: "/n/node", npm: "/n/npm-cli.js", executar: async () => ({ status: 0, stderr: "cortado" }) });
   assert.equal(typeof r.then, "function");
@@ -218,7 +218,7 @@ test("executar que devolve promessa (o app lê o log do npm): rodarNpm e instala
   assert.equal(runtimeEmDia(motor), true);
 });
 
-// Extrator falso: deixa em `destino` o openclaw da versão dada (com o .bin, ou não) e devolve o status.
+// Fake extractor: leaves in `destino` the given version openclaw (with .bin or not) and returns status.
 const extrairQue = ({ versao = "2026.9.6", bin = true, status = 0, stderr = "" } = {}, visto = []) => async (arquivo, destino) => {
   visto.push([arquivo, destino]);
   mkdirSync(join(destino, "node_modules", "openclaw"), { recursive: true });
@@ -230,7 +230,7 @@ const extrairQue = ({ versao = "2026.9.6", bin = true, status = 0, stderr = "" }
   return { status, stderr };
 };
 
-test("instalarDoPacote: extrai o pacote numa pasta ao lado, marca completo e troca; em dia, não extrai", async () => {
+test("instalarDoPacote: extracts package into side folder, marks complete and swaps; up to date, does not extract", async () => {
   const visto = [];
   const motor = motorTemporario("2026.9.6", "2026.1.1");
   assert.equal(await instalarDoPacote({ motor, arquivo: "/r/openclaw-2026.9.6.tgz", extrair: extrairQue({}, visto) }), "instalado");
@@ -241,7 +241,7 @@ test("instalarDoPacote: extrai o pacote numa pasta ao lado, marca completo e tro
   assert.equal(visto.length, 1);
 });
 
-test("instalarDoPacote: pacote que falha, de outra versão ou sem o .bin lança e não toca no runtime que havia", async () => {
+test("instalarDoPacote: failing, other-version or .bin-less package throws and does not touch existing runtime", async () => {
   const casos = [
     [extrairQue({ status: 1, stderr: "tar.exe: Error opening archive\n" }), /tar\.exe: Error opening archive/],
     [extrairQue({ versao: "2026.1.2" }), /veio a versão 2026\.1\.2/],

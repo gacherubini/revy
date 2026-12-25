@@ -1,14 +1,14 @@
-// MCPs que o workspace declara em config/mcps.json: código do cliente (ex.: mcps/pluggy-mcp.mjs), fora do motor.
-//   { "<nome>": { "arquivo": "mcps/x.mjs", "env": ["VAR", ...], "quem": "dono" | "todos" | ["id", ...] } }
-// Só entra o que é válido; o inválido fica de fora e vira erro no log do mês (origem "mcps"). Ler nunca lança: um
-// mcps.json ruim não pode derrubar a geração da config do gateway.
+// MCPs the workspace declares in config/mcps.json: client code (e.g. mcps/pluggy-mcp.mjs), outside the engine.
+//   { "<name>": { "arquivo": "mcps/x.mjs", "env": ["VAR", ...], "quem": "dono" | "todos" | ["id", ...] } }
+// Only valid entries go in; an invalid one is left out and becomes an error in the monthly log (origin "mcps"). Reading never throws: a
+// bad mcps.json cannot break generating the gateway config.
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { isAbsolute, join, relative, resolve } from "node:path";
 import { arquivoPessoas } from "../comum/caminhos.mjs";
 import { registrarErro } from "../comum/erros.mjs";
 
 const NOME = /^[a-z][a-z0-9_]{1,30}$/;
-// Nomes que o motor usa para os próprios servidores.
+// Names the engine uses for its own servers.
 const RESERVADO = (nome) => /^brain(_|$)/.test(nome) || /^whatsapp(_|$)/.test(nome) || nome === "playwright" || nome === "github_escrita";
 
 function idsDePessoas(raiz) {
@@ -43,7 +43,7 @@ function motivo(raiz, nome, m, env, pessoas) {
 
 export function lerMcpsDoWorkspace(raiz, { env = process.env, registrar = registrarErro } = {}) {
   const avisar = (frase) => {
-    try { registrar(raiz, { origem: "mcps", tipo: "mcp-invalido", frase, unico: true }); } catch { /* log indisponível */ }
+    try { registrar(raiz, { origem: "mcps", tipo: "mcp-invalido", frase, unico: true }); } catch { /* log unavailable */ }
   };
   let dado;
   try {

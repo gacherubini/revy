@@ -1,5 +1,5 @@
-// De qual conta a ação sai: { id, apelido }, ou null quando não dá para saber. Serve ao "Sempre deixar", que vale por conta, e ao
-// registro de uso. Lê só o que está em disco; quem confere a conta com a Composio é o adaptador (ops/conexoes/composio-mcp.mjs).
+// Which account the action goes out from: { id, apelido }, or null when there is no way to know. It serves "Always allow", which is per account, and the
+// usage log. Reads only what is on disk; the one who checks the account with Composio is the adapter (ops/conexoes/composio-mcp.mjs).
 import { contasDoDono, nomearContas } from "../conexoes/composio-mcp.mjs";
 import { lerIntegracoesAtivas } from "../conexoes/integracoes.mjs";
 import { agenteDaEntrada, pessoaDaEntrada } from "../agente/agentes.mjs";
@@ -7,7 +7,7 @@ import { donoDe, lerPessoas } from "../pessoas/pessoa.mjs";
 
 const semRede = async () => { throw new Error("sem rede"); };
 
-// O app de uma tool da Composio: o da lista da instalação, ou o começo do nome.
+// The app of a Composio tool: the one in the installation list, or the start of the name.
 function appDe(raiz, tool) {
   const kits = Object.entries(lerIntegracoesAtivas(raiz).composio?.toolkits ?? {});
   return kits.find(([, ts]) => ts.some((t) => t.toLowerCase() === tool.toLowerCase()))?.[0] ?? tool.split("_")[0].toLowerCase();
@@ -16,7 +16,7 @@ function appDe(raiz, tool) {
 export const contaDaAcao = (raiz) => async ({ entrada, toolName, params }) => {
   const [, servidor, tool] = /^(.+?)__(.+)$/.exec(String(toolName ?? "")) ?? [];
   if (!servidor || servidor === "playwright") return null;
-  // Conta fora da Composio: cada servidor é uma conta só, sem a entrada no nome.
+  // Account outside Composio: each server is a single account, without the entry in the name.
   if (!/^composio(_|$)/i.test(servidor)) return { id: servidor.toLowerCase().replace(new RegExp(`_${entrada}$`, "i"), ""), apelido: "" };
   const dono = donoDe(lerPessoas(raiz)), app = appDe(raiz, tool), pedida = params?.conta;
   if (!dono) return null;

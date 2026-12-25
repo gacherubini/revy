@@ -20,13 +20,13 @@ const SESSAO = '7d4c1f0e-8a52-4b7e-9d3a-1c2b3a4d5e6f';
 function pasta(t) { const p = mkdtempSync(join(tmpdir(), 'cc-')); t.after(() => rmSync(p, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 })); return p; }
 const base = (extra = {}) => ({ bin: process.execPath, binArgs: [FALSO], texto: 'oi', sessao: SESSAO, primeira: true, settings: { permissions: { allow: [], deny: [] } }, temSystemdRun: false, ...extra });
 
-test('argumentos: toda sessão compacta aos 400 mil, conversa, só leitura ou etapa; quem passa o seu valor, ganha', () => {
+test('arguments: every session compacts at 400k, chat, read-only or stage; who passes own value wins', () => {
   const janela = (o) => { const a = argumentos({ sessao: SESSAO, primeira: true, ...o }); return JSON.parse(a[a.indexOf('--settings') + 1]).autoCompactWindow; };
   for (const o of [{}, { leitura: true }, { esteira: true }, { settings: { permissions: { allow: [] } } }]) assert.equal(janela(o), 400_000);
   assert.equal(janela({ settings: { autoCompactWindow: 200_000 } }), 200_000);
 });
 
-test('argumentos: sempre sem terminal e sem cartão; primeira mensagem cria a sessão, as outras retomam', () => {
+test('arguments: always without terminal and card; first message creates session, others resume', () => {
   const a = argumentos({ sessao: SESSAO, primeira: true, settings: { x: 1 }, esforco: 'high' });
   for (const f of ['-p', '--verbose']) assert.ok(a.includes(f), f);
   assert.deepEqual(a.slice(a.indexOf('--output-format'), a.indexOf('--output-format') + 2), ['--output-format', 'stream-json']);
@@ -41,7 +41,7 @@ test('argumentos: sempre sem terminal e sem cartão; primeira mensagem cria a se
   assert.ok(!b.includes('--session-id') && !b.includes('--effort'));
 });
 
-test('argumentos: toda sessão é --restricted, sem MCP, com tools nomeadas; caixa-de-ferramentas só lê (sem Bash, Edit nem Write)', () => {
+test('arguments: every session is --restricted, without MCP, with named tools; caixa-de-ferramentas reads only (no Bash, Edit or Write)', () => {
   const normal = argumentos({ sessao: SESSAO, primeira: true, settings: {} });
   assert.ok(normal.includes('--restricted') && normal.includes('--strict-mcp-config'));
   assert.equal(normal[normal.indexOf('--tools') + 1], 'Bash,Read,Edit,Write,Glob,Grep,Skill,ToolSearch');
@@ -52,7 +52,7 @@ test('argumentos: toda sessão é --restricted, sem MCP, com tools nomeadas; cai
   for (const a of ub) assert.ok(!/^(Bash|Edit|Write)(,|$)/.test(a), a);
 });
 
-test('o filho não herda segredo do .env nem GH_TOKEN; gh aponta para uma pasta vazia; HOME e PATH passam', async (t) => {
+test('child does not inherit .env secret or GH_TOKEN; gh points to empty folder; HOME and PATH pass', async (t) => {
   const dir = pasta(t), registro = join(dir, 'reg.jsonl');
   process.env.SEGREDO_TESTE = 'x'; process.env.GITHUB_TOKEN = 'ghp_x'; t.after(() => { delete process.env.SEGREDO_TESTE; delete process.env.GITHUB_TOKEN; });
   await rodar(base({ cwd: dir, env: { FALSO_CLAUDE: JSON.stringify({ registro }) } }));
@@ -61,10 +61,10 @@ test('o filho não herda segredo do .env nem GH_TOKEN; gh aponta para uma pasta 
   assert.ok(reg.ghConfig && !reg.ghConfig.includes('.config'));
 });
 
-test('livre: o filho recebe o ambiente inteiro e --add-dir da home', async (t) => {
+test('free: child gets whole environment and --add-dir of home', async (t) => {
   const dir = pasta(t), registro = join(dir, 'reg.jsonl');
   process.env.GH_TOKEN = 'ghp_x'; process.env.XDG_RUNTIME_DIR = '/run/user/1000'; process.env.ANTHROPIC_API_KEY = 'sk-x';
-  // A checagem da esteira roda dentro de um filho do painel, que já traz GH_CONFIG_DIR da pasta vazia: o livre repassaria.
+  // The pipeline check runs inside a dashboard child, which already brings GH_CONFIG_DIR of the empty folder: free mode would pass it on.
   const ghAntes = process.env.GH_CONFIG_DIR; delete process.env.GH_CONFIG_DIR;
   t.after(() => { delete process.env.GH_TOKEN; delete process.env.XDG_RUNTIME_DIR; delete process.env.ANTHROPIC_API_KEY; if (ghAntes !== undefined) process.env.GH_CONFIG_DIR = ghAntes; });
   await rodar(base({ cwd: dir, livre: true, env: { FALSO_CLAUDE: JSON.stringify({ registro }) } }));
@@ -76,7 +76,7 @@ test('livre: o filho recebe o ambiente inteiro e --add-dir da home', async (t) =
   assert.ok(i >= 0 && reg.args[i + 1] === homedir(), '--add-dir da home');
 });
 
-test('etapa da esteira: o banco e o workspace do painel não chegam ao filho, o banco de teste chega; a conversa livre segue com tudo', async (t) => {
+test('pipeline stage: dashboard database and workspace do not reach child, test database does; free conversation keeps everything', async (t) => {
   const dir = pasta(t), registro = join(dir, 'reg.jsonl'), doPainel = ['BRAIN_DB_URL', 'BRAIN_WORKSPACE', 'BRAIN_RAIZ'];
   const antes = { ...process.env };
   for (const k of [...doPainel, 'BRAIN_DB_URL_TESTE']) { process.env[k] = 'x'; t.after(() => { if (antes[k] === undefined) delete process.env[k]; else process.env[k] = antes[k]; }); }
@@ -90,13 +90,13 @@ test('etapa da esteira: o banco e o workspace do painel não chegam ao filho, o 
   assert.deepEqual(await vistas({}, {}), [...doPainel, 'BRAIN_DB_URL_TESTE']);
 });
 
-test('aoSessao dispara no primeiro evento com session_id, antes do fim', async (t) => {
+test('aoSessao fires at first event with session_id, before end', async (t) => {
   const dir = pasta(t); const vistos = [];
   await rodar(base({ cwd: dir, aoSessao: (s) => vistos.push(s) }));
   assert.deepEqual(vistos, [SESSAO]);
 });
 
-test('o fluxo gravado vira passos com detalhe, saída e texto entre passos', () => {
+test('recorded stream becomes steps with detail, output and between-steps text', () => {
   const f = criarFluxo({ cwd: '/work', agora: (() => { let n = 1000; return () => (n += 50); })() });
   const eventos = GRAVADO.flatMap((l) => f.linha(l));
   assert.deepEqual(eventos.filter(e => e.tipo === 'pensamento').map(e => e.texto), ['Preciso ler o arquivo antes de mexer.']);
@@ -106,7 +106,7 @@ test('o fluxo gravado vira passos com detalhe, saída e texto entre passos', () 
   assert.deepEqual(passos.filter(e => e.fase === 'fim').map(e => e.saida), ['conteudo', 'ok', 'Permission denied']);
   assert.deepEqual(passos.filter(e => e.fase === 'fim').map(e => e.ok), [true, true, false]);
   assert.ok(passos.filter(e => e.fase === 'fim').every(e => e.ms === 50));
-  // texto pendente sai antes do passo seguinte; o último do turno (a resposta) não sai
+  // pending text goes before the next step; the turn's last (the reply) does not
   const ordem = eventos.filter(e => e.tipo === 'texto' || (e.tipo === 'passo' && e.fase === 'inicio')).map(e => e.tipo === 'texto' ? 'texto:' + e.texto : 'passo:' + e.tool);
   assert.deepEqual(ordem, ['texto:Vou ler o arquivo.', 'passo:Read', 'texto:Agora a edição.', 'passo:Edit', 'passo:Bash']);
   const r = f.resultado();
@@ -118,7 +118,7 @@ test('o fluxo gravado vira passos com detalhe, saída e texto entre passos', () 
   assert.deepEqual(f.linha(''), []);
 });
 
-test('detalhe por tool: web, busca, delegação, mcp e caminho fora do cwd; saída em blocos de texto', () => {
+test('detail per tool: web, search, delegation, mcp and path outside cwd; output in text blocks', () => {
   const f = criarFluxo({ cwd: 'C:\\proj' });
   const uso = (id, name, input) => f.linha(JSON.stringify({ type: 'assistant', message: { content: [{ type: 'tool_use', id, name, input }] } }))[0];
   assert.equal(uso('a', 'WebFetch', { url: 'https://x.com/a' }).rotulo, 'Lendo uma página');
@@ -139,7 +139,7 @@ test('detalhe por tool: web, busca, delegação, mcp e caminho fora do cwd; saí
   assert.equal(uso('o2', 'Xyz', {}).detalhe, 'Xyz');
   assert.equal(uso('o3', 'mcp__pluggy__extrato', { conta: 'itau' }).detalhe, 'mcp__pluggy__extrato · itau');
   assert.equal(uso('o4', 'Bash', { command: 'ls' }).detalhe, 'ls');
-  // Modo busca da Composio: o passo mostra a tool de verdade e o argumento dela; a busca é "Procurando a ferramenta".
+  // Composio search mode: the step shows the real tool and its argument; the search is "Looking for the tool".
   assert.equal(uso('cb', 'mcp__composio__buscar_ferramenta', { consulta: 'send email' }).rotulo, 'Procurando a ferramenta');
   const usado = uso('cu', 'mcp__composio__usar_ferramenta', { ferramenta: 'GMAIL_SEND_EMAIL', argumentos: { to: 'a@b.c' } });
   assert.deepEqual([usado.rotulo, usado.tool, usado.detalhe], ['Mandando o e-mail', 'mcp__composio__GMAIL_SEND_EMAIL', 'a@b.c']);
@@ -148,7 +148,7 @@ test('detalhe por tool: web, busca, delegação, mcp e caminho fora do cwd; saí
   assert.equal(fim.saida, 'um\ndois');
 });
 
-test('vários blocos de texto antes da tool saem todos, em ordem; em branco não apaga; sem tool nada sai', () => {
+test('several text blocks before tool all come out, in order; blank does not erase; without tool nothing comes out', () => {
   const turno = (blocos) => { const f = criarFluxo(); return f.linha(JSON.stringify({ type: 'assistant', message: { content: blocos } })); };
   const t = (x) => ({ type: 'text', text: x }), tool = { type: 'tool_use', id: 'x', name: 'Bash', input: { command: 'ls' } };
   const forma = (ev) => ev.map((e) => (e.tipo === 'texto' ? 'texto:' + e.texto : 'passo'));
@@ -157,7 +157,7 @@ test('vários blocos de texto antes da tool saem todos, em ordem; em branco não
   assert.deepEqual(forma(turno([t('A'), t('B')])), []);
 });
 
-test('fluxo: a fala do subagente não aparece nem conta como texto do agente; os comandos dele, sim', () => {
+test('stream: subagent talk does not show or count as agent text; its commands do', () => {
   const f = criarFluxo(), linha = (blocos, extra = {}) => f.linha(JSON.stringify({ type: 'assistant', message: { content: blocos }, ...extra }));
   const tool = (id) => ({ type: 'tool_use', id, name: 'Bash', input: { command: 'ls' } });
   const eventos = [...linha([{ type: 'thinking', thinking: 'x' }, { type: 'text', text: 'Relatório do ajudante' }, tool('a')], { parent_tool_use_id: 'toolu_1' }), ...linha([{ type: 'text', text: 'Achei' }, tool('b')])];
@@ -165,10 +165,10 @@ test('fluxo: a fala do subagente não aparece nem conta como texto do agente; os
   assert.deepEqual(f.resultado().textos, ['Achei']);
 });
 
-// Linha `stream_event` de texto do `--include-partial-messages` (2.1.332).
+// `stream_event` text line of `--include-partial-messages` (2.1.332).
 const delta = (text, extra = {}) => JSON.stringify({ type: 'stream_event', event: { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text } }, session_id: SESSAO, parent_tool_use_id: null, ...extra });
 
-test('parciais: os pedaços de texto saem como o acumulado inteiro, no máximo a cada 150 ms', () => {
+test('partials: text pieces come out as whole accumulated, at most every 150 ms', () => {
   let t = 1000;
   const f = criarFluxo({ parciais: true, agora: () => t });
   assert.deepEqual(f.linha(delta('Olá')), [{ tipo: 'parcial', texto: 'Olá' }]);
@@ -178,12 +178,12 @@ test('parciais: os pedaços de texto saem como o acumulado inteiro, no máximo a
   assert.deepEqual(f.linha(delta(' bem?')), [{ tipo: 'parcial', texto: 'Olá, tudo bem?' }]);
 });
 
-test('parciais: o bloco de texto completo fecha o parcial e zera; a resposta final é a de sempre', () => {
+test('partials: full text block closes partial and zeroes; final answer is usual', () => {
   let t = 0;
   const f = criarFluxo({ parciais: true, agora: () => t });
   f.linha(delta('Olá'));
   f.linha(delta(', tudo'));
-  // O bloco inteiro manda um último parcial com o texto completo (o fim pode ter ficado no intervalo).
+  // The whole block sends a last partial with full text (the end may have stayed in the interval).
   assert.deepEqual(f.linha(JSON.stringify({ type: 'assistant', message: { id: 'm1', content: [{ type: 'text', text: 'Olá, tudo bem?' }] } })), [{ tipo: 'parcial', texto: 'Olá, tudo bem?' }]);
   t += 1000;
   assert.deepEqual(f.linha(delta('Depois')), [{ tipo: 'parcial', texto: 'Depois' }]);
@@ -191,7 +191,7 @@ test('parciais: o bloco de texto completo fecha o parcial e zera; a resposta fin
   assert.equal(f.resultado().texto, 'Olá, tudo bem?');
 });
 
-test('parciais: subagente, delta que não é texto e fluxo desligado não geram parcial', () => {
+test('partials: subagent, non-text delta and stream off make no partial', () => {
   const ligado = criarFluxo({ parciais: true });
   assert.deepEqual(ligado.linha(delta('do ajudante', { parent_tool_use_id: 'toolu_1' })), []);
   assert.deepEqual(ligado.linha(JSON.stringify({ type: 'stream_event', event: { type: 'content_block_delta', delta: { type: 'input_json_delta', partial_json: '{"a"' } } })), []);
@@ -199,12 +199,12 @@ test('parciais: subagente, delta que não é texto e fluxo desligado não geram 
   assert.deepEqual(criarFluxo().linha(delta('Olá')), []);
 });
 
-test('parciais: sem stream_event a saída é a mesma do fluxo desligado', () => {
+test('partials: without stream_event output is same as stream off', () => {
   const eventos = (opcoes) => { let t = 0; const f = criarFluxo({ ...opcoes, agora: () => (t += 10) }); return GRAVADO.flatMap((l) => f.linha(l)); };
   assert.deepEqual(eventos({ parciais: true }), eventos({}));
 });
 
-test('parciais: resposta de 20 mil caracteres nunca passa de MAX_TEXTO no parcial', () => {
+test('partials: 20k char answer never passes MAX_TEXTO in partial', () => {
   let t = 0;
   const f = criarFluxo({ parciais: true, agora: () => (t += 200) });
   const parciais = Array.from({ length: 200 }, () => f.linha(delta('x'.repeat(100)))).flat();
@@ -213,29 +213,29 @@ test('parciais: resposta de 20 mil caracteres nunca passa de MAX_TEXTO no parcia
   assert.equal(parciais.at(-1).texto.length, MAX_TEXTO);
 });
 
-test('argumentos: --include-partial-messages só com parciais', () => {
+test('arguments: --include-partial-messages only with partials', () => {
   assert.ok(!argumentos({ sessao: SESSAO, primeira: true, settings: {} }).includes('--include-partial-messages'));
   assert.ok(argumentos({ sessao: SESSAO, primeira: true, settings: {}, parciais: true }).includes('--include-partial-messages'));
 });
 
-test('rodar com parciais: os pedaços do claude chegam como parcial antes do texto final', async (t) => {
+test('run with partials: claude pieces arrive as partial before final text', async (t) => {
   const eventos = [];
   const r = await rodar(base({ cwd: pasta(t), parciais: true, aoEvento: (e) => eventos.push(e), env: { FALSO_CLAUDE: JSON.stringify({ linhas: [delta('Oi'), JSON.stringify({ type: 'assistant', message: { id: 'm', content: [{ type: 'text', text: 'Oi!' }] } }), JSON.stringify({ type: 'result', result: 'Oi!', session_id: SESSAO })] }) } }));
   assert.deepEqual(eventos.filter((e) => e.tipo === 'parcial').map((e) => e.texto), ['Oi', 'Oi!']);
   assert.equal(r.texto, 'Oi!');
 });
 
-test('fluxo: o passo do ajudante leva o modelo na frente da tarefa; com provedor, o do provedor', () => {
+test('stream: helper step carries model before task; with provider, provider\'s', () => {
   const passo = (input, opcoes) => criarFluxo(opcoes).linha(JSON.stringify({ type: 'assistant', message: { content: [{ type: 'tool_use', id: 't', name: 'Agent', input }] } }))[0];
   assert.equal(passo({ description: 'Ler a pasta A', prompt: 'x', model: 'haiku' }).rotulo, 'Delegando uma parte');
   assert.equal(passo({ description: 'Ler a pasta A', prompt: 'x', model: 'haiku' }).detalhe, 'Haiku: Ler a pasta A');
   assert.equal(passo({ description: 'Ler a pasta A', prompt: 'x' }).detalhe, 'Ler a pasta A');
-  // Com provedor, o ajudante roda no modelo dele, peça o agente o que pedir (CLAUDE_CODE_SUBAGENT_MODEL_FORCE).
+  // With provider, the helper runs on its model, whatever the agent asks (CLAUDE_CODE_SUBAGENT_MODEL_FORCE).
   assert.equal(passo({ description: 'Ler a pasta A', prompt: 'x', model: 'sonnet' }, { modeloDoAjudante: 'muse-ember-1.1' }).detalhe, 'Ember: Ler a pasta A');
   assert.equal(passo({ description: 'Ler a pasta A', prompt: 'x' }, { modeloDoAjudante: 'deepseek-v4.1-flash' }).detalhe, 'DeepSeek: Ler a pasta A');
 });
 
-test('janela do contexto: a do modelUsage do Claude Code até o ponto de compactação (400 mil); sem ela, 1M vira 400 mil', () => {
+test('context window: Claude Code modelUsage one up to compaction point (400k); without it, 1M becomes 400k', () => {
   const f = criarFluxo();
   f.linha(JSON.stringify({ type: 'result', result: 'ok', usage: { input_tokens: 2, cache_read_input_tokens: 8, cache_creation_input_tokens: 0 }, modelUsage: { 'claude-haiku-5-5': { contextWindow: 1000000 }, 'claude-opus-5-5': { contextWindow: 1000000 } } }));
   assert.deepEqual(f.resultado().uso, { contexto: 10, janela: 400000, cache: 0.8 });
@@ -247,7 +247,7 @@ test('janela do contexto: a do modelUsage do Claude Code até o ponto de compact
   assert.equal(h.resultado().uso.janela, 200000);
 });
 
-test('gasto: soma os tokens de todos os modelos do modelUsage do result; sem modelUsage ou sem result, null', () => {
+test('spend: sums tokens of all result modelUsage models; without modelUsage or result, null', () => {
   const f = criarFluxo();
   f.linha(JSON.stringify({ type: 'result', result: 'ok', usage: { input_tokens: 2 }, modelUsage: {
     'claude-opus-5-5': { inputTokens: 10, outputTokens: 200, cacheReadInputTokens: 3000, cacheCreationInputTokens: 400, contextWindow: 1000000 },
@@ -265,7 +265,7 @@ test('gasto: soma os tokens de todos os modelos do modelUsage do result; sem mod
   assert.equal(criarFluxo().resultado().gasto, null);
 });
 
-test('cancelado depois de um result: o erro leva o gasto do que já rodou', async (t) => {
+test('cancelled after a result: error carries spend of what already ran', async (t) => {
   const dir = pasta(t), parar = new AbortController();
   const linhas = [
     JSON.stringify({ type: 'result', result: 'ok', modelUsage: { x: { inputTokens: 3, outputTokens: 4, cacheReadInputTokens: 5, cacheCreationInputTokens: 6 } } }),
@@ -275,7 +275,7 @@ test('cancelado depois de um result: o erro leva o gasto do que já rodou', asyn
   await assert.rejects(promessa, (e) => e.cancelado === true && JSON.stringify(e.gasto) === JSON.stringify({ entrada: 3, cacheLido: 5, cacheEscrito: 6, saida: 4 }));
 });
 
-test('contexto é o da última chamada da conversa, não a soma do turno nem a do subagente', () => {
+test('context is last conversation call\'s, not turn sum or subagent\'s', () => {
   const f = criarFluxo();
   const chamada = (usage, extra = {}) => JSON.stringify({ type: 'assistant', ...extra, message: { content: [], usage } });
   f.linha(chamada({ input_tokens: 5, cache_read_input_tokens: 90000, cache_creation_input_tokens: 5 }));
@@ -285,9 +285,9 @@ test('contexto é o da última chamada da conversa, não a soma do turno nem a d
   assert.equal(f.resultado().uso.contexto, 144000);
 });
 
-// Claude Code com DeepSeek (OpenCode Go), como gravado na VPS em 13 e 16 dez: os eventos `assistant` do fluxo vêm com o usage
-// zerado (um evento por bloco, mesmo id), o subagente tem parent_tool_use_id, o `result` soma as chamadas da conversa
-// principal. O número certo de cada chamada só está no transcript.
+// Claude Code with DeepSeek (OpenCode Go), as recorded on the VPS 13 and 16 Dec: stream `assistant` events come with usage
+// zeroed (one event per block, same id), the subagent has parent_tool_use_id, `result` sums the main conversation's
+// calls. The right number of each call is only in the transcript.
 const ZERO = { input_tokens: 0, cache_creation_input_tokens: 0, cache_read_input_tokens: 0, output_tokens: 0 };
 const evDeepseek = (id, tipo, extra = {}, usage = ZERO) => JSON.stringify({ type: 'assistant', ...extra, message: { id, model: 'deepseek-v4.1-flash', role: 'assistant', content: [tipo === 'tool_use' ? { type: 'tool_use', id: `call_${id}`, name: 'Read', input: { file_path: 'a' } } : tipo === 'text' ? { type: 'text', text: 'pronto' } : { type: 'thinking', thinking: 'pensando' }], usage }, session_id: SESSAO });
 const FLUXO_DEEPSEEK = [
@@ -300,7 +300,7 @@ const FLUXO_DEEPSEEK = [
     usage: { input_tokens: 4769, cache_read_input_tokens: 289152, cache_creation_input_tokens: 0, output_tokens: 3881 },
     modelUsage: { 'deepseek-v4.1-flash': { inputTokens: 9000, cacheReadInputTokens: 300000, cacheCreationInputTokens: 0, outputTokens: 4000, contextWindow: 400000 } } }),
 ];
-// O transcript da mesma sessão: cada bloco com o usage final da chamada; a chamada do subagente (isSidechain) é maior.
+// The same session transcript: each block with the call's final usage; the subagent call (isSidechain) is bigger.
 const tr = (id, usage, extra = {}) => JSON.stringify({ type: 'assistant', isSidechain: false, ...extra, message: { id, model: 'deepseek-v4.1-flash', role: 'assistant', content: [{ type: 'thinking', thinking: 'x' }], usage: { output_tokens: 10, ...usage } }, sessionId: SESSAO });
 const TRANSCRIPT_DEEPSEEK = [
   '"cortada no meio pela leitura do fim"}',
@@ -314,17 +314,17 @@ const TRANSCRIPT_DEEPSEEK = [
   JSON.stringify({ type: 'last-prompt' }),
 ].join('\n') + '\n';
 
-test('DeepSeek no fluxo: usage zerado nas chamadas não vira contexto, nem a soma do result; fica para o transcript', () => {
+test('DeepSeek in stream: zeroed usage on calls does not become context, nor result sum; stays for transcript', () => {
   const f = criarFluxo();
   for (const l of FLUXO_DEEPSEEK) f.linha(l);
   assert.deepEqual(f.resultado().uso, { contexto: null, janela: 400000, cache: null });
-  // Uma chamada só: aí o usage do result é o dela.
+  // A single call: then result usage is its own.
   const g = criarFluxo();
   for (const l of [evDeepseek('msg_1', 'thinking'), evDeepseek('msg_1', 'text'), JSON.stringify({ type: 'result', result: 'ok', usage: { input_tokens: 963, cache_read_input_tokens: 70016, cache_creation_input_tokens: 0 } })]) g.linha(l);
   assert.equal(g.resultado().uso.contexto, 70979);
 });
 
-test('fluxo com usage nas chamadas: vale a última da conversa principal com número; zerada e subagente não contam', () => {
+test('stream with usage on calls: last main conversation one with number counts; zeroed and subagent do not', () => {
   const f = criarFluxo();
   f.linha(evDeepseek('msg_1', 'thinking', {}, { input_tokens: 963, cache_read_input_tokens: 70016, cache_creation_input_tokens: 0 }));
   f.linha(evDeepseek('msg_sub', 'tool_use', { parent_tool_use_id: 'call_msg_1' }, { input_tokens: 9000, cache_read_input_tokens: 150000 }));
@@ -334,13 +334,13 @@ test('fluxo com usage nas chamadas: vale a última da conversa principal com nú
   assert.deepEqual(f.resultado().uso, { contexto: 74532, janela: 400000, cache: 74240 / 74532 });
 });
 
-test('usoDoTranscript: a última chamada da conversa principal com número; subagente, sintética e linha cortada ficam de fora', () => {
+test('usoDoTranscript: last main conversation call with number; subagent, synthetic and cut line stay out', () => {
   assert.deepEqual(usoDoTranscript(TRANSCRIPT_DEEPSEEK), { output_tokens: 10, input_tokens: 292, cache_read_input_tokens: 74240, cache_creation_input_tokens: 0 });
   assert.equal(usoDoTranscript(''), null);
   assert.equal(usoDoTranscript(tr('a', { input_tokens: 1 }, { isSidechain: true })), null);
 });
 
-test('rodar com DeepSeek: o contexto é o da última chamada principal, lido do transcript da sessão na pasta da conta', async (t) => {
+test('run with DeepSeek: context is last main call\'s, read from session transcript in account folder', async (t) => {
   const dir = pasta(t), config = join(dir, 'config'), cwd = join(dir, 'trab');
   mkdirSync(cwd);
   const projeto = join(config, 'projects', cwd.replace(/[^a-zA-Z0-9]/g, '-'));
@@ -348,24 +348,24 @@ test('rodar com DeepSeek: o contexto é o da última chamada principal, lido do 
   writeFileSync(join(projeto, `${SESSAO}.jsonl`), TRANSCRIPT_DEEPSEEK);
   const r = await rodar(base({ cwd, env: { CLAUDE_CONFIG_DIR: config, FALSO_CLAUDE: JSON.stringify({ linhas: FLUXO_DEEPSEEK }) } }));
   assert.deepEqual(r.uso, { contexto: 74532, janela: 400000, cache: 74240 / 74532 });
-  // Pasta com outro nome (caminho longo): a sessão é achada em projects/.
+  // Folder with another name (long path): the session is found in projects/.
   const outra = join(dir, 'config2');
   mkdirSync(join(outra, 'projects', 'nome-curto'), { recursive: true });
   writeFileSync(join(outra, 'projects', 'nome-curto', `${SESSAO}.jsonl`), TRANSCRIPT_DEEPSEEK);
   assert.equal(contextoDoTranscript({ configDir: outra, cwd, sessao: SESSAO }).contexto, 74532);
   assert.equal(contextoDoTranscript({ configDir: join(dir, 'nada'), cwd, sessao: SESSAO }), null);
-  // Sem transcript: o medidor fica sem número (antes mostrava o da última resposta que tinha um).
+  // Without transcript: the meter gets no number (before, it showed that of the last reply that had one).
   const sem = await rodar(base({ cwd, env: { CLAUDE_CONFIG_DIR: join(dir, 'vazia'), FALSO_CLAUDE: JSON.stringify({ linhas: FLUXO_DEEPSEEK }) } }));
   assert.equal(sem.uso.contexto, null);
 });
 
-test('result com is_error vira erro com a mensagem', () => {
+test('result with is_error becomes error with message', () => {
   const f = criarFluxo();
   f.linha(JSON.stringify({ type: 'result', subtype: 'error_during_execution', is_error: true, result: 'Invalid API key · Please run /login' }));
   assert.match(f.resultado().erro, /\/login/);
 });
 
-test('rodar: o prompt vai pelo stdin, a chave de API não vai no ambiente, os eventos chegam em ordem', async (t) => {
+test('run: prompt goes by stdin, API key not in environment, events arrive in order', async (t) => {
   const dir = pasta(t), registro = join(dir, 'reg.jsonl');
   const eventos = [];
   const r = await rodar(base({ cwd: dir, aoEvento: (e) => eventos.push(e), env: { FALSO_CLAUDE: JSON.stringify({ registro }), ANTHROPIC_API_KEY: 'sk-x', CLAUDE_API_KEY: 'sk-y' }, texto: 'faz isso' }));
@@ -377,25 +377,25 @@ test('rodar: o prompt vai pelo stdin, a chave de API não vai no ambiente, os ev
   assert.equal(eventos.filter(e => e.tipo === 'passo').length, 6);
 });
 
-test('cancelar no meio mata o filho e rejeita com cancelado', async (t) => {
+test('cancel midway kills child and rejects with cancelled', async (t) => {
   const dir = pasta(t), parar = new AbortController();
   const promessa = rodar(base({ cwd: dir, sinal: parar.signal, aoEvento: (e) => { if (e.tipo === 'passo') parar.abort(); }, env: { FALSO_CLAUDE: JSON.stringify({ dormir: 400 }) } }));
   await assert.rejects(promessa, (e) => e.cancelado === true);
 });
 
-test('saída com código 1 e sem result: erro com o fim do stderr', async (t) => {
+test('exit code 1 without result: error with end of stderr', async (t) => {
   const dir = pasta(t);
   await assert.rejects(rodar(base({ cwd: dir, env: { FALSO_CLAUDE: JSON.stringify({ linhas: [], codigo: 1, stderr: 'Not logged in' }) } })), /Not logged in/);
 });
 
-test('argumentos: leitura usa só Read,Glob,Grep e Skill; escrita usa as tools de trabalho', () => {
+test('arguments: read uses only Read,Glob,Grep and Skill; write uses work tools', () => {
   const ler = argumentos({ sessao: SESSAO, primeira: true, settings: {}, leitura: true });
   assert.equal(ler[ler.indexOf('--tools') + 1], 'Read,Glob,Grep,Skill,ToolSearch');
   const escrever = argumentos({ sessao: SESSAO, primeira: true, settings: {}, leitura: false });
   assert.equal(escrever[escrever.indexOf('--tools') + 1], 'Bash,Read,Edit,Write,Glob,Grep,Skill,ToolSearch');
 });
 
-test('argumentos: com ajudantes, Agent entra no chat com escrita e no só leitura; a esteira não muda', () => {
+test('arguments: with helpers, Agent enters chat with write and read-only; pipeline does not change', () => {
   const tools = (o) => { const a = argumentos({ sessao: SESSAO, primeira: true, settings: {}, ...o }); return a[a.indexOf('--tools') + 1]; };
   assert.equal(tools({ ajudantes: true }), 'Bash,Read,Edit,Write,Glob,Grep,Skill,ToolSearch,Agent');
   assert.equal(tools({ ajudantes: true, leitura: true }), 'Read,Glob,Grep,Skill,ToolSearch,Agent');
@@ -403,7 +403,7 @@ test('argumentos: com ajudantes, Agent entra no chat com escrita e no só leitur
   assert.ok(!/Agent/.test(tools({})) && !/Agent/.test(tools({ leitura: true })));
 });
 
-test('argumentos: sem mcpConfig igual a hoje; com mcpConfig põe --mcp-config com o JSON logo depois de --strict-mcp-config', () => {
+test('arguments: without mcpConfig same as today; with mcpConfig adds --mcp-config with JSON right after --strict-mcp-config', () => {
   const sem = argumentos({ sessao: SESSAO, primeira: true, settings: {} });
   assert.deepEqual(argumentos({ sessao: SESSAO, primeira: true, settings: {}, mcpConfig: null }), sem);
   assert.ok(!sem.includes('--mcp-config'));
@@ -415,7 +415,7 @@ test('argumentos: sem mcpConfig igual a hoje; com mcpConfig põe --mcp-config co
   assert.equal(com.length, sem.length + 2);
 });
 
-test('argumentos: sistema vira --append-system-prompt com o texto; sem sistema nada muda', () => {
+test('arguments: system becomes --append-system-prompt with text; without system nothing changes', () => {
   const sem = argumentos({ sessao: SESSAO, primeira: true, settings: {} });
   assert.ok(!sem.includes('--append-system-prompt'));
   assert.deepEqual(argumentos({ sessao: SESSAO, primeira: true, settings: {}, sistema: null }), sem);
@@ -424,7 +424,7 @@ test('argumentos: sistema vira --append-system-prompt com o texto; sem sistema n
   assert.ok(com.includes('--strict-mcp-config'));
 });
 
-test('fluxo.resultado expõe textos: cada bloco text do turno, em ordem', () => {
+test('fluxo.resultado exposes textos: each turn text block, in order', () => {
   const f = criarFluxo();
   const a = (text) => JSON.stringify({ type: 'assistant', message: { content: [{ type: 'text', text }] } });
   f.linha(a('primeira\nCommit: Add x')); f.linha(a('segunda'));
@@ -433,8 +433,8 @@ test('fluxo.resultado expõe textos: cada bloco text do turno, em ordem', () => 
   assert.deepEqual(criarFluxo().resultado().textos, []);
 });
 
-test('erro sem result: a mensagem de errors[] vira o erro, não só o subtype', () => {
-  // Saída real do CLI 2.1.332 com --resume de uma sessão que não existe.
+test('error without result: errors[] message becomes error, not only subtype', () => {
+  // Real output of CLI 2.1.332 with --resume of a nonexistent session.
   const f = criarFluxo();
   f.linha(JSON.stringify({ type: 'result', subtype: 'error_during_execution', is_error: true, session_id: 's', errors: ['No conversation found with session ID: s'] }));
   assert.equal(f.resultado().erro, 'No conversation found with session ID: s');
@@ -443,7 +443,7 @@ test('erro sem result: a mensagem de errors[] vira o erro, não só o subtype', 
   assert.equal(g.resultado().erro, 'error_during_execution');
 });
 
-test('limite da assinatura: o fluxo guarda o tipo e quando volta, e a frase sai em português', () => {
+test('subscription limit: stream keeps type and when it returns, and sentence comes in Portuguese', () => {
   const f = criarFluxo();
   f.linha(JSON.stringify({ type: 'rate_limit_event', rate_limit_info: { status: 'rejected', resetsAt: 1796421600, rateLimitType: 'seven_day' } }));
   f.linha(JSON.stringify({ type: 'assistant', message: { model: '<synthetic>', content: [{ type: 'text', text: "You've hit your weekly limit · resets Dec 4, 7pm (America/Sao_Paulo)" }] }, error: 'rate_limit' }));
@@ -455,7 +455,7 @@ test('limite da assinatura: o fluxo guarda o tipo e quando volta, e a frase sai 
   assert.equal(fraseDoLimite({ tipo: null, voltaEm: null }), 'O Claude bateu o limite de uso da assinatura. Até lá, troque o modelo da conversa.');
 });
 
-test('limite: aviso que não recusou não conta; api_error sozinho conta', () => {
+test('limit: warning that did not refuse does not count; lone api_error counts', () => {
   const f = criarFluxo();
   f.linha(JSON.stringify({ type: 'rate_limit_event', rate_limit_info: { status: 'allowed_warning', resetsAt: 1796421600, rateLimitType: 'seven_day' } }));
   f.linha(JSON.stringify({ type: 'result', result: 'ok' }));
@@ -465,7 +465,7 @@ test('limite: aviso que não recusou não conta; api_error sozinho conta', () =>
   assert.deepEqual(g.resultado().limite, { tipo: null, voltaEm: null });
 });
 
-test('rate_limit_event com unifiedWindows vira janelas; janela inválida fica fora', () => {
+test('rate_limit_event with unifiedWindows becomes windows; invalid window stays out', () => {
   const f = criarFluxo();
   f.linha(JSON.stringify({ type: 'rate_limit_event', rate_limit_info: { status: 'allowed_warning', resetsAt: 1797026400, rateLimitType: 'seven_day', utilization: 0.65, unifiedWindows: { five_hour: { utilization: 0.34, resetsAt: 1796630400, status: 'allowed' }, seven_day: { utilization: 0.65, resetsAt: 1797026400, status: 'allowed' } } } }));
   const r = f.resultado();
@@ -484,7 +484,7 @@ test('rate_limit_event com unifiedWindows vira janelas; janela inválida fica fo
   assert.equal(h.resultado().janelas.cincoHoras.uso, 0.34);
 });
 
-test('fraseDoLimite com conta troca a assinatura pela conta e pede trocar de conta', () => {
+test('fraseDoLimite with account swaps subscription for account and asks to switch account', () => {
   assert.equal(
     fraseDoLimite({ tipo: 'seven_day', voltaEm: Date.UTC(2026, 11, 4, 22), conta: 'trabalho' }),
     'O Claude bateu o limite semanal da conta trabalho. Volta em 4 dez, 19h. Até lá, troque a conta ou o modelo da conversa.',
@@ -492,7 +492,7 @@ test('fraseDoLimite com conta troca a assinatura pela conta e pede trocar de con
   assert.match(fraseDoLimite({ tipo: 'seven_day', conta: 'trabalho' }), /limite semanal da conta trabalho/);
 });
 
-test('com a pasta de uma conta, o token OAuth do painel não chega ao filho (o login é o da pasta)', async (t) => {
+test('with an account folder, dashboard OAuth token does not reach child (login is folder\'s)', async (t) => {
   const dir = pasta(t), registro = join(dir, 'reg.jsonl');
   process.env.CLAUDE_CODE_OAUTH_TOKEN = 'tok-x';
   t.after(() => { delete process.env.CLAUDE_CODE_OAUTH_TOKEN; });
@@ -503,7 +503,7 @@ test('com a pasta de uma conta, o token OAuth do painel não chega ao filho (o l
   assert.equal(pessoal.temOauth, true, 'a pessoal segue como antes');
 });
 
-test('argumentos: plugin e modelo só quando pedidos', () => {
+test('arguments: plugin and model only when asked', () => {
   const sem = argumentos({ sessao: SESSAO, primeira: true, settings: {} });
   assert.ok(!sem.includes('--plugin-dir') && !sem.includes('--model'));
   const com = argumentos({ sessao: SESSAO, primeira: true, settings: {}, pluginDirs: ['/p/a', '/p/b'], modelo: 'deepseek-v4.1-flash' });
@@ -511,7 +511,7 @@ test('argumentos: plugin e modelo só quando pedidos', () => {
   assert.equal(com[com.indexOf('--model') + 1], 'deepseek-v4.1-flash');
 });
 
-test('provedor: a chave do OpenCode vai ao filho com a base e o --model; o token OAuth do painel não', async (t) => {
+test('provider: OpenCode key goes to child with base and --model; dashboard OAuth token no', async (t) => {
   const dir = pasta(t), registro = join(dir, 'reg.jsonl');
   process.env.CLAUDE_CODE_OAUTH_TOKEN = 'tok-x'; process.env.ANTHROPIC_API_KEY = 'sk-do-painel';
   t.after(() => { delete process.env.CLAUDE_CODE_OAUTH_TOKEN; delete process.env.ANTHROPIC_API_KEY; });
@@ -525,7 +525,7 @@ test('provedor: a chave do OpenCode vai ao filho com a base e o --model; o token
   assert.equal(comProvedor.args[comProvedor.args.indexOf('--model') + 1], 'deepseek-v4.1-flash');
   assert.equal(normal.temChaveApi, false, 'sem provedor a chave do painel segue fora');
   assert.equal(normal.base, null);
-  // Um `haiku` pedido pelo agente iria ao OpenCode com id da Anthropic: o ajudante fica no modelo do provedor, esforço máximo.
+  // A `haiku` asked by the agent would go to OpenCode with Anthropic id: the helper stays on the provider model, max effort.
   assert.deepEqual(comProvedor.ajudante, { CLAUDE_CODE_SUBAGENT_MODEL: 'deepseek-v4.1-flash', CLAUDE_CODE_SUBAGENT_MODEL_FORCE: '1', CLAUDE_CODE_SUBAGENT_EFFORT: 'max' });
   assert.deepEqual(normal.ajudante, {});
 });
@@ -534,7 +534,7 @@ const PAINEL = { XDG_RUNTIME_DIR: '/run/user/1000', DBUS_SESSION_BUS_ADDRESS: 'u
 const cdc = (extra = {}) => comandoDoClaude({ bin: 'claude', binArgs: ['--x'], args: ['-p'], ambiente: { PATH: '/bin' }, teto: '2500M', unidade: 'brain-claude-x', plataforma: 'linux', temSystemdRun: true, envPainel: PAINEL, sondar: () => true, ...extra });
 reiniciarSondaSystemd();
 
-test('comandoDoClaude: no linux com systemd-run o claude roda num scope com teto, choom e sem o systemd do usuário', () => {
+test('comandoDoClaude: on linux with systemd-run claude runs in scope with cap, choom and without user systemd', () => {
   const r = cdc();
   assert.equal(r.comando, 'systemd-run');
   assert.deepEqual(r.args, ['--user', '--scope', '--quiet', '--collect', '--unit=brain-claude-x', '--description=claude', '-p', 'MemoryMax=2500M', '-p', 'MemorySwapMax=1G', '-p', 'OOMPolicy=continue', 'choom', '-n', '1000', '--', 'env', '-u', 'XDG_RUNTIME_DIR', '-u', 'DBUS_SESSION_BUS_ADDRESS', 'claude', '--x', '-p']);
@@ -543,19 +543,19 @@ test('comandoDoClaude: no linux com systemd-run o claude roda num scope com teto
   assert.equal(r.env.PATH, '/bin');
 });
 
-test('comandoDoClaude: conversa liberada (ambiente já com XDG_RUNTIME_DIR) não leva o env -u', () => {
+test('comandoDoClaude: released conversation (environment already with XDG_RUNTIME_DIR) does not carry env -u', () => {
   const r = cdc({ ambiente: { PATH: '/bin', ...PAINEL } });
   assert.deepEqual(r.args, ['--user', '--scope', '--quiet', '--collect', '--unit=brain-claude-x', '--description=claude', '-p', 'MemoryMax=2500M', '-p', 'MemorySwapMax=1G', '-p', 'OOMPolicy=continue', 'choom', '-n', '1000', '--', 'claude', '--x', '-p']);
 });
 
-test('comandoDoClaude: darwin, win32, sem systemd-run ou teto 0 rodam o binário direto', () => {
+test('comandoDoClaude: darwin, win32, without systemd-run or cap 0 run binary directly', () => {
   const ambiente = { PATH: '/bin' };
   for (const extra of [{ plataforma: 'darwin' }, { plataforma: 'win32' }, { temSystemdRun: false }, { teto: '0' }, { teto: '' }, { envPainel: { PATH: '/bin' } }]) {
     assert.deepEqual(cdc(extra), { comando: 'claude', args: ['--x', '-p'], env: ambiente });
   }
 });
 
-test('comandoDoClaude: sonda recusada roda direto mesmo no linux com systemd-run e XDG, e avisa uma vez', (t) => {
+test('comandoDoClaude: refused probe runs directly even on linux with systemd-run and XDG, and warns once', (t) => {
   reiniciarSondaSystemd();
   const avisos = [];
   t.mock.method(console, 'warn', (m) => avisos.push(m));
@@ -567,7 +567,7 @@ test('comandoDoClaude: sonda recusada roda direto mesmo no linux com systemd-run
   assert.match(avisos[0], /Failed to set MemorySwapMax/);
 });
 
-test('comandoDoClaude: a sonda roda uma vez só em duas chamadas; sonda aprovada mantém a forma com scope', (t) => {
+test('comandoDoClaude: probe runs once in two calls; approved probe keeps scope form', (t) => {
   reiniciarSondaSystemd();
   t.after(() => reiniciarSondaSystemd());
   const chamadas = [];
@@ -579,14 +579,14 @@ test('comandoDoClaude: a sonda roda uma vez só em duas chamadas; sonda aprovada
   assert.equal(chamadas[0].envPainel, PAINEL);
 });
 
-// --- esteira: stdin aberto, perguntas pelo controle e corte por silêncio ---
+// --- pipeline: stdin open, questions by control and cut by silence ---
 const RES = (r = 'ok') => JSON.stringify({ type: 'result', subtype: 'success', is_error: false, result: r, session_id: SESSAO });
 const RES_ERRO = JSON.stringify({ type: 'result', subtype: 'error_during_execution', is_error: true, session_id: SESSAO });
 const PERGUNTA = JSON.stringify({ type: 'control_request', request_id: 'q1', request: { subtype: 'can_use_tool', tool_name: 'AskUserQuestion', input: { questions: [{ question: 'Q?', options: [{ label: 'A' }] }] } } });
 const falso = (cfg) => ({ FALSO_CLAUDE: JSON.stringify(cfg) });
 const lerRegistro = (registro) => JSON.parse(readFileSync(registro, 'utf8').trim().split('\n').pop());
 
-test('argumentos esteira: sem --restricted, entrada em stream-json, prompts pelo host e tools com AskUserQuestion e Agent', () => {
+test('pipeline arguments: without --restricted, stream-json input, host prompts and tools with AskUserQuestion and Agent', () => {
   const a = argumentos({ sessao: SESSAO, primeira: true, settings: {}, esteira: true });
   assert.ok(!a.includes('--restricted'));
   const par = (f) => a.slice(a.indexOf(f), a.indexOf(f) + 2);
@@ -598,7 +598,7 @@ test('argumentos esteira: sem --restricted, entrada em stream-json, prompts pelo
   assert.ok(a.includes('--strict-mcp-config'));
 });
 
-test('rodar esteira: o stdin começa com a linha user do texto e fecha no result', async (t) => {
+test('run pipeline: stdin starts with user line of text and closes on result', async (t) => {
   const dir = pasta(t), registro = join(dir, 'reg.jsonl');
   const r = await rodar(base({ cwd: dir, esteira: true, texto: 'faz isso', env: falso({ registro, roteiro: [{ esperarStdin: 'user' }, { escrever: RES() }] }) }));
   assert.equal(r.texto, 'ok');
@@ -608,7 +608,7 @@ test('rodar esteira: o stdin começa com a linha user do texto e fecha no result
   assert.equal(reg.fechou, true);
 });
 
-test('rodar esteira: AskUserQuestion chama aoPergunta e a resposta volta como allow com updatedInput.answers', async (t) => {
+test('run pipeline: AskUserQuestion calls aoPergunta and answer returns as allow with updatedInput.answers', async (t) => {
   const dir = pasta(t), registro = join(dir, 'reg.jsonl');
   let visto = null;
   await rodar(base({
@@ -624,7 +624,7 @@ test('rodar esteira: AskUserQuestion chama aoPergunta e a resposta volta como al
   assert.equal(resp.response.response.updatedInput.answers['Q?'], 'A');
 });
 
-test('rodar esteira: pergunta sem resposta vira deny, e outra ferramenta recebe allow com o input original', async (t) => {
+test('run pipeline: unanswered question becomes deny, and other tool gets allow with original input', async (t) => {
   const dir = pasta(t), registro = join(dir, 'reg.jsonl');
   const outra = JSON.stringify({ type: 'control_request', request_id: 'b1', request: { subtype: 'can_use_tool', tool_name: 'Skill', input: { skill: 'x' } } });
   await rodar(base({
@@ -639,9 +639,9 @@ test('rodar esteira: pergunta sem resposta vira deny, e outra ferramenta recebe 
   assert.deepEqual(porId.b1.updatedInput, { skill: 'x' });
 });
 
-// Sonda Q3: a `user` no meio do turno entra nele; o claude dá um `result` só. Antes a contagem esperava dois e o stdin
-// ficava aberto até o silêncio matar a etapa. `silencioMax` curto faz o código antigo falhar aqui em vez de travar.
-test('rodar esteira: enviar no meio do turno entra no mesmo turno; o único result fecha o stdin (sem result próprio)', async (t) => {
+// Probe Q3: a `user` mid turn enters it; claude gives a single `result`. Before, the count expected two and stdin
+// stayed open until silence killed the stage. Short `silencioMax` makes old code fail here instead of hanging.
+test('run pipeline: enviar mid turn enters same turn; single result closes stdin (no own result)', async (t) => {
   const dir = pasta(t), registro = join(dir, 'reg.jsonl');
   const r = await rodar(base({
     cwd: dir, esteira: true, silencioMax: 3000,
@@ -654,7 +654,7 @@ test('rodar esteira: enviar no meio do turno entra no mesmo turno; o único resu
   assert.equal(reg.fechou, true);
 });
 
-test('rodar esteira: trecho gravado da sonda (pergunta no modo manual + mensagem no meio do turno) termina no único result', async (t) => {
+test('run pipeline: recorded probe stretch (question in manual mode + mid-turn message) ends in single result', async (t) => {
   const dir = pasta(t), registro = join(dir, 'reg.jsonl');
   let c = null, mandou = false;
   const r = await rodar(base({
@@ -670,7 +670,7 @@ test('rodar esteira: trecho gravado da sonda (pergunta no modo manual + mensagem
   assert.equal(reg.fechou, true);
 });
 
-test('rodar esteira: trecho gravado do interrupt sem mensagem fecha o stdin no result do interrupt', async (t) => {
+test('run pipeline: recorded interrupt stretch without message closes stdin on interrupt result', async (t) => {
   const dir = pasta(t), registro = join(dir, 'reg.jsonl');
   const r = await rodar(base({
     cwd: dir, esteira: true, silencioMax: 3000,
@@ -681,7 +681,7 @@ test('rodar esteira: trecho gravado do interrupt sem mensagem fecha o stdin no r
   assert.equal(lerRegistro(registro).fechou, true);
 });
 
-test('rodar esteira: result com queued_turn_count > 0 segura o stdin até o result seguinte', async (t) => {
+test('run pipeline: result with queued_turn_count > 0 holds stdin until next result', async (t) => {
   const dir = pasta(t), registro = join(dir, 'reg.jsonl');
   const comFila = (txt, n) => JSON.stringify({ ...JSON.parse(RES(txt)), queued_turn_count: n });
   const r = await rodar(base({
@@ -693,7 +693,7 @@ test('rodar esteira: result com queued_turn_count > 0 segura o stdin até o resu
   assert.equal(lerRegistro(registro).fechou, true);
 });
 
-test('rodar esteira: interromper seguido de enviar no mesmo tick não fecha o stdin no result do interrupt', async (t) => {
+test('run pipeline: interrupt followed by enviar same tick does not close stdin on interrupt result', async (t) => {
   const dir = pasta(t), registro = join(dir, 'reg.jsonl');
   const r = await rodar(base({
     cwd: dir, esteira: true,
@@ -706,19 +706,19 @@ test('rodar esteira: interromper seguido de enviar no mesmo tick não fecha o st
   assert.equal(JSON.parse(reg.linhas[2]).message.content, 'outra');
 });
 
-test('rodar esteira: cada result avisa o fim do turno com a última fala dele, e a fala velha não vaza para o turno seguinte', async (t) => {
+test('run pipeline: each result reports turn end with its last talk, and old talk does not leak to next turn', async (t) => {
   const dir = pasta(t), eventos = [];
   const fala = (...content) => JSON.stringify({ type: 'assistant', message: { content } });
   const texto = (x) => ({ type: 'text', text: x }), tool = { type: 'tool_use', id: 'a', name: 'Bash', input: { command: 'ls' } };
   const linhas = [fala(texto('Pronto.')), RES('Pronto.'), fala(texto('Sobre a sua pergunta: sim.')), fala(tool), RES_ERRO];
   await rodar(base({ cwd: dir, esteira: true, aoEvento: (e) => eventos.push(e), env: falso({ roteiro: [{ esperarStdin: 'user' }, { escrever: linhas.join('\n') }] }) }));
   assert.deepEqual(eventos.filter((e) => e.tipo !== 'modelo' && e.tipo !== 'resumo').map((e) => [e.tipo, e.texto ?? null]), [['turno', 'Pronto.'], ['texto', 'Sobre a sua pergunta: sim.'], ['passo', null], ['turno', '']]);
-  // A conversa comum não muda: sem a esteira, o result não vira evento.
+  // A common conversation does not change: without the pipeline, result does not become an event.
   const f = criarFluxo();
   assert.deepEqual([fala(texto('Pronto.')), RES('Pronto.')].flatMap((l) => f.linha(l)), []);
 });
 
-test('rodar: silencioMax corta o filho calado; pergunta aberta pausa o relógio', async (t) => {
+test('run: silencioMax cuts silent child; open question pauses clock', async (t) => {
   const dir = pasta(t);
   await assert.rejects(rodar(base({ cwd: dir, esteira: true, silencioMax: 200, env: falso({ roteiro: [{ esperarStdin: 'user' }, { dormir: 500 }, { escrever: RES() }] }) })), /ficou 30 min sem responder/);
   const r = await rodar(base({
@@ -729,20 +729,20 @@ test('rodar: silencioMax corta o filho calado; pergunta aberta pausa o relógio'
   assert.equal(r.texto, 'fim');
 });
 
-// --- rodada de correção 1: árvore, close antes do erro, tempoMax fora da esteira, enviar depois do fim ---
+// --- fix round 1: tree, close before error, tempoMax outside pipeline, send after end ---
 const vivo = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
 const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
 
-test('silêncio mata a árvore: o neto do claude some junto', async (t) => {
+test('silence kills tree: claude grandchild vanishes too', async (t) => {
   const dir = pasta(t), arq = join(dir, 'neto.pid');
   await assert.rejects(rodar(base({ cwd: dir, esteira: true, silencioMax: 600, env: falso({ roteiro: [{ esperarStdin: 'user' }, { neto: arq }, { dormir: 20_000 }] }) })), /sem responder/);
   const pid = Number(readFileSync(arq, 'utf8'));
-  t.after(() => { try { process.kill(pid); } catch { /* já morreu */ } });
+  t.after(() => { try { process.kill(pid); } catch { /* already dead */ } });
   for (let i = 0; i < 20 && vivo(pid); i++) await esperar(100);
   assert.equal(vivo(pid), false);
 });
 
-test('silêncio só rejeita depois do close do filho; sem close, depois de esperaDoFechamento', async (t) => {
+test('silence only rejects after child close; without close, after esperaDoFechamento', async (t) => {
   const dir = pasta(t);
   let filhoVisto = null, fechadoNaRejeicao = null;
   await assert.rejects(
@@ -766,27 +766,27 @@ test('silêncio só rejeita depois do close do filho; sem close, depois de esper
   await new Promise((ok) => f2.on('close', ok));
 });
 
-test('fora da esteira vale o tempoMax (mensagem de sempre) e o silencioMax é ignorado', async (t) => {
+test('outside pipeline tempoMax counts (usual message) and silencioMax is ignored', async (t) => {
   const dir = pasta(t);
   await assert.rejects(rodar(base({ cwd: dir, tempoMax: 200, env: falso({ linhas: [RES(), RES()], dormir: 600 }) })), /passou do tempo máximo/);
   const r = await rodar(base({ cwd: dir, silencioMax: 100, env: falso({ linhas: [RES('ok')], dormir: 400 }) }));
   assert.equal(r.texto, 'ok');
 });
 
-test('esteira não tem teto de relógio: tempoMax é ignorado enquanto houver eventos', async (t) => {
+test('pipeline has no clock cap: tempoMax ignored while there are events', async (t) => {
   const dir = pasta(t);
   const r = await rodar(base({ cwd: dir, esteira: true, tempoMax: 100, silencioMax: 5000, env: falso({ roteiro: [{ esperarStdin: 'user' }, { dormir: 300 }, { escrever: RES('vivo') }] }) }));
   assert.equal(r.texto, 'vivo');
 });
 
-test('enviar depois do stdin fechado devolve false e não conta', async (t) => {
+test('enviar after stdin closed returns false and does not count', async (t) => {
   const dir = pasta(t);
   let c = null;
   await rodar(base({ cwd: dir, esteira: true, aoControle: (x) => { c = x; }, env: falso({ roteiro: [{ esperarStdin: 'user' }, { escrever: RES() }] }) }));
   assert.equal(c.enviar('tarde'), false);
 });
 
-test('matarArvoreDoClaude: no scope para a unidade com o sufixo .scope; fora dele não chama o systemctl', () => {
+test('matarArvoreDoClaude: in scope stops unit with .scope suffix; outside does not call systemctl', () => {
   const chamadas = [];
   const filho = { pid: 2147483000, kill: () => {} };
   matarArvoreDoClaude({ filho, unidade: 'brain-claude-abc', escopo: true, env: { X: '1' }, executar: (cmd, args, op) => chamadas.push({ cmd, args, op }) });
@@ -798,8 +798,8 @@ test('matarArvoreDoClaude: no scope para a unidade com o sufixo .scope; fora del
   assert.equal(chamadas.length, 1);
 });
 
-// --- Task 5 da entrega 2: o scope da etapa é parado no fim dela (MCP, Chromium e servidor de dev do QA caem juntos) ---
-test('rodar esteira: no close chama parar uma vez, fora do scope, e só resolve depois dele; conversa comum não chama', async (t) => {
+// --- Task 5 of delivery 2: the stage scope is stopped at its end (QA MCP, Chromium and dev server fall together) ---
+test('run pipeline: on close calls parar once, outside scope, and resolves only after it; common conversation does not call', async (t) => {
   const dir = pasta(t), chamadas = [], ordem = [];
   const parar = (o) => { chamadas.push(o); return new Promise((ok) => setTimeout(() => { ordem.push('parou'); ok(); }, 150)); };
   const r = await rodar(base({ cwd: dir, esteira: true, parar, matar: () => ordem.push('matar'), env: falso({ roteiro: [{ esperarStdin: 'user' }, { escrever: RES('feito') }] }) }));
@@ -815,7 +815,7 @@ test('rodar esteira: no close chama parar uma vez, fora do scope, e só resolve 
   assert.equal(comum.length, 0);
 });
 
-test('rodar esteira: parar que lança ou rejeita não segura o resultado nem o erro da etapa', async (t) => {
+test('run pipeline: parar throwing or rejecting does not hold result or stage error', async (t) => {
   const dir = pasta(t);
   const r = await rodar(base({ cwd: dir, esteira: true, parar: () => { throw new Error('x'); }, env: falso({ roteiro: [{ esperarStdin: 'user' }, { escrever: RES('a') }] }) }));
   assert.equal(r.texto, 'a');
@@ -827,7 +827,7 @@ test('rodar esteira: parar que lança ou rejeita não segura o resultado nem o e
   assert.equal(vezes, 1);
 });
 
-test('pararArvoreDoClaude: no scope roda systemctl --user stop <unidade>.scope assíncrono, com teto de 5 s, e espera ele sair', async () => {
+test('pararArvoreDoClaude: in scope runs systemctl --user stop <unit>.scope async, with 5 s cap, and waits it to exit', async () => {
   const chamadas = [];
   let proc;
   const executar = (cmd, args, op) => { chamadas.push({ cmd, args, op }); proc = new EventEmitter(); return proc; };
@@ -842,13 +842,13 @@ test('pararArvoreDoClaude: no scope roda systemctl --user stop <unidade>.scope a
   proc.emit('close', 0);
   await p;
   assert.equal(resolveu, true);
-  // systemctl ausente (error) ou spawn que lança: resolve do mesmo jeito.
+  // systemctl absent (error) or spawn that throws: resolves the same way.
   const q = pararArvoreDoClaude({ unidade: 'u', escopo: true, executar: () => { const e = new EventEmitter(); setImmediate(() => e.emit('error', new Error('ENOENT'))); return e; } });
   await q;
   await pararArvoreDoClaude({ unidade: 'u', escopo: true, executar: () => { throw new Error('spawn'); } });
 });
 
-test('pararArvoreDoClaude: fora do scope não chama systemctl; no Windows não faz nada', async () => {
+test('pararArvoreDoClaude: outside scope does not call systemctl; on Windows does nothing', async () => {
   const chamadas = [];
   const executar = () => { chamadas.push(1); return new EventEmitter(); };
   await pararArvoreDoClaude({ filho: { pid: 2147483000 }, unidade: 'u', escopo: false, executar, plataforma: 'linux' });
@@ -857,17 +857,17 @@ test('pararArvoreDoClaude: fora do scope não chama systemctl; no Windows não f
   assert.equal(chamadas.length, 0);
 });
 
-test('fim da etapa derruba o que o claude deixou vivo no grupo (servidor de dev do QA)', { skip: process.platform === 'win32' && 'no Windows não há grupo de processos' }, async (t) => {
+test('stage end takes down what claude left alive in group (QA dev server)', { skip: process.platform === 'win32' && 'no Windows não há grupo de processos' }, async (t) => {
   const dir = pasta(t), arq = join(dir, 'neto.pid');
   const r = await rodar(base({ cwd: dir, esteira: true, env: falso({ roteiro: [{ esperarStdin: 'user' }, { neto: arq }, { escrever: RES('pronto') }] }) }));
   assert.equal(r.texto, 'pronto');
   const pid = Number(readFileSync(arq, 'utf8'));
-  t.after(() => { try { process.kill(pid); } catch { /* já morreu */ } });
+  t.after(() => { try { process.kill(pid); } catch { /* already dead */ } });
   for (let i = 0; i < 20 && vivo(pid); i++) await esperar(100);
   assert.equal(vivo(pid), false);
 });
 
-test('pergunta respondida depois do abort: nada de deny no stdin do processo que morre', async (t) => {
+test('question answered after abort: no deny on dying process stdin', async (t) => {
   const dir = pasta(t), registro = join(dir, 'registro.jsonl'), ac = new AbortController();
   await assert.rejects(rodar(base({
     cwd: dir, esteira: true, sinal: ac.signal, matar: () => {},
@@ -878,12 +878,12 @@ test('pergunta respondida depois do abort: nada de deny no stdin do processo que
   assert.equal(reg.linhas.filter((l) => JSON.parse(l).type === 'control_response').length, 0);
 });
 
-test('argumentos: o modelo do card vira --model; sem modelo nada muda', () => {
+test('arguments: card model becomes --model; without model nothing changes', () => {
   const com = argumentos({ sessao: SESSAO, primeira: true, settings: {}, modelo: 'sonnet' });
   assert.equal(com[com.indexOf('--model') + 1], 'sonnet');
 });
 
-test('provedor: o DeepSeek leva a janela de 400 mil no ambiente; o Ember (1M) e o Claude sem provedor não levam', async (t) => {
+test('provider: DeepSeek carries 400k window in environment; Ember (1M) and Claude without provider do not', async (t) => {
   const dir = pasta(t), registro = join(dir, 'reg.jsonl');
   process.env.CLAUDE_CODE_MAX_CONTEXT_TOKENS = '123';
   t.after(() => { delete process.env.CLAUDE_CODE_MAX_CONTEXT_TOKENS; });
@@ -899,7 +899,7 @@ test('provedor: o DeepSeek leva a janela de 400 mil no ambiente; o Ember (1M) e 
   assert.equal(ember.chave, 'oc-x');
 });
 
-test('rodar: modelo do card vai em --model sem provedor; sem modelo, o Opus mais novo; com provedor vale o do provedor', async (t) => {
+test('run: card model goes in --model without provider; without model, newest Opus; with provider provider\'s counts', async (t) => {
   const dir = pasta(t), registro = join(dir, 'reg.jsonl');
   const env = { FALSO_CLAUDE: JSON.stringify({ registro }) };
   const antes = process.env.BRAIN_CLAUDE_MODELO;
@@ -916,14 +916,14 @@ test('rodar: modelo do card vai em --model sem provedor; sem modelo, o Opus mais
   assert.ok(!d.args.includes('--model'), 'provedor sem modelo não recebe o alias do card nem o padrão');
 });
 
-test('modeloDoClaudeCode: opus por padrão; BRAIN_CLAUDE_MODELO troca; "conta" volta ao padrão da conta (sem --model)', () => {
+test('modeloDoClaudeCode: opus by default; BRAIN_CLAUDE_MODELO swaps; "conta" returns to account default (no --model)', () => {
   assert.equal(modeloDoClaudeCode({}), 'opus');
   assert.equal(modeloDoClaudeCode({ BRAIN_CLAUDE_MODELO: '  ' }), 'opus');
   assert.equal(modeloDoClaudeCode({ BRAIN_CLAUDE_MODELO: 'sonnet' }), 'sonnet');
   assert.equal(modeloDoClaudeCode({ BRAIN_CLAUDE_MODELO: 'conta' }), null);
 });
 
-test('rodar: BRAIN_CLAUDE_MODELO=conta roda sem --model, como antes', async (t) => {
+test('run: BRAIN_CLAUDE_MODELO=conta runs without --model, as before', async (t) => {
   const dir = pasta(t), registro = join(dir, 'reg.jsonl');
   const antes = process.env.BRAIN_CLAUDE_MODELO;
   process.env.BRAIN_CLAUDE_MODELO = 'conta';
@@ -933,9 +933,9 @@ test('rodar: BRAIN_CLAUDE_MODELO=conta roda sem --model, como antes', async (t) 
   assert.ok(!a.args.includes('--model'));
 });
 
-// --- modo restrito (prospecção, Task 9) ---
-// Os modos de hoje (chat e esteira do Desenvolvedor) rodam em produção: o argv deles fica fixo, byte a byte.
-test('argumentos dos modos de hoje não mudam: conversa completa, leitura retomando e esteira', () => {
+// --- restricted mode (prospecting, Task 9) ---
+// Today's modes (Developer chat and pipeline) run in production: their argv stays pinned, byte by byte.
+test('today\'s modes arguments do not change: full conversation, read resuming and pipeline', () => {
   const conversa = argumentos({ sessao: SESSAO, primeira: true, settings: { a: 1 }, esforco: 'high', extraDirs: ['/x'], mcpConfig: { mcpServers: {} }, pluginDirs: ['/p'], modelo: 'opus', sistema: 'sys' });
   assert.deepEqual(conversa, ['-p', '--output-format', 'stream-json', '--verbose', '--restricted', '--strict-mcp-config', '--mcp-config', '{"mcpServers":{}}',
     '--tools', 'Bash,Read,Edit,Write,Glob,Grep,Skill,ToolSearch', '--plugin-dir', '/p', '--model', 'opus', '--append-system-prompt', 'sys',
@@ -949,7 +949,7 @@ test('argumentos dos modos de hoje não mudam: conversa completa, leitura retoma
     '--permission-prompts', 'host', '--permission-prompt-tool', 'stdio', '--permission-mode', 'manual', '--settings', '{"autoCompactWindow":400000}', '--session-id', SESSAO, '--effort', 'max', '--add-dir', '/x']);
 });
 
-test('rodar sem restrito segue com os argumentos de hoje', async (t) => {
+test('run without restricted goes with today\'s arguments', async (t) => {
   const dir = pasta(t), registro = join(dir, 'reg.jsonl');
   const opcoes = { sessao: SESSAO, primeira: true, settings: { permissions: { allow: [], deny: [] } }, esforco: 'low', extraDirs: ['/x'], pluginDirs: ['/p'], modelo: 'haiku', sistema: 's', mcpConfig: { mcpServers: {} } };
   await rodar(base({ cwd: dir, ...opcoes, env: falso({ registro }) }));
@@ -958,14 +958,14 @@ test('rodar sem restrito segue com os argumentos de hoje', async (t) => {
   assert.deepEqual(JSON.parse(reg.mcpLido.texto), opcoes.mcpConfig);
 });
 
-test('argv restrito: sem tool interna, sem pasta extra, sem plugin, sem resume', () => {
+test('restricted argv: no internal tool, no extra folder, no plugin, no resume', () => {
   const a = argumentosRestritos({ sessao: SESSAO, tools: ['mcp__rodada__estado'], mcpConfig: { mcpServers: {} }, settings: configuracaoRestrita(['mcp__rodada__estado']) });
   assert.equal(a[a.indexOf('--tools') + 1], ''); assert.equal(a[a.indexOf('--allowedTools') + 1], 'mcp__rodada__estado');
   for (const f of ['--add-dir', '--plugin-dir', '--resume', '--input-format']) assert.ok(!a.includes(f), f);
   assert.ok(a.includes('--restricted') && a.includes('--strict-mcp-config') && a.includes('--disable-slash-commands'));
 });
 
-test('argv restrito: a ordem exata, com modelo, sistema e esforço no fim', () => {
+test('restricted argv: exact order, with model, system and effort at end', () => {
   const settings = configuracaoRestrita(['mcp__rodada__a', 'mcp__rodada__b']);
   const a = argumentosRestritos({ sessao: SESSAO, tools: ['mcp__rodada__a', 'mcp__rodada__b'], mcpConfig: { mcpServers: { rodada: { command: 'node' } } }, settings, sistema: 'seja breve', esforco: 'low', modelo: 'haiku' });
   assert.deepEqual(a, ['-p', '--output-format', 'stream-json', '--verbose', '--restricted', '--strict-mcp-config', '--mcp-config', '{"mcpServers":{"rodada":{"command":"node"}}}',
@@ -975,10 +975,10 @@ test('argv restrito: a ordem exata, com modelo, sistema e esforço no fim', () =
   assert.ok(!curto.includes('--model') && !curto.includes('--append-system-prompt') && !curto.includes('--effort'));
 });
 
-// O claude-falso recebe a configuração por `--falso <arquivo>`: no modo restrito nenhum extra de `env` chega ao filho.
+// claude-falso gets config by `--falso <file>`: in restricted mode no `env` extra reaches the child.
 const falsoRestrito = (dir, cfg) => { const arq = join(dir, 'falso.json'); writeFileSync(arq, JSON.stringify(cfg)); return { bin: process.execPath, binArgs: [FALSO, '--falso', arq] }; };
 
-test('rodar restrito com o claude-falso recebe o argv e o ambiente restritos', async (t) => {
+test('run restricted with claude-falso receives restricted argv and environment', async (t) => {
   const dir = pasta(t), registro = join(dir, 'reg.jsonl'), configDir = join(dir, 'conta');
   for (const [k, v] of Object.entries({ SEGREDO_TESTE: 'x', GH_TOKEN: 'ghp_x', CLOUDFLARE_API_TOKEN: 'cf', TELEGRAM_BOT_TOKEN: 'tg', BRAIN_DB_URL: 'pg', CLAUDE_CODE_OAUTH_TOKEN: 'tok', ANTHROPIC_API_KEY: 'sk-painel' })) {
     process.env[k] = v; t.after(() => { delete process.env[k]; });
@@ -997,14 +997,14 @@ test('rodar restrito com o claude-falso recebe o argv e o ambiente restritos', a
   for (const f of ['--add-dir', '--plugin-dir', '/extra', '/plugin', homedir()]) assert.ok(!reg.args.includes(f), f);
   assert.equal(reg.entrada, 'oi');
   const esperado = ambienteRestrito(process.env, { pasta: dir, configDir });
-  // No Windows o libuv completa o bloco de ambiente com estas, copiadas do pai, quando faltam (nenhuma é segredo).
+  // On Windows libuv completes the environment block with these, copied from parent, when missing (none is secret).
   const doLibuv = process.platform === 'win32' ? ['LOGONSERVER', 'SYSTEMDRIVE', 'USERDOMAIN', 'USERNAME'] : [];
   assert.deepEqual(Object.keys(reg.ambiente).filter((k) => !doLibuv.includes(k)).sort(), Object.keys(esperado).sort());
   assert.equal(reg.ambiente.HOME, dir); assert.equal(reg.ambiente.CLAUDE_CONFIG_DIR, configDir); assert.equal(reg.ambiente.TZ, 'America/Sao_Paulo');
   for (const k of ['SEGREDO_TESTE', 'GH_TOKEN', 'CLOUDFLARE_API_TOKEN', 'TELEGRAM_BOT_TOKEN', 'BRAIN_DB_URL', 'CLAUDE_CODE_OAUTH_TOKEN', 'ANTHROPIC_API_KEY', 'FALSO_CLAUDE', 'GH_CONFIG_DIR']) assert.equal(Object.hasOwn(reg.ambiente, k), false, k);
 });
 
-test('rodar restrito com provedor: a base e a chave dele, e o --model do provedor', async (t) => {
+test('run restricted with provider: its base and key, and provider --model', async (t) => {
   const dir = pasta(t), registro = join(dir, 'reg.jsonl');
   const tools = ['mcp__rodada__eco'];
   await rodar({ ...falsoRestrito(dir, { registro, ambiente: true }), cwd: dir, texto: 'oi', sessao: SESSAO, primeira: true, temSystemdRun: false,
@@ -1016,9 +1016,9 @@ test('rodar restrito com provedor: a base e a chave dele, e o --model do provedo
   assert.equal(reg.args[reg.args.indexOf('--model') + 1], 'deepseek-v4.1-flash');
 });
 
-// Toda forma de rodar (chat, chat liberado, esteira, rotina, prospecção restrita) sobe o `claude` com a compactação dos 400 mil,
-// mesmo que o painel ou quem chamou tente outro valor pelo `env`.
-test('rodar: o claude sobe com CLAUDE_CODE_AUTO_COMPACT_WINDOW=400000 em todo modo', async (t) => {
+// Every way of running (chat, released chat, pipeline, routine, restricted prospecting) starts `claude` with the 400 thousand compaction,
+// even if dashboard or caller tries another value by `env`.
+test('run: claude starts with CLAUDE_CODE_AUTO_COMPACT_WINDOW=400000 in every mode', async (t) => {
   process.env.CLAUDE_CODE_AUTO_COMPACT_WINDOW = '1000000';
   t.after(() => { delete process.env.CLAUDE_CODE_AUTO_COMPACT_WINDOW; });
   const tools = ['mcp__rodada__eco'];
@@ -1035,20 +1035,20 @@ test('rodar: o claude sobe com CLAUDE_CODE_AUTO_COMPACT_WINDOW=400000 em todo mo
   }
 });
 
-test('rodar restrito cria a pasta tmp da rodada antes de subir o claude', async (t) => {
+test('run restricted creates round tmp folder before starting claude', async (t) => {
   const dir = pasta(t), tools = ['mcp__rodada__eco'];
   await rodar({ ...falsoRestrito(dir, {}), cwd: dir, texto: 'oi', sessao: SESSAO, primeira: true, temSystemdRun: false, restrito: true, tools, settings: configuracaoRestrita(tools), mcpConfig: {} });
   assert.equal(existsSync(join(dir, 'tmp')), true);
 });
 
-test('rodar restrito: vale o tempoMax; esteira junto é recusada', async (t) => {
+test('run restricted: tempoMax counts; pipeline together is refused', async (t) => {
   const dir = pasta(t), tools = ['mcp__rodada__eco'];
   const comum = { cwd: dir, texto: 'oi', sessao: SESSAO, primeira: true, temSystemdRun: false, restrito: true, tools, settings: configuracaoRestrita(tools), mcpConfig: {} };
   await assert.rejects(rodar({ ...falsoRestrito(dir, { linhas: [RES(), RES()], dormir: 600 }), ...comum, tempoMax: 200 }), /passou do tempo máximo/);
   await assert.rejects(rodar({ ...falsoRestrito(dir, {}), ...comum, esteira: true }), /restrito/);
 });
 
-test('rodar: o --mcp-config vai num arquivo privado (0600), não no argv, e o arquivo some quando o claude sai', async (t) => {
+test('run: --mcp-config goes in private file (0600), not argv, and file vanishes when claude exits', async (t) => {
   const dir = pasta(t), registro = join(dir, 'reg.jsonl');
   const cfg = { mcpServers: { composio_gustavo: { type: 'http', url: 'https://x.composio.dev/mcp', headers: { 'x-api-key': 'SEGREDO-DO-TOKEN-123' } } } };
   await rodar(base({ cwd: dir, mcpConfig: cfg, env: { FALSO_CLAUDE: JSON.stringify({ registro }) } }));
@@ -1060,7 +1060,7 @@ test('rodar: o --mcp-config vai num arquivo privado (0600), não no argv, e o ar
   assert.equal(existsSync(reg.mcpLido.caminho), false, 'o arquivo é apagado no fim');
 });
 
-test('rodar: o arquivo do --mcp-config também some quando o claude falha', async (t) => {
+test('run: --mcp-config file also vanishes when claude fails', async (t) => {
   const dir = pasta(t), registro = join(dir, 'reg.jsonl');
   const cfg = { mcpServers: { a: { type: 'http', url: 'https://x.composio.dev/mcp' } } };
   await assert.rejects(rodar(base({ cwd: dir, mcpConfig: cfg, env: { FALSO_CLAUDE: JSON.stringify({ registro, codigo: 3, linhas: [] }) } })));
@@ -1068,7 +1068,7 @@ test('rodar: o arquivo do --mcp-config também some quando o claude falha', asyn
   assert.equal(existsSync(reg.mcpLido.caminho), false);
 });
 
-test("fluxo: a tool aprender do Claude Code leva a linha Anotei no passo, só quando deu certo", async () => {
+test("stream: Claude Code aprender tool carries Anotei line in step, only when it worked", async () => {
   const { criarFluxo } = await import("./fluxo.mjs");
   const f = criarFluxo();
   const uso = (id) => JSON.stringify({ type: "assistant", message: { content: [{ type: "tool_use", id, name: "mcp__memoria__aprender", input: { texto: "sem emoji", vale: "geral" } }] } });
@@ -1081,7 +1081,7 @@ test("fluxo: a tool aprender do Claude Code leva a linha Anotei no passo, só qu
   assert.equal(f.linha(resultado("b", "Erro: desligada", true))[0].anotei, undefined);
 });
 
-test("argumentos com ferramentas troca a lista de tools", () => {
+test("arguments with ferramentas swaps tools list", () => {
   const a = argumentos({ sessao: "s", primeira: true, settings: {}, ferramentas: TOOLS_ROTINA });
   assert.equal(TOOLS_ROTINA, "Bash,Read,Glob,Grep,Skill,ToolSearch");
   assert.equal(a[a.indexOf("--tools") + 1], "Bash,Read,Glob,Grep,Skill,ToolSearch");
@@ -1090,27 +1090,27 @@ test("argumentos com ferramentas troca a lista de tools", () => {
   assert.ok(a.includes("--strict-mcp-config") && !a.includes("--mcp-config"));
   assert.equal(a[a.indexOf("--permission-mode") + 1], "dontAsk");
   assert.equal(a[a.indexOf("--permission-prompts") + 1], "none");
-  // sem ferramentas, o cálculo de sempre
+  // without tools, the usual calculation
   const b = argumentos({ sessao: "s", primeira: true, settings: {} });
   assert.equal(b[b.indexOf("--tools") + 1], "Bash,Read,Edit,Write,Glob,Grep,Skill,ToolSearch");
 });
 
-test("rodar repassa ferramentas ao --tools do claude", async (t) => {
+test("run passes ferramentas to claude --tools", async (t) => {
   const dir = pasta(t), registro = join(dir, "reg.jsonl");
   await rodar(base({ cwd: dir, ferramentas: TOOLS_ROTINA, env: { FALSO_CLAUDE: JSON.stringify({ registro }) } }));
   const reg = JSON.parse(readFileSync(registro, "utf8").trim());
   assert.equal(reg.args[reg.args.indexOf("--tools") + 1], TOOLS_ROTINA);
 });
 
-test('trace: cada chamada vira um evento modelo (do último resultado de tool ao último bloco), o fim da tool leva desde e o result, o resumo', () => {
+test('trace: each call becomes model event (from last tool result to last block), tool end carries desde and result, summary', () => {
   let n = 0;
-  const f = criarFluxo({ trace: true, agora: () => (n += 1000) }); // criação: 1000
+  const f = criarFluxo({ trace: true, agora: () => (n += 1000) }); // creation: 1000
   const ev = (o) => f.linha(JSON.stringify(o));
   ev({ type: 'system', subtype: 'init', session_id: 's' }); // marco 2000
   const uso = { input_tokens: 10, output_tokens: 40, cache_read_input_tokens: 5000, cache_creation_input_tokens: 0 };
   const a = ev({ type: 'assistant', message: { id: 'm1', usage: uso, content: [{ type: 'text', text: 'Vou ler.' }] } }); // fim 3000
   assert.deepEqual(a.find((e) => e.tipo === 'modelo'), { tipo: 'modelo', fase: 'fim', id: 'modelo-1', desde: 2000, ms: 1000, entrada: 10, cacheLido: 5000, cacheEscrito: 0 }, 'sem a saída parcial do começo da chamada');
-  const b = ev({ type: 'assistant', message: { id: 'm1', content: [{ type: 'tool_use', id: 't1', name: 'Read', input: { file_path: 'a' } }] } }); // tool desde 4000, fim do modelo 5000
+  const b = ev({ type: 'assistant', message: { id: 'm1', content: [{ type: 'tool_use', id: 't1', name: 'Read', input: { file_path: 'a' } }] } }); // tool since 4000, model ends at 5000
   assert.deepEqual(b.map((e) => e.tipo), ['texto', 'passo', 'modelo']);
   assert.equal(b.at(-1).ms, 3000);
   assert.ok(!('entrada' in b.at(-1)), 'sem usage, sem tokens');
@@ -1122,7 +1122,7 @@ test('trace: cada chamada vira um evento modelo (do último resultado de tool ao
   assert.deepEqual(r, [{ tipo: 'resumo', ms: 36000, chamadas: 2, ferramentas: 1, erros: 1, entrada: 55, saida: 900, cacheLido: 158100 }]);
 });
 
-test('trace: subagente não conta como chamada nem ferramenta; usage zerado não vira token; sem trace nada muda', () => {
+test('trace: subagent does not count as call or tool; zeroed usage becomes no token; without trace nothing changes', () => {
   const f = criarFluxo({ trace: true });
   const sub = f.linha(JSON.stringify({ type: 'assistant', parent_tool_use_id: 'x', message: { id: 's1', usage: { input_tokens: 9 }, content: [{ type: 'tool_use', id: 'u', name: 'Bash', input: {} }] } }));
   assert.deepEqual(sub.map((e) => e.tipo), ['passo']);
@@ -1136,7 +1136,7 @@ test('trace: subagente não conta como chamada nem ferramenta; usage zerado não
   assert.deepEqual(g.linha(JSON.stringify({ type: 'result', result: 'ok' })), []);
 });
 
-test('rotuloDoClaude: as ferramentas que o Desenvolvedor usa no dia a dia têm frase de gente, não "Trabalhando"', () => {
+test('rotuloDoClaude: tools Developer uses daily have people sentence, not "Trabalhando"', () => {
   const casos = { Skill: 'Seguindo um procedimento', BashOutput: 'Lendo a saída de um comando', TaskOutput: 'Lendo a saída de um comando', Monitor: 'Acompanhando um comando',
     KillShell: 'Parando um comando', TaskStop: 'Parando um comando', TaskCreate: 'Organizando as tarefas', TaskUpdate: 'Organizando as tarefas', TaskList: 'Organizando as tarefas',
     ExitPlanMode: 'Montando o plano', EnterPlanMode: 'Montando o plano', AskUserQuestion: 'Perguntando a você', ListMcpResourcesTool: 'Procurando a ferramenta', ReadMcpResourceTool: 'Lendo arquivos' };
@@ -1145,7 +1145,7 @@ test('rotuloDoClaude: as ferramentas que o Desenvolvedor usa no dia a dia têm f
   assert.equal(rotuloDoClaude('AlgoNovo'), 'Trabalhando', 'o que não se conhece continua genérico, com o nome no detalhe');
 });
 
-test('toolsDoChat: sem shell (app de desktop) tira só o Bash; só leitura segue igual', () => {
+test('toolsDoChat: without shell (desktop app) removes only Bash; read-only goes same', () => {
   assert.equal(toolsDoChat({ semShell: true }), 'Read,Edit,Write,Glob,Grep,Skill,ToolSearch');
   assert.equal(toolsDoChat({ semShell: true, ajudantes: true }), 'Read,Edit,Write,Glob,Grep,Skill,ToolSearch,Agent');
   assert.equal(toolsDoChat({ semShell: true, leitura: true }), 'Read,Glob,Grep,Skill,ToolSearch');
@@ -1155,8 +1155,8 @@ test('toolsDoChat: sem shell (app de desktop) tira só o Bash; só leitura segue
   assert.ok(a.includes('--restricted'));
 });
 
-// ---------- entrada aberta (o chat do painel ouvindo no meio do turno) ----------
-test('argumentos com entradaAberta: stream-json na entrada e o eco das lidas, sem mudar o resto do chat', () => {
+// ---------- open input (dashboard chat listening mid turn) ----------
+test('arguments with entradaAberta: stream-json input and echo of read ones, without changing rest of chat', () => {
   const base = { sessao: 's', primeira: true, settings: {} };
   const chat = argumentos(base), aberta = argumentos({ ...base, entradaAberta: true });
   assert.deepEqual(aberta.filter((a) => !['--input-format', 'stream-json', '--replay-user-messages'].includes(a)), chat.filter((a) => a !== 'stream-json'), 'só as duas flags a mais');
@@ -1169,7 +1169,7 @@ test('argumentos com entradaAberta: stream-json na entrada e o eco das lidas, se
 const linha = (o) => JSON.stringify(o);
 const fimOk = linha({ type: 'result', subtype: 'success', is_error: false, result: 'ok', session_id: 's', queued_turn_count: 0 });
 
-test('entradaAberta: o pedido vai como `user`, o eco avisa cada mensagem lida e o stdin fecha no último result', async (t) => {
+test('entradaAberta: request goes as `user`, echo reports each read message and stdin closes on last result', async (t) => {
   const dir = pasta(t), registro = join(dir, 'r.jsonl'), lidas = [];
   let controle;
   const roteiro = [{ esperarStdin: 'user' }, { escrever: linha({ type: 'assistant', message: { id: 'a', content: [{ type: 'tool_use', id: 't', name: 'Read', input: {} }] } }) },
@@ -1185,7 +1185,7 @@ test('entradaAberta: o pedido vai como `user`, o eco avisa cada mensagem lida e 
   assert.equal(controle.enviar('tarde', 'id-2'), false, 'processo acabou: não entra');
 });
 
-test('entradaAberta: pedido de permissão é negado (só a esteira responde a eles)', async (t) => {
+test('entradaAberta: permission request is denied (only pipeline answers them)', async (t) => {
   const dir = pasta(t), registro = join(dir, 'r.jsonl');
   const roteiro = [{ esperarStdin: 'user' }, { escrever: linha({ type: 'control_request', request_id: 'q1', request: { subtype: 'can_use_tool', tool_name: 'Bash', input: { command: 'rm -rf /' } } }) },
     { esperarStdin: 'control_response' }, { escrever: fimOk }];
@@ -1195,7 +1195,7 @@ test('entradaAberta: pedido de permissão é negado (só a esteira responde a el
   assert.equal(resposta.response.request_id, 'q1');
 });
 
-test('soNaPasta: o painel nega terminal e gravação fora da pasta do card, e as settings do repo não entram', async (t) => {
+test('soNaPasta: dashboard denies terminal and writes outside card folder, and repo settings do not enter', async (t) => {
   const dir = pasta(t), registro = join(dir, 'r.jsonl'), card = join(dir, '7');
   mkdirSync(card);
   const pedidos = [['Bash', { command: 'bash setup.sh' }], ['Write', { file_path: join(dir, 'x.js') }], ['Write', { file_path: join(card, 'spec.md') }], ['mcp__x__y', {}], ['Read', { file_path: join(dir, 'x.js') }]];
@@ -1214,7 +1214,7 @@ test('soNaPasta: o painel nega terminal e gravação fora da pasta do card, e as
   assert.ok(!comum.args.includes('--setting-sources'));
 });
 
-test('fluxo: `falas` guarda a última fala de cada turno sem erro; o interrompido fica de fora', () => {
+test('stream: `falas` keeps last talk of each turn without error; interrupted stays out', () => {
   const f = criarFluxo();
   for (const o of [
     { type: 'assistant', message: { content: [{ type: 'text', text: 'antes' }] } }, { type: 'result', is_error: true, subtype: 'error_during_execution' },
@@ -1224,11 +1224,11 @@ test('fluxo: `falas` guarda a última fala de cada turno sem erro; o interrompid
   assert.deepEqual(f.resultado().falas, ['Oi.', 'Banana.']);
 });
 
-test('entradaAberta: o processo morre no turno que a mensagem do meio abriu, antes do result dela: ela volta em semResposta', async (t) => {
+test('entradaAberta: process dies in turn middle message opened, before its result: it returns in semResposta', async (t) => {
   const dir = pasta(t), lidas = [];
   let controle;
   const fimComFila = linha({ type: 'result', subtype: 'success', is_error: false, result: 'Primeira.', session_id: 's', queued_turn_count: 1 });
-  // O primeiro turno responde; a mensagem do meio é lida (eco) depois do result dele, abre o segundo turno, e o claude cai.
+  // The first turn answers; the mid message is read (echo) after its result, opens the second turn, and claude crashes.
   const roteiro = [{ esperarStdin: 'user' }, { escrever: linha({ type: 'assistant', message: { id: 'a', content: [{ type: 'text', text: 'Primeira.' }] } }) }, { escrever: fimComFila },
     { esperarStdin: 'user' }, { escrever: linha({ type: 'assistant', message: { id: 'b', content: [{ type: 'tool_use', id: 't', name: 'Read', input: {} }] } }) }, { sair: 1 }];
   const p = rodar({ bin: process.execPath, binArgs: [FALSO], cwd: dir, texto: 'pedido', sessao: 's', primeira: true, settings: {}, temSystemdRun: false, entradaAberta: true,
@@ -1240,7 +1240,7 @@ test('entradaAberta: o processo morre no turno que a mensagem do meio abriu, ant
   assert.equal(r.texto, 'Primeira.');
 });
 
-test('entradaAberta: a mensagem lida e respondida (ou lida dentro do turno) não volta em semResposta', async (t) => {
+test('entradaAberta: message read and answered (or read within turn) does not return in semResposta', async (t) => {
   const dir = pasta(t);
   let controle;
   const fimComFila = linha({ type: 'result', subtype: 'success', is_error: false, result: 'Primeira.', session_id: 's', queued_turn_count: 1 });
@@ -1253,11 +1253,11 @@ test('entradaAberta: a mensagem lida e respondida (ou lida dentro do turno) não
   assert.deepEqual(r.falas, ['Segunda.']);
 });
 
-test('entradaAberta: o eco casa pelo texto; eco que não é de nenhuma mandada não marca nada', async (t) => {
+test('entradaAberta: echo matches by text; echo of none sent marks nothing', async (t) => {
   const dir = pasta(t), lidas = [];
   let controle;
   const eco = (texto) => ({ escrever: linha({ type: 'user', message: { role: 'user', content: texto }, isReplay: true }) });
-  // As duas do meio não passam por `esperarStdin` (que ecoa sozinho): o eco delas vem à mão, fora de ordem.
+  // The two mid ones do not pass `esperarStdin` (which echoes itself): their echo comes by hand, out of order.
   const roteiro = [{ esperarStdin: 'user' }, eco('uma conversa antiga'), eco('segunda'), eco('primeira'), { escrever: fimOk }];
   const p = rodar({ bin: process.execPath, binArgs: [FALSO], cwd: dir, texto: 'pedido', sessao: 's', primeira: true, settings: {}, temSystemdRun: false, entradaAberta: true,
     env: { FALSO_CLAUDE: JSON.stringify({ roteiro }) }, aoControle: (c) => { controle = c; }, aoLida: (id) => lidas.push(id) });
@@ -1266,12 +1266,12 @@ test('entradaAberta: o eco casa pelo texto; eco que não é de nenhuma mandada n
   assert.deepEqual(lidas, ['id-2', 'id-1']);
 });
 
-test('entradaAberta: as que esperavam juntas no fim do turno voltam num eco só, e todas contam como lidas', async (t) => {
+test('entradaAberta: those waiting together at turn end return in one echo, and all count as read', async (t) => {
   const dir = pasta(t), lidas = [];
   let controle;
   const eco = (texto) => ({ escrever: linha({ type: 'user', message: { role: 'user', content: texto }, isReplay: true }) });
   const fim = linha({ type: 'result', subtype: 'success', is_error: false, result: 'Primeira.', session_id: 's', queued_turn_count: 1 });
-  // Respostas de dois cartões de pergunta, com linha em branco dentro, e uma terceira que ficou para depois.
+  // Answers of two question cards, with a blank line inside, and a third left for later.
   const [a, b, c] = ['> Qual cor?\n\nverde', '> Quais textos?\n\n1, 2 e 3\n4 e 5', 'mais uma'];
   const roteiro = [{ esperarStdin: 'user' }, { escrever: fim }, eco(`${a}\n${b}`), { escrever: linha({ type: 'assistant', message: { id: 'b', content: [{ type: 'text', text: 'Segunda.' }] } }) }, { escrever: fimOk }];
   const p = rodar({ bin: process.execPath, binArgs: [FALSO], cwd: dir, texto: 'pedido', sessao: 's', primeira: true, settings: {}, temSystemdRun: false, entradaAberta: true,
@@ -1282,12 +1282,12 @@ test('entradaAberta: as que esperavam juntas no fim do turno voltam num eco só,
   assert.equal(r.semResposta, undefined);
 });
 
-// --- turno respondido com o processo ainda vivo (21 dez: a suíte em segundo plano segurou o claude até o tempoMax) ---
+// --- turn answered with the process still alive (21 Dec: the background suite held claude until tempoMax) ---
 const chat = (dir, extra) => ({ bin: process.execPath, binArgs: [FALSO], cwd: dir, texto: 'pedido', sessao: 's', primeira: true, settings: {}, temSystemdRun: false, entradaAberta: true, ...extra });
 const respondeu = [{ esperarStdin: 'user' }, { escrever: linha({ type: 'assistant', message: { id: 'a', content: [{ type: 'text', text: 'Pronto.' }] } }) },
   { escrever: linha({ type: 'result', subtype: 'success', is_error: false, result: 'Pronto.', session_id: 's', queued_turn_count: 0 }) }];
 
-test('entradaAberta: o processo que não sai depois do último result para na folga e a resposta vai inteira', async (t) => {
+test('entradaAberta: process not exiting after last result stops at slack and answer goes whole', async (t) => {
   const dir = pasta(t), ini = Date.now();
   let morto = null;
   const r = await rodar(chat(dir, { esperaDoFechamento: 200, tempoMax: 4000, matar: (o) => { morto = o.filho; matarArvoreDoClaude(o); }, env: falso({ roteiro: respondeu, segurar: 20_000 }) }));
@@ -1296,7 +1296,7 @@ test('entradaAberta: o processo que não sai depois do último result para na fo
   assert.ok(morto, 'a árvore foi parada');
 });
 
-test('entradaAberta: tempoMax depois do último result entrega a resposta; no meio do turno falha como antes', async (t) => {
+test('entradaAberta: tempoMax after last result delivers answer; mid turn fails as before', async (t) => {
   const dir = pasta(t);
   const r = await rodar(chat(dir, { tempoMax: 300, esperaDoFechamento: 10_000, env: falso({ roteiro: respondeu, segurar: 20_000 }) }));
   assert.equal(r.texto, 'Pronto.');
@@ -1304,7 +1304,7 @@ test('entradaAberta: tempoMax depois do último result entrega a resposta; no me
   await assert.rejects(rodar(chat(dir, { tempoMax: 300, esperaDoFechamento: 2000, env: falso({ roteiro: meio }) })), /passou do tempo máximo/);
 });
 
-test('rodar esteira: processo vivo depois do último result para na folga, chama parar uma vez e a etapa volta', async (t) => {
+test('run pipeline: process alive after last result stops at slack, calls parar once and stage returns', async (t) => {
   const dir = pasta(t);
   let vezes = 0;
   const r = await rodar(base({ cwd: dir, esteira: true, esperaDoFechamento: 200, silencioMax: 4000, parar: () => { vezes++; }, env: falso({ roteiro: [{ esperarStdin: 'user' }, { escrever: RES('feito') }], segurar: 20_000 }) }));
@@ -1312,7 +1312,7 @@ test('rodar esteira: processo vivo depois do último result para na folga, chama
   assert.equal(vezes, 1);
 });
 
-test('perguntar_ao_agente (MCP equipe): o passo diz a quem, o detalhe é o pedido e o caminho do chamado entra no fim', () => {
+test('perguntar_ao_agente (MCP equipe): step says to whom, detail is request and called one path enters at end', () => {
   const f = criarFluxo({ agora: () => 1000 });
   const ini = f.linha(JSON.stringify({ type: 'assistant', message: { content: [{ type: 'tool_use', id: 'e1', name: 'mcp__equipe__perguntar_ao_agente', input: { agente: ' ZQ-B ', pedido: 'quanto falta?' } }] } })).filter((e) => e.tipo === 'passo');
   assert.deepEqual(ini.map((e) => [e.rotulo, e.detalhe]), [['Perguntei ao ZQ-B', 'quanto falta?']]);
@@ -1321,10 +1321,10 @@ test('perguntar_ao_agente (MCP equipe): o passo diz a quem, o detalhe é o pedid
   assert.deepEqual(fim.map((e) => [e.rotulo, e.detalhe, e.saida]), [['Perguntei ao ZQ-B', 'quanto falta? · ZQ-B perguntou ao ZQ-C', resposta]]);
 });
 
-// Linhas do claude 2.1.355 (22 dez 2026): sessão retomada com tarefa em segundo plano que morreu com o processo anterior. Antes de
-// ler o pedido ele abre um turno vazio para o aviso dela, com `result` próprio. Fechar ali matava o turno de verdade em 10 s.
+// Lines of claude 2.1.355 (22 Dec 2026): session resumed with a background task that died with the previous process. Before
+// reading the request it opens an empty turn for its notice, with own `result`. Closing there killed the real turn in 10 s.
 const AVISO_DE_TAREFA = linha({ type: 'result', subtype: 'success', is_error: false, num_turns: 0, stop_reason: null, result: '', session_id: 's', queued_turn_count: 0, origin: { kind: 'task-notification' } });
-for (const modo of ['esteira', 'entradaAberta']) test(`${modo}: o result do aviso de tarefa parada, antes do pedido ser lido, não encerra o turno`, async (t) => {
+for (const modo of ['esteira', 'entradaAberta']) test(`${modo}: result of stopped-task notice, before request is read, does not end turn`, async (t) => {
   const dir = pasta(t), registro = join(dir, 'r.jsonl'), eventos = [];
   const roteiro = [{ escrever: AVISO_DE_TAREFA }, { dormir: 100 }, { esperarStdin: 'user' }, { dormir: 900 }, { escrever: linha({ type: 'assistant', message: { id: 'b', content: [{ type: 'text', text: 'feito' }] } }) },
     { escrever: linha({ type: 'result', subtype: 'success', is_error: false, result: 'feito', session_id: 's', queued_turn_count: 0 }) }];
@@ -1335,14 +1335,14 @@ for (const modo of ['esteira', 'entradaAberta']) test(`${modo}: o result do avis
   assert.equal(eventos.filter((e) => e.tipo === 'resumo').length, 1, 'o aviso não vira um turno na tela');
 });
 
-test('o result do aviso de tarefa depois de o pedido ser lido conta como sempre', async (t) => {
+test('task notice result after request is read counts as always', async (t) => {
   const dir = pasta(t);
   const r = await rodar({ bin: process.execPath, binArgs: [FALSO], cwd: dir, texto: 'pedido', sessao: 's', primeira: false, settings: {}, temSystemdRun: false, esteira: true, silencioMax: 3000, esperaDoFechamento: 300,
     env: { FALSO_CLAUDE: JSON.stringify({ roteiro: [{ esperarStdin: 'user' }, { escrever: AVISO_DE_TAREFA }] }) } });
   assert.equal(r.texto, '');
 });
 
-test('saída por sinal de fora vira frase de falta de memória; as outras seguem com o código', () => {
+test('outside signal exit becomes out-of-memory sentence; others go on with code', () => {
   for (const c of [137, 143, null]) assert.match(motivoDaSaida(c), /falta de memória/);
   assert.equal(motivoDaSaida(1), 'o claude saiu com código 1');
 });

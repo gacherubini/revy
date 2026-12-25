@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Hook do Claude Code nas etapas de um card que ainda espera o plano aprovado: vale para a etapa e para os ajudantes dela.
-// Negar é sair com 2 e o motivo no stderr. Na dúvida, nega.
+// Claude Code hook for the stages of a card still waiting for the approved plan: applies to the stage and its helpers.
+// Denying is exiting with 2 and the reason on stderr. When in doubt, deny.
 import { porQueNao } from "./so-na-pasta.mjs";
 
 const negar = (motivo) => { process.stderr.write(`${motivo}\n`); process.exit(2); };

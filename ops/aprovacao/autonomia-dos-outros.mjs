@@ -1,25 +1,25 @@
-// Um agente não manda em outro que age sozinho (autonomia.mjs). A rotina, a skill e a instrução que um agente ligado segue são ordens
-// para ele: escritas por outro agente, vão para a fila e esperam o dono, mesmo na conversa do dono. Pela pergunta entre agentes não é
-// preciso: quem é chamado vale o mais restrito da corrente (ops/agente/delegacao.mjs). Rotina por evento e script já vão para a fila.
-// Memória, aprendizado e log ficam de fora: são o dia a dia de todos, e o que está escrito lá é fato, não ordem.
+// An agent does not command another that acts alone (autonomia.mjs). The routine, the skill and the instruction a turned-on agent follows are orders
+// to it: written by another agent, they go to the queue and wait for the owner, even in the owner's conversation. Through the question between agents it is not
+// needed: the called one is bound by the most restrictive in the chain (ops/agente/delegacao.mjs). Event routines and scripts already go to the queue.
+// Memory, learning and log stay out: they are everyone's daily business, and what is written there is fact, not order.
 import { posix } from "node:path";
 import { lerAgentes, REVY } from "../agente/agentes.mjs";
 import { urlDoBanco } from "../comum/banco.mjs";
 import { chaveDoAgente } from "./autonomia-banco.mjs";
 
 const ANOTACAO = /(^|\/)(MEMORY|USER|LEARNINGS|LOGS)\.md$/i;
-/** O arquivo diz a um agente o que fazer? Skill, documento da raiz do brain (RULES.md, AGENTS.md) e instruções de projeto. */
+/** Does the file tell an agent what to do? Skill, brain root document (RULES.md, AGENTS.md) and project instructions. */
 export function ehOrdem(caminho) {
   const c = posix.normalize(String(caminho ?? "").replace(/\\/g, "/").trim()).replace(/^\/+/, "");
   return !ANOTACAO.test(c) && (/^skills\//i.test(c) || !c.includes("/") || /(^|\/)(INSTRUCOES|AGENTE|AGENTS|CLAUDE)\.md$/i.test(c));
 }
 
 /**
- * Há agente ligado, além de `quem`? `quem`: o agente que escreve, ou null (não deu para saber: conta como outro). `so`: olha um
- * agente só. true, false, ou null com o banco fora.
+ * Is there a turned-on agent besides `quem`? `quem`: the agent writing, or null (could not tell: counts as another). `so`: looks at one
+ * agent only. true, false, or null with the database down.
  */
 export async function outroAgeSozinho({ raiz, banco, quem, so = null }) {
-  if (!urlDoBanco({ raiz })) return false; // instalação sem banco: ninguém consegue ligar
+  if (!urlDoBanco({ raiz })) return false; // installation without a database: nobody can turn on
   try {
     const todos = lerAgentes(raiz), ids = (so ? [so] : Object.keys(todos)).filter((id) => id !== quem && Object.hasOwn(todos, id));
     if (!ids.length) return false;
@@ -28,7 +28,7 @@ export async function outroAgeSozinho({ raiz, banco, quem, so = null }) {
   } catch { return null; }
 }
 
-/** A mudança de uma rotina: de quem ela é agora, contra quem pede. Com o banco fora, espera o dono. */
+/** A routine change: whose it is now, against who is asking. With the database down, waits for the owner. */
 export async function rotinaDeOutroLigado({ raiz, banco, quem, rotina }) {
   if (!rotina) return false;
   const dela = rotina.agente ?? REVY;

@@ -1,5 +1,5 @@
-// Executa o script de uma skill a pedido do agente (tool `rodar` do brain, spec seção 7): roda, registra o uso
-// e devolve texto. Também monta a ponte do nível 2 (somente leitura). Nível 3 sem aprovação da versão atual não roda.
+// Runs a skill's script at the agent's request (brain `rodar` tool, spec section 7): runs, records usage
+// and returns text. Also builds the level 2 bridge (read only). Level 3 without approval of the current version does not run.
 import { ehArriscada, precisaDeSim } from "../aprovacao/aprovacao.mjs";
 import { clienteMcp, cabecalhoDaConexao, criarLeituras as leiturasOauth } from "../conexoes/mcp-conexao.mjs";
 import { clienteComposio, criarLeituras as leiturasComposio, expandir, ErroDeUso } from "../conexoes/composio-mcp.mjs";
@@ -17,7 +17,7 @@ export const RECUSA = "tool não liberada para script";
 const objeto = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 const corta = (s, n) => (s.length > n ? `${s.slice(0, n)}\n… (cortado em ${n} caracteres)` : s);
 
-// Resultado de uma tool MCP: o conteúdo estruturado, ou o texto (JSON quando der).
+// Result of an MCP tool: the structured content, or the text (JSON when possible).
 function desembrulhar(r) {
   if (r?.isError) throw new Error("a tool respondeu com erro");
   if (r?.structuredContent !== undefined) return r.structuredContent;
@@ -26,8 +26,8 @@ function desembrulhar(r) {
   try { return JSON.parse(t); } catch { return t; }
 }
 
-// Composio com o módulo de pessoas ligado: o script só usa conta que `pessoa` pode usar (a da empresa e as dela), na mesma
-// regra do adaptador MCP por dono (criarLeituras manda `account`). Sem escolha e com várias: a da empresa, se for uma só; senão pede `conta`.
+// Composio with the people module on: the script only uses an account `pessoa` may use (the company's and their own), by the same
+// rule as the per-owner MCP adapter (criarLeituras sends `account`). Without a choice and with several: the company's, if there is only one; otherwise asks for `conta`.
 function leiturasDaPessoa(raiz, pessoa, { tools, chamar, toolkits }) {
   const appDe = Object.fromEntries(Object.entries(toolkits ?? {}).flatMap(([app, ts]) => ts.map((t) => [t, app])));
   const toolkitDe = (t) => appDe[t] ?? String(t).split("_")[0].toLowerCase();
@@ -47,8 +47,8 @@ function leiturasDaPessoa(raiz, pessoa, { tools, chamar, toolkits }) {
   };
 }
 
-// Ponte do nível 2: `<integração>__<tool>` (só dono, só as
-// leituras confirmadas em config/integracoes.json). Efeito ou fora da lista: lança. Tudo injetável, para teste.
+// Level 2 bridge: `<integration>__<tool>` (owner only, only the
+// reads confirmed in config/integracoes.json). Effect or off the list: throws. All injectable, for tests.
 export function ponteDaPessoa(raiz, pessoa, { env = process.env, buscar, pessoas, integracoes, clienteIntegracao } = {}) {
   const cache = new Map();
   return async (tool, params) => {
@@ -72,10 +72,10 @@ export function ponteDaPessoa(raiz, pessoa, { env = process.env, buscar, pessoas
   };
 }
 
-// Nível 3: a primeira execução de cada versão aprovada é ensaio; as outras copiam antes o que o script grava.
+// Level 3: the first run of each approved version is a rehearsal; the others first copy what the script writes.
 export async function executar(raiz, { pessoa, skill, acao, entrada, ponte, agora = Date.now() }) {
   let def = null, recusou = false;
-  try { def = scriptDaSkill(raiz, skill, acao); } catch { /* o runner devolve o erro */ }
+  try { def = scriptDaSkill(raiz, skill, acao); } catch { /* the runner returns the error */ }
   const nivel = def?.nivel ?? null;
   const uso = (resultado, modo = nivel === 3 ? "escrita" : "leitura") => registrarUso(raiz, { pessoa, alvo: `${skill}/${acao}`, tipo: "script", modo, resultado, args: entrada });
   const barrado = bloqueioDoScript(raiz, skill, acao);
@@ -100,5 +100,5 @@ export async function executar(raiz, { pessoa, skill, acao, entrada, ponte, agor
   return copia ? `${texto}\n(Antes de rodar, copiei o que o script grava para ${relative(raiz, copia).split(sep).join("/")}.)` : texto;
 }
 
-// O "sim" do nível 3 mora em ops/skills/scripts.mjs; reexportado aqui para quem já importava daqui.
+// The level 3 "yes" lives in ops/skills/scripts.mjs; re-exported here for those already importing from here.
 export { aprovadasDoScript, contarScript, liberarScript, revogarScript, simDoScript } from "./scripts.mjs";

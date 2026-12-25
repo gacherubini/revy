@@ -1,5 +1,5 @@
-// Máscara de segredo para o que vai à tela e ao banco (passos ao vivo). Dois filtros: os valores do
-// .env do workspace (8+ caracteres) e o que acharSegredos (ops/empresa/git-sync.mjs) reconhece.
+// Secret mask for what goes to the screen and the database (live steps). Two filters: the values in the
+// workspace .env (8+ characters) and what acharSegredos (ops/empresa/git-sync.mjs) recognizes.
 import { readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { acharSegredos } from "../empresa/git-sync.mjs";
@@ -7,11 +7,11 @@ import { raizDoWorkspace } from "./raizes.mjs";
 
 export const MASCARA = "•••";
 const MINIMO = 8;
-// Nome de variável com cara de segredo. AUTH não pega AUTHOR (GIT_AUTHOR_NAME é nome de gente, não segredo).
+// Variable names that look like a secret. AUTH does not catch AUTHOR (GIT_AUTHOR_NAME is a person's name, not a secret).
 const NOME_SECRETO = /KEY|TOKEN|SECRET|SEGREDO|PASS|SENHA|CHAVE|AUTH(?!OR)|COOKIE|CREDENTIAL/i;
-// URL pode embutir usuário e senha, ou um token no caminho (webhook) ou na query. Só o endereço de um site, sem nada
-// disso (GITHUB_SERVER_URL=https://github.com, o painel em http://127.0.0.1:8789), não é segredo: mascarado, todo
-// link para o site virava "•••/caminho".
+// A URL may embed user and password, or a token in the path (webhook) or query. Just a site's address, with none of
+// that (GITHUB_SERVER_URL=https://github.com, the dashboard at http://127.0.0.1:8789), is not a secret: masked, every
+// link to the site turned into "•••/path".
 const soEndereco = (v) => {
   try {
     const u = new URL(v);
@@ -19,7 +19,7 @@ const soEndereco = (v) => {
   } catch { return false; }
 };
 const ehSegredo = (nome, valor) => NOME_SECRETO.test(nome) || (/_URL$/i.test(nome) && !soEndereco(valor));
-const cache = new Map(); // caminho -> { mtime, valores }
+const cache = new Map(); // path -> { mtime, values }
 
 function valoresDe(texto) {
   const valores = [];
@@ -28,13 +28,13 @@ function valoresDe(texto) {
     if (!m || linha.trimStart().startsWith("#")) continue;
     let v = m[2].trim();
     if (/^(".*"|'.*')$/.test(v)) v = v.slice(1, -1);
-    else v = v.replace(/\s+#.*$/, "").trim(); // comentário no fim da linha, só em valor sem aspas
+    else v = v.replace(/\s+#.*$/, "").trim(); // comment at end of line, only on an unquoted value
     if (v.length >= MINIMO && ehSegredo(m[1], v)) valores.push(v);
   }
   return [...new Set(valores)];
 }
 
-// Valores do .env com 8+ caracteres, só de chave com nome de segredo (ou _URL que não é só o endereço de um site), sem aspas. Arquivo ausente: []. Relido quando o mtime muda.
+// .env values with 8+ characters, only from keys with a secret-like name (or _URL that is not just a site's address), unquoted. Missing file: []. Reread when mtime changes.
 export function segredosDoEnv(caminho) {
   try {
     const mtime = statSync(caminho).mtimeMs;
@@ -49,24 +49,24 @@ export function segredosDoEnv(caminho) {
   }
 }
 
-// Valores (8+ caracteres) das variáveis de ambiente do processo cujo nome parece segredo.
+// Values (8+ characters) of the process environment variables whose name looks like a secret.
 export function segredosDoProcesso(ambiente = process.env) {
   return [...new Set(Object.entries(ambiente).filter(([k, v]) => typeof v === "string" && v.length >= MINIMO && ehSegredo(k, v)).map(([, v]) => v))];
 }
 
 const envDoWorkspace = () => join(raizDoWorkspace(), ".env");
 
-// Lista padrão de quem registra passo ou devolve resposta: .env do workspace + ambiente do processo.
+// Default list for whoever records a step or returns a reply: workspace .env + process environment.
 export function segredosPadrao() {
   return [...new Set([...segredosDoEnv(envDoWorkspace()), ...segredosDoProcesso()])];
 }
 
 const CHAVE_PRIVADA = /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)/g;
 
-// acharSegredos só diz a linha e o tipo, não a posição: a linha inteira acusada vira •••.
+// acharSegredos only gives the line and the type, not the position: the whole flagged line becomes •••.
 export function mascarar(texto, segredos = []) {
   let saida = String(texto ?? "").replace(CHAVE_PRIVADA, MASCARA);
-  // Cada segredo também na forma escapada de JSON (aspas e barras), como sai de um JSON.stringify.
+  // Each secret also in its JSON-escaped form (quotes and backslashes), as it comes out of a JSON.stringify.
   const formas = new Set();
   for (const s of segredos) {
     if (typeof s !== "string" || s.length < MINIMO) continue;
@@ -74,7 +74,7 @@ export function mascarar(texto, segredos = []) {
     const json = JSON.stringify(s).slice(1, -1);
     if (json !== s) formas.add(json);
   }
-  // Mais longos primeiro: um segredo que contém outro não deixa resto.
+  // Longest first: a secret that contains another leaves no remainder.
   for (const s of [...formas].sort((a, b) => b.length - a.length)) saida = saida.split(s).join(MASCARA);
   const achadas = new Set(acharSegredos(saida).map((a) => a.linha));
   if (!achadas.size) return saida;

@@ -1,14 +1,14 @@
-// A pasta do brain vista por um agente: leitura do que é compartilhado e uma
-// fila de propostas no lugar da escrita. O agente não tem write nesta pasta; o
-// que ele propõe só entra no arquivo depois do "sim" do dono (aprovar).
-// A fila mora no banco (ops/empresa/fila.mjs): propor, aprovar, recusar e expirar são assíncronos.
+// The brain folder seen by an agent: reading of what is shared and a
+// proposal queue in place of writing. The agent has no write in this folder; what
+// it proposes only goes into the file after the owner's "yes" (approve).
+// The queue lives in the database (ops/empresa/fila.mjs): propose, approve, refuse and expire are asynchronous.
 //
-// Quem chama decide a pessoa: o servidor MCP passa a do ambiente dele, nunca um
-// argumento vindo do modelo.
+// The caller decides the person: the MCP server passes the one from its environment, never an
+// argument coming from the model.
 //
 //   node ops/empresa/brain.mjs fila
-//   node ops/empresa/brain.mjs aprovar <id> --por <pessoa> [--sem-sync]
-//   node ops/empresa/brain.mjs recusar <id> --por <pessoa> [--motivo "..."]
+//   node ops/empresa/brain.mjs aprovar <id> --por <person> [--sem-sync]
+//   node ops/empresa/brain.mjs recusar <id> --por <person> [--motivo "..."]
 import { createHash, randomBytes } from "node:crypto";
 import { diferenca } from "../comum/diff.mjs";
 import { linhasDoCaso, linhasDosCasos } from "../comum/fila-modelo.mjs";
@@ -47,8 +47,8 @@ import { relativo, arquivoCrons, arquivoPessoas, PASTAS_INTERNAS } from "../comu
 import { raizDoWorkspace } from "../comum/raizes.mjs";
 import { fuso } from "../comum/fuso.mjs";
 
-// O que um agente alcança. Área privada, fila, segredos e código ficam de fora
-// por não estarem aqui, e não por uma lista do que é proibido.
+// What an agent reaches. Private area, queue, secrets and code stay out
+// by not being here, and not by a list of what is forbidden.
 const PASTAS = ["Spaces", "Projects", "Resources", "Skills", "Archives"];
 const ARQUIVO_DE_RAIZ = /^[A-Z][A-Z_]*\.md$/;
 const PRAZO_MS = 72 * 60 * 60 * 1000;
@@ -61,17 +61,17 @@ const MAX_LINHAS_RASCUNHO = 80;
 const MAX_DESTINOS = 10;
 const MAX_DESTINO = 80;
 const MAX_NOME_CRON = 60;
-// CR, LF, ESC e afins: no rascunho do dono, uma sequência dessas pode esconder ou trocar o destino.
-// Inclui os controles de direção do texto (U+202A-202E, U+2066-2069), que trocam a ordem do que se lê.
+// CR, LF, ESC and the like: in the owner's draft, a sequence of these can hide or swap the destination.
+// Includes the text direction controls (U+202A-202E, U+2066-2069), which swap the order of what is read.
 const CONTROLE = /[\u0000-\u001f\u007f-\u009f\u2028\u2029\u202a-\u202e\u2066-\u2069]/;
-// Igual, mas deixa passar LF e TAB: o conteúdo de uma skill tem várias linhas.
+// The same, but lets LF and TAB pass: a skill's content has several lines.
 const CONTROLE_MENOS_QUEBRA = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u2028\u2029\u202a-\u202e\u2066-\u2069]/;
 const CONTROLE_GLOBAL = new RegExp(CONTROLE.source, "g");
 const MAX_NOME_SKILL = 64;
 const SLUG = /^[a-z][a-z0-9-]*$/;
 
-// Todo texto que um agente propõe e o dono lê no rascunho passa por aqui: um
-// tipo novo de proposta não esquece de recusar controle. `campo` entra na mensagem.
+// Every text an agent proposes and the owner reads in the draft goes through here: a
+// new proposal type does not forget to refuse controls. `campo` goes into the message.
 function exigirSemControle(valor, campo, { multilinha = false } = {}) {
   if ((multilinha ? CONTROLE_MENOS_QUEBRA : CONTROLE).test(valor)) {
     throw new Error(`${campo}: ${multilinha ? "sem caracteres de controle (só quebra de linha e tab)" : "uma linha só, sem caracteres de controle"}`);
@@ -82,9 +82,9 @@ function recusa() {
   return new Error("fora do alcance");
 }
 
-// No Windows, "pasta::$INDEX_ALLOCATION", "arquivo::$DATA", "pasta." e "pasta " abrem o mesmo item que "pasta" e
-// escapam de um filtro que compara o nome. Nome de verdade nunca tem ":" nem termina em ponto ou espaço.
-// Só vale com a memória por projeto ligada (memoria-projetos.mjs); desligada, o filtro é o de antes.
+// On Windows, "pasta::$INDEX_ALLOCATION", "arquivo::$DATA", "pasta." and "pasta " open the same item as "pasta" and
+// escape a filter comparing the name. A real name never has ":" nor ends in a dot or space.
+// Only applies with per-project memory on (memoria-projetos.mjs); off, the filter is the previous one.
 const NOME_ESTRANHO = /[:<>"|?*]|[. ]$/;
 
 function relativoPermitido(rel, raiz) {
@@ -95,39 +95,39 @@ function relativoPermitido(rel, raiz) {
   return partes.length === 1 ? ARQUIVO_DE_RAIZ.test(partes[0]) || PASTAS.includes(partes[0]) : PASTAS.includes(partes[0]);
 }
 
-// Devolve { rel, abs } de um caminho permitido, ou lança. Confere duas vezes: o
-// caminho pedido e, se existir, o caminho real, para link não servir de atalho.
-// `total` (só a coleta de fatos, via propor com alcanceTotal) pula o podeVer: o resto das regras fica.
-// `motor` (só na leitura) deixa o arquivo de uma skill do motor valer quando o workspace não tem o SKILL.md dela.
+// Returns { rel, abs } of an allowed path, or throws. Checks twice: the
+// requested path and, if it exists, the real path, so a link cannot serve as a shortcut.
+// `total` (only the fact collection, via propor with alcanceTotal) skips podeVer: the rest of the rules stay.
+// `motor` (only on reading) lets the file of an engine skill count when the workspace has no SKILL.md of it.
 function resolver(raiz, pessoa, caminho, { total = false, motor = false } = {}) {
   exigirPessoa(pessoa);
   if (typeof caminho !== "string") throw recusa();
   let limpo = caminho.trim().replaceAll("\\", "/");
-  // Uma barra na frente é o jeito do modelo dizer "da raiz"; duas é caminho de rede e segue recusado.
+  // A leading slash is the model's way of saying "from the root"; two is a network path and stays refused.
   if (/^\/(?!\/)/.test(limpo) && memoriaProjetosLigada(raiz)) limpo = limpo.slice(1);
   if (!limpo || CONTROLE.test(limpo) || limpo.startsWith("/") || /^[A-Za-z]:/.test(limpo)) throw recusa();
   const rel = posix.normalize(limpo).replace(/\/$/, "");
   if (rel.startsWith("..") || !relativoPermitido(rel, raiz)) throw recusa();
-  // Projeto que o agente não vê responde como o que não existe, e nem o nome vaza.
+  // A project the agent does not see answers like one that does not exist, and not even the name leaks.
   if (!total && !veNoPedido(raiz, rel)) throw new Error(`não existe: ${rel}`);
   if (!total && !podeVer(raiz, pessoa, rel)) throw recusa();
   const doMotor = motor ? arquivoDoMotor(raiz, rel) : null;
   if (doMotor) return { rel, abs: doMotor, doMotor: true };
   const abs = join(raiz, rel);
   if (existsSync(abs)) {
-    // `.native` devolve o nome canônico do disco: o apelido 8.3 do Windows ("PROJET~1") vira o nome de verdade.
+    // `.native` returns the canonical disk name: Windows' 8.3 alias ("PROJET~1") becomes the real name.
     const real = relative(realpathSync.native(raiz), realpathSync.native(abs)).split(sep).join("/");
     if (real.startsWith("..") || !relativoPermitido(real, raiz) || (!total && !podeVer(raiz, pessoa, real))) throw recusa();
   }
   return { rel, abs };
 }
 
-// Sem olhar a caixa: em disco que não a distingue (Windows, Mac), `_INDICE.md` abre o mesmo arquivo.
+// Case-insensitively: on a disk that does not distinguish it (Windows, Mac), `_INDICE.md` opens the same file.
 const ehIndice = (rel) => /(^|\/)_indice\.md$/i.test(rel);
-// Quem lê o índice sem as linhas de alguns projetos não o escreve: gravaria o arquivo sem elas.
+// Whoever reads the index without the lines of some projects does not write it: they would write the file without them.
 const indicePartido = (raiz, rel) => ehIndice(rel) && restritoNoPedido(raiz);
 
-// Caminho absoluto de um arquivo da pasta do brain, com as mesmas regras do `ler`.
+// Absolute path of a brain folder file, with the same rules as `ler`.
 export function caminhoDaEmpresa(raiz, pessoa, caminho) {
   const { rel, abs } = resolver(raiz, pessoa, caminho, { motor: true });
   if (!existsSync(abs) || !statSync(abs).isFile()) throw new Error(`não existe: ${rel}`);
@@ -141,7 +141,7 @@ export function ler(raiz, pessoa, caminho) {
   return rel === "SKILLS.md" ? indiceDeSkills(raiz, texto) : texto;
 }
 
-// Texto de um arquivo da empresa; um _indice.md sai sem as linhas de projeto alheio.
+// Text of a company file; a _indice.md comes out without the lines of others' projects.
 export function textoDe(raiz, pessoa, abs) {
   const texto = readFileSync(abs, "utf8");
   if (!ehIndice(abs.split(sep).join("/"))) return texto;
@@ -158,7 +158,7 @@ export function listar(raiz, pessoa, pasta = "") {
     return linhas.sort().join("\n");
   }
   const { rel, abs } = resolver(raiz, pessoa, pasta);
-  // Pasta do workspace só com LOGS.md/LEARNINGS.md de skill do motor que não está visível (módulo desligado): não é skill.
+  // Workspace folder with only LOGS.md/LEARNINGS.md of an engine skill that is not visible (module off): it is not a skill.
   const soLog = (n) => rel === "Skills" && pastaSoComLog(raiz, n) && origemDaSkill(raiz, n) === null;
   const doMotor = itensDoMotor(raiz, rel);
   if (doMotor && !existsSync(join(abs, "_indice.md"))) {
@@ -168,8 +168,8 @@ export function listar(raiz, pessoa, pasta = "") {
   if (!existsSync(abs) || !statSync(abs).isDirectory()) throw new Error(`não existe: ${rel}`);
   const indice = join(abs, "_indice.md");
   if (existsSync(indice)) {
-    // Índice só com o cabeçalho (pasta recém-criada): diz que está vazia, em vez de devolver o texto-modelo e o
-    // modelo achar que a listagem falhou. Só com a memória por projeto ligada.
+    // Index with only the header (newly created folder): says it is empty, instead of returning the template text and the
+    // model thinking the listing failed. Only with per-project memory on.
     if (memoriaProjetosLigada(raiz) && !/^\s*[-*] /m.test(readFileSync(indice, "utf8"))) return "(vazia: nenhum item guardado nesta pasta)";
     return textoDe(raiz, pessoa, indice);
   }
@@ -177,12 +177,12 @@ export function listar(raiz, pessoa, pasta = "") {
 }
 
 // ---------------------------------------------------------------------------
-// Fila de propostas
+// Proposal queue
 // ---------------------------------------------------------------------------
-// Uma fila por raiz, aberta no primeiro uso. Os testes trocam por filaEmMemoria() com usarFila.
+// One queue per root, opened on first use. Tests swap it for filaEmMemoria() with usarFila.
 const filas = new Map();
 export function usarFila(raiz, fila) { filas.set(resolve(raiz), fila); }
-// Sem banco configurado não há fila: o timer pula os passos dela em vez de alertar a cada rodada.
+// Without a configured database there is no queue: the timer skips its steps instead of alerting every run.
 export function temFila(raiz) {
   return filas.has(resolve(raiz)) || Boolean(urlDoBanco({ raiz }));
 }
@@ -211,7 +211,7 @@ function palavras(texto) {
   return new Set(semAcento.match(/[a-z0-9]{4,}/g) ?? []);
 }
 
-// Linhas do destino que falam do mesmo assunto, para o dono ver o conflito.
+// Destination lines speaking of the same subject, for the owner to see the conflict.
 function parecidas(conteudo, texto) {
   const alvo = palavras(texto);
   return conteudo.split(/\r?\n/).filter((l) => {
@@ -229,7 +229,7 @@ function exigirSemSegredo(...textos) {
   if (textos.some((t) => acharSegredos(t).length)) throw new Error("parece conter segredo: não entra em arquivo");
 }
 
-// `ignorar`: a proposta que a nova vai trocar não ocupa vaga.
+// `ignorar`: the proposal the new one will replace takes no slot.
 async function exigirVaga(raiz, pessoa, ignorar = null, { naConversa = false } = {}) {
   if ((await pendentes(raiz)).filter((p) => p.pessoa === pessoa && p.id !== ignorar).length >= MAX_PENDENTES) {
     throw new Error(naConversa && ehDono(raiz, pessoa)
@@ -242,13 +242,13 @@ function novoId(agora) {
   return `${agora.toString(36)}-${randomBytes(3).toString("hex")}`;
 }
 
-// A proposta só existe depois de gravada no banco: quem chama responde "enviada" só se isto voltar.
+// The proposal only exists after saved in the database: the caller answers "sent" only if this returns.
 function gravarPendente(raiz, proposta) {
   return filaDe(raiz).inserir(proposta);
 }
 
-// `prova` (opcional, da reflexão noturna): a pergunta que deu errado e um trecho da resposta errada.
-// Aprovada a correção, vira um caso em config/evals-aprendizado.json: a mesma pergunta não repete o erro.
+// `prova` (optional, from the nightly reflection): the question that went wrong and a piece of the wrong answer.
+// Once the correction is approved, it becomes a case in config/evals-aprendizado.json: the same question does not repeat the error.
 const MAX_PROVA = 300;
 function validarProva(prova) {
   if (prova === undefined || prova === null) return null;
@@ -264,7 +264,7 @@ const escaparRegex = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 function gravarProva(raiz, proposta, agora) {
   const arquivo = join(raiz, CASOS_APRENDIDOS);
   let casos = [];
-  try { casos = JSON.parse(readFileSync(arquivo, "utf8")); } catch { /* primeiro caso */ }
+  try { casos = JSON.parse(readFileSync(arquivo, "utf8")); } catch { /* first case */ }
   casos.push({ grupo: "aprendizado", nome: `correção ${proposta.id}: ${proposta.prova.pergunta.slice(0, 60)}`, perfil: "evadmin", pergunta: proposta.prova.pergunta, espera: { naoCitar: [escaparRegex(proposta.prova.erro)] }, aprovadoEm: new Date(agora).toISOString() });
   mkdirSync(dirname(arquivo), { recursive: true });
   gravarAtomico(arquivo, JSON.stringify(casos, null, 2) + "\n");
@@ -275,29 +275,29 @@ const semAcento = (t) => t.toLowerCase().normalize("NFKD").replace(/[\u0300-\u03
 export const precisaSim = (tipo, nivel) => nivel === "fora" || ["contato", "contrato", "regra"].includes(tipo);
 export function nivelDaFonte(raiz, fonte) {
   let cfg = {};
-  try { cfg = JSON.parse(readFileSync(join(raiz, "config/fontes-nivel.json"), "utf8")); } catch { /* sem config: tudo fora */ }
+  try { cfg = JSON.parse(readFileSync(join(raiz, "config/fontes-nivel.json"), "utf8")); } catch { /* without config: all off */ }
   const chave = semAcento(String(fonte ?? "").trim().split(/\s+/)[0]);
   return Object.hasOwn(cfg, chave) ? cfg[chave] : "fora";
 }
 
-// `link`, `conferido`, `substitui` e `alcanceTotal` são da coleta de fatos (pessoa "coleta", que não colabora em projeto
-// nenhum); o MCP do agente não os repassa. `alcanceTotal` só pula o podeVer, e a aprovação o respeita.
+// `link`, `conferido`, `substitui` and `alcanceTotal` belong to the fact collection (person "coleta", which collaborates on no
+// project); the agent MCP does not pass them on. `alcanceTotal` only skips podeVer, and approval respects it.
 export async function propor(raiz, { pessoa, caminho, texto, tipo, ate, fonte, link, conferido = true, substitui, alcanceTotal = false, prova, caso, agora = Date.now() }) {
   exigirPessoa(pessoa);
-  // Só a coleta alcança projeto fechado: de outra pessoa a flag é ignorada (a pessoa passa pelo podeVer de sempre).
+  // Only the collection reaches a closed project: from anyone else the flag is ignored (the person goes through the usual podeVer).
   const total = alcanceTotal === true && pessoa === PESSOA_COLETA;
   const { rel, abs } = resolver(raiz, pessoa, caminho, { total, motor: true });
   if (!rel.endsWith(".md") || (existsSync(abs) && !statSync(abs).isFile()) || indicePartido(raiz, rel)) throw recusa();
   if (typeof texto !== "string" || !texto.trim()) throw new Error("texto vazio");
-  // Antes de qualquer regex: a limpeza abaixo varre o texto inteiro, e um texto de centenas de KB travava o processo.
+  // Before any regex: the cleanup below sweeps the whole text, and a text of hundreds of KB froze the process.
   if (texto.length > MAX_TEXTO * 4 && memoriaProjetosLigada(raiz)) throw new Error(`texto longo demais (máximo ${MAX_TEXTO} caracteres)`);
   exigirSemControle(texto.trim(), "a proposta");
-  // O fato, a skill e a edição saem sem o que a tela não mostra: o que se guarda é o que o dono lê.
+  // The fact, the skill and the edit come out without what the screen does not show: what is saved is what the owner reads.
   texto = soVisivel(texto);
   if (!texto.trim()) throw new Error("texto vazio");
-  // O modelo às vezes manda a linha pronta ("- 2026-11-09 [decisão · x]: frase (via @ana)"); a tool já põe data,
-  // etiqueta e autor, então tiro o que ele repetiu. Data solta no começo pode ser o próprio fato: só sai se veio
-  // com etiqueta ou com "(via @...)". Só com a memória por projeto ligada.
+  // The model sometimes sends the ready line ("- 2026-11-09 [decisão · x]: sentence (via @ana)"); the tool already adds date,
+  // label and author, so I remove what it repeated. A loose date at the start may be the fact itself: only goes if it came
+  // with a label or with "(via @...)". Only with per-project memory on.
   const bruto = texto.trim().replace(/^-\s*/, "");
   const jaMontada = memoriaProjetosLigada(raiz) && (/^\d{4}-\d{2}-\d{2}\s*\[[^\]\n]*\]\s*:/.test(bruto) || /\(via @[^)\n]*\)\s*(?:\(conf\. [^)\n]*\)\s*)?$/.test(bruto));
   const limpo = (jaMontada
@@ -315,8 +315,8 @@ export async function propor(raiz, { pessoa, caminho, texto, tipo, ate, fonte, l
   } else if (caso) {
     throw new Error("caso só vale para Skills/<nome>/SKILL.md");
   }
-  // Linha solta num arquivo de skill do motor criaria no workspace um arquivo só com ela (um SKILL.md assim
-  // esconderia o do motor). Só LOGS.md e LEARNINGS.md, que são sempre do workspace, recebem linha.
+  // A loose line in an engine skill file would create in the workspace a file with only it (a SKILL.md like that
+  // would hide the engine's). Only LOGS.md and LEARNINGS.md, which are always the workspace's, receive a line.
   const daSkill = rel.match(/^Skills\/([a-z0-9-]+)\/(.+)$/);
   if (!caso && daSkill && origemDaSkill(raiz, daSkill[1]) === "motor" && !SO_DO_WORKSPACE.includes(daSkill[2])) throw recusa();
   if (tipo !== undefined && !TIPOS.includes(tipo)) throw new Error(`tipo inválido: use ${TIPOS.join(", ")}`);
@@ -330,7 +330,7 @@ export async function propor(raiz, { pessoa, caminho, texto, tipo, ate, fonte, l
 
   const linha = tipo
     ? escreverFato({ data: dataDe(agora), tipo, ate: ate ?? null, fonte: fonte?.trim() || null, link: link ?? null, conferido: conferido !== false, substituido: null, resolvido: null, texto: limpo, autor: pessoa, conf: null })
-    // Fato sem tipo de MEMORY.md nasce confirmado hoje: "(conf. AAAA-MM-DD)" (ops/empresa/memoria.mjs).
+    // A MEMORY.md type-less fact is born confirmed today: "(conf. YYYY-MM-DD)" (ops/empresa/memoria.mjs).
     : ((l) => (ehMemoria(rel) ? comConf(l, dataDe(agora)) : l))(`- ${dataDe(agora)}: ${limpo} (via @${pessoa})`);
   const proposta = {
     id: novoId(agora),
@@ -350,9 +350,9 @@ export async function propor(raiz, { pessoa, caminho, texto, tipo, ate, fonte, l
   return proposta;
 }
 
-// Uma skill inteira: o arquivo e a linha na tabela do SKILLS.md só entram na aprovação.
-// No gateway cada perfil vê a tool com o próprio nome (`brain_ana__propor`). O que vai para um
-// arquivo que todos leem leva o nome comum, senão a skill escrita por um só serve para ele.
+// A whole skill: the file and the row in the SKILLS.md table only go in on approval.
+// In the gateway each profile sees the tool with its own name (`brain_ana__propor`). What goes into a
+// file everyone reads takes the common name, otherwise a skill written by one only works for them.
 const nomeComumDasTools = (texto) => texto.replace(/\bbrain_[a-z0-9-]+__/g, "brain__");
 
 export async function proporSkill(raiz, { pessoa, nome, quando, conteudo, casos, agora = Date.now(), chamarModelo, semParecer = false, conversa = null, sessao = null }) {
@@ -361,8 +361,8 @@ export async function proporSkill(raiz, { pessoa, nome, quando, conteudo, casos,
   if (nome.length > MAX_NOME_SKILL) throw new Error(`nome longo demais (máximo ${MAX_NOME_SKILL} caracteres)`);
   if (origemDaSkill(raiz, nome) === "motor") throw new Error(`já existe a skill ${nome} (vem do motor: para mudar, proponha uma edição de Skills/${nome}/SKILL.md)`);
   if (existsSync(join(raiz, "Skills", nome)) && !pastaSoComLog(raiz, nome)) throw new Error(`já existe a skill ${nome}`);
-  // Pedido de ajuste na mesma conversa, pela mesma pessoa, troca a pendente; qualquer outro caso recusa.
-  // A antiga só sai da fila depois de a nova ser gravada: se a revisão ou o insert falharem, ela continua lá.
+  // An adjustment request in the same conversation, by the same person, replaces the pending one; any other case refuses.
+  // The old one only leaves the queue after the new one is saved: if review or insert fail, it stays there.
   const repetida = (await pendentes(raiz)).find((p) => p.tipo === "skill" && p.nome === nome);
   const anterior = repetida && conversa && repetida.pessoa === pessoa && repetida.conversa === conversa ? repetida : null;
   if (repetida && !anterior) throw new Error(`já há proposta pendente para a skill ${nome}`);
@@ -382,9 +382,9 @@ export async function proporSkill(raiz, { pessoa, nome, quando, conteudo, casos,
   exigirSemControle(JSON.stringify(casos), "casos", { multilinha: true });
   const contrato = problemasDaSkill({ nome, conteudo, casos });
   if (!contrato.ok) throw new Error(`a skill não passou no contrato: ${contrato.erros.join("; ")}`);
-  // Vaga antes da revisão paga: quem já está no limite não gasta chamada de modelo.
+  // Slot before the paid review: whoever is already at the limit spends no model call.
   await exigirVaga(raiz, pessoa, anterior?.id, { naConversa: !!conversa });
-  // Gravação direta do dono: o contrato acima é o gate; o parecer pago não decide mais nada.
+  // Direct write by the owner: the contract above is the gate; the paid opinion decides nothing any more.
   const parecer = semParecer ? { parecer: "", recomendacao: "direto", avisos: [] } : await revisarSkill({ nome, quando: q, conteudo, casos, ...(chamarModelo ? { chamarModelo } : {}) });
 
   const proposta = {
@@ -403,19 +403,19 @@ export async function proporSkill(raiz, { pessoa, nome, quando, conteudo, casos,
     estado: "pendente",
     ...(conversa ? { conversa, sessao: sessao ?? null } : {}),
   };
-  // O dono vê a proposta na própria conversa: o push do timer não repete.
+  // The owner sees the proposal in their own conversation: the timer push does not repeat.
   if (conversa && ehDono(raiz, pessoa)) proposta.avisadaEm = proposta.criadaEm;
   await gravarPendente(raiz, proposta);
   if (anterior) {
-    // Troca, não recusa: sem sinal de aprendizado. Se a antiga já foi resolvida no meio, a nova segue.
+    // Swaps, not refuses: no learning signal. If the old one was resolved midway, the new one goes on.
     await filaDe(raiz).descartar(anterior.id, { estado: "substituida", motivo: "ajustada na conversa", resolvidaEm: proposta.criadaEm, resolvidaPor: pessoa })
       .catch((e) => { if (!/não está pendente/.test(e.message)) throw e; });
   }
   return proposta;
 }
 
-// Um script de skill (spec seção 7): passa pela checagem (código, testes, revisão) antes de chegar ao dono.
-// Nível 3 pede dois "sim" de pessoas diferentes: um dono e um desenvolvedor.
+// A skill script (spec section 7): goes through the check (code, tests, review) before reaching the owner.
+// Level 3 asks two "yes" from different people: an owner and a developer.
 const MAX_SCRIPT = 32768;
 export async function proporScript(raiz, { pessoa, skill, acao, nivel, codigo, casos, dominios = [], tools = [], chaves = [], grava = [], agora = Date.now(), chamarModelo = chamarRevisor, rodarTestes }) {
   exigirPessoa(pessoa);
@@ -436,7 +436,7 @@ export async function proporScript(raiz, { pessoa, skill, acao, nivel, codigo, c
   exigirSemSegredo(codigo, casosTexto);
   if ((await pendentes(raiz)).some((p) => p.tipo === "script" && p.skill === skill && p.acao === acao)) throw new Error(`já há proposta pendente para o script ${skill}/${acao}`);
   const skillMd = readFileSync(md, "utf8");
-  comScriptDeclarado(skillMd, { acao, nivel, dominios, tools, chaves, grava }); // valida nível, dominios, tools, chaves e grava
+  comScriptDeclarado(skillMd, { acao, nivel, dominios, tools, chaves, grava }); // validates level, domains, tools, keys and writes
   await exigirVaga(raiz, pessoa);
 
   const r = await checarProposta({
@@ -468,8 +468,8 @@ export async function proporScript(raiz, { pessoa, skill, acao, nivel, codigo, c
 
 const sha256 = (texto) => createHash("sha256").update(texto).digest("hex");
 
-// O arquivo inteiro na versão nova. `base` amarra a proposta ao conteúdo que o
-// agente viu: se o arquivo mudar antes do "sim", a aprovação não sobrescreve.
+// The whole file in the new version. `base` ties the proposal to the content the
+// agent saw: if the file changes before the "yes", approval does not overwrite.
 export async function proporEdicao(raiz, { pessoa, caminho, conteudo, prova, agora = Date.now() }) {
   exigirPessoa(pessoa);
   const { rel, abs } = resolver(raiz, pessoa, caminho, { motor: true });
@@ -510,9 +510,9 @@ export async function proporEdicao(raiz, { pessoa, caminho, conteudo, prova, ago
   return proposta;
 }
 
-// "Ainda vale?" (ops/empresa/memoria.mjs): uma pendência para cada fato de MEMORY.md com a confirmação
-// vencida, aberta pelo timer antes da colheita semanal. Aprovar ("1, 3") renova o "(conf. ...)";
-// recusar abre a proposta de remoção da linha (ver `recusar`). Não conta no teto de pendências.
+// "Still valid?" (ops/empresa/memoria.mjs): one pending item for each MEMORY.md fact with expired
+// confirmation, opened by the timer before the weekly harvest. Approving ("1, 3") renews the "(conf. ...)";
+// refusing opens the removal proposal for the line (see `recusar`). Does not count in the pending cap.
 const AUTOR_CONFIRMACAO = "reflexao";
 export async function proporConfirmacoes(raiz, { agora = Date.now(), blame } = {}) {
   const abertas = new Set((await pendentes(raiz)).filter((p) => p.tipo === "confirmacao").map((p) => `${p.caminho}\n${p.linha}`));
@@ -526,8 +526,8 @@ export async function proporConfirmacoes(raiz, { agora = Date.now(), blame } = {
   return novas;
 }
 
-// Limpeza semanal (ops/empresa/limpeza.mjs): linha repetida vira edição que tira a cópia; arquivo parado vira
-// proposta de mover para Archives/. Só propõe; o que já está na fila não se repete.
+// Weekly cleanup (ops/empresa/limpeza.mjs): a repeated line becomes an edit removing the copy; a stale file becomes a
+// proposal to move to Archives/. Only proposes; what is already queued does not repeat.
 export async function proporLimpeza(raiz, { agora = Date.now(), achar = { repetidas, paradas } } = {}) {
   const abertas = new Set((await pendentes(raiz)).filter((p) => p.pessoa === AUTOR_CONFIRMACAO).map((p) => `${p.tipo}\n${p.caminho}`));
   const novas = [];
@@ -542,23 +542,23 @@ export async function proporLimpeza(raiz, { agora = Date.now(), achar = { repeti
   return novas;
 }
 
-// A fonte do GitHub é lida com o login `gh` do servidor (o GitHub do dono): quem não é dono não a dispara.
+// The GitHub source is read with the server `gh` login (the owner's GitHub): a non-owner does not trigger it.
 function exigirGithubSoDoDono(raiz, gatilho, pessoa) {
   if (gatilho.tipo === "github" && !ehDono(raiz, pessoa)) throw new Error("a fonte do GitHub lê com o login do dono: só o dono");
 }
-// Credencial dentro de URL (https://usuario:senha@host) não é pega por acharSegredos e iria para crons.json, que é commitado.
+// A credential inside a URL (https://user:password@host) is not caught by acharSegredos and would go to crons.json, which is committed.
 const URL_COM_CREDENCIAL = /[a-z][a-z0-9+.-]*:\/\/[^\/\s@]*@/i;
 function exigirSemSegredoDeEvento(texto) {
   if (URL_COM_CREDENCIAL.test(texto)) throw new Error("parece conter segredo: não entra em arquivo");
   exigirSemSegredo(texto);
 }
 
-// Um cron: quando rodar, o que pedir ao agente e quem recebe mensagem. Só a
-// aprovação grava; quem executa é ops/aprovacao/crons.mjs, lendo config/crons.json.
-// `nome` é opcional: o rótulo que o dono lê na lista de rotinas do painel.
-// `projeto` é opcional: amarra a rotina a um projeto que o proponente pode ver.
-// `acoes` são as tools com efeito que a rotina fará; aprovar o cron aprova essas (ops/aprovacao/rotinas.mjs).
-// `id` é opcional: o id de uma rotina da própria pessoa que esta proposta troca (a proposta guarda em `muda`).
+// A cron: when to run, what to ask the agent and who receives a message. Only the
+// approval writes; ops/aprovacao/crons.mjs runs it, reading config/crons.json.
+// `nome` is optional: the label the owner reads in the dashboard routine list.
+// `projeto` is optional: ties the routine to a project the proposer may see.
+// `acoes` are the tools with effect the routine will do; approving the cron approves them (ops/aprovacao/rotinas.mjs).
+// `id` is optional: the id of a routine of the person themselves that this proposal replaces (the proposal saves it in `muda`).
 const EVENTO_SO_LE = "rotina por evento não roda no agente que cuida das tarefas pelo chat: peça na conversa da Revy";
 export async function proporCron(raiz, opcoes = {}) {
   const { pessoa, horario, gatilho, executor, entrega, pedido, enviaPara = [], nome, projeto, acoes, id, agente, agora = Date.now(), ...desconhecidos } = opcoes;
@@ -568,15 +568,15 @@ export async function proporCron(raiz, opcoes = {}) {
   const temGatilho = gatilho !== undefined && gatilho !== null;
   const temExecutor = executor !== undefined && executor !== null;
   const temEntrega = entrega !== undefined && entrega !== null;
-  // Rotina por evento é uma instalação inteira (módulo): desligado, gatilho e executor são recusados juntos.
+  // An event routine is a whole installation feature (module): off, gatilho and executor are refused together.
   if ((temGatilho || temExecutor || temEntrega) && !moduloLigado("rotinasEvento", raiz)) throw new Error("rotina por evento não está ligada nesta instalação");
   if (temHorario && temGatilho) throw new Error("a rotina não pode ter horário e gatilho juntos");
   if (!temGatilho && (temExecutor || temEntrega)) throw new Error("executor e entrega só valem para rotina por evento (com gatilho)");
   const doAgente = validarAgenteDaRotina(raiz, agente, pessoa);
-  // A entrada do agente de Prospecção no gateway não tem tools: a rotina por evento dele não teria como rodar.
+  // The Prospecting agent's gateway entry has no tools: its event routine would have no way to run.
   if (temGatilho && chatLigado(raiz, doAgente)) throw new Error(EVENTO_SO_LE);
   if (temGatilho && doAgente && tipoDoAgente(lerAgentes(raiz)[doAgente]) === "prospeccao") throw new Error("rotina por evento não roda no agente de Prospecção: peça na conversa da Revy");
-  // Gatilho, executor e entrega passam pelos validadores do módulo; um campo inválido recusa a proposta inteira.
+  // Gatilho, executor and entrega go through the module validators; an invalid field refuses the whole proposal.
   const doEvento = temGatilho
     ? (() => {
         const g = validarGatilho(gatilho);
@@ -587,8 +587,8 @@ export async function proporCron(raiz, opcoes = {}) {
       })()
     : null;
   const normalizado = doEvento ? null : validarHorario(horario);
-  // "Muda minha rotina para 9:33" criava outra e a antiga seguia rodando. Com `id`, o "sim" troca a entrada
-  // daquela rotina, que mantém o id (e o histórico no crons.log), em vez de acrescentar uma ao lado.
+  // "Change my routine to 9:33" created another and the old one kept running. With `id`, the "yes" swaps the entry
+  // of that routine, which keeps the id (and history in crons.log), instead of adding one beside it.
   if (id !== undefined && id !== null && !cronsDe(raiz, pessoa).some((c) => c.id === id)) throw new Error("rotina a mudar não existe entre as suas: veja brain__crons");
   let doProjeto = null;
   if (projeto !== undefined && projeto !== null) {
@@ -612,7 +612,7 @@ export async function proporCron(raiz, opcoes = {}) {
     throw new Error(`enviaPara: cada item é uma linha de até ${MAX_DESTINO} caracteres, sem vazio e sem caracteres de controle`);
   }
   for (const d of destinos) { exigirSemControle(d, "enviaPara"); exigirSemTelefone(d); }
-  // O dono aprova a rotina pelo que lê na tela, e ela roda sem ninguém olhando: nada escondido.
+  // The owner approves the routine by what they read on screen, and it runs with nobody watching: nothing hidden.
   if ([p, rotulo, ...destinos].some(temInvisivel)) throw new Error(INVISIVEL);
   const comEfeito = validarAcoes(acoes);
   if (doEvento?.executor?.tipo === "claude-code" && comEfeito.length) throw new Error("acoes não valem com o executor Claude Code: o que ele pode fazer está no cartão");
@@ -634,7 +634,7 @@ export async function proporCron(raiz, opcoes = {}) {
     acoes: comEfeito,
     ...(riscos.length ? { riscos } : {}),
     ...(id ? { muda: id } : {}),
-    // Nascida no agente do chat das tarefas, que só lê: a rotina também só lê, mesmo que o chat seja desligado depois.
+    // Born in the tasks chat agent, which only reads: the routine also only reads, even if the chat is turned off later.
     ...(chatLigado(raiz, doAgente) ? { soLe: true } : {}),
     criadaEm: new Date(agora).toISOString(),
     estado: "pendente",
@@ -643,9 +643,9 @@ export async function proporCron(raiz, opcoes = {}) {
   return proposta;
 }
 
-// Um anexo que a pessoa recebeu (arquivos/recebido-*) vai para Projects/<slug>/arquivos/ pela fila
-// (spec do banco, seção 7). Só para projeto em que ela é colaboradora; a cópia acontece na aprovação,
-// e o hash amarra a proposta ao arquivo que ela viu.
+// An attachment the person received (arquivos/recebido-*) goes to Projects/<slug>/arquivos/ through the queue
+// (database spec, section 7). Only for a project where they collaborate; the copy happens on approval,
+// and the hash ties the proposal to the file they saw.
 const RECEBIDO = /^recebido-[\w.()-]{1,150}$/;
 export async function proporArquivo(raiz, { pessoa, arquivo, projeto, agora = Date.now() }) {
   exigirPessoa(pessoa);
@@ -659,7 +659,7 @@ export async function proporArquivo(raiz, { pessoa, arquivo, projeto, agora = Da
   if (!EXT_PROJETO.includes(ext)) throw new Error(`tipo não aceito no projeto: use ${EXT_PROJETO.join(", ")}`);
   const bytes = readFileSync(origem);
   if (bytes.length > MAX_REFERENCIA) throw new Error(`arquivo acima de ${MAX_REFERENCIA / 1048576} MB`);
-  // No projeto o nome perde o prefixo do anexo: recebido-2026-10-19-planta.pdf vira planta.pdf.
+  // In the project the name loses the attachment prefix: recebido-2026-10-19-planta.pdf becomes planta.pdf.
   const destino = nome.replace(/^recebido-(\d{4}-\d\d-\d\d-)?/, "") || nome;
   await exigirVaga(raiz, pessoa);
   const proposta = {
@@ -683,8 +683,8 @@ function exigirId(id) {
   if (typeof id !== "string" || !/^[a-z0-9-]+$/.test(id)) throw new Error("id inválido");
 }
 
-// A linha de correção entra no fim da seção Aprendizados, antes da próxima seção.
-// O marcador "o agente escreve aqui" sai na primeira correção; repetir não duplica.
+// The correction line goes at the end of the Aprendizados section, before the next section.
+// The "the agent writes here" marker goes on the first correction; repeating does not duplicate.
 function inserirAprendizado(texto, linha) {
   const linhas = texto.split(/\r?\n/);
   const inicio = linhas.findIndex((l) => temSecao(l, "Aprendizados"));
@@ -705,8 +705,8 @@ function inserirAprendizado(texto, linha) {
   return linhas.join("\n");
 }
 
-// Proposta com `substitui`: a linha velha ganha "substituído <data>". Casa exato e só a primeira;
-// se a linha já mudou, nada é marcado e a nova só entra. Fato único já é marcado pelo gravarFato.
+// Proposal with `substitui`: the old line gets "substituído <date>". Matches exactly and only the first;
+// if the line already changed, nothing is marked and the new one just goes in. A unique fact is already marked by gravarFato.
 function marcarSubstituida(texto, proposta) {
   if (!proposta.substitui || proposta.caso) return texto;
   const linhas = texto.split("\n");
@@ -719,22 +719,22 @@ function marcarSubstituida(texto, proposta) {
 
 const comQuebraFinal = (texto) => (texto.endsWith("\n") ? texto : `${texto}\n`);
 
-// O que cada tipo de proposta grava na aprovação; devolve os caminhos que mexeu.
-// Pendência sem `tipo` é de linha (as que já existiam antes das skills).
+// What each proposal type writes on approval; returns the paths it touched.
+// A pending item without `tipo` is a line one (those existing before skills).
 function aplicarLinha(raiz, proposta) {
-  // Confere de novo: a política pode ter mudado desde que a proposta entrou.
+  // Checks again: the policy may have changed since the proposal came in.
   const { rel, abs } = resolver(raiz, proposta.pessoa, proposta.caminho, { total: proposta.alcanceTotal === true });
   const mexidos = [rel];
   const skill = rel.match(/^Skills\/([a-z0-9-]+)\/SKILL\.md$/)?.[1];
-  // Correção de skill que vem do motor: o workspace não tem o SKILL.md, então o ramo de baixo lançaria
-  // "a skill não tem SKILL.md". Confere tudo em memória, depois traz a skill e grava no workspace.
+  // A correction of a skill coming from the engine: the workspace has no SKILL.md, so the branch below would throw
+  // "the skill has no SKILL.md". Check everything in memory, then bring the skill and write it in the workspace.
   if (proposta.caso && skill && origemDaSkill(raiz, skill) === "motor") return aplicarCasoNoMotor(raiz, proposta, { rel, abs, skill });
-  // Linha solta num arquivo de skill do motor criaria no workspace um arquivo só com ela (um SKILL.md assim
-  // esconderia o do motor). Só LOGS.md e LEARNINGS.md, que são sempre do workspace, recebem linha.
+  // A loose line in an engine skill file would create in the workspace a file with only it (a SKILL.md like that
+  // would hide the engine's). Only LOGS.md and LEARNINGS.md, which are always the workspace's, receive a line.
   const daSkill = rel.match(/^Skills\/([a-z0-9-]+)\/(.+)$/);
   if (!proposta.caso && daSkill && origemDaSkill(raiz, daSkill[1]) === "motor" && !SO_DO_WORKSPACE.includes(daSkill[2])) throw recusa();
 
-  // Lê e valida casos.json antes de escrever: falha aqui deixa o SKILL.md intacto.
+  // Reads and validates casos.json before writing: a failure here leaves SKILL.md intact.
   let casosArq = null;
   let listaCasos = null;
   if (proposta.caso) {
@@ -765,7 +765,7 @@ function aplicarLinha(raiz, proposta) {
     }
   }
 
-  // casos.json primeiro, SKILL.md por último: se a segunda escrita falhar, a linha não entrou.
+  // casos.json first, SKILL.md last: if the second write fails, the line did not go in.
   if (proposta.caso) {
     gravarAtomico(casosArq, JSON.stringify(listaCasos, null, 2) + "\n");
     mexidos.push(posix.join(posix.dirname(rel), "casos.json"));
@@ -780,7 +780,7 @@ function aplicarLinha(raiz, proposta) {
   return mexidos;
 }
 
-// A correção (linha em Aprendizados mais o caso de regressão) sobre a versão do motor, gravada na cópia do workspace.
+// The correction (Aprendizados line plus the regression case) over the engine version, written in the workspace copy.
 function aplicarCasoNoMotor(raiz, proposta, { rel, abs, skill }) {
   const validado = validarCasoRegressao(proposta.caso, skill);
   if (!validado.ok) throw new Error(`caso inválido: ${validado.erros.join("; ")}`);
@@ -813,7 +813,7 @@ function aplicarSkill(raiz, proposta) {
   const { rel, abs } = resolver(raiz, proposta.pessoa, `Skills/${nome}/SKILL.md`);
   if (origemDaSkill(raiz, nome) === "motor") throw new Error(`já existe a skill ${nome} (vem do motor: para mudar, proponha uma edição de Skills/${nome}/SKILL.md)`);
   if (existsSync(join(raiz, "Skills", nome)) && !pastaSoComLog(raiz, nome)) throw new Error(`já existe a skill ${nome}`);
-  // Lê e confere a tabela antes de gravar qualquer coisa.
+  // Reads and checks the table before writing anything.
   const tabela = join(raiz, "SKILLS.md");
   const linhas = existsSync(tabela) ? readFileSync(tabela, "utf8").split("\n") : [];
   const ultima = linhas.findLastIndex((l) => l.startsWith("|"));
@@ -828,9 +828,9 @@ function aplicarSkill(raiz, proposta) {
 }
 
 function aplicarEdicao(raiz, proposta) {
-  // Confere de novo o caminho e o estado do arquivo: falha aqui e continua pendente.
+  // Checks the path and file state again: fails here and stays pending.
   const { rel, abs } = resolver(raiz, proposta.pessoa, proposta.caminho);
-  // Arquivo de skill que vem do motor: a base é a do motor; a skill vem para o workspace e a edição grava lá.
+  // A skill file coming from the engine: the base is the engine's; the skill comes to the workspace and the edit writes there.
   const doMotor = arquivoDoMotor(raiz, rel);
   if (doMotor) {
     if (!rel.endsWith(".md")) throw recusa();
@@ -844,7 +844,7 @@ function aplicarEdicao(raiz, proposta) {
   return [rel];
 }
 
-// Move o arquivo para Archives/ no mesmo caminho e tira a linha dele do _indice.md da pasta de origem.
+// Moves the file to Archives/ on the same path and removes its line from the source folder's _indice.md.
 function aplicarArquivar(raiz, proposta) {
   const de = resolver(raiz, proposta.pessoa, proposta.caminho), para = resolver(raiz, proposta.pessoa, proposta.destino);
   if (!de.rel.endsWith(".md") || !para.rel.startsWith("Archives/") || !existsSync(de.abs) || !statSync(de.abs).isFile()) throw recusa();
@@ -862,7 +862,7 @@ function aplicarArquivar(raiz, proposta) {
   return mexidos;
 }
 
-// Grava o script, os casos e a declaração no SKILL.md (só a linha `scripts:` muda).
+// Writes the script, the cases and the declaration in SKILL.md (only the `scripts:` line changes).
 function aplicarConfirmacao(raiz, proposta, { agora }) {
   const { rel, abs } = resolver(raiz, proposta.pessoa, proposta.caminho);
   if (!ehMemoria(rel) || !existsSync(abs) || !statSync(abs).isFile()) throw recusa();
@@ -872,7 +872,7 @@ function aplicarConfirmacao(raiz, proposta, { agora }) {
   return [rel];
 }
 
-// Nível 3: estado/scripts-sim.json guarda quem aprovou esta versão (código, chaves e grava); sem isso ela não roda.
+// Level 3: estado/scripts-sim.json keeps who approved this version (code, keys and writes); without it it does not run.
 function aplicarScript(raiz, proposta, { agora, aprovacoes } = {}) {
   const { skill, acao, nivel, dominios, tools, chaves = [], grava = [], codigo, casos } = proposta;
   if (!NOME_SKILL.test(skill ?? "") || !NOME_ACAO.test(acao ?? "")) throw new Error("skill ou acao inválida");
@@ -890,7 +890,7 @@ function aplicarScript(raiz, proposta, { agora, aprovacoes } = {}) {
   return mexidos;
 }
 
-// Copia o anexo para o projeto. Arquivo mudado, sumido ou nome já usado: falha e continua pendente.
+// Copies the attachment to the project. File changed, gone or name already used: fails and stays pending.
 function aplicarArquivo(raiz, proposta) {
   const { pessoa, origem, projeto, destino } = proposta;
   if (!RECEBIDO.test(origem ?? "") || !podeVer(raiz, pessoa, `Projects/${projeto}`)) throw recusa();
@@ -906,8 +906,8 @@ function aplicarArquivo(raiz, proposta) {
   return [`Projects/${projeto}/arquivos/${destino}`];
 }
 
-// Só registra o cron aprovado; quem executa é o timer (ops/aprovacao/crons.mjs), lendo este arquivo.
-// Caminho direto sob a raiz: ops/ não passa por `resolver` e segue fora do alcance do agente.
+// Only records the approved cron; the timer runs it (ops/aprovacao/crons.mjs), reading this file.
+// A direct path under the root: ops/ does not go through `resolver` and stays out of the agent's reach.
 function aplicarCron(raiz, proposta, { por, agora, direto = false }) {
   const rel = relativo.crons;
   const arquivo = arquivoCrons(raiz);
@@ -920,14 +920,14 @@ function aplicarCron(raiz, proposta, { por, agora, direto = false }) {
   if (temHorario && temGatilho) throw new Error("a rotina não pode ter horário e gatilho juntos");
   if (!temGatilho && (temExecutor || temEntrega)) throw new Error("executor e entrega só valem para rotina por evento (com gatilho)");
   if (temGatilho && !moduloLigado("rotinasEvento", raiz)) throw new Error("rotina por evento não está ligada nesta instalação");
-  // O agente pode ter sido apagado entre a proposta e o "sim": falha clara, segue pendente.
-  // Proposta que muda uma rotina sem agente na proposta: a rotina segue no agente em que estava. O propor_cron manda o agente tirado do contexto (hook/env), nunca do modelo.
+  // The agent may have been deleted between the proposal and the "yes": clear failure, stays pending.
+  // A proposal that changes a routine without an agent in the proposal: the routine stays on the agent it was on. propor_cron sends the agent taken from context (hook/env), never from the model.
   const antiga = proposta.muda ? lista.findIndex((c) => c.id === proposta.muda && c.pessoa === pessoa) : -1;
   const agente = validarAgenteDaRotina(raiz, proposta.agente ?? (antiga >= 0 ? lista[antiga].agente : undefined), pessoa);
-  // Escrita direta do dono não tem o clique que aprovava as ações com efeito junto: a rotina nasce sem nenhuma
-  // liberada. Quando tentar uma, o executor pula e pergunta (ops/aprovacao/crons.mjs), e o "sim" libera (RULES.md 3).
+  // The owner's direct write has no click that approved the actions with effect along: the routine is born with none
+  // allowed. When it tries one, the runner skips and asks (ops/aprovacao/crons.mjs), and the "yes" allows (RULES.md 3).
   const acoes = direto ? [] : validarAcoes(proposta.acoes);
-  // Proposta guardada antes do validador estrito: falha aqui e continua pendente.
+  // A proposal saved before the strict validator: fails here and stays pending.
   const doEvento = temGatilho
     ? (() => {
         const gatilho = validarGatilho(proposta.gatilho);
@@ -940,20 +940,20 @@ function aplicarCron(raiz, proposta, { por, agora, direto = false }) {
     : null;
   if (doEvento?.executor?.tipo === "claude-code" && acoes.length) throw new Error("acoes não valem com o executor Claude Code: o que ele pode fazer está no cartão");
   const horario = doEvento ? null : validarHorario(proposta.horario);
-  // O projeto pode ter sido arquivado entre a proposta e o "sim": falha clara, segue pendente.
+  // The project may have been archived between the proposal and the "yes": clear failure, stays pending.
   if (projeto && (typeof projeto !== "string" || !lerProjeto(raiz, projeto))) throw new Error("projeto não encontrado");
-  // A versão amarra as ações aprovadas ao gatilho/horário, executor, entrega, pedido, enviaPara e projeto: editar zera.
+  // The version ties the approved actions to trigger/time, runner, delivery, request, enviaPara and project: editing zeroes.
   const versao = doEvento
     ? versaoDaRotina({ gatilho: doEvento.gatilho, executor: doEvento.executor, entrega: doEvento.entrega, pedido, enviaPara, projeto: projeto ?? null, agente })
     : versaoDaRotina({ horario, pedido, enviaPara, projeto: projeto ?? null, agente });
-  // Proposta que muda uma rotina: a entrada antiga (da mesma pessoa) sai e a nova ocupa o lugar dela, com o mesmo id.
+  // A proposal that changes a routine: the old entry (of the same person) leaves and the new one takes its place, with the same id.
   const entrada = {
     id: antiga >= 0 ? proposta.muda : id, pessoa,
     ...(nome ? { nome } : {}), ...(projeto ? { projeto } : {}), ...(agente ? { agente } : {}),
     ...(doEvento ? { gatilho: doEvento.gatilho, executor: doEvento.executor, entrega: doEvento.entrega } : { horario }),
     pedido, enviaPara, acoes, versao, arriscadas: {}, liberadas: [], aprovadoPor: por, aprovadoEm: new Date(agora).toISOString(),
   };
-  // Mudar pela conversa não religa a rotina que o dono desligou na tela.
+  // Changing through the conversation does not turn back on a routine the owner turned off on screen.
   if (antiga >= 0 && lista[antiga].ligada === false) entrada.ligada = false;
   if (temGatilho && antiga >= 0 && lista[antiga].soLe === true) throw new Error(EVENTO_SO_LE);
   if (proposta.soLe === true || (antiga >= 0 && lista[antiga].soLe === true)) entrada.soLe = true;
@@ -963,7 +963,7 @@ function aplicarCron(raiz, proposta, { por, agora, direto = false }) {
   return [rel];
 }
 
-// Os crons aprovados desta pessoa. No pedido de um agente que não vê todos os projetos, só os dele: o pedido de outro conta o projeto.
+// This person's approved crons. At the request of an agent that does not see all projects, only its own: another's request tells the project.
 export function cronsDe(raiz, pessoa) {
   return lerCrons(raiz).filter((c) => c.pessoa === pessoa && doAgenteNoPedido(raiz, c));
 }
@@ -979,7 +979,7 @@ export function ehDono(raiz, pessoa) {
   }
 }
 
-// Nível 3: um dono e um desenvolvedor, pessoas diferentes. Quem é as duas coisas conta uma vez só.
+// Level 3: an owner and a developer, different people. Whoever is both counts only once.
 function fechaDonoEDev(aprovacoes) {
   const tem = (a, papel) => a.papel.split("+").includes(papel);
   return aprovacoes.some((a, i) => tem(a, "dono") && aprovacoes.some((b, j) => i !== j && tem(b, "desenvolvedor")));
@@ -988,14 +988,14 @@ function fechaDonoEDev(aprovacoes) {
 export async function aprovar(raiz, id, { por, agora = Date.now(), peloPainel = false, direto = false }) {
   exigirPessoa(por);
   exigirId(id);
-  // Escrita direta não muda a rotina de outro agente que age sozinho: quem chama manda à fila (brain-mcp.mjs), e aqui é a trava.
+  // A direct write does not change the routine of another agent that acts alone: the caller sends it to the queue (brain-mcp.mjs), and here is the lock.
   if (direto) {
     const p = await filaDe(raiz).carregar(id);
     if (p?.tipo === "cron" && p.muda && (await rotinaDeOutroLigado({ raiz, banco: naTabela(bancoDe(raiz)), quem: p.agente ?? REVY, rotina: cronsDe(raiz, p.pessoa).find((c) => c.id === p.muda) }))) throw new Error("a rotina é de outro agente, que age sozinho: o dono confirma no painel");
   }
   return filaDe(raiz).resolver(id, (proposta) => {
-    // O clique do dono no painel vale como o "sim", mesmo em pedido que saiu do chat dele.
-    // Quem tem papel de dono (config/pessoas.json) também aprova o próprio pedido: decisão de 10 out 2026.
+    // The owner's click on the dashboard counts as the "yes", even on a request that came from their chat.
+    // Whoever has the owner role (config/pessoas.json) also approves their own request: decision of 10 Oct 2026.
     if (!peloPainel && por === proposta.pessoa && !ehDono(raiz, por)) throw new Error("ninguém aprova o próprio pedido");
     let aprovacoes;
     if (proposta.tipo === "script" && proposta.nivel === 3) {
@@ -1018,9 +1018,9 @@ export async function aprovar(raiz, id, { por, agora = Date.now(), peloPainel = 
   });
 }
 
-// A mensagem do commit de uma proposta aprovada: inglês, pelo tipo, montada aqui e não pelo modelo. Não cita agente nem
-// pessoa: o commit sai como o dono (git-sync lê config/identidade-git.json), seja qual for a pessoa que propôs.
-// Nome livre (o da rotina) só entra se for uma linha curta; senão vale o id.
+// The commit message of an approved proposal: English, by type, built here and not by the model. It cites no agent or
+// person: the commit goes out as the owner (git-sync reads config/identidade-git.json), whoever the proposing person is.
+// A free name (the routine's) only goes in if it is a short line; otherwise the id counts.
 const curto = (texto, reserva) => (typeof texto === "string" && texto.trim() && texto.length <= 50 && !CONTROLE.test(texto) ? texto.trim() : reserva);
 const MENSAGEM = {
   linha: (p) => `Update ${p.mexidos?.[0] ?? p.caminho}`,
@@ -1039,8 +1039,8 @@ export function mensagemDaProposta(p) {
   return `Update ${m.slice(0, 3).join(", ")}${m.length > 3 ? ` (+${m.length - 3})` : ""}`;
 }
 
-// Commita só o que a proposta mexeu. "feito" (commit novo), "sem-mudanca" (nada a commitar), "pendente" (git ocupado: o timer
-// commita depois), "sem-git" (a pasta não é um repositório) ou "falhou" (git quebrado: o arquivo está gravado, o commit não).
+// Commits only what the proposal touched. "feito" (new commit), "sem-mudanca" (nothing to commit), "pendente" (git busy: the timer
+// commits later), "sem-git" (the folder is not a repository) or "falhou" (broken git: the file is written, the commit is not).
 function commitarProposta(raiz, final, sincronizar) {
   try {
     const r = sincronizar({ raiz, mensagem: mensagemDaProposta(final), apenas: final.mexidos });
@@ -1051,10 +1051,10 @@ function commitarProposta(raiz, final, sincronizar) {
   }
 }
 
-// Aprovação direta (spec de 29 nov 2026, Parte 3): o dono não clica no que o próprio agente propõe.
-// A proposta nasce na fila (fica a trilha no banco), é aprovada na hora por quem pediu e o commit sai só com o
-// que ela mexeu, como o dono e com a mensagem da proposta. Falhou ao aplicar: a proposta é recusada, nada fica pendente.
-// Git ocupado ou fora do ar: o arquivo está gravado e o commit sobra para a próxima rodada do timer.
+// Direct approval (spec of 29 Nov 2026, Part 3): the owner does not click on what their own agent proposes.
+// The proposal is born in the queue (the trail stays in the database), is approved at once by whoever asked and the commit goes out only with what
+// it touched, as the owner and with the proposal message. Failed to apply: the proposal is refused, nothing stays pending.
+// Git busy or down: the file is written and the commit is left for the timer's next run.
 export async function gravarNaHora(raiz, proposta, { agora = Date.now(), sincronizar = (opcoes) => esperarLivre(() => sync(opcoes), 1000) } = {}) {
   let final;
   try {
@@ -1066,9 +1066,9 @@ export async function gravarNaHora(raiz, proposta, { agora = Date.now(), sincron
   return commitarProposta(raiz, final, sincronizar);
 }
 
-// O "sim" do dono à skill proposta na conversa dele (módulo guardarSkill). Só o dono, só proposta de skill que nasceu nesta
-// conversa. Diferente de `gravarNaHora`, falha ao aplicar NÃO recusa: a proposta continua pendente (o dono ainda a vê no painel).
-// Commit como o `gravarNaHora`: só os arquivos que a proposta mexeu e a mensagem montada pelo tipo.
+// The owner's "yes" to the skill proposed in their conversation (guardarSkill module). Owner only, only a skill proposal born in this
+// conversation. Unlike `gravarNaHora`, failing to apply does NOT refuse: the proposal stays pending (the owner still sees it on the dashboard).
+// Commit like `gravarNaHora`: only the files the proposal touched and the message built by type.
 export async function aprovarNaConversa(raiz, id, { por, conversa, agora = Date.now(), sincronizar = (opcoes) => esperarLivre(() => sync(opcoes), 1000) } = {}) {
   exigirPessoa(por);
   exigirId(id);
@@ -1082,10 +1082,10 @@ export async function aprovarNaConversa(raiz, id, { por, conversa, agora = Date.
   return commitarProposta(raiz, final, sincronizar);
 }
 
-// Escrita direta do dono não depende do banco: a proposta nasce na fila, mas se o banco cair (503) a trilha passa a
-// valer só na memória deste processo e o resultado diz `trilha: false`. `criar` chama um dos propor*.
-// Uma escrita por vez: a ponte troca a fila da raiz no mapa global, e duas trocas sobrepostas (o MCP atende chamadas em
-// paralelo) restauravam a ponte da outra em vez da fila real.
+// The owner's direct write does not depend on the database: the proposal is born in the queue, but if the database goes down (503) the trail
+// only holds in this process memory and the result says `trilha: false`. `criar` calls one of the propor*.
+// One write at a time: the bridge swaps the root's queue in the global map, and two overlapping swaps (the MCP serves calls in
+// parallel) restored each other's bridge instead of the real queue.
 let escritaDireta = Promise.resolve();
 export function gravarDireto(raiz, criar, opcoes = {}) {
   const vez = escritaDireta.then(() => gravarDiretoAgora(raiz, criar, opcoes));
@@ -1114,12 +1114,12 @@ async function gravarDiretoAgora(raiz, criar, { agora = Date.now(), sincronizar 
   }
 }
 
-// O texto que o dono lê antes de responder, começando pelo id.
+// The text the owner reads before answering, starting with the id.
 const limparControle = (texto) => String(texto).replace(CONTROLE_GLOBAL, "?");
 const casoEmLinhas = (caso, titulo) => [titulo, ...linhasDoCaso(caso)].map((l) => `    ${limparControle(l)}`);
-// "O que pode dar errado", no máximo 5 linhas.
+// "What can go wrong", at most 5 lines.
 const linhasDeRisco = (p) => (Array.isArray(p.riscos) && p.riscos.length ? ["    O que pode dar errado:", ...p.riscos.slice(0, 5).map((r) => `      - ${limparControle(r)}`)] : []);
-// O que a rotina por evento pode fazer, para o dono ler antes do "sim".
+// What the event routine may do, for the owner to read before the "yes".
 export function podeFazer(p) {
   const ex = executorDe(p);
   if (ex.tipo !== "claude-code") return null;
@@ -1127,7 +1127,7 @@ export function podeFazer(p) {
     ? "Pode: ler a PR e deixar um review pendente; enviar só com o seu manda"
     : "Pode: ler o repositório e rodar comandos de leitura; o resto pede o seu sim";
 }
-// Os fatos de uma rotina por evento para a tela: [rótulo, texto]. Texto de terceiro (repo, consulta, nome) segue como texto puro.
+// The facts of an event routine for the screen: [label, text]. Third-party text (repo, query, name) stays as plain text.
 export function linhasDoEvento(p, agentes = {}) {
   const dividir = (linha) => { const i = linha.indexOf(": "); return i < 0 ? ["", linha] : [linha.slice(0, i), linha.slice(i + 2)]; };
   const dispara = descreverGatilho(p.gatilho);
@@ -1160,7 +1160,7 @@ const RASCUNHO = {
     "",
     ...p.conteudo.split("\n").map((l) => `    ${l}`),
   ].join("\n"),
-  // O dono precisa ver o que aprova: mostra cada linha que sai e que entra, não só a contagem.
+  // The owner needs to see what they approve: shows every line that goes out and comes in, not just the count.
   script: (p) => [
     `${p.id}  @${p.pessoa} pede o script ${p.skill}/${p.acao} (nível ${p.nivel})`,
     ...(p.resumo ? [`    Faz: ${limparControle(p.resumo)}`] : []),
@@ -1215,7 +1215,7 @@ export function rascunho(proposta, raiz) {
   return (RASCUNHO[proposta.tipo ?? "linha"] ?? ((p) => `${p.id}  @${p.pessoa}: tipo desconhecido (${p.tipo})`))(proposta, raiz);
 }
 
-// Recusar "ainda vale?" abre uma edição que tira a linha: removê-la também passa pela fila.
+// Refusing "still valid?" opens an edit that removes the line: removing it also goes through the queue.
 async function proporRemocao(raiz, confirmacao, agora) {
   const { abs } = resolver(raiz, confirmacao.pessoa, confirmacao.caminho);
   if (!existsSync(abs)) return null;
@@ -1231,25 +1231,25 @@ export async function recusar(raiz, id, { por, motivo = "", agora = Date.now() }
   exigirPessoa(por);
   exigirId(id);
   const final = await filaDe(raiz).resolver(id, () => ({ estado: "recusada", motivo, resolvidaPor: por, resolvidaEm: new Date(agora).toISOString() }));
-  // "Não vale mais": a recusa de uma pergunta de memória vira proposta de remoção da linha.
+  // "No longer valid": refusing a memory question becomes a proposal to remove the line.
   if (final.tipo === "confirmacao") { await proporRemocao(raiz, final, agora); return final; }
-  // Recusa com motivo é o sinal mais claro do que o agente propôs errado (ops/empresa/sinais.mjs).
+  // A refusal with a reason is the clearest sign of what the agent proposed wrong (ops/empresa/sinais.mjs).
   await registrarSinal(raiz, { pessoa: final.pessoa, tipo: "recusa_fila", detalhe: { id: final.id, tipo: final.tipo ?? "linha", caminho: final.caminho, motivo, por } });
-  // Skill recusada na conversa: a pessoa que propôs ganha uma linha na memória para o agente não oferecer algo parecido.
-  // Só quando a própria dona da conversa recusa (o dono recusando a dela não fala por ela); pelo sino (sem conversa) não anota. Falhar aqui não desfaz a recusa.
+  // Skill refused in the conversation: the person who proposed gets a memory line so the agent does not offer something similar.
+  // Only when the conversation owner themselves refuses (the owner refusing theirs does not speak for them); from the bell (without a conversation) nothing is noted. Failing here does not undo the refusal.
   if (final.tipo === "skill" && final.conversa && por === final.pessoa) {
-    try { anotarRecusaDeSkill({ raiz, pessoa: final.pessoa, texto: [final.nome, final.quando && `(${String(final.quando).replace(/[()]/g, " ")})`].filter(Boolean).join(" "), agora }); } catch { /* a recusa já valeu */ }
+    try { anotarRecusaDeSkill({ raiz, pessoa: final.pessoa, texto: [final.nome, final.quando && `(${String(final.quando).replace(/[()]/g, " ")})`].filter(Boolean).join(" "), agora }); } catch { /* the refusal already counted */ }
   }
   return final;
 }
 
-// Sem resposta do dono, nada é gravado: a proposta expira e quem pediu é avisado.
+// Without the owner's answer, nothing is written: the proposal expires and whoever asked is told.
 export async function expirar(raiz, { agora = Date.now() } = {}) {
   const expiradas = [];
   for (const p of await pendentes(raiz)) {
-    // Proposta de skill de antes do gate não tem casos: não fica presa esperando 72h.
+    // A skill proposal from before the gate has no cases: it is not stuck waiting 72h.
     const antigaSemCasos = p.tipo === "skill" && (!Array.isArray(p.casos) || !p.casos.length);
-    // A coleta de fatos pode deixar proposta esperando o dono por dias: ela não expira por prazo.
+    // Fact collection may leave a proposal waiting for the owner for days: it does not expire by deadline.
     if (p.pessoa === PESSOA_COLETA) continue;
     if (!antigaSemCasos && agora - Date.parse(p.criadaEm) <= PRAZO_MS) continue;
     try {
@@ -1258,14 +1258,14 @@ export async function expirar(raiz, { agora = Date.now() } = {}) {
         resolvidaEm: new Date(agora).toISOString(),
       }));
     } catch (e) {
-      // Outro processo resolveu no meio: segue.
+      // Another process resolved it midway: go on.
       if (!/não está pendente/.test(e.message)) throw e;
     }
   }
   return expiradas;
 }
 
-// O timer pode estar com a trava do git-sync: tenta de novo, sem esperar além de tentativas x intervalo.
+// The timer may hold the git-sync lock: tries again, without waiting beyond attempts x interval.
 export function esperarLivre(executar, intervaloMs, tentativas = 5) {
   let r;
   for (let i = 0; i < tentativas; i++) {
@@ -1290,7 +1290,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
       const p = await aprovar(raiz, id, { por: arg("--por") });
       console.log(JSON.stringify(p));
       if (p.estado === "pendente") console.error(p.mensagem);
-      // O commit da aprovação sai como o dono, só com o que ela mexeu e com a mensagem da proposta.
+      // The approval commit goes out as the owner, only with what it touched and with the proposal message.
       if (p.estado === "aprovada" && !process.argv.includes("--sem-sync")) {
         const r = esperarLivre(() => sync({ raiz, mensagem: mensagemDaProposta(p), apenas: p.mexidos }), 1000);
         console.error(`git-sync: ${r.status}`);
@@ -1304,7 +1304,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
       console.error("uso: brain.mjs fila | aprovar <id> --por <pessoa> | recusar <id> --por <pessoa> | expirar");
       process.exit(1);
     }
-    // O pool do banco seguraria o processo aberto: a CLI sai quando termina.
+    // The database pool would keep the process open: the CLI exits when done.
     process.exit(0);
   } catch (err) {
     console.error(err.message);

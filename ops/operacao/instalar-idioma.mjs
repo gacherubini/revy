@@ -1,6 +1,6 @@
-// O que o instalador escreve e pergunta no terminal, no idioma da instalação: o do workspace que já existe ou, na primeira
-// vez, REVY_IDIOMA (pt ou en) e o do modelo (inglês). A frase em português do código é a chave, como no Docker e no painel;
-// a tradução acontece só na saída, então quem chama `instalar()` por código continua recebendo o português.
+// What the installer writes and asks in the terminal, in the installation language: that of the existing workspace or, the first
+// time, REVY_IDIOMA (pt or en) and the model's (English). The code's Portuguese sentence is the key, as in Docker and the dashboard;
+// translation happens only on output, so whoever calls `instalar()` from code keeps receiving Portuguese.
 import { existsSync } from "node:fs";
 import { createInterface } from "node:readline/promises";
 import { join } from "node:path";
@@ -82,7 +82,7 @@ export const EN = {
   "cancelado: nada foi apagado": "cancelled: nothing was deleted",
   'falta nome e e-mail do git: rode git config --global user.name "Seu Nome" e git config --global user.email voce@exemplo.com e rode o instalar de novo com as mesmas opções: {0}': 'git name and email are missing: run git config --global user.name "Your Name" and git config --global user.email you@example.com and run the installer again with the same options: {0}',
   'falta nome e e-mail do git: rode git config --global user.name "Seu Nome" e git config --global user.email voce@exemplo.com e rode o instalar de novo': 'git name and email are missing: run git config --global user.name "Your Name" and git config --global user.email you@example.com and run the installer again',
-  // pedaços que entram em outras frases
+  // pieces that go into other sentences
   "sem detalhe": "no details",
   "ausente": "missing",
   "painel": "dashboard",
@@ -145,7 +145,7 @@ export const EN = {
   "git init falhou: {0}": "git init failed: {0}",
   "git add falhou: {0}": "git add failed: {0}",
   "git commit falhou: {0}": "git commit failed: {0}",
-  // OpenClaw e npm
+  // OpenClaw and npm
   "npm não encontrado ao lado do Node": "npm not found next to Node",
   "npm não instalou o OpenClaw {0}: {1}": "npm did not install OpenClaw {0}: {1}",
   "o sistema não deixou trocar a pasta {0} ({1}), mesmo esperando uns segundos. A causa provável é o antivírus examinando os arquivos novos, ou uma janela aberta na pasta (Explorer, terminal, editor). O OpenClaw de antes continua no lugar e funcionando. Feche o que estiver usando a pasta e rode o comando de novo": "the system did not allow replacing the folder {0} ({1}), even after waiting a few seconds. The likely cause is the antivirus scanning the new files, or a window open on the folder (Explorer, terminal, editor). The previous OpenClaw is still in place and working. Close whatever is using the folder and run the command again",
@@ -156,7 +156,7 @@ export const EN = {
   "veio a versão nenhuma": "no version came",
   "veio a versão {0}": "version {0} came",
   "falta node_modules/.bin/openclaw": "node_modules/.bin/openclaw is missing",
-  // serviços
+  // services
   "schtasks recusou {0} (código {1}): {2}": "schtasks refused {0} (code {1}): {2}",
   "launchctl recusou {0} (código {1}): {2}": "launchctl refused {0} (code {1}): {2}",
   "systemctl --user recusou {0} (código {1}): {2}": "systemctl --user refused {0} (code {1}): {2}",
@@ -215,7 +215,7 @@ export const EN = {
   "não terminei: {0}": "couldn't finish: {0}",
   "já feito: {0}": "already done: {0}",
   "nenhum dado foi apagado": "no data was deleted",
-  // ops/agente/modelos.mjs, a chave do modelo pelo terminal
+  // ops/agente/modelos.mjs, the model key from the terminal
   "uso: node ops/agente/modelos.mjs chave <opencode-go|deepseek|anthropic>": "usage: node ops/agente/modelos.mjs chave <opencode-go|deepseek|anthropic>",
   "provedor desconhecido: use opencode-go, deepseek ou anthropic": "unknown provider: use opencode-go, deepseek or anthropic",
   "Chave de {0} (não aparece na tela): ": "{0} key (it won't show on the screen): ",
@@ -232,16 +232,16 @@ export const EN = {
 
 export const noIdioma = criarNoIdioma(EN);
 
-/** O idioma da instalação em `ws`; pasta que ainda não existe: REVY_IDIOMA, senão o do modelo. */
+/** The installation language in `ws`; a folder that does not exist yet: REVY_IDIOMA, otherwise the model's. */
 export function idiomaDoInstalador(ws, env = process.env) {
   try {
     if (existsSync(join(ws, "config", "cliente.json"))) return lerCliente(ws).idioma;
-  } catch { /* cliente.json estragado: o erro dele sai adiante, no idioma pedido */ }
+  } catch { /* broken cliente.json: its error comes out further on, in the requested language */ }
   const pedido = env.REVY_IDIOMA?.trim();
   return ["pt", "en"].includes(pedido) ? pedido : lerCliente(MODELO_WORKSPACE).idioma;
 }
 
-/** A saída e as perguntas do terminal no idioma pedido, para passar às funções do instalador. */
+/** The terminal output and questions in the requested language, to pass to the installer functions. */
 export function terminalNoIdioma(idioma) {
   const t = (texto) => noIdioma(idioma, texto);
   return {

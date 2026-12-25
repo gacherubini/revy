@@ -1,4 +1,4 @@
-// A volta do Dev depois que ele fecha: o que a checagem prova ao QA, o reinício do painel no meio dela e a entrega que não mudou nada.
+// The Dev round after it closes: what the check proves to QA, dashboard restart midway and delivery that changed nothing.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -13,7 +13,7 @@ const verde = (extra = {}) => ({ ok: true, saida: "ok", assinatura: "", ...extra
 const SO_QA = { qa: true, review: false, seguranca: false }, SO_DEV = { qa: false, review: false, seguranca: false };
 const doQa = (m) => m.chamadas.filter((c) => c.etapa === "qa").map((c) => c.texto);
 
-comBanco("QA: recebe o comando que a checagem rodou neste commit e quantos testes ela pulou", async (t, banco) => {
+comBanco("QA: gets command check ran this commit and how many tests it skipped", async (t, banco) => {
   const m = montar(t, banco, { etapas: SO_QA, checar: () => verde({ pulados: 5 }) });
   const c = await m.card();
   await m.rodada();
@@ -22,7 +22,7 @@ comBanco("QA: recebe o comando que a checagem rodou neste commit e quantos teste
   assert.match(doQa(m)[0], /neste mesmo commit, e nenhum falhou, mas 5 foram pulados:\n`npm test`/);
 });
 
-comBanco("o banco de teste vai igual à checagem, à repetição e à rodada na branch padrão, e não fica no diário do card", async (t, banco) => {
+comBanco("test database goes same to check, rerun and default branch run, and does not stay in card diary", async (t, banco) => {
   const wt = mkdtempSync(join(tmpdir(), "volta-")), url = "postgres://t:senhadoteste@127.0.0.1:1/brain_teste", recebeu = [];
   t.after(() => rmSync(wt, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }));
   spawnSync("git", ["init", "-q"], { cwd: wt }); writeFileSync(join(wt, "a.test.mjs"), "process.env.BRAIN_DB_URL_TESTE;\n"); spawnSync("git", ["add", "-A"], { cwd: wt });
@@ -39,7 +39,7 @@ comBanco("o banco de teste vai igual à checagem, à repetição e à rodada na 
   assert.doesNotMatch(JSON.stringify(await eventos(banco, c.numero)), /senhadoteste/);
 });
 
-comBanco("QA: com o commit diferente do que passou na checagem, nada é dado como provado", async (t, banco) => {
+comBanco("QA: with commit different from check passed, nothing given as proven", async (t, banco) => {
   let lidas = 0;
   const m = montar(t, banco, { etapas: SO_QA, ciclo: { cabecaDoCard: async () => (lidas++ ? "b000002" : "a000001") } });
   await m.card();
@@ -47,7 +47,7 @@ comBanco("QA: com o commit diferente do que passou na checagem, nada é dado com
   assert.doesNotMatch(doQa(m)[0], /O servidor acabou de rodar/);
 });
 
-test("passouNaChecagem: só a última checagem, verde, com comando e no mesmo commit; leva o que não prova", async () => {
+test("passouNaChecagem: only last check, green, with command and same commit; carries what does not prove", async () => {
   const ev = (dados) => [{ tipo: "checagem", dados: { ok: true, comando: "npm test", cabeca: "a1" } }, { tipo: "checagem", dados }];
   assert.deepEqual(passouNaChecagem(ev({ ok: true, comando: "npm test", cabeca: "a2", pulados: 3, base: { falhas: ["x"] }, instaveis: ["y"] }), "a2"), { comando: "npm test", falhas: ["x", "y"], pulados: 3 });
   assert.equal(passouNaChecagem(ev({ ok: false, comando: "npm test" }), "a1"), null);
@@ -56,7 +56,7 @@ test("passouNaChecagem: só a última checagem, verde, com comando e no mesmo co
   assert.equal(passouNaChecagem([], "a1"), null); assert.equal(passouNaChecagem(ev({ ok: true, comando: "npm test" }), null), null);
 });
 
-// O painel que caiu com a checagem rodando: `velho` fica preso nela, e `novo` é o painel que subiu.
+// The dashboard that crashed with check running: `velho` stays stuck in it, and `novo` is the dashboard that came up.
 async function caiuNaChecagem(t, banco, { velho = {}, novo = {} } = {}) {
   const wips = [], commits = [], ciclo = { salvarWip: async () => { wips.push(1); return { mudou: true }; }, commitarCard: async () => { commits.push(1); return { mudou: true }; } };
   let rodou = false;
@@ -69,7 +69,7 @@ async function caiuNaChecagem(t, banco, { velho = {}, novo = {} } = {}) {
   return { a, b, c, wips, commits };
 }
 
-comBanco("painel que reinicia na checagem: a volta segue dela, sem abrir o Dev, sem outro commit e contando a mudança", async (t, banco) => {
+comBanco("dashboard restarting in check: round goes on from it, without opening Dev, without another commit and counting change", async (t, banco) => {
   let rodadas = 0;
   const { b, c, wips, commits } = await caiuNaChecagem(t, banco, { novo: { checar: () => { rodadas++; return verde(); } } });
   assert.equal((await b.ler(c)).estado, "na-fila");
@@ -80,7 +80,7 @@ comBanco("painel que reinicia na checagem: a volta segue dela, sem abrir o Dev, 
   assert.equal(ev.ok, true); assert.equal(ev.mudou, true);
 });
 
-comBanco("reinício na checagem, duas vezes: segue dela de novo; vermelha, o Dev volta na mesma sessão com a saída", async (t, banco) => {
+comBanco("restart in check, twice: goes on from it again; red, Dev returns same session with output", async (t, banco) => {
   let preso = false;
   const { a, b, c } = await caiuNaChecagem(t, banco, { novo: { checar: () => { preso = true; return nunca(); } } });
   const sessao = a.chamadas[0].sessao;
@@ -95,11 +95,11 @@ comBanco("reinício na checagem, duas vezes: segue dela de novo; vermelha, o Dev
   assert.equal((await d.ler(c)).estado, "pr-pronta");
 });
 
-comBanco("reinício na checagem: a discordância que o Dev escreveu no fim vale", async (t, banco) => {
+comBanco("restart in check: disagreement Dev wrote at end counts", async (t, banco) => {
   const etapas = { qa: false, review: true, seguranca: false };
   let checou = 0;
   const m = montar(t, banco, { etapas, rodar: { dev: (o, n) => fala(n === 1 ? "feito\nCommit: Add x" : "Discordo de R1: é de propósito"), review: () => fala(achado("R1")) },
-    // Na segunda volta o painel cai entre o commit e a conferência da discordância.
+    // On second round the dashboard crashes between commit and disagreement check.
     ciclo: { arquivosMudados: async () => (checou ? nunca() : ["src/a.mjs"]) }, checar: () => { checou++; return verde(); } });
   const c = await m.card();
   await m.rodada();
@@ -112,7 +112,7 @@ comBanco("reinício na checagem: a discordância que o Dev escreveu no fim vale"
   assert.equal(novo.chamadas.length, 0);
 });
 
-comBanco("Parar na checagem e Retomar: quem volta é o Dev, como sempre", async (t, banco) => {
+comBanco("Stop in check and Resume: Dev returns, as always", async (t, banco) => {
   let rodou = false;
   const m = montar(t, banco, { etapas: SO_DEV, checar: () => { if (rodou) return verde(); rodou = true; return nunca(); } });
   const c = await m.card();
@@ -124,7 +124,7 @@ comBanco("Parar na checagem e Retomar: quem volta é o Dev, como sempre", async 
   assert.deepEqual(novo.etapas(), ["dev"]);
 });
 
-comBanco("a checagem e a PR seguram a publicação e cedem a uma que espera há muito; o Dev não cede", async (t, banco) => {
+comBanco("check and PR hold publishing and yield to one waiting long; Dev does not", async (t, banco) => {
   const vistos = [], agora = [];
   const durante = async (fn, { cede = false } = {}) => { agora.push(cede); try { return await fn(); } finally { agora.pop(); } };
   const ver = (nome) => vistos.push([nome, agora.at(-1) ?? null]);
@@ -135,10 +135,10 @@ comBanco("a checagem e a PR seguram a publicação e cedem a uma que espera há 
   assert.deepEqual(vistos, [["dev", false], ["checagem", true], ["pr", true]]);
 });
 
-// Entrega nova sem mudança no código (23 dez 2026: o Dev abriu um ajudante, encerrou antes dele e a entrega contou como feita).
+// New delivery without code change (23 Dec 2026: Dev opened a helper, ended before it and delivery counted as done).
 const mudancas = (...seq) => { let i = 0; return { commitarCard: async () => ({ mudou: seq[Math.min(i++, seq.length - 1)] }) }; };
 
-comBanco("entrega nova sem mudança: o Dev volta uma vez, na mesma sessão, antes de qualquer checagem; mudou, segue", async (t, banco) => {
+comBanco("new delivery without change: Dev returns once, same session, before any check; changed, goes on", async (t, banco) => {
   let checou = 0;
   const m = montar(t, banco, { etapas: SO_DEV, ciclo: mudancas(false, true), checar: () => { checou++; return verde(); } });
   const c = await m.card();
@@ -151,7 +151,7 @@ comBanco("entrega nova sem mudança: o Dev volta uma vez, na mesma sessão, ante
   assert.equal((await m.ler(c)).estado, "pr-pronta");
 });
 
-comBanco("entrega que não pedia mudança: encerrou de novo sem mudar nada, vale como feita", async (t, banco) => {
+comBanco("delivery not requiring change: ended again changing nothing, counts as done", async (t, banco) => {
   const m = montar(t, banco, { etapas: SO_DEV, ciclo: mudancas(false) });
   const c = await m.card();
   await m.rodada();
@@ -160,7 +160,7 @@ comBanco("entrega que não pedia mudança: encerrou de novo sem mudar nada, vale
   assert.equal((await m.ler(c)).estado, "pr-pronta");
 });
 
-comBanco("cada entrega leva o seu aviso; a volta da checagem e o trabalho guardado antes não levam", async (t, banco) => {
+comBanco("each delivery carries its notice; check round and earlier stored work do not", async (t, banco) => {
   const spec = `${SPEC}\n## Tickets\n\n1. Um\n2. Dois\n`;
   const m = montar(t, banco, { etapas: SO_DEV, freios: { ticketsJuntos: 1 }, ciclo: mudancas(false, true, false, true) });
   await m.card({}, { spec });

@@ -1,5 +1,5 @@
-// A ponte do Telegram para o painel: quem vai (só o dono, só agente que trabalha no painel com o módulo ligado), o arquivo
-// do canal e a entrega, que nunca lança e devolve null para o gateway seguir como antes.
+// Telegram to dashboard bridge: who goes (only owner, only agent working on dashboard with module on), channel
+// file and delivery, which never throws and returns null so gateway goes on as before.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -22,7 +22,7 @@ function raiz(t, { modulos = { desenvolvedor: true, prospeccao: true } } = {}) {
   return r;
 }
 
-test("entradaDoPainel: o dono falando com agente de esteira ou de Prospecção; colaborador, agente comum, a Revy e módulo desligado ficam no gateway", (t) => {
+test("entradaDoPainel: owner talking to pipeline or Prospecting agent; collaborator, common agent, Revy and module off stay in gateway", (t) => {
   const r = raiz(t);
   assert.deepEqual(entradaDoPainel(r, "dona--oficina"), { pessoa: "dona", agente: "oficina", tipo: "desenvolvedor" });
   assert.deepEqual(entradaDoPainel(r, "dona--vitrine"), { pessoa: "dona", agente: "vitrine", tipo: "prospeccao" });
@@ -35,7 +35,7 @@ test("entradaDoPainel: o dono falando com agente de esteira ou de Prospecção; 
   assert.equal(entradaDoPainel(quebrado, "dona--oficina"), null, "registro ilegível: o gateway segue");
 });
 
-test("canal interno: grava porta e token novos a cada subida, em estado/ e só para o dono do arquivo; lido inválido vale null", (t) => {
+test("internal channel: writes new port and token each startup, in estado/ and only for file owner; invalid read counts null", (t) => {
   const r = raiz(t);
   assert.equal(lerCanalInterno(r), null);
   const token = abrirCanalInterno(r, 8787);
@@ -49,7 +49,7 @@ test("canal interno: grava porta e token novos a cada subida, em estado/ e só p
   assert.equal(lerCanalInterno(r), null);
 });
 
-test("entregarAoPainel: POST no loopback com o token; tratada volta com a resposta; painel fora, erro ou não tratada devolvem null", async (t) => {
+test("entregarAoPainel: loopback POST with token; handled returns with answer; dashboard down, error or unhandled return null", async (t) => {
   const r = raiz(t);
   assert.equal(await entregarAoPainel({ raiz: r, entrada: "dona--oficina", texto: "oi", buscar: async () => { throw new Error("não devia chamar"); } }), null, "sem o arquivo do canal");
   const token = abrirCanalInterno(r, 4321);
@@ -69,7 +69,7 @@ test("entregarAoPainel: POST no loopback com o token; tratada volta com a respos
   assert.equal(pedidos.at(-1).url, `http://[::1]:4321${ROTA_CANAL_TELEGRAM}`, "painel que escuta só no ::1");
 });
 
-test("entregarAoPainel leva a proposta de card junto; contextoDoPainel devolve a nota ou vazio, sem lançar", async (t) => {
+test("entregarAoPainel carries card proposal along; contextoDoPainel returns note or empty, without throwing", async (t) => {
   const r = raiz(t);
   assert.equal(await contextoDoPainel({ raiz: r, entrada: "dona--oficina", buscar: async () => { throw new Error("não devia chamar"); } }), "");
   abrirCanalInterno(r, 4321);

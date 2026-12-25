@@ -1,5 +1,5 @@
-// As peças da tela Ajustes: ícones, cartão, linha, chave, escolha, rosto e o pedido ao servidor. Todo texto que vem de
-// fora passa por `esc`; o rosto e as cores vão pelo CSSOM (a CSP não deixa atributo style).
+// The pieces of the Preferences screen: icons, card, line, switch, choice, face and the server request. All text coming from
+// outside goes through `esc`; face and colors go through CSSOM (the CSP does not allow style attribute).
 import { tx } from './idioma.mjs';
 import { lerJson } from './resposta.mjs';
 import { csrfDaRede } from '/pegar-rapido.mjs';
@@ -21,7 +21,7 @@ const I = {
   troca: '<path d="M4 8h14m-3-4 4 4-4 4M20 16H6m3-4-4 4 4 4"/>', ligar: '<path d="M9 3v5m6-5v5M6 8h12v3a6 6 0 0 1-12 0ZM12 17v4"/>',
 };
 export const svg = (nome) => `<svg class="aj-i" viewBox="0 0 24 24" aria-hidden="true">${I[nome] ?? I.ajustes}</svg>`;
-// O ícone num quadradinho com o tom dele (ajustes.css: .tom-*). A cor ajuda a achar; o nome ao lado é quem diz.
+// The icon in a little square with its tone (ajustes.css: .tom-*). Color helps find; the name beside is what says.
 export const selo = (nome, tom) => `<span class="aj-selo tom-${tom}">${svg(nome)}</span>`;
 
 export const cartao = (dentro, { titulo = '', lado = '', classe = '', id = '' } = {}) => `<section class="aj-cartao ${classe}"${id ? ` id="${id}"` : ''}>${titulo ? `<header><h2>${titulo}</h2>${lado}</header>` : ''}${dentro}</section>`;
@@ -31,7 +31,7 @@ export const escolha = (acao, opcoes, valor, rotulo, extra = '') => `<select cla
 export const botao = (acao, texto, classe = '', extra = '') => `<button type="button" class="aj-botao ${classe}" data-a="${acao}"${extra}>${texto}</button>`;
 
 export const personagemDe = (a) => (PERSONAGENS.includes(a?.personagem) ? a.personagem : 'revy');
-// O rosto do agente no campo da cor dele (ajustes.css: .de-*; a cor escolhida no agente vence, por `pintarCores`).
+// The agent's face in its color field (ajustes.css: .de-*; the color chosen on the agent wins, via `pintarCores`).
 export const rosto = (a, tamanho = 40) => `<span class="aj-rosto de-${personagemDe(a)} t${tamanho}"${a?.cor ? ` data-cor="${esc(a.cor)}"` : ''}><img src="/personagens/${personagemDe(a)}-rosto.png" alt="" width="${tamanho}" height="${tamanho}"></span>`;
 const TONS = ['azul', 'laranja', 'roxo', 'verde', 'ciano', 'rosa', 'amarelo', 'coral'];
 export const tomDe = (s) => TONS[[...String(s)].reduce((n, c) => n + c.charCodeAt(0), 0) % TONS.length];

@@ -1,11 +1,11 @@
 #!/usr/bin/env node
-// Senha do painel por pessoa (Projects/2026-10-18-spec-contas-por-dono.md, P5). Só o hash scrypt fica
-// gravado, em estado/conexoes/senhas.json (0600, fora do git); o painel confere por aqui.
+// Dashboard password per person (Projects/2026-10-18-spec-contas-por-dono.md, P5). Only the scrypt hash is
+// written, in estado/conexoes/senhas.json (0600, outside git); the dashboard checks through here.
 //
-// Uso:
-//   node ops/pessoas/senha.mjs definir <pessoa>    pede a senha duas vezes, sem eco
-//   node ops/pessoas/senha.mjs remover <pessoa>
-//   node ops/pessoas/senha.mjs listar              quem tem senha (nunca o hash)
+// Usage:
+//   node ops/pessoas/senha.mjs definir <person>    asks for the password twice, without echo
+//   node ops/pessoas/senha.mjs remover <person>
+//   node ops/pessoas/senha.mjs listar              who has a password (never the hash)
 import { randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { chmodSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -18,7 +18,7 @@ import { lerEscondido, SAIDA_CANCELADO, SAIDA_SEM_TERMINAL } from "../comum/term
 
 export const ARQUIVO_SENHAS = relConexao("senhas");
 export const MIN_SENHA = 10;
-// N=2^15 com r=8 gasta 32 MB e uns 100 ms por conferência: caro para quem tenta adivinhar, imperceptível no login.
+// N=2^15 with r=8 spends 32 MB and some 100 ms per check: expensive for guessing, imperceptible on login.
 const N = 32768, R = 8, P = 1, TAMANHO = 32, MEMORIA = 64 * 1024 * 1024;
 
 export function hashDaSenha(senha) {
@@ -27,7 +27,7 @@ export function hashDaSenha(senha) {
   return `scrypt$${N}$${R}$${P}$${sal.toString("base64url")}$${hash.toString("base64url")}`;
 }
 
-// Registro fora do formato nunca confere. A comparação é em tempo constante.
+// A record out of format never checks. The comparison is constant time.
 export function conferirSenha(senha, registro) {
   const partes = String(registro ?? "").split("$");
   if (partes.length !== 6 || partes[0] !== "scrypt") return false;
@@ -38,7 +38,7 @@ export function conferirSenha(senha, registro) {
   } catch { return false; }
 }
 
-// { pessoa: registro }. Sem arquivo, vazio; arquivo estragado lança, para o painel não abrir sem senha.
+// { person: record }. Without a file, empty; a broken file throws, so the dashboard does not open without a password.
 export function lerSenhas(raiz) {
   const arquivo = arquivoConexao(raiz, "senhas");
   if (!existsSync(arquivo)) return {};
@@ -52,10 +52,10 @@ function gravar(raiz, senhas) {
   const arquivo = arquivoConexao(raiz, "senhas");
   mkdirSync(dirname(arquivo), { recursive: true });
   gravarAtomico(arquivo, JSON.stringify(senhas, null, 2) + "\n");
-  try { chmodSync(arquivo, 0o600); } catch { /* Windows: a pasta ops/conexoes já fica fora do git */ }
+  try { chmodSync(arquivo, 0o600); } catch { /* Windows: the ops/conexoes folder is already outside git */ }
 }
 
-// Só perfil marcado como dono em config/pessoas.json entra no painel (decisão P5).
+// Only a profile marked as owner in config/pessoas.json gets into the dashboard (decision P5).
 export function definirSenha(raiz, pessoa, senha) {
   if (lerPessoas(raiz)[pessoa]?.dono !== true) throw new Error(`${pessoa} não é dono em config/pessoas.json`);
   if (typeof senha !== "string" || [...senha].length < MIN_SENHA) throw new Error(`a senha precisa de pelo menos ${MIN_SENHA} caracteres`);
@@ -69,7 +69,7 @@ export function removerSenha(raiz, pessoa) {
   gravar(raiz, senhas);
 }
 
-// A pessoa que a senha abre, ou null. Quem deixou de ser dono não entra, mesmo com senha gravada.
+// The person the password opens, or null. Whoever stopped being owner does not get in, even with a stored password.
 export function quemEntra(raiz, usuario, senha) {
   const pessoa = String(usuario ?? "").trim().toLowerCase();
   const senhas = lerSenhas(raiz);
@@ -77,17 +77,17 @@ export function quemEntra(raiz, usuario, senha) {
   if (!conferirSenha(senha, senhas[pessoa])) return null;
   return lerPessoas(raiz)[pessoa]?.dono === true ? pessoa : null;
 }
-// Usuário inexistente gasta o mesmo tempo que um existente: a resposta não diz quem tem conta.
+// A nonexistent user spends the same time as an existing one: the answer does not say who has an account.
 const hashFalso = hashDaSenha(randomBytes(12).toString("hex"));
 
-// Quem entrou com a senha antiga deixa de receber os avisos do painel (push), como na troca pelo painel. Sem banco, a troca vale do
-// mesmo jeito, e o aviso diz o que ficou para trás. Import na hora: o instalador lê este arquivo antes de o node_modules existir.
+// Whoever signed in with the old password stops receiving dashboard notices (push), as on a change through the dashboard. Without database, the change applies
+// anyway, and the notice says what was left behind. Imported on the spot: the installer reads this file before node_modules exists.
 export async function esquecerAparelhos(raiz, pessoa, { avisar = console.error, abrirBanco } = {}) {
   let banco;
   try {
     const { abrir, urlDoBanco } = await import("../comum/banco.mjs");
     const url = urlDoBanco({ raiz });
-    if (!url && !abrirBanco) return; // instalação sem banco não tem aviso no aparelho
+    if (!url && !abrirBanco) return; // an installation without database has no device notice
     banco = abrirBanco ? await abrirBanco() : abrir(url);
     await banco.consultar("delete from push_inscricoes where pessoa = $1", [pessoa]);
   } catch {
@@ -95,7 +95,7 @@ export async function esquecerAparelhos(raiz, pessoa, { avisar = console.error, 
   } finally { await banco?.fechar().catch(() => {}); }
 }
 
-// Pede a senha duas vezes; só grava se as duas forem iguais.
+// Asks for the password twice; only writes if both are equal.
 export async function pedirSenhaNova(raiz, pessoa, { ler = lerEscondido, ...aparelhos } = {}) {
   const senha = await ler(`Senha nova de ${pessoa} (mínimo ${MIN_SENHA} caracteres): `);
   if ((await ler("De novo: ")) !== senha) throw new Error("as duas não batem; nada mudou");

@@ -18,7 +18,7 @@ const buscaQueResponde = (chamadas, resposta = { ok: true, result: { message_id:
     return { ok: status < 400, status, json: async () => resposta };
   };
 
-test("manda para o chat e o tópico de alertas com título e texto", async () => {
+test("sends to alerts chat and topic with title and text", async () => {
   const chamadas = [];
   const r = await avisar({ titulo: "Servidor", texto: "caiu; \"de novo\"\nlinha 2" }, { env: ambiente, pessoas, buscar: buscaQueResponde(chamadas) });
   assert.deepEqual(r, { ok: true });
@@ -28,14 +28,14 @@ test("manda para o chat e o tópico de alertas com título e texto", async () =>
   assert.equal(chamadas[0].corpo.text, "Servidor\n\ncaiu; \"de novo\"\nlinha 2");
 });
 
-test("sem título manda só o texto", async () => {
+test("without title sends text only", async () => {
   const chamadas = [];
   const r = await avisar({ titulo: "", texto: "só isto" }, { env: ambiente, pessoas, buscar: buscaQueResponde(chamadas) });
   assert.equal(r.ok, true);
   assert.equal(chamadas[0].corpo.text, "só isto");
 });
 
-test("texto vazio ou só espaços é entrada inválida, sem rede", async () => {
+test("empty or space-only text is invalid input, without network", async () => {
   for (const texto of ["", "  \n ", undefined]) {
     const chamadas = [];
     const r = await avisar({ titulo: "T", texto }, { env: ambiente, pessoas, buscar: buscaQueResponde(chamadas) });
@@ -44,7 +44,7 @@ test("texto vazio ou só espaços é entrada inválida, sem rede", async () => {
   }
 });
 
-test("sem config do Telegram devolve sem-telegram, sem rede", async () => {
+test("without Telegram config returns sem-telegram, without network", async () => {
   const semGrupo = { gustavo: { dono: true, telegram: { id: 1 } } };
   const semTopico = { gustavo: { dono: true, telegram: { id: 1, grupo: -100123, topicos: {} } } };
   const casos = [
@@ -61,7 +61,7 @@ test("sem config do Telegram devolve sem-telegram, sem rede", async () => {
   }
 });
 
-test("erro do Telegram vira falhou, sem o token", async () => {
+test("Telegram error becomes falhou, without token", async () => {
   const chamadas = [];
   const r = await avisar({ titulo: "T", texto: "x" }, { env: ambiente, pessoas, buscar: buscaQueResponde(chamadas, { ok: false, description: "Bad Request" }, 400) });
   assert.equal(r.ok, false);
@@ -70,14 +70,14 @@ test("erro do Telegram vira falhou, sem o token", async () => {
   assert.ok(!JSON.stringify(r).includes("token-ficticio"));
 });
 
-test("rede que lança vira falhou", async () => {
+test("throwing network becomes falhou", async () => {
   const r = await avisar({ titulo: "T", texto: "x" }, { env: ambiente, pessoas, buscar: async () => { throw new Error("boom"); } });
   assert.equal(r.ok, false);
   assert.equal(r.erro, "falhou");
   assert.match(r.detalhe, /falha de rede/);
 });
 
-test("como comando, de outra pasta e sem shell: texto vazio sai 1 com uma linha no stderr", () => {
+test("as command, from another folder and without shell: empty text exits 1 with one stderr line", () => {
   const script = fileURLToPath(new URL("./avisar.mjs", import.meta.url));
   const cwd = mkdtempSync(join(tmpdir(), "avisar-"));
   const env = { ...process.env };

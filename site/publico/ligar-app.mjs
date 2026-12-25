@@ -1,13 +1,13 @@
-// Buscar e ligar um aplicativo novo ao escritório, sem sair da tela. Usado em Pessoas e na aba Conexões.
+// Search and connect a new application to the office, without leaving the screen. Used in People and the Connections tab.
 //
-// O catálogo devolve um app por busca, e a primeira pode levar meio minuto: a espera tem cara própria.
-// Login pela Composio acontece numa aba nova; ao voltar o foco, as contas são atualizadas e `aoLigar` avisa
-// a tela. Login de MCP com OAuth termina na outra aba (a volta do servidor cai em Conexões).
+// The catalog returns one app per search, and the first may take half a minute: the wait has its own face.
+// Composio login happens in a new tab; on focus return, accounts update and `aoLigar` warns
+// the screen. MCP OAuth login ends in the other tab (the server return falls on Connections).
 //
-//   criarLigarApp({ api, aoLigar, embutido, aoFechar })   api(rota, corpo) -> json ou lança Error com a frase para a pessoa
+//   criarLigarApp({ api, aoLigar, embutido, aoFechar })   api(route, body) -> json or throws Error with the sentence for the person
 //
-// `embutido`: sem o campo de busca próprio (a tela que usa já tem busca e catálogo, e mostra o componente num diálogo).
-// "Buscar outro" e "Ligar outro" viram "Voltar aos apps" e "Concluir" e chamam `aoFechar`.
+// `embutido`: without own search field (the using screen already has search and catalog, and shows the component in a dialog).
+// "Search another" and "Connect another" become "Back to apps" and "Done" and call `aoFechar`.
 import { ocupar } from './espera.mjs';
 import { tx } from './idioma.mjs';
 const SUGESTOES = [tx('Notion'), tx('Slack'), tx('Trello'), 'HubSpot'];
@@ -37,7 +37,7 @@ export function criarLigarApp({ api, aoLigar = () => {}, embutido = false, aoFec
   const palco = el('div', 'ligar-palco'), msg = el('p', 'ligar-msg'); msg.setAttribute('role', 'status');
   if (embutido) raiz.append(palco, msg); else raiz.append(form, atalhos, palco, msg);
 
-  let esperando = null; // app da Composio cujo login está aberto em outra aba
+  let esperando = null; // Composio app whose login is open in another tab
   const dizer = (texto, erro = false) => { msg.textContent = texto ?? ''; msg.classList.toggle('erro', erro); };
   const mostrar = (...filhos) => { palco.replaceChildren(...filhos); atalhos.hidden = filhos.length > 0; };
   const limpar = () => { esperando = null; mostrar(); dizer(''); campo.value = ''; if (embutido) aoFechar(); else campo.focus(); };
@@ -61,8 +61,8 @@ export function criarLigarApp({ api, aoLigar = () => {}, embutido = false, aoFec
   form.addEventListener('submit', (e) => { e.preventDefault(); procurar(); });
   campo.addEventListener('keydown', (e) => { if (e.key === 'Escape' && (campo.value || palco.children.length)) { e.preventDefault(); limpar(); } });
 
-  // Abre a aba antes de esperar o servidor: depois do await o navegador bloqueia a janela nova. Sem `opener`: o site do login é de fora
-  // e não pode trocar a página do painel por outra.
+  // Opens the tab before waiting for the server: after await the browser blocks the new window. Without `opener`: the login site is outside
+  // and cannot swap the dashboard page for another.
   async function entrar(r, corpo) {
     const aba = window.open('', '_blank');
     if (aba) aba.opener = null;
@@ -75,8 +75,8 @@ export function criarLigarApp({ api, aoLigar = () => {}, embutido = false, aoFec
     } catch (e) { aba?.close(); throw e; }
   }
 
-  // O app que a Composio só liga com um app de desenvolvedor da própria pessoa: diz antes do clique o que falta e onde se faz.
-  // Quem já cadastrou o seu no painel dela entra por "Tentar mesmo assim".
+  // An app Composio only connects with the person's own developer app: says before the click what is missing and where it is done.
+  // Who already registered theirs on their dashboard enters via "Try anyway".
   function semLogin(r) {
     const c = el('div', 'ligar-cartao'), guia = el('a', 'primary-button ligar-guia', tx('Ver como na Composio')), tentar = botao('text-button', tx('Tentar mesmo assim'));
     guia.href = `https://docs.composio.dev/toolkits/${encodeURIComponent(r.id)}`; guia.target = '_blank'; guia.rel = 'noopener noreferrer';
@@ -108,13 +108,13 @@ export function criarLigarApp({ api, aoLigar = () => {}, embutido = false, aoFec
     mostrar(c);
   }
 
-  // Endereço de um servidor MCP (app que não está no catálogo): o login segue o mesmo caminho do app achado.
+  // Address of an MCP server (app not in the catalog): login follows the same path as a found app.
   function formManual() {
     const f = el('form', 'ligar-linha'), url = el('input'); url.type = 'url'; url.placeholder = 'https://…/mcp'; url.setAttribute('aria-label', tx('Endereço do servidor MCP')); url.required = true;
     const ir = botao('primary-button', tx('Entrar')); ir.type = 'submit'; f.append(url, ir);
     f.addEventListener('submit', (e) => { e.preventDefault(); seguro(ir, async () => {
       let id = '';
-      try { const partes = new URL(url.value).hostname.split('.').filter((x) => !['www', 'mcp', 'api'].includes(x)); id = (partes.at(-2) || partes[0] || '').replace(/[^a-z0-9]/g, '_'); } catch { /* fica vazio */ }
+      try { const partes = new URL(url.value).hostname.split('.').filter((x) => !['www', 'mcp', 'api'].includes(x)); id = (partes.at(-2) || partes[0] || '').replace(/[^a-z0-9]/g, '_'); } catch { /* stays empty */ }
       if (!id) throw new Error(tx('Endereço inválido. Ele começa com https://'));
       const r = { id, nome: id.replace(/^./, (l) => l.toUpperCase()), tipo: 'mcp' };
       await entrar(r, { id, nome: r.nome, url: url.value.trim() });
@@ -170,16 +170,16 @@ export function criarLigarApp({ api, aoLigar = () => {}, embutido = false, aoFec
     mostrar(c); (n ? ok : nao).focus();
   }
 
-  // Catálogo da tela: "Conectar" vai direto ao login, sem a busca por nome. Chamado no clique (a aba nova abre antes do await).
+  // Screen catalog: "Connect" goes straight to login, without search by name. Called on click (the new tab opens before await).
   raiz.ligar = (app) => {
     const r = { id: app.id, nome: app.nome, marca: app.marca, tipo: 'composio', catalogo: true, semLogin: app.semLogin === true };
     esperando = null; dizer(''); mostrar();
     if (r.semLogin) return semLogin(r);
     aguardando(r);
-    // Falhou: o cartão do app, com "Entrar com" para tentar de novo, e o erro embaixo.
+    // Failed: the app card, with "Sign in with" to try again, and the error below.
     entrar(r, pedido(r)).catch((e) => { cartao({ ...r, selo: tx('via Composio') }); dizer(e.message || tx('Não foi possível abrir o login.'), true); });
   };
-  // "Adicionar personalizado": o endereço de um servidor MCP próprio.
+  // "Add custom": the address of your own MCP server.
   raiz.manual = () => {
     esperando = null; dizer('');
     const c = el('div', 'ligar-cartao vazio'), f = formManual(), voltar = botao('text-button', OUTRO);
@@ -187,10 +187,10 @@ export function criarLigarApp({ api, aoLigar = () => {}, embutido = false, aoFec
     c.append(el('strong', null, tx('App pelo endereço do servidor MCP')), el('p', 'ligar-nota', tx('Para um app que não está na lista. Cole o endereço que o app informa; o login acontece numa aba nova.')), f, voltar);
     mostrar(c); f.querySelector('input').focus();
   };
-  // Outra parte da tela pode mandar um nome para buscar (o filtro da lista, quando não acha nada).
+  // Another part of the screen may send a name to search (the list filter, when it finds nothing).
   raiz.procurar = (nome) => { campo.value = nome; raiz.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); procurar(); };
   raiz.focar = () => campo.focus();
-  // Volta do login de MCP com OAuth (/mapa?fonte=<id> ou /mapa?fonte_erro=1): confere as permissões ou avisa.
+  // Return from MCP OAuth login (/mapa?fonte=<id> or /mapa?fonte_erro=1): checks permissions or warns.
   raiz.retornar = (id) => { if (id) confirmar({ id, nome: id }).catch((e) => dizer(e.message, true)); else dizer(tx('O login não foi concluído. Tente de novo.'), true); };
   return raiz;
 }

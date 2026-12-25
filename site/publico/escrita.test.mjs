@@ -1,9 +1,9 @@
-// A escrita aos poucos com relógio, quadro e DOM de mentira.
+// Gradual writing with fake clock, frame and DOM.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { comOQueDisse, criarEscritas, escreverAosPoucos, jaVisto, mesmaFala, semPontaCrua, vigiarSubida } from './escrita.mjs';
 
-// ---- o mínimo de DOM que a escrita usa ----
+// ---- minimum DOM writing uses ----
 class No {
   constructor() { this.parentNode = null; }
   remove() { const f = this.parentNode?.childNodes; if (f) f.splice(f.indexOf(this), 1); this.parentNode = null; }
@@ -33,7 +33,7 @@ class El extends No {
 }
 const h = (tag, ...filhos) => { const e = new El(tag); e.append(...filhos); return e; };
 const palco = () => { const r = new El('main'); r.raiz = true; const e = new El('div'); r.append(e); return e; };
-// Um markdown de brinquedo: "**x**" no começo da linha é negrito, "- " item, "[botao]" uma peça inteira.
+// Toy markdown: "**x**" at line start is bold, "- " item, "[botao]" one whole piece.
 function desenhar(texto) {
   const f = new El('div'); let ul = null;
   for (const l of texto.split('\n').filter(Boolean)) {
@@ -53,14 +53,14 @@ function relogio() {
 const montar = (o = {}) => { const r = relogio(), el = palco(); return { r, el, w: escreverAosPoucos(el, { desenhar, agora: r.agora, quadro: r.quadro, reduzido: false, ...o }) }; };
 const LONGO = 'x'.repeat(100);
 
-test('escreve entre 60 e 90 letras por segundo, uma letra na hora, e chega ao fim', () => {
+test('writes 60 to 90 letters per second, one letter at once, reaches end', () => {
   const { r, el, w } = montar();
   w.alvo(LONGO); assert.equal(el.textContent.length, 1, 'nunca um balão vazio');
   r.andar(1000); assert.ok(w.revelado >= 60 && w.revelado <= 90, String(w.revelado)); assert.equal(el.textContent.length, w.revelado);
   r.andar(1000); assert.equal(el.textContent, LONGO); assert.ok(r.parado(), 'parou de pedir quadro');
 });
 
-test('com muito por escrever, acelera; o revelado nunca diminui', () => {
+test('with much to write, speeds up; revealed never shrinks', () => {
   const { r, w } = montar();
   w.alvo('y'.repeat(3000)); const curva = [];
   for (let i = 0; i < 600; i++) { r.andar(16); curva.push(w.revelado); }
@@ -68,7 +68,7 @@ test('com muito por escrever, acelera; o revelado nunca diminui', () => {
   assert.ok(curva[62] > 600, `1 s: ${curva[62]}`); assert.ok(curva[62] < 3000); assert.equal(curva.at(-1), 3000);
 });
 
-test('texto novo estende o fim: os parágrafos prontos e o nó de texto são os mesmos, sem reescrever', () => {
+test('new text extends end: ready paragraphs and text node are same, not rewritten', () => {
   const { r, el, w } = montar();
   w.alvo('**Pronto.** Li tudo.\n- um\n- do'); r.andar(5000);
   const [p, ul] = el.childNodes, li = ul.childNodes[1], no = li.childNodes[0];
@@ -77,49 +77,49 @@ test('texto novo estende o fim: os parágrafos prontos e o nó de texto são os 
   assert.equal(no.trocas, 0); assert.equal(el.textContent, 'Pronto. Li tudo.umdoisFim da lista.');
 });
 
-test('a formatação aparece já pronta e a marca crua nunca', () => {
+test('formatting shows ready, raw mark never', () => {
   const { r, el, w } = montar();
   w.alvo('**Tudo certo aqui.** E mais.\n- item um');
   for (let i = 0; i < 100; i++) { r.andar(16); assert.ok(!/[*-]/.test(el.textContent)); assert.equal(el.childNodes[0].childNodes[0].tagName, 'STRONG'); }
   assert.equal(el.childNodes[1].tagName, 'UL');
 });
 
-test('o desenho mudou no meio: fica o que é comum e a contagem não volta', () => {
+test('drawing changed midway: common part stays, count does not go back', () => {
   const { r, el, w } = montar();
   w.alvo('Li os arquivos. Falta um.'); r.andar(200); const antes = w.revelado, p = el.childNodes[0];
   w.alvo('**Li os arquivos.** Falta um.\nMais um.');
   assert.equal(w.revelado, antes); assert.equal(el.childNodes[0], p); assert.equal(el.textContent, 'Li os arquivos. Falta um.'.slice(0, antes));
 });
 
-test('terminar mostra tudo na hora, e o que chega depois volta a ser escrito', () => {
+test('finishing shows all at once, later arrivals written again', () => {
   const { r, el, w } = montar();
   w.alvo(LONGO); w.terminar(); assert.equal(el.textContent, LONGO); assert.ok(!w.escrevendo);
   w.alvo(LONGO + LONGO); assert.equal(w.revelado, 100); r.andar(300); assert.ok(w.revelado > 100 && w.revelado < 200);
 });
 
-test('movimento reduzido: inteiro na hora, sem pedir quadro', () => {
+test('reduced motion: whole at once, no frame requested', () => {
   const { r, el, w } = montar({ reduzido: true });
   w.alvo(LONGO); assert.equal(el.textContent, LONGO); assert.ok(r.parado());
 });
 
-test('quadros parados por muito tempo: o primeiro quadro da volta alcança o fim', () => {
+test('long stalled frames: first frame back reaches end', () => {
   const { r, el, w } = montar();
   w.alvo('z'.repeat(2000)); r.andar(30_000, 30_000); assert.equal(el.textContent.length, 2000);
 });
 
-test('fora da tela, termina no quadro seguinte', () => {
+test('off screen, ends next frame', () => {
   const { r, el, w } = montar();
   w.alvo(LONGO); el.remove(); r.andar(16); assert.equal(el.textContent, LONGO); assert.ok(r.parado());
 });
 
-test('emoji e acento não saem partidos', () => {
+test('emoji and accent not split', () => {
   const { r, el, w } = montar(); const t = 'a👩🏽‍💻e\u0301👍🏽b';
   w.alvo(t); const vistos = new Set();
   for (let i = 0; i < 60; i++) { r.andar(5, 5); vistos.add(el.textContent); }
   assert.deepEqual([...vistos], ['a', 'a👩🏽‍💻', 'a👩🏽‍💻e\u0301', 'a👩🏽‍💻e\u0301👍🏽', t]);
 });
 
-test('peça inteira entra na vez dela e é trocada se o que veio antes mudou', () => {
+test('whole piece enters in turn, replaced if earlier changed', () => {
   const { r, el, w } = montar();
   w.alvo('abc\n[botao]'); assert.equal(el.childNodes.length, 1); r.andar(1000);
   const b = el.childNodes[1]; assert.equal(b.tagName, 'BUTTON');
@@ -127,13 +127,13 @@ test('peça inteira entra na vez dela e é trocada se o que veio antes mudou', (
   w.alvo('abcd\n[botao]\nfim'); r.andar(1000); assert.notEqual(el.childNodes[1], b); assert.equal(el.childNodes.length, 3);
 });
 
-test('nó de fora (o Continuar) fica onde está, com o texto acima dele', () => {
+test('outside node (Continuar) stays, text above it', () => {
   const { r, el, w } = montar();
   w.alvo('um\ndois'); const pe = h('nav', '!'); el.append(pe); r.andar(1000);
   assert.deepEqual(el.childNodes.map((n) => n.textContent), ['um', 'dois', '!']);
 });
 
-test('o cursor segue o fim enquanto há o que vir, e sai no fim', () => {
+test('cursor follows end while more comes, leaves at end', () => {
   const cursor = new El('span'), { r, el, w } = montar({ cursor });
   w.alvo('- um', { aberto: true }); r.andar(1000);
   assert.equal(cursor.parentNode.tagName, 'LI'); assert.equal(el.getAttribute('aria-busy'), 'true');
@@ -141,7 +141,7 @@ test('o cursor segue o fim enquanto há o que vir, e sai no fim', () => {
   assert.equal(cursor.parentNode, null); assert.equal(el.getAttribute('aria-busy'), null);
 });
 
-// ---- as escritas da conversa ----
+// ---- conversation writes ----
 const fala = (texto, classe = 'assistant') => { const f = new El('div', { class: classe }), c = desenhar(texto); c.setAttribute('class', 'cv-corpo'); f.append(c); f._texto = texto; return f; };
 function conversa(o = {}) {
   const r = relogio(), raiz = new El('main'); raiz.raiz = true; const ouvintes = [], fins = [];
@@ -152,7 +152,7 @@ function conversa(o = {}) {
 }
 const trocar = (c, nova) => { const pronto = c.escritas.trocar(c.vivo, nova); c.vivo.setAttribute('class', 'assistant'); c.vivo.replaceChildren(...nova.childNodes); pronto(); return c.vivo.querySelector(':scope > .cv-corpo'); };
 
-test('a gravada continua do ponto em que o texto ao vivo estava, com os mesmos nós', () => {
+test('written continues from live text point, same nodes', () => {
   const c = conversa(), t = 'Li os três arquivos e está tudo em dia por aqui.';
   c.escritas.vivo(c.vivo, c.parcial, t.slice(0, 30), { aberto: true, desenhar }); c.r.andar(200);
   const n = c.parcial.textContent.length, p = c.parcial.childNodes[0]; assert.ok(n > 5 && n < 30);
@@ -161,25 +161,25 @@ test('a gravada continua do ponto em que o texto ao vivo estava, com os mesmos n
   c.r.andar(3000); assert.equal(corpo.textContent, t); assert.deepEqual(c.fins, [c.vivo]);
 });
 
-test('resposta de uma vez, sem texto ao vivo antes: escrita do começo', () => {
+test('answer at once, without earlier live text: written from start', () => {
   const c = conversa(), corpo = trocar(c, fala(LONGO));
   assert.equal(corpo.textContent.length, 1); c.r.andar(3000); assert.equal(corpo.textContent, LONGO);
 });
 
-test('o texto ao vivo saiu da tela antes de a gravada chegar: ela não recomeça', () => {
+test('live text left screen before written arrived: it does not restart', () => {
   const c = conversa(), t = 'Oi! Tudo bem por aqui, e você?';
   c.escritas.vivo(c.vivo, c.parcial, t, { desenhar }); c.r.andar(3000);
   c.escritas.vivo(c.vivo, c.parcial, '', { desenhar }); assert.equal(c.parcial.childNodes.length, 0);
   assert.equal(trocar(c, fala(t)).textContent, t);
 });
 
-test('outra fala no mesmo bloco ao vivo começa do zero', () => {
+test('other speech in same live block starts from zero', () => {
   const c = conversa();
   c.escritas.vivo(c.vivo, c.parcial, 'Primeira fala inteira, bem comprida.', { desenhar }); c.r.andar(3000);
   c.escritas.vivo(c.vivo, c.parcial, 'Agora outra coisa.', { aberto: true, desenhar }); assert.equal(c.parcial.textContent, 'A');
 });
 
-test('fala nova é escrita; a que já estava ao vivo continua; a antiga entra inteira', () => {
+test('new speech is written; already live one continues; old enters whole', () => {
   const c = conversa(), a = fala(LONGO), b = fala('Isto já estava sendo escrito.'), v = fala(LONGO); c.raiz.append(a, b, v);
   c.escritas.nova(a, { quando: Date.now() }); assert.equal(a.textContent.length, 1);
   c.escritas.vivo(c.vivo, c.parcial, b._texto, { desenhar }); c.r.andar(200); const n = c.parcial.textContent.length;
@@ -187,12 +187,12 @@ test('fala nova é escrita; a que já estava ao vivo continua; a antiga entra in
   c.escritas.nova(v, { quando: Date.now() - 3_600_000 }); assert.equal(v.textContent, LONGO);
 });
 
-test('trocar uma fala que já estava pronta não a escreve de novo', () => {
+test('swapping ready speech does not rewrite it', () => {
   const c = conversa(), pronta = fala('um'); c.raiz.append(pronta);
   const nova = fala('um e dois'); c.escritas.trocar(pronta, nova); assert.equal(nova.textContent, 'um e dois');
 });
 
-test('a gravada traz mais que a fala já escrita até o fim: só o que falta é escrito, nos mesmos nós', () => {
+test('written brings more than speech written to end: only missing written, same nodes', () => {
   const c = conversa(), t = 'Li os três arquivos e está tudo em dia.', corpo = trocar(c, fala(t)); c.r.andar(3000);
   const p = corpo.childNodes[0]; assert.equal(corpo.textContent, t);
   const novo = trocar(c, fala(`${t} Falta só o endereço da Marta.`));
@@ -201,45 +201,45 @@ test('a gravada traz mais que a fala já escrita até o fim: só o que falta é 
   assert.equal(trocar(c, fala('Outra coisa, do servidor.')).textContent, 'Outra coisa, do servidor.', 'outra fala não é escrita de novo');
 });
 
-test('aba escondida: o que estava no meio termina e o que chega entra inteiro', () => {
+test('hidden tab: midway finishes, arrivals enter whole', () => {
   const c = conversa();
   c.escritas.vivo(c.vivo, c.parcial, LONGO, { aberto: true, desenhar }); assert.ok(c.escritas.escrevendo);
   c.documento.hidden = true; c.avisar(); assert.equal(c.parcial.textContent, LONGO); assert.ok(!c.escritas.escrevendo);
   c.escritas.vivo(c.vivo, c.parcial, LONGO + 'fim', { aberto: true, desenhar }); assert.equal(c.parcial.textContent, LONGO + 'fim');
 });
 
-test('terminarTudo acaba todas as falas', () => {
+test('terminarTudo finishes every speech', () => {
   const c = conversa(), a = fala(LONGO), b = fala(LONGO); c.raiz.append(a, b);
   c.escritas.nova(a); c.escritas.nova(b); c.escritas.terminarTudo();
   assert.equal(a.textContent + b.textContent, LONGO + LONGO);
 });
 
-test('mesmaFala: começo igual, sem contar o que não se vê', () => {
+test('mesmaFala: same start, not counting unseen', () => {
   assert.ok(mesmaFala('Oi', '**Oi** tudo')); assert.ok(mesmaFala('Li os três arquivos agora', 'Li os três arquivos agora mesmo'));
   assert.ok(!mesmaFala('Vou ler', 'Li tudo')); assert.ok(!mesmaFala('', 'x'));
 });
 
-test('semPontaCrua: segura o que ainda pode virar marca e solta o resto', () => {
+test('semPontaCrua: holds what may become mark, releases rest', () => {
   for (const [t, certo] of [['a\n- ', 'a'], ['a\n1.', 'a'], ['a\n##', 'a'], ['a\n```js', 'a'], ['a\n```js\nx\n``', 'a\n```js\nx'], ['a\n| b | c |', 'a'], ['a\n| b |\n|--', 'a'],
     ['a\n| b |\n|---|\n', 'a\n| b |\n|---|\n'], ['a\n| b |\n|---|\n| 1', 'a\n| b |\n|---|'], ['veja [o site](https://x', 'veja '], ['veja [o', 'veja '], ['uma _enfase', 'uma '],
     ['Li. Fonte:', 'Li. '], ['a\nMEDIA:/x/y', 'a'], ['nome_de_arquivo', 'nome_de_arquivo'], ['a\n- item', 'a\n- item'], ['tudo certo', 'tudo certo']]) assert.equal(semPontaCrua(t), certo, t);
 });
 
-test('comOQueDisse: o Parar guarda o que já tinha chegado; resposta de verdade não muda', () => {
+test('comOQueDisse: Stop keeps what had arrived; real answer unchanged', () => {
   assert.equal(comOQueDisse('Li dois.', '_Parado a pedido._'), 'Li dois.\n\n_Parado a pedido._');
   assert.equal(comOQueDisse('x\n```js\ny', '_Parado a pedido._'), 'x\n```js\ny\n```\n\n_Parado a pedido._');
   assert.equal(comOQueDisse('Li dois.\n\n_Parado a pedido._', '_Parado a pedido._'), 'Li dois.\n\n_Parado a pedido._', 'uma vez só');
   assert.equal(comOQueDisse('', '_Parado a pedido._'), '_Parado a pedido._'); assert.equal(comOQueDisse('Li', 'Li dois.'), 'Li dois.');
 });
 
-test('vigiarSubida: só o gesto para cima conta, por um instante', () => {
+test('vigiarSubida: only upward gesture counts, for a moment', () => {
   const ouvem = {}, r = relogio(); let vezes = 0;
   const subindo = vigiarSubida({ scrollTop: 50, addEventListener: (k, f) => { ouvem[k] = f; } }, { agora: r.agora, aoSubir: () => vezes++ });
   ouvem.wheel({ deltaY: 5 }); assert.ok(!subindo()); ouvem.wheel({ deltaY: -5 }); assert.ok(subindo()); assert.equal(vezes, 1);
   r.andar(500, 500); assert.ok(!subindo());
 });
 
-test('dois textos no bloco ao vivo: o que muda de fala não faz o outro ser escrito de novo', () => {
+test('two texts in live block: one changing speech does not rewrite other', () => {
   const w = { texto: 'Li o arquivo inteiro.\n\nAgora vou **rodar** os testes.', inteiro: true, revelado: 0 };
   assert.equal(jaVisto(w, 'Agora vou rodar os testes.'), 'Agora vou rodar os testes.'.length, 'já estava todo à vista');
   assert.equal(jaVisto({ ...w, inteiro: false, revelado: 30 }, 'Agora vou rodar os testes.'), 30 - 'Li o arquivo inteiro. '.length, 'só o pedaço que já se via');

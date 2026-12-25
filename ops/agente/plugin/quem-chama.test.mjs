@@ -1,5 +1,5 @@
-// O selo de quem chamou uma tool do brain sai do contexto do gateway, por cima do que o modelo mandar, e sobrevive aos outros
-// ganchos: o OpenClaw fica com os params do último, inteiros. Mesmo molde de oferta.test.mjs, com uma api de mentira.
+// The caller stamp of a brain tool leaves the gateway context, over what the model sends, and survives other
+// hooks: OpenClaw keeps the last's params, whole. Same mold as oferta.test.mjs, with a fake api.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -42,7 +42,7 @@ function rodar(t, chamadas, preparar = () => {}) {
   return { ws, saidas: JSON.parse(r.stdout.trim().split("\n").pop()) };
 }
 
-test("toda tool do brain sai com o selo do contexto, e o que o modelo escreveu não vale", (t) => {
+test("every brain tool goes out with context seal, and what model wrote does not count", (t) => {
   const tools = ["ler", "listar", "buscar", "propor", "propor_edicao", "propor_cron", "propor_skill", "recusou_skill", "perguntar_ao_agente", "aprender", "tarefa_listar", "crons", "tool_que_ainda_nao_existe"];
   const forjado = { caminho: "MEMORY.md", [CAMPO]: "inventado", entrada: "ana" };
   const { ws, saidas } = rodar(t, [...tools.map((n) => [ctx, `brain_ana__${n}`, forjado]), [ctx, "web_fetch", { url: "https://x" }], [{ ...ctx, agentId: undefined }, "brain_ana__ler", forjado]]);
@@ -50,18 +50,18 @@ test("toda tool do brain sai com o selo do contexto, e o que o modelo escreveu n
     assert.deepEqual(quemChamou(ws, saidas[i][CAMPO], { pessoa: "ana", tool }), ["zelador"], tool);
     assert.equal(saidas[i].caminho, "MEMORY.md", tool);
   });
-  // O gancho que já punha a chave da conversa segue pondo, junto do selo.
+  // The hook that already put the conversation key keeps putting it, with the stamp.
   assert.equal(saidas[tools.indexOf("perguntar_ao_agente")].chave, ctx.sessionKey);
-  assert.equal(saidas.at(-2), null); // tool que não é do brain não ganha params
-  assert.deepEqual(quemChamou(ws, saidas.at(-1)[CAMPO], { pessoa: "ana", tool: "ler" }), []); // sem agente no contexto: ninguém
+  assert.equal(saidas.at(-2), null); // a non-brain tool gets no params
+  assert.deepEqual(quemChamou(ws, saidas.at(-1)[CAMPO], { pessoa: "ana", tool: "ler" }), []); // without agent in context: nobody
 });
 
-test("a mesma chamada repetida leva o mesmo selo, para o gateway perceber o modelo em círculos", (t) => {
+test("same repeated call carries same seal, so gateway notices model going in circles", (t) => {
   const { saidas } = rodar(t, [[ctx, "brain_ana__ler", { caminho: "a.md" }], [ctx, "brain_ana__ler", { caminho: "a.md" }]]);
   assert.deepEqual(saidas[0], saidas[1]);
 });
 
-test("GitHub: quem não vê todos os projetos não usa a conexão, nem pedindo à Revy", (t) => {
+test("GitHub: who does not see all projects does not use connection, not even asking Revy", (t) => {
   const preparar = (ws) => {
     writeFileSync(join(ws, "config", "projetos-agentes.json"), JSON.stringify({ zelador: [] }));
     writeFileSync(join(ws, "config", "agentes.json"), JSON.stringify({ agentes: { zelador: { nome: "Zelador", personagem: "ideias", contas: [] }, corredor: { nome: "Corredor", personagem: "ideias", contas: [] } } }));

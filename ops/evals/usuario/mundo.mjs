@@ -1,5 +1,5 @@
-// Os dados falsos que a Composio de teste devolve. Fixos de propósito: duas rodadas comparam a mesma coisa.
-// Os eventos são sempre de amanhã no horário de São Paulo, para o caso não depender da hora em que roda.
+// The fake data the test Composio returns. Fixed on purpose: two rounds compare the same thing.
+// The events are always tomorrow in São Paulo time, so the case does not depend on the hour it runs.
 
 const DIA_MS = 86_400_000;
 const SP_MS = 3 * 3600_000;

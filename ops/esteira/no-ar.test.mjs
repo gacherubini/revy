@@ -12,7 +12,7 @@ const entrou = (banco, card, commit = C1, extra = {}) => evento(banco, card.nume
 const linhas = async (banco, card) => (await eventos(banco, card.numero)).filter((e) => e.tipo === "andamento").map((e) => e.dados.texto);
 const noArDe = async (banco, card) => (await eventos(banco, card.numero)).filter((e) => e.tipo === "no-ar").map((e) => e.dados);
 
-// `fase` é o que o leitor do deploy diria agora; `repo` o do motor.
+// `fase` is what the deploy reader would say now; `repo` the engine's.
 function montar(banco, { telegramFalha = false, repoDoMotor = REPO } = {}) {
   const m = { fase: { fase: "na-main" }, ditos: [], agora: Date.parse("2026-12-13T17:00:00Z") };
   const deploy = { situacao: async () => m.fase, repo: async () => repoDoMotor };
@@ -23,7 +23,7 @@ function montar(banco, { telegramFalha = false, repoDoMotor = REPO } = {}) {
   return m;
 }
 
-test("sequência inteira até o no-ar, uma linha por fase, Telegram só no fim", { skip: semBanco }, async (t) => {
+test("whole sequence to no-ar, one line per phase, Telegram only at end", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const m = montar(banco);
   const card = await novo(banco);
@@ -49,7 +49,7 @@ test("sequência inteira até o no-ar, uma linha por fase, Telegram só no fim",
   assert.deepEqual(m.ditos, ["Está no ar: Botão"]);
 });
 
-test("esperando os testes, vermelho e não rodou: uma linha por sha, sem Telegram (o alerta é do deploy)", { skip: semBanco }, async (t) => {
+test("waiting tests, red and not run: one line per sha, without Telegram (alert is deploy's)", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const m = montar(banco), card = await novo(banco);
   await entrou(banco, card);
@@ -61,14 +61,14 @@ test("esperando os testes, vermelho e não rodou: uma linha por sha, sem Telegra
   assert.deepEqual(m.ditos, []);
 });
 
-test("depois do Publicar agora: Subindo agora e Está no ar, uma vez cada, sem outro Sobe às", { skip: semBanco }, async (t) => {
+test("after Publicar agora: Subindo agora and Está no ar, once each, without another Sobe às", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const m = montar(banco);
   const card = await novo(banco);
   await entrou(banco, card);
   m.fase = { fase: "segurando", sha: C1, sobeAs: new Date("2026-12-13T17:10:00Z") };
   await m.noAr.olhar();
-  // O que a rota do painel grava no clique; com o pedido gravado o leitor passa a dizer "subindo".
+  // What the dashboard route writes on click; with request recorded the reader starts saying "subindo".
   await evento(banco, card.numero, "andamento", { chave: `publicar:${C1}`, texto: "Publicando agora, pedido do dono." });
   m.fase = { fase: "subindo" };
   await m.noAr.olhar(); await m.noAr.olhar();
@@ -77,7 +77,7 @@ test("depois do Publicar agora: Subindo agora e Está no ar, uma vez cada, sem o
   assert.deepEqual(await linhas(banco, card), ["Entrou na main.", "Sobe às 14:10.", "Publicando agora, pedido do dono.", "Subindo agora.", "Está no ar."]);
 });
 
-test("reinício no meio: instância nova com o mesmo banco não repete linha nem aviso", { skip: semBanco }, async (t) => {
+test("restart midway: new instance with same database repeats no line or notice", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const m = montar(banco);
   const card = await novo(banco);
@@ -96,7 +96,7 @@ test("reinício no meio: instância nova com o mesmo banco não repete linha nem
   assert.equal((await linhas(banco, card)).filter((l) => l === "Está no ar.").length, 1);
 });
 
-test("serviço que não voltou avisa, o card segue esperando, e o deploy bom seguinte libera", { skip: semBanco }, async (t) => {
+test("service not back warns, card stays waiting, and next good deploy releases", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const m = montar(banco);
   const card = await novo(banco);
@@ -111,7 +111,7 @@ test("serviço que não voltou avisa, o card segue esperando, e o deploy bom seg
   assert.equal(m.ditos.length, 2);
 });
 
-test("deploy que falhou: motivo mascarado na linha e no Telegram, uma vez; depois bom", { skip: semBanco }, async (t) => {
+test("failed deploy: masked reason in line and Telegram, once; then good", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const m = montar(banco);
   const card = await novo(banco);
@@ -127,7 +127,7 @@ test("deploy que falhou: motivo mascarado na linha e no Telegram, uma vez; depoi
   assert.doesNotMatch(m.ditos[0], /segredo-muito-longo-123/);
 });
 
-test("outro repo: só 'Entrou na main de <repo>.', sem esperar deploy nem Telegram", { skip: semBanco }, async (t) => {
+test("other repo: only 'Entrou na main de <repo>.', without waiting deploy or Telegram", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const m = montar(banco, { repoDoMotor: "gustavocardoso/brain-motor" });
   const card = await novo(banco);
@@ -139,7 +139,7 @@ test("outro repo: só 'Entrou na main de <repo>.', sem esperar deploy nem Telegr
   assert.equal((await noArDe(banco, card)).length, 0);
 });
 
-test("dois entrou no mesmo card esperam cada um o seu", { skip: semBanco }, async (t) => {
+test("two entrou on same card each wait own", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const m = montar(banco);
   const card = await novo(banco);
@@ -159,7 +159,7 @@ test("dois entrou no mesmo card esperam cada um o seu", { skip: semBanco }, asyn
   assert.deepEqual((await linhas(banco, card)).filter((l) => l === "Está no ar."), ["Está no ar.", "Está no ar."]);
 });
 
-test("Telegram que falha não impede o evento nem a linha", { skip: semBanco }, async (t) => {
+test("failing Telegram does not block event or line", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const m = montar(banco, { telegramFalha: true });
   const card = await novo(banco);
@@ -170,7 +170,7 @@ test("Telegram que falha não impede o evento nem a linha", { skip: semBanco }, 
   assert.ok((await linhas(banco, card)).includes("Está no ar."));
 });
 
-test("canal estavel: a linha diz que sobe na próxima versão; a espera some quando a versão sobe", { skip: semBanco }, async (t) => {
+test("estavel channel: line says goes up next version; wait vanishes when version goes up", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const m = montar(banco);
   const card = await novo(banco);
@@ -183,7 +183,7 @@ test("canal estavel: a linha diz que sobe na próxima versão; a espera some qua
   assert.equal((await noArDe(banco, card)).length, 1);
 });
 
-test("leitor que quebra não derruba o olhar nem os outros cards", { skip: semBanco }, async (t) => {
+test("broken reader does not take down look or other cards", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const a = await novo(banco), b = await novo(banco);
   await entrou(banco, a, C1); await entrou(banco, b, C2);

@@ -1,6 +1,6 @@
-// O que o timer faz pelo WhatsApp pessoal: a cada minuto, se alguém está conectado e o serviço não está de pé (o
-// computador religou, o processo caiu), liga o serviço; a cada 15 minutos, apaga o que passou dos 90 dias.
-// Sem ninguém conectado, nada sobe.
+// What the timer does for personal WhatsApp: every minute, if someone is connected and the service is not up (the
+// computer rebooted, the process died), starts the service; every 15 minutes, deletes what passed 90 days.
+// With nobody connected, nothing starts.
 import { moduloLigado } from "../../comum/cliente.mjs";
 import { subir as subirDeVerdade } from "../../operacao/servico.mjs";
 import { lerServico, lerSituacoes, MODULO, pastaDoServico, SERVICO } from "./comum.mjs";
@@ -19,5 +19,5 @@ export function manterServico(raiz, { pasta = pastaDoServico(raiz), vivo = servi
   return subir(SERVICO, { raiz }) ? "subiu" : "nao-subiu";
 }
 
-// A limpeza roda mesmo com o módulo desligado: quem desligou ainda pode ter mensagens guardadas.
+// Cleanup runs even with the module off: whoever turned it off may still have stored messages.
 export const limparDoTimer = (abrirBanco) => async (agora) => limparVelhas(await abrirBanco(), agora);

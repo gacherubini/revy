@@ -1,8 +1,8 @@
-// "Continuar com Google" do painel: a conta Google ligada a cada pessoa, em estado/conexoes/google-login.json (0600, fora do git), ao
-// lado das senhas. Até 24 dez 2026 o arquivo guardava também a chave que o dono criava no Google Cloud (`app`): ela não serve mais para
-// nada e sai na próxima gravação. As contas ligadas naquele tempo seguem valendo: o `sub` é o mesmo para qualquer cliente.
-// Quem entra é a conta Google ligada por alguém que já estava dentro do painel: o email sozinho não abre nada, vale o `sub`
-// (o número da conta no Google, que não muda nem passa para outra pessoa).
+// The dashboard's "Continue with Google": the Google account connected to each person, in estado/conexoes/google-login.json (0600, outside git), next
+// to the passwords. Until 24 Dec 2026 the file also kept the key the owner created in Google Cloud (`app`): it no longer serves
+// anything and leaves on the next write. Accounts connected back then still count: the `sub` is the same for any client.
+// Who gets in is the Google account connected by someone already inside the dashboard: the email alone opens nothing, the `sub` counts
+// (the account number at Google, which does not change nor pass to another person).
 import { chmodSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { arquivoConexao, relConexao } from "../comum/caminhos.mjs";
@@ -12,7 +12,7 @@ import { lerPessoas } from "./pessoa.mjs";
 export const ARQUIVO_GOOGLE = relConexao("google-login");
 const SUB = /^[0-9]{5,64}$/;
 
-// { contas: { pessoa: { sub, email } } }. Arquivo estragado lança: quem chama decide.
+// { contas: { person: { sub, email } } }. A broken file throws: the caller decides.
 export function lerGoogle(raiz) {
   const arquivo = arquivoConexao(raiz, "google-login");
   if (!existsSync(arquivo)) return { contas: {} };
@@ -29,7 +29,7 @@ function gravar(raiz, dados) {
   try { chmodSync(arquivo, 0o600); } catch { /* Windows */ }
 }
 
-// Uma conta Google abre o perfil de uma pessoa só.
+// A Google account opens a single person's profile.
 export function ligarGoogle(raiz, pessoa, { sub, email }) {
   if (lerPessoas(raiz)[pessoa]?.dono !== true) throw erro(403, "Só o dono entra no painel.");
   if (!SUB.test(sub)) throw erro(400, "O Google não disse qual é a conta.");
@@ -44,14 +44,14 @@ export function desligarGoogle(raiz, pessoa) {
   gravar(raiz, { contas });
 }
 
-// A pessoa que essa conta Google abre, ou null. Como na senha, quem deixou de ser dono não entra.
+// The person this Google account opens, or null. As with the password, whoever stopped being owner does not get in.
 export function quemEntraComGoogle(raiz, sub) {
   if (!SUB.test(sub)) return null;
   const pessoa = Object.entries(lerGoogle(raiz).contas).find(([, c]) => c?.sub === sub)?.[0];
   return pessoa && lerPessoas(raiz)[pessoa]?.dono === true ? pessoa : null;
 }
 
-// No campo de entrar vale o email da conta Google ligada no lugar do usuário. Sem achar, devolve o que veio.
+// In the sign-in field the connected Google account email counts instead of the username. If not found, returns what came.
 export function usuarioDoEmail(raiz, texto) {
   if (!texto.includes("@")) return texto;
   try { return Object.entries(lerGoogle(raiz).contas).find(([, c]) => c?.email === texto)?.[0] ?? texto; } catch { return texto; }

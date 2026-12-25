@@ -1,4 +1,4 @@
-// Mapa no servidor de verdade com 15 agentes: os rostos do anel não se cruzam e a busca acha o agente pelo nome.
+// Map on real server with 15 agents: ring faces do not cross and search finds agent by name.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
@@ -12,7 +12,7 @@ import { versaoDaRotina } from '../../ops/aprovacao/rotinas.mjs';
 import { criarServidor } from './server.mjs';
 
 const CHROME = encontrarChrome();
-// Um Chrome por arquivo e um contexto por teste: abrir o Chrome a cada teste era boa parte do tempo da checagem.
+// One Chrome per file and one context per test: opening Chrome per test was good part of check time.
 let navegador;
 test.after(async () => { await navegador?.close(); });
 const PERSONAGENS = ['carreira', 'trabalho', 'financas', 'prospeccao', 'ideias', 'atendimento', 'agenda', 'vendas', 'divulgacao'];
@@ -29,8 +29,8 @@ async function subir(t, { agentes = 14, largura = 1920, altura = 1000, rotinas, 
     lista[id] = { nome: nomes[i] ?? (i === 0 ? 'Finanças' : 'Agente ' + i), personagem: i === 0 ? 'financas' : PERSONAGENS[i % PERSONAGENS.length], faz: i === 0 ? 'Cuida do <dinheiro>.' : 'Faz coisas.', instrucoes: '', modelo: 'claude', contas: [], criadoEm: '2026-12-01T00:00:00.000Z' };
   }
   await writeFile(arquivoAgentes(raiz), JSON.stringify({ agentes: lista }));
-  // cinco rotinas sem agente (giram em volta da Revy, espalhadas) e uma por agente
-  // solta-1 tem um horário que o descritor não sabe dizer ("Horário personalizado").
+  // five routines without agent (circle around Revy, spread) and one per agent
+  // solta-1 has a time the descriptor cannot say ("Horário personalizado").
   const crons = [1, 2, 3, 4, 5].map(i => ({ id: 'solta-' + i, pessoa: 'ana', horario: i === 1 ? '0 8 */2 * *' : '0 8 * * *' }));
   for (const id of Object.keys(lista)) crons.push({ id: 'de-' + id, pessoa: 'ana', agente: id, horario: '0 9 * * *' });
   await writeFile(join(raiz, relativo.crons), JSON.stringify(rotinas ?? crons));
@@ -57,7 +57,7 @@ const caixas = p => p.evaluate(() => [...document.querySelectorAll('#nos-do-mapa
 const cruzaCaixas = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 const cruzaCirculo = (b, c) => { const px = Math.max(b.x, Math.min(c.x, b.x + b.w)), py = Math.max(b.y, Math.min(c.y, b.y + b.h)); return Math.hypot(px - c.x, py - c.y) < c.r; };
 
-test('15 agentes a 1920x1000: nenhum par de rostos vizinhos se cruza', { skip: !CHROME, timeout: 60000 }, async t => {
+test('15 agents at 1920x1000: no neighbor face pair crosses', { skip: !CHROME, timeout: 60000 }, async t => {
   const p = await subir(t);
   const cs = await caixas(p);
   assert.equal(cs.length, 15);
@@ -65,7 +65,7 @@ test('15 agentes a 1920x1000: nenhum par de rostos vizinhos se cruza', { skip: !
     const d = Math.hypot(cs[i].x - cs[j].x, cs[i].y - cs[j].y);
     assert.ok(d >= cs[i].r + cs[j].r, `${cs[i].id} e ${cs[j].id} se cruzam: distância ${d.toFixed(1)} < ${(cs[i].r + cs[j].r).toFixed(1)}`);
   }
-  // rótulos: nenhum par se cruza e nenhum cobre rosto (o próprio ou o de outro); o rótulo AGENTES também fica livre
+  // labels: no pair crosses and none covers a face (own or other); AGENTES label also stays free
   for (let i = 0; i < cs.length; i++) {
     if (cs[i].rotulo) for (let j = i + 1; j < cs.length; j++) if (cs[j].rotulo) assert.ok(!cruzaCaixas(cs[i].rotulo, cs[j].rotulo), `rótulos de ${cs[i].id} e ${cs[j].id} se cruzam`);
     if (cs[i].rotulo) for (const c of cs) assert.ok(!cruzaCirculo(cs[i].rotulo, c), `rótulo de ${cs[i].id} cobre o rosto de ${c.id}`);
@@ -75,7 +75,7 @@ test('15 agentes a 1920x1000: nenhum par de rostos vizinhos se cruza', { skip: !
   for (const c of cs) { assert.ok(!cruzaCirculo(anel, c), `rótulo AGENTES cobre o rosto de ${c.id}`); assert.ok(!c.rotulo || !cruzaCaixas(anel, c.rotulo), `rótulo AGENTES cobre o rótulo de ${c.id}`); }
 });
 
-test('buscar "finan" seleciona pessoa:financas e a ficha liga para a conversa e a configuração', { skip: !CHROME, timeout: 60000 }, async t => {
+test('searching "finan" selects pessoa:financas and record links conversation and configuration', { skip: !CHROME, timeout: 60000 }, async t => {
   const p = await subir(t);
   await p.fill('#busca', 'finan');
   await p.waitForSelector('#ficha.on');
@@ -87,7 +87,7 @@ test('buscar "finan" seleciona pessoa:financas e a ficha liga para a conversa e 
   assert.equal(await p.locator('#detalhe script, #detalhe dinheiro').count(), 0);
 });
 
-test('celular 390x844 com 15 agentes: rostos e rótulos ficam dentro do canvas', { skip: !CHROME, timeout: 60000 }, async t => {
+test('phone 390x844 with 15 agents: faces and labels stay inside canvas', { skip: !CHROME, timeout: 60000 }, async t => {
   const p = await subir(t, { largura: 390, altura: 844 });
   const cs = await caixas(p);
   assert.equal(cs.length, 15);
@@ -100,7 +100,7 @@ test('celular 390x844 com 15 agentes: rostos e rótulos ficam dentro do canvas',
 
 const rotinas = p => p.evaluate(() => [...document.querySelectorAll('#nos-do-mapa li[data-id^="cron:"][data-caixa]')].map(li => li.dataset.caixa))
   .then(l => l.map(c => { const [x, y, r] = nums(c); return { x, y, r }; }));
-// O nome fica embaixo do rosto: nenhuma caixa de nome cruza rotina, rosto (o próprio ou de outro) nem outro nome.
+// Name sits under face: no name box crosses routine, face (own or other's) or other name.
 const nomesLimpos = async (p, rotinasEsperadas) => {
   const cs = await caixas(p), rs = await rotinas(p);
   assert.equal(rs.length, rotinasEsperadas, 'rotinas expostas na lista');
@@ -113,12 +113,12 @@ const nomesLimpos = async (p, rotinasEsperadas) => {
   return com.length;
 };
 
-test('rotinas: com 15 agentes o anel aperta, nenhum nome cobre rotina ou rosto, a 1920 e a 390', { skip: !CHROME, timeout: 60000 }, async t => {
+test('routines: with 15 agents ring tightens, no name covers routine or face, at 1920 and 390', { skip: !CHROME, timeout: 60000 }, async t => {
   await nomesLimpos(await subir(t), 19);
   await nomesLimpos(await subir(t, { largura: 390, altura: 844 }), 19);
 });
 
-test('com 6 e 8 agentes a 1920 os nomes aparecem embaixo dos rostos e não cobrem nada', { skip: !CHROME, timeout: 60000 }, async t => {
+test('with 6 and 8 agents at 1920 names show under faces and cover nothing', { skip: !CHROME, timeout: 60000 }, async t => {
   for (const agentes of [5, 7]) {
     const p = await subir(t, { agentes });
     const visiveis = await nomesLimpos(p, agentes + 5);
@@ -132,16 +132,16 @@ test('com 6 e 8 agentes a 1920 os nomes aparecem embaixo dos rostos e não cobre
   }
 });
 
-// As rotinas do escritório do audit de UX: nomes longos, cinco em volta da Revy e duas de Finanças. Com o nome sempre à
-// mostra, "Fila de pedidos da Ana" caía sobre "Caixa de entrada" e "Agenda da manhã" sobre o rosto da Revy.
+// UX audit office routines: long names, five around Revy and two of Finance. With name always
+// shown, "Fila de pedidos da Ana" fell on "Caixa de entrada" and "Agenda da manhã" on Revy's face.
 const ROTINAS_LONGAS = [['agenda', 'Agenda da manhã'], ['almoco', 'Pausa do almoço'], ['conta', 'Pagar a conta de luz'], ['semana', 'Relatório da semana'], ['fila', 'Fila de pedidos da Ana'], ['caixa', 'Caixa de entrada', 'financas'], ['fatura', 'Conferir faturas', 'financas']]
   .map(([id, nome, agente]) => ({ id, nome, pessoa: 'ana', horario: '0 8 * * *', ...(agente && { agente }) }));
-// Os nomes à mostra: o de cada nó da lista e o do centro, que o canvas guarda em data-centro.
+// Shown names: that of each list node and center one, canvas keeps in data-centro.
 const rotulos = p => p.evaluate(() => [...document.querySelectorAll('#nos-do-mapa li[data-rotulo]')].map(li => ({ id: li.dataset.id, caixa: li.dataset.rotulo }))
   .concat(document.getElementById('mapa').dataset.centro ? [{ id: 'centro', caixa: document.getElementById('mapa').dataset.centro }] : []))
   .then(l => l.map(({ id, caixa }) => { const [x, y, w, h] = nums(caixa); return { id, x, y, w, h }; }));
 
-// Nenhum nome visível cruza um rosto ou outro nome, e nenhum sai do canvas.
+// No visible name crosses a face or other name, and none leaves canvas.
 const rotulosLimpos = async (p, largura, estado) => {
   await p.waitForTimeout(500);
   const rs = await rotulos(p), cs = await caixas(p);
@@ -153,7 +153,7 @@ const rotulosLimpos = async (p, largura, estado) => {
   return rs;
 };
 
-test('rotinas mostram o nome só no foco; os rótulos não se cruzam nem saem do canvas, a 1440 e a 390', { skip: !CHROME, timeout: 90000 }, async t => {
+test('routines show name only on focus; labels neither cross nor leave canvas, at 1440 and 390', { skip: !CHROME, timeout: 90000 }, async t => {
   for (const [largura, altura] of [[1440, 900], [390, 844]]) {
     const p = await subir(t, { agentes: 3, largura, altura, rotinas: ROTINAS_LONGAS });
     const rs = await rotulosLimpos(p, largura, 'repouso');
@@ -165,7 +165,7 @@ test('rotinas mostram o nome só no foco; os rótulos não se cruzam nem saem do
   }
 });
 
-test('passar o mouse, focar ou selecionar o agente das rotinas soltas: os nomes não se cruzam nem cobrem rostos, a 1440 e a 390', { skip: !CHROME, timeout: 120000 }, async t => {
+test('hovering, focusing or selecting loose routines agent: names neither cross nor cover faces, at 1440 and 390', { skip: !CHROME, timeout: 120000 }, async t => {
   for (const [largura, altura] of [[1440, 900], [390, 844]]) {
     const p = await subir(t, { agentes: 3, largura, altura, rotinas: ROTINAS_LONGAS });
     const dono = (await caixas(p)).find(c => c.id === 'pessoa:revy');
@@ -184,14 +184,14 @@ test('passar o mouse, focar ou selecionar o agente das rotinas soltas: os nomes 
   }
 });
 
-test('a busca ignora acento: "financas" acha Finanças', { skip: !CHROME, timeout: 60000 }, async t => {
+test('search ignores accent: "financas" finds Finanças', { skip: !CHROME, timeout: 60000 }, async t => {
   const p = await subir(t);
   await p.fill('#busca', 'financas');
   await p.waitForSelector('#ficha.on');
   assert.equal(await p.locator('#detalhe a[href="/conversa?agente=financas"]').count(), 1);
 });
 
-test('fichas em palavras: a pessoa conta "Rotinas", e o horário personalizado guarda o cron na dica', { skip: !CHROME, timeout: 60000 }, async t => {
+test('records in words: person counts "Rotinas", custom time keeps cron in tooltip', { skip: !CHROME, timeout: 60000 }, async t => {
   const p = await subir(t);
   await p.goto(p.url().replace(/#.*$/, '') + '#pessoas'); await p.reload();
   await p.locator('button.linha[data-k="pessoa:ana"]').click();
@@ -205,32 +205,32 @@ test('fichas em palavras: a pessoa conta "Rotinas", e o horário personalizado g
   assert.equal(await quando.getAttribute('title'), '0 8 */2 * *');
 });
 
-test('/mapa#pessoas: escolher uma pessoa mantém a ficha aberta depois da leitura seguinte', { skip: !CHROME, timeout: 60000 }, async t => {
+test('/mapa#pessoas: choosing person keeps record open after next read', { skip: !CHROME, timeout: 60000 }, async t => {
   const p = await subir(t);
   await p.goto(p.url().replace(/#.*$/, '') + '#pessoas'); await p.reload();
   await p.locator('button.linha[data-k="pessoa:ana"]').click();
   await p.waitForSelector('#ficha.on');
   assert.match(await p.locator('#detalhe').textContent(), /ana/i);
-  // A leitura roda a cada 5 s: espera a próxima sair, voltar e acabar de pintar (o #atualizar destrava no fim dela).
+  // Read runs every 5 s: wait next to leave, return and finish painting (#atualizar unlocks at its end).
   const leitura = await p.waitForRequest(r => new URL(r.url()).pathname === '/api/estado', { timeout: 8000 });
   await leitura.response();
   await p.waitForFunction(() => !document.getElementById('atualizar').disabled);
   assert.equal(await p.locator('#ficha.on').count(), 1);
 });
 
-test('Mapa sem barra de abas: os endereços de Consumo, Saúde, Erros e Atividade abrem a seção; o menu leva a Ajustes', { skip: !CHROME, timeout: 90000 }, async t => {
+test('Map without tab bar: Consumption, Health, Errors and Activity addresses open section; menu leads to Settings', { skip: !CHROME, timeout: 90000 }, async t => {
   const p = await subir(t, { agentes: 3, largura: 1440, altura: 900 });
   assert.equal(await p.locator('#abas').count(), 0);
   assert.equal(await p.locator('nav[aria-label="Abas do painel"]').count(), 0);
   if (process.env.FOTOS) await p.screenshot({ path: join(process.env.FOTOS, 'mapa-1440.png') });
-  // O menu do dono ficou curto: as quatro seções saíram dele (vão para a página Ajustes).
+  // Owner menu got short: four sections left it (go to Settings page).
   await p.locator('#eu-botao').click();
   assert.equal(await p.locator('#eu-menu a[href="/ajustes"]').isVisible(), true);
   assert.equal(await p.locator('#eu-menu a[href^="/mapa#"]').count(), 0);
   await p.keyboard.press('Escape');
   await p.goto(p.url().replace(/#.*$/, '') + '#saude'); await p.reload();
   await p.waitForSelector('#painel.on');
-  // Endereço direto (favorito antigo) abre a seção sem passar por nenhuma aba.
+  // Direct address (old bookmark) opens section without going through any tab.
   for (const [id, titulo] of [['consumo', 'Consumo de hoje'], ['erros', 'Erros da semana'], ['atividade', 'Atividade recente'], ['saude', 'Saúde']]) {
     await p.goto(p.url().replace(/#.*$/, '') + '#' + id); await p.reload();
     await p.waitForSelector('#painel.on');
@@ -239,14 +239,14 @@ test('Mapa sem barra de abas: os endereços de Consumo, Saúde, Erros e Atividad
   if (process.env.FOTOS) await p.screenshot({ path: join(process.env.FOTOS, 'mapa-secao-direta-1440.png') });
 });
 
-// Os textos que o canvas desenha em 300 ms.
+// Texts canvas draws in 300 ms.
 const textosDesenhados = p => p.evaluate(() => new Promise(ok => {
   const proto = CanvasRenderingContext2D.prototype, original = proto.fillText, vistos = new Set();
   proto.fillText = function (texto, ...resto) { vistos.add(String(texto)); return original.call(this, texto, ...resto); };
   setTimeout(() => { proto.fillText = original; ok([...vistos]); }, 300);
 }));
 
-test('nome de agente nunca sai cortado: o inteiro cabe ao lado ou em cima do rosto, ou some, a 1440 e a 390', { skip: !CHROME, timeout: 90000 }, async t => {
+test('agent name never cut: whole fits beside or above face, or vanishes, at 1440 and 390', { skip: !CHROME, timeout: 90000 }, async t => {
   for (const [largura, altura] of [[1440, 900], [390, 844]]) {
     const p = await subir(t, { agentes: 2, largura, altura, rotinas: ROTINAS_LONGAS, nomes: ['Finanças', 'Desenvolvedor'] });
     const textos = await textosDesenhados(p);
@@ -257,7 +257,7 @@ test('nome de agente nunca sai cortado: o inteiro cabe ao lado ou em cima do ros
   }
 });
 
-test('ficha da rotina no mapa: a ação e o botão de liberar em palavras, sem o nome cru da ferramenta', { skip: !CHROME, timeout: 60000 }, async t => {
+test('routine record on map: action and release button in words, without raw tool name', { skip: !CHROME, timeout: 60000 }, async t => {
   const base = { id: 'embalar', pessoa: 'ana', nome: 'Embalar', horario: '0 9 * * 1-5', pedido: 'embala os pedidos', enviaPara: ['rotinas'] }, EMAIL = 'composio__GMAIL_SEND_EMAIL';
   const p = await subir(t, { agentes: 2, rotinas: [{ ...base, versao: versaoDaRotina(base), acoes: [EMAIL, 'lojinha__empacotar_pedido'], arriscadas: { [EMAIL]: 5 } }] });
   await p.locator('#nos-do-mapa li[data-id="cron:embalar"] button').evaluate(b => b.click());
@@ -270,7 +270,7 @@ test('ficha da rotina no mapa: a ação e o botão de liberar em palavras, sem o
   assert.doesNotMatch(await p.locator('#detalhe').textContent(), /__|GMAIL_/);
 });
 
-test('rotina com falha mostra o nome no repouso, sem cobrir rosto nem outro nome, a 1440 e a 390', { skip: !CHROME, timeout: 90000 }, async t => {
+test('failing routine shows name at rest, covering no face or name, at 1440 and 390', { skip: !CHROME, timeout: 90000 }, async t => {
   for (const [largura, altura] of [[1440, 900], [390, 844]]) {
     const p = await subir(t, { agentes: 2, largura, altura, rotinas: ROTINAS_LONGAS, nomes: ['Finanças', 'Desenvolvedor'], falhas: ['caixa'] });
     const rs = await rotulosLimpos(p, largura, 'repouso');
@@ -278,8 +278,8 @@ test('rotina com falha mostra o nome no repouso, sem cobrir rosto nem outro nome
   }
 });
 
-// Por 4 s, cada quadro do canvas: o instante e, por texto, o [x, y] onde ele foi desenhado. Quadro sem texto (outro
-// requestAnimationFrame) fica de fora.
+// For 4 s, each canvas frame: instant and, per text, [x, y] where drawn. Frame without text (another
+// requestAnimationFrame) left out.
 const quadrosDesenhados = p => p.evaluate(() => new Promise(ok => {
   const proto = CanvasRenderingContext2D.prototype, original = proto.fillText, raf = window.requestAnimationFrame, quadros = [];
   let atual = null;
@@ -288,28 +288,28 @@ const quadrosDesenhados = p => p.evaluate(() => new Promise(ok => {
   setTimeout(() => { proto.fillText = original; window.requestAnimationFrame = raf; ok(quadros.filter(([, m]) => m.size).map(([ms, m]) => [ms, [...m]])); }, 4000);
 }));
 
-// Um nome pode trocar de lado (embaixo ou em cima do nó) quando o lado dele fica ocupado, mas não ir e voltar: com o
-// lugar escolhido de novo a cada quadro, o nome pulava para cima e voltava para baixo a cada nó que passava.
-// Roda com movimento (sem reducedMotion), porque é o giro da Esfera que move os nós.
-test('Esfera girando: o nome de um nó não fica trocando de lado entre embaixo e em cima, a 1440 e a 390', { skip: !CHROME, timeout: 90000 }, async t => {
+// A name may swap side (below or above node) when its side gets busy, but not go and return: with
+// place chosen again each frame, name jumped up and back down per passing node.
+// Runs with motion (without reducedMotion), since Sphere spin moves nodes.
+test('Sphere spinning: node name does not keep swapping below and above, at 1440 and 390', { skip: !CHROME, timeout: 90000 }, async t => {
   for (const [largura, altura] of [[1440, 900], [390, 844]]) {
     const p = await subir(t, { agentes: 5, largura, altura, rotinas: ROTINAS_LONGAS, movimento: true });
-    await p.evaluate(() => document.querySelector('#vistas [data-v="esfera"]').click());   // a 390 o menu de vistas fica escondido
+    await p.evaluate(() => document.querySelector('#vistas [data-v="esfera"]').click());   // at 390 views menu is hidden
     await p.waitForTimeout(2500);
     const quadros = (await quadrosDesenhados(p)).map(([ms, q]) => ({ ms, q: new Map(q) }));
     assert.ok(quadros.length > 30, `a ${largura}, quadros amostrados: ${quadros.length}`);
-    const lados = new Map();   // texto → instantes em que o nome visível desceu ou subiu de um quadro para o seguinte
+    const lados = new Map();   // text → instants when visible name went down or up from one frame to next
     for (let i = 1; i < quadros.length; i++) for (const [texto, [, y]] of quadros[i].q) {
       const antes = quadros[i - 1].q.get(texto);
       if (antes && Math.abs(y - antes[1]) > 6) lados.set(texto, [...(lados.get(texto) ?? []), Math.round(quadros[i].ms)]);
     }
-    // trocar de lado de novo em menos de 1 s é ir e voltar; antes do conserto a volta vinha uns 330 ms depois
+    // swapping side again in less than 1 s is go and return; before fix return came about 330 ms later
     const vaiEVolta = [...lados].filter(([, ts]) => ts.some((ms, i) => i && ms - ts[i - 1] < 1000)).map(([texto, ts]) => `${texto} em ${ts.join(', ')} ms`);
     assert.deepEqual(vaiEVolta, [], `a ${largura}, nome que troca de lado e volta (${quadros.length} quadros)`);
   }
 });
 
-// Ícones de fonte e de skill: nenhum nome à mostra cai em cima de um (o do próprio nó não conta).
+// Source and skill icons: no shown name falls on one (node's own does not count).
 const icones = p => p.evaluate(() => [...document.querySelectorAll('#nos-do-mapa li[data-caixa]')].filter(li => /^(fonte|skill):/.test(li.dataset.id)).map(li => ({ id: li.dataset.id, caixa: li.dataset.caixa })))
   .then(l => l.map(({ id, caixa }) => { const [x, y, r] = nums(caixa); return { id, x, y, r }; }));
 const longeDosIcones = async (p, largura, estado) => {
@@ -320,7 +320,7 @@ const longeDosIcones = async (p, largura, estado) => {
   assert.deepEqual(cobertos, [], `a ${largura}, ${estado}: nome sobre ícone de fonte ou skill`);
 };
 
-test('nenhum nome cobre o ícone de uma fonte ou de uma skill: repouso, seleção e Esfera, a 1440 e a 390', { skip: !CHROME, timeout: 120000 }, async t => {
+test('no name covers source or skill icon: rest, selection and Sphere, at 1440 and 390', { skip: !CHROME, timeout: 120000 }, async t => {
   for (const [largura, altura] of [[1440, 900], [390, 844]]) {
     const p = await subir(t, { agentes: 2, largura, altura, rotinas: ROTINAS_LONGAS, nomes: ['Finanças', 'Desenvolvedor'], skills: ['relatorio', 'resumo-da-semana', 'cobrar-faturas'] });
     await longeDosIcones(p, largura, 'repouso');
@@ -335,7 +335,7 @@ test('nenhum nome cobre o ícone de uma fonte ou de uma skill: repouso, seleçã
   }
 });
 
-test('mapa: painel do app sem "Ferramentas", sem interruptor e sem rota /api/fontes/ligar', async () => {
+test('map: app panel without "Ferramentas", no switch and no /api/fontes/ligar route', async () => {
   const { readFile } = await import('node:fs/promises');
   const app = await readFile(new URL('../publico/app.js', import.meta.url), 'utf8');
   const server = await readFile(new URL('./server.mjs', import.meta.url), 'utf8');

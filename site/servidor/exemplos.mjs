@@ -3,10 +3,10 @@ import { join } from 'node:path';
 import { corpoDaSecao } from '../../ops/skills/skills.mjs';
 import { lerSkill } from './skills.mjs';
 
-// Pedidos de exemplo da tela de conversa vazia: a seção "Exemplos de pedido" de cada skill do
-// SKILLS.md, um por skill, no máximo quatro. Skill com `para: dono` no cabeçalho e exemplo com
-// o sufixo "(dono)" só aparecem para o dono. A `semente` (dia + pessoa) gira a janela de skills
-// e o exemplo de cada uma, para a tela não mostrar sempre os mesmos.
+// Sample requests of the empty conversation screen: the "Exemplos de pedido" section of each skill of
+// SKILLS.md, one per skill, at most four. A skill with `para: dono` in the header and an example with
+// the suffix "(dono)" only appear for the owner. The `semente` (day + person) rotates the window of skills
+// and each one's example, so the screen does not always show the same ones.
 export const MAX_EXEMPLOS = 4;
 
 function frases(conteudo) {

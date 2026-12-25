@@ -1,15 +1,15 @@
-// O endereço por onde passa o "Continuar com Google" de todas as instalações do Revy Agents. O Google só devolve a pessoa para um
-// endereço cadastrado, e cada painel mora num lugar: este fica no meio e entrega a volta ao painel que pediu.
-// Não tem segredo, não guarda nada e não registra nada. Quem confere se a entrada é verdadeira é o painel, pela assinatura do Google
-// (site/servidor/id-token.mjs); aqui só se cuida para que o token de um painel nunca chegue a outro.
+// The address "Continue with Google" of all Revy Agents installations goes through. Google only returns the person to a
+// registered address, and each dashboard lives somewhere: this stays in the middle and delivers the return to the dashboard that asked.
+// It has no secret, keeps nothing and logs nothing. The dashboard checks the sign-in is true, by Google's signature
+// (site/servidor/id-token.mjs); here only care that one dashboard's token never reaches another.
 import { paginaDeErro, paginaDeIda, paginaDoPainel } from './paginas.mjs';
 
 export const RETORNO_DO_PAINEL = '/entrar/google/retorno';
 const GOOGLE = 'https://accounts.google.com/o/oauth2/v2/auth';
 const LOCAIS = ['localhost', '127.0.0.1', '[::1]'];
-const ALEATORIO = /^[\w-]{43}$/; // 32 bytes em base64url
+const ALEATORIO = /^[\w-]{43}$/; // 32 bytes in base64url
 const MAX_VOLTA = 300, MAX_CORPO = 16_384, MAX_TOKEN = 8192;
-// Os dois links que o Google mostra na tela dele: o site e a política de privacidade.
+// The two links Google shows on its screen: the site and the privacy policy.
 const SITE = 'https://revyapp.com.br', REPO = 'https://github.com/gacherubini/revy-agents/blob/main';
 const LINKS = { '/': { pt: `${SITE}/`, en: `${SITE}/en/` }, '/privacidade': { pt: `${REPO}/PRIVACY.pt.md`, en: `${REPO}/PRIVACY.md` } };
 const COOKIE = '__Host-paineis', MAX_PAINEIS = 20, UM_ANO_S = 365 * 86_400;
@@ -25,11 +25,11 @@ const irPara = (status, endereco) => new Response(null, { status, headers: { ...
 const paraBase64url = (bytes) => btoa(String.fromCharCode(...new Uint8Array(bytes))).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
 const deBase64url = (texto) => new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(atob(texto.replaceAll('-', '+').replaceAll('_', '/')), (c) => c.charCodeAt(0)));
 const resumo = async (texto) => paraBase64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(texto)));
-// A mesma conta de site/servidor/google-login.mjs: prende o token ao painel e à entrada que o pediram.
+// Same calculation as site/servidor/google-login.mjs: binds the token to the dashboard and sign-in that asked.
 export const nonceDe = (volta, desafio) => resumo(`${volta}\n${desafio}`);
 
-// O endereço de volta de um painel, já lido, ou null. Escrito de outro jeito que não o do navegador (outra caixa, usuário no meio, barra
-// invertida, porta à toa, ponto no fim), não vale: nada aqui adivinha o que a pessoa quis dizer.
+// A dashboard's return address, already read, or null. Written differently from the browser's (other case, user in the middle, backslash,
+// odd port, trailing dot), does not count: nothing here guesses what the person meant.
 export function lerVolta(texto) {
   if (typeof texto !== 'string' || texto.length > MAX_VOLTA) return null;
   let url;
@@ -37,7 +37,7 @@ export function lerVolta(texto) {
   if (url.protocol !== 'https:' && !(url.protocol === 'http:' && LOCAIS.includes(url.hostname))) return null;
   return url.hostname.endsWith('.') || url.origin + RETORNO_DO_PAINEL !== texto ? null : url;
 }
-// { volta, estado, desafio } conferidos, ou null.
+// { volta, estado, desafio } checked, or null.
 function lerIda({ volta, estado, desafio }) {
   const url = lerVolta(volta);
   return url && typeof estado === 'string' && ALEATORIO.test(estado) && typeof desafio === 'string' && ALEATORIO.test(desafio) ? { volta, estado, desafio, url } : null;
@@ -46,7 +46,7 @@ function lerState(texto) {
   if (typeof texto !== 'string' || !/^[\w-]{1,1024}$/.test(texto)) return null;
   try { const d = JSON.parse(deBase64url(texto)); return d && Object.keys(d).sort().join() === 'desafio,estado,volta' ? lerIda(d) : null; } catch { return null; }
 }
-// O que o token diz de si, sem conferir a assinatura: serve só para saber a que painel ele pertence.
+// What the token says of itself, without checking signature: only serves to know which dashboard it belongs to.
 function nonceDoToken(token) {
   try { return JSON.parse(deBase64url(token.split('.')[1])).nonce; } catch { return null; }
 }
@@ -79,8 +79,8 @@ export function criarEntrar({ cliente, google = GOOGLE }) {
     return url.href;
   }
 
-  // Um painel na internet que este navegador ainda não viu diz antes quem é: senão uma página qualquer usaria o nosso nome no Google
-  // para saber o email de quem passa. Vale na ida e de novo na volta, porque o link do Google qualquer um sabe montar.
+  // An internet dashboard this browser has not seen says first who it is: else any page would use our name on Google
+  // to learn the email of who passes. Counts on the way and again on return, since anyone can build the Google link.
   const visto = async (pedido, url) => LOCAIS.includes(url.hostname) || paineis(pedido).includes(await marcaDe(url));
   async function ir(pedido, aqui) {
     const campos = aqui.searchParams, idioma = idiomaDe(campos.get('idioma'), pedido), ida = lerIda(Object.fromEntries(campos));
@@ -88,18 +88,18 @@ export function criarEntrar({ cliente, google = GOOGLE }) {
     if (!await visto(pedido, ida.url)) return pagina(200, paginaDoPainel(idioma, ida));
     return irPara(302, await enderecoDoGoogle(aqui, ida));
   }
-  // O sim da pessoa. Só vale vindo do botão da nossa página: outro site não consegue mandar este POST por ela.
+  // The person's yes. Only counts coming from our page's button: another site cannot send this POST for them.
   async function confirmar(pedido, aqui) {
     const origem = pedido.headers.get('origin'), nossa = origem === aqui.origin || (origem === 'null' && pedido.headers.get('sec-fetch-site') === 'same-origin');
     const campos = nossa ? await lerFormulario(pedido) : null, idioma = idiomaDe(campos?.get('idioma'), pedido), ida = campos && lerIda(Object.fromEntries(campos));
     if (!ida) return pagina(nossa ? 400 : 403, paginaDeErro(idioma));
     const marca = await marcaDe(ida.url), vistos = [marca, ...paineis(pedido).filter((m) => m !== marca)].slice(0, MAX_PAINEIS);
-    // SameSite=None: a volta do Google é um POST de outro site, e o Lax ficaria de fora dela.
-    // A CSP do formulário vale também para onde ele redireciona: quem leva ao Google é a página.
+    // SameSite=None: Google's return is a POST from another site, and Lax would leave it out.
+    // The form CSP also applies to where it redirects: the page is what leads to Google.
     return pagina(200, paginaDeIda(idioma, await enderecoDoGoogle(aqui, ida)), { 'Set-Cookie': `${COOKIE}=${vistos.join('.')}; HttpOnly; Secure; SameSite=None; Path=/; Max-Age=${UM_ANO_S}` });
   }
-  // A volta. O token só segue para o painel para o qual foi pedido: o nonce, assinado pelo Google, é a conta do endereço dele. Vai depois
-  // do #, que não chega a registro nem a Referer.
+  // The return. The token only goes to the dashboard it was asked for: the nonce, signed by Google, is the account of its address. Goes after
+  // #, which reaches no log nor Referer.
   async function voltar(pedido) {
     const campos = await lerFormulario(pedido), ida = campos && lerState(campos.get('state')), idioma = idiomaDe(null, pedido);
     if (!ida || !await visto(pedido, ida.url)) return pagina(400, paginaDeErro(idioma));
@@ -116,7 +116,7 @@ export function criarEntrar({ cliente, google = GOOGLE }) {
     if (aqui.protocol !== 'https:' && !LOCAIS.includes(aqui.hostname)) return pagina(400, paginaDeErro(idiomaDe(null, pedido)));
     if (Object.hasOwn(LINKS, aqui.pathname) && ['GET', 'HEAD'].includes(pedido.method)) return irPara(302, LINKS[aqui.pathname][idiomaDe(null, pedido)]);
     if (!rota) return pagina(404, paginaDeErro(idiomaDe(null, pedido)));
-    // GET na volta também cai aqui, e nunca redireciona: o navegador levaria junto o que estivesse depois do #.
+    // A GET on return also falls here, and never redirects: the browser would carry what was after #.
     if (!Object.hasOwn(rota, pedido.method)) return pagina(405, paginaDeErro(idiomaDe(null, pedido)), { Allow: Object.keys(rota).join(', ') });
     if (!cliente) return pagina(503, paginaDeErro(idiomaDe(null, pedido)));
     return rota[pedido.method](pedido, aqui);

@@ -1,6 +1,6 @@
-// O plano que o dono aprova: tudo da pasta do card que uma etapa seguinte é mandada a ler. A lista é uma só. O pedido da etapa tira daqui os
-// caminhos (etapas.mjs), a confirmação mostra e marca estes arquivos (confirmacoes.mjs), e a etapa sem plano aprovado não grava em anexos/
-// (ops/claude-code/so-na-pasta.mjs). Arquivo novo que o Dev passe a ler entra aqui, senão ele muda depois do sim sem ninguém ver.
+// The plan the owner approves: everything in the card folder a later stage is told to read. There is one list. The stage request takes the
+// paths from here (etapas.mjs), the confirmation shows and marks these files (confirmacoes.mjs), and a stage without an approved plan does not write in anexos/
+// (ops/claude-code/so-na-pasta.mjs). A new file Dev starts reading goes in here, otherwise it changes after the yes without anyone seeing.
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
@@ -8,10 +8,10 @@ import { soVisivel } from "../comum/invisivel.mjs";
 import { gravarAtomico } from "../comum/util.mjs";
 
 export const ARQUIVOS_DO_PLANO = { decisoes: "decisoes.md", spec: "spec.md", design: "design.html" };
-/** O que o dono anexou. Só o motor grava aqui (guardarAnexos, pasta.mjs). */
+/** What the owner attached. Only the engine writes here (guardarAnexos, pasta.mjs). */
 export const PASTA_DOS_ANEXOS = "anexos";
 
-/** { decisoes, spec, design }: os caminhos na pasta do card. */
+/** { decisoes, spec, design }: the paths in the card folder. */
 export const caminhosDoPlano = (pasta) => Object.fromEntries(Object.entries(ARQUIVOS_DO_PLANO).map(([k, nome]) => [k, join(pasta, nome)]));
 export function anexosDaPasta(pasta) {
   const dir = join(pasta, PASTA_DOS_ANEXOS);
@@ -19,8 +19,8 @@ export function anexosDaPasta(pasta) {
 }
 
 const ler = (arquivo) => { try { return readFileSync(arquivo, "utf8"); } catch { return null; } };
-// A tela pergunta a cada poucos segundos, e um anexo pode ser grande: o conteúdo só é lido de novo quando o arquivo muda.
-const vistos = new Map(); // caminho -> { de, hash }
+// The screen asks every few seconds, and an attachment may be big: the content is only read again when the file changes.
+const vistos = new Map(); // path -> { de, hash }
 function hashDe(arquivo, s) {
   const de = `${s.ino}:${s.size}:${s.mtimeMs}:${s.ctimeMs}`, visto = vistos.get(arquivo);
   if (visto?.de === de) return visto.hash;
@@ -30,7 +30,7 @@ function hashDe(arquivo, s) {
   return hash;
 }
 
-/** O plano como está no disco: { arquivos: { decisoes, spec, design }, anexos: [{ nome, tamanho, hash }] }. Texto null: o arquivo não existe. */
+/** The plan as it is on disk: { arquivos: { decisoes, spec, design }, anexos: [{ nome, tamanho, hash }] }. Null text: the file does not exist. */
 export function lerPlano(pasta) {
   return {
     arquivos: Object.fromEntries(Object.entries(caminhosDoPlano(pasta)).map(([k, arquivo]) => [k, ler(arquivo)])),
@@ -38,16 +38,16 @@ export function lerPlano(pasta) {
   };
 }
 
-/** A marca do plano inteiro (decisões, spec, tela e anexos): a tela a manda de volta no Aprovar, e o sim só vale para o que ela mostrou. */
+/** The mark of the whole plan (decisions, spec, screen and attachments): the screen sends it back on Approve, and the yes only counts for what it showed. */
 export const versaoDoPlano = (plano) => createHash("sha256").update(JSON.stringify(plano)).digest("hex").slice(0, 32);
 
-/** O que está escrito num HTML e ninguém vê na tela dele: os comentários, inclusive os que o navegador só trata como comentário (`<!x>`, `<?x>`). */
+/** What is written in an HTML and nobody sees on its screen: the comments, including those the browser only treats as comments (`<!x>`, `<?x>`). */
 export function comentariosDoHtml(html) {
   return [...String(html ?? "").matchAll(/<!--([\s\S]*?)(?:--!?>|$)|<!(?!doctype\b|--)([^>]*)(?:>|$)|<\?([^>]*)(?:>|$)/gi)]
     .map((m) => soVisivel(m[1] ?? m[2] ?? m[3]).trim()).filter(Boolean);
 }
 
-/** Tira do que a etapa escreveu o que a tela não mostra: o dono aprova o que lê, e o Dev lê o mesmo. */
+/** Removes from what the stage wrote what the screen does not show: the owner approves what they read, and Dev reads the same. */
 export function limparPlano(pasta) {
   const { decisoes, spec } = caminhosDoPlano(pasta);
   for (const arquivo of [decisoes, spec]) {

@@ -24,22 +24,22 @@ function montar() {
   return { reg, esperar, relogio: () => t };
 }
 
-test('constantes: 10 min de espera e 900 s de timeout do hook', () => {
+test('constants: 10 min wait and 900 s hook timeout', () => {
   assert.equal(ESPERA_MS, 600_000); assert.equal(TIMEOUT_DO_HOOK_S, 900);
 });
 
-test('nomeDoPedido: composio ganha a conta da entrada; login direto mantém o nome', () => {
+test('nomeDoPedido: composio gets entry account; direct login keeps name', () => {
   assert.equal(nomeDoPedido('mcp__composio__GMAIL_SEND_EMAIL', 'gustavo'), 'composio_gustavo__GMAIL_SEND_EMAIL');
   assert.equal(nomeDoPedido('mcp__linear__acao_criar', 'ana--vendas'), 'linear__acao_criar');
 });
 
-test('nomeDoPedido: nome de servidor com __ ou terminado em _ acha o servidor pela lista', () => {
+test('nomeDoPedido: server name with __ or ending in _ finds server by list', () => {
   assert.equal(nomeDoPedido('mcp__a__b__acao_criar', 'gustavo', ['a', 'a__b']), 'a__b__acao_criar');
   assert.equal(nomeDoPedido('mcp__linear___acao_criar', 'gustavo', ['linear_']), 'linear___acao_criar');
   assert.equal(nomeDoPedido('mcp__composio__X_SEND', 'ana', ['composio', 'linear']), 'composio_ana__X_SEND');
 });
 
-test('sim já consumido por outra chamada: motivo próprio, não o do prazo', async () => {
+test('yes already consumed by another call: own reason, not deadline\'s', async () => {
   const { reg, esperar, relogio } = montar();
   const r = await esperar({ aoPedido: async (a) => {
     await decidir(reg, { id: a.id, pessoa: 'gustavo', decisao: 'aceitar' }, relogio());
@@ -48,13 +48,13 @@ test('sim já consumido por outra chamada: motivo próprio, não o do prazo', as
   assert.equal(r.passa, false); assert.match(r.motivo, /já foi usado/);
 });
 
-test('leitura passa sem pedido', async () => {
+test('reading passes without request', async () => {
   const { reg, esperar } = montar();
   assert.deepEqual(await esperar({ tool: 'mcp__composio__GMAIL_FETCH_EMAILS' }), { passa: true });
   assert.equal(reg.linhas.size, 0);
 });
 
-test('escrita: cria o pedido com canal claude-code e passa quando aceito; o "sim" vale uma vez', async () => {
+test('write: creates request with claude-code channel and passes when accepted; \"sim\" counts once', async () => {
   const { reg, esperar, relogio } = montar();
   const vistos = [];
   const p = esperar({ aoPedido: async (a) => { vistos.push(a); await decidir(reg, { id: a.id, pessoa: 'gustavo', decisao: 'aceitar' }, relogio()); } });
@@ -64,20 +64,20 @@ test('escrita: cria o pedido com canal claude-code e passa quando aceito; o "sim
   assert.equal(vistos[0].caminho, 'claude-code');
 });
 
-test('login direto: escrita de servidor direto também pede o sim', async () => {
+test('direct login: direct server write also asks yes', async () => {
   const { reg, esperar } = montar();
   const r = await esperar({ tool: 'mcp__linear__acao_criar', prazoMs: 5000, intervaloMs: 1000 });
   assert.equal(r.passa, false);
   assert.equal([...reg.linhas.values()][0].tool, 'linear__acao_criar');
 });
 
-test('recusado: nega com o motivo', async () => {
+test('refused: denies with reason', async () => {
   const { reg, esperar, relogio } = montar();
   const r = await esperar({ aoPedido: (a) => decidir(reg, { id: a.id, pessoa: 'gustavo', decisao: 'recusar' }, relogio()) });
   assert.deepEqual(r, { passa: false, motivo: 'Recusado por quem aprova. Não fiz.' });
 });
 
-test('prazo vence: nega; aceito depois, a mesma chamada passa uma vez e a segunda vira pedido novo', async () => {
+test('deadline expires: denies; accepted later, same call passes once and second becomes new request', async () => {
   const { reg, esperar, relogio } = montar();
   const r = await esperar();
   assert.deepEqual(r, { passa: false, motivo: 'Ninguém respondeu em 10 min. Não fiz. Se aprovarem depois, refaça a mesma chamada.' });
@@ -90,13 +90,13 @@ test('prazo vence: nega; aceito depois, a mesma chamada passa uma vez e a segund
   assert.equal(reg.linhas.size, 2);
 });
 
-test('pedido expirado no registro: nega', async () => {
+test('expired request in log: denies', async () => {
   const { reg, esperar } = montar();
   const r = await esperar({ aoPedido: async (a) => { const l = reg.linhas.get(a.id); reg.linhas.set(a.id, { ...l, estado: 'expirado' }); } });
   assert.equal(r.passa, false); assert.match(r.motivo, /Ninguém respondeu/);
 });
 
-test('registro que lança: a promessa rejeita (o hook transforma em exit 2)', async () => {
+test('throwing log: promise rejects (hook turns into exit 2)', async () => {
   const { reg, esperar } = montar();
   reg.listar = async () => { throw new Error('banco fora'); };
   await assert.rejects(esperar(), /banco fora/);
@@ -105,11 +105,11 @@ test('registro que lança: a promessa rejeita (o hook transforma em exit 2)', as
 const hook = (stdin, args = ['--raiz', '/nao-existe', '--estado', '/nao-existe', '--entrada', 'gustavo', '--sessao', 's', '--conexoes', 'composio,linear']) =>
   spawnSync(process.execPath, [HOOK, ...args], { input: stdin, encoding: 'utf8', timeout: 20000 });
 
-test('hook de verdade: entrada ilegível sai com 2', () => {
+test('real hook: unreadable input exits 2', () => {
   const r = hook('x'); assert.equal(r.status, 2); assert.match(r.stderr, /ilegível/);
 });
 
-test('hook de verdade: tool de fora das conexões passa; leitura de conexão passa; escrita com banco fora nega', () => {
+test('real hook: tool outside connections passes; connection read passes; write with database down denies', () => {
   assert.equal(hook(JSON.stringify({ tool_name: 'mcp__navegador__browser_click', tool_input: {} })).status, 0);
   assert.equal(hook(JSON.stringify({ tool_name: 'Bash', tool_input: { command: 'ls' } })).status, 0);
   assert.equal(hook(JSON.stringify({ tool_name: 'mcp__composio__GMAIL_FETCH_EMAILS', tool_input: {} })).status, 0);
@@ -119,24 +119,24 @@ test('hook de verdade: tool de fora das conexões passa; leitura de conexão pas
   assert.equal(r2.status, 2);
 });
 
-test('hook de verdade: servidor com __ ou terminado em _ também pede o sim (nega com banco fora)', () => {
+test('real hook: server with __ or ending in _ also asks yes (denies with database down)', () => {
   const args = (c) => ['--raiz', '/nao-existe', '--estado', '/nao-existe', '--entrada', 'gustavo', '--sessao', 's', '--conexoes', c];
   assert.equal(hook(JSON.stringify({ tool_name: 'mcp__linear___acao_criar_issue', tool_input: {} }), args('linear_')).status, 2);
   assert.equal(hook(JSON.stringify({ tool_name: 'mcp__a__b__acao_criar_issue', tool_input: {} }), args('a__b')).status, 2);
   assert.equal(hook(JSON.stringify({ tool_name: 'mcp__a__b__acao_criar_issue', tool_input: {} }), args('linear')).status, 0);
 });
 
-test('hook de verdade: sem argumentos obrigatórios nega', () => {
+test('real hook: without required arguments denies', () => {
   assert.equal(hook(JSON.stringify({ tool_name: 'mcp__composio__GMAIL_SEND_EMAIL', tool_input: {} }), []).status, 2);
 });
 
-test('nomeDoPedido + precisaDeSim: mcp__linear__acao_duplicate_page pede sim; mcp__linear__list_issues não', async () => {
+test('nomeDoPedido + precisaDeSim: mcp__linear__acao_duplicate_page asks yes; mcp__linear__list_issues no', async () => {
   const { precisaDeSim } = await import('../aprovacao/aprovacao.mjs');
   assert.ok(precisaDeSim(nomeDoPedido('mcp__linear__acao_duplicate_page', 'gustavo'), {}));
   assert.equal(precisaDeSim(nomeDoPedido('mcp__linear__list_issues', 'gustavo'), {}), null);
 });
 
-test('sim e cron: tool que não é MCP pede com o cartão dado, como pedido de rotina; o sim vale uma vez', async () => {
+test('yes and cron: non-MCP tool asks with given card, as routine request; yes counts once', async () => {
   const { reg, esperar, relogio } = montar();
   const sim = { titulo: 'Você quer fechar a PR no GitHub?', onde: 'GitHub · rotina', detalhes: [['Comando', 'gh pr close 530']] };
   const pedir = (o = {}) => esperar({ tool: 'github__comando', params: { comando: 'gh pr close 530' }, sim, cron: 'rev-1', ...o });
@@ -146,19 +146,19 @@ test('sim e cron: tool que não é MCP pede com o cartão dado, como pedido de r
   assert.equal(linha.cron, 'rev-1'); assert.equal(linha.canal, 'claude-code'); assert.equal(linha.tool, 'github__comando');
   assert.equal(linha.titulo, sim.titulo); assert.deepEqual(linha.detalhes, sim.detalhes); assert.equal(linha.estado, 'usado');
   assert.equal(vistos[0].caminho, 'rotina'); assert.equal(vistos[0].rotina, true);
-  // o mesmo comando de novo não passa de graça: abre outro pedido
+  // the same command again does not pass for free: opens another request
   const outra = await pedir({ prazoMs: 3000, intervaloMs: 1000 });
   assert.equal(outra.passa, false); assert.equal(reg.linhas.size, 2);
 });
 
-test('sem sim, tool que não é MCP não pede nada (por isso o hook da rotina sempre manda o cartão)', async () => {
+test('without yes, non-MCP tool asks nothing (so routine hook always sends card)', async () => {
   const { reg, esperar } = montar();
   assert.deepEqual(await esperar({ tool: 'github__comando', params: { comando: 'gh pr close 530' }, cron: 'rev-1' }), { passa: true });
   assert.equal(reg.linhas.size, 0);
 });
 
-// Modo busca da Composio: usar_ferramenta pede o "sim" da tool de verdade, com o mesmo nome e hash da chamada direta.
-test('chamadaDeVerdade: usar_ferramenta vira a tool de verdade; buscar passa; nome torto ou argumentos tortos negam', () => {
+// Composio search mode: usar_ferramenta asks the real tool's "yes", with the same name and hash as the direct call.
+test('chamadaDeVerdade: usar_ferramenta becomes real tool; search passes; bad name or bad arguments deny', () => {
   const C = ['composio', 'linear'];
   assert.deepEqual(chamadaDeVerdade('mcp__composio__usar_ferramenta', { ferramenta: 'GMAIL_SEND_EMAIL', argumentos: { to: 'a@b.c' } }, C), { tool: 'mcp__composio__GMAIL_SEND_EMAIL', params: { to: 'a@b.c' } });
   assert.deepEqual(chamadaDeVerdade('mcp__composio__usar_ferramenta', { ferramenta: 'GMAIL_FETCH_EMAILS' }, C), { tool: 'mcp__composio__GMAIL_FETCH_EMAILS', params: {} });
@@ -166,12 +166,12 @@ test('chamadaDeVerdade: usar_ferramenta vira a tool de verdade; buscar passa; no
   for (const params of [{ ferramenta: 'COMPOSIO_MULTI_EXECUTE_TOOL', argumentos: {} }, { ferramenta: 'GMAIL_SEND_EMAIL; rm', argumentos: {} }, { ferramenta: 'GOOGLESHEETS_EXECUTE_SQL', argumentos: {} }, { argumentos: {} }, { ferramenta: 'GMAIL_SEND_EMAIL', argumentos: [] }, { ferramenta: 'GMAIL_SEND_EMAIL', argumentos: 'x' }, null]) {
     assert.equal(chamadaDeVerdade('mcp__composio__usar_ferramenta', params, C), null, JSON.stringify(params));
   }
-  // Outro servidor com o mesmo nome de tool, ou sem a lista de conexões: volta como veio.
+  // Another server with same tool name, or without connection list: returns as it came.
   assert.deepEqual(chamadaDeVerdade('mcp__linear__usar_ferramenta', { a: 1 }, C), { tool: 'mcp__linear__usar_ferramenta', params: { a: 1 } });
   assert.deepEqual(chamadaDeVerdade('mcp__composio__GMAIL_SEND_EMAIL', { to: 'x' }, C), { tool: 'mcp__composio__GMAIL_SEND_EMAIL', params: { to: 'x' } });
 });
 
-test('modo busca: leitura e busca passam sem pedido; escrita pede o sim com o nome e o hash da tool direta', async () => {
+test('search mode: reading and search pass without request; write asks yes with direct tool name and hash', async () => {
   const { reg, esperar, relogio } = montar();
   const conexoes = ['composio'];
   assert.deepEqual(await esperar({ conexoes, tool: 'mcp__composio__buscar_ferramenta', params: { consulta: 'send email' } }), { passa: true });
@@ -189,21 +189,21 @@ test('modo busca: leitura e busca passam sem pedido; escrita pede o sim com o no
   assert.equal(torta.passa, false); assert.match(torta.motivo, /ilegível/);
 });
 
-test('hook de verdade: usar_ferramenta com escrita nega com o banco fora; busca passa', () => {
+test('real hook: usar_ferramenta with write denies with database down; search passes', () => {
   const rodar = (tool, tool_input) => spawnSync(process.execPath, [HOOK, '--raiz', '/nao/existe', '--estado', '/nao/existe', '--entrada', 'gustavo', '--sessao', 's', '--conexoes', 'composio'], { input: JSON.stringify({ tool_name: tool, tool_input }), encoding: 'utf8' });
   assert.equal(rodar('mcp__composio__buscar_ferramenta', { consulta: 'x' }).status, 0);
   assert.equal(rodar('mcp__composio__usar_ferramenta', { ferramenta: 'GMAIL_SEND_EMAIL', argumentos: { to: 'a@b.c' } }).status, 2);
   assert.equal(rodar('mcp__composio__usar_ferramenta', { ferramenta: 'COMPOSIO_REMOTE_BASH_TOOL', argumentos: {} }).status, 2);
 });
 
-// Rotina do agente que roda no Claude Code: o que a pessoa aprovou na rotina passa sem outro "sim", pela conta do gateway.
+// Agent routine running on Claude Code: what the person approved on the routine passes without another "yes", by the gateway account.
 const rotinaAprovada = (extra = {}) => {
   const c = { id: 'r1-abc', pessoa: 'gustavo', agente: 'zq-agente-7', horario: '0 9 * * *', pedido: 'faz', enviaPara: [], acoes: ['composio__GMAIL_CREATE_EMAIL_DRAFT', 'composio__GMAIL_SEND_EMAIL'], ...extra };
   return { ...c, versao: versaoDaRotina(c) };
 };
 const naRotina = (cron, o = {}) => ({ entrada: 'gustavo--zq-agente-7', tool: 'mcp__composio__GMAIL_CREATE_EMAIL_DRAFT', params: { subject: 'x' }, conexoes: ['composio'], rotina: { id: cron.id, versao: cron.versao }, lerCrons: () => [cron], prazoMs: 5000, intervaloMs: 1000, ...o });
 
-test('rotina: ação aprovada nela passa sem pedido, com a tool direta e com a do modo busca, como no gateway', async () => {
+test('routine: action approved in it passes without request, with direct tool and search mode one, as in gateway', async () => {
   const cron = rotinaAprovada();
   assert.equal(decidirNaRotina(cron, 'composio_gustavo--zq-agente-7__GMAIL_CREATE_EMAIL_DRAFT', {}), 'passa');
   for (const chamada of [{}, { tool: 'mcp__composio__usar_ferramenta', params: { ferramenta: 'GMAIL_CREATE_EMAIL_DRAFT', argumentos: { subject: 'x' } } }]) {
@@ -213,7 +213,7 @@ test('rotina: ação aprovada nela passa sem pedido, com a tool direta e com a d
   }
 });
 
-test('rotina: na dúvida pede o "sim", e sem ele nega', async () => {
+test('routine: in doubt asks \"sim\", and without it denies', async () => {
   const cron = rotinaAprovada(), igual = { id: cron.id, versao: cron.versao };
   const casos = {
     'conversa sem rotina': { rotina: null },
@@ -236,14 +236,14 @@ test('rotina: na dúvida pede o "sim", e sem ele nega', async () => {
   }
 });
 
-test('hook de verdade num turno de rotina: lê a rotina do disco e deixa passar só o que ela aprova (sem banco, o resto nega)', (t) => {
+test('real hook on routine turn: reads routine from disk and lets only what it approves (without database, rest denies)', (t) => {
   const raiz = mkdtempSync(join(tmpdir(), 'hook-rotina-'));
   t.after(() => rmSync(raiz, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 }));
   mkdirSync(join(raiz, 'config'));
   const cron = rotinaAprovada();
   writeFileSync(join(raiz, 'config', 'pessoas.json'), JSON.stringify(PESSOAS));
   writeFileSync(join(raiz, 'config', 'crons.json'), JSON.stringify([cron]));
-  // Como na etapa da esteira: sem o workspace do painel no ambiente, a raiz vem só do argumento.
+  // Like the pipeline stage: without the dashboard workspace in environment, the root comes only from the argument.
   const env = { ...process.env }; for (const k of ['BRAIN_RAIZ', 'BRAIN_WORKSPACE', 'BRAIN_DB_URL']) delete env[k];
   const rodar = (tool, versao = cron.versao) => spawnSync(process.execPath, [HOOK, '--raiz', raiz, '--estado', raiz, '--entrada', 'gustavo--zq-agente-7', '--sessao', 's', '--rotina', cron.id, '--rotina-versao', versao, '--conexoes', 'composio'],
     { input: JSON.stringify({ tool_name: tool, tool_input: {} }), encoding: 'utf8', env, timeout: 60_000 }).status;

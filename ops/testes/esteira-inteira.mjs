@@ -1,4 +1,4 @@
-// A esteira inteira de mentira dos testes ops/esteira/esteira-*.test.mjs: raiz, home, git, checagem e `claude` falsos, com banco de teste.
+// The whole fake pipeline of ops/esteira/esteira-*.test.mjs tests: root, home, git, check and fake `claude`, with test database.
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -10,7 +10,7 @@ import { criarEsteira } from "../esteira/esteira.mjs";
 import { pastaDeTrabalho } from "../esteira/pasta.mjs";
 import { definirBrain } from "../esteira/config.mjs";
 
-// O brain é o repo do workspace (remote origin); nos testes é fixo.
+// The brain is the workspace repo (remote origin); fixed in tests.
 definirBrain("gustavocardoso/gustavo-brain");
 
 export const SKILLS = ["grilling", "research-skills-matt", "domain-modeling", "to-spec", "to-tickets", "frontend-design", "prototype", "codebase-design",
@@ -18,11 +18,11 @@ export const SKILLS = ["grilling", "research-skills-matt", "domain-modeling", "t
 export const MARCADOR = (m = {}) => `<!-- esteira ${JSON.stringify({ tipo: "feature", tamanho: "medio", tela: false, checagem: "npm test", preparo: "", ...m })} -->`;
 export const SPEC = "# Spec\n\nExporta o relatório.\n\n## Critérios de aceite\n\n1. Exporta em CSV.\n   Como verificar: clicar em Exportar.\n";
 export const PEDIDO = { pessoa: "gustavo", agente: "dev", repo: "acme/app", pedido: "Botão de exportar\nNa tela de relatórios." };
-// O que o gh do servidor diz de acme/app: pode empurrar, não arquivado.
+// What server gh says of acme/app: can push, not archived.
 export const ALCANCA = { ok: true, permissao: "WRITE", arquivado: false, privado: false, dono: "acme", slug: "acme/app" };
-// Fixture do cliente do dono (o padrão do cliente.json é vazio): todo montar grava esta esteira, e `cliente.esteira` a troca.
+// Owner client fixture (cliente.json default is empty): every montar writes this pipeline, `cliente.esteira` swaps.
 export const ESTEIRA_DO_DONO = { donosMain: ["gustavocardoso"], orgsBarradas: ["AcmeLabs"], qaBarrado: ["AcmeLabs/caixa-de-ferramentas"] };
-// O repo dos cards de cardEm, privado e de um dono de donosMain (a fixture acima): só ele leva o link do painel na PR.
+// Repo of cardEm cards, private and of a donosMain owner (fixture above): only it takes dashboard link in PR.
 export const DO_DONO = { ok: true, permissao: "ADMIN", arquivado: false, privado: true, dono: "gustavocardoso", slug: "gustavocardoso/x" };
 export const cancelado = () => Object.assign(new Error("cancelado"), { cancelado: true });
 export const nunca = () => new Promise(() => {});
@@ -41,7 +41,7 @@ export async function ate(cond, ms = 5000) {
   }
 }
 
-// qa.md com um resultado por critério ({ 1: "pass", 2: "fail" }) e review.md com os achados (linhas prontas) ou `None.`.
+// qa.md with result per criterion ({ 1: "pass", 2: "fail" }) and review.md with findings (ready lines) or `None.`.
 export const QA = (res = { 1: "pass" }, prints = {}) => `## Summary\nAdds the CSV export.\n## Criteria\n${Object.entries(res)
   .map(([n, r]) => `- C${n} [${r}] Critério ${n} — evidence: visto no teste ${n}${prints[n] ? ` (print: ${prints[n]})` : ""}`).join("\n")}\n`;
 export const REVIEW = (...achados) => `## Findings\n${achados.length ? achados.join("\n") : "None."}\n`;
@@ -52,16 +52,16 @@ export const PADRAO = {
   design: (o) => writeFileSync(join(o.extraDirs[0], "design.html"), "<!doctype html><html><body>Relatórios</body></html>\n"),
   dev: () => ({ texto: "feito\nCommit: Add CSV export", textos: ["feito\nCommit: Add CSV export"], erro: null }),
   qa: (o) => writeFileSync(join(o.extraDirs[0], "qa.md"), QA()),
-  // Quem revisa não grava arquivo: o relatório é a última fala.
+  // The reviewer writes no file: report is last talk.
   review: () => relata(REVIEW()),
   seguranca: () => relata(REVIEW()),
 };
 export const PR = "https://github.com/gustavocardoso/x/pull/1";
 
-// Esteira com banco de teste, home e workspace temporários e um `rodarEtapa` falso: `rodar[etapa](o, chamada)` faz o
-// papel do claude (grava arquivos na pasta do card, pergunta) e o sinal de abort derruba a rodada como o execucao faz.
-// `etapas`: as da esteira do agente, sobre QA, Review e Segurança desligados (S8): cada teste liga o que trata.
-// `cliente`: o config/cliente.json de teste. `git`: o HEAD falso (`cabeca`) e o que o descartarMudancas devolve.
+// Pipeline with test database, temporary home and workspace and fake `rodarEtapa`: `rodar[etapa](o, chamada)` plays
+// claude (writes files in card folder, asks) and abort signal takes run down as execucao does.
+// `etapas`: those of the agent pipeline, over QA, Review and Security off (S8): each test turns on what it covers.
+// `cliente`: test config/cliente.json. `git`: fake HEAD (`cabeca`) and what descartarMudancas returns.
 export function montar(t, banco, { skills = SKILLS, esteira = {}, etapas = {}, cliente = null, contas = null, rodar = {}, alcanca = ALCANCA, ciclo = {}, checar = [], uso = {}, ...extra } = {}) {
   const raiz = pasta(t, "est-raiz-"), home = pasta(t, "est-home-");
   mkdirSync(join(raiz, "config"), { recursive: true });
@@ -78,12 +78,12 @@ export function montar(t, banco, { skills = SKILLS, esteira = {}, etapas = {}, c
     const r = await Promise.race([Promise.resolve().then(() => fn(o, chamadas.length)), abortou]);
     return r ?? { texto: `fim ${o.etapa}`, textos: [`fim ${o.etapa}`], erro: null };
   };
-  // A checagem falsa devolve os resultados de `checar` em ordem; acabou a lista, passa.
+  // Fake check returns `checar` results in order; list ended, passes.
   const checagens = [], commits = [], wips = [], entregas = [], descartes = [], fila = [...checar];
-  // Worktree falso: `novos` são os não rastreados, `sujo` diz se há rastreado mudado; `foto: null` faz o naoRastreados falhar.
-  // `mudados`: os arquivos do card contra a main (null: o git falhou).
+  // Fake worktree: `novos` are untracked, `sujo` says if tracked changed; `foto: null` makes naoRastreados fail.
+  // `mudados`: card files against main (null: git failed).
   const diffs = [];
-  // Cada commit do Dev depois do primeiro muda o HEAD; `entre`: os arquivos que mudaram desde um commit anterior.
+  // Each Dev commit after first moves HEAD; `entre`: files changed since an earlier commit.
   const git = { cabeca: "c0ffee", historia: ["c0ffee"], entre: ["src/a.mjs"], naBranch: true, mudados: ["src/a.mjs"], novos: [], sujo: false, foto: true, descartar: null };
   const resultado = (o) => { checagens.push(o); return fila.length ? fila.shift() : { ok: true, saida: "ok", assinatura: "" }; };
   const e = criarEsteira({
@@ -121,9 +121,9 @@ export function montar(t, banco, { skills = SKILLS, esteira = {}, etapas = {}, c
     conversas: { registrar: async (p, c) => { regs.push([p, c]); return { id: c.id }; } },
     registrarPasso: (c, ev) => passos.push([c, ev]),
     temporizador: { definir: (fn, ms) => { const x = { fn, ms, vivo: true }; timers.push(x); return x; }, limpar: (x) => { if (x) x.vivo = false; } },
-    // Sem as skills do motor por padrão: os testes de skill faltando valem como na VPS antiga. `skillsDoMotor` liga.
+    // Without engine skills by default: missing skill tests count like on old VPS. `skillsDoMotor` turns on.
     skillsDoMotor: join(home, "sem-motor"),
-    // Sem Chromium: o teste que trata a foto da tela passa o seu.
+    // Without Chromium: test covering screen photo passes its own.
     fotografar: async () => ({ ok: false, motivo: "sem navegador no teste" }),
     recursos: async () => ({ livre: 32 * 1024 ** 3, total: 32 * 1024 ** 3 }),
     ...extra,
@@ -131,8 +131,8 @@ export function montar(t, banco, { skills = SKILLS, esteira = {}, etapas = {}, c
   return { raiz, home, esteira: e, chamadas, regs, syncs, passos, timers, alcances, checagens, commits, wips, entregas, descartes, git, diffs };
 }
 
-// Card criado direto no banco, já em `na-fila` na etapa dev (como o aprovar deixa), com o spec na pasta e a checagem
-// `npm test` no INSTRUCOES.md do projeto.
+// Card created straight in database, already `na-fila` at dev stage (as approve leaves), with spec in folder and check
+// `npm test` in project INSTRUCOES.md.
 export async function cardEm(m, banco, campos = {}, { spec = SPEC, repo = "gustavocardoso/x", projeto = "x" } = {}) {
   mkdirSync(join(m.raiz, "Projects", projeto), { recursive: true });
   writeFileSync(join(m.raiz, "Projects", projeto, "INSTRUCOES.md"), `# ${projeto}\n\nRepo: ${repo}\nChecagem: \`npm test\`\nPreparo: \`\`\n`);
@@ -144,26 +144,26 @@ export const vermelha = (saida, assinatura = "f1") => ({ ok: false, saida, assin
 export const rodada = async (m) => { await m.esteira.tique(); await m.esteira.ocioso(); };
 export const tipos = async (banco, numero, tipo) => (await eventos(banco, numero)).filter((e) => e.tipo === tipo);
 
-// Projects/<nome>/INSTRUCOES.md com a linha do repo: é por ela que o card acha o projeto no brain.
+// Projects/<name>/INSTRUCOES.md with repo line: by it card finds project in brain.
 export function projetoNoBrain(m, nome, repo) {
   mkdirSync(join(m.raiz, "Projects", nome), { recursive: true });
   writeFileSync(join(m.raiz, "Projects", nome, "INSTRUCOES.md"), `# ${nome}\n\n- Repo: \`${repo}\`\n`);
 }
 export const perguntaDoRepo = async (banco, numero) => (await tipos(banco, numero, "pergunta")).find((e) => e.dados.id.startsWith("repo-"));
 
-// Grill que fecha com `marcador` e, quando preciso, o spec curto.
+// Grill closing with `marcador` and, when needed, short spec.
 export const grillCom = (marcador) => (o) => {
   writeFileSync(join(o.extraDirs[0], "decisoes.md"), `# Decisões\n\n${MARCADOR(marcador)}\n`);
   writeFileSync(join(o.extraDirs[0], "spec.md"), SPEC);
 };
 
-// Grill que marca o card com tela (true) ou sem (false); o resto segue o PADRAO.
+// Grill marking card with screen (true) or without (false); rest follows PADRAO.
 export const comTela = (tela) => ({ grill: (o) => writeFileSync(join(o.extraDirs[0], "decisoes.md"), `# Decisões\n\n${MARCADOR({ tela })}\n`) });
 
-// O projeto sem a linha Checagem: os comandos do card vêm do repo (o `detectar` faz o papel do detectarComandos).
+// Project without Checagem line: card commands come from repo (`detectar` plays detectarComandos).
 export const semLinhaDeChecagem = (m, projeto = "x") => writeFileSync(join(m.raiz, "Projects", projeto, "INSTRUCOES.md"), `# ${projeto}\n\nRepo: gustavocardoso/${projeto}\n`);
 
-// Card como o painel deixaria se morresse no meio da etapa: estado, despacho e sessão gravados e o evento `etapa`.
+// Card as dashboard would leave if it died mid stage: state, dispatch and session written and `etapa` event.
 export async function noMeio(m, banco, campos) {
   const despacho = "despacho-velho";
   const sessao = randomUUID();
@@ -172,15 +172,15 @@ export async function noMeio(m, banco, campos) {
   return { card: c, despacho, sessao };
 }
 
-// --- Entrega 2, Task 6: Dev -> checagem -> QA -> Review -> PR, freios, vaga, repo barrado no QA e discordâncias ---
+// --- Delivery 2, Task 6: Dev -> check -> QA -> Review -> PR, brakes, slot, repo barred in QA and disagreements ---
 export const TUDO = { qa: true, review: true };
 export const SPEC2 = "# Spec\n\nExporta o relatório.\n\n## Critérios de aceite\n\n1. Exporta em CSV.\n   Como verificar: clicar em CSV.\n2. Exporta em PDF.\n   Como verificar: clicar em PDF.\n";
 export const etapasDe = (m) => m.chamadas.map((c) => c.etapa);
-// O Review e a Segurança partem juntos: quem chega primeiro ao `claude` varia. Aqui o Review vem antes.
+// Review and Security start together: who reaches `claude` first varies. Here Review comes before.
 export const emOrdem = (chamadas) => chamadas.map((c, i) => (c.etapa === "seguranca" && chamadas[i + 1]?.etapa === "review" ? chamadas[i + 1] : c.etapa === "review" && chamadas[i - 1]?.etapa === "seguranca" ? chamadas[i - 1] : c));
 export const escrever = (o, nome, texto) => writeFileSync(join(o.extraDirs[0], nome), texto);
 
-// QA e Review que reprovam na primeira rodada e passam na segunda.
+// QA and Review failing first round and passing second.
 export const DUAS_RODADAS = () => {
   let qas = 0, reviews = 0;
   return {
@@ -190,7 +190,7 @@ export const DUAS_RODADAS = () => {
 };
 export const ATE_O_FIM = async (m) => { for (let i = 0; i < 4; i++) await rodada(m); };
 
-// GitHub falso do vigia de PR: `s` é o que ele devolve (mude entre os tiques); `chamadas` guarda cada leitura e o rerun.
+// PR watcher fake GitHub: `s` is what it returns (change between ticks); `chamadas` keeps each read and rerun.
 export function falsoGitHub(o = {}) {
   const s = { eu: "gustavocardoso", pr: { estado: "OPEN", sha: "s1", branch: "card-1" }, comentarios: [], runs: [], rerun: { ok: true }, ...o };
   const chamadas = [];
@@ -205,7 +205,7 @@ export function falsoGitHub(o = {}) {
     logDaFalha: async (a) => { reg("logDaFalha", a); return s.log ? s.log(a.id) : `log do run ${a.id}: exit 1`; },
   };
 }
-// Card que já abriu a PR, com o evento pr que o abrirPR grava.
+// Card already opened PR, with pr event abrirPR writes.
 export async function naPR(m, banco) {
   const c = await cardEm(m, banco, { estado: "pr-pronta", pr: PR });
   await evento(banco, c.numero, "pr", { pr: PR });
@@ -220,31 +220,31 @@ export const prontaCom = async (t, rodar, ciclo = {}) => {
   return { banco, m, card, falas: () => m.regs.flatMap(([, c]) => c.mensagens) };
 };
 
-// Entrega 2 do "fluido": o servidor diz na conversa o que está fazendo.
+// Delivery 2 of "fluid": server says in conversation what it is doing.
 export const linhas = async (banco, numero) => (await tipos(banco, numero, "andamento")).map((e) => e.dados.texto);
 
-// Nenhuma mensagem do dono fica sem resposta e nenhuma é respondida duas vezes.
+// No owner message goes unanswered and none answered twice.
 export const gravadas = async (banco, numero) => (await tipos(banco, numero, "mensagem")).map((e) => e.dados);
 export const respondidas = async (banco, numero) => (await tipos(banco, numero, "respondida")).flatMap((e) => e.dados.ids);
 export const falasDe = (m) => m.regs.flatMap(([, c]) => c.mensagens).filter((x) => x.role === "assistant").map((x) => x.texto);
 export const fim = (texto) => ({ texto, textos: [texto], erro: null });
 export const fimDePasso = { tipo: "passo", fase: "fim", id: "a" };
-// Um processo falso com stdin aberto: `x.recebeu` são as mensagens que entraram, `x.fechar(r)` o termina.
+// Fake process with open stdin: `x.recebeu` are messages entered, `x.fechar(r)` ends it.
 export function aberto(o) {
   const x = { o, recebeu: [], interrompeu: 0 };
   x.acabou = new Promise((r) => { x.fechar = r; });
   x.abrir = () => o.aoControle({ enviar: (txt) => { x.recebeu.push(txt); return true; }, interromper: () => { x.interrompeu++; } });
   return x;
 }
-// Esteira cujo Dev fica aberto: `dev[i]` é o i-ésimo processo.
+// Pipeline where Dev stays open: `dev[i]` is i-th process.
 export function comDevAberto(t, banco, extra = {}) {
   const dev = [];
   const m = montar(t, banco, { ...extra, rodar: { dev: async (o) => { const x = aberto(o); dev.push(x); x.abrir(); return x.acabou; }, ...extra.rodar } });
   return { m, dev };
 }
 
-// A fila na hora (naHora, ligada pelo painel): o card que entra na fila e a vaga que libera põem o despachante para rodar já, sem
-// esperar o relógio de 1 min. Em produção (card 19, 21 dez) o Grill rápido acabou e o Dev só abriu 59 s depois.
+// Queue at once (naHora, turned on by dashboard): card entering queue and freed slot start dispatcher right away, without
+// waiting 1 min clock. In production (card 19, 21 Dec) quick Grill ended and Dev opened only 59 s later.
 export const espera = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export async function travado(t, rodar) {

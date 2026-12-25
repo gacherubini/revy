@@ -1,21 +1,21 @@
-// Modelo "apresentacao": PDF e HTML em páginas 16:9 (1280 x 720), uma ideia por página.
-// Peças: capa, divisória, cartões de número, colunas, pares, tabela, gráfico, preço, fotos e encerramento.
-// As cores e fontes vêm do design de quem pediu (lerTokens). O conteúdo já chega validado por validarConteudo (arquivos.mjs), com conferirPaginas.
+// "apresentacao" template: PDF and HTML in 16:9 pages (1280 x 720), one idea per page.
+// Pieces: cover, divider, number cards, columns, pairs, table, chart, price, photos and closing.
+// Colors and fonts come from the requester's design (lerTokens). The content arrives already validated by validarConteudo (arquivos.mjs), with conferirPaginas.
 import { esc, fmt, formatosDaTabela, numerica, ehNumero, svgGrafico, totaisTabela } from "./arquivos.mjs";
 
 const ENFASE = /\*([^*\n]+)\*/g;
-// "O plano, linha a *linha*": a palavra entre asteriscos sai em serifa itálica.
+// "O plano, linha a *linha*": the word between asterisks comes out in italic serif.
 const enfase = (s) => esc(s).replace(ENFASE, "<em>$1</em>");
-// No parágrafo, "**trecho**" sai em negrito.
+// In a paragraph, "**excerpt**" comes out in bold.
 const NEGRITO = /\*\*([^*\n]+)\*\*/g;
 const negrito = (s) => esc(s).replace(NEGRITO, "<strong>$1</strong>");
 const semEnfase = (s) => (typeof s === "string" ? s.replace(NEGRITO, "$1").replace(ENFASE, "$1") : s);
 
-// Linhas de tabela por página; com nota ou conclusão sobra menos espaço.
+// Table rows per page; with a note or conclusion there is less room.
 const LINHAS_PAGINA = 13;
 
-// Outros formatos (Word, planilha, PowerPoint, relatório A4) ainda não têm as peças da apresentação:
-// elas viram itens e parágrafos, para nenhum conteúdo se perder.
+// Other formats (Word, spreadsheet, PowerPoint, A4 report) do not have the presentation pieces yet:
+// they become items and paragraphs, so no content is lost.
 export function comoRelatorio(c) {
   return {
     ...c,
@@ -39,7 +39,7 @@ export function comoRelatorio(c) {
   };
 }
 
-// Tabela longa vira páginas seguidas com o mesmo título; resultado, total e nota só na última.
+// A long table becomes consecutive pages with the same title; result, total and note only on the last.
 function paginas(secoes) {
   const saida = [];
   for (const s of secoes) {
@@ -120,7 +120,7 @@ ${diagonal("capa-linha")}</section>`;
     const paragrafos = (s.paragrafos ?? []).map((p) => `<p class="texto">${negrito(p)}</p>`).join("");
     const itens = s.itens ? `<ul>${s.itens.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>` : "";
     const temBloco = tipo !== "so-texto";
-    // Com bloco, o parágrafo fica colado ao título e o bloco desce; só com texto, o texto desce.
+    // With a block, the paragraph sits against the title and the block goes down; with only text, the text goes down.
     const cabeca = `<div class="cabeca">${s.rotulo ? `<p class="rotulo">${esc(s.rotulo)}</p>` : ""}${s.titulo ? `<h2>${enfase(s.titulo)}${s.continua ? ' <span class="cont">(continuação)</span>' : ""}</h2>` : ""}${temBloco ? paragrafos : ""}</div>`;
     return `<section class="pg ${tipo}${s.escuro ? " escuro" : ""}">${cabeca}<div class="corpo">${temBloco ? "" : paragrafos}${itens}${bloco(s, k)}</div>${s.conclusao ? `<p class="conclusao">${esc(s.conclusao)}</p>` : ""}${pe}</section>`;
   }).join("\n");

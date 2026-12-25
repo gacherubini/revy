@@ -1,5 +1,5 @@
-/* Configurar agente (DESIGN.md): o personagem e os canais numa coluna; o texto e o que grava na hora em outras duas. De 1181 px para
-   cima a tela cabe inteira na janela e só as Instruções rolam; quem mudar uma altura aqui roda agente-varredura.test.mjs. */
+/* Configure agent (DESIGN.md): the character and channels in one column; the text and what writes at once in two others. From 1181 px
+   up the whole screen fits the window and only Instructions scroll; whoever changes a height here runs agente-varredura.test.mjs. */
 .agente-pagina #config{font:450 16px/1.5 Manrope,system-ui,sans-serif}
 .agente-pagina :is(#config,.cf-dlg:not(.canal-dlg,.grande),.cf-d-topo,.cf-d-pe) *{box-sizing:border-box}
 :where(#config,.cf-dlg) :where(ul,h2,h3,p){margin:0;padding:0;list-style:none}
@@ -8,7 +8,7 @@
 .agente-pagina :is(.cf-topo,.cf-tela,.cf-dlg) :focus-visible{outline:2px solid var(--ink);outline-offset:3px}
 .cf-i{flex:none;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 
-/* cabeçalho */
+/* header */
 .cf-topo{padding-bottom:20px}
 .agente-pagina .cf-volta{display:inline-flex;align-items:center;gap:8px;min-height:32px;font-weight:600;color:var(--muted);text-decoration:none}.agente-pagina .cf-volta:hover{color:var(--ink)}.cf-volta svg{width:17px;margin-left:-5px}
 .cf-titulo{display:flex;align-items:center;gap:16px;min-height:48px;margin-top:14px}
@@ -26,12 +26,12 @@
 .cf-dlg .cf-bt:disabled{cursor:default;opacity:.6}
 :is(.cf-topo,.cf-dlg) .cf-ico{flex:none;display:grid;place-items:center;width:48px;height:48px;border-radius:13px}:is(.cf-topo,.cf-dlg) .cf-ico:hover{background:var(--hover)}
 
-/* a tela: em uma coluna até 1180 */
+/* the screen: in one column up to 1180 */
 .cf-tela{display:grid;grid-template-columns:minmax(0,1fr);gap:28px}
 .cf-colunas{display:grid;gap:28px;min-width:0}.cf-col{display:flex;flex-direction:column;gap:26px;min-width:0}
 .cf-cena{position:relative;display:flex;flex-direction:column;align-items:center;height:460px;padding:20px;overflow:hidden;border-radius:28px;background:color-mix(in srgb,var(--c) var(--mistura),var(--surface));transition:background .3s}
 .agente-pagina .cf-cena.cor-revy{--c:#6A6A6A}
-.cf-fig{position:relative;flex:1;min-height:0;width:100%}.cf-fig img{position:absolute;/* o desenho ocupa 71% da largura do PNG: a caixa passa da cena para ele encostar nas bordas */inset:14px -18% 6px;width:136%;height:calc(100% - 20px);object-fit:contain}
+.cf-fig{position:relative;flex:1;min-height:0;width:100%}.cf-fig img{position:absolute;/* the drawing takes 71% of the PNG width: the box goes past the scene so it touches the edges */inset:14px -18% 6px;width:136%;height:calc(100% - 20px);object-fit:contain}
 .cf-fig img.pula{animation:cf-pula .42s var(--mola)}@keyframes cf-pula{0%{transform:translateY(16px) scale(.96)}55%{transform:translateY(-8px)}}
 .cf-cena .cf-troca{align-self:flex-end;display:flex;align-items:center;gap:8px;max-width:100%;min-height:44px;padding:0 14px;border-radius:12px;font-size:15px;font-weight:650;line-height:1.2}.cf-cena .cf-troca:hover{background:color-mix(in srgb,var(--bg) 40%,transparent)}
 .cf-canais{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;width:100%;margin-top:18px}
@@ -51,7 +51,7 @@
 .cf-tres{display:grid;grid-template-columns:1.45fr 1fr 1fr;gap:12px}.cf-tres.dois{grid-template-columns:1.2fr 1fr}.cf-campo{min-width:0}
 .cf-cresce{flex:1;display:flex;flex-direction:column}.cf-cresce textarea{flex:1;min-height:196px}
 
-/* as chaves e as peças da direita */
+/* the switches and pieces on the right */
 .agente-pagina .cf-chave{flex:none;width:50px;height:30px;padding:3px;border-radius:99px;background:var(--line-forte);cursor:pointer;transition:background .15s}
 .cf-chave::before{content:"";display:block;width:24px;height:24px;border-radius:50%;background:var(--bg);transition:transform .18s var(--mola)}[data-theme=light] .cf-chave::before{background:#fff}
 .agente-pagina .cf-chave[aria-checked=true]{background:var(--ink)}.cf-chave[aria-checked=true]::before{transform:translateX(20px)}
@@ -68,7 +68,7 @@
 .cf-lin,.cf-tela button.cf-lin{display:flex;align-items:center;gap:14px;width:100%;min-height:64px;padding:0 18px;border-radius:16px;background:var(--raised);font-weight:650;line-height:1.25}button.cf-lin:hover{background:var(--hover)}.cf-lin>span:first-of-type{flex:1;min-width:0}button.cf-lin>span:first-of-type{flex:1 0 auto}#sempre>span:first-of-type{flex:1}
 .cf-lin>.cf-i{width:18px;color:var(--muted)}.cf-lin>small{min-width:0;overflow:hidden;color:var(--muted);font-size:15px;font-weight:600;text-overflow:ellipsis;white-space:nowrap}.cf-logos{flex:none;display:flex;align-items:center;gap:8px;font-style:normal}.cf-logos b{color:var(--muted);font-weight:650}
 .agente-pagina .cf-elo{display:inline-flex;align-items:center;min-height:44px;padding:0 6px;font-size:15px;font-weight:600;color:var(--muted);text-decoration:underline;text-underline-offset:4px;text-decoration-color:var(--line-forte)}.agente-pagina .cf-elo:hover{color:var(--ink)}
-/* Age sozinho: a caixa é igual às vizinhas; desligada, a linha avisa em vermelho; ligada, só o ícone, a linha e a chave levam a cor. */
+/* Acts on its own: the box is equal to its neighbors; off, the line warns in red; on, only the icon, line and switch take the color. */
 .cf-perigo{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-content:center;align-items:center;gap:2px 12px;padding:14px 18px;border-radius:16px;background:var(--raised)}
 .cf-perigo>.cf-i{color:var(--perigo-txt)}.cf-perigo b{font-weight:650;line-height:1.25}
 .cf-perigo small{grid-column:1/-1;font-size:14px;font-weight:550;line-height:1.35;color:var(--perigo-txt);text-wrap:pretty}
@@ -90,30 +90,30 @@
 .cf-ias{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:14px}.cf-ias button{display:flex;align-items:center;justify-content:center;gap:9px;height:56px;border-radius:15px;background:var(--raised);font-weight:650}.agente-pagina .cf-ias [aria-checked=true]{outline:3px solid var(--ink);outline-offset:0}.cf-ias [aria-disabled=true]{opacity:.45}
 .cf-ias svg{flex:none;width:24px;height:24px}.cf-ias .ic-claude{fill:none;stroke:#D97757;stroke-width:2.6;stroke-linecap:round}.cf-ias .ic-deepseek{fill:#4D6BFE}.cf-ias .ic-ember{fill:#0081FB}.cf-ias .ic-outro{fill:none;stroke:currentColor;stroke-width:1.8}
 .cf-esf{display:grid;grid-template-columns:repeat(auto-fit,minmax(84px,1fr));gap:6px;margin-bottom:18px}.cf-esf button{min-height:44px;padding:0 6px;border-radius:12px;background:var(--raised);font-size:15px;font-weight:650;color:var(--muted);text-align:center}.cf-esf [aria-checked=true]{background:var(--ink);color:var(--bg)}#bloco-esforco .cf-esf{margin-bottom:0}
-/* Melhorar com IA */
+/* Improve with AI */
 .ai-linha{display:flex;align-items:center;gap:10px;font-weight:600}.ai-ossos{display:grid;gap:14px;margin-top:18px}.ai-ossos .osso{height:16px}.ai-ossos .frase{width:70%}.ai-ossos .larga{width:96%}.ai-ossos .curto{width:44%}
 .agente-pagina .cf-dlg .ai-caixa{max-height:240px;overflow:auto;margin-bottom:16px;padding:14px 16px;border-radius:14px;background:var(--raised);overflow-wrap:anywhere;white-space:pre-wrap}
 .ai-outra{display:flex;gap:8px}.ai-outra input{flex:1;min-width:0}.ai-outra .cf-bt{flex:none}.cf-d-meio>.cf-erro{margin-top:14px}
-/* Tem certeza? */
+/* Are you sure? */
 .cf-dlg.certeza{width:min(560px,calc(100vw - 32px));border-color:var(--perigo-linha)}.certeza .cf-d-topo>.cf-i{width:28px;height:28px;color:var(--perigo-txt)}
 #dlg-certeza-p{display:grid;gap:12px;text-wrap:pretty;overflow-wrap:anywhere}.cf-terminal{font-weight:700;color:var(--perigo-txt)}
 #f-certeza{margin-top:18px}#f-certeza input+label{display:block;margin-top:14px}#f-certeza .cf-erro{margin-top:8px}.certeza .cf-d-pe{padding-top:0}.certeza .cf-d-pe .cf-bt{min-height:50px;height:auto;padding-block:8px;white-space:normal}
-/* Como ele trabalha e Prospecção */
+/* How it works and Prospecting */
 #esteira .linha{padding:12px 0;gap:14px}#esteira .linha strong{font-size:16px}#esteira .linha small{font-size:14.5px;white-space:normal}#esteira .es-nota{font-size:15px}
 .cf-dlg.grande{width:min(1040px,calc(100vw - 32px));max-height:calc(100dvh - 32px)}.grande .cf-d-meio{padding-top:0}.grande .pc-tela{padding:0;border:0;border-radius:0;background:none;backdrop-filter:none}.grande .cf-d-pe{justify-content:flex-end;padding-block:14px;border-top:1px solid var(--line)}.grande .cf-d-pe .cf-bt{flex:none;min-width:160px}
-/* Os canais (canais.css): o painel traz o título e o estado dele; a janela só põe o X. */
+/* The channels (canais.css): the panel brings the title and state; the window only puts the X. */
 .canal-dlg .cf-d-topo{position:absolute;z-index:1;top:0;right:0;padding:12px}.canal-dlg .cf-d-topo h2,.canal-dlg .canais-cab,.canal-dlg .canal.fora{display:none}
 .canal-dlg .cf-d-meio{padding:22px 26px 26px}.canal-dlg .onde-falar{margin:0}.canal-dlg .canais-par{display:block}.canal-dlg .canal{padding:0;border:0;border-radius:0;background:none;box-shadow:none}.canal-dlg .canal:focus{outline:0}
 .canal-dlg .canal-cab{flex-wrap:wrap;margin-right:40px;gap:8px 12px}.canal-dlg .canal-marca{border:0;background:none;width:32px;height:32px}.canal-dlg .canal-marca svg{width:28px;height:28px}.agente-pagina .canal-dlg .canal-cab h3{flex:none;font-size:22px}
 .nao-existe{display:grid;gap:12px;justify-items:start}.nao-existe p{font-size:17px}
 .nao-existe .cf-bt{background:var(--ink);color:var(--bg)}
-/* Anel com a etapa (espera.mjs) dentro do diálogo de apagar. */
+/* Ring with the step (espera.mjs) inside the delete dialog. */
 .apagar .aguarde{margin-top:18px;padding:14px 16px;border-radius:12px;background:var(--poco);border:1px solid var(--line)}
-/* O body da casca é um contêiner de rolagem sem altura limite; aqui ele não rola. */
+/* The shell body is a scroll container without bounded height; here it does not scroll. */
 body.agente-pagina{overflow:visible;padding-top:18px;padding-bottom:40px}
-/* esqueleto: as mesmas três colunas */
+/* skeleton: the same three columns */
 .cf-osso{border-radius:16px}.cf-osso.cena{border-radius:28px;min-height:460px}.cf-osso.campo{height:56px}.cf-osso.texto{flex:1;min-height:196px}.cf-osso.casa{height:78px}.cf-osso.linha{height:64px}.cf-osso.titulo{width:min(420px,70%);height:40px;margin-top:46px}
-/* computador: três colunas do mesmo tamanho, que seguem a altura da janela, sem rolar */
+/* computer: three columns of the same size, following the window height, without scroll */
 
 @media(min-width:1181px){
   body.agente-pagina{height:100dvh;min-height:680px;padding-bottom:24px}
@@ -130,13 +130,13 @@ body.agente-pagina{overflow:visible;padding-top:18px;padding-bottom:40px}
 }
 @media(min-width:1660px){.cf-tela,.cf-colunas{gap:36px}.cf-apps .cf-app{height:78px}}
 @media(min-width:1181px) and (max-width:1439px){body.agente-pagina{padding-right:24px;padding-left:calc(var(--sb-ocupa) + 24px)}.cf-tela{gap:20px;grid-template-columns:188px minmax(0,1fr)}.cf-colunas{gap:20px;grid-template-columns:minmax(0,1fr) minmax(0,1.24fr)}.cf-apps{gap:6px}.cf-apps .cf-app{padding:10px 9px;font-size:14px}.cf-cena .cf-troca{padding:0 2px;gap:6px;font-size:14.5px;letter-spacing:-.01em}}
-/* janela baixa: aperta as peças da direita antes de encostar umas nas outras */
+/* low window: squeezes the right pieces before they touch each other */
 @media(min-width:1181px) and (max-height:759px){.cf-lin,.cf-tela button.cf-lin{min-height:40px}.cf-perigo{padding:7px 18px}.cf-perigo small{font-size:13px;line-height:1.3}.cf-pilha{gap:6px}.cf-apps .cf-app{height:64px;padding-top:8px;padding-bottom:7px}.cf-app>b,.cf-app>.cf-i{top:9px}.cf-col{gap:12px}.agente-pagina .cf-elo{min-height:40px}}
-/* A linha Projetos entrou em Ajustes: em janela baixa as linhas e os apps cedem a altura dela (com sobra, elas continuam
-   dividindo o espaço por igual e nada muda). */
+/* The Projects line entered Settings: in a low window the lines and apps yield its height (with spare room, they keep
+   splitting the space equally and nothing changes). */
 @media(min-width:1181px) and (max-height:839px){.cf-lin,.cf-tela button.cf-lin{min-height:36px}.cf-pilha div.cf-lin>:is(a,button){margin-block:-4px}}
 @media(min-width:1181px) and (max-height:719px){.cf-lin,.cf-tela button.cf-lin{min-height:31px}.cf-pilha div.cf-lin>:is(a,button){margin-block:-7px}.cf-perigo{padding:4px 18px}.cf-perigo small{font-size:12px;line-height:1.25}.cf-pilha{gap:4px}.cf-apps .cf-app{height:56px;padding-top:5px;padding-bottom:4px}.cf-app>b,.cf-app>.cf-i{top:7px}.cf-col{gap:9px}}
-/* Coluna estreita: com Grupo, o Nome fica numa linha só dele, senão Papel e Grupo viram reticências. */
+/* Narrow column: with Group, Name takes a line of its own, otherwise Role and Group become ellipses. */
 @media(min-width:1181px) and (max-width:1439px){.cf-tres:not(.dois){grid-template-columns:repeat(2,minmax(0,1fr))}.cf-tres:not(.dois)>.nome{grid-column:1/-1}}
 @media(min-width:1181px) and (max-width:1239px){.cf-apps .cf-app{padding-left:7px;padding-right:4px;font-size:13px;letter-spacing:-.01em}}
 @media(max-width:760px){
@@ -166,7 +166,7 @@ body.agente-pagina{overflow:visible;padding-top:18px;padding-bottom:40px}
 .cf-aberto .cf-erro{margin-top:8px}
 @media(max-width:430px){.cf-aberto .cf-esf button{font-size:14px}}
 
-/* Prospecção (prospeccao-config.mjs): quatro linhas (rótulo à esquerda, conteúdo à direita) e o Avançado fechado. */
+/* Prospecting (prospeccao-config.mjs): four lines (label on the left, content on the right) and Advanced closed. */
 .pc-tela{margin:0;min-width:0;padding:4px 28px;border-radius:14px}
 .pc-linha{display:grid;grid-template-columns:150px minmax(0,1fr);gap:8px 24px;align-items:start;padding:24px 0;border-bottom:1px solid var(--line)}
 .cf-dlg .pc-linha h2,.cf-dlg .pc-avancado h2{margin:0;font-size:15px;font-weight:700;letter-spacing:-.01em;color:var(--ink)}
@@ -178,7 +178,7 @@ body.agente-pagina{overflow:visible;padding-top:18px;padding-bottom:40px}
 .pc-tela .acao.pri:disabled{opacity:1;background:var(--surface);color:var(--muted);border-color:var(--line)}
 .pc-tela button:focus-visible,.pc-tela a:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 
-/* Chaves: a grande do Envio e da aprovação; o meio-termo ("alguns") fica com a bola no meio. */
+/* Switches: the big one of Send and approval; the middle ground ("some") keeps the knob in the middle. */
 .pc-tela .troca{padding:0}
 .pc-tela .troca:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .pc-tela .troca.grande{width:52px;height:30px;border-radius:15px}
@@ -191,7 +191,7 @@ body.agente-pagina{overflow:visible;padding-top:18px;padding-bottom:40px}
 .pc-chave-txt strong{font-size:16px;font-weight:650;color:var(--ink)}
 .pc-aprovar{padding-top:18px;border-top:1px solid var(--line)}
 
-/* WhatsApp: ponto e estado à esquerda, a ação à direita. */
+/* WhatsApp: dot and state on the left, action on the right. */
 .pc-conexao{display:flex;align-items:center;flex-wrap:wrap;gap:10px 14px}
 .pc-estado{margin:0;flex:1 1 220px;display:inline-flex;align-items:center;gap:9px;font-size:15px;font-weight:650;color:var(--ink)}
 .pc-ponto{flex:none;width:9px;height:9px;border-radius:50%;box-sizing:border-box;border:2px solid var(--muted)}
@@ -200,7 +200,7 @@ body.agente-pagina{overflow:visible;padding-top:18px;padding-bottom:40px}
 .pc-perigo{min-height:44px;padding:10px 4px;border:0;background:none;color:var(--red);font:inherit;font-size:14px;font-weight:650;cursor:pointer}
 .pc-qr{display:block;width:240px;height:240px;max-width:100%;padding:12px;border-radius:12px;background:#fff;box-sizing:border-box}
 
-/* Envio: três campos lado a lado. */
+/* Send: three fields side by side. */
 .pc-ritmo{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
 .pc-tela .pc-campo{margin:0;align-content:start}
 .pc-campo>label{font-size:13px;font-weight:600;color:var(--muted)}
@@ -223,7 +223,7 @@ body.agente-pagina{overflow:visible;padding-top:18px;padding-bottom:40px}
 .pc-troca>label{font-size:14px;font-weight:500;color:var(--ink)}
 .pc-troca .pc-dica,.pc-troca .erro{grid-column:1/-1}
 
-/* Nichos: nome e cidades, selo do estado, a ação. */
+/* Niches: name and cities, state badge, the action. */
 .pc-contagem{font-size:13px}
 .pc-nichos,.pc-prints{list-style:none;margin:0;padding:0}
 .pc-nichos li{display:flex;align-items:center;flex-wrap:wrap;gap:8px 16px;padding:10px 0;border-bottom:1px solid var(--line)}
@@ -242,7 +242,7 @@ body.agente-pagina{overflow:visible;padding-top:18px;padding-bottom:40px}
 .pc-pedir a,.pc-link{color:var(--ink);font-weight:650}
 .pc-espera{display:grid;gap:10px;justify-items:start}
 
-/* Preços: degraus do mais alto ao piso, só em tons de cinza. */
+/* Prices: steps from the highest to the floor, only in shades of gray. */
 .pc-escada{display:flex;align-items:flex-end;flex-wrap:wrap;gap:6px}
 .pc-degrau{display:grid;gap:6px;flex:1 1 64px;max-width:96px}
 .pc-barra{border-radius:6px 6px 2px 2px;background:var(--line-forte)}
@@ -256,7 +256,7 @@ body.agente-pagina{overflow:visible;padding-top:18px;padding-bottom:40px}
 .pc-precos-campos>.pc-dica{grid-column:1/-1}
 .pc-precos-campos[hidden]{display:none}
 
-/* Avançado: fechado em uma linha; aberto, grupos em duas colunas. */
+/* Advanced: closed in one line; open, groups in two columns. */
 .pc-avancado{padding:8px 0 12px}
 .pc-av-abrir{width:100%;min-height:56px;display:flex;align-items:center;gap:12px;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
 .pc-av-titulo{font-size:15px;font-weight:700;color:var(--ink)}

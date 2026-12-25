@@ -1,4 +1,4 @@
-// Várias contas do mesmo app na Composio: dona por conta, migração, filtro por dono.
+// Several accounts of same app in Composio: owner per account, migration, filter by owner.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -23,7 +23,7 @@ const VIVAS = {
 };
 const chamarLista = (vivas = VIVAS) => async (nome, args) => { assert.equal(nome, 'COMPOSIO_MANAGE_CONNECTIONS'); return envelope(Object.fromEntries(args.toolkits.filter(t => vivas[t.name]).map(t => [t.name, vivas[t.name]]))); };
 
-test('migração: contas já ligadas viram "empresa", e rodar de novo não muda nada', async () => {
+test('migration: already linked accounts become "empresa", and running again changes nothing', async () => {
   const r = raiz();
   const ativas = await listarAtivas(chamarLista(), ['gmail', 'googlecalendar', 'slack']);
   const primeira = sincronizarContas({ raiz: r, ativas, completa: true });
@@ -33,13 +33,13 @@ test('migração: contas já ligadas viram "empresa", e rodar de novo não muda 
   assert.deepEqual(segunda, primeira);
   assert.equal(readFileSync(join(r, 'config', 'composio-contas.json'), 'utf8'), antes);
   assert.equal(lerDonas(r).migrado, true);
-  assert.doesNotMatch(antes, /@x\.com|token|secret/i); // nenhum e-mail nem segredo no arquivo
+  assert.doesNotMatch(antes, /@x\.com|token|secret/i); // no email or secret in file
 });
 
-test('migração: listar um app só não fecha a migração, e as contas dos outros apps continuam virando "empresa"', async () => {
+test('migration: listing one app only does not close migration, and other apps\' accounts still become "empresa"', async () => {
   const r = raiz();
   const ativas = await listarAtivas(chamarLista(), ['gmail', 'googlecalendar', 'slack']);
-  sincronizarContas({ raiz: r, ativas: [] }); // um app sem conta nenhuma (era o caso do Gmail em 11 nov 2026)
+  sincronizarContas({ raiz: r, ativas: [] }); // an app without any account (Gmail case on 11 Nov 2026)
   assert.equal(lerDonas(r).migrado, false);
   sincronizarContas({ raiz: r, ativas: ativas.filter(a => a.toolkit === 'googlecalendar') });
   sincronizarContas({ raiz: r, ativas: ativas.filter(a => a.toolkit === 'gmail') });
@@ -49,7 +49,7 @@ test('migração: listar um app só não fecha a migração, e as contas dos out
   assert.equal(lerDonas(r).migrado, true);
 });
 
-test('conta nova depois da migração: com pendente casa pelo apelido e ganha a dona; sem pendente fica sem dona', async () => {
+test('new account after migration: with pending matches by nickname and gets owner; without pending stays ownerless', async () => {
   const r = raiz();
   sincronizarContas({ raiz: r, ativas: [], completa: true });
   registrarPendente(r, { toolkit: 'gmail', apelido: 'Pessoal do Gustavo', dona: 'gustavo' });
@@ -58,11 +58,11 @@ test('conta nova depois da migração: com pendente casa pelo apelido e ganha a 
   assert.equal(l.find(c => c.id === 'gmail_b').dona, 'gustavo');
   assert.equal(l.find(c => c.id === 'gmail_a').dona, null);
   assert.equal(lerDonas(r).pendentes.length, 0);
-  // Sem dona ninguém usa, nem dono.
+  // Without owner nobody uses, not even the owner.
   assert.deepEqual((await contasPermitidas(r, 'gustavo', 'googlecalendar')).map(c => c.id), []);
 });
 
-test('filtro por dono: a pessoal de um não aparece para o outro; empresa aparece para todos os donos; quem não é dono não vê nada', async () => {
+test('owner filter: one\'s personal does not show to another; company shows to all owners; non-owner sees nothing', async () => {
   const r = raiz();
   sincronizarContas({ raiz: r, ativas: [], completa: true });
   registrarPendente(r, { toolkit: 'gmail', apelido: 'Pessoal do Gustavo', dona: 'gustavo' });
@@ -73,12 +73,12 @@ test('filtro por dono: a pessoal de um não aparece para o outro; empresa aparec
   assert.deepEqual(await ids('joao'), ['gmail_a']);
   assert.deepEqual(await ids('ana'), []);
   assert.deepEqual(await ids('desconhecida'), []);
-  // O mesmo resultado conferindo ao vivo na Composio.
+  // Same result checking live on Composio.
   assert.deepEqual(await ids('joao', { chamar: chamarLista() }), ['gmail_a']);
   assert.deepEqual((await contasDaEmpresa(r, 'gmail')).map(c => c.id), ['gmail_a']);
 });
 
-test('apelido: validação e unicidade por app', () => {
+test('nickname: validation and uniqueness per app', () => {
   assert.equal(validarApelido('  Gmail   do João '), 'Gmail do João');
   for (const ruim of ['', '   ', 'x'.repeat(41), 'a<b']) assert.throws(() => validarApelido(ruim), /apelido/i);
   const r = raiz();
@@ -88,7 +88,7 @@ test('apelido: validação e unicidade por app', () => {
   assert.doesNotThrow(() => apelidoLivre(r, 'googlecalendar', 'Contato'));
 });
 
-test('registro ausente nasce das contas do integracoes.json, da empresa e com o rótulo de apelido', () => {
+test('missing registry born from integracoes.json accounts, company\'s and labeled by nickname', () => {
   const r = raiz({ gustavo: { dono: true } });
   writeFileSync(join(r, 'config', 'integracoes.json'), JSON.stringify({ composio: { ativa: true, modo: 'leitura', url: '${COMPOSIO_MCP_URL}', toolkits: { gmail: ['GMAIL_FETCH_EMAILS'] },
     contas: [{ app: 'gmail', conta: 'ca_1', rotulo: 'pessoal' }, { app: 'gmail', conta: 'ca_2', rotulo: 'trabalho' }] } }));
@@ -99,11 +99,11 @@ test('registro ausente nasce das contas do integracoes.json, da empresa e com o 
   const l = sincronizarContas({ raiz: r, ativas: [{ toolkit: 'gmail', id: 'ca_1', alias: '', conta: 'a@x.com' }, { toolkit: 'gmail', id: 'ca_3', alias: '', conta: 'b@x.com' }] });
   assert.deepEqual(l.map(c => [c.id, c.dona, c.apelido]), [['ca_1', 'empresa', 'pessoal'], ['ca_3', 'empresa', 'b@x.com']]);
 });
-test('sem registro e sem contas no integracoes.json, o registro começa vazio', () => {
+test('without registry and without accounts in integracoes.json, registry starts empty', () => {
   assert.deepEqual(lerDonas(raiz()), { migrado: false, contas: {}, pendentes: [] });
 });
 
-test('reconciliar é puro e descarta pendente com mais de 24 h', () => {
+test('reconciliar is pure and drops pending older than 24 h', () => {
   const antes = { migrado: true, contas: {}, pendentes: [{ toolkit: 'gmail', apelido: 'X', dona: 'gustavo', em: 0 }] };
   const { d, mudou } = reconciliar(antes, [{ toolkit: 'gmail', id: 'gmail_z', alias: 'X', conta: '' }], 25 * 3600_000);
   assert.equal(mudou, true);
@@ -111,7 +111,7 @@ test('reconciliar é puro e descarta pendente com mais de 24 h', () => {
   assert.equal(antes.pendentes.length, 1);
 });
 
-test('listagem: uma entrada por conta ativa, com id, apelido e e-mail', async () => {
+test('listing: one entry per active account, with id, nickname and email', async () => {
   const l = await contasPorConta(chamarLista());
   assert.deepEqual(l, [
     { toolkit: 'gmail', id: 'gmail_a', alias: 'Contato', conta: 'contato@x.com' },
@@ -119,11 +119,11 @@ test('listagem: uma entrada por conta ativa, com id, apelido e e-mail', async ()
     { toolkit: 'googlecalendar', id: 'googlecalendar_p', alias: '', conta: 'agenda@x.com' },
   ]);
   assert.equal((await listarAtivas(chamarLista(), ['gmail'])).length, 2);
-  // contasAtivas do motor continua uma entrada por app
+  // engine contasAtivas stays one entry per app
   assert.deepEqual(await contasAtivas(chamarLista()), [{ toolkit: 'gmail', conta: 'contato@x.com, g@x.com' }, { toolkit: 'googlecalendar', conta: 'agenda@x.com' }]);
 });
 
-test('remover e renomear mexem numa conta só, pelo id', async () => {
+test('remove and rename touch one account only, by id', async () => {
   const chamadas = [];
   const chamar = async (n, a) => { chamadas.push(a); return {}; };
   await removerConta(chamar, 'gmail', 'gmail_b');
@@ -136,7 +136,7 @@ test('remover e renomear mexem numa conta só, pelo id', async () => {
   assert.equal(chamadas.length, 2);
 });
 
-// ---- listarContas e a lista salva do painel ----
+// ---- listarContas and dashboard saved list ----
 const raizComComposio = (cliente) => {
   const r = raiz();
   writeFileSync(join(r, 'config', 'integracoes.json'), JSON.stringify({ composio: { ativa: true, modo: 'leitura', url: '${COMPOSIO_MCP_URL}', headers: { Authorization: 'Bearer ${COMPOSIO_MCP_TOKEN}' }, tools: ['GMAIL_FETCH_EMAILS'] } }));
@@ -151,14 +151,14 @@ const rede = async (_url, o) => {
   return { ok: true, headers: new Headers(), text: async () => JSON.stringify({ jsonrpc: '2.0', id: m.id, result: corpo }) };
 };
 
-test('listarContas desligado: uma entrada por app e nada em config/composio-contas.json', async () => {
+test('listarContas off: one entry per app and nothing in config/composio-contas.json', async () => {
   const r = raizComComposio();
   const l = await listarContas({ raiz: r, env: ENV, buscar: rede });
   assert.deepEqual(l.map((c) => Object.keys(c).sort()), [['conta', 'toolkit'], ['conta', 'toolkit']]);
   assert.equal(existsSync(join(r, 'config', 'composio-contas.json')), false);
 });
 
-test('listarContas ligado: uma entrada por conta, com dona, e fecha a migração', async () => {
+test('listarContas on: one entry per account, with owner, and closes migration', async () => {
   const r = raizComComposio({ modulos: { pessoas: true } });
   const l = await listarContas({ raiz: r, env: ENV, buscar: rede });
   assert.equal(l.length, 3);
@@ -166,7 +166,7 @@ test('listarContas ligado: uma entrada por conta, com dona, e fecha a migração
   assert.equal(lerDonas(r).migrado, true);
 });
 
-test('lerContasSalvas devolve id, apelido e dona só quando a entrada gravada os tem', () => {
+test('lerContasSalvas returns id, nickname and owner only when written entry has them', () => {
   const r = raiz();
   salvarContas(r, [{ toolkit: 'gmail', conta: 'a@x.com' }, { toolkit: 'gmail', conta: 'b@x.com', id: 'gmail_b', apelido: 'B', dona: 'empresa' }]);
   assert.deepEqual(lerContasSalvas(r), [{ toolkit: 'gmail', conta: 'a@x.com' }, { toolkit: 'gmail', conta: 'b@x.com', id: 'gmail_b', apelido: 'B', dona: 'empresa' }]);
@@ -182,7 +182,7 @@ const montar = (cs) => {
   return { l, chamadas, mcp: () => chamadas.filter(c => c.nome === 'COMPOSIO_MULTI_EXECUTE_TOOL') };
 };
 
-test('cada tool ganha o parâmetro conta (enum dos apelidos); escrita só exige com mais de uma conta; sem conta permitida a tool some', async () => {
+test('each tool gets conta parameter (nickname enum); write only requires with more than one account; without allowed account tool vanishes', async () => {
   const { l } = montar([{ id: 'gmail_a', apelido: 'Contato' }, { id: 'gmail_b', apelido: 'Pessoal' }]);
   const [le, escreve] = await l.listar();
   assert.deepEqual(le.inputSchema.properties.conta.enum, ['Contato', 'Pessoal']);
@@ -198,7 +198,7 @@ test('apelidos repetidos no app ganham " (2)"', async () => {
   assert.deepEqual((await l.listar())[0].inputSchema.properties.conta.enum, ['Contato', 'contato (2)']);
 });
 
-test('conta escolhida vira `account` (com o id) no MULTI_EXECUTE; o parâmetro não vai nos argumentos', async () => {
+test('chosen account becomes `account` (with id) in MULTI_EXECUTE; parameter not in arguments', async () => {
   const { l, mcp } = montar([{ id: 'gmail_a', apelido: 'Contato' }, { id: 'gmail_b', apelido: 'Pessoal' }]);
   await l.executar('GMAIL_FETCH_EMAILS', { query: 'x', conta: 'pessoal' });
   assert.deepEqual(mcp()[0].args.tools[0], { tool_slug: 'GMAIL_FETCH_EMAILS', arguments: { query: 'x' }, account: 'gmail_b' });
@@ -206,13 +206,13 @@ test('conta escolhida vira `account` (com o id) no MULTI_EXECUTE; o parâmetro n
   assert.equal(mcp().length, 1);
 });
 
-test('uma só conta permitida: usa ela sem o agente escolher', async () => {
+test('single allowed account: uses it without agent choosing', async () => {
   const { l, mcp } = montar([{ id: 'gmail_a', apelido: 'Contato' }]);
   await l.executar('GMAIL_SEND_EMAIL', { query: 'x' });
   assert.equal(mcp()[0].args.tools[0].account, 'gmail_a');
 });
 
-test('várias contas e nenhuma escolhida: a leitura consulta todas e marca a origem; a escrita exige a escolha', async () => {
+test('several accounts and none chosen: read queries all and marks origin; write requires choice', async () => {
   const { l, mcp } = montar([{ id: 'gmail_a', apelido: 'Contato' }, { id: 'gmail_b', apelido: 'Pessoal' }]);
   const r = await l.executar('GMAIL_FETCH_EMAILS', { query: 'x' });
   assert.deepEqual(mcp().map(c => c.args.tools[0].account), ['gmail_a', 'gmail_b']);
@@ -223,7 +223,7 @@ test('várias contas e nenhuma escolhida: a leitura consulta todas e marca a ori
   assert.equal(mcp().length, 2);
 });
 
-test('uma conta que falha na leitura de todas vira erro só dela; todas falhando recusa', async () => {
+test('one account failing in all-read becomes only its error; all failing refuses', async () => {
   const chamar = async (nome, args) => { if (nome !== 'COMPOSIO_MULTI_EXECUTE_TOOL') return esquemas; if (args.tools[0].account === 'gmail_b') return { isError: true }; return { content: [{ type: 'text', text: '{"data":{}}' }] }; };
   const l = criarLeituras({ tools: TOOLS, chamar, contas: async () => [{ id: 'gmail_a', apelido: 'A' }, { id: 'gmail_b', apelido: 'B' }] });
   const corpo = JSON.parse((await l.executar('GMAIL_FETCH_EMAILS', {})).content[0].text);
@@ -232,21 +232,21 @@ test('uma conta que falha na leitura de todas vira erro só dela; todas falhando
   await assert.rejects(todas.executar('GMAIL_FETCH_EMAILS', {}), /recusou/);
 });
 
-test('sem lista de contas o adaptador continua o antigo: nada de `account`', async () => {
+test('without account list adapter remains old: no `account`', async () => {
   const chamadas = [];
   const l = criarLeituras({ tools: TOOLS, chamar: async (n, a) => { chamadas.push(a); return esquemas; } });
   await l.executar('GMAIL_FETCH_EMAILS', { query: 'x' });
   assert.equal('account' in chamadas[0].tools[0], false);
 });
 
-test('conta fixa: manda sempre esse `account` e descarta o parâmetro conta', async () => {
+test('fixed account: always sends that `account` and drops conta parameter', async () => {
   const chamadas = [];
   const l = criarLeituras({ tools: TOOLS, chamar: async (n, a) => { chamadas.push(a); return esquemas; }, conta: 'gmail_a' });
   await l.executar('GMAIL_FETCH_EMAILS', { query: 'x', conta: 'qualquer' });
   assert.deepEqual(chamadas[0].tools[0], { tool_slug: 'GMAIL_FETCH_EMAILS', arguments: { query: 'x' }, account: 'gmail_a' });
 });
 
-test('contas assíncronas com [] escondem as tools do app; null mantém a tool sem conta', async () => {
+test('async accounts with [] hide app tools; null keeps tool without account', async () => {
   const chamar = async () => esquemas;
   const vazio = criarLeituras({ tools: TOOLS, chamar, contas: async (app) => app === 'gmail' ? [] : null });
   assert.deepEqual(await vazio.listar(), []);
@@ -260,7 +260,7 @@ test('contas assíncronas com [] escondem as tools do app; null mantém a tool s
 
 const ILEGIVEIS = ['{ quebrado', '[]', '{}', '"texto"', '{"contas": []}'];
 
-test('registro ilegível: lerDonas lança erro 500 que nomeia o arquivo; ausente continua com a semente', () => {
+test('unreadable registry: lerDonas throws 500 naming file; missing continues with seed', () => {
   for (const conteudo of ILEGIVEIS) {
     const r = raiz();
     writeFileSync(join(r, 'config', 'composio-contas.json'), conteudo);
@@ -269,7 +269,7 @@ test('registro ilegível: lerDonas lança erro 500 que nomeia o arquivo; ausente
   assert.deepEqual(lerDonas(raiz()), { migrado: false, contas: {}, pendentes: [] });
 });
 
-test('registro ilegível: sincronizarContas e os escritores não mexem nos bytes do arquivo', async () => {
+test('unreadable registry: sincronizarContas and writers touch no file bytes', async () => {
   const r = raiz(), arquivo = join(r, 'config', 'composio-contas.json');
   writeFileSync(arquivo, '{ quebrado à mão');
   const ativas = await listarAtivas(chamarLista(), ['gmail']);
@@ -280,7 +280,7 @@ test('registro ilegível: sincronizarContas e os escritores não mexem nos bytes
   assert.equal(readFileSync(arquivo, 'utf8'), '{ quebrado à mão');
 });
 
-test('adaptador por dono: com o registro ilegível não escreve nada e fecha (sem contas, sem tools)', async () => {
+test('owner adapter: with unreadable registry writes nothing and closes (no accounts, no tools)', async () => {
   const r = raiz(), arquivo = join(r, 'config', 'composio-contas.json');
   writeFileSync(arquivo, '{ quebrado');
   let chamou = 0;
@@ -290,7 +290,7 @@ test('adaptador por dono: com o registro ilegível não escreve nada e fecha (se
   assert.equal(chamou, 0);
 });
 
-test('adaptador por dono: registro migrado serve só o que a pessoa pode usar', async () => {
+test('owner adapter: migrated registry serves only what person may use', async () => {
   const r = raiz();
   writeFileSync(join(r, 'config', 'composio-contas.json'), JSON.stringify({ migrado: true, contas: { gmail_a: { toolkit: 'gmail', dona: 'empresa', apelido: 'Contato' }, gmail_b: { toolkit: 'gmail', dona: 'joao', apelido: 'Do Joao' } }, pendentes: [] }));
   const contas = pessoa => contasDoDono({ raiz: r, pessoa, apps: ['gmail'], chamar: chamarLista() });
@@ -298,17 +298,17 @@ test('adaptador por dono: registro migrado serve só o que a pessoa pode usar', 
   assert.deepEqual(await contas('ana')('gmail'), []);
 });
 
-// ---- Dois portões (11 dez 2026) ----
+// ---- Two gates (11 Dec 2026) ----
 const agentesDoisPortoes = { revy: { contas: 'todas' }, financas: { contas: ['ca_equipe', 'ca_minha', 'timesheet'] }, vendas: { contas: ['ca_vendas'] }, outro: { contas: ['ca_outro'] } };
 const donasDoisPortoes = { ca_equipe: 'empresa', ca_minha: 'chefe', ca_vendas: 'empresa', ca_outro: 'empresa', ca_sem: null };
 
-test('contasDoColaborador: sem `contas` na ficha vale a união dos agentes dele, só as da equipe', () => {
+test('contasDoColaborador: without `contas` in record their agents union counts, team ones only', () => {
   assert.deepEqual(contasDoColaborador({ agentes: ['financas', 'vendas'] }, agentesDoisPortoes, donasDoisPortoes), ['ca_equipe', 'ca_vendas']);
   assert.deepEqual(contasDoColaborador({ agentes: 'todos' }, agentesDoisPortoes, donasDoisPortoes), ['ca_equipe', 'ca_outro', 'ca_vendas']);
   assert.deepEqual(contasDoColaborador({}, agentesDoisPortoes, donasDoisPortoes), []);
 });
 
-test('contasDoColaborador: lista explícita vale como está ([] é nenhuma) e "Só minha" nunca entra', () => {
+test('contasDoColaborador: explicit list counts as is ([] is none) and "Só minha" never enters', () => {
   assert.deepEqual(contasDoColaborador({ agentes: ['financas'], contas: [] }, agentesDoisPortoes, donasDoisPortoes), []);
   assert.deepEqual(contasDoColaborador({ agentes: ['financas'], contas: ['ca_vendas', 'ca_minha', 'ca_sem', 'ca_sumida'] }, agentesDoisPortoes, donasDoisPortoes), ['ca_vendas']);
   assert.deepEqual(contasDoColaborador({ agentes: ['financas'] }, agentesDoisPortoes, {}), [], 'sem donas, nenhuma');

@@ -1,7 +1,7 @@
-// Tela Conexões: o catálogo de apps da Composio por categoria (GET /api/composio/apps), com busca que filtra na hora; sem
-// resultado, a busca cai no catálogo completo (ligar-app.mjs). "Conectar" e "Adicionar personalizado" abrem o mesmo
-// ligar-app.mjs num diálogo. O que já está conectado (GET /api/estado) só marca o app como "Conectado": quem usa cada
-// conta, renomear e remover ficam no Mapa. O WhatsApp pessoal é o app "WhatsApp" do catálogo e abre no seu diálogo.
+// Connections screen: Composio's app catalog by category (GET /api/composio/apps), with search filtering at once; without
+// result, search falls to the full catalog (ligar-app.mjs). "Connect" and "Add custom" open the same
+// ligar-app.mjs in a dialog. What is already connected (GET /api/estado) only marks the app as "Connected": who uses each
+// account, rename and remove are on the Map. Personal WhatsApp is the "WhatsApp" app of the catalog and opens its own dialog.
 import { tx } from './idioma.mjs';
 import { lerJson } from './resposta.mjs';
 import { criarLigarApp } from '/ligar-app.mjs';
@@ -23,11 +23,11 @@ async function api(rota, corpo) {
   return j;
 }
 
-// Abrindo a página, a leitura vem do guardado (pegar-rapido.mjs) e o dado novo da rede chega por `aoAtualizar`;
-// depois de abrir (voltar à aba, ligar), a leitura é sempre da rede.
+// Opening the page, the read comes from the stored copy (pegar-rapido.mjs) and new network data arrives by `aoAtualizar`;
+// after opening (returning to tab, connecting), the read is always from the network.
 const daRede = (url) => fetch(url, { cache: 'no-store' });
 
-// `leitura`: null quando leu; 'so-dono' no 403 (colaborador não lê as contas do escritório); 'falhou' em erro ou rede fora.
+// `leitura`: null when read; 'so-dono' on 403 (a collaborator does not read office accounts); 'falhou' on error or network down.
 async function lerConexoes(r) {
   try {
     if (r.ok) { const e = await r.json(); return { todas: e.conexoes ?? [], leitura: null, composio: e.composioLigada !== false }; }
@@ -41,22 +41,22 @@ async function conexoes(ler = daRede) {
 let itens = [], soApps = [], leitura = null;
 const soDono = document.getElementById('so-dono');
 
-// ---- catálogo ----
+// ---- catalog ----
 const MAIS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
-let catalogo = null, termo = new URLSearchParams(location.search).get('app')?.slice(0, 40) ?? '', composioLigada = null, escolhida = POPULARES; // escolhida: a pílula de categoria
+let catalogo = null, termo = new URLSearchParams(location.search).get('app')?.slice(0, 40) ?? '', composioLigada = null, escolhida = POPULARES; // chosen: the category pill
 const caixa = document.getElementById('catalogo'), pilulas = document.getElementById('pilulas'), avisoCat = document.getElementById('catalogo-aviso'), filtro = document.getElementById('filtro');
-filtro.value = termo; // /conexoes?app=github (o "Reconectar" do Monitor) abre com o app já na busca
+filtro.value = termo; // /conexoes?app=github (the Monitor's "Reconnect") opens with the app already in search
 const dialogo = document.getElementById('ligar');
 const ligar = criarLigarApp({ api, aoLigar: () => atualizar(), embutido: true, aoFechar: () => dialogo.close() });
 dialogo.append(ligar);
 document.getElementById('fechar-ligar').addEventListener('click', () => dialogo.close());
 dialogo.addEventListener('click', (e) => { if (e.target === dialogo) dialogo.close(); });
-// Abre o diálogo e roda o passo no mesmo clique: o login abre uma aba nova, e o navegador só deixa dentro do clique.
+// Opens the dialog and runs the step on the same click: login opens a new tab, and the browser only lets it within the click.
 const abrirLigar = (passo) => { if (!dialogo.open) dialogo.showModal(); passo(); };
 document.getElementById('personalizado').addEventListener('click', () => abrirLigar(() => ligar.manual()));
 
-// O GitHub são dois acessos à mesma conta (o do Desenvolvedor e o dos agentes, pela Composio), conectados juntos no passo
-// GitHub de Configurações. Aqui o app mostra o mesmo estado e leva até lá. Sem a leitura (`null`), fica como os outros apps.
+// GitHub is two accesses to the same account (the Developer's and the agents', via Composio), connected together on the GitHub
+// step of Settings. Here the app shows the same state and leads there. Without the read (`null`), stays like other apps.
 const GH = 'github', PASSO_GH = '/configuracoes#github';
 let github = null;
 async function lerGithub() {
@@ -64,7 +64,7 @@ async function lerGithub() {
     const r = await daRede('/api/configuracoes/github');
     if (r.ok) github = await r.json();
     else if (r.status === 403 || r.status === 404) github = null;
-  } catch { /* rede fora: fica a última leitura */ }
+  } catch { /* network down: the last read stays */ }
 }
 function acaoDoGithub(a) {
   const pronto = prontoDaConfig(GH, github), { dev, agentes } = partesDoGithub(github);
@@ -72,16 +72,16 @@ function acaoDoGithub(a) {
   const link = elemento('a', undefined, pronto ? 'app-ja' : 'app-conectar'); link.href = PASSO_GH;
   if (pronto) { link.textContent = tx('Conectado'); link.setAttribute('aria-label', tx`${a.nome} conectado: ver o Desenvolvedor e os agentes`); }
   else { link.innerHTML = MAIS; link.append(elemento('span', parte ? tx('Completar') : tx('Conectar'))); link.setAttribute('aria-label', tx`${parte ? tx('Completar') : tx('Conectar')} ${a.nome}: Desenvolvedor e agentes`); }
-  // A linha do app é estreita: o que falta, curto (o passo de Configurações explica cada acesso).
+  // The app line is narrow: what is missing, short (the Settings step explains each access).
   return { link, desc: parte ? (dev === 'pronto' ? tx('Falta: agentes') : tx('Falta: Desenvolvedor')) : null };
 }
 
 const ligados = () => new Set([...itens.map((f) => f.toolkit), ...soApps.map((f) => f.toolkit ?? f.id)]);
-// Onde há WhatsApp pessoal, o "WhatsApp" do catálogo é ele: o número da própria pessoa, não a API da Composio.
+// Where personal WhatsApp exists, the catalog "WhatsApp" is it: the person's own number, not Composio's API.
 const ZAP = 'whatsapp', DESC_ZAP = tx('Seu número: os agentes que você escolher leem e respondem as suas conversas.');
 const marcaDoApp = (a) => `/marcas/composio/${a.id}.svg`;
 
-// A logo vem do servidor (a CSP não deixa buscar fora); sem logo, a inicial na pastilha.
+// The logo comes from the server (the CSP does not let fetching outside); without logo, the initial on the tablet.
 function chipDoApp(a) {
   const chip = elemento('span', undefined, 'app-chip'), img = document.createElement('img');
   img.src = marcaDoApp(a); img.alt = ''; img.loading = 'lazy'; img.decoding = 'async';
@@ -121,7 +121,7 @@ function linhaApp(app, ja) {
 
 const procurarFora = () => { const nome = filtro.value.trim(); if (nome.length >= 2) abrirLigar(() => ligar.procurar(nome)); };
 
-// Pílulas: "Populares" e cada categoria. Buscando, a busca vale para o catálogo todo e nenhuma pílula fica marcada.
+// Pills: "Popular" and each category. While searching, search covers the whole catalog and no pill is marked.
 function desenharPilulas() {
   const buscando = Boolean(normalizar(termo));
   pilulas.replaceChildren(...categoriasDoCatalogo(catalogo).map((c) => {
@@ -142,14 +142,14 @@ function desenharPilulas() {
   if (!pilulas.dataset.ouve) { pilulas.dataset.ouve = '1'; pilulas.addEventListener('scroll', borda, { passive: true }); addEventListener('resize', borda); }
 }
 
-// Leituras que chegam sem mudar nada não refazem a lista: trocar os botões no meio de um clique o perde.
+// Reads arriving without changing anything do not rebuild the list: swapping buttons mid-click loses it.
 let vistaDesenhada = '';
 function desenharCatalogo() {
-  if (!catalogo || composioLigada !== true) return; // sem Composio (ou antes de saber) a tela é só o primeiro passo: nada de pedir as logos
+  if (!catalogo || composioLigada !== true) return; // without Composio (or before knowing) the screen is only the first step: no asking for logos
   const ja = ligados(), vista = JSON.stringify([catalogo.length, termo, escolhida, [...ja].sort(), whatsapp.situacao(), github && partesDoGithub(github)]);
   if (vista === vistaDesenhada) return;
   vistaDesenhada = vista;
-  caixa.removeAttribute('aria-busy'); // o esqueleto sai com a lista e o que já está conectado, juntos
+  caixa.removeAttribute('aria-busy'); // the skeleton leaves with the list and what is already connected, together
   desenharPilulas();
   const { grupos, cabecalhos } = vistaDoCatalogo(catalogo, { termo, categoria: escolhida });
   if (!grupos.length) {
@@ -177,13 +177,13 @@ function desenharCatalogo() {
 
 filtro.addEventListener('input', () => { termo = filtro.value; desenharCatalogo(); });
 filtro.addEventListener('keydown', (e) => { if (e.key === 'Escape' && filtro.value) { e.preventDefault(); filtro.value = termo = ''; desenharCatalogo(); } });
-// Enter sem nada na lista: procura no catálogo completo da Composio, como a busca antiga.
+// Enter with nothing in the list: searches Composio's full catalog, like the old search.
 document.getElementById('busca').addEventListener('submit', (e) => { e.preventDefault(); if (catalogo && !filtrarApps(catalogo, termo).length) procurarFora(); });
 
 async function lerCatalogo() {
   try {
     const r = await fetch('/api/composio/apps', { cache: 'no-store' });
-    if (r.status === 403) { document.querySelector('.catalogo').hidden = true; soDono.hidden = false; return; } // colaborador não liga apps do escritório
+    if (r.status === 403) { document.querySelector('.catalogo').hidden = true; soDono.hidden = false; return; } // a collaborator does not connect office apps
     if (!r.ok) throw new Error();
     catalogo = (await r.json()).apps ?? [];
     ensinarNomes(catalogo);
@@ -194,7 +194,7 @@ async function lerCatalogo() {
   desenharCatalogo();
 }
 
-// Sem a Composio ligada a página é só o cartão do primeiro passo; ligou, volta a tela normal.
+// Without Composio connected the page is only the first step card; connected, the normal screen returns.
 const passo = document.getElementById('passo'), duas = document.getElementById('tela'), aviso = document.getElementById('aviso');
 function mostrarPasso(sim) {
   if (sim && !passo.querySelector('.passo-composio')) {
@@ -203,24 +203,24 @@ function mostrarPasso(sim) {
   }
   if (!sim) passo.replaceChildren();
   passo.hidden = !sim; duas.hidden = sim;
-  // O WhatsApp não depende da Composio: sem ela, fica ao lado do primeiro passo; com ela, mora no diálogo.
+  // WhatsApp does not depend on Composio: without it, stays beside the first step; with it, lives in the dialog.
   if (sim) { if (zapDialogo.open) zapDialogo.close(); passo.append(whatsapp.elemento); } else zapDialogo.append(whatsapp.elemento);
 }
-// Releitura em segundo plano não redesenha o catálogo com o foco dentro dele (o botão sumiria debaixo do teclado).
+// A background reread does not redraw the catalog with focus inside it (the button would vanish under the keyboard).
 const redesenhar = () => { if (!caixa.contains(document.activeElement)) desenharCatalogo(); };
 const whatsapp = criarWhatsappPessoal({ api, aoMudar: redesenhar });
 const zapDialogo = document.getElementById('zap');
 function abrirZap() { if (!zapDialogo.open) zapDialogo.showModal(); whatsapp.entrar(); }
 document.getElementById('fechar-zap').addEventListener('click', () => zapDialogo.close());
 zapDialogo.addEventListener('click', (e) => { if (e.target === zapDialogo) zapDialogo.close(); });
-// Fechou: o app mostra o estado novo e o foco volta ao botão dele (o que abriu o diálogo pode ter sido trocado no redesenho).
+// Closed: the app shows the new state and focus returns to its button (the one that opened the dialog may have been swapped in the redraw).
 zapDialogo.addEventListener('close', () => { desenharCatalogo(); caixa.querySelector('.app-zap button')?.focus(); });
 
 function aplicar({ todas, leitura: l, composio }, { soSeMudou } = {}) {
   composioLigada = composio;
   mostrarPasso(!composio);
   if (!composio) return;
-  // Releitura em segundo plano (voltar à aba) que falha não troca a lista boa pelo erro.
+  // A background reread (returning to tab) that fails does not swap the good list for the error.
   if (soSeMudou && l && !leitura) return;
   leitura = l;
   soDono.hidden = leitura !== 'so-dono';
@@ -230,15 +230,15 @@ function aplicar({ todas, leitura: l, composio }, { soSeMudou } = {}) {
 async function atualizar(opcoes) { const [c] = await Promise.all([conexoes(), lerGithub()]); aplicar(c, opcoes); }
 
 const ja = {};
-lerCatalogo(); // corre junto com as contas: a primeira leitura da lista da Composio pode levar uns segundos
+lerCatalogo(); // runs along with the accounts: the first read of Composio's list may take a few seconds
 await esperarTela(async () => {
-  // O WhatsApp pessoal lê o estado na rede (QR e conexão não podem vir do guardado), junto com as outras leituras.
+  // Personal WhatsApp reads state from the network (QR and connection cannot come from the stored copy), along with the other reads.
   const zap = whatsapp.atualizar().then(redesenhar);
   const gh = lerGithub().then(redesenhar);
   const c = await conexoes((u) => pegarRapido(u, async (r) => { ja.conexoes = true; aplicar(await lerConexoes(r), { soSeMudou: true }); }));
   if (!ja.conexoes) aplicar(c);
   await Promise.all([zap, gh]);
 });
-// OAuth feito em outra aba: ao voltar para esta, lê de novo.
+// OAuth done in another tab: returning to this one, reads again.
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') atualizar({ soSeMudou: true }); });
 window.addEventListener('focus', () => atualizar({ soSeMudou: true }));

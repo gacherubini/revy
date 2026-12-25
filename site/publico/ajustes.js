@@ -1,6 +1,6 @@
-// Ajustes: as abas vivem no endereço (#geral, #notificacoes). Cada aba lê o que precisa quando abre e mostra só o que
-// funciona; o que não existe nesta instalação não aparece. Quem não é dono vê Geral e Notificações, e o servidor recusa o
-// resto de qualquer jeito. O Monitor saiu daqui para a página dele: o endereço antigo (#monitor/saude) leva lá.
+// Preferences: tabs live in the address (#geral, #notificacoes). Each tab reads what it needs on opening and shows only what
+// works; what does not exist on this installation does not show. A non-owner sees General and Notifications, and the server refuses the
+// rest anyway. Monitor left here for its own page: the old address (#monitor/saude) takes there.
 import { idioma, recarregarNoIdioma, tx } from './idioma.mjs';
 import { cidadeDe, fusoDoAparelho, listaDeFusos } from './fuso.mjs';
 import { mostrarAviso } from '/toast.mjs';
@@ -12,7 +12,7 @@ import { dolar } from '/modelos-ui.js';
 import { botao, cartao, chave, esc, escolha, ler, linha, pedir, pintarCores, rosto, selo, svg } from '/ajustes-pecas.mjs';
 
 const $ = (id) => document.getElementById(id);
-// [endereço, nome, ícone, tom, só o dono]
+// [address, name, icon, tone, owner only]
 const ABAS = [
   ['geral', tx('Geral'), 'ajustes', 'azul', false], ['notificacoes', tx('Notificações'), 'sino', 'laranja', false],
   ['computador', tx('Neste computador'), 'pc', 'verde', false], ['modelos', tx('Modelos'), 'modelo', 'roxo', true], ['agentes', tx('Agentes'), 'agentes', 'coral', true],
@@ -20,7 +20,7 @@ const ABAS = [
   ['atualizacoes', tx('Atualizações'), 'volta', 'amarelo', true],
 ];
 const S = { dados: null, perfil: null };
-// #monitor, #monitor/consumo, #monitor/saude, #monitor/erros e #monitor/atividade: link guardado de antes da mudança.
+// #monitor, #monitor/consumo, #monitor/saude, #monitor/erros and #monitor/atividade: a link kept from before the change.
 const ABAS_DO_MONITOR = ['consumo', 'saude', 'erros', 'atividade'];
 function foiParaOMonitor() {
   const [aba, sub] = location.hash.slice(1).split('/');
@@ -30,14 +30,14 @@ function foiParaOMonitor() {
 }
 const vazio = (t) => `<p class="aj-vazio">${t}</p>`;
 const dizer = (e) => mostrarAviso(e.message, { ms: 8000 });
-// "Neste computador" é do app de computador: no navegador a aba não existe.
+// "On this computer" belongs to the desktop app: in the browser the tab does not exist.
 const abas = () => ABAS.filter(([id, , , , soDono]) => (!soDono || S.dados.dono) && (id !== 'computador' || window.revyApp?.abrirComOComputador));
 
 // ---- Geral ----
 const PASSOS_DO_TEXTO = [15, 16, 17, 18, 20, 22];
 function passoDoTexto() {
   let t = 17;
-  try { const n = Number(localStorage.getItem('revy-tamanho')); if (PASSOS_DO_TEXTO.includes(n)) t = n; } catch { /* padrão */ }
+  try { const n = Number(localStorage.getItem('revy-tamanho')); if (PASSOS_DO_TEXTO.includes(n)) t = n; } catch { /* default */ }
   return `<div class="aj-passo" role="group" aria-label="${tx('Tamanho do texto')}"><button type="button" data-tamanho="-1" aria-label="${tx('Diminuir o texto')}"${t === PASSOS_DO_TEXTO[0] ? ' disabled' : ''}>A−</button><button type="button" data-tamanho="0">${Math.round(t / 17 * 100)}%</button><button type="button" data-tamanho="1" aria-label="${tx('Aumentar o texto')}"${t === PASSOS_DO_TEXTO.at(-1) ? ' disabled' : ''}>A+</button><span data-tamanho-aviso class="visually-hidden" role="status"></span></div>`;
 }
 function escolhaDeFuso(atual) {
@@ -65,8 +65,8 @@ async function geral(lugar) {
   }
 }
 
-// ---- Neste computador ----
-// Só no app. Um app antigo não tem `esteComputador`: fica a linha de abrir com o computador, que ele já sabe.
+// ---- On this computer ----
+// Only in the app. An old app has no `esteComputador`: the open-with-computer line stays, which it already knows.
 async function computador(lugar) {
   const app = window.revyApp;
   const [noLogin, aqui] = await Promise.all([app.abrirComOComputador(), app.esteComputador?.ler()].map((x) => Promise.resolve(x).catch(() => null)));
@@ -77,7 +77,7 @@ async function computador(lugar) {
   lugar.innerHTML = cartao(linhas || vazio(tx('Abra os Ajustes na janela principal do app.')), { classe: 'aj-computador' });
 }
 
-// ---- Notificações ----
+// ---- Notifications ----
 const HORAS = Array.from({ length: 24 }, (_, h) => [h, `${String(h).padStart(2, '0')}:00`]);
 function linhaDoSilencio() {
   const s = S.dados.silencio;
@@ -166,7 +166,7 @@ async function skills(lugar) {
   await montarSkills(lugar, S.dados);
 }
 
-// ---- Atualizações ----
+// ---- Updates ----
 async function atualizacoes(lugar) {
   const aqui = await window.revyApp?.esteComputador?.ler().catch(() => null);
   lugar.innerHTML = cartao((aqui ? linha(selo('pc', 'verde'), tx('Versão do app'), esc(aqui.versao), aqui.busca ? botao('pc:atualizacao', tx('Procurar atualização')) : '') : '') + linha(selo('volta', 'amarelo'), tx('Versão do painel'), tx`Você está usando a ${S.dados.versao}. Quando sai uma nova, o Revy Agents avisa.`, botao('versao', tx('Procurar versão nova'))));
@@ -180,7 +180,7 @@ function pintar() {
   $('aj-abas').innerHTML = lista.map(([id, nome, icone, tom]) => `<a href="#${id}"${id === aba ? ' aria-current="page"' : ''}>${selo(icone, tom)}<span>${nome}</span></a>`).join('');
   const atual = $('aj-abas').querySelector('[aria-current]'), nav = $('aj-abas');
   if (nav.scrollWidth > nav.clientWidth) nav.scrollLeft = atual.offsetLeft - nav.offsetLeft - 48;
-  // Cada abertura tem o seu nó: a leitura atrasada de uma aba que já saiu não escreve na de agora.
+  // Each opening has its node: the late read of a tab already left does not write on the current one.
   const lugar = document.createElement('div'); lugar.className = 'aj-folha'; lugar.dataset.aba = aba;
   $('aj-painel').replaceChildren(lugar);
   const minha = ++vez;
@@ -188,7 +188,7 @@ function pintar() {
   document.querySelector('.aj').scrollTop = 0;
 }
 
-// ---- o que a pessoa mexe ----
+// ---- what the person touches ----
 async function trocar(campo, rota, corpo, antes) {
   campo.disabled = true;
   try { await pedir(rota, corpo); return true; }

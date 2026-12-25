@@ -1,3 +1,3 @@
-// Teto de relógio de um processo `claude` fora da esteira (o turno do chat do painel). Pedido do dono, 21 dez 2026: 30 min
-// cortava trabalho longo; passou a 2 horas. Módulo sem dependência: o ajudantes-hook e as rodadas da prospecção leem daqui.
+// Clock cap of a `claude` process outside the pipeline (the dashboard chat turn). Owner's request, 21 Dec 2026: 30 min
+// cut long work; it went to 2 hours. Module without dependencies: ajudantes-hook and the prospecting runs read from here.
 export const TEMPO_MAX_DO_TURNO_MS = 2 * 60 * 60_000;

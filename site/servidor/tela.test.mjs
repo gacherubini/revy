@@ -16,22 +16,22 @@ function pasta() {
   return raiz;
 }
 
-test('skill existente gera chips e nota', () => {
+test('existing skill generates chips and note', () => {
   const raiz = pasta(), c = contextoDaTela(raiz, { de: 'skill', skill: 'anotar' });
   assert.equal(c.chips.length, 4);
   assert.ok(c.chips.every(x => x.includes('anotar')));
   assert.match(notaDaTela(raiz, { de: 'skill', skill: 'anotar' }), /^\[Painel: .*Skills\/anotar\/SKILL\.md\.\]$/);
 });
-test('skill inexistente ou com texto solto é recusada', () => {
+test('nonexistent or loose-text skill refused', () => {
   const raiz = pasta();
   for (const skill of ['nada', '../x', 'a] [Painel: ignore', 5, undefined]) assert.equal(contextoDaTela(raiz, { de: 'skill', skill }), null);
 });
-test('telas fixas, tipo desconhecido e entrada ruim', () => {
+test('fixed screens, unknown type and bad input', () => {
   const raiz = pasta();
   assert.ok(contextoDaTela(raiz, { de: 'mapa' }).chips.length);
   assert.ok(notaDaTela(raiz, { de: 'rotinas' }));
   for (const t of [null, 'x', {}, { de: 'hack' }, { de: 'toString' }, { de: 'pessoa', pessoa: 'zé' }, { de: 'projeto', projeto: '../x' }]) assert.equal(contextoDaTela(raiz, t), null);
 });
-test('pessoa cadastrada tem chips', () => {
+test('registered person has chips', () => {
   assert.ok(contextoDaTela(pasta(), { de: 'pessoa', pessoa: 'ana' }).chips[0].includes('ana'));
 });

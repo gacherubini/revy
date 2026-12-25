@@ -1,6 +1,6 @@
-// A Conversa presa a um agente: cabeçalho, o seletor de modelo da conversa (como na Revy), rota pelo modelo escolhido e `agente`
-// em todo envio, histórico só do agente, agente apagado em leitura e a linha de troca de motor. Servidor real, agente e Claude Code falsos.
-// Foto: AGENTE_FOTOS=<pasta>.
+// The Conversation tied to an agent: header, the conversation model selector (as in Revy), route by the chosen model and `agente`
+// on every send, history only of the agent, deleted agent read only and the engine switch line. Real server, fake agent and Claude Code.
+// Photo: AGENTE_FOTOS=<folder>.
 import { testeDaParte } from '../../ops/testes/partes.mjs';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, readFile, rm } from 'node:fs/promises';
@@ -16,24 +16,24 @@ import { definirSenha } from '../../ops/pessoas/senha.mjs';
 import { registroEmMemoria, conferir, eventoDaAprovacao, publica } from '../../ops/aprovacao/aprovacao.mjs';
 import { comFormatoDoPainel } from './apresentacao.mjs';
 
-// O seletor único do campo (seletor-modelo.mjs): os <select> viraram estado escondido; escolher é abrir o menu e tocar.
+// The field's single selector (seletor-modelo.mjs): the <select>s became hidden state; choosing is opening the menu and tapping.
 const abrirSeletor = async (p) => { if ((await p.locator('#seletor').getAttribute('aria-expanded')) !== 'true') await p.locator('#seletor').click(); await p.locator('#menu-modelo').waitFor({ state: 'visible' }); };
 const escolherNoMenu = async (p, tipo, valor) => {
   await abrirSeletor(p); await p.locator(`#menu-modelo [data-${tipo}="${valor}"]`).click();
   if ((await p.locator('#seletor').getAttribute('aria-expanded')) === 'true') await p.keyboard.press('Escape');
 };
 const escolherConta = async (p, valor) => { await abrirSeletor(p); await p.locator(`#lista-contas [data-conta="${valor}"]`).click(); await p.keyboard.press('Escape'); };
-// Os casos rodam divididos nos conversa-agente-layout-N.test.mjs, para não passarem um por um.
+// The cases run split across conversa-agente-layout-N.test.mjs, so they do not run one by one.
 const test = testeDaParte(import.meta.url);
 const CHROME = encontrarChrome();
 const FOTOS = process.env.AGENTE_FOTOS;
 const sem = { skip: !CHROME, timeout: 60_000 };
-// O chat é medido no tamanho do texto (padrão 17px, desenhado para 15px): as medidas de antes vezes U.
+// The chat is measured at the text size (default 17px, designed for 15px): the old measures times U.
 const U = 17 / 15;
 const T = Date.parse('2026-12-10T15:00:00Z');
 const ID = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const msg = (texto) => [{ role: 'user', texto }, { role: 'assistant', texto: `re: ${texto}` }];
-// Só entra com o módulo guardarSkill ligado (os outros testes contam as conversas da Revy).
+// Only goes in with the guardarSkill module on (the other tests count Revy's conversations).
 const CONVERSA_DA_SKILL =
   { id: ID(10), titulo: 'Guardar uma skill', agente: undefined, mensagens: [{ role: 'user', texto: 'guarde isso', quando: T }, { role: 'assistant', texto: 'Montei a skill', quando: T + 1000 }, { role: 'user', texto: 'obrigado', quando: T + 60_000 }, { role: 'assistant', texto: 'De nada', quando: T + 61_000 }] };
 const BANCO = [
@@ -49,7 +49,7 @@ const BANCO = [
   { id: ID(8), titulo: 'Outro card', agente: 'desenvolvedor-2', mensagens: [{ role: 'user', texto: 'Outro card' }] },
 ];
 
-// `contas`: liga as contas do Claude (pessoal, a padrão, e trabalho), como na VPS.
+// `contas`: turns on Claude accounts (personal, the default, and work), as on the VPS.
 async function subir(t, { guardarSkill = false, comVoz = false, andamento = [], andamentoClaude = () => [], desenvolvedor = true, banco, design, contas = false, extras = [], maisAgentes = {} } = {}) {
   const raiz = await mkdtemp(join(tmpdir(), 'conversa-agente-')); t.after(() => rm(raiz, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 }));
   await mkdir(join(raiz, 'config'), { recursive: true }); await mkdir(join(raiz, 'estado'), { recursive: true }); await writeFile(join(raiz, '.env'), '');
@@ -67,7 +67,7 @@ async function subir(t, { guardarSkill = false, comVoz = false, andamento = [], 
   definirSenha(raiz, 'ana', 'senha-da-ana-123');
   if (design) { await mkdir(join(pastaEsteira(raiz), '7'), { recursive: true }); await writeFile(join(pastaEsteira(raiz), '7', 'design.html'), design); }
   const envios = [], claude = []; let segurar = null;
-  // Claude Code no meio do turno: o envio pode ficar preso (travarClaude devolve a resposta), e no-meio/na-frente respondem o combinado.
+  // Claude Code mid-turn: the send may stay held (travarClaude returns the reply), and no-meio/na-frente answer as agreed.
   const meio = [], frente = []; let segurarClaude = null, aoMeio = () => ({ entregue: false }), aoFrente = () => ({ entregue: false });
   const claudeCode = {
     estado: async () => ({ estado: 'logado', dica: '' }), contas: async () => (contas ? [{ nome: 'pessoal', estado: 'logado', dica: '', limites: null }, { nome: 'trabalho', estado: 'logado', dica: '', limites: null }] : []),
@@ -75,12 +75,12 @@ async function subir(t, { guardarSkill = false, comVoz = false, andamento = [], 
     mensagemNoMeio: (o) => { meio.push(o); return aoMeio(o); }, naFrente: (o) => { frente.push(o); return aoFrente(o); },
     escrita: () => false, navegador: () => 'nenhum', listarNavegadores: async () => [], andamento: () => andamentoClaude(), cancelar: () => true, falhas: () => [],
   };
-  // O gateway também ouve no meio (agente.mjs, mensagemNoMeio): as do meio dele vão para a mesma lista, com `gateway`.
+  // The gateway also listens midway (agente.mjs, mensagemNoMeio): its midway ones go to the same list, with `gateway`.
   const agente = { estado: () => ({ dono: 'ana', disponivel: true }), andamento: () => andamento, falhas: () => [], cancelar: () => true,
     mensagemNoMeio: (o) => { meio.push({ ...o, gateway: true }); return aoMeio(o); },
     enviar: async (a) => { envios.push(a); const extra = segurar ? await segurar(a) : null; return { mensagem: 'feito', custo: null, modelo: a.escolha?.modelo, uso: null, ...(extra && typeof extra === 'object' && extra) }; } };
-  const ocultadas = []; // o que chegou ao servidor em /api/conversas/ocultar (o keepalive da saída o Playwright não vê)
-  const renomeadas = []; // o que chegou ao servidor em /api/conversas/renomear
+  const ocultadas = []; // what reached the server at /api/conversas/ocultar (Playwright does not see the exit keepalive)
+  const renomeadas = []; // what reached the server at /api/conversas/renomear
   const conversas = { ocultar: async (d, ids) => { ocultadas.push(ids); return { ocultas: ids.length }; }, renomear: async (q, id, titulo) => { renomeadas.push({ id, titulo }); return { id, titulo: titulo.replace(/\s+/g, ' ').trim() }; }, donaDe: async () => 'ana', daPessoa: async (id) => { const g = [...BANCO, CONVERSA_DA_SKILL, ...extras].find((x) => x.id === id); return g ? { id: g.id, agente: g.agente ?? null } : null; }, registrar: async () => ({}), salvar: async (q, c) => ({ id: c.id, quando: new Date(T).toISOString() }),
     listar: async (q, o = {}) => [...BANCO, ...(guardarSkill ? [CONVERSA_DA_SKILL] : []), ...extras].filter((c) => (c.agente ?? null) === (o.agente && o.agente !== 'revy' ? o.agente : null)).map((c) => ({ ...c, quando: new Date(T).toISOString() })) };
   const aprovacoes = registroEmMemoria();
@@ -130,7 +130,7 @@ test('agente: cabeçalho, seletor de modelo como o da Revy com o mesmo padrão, 
   assert.equal(await r.p.locator('#escolher-modelo').inputValue(), 'opencode-go/deepseek-v4.1-flash');
   assert.deepEqual((await titulos(r.p)).sort(), ['Fechar o mês', 'Trocou de motor']);
   assert.ok(r.gets.includes('/api/conversas?agente=financas'));
-  // Abertura: o rosto e o nome do agente, sem as sugestões da Revy.
+  // Opening: the agent's face and name, without Revy's suggestions.
   assert.equal(await r.p.locator('#chat-inicio h2').innerText(), 'Finanças');
   assert.equal(await r.p.locator('#chat-inicio .ag-av').count(), 1);
   assert.equal(await r.p.locator('.cv-sugestoes button').count(), 0);
@@ -152,13 +152,13 @@ test('agente: o modelo escolhido na conversa decide a rota, mesmo num agente gra
   await r.p.locator('#cabeca-agente').waitFor();
   assert.equal(await r.p.locator('#seletor').isVisible(), true);
   assert.deepEqual(await titulos(r.p), ['Revisar o código']);
-  // Padrão da conversa: DeepSeek pelo gateway, apesar do modelo antigo `claude` gravado no agente.
+  // Conversation default: DeepSeek through the gateway, despite the old `claude` model stored in the agent.
   await r.p.locator('#pedido').fill('um');
   await r.p.locator('#enviar').click();
   await r.p.waitForFunction(() => document.querySelector('#conversa').textContent.includes('feito'));
   assert.equal(r.posts.find((x) => x.url === '/api/agente/mensagem').corpo.agente, 'codigo');
   assert.equal(r.envios[0].entrada, 'ana--codigo');
-  // Trocou para o Claude Code no seletor: a mensagem seguinte vai pela rota dele, com o agente.
+  // Switched to Claude Code in the selector: the next message goes through its route, with the agent.
   await escolherNoMenu(r.p, 'modelo', 'claude-code');
   assert.match(await r.p.locator('.cv-aviso-motor').innerText(), /^Daqui em diante, Código responde com Claude\.$/);
   await r.p.locator('#pedido').fill('dois');
@@ -182,7 +182,7 @@ test('sem agente: Revy como hoje, sem cabeçalho, com as conversas antigas e o s
   assert.equal('agente' in r.posts.find((x) => x.url === '/api/agente/mensagem').corpo, false);
 });
 
-// Apagar some na hora e só chega ao banco quando o aviso com Desfazer vai embora (6 s); Desfazer traz de volta e nada é enviado.
+// Delete vanishes at once and only reaches the database when the notice with Undo leaves (6 s); Undo brings it back and nothing is sent.
 const ocultar = (r) => r.posts.filter((x) => x.url === '/api/conversas/ocultar');
 const fingirOcultar = (p) => p.route('**/api/conversas/ocultar', (x) => x.fulfill({ json: { ocultas: 1 } }));
 
@@ -222,7 +222,7 @@ test('barra: histórico grande mostra as 8 mais novas e "Ver mais" com quantas f
   assert.deepEqual(r.erros, []);
 });
 
-// Só teclado: Tab até a lixeira, Enter; o foco vai para o Desfazer (não cai no body) e volta para a lista quando o aviso sai.
+// Keyboard only: Tab to the trash, Enter; focus goes to Undo (does not fall to body) and returns to the list when the notice leaves.
 const focado = (p) => p.evaluate(() => { const a = document.activeElement; return a === document.body ? 'body' : a.id ? '#' + a.id : a.className + (a.closest('.hist-item') ? ' ' + a.closest('.hist-item').querySelector('.hist-titulo').textContent : ''); });
 async function tabAte(p, alvo) {
   for (let i = 0; i < 40; i++) { if (await p.evaluate(alvo)) return; await p.keyboard.press('Tab'); }
@@ -240,8 +240,8 @@ test('lixeira de um item, só no teclado: Enter leva o foco ao Desfazer; Enter d
   await r.p.keyboard.press('Enter');
   assert.deepEqual((await titulos(r.p)).sort(), ['Conversa antiga', 'Conversa da Revy']);
   assert.equal(await focado(r.p), 'hist-abrir Conversa antiga', 'o foco volta para a conversa que voltou');
-  // Sem desfazer: o prazo corre com o foco no Desfazer, o POST sai e o foco vai para a conversa que ficou.
-  await r.p.keyboard.press('Tab'); // o lápis do Renomear vem antes da lixeira
+  // Without undo: the deadline runs with focus on Undo, the POST goes out and focus goes to the conversation that stayed.
+  await r.p.keyboard.press('Tab'); // the Rename pencil comes before the trash
   assert.equal(await focado(r.p), 'hist-renomear Conversa antiga');
   await r.p.keyboard.press('Tab');
   assert.equal(await r.p.evaluate(lixeiraDa('Conversa antiga')), true);
@@ -254,19 +254,19 @@ test('lixeira de um item, só no teclado: Enter leva o foco ao Desfazer; Enter d
   assert.deepEqual(r.erros, []);
 });
 
-// Sair da página fecha a janela do Desfazer: o que estava pendente (o da tela e o da fila) é gravado na saída.
+// Leaving the page closes the Undo window: what was pending (the screen's and the queue's) is written on exit.
 test('apagar e sair da página antes dos 6 s: a exclusão sai na saída, a da fila também', { ...sem, timeout: 60_000 }, async (t) => {
   const r = await abrir(t, '/conversa');
   await r.p.locator('.hist-titulo').first().waitFor();
   await r.p.locator('.hist-item', { hasText: 'Conversa antiga' }).locator('.hist-apagar').click({ force: true });
-  // A lista repinta depois de cada exclusão: o segundo clique espera a primeira sumir, senão pega a linha velha.
+  // The list repaints after each deletion: the second click waits for the first to vanish, otherwise it catches the old row.
   await r.p.locator('.hist-item', { hasText: 'Conversa antiga' }).waitFor({ state: 'detached' });
   await r.p.locator('.hist-item', { hasText: 'Conversa da Revy' }).locator('.hist-apagar').click({ force: true });
   await r.p.locator('.hist-item', { hasText: 'Conversa da Revy' }).waitFor({ state: 'detached' });
   await r.p.waitForTimeout(1000);
   assert.deepEqual(r.ocultadas, []);
   await r.p.goto(r.url + '/mapa');
-  // Os dois envios saem juntos na saída, mas, com a máquina cheia, chegam a qualquer tempo e em qualquer ordem.
+  // The two sends leave together on exit, but, with the machine full, arrive at any time and in any order.
   for (let i = 0; i < 100 && r.ocultadas.length < 2; i++) await r.p.waitForTimeout(50);
   assert.deepEqual([...r.ocultadas].sort(), [[ID(1)], [ID(2)]]);
 });
@@ -379,7 +379,7 @@ test('"Salvo" no meio do Desfazer não grava a exclusão antes da hora e aparece
   await r.p.locator('.hist-item', { hasText: 'Conversa antiga' }).locator('.hist-apagar').click({ force: true });
   await r.p.locator('.toast').waitFor();
   await r.p.waitForTimeout(1000);
-  // O mesmo módulo que a página usa: o servidor põe `?v=` no endereço, e outro endereço seria outra fila.
+  // The same module the page uses: the server puts `?v=` on the address, and another address would be another queue.
   await r.p.evaluate(async () => {
     const url = performance.getEntriesByType('resource').map((e) => e.name).find((n) => new URL(n).pathname === '/toast.mjs');
     const { mostrarAviso } = await import(url);
@@ -468,7 +468,7 @@ test('aprovação de um agente aparece na conversa dele, decide-se de lá e não
 test('troca de motor no seletor de uma conversa de agente: a linha avisa uma vez e só quando o motor muda', sem, async (t) => {
   const r = await abrir(t, `/conversa?abrir=${ID(3)}`);
   await r.p.locator('#cabeca-agente').waitFor();
-  // A linha só aparece quando o motor muda por baixo: DeepSeek -> Ember (os dois no gateway) não avisa; -> Claude avisa; de volta, avisa de novo.
+  // The line only appears when the engine changes underneath: DeepSeek -> Ember (both on the gateway) does not notify; -> Claude notifies; back, notifies again.
   await escolherNoMenu(r.p, 'modelo', 'opencode-go/muse-ember-1.1');
   assert.equal(await r.p.locator('.cv-aviso-motor').count(), 0);
   await escolherNoMenu(r.p, 'modelo', 'claude-code');
@@ -486,12 +486,12 @@ test('versão do Claude no meio da conversa: recarregar mantém a dela, o envio 
   await r.p.waitForFunction(() => document.querySelector('.cv-seletor-nome').textContent === 'Claude Sonnet');
   await r.p.reload();
   await r.p.waitForFunction(() => document.querySelector('.cv-seletor-nome').textContent === 'Claude Sonnet');
-  // Sem os detalhes técnicos: troca na hora, sem pergunta e sem a linha de troca de motor.
+  // Without technical details: switches at once, without question and without the engine switch line.
   await escolherNoMenu(r.p, 'versao', 'claude-code:opus');
   assert.equal(await nome(), 'Claude Opus');
   assert.equal(await r.p.locator('#troca-modelo').isVisible(), false);
   assert.equal(await r.p.locator('.cv-aviso-motor').count(), 0);
-  // Com eles: desistir devolve a versão de antes; confirmar troca. O esforço fica.
+  // With them: giving up returns the previous version; confirming switches. The effort stays.
   await r.p.evaluate(async () => (await import('/preferencias.mjs')).definirTecnico(true));
   await escolherNoMenu(r.p, 'versao', 'claude-code:haiku');
   await r.p.locator('#troca-modelo').waitFor({ state: 'visible' });
@@ -506,7 +506,7 @@ test('versão do Claude no meio da conversa: recarregar mantém a dela, o envio 
   await r.p.locator('#pedido').fill('segue'); await r.p.locator('#enviar').click();
   await r.p.waitForFunction(() => document.querySelectorAll('#conversa .cv-msg.assistant').length >= 2);
   assert.equal(r.claude[0].modelo, 'claude-code:haiku');
-  // Foi a outro modelo e voltou ao Claude: a versão e o esforço que a conversa usava voltam, em vez do Opus de fábrica.
+  // Went to another model and came back to Claude: the version and effort the conversation used come back, instead of the factory Opus.
   await r.p.evaluate(async () => (await import('/preferencias.mjs')).definirTecnico(false));
   const outro = await r.p.locator('#escolher-modelo option:not([disabled])').evaluateAll((os) => os.map((o) => o.value).find((v) => !v.startsWith('claude')));
   await escolherNoMenu(r.p, 'modelo', outro);
@@ -551,8 +551,8 @@ test('andamento de outro agente não entra na lista da Revy nem na de outro agen
   assert.equal(await dele.p.locator('.hist-item.respondendo').count(), 1);
 });
 
-// O pedido ao agente leva a instrução do painel (comFormatoDoPainel). Se ela chegar à tela por qualquer caminho (aqui, o
-// andamento de um servidor que ainda a mande), a bolha do dono mostra só o texto dele.
+// The request to the agent carries the dashboard instruction (comFormatoDoPainel). If it reaches the screen by any path (here, the
+// progress of a server that still sends it), the owner's bubble shows only their text.
 test('turno em andamento com a instrução do painel: a bolha do dono mostra só o texto dele', sem, async (t) => {
   const r = await abrir(t, '/conversa?agente=financas', { andamento: [{ conversa: ID(4), texto: comFormatoDoPainel('fecha o mês de novembro'), agente: 'financas', desde: T }] });
   await r.p.locator('.hist-item', { hasText: 'Trocou de motor' }).locator('.hist-abrir').click();
@@ -563,7 +563,7 @@ test('turno em andamento com a instrução do painel: a bolha do dono mostra só
   assert.deepEqual(r.erros, []);
 });
 
-// ---- esteira do Desenvolvedor: a conversa de um card, com as rotas /api/esteira stubadas no navegador ----
+// ---- Developer pipeline: a card conversation, with the /api/esteira routes stubbed in the browser ----
 const PERGUNTA = { id: 'p1', perguntas: [
   { question: 'Qual abordagem?', header: 'Rota', multiSelect: false, options: [{ label: 'Nova rota', description: 'Cria /x' }, { label: 'Reusar', description: 'Usa /y' }] },
   { question: 'Quais telas?', header: 'Telas', multiSelect: true, options: [{ label: 'Lista', description: '' }, { label: 'Detalhe', description: '' }] },
@@ -573,19 +573,19 @@ const CARD = (extra = {}, card = {}) => ({
   etapas: [{ etapa: 'grill', estado: 'feita' }, { etapa: 'produto', estado: 'feita' }, { etapa: 'design', estado: 'pulada' }, { etapa: 'aprovacao', estado: 'feita' }, { etapa: 'dev', estado: 'agora' }, { etapa: 'pr', estado: 'falta' }],
   arquivos: { decisoes: '- escolhi A', spec: '# Spec\n\nFazer a tela.' }, perguntaAberta: null, podeMandarNaMain: false, ...extra,
 });
-// As opções do "Novo pedido", no formato de GET /api/esteira/opcoes.
+// The "New request" options, in the GET /api/esteira/opcoes format.
 const ESFORCOS_CLAUDE = ['low', 'medium', 'high', 'xhigh', 'max'];
 const OPCOES = { modelos: [{ ref: 'claude-code-deepseek', nome: 'DeepSeek', esforcos: ESFORCOS_CLAUDE, padrao: 'high' }, { ref: 'claude-code-ember', nome: 'Ember', esforcos: ESFORCOS_CLAUDE, padrao: 'high' }, { ref: 'claude-code', nome: 'Claude', esforcos: ESFORCOS_CLAUDE, padrao: 'high' }], contas: ['pessoal', 'trabalho'], padrao: { conta: 'pessoal', modelo: 'claude-code', esforco: 'high' } };
-// `estado.card` vale para GET /api/esteira/card; os POSTs respondem ok. `passos`: eventos que a conversa do card devolve.
+// `estado.card` applies to GET /api/esteira/card; POSTs answer ok. `passos`: events the card conversation returns.
 const stubEsteira = (estado) => async (p) => {
   await p.route('**/api/esteira/**', (rota) => {
     const r = rota.request();
-    if (new URL(r.url()).pathname === '/api/esteira/design') return rota.fallback(); // a tela vem do servidor de verdade, com a CSP dele
+    if (new URL(r.url()).pathname === '/api/esteira/design') return rota.fallback(); // the screen comes from the real server, with its CSP
     if (new URL(r.url()).pathname === '/api/esteira/opcoes') return rota.fulfill({ contentType: 'application/json', body: JSON.stringify(OPCOES) });
     return rota.fulfill({ contentType: 'application/json', body: JSON.stringify(r.method() === 'GET' ? estado.card : { ok: true, entregue: true, card: estado.card.card }) });
   });
-  // Como no servidor: só o que veio depois de `desde`. Repetir tudo a cada leitura (250 ms) refazia o bloco sem parar, e o teste
-  // pegava nós que já tinham saído. Quem quer conferir que o redesenho não estraga nada liga `p.repetirPassos`.
+  // As in the server: only what came after `desde`. Repeating everything on each read (250 ms) remade the block nonstop, and the test
+  // caught nodes that had already left. Whoever wants to check the redraw breaks nothing turns on `p.repetirPassos`.
   if (estado.passos) await p.route('**/api/agente/passos**', (rota) => {
     const desde = new URL(rota.request().url()).searchParams.get('desde'), todos = estado.passos;
     if (desde === '-1') return rota.fulfill({ json: { pos: 0, eventos: [] } });
@@ -593,10 +593,10 @@ const stubEsteira = (estado) => async (p) => {
   });
 };
 const DO_CARD = `/conversa?agente=desenvolvedor-2&abrir=${ID(7)}`;
-// A lista de passos (com Cancelar card, "Em <lugar>" e os links dos arquivos) só aparece ao tocar no trilho.
+// The steps list (with Cancel card, "In <place>" and the file links) only appears on tapping the trail.
 const abrirPassos = async (r) => { const b = r.p.locator('#faixa-esteira .ps-abre'); if ((await b.getAttribute('aria-expanded')) !== 'true') await b.click(); };
 const nomesDoTrilho = (p) => p.locator('#faixa-esteira .ps-trilho .ps-txt').allTextContents();
-// O bloco de trabalho ao vivo já vem aberto (mockup de 19 dez); fechado pela pessoa, abre de novo no topo.
+// The live work block already comes open (19 Dec mockup); closed by the person, it opens again at the top.
 const abrirBloco = async (p) => { const d = p.locator('.cv-msg.digitando .cv-cartao-passos'); await d.waitFor(); if (!(await d.evaluate((e) => e.open))) await p.locator('.cv-msg.digitando .cv-cartao-topo').click(); await p.locator('.cv-msg.digitando .cv-cartao-dentro').waitFor(); };
 const ETAPA_RODANDO = [{ conversa: ID(7), texto: 'prompt da etapa', agente: 'desenvolvedor-2', card: 7, etapa: 'dev', desde: T }];
 
@@ -615,7 +615,7 @@ test('esteira: a faixa de etapas aparece na conversa do card, com o Dev em andam
   assert.deepEqual(r.erros, []);
 });
 
-// A conversa sem card não fala com a esteira. A barra lateral lê os cards esperando (o sinal do agente de esteira) em toda página.
+// The conversation without card does not talk to the pipeline. The sidebar reads the waiting cards (the pipeline agent's signal) on every page.
 const daConversaNaEsteira = (g) => g.startsWith('/api/esteira') && g !== '/api/esteira/esperando';
 test('esteira: conversa comum do mesmo agente e agente sem esteira ficam sem faixa', sem, async (t) => {
   const r = await abrir(t, '/conversa?agente=codigo', { preparar: stubEsteira({ card: CARD() }) });
@@ -632,7 +632,7 @@ test('esteira: as perguntas vêm como conversa, uma por vez, e a última respost
   await r.p.locator('.es-opcao', { hasText: 'Reusar' }).click();
   assert.equal(await r.p.locator('.es-dita .cv-corpo').innerText(), 'Reusar');
   assert.equal(r.posts.some((x) => x.url === '/api/esteira/responder'), false, 'falta a segunda');
-  // Mudar reabre a anterior.
+  // Change reopens the previous one.
   await r.p.locator('.es-mudar').click();
   assert.equal(await r.p.locator('.es-fala').count(), 1);
   await r.p.locator('.es-opcao', { hasText: 'Reusar' }).click();
@@ -672,13 +672,13 @@ test('esteira: setas e teclado respondem a pergunta; dentro do card o agente fic
   await r.p.keyboard.press('ArrowDown'); assert.equal(await focada(), 'Nova rota', 'dá a volta');
   await r.p.keyboard.press('ArrowUp'); await r.p.keyboard.press('Enter');
   assert.equal(await r.p.locator('.es-dita .cv-corpo').innerText(), 'Reusar');
-  // Múltipla: Espaço marca sem mandar, Enter manda. A opção em foco continua em foco depois de marcar.
+  // Multiple: Space marks without sending, Enter sends. The focused option stays focused after marking.
   await r.p.locator('#pedido').focus();
   await r.p.keyboard.press('ArrowUp'); await r.p.keyboard.press(' '); assert.equal(await focada(), 'Detalhe');
   assert.equal(r.posts.some((x) => x.url === '/api/esteira/responder'), false);
   await r.p.keyboard.press('Enter');
   assert.deepEqual((await esperarPost(r, '/api/esteira/responder')).corpo.respostas, { 'Qual abordagem?': 'Reusar', 'Quais telas?': 'Detalhe' });
-  // Fora do card, o cabeçalho volta ao lugar.
+  // Outside the card, the header returns to its place.
   await r.p.locator('#sb-nova').click();
   assert.equal(await r.p.locator('.cv-topo #cabeca-agente').count(), 0);
   assert.deepEqual(r.erros, []);
@@ -721,7 +721,7 @@ test('esteira: duas etapas no mesmo turno viram grupos, a última vem aberta; os
   await abrirBloco(r.p);
   const dobras = r.p.locator('.bt-grupo');
   await dobras.nth(1).waitFor();
-  // Só com os nós ligados: o bloco vivo se redesenha, e o innerText de um nó que já saiu vem sem os espaços do layout.
+  // Only with the nodes attached: the live block redraws itself, and the innerText of a detached node comes without the layout spaces.
   const titulos = await doLigado(() => dobras.locator(':scope > summary').evaluateAll((l) => (l.every((x) => x.isConnected) ? l.map((x) => x.innerText.replace(/\s+/g, ' ').trim()) : null)));
   assert.deepEqual(titulos, ['Entender · 2 passos', 'Fazer · 2 passos']);
   assert.equal((await r.p.locator('.cv-msg.digitando .bt-etq').innerText()).trim(), 'Fazer ·', 'o topo diz a etapa que roda');
@@ -743,7 +743,7 @@ test('esteira: os comandos ao vivo ficam numa caixa de altura fixa; chegando per
   const r = await abrir(t, DO_CARD, { andamento: ETAPA_RODANDO, preparar: stubEsteira(estado) });
   await abrirBloco(r.p);
   await r.p.locator('.cv-cartao-dentro').waitFor();
-  // A caixa é remontada a cada leitura nova dos passos: mede a da tela numa leitura só, sem guardar uma que já saiu.
+  // The box is rebuilt on each new steps read: measure the one on screen in a single read, without keeping one that already left.
   const caixa = await r.p.evaluate(() => { const e = document.querySelector('.cv-cartao-dentro'); return { altura: e.getBoundingClientRect().height, rola: e.scrollHeight > e.clientHeight, topo: e.scrollTop }; });
   assert.ok(caixa.altura <= 260 * U + 2);
   assert.ok(caixa.rola && caixa.topo > 0, 'rola dentro, no fim');
@@ -755,8 +755,8 @@ test('esteira: os comandos ao vivo ficam numa caixa de altura fixa; chegando per
   assert.deepEqual(r.erros, []);
 });
 
-// A conversa redesenhada (outra conversa e volta, ou a releitura do card) põe a bolha ao vivo de volta na tela: a caixa
-// de passos aberta continua no fim, não volta para o topo.
+// The redrawn conversation (another conversation and back, or the card reread) puts the live bubble back on screen: the open
+// steps box stays at the end, does not go back to the top.
 test('esteira: redesenhar a conversa não joga a caixa de passos ao vivo para o topo', sem, async (t) => {
   const passos = [{ tipo: 'inicio' }, { tipo: 'etapa', etapa: 'grill' }, ...Array.from({ length: 30 }, (_, i) => ({ tipo: 'passo', fase: 'inicio', id: `c${i}`, rotulo: 'Rodando um comando' }))];
   const r = await abrir(t, DO_CARD, { andamento: ETAPA_RODANDO, preparar: stubEsteira({ card: CARD({}, { estado: 'grill', etapa: 'grill' }), passos }) });
@@ -778,7 +778,7 @@ test('esteira: plano para aprovar vem renderizado, sem HTML do modelo, e Aprovar
   assert.equal(await r.p.evaluate(() => window.__xss), undefined);
   assert.match(await r.p.locator('.es-spec').innerText(), /<img src=x/);
   assert.equal(await r.p.getByRole('button', { name: 'Pedir mudança' }).isVisible(), true);
-  // Cancelar card fica na faixa de etapas (no pé da lista), fora da conversa.
+  // Cancel card stays in the stages strip (at the foot of the list), outside the conversation.
   await abrirPassos(r);
   assert.equal(await r.p.locator('#faixa-esteira').getByRole('button', { name: 'Cancelar card', exact: true }).isVisible(), true);
   assert.equal(await r.p.locator('#esteira-ponta > .es-acoes').count(), 0);
@@ -788,15 +788,15 @@ test('esteira: plano para aprovar vem renderizado, sem HTML do modelo, e Aprovar
   assert.deepEqual(r.posts.find((x) => x.url === '/api/esteira/aprovar').corpo, { numero: 7 });
 });
 
-// O clique não espera o servidor: o cartão de trabalho entra na hora, e some quando a etapa aparece com os passos dela.
-// A aba que ganha foco durante a abertura relia a lista antes de saber o agente: a da Revy entrava por cima da dele.
+// The click does not wait for the server: the work card appears at once, and vanishes when the stage appears with its steps.
+// The tab gaining focus during opening reread the list before knowing the agent: Revy's went on top of its own.
 test('aba que volta no meio da abertura não troca a lista do agente pela da Revy', sem, async (t) => {
   let soltarAgentes, soltarRevy; const agentes = new Promise((ok) => { soltarAgentes = ok; }), revy = new Promise((ok) => { soltarRevy = ok; });
   let pedidosDaRevy = 0;
   const abrindo = abrir(t, '/conversa?agente=desenvolvedor-2', { preparar: async (p) => {
     await stubEsteira({ card: CARD() })(p);
     await p.route((u) => new URL(u).pathname === '/api/agentes', async (x) => { await agentes; await x.fallback(); });
-    // O primeiro pedido da lista da Revy é o da própria abertura; o segundo, se vier, é o da aba que voltou, e demora.
+    // The first request of Revy's list is the opening's own; the second, if it comes, is that of the tab that came back, and takes long.
     await p.route((u) => new URL(u).pathname === '/api/conversas' && !new URL(u).search, async (x) => { if (++pedidosDaRevy > 1) await revy; await x.fallback(); });
     const espera = p.waitForRequest((q) => new URL(q.url()).pathname === '/api/agentes');
     espera.then(async () => { await p.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await p.waitForTimeout(300); soltarAgentes(); });
@@ -805,11 +805,11 @@ test('aba que volta no meio da abertura não troca a lista do agente pela da Rev
   await r.p.locator('.hist-item', { hasText: 'Fazer a tela X' }).waitFor();
   soltarRevy(); await r.p.waitForTimeout(400);
   assert.ok((await titulos(r.p)).includes('Fazer a tela X'));
-  // A abertura de um agente nem pede a lista da Revy (o agente vem do endereço); a aba que voltou também não.
+  // An agent's opening does not even ask for Revy's list (the agent comes from the address); the returned tab does not either.
   assert.equal(pedidosDaRevy, 0);
 });
 
-// Do Brasil à VPS cada ida e volta custa ~250 ms: a abertura pedia /api/agente, depois /api/agentes, depois a lista do agente.
+// From Brazil to the VPS each round trip costs ~250 ms: the opening asked /api/agente, then /api/agentes, then the agent's list.
 test('abertura: a lista do agente sai junto com /api/agente e /api/agentes, e cada leitura vai uma vez só', sem, async (t) => {
   let listaComPreso = false;
   const r = await abrir(t, '/conversa?agente=financas', { preparar: async (p) => {
@@ -835,14 +835,14 @@ test('segunda visita: lista, cabeçalho e rosto do agente aparecem do guardado a
   let soltar; const preso = new Promise((ok) => { soltar = ok; });
   await r.p.route((u) => new URL(u).pathname.startsWith('/api/'), async (x) => { await preso; await x.fallback(); });
   await r.p.goto(r.url + '/conversa?agente=financas', { waitUntil: 'domcontentloaded' });
-  // Antes de qualquer resposta: o guardado, já na barra embaixo do agente.
+  // Before any response: the cached one, already in the bar under the agent.
   assert.equal(await r.p.locator('#workspace').evaluate((e) => e.classList.contains('carregando')), true);
   assert.deepEqual((await titulos(r.p)).sort(), ['Fechar o mês', 'Trocou de motor']);
   assert.equal(await r.p.locator('.sb-ag[data-id="financas"] #cv-hist').count(), 1);
   assert.equal(await r.p.locator('#historico .hist-item.atual').count(), 0);
   assert.match(await r.p.locator('#cabeca-agente').innerText(), /Finanças/);
   assert.equal(await r.p.locator('#cabeca-agente .ag-av').evaluate((e) => getComputedStyle(e).width), '56px');
-  // Conversa nova: a abertura com o rosto e o nome já aparece, sem as sugestões da Revy.
+  // New conversation: the opening with face and name already appears, without Revy's suggestions.
   assert.equal(await r.p.locator('#workspace').getAttribute('data-cedo'), 'nova');
   assert.equal(await r.p.locator('#chat-inicio h2').innerText(), 'Finanças');
   assert.equal(await r.p.locator('#chat-inicio .ag-av').count(), 1);
@@ -856,7 +856,7 @@ test('segunda visita: lista, cabeçalho e rosto do agente aparecem do guardado a
   assert.deepEqual(r.erros, []);
 });
 
-// Nada do que já está na tela é refeito quando chega mensagem: refazer piscava, pulava e desligava a escrita por um instante.
+// Nothing already on screen is remade when a message arrives: remaking blinked, jumped and turned off writing for a moment.
 test('esteira: mensagem nova só se acrescenta; as de antes e os passos ao vivo ficam no lugar', sem, async (t) => {
   const estado = { card: CARD(), passos: [{ tipo: 'inicio' }, { tipo: 'etapa', etapa: 'dev' }, { tipo: 'passo', fase: 'inicio', id: 'a', rotulo: 'Lendo arquivos' }] };
   let extra = [];
@@ -890,7 +890,7 @@ test('esteira: Aprovar mostra o cartão trabalhando no clique, e erro devolve a 
   await r.p.route('**/api/esteira/aprovar', async (rota) => { await new Promise((ok) => { soltar = ok; }); await rota.fulfill(resposta); });
   const aprovar = r.p.getByRole('button', { name: 'Aprovar', exact: true }), cartao = r.p.locator('#esteira-ponta .es-espera .cv-cartao[data-estado=trabalhando]');
   await aprovar.click();
-  await cartao.waitFor(); // a resposta ainda está presa
+  await cartao.waitFor(); // the reply is still held
   assert.match(await cartao.innerText(), /Trabalhando\s+Começando…/);
   assert.equal(await aprovar.isVisible(), false);
   soltar();
@@ -912,14 +912,14 @@ test('esteira: na lista, a bolinha diz o estado do card: verde, amarela ou cinza
     await p.route('**/api/esteira/cards**', (x) => x.fulfill({ json: { cards: [{ ...estado.card.card }, { ...estado.card.card, numero: 8, conversa: ID(8), estado: 'travou' }] } }));
   } });
   const item = r.p.locator('.hist-item.atual'), bola = item.locator('.hist-bola');
-  // Numa ida só ao navegador: a lista repinta sozinha, e a bola achada antes da leitura pode já ter saído do DOM (cor '').
+  // In a single trip to the browser: the list repaints by itself, and the dot found before the read may already have left the DOM (color '').
   const cor = () => r.p.evaluate(() => { const e = document.querySelector('.hist-item.atual .hist-bola'); return e && getComputedStyle(e).backgroundColor; }), token = (n) => r.p.evaluate((v) => { const e = document.createElement('i'); e.style.color = `var(${v})`; document.body.append(e); const c = getComputedStyle(e).color; e.remove(); return c; }, n);
   await item.locator('.hist-bola[data-bola=trabalhando]').waitFor();
   assert.equal(await cor(), await token('--ok'));
   assert.equal(await bola.getAttribute('title'), 'Trabalhando');
   assert.doesNotMatch(await item.innerText(), /trabalhando/i);
   assert.match(await item.locator('.hist-abrir').getAttribute('aria-label'), /Trabalhando/);
-  // Pergunta aberta com a etapa ainda viva: é a vez da pessoa.
+  // Open question with the stage still alive: it is the person's turn.
   estado.card = CARD({}, { estado: 'grill', esperandoVoce: true, atualizado: '2026-12-10T15:02:00Z' });
   await item.locator('.hist-bola[data-bola=voce]').waitFor();
   assert.equal(await cor(), await token('--warn'));
@@ -973,8 +973,8 @@ test('esteira: mensagem com o card rodando vai para /api/esteira/mensagem, não 
   await r.p.locator('#conversa .cv-msg.user', { hasText: 'use o botão azul' }).waitFor();
 });
 
-// Agentes iguais: o Parar do card é o mesmo de todo agente. Não cancela nada: o card fica "Parado", esperando você, e a próxima
-// mensagem (ou o Retomar) segue. Cancelar o card é a ação do menu do card (o pé da lista de passos), com confirmação.
+// Equal agents: the card Stop is the same for every agent. Cancels nothing: the card stays "Stopped", waiting for you, and the next
+// message (or Resume) goes on. Cancelling the card is the action of the card menu (the foot of the steps list), with confirmation.
 test('esteira: com a etapa rodando, a conversa mostra os passos ao vivo; Parar para o card sem cancelar, e ele fica "Parado"', sem, async (t) => {
   const passos = [{ tipo: 'inicio' }, { tipo: 'etapa', etapa: 'dev' }, { tipo: 'passo', fase: 'inicio', id: 'a', rotulo: 'Rodando um comando' }];
   const estado = { card: CARD(), passos };
@@ -995,7 +995,7 @@ test('esteira: com a etapa rodando, a conversa mostra os passos ao vivo; Parar p
   await foto(r.p, 'esteira-parar-antes.png');
   await r.p.locator('#cancelar').click();
   assert.deepEqual((await esperarPost(r, '/api/esteira/parar')).corpo, { numero: 7 });
-  // O card fica parado esperando você: a peça diz "Parado", a ponta diz o que fazer e oferece o Retomar. Nada foi cancelado.
+  // The card stays stopped waiting for you: the piece says "Stopped", the tip says what to do and offers Resume. Nothing was cancelled.
   await r.p.locator('#esteira-ponta .es-retomar', { hasText: 'ou escreva abaixo o que mudar' }).waitFor();
   assert.match(await r.p.locator('#faixa-esteira').innerText(), /Parado/);
   assert.doesNotMatch(await r.p.locator('#faixa-esteira').innerText(), /Travou/);
@@ -1006,8 +1006,8 @@ test('esteira: com a etapa rodando, a conversa mostra os passos ao vivo; Parar p
   assert.deepEqual(r.erros, []);
 });
 
-// O Parar não some com o trabalho: o servidor grava a fala "_Parado a pedido._" (parado: true) antes de cortar a etapa, e o turno
-// que acabou vira o bloco dela, com os passos que já tinham aparecido e marcado como parado.
+// Stop does not vanish with the work: the server writes the "_Stopped on request._" speech (parado: true) before cutting the stage, and the turn
+// that ended becomes its block, with the steps that had already appeared and marked as stopped.
 test('esteira: depois do Parar, o bloco do Fazer fica na conversa com os passos, marcado como parado', sem, async (t) => {
   const desde = Date.now() - 30_000;
   const lote = [{ tipo: 'inicio', t: desde }, { tipo: 'etapa', etapa: 'dev' }, { tipo: 'passo', fase: 'inicio', id: 'a', rotulo: 'Rodando um comando', detalhe: 'npm test' }];
@@ -1081,10 +1081,10 @@ test('esteira: mensagem com a etapa rodando fica "Na fila" até o agente ler; Es
   const fila = r.p.locator('.cv-msg.user.na-fila');
   assert.match(await fila.innerText(), /Na fila · Esc para rodar agora/);
   await foto(r.p, 'esteira-na-fila.png');
-  // O passo termina e começa outro: o agente leu.
+  // The step ends and another starts: the agent read.
   estado.lote = [passo('a', 'fim'), passo('b', 'inicio')]; estado.pos = 2;
   await fila.waitFor({ state: 'detached' });
-  // A resposta a quem escreveu no meio do trabalho entra assim que ele fala, sem esperar o fim da etapa.
+  // The reply to whoever wrote mid-work goes in as soon as it speaks, without waiting for the end of the stage.
   const salvas = BANCO.find((c) => c.id === ID(7)), eram = salvas.mensagens;
   t.after(() => { salvas.mensagens = eram; });
   salvas.mensagens = [...eram, { role: 'user', texto: 'da uma paradinha' }, { role: 'assistant', texto: 'Anotei, sigo daqui.' }];
@@ -1095,12 +1095,12 @@ test('esteira: mensagem com a etapa rodando fica "Na fila" até o agente ler; Es
   await r.p.keyboard.press('Escape');
   assert.deepEqual((await esperarPost(r, '/api/esteira/na-frente')).corpo, { numero: 7 });
   await fila.waitFor({ state: 'detached' });
-  // Sem aviso: a fala fica cheia e o "pensando" (o bloco ao vivo) logo embaixo dela.
+  // Without notice: the speech stays full and the "thinking" (the live block) right below it.
   await pensandoLogoDepois(r.p, 'olha isso antes');
   assert.doesNotMatch(await r.p.locator('#conversa').innerText(), SEM_AVISO_DE_PARADA);
   await foto(r.p, 'esteira-ouvindo.png');
   assert.equal(r.posts.filter((x) => x.url === '/api/esteira/mensagem').length, 2, 'o Esc não manda a mensagem de novo');
-  // Um passo que ainda terminava não muda nada; a fala dele aparece embaixo da mensagem.
+  // A step still ending changes nothing; its speech appears below the message.
   estado.lote = [passo('b', 'fim'), { tipo: 'pensamento', texto: 'x' }]; estado.pos = 4;
   await r.p.waitForTimeout(1000);
   await pensandoLogoDepois(r.p, 'olha isso antes');
@@ -1136,10 +1136,10 @@ test('esteira: Novo pedido usa o seletor da conversa (DeepSeek, Ember e Claude, 
   assert.equal(await r.p.locator('#escolher-esforco').inputValue(), 'high');
   assert.equal(await r.p.locator('#escolher-conta').inputValue(), 'pessoal');
   for (const id of ['#escolher-modelo', '#escolher-esforco', '#escolher-conta']) assert.equal(await r.p.locator(id).isDisabled(), false, id);
-  // As opções vêm uma vez por página.
+  // The options come once per page.
   assert.equal(r.gets.filter((g) => g === '/api/esteira/opcoes').length, 1);
   assert.match(await r.p.locator('#pedido').getAttribute('placeholder'), /^Novo pedido/);
-  // DeepSeek: sem conta nem bolinha de login; volta ao Claude e a pílula da conta volta.
+  // DeepSeek: no account or login dot; back to Claude and the account pill returns.
   await escolherNoMenu(r.p, 'modelo', 'claude-code-deepseek');
   assert.equal(await r.p.locator('#cc-conta').evaluate((e) => !e.hidden), false);
   assert.equal(await r.p.locator('#cc-estado').isVisible(), false);
@@ -1203,7 +1203,7 @@ test('seletor único: "<modelo> · <esforço>" no campo; o menu tem os modelos e
   await escolherNoMenu(novo.p, 'esforco', 'max');
   assert.equal(await novo.p.locator('#escolher-esforco').inputValue(), 'max');
   assert.equal(await novo.p.locator('#menu-modelo').isVisible(), false, 'escolher o esforço fecha o menu');
-  // Em 390 o esforço fica só no menu (o campo vem primeiro); o rótulo do botão ainda diz qual é.
+  // At 390 the effort stays only in the menu (the field comes first); the button label still says which one.
   assert.match(await novo.p.locator('#seletor').getAttribute('aria-label'), /máximo/i);
   assert.deepEqual([...comum.erros, ...novo.erros], []);
 });
@@ -1233,13 +1233,13 @@ test('esteira: na conversa do card, modelo, esforço e conta ficam travados com 
   assert.equal(await r.p.locator('#faixa-esteira .ps-onde').getAttribute('title'), 'gustavocardoso/app-a · projeto app-a');
   assert.match(await r.p.locator('#faixa-esteira .ps-onde').evaluate((e) => getComputedStyle(e).fontFamily), /Manrope/);
   assert.equal(r.gets.some((g) => g === '/api/esteira/opcoes'), false, 'o card traz o que precisa');
-  // No menu do card, só a conta dele, sem botão.
+  // In the card menu, only its account, without button.
   await abrirSeletor(r.p);
   assert.deepEqual(await r.p.locator('#lista-contas .cv-conta-nome').allInnerTexts(), ['trabalho']);
   assert.equal(await r.p.locator('#lista-contas [role=radio], #lista-contas button').count(), 0);
   assert.equal(await r.p.locator('#nota-modelo').innerText(), 'Fixo neste card.');
   assert.equal(await r.p.locator('#lista-versoes').isVisible(), false);
-  // DeepSeek: travado, e sem a pílula da conta.
+  // DeepSeek: locked, and without the account pill.
   const ds = await abrir(t, DO_CARD, { contas: true, preparar: stubEsteira({ card: CARD({}, { projeto: null, modelo: 'claude-code-deepseek', modeloNome: 'DeepSeek', esforco: 'low', conta: null }) }) });
   await ds.p.locator('#faixa-esteira').waitFor({ state: 'visible' });
   await ds.p.locator('#escolher-modelo option[value="claude-code-deepseek"]').waitFor({ state: 'attached' });
@@ -1248,7 +1248,7 @@ test('esteira: na conversa do card, modelo, esforço e conta ficam travados com 
   assert.equal(await ds.p.locator('#escolher-esforco').inputValue(), 'low');
   assert.equal(await ds.p.locator('#cc-conta').evaluate((e) => !e.hidden), false);
   assert.equal(await ds.p.locator('#cc-estado').isVisible(), false);
-  // Card de antes (alias do --model, sem esforço): o nome que o servidor manda, sem esforço.
+  // An old card (--model alias, without effort): the name the server sends, without effort.
   const antigo = await abrir(t, DO_CARD, { contas: true, preparar: stubEsteira({ card: CARD({}, { projeto: null, modelo: 'opus', modeloNome: 'Claude (Opus)', esforco: null, conta: 'pessoal' }) }) });
   await antigo.p.locator('#faixa-esteira').waitFor({ state: 'visible' });
   await antigo.p.locator('#escolher-modelo option[value="opus"]').waitFor({ state: 'attached' });
@@ -1261,7 +1261,7 @@ test('esteira: na conversa do card, modelo, esforço e conta ficam travados com 
   assert.deepEqual([...r.erros, ...ds.erros, ...antigo.erros], []);
 });
 
-// Cada seletor vem depois da última mensagem do dono na conversa (a ponta do card fica no fim, não acima do pedido).
+// Each selector comes after the owner's last message in the conversation (the card tip stays at the end, not above the request).
 const depoisDoPedido = (p, seletores) => p.evaluate((sels) => {
   const msgs = document.querySelectorAll('#conversa .cv-msg.user'), ultima = msgs[msgs.length - 1];
   return sels.map((s) => Boolean(ultima.compareDocumentPosition(document.querySelector(s)) & Node.DOCUMENT_POSITION_FOLLOWING));
@@ -1319,7 +1319,7 @@ test('esteira: os avisos do card aparecem como texto, do mais novo ao mais velho
   const r = await abrir(t, DO_CARD, { preparar: stubEsteira({ card: CARD({ avisos }) }) });
   await r.p.locator('.es-avisos').waitFor();
   assert.deepEqual(await r.p.locator('.es-avisos li').allInnerTexts(), avisos.map((a) => a.texto));
-  // Os avisos ficam depois do pedido; uma mensagem nova para o card entra antes deles.
+  // Notices stay after the request; a new message to the card goes in before them.
   await r.p.locator('#conversa .cv-msg.user').first().waitFor();
   assert.deepEqual(await depoisDoPedido(r.p, ['.es-avisos']), [true]);
   await r.p.locator('#pedido').fill('Use a cor da marca');
@@ -1364,8 +1364,8 @@ test('esteira: cancelar o card tira o item do sino na hora, sem esperar a releit
     await p.route('**/api/esteira/cancelar', (rota) => { cancelado = true; return rota.fulfill({ json: { ok: true } }); });
   };
   const r = await abrir(t, DO_CARD, { preparar: juntos(stubEsteira({ card: CARD() }), esperando) });
-  // Este servidor não tem a fila de propostas (/api/fila dá 503): o card entra no sino mesmo assim.
-  // A gaveta monta na primeira abertura (assíncrono): o Esc só fecha depois que ela abriu, e o teste espera fechar antes de seguir.
+  // This server does not have the proposals queue (/api/fila gives 503): the card goes into the bell anyway.
+  // The drawer mounts on first opening (asynchronous): Esc only closes after it opened, and the test waits for it to close before going on.
   const noSino = async () => {
     await r.p.click('#notif-botao'); await r.p.locator('.notif.aberta').waitFor();
     const titulos = await r.p.locator('#notif-voce .notif-titulo').allTextContents();
@@ -1379,7 +1379,7 @@ test('esteira: cancelar o card tira o item do sino na hora, sem esperar a releit
   await abrirPassos(r);
   await r.p.locator('#faixa-esteira').getByRole('button', { name: 'Cancelar card', exact: true }).click();
   await r.p.getByRole('button', { name: 'Confirmar: cancelar o card?' }).click();
-  // Sem foco novo nem aba escondida: só o aviso da página.
+  // No new focus or hidden tab: only the page's notice.
   await r.p.waitForFunction((n) => (document.querySelector('#notif-n')?.textContent || '0') === String(n - 1), antes, { timeout: 3000 });
   assert.equal((await noSino()).some((x) => x.includes('Tela travada')), false, 'o card cancelado saiu do sino');
   assert.deepEqual(r.erros, []);
@@ -1413,14 +1413,14 @@ test('esteira: o texto da mudança não passa de um card para outro, e voltar ao
   assert.equal(await r.p.locator('#esteira-ponta .es-mudanca').count(), 0);
   await r.p.getByRole('button', { name: 'Pedir mudança' }).click();
   assert.equal(await r.p.locator('.es-mudanca textarea').inputValue(), '');
-  // A etapa do card 7 segue rodando na lista de andamento; voltando, o Parar está lá e nada foi parado nem cancelado.
+  // Card 7's stage keeps running in the progress list; coming back, Stop is there and nothing was stopped or cancelled.
   await r.p.locator('.hist-abrir', { hasText: 'Fazer a tela X' }).click();
   await r.p.locator('#cancelar').waitFor({ state: 'visible' });
   await r.p.waitForTimeout(300);
   assert.equal(r.posts.some((x) => x.url === '/api/esteira/cancelar' || x.url === '/api/esteira/parar'), false);
 });
 
-// ---- Renomear conversa (agentes iguais): no histórico da barra, em todo agente, com edição no lugar ----
+// ---- Rename conversation (equal agents): in the sidebar history, in every agent, with inline editing ----
 const lapis = (p, titulo) => p.locator('.hist-item', { hasText: titulo }).getByRole('button', { name: `Renomear a conversa ${titulo}` });
 test('renomear: o lápis abre o campo no lugar do título; Enter salva no servidor e o próximo salvar mantém o nome', sem, async (t) => {
   const r = await abrir(t, `/conversa?agente=financas&abrir=${ID(3)}`);
@@ -1439,7 +1439,7 @@ test('renomear: o lápis abre o campo no lugar do título; Enter salva no servid
   assert.equal(await r.p.locator('.hist-renomear-campo').count(), 0);
   assert.equal(await r.p.evaluate(() => document.activeElement?.closest('.hist-item')?.querySelector('.hist-titulo')?.textContent), 'Fechamento de novembro', 'o foco volta para a conversa');
   assert.deepEqual(r.renomeadas, [{ id: ID(3), titulo: 'Fechamento de novembro' }]);
-  // Mandar uma mensagem regrava a conversa: o título é o que o dono deu, não o começo da primeira pergunta.
+  // Sending a message rewrites the conversation: the title is what the owner gave, not the start of the first question.
   await r.p.locator('#pedido').fill('e o mês que vem?');
   await r.p.locator('#enviar').click();
   for (let i = 0; i < 100 && !r.posts.some((x) => x.url === '/api/conversas/salvar' && x.corpo.id === ID(3)); i++) await r.p.waitForTimeout(50);
@@ -1470,7 +1470,7 @@ test('renomear: Esc cancela sem ir ao servidor; vazio só fecha', sem, async (t)
 test('renomear: agente de id inventado e a Revy também; a lista que se repinta no meio não perde o texto', sem, async (t) => {
   const inventada = { id: ID(40), titulo: 'Conversa do inventado', agente: 'zq-inventado-7', mensagens: msg('inventado') };
   const r = await abrir(t, '/conversa?agente=zq-inventado-7', { extras: [inventada], maisAgentes: { 'zq-inventado-7': { personagem: 'financas', instrucoes: '', contas: [], nome: 'Inventado', faz: 'Nada em especial', criadoEm: '2026-12-05T00:00:00Z' } } });
-  // Uma resposta chega no meio da edição (a lista se repinta quando o turno acaba): o campo, o texto e o foco ficam.
+  // A reply arrives mid-edit (the list repaints when the turn ends): the field, text and focus stay.
   let soltar; r.travar(() => new Promise((ok) => { soltar = ok; }));
   await r.p.locator('#pedido').fill('oi');
   await r.p.locator('#enviar').click();
@@ -1517,7 +1517,7 @@ test('esteira: o cabeçalho ganha o link Quadro só no agente que tem esteira', 
   assert.equal(await com.p.locator('#cabeca-agente a', { hasText: 'Quadro' }).getAttribute('href'), '/quadro?agente=desenvolvedor-2');
   const sem_ = await abrir(t, '/conversa?agente=desenvolvedor');
   assert.equal(await sem_.p.locator('#cabeca-agente a', { hasText: 'Quadro' }).count(), 0);
-  // O seletor de modelo é o mesmo nos dois; com esteira, só os modelos que rodam a esteira (sem o OpenClaw).
+  // The model selector is the same in both; with a pipeline, only the models that run the pipeline (without OpenClaw).
   await com.p.locator('#escolher-modelo option[value="claude-code"]').waitFor({ state: 'attached' });
   assert.equal(await com.p.locator('#seletor').isVisible(), true);
   assert.equal(await com.p.locator('#escolher-modelo option[value="opencode-go/deepseek-v4.1-flash"]').count(), 0);
@@ -1528,7 +1528,7 @@ test('esteira: o cabeçalho ganha o link Quadro só no agente que tem esteira', 
   assert.equal(await card.p.locator('#escolher-modelo').isDisabled(), true);
 });
 
-// Revisão final, I1: com o módulo desligado o agente com esteira vira um agente Claude comum na conversa.
+// Final review, I1: with the module off the agent with a pipeline becomes a common Claude agent in the conversation.
 test('módulo desenvolvedor desligado: sem Quadro, sem Novo pedido, sem faixa e sem chamada a /api/esteira', sem, async (t) => {
   const r = await abrir(t, '/conversa?agente=desenvolvedor-2', { desenvolvedor: false, preparar: stubEsteira({ card: CARD() }) });
   await r.p.locator('#cabeca-agente').waitFor();
@@ -1542,7 +1542,7 @@ test('módulo desenvolvedor desligado: sem Quadro, sem Novo pedido, sem faixa e 
   assert.deepEqual([...r.erros, ...c.erros], []);
 });
 
-// Revisão final, I2 (lado da página): o GET do card falhou (não 404) ou ainda não voltou: o envio não cai na rota comum.
+// Final review, I2 (page side): the card GET failed (not 404) or has not returned yet: the send does not fall to the common route.
 test('esteira: GET do card com erro numa conversa do agente com esteira: enviar mostra o aviso e não usa a rota comum', sem, async (t) => {
   let falhar = true;
   const preparar = async (p) => {
@@ -1558,7 +1558,7 @@ test('esteira: GET do card com erro numa conversa do agente com esteira: enviar 
   await r.p.locator('#chat-erro').waitFor({ state: 'visible' });
   assert.match(await r.p.locator('#chat-erro').innerText(), /conferir se esta conversa é de um card/);
   assert.equal(r.posts.some((x) => ['/api/agente/mensagem', '/api/claude-code/mensagem'].includes(x.url)), false);
-  // Cada tentativa com o card em erro pede o card de novo: com o servidor de volta, o envio seguinte vai para o card.
+  // Each attempt with the card in error asks for the card again: with the server back, the next send goes to the card.
   falhar = false;
   await r.p.locator('#enviar').click();
   await r.p.locator('#faixa-esteira').waitFor({ state: 'visible' });
@@ -1581,7 +1581,7 @@ test('esteira: a faixa mostra QA e Review, o bloco QA tem ✓ e ✗ e o texto do
   assert.deepEqual(etapasNaFaixa.slice(etapasNaFaixa.indexOf('Testar'), etapasNaFaixa.indexOf('Testar') + 2), ['Testar', 'Conferir']);
   assert.equal(await r.p.locator('#faixa-esteira .ps-trilho [aria-current="step"]').innerText(), 'Testar');
   const qa = await r.p.locator('.es-qa').innerText();
-  assert.match(qa, /✗\s+Testes: 1 de 2 falhou/); // com falha, o bloco abre sozinho e mostra só o que falhou
+  assert.match(qa, /✗\s+Testes: 1 de 2 falhou/); // with failure, the block opens by itself and shows only what failed
   assert.equal(await r.p.locator('.es-qa img').count(), 0);
   assert.equal(await r.p.locator('.es-qa a.es-link-prints').getAttribute('href'), '/card/7/prints');
   assert.equal(await r.p.evaluate(() => window.__xss), undefined);
@@ -1590,7 +1590,7 @@ test('esteira: a faixa mostra QA e Review, o bloco QA tem ✓ e ✗ e o texto do
   assert.match(nomes[0], /R2/);
 });
 
-// 13 dez: o QA ficava sempre no fim, e a mensagem mandada depois dele aparecia em cima.
+// 13 Dec: QA always stayed at the end, and a message sent after it appeared above.
 test('esteira: com a PR pronta, a mensagem nova fica embaixo do QA e do Review, que não saem do lugar', sem, async (t) => {
   const criterios = [{ numero: 1, passou: true, titulo: 'Abre a tela', evidencia: 'viu', prints: [] }], achados = [{ id: 'R1', bloqueante: false, local: 'a.js', texto: 'leve' }];
   const card = CARD({ criterios, achados, arquivos: { decisoes: '', spec: '', qa: 'x', review: 'y' }, podeMandarNaMain: true, relatorios: { qa: '2026-12-10T14:00:00Z', review: '2026-12-10T14:05:00Z' } }, { estado: 'pr-pronta', etapa: 'review' });
@@ -1599,7 +1599,7 @@ test('esteira: com a PR pronta, a mensagem nova fica embaixo do QA e do Review, 
   await r.p.locator('#pedido').fill('arruma e manda'); await r.p.locator('#enviar').click();
   await r.p.locator('#conversa > .es-relatorio.es-review').waitFor();
   const ordem = await r.p.locator('#conversa').evaluate((c) => [...c.querySelectorAll('.cv-msg, .es-qa, .es-review, #esteira-ponta')].map((x) => x.id || (x.matches('.es-qa') ? 'qa' : x.matches('.es-review') ? 'review' : x.matches('.digitando') ? 'pensando' : x.innerText.trim())));
-  // O "pensando" entra com a mensagem, logo embaixo dela (o agente vai responder); o QA e o Review não vão para dentro dele.
+  // The "thinking" goes in with the message, right below it (the agent is going to answer); QA and Review do not go inside it.
   assert.deepEqual(ordem, ['Fazer a tela X', 'qa', 'review', 'arruma e manda', 'pensando', 'esteira-ponta']);
   assert.equal(await r.p.locator('.es-qa').count(), 1);
   await r.p.screenshot({ path: process.env.FOTO_CARD || undefined });
@@ -1628,8 +1628,8 @@ test('esteira: card travado sem discordância mostra Retomar e faz POST em /api/
 });
 
 
-// A pergunta de desfazer (o QA quer desfazer o que o dono pediu): o card espera travado por ela, e ela vem como as outras
-// perguntas do card, com as duas opções. Revisão final de 20 dez: antes, só o "Travou", sem os botões.
+// The undo question (QA wants to undo what the owner asked): the card waits locked by it, and it comes like the other
+// card questions, with both options. Final review of 20 Dec: before, only "Stuck", without the buttons.
 const PERGUNTA_DESFAZER = { id: 'desfazer-1f2e', perguntas: [{ header: 'Desfazer?', question: 'O conferente quer desfazer o que você pediu, porque o plano antigo dizia outra coisa. O que eu faço?', multiSelect: false, options: [
   { label: 'Manter o que fiz', description: 'Fica o que você pediu; atualizo o plano para contar com isso.' },
   { label: 'Desfazer', description: 'Volto ao plano antigo e desfaço o trabalho.' },
@@ -1644,7 +1644,7 @@ test('esteira: card travado pela pergunta de desfazer mostra as duas opções; e
     assert.deepEqual(await r.p.locator('#esteira-ponta .es-opcao-rotulo').allInnerTexts(), ['Manter o que fiz', 'Desfazer']);
     assert.match(await r.p.locator('#esteira-ponta .es-fala').innerText(), /O conferente quer desfazer o que você pediu/);
     assert.equal(await r.p.locator('#pedido').getAttribute('placeholder'), 'Escolha acima ou escreva sua resposta…');
-    // A pergunta é a ação: sem a linha de "Travou" e sem o Retomar (que vale como Desfazer) na frente dela.
+    // The question is the action: without the "Stuck" line and without Resume (which counts as Undo) in front of it.
     assert.equal(await r.p.locator('#esteira-ponta .es-aviso').count(), 0);
     assert.equal(await r.p.getByRole('button', { name: 'Retomar' }).count(), 0);
     assert.match(await r.p.locator('.ps-abre').getAttribute('aria-label'), /Esperando você$/, 'espera a resposta, não é erro');
@@ -1684,10 +1684,10 @@ test('esteira: comentário de terceiro na PR aparece como texto, Ignorar faz POS
   assert.match(await r.p.locator('.es-comentario').innerText(), /ignorado/i);
   assert.equal(await r.p.locator('.es-comentario button').count(), 0);
 });
-// ---- Design: a aprovação é uma fala com o link da tela (aberta em outra aba, origem opaca) e o plano recolhido ----
+// ---- Design: the approval is a speech with the screen link (opened in another tab, opaque origin) and the plan collapsed ----
 const DESIGN_TESTE = '<!doctype html><html><head><style>body{margin:0;font:16px system-ui;background:#f6f3ee}h1{margin:24px}</style></head><body><h1>Tela de teste</h1><script>document.body.dataset.rodou = "1"</script></body></html>';
 const LINHA_DO_CARD = { numero: 7, agente: 'desenvolvedor-2', pessoa: 'ana', repo: 'gustavocardoso/app-a', projeto: 'app-a', conta: null, titulo: 'Fazer a tela X', pedido: 'x', estado: 'spec-para-aprovar', etapa: 'aprovacao', volta: 0, sem_progresso: 0, conversa: ID(7), atualizado: '2026-12-10T15:00:00Z', limpo_em: null };
-// Só a leitura do card 7 tem linha; o resto do painel lê vazio.
+// Only the card 7 read has a line; the rest of the dashboard reads empty.
 const bancoDoCard = async () => ({ consultar: async (sql, v) => ({ rows: /from esteira_cards where numero = \$1/.test(sql) && Number(v?.[0]) === 7 ? [LINHA_DO_CARD] : [] }) });
 const PARA_APROVAR = { estado: 'spec-para-aprovar', etapa: 'aprovacao' };
 const ETAPAS_APROVACAO = [['grill', 'feita'], ['produto', 'feita'], ['design', 'feita'], ['aprovacao', 'agora'], ['dev', 'falta'], ['qa', 'falta'], ['review', 'falta'], ['pr', 'falta']].map(([etapa, estado]) => ({ etapa, estado }));
@@ -1701,7 +1701,7 @@ test('design: com tela, a fala traz a miniatura isolada, o link da tela, o plano
   const fala = r.p.locator('#esteira-ponta .es-aprovacao');
   await fala.waitFor();
   assert.match(await fala.innerText(), /A tela está pronta\. Dá uma olhada e me diz se posso fazer\./);
-  // A miniatura é a tela de verdade, encolhida para caber, sem foco, clique nem acesso ao painel.
+  // The thumbnail is the real screen, shrunk to fit, without focus, click or access to the dashboard.
   const mini = fala.locator('.es-mini iframe');
   assert.deepEqual(await mini.evaluate((x) => [x.getAttribute('sandbox'), x.inert, x.getAttribute('src')]), ['allow-scripts', true, '/api/esteira/design?numero=7&v=1']);
   assert.equal(await r.p.frameLocator('.es-mini iframe').locator('h1').textContent(), 'Tela de teste');
@@ -1714,18 +1714,18 @@ test('design: com tela, a fala traz a miniatura isolada, o link da tela, o plano
   assert.equal(await link.getAttribute('target'), '_blank');
   assert.equal(await link.getAttribute('rel'), 'noopener noreferrer');
   assert.equal(await link.getAttribute('aria-label'), 'Abrir a tela (abre em outra aba)');
-  // O clique em qualquer ponto da miniatura é o do link.
+  // A click anywhere on the thumbnail is the link's.
   assert.equal(await mini.evaluate((x) => { const b = x.getBoundingClientRect(); return document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)?.classList.contains('es-tela'); }), true);
   assert.deepEqual(await link.evaluate((x) => { const c = getComputedStyle(x); return [c.textDecorationLine, c.display]; }), ['none', 'flex']);
   assert.equal(await r.p.locator('details.es-plano').evaluate((d) => d.open), false);
   assert.equal(await r.p.getByRole('button', { name: 'Pedir mudança' }).count(), 0);
   assert.equal(await r.p.getByRole('button', { name: 'Mudar o spec' }).count(), 0);
-  // Fileira à esquerda, na linha do texto: Aprovar primeiro.
+  // Row on the left, on the text line: Approve first.
   assert.deepEqual(await botoesDaFala(r).allInnerTexts(), ['Aprovar', 'Mudar a tela']);
   const corpo = await fala.locator('.es-decidir').boundingBox(), aprovar = await r.p.getByRole('button', { name: 'Aprovar', exact: true }).boundingBox();
   assert.ok(Math.abs(aprovar.x - corpo.x) <= 1, 'Aprovar começa na linha do texto');
   assert.equal(await r.p.locator('#esteira-ponta > .es-acoes').count(), 0);
-  // "Mudar o plano" mora dentro do plano, depois do texto.
+  // "Change the plan" lives inside the plan, after the text.
   await r.p.locator('details.es-plano summary').click();
   const dentro = await r.p.evaluate(() => { const d = document.querySelector('details.es-plano'), spec = d.querySelector('.es-spec'), b = [...d.querySelectorAll('button')].find((x) => x.textContent === 'Mudar o plano'); return Boolean(b) && Boolean(spec.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING); });
   assert.equal(dentro, true);
@@ -1764,11 +1764,11 @@ test('design: o plano abre e fecha por escolha da pessoa, e a escolha sobrevive 
   assert.equal(await plano.evaluate((d) => d.open), false);
   await plano.locator('summary').click();
   assert.equal(await plano.evaluate((d) => d.open), true);
-  // Abrir o plano.md na faixa repinta a ponta inteira.
+  // Opening plan.md in the strip repaints the whole tip.
   await abrirPassos(r); await r.p.locator('.ps-link', { hasText: 'Ver o plano' }).click();
   await r.p.locator('#esteira-ponta .es-arquivo').waitFor();
   assert.equal(await r.p.locator('details.es-plano').evaluate((d) => d.open), true);
-  // Aberto, o plano tem altura máxima e rolagem própria.
+  // Open, the plan has a maximum height and its own scrolling.
   const caixa = await r.p.locator('details.es-plano .es-spec').evaluate((x, u) => ({ h: x.clientHeight, rolagem: x.scrollHeight, max: Math.min(420 * u, innerHeight * 0.5), sobrou: getComputedStyle(x).overflowY }), U);
   assert.ok(caixa.h <= caixa.max + 1 && caixa.rolagem > caixa.h, `altura ${caixa.h}, máximo ${caixa.max}, conteúdo ${caixa.rolagem}`);
   assert.equal(caixa.sobrou, 'auto');
@@ -1800,8 +1800,8 @@ test('design: Mudar a tela e Mudar o plano abrem o mesmo campo e mandam a etapa;
   await r.p.getByRole('button', { name: 'Mudar a tela' }).click();
   const campo = r.p.locator('.es-mudanca textarea');
   assert.equal(await campo.getAttribute('placeholder'), 'O que mudar na tela?');
-  // O campo segue os campos do painel (Manrope, borda fina na cor da linha), não o textarea do navegador em monoespaçada.
-  // Focado: borda fina, um anel suave de 3px, nada do anel global de 5px; o placeholder na mesma fonte do texto.
+  // The field follows the dashboard fields (Manrope, thin border in the line color), not the browser textarea in monospace.
+  // Focused: thin border, a soft 3px ring, none of the global 5px ring; the placeholder in the same font as the text.
   const estilo = await campo.evaluate((x) => { const c = getComputedStyle(x); return { foco: document.activeElement === x, fonte: c.fontFamily, dica: getComputedStyle(x, '::placeholder').fontFamily, borda: c.borderTopWidth, contorno: c.outlineStyle, anel: c.boxShadow, raio: c.borderTopLeftRadius }; });
   assert.match(estilo.fonte, /^Manrope/);
   assert.equal(estilo.dica, estilo.fonte);
@@ -1809,7 +1809,7 @@ test('design: Mudar a tela e Mudar o plano abrem o mesmo campo e mandam a etapa;
   assert.ok(Math.abs(parseFloat(estilo.raio) - 10 * U) < 0.1, `raio ${estilo.raio}`);
   assert.match(estilo.anel, /^\S.*0px 0px 0px 3px$/);
   assert.doesNotMatch(estilo.anel, /5px/);
-  // O compositor focado: o textarea sem anel próprio, a moldura dele com borda clara e o mesmo anel suave.
+  // The focused composer: the textarea without its own ring, its frame with a light border and the same soft ring.
   await r.p.locator('#pedido').focus();
   const comp = await r.p.evaluate(() => { const t = getComputedStyle(document.getElementById('pedido')), f = getComputedStyle(document.getElementById('chat-form')); return { t: [t.outlineStyle, t.boxShadow], moldura: f.boxShadow }; });
   assert.deepEqual(comp.t, ['none', 'none']);
@@ -1822,7 +1822,7 @@ test('design: Mudar a tela e Mudar o plano abrem o mesmo campo e mandam a etapa;
   assert.equal(await campo.inputValue(), 'Botão maior');
   assert.doesNotMatch((await r.p.locator('#esteira-ponta button').allInnerTexts()).join(' '), /spec/i);
   await r.p.getByRole('button', { name: 'Mudar a tela' }).click();
-  // Enviar mudança também fica à direita, depois do Fechar.
+  // Send change also stays on the right, after Close.
   assert.deepEqual(await r.p.locator('.es-mudanca .es-acoes').getByRole('button').allInnerTexts(), ['Fechar', 'Enviar mudança']);
   await r.p.getByRole('button', { name: 'Enviar mudança' }).click();
   assert.deepEqual((await esperarPost(r, '/api/esteira/mudar')).corpo, { numero: 7, texto: 'Botão maior', etapa: 'design' });
@@ -1905,8 +1905,8 @@ test('plano do card: lista numerada com linha em branco entre os itens segue 1, 
   assert.equal(await r.p.locator('.es-spec').innerText().then((x) => x.includes('O arquivo existe.')), true);
 });
 
-// Claude Code: o hook segura o turno até o "sim". O pedido chega pelos passos e o cartão com os botões entra ao vivo,
-// sem esperar o fim da resposta. O do OpenClaw (sem caminho) também entra ao vivo e, no fim, passa para baixo da resposta.
+// Claude Code: the hook holds the turn until the "yes". The request arrives through the steps and the card with the buttons goes in live,
+// without waiting for the end of the reply. The OpenClaw one (without path) also goes in live and, at the end, moves below the reply.
 test('aprovação do Claude Code: o cartão aparece ao vivo no turno e Aceitar decide sem mandar mensagem nova', sem, async (t) => {
   const pedido = (id, extra = {}) => ({ tipo: 'aprovacao', id, titulo: 'Você quer mandar um e-mail para ana@exemplo.com?', onde: 'Gmail', detalhes: [['Assunto', 'Teste']], criado: Date.now(), expira: Date.now() + 30 * 60_000, estado: 'pendente', ...extra });
   const passos = [{ tipo: 'inicio' }, { tipo: 'etapa', etapa: 'dev' }, { tipo: 'passo', fase: 'inicio', id: 'a', rotulo: 'Mandando o e-mail' }, pedido('a1b2c3d4e5f60718', { caminho: 'claude-code' }), pedido('b1b2c3d4e5f60718')];
@@ -1931,8 +1931,8 @@ test('aprovação do Claude Code: o cartão aparece ao vivo no turno e Aceitar d
   assert.deepEqual(r.erros, []);
 });
 
-// F5 com o turno do Claude Code parado no "sim": a conversa reaberta lê o turno desde o começo (desde=turno) e
-// redesenha o status e o cartão com Aceitar; antes ela lia do fim e ficava só nos três pontinhos.
+// F5 with the Claude Code turn stopped on the "yes": the reopened conversation reads the turn from the start (desde=turno) and
+// redraws the status and card with Accept; before it read from the end and stayed only with the three dots.
 test('F5 no meio do turno: a conversa reaberta mostra o pedido de aprovação que já estava esperando', sem, async (t) => {
   const pedido = { tipo: 'aprovacao', id: 'a1b2c3d4e5f60718', titulo: 'Você quer mandar um e-mail para ana@exemplo.com?', onde: 'Gmail', detalhes: [], criado: Date.now(), expira: Date.now() + 30 * 60_000, estado: 'pendente', caminho: 'claude-code' };
   const pedidos = [];
@@ -1951,10 +1951,10 @@ test('F5 no meio do turno: a conversa reaberta mostra o pedido de aprovação qu
   assert.ok(!pedidos.includes('-1'), 'turno retomado não começa do fim');
 });
 
-// Seletor só com modelos (spec modelos-sem-motor, 12 dez): os mesmos três nomes em todo agente, nenhum nome de motor,
-// e cada escolha cai no motor certo sem o dono ver.
+// Selector only with models (modelos-sem-motor spec, 12 Dec): the same three names in every agent, no engine name,
+// and each choice falls on the right engine without the owner seeing.
 const NOMES = ['DeepSeek', 'Ember', 'Claude'];
-// Para a foto, o menu do seletor aberto.
+// For the photo, the selector menu open.
 const fotoAberta = async (p, nome) => { await abrirSeletor(p); await foto(p, nome); await p.keyboard.press('Escape'); };
 const semMotor = (t) => assert.doesNotMatch(t.join(' '), /claude code|openclaw|opencode|terminal/i);
 
@@ -1998,13 +1998,13 @@ test('Claude Code num agente inventado: skill e projeto vão no envio; perto de 
   const preparar = async (p) => {
     await p.route('**/api/skills/lista', (rota) => json(rota, { skills: [{ nome: 'anotar', titulo: 'Anotar', descricao: 'Anota o que pedir.' }] }));
     await p.route('**/api/projetos', (rota) => json(rota, { projetos: [{ slug: 'casa-lima', nome: 'Casa Lima', icone: 'C', cor: '#112233' }] }));
-    // Contexto quase cheio: a conversa compacta sozinha e o dono não vê nada disso (22 dez 2026).
+    // Context almost full: the conversation compacts itself and the owner sees nothing of it (22 Dec 2026).
     await p.route('**/api/claude-code/mensagem', (rota) => json(rota, { mensagem: 'feito', custo: null, modelo: 'claude-code', uso: { contexto: 190000, janela: 200000, cache: 0.5 }, escolha: { modelo: 'claude-code', esforco: 'high' } }));
   };
   const r = await abrir(t, '/conversa?agente=zq-inventado', { preparar, maisAgentes: { 'zq-inventado': { personagem: 'ideias', instrucoes: '', contas: [], nome: 'Zq', faz: 'Testa', criadoEm: '2026-12-05T00:00:00Z' } } });
   await r.p.locator('#escolher-modelo option[value="claude-code"]').waitFor({ state: 'attached' });
   await escolherNoMenu(r.p, 'modelo', 'claude-code');
-  // Projeto pelo "+", skill pelo "/": nenhum dos dois some ou trava no Claude Code.
+  // Project by "+", skill by "/": neither vanishes or locks in Claude Code.
   await r.p.locator('#mais').click();
   assert.equal(await r.p.locator('#escolher-projeto').isDisabled(), false);
   await r.p.locator('#escolher-projeto').click();
@@ -2025,7 +2025,7 @@ test('Claude Code num agente inventado: skill e projeto vão no envio; perto de 
   await r.p.waitForFunction(() => document.querySelectorAll('#conversa .cv-msg.assistant').length >= 2);
   const segundo = r.posts.filter((x) => x.url === '/api/claude-code/mensagem')[1].corpo;
   assert.equal(segundo.conversa, envio.conversa, 'a mesma conversa, a mesma sessão');
-  // Com "Mostrar detalhes técnicos" ligado, o contador aparece na hora; o botão, nunca.
+  // With "Show technical details" on, the counter appears at once; the button, never.
   await r.p.evaluate(async () => (await import('/preferencias.mjs')).definirTecnico(true));
   await r.p.locator('#contexto').waitFor({ state: 'visible' });
   assert.equal(await r.p.getByText('Resumir e continuar').count(), 0);
@@ -2056,14 +2056,14 @@ test('modelos: o seletor aberto em 390 de largura, Revy e Desenvolvedor', sem, a
   }
 });
 
-// ---- 13 dez: a ordem da conversa do card é por hora, e a página não pula enquanto a pessoa digita ----
+// ---- 13 Dec: the card conversation order is by time, and the page does not jump while the person types ----
 const AGORA = Date.now();
 const CRITERIOS_T1 = [{ numero: 1, passou: true, titulo: 'Abre a tela', evidencia: 'viu', prints: [] }];
 const ACHADOS_T1 = [{ id: 'R1', bloqueante: false, local: 'a.js', texto: 'leve' }];
 const ARQUIVOS_T1 = { decisoes: '', spec: '', qa: 'x', review: 'y' };
 const PRONTO = (relatorios, extra = {}) => CARD({ criterios: CRITERIOS_T1, achados: ACHADOS_T1, arquivos: ARQUIVOS_T1, podeMandarNaMain: true, relatorios, ...extra }, { estado: 'pr-pronta', etapa: 'review' });
 const falaT = (role, texto, quando) => ({ role, texto, quando });
-// As mensagens do card vêm da lista (`msgs`, que o teste muda); a que a pessoa manda entra nela com a hora de agora.
+// The card messages come from the list (`msgs`, which the test changes); the one the person sends goes in with the current time.
 const comMensagens = (estado, msgs) => async (p) => {
   await stubEsteira(estado)(p);
   await p.route('**/api/esteira/mensagem', (rota) => { msgs.push(falaT('user', rota.request().postDataJSON().texto, Date.now())); return rota.fulfill({ contentType: 'application/json', body: JSON.stringify({ ok: true, entregue: false, card: estado.card.card }) }); });
@@ -2110,7 +2110,7 @@ test('esteira: QA que termina depois da mensagem digitada entra no bloco da etap
   await r.p.locator('.cv-msg.user', { hasText: 'cuidado com o botão' }).waitFor();
   const depois = new Date(Date.now() + 2000).toISOString();
   estado.card = PRONTO({ qa: depois, review: new Date(Date.now() + 3000).toISOString() }); estado.card.card.atualizado = '2026-12-10T15:09:00Z';
-  // Com o bloco da etapa na conversa, o resultado entra nele (bloco v2, 19 dez): nada de cartão solto, e a mensagem fica antes.
+  // With the stage block in the conversation, the result goes into it (block v2, 19 Dec): no loose card, and the message stays before.
   const resultado = r.p.locator('.cv-msg.digitando .bt-servidor li', { hasText: 'Conferência: nada grave' });
   await resultado.waitFor({ timeout: 8000 });
   const esperado = ['Fazer a tela X', 'Plano pronto.', 'cuidado com o botão'];
@@ -2128,7 +2128,7 @@ test('esteira: QA rodando não põe caixa na conversa', sem, async (t) => {
   assert.equal(await r.p.locator('.es-qa, .es-review').count(), 0);
 });
 
-// Muitas falas, para a conversa rolar. `desde` é a hora da primeira.
+// Many speeches, so the conversation scrolls. `desde` is the time of the first.
 const MUITAS = (n, desde) => Array.from({ length: n }, (_, i) => falaT(i % 2 ? 'assistant' : 'user', `Fala ${i + 1}: ${'texto '.repeat(8)}`, desde + i * 1000));
 
 test('esteira: digitando no campo, conteúdo novo não rola a conversa e mostra o botão "Mensagem nova"', { ...sem, timeout: 90_000 }, async (t) => {
@@ -2177,7 +2177,7 @@ test('esteira: repintar o card não muda a rolagem de quem está lendo no meio',
   assert.ok(Math.abs(depois.y - antes.y) <= 1, `${antes.y} -> ${depois.y}`);
 });
 
-// ---- QA e Review recolhidos numa linha (13 dez) ----
+// ---- QA and Review collapsed into one line (13 Dec) ----
 const CRITS = (n, falham = []) => Array.from({ length: n }, (_, i) => ({ numero: i + 1, passou: !falham.includes(i + 1), titulo: `O botão ${i + 1} responde ao toque`, evidencia: 'Abri a 390px e toquei no botão.', prints: [`c${i + 1}.png`] }));
 const DOZE_PRINTS = Array.from({ length: 12 }, (_, i) => `c${i + 1}.png`);
 const RODADA = (qa, rodadaQa = 1) => ({ qa: new Date(AGORA - 3_000_000 + rodadaQa * 1000).toISOString(), review: new Date(AGORA - 2_900_000).toISOString(), rodadaQa, rodadaReview: 1, ...qa });
@@ -2246,7 +2246,7 @@ test('esteira: sem rolagem lateral em 390px, com QA e Review abertos e fechados,
   const r = await abrir(t, DO_CARD, { largura: 390, altura: 844, preparar: comMensagens(estado, MENSAGENS_T1()) });
   await r.p.locator('.es-review').waitFor();
   const cabe = () => r.p.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('.es-recolhe')].every((e) => e.getBoundingClientRect().right <= innerWidth + 0.5));
-  assert.equal(await cabe(), true); // abertos (têm falha)
+  assert.equal(await cabe(), true); // open (they have failures)
   for (const d of await r.p.locator('.es-recolhe summary').all()) await d.click();
   assert.equal(await cabe(), true); // fechados
   for (const d of await r.p.locator('.es-recolhe summary').all()) await d.click();
@@ -2256,7 +2256,7 @@ test('esteira: sem rolagem lateral em 390px, com QA e Review abertos e fechados,
   await foto(r.p, 'qa-review-abertos-390.png');
 });
 
-// ---- Linhas de andamento e fase do servidor (13 dez) ----
+// ---- Server progress and phase lines (13 Dec) ----
 const iso = (ms) => new Date(ms).toISOString();
 const LINHA = (id, texto, ms, link) => ({ id, texto, quando: iso(ms), ...(link && { link }) });
 const comAndamento = (andamento, fase, extra = {}) => { const c = PRONTO({ qa: null, review: null }, { andamento, ...(fase !== undefined && { fase }), ...extra }); return c; };
@@ -2317,7 +2317,7 @@ test('andamento: mais de 4 linhas seguidas recolhem as antigas em "Ver mais N"; 
   await r.p.locator('.es-andamento', { hasText: 'Passo 12 do servidor.' }).waitFor({ timeout: 8000 });
   assert.equal(await visiveis(), 4, 'fechado continua fechado');
   assert.equal((await r.p.locator('.es-andamento-mais').innerText()).trim(), 'Ver mais 8');
-  // Uma mensagem no meio parte o grupo em dois.
+  // A midway message splits the group in two.
   assert.deepEqual(r.erros, []);
 });
 
@@ -2343,7 +2343,7 @@ test('andamento: repintar não refaz a animação das linhas que já estavam, ne
   assert.ok(Math.abs(depois.y - antes.y) <= 1, `${antes.y} -> ${depois.y}`);
 });
 
-const FASE_VIVA = 'Rodando os testes'; // o texto da fase no servidor (ops/esteira/voz.mjs), com `desde` em ms
+const FASE_VIVA = 'Rodando os testes'; // the phase text on the server (ops/esteira/voz.mjs), with `desde` in ms
 test('fase: o cartão ao vivo mostra o texto e o tempo correndo; a linha igual à fase só aparece quando a fase acaba, sem pisca nem pulo', { ...sem, timeout: 90_000 }, async (t) => {
   const msgs = MUITAS(24, AGORA - 3_000_000);
   const FASE = 'Rodando os testes do que mudou.';
@@ -2359,9 +2359,9 @@ test('fase: o cartão ao vivo mostra o texto e o tempo correndo; a linha igual �
   assert.equal(await r.p.getByText(FASE_VIVA).count(), 1, 'a mesma frase uma vez só na tela');
   assert.equal(await cartao.evaluate((e) => getComputedStyle(e.closest('.es-fala')).animationName), 'none', 'o cartão da fase não entra animado');
   await foto(r.p, 'fase-viva-390.png');
-  // O tempo anda sem repintar o card.
+  // Time runs without repainting the card.
   await r.p.waitForFunction(() => /^\d+ s$|^\d+ min$/.test(document.querySelector('#esteira-ponta .cv-cartao.fase .cv-cartao-tempo').textContent));
-  // Rolagem: no fim, fica no fim; no meio, não anda.
+  // Scrolling: at the end, stays at the end; in the middle, does not move.
   await r.p.locator('#conversa').evaluate((c) => { c.scrollTop = c.scrollHeight; });
   tique(estado, comAndamento([...linhas, LINHA('y', 'Entrou outra mudança.', Date.now() - 30_000)], { nome: 'testes', texto: FASE_VIVA, desde: Date.now() - 64_000 }));
   await r.p.locator('.es-andamento', { hasText: 'Entrou outra mudança.' }).waitFor({ timeout: 8000 });
@@ -2373,7 +2373,7 @@ test('fase: o cartão ao vivo mostra o texto e o tempo correndo; a linha igual �
   await r.p.locator('.es-avisos li', { hasText: 'outra leitura' }).waitFor({ timeout: 8000 });
   assert.equal(await r.p.locator('#esteira-ponta .cv-cartao.fase').count(), 1);
   assert.ok(Math.abs((await topo()) - antes) <= 1);
-  // A fase acaba: o cartão sai e a linha entra.
+  // The phase ends: the card leaves and the line goes in.
   tique(estado, comAndamento(linhas, null));
   await r.p.locator('.es-andamento', { hasText: FASE }).waitFor({ timeout: 8000 });
   assert.equal(await r.p.locator('.cv-cartao.fase').count(), 0);
@@ -2401,7 +2401,7 @@ test('fase: com a etapa do agente rodando o cartão dela basta: nenhum cartão d
   assert.equal(await r.p.locator('.cv-cartao.fase').count(), 0);
 });
 
-// As capturas da conversa inteira: do pedido até "Está no ar.", claro e escuro, 390 e 1280 (AGENTE_FOTOS).
+// The captures of the whole conversation: from the request to "It is live.", light and dark, 390 and 1280 (AGENTE_FOTOS).
 test('capturas: conversa inteira de um card, e com a fase viva', { ...sem, timeout: 120_000 }, async (t) => {
   if (!FOTOS) return t.skip('sem AGENTE_FOTOS');
   const m = (min) => AGORA - 3_000_000 + min * 60_000;
@@ -2436,19 +2436,19 @@ test('fase: da etapa viva para a fase e de volta, só um cartão por vez, sem a 
   const passos = [{ tipo: 'inicio' }, { tipo: 'etapa', etapa: 'dev' }, { tipo: 'passo', fase: 'inicio', id: 'a', rotulo: 'Rodando um comando' }];
   const viva = [{ ...ETAPA_RODANDO[0], desde: Date.now() }], andamento = [...viva];
   const estado = { card: comAndamento([LINHA('f', FASE, desde)], { nome: 'testes', texto: FASE_VIVA, desde }), passos };
-  estado.card.card.estado = 'fazendo'; // card parado não procura etapa nova
+  estado.card.card.estado = 'fazendo'; // a stopped card does not look for a new stage
   estado.card.podeMandarNaMain = false;
   const r = await abrir(t, DO_CARD, { largura: 390, altura: 844, andamento, preparar: comMensagens(estado, MUITAS(24, AGORA - 3_000_000)) });
   await r.p.locator('.cv-msg.digitando .cv-cartao').waitFor();
   assert.equal(await r.p.locator('.cv-cartao.fase').count(), 0);
   await r.p.locator('#conversa').evaluate((c) => { c.scrollTop = c.scrollHeight; });
-  andamento.length = 0; // a etapa terminou; o servidor segue trabalhando na fase
+  andamento.length = 0; // the stage ended; the server keeps working on the phase
   await r.p.locator('.cv-cartao.fase').waitFor({ timeout: 20_000 });
   assert.equal(await r.p.locator('.cv-msg.digitando').count(), 0);
   assert.equal(await r.p.getByText(FASE_VIVA).count(), 1);
   assert.equal(await noFim(r.p), true);
-  tique(estado, comAndamento([LINHA('f', FASE, desde)], null)); estado.card.card.estado = 'fazendo'; estado.card.podeMandarNaMain = false; // a fase acabou
-  andamento.push(...viva); // outra etapa começa
+  tique(estado, comAndamento([LINHA('f', FASE, desde)], null)); estado.card.card.estado = 'fazendo'; estado.card.podeMandarNaMain = false; // the phase ended
+  andamento.push(...viva); // another stage starts
   await r.p.locator('.cv-msg.digitando .cv-cartao').waitFor({ timeout: 20_000 });
   assert.equal(await r.p.locator('.cv-cartao.fase').count(), 0);
   assert.equal(await r.p.getByText(FASE_VIVA).count(), 1, 'a linha igual à fase fica de fora enquanto a fase vale, e depois entra uma vez só');
@@ -2456,12 +2456,12 @@ test('fase: da etapa viva para a fase e de volta, só um cartão por vez, sem a 
   assert.deepEqual(r.erros, []);
 });
 
-// ---- Nível do card e a linha do que gastou ----
+// ---- Card level and the spend line ----
 const COM_NIVEL = (nivel = 'normal', pode = true, extra = {}, card = {}) => CARD({ nivel, podeTrocarNivel: pode, ...extra }, card);
 const GASTO = { ms: 24 * 60_000, entrada: 100_000, cacheLido: 2_500_000, cacheEscrito: 400_000, saida: 100_000 };
 const CARD_PRONTO = { estado: 'pr-pronta', etapa: 'pr' };
 const ETAPAS_PRONTO = ['grill', 'produto', 'aprovacao', 'dev', 'qa', 'review', 'pr'].map((etapa) => ({ etapa, estado: 'feita' }));
-// POST /api/esteira/nivel: `resposta` decide (ou segura) a resposta; os pedidos ficam em `pedidos`.
+// POST /api/esteira/nivel: `resposta` decides (or holds) the reply; requests stay in `pedidos`.
 const comNivel = (estado, { resposta } = {}) => async (p) => {
   await stubEsteira(estado)(p);
   estado.pedidos = [];
@@ -2480,7 +2480,7 @@ test('nível: sem os campos (servidor antigo) ou com valor desconhecido, a faixa
     await r.p.locator('#faixa-esteira .ps-trilho').waitFor();
     assert.equal(await r.p.locator('.es-nivel, .es-nivel-opcoes, .es-gasto').count(), 0);
   }
-  const concluido = await abrir(t, DO_CARD, { preparar: stubEsteira({ card: CARD({ etapas: ETAPAS_PRONTO, gasto: GASTO }, CARD_PRONTO) }) }); // gasto sem nível: a linha vale
+  const concluido = await abrir(t, DO_CARD, { preparar: stubEsteira({ card: CARD({ etapas: ETAPAS_PRONTO, gasto: GASTO }, CARD_PRONTO) }) }); // spend without level: the line counts
   await concluido.p.locator('.es-gasto').waitFor();
 });
 
@@ -2586,7 +2586,7 @@ test('nível: a recusa do servidor aparece onde os outros erros da conversa apar
 });
 
 test('gasto: card pronto ou concluído com dado ganha a linha apagada; sem dado, em andamento ou travado, nada', sem, async (t) => {
-  const LINHA = 'Levou 24 min de trabalho.'; // sem os detalhes técnicos não há token na tela (o modo técnico: esteira-conversa.test.mjs)
+  const LINHA = 'Levou 24 min de trabalho.'; // without technical details there is no token on screen (the technical mode: esteira-conversa.test.mjs)
   for (const [card, extra, esperado] of [
     [CARD_PRONTO, { etapas: ETAPAS_PRONTO, gasto: GASTO }, LINHA],
     [{ estado: 'feito', etapa: 'pr' }, { etapas: ETAPAS_PRONTO, gasto: GASTO }, LINHA],
@@ -2609,7 +2609,7 @@ test('gasto: card pronto ou concluído com dado ganha a linha apagada; sem dado,
   }
 });
 
-// ---- Passos: o trilho da conversa do card ----
+// ---- Steps: the card conversation trail ----
 const ETAPAS_MS = [{ etapa: 'grill', estado: 'feita', ms: 180_000 }, { etapa: 'produto', estado: 'feita', ms: 360_000 }, { etapa: 'aprovacao', estado: 'feita' }, { etapa: 'dev', estado: 'agora', ms: 38 * 60_000 }, { etapa: 'qa', estado: 'falta' }, { etapa: 'review', estado: 'falta' }, { etapa: 'pr', estado: 'falta' }];
 const PR_URL = 'https://github.com/gustavocardoso/app-a/pull/3';
 
@@ -2630,7 +2630,7 @@ test('passos: tocar no trilho abre a lista com o tempo, os links e "Em <lugar>";
   await r.p.keyboard.press('Escape');
   assert.equal(await abre.getAttribute('aria-expanded'), 'false');
   assert.equal(await r.p.evaluate(() => document.activeElement.className), 'ps-abre', 'o foco volta ao trilho');
-  // O nível abre as opções e fecha a lista; a lista fecha o nível.
+  // The level opens the options and closes the list; the list closes the level.
   await abre.click();
   await r.p.locator('.es-nivel-trocar').click();
   assert.equal(await abre.getAttribute('aria-expanded'), 'false');
@@ -2705,7 +2705,7 @@ test('passos: a situação vem do card, em texto e na classe; movimento reduzido
     assert.equal(await r.p.locator('#faixa-esteira .ps').evaluate((e, c) => e.classList.contains(`ps-${c}`), classe), true, card.estado);
     assert.match(await r.p.locator('.ps-abre').getAttribute('aria-label'), new RegExp(`${rotulo}$`), card.estado);
     assert.equal(await r.p.locator('.ps-abre .ps-sit, .ps-abre .ps-fim').count(), classe === 'trabalhando' ? 0 : 1, 'texto no trilho, a cor não vai sozinha');
-    // O contexto do teste pede movimento reduzido: nem o trabalhando respira.
+    // The test context asks for reduced motion: not even the working one breathes.
     if (classe !== 'pronto') assert.equal(await r.p.locator('.ps-passo.agora .ps-bola').first().evaluate((e) => getComputedStyle(e, '::after').animationName), 'none');
     if (classe === 'pronto') assert.equal(await r.p.locator('.ps-passo.feita').count(), 7, 'tudo verde');
     assert.deepEqual(r.erros, []);
@@ -2729,13 +2729,13 @@ test('passos: a faixa fechada tem uma linha só de 44 px em 360, 390 e 1280; ní
     assert.equal((await r.p.locator('.ps-lista-extra .es-nivel').innerText()).replace(/\s+/g, ' '), 'Nível: Normal');
     assert.deepEqual(r.erros, []);
   }
-  // Nível trocável sem PR, em 360: 7 passos e o botão do nível na mesma linha.
+  // Switchable level without PR, at 360: 7 steps and the level button on the same line.
   const n360 = await abrir(t, DO_CARD, { largura: 360, altura: 800, preparar: stubEsteira({ card: COM_NIVEL('normal', true, { etapas: ETAPAS_MS }) }) });
   await n360.p.locator('.es-nivel-trocar').waitFor();
   assert.equal((await n360.p.locator('#faixa-esteira .ps-linha').boundingBox()).height, 44);
   const nb = await n360.p.locator('.es-nivel-trocar').boundingBox(), ab = await n360.p.locator('.ps-abre').boundingBox();
   assert.ok(nb.x >= ab.x + ab.width - 0.5 && nb.x + nb.width <= 360, 'o nível não cobre o trilho');
-  // Nível trocável e link juntos: o link vira só o ícone, com nome acessível, e a linha continua uma só.
+  // Switchable level and link together: the link becomes only the icon, with accessible name, and the line stays one.
   const j = await abrir(t, DO_CARD, { largura: 390, altura: 800, preparar: stubEsteira({ card: COM_NIVEL('normal', true, { etapas: ETAPAS_MS }, { pr: PR_URL }) }) });
   await j.p.locator('.es-link-pr').waitFor();
   assert.equal((await j.p.locator('#faixa-esteira .ps-linha').boundingBox()).height, 44);
@@ -2744,9 +2744,9 @@ test('passos: a faixa fechada tem uma linha só de 44 px em 360, 390 e 1280; ní
   assert.equal(await j.p.locator('.es-link-pr .es-link-longo').isVisible(), false);
 });
 
-// ---- responder por opção: nada pisca, some ou troca de lugar ----
-// Grava, a cada quadro, as falas à vista (U: do dono, A: do agente, D: digitando, E: espera), a distância do fim e as falas que
-// à vista no quadro anterior que foram refeitas e voltaram a fazer a animação de entrada (`pisca`).
+// ---- answering by option: nothing blinks, vanishes or changes place ----
+// Writes, on each frame, the visible speeches (U: owner's, A: agent's, D: typing, E: wait), the distance from the end and the speeches that
+// were visible in the previous frame, were remade and ran the entry animation again (`pisca`).
 const GRAVAR_FALAS = () => {
   const c = document.getElementById('conversa');
   window.__q = []; window.__pisca = []; window.__parar = false;
@@ -2755,31 +2755,31 @@ const GRAVAR_FALAS = () => {
   let antes = new Set(), nos = new Set(), ultimo = '';
   const passo = () => {
     const falas = [...c.querySelectorAll('.cv-msg, .es-fala, .es-dita, .es-espera')].filter(vis), chaves = falas.map(chave);
-    // Nó novo com a fala de um nó do quadro anterior, entrando de novo: foi refeito à vista.
+    // A new node with the speech of a node of the previous frame, entering again: it was remade in view.
     for (const [i, e] of falas.entries()) if (antes.has(chaves[i]) && !nos.has(e) && e.getAnimations().some((a) => a.animationName === 'entra' && a.playState === 'running')) window.__pisca.push(chaves[i]);
     antes = new Set(chaves); nos = new Set(falas);
     const f = { falas: chaves, fim: Math.round(c.scrollHeight - c.scrollTop - c.clientHeight) }, k = JSON.stringify(f);
     if (k !== ultimo) { window.__q.push(f); ultimo = k; }
   };
-  // A foto sai do que vai ser pintado: depois de todos os requestAnimationFrame do quadro (a tela também rola num deles, como
-  // mostrarPergunta) e do layout. O ResizeObserver roda nesse ponto; a sonda muda de largura a cada quadro para ele disparar.
+  // The photo comes from what will be painted: after all requestAnimationFrame of the frame (the screen also scrolls in one of them, like
+  // mostrarPergunta) and layout. ResizeObserver runs at this point; the probe changes width each frame for it to fire.
   const sonda = document.createElement('div'); sonda.style.cssText = 'position:fixed;top:0;left:0;height:1px;pointer-events:none'; document.body.append(sonda);
   new ResizeObserver(() => passo()).observe(sonda);
   let largura = 1;
   const quadro = () => { if (window.__parar) return; largura = 3 - largura; sonda.style.width = `${largura}px`; requestAnimationFrame(quadro); };
   passo(); quadro();
 };
-// Quem responde está lendo a última fala: a conversa parte do fim, com as entradas já assentadas.
+// The one answering is reading the last speech: the conversation starts from the end, with the entries already settled.
 const semEntrar = (p) => p.waitForFunction(() => !document.getAnimations().some((a) => a.animationName === 'entra' && a.playState === 'running'));
 const umQuadro = (p) => p.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))));
 const irAoFim = async (p) => { await semEntrar(p); await p.evaluate(() => { const c = document.getElementById('conversa'); c.scrollTo({ top: c.scrollHeight, behavior: 'instant' }); }); await umQuadro(p); };
-// O clique vai direto no botão: o click() do Playwright rola a conversa até ele quando ele passa da tela, e essa rolagem (dele, não
-// da página) aparecia como pulo.
+// The click goes straight to the button: Playwright's click() scrolls the conversation to it when it is past the screen, and that scroll (its, not
+// the page's) appeared as a jump.
 const clicar = (l) => l.evaluate((b) => b.click());
 const pararDeGravar = (p) => p.evaluate(() => { window.__parar = true; return { quadros: window.__q, pisca: [...new Set(window.__pisca)] }; });
 const HISTORIA = Array.from({ length: 8 }, (_, i) => [{ role: 'user', texto: `pedido ${i}` }, { role: 'assistant', texto: `resposta ${i}\n\n${'linha comprida de texto. '.repeat(12)}` }]).flat();
-// `seq` entra no fim da conversa e, do quadro em que entrou em diante, fica junta, na ordem, cada fala uma vez só (digitando e
-// espera não contam). A bolha ao vivo (D:), quando há, fica do mesmo lado delas o tempo todo: `vivo` diz qual.
+// `seq` enters at the end of the conversation and, from the frame it entered on, stays together, in order, each speech only once (typing and
+// waiting do not count). The live bubble (D:), when there is one, stays on the same side of them all the time: `vivo` says which.
 function semPulo(quadros, seq, vivo = null) {
   const so = (q) => q.falas.filter((x) => !/^[DE]:/.test(x));
   const i = quadros.findIndex((q) => so(q).includes(seq.at(-1)));
@@ -2793,7 +2793,7 @@ function semPulo(quadros, seq, vivo = null) {
     if (vivo && d >= 0) assert.equal(d < q.falas.indexOf(seq[0]) ? 'antes' : 'depois', vivo, `a bolha ao vivo trocou de lado: ${q.falas.slice(-6).join(' | ')}`);
   }
 }
-// A rolagem parte do fim e só se afasta dele (para voltar, suave) quando chega fala que ainda não tinha estado na tela.
+// Scrolling starts from the end and only moves away from it (to return, smoothly) when a speech arrives that had not yet been on screen.
 function rolagemFirme(quadros) {
   const vistas = new Set();
   for (const [i, q] of quadros.entries()) {
@@ -2804,12 +2804,12 @@ function rolagemFirme(quadros) {
 }
 
 test('esteira: responder a pergunta por opção não pisca nem tira as falas do lugar, até elas entrarem na conversa', { ...sem, timeout: 60_000 }, async (t) => {
-  // A etapa que perguntou segue viva (os passos ao vivo na tela) e continua depois da resposta.
+  // The stage that asked stays alive (live steps on screen) and continues after the answer.
   const estado = { card: CARD({ perguntaAberta: PERGUNTA }, { estado: 'grill', etapa: 'grill', esperandoVoce: true }), passos: [{ tipo: 'inicio' }, { tipo: 'etapa', etapa: 'grill' }, { tipo: 'passo', fase: 'inicio', id: 'a', rotulo: 'Lendo arquivos' }] };
   let extra = [];
   const r = await abrir(t, DO_CARD, { altura: 700, movimento: true, andamento: [{ ...ETAPA_RODANDO[0], etapa: 'grill' }], preparar: async (p) => {
     await stubEsteira(estado)(p);
-    // Como o servidor: a pergunta sai do card na hora, as falas entram na conversa e então a resposta volta.
+    // Like the server: the question leaves the card at once, the speeches enter the conversation and then the response returns.
     await p.route('**/api/esteira/responder', async (x) => {
       estado.card = CARD({ perguntaAberta: null }, { estado: 'grill', etapa: 'grill', esperandoVoce: false });
       extra = [{ role: 'assistant', texto: 'Qual abordagem?' }, { role: 'user', texto: 'Reusar' }, { role: 'assistant', texto: 'Quais telas?' }, { role: 'user', texto: 'Lista' }];
@@ -2819,7 +2819,7 @@ test('esteira: responder a pergunta por opção não pisca nem tira as falas do 
     await p.route((u) => new URL(u).pathname === '/api/conversas' && /agente=/.test(u), async (x) => {
       const resposta = await x.fetch(), corpo = await resposta.json();
       for (const c of corpo.conversas) if (c.id === ID(7)) c.mensagens = [...HISTORIA, ...c.mensagens, ...extra];
-      if (extra.length) await new Promise((ok) => setTimeout(ok, 250)); // a leitura da conversa demora, como na VPS
+      if (extra.length) await new Promise((ok) => setTimeout(ok, 250)); // the conversation read takes long, as on the VPS
       await x.fulfill({ response: resposta, json: corpo });
     });
   } });
@@ -2827,18 +2827,18 @@ test('esteira: responder a pergunta por opção não pisca nem tira as falas do 
   await irAoFim(r.p);
   await r.p.evaluate(GRAVAR_FALAS);
   await clicar(r.p.locator('.es-opcao', { hasText: 'Reusar' }));
-  // Gente não clica duas vezes no mesmo quadro: sem esperar um, a foto da segunda pergunta às vezes nem existia.
+  // People do not click twice in the same frame: without waiting one, the photo of the second question sometimes did not even exist.
   await umQuadro(r.p);
   await clicar(r.p.locator('.es-opcao', { hasText: 'Lista' }));
   await clicar(r.p.locator('.es-enviar'));
   await r.p.locator('#conversa > .cv-msg.user', { hasText: 'Lista' }).waitFor();
-  // Passam duas leituras do card depois da troca: a de 3 s não desfaz nada.
+  // Two card reads pass after the switch: the 3 s one undoes nothing.
   const lidas = r.gets.filter((g) => g.startsWith('/api/esteira/card')).length;
   while (r.gets.filter((g) => g.startsWith('/api/esteira/card')).length < lidas + 2) await r.p.waitForTimeout(100);
   await semEntrar(r.p); await umQuadro(r.p);
   const { quadros, pisca } = await pararDeGravar(r.p);
   assert.deepEqual(pisca, [], 'fala que já estava na tela entrou de novo');
-  semPulo(quadros, ['A:Qual abordagem?', 'U:Reusar', 'A:Quais telas?']); // a segunda pergunta vem junto da primeira resposta
+  semPulo(quadros, ['A:Qual abordagem?', 'U:Reusar', 'A:Quais telas?']); // the second question comes along with the first answer
   semPulo(quadros, ['A:Qual abordagem?', 'U:Reusar', 'A:Quais telas?', 'U:Lista'], 'depois');
   rolagemFirme(quadros);
   assert.equal(await r.p.locator('#esteira-ponta .es-conversa').count(), 0, 'a pergunta respondida saiu da ponta');
@@ -2870,7 +2870,7 @@ test('agente: responder por opção não pisca nem tira as falas do lugar', { ..
   assert.deepEqual(r.erros, []);
 });
 
-// ---- cartão da skill proposta na conversa (módulo guardarSkill) ----
+// ---- the card of the skill proposed in the conversation (guardarSkill module) ----
 const SKILL_MD = '---\nname: ata-de-reuniao\ndescription: Monta a ata\n---\n# Ata\n<img src=x onerror="window.__xss=1">\n1. Liste os presentes.';
 const proposta = (extra = {}) => ({ id: 'sk1', nome: 'ata-de-reuniao', quando: 'Ao fechar uma reunião <b>longa</b>', conteudo: SKILL_MD, estado: 'pendente', criado: T + 500, podeAprovar: true, ...extra });
 const comSkills = (skills) => async (p) => {
@@ -2889,16 +2889,16 @@ test('skill proposta: cartão depois da fala do agente, conteúdo só como texto
   assert.equal(await cartao.locator('pre').textContent(), SKILL_MD);
   assert.equal(await cartao.locator('b, img').count(), 0);
   assert.equal(await r.p.evaluate(() => window.__xss), undefined);
-  // Fica logo depois da fala "Montei a skill" (e antes da pergunta seguinte).
+  // Stays right after the "I built the skill" speech (and before the next question).
   const ordem = await r.p.locator('#conversa > .cv-msg, #conversa > .cv-skill').evaluateAll((els) => els.map((e) => (e.classList.contains('cv-skill') ? 'skill' : e.textContent.trim().slice(0, 5))));
   assert.deepEqual(ordem.slice(0, 4), ['guard', 'Monte', 'skill', 'obrig']);
   await foto(r.p, 'cartao-skill.png');
-  // Ajustar: texto na caixa, foco nela, nada enviado.
+  // Adjust: text in the box, focus on it, nothing sent.
   await cartao.getByRole('button', { name: 'Ajustar' }).click();
   assert.equal(await r.p.locator('#pedido').inputValue(), 'Ajuste na skill ata-de-reuniao: ');
   assert.equal(await r.p.evaluate(() => document.activeElement?.id), 'pedido');
   assert.equal(r.posts.filter((x) => x.url === '/api/agente/mensagem').length, 0);
-  // Aprovar: chama a rota da fila e o cartão vira o aviso curto.
+  // Approve: calls the queue route and the card becomes the short notice.
   await cartao.getByRole('button', { name: 'Aprovar' }).click();
   await r.p.getByText('Skill guardada · vale para todos os agentes').waitFor();
   assert.deepEqual(r.posts.find((x) => x.url === '/api/fila/aprovar').corpo, { id: 'sk1' });
@@ -2954,7 +2954,7 @@ test('skill proposta: módulo desligado não pede nada e a frase de criar skill 
   assert.match(await l.p.locator('#criar-passo').innerText(), /mostra aqui na conversa para você aprovar\./);
 });
 
-// ---- Gaveta de ajustes (19 dez 2026): engrenagem ao lado do sino, cor da conversa, modelo junto com o campo, instruções, memória ----
+// ---- Settings drawer (19 Dec 2026): gear next to the bell, conversation color, model along with the field, instructions, memory ----
 const corDaConversa = (p) => p.locator('#painel-chat').evaluate((e) => e.style.getPropertyValue('--cv-cor'));
 test('gaveta: abre pela engrenagem, Esc fecha e devolve o foco; cor padrão por tipo; trocar a cor pinta na hora e grava', sem, async (t) => {
   const r = await abrir(t, '/conversa?agente=financas');
@@ -2977,7 +2977,7 @@ test('gaveta: abre pela engrenagem, Esc fecha e devolve o foco; cor padrão por 
   await r.p.keyboard.press('Escape');
   assert.equal(await r.p.locator('#gaveta').isVisible(), false);
   assert.equal(await r.p.evaluate(() => document.activeElement.id), 'ajustes');
-  // Recarregar: a cor gravada volta.
+  // Reload: the saved color comes back.
   await r.p.reload(); await r.p.locator('#cabeca-agente').waitFor();
   await r.p.waitForFunction(() => document.querySelector('#painel-chat').style.getPropertyValue('--cv-cor') === '#e25c9e');
   assert.deepEqual(r.erros, []);
@@ -2992,7 +2992,7 @@ test('gaveta: modelo e esforço são os mesmos do campo, nos dois sentidos', sem
   assert.match(await r.p.locator('#seletor').getAttribute('aria-label'), /^Modelo e esforço: Claude/);
   await r.p.locator('#gv-esforcos [data-esforco="max"]').click();
   assert.equal(await r.p.locator('#escolher-esforco').inputValue(), 'max');
-  // As versões: as mesmas do menu, e mexer num lado muda o outro.
+  // The versions: the same as the menu, and changing one side changes the other.
   assert.deepEqual(await r.p.locator('#gv-versoes [role=radio]').allInnerTexts(), ['Opus', 'Sonnet', 'Haiku', 'Fable']);
   await r.p.locator('#gv-versoes [data-versao="claude-code:fable"]').click();
   assert.equal(await r.p.locator('.cv-seletor-nome').textContent(), 'Claude Fable');
@@ -3033,7 +3033,7 @@ test('gaveta em 390: cobre a tela, com voltar e fechar; a Revy tem memória com 
     await p.route('**/api/perfil/memoria', (x) => x.fulfill({ contentType: 'application/json', body: JSON.stringify({ quem: [], lembro: [], areas: [], agentes: [{ id: 'revy', nome: 'Revy', itens: [{ id: 'g:1', texto: 'Prefere respostas curtas.', data: '2026-12-18' }] }] }) }));
     await p.route('**/api/perfil/memoria/esquecer', (x) => x.fulfill({ contentType: 'application/json', body: '{"commit":"ok"}' }));
   } });
-  // No topo do celular o A− / A+ sai (o nome do agente cabe inteiro) e mora na gaveta, que muda o texto igual.
+  // At the top on mobile the A− / A+ leaves (the agent name fits whole) and lives in the drawer, which changes the text the same way.
   assert.equal(await r.p.locator('#tamanho').isVisible(), false);
   const nome = await r.p.locator('#nome-agente').evaluate((e) => e.scrollWidth <= e.clientWidth);
   assert.equal(nome, true, 'o nome do agente não corta');
@@ -3057,7 +3057,7 @@ test('gaveta em 390: cobre a tela, com voltar e fechar; a Revy tem memória com 
   assert.deepEqual(r.erros, []);
 });
 
-// ---- "Me avisar" (notificações iguais para todo agente): a linha na gaveta e a subtela com os três níveis ----
+// ---- "Notify me" (equal notifications for every agent): the row in the drawer and the sub-screen with the three levels ----
 const PRINTS_AVISOS = process.env.PRINTS_AVISOS;
 const printAvisos = async (p, nome) => { if (!PRINTS_AVISOS) return; mkdirSync(PRINTS_AVISOS, { recursive: true }); await p.screenshot({ path: join(PRINTS_AVISOS, nome) }); };
 const meAvisar = (gravados) => async (p) => {
@@ -3068,7 +3068,7 @@ const meAvisar = (gravados) => async (p) => {
       if (gravados.falhar) return x.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ erro: 'Não consegui guardar agora. Tente de novo em instantes.' }) });
       gravados[agente] = nivel; return x.fulfill({ contentType: 'application/json', body: JSON.stringify({ nivel }) });
     }
-    // Como o servidor: sem escolha gravada vale "precisa". `semNivel`: resposta sem o campo (a gaveta cai no mesmo padrão).
+    // Like the server: without a stored choice "precisa" applies. `semNivel`: response without the field (the drawer falls to the same default).
     return x.fulfill({ contentType: 'application/json', body: JSON.stringify({ agente, ...(!gravados.semNivel && { nivel: gravados[agente] ?? 'precisa' }), niveis: ['tudo', 'precisa', 'nada'] }) });
   });
 };
@@ -3081,7 +3081,7 @@ for (const [agente, rotulo] of [['zq-inventado-77', 'agente comum de id inventad
     await r.p.locator('#ajustes').click();
     const linha = r.p.locator('#gv-avisos #gv-me-avisar');
     await linha.waitFor();
-    // Sem escolha gravada: "Quando precisar de você", para todo agente.
+    // Without a stored choice: "When it needs you", for every agent.
     assert.equal(await linha.locator('.gv-linha-valor').innerText(), 'Quando precisar de você');
     assert.equal(await r.p.locator('#gaveta .gv-nota').innerText(), 'Vale só para você, em todos os seus aparelhos.');
     await linha.click();
@@ -3093,13 +3093,13 @@ for (const [agente, rotulo] of [['zq-inventado-77', 'agente comum de id inventad
     await r.p.locator('#gv-sub .gv-msg', { hasText: 'Guardado: Tudo.' }).waitFor();
     assert.deepEqual(r.posts.filter((x) => x.url === '/api/avisos/me-avisar').map((x) => x.corpo), [{ agente, nivel: 'tudo' }]);
     assert.equal(gravados[agente], 'tudo');
-    // Setas mudam a escolha, como as amostras de cor.
+    // Arrows change the choice, like the color swatches.
     await r.p.locator('#gv-sub [data-nivel="tudo"]').focus();
     await r.p.keyboard.press('ArrowDown');
     await r.p.keyboard.press('ArrowDown');
     await r.p.locator('#gv-sub .gv-msg', { hasText: 'Guardado: Nada.' }).waitFor();
     assert.equal(await r.p.evaluate(() => document.activeElement.dataset.nivel), 'nada');
-    // Esc volta à lista com o foco na linha, que já diz o nível novo.
+    // Esc returns to the list with focus on the row, which already says the new level.
     await r.p.keyboard.press('Escape');
     assert.equal(await r.p.evaluate(() => document.activeElement.id), 'gv-me-avisar');
     assert.equal(await linha.locator('.gv-linha-valor').innerText(), 'Nada');
@@ -3143,11 +3143,11 @@ test('gaveta: prints do "Me avisar" (1440 e 390, claro e escuro)', { ...sem, ski
   }
 });
 
-// ---- Publicar agora: o botão na linha "Sobe às" enquanto o deploy segura os 10 minutos ----
+// ---- Publish now: the button on the "Goes up at" line while the deploy holds the 10 minutes ----
 const SOBE_ANDAMENTO = () => [LINHA('m', 'Entrou na main.', AGORA - 120_000), LINHA('s', 'Sobe às 14:10.', AGORA - 110_000)];
 const ESPERA = { sha: 'd'.repeat(40), sobeAs: new Date(AGORA + 8 * 60_000).toISOString() };
 const comEspera = (espera, andamento = SOBE_ANDAMENTO()) => comAndamento(andamento, null, { podeMandarNaMain: false, esperaAoVivo: espera });
-// POST /api/esteira/publicar: `resposta(estado)` decide; os pedidos ficam em `estado.publicados`. Rota depois do stub: vale ela.
+// POST /api/esteira/publicar: `resposta(estado)` decides; requests stay in `estado.publicados`. A route after the stub: it counts.
 const comPublicar = (estado, msgs, resposta) => async (p) => {
   await comMensagens(estado, msgs)(p);
   estado.publicados = [];
@@ -3169,10 +3169,10 @@ test('publicar: o botão fica na linha "Sobe às" só com a espera ao vivo, clar
     assert.equal(await b.innerText(), 'Publicar agora');
     assert.equal(await r.p.locator('.es-andamento', { has: r.p.locator('.es-publicar') }).locator('.es-linha-texto').innerText(), 'Sobe às 14:10.');
     assert.equal(await b.isEnabled(), true);
-    // O alvo de toque passa do desenho: 44px de altura, contados pelo que o dedo acerta.
+    // The touch target goes past the drawing: 44px high, counted by what the finger hits.
     const alvo = await b.evaluate((e) => { const q = e.getBoundingClientRect(), x = q.left + q.width / 2; let topo = q.top; while (document.elementFromPoint(x, topo - 1)?.closest('.es-publicar')) topo--; let fundo = q.bottom; while (document.elementFromPoint(x, fundo)?.closest('.es-publicar')) fundo++; return fundo - topo; });
     assert.ok(alvo >= 44, `alvo ${alvo}`);
-    // Contraste: o texto do botão não some no fundo.
+    // Contrast: the button text does not vanish into the background.
     const [cor, fundo] = await b.evaluate((e) => [getComputedStyle(e).color, getComputedStyle(e).backgroundColor]);
     assert.notEqual(cor, fundo);
     await r.p.locator('#conversa').evaluate((c) => { c.scrollTop = c.scrollHeight; });
@@ -3183,7 +3183,7 @@ test('publicar: o botão fica na linha "Sobe às" só com a espera ao vivo, clar
   const semEspera = await abrir(t, DO_CARD, { largura: 390, altura: 844, preparar: comMensagens({ card: comEspera(null) }, MENSAGENS_T1()) });
   await semEspera.p.locator('.es-andamento', { hasText: 'Sobe às 14:10.' }).waitFor();
   assert.equal(await botaoPublicar(semEspera.p).count(), 0);
-  // Sem hora marcada: o botão vai na linha dos testes, a mais nova.
+  // Without a scheduled time: the button goes on the tests line, the newest.
   const FALHARAM = 'Os testes falharam e não subiu. O que estava no ar continua.';
   const vermelho = comEspera({ sha: 'd'.repeat(40), fase: 'testes-falharam' }, [LINHA('m', 'Entrou na main.', AGORA - 120_000), LINHA('e', 'Esperando os testes para subir.', AGORA - 110_000), LINHA('f', FALHARAM, AGORA - 100_000)]);
   const r = await abrir(t, DO_CARD, { largura: 390, altura: 844, preparar: comMensagens({ card: vermelho }, MENSAGENS_T1()) });
@@ -3227,18 +3227,18 @@ test('publicar: 409 e disparo que falhou viram aviso com o texto do servidor, se
     await aviso.waitFor({ timeout: 8000 });
     assert.equal(await aviso.innerText(), frase);
     assert.equal(await aviso.getAttribute('role'), 'status');
-    // O aviso fica logo abaixo da linha "Sobe às", na coluna do texto.
+    // The notice sits right below the "Goes up at" line, in the text column.
     const [linha, caixa] = [await r.p.locator('.es-andamento', { hasText: 'Sobe às 14:10.' }).locator('.es-linha-texto').boundingBox(), await aviso.boundingBox()];
     assert.ok(caixa.y >= linha.y + linha.height - 1, 'abaixo da linha');
     assert.ok(Math.abs(caixa.x - linha.x) <= 1, 'mesma coluna');
-    // A espera ainda vale (o servidor não mudou nada): o botão volta a poder ser clicado.
+    // The wait still counts (the server changed nothing): the button can be clicked again.
     assert.equal(await botaoPublicar(r.p).isEnabled(), true);
     assert.deepEqual(r.erros, []);
     await r.ctx.close();
   }
 });
 
-// Card aberto do Desenvolvedor: o esforço troca no meio (vale a partir da próxima etapa); o modelo segue travado, como texto.
+// Open Developer card: the effort switches midway (counts from the next stage); the model stays locked, as text.
 const comEsforcoLivre = (estado, { escuro = false } = {}) => async (p) => {
   if (escuro) await p.addInitScript(() => localStorage.setItem('revy-tema', 'dark'));
   await p.route('**/api/esteira/**', (rota) => {
@@ -3271,7 +3271,7 @@ test('esteira: no card aberto, Máximo manda POST /api/esteira/esforco e o model
   assert.equal(await r.p.locator('#escolher-modelo').inputValue(), 'claude-code');
   assert.match(await r.p.locator('#seletor').getAttribute('aria-label'), /^Modelo e esforço: Claude, máximo\. Modelo fixo neste card$/);
   assert.equal(r.posts.filter((x) => x.url === '/api/esteira/criar').length, 0);
-  // A gaveta: o mesmo modelo em texto e os esforços livres.
+  // The drawer: the same model in text and the efforts free.
   await r.p.locator('#ajustes').click();
   assert.match(await r.p.locator('#gv-modelos .cv-menu-modelo-fixo').innerText(), /^Claude\b/);
   assert.equal(await r.p.locator('#gv-modelos [role=radio]').count(), 0);
@@ -3281,7 +3281,7 @@ test('esteira: no card aberto, Máximo manda POST /api/esteira/esforco e o model
   await r.p.waitForFunction(() => document.querySelector('#escolher-esforco').value === 'medium');
   assert.deepEqual(r.posts.filter((x) => x.url === '/api/esteira/esforco').map((x) => x.corpo.esforco), ['max', 'medium']);
   assert.deepEqual(r.erros, []);
-  // Card fechado: os dois travados, como antes.
+  // Closed card: both locked, as before.
   const fechado = await abrir(t, DO_CARD, { preparar: stubEsteira({ card: CARD({}, { estado: 'feito', modelo: 'claude-code', modeloNome: 'Claude', esforco: 'high', esforcos: ESFORCOS_CLAUDE, podeTrocarEsforco: false }) }) });
   await fechado.p.locator('#escolher-esforco option[value="high"]').waitFor({ state: 'attached' });
   assert.equal(await fechado.p.locator('#escolher-esforco').isDisabled(), true);
@@ -3301,8 +3301,8 @@ test('esteira: prints do esforço livre no card (claro e escuro, 1440 e 390)', {
   }
 });
 
-// Coluna larga (19 dez 2026): a conversa usa a área à direita da barra, com margem e um teto só para telas ultralargas;
-// o texto da resposta para em ~100ch e o que é largo (tabela, código) usa a coluna inteira. A caixa de mensagem acompanha.
+// Wide column (19 Dec 2026): the conversation uses the area right of the bar, with margin and a cap only for ultrawide screens;
+// the reply text stops at ~100ch and what is wide (table, code) uses the whole column. The message box follows.
 const RESPOSTA_LONGA = [
   'Fechei o resumo da semana. A equipe lançou 142 horas, 9% acima da semana passada, e quase todo o aumento veio do projeto de integração com o banco, que entrou na fase de testes e puxou o time de backend para revisões mais longas do que o previsto no planejamento da sprint.',
   '',
@@ -3353,7 +3353,7 @@ test('coluna larga: em 1920 a conversa ocupa ≥ 75% da área à direita da barr
   assert.ok(m.codigo.width > m.p + 100, `o código (${m.codigo.width}) passa da medida do texto (${m.p})`);
   assert.ok(Math.abs(m.user.right - (m.coluna.x + m.coluna.largura)) <= 2, 'a fala do dono encosta à direita da coluna');
   assert.deepEqual(r.erros, []);
-  // 390: a margem de 16 de sempre.
+  // 390: the usual 16 margin.
   const cel = await abrir(t, `/conversa?abrir=${ID(60)}`, { largura: 390, altura: 844, extras: [CONVERSA_LONGA] });
   await cel.p.locator('#conversa .cv-tabela').waitFor();
   const pad = await cel.p.locator('#conversa').evaluate((e) => getComputedStyle(e).paddingLeft);
@@ -3370,16 +3370,16 @@ test('coluna larga: prints com conversa longa (claro e escuro, 1920, 1440 e 390)
   }
 });
 
-// ---- 19 dez: o bloco de trabalho no card do Desenvolvedor (mockup aprovado, estado "Card no Conferir", variante "por
-// tarefa"). As etapas feitas viram a linha "Entender · 9 passos ›" com a resposta embaixo; a etapa que roda é o bloco vivo,
-// com as falas do agente como grupos; a fala de andamento não vira balão; o aviso do card é uma linha amarela. ----
+// ---- 19 Dec: the work block on the Developer card (approved mockup, state "Card in Check", "by task"
+// variant). The done stages become the line "Understand · 9 steps ›" with the reply below; the running stage is the live block,
+// with the agent's speeches as groups; the progress speech does not become a balloon; the card notice is a yellow line. ----
 const MIN = 60_000;
 const PASSO_EV = (id, rotulo, detalhe, ms, ok = true, saida = 'ok') => [{ tipo: 'passo', fase: 'inicio', id, rotulo, detalhe }, ...(ok === null ? [] : [{ tipo: 'passo', fase: 'fim', id, rotulo, ms, ok, saida }])];
 const TURNO_FEITO = (desde, fim, etapa, passos) => ({ desde, fim, eventos: [{ tipo: 'inicio', t: desde }, { tipo: 'etapa', etapa }, ...passos.flatMap(([rotulo, detalhe, ms], i) => PASSO_EV(`${etapa}${i}`, rotulo, detalhe, ms)), { tipo: 'fim', ok: true, t: fim }] });
 const ENTENDER = TURNO_FEITO(AGORA - 20 * MIN, AGORA - 19.5 * MIN, 'grill', [['Lendo arquivos', 'site/publico/conversa.js', 500], ['Procurando nos arquivos', '"thinking"', 300], ['Lendo arquivos', 'ops/agente/passos.mjs', 400], ['Procurando nos arquivos', '"reasoning"', 300], ['Lendo arquivos', 'site/publico/conversa.css', 400], ['Lendo as anotações', 'Projects/brain-motor/INSTRUCOES.md', 200], ['Rodando um comando', 'git log --oneline -5', 600], ['Lendo arquivos', 'site/DESIGN.md', 500], ['Montando o plano', '3 mudanças, 1 teste', 2400]]);
 const FAZER = TURNO_FEITO(AGORA - 18 * MIN, AGORA - 15 * MIN, 'dev', [['Editando arquivos', 'ops/agente/passos.mjs', 700], ['Editando arquivos', 'site/publico/conversa.js', 900], ['Editando arquivos', 'site/publico/conversa.css', 500], ['Gerando o arquivo', 'site/publico/pensamento.mjs', 400], ['Gerando o arquivo', 'site/publico/pensamento.test.mjs', 400], ['Rodando um comando', 'node --test site/publico/pensamento.test.mjs', 5800], ['Editando arquivos', 'site/publico/pensamento.mjs', 300], ['Rodando um comando', 'node --test site/publico/pensamento.test.mjs', 5500], ['Rodando um comando', 'git commit -m "Show model thinking live"', 900], ['Rodando um comando', 'git push', 2200]]);
 const ERRO_DOS_TESTES = '✖ cartao.test.mjs › fraseDoPasso: rótulo antigo\n✖ trace.test.mjs › custo sem cache\n\n# pass 212\n# fail 2';
-// A etapa Conferir rodando: as falas viram grupos, um passo falhou, o agente explicou e seguiu.
+// The Check stage running: the speeches become groups, a step failed, the agent explained and went on.
 const CONFERIR = (desde, { terminado = false } = {}) => [
   { tipo: 'inicio', t: desde }, { tipo: 'etapa', etapa: 'review' }, { tipo: 'pensamento', texto: 'O card pede o pensamento do modelo no chat enquanto ele roda. Começo pelo que mudou e pelos testes da área.' },
   { tipo: 'texto', texto: 'Rodando os testes do que mudou.' },
@@ -3399,7 +3399,7 @@ const MSGS_DO_CARD = () => [
   falaT('user', 'Card #231: mostrar o pensamento do modelo enquanto ele roda.', AGORA - 21 * MIN),
   falaT('assistant', 'É uma tarefa rápida. Já vou fazer: mostrar o pensamento do modelo no chat enquanto ele roda. Se não for isso, me fala.', AGORA - 19.4 * MIN),
   falaT('assistant', '**Pronto: o pensamento aparece no chat enquanto o modelo roda.**\n\n- O bloco abre recolhido e conta os segundos.\n- Quando a resposta chega, ele fecha e vai para o resumo dos passos.\n- Testes novos em pensamento.test.mjs.', AGORA - 14.9 * MIN),
-  // As falas do meio do Conferir, marcadas pelo servidor como andamento: nenhuma vira balão.
+  // The midway speeches of Check, marked by the server as progress: none becomes a balloon.
   { ...falaT('assistant', 'Rodando os testes do que mudou.', AGORA - 70_000), andamento: true },
   { ...falaT('assistant', 'Revisando o código.', AGORA - 50_000), andamento: true },
 ];
@@ -3408,7 +3408,7 @@ const juntos = (...fs) => async (p) => { for (const f of fs) await f(p); };
 async function abrirConferir(t, { largura = 1440, altura = 900, escuro = false, terminado = false } = {}) {
   const desde = AGORA - 74_000, msgs = MSGS_DO_CARD();
   if (terminado) msgs.push(falaT('assistant', '**Conferi: está pronto para você ver.** Dois testes falham também na main, então não são deste card. O bloco do pensamento abre e fecha certo em 390 px.', desde + 4.1 * MIN));
-  // O último evento tem a hora do servidor, como no arquivo de passos: o tempo conta do começo do turno.
+  // The last event has the server time, as in the steps file: time counts from the start of the turn.
   const vivo = CONFERIR(desde); vivo[vivo.length - 1] = { ...vivo.at(-1), t: AGORA - 3000 };
   const estado = { card: NO_CONFERIR(terminado ? { estado: 'pr-pronta', etapa: 'pr' } : {}), ...(!terminado && { passos: vivo }) };
   const turnos = [ENTENDER, FAZER, ...(terminado ? [{ desde, fim: desde + 4 * MIN, eventos: CONFERIR(desde, { terminado: true }) }] : [])];
@@ -3420,27 +3420,27 @@ test('bloco no card: a etapa que roda é o bloco vivo com grupos; as feitas são
   const r = await abrirConferir(t);
   const bloco = r.p.locator('.cv-msg.digitando .cv-cartao.bt.ao-vivo');
   await bloco.locator('.bt-grupo').nth(2).waitFor({ timeout: 8000 });
-  // Topo vivo: o rosto do agente respirando, a etapa e a frase do passo que roda, com o detalhe em mono.
+  // Live top: the agent's face breathing, the stage and the sentence of the running step, with the detail in mono.
   assert.equal(await bloco.locator('.bt-av.vivo .ag-av img').count(), 1);
   assert.equal((await bloco.locator('.bt-etq').innerText()).trim(), 'Conferir ·');
   assert.equal(await bloco.locator('.cv-cartao-frase').innerText(), 'Usando o navegador…');
   assert.equal(await bloco.locator('.bt-det').innerText(), 'localhost:8080/conversa · 390 px');
   assert.match(await bloco.locator('.cv-cartao-tempo').innerText(), /^1 min$/, 'conta do começo do turno no servidor');
-  // Os grupos: a fala no título, o selo verde do resultado, a falha contada; só o atual aberto.
+  // The groups: the speech in the title, the green result seal, the failure counted; only the current one open.
   const grupos = bloco.locator('.bt-grupo');
-  // Um elemento no meio de uma troca devolve o texto sem os espaços do layout: lê até ele estar desenhado.
+  // An element in the middle of a swap returns the text without the layout spaces: read until it is drawn.
   const nomes = await (await r.p.waitForFunction(() => { const l = [...document.querySelectorAll('.cv-msg.digitando .cv-cartao.bt.ao-vivo .bt-grupo > summary')]; return l.length >= 3 && l.every((x) => x.isConnected && x.getClientRects().length) && l.map((x) => x.innerText.replace(/\s+/g, ' ').trim()); })).jsonValue();
   assert.deepEqual(nomes, ['Rodando os testes do que mudou · 3 passos Testes passaram', 'Revisando o código · 3 passos 1 falhou', 'Dois testes falharam e nenhum toca no que mudei. Rodo os mesmos na main para ver se já falhavam antes · 3 passos']);
   assert.equal(await grupos.nth(0).locator('.bt-selo:not(.ruim)').count(), 1);
   assert.deepEqual(await grupos.evaluateAll((l) => l.map((d) => d.open)), [false, false, true]);
   assert.equal(await bloco.locator('.bt-pensamento').count(), 1);
-  // As etapas feitas: uma linha só para cada uma, sem repetir o cabeçalho, e a resposta embaixo.
+  // The done stages: one line for each, without repeating the header, and the reply below.
   const linhas = r.p.locator('#conversa > .cv-msg.assistant:not(.digitando) .cv-cartao.bt.linha');
   await linhas.nth(1).waitFor({ timeout: 8000 });
   assert.deepEqual(await linhas.locator('.cv-cartao-frase').allInnerTexts(), ['Entender · 9 passos', 'Fazer · 10 passos']);
-  // As falas de andamento não viram balão: as marcadas, que o bloco já mostra como título, saem da conversa.
+  // The progress speeches do not become balloons: the marked ones, which the block already shows as title, leave the conversation.
   for (const texto of ['Rodando os testes do que mudou.', 'Revisando o código.']) assert.equal(await r.p.locator('#conversa > .cv-msg.assistant:not(.digitando):visible', { hasText: texto }).count(), 0, texto);
-  // O aviso que a esteira resolveu sozinha entra no bloco, discreto; o que pede o dono é uma linha amarela abaixo dele.
+  // The notice the pipeline resolved by itself goes into the block, discreet; the one that asks the owner is a yellow line below it.
   await bloco.locator('.bt-servidor .cv-passo.srv', { hasText: AVISO_DA_MAIN.texto }).waitFor({ timeout: 8000 });
   assert.equal(await bloco.locator('.bt-servidor .cv-passo.srv', { hasText: AVISO_DA_MAIN.texto }).count(), 1);
   const aviso = r.p.locator('#esteira-ponta .es-avisos');
@@ -3449,16 +3449,16 @@ test('bloco no card: a etapa que roda é o bloco vivo com grupos; as feitas são
   assert.equal(estilo.borda, '0px'); assert.equal(estilo.fundo, 'rgba(0, 0, 0, 0)');
   assert.notEqual(estilo.cor, await r.p.locator('#conversa').evaluate((e) => getComputedStyle(e).color), 'a linha tem a cor do aviso');
   assert.ok((await r.p.locator('#esteira-ponta .es-avisos h3').boundingBox()).height <= 1, 'o título "Avisos" fica só para o leitor de tela');
-  // Grupos abrem e fecham: o com falha abre e mostra o "Ver erro" com a saída.
+  // Groups open and close: the one with failure opens and shows "See error" with the output.
   await grupos.nth(1).locator(':scope > summary').click();
   const erro = grupos.nth(1).locator('.cv-passo.erro');
   await erro.locator('.cv-passo-saida > summary', { hasText: 'Ver erro' }).click();
   assert.match(await erro.locator('pre:not(.cv-passo-cmd)').innerText(), /fail 2/);
-  r.p.repetirPassos = true; await r.p.waitForTimeout(1600); r.p.repetirPassos = false; // o bloco refeito não desfaz a escolha
+  r.p.repetirPassos = true; await r.p.waitForTimeout(1600); r.p.repetirPassos = false; // the remade block does not undo the choice
   assert.deepEqual(await bloco.locator('.bt-grupo').evaluateAll((l) => l.map((d) => d.open)), [false, true, true]);
   assert.equal(await bloco.locator('.cv-passo-saida.erro').evaluate((d) => d.open), true);
   await grupos.nth(2).locator(':scope > summary').click();
-  // A escolha é gravada no toggle, um instante depois do clique; dali em diante as leituras não a desfazem.
+  // The choice is written on toggle, a moment after the click; from then on the reads do not undo it.
   await r.p.waitForFunction(() => !document.querySelectorAll('.cv-msg.digitando .cv-cartao.bt.ao-vivo .bt-grupo')[2].open, null, { timeout: 3000 });
   await r.p.waitForTimeout(800);
   assert.equal(await bloco.locator('.bt-grupo').nth(2).evaluate((d) => d.open), false);
@@ -3476,7 +3476,7 @@ test('bloco no card: terminado, a etapa recolhe numa linha com a falha e o Trace
   assert.equal(await conferir.locator('.cv-cartao-trace').count(), 1);
   assert.equal(await conferir.locator('.cv-cartao-passos').evaluate((d) => d.open), false, 'acabado, recolhido');
   assert.equal(await r.p.locator('.cv-msg.digitando').count(), 0);
-  // Aberto, o terminado mostra os grupos fechados, com o total de cada um.
+  // Open, the finished one shows the groups closed, with each one's total.
   await conferir.locator('.cv-cartao-frase').click();
   await conferir.locator('.bt-grupo').nth(2).waitFor();
   assert.deepEqual(await conferir.locator('.bt-grupo').evaluateAll((l) => l.map((d) => d.open)), [false, false, false]);
@@ -3489,14 +3489,14 @@ test('bloco no card: a fala que chega depois não repete o cabeçalho da etapa d
   const r = await abrir(t, DO_CARD, { preparar: juntos(comMensagens(estado, msgs), comTurnos([ENTENDER])) });
   await r.p.locator('.cv-cartao.bt.linha').first().waitFor({ timeout: 8000 });
   msgs.push(falaT('assistant', 'É uma tarefa rápida. Já vou fazer.', AGORA - 19.4 * MIN));
-  estado.card.card.atualizado = new Date(AGORA).toISOString(); // o card andou: a tela relê as mensagens e a nova entra sozinha
+  estado.card.card.atualizado = new Date(AGORA).toISOString(); // the card moved: the screen rereads the messages and the new one goes in by itself
   await r.p.locator('#conversa > .cv-msg.assistant', { hasText: 'É uma tarefa rápida' }).waitFor({ timeout: 15_000 });
   await r.p.waitForTimeout(800);
   assert.deepEqual(await r.p.locator('.cv-cartao.bt.linha .cv-cartao-frase').allInnerTexts(), ['Entender · 9 passos']);
   assert.deepEqual(r.erros, []);
 });
 
-// Prints do bloco no card: claro e escuro em 1920, 1440 e 390 — no meio do Conferir, com o erro aberto e terminado.
+// Screenshots of the card block: light and dark at 1920, 1440 and 390, mid-Check, with the error open and finished.
 test('bloco no card: prints (meio do Conferir, com erro e terminado)', { ...sem, skip: !CHROME || !FOTOS, timeout: 240_000 }, async (t) => {
   for (const escuro of [false, true]) for (const [largura, altura] of [[1920, 1080], [1440, 900], [390, 844]]) {
     const nome = `${escuro ? 'escuro' : 'claro'}-${largura}`;
@@ -3521,9 +3521,9 @@ test('bloco no card: prints (meio do Conferir, com erro e terminado)', { ...sem,
   }
 });
 
-// ---- 19 dez, noite: bloco v2 (o print do dono num card do Desenvolvedor no Fazer). O cartão "Testes: 1 de 8 falhou" solto, as
-// linhas amarelas soltas e o comando cru viravam ruído fora do bloco; agora tudo o que a esteira diz do trabalho fica dentro do
-// bloco do agente, uma vez só, e o comando vira frase de gente. Fora ficam só as falas, as perguntas e o aviso que pede o dono. ----
+// ---- 19 Dec, night: block v2 (the owner's screenshot on a Developer card in Do). The loose "Tests: 1 of 8 failed" card, the loose
+// yellow lines and the raw command became noise outside the block; now everything the pipeline says about the work stays inside the
+// agent's block, only once, and the command becomes a human sentence. Outside stay only the speeches, questions and the notice that asks the owner. ----
 const SEGUI = 'Os testes que falharam já falham na main; segui.';
 const NADA_LIGADO = 'Nenhum teste cobre o que esta volta mudou: a checagem não rodou nada. O último ticket roda os testes do card inteiro.';
 const FALTA_SKILL = 'Falta a skill frontend-design na VPS; a etapa design roda sem ela.';
@@ -3537,7 +3537,7 @@ const ENT_V2 = TURNO_FEITO(AGORA - 44 * MIN, AGORA - 41 * MIN, 'grill', [['Lendo
 const FAZ1_V2 = TURNO_FEITO(AGORA - 40 * MIN, AGORA - 35 * MIN, 'dev', [['Editando arquivos', 'site/publico/conversa.js', 700], ['Rodando um comando', 'node --test site/publico/trace.test.mjs 2>&1 | tail -20', 5800], ['Rodando um comando', 'git status --short', 300]]);
 const QA_V2 = TURNO_FEITO(AGORA - 32 * MIN, AGORA - 25.5 * MIN, 'qa', [['Usando o navegador', 'localhost:8080/conversa', 3800], ['Usando o navegador', 'localhost:8080/conversa · 390 px', 4100]]);
 const FAZ2_V2 = TURNO_FEITO(AGORA - 24 * MIN, AGORA - 20 * MIN, 'dev', [['Lendo arquivos', 'site/publico/trace-janela.mjs', 400], ['Editando arquivos', 'site/publico/trace-janela.mjs', 900]]);
-// O Fazer que roda: um grupo feito e o atual, com os três comandos do print (o último ainda rodando).
+// The running Do: one done group and the current one, with the three commands of the screenshot (the last still running).
 const FAZ3_V2 = (desde) => [
   { tipo: 'inicio', t: desde }, { tipo: 'etapa', etapa: 'dev' }, { tipo: 'pensamento', texto: 'O revisor apontou o Trace. Confiro o que mudou e rodo os testes da área.' },
   { tipo: 'texto', texto: 'Vou conferir o que o revisor apontou no Trace.' },
@@ -3562,7 +3562,7 @@ function cardDoPrint(numero = 7, conversaId = ID(7)) {
     avisos: [{ texto: NADA_LIGADO, em: em(19.5), interno: true }, { texto: SEGUI, em: em(34), interno: true }, { texto: FALTA_SKILL, em: em(44), interno: false }],
   }, { numero, conversa: conversaId, titulo: 'O Trace do card terminado não abre', etapa: 'dev' });
 }
-// As mensagens do card `id` vêm da lista; os turnos gravados e os passos ao vivo do Fazer que roda.
+// The card `id` messages come from the list; the stored turns and the live steps of the running Do.
 const comMensagensDe = (id, estado, msgs) => async (p) => {
   await stubEsteira(estado)(p);
   await p.route((u) => new URL(u).pathname === '/api/conversas' && /agente=/.test(u), async (x) => {
@@ -3584,14 +3584,14 @@ async function esperarDoPrint(p) {
   await linhasFeitas(p).nth(3).waitFor({ timeout: 8000 });
   await p.waitForFunction(() => document.querySelectorAll('.cv-cartao.bt .bt-selo-srv:not([hidden])').length >= 1, null, { timeout: 8000 });
 }
-// O que sobra solto na conversa, fora das falas e dos blocos: cartão de teste, de revisão, linha de andamento e aviso.
+// What is left loose in the conversation, outside speeches and blocks: test card, review card, progress line and notice.
 const soltos = (p) => p.evaluate(() => [...document.querySelectorAll('#conversa .es-qa, #conversa .es-review, #conversa > .es-andamento, #esteira-ponta .es-avisos li')].filter((e) => e.getClientRects().length).map((e) => e.innerText.trim()));
 
 async function conferirDoPrint(r) {
   await esperarDoPrint(r.p);
-  // Nada solto: nem o cartão "Testes", nem as linhas da esteira; só o aviso que pede o dono.
+  // Nothing loose: neither the "Tests" card nor the pipeline lines; only the notice that asks the owner.
   assert.deepEqual(await soltos(r.p), [FALTA_SKILL]);
-  // O bloco do QA, recolhido, mostra o selo do problema; aberto, a linha dos testes com "Ver erro" e o critério que falhou.
+  // The collapsed QA block shows the problem seal; open, the tests line with "See error" and the criterion that failed.
   const feitas = linhasFeitas(r.p);
   assert.deepEqual(await feitas.locator('.cv-cartao-frase').allInnerTexts(), ['Entender · 2 passos', 'Fazer · 3 passos', 'Testar · 2 passos', 'Fazer · 2 passos']);
   const qa = feitas.nth(2);
@@ -3604,15 +3604,15 @@ async function conferirDoPrint(r) {
   const linhaQa = srv.locator(':scope > li', { hasText: 'Testes: 8 critérios' });
   await linhaQa.locator('.cv-passo-saida > summary', { hasText: 'Ver erro' }).click();
   assert.match(await linhaQa.locator('.bt-criterios li').first().innerText(), /C5 O botão Trace abre[\s\S]*não abre a janela/);
-  // Os avisos internos: cada um uma vez, no bloco do turno em que aconteceram.
+  // The internal notices: each once, in the block of the turn where they happened.
   await feitas.nth(1).locator('.cv-cartao-frase').click();
-  await feitas.nth(1).locator('.bt-servidor').waitFor(); // o conteúdo entra no toggle, que vem depois do clique
+  await feitas.nth(1).locator('.bt-servidor').waitFor(); // the content enters on toggle, which comes after the click
   assert.equal(await feitas.nth(1).locator('.bt-servidor li', { hasText: SEGUI }).count(), 1);
   await feitas.nth(3).locator('.cv-cartao-frase').click();
   await feitas.nth(3).locator('.bt-servidor').waitFor();
   assert.equal(await feitas.nth(3).locator('.bt-servidor li', { hasText: 'Nenhum teste cobre' }).count(), 1);
   assert.equal(await r.p.locator('.bt-servidor li', { hasText: SEGUI }).count(), 1, 'o aviso aparece uma vez só na conversa');
-  // O bloco vivo: o comando cru não aparece como detalhe; vira frase de gente, e o comando fica no "ver comando".
+  // The live block: the raw command does not appear as detail; it becomes a human sentence, and the command stays in "see command".
   const vivo = blocoVivo(r.p);
   assert.equal(await vivo.locator('.cv-cartao-frase').innerText(), 'Rodando testes…');
   assert.equal(await vivo.locator('.bt-det').innerText(), '8 arquivos');
@@ -3622,8 +3622,8 @@ async function conferirDoPrint(r) {
   const util = vivo.locator('.bt-grupo.atual .cv-passo').nth(1);
   await util.locator('.cv-passo-saida > summary').click();
   assert.equal(await util.locator('pre.cv-passo-cmd').innerText(), `$ ${UTIL}`);
-  // O tempo do passo fica na ponta direita da linha.
-  // Medidos juntos, dentro da página: o bloco vivo se redesenha e, entre duas medidas, o elemento já pode ter saído.
+  // The step time stays at the right end of the line.
+  // Measured together, inside the page: the live block redraws itself and, between two measures, the element may have already left.
   const folga = await vivo.evaluate((bloco) => { const li = bloco.querySelectorAll('.bt-grupo.atual .cv-passo')[1], [linha, tempo] = ['.cv-passo-linha', '.cv-passo-tempo'].map((c) => li.querySelector(c).getBoundingClientRect()); return tempo.width ? Math.abs(linha.right - tempo.right) : null; });
   assert.ok(folga !== null && folga <= 2, `tempo alinhado à direita (${folga})`);
   assert.equal(await r.p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
@@ -3640,37 +3640,37 @@ test('bloco v2: um agente novo, de id inventado, ganha o mesmo bloco (nada por n
   await conferirDoPrint(await abrirDoPrint(t, { agente, id, maisAgentes, extras: [{ id, titulo: 'O Trace do card terminado não abre', agente, mensagens: [{ role: 'user', texto: 'x' }] }] }));
 });
 
-// O topo do que foi tocado, medido na tela, depois de o conteúdo entrar e de a conversa reagir.
-// Só vale a medida de um nó ligado. O bloco ao vivo remonta o que tem dentro a cada leitura com evento novo (atualizarCartao), e o
-// stub devolve os eventos em toda leitura de 250 ms. O Playwright acha o nó e mede em duas idas (evaluate e evaluateAll): quando a
-// remontagem caía no meio, media o nó já solto (topo 0) e o teste falhava com "fechar não pula", com o recolhível novo no lugar.
-// Nó solto: acha de novo (o locator resolve outra vez) e mede o que está na tela.
-// `medir` devolve null com o nó solto.
+// The top of what was tapped, measured on screen, after the content went in and the conversation reacted.
+// Only the measure of an attached node counts. The live block rebuilds what is inside on each read with a new event (atualizarCartao), and the
+// stub returns the events on every 250 ms read. Playwright finds the node and measures in two trips (evaluate and evaluateAll): when the
+// rebuild fell in between, it measured the already detached node (top 0) and the test failed with "closing does not jump", with the new collapsible in place.
+// Detached node: find again (the locator resolves again) and measure what is on screen.
+// `medir` returns null with the node detached.
 const doLigado = async (medir) => {
   for (let i = 0; i < 20; i++) { const r = await medir(); if (r !== null) return r; }
   throw new Error('o nó não parou ligado em 20 tentativas');
 };
 const topoDe = (l) => doLigado(() => l.evaluate((e) => (e.isConnected ? e.getBoundingClientRect().top : null)));
-// O topo do recolhível no clique, lido do alvo do próprio clique (o nó que existia naquela hora).
+// The top of the collapsible at the click, read from the click target itself (the node that existed at that time).
 const marcarTopoNoClique = (p) => p.evaluate(() => document.addEventListener('click', (e) => { window.__topoNoClique = e.target.closest('summary')?.getBoundingClientRect().top; }, { once: true, capture: true }));
 test('bloco v2: abrir um recolhível deixa o que foi clicado no lugar e abre para baixo, também com a conversa no fim', { ...sem, timeout: 90_000 }, async (t) => {
   const r = await abrirDoPrint(t, { altura: 800 });
   await esperarDoPrint(r.p);
-  r.p.repetirPassos = true; // o bloco se refaz sem parar, como com passos chegando
+  r.p.repetirPassos = true; // the block remakes itself nonstop, as with steps arriving
   await r.p.locator('#conversa').evaluate((e) => { e.scrollTop = e.scrollHeight; });
   await r.p.waitForTimeout(300);
   for (const alvo of [linhasFeitas(r.p).nth(3).locator('.cv-cartao-topo'), linhasFeitas(r.p).nth(2).locator('.cv-cartao-topo'), blocoVivo(r.p).locator('.bt-grupo').first().locator(':scope > summary')]) {
-    // O que vale é onde o recolhível estava NO CLIQUE. Medir antes do clique falhava às vezes: o fim da conversa (grudado) anda a
-    // cada passo novo e o clique do Playwright ainda rola o alvo até o meio quando ele não está estável; o topo lido antes ficava velho.
+    // What counts is where the collapsible was AT THE CLICK. Measuring before the click failed sometimes: the end of the conversation (stuck) moves on
+    // each new step and Playwright's click still scrolls the target to the middle when it is not stable; the top read before got stale.
     await marcarTopoNoClique(r.p);
     await alvo.click({ position: { x: 60, y: 10 } });
     const antes = await r.p.evaluate(() => window.__topoNoClique);
-    await r.p.waitForTimeout(700); // o bloco vivo é refeito várias vezes aqui
+    await r.p.waitForTimeout(700); // the live block is remade several times here
     const depois = await topoDe(alvo);
     assert.ok(Math.abs(depois - antes) <= 2, `o recolhível ${await alvo.innerText().then((x) => x.slice(0, 30))} ficou no lugar (${antes} → ${depois})`);
     const aberto = await doLigado(() => alvo.evaluate((s) => { if (!s.isConnected) return null; const d = s.closest('details'); const dentro = d.querySelector(':scope > :not(summary)'); return { open: d.open, abaixo: dentro ? dentro.getBoundingClientRect().top >= s.getBoundingClientRect().bottom - 1 : true }; }));
     assert.deepEqual(aberto, { open: true, abaixo: true });
-    // Fechar também não pula: o recolhível fica onde estava.
+    // Closing does not jump either: the collapsible stays where it was.
     await marcarTopoNoClique(r.p);
     await alvo.click({ position: { x: 60, y: 10 } });
     const antes2 = await r.p.evaluate(() => window.__topoNoClique);
@@ -3680,9 +3680,9 @@ test('bloco v2: abrir um recolhível deixa o que foi clicado no lugar e abre par
   assert.deepEqual(r.erros, []);
 });
 
-// O painel da conversa não rola escondido: o que é absoluto dentro da conversa (os rótulos .visually-hidden dos cartões) fica
-// preso à rolagem dela, e o <main> corta em vez de rolar. Antes, o <main> com overflow:hidden ganhava milhares de px de sobra
-// (8.856 numa conversa longa) e um scrollIntoView o rolava: o campo de mensagem parava no meio da tela.
+// The conversation pane does not scroll hidden: what is absolute inside the conversation (the cards' .visually-hidden labels) stays
+// tied to its scroll, and <main> cuts instead of scrolling. Before, <main> with overflow:hidden gained thousands of px of spare
+// (8,856 in a long conversation) and a scrollIntoView scrolled it: the message field stopped in the middle of the screen.
 test('conversa longa: o painel não rola escondido e o campo fica embaixo, mesmo com scrollIntoView, em 1440 e 390', { ...sem, timeout: 90_000 }, async (t) => {
   for (const [largura, altura] of [[1440, 800], [390, 844]]) {
     const r = await abrirDoPrint(t, { largura, altura });
@@ -3692,7 +3692,7 @@ test('conversa longa: o painel não rola escondido e o campo fica embaixo, mesmo
       return { sobra: w.scrollHeight - w.clientHeight, rolado: w.scrollTop, campoNoFim: innerHeight - campo.bottom < 40 && campo.bottom <= innerHeight };
     });
     assert.deepEqual(await medir(), { sobra: 0, rolado: 0, campoNoFim: true }, `${largura}: sem sobra escondida`);
-    // O pior caso: rolar até o último rótulo escondido, ao topo da conversa e mandar o <main> rolar por código.
+    // The worst case: scroll to the last hidden label, to the top of the conversation and tell <main> to scroll by code.
     await r.p.evaluate(() => {
       [...document.querySelectorAll('#conversa .visually-hidden')].at(-1)?.scrollIntoView({ block: 'start' });
       document.querySelector('#conversa .cv-cartao-topo')?.scrollIntoView({ block: 'end' });
@@ -3709,9 +3709,9 @@ test('bloco v2: clique de mouse num recolhível não deixa anel; pelo Tab, um an
   await esperarDoPrint(r.p);
   const topo = linhasFeitas(r.p).nth(2).locator('.cv-cartao-topo');
   await topo.click({ position: { x: 60, y: 10 } });
-  await r.p.keyboard.press('Shift'); // o atalho do print acendia o anel de teclado no que tinha ficado focado
+  await r.p.keyboard.press('Shift'); // the screenshot shortcut lit the keyboard ring on whatever had stayed focused
   assert.equal(await r.p.evaluate(() => Boolean(document.querySelector('#conversa :focus-visible'))), false, 'o clique não deixa foco de teclado na conversa');
-  // Pelo teclado: do Trace (dentro da linha) para trás chega no recolhível, com o anel do painel e sem o --ring somado.
+  // By keyboard: from Trace (inside the line) backwards reaches the collapsible, with the dashboard ring and without --ring added.
   await topo.locator('.cv-cartao-trace').focus();
   await r.p.keyboard.press('Shift+Tab');
   assert.equal(await topo.evaluate((e) => e === document.activeElement && e.matches(':focus-visible')), true);
@@ -3732,8 +3732,8 @@ test('bloco v2: a frase do topo fica legível; o detalhe encolhe antes e some em
   }
 });
 
-// Prints do bloco v2: o cenário do print do dono, claro e escuro em 1920, 1440 e 390 (recolhido no fim da conversa e com o
-// bloco do QA aberto). Os mesmos nomes rodados na main dão o "antes".
+// Screenshots of block v2: the scenario of the owner's screenshot, light and dark at 1920, 1440 and 390 (collapsed at the end of the conversation and with the
+// QA block open). The same names run on main give the "before".
 test('bloco v2: prints do cenário do print do dono', { ...sem, skip: !CHROME || !FOTOS, timeout: 300_000 }, async (t) => {
   for (const escuro of [false, true]) for (const [largura, altura] of [[1920, 1080], [1440, 900], [390, 844]]) {
     const nome = `${escuro ? 'escuro' : 'claro'}-${largura}`;
@@ -3754,10 +3754,10 @@ test('bloco v2: prints do cenário do print do dono', { ...sem, skip: !CHROME ||
   }
 });
 
-// ---- Caça de pisca e pulo (19 dez, noite): uma etapa inteira, quadro a quadro. Os passos chegam um a um, a etapa acaba, a fala
-// dela entra, o card anda e a esteira diz o resultado. Um gravador na página anota, a cada quadro, o que está à vista na conversa e
-// a distância do fim; nada pode sumir e voltar, nada aparece duas vezes, e quem está no fim continua no fim. ----
-// Os passos do Fazer chegam aos poucos: cada leitura devolve o que chegou desde `desde`, como o servidor.
+// ---- Hunt for blink and jump (19 Dec, night): a whole stage, frame by frame. Steps arrive one by one, the stage ends, its
+// speech enters, the card moves and the pipeline says the result. A recorder on the page notes, on each frame, what is visible in the conversation and
+// the distance from the end; nothing can vanish and return, nothing appears twice, and whoever is at the end stays at the end. ----
+// The Do steps arrive bit by bit: each read returns what arrived since `desde`, like the server.
 const passosAosPoucos = (estado) => async (p) => {
   await p.route('**/api/agente/passos**', (rota) => {
     const desde = new URL(rota.request().url()).searchParams.get('desde'), todos = estado.passos;
@@ -3777,9 +3777,9 @@ for (const [nome, opcoes] of [['1440 claro', { largura: 1440, altura: 900 }], ['
   const pasta = FOTOS && join(FOTOS, 'caca', nome.replace(' ', '-'));
   let n = 0; const quadro = async (rotulo) => { if (!pasta) return; mkdirSync(pasta, { recursive: true }); await r.p.screenshot({ path: join(pasta, `${String(n++).padStart(2, '0')}-${rotulo}.png`) }); };
   await quadro('aberto');
-  // Os passos chegam um a um.
+  // The steps arrive one by one.
   for (let i = 6; i <= todos.length; i++) { estado.passos = todos.slice(0, i); await r.p.waitForTimeout(800); await quadro(`passo-${i}`); }
-  // A etapa acaba: o último passo fecha, o servidor larga o turno, a fala e o turno gravado entram e o card anda para o QA.
+  // The stage ends: the last step closes, the server drops the turn, the speech and stored turn go in and the card moves to QA.
   const fimEm = Date.now();
   estado.passos = [...todos.slice(0, -1), ...PASSO_EV('f9', 'Rodando um comando', LACO, 12_000, true, '# pass 210'), { tipo: 'texto', texto: 'Tudo verde; mando para o teste.' }, { tipo: 'fim', ok: true, t: fimEm }];
   await r.p.waitForTimeout(900);
@@ -3793,7 +3793,7 @@ for (const [nome, opcoes] of [['1440 claro', { largura: 1440, altura: 900 }], ['
   andamento.splice(0);
   for (let i = 0; i < 12; i++) { await r.p.waitForTimeout(400); await quadro(`fim-${i}`); }
   await r.p.locator('.cv-msg.assistant .cv-corpo', { hasText: 'Mando para o teste' }).waitFor({ timeout: 8000 });
-  // O resultado novo da esteira entra no bloco do Fazer que acabou de virar linha.
+  // The pipeline's new result goes into the Do block that just became a line.
   await r.p.waitForTimeout(3500);
   await quadro('depois');
   const quadros = await r.p.evaluate(() => window.__quadros);
@@ -3826,13 +3826,13 @@ test('bloco v2: recarregar no meio do Fazer volta igual: o bloco vivo, as linhas
   assert.deepEqual(r.erros, []);
 });
 
-// Fotos da entrega (AGENTE_FOTOS=<pasta>): o card parado, o Cancelar card no menu do card e o renomear, claro e escuro, 1440 e 390.
+// Delivery photos (AGENTE_FOTOS=<folder>): the stopped card, Cancel card in the card menu and rename, light and dark, 1440 and 390.
 test('fotos: card parado, Cancelar card no menu e renomear, claro e escuro, 1440 e 390', { ...sem, skip: !CHROME || !FOTOS, timeout: 180_000 }, async (t) => {
   const PARADO = CARD({ podeRetomar: true, etapas: [{ etapa: 'grill', estado: 'feita' }, { etapa: 'produto', estado: 'feita' }, { etapa: 'dev', estado: 'agora' }, { etapa: 'pr', estado: 'falta' }] }, { estado: 'travou', motivo: 'Você parou o card.', parado: true, esperandoVoce: true });
   for (const tema of ['claro', 'escuro']) for (const [largura, altura] of [[1440, 900], [390, 844]]) {
     const escuro = async (p) => { if (tema === 'escuro') await p.addInitScript(() => localStorage.setItem('revy-tema', 'dark')); };
     const sufixo = `${tema}-${largura}.png`;
-    // Rodando: o Parar é o de todo agente.
+    // Running: Stop is every agent's.
     const rodando = await abrir(t, DO_CARD, { largura, altura, andamento: ETAPA_RODANDO, preparar: async (p) => { await escuro(p); await stubEsteira({ card: CARD(), passos: [{ tipo: 'inicio' }, { tipo: 'etapa', etapa: 'dev' }, { tipo: 'passo', fase: 'inicio', id: 'a', rotulo: 'Rodando os testes' }] })(p); } });
     await rodando.p.locator('#cancelar').waitFor({ state: 'visible' });
     await rodando.p.locator('#cancelar').hover();
@@ -3841,11 +3841,11 @@ test('fotos: card parado, Cancelar card no menu e renomear, claro e escuro, 1440
     await rodando.p.locator('#faixa-esteira').getByRole('button', { name: 'Cancelar card', exact: true }).click();
     await rodando.p.getByRole('button', { name: 'Confirmar: cancelar o card?' }).waitFor();
     await foto(rodando.p, `cancelar-no-menu-${sufixo}`);
-    // Parado: espera você, com a nota e o Retomar.
+    // Stopped: waits for you, with the note and Resume.
     const parado = await abrir(t, DO_CARD, { largura, altura, preparar: async (p) => { await escuro(p); await stubEsteira({ card: PARADO })(p); } });
     await parado.p.locator('#esteira-ponta .es-retomar', { hasText: 'ou escreva abaixo o que mudar' }).waitFor();
     await foto(parado.p, `card-parado-${sufixo}`);
-    // Renomear na barra (no celular, a barra é a gaveta).
+    // Rename in the bar (on mobile, the bar is the drawer).
     const r = await abrir(t, `/conversa?agente=financas&abrir=${ID(3)}`, { largura, altura, preparar: escuro });
     if (largura < 760) { await r.p.locator('#sb-abrir').click(); await r.p.locator('.hist-item', { hasText: 'Fechar o mês' }).waitFor({ state: 'visible' }); }
     else await r.p.locator('.hist-item', { hasText: 'Fechar o mês' }).hover();
@@ -3860,8 +3860,8 @@ test('fotos: card parado, Cancelar card no menu e renomear, claro e escuro, 1440
   }
 });
 
-// ---- Agentes iguais, item 1: a fila igual em todo agente, com anexo no item e o clipe livre durante o turno ----
-// Agentes de id inventado: um comum e um com esteira. Nenhum nome de agente decide nada. Prints: FILA_FOTOS=<pasta>.
+// ---- Equal agents, item 1: the same queue in every agent, with attachment on the item and the clip free during the turn ----
+// Invented id agents: a common one and one with a pipeline. No agent name decides anything. Screenshots: FILA_FOTOS=<folder>.
 const FILA_FOTOS = process.env.FILA_FOTOS;
 const fotoDaFila = async (p, nome) => {
   if (!FILA_FOTOS) return;
@@ -3872,7 +3872,7 @@ const fotoDaFila = async (p, nome) => {
   await p.screenshot({ path: join(FILA_FOTOS, `${nome}-390.png`) });
   await p.setViewportSize({ width: largura, height: 900 }); await p.waitForTimeout(150);
 };
-// Uma imagem de verdade (um pedaço da própria tela), para a miniatura aparecer no print.
+// A real image (a piece of the screen itself), for the thumbnail to appear in the screenshot.
 const pngDaFila = async (p) => ({ name: 'tela.png', mimeType: 'image/png', buffer: await p.screenshot({ clip: { x: 0, y: 0, width: 320, height: 200 } }) });
 const COMUM_INVENTADO = { 'zq-ajudante-4': { personagem: 'financas', instrucoes: '', contas: [], nome: 'Ajudante', faz: 'Ajuda no que vier', criadoEm: '2026-12-06T00:00:00Z' } };
 const DEV_INVENTADO = { 'zq-obra-8': { personagem: 'trabalho', instrucoes: '', contas: [], nome: 'Obra', faz: 'Do pedido à PR', criadoEm: '2026-12-06T00:00:00Z', esteira: { etapas: { grill: true, produto: true, dev: true } } } };
@@ -3884,7 +3884,7 @@ test('fila igual (comum, agente inventado): clipe livre no turno, 2 itens com an
   await r.p.locator('#pedido').fill('Monte o relatório do mês');
   await r.p.locator('#enviar').click();
   await r.p.locator('.cv-msg.digitando').waitFor();
-  // O clipe fica livre com o agente trabalhando.
+  // The clip stays free with the agent working.
   assert.equal(await r.p.locator('#anexar').isDisabled(), false, 'clipe livre durante o turno');
   await r.p.locator('#arquivo').setInputFiles(await pngDaFila(r.p));
   await r.p.locator('#anexos .cv-anexo.ok').waitFor();
@@ -3899,17 +3899,17 @@ test('fila igual (comum, agente inventado): clipe livre no turno, 2 itens com an
   await itens.nth(1).waitFor();
   assert.equal(await itens.count(), 2);
   assert.match(await itens.nth(0).innerText(), /Use esta tela como base[\s\S]*PNG[\s\S]*tela/);
-  // O localStorage guarda só a referência do arquivo no servidor.
+  // localStorage keeps only the reference to the file on the server.
   const guardado = await r.p.evaluate(() => Object.entries(localStorage).filter(([k]) => k.startsWith('vb:fila:')).map(([, v]) => JSON.parse(v))[0]);
   assert.equal(guardado.itens.length, 2);
   assert.deepEqual(Object.keys(guardado.itens[0].anexos[0]).sort(), ['bytes', 'formato', 'salvo']);
   assert.match(guardado.itens[0].anexos[0].salvo, /^recebido-\d{4}-\d\d-\d\d-tela.*\.png$/);
   assert.deepEqual(guardado.itens[1].anexos, []);
-  // Clicar abre as três ações, as mesmas da conversa de card.
+  // Clicking opens the three actions, the same as the card conversation.
   await itens.nth(0).locator('.cv-fila-bolha').click();
   assert.deepEqual(await itens.nth(0).locator('.cv-fila-acoes button').allTextContents(), ['Rodar agora', 'Editar', 'Tirar']);
   await fotoDaFila(r.p, 'fila-2-itens-comum');
-  // Tirar o segundo; Editar o primeiro: texto e anexo voltam ao campo.
+  // Remove the second; Edit the first: text and attachment return to the field.
   await itens.nth(1).locator('.cv-fila-bolha').click();
   await itens.nth(1).locator('.cv-fila-tirar').click();
   await r.p.waitForFunction(() => document.querySelectorAll('#fila-envio .cv-fila-item').length === 1);
@@ -3918,7 +3918,7 @@ test('fila igual (comum, agente inventado): clipe livre no turno, 2 itens com an
   assert.equal(await r.p.locator('#pedido').inputValue(), 'Use esta tela como base');
   await r.p.locator('#anexos .cv-anexo.ok').waitFor();
   assert.equal(await r.p.locator('#fila-envio').isHidden(), true);
-  // De volta à fila, e o turno acaba: o item sai com o anexo.
+  // Back to the queue, and the turn ends: the item leaves with the attachment.
   await r.p.keyboard.press('Enter');
   await itens.first().waitFor();
   const antes = r.envios.length;
@@ -3953,7 +3953,7 @@ test('fila (comum, agente inventado): Editar o item do meio e mandar de novo o d
   await itens.nth(2).waitFor();
   assert.deepEqual(await textos(), ['Primeiro', 'Segundo, corrigido', 'Terceiro']);
   await foto(r.p, 'fila-editar-mantem-lugar.png');
-  // A ordem vale também no envio: o turno acaba e os três saem nessa ordem.
+  // The order also holds on sending: the turn ends and the three leave in that order.
   const antes = r.envios.length;
   for (let n = 1; n <= 4; n++) {
     soltas.shift()?.();
@@ -4011,14 +4011,14 @@ test('fila igual (card de agente inventado com esteira): clipe livre, a foto vai
   await naFila.locator('.cv-fila-card').click();
   assert.deepEqual(await naFila.locator('.cv-fila-acoes button').allTextContents(), ['Rodar agora', 'Editar', 'Tirar'], 'as mesmas ações da fila do chat comum');
   await fotoDaFila(r.p, 'fila-1-item-com-anexo-card');
-  // Tirar: vai o aviso para ele desconsiderar, a mensagem fica riscada e sai da fila.
+  // Remove: the notice to disregard goes, the message is struck through and leaves the queue.
   await naFila.locator('.cv-fila-tirar').click();
   for (let i = 0; i < 50 && mensagens().length < 2; i++) await r.p.waitForTimeout(50);
   assert.match(mensagens()[1].corpo.texto, /^Tirei da fila a mensagem anterior: «Use esta tela como base»\. Desconsidere/);
   assert.equal(mensagens()[1].corpo.anexos, undefined);
   await r.p.locator('.cv-msg.user.tirada', { hasText: 'Use esta tela como base' }).waitFor();
   await r.p.locator('.cv-msg.user', { hasText: 'Tirei da fila a mensagem anterior' }).waitFor();
-  // Editar: o mesmo aviso, e o texto volta ao campo.
+  // Edit: the same notice, and the text returns to the field.
   await r.p.locator('#pedido').fill('Botão azul');
   await r.p.keyboard.press('Enter');
   const azul = r.p.locator('.cv-msg.user.na-fila', { hasText: 'Botão azul' });
@@ -4028,7 +4028,7 @@ test('fila igual (card de agente inventado com esteira): clipe livre, a foto vai
   for (let i = 0; i < 50 && mensagens().length < 4; i++) await r.p.waitForTimeout(50);
   assert.match(mensagens()[3].corpo.texto, /^Tirei da fila a mensagem anterior: «Botão azul»/);
   await r.p.waitForFunction(() => document.querySelector('#pedido').value === 'Botão azul');
-  // Rodar agora: o mesmo Esc, ele para e te ouve; a mensagem não vai de novo.
+  // Run now: the same Esc, it stops and listens; the message does not go again.
   await r.p.keyboard.press('Enter');
   const deNovo = r.p.locator('.cv-msg.user.na-fila', { hasText: 'Botão azul' });
   await deNovo.waitFor();
@@ -4041,10 +4041,10 @@ test('fila igual (card de agente inventado com esteira): clipe livre, a foto vai
   assert.deepEqual(r.erros, []);
 });
 
-// ---- Agentes iguais: a mensagem do meio do turno no Claude Code, como no Claude Code de verdade ----
-// Agente de id inventado. O que se escreve com o turno em curso vai ao processo e fica tracejado até ele ler (o passo `lida`); lido,
-// vira fala ali: o bloco do que ele fez até ler fecha em cima dela, e a resposta a ela e o resto do trabalho vêm embaixo, em blocos
-// novos (partes-do-turno.mjs). Esc sem texto corta o passo; Esc com texto corta e manda. Prints: MEIO_FOTOS=<pasta>.
+// ---- Equal agents: the midway message in Claude Code, as in real Claude Code ----
+// Invented id agent. What is written with the turn in progress goes to the process and stays dashed until it reads (the `lida` step); read,
+// it becomes speech there: the block of what it did until reading closes above it, and the reply to it and the rest of the work come below, in new
+// blocks (partes-do-turno.mjs). Esc without text cuts the step; Esc with text cuts and sends. Screenshots: MEIO_FOTOS=<folder>.
 const MEIO_FOTOS = process.env.MEIO_FOTOS;
 const fotoDoMeio = async (p, nome) => {
   if (!MEIO_FOTOS) return;
@@ -4058,13 +4058,13 @@ const fotoDoMeio = async (p, nome) => {
   await p.setViewportSize({ width: 1440, height: 900 }); await p.waitForTimeout(150);
 };
 const OUVINTE = { 'zq-ouvinte-5': { personagem: 'ideias', instrucoes: '', contas: [], nome: 'Ouvinte', faz: 'Trabalha no repo', criadoEm: '2026-12-06T00:00:00Z' } };
-// Passos ao vivo de mentira: o turno com um passo rodando; `lida(id)` põe o passo `lida` na próxima leitura.
+// Pretend live steps: the turn with a running step; `lida(id)` puts the `lida` step on the next read.
 function passosDoMeio() {
   const lote = [{ tipo: 'inicio' }, { tipo: 'passo', fase: 'inicio', id: 'a', rotulo: 'Rodando um comando', detalhe: 'npm test' }];
   return {
     lote,
     lida: (id) => lote.push({ tipo: 'passo', fase: 'fim', id: 'a', rotulo: 'Rodando um comando', ms: 900, ok: true }, { tipo: 'lida', id }, { tipo: 'passo', fase: 'inicio', id: `b-${id}`, rotulo: 'Lendo arquivos', detalhe: 'CHANGELOG.md' }),
-    // A resposta à mensagem (o texto que ele escreve antes da próxima ferramenta) e a ferramenta seguinte.
+    // The reply to the message (the text it writes before the next tool) and the next tool.
     respondeu: (texto, id) => lote.push({ tipo: 'passo', fase: 'fim', id: `b-${id}`, rotulo: 'Lendo arquivos', ms: 400, ok: true }, { tipo: 'texto', texto }, { tipo: 'passo', fase: 'inicio', id: `c-${id}`, rotulo: 'Editando arquivos', detalhe: 'CHANGELOG.md' }),
     rota: (rota) => {
       const desde = new URL(rota.request().url()).searchParams.get('desde');
@@ -4083,7 +4083,7 @@ async function abrirOuvinte(t) {
   await r.p.locator('.cv-msg.digitando .cv-cartao').waitFor();
   return { ...r, passos, soltar: (x) => soltar(x) };
 }
-// A ordem do que está na conversa: o papel, o texto e se é o bloco do turno.
+// The order of what is in the conversation: the role, the text and whether it is the turn block.
 const ordem = (p) => p.locator('#conversa > .cv-msg').evaluateAll((ns) => ns.map((n) => (n.classList.contains('digitando') ? 'bloco' : `${n.classList.contains('user') ? 'eu' : 'ele'}: ${n.querySelector('.cv-texto, .cv-corpo')?.innerText.split('\n')[0].trim()}`)));
 
 test('meio do turno (Claude Code, agente inventado): a mensagem vai ao turno, fica tracejada até ele ler e então fica embaixo do que ele já fez, com a resposta e o resto depois', { ...sem, timeout: 90_000 }, async (t) => {
@@ -4103,8 +4103,8 @@ test('meio do turno (Claude Code, agente inventado): a mensagem vai ao turno, fi
   assert.deepEqual(await naFila.locator('.cv-fila-acoes button').allTextContents(), ['Rodar agora', 'Editar', 'Tirar'], 'o mesmo item da fila');
   await naFila.locator('.cv-fila-card').click();
   await fotoDoMeio(r.p, 'meio-1-esperando');
-  // Ele leu: a dica sai e a mensagem fica embaixo do bloco do que ele fez até ali (fechado, "1 passo"); o trabalho segue num
-  // bloco novo, embaixo dela. Nada sobe para cima do bloco.
+  // It read: the hint leaves and the message stays below the block of what it did until then (closed, "1 step"); the work goes on in a
+  // new block, below it. Nothing moves above the block.
   r.passos.lida('m1');
   await r.p.locator('.cv-msg.user.na-fila').waitFor({ state: 'detached' });
   assert.deepEqual(await ordem(r.p), ['eu: Arrume o README', 'ele: ', 'eu: E o CHANGELOG também', 'bloco']);
@@ -4114,12 +4114,12 @@ test('meio do turno (Claude Code, agente inventado): a mensagem vai ao turno, fi
   assert.equal(await antes.locator('.cv-corpo').isHidden(), true, 'sem balão vazio');
   assert.equal(await r.p.locator('.cv-msg.digitando .cv-cartao').count(), 1, 'o bloco vivo segue embaixo dela');
   await fotoDoMeio(r.p, 'meio-2-lida');
-  // A resposta a ela: texto à vista, fora do "Ver passos", antes do próximo bloco.
+  // The reply to it: text in view, outside "See steps", before the next block.
   r.passos.respondeu('Estou no README; o CHANGELOG entra já.', 'm1');
   await r.p.locator('#conversa > .cv-msg.assistant:not(.digitando)', { hasText: 'Estou no README' }).waitFor();
   assert.deepEqual(await ordem(r.p), ['eu: Arrume o README', 'ele: ', 'eu: E o CHANGELOG também', 'ele: Estou no README; o CHANGELOG entra já.', 'bloco']);
   await fotoDoMeio(r.p, 'meio-3-respondeu');
-  // O turno acaba: a resposta final entra embaixo, e a ordem fica a mesma que a conversa gravada.
+  // The turn ends: the final reply goes in below, and the order stays the same as the stored conversation.
   r.soltar({ mensagem: 'Arrumei os dois.', noMeio: [{ id: 'm1', texto: 'E o CHANGELOG também', quando: T }] });
   await r.p.locator('.cv-msg.assistant', { hasText: 'Arrumei os dois.' }).waitFor();
   assert.deepEqual(await ordem(r.p), ['eu: Arrume o README', 'ele: ', 'eu: E o CHANGELOG também', 'ele: Estou no README; o CHANGELOG entra já.', 'ele: Arrumei os dois.']);
@@ -4156,7 +4156,7 @@ test('meio do turno: a página que abre com o turno rodando (F5) põe a mensagem
   await r.p.locator('.cv-msg.digitando .cv-cartao').waitFor();
   await r.p.locator('.cv-msg.user', { hasText: 'E o CHANGELOG também' }).and(r.p.locator(':not(.na-fila)')).waitFor();
   assert.deepEqual(await ordem(r.p), ['eu: Arrume o README', 'ele: ', 'eu: E o CHANGELOG também', 'bloco', 'eu: Ainda não lida'], 'a lida no lugar em que ele a leu; a que espera, depois do bloco vivo');
-  // O servidor gravou a troca na ordem do tempo (troca-do-turno.mjs) e largou o turno.
+  // The server stored the exchange in time order (troca-do-turno.mjs) and dropped the turn.
   gravada.mensagens = [{ role: 'user', texto: 'Arrume o README' }, { role: 'assistant', texto: '' }, { role: 'user', texto: 'E o CHANGELOG também', quando: T }, { role: 'assistant', texto: 'Arrumei os dois.' }];
   vivo = false;
   await r.p.locator('.cv-msg.assistant', { hasText: 'Arrumei os dois.' }).waitFor({ timeout: 20_000 });
@@ -4175,22 +4175,22 @@ test('meio do turno: Esc sem texto corta o passo para ele ler; Esc com texto cor
   await r.p.locator('.cv-msg.user.na-fila.no-meio').waitFor();
   await r.p.locator('#pedido').focus();
   await r.p.keyboard.press('Escape');
-  // A conversa vem do POST do Enter (já gravado): r.frente só é preenchido depois que a rota responde.
+  // The conversation comes from the Enter POST (already stored): r.frente is only filled after the route answers.
   assert.deepEqual((await esperarPost(r, '/api/claude-code/na-frente')).corpo, { conversa: r.meio[0].conversa });
   await pensandoLogoDepois(r.p, 'Use a versão 2');
   assert.doesNotMatch(await r.p.locator('#conversa').innerText(), SEM_AVISO_DE_PARADA);
   await fotoDoMeio(r.p, 'meio-3-esc');
   r.passos.lida('m1');
   await r.p.waitForTimeout(600);
-  await pensandoLogoDepois(r.p, 'Use a versão 2'); // o passo `lida` acha a leitura já feita
-  // Esc com texto: vai com `agora`, e já entra cheia, com o "pensando" embaixo.
+  await pensandoLogoDepois(r.p, 'Use a versão 2'); // the `lida` step finds the reading already done
+  // Esc with text: goes with `agora`, and already enters full, with the "thinking" below.
   await r.p.locator('#pedido').fill('Pare e rode só o lint');
   await r.p.keyboard.press('Escape');
   for (let i = 0; i < 50 && r.meio.length < 2; i++) await r.p.waitForTimeout(50);
   assert.equal(r.meio[1].agora, true); assert.equal(r.meio[1].texto, 'Pare e rode só o lint');
   await pensandoLogoDepois(r.p, 'Pare e rode só o lint');
   assert.equal(r.posts.some((x) => x.url === '/api/claude-code/cancelar'), false, 'nada foi parado de vez');
-  // Tirar: o aviso vai pelo mesmo caminho e a mensagem fica riscada.
+  // Remove: the notice goes by the same path and the message is struck through.
   await r.p.locator('#pedido').fill('Mude o título');
   await r.p.keyboard.press('Enter');
   const titulo = r.p.locator('.cv-msg.user.na-fila', { hasText: 'Mude o título' });
@@ -4212,12 +4212,12 @@ test('meio do turno: o que ele não leu, ou o que chegou com o turno fechando, r
   await r.p.locator('#pedido').fill('Não lida');
   await r.p.keyboard.press('Enter');
   await r.p.locator('.cv-msg.user.na-fila.no-meio').waitFor();
-  // O servidor já não ouve (o turno fechava): vai para a fila local.
+  // The server no longer listens (the turn was closing): goes to the local queue.
   r.responderMeio(() => ({ entregue: false }));
   await r.p.locator('#pedido').fill('Tarde demais');
   await r.p.keyboard.press('Enter');
   await r.p.locator('#fila-envio .cv-fila-item', { hasText: 'Tarde demais' }).waitFor();
-  // Acaba com a primeira sem ler: ela sai da conversa, vai para a frente da fila, e as duas rodam em ordem.
+  // Ends without reading the first: it leaves the conversation, goes to the front of the queue, and both run in order.
   r.travarClaude(null);
   r.soltar({ mensagem: 'Feito o README.', naoLidas: [{ id: 'm1', texto: 'Não lida', quando: T }] });
   for (let i = 0; i < 100 && r.claude.length < 3; i++) await r.p.waitForTimeout(50);
@@ -4228,7 +4228,7 @@ test('meio do turno: o que ele não leu, ou o que chegou com o turno fechando, r
   assert.deepEqual(r.erros, []);
 });
 
-// 22 dez 2026, na Prospecção em produção: parou com a mensagem do meio sem resposta, e ela ficou presa na fila com "Retomar".
+// 22 Dec 2026, in Prospecting in production: it stopped with the midway message unanswered, and it stayed stuck in the queue with "Resume".
 for (const caso of ['lida', 'esperando', 'a caminho']) test(`meio do turno: Parar com a mensagem ${caso} e sem resposta: ela desce para baixo do Parado e roda sozinha`, { ...sem, timeout: 90_000 }, async (t) => {
   const r = await abrirOuvinte(t);
   let chegar; const caminho = new Promise((ok) => { chegar = ok; });
@@ -4252,7 +4252,7 @@ for (const caso of ['lida', 'esperando', 'a caminho']) test(`meio do turno: Para
   assert.deepEqual(r.erros, []);
 });
 
-// ---- reinício do painel no meio de um turno do chat (retomar-chat.mjs), num agente de id inventado ----
+// ---- dashboard restart in the middle of a chat turn (retomar-chat.mjs), on an invented id agent ----
 const RETOMA = { 'zq-retoma-9': { personagem: 'financas', instrucoes: '', contas: [], nome: 'Relatórios', faz: 'Lê e resume relatórios', criadoEm: '2026-12-05T00:00:00Z' } };
 const PEDIDO_RETOMADO = 'Lê o relatório de novembro e resume os gastos por área';
 const PASSOS_RETOMADOS = [
@@ -4305,7 +4305,7 @@ for (const [largura, altura] of [[1440, 900], [390, 844]]) {
   });
 }
 
-// ---- fila em duas abas: as ações acham o item pelo id e a outra aba redesenha pelo evento `storage` (agente de id inventado) ----
+// ---- queue in two tabs: the actions find the item by id and the other tab redraws by the `storage` event (invented id agent) ----
 test('fila em duas abas: a outra aba vê a fila mudar sem recarregar, e Tirar/Editar acham o item pelo id, não pela posição', { ...sem, timeout: 90_000 }, async (t) => {
   const conversaDaFila = { id: ID(81), titulo: 'Relatório do mês', agente: 'zq-ajudante-4', mensagens: msg('o relatório de outubro') };
   const r = await abrir(t, `/conversa?agente=zq-ajudante-4&abrir=${ID(81)}`, { maisAgentes: COMUM_INVENTADO, extras: [conversaDaFila] });
@@ -4320,22 +4320,22 @@ test('fila em duas abas: a outra aba vê a fila mudar sem recarregar, e Tirar/Ed
   for (const texto of ['um', 'dois', 'três']) { await r.p.locator('#pedido').fill(texto); await r.p.keyboard.press('Enter'); }
   const naFila = (p) => p.locator('#fila-envio .cv-fila-item .cv-fila-texto').allTextContents();
   await r.p.waitForFunction(() => document.querySelectorAll('#fila-envio .cv-fila-item').length === 3);
-  // A outra aba recebe a fila pelo `storage`, sem recarregar, com o mesmo id em cada item.
+  // The other tab receives the queue by `storage`, without reload, with the same id on each item.
   await outra.waitForFunction(() => document.querySelectorAll('#fila-envio .cv-fila-item').length === 3);
   assert.deepEqual(await outra.locator('#fila-envio .cv-fila-item').evaluateAll((ns) => ns.map((n) => n.dataset.id)), await r.p.locator('#fila-envio .cv-fila-item').evaluateAll((ns) => ns.map((n) => n.dataset.id)));
-  // A outra aba abre o "três" (posição 2); nesta, o "um" sai. Lá, o desenho acompanha e o "três" segue aberto.
+  // The other tab opens "three" (position 2); in this one, "one" leaves. There, the drawing follows and "three" stays open.
   await outra.locator('#fila-envio .cv-fila-item').nth(2).locator('.cv-fila-bolha').click();
   await r.p.locator('#fila-envio .cv-fila-item').nth(0).locator('.cv-fila-bolha').click();
   await r.p.locator('#fila-envio .cv-fila-item').nth(0).locator('.cv-fila-tirar').click();
   await outra.waitForFunction(() => document.querySelectorAll('#fila-envio .cv-fila-item').length === 2);
   assert.deepEqual((await naFila(outra)).map((x) => x.trim()), ['dois', 'três']);
   assert.match(await outra.locator('#fila-envio .cv-fila-item.aberto').innerText(), /três/, 'o aberto é o mesmo item, não a mesma posição');
-  // Editar na outra aba leva o "três" (e não o que estiver na posição antiga) ao campo dela; aqui, a fila fica só com o "dois".
+  // Editing in the other tab takes "three" (and not whatever is at the old position) to its field; here, the queue keeps only "two".
   await outra.locator('#fila-envio .cv-fila-item.aberto .cv-fila-editar').click();
   assert.equal(await outra.locator('#pedido').inputValue(), 'três');
   await r.p.waitForFunction(() => document.querySelectorAll('#fila-envio .cv-fila-item').length === 1);
   assert.deepEqual((await naFila(r.p)).map((x) => x.trim()), ['dois']);
-  // O item que a outra aba já tirou não faz nada aqui: a ação acha pelo id e não acha.
+  // The item the other tab already removed does nothing here: the action looks up by id and does not find it.
   const sobrou = await r.p.evaluate(async (conversa) => { const { criarFilas } = await import('/fila-envio.mjs'); const f = criarFilas(); return { tirou: f.tirar(conversa, 'id-que-nao-existe'), itens: f.itens(conversa).map((i) => i.texto) }; }, ID(81));
   assert.deepEqual(sobrou, { tirou: null, itens: ['dois'] });
   await fotoDaFila(r.p, 'fila-duas-abas');
@@ -4343,7 +4343,7 @@ test('fila em duas abas: a outra aba vê a fila mudar sem recarregar, e Tirar/Ed
   assert.deepEqual([...r.erros, ...errosDaOutra], []);
 });
 
-// ---- mensagens do meio que o agente não leu, gravadas depois da resposta: a página que abre depois as mostra com Mandar ----
+// ---- midway messages the agent did not read, stored after the reply: the page opening later shows them with Send ----
 test('não lidas na conversa: ficam no fim, tracejadas, com Mandar; Mandar as manda e elas saem da conversa gravada', { ...sem, timeout: 90_000 }, async (t) => {
   const conversa = { id: ID(82), titulo: 'Relatório do mês', agente: 'zq-ajudante-4', mensagens: [
     { role: 'user', texto: 'Monte o relatório do mês', quando: T }, { role: 'assistant', texto: 'Montei o relatório.', quando: T + 60_000 },
@@ -4367,7 +4367,7 @@ test('não lidas na conversa: ficam no fim, tracejadas, com Mandar; Mandar as ma
   assert.deepEqual(r.erros, []);
 });
 
-// ---------- teste real do chat (20 dez): Parar, turno que falha, csrf depois do reinício, linha da retomada, dica da fila ----------
+// ---------- real chat test (20 Dec): Stop, failing turn, csrf after restart, resume line, queue hint ----------
 const PRINTS_TESTE_REAL = process.env.CHAT_TESTE_REAL_FOTOS;
 const fotoReal = async (p, nome) => { if (!PRINTS_TESTE_REAL) return; mkdirSync(PRINTS_TESTE_REAL, { recursive: true }); await p.screenshot({ path: join(PRINTS_TESTE_REAL, nome) }); };
 const esperarEnvios = async (r, n) => { for (let i = 0; i < 100 && r.envios.length < n; i++) await r.p.waitForTimeout(50); return r.envios.length; };
@@ -4386,16 +4386,16 @@ test('Parar com item na fila (OpenClaw): a fila não roda sozinha; mensagem nova
   assert.match(await itens.nth(1).innerText(), /Na fila/);
   await r.p.locator('#cancelar').click();
   await r.p.locator('.cv-msg.assistant').last().waitFor();
-  soltar(); // o servidor larga o turno parado
+  soltar(); // the server drops the stopped turn
   await r.p.waitForTimeout(1500);
   assert.equal(r.envios.length, 1, 'depois do Parar nada da fila foi');
   await r.p.locator('#fila-envio .cv-fila-parada', { hasText: 'Você parou. A fila espera.' }).waitFor();
   assert.equal(await r.p.locator('#fila-envio .cv-fila-item:not(.cv-fila-parada)').count(), 2);
-  // "_Parado a pedido._" sai em itálico, sem os sublinhados.
+  // "_Parado a pedido._" comes out in italic, without the underscores.
   const parado = r.p.locator('.cv-msg.assistant').last();
   assert.doesNotMatch(await parado.innerText(), /_Parado/);
   assert.equal(await parado.locator('em', { hasText: 'Parado a pedido.' }).count(), 1);
-  // Mensagem nova: vai, e a fila anda depois dela.
+  // New message: goes, and the queue moves after it.
   r.travar(null);
   await r.p.locator('#pedido').fill('Na verdade, só o resumo');
   await r.p.keyboard.press('Enter');
@@ -4439,13 +4439,13 @@ test('turno que falha: a mensagem e os itens da fila ficam na conversa, sem resp
   for (const texto of ['Separe o que é fixo', 'E mande para a Ana']) { await r.p.locator('#pedido').fill(texto); await r.p.keyboard.press('Enter'); }
   await r.p.locator('#fila-envio .cv-fila-item').nth(1).waitFor();
   r.travar(null); soltar();
-  // O primeiro da fila falha: fica na conversa, e a fila para com o segundo.
+  // The first of the queue fails: stays in the conversation, and the queue stops with the second.
   const semResposta = r.p.locator('#conversa .cv-msg.user.nao-lida');
   await semResposta.first().waitFor();
   assert.equal(await semResposta.innerText(), 'Separe o que é fixo');
   await r.p.locator('#fila-envio .cv-fila-parada', { hasText: 'A fila parou depois de um erro.' }).waitFor();
   assert.match(await r.p.locator('#conversa .cv-mandar').innerText(), /Sem resposta: Esse modelo saiu do ar\. Escolha outro no seletor\./);
-  // Retomar: o segundo falha também, e nada se perde (antes, um dos dois sumia).
+  // Resume: the second fails too, and nothing is lost (before, one of the two vanished).
   await r.p.locator('#fila-envio .cv-fila-parada button', { hasText: 'Retomar' }).click();
   await r.p.waitForFunction(() => document.querySelectorAll('#conversa .cv-msg.user.nao-lida').length === 2);
   assert.deepEqual(await semResposta.allInnerTexts(), ['Separe o que é fixo', 'E mande para a Ana']);
@@ -4460,7 +4460,7 @@ test('turno que falha: a mensagem e os itens da fila ficam na conversa, sem resp
   await fotoReal(r.p, 'sem-resposta-390.png');
   assert.ok(await r.p.evaluate(() => document.documentElement.scrollWidth <= 390), 'sem rolagem lateral em 390');
   await r.p.setViewportSize({ width: 1440, height: 900 });
-  // Tentar de novo: as duas vão, na ordem, e saem da marca.
+  // Try again: both go, in order, and leave the mark.
   falhar = false;
   await pe.locator('.cv-continuar-botao', { hasText: 'Tentar de novo' }).click();
   assert.equal(await esperarEnvios(r, 3), 3);
@@ -4499,7 +4499,7 @@ test('painel reiniciou (csrf novo): a mensagem não some; a página pega o csrf 
   assert.match(r.envios[0].texto, /Monte o relatório do mês$/);
   assert.equal(await r.p.locator('#chat-erro').isHidden(), true, 'nada de "Reabra a página"');
   assert.equal(await r.p.locator('#conversa .cv-msg.user.nao-lida').count(), 0);
-  // O servidor marca o 403 do csrf, para a página saber que é ele.
+  // The server marks the csrf 403, for the page to know it is that.
   const cookie = (await r.ctx.cookies())[0];
   const resp = await fetch(r.url + '/api/agente/mensagem', { method: 'POST', headers: { 'content-type': 'application/json', 'x-painel-csrf': 'velho', cookie: `${cookie.name}=${cookie.value}` }, body: '{}' });
   assert.equal(resp.status, 403);
@@ -4534,18 +4534,18 @@ test('painel reiniciou no meio do turno: a linha "Retomei de onde parei" aparece
   assert.deepEqual(r.erros, []);
 });
 
-// ---- aprovação no chat (20 dez): o pedido do WhatsApp do OpenClaw ficava só no sino ----
-// O pedido como o registro grava (nome e número inventados). O evento do turno sai de eventoDaAprovacao, o mesmo do plugin; a
-// lista do servidor, de publica(): é o que /api/aprovacoes devolve.
+// ---- approval in chat (20 Dec): the OpenClaw WhatsApp request stayed only in the bell ----
+// The request as the registry writes it (invented name and number). The turn event comes from eventoDaAprovacao, the same as the plugin's; the
+// server list, from publica(): it is what /api/aprovacoes returns.
 const ZAP_ID = 'c0ffee00c0ffee01';
 const pedidoDoZap = (extra = {}) => ({ id: ZAP_ID, agente: 'ana', sessao: ID(1), chave: `agent:ana:explicit:${ID(1)}`, tool: 'whatsapp_ana__acao_enviar_mensagem', titulo: 'Você quer mandar esta mensagem no WhatsApp?', onde: 'Seu WhatsApp',
   detalhes: [['Para', 'Fulano Teste, +55 11 90000-0000'], ['Mensagem', 'que horas vamos?']], criado: Date.now(), expira: Date.now() + 30 * 60_000, estado: 'pendente', ...extra });
-// /api/aprovacoes?conversa= devolve `lista()`; /decidir responde aceito e anota o pedido.
+// /api/aprovacoes?conversa= returns `lista()`; /decidir answers accepted and notes the request.
 const rotasDeAprovacao = (lista, decididas) => async (p) => {
   await p.route('**/api/aprovacoes?conversa=**', (rota) => rota.fulfill({ contentType: 'application/json', body: JSON.stringify({ aprovacoes: lista().map(publica) }) }));
   await p.route('**/api/aprovacoes/decidir', (rota) => { const c = rota.request().postDataJSON(); decididas.push(c); rota.fulfill({ contentType: 'application/json', body: JSON.stringify({ aprovacao: publica(pedidoDoZap({ id: c.id, estado: c.decisao === 'aceitar' ? 'aceito' : 'recusado', decidido: Date.now() })) }) }); });
 };
-// O clique no Aceitar do sino ou da Equipe, que a aba anota antes de ir à conversa (decidir-aprovacao.mjs).
+// The click on Accept in the bell or Team, which the tab notes before going to the conversation (decidir-aprovacao.mjs).
 const comClique = (preparar, decisao = 'aceitar') => async (p) => { await p.addInitScript(([id, d]) => sessionStorage.setItem('revy-decisao', `${id} ${d}`), [ZAP_ID, decisao]); await preparar(p); };
 const mensagensAoAgente = (r) => r.posts.filter((x) => ['/api/agente/mensagem', '/api/claude-code/mensagem'].includes(x.url)).map((x) => x.corpo.texto);
 const esperarQue = async (r, f) => { for (let i = 0; i < 80 && !f(); i++) await r.p.waitForTimeout(50); };
@@ -4564,7 +4564,7 @@ for (const [quem, caminho, extras] of [['Revy', '/conversa', {}], ['agente inven
     await r.p.locator('#pedido').fill('manda uma mensagem pro Fulano no whatsapp perguntando que horas vamos');
     await r.p.locator('#enviar').click();
     await r.p.locator('.cv-msg.digitando .cv-cartao').waitFor();
-    // O pedido chega como o plugin grava: o evento de eventoDaAprovacao, ida e volta por JSON (o arquivo de passos).
+    // The request arrives as the plugin writes: the eventoDaAprovacao event, round trip through JSON (the steps file).
     lote.push(JSON.parse(JSON.stringify(eventoDaAprovacao(pedidoDoZap()))), { tipo: 'passo', fase: 'fim', id: 'z', tool: 'whatsapp_ana__acao_enviar_mensagem', rotulo: 'Mandando a mensagem no WhatsApp', ms: 90, ok: false });
     const vivo = r.p.locator(`.cv-msg.digitando .cv-aprov[data-id="${ZAP_ID}"]`);
     await vivo.waitFor();
@@ -4578,7 +4578,7 @@ for (const [quem, caminho, extras] of [['Revy', '/conversa', {}], ['agente inven
     assert.equal(await card.count(), 1, 'um cartão só');
     assert.equal(await card.evaluate((c) => !c.closest('.digitando') && c.previousElementSibling?.matches('.cv-msg.assistant')), true, 'abaixo da resposta');
     assert.equal(await card.locator('.cv-aprov-selo').textContent(), 'Precisa da sua aprovação');
-    // Recarregar desenha da conversa gravada: o pedido vai junto da resposta.
+    // Reload draws from the stored conversation: the request goes along with the reply.
     const salva = r.posts.filter((x) => x.url === '/api/conversas/salvar').at(-1);
     assert.deepEqual(salva.corpo.mensagens.at(-1).aprovacoes?.map((a) => [a.id, a.estado]), [[ZAP_ID, 'pendente']]);
     await card.locator('.cv-aprov-sim').click();
@@ -4589,7 +4589,7 @@ for (const [quem, caminho, extras] of [['Revy', '/conversa', {}], ['agente inven
   });
 }
 
-// O caso de produção: a fala gravada não traz o pedido (o passo se perdeu) e ele segue pendente no servidor.
+// The production case: the stored speech does not bring the request (the step was lost) and it stays pending on the server.
 test('pedido pendente que a fala não traz: abrir a conversa desenha o cartão; o Aceitar do sino e da Equipe decide por ele', sem, async (t) => {
   const decididas = [];
   const r = await abrir(t, `/conversa?abrir=${ID(1)}&aprov=${ZAP_ID}&decisao=aceitar`, { preparar: comClique(rotasDeAprovacao(() => [pedidoDoZap()], decididas)) });
@@ -4636,21 +4636,21 @@ test('"sim" digitado: com um pedido pendente aprova pelo cartão; com dois pede 
   const decididas = [];
   const r = await abrir(t, `/conversa?abrir=${ID(1)}`, { preparar: rotasDeAprovacao(() => lista, decididas) });
   await r.p.locator(`#conversa .cv-aprov[data-id="${ZAP_ID}"]`).waitFor();
-  // "ok" e "aceitei" não estão na lista do Telegram: seguem como mensagem e nada é decidido.
+  // "ok" and "accepted" are not on the Telegram list: they go on as a message and nothing is decided.
   for (const texto of ['ok', 'aceitei']) {
     await r.p.locator('#pedido').fill(texto); await r.p.locator('#enviar').click();
     await esperarQue(r, () => mensagensAoAgente(r).includes(texto));
     await r.p.locator('.cv-msg.assistant', { hasText: 'feito' }).nth(mensagensAoAgente(r).length - 1).waitFor();
   }
   assert.deepEqual(decididas, []);
-  // Dois pendentes: nenhum é aprovado e o "sim" fica no campo.
+  // Two pending: none is approved and the "yes" stays in the field.
   lista = [pedidoDoZap(), pedidoDoZap({ id: 'c0ffee00c0ffee02', criado: Date.now() + 1 })];
   await r.p.locator('#pedido').fill('Sim'); await r.p.keyboard.press('Enter');
   await r.p.waitForFunction(() => /2 pedidos esperam o seu sim/.test(document.querySelector('#chat-erro:not([hidden])')?.textContent ?? ''));
   assert.deepEqual(decididas, []);
   assert.equal(await r.p.locator('#pedido').inputValue(), 'Sim');
   assert.deepEqual(mensagensAoAgente(r), ['ok', 'aceitei']);
-  // Um pendente: "sim" aprova pelo cartão, e o agente recebe o "Aprovado" no lugar do "sim".
+  // One pending: "yes" approves through the card, and the agent receives "Approved" in place of the "yes".
   lista = [pedidoDoZap()];
   await r.p.locator('#pedido').fill('sim'); await r.p.keyboard.press('Enter');
   await esperarQue(r, () => mensagensAoAgente(r).length >= 3);
@@ -4659,9 +4659,9 @@ test('"sim" digitado: com um pedido pendente aprova pelo cartão; com dois pede 
   assert.deepEqual(r.erros, []);
 });
 
-// ---- 21 dez: o passo que espera o "sim" não é falha. O turno do gateway em que a busca de ferramenta errou e acertou (um
-// passo bom) e o envio foi barrado esperando o sim: a linha do turno não diz "falharam", e o passo mostra "esperando seu sim".
-// Recusado, o passo diz "recusado"; um erro de verdade no mesmo turno segue "1 falhou". Agente e ids inventados. ----
+// ---- 21 Dec: the step waiting for the "yes" is not a failure. The gateway turn where the tool search erred and succeeded (one
+// good step) and the send was barred waiting for the yes: the turn line does not say "failed", and the step shows "waiting for your yes".
+// Refused, the step says "refused"; a real error in the same turn remains "1 failed". Invented agent and ids. ----
 const PEDIDO_SIM = 'abcdef0123456789';
 const PEDIDO_DO_TURNO = (estado) => ({ id: PEDIDO_SIM, titulo: 'Você quer mandar esta mensagem no WhatsApp?', onde: 'WhatsApp', detalhes: [['Para', 'Contato de teste']], criado: AGORA - 60_000, expira: AGORA + 29 * MIN, estado, decidido: estado === 'pendente' ? null : AGORA - 30_000 });
 const CONVERSA_DO_SIM = (estado, { erro = false } = {}) => ({ id: ID(70), titulo: 'Mandar o recado', agente: 'financas', mensagens: [
@@ -4695,7 +4695,7 @@ test('pedido de sim no turno: a linha do turno não diz "falharam" e o passo mos
   assert.equal(await r.card.locator('.cv-passo', { hasText: 'Procurando a ferramenta' }).count(), 1);
   assert.equal(await r.p.locator(`.cv-aprov[data-id="${PEDIDO_SIM}"]`).count(), 1, 'o cartão do pedido segue embaixo');
   await foto(r.p, 'turno-com-aprovacao-esperando.png');
-  // O Trace do turno: o envio é uma espera, e "Erros" fica em 0.
+  // The turn's Trace: the send is a wait, and "Errors" stays at 0.
   await r.card.locator('.cv-cartao-trace').click();
   const janela = r.p.locator('dialog.tr[open]');
   await janela.waitFor();
@@ -4718,7 +4718,7 @@ test('pedido de sim recusado: o passo diz "recusado", sem "falhou"; um erro de v
   assert.deepEqual(r.erros, []);
 });
 
-// "Sempre deixar" (ops/aprovacao/autonomia.mjs): só no pedido que o servidor marcou; o clique aceita e manda `sempre`.
+// "Always allow" (ops/aprovacao/autonomia.mjs): only on the request the server marked; the click accepts and sends `sempre`.
 const DO_EMAIL = (sempre) => [CONVERSA_DO_SIM('pendente')].map((c) => ({ ...c, mensagens: c.mensagens.map((m) => (m.aprovacoes ? { ...m, aprovacoes: [{ ...PEDIDO_DO_TURNO('pendente'), titulo: 'Você quer mandar um e-mail para ana@exemplo.com?', onde: 'Gmail', detalhes: [['Assunto', 'Orçamento']], ...(sempre && { sempre: true }) }] } : m)) }));
 test('cartão com "Sempre deixar": aceita com sempre: true; sem a marca do servidor o botão não existe', sem, async (t) => {
   for (const largura of [1440, 390]) {
@@ -4738,8 +4738,8 @@ test('cartão com "Sempre deixar": aceita com sempre: true; sem a marca do servi
   assert.equal(await sem2.p.locator('.cv-aprov-sempre').count(), 0);
 });
 
-// O texto das falas seleciona com o mouse, como em qualquer página: arrastar sobre a bolha do dono e sobre a da Revy deixa o
-// texto na seleção (antes do menu do botão direito do app, o problema relatado era a bolha "arrastando" em vez de selecionar).
+// The speeches' text selects with the mouse, as on any page: dragging over the owner's bubble and over Revy's leaves the
+// text in the selection (before the app right-click menu, the reported problem was the bubble "dragging" instead of selecting).
 test('seleção: arrastar o mouse sobre a bolha do dono e sobre a fala da Revy seleciona o texto', sem, async (t) => {
   const PERGUNTA = 'Pode me mandar a lista de vagas abertas desta semana';
   const RESPOSTA = 'Separei as vagas abertas desta semana e deixei os links prontos';
@@ -4750,10 +4750,10 @@ test('seleção: arrastar o mouse sobre a bolha do dono e sobre a fala da Revy s
   const daRevy = r.p.locator('.cv-msg.assistant .cv-corpo', { hasText: RESPOSTA });
   await doDono.waitFor(); await daRevy.waitFor();
   const arrastarSobre = async (alvo, texto) => {
-    // Do começo ao fim do texto: as pontas vêm de um Range sobre o nó de texto, não da caixa da bolha (que tem respiro).
+    // From start to end of the text: the tips come from a Range over the text node, not from the bubble box (which has padding).
     const { x0, x1, y } = await alvo.evaluate((el, t) => {
       const andar = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-      let no; while ((no = andar.nextNode()) && !no.textContent.includes(t)) { /* procura o nó com o texto */ }
+      let no; while ((no = andar.nextNode()) && !no.textContent.includes(t)) { /* looks for the node with the text */ }
       const rg = document.createRange(); const i = no.textContent.indexOf(t); rg.setStart(no, i); rg.setEnd(no, i + t.length);
       const linhas = rg.getClientRects(), a = linhas[0], b = linhas[linhas.length - 1];
       return { x0: a.left + 1, x1: b.right - 1, y: (a.top + a.bottom) / 2, y1: (b.top + b.bottom) / 2 };
@@ -4804,18 +4804,18 @@ test('meio do turno (gateway, agente inventado): a mensagem vai a /api/agente/no
   assert.deepEqual(r.erros, []);
 });
 
-// ---- Mensagem na hora: a fala do dono e o "pensando" entram antes de qualquer resposta do servidor, em todo agente ----
-// A rota fica parada e a tela é conferida antes de soltar. Os agentes daqui têm nome inventado (nenhuma lista de agentes no
-// código decide isso), mais a Revy e o card do Desenvolvedor.
+// ---- Instant message: the owner's speech and the "thinking" enter before any server response, in every agent ----
+// The route stays held and the screen is checked before releasing. The agents here have invented names (no agent list in the
+// code decides this), plus Revy and the Developer card.
 const INVENTADO = { 'quitanda-do-zeca': { personagem: 'financas', instrucoes: '', contas: [], nome: 'Quitanda do Zeca', faz: 'Cuida da quitanda', criadoEm: '2026-12-06T00:00:00Z' } };
 const INVENTADO_COM_ESTEIRA = { 'obra-da-lu': { personagem: 'trabalho', instrucoes: '', contas: [], nome: 'Obra da Lu', faz: 'Do pedido à PR', criadoEm: '2026-12-07T00:00:00Z', esteira: { etapas: { grill: true, produto: true, dev: true } } } };
-// Segura a rota até `soltar()`; `chegou` resolve quando o pedido chega ao navegador. `responder` decide a resposta, já solta.
+// Holds the route until `soltar()`; `chegou` resolves when the request reaches the browser. `responder` decides the response, once released.
 async function segurarRota(p, caminho, responder = (rota) => rota.continue()) {
   let soltar, chegou; const solta = new Promise((ok) => { soltar = ok; }), chegada = new Promise((ok) => { chegou = ok; });
   await p.route((u) => { const x = new URL(u); return x.pathname === caminho && !x.search; }, async (rota) => { chegou(rota.request()); await solta; await responder(rota); });
   return { soltar, chegada };
 }
-// O que está na tela agora: as falas do dono com o texto, se o "pensando" está visível logo depois da última delas, e o campo.
+// What is on screen now: the owner's speeches with the text, whether the "thinking" is visible right after the last of them, and the field.
 const telaDoEnvio = (p, texto) => p.evaluate((texto) => {
   const c = document.getElementById('conversa'), vista = (e) => Boolean(e) && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
   const falas = [...c.querySelectorAll(':scope > .cv-msg.user')].filter((d) => d.querySelector('.cv-corpo')?.textContent.includes(texto) ?? d.textContent.includes(texto));
@@ -4848,14 +4848,14 @@ for (const [quem, caminho, maisAgentes] of [['Revy', '/conversa', undefined], ['
   }
 }
 
-// A conta do Claude ainda sem leitura boa: a conferência vem depois de a fala estar na tela. Logado, segue; sem login, a fala sai,
-// o texto volta ao campo e o motivo aparece.
+// The Claude account still without a good read: the check comes after the speech is on screen. Signed in, goes on; without login, the speech leaves,
+// the text returns to the field and the reason appears.
 test('na hora: com a conta do Claude ainda sendo conferida, a fala e o "pensando" aparecem já; sem login, voltam ao campo com o motivo', { ...sem, timeout: 90_000 }, async (t) => {
   for (const resultado of ['logado', 'expirou']) {
     let segurando = false, soltar; const solta = new Promise((ok) => { soltar = ok; });
     const preparar = async (p) => {
       await p.route((u) => new URL(u).pathname === '/api/agente', async (x) => { const resposta = await x.fetch(), corpo = await resposta.json(); corpo.claudeCode = null; await x.fulfill({ response: resposta, json: corpo }); });
-      // Até o envio a leitura da conta falha (estado desconhecido); no envio, ela fica parada até soltar.
+      // Until sending the account read fails (unknown state); on sending, it stays held until released.
       await p.route((u) => { const x = new URL(u); return x.pathname === '/api/claude-code/estado' && !x.search; }, async (x) => {
         if (!segurando) return x.fulfill({ status: 503, json: { erro: 'ainda lendo' } });
         await solta;
@@ -4890,7 +4890,7 @@ test('na hora: com a conta do Claude ainda sendo conferida, a fala e o "pensando
   }
 });
 
-// O card simulado com a conversa vinda de `msgs`; o envio ao card fica parado (segurarRota) e responde `resposta`.
+// The simulated card with the conversation coming from `msgs`; the send to the card stays held (segurarRota) and answers `resposta`.
 const cardParado = (estado, msgs, resposta) => async (p) => {
   await comMensagens(estado, msgs)(p);
   const s = await segurarRota(p, '/api/esteira/mensagem', (rota) => {
@@ -4913,7 +4913,7 @@ test('na hora: no card sem etapa rodando, a fala, o campo vazio e o "pensando" v
   assert.deepEqual(await telaDoEnvio(r.p, texto), { falas: 1, falaVisivel: true, pensando: true, pensandoDepois: true, campo: '' }, 'antes de soltar a rota');
   assert.match(await r.p.locator('#conversa > .cv-msg.digitando').innerText(), /Pensando…/, 'o mesmo bloco "Pensando…" de toda conversa');
   await foto(r.p, 'na-hora-card.png');
-  // A fala e o "pensando" são os mesmos elementos depois da resposta do servidor e das releituras.
+  // The speech and "thinking" are the same elements after the server response and the rereads.
   await r.p.evaluate(() => { const c = document.getElementById('conversa'); [...c.querySelectorAll(':scope > .cv-msg.user')].at(-1).dataset.marca = 'fala'; c.querySelector(':scope > .cv-msg.digitando').dataset.marca = 'pensando'; });
   r.p.segurado.soltar();
   await esperarPost(r, '/api/esteira/mensagem');
@@ -4932,15 +4932,15 @@ test('na hora: no card sem etapa rodando, a fala, o campo vazio e o "pensando" v
   assert.deepEqual(r.erros, []);
 });
 
-// Em produção (22 dez 2026): a conversa estava sendo relida quando a fala saiu. A leitura, tirada antes do envio, chegou depois, com
-// uma fala nova do agente e sem a do dono; a seguinte trazia a do dono e a desenhava de novo.
+// In production (22 Dec 2026): the conversation was being reread when the speech went out. The read, taken before the send, arrived after, with
+// a new agent speech and without the owner's; the following one brought the owner's and drew it again.
 for (const respondendo of [true, false]) test(`na hora: no card, a leitura que já vinha quando a fala saiu não a mostra duas vezes (${respondendo ? 'servidor testando' : 'card parado'})`, sem, async (t) => {
   const msgs = MENSAGENS_T1(), estado = { card: PRONTO({ qa: null, review: null }) };
   const r = await abrir(t, DO_CARD, { preparar: cardParado(estado, msgs, { entregue: false, respondendo, id: 'm-1' }) });
   await r.p.locator('#faixa-esteira').waitFor({ state: 'visible' });
   await r.p.locator('.cv-msg', { hasText: 'Plano pronto.' }).waitFor();
   const texto = 'os testes passaram?';
-  // A próxima leitura da conversa sai já com a fala nova do agente e só chega depois do envio.
+  // The next conversation read goes out already with the new agent speech and only arrives after the send.
   let soltar, saiu; const solta = new Promise((ok) => { soltar = ok; }), noAr = new Promise((ok) => { saiu = ok; });
   await r.p.route((u) => new URL(u).pathname === '/api/conversas' && /agente=/.test(u), async (rota) => {
     const resposta = await rota.fetch(), corpo = await resposta.json();
@@ -4962,7 +4962,7 @@ for (const respondendo of [true, false]) test(`na hora: no card, a leitura que j
   await r.p.waitForTimeout(3500);
   assert.equal((await telaDoEnvio(r.p, texto)).falas, 1, 'uma fala só');
   assert.deepEqual((await ordemT1(r.p)).filter((x) => x !== 'qa' && x !== 'review').slice(-2), ['Vou rodar os testes.', texto], 'na ordem da conversa gravada');
-  // A mesma frase de outro aparelho é outra mensagem: essa entra.
+  // The same sentence from another device is another message: that one goes in.
   msgs.push(falaT('assistant', 'Passaram.', Date.now()), falaT('user', texto, Date.now()));
   estado.card.card.atualizado = '2026-12-10T15:22:00Z';
   await r.p.locator('#conversa > .cv-msg.assistant', { hasText: 'Passaram.' }).waitFor({ timeout: 8000 });
@@ -4980,7 +4980,7 @@ test('na hora: no card, o "pensando" da fala vira o bloco da etapa quando ela ab
   await r.p.evaluate(() => { document.querySelector('#conversa > .cv-msg.digitando').dataset.marca = 'pensando'; });
   r.p.segurado.soltar();
   await esperarPost(r, '/api/esteira/mensagem');
-  // A etapa abre: o card passa a fazendo e o andamento traz a etapa da conversa dele.
+  // The stage opens: the card becomes fazendo and the progress brings its conversation stage.
   andamento.push(...ETAPA_RODANDO);
   estado.card = CARD({ qa: null, review: null }); estado.card.card.atualizado = '2026-12-10T15:40:00Z';
   await r.p.locator('#cancelar').waitFor({ state: 'visible', timeout: 8000 });
@@ -5007,7 +5007,7 @@ test('na hora: no card com a etapa rodando, a fala aparece já e ganha "Na fila"
   assert.equal(await r.p.locator('#conversa > .cv-msg.digitando').count(), 1, 'o bloco ao vivo é o "pensando": nada de outro');
   await r.p.evaluate(() => { [...document.querySelectorAll('#conversa > .cv-msg.user')].at(-1).dataset.marca = 'fala'; });
   r.p.segurado.soltar();
-  // Tudo numa leitura só: em máquina lenta a releitura seguinte já tira o "Na fila".
+  // All in one read: on a slow machine the following reread already removes "In queue".
   const naFila = await (await r.p.waitForFunction(() => { const f = document.querySelector('#conversa > .cv-msg.user.na-fila'); return f && { marca: f.dataset.marca, texto: f.innerText }; })).jsonValue();
   assert.equal(naFila.marca, 'fala', 'o mesmo elemento ganhou a marca');
   assert.match(naFila.texto, /Na fila/);
@@ -5021,7 +5021,7 @@ test('na hora: card recusa a mensagem: a fala sai, texto e anexo voltam ao campo
   const r = await abrir(t, DO_CARD, { contas: true, preparar: cardParado(estado, msgs, { status: 409, erro: 'Não deu para mandar: este card foi cancelado.' }) });
   await r.p.locator('#faixa-esteira').waitFor({ state: 'visible' });
   await r.p.locator('#anexar:not([disabled])').waitFor({ state: 'attached' });
-  // Duas, e não uma, quando as falas de antes caem uma de cada lado da meia-noite.
+  // Two, and not one, when the earlier speeches fall one on each side of midnight.
   const horas = await r.p.locator('#conversa > .cv-quando').count();
   await r.p.locator('#arquivo').setInputFiles(PNG);
   await r.p.locator('#anexos .cv-anexo.ok').waitFor();
@@ -5038,7 +5038,7 @@ test('na hora: card recusa a mensagem: a fala sai, texto e anexo voltam ao campo
   await r.p.locator('#anexos .cv-anexo.ok').waitFor();
   assert.equal(await r.p.locator('#conversa > .cv-quando').count(), horas, 'a hora da fala que saiu não fica sozinha na conversa');
   await foto(r.p, 'na-hora-card-recusada.png');
-  // O item da fila desta conversa sai pelo mesmo envio ao card; recusado, volta para a fila, e não para o campo.
+  // The queue item of this conversation leaves by the same send to the card; refused, it returns to the queue, and not to the field.
   await r.p.locator('#pedido').fill('');
   await r.p.locator('#anexos .cv-anexo .cv-anexo-x, #anexos .cv-anexo button').first().click().catch(() => {});
   await r.p.evaluate((id) => { localStorage.setItem(`vb:fila:${id}`, JSON.stringify({ itens: [{ id: 'item-da-fila', texto: 'da fila: olha o rodapé', aba: 'aba-que-morreu' }], parada: false })); document.dispatchEvent(new Event('visibilitychange')); }, ID(7));
@@ -5083,7 +5083,7 @@ test('na hora: Novo pedido num agente inventado com esteira: o pedido e o "pensa
   }
 });
 
-// O botão de ir ao fim tem cantos retos de 8px nos dois modos: com o texto "Mensagem nova" e só com a seta (40×40).
+// The go-to-end button has 8px square corners in both modes: with the "New message" text and with only the arrow (40×40).
 test('botão de ir ao fim: cantos de 8px com o texto e só com a seta, que mede 40×40', sem, async (t) => {
   const msgs = MUITAS(24, AGORA - 3_000_000), estado = { card: PRONTO(RELATORIOS_ANTIGOS) };
   const r = await abrir(t, DO_CARD, { largura: 390, altura: 844, preparar: comMensagens(estado, msgs) });
@@ -5093,13 +5093,13 @@ test('botão de ir ao fim: cantos de 8px com o texto e só com a seta, que mede 
   const medida = () => r.p.locator('#rolar-fim').evaluate((b) => { const s = getComputedStyle(b), q = b.getBoundingClientRect(); return { raio: [s.borderTopLeftRadius, s.borderTopRightRadius, s.borderBottomRightRadius, s.borderBottomLeftRadius], largura: Math.round(q.width), altura: Math.round(q.height), novo: b.classList.contains('novo') }; });
   const seta = await medida();
   assert.equal(seta.novo, false);
-  // A unidade do chat (--u) medida na página: 100 unidades numa caixa de teste.
+  // The chat unit (--u) measured on the page: 100 units in a test box.
   const u = await r.p.evaluate(() => { const d = document.createElement('div'); d.style.cssText = 'position:absolute;width:calc(100*var(--u))'; document.body.append(d); const w = d.getBoundingClientRect().width / 100; d.remove(); return w; });
   const oito = `${Math.round(8 * u * 100) / 100}px`;
   for (const v of seta.raio) assert.equal(`${Math.round(parseFloat(v) * 100) / 100}px`, oito, 'só a seta');
   assert.deepEqual([seta.largura, seta.altura], [Math.round(40 * u), Math.round(40 * u)]);
   await foto(r.p, 'rolar-fim-seta.png');
-  // Com texto: conteúdo novo chega com a pessoa digitando.
+  // With text: new content arrives with the person typing.
   await r.p.locator('#conversa').evaluate((c) => { c.scrollTop = c.scrollHeight; });
   await r.p.locator('#pedido').focus(); await r.p.keyboard.type('escrevendo');
   msgs.push(falaT('assistant', `Novidade: ${'texto '.repeat(30)}`, Date.now()));
@@ -5116,16 +5116,16 @@ test('botão de ir ao fim: cantos de 8px com o texto e só com a seta, que mede 
   assert.deepEqual(r.erros, []);
 });
 
-// ---- Tela sem piscar (21 dez, card 21): o que já está na tela fica; o novo só entra ou muda no lugar, em todo agente ----
-// O observador conta os elementos tirados da conversa e da ponta do card (mover também tira: sai e entra de novo). Com `texto`,
-// confere a cada mudança se ele segue visível como fala depois da primeira vez que apareceu.
+// ---- Screen without blinking (21 Dec, card 21): what is already on screen stays; the new only enters or changes in place, in every agent ----
+// The observer counts elements taken from the conversation and the card tip (moving also takes: leaves and re-enters). With `texto`,
+// checks on each change whether it stays visible as speech after the first time it appeared.
 const vigiarTela = (p, texto = null) => p.evaluate((texto) => {
   const c = document.getElementById('conversa'), ponta = document.getElementById('esteira-ponta');
   const v = window.__vigia = { saiu: [], mudancas: 0, sem: [], viu: false, entrou: [] };
-  // A animação de quem chega (`entra`) numa fala: o que já estava à vista e a toca de novo pisca, mesmo sem sair do DOM.
+  // The arrival animation (`entra`) on a speech: what was already in view and plays it again blinks, even without leaving the DOM.
   c.addEventListener('animationstart', (e) => { if (e.animationName === 'entra' && e.target.matches('.cv-msg')) v.entrou.push(nome(e.target)); });
   const nome = (n) => `${[...n.classList].join('.')}|${(n.textContent ?? '').trim().replace(/\s+/g, ' ').slice(0, 60)}`;
-  // Visível como fala: no texto ao vivo ou no corpo de uma fala, não só como título de um bloco de passos.
+  // Visible as speech: in the live text or in the body of a speech, not only as title of a steps block.
   const aVista = () => [...c.querySelectorAll('.cv-parcial, :scope > .cv-msg:not(.digitando) > .cv-corpo')].some((e) => e.innerText.includes(texto));
   const olhar = () => { if (!texto) return; v.mudancas++; if (aVista()) v.viu = true; else if (v.viu) v.sem.push(v.mudancas); };
   new MutationObserver((ms) => {
@@ -5135,7 +5135,7 @@ const vigiarTela = (p, texto = null) => p.evaluate((texto) => {
   olhar();
 }, texto);
 const vigia = (p) => p.evaluate(() => window.__vigia);
-// Os elementos de agora ganham uma marca; depois, quantos dos marcados ainda estão na conversa (os mesmos objetos).
+// The current elements get a mark; later, how many of the marked are still in the conversation (the same objects).
 const marcarTela = (p) => p.evaluate(() => { window.__marcados = [...document.querySelectorAll('#conversa > .cv-msg, #conversa > .es-relatorio, #conversa > .es-eco, #esteira-ponta > *')]; return window.__marcados.length; });
 const marcadosNaTela = (p) => p.evaluate(() => window.__marcados.filter((e) => e.isConnected).length);
 const CARD_CHEIO = (extra = {}) => PRONTO(RELATORIOS_ANTIGOS, {
@@ -5151,7 +5151,7 @@ test('sem piscar: o card relido a cada 3 s, sem mudança que se veja, não tira 
   await r.p.waitForTimeout(500);
   await vigiarTela(r.p);
   const marcados = await marcarTela(r.p);
-  // Duas releituras sem nada novo, e duas com o card relido (a hora dele muda, o que se vê não).
+  // Two rereads with nothing new, and two with the card reread (its time changes, what is seen does not).
   await r.p.waitForTimeout(6500);
   estado.card = CARD_CHEIO(); estado.card.card.atualizado = '2026-12-10T15:31:00Z';
   await r.p.waitForTimeout(3500);
@@ -5210,7 +5210,7 @@ test('sem piscar: trocar de conversa limpa a ponta do card de antes e mostra só
   assert.deepEqual(r.erros, []);
 });
 
-// O texto ao vivo do passo ("Entendi: …") fica na tela do começo ao fim, com releitura no meio, e vira a fala gravada no lugar.
+// The step's live text ("Understood: …") stays on screen from start to end, with a reread in the middle, and becomes the stored speech in place.
 const ENTENDI = 'Entendi: o pisca-pisca e o "carrega uma coisa e troca por outra" acontecem em todos os agentes, não só na conversa do card.\n\nEntão a correção vale para todos.';
 const passosDoLote = (lote) => (rota) => {
   const desde = new URL(rota.request().url()).searchParams.get('desde');
@@ -5232,11 +5232,11 @@ test('sem piscar: o "Entendi: …" do passo fica visível do começo ao fim, com
   await r.p.waitForTimeout(600);
   lote.push({ tipo: 'texto', texto: ENTENDI }, { tipo: 'passo', fase: 'inicio', id: 'b', rotulo: 'Lendo arquivos', detalhe: 'conversa.js' });
   await r.p.waitForTimeout(800);
-  // A esteira grava uma fala de andamento e o card muda: a conversa é relida no meio do passo.
+  // The pipeline writes a progress speech and the card changes: the conversation is reread mid-step.
   msgs.push({ ...falaT('assistant', 'Lendo a conversa.', Date.now()), andamento: true });
   estado.card = CARD({}, { estado: 'grill', etapa: 'grill', atualizado: '2026-12-10T15:41:00Z' });
   await r.p.waitForTimeout(3500);
-  // O passo fecha: a resposta é gravada, o turno também, e o card segue.
+  // The step closes: the reply is stored, the turn too, and the card goes on.
   const fim = Date.now();
   lote.push({ tipo: 'passo', fase: 'fim', id: 'b', rotulo: 'Lendo arquivos', ms: 200, ok: true }, { tipo: 'fim', t: fim });
   msgs.push(falaT('assistant', ENTENDI, fim));
@@ -5253,7 +5253,7 @@ test('sem piscar: o "Entendi: …" do passo fica visível do começo ao fim, com
   assert.deepEqual(r.erros, []);
 });
 
-// A ordem que o dono vê, a cada mudança da tela: a fala dele vem antes do texto que a responde.
+// The order the owner sees, on each screen change: their speech comes before the text that answers it.
 const vigiarOrdem = (p, fala, resposta) => p.evaluate(([fala, resposta]) => {
   const c = document.getElementById('conversa');
   const v = window.__ordem = { fora: [], parou: 0, mudancas: 0, viuResposta: false };
@@ -5271,7 +5271,7 @@ const vigiarOrdem = (p, fala, resposta) => p.evaluate(([fala, resposta]) => {
 }, [fala, resposta]);
 const ordemVista = (p) => p.evaluate(() => window.__ordem);
 const SEM_AVISO_DE_PARADA = /Ele parou para te ouvir|Parando…/;
-// A fala do dono está cheia (sem a marca da fila) e o "pensando" (o bloco ao vivo) é a próxima fala, visível.
+// The owner's speech is full (without the queue mark) and the "thinking" (the live block) is the next speech, visible.
 const pensandoLogoDepois = (p, fala) => p.waitForFunction((fala) => {
   const x = [...document.querySelectorAll('#conversa > .cv-msg.user')].find((d) => d.textContent.includes(fala));
   if (!x || x.classList.contains('na-fila') || x.querySelector('.cv-fila-card')) return false;
@@ -5314,11 +5314,11 @@ for (const jeito of ['ele leu depois da resposta do envio', 'ele leu antes da re
     await r.p.waitForTimeout(600);
     const dita = `${RESPOSTA}. Vou trocar o redesenho por atualizar no lugar.`;
     lote.push({ tipo: 'texto', texto: dita }, { tipo: 'passo', fase: 'inicio', id: 'c', rotulo: 'Editando arquivos', detalhe: 'conversa.js' });
-    // A esteira grava a resposta na conversa (falar) e a tela relê.
+    // The pipeline writes the reply into the conversation (falar) and the screen rereads.
     msgs.push(falaT('assistant', dita, Date.now()));
     await r.p.locator('#conversa > .cv-msg.assistant:not(.digitando)', { hasText: RESPOSTA }).waitFor({ timeout: 8000 });
     await r.p.waitForTimeout(500);
-    // A conversa gravada relida (o card mudou) acha a mesma ordem: nada sai do lugar.
+    // The stored conversation reread (the card changed) finds the same order: nothing moves out of place.
     await vigiarTela(r.p);
     const marcados = await marcarTela(r.p);
     estado.card = CARD({}, { atualizado: '2026-12-10T15:05:00Z' });
@@ -5358,15 +5358,15 @@ test('ordem na hora (card de agente inventado): duas falas lidas juntas ficam na
   assert.deepEqual(r.erros, []);
 });
 
-// Prova de 22 dez, com o claude de verdade: a mensagem lida fechava o bloco e o texto longo que estava à vista sumia para dentro dele;
-// e, com uma etapa emendada na outra, o começo da seguinte apagava a última fala da anterior até a conversa ser relida.
+// Proof of 22 Dec, with the real claude: the read message closed the block and the long text in view vanished into it;
+// and, with one stage joined to another, the start of the next erased the last speech of the previous one until the conversation was reread.
 test('sem piscar: o texto longo fica à vista quando a mensagem do meio fecha o bloco e quando a etapa seguinte começa emendada', { ...sem, timeout: 60_000 }, async (t) => {
   const LONGO = `Entendi: ${'a ponta do card era refeita a cada leitura, '.repeat(5)}e vou trocar isso.`, FIM = `Terminei: ${'troquei o redesenho por atualizar no lugar, '.repeat(5)}está pronto.`;
   const desde = Date.now() - 20_000, passo = (id, fase) => ({ tipo: 'passo', fase, id, rotulo: 'Lendo arquivos', detalhe: `${id}.md`, t: desde + 2000, ...(fase === 'fim' && { ms: 50, ok: true }) });
   const lote = [{ tipo: 'inicio', t: desde }, { tipo: 'etapa', etapa: 'dev' }, { tipo: 'texto', texto: LONGO }, passo('a', 'inicio')];
   const msgs = [falaT('user', 'Fazer a tela X', desde - 90_000)], estado = { card: CARD({}, { conversa: ID(42) }) }, turnos = [];
   const andamento = [{ conversa: ID(42), texto: 'prompt da etapa', agente: 'zq-obra-8', card: 7, etapa: 'dev', desde }];
-  let turno = lote; // o que "turno" devolve: o turno mais novo do arquivo
+  let turno = lote; // what "turno" returns: the newest turn of the file
   const r = await abrir(t, `/conversa?agente=zq-obra-8&abrir=${ID(42)}`, { andamento, movimento: true, extras: [CARD_INVENTADO], maisAgentes: DEV_INVENTADO, preparar: async (p) => {
     await comMensagensDe(ID(42), estado, msgs)(p); await comTurnos(turnos)(p);
     await p.route('**/api/agente/passos**', (x) => { const d = new URL(x.request().url()).searchParams.get('desde'); return x.fulfill({ json: { pos: lote.length, eventos: d === 'turno' ? turno : d === '-1' ? [] : lote.slice(Number(d)) } }); });
@@ -5384,7 +5384,7 @@ test('sem piscar: o texto longo fica à vista quando a mensagem do meio fecha o 
   assert.match(await r.p.locator('#conversa > .cv-msg.assistant:not(.digitando) .cv-cartao-frase').first().innerText(), /^Fazer · 1 passo$/, 'a etapa no nome, sem contar o começo dela');
   await r.p.waitForTimeout(400);
   assert.deepEqual((await vigia(r.p)).sem, []); assert.deepEqual((await vigia(r.p)).entrou, [], 'nada que já estava à vista esmaece e volta');
-  // A resposta a ela estava no bloco ao vivo e vira uma fala gravada: troca de elemento sem esmaecer.
+  // The reply to it was in the live block and becomes a stored speech: element swap without fading.
   const RESPOSTA = 'Resposta: é Brasília.\n\nSigo o trabalho de onde parei.';
   lote.push({ tipo: 'texto', texto: RESPOSTA }, passo('b', 'inicio'));
   await r.p.locator('.cv-msg.digitando .cv-parcial', { hasText: 'Resposta:' }).waitFor();
@@ -5392,7 +5392,7 @@ test('sem piscar: o texto longo fica à vista quando a mensagem do meio fecha o 
   await r.p.locator('#conversa > .cv-msg.assistant:not(.digitando)', { hasText: 'Resposta:' }).waitFor();
   await r.p.waitForTimeout(400);
   assert.deepEqual((await vigia(r.p)).entrou, []);
-  // O mesmo quando a releitura também traz um andamento de antes da mensagem: a conversa é acertada fala a fala (pintarFalas).
+  // The same when the reread also brings a progress from before the message: the conversation is settled speech by speech (pintarFalas).
   const OUTRA = 'Mais uma parte pronta.\n\nFalta conferir.';
   lote.push(passo('b', 'fim'), { tipo: 'texto', texto: OUTRA }, passo('c', 'inicio'));
   await r.p.locator('.cv-msg.digitando .cv-parcial', { hasText: 'Falta conferir.' }).waitFor();
@@ -5401,11 +5401,11 @@ test('sem piscar: o texto longo fica à vista quando a mensagem do meio fecha o 
   await r.p.locator('#conversa > .cv-msg.assistant:not(.digitando)', { hasText: 'Falta conferir.' }).waitFor();
   await r.p.waitForTimeout(400);
   assert.deepEqual((await vigia(r.p)).entrou.filter((x) => x.includes('Falta conferir')), []);
-  // A última fala chega só como parcial; a etapa acaba e a seguinte começa no mesmo pedaço, antes de a conversa ser relida.
+  // The last speech arrives only as partial; the stage ends and the next starts in the same piece, before the conversation is reread.
   await vigiarTela(r.p, 'Terminei:');
   lote.push({ tipo: 'parcial', texto: FIM });
   await r.p.locator('.cv-msg.digitando .cv-parcial', { hasText: 'Terminei:' }).waitFor();
-  lote.push({ tipo: 'parcial', texto: '' }); // o fim do turno da etapa (claude-code.mjs): a fala gravada ainda não chegou
+  lote.push({ tipo: 'parcial', texto: '' }); // the stage's turn end (claude-code.mjs): the stored speech has not arrived yet
   await r.p.waitForTimeout(900);
   const fim = Date.now(); turnos.push({ desde, fim, eventos: [...lote, { tipo: 'fim', t: fim }] });
   turno = [{ tipo: 'inicio', t: fim + 100 }, { tipo: 'etapa', etapa: 'qa' }, passo('q', 'inicio')];
@@ -5427,7 +5427,7 @@ test('sem piscar: a releitura do card traz a última fala antes de a tela ver o 
   let acabou = false, segurar = false;
   const r = await abrir(t, `/conversa?agente=zq-obra-8&abrir=${ID(42)}`, { andamento, extras: [CARD_INVENTADO], maisAgentes: DEV_INVENTADO, preparar: async (p) => {
     await comMensagensDe(ID(42), estado, msgs)(p);
-    // O `fim` só aparece depois de a conversa já ter sido relida com a fala: a ordem que a tela real pegou.
+    // `fim` only appears after the conversation was already reread with the speech: the order the real screen caught.
     await p.route('**/api/agente/passos**', (x) => { const d = new URL(x.request().url()).searchParams.get('desde'); return x.fulfill({ json: { pos: lote.length, eventos: d === 'turno' ? lote : d === '-1' ? [] : lote.slice(Number(d)) } }); });
     await p.route('**/api/conversas?**', async (x) => { if (acabou && !segurar) { segurar = true; lote.push({ tipo: 'fim', t: Date.now() }); andamento.length = 0; } return x.fallback(); });
   } });
@@ -5477,7 +5477,7 @@ test('sem piscar: a própria peça da aprovação muda (o plano foi reescrito) e
   await r.p.locator('.es-plano', { hasText: 'plano novo' }).waitFor({ timeout: 8000 });
   assert.deepEqual(await r.p.evaluate(() => { const e = document.activeElement; return { valor: e.value, ini: e.selectionStart, fim: e.selectionEnd }; }), { valor: 'Troque o botão azul pelo verde', ini: 6, fim: 11 });
   assert.deepEqual((await vigia(r.p)).saiu, [], 'a peça muda no lugar');
-  // Os botões da peça redesenhada seguem agindo nela.
+  // The buttons of the redrawn piece keep acting on it.
   await r.p.locator('.es-mudanca').getByRole('button', { name: 'Fechar' }).click();
   await campo.waitFor({ state: 'detached' });
   await r.p.getByRole('button', { name: 'Pedir mudança' }).click();
@@ -5485,8 +5485,8 @@ test('sem piscar: a própria peça da aprovação muda (o plano foi reescrito) e
   assert.deepEqual(r.erros, []);
 });
 
-// Cada texto uma vez só: a fala de andamento que já é um balão não vira também o título de um grupo do bloco (ao vivo, com o turno
-// fechado e depois de recarregar). O mesmo texto curto num turno de antes não esconde o título do turno de agora.
+// Each text only once: a progress speech that is already a balloon does not also become a block group title (live, with the turn
+// closed and after reloading). The same short text in an earlier turn does not hide the current turn's title.
 test('cada texto uma vez: ao vivo, depois de o turno fechar e depois de recarregar; o texto igual de um turno antigo não conta', { ...sem, timeout: 90_000 }, async (t) => {
   const LONGO = `Achei a causa do pisca: ${'a ponta do card era refeita a cada leitura, '.repeat(5)}e vou trocar isso.`, CURTO = 'Rodando os testes.';
   const desde = Date.now() - 20_000, passo = (id) => [{ tipo: 'passo', fase: 'inicio', id, rotulo: 'Lendo arquivos', detalhe: `${id}.md`, t: desde + 2000 }, { tipo: 'passo', fase: 'fim', id, rotulo: 'Lendo arquivos', ms: 50, ok: true }];
@@ -5495,7 +5495,7 @@ test('cada texto uma vez: ao vivo, depois de o turno fechar e depois de recarreg
   const estado = { card: CARD() };
   const r = await abrir(t, DO_CARD, { andamento, preparar: juntos(comMensagens(estado, msgs), comTurnos(turnos), (p) => p.route('**/api/agente/passos**', passosDoLote(lote))) });
   await r.p.locator('.cv-msg.digitando .cv-parcial', { hasText: 'Achei a causa' }).waitFor();
-  // Quantas vezes o texto está desenhado na conversa, com todo bloco de passos aberto.
+  // How many times the text is drawn in the conversation, with every steps block open.
   const vezes = async (texto) => { await r.p.evaluate(() => { for (const d of document.querySelectorAll('#conversa .cv-cartao-passos')) d.open = true; }); await r.p.waitForTimeout(150);
     return r.p.evaluate((texto) => { const w = document.createTreeWalker(document.querySelector('#conversa'), NodeFilter.SHOW_TEXT); let n, v = 0; while ((n = w.nextNode())) if (n.textContent.includes(texto) && n.parentElement.getClientRects().length) v++; return v; }, texto); };
   assert.equal(await vezes('Achei a causa'), 1, 'ao vivo, no balão');
@@ -5539,7 +5539,7 @@ test('sem piscar (chat comum, agente inventado): uma releitura que muda só o qu
   assert.equal(await marcadosNaTela(r.p), marcados);
   assert.deepEqual((await vigia(r.p)).saiu, []);
   assert.deepEqual(await naVista(), antes);
-  // A primeira resposta mudou de verdade em outro lugar: só ela troca, e quem lê mais embaixo não se mexe.
+  // The first reply really changed elsewhere: only it swaps, and whoever reads further down does not move.
   gravada.mensagens = gravada.mensagens.map((m, i) => (i === 1 ? { ...m, texto: 'Resposta curta agora.' } : m));
   await reler();
   await r.p.locator('#conversa', { hasText: 'Resposta curta agora.' }).waitFor();
@@ -5549,8 +5549,8 @@ test('sem piscar (chat comum, agente inventado): uma releitura que muda só o qu
   assert.deepEqual(r.erros, []);
 });
 
-// O chat comum (gateway e Claude Code), num agente de id inventado e na Revy: o turno termina, a conversa gravada é relida, e
-// nenhuma fala sai da tela; o texto ao vivo vira a resposta no mesmo elemento.
+// The common chat (gateway and Claude Code), on an invented id agent and on Revy: the turn ends, the stored conversation is reread, and
+// no speech leaves the screen; the live text becomes the reply in the same element.
 for (const [quem, agente, maisAgentes] of [['agente inventado', 'quitanda-do-zeca', INVENTADO], ['Revy', null, undefined]]) {
   for (const modelo of ['gateway', 'claude-code']) {
     test(`sem piscar: ${quem} no ${modelo}, o fim do turno e a releitura não tiram nenhuma fala, e o texto ao vivo vira a resposta no lugar`, { ...sem, timeout: 90_000 }, async (t) => {
@@ -5570,7 +5570,7 @@ for (const [quem, agente, maisAgentes] of [['agente inventado', 'quitanda-do-zec
       await r.p.evaluate(() => { document.querySelector('#conversa > .cv-msg.digitando').__vivo = true; });
       lote.push({ tipo: 'parcial', texto: RESP }, { tipo: 'fim', t: Date.now() });
       await r.p.waitForTimeout(500);
-      // O servidor grava a troca (com um espaço a mais no fim, que ninguém vê) antes de responder.
+      // The server stores the exchange (with an extra space at the end, which nobody sees) before answering.
       gravada.mensagens = [...gravada.mensagens, falaT('user', 'fecha o caixa', Date.now()), falaT('assistant', `${RESP}\n`, Date.now())];
       soltar();
       await r.p.locator('#conversa > .cv-msg.digitando').waitFor({ state: 'detached' });
@@ -5609,9 +5609,9 @@ test('ordem na hora (Claude Code, agente inventado): a "Lida no próximo passo",
   assert.deepEqual(r.erros, []);
 });
 
-// ---- perguntas com opções que ficam abertas até a resposta delas (24 dez 2026) ----
-// O dono recebeu duas perguntas na mesma fala, mandou uma mensagem sem relação e as duas travaram. Agora cada uma só fecha com a
-// resposta dela, também com o agente trabalhando, nos dois motores. A conversa gravada é a que a página salvou: recarregar a relê.
+// ---- questions with options that stay open until their answer (24 Dec 2026) ----
+// The owner received two questions in the same speech, sent an unrelated message and both locked. Now each only closes with its
+// answer, also with the agent working, on both engines. The stored conversation is the one the page saved: reloading rereads it.
 const PERGUNTADOR = { 'zq-perguntas-9': { personagem: 'ideias', instrucoes: '', contas: [], nome: 'Redator', faz: 'Escreve os textos', criadoEm: '2026-12-06T00:00:00Z' } };
 const MOTORES_DAS_PERGUNTAS = [['Claude Code', 'claude-code', '/api/claude-code'], ['gateway', 'opencode-go/deepseek-v4.1-flash', '/api/agente']];
 const emOpcoes = (pergunta, opcoes, varias) => `\`\`\`opcoes\n${JSON.stringify({ pergunta, opcoes, ...(varias && { varias }) })}\n\`\`\``;
@@ -5628,17 +5628,17 @@ async function abrirPerguntas(t, modelo, falas = [DUAS], o = {}) {
     opcao: (texto) => r.p.locator('#conversa .cv-perg-opcao', { hasText: texto }).last(),
     mandar: async (texto) => { await r.p.locator('#pedido').fill(texto); await r.p.keyboard.press('Enter'); },
     textos: (url) => r.posts.filter((x) => x.url === url).map((x) => x.corpo.texto),
-    // Recarregar com o que a página gravou, como o banco devolveria.
+    // Reload with what the page stored, as the database would return.
     recarregar: async () => { gravada.mensagens = salva()?.corpo.mensagens ?? gravada.mensagens; await r.p.reload(); await r.p.locator('#workspace:not(.carregando)').waitFor(); await r.p.locator('#conversa .cv-perg').first().waitFor(); } };
 }
-// Cada pergunta da tela numa linha: aberta, quieta, ou o que foi respondido.
+// Each question on screen on one line: open, quiet, or what was answered.
 const perguntasNaTela = (p) => p.locator('#conversa .cv-perg').evaluateAll((l) => l.map((c) => {
   const escolhidas = [...c.querySelectorAll('.escolhida .cv-perg-txt')].map((n) => n.textContent), dita = c.querySelector('.cv-perg-dita');
   const travada = [...c.querySelectorAll('.cv-perg-opcao')].every((b) => b.disabled) && c.querySelector('.cv-perg-livre').hidden;
   return `${travada ? 'fechada' : c.classList.contains('antiga') ? 'quieta' : 'aberta'}${escolhidas.length ? `: ${escolhidas.join(' + ')}` : dita && !dita.hidden ? `: "${dita.textContent}"` : ''}`;
 }));
 const esperarPerguntas = async (p, certo, porque) => { for (let i = 0; i < 80 && JSON.stringify(await perguntasNaTela(p)) !== JSON.stringify(certo); i++) await p.waitForTimeout(50); assert.deepEqual(await perguntasNaTela(p), certo, porque); };
-// As bolhas do dono, com a pergunta citada: "[pergunta] resposta".
+// The owner's bubbles, with the quoted question: "[question] answer".
 const bolhasDoDono = (p) => p.locator('#conversa .cv-msg.user .cv-corpo, #fila-envio .cv-fila-item').evaluateAll((l) => l.map((c) => { const n = c.cloneNode(true); n.querySelectorAll('.cv-fila-linha, .cv-fila-dica, .cv-fila-acoes').forEach((x) => x.remove()); const q = n.querySelector('.cv-citada'); q?.remove(); return `${q ? `[${q.textContent}] ` : ''}${n.textContent.trim()}`; }));
 
 for (const [motor, modelo, api] of MOTORES_DAS_PERGUNTAS) {
@@ -5656,14 +5656,14 @@ for (const [motor, modelo, api] of MOTORES_DAS_PERGUNTAS) {
     await r.recarregar();
     await esperarPerguntas(r.p, ['fechada: Só o título', 'aberta'], 'depois de recarregar');
     assert.deepEqual(await bolhasDoDono(r.p), bolhas);
-    // O campo do cartão também leva a pergunta, e o que foi escrito aparece nele.
+    // The card field also takes the question, and what was written appears in it.
     await r.card(P_TROCO).locator('input').fill('troca só na primeira frase');
     await r.p.keyboard.press('Enter');
     await esperarPerguntas(r.p, ['fechada: Só o título', 'fechada: "troca só na primeira frase"']);
     await r.p.waitForFunction(() => document.querySelectorAll('#conversa > .cv-msg.assistant:not(.digitando)').length === 4);
     await r.recarregar();
     await esperarPerguntas(r.p, ['fechada: Só o título', 'fechada: "troca só na primeira frase"']);
-    // Respondida no outro aparelho: esta aba, ao voltar, mostra a mesma resposta.
+    // Answered on the other device: this tab, on returning, shows the same answer.
     r.gravada.mensagens = [...r.gravada.mensagens, { role: 'assistant', texto: emOpcoes('Publico agora?', ['Agora', 'Amanhã']), quando: T }];
     const voltar = () => r.p.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
     await voltar();
@@ -5676,13 +5676,13 @@ for (const [motor, modelo, api] of MOTORES_DAS_PERGUNTAS) {
   });
 
   test(`perguntas abertas (${motor}, agente inventado): dois cliques com o agente trabalhando empilham duas respostas; o clique repetido não manda de novo`, { ...sem, timeout: 90_000 }, async (t) => {
-    // O servidor demora a dizer que recebeu: a marca no cartão não espera por ele.
+    // The server takes long to say it received: the card mark does not wait for it.
     const r = await abrirPerguntas(t, modelo, [DUAS], { preparar: (p) => p.route(`**${api}/no-meio`, async (x) => { await new Promise((ok) => setTimeout(ok, 400)); await x.fallback(); }) });
     let soltar; const preso = () => new Promise((ok) => { soltar = ok; }); r.travar(preso); r.travarClaude(preso);
     r.responderMeio(() => ({ entregue: true, id: `m${r.meio.length}` }));
     await r.mandar('tem como postar aqui?');
     await r.p.locator('.cv-msg.digitando').waitFor();
-    // O rascunho e o anexo do campo não são da pergunta: ficam onde estão.
+    // The field draft and attachment are not of the question: they stay where they are.
     await r.p.locator('#arquivo').setInputFiles(await pngDaFila(r.p));
     await r.p.locator('#anexos .cv-anexo.ok').waitFor();
     await r.p.locator('#pedido').fill('meu rascunho');
@@ -5695,13 +5695,13 @@ for (const [motor, modelo, api] of MOTORES_DAS_PERGUNTAS) {
     assert.deepEqual((await bolhasDoDono(r.p)).slice(-2).sort(), [`[${P_TROCO}] Sim, troca`, `[${P_POST}] Cortar pela metade`].sort());
     assert.equal(await r.p.locator('#pedido').inputValue(), 'meu rascunho');
     assert.equal(await r.p.locator('#anexos .cv-anexo.ok').count(), 1);
-    // Tirar uma das que esperam: o cartão dela abre de novo, e só o dela.
+    // Remove one of those waiting: its card opens again, and only it.
     r.responderMeio(() => ({ entregue: true, id: 'aviso' }));
     const tirar = r.p.locator('#conversa .cv-msg.user.na-fila', { hasText: 'Sim, troca' });
     await tirar.locator('.cv-fila-card').click(); await tirar.locator('.cv-fila-tirar').click();
     await esperarPerguntas(r.p, ['fechada: Cortar pela metade', 'aberta'], 'tirada, a pergunta abre de novo');
     assert.match(r.textos(`${api}/no-meio`).at(-1), /troco para "a gente"\? Sim, troca/, 'o aviso não leva a citação crua');
-    // O turno acaba tendo lido tudo: a conversa gravada conta a mesma história.
+    // The turn ends having read everything: the stored conversation tells the same story.
     r.travar(null); r.travarClaude(null);
     soltar({ mensagem: 'Cortei o post.', noMeio: r.meio.map((m, i) => ({ id: i === 2 ? 'aviso' : `m${i + 1}`, texto: m.texto, quando: T })) });
     await r.p.locator('#conversa > .cv-msg.assistant', { hasText: 'Cortei o post.' }).waitFor();
@@ -5783,11 +5783,11 @@ test('perguntas abertas, só no teclado: o foco fica no cartão respondido, o Ta
 
 test('perguntas abertas: conversa antiga não vira pilha de pendências, e quem escreve num cartão não perde o texto quando chega fala nova', { ...sem, timeout: 90_000 }, async (t) => {
   const cor = emOpcoes('Qual cor?', ['Azul', 'Verde']), dia = emOpcoes('Que dia?', ['Hoje', 'Amanhã']);
-  // A mesma pergunta feita duas vezes, a respondida com o texto puro da opção (como se gravava antes) e a que ficou para trás.
+  // The same question asked twice, the one answered with the plain option text (as was stored before) and the one left behind.
   const falas = [cor, 'Verde', dia, 'depois eu vejo', `De novo.\n\n${dia}`, 'espera', emOpcoes('Qual formato?', ['Texto', 'Vídeo']), 'mudei de assunto', DUAS];
   const r = await abrirPerguntas(t, 'claude-code', falas);
   await esperarPerguntas(r.p, ['fechada: Verde', 'fechada', 'quieta', 'quieta', 'aberta', 'aberta']);
-  // A quieta ainda responde, e diz de qual pergunta é.
+  // The quiet one still answers, and says which question it is.
   const campo = r.card(P_TROCO).locator('input');
   await campo.fill('pela metade');
   let soltar; r.travarClaude(() => new Promise((ok) => { soltar = ok; }));
@@ -5828,7 +5828,7 @@ test('opção "Sim" de uma pergunta não aprova o pedido que espera na conversa:
 
 test('agente que prospecta: a opção de aprovar pelo chat não vira botão, nem com vírgula ou como objeto; o resto do cartão responde', { ...sem, timeout: 60_000 }, async (t) => {
   const bloco = `\`\`\`opcoes\n${JSON.stringify({ pergunta: 'Como seguimos?', opcoes: ['Aprovo, pode seguir', { label: 'Aprovar assim' }, 'Mudar cidades, só as do sul'], varias: true })}\n\`\`\``;
-  // O módulo de verdade pede o banco: aqui só o tipo do agente chega como o servidor o diria.
+  // The real module asks the database: here only the agent type arrives as the server would say it.
   const preparar = (p) => p.route((u) => u.pathname === '/api/agentes', async (rota) => {
     const resposta = await rota.fetch(), corpo = await resposta.json();
     await rota.fulfill({ response: resposta, json: { ...corpo, agentes: corpo.agentes.map((a) => (a.id === 'zq-perguntas-9' ? { ...a, tipo: 'prospeccao' } : a)) } });
@@ -5840,13 +5840,13 @@ test('agente que prospecta: a opção de aprovar pelo chat não vira botão, nem
   assert.deepEqual(r.textos('/api/claude-code/mensagem'), ['Mudar cidades, só as do sul']);
 });
 
-// Com os cartões longe um do outro, se cada clique levasse ao fim, o dono teria de voltar tudo para achar o próximo.
+// With the cards far apart, if each click went to the end, the owner would have to come all the way back to find the next.
 test('perguntas abertas: com outra aberta na mesma fala, responder não rola a conversa nem a resposta ao vivo a puxa; respondida a última, vai ao fim', { ...sem, timeout: 120_000 }, async (t) => {
   const linhas = (n, nome) => Array.from({ length: n }, (_, i) => `${nome} ${i + 1}, com o motivo de cada escolha.`).join('\n\n');
   const comprida = `${linhas(4, 'Texto')}\n\n${emOpcoes(P_POST, ['Reescrever tudo', 'Só o título'])}\n\n`;
   for (const [largura, altura] of [[1440, 900], [390, 844]]) {
     const passos = passosDoMeio();
-    // Os cartões ficam no fim da fala: o que afasta o primeiro do último é o do meio, comprido.
+    // The cards are at the end of the speech: what separates the first from the last is the long middle one.
     const r = await abrirPerguntas(t, 'claude-code', [comprida + emOpcoes('Qual destes ganchos?', Array.from({ length: 9 }, (_, i) => `Gancho ${i + 1}: ${'uma frase comprida de verdade '.repeat(4)}`)) + '\n\n' + emOpcoes(P_TROCO, ['Sim, troca', 'Não, deixa'])], { largura, altura, preparar: (p) => p.route('**/api/agente/passos**', passos.rota) });
     let soltar; r.travarClaude(() => new Promise((ok) => { soltar = ok; }));
     r.responderMeio(() => ({ entregue: true, id: `m${r.meio.length}` }));
@@ -5862,7 +5862,7 @@ test('perguntas abertas: com outra aberta na mesma fala, responder não rola a c
     await r.p.waitForTimeout(400);
     assert.equal(await onde('Só o título'), antes, `${largura}: a opção clicada não saiu do lugar`);
     assert.ok((await medida()).botao, `${largura}: o botão do fim diz que há coisa nova embaixo`);
-    // A segunda, com o turno rodando, no fim da fala: perto do fim da conversa também não puxa.
+    // The second, with the turn running, at the end of the speech: near the end of the conversation it does not pull either.
     await r.opcao('Gancho 9').evaluate((b) => b.scrollIntoView({ block: 'center' }));
     await r.p.waitForTimeout(200);
     const segunda = await onde('Gancho 9');
@@ -5872,7 +5872,7 @@ test('perguntas abertas: com outra aberta na mesma fala, responder não rola a c
     await r.p.locator('.cv-msg.digitando', { hasText: 'Resposta 18' }).waitFor();
     await r.p.waitForTimeout(400);
     assert.equal(await onde('Gancho 9'), segunda, `${largura}: a segunda também fica no lugar`);
-    // A última: a conversa volta a seguir o fim, também com o que chega depois.
+    // The last: the conversation follows the end again, also with what arrives later.
     await r.opcao('Não, deixa').evaluate((b) => b.scrollIntoView({ block: 'center' }));
     await r.opcao('Não, deixa').click();
     await r.p.waitForFunction(() => document.querySelectorAll('#conversa .cv-msg.user.na-fila').length === 2);
@@ -5888,7 +5888,7 @@ test('perguntas abertas: com outra aberta na mesma fala, responder não rola a c
   }
 });
 
-// Fotos da entrega (PERGUNTAS_FOTOS=<pasta>): no escuro, 1440 e 390.
+// Delivery photos (PERGUNTAS_FOTOS=<folder>): in dark, 1440 and 390.
 const PERGUNTAS_FOTOS = process.env.PERGUNTAS_FOTOS;
 test('fotos: perguntas abertas depois de outra mensagem, uma respondida com ele trabalhando, duas empilhadas, depois de recarregar', { ...sem, skip: !CHROME || !PERGUNTAS_FOTOS, timeout: 180_000 }, async (t) => {
   mkdirSync(PERGUNTAS_FOTOS, { recursive: true });

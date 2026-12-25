@@ -1,7 +1,7 @@
-// Git que o servidor roda em pasta onde o modelo mexe (worktree da conversa, clone do repo só leitura): sem o .env no
-// ambiente e sem nada que execute programa a partir da config (hooks, fsmonitor).
-// Ambiente por allowlist: o que o git e o helper de credencial do gh precisam (HOME acha ~/.gitconfig e ~/.config/gh).
-// GH_CONFIG_DIR: o app de desktop guarda o login do gh na pasta de dados dele (é caminho, não segredo).
+// Git the server runs in a folder the model touches (conversation worktree, read-only repo clone): without .env in the
+// environment and with nothing that executes a program from the config (hooks, fsmonitor).
+// Allowlisted environment: what git and gh's credential helper need (HOME finds ~/.gitconfig and ~/.config/gh).
+// GH_CONFIG_DIR: the desktop app keeps the gh login in its data folder (it is a path, not a secret).
 export const AMBIENTE_GIT = ["PATH", "HOME", "USER", "LOGNAME", "LANG", "TZ", "SYSTEMROOT", "USERPROFILE", "HOMEDRIVE", "HOMEPATH", "APPDATA", "LOCALAPPDATA", "TEMP", "TMP", "PATHEXT", "COMSPEC", "GH_CONFIG_DIR"];
 
 export function ambienteGit(extra = {}, env = process.env) {

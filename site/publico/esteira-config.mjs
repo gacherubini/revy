@@ -1,22 +1,22 @@
-// Configurar do Desenvolvedor: as etapas da esteira ("Como ele trabalha", numa janela). Cada chave grava na hora. Os freios ficam no
-// padrão ou no que já está gravado; o repo, o modelo e a conta são de cada card, escolhidos no "Novo pedido" da conversa.
-// `montarEsteira` desenha a seção e devolve o que gravar.
+// Developer Settings: the pipeline stages ("How it works", in a window). Each switch writes at once. Brakes stay on the
+// default or what is stored; repo, model and account are per card, chosen in the conversation's "New request".
+// `montarEsteira` draws the section and returns what to write.
 import { tx, txHtml } from './idioma.mjs';
 import { escapar } from './personagens.mjs';
 import { rotuloDaEtapa } from './esteira-conversa.mjs';
 
-// Cada etapa com o nome do quadro e o que ela faz, em palavras do dono. As skills de cada uma (ids) ficam em "Detalhes".
+// Each stage with the board name and what it does, in the owner's words. Each one's skills (ids) are in "Details".
 const ETAPAS = [
   ['grill', tx('Faz perguntas até entender o pedido.')], ['produto', tx('Escreve o plano para você aprovar.')], ['design', tx('Desenha a tela antes de fazer.')],
   ['dev', tx('Escreve o código e roda os testes.')], ['qa', tx('Testa o que foi feito.')], ['review', tx('Revisa o código antes de entregar.')], ['seguranca', tx('Procura falhas de segurança.')],
 ].map(([id, faz]) => [id, rotuloDaEtapa(id), faz]);
-// Sem `opcoes.etapasNoAr` (servidor antigo), vale a lista de antes: design, QA, Review e Segurança chegam depois.
+// Without `opcoes.etapasNoAr` (old server), the previous list counts: design, QA, Review and Security come later.
 const NO_AR_ANTES = ['grill', 'produto', 'dev'];
 
 export function montarEsteira({ raiz, esteira, opcoes, aoMudar }) {
   const padrao = opcoes.esteiraPadrao ?? {};
   const etapas = { ...padrao.etapas, ...esteira?.etapas };
-  // Ainda sem skill pronta (fora de etapasNoAr): aparecem desligadas e travadas.
+  // Still without ready skill (outside etapasNoAr): show off and locked.
   const noAr = new Set(Array.isArray(opcoes.etapasNoAr) ? opcoes.etapasNoAr : NO_AR_ANTES);
   const DEPOIS = new Set(ETAPAS.map(([id]) => id).filter((id) => !noAr.has(id)));
   for (const e of DEPOIS) etapas[e] = false;
@@ -38,9 +38,9 @@ export function montarEsteira({ raiz, esteira, opcoes, aoMudar }) {
   });
 
   return {
-    // Vai no salvar do agente. Sem `freios` (o servidor mantém os gravados) e sem `repos` (a lista antiga some neste salvar).
+    // Goes on the agent save. Without `freios` (the server keeps the stored) and without `repos` (the old list vanishes on this save).
     estado: () => ({ esteira: { etapas: { ...etapas } } }),
-    // O que ficou gravado: volta a chave que o servidor recusou.
+    // What was stored: the switch the server refused flips back.
     receber(novo) {
       Object.assign(etapas, novo?.etapas);
       for (const e of DEPOIS) etapas[e] = false;

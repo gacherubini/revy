@@ -1,5 +1,5 @@
-/* Quadro de leads do agente de Prospecção: cinco colunas de cards; até 900 px viram blocos empilhados (DESIGN.md, Layout).
-   Tokens e trilho vêm de casca.css; nada de cor ou fonte nova. */
+/* Prospecting agent lead board: five card columns; up to 900 px they become stacked blocks (DESIGN.md, Layout).
+   Tokens and trail come from casca.css; no new color or font. */
 .leads-page{height:auto;min-height:100dvh}
 .quadro{width:min(100%,1400px);margin:28px auto;padding:32px;border-radius:14px}
 .sub{margin:4px 0 0;font-size:13px;line-height:1.5;color:var(--muted)}
@@ -16,7 +16,7 @@
 .cabeca-busca{display:flex;align-items:center;gap:16px;min-width:0}
 .cabeca-busca .sub{margin:0;text-align:right;max-width:46ch}
 
-/* Hoje: cinco números numa linha; zero fica quieto, e só o que espera a pessoa ganha a cor de atenção. */
+/* Today: five numbers in a line; zero stays quiet, and only what waits for the person gets the attention color. */
 .hoje{margin:24px 0 0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border-block:1px solid var(--line)}
 .hoje>div{display:flex;flex-direction:column-reverse;justify-content:flex-end;gap:2px;padding:14px 16px;min-width:0}
 .hoje>div:first-child{padding-left:0}
@@ -50,7 +50,7 @@ select{min-height:44px;max-width:100%;min-width:0;border:1px solid var(--line);b
 .marcas:empty{display:none}
 .marcas .atencao{color:var(--amber)}
 
-/* Passagem ao dono: o filtro no topo, o motivo sobre a conversa e os botões no pé. */
+/* Handover to owner: the filter on top, the reason over the conversation and the buttons at the foot. */
 .filtro-espera[aria-pressed="true"]{border-color:var(--amber);color:var(--amber)}
 .filtro-espera .n{font-variant-numeric:tabular-nums}
 .lead-espera{padding:12px 20px;border-bottom:1px solid var(--line);border-left:3px solid var(--amber);font-size:13px;line-height:1.5}
@@ -61,12 +61,12 @@ select{min-height:44px;max-width:100%;min-width:0;border:1px solid var(--line);b
 .passagem-form label{flex-basis:100%;font-size:13px;color:var(--muted)}
 .passagem-form input{flex:1;min-width:14ch}
 
-/* O que chegou depois de a pessoa fechar a conversa ou a Busca: acompanha a rolagem até ser fechado. */
+/* What arrived after the person closed the conversation or Search: follows scroll until closed. */
 .recado{position:sticky;top:60px;z-index:3;display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:20px;padding:14px 14px 14px 18px;border:1px solid var(--line-forte);border-radius:12px;background:var(--surface);font-size:13px;line-height:1.55}
 .recado>div{min-width:0;overflow-wrap:anywhere}
 .recado p:first-child{font-weight:650}
 
-/* A conversa do lead: painel à direita; no celular, folha presa à base. */
+/* Lead conversation: panel on the right; on a phone, a sheet fixed at the base. */
 dialog{color:var(--ink);font-size:13px}
 dialog::backdrop{background:rgba(0,0,0,.5)}
 .lead{width:min(470px,calc(100vw - 24px));height:calc(100dvh - 24px);max-height:none;margin:12px 12px 12px auto;padding:0;border:1px solid var(--line-forte);border-radius:14px;background:var(--surface);overflow:hidden}

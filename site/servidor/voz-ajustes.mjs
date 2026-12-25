@@ -1,5 +1,5 @@
-// A chave `voz` do config/cliente.json: o nome da voz, o modo de conversa e os ajustes por chamada (peça 9, Task 7b).
-// Lê o arquivo cru (o lerCliente só conhece os campos da máquina) e nunca lança: sem a chave, `null` e tudo vale como hoje.
+// The `voz` key of config/cliente.json: the voice name, conversation mode and per-call settings (piece 9, Task 7b).
+// Reads the raw file (lerCliente only knows the machine fields) and never throws: without the key, `null` and all counts as today.
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { erro } from '../../ops/comum/util.mjs';
@@ -18,7 +18,7 @@ export function lerVozDoCliente(raiz) {
   return d && Object.hasOwn(d, 'voz') && d.voz !== false ? normalizarVoz(d.voz) : null;
 }
 
-// Grava só a chave `voz`, mantendo o resto do arquivo. Arquivo que existe e não é um objeto JSON não é sobrescrito.
+// Writes only the `voz` key, keeping the rest of the file. An existing file that is not a JSON object is not overwritten.
 export function gravarVozNoCliente(raiz, cfg) {
   let atual = {};
   try { atual = JSON.parse(readFileSync(caminho(raiz), 'utf8')); }

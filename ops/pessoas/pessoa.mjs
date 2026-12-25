@@ -1,20 +1,20 @@
-// Área privada de cada pessoa: privado/<pessoa>/ é o workspace do perfil dela no
-// gateway. O sandbox prende o perfil a essa pasta, então nenhum outro lê o que
-// está ali.
+// Each person's private area: privado/<person>/ is their profile workspace on the
+// gateway. The sandbox confines the profile to that folder, so no other reads what
+// is there.
 //
-// O gateway carrega AGENTS.md e companhia da raiz do workspace do perfil. Por
-// isso cada área privada tem uma CÓPIA desses arquivos, refeita por sincronizar.
-// A cópia não é versionada (.gitignore) e não é editável de verdade: o que o
-// agente mudar nela é desfeito na rodada seguinte.
+// The gateway loads AGENTS.md and company from the root of the profile workspace. So
+// each private area has a COPY of those files, remade by sincronizar.
+// The copy is not versioned (.gitignore) and is not really editable: what the
+// agent changes in it is undone on the next run.
 //
-// registrar cadastra uma pessoa (registro e área privada). remover tira do registro, menos a
-// pasta: é o histórico dela.
+// registrar registers a person (registry and private area). remover takes them off the registry, minus the
+// folder: it is their history.
 //
-//   node ops/pessoas/pessoa.mjs adicionar <pessoa> [--numero +55...]   registro e área privada
-//   node ops/pessoas/pessoa.mjs remover <pessoa>
-//   node ops/pessoas/pessoa.mjs papel <pessoa> dono|colaborador
+//   node ops/pessoas/pessoa.mjs adicionar <person> [--numero +55...]   registry and private area
+//   node ops/pessoas/pessoa.mjs remover <person>
+//   node ops/pessoas/pessoa.mjs papel <person> dono|colaborador
 //   node ops/pessoas/pessoa.mjs sincronizar
-//   (todos aceitam --raiz <dir>)
+//   (all accept --raiz <dir>)
 import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -29,8 +29,8 @@ import { indiceDeSkills } from "../skills/skills-do-motor.mjs";
 import { ID_CONTA } from "../comum/util.mjs";
 import { lerSenhas, removerSenha } from "./senha.mjs";
 
-// Perfil de sistema da reflexão noturna e da promoção mensal (ops/empresa/aprendizado.mjs): não é pessoa,
-// não tem Telegram nem navegador, e vê a pasta do brain como um dono. O nome fica reservado.
+// System profile of the nightly reflection and monthly promotion (ops/empresa/aprendizado.mjs): not a person,
+// has no Telegram or browser, and sees the brain folder like an owner. The name is reserved.
 export { PERFIL_REFLEXAO, PESSOA_COLETA };
 export const COPIAS = ["AGENTS.md", "RULES.md", "SOUL.md", "IDENTITY.md", "USER.md", "WORKSPACE.md", "TOOLS.md", "SKILLS.md", "HEARTBEAT.md"];
 
@@ -40,22 +40,22 @@ O que esta pessoa me pediu para lembrar. Só este perfil lê. Um fato por linha,
 
 `;
 
-// O gateway não tem credencial de MCP por agente: há uma entrada de MCP por
-// pessoa, e o nome da tool leva o nome da entrada (brain_ana__ler). Os textos da
-// empresa dizem brain__ler; aqui eles ganham o prefixo de quem vai ler.
+// The gateway has no per-agent MCP credential: there is one MCP entry per
+// person, and the tool name carries the entry name (brain_ana__ler). The company
+// texts say brain__ler; here they get the prefix of who is going to read.
 export function paraPerfil(texto, pessoa) {
   return texto.replaceAll("brain__", `brain_${pessoa}__`).replaceAll("mcp:brain:", `mcp:brain_${pessoa}:`);
 }
 
-// Quem existe: config/pessoas.json, slug -> { numero?, dono?, desenvolvedor?, liberado?, contas?, agirSemAprovacao? }.
+// Who exists: config/pessoas.json, slug -> { numero?, dono?, desenvolvedor?, liberado?, contas?, agirSemAprovacao? }.
 
 export function lerPessoas(raiz) {
   const arquivo = arquivoPessoas(raiz);
   return validarPermissoes(existsSync(arquivo) ? JSON.parse(readFileSync(arquivo, "utf8")) : {});
 }
 
-// O nome de exibição do dono (`nome` no perfil dele, opcional), para o que sai assinado em nome da instalação.
-// Sem dono, sem nome ou com o arquivo ilegível: null.
+// The owner's display name (`nome` on their profile, optional), for what goes out signed on behalf of the installation.
+// Without owner, without name or with an unreadable file: null.
 export function nomeDoDono(raiz) {
   try {
     const pessoas = lerPessoas(raiz);
@@ -65,17 +65,17 @@ export function nomeDoDono(raiz) {
   } catch { return null; }
 }
 
-// Permissões por pessoa (Projects/2026-10-19-spec-agente-da-empresa.md, seção 6). Além do papel
-// (dono ou colaborador), cada perfil pode ter:
-//   desenvolvedor: true      marca à parte do papel; aprova script de nível 3 (fase 7)
+// Per-person permissions (Projects/2026-10-19-spec-agente-da-empresa.md, section 6). Besides the role
+// (owner or collaborator), each profile may have:
+//   desenvolvedor: true      mark apart from the role; approves level 3 scripts (phase 7)
 //   liberado: [{ tool, modo, ate? }]
-//                            exceção por tool de integração: modo leitura ou escrita, validade
-//                            opcional (AAAA-MM-DD, vale até o fim do dia). Quem aplica é ops/aprovacao/permissoes.mjs.
-//   contas: [id]             contas da Composio que a pessoa pode usar dentro de um agente (segundo portão; o primeiro
-//                            são as `contas` do agente). Sem o campo vale a união dos agentes dela (contasDoColaborador,
-//                            ops/conexoes/composio-donas.mjs); [] é nenhuma.
-//   agirSemAprovacao: true   o que ela pede com efeito não espera o cartão do dono (aprovadorDe, ops/aprovacao/aprovacao.mjs).
-// A pasta do brain e o navegador não entram por exceção: são da própria pessoa ou do dono.
+//                            per-integration-tool exception: read or write mode, optional
+//                            expiry (YYYY-MM-DD, valid until the end of the day). ops/aprovacao/permissoes.mjs applies it.
+//   contas: [id]             Composio accounts the person may use inside an agent (second gate; the first
+//                            are the agent's `contas`). Without the field the union of their agents' counts (contasDoColaborador,
+//                            ops/conexoes/composio-donas.mjs); [] is none.
+//   agirSemAprovacao: true   what they request with effect does not wait for the owner card (aprovadorDe, ops/aprovacao/aprovacao.mjs).
+// The brain folder and browser do not come in by exception: they belong to the person or the owner.
 const TOOL_DE_INTEGRACAO = /^[a-z0-9][a-z0-9_-]*__[A-Za-z0-9_-]+$/;
 const NAO_LIBERAVEL = /^brain(_[a-z0-9-]+)?__|^playwright(_[a-z0-9-]+)?__|^timesheet(_[a-z0-9-]+)?__|^whatsapp(_[a-z0-9-]+)?__/i;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -92,7 +92,7 @@ function dataValida(texto) {
 export function validarPermissoes(pessoas) {
   for (const [pessoa, perfil] of Object.entries(pessoas ?? {})) {
     if (pessoa === PESSOA_COLETA) throw new Error(`nome reservado: ${pessoa} (é a coleta de fatos das fontes)`);
-    if (!perfil || typeof perfil !== "object") continue; // o resto do perfil é conferido em ops/agente/config.mjs
+    if (!perfil || typeof perfil !== "object") continue; // the rest of the profile is checked in ops/agente/config.mjs
     if (perfil.nome !== undefined && !(typeof perfil.nome === "string" && perfil.nome.trim().length >= 2 && perfil.nome.length <= 60 && !/[\r\n\t]/.test(perfil.nome))) throw new Error(`${pessoa}: nome deve ser um texto de 2 a 60 caracteres, numa linha`);
     if (perfil.desenvolvedor !== undefined && typeof perfil.desenvolvedor !== "boolean") throw new Error(`${pessoa}: desenvolvedor deve ser booleano`);
     if (perfil.agentes !== undefined && perfil.agentes !== "todos" && !(Array.isArray(perfil.agentes) && perfil.agentes.every(idValido))) throw new Error(`${pessoa}: agentes deve ser "todos" ou uma lista de ids de agente`);
@@ -120,15 +120,15 @@ export function validarPermissoes(pessoas) {
   return pessoas;
 }
 
-// Uma instalação tem um dono só (decisão de 11 dez 2026): ninguém vira dono enquanto existe outro.
+// An installation has a single owner (decision of 11 Dec 2026): nobody becomes owner while another exists.
 function conferirUmDono(pessoas, pessoa) {
   const outro = Object.keys(pessoas).sort().find((p) => p !== pessoa && pessoas[p]?.dono === true);
   if (outro) throw new Error(`Esta instalação já tem um dono (${outro}). Só pode haver um.`);
 }
 
-// Papel, marca, exceções, contas e "agir sem aprovação" de uma vez (tela Pessoas do painel). Número fica.
-// Sem marca e sem exceção, as chaves saem do arquivo. Não deixa o registro sem dono: o painel e as
-// integrações dependem de um. `contas` e `agirSemAprovacao` ausentes ficam como estão; o dono não os guarda.
+// Role, mark, exceptions, accounts and "act without approval" at once (dashboard People screen). The number stays.
+// Without mark and without exception, the keys leave the file. Does not leave the registry without an owner: the dashboard and
+// integrations depend on one. Absent `contas` and `agirSemAprovacao` stay as they are; the owner does not keep them.
 export function definirPermissoes(raiz, pessoa, { papel, desenvolvedor = false, liberado = [], contas, agirSemAprovacao } = {}) {
   if (!["dono", "colaborador"].includes(papel)) throw new Error("papel inválido: use dono ou colaborador");
   const pessoas = lerPessoas(raiz);
@@ -147,15 +147,15 @@ export function definirPermissoes(raiz, pessoa, { papel, desenvolvedor = false, 
   gravarPessoas(raiz, { ...pessoas, [pessoa]: novo });
 }
 
-// Agentes (além da Revy, que toda pessoa tem) que a pessoa pode usar: "todos" ou uma lista de ids.
-// O dono sempre usa todos. Sem o campo, só a Revy. Id que não existe mais é ignorado.
+// Agents (besides Revy, which everyone has) the person may use: "todos" or a list of ids.
+// The owner always uses all. Without the field, only Revy. An id that no longer exists is ignored.
 export function agentesDaPessoa(perfil, agentes) {
   const ids = Object.keys(agentes).filter((id) => id !== REVY);
   const lista = perfil?.dono === true || perfil?.agentes === "todos" ? ids : Array.isArray(perfil?.agentes) ? ids.filter((id) => perfil.agentes.includes(id)) : [];
   return lista.sort();
 }
 
-// Quais agentes a pessoa pode usar (tela Pessoas do painel). Lista vazia tira o campo; id que não existe sai.
+// Which agents the person may use (dashboard People screen). An empty list removes the field; an id that does not exist goes.
 export function definirAgentesDaPessoa(raiz, pessoa, lista) {
   const pessoas = lerPessoas(raiz);
   if (!Object.hasOwn(pessoas, pessoa)) throw new Error("pessoa não cadastrada");
@@ -169,8 +169,8 @@ export function definirAgentesDaPessoa(raiz, pessoa, lista) {
   return novo;
 }
 
-// Toda escrita do registro passa aqui: além das permissões, no máximo um dono. Ler um registro antigo com dois continua
-// valendo (lerPessoas não confere); só gravar é recusado.
+// Every registry write goes through here: besides permissions, at most one owner. Reading an old record with two still
+// works (lerPessoas does not check); only writing is refused.
 export function validarUmDono(pessoas) {
   const donos = Object.keys(pessoas ?? {}).sort().filter((p) => pessoas[p]?.dono === true);
   if (donos.length > 1) throw new Error(`Só pode haver um dono por instalação, e o registro teria ${donos.length} (${donos.join(", ")}).`);
@@ -185,7 +185,7 @@ export function gravarPessoas(raiz, pessoas) {
   writeFileSync(arquivoPessoas(raiz), JSON.stringify(ordenado, null, 2) + "\n");
 }
 
-// Marca à parte do papel: quem aprova, com o dono, os scripts de nível 3.
+// Mark apart from the role: who approves, with the owner, level 3 scripts.
 export function ehDesenvolvedor(raiz, pessoa) {
   try {
     const registro = lerPessoas(raiz);
@@ -195,7 +195,7 @@ export function ehDesenvolvedor(raiz, pessoa) {
   }
 }
 
-// Papel da empresa escolhido pelo operador. Não vem do texto do agente.
+// Company role chosen by the operator. Does not come from agent text.
 export function definirPapel(raiz, pessoa, papel) {
   if (!["dono", "colaborador"].includes(papel)) throw new Error("papel inválido: use dono ou colaborador");
   const pessoas = lerPessoas(raiz);
@@ -207,7 +207,7 @@ export function definirPapel(raiz, pessoa, papel) {
   gravarPessoas(raiz, pessoas);
 }
 
-// Id do Telegram de uma pessoa (peça 4): quem o bot atende com o módulo telegramMultipessoa. O do dono do bot muda à mão: ele carrega grupo e tópicos.
+// A person's Telegram id (piece 4): whom the bot serves with the telegramMultipessoa module. The bot owner's changes by hand: it carries group and topics.
 export function definirTelegram(raiz, pessoa, id) {
   const pessoas = lerPessoas(raiz);
   if (!Object.hasOwn(pessoas, pessoa)) throw new Error("pessoa não cadastrada");
@@ -238,9 +238,9 @@ function copiar(raiz, pasta, pessoa, topoDoAgentsMd = "") {
   tirarSemeado(pasta);
 }
 
-// Área que o gateway criou antes de nós vem com o BOOTSTRAP.md do OpenClaw ("como você quer me chamar?")
-// e um .git vazio, que faz o git do brain tratar a pasta como outro repositório e derruba o sync.
-// .git com algum commit não é semente: fica.
+// An area the gateway created before us comes with OpenClaw's BOOTSTRAP.md ("what do you want to call me?")
+// and an empty .git, which makes the brain git treat the folder as another repository and breaks the sync.
+// A .git with some commit is not a seed: it stays.
 export function tirarSemeado(pasta) {
   rmSync(join(pasta, "BOOTSTRAP.md"), { force: true });
   const git = join(pasta, ".git");
@@ -258,8 +258,8 @@ export function adicionar(raiz, pessoa) {
   return pasta;
 }
 
-// O gateway grava um pedaço por reset (memory/AAAA-MM-DD-HHMM.md) e o agente procura o arquivo
-// do dia (memory/AAAA-MM-DD.md). Junta os pedaços nele, só com a hora e a conversa.
+// The gateway writes a piece per reset (memory/YYYY-MM-DD-HHMM.md) and the agent looks for the day's
+// file (memory/YYYY-MM-DD.md). Joins the pieces into it, only with time and conversation.
 export function juntarDiario(pasta) {
   const memoria = join(pasta, "memory");
   if (!existsSync(memoria)) return 0;
@@ -272,8 +272,8 @@ export function juntarDiario(pasta) {
   return pedacos.length;
 }
 
-// EQUIPE.md da Revy: quem ela pode chamar com perguntar_ao_agente. Sem agentes o arquivo sai, e o AGENTS.md
-// da pessoa (copiar, com a linha de LINHA_EQUIPE só quando há equipe) deixa de mandar lê-lo.
+// Revy's EQUIPE.md: whom it may call with perguntar_ao_agente. Without agents the file goes, and the person's AGENTS.md
+// (copiar, with the LINHA_EQUIPE line only when there is a team) stops telling to read it.
 const LINHA_EQUIPE = "Leia EQUIPE.md antes de responder.\n\n";
 function sincronizarEquipe(pasta, pessoa, agentes, ids) {
   const arquivo = join(pasta, "EQUIPE.md");
@@ -301,14 +301,14 @@ export function sincronizar(raiz) {
   const base = join(raiz, "privado");
   if (!existsSync(base)) return [];
   const pessoas = readdirSync(base).filter((n) => /^[a-z][a-z0-9-]*$/.test(n) && statSync(join(base, n)).isDirectory());
-  const registro = lerPessoas(raiz); // registro quebrado falha aqui, antes de copiar
-  // agentes.json quebrado não impede as cópias das pessoas: só a parte dos agentes é pulada (nada é apagado) e o erro
-  // sobe no fim, para o passo do timer virar alerta e a CLI sair com erro.
+  const registro = lerPessoas(raiz); // a broken registry fails here, before copying
+  // a broken agentes.json does not stop people's copies: only the agents part is skipped (nothing is deleted) and the error
+  // rises at the end, so the timer step becomes an alert and the CLI exits with an error.
   let agentes = null, erroAgentes = null;
   try { agentes = lerAgentes(raiz); } catch (err) { erroAgentes = err; }
   for (const pessoa of pessoas) {
     const equipe = agentes && registro[pessoa] ? agentesDaPessoa(registro[pessoa], agentes) : null;
-    // a linha do AGENTS.md vale exatamente quando o EQUIPE.md existe depois da sincronização (sem agentes.json legível, o arquivo fica como está)
+    // the AGENTS.md line applies exactly when EQUIPE.md exists after sync (without a readable agentes.json, the file stays as is)
     const temEquipe = equipe ? equipe.length > 0 : existsSync(join(base, pessoa, "EQUIPE.md"));
     copiar(raiz, join(base, pessoa), pessoa, temEquipe ? LINHA_EQUIPE : "");
     if (equipe) sincronizarEquipe(join(base, pessoa), pessoa, agentes, equipe);
@@ -319,14 +319,14 @@ export function sincronizar(raiz) {
   return pessoas;
 }
 
-// Cada agente que a pessoa usa (agentesDaPessoa: o dono, todos; o colaborador, os liberados) tem a pasta
-// privado/<pessoa>/agentes/<id>/, com as cópias da área e o AGENTE.md. A pasta de agente que não existe mais em
-// config/agentes.json sai, só se tem AGENTE.md (foi a sincronização que a criou); a de acesso tirado fica (histórico),
-// e o que está fora de agentes/ não se mexe. Pessoa fora do registro nem entra aqui. O .gitignore da pasta
-// deixa tudo fora do git do workspace.
+// Each agent the person uses (agentesDaPessoa: the owner, all; the collaborator, those released) has the folder
+// privado/<person>/agentes/<id>/, with the area copies and AGENTE.md. The folder of an agent that no longer exists in
+// config/agentes.json goes, only if it has AGENTE.md (the sync created it); that of removed access stays (history),
+// and what is outside agentes/ is not touched. A person outside the registry does not even get in here. The folder .gitignore
+// leaves everything outside the workspace git.
 export const pastaDoAgente = (raiz, pessoa, id) => join(raiz, "privado", pessoa, "agentes", id);
-// A pasta de uma entrada, uma só em qualquer motor: o workspace dela no OpenClaw (ops/agente/config.mjs) e onde o Claude Code
-// guarda e lê o que é do agente (site/servidor/claude-code.mjs). A Revy usa a da pessoa.
+// An entry's folder, a single one on any engine: its workspace in OpenClaw (ops/agente/config.mjs) and where Claude Code
+// keeps and reads what belongs to the agent (site/servidor/claude-code.mjs). Revy uses the person's.
 export const pastaDaEntrada = (raiz, pessoa, id) => (id === REVY ? join(raiz, "privado", pessoa) : pastaDoAgente(raiz, pessoa, id));
 function sincronizarAgentes(raiz, pasta, pessoa, agentes, ids, ficha, dono) {
   const base = join(pasta, "agentes");
@@ -339,7 +339,7 @@ function sincronizarAgentes(raiz, pasta, pessoa, agentes, ids, ficha, dono) {
   }
   for (const id of ids) {
     const { nome, faz, instrucoes, contas } = agentes[id];
-    // Agente com a conta timesheet e pessoa sem login: diz o que responder (o registro não tem nome de exibição, vale o slug).
+    // Agent with timesheet account and person without login: says what to answer (the registry has no display name, the slug counts).
     const semLogin = Array.isArray(contas) && contas.includes("timesheet") && !ficha?.timesheet
       ? `
 
@@ -351,13 +351,13 @@ Se ${pessoa} não tiver acesso ao timesheet, responda "Você ainda não tem logi
   }
 }
 
-// ---- cadastro de ponta a ponta ----
+// ---- end-to-end registration ----
 
 const SLUG = /^[a-z](?:[a-z0-9]|-(?=[a-z0-9]))*$/;
 const NUMERO = /^\+[1-9]\d{7,14}$/;
 
-// Confere nome, número e repetição contra o registro; devolve o registro lido.
-// numero undefined: pessoa sem número, nada a conferir nele.
+// Checks name, number and repetition against the registry; returns the registry read.
+// undefined numero: a person without a number, nothing to check in it.
 function conferirNovaPessoa(raiz, pessoa, numero) {
   if (typeof pessoa !== "string" || !SLUG.test(pessoa)) throw new Error("nome inválido: use minúsculas, números e hífen");
   if (pessoa === PERFIL_REFLEXAO) throw new Error(`nome reservado: ${pessoa} (é o perfil da reflexão noturna)`);
@@ -370,7 +370,7 @@ function conferirNovaPessoa(raiz, pessoa, numero) {
   return registro;
 }
 
-// Entra no registro (com ou sem número) e ganha a área privada.
+// Goes into the registry (with or without number) and gets the private area.
 export function registrar(raiz, { pessoa, numero }) {
   const registro = conferirNovaPessoa(raiz, pessoa, numero);
   gravarPessoas(raiz, { ...registro, [pessoa]: numero === undefined ? {} : { numero } });
@@ -378,21 +378,21 @@ export function registrar(raiz, { pessoa, numero }) {
   return { pessoa, numero };
 }
 
-// Tira a pessoa do registro. A pasta privado/<pessoa>/ fica.
+// Takes the person off the registry. The privado/<person>/ folder stays.
 export function remover(raiz, { pessoa }) {
   const registro = lerPessoas(raiz);
   if (!registro[pessoa]) throw new Error(`${pessoa} não está cadastrada`);
-  // A senha sai antes: as sessões abertas dela no painel caem junto.
+  // The password goes first: their open dashboard sessions fall together.
   if (Object.hasOwn(lerSenhas(raiz), pessoa)) removerSenha(raiz, pessoa);
   const { [pessoa]: _, ...resto } = registro;
   gravarPessoas(raiz, resto);
-  definirVariavel(raiz, variavelDoToken(pessoa), null); // o token do timesheet não fica no .env
-  // Não apaga: quem tira o cron é o operador. Fica a lista para o CLI avisar.
+  definirVariavel(raiz, variavelDoToken(pessoa), null); // the timesheet token does not stay in .env
+  // Does not delete: the operator removes the cron. Leaves the list for the CLI to tell.
   const crons = lerCrons(raiz).filter((c) => c.pessoa === pessoa).map((c) => c.id);
   return { pessoa, crons };
 }
 
-// Texto da resposta de `gateway.sh agent --json`, do mesmo jeito que ops/evals/rodar.mjs.
+// Text of the `gateway.sh agent --json` response, the same way as ops/evals/rodar.mjs.
 export function textoDaResposta(saida) {
   const meta = saida?.result?.meta ?? {};
   return meta.finalAssistantVisibleText ?? (saida?.result?.payloads ?? []).map((p) => p.text).join("\n");

@@ -4,16 +4,16 @@ import { antesDoRegistro, apoioDoCartao, comoResolver, diaDe, dinheiro, fraseDoM
 
 const reto = (s) => s.replace(/\u00a0/g, ' ');
 
-test('o tempo cabe em poucas letras, de décimo de segundo a horas', () => {
+test('time fits few letters, from tenth of second to hours', () => {
   assert.deepEqual([40, 5_740, 9_960, 25_700, 59_700, 178_000, 4_800_000, 3_600_000, null].map(tempo), ['<0,1 s', '5,7 s', '10 s', '26 s', '1 min', '3 min', '1 h 20 min', '1 h', '–']);
 });
 
-test('dinheiro em dólar, com o terceiro dígito só abaixo de um centavo; porcento sem dividir por zero', () => {
+test('money in dollar, third digit only below a cent; percent without dividing by zero', () => {
   assert.deepEqual([4.07, 0, 0.004, null].map((v) => reto(dinheiro(v))), ['US$ 4,07', 'US$ 0,00', 'US$ 0,004', '–']);
   assert.deepEqual([porcento(26, 437), porcento(0, 0)], ['5,9%', '0%']);
 });
 
-test('o dia é o do fuso do painel, e os sete dias terminam em hoje', () => {
+test('day is dashboard time zone\'s, seven days end today', () => {
   assert.equal(diaDe('2026-12-24T01:30:00.000Z'), '2026-12-23');
   assert.deepEqual(seteDias(Date.parse('2026-12-24T18:00:00Z')), ['2026-12-18', '2026-12-19', '2026-12-20', '2026-12-21', '2026-12-22', '2026-12-23', '2026-12-24']);
   assert.equal(antesDoRegistro({ dia: '2026-11-28' }, '2026-11-29T12:00:00Z'), true);
@@ -23,7 +23,7 @@ test('o dia é o do fuso do painel, e os sete dias terminam em hoje', () => {
 
 const serie = (...falhas) => falhas.map((f, i) => ({ dia: `2026-12-${String(18 + i).padStart(2, '0')}`, n: 10, falhas: f }));
 const frase = (falhas, extra) => veredito({ total: { n: 1437, falhas: falhas.reduce((a, b) => a + b, 0) }, serie: serie(...falhas) }, extra).texto;
-test('a frase do alto diz se está tudo certo e, se não, em que dia pesou', () => {
+test('top sentence says whether all fine and, if not, which day weighed', () => {
   assert.equal(frase([0, 0]), 'Tudo certo. 1.437 respostas, nenhuma falhou.');
   assert.equal(frase([0, 0, 1, 1, 24, 0, 0]), '26 de 1.437 respostas falharam, 24 delas na terça-feira, 22 de dezembro.');
   assert.equal(frase([0, 5, 0]), '5 de 1.437 respostas falharam, todas no sábado, 19 de dezembro.');
@@ -35,9 +35,9 @@ test('a frase do alto diz se está tudo certo e, se não, em que dia pesou', () 
   assert.deepEqual(veredito({ total: { n: 0, falhas: 0 }, serie: serie(0) }), { tom: 'nada', texto: 'Nenhuma resposta neste período.' });
 });
 
-test('a linha de baixo do cartão compara com antes, ou diz desde quando há registro', () => {
+test('card bottom line compares with before, or says since when records exist', () => {
   const d = { periodo: 7, inicio: '2026-11-29T12:00:00Z', total: { n: 437, falhas: 26, p90: 180_000, tokens: 31_900_000 }, anterior: { n: 103 }, serie: serie(0) };
-  // O servidor corta o trecho de antes nesta mesma hora: a frase não fala em dias inteiros.
+  // Server cuts stretch of before at this same time: sentence does not talk of whole days.
   assert.equal(apoioDoCartao('n', d), '+324% contra antes');
   assert.equal(apoioDoCartao('n', d, {}, true), '+324% contra o mesmo trecho antes');
   assert.equal(apoioDoCartao('n', { ...d, periodo: 1, anterior: { n: 874 } }), '-50% contra ontem');
@@ -54,13 +54,13 @@ test('a linha de baixo do cartão compara com antes, ou diz desde quando há reg
   assert.equal(apoioDoCartao('tempo', d, {}, true), '9 em cada 10 em até 3 min');
 });
 
-test('sem preço nenhum, o quarto cartão é o de tokens, e a medida do endereço acompanha', () => {
+test('without any price, fourth card is tokens, address measure follows', () => {
   assert.deepEqual([medidasDe({ custo: null })[3], medidasDe({ custo: 0 })[3]], ['tokens', 'custo']);
   assert.equal(medidaValida('custo', { custo: null }), 'tokens');
   assert.equal(medidaValida('__proto__', { custo: 1 }), 'n');
 });
 
-test('cada erro vira título e motivo sem repetir, e o botão só aponta para dentro do painel', () => {
+test('each error becomes title and reason without repeat, button only points inside dashboard', () => {
   assert.deepEqual(linhaDoErro({ fonte: 'resposta', motivo: 'tempo', erro: null }), { titulo: 'O modelo demorou demais para responder', detalhe: '' });
   assert.deepEqual(linhaDoErro({ fonte: 'resposta', motivo: 'tempo', erro: 'O modelo demorou demais para responder.' }).detalhe, '', 'a frase igual ao título não aparece duas vezes');
   assert.equal(linhaDoErro({ fonte: 'resposta', motivo: 'tempo', erro: 'O modelo demorou demais.' }).detalhe, '', 'nem a frase padrão do motivo');
@@ -79,20 +79,20 @@ test('cada erro vira título e motivo sem repetir, e o botão só aponta para de
   assert.equal(comoResolver(null), null);
 });
 
-test('o alto do eixo vazio tem um piso para cada medida', () => {
+test('the top of the empty axis has a floor for each measure', () => {
   assert.deepEqual([0, -1, NaN, undefined].map((v) => teto(v, 'n')), [2, 2, 2, 2]);
   assert.equal(teto(0, 'falhas'), 2);
   assert.equal(teto(0, 'custo'), 0.1);
   assert.equal(teto(0, 'tempo'), 1000);
 });
 
-test('o alto do eixo é um número redondo: contagem, dinheiro e tempo', () => {
+test('the top of the axis is a round number: count, money and time', () => {
   assert.deepEqual([1, 2, 7, 9, 10, 11, 43, 700].map((v) => teto(v, 'n')), [2, 2, 8, 10, 10, 20, 50, 800]);
   assert.deepEqual([0.03, 0.1, 0.34, 4.07].map((v) => teto(v, 'custo')), [0.05, 0.1, 0.5, 5]);
   assert.deepEqual([500, 90_000, 3_600_000, 14_400_000, 15_000_000].map((v) => teto(v, 'tempo')), [1000, 120_000, 3_600_000, 14_400_000, 21_600_000]);
 });
 
-test('o alto do eixo nunca fica abaixo do maior valor, e a metade do eixo de contagem é inteira', () => {
+test('the top of the axis is never below the largest value, and half of the count axis is whole', () => {
   for (const medida of ['n', 'falhas', 'custo', 'tempo']) {
     for (const maior of [1, 3, 7, 11, 15, 99, 101, 1234]) {
       const v = medida === 'custo' ? maior / 100 : medida === 'tempo' ? maior * 1000 : maior;

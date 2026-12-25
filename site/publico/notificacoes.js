@@ -1,9 +1,9 @@
-// Notificações do painel: o sino no canto e a gaveta com dois grupos. "Precisa de você" junta o que espera o dono (pedidos de
-// aprovação, review, rotinas, Prospecção e as propostas da fila), o mais urgente primeiro; "Para saber" traz os resultados de
-// rotina, alertas e a colheita da semana, por dia. O número do sino conta só o primeiro grupo; aviso novo acende um ponto.
-// As frases saem de sino-itens.mjs; aqui ficam a leitura, as decisões (mesmas rotas, CSRF e checagens de antes) e os pop-ups.
-// O × de cada item e o "Limpar" do cabeçalho só tiram do sino (sino-dispensa.mjs, guardado no servidor por item e versão):
-// não decidem nada, e o item segue decidível na conversa do agente ou em "Esperando você".
+// Dashboard notifications: the bell in the corner and a drawer with two groups. "Needs you" joins what waits for the owner (approval
+// requests, review, routines, Prospecting and queue proposals), most urgent first; "For your information" brings routine results,
+// alerts and the weekly harvest, per day. The bell number counts only the first group; a new notice lights a dot.
+// Sentences come from sino-itens.mjs; here live the reading, decisions (same routes, CSRF and checks as before) and popups.
+// The × of each item and "Clear" in the header only remove from the bell (sino-dispensa.mjs, stored on server per item and version):
+// they decide nothing, and the item stays decidable in the agent conversation or under "Waiting for you".
 import { escolherSozinho } from './fuso.mjs';
 import { locale, tx, txDado } from './idioma.mjs';
 import { semJson } from './resposta.mjs';
@@ -43,13 +43,13 @@ const conversaDoLink = link => /[?&]abrir=([0-9a-f-]{8,64})/i.exec(link ?? '')?.
 if (botao) {
   const el = (tag, texto, classe) => { const n = document.createElement(tag); if (texto !== undefined && texto !== null) n.textContent = texto; if (classe) n.className = classe; return n; };
   let csrf = '', conhecidas = null, fila = null, gaveta, fundo, avisos;
-  // O que cada fonte trouxe na leitura anterior: só o que aparece depois da primeira soa.
+  // What each source brought on the previous read: only what appears after the first one sounds.
   const lidos = {};
   const chaveDoCard = c => `card-${c.conversa ?? c.numero}:${c.tipo}`;
   function soarNovos(fontes) {
     const novos = [];
     for (const [fonte, itens] of Object.entries(fontes)) {
-      if (!itens) continue; // a fonte não respondeu: fica a leitura anterior
+      if (!itens) continue; // the source did not answer: the previous read stays
       const chaves = itens.map(([chave]) => chave);
       for (const chave of chegaram(lidos[fonte], chaves)) novos.push({ chave, conversa: itens.find(([c]) => c === chave)[1] });
       lidos[fonte] = new Set(chaves);
@@ -57,29 +57,29 @@ if (botao) {
     if (novos.length) tocar('aviso', { chaves: novos.map(n => n.chave), conversa: novos.length === 1 ? novos[0].conversa : null });
   }
   let aprovacoes = [], nFila = 0, agentes = {}, lendoAgentes = null, temEsteira = false;
-  // Configuração pendente (só o dono): { prontos, total, faltam, sessao } quando falta algum obrigatório; null quando não.
+  // Pending setup (owner only): { prontos, total, faltam, sessao } when some required one is missing; null when not.
   let configuracao = null, configOff = false;
-  // Pendências e avisos da Prospecção: só existem com o módulo ligado e para o dono.
-  let prospeccao = [], prospAvisos = [], prospeccaoOff = false; // sem agente dela (o módulo desligado tira o tipo) ou 404: não pergunta
-  // Cards que esperam o dono (pergunta, plano, PR pronta, travou): saem sozinhos quando o card anda. Só com um agente de esteira na
-  // lista do dono (o módulo desligado tira a esteira dos agentes; quem não é o dono não lê /api/agentes), como a barra.
+  // Prospecting pendings and notices: only exist with the module on and for the owner.
+  let prospeccao = [], prospAvisos = [], prospeccaoOff = false; // without its agent (the module off removes the type) or 404: does not ask
+  // Cards waiting for the owner (question, plan, PR ready, stuck): leave by themselves when the card moves. Only with a pipeline agent on
+  // the owner's list (the module off removes the pipeline from agents; non-owner does not read /api/agentes), like the bar.
   let cardsEsperando = [];
-  // Resultado de rotina, lembrete e alerta (ops/operacao/avisos.mjs): `novos` chegaram depois da última abertura da gaveta.
+  // Routine result, reminder and alert (ops/operacao/avisos.mjs): `novos` arrived after the last drawer opening.
   let feed = [], novosAvisos = 0, avisosVistos = null, avisosMostrar = 8, destaque = 0;
-  let colheita = null; // { grupos, resumo } depois da primeira leitura com a gaveta aberta
-  // Item decidido fica na lista, no mesmo lugar, com o resultado, até a gaveta fechar. chave -> { modelo, texto, pos }
+  let colheita = null; // { grupos, resumo } after the first read with the drawer open
+  // A decided item stays in the list, in the same place, with the result, until the drawer closes. key -> { modelo, texto, pos }
   const feitos = new Map();
-  // Dispensados: chave -> versão, lidos de /api/sino/dispensados. Sem a rota (não é o dono, módulo antigo) não há × nem Limpar.
+  // Dismissed: key -> version, read from /api/sino/dispensados. Without the route (not owner, old module) there is no × or Clear.
   let dispensados = new Map(), podeDispensar = false, limpar, linhaLimpa, prazoLimpa;
-  const listados = new Map(); // chave -> modelo de cada item pintado, para o Limpar saber o que está na gaveta
+  const listados = new Map(); // key -> model of each painted item, for Clear to know what is in the drawer
   const oculto = m => podeDispensar && dispensado(m, dispensados);
   const modeloDaProposta = (p, multi) => itemDaProposta(p, { tipo: tipoDe(p), resumo: resumoDaProposta(p), multi, agentes, agora: Date.now() });
   const avisosVisiveis = () => feed.filter(a => !oculto(itemDoAviso(a)));
   const colheitaVisivel = () => colheita && !oculto(itemDaColheita(colheita.resumo));
   let caixaVoce, listaVoce, vazio, cabVoce, caixaSaber, filaCaixa, assinaturaVoce = '', assinaturaSaber = '';
-  // Um pedido só, mesmo com o push e a presença pedindo juntos; e o mesmo /api/agente da Conversa (leitura-junta.mjs).
+  // A single request, even with push and presence asking together; and the same /api/agente as the Conversation (leitura-junta.mjs).
   let csrfLendo = null;
-  // `{ renovar: true }`: o painel reiniciou e recusou o csrf guardado (decidir-aprovacao.mjs); lê o novo direto da rede.
+  // `{ renovar: true }`: the dashboard restarted and refused the stored csrf (decidir-aprovacao.mjs); reads the new one straight from network.
   const pegarCsrf = async (o) => {
     if (o?.renovar) { const d = await (await fetch('/api/agente', { cache: 'no-store' })).json(); if (typeof d.csrf === 'string') csrf = d.csrf; return csrf; }
     return csrf || (csrf = await (csrfLendo ??= lerJunto('/api/agente').then(r => r.json()).then(d => d.csrf).finally(() => { csrfLendo = null; })));
@@ -114,7 +114,7 @@ if (botao) {
     if (limpar) { limpar.hidden = !podeDispensar; limpar.disabled = !(n || feitos.size || avisosVisiveis().length || colheitaVisivel()); }
   }
 
-  // ---------- decisões ----------
+  // ---------- decisions ----------
   function resolver(m, texto) {
     const pos = [...listaVoce.children].findIndex(li => li.dataset.chave === m.chave);
     feitos.set(m.chave, { modelo: m, texto, pos: pos < 0 ? listaVoce.children.length : pos });
@@ -122,8 +122,8 @@ if (botao) {
   }
   const ocupar = (li, sim) => { for (const b of li?.querySelectorAll('.notif-pe button, .notif-dispensar') ?? []) b.disabled = sim; };
   const avisar = (li, texto) => { const r = li?.querySelector('.notif-retorno'); if (r) r.textContent = texto; };
-  // Pedido de aprovação: no painel (conversa do próprio dono) quem decide é a conversa, então o clique leva até ela; nos outros
-  // caminhos o POST decide e o servidor retoma. `evento` só no review aceito.
+  // Approval request: on the dashboard (the owner's own conversation) the conversation decides, so the click leads there; on other
+  // paths the POST decides and the server resumes. `evento` only on an accepted review.
   async function decidirAprovacao(m, decisao, evento) {
     const a = m.pedido, li = listaVoce.querySelector(`[data-chave="${CSS.escape(m.chave)}"]`);
     if (a.caminho === 'painel' && !a.aprovador) { await decidirPedido(a, decisao, pegarCsrf); return; }
@@ -157,7 +157,7 @@ if (botao) {
     const li = x.closest('li'); ocupar(li, true);
     try {
       const r = await fetch('/api/prospeccao/avisos/visto', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Painel-CSRF': await pegarCsrf() }, body: JSON.stringify({ id: m.aviso.id }) });
-      // 404 = já visto em outra aba: some do mesmo jeito.
+      // 404 = already seen in another tab: vanishes the same way.
       if (r.ok || r.status === 404) { prospAvisos = prospAvisos.filter(a => a.id !== m.aviso.id); contar(); pintarVoce(); return; }
       avisar(li, (await r.json().catch(() => ({ erro: semJson(r.status) }))).erro || tx('Não foi possível concluir.'));
     } catch { avisar(li, tx('O painel não respondeu.')); }
@@ -176,14 +176,14 @@ if (botao) {
     };
   }
 
-  // ---------- tirar do sino ----------
+  // ---------- remove from the bell ----------
   const postar = async (rota, corpo) => {
     const r = await fetch(rota, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Painel-CSRF': await pegarCsrf() }, body: JSON.stringify(corpo) });
     if (!r.ok) throw new Error((await r.json().catch(() => ({ erro: semJson(r.status) }))).erro || tx('Não foi possível concluir.'));
   };
   const emLotes = async (lista, f) => { for (let i = 0; i < lista.length; i += 300) await f(lista.slice(i, i + 300)); };
   function repintar() { contar(); pintarVoce(true); pintarSaber(true); fila?.atualizar(); }
-  // Marca na hora (a lista não espera a rede); se o servidor recusa, volta como estava. Devolve as marcas de antes, para desfazer.
+  // Marks at once (the list does not wait for network); if the server refuses, returns as it was. Returns the previous marks, to undo.
   async function dispensarModelos(modelos) {
     const itens = [...new Map(modelos.map(m => [m.chave, { chave: m.chave, versao: versaoDe(m) }])).values()];
     const antes = new Map(itens.map(i => [i.chave, dispensados.get(i.chave)]));
@@ -215,8 +215,8 @@ if (botao) {
     }
     prazoLimpa = setTimeout(() => { linhaLimpa.hidden = true; linhaLimpa.replaceChildren(); }, 6000);
   }
-  // Tudo o que está na gaveta agora, nos dois grupos (inclusive os avisos atrás de "Mostrar mais"). Sem pergunta: o Desfazer
-  // fica 6 s na linha embaixo do cabeçalho.
+  // Everything now in the drawer, in both groups (including notices behind "Show more"). Without asking: Undo
+  // stays 6 s on the line below the header.
   async function limparTudo() {
     const chaves = [...gaveta.querySelectorAll('.notif-scroll li.notif-item[data-chave]:not(.resolvido)')].map(li => li.dataset.chave);
     const modelos = [...chaves.map(c => listados.get(c)).filter(Boolean), ...avisosVisiveis().map(a => itemDoAviso(a, { agentes }))];
@@ -235,7 +235,7 @@ if (botao) {
   async function lerDispensados() {
     try {
       const r = await fetch('/api/sino/dispensados', { cache: 'no-store' });
-      // 403 (não é o dono) e 404 (servidor sem a rota): sem × nem Limpar. Outra falha (banco fora) guarda o que já tinha.
+      // 403 (not owner) and 404 (server without the route): no × nor Clear. Another failure (database down) keeps what it had.
       if (r.status === 403 || r.status === 404) { podeDispensar = false; dispensados = new Map(); return; }
       if (!r.ok) return;
       const lista = (await r.json()).dispensados ?? [];
@@ -244,8 +244,8 @@ if (botao) {
     } catch {}
   }
 
-  // ---------- pop-up das mensagens em ensaio ----------
-  // Uma caixa por mensagem, todas marcadas: "Mandar N" aprova as marcadas e recusa as outras (só sai o que foi marcado).
+  // ---------- rehearsal messages popup ----------
+  // One box per message, all checked: "Send N" approves the checked and refuses the others (only what was checked goes).
   let popEnvios = null;
   function abrirEnvios(m, de) {
     if (!popEnvios) {
@@ -294,9 +294,9 @@ if (botao) {
     miolo.focus();
   }
 
-  // ---------- pintura ----------
-  // Só repinta quando algo mudou (a leitura de 45 s e o relógio não tiram foco nem fecham o "Ver mais"); o foco e os
-  // detalhes abertos voltam ao mesmo item.
+  // ---------- painting ----------
+  // Only repaints when something changed (the 45 s read and clock do not take focus nor close "See more"); focus and
+  // open details return to the same item.
   function pintarVoce(forcar = false) {
     if (!listaVoce) return;
     const vivosM = modelosVoce();
@@ -360,7 +360,7 @@ if (botao) {
     caixaSaber.hidden = filhos.length === 1;
     caixaSaber.replaceChildren(...filhos);
   }
-  // Pedido vencido some na hora; o relógio de 1 s só roda enquanto houver pedido na lista e repinta só o que mudou.
+  // An expired request vanishes at once; the 1 s clock only runs while there is a request in the list and repaints only what changed.
   let relogio = null;
   function vigiarPrazo() {
     if (!aprovacoes.length) { clearInterval(relogio); relogio = null; return; }
@@ -390,8 +390,8 @@ if (botao) {
     novosAvisos = 0; contar();
     try { await pegarCsrf(); await fetch('/api/avisos/lidos', { method: 'POST', headers: { 'content-type': 'application/json', 'x-painel-csrf': csrf }, body: '{}' }); } catch {}
   }
-  // Nome e personagem de cada agente, para o rosto e o artigo, e se há esteira. Só o dono lê /api/agentes; sem ele, o id vira
-  // nome. Uma leitura só, na abertura da página, dividida com a barra (leitura-junta.mjs).
+  // Name and character of each agent, for face and article, and whether there is a pipeline. Only the owner reads /api/agentes; without it, the id becomes
+  // the name. One read, on page opening, shared with the bar (leitura-junta.mjs).
   function lerAgentes() {
     return lendoAgentes ??= (async () => {
       try {
@@ -408,7 +408,7 @@ if (botao) {
     try {
       const r = await fetch('/api/fila/colheita', { cache: 'no-store' }); if (!r.ok) return;
       const { texto, itens } = await r.json();
-      // Semana sem nada (instalação nova, por exemplo): não há relatório para avisar.
+      // A week with nothing (new installation, for example): no report to warn about.
       if (itens === 0 || typeof texto !== 'string' || !texto.trim()) { if (colheita) { colheita = null; pintarSaber(true); } return; }
       const g = agruparColheita(texto);
       colheita = { grupos: gruposDaColheita(g), resumo: resumoDaColheita(g) }; pintarSaber(true);
@@ -418,8 +418,8 @@ if (botao) {
     botao.classList.remove('tem'); void botao.offsetWidth; botao.classList.add('tem');
     mostrarAviso(texto, { ms: 7000, acao: { texto: tx('Ver'), fazer: () => abrir() } });
   }
-  // Fila compartilhada: cartão com o título em negrito e bullets; "Ver mais" abre o pop-up da proposta, ou a gaveta quando
-  // são várias. Parado com o mouse em cima, não some.
+  // Shared queue: card with bold title and bullets; "See more" opens the proposal popup, or the drawer when
+  // there are several. Stopped with the mouse over, does not vanish.
   function toastDaProposta({ titulo, itens = [], id }) {
     botao.classList.remove('tem'); void botao.offsetWidth; botao.classList.add('tem');
     avisos ||= document.body.appendChild(el('div', undefined, 'notif-avisos'));
@@ -440,8 +440,8 @@ if (botao) {
     if (novas.length > 3) itens.push({ valor: tx`e mais ${novas.length - 3}` });
     return { titulo: tx`${novas.length} novas propostas`, itens };
   }
-  // Lida ao abrir a página e ao voltar à aba (não no relógio de 45 s): some sozinho quando os obrigatórios ficam prontos.
-  // Sem toast: o número do sino já avisa, e um toast a cada página nova competiria com os avisos de verdade.
+  // Read on page opening and on returning to the tab (not on the 45 s clock): vanishes by itself when the required ones are ready.
+  // No toast: the bell number already warns, and a toast on each new page would compete with real notices.
   async function lerConfiguracao() {
     if (configOff) return;
     try {
@@ -453,29 +453,29 @@ if (botao) {
       contar(); pintarVoce();
     } catch {}
   }
-  // `abertura === true`: a primeira leitura da página divide /api/aprovacoes/pendentes e /api/esteira/esperando com a barra e a Equipe (leitura-junta.mjs); as
-  // outras (relógio, foco, depois de decidir) vão à rede. O evento do foco chega como argumento: por isso o `=== true`.
+  // `abertura === true`: the page's first read shares /api/aprovacoes/pendentes and /api/esteira/esperando with the bar and Team (leitura-junta.mjs); the
+  // others (clock, focus, after deciding) go to network. The focus event arrives as argument: hence `=== true`.
   async function ler(abertura) {
     try {
       lerAvisos();
       await lerAgentes();
       const [r, , ra, rp, rv, rc] = await Promise.all([fetch('/api/fila', { cache: 'no-store' }).catch(() => null), lerDispensados(), (abertura === true ? lerJunto('/api/aprovacoes/pendentes') : fetch('/api/aprovacoes/pendentes', { cache: 'no-store' })).catch(() => null), prospeccaoOff ? null : fetch('/api/prospeccao/pendencias', { cache: 'no-store' }).catch(() => null), prospeccaoOff ? null : fetch('/api/prospeccao/avisos', { cache: 'no-store' }).catch(() => null), temEsteira ? (abertura === true ? lerJunto('/api/esteira/esperando') : fetch('/api/esteira/esperando', { cache: 'no-store' })).catch(() => null) : null]);
-      // Depois dos dispensados: o aviso da configuração confere se já foi tirado do sino.
+      // After the dismissed: the setup notice checks whether it was already removed from the bell.
       if (abertura !== undefined) lerConfiguracao();
-      // Cada fonte vale por si: a fila de propostas que não abriu (banco fora, painel reiniciando) não segura os cards, os pedidos
-      // e a Prospecção. Antes ela parava a leitura toda, e o card que já tinha andado ficava no sino.
-      // 403: não é o dono, e o sino dele segue como sempre foi (só os avisos).
+      // Each source stands alone: the proposal queue not opening (database down, dashboard restarting) does not hold cards, requests
+      // and Prospecting. Before, it stopped the whole read, and a card already moved stayed in the bell.
+      // 403: not owner, and their bell stays as it always was (notices only).
       if (r?.status === 403) return;
       const daFila = r?.ok ? await r.json().catch(() => null) : null;
       if (ra?.ok) aprovacoes = (await ra.json()).aprovacoes ?? [];
-      // 404 (módulo desligado) e 403 (não é o dono) deixam a Prospecção fora do sino.
+      // 404 (module off) and 403 (not owner) leave Prospecting out of the bell.
       if (rp?.status === 404) prospeccaoOff = true;
       prospeccao = rp?.ok ? (await rp.json().catch(() => ({}))).pendencias ?? [] : [];
       prospAvisos = rv?.ok ? (await rv.json().catch(() => ({}))).avisos ?? [] : [];
       cardsEsperando = rc?.ok ? (await rc.json().catch(() => ({}))).itens ?? [] : [];
       const pendentes = Array.isArray(daFila?.pendentes) ? daFila.pendentes : [], multipessoa = daFila?.multipessoa;
       if (daFila && !fila) nFila = pendentes.filter(p => !oculto(modeloDaProposta(p, multipessoa === true))).length;
-      // Sem a fila desta vez, as propostas já conhecidas continuam conhecidas: na volta dela, nada vira "nova" à toa.
+      // Without the queue this time, already known proposals stay known: on its return, nothing becomes "new" for no reason.
       const propostasConhecidas = daFila ? pendentes.map(p => p.id) : [...(conhecidas ?? [])].filter(id => !String(id).startsWith('aprov-'));
       const ids = new Set([...propostasConhecidas, ...aprovacoes.map(a => `aprov-${a.id}`)]);
       contar(); pintarVoce(); pintarSaber();
@@ -500,8 +500,8 @@ if (botao) {
     } catch {}
   }
 
-  // ---------- push, no pé da gaveta ----------
-  // O que fazer em cada falha de ativarPush (push.js). Os passos técnicos mostram o erro do navegador por baixo.
+  // ---------- push, at the drawer foot ----------
+  // What to do on each ativarPush failure (push.js). Technical steps show the browser error underneath.
   const MOTIVO_PUSH = {
     negado: tx('O navegador bloqueou os avisos deste site. Clique no cadeado ao lado do endereço, ponha Notificações em Permitir e recarregue.'),
     'sem-resposta': tx('O pedido de permissão não foi respondido. No Chrome ele às vezes aparece só como um sino riscado na barra de endereço: clique nele e escolha Permitir.'),
@@ -577,21 +577,21 @@ if (botao) {
     document.body.classList.add('notif-aberta'); destaque = novosAvisos; avisosMostrar = 8; pintarSaber(true);
     lerAgentes(); lerColheita();
     const lendo = fila.atualizar(); marcarAvisosLidos(); gaveta.querySelector('.notif-x').focus();
-    // Espera a leitura: sem ela, a que termina por último trocaria "já foi resolvida" por "Nenhuma proposta pendente".
+    // Waits for the read: without it, the one ending last would swap "already resolved" for "No pending proposal".
     if (idProposta) { await lendo; await fila.abrirProposta(idProposta); }
   }
   function fechar() {
     if (!gaveta?.classList.contains('aberta')) return;
     fundo.classList.remove('aberta'); gaveta.classList.remove('aberta'); botao.setAttribute('aria-expanded', 'false');
     document.body.classList.remove('notif-aberta'); botao.focus();
-    // O que foi decidido sai da lista ao fechar; aberto de novo, o sino mostra só o que ainda espera.
+    // What was decided leaves the list on close; reopened, the bell shows only what still waits.
     if (feitos.size) { feitos.clear(); pintarVoce(true); }
     clearTimeout(prazoLimpa); if (linhaLimpa) { linhaLimpa.hidden = true; linhaLimpa.replaceChildren(); }
   }
   botao.addEventListener('click', () => gaveta?.classList.contains('aberta') ? fechar() : abrir());
-  // Com um pop-up aberto (proposta, review, mensagens), o Esc fecha só ele e a gaveta fica.
+  // With a popup open (proposal, review, messages), Esc closes only it and the drawer stays.
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && !document.querySelector('dialog[open]')) fechar(); });
-  // Item "Propostas" do menu: abre a gaveta sem recarregar a página. Com tecla de abrir em outra aba, o link segue normal.
+  // Menu item "Proposals": opens the drawer without reloading the page. With an open-in-another-tab key, the link goes as usual.
   document.addEventListener('click', e => {
     const item = e.target.closest?.('#trilho [data-s="fila"]');
     if (!item || e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
@@ -601,15 +601,15 @@ if (botao) {
   const ligar = () => { clearInterval(timer); timer = setInterval(ler, 45000); };
   document.addEventListener('visibilitychange', () => { if (document.hidden) clearInterval(timer); else { ler(); ligar(); } });
   window.addEventListener('focus', ler);
-  // A página que viu um card mudar (conversa.js) pede a releitura na hora; vários pedidos juntos viram uma leitura só.
+  // The page that saw a card change (conversa.js) asks a reread at once; several requests together become a single read.
   let pedidoDoCard;
   document.addEventListener('painel-sino', () => { clearTimeout(pedidoDoCard); pedidoDoCard = setTimeout(() => ler(), 250); });
   ler(true); ligar();
   vigiarBanco();
-  // Toque no push de proposta (`?fila` ou `?fila=<id>`): abre a gaveta (e o pop-up dela, com id) e tira o parâmetro do endereço.
+  // Tap on a proposal push (`?fila` or `?fila=<id>`): opens the drawer (and its popup, with id) and removes the parameter from the address.
   const pedido = new URLSearchParams(location.search);
   if (pedido.has('fila')) { const idProposta = pedido.get('fila') || undefined; pedido.delete('fila'); history.replaceState(null, '', location.pathname + (pedido.size ? `?${pedido}` : '') + location.hash); abrir(idProposta); }
-  // Push (ops/operacao/push.mjs): a aba aberta avisa que está aqui, e quem já deu permissão renova a inscrição.
+  // Push (ops/operacao/push.mjs): the open tab says it is here, and who already gave permission renews the subscription.
   import('/push.js').then(({ inscreverPush, manterPresenca }) => {
     manterPresenca({ csrf: pegarCsrf });
     inscreverPush({ csrf: pegarCsrf }).catch(() => {});

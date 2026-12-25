@@ -1,6 +1,6 @@
-// Identidade do git do dono: todo commit que o servidor faz (Claude Code no Chat e o git-sync do brain: Telegram, painel, timer) sai
-// como ele, sem marca de Claude nem de agente (spec de 30 nov 2026). Por repo, porque na Acme ele commita com outro e-mail.
-// config/identidade-git.json: { padrao: { nome, email }, repos: { "<dono>/<nome>": { nome, email } } }.
+// The owner's git identity: every commit the server makes (Claude Code in the Chat and the brain's git-sync: Telegram, dashboard, timer) goes out
+// as the owner, with no Claude or agent mark (spec of 30 Nov 2026). Per repo, because at Acme they commit with another email.
+// config/identidade-git.json: { padrao: { nome, email }, repos: { "<owner>/<name>": { nome, email } } }.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 

@@ -1,10 +1,10 @@
-// Banco fora do ar: uma faixa fixa no pé, em toda página com a barra. Sem ela o painel abria vazio ("nada esperando por
-// você") e a mensagem enviada nessa hora se perdia sem ninguém saber por quê. Some sozinha quando o banco volta.
+// Database down: a fixed strip at the foot, on every page with the bar. Without it the dashboard opened empty ("nothing waiting for
+// you") and a message sent then was lost with nobody knowing why. Vanishes alone when the database returns.
 import { tx } from './idioma.mjs';
 
 const NORMAL_MS = 45_000, FORA_MS = 8_000;
 
-// O que a faixa diz, sem DOM. `comando` só vem para o dono, onde há um comando que resolve (GET /api/banco).
+// What the strip says, without DOM. `comando` only comes to the owner, where there is a command that solves it (GET /api/banco).
 export function textoDoBanco({ banco, comando } = {}) {
   if (banco !== 'fora') return null;
   return { titulo: tx('O banco de dados está fora do ar.'), texto: tx('O que você enviar agora pode não ficar guardado.'), ...(comando && { ajuda: tx('Para ligar, rode na pasta do motor:'), comando }) };
@@ -28,14 +28,14 @@ export function vigiarBanco({ buscar = (...a) => fetch(...a), documento = docume
     let espera = NORMAL_MS;
     try {
       const r = await buscar('/api/banco', { cache: 'no-store' });
-      // Painel reiniciando ou sessão vencida não dizem nada sobre o banco: a faixa fica como está.
+      // Dashboard restarting or expired session say nothing about the database: the strip stays as is.
       if (r.ok) { const t = textoDoBanco(await r.json()); pintar(t); if (t) espera = FORA_MS; }
-    } catch { /* sem rede */ } finally { lendo = false; }
+    } catch { /* no network */ } finally { lendo = false; }
     if (faixa) espera = FORA_MS;
     if (!documento.hidden) relogio = agendar(conferir, espera);
   }
   documento.addEventListener('visibilitychange', () => { if (documento.hidden) cancelar(relogio); else conferir(); });
-  // Depois da abertura, para não disputar com as leituras da página.
+  // After opening, so as not to compete with the page reads.
   relogio = agendar(conferir, 1_200);
   return { conferir };
 }

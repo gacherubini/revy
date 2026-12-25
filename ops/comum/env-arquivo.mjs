@@ -1,5 +1,5 @@
-// Grava uma variável no .env da raiz sem mexer no resto: as outras linhas e os comentários ficam como estão.
-// A linha de `nome` troca no lugar; se não existe, entra no fim; `null` tira a linha.
+// Writes a variable to the root .env without touching the rest: other lines and comments stay as they are.
+// The line for `nome` is replaced in place; if it does not exist, it goes at the end; `null` removes the line.
 import { chmodSync, existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -18,7 +18,7 @@ export function definirVariavel(raiz, nome, valor) {
   let achou = false;
   for (const l of linhas) {
     if (!eDela(l)) { novas.push(l); continue; }
-    if (valor === null || achou) continue; // repetida: fica só a primeira
+    if (valor === null || achou) continue; // repeated: only the first stays
     novas.push(`${nome}=${valor}`);
     achou = true;
   }
@@ -29,7 +29,7 @@ export function definirVariavel(raiz, nome, valor) {
   renameSync(temporario, arquivo);
 }
 
-// Lê as variáveis do .env da raiz: nome -> valor (sem aspas externas). Arquivo ausente: {}.
+// Reads the root .env variables: name -> value (without outer quotes). Missing file: {}.
 export function lerVariaveis(raiz) {
   const arquivo = join(raiz, ".env");
   if (!existsSync(arquivo)) return {};

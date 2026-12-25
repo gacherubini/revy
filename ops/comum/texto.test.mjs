@@ -21,7 +21,7 @@ function casaEm(t, cliente, perfil) {
 }
 const PT = /[ãõçáéíóúâêô]|\b(você|para|quer|não)\b/i;
 
-test("a escolha do dono vence o idioma da instalação; em português nada muda", (t) => {
+test("owner choice beats install language; in Portuguese nothing changes", (t) => {
   casaEm(t, { idioma: "en" }, { idioma: "pt" });
   assert.equal(idiomaDoDono(), "pt"); assert.equal(tx`Retomei o card #${3}.`, "Retomei o card #3.");
   casaEm(t, { idioma: "pt" }, { idioma: "en" });
@@ -29,7 +29,7 @@ test("a escolha do dono vence o idioma da instalação; em português nada muda"
   assert.equal(tx`Frase sem tradução ${1}`, "Frase sem tradução 1");
 });
 
-test("o pedido de aprovação sai inteiro em inglês, com o dado da pessoa como está", (t) => {
+test("approval request comes out whole in English, with person data as is", (t) => {
   casaEm(t, { idioma: "en" });
   const casos = [
     ["composio__GMAIL_SEND_EMAIL", { recipient_email: "ana@example.com", subject: "Lunch" }, /^\*Do you want to send an email\?\* \(Gmail\)\nTo: ana@example\.com\nSubject: Lunch/],
@@ -46,7 +46,7 @@ test("o pedido de aprovação sai inteiro em inglês, com o dado da pessoa como 
   for (const tool of ["composio__GMAIL_SEND_EMAIL", "composio__NOTION_CREATE_PAGE", "timesheet_ana__acao_criar_task", "composio__GOOGLEDRIVE_SHARE_FILE"]) assert.doesNotMatch(txFrase(fraseDaTool(tool)), PT, tool);
 });
 
-test("card pelo Telegram em inglês, e o dono pode responder em inglês", (t) => {
+test("card by Telegram in English, and owner can answer in English", (t) => {
   casaEm(t, { idioma: "en" });
   assert.equal(textoDoAviso({ estado: "pr-pronta", titulo: "Fix login", repo: "ana/site" }, { segredos: [] }), "PR ready: Fix login (ana/site)");
   assert.match(textoDaPergunta({ numero: 7, titulo: "Fix login" }, [{ question: "Which one?", options: [{ label: "A (Recommended)" }, { label: "B" }] }]), /1\. A \(recommended\)\n2\. B\n\nReply with the number/);
@@ -54,23 +54,23 @@ test("card pelo Telegram em inglês, e o dono pode responder em inglês", (t) =>
   assert.equal(respostaDeTexto("yes"), "aceitar"); assert.equal(respostaDeTexto("no"), "recusar");
 });
 
-test("Telegram em inglês: a pergunta do painel, o motivo de quem travou e a resposta pelo rótulo em inglês", (t) => {
+test("Telegram in English: dashboard question, blocked reason and answer by label in English", (t) => {
   casaEm(t, { idioma: "en" });
   const perguntas = [{ question: "Em qual repo é este pedido?", options: [{ label: "Criar o repo privado ana/loja", description: "Ou escreva outro nome." }, { label: "ana/site" }] }];
   assert.match(textoDaPergunta({ numero: 7, titulo: "Cart" }, perguntas), /Which repo is this request for\?\n1\. Create the private repo ana\/loja\n2\. ana\/site/);
   for (const escrito of ["1", "create the private repo ana/loja", "Criar o repo privado ana/loja"]) assert.deepEqual(respostasDoTexto(perguntas, escrito), { "Em qual repo é este pedido?": "Criar o repo privado ana/loja" }, escrito);
   assert.equal(textoDoAviso({ estado: "travou", titulo: "Cart", repo: "ana/site", motivo: "A etapa qa não fechou duas vezes: falta o qa.md." }, { segredos: [] }), "Stuck: Cart (ana/site): The qa stage failed to finish twice: qa.md is missing.");
-  // A pergunta do agente vai como ele a escreveu.
+  // The agent's question goes as it wrote it.
   assert.match(textoDaPergunta({ numero: 7, titulo: "Cart" }, [{ question: "Abrir a loja?", options: [] }]), /Abrir a loja\?/);
 });
 
-test("data do cartão em inglês; texto da pessoa parecido com data não muda", () => {
+test("card date in English; person text resembling date does not change", () => {
   assert.equal(dataDoPedido("qui 18/12 às 10h30"), "Thu 12/18 at 10:30");
   assert.equal(dataDoPedido("sáb 02/01/2027"), "Sat 01/02/2027");
   assert.equal(dataDoPedido("qui 18/12 às 10h com a Bia"), "qui 18/12 às 10h com a Bia");
 });
 
-test("noIdiomaDe: o que sai para outra pessoa vai na língua dela, sem mudar a do dono", async (t) => {
+test("noIdiomaDe: what goes to another person goes in their language, without changing owner's", async (t) => {
   casaEm(t, { idioma: "pt" });
   writeFileSync(join(process.env.BRAIN_RAIZ, "config", "perfis", "bia.json"), JSON.stringify({ idioma: "en" }));
   const frase = () => tx`Retomei o card #${3}.`;
@@ -79,7 +79,7 @@ test("noIdiomaDe: o que sai para outra pessoa vai na língua dela, sem mudar a d
   assert.equal(await noIdiomaDe("bia", async () => { await null; return frase(); }), "I resumed card #3.", "vale depois de um await");
   assert.equal(noIdiomaDe("bia", () => noIdiomaDe("ana", frase)), "Retomei o card #3.");
   for (const quem of [null, undefined, ""]) assert.equal(noIdiomaDe(quem, frase), "Retomei o card #3.");
-  // O pedido de aprovação e o push dele: quem pediu lê na língua dela; com aprovador, o push é do aprovador.
+  // The approval request and its push: who asked reads in their language; with approver, the push is the approver's.
   const p = { ...precisaDeSim("composio__GMAIL_SEND_EMAIL", { recipient_email: "x@example.com" }), tool: "composio__GMAIL_SEND_EMAIL", criado: 1, agente: "bia--horta" };
   assert.match(perguntaDoTelegram(p), /Do you want to send an email/); assert.doesNotMatch(perguntaDoTelegram(p), PT);
   assert.equal(avisoDoPedido(p).titulo, "Needs your approval");

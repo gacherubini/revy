@@ -55,7 +55,7 @@ function arvore() {
 const ler = (raiz, rel) => readFileSync(join(raiz, rel), 'utf8');
 const importar = (raiz, rel) => import(pathToFileURL(join(raiz, rel)).href);
 
-test('mover b.mjs leva o teste junto e recalcula os imports de dentro e de fora', async () => {
+test('moving b.mjs takes test along and recalculates inside and outside imports', async () => {
   const raiz = arvore();
   try {
     const { mover } = await import('./mover.mjs');
@@ -64,14 +64,14 @@ test('mover b.mjs leva o teste junto e recalcula os imports de dentro e de fora'
     assert.ok(!existsSync(join(raiz, 'ops/b.mjs')));
     assert.ok(!existsSync(join(raiz, 'ops/b.test.mjs')));
 
-    // b: o import de u.mjs ficou um nível acima; os de a.mjs também
+    // b: the import of u.mjs went one level up; those of a.mjs too
     const b = ler(raiz, 'ops/x/b.mjs');
     assert.match(b, /from "\.\.\/comum\/u\.mjs"/);
     assert.match(b, /import\("\.\.\/a\.mjs"\)/);
     assert.match(b, /new URL\("\.\.\/a\.mjs", import\.meta\.url\)/);
     assert.equal(ler(raiz, 'ops/x/b.test.mjs'), 'import { b } from "./b.mjs";\nexport const t = b;\n');
 
-    // a: aspas duplas e simples preservadas, multilinha reescrito, node:fs intacto
+    // a: double and single quotes preserved, multiline rewritten, node:fs intact
     const a = ler(raiz, 'ops/a.mjs');
     assert.match(a, /^import \{ b \} from "\.\/x\/b\.mjs";$/m);
     assert.match(a, /^import \{ c \} from '\.\.\/site\/c\.mjs';$/m);
@@ -80,7 +80,7 @@ test('mover b.mjs leva o teste junto e recalcula os imports de dentro e de fora'
     assert.match(ler(raiz, 'site/c.mjs'), /from "\.\.\/ops\/x\/b\.mjs"/);
     assert.match(ler(raiz, 'site/c.mjs'), /'\/c\.mjs'/);
 
-    // de verdade: os arquivos movidos resolvem
+    // for real: moved files resolve
     const ma = await importar(raiz, 'ops/a.mjs');
     assert.equal(ma.a, 1);
     const mb = await importar(raiz, 'ops/x/b.mjs');
@@ -89,13 +89,13 @@ test('mover b.mjs leva o teste junto e recalcula os imports de dentro e de fora'
     assert.match(mb.url().href, /ops\/a\.mjs$/);
     assert.equal((await importar(raiz, 'ops/x/b.test.mjs')).t, 1);
 
-    // string de caminho não é reescrita, mas aparece em "conferir à mão"
+    // a path string is not rewritten, but appears in "check by hand"
     assert.match(ler(raiz, 'ops/gw.mjs'), /join\(RAIZ, "ops", "b\.mjs"\)/);
     assert.ok(res.conferir.some((l) => l.startsWith('ops/gw.mjs:') && l.includes('"ops", "b.mjs"')));
   } finally { rmSync(raiz, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }); }
 });
 
-test('mover dois arquivos que se importam mutuamente de uma vez', async () => {
+test('moving two files importing each other at once', async () => {
   const raiz = arvore();
   try {
     const { mover } = await import('./mover.mjs');
@@ -116,7 +116,7 @@ test('mover dois arquivos que se importam mutuamente de uma vez', async () => {
   } finally { rmSync(raiz, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }); }
 });
 
-test('dry-run não muda nada e mostra as linhas alteradas', async () => {
+test('dry-run changes nothing and shows altered lines', async () => {
   const raiz = arvore();
   try {
     const antes = Object.keys(ARQUIVOS).map((r) => ler(raiz, r));
@@ -132,7 +132,7 @@ test('dry-run não muda nada e mostra as linhas alteradas', async () => {
   } finally { rmSync(raiz, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }); }
 });
 
-test('URL absoluta do navegador não é tocada, mas é listada quando o nome bate', async () => {
+test('absolute browser URL is not touched, but listed when name matches', async () => {
   const raiz = arvore();
   try {
     const { mover } = await import('./mover.mjs');
@@ -145,7 +145,7 @@ test('URL absoluta do navegador não é tocada, mas é listada quando o nome bat
   } finally { rmSync(raiz, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }); }
 });
 
-test('recusa destino existente e origem inexistente', async () => {
+test('refuses existing destination and missing source', async () => {
   const raiz = arvore();
   try {
     const { mover } = await import('./mover.mjs');

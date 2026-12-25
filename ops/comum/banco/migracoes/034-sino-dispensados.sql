@@ -1,6 +1,6 @@
--- O que o dono tirou do sino. Só esconde: o item segue decidível na conversa do agente ou em "Esperando você".
--- `versao` é a marca do item na hora de dispensar; se o item muda (review nova, proposta trocada), a marca
--- muda e ele volta ao sino.
+-- What the owner removed from the bell. It only hides: the item can still be decided in the agent's conversation or in "Waiting for you".
+-- `versao` is the item's mark at the time of dismissal; if the item changes (new review, replaced proposal), the mark
+-- changes and it returns to the bell.
 create table sino_dispensados (
   pessoa text not null,
   chave text not null,

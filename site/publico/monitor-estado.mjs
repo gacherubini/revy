@@ -1,5 +1,5 @@
-// Monitor: as abas Consumo, Saúde e Atividade, lidas do mesmo /api/estado do Mapa (só o dono). Cor só onde diz algo: a
-// marca do serviço nas cores dela, o rosto do agente, o ponto e o rótulo do estado.
+// Monitor: the Consumption, Health and Activity tabs, read from the same /api/estado as the Map (owner only). Color only where it says something: the
+// service mark in its colors, the agent face, the state dot and label.
 import { locale, tx } from './idioma.mjs';
 import { FUSO } from './fuso.mjs';
 import { marcaFonte } from '/galaxia.mjs';
@@ -16,8 +16,8 @@ const ORIGEM = { cron: tx('Rotina'), tool: tx('Ferramenta'), timer: tx('Relógio
 const PROVEDOR = { 'opencode-go': 'OpenCode Go', opencode: 'OpenCode', deepseek: 'DeepSeek' };
 const PAPEL = { principal: tx('Principal'), reserva: tx('Reserva'), outro: tx('Fora da configuração') };
 
-// A pastilha com a marca oficial (galaxia.mjs); sem marca, o ícone da linha num tom.
-// Nomes que o registro de uso dá a um app cuja marca o motor guarda com outro nome.
+// The tablet with the official mark (galaxia.mjs); without mark, the line icon in one tone.
+// Names the usage log gives to an app whose mark the engine keeps under another name.
 const APELIDOS = { gmail: 'email', googledrive: 'drive' };
 function marca(id, modelo, reserva = 'ligar', tom = 'azul', imagem) {
   const m = marcaFonte(APELIDOS[id] ?? id, modelo) ?? (imagem ? marcaFonte(id, modelo, imagem) : null);
@@ -102,7 +102,7 @@ export function criarEstado(lugar, { lerAgentes }) {
     else if (b.dataset.a === 'hoje') liberar(v, 'hoje', 0.5);
     else if (b.dataset.a === 'teto') liberar(v, 'teto', Number(lugar.querySelector('#aj-teto').value.replace(',', '.')));
   };
-  // Cada vez que a aba abre, lê de novo; o que já estava na tela fica até o novo chegar.
+  // Each time the tab opens, reads again; what was on screen stays until the new arrives.
   return {
     async abrir(qual) {
       aba = qual; liberando = null; pintar();

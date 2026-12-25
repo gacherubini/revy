@@ -1,31 +1,31 @@
 #!/bin/bash
-# O Revy Agents num servidor novo, com HTTPS. Ubuntu 24.04, 4 GB de memória. Guia: docs/instalar.md.
+# Revy Agents on a new server, with HTTPS. Ubuntu 24.04, 4 GB of memory. Guide: docs/instalar.md.
 #
 #   curl -fsSL https://raw.githubusercontent.com/gacherubini/revy-agents/main/ops/instalar-vps.sh | sudo bash
 #
-# Serve no terminal e colado no campo de cloud-init do provedor. Opções, depois de `bash -s --`:
-#   --dominio painel.exemplo.com   o seu endereço; sem ele, <ip>.sslip.io
-#   --idioma pt                    en ou pt; sem ele, en
-#   --ensaio                       para testar num container: instala, mas não mexe no firewall nem no sistema, e só sobe se houver Docker
+# Works in a terminal and pasted into the provider's cloud-init field. Options, after `bash -s --`:
+#   --dominio painel.exemplo.com   your address; without it, <ip>.sslip.io
+#   --idioma pt                    en or pt; without it, en
+#   --ensaio                       to test in a container: installs, but does not touch firewall or system, and only starts if there is Docker
 #
-# Rodar de novo completa o que faltou, sem trocar nada do que já existe, e mostra outro código se ainda não há conta.
-# Não pede nem mostra senha: o código que ele mostra só cria a primeira conta, uma vez, por 24 horas.
+# Running again completes what was missing, without changing anything existing, and shows another code if there is no account yet.
+# Asks and shows no password: the code it shows only creates the first account, once, for 24 hours.
 set -Eeuo pipefail
-umask 022 # os arquivos do clone vão para a imagem, onde outro usuário os lê
+umask 022 # the clone files go into the image, where another user reads them
 
 REPO=https://github.com/gacherubini/revy-agents.git
 PASTA=/opt/revy
 LOG=/var/log/revy-instalar.log
-ENTRADA=/root/revy-entrada.txt # só do root: o que a tela do servidor mostra enquanto não há conta
+ENTRADA=/root/revy-entrada.txt # root only: what the server screen shows while there is no account
 idioma=en dominio='' ensaio=''
 
 fala() { if [ "$idioma" = pt ]; then echo "$1"; else echo "$2"; fi; }
 parar() { trap - ERR; fala "$1" "$2" >&2; exit 1; }
 quieto() { "$@" >> "$LOG" 2>&1 < /dev/null; }
 so_do_root() { install -m 600 /dev/null "$1"; }
-apt() { quieto apt-get -q -y -o DPkg::Lock::Timeout=600 "$@"; } # no primeiro boot o próprio Ubuntu usa o apt
+apt() { quieto apt-get -q -y -o DPkg::Lock::Timeout=600 "$@"; } # on first boot Ubuntu itself uses apt
 rodando() { [ -n "$(docker compose ps -q --status running revy 2> /dev/null)" ]; }
-# O painel ainda aceita criar conta: 200. Já tem: 404.
+# The dashboard still accepts creating an account: 200. Already has one: 404.
 criar() { docker compose exec -T revy curl -s -o /dev/null --max-time 5 -w '%{http_code}' http://127.0.0.1:8787/entrar/criar 2>> "$LOG" < /dev/null || true; }
 
 opcoes() {
@@ -60,7 +60,7 @@ conferir_servidor() {
 
 instalar_docker() {
   if docker compose version > /dev/null 2>&1; then return; fi
-  # Trocar o Docker de quem já usa um derrubaria os containers da pessoa.
+  # Swapping the Docker of someone already using one would bring down their containers.
   if command -v docker > /dev/null; then parar "há um Docker sem o Compose 2 aqui; instale o plugin docker-compose e rode de novo" "there is a Docker without Compose 2 here; install the docker-compose plugin and run this again"; fi
   install -m 0755 -d /etc/apt/keyrings
   quieto curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
@@ -79,8 +79,8 @@ FONTE
 
 proteger_servidor() {
   local portas porta
-  mkdir -p /run/sshd # sem ela o sshd -T não responde antes da primeira conexão
-  # A porta do SSH de quem a mudou fica aberta também: ligar o firewall não pode trancar a pessoa do lado de fora.
+  mkdir -p /run/sshd # without it sshd -T does not answer before the first connection
+  # The SSH port of someone who changed it stays open too: turning on the firewall cannot lock the person out.
   portas=$({ echo 22; { sshd -T 2> /dev/null || true; } | awk '$1 == "port" { print $2 }'; } | sort -un)
   if [ -n "$ensaio" ]; then
     fala "   ensaio: abriria só as portas ${portas//$'\n'/, }, 80 e 443" "   ensaio: would open only ports ${portas//$'\n'/, }, 80 and 443"
@@ -95,14 +95,14 @@ proteger_servidor() {
 ip_publico() {
   local ip
   ip=$(ip -4 route get 1.1.1.1 2> /dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p') || true
-  # Em algumas nuvens a máquina só conhece o IP interno.
+  # In some clouds the machine only knows the internal IP.
   if ! [[ $ip =~ ^[0-9] ]] || [[ $ip =~ ^(10|127|192\.168|169\.254|172\.(1[6-9]|2[0-9]|3[01])|100\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7]))\. ]]; then
     ip=$(curl -4fsS --max-time 15 https://checkip.amazonaws.com 2>> "$LOG") || true
   fi
   if [[ $ip =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]]; then echo "$ip"; fi
 }
 
-# A primeira vez escreve o .env. Depois só o domínio muda, e só se a pessoa pediu outro.
+# The first time writes .env. After only the domain changes, and only if the person asked another.
 configurar() {
   local ip
   if [ -f .env ] && [ -z "$dominio" ]; then
@@ -130,7 +130,7 @@ configurar() {
   printf 'REVY_DOMINIO=%s\nREVY_IDIOMA=%s\nCOMPOSE_FILE=compose.yml:compose.dominio.yml\n' "$dominio" "$idioma" > .env
 }
 
-# Quem entra no servidor pela tela do provedor vê o endereço e, enquanto não há conta, o código.
+# Who enters the server by the provider screen sees the address and, while there is no account, the code.
 mostrar_na_entrada() {
   cat > /etc/update-motd.d/99-revy << AVISO
 #!/bin/sh
@@ -146,7 +146,7 @@ AVISO
 principal() {
   opcoes "$@"
   conferir_servidor
-  export HOME="${HOME:-/root}" DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a # o cloud-init não dá HOME, e o apt não pode perguntar
+  export HOME="${HOME:-/root}" DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a # cloud-init gives no HOME, and apt cannot ask
   touch "$LOG" && chmod 600 "$LOG"
   trap '[ "$BASH_SUBSHELL" != 0 ] || parar "parou no meio; o motivo está em $LOG. Pode rodar de novo." "it stopped halfway; the reason is in $LOG. You can run it again."' ERR
 
@@ -164,7 +164,7 @@ principal() {
     quieto git clone "$REPO" "$PASTA"
   fi
   cd "$PASTA"
-  # Parado: a tentativa de antes não terminou, e o conserto pode já ter saído. De pé, quem atualiza é o atualizar.sh, com backup.
+  # Stopped: the previous try did not finish, and the fix may already be out. Up, who updates is atualizar.sh, with backup.
   [ -n "$rodando_antes" ] || quieto git pull --ff-only || true
   configurar
   quieto docker compose config --quiet
@@ -202,5 +202,5 @@ esperar_https() {
     "The address doesn't open yet. Check that your provider allows ports 80 and 443. The reason: cd $PASTA && docker compose exec revy revy registro dominio"
 }
 
-# Na última linha: um download cortado no meio não roda pela metade.
+# On the last line: a download cut in the middle does not run halfway.
 principal "$@"

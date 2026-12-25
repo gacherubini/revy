@@ -1,6 +1,6 @@
-/* Tela People: as pessoas em cartões em cima; embaixo as abas Agentes, Acesso e Atividade. A cor tem sentido: o tom de
-   cada personagem (.tom-<personagem>, casca.css) é o agente ou a pessoa; no nível de acesso, cinza é nada, azul é ler,
-   verde é ler e fazer e chave ligada. Sobre os tons o texto é sempre quase preto (contraste AA nos dois temas). */
+/* People screen: people in cards on top; below, the Agents, Access and Activity tabs. Color has meaning: each
+   character's tone (.tom-<personagem>, casca.css) is the agent or person; in access level, gray is nothing, blue is read,
+   green is read and do and switch on. On the tones text is always nearly black (AA contrast in both themes). */
 .pessoas{--sob:#0a0a0a;--ler:#9ebfff;--fazer:#8fdba9;--cartao:var(--surface);--campo:var(--raised);box-sizing:border-box;flex:1;min-height:0;width:100%;overflow:auto;padding:28px max(24px,calc((100% - 1120px)/2)) 24px;display:flex;flex-direction:column;gap:20px;font-size:14px}
 .pessoas *{box-sizing:border-box;min-width:0}
 .visually-hidden{position:absolute!important;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
@@ -18,7 +18,7 @@
 :is(.pessoas,.janela) input:focus{outline:0;border-color:var(--gelo)}
 
 .corpo{display:flex;flex-direction:column;gap:20px;flex:1;min-height:0}
-/* Quem usa: foto ou inicial no tom da pessoa, o nome, o papel e quantos agentes. */
+/* Who uses it: photo or initial in the person's tone, name, role and how many agents. */
 .gente li{display:grid}
 .gente ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(232px,1fr));gap:16px}
 .pessoas .gente button{width:100%;display:flex;align-items:center;gap:12px;text-align:left;min-height:72px;padding:12px 14px;border-radius:20px;background:var(--cartao);border:1px solid var(--line)}
@@ -36,7 +36,7 @@
 
 .ficha{display:flex;flex-direction:column;gap:20px;flex:1;min-height:0}
 .ficha[hidden]{display:none}
-.ficha:focus,.ficha:focus-visible{outline:0;box-shadow:none} /* alvo de foco programático, não controle: sem o anel global (--ring) nas bordas */
+.ficha:focus,.ficha:focus-visible{outline:0;box-shadow:none} /* programmatic focus target, not a control: without the global ring (--ring) on edges */
 .barra-aba{display:flex;align-items:center;justify-content:space-between;gap:12px 16px;flex-wrap:wrap;min-height:44px}
 .abas{display:inline-flex;gap:4px;padding:4px;border-radius:14px;background:var(--cartao);border:1px solid var(--line)}
 .pessoas .abas button{min-height:36px;padding:0 16px;border:0;border-radius:10px;background:none;font-size:14px;color:var(--muted)}
@@ -44,14 +44,14 @@
 .pessoas .abas button[aria-selected=true]{background:var(--acao);color:var(--on-accent)}
 .tudo{margin:0;font-size:14px;color:var(--muted)}
 .geral{display:flex;align-items:center;gap:12px;font-size:14px;font-weight:600;cursor:pointer}
-/* min-height, padding e o hover desfazem o botão da casca (:where(.editor-page) button), que transformava a chave num quadrado */
+/* min-height, padding and hover undo the shell button (:where(.editor-page) button), which turned the switch into a square */
 :is(.pessoas,.janela) .troca{position:relative;flex:none;width:44px;height:26px;min-height:0;padding:0;border:0;border-radius:13px;background:var(--line-forte);cursor:pointer;transition:background .2s}
 :is(.pessoas,.janela) .troca::after{content:'';position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.3);transition:transform .2s var(--mola)}
 :is(.pessoas,.janela) .troca[aria-checked=true]{background:#16a34a}
 :is(.pessoas,.janela) .troca[aria-checked=true]::after{transform:translateX(18px)}
 :is(.pessoas,.janela) .troca:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 
-/* Os personagens. Quatro por linha; na aba eles enchem a altura que sobra, até um teto. */
+/* The characters. Four per line; in the tab they fill the leftover height, up to a ceiling. */
 .painel{display:flex;flex-direction:column;gap:16px}
 .painel[hidden]{display:none}
 .painel-agentes{flex:1;min-height:0}
@@ -73,7 +73,7 @@ button.boneco:hover img{transform:translateY(-4px)}
 button.boneco.fora:hover img{opacity:.6;transform:scale(.92) translateY(-4px)}
 :is(.pessoas,.janela) button.boneco:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 
-/* Acesso e Atividade: dois cartões lado a lado. */
+/* Access and Activity: two cards side by side. */
 .duas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
 .duas>:only-child{grid-column:1/-1}
 .duas:has(>[hidden])>:not([hidden]){grid-column:1/-1}
@@ -118,13 +118,13 @@ button.boneco.fora:hover img{opacity:.6;transform:scale(.92) translateY(-4px)}
 .pessoas .telegram-linha input{width:auto}
 .dica{margin:8px 0 0;font-size:13px;color:var(--muted)}
 
-/* Aplicativos: a marca na cor dela e o nível de acesso. */
+/* Applications: the mark in its color and the access level. */
 .tudo+.contas-pessoa{margin-top:8px}
 .apps{list-style:none;margin:0;padding:0}
 .legenda{display:grid;gap:4px;margin:12px 0 4px;font-size:13px;line-height:1.55;color:var(--muted)}
 .legenda[hidden]{display:none}
 .legenda div{display:block}.legenda dt{display:inline;color:var(--ink);font-weight:650}.legenda dt::after{content:":"}.legenda dd{display:inline;margin:0 0 0 4px}
-/* Contas ligadas: as mesmas linhas da tela Conexões (marcas empilhadas, nome, apps), só para ler. */
+/* Linked accounts: the same lines as the Connections screen (stacked marks, name, apps), read only. */
 .contas-pessoa{list-style:none;margin:12px 0 18px;padding:0}
 .contas-pessoa>li{border-top:1px solid var(--line)}
 .contas-pessoa>li:first-child{border-top:0}
@@ -137,7 +137,7 @@ button.boneco.fora:hover img{opacity:.6;transform:scale(.92) translateY(-4px)}
 .contas-pessoa .marcas .brand-chip:first-child{margin-left:0}
 .contas-pessoa .tag{flex:none;font-size:13px;padding:3px 9px;border:1px solid var(--line);border-radius:8px;color:var(--c,var(--muted))}
 .contas-pessoa .vazio{padding:12px 0}
-/* Contas da equipe do colaborador: a linha da conta e, embaixo, uma caixa de marcar por app. */
+/* Team accounts of the collaborator: the account line and, below, a checkbox per app. */
 .contas-equipe{margin:0 0 18px}
 .contas-equipe[hidden]{display:none}
 .contas-equipe h4{margin:0;font-size:14px;font-weight:650}
@@ -154,7 +154,7 @@ button.boneco.fora:hover img{opacity:.6;transform:scale(.92) translateY(-4px)}
 .contas-equipe .lin{border-top:1px solid var(--line)}
 .contas-equipe .lin .dica{margin:0}
 .contas-equipe .contas-pessoa{margin:0 0 4px 50px}
-/* Busca na lista: mesmo cartão dos apps, lupa azul, letras achadas grifadas no nome. */
+/* List search: same card as apps, blue magnifier, found letters highlighted in the name. */
 .busca-apps{display:flex;align-items:center;gap:10px;margin-bottom:10px;min-height:48px;padding:0 14px;border-radius:12px;background:var(--poco);border:1px solid var(--line);cursor:text;transition:border-color .2s,background .2s}
 .busca-apps[hidden]{display:none}
 .busca-apps:focus-within{border-color:var(--claro);background:var(--surface)}
@@ -179,7 +179,7 @@ button.boneco.fora:hover img{opacity:.6;transform:scale(.92) translateY(-4px)}
 .pessoas .segmentos button[aria-checked=true][data-modo=leitura]{background:var(--ler)}
 .pessoas .segmentos button[aria-checked=true][data-modo=escrita]{background:var(--fazer)}
 
-/* Salvar só aparece com mudança. */
+/* Save only appears with a change. */
 .barra-salvar{position:sticky;bottom:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0;padding:12px 12px 12px 18px;border:1px solid var(--line-forte);border-radius:12px;background:color-mix(in srgb,var(--hover) 96%,transparent);backdrop-filter:blur(14px);font-size:14px;color:var(--focus)}
 .barra-salvar[hidden]{display:none}
 @media(min-width:701px){.barra-salvar{bottom:-24px}}
@@ -188,7 +188,7 @@ button.boneco.fora:hover img{opacity:.6;transform:scale(.92) translateY(-4px)}
 @media(min-width:761px){.barra-salvar{bottom:-12px}}
 .barra-botoes{display:flex;gap:8px}
 
-/* Atividade: um título por dia; cada linha começa com o rosto do agente, com o selo do tipo de coisa que foi. */
+/* Activity: a title per day; each line starts with the agent face, with the stamp of the kind of thing it was. */
 .uso{display:grid;gap:16px;margin-top:12px}
 .uso>.vazio{margin:0}
 .uso-dia h4{margin:0 0 4px;font-size:13px;font-weight:700;color:var(--muted)}
@@ -221,14 +221,14 @@ button.boneco.fora:hover img{opacity:.6;transform:scale(.92) translateY(-4px)}
 .res.erro{background:#fca5a5}
 .res.barrado{background:#ffd451}
 
-/* Confirmou sem você: o que a pessoa decidiu sozinha, uma linha por pedido, só leitura. */
+/* Confirmed without you: what the person decided alone, one line per request, read only. */
 .sozinha{list-style:none;margin:4px 0 0;padding:0}
 .sozinha>li{border-top:1px solid var(--line)}
 .sozinha .pedido{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:center;gap:12px;min-height:56px;padding:8px 0;font-size:14px}
 .sozinha .oque{display:grid;gap:2px}.sozinha .oque b{font-weight:600;overflow-wrap:anywhere}.sozinha .oque small{font-size:13px;color:var(--muted)}
 .sozinha time{color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
 
-/* Adicionar pessoa: a janela. */
+/* Add person: the window. */
 .janela{width:min(680px,calc(100vw - 24px));max-height:calc(100dvh - 24px);padding:0;border:1px solid var(--line-forte);border-radius:24px;background:var(--surface);color:var(--ink);font:500 14px/1.45 Manrope,system-ui,sans-serif;--campo:var(--raised);--cartao:var(--surface);overflow:auto}
 .janela::backdrop{background:rgb(0 0 0/.55)}
 .janela *{box-sizing:border-box;min-width:0}

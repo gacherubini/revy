@@ -1,5 +1,5 @@
-// O validador aberto do painel, com um validador falso no lugar do `gateway.sh --validador`, e o regenerar do painel
-// (gerarConfigPeloGatewayAssincrono) com o gateway.sh e o validador falsos.
+// The dashboard open validator, with fake validator in place of `gateway.sh --validador`, and dashboard regenerate
+// (gerarConfigPeloGatewayAssincrono) with fake gateway.sh and validator.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -11,7 +11,7 @@ import { gerarConfigPeloGatewayAssincrono } from "./timer.mjs";
 
 const pastaTemp = (t, prefixo) => { const d = mkdtempSync(join(tmpdir(), prefixo)); t.after(() => rmSync(d, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 })); return d; };
 
-// Fala o protocolo do ops/agente/validador-config.mjs; o modo diz o que responde.
+// Speaks ops/agente/validador-config.mjs protocol; mode says what answers.
 const FALSO = `
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -44,7 +44,7 @@ function montar(t, modo, opcoes = {}) {
   return { v, caminho, arquivoEnv, abertos };
 }
 
-test("validação aceita: jaValidada enquanto a config e o .env forem os mesmos", async (t) => {
+test("accepted validation: jaValidada while config and .env are same", async (t) => {
   const { v, caminho, arquivoEnv, abertos } = montar(t, "ok");
   assert.equal(v.jaValidada(), false);
   const r = await v.validar();
@@ -59,14 +59,14 @@ test("validação aceita: jaValidada enquanto a config e o .env forem os mesmos"
   assert.equal(abertos.length, 1);
 });
 
-test("pedidos ao mesmo tempo andam um por vez, no mesmo processo", async (t) => {
+test("simultaneous requests go one at a time, in same process", async (t) => {
   const { v, abertos } = montar(t, "ok");
   const rs = await Promise.all([v.validar(), v.validar(), v.validar()]);
   assert.ok(rs.every((r) => r.ok === true));
   assert.equal(abertos.length, 1);
 });
 
-test("config recusada: rejeita com recusada e o motivo, e esquece a última aceita", async (t) => {
+test("refused config: rejects with recusada and reason, and forgets last accepted", async (t) => {
   let modo = "ok";
   const { v } = montar(t, () => modo);
   await v.validar();
@@ -75,7 +75,7 @@ test("config recusada: rejeita com recusada e o motivo, e esquece a última acei
   assert.equal(v.jaValidada(), false);
 });
 
-test("velho (.env ou OpenClaw mudaram): indisponível, fecha, e o próximo pedido abre outro processo", async (t) => {
+test("stale (.env or OpenClaw changed): unavailable, closes, and next request opens another process", async (t) => {
   let modo = "velho";
   const { v, abertos } = montar(t, () => modo);
   await assert.rejects(v.validar(), (e) => e.indisponivel === true);
@@ -85,19 +85,19 @@ test("velho (.env ou OpenClaw mudaram): indisponível, fecha, e o próximo pedid
   assert.equal(abertos.length, 2);
 });
 
-test("validador que não sobe: indisponível com a última linha do stderr", async (t) => {
+test("validator not starting: unavailable with last stderr line", async (t) => {
   const { v } = montar(t, "morre");
   await assert.rejects(v.validar(), (e) => e.indisponivel === true && /não achei o openclaw/.test(e.message));
   assert.equal(v.aberto, false);
 });
 
-test("validador mudo: indisponível no prazo, e fecha", async (t) => {
+test("mute validator: unavailable at deadline, and closes", async (t) => {
   const { v } = montar(t, "mudo", { prazoMs: 200 });
   await assert.rejects(v.validar(), (e) => e.indisponivel === true && /prazo/.test(e.message));
   assert.equal(v.aberto, false);
 });
 
-test("aquecer abre e valida a config em uso; sem uso por ociosoMs, fecha", async (t) => {
+test("aquecer opens and validates in-use config; unused for ociosoMs, closes", async (t) => {
   const { v, abertos } = montar(t, "ok", { ociosoMs: 300 });
   v.aquecer();
   assert.equal(v.aberto, true);
@@ -107,11 +107,11 @@ test("aquecer abre e valida a config em uso; sem uso por ociosoMs, fecha", async
   assert.equal(abertos.length, 1);
   await new Promise((r) => setTimeout(r, 600));
   assert.equal(v.aberto, false);
-  // Fechado por ócio, a última aceita continua valendo enquanto a config e o .env forem os mesmos.
+  // Closed by idleness, last accepted keeps counting while config and .env same.
   assert.equal(v.jaValidada(), true);
 });
 
-// O regenerar do painel: o gateway.sh e o validador falsos registram o que foi pedido.
+// Dashboard regenerate: fake gateway.sh and validator record what was asked.
 function regenerar({ ja = [false], validar = async () => ({ ok: true }), falhaSoConfig = false } = {}) {
   const chamadas = [];
   let vez = 0;
@@ -120,54 +120,54 @@ function regenerar({ ja = [false], validar = async () => ({ ok: true }), falhaSo
   return { chamadas, fn: gerarConfigPeloGatewayAssincrono("/raiz", { validador, rodar }) };
 }
 
-test("regenerar sem validador: o gateway.sh config validate de sempre", async () => {
+test("regenerate without validator: the usual gateway.sh config validate", async () => {
   const chamadas = [];
   await gerarConfigPeloGatewayAssincrono("/raiz", { rodar: async (args) => { chamadas.push(args.join(" ")); } })();
   assert.deepEqual(chamadas, ["config validate"]);
 });
 
-test("regenerar com validador: gera pelo --so-config e valida no validador, sem o CLI", async () => {
+test("regenerate with validator: generates by --so-config and validates in validator, without CLI", async () => {
   const { chamadas, fn } = regenerar({ ja: [false, true] });
   await fn();
   assert.deepEqual(chamadas, ["--so-config", "jaValidada", "validar", "jaValidada"]);
 });
 
-test("regenerar com a config e o .env da última validação aceita: só gera", async () => {
+test("regenerate with config and .env of last accepted validation: only generates", async () => {
   const { chamadas, fn } = regenerar({ ja: [true] });
   await fn();
   assert.deepEqual(chamadas, ["--so-config", "jaValidada"]);
 });
 
-test("regenerar com a config recusada: falha como o CLI falhava, sem chamar o CLI", async () => {
+test("regenerate with refused config: fails as CLI failed, without calling CLI", async () => {
   const { chamadas, fn } = regenerar({ validar: async () => { throw Object.assign(new Error("OpenClaw config is invalid: x\nagents.entries: errado"), { recusada: true }); } });
   await assert.rejects(fn(), /a config nova do gateway não passou: agents.entries: errado/);
   assert.equal(chamadas.includes("config validate"), false);
 });
 
-test("regenerar com o validador indisponível: valida pelo CLI", async (t) => {
+test("regenerate with unavailable validator: validates by CLI", async (t) => {
   t.mock.method(console, "warn", () => {});
   const { chamadas, fn } = regenerar({ validar: async () => { throw Object.assign(new Error("validador indisponível: saiu"), { indisponivel: true }); } });
   await fn();
   assert.deepEqual(chamadas, ["--so-config", "jaValidada", "validar", "config validate"]);
 });
 
-test("regenerar com a config trocada entre validar e conferir: valida pelo CLI", async () => {
+test("regenerate with config swapped between validate and check: validates by CLI", async () => {
   const { chamadas, fn } = regenerar({ ja: [false, false] });
   await fn();
   assert.deepEqual(chamadas, ["--so-config", "jaValidada", "validar", "jaValidada", "config validate"]);
 });
 
-test("regenerar com o --so-config falhando: falha sem validar", async () => {
+test("regenerate with failing --so-config: fails without validating", async () => {
   const { chamadas, fn } = regenerar({ falhaSoConfig: true });
   await assert.rejects(fn(), /falta OPENCODE_API_KEY/);
   assert.deepEqual(chamadas, ["--so-config"]);
 });
 
-test("um pedido esperando segura o processo: o validador e os pipes não seguram, mas a resposta chega", async (t) => {
+test("waiting request holds process: validator and pipes do not, but answer arrives", async (t) => {
   const dir = pastaTemp(t, "validador-ref-");
   const script = join(dir, "falso.mjs"), caminho = join(dir, "openclaw.json"), arquivoEnv = join(dir, ".env"), so = join(dir, "so.mjs");
   writeFileSync(script, FALSO); writeFileSync(caminho, "{}"); writeFileSync(arquivoEnv, "");
-  // Sem nada mais no laço de eventos: sem o prazo com ref, o node sairia antes da resposta (código 13).
+  // Without anything else in event loop: without ref'd deadline, node would exit before answer (code 13).
   writeFileSync(so, `import { spawn } from "node:child_process";
 import { criarValidador } from ${JSON.stringify(new URL("./validador.mjs", import.meta.url).href)};
 const v = criarValidador({ abrir: () => spawn(process.execPath, [${JSON.stringify(script)}, "ok", ${JSON.stringify(caminho)}, ${JSON.stringify(arquivoEnv)}]) });

@@ -1,11 +1,11 @@
-// O que o timer faz pelo serviço da prospecção: a cada minuto, se algum agente está conectado e o serviço não está de pé
-// (a máquina religou, o processo caiu), liga o serviço. Sem ninguém conectado, nada sobe.
+// What the timer does for the prospecting service: every minute, if some agent is connected and the service is not up
+// (the machine restarted, the process fell), starts the service. With nobody connected, nothing starts.
 import { moduloLigado } from "../comum/cliente.mjs";
 import { servicoVivo } from "../conexoes/whatsapp-pessoal/manter.mjs";
 import { subir as subirDeVerdade } from "../operacao/servico.mjs";
 import { lerSituacoes, MODULO, pastaDoServico, SERVICO } from "./servico-comum.mjs";
 
-// O painel usa o mesmo teste de "serviço de pé" do timer.
+// The dashboard uses the same "service up" test as the timer.
 export { servicoVivo };
 
 export function manterServico(raiz, { pasta = pastaDoServico(raiz), vivo = servicoVivo, subir = subirDeVerdade } = {}) {

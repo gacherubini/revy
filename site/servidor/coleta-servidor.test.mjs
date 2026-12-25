@@ -1,4 +1,4 @@
-// Painel: interruptor "Coletar fatos" no cartão do Email. Só com coletaFontesLigada; a Composio é um dublê (lista de contas gravada).
+// Dashboard: "Collect facts" switch on Email card. Only with coletaFontesLigada; Composio is double (saved account list).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, readFile, rm } from 'node:fs/promises';
@@ -37,13 +37,13 @@ async function subir(t, { modulos = TODOS, chave } = {}) {
 }
 const chaves = async raiz => JSON.parse(await readFile(join(raiz, 'config', 'coleta-fontes.json'), 'utf8'));
 
-test('desligado: /api/estado sem coleta no Email; /api/fontes/coletar dá 404 antes do CSRF', async (t) => {
+test('off: /api/estado without coleta on Email; /api/fontes/coletar gives 404 before CSRF', async (t) => {
   const { email, post } = await subir(t, { modulos: { memoriaProjetos: true } });
   assert.ok(!('coleta' in await email()));
   assert.equal((await post({ id: 'email', ligada: true }, { semCsrf: true })).status, 404);
 });
 
-test('ligado com conta da empresa mas sem conta escolhida: disponivel false e a dica; ligar dá 400 com a dica; desligar dá 200', async (t) => {
+test('on with company account but none chosen: disponivel false and tip; enabling gives 400 with tip; disabling 200', async (t) => {
   const { raiz, email, post } = await subir(t);
   assert.deepEqual((await email()).coleta, { ligada: false, disponivel: false, dica: DICA });
   const r = await post({ id: 'email', ligada: true });
@@ -54,7 +54,7 @@ test('ligado com conta da empresa mas sem conta escolhida: disponivel false e a 
 });
 
 for (const [conta, quem] of [['c2', 'conta pessoal'], ['c3', 'conta de outro app']]) {
-  test(`ligado com conta escolhida (${quem}): disponivel false e a dica`, async (t) => {
+  test(`on with chosen account (${quem}): disponivel false and tip`, async (t) => {
     const { email, post } = await subir(t, { chave: { email: { ligada: true, ligadaEm: '2026-12-01', conta } } });
     assert.deepEqual((await email()).coleta, { ligada: true, disponivel: false, dica: DICA });
     const r = await post({ id: 'email', ligada: true });
@@ -62,7 +62,7 @@ for (const [conta, quem] of [['c2', 'conta pessoal'], ['c3', 'conta de outro app
   });
 }
 
-test('ligado com conta escolhida válida: dica null; ligar grava ligadaEm, mantém a conta e commita', async (t) => {
+test('on with valid chosen account: tip null; enabling writes ligadaEm, keeps account and commits', async (t) => {
   const { raiz, email, post } = await subir(t, { chave: { email: { ligada: false, conta: 'c1' } } });
   assert.deepEqual((await email()).coleta, { ligada: false, disponivel: true, dica: null });
   const r = await post({ id: 'email', ligada: true }), corpo = await r.json();
@@ -75,7 +75,7 @@ test('ligado com conta escolhida válida: dica null; ligar grava ligadaEm, mant�
   assert.equal((await post({ id: 'outra', ligada: true })).status, 400);
 });
 
-test('cada exigência do predicado: sem pessoas, ou sem memoriaProjetos, nada de coleta no estado e a rota dá 404', async (t) => {
+test('each predicate requirement: without pessoas, or memoriaProjetos, no coleta in state and route 404', async (t) => {
   for (const modulos of [{ memoriaProjetos: true, coletaFontes: true }, { pessoas: true, coletaFontes: true }, { pessoas: true, memoriaProjetos: true }]) {
     const { email, post } = await subir(t, { modulos });
     assert.ok(!('coleta' in await email()), JSON.stringify(modulos));
@@ -83,7 +83,7 @@ test('cada exigência do predicado: sem pessoas, ou sem memoriaProjetos, nada de
   }
 });
 
-test('o cartão do Email mostra o interruptor só quando /api/estado traz coleta', { skip: !CHROME }, async (t) => {
+test('Email card shows switch only when /api/estado brings coleta', { skip: !CHROME }, async (t) => {
   const navegador = await chromium.launch({ executablePath: CHROME, headless: true });
   t.after(() => navegador.close());
   const abrir = async (opcoes) => {
@@ -91,7 +91,7 @@ test('o cartão do Email mostra o interruptor só quando /api/estado traz coleta
     const page = await (await navegador.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' })).newPage();
     await page.goto(url + '/entrar'); await page.fill('#usuario', 'dono'); await page.fill('#senha', 'senha-dono-12345');
     await Promise.all([page.waitForURL(url + '/'), page.click('button[type=submit]')]);
-    await page.goto(url + '/mapa');   // / abre a Equipe; o Mapa mora em /mapa
+    await page.goto(url + '/mapa');   // / opens Team; Map lives in /mapa
     await page.waitForSelector('#nos-do-mapa [data-k="fonte:email"]', { state: 'attached' });
     await page.evaluate(() => document.querySelector('#nos-do-mapa [data-k="fonte:email"]').click());
     await page.waitForSelector('.ficha.on');

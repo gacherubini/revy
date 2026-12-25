@@ -1,6 +1,6 @@
-// O topo da conversa de um card do Desenvolvedor: o trilho de etapas centralizado, a linha de baixo ("Fazendo a entrega 3 de 5 ·
-// etapa 5 de 8"), o painel "Entregas do plano" com "Ver as mudanças" no cabeçalho dele e o respiro até o chat. Servidor real,
-// rotas /api/esteira stubadas no navegador. Prints: CARD_TOPO_FOTOS=<pasta>; CARD_TOPO_SO_FOTOS=1 só tira os prints (o "antes").
+// Top of a Developer card conversation: centered stage rail, line below ("Doing delivery 3 of 5 ·
+// step 5 of 8"), "Plan deliveries" panel with "View changes" in its header and breathing to chat. Real server,
+// /api/esteira routes stubbed in browser. Screenshots: CARD_TOPO_FOTOS=<folder>; CARD_TOPO_SO_FOTOS=1 only screenshots (the "before").
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
@@ -40,7 +40,7 @@ async function subir(t) {
   return `http://127.0.0.1:${s.address().port}`;
 }
 
-// O card 8 da esteira ("Botão Publicar agora"): as 8 etapas e as 5 entregas que o Plano escreveu, no estado `n` de 5.
+// Pipeline card 8 ("Botão Publicar agora"): 8 stages and 5 deliveries Plan wrote, at state `n` of 5.
 const TITULOS = ['Pedido de pular no estado do deploy', 'Rota "Publicar agora" e disparo do deploy', 'Botão na conversa do card', '"Situação agora" e resposta do agente', 'Linhas "Subindo agora" e "Está no ar"'];
 const CRITERIOS = [[1, 2, 3, 4, 5], [6, 7, 8, 9, 10, 11, 12], [13, 14, 15], [16, 17], [18]];
 const COMMITS = ['e41c0a7', 'e41c0a7', '9b2d5f3', '81d3ce5', '81d3ce5'];
@@ -56,7 +56,7 @@ function card8(n, { entregas = true } = {}) {
   };
 }
 
-// O card 9 da VPS: rápida, sem Plano (produto, design, aprovação e QA pulados), então uma entrega só, a do pedido inteiro.
+// VPS card 9: fast, without Plan (product, design, approval and QA skipped), so a single delivery, whole request.
 function card9({ feita = false } = {}) {
   const etapas = { grill: 'feita', produto: 'pulada', design: 'pulada', aprovacao: 'pulada', dev: feita ? 'feita' : 'agora', qa: 'pulada', review: feita ? 'agora' : 'falta', pr: 'falta' };
   return {
@@ -94,14 +94,14 @@ async function abrir(t, dados, { largura = 1440, altura = 900, tema = 'light' } 
 const foto = async (p, nome) => { if (!FOTOS) return; mkdirSync(FOTOS, { recursive: true }); await p.waitForTimeout(150); await p.screenshot({ path: join(FOTOS, nome) }); };
 const caixa = (p, sel) => p.locator(sel).boundingBox();
 
-test('prints: claro e escuro em 1920, 1440 e 390, com 2 de 5 entregas', { ...sem, timeout: 180_000, skip: !CHROME || !FOTOS }, async (t) => {
+test('screenshots: light and dark at 1920, 1440 and 390, with 2 of 5 deliveries', { ...sem, timeout: 180_000, skip: !CHROME || !FOTOS }, async (t) => {
   for (const tema of ['light', 'dark']) for (const [largura, altura] of [[1920, 1080], [1440, 900], [390, 844]]) {
     const { p } = await abrir(t, card8(2), { largura, altura, tema });
     await foto(p, `${SO_FOTOS ? 'antes' : 'depois'}-${largura}-${tema === 'light' ? 'claro' : 'escuro'}.png`);
   }
 });
 
-test('prints: card rápida (1 entrega) e o foco do trilho pelo Tab, claro e escuro em 1440 e 390', { ...sem, timeout: 180_000, skip: !CHROME || !FOTOS || SO_FOTOS }, async (t) => {
+test('screenshots: quick card (1 delivery) and rail focus by Tab, light and dark at 1440 and 390', { ...sem, timeout: 180_000, skip: !CHROME || !FOTOS || SO_FOTOS }, async (t) => {
   for (const tema of ['light', 'dark']) for (const [largura, altura] of [[1440, 900], [390, 844]]) {
     const nome = `${largura}-${tema === 'light' ? 'claro' : 'escuro'}`;
     const { p } = await abrir(t, card9(), { largura, altura, tema });
@@ -114,7 +114,7 @@ test('prints: card rápida (1 entrega) e o foco do trilho pelo Tab, claro e escu
   }
 });
 
-// Tab até o seletor ganhar o foco (o caminho de quem usa o teclado); falha se não chegar.
+// Tab until selector gets focus (keyboard user path); fails if not reached.
 async function focarComTab(p, sel) {
   await p.locator('#pedido').focus(); await p.locator('#pedido').blur();
   for (let i = 0; i < 80; i++) {
@@ -127,7 +127,7 @@ const anelDe = (p, sel) => p.locator(sel).evaluate((n) => { const cs = getComput
 
 const soDepois = { ...sem, skip: !CHROME || SO_FOTOS };
 
-test('stepper: centralizado, a etapa atual em destaque e a linha "Fazendo a entrega 3 de 5 · Etapa 5 de 8"', soDepois, async (t) => {
+test('stepper: centered, current stage highlighted and line "Fazendo a entrega 3 de 5 · Etapa 5 de 8"', soDepois, async (t) => {
   const { p, erros } = await abrir(t, card8(2));
   const atual = p.locator('#faixa-esteira .ps-trilho [aria-current="step"]');
   assert.equal(await atual.innerText(), 'Fazer');
@@ -140,7 +140,7 @@ test('stepper: centralizado, a etapa atual em destaque e a linha "Fazendo a entr
   assert.deepEqual(erros, []);
 });
 
-test('entregas: 0, 2 e 5 de 5, com o estado e o commit de cada uma', soDepois, async (t) => {
+test('deliveries: 0, 2 and 5 of 5, with each state and commit', soDepois, async (t) => {
   for (const [n, estados] of [[0, ['Fazendo', 'Falta', 'Falta', 'Falta', 'Falta']], [2, ['Feita', 'Feita', 'Fazendo', 'Falta', 'Falta']], [5, ['Feita', 'Feita', 'Feita', 'Feita', 'Feita']]]) {
     const dados = card8(n); if (n === 5) dados.entregas.itens.forEach((e) => { e.estado = 'feita'; });
     const { p, erros } = await abrir(t, dados);
@@ -160,7 +160,7 @@ test('entregas: 0, 2 e 5 de 5, com o estado e o commit de cada uma', soDepois, a
   }
 });
 
-test('"Ver as mudanças" no cabeçalho do painel, à direita, e 16 px até o chat; recolher esconde os cartões', soDepois, async (t) => {
+test('"Ver as mudanças" in panel header, right, and 16 px to chat; collapse hides cards', soDepois, async (t) => {
   const { p, erros } = await abrir(t, card8(2));
   const pr = p.locator('#entregas-card .en-cab a.es-link-pr');
   assert.equal(await pr.count(), 1);
@@ -176,7 +176,7 @@ test('"Ver as mudanças" no cabeçalho do painel, à direita, e 16 px até o cha
   assert.deepEqual(erros, []);
 });
 
-test('card antigo sem entregas: o painel não aparece, "Ver as mudanças" fica na faixa, com o mesmo respiro', soDepois, async (t) => {
+test('old card without deliveries: panel does not show, "Ver as mudanças" stays in strip, same spacing', soDepois, async (t) => {
   const { p, erros } = await abrir(t, card8(2, { entregas: false }));
   assert.equal(await p.locator('#entregas-card').isVisible(), false);
   assert.equal(await p.locator('#faixa-esteira a.es-link-pr').count(), 1);
@@ -186,7 +186,7 @@ test('card antigo sem entregas: o painel não aparece, "Ver as mudanças" fica n
   assert.deepEqual(erros, []);
 });
 
-test('celular: o painel começa recolhido, o trilho mostra só a etapa atual e o link vira ícone', soDepois, async (t) => {
+test('phone: panel starts collapsed, rail shows only current stage and link becomes icon', soDepois, async (t) => {
   const { p, erros } = await abrir(t, card8(2), { largura: 390, altura: 844 });
   await p.locator('#entregas-card').waitFor({ state: 'visible' });
   assert.equal(await p.locator('#entregas-card .en-abre').getAttribute('aria-expanded'), 'false');
@@ -204,7 +204,7 @@ test('celular: o painel começa recolhido, o trilho mostra só a etapa atual e o
   assert.deepEqual(erros, []);
 });
 
-test('card rápida, sem Plano: o painel mostra 0 de 1 com o Fazer andando e 1 de 1, com o commit, depois da checagem', soDepois, async (t) => {
+test('quick card, without Plan: panel shows 0 of 1 with Make running and 1 of 1, with commit, after check', soDepois, async (t) => {
   for (const feita of [false, true]) {
     const { p, erros } = await abrir(t, card9({ feita }));
     const painel = p.locator('#entregas-card');
@@ -218,13 +218,13 @@ test('card rápida, sem Plano: o painel mostra 0 de 1 com o Fazer andando e 1 de
   }
 });
 
-test('trilho: o clique não deixa contorno na fileira, nem com uma tecla depois, e a pílula não some com o mouse; o Tab mostra o anel do painel, um só', soDepois, async (t) => {
+test('rail: click leaves no outline on row, not with a key after, and pill does not vanish with mouse; Tab shows panel ring, only one', soDepois, async (t) => {
   for (const tema of ['light', 'dark']) {
     const { p, erros } = await abrir(t, card8(2), { tema });
     const abre = '#faixa-esteira .ps-abre';
     await p.locator(abre).click();
     assert.equal(await p.locator(abre).getAttribute('aria-expanded'), 'true', 'o clique abre a lista');
-    await p.keyboard.press('Shift'); // o atalho do print: antes, a tecla acendia o anel no botão focado pelo clique
+    await p.keyboard.press('Shift'); // screenshot shortcut: before, key lit ring on button focused by click
     const clicado = await anelDe(p, abre);
     assert.equal(clicado.visivel, false, `${tema}: sem anel depois do clique`);
     const pilula = p.locator('#faixa-esteira .ps-passo.agora');
@@ -244,9 +244,9 @@ test('trilho: o clique não deixa contorno na fileira, nem com uma tecla depois,
   }
 });
 
-// Card com a PR pronta que o dono só chamou para conversar: o servidor manda `respondendo` e as etapas todas feitas. O topo
-// fica na etapa real (todas feitas, "Respondendo" no fim) e não volta para "Etapa 5 de 8 · Fazer".
-test('respondendo: com a PR pronta e só respondendo ao dono, o topo não volta para o Fazer', soDepois, async (t) => {
+// Card with PR ready owner only called to talk: server sends `respondendo` and all stages done. Top
+// stays at real stage (all done, "Answering" at end) and does not return to "Step 5 of 8 · Do".
+test('answering: with PR ready and only answering owner, top does not return to Make', soDepois, async (t) => {
   const dados = card8(5);
   dados.card = { ...dados.card, etapa: 'dev', respondendo: true };
   dados.etapas = dados.etapas.map((e) => ({ ...e, estado: 'feita' }));

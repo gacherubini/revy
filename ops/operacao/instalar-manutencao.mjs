@@ -1,4 +1,4 @@
-// --atualizar e --desinstalar da instalação local. A linha de comando é a do instalar.mjs.
+// --update and --desinstalar of the local installation. The command line is instalar.mjs's.
 import { lerVariaveis } from "../comum/env-arquivo.mjs";
 import { spawnSync } from "node:child_process";
 import { existsSync, lstatSync, rmSync } from "node:fs";
@@ -26,18 +26,18 @@ import {
 
 const TETO_GIT_MS = 120_000;
 
-// Máscara com os segredos lidos já: o desinstalar apaga o .env no caminho.
+// Mask with secrets already read: uninstall deletes the .env along the way.
 function mascaraDe(ws) {
   const segredos = [...segredosDoEnv(join(ws, ".env")), ...segredosDoProcesso()];
   return (texto) => mascarar(texto, segredos);
 }
 
-// Anota no instalacao.json o que ficou pela metade, para a próxima rodada continuar dali. Campo undefined some.
+// Notes in instalacao.json what was left half done, so the next run continues from there. An undefined field disappears.
 function anotarInstalacao(motor, campos) {
   gravarAtomico(arquivoDaInstalacao(motor), JSON.stringify({ ...lerInstalacao({ motor }), ...campos }, null, 2) + "\n");
 }
 
-// Lança se a pasta do workspace não está onde foi instalada.
+// Throws if the workspace folder is not where it was installed.
 function exigirWorkspace(ws) {
   if (foraDeAlcance(ws)) throw new Error(`o workspace ${ws} está num disco que não responde: não mexi em nada. Ligue o disco e rode de novo`);
   if (!existsSync(ws)) {
@@ -45,13 +45,13 @@ function exigirWorkspace(ws) {
   }
 }
 
-// O cliente.json desta instalação, com os nomes de serviço e de banco escritos nele e iguais aos anotados ao instalar.
+// This installation's cliente.json, with the service and database names written in it and equal to those noted at install.
 function clienteDaInstalacao(instalacao) {
   const ws = resolve(instalacao.workspace);
   exigirWorkspace(ws);
   const cliente = lerCliente(ws);
   const nomes = nomesEscritos(ws);
-  // Nomes que mudaram, "local" inclusive, são ditos campo a campo; o arquivo que sumiu ou não se lê cai na frase de baixo.
+  // Changed names, "local" included, are said field by field; a file that vanished or cannot be read falls to the sentence below.
   if (lerJson(join(ws, "config", "cliente.json"))) exigirNomesGravados(instalacao, ws, { ws });
   if (cliente.local !== true || ["prefixoUnits", "rotuloMac", "projetoBanco"].some((campo) => nomes[campo] === undefined)) {
     throw new Error(`config/cliente.json de ${ws} falta ou não diz quais são os serviços e o banco desta instalação: não mexi em nada. Conserte o arquivo; se ele sumiu, rode node ops/operacao/instalar.mjs, que o recria`);
@@ -59,25 +59,25 @@ function clienteDaInstalacao(instalacao) {
   return cliente;
 }
 
-// git no motor sem pergunta de credencial nem espera sem fim: quem roda pode não ter terminal.
+// git in the engine without credential prompt or endless wait: whoever runs may have no terminal.
 const gitDoMotor = (executar) => (args, { cwd }) => {
   const r = executar("git", args, { cwd, env: { ...process.env, GIT_TERMINAL_PROMPT: "0" }, encoding: "utf8", timeout: TETO_GIT_MS, windowsHide: true });
   return { status: r.status ?? 1, stdout: r.stdout ?? "", stderr: r.stderr ?? "" };
 };
 
-// Parar os serviços de dentro de um deles (o chat do painel, um comando do agente) derrubaria este processo no meio.
+// Stopping the services from inside one of them (the dashboard chat, an agent command) would take down this process midway.
 function exigirDeFora(ws, dentroDe) {
   const servico = dentroDe({ raiz: ws });
   if (servico) throw new Error(`este comando para os serviços e está rodando de dentro de um deles (${servico}): cairia junto, no meio. Não mexi em nada. Rode num terminal seu`);
 }
 
-// Depois de parar os serviços: um deles pode ter caído no meio de um commit.
+// After stopping the services: one of them may have died in the middle of a commit.
 function destravarGit(ws, { tirarTrava, log }) {
   if (tirarTrava({ raiz: ws })) log(`git do workspace: tirei a trava que um serviço deixou ao parar (${join(ws, ".git", "index.lock")})`);
 }
 
-// O código já puxado vira o que roda: dependências, runtime e migrações. `completa` é false quando só o runtime pode estar
-// velho; `forcar` refaz o runtime sem confiar no que uma rodada cortada deixou.
+// The already pulled code becomes what runs: dependencies, runtime and migrations. `completa` is false when only the runtime may be
+// old; `forcar` remakes the runtime without trusting what a cut run left.
 async function trocarVersao(ws, { motor, completa, forcar, npm, runtime, abrirDoWorkspace, log }) {
   if (completa) {
     const r = npm(["ci"]);
@@ -91,8 +91,8 @@ async function trocarVersao(ws, { motor, completa, forcar, npm, runtime, abrirDo
   log("banco: migrado");
 }
 
-// Reinicia o gateway e o painel e, com `parados`, antes liga as tarefas que o pausar desligou. Devolve null se tudo voltou,
-// senão { nomes, comando, causa } do que não voltou. Nunca lança.
+// Restarts the gateway and dashboard and, with `parados`, first turns on the tasks pausing turned off. Returns null if everything came back,
+// otherwise { nomes, comando, causa } of what did not. Never throws.
 async function voltarServicos(ws, { parados, retomar, reiniciar, ambiente }) {
   const servicos = ["gateway", "painel"];
   let desligadas = [];
@@ -106,7 +106,7 @@ async function voltarServicos(ws, { parados, retomar, reiniciar, ambiente }) {
   }
   const nomes = [...new Set([...desligadas, ...caidos])];
   if (!nomes.length) return null;
-  // Tarefa desligada o reiniciar não liga; registrar de novo, sim.
+  // A disabled task is not turned on by restart; registering again does.
   return desligadas.length ? { nomes, comando: "instalar", verbo: "religou", causa } : { nomes, comando: `reiniciar ${nomes.join(" ")}`, verbo: "reiniciou", causa };
 }
 
@@ -116,9 +116,9 @@ const SEM_SERVICOS = "serviços: nenhum registrado, então nada foi parado nem r
 
 const naoVoltou = ({ nomes, comando, verbo, causa }) => `não ${verbo}: ${nomes.join(", ")}. Rode: node ops/operacao/servico.mjs ${comando}${causa}`;
 
-// Leva o motor à tag `estavel` e aplica a versão nova. No Windows os serviços param antes da troca, porque arquivo em uso
-// não é substituído, e voltam no fim, dê certo ou não. Com `peloInstalar`, é o instalar terminando uma rodada cortada, que pode
-// ainda não ter serviço nenhum. Devolve um código de SAIDA e nunca lança.
+// Takes the engine to the `estavel` tag and applies the new version. On Windows the services stop before the swap, because a file in use
+// is not replaced, and come back at the end, whether it worked or not. With `peloInstalar`, it is install finishing a cut run, which may
+// not have any service yet. Returns a SAIDA code and never throws.
 export async function atualizar(dep = {}) {
   const {
     motor = raizDoMotor(), casa = homedir(), plataforma = process.platform, executar = spawnSync, ambiente = process.env, agora = Date.now(), log = console.log, erro = console.error,
@@ -136,8 +136,8 @@ export async function atualizar(dep = {}) {
     erro(SEM_INSTALACAO);
     return SAIDA.erro;
   }
-  // Depois do --desinstalar o banco está parado e não há serviço: a migração falharia com um conselho errado. Quem tira a
-  // marca é o instalar, que reescreve o instalacao.json.
+  // After --desinstalar the database is stopped and there is no service: the migration would fail with wrong advice. install removes the
+  // mark, when it rewrites instalacao.json.
   if (instalacao.desinstalado === true && !peloInstalar) {
     erro(DESINSTALADA);
     return SAIDA.erro;
@@ -152,14 +152,14 @@ export async function atualizar(dep = {}) {
     clienteDaInstalacao(instalacao);
     const registrados = exigirNomesDaqui(ws, { motor, ws, casa, registros });
     const temServicos = registrados.length > 0;
-    // Sem serviço (instalação que não terminou, ou depois do --desinstalar) a troca vale igual: só não há o que parar e religar.
+    // Without a service (an unfinished installation, or after --desinstalar) the swap applies the same: there is just nothing to stop and restart.
     const semServicos = () => { if (!temServicos && !peloInstalar) log(SEM_SERVICOS); };
     exigirDeFora(ws, dentroDe);
     const limpo = ambienteDaInstalacao(ws, { motor, ambiente });
     const parar = plataforma === "win32" && temServicos;
     const voltar = async () => temServicos ? voltarServicos(ws, { parados: parar, retomar, reiniciar, ambiente: limpo }) : null;
-    // Uma rodada anterior parou no meio: a tag pode já estar puxada com o resto por fazer, e as tarefas, desligadas. A marca
-    // entra antes do git, para o corte logo depois de puxar não passar por "em dia"; se nada mudou, sai.
+    // An earlier run stopped midway: the tag may already be pulled with the rest to do, and the tasks disabled. The mark
+    // goes in before git, so a cut right after pulling does not pass as "up to date"; if nothing changed, it goes.
     const inacabada = instalacao.atualizando === true;
     anotarInstalacao(motor, { atualizando: true });
     const desmarcar = () => anotarInstalacao(motor, { atualizando: undefined });
@@ -183,7 +183,7 @@ export async function atualizar(dep = {}) {
     }
 
     log(`se esta janela fechar antes do fim, rode node ops/operacao/instalar.mjs --atualizar de novo: ele termina a troca${temServicos ? " e liga os serviços" : ""}`);
-    // Ctrl-C derruba o npm, mas não este processo, que ainda precisa religar os serviços.
+    // Ctrl-C takes down npm, but not this process, which still needs to turn the services back on.
     const segurar = () => {};
     process.on("SIGINT", segurar);
     let falha = null;
@@ -219,12 +219,12 @@ export async function atualizar(dep = {}) {
   }
 }
 
-// Pasta que é link (ou junção): apagar tiraria só o link e deixaria os dados, ou iria parar em pasta que não é daqui.
+// A folder that is a link (or junction): deleting would remove only the link and leave the data, or would go into a folder that is not ours.
 function recusarLink(pasta) {
   if (lstatSync(pasta, { throwIfNoEntry: false })?.isSymbolicLink()) throw new Error(`não apago ${pasta}: é um link; tire o link e rode de novo`);
 }
 
-// Lança se apagar o workspace levaria mais do que ele.
+// Throws if deleting the workspace would take more than it.
 export function exigirApagavel(ws, { motor, casa }) {
   if (!isAbsolute(ws)) throw new Error(`não apago ${ws}: o caminho não é absoluto`);
   recusarLink(resolve(ws));
@@ -234,12 +234,12 @@ export function exigirApagavel(ws, { motor, casa }) {
   }
 }
 
-// Apaga a pasta inteira. O `rm` olha cada entrada com lstat: de link e de junção sai só o link. Insiste porque o processo que
-// acabou de morrer e o antivírus seguram arquivo por um instante.
+// Deletes the whole folder. `rm` looks at each entry with lstat: of a link or junction only the link goes. Insists because the process that
+// just died and the antivirus hold a file for a moment.
 const apagarPasta = (pasta) => rm(pasta, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 });
 
-// Tira os serviços e confere que saíram. No Windows o /End deixa vivo o gateway, que segura ~/.openclaw-<perfil>: as
-// árvores morrem antes, e de novo depois, porque o agendador pode ter religado uma no meio.
+// Removes the services and checks they left. On Windows /End leaves the gateway alive, which holds ~/.openclaw-<profile>: the
+// trees die first, and again after, because the scheduler may have restarted one in between.
 async function tirarServicos(ws, { motor, casa, plataforma, ambiente, prefixo, parar, remover, estado, dormir }) {
   const limpo = ambienteDaInstalacao(ws, { motor, ambiente });
   const matar = () => { if (plataforma === "win32") parar(CONJUNTO_LOCAL, { raiz: ws, ambiente: limpo }); };
@@ -250,11 +250,11 @@ async function tirarServicos(ws, { motor, casa, plataforma, ambiente, prefixo, p
     const ficaram = estado({ raiz: ws }).filter((s) => s.instalada).map((s) => s.rotulo ?? prefixo + s.nome);
     if (!ficaram.length) return;
     if (tentativa === 10) throw new Error(`não removi ${ficaram.join(", ")}`);
-    await dormir(1_000); // o launchd ainda lista por uns segundos o que já saiu
+    await dormir(1_000); // launchd still lists for a few seconds what already left
   }
 }
 
-// null se a pessoa digitou `apagar`; senão a frase do motivo e o código de saída: 2 sem terminal, 130 no Ctrl-C, 1 no resto.
+// null if the person typed `apagar`; otherwise the reason sentence and exit code: 2 without terminal, 130 on Ctrl-C, 1 otherwise.
 async function semConfirmacao(ler, comando) {
   try {
     return (await ler("Para apagar, digite apagar: ")) === "apagar" ? null : { frase: "não digitou apagar: nada foi apagado", codigo: SAIDA.erro };
@@ -265,10 +265,10 @@ async function semConfirmacao(ler, comando) {
   }
 }
 
-// Tira os serviços e o perfil do OpenClaw e para o banco. Com `apagarDados`, e só depois de a pessoa confirmar, apaga também
-// o volume, o workspace e o instalacao.json. A pasta do perfil e o volume só saem se for provado que são daqui; sem isso
-// ficam, a mensagem diz onde, e o resto segue. Para no primeiro passo que falha, diz o que já saiu e rodar de novo termina.
-// Devolve um código de SAIDA e nunca lança.
+// Removes the services and the OpenClaw profile and stops the database. With `apagarDados`, and only after the person confirms, also deletes
+// the volume, the workspace and instalacao.json. The profile folder and volume only go if proven to be ours; without that
+// they stay, the message says where, and the rest goes on. Stops at the first step that fails, says what already left and running again finishes.
+// Returns a SAIDA code and never throws.
 export async function desinstalar({ apagarDados = false } = {}, dep = {}) {
   const { motor = raizDoMotor(), casa = homedir(), plataforma = process.platform, ambiente = process.env, executar = spawnSync, ler = lerEscondido, dormir = dormirDeVerdade, log = console.log, erro = console.error } = dep;
   const {
@@ -287,7 +287,7 @@ export async function desinstalar({ apagarDados = false } = {}, dep = {}) {
   const limpar = mascaraDe(ws);
   const base = "node ops/operacao/instalar.mjs --desinstalar";
   const comando = apagarDados ? `${base} --apagar-dados` : base;
-  // Uma rodada anterior já tirou tudo e parou apagando o workspace, talvez já sem o cliente.json e o .env.
+  // An earlier run already removed everything and stopped while deleting the workspace, maybe already without cliente.json and .env.
   const soFaltaApagar = instalacao.apagando === true;
   if (soFaltaApagar && !apagarDados) {
     erro(`falta só apagar ${ws}: rode ${base} --apagar-dados`);
@@ -307,7 +307,7 @@ export async function desinstalar({ apagarDados = false } = {}, dep = {}) {
     const volume = cliente && `${cliente.projetoBanco}_dados`;
     let banco = null;
     const perfil = cliente?.perfil ? pastaDoPerfil(casa, cliente.perfil) : null;
-    // A sessão do WhatsApp pessoal mora fora do workspace (fica conectada no celular até alguém tirar): sai com os dados.
+    // The personal WhatsApp session lives outside the workspace (stays connected on the phone until someone removes it): goes with the data.
     const whatsapp = cliente && apagarDados ? pastaDoWhatsapp(ws, { casa, env: {} }) : null;
     const temWhatsapp = Boolean(whatsapp) && existsSync(whatsapp);
     if (perfil) {
@@ -319,7 +319,7 @@ export async function desinstalar({ apagarDados = false } = {}, dep = {}) {
       banco = exigirBancoDaqui(ws, { motor, ws, donoDoBanco });
       exigirDeFora(ws, dentroDe);
     }
-    // Uma rodada que parou apagando o perfil já pode ter levado a config que prova de quem ele é.
+    // A run that stopped while deleting the profile may already have taken the config that proves whose it is.
     const doPerfil = perfil && donoDoPerfil(perfil, { motor });
     const apagaPerfil = Boolean(doPerfil) && temNomes && (doPerfil.dono === "daqui" || (instalacao.apagandoPerfil === true && doPerfil.config === "falta"));
     const bancoDaqui = () => !banco || situacaoDoBanco(banco, { motor, ws }) === "daqui";
@@ -359,7 +359,7 @@ export async function desinstalar({ apagarDados = false } = {}, dep = {}) {
         fiz(`OpenClaw: apaguei ${perfil}`);
       }
 
-      if (banco?.semResposta) banco = exigirBancoDaqui(ws, { motor, ws, donoDoBanco }); // os serviços levaram um tempo para sair
+      if (banco?.semResposta) banco = exigirBancoDaqui(ws, { motor, ws, donoDoBanco }); // the services took a while to leave
       if (banco?.semResposta) throw new Error(`${apagarDados ? `o volume ${volume} não foi apagado` : "o banco não foi parado"}: ${banco.semResposta}; ${ABRA_O_DOCKER}`);
       if (apagarDados ? apagaVolume() : bancoDaqui()) {
         abrirDoWorkspace(ws).parar({ apagarVolume: apagarDados });

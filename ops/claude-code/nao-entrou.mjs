@@ -1,7 +1,7 @@
-// O trabalho de uma conversa que não entrou no brain, dito para três leitores: a pessoa (sem termo técnico), quem liga os detalhes
-// técnicos em Ajustes e o próprio agente, que recebe no turno seguinte o que precisa consertar.
-// `p`: { etapa, erro, novos?, arquivos? }: o que parou (o portão, a junção), o relatório, os erros novos do lint e os arquivos em conflito.
-// A etapa é um termo técnico igual nos dois idiomas: só a linha dos detalhes técnicos e o log a mostram.
+// A conversation's work that did not get into the brain, told to three readers: the person (no technical terms), whoever turns on technical
+// details in Settings and the agent itself, which gets in the next turn what it needs to fix.
+// `p`: { etapa, erro, novos?, arquivos? }: what stopped (the gate, the merge), the report, the new lint errors and the conflicted files.
+// The stage is a technical term, the same in both languages: only the technical details line and the log show it.
 
 const MOTIVO_DO_LINT = {
   caminhos: "um texto aponta para um arquivo que não existe",
@@ -27,14 +27,14 @@ const GUARDADO = "O que escrevi está guardado, mas ainda não entrou nos seus a
 const DE_NOVO = "Tento de novo na próxima mensagem desta conversa.";
 const MAX_LINHAS = 10;
 
-/** A frase da pessoa. Em português: quem mostra traduz (motivoEm). */
+/** The person's sentence. In Portuguese: whoever shows it translates (motivoEm). */
 export function fraseDoQueNaoEntrou({ etapa, novos }) {
   const motivo = etapa === "lint" ? novos?.map((n) => MOTIVO_DO_LINT[n.regra]).find(Boolean) : MOTIVO[etapa];
   return motivo ? `${GUARDADO}: ${motivo}. ${DE_NOVO}` : `${GUARDADO}. ${DE_NOVO}`;
 }
 
 const onde = (n) => (n.arquivo ? `${n.arquivo}${n.linha ? `:${n.linha}` : ""}` : n.regra);
-/** A linha dos detalhes técnicos: a etapa, os arquivos e a branch, sem frase dentro, para não misturar idioma. */
+/** The technical details line: the stage, the files and the branch, with no sentence inside, so languages do not mix. */
 export function tecnicoDoQueNaoEntrou({ etapa = "check", novos = [], arquivos = [] }, branch) {
   const lista = [...new Set([...novos.map(onde), ...arquivos])];
   const mais = lista.length > MAX_LINHAS ? ` (+${lista.length - MAX_LINHAS})` : "";
@@ -42,7 +42,7 @@ export function tecnicoDoQueNaoEntrou({ etapa = "check", novos = [], arquivos = 
 }
 
 export const textoDoErro = (n) => `${n.arquivo ? `${onde(n)}: ` : ""}${n.mensagem}`;
-/** O que o agente lê no turno seguinte. null: não é nada que ele conserte (conflito, git ocupado). `escondidos`: erros em arquivo que ele não vê. */
+/** What the agent reads in the next turn. null: nothing it can fix (conflict, git busy). `escondidos`: errors in a file it does not see. */
 export function notaDoQueNaoEntrou({ etapa, erro, novos = [] }, escondidos = 0) {
   if (!["lint", "skills:teste", "npm test"].includes(etapa)) return null;
   const linhas = etapa === "lint" ? novos.slice(0, MAX_LINHAS).map(textoDoErro) : [String(erro ?? "").slice(0, 1500)];
@@ -52,5 +52,5 @@ export function notaDoQueNaoEntrou({ etapa, erro, novos = [] }, escondidos = 0) 
   return `o que você gravou antes nesta conversa ainda não entrou no brain, por causa disto:\n${linhas.map((l) => `- ${l}`).join("\n")}\nConserte neste turno, junto do que a mensagem pede; o servidor tenta de novo quando o turno acabar. Não explique isto ao dono: ele já foi avisado.`;
 }
 
-/** O que identifica a causa, para dizer cada uma uma vez só. */
+/** What identifies the cause, so each one is said only once. */
 export const causasDoQueNaoEntrou = ({ etapa = "check", novos = [], arquivos = [] }) => (novos.length ? novos.map((n) => n.chave) : arquivos.length ? arquivos.map((a) => `${etapa}|${a}`) : [etapa]).slice(0, 500);

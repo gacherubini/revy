@@ -1,11 +1,11 @@
-// Enche um workspace recém-instalado com a história fictícia de modelos/demo: gente, agentes, projetos, memória, rotinas,
-// skills, propostas esperando o "sim", conversas e gasto. Serve para gravar vídeo e mostrar o produto sem dado de ninguém.
+// Fills a freshly installed workspace with the fictional story of modelos/demo: people, agents, projects, memory, routines,
+// skills, proposals waiting for the "yes", conversations and spend. Used to record video and show the product without anyone's data.
 //
-// Tudo entra pelas funções que o painel e os agentes usam, então o que a demo grava passa pelas mesmas validações.
+// Everything goes in through the functions the dashboard and agents use, so what the demo writes goes through the same validations.
 //
-//   node ops/operacao/demo.mjs --workspace <pasta>      (guia: docs/demo.md)
+//   node ops/operacao/demo.mjs --workspace <folder>      (guide: docs/demo.md)
 //
-// Cada passo pula o que já está lá e a marca (config/demo.json) é a última coisa gravada: se cair no meio, é só rodar de novo.
+// Each step skips what is already there and the mark (config/demo.json) is the last thing written: if it crashes midway, just run again.
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -33,14 +33,14 @@ const DIA_MS = 24 * 3_600_000;
 const marcaDaDemo = (raiz) => join(raiz, "config", "demo.json");
 const textoDe = (arquivo) => (existsSync(arquivo) ? readFileSync(arquivo, "utf8") : "");
 
-// O horário de uma conversa, no fuso da instalação.
+// A conversation's time, in the installation time zone.
 export const quandoFoi = ({ diasAtras, hora }, agora) => instanteLocal(diaDe(agora), hora) - diasAtras * DIA_MS;
 
-// De que dia a história é contada: hoje, ou ontem se alguma conversa de hoje ainda não teria acontecido (demo criada
-// de madrugada). Anda a história inteira junto, para a ordem das conversas não mudar.
+// Which day the story is told from: today, or yesterday if some conversation of today would not have happened yet (demo created
+// in the small hours). Moves the whole story together, so the conversation order does not change.
 export const fimDaHistoria = (conversas, agora) => (conversas.every((c) => quandoFoi(c, agora) < agora) ? agora : agora - DIA_MS);
 
-// Só lê. Qualquer dúvida de que o workspace seja de alguém de verdade recusa aqui, antes da primeira escrita.
+// Read only. Any doubt that the workspace belongs to someone real refuses here, before the first write.
 async function conferir(raiz, { banco, conteudo }) {
   const dono = donoDe(lerPessoas(raiz));
   if (dono !== conteudo.dono) throw new Error(`Este workspace não é de demonstração: o dono é ${dono ?? "ninguém"}, e a demo é da ${conteudo.dono}.`);
@@ -62,7 +62,7 @@ function semearPessoas(raiz, pessoas) {
   gravarPessoas(raiz, { ...registro, ...Object.fromEntries(Object.entries(pessoas).map(([p, ficha]) => [p, { ...registro[p], ...ficha }])) });
 }
 
-// Um fato já sabido: a dona contou e disse "sim" naquele dia. `emDias` é o vencimento de um prazo.
+// An already known fact: the owner told it and said "yes" that day. `emDias` is a deadline's expiry.
 async function semearFato(raiz, { dono, caminho, diasAtras, emDias, texto, tipo, agora }) {
   if (textoDe(join(raiz, caminho)).includes(`: ${texto} (via @`)) return;
   const quando = agora - diasAtras * DIA_MS;
@@ -79,7 +79,7 @@ async function semearProjetos(raiz, { conteudo, agora }) {
   }
 }
 
-// `semParecer`: a revisão por modelo é paga, e a demo ainda nem tem modelo conectado.
+// `semParecer`: the model review is paid, and the demo does not even have a model connected yet.
 async function semearSkills(raiz, { conteudo, agora }) {
   for (const skill of conteudo.skills) {
     if (existsSync(join(raiz, "Skills", skill.nome, "SKILL.md"))) continue;
@@ -112,8 +112,8 @@ async function semearConversas(banco, { conversas, agora }) {
   }
 }
 
-// O consumo de hoje no diário que o painel lê, numa sessão "demo" por pessoa: o uso de verdade soma ao lado dela.
-// `quando: 0` se o diário ainda não existia: o painel refaz a conta em vez de achar que acabou de ler.
+// Today's usage in the diary the dashboard reads, in a "demo" session per person: real usage adds next to it.
+// `quando: 0` if the diary did not exist yet: the dashboard redoes the count instead of thinking it just read.
 async function semearConsumo(banco, { consumo, agora }) {
   const diario = diarioNoBanco(async () => banco), dia = diaDe(agora), modelo = PADRAO_CONVERSA.modelo;
   const { quando = 0, pessoas = {} } = (await diario.ler(dia)) ?? {};
@@ -126,7 +126,7 @@ async function semearConsumo(banco, { consumo, agora }) {
 
 function commitar(raiz) {
   let autor = {};
-  try { autor = ambienteDeAutor(identidadeDe(raiz)); } catch { /* sem identidade gravada, vale o git config */ }
+  try { autor = ambienteDeAutor(identidadeDe(raiz)); } catch { /* without a saved identity, the git config counts */ }
   for (const args of [["add", "-A"], ["-c", "commit.gpgsign=false", "commit", "-q", "-m", "Seed demo workspace"]]) {
     const r = spawnSync("git", args, { cwd: raiz, env: { ...process.env, ...autor }, encoding: "utf8" });
     if (r.status !== 0) throw new Error(`A demo está pronta, mas o git não fez o commit: ${String(r.stderr ?? "").trim() || r.error?.code || "sem detalhe"}`);
@@ -149,7 +149,7 @@ export async function semearDemo(raiz, { banco, agora = Date.now(), conteudo = l
   await semearPropostas(raiz, { conteudo, agora });
   await semearConversas(banco, { conversas: conteudo.conversas, agora: fim });
   await semearConsumo(banco, { consumo: conteudo.consumo, agora });
-  sincronizar(raiz); // as cópias da área de cada pessoa, já com o USER.md e a equipe novos
+  sincronizar(raiz); // the copies of each person's area, already with the new USER.md and team
   gravarAtomico(marcaDaDemo(raiz), JSON.stringify({ semeadaEm: new Date(agora).toISOString() }, null, 2) + "\n");
   if (git) commitar(raiz);
   return {
@@ -158,11 +158,11 @@ export async function semearDemo(raiz, { banco, agora = Date.now(), conteudo = l
   };
 }
 
-// ---- linha de comando ----
+// ---- command line ----
 
 const USO = "uso: node ops/operacao/demo.mjs --workspace <pasta>";
 
-// Sem workspace explícito não há padrão: a demo nunca escolhe sozinha onde escrever.
+// Without an explicit workspace there is no default: the demo never picks on its own where to write.
 function workspacePedido(argv) {
   try {
     const { workspace } = parseArgs({ args: argv, options: { workspace: { type: "string" } } }).values;
@@ -173,7 +173,7 @@ function workspacePedido(argv) {
 export async function principal(argv, { log = console.log, erro = console.error, abrirBanco = abrir } = {}) {
   const raiz = workspacePedido(argv);
   if (!raiz) { erro(USO); return 2; }
-  // `env: {}`: só o banco do .env deste workspace. O do ambiente pode ser o de outro brain nesta máquina.
+  // `env: {}`: only this workspace's .env database. The environment one may be another brain's on this machine.
   const url = existsSync(join(raiz, "config", "cliente.json")) ? urlDoBanco({ raiz, env: {} }) : null;
   if (!url) { erro(`${raiz} ainda não é um workspace instalado. Rode antes: node ops/operacao/instalar.mjs --workspace "${raiz}" --dono marina`); return 1; }
   const banco = abrirBanco(url);

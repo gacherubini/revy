@@ -1,6 +1,6 @@
-// Pedido de um colaborador (a Revy dele ou um agente dele) que o dono decide no painel: depois da decisão a conversa
-// da pessoa continua. Aprovado, a Revy dela roda de novo no canal e o agente refaz a mesma chamada (que agora casa por
-// entrada e hash, ops/aprovacao/aprovacao.mjs). Recusado ou vencido, a pessoa recebe o aviso fora da conversa.
+// A team member's request (their Revy or one of their agents) that the owner decides in the dashboard: after the decision the person's
+// conversation goes on. Approved, their Revy runs again on the channel and the agent redoes the same call (which now matches by
+// entry and hash, ops/aprovacao/aprovacao.mjs). Refused or expired, the person gets the notice outside the conversation.
 import { chaveDaSessao, destinoDaChave, argvDeEntrega, rodarNoGateway } from "../agente/delegacao.mjs";
 import { agenteDaEntrada, lerAgentes, pessoaDaEntrada } from "../agente/agentes.mjs";
 import { contaDaEntrada } from "../canal/telegram-pessoas.mjs";
@@ -14,19 +14,19 @@ import { destinoEhDaPessoa, enviarForaDaConversa } from "./fora-da-conversa.mjs"
 
 export { enviosDoMotor };
 
-// A conversa da pessoa: a que o pedido do agente guardou (`conversa`, a de quem começou a corrente), a chave do próprio pedido
-// (Revy dela no canal ou bot do agente) ou a da sessão delegada. Só a conversa da própria pessoa, com o destino do cadastro
-// dela: chave de outra pessoa ou número que não é o dela não é retomado nem recebe aviso. A conversa com o bot de um agente
-// (agent:<pessoa>--<agente>:telegram:direct:<id>), seja o do pedido ou o que começou a corrente, leva `entrada` e `conta` para
-// sair pelo mesmo bot. Se a conta do bot saiu do gateway, lança: nada sai, e nunca pelo bot da Revy.
+// The person's conversation: the one the agent's request saved (`conversa`, that of whoever started the chain), the request's own key
+// (their Revy on the channel or agent bot) or that of the delegated session. Only the person's own conversation, with their registered
+// destination: another person's key or a number that is not theirs is neither resumed nor notified. The conversation with an agent's bot
+// (agent:<person>--<agent>:telegram:direct:<id>), whether the request's or the one that started the chain, carries `entrada` and `conta` to
+// go out through the same bot. If the bot account left the gateway, throws: nothing goes out, and never through Revy's bot.
 function conversaDe(raiz, r) {
   const pessoa = pessoaDaEntrada(r.agente ?? "");
   const propria = !r.conversa && Boolean(destinoDaChave(r.chave));
   const chave = r.conversa ?? (propria ? r.chave : chaveDaSessao(raiz, r.agente, r.sessao));
   const alvo = destinoDaChave(chave);
   if (!alvo) return null;
-  // A entrada dona da conversa (a Revy, `pessoa`, ou um agente, `pessoa--agente`): sempre da mesma pessoa do pedido. A conversa
-  // com o bot de outro agente só vale quando é a origem gravada pela delegação; a chave da própria chamada é da entrada do pedido.
+  // The entry that owns the conversation (Revy, `person`, or an agent, `person--agent`): always of the same person as the request. The conversation
+  // with another agent's bot only counts when it is the origin saved by the delegation; the key of the call itself is of the request's entry.
   const dona = /^agent:([^:]+):/.exec(String(chave))?.[1] ?? "";
   if (!pessoa || pessoaDaEntrada(dona) !== pessoa) return null;
   if (propria && dona.includes("--") && dona !== r.agente) return null;
@@ -36,7 +36,7 @@ function conversaDe(raiz, r) {
     if (!destinoEhDaPessoa(raiz, pessoa, { ...alvo, entrada: dona })) return null;
     return { chave, ...alvo, entrada: dona, conta };
   }
-  // A conversa com o número de um agente: a mesma regra, pela conta dele no gateway; sem ela nada sai, nunca pelo número da Revy.
+  // The conversation with an agent's number: the same rule, by its account in the gateway; without it nothing goes out, never through Revy's number.
   if (dona.includes("--") && alvo.canal === "whatsapp" && chave === `agent:${dona}:whatsapp:direct:${alvo.destino}`) {
     if (!destinoEhDaPessoa(raiz, pessoa, alvo)) return null;
     const conta = contaDoZapDaEntrada(raiz, dona);
@@ -55,13 +55,13 @@ async function avisarNoCanal(raiz, r, { canal, destino, entrada, conta }, texto,
 export async function retomarPedido({ raiz, aprovacao: r, decisao, rodar = rodarNoGateway(raiz), enviar = enviosDoMotor(raiz), estado }) {
   const conversa = conversaDe(raiz, r);
   if (!conversa) return;
-  // Sem `aprovador`, quem decidiu foi o próprio dono, sobre o pedido de um agente dele.
+  // Without `aprovador`, the one who decided was the owner, about a request of one of their agents.
   const quem = r.aprovador ? `O ${r.aprovador}` : "Você", acao = acaoDoTitulo(r.titulo);
   const pessoa = pessoaDaEntrada(r.agente), idioma = idiomaDaPessoa(raiz, pessoa);
   if (decisao !== "aceitar") return avisarNoCanal(raiz, r, conversa, fraseEm(idioma, `${quem} não aprovou: ${fraseEm(idioma, acao)}.`), enviar, estado);
   let aviso = `${quem} aprovou "${acao}". Pode fazer agora.`;
-  // Quem está na conversa é o próprio agente do pedido: ele continua. Senão (a Revy ou o agente que começou a corrente), quem
-  // está nela pede de novo ao agente a quem perguntou primeiro (`via`), que volta a pedir ao do pedido se for preciso.
+  // Whoever is in the conversation is the request's own agent: it goes on. Otherwise (Revy or the agent that started the chain), whoever
+  // is in it asks again the agent it asked first (`via`), which asks the request's one again if needed.
   if ((conversa.entrada ?? pessoa) !== r.agente) {
     const agente = typeof r.via === "string" && r.via ? r.via : agenteDaEntrada(r.agente);
     const nome = lerAgentes(raiz)[agente]?.nome ?? agente;
@@ -70,8 +70,8 @@ export async function retomarPedido({ raiz, aprovacao: r, decisao, rodar = rodar
   await rodar(argvDeEntrega(raiz, { pessoa, entrada: conversa.entrada, conta: conversa.conta, chave: conversa.chave, canal: conversa.canal, destino: conversa.destino, aviso, estado }));
 }
 
-// Passo do timer: pedido de colaborador (ou de agente delegado, com conversa) que venceu sem o dono responder. A troca para `avisado` é o desempate: um só envia.
-// O aviso que não sai (conversa de um bot que saiu do gateway, envio recusado) vai para `registrar` e não para os outros.
+// Timer step: request from a team member (or delegated agent, with a conversation) that expired without the owner answering. The swap to `avisado` breaks the tie: only one sends.
+// A notice that does not go out (conversation of a bot that left the gateway, refused send) goes to `registrar` and not to the others.
 export async function avisarVencidos({ registro, raiz, enviar = enviosDoMotor(raiz), agora = Date.now(), estado, registrar = console.error }) {
   const avisados = [];
   const falhou = (r) => (err) => registrar(`Aviso do pedido vencido ${r.id} não enviado: ${err?.message ?? err}`);

@@ -30,26 +30,26 @@ const PS_NAV = `700000 /usr/lib/chromium/chromium --headless --remote-debugging-
 1024000 /home/brain/.local/bin/claude --print
 `;
 
-test("lerFree le total, disponivel e swap usado", () => {
+test("lerFree reads total, available and used swap", () => {
   assert.deepEqual(lerFree(FREE), { totalMb: 7751, disponivelMb: 5120, swapUsadoMb: 0 });
 });
 
-test("somarClaude conta so os claude e ignora systemd-run, choom e env", () => {
+test("somarClaude counts only claude ones and ignores systemd-run, choom and env", () => {
   assert.deepEqual(somarClaude(PS), { processos: 2, rssMb: 1500 });
   const extra = PS + "100 choom -n 500 -- /home/x/claude\n100 env FOO=1 claude --print\n";
   assert.deepEqual(somarClaude(extra), { processos: 2, rssMb: 1500 });
 });
 
-test("somarNavegador conta chrome e chromium pelo primeiro token", () => {
+test("somarNavegador counts chrome and chromium by first token", () => {
   assert.deepEqual(somarNavegador(PS_NAV), { processos: 2, rssMb: Math.round(1000000 / 1024) });
   assert.deepEqual(somarNavegador(PS), { processos: 0, rssMb: 0 });
 });
 
-test("lerTmp le o usado de df -m /tmp", () => {
+test("lerTmp reads used from df -m /tmp", () => {
   assert.deepEqual(lerTmp(DF), { usadoMb: 120 });
 });
 
-test("pico: menor disponivel e maiores dos outros campos", () => {
+test("peak: lowest available and highest of other fields", () => {
   const a = (disponivelMb, swapUsadoMb, claude, proc, nav, tmp) => ({ disponivelMb, swapUsadoMb, claudeMb: claude, processos: proc, navegadorMb: nav, tmpMb: tmp });
   assert.deepEqual(
     pico([a(5000, 0, 1000, 2, 0, 100), a(3000, 50, 2500, 4, 700, 300), a(4000, 10, 1800, 3, 200, 200)]),
@@ -57,18 +57,18 @@ test("pico: menor disponivel e maiores dos outros campos", () => {
   );
 });
 
-test("somarClaude: so o binario claude ou node com claude-code/cli.js", () => {
+test("somarClaude: only claude binary or node with claude-code/cli.js", () => {
   assert.deepEqual(somarClaude(PS_FINO), { processos: 3, rssMb: Math.round(600000 / 1024) });
 });
 
-test("lerFree e lerTmp devolvem null com lixo", () => {
+test("lerFree and lerTmp return null with garbage", () => {
   assert.equal(lerFree("free: command not found"), null);
   assert.equal(lerFree(""), null);
   assert.equal(lerTmp(""), null);
   assert.equal(lerTmp("df: erro\nlixo"), null);
 });
 
-test("montarAmostra descarta falha, timeout e saida ilegivel; pico ignora descartadas", () => {
+test("montarAmostra discards failure, timeout and unreadable output; peak ignores discarded", () => {
   const ok = (stdout) => ({ status: 0, stdout, stderr: "" });
   const boa = montarAmostra(ok(FREE), ok(PS), ok(DF));
   assert.equal(boa.disponivelMb, 5120);

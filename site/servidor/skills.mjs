@@ -53,7 +53,7 @@ export function listarSkill(raiz,skill) {
  visitar(pasta);
  return arquivos.sort((a,b)=>a.nome==='SKILL.md'?-1:b.nome==='SKILL.md'?1:a.nome.localeCompare(b.nome));
 }
-// O nome da skill para o dono: o primeiro "# " do SKILL.md; sem ele, o slug em palavras ("fechar-mes" vira "Fechar mes").
+// The skill name for the owner: the first "# " of SKILL.md; without it, the slug in words ("fechar-mes" becomes "Fechar mes").
 export function tituloDaSkill(conteudo, slug) {
  const corpo = String(conteudo ?? '').replace(/^---\r?\n[\s\S]*?\r?\n---/, '');
  const h1 = /^# (.+)$/m.exec(corpo)?.[1].trim();
@@ -61,7 +61,7 @@ export function tituloDaSkill(conteudo, slug) {
  const t = String(slug).replace(/[-_]+/g, ' ').trim();
  return t ? t[0].toUpperCase() + t.slice(1) : String(slug);
 }
-// Nome e primeira linha da descrição de cada skill do índice, para o autocomplete `/` da conversa.
+// Name and first description line of each skill in the index, for the conversation `/` autocomplete.
 export function resumirSkills(raiz) {
  const indice = readFileSync(join(raiz,'SKILLS.md'),'utf8'), lista = [];
  for (const [,nome] of indice.matchAll(/^\|\s*`([a-z][a-z0-9-]*)`\s*\|/gm)) {
@@ -77,7 +77,7 @@ export function resumirSkills(raiz) {
  return lista.sort((a,b)=>a.nome.localeCompare(b.nome));
 }
 export function lerSkill(raiz,skill,nome) { return ler(pastaSkill(raiz,skill),nome); }
-// Troca só a linha `conta-claude:` do frontmatter; o resto do texto fica byte a byte igual.
+// Swaps only the `conta-claude:` frontmatter line; the rest of the text stays byte for byte equal.
 export function trocarContaDaSkill(conteudo, conta) {
  const texto=String(conteudo??'');
  const m=texto.match(/^(---\r?\n)([\s\S]*?)(\r?\n---)/);
@@ -102,13 +102,13 @@ export function salvarSkill(raiz,{skill,nome,conteudo,revisao}) {
    if (!contrato.ok) throw erro(400,`A skill não passou no contrato: ${contrato.erros.join('; ')}`);
   }
  }
- // Operação síncrona: duas gravações deste processo não intercalam revisão e rename.
+ // Synchronous operation: two writes of this process do not interleave review and rename.
  try { writeFileSync(temporario,conteudo,{flag:'wx',mode:lstatSync(caminho).mode & 0o777}); renameSync(temporario,caminho); }
  finally {rmSync(temporario,{force:true});}
  return ler(pasta,nome);
 }
 
-// Apagar pelo painel: a pasta da skill sai e a linha dela sai do SKILLS.md. O git guarda o histórico.
+// Delete through the dashboard: the skill folder leaves and its line leaves SKILLS.md. Git keeps the history.
 export function removerSkill(raiz, skill) {
  const pasta=pastaSkill(raiz,skill), indice=join(raiz,'SKILLS.md');
  const linhas=readFileSync(indice,'utf8').split('\n').filter(l=>!new RegExp('^\\|\\s*`'+skill+'`\\s*\\|').test(l));

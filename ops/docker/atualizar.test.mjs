@@ -1,4 +1,4 @@
-// O script que a pessoa põe no cron da máquina dela: git de verdade, com um `docker` de mentira que anota o que foi pedido.
+// The script person puts in their machine's cron: real git, with fake `docker` noting what was asked.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -44,20 +44,20 @@ function cenario(t, { imagem = PUBLICADA, baixada = "nova", parada = "", falha =
     rodar() {
       const r = spawnSync("sh", [join(motor, "ops", "docker", "atualizar.sh")], { cwd: base, env, encoding: "utf8" });
       const pedidos = existsSync(anotado) ? readFileSync(anotado, "utf8").trim().split("\n") : [];
-      // Só o que muda alguma coisa, na ordem.
+      // Only what changes something, in order.
       return { status: r.status, saida: r.stdout + r.stderr, mudou: pedidos.filter((p) => !/^(inspect|image inspect|compose (ps|config))/.test(p)) };
     },
   };
 }
 
-test("sem REVY_IDIOMA no .env o script fala inglês", (t) => {
+test("without REVY_IDIOMA in .env script speaks English", (t) => {
   assert.match(cenario(t, { idioma: null }).rodar().saida, /Revy Agents updated/);
   assert.match(cenario(t, { idioma: null, parada: "1" }).rodar().saida, /Revy Agents is stopped; nothing was changed/);
 });
 
 const SOBE = "compose up -d --wait --wait-timeout 600", BACKUP = "compose exec -T revy revy backup";
 
-test("versão nova: traz o código e a imagem, guarda um backup, sobe e só então apaga a imagem velha", (t) => {
+test("new version: brings code and image, keeps a backup, starts and only then deletes old image", (t) => {
   const c = cenario(t), r = c.rodar();
   assert.equal(r.status, 0, r.saida);
   assert.equal(c.compose(), "versao 2");
@@ -65,25 +65,25 @@ test("versão nova: traz o código e a imagem, guarda um backup, sobe e só ent�
   assert.match(r.saida, /atualizado/);
 });
 
-test("sem imagem nova: aplica o compose.yml, sem backup", (t) => {
+test("without new image: applies compose.yml, without backup", (t) => {
   const r = cenario(t, { baixada: "velha" }).rodar();
   assert.equal(r.status, 0, r.saida);
   assert.deepEqual(r.mudou, ["compose pull -q", SOBE]);
 });
 
-test("imagem montada na máquina: monta de novo em vez de baixar", (t) => {
+test("locally built image: rebuilds instead of pulling", (t) => {
   const r = cenario(t, { imagem: "revy:local" }).rodar();
   assert.equal(r.status, 0, r.saida);
   assert.deepEqual(r.mudou, ["compose build -q", BACKUP, SOBE, "image rm sha256:velha"]);
 });
 
-test("a montagem sai sem atestação: com ela a imagem teria outra identidade a cada rodada, e a Revy reiniciaria à toa", () => {
+test("build goes without attestation: with it image would have another identity each round, and Revy would restart needlessly", () => {
   const texto = readFileSync(join(raizDoMotor(), "ops", "docker", "atualizar.sh"), "utf8");
   const [antes] = texto.split("docker compose build");
   assert.match(antes, /^export BUILDX_NO_DEFAULT_ATTESTATIONS=1$/m);
 });
 
-test("a Revy parada por quem manda nela continua parada", (t) => {
+test("Revy stopped by its master stays stopped", (t) => {
   const c = cenario(t, { parada: "1" }), r = c.rodar();
   assert.equal(r.status, 0, r.saida);
   assert.deepEqual(r.mudou, []);
@@ -91,28 +91,28 @@ test("a Revy parada por quem manda nela continua parada", (t) => {
   assert.match(r.saida, /parado/);
 });
 
-test("sem backup não atualiza", (t) => {
+test("without backup does not update", (t) => {
   const r = cenario(t, { falha: "revy backup" }).rodar();
   assert.notEqual(r.status, 0);
   assert.ok(!r.mudou.includes(SOBE), r.mudou.join("\n"));
   assert.match(r.saida, /backup/);
 });
 
-// Senão a versão quebrada barraria o próprio conserto, ou cobriria com o estado dela o backup bom do mesmo dia.
-test("a Revy de pé está quebrada: instala a versão nova sem fazer backup por cima do último bom", (t) => {
+// Else broken version would block own fix, or cover good same-day backup with its state.
+test("running Revy is broken: installs new version without backing up over last good", (t) => {
   const r = cenario(t, { saude: "unhealthy", falha: "revy backup" }).rodar();
   assert.equal(r.status, 0, r.saida);
   assert.deepEqual(r.mudou, ["compose pull -q", SOBE, "image rm sha256:velha"]);
   assert.match(r.saida, /sem backup novo/);
 });
 
-test("download que falha não mexe na Revy de pé", (t) => {
+test("failing download does not touch running Revy", (t) => {
   const r = cenario(t, { falha: "compose pull" }).rodar();
   assert.notEqual(r.status, 0);
   assert.deepEqual(r.mudou, ["compose pull -q"]);
 });
 
-test("arquivo do motor mudado à mão: para e diz, sem perder a mudança", (t) => {
+test("hand-changed engine file: stops and says, without losing change", (t) => {
   const c = cenario(t);
   writeFileSync(join(c.motor, "compose.yml"), "a minha versão\n");
   const r = c.rodar();
@@ -122,7 +122,7 @@ test("arquivo do motor mudado à mão: para e diz, sem perder a mudança", (t) =
   assert.match(r.saida, /git status/);
 });
 
-test("a versão nova não ficou de pé: avisa com erro e guarda a imagem velha", (t) => {
+test("new version did not stay up: warns with error and keeps old image", (t) => {
   const r = cenario(t, { falha: "compose up" }).rodar();
   assert.notEqual(r.status, 0);
   assert.ok(!r.mudou.some((p) => p.startsWith("image rm")));

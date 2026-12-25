@@ -8,7 +8,7 @@ import { arquivoConexao } from "../comum/caminhos.mjs";
 
 const raiz = () => mkdtempSync(join(tmpdir(), "navegador-"));
 
-test("o token fica em estado/conexoes/navegador.json, chaveado pelo perfil dono", (t) => {
+test("token stays in estado/conexoes/navegador.json, keyed by owner profile", (t) => {
   const r = raiz(); t.after(() => rmSync(r, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
   assert.equal(lerTokenNavegador(r, "gustavo"), null);
   gravarTokenNavegador(r, "gustavo", "tok-abc12345");
@@ -25,13 +25,13 @@ test("o token fica em estado/conexoes/navegador.json, chaveado pelo perfil dono"
   assert.equal(apagarTokenNavegador(r, "vanusa"), false);
 });
 
-test("token e perfil inválidos são recusados", (t) => {
+test("invalid token and profile refused", (t) => {
   const r = raiz(); t.after(() => rmSync(r, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
   for (const ruim of ["", "curto", "com espaço no meio", "a\"b12345678", 7, "x".repeat(600)]) assert.throws(() => gravarTokenNavegador(r, "gustavo", ruim), /token/i, String(ruim));
   assert.throws(() => gravarTokenNavegador(r, "../x", "tok-abc12345"), /perfil/i);
 });
 
-test("navegadoresConfigurados: só donos; o painel vale mais que o .env, que serve de reserva ao primeiro dono", (t) => {
+test("navegadoresConfigurados: owners only; dashboard beats .env, reserve for first owner", (t) => {
   const r = raiz(); t.after(() => rmSync(r, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
   const pessoas = { ana: {}, enio: { dono: true }, gustavo: { dono: true } };
   assert.deepEqual(navegadoresConfigurados(r, pessoas, {}), {});
@@ -44,7 +44,7 @@ test("navegadoresConfigurados: só donos; o painel vale mais que o .env, que ser
   assert.deepEqual(navegadoresConfigurados(r, pessoas, { PLAYWRIGHT_MCP_EXTENSION_TOKEN: "do-env-123" }), { enio: "painel", gustavo: "painel" });
 });
 
-test("o adaptador sobe o Playwright no modo extensão com o token do perfil, ou do .env na falta dele", async (t) => {
+test("adapter starts Playwright in extension mode with profile token, or .env without it", async (t) => {
   const { writeFileSync } = await import("node:fs");
   const { iniciarNavegador } = await import("./navegador-mcp.mjs");
   const r = raiz(); t.after(() => rmSync(r, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
@@ -59,7 +59,7 @@ test("o adaptador sobe o Playwright no modo extensão com o token do perfil, ou 
   assert.match(await rodar({ PLAYWRIGHT_MCP_EXTENSION_TOKEN: "do-env-123" }), /^tok-abc12345 --extension /);
 });
 
-test("a linha que a extensão mostra (NOME=token) vira só o token, colada ou já gravada", (t) => {
+test("line extension shows (NAME=token) becomes token only, pasted or already stored", (t) => {
   const tok = "AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-AbCdE";
   for (const colado of [tok, ` ${tok}\n`, `PLAYWRIGHT_MCP_EXTENSION_TOKEN=${tok}`, `export PLAYWRIGHT_MCP_EXTENSION_TOKEN="${tok}"`, `'${tok}'`])
     assert.equal(limparTokenNavegador(colado), tok, colado);
@@ -69,7 +69,7 @@ test("a linha que a extensão mostra (NOME=token) vira só o token, colada ou j�
   assert.deepEqual(JSON.parse(readFileSync(arquivoConexao(raiz, "navegador"), "utf8")), { tokens: { gustavo: tok } });
 });
 
-test("o Playwright roda na pasta de arquivos de quem pediu; o snapshot de cada página vai para a temporária, com teto", async (t) => {
+test("Playwright runs in requester file folder; each page snapshot goes to temp, capped", async (t) => {
   const { writeFileSync, realpathSync } = await import("node:fs");
   const { iniciarNavegador, TETO_RASCUNHO_NAVEGADOR } = await import("./navegador-mcp.mjs");
   const r = raiz(); t.after(() => rmSync(r, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
@@ -87,30 +87,30 @@ test("o Playwright roda na pasta de arquivos de quem pediu; o snapshot de cada p
   assert.throws(() => iniciarNavegador({ raiz: r, pessoa: "../x", env: {}, cli }), /perfil inválido/);
 });
 
-test("modo perfil (BRAIN_NAVEGADOR=perfil): o primeiro dono tem navegador sem token, painel ou .env", (t) => {
+test("profile mode (BRAIN_NAVEGADOR=perfil): first owner has browser without token, dashboard or .env", (t) => {
   const r = raiz(); t.after(() => rmSync(r, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
   const pessoas = { ana: {}, enio: { dono: true }, gustavo: { dono: true } };
   assert.deepEqual(navegadoresConfigurados(r, pessoas, { BRAIN_NAVEGADOR: "perfil" }), { enio: "perfil" });
   gravarTokenNavegador(r, "gustavo", "tok-abc12345");
   assert.deepEqual(navegadoresConfigurados(r, pessoas, { BRAIN_NAVEGADOR: "perfil", PLAYWRIGHT_MCP_EXTENSION_TOKEN: "do-env-123" }), { enio: "perfil" });
   assert.deepEqual(navegadoresConfigurados(r, { ana: {} }, { BRAIN_NAVEGADOR: "perfil" }), {});
-  // Qualquer outro valor segue o modo extensão de hoje.
+  // Any other value follows today's extension mode.
   assert.deepEqual(navegadoresConfigurados(r, pessoas, { BRAIN_NAVEGADOR: "extensao" }), { gustavo: "painel" });
 });
 
-test("perfilNavegador: padrão em ~/.local/share/brain/navegador, BRAIN_NAVEGADOR_PERFIL troca, e nunca dentro do repositório", (t) => {
+test("perfilNavegador: default ~/.local/share/brain/navegador, BRAIN_NAVEGADOR_PERFIL swaps, never inside repo", (t) => {
   const r = raiz(); t.after(() => rmSync(r, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
   assert.equal(perfilNavegador(r, {}, "/home/brain"), "/home/brain/.local/share/brain/navegador");
   assert.equal(perfilNavegador(r, { BRAIN_NAVEGADOR_PERFIL: " /dados/nav " }, "/home/brain"), "/dados/nav");
   assert.throws(() => perfilNavegador(r, { BRAIN_NAVEGADOR_PERFIL: join(r, "perfil") }, "/home/brain"), /repositório/);
   assert.throws(() => perfilNavegador(r, {}, r), /repositório/);
-  // Relativo seria resolvido no cwd do filho (dentro do repositório): só caminho absoluto.
+  // Relative would resolve on child cwd (inside repo): absolute path only.
   for (const ruim of ["perfil", "~/x", "./x", "../x"]) assert.throws(() => perfilNavegador(r, { BRAIN_NAVEGADOR_PERFIL: ruim }, "/home/brain"), /absoluto/, ruim);
-  // Pasta chamada "..perfil" dentro do repositório continua dentro dele.
+  // Folder named "..perfil" inside repo stays inside it.
   assert.throws(() => perfilNavegador(r, { BRAIN_NAVEGADOR_PERFIL: join(r, "..perfil") }, "/home/brain"), /repositório/);
 });
 
-test("modo perfil: sobe o Chromium do brain com --user-data-dir na tela :99, sem --extension nem token", async (t) => {
+test("profile mode: starts brain Chromium with --user-data-dir on :99 screen, without --extension or token", async (t) => {
   const { writeFileSync, realpathSync } = await import("node:fs");
   const { iniciarNavegador } = await import("./navegador-mcp.mjs");
   const r = raiz(); t.after(() => rmSync(r, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
@@ -134,25 +134,25 @@ test("modo perfil: sobe o Chromium do brain com --user-data-dir na tela :99, sem
   assert.equal(existsSync(perfil), false, "o teste não cria o perfil");
 });
 
-test("app de desktop: o primeiro dono sem extensão usa o Chromium do app ('local'); extensão colada vale mais; colaborador nunca", (t) => {
+test("desktop app: first owner without extension uses app Chromium ('local'); pasted extension beats; collaborator never", (t) => {
   const r = raiz(); t.after(() => rmSync(r, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
   const app = { BRAIN_SUPERVISOR: "desktop" };
   const pessoas = { ana: {}, lia: { dono: true }, rui: { dono: true } };
   assert.deepEqual(navegadoresConfigurados(r, pessoas, app), { lia: "local" });
   assert.deepEqual(navegadoresConfigurados(r, { ana: {} }, app), {});
-  // O modo perfil é da VPS (tela :99): no app ele não vale.
+  // Profile mode is the VPS's (screen :99): not valid in app.
   assert.deepEqual(navegadoresConfigurados(r, pessoas, { ...app, BRAIN_NAVEGADOR: "perfil" }), { lia: "local" });
   assert.deepEqual(navegadoresConfigurados(r, pessoas, { ...app, PLAYWRIGHT_MCP_EXTENSION_TOKEN: "do-env-123" }), { lia: "env" });
   gravarTokenNavegador(r, "lia", "tok-abc12345");
   assert.deepEqual(navegadoresConfigurados(r, pessoas, app), { lia: "painel" });
   gravarTokenNavegador(r, "ana", "tok-abc12345");
   assert.equal(navegadoresConfigurados(r, pessoas, app).ana, undefined);
-  // Fora do app nada muda: sem token, sem navegador.
+  // Outside app nothing changes: no token, no browser.
   apagarTokenNavegador(r, "lia");
   assert.deepEqual(navegadoresConfigurados(r, pessoas, {}), {});
 });
 
-test("modo local (BRAIN_NAVEGADOR=local): liga no porteiro por CDP, com as origens bloqueadas da config, sem extensão nem token", async (t) => {
+test("local mode (BRAIN_NAVEGADOR=local): connects to porteiro by CDP, with config blocked origins, no extension or token", async (t) => {
   const { writeFileSync, realpathSync } = await import("node:fs");
   const { iniciarNavegador } = await import("./navegador-mcp.mjs");
   const r = raiz(); t.after(() => rmSync(r, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
@@ -174,7 +174,7 @@ test("modo local (BRAIN_NAVEGADOR=local): liga no porteiro por CDP, com as orige
   assert.throws(() => iniciarNavegador({ raiz: r, pessoa: "lia", env, cli }), /porteiro/);
 });
 
-test("modo serviço (container): o primeiro dono usa o Chromium do serviço navegador, o mesmo do Claude Code, sem token", async (t) => {
+test("service mode (container): first owner uses navegador service Chromium, same as Claude Code, without token", async (t) => {
   const { writeFileSync } = await import("node:fs");
   const { iniciarNavegador } = await import("./navegador-mcp.mjs");
   const r = raiz(); t.after(() => rmSync(r, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));

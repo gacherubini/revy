@@ -1,5 +1,5 @@
--- WhatsApp pessoal (ops/conexoes/whatsapp-pessoal): a conta da própria pessoa que o agente dela consulta. Toda linha leva
--- a pessoa e o número ligado (`conta`): trocar de número não mistura conversas. Guardado por 90 dias; fora do backup.
+-- Personal WhatsApp (ops/conexoes/whatsapp-pessoal): the person's own account, which their agent reads. Every row carries
+-- the person and the linked number (`conta`): changing numbers does not mix conversations. Kept for 90 days; not in the backup.
 create table if not exists whatsapp_pessoal_contas (
   pessoa text primary key,
   conta text not null,
@@ -17,7 +17,7 @@ create table if not exists whatsapp_pessoal_contatos (
 );
 create index if not exists whatsapp_pessoal_contatos_lid on whatsapp_pessoal_contatos (pessoa, conta, lid) where lid is not null;
 
--- `temporaria`: segundos das mensagens que somem, quando a conversa está assim (nada dela é guardado).
+-- `temporaria`: seconds of disappearing messages, when the conversation is set that way (nothing from it is stored).
 create table if not exists whatsapp_pessoal_conversas (
   pessoa text not null,
   conta text not null,
@@ -43,7 +43,7 @@ create table if not exists whatsapp_pessoal_mensagens (
 create index if not exists whatsapp_pessoal_mensagens_conversa on whatsapp_pessoal_mensagens (pessoa, conta, conversa, quando desc);
 create index if not exists whatsapp_pessoal_mensagens_quando on whatsapp_pessoal_mensagens (quando);
 
--- Um envio por "sim": o id da aprovação é a chave, então o mesmo sim não manda duas mensagens. Também conta o teto por hora.
+-- One send per "yes": the approval id is the key, so the same yes does not send two messages. It also counts the hourly cap.
 create table if not exists whatsapp_pessoal_envios (
   aprovacao text primary key,
   pessoa text not null,
@@ -54,7 +54,7 @@ create table if not exists whatsapp_pessoal_envios (
 );
 create index if not exists whatsapp_pessoal_envios_pessoa on whatsapp_pessoal_envios (pessoa, quando desc);
 
--- Quando o agente leu o WhatsApp da pessoa, sem dizer o quê: a resposta dele nessa hora fica fora da busca e da reflexão da noite.
+-- When the agent read the person's WhatsApp, without saying what: its reply at that time stays out of search and the nightly reflection.
 create table if not exists whatsapp_pessoal_leituras (
   pessoa text not null,
   quando timestamptz not null default now()

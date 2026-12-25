@@ -1,6 +1,6 @@
-// Meu perfil no navegador: quem fica com a pessoa (grava por pessoa e pinta a barra), a foto enquadrada (arrastar,
-// aproximar, teclado; sobe 512x512), a semana só de quem está na sessão, os atalhos (Telegram e "Sobre você" conforme
-// quem olha) e a janela da senha, que não mexe na tela de trás.
+// My profile in browser: who stays with person (saves per person and paints bar), framed photo (drag,
+// zoom, keyboard; goes up 512x512), week only of who is in session, shortcuts (Telegram and "About you" per
+// who looks) and password window, which does not touch screen behind.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, readFile, rm } from 'node:fs/promises';
@@ -41,7 +41,7 @@ async function abrir(t, { telegram, largura = 1440, altura = 900 } = {}) {
   return { p, raiz, pedidas };
 }
 
-test('quem fica com você: escolher grava por pessoa, muda a cor da cena e da barra, e volta ao recarregar', sem, async t => {
+test('who stays with you: choice written per person, changes scene and bar color, returns on reload', sem, async t => {
   const { p, raiz } = await abrir(t);
   assert.equal(await p.locator('#rostos button').count(), PERSONAGENS.length);
   const gravou = p.waitForResponse(r => r.url().endsWith('/api/perfil/preferencias'));
@@ -54,7 +54,7 @@ test('quem fica com você: escolher grava por pessoa, muda a cor da cena e da ba
   await p.waitForSelector('#rostos [data-personagem=agenda][aria-pressed=true]');
 });
 
-test('a foto abre o enquadrar centralizada; arrastar, aproximar e teclado mudam o recorte; sobe um quadrado de 512', sem, async t => {
+test('photo opens centered framing; drag, zoom and keyboard change crop; uploads 512 square', sem, async t => {
   const { p } = await abrir(t);
   const png = await p.evaluate(() => { const c = document.createElement('canvas'); c.width = 900; c.height = 600; const x = c.getContext('2d'); x.fillStyle = '#246'; x.fillRect(0, 0, 900, 600); return c.toDataURL().split(',')[1]; });
   const escolher = () => p.setInputFiles('#p-foto', { name: 'f.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') });
@@ -78,13 +78,13 @@ test('a foto abre o enquadrar centralizada; arrastar, aproximar e teclado mudam 
   await p.click('#enq-salvar');
   await p.waitForSelector('#foto-av img');
   assert.deepEqual(await p.locator('#foto-av img').evaluate(async i => { await i.decode(); return [i.naturalWidth, i.naturalHeight]; }), [512, 512]);
-  // "Ajustar" reenquadra a foto de agora.
+  // "Adjust" reframes current photo.
   await p.click('#ajustar-foto');
   await p.waitForSelector('#enquadrar[open]');
   assert.deepEqual(await recorte(), [1, 256, 256]);
 });
 
-test('a semana é a de quem está na sessão, só com agente que existe; o dono tem o caminho para a memória', sem, async t => {
+test('week is session person\'s, only existing agents; owner has path to memory', sem, async t => {
   const dono = await abrir(t);
   await dono.p.waitForSelector('#semana-lista li.tom-financas');
   assert.equal(await dono.p.locator('#semana-lista li').count(), 1);
@@ -93,7 +93,7 @@ test('a semana é a de quem está na sessão, só com agente que existe; o dono 
   assert.equal(await dono.p.locator('#sobre-abrir').getAttribute('href'), '/memoria');
 });
 
-test('Telegram: o cartão diz o estado e leva o dono para ligar', sem, async t => {
+test('Telegram: card says state and takes owner to connect', sem, async t => {
   const ligado = await abrir(t, { telegram: { id: 123456 } });
   assert.equal(await ligado.p.locator('#tg-estado').textContent(), 'Conectado');
   assert.equal(await ligado.p.locator('#tg-ligar').getAttribute('href'), '/configuracoes?passo=telegram');
@@ -102,7 +102,7 @@ test('Telegram: o cartão diz o estado e leva o dono para ligar', sem, async t =
 });
 
 for (const [largura, altura] of [[1440, 900], [1024, 768], [390, 844]]) {
-  test(`a janela da senha não mexe na tela de trás, a ${largura}: Esc, clique fora e Cancelar fecham e o foco volta`, sem, async t => {
+  test(`password window does not move screen behind, at${largura}: Esc, outside click and Cancel close and focus returns`, sem, async t => {
     const { p } = await abrir(t, { largura, altura, telegram: { id: 123456 } });
     await p.waitForSelector('#semana:not([hidden])');
     await p.locator('#senha-abrir').scrollIntoViewIfNeeded();
@@ -120,7 +120,7 @@ for (const [largura, altura] of [[1440, 900], [1024, 768], [390, 844]]) {
     assert.deepEqual(await caixas(), antes, 'a tela de trás não rola');
     const j = await p.locator('#senha-janela').boundingBox();
     assert.ok(Math.abs(j.x + j.width / 2 - largura / 2) <= 1 && Math.abs(j.y + j.height / 2 - altura / 2) <= 1, 'no centro da tela');
-    // Um erro na janela também não muda nada atrás, e some ao fechar, junto com o que foi digitado.
+    // An error in window also changes nothing behind, and vanishes on close, with what was typed.
     await p.fill('#s-atual', 'abc'); await p.keyboard.press('Enter');
     assert.equal(await p.locator('#senha-msg').textContent(), 'Preencha a senha nova.');
     assert.deepEqual(await caixas(), antes);
@@ -128,7 +128,7 @@ for (const [largura, altura] of [[1440, 900], [1024, 768], [390, 844]]) {
 
     await abre();
     assert.deepEqual(await p.evaluate(() => [document.getElementById('s-atual').value, document.getElementById('senha-msg').textContent, document.querySelectorAll('#senha-form [aria-invalid]').length]), ['', '', 0]);
-    // Arrastar de dentro para fora não fecha; clicar fora fecha.
+    // Dragging from inside out does not close; clicking outside closes.
     await p.mouse.move(j.x + 40, j.y + 120); await p.mouse.down(); await p.mouse.move(4, 4); await p.mouse.up();
     assert.equal(await p.locator('#senha-janela').evaluate(e => e.open), true);
     await p.mouse.click(4, 4); await fechou();
@@ -137,7 +137,7 @@ for (const [largura, altura] of [[1440, 900], [1024, 768], [390, 844]]) {
   });
 }
 
-test('a página não rola para o lado, a 390 e a 1909x820', sem, async t => {
+test('page does not scroll sideways, at 390 and 1909x820', sem, async t => {
   for (const [largura, altura] of [[390, 844], [1909, 820]]) {
     const { p } = await abrir(t, { largura, altura });
     await p.waitForSelector('#semana:not([hidden])');

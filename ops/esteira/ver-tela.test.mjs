@@ -16,7 +16,7 @@ const pasta = (t) => {
   return p;
 };
 
-test("comFontes troca fonte:<nome> dentro de url() pela fonte em data:, e só ela", () => {
+test("comFontes swaps fonte:<name> inside url() for font in data:, only it", () => {
   const css = "@font-face{src:url(fonte:inter)}@font-face{src:url('fonte:geist') format('woff2')}a{src:url(fonte:comic)}/* fonte:inter */";
   const r = comFontes(css);
   assert.ok(r.includes(`src:url(data:font/woff2;base64,${readFileSync(join(PASTA_DAS_FONTES, "inter.woff2")).toString("base64")})`));
@@ -25,7 +25,7 @@ test("comFontes troca fonte:<nome> dentro de url() pela fonte em data:, e só el
   assert.ok(comFontes("url(fonte:inter)".repeat(1000)).length < 1_000_000, "a troca tem teto");
 });
 
-test("as fontes do motor têm licença e juntas são leves", () => {
+test("engine fonts have license and together are light", () => {
   let total = 0;
   for (const n of FONTES) {
     total += readFileSync(join(PASTA_DAS_FONTES, `${n}.woff2`)).length;
@@ -34,7 +34,7 @@ test("as fontes do motor têm licença e juntas são leves", () => {
   assert.ok(total < 400_000, String(total));
 });
 
-test("copiarFontes deixa na pasta do card só o que a tela usa", (t) => {
+test("copiarFontes leaves in card folder only what screen uses", (t) => {
   const p = pasta(t);
   assert.deepEqual(copiarFontes(p), []);
   writeFileSync(join(p, "design.html"), "<style>@font-face{src:url(fonte:figtree)}</style>");
@@ -43,14 +43,14 @@ test("copiarFontes deixa na pasta do card só o que a tela usa", (t) => {
   assert.ok(!existsSync(join(p, "fontes", "inter.woff2")));
 });
 
-test("telasDoHtml lê o meta, limpa os nomes e para em seis", () => {
+test("telasDoHtml reads meta, cleans names and stops at six", () => {
   assert.deepEqual(telasDoHtml('<meta name="telas" content="Funil, clientes,cliente,funil, ../x y">'), ["funil", "clientes", "cliente", "xy"]);
   assert.deepEqual(telasDoHtml('<meta content="a,b,c,d,e,f,g" name=\'telas\'>'), ["a", "b", "c", "d", "e", "f"]);
   assert.deepEqual(telasDoHtml('<!-- <meta name="telas" content="a"> --><p>'), []);
   assert.equal(telasDoHtml(`<meta name="telas" content="${"a".repeat(50)}">`)[0].length, 30);
 });
 
-test("o pedido do Design leva a direção, as fontes e as telas; a rodada de ajuste, não", () => {
+test("Design request carries direction, fonts and screens; adjustment round no", () => {
   const card = { pedido: "x", tela: true };
   const d = pedidoDaEtapa({ card, etapa: "design", pasta: "/p", mensagens: [] });
   assert.match(d, /ferramenta de uso diário/);
@@ -60,7 +60,7 @@ test("o pedido do Design leva a direção, as fontes e as telas; a rodada de aju
   assert.match(pedidoDeRevisarTela({ design: "/p/design.html", fotos: ["/p/a.png"], ajuste: true }), /só o que você mudou/);
 });
 
-test("aparência é o último critério: no Produto com Design, no QA com tela e a fonte no Dev", () => {
+test("appearance is last criterion: in Produto with Design, in QA with screen and source in Dev", () => {
   const pedir = (etapa, card, mais) => pedidoDaEtapa({ card: { pedido: "x", ...card }, etapa, pasta: "/p", mensagens: [], ...mais });
   assert.match(pedir("produto", { tela: true }), /document\.fonts\.check/);
   assert.doesNotMatch(pedir("produto", { tela: false }), /document\.fonts\.check/);
@@ -73,7 +73,7 @@ test("aparência é o último critério: no Produto com Design, no QA com tela e
   assert.doesNotMatch(pedir("dev", { tela: false }), /nunca dependa de fonte instalada/);
 });
 
-test("o spec aceita o critério de aparência sem formato novo", (t) => {
+test("spec accepts appearance criterion without new format", (t) => {
   const p = pasta(t);
   writeFileSync(join(p, "spec.md"), "# S\n\n## Critérios de aceite\n\n1. Exporta.\n   Como verificar: clicar.\n2. As telas batem com o design.html no desktop e no celular, com a fonte carregada.\n   Como verificar: fotografar as duas, comparar lado a lado e rodar `document.fonts.check('14px Inter')`.\n");
   assert.deepEqual(pronta("produto", p), { ok: true });
@@ -82,7 +82,7 @@ test("o spec aceita o critério de aparência sem formato novo", (t) => {
 const temNavegador = [chromium.executablePath(), encontrarChrome()].some((c) => c && existsSync(c));
 const tamanho = (png) => { const b = readFileSync(png); return [b.readUInt32BE(16), b.readUInt32BE(20)]; };
 
-test("verTela fotografa cada tela nos dois tamanhos, sem rede nem disco", { skip: temNavegador ? false : "sem Chromium" }, async (t) => {
+test("verTela photographs each screen in two sizes, without network or disk", { skip: temNavegador ? false : "sem Chromium" }, async (t) => {
   const p = pasta(t), pedidos = [];
   const srv = createServer((q, r) => { pedidos.push(q.url); r.end("ok"); });
   srv.on("upgrade", (q, s) => { pedidos.push(q.url); s.destroy(); });
@@ -90,7 +90,7 @@ test("verTela fotografa cada tela nos dois tamanhos, sem rede nem disco", { skip
   t.after(() => { srv.closeAllConnections(); srv.close(); });
   const fora = `127.0.0.1:${srv.address().port}`;
   writeFileSync(join(p, "segredo.txt"), "SEGREDO");
-  // A página só fica verde se toda saída falhar; vermelha, se alguma passar.
+  // The page is only green if every exit fails; red, if any passes.
   writeFileSync(join(p, "design.html"), `<!doctype html><html><head><meta name="telas" content="funil,clientes">
 <style>@font-face{font-family:'Inter';src:url(fonte:inter) format('woff2')}body{margin:0;width:100vw;height:100vh;background:#fff;font-family:Inter}</style></head><body>
 <img src="http://${fora}/img"><script>
@@ -126,7 +126,7 @@ Promise.all([quadro("http://${fora}/fetch"), quadro(${JSON.stringify(pathToFileU
   }
 });
 
-test("verTela não lança: sem design.html e com tempo curto devolve o motivo", { skip: temNavegador ? false : "sem Chromium" }, async (t) => {
+test("verTela does not throw: without design.html and with short time returns reason", { skip: temNavegador ? false : "sem Chromium" }, async (t) => {
   const p = pasta(t);
   assert.deepEqual(await verTela({ pasta: p }), { ok: false, motivo: "sem design.html" });
   writeFileSync(join(p, "design.html"), "<!doctype html><script>for(;;){}</script>");

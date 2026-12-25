@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { criarPorteiro, decidirPermissao, hojeEmSaoPaulo, liberacoesVencidas, modoDaTool, toolsLiberadas, vigente } from "./permissoes.mjs";
 
-// 19 out 2026, 12h em São Paulo.
+// 19 Oct 2026, 12h in São Paulo.
 const AGORA = Date.parse("2026-10-19T15:00:00Z");
 const pessoas = {
   gustavo: { dono: true },
@@ -19,18 +19,18 @@ const pessoas = {
 };
 const decidir = (agente, toolName, params = {}, agora = AGORA) => decidirPermissao({ pessoas, agente, toolName, params, agora });
 
-test("hoje em São Paulo vira o dia às 3h UTC", () => {
+test("today in São Paulo turns day at 3h UTC", () => {
   assert.equal(hojeEmSaoPaulo(Date.parse("2026-10-20T02:59:00Z")), "2026-10-19");
   assert.equal(hojeEmSaoPaulo(Date.parse("2026-10-20T03:00:00Z")), "2026-10-20");
 });
 
-test("a validade vale até o fim do dia; sem validade, sempre vale", () => {
+test("validity holds until end of day; without validity, always holds", () => {
   assert.equal(vigente({ ate: "2026-10-19" }, AGORA), true);
   assert.equal(vigente({ ate: "2026-10-18" }, AGORA), false);
   assert.equal(vigente({}, AGORA), true);
 });
 
-test("modo da tool: verbo de escrita, propor do brain, write e edit e clique arriscado do navegador são escrita", () => {
+test("tool mode: write verb, brain propor, write and edit and risky browser click are write", () => {
   assert.equal(modoDaTool("composio__GMAIL_SEND_EMAIL"), "escrita");
   assert.equal(modoDaTool("composio__GMAIL_FETCH_EMAILS"), "leitura");
   assert.equal(modoDaTool("brain_ana__propor"), "escrita");
@@ -41,18 +41,18 @@ test("modo da tool: verbo de escrita, propor do brain, write e edit e clique arr
   assert.equal(modoDaTool("playwright__browser_snapshot"), "leitura");
 });
 
-test("dono passa em tudo; tools próprias e as do OpenClaw passam para todos", () => {
+test("owner passes everything; own tools and OpenClaw ones pass for all", () => {
   assert.equal(decidir("gustavo", "composio__GMAIL_SEND_EMAIL").passa, true);
   assert.equal(decidir("gustavo", "playwright__browser_click", { element: "Enviar" }).passa, true);
   for (const tool of ["read", "write", "web_search", "brain_bia__ler", "brain_bia__propor"]) assert.equal(decidir("bia", tool).passa, true, tool);
 });
 
-test("perfil fora do registro (reflexão, testes) passa: quem limita é a config", () => {
+test("profile outside registry (reflection, tests) passes: config limits", () => {
   assert.equal(decidir("reflexao", "composio__GMAIL_SEND_EMAIL").passa, true);
   assert.equal(decidir(undefined, "composio__GMAIL_SEND_EMAIL").passa, true);
 });
 
-test("colaborador sem exceção não usa integração nem navegador", () => {
+test("collaborator without exception uses no integration or browser", () => {
   const r = decidir("bia", "composio__GMAIL_FETCH_EMAILS");
   assert.equal(r.passa, false);
   assert.match(r.motivo, /não tem liberação/);
@@ -60,7 +60,7 @@ test("colaborador sem exceção não usa integração nem navegador", () => {
   assert.equal(decidir("bia", "playwright__browser_snapshot").passa, false);
 });
 
-test("exceção vigente libera; escrita sobre exceção de leitura é barrada; vencida é barrada com a data", () => {
+test("current exception releases; write over read exception barred; expired barred with date", () => {
   assert.deepEqual(decidir("ana", "composio__GMAIL_SEND_EMAIL"), { passa: true, modo: "escrita" });
   assert.deepEqual(decidir("ana", "composio__gmail_fetch_emails"), { passa: true, modo: "leitura" });
   const soLeitura = decidir("ana", "composio__GOOGLEDRIVE_UPLOAD_FILE");
@@ -69,11 +69,11 @@ test("exceção vigente libera; escrita sobre exceção de leitura é barrada; v
   const vencida = decidir("ana", "composio__GMAIL_CREATE_EMAIL_DRAFT");
   assert.equal(vencida.passa, false);
   assert.match(vencida.motivo, /venceu em 18\/10\/2026/);
-  // No dia seguinte ao fim, a de 31/12 também vence.
+  // The day after the end, the 31/12 one also expires.
   assert.equal(decidir("ana", "composio__GMAIL_SEND_EMAIL", {}, Date.parse("2027-01-01T12:00:00Z")).passa, false);
 });
 
-test("toolsLiberadas: só as vigentes e com modo que cobre a tool, para a config", () => {
+test("toolsLiberadas: only current and with mode covering tool, for config", () => {
   assert.deepEqual(toolsLiberadas(pessoas.ana, AGORA), ["composio__GMAIL_SEND_EMAIL", "composio__GMAIL_FETCH_EMAILS"]);
   assert.deepEqual(toolsLiberadas(pessoas.bia, AGORA), []);
 });
@@ -84,7 +84,7 @@ function porteiroDeTeste({ ler = () => pessoas, falhar = false } = {}) {
   return { p: criarPorteiro({ pessoas: ler, uso, agora: () => AGORA }), gravados };
 }
 
-test("porteiro barra sem liberação e registra o barrado com os argumentos, que o registro reduz a hash", async () => {
+test("porteiro bars without grant and records barred with arguments, which log reduces to hash", async () => {
   const { p, gravados } = porteiroDeTeste();
   const r = await p.antes({ agente: "bia", toolName: "composio__GMAIL_SEND_EMAIL", params: { to: "x@y" } });
   assert.equal(r.block, true);
@@ -94,7 +94,7 @@ test("porteiro barra sem liberação e registra o barrado com os argumentos, que
   assert.equal(gravados.length, 1);
 });
 
-test("porteiro registra o fim da tool como ok ou erro, só das tools que contam", async () => {
+test("porteiro records tool end as ok or erro, only counting tools", async () => {
   const { p, gravados } = porteiroDeTeste();
   await p.depois({ agente: "ana", toolName: "brain_ana__ler", params: { caminho: "MEMORY.md" } });
   await p.depois({ agente: "ana", toolName: "composio__GMAIL_SEND_EMAIL", params: {}, error: "falhou" });
@@ -103,7 +103,7 @@ test("porteiro registra o fim da tool como ok ou erro, só das tools que contam"
   assert.deepEqual(gravados.map((g) => [g.alvo, g.modo, g.resultado]), [["brain_ana__ler", "leitura", "ok"], ["composio__GMAIL_SEND_EMAIL", "escrita", "erro"]]);
 });
 
-test("porteiro usa a marca do gancho de aprovação: bloqueio vira barrado, não erro, e a marca vale uma vez", async () => {
+test("porteiro uses approval hook mark: block becomes barred, not error, and mark counts once", async () => {
   const gravados = [];
   const barrados = new Set(["run-1:composio__GMAIL_SEND_EMAIL"]);
   const p = criarPorteiro({ pessoas: () => pessoas, uso: { registrar: async (e) => gravados.push(e) }, barrados, agora: () => AGORA });
@@ -113,7 +113,7 @@ test("porteiro usa a marca do gancho de aprovação: bloqueio vira barrado, não
   assert.equal(barrados.size, 0);
 });
 
-test("porteiro: registro fora do ar não muda a decisão; registro de pessoas ilegível fecha só o que vem de fora", async () => {
+test("porteiro: log down does not change decision; unreadable people registry closes only what comes from outside", async () => {
   const { p } = porteiroDeTeste({ falhar: true });
   assert.equal((await p.antes({ agente: "bia", toolName: "composio__GMAIL_FETCH_EMAILS", params: {} })).block, true);
   await p.depois({ agente: "ana", toolName: "brain_ana__ler", params: {} });
@@ -124,7 +124,7 @@ test("porteiro: registro fora do ar não muda a decisão; registro de pessoas il
   assert.equal(await ilegivel.antes({ agente: "gustavo", toolName: "web_search", params: {} }), undefined);
 });
 
-test("o plugin liga o porteiro antes do gancho de aprovação: barrado aqui não abre pedido de sim", () => {
+test("plugin hooks porteiro before approval hook: barred here opens no yes request", () => {
   const plugin = readFileSync(new URL("../agente/plugin/index.js", import.meta.url), "utf8");
   const porteiro = plugin.indexOf("p.antes({ agente: p.pessoaDe(ctx)");
   const aprovacao = plugin.indexOf("a.precisaDeSim(ev.toolName, ev.params)");
@@ -132,14 +132,14 @@ test("o plugin liga o porteiro antes do gancho de aprovação: barrado aqui não
   assert.ok(plugin.includes('api.on("after_tool_call", async'));
 });
 
-test("liberacoesVencidas lista pessoa, tool e data", () => {
+test("liberacoesVencidas lists person, tool and date", () => {
   assert.deepEqual(liberacoesVencidas(pessoas, AGORA), [{ pessoa: "ana", tool: "composio__GMAIL_CREATE_EMAIL_DRAFT", ate: "2026-10-18" }]);
 });
 
-test("I5: o adaptador do agente da própria pessoa e o timesheet dela passam sem liberação; o de outra pessoa não", () => {
+test("I5: own person agent adapter and their timesheet pass without grant; another's does not", () => {
   for (const tool of ["composio_ana--financas__GMAIL_SEND_EMAIL", "composio_ana--financas__GMAIL_FETCH_EMAILS", "timesheet_ana__listar", "timesheet_ana__acao_lancar"])
     assert.equal(decidir("ana", tool).passa, true, tool);
-  // a escrita segue sendo escrita: o "sim" do dono vem do gancho de aprovação
+  // write stays write: the owner's "yes" comes from the approval hook
   assert.equal(decidir("ana", "composio_ana--financas__GMAIL_SEND_EMAIL").modo, "escrita");
   assert.equal(decidir("ana", "composio_ana--financas__GMAIL_FETCH_EMAILS").modo, "leitura");
   assert.equal(decidir("ana", "timesheet_ana__acao_lancar").modo, "escrita");
@@ -147,7 +147,7 @@ test("I5: o adaptador do agente da própria pessoa e o timesheet dela passam sem
     assert.equal(decidir("ana", tool).passa, false, tool);
 });
 
-test("I5: pelo porteiro, a tool do agente de ana passa e a de bia segue barrada", async () => {
+test("I5: by porteiro, ana agent tool passes and bia's stays barred", async () => {
   const porteiro = criarPorteiro({ pessoas: () => pessoas, uso: { registrar: async () => {} }, agora: () => AGORA });
   assert.equal(await porteiro.antes({ agente: "ana", toolName: "composio_ana--financas__GMAIL_SEND_EMAIL", params: {} }), undefined);
   assert.equal(await porteiro.antes({ agente: "ana", toolName: "timesheet_ana__listar", params: {} }), undefined);

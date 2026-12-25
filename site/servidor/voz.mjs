@@ -1,10 +1,10 @@
-// Conversa por voz do painel (só o dono, módulo `voz`). O navegador nunca fala com o gateway: este módulo abre uma conexão WebSocket do
-// servidor ao gateway do OpenClaw (token OPENCLAW_GATEWAY_TOKEN, que não sai daqui), pede ao Talk realtime uma
-// sessão do Gemini Live (talk.client.create) e entrega ao navegador só o que ele precisa: o endereço do Google e o
-// token de uso único. Pergunta e pedido de ação voltam pela ponte (talk.client.toolCall) e roda o agente da pessoa
-// na sessão da conversa. A fala já finalizada vai para a sessão do agente (talk.client.transcript).
+// Dashboard voice conversation (owner only, `voz` module). The browser never talks to the gateway: this module opens a WebSocket connection from the
+// server to the OpenClaw gateway (token OPENCLAW_GATEWAY_TOKEN, which does not leave here), asks Talk realtime for a
+// Gemini Live session (talk.client.create) and hands the browser only what it needs: Google's address and the
+// single-use token. Questions and action requests return by the bridge (talk.client.toolCall) and run the person's agent
+// in the conversation session. The finished speech goes to the agent session (talk.client.transcript).
 //
-// Uma conexão ao gateway por chamada: é nela que chegam os eventos `chat` da consulta, como no Control UI.
+// One gateway connection per call: the consultation `chat` events arrive on it, as in Control UI.
 import { randomUUID } from 'node:crypto';
 import { erro, ehObjeto as registro } from '../../ops/comum/util.mjs';
 import { portaDoGateway } from '../../ops/comum/portas.mjs';
@@ -12,13 +12,13 @@ import { portaDoGateway } from '../../ops/comum/portas.mjs';
 export function chaveDaConversa(pessoa, conversa) { return `agent:${pessoa}:explicit:${conversa.toLowerCase()}`; }
 
 export const urlDoGateway = (env = process.env) => `ws://127.0.0.1:${portaDoGateway(env)}`;
-// Teto de uso: a chamada cai sozinha. O navegador avisa a pessoa; o servidor é a trava de verdade.
+// Use cap: the call drops by itself. The browser warns the person; the server is the real lock.
 export const MINUTOS_POR_CHAMADA = 10;
 export const SEGUNDOS_DE_SILENCIO = 60;
 const FOLGA_DO_SERVIDOR_MS = 60_000;
-// A voz espera a resposta do agente por até ESPERA_DA_VOZ_MS. Depois disso, ou se a pessoa interromper ou desligar, a
-// voz diz que segue preparando e o agente continua: a resposta vai escrita para a conversa (aoEntregar) e o push avisa.
-// Só para de verdade quem pede para parar (a voz chama openclaw_agent_control com cancel).
+// The voice waits for the agent reply up to ESPERA_DA_VOZ_MS. After that, or if the person interrupts or hangs up, the
+// voice says it is still preparing and the agent goes on: the reply goes written to the conversation (aoEntregar) and push warns.
+// Only stops for real whoever asks to stop (the voice calls openclaw_agent_control with cancel).
 export const ESPERA_DA_VOZ_MS = 120_000;
 const TEMPO_CONSULTA_MS = 20 * 60_000;
 export const AINDA_PREPARANDO = 'Ainda estou preparando. Quando ficar pronto, a resposta aparece escrita nesta conversa e chega um aviso.';
@@ -28,8 +28,8 @@ const MAX_FALA = 8000;
 const FERRAMENTAS = new Set(['openclaw_agent_consult', 'openclaw_agent_control']);
 const ENTRADA = /^[\w.:-]{1,80}$/;
 
-// O endereço do Google que chega do gateway: só wss no host do Google, sem usuário/senha e sem query/hash. O token de
-// uso único é colocado pelo navegador; uma URL com chave (o caminho não-constrained do gateway) nunca vai para lá.
+// Google's address arriving from the gateway: only wss on Google's host, without user/password and without query/hash. The single-use
+// token is put by the browser; a URL with key (the gateway's non-constrained path) never goes there.
 function enderecoDaVoz(websocketUrl) {
   let u;
   try { u = new URL(String(websocketUrl)); } catch { return null; }
@@ -37,9 +37,9 @@ function enderecoDaVoz(websocketUrl) {
   return `${u.origin}${u.pathname}`;
 }
 
-// --- o jeito da voz: nome, modo de conversa e ajustes por chamada (config/cliente.json, chave `voz`) ---
-// O texto de cada modo é fixo aqui, escolhido por id: nada que a pessoa escreve entra nas instruções além do nome
-// (só letras, espaço e hífen). Quem manda é o perfil do dono; falar "muda para o modo X" na chamada não muda nada.
+// --- the voice style: name, conversation mode and per-call settings (config/cliente.json, `voz` key) ---
+// Each mode's text is fixed here, chosen by id: nothing the person writes enters the instructions besides the name
+// (only letters, space and hyphen). The owner profile rules; saying "switch to mode X" in the call changes nothing.
 export const MODOS = Object.freeze({
   debochado: { nome: 'Debochado', descricao: 'Ironia leve e uma piada curta quando cabe.', texto: 'Tom debochado: ironia leve, uma piada curta quando cabe, provocação de colega. A graça vem antes ou depois do dado, nunca no lugar dele. Sem piada com saúde, perda, demissão ou cliente insatisfeito, nem com a pessoa irritada ou com pressa (aí fique direto). Sem palavrão e sem repetir piada.' },
   direto: { nome: 'Direto', descricao: 'Só o que foi pedido, sem piada e sem rodeio.', texto: 'Tom direto: só o que foi pedido, em uma ou duas frases, sem piada e sem rodeio.' },
@@ -57,7 +57,7 @@ export const MAX_NOME = 30;
 const nomeValido = (v) => typeof v === 'string' && v.length >= 1 && v.length <= MAX_NOME && /^[\p{L} -]+$/u.test(v) && /\p{L}/u.test(v);
 const naLista = (mapa, v) => typeof v === 'string' && Object.hasOwn(mapa, v);
 
-// Arquivo com valor ruim: cada campo cai no seu padrão e o resto segue.
+// File with a bad value: each field falls to its default and the rest goes on.
 export function normalizarVoz(bruto) {
   const b = registro(bruto) ? bruto : {};
   const c = registro(b.camadas) ? b.camadas : {};
@@ -73,7 +73,7 @@ export function normalizarVoz(bruto) {
   };
 }
 
-// O que a pessoa manda pelo perfil: lista fechada, nada a mais, nada de padrão escondido (exceto o nome, que pode faltar).
+// What the person sends by the profile: closed list, nothing extra, no hidden default (except the name, which may be missing).
 export function validarVoz(d) {
   const ruim = (campo) => erro(400, `Valor inválido em ${campo}.`);
   if (!registro(d)) throw erro(400, 'Pedido inválido.');
@@ -93,19 +93,19 @@ export function validarVoz(d) {
   return { nome: limpo, modo: d.modo, voz: d.voz, paciencia: d.paciencia, sensibilidade: d.sensibilidade, respostas: d.respostas, camadas: Object.fromEntries(CAMADAS_AJUSTAVEIS.map((k) => [k, c[k]])) };
 }
 
-// O bloco que a tela manda ao Gemini logo que a sessão abre, antes das camadas. Função pura.
+// The block the screen sends Gemini right after the session opens, before the layers. Pure function.
 export function jeitoDaVoz(cfg) {
   const a = normalizarVoz(cfg ?? AJUSTES_PADRAO);
   return ['JEITO DA CONVERSA', a.nome && `Seu nome é ${a.nome}.`, MODOS[a.modo].texto, RESPOSTAS[a.respostas].texto].filter(Boolean).join('\n');
 }
 
-// Só o que o talk.client.create aceita por chamada.
+// Only what talk.client.create accepts per call.
 export function paramsDaVoz(cfg) {
   const a = normalizarVoz(cfg ?? AJUSTES_PADRAO);
   return { voice: a.voz, silenceDurationMs: PACIENCIAS[a.paciencia].ms, vadThreshold: SENSIBILIDADES[a.sensibilidade].limiar };
 }
 
-// As opções do formulário do perfil (rótulos e descrições vêm daqui, a tela não repete as listas).
+// The profile form options (labels and descriptions come from here, the screen does not repeat the lists).
 export const opcoesDaVoz = () => ({
   modos: Object.entries(MODOS).map(([id, m]) => ({ id, nome: m.nome, descricao: m.descricao })),
   vozes: [...VOZES],
@@ -114,17 +114,17 @@ export const opcoesDaVoz = () => ({
   respostas: Object.entries(RESPOSTAS).map(([id, p]) => ({ id, nome: p.nome })),
 });
 
-// O texto da resposta de um evento `chat`: `text`, ou as partes de tipo texto de `content`.
+// The reply text of a `chat` event: `text`, or the text-type parts of `content`.
 export function textoDaMensagem(m) {
   if (!registro(m)) return '';
   if (typeof m.text === 'string') return m.text;
   return (Array.isArray(m.content) ? m.content : []).map((p) => (registro(p) && p.type === 'text' && typeof p.text === 'string' ? p.text : '')).filter(Boolean).join('\n\n').trim();
 }
 
-// Cliente do protocolo do gateway (v4): o gateway manda `connect.challenge`, o cliente responde com `connect`
-// (backend local com o token compartilhado, sem dispositivo) e dali em diante é pedido/resposta e eventos.
-// `Socket` é injetável: os testes usam um falso. `scopes`: o turno do chat pede também operator.admin, como o CLI faz ao
-// trocar o modelo (o gateway só deixa um backend local com o token passar --model).
+// Gateway protocol client (v4): the gateway sends `connect.challenge`, the client answers with `connect`
+// (local backend with the shared token, without device) and from then on it is request/response and events.
+// `Socket` is injectable: tests use a fake. `scopes`: the chat turn also asks operator.admin, as the CLI does when
+// switching the model (the gateway only lets a local backend with the token pass --model).
 export const ESCOPOS_PADRAO = Object.freeze(['operator.read', 'operator.write']);
 export function abrirGateway({ url = urlDoGateway(), token, Socket = globalThis.WebSocket, tempoDeConexao = 20_000, scopes = ESCOPOS_PADRAO } = {}) {
   return new Promise((pronto, falhou) => {
@@ -139,13 +139,13 @@ export function abrirGateway({ url = urlDoGateway(), token, Socket = globalThis.
       fechado = true; clearTimeout(limite);
       for (const p of pendentes.values()) { clearTimeout(p.relogio); p.no(porque); }
       pendentes.clear();
-      for (const f of [...aoFechar]) { try { f(); } catch { /* ouvinte não derruba */ } }
-      try { ws.close(); } catch { /* já fechado */ }
+      for (const f of [...aoFechar]) { try { f(); } catch { /* listener does not bring down */ } }
+      try { ws.close(); } catch { /* already closed */ }
     };
     const limite = setTimeout(() => { falhou(new Error('o gateway não respondeu à conexão')); encerrar(new Error('conexão cortada')); }, tempoDeConexao);
     limite.unref?.();
-    // `final`: o pedido que o gateway aceita antes de acabar (o `agent`). A primeira resposta, com status "accepted", vai para
-    // `aoAceitar` (traz o runId); a promessa espera a resposta final, com o mesmo id.
+    // `final`: the request the gateway accepts before finishing (`agent`). The first response, with status "accepted", goes to
+    // `aoAceitar` (brings the runId); the promise waits for the final response, with the same id.
     const pedir = (method, params, { timeoutMs = TEMPO_PEDIDO_MS, sinal, final = false, aoAceitar } = {}) => new Promise((ok, no) => {
       if (fechado) return no(new Error('conexão com o gateway fechada'));
       if (sinal?.aborted) return no(Object.assign(new Error('cancelado'), { name: 'AbortError' }));
@@ -175,23 +175,23 @@ export function abrirGateway({ url = urlDoGateway(), token, Socket = globalThis.
       if (f.type === 'res') {
         const p = pendentes.get(f.id);
         if (!p) return;
-        if (f.ok && p.final && registro(f.payload) && f.payload.status === 'accepted') { try { p.aoAceitar?.(f.payload); } catch { /* ouvinte não derruba */ } return; }
+        if (f.ok && p.final && registro(f.payload) && f.payload.status === 'accepted') { try { p.aoAceitar?.(f.payload); } catch { /* listener does not bring down */ } return; }
         pendentes.delete(f.id); clearTimeout(p.relogio);
         if (f.ok) p.ok(f.payload); else p.no(Object.assign(new Error(f.error?.message ?? 'erro do gateway'), { codigo: f.error?.code, detalhes: f.error?.details, tentarDeNovo: f.error?.retryable === true, payload: f.payload }));
         return;
       }
-      if (f.type === 'event') for (const o of [...ouvintes]) { try { o(f); } catch { /* ouvinte não derruba */ } }
+      if (f.type === 'event') for (const o of [...ouvintes]) { try { o(f); } catch { /* listener does not bring down */ } }
     });
     ws.addEventListener('close', () => { falhou(new Error('o gateway fechou a conexão')); encerrar(new Error('o gateway fechou a conexão')); });
     ws.addEventListener('error', () => { falhou(new Error('não consegui falar com o gateway')); encerrar(new Error('erro de conexão')); });
   });
 }
 
-// Espera o fim de uma consulta (`runId`): o evento `chat` com state final traz o texto. Os que chegam antes de alguém
-// esperar ficam guardados. Devolve o texto; cancelar (sinal) ou falha do agente rejeitam.
+// Waits for the end of a consultation (`runId`): the `chat` event with state final brings the text. Those arriving before anyone
+// waits stay stored. Returns the text; cancel (signal) or agent failure reject.
 function esperador(gateway) {
   const guardados = new Map(), esperando = new Map();
-  const GUARDADOS_MAX = 50; // eventos sem dono ficam limitados: a conexão de operador pode ver chats de outras sessões.
+  const GUARDADOS_MAX = 50; // ownerless events are bounded: the operator connection may see chats of other sessions.
   const concluir = (runId, ev) => {
     const e = esperando.get(runId);
     if (!e) return false;
@@ -221,8 +221,8 @@ function esperador(gateway) {
 }
 
 export function criarVoz({ env = process.env, panorama = () => [], conectar = abrirGateway, agendar = setTimeout, desagendar = clearTimeout, agora = () => Date.now(), ajustes = () => null } = {}) {
-  const chamadas = new Map(); // id da chamada -> estado
-  const porPessoa = new Map(); // pessoa -> id da chamada
+  const chamadas = new Map(); // call id -> state
+  const porPessoa = new Map(); // person -> call id
   let entregar = async () => {};
   const entregarDepois = async (c, extra) => {
     try { await entregar({ pessoa: c.pessoa, conversa: c.conversa, ...extra }); }
@@ -250,7 +250,7 @@ export function criarVoz({ env = process.env, panorama = () => [], conectar = ab
     desagendar(c.relogio);
     chamadas.delete(c.id);
     if (porPessoa.get(c.pessoa) === c.id) porPessoa.delete(c.pessoa);
-    // Quem estava esperando o agente para de esperar; o agente segue e a conexão fica aberta até a última resposta.
+    // Whoever was waiting for the agent stops waiting; the agent goes on and the connection stays open until the last reply.
     [...c.desistencias].forEach((f) => f());
     try {
       if (c.gw.aberto) await c.gw.pedir('talk.client.close', { sessionKey: c.chave, voiceSessionId: c.voiceSessionId }, { timeoutMs: 10_000 });
@@ -262,11 +262,11 @@ export function criarVoz({ env = process.env, panorama = () => [], conectar = ab
     if (!estado().pronta) throw erro(503, 'A conversa por voz não está ligada.');
     const cancelada = () => Object.assign(new Error('cancelado'), { name: 'AbortError' });
     if (sinal?.aborted) throw cancelada();
-    // Uma chamada por pessoa: abrir outra (outra aba, outro aparelho) encerra a anterior.
+    // One call per person: opening another (other tab, other device) closes the previous.
     const antiga = chamadas.get(porPessoa.get(pessoa));
     if (antiga) await encerrar(antiga);
-    // O panorama começa agora, em paralelo à conexão com o gateway; as camadas ficam guardadas na chamada.
-    // Sem a chave `voz` no cliente.json (ajustes devolve null) tudo vale como hoje: nada de parâmetro a mais no gateway.
+    // The overview starts now, in parallel with the gateway connection; the layers stay stored on the call.
+    // Without the `voz` key in cliente.json (ajustes returns null) all counts as today: no extra parameter on the gateway.
     let cfg = null;
     try { const bruto = ajustes(); cfg = bruto ? normalizarVoz(bruto) : null; } catch (e) { console.error(`Painel: voz, os ajustes não foram lidos: ${e?.message ?? e}`); }
     const ligada = (id) => id === 'pessoa' || cfg?.camadas?.[id] !== false;
@@ -275,12 +275,12 @@ export function criarVoz({ env = process.env, panorama = () => [], conectar = ab
     let gw;
     try { gw = await conectar({ token: String(env.OPENCLAW_GATEWAY_TOKEN).trim() }); }
     catch (e) { console.error(`Painel: voz, sem conexão com o gateway: ${e?.message ?? e}`); throw erro(503, 'O agente está iniciando. Tente de novo em um minuto.'); }
-    // O navegador desistiu (fechou a tela, o iniciar passou de 30 s): não cria sessão para ninguém.
+    // The browser gave up (closed the screen, iniciar passed 30 s): creates no session for anyone.
     if (sinal?.aborted) { gw.fechar(); throw cancelada(); }
     const chave = chaveDaConversa(pessoa, conversa);
     let sessao;
     try {
-      // O catálogo pode estar aquecendo logo depois de um reinício: tenta por alguns segundos.
+      // The catalog may be warming up right after a restart: tries for a few seconds.
       for (let i = 0; ; i++) {
         if (sinal?.aborted) { gw.fechar(); throw cancelada(); }
         try { sessao = await gw.pedir('talk.client.create', { sessionKey: chave, capabilities: ['voice-transcript'], ...(cfg && paramsDaVoz(cfg)) }, { timeoutMs: 30_000 }); break; }
@@ -294,26 +294,26 @@ export function criarVoz({ env = process.env, panorama = () => [], conectar = ab
     }
     const websocketUrl = enderecoDaVoz(sessao?.websocketUrl);
     if (!registro(sessao) || sessao.protocol !== 'google-live-bidi' || typeof sessao.clientSecret !== 'string' || !websocketUrl || typeof sessao.voiceSessionId !== 'string') {
-      try { if (typeof sessao?.voiceSessionId === 'string') await gw.pedir('talk.client.close', { sessionKey: chave, voiceSessionId: sessao.voiceSessionId }, { timeoutMs: 5000 }); } catch { /* melhor esforço */ }
+      try { if (typeof sessao?.voiceSessionId === 'string') await gw.pedir('talk.client.close', { sessionKey: chave, voiceSessionId: sessao.voiceSessionId }, { timeoutMs: 5000 }); } catch { /* best effort */ }
       gw.fechar();
       console.error(`Painel: voz, o gateway devolveu uma sessão que o painel não sabe usar (${sessao?.provider}/${sessao?.transport}/${sessao?.protocol}).`);
       throw erro(503, 'A conversa por voz não está disponível agora.');
     }
     const id = randomUUID();
     const c = { id, pessoa, conversa, chave, gw, voiceSessionId: sessao.voiceSessionId, esperar: esperador(gw), pendentes: new Set(), desistencias: new Set(), entradas: new Set(), camadas, desde: agora(), encerrada: false };
-    // Resolve quando a chamada termina: o deploy automático espera por ela, como espera por um turno em andamento.
+    // Resolves when the call ends: the automatic deploy waits for it, as it waits for a running turn.
     c.fim = new Promise((resolver) => { c.resolverFim = resolver; });
     c.relogio = agendar(() => { encerrar(c).catch(() => {}); }, MINUTOS_POR_CHAMADA * 60_000 + FOLGA_DO_SERVIDOR_MS);
     c.relogio?.unref?.();
     gw.aoFechar(() => { encerrar(c).catch(() => {}); });
     chamadas.set(id, c); porPessoa.set(pessoa, id);
-    // O token de uso único e o endereço do Google vão ao navegador; o resto (id interno do gateway) fica aqui.
+    // The single-use token and Google's address go to the browser; the rest (gateway internal id) stays here.
     const { clientSecret, protocol, audio, initialMessage, model } = sessao;
     return { chamada: id, inicio: agora(), sessao: { clientSecret, websocketUrl, protocol, audio, initialMessage, model }, limites: limites(), camadas: camadas.map((x) => x.id), jeito: jeitoDaVoz(cfg), ...(cfg?.nome && { nome: cfg.nome }) };
   }
 
-  // Uma camada do panorama, quando ela chega. Cada camada tem a sua requisição: a lenta não segura a rápida.
-  // `{ fonte, texto }`, ou `{ vazia: true }` quando a fonte não tem nada (sem conexão, falha sem aviso, teto total).
+  // An overview layer, when it arrives. Each layer has its own request: the slow one does not hold the fast one.
+  // `{ fonte, texto }`, or `{ vazia: true }` when the source has nothing (no connection, silent failure, total cap).
   async function contexto({ pessoa, chamada, camada }) {
     const c = dela(pessoa, chamada);
     const alvo = typeof camada === 'string' ? c.camadas.find((x) => x.id === camada) : null;
@@ -321,8 +321,8 @@ export function criarVoz({ env = process.env, panorama = () => [], conectar = ab
     return (await alvo.promessa) ?? { vazia: true };
   }
 
-  // Consulta ao agente (ou controle de uma consulta em andamento). Devolve o texto que a voz vai falar.
-  // `sinal`: o navegador parou de esperar (interrompeu, desligou). Isso não para o agente; só a voz deixa de esperar.
+  // Query to the agent (or control of a running query). Returns the text the voice will speak.
+  // `sinal`: the browser stopped waiting (interrupted, hung up). That does not stop the agent; only the voice stops waiting.
   async function ferramenta({ pessoa, chamada, id, nome, args, sinal }) {
     const c = dela(pessoa, chamada);
     if (typeof id !== 'string' || !ENTRADA.test(id)) throw erro(400, 'Pedido inválido.');
@@ -364,7 +364,7 @@ export function criarVoz({ env = process.env, panorama = () => [], conectar = ab
       return { erro: 'Não consegui consultar o agente agora.' };
     } finally { desagendar(relogio); c.desistencias.delete(desistir); }
     if (ficou) return { resultado: ficou.texto };
-    // A voz deixou de esperar: o agente termina sozinho e a resposta (ou o aviso de falha) vai para a conversa.
+    // The voice stopped waiting: the agent finishes alone and the reply (or failure notice) goes to the conversation.
     pronto.then(
       (texto) => entregarDepois(c, { texto }),
       (e) => {
@@ -376,11 +376,11 @@ export function criarVoz({ env = process.env, panorama = () => [], conectar = ab
     return { resultado: AINDA_PREPARANDO, depois: true };
   }
 
-  // Fala finalizada (da pessoa ou do assistente). Vai para a sessão do agente; quem chama grava no histórico do painel.
+  // Finished speech (from the person or assistant). Goes to the agent session; the caller writes to the dashboard history.
   async function fala({ pessoa, chamada, entryId, role, texto }) {
     const c = dela(pessoa, chamada);
     if (typeof entryId !== 'string' || !ENTRADA.test(entryId) || !['user', 'assistant'].includes(role) || typeof texto !== 'string' || !texto.trim() || texto.length > MAX_FALA) throw erro(400, 'Pedido inválido.');
-    // Reenvio do mesmo trecho (rede ruim): não grava duas vezes.
+    // Resend of the same piece (bad network): does not write twice.
     if (c.entradas.has(entryId)) return { repetida: true, conversa: c.conversa };
     c.entradas.add(entryId);
     try { await c.gw.pedir('talk.client.transcript', { sessionKey: c.chave, voiceSessionId: c.voiceSessionId, entryId, role, text: texto.trim(), timestamp: agora() }); }
@@ -396,7 +396,7 @@ export function criarVoz({ env = process.env, panorama = () => [], conectar = ab
 
   return {
     aoEntregar: (f) => { entregar = f; }, estado, limites, iniciar, contexto, ferramenta, fala, encerrar: terminar,
-    // A promessa do fim de uma chamada, para o painel segurar o deploy enquanto ela existe.
+    // The end-of-call promise, for the dashboard to hold the deploy while it exists.
     fim: ({ pessoa, chamada }) => { const c = chamadas.get(chamada); return c && c.pessoa === pessoa ? c.fim : Promise.resolve(); },
     ativas: () => chamadas.size, encerrarTodas: () => Promise.all([...chamadas.values()].map(encerrar)),
   };

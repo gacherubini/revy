@@ -23,7 +23,7 @@ const casos = {
   "registrar com limite insere só os primeiros ainda inexistentes, na ordem recebida": async (f) => {
     await f.registrar("r1", [item("a")], { estado: "fila", agora: 1 });
     assert.deepEqual(await f.registrar("r1", [item("a"), item("b"), item("c"), item("d")], { estado: "fila", agora: 2, limite: 2 }), ["b", "c"]);
-    // o que ficou de fora não foi visto: entra na consulta seguinte
+    // what stayed out was not seen: enters next query
     assert.deepEqual(await f.registrar("r1", [item("a"), item("b"), item("c"), item("d")], { estado: "fila", agora: 3, limite: 2 }), ["d"]);
   },
   "antes não roda até liberarAntes": async (f) => {
@@ -141,20 +141,20 @@ const casos = {
 };
 
 for (const [nome, caso] of Object.entries(casos)) {
-  test(`em memória: ${nome}`, async () => { await caso(filaEmMemoria()); });
-  test(`no banco: ${nome}`, { skip: semBanco }, async (t) => {
+  test(`in memory:${nome}`, async () => { await caso(filaEmMemoria()); });
+  test(`in database:${nome}`, { skip: semBanco }, async (t) => {
     const banco = await bancoDeTeste(t, { migrado: true });
     await caso(filaNoBanco(async () => banco));
   });
 }
 
-test("as constantes de validade não duplicam o que já existe", () => {
+test("validity constants do not duplicate existing", () => {
   assert.equal(C.VALIDADE_REVIEW_MS, GUARDA_MS);
   assert.equal(C.CONSULTA_MS, 15 * 60_000);
   assert.equal(C.MAX_NOVOS_POR_LEITURA, 20);
 });
 
-// Troca de formato de id (A31): `slug#n` visto antes de existir `slug#n@momento`.
+// Id format swap (A31): `slug#n` seen before `slug#n@momento` existed.
 const casosMigracao = {
   "id antigo visto: o id com momento entra como visto, sem item novo": async (f) => {
     await f.registrar("r1", [item("a/b#5")], { estado: "fila", agora: 1 });
@@ -163,7 +163,7 @@ const casosMigracao = {
     await f.tomar("r1", "a/b#5", 3);
     await f.concluir("r1", "a/b#5", { estado: "feito", agora: 3 });
     assert.equal((await f.proximo(["r1"], 99)), null);
-    // marcado: a leitura seguinte com o mesmo id não é novidade nem entra de novo
+    // marked: next read with same id is not news nor enters again
     assert.deepEqual(await f.registrar("r1", [novo], { estado: "fila", agora: 4 }), []);
     assert.equal(await f.proximo(["r1"], 99), null);
     assert.deepEqual((await f.ultimas("r1", 10)).map((x) => x.item), ["a/b#5"]);
@@ -186,8 +186,8 @@ const casosMigracao = {
   },
 };
 for (const [nome, caso] of Object.entries(casosMigracao)) {
-  test(`em memória: ${nome}`, async () => { await caso(filaEmMemoria()); });
-  test(`no banco: ${nome}`, { skip: semBanco }, async (t) => {
+  test(`in memory:${nome}`, async () => { await caso(filaEmMemoria()); });
+  test(`in database:${nome}`, { skip: semBanco }, async (t) => {
     const banco = await bancoDeTeste(t, { migrado: true });
     await caso(filaNoBanco(async () => banco));
   });

@@ -1,8 +1,8 @@
 import { idioma, tx } from './idioma.mjs';
 function h(tag, classe, ...filhos) { const e = document.createElement(tag); if (classe) e.className = classe; for (const f of filhos.flat()) if (f != null && f !== false) e.append(f); return e; }
-// Seletor de data do painel, no lugar do calendário do navegador. O botão guarda AAAA-MM-DD em .value e
-// dispara "input" ao mudar. O calendário flutua colado ao campo, sem empurrar o formulário: abre para baixo,
-// ou para cima se não couber, e fecha ao clicar fora.
+// Dashboard date picker, in place of the browser calendar. The button keeps YYYY-MM-DD in .value and
+// fires "input" on change. The calendar floats attached to the field, without pushing the form: opens downward,
+// or upward if it does not fit, and closes on click outside.
 const MESES_CAL = [tx('janeiro'), tx('fevereiro'), tx('março'), tx('abril'), tx('maio'), tx('junho'), tx('julho'), tx('agosto'), tx('setembro'), tx('outubro'), tx('novembro'), tx('dezembro')];
 const isoDe = (a, m, d) => `${a}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
 const porExtenso = iso => { const [a, m, d] = iso.split('-').map(Number); return tx`${d} de ${MESES_CAL[m - 1]} de ${a}`; };
@@ -69,7 +69,7 @@ export function seletorData() {
     const [a, m, d] = foco.split('-').map(Number), x = new Date(a, m - 1, d + passo);
     irPara(x.getFullYear(), x.getMonth(), isoDe(x.getFullYear(), x.getMonth(), x.getDate()));
   });
-  // Esc fecha só o calendário; o pop-up continua aberto.
+  // Esc closes only the calendar; the popup stays open.
   cal.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); abrir(false); botao.focus(); } });
   Object.defineProperty(botao, 'value', { get: () => valor, set: v => { valor = v || ''; mostrarTexto(); } });
   mostrarTexto();

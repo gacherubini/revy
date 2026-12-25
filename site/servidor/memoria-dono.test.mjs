@@ -1,4 +1,4 @@
-// Painel: "O que sei de você" (/api/perfil/memoria): listar, editar, esquecer e ensinar, só o dono, com CSRF.
+// Dashboard: "What I know about you" (/api/perfil/memoria): list, edit, forget and teach, owner only, with CSRF.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, readFile, rm, symlink } from 'node:fs/promises';
@@ -38,7 +38,7 @@ async function subir(t, { pessoas = { dono: { dono: true }, bia: { dono: true } 
   };
 }
 
-test('lista os três grupos: quem é, o que lembro (novo primeiro, sem substituído) e por área', async (t) => {
+test('lists three groups: who it is, what I remember (new first, without superseded) and by area', async (t) => {
   const c = await subir(t);
   const r = await c.get();
   assert.equal(r.status, 200); assert.equal(r.headers.get('cache-control'), 'no-store');
@@ -49,7 +49,7 @@ test('lista os três grupos: quem é, o que lembro (novo primeiro, sem substitu�
   assert.ok(!JSON.stringify(d).includes('.md'));
 });
 
-test('editar troca o texto no lugar, mantém a data e commita só esse arquivo', async (t) => {
+test('edit swaps text in place, keeps date, commits only that file', async (t) => {
   const c = await subir(t);
   const d = await (await c.get()).json();
   const u = d.quem[1], m = d.lembro[0], a = d.areas[1].itens[0];
@@ -62,7 +62,7 @@ test('editar troca o texto no lugar, mantém a data e commita só esse arquivo',
   assert.deepEqual(c.commits, [['USER.md'], ['MEMORY.md'], ['Projects/alfa/MEMORY.md']]);
 });
 
-test('esquecer tira a linha; texto velho dá 409 e não mexe em nada', async (t) => {
+test('forget removes line; old text gives 409 and touches nothing', async (t) => {
   const c = await subir(t);
   const d = await (await c.get()).json();
   const m = d.lembro[1];
@@ -74,7 +74,7 @@ test('esquecer tira a linha; texto velho dá 409 e não mexe em nada', async (t)
   assert.equal((await c.post('esquecer', { id: m.id, antes: m.texto })).status, 409);
 });
 
-test('ensinar grava no fim do MEMORY.md da raiz com a data de hoje', async (t) => {
+test('teach writes at root MEMORY.md end with today\'s date', async (t) => {
   const c = await subir(t);
   const r = await c.post('ensinar', { texto: '  Prefere reunião de manhã ' });
   assert.equal(r.status, 200);
@@ -85,7 +85,7 @@ test('ensinar grava no fim do MEMORY.md da raiz com a data de hoje', async (t) =
   assert.deepEqual(c.commits, [['MEMORY.md']]);
 });
 
-test('texto inválido: vazio, várias linhas, longo, segredo', async (t) => {
+test('invalid text: empty, several lines, long, secret', async (t) => {
   const c = await subir(t);
   const u = (await (await c.get()).json()).quem[0];
   for (const texto of ['', '   ', 'a\nb', 'x'.repeat(301), 'chave sk-abcdefghijklmnopqrstuvwxyz123', 5, undefined]) {
@@ -96,7 +96,7 @@ test('texto inválido: vazio, várias linhas, longo, segredo', async (t) => {
   assert.equal(c.commits.length, 1);
 });
 
-test('id que não veio da lista: 404, sem caminho solto', async (t) => {
+test('id not from list: 404, no loose path', async (t) => {
   const c = await subir(t);
   for (const id of ['../x:1', 's:../..:1', 'p:vazio:1', 'USER.md', 'u:99', 5, null]) {
     const r = await c.post('esquecer', { id, antes: 'x' });
@@ -105,7 +105,7 @@ test('id que não veio da lista: 404, sem caminho solto', async (t) => {
   assert.equal(c.commits.length, 0);
 });
 
-test('só o dono, e escrita pede CSRF', async (t) => {
+test('owner only, and writing asks CSRF', async (t) => {
   const c = await subir(t, { usuario: 'bia' });
   assert.equal((await c.get()).status, 401);
   for (const a of ['ensinar', 'editar', 'esquecer']) assert.equal((await c.post(a, { texto: 'x', id: 'u:5', antes: 'x' })).status, 401, a);
@@ -114,7 +114,7 @@ test('só o dono, e escrita pede CSRF', async (t) => {
   assert.equal(d.commits.length, 0);
 });
 
-test('esquecer apaga a linha do id, não a primeira igual', async (t) => {
+test('forget deletes id line, not first equal', async (t) => {
   const c = await subir(t);
   await writeFile(join(c.raiz, 'MEMORY.md'), '# M\n\n- 2026-10-01: igual\n- 2026-10-02: outra\n- 2026-10-01: igual\n');
   const { lembro } = await (await c.get()).json();
@@ -123,7 +123,7 @@ test('esquecer apaga a linha do id, não a primeira igual', async (t) => {
   assert.equal(await readFile(join(c.raiz, 'MEMORY.md'), 'utf8'), '# M\n\n- 2026-10-01: igual\n- 2026-10-02: outra\n');
 });
 
-test('MEMORY.md que é atalho (symlink) não é lido nem gravado', async (t) => {
+test('symlinked MEMORY.md neither read nor written', async (t) => {
   const c = await subir(t);
   await writeFile(join(c.raiz, 'fora.md'), '- 2026-10-01: de fora\n');
   await rm(join(c.raiz, 'Spaces/acme-ltda/MEMORY.md'));
@@ -134,7 +134,7 @@ test('MEMORY.md que é atalho (symlink) não é lido nem gravado', async (t) => 
   assert.match(await readFile(join(c.raiz, 'fora.md'), 'utf8'), /de fora/);
 });
 
-// O que os agentes anotaram sozinhos ("Aprende com você"): as preferências da pessoa e as de cada agente dela.
+// What agents noted on their own ("Learns from you"): person preferences and those of each agent of theirs.
 const daRevy = (d) => d.agentes.find((a) => a.id === 'revy').itens;
 async function comPreferencias(t, opcoes) {
   const c = await subir(t, opcoes);
@@ -148,7 +148,7 @@ async function comPreferencias(t, opcoes) {
   return c;
 }
 
-test('preferências: o caderno da Revy traz as gerais e vem primeiro; os outros, as deles; sem nada de outra pessoa', async (t) => {
+test('preferences: Revy notebook brings general ones and comes first; others, theirs; nothing of other person', async (t) => {
   const c = await comPreferencias(t);
   const d = await (await c.get()).json();
   assert.equal(d.agentes[0].id, 'revy');
@@ -163,7 +163,7 @@ test('preferências: o caderno da Revy traz as gerais e vem primeiro; os outros,
   assert.ok(!JSON.stringify(d).includes('.md'));
 });
 
-test('agente da esteira ou de prospecção também tem caderno, com a chave como está no registro', async (t) => {
+test('pipeline or prospecting agent has notebook too, keyed as in registry', async (t) => {
   const c = await comPreferencias(t);
   const arquivo = join(c.raiz, 'config', 'agentes.json'), r = JSON.parse(await readFile(arquivo, 'utf8'));
   r.agentes.outro.esteira = {};
@@ -175,7 +175,7 @@ test('agente da esteira ou de prospecção também tem caderno, com a chave como
   assert.equal(d.agentes.find((a) => a.id === 'zq-inventado-7').aprende, true);
 });
 
-test('preferências: editar mantém o formato de fato, esquecer tira a linha, texto velho dá 409', async (t) => {
+test('preferences: edit keeps fact format, forget removes line, old text 409', async (t) => {
   const c = await comPreferencias(t);
   const d = await (await c.get()).json();
   const g = daRevy(d)[1], a = d.agentes.find((x) => x.id === 'financas').itens[0];
@@ -193,10 +193,10 @@ test('preferências: editar mantém o formato de fato, esquecer tira a linha, te
   assert.match(await readFile(join(c.raiz, 'privado/bia/MEMORY.md'), 'utf8'), /segredo da bia/);
 });
 
-test('preferências: id de agente que não é dele, ou outra pasta, é 404; quem não é o dono não vê nem mexe', async (t) => {
+test('preferences: agent id not theirs, or other folder, 404; non-owner neither sees nor touches', async (t) => {
   const c = await comPreferencias(t);
   for (const id of ['a:fantasma:1', 'a:Financas:1', 'a:revy:1', 'a:../bia:1', 'g:0x']) assert.equal((await c.post('esquecer', { id, antes: 'x' })).status, 404, id);
-  // Quem não é o dono nem lê nem mexe: nada de privado/ sai pela tela.
+  // Who is not owner neither reads nor touches: nothing of privado/ leaves by screen.
   const b = await comPreferencias(t, { usuario: 'bia' });
   assert.equal((await b.get()).status, 401);
   assert.equal((await b.post('editar', { id: 'g:3', antes: 'sem emoji', texto: 'x' })).status, 401);
@@ -204,7 +204,7 @@ test('preferências: id de agente que não é dele, ou outra pasta, é 404; quem
   assert.match(await readFile(join(b.raiz, 'privado/dono/MEMORY.md'), 'utf8'), /sem emoji/);
 });
 
-test('preferências: texto editado com segredo ou várias linhas é recusado; atalho não é lido', async (t) => {
+test('preferences: edited text with secret or several lines refused; link not read', async (t) => {
   const c = await comPreferencias(t);
   const g = daRevy(await (await c.get()).json())[0];
   assert.equal((await c.post('editar', { id: g.id, antes: g.texto, texto: 'a\nb' })).status, 400);

@@ -1,5 +1,5 @@
-// A linha por resposta do que roda no Claude Code, pelo criarClaudeCode de verdade com um `claude` de mentira: chat, rotina,
-// Telegram, resumo, etapa de card e rotina de evento; falhas, parada e recusa; e nada de texto, comando, caminho ou segredo.
+// The per-reply line of what runs on Claude Code, by real criarClaudeCode with fake `claude`: chat, routine,
+// Telegram, summary, card stage and event routine; failures, stop and refusal; and no text, command, path or secret.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -34,7 +34,7 @@ function montar(t, { rodar, estado = {}, login = async () => ({ estado: "logado"
   const linhas = async () => { await new Promise((r) => setTimeout(r, 20)); return memoria.linhas; };
   return { raiz, cc, linhas, passos: (id = CONVERSA) => lerPassos(raiz, id, 0).eventos };
 }
-// O `claude` de mentira: passa as linhas do stream-json pelo leitor de verdade, com os eventos que ele daria ao painel.
+// Fake `claude`: passes stream-json lines through real reader, with events it would give dashboard.
 const falas = (linhas) => async (o) => {
   const fluxo = criarFluxo({ trace: true });
   for (const l of linhas) { for (const e of fluxo.linha(JSON.stringify(l)) ?? []) o.aoEvento?.(e); await new Promise((r) => setTimeout(r, 2)); }
@@ -52,7 +52,7 @@ const CONVERSA_INTEIRA = [
 ];
 const semSegredo = (linhas) => { for (const s of SEGREDOS) assert.ok(!JSON.stringify(linhas).includes(JSON.stringify(s).slice(1, -1)), s); };
 
-test("chat com agente inventado: uma linha com a hora do `inicio`, ferramentas da lista fechada, tokens, sem custo na assinatura e sem nenhum texto", async (t) => {
+test("chat with invented agent: one line with `inicio` time, closed-list tools, tokens, no cost on subscription and no text", async (t) => {
   const m = montar(t, { rodar: falas(CONVERSA_INTEIRA) });
   await m.cc.enviar({ texto: PEDIDO, conversa: CONVERSA, pessoa: "ana", agente: AGENTE, modelo: "claude-code:haiku" });
   const linhas = await m.linhas(), [l] = linhas;
@@ -66,7 +66,7 @@ test("chat com agente inventado: uma linha com a hora do `inicio`, ferramentas d
   semSegredo(linhas);
 });
 
-test("DeepSeek no Claude Code: o custo é o da tabela, somado como na aba Uso", async (t) => {
+test("DeepSeek on Claude Code: cost is table's, summed as in Usage tab", async (t) => {
   const m = montar(t, { env: { OPENCODE_API_KEY: "chave" }, rodar: falas([RESULTADO]) });
   await m.cc.enviar({ texto: "oi", conversa: CONVERSA, pessoa: "ana", modelo: "claude-code-deepseek" });
   const [l] = await m.linhas();
@@ -75,7 +75,7 @@ test("DeepSeek no Claude Code: o custo é o da tabela, somado como na aba Uso", 
   assert.equal(l.custo, Math.round(esperado * 1e6) / 1e6);
 });
 
-test("canal: rotina, Telegram, apresentação e resumo; a sonda não conta", async (t) => {
+test("channel: routine, Telegram, introduction and digest; probe does not count", async (t) => {
   const m = montar(t, { rodar: falas([RESULTADO]) });
   const pedido = { texto: "oi", conversa: CONVERSA, pessoa: "ana", agente: AGENTE };
   await m.cc.enviar({ ...pedido, rotina: { id: "resumo-da-manha", versao: "abc123" } });
@@ -86,7 +86,7 @@ test("canal: rotina, Telegram, apresentação e resumo; a sonda não conta", asy
   assert.deepEqual((await m.linhas()).map((l) => [l.canal, l.rotina, l.agente, l.resultado]), [["rotina", "resumo-da-manha", AGENTE, "ok"], ["telegram", null, AGENTE, "ok"], ["sistema", null, AGENTE, "ok"], ["sistema", null, AGENTE, "ok"]]);
 });
 
-test("falha: a frase é a que a pessoa viu, o texto cru do CLI só escolhe o motivo", async (t) => {
+test("failure: sentence is what person saw, raw CLI text only picks reason", async (t) => {
   const casos = [
     [async () => { throw new Error(`Invalid API key · Please run /login ${TUDO}`); }, "login"],
     [async () => ({ erro: `API Error: 529 overloaded ${TUDO}`, texto: "" }), "modelo"],
@@ -105,7 +105,7 @@ test("falha: a frase é a que a pessoa viu, o texto cru do CLI só escolhe o mot
   }
 });
 
-test("sem login a pessoa ficou sem resposta: conta; pedido recusado na porta e agente ocupado: não contam", async (t) => {
+test("without login person got no answer: counts; request refused at door and busy agent: do not count", async (t) => {
   const semLogin = montar(t, { rodar: falas([RESULTADO]), login: async () => ({ estado: "expirou", dica: "Entre de novo." }) });
   await assert.rejects(semLogin.cc.enviar({ texto: "oi", conversa: CONVERSA, pessoa: "ana" }));
   assert.deepEqual((await semLogin.linhas()).map((l) => [l.resultado, l.motivo]), [["falhou", "login"]]);
@@ -120,7 +120,7 @@ test("sem login a pessoa ficou sem resposta: conta; pedido recusado na porta e a
   assert.deepEqual((await m.linhas()).map((l) => l.resultado), ["ok"]);
 });
 
-test("a pessoa parou: `parado`, sem motivo", async (t) => {
+test("person stopped: `parado`, without reason", async (t) => {
   const m = montar(t, { rodar: ({ sinal }) => new Promise((_, nao) => sinal.addEventListener("abort", () => nao(Object.assign(new Error("cancelado"), { cancelado: true })))) });
   const p = m.cc.enviar({ texto: "oi", conversa: CONVERSA, pessoa: "ana" });
   for (let i = 0; !m.passos().length && i < 400; i++) await new Promise((r) => setTimeout(r, 5));
@@ -129,7 +129,7 @@ test("a pessoa parou: `parado`, sem motivo", async (t) => {
   assert.deepEqual((await m.linhas()).map((l) => [l.resultado, l.motivo, l.erro, l.primeira_ms]), [["parado", null, null, null]]);
 });
 
-test("etapa de card: canal fabrica com o card e a etapa; os dois lados da revisão são duas linhas; a sessão que sumiu não conta", async (t) => {
+test("card stage: fabrica channel with card and stage; two review sides are two lines; vanished session does not count", async (t) => {
   const card = { numero: 12, conversa: CONVERSA, pessoa: "ana", agente: AGENTE, repo: "acme/loja", titulo: TUDO, modelo: "claude-code" };
   const m = montar(t, { rodar: falas(CONVERSA_INTEIRA) });
   const etapa = (qual, extra = {}) => m.cc.rodarEtapa({ card, etapa: qual, texto: TUDO, sessao: crypto.randomUUID(), primeira: true, aoPergunta: () => {}, aoControle: () => {}, ...extra });
@@ -146,7 +146,7 @@ test("etapa de card: canal fabrica com o card e a etapa; os dois lados da revis�
   semSegredo(f);
 });
 
-test("a rotina de evento que o Claude Code roda: canal rotina, com o id dela e as ferramentas", async () => {
+test("event routine run by Claude Code: rotina channel, with its id and tools", async () => {
   const memoria = turnosEmMemoria(), raiz = join(tmpdir(), "turnos-cc-nao-existe");
   const turno = criarTurnoDoClaude({ raiz, base: { pessoa: "ana", agente: AGENTE, canal: "rotina", rotina: "review-prs", sessao: crypto.randomUUID(), modelo: "claude-code" }, registrar: (x) => memoria.registrar(x) });
   turno.abrir(1000);
@@ -156,7 +156,7 @@ test("a rotina de evento que o Claude Code roda: canal rotina, com o id dela e a
   assert.deepEqual(memoria.linhas.map((l) => [l.canal, l.rotina, l.agente, l.ferramentas.length, l.resultado]), [["rotina", "review-prs", AGENTE, 1, "ok"]]);
 });
 
-test("observar nunca atrapalha: evento torto, resultado vazio, falha sem erro e registro que lança", async () => {
+test("observar never gets in way: crooked event, empty result, errorless failure and throwing registry", async () => {
   for (const registrar of [async () => { throw new Error("fora"); }, () => { throw new Error("fora"); }]) {
     const turno = criarTurnoDoClaude({ raiz: ".", base: { canal: "painel" }, registrar });
     for (const e of [null, {}, { tipo: "passo" }, { tipo: "passo", fase: "fim" }]) assert.doesNotThrow(() => turno.evento(e));

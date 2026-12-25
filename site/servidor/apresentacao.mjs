@@ -1,4 +1,4 @@
-// A primeira fala do agente novo: o pedido escondido que o servidor manda no lugar do dono (nunca aparece como mensagem dele).
+// The new agent's first speech: the hidden request the server sends in the owner's place (never appears as their message).
 import { idiomaDaPessoa } from '../../ops/agente/idioma.mjs';
 import { lerAgentes, REVY } from '../../ops/agente/agentes.mjs';
 import { FIM_DO_TURNO, FORMATO_DA_FALA } from '../../ops/agente/formato-da-fala.mjs';
@@ -10,9 +10,9 @@ import { descreverHorario, lerCrons, validarHorario } from '../../ops/aprovacao/
 import { lerBlocos } from '../publico/blocos.mjs';
 import { MARCA_DO_DONO, MARCA_DO_PAINEL, semFormatoDoPainel } from '../publico/formato-do-painel.mjs';
 
-// O formato dos blocos só o painel entende (Telegram e WhatsApp mostrariam o JSON cru): vai só nas rotas do painel, junto da
-// mensagem daquela vez, em conversa de agente. O que o painel grava como mensagem do dono continua sendo só o texto dele.
-// semFormatoDoPainel desfaz: o que vira fala do dono (andamento, título, bolha) passa por ela.
+// The block format only the dashboard understands (Telegram and WhatsApp would show the raw JSON): goes only on dashboard routes, along with
+// that time's message, in an agent conversation. What the dashboard stores as the owner's message stays only their text.
+// semFormatoDoPainel undoes: what becomes the owner's speech (progress, title, bubble) goes through it.
 export const comFormatoDoPainel = (texto) => `${MARCA_DO_PAINEL}\n${FORMATO_DA_FALA}\n\n${FIM_DO_TURNO}\n\n${MARCA_DO_DONO}\n${texto}`;
 export { semFormatoDoPainel };
 
@@ -33,18 +33,18 @@ export function pedidoDeApresentacao(raiz, pessoa, id) {
   ].filter((x) => x !== '').join('\n\n');
 }
 
-// ---- proposta de rotina escrita na fala ----
+// ---- routine proposal written in the speech ----
 
-// A Revy é o agente sem `agente` na proposta e na rotina (validarAgenteDaRotina a grava assim).
+// Revy is the agent without `agente` in the proposal and routine (validarAgenteDaRotina writes it so).
 const doMesmo = (c, agente) => (c.agente ?? REVY) === (agente ?? REVY);
 const igual = (c, agente, r) => doMesmo(c, agente) && c.pedido === r.pedido && c.horario === r.horario;
-// Texto que o agente leu (e-mail, página, mensagem de outra pessoa) pode induzir um bloco ```rotina: por isso há teto de propostas
-// do agente esperando o dono, e a proposta nunca é criada sem o clique dele.
+// Text the agent read (email, page, another person's message) may induce a ```rotina block: so there is a cap of the agent's
+// proposals waiting for the owner, and the proposal is never created without their click.
 export const MAX_PROPOSTAS_ABERTAS = 2;
 
-// A fala do agente trouxe blocos ```rotina: cada um vira proposta pendente na fila (o sino a mostra e a conversa também), ligada
-// ao agente, até o teto. Nada é criado aqui: só o "Criar" do dono (a mesma aprovação do sino). Bloco ruim, horário inválido,
-// proposta igual já pendente ou criada, ou teto cheio: não propõe. Nunca derruba a resposta.
+// The agent's speech brought ```rotina blocks: each becomes a pending proposal in the queue (the bell shows it and the conversation too), linked
+// to the agent, up to the cap. Nothing is created here: only the owner's "Create" (the same approval as the bell). Bad block, invalid time,
+// equal proposal already pending or created, or cap full: does not propose. Never brings down the reply.
 export async function proporRotinaDaFala(raiz, pessoa, agente, fala, agora = Date.now()) {
   const { rotinas } = lerBlocos(fala);
   const ids = [];
@@ -54,16 +54,16 @@ export async function proporRotinaDaFala(raiz, pessoa, agente, fala, agora = Dat
       const abertas = (await pendentes(raiz)).filter((p) => p.tipo === 'cron' && p.pessoa === pessoa && doMesmo(p, agente));
       if (abertas.length >= MAX_PROPOSTAS_ABERTAS || abertas.some((p) => igual(p, agente, r)) || lerCrons(raiz).some((c) => c.pessoa === pessoa && igual(c, agente, r))) continue;
       ids.push((await proporCron(raiz, { pessoa, horario: r.horario, pedido: r.pedido, ...(r.nome && { nome: r.nome }), agente, agora })).id);
-    } catch { /* proposta ruim: fica só o texto */ }
+    } catch { /* bad proposal: only the text stays */ }
   }
   return ids;
 }
 
-// As rotinas deste agente para a conversa: as propostas ainda pendentes e as já criadas (a conversa casa pelo texto do bloco).
+// This agent's routines for the conversation: the still pending proposals and the already created (the conversation matches by the block text).
 export async function rotinasDoAgente(raiz, pessoa, agente) {
   const doAgente = (c) => c.pessoa === pessoa && doMesmo(c, agente);
   let agentes = {};
-  try { agentes = lerAgentes(raiz); } catch { /* registro ilegível: o cartão mostra o id do agente */ }
+  try { agentes = lerAgentes(raiz); } catch { /* unreadable registry: the card shows the agent id */ }
   const quando = (c) => (c.gatilho ? { evento: linhasDoEvento(c, agentes), executorTipo: executorDe(c).tipo } : { quandoTexto: descreverHorario(c.horario) });
   return {
     pendentes: (await pendentes(raiz)).filter((p) => p.tipo === 'cron' && doAgente(p)).map((p) => ({ id: p.id, nome: p.nome ?? null, horario: p.horario, pedido: p.pedido, ...quando(p) })),

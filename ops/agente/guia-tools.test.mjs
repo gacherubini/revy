@@ -12,20 +12,20 @@ import { nomesDeServidorNoOpenclaw } from "./nomes-openclaw.mjs";
 
 const defs = { GMAIL_FETCH_EMAILS: { input_schema: { properties: { query: {}, max_results: {} } } } };
 
-test("nome completo, do servidor da própria pessoa", () => {
+test("full name, of person's own server", () => {
   const g = montarGuia({ entrada: "ana", tools: { allow: ["brain_ana__*", "web_search", "composio_ana__GMAIL_FETCH_EMAILS"], deny: ["brain_bia__*"] }, definicoes: defs });
   assert.match(g, /`brain_ana__buscar`/);
   assert.match(g, /`composio_ana__GMAIL_FETCH_EMAILS`.*Aceita: query, max_results/);
   assert.doesNotMatch(g, /brain_bia|web_fetch|GOOGLECALENDAR/);
 });
 
-test("o agente da pessoa usa o brain da pessoa, e o deny vence", () => {
+test("person agent uses person brain, and deny wins", () => {
   const g = montarGuia({ entrada: "ana--financas", tools: { allow: ["brain_ana__*", "web_search"], deny: ["web_search"] } });
   assert.match(g, /brain_ana__ler/);
   assert.doesNotMatch(g, /web_search`:/);
 });
 
-test("no máximo 15 ferramentas e 6.000 caracteres, igual a cada chamada", () => {
+test("at most 15 tools and 6,000 characters, same on every call", () => {
   const t = { allow: ["brain_ana__*", "web_search", "web_fetch", "linear__list_issues", "linear__get_issue", ...PREFERIDAS.composio.map((x) => `composio_ana__${x}`)], deny: [] };
   const g = montarGuia({ entrada: "ana", tools: t, definicoes: defs });
   assert.ok(g.split("\n- `").length - 1 <= 15 && g.length <= 6000);
@@ -34,21 +34,21 @@ test("no máximo 15 ferramentas e 6.000 caracteres, igual a cada chamada", () =>
   assert.equal(g, montarGuia({ entrada: "ana", tools: t, definicoes: defs }));
 });
 
-test("sem esquema, manda conferir com tool_describe; conta só aparece se o esquema tiver", () => {
+test("without schema, says check with tool_describe; account only shows if schema has it", () => {
   const g = montarGuia({ entrada: "ana", tools: { allow: ["linear__list_issues", "composio_ana__GMAIL_FETCH_EMAILS"], deny: [] }, definicoes: defs });
   assert.match(g, /linear__list_issues`.*tool_describe/);
   assert.doesNotMatch(g, /conta/);
 });
 
-test("sem nada permitido, sem guia", () => assert.equal(montarGuia({ entrada: "ana", tools: { allow: ["read"], deny: [] } }), ""));
+test("with nothing allowed, no guide", () => assert.equal(montarGuia({ entrada: "ana", tools: { allow: ["read"], deny: [] } }), ""));
 
-test("o cabeçalho manda listar antes de abrir caminho que não veio de índice ou listagem", () => {
+test("header says list before opening path not from index or listing", () => {
   const g = montarGuia({ entrada: "ana", tools: { allow: ["brain_ana__*"], deny: [] } });
   assert.match(g, /Só abro caminho que veio de um índice ou de uma listagem desta conversa; se não conheço, listo antes\./);
   assert.ok(g.length < 6000);
 });
 
-test("o cabeçalho leva as regras de chamada de ferramenta", () => {
+test("header carries tool call rules", () => {
   const g = montarGuia({ entrada: "ana", tools: { allow: ["brain_ana__*"], deny: [] } });
   const cab = g.split("\n- `")[0];
   assert.match(cab, /Nunca invento id, endereço ou nome/);
@@ -63,7 +63,7 @@ test("o cabeçalho leva as regras de chamada de ferramenta", () => {
   assert.ok(cab.length < 1700);
 });
 
-test("curinga só vira id da tool que existe para a entrada; sem a lista, nenhum", () => {
+test("wildcard only becomes tool id existing for entry; without list, none", () => {
   const tools = { allow: ["composio_ana__*", "linear__*"], deny: [] };
   const existentes = new Set(["composio_ana__GMAIL_FETCH_EMAILS", "linear__list_issues"]);
   const g = montarGuia({ entrada: "ana", tools, existentes });
@@ -73,8 +73,8 @@ test("curinga só vira id da tool que existe para a entrada; sem a lista, nenhum
   assert.equal(montarGuia({ entrada: "ana", tools }), "");
 });
 
-// Instalação com a forma da do Gustavo: 7 apps na Composio (sem googledrive nem googlesheets), Linear com uma tool,
-// a Revy com todas as contas, um agente só com um Gmail.
+// Installation shaped like Gustavo's: 7 apps in Composio (without googledrive or googlesheets), Linear with one tool,
+// Revy with all accounts, an agent with only one Gmail.
 function workspaceDoGustavo(modulos = {}) {
   const raiz = mkdtempSync(join(tmpdir(), "guia-gustavo-"));
   const estado = join(raiz, "estado-openclaw");
@@ -98,7 +98,7 @@ function workspaceDoGustavo(modulos = {}) {
   return { raiz, estado };
 }
 
-test("Revy do Gustavo: o guia não cita app que ele não tem e não corta o que tem", () => {
+test("Gustavo Revy: guide cites no app not had and does not cut what is had", () => {
   const { raiz, estado } = workspaceDoGustavo();
   const g = guiaDoPerfil({ estado, raiz, entrada: "gustavo" });
   assert.doesNotMatch(g, /GOOGLEDRIVE|GOOGLESHEETS/);
@@ -108,14 +108,14 @@ test("Revy do Gustavo: o guia não cita app que ele não tem e não corta o que 
   assert.doesNotMatch(g, /get_issue/);
 });
 
-test("agente só com um Gmail: o guia não cita Outlook nem agenda, nem o Linear", () => {
+test("agent with one Gmail only: guide cites no Outlook, calendar or Linear", () => {
   const { raiz, estado } = workspaceDoGustavo();
   const g = guiaDoPerfil({ estado, raiz, entrada: "gustavo--correio" });
   assert.match(g, /`composio_gustavo--correio__GMAIL_FETCH_EMAILS`/);
   assert.doesNotMatch(g, /OUTLOOK|GOOGLECALENDAR|GOOGLEDOCS|GITHUB|linear__/);
 });
 
-test("ajudantes: com o módulo, a orientação entra só na conversa pelo painel, na Revy e no agente", () => {
+test("helpers: with module, guidance enters only in dashboard conversation, on Revy and agent", () => {
   const { raiz, estado } = workspaceDoGustavo({ subagentes: true });
   const texto = orientacao("openclaw");
   assert.ok(guiaDoPerfil({ estado, raiz, entrada: "gustavo", chave: "agent:gustavo:explicit:7f3c" }).includes(texto));
@@ -124,13 +124,13 @@ test("ajudantes: com o módulo, a orientação entra só na conversa pelo painel
     assert.ok(!guiaDoPerfil({ estado, raiz, entrada: "gustavo", chave }).includes(texto), String(chave));
 });
 
-test("ajudantes: sem o módulo, nem a conversa do painel recebe a orientação", () => {
+test("helpers: without module, not even dashboard conversation gets guidance", () => {
   const { raiz, estado } = workspaceDoGustavo();
   assert.ok(!guiaDoPerfil({ estado, raiz, entrada: "gustavo", chave: "agent:gustavo:explicit:7f3c" }).includes(orientacao("openclaw")));
 });
 
-// Agente de nome longo: "composio_<pessoa>--<agente>" passa de 30 e o OpenClaw o corta. O guia dá o id que o modelo vê.
-test("agente de nome longo: o guia usa o nome que o OpenClaw dá ao servidor e à tool", () => {
+// Long-named agent: "composio_<pessoa>--<agente>" passes 30 and OpenClaw cuts it. The guide gives the id the model sees.
+test("long-named agent: guide uses name OpenClaw gives server and tool", () => {
   const raiz = mkdtempSync(join(tmpdir(), "guia-longo-"));
   const estado = join(raiz, "estado-openclaw");
   mkdirSync(join(raiz, "config"), { recursive: true });

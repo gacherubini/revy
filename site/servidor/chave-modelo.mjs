@@ -1,7 +1,7 @@
-// O dono cola a chave do OpenCode Go (ou uma direta do DeepSeek) no painel, no passo de Configurações.
-// O mesmo caminho do composio-ligar.mjs: confere com o provedor antes de gravar, guarda no .env (0600, atômico), põe no
-// ambiente do painel, acerta o modelo padrão se o atual ficou sem chave, regenera a config e reinicia o gateway.
-// A chave nunca sai daqui: nem na resposta, nem no erro, nem no log, nem no commit (o .env não entra em `mexidos`).
+// The owner pastes the OpenCode Go key (or a direct DeepSeek one) on the dashboard, in the Settings step.
+// The same path as composio-ligar.mjs: checks with the provider before writing, stores in .env (0600, atomic), puts it in the
+// dashboard environment, fixes the default model if the current one was left without a key, regenerates the config and restarts the gateway.
+// The key never leaves here: not in the response, nor the error, nor the log, nor the commit (.env is not in `mexidos`).
 import { chmodSync, existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { arquivoModelo, relativo } from '../../ops/comum/caminhos.mjs';
@@ -11,9 +11,9 @@ import { CHAVES_MODELO, credencialDoPrimario, modeloDoConectado, salvarModelo } 
 import { conferirChave } from '../../ops/agente/provedor.mjs';
 import { naFila } from './agentes.mjs';
 
-// Só os provedores do DeepSeek: o Claude entra pela assinatura (login do Claude Code), não por chave.
+// Only DeepSeek providers: Claude comes in by subscription (Claude Code login), not by key.
 export const PROVEDORES_DA_CHAVE = Object.freeze(['opencode-go', 'deepseek']);
-// O bash lê o .env sem aspas: nada de espaço, `$`, crase, aspas, `;`, `&` ou `#`. A mesma regra do modelos.mjs.
+// bash reads .env without quotes: no space, `$`, backtick, quotes, `;`, `&` or `#`. The same rule as modelos.mjs.
 const CHAVE_SEGURA = /^[A-Za-z0-9._+/=:-]{8,512}$/;
 const MARCA = { 'opencode-go': 'OpenCode', deepseek: 'DeepSeek' };
 const NOME = { 'opencode-go': 'O OpenCode', deepseek: 'O DeepSeek' };
@@ -43,7 +43,7 @@ export async function ligarChaveDeModelo({ raiz, env, provedor, chave, buscar = 
     try {
       definirVariavel(raiz, variavel, valor);
       env[variavel] = valor;
-      // O modelo padrão só muda se o atual ficou sem chave (primeira chave, ou troca de provedor); escolha do dono fica.
+      // The default model only changes if the current one was left without a key (first key, or provider switch); the owner's choice stays.
       if (credencialDoPrimario(raiz, env).estado !== 'ok') {
         const novo = modeloDoConectado(env);
         if (novo) { salvarModelo(raiz, novo); mexidos.push(relativo.modelo); }
@@ -53,7 +53,7 @@ export async function ligarChaveDeModelo({ raiz, env, provedor, chave, buscar = 
       try { devolver(arqEnv, guardado.env, 0o600); devolver(arqModelo, guardado.modelo); }
       catch (falha) { console.error(`chave-modelo: não foi possível desfazer (${falha?.code ?? 'erro'})`); }
       if (guardado.valor === undefined) delete env[variavel]; else env[variavel] = guardado.valor;
-      // A mensagem de quem falhou pode citar o ambiente: para fora sai só a genérica.
+      // The message of whoever failed may quote the environment: only the generic one goes out.
       console.error(`chave-modelo: não foi possível ligar (${e?.code ?? 'erro'})`);
       throw erro(500, 'Não deu para guardar a chave. Nada mudou; tente de novo.');
     }

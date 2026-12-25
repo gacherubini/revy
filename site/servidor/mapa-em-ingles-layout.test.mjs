@@ -1,5 +1,5 @@
-// O mapa com o painel em inglês, no Chrome de verdade: a etiqueta de cada conexão e de cada rotina sai em inglês, e o que não
-// está configurado segue apagado (a tela compara o valor do servidor, que é em português).
+// Map with dashboard in English, on real Chrome: each connection and routine label comes out in English, and what is not
+// configured stays greyed (screen compares server value, which is in Portuguese).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
@@ -33,7 +33,7 @@ async function etiquetas(t, idioma, secao) {
   return { tags: await p.locator('.linha .tag').allInnerTexts(), apagadas: await p.locator('.linha .off').count() };
 }
 
-test('conexões e rotinas: a etiqueta sai em inglês, e em português é a de sempre', { skip: !CHROME, timeout: 120_000 }, async (t) => {
+test('connections and routines: label comes in English, and in Portuguese is usual', { skip: !CHROME, timeout: 120_000 }, async (t) => {
   const en = await etiquetas(t, 'en', 'conexoes'), pt = await etiquetas(t, 'pt', 'conexoes');
   assert.ok(en.tags.includes('not configured'), en.tags.join(', '));
   for (const tag of en.tags) assert.doesNotMatch(tag, /não|configurado|sem |falha/);

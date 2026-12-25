@@ -1,10 +1,10 @@
-/* Configurar de todo agente: "Onde falar com <agente>". Um painel por canal (canal-painel.mjs): o Telegram de qualquer agente
-   (telegram-conexao.mjs) e, na Revy, o WhatsApp. Também no passo Telegram das Configurações, sem a casca (configuracoes.css).
-   Só os tokens do painel; cor só no ponto do estado, sempre com texto ao lado. QR sempre em fundo branco. */
+/* Settings of every agent: "Where to talk to <agent>". One panel per channel (canal-painel.mjs): any agent's Telegram
+   (telegram-conexao.mjs) and, on Revy, WhatsApp. Also on the Telegram step of the Settings wizard, without the shell (configuracoes.css).
+   Only dashboard tokens; color only on the state dot, always with text beside. QR always on white background. */
 .onde-falar{display:grid;gap:14px;margin:6px 0 4px}
 .onde-falar[hidden]{display:none}
 .canais-cab{margin-top:12px}
-/* O título da seção tem o tamanho dos títulos dos cartões do Configurar (Quem ele é, Contas que ele pode usar). */
+/* The section title has the size of the Settings card titles (Who it is, Accounts it can use). */
 .canais-cab h2{margin:0;font-size:20px;font-weight:650;line-height:1.3;letter-spacing:-.025em;color:var(--ink)}
 .canais-cab p{margin:4px 0 0;font-size:13.5px;line-height:1.5;color:var(--muted)}
 .canais-par{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--gap-cartoes,18px);align-items:stretch}
@@ -85,10 +85,10 @@ img.canal-qr{background:#fff}
 .canal [data-vivo]{display:grid;gap:12px}
 .canal .aguarde{padding:2px 0}
 
-/* O desenho de dentro segue a largura do painel, não da janela: o mesmo painel cabe a 820 (duas colunas) e a 390. */
+/* The inner drawing follows the panel width, not the window: the same panel fits at 820 (two columns) and 390. */
 .canal{container-type:inline-size}
-/* Painel sozinho na largura toda (agente sem o segundo canal): o QR vem antes do texto, como um cartão de contato, em vez de
-   ficar solto na outra ponta. */
+/* Panel alone at full width (agent without the second channel): the QR comes before the text, like a contact card, instead of
+   sitting loose at the other end. */
 @container (min-width:640px){
   .canal-ficha{flex-direction:row-reverse;justify-content:flex-end;gap:28px}
 }
@@ -97,16 +97,16 @@ img.canal-qr{background:#fff}
   .canal-ficha .canal-qr:not(.grande){width:116px;height:116px}
   .canal-zap{flex-direction:column;align-items:flex-start}
   .canal-qr.grande{align-self:center;width:min(100%,260px);height:auto;aspect-ratio:1}
-  /* Estreito: Abrir no Telegram, Trocar bot e Desconectar na largura toda, um embaixo do outro, com a mesma altura. */
+  /* Narrow: Open in Telegram, Change bot and Disconnect at full width, one below another, with the same height. */
   .canal-ficha-txt{align-self:stretch}
   .canal-ficha-txt .cn-abrir{justify-self:stretch}
   .canal-acoes{flex-direction:column;align-items:stretch}
   .cn-copias{grid-template-columns:minmax(0,max-content) auto;row-gap:4px}
   .cn-copia>span{grid-column:1 / -1;margin-top:6px}
 }
-/* No celular o QR do Telegram não serve (não dá para ler a própria tela): fica o botão que abre o app. O do WhatsApp fica: é lido por outro celular. */
+/* On a phone the Telegram QR is useless (cannot read one's own screen): the button that opens the app stays. The WhatsApp one stays: read by another phone. */
 @media(min-width:760px){.canal .so-estreito{display:none}}
 @media(max-width:759px){.canal{padding:18px 16px}.canal-ficha .canal-qr:not(.grande),.canal .so-largo{display:none}}
-/* O botão que é link (Abrir no Telegram) não leva o sublinhado dos links do painel. */
+/* The button that is a link (Open in Telegram) does not take the underline of dashboard links. */
 .canal a.acao,.canal a.acao:hover{text-decoration:none}
 .canal a.acao.pri{color:var(--on-accent)}

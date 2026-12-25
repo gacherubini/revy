@@ -1,44 +1,44 @@
-// Quantos cards andam ao mesmo tempo em segundo plano e quais não podem andar juntos. Funções puras; quem mede é recursos.mjs e quem
-// decide é o despacharFila (esteira.mjs).
+// How many cards move at once in the background and which cannot move together. Pure functions; recursos.mjs measures and
+// despacharFila (esteira.mjs) decides.
 import { tx } from "../../site/publico/idioma.mjs";
 import { GB } from "./recursos.mjs";
 
-// O que um card em segundo plano pede no pior momento: o `claude`, os testes do repo e o navegador do QA.
+// What a background card asks at its worst moment: `claude`, the repo tests and the QA browser.
 const POR_CARD = 3 * GB, LIVRE_PARA_O_RESTO = 2 * GB;
-// O tamanho do computador que cada card a mais exige, depois do que fica para o sistema, o painel e o banco.
+// The computer size each extra card requires, after what stays for the system, dashboard and database.
 const DA_MAQUINA_POR_CARD = 5 * GB, DA_MAQUINA_PARA_O_RESTO = 4 * GB, NUCLEOS_POR_CARD = 2;
-// Acima disto o computador já está ocupado com outra coisa (0 a 1).
+// Above this the computer is already busy with something else (0 to 1).
 const CPU_OCUPADA = 0.7;
-// Um card que acabou de partir ainda não usa a memória que vai usar: outro só parte depois disto.
+// A card that just started does not yet use the memory it will use: another only starts after this.
 export const ENTRE_PARTIDAS = 45_000;
 
-// O máximo de cards em segundo plano neste computador: 1 com 8 GB, 2 com 16 GB, e o `teto` (freios.processos) num de 32 GB.
-// Sem medida, 1, como sempre foi.
+// The maximum of background cards on this computer: 1 with 8 GB, 2 with 16 GB, and the `teto` (freios.processos) on a 32 GB one.
+// Without a measure, 1, as it always was.
 export function tetoDeCards(r, teto) {
   if (!Number.isFinite(r?.total) || !Number.isFinite(r?.nucleos)) return 1;
   const cabem = Math.min(Math.floor((r.total - DA_MAQUINA_PARA_O_RESTO) / DA_MAQUINA_POR_CARD), Math.floor(r.nucleos / NUCLEOS_POR_CARD), teto);
   return Math.max(1, cabem);
 }
-// Agora há folga para mais um, além dos que já andam? Sem medida, não.
+// Is there room now for one more, besides those already moving? Without a measure, no.
 export const cabeOutroCard = (r) => Number.isFinite(r?.livre) && r.livre - LIVRE_PARA_O_RESTO >= POR_CARD && Number.isFinite(r.cpu) && r.cpu <= CPU_OCUPADA;
 
-// Os arquivos que um plano cita: caminho com pasta e extensão, em qualquer lugar do texto, ou nome solto entre crases (package.json).
+// The files a plan cites: a path with folder and extension, anywhere in the text, or a loose name between backticks (package.json).
 const COM_PASTA = /(?:[\w@.()[\]-]+\/)+[\w@.()[\]-]*\.[A-Za-z]\w{0,9}\b/g;
 const SOLTO = /`([\w@-][\w@.-]*\.[A-Za-z]\w{0,9})`/g;
 export function arquivosDoPlano(spec) {
   const t = String(spec ?? "").replace(/\\/g, "/").replace(/\b[a-z][a-z+.-]*:\/\/\S+/gi, " ");
   return [...new Set([...(t.match(COM_PASTA) ?? []).map((a) => a.replace(/^[([]+/, "").replace(/^\.\//, "")), ...[...t.matchAll(SOLTO)].map((m) => m[1])])];
 }
-// O primeiro arquivo que os dois tocam, ou null. O plano pode citar só o fim do caminho (`esteira/config.mjs`); nome solto só casa igual.
+// The first file both touch, or null. The plan may cite only the end of the path (`esteira/config.mjs`); a loose name only matches equal.
 export function arquivoEmComum(a, b) {
   const mesmo = (x, y) => x === y || (x.includes("/") && y.includes("/") && (x.endsWith(`/${y}`) || y.endsWith(`/${x}`)));
   return a.find((x) => b.some((y) => mesmo(x, y))) ?? null;
 }
 
-// O motivo que o card mostra enquanto espera o outro. Quem o lê é o cardDaEspera, que devolve o número do outro.
+// The reason the card shows while waiting for the other. cardDaEspera reads it and returns the other's number.
 export const motivoDaEspera = (numero) => `Esperando o card ${numero} terminar: os dois mexem nos mesmos arquivos.`;
 export const cardDaEspera = (motivo) => Number(/^Esperando o card (\d+) terminar: /.exec(motivo ?? "")?.[1]) || null;
-// Por que a fila segura um card sem ser por causa dos arquivos de outro. Fica no motivo do card, e a tela o mostra.
+// Why the queue holds a card other than because of another's files. Stays in the card reason, and the screen shows it.
 export const ESPERA = Object.freeze({
   partida: tx("Já vai começar: outra tarefa acabou de sair, e elas começam uma de cada vez."),
   lugar: tx("Esperando outra tarefa terminar: este computador já está com o máximo ao mesmo tempo."),

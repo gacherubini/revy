@@ -28,13 +28,13 @@ async function montar(t, prospeccao) {
 
 const falsa = (estado, qr = null) => ({ estado: async () => estado, qr: async () => qr });
 
-test('sem sessão: 401 nas duas rotas', async t => {
+test('without session: 401 both routes', async t => {
   const { url } = await montar(t, falsa({ whatsapp: 'conectado' }));
   assert.equal((await fetch(url + '/api/whatsapp/estado')).status, 401);
   assert.equal((await fetch(url + '/api/whatsapp/qr')).status, 401);
 });
 
-test('quem deixou de ser dono: 401 nas duas rotas, sem chamar o cliente', async t => {
+test('stopped owner: 401 both routes, without calling client', async t => {
   let chamadas = 0;
   const { gravar, url, cookie } = await montar(t, { estado: async () => { chamadas++; return {}; }, qr: async () => { chamadas++; return 'x'; } });
   await gravar(relativo.pessoas, { ana: {} });
@@ -45,7 +45,7 @@ test('quem deixou de ser dono: 401 nas duas rotas, sem chamar o cliente', async 
   assert.equal(chamadas, 0);
 });
 
-test('dono: o estado do cliente passa como veio, sem cache', async t => {
+test('owner: client state passes as came, no cache', async t => {
   const estado = { whatsapp: 'conectado', pedido: { atual: null, ultimo: { id: 1, texto: 'achar dentistas', situacao: 'ok', resumo: '12 achados' } } };
   const { url, cookie } = await montar(t, falsa(estado));
   const r = await fetch(url + '/api/whatsapp/estado', { headers: { cookie } });
@@ -53,13 +53,13 @@ test('dono: o estado do cliente passa como veio, sem cache', async t => {
   assert.deepEqual(await r.json(), estado);
 });
 
-test('dono: cliente fora vira 200 com whatsapp fora', async t => {
+test('owner: client down becomes 200 with whatsapp out', async t => {
   const { url, cookie } = await montar(t, falsa({ whatsapp: 'fora' }));
   const r = await fetch(url + '/api/whatsapp/estado', { headers: { cookie } });
   assert.equal(r.status, 200); assert.equal((await r.json()).whatsapp, 'fora');
 });
 
-test('dono: qr presente vira SVG; qr nulo vira 404', async t => {
+test('owner: present qr becomes SVG; null qr 404', async t => {
   const com = await montar(t, falsa({ whatsapp: 'qr' }, '2@abc,def,ghi'));
   const r = await fetch(com.url + '/api/whatsapp/qr', { headers: { cookie: com.cookie } });
   assert.equal(r.status, 200); assert.match(r.headers.get('content-type'), /^image\/svg\+xml/); assert.equal(r.headers.get('cache-control'), 'no-store');
@@ -69,7 +69,7 @@ test('dono: qr presente vira SVG; qr nulo vira 404', async t => {
   assert.equal(n.status, 404);
 });
 
-test('falha dentro da rota não vaza stack nem 500 com detalhe', async t => {
+test('failure inside route leaks no stack or detailed 500', async t => {
   const { url, cookie } = await montar(t, { estado: async () => { throw new Error('segredo-interno'); }, qr: async () => { throw new Error('segredo-interno'); } });
   for (const rota of ['estado', 'qr']) {
     const r = await fetch(`${url}/api/whatsapp/${rota}`, { headers: { cookie } });
@@ -77,8 +77,8 @@ test('falha dentro da rota não vaza stack nem 500 com detalhe', async t => {
   }
 });
 
-// O item Prospecção saiu do menu (o número se liga no Configurar do agente); a página fica para os links antigos.
-test('o menu não tem o item da Prospecção; a página /whatsapp continua aberta para o dono', async t => {
+// Prospecting item left menu (number links in agent Settings); page stays for old links.
+test('menu lacks Prospecting item; /whatsapp page stays open to owner', async t => {
   const { gravar, url, cookie } = await montar(t, falsa({ whatsapp: 'conectado' }));
   const dono = await (await fetch(url + '/projetos', { headers: { cookie } })).text();
   assert.ok(!dono.includes('href="/whatsapp"'));
@@ -86,17 +86,17 @@ test('o menu não tem o item da Prospecção; a página /whatsapp continua abert
   const pg = await fetch(url + '/whatsapp', { headers: { cookie } });
   assert.equal(pg.status, 200);
   const html = await pg.text();
-  // A página tem o nome que o item tinha: Prospecção, não "WhatsApp" (que é o canal da Revy).
+  // Page has name item had: Prospecção, not "WhatsApp" (which is Revy channel).
   assert.match(html, /<title>Prospecção · Revy Agents<\/title>/); assert.match(html, /<h1>Prospecção<\/h1>/);
 });
 
-// A página vai para qualquer cliente: sem o nome de um, sem plano de projeto escrito na tela e sem termo de servidor
-// para o dono. O que só quem instalou usa (variável, comando) fica dentro de "Detalhes".
-test('página da prospecção: genérica, sem nome de cliente nem roadmap; o detalhe técnico fica em "Detalhes"', async t => {
+// Page goes to any client: without one's name, without project plan written on screen and without server term
+// for owner. What only installer uses (variable, command) stays inside "Details".
+test('prospecting page: generic, no client name or roadmap; technical detail in "Detalhes"', async t => {
   const { url, cookie } = await montar(t, falsa({ whatsapp: 'conectado' }));
   const html = await (await fetch(url + '/whatsapp', { headers: { cookie } })).text();
   const js = await (await fetch(url + '/whatsapp.js', { headers: { cookie } })).text();
-  const cliente = new RegExp(['cheru', 'bini'].join(''), 'i'); // o nome do primeiro cliente, montado para não aparecer inteiro aqui
+  const cliente = new RegExp(['cheru', 'bini'].join(''), 'i'); // first client name, built so it does not appear whole here
   const tela = html.replace(/<script[\s\S]*?<\/script>|<!--[\s\S]*?-->/g, '');
   const textos = [...js.matchAll(/'([^'\n]*)'/g)].map((m) => m[1]).join('\n');
   for (const [nome, fonte] of [['html', tela], ['js', textos]]) {
@@ -105,7 +105,7 @@ test('página da prospecção: genérica, sem nome de cliente nem roadmap; o det
   }
   assert.doesNotMatch(tela, /\bVPS\b/, 'sem VPS na tela');
   assert.match(html, /<details id="zap-detalhes"[^>]*hidden[^>]*>\s*<summary>Detalhes<\/summary>\s*<p id="zap-dica"/, 'a dica técnica dentro de Detalhes');
-  // Mensagens para o dono: sem token, .env, VPS nem gateway fora do Detalhes.
+  // Messages for owner: no token, .env, VPS or gateway outside Details.
   const doDono = [...js.matchAll(/(?:msg\.textContent|estadoDaPilula\()\s*=?\s*'([^']*)'/g)].map((m) => m[1]);
   assert.ok(doDono.length >= 5, 'achou as frases da tela');
   for (const f of doDono) assert.doesNotMatch(f, /token|\.env|VPS|gateway/i, f);

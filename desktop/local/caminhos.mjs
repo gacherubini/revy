@@ -1,8 +1,8 @@
-// Onde estão as peças que vão dentro do app (motor, Postgres, git, npm, o OpenClaw empacotado) e as que ele põe na
-// pasta de dados.
-// Empacotado, tudo fica em resources/ (fora do asar: são programas e scripts que outro processo roda). No
-// desenvolvimento, vêm do repo: o motor é a pasta acima de desktop/, e o git sai do `npm run recursos` (no Mac, o Postgres
-// também). `mingit` é a pasta do git nos dois sistemas: o MinGit no Windows, o do GitHub Desktop no Mac.
+// Where the pieces going inside the app are (engine, Postgres, git, npm, packaged OpenClaw) and those it puts in the
+// data folder.
+// Packaged, all is in resources/ (outside asar: programs and scripts another process runs). In
+// development, come from the repo: engine is the folder above desktop/, and git comes from `npm run recursos` (on Mac, Postgres
+// too). `mingit` is the git folder on both systems: MinGit on Windows, GitHub Desktop's on Mac.
 import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -29,21 +29,21 @@ export function recursos({ resourcesPath = process.resourcesPath, existe = exist
   };
 }
 
-// O que o app guarda na pasta de dados dele (userData, ou REVY_DADOS nos testes). O workspace da pessoa fica fora.
+// What the app keeps in its data folder (userData, or REVY_DADOS in tests). The person's workspace stays outside.
 export function pastasDeDados(dados) {
   return {
     banco: join(dados, "banco"),
     runtime: join(dados, "openclaw"),
     claude: join(dados, "claude-code"),
     logs: join(dados, "logs"),
-    bin: join(dados, "bin"), // npm e npx que chamam o node do app
-    gh: join(dados, "gh"), // o GitHub CLI do Desenvolvedor (bin/gh), baixado quando a pessoa entra no GitHub
-    ghConfig: join(dados, "gh-config"), // o login do gh (GH_CONFIG_DIR), só deste app
-    navegadores: join(dados, "navegadores"), // o Chromium do QA e o dos agentes (PLAYWRIGHT_BROWSERS_PATH)
-    perfilNavegador: join(dados, "navegador-perfil"), // os logins do navegador dos agentes (BRAIN_NAVEGADOR_PERFIL), só do dono
+    bin: join(dados, "bin"), // npm and npx calling the app's node
+    gh: join(dados, "gh"), // the Developer's GitHub CLI (bin/gh), downloaded when the person signs into GitHub
+    ghConfig: join(dados, "gh-config"), // gh login (GH_CONFIG_DIR), of this app only
+    navegadores: join(dados, "navegadores"), // QA and agents' Chromium (PLAYWRIGHT_BROWSERS_PATH)
+    perfilNavegador: join(dados, "navegador-perfil"), // agents' browser logins (BRAIN_NAVEGADOR_PERFIL), owner only
   };
 }
 
-// O bash do MinGit: o sh.exe dele é o bash 5; o empacotamento põe uma cópia com o nome bash.exe (o `exec bash` do serviço).
+// MinGit's bash: its sh.exe is bash 5; packaging puts a copy named bash.exe (the service's `exec bash`).
 export const bashDoMinGit = (mingit) => join(mingit, "usr", "bin", "bash.exe");
 export const gitDoMinGit = (mingit, plataforma = process.platform) => (plataforma === "darwin" ? join(mingit, "bin", "git") : join(mingit, "cmd", "git.exe"));

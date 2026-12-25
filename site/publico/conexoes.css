@@ -1,5 +1,5 @@
-/* Tela Conexões: título e uma linha do que é; embaixo, o catálogo de apps por categoria na largura toda, em quantas colunas
-   couberem (uma até 760px). O WhatsApp pessoal abre num diálogo pelo app do catálogo. O resto da página vem de painel.css. */
+/* Connections screen: title and one line of what it is; below, the app catalog by category at full width, in as many columns
+   as fit (one up to 760px). Personal WhatsApp opens in a dialog through the catalog app. The rest of the page comes from painel.css. */
 .casa .brand-chip{width:40px;height:40px;border-radius:10px}
 .casa .brand-chip img,.casa .brand-chip svg{width:22px;height:22px}
 
@@ -7,8 +7,8 @@
 .conexoes-vazio{color:var(--muted);font-size:15px;padding:14px 0}
 @media(max-width:700px){.bloco{padding:8px 14px 14px}}
 
-/* Primeiro passo (composio-passo.mjs): sem Composio ligada, o cartão dela e o do WhatsApp lado a lado na largura toda;
-   o título do WhatsApp fica só para leitor de tela, porque o cartão já diz "Seu WhatsApp" e os dois começam na mesma linha. */
+/* First step (composio-passo.mjs): without Composio connected, its card and WhatsApp's side by side at full width;
+   the WhatsApp title stays only for screen reader, because the card already says "Your WhatsApp" and both start on the same line. */
 .passo[hidden]{display:none}
 .passo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 32px;align-items:start}
 .passo>h1{grid-column:1/-1;margin:0 0 22px}
@@ -36,11 +36,11 @@
 .passo-msg.erro{color:var(--red)}
 @media(max-width:700px){.passo-composio{padding:18px 16px 20px}.passo-ligar{justify-self:stretch}}
 
-/* WhatsApp pessoal (whatsapp-pessoal.mjs): no diálogo aberto pelo app do catálogo; sem Composio, abaixo do primeiro passo.
-   Monocromático; a cor do ponto diz o estado e vem sempre com o texto. */
+/* Personal WhatsApp (whatsapp-pessoal.mjs): in the dialog opened by the catalog app; without Composio, below the first step.
+   Monochrome; the dot color says the state and always comes with the text. */
 .wpp-secao[hidden]{display:none}
 .wpp-secao>h2{margin:32px 0 14px}
-/* No diálogo o título é o do diálogo, e o cartão perde o vidro: o diálogo já é a moldura. */
+/* In the dialog the title is the dialog's, and the card loses the glass: the dialog is already the frame. */
 .zap-dialogo .wpp-secao>h2{display:none}
 .zap-dialogo .wpp{margin-top:10px;padding:0;border:0;background:none;box-shadow:none;backdrop-filter:none}
 .wpp{display:grid;gap:14px;padding:18px 18px 20px}
@@ -82,13 +82,13 @@
 .wpp-vivo{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 @media(max-width:700px){.wpp-acoes .acao{flex:1 1 auto}}
 
-/* ---- Página ---- */
+/* ---- Page ---- */
 .loja-cabeca{margin:0 0 36px}
 .loja-cabeca p{margin-top:8px;font-size:16px;line-height:1.5;color:var(--muted)}
 .loja-conta{margin-left:4px;font-weight:500;color:var(--muted);font-variant-numeric:tabular-nums}
 .loja-conta:empty{display:none}
 
-/* ---- Catálogo ---- */
+/* ---- Catalog ---- */
 .catalogo{margin-top:8px}
 .catalogo-topo{display:flex;align-items:center;gap:12px}
 .catalogo-topo h2{margin-right:20px}
@@ -110,10 +110,10 @@
 .catalogo-osso .catalogo-grade{margin-top:18px}
 .catalogo-osso .osso-linha{padding:12px}
 .categoria h3{margin:0 0 10px;font-size:17px;font-weight:650;letter-spacing:-.025em}
-/* Pílulas de categoria: uma fileira que rola de lado, sem barra; a escolhida fica cheia. */
+/* Category pills: a row scrolling sideways, without bar; the chosen one is filled. */
 .catalogo-pilulas{display:flex;gap:8px;margin:16px -4px 0;padding:4px;overflow-x:auto;scrollbar-width:none;scroll-padding-inline:4px}
 .catalogo-pilulas::-webkit-scrollbar{display:none}
-/* A fileira que passa da largura esmaece na borda direita: diz que há mais pílulas ao rolar. */
+/* A row exceeding the width fades at the right edge: says there are more pills on scrolling. */
 .catalogo-pilulas.transborda{mask-image:linear-gradient(90deg,#000 calc(100% - 48px),transparent)}
 .pilula{flex:none;min-height:36px;padding:0 14px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--muted);font:650 13px Manrope,system-ui,sans-serif;white-space:nowrap;cursor:pointer}
 .pilula:hover{color:var(--ink);border-color:var(--line-forte)}
@@ -133,11 +133,11 @@
 .app-conectar:hover{background:var(--acao);border-color:var(--acao);color:var(--on-accent)}
 .app-ja{flex:none;display:inline-flex;align-items:center;gap:7px;padding-right:4px;font-size:13px;font-weight:650;color:var(--muted)}
 .app-ja::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--ok)}
-/* O WhatsApp conectado abre o diálogo dele: o "Conectado" é botão, com a mesma cara e um fundo ao passar. */
+/* Connected WhatsApp opens its dialog: the "Connected" is a button, with the same face and a background on hover. */
 button.app-ja,a.app-ja{height:36px;padding:0 14px 0 12px;border:1px solid transparent;border-radius:999px;background:none;font-family:Manrope,system-ui,sans-serif;cursor:pointer}
 button.app-ja:hover,a.app-ja:hover{border-color:var(--line-forte);color:var(--ink)}
 .app-conectar:focus-visible,button.app-ja:focus-visible,a.app-ja:focus-visible{outline:2px solid var(--gelo);outline-offset:2px}
-/* O GitHub são dois acessos (Desenvolvedor e agentes) e se conecta no passo GitHub de Configurações: o app leva até lá. */
+/* GitHub is two accesses (Developer and agents) and connects on the GitHub step of Settings: the app leads there. */
 a.app-ja,a.app-conectar{text-decoration:none}
 
 .catalogo-vazio{display:grid;justify-items:start;gap:14px;padding:8px 0}
@@ -152,14 +152,14 @@ a.app-ja,a.app-conectar{text-decoration:none}
   .casa .catalogo-proprio{width:48px;padding:0;justify-content:center}
   .catalogo-proprio span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
   .catalogo-grade{grid-template-columns:minmax(0,1fr)}
-  /* Uma coluna: os populares ficam em seis, para a página não passar de uma tela e meia; o resto está nas pílulas. */
+  /* One column: popular ones are six, so the page does not exceed one and a half screens; the rest is in the pills. */
   .catalogo-grade.populares>.app:nth-child(n+7){display:none}
   .catalogo-grade{margin-inline:-8px}
   .app{padding-inline:8px}
 }
 @media(prefers-reduced-motion:reduce){.catalogo-busca{transition:none}}
 
-/* ---- Diálogo de conectar (ligar-app.mjs embutido) ---- */
+/* ---- Connect dialog (ligar-app.mjs embedded) ---- */
 .ligar-dialogo{width:min(560px,calc(100vw - 32px));max-height:calc(100dvh - 48px);padding:18px 22px 22px;border:1px solid var(--line);border-radius:16px;background:var(--surface);color:var(--ink);font-family:Manrope,system-ui,sans-serif;font-size:15px}
 .ligar-dialogo::backdrop{background:rgb(0 0 0 / .45)}
 .ligar-dialogo-topo{display:flex;align-items:center;justify-content:space-between;gap:12px}

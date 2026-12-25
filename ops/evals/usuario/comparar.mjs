@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Compara duas rodadas de ops/evals/usuario/rodar.mjs: node ops/evals/usuario/comparar.mjs <base> <nova>
+// Compares two rounds of ops/evals/usuario/rodar.mjs: node ops/evals/usuario/comparar.mjs <base> <new>
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -27,7 +27,7 @@ function resumo(r) {
   };
 }
 
-// Um acerto de diferença é ruído (o modelo não responde igual duas vezes); dois ou mais é diferença.
+// One hit of difference is noise (the model does not answer the same twice); two or more is a difference.
 export function comparar(base, nova) {
   const a = resumo(base), b = resumo(nova);
   const avisos = [];

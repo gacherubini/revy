@@ -13,12 +13,12 @@ const ruins = [
   `[].constructor.constructor("return 1")()`, `import * as m from "node:module";`,
 ];
 
-test("código limpo passa nos níveis 1 e 2", () => {
+test("clean code passes levels 1 and 2", () => {
   assert.deepEqual(checarCodigo(bom, { nivel: 1 }), { ok: true, problemas: [] });
   assert.equal(checarCodigo(bom + `\nawait ponte("t", {})`, { nivel: 2 }).ok, true);
 });
 
-test("cada construção proibida é recusada nos níveis 1 e 2", () => {
+test("each forbidden construct refused at levels 1 and 2", () => {
   for (const c of ruins) for (const nivel of [1, 2]) {
     const r = checarCodigo(c, { nivel });
     assert.equal(r.ok, false, c);
@@ -26,13 +26,13 @@ test("cada construção proibida é recusada nos níveis 1 e 2", () => {
   }
 });
 
-test("nível 1 recusa ponte, nível 2 aceita", () => {
+test("level 1 refuses bridge, level 2 accepts", () => {
   const c = `const { ponte } = await import(process.argv[2]); await ponte("a", {});`;
   assert.equal(checarCodigo(c, { nivel: 1 }).ok, false);
   assert.equal(checarCodigo(c, { nivel: 2 }).ok, true);
 });
 
-test("nível 3: só avisa sobre rede e processo, mas exige tratar ensaio()", () => {
+test("level 3: only warns about network and process, but requires handling ensaio()", () => {
   const r = checarCodigo(`import cp from "node:child_process"; if (await ensaio()) responder({}); fetch("x")`, { nivel: 3 });
   assert.equal(r.ok, true);
   assert.ok(r.avisos.length >= 2);
@@ -41,14 +41,14 @@ test("nível 3: só avisa sobre rede e processo, mas exige tratar ensaio()", () 
   assert.match(sem.problemas[0], /ensaio/);
 });
 
-test("revisão: aprovar, não aprovar, cerca de código e texto solto", async () => {
+test("review: approve, not approve, code fence and loose text", async () => {
   const rev = (resp) => revisarCodigo({ codigo: bom, skillMd: "soma", nivel: 1, chamarModelo: async () => resp });
   assert.deepEqual(await rev('{"recomendacao":"aprovar","parecer":"ok"}'), { recomendacao: "aprovar", parecer: "ok" });
   assert.equal((await rev('```json\n{"recomendacao":"nao aprovar","parecer":"lê arquivo"}\n```')).recomendacao, "não aprovar");
   assert.equal((await rev('Segue: {"recomendacao":"aprovar","parecer":"ok"} fim')).recomendacao, "aprovar");
 });
 
-test("revisão: resposta ilegível ou erro do modelo vira não aprovar", async () => {
+test("review: unreadable answer or model error becomes not approve", async () => {
   for (const chamarModelo of [async () => "talvez", async () => '{"recomendacao":"sim","parecer":"x"}', async () => { throw new Error("caiu"); }]) {
     const r = await revisarCodigo({ codigo: bom, skillMd: "", nivel: 1, chamarModelo });
     assert.equal(r.recomendacao, "não aprovar");
@@ -56,13 +56,13 @@ test("revisão: resposta ilegível ou erro do modelo vira não aprovar", async (
   }
 });
 
-test("o prompt leva a lista, o SKILL.md e o código", async () => {
+test("prompt carries list, SKILL.md and code", async () => {
   let visto;
   await revisarCodigo({ codigo: "CODIGO_X", skillMd: "SKILL_Y", nivel: 2, chamarModelo: async (p) => (visto = p, "") });
   for (const t of ["rede", "arquivo fora da pasta", "processo", "segredo", "laço infinito", "SKILL_Y", "CODIGO_X"]) assert.ok(visto.includes(t), t);
 });
 
-test("proposta: para na primeira etapa que falha", async () => {
+test("proposal: stops at first failing step", async () => {
   const chamado = [];
   const rodarTestes = async () => (chamado.push("t"), { ok: true });
   const chamarModelo = async () => (chamado.push("m"), '{"recomendacao":"aprovar","parecer":"ok"}');
@@ -82,7 +82,7 @@ test("proposta: para na primeira etapa que falha", async () => {
   assert.equal(d.ok, true); assert.equal(d.recomendacao, "aprovar"); assert.deepEqual(d.problemas, []);
 });
 
-test("chamarDeepSeek: monta a chamada, lê o texto e falha em status ruim", async () => {
+test("chamarDeepSeek: builds call, reads text and fails on bad status", async () => {
   let visto;
   const buscar = async (url, op) => (visto = { url, op }, { status: 200, json: async () => ({ choices: [{ message: { content: "oi" } }] }) });
   assert.equal(await chamarDeepSeek("p", { chave: "k", buscar }), "oi");
@@ -92,7 +92,7 @@ test("chamarDeepSeek: monta a chamada, lê o texto e falha em status ruim", asyn
   await assert.rejects(chamarDeepSeek("p", { chave: "" }), /DEEPSEEK_API_KEY/);
 });
 
-test("chamarOpenCodeGo: manda a sessão, lê o texto e falha sem chave", async () => {
+test("chamarOpenCodeGo: sends session, reads text and fails without key", async () => {
   let pedido;
   const buscar = async (url, op) => { pedido = { url, op }; return { status: 200, json: async () => ({ choices: [{ message: { content: "oi" } }] }) }; };
   assert.equal(await chamarOpenCodeGo("p", { chave: "k", buscar }), "oi");
@@ -102,7 +102,7 @@ test("chamarOpenCodeGo: manda a sessão, lê o texto e falha sem chave", async (
   await assert.rejects(chamarOpenCodeGo("p", { chave: "" }), /OPENCODE_API_KEY/);
 });
 
-test("revisão: lê resumo e riscos quando vêm, e segue sem eles quando não vêm", async () => {
+test("review: reads summary and risks when present, and goes on without", async () => {
   const com = JSON.stringify({ recomendacao: "aprovar", parecer: "ok", resumo: "Soma as horas do mês.", riscos: ["Grava na planilha errada.", "", 7, "Usa a chave do Drive."] });
   const r = await revisarCodigo({ codigo: "x", skillMd: "y", nivel: 3, chamarModelo: async () => com });
   assert.equal(r.resumo, "Soma as horas do mês.");
@@ -114,7 +114,7 @@ test("revisão: lê resumo e riscos quando vêm, e segue sem eles quando não v�
   assert.equal(muitos.riscos.length, 5);
 });
 
-test("o parecer sai no idioma de quem aprova; a recomendação continua a palavra que o código lê", async () => {
+test("opinion comes in approver language; recommendation stays the word code reads", async () => {
   const pedido = { codigo: bom, skillMd: "x", nivel: 1 };
   assert.match(montarPrompt(pedido), /"texto curto em português, citando/);
   const en = montarPrompt(pedido, "en");

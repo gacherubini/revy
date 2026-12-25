@@ -1,4 +1,4 @@
-// O produto se chama "Revy Agents"; "Revy" é o agente. Trava o que a pessoa vê e os nomes que não podem mudar.
+// Product is called "Revy Agents"; "Revy" is the agent. Pins what person sees and names that cannot change.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
@@ -9,7 +9,7 @@ const ler = (arquivo) => readFileSync(join(RAIZ, arquivo), "utf8");
 const titulos = (pasta) => readdirSync(join(RAIZ, pasta)).filter((f) => f.endsWith(".html"))
   .flatMap((f) => [...ler(`${pasta}/${f}`).matchAll(/<title>([^<]*)<\/title>/g)].map((m) => [f, m[1]]));
 
-test("os títulos de página levam o nome do produto", () => {
+test("page titles carry product name", () => {
   for (const [pagina, titulo] of titulos("site/publico")) assert.match(titulo, /· Revy Agents$/, pagina);
   for (const [pagina, titulo] of titulos("desktop/paginas")) assert.equal(titulo, "Revy Agents", pagina);
   const app = JSON.parse(ler("site/publico/manifest.webmanifest"));
@@ -19,8 +19,8 @@ test("os títulos de página levam o nome do produto", () => {
   }
 });
 
-// Trocar o productName muda a pasta de dados (%APPDATA%\Revy), o executável e o Revy.app de quem já instalou.
-test("o app de desktop mostra o nome novo sem mudar a identidade da instalação", { skip: !existsSync(join(RAIZ, "desktop")) }, () => {
+// Changing productName changes data folder (%APPDATA%\Revy), executable and Revy.app of who already installed.
+test("desktop app shows new name without changing install identity", { skip: !existsSync(join(RAIZ, "desktop")) }, () => {
   const pacote = JSON.parse(ler("desktop/package.json"));
   assert.deepEqual([pacote.productName, pacote.build.productName, pacote.build.appId], ["Revy", "Revy", "com.revy.desktop"]);
   assert.equal(pacote.build.nsis.shortcutName, "Revy Agents");

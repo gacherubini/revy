@@ -1,14 +1,14 @@
-// O que um repo do GitHub pode ter e o clone comum não trata: nenhum commit, branch padrão com outro nome, submódulo, Git LFS e as
-// pastas que a instalação de dependência cria. Quem chama é o ciclo.mjs, com o `git` dele (travas, ambiente por allowlist).
-// `git(cwd, args, env, { rede })` roda no clone; `gitWt(e, args, env, { rede })`, na worktree da conversa.
+// What a GitHub repo may have that the ordinary clone does not handle: no commit, a default branch with another name, submodule, Git LFS and the
+// folders dependency installation creates. ciclo.mjs is the caller, with its `git` (locks, allowlisted environment).
+// `git(cwd, args, env, { rede })` runs in the clone; `gitWt(e, args, env, { rede })`, in the conversation worktree.
 import { appendFileSync, existsSync, lstatSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, join, posix, resolve } from "node:path";
 
 const linhas = (t) => String(t ?? "").split("\n").map((l) => l.trim()).filter(Boolean);
 const curto = (t) => linhas(t).slice(-2).join(" ").slice(-300);
 
-// A branch padrão do origin. O `set-head --auto` pergunta ao GitHub: sem ele, um clone feito com o repo vazio não tem origin/HEAD,
-// e o de um repo que trocou de padrão segue apontando para a antiga.
+// origin's default branch. `set-head --auto` asks GitHub: without it, a clone made while the repo was empty has no origin/HEAD,
+// and that of a repo that switched defaults keeps pointing to the old one.
 export async function acharPadrao(git, dir, { rede = true } = {}) {
   if (rede) await git(dir, ["remote", "set-head", "origin", "--auto"], {}, { rede: true });
   const existe = async (b) => (await git(dir, ["rev-parse", "--verify", "--quiet", `refs/remotes/origin/${b}`])).status === 0;
@@ -22,7 +22,7 @@ export async function acharPadrao(git, dir, { rede = true } = {}) {
   return todas.length === 1 ? todas[0] : doOrigin || doClone || "main";
 }
 
-// O repo não tem commit nenhum? Só com a resposta do GitHub: sem rede, a pergunta falha e ele não é dado por vazio.
+// Does the repo have no commit at all? Only with GitHub's answer: without network the question fails and it is not taken as empty.
 export async function estaVazio(git, dir) {
   const local = await git(dir, ["for-each-ref", "--count=1", "refs/remotes/origin"]);
   if (local.status !== 0 || local.stdout.trim()) return false;
@@ -30,8 +30,8 @@ export async function estaVazio(git, dir) {
   return r.status === 0 && !r.stdout.trim();
 }
 
-// O primeiro commit (um README com o nome do repo) na branch padrão, para o card ter de onde sair e a PR ter base. Nunca força: se
-// outro commit chegou antes, vale o dele. Quem chama já conferiu o destino.
+// The first commit (a README with the repo name) on the default branch, so the card has somewhere to start and the PR a base. Never forces: if
+// another commit arrived first, that one stands. The caller has already checked the destination.
 export async function semear(git, dir, { padrao, nome, autor }) {
   const fazer = async (args, env, opcoes) => {
     const r = await git(dir, args, env, opcoes);
@@ -49,14 +49,14 @@ export async function semear(git, dir, { padrao, nome, autor }) {
   await git(dir, ["remote", "set-head", "origin", padrao]);
 }
 
-// ---- Pastas de instalação e de build: fora do `git add -A` do card, mesmo que o .gitignore do repo não as cite (projeto novo).
+// ---- Install and build folders: out of the card's `git add -A`, even if the repo's .gitignore does not list them (new project).
 const SEMPRE = ["node_modules", ".venv", "__pycache__", ".pytest_cache", ".ruff_cache", ".tox", ".nox", "*.egg-info", ".gradle", ".bundle"];
 const POR_MANIFESTO = [
   [/^(?:Cargo\.toml|pom\.xml)$/, ["target"]], [/^composer\.json$/, ["vendor"]], [/^Gemfile$/, ["vendor/bundle"]], [/^mix\.exs$/, ["_build", "deps"]],
   [/^build\.gradle(?:\.kts)?$/, ["build"]], [/\.(?:cs|fs|vb)proj$/, ["bin", "obj"]], [/^\.yarnrc\.yml$/, [".yarn/install-state.gz", ".yarn/unplugged"]],
 ];
 const SEGURO = /^[\w@+., /-]+$/;
-// `rastreados` e `novos`: caminhos do repo. Pasta em que o repo já guarda arquivo (vendor/ do Go, node_modules de uma Action) não entra.
+// `rastreados` and `novos`: repo paths. A folder where the repo already keeps files (Go's vendor/, an Action's node_modules) does not get in.
 export function pastasParaIgnorar(rastreados, novos = []) {
   const noNome = (nome) => { const re = new RegExp(`(?:^|/)${nome.replace(/[.+]/g, "\\$&").replace("*", "[^/]*")}/`); return rastreados.some((f) => re.test(f)); };
   const saida = SEMPRE.filter((n) => !noNome(n));
@@ -69,7 +69,7 @@ export function pastasParaIgnorar(rastreados, novos = []) {
   }
   return saida;
 }
-// No info/exclude do clone (fora da árvore do repo): vale para todas as worktrees e nunca vai num commit. Só acrescenta.
+// In the clone's info/exclude (outside the repo tree): applies to all worktrees and never goes into a commit. Only appends.
 export async function ignorarInstalacao(git, gitWt, e) {
   const listar = async (args) => { const r = await gitWt(e, ["ls-files", "-z", ...args]); if (r.status !== 0) throw new Error(curto(r.stderr)); return r.stdout.split("\0").filter(Boolean); };
   try {
@@ -83,13 +83,13 @@ export async function ignorarInstalacao(git, gitWt, e) {
   } catch (x) { console.warn(`git: não atualizei o info/exclude de ${e.principal}: ${x?.message ?? x}`); }
 }
 
-// ---- Submódulos e LFS: vêm depois da worktree. O que não vem não segura o card; volta como { texto, ingles } para o dono e a PR.
+// ---- Submodules and LFS: come after the worktree. What does not come does not hold the card; returns as { texto, ingles } for the owner and the PR.
 const POR_HTTPS = ["-c", "url.https://github.com/.insteadOf=git@github.com:", "-c", "url.https://github.com/.insteadOf=ssh://git@github.com/"];
 const temLfs = async (gitWt, e) => (await gitWt(e, ["grep", "-q", "filter=lfs", "--", ".gitattributes", ":(glob)**/.gitattributes"])).status === 0;
 
 export async function trazerOQueFalta(git, gitWt, e) {
   const faltas = [];
-  // O motivo do git (caminho, URL) fica no log do servidor.
+  // git's reason (path, URL) stays in the server log.
   const faltou = (r, texto, ingles) => { console.warn(`git: ${e.principal}: ${curto(r.stderr)}`); faltas.push({ texto, ingles }); };
   if (existsSync(join(e.worktree, ".gitmodules"))) {
     const r = await gitWt(e, [...POR_HTTPS, "submodule", "update", "--init", "--recursive"], {}, { rede: true });
@@ -99,7 +99,7 @@ export async function trazerOQueFalta(git, gitWt, e) {
     const tem = await git(e.principal, ["lfs", "version"]);
     if (tem.status !== 0) faltas.push({ texto: "Este repo guarda arquivos grandes no Git LFS, e o git-lfs não está instalado aqui: eles ficaram só como ponteiro.", ingles: "This repo uses Git LFS and git-lfs is not installed on this machine; large files were left as pointers." });
     else {
-      // Os filtros na config do clone: sem eles, o arquivo baixado pareceria mudado e entraria inteiro no commit.
+      // The filters in the clone config: without them, the downloaded file would look changed and go whole into the commit.
       await git(e.principal, ["lfs", "install", "--local", "--skip-repo"]);
       const r = await gitWt(e, ["lfs", "pull"], {}, { rede: true });
       if (r.status !== 0) faltou(r, "Não consegui baixar os arquivos do Git LFS deste repo: eles ficaram só como ponteiro.", "This repo's Git LFS files could not be downloaded; they were left as pointers.");
@@ -108,17 +108,17 @@ export async function trazerOQueFalta(git, gitWt, e) {
   return faltas;
 }
 
-// Os objetos do LFS sobem antes da branch (é o que o hook pre-push faria, e os hooks do repo não rodam aqui). Devolve o erro ou null.
+// LFS objects go up before the branch (which is what the pre-push hook would do, and repo hooks do not run here). Returns the error or null.
 export async function subirLfs(gitWt, e) {
   if (!(await temLfs(gitWt, e)) || (await gitWt(e, ["config", "--get", "filter.lfs.clean"])).status !== 0) return null;
   const r = await gitWt(e, ["lfs", "push", "origin", e.branch], {}, { rede: true });
   return r.status === 0 ? null : `Não consegui enviar os arquivos do Git LFS: ${curto(r.stderr)}`;
 }
 
-// ---- Repo novo no GitHub: sempre privado, na conta do gh do servidor. Nada aqui apaga nem torna público.
+// ---- New repo on GitHub: always private, in the server gh account. Nothing here deletes or makes public.
 export const NOME_DE_REPO = /^[A-Za-z0-9_][A-Za-z0-9._-]{0,99}$/;
 const NAO_EXISTE = /Could not resolve to a Repository|HTTP 404|Not Found/i;
-// `gh(args)`; devolve { ok, slug }, { existe: slug } ou { erro }.
+// `gh(args)`; returns { ok, slug }, { existe: slug } or { erro }.
 export async function criarRepoPrivado(gh, { conta, nome }) {
   if (!conta) return { erro: "O gh do servidor não disse de quem é a conta do GitHub." };
   if (!NOME_DE_REPO.test(String(nome)) || String(nome).includes("..") || /\.git$/i.test(nome)) return { erro: `Nome de repo inválido: ${nome}.` };

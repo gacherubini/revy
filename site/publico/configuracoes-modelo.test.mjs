@@ -4,14 +4,14 @@ import { LINKS, placar, pronto, estadoTxt, livreDe, botSugerido, contaNoPlacar, 
 
 const base = () => ({ claude: { disponivel: true, logado: true, contas: [{ nome: 'pessoal', estado: 'logado', uso: 0.37 }] }, deepseek: { via: null }, composio: { ligada: false }, github: { gh: true, logado: false, conta: null } });
 
-test('placar: conta os quatro e aponta o primeiro que falta', () => {
+test('scoreboard: counts four and points first missing', () => {
   assert.deepEqual(placar(base()), { prontos: 1, total: 4, falta: 'deepseek' });
   const tudo = { ...base(), deepseek: { via: 'opencode-go' }, composio: { ligada: true }, github: { gh: true, logado: true, conta: 'x', agentes: { ligado: true, conta: '@x' } } };
   assert.deepEqual(placar(tudo), { prontos: 4, total: 4, falta: null });
   assert.deepEqual(placar({}), { prontos: 0, total: 4, falta: 'claude' });
 });
 
-test('placar: Claude fora do painel não conta; o GitHub sem gh conta pelo acesso dos agentes', () => {
+test('scoreboard: Claude off dashboard not counted; GitHub without gh counts by agents access', () => {
   const c = { ...base(), claude: { disponivel: false, logado: false }, github: { gh: false, logado: false } };
   assert.equal(contaNoPlacar('claude', c), false); assert.equal(contaNoPlacar('github', c), true);
   assert.deepEqual(placar(c), { prontos: 0, total: 3, falta: 'deepseek' });
@@ -19,7 +19,7 @@ test('placar: Claude fora do painel não conta; o GitHub sem gh conta pelo acess
   assert.equal(pronto('github', comAgentes), true, 'sem o gh aqui, o acesso do Desenvolvedor não segura o passo');
 });
 
-test('GitHub: pronto só com os dois acessos, e a linha diz qual falta', () => {
+test('GitHub: ready only with both accesses, line says which missing', () => {
   const cfg = (dev, ag, ligada = true) => ({ composio: { ligada }, github: { gh: true, logado: dev, conta: dev ? 'bruno-dev' : null, agentes: { ligado: ag, conta: ag ? '@bruno-dev' : null } } });
   assert.deepEqual(partesDoGithub(cfg(false, false)), { dev: 'falta', agentes: 'falta' });
   assert.equal(pronto('github', cfg(true, false)), false);
@@ -29,23 +29,23 @@ test('GitHub: pronto só com os dois acessos, e a linha diz qual falta', () => {
   assert.equal(estadoTxt('github', cfg(true, false)), 'Falta o acesso dos agentes');
   assert.equal(estadoTxt('github', cfg(false, true)), 'Falta o acesso do Desenvolvedor');
   assert.equal(estadoTxt('github', cfg(true, true)), 'Conectado · bruno-dev');
-  // Sem a Composio ligada, a conta GitHub que sobrou na lista não vale: os agentes não chegam nela.
+  // Without Composio connected, leftover GitHub account in list does not count: agents do not reach it.
   assert.deepEqual(partesDoGithub(cfg(true, true, false)), { dev: 'pronto', agentes: 'sem-composio' });
   assert.equal(pronto('github', cfg(true, true, false)), false);
-  // Só os agentes, sem o gh aqui: o nome vem da conta da Composio, sem o @.
+  // Agents only, without gh here: name comes from Composio account, without @.
   assert.equal(estadoDoGithub({ composio: { ligada: true }, github: { gh: false, agentes: { ligado: true, conta: '@bruno-dev' } } }), 'Conectado · bruno-dev');
-  // Servidor antigo, sem `agentes`: o GitHub não aparece pronto pela metade.
+  // Old server, without `agentes`: GitHub does not show ready by half.
   assert.equal(pronto('github', { composio: { ligada: true }, github: { gh: true, logado: true, conta: 'x' } }), false);
 });
 
-test('opcionais: Telegram pareado e WhatsApp ligado', () => {
+test('optional: paired Telegram and connected WhatsApp', () => {
   assert.equal(pronto('telegram', {}, { telegram: 'pareado' }), true);
   assert.equal(pronto('telegram', {}, {}), false);
   assert.equal(pronto('whatsapp', {}, { whatsapp: 'ligada' }), true);
   assert.equal(pronto('whatsapp', {}, { whatsapp: 'desconectada' }), false);
 });
 
-test('estado de cada linha do Resumo', () => {
+test('state of each Summary line', () => {
   const c = base();
   assert.equal(estadoTxt('claude', c), '1 conta');
   assert.equal(estadoTxt('deepseek', c), 'Falta a chave');
@@ -56,11 +56,11 @@ test('estado de cada linha do Resumo', () => {
   assert.equal(estadoTxt('telegram', {}, { telegram: 'pareado' }), 'Pareado');
 });
 
-test('livre nas 5 horas', () => {
+test('free in 5 hours', () => {
   assert.equal(livreDe(0.37), 63); assert.equal(livreDe(0), 100); assert.equal(livreDe(1.2), 0); assert.equal(livreDe(null), null);
 });
 
-test('bot sugerido: nome com o primeiro nome do dono e o @ com o sufixo do servidor, até 32 letras', () => {
+test('suggested bot: name with owner first name, @ with server suffix, up to 32 letters', () => {
   assert.deepEqual(botSugerido({ agente: 'Revy', dono: 'Bruno Lima', usuario: 'revy_ab12_bot' }), { nome: 'Revy do Bruno', usuario: 'revy_bruno_ab12_bot' });
   assert.deepEqual(botSugerido({ agente: 'Revy', dono: 'João', usuario: 'revy_ab12_bot' }).usuario, 'revy_joao_ab12_bot');
   const longo = botSugerido({ agente: 'Revy', dono: 'Maximilianoalexandresantos', usuario: 'revy_ab12_bot' }).usuario;
@@ -68,7 +68,7 @@ test('bot sugerido: nome com o primeiro nome do dono e o @ com o sufixo do servi
   assert.deepEqual(botSugerido({ agente: 'Revy', dono: '', usuario: 'revy_ab12_bot' }), { nome: 'Revy', usuario: 'revy_ab12_bot' });
 });
 
-test('os links dos botões "Abrir…" ficam num objeto só', () => {
+test('"Abrir…" button links in one object', () => {
   assert.equal(LINKS.github, 'https://github.com/login/device');
   assert.equal(LINKS.botfather, 'https://t.me/BotFather');
   assert.ok(Object.isFrozen(LINKS));

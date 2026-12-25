@@ -4,7 +4,7 @@ import { acharPR, conferirPR } from './pr-existente.mjs';
 
 const SLUG = 'AcmeLabs/caixa-de-ferramentas';
 
-test('acharPR: "PR #123", "pr 123", link do mesmo repo; número solto ou link de outro repo não', () => {
+test('acharPR: "PR #123", "pr 123", same repo link; loose number or other repo link no', () => {
   assert.equal(acharPR('na PR #123 corrige x', SLUG), 123);
   assert.equal(acharPR('mexe na pr 45 por favor', SLUG), 45);
   assert.equal(acharPR('pull request #7', SLUG), 7);
@@ -29,7 +29,7 @@ function gh({ pr = {}, login = 'gustavocardoso', protegida = false } = {}) {
   return { chamadas, executar };
 }
 
-test('conferirPR: só PR aberta, do Gustavo, do próprio repo e com head não protegida', async () => {
+test('conferirPR: only open PR, Gustavo\'s, from repo itself and unprotected head', async () => {
   const ok = await conferirPR({ slug: SLUG, numero: 45, ...gh() });
   assert.deepEqual(ok, { ok: true, numero: 45, head: 'feat/x', base: 'main', url: 'https://github.com/AcmeLabs/caixa-de-ferramentas/pull/45' });
   const casos = [

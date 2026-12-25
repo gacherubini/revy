@@ -1,20 +1,20 @@
-// Nomes por VPS: o motor é o mesmo para todo cliente, e o que muda de máquina para máquina (prefixo dos serviços,
-// projeto do banco, pasta de dados, prefixo das branches) vem de config/cliente.json no workspace. Sem o arquivo,
-// valem os padrões genéricos. Campo inválido vale o padrão e vira erro no log do mês; ler nunca lança.
-// `ocultar` tira do painel o que o cliente não usa: as telas listadas em OCULTAVEIS somem do menu e a rota dá 404; "telegram"
-// sai do mapa e da Saúde (cliente que não fala pelo Telegram).
-// `terminal: false` tira o shell do dono: sem exec/process/Code Mode no agente, arquivos só na área privada e sem
-// Claude Code no Chat. Para rodar fora de uma VPS dedicada (o PC do cliente), onde o shell lê o disco todo.
-// `claudeSemTerminal: true` (app de desktop) devolve o Claude Code ao Chat mesmo com `terminal: false`, sem Bash e com
-// arquivos só na worktree da conversa e na pasta do agente (claudeNoChat; o modo sai em site/servidor/claude-code.mjs).
-// `local: true` marca a instalação no PC do cliente (sem VPS); `perfil` é o nome do perfil do OpenClaw (`~/.openclaw-<perfil>`),
-// que BRAIN_PERFIL, quando existe, sobrepõe; menos nos serviços da instalação local (ops/operacao/servico.mjs).
-// `repos` (ops/claude-code/so-leitura.mjs e repos.mjs): `soLeitura` são repos `dono/nome` de terceiros que o chat só lê (push
-// desligado, sem gh, fetch pelo servidor); `donos` são as contas cujos repos a conversa comum aceita. Vazio, nos dois: nenhum
-// repo só leitura, e qualquer `dono/nome` válido que o gh/git da pessoa clone.
-// `esperarTestes: true` (canal `main`, pastas separadas): o commit só sobe com o `testes.yml` verde no GitHub, sem a espera de 10 min.
-// `voltarSozinho: true` (pastas separadas): o deploy que derruba o painel ou o gateway volta ao commit anterior. ops/operacao/deploy.mjs.
-// `modulos` liga as peças da fase 2, uma a uma ({ "pessoas": true }); o que não está lá, ou não é true, fica desligado.
+// Per-VPS names: the engine is the same for every client, and what changes from machine to machine (service prefix,
+// database project, data folder, branch prefix) comes from config/cliente.json in the workspace. Without the file,
+// generic defaults apply. An invalid field takes the default and becomes an error in the monthly log; reading never throws.
+// `ocultar` removes from the dashboard what the client does not use: screens listed in OCULTAVEIS leave the menu and the route returns 404; "telegram"
+// leaves the map and Health (a client that does not talk over Telegram).
+// `terminal: false` removes the owner's shell: no exec/process/Code Mode on the agent, files only in the private area and no
+// Claude Code in the Chat. For running outside a dedicated VPS (the client's PC), where the shell reads the whole disk.
+// `claudeSemTerminal: true` (desktop app) gives Claude Code back to the Chat even with `terminal: false`, without Bash and with
+// files only in the conversation's worktree and the agent's folder (claudeNoChat; the mode is set in site/servidor/claude-code.mjs).
+// `local: true` marks an installation on the client's PC (no VPS); `perfil` is the OpenClaw profile name (`~/.openclaw-<perfil>`),
+// which BRAIN_PERFIL, when present, overrides; except in the local installation's services (ops/operacao/servico.mjs).
+// `repos` (ops/claude-code/so-leitura.mjs and repos.mjs): `soLeitura` are third-party `owner/name` repos the chat only reads (push
+// disabled, no gh, fetch done by the server); `donos` are the accounts whose repos a regular conversation accepts. Both empty: no
+// read-only repo, and any valid `owner/name` that the person's gh/git can clone.
+// `esperarTestes: true` (channel `main`, separate folders): the commit only goes out with `testes.yml` green on GitHub, without the 10 min wait.
+// `voltarSozinho: true` (separate folders): a deploy that takes down the dashboard or the gateway rolls back to the previous commit. ops/operacao/deploy.mjs.
+// `modulos` turns on the phase 2 pieces, one by one ({ "pessoas": true }); anything not there, or not true, stays off.
 import { readFileSync } from "node:fs";
 import { join, posix } from "node:path";
 import { registrarErro } from "./erros.mjs";
@@ -24,7 +24,7 @@ import { FUSO_PADRAO, fusoValido } from "./fuso.mjs";
 export const MODULOS = Object.freeze([
   "pessoas", "fila", "whatsapp", "telegramMultipessoa", "memoriaProjetos", "coletaFontes",
   "entrevista", "voz", "rotinas", "promocaoMemoria", "contasClaude", "desenvolvedor", "telegramAgentes", "subagentes",
-  // Ligado pelo painel quando alguém conecta o próprio WhatsApp (ops/conexoes/whatsapp-pessoal); `false` escrito à mão esconde a conexão.
+  // Turned on by the dashboard when someone connects their own WhatsApp (ops/conexoes/whatsapp-pessoal); `false` written by hand hides the connection.
   "whatsappPessoal", "rotinasEvento", "guardarSkill", "prospeccao",
   // Agent that watches a public GitHub repository (ops/open-source).
   "openSource",
@@ -49,19 +49,19 @@ export const PADRAO_CLIENTE = Object.freeze({
   local: false,
   perfil: null,
   idioma: "pt",
-  // Quem lê o fuso é ops/comum/fuso.mjs. null: instalação nova, à espera do fuso do aparelho do dono (site/publico/fuso.mjs).
+  // The timezone reader is ops/comum/fuso.mjs. null: new installation, waiting for the timezone of the owner's device (site/publico/fuso.mjs).
   fuso: FUSO_PADRAO,
   modulos: Object.freeze({}),
   repos: Object.freeze({ soLeitura: Object.freeze([]), donos: Object.freeze([]) }),
-  // `donosMain`: donos cujo card pode ir direto na main; `orgsBarradas`: donos que nunca vão; `qaBarrado`: repos cujo card trava
-  // ao chegar no QA (decisão 1 de 10 dez: um repo só leitura espera o ambiente de teste). Vazios no padrão: o cliente diz.
-  // `sensivel` (opcional): prefixos de caminho que, mexidos por um card, pedem a conferência completa (ops/esteira/nivel.mjs).
+  // `donosMain`: owners whose card can go straight to main; `orgsBarradas`: owners that never do; `qaBarrado`: repos whose card stops
+  // when it reaches QA (decision 1 of 10 Dec: a read-only repo waits for the test environment). Empty by default: the client says.
+  // `sensivel` (optional): path prefixes that, when touched by a card, call for the full check (ops/esteira/nivel.mjs).
   esteira: Object.freeze({ donosMain: Object.freeze([]), orgsBarradas: Object.freeze([]), qaBarrado: Object.freeze([]) }),
 });
 
 const texto = (v) => typeof v === "string" && v.trim() !== "";
 const listaDeTextos = (v) => Array.isArray(v) && v.every(texto);
-// Mesmo formato do `repoValido` da esteira (sem importar a esteira aqui): dono do GitHub e nome sem "..", sem "-" na frente.
+// Same format as the pipeline's `repoValido` (without importing the pipeline here): GitHub owner and name without "..", without a leading "-".
 const SLUG = /^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?\/[A-Za-z0-9._][A-Za-z0-9._-]*$/;
 const DONO = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$/;
 const slugs = (v) => Array.isArray(v) && v.every((s) => typeof s === "string" && SLUG.test(s) && !s.includes("..") && s.split("/")[1] !== ".");
@@ -94,17 +94,17 @@ const copiarEsteira = (v) => ({ donosMain: [...v.donosMain], orgsBarradas: [...v
 export function lerCliente(raiz = raizDoWorkspace(), { registrar = registrarErro } = {}) {
   const { cliente, problemas } = analisarCliente(raiz);
   for (const { frase } of problemas) {
-    try { registrar(raiz, { origem: "agente", tipo: "cliente-invalido", frase, unico: true }); } catch { /* log indisponível */ }
+    try { registrar(raiz, { origem: "agente", tipo: "cliente-invalido", frase, unico: true }); } catch { /* log unavailable */ }
   }
   return cliente;
 }
 
-// O que está errado no config/cliente.json, um item por campo trocado pelo padrão ({ campo, frase }); `campo` é "arquivo"
-// quando o arquivo inteiro não serve. Sem arquivo não é problema. O vigia e a Saúde do painel leem isto (ops/operacao/vigia.mjs).
+// What is wrong in config/cliente.json, one item per field replaced by the default ({ campo, frase }); `campo` is "arquivo"
+// when the whole file is unusable. No file is not a problem. The watchdog and the dashboard's Health read this (ops/operacao/vigia.mjs).
 export const problemasDoCliente = (raiz = raizDoWorkspace()) => analisarCliente(raiz).problemas;
 
-// O problema em linguagem de gente, com o arquivo e o campo. `repos` e o arquivo ilegível vêm antes: com eles a trava dos repos
-// só leitura fica desligada (repos.soLeitura vazio), e isso é segurança.
+// The problem in plain words, with the file and the field. `repos` and an unreadable file come first: with them the lock on read-only
+// repos is off (repos.soLeitura empty), and that is security.
 const CONSEQUENCIA = {
   repos: "a trava dos repos só leitura está desligada",
   esteira: "as regras da esteira (o que vai direto na main, o que nunca vai, o que trava no QA) voltaram ao padrão",
@@ -156,18 +156,18 @@ function lerModulos(bruto, avisar) {
   return ligados;
 }
 
-// O Chat tem Claude Code: com shell (terminal) ou no modo sem shell do app de desktop.
+// The Chat has Claude Code: with a shell (terminal) or in the desktop app's no-shell mode.
 export const claudeNoChat = (c) => c.terminal === true || c.claudeSemTerminal === true;
 
 export const moduloLigado = (nome, raiz = raizDoWorkspace()) => lerCliente(raiz).modulos[nome] === true;
 
 export const containerDoBanco = (c) => `${c.projetoBanco}-banco-1`;
 export const pastaNavegador = (c, casa) => posix.join(casa, c.pastaDados, "navegador");
-// Pasta de trabalho do agente de Prospecção: busca, prints e prévias, fora do git.
+// Working folder of the Prospecting agent: search, screenshots and previews, outside git.
 export const pastaDaProspeccao = (c, casa, agente) => posix.join(casa, c.pastaDados, "prospeccao", agente);
 export const pastaNavegadorClaudeCode = (c, casa) => posix.join(casa, c.pastaDados, "navegador-claude-code");
 
-// Perfil do OpenClaw desta instalação: BRAIN_PERFIL, senão o do cliente.json, senão vazio (perfil padrão).
+// OpenClaw profile of this installation: BRAIN_PERFIL, otherwise cliente.json's, otherwise empty (default profile).
 export function perfilDoOpenClaw({ env = process.env, raiz } = {}) {
   return env.BRAIN_PERFIL || lerCliente(raiz ?? raizDoWorkspace({ env })).perfil || "";
 }

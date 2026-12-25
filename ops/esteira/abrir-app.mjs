@@ -1,11 +1,11 @@
-// O "Abrir o app" do card que entrou na main: traz o código da main, prepara, sobe o app e diz quando ele responde. Um app por vez na
-// instalação. Quem mostra o app ao navegador é o site/servidor/porta-dos-apps.mjs; aqui ele só atende em loopback, numa porta que o painel escolhe.
+// The "Open the app" of a card that entered main: brings main's code, prepares it, starts the app and says when it answers. One app at a time in the
+// installation. Who shows the app to the browser is site/servidor/porta-dos-apps.mjs; here it only listens on loopback, on a port the dashboard picks.
 //
-// O que roda é código que o modelo escreveu, como nos testes do card (checagem.mjs), e com as mesmas cercas: ambiente por allowlist, sem
-// chave nem endereço de banco; no Linux com systemd, um scope próprio com teto de memória; fora dele, um grupo de processos. O checkout é
-// só deste app (estado/apps/<repo>/codigo): os dados que ele grava ficam entre uma abertura e outra, e nada volta para o repo.
+// What runs is code the model wrote, as in the card tests (checagem.mjs), and with the same fences: allowlisted environment, without
+// key or database address; on Linux with systemd, its own scope with a memory cap; outside it, a process group. The checkout belongs
+// only to this app (estado/apps/<repo>/codigo): the data it writes stays between one opening and the next, and nothing goes back to the repo.
 //
-// Um app aberto não conta como trabalho em curso (`ocupacao`): o deploy não espera por ele, e ele fecha junto com o painel.
+// An open app does not count as work in progress (`ocupacao`): the deploy does not wait for it, and it closes with the dashboard.
 import { execFile, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync } from "node:fs";
@@ -33,7 +33,7 @@ import { cabeMais, medirRecursos } from "./recursos.mjs";
 
 export const FASES = Object.freeze(["baixando", "preparando", "ligando", "conferindo"]);
 export const LIMITES = Object.freeze({ buscar: 2 * 60_000, preparar: 10 * 60_000, ligar: 2 * 60_000, erroSeguido: 15_000, parado: 30 * 60_000, sair: 3000 });
-// O que é do computador, e não do app: pedir ao Desenvolvedor não resolveria.
+// What belongs to the computer, not the app: asking the Developer would not solve it.
 const SEM_CONSERTO = new Set(["memoria", "internet", "disco", "baixar", "ferramenta"]);
 const MAX_SAIDA = 8000, LER_POR_VEZ = 512 * 1024, FOLGA_MS = 100;
 const SERVIR_PASTA = fileURLToPath(new URL("./servir-pasta.mjs", import.meta.url));
@@ -43,7 +43,7 @@ const NAO_ACHOU = /(?:^|[\s:])([\w.+-]{1,40}): (?:command )?not found\b/m;
 
 class Falha extends Error { constructor(motivo, x = {}) { super(motivo); Object.assign(this, { motivo, ...x }); } }
 
-// A porta livre que o sistema der, fora das que já têm dono.
+// The free port the system gives, outside those that already have an owner.
 export function portaLivre(fora = []) {
   return new Promise((ok, falha) => {
     const s = createServer();
@@ -52,8 +52,8 @@ export function portaLivre(fora = []) {
   });
 }
 
-// O app responde? Primeiro no 127.0.0.1; o ::1 é para o servidor que escuta em "localhost" e o sistema deu o IPv6 (o Vite, no Windows).
-// { host, status } na resposta, { host } se só aceitou a conexão, null se não há ninguém. `nome`: o Host que o navegador vai usar depois.
+// Does the app answer? First on 127.0.0.1; ::1 is for the server that listens on "localhost" and the system gave IPv6 (Vite, on Windows).
+// { host, status } on a reply, { host } if it only accepted the connection, null if there is nobody. `nome`: the Host the browser will use later.
 function sondarEm(host, porta, caminho, tempo, nome) {
   return new Promise((ok) => {
     let ligou = false, acabou = false;
@@ -69,8 +69,8 @@ async function sondar(porta, caminho, tempo, nome) {
   const r = await sondarEm("127.0.0.1", porta, caminho, tempo, nome);
   return r ?? sondarEm("::1", porta, caminho, tempo, nome);
 }
-// O app atende num endereço que outro computador alcança? Ali não há o bilhete da porta dos apps: a rede inteira o usaria sem entrar.
-// Quem está escutando neste computador aceita na hora; o prazo é para o Windows, que insiste um pouco antes de dizer que não há ninguém.
+// Does the app listen on an address another computer reaches? There is no apps-port ticket there: the whole network would use it without signing in.
+// Whoever is listening on this computer accepts right away; the deadline is for Windows, which insists a little before saying nobody is there.
 export async function atendeNaRede(porta, interfaces = networkInterfaces, prazo = 1000) {
   const enderecos = Object.entries(interfaces()).flatMap(([nome, l]) => l.filter((e) => !e.internal).map((e) => (e.scopeid ? `${e.address}%${process.platform === "win32" ? e.scopeid : nome}` : e.address)));
   const aceita = (host) => new Promise((ok) => {
@@ -81,8 +81,8 @@ export async function atendeNaRede(porta, interfaces = networkInterfaces, prazo 
 }
 
 const taskkill = (pids) => new Promise((ok) => (pids.length ? execFile("taskkill", [...pids.flatMap((p) => ["/PID", String(p)]), "/T", "/F"], { windowsHide: true }, () => ok()) : ok()));
-// Windows: o bash do Git solta da árvore o que um script liga com `exec` ou `&`, e o taskkill /T não alcança. Mas ele guarda o grupo de
-// cada processo e o ambiente com que nasceu em /proc: quem tem a marca diz o grupo, e o grupo diz os pids do Windows. `$1`: a marca.
+// Windows: Git's bash detaches from the tree what a script starts with `exec` or `&`, and taskkill /T does not reach it. But it keeps the group of
+// each process and the environment it was born with in /proc: whoever has the mark says the group, and the group says the Windows pids. `$1`: the mark.
 const DO_GRUPO = `g=" "
 for p in /proc/[0-9]*; do
   e=(); mapfile -d '' -t e < "$p/environ"
@@ -95,15 +95,15 @@ exit 0`;
 const doGrupo = (bash, marca) => new Promise((ok) => execFile(bash, ["-c", DO_GRUPO, "revy", marca], { timeout: 10_000, windowsHide: true }, (e, saida) => ok(String(saida ?? "").split(/\s+/).map(Number).filter((n) => n > 0 && n !== process.pid))));
 
 /**
- * O que ficou vivo de uma abertura, achado pela marca no ambiente com que nasceu: no Linux, qualquer processo, mesmo fora do grupo; no
- * Windows, o grupo do bash. A marca é sorteada a cada abertura, então processo de outro nunca passa.
+ * What stayed alive from an opening, found by the mark in the environment it was born with: on Linux, any process, even outside the group; on
+ * Windows, the bash group. The mark is drawn on each opening, so another's process never passes.
  */
 export async function matarSobras(marca, plataforma = process.platform) {
   if (plataforma === "linux") {
     let pids = [];
     try { pids = readdirSync("/proc").filter((p) => /^\d+$/.test(p)); } catch { return; }
     for (const p of pids) {
-      try { if (Number(p) !== process.pid && readFileSync(`/proc/${p}/environ`, "latin1").split("\0").includes(`REVY_APP=${marca}`)) process.kill(Number(p), "SIGKILL"); } catch { /* de outro usuário, ou já saiu */ }
+      try { if (Number(p) !== process.pid && readFileSync(`/proc/${p}/environ`, "latin1").split("\0").includes(`REVY_APP=${marca}`)) process.kill(Number(p), "SIGKILL"); } catch { /* of another user, or already gone */ }
     }
   } else if (plataforma === "win32") {
     const bash = acharBash();
@@ -111,9 +111,9 @@ export async function matarSobras(marca, plataforma = process.platform) {
   }
 }
 
-// O app aberto agora: { pid, marca }. É por ele que se acha o que um painel que caiu deixou vivo.
+// The app open now: { pid, marca }. It is how what a crashed dashboard left alive is found.
 const arquivoDoAberto = (raiz) => join(pastaApps(raiz), "aberto.json");
-/** Fecha o app que um painel que já não existe deixou aberto. `seguir()`: false quando já há outro no registro. */
+/** Closes the app a dashboard that no longer exists left open. `seguir()`: false when there is already another in the registry. */
 export async function fecharOQueFicou(raiz, { matarOrfao = null, seguir = () => true } = {}) {
   const r = lerJson(arquivoDoAberto(raiz));
   if (!ehObjeto(r) || typeof r.marca !== "string") return;
@@ -122,14 +122,14 @@ export async function fecharOQueFicou(raiz, { matarOrfao = null, seguir = () => 
   if (seguir()) rmSync(arquivoDoAberto(raiz), { force: true });
 }
 
-// Sobe um comando e devolve { acabou, saida(), matar() }. `acabou` resolve com { codigo, semMemoria } e nunca rejeita.
+// Starts a command and returns { acabou, saida(), matar() }. `acabou` resolves with { codigo, semMemoria } and never rejects.
 function ligarComando({ comando, direto = null, cwd, env, marca, aoProcesso, escopo = {}, tempoDeSair = LIMITES.sair, matarPids = taskkill }) {
   const win = process.platform === "win32", bash = win ? acharBash() : null;
-  // A marca na linha de comando prova, na próxima subida do painel, que o pid ainda é deste app. As chaves seguram o shell vivo com ele.
+  // The mark on the command line proves, on the dashboard's next start, that the pid is still this app's. The braces keep the shell alive with it.
   const texto = `: revy-app ${marca}\n{ ${comando}\n}\nexit $?`;
   const c = comandoNoEscopo({ bin: direto?.bin ?? (win ? bash ?? "cmd.exe" : "/bin/sh"), args: direto?.args ?? (win && !bash ? ["/d", "/s", "/c", comando] : ["-c", texto]), ambiente: env, ...escopo });
   let saida = "", fim = null, filho = null, matando = null;
-  // Só o fim da saída interessa. O app que escreve sem parar enche o cano e espera a folga: lido na velocidade dele, tomaria o painel.
+  // Only the end of the output matters. The app that writes without stopping fills the pipe and waits for room: read at its pace, it would take over the dashboard.
   let lido = 0;
   const guardar = (d) => { saida = (saida + d.slice(-MAX_SAIDA)).slice(-MAX_SAIDA); };
   const ler = (d) => {
@@ -139,7 +139,7 @@ function ligarComando({ comando, direto = null, cwd, env, marca, aoProcesso, esc
     for (const s of [filho.stdout, filho.stderr]) s.pause();
     setTimeout(() => { for (const s of [filho.stdout, filho.stderr]) s.resume(); }, FOLGA_MS).unref();
   };
-  // Enquanto o Node não viu o processo sair, o Windows não dá o pid dele a outro.
+  // While Node has not seen the process exit, Windows does not give its pid to another.
   const vivo = () => filho?.pid && filho.exitCode === null && filho.signalCode === null;
   const acabou = new Promise((ok) => {
     let sobra = null;
@@ -148,7 +148,7 @@ function ligarComando({ comando, direto = null, cwd, env, marca, aoProcesso, esc
     if (filho.pid) aoProcesso?.({ pid: filho.pid });
     for (const s of [filho.stdout, filho.stderr]) { s.setEncoding("utf8"); s.on("data", ler); }
     filho.on("error", (e) => { guardar(e.message); concluir(1); });
-    // O comando saiu e algo que ele abriu segura a saída: não espera por ela.
+    // The command exited and something it opened holds the output: do not wait for it.
     filho.on("exit", (codigo) => { sobra = setTimeout(() => concluir(codigo), 1500); });
     filho.on("close", (codigo) => concluir(codigo));
   });
@@ -156,18 +156,18 @@ function ligarComando({ comando, direto = null, cwd, env, marca, aoProcesso, esc
     acabou, saida: () => saida,
     matar: () => (matando ??= (async () => {
       if (filho?.pid) {
-        // O grupo antes da raiz: é ela, viva, que diz o grupo.
+        // The group before the root: it, while alive, is what says the group.
         if (win) { await matarSobras(marca); if (vivo()) await matarPids([filho.pid]); } else {
-          // Primeiro o pedido educado: o app fecha o banco dele antes de sair.
-          try { process.kill(-filho.pid, "SIGTERM"); } catch { /* já saiu */ }
+          // First the polite request: the app closes its database before exiting.
+          try { process.kill(-filho.pid, "SIGTERM"); } catch { /* already exited */ }
           if (!fim) await Promise.race([acabou, new Promise((ok) => { setTimeout(ok, tempoDeSair); })]);
-          try { process.kill(-filho.pid, "SIGKILL"); } catch { /* o grupo já acabou */ }
+          try { process.kill(-filho.pid, "SIGKILL"); } catch { /* the group is already over */ }
         }
       }
-      try { filho?.stdout?.destroy(); filho?.stderr?.destroy(); } catch { /* já fechou */ }
+      try { filho?.stdout?.destroy(); filho?.stderr?.destroy(); } catch { /* already closed */ }
       await c.parar();
     })()),
-    /** Sem esperar nada: o painel está saindo. */
+    /** Without waiting for anything: the dashboard is shutting down. */
     matarJa() { if (win ? vivo() : filho?.pid) matarArvore(filho); c.parar(); },
   };
 }
@@ -175,9 +175,9 @@ function ligarComando({ comando, direto = null, cwd, env, marca, aoProcesso, esc
 const semCores = (t) => String(t ?? "").replace(/\x1b\[[0-9;?]*[A-Za-z]/g, "").replace(/\r(?!\n)/g, "\n");
 
 /**
- * `clonar({ repo, base, sinal })`: a pasta `codigo` com o clone do repo dentro de `base`. `portasFora()`: as portas que o painel usa.
- * `matarOrfao({ pid, marca, nome })`: o de site/servidor/retomar-chat.mjs. `aoFechar(id)`: a abertura acabou (o proxy corta as conexões).
- * `interfaces()`: as redes deste computador (atendeNaRede). `matarPids(pids)`: o taskkill do Windows.
+ * `clonar({ repo, base, sinal })`: the `codigo` folder with the repo clone inside `base`. `portasFora()`: the ports the dashboard uses.
+ * `matarOrfao({ pid, marca, nome })`: that of site/servidor/retomar-chat.mjs. `aoFechar(id)`: the opening is over (the proxy cuts the connections).
+ * `interfaces()`: this computer's networks (atendeNaRede). `matarPids(pids)`: Windows taskkill.
  */
 export function criarAbridor({
   raiz, env = process.env, agora = Date.now, recursos = medirRecursos, limites: outros = {}, escopo = {}, portasFora = () => [], matarOrfao = null, aoFechar = () => {}, segredos = segredosPadrao, interfaces = networkInterfaces, matarPids = taskkill,
@@ -185,7 +185,7 @@ export function criarAbridor({
 }) {
   const limites = { ...LIMITES, ...outros };
   const registro = arquivoDoAberto(raiz);
-  const erros = new Map(); // chave do repo -> { numero, motivo, detalhe, saida, em }
+  const erros = new Map(); // repo key -> { numero, motivo, detalhe, saida, em }
   let atual = null, trava = Promise.resolve(), encerrado = false;
   const emOrdem = (fazer) => { const r = trava.then(fazer); trava = r.catch(() => {}); return r; };
 
@@ -204,7 +204,7 @@ export function criarAbridor({
   }
   const conferir = (v) => { if (v.controle.signal.aborted) throw new Falha("cancelado"); };
 
-  // O código na ponta da main. Sem internet, vale o que já está na pasta.
+  // The code at the tip of main. Without internet, what is already in the folder counts.
   async function trazerCodigo(v) {
     const base = pastaDoApp(raiz, v.repo), codigo = join(base, "codigo"), tinha = existsSync(join(codigo, ".git")), git = gitEm(v.controle.signal);
     mkdirSync(base, { recursive: true });
@@ -220,7 +220,7 @@ export function criarAbridor({
     if (alvo && alvo !== antes) {
       const trocar = () => git(codigo, ["checkout", "--quiet", "--detach", "--force", alvo]);
       let r = await trocar();
-      // O painel caiu no meio de uma troca: a trava que ficou é nossa, porque só daqui sai git nesta pasta.
+      // The dashboard crashed in the middle of a swap: the leftover lock is ours, because only from here does git run in this folder.
       if (r.status !== 0 && /index\.lock/.test(r.stderr)) { rmSync(join(codigo, ".git", "index.lock"), { force: true }); r = await trocar(); }
       conferir(v);
       if (r.status !== 0) throw new Falha(SEM_DISCO.test(r.stderr) ? "disco" : "baixar", { saida: r.stderr });
@@ -230,20 +230,20 @@ export function criarAbridor({
     return { codigo, commit: (await commitDe("HEAD")) ?? alvo };
   }
 
-  // O ambiente do app: o dos testes do card, sem o que é só do Claude Code, com a porta e o endereço que ele deve usar.
-  // BROWSER=true: há app que abre sozinho o próprio endereço, e em localhost:<porta> o servidor dele receberia o cookie do painel. O `true`
-  // do sistema é um navegador que não faz nada; com `none`, que os de JavaScript conhecem, o Python tenta o seguinte e abre.
+  // The app environment: that of the card tests, without what is only Claude Code's, with the port and address it must use.
+  // BROWSER=true: some apps open their own address by themselves, and on localhost:<port> their server would receive the dashboard cookie. The system
+  // `true` is a browser that does nothing; with `none`, which the JavaScript ones know, Python tries the next one and opens.
   function ambienteDoApp(v) {
     const fechado = Object.fromEntries(Object.entries(ambienteDoFilho(env)).filter(([k]) => !k.startsWith("CLAUDE_")));
     return { ...fechado, ...ambienteDasFerramentas(env), PORT: String(v.porta), HOST: "127.0.0.1", BROWSER: "true", PYTHONUNBUFFERED: "1", REVY_APP: v.marca };
   }
   const comPorta = (texto, v) => texto.replaceAll("{porta}", String(v.porta));
   function subir(v, o) {
-    v.proc = ligarComando({ ...o, env: ambienteDoApp(v), marca: v.marca, escopo, tempoDeSair: limites.sair, matarPids, aoProcesso: ({ pid }) => { try { gravarAtomico(registro, JSON.stringify({ pid, marca: v.marca }), 0o600); } catch { /* só não fica registrado */ } } });
+    v.proc = ligarComando({ ...o, env: ambienteDoApp(v), marca: v.marca, escopo, tempoDeSair: limites.sair, matarPids, aoProcesso: ({ pid }) => { try { gravarAtomico(registro, JSON.stringify({ pid, marca: v.marca }), 0o600); } catch { /* it just is not recorded */ } } });
     return v.proc;
   }
 
-  // Por que um comando que acabou não serviu.
+  // Why a command that ended did not work.
   function falhaDoComando(v, r, comando, motivo) {
     const saida = v.proc.saida();
     if (r.semMemoria) return new Falha("semMemoria", { saida });
@@ -267,10 +267,10 @@ export function criarAbridor({
     const semPip = r.codigo !== 0 && preparoSemEnsurepip(v.receita.preparo, v.proc.saida());
     if (semPip) r = await rodarUm(semPip);
     if (r.codigo !== 0) throw falhaDoComando(v, r, v.receita.preparo, "preparo");
-    await v.proc.matar(); // o que o preparo deixou em segundo plano
+    await v.proc.matar(); // what the preparation left in the background
   }
 
-  // Espera o app responder abaixo de 500 na página dele, e só neste computador.
+  // Waits for the app to answer below 500 on its page, and only on this computer.
   async function esperarResponder(v) {
     const ate = agora() + limites.ligar;
     let saiu = null, com500 = 0;
@@ -295,7 +295,7 @@ export function criarAbridor({
     if (!cabeMais(await Promise.resolve(recursos()).catch(() => null), 1)) throw new Falha("memoria");
     conferir(v); mudarFase(v, "baixando");
     const { codigo, commit } = await trazerCodigo(v);
-    if (v.receita.detectada) v.receita = detectarReceita(codigo) ?? v.receita; // o que está no código de agora, não no dia do card
+    if (v.receita.detectada) v.receita = detectarReceita(codigo) ?? v.receita; // what is in the code now, not on the card's day
     v.porta = await portaLivre([8787, 18789, 6080, ...portasFora()]);
     const antes = lerEstado(v.repo).preparado, precisa = Boolean(v.receita.preparo) && (antes?.commit !== commit || antes?.preparo !== v.receita.preparo);
     v.vaiPreparar = precisa;
@@ -317,13 +317,13 @@ export function criarAbridor({
       if (!v.controle.signal.aborted) {
         if (!(e instanceof Falha)) console.error(`Abrir o app: ${v.repo}: ${e?.stack ?? e}`);
         let saida = "";
-        try { saida = mascarar(semCores(e.saida), segredos()).trim(); } catch { /* sem poder mascarar, não guarda */ }
+        try { saida = mascarar(semCores(e.saida), segredos()).trim(); } catch { /* without being able to mask, do not save */ }
         erros.set(v.chave, { numero: v.numero, motivo: e instanceof Falha ? e.motivo : "parou", detalhe: e.detalhe ?? null, saida, em: agora() });
       }
     } finally {
-      // Fora do ar antes de matar: nenhum pedido novo chega a um app que está saindo.
+      // Down before killing: no new request reaches an app that is exiting.
       if (atual === v) atual = null;
-      try { aoFechar(v.id); } catch { /* o proxy já fechou */ }
+      try { aoFechar(v.id); } catch { /* the proxy already closed */ }
       try { await v.proc?.matar(); await matarSobras(v.marca); rmSync(registro, { force: true }); }
       catch (e) { console.error(`Abrir o app: não terminei de fechar ${v.repo}: ${e?.message ?? e}`); }
     }
@@ -333,7 +333,7 @@ export function criarAbridor({
   const relogio = setInterval(() => { if (atual?.fase === "aberto" && agora() - atual.ultimo > limites.parado) fecharAtual(); }, Math.min(60_000, limites.parado));
   relogio.unref();
 
-  // Quanto falta, pelo que cada passo levou da última vez. Sem medida de um passo que ainda vem, não há número para dizer.
+  // How much is left, from what each step took last time. Without a measure of a step still to come, there is no number to say.
   function andamento(v) {
     const tempos = lerEstado(v.repo).tempos ?? {}, i = FASES.indexOf(v.fase), corrido = agora() - v.faseDesde;
     const passos = FASES.filter((f) => f !== "preparando" || v.vaiPreparar || v.fase === f);
@@ -344,7 +344,7 @@ export function criarAbridor({
       total += previsto;
       if (k === i) falta += Math.max(0, previsto - corrido); else if (k > i) falta += previsto;
     }
-    // Sem medida, cada passo vale o mesmo e anda cada vez mais devagar dentro dele.
+    // Without a measure, each step is worth the same and moves ever more slowly inside it.
     const noPasso = Math.max(0, i) + (1 - Math.exp(-Math.max(0, corrido) / 20_000));
     return { passo: Math.max(0, i), progresso: Math.min(0.97, sabe && total > 0 ? 1 - falta / total : noPasso / FASES.length), faltaS: sabe && falta > 0 ? Math.ceil(falta / 1000) : null };
   }
@@ -353,13 +353,13 @@ export function criarAbridor({
 
   return {
     /**
-     * Começa a abrir e volta logo; quem quer saber como vai pergunta a `situacao`. O outro app aberto fecha antes. `nome`: o Host com que o
-     * app vai ser visto (porta-dos-apps.mjs, `onde`); ele só está aberto quando responde a esse.
+     * Starts opening and returns right away; whoever wants to know how it goes asks `situacao`. The other open app closes first. `nome`: the Host the
+     * app will be seen with (porta-dos-apps.mjs, `onde`); it is only open when it answers to that one.
      */
     abrir: ({ repo, numero, nome = null }) => emOrdem(async () => {
       const slug = repoValido(repo), chave = chaveDoRepo(slug);
       if (!slug || encerrado) throw erro(409, "Não consegui abrir o app agora.");
-      // Outro card entrou na main depois: abrir de novo traz o código dele.
+      // Another card entered main later: opening again brings its code.
       if (atual?.chave === chave && atual.numero === numero && !atual.controle.signal.aborted) return;
       const receita = receitaDoRepo(raiz, slug);
       if (!receita || receita.abre === false) throw erro(409, "Ainda não sei como abrir este app.");
@@ -367,30 +367,30 @@ export function criarAbridor({
       erros.delete(chave);
       const controle = new AbortController(), marca = randomUUID(), antes = lerEstado(slug);
       const v = { id: randomUUID(), marca, chave, repo: slug, numero, nome, receita, controle, desde: agora(), fase: null, faseDesde: agora(), gastos: {}, porta: null, host: "127.0.0.1", ultimo: agora(), proc: null,
-        // Palpite até o código chegar: card novo quase sempre traz commit novo.
+        // Guess until the code arrives: a new card almost always brings a new commit.
         vaiPreparar: Boolean(receita.preparo) && antes.numero !== numero,
         cancelou: new Promise((ok) => controle.signal.addEventListener("abort", () => ok(null), { once: true })) };
       atual = v; mudarFase(v, "baixando");
       v.fim = rodarVez(v);
     }),
-    /** Fecha o app deste repo (ou o que estiver aberto, sem `repo`). */
+    /** Closes this repo's app (or whichever is open, without `repo`). */
     parar: ({ repo } = {}) => (repo && atual?.chave !== chaveDoRepo(repo) ? Promise.resolve(false) : fecharAtual()),
-    /** Como está o app deste repo, aberto por este card: { estado: "abrindo" | "aberto" | "erro" | "pronto", ... }. Nunca leva a saída do app. */
+    /** How this repo's app, opened by this card, is doing: { estado: "abrindo" | "aberto" | "erro" | "pronto", ... }. Never carries the app's output. */
     situacao(repo, numero) {
       const chave = chaveDoRepo(repo), e = erroDe(repo, numero);
       if (atual && atual.chave === chave && atual.numero === numero && !atual.controle.signal.aborted) return atual.fase === "aberto" ? { estado: "aberto", acesso: atual.receita.acesso } : { estado: "abrindo", ...andamento(atual) };
       if (e) return { estado: "erro", motivo: e.motivo, ...(e.detalhe && { detalhe: e.detalhe }), arrumar: !SEM_CONSERTO.has(e.motivo) };
       return { estado: "pronto" };
     },
-    /** A saída do app que não abriu, já mascarada: vai ao Desenvolvedor como dado. */
+    /** The output of the app that did not open, already masked: goes to the Developer as data. */
     erroDe,
-    /** Para o proxy: { id, host, porta, caminho } do app aberto, ou null. */
+    /** For the proxy: { id, host, porta, caminho } of the open app, or null. */
     alvo: () => (atual?.fase === "aberto" && !atual.controle.signal.aborted ? { id: atual.id, chave: atual.chave, host: atual.host, porta: atual.porta, caminho: atual.receita.caminho } : null),
-    /** Chegou pedido: os 30 minutos parado contam de novo. */
+    /** A request arrived: the 30 idle minutes count again. */
     tocar(id) { if (atual?.id === id) atual.ultimo = agora(); },
-    /** Na subida: o app que o painel anterior deixou vivo (sem systemd; os scopes já caíram em pararEscoposOrfaos). */
+    /** On startup: the app the previous dashboard left alive (without systemd; the scopes already fell in pararEscoposOrfaos). */
     recuperar: async () => (atual ? undefined : fecharOQueFicou(raiz, { matarOrfao, seguir: () => !atual })),
-    /** O painel está saindo: mata já, sem esperar o app se despedir. */
+    /** The dashboard is shutting down: kill now, without waiting for the app to say goodbye. */
     encerrar() { encerrado = true; clearInterval(relogio); const v = atual; if (v) { v.controle.abort(); v.proc?.matarJa(); } return v?.fim ?? Promise.resolve(); },
   };
 }

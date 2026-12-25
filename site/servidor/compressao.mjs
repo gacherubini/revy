@@ -1,22 +1,22 @@
-// JS, CSS, SVG e fonte do painel saem comprimidos daqui (brotli ou gzip): o en.mjs tem 148 KB e vira ~45. Atrás do
-// Cloudflare a resposta já chegava comprimida ao navegador, mas do servidor até ele ia inteira; no painel sem Cloudflare
-// na frente (rede local, túnel de ssh) ia inteira até o fim.
-// Só o arquivo pedido com o `?v=` de agora: a versão é a chave do guardado, e cada arquivo se comprime uma vez por versão.
-// A página e a /api não passam por aqui: o /api leva csrf junto de texto de fora, e comprimir os dois juntos deixa medir
-// um pelo tamanho do outro (BREACH).
+// The dashboard's JS, CSS, SVG and fonts come out compressed from here (brotli or gzip): en.mjs is 148 KB and becomes ~45. Behind
+// Cloudflare the response already arrived compressed to the browser, but from the server to it it went whole; on a dashboard without Cloudflare
+// in front (local network, ssh tunnel) it went whole to the end.
+// Only the file requested with the current `?v=`: the version is the cache key, and each file is compressed once per version.
+// The page and /api do not pass through here: /api carries csrf along with outside text, and compressing both together lets one measure
+// one by the size of the other (BREACH).
 import { promisify } from 'node:util';
 import { brotliCompress, constants, gzip } from 'node:zlib';
 
 const br = promisify(brotliCompress), gz = promisify(gzip);
 const COMPRIME = /^(?:text\/|image\/svg\+xml|font\/ttf)/;
 const MINIMO = 512;
-// Qualidade 5: perto do tamanho da máxima em ~1/20 do tempo, e a primeira pessoa depois do deploy espera por ela.
+// Quality 5: close to the maximum size in ~1/20 of the time, and the first person after the deploy waits for it.
 const FORMAS = {
   br: (b) => br(b, { params: { [constants.BROTLI_PARAM_QUALITY]: 5, [constants.BROTLI_PARAM_SIZE_HINT]: b.length } }),
   gzip: (b) => gz(b, { level: 6 }),
 };
 
-// A forma pedida no Accept-Encoding, ou null. `;q=0` é recusa.
+// The form asked in Accept-Encoding, or null. `;q=0` is refusal.
 export function formaAceita(cabecalho) {
   const aceita = new Set();
   for (const parte of String(cabecalho ?? '').toLowerCase().split(',')) {
@@ -28,7 +28,7 @@ export function formaAceita(cabecalho) {
 export const comprimivel = (tipo) => COMPRIME.test(tipo ?? '');
 
 export function criarCompressao() {
-  const guardados = new Map(); // endereço -> { versao, br?, gzip? } (promessas): só a última versão de cada arquivo
+  const guardados = new Map(); // address -> { versao, br?, gzip? } (promises): only the last version of each file
   return async function comprimir({ endereco, versao, forma, corpo }) {
     if (!forma || !versao || corpo.length < MINIMO) return null;
     let g = guardados.get(endereco);

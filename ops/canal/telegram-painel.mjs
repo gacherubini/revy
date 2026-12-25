@@ -1,12 +1,12 @@
-// O Telegram dos agentes que trabalham no painel. O chat do Desenvolvedor (esteira) e o da Prospecção rodam no Claude Code do
-// painel, não no gateway (a mesma regra de ops/rotinas/no-chat.mjs). Quando o dono escreve ao bot de um deles, o gancho do plugin
-// (ops/agente/plugin/index.js) entrega a mensagem ao painel por esta ponte, antes do modelo do gateway: o painel cria ou toca o
-// card pelas mesmas rotas da tela (site/servidor/telegram-painel.mjs) ou roda o turno da Prospecção com as mesmas ferramentas.
-// Quem não é o dono (colaborador) segue pelo gateway, como sempre. Com o painel fora do ar, a ponte devolve null e o gateway
-// responde como antes.
+// The Telegram of agents working in the dashboard. The Developer (pipeline) chat and the Prospecting one run in the dashboard's Claude Code,
+// not in the gateway (the same rule as ops/rotinas/no-chat.mjs). When the owner writes to one of their bots, the plugin hook
+// (ops/agente/plugin/index.js) hands the message to the dashboard over this bridge, before the gateway model: the dashboard creates or touches the
+// card through the same routes as the screen (site/servidor/telegram-painel.mjs) or runs the Prospecting turn with the same tools.
+// Whoever is not the owner (collaborator) goes on through the gateway, as always. With the dashboard down, the bridge returns null and the gateway
+// answers as before.
 //
-// A ponte é uma rota de loopback do painel (/api/canal/telegram) com um token. O painel grava { porta, token } em
-// estado/canal-interno.json (0600) quando abre a porta; o plugin lê a cada mensagem. estado/ fica fora do git e o agente não a lê.
+// The bridge is a dashboard loopback route (/api/canal/telegram) with a token. The dashboard writes { porta, token } in
+// estado/canal-interno.json (0600) when it opens the port; the plugin reads it on every message. estado/ stays outside git and the agent does not read it.
 import { randomBytes } from "node:crypto";
 import { chmodSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -20,18 +20,18 @@ export const ROTA_CANAL_TELEGRAM = "/api/canal/telegram";
 export const LIMITE_CANAL = 16 * 1024;
 const arquivoCanal = (raiz) => join(raiz, "estado", "canal-interno.json");
 
-// O tipo de agente que trabalha no painel pelo Telegram, com o módulo dele ligado: "desenvolvedor", "prospeccao", "open-source" ou null.
+// The agent type that works on the dashboard through Telegram, with its module on: "desenvolvedor", "prospeccao", "open-source" or null.
 export function tipoNoPainel(raiz, agente) {
   const tipo = tipoDoAgente(agente);
   if (tipo === "desenvolvedor") return moduloLigado("desenvolvedor", raiz) ? tipo : null;
   if (tipo === "prospeccao") return moduloLigado("prospeccao", raiz) ? tipo : null;
-  // Sempre: o painel responde que ele não conversa, sem passar por modelo nenhum.
+  // Always: the dashboard answers that it does not chat, without going through any model.
   if (tipo === OPEN_SOURCE) return tipo;
   return null;
 }
 
-// A entrada do gateway (`pessoa--agente`) que vai ao painel: a pessoa é o dono e o agente trabalha no painel. Senão null.
-// Lê o registro a cada chamada: trocar o tipo do agente ou o dono vale sem reiniciar.
+// The gateway entry (`person--agent`) that goes to the dashboard: the person is the owner and the agent works in the dashboard. Otherwise null.
+// Reads the registry on every call: changing the agent type or owner applies without restarting.
 export function entradaDoPainel(raiz, entrada) {
   if (typeof entrada !== "string" || !entrada.includes("--")) return null;
   const pessoa = pessoaDaEntrada(entrada), agente = agenteDaEntrada(entrada);
@@ -47,11 +47,11 @@ export function entradaDoPainel(raiz, entrada) {
   }
 }
 
-/** O painel, ao abrir a porta: um token novo a cada subida. `host`: o endereço em que ele escuta (::1 vale; o resto, 127.0.0.1). */
+/** The dashboard, on opening the port: a new token on every start. `host`: the address it listens on (::1 counts; otherwise 127.0.0.1). */
 export function abrirCanalInterno(raiz, porta, token = randomBytes(32).toString("base64url"), host = "127.0.0.1") {
   const arquivo = arquivoCanal(raiz);
   gravarAtomico(arquivo, JSON.stringify({ porta, token, ...(host === "::1" && { host: "::1" }) }) + "\n");
-  if (process.platform !== "win32") { try { chmodSync(arquivo, 0o600); } catch { /* o arquivo ficou; só o modo não */ } }
+  if (process.platform !== "win32") { try { chmodSync(arquivo, 0o600); } catch { /* the file stayed; only the mode did not */ } }
   return token;
 }
 
@@ -75,10 +75,10 @@ const chamarPainel = async (canal, corpo, buscar, tempoMs) => {
 };
 
 /**
- * O lado do plugin: entrega a mensagem ao painel. Devolve { tratada, resposta?, manterProposta? } ou null (painel fora, token
- * velho, erro, ou a mensagem não é do painel): com null o gateway segue como antes. `proposta`: a proposta de card que o Dev fez
- * na resposta anterior (ops/canal/proposta-de-card.mjs); `manterProposta`: o painel perguntou qual card o "sim" quer dizer, e a
- * proposta vale para a próxima mensagem. Nunca lança.
+ * The plugin side: hands the message to the dashboard. Returns { tratada, resposta?, manterProposta? } or null (dashboard down, old
+ * token, error, or the message is not for the dashboard): with null the gateway goes on as before. `proposta`: the card proposal Dev made
+ * in the previous reply (ops/canal/proposta-de-card.mjs); `manterProposta`: the dashboard asked which card the "sim" means, and the
+ * proposal counts for the next message. Never throws.
  */
 export async function entregarAoPainel({ raiz, entrada, texto, proposta = null, buscar = fetch, tempoMs = 25_000 }) {
   const canal = lerCanalInterno(raiz);
@@ -92,7 +92,7 @@ export async function entregarAoPainel({ raiz, entrada, texto, proposta = null, 
   }
 }
 
-/** A nota do painel para o prompt do Dev na conversa solta (os cards andando). "" se o painel não responder. Nunca lança. */
+/** The dashboard note for Dev's prompt in the loose conversation (the cards in progress). "" if the dashboard does not answer. Never throws. */
 export async function contextoDoPainel({ raiz, entrada, buscar = fetch, tempoMs = 3000 }) {
   const canal = lerCanalInterno(raiz);
   if (!canal) return "";

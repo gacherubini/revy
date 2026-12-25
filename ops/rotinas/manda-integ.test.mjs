@@ -1,8 +1,8 @@
-// Ponta a ponta da entrega 4 (banco de teste): aviso (executor real) -> pedido de 7 dias -> "manda" pelo
-// before_agent_reply real (plugin num subprocesso, Postgres de teste) -> aceito -> rodada real do timer (parte rápida)
-// -> enviarAceitos -> POST event=COMMENT; segundo review descartado pelo /api/aprovacoes/decidir do painel real ->
-// nada enviado; a vigia (rodada lenta) expira um review que o dono enviou à mão. Mais: "sim" em pauta só abre a
-// confirmação; "1" aceita e a checagem de segredo da 4.3 ainda barra; módulo desligado.
+// End to end of delivery 4 (test database): notice (real executor) -> 7 day request -> "manda" by
+// real before_agent_reply (plugin in subprocess, test Postgres) -> accepted -> real timer round (fast part)
+// -> enviarAceitos -> POST event=COMMENT; second review discarded by real dashboard /api/aprovacoes/decidir ->
+// nothing sent; watcher (slow round) expires a review owner sent by hand. Plus: "sim" on agenda only opens
+// confirmation; "1" accepts and 4.3 secret check still bars; module off.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn, spawnSync, execFileSync } from "node:child_process";
@@ -47,8 +47,8 @@ function rodarHook(command, comando, env) {
   });
 }
 
-// O plugin real num subprocesso (mesmo molde de ops/agente/plugin/entrada.test.mjs): os passos rodam no mesmo processo,
-// então a escolha do "Qual?" (memória do processo) vale entre eles.
+// Real plugin in subprocess (same mold as ops/agente/plugin/entrada.test.mjs): steps run same process,
+// so "Qual?" choice (process memory) holds between them.
 function plugin(ws, passos, env) {
   const script = `
     const handlers = {};
@@ -72,10 +72,10 @@ function plugin(ws, passos, env) {
 }
 const manda = (ws, env, ...textos) => plugin(ws, textos.map((t) => ["before_agent_reply", CTX, { cleanedBody: t }]), env);
 
-// Passos do timer que não são do review: fora (mesma base de timer.test.mjs).
+// Timer steps not of review: out (same base as timer.test.mjs).
 const BASE_TIMER = { historico: async () => {}, sessoes: undefined, busca: async () => {}, limpeza: undefined, rotinas: undefined, permissoes: undefined, delegacoes: async () => {}, vencidos: undefined, rotinasEvento: async () => {}, tarefas: async () => ({ falhas: [] }), coletaFontes: async () => {}, esteiraLimpeza: undefined, whatsappPessoal: undefined };
 
-test("entrega 4 de ponta a ponta", { skip: semBanco, timeout: 300_000 }, async (t) => {
+test("delivery 4 end to end", { skip: semBanco, timeout: 300_000 }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const registro = registroNoBanco(async () => banco);
   const envDoBanco = { BRAIN_DB_URL: URL_TESTE, BRAIN_DB_ESQUEMA: banco.esquema };
@@ -92,7 +92,7 @@ test("entrega 4 de ponta a ponta", { skip: semBanco, timeout: 300_000 }, async (
   writeFileSync(arquivoCrons(raiz), JSON.stringify([CRON]));
   writeFileSync(join(painelRaiz, ".env"), "x");
 
-  // GitHub falso atrás do criarGitHub real. Cada PR: estado, rascunho pendente (id, corpo, comentários) e os POSTs.
+  // Fake GitHub behind real criarGitHub. Each PR: state, pending draft (id, body, comments) and POSTs.
   const prs = new Map();
   const posts = [];
   const pr = (n) => prs.get(n);
@@ -123,7 +123,7 @@ test("entrega 4 de ponta a ponta", { skip: semBanco, timeout: 300_000 }, async (
       if (args[0] === "api" && (mm = /^repos\/acme\/app\/pulls\/(\d+)\/reviews\/(\d+)\/comments$/.exec(args[1]))) return ok(pr(Number(mm[1])).comentarios.map((c) => JSON.stringify(c)).join("\n") + "\n");
       if (args[0] === "api" && args[1] === "-X" && args[2] === "POST" && (mm = /^repos\/acme\/app\/pulls\/(\d+)\/reviews\/(\d+)\/events$/.exec(args[3]))) {
         posts.push(args.slice(1));
-        pr(Number(mm[1])).pend = null; // enviado: deixa de ser pendente
+        pr(Number(mm[1])).pend = null; // sent: stops being pending
         return ok("{}");
       }
       if (args[0] === "repo" && args[1] === "clone") { mkdirSync(args[3], { recursive: true }); return ok(); }
@@ -136,14 +136,14 @@ test("entrega 4 de ponta a ponta", { skip: semBanco, timeout: 300_000 }, async (
   };
   const github = criarGitHub({ executar });
   const fila = filaEmMemoria();
-  const enviados = []; // tudo o que o dono recebe (executor e timer)
+  const enviados = []; // everything owner receives (executor and timer)
   const enviarTimer = async (pessoa, texto) => { enviados.push({ de: "timer", pessoa, texto }); };
   const reviewsEnviar = (agora) => enviarAceitos({ registro, github, enviar: enviarTimer, agora, token: () => tokenDoServidor({ executar }), segredos: () => [] });
   const reviewsVigia = (agora) => vigiarAbertos({ registro, github, enviar: enviarTimer, agora });
   const timer = (parte) => rodada({ raiz, agora: Date.now(), parte, enviar: enviarTimer, perguntar: async () => "", ...BASE_TIMER, reviewsEnviar, reviewsVigia });
   const reviewDe = async (n) => (await registro.listar(0)).find((r) => r.tipo === "review" && r.review?.numero === n);
 
-  // ---------- 1. Aviso: timer -> fonte -> fila -> executor real -> claude falso cria o pendente -> depois grava o pedido
+  // ---------- 1. Notice: timer -> source -> queue -> real executor -> fake claude creates pending -> then writes request
   const ler = (cron) => lerFonte({ raiz, pessoa: cron.pessoa, gatilho: cron.gatilho, github, soDoRepo: repoDaBusca(cron) });
   const t0 = Date.now();
   await consultarFontes({ raiz, agora: t0, fila, ler });
@@ -176,11 +176,11 @@ test("entrega 4 de ponta a ponta", { skip: semBanco, timeout: 300_000 }, async (
   assert.ok(Number.isFinite(p7.avisadoAoDono));
   assert.equal(p7.review.assinatura, assinaturaDoPendente({ corpo: "Looks fine overall.", comentarios: pr(7).comentarios }));
 
-  // Antes do "manda", o timer não envia nada (pendente não é aceito).
+  // Before "manda", timer sends nothing (pending not accepted).
   await timer("rapida");
   assert.equal(posts.length, 0);
 
-  // ---------- 2. Palavras que não enviam: "ok", "pode", "👍", "s", "manda o de ontem" vão ao modelo; módulo desligado: "manda" também.
+  // ---------- 2. Words that do not send: "ok", "pode", "👍", "s", "manda o de ontem" go to model; module off: "manda" too.
   const ruins = manda(raiz, envDoBanco, "ok", "pode", "👍", "s", "manda o de ontem");
   assert.deepEqual(ruins, [null, null, null, null, null]);
   ligar(false);
@@ -190,7 +190,7 @@ test("entrega 4 de ponta a ponta", { skip: semBanco, timeout: 300_000 }, async (
   assert.equal(posts.length, 0, "desligado: o timer não envia");
   ligar(true);
 
-  // ---------- 3. "manda" pelo before_agent_reply real -> aceito -> timer real -> enviarAceitos -> POST COMMENT
+  // ---------- 3. "manda" by real before_agent_reply -> accepted -> real timer -> enviarAceitos -> POST COMMENT
   const [resp] = manda(raiz, envDoBanco, "manda");
   assert.deepEqual(resp, { handled: true, reply: { text: "Enviando o review da #7. Te aviso quando sair." } });
   assert.equal((await reviewDe(7)).estado, "aceito");
@@ -201,12 +201,12 @@ test("entrega 4 de ponta a ponta", { skip: semBanco, timeout: 300_000 }, async (
   assert.ok(enviados.some((e) => e.de === "timer" && e.pessoa === "dono" && e.texto === "Enviei o review da #7."), JSON.stringify(enviados));
   await timer("rapida");
   assert.equal(posts.length, 1, "segunda rodada não reenvia");
-  // "manda" de novo: nada pendente, nada a fazer (vai ao modelo).
+  // "manda" again: nothing pending, nothing to do (goes to model).
   assert.deepEqual(manda(raiz, envDoBanco, "manda"), [null]);
 
-  // Pedidos 8, 9 e 10 gravados como o executor grava (pedidoDeReview + marca do aviso).
-  // Cada pedido num milissegundo próprio: dois no mesmo ms empatam no "mais antigo primeiro" do "Qual?" e o desempate
-  // é pelo id, que é aleatório (a seção 7 falhava às vezes no Linux).
+  // Requests 8, 9 and 10 written as executor writes (pedidoDeReview + notice mark).
+  // Each request its own millisecond: two in same ms tie on "oldest first" of "Qual?" and tiebreak
+  // is by id, which is random (section 7 failed sometimes on Linux).
   let ultimoPedido = 0;
   const novoPedido = async (n, { comentarios = [{ caminho: "src/a.ts", linha: 1, texto: "Nit." }], corpo = "Ok." } = {}) => {
     const quando = (ultimoPedido = Math.max(Date.now(), ultimoPedido + 1));
@@ -218,7 +218,7 @@ test("entrega 4 de ponta a ponta", { skip: semBanco, timeout: 300_000 }, async (
     return p;
   };
 
-  // ---------- 4. Review 8 descartado no painel real (/api/aprovacoes/decidir) -> nada enviado
+  // ---------- 4. Review 8 discarded on real dashboard (/api/aprovacoes/decidir) -> nothing sent
   const p8 = await novoPedido(8);
   const s = criarServidor({ raiz: painelRaiz, senha: "uma-senha", agora: () => Date.now(), buscar: async () => ({ json: async () => ({ ready: true, failing: [] }) }), env: { OPENCODE_API_KEY: "x" }, aprovacoes: registro });
   await new Promise((r) => s.listen(0, "127.0.0.1", r));
@@ -230,8 +230,8 @@ test("entrega 4 de ponta a ponta", { skip: semBanco, timeout: 300_000 }, async (
   const noSino = sino.aprovacoes.find((a) => a.id === p8.id);
   assert.equal(noSino?.tipo, "review", JSON.stringify(sino));
   assert.equal(noSino.caminho, "rotina");
-  // Desde 88b389c o review vai inteiro ao sino do dono (corpo e comentários mascarados; o aviso, nos pedidos antigos).
-  // Continuam fora do painel: o id do rascunho, a cabeça da PR e a assinatura.
+  // Since 88b389c the review goes whole to owner bell (body and comments masked; notice, in old requests).
+  // Still out of dashboard: draft id, PR head and signature.
   const noPainel = JSON.stringify(noSino);
   assert.ok(!/reviewId|cabeca|assinatura/.test(noPainel) && !noPainel.includes(HEAD), noPainel);
   const { csrf } = await (await fetch(`${url}/api/agente`, { headers })).json();
@@ -243,13 +243,13 @@ test("entrega 4 de ponta a ponta", { skip: semBanco, timeout: 300_000 }, async (
   assert.equal(posts.length, 1, "descartado: nada enviado");
   assert.equal((await reviewDe(8)).estado, "recusado");
   assert.equal(pr(8).pend, 108, "o rascunho segue no GitHub");
-  // "manda" depois do descarte: nada (vai ao modelo).
+  // "manda" after discard: nothing (goes to model).
   assert.deepEqual(manda(raiz, envDoBanco, "manda"), [null]);
   assert.equal(posts.length, 1);
 
-  // ---------- 5. A vigia expira o review 9 que o dono enviou à mão; "manda" depois diz o porquê e não envia
+  // ---------- 5. Watcher expires review 9 owner sent by hand; "manda" after says why and does not send
   await novoPedido(9);
-  pr(9).pend = null; // o dono enviou pelo GitHub
+  pr(9).pend = null; // owner sent by GitHub
   const avisosAntes = enviados.length;
   const rl = await timer("lenta");
   assert.ok(!rl.alertas.some((a) => /reviews-/.test(a.detalhe)), JSON.stringify(rl.alertas));
@@ -261,7 +261,7 @@ test("entrega 4 de ponta a ponta", { skip: semBanco, timeout: 300_000 }, async (
   await timer("rapida");
   assert.equal(posts.length, 1);
 
-  // ---------- 6. "sim" em pauta só abre a confirmação; "1" aceita; a checagem de segredo da 4.3 barra o envio.
+  // ---------- 6. "sim" on agenda only opens confirmation; "1" accepts; 4.3 secret check bars send.
   await novoPedido(10, { comentarios: [{ caminho: "src/a.ts", linha: 1, texto: `use ${TOKEN}` }] });
   const [r10a, r10b] = manda(raiz, envDoBanco, "sim", "1");
   assert.deepEqual(r10a, { handled: true, reply: { text: "Enviar o review da PR #10? Responda 1." } });
@@ -275,7 +275,7 @@ test("entrega 4 de ponta a ponta", { skip: semBanco, timeout: 300_000 }, async (
   assert.ok(enviados.some((e) => /O rascunho da #10 tem um trecho que parece segredo/.test(e.texto)));
   assert.ok(!enviados.some((e) => e.texto.includes(TOKEN)), "token nunca vai ao dono");
 
-  // ---------- 7. Dois abertos: "manda" pergunta qual e não decide nada; "2" decide o segundo.
+  // ---------- 7. Two open: "manda" asks which and decides nothing; "2" decides the second.
   await novoPedido(11);
   await novoPedido(12);
   const [q, esc] = manda(raiz, envDoBanco, "manda", "2");
@@ -287,7 +287,7 @@ test("entrega 4 de ponta a ponta", { skip: semBanco, timeout: 300_000 }, async (
   assert.deepEqual(posts.at(-1), ["-X", "POST", "repos/acme/app/pulls/12/reviews/112/events", "-f", "event=COMMENT"]);
   assert.equal(posts.length, 2);
 
-  // ---------- 8. Bot de agente (dono1--dev) e "envia" fora da pauta (sem marca) não decidem o 11.
+  // ---------- 8. Agent bot (dono1--dev) and "envia" outside agenda (without mark) do not decide 11.
   const semMarca = { ...(await reviewDe(11)), avisadoAoDono: undefined };
   await registro.trocar(semMarca, "pendente");
   const doAgente = plugin(raiz, [["before_agent_reply", { ...CTX, agentId: "dono1--dev", sessionKey: "agent:dono1--dev:telegram:direct:555" }, { cleanedBody: "manda" }]], envDoBanco);
@@ -297,8 +297,8 @@ test("entrega 4 de ponta a ponta", { skip: semBanco, timeout: 300_000 }, async (
   assert.equal((await reviewDe(11)).estado, "pendente");
   await timer("rapida");
   assert.equal(posts.length, 2);
-  // ---------- 9. "aprova" e "pede mudanças" (ordem do dono): o event do POST é o da palavra; "sim" nunca aprova.
-  await registro.trocar({ ...(await reviewDe(11)), estado: "recusado" }, "pendente"); // tira o 11 do caminho
+  // ---------- 9. "aprova" and "pede mudanças" (owner's order): POST event is the word's; "sim" never approves.
+  await registro.trocar({ ...(await reviewDe(11)), estado: "recusado" }, "pendente"); // takes 11 out of way
   await novoPedido(13);
   const [ap] = manda(raiz, envDoBanco, "aprova");
   assert.deepEqual(ap, { handled: true, reply: { text: "Aprovando a PR #13. Te aviso quando sair." } });
@@ -317,7 +317,7 @@ test("entrega 4 de ponta a ponta", { skip: semBanco, timeout: 300_000 }, async (
   assert.deepEqual(s15b, { handled: true, reply: { text: "Enviando o review da #15. Te aviso quando sair." } });
   await timer("rapida");
   assert.deepEqual(posts.at(-1), ["-X", "POST", "repos/acme/app/pulls/15/reviews/115/events", "-f", "event=COMMENT"]);
-  // fora da janela, "aprova" pede confirmação que diz a ação e só o "1" aprova
+  // outside window, "aprova" asks confirmation saying action and only "1" approves
   await novoPedido(16);
   await registro.trocar({ ...(await reviewDe(16)), avisadoAoDono: Date.now() - 31 * 60_000 }, "pendente");
   const [fa, fb] = manda(raiz, envDoBanco, "aprova", "1");

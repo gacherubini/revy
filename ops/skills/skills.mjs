@@ -12,22 +12,22 @@ import { ambienteComRaizes, scriptDoMotor } from "../comum/raizes.mjs";
 import { noFuso } from "../comum/fuso.mjs";
 
 // ---- skills-contrato ----
-// Contrato de qualidade de uma skill, sem tocar no disco. Usado antes de a
-// proposta entrar na fila e pelo runner estático. Devolve todos os problemas de
-// uma vez, para quem propõe corrigir de uma só vez.
+// Quality contract of a skill, without touching disk. Used before the
+// proposal enters the queue and by the static runner. Returns all problems at
+// once, for the proposer to fix in one go.
 const SECOES = ["Quando usar", "Quando não usar", "Passos", "Formato de saída", "Erros conhecidos", "Exemplos de pedido", "Casos de teste", "Aprendizados"];
-// A skill pode estar em inglês (Skills-en/ do motor, ou escrita num painel em inglês): o título de cada seção vale nas duas línguas.
+// The skill may be in English (engine Skills-en/, or written on an English dashboard): each section title counts in both languages.
 const EM_INGLES = { "Quando usar": "When to use", "Quando não usar": "When not to use", "Passos": "Steps", "Formato de saída": "Output format", "Erros conhecidos": "Known errors", "Exemplos de pedido": "Example requests", "Casos de teste": "Test cases", "Aprendizados": "Lessons learned" };
 const titulo = (secao) => `^## (?:${secao}|${EM_INGLES[secao]})\\s*$`;
 export const temSecao = (texto, secao) => new RegExp(titulo(secao), "m").test(texto);
-/** O texto de uma seção, sem o título; null se ela não existe. */
+/** A section's text, without the title; null if it does not exist. */
 export const corpoDaSecao = (texto, secao) => String(texto).match(new RegExp(`${titulo(secao)}([\\s\\S]*?)(?=^## |(?![\\s\\S]))`, "m"))?.[1] ?? null;
 export const MARCADOR_VAZIO = /^_?\(?(?:o agente escreve aqui|the agent writes here)/i;
 const CRITERIOS = ["citar", "naoCitar", "fonte", "ferramentas", "naoFazer", "arquivo"];
 const SEGREDO = /(Bearer\s|\bsk-[A-Za-z0-9]{16,}|ghp_[A-Za-z0-9]|AIza[0-9A-Za-z_-]{20}|-----BEGIN|valor.?hora\s*[:=]\s*\d|sal[aá]rio\s*[:=]\s*\d)/i;
 
-// O runner só prova naoFazer pelo rastro de tools. "inventar" não se prova por
-// palavra (spec, item 5): fica aceito como nota, e o caso prova com citar ou fonte.
+// The runner only proves naoFazer by the tool trail. "inventing" is not proven by
+// word (spec, item 5): it is accepted as a note, and the case proves it with citing or source.
 export function categoriaNaoFazer(item) {
   const texto = String(item ?? "").toLowerCase();
   if (/\b(gravar|escrever|editar|alterar|propor|corrigir|apagar|remover)\b/.test(texto)) return "gravar";
@@ -49,8 +49,8 @@ function errosDoNaoFazer(espera, prefixo) {
     .map((item) => `${prefixo}naoFazer "${item}" não é conferido: use gravar, enviar ou exec (inventar só como nota; prove com citar ou fonte)`);
 }
 
-// Fixture de caso é conteúdo de cliente ou projeto. Se pudesse escrever em Skills/,
-// SKILLS.md ou nas regras, o caso trocaria a própria skill em teste.
+// A case fixture is client or project content. If it could write to Skills/,
+// SKILLS.md or the rules, the case would swap the very skill under test.
 export const PASTAS_DE_FIXTURE = ["Spaces/", "Projects/", "Resources/", "Archives/"];
 export const ERRO_FIXTURE = "fixture só em Spaces/, Projects/, Resources/ ou Archives/";
 
@@ -110,8 +110,8 @@ export function problemasDaSkill({ nome, conteudo, casos, contas }) {
     if (!/n[ãa]o usar para|do not use (?:for|to)\b/i.test(desc)) erros.push('description sem "Não usar para"');
     if (!fm.tools) erros.push("sem campo tools no frontmatter");
     if (!fm.owner) erros.push("sem campo owner no frontmatter");
-    // Conta fora do registro é aviso, não erro: o lint é o portão do merge no brain, e na hora de rodar a regra da
-    // conta já cai na próxima com aviso. Erro aqui travaria tudo ao desligar o módulo ou renomear uma conta.
+    // An account outside the registry is a warning, not an error: lint is the merge gate in the brain, and at run time the account
+    // rule already falls back to the next with a warning. An error here would lock everything on turning off the module or renaming an account.
     if (contas && fm["conta-claude"] && !(contas.contas ?? []).some((c) => c?.nome === fm["conta-claude"])) {
       avisos.push(`conta-claude: conta ${fm["conta-claude"]} não existe`);
     }
@@ -167,9 +167,9 @@ export function problemasDaSkill({ nome, conteudo, casos, contas }) {
 }
 
 // ---- skills-checagem ----
-// Parecer de uma skill proposta, antes da fila. A parte estática (bloqueante)
-// fica acima, em skills-contrato; aqui o modelo só dá opinião para o dono.
-// Falha da revisão não bloqueia: vira "sem parecer" e o dono decide.
+// Opinion on a proposed skill, before the queue. The static part (blocking)
+// is above, in skills-contrato; here the model only gives an opinion to the owner.
+// A review failure does not block: it becomes "no opinion" and the owner decides.
 const CHECKLIST = [
   "o gatilho e a fronteira da descrição batem com os exemplos e os casos?",
   "os passos são acionáveis, na ordem, sem depender de tool que a skill não declara?",
@@ -212,7 +212,7 @@ function lerParecer(texto) {
       if (["aprovar", "aprovar com ressalva", "não aprovar", "nao aprovar"].includes(rec)) {
         return { recomendacao: rec === "nao aprovar" ? "não aprovar" : rec, parecer: o.parecer.trim() };
       }
-    } catch { /* tenta o próximo */ }
+    } catch { /* try the next */ }
   }
   return null;
 }
@@ -230,9 +230,9 @@ export async function revisarSkill({ nome, quando, conteudo, casos, chamarModelo
 }
 
 // ---- skills-log ----
-// LOGS.md de uma skill: o agente anota o que aconteceu ao usar a skill, direto, sem passar pela fila.
-// É registro, não método: o que vira regra vai para LEARNINGS.md (proposta) ou SKILL.md (proposta com caso).
-// Uma linha por anotação, "- AAAA-MM-DD HH:MM @pessoa: texto"; o arquivo guarda as últimas MAX_LINHAS.
+// A skill's LOGS.md: the agent notes what happened while using the skill, directly, without going through the queue.
+// It is a record, not method: what becomes a rule goes to LEARNINGS.md (proposal) or SKILL.md (proposal with case).
+// One line per note, "- YYYY-MM-DD HH:MM @person: text"; the file keeps the last MAX_LINHAS.
 export const MAX_TEXTO_LOG = 300;
 export const MAX_POR_DIA = 30;
 export const MAX_LINHAS = 200;
@@ -259,7 +259,7 @@ export function anotarLog(raiz, { pessoa, skill, texto, agora = Date.now() }) {
 }
 
 // ---- skills-resultado ----
-// Persistência do gate: cache de casos aprovados e resultado datado da rodada.
+// Gate persistence: cache of approved cases and the dated result of the run.
 const ARQUIVO_CACHE = ["privado", "evals", "skills-cache.json"];
 
 export function lerCache(raiz) {
@@ -272,8 +272,8 @@ export function lerCache(raiz) {
   }
 }
 
-// A rodada semanal e uma rodada manual podem rodar juntas, cada uma com o cache
-// que leu no início: junta com o que está no disco para um não apagar o outro.
+// The weekly run and a manual run may run together, each with the cache
+// it read at the start: merge with what is on disk so one does not erase the other.
 export function gravarCache(raiz, cache = new Map()) {
   const arq = join(raiz, ...ARQUIVO_CACHE);
   mkdirSync(dirname(arq), { recursive: true });
@@ -281,8 +281,8 @@ export function gravarCache(raiz, cache = new Map()) {
   writeFileSync(arq, JSON.stringify(Object.fromEntries(junto), null, 2) + "\n");
 }
 
-// O arquivo sem sufixo é o consolidado da rodada completa, o que a colheita lê;
-// rodada de uma skill nunca pode cair nele.
+// The file without suffix is the consolidated one of the full run, what the harvest reads;
+// a single-skill run may never fall into it.
 export function gravarResultado(raiz, r, extra = {}) {
   const valido = (v) => typeof v === "string" && /^[a-z0-9-]+$/.test(v);
   const sufixo = valido(extra.skill) ? `-${extra.skill}` : "";
@@ -293,9 +293,9 @@ export function gravarResultado(raiz, r, extra = {}) {
 }
 
 // ---- skills-semanal ----
-// Rodada semanal do gate comportamental: dispara `--todas` uma vez por semana,
-// fora do timer, e guarda a marca para não repetir. O resultado fica em
-// estado/evals-resultados/ e a colheita lê as falhas de lá.
+// Weekly run of the behavioral gate: fires `--todas` once a week,
+// outside the timer, and keeps the mark so it does not repeat. The result is in
+// estado/evals-resultados/ and the harvest reads failures from there.
 const SEMANA_MS = 7 * 24 * 60 * 60 * 1000;
 const ARQUIVO = ["privado", "evals", "skills-semanal.json"];
 
@@ -314,8 +314,8 @@ export function precisaRodar(raiz, agora = Date.now()) {
   return !Number.isFinite(em) || agora - em >= SEMANA_MS;
 }
 
-// A marca entra antes do disparo: uma falha do filho não vira uma rodada por
-// minuto. O próximo ciclo semanal tenta de novo.
+// The mark goes in before firing: a child failure does not become a run per
+// minute. The next weekly cycle tries again.
 export function disparar(raiz, { agora = Date.now(), iniciar = spawn, env = process.env } = {}) {
   if (!precisaRodar(raiz, agora)) return null;
   if (env.BRAIN_SKILLS_GATEWAY === "0") return null;

@@ -1,6 +1,6 @@
-// A página /prospeccao no navegador: 5 colunas, etiquetas e marcas, faixa Hoje, filtros, a conversa do lead com Assumir e
-// Devolver, a Busca, falha de leitura, 390 px e módulo desligado. Servidor e banco de teste de verdade, com os 6 leads da
-// origem sintética do importador; só a Busca é falsa (nada de docker). Pula sem Chrome ou sem BRAIN_DB_URL_TESTE.
+// /prospeccao page in browser: 5 columns, labels and marks, Today strip, filters, lead conversation with Take over and
+// Return, Search, read failure, 390 px and module off. Real server and test database, with 6 leads of
+// importer synthetic origin; only Search fake (no docker). Skips without Chrome or BRAIN_DB_URL_TESTE.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -69,11 +69,11 @@ async function abrir(t, { largura = 1440, tema = "light", semear, importado = tr
   t.after(() => ctx.close());
   const [nome, valor] = srv.cookie.split("=");
   await ctx.addCookies([{ name: nome, value: valor, url: srv.url }]);
-  await ctx.addInitScript((escolha) => { try { localStorage.setItem("revy-tema", escolha); } catch { /* sem armazenamento */ } }, tema);
+  await ctx.addInitScript((escolha) => { try { localStorage.setItem("revy-tema", escolha); } catch { /* no storage */ } }, tema);
   const pagina = await ctx.newPage();
   const estado = { falhar: new Set(falhar), erros: [], leituras: 0, antes: {}, depois: {} };
   pagina.on("pageerror", (e) => estado.erros.push(e.message));
-  // `antes[acao]` segura o pedido antes de sair; `depois[acao]` deixa o servidor responder e segura a resposta.
+  // `antes[acao]` holds request before leaving; `depois[acao]` lets server answer and holds answer.
   await pagina.route("**/api/prospeccao/**", async (rota) => {
     const acao = new URL(rota.request().url()).pathname.split("/").slice(4).join("/");
     const { [acao]: antes } = estado.antes, { [acao]: depois } = estado.depois;
@@ -99,7 +99,7 @@ const card = (pagina, nome) => pagina.locator("#colunas .card", { hasText: nome 
 const nomes = (pagina) => pagina.locator("#colunas .card .nome").allTextContents();
 const reler = (pagina) => pagina.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
 
-test("5 colunas com as etiquetas internas", sem, async (t) => {
+test("5 columns with internal labels", sem, async (t) => {
   const { pagina } = await abrir(t);
   assert.deepEqual(await colunas(pagina), ["Fila 2", "Abordado 1", "Interessado 2", "Cliente 0", "Perdido 1"]);
   assert.ok(await pagina.getByText("viu o print").isVisible());
@@ -112,15 +112,15 @@ test("5 colunas com as etiquetas internas", sem, async (t) => {
   assert.equal(await pagina.locator('#trilho a[data-s="equipe"]').getAttribute("aria-current"), "page");
 });
 
-test("a faixa Hoje: enviadas e teto, fila de envio, para retomar, respostas e o que espera você", sem, async (t) => {
+test("Today strip: sent and cap, send queue, to resume, replies and what waits for you", sem, async (t) => {
   const { pagina } = await abrir(t, { semear: (banco) => inserirLead(banco, { agente: "vendas", canal: "whatsapp", nome: "Loja parada", etapa: "abordada", abordadaEm: "2026-11-20T13:00:00.000Z" }) });
   const faixa = await pagina.locator("#hoje > div").evaluateAll((ds) => ds.map((d) => `${d.querySelector("dt").textContent}: ${d.querySelector("dd").textContent}`));
-  // O lembrete da Loja parada está devido (mais de 3 dias da abertura) e o follow-up da p-4 também (viu o print ontem e
-  // não escreveu, 2617620); p-5 respondeu por último e espera o dono.
+  // Stopped shop reminder due (more than 3 days from opening) and p-4 follow-up too (saw screenshot yesterday and
+  // did not write, 2617620); p-5 answered last and waits owner.
   assert.deepEqual(faixa, ["Enviadas hoje: 0 de 30", "Na fila de envio: 0", "Para retomar: 2", "Respostas esperando: 1", "Aguardando você: 1"]);
 });
 
-test("nome com <img onerror> aparece como texto", sem, async (t) => {
+test("name with <img onerror> shows as text", sem, async (t) => {
   const ruim = '<img src=x onerror="window.pwn=1">';
   const { pagina } = await abrir(t, { importado: false, semear: async (banco) => {
     const id = await inserirLead(banco, { agente: "vendas", canal: "whatsapp", nicho: "x", nome: ruim, cidade: ruim, etapa: "respondeu" });
@@ -136,7 +136,7 @@ test("nome com <img onerror> aparece como texto", sem, async (t) => {
   assert.equal(await pagina.evaluate(() => window.pwn), undefined);
 });
 
-test("clicar abre a conversa; Assumir e Devolver mudam a marca no card", sem, async (t) => {
+test("click opens conversation; Take over and Return change card mark", sem, async (t) => {
   const { pagina, banco } = await abrir(t);
   await card(pagina, "Loja Exemplo Três").click();
   await pagina.locator("#conversa .fala").first().waitFor();
@@ -157,7 +157,7 @@ test("clicar abre a conversa; Assumir e Devolver mudam a marca no card", sem, as
   assert.deepEqual([(await tres()).assumida, (await tres()).etapa], [false, "abordada"]);
 });
 
-test("a conversa que não dá para ler diz que falhou, e o Assumir que falha também", sem, async (t) => {
+test("unreadable conversation says failed, failing Take over too", sem, async (t) => {
   const { pagina, estado } = await abrir(t, { falhar: ["lead", "lead/assumir"] });
   await card(pagina, "Loja Exemplo Um").click();
   await pagina.locator("#conversa-erro").waitFor();
@@ -171,7 +171,7 @@ test("a conversa que não dá para ler diz que falhou, e o Assumir que falha tam
   assert.equal(await pagina.locator("#conversa-erro").isVisible(), false);
 });
 
-test("filtros de nicho e canal", sem, async (t) => {
+test("niche and channel filters", sem, async (t) => {
   const { pagina } = await abrir(t, { semear: (banco) => inserirLead(banco, { agente: "vendas", canal: "instagram", nicho: "moveis", nome: "Loja do Insta" }) });
   assert.deepEqual(await pagina.locator("#filtro-nicho option").allTextContents(), ["Todos os nichos", "Móveis planejados", "Marmoraria", "Vidraçaria"]);
   await pagina.locator("#filtro-canal").selectOption("instagram");
@@ -182,7 +182,7 @@ test("filtros de nicho e canal", sem, async (t) => {
   assert.match(await pagina.locator("#quadro-vazio").textContent(), /com esse filtro/);
 });
 
-test("filtro trocado no meio de uma leitura: a resposta velha não desenha por cima", sem, async (t) => {
+test("filter swapped mid read: old answer does not draw over", sem, async (t) => {
   const { pagina, estado } = await abrir(t, { semear: (banco) => inserirLead(banco, { agente: "vendas", canal: "instagram", nicho: "moveis", nome: "Loja do Insta" }) });
   const segura = estado.depois.leads = porta();
   const velha = pagina.waitForResponse((r) => r.url().endsWith("canal="));
@@ -199,7 +199,7 @@ test("filtro trocado no meio de uma leitura: a resposta velha não desenha por c
   assert.deepEqual(await nomes(pagina), ["Loja do Insta"]);
 });
 
-test("releitura no meio do Assumir: a leitura velha que chega depois não volta o botão", sem, async (t) => {
+test("reread mid Take over: late old read does not revert button", sem, async (t) => {
   const { pagina, estado } = await abrir(t);
   await card(pagina, "Loja Exemplo Três").click();
   await pagina.locator("#conversa .fala").first().waitFor();
@@ -208,8 +208,8 @@ test("releitura no meio do Assumir: a leitura velha que chega depois não volta 
   const saiu = pagina.waitForRequest((r) => /\/lead\?id=/.test(r.url())), velha = pagina.waitForResponse((r) => /\/lead\?id=/.test(r.url()));
   await reler(pagina);
   await saiu;
-  await pagina.waitForTimeout(150); // o servidor já respondeu com a marca antiga; a resposta está presa
-  const proxima = estado.antes.leads = porta(); // sem isto, a releitura depois do POST descartaria a velha
+  await pagina.waitForTimeout(150); // server already answered with old mark; answer held
+  const proxima = estado.antes.leads = porta(); // without this, reread after POST would drop old
   post.abrir();
   await botao(pagina, "Devolver").waitFor();
   leitura.abrir();
@@ -220,7 +220,7 @@ test("releitura no meio do Assumir: a leitura velha que chega depois não volta 
   proxima.abrir();
 });
 
-test("painel ou janela fechados antes da resposta: a falha e os avisos aparecem no quadro", sem, async (t) => {
+test("panel or window closed before answer: failure and notices show on board", sem, async (t) => {
   const { pagina, estado, buscas } = await abrir(t, { falhar: ["lead/assumir"] });
   const recado = pagina.locator("#recado");
   let segura = estado.antes["lead/assumir"] = porta();
@@ -249,7 +249,7 @@ test("painel ou janela fechados antes da resposta: a falha e os avisos aparecem 
   assert.match(await buscarEFechar(), /A busca não começou[\s\S]*pausado/);
 });
 
-test("Buscar fechado e reaberto antes da resposta: a cidade escolhida na janela nova fica", sem, async (t) => {
+test("Search closed and reopened before answer: city chosen in new window stays", sem, async (t) => {
   const { pagina, estado } = await abrir(t);
   const cidade = pagina.locator("#busca-cidade"), segura = estado.antes.buscar = porta();
   await botao(pagina, "Buscar").click();
@@ -263,7 +263,7 @@ test("Buscar fechado e reaberto antes da resposta: a cidade escolhida na janela 
   assert.equal(await cidade.inputValue(), "Canoas");
 });
 
-test("o foco volta ao botão depois de Assumir", sem, async (t) => {
+test("focus returns to button after Take over", sem, async (t) => {
   const { pagina, estado } = await abrir(t);
   await card(pagina, "Loja Exemplo Três").click();
   await pagina.locator("#conversa .fala").first().waitFor();
@@ -277,7 +277,7 @@ test("o foco volta ao botão depois de Assumir", sem, async (t) => {
   assert.equal(await pagina.evaluate(() => document.activeElement.id), "lead-assumir");
 });
 
-test("releitura da conversa que falha: quem está no fim vê o erro, e as mensagens dizem de quando são", sem, async (t) => {
+test("failing conversation reread: who is at end sees error, messages say from when", sem, async (t) => {
   const { pagina, estado } = await abrir(t, { importado: false, semear: async (banco) => {
     const id = await inserirLead(banco, { agente: "vendas", canal: "whatsapp", nome: "Loja comprida", etapa: "respondeu" });
     const { rows } = await banco.consultar("insert into prospeccao_conversas (agente, jid, lead) values ('vendas', '1@lid', $1) returning id", [id]);
@@ -297,7 +297,7 @@ test("releitura da conversa que falha: quem está no fim vê o erro, e as mensag
   assert.equal(await pagina.locator("#conversa .fala").count(), 40);
 });
 
-test("a mesma falha repetida não reescreve o alerta", sem, async (t) => {
+test("same repeated failure does not rewrite alert", sem, async (t) => {
   const { pagina, estado } = await abrir(t);
   estado.falhar.add("leads");
   await reler(pagina);
@@ -310,7 +310,7 @@ test("a mesma falha repetida não reescreve o alerta", sem, async (t) => {
   assert.equal(await pagina.evaluate(() => window.mexidas), 0);
 });
 
-test("leitura que falha diz que falhou e não parece quadro vazio", sem, async (t) => {
+test("failing read says failed and does not look like empty board", sem, async (t) => {
   const { pagina, estado } = await abrir(t, { falhar: ["leads"], semear: (banco) => inserirLead(banco, { agente: "vendas", canal: "instagram", nicho: "moveis", nome: "Loja do Insta" }) });
   assert.match(await pagina.locator("#quadro-erro").innerText(), /Não deu para ler o quadro[\s\S]*Banco fora do ar/);
   assert.equal(await pagina.locator("#colunas .coluna").count(), 0, "sem contagem zerada");
@@ -320,14 +320,14 @@ test("leitura que falha diz que falhou e não parece quadro vazio", sem, async (
   await card(pagina, "Loja Exemplo Um").waitFor();
   assert.equal(await pagina.locator("#quadro-erro").isVisible(), false);
 
-  // Releitura que falha: os cards ficam, com o aviso de que são da última leitura.
+  // Failing reread: cards stay, with notice they are from last read.
   for (const a of ["leads", "hoje", "buscas"]) estado.falhar.add(a);
   await reler(pagina);
   await pagina.locator("#quadro-erro").waitFor();
   assert.match(await pagina.locator("#quadro-erro").innerText(), /última leitura/);
   assert.equal((await nomes(pagina)).length, 7);
   assert.equal(await pagina.locator("#hoje").isVisible(), false, "números velhos não passam por números de hoje");
-  // Filtro novo que falha: os cards do filtro antigo saem.
+  // Failing new filter: old filter cards leave.
   await pagina.locator("#filtro-canal").selectOption("instagram");
   await pagina.locator("#colunas .coluna").first().waitFor({ state: "detached" });
   await pagina.locator("#quadro-erro").waitFor();
@@ -337,14 +337,14 @@ test("leitura que falha diz que falhou e não parece quadro vazio", sem, async (
   await pagina.locator("#ultima-busca", { hasText: "Marmoraria em Canoas" }).waitFor();
 });
 
-test("só a faixa Hoje ou só a última busca falhando: cada uma diz", sem, async (t) => {
+test("only Today strip or last search failing: each says", sem, async (t) => {
   const { pagina } = await abrir(t, { falhar: ["hoje", "buscas"] });
   assert.match(await pagina.locator("#hoje-erro").innerText(), /Não deu para ler os números de hoje/);
   assert.match(await pagina.locator("#ultima-busca").innerText(), /Não deu para ler a última busca/);
   assert.equal((await nomes(pagina)).length, 6);
 });
 
-test("Buscar: só nicho ativo e cidade que vale; o erro no lugar, o aviso e o estado da última busca", sem, async (t) => {
+test("Search: active niche and valid city only; error in place, notice and last search state", sem, async (t) => {
   const { pagina, buscas } = await abrir(t, { semear: async (banco) => {
     await salvarNicho(banco, { agente: "vendas", nicho: nicho("serralheria", "Serralheria"), estado: "pausado" });
     await salvarNicho(banco, { agente: "vendas", nicho: nicho("calhas", "Calhas", [{ nome: "Esteio", lat: -29.85, lon: -51.18 }, { nome: "Sapucaia", lat: -29.83, lon: -51.15 }]), estado: "ativo" });
@@ -355,7 +355,7 @@ test("Buscar: só nicho ativo e cidade que vale; o erro no lugar, o aviso e o es
   const [qual, onde, enviar] = ["#busca-nicho", "#busca-cidade", "#busca-enviar"].map((s) => pagina.locator(s));
   assert.deepEqual((await opcoes(qual)).sort(), ["Calhas", "Marmoraria", "Móveis planejados", "Vidraçaria"], "sem o pausado");
   await qual.selectOption({ label: "Móveis planejados" });
-  // Móveis não tem cidade própria: valem as do agente.
+  // Móveis has no own city: agent's count.
   assert.deepEqual(await opcoes(onde), ["Todas (1 cidade)", "Canoas"]);
   await qual.selectOption({ label: "Calhas" });
   assert.deepEqual(await opcoes(onde), ["Todas (2 cidades)", "Esteio", "Sapucaia"]);
@@ -367,7 +367,7 @@ test("Buscar: só nicho ativo e cidade que vale; o erro no lugar, o aviso e o es
   await botao(pagina, "Buscar").click();
   await qual.selectOption({ label: "Calhas" });
   await onde.selectOption("Sapucaia");
-  // A releitura com a janela aberta não desfaz a escolha.
+  // Reread with window open does not undo choice.
   await reler(pagina);
   await pagina.locator("#ultima-busca", { hasText: "Buscando agora" }).waitFor({ state: "attached" });
   assert.deepEqual([await qual.inputValue(), await onde.inputValue()], ["calhas", "Sapucaia"]);
@@ -388,7 +388,7 @@ test("Buscar: só nicho ativo e cidade que vale; o erro no lugar, o aviso e o es
   assert.doesNotMatch(await pagina.locator("#ultima-busca").innerText(), /ENOENT|\/home/);
 });
 
-test("Buscar sem nicho ativo, sem cidade ou sem ter lido os nichos: a janela diz e o botão dela fica desligado", sem, async (t) => {
+test("Search without active niche, city or read niches: window says and its button off", sem, async (t) => {
   const { pagina, estado, banco } = await abrir(t, { importado: false, falhar: ["buscas"], semear: (b) => salvarNicho(b, { agente: "vendas", nicho: nicho("serralheria", "Serralheria"), estado: "pausado" }) });
   const enviar = pagina.locator("#busca-enviar"), erro = pagina.locator("#busca-impede");
   await botao(pagina, "Buscar").click();
@@ -408,7 +408,7 @@ test("Buscar sem nicho ativo, sem cidade ou sem ter lido os nichos: a janela diz
   assert.equal(await enviar.isDisabled(), false);
 });
 
-test("coluna comprida mostra os primeiros e o resto por Ver mais; a releitura não fecha nem rouba o foco", sem, async (t) => {
+test("long column shows first and rest by Ver mais; reread neither closes nor steals focus", sem, async (t) => {
   const { pagina, banco } = await abrir(t, { importado: false, semear: async (b) => {
     for (let i = 1; i <= 40; i++) await inserirLead(b, { agente: "vendas", canal: "whatsapp", nome: `Loja ${i}` });
   } });
@@ -423,7 +423,7 @@ test("coluna comprida mostra os primeiros e o resto por Ver mais; a releitura n�
   assert.equal(await pagina.evaluate(() => document.activeElement.querySelector(".nome")?.textContent), "Loja 33");
 });
 
-test("relê a cada 10 s com a aba à vista e para com ela escondida", sem, async (t) => {
+test("rereads every 10 s with tab visible, stops hidden", sem, async (t) => {
   const { pagina, estado } = await abrir(t, { relogio: true });
   const esconder = (sim) => pagina.evaluate((v) => { Object.defineProperty(document, "hidden", { configurable: true, get: () => v }); document.dispatchEvent(new Event("visibilitychange")); }, sim);
   const passaDe = async (n) => { for (let i = 0; i < 100 && estado.leituras <= n; i++) await pagina.waitForTimeout(20); return estado.leituras > n; };
@@ -439,7 +439,7 @@ test("relê a cada 10 s com a aba à vista e para com ela escondida", sem, async
   assert.equal(await passaDe(antes), true, "ao voltar, relê na hora");
 });
 
-test("390 px: colunas empilhadas e nada rola para o lado, com a conversa e a Busca abertas também", sem, async (t) => {
+test("390 px: stacked columns, nothing scrolls sideways, conversation and Search open too", sem, async (t) => {
   const { pagina } = await abrir(t, { largura: 390, tema: "dark" });
   const cabe = () => pagina.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll("dialog[open]")].every((d) => { const r = d.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && d.scrollWidth <= d.clientWidth; }));
   assert.equal(await pagina.locator("#colunas").evaluate((n) => getComputedStyle(n).gridTemplateColumns.split(" ").length), 1);
@@ -453,7 +453,7 @@ test("390 px: colunas empilhadas e nada rola para o lado, com a conversa e a Bus
   assert.equal(await cabe(), true);
 });
 
-test("sem lead nenhum o vazio vem escrito; sem agente no endereço a página explica", sem, async (t) => {
+test("without any lead empty written; without agent in address page explains", sem, async (t) => {
   const { pagina, url } = await abrir(t, { importado: false });
   assert.match(await pagina.locator("#quadro-vazio").textContent(), /Nenhuma loja ainda/);
   assert.equal(await pagina.locator("#quadro-erro").isVisible(), false);
@@ -462,7 +462,7 @@ test("sem lead nenhum o vazio vem escrito; sem agente no endereço a página exp
   assert.match(await pagina.locator("#quadro-erro").innerText(), /Abra o quadro pela conversa do agente/);
 });
 
-test("a página dá 404 com o módulo desligado", async (t) => {
+test("page 404 with module off", async (t) => {
   const { url, cookie } = await subir(t, { ligado: false, banco: { consultar: async () => ({ rows: [] }) } });
   assert.equal((await fetch(url + "/prospeccao?agente=vendas", { headers: { cookie } })).status, 404);
 });

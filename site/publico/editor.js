@@ -19,7 +19,7 @@ function elemento(tag, texto, classe) {
   if (classe) n.className = classe;
   return n;
 }
-// Conta padrão do Claude: o select do cabeçalho só aparece com o módulo das contas ligado.
+// Claude default account: the header select only shows with the accounts module on.
 function contaDaSkill(texto) {
   return FRONTMATTER.exec(texto ?? '')?.[2].match(/^conta-claude:\s*(.*)$/m)?.[1].replace(/^["']|["']$/g, '').trim() ?? '';
 }
@@ -45,7 +45,7 @@ function contasNoCabecalho(lista) {
   $('conta-caixa').hidden = false;
   sincronizarConta();
 }
-// A faixa do topo diz o que está em andamento e os problemas; o "deu certo" vai no aviso (toast).
+// The top strip says what is in progress and the problems; "it worked" goes in the notice (toast).
 function avisar(texto, problema = false) {
   $('mensagem-status').textContent = texto;
   $('mensagem-status').classList.toggle('problem', problema);
@@ -98,10 +98,10 @@ function documento() {
   $('contagem-diff').children[0].textContent = `+${inclusoes}`;
   $('contagem-diff').children[1].textContent = `−${remocoes}`;
   $('contagem-diff').setAttribute('aria-label', rotuloDoDiff(inclusoes, remocoes));
-  $('contagem-diff').hidden = !inclusoes && !remocoes; // "+0 −0" em verde e vermelho seria cor sem estado
+  $('contagem-diff').hidden = !inclusoes && !remocoes; // "+0 −0" in green and red would be color without state
   $('markdown').textContent = a.conteudo || tx('Arquivo vazio.');
   if ($('texto-md').value !== a.conteudo) $('texto-md').value = a.conteudo;
-  // O nome do arquivo, sem a pasta: o caminho no brain é coisa de quem instalou.
+  // The file name, without the folder: the path in the brain is the installer's concern.
   $('arquivo-caminho').textContent = nome;
   $('diff-vazio').hidden = modificado(a);
   $('linhas-diff').replaceChildren(); exibidas = 0;
@@ -122,7 +122,7 @@ function escolher(proximo) {
   documento(); avisar('');
 }
 const data = iso => new Date(iso).toLocaleDateString(locale, { day: '2-digit', month: '2-digit' });
-// Scripts declarados no SKILL.md. O de nível 3 mostra quem aprovou esta versão, as chaves e o botão Revogar.
+// Scripts declared in SKILL.md. A level 3 one shows who approved this version, the keys and the Revoke button.
 function scripts(lista = []) {
   $('scripts').hidden = !lista.length;
   $('lista-scripts').replaceChildren(...lista.map(s => {
@@ -158,7 +158,7 @@ async function abrir() {
     if (!skill) throw new Error(tx('Escolha uma skill no painel para abrir o editor.'));
     const dados = await api(`/api/skills?skill=${encodeURIComponent(skill)}`);
     csrf = dados.csrf;
-    // O nome para o dono: o "# " do SKILL.md, ou o slug em palavras (tituloDaSkill em site/servidor/skills.mjs).
+    // The name for the owner: the "# " of SKILL.md, or the slug in words (tituloDaSkill in site/servidor/skills.mjs).
     const titulo = dados.titulo || dados.skill;
     $('nome-skill').textContent = titulo;
     scripts(dados.scripts);
@@ -185,7 +185,7 @@ async function salvar() {
   finally { trabalhando = false; controles(); }
 }
 $('salvar').addEventListener('click', salvar);
-// Trocar a conta grava só o frontmatter no disco; o rascunho local recebe a mesma linha.
+// Switching the account writes only the frontmatter to disk; the local draft gets the same line.
 $('conta-claude').addEventListener('change', async () => {
   if (trabalhando) return;
   const conta = $('conta-claude').value || null;

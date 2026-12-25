@@ -43,7 +43,7 @@ function upgrade(porta, headers = {}) {
   });
 }
 
-test('/tela/vnc.html sem sessão, ou de quem deixou de ser dono, redireciona para /entrar; do dono chega à tela falsa', async t => {
+test('/tela/vnc.html without session, or stopped owner, redirects to /entrar; owner reaches fake screen', async t => {
   const { gravar, url, cookie, chamadas } = await montar(t);
   const sem = await fetch(url + '/tela/vnc.html', { redirect: 'manual' });
   assert.equal(sem.status, 302); assert.equal(sem.headers.get('location'), '/entrar');
@@ -56,7 +56,7 @@ test('/tela/vnc.html sem sessão, ou de quem deixou de ser dono, redireciona par
   assert.equal(chamadas.http.length, 1);
 });
 
-test('upgrade /tela/websockify: sem cookie ou sem o papel de dono → 401, Origin de outro site → 403, dono com Origin do painel → tela.upgrade', async t => {
+test('upgrade /tela/websockify: no cookie or owner role → 401, other site Origin → 403, owner with dashboard Origin → tela.upgrade', async t => {
   const { gravar, porta, cookie, chamadas } = await montar(t);
   assert.equal(await upgrade(porta), 401);
   assert.equal(await upgrade(porta, { cookie, Origin: 'https://evil.invalid' }), 403);
@@ -68,7 +68,7 @@ test('upgrade /tela/websockify: sem cookie ou sem o papel de dono → 401, Origi
   assert.equal(chamadas.upgrade.length, 1);
 });
 
-test('/api/tela/estado do dono devolve o disponivel da tela falsa', async t => {
+test('owner /api/tela/estado returns fake screen disponivel', async t => {
   const { raiz, gravar, url, cookie } = await montar(t);
   assert.equal((await fetch(url + '/api/tela/estado')).status, 401);
   const r = await fetch(url + '/api/tela/estado', { headers: { cookie } });
@@ -80,7 +80,7 @@ test('/api/tela/estado do dono devolve o disponivel da tela falsa', async t => {
   assert.equal((await fetch(url + '/api/tela/estado', { headers: { cookie } })).status, 401);
 });
 
-test('/sair derruba o stream da tela aberto com aquela sessão', async t => {
+test('/sair drops screen stream opened with that session', async t => {
   const { porta, url, cookie } = await montar(t, { manter: true });
   const socket = await new Promise((resolver, rejeitar) => {
     const r = http.request({ host: '127.0.0.1', port: porta, path: '/tela/websockify', headers: { Connection: 'Upgrade', Upgrade: 'websocket', cookie, Origin: url } });
@@ -95,7 +95,7 @@ test('/sair derruba o stream da tela aberto com aquela sessão', async t => {
   await Promise.race([fechou, new Promise((_, rej) => setTimeout(() => rej(new Error('socket não fechou')), 2000))]);
 });
 
-test('o item Tela do trilho já vem visível para o dono, sem esperar fetch', async t => {
+test('rail Screen item already visible to owner, without waiting fetch', async t => {
   const { url, cookie } = await montar(t);
   for (const caminho of ['/', '/conversa', '/vps']) {
     const html = await (await fetch(url + caminho, { headers: { cookie } })).text();
@@ -104,7 +104,7 @@ test('o item Tela do trilho já vem visível para o dono, sem esperar fetch', as
   }
 });
 
-test('páginas pedem pré-carregamento dos links do painel, nunca da Tela, do login, das APIs nem do noVNC', async t => {
+test('pages preload dashboard links, never Screen, login, APIs or noVNC', async t => {
   const { url, cookie } = await montar(t);
   const pagina = await fetch(url + '/conversa', { headers: { cookie } });
   assert.equal(pagina.headers.get('speculation-rules'), '"/especulacao.json"');
@@ -112,14 +112,14 @@ test('páginas pedem pré-carregamento dos links do painel, nunca da Tela, do lo
   assert.equal(r.status, 200);
   assert.match(r.headers.get('content-type'), /^application\/speculationrules\+json/);
   const regras = await r.json(), texto = JSON.stringify(regras);
-  // O navegador busca as regras sozinho, às vezes já sem sessão: a lista não tem dado, e o 302 para o login virava aviso no console.
+  // Browser fetches rules alone, sometimes without session: list has no data, and 302 to login became console warning.
   const semSessao = await fetch(url + '/especulacao.json', { redirect: 'manual' });
   assert.equal(semSessao.status, 200); assert.equal(await semSessao.text(), texto);
   assert.ok(regras.prerender?.length, 'tem prerender');
   for (const fora of ['/vps', '/entrar', '/api/*', '/tela/*']) assert.ok(texto.includes(`"${fora}`), fora);
 });
 
-test('só a página /vps deixa o noVNC carregar imagens data: (JPEG do Tight); as outras páginas seguem sem data:', async t => {
+test('only /vps lets noVNC load data: images (Tight JPEG); other pages without data:', async t => {
   const { url, cookie } = await montar(t);
   const csp = async caminho => (await fetch(url + caminho, { headers: { cookie } })).headers.get('content-security-policy');
   assert.match(await csp('/vps'), /img-src 'self' blob: data:/);
@@ -127,7 +127,7 @@ test('só a página /vps deixa o noVNC carregar imagens data: (JPEG do Tight); a
   assert.ok(!(await csp('/conversa')).includes('data:'));
 });
 
-// Abre o stream da tela com o cookie e devolve o socket e uma promessa que resolve quando ele fecha.
+// Opens screen stream with cookie and returns socket and promise resolving when it closes.
 async function abrirTela(t, { porta, url, cookie }) {
   const socket = await new Promise((resolver, rejeitar) => {
     const r = http.request({ host: '127.0.0.1', port: porta, path: '/tela/websockify', headers: { Connection: 'Upgrade', Upgrade: 'websocket', cookie, Origin: url } });
@@ -140,7 +140,7 @@ async function abrirTela(t, { porta, url, cookie }) {
 }
 const em = (promessa, ms, msg) => Promise.race([promessa, new Promise((_, rej) => setTimeout(() => rej(new Error(msg)), ms))]);
 
-test('a varredura fecha a tela de uma sessão vencida', async t => {
+test('sweep closes screen of expired session', async t => {
   let relogio = Date.now();
   const m = await montar(t, { manter: true, extras: { agora: () => relogio, periodoVarredura: 20 } });
   const { fechou } = await abrirTela(t, m);
@@ -151,7 +151,7 @@ test('a varredura fecha a tela de uma sessão vencida', async t => {
   await em(fechou, 2000, 'a varredura não fechou a tela da sessão vencida');
 });
 
-test('a varredura fecha a tela de quem perdeu o dono', async t => {
+test('sweep closes screen of who lost ownership', async t => {
   const m = await montar(t, { manter: true, extras: { periodoVarredura: 20 } });
   const { fechou } = await abrirTela(t, m);
   await m.gravar(relativo.pessoas, { ana: {} });

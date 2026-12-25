@@ -40,7 +40,7 @@ async function montar(t, { fase = "2a", respostasLigadas = true, print = null, n
 }
 const envioDe = async (b, lead, tipo) => (await b.consultar("select * from prospeccao_envios where lead = $1 and tipo = $2 order by id desc limit 1", [lead, tipo])).rows[0];
 
-test("regraDoAviso: 2a sempre avisa; 2b só quando o agente não vai responder", () => {
+test("regraDoAviso: 2a always warns; 2b only when agent will not answer", () => {
   const solto = { assumida: false, aguardandoDono: null };
   assert.equal(regraDoAviso({ lead: solto, respostasLigadas: true, fase: "2a" }), true);
   assert.equal(regraDoAviso({ lead: solto, respostasLigadas: true, fase: "2b" }), false);
@@ -49,7 +49,7 @@ test("regraDoAviso: 2a sempre avisa; 2b só quando o agente não vai responder",
   assert.equal(regraDoAviso({ lead: { ...solto, aguardandoDono: { tipo: "x" } }, respostasLigadas: true, fase: "2b" }), true);
 });
 
-test("chegou 'para de mandar': perdido, lembrete da fila recusado, nenhum aviso e nenhum lembrete novo", comBanco, async (t) => {
+test("'stop sending' arrived: lost, queued reminder refused, no notice and no new reminder", comBanco, async (t) => {
   const c = await montar(t);
   const id = await enfileirar(c.banco, { agente: "vendas", canal: "whatsapp", lead: c.lead, tipo: "lembrete", modelo: "apresentacao", nicho: "marmoraria" });
   await c.msg(true, "Oi, tudo bem?", { servidor: { papel: "abertura", rodada: null } });
@@ -65,7 +65,7 @@ test("chegou 'para de mandar': perdido, lembrete da fila recusado, nenhum aviso 
   assert.equal(await envioDe(c.banco, c.lead, "segunda"), undefined);
 });
 
-test("lead respondeu: um aviso; a segunda mensagem atualiza o mesmo; Telegram só uma vez", comBanco, async (t) => {
+test("lead answered: one notice; second message updates same; Telegram only once", comBanco, async (t) => {
   const c = await montar(t);
   await c.chegou("oi, tudo bem sim");
   await c.chegou("e aí?");
@@ -76,7 +76,7 @@ test("lead respondeu: um aviso; a segunda mensagem atualiza o mesmo; Telegram s�
   assert.equal(c.telegram[0].link, `/prospeccao?agente=vendas&lead=${c.lead}`);
 });
 
-test("o texto do Telegram não tem a mensagem dela nem o telefone", comBanco, async (t) => {
+test("Telegram text has neither her message nor phone", comBanco, async (t) => {
   const c = await montar(t);
   await c.chegou(SENTINELA);
   assert.equal(c.telegram.length, 1);
@@ -85,7 +85,7 @@ test("o texto do Telegram não tem a mensagem dela nem o telefone", comBanco, as
   for (const proibido of [SENTINELA, "519999", "+5551"]) assert.ok(!tudo.includes(proibido), proibido);
 });
 
-test("o dono respondeu pelo celular: assumida e o follow-up da fila é recusado", comBanco, async (t) => {
+test("owner answered by phone: taken over and queued follow-up refused", comBanco, async (t) => {
   const c = await montar(t);
   const id = await enfileirar(c.banco, { agente: "vendas", canal: "whatsapp", lead: c.lead, tipo: "follow-up", modelo: "follow-up", nicho: "marmoraria" });
   await c.msg(true, "Boa tarde, aqui é o dono, posso ajudar?");
@@ -97,7 +97,7 @@ test("o dono respondeu pelo celular: assumida e o follow-up da fila é recusado"
   assert.equal(await envioDe(c.banco, c.lead, "segunda"), undefined);
 });
 
-test("mensagem que o servidor mandou não assume; a que o servidor está mandando agora é ignorada pelo aoMeu", comBanco, async (t) => {
+test("message server sent does not take over; one server is sending now ignored by aoMeu", comBanco, async (t) => {
   const c = await montar(t);
   await c.msg(true, "Oi, tudo bem?", { servidor: { papel: "abertura", rodada: null } });
   assert.equal((await c.chegada.aoMeu({ agente: "vendas", conversa: c.conversa, lead: c.lead })).assumida, false);
@@ -108,7 +108,7 @@ test("mensagem que o servidor mandou não assume; a que o servidor está mandand
   assert.equal((await c.chegada.aoMeu({ agente: "vendas", conversa: c.conversa, lead: c.lead })).assumida, true);
 });
 
-test("fase 2b: com respostas ligadas e lead sem marca, não avisa; assumida avisa; respostas desligadas avisa", comBanco, async (t) => {
+test("phase 2b: with replies on and unmarked lead, does not warn; taken over warns; replies off warns", comBanco, async (t) => {
   const c = await montar(t, { fase: "2b" });
   await c.chegou("oi");
   assert.equal((await listarAvisos(c.banco, { agente: "vendas" })).length, 0);
@@ -122,7 +122,7 @@ test("fase 2b: com respostas ligadas e lead sem marca, não avisa; assumida avis
   assert.equal((await listarAvisos(d.banco, { agente: "vendas" })).length, 1);
 });
 
-test("lead em abordada que responde ganha uma segunda na fila com o print, e acorda o despacho; de novo não duplica", comBanco, async (t) => {
+test("lead in abordada replying gets a queued second with screenshot, and wakes dispatch; again does not duplicate", comBanco, async (t) => {
   const c = await montar(t, { print: "prints/7.png" });
   const r = await c.chegou("oi, tudo bem!");
   assert.equal(r.passo2, true);
@@ -134,7 +134,7 @@ test("lead em abordada que responde ganha uma segunda na fila com o print, e aco
   assert.equal((await c.banco.consultar("select count(*)::int as n from prospeccao_envios where lead = $1 and tipo = 'segunda'", [c.lead])).rows[0].n, 1);
 });
 
-test("segunda também sai na fase 2b; sem print e sem link do nicho não enfileira; segunda já enviada não se repete", comBanco, async (t) => {
+test("second also goes in phase 2b; without screenshot and niche link does not queue; already sent second does not repeat", comBanco, async (t) => {
   const b2 = await montar(t, { fase: "2b" });
   assert.equal((await b2.chegou("oi")).passo2, true);
   const sem = await montar(t, { nicho: false });
@@ -145,7 +145,7 @@ test("segunda também sai na fase 2b; sem print e sem link do nicho não enfilei
   assert.equal((await feita.chegou("oi")).passo2, false);
 });
 
-test("lead ainda na fila (mensagem antes da abertura) e conversa sem lead não geram nada além da gravação", comBanco, async (t) => {
+test("lead still queued (message before opening) and leadless conversation generate nothing beyond record", comBanco, async (t) => {
   const c = await montar(t, { etapa: "fila" });
   const r = await c.chegou("oi");
   assert.deepEqual(r, { pediuParaParar: false, assumida: false, passo2: false });
@@ -153,7 +153,7 @@ test("lead ainda na fila (mensagem antes da abertura) e conversa sem lead não g
   assert.deepEqual(await c.chegada.aoChegar({ agente: "vendas", conversa: c.conversa, lead: null }), { pediuParaParar: false, assumida: false, passo2: false });
 });
 
-test("lead em envio: a chegada não confere (o eco ainda sem marca viraria 'assumida') e fica para a reconferência", comBanco, async (t) => {
+test("lead sending: arrival not checked (still unmarked echo would become 'taken over') and left for recheck", comBanco, async (t) => {
   const c = await montar(t);
   await c.msg(true, "Oi, tudo bem?");
   await c.msg(false, "oi");

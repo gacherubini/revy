@@ -1,4 +1,4 @@
-// config/mcps.json: MCPs que o workspace declara (código do cliente, fora do motor). Fixture em pasta temporária.
+// config/mcps.json: MCPs the workspace declares (client code, outside engine). Fixture in temporary folder.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
@@ -19,18 +19,18 @@ function ws({ mcps, arquivos = ["mcps/x.mjs"], pessoas = { ana: { dono: true }, 
 }
 const ENV = { A: "valor" };
 
-test("MCP válido entra", () => {
+test("valid MCP enters", () => {
   const raiz = ws({ mcps: { pluggy: { arquivo: "mcps/x.mjs", env: ["A"], quem: "dono" } } });
   assert.deepEqual(lerMcpsDoWorkspace(raiz, { env: ENV, registrar: () => assert.fail("não devia registrar") }),
     { pluggy: { arquivo: "mcps/x.mjs", env: ["A"], quem: "dono" } });
 });
 
-test("quem pode ser todos ou lista de pessoas que existem", () => {
+test("who can can be todos or list of existing people", () => {
   const raiz = ws({ mcps: { um: { arquivo: "mcps/x.mjs", env: [], quem: "todos" }, dois: { arquivo: "mcps/x.mjs", env: [], quem: ["bia"] } } });
   assert.deepEqual(Object.keys(lerMcpsDoWorkspace(raiz, { env: {}, registrar: () => assert.fail("não devia registrar") })), ["um", "dois"]);
 });
 
-test("sem config/mcps.json, nenhum MCP e nenhum erro", () => {
+test("without config/mcps.json, no MCP and no error", () => {
   assert.deepEqual(lerMcpsDoWorkspace(ws(), { env: ENV, registrar: () => assert.fail("não devia registrar") }), {});
 });
 
@@ -43,7 +43,7 @@ const INVALIDOS = {
   "nome reservado playwright": { playwright: { arquivo: "mcps/x.mjs", env: ["A"], quem: "dono" } },
 };
 for (const [caso, mcps] of Object.entries(INVALIDOS)) {
-  test(`inválido fica de fora e registra: ${caso}`, () => {
+  test(`invalid stays out and records:${caso}`, () => {
     const erros = [];
     assert.deepEqual(lerMcpsDoWorkspace(ws({ mcps }), { env: ENV, registrar: (_, e) => erros.push(e) }), {});
     assert.equal(erros.length, 1);
@@ -52,23 +52,23 @@ for (const [caso, mcps] of Object.entries(INVALIDOS)) {
   });
 }
 
-test("um inválido não derruba os outros", () => {
+test("one invalid does not take down others", () => {
   const raiz = ws({ mcps: { bom: { arquivo: "mcps/x.mjs", env: ["A"], quem: "dono" }, ruim: { arquivo: "mcps/y.mjs", env: [], quem: "dono" } } });
   assert.deepEqual(Object.keys(lerMcpsDoWorkspace(raiz, { env: ENV, registrar: () => {} })), ["bom"]);
 });
 
-test("mcps.json que não é JSON registra e não lança", () => {
+test("mcps.json that is not JSON records and does not throw", () => {
   const erros = [];
   assert.deepEqual(lerMcpsDoWorkspace(ws({ mcps: "{ quebrado" }), { env: ENV, registrar: (_, e) => erros.push(e) }), {});
   assert.equal(erros.length, 1);
 });
 
-test("com o registrarErro de verdade, MCP inválido não lança e grava no log do mês", () => {
+test("with real registrarErro, invalid MCP does not throw and writes to month log", () => {
   const raiz = ws({ mcps: { m: { arquivo: "mcps/nao-existe.mjs", env: [], quem: "dono" } } });
   assert.deepEqual(lerMcpsDoWorkspace(raiz, { env: {} }), {});
   assert.equal(lerErros(raiz, { origem: "mcps" }).length, 1);
 });
 
-test("MCP do workspace não pede sim (as tools de leitura passam direto)", () => {
+test("workspace MCP asks no yes (read tools pass straight)", () => {
   for (const t of ["fatura_cartao", "investimentos"]) assert.equal(precisaDeSim(`pluggy__${t}`, {}), null, t);
 });

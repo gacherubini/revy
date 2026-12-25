@@ -1,11 +1,11 @@
-// Push do painel (PWA, spec do banco, seção 3): pedido de aprovação novo e resposta pronta chegam
-// ao celular ou ao computador mesmo com a aba fechada. Só funciona em https ou localhost.
+// Dashboard push (PWA, database spec, section 3): a new approval request and a ready reply arrive
+// on the phone or computer even with the tab closed. Only works on https or localhost.
 //
-// As chaves VAPID são geradas uma vez e ficam em estado/conexoes/vapid.json (0600, fora do git). As
-// inscrições ficam no banco (push_inscricoes), por pessoa; endpoint que responde 404 ou 410 morreu
-// (a pessoa tirou a permissão ou trocou de aparelho) e é apagado. A presença é o ping do painel visível,
-// gravado na inscrição daquele aparelho: ele fica sem push por PRESENCA_MS (a página avisa sozinha) e
-// os outros aparelhos da pessoa recebem.
+// The VAPID keys are generated once and kept in estado/conexoes/vapid.json (0600, outside git). The
+// subscriptions are in the database (push_inscricoes), per person; an endpoint answering 404 or 410 died
+// (the person removed permission or changed device) and is deleted. Presence is the ping of the visible dashboard,
+// written on that device's subscription: it gets no push for PRESENCA_MS (the page tells by itself) and
+// the person's other devices receive.
 import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { arquivoConexao } from "../comum/caminhos.mjs";
@@ -15,7 +15,7 @@ import { lerFato } from "../empresa/fatos.mjs";
 import { memoriaProjetosLigada } from "../empresa/memoria-projetos.mjs";
 import { emSilencio } from "./silencio.mjs";
 
-// Só quando há o que mandar: o instalador e o gateway.sh importam este arquivo (pelo timer) antes de o node_modules existir.
+// Only when there is something to send: the installer and gateway.sh import this file (through the timer) before node_modules exists.
 const webpush = () => createRequire(import.meta.url)("web-push");
 
 export const PRESENCA_MS = 90_000;
@@ -33,7 +33,7 @@ export function chavesVapid(raiz) {
   return chaves;
 }
 
-// Quem manda: o serviço de push exige um contato. O endereço público do painel, se houver; senão o do alerta.
+// Who sends: the push service requires a contact. The dashboard's public address, if any; otherwise the alert one.
 function contato(env) {
   const dominio = String(env.PAINEL_DOMINIO ?? "").trim();
   if (dominio) return `https://${dominio}`;
@@ -52,7 +52,7 @@ export function validarInscricao(i) {
   return { endpoint, keys: { p256dh, auth } };
 }
 
-// `enviar(inscricao, corpo, opcoes)` é o web-push; os testes passam um falso.
+// `enviar(inscricao, corpo, opcoes)` is web-push; tests pass a fake.
 export function criarPush({ raiz, abrirBanco, env = process.env, enviar = (i, corpo, o) => webpush().sendNotification(i, corpo, o) }) {
   const q = async (sql, valores) => (await abrirBanco()).consultar(sql, valores);
   let chaves = null;
@@ -64,22 +64,22 @@ export function criarPush({ raiz, abrirBanco, env = process.env, enviar = (i, co
       await q("insert into push_inscricoes (endpoint, pessoa, chaves) values ($1, $2, $3) on conflict (endpoint) do update set pessoa = excluded.pessoa, chaves = excluded.chaves", [i.endpoint, pessoa, JSON.stringify(i.keys)]);
       return { inscrito: true };
     },
-    // A senha mudou: quem entrou com a antiga para de receber. O navegador da pessoa se inscreve de novo ao abrir o painel.
+    // The password changed: whoever signed in with the old one stops receiving. The person's browser subscribes again on opening the dashboard.
     async esquecer(pessoa) { await q("delete from push_inscricoes where pessoa = $1", [pessoa]); },
-    // O ping vem do painel visível naquele aparelho, com o endpoint da inscrição dele. Sem endpoint
-    // (aparelho sem push) não há o que segurar. `vendo`: a conversa na tela (id), ou null. `fora`: a página saiu da
-    // tela; a presença acaba na hora, em vez de segurar o push pelos 90 s seguintes.
+    // The ping comes from the visible dashboard on that device, with its subscription endpoint. Without endpoint
+    // (device without push) there is nothing to hold. `vendo`: the conversation on screen (id), or null. `fora`: the page left the
+    // screen; presence ends at once, instead of holding push for the following 90 s.
     async marcarPresenca(pessoa, endpoint, agora = Date.now(), { vendo = null, fora = false } = {}) {
       if (typeof endpoint !== "string" || !endpoint) return;
       const conversa = typeof vendo === "string" && CONVERSA.test(vendo) ? vendo.toLowerCase() : null;
       try {
         await q("update push_inscricoes set visto = $3, vendo = $4 where pessoa = $1 and endpoint = $2", [pessoa, endpoint, fora ? null : agora, fora ? null : conversa]);
       } catch {
-        // Banco sem a migração 038: só a presença do aparelho, como antes.
+        // Database without migration 038: only device presence, as before.
         await q("update push_inscricoes set visto = $3 where pessoa = $1 and endpoint = $2", [pessoa, endpoint, fora ? null : agora]);
       }
     },
-    // A pessoa está com a conversa aberta e visível em algum aparelho agora?
+    // Is the person with the conversation open and visible on some device now?
     async vendo(pessoa, conversa, { agora = Date.now() } = {}) {
       if (typeof conversa !== "string" || !conversa) return false;
       try {
@@ -87,21 +87,21 @@ export function criarPush({ raiz, abrirBanco, env = process.env, enviar = (i, co
         return rows.length > 0;
       } catch { return false; }
     },
-    // { titulo, corpo, url, tag, icone? }. Não manda para o aparelho com o painel visível (a página já avisa);
-    // os outros aparelhos da pessoa recebem. Devolve quantos saíram. `presenca: false` (aviso de agente) manda também ao
-    // aparelho com o painel aberto em outra tela; `excetoVendo` (id da conversa, ou uma lista) deixa de fora só o aparelho que está com
-    // aquela conversa na tela agora.
+    // { titulo, corpo, url, tag, icone? }. Does not send to the device with the dashboard visible (the page already tells);
+    // the person's other devices receive. Returns how many went out. `presenca: false` (agent notice) also sends to the
+    // device with the dashboard open on another screen; `excetoVendo` (conversation id, or a list) leaves out only the device with
+    // that conversation on screen now.
     async avisar(pessoa, aviso, { agora = Date.now(), presenca = true, excetoVendo = null } = {}) {
-      // Guarda para o app de desktop, que busca em vez de receber push. Falha aqui não segura o push.
+      // Keeps it for the desktop app, which fetches instead of receiving push. A failure here does not hold the push.
       try {
         await q("insert into push_avisos (pessoa, aviso, quando) values ($1, $2, $3)", [pessoa, JSON.stringify(aviso), agora]);
         await q("delete from push_avisos where pessoa = $1 and quando < $2", [pessoa, agora - GUARDA_AVISOS_MS]);
-      } catch { /* banco sem a migração 036 */ }
-      // Horário de silêncio (Ajustes): guardado para o sino, mas nada toca.
+      } catch { /* database without migration 036 */ }
+      // Quiet hours (Settings): kept for the bell, but nothing rings.
       if (emSilencio(raiz, pessoa, agora)) return 0;
       let todas;
       try { ({ rows: todas } = await q("select endpoint, chaves, visto, vendo from push_inscricoes where pessoa = $1", [pessoa])); }
-      catch { ({ rows: todas } = await q("select endpoint, chaves, visto from push_inscricoes where pessoa = $1", [pessoa])); } // sem a migração 038
+      catch { ({ rows: todas } = await q("select endpoint, chaves, visto from push_inscricoes where pessoa = $1", [pessoa])); } // without migration 038
       const recente = (r) => r.visto != null && agora - Number(r.visto) < PRESENCA_MS;
       const conversas = [excetoVendo].flat().filter((c) => typeof c === "string" && c).map((c) => c.toLowerCase());
       const rows = todas.filter((r) => !(presenca && recente(r)) && !(conversas.includes(r.vendo) && recente(r)));
@@ -118,12 +118,12 @@ export function criarPush({ raiz, abrirBanco, env = process.env, enviar = (i, co
       }
       return enviados;
     },
-    // O app de desktop pergunta "o que saiu depois do aviso <desde>?". Sem desde (app que acabou de abrir),
-    // só o ponto de partida: não despeja os avisos antigos. Avisos de mais de uma hora não voltam.
+    // The desktop app asks "what went out after notice <desde>?". Without desde (app just opened),
+    // only the starting point: does not dump old notices. Notices more than an hour old do not come back.
     async avisosDesde(pessoa, desde, { agora = Date.now() } = {}) {
       const { rows: [{ ultimo }] } = await q("select coalesce(max(id), 0)::bigint as ultimo from push_avisos where pessoa = $1", [pessoa]);
       const ponto = /^\d{1,18}$/.test(String(desde ?? "")) ? String(desde) : null;
-      // Ponto à frente do banco (banco recriado): recomeça do último que existe.
+      // Point ahead of the database (database recreated): restart from the last that exists.
       if (ponto === null || BigInt(ponto) > BigInt(ultimo) || emSilencio(raiz, pessoa, agora)) return { ultimo: String(ultimo), avisos: [] };
       const { rows } = await q("select id, aviso from push_avisos where pessoa = $1 and id > $2 and quando >= $3 order by id limit $4", [pessoa, ponto, agora - RECENTE_MS, MAX_AVISOS]);
       return {
@@ -134,11 +134,11 @@ export function criarPush({ raiz, abrirBanco, env = process.env, enviar = (i, co
   };
 }
 
-// Texto do push de proposta nova. Título curto (o iPhone corta e quebra o resto) e corpo que diz o que
-// é, nunca o caminho cru. O toque abre o painel com a gaveta da fila (`?fila`); com a fila de várias pessoas, abre a própria proposta (`?fila=<id>`).
+// Text of a new proposal push. Short title (iPhone cuts and breaks the rest) and a body saying what it
+// is, never the raw path. The tap opens the dashboard with the queue drawer (`?fila`); with the multi-person queue, opens the proposal itself (`?fila=<id>`).
 const curto = (texto, max) => { const t = String(texto ?? "").replace(/\s+/g, " ").trim(); return t.length > max ? t.slice(0, max - 1).trimEnd() + "…" : t; };
 const nomeDoArquivo = (caminho) => String(caminho ?? "").split("/").pop() || "um arquivo";
-// "na skill anotar", "na pasta de acme", "em relatorio.md": já com a preposição.
+// "na skill anotar", "na pasta de acme", "em relatorio.md": already with the preposition.
 const emAlvo = (caminho, { fatos = false } = {}) => {
   const c = String(caminho ?? "");
   const skill = c.match(/^Skills\/([^/]+)\/SKILL\.md$/);
@@ -150,7 +150,7 @@ const emAlvo = (caminho, { fatos = false } = {}) => {
   if (projeto) return `no projeto ${projeto[1].replaceAll("-", " ")}`;
   return `em ${nomeDoArquivo(c)}`;
 };
-// Com a memória por projeto ligada, a linha vira "<Tipo> no projeto <nome>", com prazo e fonte (ou quem propôs) no corpo.
+// With per-project memory on, the line becomes "<Type> in project <name>", with deadline and source (or who proposed) in the body.
 const dataBr = (dia) => dia.split("-").reverse().join("/");
 function avisoDaLinha(p, quem) {
   const f = lerFato(String(p.linha ?? ""));
@@ -159,7 +159,7 @@ function avisoDaLinha(p, quem) {
   const bullets = [f?.ate && `• Prazo: ${dataBr(f.ate)}`, f?.fonte ? `• Fonte: ${curto(f.fonte, 60)}` : `• De: ${quem}`].filter(Boolean);
   return [`${tipo} ${emAlvo(p.caminho, { fatos: true })}`, [curto(texto, 110), ...bullets].join("\n")];
 }
-// Primeira linha do risco, ou a contagem quando há mais de um.
+// First line of the risk, or the count when there is more than one.
 const riscoCurto = (p) => {
   const r = Array.isArray(p.riscos) ? p.riscos.filter(Boolean) : [];
   if (!r.length) return "";
@@ -185,5 +185,5 @@ export function avisoDaProposta(p, { abrir = false, fatos = false } = {}) {
   };
 }
 
-// A fila de várias pessoas abre a proposta direto; a de uma pessoa só abre o painel, como antes.
+// The multi-person queue opens the proposal directly; the one-person one just opens the dashboard, as before.
 export const avisoDaPropostaPara = (raiz, p) => avisoDaProposta(p, { abrir: filaMultipessoa(raiz), fatos: memoriaProjetosLigada(raiz) });

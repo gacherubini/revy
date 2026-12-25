@@ -22,7 +22,7 @@ async function fixture(t, { integracoes = INTEG_ANTES } = {}) {
   await writeFile(arquivoPessoas(raiz), JSON.stringify({ gustavo: { dono: true, numero: '+5551900000009' }, ana: { numero: '+5551900000001' } }));
   return raiz;
 }
-// Composio de mentira: responde initialize e tools/call; guarda o que recebeu.
+// Fake Composio: answers initialize and tools/call; keeps what it got.
 function composioFalsa({ recusa = false } = {}) {
   const vistos = [];
   const buscar = async (url, init) => {
@@ -35,7 +35,7 @@ function composioFalsa({ recusa = false } = {}) {
 }
 const gateway = () => { const c = { regenerar: 0, reiniciar: 0 }; return { c, regenerar: async () => { c.regenerar++; }, reiniciar: async () => { c.reiniciar++; } }; };
 
-test('chave recusada pela Composio: nada é gravado', async t => {
+test('key refused by Composio: nothing written', async t => {
   const raiz = await fixture(t); const { buscar } = composioFalsa({ recusa: true }); const g = gateway(); const env = {};
   await assert.rejects(ligarComposio({ raiz, env, url: URL_OK, chave: CHAVE, buscar, ...g }), e => e.status === 400 && e.message === 'A Composio recusou o endereço ou a chave. Confira e cole de novo.' && !e.message.includes(CHAVE));
   assert.equal(await readFile(join(raiz, '.env'), 'utf8'), ENV_ANTES);
@@ -43,14 +43,14 @@ test('chave recusada pela Composio: nada é gravado', async t => {
   assert.deepEqual(env, {}); assert.deepEqual(g.c, { regenerar: 0, reiniciar: 0 });
 });
 
-test('isError na resposta também recusa', async t => {
+test('isError answer refuses too', async t => {
   const raiz = await fixture(t); const { buscar } = composioFalsa({ recusa: true });
   const ok = async (u, i) => { const r = await buscar(u, i); return { ...r, ok: true }; };
   await assert.rejects(ligarComposio({ raiz, env: {}, url: URL_OK, chave: CHAVE, buscar: ok, ...gateway() }), e => e.status === 400);
   assert.equal(await readFile(join(raiz, '.env'), 'utf8'), ENV_ANTES);
 });
 
-test('valor com espaço, $, aspas ou & é recusado antes de ir à rede', async t => {
+test('value with space, $, quotes or & refused before network', async t => {
   const raiz = await fixture(t); const { buscar, vistos } = composioFalsa();
   const urls = [`${URL_OK} x`, `${URL_OK}$X`, `${URL_OK}"`, `${URL_OK}'`, `${URL_OK}\``, `${URL_OK};ls`, `${URL_OK}?a=1&b=2`, `${URL_OK}#x`, 'https://backend.composio.dev/~/mcp', `${URL_OK}?a=~b`, `${URL_OK}\nX=1`, 'http://backend.composio.dev/mcp',
     'https://composio.dev.evil.com/mcp', 'https://evilcomposio.dev/mcp', 'https://evil.com/composio.dev', 'https://x.composio.dev@evil.com/mcp', 'https://backend.composio.dev:99999/mcp', 'texto'];
@@ -61,7 +61,7 @@ test('valor com espaço, $, aspas ou & é recusado antes de ir à rede', async t
   assert.equal(await readFile(join(raiz, '.env'), 'utf8'), ENV_ANTES);
 });
 
-test('aceita composio.dev e subdomínios', async t => {
+test('accepts composio.dev and subdomains', async t => {
   for (const url of ['https://composio.dev/mcp', 'https://mcp.composio.dev/v3/mcp/abc?user_id=u-1']) {
     const raiz = await fixture(t); const { buscar } = composioFalsa();
     await ligarComposio({ raiz, env: {}, url, chave: CHAVE, buscar, ...gateway() });
@@ -69,7 +69,7 @@ test('aceita composio.dev e subdomínios', async t => {
   }
 });
 
-test('ok: grava as duas variáveis, preserva as outras linhas, cria a entrada composio, regenera e reinicia', async t => {
+test('ok: writes both variables, keeps other lines, creates composio entry, regenerates and restarts', async t => {
   const raiz = await fixture(t); const { buscar, vistos } = composioFalsa(); const g = gateway(); const env = {};
   const r = await ligarComposio({ raiz, env, url: URL_OK, chave: CHAVE, buscar, ...g });
   assert.deepEqual(r, { mexidos: ['config/integracoes.json'] });
@@ -83,7 +83,7 @@ test('ok: grava as duas variáveis, preserva as outras linhas, cria a entrada co
   assert.deepEqual(vistos.at(-1).args, { toolkits: [{ name: 'gmail', action: 'list' }] });
 });
 
-test('entrada composio que já existe fica como está e não vai ao commit', async t => {
+test('existing composio entry stays and does not go to commit', async t => {
   const existente = JSON.stringify({ composio: { ativa: true, url: '${COMPOSIO_MCP_URL}', headers: { 'x-consumer-api-key': '${COMPOSIO_MCP_TOKEN}' }, modo: 'leitura', toolkits: { gmail: ['GMAIL_FETCH_EMAILS'] } } });
   const raiz = await fixture(t, { integracoes: existente }); const { buscar } = composioFalsa();
   const r = await ligarComposio({ raiz, env: {}, url: URL_OK, chave: CHAVE, buscar, ...gateway() });
@@ -91,14 +91,14 @@ test('entrada composio que já existe fica como está e não vai ao commit', asy
   assert.equal(await readFile(arquivoIntegracoes(raiz), 'utf8'), existente);
 });
 
-test('sem integracoes.json: cria o arquivo; regenerar falha e ele some de novo', async t => {
+test('without integracoes.json: creates file; regenerate fails and it vanishes again', async t => {
   const raiz = await fixture(t, { integracoes: null }); const { buscar } = composioFalsa();
   await assert.rejects(ligarComposio({ raiz, env: {}, url: URL_OK, chave: CHAVE, buscar, regenerar: async () => { throw new Error('config quebrou'); }, reiniciar: async () => {} }), /config quebrou/);
   await assert.rejects(readFile(arquivoIntegracoes(raiz)), { code: 'ENOENT' });
   assert.equal(await readFile(join(raiz, '.env'), 'utf8'), ENV_ANTES);
 });
 
-test('regenerar falha: .env e integracoes.json voltam byte a byte', async t => {
+test('regenerate fails: .env and integracoes.json return byte for byte', async t => {
   const raiz = await fixture(t); const { buscar } = composioFalsa(); let reiniciou = 0; const env = { OUTRA: 'x' };
   await assert.rejects(ligarComposio({ raiz, env, url: URL_OK, chave: CHAVE, buscar, regenerar: async () => { throw new Error('config quebrou'); }, reiniciar: async () => { reiniciou++; } }), /config quebrou/);
   assert.equal(await readFile(join(raiz, '.env'), 'utf8'), ENV_ANTES);
@@ -106,7 +106,7 @@ test('regenerar falha: .env e integracoes.json voltam byte a byte', async t => {
   assert.deepEqual(env, { OUTRA: 'x' }); assert.equal(reiniciou, 0);
 });
 
-test('a resposta, o erro e o snapshot nunca trazem a chave', async t => {
+test('answer, error and snapshot never carry key', async t => {
   const raiz = await fixture(t); const { buscar } = composioFalsa(); const env = {};
   const antes = await snapshot({ raiz, agora: Date.now(), buscar: async () => ({ json: async () => ({}) }), ambiente: env });
   assert.equal(antes.composioLigada, false);
@@ -129,7 +129,7 @@ async function subir(t, raiz, extra = {}) {
   return { url, sync, g, vistos, pegar };
 }
 
-test('só o dono e com CSRF; a resposta não leva a chave; só integracoes.json vai ao commit', async t => {
+test('owner only with CSRF; answer carries no key; only integracoes.json goes to commit', async t => {
   const raiz = await fixture(t); const { url, sync, g, vistos, pegar } = await subir(t, raiz);
   const dono = await pegar('dono');
   assert.equal((await fetch(url + '/api/composio/ligar', { method: 'POST' })).status, 401);
@@ -144,14 +144,14 @@ test('só o dono e com CSRF; a resposta não leva a chave; só integracoes.json 
   assert.deepEqual(g.c, { regenerar: 1, reiniciar: 1 });
 });
 
-test('reiniciar falha depois de regenerar: nada volta e o integracoes.json ainda vai ao commit', async t => {
+test('restart failing after regenerate: nothing returns and integracoes.json still goes to commit', async t => {
   const raiz = await fixture(t); const { buscar } = composioFalsa(); const env = {};
   const r = await ligarComposio({ raiz, env, url: URL_OK, chave: CHAVE, buscar, regenerar: async () => {}, reiniciar: async () => { throw new Error('gateway caiu'); } });
   assert.deepEqual(r, { mexidos: ['config/integracoes.json'], erroAoReiniciar: true });
   assert.ok((await readFile(join(raiz, '.env'), 'utf8')).includes('COMPOSIO_MCP_TOKEN='));
 });
 
-test('entrada composio desativada é ativada ao ligar; o snapshot exige ativa', async t => {
+test('disabled composio entry enabled on connect; snapshot requires active', async t => {
   const velha = { composio: { ativa: false, url: '${COMPOSIO_MCP_URL}', headers: { 'x-consumer-api-key': '${COMPOSIO_MCP_TOKEN}' }, modo: 'leitura' } };
   const raiz = await fixture(t, { integracoes: JSON.stringify(velha) }); const { buscar } = composioFalsa(); const env = { COMPOSIO_MCP_URL: URL_OK, COMPOSIO_MCP_TOKEN: CHAVE };
   const b = async () => ({ json: async () => ({}) });

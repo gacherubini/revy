@@ -1,4 +1,4 @@
-// propor_cron pelo servidor MCP de verdade: o agente da rotina vem de `entrada` (posta pelo gancho do gateway).
+// propor_cron by real MCP server: routine agent comes from `entrada` (put by gateway hook).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -18,12 +18,12 @@ function raiz() {
   return r;
 }
 
-// Usa falar, que junta o stdout por linhas: um pedaço de resposta partido não quebra o JSON.parse.
+// Uses falar, which joins stdout by lines: a split response piece does not break JSON.parse.
 function chamar(t, r, args) {
   return falar(t, r, {}, [{ method: "tools/call", params: { name: "propor_cron", arguments: args } }]).then(([x]) => ({ erro: x.result.isError, texto: x.result.content[0].text }));
 }
 
-test("propor_cron com a entrada de um agente grava a rotina nesse agente", async (t) => {
+test("propor_cron with agent entry writes routine on that agent", async (t) => {
   const r = raiz();
   const x = await chamar(t, r, { horario: "0 8 * * 1-5", pedido: "resumir as contas", entrada: "gustavo--financas" });
   assert.equal(x.erro, false, x.texto);
@@ -31,7 +31,7 @@ test("propor_cron com a entrada de um agente grava a rotina nesse agente", async
   assert.equal(c.agente, "financas");
 });
 
-test("propor_cron com a entrada da Revy não grava agente", async (t) => {
+test("propor_cron with Revy entry writes no agent", async (t) => {
   const r = raiz();
   const x = await chamar(t, r, { horario: "0 8 * * 1-5", pedido: "resumir as contas", entrada: "gustavo" });
   assert.equal(x.erro, false, x.texto);
@@ -39,7 +39,7 @@ test("propor_cron com a entrada da Revy não grava agente", async (t) => {
   assert.equal(c.agente ?? undefined, undefined);
 });
 
-test("propor_cron com a entrada de outra pessoa dá erro", async (t) => {
+test("propor_cron with another person entry errors", async (t) => {
   const r = raiz();
   const x = await chamar(t, r, { horario: "0 8 * * 1-5", pedido: "x", entrada: "maria--financas" });
   assert.equal(x.erro, true);
@@ -57,12 +57,12 @@ function falar(t, r, env, msgs) {
   });
 }
 
-test("BRAIN_MCP_SO=rotina mostra só propor_cron e crons", async (t) => {
+test("BRAIN_MCP_SO=rotina shows only propor_cron and crons", async (t) => {
   const [x] = await falar(t, raiz(), { BRAIN_MCP_SO: "rotina" }, [{ method: "tools/list" }]);
   assert.deepEqual(x.result.tools.map((o) => o.name).sort(), ["crons", "propor_cron"]);
 });
 
-test("BRAIN_MCP_AGENTE do ambiente ganha do que o modelo manda", async (t) => {
+test("environment BRAIN_MCP_AGENTE beats what model sends", async (t) => {
   const r = raiz();
   const [x] = await falar(t, r, { BRAIN_MCP_SO: "rotina", BRAIN_MCP_AGENTE: "financas" }, [{ method: "tools/call", params: { name: "propor_cron", arguments: { horario: "0 8 * * 1-5", pedido: "resumir", agente: "revy", entrada: "gustavo" } } }]);
   assert.equal(x.result.isError, false, x.result.content[0].text);

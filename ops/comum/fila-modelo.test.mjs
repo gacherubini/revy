@@ -4,7 +4,7 @@ import { tipoDe, destino, filtrarPorSkill, podeAprovar, quando, textoAprovada, l
 import { diferenca } from './diff.mjs';
 import { relativo } from '../comum/caminhos.mjs';
 
-test('tipo e destino de cada proposta', () => {
+test('type and destination of each proposal', () => {
   assert.equal(tipoDe({ caminho: 'a.md', linha: 'x' }), 'linha');
   assert.equal(tipoDe({ tipo: 'edicao' }), 'edicao');
   assert.equal(tipoDe({ tipo: 'qualquer' }), 'linha');
@@ -12,17 +12,17 @@ test('tipo e destino de cada proposta', () => {
   assert.equal(destino({ tipo: 'cron', horario: '0 8 * * *' }), relativo.crons);
   assert.equal(destino({ tipo: 'edicao', caminho: 'Skills/x/SKILL.md' }), 'Skills/x/SKILL.md');
 });
-test('filtra pela pasta da skill, sem confundir prefixos', () => {
+test('filters by skill folder, without confusing prefixes', () => {
   const todas = [{ id: 1, caminho: 'Skills/anotar/SKILL.md' }, { id: 2, caminho: 'Skills/anotar-mais/SKILL.md' }, { id: 3, caminho: 'MEMORY.md' }, { id: 4, tipo: 'skill', nome: 'anotar' }, { id: 5, tipo: 'cron' }];
   assert.deepEqual(filtrarPorSkill(todas, 'anotar').map(p => p.id), [1, 4]);
   assert.equal(filtrarPorSkill(todas, null).length, 5);
 });
-test('edição de arquivo que mudou não pode ser aprovada', () => {
+test('edit of changed file cannot be approved', () => {
   assert.equal(podeAprovar({ tipo: 'edicao', mudou: true }), false);
   assert.equal(podeAprovar({ tipo: 'edicao', mudou: false }), true);
   assert.equal(podeAprovar({ caminho: 'a.md', mudou: true }), true);
 });
-test('caso completo vira linhas para o cartão e o rascunho', () => {
+test('complete case becomes lines for card and draft', () => {
   const caso = { nome: 'fecha o mês', pedido: 'Quando a Acme fecha?', espera: { skill: 'fonte', ferramentas: ['brain__ler'], naoCitar: ['não sei'] } };
   assert.deepEqual(linhasDoCaso(caso), [
     'Caso: fecha o mês',
@@ -32,19 +32,19 @@ test('caso completo vira linhas para o cartão e o rascunho', () => {
   assert.deepEqual(linhasDosCasos([caso, caso]), [...linhasDoCaso(caso), ...linhasDoCaso(caso)]);
   assert.deepEqual(linhasDosCasos(undefined), []);
 });
-test('edição que mudou desde a proposta não se aprova', () => {
+test('edit that changed since proposal is not approved', () => {
   assert.equal(podeAprovar({ tipo: 'edicao', mudou: true }), false);
   assert.equal(podeAprovar({ tipo: 'edicao', mudou: false }), true);
   assert.equal(podeAprovar({ caminho: 'a.md' }), true);
 });
-test('textos de data e de commit', () => {
+test('date and commit texts', () => {
   assert.equal(quando('nada'), '');
   assert.match(quando('2026-10-10T12:00:00Z'), /10\/10\/2026|10\/10\/26/);
   assert.equal(textoAprovada('ok'), 'Aprovada e commitada.'); assert.equal(textoAprovada('limpo'), 'Aprovada e commitada.'); assert.match(textoAprovada('offline'), /quando a rede voltar/); assert.match(textoAprovada('commitado'), /sai depois/);
   assert.match(textoAprovada('ocupado'), /commit sai depois \(ocupado\)/);
 });
 
-test('colheita agrupa por tipo e não perde linha desconhecida', () => {
+test('harvest groups by type and loses no unknown line', () => {
   const g = agruparColheita([
     'Colheita da semana:',
     '1. Proposta de @gustavo (skill nova): demo-em-teste',
@@ -62,7 +62,7 @@ test('colheita agrupa por tipo e não perde linha desconhecida', () => {
   assert.equal(g.lint.length, 1);
   assert.deepEqual(g.outros, ['(mais 2 achados do lint ficaram de fora)']);
 });
-test('diff em blocos: contexto curto, pulo dos iguais e dobra de remoção longa', () => {
+test('block diff: short context, skip equals and fold long removal', () => {
   const antes = Array.from({ length: 30 }, (_, i) => `l${i}\n`).join('');
   const depois = 'l0\nl1\nl2\n' + Array.from({ length: 5 }, (_, i) => `l${i + 25}\n`).join('');
   const linhas = diferenca(antes, depois);
@@ -75,14 +75,14 @@ test('diff em blocos: contexto curto, pulo dos iguais e dobra de remoção longa
   assert.equal(blocosDoDiff(diferenca('a\nb\n', 'a\nb\n')).length, 1);
 });
 
-test('fatoSubstituido: texto e prazo do fato velho, sem via nem conferência', () => {
+test('fatoSubstituido: text and deadline of old fact, without source or check', () => {
   assert.deepEqual(fatoSubstituido('- 2026-10-20 [prazo · até 2026-12-10 · timesheet]: entrega em 10/12 (via coleta) (conf. 2026-10-25)'), { texto: 'entrega em 10/12', ate: '2026-12-10' });
   assert.deepEqual(fatoSubstituido('- 2026-10-20 [responsável · timesheet]: Ana (via @bia)'), { texto: 'Ana', ate: null });
   assert.deepEqual(fatoSubstituido('- 2026-10-20: sem cabeça'), { texto: 'sem cabeça', ate: null });
   assert.equal(fatoSubstituido('lixo'), null);
 });
 
-test('leituraDoFato separa a linha da coleta em campos', () => {
+test('leituraDoFato splits collection line into fields', () => {
   const f = leituraDoFato('- 2026-11-01 [prazo · até 2026-12-20 · Gmail "Re: obra" · link https://mail.google.com/mail/u/0/#inbox/a1 · não conferido]: entrega em 20/12 (via coleta)');
   assert.deepEqual(f, { data: '2026-11-01', tipo: 'prazo', ate: '2026-12-20', fonte: 'Gmail "Re: obra"', link: 'https://mail.google.com/mail/u/0/#inbox/a1', conferido: false, texto: 'entrega em 20/12' });
   const ruim = leituraDoFato('- 2026-11-01 [link javascript:alert(1)]: x');
@@ -90,7 +90,7 @@ test('leituraDoFato separa a linha da coleta em campos', () => {
   assert.equal(leituraDoFato('lixo'), null);
 });
 
-test('resumoDaProposta: fato vira frase e itens legíveis, sem caminho nem URL crua', () => {
+test('resumoDaProposta: fact becomes readable sentence and items, without raw path or URL', () => {
   const r = resumoDaProposta({ caminho: 'Projects/assuntos-dos-donos/MEMORY.md', linha: '- 2026-11-01 [regra · Gmail "Re: dúvida" · link https://mail.google.com/a]: Falta regra para a TPC (via coleta)' });
   assert.equal(r.titulo, 'Falta regra para a TPC');
   assert.equal(r.rotulo, 'Regra');
@@ -104,13 +104,13 @@ test('resumoDaProposta: fato vira frase e itens legíveis, sem caminho nem URL c
   assert.equal(resumoDaProposta({ tipo: 'skill', nome: 'relatorio', quando: 'sexta' }).titulo, 'relatorio');
 });
 
-test('dataCurta e nomeDoDestino', () => {
+test('dataCurta and nomeDoDestino', () => {
   assert.equal(dataCurta('2026-12-20'), '20/12/2026');
   assert.equal(nomeDoDestino('Spaces/familia-moinhos/MEMORY.md'), 'Familia moinhos');
   assert.equal(nomeDoDestino('Skills/x/SKILL.md'), 'Skills/x/SKILL.md');
 });
 
-test('resumoDaProposta: texto de colaborador que imita metadados não vira link nem fonte', () => {
+test('resumoDaProposta: collaborator text imitating metadata does not become link or source', () => {
   const r = resumoDaProposta({ caminho: 'MEMORY.md', pessoa: 'ana', linha: '- 2026-12-04: [pendência · link https://x.example/a] clique aqui (via @ana)' });
   assert.equal(r.link, null);
   assert.ok(!r.itens.some(i => i.rotulo === 'Fonte' || i.rotulo === 'De' || i.rotulo === 'Prazo'));

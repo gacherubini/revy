@@ -16,21 +16,21 @@ const falta = async (lidos, { cabeca = "b", entre = ["src/a.mjs"], card = { nive
 };
 const NADA = { revisao: [], reprovados: [], qa: false };
 
-test("card novo: a revisão inteira e o QA; o que passou neste commit não repete", async () => {
+test("new card: whole review and QA; what passed this commit does not repeat", async () => {
   assert.deepEqual(await falta([verde("b")]), { revisao: ["review", "seguranca"], reprovados: [], qa: true });
   assert.deepEqual(await falta([verde("b"), passou("review", "b")]), { revisao: ["seguranca"], reprovados: [], qa: true });
   assert.deepEqual(await falta([verde("b"), passou("review", "b"), passou("seguranca", "b")]), { ...NADA, qa: true });
   assert.deepEqual(await falta([verde("b"), passou("review", "b"), passou("seguranca", "b"), passou("qa", "b")]), NADA);
 });
 
-test("reprovou neste commit sem a volta ainda: espera o outro lado e vai na mesma volta; com a volta dada, confere de novo", async () => {
+test("failed this commit without round yet: waits other side and goes same round; with round done, checks again", async () => {
   const lidos = [verde("b"), reprovou("review", "b")];
   assert.deepEqual(await falta(lidos), { revisao: ["seguranca"], reprovados: ["review"], qa: true });
   assert.deepEqual(await falta([...lidos, reprovou("seguranca", "b")]), { revisao: [], reprovados: ["review", "seguranca"], qa: true });
   assert.deepEqual((await falta([...lidos, passou("seguranca", "b"), ev("volta", { origem: "review", conferentes: ["review"] })])).revisao, ["review"], "a Segurança já viu este commit");
 });
 
-test("volta com código novo: repete quem reprovou e quem o diff alcança; na dúvida, repete", async () => {
+test("round with new code: repeats who failed and who diff reaches; in doubt, repeats", async () => {
   const lidos = [passou("review", "a"), passou("seguranca", "a"), passou("qa", "a"), verde("b")];
   assert.deepEqual(await falta(lidos), { revisao: ["review", "seguranca"], reprovados: [], qa: true });
   assert.deepEqual(await falta(lidos, { entre: ["site/estilo.css"] }), { revisao: ["review"], reprovados: [], qa: true }, "só aparência: a Segurança não repete");
@@ -40,14 +40,14 @@ test("volta com código novo: repete quem reprovou e quem o diff alcança; na d�
   assert.deepEqual((await falta(segFalhou, { entre: ["site/estilo.css"] })).revisao, ["review", "seguranca"], "quem reprovou repete sempre");
 });
 
-test("cuidadosa: toda conferência é do commit que vai para a PR, e a Segurança roda mesmo desligada", async () => {
+test("cuidadosa: every check is of commit going to PR, and Security runs even off", async () => {
   const card = { nivel: "cuidadosa" }, lidos = [passou("review", "a"), passou("seguranca", "a"), passou("qa", "a"), verde("b")];
   assert.deepEqual(await falta(lidos, { card, entre: ["a.css"] }), { revisao: ["review", "seguranca"], reprovados: [], qa: true });
   assert.deepEqual((await falta([verde("b")], { card, ligadas: { ...TODAS, seguranca: false } })).revisao, ["review", "seguranca"]);
   assert.deepEqual((await falta([verde("b")], { ligadas: { ...TODAS, seguranca: false } })).revisao, ["review"]);
 });
 
-test("virou cuidadosa com a conferência rodando ou depois dela: confere de novo", async () => {
+test("became cuidadosa with check running or after: checks again", async () => {
   const card = { nivel: "cuidadosa" }, ligadas = { review: true, qa: false, seguranca: false };
   const nivel = ev("nivel", { de: "normal", para: "cuidadosa" }), comeco = ev("etapa", { etapa: "review", nova: true });
   const seg = passou("seguranca", "b");
@@ -55,30 +55,30 @@ test("virou cuidadosa com a conferência rodando ou depois dela: confere de novo
   assert.deepEqual((await falta([verde("b"), nivel, comeco, passou("review", "b"), seg], { card, ligadas })).revisao, []);
 });
 
-test("spec mudado no mesmo commit: Review e QA conferem de novo; a Segurança não depende dele", async () => {
+test("spec changed same commit: Review and QA check again; Security does not depend on it", async () => {
   const lidos = [verde("b"), passou("review", "b"), passou("seguranca", "b"), passou("qa", "b")];
   assert.deepEqual(await falta(lidos, { spec: "outro" }), { revisao: ["review"], reprovados: [], qa: true });
 });
 
-test("nunca sai PR com commit que nenhuma conferência viu", async () => {
+test("no PR ever goes with commit no check saw", async () => {
   const lidos = [passou("qa", "a"), verde("b")];
   assert.deepEqual(await falta(lidos, { ligadas: { qa: true, review: false, seguranca: false }, entre: ["README.md"] }), { ...NADA, qa: true });
   assert.deepEqual(await falta([passou("seguranca", "a"), verde("b")], { ligadas: { qa: false, review: false, seguranca: true }, entre: ["a.css"] }), { ...NADA, revisao: ["seguranca"] });
   assert.deepEqual(await falta(lidos, { ligadas: { qa: false, review: false, seguranca: false } }), NADA, "tudo desligado: sem conferência, como sempre");
 });
 
-test("eventos de antes (sem commit nem spec, ordem QA e depois Review): o QA que passou vale, falta a revisão", async () => {
+test("earlier events (no commit or spec, order QA then Review): passed QA counts, review missing", async () => {
   const antigos = [verde("b"), ev("etapa", { etapa: "qa", nova: true }), ev("qa", { criterios: [] }), ev("etapa", { etapa: "review", nova: true })];
   assert.deepEqual(await falta(antigos), { revisao: ["review", "seguranca"], reprovados: [], qa: false });
   const voltou = [verde("a"), ev("qa", { criterios: [] }), ev("volta", { origem: "review", itens: [{ id: "R1" }] }), verde("b")];
   assert.deepEqual(await falta(voltou, { entre: ["a.test.mjs"] }), { revisao: ["review", "seguranca"], reprovados: [], qa: true }, "sem saber que spec o QA leu, repete");
 });
 
-test("rápida: só o Review", async () => {
+test("rapid: only Review", async () => {
   assert.deepEqual(await falta([verde("b")], { card: { nivel: "rapida" } }), { revisao: ["review"], reprovados: [], qa: false });
 });
 
-test("alcanca: SVG e script contam para a Segurança; documento citado no spec conta para o QA", () => {
+test("alcanca: SVG and script count for Security; document cited in spec counts for QA", () => {
   assert.equal(alcanca("seguranca", ["a.css", "logo.svg"]), true);
   assert.equal(alcanca("seguranca", ["a.css", "logo.png"]), false);
   assert.equal(alcanca("qa", ["README.md"], { spec: "1. README.md explica X" }), true);
@@ -87,7 +87,7 @@ test("alcanca: SVG e script contam para a Segurança; documento citado no spec c
   assert.equal(faltaAlgo(NADA), false);
 });
 
-test("sobras da PR: só os pequenos do commit dela, da revisão e da segurança, sem os descartados; fora de pr-pronta, nenhuma", () => {
+test("PR leftovers: only small ones of its commit, from review and security, without discarded; outside pr-pronta, none", () => {
   const leve = (id, texto = id) => ({ id, bloqueante: false, local: "a.js:1", texto });
   const fecho = (etapa, commit, achados) => ev(etapa, { commit, achados });
   const pronta = { estado: "pr-pronta", nivel: "normal" };

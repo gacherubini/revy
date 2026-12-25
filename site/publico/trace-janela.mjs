@@ -1,7 +1,7 @@
-// A janela do Trace (cálculo em trace.mjs): topo com busca, faixa de números, a tabela de passos com a linha do tempo e
-// a legenda. Um <dialog> modal: Esc fecha, o foco fica dentro e volta ao botão que abriu. Ctrl+F com a janela aberta vai
-// para a busca. Clicar num passo abre embaixo dele o comando inteiro e, se falhou, a saída do erro. Até 760px vira folha
-// inferior e só a linha do tempo rola de lado. Estilo em trace.css.
+// The Trace window (calculation in trace.mjs): top with search, numbers strip, step table with timeline and
+// legend. A modal <dialog>: Esc closes, focus stays inside and returns to the opener. Ctrl+F with window open goes
+// to search. Clicking a step opens below it the whole command and, if failed, the error output. Up to 760px becomes a bottom
+// sheet and only the timeline scrolls sideways. Style in trace.css.
 import { tx, txHtml, txDado } from './idioma.mjs';
 import { escapar } from './personagens.mjs';
 import { filtrar, tempoCurto } from './trace.mjs';
@@ -17,7 +17,7 @@ const ICONES = {
   fechar: SVG('<path d="m4 4 8 8m0-8-8 8"/>'),
   seta: SVG('<path d="m4.5 6.2 3.5 3.5 3.5-3.5"/>', 'tr-seta'),
 };
-// A CSP do painel barra o atributo style: as posições vão em data-l/-w/-r (em %) e o posicionar() as aplica pelo CSSOM.
+// The dashboard CSP blocks the style attribute: positions go in data-l/-w/-r (in %) and posicionar() applies them through CSSOM.
 const pct = (f) => (f * 100).toFixed(3);
 function posicionar(raiz) {
   for (const n of raiz.querySelectorAll('[data-l],[data-w],[data-r]')) {
@@ -35,16 +35,16 @@ function reguaHtml(t) {
   return t.marcas.map((m) => `<span class="tr-marca" data-l="${pct(m.ms / t.total)}"><span>${escapar(m.texto)}</span></span>`).join('');
 }
 const grade = (t) => `<span class="tr-grade" aria-hidden="true">${t.marcas.slice(1).map((m) => `<i data-l="${pct(m.ms / t.total)}"></i>`).join('')}</span>`;
-// O número fica sempre à direita da barra: a faixa guarda uma margem no fim (trace.css) para ele e o "Mais lento".
+// The number always stays right of the bar: the strip keeps a margin at end (trace.css) for it and "Slowest".
 function barraHtml(l) {
   const classe = `tr-barra ${l.ok ? l.tipo : 'falhou'}`;
   const etiqueta = l.lento ? txHtml('<span class="tr-lento">Mais lento</span>') : '';
   return `<span class="${classe}" data-l="${l.esq}" data-w="${l.larg}"></span>`
     + `<span class="tr-tempo${l.ok ? '' : ' falhou'}" data-l="${(l.esq + l.larg).toFixed(3)}">${escapar(l.tempo)}${etiqueta}</span>`;
 }
-// Cada passo: ícone, rótulo e, embaixo, o detalhe (o comando, o arquivo, o endereço, a busca; na chamada ao modelo, os
-// tokens) em mono, cortado com reticências. Passo com detalhe ou que falhou é um botão: abre embaixo o bloco com o detalhe
-// inteiro e a saída (detalheEl). Até 760px o detalhe só aparece aberto (a coluna do nome tem 148px).
+// Each step: icon, label and, below, the detail (command, file, address, search; on a model call, the
+// tokens) in mono, cut with ellipsis. A step with detail or that failed is a button: opens below the block with the whole detail
+// and output (detalheEl). Up to 760px the detail only appears open (the name column has 148px).
 function linhaHtml(l, t) {
   const tipo = l.ok ? l.tipo : 'falhou';
   const quando = tx`começou em ${tempoCurto(l.ini) || '0s'}, levou ${l.tempo}`;
@@ -59,7 +59,7 @@ function linhaHtml(l, t) {
   return `<li class="tr-linha ${tipo}${l.detalhe ? ' com-detalhe' : ''}${abre ? ' abre' : ''}" data-id="${l.id}">${nome}`
     + `<span class="tr-faixa" aria-hidden="true">${grade(t)}${barraHtml(l)}</span></li>`;
 }
-// O que o detalhe é, pelo rótulo do passo (as frases de ops/claude-code/fluxo.mjs e do agente).
+// What the detail is, by step label (sentences of ops/claude-code/fluxo.mjs and agent).
 function nomeDoDetalhe(l) {
   if (l.tipo === 'modelo') return tx('Tokens');
   if (/comando/i.test(l.rotulo)) return tx('Comando');
@@ -68,7 +68,7 @@ function nomeDoDetalhe(l) {
   if (/pesquis|procur|busca/i.test(l.rotulo)) return tx('Busca');
   return tx('Detalhe');
 }
-// O bloco aberto embaixo do passo. A saída é texto da ferramenta: entra só por textContent, nunca como HTML.
+// The block opened below the step. Output is tool text: enters only by textContent, never as HTML.
 function detalheEl(l) {
   const caixa = document.createElement('div');
   caixa.className = 'tr-det';
@@ -83,11 +83,11 @@ function detalheEl(l) {
   else if (!l.ok) { const p = document.createElement('p'); p.className = 'tr-det-nota'; p.textContent = tx('A saída deste passo não foi guardada.'); caixa.append(p); }
   return caixa;
 }
-// A linha do agente: o turno inteiro, com as barras dos filhos encaixadas e "36s · US$ 0,25" no fim.
+// The agent line: the whole turn, with children bars nested and "36s · US$ 0,25" at end.
 function maeHtml(t, agente) {
   const custo = t.numeros.find((n) => n.chave === 'custo');
   const fim = [tempoCurto(t.duracao), custo?.valor].filter(Boolean).join(' · ');
-  // Os filhos ficam dentro da barra do turno: a posição deles é relativa a ela.
+  // Children stay within the turn bar: their position is relative to it.
   const turno = Math.max(0.001, Math.min(100, (t.duracao / t.total) * 100));
   const filhos = t.linhas.map((l) => `<i class="${l.ok ? l.tipo : 'falhou'}" data-l="${(l.esq / turno * 100).toFixed(3)}" data-w="${(l.larg / turno * 100).toFixed(3)}"></i>`).join('');
   return txHtml`<div class="tr-mae"><button type="button" class="tr-nome tr-abre" aria-expanded="true" aria-controls="tr-filhos">${ICONES.seta}<span class="tr-icone agente">${ICONES.agente}</span><span class="tr-rotulo">${escapar(agente)}</span><span class="tr-leitor">, turno inteiro: ${escapar(fim)}</span></button>`
@@ -112,8 +112,8 @@ export function traceHtml(t, { agente = tx('Agente'), titulo = tx('Trace') } = {
     + legendaHtml(t) + '</div>';
 }
 
-// Abre a janela. `volta`: o botão que abriu (recebe o foco quando fecha). `titulo`: "Trace", "Trace · ao vivo", "Trace · Fazer".
-// A janela devolvida tem `atualizar(t)`: o turno ao vivo troca os números e as linhas sem fechar nem perder a busca.
+// Opens the window. `volta`: the opener button (gets focus on close). `titulo`: "Trace", "Trace · ao vivo", "Trace · Fazer".
+// The returned window has `atualizar(t)`: the live turn swaps numbers and lines without closing or losing search.
 export function abrirTrace(t, { agente, volta, titulo } = {}) {
   const d = document.createElement('dialog');
   d.className = 'tr';
@@ -122,7 +122,7 @@ export function abrirTrace(t, { agente, volta, titulo } = {}) {
   posicionar(d);
   document.body.append(d);
   const busca = d.querySelector('.tr-busca input'), filhos = d.querySelector('.tr-filhos'), vazio = d.querySelector('.tr-vazio'), abre = d.querySelector('.tr-abre');
-  // Passos abertos (por id): o turno ao vivo refaz as linhas a cada segundo e eles continuam abertos.
+  // Open steps (by id): the live turn rebuilds lines every second and they stay open.
   const abertos = new Set();
   const alternar = (li, abrir) => {
     const b = li.querySelector('.tr-passo'), l = t.linhas.find((x) => x.id === li.dataset.id);
@@ -134,8 +134,8 @@ export function abrirTrace(t, { agente, volta, titulo } = {}) {
     if (det) det.hidden = !abrir;
     if (abrir) abertos.add(l.id); else abertos.delete(l.id);
   };
-  // Clique em qualquer ponto da linha (nome ou linha do tempo) abre; no bloco aberto não, para dar para selecionar o texto.
-  // Enter e Espaço vêm do próprio botão do nome.
+  // Click anywhere on the line (name or timeline) opens; on the open block no, so the text can be selected.
+  // Enter and Space come from the name button itself.
   filhos.addEventListener('click', (e) => {
     const li = e.target.closest('.tr-linha.abre');
     if (!li || e.target.closest('.tr-det')) return;
@@ -143,12 +143,12 @@ export function abrirTrace(t, { agente, volta, titulo } = {}) {
   });
   const fechar = () => d.close();
   d.querySelector('.tr-fechar').addEventListener('click', fechar);
-  // Clique no fundo (fora da caixa) fecha.
+  // Click on the background (outside the box) closes.
   d.addEventListener('click', (e) => { if (e.target === d) fechar(); });
   d.addEventListener('close', () => { d.remove(); volta?.focus?.({ preventScroll: true }); });
   d.addEventListener('keydown', (e) => {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') { e.preventDefault(); busca.focus(); busca.select(); }
-    // Esc fecha sempre, também com a busca preenchida (no campo de busca o Chrome só limparia o texto).
+    // Esc always closes, also with search filled (in a search field Chrome would only clear the text).
     else if (e.key === 'Escape') { e.preventDefault(); fechar(); }
   });
   abre.addEventListener('click', () => {
@@ -159,7 +159,7 @@ export function abrirTrace(t, { agente, volta, titulo } = {}) {
     const ids = new Set(filtrar(t.linhas, busca.value).map((l) => l.id));
     for (const li of filhos.children) li.hidden = !ids.has(li.dataset.id);
     vazio.hidden = ids.size > 0;
-    const a = d.querySelector('.tr-abre'); // a linha do agente é refeita no atualizar()
+    const a = d.querySelector('.tr-abre'); // the agent line is rebuilt in atualizar()
     if (busca.value && a.getAttribute('aria-expanded') !== 'true') a.click();
   });
   d.atualizar = (novo) => {
@@ -177,7 +177,7 @@ export function abrirTrace(t, { agente, volta, titulo } = {}) {
     if (busca.value) busca.dispatchEvent(new Event('input'));
   };
   d.showModal();
-  // Foco no fechar, não na busca: no celular o teclado não sobe sozinho.
+  // Focus on close, not search: on a phone the keyboard does not rise by itself.
   d.querySelector('.tr-fechar').focus({ preventScroll: true });
   return d;
 }

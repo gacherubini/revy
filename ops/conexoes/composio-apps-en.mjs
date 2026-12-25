@@ -1,6 +1,6 @@
-// O catálogo de composio-apps-pt.mjs em inglês: as categorias, o nome que muda e a linha de cada app. As frases da Composio não
-// servem: umas são longas, outras são propaganda. Fica fora de idioma-en.mjs porque lá toda chave é trocada em qualquer resposta,
-// e "Agenda" ou "Atendimento" pode ser o nome de um agente. App novo na lista em português entra aqui também (há teste).
+// The composio-apps-pt.mjs catalog in English: the categories, the name that changes and each app's line. Composio's sentences are not
+// usable: some are long, others are advertising. Kept outside idioma-en.mjs because there every key is swapped in any response,
+// and "Agenda" or "Atendimento" may be an agent's name. A new app in the Portuguese list goes here too (there is a test).
 export const CATEGORIAS_EN = {
   'Comunicação': 'Communication', 'Produtividade': 'Productivity', 'Documentos': 'Documents', 'Agenda': 'Scheduling', 'CRM e vendas': 'CRM and sales',
   'Atendimento': 'Customer support', 'Marketing': 'Marketing', 'Redes sociais': 'Social media', 'Anúncios': 'Ads', 'Design': 'Design', 'Finanças': 'Finance',
