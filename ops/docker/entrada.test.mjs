@@ -37,6 +37,7 @@ test("primeira subida: workspace pronto, dono sem senha nenhuma, banco pela rede
   assert.deepEqual([...cliente.ocultar], ["whatsapp"]);
   assert.equal(cliente.modulos.rotinas, true, "a instalação nova tem Rotinas");
   assert.equal(cliente.modulos.telegramAgentes, true, "todo agente liga o próprio bot do Telegram");
+  assert.equal(cliente.modulos.subagentes, true, "a new installation lets every agent open helpers");
   assert.equal(env.BRAIN_NAVEGADOR, "servico");
   assert.equal(execFileSync("git", ["status", "--porcelain"], { cwd: ws, encoding: "utf8" }), "");
 });
