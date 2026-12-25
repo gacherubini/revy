@@ -105,7 +105,14 @@
 @keyframes sky-team{from{transform:translateY(150px)}}
 /* O pedido: rosto, quem pediu, o que é e os detalhes na mesma margem; os botões na largura toda. */
 .espera .aviso{display:grid;grid-template-columns:44px minmax(0,1fr);gap:0 12px;padding:16px 0 18px}
-.espera .aviso+.aviso{border-top:1px solid var(--line)}
+.espera>:is(.aviso,.card-item)+:is(.aviso,.card-item){border-top:1px solid var(--line)}
+/* A card can be taken out: the × sits beside its link, over the top right corner. */
+.card-item{position:relative}
+.card-item .q>:is(.quem,p){padding-right:36px}
+.casa .equipe .card-off{position:absolute;top:11px;right:-8px;display:grid;place-items:center;width:32px;height:32px;padding:0;border:0;border-radius:10px;background:none;color:var(--muted);cursor:pointer}
+.casa .equipe .card-off:hover{background:color-mix(in srgb,var(--ink) 12%,transparent);color:var(--ink)}
+.card-off svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
+.card-item>.erro{display:block;margin:-8px 0 14px;font-weight:650;color:var(--red)}
 .espera .aviso>.ag-av{grid-row:1/span 2}
 .aviso .q{display:contents}
 .aviso .q>*{grid-column:2;min-width:0}
@@ -161,6 +168,7 @@
   .eq-time{--lh:74px}
   .lado-espera{align-self:auto;max-height:none;margin-top:16px}
   .quieto.lado-espera{height:196px}
+  .casa .equipe .card-off{top:5px;right:-12px;width:44px;height:44px}
   .sky{--orb-size:76px;--halo:14px;--halo-far:32px}
   .sky-hill.back{bottom:-56px;height:116px}
   .sky-hill.front{bottom:-62px;height:118px}

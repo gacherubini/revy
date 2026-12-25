@@ -1382,6 +1382,7 @@ export default {
   "Não deu para carregar a equipe.": "Couldn't load the team.",
   "Nada esperando por você.": "Nothing waiting for you.",
   "Tudo em dia": "All caught up",
+  "Tirar daqui: {0}": "Remove from here: {0}",
   "Aprovar spec": "Approve spec",
   "Responder pergunta": "Answer question",
   "Travou": "Stuck",

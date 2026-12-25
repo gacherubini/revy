@@ -12,11 +12,15 @@ import { pegarRapido, csrfDaRede } from '/pegar-rapido.mjs';
 import { lerJunto } from '/leitura-junta.mjs';
 import { trabalhandoPorAgente } from '/barra-lista.mjs';
 import { caughtUpScene } from '/caught-up.mjs';
+import { cardId, teamKey, teamVersion } from '/team-dismiss.mjs';
+import { enviar } from '/agente-api.mjs';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const SO_REVY = [{ id: 'revy', nome: tx('Revy'), personagem: 'revy', faz: tx(FAZ_REVY), contas: [] }];
 
 const ENGRENAGEM = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2Z"/><circle cx="12" cy="12" r="3"/></svg>';
+
+const CROSS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
 
 const SETA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>';
 const MAIS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
@@ -114,6 +118,8 @@ if (!ja.agentes) ({ lista, falhou } = primeira);
 if (!ja.pendentes) abertas = todas;
 if (!ja.cards) doQuadro = cards;
 let porId, soColaborador, caughtUp;
+// Cards taken out here, before the server's mark arrives with a new reading.
+const hidden = new Set();
 // Só o dono cria agente (e configura). Sem nenhum além da Revy, o convite da lista é o botão, e o do topo some.
 function receber() {
   porId = Object.fromEntries(lista.map((a) => [a.id, a]));
@@ -136,7 +142,7 @@ async function lerTrabalho() {
 function desenhar() {
   const contagem = {}, dev = daEsteira();
   for (const p of abertas) contagem[dono(p)] = (contagem[dono(p)] || 0) + 1;
-  const cards = doQuadro.filter((i) => i && FRASE_CARD[i.tipo]);
+  const cards = doQuadro.filter((i) => i && FRASE_CARD[i.tipo] && !i.dismissed && !hidden.has(cardId(i)));
   if (dev && cards.length) contagem[dev.id] = (contagem[dev.id] || 0) + cards.length;
   const html = listaHtml(lista, contagem, new Date(), { configurar: !soColaborador, falhou });
   paginaRevy.innerHTML = html.revy; time.innerHTML = html.time;
@@ -154,7 +160,13 @@ function desenhar() {
     const frase = i.tipo === 'aprovar' && i.comTela === true ? tx('Aprovar spec e tela') : FRASE_CARD[i.tipo];
     const p = document.createElement('p'); p.textContent = `${frase}: ${i.titulo ?? ''}`;
     const ir = document.createElement('span'); ir.className = 'ir'; ir.innerHTML = link ? tx`Abrir a tarefa${SETA}` : tx`Abrir conversa${SETA}`;
-    q.append(p, ir); a.append(q); return a;
+    q.append(p, ir); a.append(q);
+    // The × is a sibling of the link, never inside it.
+    const item = document.createElement('div'), off = document.createElement('button');
+    item.className = 'card-item'; item.dataset.card = cardId(i);
+    off.type = 'button'; off.className = 'card-off'; off.dataset.dismiss = cardId(i); off.setAttribute('aria-label', tx`Tirar daqui: ${i.titulo ?? ''}`);
+    off.innerHTML = CROSS;
+    item.append(a, off); return item;
   });
   const pedidosHtml = abertas.length ? abertas.map((p) => {
     const a = porId[dono(p)] ?? { id: 'revy', nome: tx('Agente apagado'), personagem: 'revy' };
@@ -182,6 +194,8 @@ function desenhar() {
   if (total) { espera.innerHTML = pedidosHtml; espera.append(...cardsEsperando); }
   // Nothing to decide: the picture stays in place across redraws, so it is not built or animated again.
   else { caughtUp ??= caughtUpScene(); if (caughtUp.element.parentNode !== espera) espera.replaceChildren(caughtUp.element); }
+  // A scene that left before arriving does not replay its entrance later.
+  if (total) caughtUp?.element.classList.remove('rise');
   n.hidden = !total; n.textContent = total; n.setAttribute('aria-label', `${total} ${total === 1 ? tx('pedido') : tx('pedidos')}`);
   ladoEspera.classList.toggle('quieto', !total);
   ajustarAvatares();
@@ -198,6 +212,30 @@ time.addEventListener('click', async (ev) => {
   time.prepend(ossoTime.cloneNode(true)); time.setAttribute('aria-busy', 'true');
   ({ lista, falhou } = await esperarTela(agentes));
   receber(); desenhar();
+});
+
+// ×: only hides the card (the bell's store, a key of its own). It leaves at once and comes back if the server refuses.
+function setHidden(id, on) {
+  hidden[on ? 'add' : 'delete'](id);
+  document.dispatchEvent(new CustomEvent('revy-waiting', { detail: { id, hidden: on } }));
+  desenhar();
+}
+const offButtons = () => [...espera.querySelectorAll('button[data-dismiss]')];
+espera.addEventListener('click', async (ev) => {
+  const b = ev.target.closest('button[data-dismiss]'); if (!b) return;
+  const id = b.dataset.dismiss, card = doQuadro.find((i) => cardId(i) === id), at = offButtons().indexOf(b);
+  setHidden(id, true);
+  const next = offButtons()[at];
+  if (next) next.focus(); else { ladoEspera.tabIndex = -1; ladoEspera.focus({ preventScroll: true }); }
+  if (caughtUp?.element.isConnected) caughtUp.rise();
+  let error;
+  try { await enviar('/api/sino/dispensar', pegarCsrf, { itens: [{ chave: teamKey(card.numero), versao: teamVersion(card.atualizado) }] }); } catch (e) { error = e.message; }
+  // The copy kept for the next opening is refreshed, so the card does not flash back.
+  if (!error) return void pegarRapido('/api/esteira/esperando').catch(() => {});
+  setHidden(id, false);
+  const item = [...espera.querySelectorAll('.card-item')].find((e) => e.dataset.card === id); if (!item) return;
+  const line = document.createElement('span'); line.className = 'erro'; line.setAttribute('role', 'alert'); line.textContent = error;
+  item.append(line); item.querySelector('button').focus();
 });
 
 // "Ver review": o pop-up com o texto inteiro; o rodapé clica os botões da linha, que caem no handler abaixo.
