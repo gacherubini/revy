@@ -18,7 +18,7 @@ const PARA = { 401: "deslogada", 419: "deslogada", 411: "deslogada", 403: "recus
 const FILA_MAXIMA = 2_000, ESPERA_DO_BANCO_MS = 5_000, TENTATIVAS_DO_BANCO = 60;
 
 export function criarSessao({ pessoa, guarda, abrirSocket, apagarSessao, aoMudar = () => {}, aoFalhar = () => {}, aoAck = () => {}, agendar = (f, ms) => { const t = setTimeout(f, ms); t.unref?.(); return () => clearTimeout(t); }, agora = Date.now, sorte = Math.random }) {
-  let estado = "parada", qr = null, numero = null, socket = null, tentativa = 0, ligadaEm = 0, cancelarEspera = null, pareando = false, vez = 0, naFila = 0;
+  let estado = "parada", qr = null, numero = null, socket = null, tentativa = 0, ligadaEm = 0, cancelarEspera = null, pareando = false, vez = 0, aviso = 0, naFila = 0;
   let fila = Promise.resolve();
 
   const mudar = async (novo, extra = {}) => { estado = novo; qr = extra.qr ?? null; await aoMudar({ pessoa, estado, numero }); };
@@ -90,12 +90,16 @@ export function criarSessao({ pessoa, guarda, abrirSocket, apagarSessao, aoMudar
     if (novoQr && pareando) await mudar("qr", { qr: novoQr });
     // Pediu QR numa sessão que já existia: as credenciais não valem mais.
     else if (novoQr) return parar("deslogada", { apagar: true });
+    if (!connection) return;
+    const minha = vez, este = ++aviso;
     if (connection === "open") {
       numero = numeroDe(idLimpo(socket.user?.id));
       if (!numero) return parar("recusada", { apagar: true });
       pareando = false;
       ligadaEm = agora();
       await guarda.ligar(numero);
+      // Caiu ou foi desligada enquanto o banco gravava: "ligada" agora passaria por cima do que veio depois.
+      if (minha !== vez || este !== aviso) return;
       await mudar("ligada");
     }
     if (connection !== "close") return;
