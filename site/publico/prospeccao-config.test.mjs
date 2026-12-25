@@ -1,5 +1,5 @@
-// O que do Configurar da Prospecção não toca a tela: resumos, o bloco que vai no salvar, a lista de cidades e o erro do
-// servidor no campo certo. As seções em si são testadas no navegador (site/servidor/prospeccao-config-layout.test.mjs).
+// What of Prospecting Settings does not touch screen: summaries, block going on save, city list and server
+// error on right field. Sections themselves tested in browser (site/servidor/prospeccao-config-layout.test.mjs).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PROSPECCAO_PADRAO, validarProspeccao } from '../../ops/prospeccao/config.mjs';
@@ -40,7 +40,7 @@ test('comBloco: muda só os campos da tela, leva o resto do bloco e nada de fora
   assert.deepEqual(novo, { ...bloco, modelo: 'claude-code', esforco: 'max', conta: 'loja', busca: { profundidade: 5 }, fila: { notaMin: 4.5, avaliacoesMin: 30, exigeCelular: false } });
   assert.deepEqual(validarProspeccao(novo), novo);
   assert.deepEqual(Object.keys(novo).sort(), Object.keys(PROSPECCAO_PADRAO).sort(), 'sem nichos, listas nem textos');
-  // O que a linha do Envio mostra: conversas por dia, horário e dias da semana.
+  // What Send line shows: conversations per day, time and weekdays.
   const envio = comBloco(bloco, { ...tela, diario: 12, inicio: 8, fim: 20, diasDaSemana: [1, 2, 3, 4, 5, 6] });
   assert.deepEqual([envio.ritmo.whatsapp.diario, envio.ritmo.horario, envio.ritmo.whatsapp.primeiroDia], [12, { inicio: 8, fim: 20, dias: [1, 2, 3, 4, 5, 6] }, 7]);
   assert.deepEqual(validarProspeccao(envio), envio);
@@ -101,8 +101,8 @@ test('campoDoErro: a frase do servidor vai para o campo dela, com o nome que a t
     assert.doesNotMatch(r.frase, /campo (entra|corta|buscas|nome|link|cidades)\b|compila|regiao/);
   }
   assert.equal(campoDoErro('Já existe um nicho com o nome "Pet shop".').campo, 'nome');
-  // Início e fim moram no mesmo campo, o Horário.
+  // Start and end live in same field, Time.
   for (const f of ['O fim do horário deve ser depois do início.', 'O início do horário deve ser um inteiro de 0 a 24.']) assert.equal(campoDoErro(f).campo, 'horario');
-  // O que não é destas seções fica para quem chamou (o erro da página ou o do formulário).
+  // What is not of these sections stays for caller (page error or form's).
   for (const outra of ['O nome não pode ficar vazio.', 'Conta inválida: x.', 'O painel não respondeu.']) assert.deepEqual(campoDoErro(outra), { campo: null, frase: outra });
 });

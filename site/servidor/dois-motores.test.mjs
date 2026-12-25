@@ -1,4 +1,4 @@
-// A mesma conversa com dois motores (o gateway e o Claude Code), pelas rotas do painel. Motores falsos, sem rede de fora.
+// Same conversation with two engines (gateway and Claude Code), by dashboard routes. Fake engines, no outside network.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -25,7 +25,7 @@ function cicloFalso() {
     guardar: async () => ({ guardou: false }), fechar: async () => ({ mudou: false }), limparParadas: async () => [], navegador: () => 'nenhum',
   };
 }
-// `gateway` e `claude`: o que cada motor falso faz no turno. Quem segura o turno devolve uma promessa.
+// `gateway` and `claude`: what each fake engine does in turn. Who holds turn returns promise.
 async function subir(t, { gateway = async () => 'do gateway', claude = async () => ({}), modulos = null, ...opcoes } = {}) {
   const raiz = mkdtempSync(join(tmpdir(), 'dois-motores-'));
   mkdirSync(join(raiz, 'config')); mkdirSync(join(raiz, 'estado'));
@@ -44,7 +44,7 @@ async function subir(t, { gateway = async () => 'do gateway', claude = async () 
   const post = async (rota, corpo) => { const r = await fetch(url + rota, { method: 'POST', headers: { ...auth, 'content-type': 'application/json', 'x-painel-csrf': csrf }, body: JSON.stringify(corpo) }); return { status: r.status, corpo: await r.json() }; };
   return { raiz, post };
 }
-// Segura só o primeiro turno que passa por ela.
+// Holds only first turn passing through.
 function porta(t) { let abrir, chegou, n = 0; const espera = new Promise((r) => { abrir = r; }), dentro = new Promise((r) => { chegou = r; }); t.after(() => abrir()); return { abrir, dentro, passar: async () => { if (n++) return; chegou(); await espera; } }; }
 
 test('um motor respondendo: a mensagem para o outro na mesma conversa espera (503), outra conversa não, e a trava solta no fim', async (t) => {

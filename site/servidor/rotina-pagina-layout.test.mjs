@@ -1,4 +1,4 @@
-// A página de uma rotina (/rotinas?id=) no navegador: horário, liga/desliga, últimas vezes, Detalhes e Apagar.
+// A routine page (/rotinas?id=) in browser: time, on/off, last times, Details and Delete.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';

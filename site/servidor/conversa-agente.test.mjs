@@ -1,5 +1,5 @@
-// Conversa por agente: a mensagem pela entrada dele no gateway, com o modelo escolhido na conversa (não no agente).
-// Servidor real em porta livre, workspace temporário, agente.enviar falso: nada aqui toca a rede.
+// Conversation per agent: message by its gateway entry, with model picked in conversation (not agent).
+// Real server on free port, temporary workspace, fake agente.enviar: nothing here touches network.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
@@ -15,7 +15,7 @@ import { criarProjeto } from '../../ops/empresa/projetos.mjs';
 const AGENTES = {
   financas: { nome: 'Finanças', personagem: 'financas', faz: '', instrucoes: '', contas: [] },
   trabalho: { nome: 'Trabalho', personagem: 'trabalho', faz: '', instrucoes: '', contas: [] },
-  // Agentes gravados antes de o modelo sair do agente: o campo fica no arquivo e não decide nada.
+  // Agents stored before model left agent: field stays in file and decides nothing.
   codigo: { nome: 'Código', personagem: 'ideias', faz: '', instrucoes: '', modelo: 'claude-code', contas: [] },
   clone: { nome: 'Clone', personagem: 'ideias', faz: '', instrucoes: '', modelo: 'claude', contas: [] },
   pros: { nome: 'Prospecção', personagem: 'prospeccao', faz: '', instrucoes: '', contas: [], prospeccao: {} },
@@ -81,13 +81,13 @@ async function subir(t) {
 test('mensagem para um agente chega com a entrada dele, usa o modelo da conversa e grava o agente e o modelo', async (t) => {
   const { entrar, enviados, registros } = await subir(t);
   const ana = await entrar('ana', 'senha-da-ana-123');
-  // Sem escolha: o padrão da conversa, o mesmo da Revy.
+  // Without choice: conversation default, same as Revy's.
   const padrao = await ana.post('/api/agente/mensagem', { texto: 'oi', conversa: randomUUID(), agente: 'financas' });
   assert.equal(padrao.status, 200);
   assert.equal(enviados[0].entrada, 'ana--financas');
   assert.deepEqual(enviados[0].escolha, { modelo: 'opencode-go/deepseek-v4.1-flash', esforco: 'max' });
   assert.equal(registros[0][1].agente, 'financas');
-  // Com escolha na conversa: ela manda, mesmo num agente de modelo antigo.
+  // With choice in conversation: it rules, even on old-model agent.
   for (const agente of ['financas', 'codigo', 'clone']) {
     const r = await ana.post('/api/agente/mensagem', { texto: 'oi', conversa: randomUUID(), agente, modelo: 'opencode-go/muse-spark-1.3-contributor', esforco: 'low' });
     assert.equal(r.status, 200, agente);
@@ -174,7 +174,7 @@ test('agente com esteira não roda no gateway: 409 e nada é enviado', async (t)
   assert.deepEqual(enviados, []);
 });
 
-// Quais projetos cada agente vê: `trabalho` é o agente inventado da ficha acima; a regra vale para qualquer um.
+// Which projects each agent sees: `trabalho` is invented agent of sheet above; rule holds for any.
 async function comProjetos(t) {
   const s = await subir(t);
   for (const nome of ['Obra', 'Loja']) criarProjeto(s.raiz, { nome, descricao: '', icone: '', cor: '#112233', colaboradores: [], instrucoes: '' });
@@ -201,7 +201,7 @@ test('agente que perdeu um projeto: a conversa de antes não continua, a nova si
   assert.equal((await mandar(randomUUID(), 'trabalho')).status, 200);
   assert.equal((await mandar(daRevy, null, { projeto: 'loja' })).status, 200);
   assert.equal((await mandar(doOutro, 'financas', { projeto: 'loja' })).status, 200);
-  // Salvar: a conversa guardada segue no projeto dela, mas nenhuma outra passa para um projeto que ele não vê.
+  // Save: stored conversation stays in its project, but none other moves to a project it does not see.
   const outra = randomUUID(); gravadas[outra] = { agente: 'trabalho', projeto: null, criada: new Date() };
   assert.equal((await ana.post('/api/conversas/salvar', { id: antiga, agente: 'trabalho', projeto: 'loja' })).status, 200);
   assert.equal((await ana.post('/api/conversas/salvar', { id: outra, agente: 'trabalho', projeto: 'loja' })).status, 400);

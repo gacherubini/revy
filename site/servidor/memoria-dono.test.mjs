@@ -1,4 +1,4 @@
-// Painel: "O que sei de você" (/api/perfil/memoria): listar, editar, esquecer e ensinar, só o dono, com CSRF.
+// Dashboard: "What I know about you" (/api/perfil/memoria): list, edit, forget and teach, owner only, with CSRF.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, readFile, rm, symlink } from 'node:fs/promises';
@@ -134,7 +134,7 @@ test('MEMORY.md que é atalho (symlink) não é lido nem gravado', async (t) => 
   assert.match(await readFile(join(c.raiz, 'fora.md'), 'utf8'), /de fora/);
 });
 
-// O que os agentes anotaram sozinhos ("Aprende com você"): as preferências da pessoa e as de cada agente dela.
+// What agents noted on their own ("Learns from you"): person preferences and those of each agent of theirs.
 const daRevy = (d) => d.agentes.find((a) => a.id === 'revy').itens;
 async function comPreferencias(t, opcoes) {
   const c = await subir(t, opcoes);
@@ -196,7 +196,7 @@ test('preferências: editar mantém o formato de fato, esquecer tira a linha, te
 test('preferências: id de agente que não é dele, ou outra pasta, é 404; quem não é o dono não vê nem mexe', async (t) => {
   const c = await comPreferencias(t);
   for (const id of ['a:fantasma:1', 'a:Financas:1', 'a:revy:1', 'a:../bia:1', 'g:0x']) assert.equal((await c.post('esquecer', { id, antes: 'x' })).status, 404, id);
-  // Quem não é o dono nem lê nem mexe: nada de privado/ sai pela tela.
+  // Who is not owner neither reads nor touches: nothing of privado/ leaves by screen.
   const b = await comPreferencias(t, { usuario: 'bia' });
   assert.equal((await b.get()).status, 401);
   assert.equal((await b.post('editar', { id: 'g:3', antes: 'sem emoji', texto: 'x' })).status, 401);

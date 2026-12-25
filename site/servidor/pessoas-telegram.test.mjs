@@ -1,4 +1,4 @@
-// Campo do id do Telegram na ficha da pessoa (peça 4): no desktop e no celular, ligado e desligado. Todos os ids são falsos.
+// Telegram id field on person sheet (piece 4): desktop and phone, on and off. All ids fake.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
@@ -73,7 +73,7 @@ test('ligar o id na ficha da dani grava no registro', { skip: !CHROME }, async (
 test('salvar uma liberação na ficha da carla não faz o bloco do Telegram sumir', { skip: !CHROME }, async (t) => {
   const { page, ficha } = await abrir(t);
   await ficha('carla');
-  await page.click('.app.solta .text-button'); // tira a liberação de uma conexão que não existe mais: muda o rascunho
+  await page.click('.app.solta .text-button'); // removes release of a connection that no longer exists: changes draft
   await page.waitForSelector('#barra:not([hidden])');
   await page.click('#salvar');
   await page.locator('.toast', { hasText: /^Salvo\./ }).waitFor();

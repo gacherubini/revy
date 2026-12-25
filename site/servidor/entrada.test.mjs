@@ -1,5 +1,5 @@
-// A porta do painel vista de fora: continuar com Google de ponta a ponta (o painel, o endereço do meio de entrar/ e um Google de mentira,
-// cada um no seu HTTP), ligar e desligar a conta, a página de senha esquecida e o limite de tentativas com o painel aberto na internet.
+// Dashboard door seen from outside: continue with Google end to end (dashboard, entrar/ middle address and fake Google,
+// each on own HTTP), link and unlink account, forgot password page and attempt limit with dashboard open on internet.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -17,7 +17,7 @@ import { definirSenha } from '../../ops/pessoas/senha.mjs';
 const SENHA = 'senha-da-ana-123', FORM = 'application/x-www-form-urlencoded';
 const DOMINIO = 'painel.exemplo.com.br', FORA = { host: DOMINIO, 'cf-connecting-ip': '203.0.113.9' }, RETORNO = `https://${DOMINIO}/entrar/google/retorno`;
 
-// O fetch não deixa mandar outro Host: o pedido vai pelo http do Node, como o cloudflared faz.
+// fetch does not let another Host be sent: request goes by node http, as cloudflared does.
 async function pedir(porta, caminho, { metodo = 'GET', cabecalhos = {}, corpo } = {}) {
   const { request } = await import('node:http');
   return new Promise((ok, falha) => {
@@ -47,7 +47,7 @@ async function subir(t, env = {}) {
     const { csrf } = JSON.parse((await http('/api/perfil', { cabecalhos: { cookie } })).texto);
     return { cookie, post: (rota, corpo) => http(rota, { metodo: 'POST', cabecalhos: { cookie, 'content-type': 'application/json', 'x-painel-csrf': csrf }, corpo: JSON.stringify(corpo) }), perfil: async () => JSON.parse((await http('/api/perfil', { cabecalhos: { cookie } })).texto).google };
   };
-  // Do endereço da ida até o que o endereço do meio devolve: a página que confirma o painel, o Google, e o que vem depois do #.
+  // From outbound address to what middle address returns: page confirming dashboard, Google, and what comes after #.
   const passear = async (ida) => {
     const { pathname, search, searchParams } = new URL(ida), host = `127.0.0.1:${entrar}`, pagina = await pedir(entrar, pathname + search); assert.equal(pagina.status, 200, 'pergunta se é este painel');
     const sim = await pedir(entrar, '/google', { metodo: 'POST', cabecalhos: { 'content-type': FORM, origin: `http://${host}` }, corpo: searchParams.toString() });
@@ -57,7 +57,7 @@ async function subir(t, env = {}) {
     const url = new URL(volta.vai); assert.equal(url.origin + url.pathname, RETORNO); assert.equal(url.search, '');
     return Object.fromEntries(new URLSearchParams(url.hash.slice(1)));
   };
-  // O POST que a página da volta faz com o que veio depois do #.
+  // POST the return page does with what came after #.
   const entregar = (campos, cookies, sessao = '', cabecalhos = {}) => http('/entrar/google/retorno', { metodo: 'POST', cabecalhos: { 'content-type': FORM, origin: `https://${DOMINIO}`, cookie: [pote(cookies, 'painel_google'), sessao].filter(Boolean).join('; '), ...cabecalhos }, corpo: new URLSearchParams(campos).toString() });
   const voltar = async (ida, cookies, mais = {}, sessao = '') => entregar({ ...await passear(ida), ...mais }, cookies, sessao);
   const ligar = async (eu, senha = SENHA) => { const r = await eu.post('/api/perfil/google', { senha }); return voltar(JSON.parse(r.texto).url, r.cookies, {}, eu.cookie); };
@@ -83,7 +83,7 @@ test('ligar no perfil e entrar com Google, de ponta a ponta', async (t) => {
   assert.ok(entrou.cookies.some((c) => /^painel_google=;.*Max-Age=0/.test(c)), 'o cookie da ida sai');
   const sessao = pote(entrou.cookies, 'painel_sessao');
   assert.equal((await p.http('/api/perfil', { cabecalhos: { cookie: sessao } })).status, 200);
-  // Quem guardou o cookie e o token não entra de novo com eles.
+  // Who kept cookie and token does not enter again with them.
   const outra = await p.entregar(trazido, ida.cookies); assert.equal(outra.status, 400); assert.ok(!pote(outra.cookies, 'painel_sessao'));
 
   const guardado = arquivoConexao(p.raiz, 'google-login'); assert.deepEqual(JSON.parse(await readFile(guardado, 'utf8')), { contas: { ana: { sub: CONTA.sub, email: 'ana@gmail.com' } } });
@@ -111,10 +111,10 @@ test('a volta que não é daquele navegador, daquela hora ou daquela entrada nã
   const [nome, valor] = pote(ida.cookies, 'painel_google').split('=');
   const falso = Buffer.from(JSON.stringify({ ...JSON.parse(Buffer.from(valor.split('.')[0], 'base64url')), intencao: 'ligar', pessoa: 'bia' })).toString('base64url');
   recusada(await p.entregar(trazido, [`${nome}=${falso}.${valor.split('.')[1]}`]), 400, /Essa entrada venceu/);
-  // O token de outra entrada deste painel, com o cookie e o estado desta.
+  // Token of another entry of this dashboard, with cookie and state of this one.
   const outraIda = await comecar(), outro = await p.passear(outraIda.vai);
   recusada(await p.entregar({ ...outro, estado: trazido.estado }, ida.cookies), 502, /O Google não confirmou a sua conta/);
-  // Um token de verdade, feito para outro painel com o mesmo desafio.
+  // A real token, made for another dashboard with same challenge.
   const { desafio } = Object.fromEntries(new URL(ida.vai).searchParams), alheio = p.google.token({ nonce: createHash('sha256').update(`https://ruim.com/entrar/google/retorno\n${desafio}`).digest('base64url') });
   recusada(await p.entregar({ ...trazido, id_token: alheio }, ida.cookies), 502, /O Google não confirmou a sua conta/);
   p.relogio.agora += 11 * 60_000;
@@ -124,13 +124,13 @@ test('a volta que não é daquele navegador, daquela hora ou daquela entrada nã
   }
   p.google.mudar = {}; p.relogio.agora += 61_000;
   p.google.cabecalho = { alg: 'none' }; ida = await comecar(); recusada(await p.voltar(ida.vai, ida.cookies), 502, /não confirmou/); p.google.cabecalho = {};
-  // Conta que ninguém ligou, mesmo com o email da dona: vale o número da conta.
+  // Account nobody linked, even with owner's email: account number counts.
   p.google.conta = { ...CONTA, sub: '999999999' }; ida = await comecar();
   recusada(await p.voltar(ida.vai, ida.cookies), 403, /Essa conta do Google não abre este painel/); p.google.conta = CONTA;
-  // Desistiu na tela do Google: volta para a porta, sem erro.
+  // Gave up on Google screen: back to door, without error.
   p.google.desistir = true; ida = await comecar();
   const desistiu = await p.voltar(ida.vai, ida.cookies); assert.equal(desistiu.status, 303); assert.equal(desistiu.vai, '/entrar'); p.google.desistir = false;
-  // Sem o Google para dar as chaves, ninguém entra; quando ele volta, entra.
+  // Without Google giving keys, nobody enters; when it returns, enters.
   p.google.falha = new TypeError('fetch failed'); p.relogio.agora += 2 * 3600_000; ida = await comecar(); recusada(await p.voltar(ida.vai, ida.cookies), 502, /O Google não respondeu/);
   p.google.falha = null; ida = await comecar(); assert.equal((await p.voltar(ida.vai, ida.cookies)).vai, '/');
 });
@@ -145,10 +145,10 @@ test('token falso não faz o painel conferir assinatura sem parar', async (t) =>
 test('ligar pede a senha e a mesma pessoa na volta', async (t) => {
   const p = await subir(t), ana = await p.dentro(), bia = await p.dentro('bia', 'senha-da-bia-123');
   for (const senha of ['errada', undefined]) { const r = await ana.post('/api/perfil/google', { senha }); assert.equal(r.status, 400); assert.match(JSON.parse(r.texto).erro, /senha atual não confere/); assert.equal(r.cookies.length, 0); }
-  // A ida da Ana, com a sessão da Bia (ou sem sessão) na volta, não liga nada. Vencida, quem segue dentro volta ao perfil.
+  // Ana's outbound, with Bia's session (or none) on return, links nothing. Expired, who stays inside returns to profile.
   for (const sessao of [bia.cookie, '']) { const r = await ana.post('/api/perfil/google', { senha: SENHA }); assert.equal((await p.voltar(JSON.parse(r.texto).url, r.cookies, {}, sessao)).vai, '/perfil?google=falhou'); }
   assert.equal((await ana.perfil()).email, null);
-  // A mesma conta Google não abre dois perfis.
+  // Same Google account does not open two profiles.
   assert.equal((await p.ligar(ana)).vai, '/perfil?google=ligado'); assert.equal((await p.ligar(bia, 'senha-da-bia-123')).vai, '/perfil?google=ocupada');
   p.google.conta = { ...CONTA, sub: '222222' }; p.google.mudar = { exp: 1 }; assert.equal((await p.ligar(bia, 'senha-da-bia-123')).vai, '/perfil?google=relogio');
   p.google.mudar = {}; p.google.desistir = true; assert.equal((await p.ligar(bia, 'senha-da-bia-123')).vai, '/perfil');
@@ -162,7 +162,7 @@ test('desligar pede a senha, tira os outros aparelhos e fecha a porta do Google'
   const r = await ana.post('/api/perfil/google-desligar', { senha: SENHA }); assert.equal(r.status, 200); assert.deepEqual(JSON.parse(r.texto), { google: { email: null }, usuario: 'ana@gmail.com' });
   assert.equal(await sessao(outro), 401); assert.equal(await sessao(ana.cookie), 200); assert.equal((await p.comSenha('ana@gmail.com', SENHA)).status, 303, 'o email que a pessoa digitava segue valendo');
   assert.equal((await p.http('/entrar/google')).vai, '/entrar'); assert.doesNotMatch((await p.http('/entrar')).texto, /Continuar com Google/);
-  // Quem deixou de ser dono não entra pelo Google, mesmo com a conta ligada.
+  // Who stopped being owner does not enter by Google, even with linked account.
   await p.ligar(ana); const de = await p.http('/entrar/google');
   await writeFile(arquivoPessoas(p.raiz), JSON.stringify({ ana: {}, bia: { dono: true } }));
   assert.equal((await p.voltar(de.vai, de.cookies)).status, 403);
@@ -199,7 +199,7 @@ test('senha errada de fora não tranca quem já entrou neste navegador, nem a co
   const p = await subir(t), primeira = await p.comSenha('ana', SENHA), aparelho = pote(primeira.cookies, 'painel_aparelho');
   assert.match(primeira.cookies.find((c) => c.startsWith('painel_aparelho')), /HttpOnly; SameSite=Lax; .*Secure/);
   const de = (n) => ({ 'cf-connecting-ip': `198.51.100.${n}` });
-  // Trinta erros vindos de lugares diferentes: a conta fecha para navegador novo, e a pessoa segue entrando do dela.
+  // Thirty errors from different places: account closes to new browser, and person keeps entering from theirs.
   for (let i = 0; i < 30; i++) assert.equal((await p.comSenha('ana', 'errada', de(i))).status, 401);
   assert.equal((await p.comSenha('ana', SENHA, de(99))).status, 429);
   assert.equal((await p.comSenha('ana', SENHA, { ...de(99), cookie: aparelho })).status, 303);
@@ -209,12 +209,12 @@ test('senha errada de fora não tranca quem já entrou neste navegador, nem a co
   for (let i = 0; i < 5; i++) assert.equal((await trocar('errada')).status, 400);
   assert.equal((await trocar(SENHA)).status, 429, 'quem está dentro também tem limite');
   p.relogio.agora += 61_000; assert.equal((await trocar(SENHA)).status, 200);
-  // Trocada a senha, o navegador deixa de ser conhecido; passados dez minutos a conta abre para todos.
+  // Password changed, browser stops being known; after ten minutes account opens to all.
   assert.equal((await p.comSenha('ana', 'outra-senha-da-ana', { ...de(99), cookie: aparelho })).status, 429);
   p.relogio.agora += 10 * 60_000; assert.equal((await p.comSenha('ana', 'outra-senha-da-ana', de(99))).status, 303);
 });
 
-// Cada tentativa custa ~100 ms de processador (scrypt), com o painel parado: quem tem muitos /64 não pode mandar quantas quiser.
+// Each attempt costs ~100 ms of processor (scrypt), dashboard idle: who has many /64 cannot send as many as they like.
 test('IPv6: trocar de /64 e de usuário a cada tentativa não foge do limite; outra rede e o navegador conhecido seguem entrando', () => {
   const limites = criarLimites({ agora: () => 1_000_000 });
   let passaram = 0;
@@ -226,7 +226,7 @@ test('IPv6: trocar de /64 e de usuário a cada tentativa não foge do limite; ou
   assert.equal(passaram, 60);
   assert.equal(limites.cheio(limites.entrar('ana', '2001:db8:bb::1', false)), false);
   assert.equal(limites.cheio(limites.entrar('ana', '2001:db8:aa::1', true)), false);
-  // Em IPv4 não há bloco a somar: vizinhos são outras pessoas.
+  // On IPv4 there is no block to sum: neighbors are other people.
   for (let i = 0; i < 100; i++) limites.errou(limites.entrar(`v${i}`, `198.51.100.${i}`, false));
   assert.equal(limites.cheio(limites.entrar('ana', '198.51.100.200', false)), false);
 });

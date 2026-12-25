@@ -1,5 +1,5 @@
-// Abrir a conversa de um agente cai na última mensagem, com ou sem animação, mesmo quando um cartão chega depois;
-// quem subiu para ler não é puxado para baixo. Servidor real, agente falso. Foto: FIM_FOTOS=<pasta>.
+// Opening agent conversation lands on last message, with or without animation, even when card arrives later;
+// who scrolled up to read is not pulled down. Real server, fake agent. Photo: FIM_FOTOS=<folder>.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
@@ -17,7 +17,7 @@ const FOTOS = process.env.FIM_FOTOS;
 const sem = { skip: !CHROME, timeout: 60_000 };
 const T = Date.parse('2026-12-16T15:00:00Z');
 const ID = '00000000-0000-4000-8000-000000000042';
-// Conversa longa, com markdown (lista, código, tabela) para a altura só sair depois de desenhar.
+// Long conversation, with markdown (list, code, table) so height only comes after drawing.
 const LONGA = Array.from({ length: 40 }, (_, i) => [
   { role: 'user', texto: `Pergunta ${i + 1}: como está o lead ${i + 1}?`, quando: T + i * 60_000 },
   { role: 'assistant', texto: `Resposta ${i + 1}.\n\n- ponto um\n- ponto dois\n\n\`\`\`\nlinha de código ${i + 1}\n\`\`\`\n\n| a | b |\n|---|---|\n| ${i} | ${i * 2} |`, quando: T + i * 60_000 + 1000 },
@@ -53,7 +53,7 @@ async function abrir(t, { movimento, altura = 900, largura = 1440 }) {
   await ctx.addCookies([{ name: nome, value: valor, url }]);
   const p = await ctx.newPage();
   const erros = []; p.on('pageerror', (er) => erros.push(er.message));
-  // A conversa ativa do agente, como fica depois de usar (é ela que volta ao clicar no agente na Equipe).
+  // Agent's active conversation, as left after use (it returns on clicking agent in Team).
   await p.addInitScript((id) => { localStorage.setItem('vb:conversa-atual:ana:vendas', id); }, ID);
   await p.goto(url + '/conversa?agente=vendas');
   await p.locator('#workspace:not(.carregando)').waitFor();
@@ -61,9 +61,9 @@ async function abrir(t, { movimento, altura = 900, largura = 1440 }) {
   return { p, erros };
 }
 const folga = (p) => p.evaluate(() => { const c = document.getElementById('conversa'); return Math.round(c.scrollHeight - c.scrollTop - c.clientHeight); });
-// Espera a rolagem parar (animação incluída) e devolve a folga até o fim. Cada leitura vem depois de dois quadros desenhados:
-// o chat acompanha o fim no quadro seguinte (requestAnimationFrame, ResizeObserver) e a roda do mouse também anda por quadro;
-// com a máquina ocupada um quadro passa de 100 ms, e ler antes dele mede o fim de antes.
+// Waits scroll to stop (animation included) and returns gap to end. Each read comes after two drawn frames:
+// chat follows end on next frame (requestAnimationFrame, ResizeObserver) and mouse wheel also moves per frame;
+// with busy machine a frame passes 100 ms, and reading before measures previous end.
 async function parada(p) {
   let antes = -1;
   for (let i = 0; i < 40; i++) {
@@ -73,7 +73,7 @@ async function parada(p) {
   }
   return folga(p);
 }
-// Um cartão que só monta depois da conversa (proposta, prévia, opções), de 360px, no fim.
+// A card mounting only after conversation (proposal, preview, options), 360px, at end.
 const cartaoTardio = (p, ms) => p.evaluate((ms) => new Promise((ok) => setTimeout(() => {
   const c = document.getElementById('conversa'), d = document.createElement('div');
   d.className = 'cv-cartao'; d.dataset.tardio = ''; d.style.height = '360px'; d.textContent = 'Cartão que chegou depois';
@@ -83,10 +83,10 @@ const cartaoTardio = (p, ms) => p.evaluate((ms) => new Promise((ok) => setTimeou
 for (const movimento of [false, true]) {
   test(`abrir uma conversa longa cai no fim, ${movimento ? 'com' : 'sem'} animação, e continua no fim quando um cartão chega depois`, sem, async (t) => {
     const { p, erros } = await abrir(t, { movimento });
-    // O cartão chega no meio da rolagem de abertura (é aí que ela parava no meio).
+    // Card arrives mid opening scroll (where it stopped midway).
     await cartaoTardio(p, 30);
     assert.ok(await parada(p) <= 2, `folga ${await folga(p)}px depois de abrir`);
-    // Uma imagem do último cartão termina de carregar e ele cresce.
+    // An image of last card finishes loading and it grows.
     await p.evaluate(() => { document.querySelector('#conversa > [data-tardio]').style.height = '700px'; });
     assert.ok(await parada(p) <= 2, `folga ${await folga(p)}px depois do cartão crescer`);
     assert.equal(await p.locator('#rolar-fim').isVisible(), false);
@@ -95,7 +95,7 @@ for (const movimento of [false, true]) {
   });
 }
 
-// O navegador diminui a posição sozinho quando algo se recolhe ou a área encolhe. Ninguém subiu: a conversa segue no fim.
+// Browser lowers position alone when something collapses or area shrinks. Nobody scrolled up: conversation stays at end.
 test('um bloco se recolhe e o texto cresce logo depois: a conversa continua no fim, sem "Mensagem nova"', sem, async (t) => {
   const { p } = await abrir(t, { movimento: true });
   await cartaoTardio(p, 0);

@@ -7,7 +7,7 @@ import { chromium } from 'playwright';
 import { encontrarChrome } from '../../ops/arquivos/arquivos.mjs';
 
 const CHROME = encontrarChrome();
-// Fotos do item da configuração: FOTOS_CONFIG=<pasta> (claro e escuro, 1440 e 390).
+// Photos of setup item: FOTOS_CONFIG=<folder> (light and dark, 1440 and 390).
 const FOTOS_CONFIG = process.env.FOTOS_CONFIG;
 async function foto(p, nome) {
   if (!FOTOS_CONFIG) return;
@@ -20,16 +20,16 @@ async function foto(p, nome) {
     await p.screenshot({ path: join(FOTOS_CONFIG, `${nome}-${tema}-${largura}.png`) });
   }
 }
-// Um Chrome por arquivo e um contexto por teste: abrir o Chrome a cada teste era boa parte do tempo da checagem.
+// One Chrome per file and one context per test: opening Chrome per test was good part of check time.
 let navegador;
 test.after(async () => { await navegador?.close(); });
 const SITE = join(import.meta.dirname, '../publico');
-// Rodam nos dois lados e moram em ops/comum; o server.mjs os serve pela mesma rota.
+// Run on both sides and live in ops/comum; server.mjs serves by same route.
 const COMUM = new Set(['diff.mjs', 'fila-modelo.mjs']);
 const TIPOS = { '.css': 'text/css', '.js': 'text/javascript', '.mjs': 'text/javascript', '.svg': 'image/svg+xml' };
 
-// `multipessoa` é um booleano ou uma função lida a cada pedido (o servidor real lê o predicado a cada pedido).
-// `sino`: Map chave -> versão (o registro do servidor); sem ele, /api/sino/* é 404 como servidor sem a rota.
+// `multipessoa` is boolean or function read per request (real server reads predicate per request).
+// `sino`: Map key -> version (server record); without it, /api/sino/* is 404 like server without route.
 async function pagina(t, { pendentes = [], contexto = 'editor', multipessoa = false, aprovacoes = [], decididos = [], prospeccao = null, sino = null, postsDoSino = [], configuracoes = null, avisos = null, agentes = null, cards = null, colheita = null, pedidos = [] } = {}) {
   const multi = () => typeof multipessoa === 'function' ? multipessoa() : multipessoa;
   const servidor = createServer(async (req, res) => {
@@ -51,7 +51,7 @@ async function pagina(t, { pendentes = [], contexto = 'editor', multipessoa = fa
     if (caminho === '/api/fila') return json(res, { pendentes, ...(multi() ? { multipessoa: true } : {}) });
     if (caminho === '/api/avisos') return json(res, avisos ?? { avisos: [{ id: 'a1', tipo: 'rotina', titulo: 'Resumo das horas', texto: '42 horas', quando: Date.now() }], novos: 1 });
     if (agentes && caminho === '/api/agentes') return json(res, { agentes });
-    // Cards esperando o dono (GET /api/esteira/esperando): só quando o teste os passa; sem eles, 404 como sem esteira.
+    // Cards waiting owner (GET /api/esteira/esperando): only when test passes; without, 404 as without pipeline.
     if (cards && caminho === '/api/esteira/esperando') return json(res, { itens: typeof cards === 'function' ? cards() : cards });
     if (caminho === '/api/aprovacoes/decidir') {
       let dados = ''; for await (const pedaco of req) dados += pedaco;
@@ -61,7 +61,7 @@ async function pagina(t, { pendentes = [], contexto = 'editor', multipessoa = fa
     if (caminho === '/api/aprovacoes/pendentes') return json(res, { aprovacoes });
     if (colheita && caminho === '/api/fila/colheita') return json(res, colheita);
     if (caminho === '/api/fila/colheita') return json(res, { texto: Array.from({ length: 35 }, (_, i) => `${i + 1}. Item longo da colheita semanal`).join('\n') });
-    // Prospecção só quando o teste a liga; sem ela, 404 como o módulo desligado.
+    // Prospecting only when test turns on; without, 404 as module off.
     if (prospeccao && caminho === '/api/prospeccao/pendencias') return json(res, { pendencias: prospeccao });
     if (prospeccao && caminho === '/api/prospeccao/avisos') return json(res, { avisos: [] });
     if (prospeccao && caminho === '/api/prospeccao/pendencias/decidir') {
@@ -77,7 +77,7 @@ async function pagina(t, { pendentes = [], contexto = 'editor', multipessoa = fa
       return json(res, { ok: true });
     }
     if (caminho.startsWith('/api/push/')) return json(res, {});
-    // GET /api/configuracoes (só o dono): objeto, função lida a cada pedido, ou um número de status (403 = não é o dono).
+    // GET /api/configuracoes (owner only): object, function read per request, or status number (403 = not owner).
     if (configuracoes !== null && caminho === '/api/configuracoes') {
       const c = typeof configuracoes === 'function' ? configuracoes() : configuracoes;
       if (typeof c === 'number') { res.statusCode = c; return json(res, { erro: 'Só o dono.' }); }
@@ -187,8 +187,8 @@ test('aviso de rotina acende só o ponto, sem número; fica em Para saber; abrir
   await p.waitForFunction(() => document.querySelector('#notif-n')?.hidden === true);
 });
 
-// Aviso de agente (ops/operacao/aviso-de-agente.mjs): o rosto do personagem, o nome do agente, os avisos de antes da mesma conversa
-// numa linha e o botão para a conversa. Agente de id inventado. Prints: PRINTS_AVISOS=<pasta>.
+// Agent notice (ops/operacao/aviso-de-agente.mjs): character face, agent name, earlier notices of same conversation
+// on a line and button to conversation. Invented-id agent. Screenshots: PRINTS_AVISOS=<folder>.
 test('aviso de agente no sino: o que espera ação em Precisa de você (conta no número e sai quando o card anda), o resto em Para saber', { skip: !CHROME, timeout: 60000 }, async t => {
   const conversa = '00000000-0000-4000-8000-000000000042', outra = '00000000-0000-4000-8000-000000000043';
   const agentes = [{ id: 'zq-inventado-77', nome: 'Faísca', personagem: 'ideias', esteira: {} }];
@@ -202,7 +202,7 @@ test('aviso de agente no sino: o que espera ação em Precisa de você (conta no
   const p = await pagina(t, { agentes, cards: () => cards, avisos: { novos: 1, avisos: [
     { id: 'b2', tipo: 'agente', agente: 'zq-inventado-77', titulo: 'Está no ar: Relatório mensal', rotulo: 'No ar', texto: '', quando: Date.now(), link: `/conversa?abrir=${conversa}`, chave: `agente-${conversa}`, antes: ['Conferir no ar', 'Deploy falhou'] },
   ] } });
-  // O número do sino conta os três cards que esperam ação, o travado também; o que o dono mesmo parou não conta.
+  // Bell number counts three cards awaiting action, stuck too; what owner stopped does not.
   await p.waitForFunction(() => document.querySelector('#notif-n')?.textContent === '3');
   await p.click('#notif-botao');
   const voce = p.locator('.voce .notif-item');
@@ -228,7 +228,7 @@ test('aviso de agente no sino: o que espera ação em Precisa de você (conta no
       await p.screenshot({ path: join(process.env.PRINTS_AVISOS, `sino-${largura}-${tema === 'light' ? 'claro' : 'escuro'}.png`) });
     }
   }
-  // A pergunta foi respondida, a PR foi para a main e o card travado retomou: na próxima leitura os três saem e o número some.
+  // Question answered, PR went to main and stuck card resumed: next read all three leave and number vanishes.
   cards = cards.filter(c => c.parado);
   await p.evaluate(() => window.dispatchEvent(new Event('focus')));
   await p.waitForFunction(() => document.querySelectorAll('.voce .notif-item').length === 0, null, { timeout: 15000 });
@@ -241,11 +241,11 @@ test('card que a página viu mudar (painel-sino): o sino relê na hora, sem foco
   let cards = [{ numero: 52, titulo: 'Tela de busca', tipo: 'travou', conversa, agente: 'zq-inventado-52', atualizado: new Date().toISOString() }];
   const p = await pagina(t, { agentes, cards: () => cards });
   await p.waitForFunction(() => document.querySelector('#notif-n')?.textContent === '1');
-  // O card foi cancelado; a conversa dele avisa o sino.
+  // Card cancelled; its conversation warns bell.
   cards = [];
   await p.evaluate(() => document.dispatchEvent(new Event('painel-sino')));
   await p.waitForFunction(() => document.querySelector('#notif-n')?.textContent === '', null, { timeout: 3000 });
-  // A fila de propostas sai do ar (painel reiniciando): o card novo entra mesmo assim.
+  // Proposal queue offline (dashboard restarting): new card enters anyway.
   await p.route('**/api/fila', (r) => r.fulfill({ status: 503, json: { erro: 'fora' } }));
   cards = [{ numero: 53, titulo: 'Filtro', tipo: 'pergunta', conversa, agente: 'zq-inventado-52', atualizado: new Date().toISOString() }];
   await p.evaluate(() => document.dispatchEvent(new Event('painel-sino')));
@@ -341,7 +341,7 @@ test('fila: rotina por evento mostra Dispara, Quem faz e Pode, sem "Horário inv
   const evento = [['Dispara', 'Quando pedirem seu review numa PR de ' + hostil], ['Leitura', 'usa o login do GitHub do servidor (o do dono)'], ['Quem faz', 'Claude Code, conta trabalho, repo ' + hostil], ['Entrega', 'review pendente para o dono enviar'], ['Pode', 'ler a PR e deixar um review pendente; enviar só com o seu manda']];
   const p = await pagina(t, { contexto: 'painel', pendentes: [{ id: 'e1', tipo: 'cron', pessoa: 'dono', gatilho: { tipo: 'github' }, evento, executorTipo: 'claude-code', pedido: 'revisar a PR', enviaPara: [], acoes: [], criado: Date.now() }] });
   await p.click('#notif-botao'); await p.waitForSelector('.fila-card');
-  // Os fatos ficam recolhidos em "Ver os detalhes": confere o texto, não a pintura.
+  // Facts collapsed in "See details": check text, not paint.
   const rotulos = await p.locator('.fila-fatos dt').allTextContents();
   for (const r of ['Dispara', 'Leitura', 'Quem faz', 'Entrega', 'Pode']) assert.ok(rotulos.includes(r), r);
   assert.ok(!rotulos.includes('Horário'));
@@ -358,7 +358,7 @@ test('sem multipessoa, ?fila=<id> só abre a gaveta e o aviso é o texto de hoje
   await p.waitForLoadState('networkidle');
   pendentes.push({ ...proposta, pessoa: 'ana' });
   await p.evaluate(() => window.dispatchEvent(new Event('focus')));
-  // O aviso simples é o mesmo toast do painel, com "Ver" para abrir a gaveta.
+  // Simple notice is same dashboard toast, with "See" to open drawer.
   await p.locator('.toast').waitFor();
   assert.equal(await p.locator('.toast .toast-texto').innerText(), 'Nova proposta de @ana');
   assert.equal(await p.locator('.notif-toast').count(), 0);
@@ -373,7 +373,7 @@ test('sem multipessoa, ?fila=<id> só abre a gaveta e o aviso é o texto de hoje
 test('o formato troca na leitura seguinte quando o módulo liga ou desliga', { skip: !CHROME, timeout: 60000 }, async t => {
   let multi = false;
   const p = await pagina(t, { contexto: 'painel', pendentes: [{ ...proposta, pessoa: 'ana' }], multipessoa: () => multi });
-  // Uma pessoa: o conteúdo abre no lugar (details); fila compartilhada: "Ver os detalhes" abre o pop-up.
+  // One person: content opens in place (details); shared queue: "See details" opens popup.
   await p.click('#notif-botao'); await p.waitForSelector('.fila-card details .fila-linha', { state: 'attached' });
   multi = true; await p.evaluate(() => window.dispatchEvent(new Event('focus')));
   await p.waitForSelector('.fila-card .notif-mais-botao');
@@ -391,7 +391,7 @@ test('proposta já resolvida por outro dono: o pop-up diz isso e a gaveta segue'
   await p.waitForTimeout(400);
   assert.equal(await p.locator('.fila-status').innerText(), 'Essa proposta já foi resolvida.');
   assert.equal(await p.locator('dialog.fila-det[open]').count(), 0);
-  // Chega uma proposta na leitura seguinte: o contador volta; aprovar pelo cartão mostra o resultado.
+  // Proposal arrives on next read: counter returns; approving by card shows result.
   pendentes.push({ ...proposta, id: 'p7', pessoa: 'ana' });
   await p.evaluate(() => window.dispatchEvent(new Event('focus')));
   await p.waitForFunction(() => document.querySelector('.fila-status')?.textContent === '1 proposta pendente');
@@ -513,7 +513,7 @@ test('pop-up da review: cada escolha manda o evento certo ao servidor; Descartar
     assert.equal(await p.locator('dialog.rev-pop[open]').count(), 0);
     assert.deepEqual(decididos, [{ id: 'rev1', decisao: 'aceitar', evento }], rotulo);
   }
-  // Descartar review: recusa, sem evento
+  // Discard review: refuses, without event
   const aprovacoes = [{ id: 'rev2', tipo: 'review', agente: 'financas', caminho: 'rotina', sessao: null, titulo: 'Enviar o review da #531', onde: 'GitHub', detalhes: [], criado: Date.now(), expira: Date.now() + 7 * 864e5, review: { numero: 531, corpo: 'ok', comentarios: [] } }];
   const decididos = [];
   const p = await pagina(t, { contexto: 'painel', aprovacoes, decididos });
@@ -522,7 +522,7 @@ test('pop-up da review: cada escolha manda o evento certo ao servidor; Descartar
   await p.locator('dialog.rev-pop[open]').getByRole('button', { name: 'Descartar review' }).click();
   await p.waitForFunction(() => /^Review descartada/.test(document.querySelector('.notif-feito')?.textContent ?? ''));
   assert.deepEqual(decididos, [{ id: 'rev2', decisao: 'recusar' }]);
-  // pedido comum: Aprovar e Recusar, sem evento
+  // common request: Approve and Refuse, without event
   const comum = [{ id: 'ap1', agente: 'financas', caminho: 'rotina', titulo: 'Pagar?', criado: Date.now(), expira: Date.now() + 3600000 }];
   const d2 = [];
   const p2 = await pagina(t, { contexto: 'painel', aprovacoes: comum, decididos: d2 });
@@ -545,7 +545,7 @@ test('Prospecção no sino: texto e nicho são aviso com Abrir conversa; os envi
   const decididos = [];
   const p = await pagina(t, { prospeccao, decididos });
   await p.setViewportSize({ width: 1440, height: 900 });
-  // 4 itens (texto, nicho, os envios juntos, pix); o aviso de rotina do servidor falso só acende o ponto.
+  // 4 items (text, niche, joined sends, pix); fake server routine notice only lights dot.
   await p.waitForFunction(() => document.querySelector('#notif-n')?.textContent === '4');
   assert.equal(await p.locator('#notif-botao').getAttribute('aria-label'), 'Notificações: 4 coisas precisam de você e 1 aviso novo');
   await p.click('#notif-botao');
@@ -556,11 +556,11 @@ test('Prospecção no sino: texto e nicho são aviso com Abrir conversa; os envi
   assert.ok(titulos.includes('Vendas pede seu ok para um pagamento por PIX.'), titulos);
   assert.equal(await p.getByText('mudança de texto').count(), 0);
   assert.equal(await p.locator('#notif-voce img').count(), 0, 'o aviso entra como texto');
-  // O painel abre animado: o papel de link só existe quando ele está visível.
+  // Panel opens animated: link role only exists when visible.
   await p.getByRole('link', { name: 'Abrir conversa' }).nth(1).waitFor();
   assert.deepEqual(await p.getByRole('link', { name: 'Abrir conversa' }).evaluateAll(as => as.map(a => a.getAttribute('href'))), ['/conversa?agente=vendas', '/conversa?agente=vendas']);
   if (FOTOS) await p.screenshot({ path: FOTOS + '/sino-proposta.png' });
-  // As mensagens: desmarca uma e manda a outra; a desmarcada é recusada.
+  // Messages: unchecks one and sends other; unchecked refused.
   await p.getByRole('button', { name: 'Revisar mensagens' }).click();
   const d = p.locator('dialog.notif-msgs[open]');
   await d.waitFor();
@@ -571,14 +571,14 @@ test('Prospecção no sino: texto e nicho são aviso com Abrir conversa; os envi
   await d.locator('.rev-pop-pri').click();
   await p.waitForFunction(() => document.querySelector('.notif-feito')?.textContent === '1 mensagem aprovada. Sai no próximo envio.');
   assert.deepEqual(decididos, [{ id: 3, decisao: 'aprovar' }, { id: 4, decisao: 'recusar' }]);
-  // Decidido no chat (outra aba): some na releitura seguinte.
+  // Decided in chat (other tab): vanishes on next reread.
   prospeccao.splice(0, 2);
   await p.evaluate(() => window.dispatchEvent(new Event('focus')));
   await p.waitForFunction(() => ![...document.querySelectorAll('#notif-voce .notif-titulo')].some(n => /propôs/.test(n.textContent)));
 });
 
 test('sino: × tira um item, Limpar tira tudo sem decidir nada, Desfazer volta; vale depois de recarregar e item novo aparece', { skip: !CHROME, timeout: 60000 }, async t => {
-  // As 6 propostas de texto antigas (sem rodada) e um PIX; o aviso de rotina do servidor falso fica em Para saber.
+  // The 6 old text proposals (without round) and a PIX; fake server routine notice stays in For your information.
   const prospeccao = [1, 2, 3, 4, 5, 6].map(id => ({ id, agente: 'vendas', nomeDoAgente: 'Vendas', tipo: 'texto', rodada: null, criada: `2026-12-0${id}T10:00:00.000Z`, texto: { chave: 'abertura' }, link: '/conversa?agente=vendas' }));
   prospeccao.push({ id: 8, agente: 'vendas', nomeDoAgente: 'Vendas', tipo: 'pix', criada: new Date().toISOString() });
   const decididos = [], sino = new Map(), postsDoSino = [];
@@ -589,16 +589,16 @@ test('sino: × tira um item, Limpar tira tudo sem decidir nada, Desfazer volta; 
   const itensVoce = p.locator('#notif-voce .notif-item');
   await p.waitForFunction(() => document.querySelectorAll('#notif-voce .notif-dispensar').length === 7);
   assert.equal(await p.locator('#notif-voce [aria-label="Dispensar"]').count(), 7);
-  // Para saber: o aviso de rotina e a colheita da semana.
+  // For your information: routine notice and week harvest.
   await p.waitForFunction(() => document.querySelectorAll('.notif-grupo.saber .notif-item').length === 2);
-  // × no primeiro: some da lista e do número; o servidor guarda chave e versão (com CSRF), e nada é decidido.
+  // × on first: leaves list and number; server keeps key and version (CSRF), and nothing decided.
   const primeira = await itensVoce.first().getAttribute('data-chave');
   await itensVoce.first().getByRole('button', { name: 'Dispensar' }).click();
   await p.waitForFunction(() => document.querySelector('#notif-n')?.textContent === '6');
   assert.equal(await p.locator(`#notif-voce [data-chave="${primeira}"]`).count(), 0);
   assert.equal(postsDoSino[0].caminho, '/api/sino/dispensar'); assert.equal(postsDoSino[0].csrf, 'teste');
   assert.equal(postsDoSino[0].itens.length, 1); assert.equal(postsDoSino[0].itens[0].chave, primeira);
-  // Limpar: os dois grupos saem, sem pergunta; a linha confirma e oferece Desfazer.
+  // Clear: both groups leave, no question; line confirms and offers Undo.
   await p.getByRole('button', { name: 'Limpar' }).click();
   await p.waitForFunction(() => document.querySelector('#notif-n')?.hidden === true);
   assert.equal(await itensVoce.count(), 0);
@@ -611,18 +611,18 @@ test('sino: × tira um item, Limpar tira tudo sem decidir nada, Desfazer volta; 
   assert.deepEqual(decididos, [], 'dispensar não decide nada');
   assert.equal(sino.size, 9, '7 de Precisa de você e 2 de Para saber');
   if (FOTOS) await p.screenshot({ path: FOTOS + '/sino-limpo.png' });
-  // Desfazer: volta tudo o que o Limpar tirou (o primeiro, tirado antes pelo ×, continua fora).
+  // Undo: all Clear removed returns (first, removed before by ×, stays out).
   await p.getByRole('button', { name: 'Desfazer' }).click();
   await p.waitForFunction(() => document.querySelector('#notif-n')?.textContent === '6');
   assert.equal(await p.locator('.notif-grupo.saber .notif-item').count(), 2);
   assert.deepEqual([...sino.keys()], [primeira]);
-  // Limpa de novo e recarrega (outro aparelho lê o mesmo registro): continua limpo.
+  // Clear again and reload (another device reads same record): stays clean.
   await p.getByRole('button', { name: 'Limpar' }).click();
   await p.waitForFunction(() => document.querySelector('#notif-n')?.hidden === true);
   await p.reload();
   await p.waitForTimeout(1000);
   assert.equal(await p.locator('#notif-n').textContent(), '', 'nenhum número depois de recarregar');
-  // Proposta nova do mesmo alvo (outro id e data): aparece; a velha segue fora.
+  // New proposal of same target (other id and date): appears; old stays out.
   prospeccao.push({ id: 9, agente: 'vendas', nomeDoAgente: 'Vendas', tipo: 'texto', criada: new Date().toISOString(), texto: { chave: 'abertura' }, link: '/conversa?agente=vendas' });
   await p.evaluate(() => window.dispatchEvent(new Event('focus')));
   await p.waitForFunction(() => document.querySelector('#notif-n')?.textContent === '1');
@@ -639,7 +639,7 @@ test('sino sem a rota de dispensar (não é o dono): nem × nem Limpar', { skip:
   assert.equal(await p.getByRole('button', { name: 'Limpar' }).count(), 0);
 });
 
-// O que /api/configuracoes devolve: Claude logado, o resto por fazer (1 de 4).
+// What /api/configuracoes returns: Claude logged, rest to do (1 of 4).
 const config = (extra = {}) => ({ claude: { disponivel: true, logado: true, contas: null }, deepseek: { via: null }, composio: { ligada: false }, github: { gh: true, logado: false, conta: null }, desktop: false, sessao: 's1', ...extra });
 
 test('configuração pendente: o sino conta o item, mostra o placar e Continuar leva ao primeiro passo que falta', { skip: !CHROME, timeout: 60000 }, async t => {
@@ -676,16 +676,16 @@ test('configuração dispensada: some do sino até o próximo login, e só volta
   await item.locator('.notif-dispensar').click();
   await item.waitFor({ state: 'detached' });
   assert.equal(sino.get('configuracao'), 's1', 'a marca guarda a sessão');
-  // Mesma sessão: recarregar não traz de volta.
+  // Same session: reload does not bring back.
   await p.reload(); await p.click('#notif-botao'); await p.locator('.notif-vazio').waitFor();
   await p.waitForTimeout(300);
   assert.equal(await item.count(), 0);
   assert.equal(await p.locator('#notif-n').evaluate(n => n.classList.contains('n')), false);
-  // Outro login, ainda faltando: volta.
+  // Another login, still missing: returns.
   cfg = config({ sessao: 's2' });
   await p.reload(); await p.click('#notif-botao');
   await item.waitFor();
-  // Outro login com tudo pronto: nada.
+  // Another login with all ready: nothing.
   cfg = config({ sessao: 's3', deepseek: { via: 'opencode-go' }, composio: { ligada: true }, github: { gh: true, logado: true, conta: 'ana', agentes: { ligado: true, conta: '@ana' } } });
   await p.reload(); await p.click('#notif-botao'); await p.locator('.notif-vazio').waitFor();
   await p.waitForTimeout(300);
@@ -693,11 +693,11 @@ test('configuração dispensada: some do sino até o próximo login, e só volta
 });
 
 test('configuração completa ou quem não é o dono: o sino não mostra o item', { skip: !CHROME, timeout: 60000 }, async t => {
-  // GitHub sem o gh (fora do desktop): o acesso do Desenvolvedor não conta, o dos agentes (pela Composio) basta.
+  // GitHub without gh (outside desktop): Developer access does not count, agents' (Composio) suffices.
   for (const configuracoes of [config({ deepseek: { via: 'deepseek' }, composio: { ligada: true }, github: { gh: false, logado: false, conta: null, agentes: { ligado: true, conta: '@ana' } } }), 403]) {
     const p = await pagina(t, { contexto: 'painel', sino: new Map(), configuracoes });
     await p.waitForTimeout(500);
-    // O aviso de rotina do stub acende só o ponto; número, nenhum.
+    // Stub routine notice only lights dot; no number.
     assert.equal(await p.locator('#notif-n').evaluate(n => n.classList.contains('n') || n.textContent !== ''), false);
     await p.click('#notif-botao'); await p.locator('.notif-vazio').waitFor();
     assert.equal(await p.locator('.notif-item[data-chave="configuracao"]').count(), 0);

@@ -36,14 +36,14 @@ import { agentesParaConfig, montarConfig } from '../../ops/agente/config.mjs';
 import { lerPessoas as lerPessoasDoRegistro } from '../../ops/pessoas/pessoa.mjs';
 
 const CONVERSA = '7d4c1f0e-8a52-4b7e-9d3a-1c2b3a4d5e6f';
-// Fixture do cliente do dono (config/cliente.json): a conta dele, o caixa-de-ferramentas só leitura e a esteira dele.
+// Owner client fixture (config/cliente.json): their account, caixa-de-ferramentas read only and their pipeline.
 const CLIENTE_DO_DONO = { repos: { donos: ['gustavocardoso'], soLeitura: ['AcmeLabs/caixa-de-ferramentas'] }, esteira: { donosMain: ['gustavocardoso'], orgsBarradas: ['AcmeLabs'], qaBarrado: ['AcmeLabs/caixa-de-ferramentas'] } };
 const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const FALSO = fileURLToPath(new URL('../../ops/claude-code/teste/claude-falso.mjs', import.meta.url));
 
 function comDono(raiz, nome = 'ana') { mkdirSync(join(raiz, 'config'), { recursive: true }); writeFileSync(arquivoPessoas(raiz), JSON.stringify({ [nome]: { dono: true } })); return raiz; }
 function pasta(t) { const p = mkdtempSync(join(tmpdir(), 'cc-srv-')); t.after(() => rmSync(p, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 })); return p; }
-// Workspace com o módulo das contas ligado e o registro com as contas pedidas.
+// Workspace with accounts module on and registry with requested accounts.
 function contaRaiz(t, contas = ['pessoal', 'trabalho']) {
   const raiz = pasta(t);
   mkdirSync(join(raiz, 'config'), { recursive: true });
@@ -126,7 +126,7 @@ test('repo citado é clonado e fixo na conversa; caixa-de-ferramentas já escrev
   const raiz = pasta(t); await mkdir(join(raiz, 'config'), { recursive: true });
   await writeFile(join(raiz, 'config', 'claude-repos.json'), JSON.stringify({ 'caixa-de-ferramentas': { repo: 'AcmeLabs/caixa-de-ferramentas', apelidos: [] } }));
   await writeFile(join(raiz, 'config', 'cliente.json'), JSON.stringify(CLIENTE_DO_DONO));
-  const clones = [], ciclo = cicloFalso({ escrita: false }), chamadas = []; // escrita: false de um estado antigo é ignorado
+  const clones = [], ciclo = cicloFalso({ escrita: false }), chamadas = []; // escrita: false of old state ignored
   const puxados = [];
   let puxar = { ok: true };
   const cc = criarClaudeCode({ raiz, estadoPassos: () => raiz, login: logado, rodar: async (o) => { chamadas.push(o); return ok(o); }, ciclo, reposDir: join(raiz, 'repos'), clonar: async (o) => { clones.push(o.nome); }, atualizar: async (o) => { puxados.push(o.pasta.replace(/\\/g, '/')); return puxar; } });
@@ -257,7 +257,7 @@ test('rota: mensagem devolve a resposta, 503 do login chega ao painel, cancelar 
   const r = await a.post('/api/claude-code/mensagem', { texto: 'oi', conversa: CONVERSA, esforco: 'low' });
   assert.equal(r.status, 200);
   const j = await r.json();
-  // A Revy no Claude Code também recebe o formato do painel (opções e rotina), como todo agente.
+  // Revy in Claude Code also gets dashboard format (options and routine), like every agent.
   assert.equal(j.mensagem, `ok ${comFormatoDoPainel('oi')}`); assert.deepEqual(j.escolha, { modelo: 'claude-code', esforco: 'low' });
   assert.deepEqual(await (await a.post('/api/claude-code/cancelar', { conversa: CONVERSA })).json(), { cancelado: true });
   const b = await subir(t, { ana: { dono: true } }, falsoCC({ enviar: async () => { throw Object.assign(new Error('Login expirou: rode /login na VPS.'), { status: 503 }); } }));
@@ -280,7 +280,7 @@ test('de ponta a ponta com o binário falso: passos ao vivo no arquivo, resposta
   assert.equal(passos.length, 6);
 });
 
-// Acesso completo sempre (decisão do dono, 19 dez 2026): mesmo um estado antigo "só leitura" roda livre.
+// Full access always (owner decision, 19 Dec 2026): even old "read only" state runs free.
 test('toda conversa roda livre, sem sandbox, mesmo com estado antigo de só leitura', async (t) => {
   const raiz = pasta(t), recebido = {};
   for (const [nome, escrita] of [['nova', true], ['antiga', false]]) {
@@ -405,24 +405,24 @@ test('PR citada só na primeira mensagem liberada; recusa vira aviso e o Claude 
   let rodou = 0;
   const conferir = async ({ numero }) => { conferidas.push(numero); return numero === 7 ? { ok: true, numero: 7, head: 'feat/x', base: 'main', url: 'u' } : { ok: false, motivo: `a PR #${numero} está fechada` }; };
   const cc = criarClaudeCode({ raiz, estadoPassos: () => raiz, login: logado, rodar: async (o) => { rodou++; return ok(o); }, ciclo, conferir });
-  // primeira mensagem liberada: a PR conferida vai ao ciclo
+  // first released message: checked PR goes to cycle
   await cc.enviar({ texto: 'na PR #7 corrige o teste', conversa: CONVERSA, pessoa: 'ana' });
   assert.deepEqual(preparos[0].pr, { ok: true, numero: 7, head: 'feat/x', base: 'main', url: 'u' });
-  // primeira mensagem liberada com PR recusada: aviso na resposta, o Claude roda na branch da conversa
+  // first released message with refused PR: notice in answer, Claude runs on conversation branch
   const r1 = await cc.enviar({ texto: 'isso quebrou depois da PR #9', conversa: CONVERSA, pessoa: 'ana' });
   assert.match(r1.mensagem, /Não vou trabalhar na PR #9: a PR #9 está fechada/);
   assert.equal(preparos.at(-1).pr, null);
   assert.equal(rodou, 2, 'recusada não impede o Claude');
-  // a própria PR rascunho da conversa é ignorada sem conferir
+  // the conversation's own draft PR ignored without checking
   estado.prAberta = 'https://github.com/gustavocardoso/crm/pull/12';
   await cc.enviar({ texto: 'na PR 12 muda o título', conversa: CONVERSA, pessoa: 'ana' });
   assert.ok(!conferidas.includes(12));
-  // depois da primeira mensagem liberada, citar PR não muda nada
+  // after first released message, citing PR changes nothing
   estado.modoVisto = 'escrita'; delete estado.prAberta;
   const r2 = await cc.enviar({ texto: 'compara com a PR #10', conversa: CONVERSA, pessoa: 'ana' });
   assert.ok(!conferidas.includes(10));
   assert.doesNotMatch(r2.mensagem, /PR #10/);
-  // PR já fixada e outra citada: aviso, como antes
+  // PR already pinned and another cited: notice, as before
   estado.pr = { numero: 7, head: 'feat/x', url: 'u' }; estado.modoVisto = 'leitura';
   const r3 = await cc.enviar({ texto: 'agora na PR #8', conversa: CONVERSA, pessoa: 'ana' });
   assert.match(r3.mensagem, /já trabalha na PR #7/);
@@ -574,8 +574,8 @@ test('a resposta final sai mascarada: valor do .env no texto do Claude vira •�
   assert.match(r.mensagem, /o token é •••, ok/);
 });
 
-// 21 dez 2026: "tem que poder parar a qualquer momento". O Parar no fechamento corta o portão (lint e testes do brain); a junção, um
-// passo só, termina. Quem decide até onde corta é o ciclo.fechar (ciclo.test.mjs): aqui, o sinal chega e o turno diz o que houve.
+// 21 Dec 2026: "must be able to stop any time". Stop at closing cuts gate (brain lint and tests); join, a single
+// step, finishes. Who decides where to cut is ciclo.fechar (ciclo.test.mjs): here, signal arrives and turn says what happened.
 test('parar durante o portão: o sinal chega ao fechamento, o turno volta parado e diz que nada foi juntado', async (t) => {
   const raiz = pasta(t); let sinal;
   const ciclo = cicloFalso();
@@ -633,7 +633,7 @@ test('enviar: o dono com navegador leva os dois MCPs; quem não é dono só leva
   assert.deepEqual(Object.keys(a.ler().mcp.mcpServers).sort(), ['navegador', 'pesquisa', 'prospeccao']);
   const b = registroDeMcp(t, { navegador: 'vps-playwright' });
   await b.cc.enviar({ texto: 'oi', conversa: CONVERSA, pessoa: 'ana' });
-  // Quem não é dono: nem prospecção nem navegador (a regra única não dá conexão à Revy de colaborador).
+  // Who is not owner: neither prospecting nor browser (single rule gives no connection to collaborator Revy).
   assert.deepEqual(Object.keys(b.ler().mcp.mcpServers), ['pesquisa']);
   assert.ok(!b.ler().settings.permissions.allow.includes('mcp__prospeccao__*'));
   assert.ok(!b.ler().settings.permissions.allow.includes('mcp__navegador__*'));
@@ -696,7 +696,7 @@ test('contas(): estado e limites por conta; conta sem leitura fica com limites n
 
 test('atualizarLimites: roda o claude da conta, lê as janelas do fluxo e grava', async (t) => {
   const raiz = contaRaiz(t), chamadas = [];
-  // Chave de API e resto do .env no ambiente do painel não chegam ao claude (a chave cobraria da API).
+  // API key and rest of .env in dashboard environment do not reach claude (key would bill API).
   process.env.ANTHROPIC_API_KEY = 'nao-pode'; process.env.SEGREDO_DO_PAINEL = 'nao-pode';
   t.after(() => { delete process.env.ANTHROPIC_API_KEY; delete process.env.SEGREDO_DO_PAINEL; });
   const executarLimites = async (bin, args, opcoes) => { chamadas.push({ bin, args, opcoes }); return { status: 0, stdout: EXEMPLO + '\n' }; };
@@ -753,7 +753,7 @@ test('enviar numa conta: cria a pasta com o link projects antes de rodar (conta 
 
 test('conta removida enquanto o login era conferido: 400 e nenhuma pasta recriada', async (t) => {
   const raiz = contaRaiz(t), casa = join(raiz, 'casa');
-  // O login demora (o `claude auth status` real leva segundos); a conta sai do registro nesse meio tempo.
+  // Login takes time (real `claude auth status` takes seconds); account leaves registry meanwhile.
   const lento = async () => { writeFileSync(join(raiz, 'config', 'contas-claude.json'), JSON.stringify({ padrao: 'pessoal', contas: [{ nome: 'pessoal' }] })); return { estado: 'logado', dica: '' }; };
   let rodou = 0;
   const cc = criarClaudeCode({ raiz, home: casa, estadoPassos: () => raiz, login: lento, ciclo: cicloFalso(), rodar: async (o) => { rodou++; return ok(o); } });
@@ -891,13 +891,13 @@ test('módulo subagentes: o chat ganha Agent, o hook e a orientação de modelo 
   assert.match(provedor.sistema, /mesmo modelo desta conversa, no esforço máximo/);
 });
 
-// Os ajudantes que um processo morto deixou contados (o PostToolUse não rodou): `n` arquivos na pasta de cada sessão.
+// Helpers a dead process left counted (PostToolUse did not run): `n` files in each session folder.
 function ajudantesMortos(raiz, sessoes, n) {
   const base = join(raiz, 'estado', 'ajudantes-claude');
   for (const s of sessoes) { mkdirSync(join(base, s), { recursive: true }); for (let i = 1; i <= n; i++) writeFileSync(join(base, s, `morto${i}`), ''); }
   return base;
 }
-// O PreToolUse de verdade (o comando das settings que o claude recebeu), abrindo um ajudante na sessão.
+// Real PreToolUse (settings command claude got), opening a helper in session.
 function abrirAjudante(settings, sessao, id = 'novo') {
   const cmd = settings.hooks.PreToolUse.find((h) => h.matcher === 'Agent|Task').hooks[0].command;
   return spawnSync(cmd, { shell: true, input: JSON.stringify({ hook_event_name: 'PreToolUse', session_id: sessao, tool_name: 'Agent', tool_use_id: id, tool_input: { description: 'x', prompt: 'faça' } }), encoding: 'utf8' });
@@ -939,7 +939,7 @@ test('gasto: o turno na chave do OpenCode conta uma vez, somando os processos de
   assert.equal(r.custo, null, 'a tela segue sem mostrar custo por mensagem');
   const umTurno = 0.15 + 0.003 + 0.6;
   assert.deepEqual(gastos.map((g) => [g.pessoa, g.conversa, g.modelo, Number(g.custo.toFixed(6))]), [['ana', CONVERSA, 'opencode-go/deepseek-v4.1-flash', umTurno]]);
-  // A sessão que sumiu recomeça: dois processos, uma linha só.
+  // Vanished session restarts: two processes, one line only.
   resultados = [{ erro: 'No conversation found with session ID' }, {}];
   await enviar('claude-code-deepseek');
   assert.equal(gastos.length, 2); assert.equal(Number(gastos[1].custo.toFixed(6)), 2 * umTurno);
@@ -963,7 +963,7 @@ test('enviar com claude-code-deepseek: chave recusada vira a frase do OpenCode, 
   await assert.rejects(cc.enviar({ texto: 'oi', conversa: CONVERSA, pessoa: 'ana', modelo: 'claude-code-deepseek' }), (e) => e.status === 503 && /OpenCode recusou a chave/.test(e.message));
 });
 
-// ---------- agente: instruções e contas da Composio ----------
+// ---------- agent: instructions and Composio accounts ----------
 function raizComAgentes(t) {
   const raiz = pasta(t);
   mkdirSync(join(raiz, 'config'), { recursive: true });
@@ -1032,7 +1032,7 @@ test('rota com agente: claude deslogado dá o mesmo 503 de hoje; agente de model
   writeFileSync(join(bloqueado.raiz, 'config', 'agentes.json'), readFileSync(join(a.raiz, 'config', 'agentes.json')));
   const e = await bloqueado.post('/api/claude-code/mensagem', { texto: 'oi', conversa: CONVERSA, agente: 'clone', modelo: 'claude-code', esforco: 'low' });
   assert.equal(e.status, 503); assert.match((await e.json()).erro, /logado|login/i);
-  // O modelo gravado no agente (openclaw) não manda mais: quem escolhe é a conversa.
+  // Model stored on agent (openclaw) no longer rules: conversation picks.
   const g = await a.post('/api/claude-code/mensagem', { texto: 'oi', conversa: CONVERSA, agente: 'fin' });
   assert.equal(g.status, 200);
   assert.equal((await a.post('/api/claude-code/mensagem', { texto: 'oi', conversa: CONVERSA, agente: 'sumiu' })).status, 404);
@@ -1056,21 +1056,21 @@ test('agente: sem prospecção, sem navegador que não é dele e nunca em modo l
   const env = { COMPOSIO_MCP_URL_TESTE: 'u', COMPOSIO_MCP_TOKEN_TESTE: 't' };
   const cc = criarClaudeCode({ raiz, env, estadoPassos: () => raiz, login: logado, disponiveis: sondaDe(false, true), rodar: async (o) => { chamadas.push(o); return ok(o); }, ciclo: cicloFalso({ navegador: 'vps-playwright' }) });
   await cc.enviar({ texto: 'oi', conversa: CONVERSA, pessoa: 'ana', agente: 'financas' });
-  // `equipe`: o agente pergunta a outro agente (perguntar_ao_agente); quem pergunta vai no ambiente do MCP, não no argumento.
+  // `equipe`: agent asks another agent (perguntar_ao_agente); who asks goes in MCP environment, not argument.
   assert.deepEqual(Object.keys(chamadas[0].mcpConfig.mcpServers), ['composio', 'equipe', 'pesquisa']);
   assert.deepEqual(chamadas[0].mcpConfig.mcpServers.equipe.env, { BRAIN_PESSOA: 'ana', BRAIN_RAIZ: raiz, BRAIN_MCP_SO: 'equipe', BRAIN_MCP_AGENTE: 'financas', BRAIN_MCP_CHAVE: `agent:ana--financas:explicit:${CONVERSA.toLowerCase()}` });
   assert.ok(chamadas[0].settings.permissions.allow.includes('mcp__equipe__perguntar_ao_agente'));
   assert.equal(chamadas[0].livre, false);
   assert.ok(!chamadas[0].settings.permissions.allow.includes('mcp__prospeccao__*'));
   assert.ok(!chamadas[0].settings.permissions.allow.includes('mcp__navegador__*'));
-  // Com `navegador` nas contas do agente, ele entra.
+  // With `navegador` in agent accounts, it enters.
   const reg = JSON.parse(readFileSync(join(raiz, 'config', 'agentes.json'), 'utf8'));
   reg.agentes.financas.contas = ['gmail_a', 'navegador'];
   writeFileSync(join(raiz, 'config', 'agentes.json'), JSON.stringify(reg));
   await cc.enviar({ texto: 'oi', conversa: '8d4c1f0e-8a52-4b7e-9d3a-1c2b3a4d5e6f', pessoa: 'ana', agente: 'financas' });
   assert.deepEqual(Object.keys(chamadas[1].mcpConfig.mcpServers).sort(), ['composio', 'equipe', 'navegador', 'pesquisa']);
   assert.equal(chamadas[1].livre, false);
-  // A Revy: livre e com a prospecção do dono.
+  // Revy: free and with owner prospecting.
   await cc.enviar({ texto: 'oi', conversa: '9d4c1f0e-8a52-4b7e-9d3a-1c2b3a4d5e6f', pessoa: 'ana' });
   assert.equal(chamadas[2].livre, true);
   assert.ok(chamadas[2].mcpConfig.mcpServers.prospeccao);
@@ -1085,7 +1085,7 @@ test('andamento do Claude Code traz o agente do turno', async (t) => {
   soltar(); await turno;
 });
 
-// Etapa da esteira: um `result` fecha o stdin, que fica aberto até lá (o claude-falso espera a linha `user`).
+// Pipeline stage: a `result` closes stdin, open until then (claude-falso waits `user` line).
 const RESULTADO_ETAPA = JSON.stringify({ type: 'result', subtype: 'success', is_error: false, result: 'grill fechado', session_id: CONVERSA });
 const CARD = { numero: 7, conversa: CONVERSA, pessoa: 'gustavo', agente: 'dev', repo: 'gustavocardoso/x', conta: 'pessoal', titulo: 'Botão de exportar' };
 
@@ -1296,8 +1296,8 @@ test('rodarEtapa: dois cards do mesmo repo não clonam nem preparam ao mesmo tem
   assert.deepEqual([maximo, clones], [1, 2]);
 });
 
-// Revisão final, I2: card parado (pr-pronta, travou, spec-para-aprovar) não tem etapa viva, mas a escrita já foi liberada.
-// Uma mensagem comum rodaria o fechar e empurraria na padrão sem PR: a marca do card no ciclo recusa sempre.
+// Final review, I2: stopped card (pr-pronta, travou, spec-para-aprovar) has no live stage, but write already released.
+// A common message would run fechar and push to default without PR: card mark in cycle always refuses.
 test('enviar numa conversa de card sem etapa viva dá 409, não roda nem fecha', async (t) => {
   const raiz = pasta(t);
   let fechou = 0, chamadas = 0;
@@ -1311,8 +1311,8 @@ test('enviar numa conversa de card sem etapa viva dá 409, não roda nem fecha',
   assert.equal(fechou, 0);
 });
 
-// ---------- Task 5 da entrega 2: o QA com o Chromium próprio da etapa ----------
-// Raiz com o agente `dev` do card; `navegador` nas contas dele só quando pedido.
+// ---------- Task 5 of delivery 2: QA with stage's own Chromium ----------
+// Root with card `dev` agent; `navegador` in its accounts only when asked.
 function raizDoDev(t, { comNavegador }) {
   const raiz = pasta(t);
   mkdirSync(join(raiz, 'config'), { recursive: true });
@@ -1322,7 +1322,7 @@ function raizDoDev(t, { comNavegador }) {
   } }));
   return raiz;
 }
-// Roda a etapa com o claude-falso e devolve o --mcp-config e o --settings que ele recebeu, mais quantas vezes a sonda rodou.
+// Runs stage with claude-falso and returns --mcp-config and --settings it got, plus how many times probe ran.
 async function etapaComFalso(t, { comNavegador, etapa = 'qa', navegador: comPastas = false }) {
   const raiz = raizDoDev(t, { comNavegador }), registro = join(raiz, 'registro.jsonl');
   const navegador = comPastas ? pastasDoQa(raiz) : null;
@@ -1336,8 +1336,8 @@ async function etapaComFalso(t, { comNavegador, etapa = 'qa', navegador: comPast
   const i = args.indexOf('--mcp-config');
   return { r, sondas, raiz, nav: navegador, mcp: i < 0 ? null : JSON.parse(mcpLido.texto), settings: JSON.parse(args[args.indexOf('--settings') + 1]) };
 }
-// Etapa do card: a esteira sempre tem `Agent` (TOOLS_ESTEIRA), então toda etapa leva o hook dos ajudantes, com o teto do
-// card, com ou sem o módulo subagentes. O comando que o claude-falso recebeu roda de verdade: o teto vale e a recusa explica.
+// Card stage: pipeline always has `Agent` (TOOLS_ESTEIRA), so every stage takes helper hook, with card
+// ceiling, with or without subagentes module. Command claude-falso got runs for real: ceiling counts and refusal explains.
 for (const etapa of ['dev', 'qa', 'grill']) {
   test(`rodarEtapa ${etapa}: o --settings leva o hook dos ajudantes com o teto do card; passou do teto, o Claude recebe a recusa`, async (t) => {
     const { settings } = await etapaComFalso(t, { comNavegador: false, etapa });
@@ -1352,7 +1352,7 @@ for (const etapa of ['dev', 'qa', 'grill']) {
     const passou = rodarHook(pre, evento('PreToolUse', 'a-mais'));
     assert.equal(passou.status, 2);
     assert.equal(passou.stderr.trim(), `Já há ${LIMITE_DE_AJUDANTES_DO_CARD} ajudantes rodando nesta conversa. Espere um terminar.`);
-    // Um terminou: a vaga volta e o próximo abre.
+    // One ended: slot returns and next opens.
     assert.equal(rodarHook(pos, evento('PostToolUse', 't1')).status, 0);
     assert.equal(rodarHook(pre, evento('PreToolUse', 'a-mais')).status, 0);
   });
@@ -1375,7 +1375,7 @@ test('teto do card: nunca abaixo do chat e cobre o maior lote que o Dev pode faz
   assert.ok(LIMITE_DE_AJUDANTES_DO_CARD >= LIMITE && LIMITE_DE_AJUDANTES_DO_CARD >= TICKETS_JUNTOS_MAX);
 });
 
-// As pastas que a esteira passa (pastasDoNavegador): dentro de estado/esteira/<n> da raiz.
+// Folders pipeline passes (pastasDoNavegador): inside root estado/esteira/<n>.
 const pastasDoQa = (raiz) => { const base = join(raiz, 'estado', 'esteira', '7'); return { saida: join(base, 'prints'), perfil: join(base, 'navegador-perfil') }; };
 
 for (const comNavegador of [false, true]) {
@@ -1545,8 +1545,8 @@ for (const [etapa, comHook] of [['dev', true], ['qa', false]]) {
   });
 }
 
-// ---------- agentes iguais: a etapa do card tem o texto ao vivo e a memória da pessoa, como o chat ----------
-// Agente de esteira com id inventado: nada aqui pode depender do nome "dev" ou "desenvolvedor".
+// ---------- equal agents: card stage has live text and person memory, like chat ----------
+// Pipeline agent with invented id: nothing here can depend on name "dev" or "desenvolvedor".
 const INVENTADO = 'zq-programa-913';
 function raizDoCard(t, { aprende = false } = {}) {
   const raiz = pasta(t);
@@ -1556,7 +1556,7 @@ function raizDoCard(t, { aprende = false } = {}) {
   writeFileSync(join(raiz, 'config', 'agentes.json'), JSON.stringify({ agentes: { [INVENTADO]: { nome: 'Programa', personagem: 'trabalho', faz: '', instrucoes: 'Seja direto.', contas: [], esteira: { etapas: {} }, ...(aprende && { aprende: true }) } } }));
   mkdirSync(join(raiz, 'privado', 'ana', 'agentes', INVENTADO), { recursive: true });
   writeFileSync(join(raiz, 'privado', 'ana', 'agentes', INVENTADO, 'AGENTE.md'), '# Programa\n\nSeja direto.\n');
-  // As anotações que já existem: a geral da pessoa e a do agente.
+  // Existing notes: person's general one and agent's.
   writeFileSync(join(raiz, 'privado', 'ana', 'MEMORY.md'), '# Memória\n\n- 2026-12-18: prefere resposta curta\n');
   writeFileSync(join(raiz, 'privado', 'ana', 'agentes', INVENTADO, 'MEMORY.md'), '# Memória\n\n- 2026-12-18: PR sempre em inglês\n');
   return raiz;
@@ -1628,8 +1628,8 @@ test('rodarEtapa: com "Aprende" desligado (o padrão de quem já existe), a etap
   assert.ok(!chamadas[0].settings.permissions.allow.includes('mcp__memoria__aprender'));
 });
 
-// "Aprende" igual para todos (decisão 3): ligar a chave num Desenvolvedor ou numa Prospecção de id inventado faz a memória e a
-// tool entrarem no chat do Claude Code, como em qualquer agente; desligada (o padrão de quem já existia), só a memória vai.
+// "Learns" equal for all (decision 3): turning key on an invented-id Developer or Prospecting makes memory and
+// tool enter Claude Code chat, as for any agent; off (default of who existed), only memory goes.
 function raizDoTipo(t, tipo, { aprende }) {
   const raiz = raizDoCard(t, { aprende });
   const arq = join(raiz, 'config', 'agentes.json'), lido = JSON.parse(readFileSync(arq, 'utf8'));
@@ -1655,11 +1655,11 @@ for (const tipo of ['desenvolvedor', 'prospeccao']) {
   });
 }
 
-// ---------- rotina por evento (Task 2.5) ----------
+// ---------- event routine (Task 2.5) ----------
 const TOKEN_ROTINA = 'gho_' + 'Zz9x'.repeat(9);
 const HOOK_DA_ROTINA = fileURLToPath(new URL('../../ops/claude-code/rotina-hook.mjs', import.meta.url));
-// Workspace com as contas ligadas, a base da rotina (cwd, em <repos>/.worktrees/rotinas/<id>) e a cabeça (extraDir, em
-// <raiz>/estado/rotinas/<id>/cabeca), os dois lugares que rodarRotina aceita.
+// Workspace with accounts on, routine base (cwd, in <repos>/.worktrees/rotinas/<id>) and head (extraDir, in
+// <root>/estado/rotinas/<id>/cabeca), the two places rodarRotina accepts.
 function rotinaRaiz(t) {
   const raiz = contaRaiz(t), reposDir = join(raiz, 'repos'), id = randomUUID();
   const cwd = join(reposDir, '.worktrees', 'rotinas', id), cabeca = join(raiz, 'estado', 'rotinas', id, 'cabeca');
@@ -1668,7 +1668,7 @@ function rotinaRaiz(t) {
 }
 const HOOK_ARGS = { entrada: 'ana', sessao: CONVERSA, cron: 'rev-1', repo: 'a/b', pr: '530' };
 const pedidoDaRotina = (r, extra = {}) => ({ conta: 'trabalho', cwd: r.cwd, texto: 'Revise a PR #530.', sistema: 'Você revisa PRs.', hookArgs: HOOK_ARGS, extraDirs: [r.cabeca], ghToken: TOKEN_ROTINA, sinal: new AbortController().signal, ...extra });
-// As settings que rodarRotina monta sozinha: o hook sempre com o cwd e a cabeça da execução.
+// The settings rodarRotina builds alone: hook always with run cwd and head.
 const settingsEsperadas = (r, hookArgs = HOOK_ARGS, cabeca = r.cabeca) => configuracaoDaRotina({ node: process.execPath, hook: HOOK_DA_ROTINA, args: { raiz: r.raiz, ...hookArgs, cwd: r.cwd, ...(cabeca && { cabeca }) } });
 
 test('rodarRotina: GH_TOKEN só no env do filho, conta pela pasta, sem livre', async (t) => {
@@ -1690,15 +1690,15 @@ test('rodarRotina: GH_TOKEN só no env do filho, conta pela pasta, sem livre', a
   assert.equal(o.primeira, true); assert.match(o.sessao, UUID_V4); assert.notEqual(o.sessao, CONVERSA);
   for (const k of ['mcpConfig', 'provedor', 'modelo']) assert.equal(o[k] ?? null, null, k);
   assert.equal(Boolean(o.esteira), false); assert.equal(Boolean(o.ajudantes), false);
-  // safe.bareRepository=explicit pelo ambiente: repositório plantado pela PR não roda config
+  // safe.bareRepository=explicit by environment: repo planted by PR runs no config
   assert.equal(o.env.GIT_CONFIG_COUNT, '2'); assert.equal(o.env.GIT_CONFIG_KEY_0, 'safe.bareRepository'); assert.equal(o.env.GIT_CONFIG_VALUE_0, 'explicit');
-  // core.symlinks=false: checkout, merge e clone gravam o link da PR como texto, e o `cat` dele não lê arquivo de fora
+  // core.symlinks=false: checkout, merge and clone write PR link as text, and `cat` of it reads no outside file
   assert.equal(o.env.GIT_CONFIG_KEY_1, 'core.symlinks'); assert.equal(o.env.GIT_CONFIG_VALUE_1, 'false');
-  // o token não aparece em nenhum outro campo do que vai ao rodar
+  // token appears in no other field of what goes to rodar
   assert.equal(JSON.stringify({ ...o, env: { ...o.env, GH_TOKEN: null } }).includes(TOKEN_ROTINA), false);
-  // não registra passo de conversa
+  // records no conversation step
   assert.deepEqual(lerPassos(r.raiz, o.sessao, 0).eventos, []);
-  // conta pessoal: sem CLAUDE_CONFIG_DIR, com o token
+  // personal account: without CLAUDE_CONFIG_DIR, with token
   await cc.rodarRotina(pedidoDaRotina(r, { conta: 'pessoal' }));
   assert.equal(vistos[1].env.CLAUDE_CONFIG_DIR, undefined); assert.equal(vistos[1].env.GH_TOKEN, TOKEN_ROTINA);
   assert.notEqual(vistos[1].sessao, o.sessao, 'sessão nova por execução');
@@ -1772,22 +1772,22 @@ test('rodarRotina recusa antes de rodar: token torto, conta desconhecida, pasta 
   const recusa = async (extra, re) => { await assert.rejects(cc.rodarRotina(pedidoDaRotina(r, extra)), (e) => re.test(e.message) && !e.message.includes(TOKEN_ROTINA)); };
   for (const ghToken of [undefined, '', 'curto', `${TOKEN_ROTINA}\nX=1`, `${TOKEN_ROTINA} --x`]) await recusa({ ghToken }, /token do gh/);
   await recusa({ conta: 'sumiu' }, /Conta do Claude desconhecida/);
-  // extraDirs: só <raiz>/estado/rotinas/<uuid>/cabeca, que exista; nem o motor, nem o workspace, nem a home, nem nada fora
+  // extraDirs: only <root>/estado/rotinas/<uuid>/cabeca, existing; neither engine, nor workspace, nor home, nor anything outside
   const outro = randomUUID();
-  mkdirSync(join(r.raiz, 'estado', 'rotinas', 'r1', 'cabeca'), { recursive: true }); // existe, mas o id não é uuid
+  mkdirSync(join(r.raiz, 'estado', 'rotinas', 'r1', 'cabeca'), { recursive: true }); // exists, but id is not uuid
   for (const d of [raizDoMotor(), r.raiz, home, homedir(), join(r.raiz, '..'), 'relativa', '', 42,
     join(r.raiz, 'estado'), join(r.raiz, 'privado', 'x'), join(r.raiz, 'config'), join(homedir(), '.config'), join(homedir(), '.claude-contas', 'x'), '/proc', '/etc',
     join(r.raiz, 'estado', 'rotinas', r.id), join(r.raiz, 'estado', 'rotinas', 'r1', 'cabeca'), join(r.raiz, 'estado', 'rotinas', r.id, 'cabeca', 'x'),
     join(r.raiz, 'estado', 'rotinas', outro, 'cabeca'), r.cwd]) await recusa({ extraDirs: [d] }, /extraDirs/);
-  await recusa({ extraDirs: [r.cabeca, r.cabeca] }, /extraDirs/); // o hook conhece uma cabeça só
+  await recusa({ extraDirs: [r.cabeca, r.cabeca] }, /extraDirs/); // hook knows only one head
   await recusa({ extraDirs: 'x' }, /extraDirs/);
-  // cwd: só filho direto de <repos>/.worktrees/rotinas, que exista
+  // cwd: only direct child of <repos>/.worktrees/rotinas, existing
   for (const cwd of [r.raiz, raizDoMotor(), home, 'base', join(r.raiz, 'estado'), join(r.raiz, 'privado', 'x'), join(homedir(), '.config'), '/proc', '/etc',
     join(r.reposDir, '.worktrees', 'rotinas'), join(r.cwd, 'sub'), join(r.reposDir, 'x'), join(r.reposDir, '.worktrees', 'rotinas', outro), r.cabeca]) await recusa({ cwd }, /cwd/);
-  // settings não se passa: rodarRotina monta as dela; nenhum outro campo entra
+  // settings not passed: rodarRotina builds its own; no other field enters
   await recusa({ settings: settingsEsperadas(r) }, /settings|desconhecido/);
   await recusa({ mcpConfig: { mcpServers: {} } }, /desconhecido/);
-  // hookArgs: só entrada, sessao, cron, repo, pr; cwd, cabeca e raiz vêm da execução, nunca de quem chama
+  // hookArgs: only entrada, sessao, cron, repo, pr; cwd, cabeca and raiz come from run, never caller
   for (const hookArgs of [undefined, null, 'x', { ...HOOK_ARGS, cwd: '/' }, { ...HOOK_ARGS, cabeca: '/' }, { ...HOOK_ARGS, raiz: '/' }, { ...HOOK_ARGS, x: 1 }, { cron: 'c', sessao: 's' }, { ...HOOK_ARGS, cron: '' }, { ...HOOK_ARGS, cron: 'a\nb' }]) await recusa({ hookArgs }, /hookArgs|configuracaoDaRotina/);
   assert.equal(rodou, 0);
   assert.equal(existsSync(join(home, '.claude-contas')), false, 'nada de pasta da conta antes da recusa');
@@ -1797,14 +1797,14 @@ test('rodarRotina: hookArgs com aspa, ; e $(...) ficam citados no comando do hoo
   const r = rotinaRaiz(t), vistos = [];
   const cc = criarClaudeCode({ raiz: r.raiz, reposDir: r.reposDir, home: join(r.raiz, 'casa'), estadoPassos: () => r.raiz, login: logado, ciclo: cicloFalso(), segredos: () => [], rodar: async (o) => { vistos.push(o); return ok(o); } });
   const hostil = { entrada: "ana'; exit 0; '", sessao: '$(touch x)', cron: '`id`; exit 0 #', repo: "a/b' --cwd '/", pr: '530; exit 0' };
-  // caminhos com . e .. que resolvem para a base e a cabeça
+  // paths with . and .. resolving to base and head
   const cwdTorto = `${r.reposDir}/.worktrees/rotinas/x/../${r.id}`, cabecaTorta = `${r.raiz}/estado/./rotinas/${r.id}/cabeca`;
   await cc.rodarRotina(pedidoDaRotina(r, { hookArgs: hostil, cwd: cwdTorto, extraDirs: [cabecaTorta] }));
   const [o] = vistos;
   assert.equal(o.cwd, r.cwd); assert.deepEqual(o.extraDirs, [r.cabeca]);
   assert.deepEqual(o.settings, settingsEsperadas(r, hostil));
   const cmd = o.settings.hooks.PreToolUse[0].hooks[0].command;
-  // Lê como o sh lê: cada valor sai inteiro como UM argumento, e --cwd/--cabeca são os da execução.
+  // Reads as sh reads: each value comes whole as ONE argument, and --cwd/--cabeca are run's.
   const linha = `printf "%s\\n"${cmd.slice(cmd.indexOf(' --raiz ')).replace(/ \|\| exit 2$/, '')}`;
   const sh = spawnSync('sh', ['-c', linha], { encoding: 'utf8' });
   assert.equal(sh.stderr, '');
@@ -1813,7 +1813,7 @@ test('rodarRotina: hookArgs com aspa, ; e $(...) ficam citados no comando do hoo
   for (const [k, v] of Object.entries(hostil)) assert.equal(valor(k), v, k);
   assert.equal(valor('cwd'), r.cwd); assert.equal(valor('cabeca'), r.cabeca); assert.equal(valor('raiz'), r.raiz);
   assert.equal(args.filter((a) => a === '--cwd').length, 1);
-  // sem cabeça: o hook não recebe --cabeca
+  // without head: hook gets no --cabeca
   await cc.rodarRotina(pedidoDaRotina(r, { extraDirs: [] }));
   assert.deepEqual(vistos[1].settings, settingsEsperadas(r, HOOK_ARGS, null));
 });
@@ -1823,16 +1823,16 @@ test('rodarRotina: link (symlink ou junction) no caminho da base ou da cabeça, 
   mkdirSync(fora, { recursive: true });
   let rodou = 0;
   const cc = criarClaudeCode({ raiz: r.raiz, reposDir: r.reposDir, home: join(r.raiz, 'casa'), estadoPassos: () => r.raiz, login: logado, ciclo: cicloFalso(), segredos: () => [], rodar: async (o) => { rodou++; return ok(o); } });
-  // a cabeça é um link
+  // head is a link
   const idLink = randomUUID(), cabecaLink = join(r.raiz, 'estado', 'rotinas', idLink, 'cabeca');
   mkdirSync(join(r.raiz, 'estado', 'rotinas', idLink), { recursive: true });
   symlinkSync(fora, cabecaLink, 'junction');
   await assert.rejects(cc.rodarRotina(pedidoDaRotina(r, { extraDirs: [cabecaLink] })), /extraDirs/);
-  // a base é um link
+  // base is a link
   const baseLink = join(r.reposDir, '.worktrees', 'rotinas', randomUUID());
   symlinkSync(fora, baseLink, 'junction');
   await assert.rejects(cc.rodarRotina(pedidoDaRotina(r, { cwd: baseLink })), /cwd/);
-  // um link no meio do caminho (<raiz>/estado/rotinas/<id> aponta para fora, com uma cabeca lá dentro)
+  // a link midway (<root>/estado/rotinas/<id> points outside, with a cabeca inside)
   const idMeio = randomUUID();
   mkdirSync(join(foraEstado, 'cabeca'), { recursive: true });
   symlinkSync(foraEstado, join(r.raiz, 'estado', 'rotinas', idMeio), 'junction');
@@ -1854,7 +1854,7 @@ test('rodarRotina: a conta fica em uso enquanto a rotina roda', async (t) => {
   assert.equal(cc.emUso('trabalho'), false);
 });
 
-// ---------- agente de Prospecção: perfil sem terminal, MCP com token por execução ----------
+// ---------- Prospecting agent: profile without terminal, MCP with per-run token ----------
 function raizDeProspeccao(t, { ligado = true } = {}) {
   const raiz = raizComAgentes(t);
   writeFileSync(join(raiz, 'config', 'cliente.json'), JSON.stringify({ modulos: { prospeccao: ligado } }));
@@ -1893,7 +1893,7 @@ test('enviar com agente de prospecção: tools e settings sem Bash, MCP prospecc
   const { rows: depois } = await banco.consultar('select estado, token_hash from prospeccao_rodadas order by id');
   assert.deepEqual(depois.map((r) => [r.estado, r.token_hash]), [['pronta', null]]);
   assert.equal(await conferirToken(banco, tokenDoMcp(o).PROSPECCAO_EXECUCAO, tokenDoMcp(o).PROSPECCAO_TOKEN), null, 'fechada: o token não vale mais');
-  // Erro do claude: a execução fecha como interrompida e a próxima mensagem não dá 409.
+  // claude error: run closes as interrupted and next message does not 409.
   await assert.rejects(cc.enviar({ texto: 'quebra', conversa: CONVERSA, pessoa: 'ana', agente: 'vendas' }), (e) => e.status === 502);
   const { rows: erro } = await banco.consultar('select estado from prospeccao_rodadas order by id');
   assert.deepEqual(erro.map((r) => r.estado), ['pronta', 'interrompida']);
@@ -1923,7 +1923,7 @@ test('equipe: os dois motores dão o mesmo; o agente de Prospecção não pergun
   const raiz = raizDeProspeccao(t, { ligado: false }), chamadas = [];
   const cc = criarClaudeCode({ raiz, env: {}, estadoPassos: () => raiz, login: logado, ciclo: cicloFalso(), rodar: async (o) => { chamadas.push(o); return ok(o); } });
   const gateway = montarConfig(lerPessoasDoRegistro(raiz), {}, undefined, {}, 1, false, {}, [], {}, false, true, agentesParaConfig(raiz)).agents.entries;
-  // No gateway a pergunta é a tool brain_ana__perguntar_ao_agente: o agente comum a tem pelo brain_ana__*, a Prospecção não tem tool nenhuma.
+  // On gateway question is tool brain_ana__perguntar_ao_agente: common agent has it by brain_ana__*, Prospecting has no tool.
   const perguntaNoGateway = (e) => gateway[e].tools.allow.includes('brain_ana__*') && !gateway[e].tools.deny.some((d) => d === 'brain_ana__*' || d === 'brain_ana__perguntar_ao_agente');
   for (const [agente, pode] of [['vendas', false], ['financas', true]]) {
     await cc.enviar({ texto: 'oi', conversa: randomUUID(), pessoa: 'ana', agente });
@@ -1936,7 +1936,7 @@ test('equipe: os dois motores dão o mesmo; o agente de Prospecção não pergun
 
 test('pesquisa: toda conversa leva, de qualquer agente e modelo; a nativa só na Prospecção com o Claude de verdade', async (t) => {
   const raiz = raizDeProspeccao(t, { ligado: false }), chamadas = [], arq = join(raiz, 'config', 'agentes.json'), lido = JSON.parse(readFileSync(arq, 'utf8'));
-  // Agente de nome inventado: a regra não tem lista de nomes.
+  // Invented-name agent: rule has no name list.
   lido.agentes['zk-novo-91'] = { nome: 'Novo', personagem: 'ideias', faz: '', instrucoes: '', modelo: 'claude', contas: [] };
   writeFileSync(arq, JSON.stringify(lido));
   const cc = criarClaudeCode({ raiz, home: join(raiz, 'casa'), env: { OPENCODE_API_KEY: 'oc-x' }, estadoPassos: () => raiz, login: logado, ciclo: cicloFalso(), rodar: async (o) => { chamadas.push(o); return ok(o); } });
@@ -1975,8 +1975,8 @@ test('rotina: só a conversa de um agente que não é a Revy ganha o MCP rotina'
   assert.equal(chamadas[1].settings.permissions.allow.some((x) => x.includes('rotina')), false);
 });
 
-// ---------- skill, projeto e "Resumir e continuar" (agentes iguais, item 6) ----------
-// Agente de id inventado: a regra vale para qualquer agente, sem lista de nomes.
+// ---------- skill, project and "Resumir e continuar" (equal agents, item 6) ----------
+// Invented-id agent: rule holds for any agent, without name list.
 const AGENTE_INVENTADO = 'zeta-inventado';
 function raizComContexto(t) {
   const raiz = pasta(t);
@@ -2004,9 +2004,9 @@ test('skill e projeto chegam ao Claude Code de um agente inventado: notas com ca
   assert.ok(texto.includes(`[Painel: o dono chamou a skill \`anotar\`. Siga ${join(raiz, 'Skills', 'anotar', 'SKILL.md')}.]`));
   assert.doesNotMatch(texto, /brain__propor/, 'o Claude Code não tem a tool do gateway');
   assert.ok(texto.endsWith('\n\nquanto falta?'));
-  // A ordem do gateway: projeto, depois a skill, depois o texto.
+  // Gateway order: project, then skill, then text.
   assert.ok(texto.indexOf('do projeto "Casa Lima"') < texto.indexOf('chamou a skill'));
-  // As pastas entram como --add-dir; a skill do projeto que não existe fica de fora.
+  // Folders enter as --add-dir; project skill that does not exist stays out.
   const [dela, ...lidas] = extraDirs;
   assert.match(dela, /privado[\\/]ana[\\/]agentes[\\/]/);
   assert.deepEqual(lidas, [join(raiz, 'Skills', 'anotar'), proj, join(raiz, 'Skills', 'orcar')]);
@@ -2014,9 +2014,9 @@ test('skill e projeto chegam ao Claude Code de um agente inventado: notas com ca
     const d = p.replace(/\\/g, '/'), u = /^([A-Za-z]):(.*)$/.exec(d), regra = `${tool}(${u ? `//${u[1].toLowerCase()}${u[2]}` : `/${d}`}/**)`;
     assert.ok(settings.permissions.deny.includes(regra), regra);
   }
-  // As instruções do agente seguem no sistema, como antes.
+  // Agent instructions stay in system, as before.
   assert.match(sistema, /Seja breve/);
-  // Sem skill nem projeto: nada de nota nem pasta a mais.
+  // Without skill or project: no extra note or folder.
   await cc.enviar({ texto: 'oi', conversa: '8d4c1f0e-8a52-4b7e-9d3a-1c2b3a4d5e6f', pessoa: 'ana', agente: AGENTE_INVENTADO });
   assert.deepEqual(chamadas[1].extraDirs, [dela]);
   assert.doesNotMatch(chamadas[1].texto, /Skills\b|Projects|do projeto/);
@@ -2029,10 +2029,10 @@ test('acesso negado continua negado no Claude Code: skill ou projeto inexistente
   const base = { texto: 'oi', conversa: CONVERSA, agente: AGENTE_INVENTADO };
   for (const [extra, status] of [[{ skill: 'nao-existe' }, 400], [{ skill: '../config' }, 400], [{ projeto: 'nao-existe' }, 400], [{ projeto: '../config' }, 400], [{ resumo: ' ' }, 400]])
     await assert.rejects(cc.enviar({ ...base, ...extra, pessoa: 'ana' }), (e) => e.status === status, JSON.stringify(extra));
-  // Projeto sem a pessoa entre os colaboradores: fechado, como no brain__ler (podeVer).
+  // Project without person among collaborators: closed, as in brain__ler (podeVer).
   await assert.rejects(cc.enviar({ ...base, projeto: 'casa-lima', pessoa: 'bia' }), (e) => e.status === 403);
-  // Link simbólico dentro da skill: o listarSkill recusa, igual ao gateway.
-  try { symlinkSync(join(raiz, 'config'), join(raiz, 'Skills', 'anotar', 'atalho'), 'junction'); } catch { /* sem link nesta máquina */ }
+  // Symbolic link inside skill: listarSkill refuses, same as gateway.
+  try { symlinkSync(join(raiz, 'config'), join(raiz, 'Skills', 'anotar', 'atalho'), 'junction'); } catch { /* no link on this machine */ }
   if (existsSync(join(raiz, 'Skills', 'anotar', 'atalho'))) await assert.rejects(cc.enviar({ ...base, skill: 'anotar', pessoa: 'ana' }), (e) => e.status === 400);
   assert.equal(rodou, 0);
 });
@@ -2060,14 +2060,14 @@ test('resumir no Claude Code: o pedido do gateway na sessão da conversa, sem to
   assert.match(o.texto, /continuar esta conversa numa conversa nova/);
   assert.equal(o.ferramentas, ''); assert.equal(o.mcpConfig, null); assert.deepEqual(o.settings.permissions.allow, []);
   assert.equal(cc.andamento('ana').length, 0, 'o resumo não aparece como turno');
-  // Conversa que nunca rodou no Claude Code, card e conversa respondendo: recusa sem rodar.
+  // Conversation never run on Claude Code, card and conversation answering: refuses without running.
   await assert.rejects(cc.resumir({ conversa: '8d4c1f0e-8a52-4b7e-9d3a-1c2b3a4d5e6f', pessoa: 'ana' }), (e) => e.status === 409);
   estados.set('9d4c1f0e-8a52-4b7e-9d3a-1c2b3a4d5e6f', { iniciada: true, cwd, card: 7 });
   await assert.rejects(cc.resumir({ conversa: '9d4c1f0e-8a52-4b7e-9d3a-1c2b3a4d5e6f', pessoa: 'ana' }), (e) => e.status === 409);
   await assert.rejects(cc.resumir({ conversa: 'x', pessoa: 'ana' }), (e) => e.status === 400);
   await assert.rejects(cc.resumir({ conversa: CONVERSA, pessoa: 'ana', modelo: 'anthropic/claude' }), (e) => e.status === 400);
   assert.equal(chamadas.length, 1);
-  // Sessão perdida e resumo com cara de segredo: erro claro.
+  // Lost session and summary looking secret: clear error.
   const perdida = criarClaudeCode({ raiz, env: {}, estadoPassos: () => raiz, login: logado, ciclo, rodar: async () => ({ texto: '', erro: 'No conversation found with session ID x', uso: null }) });
   await assert.rejects(perdida.resumir({ conversa: CONVERSA, pessoa: 'ana' }), (e) => e.status === 409);
 });
@@ -2096,7 +2096,7 @@ test('rota mensagem do Claude Code: skill, projeto e resumo vão ao enviar', asy
   for (const k of ['skill', 'chamada', 'projeto', 'resumo']) assert.equal(k in recebidos[1], false, k);
 });
 
-// ---------- falha da etapa (miolo comum, passo 5): login e chave com a frase do chat, o resto como era ----------
+// ---------- stage failure (common core, step 5): login and key with chat sentence, rest as it was ----------
 const CHAVE_DO_OPENCODE = 'O OpenCode recusou a chave (OPENCODE_API_KEY). Confira a assinatura do OpenCode Go e a chave no .env da VPS.';
 function etapaQueFalha(t, { falha, lancar = false, contas = false, login = { estado: 'expirou', dica: 'Login expirou: rode /login na VPS.' }, env = {} }) {
   const raiz = raizDoCard(t);
@@ -2138,7 +2138,7 @@ test('rodarEtapa no Ember: modelo fora do ar (410) vira a frase com o nome dele;
   await assert.rejects(etapaQueFalha(t, { env, lancar: true, falha: new Error('API Error: 404 model not found') })({ modelo: 'claude-code-ember' }), (x) => x.message === 'O Ember saiu do ar. Escolha outro no seletor.');
   const outro = await etapaQueFalha(t, { env, falha: { erro: 'Tool crashed', sessao: CONVERSA } })({ modelo: 'claude-code-ember' });
   assert.deepEqual([outro.erro, outro.fraseDoPainel], ['O Ember terminou com erro: Tool crashed', true]);
-  // 429 e 5xx não são definitivos: o texto vai como era, no nome do modelo do card.
+  // 429 and 5xx are not final: text goes as before, in card model name.
   const lotado = await etapaQueFalha(t, { env, falha: { erro: 'API Error: 529 overloaded', sessao: CONVERSA } })({ modelo: 'claude-code-deepseek' });
   assert.deepEqual([lotado.erro, lotado.fraseDoPainel], ['O DeepSeek terminou com erro: API Error: 529 overloaded', true]);
 });
@@ -2165,7 +2165,7 @@ test('rodarEtapa: silêncio, outro erro, limite, cancelamento e sessão sumida s
   assert.deepEqual([comLimite.erro, comLimite.fraseDoPainel], ['Invalid API key · weekly limit', undefined]);
   await assert.rejects(etapaQueFalha(t, { lancar: true, falha: Object.assign(new Error('auth: limite'), { limite }) })(), (x) => x.message === 'auth: limite');
   await assert.rejects(etapaQueFalha(t, { lancar: true, falha: Object.assign(new Error('cancelado auth'), { cancelado: true }) })(), (x) => x.message === 'cancelado auth');
-  // O id da sessão pode ter "401": a esteira recomeça a etapa, então a frase não pode trocar.
+  // Session id may contain "401": pipeline restarts stage, so sentence cannot swap.
   const sumiu = 'No conversation found with session ID: 6f5e4013-2b1a-4c9d-8e7f-a1b2c3d4e5f6';
   const r = await etapaQueFalha(t, { env, falha: { erro: sumiu, sessao: CONVERSA } })({ modelo: 'claude-code-deepseek' });
   assert.deepEqual([r.erro, r.fraseDoPainel], [sumiu, undefined]);
@@ -2184,9 +2184,9 @@ test('erros do Claude na tela: login vencido manda a Ajustes, erro cru vira fras
   await assert.rejects(expirado.enviar({ texto: 'oi', conversa: CONVERSA, pessoa: 'ana' }), (e) => e.status === 503 && e.message === 'O login do Claude expirou. Entre de novo em Ajustes, Modelos.');
 });
 
-// ---------- versão do Claude escolhida na conversa ----------
+// ---------- Claude version picked in conversation ----------
 const VERSOES = ['opus', 'sonnet', 'haiku', 'fable'];
-// O `--model` com que o claude-falso subiu em cada rodada: o que o programa de verdade receberia.
+// The `--model` claude-falso started with each round: what real program would get.
 function comFalso(t, raiz, extra = {}) {
   const registro = join(pasta(t), 'reg.jsonl');
   const cc = criarClaudeCode({ raiz, home: join(raiz, 'casa'), env: {}, estadoPassos: () => raiz, login: logado, ciclo: cicloFalso({ cwd: raiz }), binario: process.execPath, binArgs: [FALSO],
@@ -2279,7 +2279,7 @@ test('no container a nota diz onde o shell está e como reiniciar um serviço: l
   assert.doesNotMatch(chamadas[0].texto, /na VPS|systemctl/);
 });
 
-// ---- Uma pasta por agente, a mesma nos dois motores ----
+// ---- One folder per agent, same on both engines ----
 test('pasta do agente: a do Claude Code é o workspace do OpenClaw, para agente comum inventado, de esteira e a Revy', async (t) => {
   const raiz = pasta(t), chamadas = [];
   mkdirSync(join(raiz, 'config'), { recursive: true });

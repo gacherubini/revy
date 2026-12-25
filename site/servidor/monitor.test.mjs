@@ -1,4 +1,4 @@
-// As três leituras da tela Monitor pelo servidor de verdade: quem entra, o que sai para cada dono, e a mesma falha uma vez só.
+// Three Monitor screen reads by real server: who enters, what goes per owner, and same failure once only.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -14,7 +14,7 @@ import { bancoDeTeste, semBanco } from '../../ops/testes/banco-teste.mjs';
 import { gravarConversa, gravarTurnos } from '../../ops/observabilidade/leitura-fixture.mjs';
 
 const comBanco = { skip: semBanco };
-const AGORA = Date.parse('2026-12-22T15:00:00Z'); // terça, 12:00 em São Paulo
+const AGORA = Date.parse('2026-12-22T15:00:00Z'); // Tuesday, 12:00 in São Paulo
 const ROTAS = ['/api/monitor', '/api/monitor/erros', '/api/monitor/turno?id=1'];
 const banido = (status, message) => async () => { throw Object.assign(new Error(message), { status }); };
 const SEM = banido(503, 'Banco não configurado: falta BRAIN_DB_URL no .env.');
@@ -58,7 +58,7 @@ test('sem sessão e para quem deixou de ser dono, 401 nas três; para o dono, no
 });
 
 test('sessão aberta que não é de dono nenhum: 403 nas três, sem dado', comBanco, async (t) => {
-  // O login antigo (PAINEL_SENHA) abre uma sessão sem pessoa; com dois donos e sem PAINEL_DONO ela não vale por nenhum deles.
+  // Old login (PAINEL_SENHA) opens session without person; with two owners and no PAINEL_DONO counts for none.
   const banco = await bancoDeTeste(t, { migrado: true });
   await gravarTurnos(banco, [falhou('2026-12-22T12:00:00Z')]);
   const { raiz, entrar } = await subir(t, { banco, comSenhas: false });
@@ -171,19 +171,19 @@ test('erros: a mesma falha aparece uma vez só, com o botão certo', comBanco, a
   const crons = [{ id: 'manha', pessoa: 'ana', nome: 'Resumo da manhã', horario: '0 9 * * *', pedido: 'x', agente: 'vendas' }];
   const { entrar } = await subir(t, { banco, crons,
     log: [
-      { quando: h(12), id: 'manha', pessoa: 'ana', conversa: c, noPainel: true }, { quando: h(12, 9), id: 'manha', pessoa: 'ana', conversa: c, erro: 'texto cru do motor' }, // com linha em turnos
-      { quando: h(13), id: 'manha', pessoa: 'ana', erro: 'consulta ao gateway falhou' }, // com linha, sem a conversa
-      { quando: h(14), id: 'manha', pessoa: 'ana', erro: 'pessoa não cadastrada' }, // nem chegou a responder
-      { quando: h(2), id: 'manha', pessoa: 'ana', erro: 'não rodou, o servidor estava parado' }, // anotada horas depois
+      { quando: h(12), id: 'manha', pessoa: 'ana', conversa: c, noPainel: true }, { quando: h(12, 9), id: 'manha', pessoa: 'ana', conversa: c, erro: 'texto cru do motor' }, // with turnos row
+      { quando: h(13), id: 'manha', pessoa: 'ana', erro: 'consulta ao gateway falhou' }, // with row, without conversation
+      { quando: h(14), id: 'manha', pessoa: 'ana', erro: 'pessoa não cadastrada' }, // did not even answer
+      { quando: h(2), id: 'manha', pessoa: 'ana', erro: 'não rodou, o servidor estava parado' }, // noted hours later
       { quando: h(15), id: 'apagada', pessoa: 'ana', erro: 'entrega falhou' },
     ],
     erros: [
       { quando: h(12, 9), pessoa: 'ana', origem: 'cron', tipo: 'cron', frase: 'texto cru do motor' }, { quando: h(13), pessoa: 'ana', origem: 'cron', tipo: 'cron', frase: 'consulta ao gateway falhou' }, { quando: h(14), pessoa: 'ana', origem: 'cron', tipo: 'cron', frase: 'pessoa removida' },
       { quando: h(11), pessoa: 'ana', origem: 'cron', tipo: 'cron', frase: 'não rodou, o servidor estava parado' }, { quando: h(15), pessoa: 'ana', origem: 'cron', tipo: 'cron', frase: 'entrega falhou' },
-      { quando: h(16, 2), pessoa: 'ana', origem: 'agente', tipo: 'painel', frase: 'gateway não respondeu ao painel' }, // é a resposta das 16:00
-      { quando: h(20), pessoa: 'ana', origem: 'agente', tipo: 'painel', frase: 'gateway não respondeu ao resumo da conversa' }, // não é resposta
-      { quando: h(17), pessoa: 'beto', origem: 'agente', tipo: 'teto-dia', frase: 'limite de gasto do dia atingido' }, // é a das 18:00
-      { quando: h(19, 0, 2), pessoa: 'ana', origem: 'tool', tipo: 'ler', frase: 'falha na tool: ENOENT /srv/segredo' }, // é a ferramenta da das 19:00
+      { quando: h(16, 2), pessoa: 'ana', origem: 'agente', tipo: 'painel', frase: 'gateway não respondeu ao painel' }, // is 16:00 answer
+      { quando: h(20), pessoa: 'ana', origem: 'agente', tipo: 'painel', frase: 'gateway não respondeu ao resumo da conversa' }, // is not answer
+      { quando: h(17), pessoa: 'beto', origem: 'agente', tipo: 'teto-dia', frase: 'limite de gasto do dia atingido' }, // is 18:00 one
+      { quando: h(19, 0, 2), pessoa: 'ana', origem: 'tool', tipo: 'ler', frase: 'falha na tool: ENOENT /srv/segredo' }, // is tool of 19:00 one
       { quando: h(21), pessoa: 'ana', origem: 'tool', tipo: 'rodar', frase: 'falha na tool: /srv/segredo' },
       { quando: h(22), origem: 'mcps', tipo: 'integracao-fora', frase: 'notion não respondeu' }, { quando: h(23), origem: 'mcps', tipo: 'integracao-fora', frase: 'linear não respondeu' },
     ] });
@@ -254,7 +254,7 @@ test('em inglês só a frase do erro é traduzida: o motivo é código, e o tít
   const turno = await ana(`/api/monitor/turno?id=${id}`);
   assert.deepEqual([turno.motivo, turno.titulo, turno.erro], ['modelo', 'Texto inválido.', "The agent couldn't reply. Try again."]);
   assert.equal((await ana('/api/monitor')).falhas[0].motivo, 'modelo');
-  // As frases que quem grava usa quando a falha não tem uma própria (ops/observabilidade/turnos.mjs).
+  // Sentences writer uses when failure has no own (ops/observabilidade/turnos.mjs).
   const frases = ['O modelo chegou ao limite de uso.', 'O modelo recusou o acesso.', 'O modelo não conseguiu responder.', 'O modelo demorou demais.', 'A conexão com o modelo caiu.', 'O limite de gasto do dia acabou.', 'O agente não conseguiu responder.'];
   await gravarTurnos(banco, frases.map((erro) => falhou('2026-12-22T13:00:00Z', { erro })));
   assert.deepEqual((await ana('/api/monitor/erros?fonte=resposta')).itens.filter((i) => frases.includes(i.erro)), []);

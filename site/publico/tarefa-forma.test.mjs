@@ -19,7 +19,7 @@ test('com o dono, a tarefa mostra quem a entregou; na fila e pronta, ninguém', 
   assert.deepEqual(papeisDaTarefa({ estado: 'pr-pronta', entregou: 'review', papeis: [] }), ['reviewer']);
   assert.deepEqual(papeisDaTarefa({ estado: 'pr-pronta', entregou: 'qa', papeis: [] }), ['qa']);
   assert.deepEqual(papeisDaTarefa({ estado: 'pr-pronta', entregou: null, papeis: [] }), ['dev']);
-  // Terminada, o rosto dela: quem a entregou ou, cancelada antes disso, quem estava com ela.
+  // Finished, its face: who delivered or, cancelled before, who was with it.
   assert.deepEqual([quemEntregou({ estado: 'feito', entregou: 'review', etapa: 'pr' }), quemEntregou({ estado: 'feito', entregou: null, etapa: 'pr' }), quemEntregou({ estado: 'cancelado', entregou: null, etapa: 'design' })], ['reviewer', 'dev', 'designer']);
   assert.deepEqual(papeisDaTarefa({ estado: 'fazendo', papeis: p('reviewer', 'seguranca', '__proto__') }), ['reviewer', 'seguranca']);
   assert.deepEqual(papeisDaTarefa({ estado: 'na-fila', papeis: p('dev') }), []);

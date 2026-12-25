@@ -1,5 +1,5 @@
-// As telas da porta no navegador: entrar, senha esquecida e a janela do Google no Meu perfil. Cabem na tela, os campos e botões
-// ficam alinhados, e o olho mostra e esconde a senha. FOTOS_ENTRADA=<pasta> grava o que o teste viu.
+// Door screens in browser: enter, forgot password and Google window in My profile. Fit screen, fields and buttons
+// aligned, and eye shows and hides password. FOTOS_ENTRADA=<folder> writes what test saw.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
@@ -29,15 +29,15 @@ async function abrir(t, { largura = 1440, altura = 800, idioma = 'pt', google = 
   navegador ??= await chromium.launch({ executablePath: CHROME, headless: true });
   const url = `http://127.0.0.1:${s.address().port}`, ctx = await navegador.newContext({ viewport: { width: largura, height: altura }, reducedMotion: 'reduce' }); t.after(() => ctx.close());
   await ctx.addCookies([{ name: 'painel_idioma', value: idioma, url }]);
-  // Depois de entrar, o painel inteiro abriria (e perguntaria pelo Claude e pelo GitHub da máquina): aqui basta saber que chegou lá.
+  // After entering, whole dashboard would open (and ask about machine Claude and GitHub): here just knowing it got there suffices.
   await ctx.route((u) => u.pathname === '/', (r) => r.fulfill({ contentType: 'text/html', body: '<title>Painel</title>' }));
   if (tema) await ctx.addInitScript((v) => localStorage.setItem('revy-tema', v), tema);
   const p = await ctx.newPage(), falhas = []; p.on('pageerror', (e) => falhas.push(e.message)); p.on('console', (m) => { if (m.type() === 'error') falhas.push(m.text()); });
-  // O segundo é o service worker que ainda baixava quando o servidor do teste fechou (pegar-rapido.mjs já trata).
+  // Second is service worker still downloading when test server closed (pegar-rapido.mjs already handles).
   t.after(() => assert.deepEqual(falhas.filter((f) => !/^Failed to load resource|^An unknown error occurred when fetching the script/.test(f)), []));
   return { p, url, raiz };
 }
-// O que passa da borda da tela, e a caixa de cada seletor.
+// What passes screen edge, and box of each selector.
 const medir = (p, seletores) => p.evaluate((ss) => ({ fora: document.documentElement.scrollWidth - innerWidth, desce: document.documentElement.scrollHeight - innerHeight, caixas: ss.map((s) => { const r = document.querySelector(s).getBoundingClientRect(); return { s, x: Math.round(r.left), l: Math.round(r.width), a: Math.round(r.height), y: Math.round(r.top) }; }) }), seletores);
 
 for (const [largura, altura] of TELAS) test(`entrar a ${largura}: cabe, alinhado, com o Google e sem ele`, sem, async (t) => {
@@ -96,11 +96,11 @@ test('Meu perfil: a janela do Google, desligada e ligada', sem, async (t) => {
     const alturas = await p.locator('.cartoes .atalho:visible').evaluateAll((es) => es.map((e) => Math.round(e.getBoundingClientRect().height))); assert.equal(new Set(alturas).size, 1, alturas.join());
     const tortos = await p.locator('.cartoes .atalho:visible').evaluateAll((es) => es.filter((e) => { const n = e.querySelector('.atalho-nome'), s = e.querySelector('.atalho-estado'); if (!s) return false; const r = document.createRange(); r.selectNodeContents(n); const a = r.getBoundingClientRect(), b = s.getBoundingClientRect(); return a.right > b.left && b.right > a.left && a.bottom > b.top + 1 && b.bottom > a.top + 1; }).map((e) => e.id));
     assert.deepEqual(tortos, [], 'o estado não passa por cima do nome');
-    // Só a senha e o botão: ninguém cria nada no Google Cloud.
+    // Only password and button: nobody creates anything in Google Cloud.
     assert.equal(await janela.locator('input:visible').count(), 1); assert.equal(await janela.locator('a, code, ol, input[type=file]').count(), 0); assert.equal(await p.evaluate(() => document.activeElement.id), 'g-senha'); await foto(p, `perfil-google-${largura}-${tema}`);
     await janela.getByRole('button', { name: 'Continuar com Google' }).click(); await janela.getByText('Preencha a sua senha.').waitFor();
     await janela.getByLabel('Sua senha').fill('errada'); await janela.getByRole('button', { name: 'Continuar com Google' }).click(); await janela.getByText('A senha atual não confere.').waitFor();
-    // Com a senha certa sai para o endereço do meio, com a volta deste painel.
+    // With right password leaves to middle address, with this dashboard's return.
     const ida = p.waitForRequest((r) => r.url().startsWith('https://entrar.revyapp.com.br/')); await p.route('https://entrar.revyapp.com.br/**', (r) => r.fulfill({ contentType: 'text/html', body: '<title>meio</title>' }));
     await janela.getByLabel('Sua senha').fill('senha-da-ana-123'); await p.keyboard.press('Enter'); assert.equal(new URL((await ida).url()).searchParams.get('volta'), `${url}/entrar/google/retorno`); await p.waitForURL('https://entrar.revyapp.com.br/**');
     ligarGoogle(raiz, 'ana', { sub: '1098765432101', email: 'ana@gmail.com' });

@@ -1,7 +1,7 @@
-// A tela de voz e o botão Falar no navegador (peça 9, Task 7): desligado, ligado sem chave, chamada, aprovação, fechar, colaborador,
-// 1440 e 390 px, movimento reduzido. Servidor real com `voz` falsa; o Google é falso por routeWebSocket e o microfone é o do Chrome
-// (--use-fake-device-for-media-stream). Nada aqui chama a rede de verdade.
-// Fotos: VOZ_FOTOS=<pasta> grava as imagens dos estados (1440 e 390).
+// Voice screen and Speak button in browser (piece 9, Task 7): off, on without key, call, approval, close, collaborator,
+// 1440 and 390 px, reduced motion. Real server with fake `voz`; Google fake by routeWebSocket and microphone is Chrome's
+// (--use-fake-device-for-media-stream). Nothing here calls real network.
+// Photos: VOZ_FOTOS=<folder> writes state images (1440 and 390).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
@@ -18,9 +18,9 @@ import { fraseDaFalta, criarEntregaDeContexto, quadroDoErroDeIniciar, quadroDoEr
 
 const CHROME = encontrarChrome();
 const FOTOS = process.env.VOZ_FOTOS;
-const T = Date.parse('2026-11-11T15:00:00Z'); // a hora do servidor de teste
+const T = Date.parse('2026-11-11T15:00:00Z'); // test server time
 const GOOGLE = 'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained';
-// A linha que o dono lê; o técnico (variável, .env, gateway) vai no "Detalhes" fechado, para quem instalou.
+// Line owner reads; technical (variable, .env, gateway) goes in closed "Details", for who installed.
 const NAO_PRONTA = 'A voz ainda não está pronta. Avise quem instalou o Revy Agents.';
 const FALTA_CHAVE = 'Falta a chave do Gemini (GEMINI_API_KEY) no .env do servidor. Depois de colocar, reinicie o gateway e o painel.';
 const ID_PEDIDO = 'a1b2c3d4e5f60718';
@@ -32,18 +32,18 @@ test('a frase do que falta, o mapa dos erros e as contas pequenas da tela', () =
   assert.equal(f.texto, NAO_PRONTA);
   assert.equal(f.partes.map((p) => (typeof p === 'string' ? p : p.codigo)).join(''), FALTA_CHAVE);
   assert.deepEqual(f.partes.filter((p) => typeof p !== 'string'), [{ codigo: 'GEMINI_API_KEY' }]);
-  // sem a lista, a frase fala da chave (o caso comum); o token do gateway entra quando é ele que falta
+  // without list, sentence talks of key (common case); gateway token enters when it is missing
   assert.equal(fraseDaFalta([]).status, 'Falta configurar a voz');
   const token = fraseDaFalta(['OPENCLAW_GATEWAY_TOKEN']);
   assert.equal(token.status, 'Falta configurar a voz');
   assert.ok(token.partes.some((p) => p.codigo === 'OPENCLAW_GATEWAY_TOKEN'));
   const duas = fraseDaFalta(['GEMINI_API_KEY', 'OPENCLAW_GATEWAY_TOKEN']);
   assert.ok(duas.partes.filter((p) => typeof p !== 'string').length === 2);
-  // o 503 de "o gateway recusou a sessão" vira a frase do gateway; as outras mensagens passam sem pilha
+  // 503 of "gateway refused session" becomes gateway sentence; other messages pass without stack
   assert.deepEqual(quadroDoErroDeIniciar('A conversa por voz não está disponível agora. Tente de novo em instantes.'), { estado: 'nao-pronta', sinal: 'reiniciar', status: 'Falta reiniciar o agente', texto: NAO_PRONTA, partes: ['O gateway ainda não carregou a voz. Reinicie o gateway.'] });
   assert.equal(quadroDoErroDeIniciar('O agente está iniciando. Tente de novo em um minuto.').texto, 'O agente está iniciando. Tente de novo em um minuto.');
   assert.equal(quadroDoErroDeIniciar('x'.repeat(500)).texto, 'Tente de novo em instantes.');
-  // status e texto aparecem um sobre o outro: o status não repete o começo do texto
+  // status and text show over each other: status does not repeat text start
   const desligada = quadroDoErroDeIniciar('A conversa por voz não está ligada neste painel.');
   assert.equal(desligada.status, 'Falta ligar a voz');
   for (const q of [desligada, quadroDoErroDeIniciar('A conversa por voz não está disponível agora.'), fraseDaFalta([])]) assert.ok(!q.texto.startsWith(q.status), `"${q.status}" repete o texto`);
@@ -62,7 +62,7 @@ test('contexto pré-carregado: a camada que chega antes da sessão espera na fil
   assert.deepEqual(saiu, []); assert.equal(e.esperando, 2);
   e.abrir();
   assert.deepEqual(saiu, ['rapida', 'lenta']);
-  e.chegou('tardia'); // com a sessão aberta sai na hora
+  e.chegou('tardia'); // with session open goes at once
   assert.deepEqual(saiu, ['rapida', 'lenta', 'tardia']); assert.equal(e.esperando, 0);
 });
 
@@ -76,7 +76,7 @@ async function esperar(condicao, ms = 8000) {
   }
 }
 
-// `voz` falsa: o servidor real chama estas funções nas rotas /api/agente/voz/*.
+// fake `voz`: real server calls these functions on /api/agente/voz/* routes.
 function vozFalsa({ pronta = true, falta = [], minutos = 10, silencio = 600, falhaIniciar = null, camadas = [], demoraFerramenta = null, demoraIniciar = false, jeito, nome } = {}) {
   const f = { chamadas: [], liberar: null };
   Object.assign(f, {
@@ -97,8 +97,8 @@ function vozFalsa({ pronta = true, falta = [], minutos = 10, silencio = 600, fal
   return f;
 }
 
-// t.after roda na ordem do registro, e aqui a limpeza precisa ser ao contrário: página, servidor e só então a pasta.
-// Com a pasta apagada antes, a página ia para /entrar e o servidor não fechava mais.
+// t.after runs in registration order, and here cleanup must be reversed: page, server and only then folder.
+// With folder deleted first, page went to /entrar and server did not close.
 const limpezas = new WeakMap();
 function aoFim(t, limpar) {
   if (!limpezas.has(t)) { const pilha = []; limpezas.set(t, pilha); t.after(async () => { while (pilha.length) await pilha.pop()(); }); }
@@ -125,7 +125,7 @@ async function navegador(t) {
 }
 test.after(async () => { await navegadorUnico?.close(); });
 
-// Abre /conversa como `pessoa`. `relogio`: instala o relógio falso (true, ou a hora do navegador); `mic`: 'fake' | 'negado' | 'sem-worklet'.
+// Opens /conversa as `pessoa`. `relogio`: installs fake clock (true, or browser time); `mic`: 'fake' | 'negado' | 'sem-worklet'.
 async function abrir(t, { modulos = { voz: true }, pessoa = 'ana', voz = vozFalsa(), largura = 1440, altura = 900, reduzir = true, relogio = null, mic = 'fake', google = {}, pendentes = () => [], caminho = '/conversa', segurarWorklet = false, conversasDoBanco = null, agente = null, env = {} } = {}) {
   const { url } = await subir(t, { modulos, voz, agente, env });
   const e = await fetch(url + '/entrar', { method: 'POST', redirect: 'manual', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ usuario: pessoa, senha: `senha-da-${pessoa}-123` }) });
@@ -144,14 +144,14 @@ async function abrir(t, { modulos = { voz: true }, pessoa = 'ana', voz = vozFals
       const s = await orig(c); window.__trilhas.push(...s.getTracks()); return s;
     };
     if (modo === 'sem-worklet') delete window.AudioWorkletNode;
-    // O worklet fica preso até o teste soltar: dá tempo de fechar a chamada no meio do preparo do áudio.
+    // Worklet held until test releases: time to close call mid audio prep.
     if (segurar) {
       const orig = AudioWorklet.prototype.addModule;
       AudioWorklet.prototype.addModule = function (...a) { return new Promise((ok) => { window.__soltarWorklet = () => ok(orig.apply(this, a)); }); };
     }
   }, { modo: mic, segurar: segurarWorklet });
   p.on('request', (r) => { estado.pedidos.push(`${r.method()} ${new URL(r.url()).pathname}`); if (r.url().endsWith('/api/agente/voz/iniciar')) estado.conversa = r.postDataJSON().conversa; });
-  // O sino do trilho também consulta esta rota (a cada 45 s): só a vigia da voz leva ?de=voz e entra na conta.
+  // Rail bell also queries this route (every 45 s): only voice watcher takes ?de=voz and counts.
   await p.route('**/api/aprovacoes/pendentes*', (r) => { if (new URL(r.request().url()).searchParams.get('de') === 'voz') estado.pendentesGets++; r.fulfill({ json: { aprovacoes: estado.lista(estado.conversa) } }); });
   await p.route('**/api/aprovacoes/decidir', (r) => {
     const corpo = r.request().postDataJSON(); estado.decididas.push(corpo);
@@ -159,7 +159,7 @@ async function abrir(t, { modulos = { voz: true }, pessoa = 'ana', voz = vozFals
     r.fulfill({ json: { aprovacao: { id: corpo.id, estado: corpo.decisao === 'aceitar' ? 'aceito' : 'recusado' } } });
   });
   if (conversasDoBanco) await p.route('**/api/conversas', (rota) => rota.fulfill({ json: { conversas: conversasDoBanco } }));
-  // O Google falso: responde o setup e deixa o teste empurrar mensagens.
+  // Fake Google: answers setup and lets test push messages.
   await p.routeWebSocket(/generativelanguage\.googleapis\.com/, (ws) => {
     estado.sockGoogle.push(ws); estado.fechados.push(false);
     const i = estado.sockGoogle.length - 1;
@@ -193,7 +193,7 @@ async function chamar(t, opcoes) {
 const pedidoDe = (conversa, extra = {}) => ({ id: ID_PEDIDO, sessao: conversa, titulo: TITULO, onde: 'Gmail, conta de teste', detalhes: [], criado: T + 5000, expira: T + 30 * 60_000, estado: 'pendente', decidido: null, rotina: false, caminho: null, ...extra });
 const sem = { skip: !CHROME };
 
-// --- desligado e colaborador ---
+// --- off and collaborator ---
 test('desligado: a Conversa não tem Falar, não pede nenhum voz* e não abre WebSocket', sem, async (t) => {
   const { p, estado } = await abrir(t, { modulos: {} });
   await p.locator('#pedido').waitFor();
@@ -237,10 +237,10 @@ test('ligado, pronta: conecta, ouve, a ferramenta vai ao servidor e a resposta v
   assert.equal(await p.locator('#voz-estado').textContent(), 'Ouvindo');
   assert.equal(await p.evaluate(() => document.activeElement.id), 'voz-encerrar');
   assert.equal(await p.evaluate(() => document.querySelector('main').inert), true);
-  // fala da pessoa na legenda
+  // person talk in caption
   estado.sockGoogle[0].send(JSON.stringify({ serverContent: { inputTranscription: { text: 'Tem alguma reunião amanhã cedo?' } } }));
   await p.waitForFunction(() => document.querySelector('#voz-legenda').textContent.includes('reunião'));
-  // a consulta ao agente
+  // agent query
   estado.sockGoogle[0].send(JSON.stringify({ toolCall: { functionCalls: [{ id: 'chamada-1', name: 'openclaw_agent_consult', args: { question: 'agenda de amanhã' } }] } }));
   await esperar(() => voz.chamadas.includes('ferramenta'));
   await esperar(() => estado.google.some((m) => m.toolResponse));
@@ -264,7 +264,7 @@ test('a tela segue o estado: consultando o agente, falando, e a transcrição va
   assert.equal(await p.locator('#voz-estado').textContent(), 'Consultando o agente…');
   voz.liberar();
   await p.waitForFunction(() => document.querySelector('#voz-tela').dataset.estado === 'ouvindo');
-  // áudio do assistente (silêncio de 0,1 s em PCM16 de 24 kHz): falando
+  // assistant audio (0.1 s silence in 24 kHz PCM16): speaking
   const pcm = Buffer.alloc(4800).toString('base64');
   ws().send(JSON.stringify({ serverContent: { modelTurn: { parts: [{ inlineData: { data: pcm, mimeType: 'audio/pcm;rate=24000' } }] }, outputTranscription: { text: 'Amanhã às 9h tem a revisão.' }, turnComplete: true } }));
   await p.waitForFunction(() => document.querySelector('#voz-legenda').textContent.includes('revisão'));
@@ -286,7 +286,7 @@ test('erros claros, sem pilha: microfone bloqueado, gateway sem voz e navegador 
   assert.equal(await gateway.p.locator('#voz-estado').textContent(), 'Falta reiniciar o agente');
   assert.equal(await gateway.p.locator('#voz-falta').textContent(), NAO_PRONTA);
   assert.equal(await gateway.p.locator('#voz-detalhes p').textContent(), 'O gateway ainda não carregou a voz. Reinicie o gateway.');
-  assert.equal(await trilhasFim(gateway.p), true); // o microfone já tinha sido aberto: solta
+  assert.equal(await trilhasFim(gateway.p), true); // microphone already opened: release
   assert.equal(gateway.estado.sockGoogle.length, 0);
 
   const antigo = await abrir(t, { mic: 'sem-worklet' });
@@ -302,7 +302,7 @@ test('contexto pré-carregado: as camadas são pedidas antes do Google responder
   await esperar(() => r.estado.google.some((m) => m.setup));
   await esperar(() => voz.chamadas.filter((x) => x === 'contexto').length === 2);
   await pausa();
-  assert.deepEqual(textos(r.estado), []); // a sessão ainda não abriu: nada foi enviado
+  assert.deepEqual(textos(r.estado), []); // session not yet open: nothing sent
   r.estado.sockGoogle[0].send(JSON.stringify({ setupComplete: {} }));
   await esperar(() => textos(r.estado).length === 2);
   assert.ok(textos(r.estado).every((x) => x.includes('Amanhã às 9h: revisão do cronograma.') && x.startsWith('CONTEXTO')));
@@ -335,7 +335,7 @@ test('fixa: sem nome na resposta do iniciar, o status segue como hoje', { ...sem
 test('Esc enquanto o áudio carrega: nenhum WebSocket, nenhuma trilha viva e nenhuma consulta depois', sem, async (t) => {
   const r = await abrir(t, { segurarWorklet: true, relogio: true, pendentes: () => [] });
   await r.p.locator('#voz').click();
-  await r.p.waitForFunction(() => window.__soltarWorklet); // o /iniciar já voltou e o worklet está preso
+  await r.p.waitForFunction(() => window.__soltarWorklet); // /iniciar already returned and worklet held
   assert.equal(await dado(r.p), 'conectando');
   await r.p.keyboard.press('Escape');
   await r.p.evaluate(() => window.__soltarWorklet());
@@ -375,7 +375,7 @@ test('sair da página no meio da chamada avisa o servidor (keepalive, com o CSRF
   assert.equal(await trilhasFim(r.p), true);
 });
 
-// --- a conversa escrita e o turno de texto ---
+// --- written conversation and text turn ---
 test('fixa: a fala da chamada entra na conversa e o próximo save completo não a apaga', sem, async (t) => {
   const r = await chamar(t, { relogio: true, pendentes: () => [] });
   const salvos = [];
@@ -384,7 +384,7 @@ test('fixa: a fala da chamada entra na conversa e o próximo save completo não 
   await esperar(() => r.voz.chamadas.includes('fala'));
   await r.p.keyboard.press('Escape');
   await r.p.locator('#voz-tela').waitFor({ state: 'hidden' });
-  // Trocar de conversa passa pelo persistir(): o servidor recebe a lista inteira da conversa anterior.
+  // Switching conversation goes through persistir(): server gets previous conversation's whole list.
   await r.p.locator('#sb-nova').click();
   await esperar(() => salvos.length > 0);
   const mensagens = salvos.flatMap((s) => s.mensagens ?? []);
@@ -398,7 +398,7 @@ test('barge-in: a consulta já enviada que o Google cancela liga o polling e a r
   const conversa = r.estado.conversa;
   const entregue = { sim: false }, salvos = [];
   await r.p.route('**/api/conversas/salvar', (rota) => { salvos.push(rota.request().postDataJSON()); rota.fulfill({ json: { id: conversa, quando: new Date(T).toISOString() } }); });
-  // A conversa do banco ganha a resposta escrita quando o agente termina, depois de a voz desistir.
+  // Database conversation gains written answer when agent ends, after voice gave up.
   await r.p.route('**/api/conversas', (rota) => {
     if (rota.request().method() !== 'GET') return rota.fallback();
     rota.fulfill({ json: { conversas: [{ id: conversa, titulo: 'Voz', quando: new Date(T).toISOString(), mensagens: [
@@ -410,18 +410,18 @@ test('barge-in: a consulta já enviada que o Google cancela liga o polling e a r
   await esperar(() => voz.chamadas.includes('fala'));
   r.estado.sockGoogle[0].send(JSON.stringify({ toolCall: { functionCalls: [{ id: 'barge', name: 'openclaw_agent_consult', args: {} }] } }));
   await esperar(() => voz.chamadas.includes('ferramenta'));
-  // O Google manda o barge-in e o navegador para de esperar a consulta que já foi enviada.
+  // Google sends barge-in and browser stops waiting query already sent.
   r.estado.sockGoogle[0].send(JSON.stringify({ toolCallCancellation: { ids: ['barge'] } }));
   await pausa();
   voz.liberar?.();
   await r.p.keyboard.press('Escape');
   await r.p.locator('#voz-tela').waitFor({ state: 'hidden' });
   await pausa();
-  // O servidor só grava a resposta depois: o vigia de 15 s precisa buscá-la.
+  // Server only writes answer later: 15 s watcher must fetch it.
   entregue.sim = true;
   await r.p.clock.runFor(16_000);
   await r.p.waitForFunction(() => document.querySelector('#conversa').textContent.includes('Relatório atrasado pronto.'));
-  // Um save completo depois (a próxima fala escrita) não pode apagar a resposta atrasada.
+  // A full save after (next written talk) cannot erase late answer.
   await r.p.route('**/api/agente/mensagem', (rota) => rota.fulfill({ json: { mensagem: 'Certo.' } }));
   await r.p.locator('#pedido').fill('e o resto?');
   await r.p.locator('#chat-form').evaluate((f) => f.requestSubmit());
@@ -458,11 +458,11 @@ test('fixa: Falar some enquanto um turno de texto responde e volta quando ele te
   await r.p.locator('#voz').waitFor({ state: 'visible' });
 });
 
-// --- aprovação ---
-// Espera as consultas que o relógio falso disparou de uma vez terminarem de chegar ao servidor.
+// --- approval ---
+// Waits queries fake clock fired at once to finish reaching server.
 const estabilizar = async (r) => { let antes = -1; while (antes !== r.estado.pendentesGets) { antes = r.estado.pendentesGets; await pausa(); } };
 const pausa = () => new Promise((ok) => setTimeout(ok, 120));
-// Uma volta da vigia: anda o relógio e espera a resposta chegar (a vigia não empilha consultas).
+// A watcher round: moves clock and waits answer to arrive (watcher does not stack queries).
 const consulta = async (r) => { const n = r.estado.pendentesGets; await r.p.clock.runFor(3100); await esperar(() => r.estado.pendentesGets > n); await pausa(); };
 const dadosAprov = consulta;
 async function comAprovacao(t, lista, opcoes = {}) {
@@ -479,7 +479,7 @@ test('aprovação: o pedido da conversa aberta aparece no cartão e Aceitar deci
     assert.equal(await r.p.locator('#voz-estado').textContent(), 'Esperando sua aprovação');
     assert.equal(await r.p.locator('#voz-tela').evaluate((n) => n.classList.contains('vz-esperando')), true);
     assert.match(await r.p.locator('.cv-aprov-aviso').textContent(), /Falar “sim” não aprova/);
-    assert.equal(await r.p.evaluate(() => document.activeElement.id), 'voz-encerrar'); // o cartão não rouba o foco
+    assert.equal(await r.p.evaluate(() => document.activeElement.id), 'voz-encerrar'); // card does not steal focus
     await r.p.locator('[data-decidir="aceitar"]').click();
     await esperar(() => r.estado.decididas.length === 1);
     assert.deepEqual(r.estado.decididas[0], { id: ID_PEDIDO, decisao: 'aceitar' });
@@ -520,7 +520,7 @@ test('aprovação com o relógio do navegador 10 min adiantado ou atrasado: o ca
     const r = await comAprovacao(t, (id) => [pedidoDe(id)], { relogio: T + desvio });
     await dadosAprov(r);
     await r.p.locator('#voz-aprovacao').waitFor({ state: 'visible' });
-    // 30 min de validade, contados na hora do servidor (pouco depois de T): ainda falta quase tudo
+    // 30 min validity, counted on server time (shortly after T): almost all still left
     assert.match(await r.p.locator('.cv-aprov-tempo').textContent(), /^expira em (29|30):\d\d$|^expira em 2[5-9]:\d\d$/);
   }
 });
@@ -536,7 +536,7 @@ test('aprovação: a decisão que o servidor recusa mostra a frase simples e dei
   assert.deepEqual(textos(r.estado).filter((x) => /^Aprovado/.test(x)), []);
 });
 
-// --- fechar é fechar ---
+// --- closing is closing ---
 async function tudoFechado(r, antes) {
   assert.equal(await r.p.locator('#voz-tela').evaluate((n) => n.hidden), true);
   await estabilizar(r);
@@ -556,7 +556,7 @@ test('fechar é fechar: depois do Esc, o WebSocket cai, as trilhas terminam e a 
   assert.equal(await trilhasVivas(r.p), true);
   await r.p.keyboard.press('Escape');
   await tudoFechado(r);
-  // o botão Encerrar fecha do mesmo jeito
+  // End button closes the same way
   const e = await chamar(t, { relogio: true, pendentes: () => [] });
   await e.p.locator('#voz-encerrar').click();
   await tudoFechado(e);
@@ -578,7 +578,7 @@ test('fechar é fechar: no teto da chamada o aviso do último minuto aparece, tu
 
 test('fechar é fechar: sem ninguém falar por `silencioSegundos`, a chamada cai com a frase do silêncio', sem, async (t) => {
   const r = await chamar(t, { voz: vozFalsa({ silencio: 5, minutos: 10 }), relogio: true, pendentes: () => [], mic: 'fake' });
-  // o microfone falso do Chrome apita sozinho: tira o sinal da conta mudando o limite de nível via trilha desligada
+  // Chrome fake microphone beeps alone: take signal out by changing level threshold via disabled track
   await r.p.evaluate(() => window.__trilhas.forEach((t) => { t.enabled = false; }));
   await r.p.clock.runFor(20_000);
   await tudoFechado(r);
@@ -631,18 +631,18 @@ for (const [largura, altura] of [[1440, 900], [390, 844]]) {
     for (const sel of ['#voz-encerrar', '#voz-aprovacao', '[data-decidir="aceitar"]', '[data-decidir="recusar"]', '#voz-estado']) assert.equal(await dentroDaTela(r.p, sel), true, sel);
     for (const sel of ['#voz-teto', '#voz-falta', '#voz-detalhes', '#voz-sinal']) assert.equal(await escondido(r.p, sel), true, sel);
     assert.equal(await r.p.locator('#voz-tela').evaluate((n) => n.getAnimations({ subtree: true }).length), 0);
-    // nada fica cortado embaixo: o Encerrar termina dentro da altura
+    // nothing cut at bottom: End finishes inside height
     assert.equal(await r.p.locator('#voz-encerrar').evaluate((n) => n.getBoundingClientRect().bottom <= innerHeight), true);
   });
 }
 
-// --- fotos (só com VOZ_FOTOS) ---
+// --- photos (only with VOZ_FOTOS) ---
 test('fotos dos estados do mockup', { skip: !CHROME || !FOTOS }, async (t) => {
   mkdirSync(FOTOS, { recursive: true });
   for (const [largura, altura] of [[1440, 900], [390, 844]]) {
     const foto = (r, nome) => r.p.screenshot({ path: join(FOTOS, `${nome}-${largura}.png`) });
     const sala = { largura, altura, relogio: true };
-    // botão, conectando (sem setup), ouvindo, pensando, falando, aprovação, aprovado, último minuto, fim
+    // button, connecting (no setup), listening, thinking, speaking, approval, approved, last minute, end
     let r = await abrir(t, { ...sala, google: { semSetup: true } });
     await r.p.locator('#voz').waitFor(); await r.p.locator('#workspace:not(.carregando)').waitFor(); await pausa();
     await foto(r, 'botao');

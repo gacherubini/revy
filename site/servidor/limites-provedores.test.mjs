@@ -56,7 +56,7 @@ test('ler: OpenCode com chave só no cabeçalho; pedir o uso devolve o guardado,
   assert.equal(JSON.stringify(r).includes('sk-teste'), false);
   t += 10_000; await lim.ler({ atualizar: true }); assert.equal(pedidos.length, 1);
   t += 25_000; await lim.ler({ atualizar: true }); assert.equal(pedidos.length, 2);
-  // Uma aba aberta a noite toda repete a consulta: nenhuma leitura sai por causa dela.
+  // A tab open all night repeats query: no read goes out because of it.
   for (let i = 0; i < 8 * 60; i++) { t += 60_000; await lim.ler(); }
   assert.equal(pedidos.length, 2);
   assert.equal(lim.opencode().lidoEm, agora + 35_000, 'a idade é a da última leitura de verdade');

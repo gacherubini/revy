@@ -49,14 +49,14 @@ test('escolhasDoAndamento: só o que é válido entra na conversa adotada', () =
 test('escolhasGuardadas: a escolha local vale só para a mesma conversa e se for mais nova que a do banco', () => {
   const guardadas = { id: 'a', em: Date.parse('2026-12-07T10:00:00Z'), modelo: 'claude-code', esforco: 'max', conta: 'trabalho', projeto: 'obra' };
   const esperado = { modelo: 'claude-code', esforco: 'max', contaClaude: 'trabalho', projeto: 'obra' };
-  // Conversa ainda fora do banco (sem `quando`): vale.
+  // Conversation not yet in database (without `quando`): counts.
   assert.deepEqual(escolhasGuardadas(guardadas, 'a'), esperado);
   assert.deepEqual(escolhasGuardadas(guardadas, 'a', '2026-12-07T09:59:00Z'), esperado);
-  // O banco mudou depois (outra mensagem, outro aparelho): vale o banco.
+  // Database changed later (another message, another device): database counts.
   assert.deepEqual(escolhasGuardadas(guardadas, 'a', '2026-12-07T10:01:00Z'), {});
   assert.deepEqual(escolhasGuardadas(guardadas, 'b'), {});
   assert.deepEqual(escolhasGuardadas(null, 'a'), {});
   assert.deepEqual(escolhasGuardadas({ id: 'a', em: 'ontem', modelo: 'claude-code' }, 'a'), {});
-  // Campo inválido fica de fora; nulo também (a conta "não fixada" não apaga a do banco).
+  // Invalid field stays out; null too (account "not pinned" does not erase database one).
   assert.deepEqual(escolhasGuardadas({ id: 'a', em: 1, modelo: 'claude-code', conta: null, projeto: '' }, 'a'), { modelo: 'claude-code' });
 });

@@ -1,5 +1,5 @@
-// Página do projeto: abas Memória e Pendências (peça 5). Servidor real com fila em memória e env explícito;
-// Chrome do PC pelo Playwright, no molde de notificacoes-layout.test.mjs.
+// Project page: Memory and Pending tabs (piece 5). Real server with in-memory queue and explicit env;
+// PC Chrome by Playwright, in mold of notificacoes-layout.test.mjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, readFile, rm } from 'node:fs/promises';
@@ -14,7 +14,7 @@ import { propor, usarFila } from '../../ops/empresa/brain.mjs';
 import { filaEmMemoria } from '../../ops/empresa/fila.mjs';
 
 const CHROME = encontrarChrome();
-// Um Chrome por arquivo e um contexto por teste: abrir o Chrome a cada teste era boa parte do tempo da checagem.
+// One Chrome per file and one context per test: opening Chrome per test was good part of check time.
 let navegador;
 test.after(async () => { await navegador?.close(); });
 const AGORA = Date.parse('2026-10-29T15:00:00Z');

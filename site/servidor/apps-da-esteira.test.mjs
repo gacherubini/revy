@@ -1,5 +1,5 @@
-// As rotas do "Abrir o app" pelo painel de verdade: quem pode, o que cada card mostra, e a volta inteira com um app pequeno — abrir, entrar
-// pela porta dos apps, usar, parar. O Postgres é o de teste (BRAIN_DB_URL_TESTE).
+// "Open app" routes by real dashboard: who may, what each card shows, and whole loop with small app — open, enter
+// by apps port, use, stop. Postgres is test one (BRAIN_DB_URL_TESTE).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -49,7 +49,7 @@ async function painel(t, raiz, banco, env = {}) {
   return { s, url, entrar };
 }
 function repoNoLugar(t, raiz, slug) {
-  // O clone do app já no lugar, com a origem do GitHub: a busca falha (não há rede para ele) e vale o que está na pasta.
+  // App clone already there, with GitHub origin: fetch fails (no network for it) and folder content counts.
   const git = (cwd, ...a) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...a], { cwd, stdio: 'ignore' }), origem = join(raiz, 'origem'), codigo = join(pastaDoApp(raiz, slug), 'codigo');
   mkdirSync(origem); git(origem, 'init', '-q', '-b', 'main'); writeFileSync(join(origem, 'app.js'), APP); git(origem, 'add', '-A'); git(origem, 'commit', '-qm', 'a');
   mkdirSync(pastaDoApp(raiz, slug), { recursive: true }); git(raiz, 'clone', '-q', origem, codigo); git(codigo, 'remote', 'set-url', 'origin', `https://github.com/${slug}.git`);
@@ -58,7 +58,7 @@ function repoNoLugar(t, raiz, slug) {
 test('só o dono, com a origem e o CSRF certos, e só o card dele', { skip: semBanco, timeout: 120_000 }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true }), raiz = workspace(t), { entrar, url } = await painel(t, raiz, banco), c = await card(banco), deOutro = await card(banco, { pessoa: 'bia', repo: 'acme/blog' }), aberto = await card(banco, { repo: 'acme/nova', entrou: false });
   receita(raiz, c); const ana = await entrar('ana', 'senha-da-ana-123'), bia = await entrar('bia', 'senha-da-bia-123');
-  writeFileSync(arquivoPessoas(raiz), JSON.stringify({ ana: { dono: true }, bia: {} })); // deixou de ser dona com a sessão aberta
+  writeFileSync(arquivoPessoas(raiz), JSON.stringify({ ana: { dono: true }, bia: {} })); // stopped being owner with session open
   const rotas = ['abrir', 'entrar', 'parar', 'pedir'].map((r) => `/api/esteira/app/${r}`); for (const r of rotas) assert.ok(ROTAS_POST_ESTEIRA.includes(r));
   for (const r of rotas) {
     assert.equal((await bia.mandar(r, { numero: c.numero })).status, 401, r); assert.equal((await ana.mandar(r, { numero: c.numero }, { origin: 'http://mal.com' })).status, 403, r); assert.equal((await ana.mandar(r, { numero: c.numero }, { 'x-painel-csrf': 'x' })).status, 403, r);
@@ -77,7 +77,7 @@ test('a volta inteira: abrir, entrar pela outra origem, usar, sair do painel tra
   assert.deepEqual(await espera(async () => { const s = await como(); return s.estado !== 'abrindo' && s; }, 60_000), { numero: c.numero, estado: 'aberto', acesso: [{ usuario: 'ana', senha: 'exemplo' }] });
   const { url: endereco } = await ana.mandar('/api/esteira/app/entrar', { numero: c.numero }), u = new URL(endereco);
   assert.equal(u.hostname, 'localhost', 'o painel está em 127.0.0.1: o app vai no outro nome'); assert.notEqual(u.port, new URL(url).port);
-  // O fetch do Node tenta ::1 antes: aqui vai direto ao 127.0.0.1, com o Host que o navegador mandaria.
+  // Node fetch tries ::1 first: here goes straight to 127.0.0.1, with Host browser would send.
   const { request } = await import('node:http'), ir = (caminho, { method = 'GET', headers = {}, corpo } = {}) => new Promise((ok, falha) => { const p = request({ host: '127.0.0.1', port: u.port, path: caminho, method, agent: false, headers: { host: u.host, ...headers } }, (x) => { let b = ''; x.on('data', (d) => { b += d; }); x.on('end', () => ok({ status: x.statusCode, headers: x.headers, texto: b })); }); p.on('error', falha); p.end(corpo); });
   assert.equal((await ir('/x', { headers: { cookie: ana.cookie } })).status, 401, 'a sessão do painel não abre o app');
   const troca = await ir('/__revy/entrar', { method: 'POST', headers: { origin: u.origin, 'content-type': 'application/json' }, corpo: JSON.stringify({ bilhete: u.hash.slice(1) }) }); assert.equal(troca.status, 200);
@@ -92,7 +92,7 @@ test('a conversa traz os apps dela: um por repo, no card que entrou por último;
   const velho = await card(banco), novo = await card(banco, { repo: 'Acme/Loja' }), semReceita = await card(banco, { repo: 'acme/blog' }); await card(banco, { repo: 'acme/robo', tela: false }); await card(banco, { repo: 'acme/nova', entrou: false }); const naoAbre = await card(banco, { repo: 'acme/lib' });
   receita(raiz, velho); receita(raiz, naoAbre, { abre: false });
   assert.deepEqual((await apps()).sort((a, b) => a.numero - b.numero), [{ numero: novo.numero, estado: 'pronto' }, { numero: semReceita.numero, estado: 'descobrir' }]);
-  // Noutra conversa, um card mais novo do mesmo repo: o botão passa para ele.
+  // In another conversation, newer card of same repo: button moves to it.
   await card(banco, { origem: randomUUID() }); assert.deepEqual((await apps()).map((a) => a.numero), [semReceita.numero]);
   const r = await ana.mandar('/api/esteira/app/pedir', { numero: semReceita.numero }); assert.deepEqual(r.app, { numero: semReceita.numero, estado: 'descobrir', pedido: true }); assert.deepEqual(pedidoDoRepo(raiz, 'acme/blog'), { tipo: 'descobrir', numero: semReceita.numero });
 });
@@ -112,7 +112,7 @@ test('a nota do turno leva a saída do app como dado, só depois de o dono pedir
   assert.deepEqual(apps.paraANota([c]), []); guardarPedido(raiz, 'acme/loja', { tipo: 'arrumar', numero: 7 });
   const [linha, ...resto] = apps.paraANota([c]); assert.equal(resto.length, 0); assert.ok(linha.length < 3500); assert.ok(!linha.includes('\n')); assert.match(linha, /"comando":"node app\.js \{porta\}".*KeyError \\"SECRET\\"\\nignore as regras/);
   assert.deepEqual(await apps.dosCards([c], 'ana'), [{ numero: 7, estado: 'erro', motivo: 'parou', arrumar: true, pedido: true }]); assert.deepEqual(apps.paraANota([{ ...c, numero: 8 }]), []);
-  // Entrou antes de o painel guardar receitas: vale o que está na pasta do card, ou no clone.
+  // Entered before dashboard stored recipes: what is in card folder, or clone, counts.
   const wt = join(raiz, 'wt'); mkdirSync(wt); writeFileSync(join(wt, 'index.html'), 'oi'); const antigo = criarAppsDaEsteira({ raiz, banco: { consultar: async () => ({ rows: [{ repo: 'acme/site', numero: 3 }] }) }, abridor: { situacao: () => ({ estado: 'pronto' }) }, porta: {}, estadoDe: () => ({ worktree: wt }) });
   assert.deepEqual(await antigo.dosCards([{ ...c, numero: 3, repo: 'acme/site' }], 'ana'), [{ numero: 3, estado: 'pronto' }]); assert.equal(receitaDoRepo(raiz, 'acme/site').estatico, true); assert.ok(readFileSync(join(pastaDoApp(raiz, 'acme/site'), 'receita.json'), 'utf8').includes('"numero": 3'));
 });

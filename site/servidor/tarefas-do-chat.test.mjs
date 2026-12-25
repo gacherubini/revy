@@ -1,4 +1,4 @@
-// As ferramentas do chat do Desenvolvedor, com a esteira, as rotas e o banco de verdade (só o claude, o git e a checagem são falsos).
+// Developer chat tools, with real pipeline, routes and database (only claude, git and check fake).
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
@@ -21,7 +21,7 @@ function chat(t, banco, extra = {}) {
   const historia = [];
   const noTelegram = [];
   const tarefas = criarTarefasDoChat({ raiz: m.raiz, banco, rotas, historico: async () => historia, mandarNoTelegram: async (...a) => { noTelegram.push(a); return true; } });
-  // Uma mensagem do dono: `chamar` usa a ferramenta como o modelo faria naquele turno.
+  // An owner message: `chamar` uses tool as model would in that turn.
   const disse = (texto, { conversa = CHAT, repo = () => "acme/x", ...mais } = {}) => {
     const falas = [].concat(texto), turno = tarefas.abrirTurno({ pessoa: PESSOA, agente: "dev", conversa, falas: () => falas, repo, ...mais });
     return Object.assign((nome, args = {}) => tarefas.pelaSessao(turno.token, `tarefa_${nome}`, args), { falas, fechar: turno.fechar });
@@ -31,10 +31,10 @@ function chat(t, banco, extra = {}) {
     writeFileSync(join(pastaDeTrabalho(m.raiz, c.numero), "spec.md"), SPEC);
     return mudar(banco, c.numero, { estado: "spec-para-aprovar", etapa: "aprovacao", despacho: randomUUID(), tipo: "feature", tamanho: "medio", tela: false });
   };
-  // O que a tela mostra para confirmar, e o clique do dono pela rota dela.
+  // What screen shows to confirm, and owner click by its route.
   const abertas = async (conversa = CHAT) => (await rotas.ler("/api/esteira/conversa", new URLSearchParams({ conversa }), { dono: PESSOA })).confirmacoes;
   const clicar = (id, sim = true, dono = PESSOA, conversa = CHAT) => rotas.escrever("/api/esteira/confirmacao", { id, sim, conversa }, { dono });
-  // O que o popup faz ao mostrar o plano, e a versão que ele mostrou.
+  // What popup does showing plan, and version it showed.
   const verPlano = async (c) => { const { versao } = (await rotas.ler("/api/esteira/card", new URLSearchParams({ numero: String(c.numero) }), { dono: PESSOA })).plano; await rotas.escrever("/api/esteira/plano-visto", { numero: c.numero, versao }, { dono: PESSOA }); return versao; };
   return { ...m, rotas, tarefas, disse, comPlano, historia, criados, noTelegram, abertas, clicar, verPlano };
 }
@@ -77,7 +77,7 @@ comBanco("criar: o repo que o dono não disse não vale, nem o modo rápido; cin
   assert.match(c.tarefas[0].pedido, /Detalhe 6[\s\S]*> faz a lista toda/);
   await m.clicar(c.id);
   assert.deepEqual((await cardsDaOrigem(banco, CHAT)).slice(7).map((x) => [x.titulo, x.exigePlano, x.pedido === c.tarefas[x.titulo === "Item 6" ? 0 : 1].pedido]), [["Item 6", true, true], ["Item 7", true, true]]);
-  // Depois do reinício o teto é o do mesmo pedido.
+  // After restart ceiling is same request's.
   const refeito = m.disse("faz a lista toda", { refeito: true, desde: Date.now() - 60_000 });
   await refeito("criar", { pedido: "Outra coisa bem diferente" });
   assert.equal((await cardsDaOrigem(banco, CHAT)).length, 9);
@@ -90,13 +90,13 @@ comBanco("confirmação: a tela mostra o que está gravado, e só o clique do do
   const [x, ...resto] = await m.abertas();
   assert.equal(resto.length, 0);
   assert.deepEqual([x.tipo, x.numero, x.titulo, x.pergunta, x.sim, x.nao, x.texto, x.respostas, x.tarefas], ["aprovar", c.numero, "Arruma o login", `Aprovar o plano da tarefa #${c.numero}?`, "Ver o plano", "Agora não", null, [], []]);
-  // Pedir de novo, noutro turno, é o mesmo cartão. O "sim" escrito não confirma nada.
+  // Asking again, in another turn, is same card. Written "yes" confirms nothing.
   await m.disse("sim")("aprovar_plano", { numero: c.numero });
   assert.deepEqual((await m.abertas()).map((y) => y.id), [x.id]);
   assert.equal((await m.ler(c)).estado, "spec-para-aprovar");
   await assert.rejects(m.clicar(x.id, true, "bia"), recusa(409, /não vale mais/));
   for (const [id, sim] of [["x", true], [x.id, "sim"], [x.id]]) await assert.rejects(m.rotas.escrever("/api/esteira/confirmacao", { id, sim }, { dono: PESSOA }), recusa(400));
-  // A do plano só leva a ele: quem aprova é o popup.
+  // Plan one only leads to it: popup approves.
   await assert.rejects(m.clicar(x.id), recusa(409, /Abra o plano/)); assert.equal((await m.ler(c)).estado, "spec-para-aprovar"); await m.clicar(x.id, false);
   await m.disse("e aí?")("cancelar", { numero: c.numero });
   const [y] = await m.abertas(), r = await Promise.allSettled([m.clicar(y.id), m.clicar(y.id)]);
@@ -122,7 +122,7 @@ comBanco("confirmação: cai se o plano, a dúvida ou a tarefa mudar, com o temp
   await banco.consultar("update esteira_confirmacoes set criada = now() - interval '25 hours' where id = $1", [e.id]);
   assert.deepEqual(await m.abertas(), []);
   await assert.rejects(m.clicar(e.id), recusa(409, /não vale mais/));
-  // A dúvida trocou: a resposta à de antes não vale para a nova.
+  // Doubt swapped: answer to previous does not count for new.
   const g = await criarCard(banco, { agente: "dev", pessoa: PESSOA, repo: "acme/x", projeto: "x", titulo: "G", pedido: "G", conversa: randomUUID(), origem: CHAT });
   const duvida = (id) => evento(banco, g.numero, "pergunta", { id, perguntas: [{ question: "Apago a tabela?", options: [{ label: "Sim, apague" }, { label: "Não" }] }] });
   await mudar(banco, g.numero, { estado: "grill", etapa: "grill" }); await duvida("q1");
@@ -152,7 +152,7 @@ comBanco("confirmação: a falha devolve o cartão; outro texto troca o cartão 
   assert.deepEqual([(await m.ler(c)).estado, (await m.ler(c)).etapa], ["grill", "produto"]);
   assert.deepEqual((await eventos(banco, c.numero)).filter((e) => e.tipo === "mensagem").map((e) => e.dados.texto), ["Usar azul escuro"]);
   await assert.rejects(m.disse("sim")("pedir_mudanca", { numero: c.numero, texto: "sim" }), recusa(400));
-  // As frases são do servidor: em inglês para quem usa em inglês.
+  // Sentences are server's: English for who uses English.
   mkdirSync(join(m.raiz, "config", "perfis"), { recursive: true });
   writeFileSync(join(m.raiz, "config", "perfis", `${PESSOA}.json`), JSON.stringify({ idioma: "en" }));
   await m.disse("e aí?")("cancelar", { numero: c.numero });
@@ -178,13 +178,13 @@ comBanco("atalho: a mensagem inteira é uma ordem curta, com um alvo só e nada 
   await m.disse(`aprova a #${a.numero}`)("aprovar_plano", { numero: a.numero });
   assert.equal((await m.ler(a)).estado, "spec-para-aprovar", "outro cartão aberto");
   for (const x of await m.abertas()) await m.clicar(x.id, false);
-  // A mensagem que esperou o turno anterior acabar foi escrita antes do plano novo.
+  // Message that waited previous turn to end was written before new plan.
   const longo = m.disse("como está?", { desde: Date.now() - 5000 }); await mudar(banco, a.numero, { tamanho: "grande" }); longo.fechar(); await m.verPlano(a);
   assert.equal(await tenta(`aprova a #${a.numero}`, a), false, "escrita durante o turno anterior");
   const outra = m.disse(`aprova a #${a.numero}`, { conversa: S(7) });
   assert.match((await outra("aprovar_plano", { numero: a.numero })).texto, /aprovado/);
   assert.equal((await m.ler(a)).etapa, "dev");
-  // Uma ordem, uma ação. O Dev aprovado começa por fora e põe o card em "fazendo" de novo: só depois dele o estado volta atrás.
+  // One order, one action. Approved Dev starts outside and puts card in "doing" again: only after it state returns.
   await ate(async () => (await eventos(banco, a.numero)).some((e) => e.tipo === "etapa"));
   await mudar(banco, a.numero, { estado: "spec-para-aprovar" }); await m.verPlano(a);
   await outra("aprovar_plano", { numero: a.numero });
@@ -227,7 +227,7 @@ comBanco("dúvida com caractere invisível: o dono lê e confirma o texto limpo,
 });
 
 comBanco("criar: sem a marca de quem pediu, a tarefa não nasce", async (t, banco) => {
-  // O teto da rotina e o turno refeito contam por essa marca.
+  // Routine ceiling and redone turn count by this mark.
   let falha = true;
   const comFalha = new Proxy(banco, { get: (alvo, k) => (k === "consultar" ? async (sql, valores) => { if (falha && /insert into esteira_eventos/.test(sql) && /origem/.test(sql + JSON.stringify(valores))) throw new Error("caiu"); return alvo.consultar(sql, valores); } : typeof alvo[k] === "function" ? alvo[k].bind(alvo) : alvo[k]) });
   const m = chat(t, comFalha);
@@ -261,7 +261,7 @@ comBanco("ver, pausar, retomar e ordenar passam pelas funções da tela; a que o
   const m = chat(t, banco, { freios: { processos: 1 } }), c = await m.comPlano(), usar = m.disse("pausa e retoma");
   const v = JSON.parse((await usar("ver", { numero: c.numero })).texto);
   assert.deepEqual([v.estado, v.plano.startsWith("# Spec"), v.duvida], ["spec-para-aprovar", true, null]);
-  // Há quanto tempo e por quê vão prontos para o modelo; a porcentagem da barra não vai, porque não é medida.
+  // How long and why go ready to model; bar percentage does not, since not measured.
   assert.deepEqual([v.situacao, v.ha, v.etapa_atual, v.devolvida], ["esperando o dono aprovar o plano", "menos de 1 min", "aprovação do plano (dono)", null]);
   assert.doesNotMatch(JSON.stringify([v, JSON.parse((await usar("listar")).texto)]), /"pct"/);
   await mudar(banco, c.numero, { estado: "grill", etapa: "produto" });
@@ -276,12 +276,12 @@ comBanco("ver, pausar, retomar e ordenar passam pelas funções da tela; a que o
   await m.disse(`retoma a #${c.numero}`)("retomar", { numero: c.numero });
   assert.equal((await m.ler(c)).estado, "grill", "a ordem curta dele solta");
   await m.disse("e aí?")("pausar", { numero: c.numero });
-  // A que travou sozinha pode tentar de novo.
+  // The one stuck alone may retry.
   const travada = await criarCard(banco, { agente: "dev", pessoa: PESSOA, repo: "acme/x", projeto: "x", titulo: "T", pedido: "T", conversa: randomUUID(), origem: CHAT });
   await mudar(banco, travada.numero, { estado: "travou", etapa: "dev", motivo: "O servidor caiu." });
   assert.match((await usar("retomar", { numero: travada.numero })).texto, /^Retomei/);
   await mudar(banco, travada.numero, { estado: "cancelado" });
-  // Um card ocupa a única vaga; os outros dois esperam na fila.
+  // A card takes only slot; other two wait in queue.
   await m.card(); m.esteira.tique(); await ate(() => m.chamadas.some((x) => x.etapa === "dev"));
   const [y, z] = [await m.card(), await m.card()];
   await usar("ordenar", { numero: z.numero, lugar: "antes", antes_de: y.numero });
@@ -327,9 +327,9 @@ comBanco("Telegram: a fala do dono abre a escrita por aquela conversa; rotina, d
   for (const chave of ["agent:ana--dev:explicit:abc", "agent:ana--dev:cron:1", "agent:ana--dev:main"]) await assert.rejects(pelo(chave, "aprovar_plano", { numero: c.numero }), recusa(403));
   await assert.rejects(pelo(direto, "listar", {}, "bia"), recusa(403));
   await assert.rejects(pelo(null, "listar"), recusa(403));
-  // "do login" não é ordem curta: vai a pergunta com os botões, pelo bot do agente, e nada no painel da conversa.
+  // "do login" is not short order: goes question with buttons, by agent bot, and nothing in conversation panel.
   assert.match((await pelo(direto, "aprovar_plano", { numero: c.numero })).texto, /Já mandei a ele/);
-  // A do plano não leva o sim: só o caminho até ele (plano-inteiro.test.mjs). As outras, os dois botões.
+  // Plan one takes no yes: only path to it (plano-inteiro.test.mjs). Others, two buttons.
   assert.deepEqual([m.noTelegram[0][3], m.noTelegram[0][4].map((b) => b.dado?.slice(-4))], [null, [":nao"]]);
   await assert.rejects(m.tarefas.doTelegram({ pessoa: PESSOA, agente: "dev", texto: `callback_data: ${m.noTelegram[0][4][0].dado.replace(/nao$/, "sim")}` }), recusa(409, /Abra o plano/));
   assert.match((await pelo(direto, "cancelar", { numero: c.numero })).texto, /Já mandei a ele/);
@@ -343,7 +343,7 @@ comBanco("Telegram: a fala do dono abre a escrita por aquela conversa; rotina, d
   assert.match(await toque(`callback_data: rvc:${codigo}:sim`), /Cancelei/);
   assert.equal((await m.ler(c)).estado, "cancelado");
   await assert.rejects(toque(`callback_data: rvc:${codigo}:sim`), recusa(409, /não vale mais/));
-  // A ordem curta dele vale; "aprova" solto não, porque aqui não dá para ver a que ele responde.
+  // His short order counts; loose "aprova" not, since here one cannot see to which it answers.
   const d = await m.comPlano({ origem: null, titulo: "Outra" }), falou = (texto) => m.tarefas.falou({ entrada: "ana--dev", pessoa: PESSOA, agente: "dev", texto });
   falou("aprova"); await pelo(direto, "aprovar_plano", { numero: d.numero });
   assert.equal((await m.ler(d)).estado, "spec-para-aprovar");

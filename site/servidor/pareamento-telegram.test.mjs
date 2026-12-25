@@ -1,5 +1,5 @@
-// Pareamento da conta do dono com o bot da Revy: código aleatório, uso único, preso à sessão, só "/start <código>" exato.
-// O Telegram é um `buscar` falso (getMe e getUpdates) e o gateway, `regenerar`/`reiniciar` falsos. Nada chama a rede.
+// Pairing owner account with Revy bot: random code, one use, bound to session, only exact "/start <code>".
+// Telegram is fake `buscar` (getMe and getUpdates) and gateway, fake `regenerar`/`reiniciar`. Nothing calls network.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, readFile, rm } from 'node:fs/promises';
@@ -21,7 +21,7 @@ async function fixture(t, { dono = { dono: true }, env = `TELEGRAM_BOT_TOKEN=${R
   return raiz;
 }
 
-// Telegram falso: getMe do bot da Revy e getUpdates com fila. Cada pedido de getUpdates vai para `pedidos`.
+// Fake Telegram: Revy bot getMe and getUpdates with queue. Each getUpdates request goes to `pedidos`.
 function telegram({ fila = [], rede = false, conflito = false } = {}) {
   const pedidos = [];
   const f = async (url) => {
@@ -98,7 +98,7 @@ test('só "/start <código>" exato em conversa privada vale; o resto é ignorado
   );
   assert.deepEqual(await esperar(raiz, 's1', buscar), { estado: 'esperando' });
   assert.equal(await readFile(arquivoPessoas(raiz), 'utf8'), antes);
-  // o que foi lido foi confirmado: a próxima leitura começa depois do último
+  // what was read was confirmed: next read starts after last
   assert.equal(buscar.pedidos.at(-1).offset, 23);
   assert.notEqual(linkDoPareamento({ raiz, sessao: 's1' }), null);
 });
@@ -113,7 +113,7 @@ test('mensagem certa: grava o id do dono, regenera antes de reiniciar, confirma 
   assert.equal(lerPessoas(raiz).ana.telegram.id, 1000000001);
   assert.deepEqual(g.ordem, ['regenerar', 'reiniciar']);
   assert.ok(buscar.pedidos.some((p) => p.offset === 42 && p.timeout === '0'), 'a mensagem do /start tem de ser confirmada');
-  // uso único: o código morreu, e repetir a mensagem não faz nada
+  // one use: code died, and repeating message does nothing
   assert.equal(linkDoPareamento({ raiz, sessao: 's1' }), null);
   assert.deepEqual(await esperar(raiz, 's1', buscar), { estado: 'expirou' });
   await assert.rejects(iniciarPareamento({ raiz, sessao: 's1', buscar }), (e) => e.status === 409);
@@ -168,7 +168,7 @@ test('cancelar (o bot mudou ou saiu) derruba o pareamento', async (t) => {
   assert.deepEqual(await esperar(raiz, 's1', telegram()), { estado: 'expirou' });
 });
 
-// Bot de um agente qualquer (id inventado): o pareamento corre pelo token dele, TELEGRAM_BOT_TOKEN_<ID>, e grava a mesma conta do dono.
+// Any agent's bot (invented id): pairing runs by its token, TELEGRAM_BOT_TOKEN_<ID>, and writes same owner account.
 const AGENTE_TOKEN = '123456789:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
 async function comAgente(t, { bot = true } = {}) {
   const raiz = await fixture(t, { env: `TELEGRAM_BOT_TOKEN=${REVY}\n${bot ? `TELEGRAM_BOT_TOKEN_ZETA_9=${AGENTE_TOKEN}\n` : ''}` });
@@ -188,7 +188,7 @@ test('parear pelo bot de um agente: link do bot dele, getUpdates com o token del
   const r = await iniciarPareamento({ raiz, sessao: 's', buscar: espia, agente: 'zeta-9' });
   assert.match(r.link, /^https:\/\/t\.me\/zeta_k3f9_bot\?start=/);
   buscar.base.fila.push(msg(1, `/start ${codigoDe(r.link)}`));
-  // a espera de outro agente não pega este pareamento
+  // another agent's wait does not take this pairing
   assert.deepEqual(await esperar(raiz, 's', espia), { estado: 'expirou' });
   const fim = await esperar(raiz, 's', espia, { agente: 'zeta-9' });
   assert.equal(fim.estado, 'pronto');

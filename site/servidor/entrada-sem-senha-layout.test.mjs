@@ -1,5 +1,5 @@
-// A instalação sem senha no navegador: o endereço com bilhete, a tela de criar conta e a senha criada na hora de confirmar algo.
-// FOTOS_ENTRADA=<pasta> grava o que o teste viu.
+// Installation without password in browser: address with ticket, create account screen and password created on confirming something.
+// FOTOS_ENTRADA=<folder> writes what test saw.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, rm, utimes, writeFile } from 'node:fs/promises';
@@ -31,7 +31,7 @@ async function abrir(t, { supervisor = 'desktop', largura = 1440, altura = 800, 
   const url = `http://127.0.0.1:${s.address().port}`, ctx = await navegador.newContext({ viewport: { width: largura, height: altura }, reducedMotion: 'reduce' }); t.after(() => ctx.close());
   await ctx.addCookies([{ name: 'painel_idioma', value: idioma, url }]);
   await ctx.route((u) => u.pathname === '/', (r) => r.fulfill({ contentType: 'text/html', body: '<title>Painel</title>' }));
-  await ctx.addInitScript((v) => { try { localStorage.setItem('revy-tema', v); } catch { /* página em branco */ } }, tema === 'escuro' ? 'dark' : 'light');
+  await ctx.addInitScript((v) => { try { localStorage.setItem('revy-tema', v); } catch { /* blank page */ } }, tema === 'escuro' ? 'dark' : 'light');
   const p = await ctx.newPage(), falhas = []; p.on('pageerror', (e) => falhas.push(e.message)); p.on('console', (m) => { if (m.type() === 'error') falhas.push(m.text()); });
   t.after(() => assert.deepEqual(falhas.filter((f) => !/^Failed to load resource/.test(f)), []));
   const bilhete = () => { const b = novoBilhete(); s.guardarBilhete(hashDaProva(b)); return b; };
@@ -48,7 +48,7 @@ test('o endereço com bilhete abre o painel sozinho, e o bilhete não fica em lu
   assert.ok((await ctx.cookies()).some((c) => c.name === 'painel_sessao' && c.httpOnly));
   assert.ok(!pedidos.join('\n').includes(b), 'nem no endereço nem no Referer');
   await p.goBack(); await p.waitForURL((u) => !u.href.includes(b)); assert.ok(!p.url().includes(b));
-  // De novo o mesmo endereço, noutro navegador: já foi usado.
+  // Same address again, another browser: already used.
   await ctx.clearCookies({ name: 'painel_sessao' });
   await p.goto(`${url}/entrar/bilhete#${b}`); await p.getByRole('alert').getByText('Este endereço venceu ou já foi usado. Peça outro.').waitFor(); await foto('bilhete-usado');
   await p.goto(`${url}/entrar/bilhete`); await p.waitForURL(`${url}/entrar`);
@@ -78,10 +78,10 @@ for (const [largura, altura] of TELAS) test(`criar conta a ${largura}: o código
     assert.equal(await p.evaluate(() => document.activeElement.id), 'usuario'); assert.ok(await sobra(p) <= 0);
     const caixas = await p.evaluate(() => ['#codigo', '#usuario', '#senha', '.acao'].map((s) => { const r = document.querySelector(s).getBoundingClientRect(); return [Math.round(r.left), Math.round(r.width), r.height >= 44].join(); }));
     assert.equal(new Set(caixas).size, 1, caixas.join(' ')); await foto(`criar-${largura}-${idioma}`);
-    if (idioma === 'en') { await p.locator('.idiomas a').last().click(); await p.getByRole('heading', { name: 'Criar conta' }).waitFor(); await p.waitForFunction((v) => document.querySelector('#codigo').value === v, c); /* trocar de idioma não perde o código */ continue; }
+    if (idioma === 'en') { await p.locator('.idiomas a').last().click(); await p.getByRole('heading', { name: 'Criar conta' }).waitFor(); await p.waitForFunction((v) => document.querySelector('#codigo').value === v, c); /* changing language does not lose code */ continue; }
     await p.locator('#codigo').fill('AAAA-AAAA-AAAA'); await p.locator('#usuario').fill('ana@exemplo.com'); await p.locator('#senha').fill('senha-da-ana-123'); await p.keyboard.press('Enter');
     await p.getByRole('alert').getByText('Este código não vale.').waitFor(); assert.equal(await p.locator('#usuario').inputValue(), 'ana@exemplo.com'); assert.equal(await p.locator('#senha').inputValue(), ''); await foto(`criar-erro-${largura}`);
-    // Enquanto a resposta não vem, o botão trava e diz o que está acontecendo (aqui ela não vem: o envio para na página).
+    // While no answer, button locks and says what is happening (here none comes: send stops in page).
     await p.evaluate(() => document.querySelector('form').addEventListener('submit', (e) => e.preventDefault(), { once: true }));
     await p.locator('#codigo').fill(c.toLowerCase()); await p.locator('#senha').fill('senha-da-ana-123'); await p.locator('.acao').click();
     assert.equal(await p.locator('.acao').isDisabled(), true); assert.equal(await p.locator('.acao').innerText(), 'Criando…'); await foto(`criar-espera-${largura}`);
@@ -90,7 +90,7 @@ for (const [largura, altura] of TELAS) test(`criar conta a ${largura}: o código
   }
 });
 
-// A pergunta da primeira abertura já foi respondida: aqui interessa o que o painel sem senha pede depois (primeira-abertura-layout.test.mjs).
+// First opening question already answered: here what matters is what passwordless dashboard asks later (primeira-abertura-layout.test.mjs).
 const entrar = async ({ p, url, raiz, bilhete }) => { deixarParaDepois(raiz); await p.goto(`${url}/entrar/bilhete#${bilhete()}`); await p.waitForURL(`${url}/`); };
 for (const [largura, altura, tema] of [[1440, 900, 'claro'], [1440, 900, 'escuro'], [390, 844, 'claro'], [390, 844, 'escuro']]) test(`Meu perfil a ${largura}, ${tema}: sem senha, "Criar senha" não pede a atual`, sem, async (t) => {
   const c = await abrir(t, { largura, altura, tema }), { p, url, raiz, foto } = c; await entrar(c);
@@ -111,7 +111,7 @@ test('Age sozinho sem senha: cria ali; passados 5 minutos, o app entra de novo e
     const sim = p.locator('#dlg-certeza [data-sim]'), erro = p.locator('#dlg-certeza .cf-erro');
     await p.locator('#cf-senha').fill('senha-da-ana-123'); await p.locator('#cf-senha-2').fill('outra'); await sim.click(); await erro.getByText('As duas senhas não são iguais.').waitFor();
     await p.locator('#cf-senha-2').fill('senha-da-ana-123'); await sim.click(); await erro.getByText('entre de novo').waitFor(); assert.deepEqual(lerSenhas(raiz), {}); await foto(`sozinho-de-novo-${largura}-${tema}`);
-    // No app: `revyApp.entrar` troca a sessão da janela por uma nova.
+    // In app: `revyApp.entrar` swaps window session for new.
     await p.exposeFunction('novoBilhete', bilhete);
     await p.evaluate(() => { window.revyApp = { entrar: async () => (await fetch('/entrar/bilhete', { method: 'POST', body: new URLSearchParams({ bilhete: await window.novoBilhete() }), redirect: 'manual' })).type === 'opaqueredirect' }; });
     await sim.click(); await p.waitForFunction(() => !document.querySelector('#dlg-certeza[open]')); assert.equal(quemEntra(raiz, 'ana', 'senha-da-ana-123'), 'ana');

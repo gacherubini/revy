@@ -15,12 +15,12 @@ test('falas curtas viram títulos de grupo, e os passos seguintes entram nele', 
 test('fala de resultado vira o selo do grupo que terminou', () => {
   const b = montarBloco([F('Rodando os testes do que mudou.'), P('Rodando um comando'), F('Testes passaram.'), F('Revisando o código.'), P('Lendo arquivos')]);
   assert.deepEqual(b.grupos.map((g) => [g.titulo, g.resultado, g.resultadoBom]), [['Rodando os testes do que mudou', 'Testes passaram', true], ['Revisando o código', null, true]]);
-  // No fim do turno, a última fala depois de passos também fecha o grupo.
+  // At turn end, last talk after steps also closes group.
   const fim = montarBloco([F('Revisando o código.'), P('Lendo arquivos'), F('Um teste falhou. Voltei para arrumar.')], { fim: true });
   assert.equal(fim.grupos.length, 1);
   assert.equal(fim.grupos[0].resultado, 'Um teste falhou. Voltei para arrumar');
   assert.equal(fim.grupos[0].resultadoBom, false);
-  // Ao vivo, a mesma fala no fim é o que ele começou agora.
+  // Live, same talk at end is what it just started.
   const vivo = montarBloco([F('Revisando o código.'), P('Lendo arquivos'), F('Testando como um usuário.')], { fim: false });
   assert.deepEqual(vivo.grupos.map((g) => [g.titulo, contaDoGrupo(g)]), [['Revisando o código', '1 passo'], ['Testando como um usuário', 'pensando']]);
 });
@@ -60,7 +60,7 @@ test('a resposta gravada não se repete no fim dos passos', () => {
 });
 
 test('frase viva: passo rodando com o detalhe, escrevendo, fala atual, passo que falhou, pensando', () => {
-  // O comando vira frase de gente; o cru fica para o Trace e o "ver comando".
+  // Command becomes people sentence; raw stays for Trace and "see command".
   assert.deepEqual(fraseViva([P('Lendo arquivos'), { rotulo: 'Rodando um comando', detalhe: 'npm test' }]), { frase: 'Rodando testes…', detalhe: '', gente: true });
   assert.deepEqual(fraseViva([{ rotulo: 'Rodando um comando', detalhe: 'for f in a.test.mjs b.test.mjs; do node --test $f 2>&1 | tail -3; done' }]), { frase: 'Rodando testes…', detalhe: '2 arquivos', gente: true });
   assert.deepEqual(fraseViva([{ rotulo: 'Rodando: git status' }]), { frase: 'Conferindo o que mudou…', detalhe: '', gente: true });
@@ -99,13 +99,13 @@ test('passo de gente: o comando vira frase e o cru fica em `comando`; os outros 
   assert.equal(iconeDoPasso(p), 'term');
   const l = { id: 2, rotulo: 'Lendo arquivos', detalhe: 'a.mjs', ok: true };
   assert.deepEqual(passoDeGente(l), l);
-  assert.equal(passoDeGente({ rotulo: 'Rodando um comando' }).comando, undefined); // sem o comando, nada a resumir
+  assert.equal(passoDeGente({ rotulo: 'Rodando um comando' }).comando, undefined); // without command, nothing to summarize
   assert.equal(p.gente, true);
   assert.equal(passoDeGente({ rotulo: 'Rodando um comando', detalhe: 'openclaw status 2>&1 | head -60' }).gente, undefined, 'o comando que não reconheço fica em mono');
   assert.equal(passoDeGente({ texto: 'oi' }).texto, 'oi');
 });
 
-// O passo que o pedido de aprovação segurou (passos.mjs, comDecisao) não entra em "N falharam" nem leva o ícone de erro.
+// Step approval request held (passos.mjs, comDecisao) does not enter "N failed" nor get error icon.
 test('montarBloco, fraseViva e ícone: o passo esperando o sim não é falha', () => {
   const esperando = { rotulo: 'Mandando a mensagem no WhatsApp', ok: false, sim: '0123456789abcdef', barrado: true, decisao: { estado: 'esperando', texto: 'esperando seu sim' } };
   const passos = [{ texto: 'Procurando a ferramenta.' }, { rotulo: 'Procurando a ferramenta', ok: false }, { rotulo: 'Procurando a ferramenta', ok: true }, { texto: 'Mandando.' }, esperando];

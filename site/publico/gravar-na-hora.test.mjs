@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { criarGravador } from './gravar-na-hora.mjs';
 
-// Um servidor de mentira que responde quando o teste manda, na ordem que o teste quiser.
+// A fake server answering when test says, in order test wants.
 function mesa() {
   const pedidos = [], avisos = [], servidor = {};
   const g = criarGravador({

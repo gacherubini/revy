@@ -1,8 +1,8 @@
-// Agentes iguais, decisões 3 e 6. "Aprende com você": a chave aparece e grava igual no Desenvolvedor e na Prospecção.
-// Seletor: todo agente escolhe o modelo do mesmo jeito. Um agente de id inventado de cada tipo (comum,
-// com esteira, de Prospecção) abre o mesmo seletor, com a mesma lista vinda do servidor (`seletores` em /api/agente): os
-// mesmos nomes, na mesma ordem, sem nome de motor. Só o valor por baixo (o motor) e o que vem marcado mudam com o tipo.
-// Servidor real, Claude Code falso. Fotos: SELETOR_FOTOS=<pasta> (1440 e 390, claro e escuro).
+// Equal agents, decisions 3 and 6. "Learns from you": key shows and saves equally on Developer and Prospecting.
+// Selector: every agent picks model the same way. An invented-id agent of each type (common,
+// with pipeline, Prospecting) opens same selector, with same list from server (`seletores` on /api/agente): the
+// same names, same order, without engine name. Only value underneath (engine) and what comes checked change with type.
+// Real server, fake Claude Code. Photos: SELETOR_FOTOS=<folder> (1440 and 390, light and dark).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
@@ -22,8 +22,8 @@ const FOTOS = process.env.SELETOR_FOTOS;
 const sem = { skip: !CHROME, timeout: 90_000 };
 const NOMES = ['DeepSeek', 'Ember', 'Claude'];
 const COMUM = 'zq-comum-41', DEV = 'zq-dev-52', VENDE = 'zq-vende-63';
-// O Novo pedido do agente com esteira pede as opções à parte; aqui elas mandam só o Claude, para provar que a lista do seletor
-// vem do seletor do servidor (uma lista só), não desta rota.
+// The pipeline agent's New request asks options apart; here they send only Claude, to prove the selector list
+// comes from server selector (one list), not this route.
 const OPCOES = { modelos: [{ ref: 'claude-code', nome: 'Claude', esforcos: ['low', 'medium', 'high', 'xhigh', 'max'], padrao: 'high' }], contas: [], padrao: { modelo: 'claude-code', esforco: 'high' } };
 
 async function subir(t, { env = { OPENCODE_API_KEY: 'k' }, login = 'logado' } = {}) {
@@ -89,7 +89,7 @@ test('o mesmo seletor em agentes inventados de cada tipo: mesmos nomes e ordem, 
     assert.equal(await p.locator('#escolher-modelo').inputValue(), marcado, id);
     await abrirSeletor(p);
     assert.deepEqual(await p.locator('#lista-modelos .cv-menu-texto b').allInnerTexts(), NOMES, `${id}: o menu mostra os mesmos nomes`);
-    // Os esforços do menu usam os mesmos nomes em todo agente.
+    // Menu efforts use same names on every agent.
     const esforcos = await p.locator('#lista-esforcos [data-esforco]').allInnerTexts();
     assert.ok(esforcos.length > 0 && esforcos.every((e) => /^(Sem raciocínio|Mínimo|Baixo|Médio|Alto|Muito alto|Máximo)$/.test(e)), `${id}: ${esforcos}`);
     semMotor([await p.locator('#menu-modelo').innerText(), await p.locator('#seletor').getAttribute('aria-label'), await p.locator('#agente-motivo').innerText()]);
@@ -109,13 +109,13 @@ test('versões do Claude em cada tipo de agente: a de fábrica marcada, trocar m
     await p.locator('#lista-modelos [data-modelo="claude-code"]').click();
     assert.equal(await menuAberto(), true, `${id}: tocar em Claude não fecha o menu`);
     assert.deepEqual(await versoes(), [['Opus', 'true'], ['Sonnet', 'false'], ['Haiku', 'false'], ['Fable', 'false']], id);
-    await p.locator('#lista-esforcos [data-esforco="max"]').click(); // o esforço fecha o menu, como antes
+    await p.locator('#lista-esforcos [data-esforco="max"]').click(); // effort closes menu, as before
     await abrirSeletor(p);
     await p.locator('#lista-versoes [data-versao="claude-code:haiku"]').click();
     assert.equal(await menuAberto(), true, `${id}: tocar na versão não fecha o menu`);
     assert.deepEqual((await versoes()).filter(([, v]) => v === 'true'), [['Haiku', 'true']]);
     assert.equal(await p.locator('#lista-esforcos [aria-checked=true]').getAttribute('data-esforco'), 'max', `${id}: o esforço não muda`);
-    // O botão do campo: inteiro, sem cortar nem rolar a página; no celular, sem o esforço.
+    // The field button: whole, without cutting or page scrolling; on phone, without effort.
     const botao = p.locator('#seletor');
     assert.equal((await botao.innerText()).replace(/\s+/g, ' ').trim(), largura === 390 ? 'Claude Haiku' : 'Claude Haiku · Máximo', id);
     assert.match(await botao.getAttribute('aria-label'), /^Modelo e esforço: Claude Haiku, máximo/);

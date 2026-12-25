@@ -1,8 +1,8 @@
-// Chat ao vivo, tela: com servidor real e Chrome, o turno grava os eventos no arquivo de passos como o motor grava (o gateway
-// pelo plugin, o Claude Code pelo fluxo) e a página mostra os passos um a um e o texto crescendo, com um cursor discreto. A
-// resposta final entra no lugar do texto ao vivo sem piscar e sem duplicar, o relógio do cartão não volta a zero quando o motor
-// começa, e o Trace abre com a espera antes do motor e a mesma duração do cartão. Os dois caminhos (DeepSeek pelo gateway,
-// Claude pelo Claude Code), num agente de id inventado. 1440 e 390. Fotos: CHAT_AO_VIVO_FOTOS=<pasta>.
+// Live chat, screen: with real server and Chrome, turn writes events to steps file as engine writes (gateway
+// by plugin, Claude Code by stream) and page shows steps one by one and text growing, with discreet cursor.
+// Final answer replaces live text without flicker or duplicate, card clock does not go back to zero when engine
+// starts, and Trace opens with wait before engine and same card duration. Both paths (DeepSeek by gateway,
+// Claude by Claude Code), on invented-id agent. 1440 and 390. Photos: CHAT_AO_VIVO_FOTOS=<folder>.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
@@ -28,7 +28,7 @@ let navegador;
 test.after(async () => { await navegador?.close(); });
 const foto = async (p, nome) => { if (!FOTOS) return; mkdirSync(FOTOS, { recursive: true }); await p.screenshot({ path: join(FOTOS, nome) }); };
 
-// O turno como o motor grava, no tempo de verdade: a subida (o CLI ou o Claude abrindo), três passos e a resposta em pedaços.
+// Turn as engine writes, real time: startup (CLI or Claude opening), three steps and answer in pieces.
 async function turnoVivo(estado, conversa) {
   const ev = (e) => registrarPasso(estado, conversa, e);
   await esperar(SUBIDA_MS);
@@ -45,7 +45,7 @@ async function turnoVivo(estado, conversa) {
   ev({ tipo: 'parcial', texto: RESPOSTA });
   ev({ tipo: 'modelo', fase: 'fim', id: 'modelo-1', ms: 4000, entrada: 900, saida: 80 });
   ev({ tipo: 'resumo', ms: 5200, chamadas: 1, ferramentas: 3, erros: 0, entrada: 900, saida: 80 });
-  await esperar(400); // o painel ainda fecha o turno (commit, saída do CLI)
+  await esperar(400); // dashboard still closes turn (commit, CLI exit)
   ev({ tipo: 'fim', ok: true });
   return { mensagem: RESPOSTA, custo: null, modelo: null, uso: null };
 }
@@ -77,7 +77,7 @@ async function subir(t, { largura = 1440, altura = 900, modelo }) {
   t.after(() => ctx.close());
   await ctx.addCookies([{ name: nome, value: valor, url }]);
   await ctx.addInitScript(GRAVADOR);
-  // A cada quadro pintado: quantos balões têm a resposta (ao vivo ou final) e onde está o balão.
+  // Each painted frame: how many bubbles hold answer (live or final) and where bubble is.
   await ctx.addInitScript(() => {
     window.__resposta = [];
     const marca = () => {
@@ -101,7 +101,7 @@ async function subir(t, { largura = 1440, altura = 900, modelo }) {
   return { p, erros, posts, envios };
 }
 
-// Lê a tela a cada 100 ms do envio até a resposta entrar: os passos no cartão, o texto ao vivo, o cursor e o relógio.
+// Reads screen each 100 ms from send until answer enters: card steps, live text, cursor and clock.
 async function acompanharTurno(r, nome) {
   await r.p.locator('#pedido').fill('lê o README, o CHANGELOG e o package.json');
   await r.p.locator('#enviar').click();
@@ -130,20 +130,20 @@ for (const [motor, modelo, largura, altura] of [['gateway', undefined, 1440, 900
     const amostras = await acompanharTurno(r, nome);
     assert.deepEqual(r.envios, [motor], `foi pelo ${motor}`);
     assert.ok(amostras.at(-1).pronto, 'a resposta entrou');
-    // Passos um a um: a contagem passa por 1, 2 e 3 antes da resposta.
+    // Steps one by one: count goes 1, 2 and 3 before answer.
     const contagens = [...new Set(amostras.map((a) => a.passos).filter((n) => n > 0))];
     for (const n of [1, 2, 3]) assert.ok(contagens.includes(n), `o cartão mostrou ${n} passo(s) em algum momento (viu ${contagens})`);
-    // Texto crescendo: várias leituras, cada uma maior, com o cursor.
+    // Text growing: several reads, each bigger, with cursor.
     const textos = [...new Set(amostras.map((a) => a.parcial).filter(Boolean))];
     assert.ok(textos.length >= 4, `o texto apareceu aos poucos (${textos.length} tamanhos)`);
     for (let i = 1; i < textos.length; i++) assert.ok(textos[i].length >= textos[i - 1].length, 'o texto ao vivo só cresce');
     assert.ok(amostras.filter((a) => a.parcial).every((a) => a.cursor), 'o cursor acompanha o texto ao vivo');
     assert.ok(!textos.some((x) => x.includes('**')), 'a manchete sai em negrito, nunca com os asteriscos');
-    // O relógio do cartão não volta: o `inicio` chega SUBIDA_MS depois do envio e o tempo segue do envio.
+    // Card clock does not go back: `inicio` arrives SUBIDA_MS after send and time follows from send.
     const tempos = amostras.map((a) => segundos(a.tempo)).filter((s) => s !== null);
     for (let i = 1; i < tempos.length; i++) assert.ok(tempos[i] >= tempos[i - 1], `o relógio não voltou (${tempos[i - 1]} -> ${tempos[i]})`);
-    // A resposta entra no lugar: em todo quadro desde que o texto apareceu há um balão com ele, nunca dois, no mesmo lugar.
-    // O `pronto` pode ser lido antes de o primeiro quadro da resposta final ser gravado.
+    // Answer enters in place: every frame since text appeared has one bubble with it, never two, same place.
+    // `pronto` may be read before first frame of final answer is painted.
     await r.p.waitForFunction(() => window.__resposta.some((q) => q.n > 0 && !q.vivo), null, { timeout: 3000 }).catch(() => {});
     const quadros = await r.p.evaluate(() => window.__resposta);
     const desde = quadros.findIndex((q) => q.n > 0);
@@ -160,7 +160,7 @@ for (const [motor, modelo, largura, altura] of [['gateway', undefined, 1440, 900
     assert.equal(await r.p.locator('.cv-msg.assistant:not(.digitando) > .cv-corpo').filter({ hasText: 'Falta o comando de teste' }).count(), 1);
     assert.equal(await r.p.locator('.cv-cursor').count(), 0, 'o cursor sai com a resposta');
     await foto(r.p, `${nome}-resposta.png`);
-    // Trace: a espera até o motor começar abre a linha do tempo, e a duração é a do cartão.
+    // Trace: wait until engine starts opens timeline, and duration is card's.
     const tempoDoCartao = await r.p.locator('.cv-msg.assistant:not(.digitando) .cv-cartao-tempo').first().textContent();
     await r.p.locator('.cv-msg.assistant:not(.digitando) .cv-cartao-trace').first().click();
     const janela = r.p.locator('dialog[open]');

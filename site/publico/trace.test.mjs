@@ -6,7 +6,7 @@ import { dinheiro } from './numeros.mjs';
 import { fimDaSaida, juntar, novoPassos, passoParaGravar } from './passos.mjs';
 import { turnoGravavel } from './turnos.mjs';
 
-// Um turno de 36 s: 3 chamadas ao modelo, 6 ferramentas (2 em paralelo, 1 falhou, 1 espera).
+// A 36 s turn: 3 model calls, 6 tools (2 parallel, 1 failed, 1 wait).
 const TURNO = {
   duracao: 36_400, custo: 0.25,
   passos: [
@@ -84,12 +84,12 @@ test('montarTrace: mensagem antiga sem início desenha em sequência e diz isso;
   assert.deepEqual(t.linhas.map(l => [l.rotulo, l.ini, l.ms]), [['A', 0, 1000], ['B', 1000, 3000]]);
   assert.equal(t.total, 4000);
   assert.equal(t.numeros[0].rotulo, 'Soma dos passos');
-  // Um passo com início e outro sem: não mistura, fica em sequência.
+  // A step with start and another without: does not mix, stays in sequence.
   assert.equal(montarTrace({ passos: [{ rotulo: 'A', ms: 10, ini: 5 }, { rotulo: 'B', ms: 10 }] }).medido, false);
   assert.equal(montarTrace({ passos: [{ texto: 'só fala' }] }), null);
   assert.equal(montarTrace({ passos: [{ rotulo: 'A', ms: null }] }), null);
   assert.equal(montarTrace({}), null);
-  // Um passo só não tem "mais lento".
+  // A single step has no "slowest".
   assert.ok(!montarTrace({ passos: [{ rotulo: 'A', ms: 10 }] }).linhas[0].lento);
 });
 
@@ -125,7 +125,7 @@ test('do estado ao vivo ao banco: passos com ini, chamadas com ini e texto, resu
   assert.deepEqual(traceValido(gravado), gravado);
   assert.equal(traceValido({ modelos: [{ ini: -1, ms: 2 }], resumo: { ms: 'x' } }), null);
   assert.equal(traceParaGravar(novoPassos()), null);
-  // `ini` já gravado sobrevive à volta pelo banco (passosValidos roda de novo ao ler).
+  // `ini` already stored survives round trip through database (passosValidos runs again on read).
   assert.equal(passoParaGravar({ rotulo: 'A', ms: 5, ok: true, ini: 700 }).ini, 700);
   assert.ok(!('ini' in passoParaGravar({ rotulo: 'A', ms: 5, ok: true })));
 });
@@ -153,8 +153,8 @@ test('montarTrace: turno só com chamadas ao modelo (sem ferramenta) também abr
 test('tokens: a entrada inteira (nova, do cache e gravada no cache) mais a saída; a dica diz o que entrou', () => {
   const tok = (t) => montarTrace(t).numeros.find((n) => n.chave === 'tokens');
   assert.equal(tok(TURNO).dica, '211 mil de entrada (158 mil do cache) e 2 mil de saída.');
-  // O caso do Conferir: 16 chamadas do Claude Code, 2 tokens novos cada e ~70 mil do cache; a saída de cada chamada não
-  // vem (o fluxo só tem a do começo dela) e não há resumo. Antes dava "Tokens 32".
+  // The Check case: 16 Claude Code calls, 2 new tokens each and ~70 thousand from cache; each call output does not
+  // come (stream only has its start's) and there is no summary. Before it gave "Tokens 32".
   const conferir = { passos: [{ rotulo: 'Rodando um comando', ms: 352_000, ini: 1000, ok: false }], trace: { modelos: Array.from({ length: 16 }, (_, i) => ({ ini: i * 1000, ms: 500, entrada: 2, cacheLido: 70_000 })) } };
   assert.deepEqual([tok(conferir).valor, tok(conferir).dica], ['1,1 mi', '1,1 mi de entrada (1,1 mi do cache). A saída não foi medida.']);
   assert.equal(montarTrace(conferir).linhas.find((l) => l.tipo === 'modelo').detalhe, '70 mil de entrada (70 mil do cache)');
@@ -183,12 +183,12 @@ test('Trace de turno lido do motor: o passo que falhou leva a saída do erro; o 
   const t = montarTrace(m);
   assert.equal(t.linhas.find((l) => !l.ok).saida, 'Error: timeout de 5 min');
   assert.ok(!('saida' in t.linhas.find((l) => l.ok)));
-  // Sem a opção (o que vai ao banco com a resposta), a saída do erro fica de fora, como antes.
+  // Without option (what goes to database with answer), error output stays out, as before.
   assert.ok(!('saida' in passoParaGravar({ rotulo: 'Rodando um comando', ok: false, saida: 'x' })));
 });
 
-// Resposta curta do gateway (DeepSeek, Ember) ou do Claude Code, sem ferramenta: os eventos que cada motor grava viram o mesmo
-// formato (trace.modelos com ini/ms/tokens/cache) e as chamadas viram os passos do cartão. Sem lista de agente nem de modelo.
+// Short gateway (DeepSeek, Ember) or Claude Code answer, without tool: events each engine writes become same
+// format (trace.modelos with ini/ms/tokens/cache) and calls become card steps. No agent or model list.
 const GATEWAY_OI = [
   { t: 1000, tipo: 'inicio' },
   { t: 1300, tipo: 'modelo', fase: 'inicio', id: 'modelo-1', desde: 1300 },
@@ -196,7 +196,7 @@ const GATEWAY_OI = [
   { t: 2950, tipo: 'resumo', ms: 1950, chamadas: 1, ferramentas: 0, erros: 0, entrada: 40, saida: 12, cacheLido: 15_000, cacheEscrito: 0 },
   { t: 3000, tipo: 'fim', ok: true },
 ];
-// Claude Code com DeepSeek: o usage vem zerado, então a chamada vai só com o tempo.
+// Claude Code with DeepSeek: usage comes zeroed, so call goes with time only.
 const CLAUDE_CODE_DEEPSEEK_OI = [{ t: 500, tipo: 'inicio' }, { t: 2500, tipo: 'modelo', fase: 'fim', id: 'modelo-1', desde: 600, ms: 1900 }, { t: 2600, tipo: 'resumo', ms: 2000, chamadas: 1, ferramentas: 0, erros: 0 }, { t: 2700, tipo: 'fim' }];
 
 test('resposta sem ferramenta: o turno do gateway vira trace.modelos com ini, ms, tokens e cache', () => {
@@ -205,7 +205,7 @@ test('resposta sem ferramenta: o turno do gateway vira trace.modelos com ini, ms
   const t = montarTrace({ passos: [], trace: traceParaGravar(e), duracao: 2000 });
   assert.equal(t.linhas.length, 1);
   assert.deepEqual([t.linhas[0].tipo, t.linhas[0].rotulo, t.linhas[0].detalhe], ['modelo', 'Chamada ao modelo', '15 mil de entrada (15 mil do cache), 12 de saída']);
-  // Sem número do motor, sem número na tela.
+  // Without engine number, no number on screen.
   const cc = traceParaGravar(juntar(novoPassos(), CLAUDE_CODE_DEEPSEEK_OI));
   assert.deepEqual(cc, { modelos: [{ ini: 100, ms: 1900 }], resumo: { ms: 2000, chamadas: 1, ferramentas: 0, erros: 0 } });
 });
@@ -218,11 +218,11 @@ test('passosDoModelo: cada chamada vira um passo do cartão com tempo e tokens; 
     { rotulo: 'Chamada ao modelo', modelo: true, detalhe: '15 mil de entrada (15 mil do cache), 12 de saída', ms: 1600, ok: true },
     { rotulo: 'Chamada ao modelo', modelo: true, ms: 900, ok: true },
   ]);
-  // O cartão conta as chamadas como passos, com a frase delas (não "Trabalhando") e sem fonte.
+  // Card counts calls as steps, with their sentence (not "Working") and no source.
   assert.equal(estadoDoCartao({ passos: gravados, fim: true }), 'pronto');
   assert.equal(fontesDoResumo(gravados), '2 passos');
   assert.equal(passoNaLista(gravados[0]).rotulo, 'Chamada ao modelo');
-  // Ao vivo (passos.mjs): a chamada que começou e não acabou não tem ms nem ok.
+  // Live (passos.mjs): call started and not ended has no ms or ok.
   const vivo = passosDoModelo(juntar(novoPassos(), GATEWAY_OI.slice(0, 2)).modelos);
   assert.deepEqual(vivo, [{ rotulo: 'Chamada ao modelo', modelo: true, desde: 1300 }]);
   assert.equal(estadoDoCartao({ passos: vivo, fim: false }), 'trabalhando');
@@ -230,7 +230,7 @@ test('passosDoModelo: cada chamada vira um passo do cartão com tempo e tokens; 
   assert.deepEqual(passosDoModelo([{ ini: 1 }, null]), [], 'sem tempo nenhum, não vira passo');
 });
 
-// Arquivo real da VPS (19 dez, "teste" ao DeepSeek pelo gateway da 2026.9.6): sem o fim da chamada ao modelo, só o resumo.
+// Real VPS file (19 Dec, "teste" to DeepSeek by 2026.9.6 gateway): without model call end, only summary.
 const VPS_SEM_FIM = [
   { t: 1797711383854, tipo: 'inicio', run: 'r' },
   { t: 1797711383855, tipo: 'modelo', fase: 'inicio', id: 'modelo-1', desde: 1797711383855 },
@@ -246,7 +246,7 @@ test('sem o fim da chamada, o resumo (1 chamada, sem ferramenta) vira a chamada 
   const t = montarTrace({ trace: gravado, duracao: 2300 });
   assert.deepEqual(t.linhas.map((l) => [l.tipo, l.rotulo, l.detalhe, l.ms]), [['modelo', 'Chamada ao modelo', 'tempo do turno inteiro', 2232]]);
   assert.equal(t.numeros.find((n) => n.chave === 'chamadas').valor, '1');
-  // Medida vale mais; mais de uma chamada sem medida, ou com ferramenta, não se inventa.
+  // Measured counts more; more than one unmeasured call, or with tool, is not invented.
   assert.deepEqual(chamadasDoTrace({ modelos: [{ ini: 1, ms: 2 }], resumo: { ms: 9, chamadas: 1 } }), [{ ini: 1, ms: 2 }]);
   assert.deepEqual(chamadasDoTrace({ resumo: { ms: 9, chamadas: 2, ferramentas: 0 } }), []);
   assert.deepEqual(chamadasDoTrace({ resumo: { ms: 9, chamadas: 1, ferramentas: 1 } }), []);
@@ -254,7 +254,7 @@ test('sem o fim da chamada, o resumo (1 chamada, sem ferramenta) vira a chamada 
   assert.deepEqual(chamadasDoTrace(null), []);
 });
 
-// Chat ao vivo (20 dez): o turno mandado da tela mede a espera do envio até o `inicio` do motor (o CLI do gateway subindo).
+// Live chat (20 Dec): turn sent from screen measures wait from send to engine `inicio` (gateway CLI starting).
 test('espera antes do motor: abre a linha do tempo, empurra o resto e a duração é a do cartão; curta ou ausente, nada muda', () => {
   const estado = { t0: 10_000, espera: 6_500, modelos: [{ id: 'modelo-1', desde: 10_200, ms: 3_000 }], resumo: { ms: 3_400, chamadas: 1, ferramentas: 1, erros: 0 } };
   const gravado = traceParaGravar(estado);
@@ -274,7 +274,7 @@ test('espera antes do motor: abre a linha do tempo, empurra o resto e a duraçã
   assert.equal(semEspera.duracao, 3_400, 'sem espera medida, vale a duração do motor, como antes');
 });
 
-// O passo segurado pelo pedido de aprovação, no Trace: uma espera com o que aconteceu no detalhe, sem contar como erro.
+// Step held by approval request, in Trace: a wait with what happened in detail, without counting as error.
 test('montarTrace: o passo esperando o sim é espera, não erro; recusado também; sem o pedido na mensagem, "pediu seu sim"', () => {
   const pedido = { id: '0123456789abcdef', titulo: 't', onde: '', detalhes: [], criado: Date.now(), expira: Date.now() + 60_000, estado: 'pendente' };
   const m = (estado) => ({ passos: [{ rotulo: 'Procurando a ferramenta', ms: 40, ok: true, ini: 0 }, { rotulo: 'Mandando a mensagem no WhatsApp', ms: 92, ok: false, ini: 100, sim: pedido.id, barrado: true }], aprovacoes: estado ? [{ ...pedido, estado }] : undefined, trace: { resumo: { ms: 1000 } } });

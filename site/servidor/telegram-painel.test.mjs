@@ -1,6 +1,6 @@
-// O Telegram do Desenvolvedor e da Prospecção no painel: como a conversa escolhe o card, que rota da esteira cada mensagem
-// usa, o turno da Prospecção no Claude Code do painel e a rota interna que o gancho do gateway chama.
-// O card de ponta a ponta com a esteira de verdade está em ops/esteira/esteira-conversa.test.mjs ("Telegram do Desenvolvedor").
+// Developer and Prospecting Telegram on dashboard: how conversation picks card, which pipeline route each message
+// uses, Prospecting turn on dashboard Claude Code and internal route gateway hook calls.
+// Card end to end with real pipeline in ops/esteira/esteira-conversa.test.mjs ("Developer Telegram").
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -49,8 +49,8 @@ test("respostasDoTexto: número ou rótulo escolhem a opção (com a marca de re
   assert.deepEqual(respostasDoTexto(null, "x"), {});
 });
 
-// A esteira falsa grava o que o Telegram pediu; o banco é o de teste, para os cards serem os de verdade. `pergunta`: a pergunta
-// aberta de todo card, ou uma função da conversa do card para cada um ter a sua.
+// Fake pipeline writes what Telegram asked; database is test one, so cards are real. `pergunta`: open question
+// of every card, or function of card conversation so each has its own.
 function devNoTelegram(t, banco, raiz, { pergunta = null, falha = null, agora = () => Date.now() } = {}) {
   const pedidos = [];
   const rotasEsteira = {
@@ -84,12 +84,12 @@ test("Desenvolvedor: conversa solta sem card não cria card; o 'sim' à proposta
   const r = await falar("Sim, pode abrir!", "dona--oficina", proposta);
   assert.match(r.resposta, /^Abri o card #\d+: Arrumar o botão de sair do acme\/app\./);
   assert.deepEqual(pedidos.at(-1), ["/api/esteira/criar", { agente: "oficina", pedido: "Arrumar o botão de sair do acme/app" }, "dona"]);
-  // Card em foco rodando uma etapa: a mensagem solta entra nele.
+  // Focused card running stage: loose message enters it.
   const numero = Number(/#(\d+)/.exec(r.resposta)[1]);
   await mudar(banco, numero, { estado: "fazendo" });
   assert.equal((await falar("usa o vermelho")).resposta, `Mandei para o card #${numero}. A resposta vem aqui.`);
   assert.deepEqual(pedidos.at(-1).slice(0, 2), ["/api/esteira/mensagem", { numero, texto: "usa o vermelho" }]);
-  // Outro dia: o foco venceu; o card é o único andando e segue valendo, com a dica do pedido novo.
+  // Another day: focus expired; card is only going and still counts, with new-request tip.
   rmSync(join(raiz, "estado", "telegram-cards.json"));
   assert.equal((await falar("e o rodapé também")).resposta, `Mandei para o card #${numero}. A resposta vem aqui. Para um pedido novo, comece com "novo pedido:".`);
   assert.match((await falar("novo pedido: Trocar o logo")).resposta, /^Abri o card #\d+: Trocar o logo\./);
@@ -131,7 +131,7 @@ test("Desenvolvedor: com dois cards andando e sem foco, a conversa vai ao Dev se
   assert.deepEqual(await falar("como está?"), NAO_E_DAQUI);
   assert.deepEqual(await falar("parar"), NAO_E_DAQUI, "nada aponta um card: nem o parar adivinha");
   assert.equal(pedidos.length, 0, "nada criado nem mandado");
-  // O Dev recebe a lista no prompt para responder.
+  // Dev gets list in prompt to answer.
   const { nota } = await tg.contexto({ entrada: "dona--oficina" });
   assert.match(nota, new RegExp(`#${a.numero} Login \\(em andamento, acme/app\\)`));
   assert.match(nota, new RegExp(`#${b.numero} Rodapé \\(na fila, acme/app\\)`));
@@ -177,7 +177,7 @@ test("receber: colaborador, agente sem painel, módulo desligado ou texto vazio:
   assert.equal(pedidos.length, 0);
 });
 
-// Prospecção: o Claude Code e as conversas são falsos; o que sairia pelo bot do agente vai para `saida`.
+// Prospecting: Claude Code and conversations fake; what would go by agent bot goes to `saida`.
 function prospeccaoNoTelegram(t, raiz, { enviar, pendencias = async () => 0, env = { PAINEL_DOMINIO: "painel.exemplo.com" }, avisoDemoraMs = 20_000, agora = () => Date.parse("2026-12-20T15:00:00Z") } = {}) {
   const saida = [], turnos = [], conversas = new Map();
   const registro = {
@@ -354,7 +354,7 @@ test("Desenvolvedor: 'sim' com proposta viva e um card esperando o dono não abr
   const raiz = workspace(t);
   const c = await card(banco, { titulo: "Tela de login com o botão novo de entrar pelo Google" });
   const proposta = { pedido: "Trocar o rodapé do acme/app" };
-  // A pergunta do card em foco ("Qual cor?") e o Dev acabou de propor outro card: o "sim" é de quem?
+  // Focused card question ("Qual cor?") and Dev just proposed another card: whose is "sim"?
   const comPergunta = devNoTelegram(t, banco, raiz, { pergunta: { id: "q1", perguntas: [COR] } });
   for (const sim of ["sim", "Sim!", "pode", "s"]) {
     assert.deepEqual(await comPergunta.falar(sim, "dona--oficina", proposta), { tratada: true, manterProposta: true,
@@ -366,7 +366,7 @@ test("Desenvolvedor: 'sim' com proposta viva e um card esperando o dono não abr
   assert.deepEqual(comPergunta.pedidos.at(-1).slice(0, 2), ["/api/esteira/responder", { numero: c.numero, id: "q1", respostas: { "Qual cor?": "sim" } }]);
   assert.match((await comPergunta.falar("abre o card", "dona--oficina", proposta)).resposta, /^Abri o card #\d+: Trocar o rodapé do acme\/app\./);
   assert.deepEqual(comPergunta.pedidos.at(-1), ["/api/esteira/criar", { agente: "oficina", pedido: "Trocar o rodapé do acme/app" }, "dona"]);
-  // O plano esperando aprovação também deixa o "sim" ambíguo, mesmo sem pergunta aberta.
+  // Plan awaiting approval also makes "sim" ambiguous, even without open question.
   await mudar(banco, c.numero, { estado: "spec-para-aprovar" });
   const comPlano = devNoTelegram(t, banco, raiz);
   const r = await comPlano.falar("sim", "dona--oficina", proposta);
@@ -374,7 +374,7 @@ test("Desenvolvedor: 'sim' com proposta viva e um card esperando o dono não abr
   assert.match(r.resposta, new RegExp(`#${c.numero} Tela de login .*\\(plano para aprovar\\)[\\s\\S]*como "#${c.numero} aprovar"\\.$`));
   assert.equal(comPlano.pedidos.length, 0);
   assert.match((await comPlano.falar("Sim, pode abrir!", "dona--oficina", proposta)).resposta, /^Abri o card #\d+/, "o sim que diz abrir vale");
-  // Nada esperando o dono: o "sim" abre como antes.
+  // Nothing awaiting owner: "sim" opens as before.
   await mudar(banco, c.numero, { estado: "na-fila" });
   assert.match((await devNoTelegram(t, banco, raiz).falar("sim", "dona--oficina", proposta)).resposta, /^Abri o card #\d+/);
 });
@@ -386,19 +386,19 @@ test("Desenvolvedor: com dois cards esperando o dono, aprovar, parar e responder
   const comPerg = await card(banco, { titulo: "Rodapé" });
   const { pedidos, falar } = devNoTelegram(t, banco, raiz, { pergunta: (conversa) => (conversa === comPerg.conversa ? { id: "q1", perguntas: [COR] } : null) });
   const lista = `2 cards esperam você:\n#${plano.numero} Login (plano para aprovar)\n#${comPerg.numero} Rodapé (pergunta aberta)\n\nDiga qual: comece com # e o número, como "#${plano.numero} aprovar".`;
-  // O foco está no card da pergunta (o último aviso), mas o "aprovar" e o "parar" não adivinham.
+  // Focus is on question card (last notice), but "aprovar" and "parar" do not guess.
   marcarFoco(raiz, "oficina", comPerg.numero, Date.now());
   for (const texto of ["aprovar", "Parar", "2"]) assert.deepEqual(await falar(texto), { tratada: true, resposta: lista }, texto);
   marcarFoco(raiz, "oficina", plano.numero, Date.now());
   assert.deepEqual(await falar("aprovo"), { tratada: true, resposta: lista }, "nem com o foco no plano");
   assert.equal(pedidos.length, 0, "nada aprovado, parado ou respondido");
-  // Conversa solta segue com o Dev.
+  // Loose conversation goes on with Dev.
   assert.deepEqual(await falar("o que falta?"), NAO_E_DAQUI);
   assert.equal((await falar(`#${comPerg.numero} 2`)).resposta, `Respondi no card #${comPerg.numero}.`);
   assert.deepEqual(pedidos.at(-1).slice(0, 2), ["/api/esteira/responder", { numero: comPerg.numero, id: "q1", respostas: { "Qual cor?": "Verde" } }]);
   assert.equal((await falar(`#${plano.numero} aprovar`)).resposta, `Aprovado. O card #${plano.numero} segue para o Dev.`);
   assert.deepEqual(pedidos.at(-1).slice(0, 2), ["/api/esteira/aprovar", { numero: plano.numero }]);
-  // Um só esperando: o foco volta a valer.
+  // Only one waiting: focus counts again.
   await mudar(banco, plano.numero, { estado: "na-fila" });
   marcarFoco(raiz, "oficina", comPerg.numero, Date.now());
   assert.equal((await falar("1")).resposta, `Respondi no card #${comPerg.numero}.`);

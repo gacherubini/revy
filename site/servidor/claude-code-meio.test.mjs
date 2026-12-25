@@ -1,6 +1,6 @@
-// Mensagem do dono com o turno do Claude Code em curso (chat comum, qualquer agente): entra na próxima pausa entre passos, sem
-// parar o trabalho; "Rodar agora"/Esc corta o passo. Os testes usam o claude-falso (nunca um Claude de verdade) e um agente de
-// id inventado: a regra vale para qualquer agente, inclusive os criados depois.
+// Owner message with Claude Code turn live (common chat, any agent): enters on next pause between steps, without
+// stopping work; "Run now"/Esc cuts step. Tests use claude-falso (never real Claude) and invented-id
+// agent: rule holds for any agent, including later created.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
@@ -48,17 +48,17 @@ function cicloFalso({ cwd, fechar } = {}) {
     navegador: () => 'nenhum',
   };
 }
-// O Claude Code com o binário falso num roteiro: cada linha que ele escreve e cada `user`/controle que ele espera do stdin.
-// O turno que acaba logo depois de ler a mensagem do meio (só a resposta, nenhuma ferramenta depois) ganha a continuação
-// (CONTINUE_O_TRABALHO, outro processo na mesma sessão): sem `extra.depois`, ela responde só NADA_A_FAZER.
+// Claude Code with fake binary on script: each line it writes and each `user`/control it awaits from stdin.
+// Turn ending right after reading mid message (answer only, no tool after) gets continuation
+// (CONTINUE_O_TRABALHO, another process same session): without `extra.depois`, it answers only NADA_A_FAZER.
 function ccComRoteiro(t, roteiro, extra = {}) {
   const raiz = raizComAgente(t), registro = join(raiz, 'registro.jsonl');
   let n = 0;
   const cc = criarClaudeCode({ raiz, estadoPassos: () => raiz, login: logado, ciclo: cicloFalso({ cwd: raiz, ...extra.ciclo }), segredos: () => [], binario: process.execPath, binArgs: [FALSO], env: {},
     rodar: (o) => { n++; return rodarReal({ ...o, temSystemdRun: false, env: { ...o.env, FALSO_CLAUDE: JSON.stringify({ roteiro: n === 1 ? roteiro : (extra.depois?.[n - 2] ?? NADA), registro }) } }); } });
-  // Teste que falha no meio não deixa o falso esperando o stdin para sempre.
+  // Test failing midway does not leave fake waiting stdin forever.
   t.after(() => cc.cancelar({ conversa: CONVERSA, pessoa: 'ana' }));
-  // O registro do primeiro processo: o turno. Os seguintes são as continuações (CONTINUE_O_TRABALHO).
+  // First process record: the turn. Following ones are continuations (CONTINUE_O_TRABALHO).
   const lerRegistro = () => JSON.parse(readFileSync(registro, 'utf8').trim().split('\n')[0]);
   const registros = () => readFileSync(registro, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
   return { raiz, cc, lerRegistro, registros, processos: () => n };
@@ -70,15 +70,15 @@ const L = {
   ferramenta: (id = 't1') => JSON.stringify({ type: 'assistant', message: { id: `m-${id}`, content: [{ type: 'tool_use', id, name: 'Read', input: { file_path: 'a.txt' } }] }, session_id: S }),
   saida: (id = 't1') => JSON.stringify({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: id, content: 'ok' }] }, session_id: S }),
   fala: (texto, id = 'm-fala') => JSON.stringify({ type: 'assistant', message: { id, content: [{ type: 'text', text: texto }] }, session_id: S }),
-  // O texto chegando aos pedaços (--include-partial-messages): o painel o vê como `parcial` antes do bloco inteiro.
+  // Text arriving in pieces (--include-partial-messages): dashboard sees it as `parcial` before whole block.
   delta: (texto) => JSON.stringify({ type: 'stream_event', event: { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: texto } }, session_id: S }),
   fim: (texto, extra = {}) => JSON.stringify({ type: 'result', subtype: 'success', is_error: false, result: texto, session_id: S, num_turns: 1, queued_turn_count: 0, usage: { input_tokens: 1, output_tokens: 1 }, ...extra }),
   cortado: () => JSON.stringify({ type: 'result', subtype: 'error_during_execution', is_error: true, session_id: S, num_turns: 1, usage: { input_tokens: 1, output_tokens: 1 } }),
 };
 const users = (reg) => reg.linhas.map((l) => JSON.parse(l)).filter((o) => o.type === 'user').map((o) => o.message.content);
-// A mensagem do meio como vai ao Claude: o texto do dono e o recado de responder já, sem parar o trabalho.
+// Mid message as it goes to Claude: owner text and order to answer now, without stopping work.
 const doMeio = (texto) => `${texto}\n\n${OUVIU_NO_MEIO}`;
-// O turno abriu e o painel já tem o controle do processo (a primeira ferramenta está nos passos).
+// Turn opened and dashboard already has process control (first tool is in steps).
 async function noPasso(raiz) {
   for (let i = 0; i < 200; i++) { if (lerPassos(raiz, CONVERSA, 0).eventos.some((e) => e.tipo === 'passo' && e.fase === 'inicio')) return; await esperar(20); }
   throw new Error('o passo não começou');
@@ -141,12 +141,12 @@ test('no meio: o que ele escreveu antes de ler (turno fechando) fica no bloco de
 
 test('no meio sem resposta (produção, 21 dez): leu, seguiu para a próxima ferramenta calado; um turno curto na mesma sessão responde', async (t) => {
   const raiz = raizComAgente(t), registro = join(raiz, 'registro.jsonl');
-  // 1º processo: cinco leituras com uma linha cada; a mensagem é lida na 6ª e ele vai direto à 7ª, sem texto (o arquivo de passos de produção).
+  // 1st process: five reads with a line each; message read on 6th and it goes straight to 7th, without text (production steps file).
   const principal = [{ esperarStdin: 'user' }];
   for (let i = 1; i <= 5; i++) principal.push({ escrever: L.ferramenta(`t${i}`) }, { escrever: L.saida(`t${i}`) }, { escrever: L.fala(`Arquivo ${i}.`, `m-${i}`) });
   principal.push({ escrever: L.ferramenta('t6') }, { esperarStdin: 'user' }, { escrever: L.saida('t6') });
   principal.push({ escrever: L.ferramenta('t7') }, { escrever: L.saida('t7') }, { escrever: L.fala('Resumo dos 7.', 'm-fim') }, { escrever: L.fim('Resumo dos 7.') });
-  // 2º processo (--resume, stdin com o pedido): a resposta curta.
+  // 2nd process (--resume, stdin with request): short answer.
   const curto = [L.fala('Li 6 de 7; falta o SKILLS.md.', 'm-r'), L.fim('Li 6 de 7; falta o SKILLS.md.')];
   let n = 0;
   const cc = criarClaudeCode({ raiz, estadoPassos: () => raiz, login: logado, ciclo: cicloFalso({ cwd: raiz }), segredos: () => [], binario: process.execPath, binArgs: [FALSO], env: {},
@@ -168,8 +168,8 @@ test('no meio sem resposta (produção, 21 dez): leu, seguiu para a próxima fer
 
 test('no meio calada: na hora em que ele vai à próxima ferramenta sem responder, o lembrete vai pelo stdin; ele responde um passo depois e o turno curto do fim não roda', async (t) => {
   const raiz = raizComAgente(t), registro = join(raiz, 'registro.jsonl');
-  // Leu a mensagem com o resultado da 2ª leitura e foi à 3ª calado; o painel manda o lembrete; com o resultado da 3ª ele o lê e
-  // responde antes da 4ª.
+  // Read message with 2nd read result and went to 3rd silently; dashboard sends reminder; with 3rd result it reads and
+  // answers before 4th.
   const roteiro = [{ esperarStdin: 'user' }, { escrever: L.ferramenta('t1') }, { escrever: L.saida('t1') }, { escrever: L.fala('Arquivo 1.', 'm-1') },
     { escrever: L.ferramenta('t2') }, { esperarStdin: 'user' }, { escrever: L.saida('t2') },
     { escrever: L.ferramenta('t3') }, { esperarStdin: 'user' }, { escrever: L.saida('t3') },
@@ -234,7 +234,7 @@ test('no meio calada mesmo com o lembrete: o turno curto do fim responde', async
 test('no meio respondida: texto logo depois da lida, ou a lida fechando o turno, não roda o turno curto', async (t) => {
   for (const [depois, processos] of [
     [[{ escrever: L.fala('Li 1.', 'm-r') }, { escrever: L.ferramenta('t2') }, { escrever: L.saida('t2') }, { escrever: L.fala('Fim.', 'm-f') }, { escrever: L.fim('Fim.') }], 1],
-    // A lida fechando o turno: a continuação pergunta se falta trabalho, e "(nada a fazer)" some.
+    // Read closing turn: continuation asks if work is left, and "(nothing to do)" vanishes.
     [[{ escrever: L.fala('Fim, li 1.', 'm-f') }, { escrever: L.fim('Fim, li 1.') }], 2],
   ]) {
     let n = 0;
@@ -283,7 +283,7 @@ test('Esc com texto: corta o passo e a mensagem abre o turno seguinte; a respost
 
 test('Rodar agora sem texto: corta o passo para ele ler as que esperam, com o recado do painel', async (t) => {
   const { raiz, cc, lerRegistro } = ccComRoteiro(t, [
-    // O falso descarta o que não é o esperado: a mensagem do meio (que chega antes do interrupt) é lida antes dele aqui.
+    // Fake discards what is not expected: mid message (arriving before interrupt) is read before it here.
     { esperarStdin: 'user' }, { escrever: L.ferramenta() }, { esperarStdin: 'user' }, { esperarStdin: 'control_request/interrupt' }, { escrever: L.cortado() },
     { esperarStdin: 'user' }, { escrever: L.fala('Li.') }, { escrever: L.fim('Li.') },
   ]);
@@ -298,8 +298,8 @@ test('Rodar agora sem texto: corta o passo para ele ler as que esperam, com o re
 });
 
 test('turno fechando quando a mensagem chega: ela abre outro turno no mesmo processo e as duas respostas ficam', async (t) => {
-  // Sonda de 20 dez 2026: a `user` que chega entre a última fala e o `result` não conta no queued_turn_count (0), e o claude a lê
-  // depois do stdin fechar, num turno próprio.
+  // 20 Dec 2026 probe: `user` arriving between last talk and `result` does not count in queued_turn_count (0), and claude reads it
+  // after stdin closes, in own turn.
   const { raiz, cc } = ccComRoteiro(t, [
     { esperarStdin: 'user' }, { escrever: L.fala('Oi.', 'm-1') }, { esperarStdin: 'user' }, { escrever: L.fim('Oi.') },
     { escrever: L.fala('Banana.', 'm-2') }, { escrever: L.fim('Banana.') },
@@ -472,7 +472,7 @@ test('rota: a conversa grava a pergunta, as mensagens lidas no meio e a resposta
   const r = await (await a.post('/api/claude-code/mensagem', { texto: 'arruma o README', conversa: CONVERSA })).json();
   assert.deepEqual(r.naoLidas.map((m) => m.id), ['m2'], 'a tela recebe as não lidas para mandar como o próximo turno');
   assert.equal(envios[0].ouvirNoMeio, true);
-  // As que ele não leu ficam depois da resposta, marcadas: a página que recarregar antes da resposta HTTP não as perde.
+  // Unread ones stay after answer, marked: page reloading before HTTP answer does not lose them.
   assert.deepEqual(gravados[0].mensagens.map((m) => [m.role, m.texto, m.naoLida ?? false]), [['user', 'arruma o README', false], ['user', 'e o CHANGELOG', false], ['assistant', 'Feito, com o CHANGELOG.', false], ['user', 'tarde', true]]);
   assert.deepEqual(gravados[0].mensagens[1].anexos, [{ nome: 'a1-b.png' }]);
 });
@@ -495,9 +495,9 @@ test('rota: com partes, a conversa grava na ordem do tempo (bloco de antes, a me
   assert.deepEqual(gravados[0].mensagens.map((m) => [m.role, m.texto]), [['user', 'roda os testes'], ['assistant', ''], ['user', 'oq ta fazendo?'], ['assistant', 'Rodando os testes.'], ['assistant', 'Pronto.']]);
 });
 
-// A etapa do card (rodarEtapa): a mensagem que a esteira manda no meio (enviar com o id e o texto do dono) segue a mesma regra do
-// chat (meio-do-turno.mjs): o eco grava o passo `lida`, o pensamento curto vira a resposta que vai à esteira antes da ferramenta,
-// e a calada ganha o lembrete e, no fim, o turno curto, que volta à esteira marcado `respostaAoMeio`.
+// Card stage (rodarEtapa): message pipeline sends midway (enviar with owner id and text) follows same rule as
+// chat (meio-do-turno.mjs): echo writes `lida` step, short thought becomes answer going to pipeline before tool,
+// and silent one gets reminder and, at end, short turn, returning to pipeline marked `respostaAoMeio`.
 const CLIENTE = { repos: { donos: ['gustavocardoso'], soLeitura: [] }, esteira: { donosMain: ['gustavocardoso'], orgsBarradas: [], qaBarrado: [] } };
 function etapaComRoteiro(t, roteiros) {
   const raiz = raizComAgente(t), registro = join(raiz, 'registro.jsonl'), chamadas = [];
@@ -550,8 +550,8 @@ test('card no meio calada mesmo com o lembrete: o turno curto do fim, só leitur
   assert.deepEqual(daEsteira.filter((e) => e.respostaAoMeio), [{ tipo: 'texto', texto: 'Li 1 de 3.', respostaAoMeio: true, ids: ['msg-1'] }]);
 });
 
-// Produção, 21 dez 2026 (no gateway, e igual no Claude Code): respondeu à mensagem do meio só em texto e o turno acabou ali,
-// com o trabalho pela metade. A continuação roda na mesma sessão, ainda ouvindo, e o trabalho segue no mesmo bloco.
+// Production, 21 Dec 2026 (gateway, same on Claude Code): answered mid message in text only and turn ended there,
+// work half done. Continuation runs on same session, still listening, and work goes on in same block.
 test('no meio respondida e o turno acabou ali: a continuação (CONTINUE_O_TRABALHO) segue o trabalho na mesma sessão', async (t) => {
   const { raiz, cc, registros, processos } = ccComRoteiro(t, [
     { esperarStdin: 'user' }, { escrever: L.ferramenta('t1') }, { esperarStdin: 'user' }, { escrever: L.saida('t1') },

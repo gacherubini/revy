@@ -1,5 +1,5 @@
-// O chat das tarefas só lê, mesmo com "Age sozinho" e "Sempre deixar": o turno inteiro (permissões e hooks de verdade), nas quatro
-// combinações das duas chaves. O gateway e o agente chamado por este: ops/agente/plugin/autonomia.test.mjs.
+// Task chat only reads, even with "Acts on its own" and "Always allow": whole turn (permissions and real hooks), in four
+// combinations of the two keys. Gateway and agent called by it: ops/agente/plugin/autonomia.test.mjs.
 import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -32,7 +32,7 @@ for (const chat of [false, true]) for (const sozinho of [false, true]) {
   comBanco(`chat ${chat ? "ligado" : "desligado"}, "Age sozinho" ${sozinho ? "ligado" : "desligado"}: a conversa e a rotina que nasceu no chat`, async (t, banco) => {
     const p = await comContas(t, banco, chat), quem = { agente: "dev", nascido: "" }, tabela = naTabela(async () => banco);
     if (sozinho) await tabela.ligar(quem, "ana");
-    else if (chat) await tabela.liberar(quem, { acao: "composio__github_merge_a_pull_request", conta: "gh_a" }, "ana"); // "Sempre deixar" também não vale
+    else if (chat) await tabela.liberar(quem, { acao: "composio__github_merge_a_pull_request", conta: "gh_a" }, "ana"); // "Always allow" does not count either
     const r = await p.dizer("oi", S(1), async () => "ok");
     assert.equal(r.status, 200, r.erro);
     const [o] = p.turnos, livre = !chat && sozinho;
@@ -40,7 +40,7 @@ for (const chat of [false, true]) for (const sozinho of [false, true]) {
     assert.deepEqual(await cada(o, banco, AGE), todas(AGE, chat ? "pediu" : "passou"), "navegador que age, na conversa");
     assert.deepEqual(await cada(o, banco, LE), todas(LE, "passou"), "leitura, na conversa");
     assert.deepEqual((await cada(o, banco, [["Edit"], ["Bash"]])), chat ? ["negou", "negou"] : ["passou", "passou"]);
-    // A rotina que nasceu no chat só lê, também depois de o chat ser desligado; a comum segue o agente.
+    // Routine born in chat only reads, also after chat turned off; common one follows agent.
     writeFileSync(join(p.raiz, "config", "crons.json"), JSON.stringify([{ id: "r1", pessoa: "ana", agente: "dev", horario: "0 8 * * *", titulo: "x", prompt: "x", versao: "a1", soLe: true }, { id: "r2", pessoa: "ana", agente: "dev", horario: "0 8 * * *", titulo: "x", prompt: "x", versao: "a1" }]));
     const rotina = async (id, mais) => { await p.claudeCode.enviar({ texto: "oi", conversa: S(id === "r1" ? 2 : 3), pessoa: "ana", agente: "dev", modelo: "claude-code:haiku", rotina: { id, versao: "a1", ...mais } }); return p.turnos.at(-1); };
     const doChat = await rotina("r1", { soLe: true });

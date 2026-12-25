@@ -1,4 +1,4 @@
-// Barra lateral (seções, recolher, gaveta no celular) e o menu grande da pessoa, no servidor de verdade (dono e colaborador).
+// Sidebar (sections, collapse, drawer on phone) and person big menu, on real server (owner and collaborator).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
@@ -11,7 +11,7 @@ import { definirSenha } from '../../ops/pessoas/senha.mjs';
 import { criarServidor } from './server.mjs';
 
 const CHROME = encontrarChrome();
-// Um Chrome por arquivo e um contexto por teste: abrir o Chrome a cada teste era boa parte do tempo da checagem.
+// One Chrome per file and one context per test: opening Chrome per test was good part of check time.
 let navegador;
 test.after(async () => { await navegador?.close(); });
 
@@ -35,7 +35,7 @@ async function subir(t, viewport = { width: 1280, height: 900 }) {
 test('dono: barra com três seções; o sol/lua no cartão dele e o menu curto, na ordem', { skip: !CHROME, timeout: 60000 }, async t => {
   const p = await subir(t);
   assert.deepEqual(await p.locator('#trilho a').evaluateAll(a => a.map(x => x.dataset.s)), ['equipe', 'conexoes', 'mapa']);
-  // O tema troca no botão do cartão, sem abrir o menu.
+  // Theme swaps by card button, without opening menu.
   const antes = await p.evaluate(() => document.documentElement.dataset.theme);
   await p.click('.sb-cartao [data-tema]');
   assert.notEqual(await p.evaluate(() => document.documentElement.dataset.theme), antes);
@@ -60,20 +60,20 @@ test('PC: a barra encosta na borda esquerda de cima a baixo, sem passar de 272 p
   assert.ok(sino.x + sino.width > 1440 - 20 && sino.y < 20, 'o sino segue no canto de cima, à direita');
 });
 
-// Como o mockup aprovado: a conversa é lisa, sem moldura de vidro nem malha de hexágonos, e vai da barra até as bordas da janela.
+// As approved mockup: conversation is plain, no glass frame or hexagon mesh, going from bar to window edges.
 test('conversa: sem moldura nem malha, encostada na barra e nas bordas; o A− / A+ fica fora do sino e do botão da gaveta', { skip: !CHROME, timeout: 60000 }, async t => {
   for (const [largura, altura] of [[1440, 900], [390, 844]]) {
     const p = await subir(t, { width: largura, height: altura });
     await p.goto(new URL(p.url()).origin + '/conversa');
     await p.waitForTimeout(300);
-    // Este servidor não tem agente, então a linha de aviso aparece em cima; ela é passageira e fica fora da medida.
+    // This server has no agent, so notice line shows on top; it is passing and left out of measure.
     await p.evaluate(() => { document.getElementById('mensagem-status').hidden = true; });
     const barra = largura > 760 ? (await p.locator('#sb').boundingBox()).width : 0;
     const area = await p.locator('#workspace').boundingBox();
     assert.deepEqual([area.x, area.y, area.x + area.width, area.y + area.height].map(Math.round), [Math.round(barra), 0, largura, altura], `${largura}: a conversa encosta na barra e nas bordas`);
     const estilo = await p.evaluate(() => ({ malha: getComputedStyle(document.body).backgroundImage, borda: getComputedStyle(document.getElementById('workspace')).borderTopWidth }));
     assert.deepEqual(estilo, { malha: 'none', borda: '0px' }, `${largura}: sem malha nem moldura`);
-    // No celular o A− / A+ mora na gaveta de ajustes (o nome do agente precisa do lugar); o botão da gaveta é que fica no topo.
+    // On phone A− / A+ lives in settings drawer (agent name needs place); drawer button stays on top.
     const tam = await p.locator(largura <= 520 ? '#ajustes' : '#tamanho').boundingBox(), sino = await p.locator('#notif-botao').boundingBox();
     if (largura <= 520) assert.equal(await p.locator('#tamanho').isVisible(), false);
     const cruza = (a, b) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
@@ -92,7 +92,7 @@ test('recolher deixa a faixa de ícones, vale para as outras páginas e volta ig
   assert.equal(await p.getAttribute('#sb-recolher', 'aria-label'), 'Abrir a barra');
   assert.deepEqual(await centros(), antes, 'os ícones não saem do lugar ao recolher');
   await p.goto(new URL(p.url()).origin + '/mapa');
-  // Já na primeira pintura: a classe vem do tema.js, no <head>.
+  // Already at first paint: class comes from tema.js, in <head>.
   assert.equal(await p.evaluate(() => document.documentElement.classList.contains('sb-fechada')), true);
   const faixa = await p.locator('#sb').boundingBox();
   assert.ok(faixa.width >= 56 && faixa.width <= 72, `faixa de ícones (${faixa.width} px)`);
@@ -152,7 +152,7 @@ test('celular 390x844: em toda página, nada rola para o lado, o sino fica no ca
     assert.ok(sino.x + sino.width > 390 - 16 && sino.y < 16, `${caminho}: sino fora do canto (${sino.x}, ${sino.y})`);
     assert.ok(abrir.x < 16 && abrir.y < 16, `${caminho}: botão da gaveta fora do canto`);
   }
-  // A tela da VPS começa abaixo dos dois botões do topo e vai até o pé: sem o vão da antiga barra de baixo.
+  // VPS screen starts below two top buttons and goes to bottom: without old bottom bar gap.
   const vps = await p.locator('.vps').boundingBox(), abrir = await p.locator('#sb-abrir').boundingBox();
   assert.ok(vps.y >= abrir.y + abrir.height, `a tela da VPS fica embaixo do botão da gaveta (${vps.y})`);
   assert.ok(844 - (vps.y + vps.height) <= 12, `a tela da VPS vai até o pé (${vps.y + vps.height})`);
@@ -172,7 +172,7 @@ test('menu do perfil: aberto com o mouse, Esc fecha e devolve o foco ao botão; 
   await p.keyboard.press('Escape');
   assert.equal(await p.locator('#eu-menu').isHidden(), true, 'Esc com o foco na página fecha');
   assert.equal(await p.evaluate(() => document.activeElement?.id), 'eu-botao');
-  // Pelo teclado, dentro do menu, segue igual.
+  // By keyboard, inside menu, same.
   await p.focus('#eu-botao'); await p.keyboard.press('ArrowDown');
   await p.locator('#eu-menu:not([hidden])').waitFor();
   await p.keyboard.press('Escape');

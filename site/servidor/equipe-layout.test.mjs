@@ -1,4 +1,4 @@
-// Tela Equipe no servidor de verdade: a Revy em cima, uma linha por agente, "Esperando você" e colaborador só com a Revy.
+// Team screen on real server: Revy on top, a line per agent, "Waiting for you" and collaborator with Revy only.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
@@ -13,10 +13,10 @@ import { previa } from '../../ops/empresa/conversas.mjs';
 import { criarServidor } from './server.mjs';
 
 const CHROME = encontrarChrome();
-// Um Chrome por arquivo e um contexto por teste: abrir o Chrome a cada teste era boa parte do tempo da checagem.
+// One Chrome per file and one context per test: opening Chrome per test was good part of check time.
 let navegador;
 test.after(async () => { await navegador?.close(); });
-// Sem `conversas`, o servidor leria o banco de verdade da máquina (a última mensagem real); aqui ele é o "sem banco".
+// Without `conversas`, server would read machine real database (real last message); here it is "no database".
 delete process.env.BRAIN_DB_URL;
 
 async function subir(t, { marcas = false, largura = 1280, altura = 900, rotas, semear, agentes, conversas, escuro = false, modulos, esperar = '.equipe .eq-link' } = {}) {
@@ -72,7 +72,7 @@ test('dono: cada linha tem o botão Configurar, visível, focável e que leva a 
     await b.focus();
     assert.equal(await b.evaluate(e => e === document.activeElement), true);
   }
-  // Engrenagem, não um sol: um contorno fechado com dentes em volta do furo, sem raios soltos.
+  // Gear, not sun: closed outline with teeth around hole, no loose rays.
   const icone = await p.getByRole('link', { name: 'Configurar Revy' }).locator('svg').evaluate((s) => ({ paths: [...s.querySelectorAll('path')].map((x) => x.getAttribute('d')), circulos: s.querySelectorAll('circle').length }));
   assert.equal(icone.paths.length, 1, 'um contorno só');
   assert.match(icone.paths[0], /[zZ]\s*$/, 'contorno fechado');
@@ -103,7 +103,7 @@ test('aside: pedido pendente com Aceitar/Recusar/Abrir conversa, .eq-cracha na l
   assert.notEqual(await fin.locator('.eq-cracha .eq-conta').evaluate(e => getComputedStyle(e).backgroundColor), 'rgba(0, 0, 0, 0)', 'cor de estado');
   assert.equal(await p.locator('a.eq-link', { hasText: 'Revy' }).locator('.eq-cracha').count(), 0);
   assert.equal(await p.locator('a.eq-link', { hasText: 'Revy' }).locator('.eq-previa').textContent(), 'Seu agente do dia a dia: lembretes, anotações e qualquer pedido.');
-  // O CSP bloqueia style="...": o tamanho do avatar tem de vir por CSSOM.
+  // CSP blocks style="...": avatar size must come by CSSOM.
   assert.equal(await p.locator('#espera .ag-av').evaluate(e => e.getBoundingClientRect().width), 44);
   assert.match(await fin.locator('.ag-av img').getAttribute('src'), /financas-rosto\.png$/, 'o rosto no círculo');
   assert.match(await p.locator('.eq-revy .ag-av img').getAttribute('src'), /revy\.png$/, 'a Revy inteira');
@@ -348,7 +348,7 @@ test('aside: pedido de colaborador mostra "Ana pediu pelo Finanças: título" e 
   await linha.locator('button[data-d=aceitar]').click();
   await p.waitForFunction(() => !document.querySelector('#espera .aviso'));
   assert.deepEqual(decididos, [{ id: 'ap9', decisao: 'aceitar' }]);
-  assert.match(p.url(), /\/$/); // não navegou
+  assert.match(p.url(), /\/$/); // did not navigate
 });
 
 test('aside: pedido de colaborador para agente apagado diz "Agente apagado"', { skip: !CHROME, timeout: 60000 }, async t => {
@@ -398,7 +398,7 @@ test('módulo desligado: /api/esteira/esperando dá 404 e a Equipe desenha sem e
   assert.deepEqual(erros, []);
 });
 
-// "Esperando você" fica ao lado da Revy, com o mesmo topo (embaixo dela no celular); vazio, é uma frase no mesmo painel.
+// "Waiting for you" beside Revy, same top (below it on phone); empty, a sentence in same panel.
 const CONVERSA = '00000000-0000-4000-8000-000000000007';
 const comItens = { rotas: async ctx => { await ctx.route('**/api/esteira/esperando', r => r.fulfill({ json: { itens: [{ numero: 7, titulo: 'Tela de contas', tipo: 'aprovar', conversa: CONVERSA }, { numero: 8, titulo: 'Qual repositório?', tipo: 'pergunta', conversa: CONVERSA.replace(/7$/, '8') }] } })); } };
 for (const [largura, altura] of [[1440, 900], [1920, 1080], [390, 844]]) {
@@ -427,7 +427,7 @@ for (const [largura, altura] of [[1440, 900], [1920, 1080], [390, 844]]) {
   }
 }
 
-// A lista: ordem, grupos, hora, prévia e banco fora.
+// The list: order, groups, time, preview and database down.
 const reg = (nome, personagem, extra = {}) => ({ nome, personagem, faz: `Faz coisas de ${nome}.`, instrucoes: '', contas: [], criadoEm: '2026-12-01T00:00:00.000Z', ...extra });
 const REGISTRO = { agentes: {
   ana: reg('Ana', 'agenda', { papel: 'Agente', grupo: 'Trabalho', criadoEm: '2026-12-01T00:00:01.000Z' }),
@@ -446,10 +446,10 @@ test('ordem: Revy em destaque, soltos sem título, grupos em ordem alfabética, 
   assert.deepEqual(await p.locator('.eq-grupo h2').allTextContents(), ['Ácidos', 'Pessoal', 'Trabalho']);
   assert.equal(await p.locator('.eq-revy').count(), 1);
   assert.equal(await p.locator('.eq-revy .eq-nome b').textContent(), 'Revy');
-  // A Revy fica em cima, fora da lista; os soltos, na lista sem título; os grupos têm o deles.
+  // Revy stays on top, out of list; loose ones, in untitled list; groups have theirs.
   assert.equal(await p.locator('#revy .eq-revy').count(), 1);
   assert.equal(await p.locator('#equipe > .eq-lista .eq-nome b').count(), 2);
-  // A linha é neutra; a cor do personagem fica só no círculo do rosto, uma por personagem.
+  // Line is neutral; character color only in face circle, one per character.
   const fundo = (s) => p.locator(s).evaluateAll((l) => l.map((e) => getComputedStyle(e).backgroundColor));
   assert.deepEqual(new Set(await fundo('#equipe .eq-item')), new Set(['rgba(0, 0, 0, 0)']));
   const tons = await fundo('#equipe .eq-item .ag-av');
@@ -515,7 +515,7 @@ test('celular 390x844 com a lista cheia: sem rolagem lateral, nome e papel longo
   assert.ok(gear.w >= 44);
 });
 
-// Fotos (FOTOS=<pasta>): três agentes e vinte e poucos, com e sem algo esperando, em três larguras, claro e escuro.
+// Photos (FOTOS=<folder>): three agents and twenty-odd, with and without something waiting, three widths, light and dark.
 const TIPOS = ['financas', 'agenda', 'trabalho', 'vendas', 'atendimento', 'carreira', 'prospeccao', 'ideias', 'divulgacao'];
 const NOMES = ['Vic', 'Ana', 'Desenvolvedor', 'Paty', 'Bob', 'Calvin', 'Prospecção', 'Nutricionista', 'Zeca', 'Cobranças', 'Reuniões', 'Suporte da loja', 'Contratos', 'Viagens', 'Leitura', 'Estoque', 'Marketing', 'Casa', 'Currículo', 'Impostos', 'Clientes antigos', 'Pesquisa'];
 const GRUPOS = [null, 'Trabalho', 'Trabalho', 'Trabalho', 'Trabalho', 'Trabalho', 'Trabalho', null, 'Loja', 'Loja', 'Loja', 'Loja', 'Loja', 'Pessoal', 'Pessoal', 'Loja', 'Loja', 'Pessoal', 'Estudos', 'Pessoal', 'Trabalho', 'Estudos'];
@@ -549,7 +549,7 @@ for (const largura of [1440, 390]) for (const [arquivo, opcoes] of [
   await p.screenshot({ path: join(process.env.FOTOS, `${arquivo}-${largura}.png`), fullPage: true });
 });
 
-// As linhas: uma altura e uma largura só, rosto, texto e hora nas mesmas réguas, nada um sobre o outro nem fora da tela.
+// Lines: one height and width only, face, text and time on same rulers, nothing over other or off screen.
 for (const largura of [1440, 1920, 1024, 768, 390]) for (const cheia of [false, true]) test(`linhas a ${largura}, ${cheia ? 'muitas' : 'duas'}: mesma altura, mesmas réguas, sem rolagem lateral`, { skip: !CHROME, timeout: 60000 }, async t => {
   const p = await subir(t, { ...daCena({ cheia, pedidos: 1 }), largura });
   const c = await p.evaluate(() => {
@@ -568,7 +568,7 @@ for (const largura of [1440, 1920, 1024, 768, 390]) for (const cheia of [false, 
   }
 });
 
-// Com modelo conectado (sem o aviso do topo), como na instalação em uso.
+// With model connected (without top notice), as in installation in use.
 const comModelo = (ctx) => ctx.route((u) => u.pathname === '/api/agente', r => r.fulfill({ json: { agente: {} } }));
 test('o time cabe na janela: com oito agentes a 1440x900 a página não rola', { skip: !CHROME, timeout: 60000 }, async t => {
   const p = await subir(t, { agentes: REGISTRO.agentes, largura: 1440, altura: 900, rotas: comModelo });
@@ -601,12 +601,12 @@ test('muito pedido rola dentro do painel, e o último botão se alcança pelo te
   assert.ok(b.y >= painel.y && b.y + b.height <= painel.y + painel.height, 'o foco traz o botão para a vista');
 });
 
-// Equipe e Conexões usam a mesma largura: mesma borda esquerda e direita. Na Conexões o conteúdo é o #tela (87169a8 tirou o .duas).
+// Team and Connections use same width: same left and right edge. On Connections content is #tela (87169a8 removed .duas).
 test('A 1920 a Equipe usa a largura toda, igual a Conexões', { skip: !CHROME, timeout: 60000 }, async t => {
   const p = await subir(t, { largura: 1920, altura: 1000 });
   const bordas = (s) => p.evaluate((x) => { const r = document.querySelector(x).getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right)]; }, s);
   const equipe = await bordas('.equipe');
-  // Sem Composio no teste, a tela guarda as colunas: espera ela decidir (o passo aparece) e as mostra.
+  // Without Composio in test, screen keeps columns: waits it to decide (step appears) and shows.
   await p.goto(new URL('/conexoes', p.url()).href); await p.waitForSelector('#passo:not([hidden])'); await p.evaluate(() => { document.getElementById('tela').hidden = false; });
   assert.deepEqual(equipe, await bordas('#tela'));
 });
@@ -626,7 +626,7 @@ test('Esperando você vazio é uma frase só, e o título aparece quando há ped
   assert.equal(await p.locator('#t-espera').isVisible(), true);
   assert.ok((await p.locator('#t-espera').boundingBox()).width > 40);
   assert.equal(await p.locator('#espera-n').textContent(), '1');
-  // O pedido carrega a cor de quem pediu, no círculo do rosto.
+  // Request carries color of who asked, in face circle.
   assert.notEqual(await p.locator('#espera .aviso .ag-av').evaluate(e => getComputedStyle(e).backgroundColor), 'rgba(0, 0, 0, 0)');
 });
 

@@ -1,6 +1,6 @@
-// Retomar depois de reiniciar, no chat comum (retomar-chat.mjs). As unidades com motores falsos e, no fim, o reinício de verdade:
-// um painel filho recebe a mensagem, morre com SIGKILL no meio do turno e outro painel sobe na mesma raiz. Agente de id
-// inventado: a regra vale para qualquer agente, inclusive os criados depois.
+// Resume after restart, in common chat (retomar-chat.mjs). Units with fake engines and, at end, real restart:
+// child dashboard gets message, dies by SIGKILL mid turn and another dashboard starts on same root. Invented-id
+// agent: rule holds for any agent, including later created.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -33,14 +33,14 @@ function pasta(t, prefixo = 'retoma-') {
   t.after(() => rmSync(p, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 }));
   return p;
 }
-// Um pid que já morreu: o de um node que acabou.
+// A pid already dead: that of a finished node.
 async function pidMorto() {
   const f = spawn(process.execPath, ['-e', '']);
   await new Promise((r) => f.on('exit', r));
   return f.pid;
 }
 
-// ---------- o banco do gateway ----------
+// ---------- gateway database ----------
 function bancoDoGateway(estado, entrada) {
   const dir = join(estado, 'agents', entrada, 'agent');
   mkdirSync(dir, { recursive: true });
@@ -75,7 +75,7 @@ test('gateway: rodando, pronto com a última fala, perdido (cortado ou parado nu
   g.fechar();
 });
 
-// ---------- nunca dois rodando na mesma sessão ----------
+// ---------- never two running on same session ----------
 test('antes de rodar de novo: o claude órfão (desktop) é morto pelo pid gravado e o scope antigo do CLI é parado', async (t) => {
   const cc = await retomadaCom(t, { motor: 'claude-code', processo: { pid: 4242 } });
   await cc.r.retomar();
@@ -98,7 +98,7 @@ test('claude órfão: só mata o pid que ainda é aquele claude (claude e a sess
   const r = await matarClaudeOrfao({ pid: 77, marca: CONVERSA, linhaDe: async () => (vivo ? `C:\\x\\claude.exe -p --resume ${CONVERSA.toUpperCase()}` : null), matar: (pid) => { mortos.push(pid); vivo = false; }, esperar: async () => {} });
   assert.equal(r, 'matou');
   assert.deepEqual(mortos, [77]);
-  // A checagem do card, com o nome dela no lugar de "claude".
+  // Card check, with its name instead of "claude".
   assert.equal(await matarClaudeOrfao({ pid: 77, marca: CONVERSA, nome: 'revy-checagem', ...com(`claude --resume ${CONVERSA}`) }), 'outro');
   vivo = true;
   assert.equal(await matarClaudeOrfao({ pid: 77, marca: CONVERSA, nome: 'revy-checagem', linhaDe: async () => (vivo ? `/bin/sh -c : revy-checagem ${CONVERSA}` : null), matar: () => { vivo = false; }, esperar: async () => {} }), 'matou');
@@ -108,7 +108,7 @@ test('claude órfão de verdade: um processo com "claude" e a sessão na linha m
   const segurar = 'setInterval(() => {}, 1000)';
   const alvo = spawn(process.execPath, ['-e', segurar, 'claude', '--resume', CONVERSA], { stdio: 'ignore', detached: process.platform !== 'win32' });
   const outro = spawn(process.execPath, ['-e', segurar, 'claude', '--resume', '00000000-0000-4000-8000-000000000000'], { stdio: 'ignore' });
-  t.after(() => { for (const f of [alvo, outro]) { try { f.kill('SIGKILL'); } catch { /* já foi */ } } });
+  t.after(() => { for (const f of [alvo, outro]) { try { f.kill('SIGKILL'); } catch { /* already gone */ } } });
   await esperar(300);
   const saiu = new Promise((r) => alvo.on('exit', r));
   assert.equal(await matarClaudeOrfao({ pid: outro.pid, marca: CONVERSA }), 'outro');
@@ -117,8 +117,8 @@ test('claude órfão de verdade: um processo com "claude" e a sessão na linha m
   assert.equal(outro.exitCode, null, 'o de outra conversa não foi tocado');
 });
 
-// ---------- o CLI do gateway no scope: o que pode dar errado na VPS ----------
-// Um filho falso para o spawn: escreve o que mandarem e fecha com o código dado.
+// ---------- gateway CLI in scope: what can go wrong on VPS ----------
+// A fake child for spawn: writes what told and closes with given code.
 function filhoFalso({ saida = '', erros = '', codigo = 0 }) {
   const f = new EventEmitter();
   f.stdout = new EventEmitter(); f.stderr = new EventEmitter(); f.kill = () => {};
@@ -158,14 +158,14 @@ test('CLI no scope: o systemd-run que falha na hora (nome em uso, sem bus) roda 
     assert.deepEqual(chamadas[1].args, chamadas[0].args.slice(chamadas[0].args.indexOf('--') + 1).slice(1));
     assert.deepEqual(chamadas[1].opcoes.env, chamadas[0].opcoes.env);
   }
-  // O CLI que rodou e falhou (o erro é dele, ou já escreveu) não roda de novo: seria o turno em dobro.
+  // CLI that ran and failed (error is its own, or already wrote) does not run again: would be double turn.
   for (const [erros, saida] of [['Error: gateway closed (1006)\n', ''], ['Failed to start transient scope unit: x\n', '{"parcial":']]) {
     const chamadas = [];
     const gerar = (comando, args, opcoes) => { chamadas.push(comando); return filhoFalso({ erros, saida, codigo: 1 }); };
     await assert.rejects(perguntarAoGateway(raiz, '/bin/bash', { gerar, comando: naVps })('ana', 'oi', CONVERSA, undefined, {}, `ana--${AGENTE}`, { unidade: 'brain-chat-1' }));
     assert.deepEqual(chamadas, ['systemd-run']);
   }
-  // Parar no meio: não roda direto depois.
+  // Stop midway: does not run straight after.
   const ab = new AbortController(); ab.abort();
   const chamadas = [];
   const gerar = (comando) => { chamadas.push(comando); return filhoFalso({ erros: 'Failed to create bus connection: x\n', codigo: 1 }); };
@@ -187,7 +187,7 @@ test('subida do painel: pararEscoposOrfaos para só os brain-claude-*; um brain-
   assert.deepEqual(chamadas[1], ['--user', 'stop', 'brain-claude-1.scope']);
 });
 
-// ---------- o CLI do gateway fora do cgroup do painel ----------
+// ---------- gateway CLI outside dashboard cgroup ----------
 test('CLI do turno do chat: na VPS roda num scope próprio (sobrevive ao painel); sem unidade, fora do linux ou sem systemd, direto', () => {
   const args = ['gateway.sh', 'agent', '--message', 'segredo do dono'];
   const env = { XDG_RUNTIME_DIR: '/run/user/1000' };
@@ -203,7 +203,7 @@ test('CLI do turno do chat: na VPS roda num scope próprio (sobrevive ao painel)
   reiniciarSondaDoScope();
 });
 
-// ---------- a tela: o turno retomado não pisca ----------
+// ---------- screen: resumed turn does not flicker ----------
 test('tela: a retomada vira uma linha nos passos e o início do envio de novo não apaga o que já andou', () => {
   const e = juntar(novoPassos(), [{ tipo: 'inicio', t: 100 }, { tipo: 'passo', fase: 'fim', id: 'a', rotulo: 'Lendo arquivos', ok: true }, { tipo: 'fim', ok: false }, { tipo: 'retomada', modo: 'retomou' }, { tipo: 'inicio', t: 900 }, { tipo: 'passo', fase: 'inicio', id: 'b', rotulo: 'Editando arquivos' }]);
   assert.deepEqual(e.passos.map((p) => p.rotulo ?? p.reinicio), ['Lendo arquivos', 'retomou', 'Editando arquivos']);
@@ -215,7 +215,7 @@ test('tela: a retomada vira uma linha nos passos e o início do envio de novo n�
   assert.deepEqual(outro.passos, [], 'sem retomada antes, um início novo é outro turno');
 });
 
-// ---------- o arquivo do turno em curso ----------
+// ---------- in-progress turn file ----------
 test('turnos em curso: o do painel vivo não é órfão, o de pid morto é; arquivo torto sai; fechar apaga', async (t) => {
   const dir = pasta(t), morto = await pidMorto();
   const vivo = criarTurnosEmCurso({ pasta: dir }).abrir({ motor: 'openclaw', dono: 'ana', conversa: CONVERSA, texto: 'oi', desde: 1 });
@@ -230,7 +230,7 @@ test('turnos em curso: o do painel vivo não é órfão, o de pid morto é; arqu
   assert.deepEqual(readdirSync(dir), []);
 });
 
-// ---------- a retomada com motores falsos ----------
+// ---------- resume with fake engines ----------
 async function retomadaCom(t, turno, extra = {}) {
   const dir = pasta(t), morto = await pidMorto();
   criarTurnosEmCurso({ pasta: dir, pid: morto }).abrir({ dono: 'ana', conversa: CONVERSA, agente: AGENTE, texto: 'resume o relatório', desde: Date.now() - 5000, comecou: Date.now() - 5000, ...turno });
@@ -348,7 +348,7 @@ test('503 que não passa sozinho (sem chave, sem login, chave recusada): não re
     assert.equal(rodados.length, 1, 'uma tentativa só');
     assert.equal(gravados[0][1].mensagem, `${AVISO_INTERROMPIDO}\n\n${frase}`);
   }
-  // 5xx com frase de produto (falhaDoClaude): o motivo vai; 5xx sem ela (erro cru), não.
+  // 5xx with product sentence (falhaDoClaude): reason goes; 5xx without it (raw error), no.
   const a = await retomadaCom(t, { motor: 'claude-code' }, { rodar: () => { throw doProduto(502, 'O Claude terminou com erro: deu ruim'); } });
   await a.r.retomar();
   assert.equal(a.gravados[0][1].mensagem, `${AVISO_INTERROMPIDO}\n\nO Claude terminou com erro: deu ruim`);
@@ -375,17 +375,17 @@ test('retomada que falha depois de ler mensagens novas: elas entram na conversa;
 test('Continuar: toda interrupção nova troca o guardado; sem não lidas, ou com o turno terminado, ele sai', async (t) => {
   const velho = (dir) => criarTurnosEmCurso({ pasta: dir }).guardarContinuar('ana', CONVERSA, [{ id: 'v1', texto: 'velha', lida: false }]);
   const lerGuardado = (dir) => criarTurnosEmCurso({ pasta: dir }).lerContinuar('ana', CONVERSA).map((m) => m.id);
-  // Interrompido sem não lidas: o guardado velho sai.
+  // Interrupted without unread: old stored leaves.
   const a = await retomadaCom(t, { motor: 'claude-code', meio: [] }, { rodar: () => { throw Object.assign(new Error('Esse agente não existe mais.'), { status: 404 }); } });
   velho(a.dir);
   await a.r.retomar();
   assert.deepEqual(lerGuardado(a.dir), []);
-  // Interrompido com não lidas: troca o velho pelas desta vez.
+  // Interrupted with unread: swaps old for this time's.
   const b = await retomadaCom(t, { motor: 'claude-code', meio: [{ id: 'n1', texto: 'nova', lida: false }] }, { rodar: () => { throw Object.assign(new Error('Esse agente não existe mais.'), { status: 404 }); } });
   velho(b.dir);
   await b.r.retomar();
   assert.deepEqual(lerGuardado(b.dir), ['n1']);
-  // Retomou e respondeu: o turno terminou, o guardado sai.
+  // Resumed and answered: turn ended, stored leaves.
   const c = await retomadaCom(t, { motor: 'claude-code', meio: [] });
   velho(c.dir);
   await c.r.retomar();
@@ -415,7 +415,7 @@ test('Parar com o gateway ainda rodando um turno do WebSocket (sem scope): o cha
   assert.equal(gravados[0][1].mensagem, PARADO);
 });
 
-// A espera vai até o teto do turno do chat (2 h, TEMPO_MAX_DO_TURNO_MS) e mais a folga: o turno longo não é cortado pelo deploy.
+// Wait goes to chat turn ceiling (2 h, TEMPO_MAX_DO_TURNO_MS) plus slack: long turn not cut by deploy.
 test('turno do WebSocket que passou do teto da espera: aborta no gateway antes de rodar de novo, uma vez', async (t) => {
   const { r, rodados, ordem, abortados } = await retomadaCom(t, { motor: 'openclaw', entrada: `ana--${AGENTE}`, desde: Date.now() - (TEMPO_MAX_DO_TURNO_MS + 3 * 60_000) }, { lerGateway: async () => ({ estado: 'rodando' }) });
   await r.retomar();
@@ -430,12 +430,12 @@ test('abortar no gateway que falha não impede a retomada', async (t) => {
   assert.equal(rodados.length, 1);
 });
 
-// ---------- passos: o turno retomado é um só ----------
+// ---------- steps: resumed turn is one ----------
 test('passos: a página que abre depois da retomada vê o turno inteiro, de antes e de depois do reinício', (t) => {
   const estado = pasta(t);
   registrarPasso(estado, CONVERSA, { tipo: 'inicio' }, { segredos: [] });
   registrarPasso(estado, CONVERSA, { tipo: 'passo', fase: 'fim', id: 'a', rotulo: 'Lendo arquivos', ok: true }, { segredos: [] });
-  registrarPasso(estado, CONVERSA, { tipo: 'fim', ok: false }, { segredos: [] }); // o gateway fechou o turno cortado
+  registrarPasso(estado, CONVERSA, { tipo: 'fim', ok: false }, { segredos: [] }); // gateway closed cut turn
   registrarPasso(estado, CONVERSA, { tipo: 'retomada', modo: 'retomou' }, { segredos: [] });
   registrarPasso(estado, CONVERSA, { tipo: 'inicio' }, { segredos: [] });
   registrarPasso(estado, CONVERSA, { tipo: 'passo', fase: 'inicio', id: 'b', rotulo: 'Editando arquivos' }, { segredos: [] });
@@ -444,8 +444,8 @@ test('passos: a página que abre depois da retomada vê o turno inteiro, de ante
   assert.deepEqual(lerTurnoAtual(estado, CONVERSA).eventos, [], 'acabou: não há o que retomar');
 });
 
-// Teste real de 20 dez (VPS): o arquivo da conversa no OpenClaw começava na `retomada`, sem o `inicio` de antes do reinício. A
-// leitura do turno pulava a linha, e o turno gravado (lerTurnos, o Trace da resposta sem passos) também: o dono não via nunca.
+// Real 20 Dec test (VPS): OpenClaw conversation file began at `retomada`, without pre-restart `inicio`. Turn
+// read skipped line, and stored turn (lerTurnos, Trace of answer without steps) too: owner never saw.
 test('passos: a linha da retomada chega à página e ao turno gravado, também sem o início de antes', (t) => {
   const estado = pasta(t);
   registrarPasso(estado, CONVERSA, { tipo: 'retomada', modo: 'retomou' }, { agora: 1000, segredos: [] });
@@ -464,7 +464,7 @@ test('passos: a linha da retomada chega à página e ao turno gravado, também s
 
 test('passos: o turno gravado com início antes e depois do reinício é um só, com a linha no meio', (t) => {
   const estado = pasta(t);
-  registrarPasso(estado, CONVERSA, { tipo: 'inicio' }, { agora: 1000, segredos: [] }); // a forma do Claude Code na VPS
+  registrarPasso(estado, CONVERSA, { tipo: 'inicio' }, { agora: 1000, segredos: [] }); // Claude Code form on VPS
   registrarPasso(estado, CONVERSA, { tipo: 'retomada', modo: 'retomou' }, { agora: 2000, segredos: [] });
   registrarPasso(estado, CONVERSA, { tipo: 'inicio' }, { agora: 2100, segredos: [] });
   registrarPasso(estado, CONVERSA, { tipo: 'passo', fase: 'fim', id: 'a', rotulo: 'Lendo arquivos', ok: true, ms: 40 }, { agora: 2200, segredos: [] });
@@ -475,7 +475,7 @@ test('passos: o turno gravado com início antes e depois do reinício é um só,
   assert.deepEqual(turnoGravavel(turnos[0]).passos.map((p) => p.rotulo ?? p.reinicio), ['retomou', 'Lendo arquivos']);
 });
 
-// ---------- o reinício de verdade ----------
+// ---------- real restart ----------
 const PAINEL_QUE_CAI = fileURLToPath(new URL('./teste/painel-que-cai.mjs', import.meta.url));
 function raizDoTeste(t) {
   const raiz = pasta(t, 'retoma-raiz-'), estado = join(raiz, 'openclaw');
@@ -498,10 +498,10 @@ async function entrar(url) {
     post: (rota, corpo) => fetch(url + rota, { method: 'POST', headers: { cookie, 'content-type': 'application/json', 'x-painel-csrf': csrf }, body: JSON.stringify(corpo) }),
   };
 }
-// Sobe o painel filho, manda a mensagem (e o que mais `durante` fizer com o turno no ar) e o mata com SIGKILL.
+// Starts child dashboard, sends message (and whatever `durante` does with turn live) and kills with SIGKILL.
 async function cairNoMeio(t, raiz, estado, rota, corpo, durante = async () => {}) {
   const filho = spawn(process.execPath, [PAINEL_QUE_CAI, raiz, estado], { stdio: ['ignore', 'pipe', 'pipe'] });
-  t.after(() => { try { filho.kill('SIGKILL'); } catch { /* já foi */ } });
+  t.after(() => { try { filho.kill('SIGKILL'); } catch { /* already gone */ } });
   const porta = await new Promise((ok, falha) => {
     let saida = '';
     filho.stdout.on('data', (p) => { saida += p; const m = /\{"porta":(\d+)\}/.exec(saida); if (m) ok(Number(m[1])); });
@@ -534,13 +534,13 @@ test('reinício de verdade, OpenClaw: o painel morre no meio, o gateway acaba so
   assert.equal(turno.motor, 'openclaw');
   assert.equal(turno.entrada, `ana--${AGENTE}`);
   assert.match(turno.unidade, /^brain-chat-/);
-  // O gateway segue com o turno: rodando quando o painel novo sobe, pronto um pouco depois.
+  // Gateway goes on with turn: running when new dashboard starts, ready a bit later.
   const g = bancoDoGateway(estado, turno.entrada);
   g.janela('running', turno.desde + 100);
   const perguntas = [];
   const gastos = [];
   const { s, registros, avisos, sessao } = await subirDeNovo(t, raiz, estado, { agente: criarAgente({ raiz, perguntar: async (...a) => { perguntas.push(a); return 'não devia rodar'; }, env: {} }),
-    gastos: { registrar: async (x) => { gastos.push(x); }, resumo: async () => ({ mes: 0, claudeMes: 0, conversa: 0 }) }, preferenciasDeAviso: { ler: async () => 'tudo' } }); // o push da resposta pronta só sai no "Tudo" do Me avisar
+    gastos: { registrar: async (x) => { gastos.push(x); }, resumo: async () => ({ mes: 0, claudeMes: 0, conversa: 0 }) }, preferenciasDeAviso: { ler: async () => 'tudo' } }); // ready-answer push only goes in "Everything" of Me avisar
   const andamento = (await sessao.get('/api/agente/andamento')).andamento;
   assert.deepEqual(andamento.map((a) => [a.conversa, a.texto, a.agente, a.retomando]), [[CONVERSA, 'resume o relatório', AGENTE, true]], 'a página que voltou segue acompanhando');
   assert.equal((await sessao.post('/api/agente/mensagem', { texto: 'outra', conversa: CONVERSA, agente: AGENTE })).status, 503, 'não abre outro turno na mesma sessão');
@@ -637,7 +637,7 @@ test('reinício de verdade: sem como retomar (agente apagado), a conversa fica c
   assert.equal(aviso.interrompido, true);
   assert.equal(aviso.continuar, PEDIDO_CONTINUAR);
   assert.ok(aviso.texto.startsWith(AVISO_INTERROMPIDO));
-  // A resposta cortada pede o dono: sai também no padrão (Quando precisar de você). O agente apagado vira "O agente".
+  // Cut answer asks owner: goes on default too (When I need you). Deleted agent becomes "The agent".
   assert.deepEqual([avisos.at(-1).titulo, avisos.at(-1).corpo], ['O agente', 'O painel reiniciou no meio da resposta. Toque para continuar.']);
 });
 
@@ -658,7 +658,7 @@ test('Continuar: a bolha do dono fica só com o pedido; as do meio que o agente 
   assert.ok(!perguntas[1][1].includes('e separa'), 'o segundo Continuar não repete');
 });
 
-// ---------- as mensagens do meio do turno do gateway, na transcrição ----------
+// ---------- mid-turn gateway messages, in transcript ----------
 test('gateway: lerMeioNoGateway acha as do meio pelo idempotencyKey "<id>:user" e diz se foram conduzidas para o turno', async (t) => {
   const { lerMeioNoGateway } = await import('../../ops/agente/turno-no-gateway.mjs');
   const estado = pasta(t), entrada = `ana--${AGENTE}`, desde = 1_000_000;
@@ -673,7 +673,7 @@ test('gateway: lerMeioNoGateway acha as do meio pelo idempotencyKey "<id>:user" 
   g.evento(4, desde + 4000, { role: 'user', content: 'e depois?', idempotencyKey: 'm2:user' });
   assert.deepEqual([...lerMeio(['m1', 'm2', 'm3'])], [['m1', { conduzida: true, antes: 'Vou ler.' }], ['m2', { conduzida: false }]]);
   assert.deepEqual([...lerMeio(['m2'])], [['m2', { conduzida: false }]], 'só as pedidas');
-  // A fala que chamou tool já é texto entre passos: não vem de novo como a de antes da mensagem.
+  // Talk that called tool is already text between steps: does not come again as pre-message one.
   g.evento(5, desde + 5000, { role: 'assistant', stopReason: 'toolUse', content: [{ type: 'text', text: 'Abrindo.' }] });
   g.evento(6, desde + 6000, { role: 'user', content: 'e agora?', idempotencyKey: 'm3:user' });
   assert.deepEqual([...lerMeio(['m3'])], [['m3', { conduzida: false }]]);

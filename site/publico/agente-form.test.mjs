@@ -60,14 +60,14 @@ test('timesheet em algumaDas: marcado junto com as outras quando a pessoa tem; s
   const m = { nome: 'Horas', faz: 'f', instrucoes: 'i', personagem: 'ideias', contas: [], algumaDas: ['timesheet', 'excel', 'notion'] };
   const dois = inicialDoModelo(m, { ...opcoes, contas: [ts, xl] });
   assert.deepEqual(dois.inicial.contas, ['timesheet', 'excel-1']); assert.deepEqual(dois.faltaAlguma, []);
-  // Sem o timesheet na instalação: nada dele na galeria nem no aviso.
+  // Without timesheet in installation: nothing of it in gallery or notice.
   const sem = inicialDoModelo(m, opcoes);
   assert.deepEqual(sem.faltaAlguma, ['excel', 'notion']);
   assert.equal(avisoDoModelo([], sem.faltaAlguma), 'Este modelo usa Excel ou Notion. Conecte um deles em Conexões.');
-  // Com o timesheet na instalação e na conta da pessoa, nada falta.
+  // With timesheet in installation and person account, nothing missing.
   assert.deepEqual(inicialDoModelo(m, { ...opcoes, contas: [ts] }).faltaAlguma, []);
   assert.deepEqual(citaveis(['timesheet', 'gmail'], opcoes), ['gmail']);
-  // Só timesheet e a instalação não tem: sem aviso nenhum.
+  // Timesheet only and installation lacks it: no notice.
   assert.deepEqual(inicialDoModelo({ ...m, algumaDas: ['timesheet'] }, opcoes).faltaAlguma, []);
 });
 

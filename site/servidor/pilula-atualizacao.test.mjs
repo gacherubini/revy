@@ -1,5 +1,5 @@
-// A pílula do pé da barra (site/publico/pilula-atualizacao.mjs), no servidor de verdade: atualização do app pronta
-// (window.revyApp de mentira, como o preload do app expõe) e versão nova do painel (/api/versao-painel interceptado).
+// Bar bottom pill (site/publico/pilula-atualizacao.mjs), on real server: app update ready
+// (fake window.revyApp, as app preload exposes) and new dashboard version (/api/versao-painel intercepted).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
@@ -15,7 +15,7 @@ const CHROME = encontrarChrome();
 let navegador;
 test.after(async () => { await navegador?.close(); });
 
-// O preload do app: aoPronto avisa a versão pronta, reiniciar responde que vai reiniciar.
+// App preload: aoPronto warns version ready, reiniciar answers it will restart.
 const APP_PRONTO = () => {
   window.revyApp = { atualizacao: {
     aoPronto: (fn) => setTimeout(() => fn('0.3.3'), 50),
@@ -40,7 +40,7 @@ async function subir(t, { viewport = { width: 1280, height: 900 }, antes } = {})
   await antes?.(p);
   return { p, url };
 }
-// Troca a versão que o servidor diz ter: `versao.atual = null` deixa passar a de verdade.
+// Swaps version server says it has: `versao.atual = null` lets real one through.
 async function versaoFalsa(p) {
   const versao = { atual: null };
   await p.route('**/api/versao-painel', (r) => (versao.atual ? r.fulfill({ json: { versao: versao.atual } }) : r.continue()));
@@ -64,7 +64,7 @@ test('app com atualização pronta: "Atualização pronta · Reiniciar", que cha
   await p.goto(url + '/');
   const pilula = p.locator('#sb-atualizar');
   await pilula.waitFor({ state: 'visible' });
-  await p.waitForTimeout(200); // a conferência do painel já voltou: segue a do app
+  await p.waitForTimeout(200); // dashboard check already returned: app's stays
   assert.equal(await pilula.locator('.sb-atualizar-texto').textContent(), 'Atualização pronta');
   assert.equal(await pilula.locator('button').textContent(), 'Reiniciar');
   assert.match(await pilula.locator('button').getAttribute('aria-label'), /0\.3\.3/);
@@ -95,7 +95,7 @@ test('página guardada pelo service worker, com a versão de antes do deploy: ab
   let versao;
   const { p, url } = await subir(t, { antes: async (p) => {
     versao = await versaoFalsa(p);
-    // O HTML guardado (sw-cache.js abre ele antes do novo) saiu com a versão velha; o servidor já está na nova.
+    // Stored HTML (sw-cache.js opens it before new) left with old version; server already on new.
     await p.route((u) => new URL(u).pathname === '/', async (r) => {
       const resposta = await r.fetch(), html = (await resposta.text()).replace(/data-versao="[0-9a-f]{12}"/, 'data-versao="aaaaaaaaaaaa"');
       await r.fulfill({ response: resposta, body: html });
@@ -119,7 +119,7 @@ test('com o campo do chat preenchido a pílula do painel espera; vazio, aparece'
   const { p, url } = await subir(t, { antes: async (p) => { versao = await versaoFalsa(p); } });
   await p.goto(url + '/conversa');
   await p.waitForTimeout(300);
-  // Este servidor não tem agente e o campo fica desligado: o texto entra pelo script, com o evento de quem digita.
+  // This server has no agent and field stays off: text enters by script, with typing event.
   const escrever = (texto) => p.evaluate((texto) => { const c = document.getElementById('pedido'); c.value = texto; c.dispatchEvent(new Event('input', { bubbles: true })); }, texto);
   await escrever('meio pedido');
   versao.atual = 'ffffffffffff';

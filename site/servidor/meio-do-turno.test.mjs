@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { CONTINUE_O_TRABALHO, NADA_A_FAZER, OUVIU_NO_MEIO_GATEWAY, paraContinuar, soNadaAFazer } from './meio-do-turno.mjs';
 
 test('paraContinuar: só as lidas depois da última ferramenta, uma vez cada', () => {
-  // Produção, 21 dez 2026: a ferramenta pulada, a lida, a resposta só em texto e o fim.
+  // Production, 21 Dec 2026: skipped tool, read one, text-only answer and end.
   const itens = [{ tipo: 'passo', id: 'p1' }, { tipo: 'lida', id: 'a' }, { tipo: 'texto', texto: 'Nada ainda.' }];
   assert.deepEqual(paraContinuar(itens), ['a']);
   assert.deepEqual(paraContinuar(itens, new Set(['a'])), [], 'a continuação dessa já rodou');

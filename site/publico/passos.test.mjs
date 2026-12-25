@@ -31,7 +31,7 @@ test('juntar: procurar e descrever viram um passo só; tool_call sai quando a to
   const dentro = [{ tipo: 'passo', fase: 'inicio', id: 'g', tool: 'composio__GMAIL_SEND_EMAIL', rotulo: 'Mandando o e-mail' }, { tipo: 'passo', fase: 'fim', id: 'g', tool: 'composio__GMAIL_SEND_EMAIL', rotulo: 'Mandando o e-mail', ms: 1700, ok: true },
     { tipo: 'passo', fase: 'fim', id: 'c', tool: 'tool_call', rotulo: 'Mandando o e-mail', ms: 1750, ok: true }];
   juntar(e, dentro);
-  juntar(e, [...ev.slice(1), ...dentro]); // o painel recebe eventos repetidos
+  juntar(e, [...ev.slice(1), ...dentro]); // dashboard gets repeated events
   assert.deepEqual(e.passos.map(p => [p.rotulo, p.ok, p.ms]), [['Procurando a ferramenta', true, 50], ['Mandando o e-mail', true, 1700]]);
 });
 
@@ -213,15 +213,15 @@ test('aprovacaoValida: a linha Mensagem vai inteira (até 2000), as outras segue
 test('juntar: `parcial` guarda o acumulado (troca, não soma) e sai quando o texto vira definitivo ou passo; o fim não o apaga', () => {
   const e = juntar(novoPassos(), [{ tipo: 'inicio' }, { tipo: 'parcial', texto: 'Olá' }, { tipo: 'parcial', texto: 'Olá, tudo' }]);
   assert.equal(e.parcial, 'Olá, tudo');
-  assert.deepEqual(e.passos, []); // o parcial não é passo
+  assert.deepEqual(e.passos, []); // partial is not step
   juntar(e, [{ tipo: 'modelo', fase: 'fim', id: 'modelo-1', ms: 5 }]);
-  assert.equal(e.parcial, 'Olá, tudo'); // o fim da chamada não apaga: a resposta final ainda vem
+  assert.equal(e.parcial, 'Olá, tudo'); // call end does not erase: final answer still comes
   juntar(e, [{ tipo: 'texto', texto: 'Olá, tudo bem?' }]);
   assert.equal(e.parcial, '');
   juntar(e, [{ tipo: 'parcial', texto: 'Vou ler' }, { tipo: 'passo', fase: 'inicio', id: 'a', rotulo: 'Lendo' }]);
   assert.equal(e.parcial, '');
   juntar(e, [{ tipo: 'parcial', texto: 'Pronto' }, { tipo: 'fim' }]);
-  assert.equal(e.parcial, 'Pronto'); // fica na tela até a resposta gravada entrar no lugar dele
+  assert.equal(e.parcial, 'Pronto'); // stays on screen until stored answer takes its place
   juntar(e, [{ tipo: 'parcial', texto: 'resto' }, { tipo: 'inicio' }]);
   assert.equal(e.parcial, '');
 });
@@ -251,9 +251,9 @@ test('juntar: o raciocínio ao vivo do parcial entra depois dos já fechados e o
   assert.equal(e.pensamento, 'Turno novo', 'o turno seguinte começa do zero');
 });
 
-// ---- o passo que espera o "sim" não é falha (21 dez 2026) ----
-// O 1º turno do gateway como o arquivo de passos gravou (nomes e ids inventados): a busca de ferramenta errou duas vezes e
-// acertou, e o envio foi barrado esperando o sim, com o tool_call em volta.
+// ---- step awaiting "yes" is not failure (21 Dec 2026) ----
+// Gateway 1st turn as steps file recorded (invented names and ids): tool search failed twice and
+// hit, and send was barred waiting yes, with tool_call around.
 const PEDIDO = '0123456789abcdef';
 const pedido = (extra = {}) => ({ tipo: 'aprovacao', id: PEDIDO, titulo: 'Você quer mandar esta mensagem?', onde: 'WhatsApp', detalhes: [], criado: 1000, expira: 1000 + 30 * 60_000, estado: 'pendente', ...extra });
 const busca = (id, ok, saida) => [{ tipo: 'passo', fase: 'inicio', id, tool: 'tool_search', rotulo: 'Procurando a ferramenta' }, { tipo: 'passo', fase: 'fim', id, tool: 'tool_search', rotulo: 'Procurando a ferramenta', ok, ms: 20, ...(saida && { saida }) }];
@@ -302,7 +302,7 @@ test('decisaoDoPasso: o que o passo segurado mostra em cada estado do pedido, no
   assert.equal(estado(gateway, a('aceito')), 'aceito', 'no gateway a ação roda no turno seguinte');
   assert.equal(estado(gateway, a('usado')), 'aceito');
   assert.equal(estado(gateway, []), 'pediu', 'sem o pedido na mensagem');
-  // Claude Code: o hook segura a chamada rodando; recusado volta erro, mas não é falha. Aceito e deu erro, é falha.
+  // Claude Code: hook holds call running; refused returns error, but not failure. Accepted and errored, is failure.
   assert.equal(estado({ ...claudeCode, ok: undefined }, a('pendente')), 'esperando');
   assert.equal(estado(claudeCode, a('recusado')), 'recusado');
   assert.equal(estado(claudeCode, a('aceito')), null);

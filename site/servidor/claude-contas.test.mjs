@@ -1,4 +1,4 @@
-// Rotas das contas do Claude no Meu perfil: servidor real, workspace e casa temporários, login falso. Nada toca a rede.
+// Claude account routes on My profile: real server, temporary workspace and home, fake login. Nothing touches network.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
@@ -15,7 +15,7 @@ function loginFalso() {
   const feitos = [];
   return {
     feitos,
-    // O que a próxima espera devolve: null (o tempo venceu) ou { ok } (o CLI saiu sozinho).
+    // What next wait returns: null (time ran out) or { ok } (CLI exited alone).
     fim: null,
     async esperarFim(nome, tempo) { feitos.push(['esperar', nome, tempo]); if (this.fim instanceof Error) throw this.fim; return this.fim; },
     comecar: async (nome) => { feitos.push(['comecar', nome]); return { url: `https://claude.ai/oauth/${nome}` }; },
@@ -80,7 +80,7 @@ test('adicionar registra, cria a pasta com o link projects, commita e devolve o 
   assert.ok(lstatSync(join(s.casa, '.claude-contas', 'trabalho', 'projects')).isSymbolicLink());
   assert.deepEqual(registro(s.raiz).contas.map((c) => c.nome), ['pessoal', 'trabalho']);
   assert.deepEqual(s.commits, [['config/contas-claude.json']]);
-  // Entrar de novo numa conta que já existe só abre o login, sem commit.
+  // Logging into existing account again only opens login, without commit.
   const de_novo = await s.post('/api/claude-contas/adicionar', { nome: 'trabalho' });
   assert.equal(de_novo.corpo.commit, null);
   assert.equal(s.commits.length, 1);
@@ -196,7 +196,7 @@ test('renomear que falha no meio da troca de referências commita o que já mudo
   await s.post('/api/claude-contas/adicionar', { nome: 'trabalho' });
   await mkdir(join(s.raiz, 'Skills', 'vagas'), { recursive: true });
   await writeFile(join(s.raiz, 'Skills', 'vagas', 'SKILL.md'), '---\nname: vagas\nconta-claude: trabalho\n---\n\n# Vagas\n');
-  // Uma SKILL.md que é pasta: a leitura estoura no meio da troca.
+  // A SKILL.md that is a folder: reading blows midway in swap.
   await mkdir(join(s.raiz, 'Skills', 'quebrada', 'SKILL.md'), { recursive: true });
   const r = await s.post('/api/claude-contas/renomear', { de: 'trabalho', para: 'firma' });
   assert.equal(r.status, 500);
@@ -205,7 +205,7 @@ test('renomear que falha no meio da troca de referências commita o que já mudo
   assert.deepEqual(registro(s.raiz).contas.map((c) => c.nome), ['pessoal', 'firma']);
   const ultimo = s.commits.at(-1);
   assert.ok(ultimo.includes('config/contas-claude.json'));
-  // O que a troca já tinha gravado antes de estourar vai no mesmo commit.
+  // What swap already wrote before blowing goes in same commit.
   if (/conta-claude: firma/.test(readFileSync(join(s.raiz, 'Skills', 'vagas', 'SKILL.md'), 'utf8'))) assert.ok(ultimo.includes('Skills/vagas/SKILL.md'));
 });
 
@@ -249,7 +249,7 @@ test('esperar: login que terminou sozinho devolve o estado logado sem código; t
   assert.equal(feito.status, 200);
   assert.equal(feito.corpo.fim, true);
   assert.equal(feito.corpo.estado.estado, 'logado');
-  // Cada chamada segura o pedido no máximo ~55 s; nenhum código passou.
+  // Each call holds request at most ~55 s; no code passed.
   const esperas = s.login.feitos.filter((f) => f[0] === 'esperar');
   assert.equal(esperas.length, 2);
   for (const [, nome, tempo] of esperas) { assert.equal(nome, 'trabalho'); assert.ok(tempo > 0 && tempo <= 55_000, String(tempo)); }

@@ -1,5 +1,5 @@
-// A página /quadro no navegador: três raias, cards, linha Também rodando, terminados, 390 px, trilho e módulo desligado.
-// Servidor real com esteira falsa; as rotas /api/esteira são respondidas no navegador (no molde de conversa-agente-layout.test.mjs).
+// /quadro page in browser: three lanes, cards, "Also running" line, finished, 390 px, rail and module off.
+// Real server with fake pipeline; /api/esteira routes answered in browser (mold of conversa-agente-layout.test.mjs).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
@@ -81,7 +81,7 @@ test('três colunas na ordem; cada card na sua, com o estado em palavras e o mot
   assert.equal(await p.locator('[data-coluna="fila"] .vazio').textContent(), 'Fila vazia.');
   assert.equal(await p.locator('[data-coluna="voce"] h2 .n').textContent(), '2');
   assert.equal(await p.locator('[data-coluna="fila"] h2 .n').count(), 0, 'sem número quando zero');
-  // Etapa em palavras do dono, não o nome interno (Grill, Spec, Dev, PR).
+  // Stage in owner words, not internal name (Grill, Spec, Dev, PR).
   assert.equal(await p.locator('[data-coluna="trabalhando"] .card .estado-t').textContent(), 'Entender');
   assert.equal(await p.locator('[data-coluna="trabalhando"] .card .rec').count(), 1);
   const travado = p.locator('[data-coluna="voce"] .card[data-numero="2"]');
@@ -204,7 +204,7 @@ test('Também rodando: sem repetir o card que já está no quadro; texto de fora
   assert.equal(await p.locator('#vps-t').count(), 0, 'sem faixa Rodando');
   assert.equal(await p.locator('.card .titulo img').count(), 0);
   assert.equal(await p.evaluate(() => window.pwn), undefined);
-  // Etapa em palavras, sem erro na tela.
+  // Stage in words, no error on screen.
   assert.equal(await p.locator('.card .estado-t').textContent(), 'Tela');
   assert.equal(await p.getByText('Não deu para ler o quadro.').isVisible(), false);
 });
@@ -226,7 +226,7 @@ test('o que está rodando não veio: o aviso não fala de VPS e fica na linha do
   assert.equal(await p.locator('#vps-linha').textContent(), 'Não deu para ler o que está rodando.');
 });
 
-// A máquina demora para dizer o que está rodando: os cards não esperam por isso, nem pelo nome do agente.
+// Machine slow to say what runs: cards do not wait for it, nor agent name.
 test('primeira abertura: esqueleto com as três raias no lugar; os cards entram sem esperar "Também rodando" nem o agente', sem, async (t) => {
   const srv = await subir(t);
   navegador ??= await chromium.launch({ executablePath: CHROME, headless: true });
@@ -260,7 +260,7 @@ test('primeira abertura: esqueleto com as três raias no lugar; os cards entram 
 test('primeira leitura que falha: o esqueleto sai e fica o erro; Tentar de novo não espera a outra leitura', sem, async (t) => {
   const { p, estado, url } = await abrir(t);
   estado.falhar = true;
-  await p.route('**/api/esteira/vps', () => { /* nunca responde */ });
+  await p.route('**/api/esteira/vps', () => { /* never answers */ });
   await p.evaluate(async () => { for (const n of await caches.keys()) await caches.delete(n); });
   await p.goto(url + '/quadro?agente=desenvolvedor-2');
   await p.locator('#quadro-erro').waitFor({ state: 'visible' });
@@ -274,10 +274,10 @@ test('primeira leitura que falha: o esqueleto sai e fica o erro; Tentar de novo 
 test('releitura que falha mostra o erro sem apagar o último quadro; Tentar de novo volta', sem, async (t) => {
   const { p, estado } = await abrir(t);
   estado.falhar = true;
-  await p.locator('#quadro-tentar').evaluate((b) => b.click()); // o botão está escondido: a releitura vem do clique
+  await p.locator('#quadro-tentar').evaluate((b) => b.click()); // button hidden: reread comes from click
   await p.locator('#quadro-erro').waitFor({ state: 'visible' });
   assert.match(await p.locator('#quadro-erro-texto').textContent(), /500/);
-  // Erro de leitura não é estado destrutivo: o detalhe do servidor fica no cinza secundário, como nas outras telas.
+  // Read error is not destructive state: server detail stays in secondary grey, like other screens.
   const cores = await p.locator('#quadro-erro-texto').evaluate((n) => {
     const cor = (v) => { const s = document.createElement('span'); s.style.color = v; document.body.append(s); const c = getComputedStyle(s).color; s.remove(); return c; };
     return { detalhe: getComputedStyle(n).color, cinza: cor('var(--muted)') };
@@ -327,13 +327,13 @@ test('a releitura não tira o foco do card, mesmo quando os dados mudam; o tempo
   await alvo.focus();
   const rel = () => alvo.locator('.quando').textContent();
   assert.equal(await rel(), 'há 5 min');
-  // Mesmos dados: a árvore fica, o tempo atualiza.
+  // Same data: tree stays, time updates.
   await p.evaluate(() => { window.__no = document.querySelector('.card[data-numero="2"]'); });
   await p.clock.runFor(11_000);
   for (let i = 0; i < 50 && (await rel()) === 'há 5 min'; i++) await p.waitForTimeout(50);
   assert.equal(await rel(), 'há 5 min', 'ainda dentro do mesmo minuto');
   assert.equal(await p.evaluate(() => window.__no === document.querySelector('.card[data-numero="2"]')), true, 'sem redesenho');
-  // Dados novos: redesenha, e o foco volta ao mesmo card.
+  // New data: redraws, focus returns to same card.
   const antes = estado.pedidos;
   estado.cards = [...estado.cards, card(8, 'na-fila', { titulo: 'Chegou agora' })];
   await p.clock.runFor(11_000);

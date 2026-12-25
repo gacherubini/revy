@@ -112,7 +112,7 @@ test('páginas pedem pré-carregamento dos links do painel, nunca da Tela, do lo
   assert.equal(r.status, 200);
   assert.match(r.headers.get('content-type'), /^application\/speculationrules\+json/);
   const regras = await r.json(), texto = JSON.stringify(regras);
-  // O navegador busca as regras sozinho, às vezes já sem sessão: a lista não tem dado, e o 302 para o login virava aviso no console.
+  // Browser fetches rules alone, sometimes without session: list has no data, and 302 to login became console warning.
   const semSessao = await fetch(url + '/especulacao.json', { redirect: 'manual' });
   assert.equal(semSessao.status, 200); assert.equal(await semSessao.text(), texto);
   assert.ok(regras.prerender?.length, 'tem prerender');
@@ -127,7 +127,7 @@ test('só a página /vps deixa o noVNC carregar imagens data: (JPEG do Tight); a
   assert.ok(!(await csp('/conversa')).includes('data:'));
 });
 
-// Abre o stream da tela com o cookie e devolve o socket e uma promessa que resolve quando ele fecha.
+// Opens screen stream with cookie and returns socket and promise resolving when it closes.
 async function abrirTela(t, { porta, url, cookie }) {
   const socket = await new Promise((resolver, rejeitar) => {
     const r = http.request({ host: '127.0.0.1', port: porta, path: '/tela/websockify', headers: { Connection: 'Upgrade', Upgrade: 'websocket', cookie, Origin: url } });

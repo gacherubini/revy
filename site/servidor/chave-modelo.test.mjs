@@ -20,7 +20,7 @@ async function fixture(t, { modelo = null } = {}) {
   await writeFile(arquivoPessoas(raiz), JSON.stringify({ gustavo: { dono: true }, ana: { dono: true } }));
   return raiz;
 }
-// Provedor de mentira: o chat de 1 token do OpenCode Go e o saldo do DeepSeek. Guarda o que recebeu.
+// Fake provider: OpenCode Go 1-token chat and DeepSeek balance. Keeps what it got.
 function provedorFalso({ status = 200, disponivel = true, falha = false } = {}) {
   const vistos = [];
   const buscar = async (url, init = {}) => {
@@ -32,7 +32,7 @@ function provedorFalso({ status = 200, disponivel = true, falha = false } = {}) 
   return { buscar, vistos };
 }
 const gateway = () => { const c = { regenerar: 0, reiniciar: 0 }; return { c, regenerar: async () => { c.regenerar++; }, reiniciar: async () => { c.reiniciar++; } }; };
-// Tudo o que vai ao console durante `fn`: a chave não pode aparecer em lugar nenhum.
+// All that goes to console during `fn`: key cannot appear anywhere.
 async function comConsole(fn) {
   const saida = [], antes = { log: console.log, error: console.error, warn: console.warn };
   for (const k of Object.keys(antes)) console[k] = (...a) => { saida.push(a.map(String).join(' ')); };

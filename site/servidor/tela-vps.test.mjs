@@ -8,7 +8,7 @@ import { encontrarChrome } from '../../ops/arquivos/arquivos.mjs';
 
 const CSP = "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; frame-ancestors 'self'; sandbox";
 
-// sockets de upgrade saem do http.Server; guarda todos para destruir no fim
+// upgrade sockets leave http.Server; keeps all to destroy at end
 const socks = new WeakMap();
 const ouvir = (srv) => new Promise((r) => {
   const todos = new Set();
@@ -18,7 +18,7 @@ const ouvir = (srv) => new Promise((r) => {
 });
 const fechar = (srv) => new Promise((r) => { for (const s of socks.get(srv) ?? []) s.destroy(); srv.close(() => r()); });
 
-// websockify falso: guarda os caminhos que recebeu
+// fake websockify: keeps paths it got
 async function alvoFalso(t, onUpgrade) {
   const vistos = [];
   const srv = http.createServer((q, s) => {
@@ -32,7 +32,7 @@ async function alvoFalso(t, onUpgrade) {
   return { porta, vistos };
 }
 
-// servidor "painel": liga o upgrade ao módulo
+// "panel" server: links upgrade to module
 async function painel(t, tela) {
   const srv = http.createServer();
   srv.on('upgrade', (q, sock, cab) => tela.upgrade(q, sock, cab));
@@ -53,7 +53,7 @@ function pedir(porta, metodo, caminho) {
   });
 }
 
-// chama tela.http dentro de um servidor real
+// calls tela.http inside a real server
 async function viaHttp(t, tela, metodo, caminho) {
   const srv = http.createServer((q, s) => tela.http(q, s, q.url));
   const porta = await ouvir(srv);
@@ -72,7 +72,7 @@ test('tela: GET /tela/vnc.html repassa status, tipo e corpo, com a CSP da tela',
   assert.deepEqual(alvo.vistos, ['/vnc.html']);
 });
 
-// Quem ouvir na porta do noVNC (a tela desligada e outro programa no lugar) não ganha uma página do painel, com a sessão do dono.
+// Who listens on noVNC port (screen off and another program there) does not gain a dashboard page, with owner session.
 test('tela: página servida por essa porta não roda script na origem do painel; o módulo do noVNC segue importável', { skip: !encontrarChrome(), timeout: 60000 }, async (t) => {
   const alvo = http.createServer((q, s) => {
     const js = q.url.endsWith('.js');
@@ -118,7 +118,7 @@ test('tela: POST é 405', async (t) => {
   assert.deepEqual(alvo.vistos, []);
 });
 
-// cliente cru: manda o upgrade e devolve o socket
+// raw client: sends upgrade and returns socket
 function clienteUpgrade(t, porta, caminho, extra = '') {
   return new Promise((resolve) => {
     const c = net.connect(porta, '127.0.0.1', () => {
@@ -151,7 +151,7 @@ test('tela: upgrade de /tela/websockify chega ao alvo como GET /websockify e os 
   assert.match(recebido, /eco:ola/);
   assert.deepEqual(alvo.vistos, ['/websockify']);
   assert.equal(hospedeiro, `127.0.0.1:${alvo.porta}`);
-  // fechar o cliente fecha o lado do alvo
+  // closing client closes target side
   const fechou = new Promise((r) => alvoSock.on('end', r));
   c.destroy();
   await fechou;

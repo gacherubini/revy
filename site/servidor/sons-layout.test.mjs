@@ -1,5 +1,5 @@
-// Os sons do painel no navegador, com um agente inventado: enviar e resposta tocam uma vez; histórico, recarregar e a primeira
-// leitura do sino não tocam; desligado, nada. O áudio é falso e conta as notas. Foto da linha "Sons": SONS_FOTOS=<pasta>.
+// Dashboard sounds in browser, with invented agent: send and answer play once; history, reload and first
+// bell read do not play; off, nothing. Audio fake and counts notes. Photo of "Sons" line: SONS_FOTOS=<folder>.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
@@ -40,7 +40,7 @@ async function subir(t) {
   return { url: `http://127.0.0.1:${s.address().port}`, envios, soltar, travar: (v) => { segurar = v; } };
 }
 
-// Áudio de mentira: cada nota que só um dos três sons tem conta um toque (523 enviar, 988 resposta, 1319 aviso).
+// Fake audio: each note only one of three sounds has counts a play (523 send, 988 answer, 1319 notice).
 function audioFalso() {
   window.__sons = { enviar: 0, resposta: 0, aviso: 0 };
   const nada = () => ({ connect: (d) => d, gain: { setValueAtTime() {}, exponentialRampToValueAtTime() {} } });
@@ -66,7 +66,7 @@ async function abrir(t) {
   t.after(() => ctx.close());
   await ctx.addCookies([{ name: nome, value: valor, url: srv.url }]);
   await ctx.addInitScript(audioFalso);
-  // O sino lê daqui: o teste põe o que "chega".
+  // Bell reads here: test puts what "arrives".
   const sino = { avisos: [], pedidos: [] };
   await ctx.route('**/api/avisos', (rota) => rota.fulfill({ contentType: 'application/json', body: JSON.stringify({ avisos: sino.avisos, novos: sino.avisos.length }) }));
   await ctx.route('**/api/aprovacoes/pendentes', (rota) => rota.fulfill({ contentType: 'application/json', body: JSON.stringify({ aprovacoes: sino.pedidos }) }));
@@ -139,7 +139,7 @@ test('aviso: a segunda aba enxerga tarde o que a primeira gravou, e mesmo assim 
   r.sino.avisos = [aviso('a1')];
   const p = await r.pagina(CONVERSA), outra = await r.pagina(CONVERSA);
   await pronta(p); await pronta(outra); await gesto(outra); await gesto(p); await p.waitForTimeout(600);
-  // O navegador leva a gravação de uma aba à outra em instantes, não na hora: aqui a leitura das duas atrasa 100 ms.
+  // Browser takes a tab's write to other in instants, not at once: here both reads delay 100 ms.
   for (const aba of [p, outra]) await aba.evaluate(() => {
     const ler = Storage.prototype.getItem, vistos = new Map();
     Storage.prototype.getItem = function (k) {
@@ -147,7 +147,7 @@ test('aviso: a segunda aba enxerga tarde o que a primeira gravou, e mesmo assim 
       if (agora !== v.novo) { v.novo = agora; v.desde = performance.now(); }
       vistos.set(k, v); return v.mostra;
     };
-    localStorage.getItem('revy-sons-vistos'); // o que esta aba já via antes do aviso
+    localStorage.getItem('revy-sons-vistos'); // what this tab already saw before notice
     setInterval(() => { for (const [k, v] of vistos) { const a = ler.call(localStorage, k); if (a !== v.novo) { v.novo = a; v.desde = performance.now(); } if (v.mostra !== v.novo && performance.now() - v.desde >= 100) v.mostra = v.novo; } }, 5);
   });
   r.sino.avisos = [aviso('a2'), aviso('a1')];

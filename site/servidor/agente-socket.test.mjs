@@ -1,5 +1,5 @@
-// O turno do chat pelo WebSocket do gateway (agente.mjs, perguntarPeloSocket): o mesmo pedido `agent` que o CLI manda, o
-// Parar pelo chat.abort, a config gerada antes e as falhas com a frase que o painel já mostrava. Gateway falso: nada sai daqui.
+// Chat turn by gateway WebSocket (agente.mjs, perguntarPeloSocket): same `agent` request CLI sends,
+// Stop by chat.abort, config generated before and failures with sentence dashboard already showed. Fake gateway: nothing leaves.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -13,11 +13,11 @@ const CONVERSA = '7c1d2e3f-4a5b-4c6d-8e9f-0a1b2c3d4e5f';
 const ENTRADA = 'ana--zq-socket-17';
 const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
 
-// O JSON final do `agent` (o mesmo que o CLI imprime com --json).
+// Final JSON of `agent` (same CLI prints with --json).
 const FINAL = { runId: 'r', status: 'ok', summary: 'completed', result: { payloads: [{ text: 'Feito.' }], meta: { agentMeta: { costUsd: 0.0012, provider: 'opencode-go', model: 'deepseek-v4.1-flash', promptTokens: 1000, lastCallUsage: { cacheRead: 250 }, contextTokens: 200000 } } } };
 
-// Gateway falso: grava cada pedido; `responder(method, params, opcoes)` decide a resposta (promessa). A consulta da chave
-// (sessions.describe, sessaoDaChave) vai para `consultas`, com a resposta de `presa` (o id da sessão a que a chave está presa).
+// Fake gateway: writes each request; `responder(method, params, opcoes)` decides reply (promise). Key lookup
+// (sessions.describe, sessaoDaChave) goes to `consultas`, with `presa` reply (session id key is bound to).
 function gatewayFalso(responder, { presa = null } = {}) {
   const pedidos = [], conexoes = [], consultas = [];
   let fechado = 0;
@@ -125,7 +125,7 @@ test('socket: a config do gateway é gerada antes do pedido; a falha dela chega 
   assert.equal(g2.fechados(), 1, 'a conexão que abriu em paralelo fecha');
 });
 
-// Relógio falso: `esperar` anda o relógio, nada dorme de verdade.
+// Fake clock: `esperar` moves clock, nothing really sleeps.
 function relogio() {
   let t = 0;
   const esperas = [];
@@ -138,8 +138,8 @@ test('socket: gateway reiniciando (porta fechada, depois "gateway starting") esp
   let tentativas = 0;
   const conectar = async (o) => {
     tentativas++;
-    if (tentativas <= 2) throw new Error('não consegui falar com o gateway'); // a porta ainda fechada
-    if (tentativas <= 4) throw subindo(); // de pé, mas subindo
+    if (tentativas <= 2) throw new Error('não consegui falar com o gateway'); // port still closed
+    if (tentativas <= 4) throw subindo(); // up, but starting
     return g.conectar(o);
   };
   const resposta = await perguntar(g, { conectar, ...r })('ana', 'oi', CONVERSA, undefined, {}, ENTRADA);
@@ -168,7 +168,7 @@ test('socket: Parar durante a espera da subida sai na hora, sem mandar o turno',
   const ab = new AbortController(), g = gatewayFalso(async () => FINAL);
   let tentativas = 0;
   const conectar = async () => { tentativas++; throw subindo(); };
-  // A espera de verdade só acaba com o Parar.
+  // Real wait only ends with Stop.
   const p = perguntar(g, { conectar, esperar: () => new Promise(() => {}), agora: () => 0 })('ana', 'oi', CONVERSA, ab.signal, {}, ENTRADA);
   await esperar(20);
   ab.abort();
@@ -192,7 +192,7 @@ test('socket: abortar o turno que sobrou na sessão (retomada) manda o chat.abor
   assert.equal(await abortarTurnoNoGateway({ raiz: '/r', entrada: ENTRADA, conversa: CONVERSA, conectar: async () => { throw new Error('fora'); }, env: {}, ler: semEnv }), false);
 });
 
-// Pelo agente inteiro: o botão de parar continua virando "Parado a pedido" com o turno pelo socket.
+// Through whole agent: stop button still becomes "Stopped on request" with turn by socket.
 test('socket: pelo criarAgente, cancelar aborta no gateway e a resposta volta como parada', async (t) => {
   const raiz = mkdtempSync(join(tmpdir(), 'socket-raiz-'));
   t.after(() => rmSync(raiz, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
@@ -211,7 +211,7 @@ test('socket: pelo criarAgente, cancelar aborta no gateway e a resposta volta co
   assert.equal(g.pedidos.filter((p) => p.method === 'chat.abort').length, 1);
 });
 
-// --- o cliente do protocolo (voz.mjs, abrirGateway): o pedido que o gateway aceita antes de acabar ---
+// --- protocol client (voz.mjs, abrirGateway): request gateway accepts before ending ---
 function SocketFalso() {
   const ouvintes = {}, enviados = [];
   return {
@@ -238,11 +238,11 @@ test('abrirGateway: os escopos pedidos vão no connect; o pedido final ignora o 
   s.responder({ type: 'res', id, ok: true, payload: { status: 'ok', runId: 'r1', result: { payloads: [] } } });
   assert.equal((await pedido).status, 'ok');
   assert.deepEqual(aceites, ['r1']);
-  // Sem `final`, o "accepted" é a resposta (como a voz sempre usou).
+  // Without `final`, "accepted" is the answer (as voice always used).
   const comum = gw.pedir('talk.client.toolCall', {});
   s.responder({ type: 'res', id: s.enviados[2].id, ok: true, payload: { status: 'accepted', runId: 'r2' } });
   assert.equal((await comum).runId, 'r2');
-  // Resposta de erro guarda o payload, para quem quiser a frase do gateway.
+  // Error reply keeps payload, for who wants gateway sentence.
   const ruim = gw.pedir('agent', {}, { final: true });
   s.responder({ type: 'res', id: s.enviados[3].id, ok: false, error: { code: 'UNAVAILABLE', message: 'gateway draining' }, payload: { runId: 'r3' } });
   await assert.rejects(ruim, (e) => e.message === 'gateway draining' && e.payload.runId === 'r3');
@@ -263,8 +263,8 @@ test('socket: chave presa à sessão da voz vai sem sessionId e entra nela; pres
   }
 });
 
-// --- O turno do chat que ouve o dono no meio (rodarPeloChat): chat.send, agent.wait e as mensagens conduzidas para dentro ---
-// Gateway falso com eventos: `emitir(f)` manda um evento aos ouvintes; describe devolve a sessão de `sessao()` (custo somado).
+// --- Chat turn listening to owner midway (rodarPeloChat): chat.send, agent.wait and conducted messages inward ---
+// Fake gateway with events: `emitir(f)` sends event to listeners; describe returns `sessao()` session (summed cost).
 function gatewayDoChat(responder, { sessao = () => null } = {}) {
   const pedidos = [], ouvintes = new Set();
   let fechado = 0;

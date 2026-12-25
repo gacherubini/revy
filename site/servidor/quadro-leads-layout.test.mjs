@@ -1,6 +1,6 @@
-// A página /prospeccao no navegador: 5 colunas, etiquetas e marcas, faixa Hoje, filtros, a conversa do lead com Assumir e
-// Devolver, a Busca, falha de leitura, 390 px e módulo desligado. Servidor e banco de teste de verdade, com os 6 leads da
-// origem sintética do importador; só a Busca é falsa (nada de docker). Pula sem Chrome ou sem BRAIN_DB_URL_TESTE.
+// /prospeccao page in browser: 5 columns, labels and marks, Today strip, filters, lead conversation with Take over and
+// Return, Search, read failure, 390 px and module off. Real server and test database, with 6 leads of
+// importer synthetic origin; only Search fake (no docker). Skips without Chrome or BRAIN_DB_URL_TESTE.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -69,11 +69,11 @@ async function abrir(t, { largura = 1440, tema = "light", semear, importado = tr
   t.after(() => ctx.close());
   const [nome, valor] = srv.cookie.split("=");
   await ctx.addCookies([{ name: nome, value: valor, url: srv.url }]);
-  await ctx.addInitScript((escolha) => { try { localStorage.setItem("revy-tema", escolha); } catch { /* sem armazenamento */ } }, tema);
+  await ctx.addInitScript((escolha) => { try { localStorage.setItem("revy-tema", escolha); } catch { /* no storage */ } }, tema);
   const pagina = await ctx.newPage();
   const estado = { falhar: new Set(falhar), erros: [], leituras: 0, antes: {}, depois: {} };
   pagina.on("pageerror", (e) => estado.erros.push(e.message));
-  // `antes[acao]` segura o pedido antes de sair; `depois[acao]` deixa o servidor responder e segura a resposta.
+  // `antes[acao]` holds request before leaving; `depois[acao]` lets server answer and holds answer.
   await pagina.route("**/api/prospeccao/**", async (rota) => {
     const acao = new URL(rota.request().url()).pathname.split("/").slice(4).join("/");
     const { [acao]: antes } = estado.antes, { [acao]: depois } = estado.depois;
@@ -115,8 +115,8 @@ test("5 colunas com as etiquetas internas", sem, async (t) => {
 test("a faixa Hoje: enviadas e teto, fila de envio, para retomar, respostas e o que espera você", sem, async (t) => {
   const { pagina } = await abrir(t, { semear: (banco) => inserirLead(banco, { agente: "vendas", canal: "whatsapp", nome: "Loja parada", etapa: "abordada", abordadaEm: "2026-11-20T13:00:00.000Z" }) });
   const faixa = await pagina.locator("#hoje > div").evaluateAll((ds) => ds.map((d) => `${d.querySelector("dt").textContent}: ${d.querySelector("dd").textContent}`));
-  // O lembrete da Loja parada está devido (mais de 3 dias da abertura) e o follow-up da p-4 também (viu o print ontem e
-  // não escreveu, 2617620); p-5 respondeu por último e espera o dono.
+  // Stopped shop reminder due (more than 3 days from opening) and p-4 follow-up too (saw screenshot yesterday and
+  // did not write, 2617620); p-5 answered last and waits owner.
   assert.deepEqual(faixa, ["Enviadas hoje: 0 de 30", "Na fila de envio: 0", "Para retomar: 2", "Respostas esperando: 1", "Aguardando você: 1"]);
 });
 
@@ -208,8 +208,8 @@ test("releitura no meio do Assumir: a leitura velha que chega depois não volta 
   const saiu = pagina.waitForRequest((r) => /\/lead\?id=/.test(r.url())), velha = pagina.waitForResponse((r) => /\/lead\?id=/.test(r.url()));
   await reler(pagina);
   await saiu;
-  await pagina.waitForTimeout(150); // o servidor já respondeu com a marca antiga; a resposta está presa
-  const proxima = estado.antes.leads = porta(); // sem isto, a releitura depois do POST descartaria a velha
+  await pagina.waitForTimeout(150); // server already answered with old mark; answer held
+  const proxima = estado.antes.leads = porta(); // without this, reread after POST would drop old
   post.abrir();
   await botao(pagina, "Devolver").waitFor();
   leitura.abrir();
@@ -320,14 +320,14 @@ test("leitura que falha diz que falhou e não parece quadro vazio", sem, async (
   await card(pagina, "Loja Exemplo Um").waitFor();
   assert.equal(await pagina.locator("#quadro-erro").isVisible(), false);
 
-  // Releitura que falha: os cards ficam, com o aviso de que são da última leitura.
+  // Failing reread: cards stay, with notice they are from last read.
   for (const a of ["leads", "hoje", "buscas"]) estado.falhar.add(a);
   await reler(pagina);
   await pagina.locator("#quadro-erro").waitFor();
   assert.match(await pagina.locator("#quadro-erro").innerText(), /última leitura/);
   assert.equal((await nomes(pagina)).length, 7);
   assert.equal(await pagina.locator("#hoje").isVisible(), false, "números velhos não passam por números de hoje");
-  // Filtro novo que falha: os cards do filtro antigo saem.
+  // Failing new filter: old filter cards leave.
   await pagina.locator("#filtro-canal").selectOption("instagram");
   await pagina.locator("#colunas .coluna").first().waitFor({ state: "detached" });
   await pagina.locator("#quadro-erro").waitFor();
@@ -355,7 +355,7 @@ test("Buscar: só nicho ativo e cidade que vale; o erro no lugar, o aviso e o es
   const [qual, onde, enviar] = ["#busca-nicho", "#busca-cidade", "#busca-enviar"].map((s) => pagina.locator(s));
   assert.deepEqual((await opcoes(qual)).sort(), ["Calhas", "Marmoraria", "Móveis planejados", "Vidraçaria"], "sem o pausado");
   await qual.selectOption({ label: "Móveis planejados" });
-  // Móveis não tem cidade própria: valem as do agente.
+  // Móveis has no own city: agent's count.
   assert.deepEqual(await opcoes(onde), ["Todas (1 cidade)", "Canoas"]);
   await qual.selectOption({ label: "Calhas" });
   assert.deepEqual(await opcoes(onde), ["Todas (2 cidades)", "Esteio", "Sapucaia"]);
@@ -367,7 +367,7 @@ test("Buscar: só nicho ativo e cidade que vale; o erro no lugar, o aviso e o es
   await botao(pagina, "Buscar").click();
   await qual.selectOption({ label: "Calhas" });
   await onde.selectOption("Sapucaia");
-  // A releitura com a janela aberta não desfaz a escolha.
+  // Reread with window open does not undo choice.
   await reler(pagina);
   await pagina.locator("#ultima-busca", { hasText: "Buscando agora" }).waitFor({ state: "attached" });
   assert.deepEqual([await qual.inputValue(), await onde.inputValue()], ["calhas", "Sapucaia"]);

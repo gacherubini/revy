@@ -1,4 +1,4 @@
-// Painel: item Propostas no trilho e `multipessoa` em /api/fila, só com o módulo fila ligado e duas ou mais pessoas.
+// Dashboard: Proposals rail item and `multipessoa` in /api/fila, only with fila module on and two or more people.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
@@ -13,10 +13,10 @@ import { filaEmMemoria } from '../../ops/empresa/fila.mjs';
 import { descreverHorario } from '../../ops/aprovacao/crons.mjs';
 
 const AGORA = Date.parse('2026-11-11T15:00:00Z');
-// Só as seções da barra: a página inicial tem outra navegação com data-s no corpo.
+// Only bar sections: home has another data-s navigation in body.
 const trilho = (html) => html.match(/<nav class="sb-secoes[\s\S]*?<\/nav>/)?.[0] ?? '';
 const nav = (html) => [...trilho(html).matchAll(/<a [^>]*data-s="([a-z]+)"/g)].map((m) => m[1]).filter((s) => !['perfil', 'pessoas', 'conversa'].includes(s));
-// Casca da entrega 2: o trilho tem Equipe, Conexões e Mapa; Propostas mora no menu do perfil.
+// Delivery 2 shell: rail has Team, Connections and Map; Proposals lives in profile menu.
 const HOJE = ['equipe', 'conexoes', 'mapa'];
 const comPropostas = (html) => /<a href="\/mapa\?fila" data-s="fila" data-fila>/.test(html);
 
@@ -46,7 +46,7 @@ test('módulo desligado, duas pessoas: menu e /api/fila como hoje', async (t) =>
   assert.ok(!html.includes('data-s="fila"'));
   const corpo = await (await g.get('/api/fila')).json();
   assert.deepEqual(Object.keys(corpo), ['pendentes']);
-  // O horário em palavras vale com ou sem a fila compartilhada: é o que a gaveta do sino mostra.
+  // Time in words holds with or without shared queue: what bell drawer shows.
   assert.equal(corpo.pendentes.find((p) => p.tipo === 'cron').quandoTexto, descreverHorario('25 9 * * *'));
   assert.ok(corpo.pendentes.every((p) => !p.personalizado));
 });

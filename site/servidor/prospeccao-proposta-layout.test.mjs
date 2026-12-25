@@ -1,6 +1,6 @@
-// A proposta de texto ou nicho da Prospecção no chat do agente (/conversa?agente=vendas): o cartão com Aprovar, Recusar e
-// Ajustar, com o servidor, o registro de agentes e o banco de teste de verdade. Pula sem Chrome ou sem BRAIN_DB_URL_TESTE.
-// PRINT_PROPOSTA=<pasta> grava os prints (1440 claro, 390 e o sino).
+// Prospecting text or niche proposal in agent chat (/conversa?agente=vendas): card with Approve, Refuse and
+// Adjust, with server, agent registry and real test database. Skips without Chrome or BRAIN_DB_URL_TESTE.
+// PRINT_PROPOSTA=<folder> writes screenshots (1440 light, 390 and bell).
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -19,7 +19,7 @@ import { bancoDeTeste, semBanco } from "../../ops/testes/banco-teste.mjs";
 import { criarServidor } from "./server.mjs";
 
 const CHROME = encontrarChrome();
-// O chat é medido no tamanho do texto (padrão 17px, desenhado para 15px, desde 7afd0ba): as medidas de antes vezes U.
+// Chat measured in text size (default 17px, designed for 15px, since 7afd0ba): previous measures times U.
 const U = 17 / 15;
 const sem = { skip: semBanco || (!CHROME && "sem Chrome"), timeout: 60_000 };
 const PRINTS = process.env.PRINT_PROPOSTA;
@@ -27,7 +27,7 @@ const CONVERSA = "5d0e8a3c-2b1f-4c6d-9e7a-0f1b2c3d4e5f";
 const ATUAL = "Oi! Vi a {{loja}} no Maps e montei uma prévia de como ficaria a página de vocês. Posso mandar?";
 const NOVA = "Oi, tudo bem? Fiz uma prévia da página da {{loja}} com as fotos que já estão no Google.\n\nQuer que eu mande aqui? É rapidinho de ver.";
 
-// A conversa do dono com o agente, a rodada dela e a proposta de texto que a rodada criou; um nicho proposto por rotina (sem conversa).
+// Owner conversation with agent, its round and text proposal round created; a niche proposed by routine (no conversation).
 async function semear(banco, { nova = NOVA } = {}) {
   await salvarConversa(banco, "ana", { id: CONVERSA, titulo: "Abertura mais curta", agente: "vendas", mensagens: [
     { role: "user", texto: "Reescreve a abertura: mais curta e falando da prévia logo de cara." },
@@ -43,8 +43,8 @@ async function semear(banco, { nova = NOVA } = {}) {
 
 let navegador;
 test.after(async () => { await navegador?.close(); });
-// O print de amostra de mentira: um site de exemplo desenhado pelo próprio Chrome do teste, depois de `ms` (gerar leva segundos).
-// PRINT_PROPOSTA_AMOSTRA=<png> usa um print de verdade nos prints.
+// Fake sample screenshot: example site drawn by test's own Chrome, after `ms` (generating takes seconds).
+// PRINT_PROPOSTA_AMOSTRA=<png> uses a real screenshot in screenshots.
 const gerarFalso = ({ ms = 700, ok = true } = {}) => async ({ saida }) => {
   await new Promise((pronto) => setTimeout(pronto, ms));
   if (!ok) return { ok: false, motivo: "falha" };
@@ -73,7 +73,7 @@ async function abrir(t, { largura = 1440, altura = 900, quem = "ana", dados = se
   definirSenha(raiz, "ana", "senha-da-ana-123");
   writeFileSync(arquivoAgentes(raiz), JSON.stringify({ agentes: { vendas: { nome: "Vendas", personagem: "prospeccao", faz: "Acha lojas e puxa conversa", instrucoes: "", contas: [], prospeccao: { modelo: "claude-code-deepseek" } } } }));
   const buscas = { async ultimas() { return []; }, async recuperar() { return 0; } };
-  // O banco vai como a função preguiçosa de produção: conversas, aprovações e gastos o pedem assim.
+  // Database goes as production lazy function: conversations, approvals and spends ask it so.
   const s = criarServidor({ raiz, senha: "x", env: {}, sincronizar: () => ({ status: "ok" }), pausaSync: 0, banco: async () => banco, buscasDaProspeccao: buscas, printsDaProspeccao: prints, regenerarConfig: async () => {} });
   await new Promise((ok) => s.listen(0, "127.0.0.1", ok));
   t.after(() => new Promise((ok) => { s.closeAllConnections?.(); s.close(ok); }));
@@ -85,20 +85,20 @@ async function abrir(t, { largura = 1440, altura = 900, quem = "ana", dados = se
   t.after(() => ctx.close());
   ctx.setDefaultTimeout(8000);
   await ctx.addCookies([{ name: nome, value: valor, url }]);
-  // Tema claro e a conversa da rodada aberta (o ponteiro da conversa ativa do agente).
-  await ctx.addInitScript(({ quem, conversa }) => { try { localStorage.setItem("revy-tema", "light"); localStorage.setItem(`vb:conversa-atual:${quem}:vendas`, conversa); } catch { /* sem armazenamento */ } }, { quem, conversa: CONVERSA });
+  // Light theme and round conversation open (agent active conversation pointer).
+  await ctx.addInitScript(({ quem, conversa }) => { try { localStorage.setItem("revy-tema", "light"); localStorage.setItem(`vb:conversa-atual:${quem}:vendas`, conversa); } catch { /* no storage */ } }, { quem, conversa: CONVERSA });
   const estado = { erros: [], pendencias: [] };
   ctx.on("response", (r) => { if (new URL(r.url()).pathname === "/api/prospeccao/pendencias") estado.pendencias.push(r.status()); });
   const p = await ctx.newPage();
   p.on("pageerror", (x) => estado.erros.push(x.message));
-  // O sino aqui é o da Prospecção: o aviso "Termine a configuração" (servidor sem nada ligado) fica de fora.
+  // Bell here is Prospecting's: "Finish setup" notice (server with nothing on) left out.
   await p.route("**/api/configuracoes", (r) => r.fulfill({ status: 404, json: { erro: "Página não encontrada." } }));
   await p.goto(`${url}/conversa?agente=vendas`);
   await p.locator("#workspace:not(.carregando)").waitFor();
   t.after(() => assert.deepEqual(estado.erros, [], "erro de JavaScript na página"));
   return { p, banco, estado, ids };
 }
-// O servidor de teste não tem modelo configurado e a faixa "Conecte um modelo" cobre a conversa: só nos prints ela sai.
+// Test server has no model configured and "Connect a model" strip covers conversation: only in screenshots it leaves.
 const esconderAvisoDoModelo = (p) => p.evaluate(() => { const n = document.getElementById("agente-motivo"); if (n) n.style.display = "none"; });
 const cartaoDoTexto = (p) => p.locator(".cv-prop[data-tipo=texto]");
 
@@ -111,7 +111,7 @@ test("o cartão do texto vem depois da última resposta; o nicho de fora vai no 
   assert.equal(await card.locator("details.cv-prop-atual").getAttribute("open"), null, "o atual começa recolhido");
   assert.equal(await card.locator(".cv-prop-velho").isVisible(), false);
   assert.deepEqual(await card.getByRole("button").allTextContents(), ["Aprovar", "Recusar", "Ajustar"]);
-  // Depois da última mensagem do agente, fora do bloco do topo.
+  // After agent last message, outside top block.
   assert.equal(await p.evaluate(() => { const c = document.querySelector(".cv-prop[data-tipo=texto]"), msgs = [...document.querySelectorAll("#conversa .cv-msg")]; return Boolean(msgs.at(-1).compareDocumentPosition(c) & Node.DOCUMENT_POSITION_FOLLOWING) && !c.closest(".cv-props-topo"); }), true);
   const topo = p.locator(".cv-props-topo");
   assert.equal(await topo.locator(".cv-props-titulo").textContent(), "Uma proposta espera você");
@@ -147,8 +147,8 @@ test("Aprovar decide pela rota de sempre: grava a versão nova, o cartão vira l
   assert.equal(await p.locator(".cv-prop.decidida .cv-prop-feita").textContent(), "Aprovado: o texto abertura já vale.");
   assert.equal((await lerTexto(banco, "vendas", "abertura")).texto, NOVA);
   assert.deepEqual((await listarPendencias(banco)).map((x) => x.id), [ids.nicho]);
-  // O sino, aberto nesta mesma página, perde o aviso na releitura. A fila de propostas do brain não existe neste servidor (503) e o
-  // sino só pinta com ela: aqui ela volta vazia.
+  // Bell, opened on same page, loses notice on reread. Brain proposal queue does not exist on this server (503) and
+  // bell only paints with it: here it returns empty.
   await p.route("**/api/fila", (r) => r.fulfill({ json: { pendentes: [] } }));
   await p.evaluate(() => window.dispatchEvent(new Event("focus")));
   await p.locator("#notif-botao").click();
@@ -192,7 +192,7 @@ test("texto hostil e longo: <b> fica como texto e o roteiro de 10 mil caracteres
   assert.equal(await p.evaluate(() => { const n = document.querySelector(".cv-prop-nova"); return n.scrollHeight > n.clientHeight; }), true);
 });
 
-// O nicho proposto nesta conversa, com o molde "moveis", e uma pergunta do agente que oferece aprovar pelo chat.
+// Niche proposed in this conversation, with "moveis" template, and an agent question offering approval by chat.
 const PERGUNTA = 'Quer mudar algo antes de decidir?\n\n```opcoes\n{"pergunta": "Como seguimos?", "opcoes": ["Aprovo assim", "Mudar cidades", "Aprovo sem ver a prévia", "Trocar o molde"]}\n```';
 async function semearNicho(banco) {
   await salvarConversa(banco, "ana", { id: CONVERSA, titulo: "Clínica de estética", agente: "vendas", mensagens: [

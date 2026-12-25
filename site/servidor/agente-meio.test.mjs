@@ -1,7 +1,7 @@
-// A mensagem que o dono manda com o turno do gateway em curso (agente.mjs, mensagemNoMeio e vigiarMeio): vai ao turno, a
-// leitura vem da transcrição do gateway (aqui, `lerMeio` falso), o passo `lida` corta o turno, o lembrete vai uma vez à calada
-// e o turno curto do fim responde a que ficou sem resposta. O `perguntar` falso faz o papel do gateway e do plugin: chama
-// meio.abrir com o controle e grava os passos como o plugin gravaria.
+// Message owner sends with gateway turn live (agente.mjs, mensagemNoMeio and vigiarMeio): goes to turn,
+// reading comes from gateway transcript (here, fake `lerMeio`), step `lida` cuts turn, reminder goes once to silent one
+// and short end turn answers one left unanswered. Fake `perguntar` plays gateway and plugin: calls
+// meio.abrir with control and writes steps as plugin would.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
@@ -22,7 +22,7 @@ async function montar(t, { ouve = true } = {}) {
   await mkdir(join(raiz, 'config'), { recursive: true });
   await writeFile(arquivoPessoas(raiz), JSON.stringify({ ana: { dono: true } }));
   const estado = join(raiz, 'estado-gw');
-  const consumidas = new Map(); // o que o gateway já pôs no turno: id -> { conduzida }
+  const consumidas = new Map(); // what gateway already put in turn: id -> { conduzida }
   const enviadas = [], retiradas = [], turnos = [];
   let roteiro = null;
   const passo = (e) => registrarPasso(estado, CONVERSA, e);
@@ -54,7 +54,7 @@ test('meio (gateway): a mensagem vai ao turno, a leitura grava `lida`, e a troca
     passo({ tipo: 'texto', texto: 'Vou ler os sete.' }); ferramenta(passo, 'a'); ferramenta(passo, 'b');
     await ate(() => enviadas.length === 1);
     idDoMeio = enviadas[0].id;
-    ferramenta(passo, 'pulada', PULOU_PARA_O_MEIO); // a ferramenta que o gateway pulou para pôr a mensagem no turno
+    ferramenta(passo, 'pulada', PULOU_PARA_O_MEIO); // tool the gateway skipped to put message in turn
     consumidas.set(idDoMeio, { conduzida: true });
     await ate(() => eventos(m.estado).some((e) => e.tipo === 'lida'));
     passo({ tipo: 'texto', texto: 'Li 2 de 7, sigo.' }); ferramenta(passo, 'c');
@@ -75,7 +75,7 @@ test('meio (gateway): a mensagem vai ao turno, a leitura grava `lida`, e a troca
   assert.equal(m.enviadas.length, 1, 'respondeu em texto: nenhum lembrete');
   assert.equal(m.turnos.length, 1, 'nem turno curto');
   assert.deepEqual(eventos(m.estado).filter((e) => e.tipo === 'lida').map((e) => e.id), [idDoMeio]);
-  // A conversa gravada fica na mesma ordem: pergunta, bloco de antes, a do meio, a resposta a ela e a final.
+  // Stored conversation keeps same order: question, block before, mid one, answer to it and final.
   const troca = trocaDoTurno({ role: 'user', texto: 'lê os sete' }, r, { role: 'assistant', texto: r.mensagem });
   assert.deepEqual(troca.map((x) => [x.role, x.texto]), [['user', 'lê os sete'], ['assistant', ''], ['user', 'oq ta fazendo? quantos já leu?'], ['assistant', 'Li 2 de 7, sigo.'], ['assistant', 'Li os sete.']]);
 });
@@ -105,11 +105,11 @@ test('meio (gateway): leu e foi à próxima ferramenta calado: um lembrete na ho
       await ate(() => enviadas.length === 1);
       consumidas.set(enviadas[0].id, { conduzida: true });
       await ate(() => eventos(m.estado).some((e) => e.tipo === 'lida'));
-      ferramenta(passo, 'b'); // calado depois da leitura
+      ferramenta(passo, 'b'); // silent after reading
       await ate(() => enviadas.length === 2);
       consumidas.set(enviadas[1].id, { conduzida: true });
       await ate(() => eventos(m.estado).some((e) => e.tipo === 'cutucada'));
-      ferramenta(passo, 'c'); // calado de novo: o lembrete é um só
+      ferramenta(passo, 'c'); // silent again: only one reminder
       await esperar(40);
       passo({ tipo: 'fim' });
       return 'Pronto.';
@@ -133,7 +133,7 @@ test('meio (gateway): a que o gateway não pôs no turno sai da fila dele e volt
   let liberar;
   const solto = new Promise((r) => { liberar = r; });
   m.usar({ rodar: async ({ passo }) => { await solto; ferramenta(passo, 'a'); return 'Feito.'; } });
-  // O turno ainda não abriu o controle: a mensagem fica esperando e vai quando ele abre.
+  // Turn not yet opened control: message waits and goes when it opens.
   const { ag } = m;
   const turno = ag.enviar({ texto: 'faz', conversa: CONVERSA, ouvirNoMeio: true });
   await ate(() => m.enviadas !== null && ag.andamento()[0]?.ouve === true);
@@ -148,8 +148,8 @@ test('meio (gateway): a que o gateway não pôs no turno sai da fila dele e volt
   assert.equal(r.partes, undefined);
 });
 
-// Provado em produção em 22 dez 2026: o Parar 50 ms depois do envio não a tirava do gateway, ela rodava sozinha e a cópia que o painel
-// mandava em seguida voltava "resposta vazia".
+// Proven in production 22 Dec 2026: Stop 50 ms after send did not remove it from gateway, it ran alone and copy dashboard
+// sent after came back "empty response".
 test('meio (gateway): Parar com a mensagem ainda a caminho: espera a entrega, tira do gateway e devolve uma vez, como não lida', async (t) => {
   const m = await montar(t);
   let chegar, soltar;
@@ -167,7 +167,7 @@ test('meio (gateway): Parar com a mensagem ainda a caminho: espera a entrega, ti
   assert.deepEqual(recado, { entregue: true, id: m.enviadas[0].id }, 'a tela já a recebe em naoLidas: não a manda outra vez');
 });
 
-// 22 dez 2026: o dono mandou uma mensagem no meio e parou 0,3 s depois de o gateway a ler. Ela ficou acima do "Parado a pedido", sem resposta.
+// 22 Dec 2026: owner sent mid message and stopped 0.3 s after gateway read it. It stayed above "Stopped on request", unanswered.
 for (const [nome, depois, volta] of [
   ['sem dizer nada', () => {}, true],
   ['já em outra ferramenta', (passo) => ferramenta(passo, 'b'), true],
@@ -201,7 +201,7 @@ test('meio (gateway): virou turno à parte depois do fim (sem a marca de conduzi
   const m = await montar(t);
   m.usar({
     rodar: async ({ enviadas, passo }) => { ferramenta(passo, 'a'); await ate(() => enviadas.length === 1); return 'Feito.'; },
-    // O gateway a rodou como outro turno, depois do fim deste: na transcrição, sem a marca de conduzida.
+    // Gateway ran it as another turn, after this one ended: in transcript, without conducted mark.
     antesDoFechar: () => { for (const e of m.enviadas) m.consumidas.set(e.id, { conduzida: false }); },
   });
   const turno = m.ag.enviar({ texto: 'faz', conversa: CONVERSA, ouvirNoMeio: true });
@@ -271,8 +271,8 @@ test('rota: /api/agente/no-meio chega ao turno do gateway; o envio pede para ouv
   assert.deepEqual(gravados.at(-1).mensagens.map((m) => [m.role, m.texto, Boolean(m.naoLida)]), [['user', 'lê os sete', false], ['assistant', '', false], ['user', 'quantos?', false], ['assistant', 'Li 2.', false], ['assistant', 'Li os sete.', false], ['user', 'e depois?', true]]);
 });
 
-// Produção, 21 dez 2026: o DeepSeek respondeu à mensagem do meio só em texto, e a saída só de texto fechou o turno do gateway
-// sem ler nenhum dos 7 arquivos. A continuação roda mais uma rodada, no mesmo bloco, para seguir o trabalho.
+// Production, 21 Dec 2026: DeepSeek answered mid message in text only, and text-only exit closed gateway turn
+// without reading any of 7 files. Continuation runs another round, same block, to follow work.
 test('meio (gateway): respondeu à do meio e a rodada acabou ali: mais uma rodada segue o trabalho, e a troca fica na ordem', async (t) => {
   const m = await montar(t);
   m.usar({ rodar: async ({ passo, enviadas, consumidas, texto, vez }) => {
@@ -282,7 +282,7 @@ test('meio (gateway): respondeu à do meio e a rodada acabou ali: mais uma rodad
       consumidas.set(enviadas[0].id, { conduzida: true });
       await ate(() => eventos(m.estado).some((e) => e.tipo === 'lida'));
       passo({ tipo: 'fim' });
-      return 'Nada ainda: vou ler os sete agora.'; // só texto: o turno do gateway fecha aqui
+      return 'Nada ainda: vou ler os sete agora.'; // text only: gateway turn closes here
     }
     assert.equal(texto, CONTINUE_O_TRABALHO);
     for (const x of ['IDENTITY', 'SOUL', 'RULES']) ferramenta(passo, x);

@@ -28,7 +28,7 @@ test('PCM16: ida e volta, limites e bytes ímpares', () => {
   assert.ok(Math.abs(volta[1] - 0.5) < 1e-3 && volta[3] === 1 && volta[4] === -1);
   const bytes = new Uint8Array(p.buffer);
   assert.deepEqual([...pcmDeBytes(deBase64(paraBase64(bytes)))], [...p]);
-  // quadro com byteOffset ímpar (subarray) e tamanho ímpar
+  // frame with odd byteOffset (subarray) and odd size
   const base = new Uint8Array([9, 1, 0, 2, 0, 3]);
   assert.deepEqual([...pcmDeBytes(base.subarray(1))], [1, 2]);
   assert.equal(pcmDeBytes(new Uint8Array(0)).length, 0);
@@ -117,8 +117,8 @@ test('pedidoDaChamada: só o pendente desta conversa, criado depois do início e
   const t1 = { id: 't1', sessao: 'abc-123', criado: 1600, estado: 'pendente' };
   const t2 = { id: 't2', sessao: 'abc-123', criado: 1600, estado: 'pendente' };
   assert.equal(pedidoDaChamada([t1, t2], chamada), t1);
-  // A conversa que nasceu pela voz: o OpenClaw dá à sessão um id próprio e o plugin grava esse id em `sessao`;
-  // a chave (`agent:<pessoa>:explicit:<conversa>`) é o que ainda aponta para a conversa aberta.
+  // Conversation born by voice: OpenClaw gives session own id and plugin writes that id in `sessao`;
+  // key (`agent:<pessoa>:explicit:<conversa>`) is what still points to open conversation.
   const c1 = { id: 'c1', sessao: 'id-do-openclaw', chave: 'agent:ana:explicit:abc-123', criado: 1700, estado: 'pendente', rotina: false };
   assert.equal(pedidoDaChamada([c1], chamada), c1);
   const c2 = { id: 'c2', sessao: 'id-do-openclaw', chave: 'agent:ana:explicit:outra-conversa', criado: 1800, estado: 'pendente', rotina: false };
@@ -135,7 +135,7 @@ test('transcritor: a pessoa chega completa; o assistente junta pedaços até fec
   assert.deepEqual(parciais.at(-1), ['assistant', 'Foram doze horas.']);
   assert.equal(t.pendente('assistant'), 'Foram doze horas.');
   t.fechar('assistant');
-  t.fechar('assistant'); // fechar de novo não repete
+  t.fechar('assistant'); // closing again does not repeat
   assert.deepEqual(finais, [['user', 'Quantas horas'], ['assistant', 'Foram doze horas.']]);
   t.pedaco('assistant', { text: 'Fim', finished: true });
   assert.deepEqual(finais.at(-1), ['assistant', 'Fim']);

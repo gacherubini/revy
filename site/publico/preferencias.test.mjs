@@ -28,7 +28,7 @@ test('sem detalhes técnicos: nome cru de ferramenta e caminho do servidor somem
   assert.equal(semCaminhoDoServidor('lendo /home/deploy/motor/site/a.js'), 'lendo motor/site/a.js');
 });
 
-// As ferramentas daqui não existem: a regra não pode depender de lista de nomes. Com e sem `__`, com argumento, dos dois motores.
+// Tools here do not exist: rule cannot depend on name list. With and without `__`, with argument, both engines.
 const CRUS = ['mcp__lojinha__empacotar_pedido', 'mcp__lojinha__empacotar_pedido · pedido 12', 'brain_bia__carimbar', 'lojinha__empacotar_pedido · 12', 'CarimbarNota', 'CarimbarNota · nota 9 da Bia', 'carimbar_nota', 'mcp:lojinha.empacotar'];
 test('sem detalhes técnicos: passo sem frase própria não mostra o nome da ferramenta, qualquer que seja ela', () => {
   for (const detalhe of CRUS) {

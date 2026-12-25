@@ -1,5 +1,5 @@
-// O calendário de /rotinas no navegador: Dia, Semana e Mês, as faixas sem hora, 390 px, vazio e erro. Servidor real com os dados de
-// rotinas-fixture.mjs. A página de uma rotina fica em rotina-pagina-layout.test.mjs.
+// /rotinas calendar in browser: Day, Week and Month, strips without time, 390 px, empty and error. Real server with
+// rotinas-fixture.mjs data. A routine page in rotina-pagina-layout.test.mjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
@@ -104,7 +104,7 @@ test('andar: setas por semana, Hoje volta; dia que passou mostra o que rodou, co
 test('Dia: a faixa de dias troca o dia, três partes na largura toda, a próxima marcada e "Livre" no que está vazio', opcoes, async (t) => {
   const { p } = await abrir(t);
   await p.click('.rt-vistas [data-vista=dia]');
-  // Com o mouse ainda em cima, o nome da vista escolhida se lê.
+  // With mouse still over, chosen view name reads.
   const cores = await p.locator('.rt-vistas [data-vista=dia]').evaluate((n) => [getComputedStyle(n).color, getComputedStyle(n).backgroundColor]);
   assert.notEqual(cores[0], cores[1]);
   assert.deepEqual(await p.locator('.rt-parte h3').allTextContents(), ['Manhã', 'Tarde', 'Noite']);
@@ -226,7 +226,7 @@ for (const [largura, escuro] of [[1440, false], [1440, true], [1920, false], [39
 
 test('a rotina pedida no endereço que o guardado ainda não tem abre quando a rede responde', opcoes, async (t) => {
   const { p, url } = await abrir(t);
-  // O que ficou da última visita, sem a r1: como antes de ela ser criada.
+  // What stayed from last visit, without r1: as before it was created.
   await p.waitForFunction(async () => { for (const n of await caches.keys()) if (n.startsWith('painel-v1-dados-') && await (await caches.open(n)).match('/api/rotinas')) return true; return false; });
   await p.evaluate(async () => {
     for (const n of await caches.keys()) {

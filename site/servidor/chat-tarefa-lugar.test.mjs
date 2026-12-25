@@ -1,5 +1,5 @@
-// Onde se acha a tarefa que nasceu no chat: a conversa própria dela não é um item da lista de conversas, e o aviso (sino, sistema e
-// Telegram) abre o chat com o popup. Chat apagado: ela volta à lista e o aviso abre o quadro. Desligado, ou sem `origem`: como sempre.
+// Where to find task born in chat: its own conversation is not item of conversation list, and notice (bell, system and
+// Telegram) opens chat with popup. Chat deleted: returns to list and notice opens board. Off, or without `origem`: as usual.
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { criarConversas } from "../../ops/empresa/conversas.mjs";
@@ -11,7 +11,7 @@ import { painelDoChat } from "../../ops/testes/painel-do-chat.mjs";
 import { lugarDoMarco, marcosDaConversa } from "../publico/chat-tarefas.mjs";
 
 const CHAT = S(1);
-/** O painel com um chat, uma tarefa nascida nele e um card criado na tela, cada um com a conversa gravada. */
+/** Dashboard with one chat, one task born in it and one card created on screen, each with stored conversation. */
 async function cenario(t, banco, opcoes) {
   const p = await painelDoChat(t, banco, opcoes), conversas = criarConversas(async () => banco);
   const grava = (id, texto, pessoa = "ana") => conversas.registrar(pessoa, { id, agente: "dev", mensagens: [{ role: "user", texto, quando: Date.now() }] });
@@ -33,7 +33,7 @@ comBanco("a conversa da tarefa sai da lista enquanto o chat existe; aberta, vem 
   const aberta = await lista(`&com=${doChat.conversa}`);
   assert.deepEqual(aberta.map((c) => [c.id, c.doChat]).filter(([, x]) => x), [[doChat.conversa, CHAT]]);
   assert.equal(aberta.find((c) => c.id === doChat.conversa).mensagens[0].texto, "Nasceu no chat");
-  // Vinte tarefas não empurram os chats para fora; `com` não abre a de outra pessoa.
+  // Twenty tasks do not push chats out; `com` does not open another person's.
   for (let i = 0; i < 21; i++) await nova(`T${i}`, CHAT);
   assert.deepEqual(ids(await lista()), [CHAT, daTela.conversa].sort());
   const alheia = randomUUID(); await grava(alheia, "dela", "bia");
@@ -67,7 +67,7 @@ comBanco("chat desligado: a lista e os avisos são os de sempre, também para a 
   assert.equal(await caminhoDaTarefa({ raiz: p.raiz, banco }, doChat), null);
 });
 
-// Reaberta, a conversa só tem o que está gravado: sem a hora das falas, o cartão e as notas iam todos para o fim.
+// Reopened, conversation only has what is stored: without talk times, card and notes all went to end.
 comBanco("a página reaberta mostra a tarefa logo depois da resposta que a criou, e não no fim da conversa", async (t, banco) => {
   const p = await painelDoChat(t, banco);
   await p.dizer("o que o site faz?", CHAT, async () => "Um mural.");
@@ -77,7 +77,7 @@ comBanco("a página reaberta mostra a tarefa logo depois da resposta que a criou
   assert.ok(falas.every((f, i) => Number.isFinite(f.quando) && f.quando >= (falas[i - 1]?.quando ?? 0)), JSON.stringify(falas));
   const [criada] = marcosDaConversa((await p.get(`/api/esteira/conversa?conversa=${CHAT}`)).avisos);
   assert.equal(falas[lugarDoMarco(criada, falas)]?.texto, "Criei a tarefa.");
-  // O que ela espera do dono, ou o trabalho que anda, também: a conversa segue embaixo.
+  // What waits for owner, or work going, too: conversation stays below.
   const { agora, tarefas: [t1] } = await p.get(`/api/esteira/conversa?conversa=${CHAT}`);
   assert.ok(Math.abs(Date.parse(agora) - Date.now()) < 5000);
   assert.equal(falas[lugarDoMarco({ tipo: "ponta", quando: Date.parse(t1.desde) }, falas)]?.texto, "Criei a tarefa.", JSON.stringify([t1.estado, t1.desde, falas]));

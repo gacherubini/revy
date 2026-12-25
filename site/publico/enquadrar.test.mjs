@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-// O módulo importa o idioma do navegador; o recorte é conta pura, lida do próprio arquivo.
+// Module imports browser language; crop is pure math, read from own file.
 const fonte = (await import('node:fs')).readFileSync(new URL('./enquadrar.mjs', import.meta.url), 'utf8');
 const { recorte } = await import('data:text/javascript,' + encodeURIComponent(fonte.replace(/^import .*$/m, '')));
 

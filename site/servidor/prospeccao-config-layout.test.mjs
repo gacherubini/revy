@@ -1,5 +1,5 @@
-// O Configurar da Prospecção no navegador (/agente?id=vendas): as quatro linhas e o Avançado, com o servidor, o registro de
-// agentes e o banco de teste de verdade. Só o gateway é falso. Pula sem Chrome ou sem BRAIN_DB_URL_TESTE.
+// Prospecting Settings in browser (/agente?id=vendas): four lines and Advanced, with server, agent registry
+// and real test database. Only gateway fake. Skips without Chrome or BRAIN_DB_URL_TESTE.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -16,15 +16,15 @@ import { criarServidor } from "./server.mjs";
 import { AVISO_SEM_CHAVE_DOS_DOIS } from "../../ops/agente/modelo.mjs";
 
 const CHROME = encontrarChrome();
-// Fotos: PROSPECCAO_CONFIG_FOTOS=<pasta>.
+// Photos: PROSPECCAO_CONFIG_FOTOS=<folder>.
 const FOTOS = process.env.PROSPECCAO_CONFIG_FOTOS;
 const sem = { skip: semBanco || (!CHROME && "sem Chrome"), timeout: 60_000 };
 const cidade = (nome, lat = -29.9, lon = -51.1) => ({ nome, lat, lon });
 const nicho = (slug, nome, extra) => ({ slug, nome, canal: "whatsapp", buscas: [nome.toLowerCase()], cidades: [], entra: ["granito"], corta: [], ...extra });
 const BLOCO = { modelo: "claude-code-deepseek", ritmo: { whatsapp: { primeiroDia: 7 } }, respostasLigadas: false };
 
-// 3 nichos do WhatsApp (um com cidades próprias e molde, um com as do agente, um pausado), um do Instagram que não aparece
-// e as listas.
+// 3 WhatsApp niches (one with own cities and template, one with agent's, one paused), an Instagram one not shown
+// and lists.
 async function semear(banco) {
   await salvarNicho(banco, { agente: "vendas", nicho: nicho("marmoraria", "Marmoraria", { cidades: [cidade("Canoas"), cidade("Esteio")], profundidade: 1, notaMin: 4.5, molde: "loja-a" }), estado: "ativo" });
   await salvarNicho(banco, { agente: "vendas", nicho: nicho("moveis", "Móveis planejados"), estado: "ativo" });
@@ -59,9 +59,9 @@ async function abrir(t, { largura = 1440, altura = 900, tema = "light", dados = 
   t.after(() => ctx.close());
   ctx.setDefaultTimeout(8000);
   await ctx.addCookies([{ name: nome, value: valor, url }]);
-  await ctx.addInitScript((escolha) => { try { localStorage.setItem("revy-tema", escolha); } catch { /* sem armazenamento */ } }, tema);
-  // `antes[acao]` segura o pedido, `depois[acao]` segura a resposta; as ações em `falhar` respondem 503; `trocar[acao]`
-  // muda a resposta de verdade (o envio liberado ou não: no código ele é liberado desde 449e29f).
+  await ctx.addInitScript((escolha) => { try { localStorage.setItem("revy-tema", escolha); } catch { /* no storage */ } }, tema);
+  // `antes[acao]` holds request, `depois[acao]` holds answer; actions in `falhar` answer 503; `trocar[acao]`
+  // changes real answer (send released or not: in code released since 449e29f).
   const estado = { falhar: new Set(falhar), erros: [], pedidos: [], antes: {}, depois: {}, trocar: {} };
   const nova = async () => {
     const p = await ctx.newPage();
@@ -159,7 +159,7 @@ test("Envio liberado: ligar abre conversas novas, desligar só pausa as novas", 
   const envio = linha(p, "Envio"), chave = envio.getByRole("switch", { name: "Abrir conversas novas" });
   await envio.getByText("Quem já está conversando continua recebendo resposta.").waitFor();
   assert.equal(await chave.isEnabled(), true);
-  // O servidor de verdade recusaria ligar (a liberação é do código): a resposta é a de quem liberou.
+  // Real server would refuse turning on (release is code's): answer is that of who released.
   estado.trocar.controle = (c) => ({ ...c, liberado: true, envioLigado: true, pausado: false });
   await chave.click();
   await envio.getByText("Abrindo conversas novas").waitFor();
@@ -225,7 +225,7 @@ test("Preços: editar abre os campos na linha, os degraus acompanham e o Salvar 
   assert.equal(await precos.locator(".pc-mensal").textContent(), "Mensalidade de R$ 79. Entrada de 50% para começar.");
   await salvarPagina(p);
   assert.deepEqual(bloco().cobranca, { escada: [900, 800], mensalidade: 79, entradaPct: 50 });
-  // A escada crescente é recusada no campo dela, com a linha aberta.
+  // Growing ladder refused in its field, line open.
   await precos.getByLabel(/^Escada de preços/).fill("800, 900");
   await editar.click();
   await p.locator("#salvar-pc").click();
@@ -238,9 +238,9 @@ test("Avançado: modelo, fila, lojas por cidade e lembrete no Salvar da janela; 
   const av = await abrirAvancado(p);
   assert.equal(await p.getByRole("button", { name: /^Avançado/ }).getAttribute("aria-expanded"), "true");
   assert.ok(await av.getByLabel("Lojas por cidade em cada busca").isVisible());
-  // O mesmo menu do chat (decisão do dono, 20 dez): o DeepSeek salvo sem chave fica marcado, com o mesmo aviso do chat; o Ember,
-  // sem chave, aparece apagado e não dá para escolher. Nenhum texto cita o motor; o OpenCode só aparece no aviso,
-  // como o passo onde se conecta (decisão do dono, 24 dez).
+  // Same chat menu (owner decision, 20 Dec): DeepSeek saved without key stays checked, with same chat notice; Ember,
+  // without key, shows greyed and cannot be picked. No text cites engine; OpenCode only shows in notice,
+  // as step where connecting (owner decision, 24 Dec).
   assert.ok(await av.locator(".pc-campo .pc-dica", { hasText: AVISO_SEM_CHAVE_DOS_DOIS }).isVisible());
   assert.equal(await av.getByLabel("Conta do Claude").isVisible(), false, "o DeepSeek não usa conta");
   const botao = av.locator(".seletor-modelo .cv-seletor");
@@ -249,7 +249,7 @@ test("Avançado: modelo, fila, lojas por cidade e lembrete no Salvar da janela; 
   const menu = av.locator(".seletor-modelo .cv-menu");
   assert.deepEqual(await menu.locator(".cv-menu-texto b").allTextContents(), ["DeepSeek", "Ember", "Claude"]);
   assert.equal(await menu.locator('[data-modelo="claude-code-ember"]').getAttribute("aria-disabled"), "true");
-  // O marcado que não roda: o botão diz "Não conectado" e o menu não põe ✓ nele; o aviso da chave vem uma vez, embaixo dos dois.
+  // The checked one not running: button says "Não conectado" and menu puts no ✓ on it; key notice comes once, under both.
   assert.match(await botao.innerText(), /Não conectado/);
   assert.equal(await menu.locator('[data-modelo="claude-code-deepseek"] .cv-menu-certo').count(), 0);
   assert.deepEqual(await menu.locator(".cv-menu-aviso").allInnerTexts(), [AVISO_SEM_CHAVE_DOS_DOIS]);
@@ -261,7 +261,7 @@ test("Avançado: modelo, fila, lojas por cidade e lembrete no Salvar da janela; 
   assert.equal(await av.getByLabel("Cidades", { exact: true }).inputValue(), "Canoas, -29.9, -51.1\nPorto Alegre, -29.9, -51.1\nViamão, -29.9, -51.1");
   await menu.locator('[data-modelo="claude-code"]').click();
   assert.match(await botao.innerText(), /Claude/);
-  // Só as contas que existem no registro; sem a pessoal1 não há "a padrão", e a primeira já vem marcada.
+  // Only accounts existing in registry; without pessoal1 there is no "the default", and first comes checked.
   assert.deepEqual(await av.getByLabel("Conta do Claude").locator("option").allTextContents(), ["pessoal", "loja"]);
   assert.equal(await av.getByLabel("Conta do Claude").inputValue(), "pessoal");
   if (FOTOS) await av.screenshot({ path: join(FOTOS, "avancado-modelo-claude.png") });
@@ -270,7 +270,7 @@ test("Avançado: modelo, fila, lojas por cidade e lembrete no Salvar da janela; 
   await av.getByRole("switch", { name: "Só lojas com celular" }).click();
   await av.getByLabel("Lojas por cidade em cada busca").fill("5");
   await av.getByLabel("Dias até o lembrete").fill("2");
-  // A espera de gente antes de responder e o horário das respostas: em segundos e em horas, vindos do padrão.
+  // Person wait before answering and reply hours: in seconds and hours, from default.
   assert.deepEqual([await av.getByLabel("Pelo menos (segundos)").inputValue(), await av.getByLabel("No máximo (segundos)").inputValue()], ["20", "45"]);
   assert.deepEqual([await av.getByLabel("Responde a partir das (hora)").inputValue(), await av.getByLabel("Responde até as (hora)").inputValue()], ["8", "22"]);
   await av.getByLabel("No máximo (segundos)").fill("60");
@@ -288,7 +288,7 @@ test("Avançado: modelo, fila, lojas por cidade e lembrete no Salvar da janela; 
   assert.deepEqual([l.franquias, l.regiao, l.cidades.length], [["Rede Exemplo", "Outra Rede"], ["Canoas", "Porto Alegre"], 3]);
   assert.deepEqual(estado.pedidos, [["listas", { listas: { franquias: ["Rede Exemplo", "Outra Rede"] } }]]);
 
-  // A recusa de um campo do Avançado com ele fechado: abre e aponta.
+  // Refusal of an Advanced field while closed: opens and points.
   await av.getByLabel("Lojas por cidade em cada busca").fill("99");
   await p.getByRole("button", { name: /^Avançado/ }).click();
   await p.locator("#salvar-pc").click();
@@ -352,7 +352,7 @@ test("390, 768 e 1440 px: nada rola para o lado nem sai do cartão, com o Avanç
     const medida = await p.evaluate(() => {
       const caixa = document.querySelector(".pc-tela").getBoundingClientRect();
       const fora = [...document.querySelectorAll(".pc-tela *")].filter((e) => e.offsetParent && (e.getBoundingClientRect().right > caixa.right + 1 || e.getBoundingClientRect().left < caixa.left - 1)).map((e) => `${e.tagName}.${e.className}`);
-      // A chave e o "edite aqui" dentro da frase têm tamanho próprio; o resto é alvo de dedo.
+      // Switch and "edit here" inside sentence have own size; rest is finger target.
       const baixos = [...document.querySelectorAll(".pc-tela button, .pc-tela select, .pc-tela input:not([type=checkbox])")].filter((e) => e.offsetParent && !e.matches(".troca, .pc-link") && e.getBoundingClientRect().height < 40).map((e) => e.textContent || e.id);
       return { rola: document.documentElement.scrollWidth - innerWidth, fora, baixos };
     });

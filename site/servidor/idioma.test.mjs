@@ -10,7 +10,7 @@ import { FASES, LI, LINHAS, comecoDaRapida } from '../../ops/esteira/voz.mjs';
 import { fraseDoLimite } from '../../ops/claude-code/fluxo.mjs';
 import { DICA_LOGIN_APP } from '../../ops/claude-code/login.mjs';
 import { CONECTE_PELO_APP, FALTA_CHAVE_PELO_APP } from '../../ops/agente/modelo.mjs';
-import '../../desktop/paginas/textos.js'; // põe RevyTextos no globalThis
+import '../../desktop/paginas/textos.js'; // puts RevyTextos on globalThis
 import { limiteEmIngles } from '../publico/idiomas/en-agente.mjs';
 import { cookieDoIdioma, idiomaDoPedido, traduzirFrase, traduzirHtml, traduzirResposta } from './idioma.mjs';
 
@@ -91,7 +91,7 @@ test('a resposta da API sai traduzida, e o dado da pessoa fica como está', () =
   const card = { passos: [{ texto: 'Entrou na main.' }] };
   assert.deepEqual(traduzirResposta('en', '/api/esteira/x', card), card);
   assert.equal(traduzirResposta('pt', '/api/estado', card), card);
-  // O motivo do card travado é frase do painel, com a falta da etapa dentro; o resto do card segue como está.
+  // Stuck card reason is dashboard sentence, with stage lack inside; rest of card goes as is.
   const travado = { titulo: 'falta o qa.md', estado: 'travou', motivo: 'A etapa qa não fechou duas vezes: falta o qa.md.' };
   assert.deepEqual(traduzirResposta('en', '/api/esteira/cards', { cards: [travado] }), { cards: [{ ...travado, motivo: 'The qa stage failed to finish twice: qa.md is missing.' }] });
   const naFila = { estado: 'na-fila', motivo: 'limite da conta x' };
@@ -113,12 +113,12 @@ test('o que o servidor grava na conversa tem inglês: todo nome de passo, fase e
   assert.deepEqual(falta, []);
   assert.equal(traduzDado('O teste achou 3 problemas. Voltei para arrumar.'), 'Testing found 3 problems. I went back to fix them.');
   assert.equal(traduzDado('Sobe às 14:10.'), 'Goes live at 14:10.');
-  // O dia que o servidor escreveu em português troca de ordem dentro da frase traduzida; o texto da pessoa, não.
+  // Day server wrote in Portuguese swaps order inside translated sentence; person's text, not.
   assert.equal(traduzDado('Li. Bati o limite de uso. Volto em 25/12 às 14:10 e já te respondo.'), "Got it. I hit the usage limit. I'll be back on 12/25 at 14:10 and will answer you then.");
   assert.equal(traduzirFrase('en', 'Paradas desde 25/12, 11:15. Reinicie o Revy Agents.'), 'Stopped since 12/25, 11:15. Restart Revy Agents.');
   assert.equal(traduzirFrase('pt', 'Paradas desde 25/12, 11:15. Reinicie o Revy Agents.'), 'Paradas desde 25/12, 11:15. Reinicie o Revy Agents.');
   assert.equal(traduzirFrase('en', 'Jantar 25/12, 11:15'), 'Jantar 25/12, 11:15');
-  // O valor que é palavra do painel também muda de língua; o que é nome da pessoa, não.
+  // Value that is dashboard word also changes language; what is person name, not.
   assert.equal(traduzDado(LINHAS.sensivel('login e senha, permissões e banco')), "This touches login and passwords, permissions and the database. I'll check it more carefully.");
   for (const [pt, ingles] of [['Médio', 'medium'], ['Muito alto', 'very high'], ['Sem raciocínio', 'no reasoning']]) assert.equal(traduzDado(`Esforço trocado para ${pt}; vale a partir da próxima etapa.`), `Effort changed to ${ingles}; applies from the next stage.`);
   assert.equal(traduzDado(LI.atrasDe('Trocar o banco e o login')), "Got it. I'll start as soon as Trocar o banco e o login finishes.");
@@ -137,12 +137,12 @@ test('toda recusa, trava e aviso da esteira que chega à tela tem inglês', () =
   const falta = [], raiz = join(PUBLICA, '../..');
   for (const f of ['ops/esteira/esteira.mjs', 'ops/esteira/config.mjs', 'ops/esteira/repo-novo.mjs', 'ops/esteira/nivel.mjs', 'site/servidor/esteira.mjs']) {
     const fonte = readFileSync(join(raiz, f), 'utf8');
-    // O que vai em erro(4xx, …), travar(…, …), avisarSoNoCard/avisarUmaVez(…, …) e no `texto` de um aviso: a frase ali mesmo ou a constante dela.
+    // What goes in erro(4xx, …), travar(…, …), avisarSoNoCard/avisarUmaVez(…, …) and notice `texto`: sentence right there or its constant.
     const TEXTO = '("(?:[^"\\\\]|\\\\.)+"|`(?:[^`$]|\\$\\{[^}]*\\})+`|[A-Z][A-Z_]{4,})';
     const onde = [`erro\\(\\d{3}, ${TEXTO}`, `(?:travar|travarSemChecagem|avisarSoNoCard|avisarUmaVez)\\([\\w.]+, ${TEXTO}`, `"aviso", \\{ texto: ${TEXTO}`, `exigirEstado\\([^)]*, ${TEXTO}\\)`];
     for (const re of onde) for (const [, achado] of fonte.matchAll(new RegExp(re, 'g'))) {
       const nome = /^[A-Z_]+$/.test(achado) ? new RegExp(`const ${achado} = (?:\\([^)]*\\) => )?("(?:[^"\\\\]|\\\\.)+"|\`[^\`]+\`)`).exec(fonte)?.[1] : achado;
-      if (!nome) continue; // vem de outro arquivo
+      if (!nome) continue; // comes from another file
       const frase = (nome[0] === '"' ? JSON.parse(nome) : nome.slice(1, -1)).replace(/\$\{[^}]*\}/g, 'x');
       if (/\p{L}{3}/u.test(frase) && traduzirFrase('en', frase) === frase) falta.push(`${f}: ${frase}`);
     }
@@ -173,7 +173,7 @@ test('recusa de projeto, agente e login, e o aviso de modelo que falta, têm ing
 });
 
 test('a fala do agente volta como foi escrita, nos dois motores, mesmo igual a uma frase do painel', () => {
-  // O salvar da conversa acha a mensagem no banco pelo texto: traduzida no caminho, ela entraria repetida.
+  // Saving conversation finds message in database by text: translated on the way, it would enter repeated.
   const frase = Object.keys(EN_SERVIDOR).find((f) => !f.includes('{'));
   for (const rota of ['/api/agente/mensagem', '/api/claude-code/mensagem']) assert.equal(traduzirResposta('en', rota, { mensagem: frase }).mensagem, frase, rota);
 });
@@ -187,7 +187,7 @@ test('o aviso de limite da assinatura sai em inglês em toda variação, com a d
     assert.equal(traduzirFrase('en', pt), ingles, pt);
     assert.equal(traduzirResposta('en', '/api/claude-code/mensagem', { erro: pt }).erro, ingles);
     assert.deepEqual(traduzirResposta('en', '/api/agente/andamento', { falhas: [{ conversa: 'c', motivo: pt }] }).falhas, [{ conversa: 'c', motivo: ingles }]);
-    // Já gravado na conversa em português: quem traduz é a tela.
+    // Already written in conversation in Portuguese: screen translates.
     assert.equal(limiteEmIngles(pt), ingles, pt);
     assert.equal(traduzirFrase('pt', pt), pt);
   }

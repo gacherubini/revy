@@ -1,11 +1,11 @@
-// A tela com o <html lang="en-US">: o que o servidor grava em português (a chave da resposta, o rótulo da opção) sai em inglês
-// só no desenho, e o que volta para o servidor é o texto como foi gravado.
+// Screen with <html lang="en-US">: what server writes in Portuguese (answer key, option label) comes out in English
+// only in drawing, and what returns to server is text as stored.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 
 globalThis.document = { documentElement: { lang: 'en-US', dataset: {} } };
-// No navegador os dicionários vêm de /idiomas/…; aqui, da pasta ao lado.
+// In browser dictionaries come from /idiomas/…; here, from folder beside.
 registerHooks({ resolve: (s, c, proximo) => proximo(s.startsWith('/idiomas/') ? new URL(`.${s}`, import.meta.url).href : s === '/galaxia.mjs' ? new URL('./galaxia.mjs', import.meta.url).href : s, c) });
 
 const { resumoDaConta } = await import('./claude-contas.js');

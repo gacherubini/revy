@@ -1,5 +1,5 @@
-// O turno do Claude Code de um agente que não vê todos os projetos: worktree recortada, terminal só na caixa (ou nenhum) e parada
-// quando ele perde um projeto. Ciclo e git de verdade; o `claude` é falso. Quem vê todos recebe exatamente o de antes.
+// Claude Code turn of an agent not seeing all projects: trimmed worktree, terminal only in box (or none) and stopping
+// when it loses a project. Real cycle and git; `claude` fake. Who sees all gets exactly as before.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -36,7 +36,7 @@ function montar(t, { caixa = true, terminal = true, rodar = async () => ({}) } =
   return { tmp, raiz, reposDir, cc, chamadas, enviar };
 }
 const barra = (p) => p.replaceAll('\\', '/');
-// Um clone de outro repo, já com o origin que o servidor confere; o fetch lê dele mesmo, sem rede.
+// A clone of another repo, already with origin server checks; fetch reads from itself, without network.
 function repo(reposDir, nome, url) {
   const dir = join(reposDir, nome); mkdirSync(dir); git(dir, 'init', '-q', '-b', 'main'); git(dir, 'config', 'user.email', 'a@x.invalid'); git(dir, 'config', 'user.name', 'a');
   grava(dir, 'a.txt', 'a'); git(dir, 'add', '-A'); git(dir, 'commit', '-q', '-m', 'a'); git(dir, 'remote', 'add', 'origin', url);
@@ -103,7 +103,7 @@ test('o que a caixa deixa vazio na worktree não vira commit nem aviso, no brain
   const { raiz, reposDir, enviar } = montar(t, { rodar: (o) => {
     for (const n of ['HEAD', '.bashrc', '.gitconfig', '.gitmodules', '.mcp.json', '.profile', '.zshrc']) writeFileSync(join(o.cwd, n), '');
     rmSync(join(o.cwd, '.git'), { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }); grava(o.cwd, '.git/config', 'nada que preste');
-    grava(o.cwd, '.claude/.cc-writes/x', 'meio'); grava(o.cwd, '.claude/loop.md', ''); grava(o.cwd, '.git.claude-sandbox-quarantine-c4e60b7893dc', 'x'); // no Linux, ela também troca o .git que não reconhece
+    grava(o.cwd, '.claude/.cc-writes/x', 'meio'); grava(o.cwd, '.claude/loop.md', ''); grava(o.cwd, '.git.claude-sandbox-quarantine-c4e60b7893dc', 'x'); // on Linux, it also swaps the .git it does not recognize
     grava(o.cwd, existsSync(join(o.cwd, 'Projects')) ? 'Projects/obra/nota.md' : 'nota.md', 'ok\n');
   } });
   const dir = repo(reposDir, 'app', 'https://github.com/ana/app.git');
@@ -143,11 +143,11 @@ test('clone do brain: o restrito não abre; outro repo ele abre com a caixa, e o
 
 test('clone do brain com o remoto escrito de outro jeito, renomeado, ou de um fork: o restrito também não abre', async (t) => {
   const { raiz, reposDir, chamadas, enviar } = montar(t);
-  git(raiz, 'remote', 'add', 'origin', 'git@github-cerebro:ana/meu-brain.git'); // apelido do ssh, uma chave por repo
+  git(raiz, 'remote', 'add', 'origin', 'git@github-cerebro:ana/meu-brain.git'); // ssh alias, one key per repo
   const clonar = (nome, url) => { git(raiz, 'clone', '-q', '--no-local', raiz, join(reposDir, nome)); git(join(reposDir, nome), 'remote', 'set-url', 'origin', url); };
   clonar('copia', 'https://github.com/ana/meu-brain.git');
   clonar('antigo', 'https://github.com/bia/outro-nome.git');
-  // Sem a história (clone raso), vale o dono e o nome.
+  // Without history (shallow clone), owner and name count.
   mkdirSync(join(reposDir, 'raso')); git(join(reposDir, 'raso'), 'init', '-q', '-b', 'main'); git(join(reposDir, 'raso'), 'remote', 'add', 'origin', 'https://github.com/Ana/Meu-Brain');
   definirAcesso(raiz, 'zelador', ['obra']);
   for (const nome of ['copia', 'antigo', 'raso']) await assert.rejects(enviar('zelador', randomUUID(), { texto: `no repo ${nome}, arruma o readme` }), (e) => e.status === 403 && /não abre o repositório do brain/.test(e.message), nome);

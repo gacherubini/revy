@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 
-// tema.js é script clássico no <head>: roda num contexto com documento, localStorage e botões de mentira.
+// tema.js is classic script in <head>: runs in context with fake document, localStorage and buttons.
 const CODIGO = readFileSync(new URL('./tema.js', import.meta.url), 'utf8');
 
 function botao(passo) {
@@ -64,7 +64,7 @@ test('a barra lateral recolhida volta recolhida antes da primeira pintura; sem e
   assert.ok(abrir(undefined, 'fechada').classes.has('sb-fechada'));
   assert.ok(!abrir().classes.has('sb-fechada'));
   assert.ok(!abrir(undefined, 'aberta').classes.has('sb-fechada'));
-  // A página que pede largura abre com ela recolhida em tela estreita, a não ser que a pessoa a tenha aberto.
+  // Page asking width opens with it collapsed on narrow screen, unless person opened it.
   const quadro = (barra, largura) => abrir(undefined, barra, { largura, fina: 1500 }).classes.has('sb-fechada');
   assert.deepEqual([quadro(undefined, 1440), quadro('aberta', 1440), quadro(undefined, 1635), quadro('fechada', 1635)], [true, false, false, true]);
 });

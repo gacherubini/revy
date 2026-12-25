@@ -1,6 +1,6 @@
-// Monitor no navegador, com o servidor de verdade e as respostas inventadas de monitor-fixture.mjs: quem vê, a mudança de
-// lugar (era aba de Ajustes), as abas e os filtros no endereço, o gráfico no mouse e no teclado, os erros e os passos.
-// FOTOS=<pasta> guarda os prints.
+// Monitor in browser, with real server and invented answers of monitor-fixture.mjs: who sees, move
+// (was Settings tab), tabs and filters in address, chart by mouse and keyboard, errors and steps.
+// FOTOS=<folder> keeps screenshots.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
@@ -24,7 +24,7 @@ async function servidor(t, { idioma = 'pt' } = {}) {
   await mkdir(join(raiz, 'config'), { recursive: true }); await mkdir(join(raiz, 'estado'), { recursive: true }); await writeFile(join(raiz, '.env'), '');
   await writeFile(join(raiz, 'config', 'cliente.json'), JSON.stringify({ idioma, modulos: { pessoas: true, rotinas: true } }));
   const en = idioma === 'en';
-  // Dona Horta foi criada pela pessoa: a tela não conhece o nome dela.
+  // Dona Horta was created by person: screen does not know her name.
   await writeFile(join(raiz, 'config', 'agentes.json'), JSON.stringify({ agentes: { revy: { nome: 'Revy' }, desenvolvedor: { nome: en ? 'Developer' : 'Desenvolvedor', personagem: 'trabalho' }, divulgacao: { nome: en ? 'Promotion' : 'Divulgação', personagem: 'divulgacao' }, horta: { nome: 'Dona Horta', personagem: 'saude' } } }));
   await writeFile(arquivoPessoas(raiz), JSON.stringify({ bruno: { dono: true, nome: 'Bruno Lima' }, clara: { dono: true, nome: 'Clara Souza' } }));
   definirSenha(raiz, 'bruno', 'senha-do-bruno-123');
@@ -36,10 +36,10 @@ async function servidor(t, { idioma = 'pt' } = {}) {
   return { raiz, url, cookie, ler: (rota) => fetch(url + rota, { headers: { cookie }, redirect: 'manual' }) };
 }
 
-// Nas rotas do Monitor o servidor só traduz `erro`: nome de ferramenta, motivo e título saem como estão, e quem traduz é a tela.
+// On Monitor routes server only translates `erro`: tool name, reason and title go as is, screen translates.
 const soOErro = (v) => JSON.parse(JSON.stringify(v), (k, x) => (k === 'erro' && typeof x === 'string' ? traduzirFrase('en', x) : x));
 
-// `mock` troca a resposta de uma rota: recebe a consulta e devolve o JSON (ou { status, json }).
+// `mock` swaps a route answer: gets query and returns JSON (or { status, json }).
 async function subir(t, { idioma = 'pt', largura = 1440, altura = 900, tema = 'light', rota = '/monitor', mock = {} } = {}) {
   const { url, cookie } = await servidor(t, { idioma }), [name, value] = cookie.split('=');
   navegador ??= await chromium.launch({ executablePath: CHROME, headless: true });
@@ -97,7 +97,7 @@ test('o endereço antigo, em Ajustes, leva ao Monitor; Ajustes não tem mais a a
     await p.waitForURL((u) => u.pathname === '/monitor');
     assert.equal(await rota(p), novo, antigo);
   }
-  // Com Ajustes já aberto, trocar só o # também leva.
+  // With Settings open, changing only # also goes.
   await p.goto(p.url0 + '/ajustes'); await p.locator('.aj-folha .aj-cartao').first().waitFor();
   await p.evaluate(() => { location.hash = '#monitor/saude'; });
   await p.waitForURL((u) => u.pathname === '/monitor');
@@ -163,7 +163,7 @@ test('o gráfico no teclado: um ponto de parada, setas, Home, End, Enter escolhe
   await p.keyboard.press('Escape'); await p.locator('.mo-chip').waitFor({ state: 'detached' });
   assert.equal(await onde(), '4');
   await p.keyboard.press('Home'); assert.equal(await onde(), '0');
-  // No mouse a dica fica dentro do cartão do gráfico, sem cobrir os cartões de cima.
+  // On mouse, tooltip stays inside chart card, not covering cards above.
   await p.locator('.mo-col').nth(6).hover();
   const [d, g] = [await dica.boundingBox(), await p.locator('.mo-dois > .mo-cx').first().boundingBox()];
   assert.ok(d.y >= g.y && d.x >= g.x && d.x + d.width <= g.x + g.width, JSON.stringify({ d, g }));
@@ -208,7 +208,7 @@ test('Erros: o que falhou, em quem, quantas vezes, desde quando, o motivo e um b
   const linha = p.locator('.mo-erros > li');
   assert.match(await linha.first().innerText(), /Olhando o GitHub\s+Desenvolvedor, ferramenta\s+24 de dez\., 13:20\s+desde 18\/12\s+41×\s+Ver os passos\s+Reconectar/);
   assert.match(await linha.nth(1).innerText(), /Conferir os posts\s+Divulgação, rotina\s+O modelo demorou demais\./);
-  // A rotina que caiu por outra causa tem o botão da causa, e o nome dela leva à rotina.
+  // Routine that fell for another cause has cause button, and its name leads to routine.
   assert.equal(await linha.nth(2).locator('b a').getAttribute('href'), '/rotinas?id=r4');
   assert.equal(await linha.nth(1).locator('b a').count(), 0, 'o botão já abre a rotina');
   assert.match(await linha.last().innerText(), /A cópia de segurança falhou/);
@@ -251,7 +251,7 @@ test('Ver os passos: o tempo de cada um, o que falhou, "Abrir conversa" só com 
   assert.equal(await p.locator('#dlg-passos .mo-bt.cheio').count(), 0, 'sem conversa, sem o botão');
   assert.equal(await p.locator('#dlg-passos h2').textContent(), 'Uma conexão falhou');
   await p.keyboard.press('Escape');
-  // Em Erros, as vezes guardadas passam uma a uma; a que perdeu os passos e a que não existe mais dizem isso.
+  // In Errors, stored times pass one by one; one that lost steps and one gone say so.
   await p.click('#aba-erros'); await pronta(p, 'erros');
   await p.locator('.mo-erros [data-foco="passos:3"]').click(); await p.locator('.mo-passos').waitFor();
   assert.equal(await p.locator('.mo-outras span').textContent(), '1 de 3');
@@ -346,7 +346,7 @@ test('em inglês não sobra português na tela, nas abas nem na janela', sem, as
   assert.equal(await p.locator('.mo-frase p').textContent(), '26 of 437 answers failed, 24 of them on Tuesday, Dec 22.');
   assert.deepEqual(await p.locator('.mo-tile > span').allTextContents(), ['Answers', 'Usual time', 'Failed', 'Spent']);
   assert.equal(await p.locator('.mo-tile[data-medida="custo"] strong').textContent(), '$4.07');
-  // Nome de rotina e de agente é da pessoa e fica como ela escreveu.
+  // Routine and agent name is person's and stays as they wrote.
   const PT = /[ãõçáéíóúâêô]|\b(resposta|falh|passos|ferramenta|rotina|desde|vezes|dias|hoje|pensando|levou)/i;
   const visivel = (s) => p.locator(s).evaluate((el) => { const c = el.cloneNode(true); for (const x of c.querySelectorAll('.mo-rotinas .mo-nome, .mo-oque q, h2 b, pre')) x.remove(); return `${c.innerText} ${[...c.querySelectorAll('[aria-label],[title]')].map((x) => `${x.getAttribute('aria-label') ?? ''} ${x.getAttribute('title') ?? ''}`).join(' ')}`; });
   assert.doesNotMatch(await visivel('#mo-geral'), PT);
@@ -360,8 +360,8 @@ test('em inglês não sobra português na tela, nas abas nem na janela', sem, as
   assert.deepEqual(p.erros, []);
 });
 
-// O alinhamento medido com as caixas de verdade: cada grupo é uma lista de números que têm de ser o mesmo, com meio pixel
-// de folga. Roda dentro da página; linha de base é o pé de um nada posto no começo do texto.
+// Alignment measured with real boxes: each group is number list that must be equal, with half pixel
+// slack. Runs inside page; baseline is bottom of nothing placed at text start.
 const medir = () => {
   const caixa = (e) => e.getBoundingClientRect(), folha = [...document.querySelectorAll('.mo-folha')].find((f) => !f.hidden && f.getClientRects().length);
   const ver = (s, r = folha) => [...r.querySelectorAll(s)].filter((e) => e.getClientRects().length);
@@ -370,7 +370,7 @@ const medir = () => {
   const linha1 = (e) => { const s = getComputedStyle(e); return caixa(e).top + parseFloat(s.paddingTop) + parseFloat(s.lineHeight) / 2; }, meio = (e) => caixa(e).top + caixa(e).height / 2;
   const miolo = document.querySelector('.mo .aj-miolo'), m = caixa(miolo), s = getComputedStyle(miolo), L = m.left + parseFloat(s.paddingLeft), R = m.right - parseFloat(s.paddingRight);
   const abas = document.querySelector('.mo-abas'), agente = document.querySelector('#mo-agente'), g = {}, por = (nome, ...v) => (g[nome] ??= []).push(...v);
-  // As duas bordas: título, abas, filtros e todo bloco da folha.
+  // Both borders: title, tabs, filters and every sheet block.
   por('borda esquerda', L, texto(document.querySelector('.mo h1')).left, caixa(abas.firstElementChild).left + abas.scrollLeft);
   por('borda direita', R);
   if (agente.getClientRects().length) por('borda direita', caixa(agente).right);
@@ -378,19 +378,19 @@ const medir = () => {
     if (e.matches('.mo-fontes')) { por('borda esquerda', caixa(e.firstElementChild).left); continue; }
     por('borda esquerda', caixa(e.matches('.mo-frase') ? e.firstElementChild : e).left); por('borda direita', caixa(e).right);
   }
-  // Dentro de cada cartão: a mesma margem dos dois lados e o título na mesma linha de base.
+  // Inside each card: same margin both sides and title on same baseline.
   const cartoes = ver('.mo-cx,.aj-cartao');
   for (const c of cartoes) {
     const q = caixa(c);
     for (const e of ver('h2,.mo-tile>span,li,.aj-linha,.mo-rola', c)) por('margem', (e.matches('h2,span') ? texto(e) : caixa(e)).left - q.left);
     for (const e of ver('.mo-ver,.mo-lado-texto,header .aj-valor', c)) if (!e.matches('.mo-lista+.mo-ver')) por('margem', q.right - texto(e).right);
     for (const e of ver('li,.aj-linha,.mo-mini,.mo-grafico', c)) por('margem', q.right - caixa(e).right);
-    // A caixa do texto em SVG é arredondada para cima: meio pixel a mais aqui.
+    // SVG text box rounded up: half pixel more here.
     for (const v of ver('.mo-grafico', c)) for (const e of ver('text', v)) { por('gráfico: nada passa da margem', Math.min(0, caixa(e).left - caixa(v).left), Math.max(0, caixa(e).right - caixa(v).right - 0.5)); if (e.getAttribute('x') === '0') por('margem', caixa(e).left - q.left); }
     for (const e of ver('h2,.mo-ver,.mo-lado-texto,header .aj-valor', c)) if (!e.matches('.mo-lista+.mo-ver')) por('linha do título', base(e) - q.top);
   }
   for (const t of ver('.mo-tile')) for (const x of ['span', 'strong', '.mo-mini', 'em']) for (const e of ver(x, t)) por(`número: ${x}`, caixa(e).top - caixa(t).top);
-  // A grade de três colunas do gráfico e da fileira, e as linhas dos três cartões na mesma altura.
+  // Three-column grid of chart and row, and lines of three cards at same height.
   const [dois, tres] = [ver('.mo-dois>.mo-cx').map(caixa), ver('.mo-fileira>.mo-cx')];
   if (tres.length === 3 && caixa(tres[0]).top === caixa(tres[2]).top) {
     por('coluna do meio', dois[0].right, caixa(tres[1]).right); por('coluna da direita', dois[1].left, caixa(tres[2]).left);
@@ -398,14 +398,14 @@ const medir = () => {
     for (const c of tres) ver('li', c).forEach((l, i) => por(`linha ${i + 1} da fileira`, meio(l.querySelector('.mo-nome')), meio(l.querySelector('.mo-dias,b'))));
   }
   for (const l of ver('.mo-barras li')) { const b = caixa(l.querySelector('.mo-trilho')); por('barra: começo', b.left - caixa(l).left, caixa(l.querySelector('.mo-nome')).left - caixa(l).left); por('barra: fim', b.right - caixa(l).right, texto(l.querySelector('b')).right - caixa(l).right); }
-  // Falhas: rosto, texto, conta e as duas colunas de botão.
+  // Failures: face, text, count and two button columns.
   for (const [onde, titulo] of [['.mo-falhas', 'b'], ['.mo-erros', '.mo-oque>b']]) for (const l of ver(`${onde}>li`)) {
     const c = caixa(l), b = l.querySelector(titulo), rosto = l.firstElementChild, vezes = l.querySelector('.mo-vezes'), quando = l.querySelector('time'), nome = (x) => `${onde} ${x}`;
     por(nome('rosto'), caixa(rosto).left - c.left); por(nome('texto'), texto(b).left - c.left); por(nome('vezes'), texto(vezes).right - c.left);
     por(nome('linha de base'), base(vezes) - base(b)); if (quando && folha.clientWidth > 640) { por(nome('linha de base'), base(quando) - base(b)); por(nome('quando'), texto(quando).left - c.left); }
     if (onde === '.mo-falhas') por(nome('rosto na primeira linha'), meio(rosto) - linha1(b), 0);
     const p = l.querySelector('.mo-bt:not(.cheio)'), f = l.querySelector('.mo-bt.cheio');
-    // Em par, cada um na coluna dele; sozinho, o botão encosta na borda como o par, sem buraco à direita.
+    // In pair, each in its column; alone, button touches edge like pair, no hole on right.
     if (p && f) { por(nome('passos'), caixa(p).left - c.left); por(nome('passos: largura'), caixa(p).width); por(nome('resolve'), caixa(f).left - c.left); por(nome('resolve: largura'), caixa(f).width); }
     if (p ?? f) por(nome('botão até a borda'), c.right - caixa(f ?? p).right, 0);
     if ((p ?? f) && !(p && f)) por(nome('sozinho'), caixa(p ?? f).left - c.left);
@@ -436,7 +436,7 @@ test('tudo alinhado: as bordas, a margem dos cartões, as colunas de Erros e as 
     };
     const margens = [await conferir('geral', ['margem', 'linha do título', 'número: em', 'barra: fim', '.mo-falhas botão até a borda', ...(largura >= 1280 ? ['coluna do meio', 'linha 1 da fileira', 'linha 4 da fileira'] : [])])];
     await p.click('[data-periodo="30"]'); await p.waitForFunction(() => document.querySelectorAll('.mo-col').length === 30); await conferir('geral, 30 dias', ['gráfico: nada passa da margem']);
-    // O cartão escolhido tem contorno grosso, e nada dentro dele anda; a frase de baixo cabe numa linha só.
+    // Chosen card has thick outline, and nothing inside moves; sentence below fits one line.
     const altos = await p.locator('.mo-tile em').evaluateAll((l) => l.map((e) => e.getBoundingClientRect().height)); assert.deepEqual(altos, [20, 20, 20, 20], `${largura} ${idioma}`);
     for (const aba of ['erros', 'consumo', 'saude', 'atividade']) {
       await p.evaluate((a) => document.getElementById(`aba-${a}`).click(), aba); await pronta(p, aba);
@@ -459,7 +459,7 @@ test('cabe na tela sem sobra para o lado, nos dois temas, do celular ao monitor 
       if (aba !== 'geral') continue;
       const alturas = await p.locator('.mo-fileira > .mo-cx').evaluateAll((l) => l.map((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.height)]; }));
       if (largura >= 1280) assert.equal(new Set(alturas.map(String)).size, 1, `${largura}: ${JSON.stringify(alturas)}`);
-      // Nada escapa do próprio cartão (número grande contra a miniatura, botões, nomes compridos).
+      // Nothing escapes own card (big number against miniature, buttons, long names).
       const fora = await p.evaluate(() => [...document.querySelectorAll('#mo-geral .mo-cx')].flatMap((c) => { const r = c.getBoundingClientRect(); return [...c.querySelectorAll('strong,.mo-bt,.mo-mini,.mo-nome,.mo-dias,b')].filter((x) => { const q = x.getBoundingClientRect(); return q.width && (q.right > r.right - 8 || q.left < r.left + 8); }).map((x) => x.className || x.tagName); }));
       assert.deepEqual(fora, [], `em ${largura}`);
     }

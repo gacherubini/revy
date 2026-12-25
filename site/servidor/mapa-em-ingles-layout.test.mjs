@@ -1,5 +1,5 @@
-// O mapa com o painel em inglês, no Chrome de verdade: a etiqueta de cada conexão e de cada rotina sai em inglês, e o que não
-// está configurado segue apagado (a tela compara o valor do servidor, que é em português).
+// Map with dashboard in English, on real Chrome: each connection and routine label comes out in English, and what is not
+// configured stays greyed (screen compares server value, which is in Portuguese).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';

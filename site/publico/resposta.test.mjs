@@ -33,7 +33,7 @@ test('agente-api: a frase do painel, ou a do túnel quando não foi ele que resp
   await assert.rejects(pegar('/api/x'), (e) => e.status === 0 && e.message === 'O painel não respondeu.');
 });
 
-// entrar.js fica fora: é a página de quem ainda não entrou, sem as frases traduzidas.
+// entrar.js stays out: page of who has not entered, without translated sentences.
 test('nenhuma tela lê a página de erro do túnel como um objeto vazio', () => {
   const pasta = import.meta.dirname, vazias = [];
   for (const f of readdirSync(pasta).filter((f) => /\.m?js$/.test(f) && !f.endsWith('.test.mjs') && f !== 'entrar.js'))

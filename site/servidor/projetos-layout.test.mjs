@@ -1,6 +1,6 @@
-// A página Projetos no servidor de verdade: cabe em 1440, 390 e 320 (claro e escuro, PT e EN), os fluxos inteiros
-// e o que aparece enquanto o servidor demora, falha ou não responde.
-// FOTOS=<pasta> guarda as fotos dos estados.
+// Projects page on real server: fits 1440, 390 and 320 (light and dark, PT and EN), whole flows
+// and what shows while server is slow, fails or does not answer.
+// FOTOS=<folder> keeps state photos.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -19,7 +19,7 @@ const fechada = (p) => p.waitForFunction(() => !document.querySelector('dialog[o
 const esperar = async (vale, ms = 9000) => { for (const fim = Date.now() + ms; !(await vale());) { assert.ok(Date.now() < fim, 'não aconteceu a tempo'); await new Promise((ok) => setTimeout(ok, 50)); } };
 const abrirProjeto = async (p, slug = 'revy') => { await p.click(`.proj[data-v="${slug}"]`); await p.waitForSelector('.tela:not(.esqueleto) .quadros'); };
 
-// Nada passa da largura da tela, nem na página nem dentro da janela aberta.
+// Nothing passes screen width, neither page nor open window.
 async function cabe(p, onde) {
   const fora = await p.evaluate(() => {
     const largura = document.documentElement.clientWidth, d = document.querySelector('dialog[open]'), raiz = d ?? document.querySelector('main');
@@ -33,7 +33,7 @@ async function cabe(p, onde) {
   });
   assert.deepEqual(fora, [], onde);
 }
-// Quadros na mesma linha começam e terminam juntos.
+// Frames on same line start and end together.
 const caixas = (p, sel) => p.locator(sel).evaluateAll((es) => es.map((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.x), Math.round(r.y), Math.round(r.right), Math.round(r.bottom)]; }));
 
 for (const [largura, altura, tema, idioma] of [[1440, 900, 'dark', null], [1440, 900, 'light', 'en'], [390, 844, 'light', null], [390, 844, 'dark', 'en'], [320, 700, 'dark', null], [320, 700, 'light', 'en']]) {
@@ -64,7 +64,7 @@ for (const [largura, altura, tema, idioma] of [[1440, 900, 'dark', null], [1440,
       await p.click(sel);
       await p.waitForSelector('dialog[open] :is(.lista, .elenco, textarea, .cara)');
       await cabe(p, n); await foto(p, nome(n));
-      // alvo de toque: todo botão da janela tem 44px de um lado ou de outro (a bolinha estende o alvo por fora)
+      // touch target: every window button has 44px one side or other (dot extends target outward)
       const pequenos = await p.locator('dialog[open] :is(button, a.cf-bt):not(.bola):visible').evaluateAll((es) => es.filter((e) => e.getBoundingClientRect().height < 39.5).map((e) => e.outerHTML.slice(0, 80)));
       assert.deepEqual(pequenos, [], `alvos em ${n}`);
       await p.keyboard.press('Escape'); await fechada(p);
@@ -198,7 +198,7 @@ test('pendências e memória: anotar com data, resolver com Desfazer, e o sim do
   assert.equal(await linha.count(), 1);
   assert.equal(pedidos.filter((x) => x.rota === '/api/projetos/fato-acao').length, 0, 'desfeito, nada foi gravado');
   await linha.locator('.bola').click();
-  // espera a resposta, e não o arquivo: no Windows, ler enquanto o servidor troca o arquivo faz a gravação falhar
+  // waits the answer, not file: on Windows, reading while server swaps file makes write fail
   const resolveu = await p.waitForResponse((r) => r.url().endsWith('/api/projetos/fato-acao'), { timeout: 15000 });
   assert.equal(resolveu.status(), 200);
   assert.match(await memoria(), /resolvido 2026-12-24\]: Gravar o vídeo/);
@@ -269,7 +269,7 @@ test('quem pode ver: os cliques só marcam, um Salvar manda tudo, Todos pergunta
   await fechada(p);
   assert.deepEqual(pedidos.map((x) => x.rota), ['/api/projetos/acesso/projeto']);
   assert.deepEqual(pedidos[0].corpo, { projeto: 'revy', mudancas: [{ agente: 'nutricionista', ve: false }, { agente: 'atendimento', ve: true }] });
-  // do lado do agente
+  // from agent side
   await p.goto(url + '/agente?id=nutricionista');
   await p.waitForSelector('#abre-projetos small:text("7 de 8")');
   await foto(p, 'agente-linha-projetos');
@@ -291,7 +291,7 @@ test('quem pode ver: os cliques só marcam, um Salvar manda tudo, Todos pergunta
 
 test('popup do agente: Todos ↔ escolhidos, erro 500 e sem resposta mantêm as marcas', opcoes, async (t) => {
   const { p, ctx, url, pedidos } = await subir(t);
-  // o prazo de 30 s do pedido vira 1,5 s para o teste não esperar
+  // 30 s request deadline becomes 1.5 s so test does not wait
   await ctx.addInitScript(() => { const o = window.setTimeout.bind(window); window.setTimeout = (f, ms, ...a) => o(f, ms === 30000 ? 1500 : ms, ...a); });
   await p.goto(url + '/agente?id=revy');
   await p.waitForSelector('#abre-projetos small:text("Todos")');
@@ -327,7 +327,7 @@ test('Nova conversa abre o chat já no projeto, só com quem o vê', opcoes, asy
   assert.deepEqual(await p.locator('#janela .ag b').allTextContents(), ['Revy', 'Desenvolvedor', 'Prospecção', 'Nutricionista', 'Finanças']);
   assert.equal(await p.locator('#janela .ag', { hasText: 'Finanças' }).getAttribute('href'), '/conversa?agente=financas&projeto=consultoria');
   assert.equal(await p.locator('#janela .ag', { hasText: 'Revy' }).getAttribute('href'), '/conversa?projeto=consultoria');
-  // segura a troca de página, para dar para olhar a espera
+  // holds page change, so waiting can be seen
   await p.evaluate(() => document.addEventListener('click', (e) => e.preventDefault(), { capture: true }));
   await p.locator('#janela .ag', { hasText: 'Finanças' }).click();
   await p.waitForSelector('#janela .ag[aria-busy=true] .anel');

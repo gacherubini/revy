@@ -1,6 +1,6 @@
-// O aviso "Conecte um modelo" no topo da conversa, no app de desktop sem chave do gateway: com o Claude Code logado ele não
-// aparece (nem na Revy nem no Desenvolvedor); sem login e sem chave, fica o texto de hoje. Servidor real, Claude Code falso.
-// Fotos: AVISO_FOTOS=<pasta>.
+// "Connect a model" notice atop conversation, in desktop app without gateway key: with Claude Code logged in it does not
+// appear (neither Revy nor Developer); without login and key, today's text stays. Real server, fake Claude Code.
+// Photos: AVISO_FOTOS=<folder>.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
@@ -24,7 +24,7 @@ const OPCOES = { modelos: [{ ref: 'claude-code', nome: 'Claude', esforcos: ESFOR
 async function subir(t, login, { claude = true } = {}) {
   const raiz = await mkdtemp(join(tmpdir(), 'aviso-modelo-')); t.after(() => rm(raiz, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 }));
   await mkdir(join(raiz, 'config'), { recursive: true }); await mkdir(join(raiz, 'estado'), { recursive: true }); await writeFile(join(raiz, '.env'), '');
-  // O app de desktop liga o Claude no Chat sem shell (claudeSemTerminal).
+  // Desktop app turns Claude on in Chat without shell (claudeSemTerminal).
   await writeFile(join(raiz, 'config', 'cliente.json'), JSON.stringify({ ...(claude ? { claudeSemTerminal: true } : { terminal: false }), modulos: { desenvolvedor: true } }));
   const base = { personagem: 'trabalho', instrucoes: '', contas: [] };
   await writeFile(join(raiz, 'config', 'agentes.json'), JSON.stringify({ agentes: {
@@ -59,14 +59,14 @@ async function abrir(t, caminho, { login = 'logado', tema = 'light', claude = tr
   const p = await ctx.newPage();
   const erros = [];
   p.on('pageerror', (x) => erros.push(x.message));
-  // A esteira sem card: só as opções do Novo pedido (o Claude), o resto responde vazio.
+  // Pipeline without card: only New request options (Claude), rest answers empty.
   await p.route('**/api/esteira/**', (rota) => rota.fulfill({ contentType: 'application/json', body: JSON.stringify(new URL(rota.request().url()).pathname === '/api/esteira/opcoes' ? OPCOES : { cards: [] }) }));
   await p.goto(url + caminho);
   if (caminho !== '/') await p.locator('#workspace:not(.carregando)').waitFor();
   await p.waitForTimeout(300);
   return { p, erros };
 }
-// Na largura de 1440 e, com o nome terminado em -1440.png, também em 390.
+// At 1440 width and, with name ending -1440.png, also at 390.
 const foto = async (p, nome) => {
   if (!FOTOS) return; mkdirSync(FOTOS, { recursive: true }); await p.screenshot({ path: join(FOTOS, nome) });
   if (!nome.endsWith('-1440.png')) return;
@@ -80,12 +80,12 @@ for (const tema of ['light', 'dark']) {
     const revy = await abrir(t, '/conversa', { tema });
     assert.equal(await revy.p.locator('#agente-motivo').isVisible(), false);
     assert.equal(await revy.p.locator('#escolher-modelo').inputValue(), 'claude-code');
-    // Decisão do dono (20 dez): o que não roda fica no menu, apagado, com o aviso do que falta, e não pode ser escolhido.
+    // Owner decision (20 Dec): what does not run stays in menu, greyed, with notice of what is missing, and cannot be picked.
     assert.deepEqual(await revy.p.locator('#escolher-modelo option').evaluateAll((os) => os.map((o) => [o.value, o.disabled])), [['opencode-go/deepseek-v4.1-flash', true], ['opencode-go/muse-ember-1.1', true], ['claude-code', false]]);
     await revy.p.locator('#seletor').click();
     const deepseek = revy.p.locator('#lista-modelos [data-modelo="opencode-go/deepseek-v4.1-flash"]');
     assert.equal(await deepseek.getAttribute('aria-disabled'), 'true');
-    // DeepSeek e Ember usam a mesma chave: um aviso só, embaixo dos dois, fora dos itens.
+    // DeepSeek and Ember use same key: one notice, under both, outside items.
     assert.equal(await deepseek.locator('.cv-menu-aviso').count(), 0);
     assert.deepEqual(await revy.p.locator('#lista-modelos .cv-menu-aviso').allInnerTexts(), [AVISO_SEM_CHAVE_DOS_DOIS]);
     await deepseek.click({ force: true });
@@ -105,7 +105,7 @@ test('sem login e sem chave: o aviso de hoje, na Revy e no Desenvolvedor', sem, 
     const r = await abrir(t, caminho, { login: 'ausente', tema });
     await r.p.locator('#agente-motivo').waitFor({ state: 'visible' });
     assert.equal(await r.p.locator('#agente-motivo').evaluate((n) => n.firstChild.textContent), CONECTE_PELO_APP);
-    // O botão Conectar abre o assistente no passo do Claude: com o Claude no Chat, entrar nele tira o aviso.
+    // Connect button opens assistant at Claude step: with Claude in Chat, entering removes notice.
     assert.equal(await r.p.locator('#agente-motivo a.agente-motivo-acao').innerText(), 'Conectar');
     assert.equal(await r.p.locator('#agente-motivo a.agente-motivo-acao').getAttribute('href'), '/configuracoes?passo=claude');
     await foto(r.p, `${nome}-sem-nada-${tema}-1440.png`);

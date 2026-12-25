@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { chegaram, decidir } from './sons.mjs';
 
 const T = 1_000_000;
-// Aplica os eventos na ordem, como o `tocar` faz, e devolve quais soaram.
+// Applies events in order, as `tocar` does, and returns which sounded.
 function soaram(...eventos) {
   let memoria = {};
   return eventos.map(([depois, evento]) => { const d = decidir(memoria, evento, T + depois); memoria = d.memoria; return d.tocar; });

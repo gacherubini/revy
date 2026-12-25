@@ -1,5 +1,5 @@
-// "Trocar a conta" no navegador: o menu "…" da tarefa, o botão no aviso de tarefa parada pela conta (quadro, popup e conversa do
-// card) e o seletor do chat no card. Rotas /api/esteira stubadas. Prints: TROCA_CONTA_FOTOS=<pasta>.
+// "Switch account" in browser: task "…" menu, button in notice of task stopped by account (board, popup and card
+// conversation) and card chat selector. /api/esteira routes stubbed. Screenshots: TROCA_CONTA_FOTOS=<folder>.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
@@ -24,7 +24,7 @@ const T = {
 const parado = (i, extra = {}) => tarefa(7, 'na-fila', { titulo: T[i].titulo, contaParada: 'limite', podeTrocarConta: true, motivo: 'limite da conta pessoal', retomarEm: new Date(AGORA + 3 * 3600000).toISOString(), papeis: [], podeTrocarNivel: false, progresso: { pct: 40, corrigindo: false, frase: T[i].frase }, ...extra });
 const travado = (i) => tarefa(8, 'travou', { titulo: T[i].titulo, contaParada: 'login', podeTrocarConta: true, motivo: T[i].login, acao: { tipo: 'retomar' }, esperandoVoce: true, progresso: { pct: 40, corrigindo: false, frase: T[i].login } });
 const itens = (p) => p.locator('.tf-menu [role^=menuitem]');
-// Cada linha do menu: altura, recuo do texto e do ícone, contados da borda do menu.
+// Each menu line: height, text and icon indent, counted from menu edge.
 const linhas = (p) => p.evaluate(() => { const m = document.querySelector('.tf-menu').getBoundingClientRect(); return [...document.querySelectorAll('.tf-menu [role^=menuitem]')].map((x) => { const r = x.getBoundingClientRect(), de = (el) => (el ? Math.round(el.getBoundingClientRect().left - m.left) : null); return { texto: x.querySelector('b').textContent, altura: Math.round(r.height), linha: de(x), icone: de(x.querySelector('svg.tf-i')), rotulo: de(x.querySelector('b')) }; }); });
 async function menuInteiro(p, altura) {
   const l = await linhas(p), [um] = l;
@@ -32,7 +32,7 @@ async function menuInteiro(p, altura) {
   for (const x of l) assert.deepEqual([x.altura, x.linha, x.icone, x.rotulo], [altura, um.linha, um.icone, um.rotulo], x.texto);
   assert.ok(um.icone >= 14, `o ícone encosta na borda: ${um.icone}`);
 }
-// O menu aberto num aviso: alinhado à esquerda do botão e dentro da área da conversa.
+// Menu open in notice: aligned left of button and inside conversation area.
 async function dentroDaConversa(p, botao, largura) {
   const [m, b, c] = [await p.locator('.tf-menu').boundingBox(), await botao.boundingBox(), await p.locator('#conversa').boundingBox()];
   assert.ok(m.x >= c.x && m.x + m.width <= Math.min(largura, c.x + c.width), `menu ${m.x}+${m.width} fora de ${c.x}+${c.width}`);

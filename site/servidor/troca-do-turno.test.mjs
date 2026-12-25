@@ -31,7 +31,7 @@ test('trocaDoTurno: a resposta do turno curto à mensagem do meio vem logo depoi
   assert.deepEqual(trocaDoTurno(pergunta, r, fala).map((m) => [m.role, m.texto, m.respostaAoMeio ?? false]), [
     ['user', 'leia os 7', false], ['assistant', '', false], ['user', 'quantos já leu?', false], ['assistant', 'resumo', false], ['assistant', 'Li 6 de 7.', true],
   ]);
-  // Sem partes (turno sem corte), também no fim.
+  // Without parts (turn without cut), also at end.
   assert.deepEqual(trocaDoTurno(pergunta, { noMeio: r.noMeio, respostaAoMeio: r.respostaAoMeio }, fala).map((m) => m.texto), ['leia os 7', 'quantos já leu?', 'resumo', 'Li 6 de 7.']);
 });
 

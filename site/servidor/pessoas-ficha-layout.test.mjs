@@ -1,5 +1,5 @@
-// Ficha da pessoa no navegador: sem anel de foco nas bordas, sem timesheet quando não configurado, contas ligadas
-// agrupadas por e-mail, registro de uso agrupado por dia e recolhido, e sem rolagem horizontal no celular.
+// Person sheet in browser: no focus ring on edges, no timesheet when not configured, connected accounts
+// grouped by email, usage log grouped by day and collapsed, no horizontal scroll on phone.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, readFile, rm } from 'node:fs/promises';
@@ -12,14 +12,14 @@ import { definirSenha } from '../../ops/pessoas/senha.mjs';
 import { encontrarChrome } from '../../ops/arquivos/arquivos.mjs';
 
 const CHROME = encontrarChrome();
-// Um Chrome por arquivo e um contexto por teste: abrir o Chrome a cada teste era boa parte do tempo da checagem.
+// One Chrome per file and one context per test: opening Chrome per test was good part of check time.
 let navegador;
 test.after(async () => { await navegador?.close(); });
 const AGORA = Date.parse('2026-12-10T15:00:00Z');
 const resp = o => ({ ok: true, status: 200, headers: new Headers({ 'content-type': 'application/json' }), text: async () => JSON.stringify(o) });
 const foto = async (p, nome) => { if (process.env.FOTOS) await p.screenshot({ path: join(process.env.FOTOS, nome + '.png'), fullPage: true }); };
 
-// Uso de teste, do mais novo para o mais antigo: 4 consultas seguidas ao Gmail hoje, uma escrita, ontem e dias antes.
+// Test usage, newest to oldest: 4 Gmail queries in a row today, a write, yesterday and earlier days.
 const iso = (dia, hora) => `2026-12-${dia}T${hora}:00.000Z`;
 const USO = [
   ...[40, 30, 20, 10].map(m => ({ tipo: 'tool', alvo: 'composio__GMAIL_FETCH_EMAILS', modo: 'leitura', resultado: 'ok', quando: iso('10', `14:${m}`) })),
@@ -71,13 +71,13 @@ async function subir(t, { env = {}, largura = 1440, tema, pessoa = 'ana', aba = 
 
 test('o painel da ficha não ganha anel de foco nas bordas', { skip: !CHROME, timeout: 60000 }, async t => {
   const p = await subir(t);
-  await p.keyboard.press('Tab'); // põe o navegador em modo teclado: foco programático passa a casar :focus-visible
+  await p.keyboard.press('Tab'); // puts browser in keyboard mode: programmatic focus starts matching :focus-visible
   await p.evaluate(() => document.getElementById('ficha').focus());
   assert.equal(await p.evaluate(() => document.activeElement.id), 'ficha');
   assert.equal(await p.evaluate(() => getComputedStyle(document.getElementById('ficha')).boxShadow), 'none');
 });
 
-// Fotos para conferir a olho (FOTOS=pasta, FOTO=prefixo). Não afirma nada.
+// Photos to check by eye (FOTOS=folder, FOTO=prefix). Asserts nothing.
 for (const [nome, largura, pessoa] of [['1440', 1440, 'chefe'], ['390', 390, 'chefe'], ['1440-colab', 1440, 'ana']]) {
   test(`fotos ${nome}`, { skip: !CHROME || !process.env.FOTOS, timeout: 60000 }, async t => {
     const p = await subir(t, { largura, pessoa });
@@ -99,7 +99,7 @@ test('dono: as contas ligadas aparecem uma por e-mail, acima da busca de novo ap
   const p = await subir(t, { pessoa: 'chefe' });
   const linhas = p.locator('#contas-pessoa .linha-conta');
   await linhas.first().waitFor();
-  // 3 ligações do Gmail + 1 da Agenda, 2 e-mails: duas linhas (o duplicado de a@x.com se junta), com o apelido de quem tem.
+  // 3 Gmail connections + 1 Calendar, 2 emails: two lines (duplicate a@x.com joins), with nickname of who has.
   assert.deepEqual((await linhas.locator('strong').allTextContents()).sort(), ['pessoal', 'trabalho']);
   assert.match(await linhas.filter({ hasText: 'pessoal' }).locator('small').textContent(), /a@x\.com · 2 apps/);
   assert.match(await linhas.filter({ hasText: 'trabalho' }).locator('small').textContent(), /b@x\.com · Gmail/);
@@ -121,7 +121,7 @@ test('o registro de uso: por dia, recolhido, com as seguidas juntas e o detalhe 
   await linhas.first().waitFor();
   assert.deepEqual(await p.locator('#uso .uso-dia h4').allTextContents(), ['Hoje', 'Ontem']);
   assert.equal(await linhas.count(), 5, 'só as 5 mais recentes');
-  // 4 consultas seguidas ao mesmo app viram uma linha com a contagem; a escrita fica à parte.
+  // 4 queries in a row to same app become a line with count; write stays apart.
   const gmail = linhas.filter({ hasText: 'Consultou' }).first();
   assert.match(await gmail.locator('summary').textContent(), /4 vezes/);
   assert.equal(await gmail.locator('.uso-detalhe li').count(), 4);
@@ -129,7 +129,7 @@ test('o registro de uso: por dia, recolhido, com as seguidas juntas e o detalhe 
   await gmail.locator('summary').click();
   assert.equal(await gmail.locator('.uso-detalhe').isVisible(), true);
   assert.match(await gmail.locator('.uso-detalhe').first().textContent(), /GMAIL_FETCH_EMAILS/);
-  // Uma linha só por ação: nenhuma quebra em duas dentro do resumo no desktop.
+  // One line per action: none breaks in two inside summary on desktop.
   const alturas = await linhas.locator('summary').evaluateAll(l => l.map(s => s.getBoundingClientRect().height));
   assert.ok(alturas.every(h => h < 64), `linhas curtas: ${alturas}`);
   const mais = p.locator('#uso-mais');
@@ -140,7 +140,7 @@ test('o registro de uso: por dia, recolhido, com as seguidas juntas e o detalhe 
   assert.equal(await mais.textContent(), 'Ver menos');
   await mais.click();
   assert.equal(await linhas.count(), 5);
-  // Atualizar continua lendo de novo.
+  // Update keeps reading again.
   await p.click('#uso-atualizar');
   await linhas.first().waitFor();
   assert.equal(await linhas.count(), 5);
@@ -175,7 +175,7 @@ test('colaborador: contas da equipe por e-mail com caixa por app, "Pode agir sem
   const lista = p.locator('#contas-equipe-lista');
   await lista.locator('.conta-caixa').first().waitFor();
   assert.equal(await p.locator('#contas-equipe').isVisible(), true);
-  // dois e-mails; a@x.com tem Gmail (as duas ligações numa caixa) e Agenda; b@x.com, só Gmail. Nada marcado: ana não tem agentes.
+  // two emails; a@x.com has Gmail (both connections in one box) and Calendar; b@x.com, only Gmail. Nothing checked: ana has no agents.
   assert.deepEqual((await lista.locator('.linha-conta strong').allTextContents()).sort(), ['pessoal', 'trabalho']);
   const caixas = lista.locator('input[type=checkbox]');
   assert.equal(await caixas.count(), 3);
@@ -187,7 +187,7 @@ test('colaborador: contas da equipe por e-mail com caixa por app, "Pode agir sem
   await p.locator('#chave-agir .chave-trilho').click();
   assert.equal(await p.locator('#barra').isVisible(), true);
   await p.click('#salvar');
-  // O "Salvo" é o aviso (toast), dentro da tela, mesmo com a ficha comprida: antes era uma linha no fim do cartão, fora da vista.
+  // "Saved" is notice (toast), inside screen, even with long sheet: before it was line at card end, out of view.
   const aviso = p.locator('.toast', { hasText: 'Salvo. O agente passa a seguir em alguns minutos.' });
   await aviso.waitFor();
   const caixa = await aviso.boundingBox(), vista = p.viewportSize();
@@ -222,7 +222,7 @@ test('adicionar pessoa com campo vazio: o erro aparece no formulário, não no b
   assert.equal(await p.locator('#novo-nome').getAttribute('aria-invalid'), 'true');
   assert.equal(await p.locator('#novo-nome').evaluate(n => n === document.activeElement), true, 'o foco vai para o campo');
   await p.fill('#novo-nome', 'Bia');
-  // Digitar no campo já tira a marca de erro e a mensagem, sem esperar o próximo envio.
+  // Typing in field already removes error mark and message, without waiting next send.
   assert.equal(await p.locator('#novo-nome').getAttribute('aria-invalid'), null);
   assert.equal(await p.locator('#novo-msg').textContent(), '');
   await p.locator('#novo [type=submit]').click();
@@ -248,7 +248,7 @@ test('celular de 390 px: a lista de contas da equipe não rola para o lado', { s
 
 test('colaborador com "agir sem aprovação": a ficha lista, só para ler, o que ele confirmou sem o dono', { skip: !CHROME, timeout: 60000 }, async t => {
   const { registroEmMemoria, avaliarChamada, decidir } = await import('../../ops/aprovacao/aprovacao.mjs');
-  // hora real: as outras rotas do painel leem os pedidos com Date.now(), e um pedido antigo venceria
+  // real time: other dashboard routes read requests with Date.now(), and old request would expire
   const agora = Date.now(), aprovacoes = registroEmMemoria(), pessoas = { chefe: { dono: true, numero: '+5551900000009' }, ana: { numero: '+5551900000001', agirSemAprovacao: true } };
   const envio = (subject) => ({ toolName: 'composio_ana--financas__GMAIL_SEND_EMAIL', params: { recipient_email: 'x@y.com', subject } });
   const a = await avaliarChamada(aprovacoes, { entrada: 'ana', pessoas, agentes: {}, chamada: { chave: 'k1', sessao: 's', ...envio('A') } }, agora - 120_000);

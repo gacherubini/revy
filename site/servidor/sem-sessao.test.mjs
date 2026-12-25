@@ -1,5 +1,5 @@
-// O painel pode ficar direto na internet: quem não entrou só alcança a porta e o que é público de propósito. As rotas saem do
-// próprio código do servidor, então uma rota nova que responda sem sessão aparece aqui.
+// Dashboard may be straight on internet: who did not enter only reaches door and what is public on purpose. Routes come from
+// server code itself, so a new route answering without session appears here.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
@@ -12,7 +12,7 @@ import { definirSenha } from '../../ops/pessoas/senha.mjs';
 const PORTA = ['/entrar', '/entrar/esqueci', '/entrar/bilhete', '/entrar/criar', '/entrar/google', '/entrar/google/retorno', '/saude'];
 const AQUI = import.meta.dirname, PUBLICA = join(AQUI, '..', 'publico');
 
-// Com senha, e as duas que sobem sem nenhuma: o app e o Docker.
+// With password, and the two that start without any: app and Docker.
 for (const [nome, env, comSenha] of [['com senha', {}, true], ['sem senha no app', { BRAIN_SUPERVISOR: 'desktop' }], ['sem senha no Docker', { BRAIN_SUPERVISOR: 'docker' }]]) test(`sem entrar, nenhuma rota do painel responde com dados: ${nome}`, async (t) => {
   const raiz = await mkdtemp(join(tmpdir(), 'sem-sessao-')); t.after(() => rm(raiz, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 }));
   await mkdir(join(raiz, 'config'), { recursive: true }); await mkdir(join(raiz, 'estado'), { recursive: true }); await writeFile(join(raiz, '.env'), '');

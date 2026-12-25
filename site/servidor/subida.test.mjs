@@ -1,4 +1,4 @@
-// O painel de verdade, num processo próprio: a subida com a porta tomada, a sobra do anterior e a promessa solta.
+// Real dashboard, own process: start with taken port, previous leftover and loose promise.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
@@ -18,7 +18,7 @@ const filhos = [];
 
 function workspace(t) {
   const raiz = mkdtempSync(join(tmpdir(), 'subida-'));
-  // Os `after` rodam na ordem em que entram: o painel sai antes da pasta, que no Windows ele segura.
+  // `after`s run in order entered: dashboard leaves before folder, which on Windows it holds.
   t.after(async () => {
     for (const p of filhos.splice(0)) if (p.exitCode === null && p.signalCode === null) { p.kill('SIGKILL'); await once(p, 'exit'); }
     rmSync(raiz, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
@@ -30,7 +30,7 @@ function workspace(t) {
 }
 
 function painel(raiz, porta, argumentos = []) {
-  // Só o que o sistema exige: nada do banco nem das chaves de quem roda os testes.
+  // Only what system requires: nothing of database nor keys of test runner.
   const env = Object.fromEntries(['PATH', 'Path', 'SYSTEMROOT', 'SystemRoot', 'TEMP', 'TMP', 'TMPDIR'].filter((n) => process.env[n]).map((n) => [n, process.env[n]]));
   const p = spawn(process.execPath, [...argumentos, SERVIDOR], { cwd: raiz, stdio: ['ignore', 'pipe', 'pipe'], env: { ...env, HOME: join(raiz, 'casa'), USERPROFILE: join(raiz, 'casa'), BRAIN_WORKSPACE: raiz, PAINEL_SENHA: 'senha-de-teste-123', PAINEL_PORT: String(porta), CLAUDE_BIN: 'nao-existe' } });
   p.saida = '';

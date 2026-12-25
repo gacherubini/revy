@@ -12,7 +12,7 @@ test('a proposta antiga de texto (sem rodada) dispensada fica fora; a nova do me
   const d = marca(velha);
   assert.equal(dispensado(velha, d), true);
   assert.equal(dispensado(itemDaPendenciaDeProspeccao({ id: 9, agente: 'vendas', tipo: 'texto', criada: '2026-12-16T10:00:00.000Z', texto: { chave: 'abertura' } }, ctx), d), false);
-  // Mesmo id com outra data (não acontece hoje, mas a marca não pode valer para outra coisa).
+  // Same id with another date (does not happen today, but mark cannot count for another thing).
   assert.equal(dispensado(itemDaPendenciaDeProspeccao({ id: 3, agente: 'vendas', tipo: 'texto', criada: '2026-12-02T10:00:00.000Z', texto: { chave: 'abertura' } }, ctx), d), false);
 });
 

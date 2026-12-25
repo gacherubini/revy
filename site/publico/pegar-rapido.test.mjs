@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-// pegar-rapido.mjs roda no navegador: aqui ganha location, document.cookie, Cache Storage e fetch de mentira.
-// Cada teste importa uma cópia nova do módulo (ele lembra o cache aberto e o último csrf).
+// pegar-rapido.mjs runs in browser: here gets fake location, document.cookie, Cache Storage and fetch.
+// Each test imports a new module copy (it remembers open cache and last csrf).
 let copia = 0;
 const novoModulo = () => import(`./pegar-rapido.mjs?copia=${++copia}`);
 function cachesFalsos() {
@@ -14,7 +14,7 @@ function cachesFalsos() {
   };
   return { todos, open: async (n) => abrir(n), keys: async () => [...todos.keys()], delete: async (n) => todos.delete(n) };
 }
-// Servidor de mentira: `respostas[url]` = { status, corpo }; `atraso` segura a resposta até `soltar()`.
+// Fake server: `respostas[url]` = { status, corpo }; `atraso` holds answer until `soltar()`.
 function rede(respostas) {
   const pedidos = [];
   let soltar = () => {}, segurar = null;
@@ -64,7 +64,7 @@ test('o csrf nunca vai para o cache; csrfDaRede devolve o da rede, mesmo quando 
   await m1.pegarRapido('/api/perfil'); await esperar();
   const guardado = await (await caches.open('painel-v1-dados-abc')).match('/api/perfil');
   assert.deepEqual(await guardado.json(), { nome: 'Ana' });
-  csrf = 'novo'; // o painel reiniciou
+  csrf = 'novo'; // dashboard restarted
   const m2 = await novoModulo();
   r.prender();
   const aberta = await m2.pegarRapido('/api/perfil');
@@ -116,7 +116,7 @@ test('403 e 404 também ficam guardados com o status; 5xx avisa a página e não
   assert.deepEqual(vistos, [500], 'a página fica sabendo do erro');
   const dados = await caches.open('painel-v1-dados-abc');
   assert.equal((await dados.match('/api/estado')).status, 200, 'o 5xx não apaga o guardado');
-  status = 404; // módulo desligado: a próxima visita já abre sabendo
+  status = 404; // module off: next visit already opens knowing
   await pegarRapido('/api/estado', () => {}); await esperar();
   const desligado = await pegarRapido('/api/estado', (r) => vistos.push(r.status));
   assert.equal(desligado.guardada, true); assert.equal(desligado.status, 404);
@@ -125,7 +125,7 @@ test('403 e 404 também ficam guardados com o status; 5xx avisa a página e não
   assert.ok(await dados.match('/api/perfil'), 'a outra rota fica');
   await caches.open('painel-v1-paginas');
   status = 401;
-  await pegarRapido('/api/perfil', () => {}); // ainda guardada: abre e a rede (200) confere
+  await pegarRapido('/api/perfil', () => {}); // still stored: opens and network (200) confirms
   const { pegarRapido: outro } = await novoModulo();
   globalThis.fetch = async () => new Response('{"erro":"Sessão encerrada."}', { status: 401 });
   await outro('/api/perfil', () => {}); await esperar();

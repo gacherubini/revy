@@ -1,9 +1,9 @@
-// A escrita aos poucos com relógio, quadro e DOM de mentira.
+// Gradual writing with fake clock, frame and DOM.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { comOQueDisse, criarEscritas, escreverAosPoucos, jaVisto, mesmaFala, semPontaCrua, vigiarSubida } from './escrita.mjs';
 
-// ---- o mínimo de DOM que a escrita usa ----
+// ---- minimum DOM writing uses ----
 class No {
   constructor() { this.parentNode = null; }
   remove() { const f = this.parentNode?.childNodes; if (f) f.splice(f.indexOf(this), 1); this.parentNode = null; }
@@ -33,7 +33,7 @@ class El extends No {
 }
 const h = (tag, ...filhos) => { const e = new El(tag); e.append(...filhos); return e; };
 const palco = () => { const r = new El('main'); r.raiz = true; const e = new El('div'); r.append(e); return e; };
-// Um markdown de brinquedo: "**x**" no começo da linha é negrito, "- " item, "[botao]" uma peça inteira.
+// Toy markdown: "**x**" at line start is bold, "- " item, "[botao]" one whole piece.
 function desenhar(texto) {
   const f = new El('div'); let ul = null;
   for (const l of texto.split('\n').filter(Boolean)) {
@@ -141,7 +141,7 @@ test('o cursor segue o fim enquanto há o que vir, e sai no fim', () => {
   assert.equal(cursor.parentNode, null); assert.equal(el.getAttribute('aria-busy'), null);
 });
 
-// ---- as escritas da conversa ----
+// ---- conversation writes ----
 const fala = (texto, classe = 'assistant') => { const f = new El('div', { class: classe }), c = desenhar(texto); c.setAttribute('class', 'cv-corpo'); f.append(c); f._texto = texto; return f; };
 function conversa(o = {}) {
   const r = relogio(), raiz = new El('main'); raiz.raiz = true; const ouvintes = [], fins = [];

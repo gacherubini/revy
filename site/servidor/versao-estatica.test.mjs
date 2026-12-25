@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { criarVersaoEstatica } from './versao-estatica.mjs';
 
-// Monta uma pasta de painel com os arquivos dados ({ 'a.js': 'conteúdo' }) e a apaga no fim do teste.
+// Builds dashboard folder with given files ({ 'a.js': 'content' }) and deletes at test end.
 function pasta(t, arquivos) {
   const p = mkdtempSync(join(tmpdir(), 'versao-'));
   t.after(() => rmSync(p, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
@@ -15,7 +15,7 @@ function pasta(t, arquivos) {
   }
   return p;
 }
-// Grava e empurra a data para a frente: no mesmo milissegundo o stat não veria a mudança.
+// Writes and pushes date forward: in same millisecond stat would not see change.
 let passo = 0;
 function mudar(p, nome, conteudo) {
   writeFileSync(join(p, nome), conteudo);

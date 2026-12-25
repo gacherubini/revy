@@ -27,7 +27,7 @@ async function subir(t, cliente) {
       salvar: async (dados) => { const x = await fetch(`${url}/api/perfil/fuso`, { method: 'POST', headers: { cookie, 'content-type': 'application/json', 'x-painel-csrf': perfil.csrf }, body: JSON.stringify(dados) }); return { status: x.status, ...await x.json() }; },
     };
   };
-  // Só dono entra: a bia entra como dona e perde o papel depois.
+  // Owner only: bia enters as owner and loses role later.
   const tirarDona = () => writeFile(join(raiz, 'config', 'pessoas.json'), JSON.stringify({ ana: { dono: true }, bia: {} }));
   return { entrar, tirarDona, cliente: async () => JSON.parse(await readFile(join(raiz, 'config', 'cliente.json'), 'utf8')) };
 }

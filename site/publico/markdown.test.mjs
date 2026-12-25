@@ -62,7 +62,7 @@ test('extrairMedia ignora cerca de código, recuo de 4 espaços e meio de linha'
 test('nomeNoPainel aceita só privado/<pessoa>/arquivos/<nome>', () => {
   assert.equal(nomeNoPainel('/Users/x/privado/ana/arquivos/rel.pdf'), 'rel.pdf');
   for (const c of ['/tmp/rel.pdf', '/x/privado/ana/arquivos/sub/rel.pdf', '/x/privado/ana/outro/rel.pdf']) assert.equal(nomeNoPainel(c), null, c);
-  // Windows: o agente escreve o caminho com barra invertida.
+  // Windows: agent writes path with backslash.
   assert.equal(nomeNoPainel('C:\\Users\\x\\privado\\gustavo\\arquivos\\print.png'), 'print.png');
   assert.equal(nomeNoPainel('C:\\x\\privado\\gustavo\\arquivos\\sub\\print.png'), null);
 });
@@ -109,7 +109,7 @@ test('pedacosInline aberto: marca que ainda não fechou não aparece solta', () 
   assert.deepEqual(pedacosInline('a *b', { aberto: true }), [{ tipo: 'texto', texto: 'a ' }, { tipo: 'italico', filhos: [{ tipo: 'texto', texto: 'b' }] }]);
   assert.deepEqual(pedacosInline('fim **', { aberto: true }), [{ tipo: 'texto', texto: 'fim ' }]);
   assert.deepEqual(pedacosInline('veja [o site](https://exa', { aberto: true }), [{ tipo: 'texto', texto: 'veja [o site](https://exa' }]);
-  // sem aberto, nada muda
+  // without opening, nothing changes
   assert.deepEqual(pedacosInline('isto é **impor'), [{ tipo: 'texto', texto: 'isto é **impor' }]);
 });
 
@@ -126,7 +126,7 @@ test('separarFontes: Fonte: depois de uma frase, na mesma linha, também sai do 
   const { corpo, fontes } = separarFontes('**Mandei "oi" pro Zé.** Fonte: zap_x, aberta pelo `listar`.\n\nQuer que eu guarde?');
   assert.equal(corpo, '**Mandei "oi" pro Zé.**\n\nQuer que eu guarde?');
   assert.deepEqual(fontes, [[{ texto: 'Fonte: ' }, { texto: 'zap_x, aberta pelo `listar`.' }]]);
-  // Dentro de código inline, ou sem fim de frase antes, fica no texto.
+  // Inside inline code, or without sentence end before, stays in text.
   assert.equal(separarFontes('Rode `echo ok. Fonte: x` agora.').fontes.length, 0);
 });
 
@@ -141,7 +141,7 @@ test('separarFontes: linha Fonte: dentro de cerca de código fica no corpo', () 
   assert.equal(fontes.length, 1);
 });
 
-// Teste real de 20 dez: "_Parado a pedido._" aparecia com os sublinhados.
+// Real 20 Dec test: "_Parado a pedido._" showed with underscores.
 test('pedacosInline: _itálico_ com sublinhado vira itálico; dentro de palavra (snake_case, nome_de_arquivo) fica como está', () => {
   assert.deepEqual(pedacosInline('_Parado a pedido._'), [{ tipo: 'italico', filhos: [{ tipo: 'texto', texto: 'Parado a pedido.' }] }]);
   assert.deepEqual(pedacosInline('veja arquivo_de_teste.md e snake_case'), [{ tipo: 'texto', texto: 'veja arquivo_de_teste.md e snake_case' }]);

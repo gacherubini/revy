@@ -1,5 +1,5 @@
-// Configurar da Revy: a seção Onde falar com, painéis Telegram e WhatsApp. As rotas do contrato (telegram, canal-whatsapp) ficam falsas: o servidor
-// de verdade só serve a página e a sessão. Fotos de cada estado em AGENTE_FOTOS=<pasta>. Token, QR e códigos são falsos.
+// Revy Settings: Where to talk section, Telegram and WhatsApp panels. Contract routes (telegram, canal-whatsapp) are fake: real
+// server only serves page and session. Photos of each state in AGENTE_FOTOS=<folder>. Token, QR and codes fake.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
@@ -12,7 +12,7 @@ import { definirSenha } from '../../ops/pessoas/senha.mjs';
 import { criarServidor } from './server.mjs';
 
 const CHROME = encontrarChrome();
-// Um Chrome por arquivo e um contexto por teste: abrir o Chrome a cada teste era boa parte do tempo da checagem.
+// One Chrome per file and one context per test: opening Chrome per test was good part of check time.
 let navegador;
 test.after(async () => { await navegador?.close(); });
 for (const v of ['TS_MCP_URL', 'PLAYWRIGHT_MCP_EXTENSION_TOKEN', 'BRAIN_NAVEGADOR', 'BRAIN_NAVEGADOR_PERFIL']) delete process.env[v];
@@ -30,7 +30,7 @@ const ZAP = {
   expirou: { estado: 'expirou', titulo: 'O código expirou', texto: 'Gere outro e leia com o celular do chip.' },
 };
 
-// Estado vivo das duas famílias de rota; cada teste parte de um cenário e as rotas lembram o que a pessoa fez.
+// Live state of both route families; each test starts from scenario and routes remember what person did.
 function canais({ tg = {}, wa = {}, tg409 = false, wa404 = false, andamentos = [], esperasTg = [], ligar = null, conectarTg = null, qrs = [1], esperasZap = [], depoisDeLigar = 'desconectado', retomar = false, sairFalha = false } = {}) {
   const s = {
     tg: { revy: true, configurado: false, bot: null, conectado: null, falta: null, grupo: false, sugestao: { nome: 'Revy', usuario: 'revy_k3f9_bot' }, csrf: 'x', ...tg },
@@ -115,7 +115,7 @@ const foto = async (p, nome, { pagina = false } = {}) => {
   if (pagina) await p.screenshot({ path: join(FOTOS, `${nome}.png`), fullPage: true });
   else await p.locator('#dlg-canal').screenshot({ path: join(FOTOS, `${nome}.png`) });
 };
-// Cada canal abre numa janela, pelo botão da cena; com o outro aberto, troca.
+// Each channel opens in window, by scene button; with other open, swaps.
 const painel = (canal) => async (p) => {
   const caixa = p.locator(`#${canal}`); await p.locator(`#abre-${canal}`).waitFor();
   if (!await caixa.isVisible()) { if (await p.locator('#dlg-canal[open]').count()) await p.keyboard.press('Escape'); await p.locator(`#abre-${canal}`).click(); }
@@ -262,7 +262,7 @@ test('WhatsApp: caminho feliz (número, aviso do chip, andamento, QR que troca, 
   assert.equal(await z.locator('.cn-etapas li').count(), 3);
   await foto(p, 'zap-3-andamento');
   await z.locator('img[data-qr]').waitFor({ timeout: 20000 });
-  assert.match(await z.locator('img[data-qr]').getAttribute('src'), /^\/api\/canal-whatsapp\/qr\?agente=revy&v=[12]$/); // o falso troca de código em 300 ms
+  assert.match(await z.locator('img[data-qr]').getAttribute('src'), /^\/api\/canal-whatsapp\/qr\?agente=revy&v=[12]$/); // fake swaps code in 300 ms
   assert.equal(await z.locator('.cn-passos > li').count(), 3);
   await p.waitForFunction(() => document.querySelector('#whatsapp img[data-qr]')?.naturalWidth > 0);
   await foto(p, 'zap-4-qr');
@@ -329,7 +329,7 @@ test('WhatsApp: estados (conectado, reconectando, desconectado, fora do ar, expi
   await dlg.getByRole('button', { name: 'Desconectar' }).click();
   await (await zapP(p)).locator('.canal-selo', { hasText: 'Desligado' }).waitFor();
   await (await zapP(p)).getByRole('button', { name: 'Conectar', exact: true }).click();
-  assert.equal(await (await zapP(p)).getByLabel(/Seu número/).inputValue(), '(51) 99999-0000'); // o número ficou guardado
+  assert.equal(await (await zapP(p)).getByLabel(/Seu número/).inputValue(), '(51) 99999-0000'); // number was stored
 });
 
 test('WhatsApp: se a saída falha, a tela diz que continua ligado e não mostra Desligado', { skip: !CHROME, timeout: 60000 }, async (t) => {
@@ -408,7 +408,7 @@ test('layout: sem rolagem lateral, QR em fundo branco e botões iguais, a 390, 8
   }
 });
 
-// ---- Um número por agente: o mesmo cartão em um agente de id inventado ----
+// ---- One number per agent: same card on invented-id agent ----
 const AG = 'zq-teste';
 const FICHA_AG = { nome: 'Zq Teste', personagem: 'ideias', faz: 'anota ideias', instrucoes: '', contas: [] };
 const doAgente = (opcoes = {}) => ({ caminho: `/agente?id=${AG}`, agentes: { [AG]: FICHA_AG, 'zq-esteira': { ...FICHA_AG, nome: 'Zq Esteira', esteira: {} } }, ...opcoes });

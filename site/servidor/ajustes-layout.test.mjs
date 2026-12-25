@@ -1,5 +1,5 @@
-// Ajustes no navegador, com o servidor de verdade e dados inventados: as abas, o colaborador, o "Age sozinho" com a
-// senha, o "Me avisar" e o tamanho do texto. FOTOS=<pasta> guarda os prints em claro e escuro em quatro larguras.
+// Settings in browser, real server and invented data: tabs, collaborator, "Acts on its own" with
+// password, "Me avisar" and text size. FOTOS=<folder> keeps screenshots light and dark in four widths.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, readFile, rm } from 'node:fs/promises';
@@ -42,7 +42,7 @@ async function subir(t, { largura = 1440, altura = 900, tema = 'light', hash = '
   await ctx.addCookies([{ name: nome, value: valor, url }]);
   await ctx.addInitScript((tm) => { try { localStorage.setItem('revy-tema', tm); } catch {} }, tema);
   await ctx.route('**/api/perfil', async (r) => { const real = await (await r.fetch()).json(); await r.fulfill({ contentType: 'application/json', body: JSON.stringify({ ...real, contasClaude: CONTAS }) }); });
-  // `app`: a ponte que o app de computador põe na página (desktop/preload.cjs); `antigo` é a do 0.4.0, sem esteComputador.
+  // `app`: bridge desktop app puts on page (desktop/preload.cjs); `antigo` is 0.4.0's, without esteComputador.
   if (app) await ctx.addInitScript((d) => {
     let ligado = false; window.feitas = [];
     window.revyApp = { abrirComOComputador: async (v) => { if (typeof v === 'boolean') ligado = v; return ligado; } };
@@ -169,7 +169,7 @@ test('os títulos das linhas começam no mesmo x, o cabeçalho do limite alinha 
   await abrir(p, 'agentes');
   const x = (s) => p.locator(s).first().evaluate((e) => Math.round(e.getBoundingClientRect().x));
   assert.equal(await x('.aj-titulos .aj-limite'), await x('.aj-agente .aj-escolha'));
-  // O texto do cabeçalho (não só a coluna) começa onde a caixa começa.
+  // Header text (not only column) starts where box starts.
   const doTexto = await p.locator('.aj-titulos .aj-limite').evaluate((e) => { const r = document.createRange(); r.selectNodeContents(e); return Math.round(r.getBoundingClientRect().x); });
   assert.equal(doTexto, await x('.aj-agente .aj-escolha'));
 
@@ -203,7 +203,7 @@ test('em inglês não sobra frase em português nas abas', sem, async (t) => {
   assert.deepEqual(p.erros, []);
 });
 
-// ---- "Neste computador": só dentro do app de computador ----
+// ---- "On this computer": only inside desktop app ----
 const LOCAL = { local: true, onde: null, pasta: 'C:\\Users\\bruno\\Documents\\Revy', versao: '0.4.1', busca: true };
 const linhasDe = (p) => p.locator('.aj-folha .aj-linha .aj-txt').evaluateAll((l) => l.map((x) => [...x.children].map((c) => c.textContent)));
 
@@ -219,7 +219,7 @@ test('no app local: onde roda, a pasta e o navegador; cada botão pede só a sua
     assert.deepEqual(await linhasDe(p), [['Abrir quando o computador ligar'], ['Onde os agentes rodam', 'Neste computador'], ['Pasta da Revy', LOCAL.pasta], ['Usar no navegador']]);
     if (process.env.FOTOS) await p.screenshot({ path: join(process.env.FOTOS, `computador-${tema}-${w}.png`) });
     assert.ok(await largura(p) <= 0);
-    // Tudo alinhado: os botões terminam na mesma beirada, e os textos começam na mesma coluna.
+    // All aligned: buttons end on same edge, and texts start on same column.
     const medidas = await p.locator('.aj-folha .aj-linha').evaluateAll((l) => l.map((x) => [Math.round(x.querySelector('.aj-txt').getBoundingClientRect().left), Math.round(x.lastElementChild.getBoundingClientRect().right)]));
     assert.equal(new Set(medidas.map(String)).size, 1, JSON.stringify(medidas));
     const chave = p.getByRole('switch', { name: 'Abrir quando o computador ligar' });

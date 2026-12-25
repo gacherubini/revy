@@ -14,7 +14,7 @@ test('quem está com a tarefa: o papel, os dois da revisão, ou a situação del
   assert.deepEqual(quemEsta(t(1)), { ids: ['dev'], nome: 'Dev' });
   assert.equal(quemEsta(t(1, { papeis: [{ id: 'reviewer' }, { id: 'seguranca' }] })).nome, 'Reviewer e Segurança');
   assert.deepEqual([['na-fila', 'Fila'], ['feito', 'Pronto'], ['cancelado', 'Cancelada']].map(([estado, n]) => [quemEsta(t(1, { estado })).nome === n, quemEsta(t(1, { estado })).ids.length]), Array(3).fill([true, 0]));
-  // Com a PR aberta, quem entregou; o mesmo que o quadro e o popup mostram (tarefa-forma.mjs).
+  // With PR open, who delivered; same board and popup show (tarefa-forma.mjs).
   assert.equal(quemEsta(t(1, { estado: 'pr-pronta', papeis: [], entregou: 'qa' })).nome, 'QA');
   assert.deepEqual(quemEsta(t(1, { papeis: [{ id: 'novo' }, { id: 'toString' }] })).ids, ['dev'], 'papel desconhecido não quebra');
   assert.deepEqual(quemEsta(t(1, { estado: 'travou', acao: { tipo: 'retomar', parado: true } })), { ids: ['dev'], nome: 'Pausada' }, 'ninguém está nela, e o pedido não aparece: o cartão conta');
@@ -55,7 +55,7 @@ test('lugar: depois da última fala de antes, e nunca entre a pergunta e a respo
   const lugar = (tipo, quando, f = falas, o) => lugarDoMarco({ tipo, quando }, f, o);
   for (const tipo of ['criada', 'nota', 'ponta']) {
     assert.deepEqual([15, 25, 35, 50].map((q) => lugar(tipo, q)), [1, 1, 3, 3], tipo);
-    // O turno que está rodando é uma fala dele também: o que acontece no meio vem embaixo do pensando, e o de antes fica em cima.
+    // Running turn is talk of it too: what happens midway comes below thinking, and before stays above.
     const rodando = [...falas, { quando: 60, minha: true }, { quando: 60, minha: false }];
     assert.deepEqual([50, 61].map((q) => lugar(tipo, q, rodando)), [3, 5], tipo);
     assert.equal(lugar(tipo, 5, falas, { cortada: true }), null, 'a fala dela ficou fora da tela');

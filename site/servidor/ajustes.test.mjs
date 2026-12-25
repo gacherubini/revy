@@ -1,4 +1,4 @@
-// Ajustes no servidor: o que cada papel recebe e o que o colaborador não consegue fazer mesmo chamando a rota na mão.
+// Settings on server: what each role gets and what collaborator cannot do even calling route by hand.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';

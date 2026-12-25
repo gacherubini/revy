@@ -1,6 +1,6 @@
-// Meu perfil no navegador: quem fica com a pessoa (grava por pessoa e pinta a barra), a foto enquadrada (arrastar,
-// aproximar, teclado; sobe 512x512), a semana só de quem está na sessão, os atalhos (Telegram e "Sobre você" conforme
-// quem olha) e a janela da senha, que não mexe na tela de trás.
+// My profile in browser: who stays with person (saves per person and paints bar), framed photo (drag,
+// zoom, keyboard; goes up 512x512), week only of who is in session, shortcuts (Telegram and "About you" per
+// who looks) and password window, which does not touch screen behind.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, readFile, rm } from 'node:fs/promises';
@@ -78,7 +78,7 @@ test('a foto abre o enquadrar centralizada; arrastar, aproximar e teclado mudam 
   await p.click('#enq-salvar');
   await p.waitForSelector('#foto-av img');
   assert.deepEqual(await p.locator('#foto-av img').evaluate(async i => { await i.decode(); return [i.naturalWidth, i.naturalHeight]; }), [512, 512]);
-  // "Ajustar" reenquadra a foto de agora.
+  // "Adjust" reframes current photo.
   await p.click('#ajustar-foto');
   await p.waitForSelector('#enquadrar[open]');
   assert.deepEqual(await recorte(), [1, 256, 256]);
@@ -120,7 +120,7 @@ for (const [largura, altura] of [[1440, 900], [1024, 768], [390, 844]]) {
     assert.deepEqual(await caixas(), antes, 'a tela de trás não rola');
     const j = await p.locator('#senha-janela').boundingBox();
     assert.ok(Math.abs(j.x + j.width / 2 - largura / 2) <= 1 && Math.abs(j.y + j.height / 2 - altura / 2) <= 1, 'no centro da tela');
-    // Um erro na janela também não muda nada atrás, e some ao fechar, junto com o que foi digitado.
+    // An error in window also changes nothing behind, and vanishes on close, with what was typed.
     await p.fill('#s-atual', 'abc'); await p.keyboard.press('Enter');
     assert.equal(await p.locator('#senha-msg').textContent(), 'Preencha a senha nova.');
     assert.deepEqual(await caixas(), antes);
@@ -128,7 +128,7 @@ for (const [largura, altura] of [[1440, 900], [1024, 768], [390, 844]]) {
 
     await abre();
     assert.deepEqual(await p.evaluate(() => [document.getElementById('s-atual').value, document.getElementById('senha-msg').textContent, document.querySelectorAll('#senha-form [aria-invalid]').length]), ['', '', 0]);
-    // Arrastar de dentro para fora não fecha; clicar fora fecha.
+    // Dragging from inside out does not close; clicking outside closes.
     await p.mouse.move(j.x + 40, j.y + 120); await p.mouse.down(); await p.mouse.move(4, 4); await p.mouse.up();
     assert.equal(await p.locator('#senha-janela').evaluate(e => e.open), true);
     await p.mouse.click(4, 4); await fechou();

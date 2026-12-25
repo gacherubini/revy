@@ -1,6 +1,6 @@
-// Painel de teste que cai no meio do turno (retomar-chat.test.mjs): os dois motores são falsos e nunca respondem, como um
-// turno longo. O teste manda a mensagem, mata este processo com SIGKILL (o deploy, a queda) e sobe outro painel na mesma raiz.
-// Uso: node painel-que-cai.mjs <raiz> <estado do openclaw>. Escreve {"porta":N} quando escuta.
+// Test dashboard dying mid turn (retomar-chat.test.mjs): both engines fake and never answer, like a
+// long turn. Test sends message, kills this process with SIGKILL (deploy, crash) and starts another dashboard on same root.
+// Usage: node painel-que-cai.mjs <root> <openclaw state>. Writes {"porta":N} when listening.
 import { criarServidor } from '../server.mjs';
 import { criarAgente } from '../agente.mjs';
 import { criarClaudeCode } from '../claude-code.mjs';
@@ -15,7 +15,7 @@ const ciclo = () => {
     iniciou: () => {}, parou: () => {}, consumirParado: () => false, guardar: async () => ({ guardou: false }), fechar: async () => ({ mudou: false }), limparParadas: async () => [], navegador: () => 'nenhum',
   };
 };
-// O Claude Code falso abre o turno, dá o controle do processo (para a mensagem do meio entrar) e fica trabalhando para sempre.
+// Fake Claude Code opens turn, gives process control (so mid message enters) and keeps working forever.
 const rodar = (o) => { o.aoSessao?.('sess'); o.aoEvento({ tipo: 'passo', fase: 'inicio', id: 'p1', tool: 'Read', rotulo: 'Lendo arquivos' }); o.aoControle?.({ enviar: () => true, interromper: () => {} }); return nunca(); };
 const conversas = new Proxy({ donaDe: async () => null, registrar: async () => ({}) }, { get: (o, k) => o[k] ?? (async () => null) });
 const s = criarServidor({

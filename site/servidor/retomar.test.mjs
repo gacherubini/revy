@@ -50,14 +50,14 @@ test("retomarNoCanal escolhe pelo caminho do pedido: WhatsApp aqui, Telegram pel
   const { chamadas, iniciar } = falso();
   await retomarNoCanal("/raiz", pedido, "aceitar", { estado, iniciar });
   assert.equal(chamadas.length, 1);
-  // Chave do Telegram: cai no caminho dele, que recusa chave sem chat antes de iniciar qualquer processo.
+  // Telegram key: falls in its path, which refuses key without chat before starting any process.
   await assert.rejects(retomarNoCanal("/raiz", { ...pedido, canal: "telegram", chave: "agent:ana:main" }, "aceitar", { estado, iniciar }), /chave sem chat do Telegram/);
   assert.equal(chamadas.length, 1);
 });
 
-// ---- Agentes nos canais: a retomada sai pelo bot da conversa ----
+// ---- Agents in channels: resume goes by conversation bot ----
 
-// A conta do bot segue a config (contaDaEntrada como agentesComBot): dono com Telegram e o token do bot no .env.
+// Bot account follows config (contaDaEntrada like agentesComBot): owner with Telegram and bot token in .env.
 function raizComBot({ ligado = true, token = true } = {}) {
   const raiz = mkdtempSync(join(tmpdir(), "retomar-"));
   mkdirSync(join(raiz, "config"), { recursive: true });
@@ -95,16 +95,16 @@ test("retomarNoTelegram: a Revy segue sem --reply-account, como hoje", async () 
 
 test("retomarNoTelegram: conversa de bot de agente sem a conta no gateway não sai, nem pelo bot da Revy", async () => {
   const { chamadas, iniciar } = falso();
-  // agente sem bot (desconectado), módulo desligado, token fora do .env (a config não tem a conta)
+  // agent without bot (disconnected), module off, token outside .env (config lacks account)
   for (const [raiz, agente] of [[raizComBot(), "dono--vendas"], [raizComBot({ ligado: false }), "dono--financas"], [raizComBot({ token: false }), "dono--financas"]]) {
     await assert.rejects(retomarNoCanal(raiz, doTelegram(agente), "aceitar", { iniciar }), /não sai pelo bot da Revy/);
   }
-  // chave do bot de outra entrada que não a do pedido
+  // bot key of an entry other than request's
   await assert.rejects(retomarNoCanal(raizComBot(), { ...doTelegram("dono--financas"), agente: "dono" }, "aceitar", { iniciar }), /não sai pelo bot da Revy/);
   assert.equal(chamadas.length, 0);
 });
 
-// Um número por agente: a retomada na conversa com o número do agente sai pela conta dele.
+// One number per agent: resume in conversation with agent number goes by its account.
 function raizComNumero({ ligado = true } = {}) {
   const raiz = mkdtempSync(join(tmpdir(), "retomar-zap-"));
   mkdirSync(join(raiz, "config"), { recursive: true });
@@ -121,7 +121,7 @@ test("retomarNoWhatsapp: conversa com o número de um agente sai com --reply-acc
   assert.equal(args[args.indexOf("--reply-account") + 1], "agente-zq-teste");
   await assert.rejects(retomarNoWhatsapp(raizComNumero({ ligado: false }), { ...pedido, agente: "ana--zq-teste", chave: k }, "aceitar", { estado, iniciar }), /não sai pelo número da Revy/);
   await assert.rejects(retomarNoWhatsapp(raizComNumero(), { ...pedido, agente: "ana", chave: k }, "aceitar", { estado, iniciar }), /não sai pelo número da Revy/);
-  // a Revy segue sem conta
+  // Revy stays without account
   await retomarNoWhatsapp(raizComNumero(), pedido, "aceitar", { estado, iniciar });
   assert.equal(chamadas.length, 2);
   assert.ok(!chamadas[1].args.includes("--reply-account"));

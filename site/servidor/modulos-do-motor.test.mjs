@@ -1,5 +1,5 @@
-// Os arquivos de ops/comum que o painel também serve ao navegador (COMUNS, server.mjs): lá, './x.mjs' é site/publico/x.mjs.
-// Um nome que só existe na versão do motor derruba a página inteira sem erro no servidor.
+// ops/comum files dashboard also serves to browser (COMUNS, server.mjs): there, './x.mjs' is site/publico/x.mjs.
+// A name existing only in engine version takes whole page down without server error.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

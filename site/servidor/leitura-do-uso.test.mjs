@@ -13,8 +13,8 @@ import { criarServidor } from './server.mjs';
 
 const MIN = 60_000, T0 = Date.UTC(2026, 11, 22, 12, 0);
 
-// Relógio falso e contas de mentira: `passar(n)` anda n minutos, com um tique por minuto, como o painel faz. Cada leitura leva
-// `demora` ms, como a de verdade; o tique que chega no meio de uma leitura é pulado. `desvio(n)`: quanto o tique n sai da hora.
+// Fake clock and accounts: `passar(n)` walks n minutes, a tick per minute, as dashboard does. Each read takes
+// `demora` ms, like real; tick arriving midway is skipped. `desvio(n)`: how much tick n strays from time.
 function montar({ demora = 5_000, desvio = () => 0, contas = { pessoal: null, trabalho: null, 'opencode:go': null }, falha = new Set(), semLogin = new Set() } = {}) {
   let t = T0, minuto = 0;
   const lidas = [], lidoEm = { ...contas };
@@ -25,7 +25,7 @@ function montar({ demora = 5_000, desvio = () => 0, contas = { pessoal: null, tr
     ler: async (id) => { lidas.push([id, minuto]); t += demora; if (falha.has(id)) throw new Error('fora do ar'); lidoEm[id] = t; },
   });
   const passar = async (minutos) => { for (let i = 0; i < minutos; i++) { const hora = T0 + ++minuto * MIN + desvio(minuto); if (hora < t) continue; t = hora; await leitura.tique(); } };
-  // Uma resposta em curso: `acabar()` a termina.
+  // An answer in progress: `acabar()` ends it.
   const responder = () => { let acabar; const fim = uso.durante(() => new Promise((ok) => { acabar = ok; })); return async () => { acabar(); await fim; }; };
   return { lidas, lidoEm, leitura, passar, responder, de: (id) => lidas.filter(([x]) => x === id).map(([, m]) => m) };
 }
@@ -107,7 +107,7 @@ test('usoRecente: a tarefa que falha também termina, e a resposta dela passa ad
   t += MIN; assert.equal(uso.emUso(), false);
 });
 
-// O painel inteiro, com o `claude`, o gateway e o OpenCode falsos: a resposta é de verdade, só o que ela chama não gasta nada.
+// Whole dashboard, with fake `claude`, gateway and OpenCode: answer is real, only what it calls spends nothing.
 async function painel(t, { terminal = true } = {}) {
   const raiz = mkdtempSync(join(tmpdir(), 'leitura-uso-')); t.after(() => rmSync(raiz, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 }));
   for (const d of ['config', 'estado']) mkdirSync(join(raiz, d), { recursive: true });
@@ -133,7 +133,7 @@ async function painel(t, { terminal = true } = {}) {
 
 test('no painel: a resposta no Claude põe as contas e o OpenCode para ler; parado, nada lê, nem com a aba consultando', async (t) => {
   const p = await painel(t);
-  await p.consultar(); p.lidas.length = 0; // painel recém-iniciado: o OpenCode é lido uma vez
+  await p.consultar(); p.lidas.length = 0; // freshly started dashboard: OpenCode read once
   await p.passar(20); await p.consultar();
   assert.deepEqual(p.lidas, [], 'ninguém usou nada');
   gravarLimites(p.raiz, 'trabalho', {}, p.agora());

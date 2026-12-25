@@ -18,7 +18,7 @@ function workspace(modulos) {
   return raiz;
 }
 
-// Um serviço de mentira: guarda as chamadas e responde como o de verdade.
+// A fake service: keeps calls and answers like real.
 function servicoFalso(raiz, { sobe = true } = {}) {
   const pasta = join(raiz, 'fora'), chamadas = [], apagadas = [];
   let vivo = false, estado = 'parada';
@@ -50,7 +50,7 @@ test('false à mão esconde; ausente aparece desconectada e conectar liga o mód
   assert.deepEqual(JSON.parse(readFileSync(join(raiz, 'config', 'cliente.json'), 'utf8')), { nome: 'Teste', modulos: { whatsappPessoal: true } });
   assert.deepEqual(chamadas.at(-1), ['/conectar', 'caio']);
   assert.equal((await w.estado('caio')).qr, '<svg>LINK-QR</svg>');
-  // Ligado, conectar de novo não regrava o arquivo.
+  // On, connecting again does not rewrite file.
   assert.deepEqual((await w.conectar('caio')).mexidos, []);
 });
 
@@ -119,13 +119,13 @@ test('Configurar: a conta aparece como "WhatsApp, final 1234" só para quem cone
   const conta = opcoesDoAgente({ raiz, env: {}, pessoa: 'caio' }).contas.find((c) => c.id === 'whatsapp');
   assert.equal(nomeDaConta(conta), 'WhatsApp, final 1234');
   assert.equal(opcoesDoAgente({ raiz, env: {}, pessoa: 'dora' }).contas.some((c) => c.id === 'whatsapp'), false);
-  // "todas" da Revy não traz o WhatsApp; marcado, vem, e nunca vira semContas.
+  // Revy "todas" does not bring WhatsApp; checked, comes, and never becomes semContas.
   const revy = () => estadoAgentes(raiz, 'caio', 'revy').agentes[0].contas.map((c) => c.id);
   assert.equal(revy().includes('whatsapp'), false);
   await aplicarAgente({ raiz, acao: 'salvar', id: 'revy', pessoa: 'caio', env: {}, dados: { nome: 'Revy', personagem: 'revy', faz: '', instrucoes: '', contas: ['whatsapp'] }, regenerar: async () => {} });
   assert.deepEqual([lerAgentes(raiz).revy.maisContas, lerAgentes(raiz).revy.semContas], [['whatsapp'], []]);
   assert.equal(revy().includes('whatsapp'), true);
-  // A Dora é dona também, mas não é a dona do WhatsApp: a marca na Revy não chega a ela, e ela não conecta.
+  // Dora is owner too, but not WhatsApp owner: Revy mark does not reach her, and she does not connect.
   assert.equal(estadoAgentes(raiz, 'dora', 'revy').agentes[0].contas.some((c) => c.id === 'whatsapp'), false);
   const { w } = servicoFalso(raiz);
   assert.deepEqual(await w.estado('dora'), { disponivel: false });

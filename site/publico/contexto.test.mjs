@@ -22,7 +22,7 @@ test('usd: duas casas, quatro abaixo de um centavo', () => {
 test('usoValido: só números no formato que a barra sabe desenhar', () => {
   assert.deepEqual(usoValido({ uso: { contexto: 42000, janela: 400000, cache: 0.88 } }), { uso: { contexto: 42000, janela: 400000, cache: 0.88 } });
   assert.deepEqual(usoValido({ uso: { contexto: 42000, janela: null, cache: null } }), { uso: { contexto: 42000, janela: null, cache: null } });
-  // Campo a mais some; janela ou cache estranhos viram null; sem contexto não há uso.
+  // Extra field vanishes; odd window or cache become null; without context no usage.
   assert.deepEqual(usoValido({ uso: { contexto: 10, janela: -1, cache: 2, segredo: 'x' } }), { uso: { contexto: 10, janela: null, cache: null } });
   for (const uso of [undefined, null, 'x', [], {}, { contexto: -1 }, { contexto: 'x' }, { contexto: 1.5 }, { contexto: 1e9 }]) assert.deepEqual(usoValido({ uso }), {}, JSON.stringify(uso));
 });
@@ -55,7 +55,7 @@ test('barra sem uso: só o custo; sem custo nem uso, nada', () => {
   assert.deepEqual(barraDeContexto([{ role: 'user', texto: 'a' }, resp(0.002)]), { texto: 'US$ 0,0020 nesta conversa', partes: [{ tipo: 'custo', valor: 'US$ 0,0020', resto: 'nesta conversa' }], nivel: null, fracao: null });
   assert.equal(barraDeContexto([{ role: 'user', texto: 'a' }, resp()]), null);
   assert.equal(barraDeContexto([]), null);
-  // Sem janela, o contexto vai sem o "de".
+  // Without window, context goes without "of".
   assert.equal(barraDeContexto([resp(undefined, { contexto: 5000, janela: null, cache: null })]).texto, 'Contexto 5 mil');
   assert.deepEqual(barraDeContexto([resp(undefined, { contexto: 5000, janela: null, cache: null })]).partes, [{ tipo: 'contexto', valor: '5 mil', resto: 'de contexto' }]);
 });
@@ -64,10 +64,10 @@ test('aviso de troca: tokens do último turno pelo preço de entrada do modelo n
   const msgs = [{ role: 'user', texto: 'a' }, resp(0.01, { contexto: 42000, janela: 400000, cache: 0.88 })];
   assert.equal(avisoDeTroca(msgs, { nome: 'Claude Sonnet 5.5', entrada: 2 }),
     'Trocar para Claude Sonnet 5.5 recomeça o cache: a próxima resposta relê 42 mil tokens sem desconto, cerca de US$ 0,08. Continuar?');
-  // Sem preço no catálogo, sem valor em dólar.
+  // Without price in catalog, no dollar value.
   assert.equal(avisoDeTroca(msgs, { nome: 'MiMo V2.6 Flash', entrada: null }),
     'Trocar para MiMo V2.6 Flash recomeça o cache: a próxima resposta relê 42 mil tokens sem desconto. Continuar?');
-  // Conversa sem uso: troca direto.
+  // Conversation without usage: swaps straight.
   assert.equal(avisoDeTroca([{ role: 'user', texto: 'a' }, resp(0.01)], { nome: 'X', entrada: 2 }), null);
   assert.equal(avisoDeTroca(msgs, null), null);
 });

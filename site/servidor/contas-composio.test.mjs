@@ -1,4 +1,4 @@
-// Painel: várias contas por app, dona por conta. Dois donos e um colaborador; a Composio é um dublê.
+// Dashboard: several accounts per app, owner per account. Two owners and a collaborator; Composio is double.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
@@ -18,7 +18,7 @@ async function subir(t, { ligado = true, salva } = {}) {
   const raiz = await mkdtemp(join(tmpdir(), 'contas-painel-')); t.after(() => rm(raiz, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
   await mkdir(join(raiz, 'config'), { recursive: true }); await mkdir(join(raiz, 'estado'), { recursive: true }); await writeFile(join(raiz, '.env'), '');
   if (ligado) await writeFile(join(raiz, 'config', 'cliente.json'), JSON.stringify({ modulos: { pessoas: true } }));
-  if (salva) { await mkdir(join(raiz, 'estado', 'conexoes'), { recursive: true }); await writeFile(join(raiz, 'estado', 'conexoes', 'composio-contas.json'), JSON.stringify(salva)); } // lista de quando o módulo estava ligado
+  if (salva) { await mkdir(join(raiz, 'estado', 'conexoes'), { recursive: true }); await writeFile(join(raiz, 'estado', 'conexoes', 'composio-contas.json'), JSON.stringify(salva)); } // list from when module was on
   await writeFile(arquivoPessoas(raiz), JSON.stringify({ gustavo: { dono: true }, ana: { dono: true }, bia: {} }));
   await writeFile(arquivoIntegracoes(raiz), JSON.stringify({ composio: { ativa: true, modo: 'leitura', url: '${COMPOSIO_MCP_URL}', headers: { Authorization: 'Bearer ${COMPOSIO_MCP_TOKEN}' }, toolkits: { gmail: ['GMAIL_FETCH_EMAILS'] } } }));
   definirSenha(raiz, 'gustavo', 'senha-do-gustavo-123'); definirSenha(raiz, 'ana', 'senha-da-ana-123');
@@ -27,7 +27,7 @@ async function subir(t, { ligado = true, salva } = {}) {
   const rede = async (u, o) => {
     const m = JSON.parse(o.body);
     if (m.method !== 'tools/call') return resp({ jsonrpc: '2.0', id: m.id, result: {} });
-    if (m.params.name === 'COMPOSIO_SEARCH_TOOLS') return resp({ jsonrpc: '2.0', id: m.id, result: { content: [{ type: 'text', text: JSON.stringify({ data: { tool_schemas: {} } }) }] } }); // descoberta em segundo plano: sem tools
+    if (m.params.name === 'COMPOSIO_SEARCH_TOOLS') return resp({ jsonrpc: '2.0', id: m.id, result: { content: [{ type: 'text', text: JSON.stringify({ data: { tool_schemas: {} } }) }] } }); // background discovery: without tools
     const a = m.params.arguments; chamadas.push(a.toolkits);
     const acao = a.toolkits[0].action;
     if (acao === 'list') {
@@ -58,31 +58,31 @@ test('visiveisPara: empresa e sem dona para todos; pessoal só para a dona', () 
 test('painel: a lista migra para "empresa"; a conta pessoal de um dono não aparece para o outro; colaborador é recusado', async t => {
   const { raiz, entrar, vivas, chamadas } = await subir(t);
   const gustavo = await entrar('gustavo', 'senha-do-gustavo-123'), ana = await entrar('ana', 'senha-da-ana-123');
-  // migração automática ao atualizar: as duas contas que já estavam ligadas viram da empresa
+  // automatic migration on update: two already connected accounts become company's
   const l1 = (await (await gustavo.post('/api/composio/atualizar')).json()).contas;
   assert.deepEqual(l1.map(c => [c.id, c.dona, c.apelido]), [['gmail_empresa', 'empresa', 'Contato'], ['gmail_antiga', 'empresa', 'gmail_antiga@x.com']]);
-  // Gustavo adiciona uma conta pessoal: o apelido vai como alias e a dona fica anotada
+  // Gustavo adds personal account: nickname goes as alias and owner noted
   chamadas.length = 0;
   const r = await gustavo.post('/api/composio/adicionar', { toolkit: 'gmail', apelido: 'Pessoal do Gustavo', pessoal: true });
   assert.equal(r.status, 200);
   assert.equal((await r.json()).url, 'https://accounts.google.com/login');
   assert.deepEqual(chamadas, [[{ name: 'gmail', action: 'add', alias: 'Pessoal do Gustavo' }]]);
   assert.equal(lerDonas(raiz).pendentes[0].dona, 'gustavo');
-  // a conta nasce na Composio e a lista seguinte casa a dona pelo apelido
+  // account born in Composio and next list matches owner by nickname
   vivas.push({ id: 'gmail_pessoal', alias: 'Pessoal do Gustavo' });
   const vistoPorGustavo = (await (await gustavo.post('/api/composio/atualizar')).json()).contas;
   const vistoPorAna = (await (await ana.post('/api/composio/atualizar')).json()).contas;
   assert.deepEqual(vistoPorGustavo.map(c => [c.id, c.dona, c.meu]), [['gmail_empresa', 'empresa', false], ['gmail_antiga', 'empresa', false], ['gmail_pessoal', 'gustavo', true]]);
   assert.deepEqual(vistoPorAna.map(c => c.id), ['gmail_empresa', 'gmail_antiga']);
-  // o estado da tela também: cada app lista as contas com apelido e dona
+  // screen state too: each app lists accounts with nickname and owner
   const email = async p => (await (await p.get('/api/estado')).json()).conexoes.find(c => c.id === 'email');
   assert.deepEqual((await email(gustavo)).contas.map(c => [c.apelido, c.donaNome]), [['Contato', 'Da equipe'], ['gmail_antiga@x.com', 'Da equipe'], ['Pessoal do Gustavo', 'Gustavo']]);
   assert.deepEqual((await email(ana)).contas.map(c => c.donaNome), ['Da equipe', 'Da equipe']);
   assert.equal((await email(gustavo)).nota, 'via Composio · 3 contas');
-  // Ana não mexe na conta pessoal do Gustavo (para ela a conta nem existe)
+  // Ana does not touch Gustavo's personal account (for her account does not even exist)
   assert.equal((await ana.post('/api/composio/renomear', { id: 'gmail_pessoal', apelido: 'Roubada' })).status, 404);
   assert.equal((await ana.post('/api/fontes/remover', { id: 'gmail', tipo: 'composio', conta: 'gmail_pessoal' })).status, 404);
-  // apelido repetido no mesmo app é recusado
+  // repeated nickname in same app refused
   assert.equal((await ana.post('/api/composio/adicionar', { toolkit: 'gmail', apelido: 'contato', pessoal: false })).status, 400);
   assert.equal((await ana.post('/api/composio/adicionar', { toolkit: 'inventado', apelido: 'X' })).status, 400);
 });
@@ -94,7 +94,7 @@ test('painel: renomear e remover mexem numa conta só', async t => {
   chamadas.length = 0;
   assert.equal((await gustavo.post('/api/composio/renomear', { id: 'gmail_empresa', apelido: 'Financeiro' })).status, 200);
   assert.deepEqual(chamadas, [[{ name: 'gmail', action: 'rename', account_id: 'gmail_empresa', alias: 'Financeiro' }]]);
-  assert.equal((await (await gustavo.post('/api/composio/atualizar')).json()).contas.find(c => c.id === 'gmail_empresa').apelido, 'Contato'); // a Composio dublê não guarda o alias; o painel só a anotou
+  assert.equal((await (await gustavo.post('/api/composio/atualizar')).json()).contas.find(c => c.id === 'gmail_empresa').apelido, 'Contato'); // double Composio does not keep alias; dashboard only noted it
   chamadas.length = 0;
   assert.equal((await gustavo.post('/api/fontes/remover', { id: 'gmail', tipo: 'composio', conta: 'gmail_antiga' })).status, 200);
   assert.deepEqual(chamadas, [[{ name: 'gmail', action: 'remove', account_id: 'gmail_antiga' }]]);
@@ -103,7 +103,7 @@ test('painel: renomear e remover mexem numa conta só', async t => {
 test('painel: quem não é dono leva 403 em todas as rotas de contas', async t => {
   const { raiz, entrar } = await subir(t);
   const ana = await entrar('ana', 'senha-da-ana-123');
-  await writeFile(arquivoPessoas(raiz), JSON.stringify({ gustavo: { dono: true }, ana: {} })); // Ana perdeu o papel com a sessão aberta
+  await writeFile(arquivoPessoas(raiz), JSON.stringify({ gustavo: { dono: true }, ana: {} })); // Ana lost role with session open
   for (const [rota, corpo] of [['/api/composio/atualizar', {}], ['/api/composio/adicionar', { toolkit: 'gmail', apelido: 'X' }], ['/api/composio/renomear', { id: 'gmail_empresa', apelido: 'Y' }], ['/api/composio/dona', { id: 'gmail_empresa' }], ['/api/fontes/remover', { id: 'gmail', tipo: 'composio', conta: 'gmail_empresa' }], ['/api/fontes/entrar', { id: 'gmail' }]]) {
     { const st = (await ana.post(rota, corpo)).status; assert.ok([401, 403, 404].includes(st), rota + " " + st); }
   }
@@ -163,12 +163,12 @@ test('pessoas ligado com lista salva por app (sem id): o painel atualiza sozinho
   assert.equal(listagens(), feitas, 'não consulta a Composio a cada pedido');
 });
 
-// ---- descoberta ao conectar (Task 3.2) ----
+// ---- discovery on connecting (Task 3.2) ----
 import { garantirCatalogo, lerCatalogo, salvarCatalogo } from '../../ops/conexoes/composio.mjs';
 import { criarContasComposio } from './contas-composio.mjs';
 
 const esquema = (slug, descricao = 'x') => [slug, { toolkit: 'gmail', description: descricao }];
-// A Composio dublê: toda busca devolve o mesmo punhado de tools do gmail (leituras e escritas).
+// Double Composio: every search returns same handful of gmail tools (reads and writes).
 const dubleBusca = (contador = { n: 0 }) => async (nome) => {
   contador.n++;
   assert.equal(nome, 'COMPOSIO_SEARCH_TOOLS');
@@ -185,8 +185,8 @@ test('garantirCatalogo descobre leitura e escrita do app sem catálogo e não re
   assert.deepEqual(cat._escritas, ['gmail']);
   const antes = c.n; assert.ok(antes > 0);
   assert.deepEqual(await garantirCatalogo({ raiz, chamar: dubleBusca(c), toolkits: ['gmail'] }), []);
-  assert.equal(c.n, antes); // nada refeito
-  // Catálogo velho, só com leituras e sem _escritas: o app conta como ausente e ganha as escritas.
+  assert.equal(c.n, antes); // nothing redone
+  // Old catalog, reads only and without _escritas: app counts as absent and gains writes.
   salvarCatalogo(raiz, { gmail: [{ slug: 'GMAIL_FETCH_EMAILS' }] });
   assert.deepEqual(await garantirCatalogo({ raiz, chamar: dubleBusca(c), toolkits: ['gmail'] }), ['gmail']);
   assert.ok(lerCatalogo(raiz).gmail.some(x => x.slug === 'GMAIL_SEND_EMAIL' && x.escrita));
@@ -210,14 +210,14 @@ test('forcar refaz o app pedido', async t => {
 test('garantirCatalogo: busca de escritas que falha não marca o app e forcar parcial não encolhe a lista', async t => {
   const raiz = await raizVazia(t);
   const caiu = async () => { throw new Error('fora do ar'); };
-  let k = 0; // as 5 primeiras buscas são as de leitura; as de escrita (depois) caem
+  let k = 0; // first 5 searches are reads; writes (later) fail
   assert.deepEqual(await garantirCatalogo({ raiz, chamar: async (n, a) => (++k > 5 ? caiu() : dubleBusca()(n)), toolkits: ['gmail'] }), ['gmail']);
-  // Todos os lotes de escrita caíram: nada de _escritas, para a próxima conexão tentar de novo.
+  // All write batches failed: no _escritas, so next connection retries.
   const parcial = lerCatalogo(raiz);
   assert.ok(!(parcial._escritas ?? []).includes('gmail'));
   await garantirCatalogo({ raiz, chamar: dubleBusca(), toolkits: ['gmail'] });
   assert.ok(lerCatalogo(raiz)._escritas.includes('gmail'));
-  // Redescoberta forçada em que tudo cai não encolhe a lista de escritas já guardada.
+  // Forced rediscovery where all fail does not shrink already stored write list.
   k = 0;
   await garantirCatalogo({ raiz, chamar: async (n, a) => (++k > 5 ? caiu() : dubleBusca()(n)), toolkits: ['gmail'], forcar: ['gmail'] });
   const depois = lerCatalogo(raiz);
@@ -231,13 +231,13 @@ test('atualizar com toolkit responde sem esperar a descoberta', async t => {
   const lista = { data: { results: { gmail: { status: 'active', accounts: [{ id: 'gmail_a', status: 'active', user_info: { email: 'a@x.com' } }] } } } };
   const buscar = async (u, o) => { const m = JSON.parse(o.body); return resp({ jsonrpc: '2.0', id: m.id, result: m.method === 'tools/call' ? { content: [{ type: 'text', text: JSON.stringify(m.params.arguments.toolkits?.[0]?.action === 'list' ? lista : { data: {} }) }] } : {} }); };
   const chamadas = []; let solta;
-  const garantir = args => { chamadas.push(args); return new Promise(r => { solta = r; }); }; // nunca termina sozinha
+  const garantir = args => { chamadas.push(args); return new Promise(r => { solta = r; }); }; // never ends alone
   const contas = criarContasComposio({ raiz, env: { COMPOSIO_MCP_URL: 'http://fake', COMPOSIO_MCP_TOKEN: 't' }, buscar, buscarMarcas: async () => ({ ok: false, headers: new Headers() }), ligado: () => false, garantir });
   const r = await Promise.race([contas.atualizar('gmail'), new Promise(ok => setTimeout(() => ok('preso'), 2000))]);
   assert.notEqual(r, 'preso'); assert.equal(r[0].toolkit, 'gmail');
   assert.equal(chamadas.length, 1); assert.deepEqual(chamadas[0].toolkits, ['gmail']); assert.deepEqual(chamadas[0].forcar, ['gmail']);
   solta([]);
-  // Descoberta que falha não vira erro nem derruba o processo.
+  // Failing discovery becomes no error nor takes process down.
   const c2 = criarContasComposio({ raiz, env: { COMPOSIO_MCP_URL: 'http://fake', COMPOSIO_MCP_TOKEN: 't' }, buscar, buscarMarcas: async () => ({ ok: false, headers: new Headers() }), ligado: () => false, garantir: async () => { throw new Error('boom'); } });
   assert.equal((await c2.atualizar('gmail'))[0].toolkit, 'gmail');
   await new Promise(r => setTimeout(r, 20));

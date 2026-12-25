@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fraseDoEvento, hora, linkDoLead, marcaDoEvento, quando, resumoDoDia, rotuloDoDia } from './prospeccao-trabalho.mjs';
 
-const AGORA = new Date('2026-12-16T18:00:00Z'); // quarta, 15h em SP
+const AGORA = new Date('2026-12-16T18:00:00Z'); // Wednesday, 15h in SP
 const lead = { id: 7, nome: 'Clínica Bela' };
 const texto = (partes) => partes.map((p) => (typeof p === 'string' ? p : `[${p.lead.nome}]`)).join('');
 
@@ -30,7 +30,7 @@ test('frase de cada evento, com o nome do lead como link', () => {
     [{ tipo: 'aviso', aviso: 'desconectado', lead: null, texto: 'O WhatsApp da prospecção desconectou.' }, 'O WhatsApp da prospecção desconectou'],
   ];
   for (const [e, esperado] of casos) assert.equal(texto(fraseDoEvento(e, AGORA)), esperado, e.tipo);
-  // Lead sem nome limpo: "um lead", ainda com link.
+  // Lead without clean name: "a lead", still with link.
   assert.equal(texto(fraseDoEvento({ tipo: 'enviado', envio: 'abertura', lead: { id: 3, nome: null } }, AGORA)), 'Mandei a abertura para [um lead]');
 });
 

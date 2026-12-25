@@ -13,15 +13,15 @@ import { gravarSituacao } from '../../ops/conexoes/whatsapp-pessoal/comum.mjs';
 
 const AGORA = Date.parse('2026-11-09T15:00:00Z');
 
-// Colaborador não tem senha (só dono entra, quemEntra). O caso real é o de quem perdeu o papel com a sessão aberta.
+// Collaborator has no password (only owner enters, quemEntra). Real case is who lost role with session open.
 async function subir(t, extra = {}) {
   const raiz = await mkdtemp(join(tmpdir(), 'acesso-')); t.after(() => rm(raiz, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
   await mkdir(join(raiz, 'config'), { recursive: true }); await mkdir(join(raiz, 'estado'), { recursive: true }); await writeFile(join(raiz, '.env'), '');
-  await writeFile(join(raiz, 'config', 'cliente.json'), JSON.stringify({ modulos: { pessoas: true, telegramMultipessoa: true, rotinas: true, voz: true } })); // as rotas de contas e a do Telegram só existem com o módulo ligado
+  await writeFile(join(raiz, 'config', 'cliente.json'), JSON.stringify({ modulos: { pessoas: true, telegramMultipessoa: true, rotinas: true, voz: true } })); // accounts and Telegram routes only exist with module on
   await writeFile(arquivoPessoas(raiz), JSON.stringify({ gustavo: { dono: true }, ana: { dono: true } }));
   definirSenha(raiz, 'ana', 'senha-da-ana-123');
   definirSenha(raiz, 'gustavo', 'senha-do-gustavo-123');
-  usarFila(raiz, filaEmMemoria()); // sem fila, /api/fila estoura antes de chegar na checagem de dono
+  usarFila(raiz, filaEmMemoria()); // without queue, /api/fila blows before owner check
   const s = criarServidor({ raiz, senha: 'x', env: { OPENCODE_API_KEY: 'chave-de-teste' }, agora: () => AGORA, sincronizar: () => ({ status: 'ok' }), pausaSync: 0, uso: { listar: async () => [] }, ...extra });
   await new Promise(r => s.listen(0, '127.0.0.1', r)); t.after(() => new Promise(r => s.close(r)));
   const url = `http://127.0.0.1:${s.address().port}`;
@@ -38,7 +38,7 @@ async function subir(t, extra = {}) {
 const LEITURAS = ['/api/configuracoes', '/api/configuracoes/github', '/api/agente/turnos?conversa=00000000-0000-4000-8000-000000000001', '/api/whatsapp-pessoal', '/api/estado', '/api/pessoas', '/api/pessoas/uso?pessoa=gustavo', '/api/fila', '/api/rotinas/qualquer', '/api/rotinas', '/api/conversas', '/api/aprovacoes', '/api/aprovacoes/pendentes', '/api/arquivos/x.pdf', '/api/push', '/api/limites', '/api/monitor', '/api/monitor/erros', '/api/monitor/turno?id=1'];
 const ESCRITAS = ['/api/whatsapp-pessoal/conectar', '/api/whatsapp-pessoal/agentes', '/api/whatsapp-pessoal/desconectar', '/api/whatsapp-pessoal/apagar-mensagens', '/api/composio/ligar', '/api/configuracoes/chave', '/api/configuracoes/github/entrar', '/api/configuracoes/github/esperar', '/api/pessoas/salvar', '/api/pessoas/adicionar', '/api/pessoas/telegram', '/api/skills/remover', '/api/skills/salvar', '/api/consumo/liberar', '/api/rotinas/liberar', '/api/rotinas/remover', '/api/rotinas/ligar', '/api/rotinas/horario', '/api/fila/aprovar', '/api/agente/mensagem', '/api/conversas/salvar', '/api/fontes/buscar', '/api/composio/atualizar', '/api/composio/adicionar', '/api/composio/renomear', '/api/composio/dona', '/api/fontes/remover', '/api/fontes/entrar', '/api/agente/voz/iniciar', '/api/agente/voz/contexto', '/api/agente/voz/ferramenta', '/api/agente/voz/fala', '/api/agente/voz/encerrar'];
 
-// As que não são só do dono: antes respondiam a quem tinha perdido o papel.
+// Not owner-only ones: before answered who had lost role.
 const DE_QUEM_ENTRA = ['/api/agente', '/api/ajustes', '/api/banco', '/api/perfil', '/api/perfil/preferencias', '/api/projetos', '/api/projetos/colheita', '/api/versao-painel'];
 
 test('quem deixa de ser dono perde a sessão na hora, em toda rota; o outro dono segue', async (t) => {
@@ -125,8 +125,8 @@ test('o dono lê /api/limites; ?atualizar=1 chega ao leitor', async (t) => {
   assert.equal(pedidos[0].atualizar, true);
 });
 
-// Cartão de limite: Atualizar relê de verdade (atualizarLimites da conta) e "Mostrar no menu" grava a escolha.
-// O claudeCode é um dublê: só atualizarLimites importa aqui; o resto responde vazio.
+// Limit card: Update really rereads (account atualizarLimites) and "Mostrar no menu" writes choice.
+// claudeCode is a double: only atualizarLimites matters here; rest answers empty.
 function claudeCodeDuble(chamadas) {
   const proprio = { atualizarLimites: async (conta) => { chamadas.push(conta); return {}; } };
   return new Proxy(proprio, { get: (alvo, k) => (k in alvo ? alvo[k] : () => undefined) });

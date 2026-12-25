@@ -1,6 +1,6 @@
-// O Monitor de ponta a ponta: uma mensagem no chat vira uma linha no banco, a rota soma e a tela mostra. Só o `claude` é de
-// mentira. As outras provas do Monitor testam cada lado sozinho; esta é a que quebra se um lado mudar sem o outro.
-// FOTOS=<pasta> guarda os prints.
+// Monitor end to end: a chat message becomes database row, route sums and screen shows. Only `claude` is
+// fake. Other Monitor proofs test each side alone; this one breaks if one side changes without other.
+// FOTOS=<folder> keeps screenshots.
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { chromium } from 'playwright';

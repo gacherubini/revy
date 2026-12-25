@@ -18,7 +18,7 @@ test('linhasDoPedido: o cartão do WhatsApp leva o destinatário e a mensagem in
   assert.deepEqual(linhasDoPedido({}), []);
 });
 
-// Deploy no meio: o csrf guardado na página morreu. O POST pega o novo e manda de novo uma vez; o segundo 403 volta como erro.
+// Deploy midway: csrf stored on page died. POST gets new and resends once; second 403 returns as error.
 test('decidirPedido: 403 de csrf renova o csrf e manda de novo, uma vez só', async (t) => {
   const { decidirPedido } = await import('./decidir-aprovacao.mjs');
   const original = globalThis.fetch; t.after(() => { globalThis.fetch = original; });
@@ -32,11 +32,11 @@ test('decidirPedido: 403 de csrf renova o csrf e manda de novo, uma vez só', as
   assert.deepEqual(vistos.map((v) => v.csrf), ['velho', 'novo']);
   assert.deepEqual(pedidosDeCsrf, [false, true]);
   assert.deepEqual(vistos[1].corpo, { id: '0123456789abcdef', decisao: 'aceitar' });
-  // csrf novo também recusado: não fica em laço
+  // new csrf refused too: does not loop
   vistos.length = 0; valido = 'outro';
   assert.deepEqual(await decidirPedido(a, 'recusar', pegarCsrf), { ok: false, erro: 'Reabra a página para continuar.' });
   assert.equal(vistos.length, 2);
-  // outro 403 (não é csrf) não repete
+  // other 403 (not csrf) does not repeat
   vistos.length = 0;
   globalThis.fetch = async (url, o) => { vistos.push(o); return resposta(403, { erro: 'Só o dono.' }); };
   assert.deepEqual(await decidirPedido(a, 'aceitar', pegarCsrf), { ok: false, erro: 'Só o dono.' });

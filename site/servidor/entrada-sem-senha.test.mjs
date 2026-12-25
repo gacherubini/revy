@@ -1,5 +1,5 @@
-// A instalação sem senha: no computador da pessoa entra-se com bilhete; num servidor, com a conta criada pelo código de instalação.
-// A primeira abertura e o Google ficam em primeira-abertura.test.mjs.
+// Installation without password: on person's computer one enters with ticket; on server, with account created by install code.
+// First opening and Google are in primeira-abertura.test.mjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readdir, readFile, writeFile } from 'node:fs/promises';
@@ -17,14 +17,14 @@ const semSessao = (r, status) => { assert.equal(r.status, status, r.texto.slice(
 test('sem senha: o bilhete do app abre o painel uma vez, no prazo, e só a partir da nossa página', async (t) => {
   const p = await subir(t);
   const porta = await p.pedir('/entrar'); assert.equal(porta.status, 200); assert.match(porta.texto, /Abrir no navegador/); assert.doesNotMatch(porta.texto, /name="senha"/, 'não há senha a pedir');
-  // Usuário e senha não abrem nada, nem vazios.
+  // User and password open nothing, not even empty.
   for (const campos of [{ usuario: 'ana', senha: '' }, { usuario: 'dono', senha: '' }, { usuario: 'ana', senha: 'qualquer-coisa' }, {}]) semSessao(await p.formulario(p.pedir, '/entrar', campos), 401);
 
   const um = p.bilheteDoApp();
   for (const origin of ['https://mau.com', 'null', `https://localhost:${p.s.address().port}.mau.com`, 'http://127.0.0.1:1']) semSessao(await p.trocar(um, p.pedir, { origin }), 403);
   const semOrigem = await p.pedir('/entrar/bilhete', { metodo: 'POST', cabecalhos: { 'content-type': 'application/x-www-form-urlencoded' }, corpo: `bilhete=${um}` });
   semSessao(semOrigem, 403);
-  semSessao(await p.pedir(`/entrar/bilhete?bilhete=${um}`), 200); // por GET não troca nada
+  semSessao(await p.pedir(`/entrar/bilhete?bilhete=${um}`), 200); // by GET swaps nothing
   const r = await p.trocar(um); assert.equal(r.status, 303); assert.equal(r.vai, '/');
   assert.match(r.cookies.find((c) => c.startsWith('painel_sessao')), /HttpOnly; SameSite=Lax/);
   const ana = await p.dentro(pote(r.cookies, 'painel_sessao')); assert.equal((await ana.perfil()).temSenha, false);
@@ -32,7 +32,7 @@ test('sem senha: o bilhete do app abre o painel uma vez, no prazo, e só a parti
 
   const vencido = p.bilheteDoApp(); p.relogio.agora += MINUTO; semSessao(await p.trocar(vencido), 401);
   const trocado = p.bilheteDoApp(); semSessao(await p.trocar([...trocado].reverse().join('')), 401);
-  // Duas trocas ao mesmo tempo: uma entra.
+  // Two swaps at once: one enters.
   const junto = p.bilheteDoApp(), status = (await Promise.all(Array.from({ length: 6 }, () => p.trocar(junto)))).map((x) => x.status).sort();
   assert.deepEqual(status, [303, 401, 401, 401, 401, 401]);
 });
@@ -81,13 +81,13 @@ test('sem senha: a ação sensível cria a senha ali mesmo, até 5 minutos depoi
   assert.equal((await ana.post('/api/agentes/autonomia', { id: 'revy', autonomia: 'sozinho', senha: 'senha-da-ana-123' })).status, 403);
   assert.deepEqual(lerSenhas(p.raiz), {}, 'nada foi criado');
 
-  const nova = await p.entrar(); // entrou de novo com bilhete
+  const nova = await p.entrar(); // entered again with ticket
   assert.match((await nova.post('/api/perfil/senha', { nova: 'curta' })).d.erro, /pelo menos 10 caracteres/);
   assert.equal((await nova.post('/api/perfil/senha', {})).status, 400);
   assert.deepEqual((await nova.post('/api/perfil/senha', { nova: 'senha-da-ana-123' })).d, { ok: true, usuario: 'ana' });
   assert.equal(quemEntra(p.raiz, 'ana', 'senha-da-ana-123'), 'ana');
   assert.equal(await nova.status(), 200); assert.equal(await outro.status(), 401, 'os outros aparelhos saem'); assert.equal((await nova.perfil()).temSenha, true);
-  // Daí em diante é uma instalação com senha: nem um bilhete novo a troca sem a atual.
+  // From here on it is installation with password: not even new ticket swaps it without current.
   const depois = await p.entrar();
   assert.match((await depois.post('/api/perfil/senha', { nova: 'outra-senha-da-ana' })).d.erro, /atual não confere/);
   assert.equal((await depois.post('/api/perfil/senha', { atual: 'senha-da-ana-123', nova: 'outra-senha-da-ana' })).status, 200);
@@ -129,7 +129,7 @@ test('só o app e o Docker sobem sem senha; o arquivo de senhas ilegível nunca 
   semSessao(await p.formulario(p.pedir, '/entrar', { usuario: 'ana', senha: 'senha-da-ana-123' }), 500);
 });
 
-// O agente com terminal: fala com 127.0.0.1 como o app, lê o disco e o ambiente que recebe.
+// Agent with terminal: talks to 127.0.0.1 like app, reads disk and environment it gets.
 test('agente com terminal: não há rota, arquivo nem variável que lhe dê um bilhete', async (t) => {
   for (const supervisor of ['desktop', 'docker']) {
     const inicial = novoBilhete(), p = await subir(t, { supervisor, antes: (r) => ({ REVY_BILHETE_INICIAL: `${hashDaProva(inicial)}.${r.agora + 15 * MINUTO}` }) });
@@ -139,7 +139,7 @@ test('agente com terminal: não há rota, arquivo nem variável que lhe dê um b
       const r = await p.pedir(caminho, { metodo, cabecalhos: { origin: `http://localhost:${porta}`, 'content-type': 'application/json' }, ...(metodo === 'POST' && { corpo: '{}' }) });
       assert.ok(!pote(r.cookies, 'painel_sessao'), `${metodo} ${caminho}`); vistos.push(r.texto + JSON.stringify(r.cookies));
     }
-    // O hash, que ele pode ler, não abre.
+    // Hash, which it can read, does not open.
     for (const x of segredos) semSessao(await p.trocar(hashDaProva(x)), 401);
     for (const e of await readdir(p.raiz, { recursive: true, withFileTypes: true })) if (e.isFile()) vistos.push(await readFile(join(e.parentPath, e.name), 'utf8'));
     vistos.push(JSON.stringify(ambienteLivre(p.ambiente)), JSON.stringify(ambienteDoFilho(p.ambiente)));
@@ -175,7 +175,7 @@ test('sem conta, por domínio ou pela rede só existe a tela de criar conta, mes
   }
   const rede = (c) => p.pedir(c, { host: '192.168.0.10:8787', cabecalhos: { cookie } });
   assert.deepEqual([(await rede('/')).vai, (await rede('/api/perfil')).status, (await rede('/entrar/criar')).status], ['/entrar', 401, 421]);
-  // Nem o bilhete certo abre de fora, e ele não se gasta na tentativa.
+  // Not even right ticket opens from outside, and it is not spent in attempt.
   p.relogio.agora += 1000; const x = await p.doRoot('bilhete', novoBilhete()), de = await p.trocar(x, p.fora);
   semSessao(de, 303); assert.equal(de.vai, '/entrar'); assert.equal((await p.trocar(x)).status, 303);
   assert.equal(await ana.status(), 200, 'neste computador segue aberto');
@@ -197,7 +197,7 @@ test('criar conta no servidor: com o código, uma vez, e depois a rota não exis
   const errado = await criar({ codigo: 'AAAA-AAAA-AAAA', usuario: '"><b>x' }); semSessao(errado, 401); assert.match(errado.texto, /Este código não vale/);
   assert.ok(errado.texto.includes('value="&quot;>&lt;b>x"') || errado.texto.includes('value="&quot;&gt;&lt;b&gt;x"'), 'o que ela digitou volta sem virar página');
   semSessao(await criar({ usuario: 'a b' }), 400); semSessao(await criar({ senha: 'curta' }), 400); assert.deepEqual(lerSenhas(p.raiz), {});
-  // Dois pedidos juntos com o código certo: uma conta só.
+  // Two requests together with right code: one account only.
   const dois = await Promise.all([criar(), criar({ usuario: 'intruso', senha: 'senha-do-intruso' })]);
   assert.deepEqual(dois.map((r) => r.status).sort(), [303, 404]);
   const [nome, senha] = dois[0].status === 303 ? ['ana@exemplo.com', 'senha-da-ana-123'] : ['intruso', 'senha-do-intruso'];
@@ -205,12 +205,12 @@ test('criar conta no servidor: com o código, uma vez, e depois a rota não exis
   assert.equal(await (await p.dentro(pote(ok.cookies, 'painel_sessao'), p.fora)).status(), 200);
   for (const metodo of ['GET', 'POST']) assert.equal((await p.fora('/entrar/criar', { metodo, cabecalhos: { origin: `https://${DOMINIO}` } })).status, 404);
   semSessao(await criar(), 404); assert.equal((await p.pedir('/entrar/criar')).status, 404);
-  // Entra com o nome que escolheu, ou com o id do perfil. E o mesmo erro para quem não existe.
+  // Enters with chosen name, or profile id. And same error for who does not exist.
   for (const usuario of [nome, nome.toUpperCase(), 'ana']) assert.equal((await p.formulario(p.fora, '/entrar', { usuario, senha })).status, 303, usuario);
   semSessao(await p.formulario(p.fora, '/entrar', { usuario: 'outro@exemplo.com', senha }), 401);
 });
 
-// DNS rebinding: um site aponta o domínio dele para 127.0.0.1 e fala daqui de dentro com Host e Origin iguais, os dois dele.
+// DNS rebinding: a site points its domain to 127.0.0.1 and talks from inside with Host and Origin equal, both its own.
 const comoSiteDeFora = (p, nome) => (caminho, { cabecalhos = {}, ...o } = {}) => { const host = `${nome}:${p.s.address().port}`; return p.pedir(caminho, { ...o, host, cabecalhos: { ...cabecalhos, ...(cabecalhos.origin && { origin: `http://${host}` }) } }); };
 const nada = (r, onde) => { semSessao(r, 421); assert.equal(r.texto, '', onde); assert.equal(r.vai, undefined, onde); };
 
@@ -225,7 +225,7 @@ test('sem conta, um nome que não é o da instalação não recebe nada do paine
       nada(await p.trocar(bilhete, por)); nada(await p.formulario(por, '/entrar/criar', { codigo, usuario: 'mau', senha: 'senha-de-fora-1' })); nada(await p.formulario(por, '/entrar', { usuario: 'ana', senha: 'x' }));
     }
     assert.deepEqual(lerSenhas(p.raiz), {});
-    // O bilhete não foi gasto, e o computador da pessoa entra por qualquer nome dele, na porta que o Docker ou o túnel SSH publicou.
+    // Ticket not spent, and person's computer enters by any name of theirs, on port Docker or SSH tunnel published.
     assert.equal((await p.pedir('/entrar', { host: '127.0.0.1:9000' })).status, 200); assert.equal((await p.pedir('/entrar', { host: '[::1]:9000' })).status, 200); assert.equal((await p.pedir('/entrar', { host: 'LOCALHOST' })).status, 200);
     assert.equal((await p.trocar(bilhete)).status, 303);
   }
@@ -237,7 +237,7 @@ test('com conta, bilhete e criação de conta seguem só nos nomes da instalaç�
     const por = comoSiteDeFora(p, nome);
     for (const caminho of ['/entrar/bilhete', '/entrar/criar']) nada(await por(caminho), nome + caminho);
     nada(await p.trocar(bilhete, por));
-    // Tailscale, IP da rede e proxy próprio não estão em configuração nenhuma: por eles a pessoa continua entrando.
+    // Tailscale, network IP and own proxy are in no config: by them person keeps entering.
     assert.equal((await por('/entrar')).status, 200); const r = await p.formulario(por, '/entrar', { usuario: 'ana', senha: 'senha-de-antes' });
     assert.equal(r.status, 303); assert.equal((await (await p.dentro(pote(r.cookies, 'painel_sessao'), por)).status()), 200);
   }
@@ -267,7 +267,7 @@ test('em inglês nada da porta fica em português', async (t) => {
   }
 });
 
-// 24 dez 2026: um app aberto em app.<domínio> põe `painel_sessao` no domínio do painel, com um Path mais comprido, e ele passava na frente.
+// 24 Dec 2026: app open at app.<domain> sets `painel_sessao` on dashboard domain, with longer Path, and it passed in front.
 test('por https a sessão anda no nome __Host-: o cookie que outro pôs no domínio não derruba ninguém, e quem já estava dentro continua', async (t) => {
   const SENHA = 'senha-da-ana-123', p = await subir(t, { supervisor: undefined, senha: SENHA, env: { PAINEL_DOMINIO: DOMINIO } });
   const entrar = async (por) => { const r = await p.formulario(por, '/entrar', { usuario: 'ana', senha: SENHA }); assert.equal(r.status, 303); return r.cookies; };
@@ -275,15 +275,15 @@ test('por https a sessão anda no nome __Host-: o cookie que outro pôs no domí
   const deFora = await entrar(p.fora), novo = deFora[0];
   assert.match(novo, /^__Host-painel_sessao=[\w-]{20,}; HttpOnly; SameSite=Lax; Path=\/; Max-Age=\d+; Secure$/); assert.ok(deFora.includes('painel_sessao=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0; Secure'), 'o de antes sai');
   for (const cookie of [soPar(novo), `painel_sessao=mau; ${soPar(novo)}`, `${soPar(novo)}; painel_sessao=mau`]) assert.equal(await perfil(p.fora, cookie), 200, cookie.slice(0, 30));
-  // Aqui dentro, por http, o nome é o de sempre, e o novo não conta: ali quem o tivesse posto seria outro programa em localhost.
+  // In here, by http, name is usual, and new does not count: there who had set it would be another program on localhost.
   const daqui = await entrar(p.pedir), velho = soPar(daqui[0]); assert.match(daqui[0], /^painel_sessao=/); assert.ok(!daqui.some((c) => c.startsWith('__Host-') || /Secure/.test(c)));
   assert.equal(await perfil(p.pedir, `__Host-painel_sessao=mau; ${velho}`), 200);
-  // Quem entrou por https antes do nome novo só tem o antigo: segue dentro.
+  // Who entered by https before new name only has old: stays inside.
   assert.equal(await perfil(p.fora, velho), 200);
-  // O WebSocket lê a sessão do mesmo jeito. O caminho não existe: com sessão a conexão só fecha, sem ela vem o 401.
+  // WebSocket reads session the same way. Path does not exist: with session connection just closes, without comes 401.
   const ws = (cookie) => new Promise((ok, falha) => { const s = connect(p.s.address().port, '127.0.0.1'); let x = ''; s.setEncoding('latin1'); s.on('data', (d) => { x += d; }); s.on('close', () => ok(x)); s.on('error', falha); s.write(`GET /nada HTTP/1.1\r\nHost: ${DOMINIO}\r\nOrigin: https://${DOMINIO}\r\nCF-Connecting-IP: 203.0.113.9\r\nCookie: ${cookie}\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\n`); });
   assert.equal(await ws(`painel_sessao=mau; ${soPar(novo)}`), ''); assert.equal(await ws(velho), ''); assert.match(await ws('painel_sessao=mau'), /^HTTP\/1\.1 401 /);
-  // Sair apaga os dois.
+  // Logout erases both.
   const saiu = await p.fora('/sair', { metodo: 'POST', cabecalhos: { origin: `https://${DOMINIO}`, cookie: soPar(novo) } }); assert.equal(saiu.status, 303);
   for (const nome of ['__Host-painel_sessao', 'painel_sessao']) assert.ok(saiu.cookies.includes(`${nome}=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0; Secure`), nome);
   assert.equal(await perfil(p.fora, soPar(novo)), 401); assert.equal(await perfil(p.fora, velho), 200, 'a outra sessão é outra');

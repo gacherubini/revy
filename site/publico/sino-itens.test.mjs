@@ -154,7 +154,7 @@ test('configuração pendente: placar no título, o que falta na linha de baixo 
   assert.equal(m.fazer, 'Faltam o OpenCode, a Composio e o GitHub. Leva poucos minutos, um passo por vez.');
   assert.deepEqual(m.pri, { rotulo: 'Continuar', acao: 'link', href: '/configuracoes?passo=deepseek' });
   assert.equal(itemDaConfiguracao({ prontos: 3, total: 4, faltam: ['github'], sessao: 'x' }).fazer.startsWith('Falta ligar o GitHub.'), true);
-  // Dispensado vale para a sessão (o login): no próximo login a versão muda e o item volta.
+  // Dismissed counts for session (login): next login version changes and item returns.
   assert.equal(versaoDe(m), 'abc123');
   assert.equal(dispensado(m, new Map([['configuracao', 'abc123']])), true);
   assert.equal(dispensado(itemDaConfiguracao({ prontos: 1, total: 4, faltam: ['deepseek'], sessao: 'outra' }), new Map([['configuracao', 'abc123']])), false);
@@ -165,7 +165,7 @@ test('itemDoAviso de agente: rosto e nome do agente (id inventado), os de antes 
   const m = itemDoAviso({ id: 'x', tipo: 'agente', agente: 'zq-inventado-77', titulo: 'Está no ar: Botão', texto: '', quando: Date.parse('2026-12-20T15:04:00Z'), link: '/conversa?abrir=abc', antes: ['Conferir no ar', 'Deploy falhou'] }, { agentes });
   assert.equal(m.titulo, 'Está no ar: Botão.');
   assert.equal(m.fazer, 'Antes: Deploy falhou · Conferir no ar.', 'o título do card uma vez só; do mais velho ao mais novo');
-  // Aviso gravado antes do rótulo (título inteiro no antes): fica só o tipo; repetido em seguida aparece uma vez.
+  // Notice written before label (whole title in before): only type remains; repeated next shows once.
   assert.equal(itemDoAviso({ id: 'w', tipo: 'agente', titulo: 'Está no ar: Botão', quando: 0, antes: ['Conferir no ar: Botão', 'Travou: Botão', 'Travou: Botão'] }).fazer, 'Antes: Travou · Conferir no ar.');
   assert.deepEqual([m.quem.nome, m.quem.cor, m.quem.foto], ['Faísca', 'ideias', '/personagens/ideias-rosto.png']);
   assert.deepEqual(m.pri, { rotulo: 'Abrir conversa', acao: 'link', href: '/conversa?abrir=abc' });
@@ -188,13 +188,13 @@ test('itemDoCardEsperando: pergunta, plano, PR pronta e comentário vão ao Prec
   assert.deepEqual(m.pri, { rotulo: 'Abrir conversa', acao: 'link', href: `/conversa?abrir=${conversa}` });
   assert.equal(card('aprovar', { comTela: true }).fazer, 'Leia o plano, veja a tela e aprove na conversa.');
   assert.equal(card('pr-pronta', { conversa: 'javascript:x' }).pri.href, '/conversa', 'conversa estranha não vira link');
-  // A tarefa nascida no chat vem com o caminho dela: abre o popup, e a frase não fala da conversa do card. Link de fora não vale.
+  // Task born in chat comes with its path: opens popup, and sentence does not talk of card conversation. Outside link does not count.
   const link = '/conversa?agente=zq&abrir=abc&popup=12';
   assert.deepEqual([card('travou', { link }).pri, card('travou', { link }).fazer], [{ rotulo: 'Abrir a tarefa', acao: 'link', href: link }, 'Veja o motivo e retome.']);
   assert.equal(card('travou', { link: '//fora.com/x' }).pri.href, `/conversa?abrir=${conversa}`);
-  // Tirado do sino com o ×, volta quando o card muda (pergunta nova, outra rodada).
+  // Removed from bell by ×, returns when card changes (new question, another round).
   assert.notEqual(versaoDe(card('pergunta')), versaoDe(card('pergunta', { atualizado: '2026-12-20T15:09:00Z' })));
-  // Travado também espera o dono; o que ele mesmo parou não é alarme e fica fora. Conferir fica no Para saber.
+  // Stuck also awaits owner; what they stopped is not alarm and stays out. Checking stays in For your information.
   assert.deepEqual(CARD_NO_SINO, ['pergunta', 'aprovar', 'pr-pronta', 'comentario', 'travou']);
   assert.deepEqual([card('travou').titulo, card('travou').fazer], ['Travou: Botão de exportar.', 'Veja o motivo na conversa do card e retome.']);
   assert.deepEqual([{ tipo: 'travou' }, { tipo: 'travou', parado: true }, { tipo: 'conferir' }, null].map(cardNoSino), [true, false, false, false]);

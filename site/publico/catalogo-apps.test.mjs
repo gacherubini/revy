@@ -19,11 +19,11 @@ test('filtrarApps: vazio devolve tudo; nome que começa vem antes do que só bat
   assert.equal(filtrarApps(APPS, '  '), APPS);
   assert.deepEqual(filtrarApps(APPS, 'goo').map(a => a.id), ['googledrive', 'googlecalendar']);
   assert.deepEqual(filtrarApps(APPS, 'arquivos').map(a => a.id), ['googledrive', 'one_drive']);
-  // Palavras em qualquer ordem, sem acento, e a categoria também conta.
+  // Words in any order, without accent, and category counts too.
   assert.deepEqual(filtrarApps(APPS, 'drive google').map(a => a.id), ['googledrive']);
   assert.deepEqual(filtrarApps(APPS, 'comunicacao').map(a => a.id), ['gmail', 'slack']);
   assert.deepEqual(filtrarApps(APPS, 'Negócios').map(a => a.id), ['hubspot']);
-  // Id sem o sublinhado: "onedrive" acha one_drive.
+  // Id without underscore: "onedrive" finds one_drive.
   assert.deepEqual(filtrarApps(APPS, 'onedrive').map(a => a.id), ['one_drive']);
   assert.deepEqual(filtrarApps(APPS, 'trello'), []);
 });
@@ -43,7 +43,7 @@ test('vistaDoCatalogo: padrão é Populares, curto e sem cabeçalho, na ordem da
   assert.deepEqual(v.grupos.map(g => g.categoria), [POPULARES]);
   assert.deepEqual(v.grupos[0].apps.map(a => a.id), ['gmail', 'googlecalendar', 'googledrive', 'slack', 'hubspot']);
   assert.ok(IDS_POPULARES.length <= 12);
-  // Catálogo grande: nunca passa de 12.
+  // Large catalog: never over 12.
   const muitos = Array.from({ length: 200 }, (_, i) => ({ id: IDS_POPULARES[i] ?? `x${i}`, nome: 'X', categoria: 'Outros', descricao: '' }));
   assert.equal(vistaDoCatalogo(muitos).grupos[0].apps.length, 12);
   assert.deepEqual(vistaDoCatalogo([]).grupos, []);

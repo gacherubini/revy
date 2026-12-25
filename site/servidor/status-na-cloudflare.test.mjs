@@ -1,4 +1,4 @@
-// Pela Cloudflare, a recusa do painel chega à pessoa com a frase dela.
+// Through Cloudflare, dashboard refusal reaches person with its sentence.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
@@ -32,7 +32,7 @@ test('a falha do serviço de fora chega com a frase pela Cloudflare, e com o sta
   for (const [headers, status] of [[{}, 502], [CF, 500]]) {
     const r = await atualizar(headers);
     assert.equal(r.status, status); assert.match((await r.json()).erro, /^Não foi possível consultar a Composio agora\./);
-    // A tela da VPS escreve a resposta dela sem passar pela saída comum.
+    // VPS screen writes own answer without going through common exit.
     const tela = await fetch(url + '/tela/vnc.html', { headers: { cookie, ...headers } });
     assert.equal(tela.status, status); assert.equal(await tela.text(), 'A tela da VPS não respondeu.');
   }

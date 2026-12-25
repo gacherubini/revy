@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { reconciliar, maiorCrescente, chavesDasFalas, textoVisto } from './conversa-lugar.mjs';
 
-// Um DOM de mentira, só com o que reconciliar usa, contando quem saiu (mover também tira e põe de novo).
+// A fake DOM, only what reconciliar uses, counting who left (moving also takes and puts back).
 function pai() {
   const p = { filhos: [], saiu: [] };
   const ligar = (n) => {
@@ -35,7 +35,7 @@ test('nova no fim entra antes do `fim`; nova no meio entra no lugar; a que sumiu
 });
 
 test('o `fim` que vem antes do último que fica não puxa a nova para cima dele', () => {
-  // A fala que espera a leitura fica depois do bloco ao vivo; a nova que vem depois dela entra depois dela.
+  // Talk awaiting reading stays after live block; new coming after enters after it.
   const p = pai(); const a = p.no('a', 'a'), vivo = p.no('vivo'), x = p.no('x', 'x'); p.append(a, vivo, x);
   reconciliar(p, ['a', 'x', 'z'], opcoes(p, { atuais: [a, x], fim: vivo }));
   assert.deepEqual(p.nomes(), ['a', 'vivo', 'x', 'z']);

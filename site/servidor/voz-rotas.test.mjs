@@ -1,5 +1,5 @@
-// Rotas /api/agente/voz/*, o estado no /api/agente, a CSP da conversa e os arquivos voz* do painel.
-// Servidor real em porta livre, workspace temporário, gateway falso: nada aqui toca a rede.
+// /api/agente/voz/* routes, state in /api/agente, conversation CSP and dashboard voz* files.
+// Real server on free port, temporary workspace, fake gateway: nothing here touches network.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
@@ -20,7 +20,7 @@ const GOOGLE = 'wss://generativelanguage.googleapis.com';
 const SESSAO = { voiceSessionId: 'vs-1', provider: 'google', transport: 'provider-websocket', protocol: 'google-live-bidi', clientSecret: 'token-de-uso-unico', websocketUrl: `${GOOGLE}/ws/falso`, audio: {}, initialMessage: { setup: {} }, model: 'modelo-falso' };
 const ROTAS = ['iniciar', 'contexto', 'ferramenta', 'fala', 'encerrar'].map((r) => `/api/agente/voz/${r}`);
 const ESTATICOS = ['/voz-tela.js', '/voz.css', '/voz.mjs', '/voz-worklet.js'];
-// Outras grafias do mesmo arquivo (percentual e caixa): o desligado tem de dar 404 em todas.
+// Other spellings of same file (percent and case): off must 404 on all.
 const GRAFIAS = ['/%76oz.mjs', '/%76oz-worklet.js', '/Voz.mjs'];
 
 function gatewayFalso(respostas = {}) {
@@ -40,7 +40,7 @@ function gatewayFalso(respostas = {}) {
 const chat = (runId, state, message) => ({ type: 'event', event: 'chat', payload: { runId, state, message } });
 const vozCom = (gw, extra = {}) => criarVoz({ env: ENV, conectar: async () => gw, ...extra });
 
-// Voz de mentira que só conta as chamadas: o desligado e o não dono não podem chegar nela.
+// Fake voice only counting calls: off and non-owner cannot reach it.
 function vozQueConta() {
   const chamadas = [];
   const marca = (nome, volta = {}) => async (...a) => { chamadas.push(nome); return volta; };
@@ -115,7 +115,7 @@ test('voz ligada, dono: estado no /api/agente, inicio do servidor, o que falta s
   assert.deepEqual((await (await ana.get('/api/agente')).json()).voz, { pronta: true, falta: [], minutos: 10, silencioSegundos: 60 });
   const conversa = randomUUID();
   const iniciada = await ana.post('/api/agente/voz/iniciar', { conversa });
-  // a conversa ainda não tem dona: vale a pessoa que a usou primeiro (como /api/agente/mensagem)
+  // conversation has no owner yet: first person who used it counts (like /api/agente/mensagem)
   assert.equal(iniciada.status, 200);
   assert.equal((await iniciada.json()).inicio, AGORA);
   const csp = (await ana.get('/conversa')).headers.get('content-security-policy');
@@ -135,7 +135,7 @@ test('voz ligada, quem deixou de ser dono: a CSP da entrada não abre o Google e
   const { entrar, tirarDono } = await subir(t, { voz });
   const bia = await entrar('bia', 'senha-da-bia-123');
   const cspDono = (await (await entrar('ana', 'senha-da-ana-123')).get('/conversa')).headers.get('content-security-policy');
-  voz.chamadas.length = 0; // o estado que a dona leu acima não conta
+  voz.chamadas.length = 0; // state owner read above does not count
   await tirarDono('bia');
   assert.equal((await bia.get('/api/agente')).status, 401);
   const csp = (await bia.get('/conversa')).headers.get('content-security-policy');
@@ -160,7 +160,7 @@ test('rotas de voz: iniciar confere a dona da conversa e entrega a sessão do Go
   assert.ok(!JSON.stringify(corpo).includes('token-do-gateway-falso'));
   assert.equal(r.headers.get('cache-control'), 'no-store');
   assert.equal(gw.chamou('talk.client.create')[0][1].sessionKey, `agent:ana:explicit:${conversa}`);
-  // A chamada é de quem abriu: a outra pessoa recebe 404.
+  // Call is of who opened: other person gets 404.
   assert.equal((await bia.post('/api/agente/voz/encerrar', { chamada: corpo.chamada })).status, 404);
   assert.equal((await ana.post('/api/agente/voz/encerrar', { chamada: corpo.chamada })).status, 200);
 });
@@ -174,7 +174,7 @@ test('rotas de voz: a fala finalizada vai para a sessão do agente e para o hist
   const { chamada } = await (await ana.post('/api/agente/voz/iniciar', { conversa })).json();
   assert.equal((await ana.post('/api/agente/voz/fala', { chamada, entryId: 'u1', role: 'user', texto: 'Quanto falta para o prazo?' })).status, 200);
   assert.equal((await ana.post('/api/agente/voz/fala', { chamada, entryId: 'a1', role: 'assistant', texto: 'Faltam três dias.' })).status, 200);
-  // Reenvio do mesmo trecho: não grava de novo.
+  // Resending same chunk: does not write again.
   assert.equal((await ana.post('/api/agente/voz/fala', { chamada, entryId: 'a1', role: 'assistant', texto: 'Faltam três dias.' })).status, 200);
   assert.deepEqual(registros.map(([p, e]) => [p, e.id, e.mensagens[0].role, e.mensagens[0].texto]), [['ana', conversa, 'user', 'Quanto falta para o prazo?'], ['ana', conversa, 'assistant', 'Faltam três dias.']]);
   assert.equal(registros[0][1].mensagens[0].voz, true);
@@ -213,7 +213,7 @@ test('rotas de voz: desligar com o agente preparando grava a resposta na convers
   gw.emitir(chat('r-fundo', 'final', { text: 'Resumo pronto.' }));
   await new Promise((ok) => setTimeout(ok, 50));
   assert.deepEqual(registros.map(([p, e]) => [p, e.id, e.mensagens[0].role, e.mensagens[0].texto]), [['ana', conversa, 'assistant', 'Resumo pronto.']]);
-  // Sem escolha gravada vale "Quando precisar de você": a resposta pronta não vira push.
+  // Without stored choice "When I need you" counts: ready answer does not become push.
   assert.equal(avisos.length, 0);
 });
 
@@ -308,7 +308,7 @@ test('GET /api/agente com a voz ligada não abre o gateway nem monta o panorama'
   assert.deepEqual([conectou, panoramas], [0, 0]);
 });
 
-// --- ajustes da voz no perfil (Task 7b) ---
+// --- voice settings in profile (Task 7b) ---
 import { readFile } from 'node:fs/promises';
 const AJUSTE = { nome: 'Jarvis', modo: 'debochado', voz: 'Puck', paciencia: 'paciente', sensibilidade: 'baixa', respostas: 'normais', camadas: { agenda: true, email: false, projetos: true } };
 const T7B = { timeout: 60_000 };
@@ -360,7 +360,7 @@ test('fixa: perfil/voz desligada: a rota é o 404 de rota desconhecida e o GET d
   const inexistente = await cru(await ana.post('/api/agente/inexistente'));
   assert.deepEqual(await cru(await ana.post('/api/perfil/voz', AJUSTE)), inexistente);
   const perfil = await (await ana.get('/api/perfil')).json();
-  // `ajustes` só aparece quando a página Ajustes existe; `google`, quando há como ligar a conta.
+  // `ajustes` only shows when Settings page exists; `google`, when there is way to link account.
   assert.deepEqual(Object.keys(perfil).filter((k) => !['ajustes', 'google'].includes(k)).sort(), ['csrf', 'escolhas', 'foto', 'fuso', 'id', 'idioma', 'minSenha', 'nome', 'papel', 'tecnico', 'telegram', 'temSenha']);
   assert.ok(!('voz' in JSON.parse(await readFile(join(raiz, 'config', 'cliente.json'), 'utf8'))));
 });

@@ -22,7 +22,7 @@ async function fixture(t, { integracoes = INTEG_ANTES } = {}) {
   await writeFile(arquivoPessoas(raiz), JSON.stringify({ gustavo: { dono: true, numero: '+5551900000009' }, ana: { numero: '+5551900000001' } }));
   return raiz;
 }
-// Composio de mentira: responde initialize e tools/call; guarda o que recebeu.
+// Fake Composio: answers initialize and tools/call; keeps what it got.
 function composioFalsa({ recusa = false } = {}) {
   const vistos = [];
   const buscar = async (url, init) => {

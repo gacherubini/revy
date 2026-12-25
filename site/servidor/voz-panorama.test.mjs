@@ -40,7 +40,7 @@ test('lerCamadaComposio: devolve os dados, e separa "sem conexão" de erro comum
   assert.throws(() => lerCamadaComposio(null), (e) => !(e instanceof SemConexao));
 });
 
-// --- execução ---
+// --- execution ---
 const fonte = (id, ler) => ({ id, nome: id.toUpperCase(), ler });
 const esperar = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
@@ -82,7 +82,7 @@ test('iniciarPanorama: erro vira "indisponível"; sem conexão a camada some em 
   assert.equal(log.length, 1);
 });
 
-// --- permissão ---
+// --- permission ---
 async function empresa(t) {
   const raiz = await mkdtemp(join(tmpdir(), 'panorama-')); t.after(() => rm(raiz, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
   await mkdir(join(raiz, 'config'), { recursive: true });
@@ -151,7 +151,7 @@ test('fixa: fontesDaPessoa não chama a Composio ao montar a lista, só no ler',
 
 test('Composio do dono: lê cada conta permitida com account, marca a origem e uma conexão ausente só tira a camada', async (t) => {
   const raiz = await empresa(t);
-  // Agenda: uma da empresa e uma pessoal da ana (as duas entram) e uma pessoal da bia (nunca entra). Gmail sem conta.
+  // Calendar: a company one and ana's personal (both enter) and bia's personal (never). Gmail without account.
   await writeFile(join(raiz, 'config', 'composio-contas.json'), JSON.stringify({ migrado: true, pendentes: [], contas: {
     cal_emp: { toolkit: 'googlecalendar', dona: 'empresa', apelido: 'Empresa' },
     cal_ana: { toolkit: 'googlecalendar', dona: 'ana', apelido: 'Ana pessoal' },
@@ -171,7 +171,7 @@ test('Composio do dono: lê cada conta permitida com account, marca a origem e u
   assert.match(r.agenda.texto, /Conta "Empresa":\n- .*Visita ao cliente/);
   assert.match(r.agenda.texto, /Conta "Ana pessoal":\n- .*Dentista/);
   assert.deepEqual(vistos.filter(([t]) => t === 'GOOGLECALENDAR_EVENTS_LIST').map(([, , acc]) => acc).sort(), ['cal_ana', 'cal_emp']);
-  assert.ok(!vistos.some(([t]) => t === 'GMAIL_FETCH_EMAILS')); // sem conta liberada, nem chama
+  assert.ok(!vistos.some(([t]) => t === 'GMAIL_FETCH_EMAILS')); // without released account, does not even call
   assert.equal(r.email, null);
   const agenda = vistos.find(([t]) => t === 'GOOGLECALENDAR_EVENTS_LIST')[1];
   assert.equal(agenda.timeMin, '2026-11-11T15:00:00.000Z');
@@ -180,7 +180,7 @@ test('Composio do dono: lê cada conta permitida com account, marca a origem e u
 
 test('Composio sem configuração some em silêncio', async (t) => {
   const raiz = await empresa(t);
-  // Sem config/integracoes.json, chamarComposio({ raiz }) devolve null.
+  // Without config/integracoes.json, chamarComposio({ raiz }) returns null.
   const camadas = iniciarPanorama({ fontes: fontesDaPessoa({ raiz, pessoa: 'ana', dono: true }).filter((f) => f.id === 'agenda'), registrar: (m) => assert.fail(m) });
   assert.equal(await camadas[0].promessa, null);
 });

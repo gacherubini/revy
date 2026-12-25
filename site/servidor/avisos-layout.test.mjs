@@ -1,6 +1,6 @@
-// O aviso que some sozinho (toast.mjs) no navegador: um só jeito de dizer "deu certo" em toda tela, o botão de ação
-// (Desfazer) que o teclado alcança, e o lugar dele no celular, no pé da tela. Servidor real, nada de rede.
-// Fotos: AVISOS_FOTOS=<pasta>.
+// Self-vanishing notice (toast.mjs) in browser: one way of saying "done" on every screen, action button
+// (Undo) keyboard reaches, and its place on phone, screen bottom. Real server, no network.
+// Photos: AVISOS_FOTOS=<folder>.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, readFile, rm } from 'node:fs/promises';
@@ -82,7 +82,7 @@ test('aviso com ação: botão de verdade, alcançável pelo teclado, para enqua
   assert.equal(await botao.evaluate((b) => b.tabIndex), 0);
   assert.equal(await p.locator('.toast').evaluate((n) => n.closest('[aria-live="polite"]') !== null), true, 'texto e botão dentro do aria-live');
   assert.equal(await p.locator('.toast-texto').textContent(), 'Histórico apagado');
-  // Pelo teclado: Tab a partir do fim da página chega no botão.
+  // By keyboard: Tab from page end reaches button.
   await p.evaluate(() => { const ultimo = [...document.querySelectorAll('a[href],button:not([disabled])')].filter((b) => !b.closest('.toast') && b.offsetParent).at(-1); ultimo.focus(); });
   for (let i = 0; i < 5 && !(await botao.evaluate((b) => b === document.activeElement)); i++) await p.keyboard.press('Tab');
   assert.equal(await botao.evaluate((b) => b === document.activeElement), true, 'Tab chega no Desfazer');
@@ -103,7 +103,7 @@ test('aviso com ação: sem clique, some no prazo e chama aoSumir uma vez', sem,
   assert.equal(await p.locator('.toast').count(), 0);
 });
 
-// O Desfazer não é trocado: o que chega no meio espera na fila e aparece depois, na ordem.
+// Undo not replaced: what arrives meanwhile waits in queue and appears later, in order.
 const texto = (p) => p.locator('.toast-texto').textContent();
 const depois = (p, ...textos) => p.evaluate(async (ts) => { const { mostrarAviso } = await import('/toast.mjs'); for (const x of ts) mostrarAviso(x, { ms: 400 }); }, textos);
 test('Desfazer pendente: avisos novos esperam na fila; o Desfazer só sai no prazo ou no clique, e a fila anda depois', sem, async (t) => {
@@ -119,14 +119,14 @@ test('Desfazer pendente: avisos novos esperam na fila; o Desfazer só sai no pra
   await p.waitForFunction(() => document.querySelector('.toast-texto')?.textContent === 'Segundo');
   await p.waitForFunction(() => document.querySelector('.toast-texto')?.textContent === 'Terceiro');
   await p.waitForFunction(() => !document.querySelector('.toast'));
-  // No clique em Desfazer, nada é gravado e o da fila aparece em seguida.
+  // On Undo click nothing is written and queued one appears next.
   await avisar(p, 'Quarto', { ms: 60_000, acao: 'Desfazer' });
   await depois(p, 'Quinto');
   assert.equal(await texto(p), 'Quarto');
   await p.locator('.toast-acao').click();
   assert.deepEqual(await p.evaluate(() => window.__aviso), ['fez']);
   assert.equal(await texto(p), 'Quinto');
-  // Aviso com ação mas sem nada pendente (o "Ver" do sino) segue trocável.
+  // Notice with action but nothing pending (bell "See") stays replaceable.
   await p.evaluate(async () => { const { mostrarAviso } = await import('/toast.mjs'); mostrarAviso('Nova proposta', { ms: 60_000, acao: { texto: 'Ver', fazer() {} } }); mostrarAviso('Salvo.'); });
   assert.equal(await texto(p), 'Salvo.');
 });
@@ -141,7 +141,7 @@ test('a região viva existe antes do primeiro aviso (o leitor de tela lê a prim
 
 test('toque no texto do aviso não segura o prazo (só o mouse em cima segura)', sem, async (t) => {
   const { p } = await abrir(t, '/', { largura: 390, altura: 844, toque: true });
-  await p.locator('#trilho').waitFor({ state: 'attached' }); // no celular a barra é gaveta, fechada
+  await p.locator('#trilho').waitFor({ state: 'attached' }); // on phone bar is drawer, closed
   await avisar(p, 'Histórico apagado', { ms: 800, acao: 'Desfazer' });
   const b = await caixa(p, '.toast-texto');
   await p.touchscreen.tap((b.left + b.right) / 2, (b.top + b.bottom) / 2);
@@ -169,7 +169,7 @@ test('celular 390x844: o aviso fica no pé da tela, com o recuo da área segura 
   assert.ok(Math.abs(844 - aviso.bottom - 28) <= 1, `o aviso fica a 28 px do pé (${844 - aviso.bottom})`);
   assert.ok(aviso.left >= 8 && aviso.right <= 390 - 8, `o aviso cabe na largura (${aviso.left}..${aviso.right})`);
   const css = await readFile(new URL('../publico/casca.css', import.meta.url), 'utf8');
-  // Guarda de texto: o headless não tem área segura (env() dá 0), então só o CSS mostra que ela entra na conta.
+  // Text guard: headless has no safe area (env() gives 0), so only CSS shows it counts.
   assert.match(css, /\.toast\{[^}]*bottom:calc\([^}]*env\(safe-area-inset-bottom\)/, 'o pé do aviso soma o recuo da área segura');
   await foto(cel.p, 'toast-390-claro.png');
   const pc = await abrir(t, '/', { largura: 1440, altura: 900 });
@@ -220,7 +220,7 @@ test('projeto: salvar diz "Salvo" no aviso', sem, async (t) => {
   const { p } = await abrir(t, '/projetos?projeto=projeto-alfa');
   await p.locator('.titulo [data-a=editar]').click();
   await p.locator('#janela input[name=descricao]').fill('Outra descrição');
-  // As skills do projeto aparecem pelo nome (o "# " do SKILL.md), não pelo slug.
+  // Project skills show by name (SKILL.md "# "), not slug.
   await p.locator('#janela [data-a=sub-skills]').click();
   assert.deepEqual(await p.locator('#janela .lista .t').allTextContents(), ['Relatório']);
   await p.locator('#janela [data-a=sub-volta]').click();
@@ -241,12 +241,12 @@ test('Mapa: salvar o código do navegador diz "Código salvo" no aviso, não num
   await p.locator('.toast', { hasText: 'Código salvo.' }).waitFor();
   assert.doesNotMatch(await p.locator('.toast-texto').textContent(), /token|gateway/i);
   assert.equal(await p.locator('.navegador').getByText('Código salvo.').count(), 0);
-  // A ficha inteira (passos, campo, botões) em palavras do dono.
+  // Whole sheet (steps, field, buttons) in owner's words.
   await p.locator('.nav-troca').evaluate((d) => { d.open = true; });
   assert.doesNotMatch(await p.locator('.navegador').innerText(), /token|gateway|\.env|do dono/i);
 });
 
-// O prazo para só enquanto o mouse está em cima ou o foco está dentro; acabou um e o outro, ele recomeça.
+// Deadline stops only while mouse over or focus inside; both gone, it restarts.
 test('Desfazer com foco posto pelo código: passar o mouse e sair recomeça o prazo (o aviso não fica preso)', sem, async (t) => {
   const { p } = await abrir(t, '/');
   await p.locator('#trilho').waitFor();

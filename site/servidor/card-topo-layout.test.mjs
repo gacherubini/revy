@@ -1,6 +1,6 @@
-// O topo da conversa de um card do Desenvolvedor: o trilho de etapas centralizado, a linha de baixo ("Fazendo a entrega 3 de 5 ·
-// etapa 5 de 8"), o painel "Entregas do plano" com "Ver as mudanças" no cabeçalho dele e o respiro até o chat. Servidor real,
-// rotas /api/esteira stubadas no navegador. Prints: CARD_TOPO_FOTOS=<pasta>; CARD_TOPO_SO_FOTOS=1 só tira os prints (o "antes").
+// Top of a Developer card conversation: centered stage rail, line below ("Doing delivery 3 of 5 ·
+// step 5 of 8"), "Plan deliveries" panel with "View changes" in its header and breathing to chat. Real server,
+// /api/esteira routes stubbed in browser. Screenshots: CARD_TOPO_FOTOS=<folder>; CARD_TOPO_SO_FOTOS=1 only screenshots (the "before").
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
@@ -40,7 +40,7 @@ async function subir(t) {
   return `http://127.0.0.1:${s.address().port}`;
 }
 
-// O card 8 da esteira ("Botão Publicar agora"): as 8 etapas e as 5 entregas que o Plano escreveu, no estado `n` de 5.
+// Pipeline card 8 ("Botão Publicar agora"): 8 stages and 5 deliveries Plan wrote, at state `n` of 5.
 const TITULOS = ['Pedido de pular no estado do deploy', 'Rota "Publicar agora" e disparo do deploy', 'Botão na conversa do card', '"Situação agora" e resposta do agente', 'Linhas "Subindo agora" e "Está no ar"'];
 const CRITERIOS = [[1, 2, 3, 4, 5], [6, 7, 8, 9, 10, 11, 12], [13, 14, 15], [16, 17], [18]];
 const COMMITS = ['e41c0a7', 'e41c0a7', '9b2d5f3', '81d3ce5', '81d3ce5'];
@@ -56,7 +56,7 @@ function card8(n, { entregas = true } = {}) {
   };
 }
 
-// O card 9 da VPS: rápida, sem Plano (produto, design, aprovação e QA pulados), então uma entrega só, a do pedido inteiro.
+// VPS card 9: fast, without Plan (product, design, approval and QA skipped), so a single delivery, whole request.
 function card9({ feita = false } = {}) {
   const etapas = { grill: 'feita', produto: 'pulada', design: 'pulada', aprovacao: 'pulada', dev: feita ? 'feita' : 'agora', qa: 'pulada', review: feita ? 'agora' : 'falta', pr: 'falta' };
   return {
@@ -114,7 +114,7 @@ test('prints: card rápida (1 entrega) e o foco do trilho pelo Tab, claro e escu
   }
 });
 
-// Tab até o seletor ganhar o foco (o caminho de quem usa o teclado); falha se não chegar.
+// Tab until selector gets focus (keyboard user path); fails if not reached.
 async function focarComTab(p, sel) {
   await p.locator('#pedido').focus(); await p.locator('#pedido').blur();
   for (let i = 0; i < 80; i++) {
@@ -224,7 +224,7 @@ test('trilho: o clique não deixa contorno na fileira, nem com uma tecla depois,
     const abre = '#faixa-esteira .ps-abre';
     await p.locator(abre).click();
     assert.equal(await p.locator(abre).getAttribute('aria-expanded'), 'true', 'o clique abre a lista');
-    await p.keyboard.press('Shift'); // o atalho do print: antes, a tecla acendia o anel no botão focado pelo clique
+    await p.keyboard.press('Shift'); // screenshot shortcut: before, key lit ring on button focused by click
     const clicado = await anelDe(p, abre);
     assert.equal(clicado.visivel, false, `${tema}: sem anel depois do clique`);
     const pilula = p.locator('#faixa-esteira .ps-passo.agora');
@@ -244,8 +244,8 @@ test('trilho: o clique não deixa contorno na fileira, nem com uma tecla depois,
   }
 });
 
-// Card com a PR pronta que o dono só chamou para conversar: o servidor manda `respondendo` e as etapas todas feitas. O topo
-// fica na etapa real (todas feitas, "Respondendo" no fim) e não volta para "Etapa 5 de 8 · Fazer".
+// Card with PR ready owner only called to talk: server sends `respondendo` and all stages done. Top
+// stays at real stage (all done, "Answering" at end) and does not return to "Step 5 of 8 · Do".
 test('respondendo: com a PR pronta e só respondendo ao dono, o topo não volta para o Fazer', soDepois, async (t) => {
   const dados = card8(5);
   dados.card = { ...dados.card, etapa: 'dev', respondendo: true };

@@ -7,8 +7,8 @@ const MAIN = 'Os testes que falharam já falham na main; segui.';
 const NADA = 'Nenhum teste cobre o que esta volta mudou: a checagem não rodou nada. O último ticket roda os testes do card inteiro.';
 const SKILL = 'Falta a skill frontend-design na VPS; a etapa design roda sem ela.';
 
-// O cenário do print do dono (card do Desenvolvedor no Fazer): QA com 1 de 8 falhando, a volta ao Dev, a checagem vermelha
-// que já falha na main e o "nenhum teste cobre".
+// Owner screenshot scenario (Developer card at Fazer): QA with 1 of 8 failing, back to Dev, red check
+// already failing on main and "no test covers".
 function cardDoPrint() {
   return {
     card: { numero: 12 },
@@ -40,7 +40,7 @@ test('itens: só as linhas de etapa e os avisos internos entram no bloco; PR, Li
     ['aviso', NADA],
   ]);
   assert.equal(itens.some((x) => x.texto === SKILL), false);
-  assert.equal(itens.find((x) => x.tipo === 'qa').itens[0].titulo, 'C5 critério 5'); // a falha primeiro
+  assert.equal(itens.find((x) => x.tipo === 'qa').itens[0].titulo, 'C5 critério 5'); // failure first
 });
 
 test('itens: o relatório da Segurança entra na hora dele, com o selo, separado do Review', () => {
@@ -77,7 +77,7 @@ test('itens: a linha da fase viva fica de fora até a fase acabar', () => {
 
 test('distribuir: cada item vai para o último bloco começado antes dele; antes de todos, para o primeiro', () => {
   const itens = itensDoCard(cardDoPrint());
-  // QA às 20:05, Fazer às 20:22 (a volta), Fazer de novo às 20:35.
+  // QA at 20:05, Fazer at 20:22 (the return), Fazer again at 20:35.
   const { porBloco, soltos } = distribuir(itens, [{ inicio: ms(5) }, { inicio: ms(22) }, { inicio: ms(35) }]);
   assert.deepEqual(soltos, []);
   assert.deepEqual(porBloco.map((l) => l.map((x) => x.texto)), [

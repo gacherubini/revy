@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 
-// sw-cache.js é script clássico (o sw.js o carrega por importScripts): roda num contexto com um `self` de mentira.
+// sw-cache.js is classic script (sw.js loads by importScripts): runs in context with fake `self`.
 const ORIGEM = 'https://painel.teste';
 function carregar() {
   const self = {};
@@ -12,7 +12,7 @@ function carregar() {
 }
 const pc = carregar();
 
-// Cache Storage de mentira: nome -> (url -> Response).
+// fake Cache Storage: name -> (url -> Response).
 function cachesFalsos() {
   const todos = new Map();
   const chave = (r) => (typeof r === 'string' ? r : r.url);
@@ -43,7 +43,7 @@ const resposta = (corpo, { status = 200, tipo = 'basic', cacheControl = 'no-stor
   return r;
 };
 const redirecionamento = () => { const r = new Response(null, { status: 200 }); Object.defineProperties(r, { type: { value: 'opaqueredirect' }, status: { value: 0 } }); return r; };
-// Roda `responder` e espera também o que ele deixou para depois (o waitUntil).
+// Runs `responder` and also waits what it left for later (waitUntil).
 async function responder(p, caches, fetch) {
   const depois = [];
   const r = await pc.responder(p, { caches, fetch, origem: ORIGEM, depois: (x) => depois.push(x) });
@@ -86,7 +86,7 @@ test('página: a primeira vem da rede e fica guardada; a segunda abre do guardad
   versao = 2;
   assert.equal(await (await responder(p, caches, fetch)).text(), '<p>versão 1</p>', 'abre o guardado');
   assert.equal(await (await responder(p, caches, fetch)).text(), '<p>versão 2</p>', 'o novo chegou por trás');
-  // Sem rede, o guardado abre.
+  // Without network, stored opens.
   assert.equal(await (await responder(p, caches, async () => { throw new TypeError('sem rede'); })).text(), '<p>versão 2</p>');
 });
 
@@ -129,7 +129,7 @@ test('arquivo com ?v=: guardado para sempre se o servidor mandou guardar; versã
   assert.equal(caches.urls(pc.ARQUIVOS).length, 3, 'a página guardada de antes do deploy ainda abre o módulo dela');
   await responder(pedido('/a.js?v=444444444440'), caches, atual);
   assert.deepEqual(caches.urls(pc.ARQUIVOS), ['/a.js?v=222222222222', '/a.js?v=333333333330', '/a.js?v=444444444440'].map((e) => ORIGEM + e), 'a mais velha saiu');
-  // Versão que não é a atual sai no-store do servidor: não fica.
+  // Non-current version leaves server no-store: not kept.
   await responder(pedido('/b.js?v=333333333333'), caches, async () => resposta('b'));
   assert.equal(caches.urls(pc.ARQUIVOS).includes(ORIGEM + '/b.js?v=333333333333'), false);
   await responder(pedido('/c.js?v=444444444444'), caches, async () => resposta('c', { status: 404, cacheControl: 'immutable' }));
@@ -163,8 +163,8 @@ test('activate apaga os caches de outra versão e deixa os desta', async () => {
   assert.deepEqual((await caches.keys()).sort(), [`${pc.VERSAO}-arquivos`, `${pc.DADOS}y`, 'outro-site'].sort());
 });
 
-// 21 dez 2026: a Conversa guardada de antes de alguns deploys citava um conversa.js que já tinha saído do guardado; o
-// servidor mandava o de agora, que importa o trilho.js de agora, e a página rodava dois trilho.js (a lista sumia da barra).
+// 21 Dec 2026: Conversation stored from before some deploys cited a conversa.js already out of cache; server
+// sent current one, importing current trilho.js, and page ran two trilho.js (list vanished from bar).
 test('página guardada cujo script com ?v= já saiu do guardado: abre a da rede; sem rede, a guardada', async () => {
   const caches = cachesFalsos();
   const html = (v) => `<script src="/tema.js?v=aaaaaaaaaaaa"></script><script type="module" src="/conversa.js?v=${v}"></script><link rel="stylesheet" href="/x.css?v=cccccccccccc">`;
@@ -175,7 +175,7 @@ test('página guardada cujo script com ?v= já saiu do guardado: abre a da rede;
   const p = pedido('/conversa?agente=revy', { mode: 'navigate' });
   const rede = async () => resposta(html('222222222222'));
   assert.match(await (await responder(p, caches, rede)).text(), /conversa\.js\?v=111111111111/, 'com os scripts guardados (o CSS não conta), abre a guardada');
-  // Um deploy tirou o conversa.js daquela versão do guardado (ficam três por arquivo).
+  // A deploy removed that version conversa.js from cache (three per file kept).
   await (await caches.open(pc.PAGINAS_CACHE)).put(ORIGEM + '/conversa?agente=revy', resposta(html('111111111111')));
   await arquivos.delete(ORIGEM + '/conversa.js?v=111111111111');
   assert.match(await (await responder(p, caches, rede)).text(), /conversa\.js\?v=222222222222/, 'abre a da rede');
@@ -183,7 +183,7 @@ test('página guardada cujo script com ?v= já saiu do guardado: abre a da rede;
   assert.match(await (await responder(p, caches, async () => { throw new TypeError('sem rede'); })).text(), /conversa\.js\?v=111111111111/, 'sem rede, a guardada');
 });
 
-// Os módulos importados vêm no HTML como <link rel="modulepreload">: um deles fora do guardado também mistura versões.
+// Imported modules come in HTML as <link rel="modulepreload">: one outside cache also mixes versions.
 test('página guardada com um módulo adiantado que já saiu do guardado: abre a da rede', async () => {
   const caches = cachesFalsos();
   const html = (v) => `<link rel="preload" as="fetch" href="/api/agentes" crossorigin="anonymous"><link rel="modulepreload" href="/idioma.mjs?v=${v}"><script type="module" src="/quadro.js?v=aaaaaaaaaaaa"></script>`;
@@ -197,7 +197,7 @@ test('página guardada com um módulo adiantado que já saiu do guardado: abre a
   assert.match(await (await responder(p, caches, rede)).text(), /idioma\.mjs\?v=222222222222/);
 });
 
-// A barra diz a versão do painel (data-versao). Guardada de antes de um deploy, a página abria e recarregava em seguida.
+// Bar says dashboard version (data-versao). Stored from before deploy, page opened and reloaded next.
 const comVersao = (v) => `<span data-versao="${v}"></span><script type="module" src="/tela.js?v=${v}"></script>`;
 const V1 = '111111111111', V2 = '222222222222';
 const avisar = (caches, dados, { fetch, agora } = {}) => pc.receber(dados, { caches, fetch, origem: ORIGEM, agora });
@@ -219,7 +219,7 @@ test('página com versão: abre do guardado só enquanto o servidor confirmou es
   const rede = async () => resposta(comVersao(V2));
   let caches = await comGuardada();
   await avisar(caches, { tipo: 'painel-versao', versao: V1 }, { agora: () => 0 });
-  // A rede demora, como de longe: quem responde é o guardado.
+  // Network slow, as from far: stored answers.
   const demorada = () => new Promise((ok) => setTimeout(() => ok(resposta(comVersao(V2))), 20));
   assert.equal(await navegar(caches, demorada, { agora: () => pc.VALE_MS - 1 }), comVersao(V1), 'confirmada: abre na hora');
 
@@ -259,7 +259,7 @@ test('aviso de versão nova com as telas da barra: busca por trás os arquivos e
   await avisar(caches, { tipo: 'painel-versao', versao: V2, paginas: ['/mapa', '/rotinas', 'https://outro.site/mapa', '/sair'] }, { fetch });
   assert.deepEqual(pedidos, ['/mapa', `/tela.js?v=${V2}`, '/rotinas']);
   assert.deepEqual(caches.urls(pc.PAGINAS_CACHE).sort(), [ORIGEM + '/mapa', ORIGEM + '/rotinas']);
-  // Aberta de novo sem rede nenhuma: já é a nova.
+  // Opened again without any network: already new one.
   assert.equal(await navegar(caches, async () => { throw new TypeError('sem rede'); }), comVersao(V2));
   pedidos.length = 0;
   await avisar(caches, { tipo: 'painel-versao', versao: V2, paginas: ['/mapa', '/rotinas'] }, { fetch });
@@ -273,7 +273,7 @@ test('buscar por trás com a sessão encerrada não guarda nada; aviso torto é 
   for (const torto of [null, { tipo: 'outro' }, { tipo: 'painel-versao', versao: '../x' }]) await avisar(cachesFalsos(), torto);
 });
 
-// O sw.js inteiro, com o navegador de mentira. Devolve os ouvintes dele.
+// The whole sw.js, with fake browser. Returns its listeners.
 function subirSw(doNavegador) {
   const ouvintes = {};
   const self = { location: { origin: ORIGEM }, addEventListener: (nome, f) => { ouvintes[nome] = f; }, ...doNavegador };

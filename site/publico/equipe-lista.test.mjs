@@ -12,7 +12,7 @@ test('horaCurta: hoje a hora, ontem, o dia da semana e depois a data', () => {
   assert.equal(horaCurta(new Date(2026, 11, 7, 9, 0), agora), 'seg'); // 6 dias
   assert.equal(horaCurta(new Date(2026, 11, 6, 9, 0), agora), '06/12'); // 7 dias
   assert.equal(horaCurta(new Date(2026, 10, 3, 9, 0), agora), '03/11');
-  assert.equal(horaCurta(new Date(2026, 11, 13, 22, 30), agora), '22:30'); // relógio adiantado: ainda hoje
+  assert.equal(horaCurta(new Date(2026, 11, 13, 22, 30), agora), '22:30'); // clock ahead: still today
   assert.equal(horaCurta('lixo', agora), '');
   assert.equal(horaCurta(null, agora), '');
 });
@@ -56,7 +56,7 @@ test("textoCorrido: a prévia sai sem as marcas do markdown", () => {
   assert.equal(textoCorrido("2 * 3 = 6"), "2 * 3 = 6");
 });
 
-// O servidor corta em 140 e põe "…" (MAX_PREVIA, ops/empresa/conversas.mjs).
+// Server cuts at 140 and puts "…" (MAX_PREVIA, ops/empresa/conversas.mjs).
 const cortado = (t) => `${t.slice(0, 139).trimEnd()}…`;
 const LONGO = ' e depois mando também para a sua sócia, junto com a planilha das despesas do mês, os recibos do cartão e a lista do que ainda falta pagar até dezembro';
 

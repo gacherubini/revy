@@ -27,8 +27,8 @@ async function fixture(t, { pessoas = { ana: { dono: true }, bia: {} } } = {}) {
  usarFila(raiz, filaEmMemoria());
  return raiz;
 }
-// A Revy também recebe o formato do painel (opções e rotina) junto da mensagem, como todo agente: as notas abaixo são
-// conferidas sem ele, e o teste de cima confere que ele vai.
+// Revy also gets dashboard format (options and routine) with message, like every agent: notes below are
+// checked without it, and test above checks it goes.
 const FORMATO = `${MARCA_DO_PAINEL}\n${FORMATO_DA_FALA}\n\n${FIM_DO_TURNO}\n\n${MARCA_DO_DONO}\n`;
 const semFormato = (texto) => typeof texto === 'string' ? texto.replace(FORMATO, '') : texto;
 async function subir(t, raiz, opcoes = {}) {
@@ -70,7 +70,7 @@ test('mensagem chega ao agente com perfil do dono, conversa e prefixo de skill',
  assert.equal(chamadas[2][1], `${NOTA}\n[Painel: o dono chamou a skill \`anotar\`. Siga Skills/anotar/SKILL.md.]\n\nAnote isto`);
 });
 
-// Agentes iguais: a Revy recebe o formato do painel como os outros; o limite de 4000 é do que o dono escreveu, não da instrução.
+// Equal agents: Revy gets dashboard format like others; 4000 limit is of owner writing, not instruction.
 test('Revy: o pedido leva o formato do painel antes da mensagem; 4000 caracteres do dono passam, 4001 não', async t => {
  const raiz = await fixture(t), brutas = [];
  const { post } = await subir(t, raiz, { perguntar: async (...a) => { brutas.push(a[1]); return 'ok'; } });
@@ -161,7 +161,7 @@ test('modelo fora do ar (4xx definitivo do provedor): 502 com o nome do modelo e
   const r = await post('/api/agente/mensagem', { texto: 'oi', conversa: CONVERSA, ...ember });
   assert.equal(r.status, 502); assert.equal((await r.json()).erro, 'O Ember saiu do ar. Escolha outro no seletor.');
  }
- // 429 e 5xx não mudam: o motor repete, e o que sobra é a frase de sempre, sem nome de modelo nem "Claude".
+ // 429 and 5xx do not change: engine repeats, and leftover is usual sentence, without model name or "Claude".
  const { post } = await subir(t, raiz, { perguntar: async () => { throw new Error('⚠️ opencode-go/muse-ember-1.1 request failed (rate limited, HTTP 429). This is usually temporary — try again shortly.'); } });
  const r = await post('/api/agente/mensagem', { texto: 'oi', conversa: CONVERSA, ...ember });
  assert.equal(r.status, 502); assert.equal((await r.json()).erro, 'O agente não conseguiu responder. Tente novamente.');
@@ -206,7 +206,7 @@ test('andamento leva o modelo e o esforço do turno, para a página recarregada 
  for (let i = 0; i < 100 && !soltar; i++) await new Promise(r => setTimeout(r, 10));
  assert.deepEqual(ag.andamento().map(({ conversa, modelo, esforco }) => ({ conversa, modelo, esforco })), [{ conversa: CONVERSA, modelo: 'opencode-go/deepseek-v4.1-flash', esforco: 'max' }]);
  soltar(); await turno;
- // Sem escolha (o padrão do painel), os campos não aparecem.
+ // Without choice (dashboard default), fields do not appear.
  soltar = null; const outro = ag.enviar({ texto: 'isso demora', conversa: CONVERSA });
  for (let i = 0; i < 100 && !soltar; i++) await new Promise(r => setTimeout(r, 10));
  assert.deepEqual(Object.keys(ag.andamento()[0]).sort(), ['conversa', 'desde', 'texto']);
@@ -267,7 +267,7 @@ test('fechar a aba não para o agente; o botão de parar para e não vira falha 
  const perguntar = (pessoa, texto, conversa, sinal) => texto.endsWith('demora') ? new Promise((ok, falha) => { sinais.push(sinal); sinal.addEventListener('abort', () => falha(new Error('abortado'))); if (texto.endsWith('isso demora')) espera.then(() => ok('Feito.')); }) : Promise.resolve('Pronto.');
  const { url, auth, csrf, post, get } = await subir(t, raiz, { perguntar });
  const lenta = (texto, signal) => fetch(url + '/api/agente/mensagem', { method: 'POST', signal, headers: { ...auth, 'content-type': 'application/json', 'x-painel-csrf': csrf }, body: JSON.stringify({ texto, conversa: CONVERSA }) });
- // A aba fecha no meio: o turno segue, aparece em andamento com a pergunta e termina sozinho.
+ // Tab closes midway: turn goes on, shows in progress with question and ends alone.
  const fechou = new AbortController();
  const primeira = lenta('isso demora', fechou.signal).catch(e => e.name);
  for (let i = 0; i < 100 && !sinais.length; i++) await new Promise(r => setTimeout(r, 20));
@@ -280,7 +280,7 @@ test('fechar a aba não para o agente; o botão de parar para e não vira falha 
  liberar();
  for (let i = 0; i < 100 && (await (await get('/api/agente/andamento')).json()).andamento.length; i++) await new Promise(r => setTimeout(r, 20));
  assert.equal((await post('/api/agente/mensagem', { texto: 'oi', conversa: CONVERSA })).status, 200);
- // O botão de parar corta o turno: a página recebe a resposta como parada e o agente fica livre.
+ // Stop button cuts turn: page gets reply as stopped and agent stays free.
  const segunda = lenta('outra demora');
  for (let i = 0; i < 100 && sinais.length < 2; i++) await new Promise(r => setTimeout(r, 20));
  assert.deepEqual(await (await post('/api/agente/cancelar', { conversa: CONVERSA })).json(), { cancelado: true });
@@ -464,19 +464,19 @@ test('app de desktop sem chave do gateway: com o Claude Code logado o topo não 
   return { estado, post };
  };
  const logado = await subirCom('logado');
- // O seletor só traz o Claude (sem chave, DeepSeek e Ember não aparecem); o topo fica limpo no agente comum e no Desenvolvedor.
+ // Selector brings only Claude (without key, DeepSeek and Ember do not show); top stays clean on common agent and Developer.
  assert.deepEqual(logado.estado.modelos.map(m => m.ref), ['claude-code']);
  assert.equal(logado.estado.agente.aviso, null); assert.equal(logado.estado.agente.avisoSoClaudeCode, null);
  const melhorar = await logado.post('/api/projetos/melhorar', { texto: 'instruções' });
  assert.equal(melhorar.status, 503); assert.equal((await melhorar.json()).erro, FALTA_CHAVE_PELO_APP);
  const mensagem = await logado.post('/api/agente/mensagem', { texto: 'oi', conversa: randomUUID() });
  assert.equal(mensagem.status, 503); assert.equal((await mensagem.json()).erro, FALTA_CHAVE_PELO_APP);
- // Sem login e sem chave: nada roda, o texto de hoje.
+ // Without login and key: nothing runs, today's text.
  const ausente = await subirCom('ausente');
  assert.equal(ausente.estado.agente.aviso, CONECTE_PELO_APP); assert.equal(ausente.estado.agente.avisoSoClaudeCode, CONECTE_PELO_APP);
  const semNada = await ausente.post('/api/projetos/melhorar', { texto: 'instruções' });
  assert.equal((await semNada.json()).erro, CONECTE_PELO_APP);
- // Um seletor por tipo (agentes iguais): os três nomes em todo tipo, só o Claude roda, e cada um leva o aviso do topo dele.
+ // One selector per type (equal agents): three names in every type, only Claude runs, each carries its top notice.
  for (const [tipo, s] of Object.entries(logado.estado.seletores)) {
   assert.deepEqual(s.modelos.map(m => [m.nome, m.disponivel]), [['DeepSeek', false], ['Ember', false], ['Claude', true]], tipo);
   assert.equal(s.padrao.modelo, 'claude-code', tipo); assert.equal(s.aviso, null, tipo);
@@ -533,13 +533,13 @@ test('números do turno para a barra de contexto: lidos do JSON do gateway e dev
  const { usoDoTurno, criarAgente } = await import('./agente.mjs');
  const json = { result: { meta: { agentMeta: { promptTokens: 42000, costUsd: 0.03, lastCallUsage: { input: 5000, cacheRead: 37000, cacheWrite: 0 }, contextBudgetStatus: { contextTokenBudget: 400000 }, contextTokens: 999 } } } };
  assert.deepEqual(usoDoTurno(json), { contexto: 42000, janela: 400000, cache: 37000 / 42000 });
- // Sem orçamento, a janela vem de contextTokens; campo ausente ou estranho vira null.
+ // Without budget, window comes from contextTokens; absent or odd field becomes null.
  assert.deepEqual(usoDoTurno({ result: { meta: { agentMeta: { promptTokens: 10, contextTokens: 200000 } } } }), { contexto: 10, janela: 200000, cache: null });
- // Sem janela no gateway, a janela declarada do modelo escolhido vira o denominador da barra.
+ // Without window on gateway, declared window of chosen model becomes bar denominator.
  assert.deepEqual(usoDoTurno({ result: { meta: { agentMeta: { promptTokens: 42000 } } } }, 400000), { contexto: 42000, janela: 400000, cache: null });
- // A janela que veio do gateway vence a declarada.
+ // The window from gateway beats declared one.
  assert.deepEqual(usoDoTurno({ result: { meta: { agentMeta: { promptTokens: 10, contextTokens: 200000 } } } }, 400000), { contexto: 10, janela: 200000, cache: null });
- // A barra mede até a compactação: janela maior que 400 mil aparece como 400 mil.
+ // The bar measures to compaction: window over 400 thousand shows as 400 thousand.
  assert.deepEqual(usoDoTurno({ result: { meta: { agentMeta: { promptTokens: 10, contextTokens: 1000000 } } } }), { contexto: 10, janela: 400000, cache: null });
  assert.deepEqual(usoDoTurno({}), { contexto: null, janela: null, cache: null });
  assert.deepEqual(usoDoTurno({ result: { meta: { agentMeta: { promptTokens: -1, lastCallUsage: { cacheRead: 'x' } } } } }), { contexto: null, janela: null, cache: null });
@@ -547,7 +547,7 @@ test('números do turno para a barra de contexto: lidos do JSON do gateway e dev
  const uso = { contexto: 42000, janela: 400000, cache: 0.88 };
  const agente = criarAgente({ raiz, perguntar: async () => ({ texto: 'ok', custo: 0.01, modelo: 'opencode-go/deepseek-v4.1-flash', uso }), env: {} });
  assert.deepEqual((await agente.enviar({ texto: 'oi', conversa: CONVERSA })).uso, uso);
- // O falso que devolve só texto não tem números.
+ // The fake returning only text has no numbers.
  assert.equal((await criarAgente({ raiz, perguntar: async () => 'ok', env: {} }).enviar({ texto: 'oi', conversa: CONVERSA })).uso, null);
 });
 
@@ -654,7 +654,7 @@ test('carregar o módulo do agente não puxa o pg (o painel não depende do banc
  assert.equal(r.status, 0, r.stderr.slice(-300));
 });
 
-// As skills propostas numa conversa do painel (módulo guardarSkill): só as da pessoa dona da conversa; a sessão sozinha não basta.
+// Skills proposed in a dashboard conversation (guardarSkill module): only the conversation owner's; session alone is not enough.
 async function subirSkillsDaConversa(t, { modulo = true, pessoas = { ana: { dono: true }, bia: { dono: true }, caio: {} }, donaDaConversa = 'bia' } = {}) {
  const raiz = await fixture(t, { pessoas });
  if (modulo) await writeFile(join(raiz, 'config', 'cliente.json'), JSON.stringify({ modulos: { guardarSkill: true } }));
@@ -704,7 +704,7 @@ test('skills da conversa: dono de fora vê as da dona da conversa, não as dele;
  await c.inserir(c.skill('bia')); await c.inserir(c.skill('ana', { nome: 'skill-ana' }));
  const ana = await c.entrar('ana');
  assert.deepEqual((await (await ana(`/api/fila/skills?conversa=${c.sessao}`)).json()).skills.map(s => s.nome), ['skill-bia']);
- // ana perde o papel de dono com a sessão aberta
+ // ana loses owner role with session open
  await writeFile(arquivoPessoas(c.raiz), JSON.stringify({ ana: {}, bia: { dono: true } }));
  assert.equal((await ana(`/api/fila/skills?conversa=${c.sessao}`)).status, 401);
 });

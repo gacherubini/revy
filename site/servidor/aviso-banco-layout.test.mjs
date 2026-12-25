@@ -1,5 +1,5 @@
-// A faixa "banco fora do ar" no servidor de verdade: aparece em toda página quando o banco cai, some quando volta, e não
-// existe numa instalação sem banco. FOTOS=<pasta> guarda os prints.
+// "Database down" strip on real server: appears on every page when database drops, vanishes when back, and does not
+// exist in installation without database. FOTOS=<folder> keeps screenshots.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';

@@ -14,7 +14,7 @@ test('bolinha: um estado por classe, com rótulo e dica; desconhecido vale login
   assert.deepEqual([bolinha({ estado: 'logado' }).classe, bolinha({ estado: 'logado' }).rotulo], ['cv-cc-logado', 'logado']);
   assert.equal(bolinha({ estado: 'expirou', dica: 'Login expirou: rode /login na VPS.' }).dica, 'Login expirou: rode /login na VPS.');
   assert.equal(bolinha({ estado: 'ausente' }).rotulo, 'não instalado');
-  // Sem dica do servidor, a dica padrão fala com o dono: sem VPS, sem binário, sem comando.
+  // Without server tip, default tip talks to owner: no VPS, binary or command.
   for (const estado of ['logado', 'expirou', 'ausente']) assert.doesNotMatch(bolinha({ estado }).dica, /VPS|binário|\/login/, estado);
   for (const torto of [undefined, null, {}, { estado: 'sei lá' }]) { assert.equal(bolinha(torto).chave, 'expirou'); assert.match(bolinha(torto).dica, /login do Claude expirou/); }
 });
@@ -27,7 +27,7 @@ test('só logado envia; o corpo leva texto, conversa, esforço, anexos e a skill
   assert.deepEqual(corpoDoClaudeCode({ texto: 'oi', conversa: 'c' }), { texto: 'oi', conversa: 'c' });
 });
 
-// 7 dez 2026, 12h em São Paulo.
+// 7 Dec 2026, 12h in São Paulo.
 const AGORA = Date.UTC(2026, 11, 7, 15, 0);
 const janela = (uso, renovaEm) => ({ uso, renovaEm });
 
@@ -48,7 +48,7 @@ test('textoDoLimite: janela sem dado', () => {
   assert.equal(textoDoLimite({ janela: janela(undefined, undefined) }, { rotulo: '7d', agora: AGORA }), '7d sem dado');
 });
 
-// Os mesmos casos de contaEfetiva (ops/claude-code/contas.test.mjs): as duas regras não podem divergir.
+// Same cases as contaEfetiva (ops/claude-code/contas.test.mjs): the two rules cannot diverge.
 test('contaDaConversa: escolhida > skill > projeto > padrão, e conta que sumiu vira aviso', async () => {
   const { contaDaConversa } = await import('./claude-code.mjs');
   const contas = [{ nome: 'pessoal' }, { nome: 'trabalho' }, { nome: 'casa' }], padrao = 'trabalho';

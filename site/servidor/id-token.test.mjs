@@ -1,4 +1,4 @@
-// A conferência do id_token do Google: tudo o que não for dele, para este cliente, desta entrada e de agora é recusado.
+// Google id_token check: anything not from it, for this client, this entry and now is refused.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
@@ -52,7 +52,7 @@ test('chave desconhecida: lê de novo uma vez, e um token inventado não faz per
   relogio.agora += 61_000; await recusa(conferir(comNova(), para), /desconhecida/); assert.equal(google.buscas.length, 2);
   for (let i = 0; i < 20; i++) await recusa(conferir(comNova(), para), /desconhecida/); assert.equal(google.buscas.length, 2, 'dentro do minuto não pergunta de novo');
   google.chaves.push(nova.jwk); relogio.agora += 61_000; await conferir(comNova(), para); assert.equal(google.buscas.length, 3);
-  // Muitos juntos, uma busca só.
+  // Many together, one fetch only.
   relogio.agora += 2 * 3600_000; await Promise.all([1, 2, 3].map(() => conferir(google.token({ nonce: NONCE }), para))); assert.equal(google.buscas.length, 4);
 });
 

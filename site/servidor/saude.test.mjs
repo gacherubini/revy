@@ -12,7 +12,7 @@ const MIN = 60 * 1000;
 const TG = { TELEGRAM_BOT_TOKEN: '1:SEGREDO_TOKEN', OPENCODE_API_KEY: 'SEGREDO_CHAVE' };
 const EMAIL = { ...TG, ALERTA_PARA: 'gustavo@exemplo.com', ALERTA_SMTP_HOST: 'smtp.exemplo.com', ALERTA_SMTP_USUARIO: 'agente@exemplo.com', ALERTA_SMTP_SENHA: 'SEGREDO_SENHA' };
 
-// Pasta com git e a última rodada das rotinas `haMin` minutos atrás (null: nunca rodaram).
+// Folder with git and last routine round `haMin` minutes ago (null: never ran).
 function raiz(t, haMin = 3) {
   const r = mkdtempSync(join(tmpdir(), 'saude-'));
   t.after(() => rmSync(r, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
@@ -93,7 +93,7 @@ test('saúde: rotinas que nunca rodaram', async t => {
   const s = await saude(t, { haMin: null });
   assert.deepEqual(resumoDe(s)[2], ['rotinas', 'atencao', 'Ainda não foram ligadas.']);
   assert.equal(s.estado, 'atencao');
-  // Pasta sem git: não há onde ler a última rodada, e isso não derruba o snapshot.
+  // Folder without git: nowhere to read last round, and that does not take down snapshot.
   const semGit = mkdtempSync(join(tmpdir(), 'saude-sem-git-'));
   t.after(() => rmSync(semGit, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
   const e = await snapshot({ raiz: semGit, agora: AGORA, buscar: pronto, ambiente: EMAIL });
@@ -113,7 +113,7 @@ test('saúde: os avisos ficam ligados com o grupo do Telegram, mesmo sem email',
   writeFileSync(arquivoPessoas(r), JSON.stringify({ gustavo: { dono: true, telegram: { id: 1, grupo: -100, topicos: { alertas: 7 } } } }));
   const s = (await snapshot({ raiz: r, agora: AGORA, buscar: pronto, ambiente: TG })).saude;
   assert.deepEqual(resumoDe(s)[3], ['avisos', 'ok', 'Ligados']);
-  // Telegram sem o tópico alertas e sem email: nada chega.
+  // Telegram without alerts topic and no email: nothing arrives.
   writeFileSync(arquivoPessoas(r), JSON.stringify({ gustavo: { dono: true, telegram: { id: 1, grupo: -100 } } }));
   const sem = (await snapshot({ raiz: r, agora: AGORA, buscar: pronto, ambiente: TG })).saude;
   assert.deepEqual(resumoDe(sem)[3], ['avisos', 'sem-informacao', 'Não configurados. São opcionais e chegam pelo Telegram ou por e-mail.']);
@@ -171,7 +171,7 @@ test('saúde: o servidor repassa a consulta injetada e entrega o bloco em /api/e
   const estado = await (await fetch(url + '/api/estado', { headers })).json();
   assert.equal(chamadas.length, 1);
   assert.equal(estado.saude.itens[0].texto, 'Respondendo');
-  // Saúde é aba do Monitor, logo depois de Consumo.
+  // Health is Monitor tab, right after Consumption.
   assert.match(readFileSync(new URL('../publico/monitor.html', import.meta.url), 'utf8'), /data-aba="consumo"[^\n]*\n<button[^>]*data-aba="saude"/);
 });
 
@@ -202,7 +202,7 @@ test('com o estado do Telegram conferido pelo painel, o item afirma o que foi li
   assert.deepEqual(await item({ conectado: true, bot: 'gustavo_bot', ultimoEnvio: '2026-10-10T14:00:00Z' }), { id: 'telegram', nome: 'Telegram', estado: 'ok', texto: 'Conectado. Último aviso enviado em 10/10, 11:00' });
   assert.deepEqual(await item({ conectado: false, bot: null, ultimoEnvio: null }), { id: 'telegram', nome: 'Telegram', estado: 'problema', texto: 'Sem resposta do Telegram. Confira o bot em Configuração.' });
   assert.equal((await item(undefined)).texto, 'Sem falha detectada');
-  // Agente fora do ar manda: o que o painel leu antes não vale mais.
+  // Agent down rules: what dashboard read before no longer counts.
   assert.equal((await item({ conectado: true, bot: 'x', ultimoEnvio: null }, async () => { throw new Error('fora'); })).texto, 'Sem informação');
 });
 
@@ -216,9 +216,9 @@ test('saúde: Telegram conectado mas sem o ID do dono cadastrado fica em atenç�
   rmSync(raizSemId, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 });
 });
 
-// ---- Canal WhatsApp na Saúde (peça 3 da fase 2) ----
+// ---- WhatsApp channel on Health (piece 3 of phase 2) ----
 
-// Raiz de `raiz()` com o módulo e as pessoas pedidos: o predicado (whatsappAtivo) sai desse conteúdo.
+// Root of `raiz()` with module and people asked: predicate (whatsappAtivo) comes from this content.
 function raizZap(t, { modulos = {}, pessoas = { ana: { dono: true, numero: '+5551900000001' } } } = {}) {
   const r = raiz(t);
   writeFileSync(arquivoPessoas(r), JSON.stringify(pessoas));
@@ -247,7 +247,7 @@ test('saúde: com o canal ativo, a linha WhatsApp da Revy vem depois do Telegram
   assert.deepEqual(await zap(r, { canalWhatsapp: 'conectado' }), { id: 'canal-whatsapp', nome: 'WhatsApp da Revy', estado: 'ok', texto: TEXTOS.conectado.texto });
   assert.deepEqual((await zap(r, { canalWhatsapp: 'reconectando' })).estado, 'atencao');
   assert.equal((await zap(r, { canalWhatsapp: 'indisponivel' })).texto, TEXTOS.indisponivel.texto);
-  // Sem leitura (ainda não conferiu, ou deu erro): vale só a ausência de falha.
+  // Without read (not yet checked, or errored): only absence of failure counts.
   assert.deepEqual(await zap(r, {}), { id: 'canal-whatsapp', nome: 'WhatsApp da Revy', estado: 'ok', texto: 'Sem falha detectada' });
 });
 
@@ -256,13 +256,13 @@ test('saúde: o canal falhando no agente manda sobre o que foi lido; agente fora
   const falha = await zap(r, { canalWhatsapp: 'conectado', buscar: falhando('whatsapp') });
   assert.deepEqual(falha, { id: 'canal-whatsapp', nome: 'WhatsApp da Revy', estado: 'problema', texto: 'Desconectado. É preciso ler o QR code de novo.' });
   assert.deepEqual(await zap(r, { canalWhatsapp: 'conectado', buscar: caido }), { id: 'canal-whatsapp', nome: 'WhatsApp da Revy', estado: 'sem-informacao', texto: 'Sem informação' });
-  // Outra parte do agente instável: não dá para afirmar nada do canal, nem o que foi lido antes.
+  // Other agent part unstable: cannot affirm anything of channel, nor what was read before.
   assert.equal((await zap(r, { canalWhatsapp: 'conectado', buscar: falhando('telegram') })).estado, 'sem-informacao');
-  // A falha do próprio canal não deixa o Telegram sem informação por engano: o Telegram segue a regra de hoje.
+  // Channel own failure does not leave Telegram without info by mistake: Telegram follows today's rule.
   assert.equal((await snapshot({ raiz: r, agora: AGORA, buscar: falhando('whatsapp'), ambiente: EMAIL })).saude.itens.find(i => i.id === 'telegram').estado, 'sem-informacao');
 });
 
-// Servidor com o canal falso: conta as leituras do gateway e deixa o relógio na mão.
+// Server with fake channel: counts gateway reads and leaves clock in hand.
 async function painelZap(t, cfg, { conferirWhatsapp = true } = {}) {
   const { criarServidor } = await import('./server.mjs');
   let agora = AGORA, lidas = 0, estado = 'conectado';

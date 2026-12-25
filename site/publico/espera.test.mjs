@@ -1,11 +1,11 @@
-// acaoComEtapas: o que a região de status mostra enquanto criar, salvar ou apagar roda, lendo a rota de andamento.
+// acaoComEtapas: what status region shows while create, save or delete runs, reading progress route.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { acaoComEtapas } from './espera.mjs';
 
 const regiao = () => ({ innerHTML: '', replaceChildren() { this.innerHTML = ''; } });
 const pausa = (ms) => new Promise((r) => setTimeout(r, ms));
-// A rota de andamento devolve `etapa.atual`; guarda os pedidos lidos.
+// Progress route returns `etapa.atual`; keeps read requests.
 function andamento(t) {
   const etapa = { atual: null, lidos: [] };
   const antes = globalThis.fetch;

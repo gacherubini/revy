@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { abreviado, decimal, dinheiro, listaEmTexto, paraEditar, tamanho } from './numeros.mjs';
 
-// A mesma conta em inglês está em tela-em-ingles.test.mjs.
+// Same count in English is in tela-em-ingles.test.mjs.
 test('números da tela em português', () => {
   assert.deepEqual([decimal(8.94), decimal(8), decimal(1.5, 1, 1), decimal(2, 1, 1)], ['8,9', '8', '1,5', '2,0']);
   assert.deepEqual([0, 940, 12_340, 999_499, 999_500, 1_234_567].map((n) => abreviado(n)), ['0', '940', '12 mil', '999 mil', '1 mi', '1,2 mi']);
@@ -15,7 +15,7 @@ test('números da tela em português', () => {
   assert.equal(listaEmTexto(['Ana', 'Bia', 'Caio']), 'Ana, Bia e Caio');
 });
 
-// O formato da pessoa sai de `locale` (idioma.mjs). As telas da Prospecção e a do WhatsApp dela só existem em português.
+// Person format comes from `locale` (idioma.mjs). Prospecting screens and its WhatsApp one only exist in Portuguese.
 test('nenhuma tela traduzida fixa o formato brasileiro em número, dinheiro ou data', () => {
   const FORA = /^(prospeccao-.*|quadro-leads|whatsapp)\.m?js$/, FIXO = /toLocale(?:Date|Time)?String\(\s*(['"]pt-BR|\))|(Format|format)\(\s*['"]pt-BR|replace\(\s*['"]\.['"]\s*,\s*['"],['"]\s*\)/;
   const achados = [];

@@ -1,4 +1,4 @@
-// Rotas /api/prospeccao/<agente>/* do painel: módulo, dono, CSRF, o Quadro de leads e a Busca (docker falso), no banco de teste.
+// Dashboard /api/prospeccao/<agente>/* routes: module, owner, CSRF, leads Board and Search (fake docker), on test database.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -65,7 +65,7 @@ async function servidor(t, { raiz, banco, buscas = buscasFalsas(), extra = {} })
     return { cookie: r.headers.get("set-cookie").split(";")[0] };
   };
   const ana = await entrar("ana");
-  // Só dono define senha e entra; a bia deixa de ser dona com a sessão aberta.
+  // Only owner sets password and enters; bia stops being owner with session open.
   const bia = await entrar("bia");
   writeFileSync(arquivoPessoas(raiz), JSON.stringify({ ana: { dono: true }, bia: {} }));
   const csrf = (await (await fetch(url + "/api/agentes", { headers: ana })).json()).csrf;
@@ -165,7 +165,7 @@ test("lead: a conversa com as 100 últimas; lead de outro agente, que não exist
 test("assumir e devolver: etapa e as outras marcas não mudam, e o devolver aprende as mensagens da conversa", comBanco, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const id = await lead(banco, { etapa: "negociando", telefoneRepetido: true, aguardandoDono: { tipo: "duvida" }, previa: { aceitaEm: "2026-12-02T10:00:00.000Z" } });
-  // 120 mensagens: a primeira, escrita pelo dono, fica fora das 100 que a tela mostra.
+  // 120 messages: first, written by owner, stays out of 100 screen shows.
   await conversa(banco, id, [{ texto: "Deixa que eu respondo", deMim: true }, ...Array.from({ length: 119 }, (_, i) => ({ texto: `dela ${i}` }))]);
   const r = rotas(t, banco);
   const antes = await lerLead(banco, id);
@@ -230,7 +230,7 @@ test("Devolver em lote não toca perdido e encerra a espera dos outros", comBanc
   assert.deepEqual([y.assumida, y.etapa, y.motivoPerda], [true, "perdido", "sem interesse"]);
   await assert.rejects(r.escrever("lead/devolver", { id: b }), { status: 409 });
   await assert.rejects(r.escrever("devolver-em-lote", { ids: [] }), { status: 400 });
-  // Um id de outro agente no meio desfaz tudo.
+  // An id of another agent in middle undoes all.
   const c = await lead(banco, { etapa: "negociando", assumida: true });
   const alheio = await lead(banco, { agente: "outras", assumida: true });
   const d = await lead(banco, { etapa: "negociando", assumida: true });
@@ -320,7 +320,7 @@ test("nicho: cria sem slug, edita sem mexer no estado, pausa, e a expressão tor
   const { nicho } = await r.escrever("nicho", { nicho: { ...semSlug, nome: "Pet shop" }, estado: "ativo" });
   assert.deepEqual(nicho, { ...NICHO, slug: "pet-shop", nome: "Pet shop", link: null, molde: null, previa: "nada", estado: "ativo", versao: 1 });
   await assert.rejects(r.escrever("nicho", { nicho: { ...semSlug, nome: "pet SHOP" }, estado: "ativo" }), (e) => e.status === 409 && /Já existe.*Pet shop/.test(e.message));
-  // O nome mudou e o slug ficou: um nicho novo com o nome antigo não cai em cima dele.
+  // Name changed and slug stayed: new niche with old name does not fall on it.
   await r.escrever("nicho", { nicho: { ...NICHO, slug: "pet-shop", nome: "Casa de ração" } });
   assert.equal((await r.escrever("nicho", { nicho: { ...semSlug, nome: "Pet shop" }, estado: "ativo" })).nicho.slug, "pet-shop-2");
   for (const nome of ["É", "3D", "!!", "a".repeat(60)]) assert.ok((await r.escrever("nicho", { nicho: { ...semSlug, nome }, estado: "ativo" })).nicho.slug, nome);
@@ -344,8 +344,8 @@ test("nicho em duas abas: a que ficou velha manda só o que mudou, e o que a out
   const banco = await bancoDeTeste(t, { migrado: true });
   await salvarNicho(banco, { agente: "vendas", nicho: { ...NICHO, notaMin: 4.5, preco: [997] }, estado: "ativo" });
   const r = rotas(t, banco);
-  await r.escrever("nicho", { nicho: { slug: "marmoraria", entra: ["quartzo"] } }); // aba B
-  const { nicho } = await r.escrever("nicho", { nicho: { slug: "marmoraria" }, estado: "pausado" }); // aba A, aberta antes, só pausa
+  await r.escrever("nicho", { nicho: { slug: "marmoraria", entra: ["quartzo"] } }); // tab B
+  const { nicho } = await r.escrever("nicho", { nicho: { slug: "marmoraria" }, estado: "pausado" }); // tab A, opened before, only pauses
   assert.deepEqual(nicho, { ...NICHO, entra: ["quartzo"], notaMin: 4.5, preco: [997], link: null, molde: null, previa: "nada", estado: "pausado", versao: 3 });
   assert.equal((await r.escrever("nicho", { nicho: { slug: "marmoraria", buscas: ["pedra"] } })).nicho.estado, "pausado");
   await assert.rejects(r.escrever("nicho", { nicho: { slug: "marmoraria", entra: ["mar(mor"] } }), { status: 400 });
@@ -460,7 +460,7 @@ test("com o banco preguiçoso da produção, assumir, devolver e a Busca gravam"
   const raiz = workspace(t);
   const home = mkdtempSync(join(tmpdir(), "prospeccao-casa-"));
   t.after(() => rmSync(home, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
-  // O docker falso entrega o CSV de exemplo.
+  // Fake docker delivers sample CSV.
   const csv = readFileSync(new URL("../../ops/prospeccao/teste/gosom-marmoraria.csv", import.meta.url));
   const executar = async (cmd, args) => { const v = args[args.lastIndexOf("-v") + 1]; writeFileSync(join(v.slice(0, -":/work".length), "out.csv"), csv); return { codigo: 0 }; };
   const buscas = criarBuscas({ banco: bancoDaProspeccao(preguicoso), raiz, home, executar, buscarHtml: async () => ({ status: 0, html: "" }), agora: () => AGORA });
@@ -486,14 +486,14 @@ test("com o banco preguiçoso da produção, assumir, devolver e a Busca gravam"
   const primeira = await buscar();
   assert.equal(primeira.estado, "pronta", primeira.erro);
   assert.ok(primeira.contagens.entraram > 0);
-  // A segunda passa pelo mudarLead (a transação) ao completar quem já está na fila.
+  // Second goes through mudarLead (transaction) when completing who already queued.
   await banco.consultar("update prospeccao_leads set nota = null, avaliacoes = null where etapa = 'fila'");
   const segunda = await buscar();
   assert.equal(segunda.estado, "pronta", segunda.erro);
   assert.equal((await banco.consultar("select count(*)::int as n from prospeccao_leads where etapa = 'fila' and nota is null")).rows[0].n, 0);
 });
 
-// O server.mjs de verdade, num processo à parte: sem PATH (nenhum docker), com casa e workspace descartáveis.
+// Real server.mjs, in separate process: without PATH (no docker), disposable home and workspace.
 async function subirPainel(t, ambiente) {
   const raiz = workspace(t);
   const porta = await new Promise((ok) => { const s = createServer().listen(0, "127.0.0.1", () => { const { port } = s.address(); s.close(() => ok(port)); }); });
@@ -521,7 +521,7 @@ test("subida do painel: a busca que o restart cortou vira interrompida", { ...co
 });
 
 test("subida do painel com o banco fora do ar: o painel responde, avisa uma vez e nada de fundo começa", { timeout: 60_000 }, async (t) => {
-  // Porta 1: conexão recusada na hora.
+  // Port 1: connection refused at once.
   const p = await subirPainel(t, { BRAIN_DB_URL: "postgres://x:x@127.0.0.1:1/x" });
   const avisos = () => p.saida.split("o banco não respondeu; cards, rotinas e prospecção começam quando ele voltar").length - 1;
   try {
@@ -620,7 +620,7 @@ test("ativar um rascunho na Configurar decide a pendência dele; recusar depois 
   const { rows } = await banco.consultar("select estado, decidida_por from prospeccao_pendencias where id = $1", [id]);
   assert.deepEqual(rows[0], { estado: "aprovada", decidida_por: "dono" });
 
-  // O dono edita o rascunho depois do pedido: recusar o pedido velho não leva o rascunho junto.
+  // Owner edits draft after request: refusing old request does not take draft.
   await salvarNicho(banco, { agente: "vendas", nicho: { ...NICHO, slug: "outro", nome: "Outro" }, estado: "rascunho" });
   const velha = await criarPendencia(banco, { agente: "vendas", tipo: "nicho", dados: { slug: "outro" } });
   await r.escrever("nicho", { nicho: { slug: "outro", buscas: ["outra busca"] } });
@@ -628,7 +628,7 @@ test("ativar um rascunho na Configurar decide a pendência dele; recusar depois 
   assert.equal((await lerNicho(banco, "vendas", "outro")).estado, "rascunho");
 });
 
-// ---- N6: conexão, controle, avisos e aprovação de envio ----
+// ---- N6: connection, control, notices and send approval ----
 import { avisar } from "../../ops/prospeccao/avisos.mjs";
 import { lerControle, mudarControle } from "../../ops/prospeccao/controle.mjs";
 import { enfileirar, marcarEnvio } from "../../ops/prospeccao/envios.mjs";
@@ -694,13 +694,13 @@ test("servidor: conexão, QR, controle e avisos só do dono; agente comum 404; m
   assert.deepEqual(conexao.chamadas.filter(([n]) => n !== "estado"), []);
   assert.equal((await mandar("/api/prospeccao/vendas/conectar", {})).status, 200);
   assert.deepEqual(conexao.chamadas.at(-1), ["conectar", "vendas"]);
-  // pelo painel de verdade: com o envio liberado no código, a chave do Configurar liga o interruptor
+  // through real dashboard: with send released in code, Settings switch turns on the switch
   assert.equal((await ler("/api/prospeccao/vendas/controle")).corpo.liberado, true);
   const liga = await mandar("/api/prospeccao/vendas/controle", { envioLigado: true, pausado: false });
   assert.equal(liga.status, 200);
   assert.equal(liga.corpo.envioLigado, true);
   assert.equal((await lerControle(banco, "vendas")).envioLigado, true);
-  // módulo desligado
+  // module off
   const off = await servidor(t, { raiz: workspace(t, { ligado: false }), banco, extra: { conexaoDaProspeccao: conexao } });
   for (const caminho of ["/api/prospeccao/vendas/conexao", "/api/prospeccao/vendas/conexao/qr", "/api/prospeccao/vendas/controle", "/api/prospeccao/avisos"]) assert.equal((await off.ler(caminho)).status, 404, caminho);
   for (const caminho of ["/api/prospeccao/vendas/conectar", "/api/prospeccao/vendas/controle", "/api/prospeccao/avisos/visto"]) assert.equal((await off.mandar(caminho, {})).status, 404, caminho);
@@ -722,7 +722,7 @@ test("aprovar a pendência de envio pelo painel: interruptor desligado dá 409 e
   assert.equal((await banco.consultar("select estado from prospeccao_envios where id = $1", [envio])).rows[0].estado, "ensaio");
   assert.equal((await ler("/api/prospeccao/pendencias")).corpo.pendencias.length, 1);
   assert.deepEqual(acordou, [], "não acorda quando recusa");
-  // O dono liga o interruptor: o mesmo ensaio agora se aprova e volta à fila já aprovado.
+  // Owner turns switch on: same rehearsal now approves and returns to queue already approved.
   await mudarControle(banco, "vendas", (c) => ({ ...c, envioLigado: true }));
   const ok = await mandar("/api/prospeccao/pendencias/decidir", { id: pendencia, decisao: "aprovar" });
   assert.equal(ok.status, 200);
@@ -798,7 +798,7 @@ test("N12 previa: print sem molde dá 400; com molde grava; a amostra sai em PNG
   assert.deepEqual([...png.png], [137, 80, 78, 71]);
   assert.deepEqual(geradas, [{ agente: "vendas", molde: "marmoraria", cidade: "Canoas" }]);
   await assert.rejects(r.ler("previa/amostra", { nicho: "marmoraria" }), { status: 404 });
-  // O rascunho de uma proposta aberta (o cartão do chat) também tem amostra, pelo molde dele; o de outro agente não.
+  // Draft of open proposal (chat card) has sample too, by its template; another agent's, no.
   await salvarNicho(banco, { agente: "vendas", nicho: { ...NICHO, slug: "proposto", nome: "Proposto", molde: "marmoraria", cidades: [] }, estado: "rascunho", raiz });
   assert.deepEqual([...(await r.ler("previa/amostra", { nicho: "proposto" })).png], [137, 80, 78, 71]);
   assert.deepEqual(geradas.at(-1), { agente: "vendas", molde: "marmoraria", cidade: undefined });
@@ -834,7 +834,7 @@ test("molde proposto: a prévia sai do rascunho da pendência (o de outro agente
   assert.deepEqual(feito, { estado: "aprovada", molde: { nome: "estetica", commit: "feito" } });
   assert.deepEqual(commits, [{ raiz, mensagem: "Add preview mold estetica", apenas: ["config/prospeccao/moldes/estetica/"] }]);
   assert.ok(JSON.parse(readFileSync(join(raiz, "config", "prospeccao", "moldes", "estetica", "molde.json"), "utf8")).conteudo);
-  // Outra proposta com o mesmo nome, sem atualizar (o molde apareceu à mão no meio tempo): 409 e a pendência fica aberta.
+  // Another proposal same name, without update (template appeared by hand meanwhile): 409 and pending stays open.
   mkdirSync(join(agente, "moldes-rascunho", "estetica.00aa00aa"), { recursive: true });
   const outra = await criarPendencia(banco, { agente: "vendas", tipo: "molde", dados: { nome: "estetica", pasta: "estetica.00aa00aa" } });
   await assert.rejects(rr.escrever("/api/prospeccao/pendencias/decidir", { id: outra, decisao: "aprovar" }, { dono: "ana" }), { status: 409 });

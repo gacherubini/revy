@@ -1,6 +1,6 @@
-// A resposta escrita aos poucos, na tela (card 21, critério 17): servidor real e Chrome, agentes de id inventado, os dois
-// motores e a conversa de card. A cada quadro o teste anota o texto à vista da última fala do agente: ele cresce, nunca encolhe,
-// nunca volta e chega ao total. Fotos: ESCRITA_FOTOS=<pasta>.
+// Answer written gradually on screen (card 21, criterion 17): real server and Chrome, invented-id agents, both
+// engines and card conversation. Each frame test notes visible text of agent's last talk: it grows, never shrinks,
+// never goes back and reaches total. Photos: ESCRITA_FOTOS=<folder>.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
@@ -25,7 +25,7 @@ let navegador;
 test.after(async () => { await navegador?.close(); });
 const foto = async (p, nome) => { if (!FOTOS) return; mkdirSync(FOTOS, { recursive: true }); await p.screenshot({ path: join(FOTOS, nome) }); };
 
-// `turno(ev, a)`: o que o motor grava e devolve em cada envio.
+// `turno(ev, a)`: what engine writes and returns each send.
 async function abrir(t, { turno, modelo, caminho = `/conversa?agente=${AGENTE}`, gravadas = [], movimento = true, altura = 900, preparar, andamento = [] } = {}) {
   const raiz = await mkdtemp(join(tmpdir(), 'escrita-')); t.after(() => rm(raiz, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 }));
   for (const d of ['config', 'estado/openclaw']) await mkdir(join(raiz, d), { recursive: true });
@@ -63,7 +63,7 @@ async function abrir(t, { turno, modelo, caminho = `/conversa?agente=${AGENTE}`,
   if (modelo) await p.evaluate((m) => { const x = document.getElementById('escolher-modelo'); x.value = m; x.dispatchEvent(new Event('change', { bubbles: true })); }, modelo);
   return { p, erros, envios, banco, mandar: async (texto = 'confere os pedidos') => { await p.locator('#pedido').fill(texto); await p.locator('#enviar').click(); } };
 }
-// A cada quadro, depois da pintura: o texto da última fala do agente (ao vivo ou gravada) e a distância do fim da conversa.
+// Each frame, after paint: agent's last talk text (live or stored) and distance from conversation end.
 const QUADROS = () => {
   window.__q = [];
   const marca = () => {
@@ -76,10 +76,10 @@ const QUADROS = () => {
   requestAnimationFrame(() => setTimeout(marca, 0));
 };
 const zerar = (p) => p.evaluate(() => { window.__q = []; });
-// O gravador anota um instante depois do quadro: a leitura espera dois, senão o último ainda não está na lista.
+// Recorder notes an instant after frame: reading waits two, else last not yet in list.
 const quadros = (p, comeco) => p.evaluate(async (c) => { for (let i = 0; i < 2; i++) await new Promise((ok) => requestAnimationFrame(() => setTimeout(ok, 0))); return window.__q.filter((q) => c.startsWith(q.texto.slice(0, 8))); }, comeco);
 const inteira = (p, visto = VISTO) => p.waitForFunction((v) => [...document.querySelectorAll('#conversa > .cv-msg.assistant:not(.digitando) > .cv-corpo')].at(-1)?.textContent === v, visto, { timeout: 20_000 });
-// Cresce letra a letra: cada quadro continua o anterior, nenhum salto, e chega ao total.
+// Grows letter by letter: each frame continues previous, no jump, reaches total.
 function conferirEscrita(qs, visto = VISTO, { salto = 40 } = {}) {
   assert.ok(qs.length > 20, `muitos tamanhos (${qs.length})`);
   assert.ok(qs[0].texto.length <= 12, `começa com pouco (${qs[0].texto.length})`);
@@ -121,7 +121,7 @@ for (const [motor, modelo] of [['gateway', undefined], ['claude-code', 'claude-c
     } });
     await r.mandar();
     await r.p.waitForFunction(() => window.__q.at(-1)?.texto.length > 30 && document.querySelector('.cv-msg.digitando .cv-parcial p'));
-    // No fim do turno o campo de escrever ganha o foco (focarSemTeclado), e só isso já solta a seleção: aqui ele não ganha.
+    // At turn end the write field gets focus (focarSemTeclado), and that alone drops selection: here it does not.
     await r.p.evaluate(() => { document.getElementById('pedido').focus = () => {}; const m = document.querySelector('.cv-msg.digitando'), x = m.querySelector('.cv-parcial p'); m.__vivo = x.__vivo = true; const n = document.createTreeWalker(x, NodeFilter.SHOW_TEXT).nextNode(); getSelection().setBaseAndExtent(n, 0, n, 7); });
     await inteira(r.p);
     const qs = await quadros(r.p, VISTO); conferirEscrita(qs);
@@ -202,7 +202,7 @@ test('página recarregada no meio do turno, depois Parar: o que já tinha chegad
   andamento.push({ conversa, texto: pergunta.texto, agente: AGENTE, desde: Date.now() - 60_000 });
   const r = await abrir(t, { andamento, gravadas, caminho: `/conversa?agente=${AGENTE}&abrir=${conversa}`, preparar: (p) => p.route('**/api/agente/passos**', (x) => { const d = new URL(x.request().url()).searchParams.get('desde'), de = d === 'turno' ? 0 : d === '-1' ? lote.length : Number(d); return x.fulfill({ json: { pos: lote.length, eventos: lote.slice(de) } }); }) });
   await r.p.waitForFunction(() => window.__q.length); assert.equal(await r.p.evaluate(() => window.__q[0].texto), VISTO.slice(0, 110));
-  // O servidor grava só o aviso e larga o turno.
+  // Server writes only notice and drops turn.
   r.banco[0] = { ...r.banco[0], mensagens: [pergunta, { role: 'assistant', texto: '_Parado a pedido._', quando: Date.now() }] };
   lote.push({ tipo: 'fim', ok: false, t: Date.now() }); andamento.splice(0);
   const visto = `${VISTO.slice(0, 110)}Parado a pedido.`; await inteira(r.p, visto);
@@ -213,10 +213,10 @@ test('página recarregada no meio do turno, depois Parar: o que já tinha chegad
   assert.deepEqual(r.erros, []);
 });
 
-// ---- conversa de card (as rotas da esteira respondidas no navegador), num agente inventado ----
+// ---- card conversation (pipeline routes answered in browser), on invented agent ----
 const CARD = (card = {}) => ({ card: { numero: 7, titulo: 'Mesa', repo: 'casa/app', estado: 'grill', etapa: 'grill', conversa: ID(7), atualizado: '2026-12-10T15:00:00Z', pr: null, motivo: null, esperandoVoce: false, ...card },
   etapas: [{ etapa: 'grill', estado: 'agora' }, { etapa: 'dev', estado: 'falta' }], arquivos: { decisoes: '', spec: '' }, perguntaAberta: null, podeMandarNaMain: false });
-// `ha`: há quanto tempo a etapa começou.
+// `ha`: how long ago stage started.
 async function abrirCard(t, { ha = 0 } = {}) {
   const desde = Date.now() - ha, msgs = [{ role: 'user', texto: 'Fazer a mesa', quando: desde - 60_000 }], estado = { card: CARD() };
   const lote = [{ tipo: 'inicio', t: desde }, { tipo: 'etapa', etapa: 'grill' }], andamento = [{ conversa: ID(7), texto: 'x', agente: COM_CARD, card: 7, etapa: 'grill', desde }];
@@ -231,7 +231,7 @@ test('card (agente inventado): o texto do passo é escrito, a fala gravada chega
   await r.p.locator('.cv-msg.digitando .cv-cartao').waitFor(); await esperar(600); await zerar(r.p);
   lote.push({ tipo: 'parcial', texto: RESPOSTA });
   await r.p.waitForFunction(() => window.__q.at(-1)?.texto.length > 30); await foto(r.p, 'card-no-meio.png');
-  // O passo fecha com a escrita no meio: a fala é gravada e o card segue.
+  // Step closes with writing midway: talk is stored and card goes on.
   lote.push({ tipo: 'fim', t: Date.now() }); msgs.push({ role: 'assistant', texto: RESPOSTA, quando: Date.now() }); andamento.splice(0);
   estado.card = CARD({ estado: 'produto', etapa: 'produto', atualizado: '2026-12-10T15:42:00Z' });
   await inteira(r.p); conferirEscrita(await quadros(r.p, VISTO));

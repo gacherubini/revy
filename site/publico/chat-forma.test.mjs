@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { separadorDeHora, manchete, resumoDosPassos, tabelaEmMarkdown, tabelaEmCsv, letraDaFonte } from './chat-forma.mjs';
 
-// 18 dez 2026, sexta, 14:27 em São Paulo (UTC-3).
+// 18 Dec 2026, Friday, 14:27 in São Paulo (UTC-3).
 const T = Date.parse('2026-12-18T17:27:00Z');
 const MIN = 60_000;
 
@@ -19,7 +19,7 @@ test('separadorDeHora: outro ano leva o ano; sem hora não há separador', () =>
   assert.equal(separadorDeHora(T, undefined), null);
   assert.equal(separadorDeHora(T, 0), null);
   assert.equal(separadorDeHora(undefined, NaN), null);
-  // A anterior sem hora (mensagem antiga): o bloco recomeça com dia e hora.
+  // Previous without time (old message): block restarts with day and time.
   assert.equal(separadorDeHora(0, T), 'sex., 18 dez · 14:27');
 });
 
@@ -27,24 +27,24 @@ test('manchete: a primeira frase do primeiro parágrafo vira negrito', () => {
   assert.equal(manchete('Fiz o ticket 6. As fontes viram uma linha.'), '**Fiz o ticket 6.** As fontes viram uma linha.');
   assert.equal(manchete('Sim, ficou melhor! Veja a tabela.\n\nOutro parágrafo.'), '**Sim, ficou melhor!** Veja a tabela.\n\nOutro parágrafo.');
   assert.equal(manchete('Primeira linha sem ponto\nSegunda linha.'), '**Primeira linha sem ponto**\nSegunda linha.');
-  // Uma frase só é a resposta inteira: fica sem negrito.
+  // Single sentence is whole answer: stays unbolded.
   assert.equal(manchete('Está no ar.'), 'Está no ar.');
   assert.equal(manchete('Uma frase só, sem ponto'), 'Uma frase só, sem ponto');
 });
 
 test('manchete: não mexe no que já tem forma ou não é frase', () => {
   for (const t of ['**Já começa em negrito.** Resto.', '# Título\n\nTexto.', '- item\n- outro', '| a | b |\n|---|---|\n| 1 | 2 |', '```\ncódigo\n```', '> citação', '', '   ', '1. passo um']) assert.equal(manchete(t), t, JSON.stringify(t));
-  // Primeira frase comprida demais não é manchete.
+  // Too long first sentence is not headline.
   const longa = `${'palavra '.repeat(40)}fim. Depois.`;
   assert.equal(manchete(longa), longa);
-  // Ponto de número, de versão ou de abreviação não corta a frase.
+  // Dot of number, version or abbreviation does not cut sentence.
   assert.equal(manchete('A versão 4.1 saiu hoje. Mais nada.'), '**A versão 4.1 saiu hoje.** Mais nada.');
   assert.equal(manchete('Custa R$ 1.300 no Brasil. Caro.'), '**Custa R$ 1.300 no Brasil.** Caro.');
-  // Frase com marca de código ou link no meio: o negrito não pode quebrar a marca.
+  // Sentence with code or link mark midway: bold cannot break mark.
   assert.equal(manchete('Roda `npm test` agora. Depois.'), '**Roda `npm test` agora.** Depois.');
   const link = 'Veja [o card](https://x.y/a.b). Depois.';
   assert.equal(manchete(link), '**Veja [o card](https://x.y/a.b).** Depois.');
-  // Asterisco solto na frase: melhor não marcar do que quebrar o negrito.
+  // Loose asterisk in sentence: better not mark than break bold.
   assert.equal(manchete('Usa a*b na conta. Fim.'), 'Usa a*b na conta. Fim.');
 });
 
@@ -65,7 +65,7 @@ test('tabelaEmMarkdown: a tabela volta como markdown de pipes, com o alinhamento
 test('tabelaEmCsv: texto limpo, aspas quando precisa, CRLF entre linhas', () => {
   assert.equal(tabelaEmCsv(T1), 'Etapa,Situação\r\n1. Desenhos,Feita\r\n2. Texto com | pipe,Falta');
   assert.equal(tabelaEmCsv({ cab: ['Nome', 'Nota'], alinhos: [], corpo: [['Silva, Ana', 'disse "oi"'], ['`código`', '[link](https://a.b)']] }), 'Nome,Nota\r\n"Silva, Ana","disse ""oi"""\r\ncódigo,link');
-  // Fórmula de planilha não roda ao abrir o CSV.
+  // Spreadsheet formula does not run on opening CSV.
   assert.equal(tabelaEmCsv({ cab: ['x'], alinhos: [], corpo: [['=1+1'], ['-2'], ['+3'], ['@a']] }), "x\r\n'=1+1\r\n-2\r\n+3\r\n'@a");
 });
 

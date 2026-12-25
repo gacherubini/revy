@@ -1,4 +1,4 @@
-// Tela Conexões no servidor de verdade: só o catálogo de apps, na largura toda; o que está ligado aparece como "Conectado".
+// Connections screen on real server: only app catalog, full width; what is connected shows as "Conectado".
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
@@ -11,13 +11,13 @@ import { definirSenha } from '../../ops/pessoas/senha.mjs';
 import { criarServidor } from './server.mjs';
 
 const CHROME = encontrarChrome();
-// Um Chrome por arquivo e um contexto por teste: abrir o Chrome a cada teste era boa parte do tempo da checagem.
+// One Chrome per file and one context per test: opening Chrome per test was good part of check time.
 let navegador;
 test.after(async () => { await navegador?.close(); });
 const resp = o => ({ ok: true, status: 200, headers: new Headers({ 'content-type': 'application/json' }), text: async () => JSON.stringify(o) });
 
-// `gh`: o que o `gh` do Desenvolvedor diria (falso: o teste nunca pergunta ao gh desta máquina). `githubAgentes`: a Composio
-// tem uma conta GitHub ligada (o acesso dos agentes).
+// `gh`: what Developer's `gh` would say (fake: test never asks this machine's gh). `githubAgentes`: Composio
+// has a connected GitHub account (agents' access).
 async function subir(t, { largura = 1280, altura = 900, linear = false, env = {}, contasFin = ['gmail_a'], gh = { gh: true, logado: false, conta: null }, githubAgentes = false, buscarApps = async () => { throw new Error('sem rede no teste'); }, ingles = false } = {}) {
   const raiz = await mkdtemp(join(tmpdir(), 'conexoes-')); t.after(() => rm(raiz, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 }));
   await mkdir(join(raiz, 'config'), { recursive: true }); await mkdir(join(raiz, 'estado'), { recursive: true }); await writeFile(join(raiz, '.env'), '');
@@ -45,7 +45,7 @@ async function subir(t, { largura = 1280, altura = 900, linear = false, env = {}
   const ctx = await navegador.newContext({ viewport: { width: largura, height: altura }, reducedMotion: 'reduce' }); t.after(async () => { await ctx.close(); s.closeAllConnections(); await new Promise(r => s.close(r)); });
   await ctx.addCookies([{ name: nome, value: valor, url }, ...(ingles ? [{ name: 'painel_idioma', value: 'en', url }] : [])]);
   const p = await ctx.newPage(); p.erros = [];
-  // As consultas /api/* do trilho e da página dão 403/503 para quem não é dono: esperado. Arquivo estático falho ou erro de script conta.
+  // /api/* calls of rail and page give 403/503 for non-owner: expected. Failed static file or script error counts.
   p.on('response', r => r.status() >= 400 && !new URL(r.url()).pathname.startsWith('/api/') && p.erros.push(r.status() + ' ' + r.url()));
   p.on('pageerror', e => p.erros.push(e.message)); p.on('console', m => m.type() === 'error' && !/Failed to load resource/.test(m.text()) && p.erros.push(m.text()));
   await p.goto(url + '/conexoes');
@@ -55,7 +55,7 @@ async function subir(t, { largura = 1280, altura = 900, linear = false, env = {}
 
 const foto = async (p, nome) => { if (process.env.FOTOS) await p.screenshot({ path: join(process.env.FOTOS, nome + '.png') }); };
 
-// A lista "Conectados" saiu da página (o Mapa mostra quem usa cada conta); o servidor segue mandando as ligações.
+// "Connected" list left page (Map shows who uses each account); server still sends links.
 const estado = p => p.evaluate(() => fetch('/api/estado', { cache: 'no-store' }).then(r => r.json()));
 
 test('navegador só do .env e timesheet seguem no estado, sem segredo; sem TS_MCP_URL não há timesheet nem GitHub do brain', { skip: !CHROME, timeout: 60000 }, async t => {
@@ -79,7 +79,7 @@ test('desktop: só os apps, na largura toda; catálogo curto em "Populares", pí
   assert.equal(await p.locator('.loja-cabeca p').textContent(), 'Conecte as ferramentas que seus agentes usam.');
   assert.equal(await p.getByText('Conectados', { exact: true }).count(), 0, 'sem a lista Conectados');
   assert.equal(await p.locator('.duas, main aside').count(), 0, 'sem coluna do lado (a barra lateral do painel não conta)');
-  // Vista padrão: Populares marcada, no máximo 12 apps, sem cabeçalhos; a página não vira uma lista infinita.
+  // Default view: Popular checked, at most 12 apps, without headers; page does not become endless list.
   const pilulas = p.locator('#pilulas .pilula');
   assert.equal(await pilulas.first().textContent(), 'Populares');
   assert.equal(await pilulas.first().getAttribute('aria-pressed'), 'true');
@@ -91,8 +91,8 @@ test('desktop: só os apps, na largura toda; catálogo curto em "Populares", pí
   assert.ok(await p.evaluate(() => document.documentElement.scrollHeight) < 900 * 1.7, 'cerca de uma tela e meia');
   const [a, b] = await apps.evaluateAll(l => l.slice(0, 2).map(e => e.getBoundingClientRect()));
   assert.ok(Math.abs(a.top - b.top) < 1 && b.left > a.right, 'colunas lado a lado');
-  // O catálogo vai até a borda direita da página (o padding do .casa), sem largura máxima.
-  // E começa logo depois do menu lateral (264 px desde 3a2b99b): a largura toda é a que sobra ao lado dele.
+  // Catalog goes to page right edge (.casa padding), without max width.
+  // And starts right after side menu (264 px since 3a2b99b): full width is what is left beside it.
   const { direita, esquerda, busca, catalogo } = await p.evaluate(() => {
     const cat = document.querySelector('.catalogo').getBoundingClientRect();
     return { direita: innerWidth - cat.right, esquerda: cat.left - document.getElementById('sb').getBoundingClientRect().right, catalogo: cat.width, busca: document.querySelector('.catalogo-topo').getBoundingClientRect().width };
@@ -100,9 +100,9 @@ test('desktop: só os apps, na largura toda; catálogo curto em "Populares", pí
   assert.ok(direita <= 41, `catálogo esticado até a borda (sobra ${direita}px)`);
   assert.ok(esquerda >= 0 && esquerda <= 41, `catálogo logo depois do menu (sobra ${esquerda}px)`);
   assert.ok(busca >= catalogo - 1, `a fileira da busca ocupa a largura (${busca} de ${catalogo}px)`);
-  // O Gmail da conta ligada aparece como conectado, sem botão.
+  // Connected account Gmail shows connected, without button.
   assert.equal(await p.locator('.app', { hasText: 'Gmail' }).locator('.app-ja').textContent(), 'Conectado');
-  // Uma categoria: todos os dela, a pílula marcada e o foco nela.
+  // A category: all of its, pill marked and focus on it.
   await pilulas.filter({ hasText: /^Documentos$/ }).click();
   assert.equal(await p.locator('#pilulas [aria-pressed=true]').textContent(), 'Documentos');
   assert.equal(await p.evaluate(() => document.activeElement?.textContent), 'Documentos');
@@ -118,7 +118,7 @@ test('celular 390x844: tudo numa coluna, sem rolagem lateral', { skip: !CHROME, 
   assert.ok(b.top >= a.bottom - 1, 'uma coluna');
   assert.equal(await p.locator('.catalogo .app:visible').count(), 6, 'no celular, seis populares');
   assert.ok(await p.evaluate(() => document.documentElement.scrollHeight) < 844 * 1.8);
-  // As pílulas rolam de lado dentro da fileira, não a página.
+  // Pills scroll sideways within row, not page.
   assert.ok(await p.locator('#pilulas').evaluate(e => e.scrollWidth > e.clientWidth));
   assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
 });
@@ -129,12 +129,12 @@ test('busca filtra o catálogo na hora; sem resultado, procura no catálogo comp
   await p.locator('#pilulas .pilula', { hasText: 'Design' }).click();
   await p.locator('#filtro').fill('drive');
   assert.equal(await p.locator('#pilulas [aria-pressed=true]').count(), 0, 'buscando, a pílula não vale');
-  // Nome que começa com a palavra vem antes; o id também conta (pipedrive).
+  // Name starting with word comes first; id counts too (pipedrive).
   assert.deepEqual(await p.locator('.catalogo .app strong').allTextContents(), ['Google Drive', 'OneDrive', 'Pipedrive']);
   await p.locator('#filtro').press('Escape');
   assert.equal(await p.locator('#pilulas [aria-pressed=true]').textContent(), 'Design', 'limpar a busca volta à pílula');
   assert.ok((await p.locator('.catalogo .app strong').allTextContents()).includes('Figma'));
-  // Nada na lista: o botão leva à busca antiga (POST /api/fontes/buscar), dentro do diálogo.
+  // Nothing in list: button leads to old search (POST /api/fontes/buscar), inside dialog.
   const buscas = [];
   await p.route('**/api/fontes/buscar', r => { buscas.push(JSON.parse(r.request().postData())); r.fulfill({ json: { achado: false, mensagem: 'Ainda não dá para conectar este app pelo painel.' } }); });
   await p.locator('#filtro').fill('pipefy');
@@ -143,7 +143,7 @@ test('busca filtra o catálogo na hora; sem resultado, procura no catálogo comp
   assert.deepEqual(buscas, [{ nome: 'pipefy' }]);
   await p.keyboard.press('Escape');
   assert.equal(await p.locator('#ligar').evaluate(d => d.open), false);
-  // "Conectar": o diálogo abre com o app e o servidor recebe só o id, marcado como do catálogo.
+  // "Connect": dialog opens with app and server gets only id, marked as from catalog.
   const entradas = [];
   await p.route('**/api/fontes/entrar', r => { entradas.push(JSON.parse(r.request().postData())); r.fulfill({ json: { url: 'about:blank' } }); });
   await p.locator('#filtro').fill('');
@@ -154,12 +154,12 @@ test('busca filtra o catálogo na hora; sem resultado, procura no catálogo comp
   assert.deepEqual(entradas, [{ id: 'slack', catalogo: true }]);
   assert.equal(await aba.evaluate(() => window.opener === null), true, 'o site do login não alcança a aba do painel');
   await p.locator('#fechar-ligar').click();
-  // "Adicionar personalizado": o endereço do servidor MCP.
+  // "Add custom": MCP server address.
   await p.locator('#personalizado').click();
   assert.equal(await p.locator('#ligar input[type=url]').evaluate(e => e === document.activeElement), true);
 });
 
-// A página pública da Composio, de onde sai o catálogo: `apps` é [slug, nome, categoria, descrição, com login pronto?].
+// Composio public page, source of catalog: `apps` is [slug, name, category, description, ready login?].
 const paginaDaComposio = apps => async () => ({ ok: true, text: async () => `<script>self.__next_f.push([1,${JSON.stringify(JSON.stringify(apps.map(([slug, name, cat, short_description = '', pronto = true], id) => ({ id, documentId: slug, name, slug, short_description, categories: [cat], is_live: true, is_composio_managed: pronto, authentication_methods: [{ id: 1, method_type: 'oauth2' }] }))))}])</script>` });
 const REDES = [['twitter', 'Twitter', 'social media', 'Twitter is a social platform.', false], ['linkedin', 'LinkedIn', 'social media'], ['instagram', 'Instagram', 'social media'], ['reddit', 'Reddit', 'social media'],
   ...Array.from({ length: 20 }, (_, i) => [`novo_${String.fromCharCode(97 + i)}`, `Novo ${i}`, 'crm', 'Novo is a sales tool. More.'])];
@@ -180,16 +180,16 @@ for (const ingles of [false, true]) test(`app sem login pronto na Composio (${in
   assert.notEqual(...await guia.evaluate(a => { const e = getComputedStyle(a); return [e.color, e.backgroundColor]; }), 'o texto do link se lê sobre o botão');
   assert.deepEqual([entradas.length, abas], [0, 0], 'nada antes da escolha');
   await foto(p, `x-${ingles ? 'en' : 'pt'}`);
-  // Recusado: a mesma caixa, com o motivo embaixo.
+  // Refused: same box, with reason below.
   const tentar = caixa.getByRole('button', { name: ingles ? 'Try anyway' : 'Tentar mesmo assim' });
   await tentar.click();
   await p.locator('#ligar .ligar-msg.erro', { hasText: 'A Composio não tem o app.' }).waitFor();
   assert.equal(await guia.count(), 1);
-  // Quem já cadastrou o próprio app entra como nos outros.
+  // Who already registered own app enters like others.
   recusa = false; await tentar.click();
   await p.locator('#ligar .ligar-cartao.espera').waitFor();
   assert.deepEqual(entradas, [{ id: 'twitter', catalogo: true }, { id: 'twitter', catalogo: true }]);
-  // Achado só na busca do catálogo completo: a mesma caixa, e o login segue sem a marca de catálogo.
+  // Found only in full catalog search: same box, and login goes without catalog mark.
   await p.route('**/api/fontes/buscar', r => r.fulfill({ json: { achado: true, tipo: 'composio', id: 'strava', nome: 'Strava', selo: 'via Composio', semLogin: true } }));
   await p.locator('#fechar-ligar').click(); await p.locator('#filtro').fill('strava'); await p.locator('.catalogo-vazio button').click();
   await caixa.locator('.ligar-falta', { hasText: 'Strava' }).waitFor();
@@ -212,7 +212,7 @@ test('painel em inglês: categorias, linhas e nomes em inglês, e a busca acha p
   assert.ok((await achar('scheduling')).includes('Calendly'));
   assert.deepEqual(await achar('google photos'), ['Google Photos']);
   assert.equal(await p.locator('.catalogo h3').textContent(), 'Documents 1');
-  // Nada em português na lista inteira.
+  // Nothing in Portuguese in whole list.
   const { apps } = await p.evaluate(() => fetch('/api/composio/apps').then(r => r.json()));
   assert.deepEqual(apps.filter(a => /[^\x20-\x7e]/.test(a.nome + a.categoria + a.descricao)), []);
 });
@@ -228,7 +228,7 @@ test('catálogo: o campo de busca é uma pílula só, sem borda nem contorno no 
   await campo.focus();
   const foco = await estilo();
   assert.equal(foco.borda, '0px 0px 0px 0px'); assert.match(foco.contorno, /^(none|solid) 0px$/); assert.equal(foco.sombra, 'none');
-  // O foco aparece na pílula: borda contínua na cor de destaque.
+  // Focus shows on pill: solid border in accent color.
   const pilula = await p.locator('.catalogo-busca').evaluate(e => { const c = getComputedStyle(e); return { estilo: c.borderTopStyle, cor: c.borderTopColor, fundo: c.backgroundColor }; });
   assert.equal(pilula.estilo, 'solid');
   await foto(p, 'conexoes-busca-foco');
@@ -238,7 +238,7 @@ test('catálogo: o campo de busca é uma pílula só, sem borda nem contorno no 
   assert.ok(await campo.evaluate(e => { const c = getComputedStyle(e), m = document.createElement('canvas').getContext('2d'); m.font = `${c.fontWeight} ${c.fontSize} ${c.fontFamily}`; return m.measureText(e.placeholder).width <= e.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight); }), 'o placeholder cabe inteiro');
 });
 
-// Primeiro passo: sem Composio ligada a página mostra só o cartão "Ligue a Composio".
+// First step: without Composio connected page shows only "Connect Composio" card.
 const semComposio = { env: { COMPOSIO_MCP_URL: '', COMPOSIO_MCP_TOKEN: '' } };
 
 test('sem Composio: só o cartão "Ligue a Composio"; lista e catálogo escondidos; nenhum nome técnico', { skip: !CHROME, timeout: 60000 }, async t => {
@@ -255,7 +255,7 @@ test('sem Composio: só o cartão "Ligue a Composio"; lista e catálogo escondid
     assert.equal(await p.locator('#tela').isVisible(), false, 'lista e catálogo escondidos');
     assert.ok(!(await p.locator('body').innerText()).includes('COMPOSIO_MCP'));
     assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'sem rolagem lateral');
-    // O WhatsApp fica ao lado do cartão da Composio na largura toda; no celular, embaixo.
+    // WhatsApp sits beside Composio card at full width; on phone, below.
     await p.locator('.passo .wpp-secao .wpp').waitFor();
     const [c, w] = await p.evaluate(() => ['.passo-composio', '.passo .wpp'].map(s => document.querySelector(s).getBoundingClientRect().toJSON()));
     if (largura === 1440) {
@@ -311,7 +311,7 @@ test('troca de página: avatar e limites já vêm na primeira tela, antes da red
   await p.route('**/api/limites', async (r) => { await new Promise((ok) => setTimeout(ok, atraso)); await r.fulfill({ contentType: 'application/json', body: JSON.stringify(limites) }); });
   await p.reload(); await p.waitForSelector('#limites .lim-botao');
   await p.waitForFunction(() => document.querySelector('.eu-av')?.textContent.trim());
-  // Próxima página com a rede lenta: o que aparece antes dela responder é o guardado.
+  // Next page on slow network: what shows before it answers is stored.
   atraso = 4000;
   await p.route('**/api/perfil', async (r) => { await new Promise((ok) => setTimeout(ok, 4000)); await r.continue(); });
   await p.goto(base + '/', { waitUntil: 'domcontentloaded' });
@@ -377,9 +377,9 @@ test('limites: a primeira leitura do OpenCode falhou e o item fica na barra; abr
   assert.equal(await p.locator('#lim-cartao .lim-lido').count(), 0);
 });
 
-// O GitHub são dois acessos à mesma conta (o do Desenvolvedor e o dos agentes, pela Composio). Aqui o app mostra o mesmo
-// estado do passo GitHub de Configurações e leva até lá, em vez de abrir um segundo login.
-// As logos dos apps não existem no teste (sem rede): o 404 delas não conta como erro da tela.
+// GitHub is two accesses to same account (Developer's and agents', by Composio). Here app shows same
+// state as Settings GitHub step and leads there, instead of opening second login.
+// App logos do not exist in test (no network): their 404 does not count as screen error.
 const errosDaTela = (...ps) => ps.flatMap(p => p.erros).filter(e => !/\/marcas\/composio\//.test(e));
 const appGithub = async (p) => {
   await p.locator('.catalogo .app').first().waitFor();
@@ -421,8 +421,8 @@ test('GitHub: só os agentes pela Composio, falta o Desenvolvedor; os dois, "Con
   assert.equal(await ja.getAttribute('href'), '/configuracoes#github');
   assert.equal(await app2.locator('.app-ja').evaluate(e => getComputedStyle(e).textDecorationLine), 'none');
   await foto(p2, 'conexoes-github-pronto');
-  // O mesmo estado na leitura do assistente: os dois lugares dizem a mesma coisa. (Com contas por pessoa, a lista da
-  // Composio guarda só o e-mail; o GitHub não tem, e o nome que aparece é o do `gh`.)
+  // Same state in assistant read: both places say same thing. (With accounts per person, Composio
+  // list keeps only email; GitHub has none, and name shown is `gh`'s.)
   const cfg = await p2.evaluate(() => fetch('/api/configuracoes', { cache: 'no-store' }).then(r => r.json()));
   assert.deepEqual(cfg.github, { gh: true, logado: true, conta: 'bruno-dev', agentes: { ligado: true, conta: null } });
   assert.deepEqual(errosDaTela(p, p2), []);

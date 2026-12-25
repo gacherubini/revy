@@ -50,7 +50,7 @@ test('clone com outro nome mas remoto do caixa-de-ferramentas: ganha a trava de 
   const raiz = pasta(t), reposDir = join(raiz, 'repos'), dir = join(reposDir, 'ub');
   mkdirSync(dir, { recursive: true });
   execFileSync('git', ['init', '-q'], { cwd: dir }); execFileSync('git', ['remote', 'add', 'origin', 'git@github.com:AcmeLabs/caixa-de-ferramentas.git'], { cwd: dir });
-  // Fixture do cliente do dono: o caixa-de-ferramentas é o repo só leitura (config/cliente.json, repos.soLeitura).
+  // Owner client fixture: caixa-de-ferramentas is read-only repo (config/cliente.json, repos.soLeitura).
   mkdirSync(join(raiz, 'config'), { recursive: true }); writeFileSync(join(raiz, 'config', 'cliente.json'), JSON.stringify({ repos: { soLeitura: ['AcmeLabs/caixa-de-ferramentas'] } }));
   const clones = [], chamadas = [];
   const cc = criarClaudeCode({ raiz, estadoPassos: () => raiz, login: logado, ciclo: cicloFalso(raiz, { escrita: false }), reposDir, clonar: async (o) => { clones.push(!!o.repoTravado); }, rodar: async (o) => { chamadas.push(o); return { texto: 'ok', erro: null, sessao: o.sessao, custo: null, uso: null }; } });

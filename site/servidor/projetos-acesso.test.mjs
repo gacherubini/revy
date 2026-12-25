@@ -75,7 +75,7 @@ test('muda de um lado e aparece no outro, com um commit por Salvar', async t => 
 test('duas abas: a mudança de uma não apaga a da outra, dos dois lados', async t => {
   const raiz = await pasta(t); const { post } = await subir(t, raiz);
   mudarAcesso(raiz, { agente: 'zelador', projetos: ['obra'] });
-  // As duas abas abriram com ["obra"]. Uma põe a loja pelo agente; a outra tira a obra pelo projeto.
+  // Both tabs opened with ["obra"]. One adds loja by agent; other removes obra by project.
   const rs = await Promise.all([
     post('/api/projetos/acesso', { agente: 'zelador', mudancas: [{ projeto: 'loja', ve: true }] }),
     post('/api/projetos/acesso/projeto', { projeto: 'obra', mudancas: [{ agente: 'zelador', ve: false }] }),
@@ -83,7 +83,7 @@ test('duas abas: a mudança de uma não apaga a da outra, dos dois lados', async
   ]);
   assert.deepEqual(rs.map(r => r.status), [200, 200, 200]);
   assert.deepEqual(lerAcesso(raiz), { corredor: ['loja', 'obra'], zelador: ['horta', 'loja'] });
-  // Duas janelas do mesmo projeto, cada uma com um agente.
+  // Two windows of same project, each with an agent.
   await Promise.all([post('/api/projetos/acesso/projeto', { projeto: 'loja', mudancas: [{ agente: 'zelador', ve: false }] }), post('/api/projetos/acesso/projeto', { projeto: 'loja', mudancas: [{ agente: 'corredor', ve: false }] })]);
   assert.deepEqual(lerAcesso(raiz), { corredor: ['obra'], zelador: ['horta'] });
 });

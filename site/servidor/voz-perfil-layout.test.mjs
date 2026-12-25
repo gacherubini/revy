@@ -1,5 +1,5 @@
-// Ajustes (e o que ficou no Meu perfil) e a linha "Conversa por voz" no navegador (peça 9, Task 7b): resumo, formulário, salvar, só o dono com o módulo ligado,
-// 1440 e 390 px. Servidor real, workspace temporário, nada de rede. Fotos: VOZ_FOTOS=<pasta>.
+// Settings (and what stayed in My profile) and "Voice conversation" line in browser (piece 9, Task 7b): summary, form, save, only owner with module on,
+// 1440 and 390 px. Real server, temporary workspace, no network. Photos: VOZ_FOTOS=<folder>.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, readFile, rm } from 'node:fs/promises';
@@ -19,8 +19,8 @@ const T = Date.parse('2026-11-11T15:00:00Z');
 const sem = { skip: !CHROME, timeout: 90_000 };
 const VOZ = { nome: 'Jarvis', modo: 'debochado', voz: 'Charon', paciencia: 'normal', sensibilidade: 'normal', respostas: 'curtas', camadas: { agenda: true, email: true, projetos: true } };
 
-// t.after roda na ordem do registro, e aqui a limpeza precisa ser ao contrário: página, servidor e só então a pasta.
-// Com a pasta apagada antes, a página ia para /entrar e o servidor não fechava mais.
+// t.after runs in registration order, and here cleanup must be reversed: page, server and only then folder.
+// With folder deleted first, page went to /entrar and server did not close.
 const limpezas = new WeakMap();
 function aoFim(t, limpar) {
   if (!limpezas.has(t)) { const pilha = []; limpezas.set(t, pilha); t.after(async () => { while (pilha.length) await pilha.pop()(); }); }
@@ -94,11 +94,11 @@ test('dono: resumo, Editar abre o formulário, Salvar grava e atualiza o resumo;
   assert.equal(await p.locator('input[name="v-modo"]:checked').inputValue(), 'debochado');
   assert.ok(await semRolagem(p));
   await foto(p, 'perfil-voz-form-1440.png');
-  // Cancelar descarta a edição
+  // Cancel drops edit
   await p.locator('#v-nome').fill('Outro');
   await p.locator('#voz-cancelar').click();
   assert.equal(await p.locator('#voz-resumo').textContent(), 'Jarvis, debochado, voz Charon');
-  // Editar de novo, trocar e salvar
+  // Edit again, swap and save
   await p.locator('#voz-editar').click();
   assert.equal(await p.locator('#v-nome').inputValue(), 'Jarvis');
   await p.locator('#v-nome').fill('Fênix');
@@ -152,9 +152,9 @@ test('perfil: sucesso vira aviso (toast) com role=status; erro e "Enviando" fica
   await p.locator('.toast').waitFor();
   assert.equal(await p.locator('.toast').textContent(), 'Nome salvo.');
   assert.equal(await p.locator('#cracha-msg').innerText(), '');
-  const png = Buffer.from(await p.evaluate(() => { const c = document.createElement('canvas'); c.width = c.height = 8; return c.toDataURL().split(',')[1]; }), 'base64'); // o enquadrar decodifica: precisa ser imagem de verdade
+  const png = Buffer.from(await p.evaluate(() => { const c = document.createElement('canvas'); c.width = c.height = 8; return c.toDataURL().split(',')[1]; }), 'base64'); // enquadrar decodes: must be real image
   await p.locator('#p-foto').setInputFiles({ name: 'a.png', mimeType: 'image/png', buffer: png });
-  // A foto passa pelo enquadrar; só o quadrado recortado sobe.
+  // Photo goes through enquadrar; only cropped square goes up.
   await p.locator('#enquadrar[open] #enq-salvar').click();
   await p.waitForFunction(() => document.querySelector('.toast')?.textContent === 'Foto trocada.');
   assert.equal(await p.locator('#cracha-msg').innerText(), '');
@@ -177,7 +177,7 @@ test('trocar senha com campo vazio: o erro aparece no formulário, não no balã
   assert.equal(await p.locator('#s-atual').getAttribute('aria-invalid'), 'true');
   assert.equal(await p.locator('#s-atual').evaluate((n) => n === document.activeElement), true);
   await p.fill('#s-atual', 'senha-da-ana-123');
-  // Digitar no campo já tira a marca de erro e a mensagem, sem esperar o próximo envio.
+  // Typing in field already removes error mark and message, without waiting next send.
   assert.equal(await p.locator('#s-atual').getAttribute('aria-invalid'), null);
   assert.equal(await p.locator('#senha-msg').textContent(), '');
   await p.locator('#senha-form [type=submit]').click();
@@ -240,7 +240,7 @@ test('o perfil não mostra nem pede o uso', sem, async (t) => {
   const { p, pedidos } = await abrir(t, { modulos: { voz: true, contasClaude: true }, rota: '/perfil' });
   await p.locator('#p-papel', { hasText: /\w/ }).waitFor();
   await p.waitForTimeout(400);
-  // As preferências, a voz e as contas do Claude saíram daqui: nem na tela, nem pedidas.
+  // Preferences, voice and Claude accounts left here: neither on screen nor requested.
   assert.equal(await p.locator('#grupos, #idioma, #fuso, #push-ligar, #sons-troca, #tec-troca, #voz-bloco, #contas-claude').count(), 0);
   assert.ok(!pedidos.some((x) => /voz-perfil|claude-contas/.test(x)));
   assert.doesNotMatch(await p.locator('main').innerText(), /US\$|Meu uso/);

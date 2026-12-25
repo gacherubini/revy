@@ -30,10 +30,10 @@ async function pagina(t) {
     if (caminho.startsWith('/api/')) return json(res, {});
     const rel = caminho === '/' ? 'conversa.html' : normalize(caminho.slice(1));
     if (rel.startsWith('..')) { res.statusCode = 404; return res.end(); }
-    // A página com a barra lateral encaixada, como o servidor faz (pagina() em server.mjs): as conversas moram nela.
+    // Page with sidebar fitted, as server does (pagina() in server.mjs): conversations live in it.
     if (rel === 'conversa.html') { res.setHeader('content-type', TIPOS['.html']); return res.end((await readFile(join(SITE, rel), 'utf8')).replace('<!--trilho-->', await readFile(join(SITE, 'trilho.html'), 'utf8'))); }
     for (const base of [SITE, COMUM]) {
-      try { const bytes = await readFile(join(base, rel)); res.setHeader('content-type', TIPOS[extname(rel)] ?? 'application/octet-stream'); return res.end(bytes); } catch { /* tenta o próximo */ }
+      try { const bytes = await readFile(join(base, rel)); res.setHeader('content-type', TIPOS[extname(rel)] ?? 'application/octet-stream'); return res.end(bytes); } catch { /* tries next */ }
     }
     res.statusCode = 404; res.end();
   });
@@ -47,7 +47,7 @@ async function pagina(t) {
   return p;
 }
 
-// No celular a barra lateral (com as conversas) é uma gaveta: abre pelo botão do topo e fecha sozinha ao escolher a conversa.
+// On phone sidebar (with conversations) is drawer: opens by top button and closes itself on picking conversation.
 async function abrir(p, titulo) {
   const item = p.locator('.hist-abrir', { hasText: titulo });
   if (!await item.isVisible() || await item.evaluate(n => n.getBoundingClientRect().right <= 0)) await p.click('#sb-abrir');

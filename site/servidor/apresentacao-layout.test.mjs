@@ -1,5 +1,5 @@
-// O agente novo se apresenta na conversa: fala sozinho uma vez, pergunta com opções em cartão, propõe a rotina em cartão com
-// Criar/Descartar. Servidor real (fila e agentes de verdade), agente falso. Foto: AGENTE_FOTOS=<pasta>.
+// New agent introduces itself in conversation: talks alone once, asks with options in card, proposes routine in card with
+// Create/Discard. Real server (real queue and agents), fake agent. Photo: AGENTE_FOTOS=<folder>.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
@@ -22,14 +22,14 @@ const bloco = (tipo, j) => '```' + tipo + '\n' + (typeof j === 'string' ? j : JS
 const SAUDACAO = `Oi, Ana! Eu trago as notícias de IA, mas quero acertar o formato logo de cara.\n\n${bloco('opcoes', { pergunta: 'Pra que você mais quer essas notícias?', opcoes: ['Acompanhar o mercado', 'Achar ideias de produto', 'Só curiosidade'] })}`;
 const ROTINA = bloco('rotina', { nome: 'Notícias de IA', horario: '0 8 * * 1-5', pedido: 'Resumir as notícias de IA do dia' });
 
-// `respostas`: o que o agente falso diz, por ordem de chamada (a primeira é a apresentação).
+// `respostas`: what fake agent says, by call order (first is introduction).
 async function subir(t, { respostas, aviso }) {
   const raiz = await mkdtemp(join(tmpdir(), 'apresenta-layout-')); t.after(() => rm(raiz, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 }));
   await mkdir(join(raiz, 'config'), { recursive: true }); await mkdir(join(raiz, 'estado'), { recursive: true }); await writeFile(join(raiz, '.env'), '');
   const base = { personagem: 'financas', contas: [], instrucoes: '' };
   await writeFile(arquivoAgentes(raiz), JSON.stringify({ agentes: {
     noticias: { ...base, nome: 'Notícias', faz: 'Traz as notícias de IA', criadoEm: '2026-12-12T10:00:00.000Z', faltaSeApresentar: true },
-    // Um agente de id inventado, sem nada de especial: ganha o mesmo que todo agente, sem lista de nomes.
+    // Invented-id agent, nothing special: gets same as every agent, without name list.
     'zq-inventado-7': { ...base, nome: 'Inventado', faz: 'Nada em especial', criadoEm: '2026-12-02T10:00:00.000Z' },
     antigo: { ...base, nome: 'Antigo', faz: 'Já existia', criadoEm: '2026-12-01T10:00:00.000Z' },
   } }));
@@ -40,7 +40,7 @@ async function subir(t, { respostas, aviso }) {
   const agente = { estado: () => ({ dono: 'ana', disponivel: true, ...(aviso && { aviso }) }), andamento: () => [], falhas: () => [], cancelar: () => true,
     enviar: async (a) => { envios.push(a); return { mensagem: respostas[Math.min(envios.length - 1, respostas.length - 1)], custo: null, modelo: a.escolha?.modelo, uso: null }; } };
   const claudeCode = { estado: async () => ({ estado: 'logado', dica: '' }), contas: async () => [], enviar: async () => ({ mensagem: 'x', modelo: 'claude-code' }), escrita: () => false, navegador: () => 'nenhum', listarNavegadores: async () => [], andamento: () => [], cancelar: () => true, falhas: () => [] };
-  // O banco falso guarda o que o servidor registra e o que a página salva, para a segunda abertura achar a conversa.
+  // Fake database keeps what server records and page saves, so second opening finds conversation.
   const conversas = { donaDe: async () => 'ana', daPessoa: async (id) => { const g = guardadas.get(id); return g ? { id, agente: g.agente ?? null } : null; },
     registrar: async (q, c) => { const antes = guardadas.get(c.id); guardadas.set(c.id, { ...c, titulo: 'Conversa', quando: new Date(T).toISOString(), mensagens: [...(antes?.mensagens ?? []), ...c.mensagens] }); return {}; },
     salvar: async (q, c) => { guardadas.set(c.id, { ...c, quando: new Date(T).toISOString() }); return { id: c.id }; },
@@ -78,7 +78,7 @@ test('agente novo fala primeiro, uma vez: pedido escondido, cartão de opções,
   assert.equal(envio.corpo.apresentacao, true); assert.equal(envio.corpo.agente, 'noticias'); assert.equal(envio.corpo.texto, undefined);
   assert.equal(await r.p.locator('#conversa .cv-msg.user').count(), 0);
   assert.equal(await falas(r.p).count(), 1);
-  // O bloco cru não aparece; a pergunta e as opções sim, e o campo livre continua.
+  // Raw block does not show; question and options do, and free field stays.
   const texto = await r.p.locator('#conversa').innerText();
   assert.ok(!texto.includes('```') && !texto.includes('"opcoes"'));
   assert.match(texto, /Oi, Ana!/);
@@ -87,7 +87,7 @@ test('agente novo fala primeiro, uma vez: pedido escondido, cartão de opções,
   assert.equal(await r.p.locator('.cv-perg-livre input').isVisible(), true);
   assert.match(r.envios[0].texto, /Traz as notícias de IA/);
   await foto(r.p, 'apresenta-saudacao-1440.png');
-  // Segunda abertura: a conversa volta do histórico e ninguém fala de novo.
+  // Second opening: conversation returns from history and nobody talks again.
   await r.p.reload(); await r.p.locator('#workspace:not(.carregando)').waitFor();
   await falas(r.p).first().waitFor();
   assert.equal(r.envios.length, 1);
@@ -140,7 +140,7 @@ test('proposta de rotina vira cartão na conversa: Criar aprova pela rota do sin
   await r.p.locator('.cv-perg-opcao').first().waitFor();
   await r.p.locator('.cv-perg-opcao').first().click();
   const card = r.p.locator('.cv-rotina');
-  await r.p.locator('.cv-rotina[data-estado="pendente"]').waitFor(); // nasce vazio, até o servidor dizer o estado
+  await r.p.locator('.cv-rotina[data-estado="pendente"]').waitFor(); // born empty, until server says state
   assert.ok(!(await r.p.locator('#conversa').innerText()).includes('```'));
   assert.match(await card.innerText(), /Notícias de IA/);
   assert.match(await card.innerText(), /Resumir as notícias de IA do dia/);
@@ -187,9 +187,9 @@ test('Criar mostra o anel e "Criando…" até o servidor responder; se falhar, o
     await card.locator('.cv-rotina-sim[aria-busy="true"] .anel').waitFor();
     assert.equal(await sim.innerText(), 'Criando…');
     assert.equal(await card.locator('button:disabled').count(), 2);
-    // Com o mouse em cima, o fundo segue claro: a letra escura continua legível.
+    // With mouse over, background stays light: dark letters stay legible.
     assert.ok(await sim.evaluate((b) => { const luz = (cor) => { const c = document.createElement('canvas').getContext('2d'); c.fillStyle = cor; c.fillRect(0, 0, 1, 1); return c.getImageData(0, 0, 1, 1).data[0]; }; const e = getComputedStyle(b); return luz(e.backgroundColor) - luz(e.color) > 150; }), 'contraste');
-    // Voltar à aba no meio não troca o cartão.
+    // Returning to tab midway does not swap card.
     await r.p.evaluate(() => dispatchEvent(new Event('focus'))); await r.p.waitForTimeout(200);
     assert.equal(await sim.innerText(), 'Criando…');
   };
@@ -214,8 +214,8 @@ test('celular: cartões cabem na largura de 390', sem, async (t) => {
   await foto(r.p, 'apresenta-criada-390.png');
 });
 
-// Agentes iguais: a Revy também recebe o bloco de pergunta com opções e o de rotina com o botão Criar. A rotina dela roda com
-// shell, então o bloco só propõe: a fila ganha a proposta da Revy (sem agente) e só o Criar (a aprovação do sino) cria.
+// Equal agents: Revy also gets question-with-options block and routine block with Create button. Its routine runs with
+// shell, so block only proposes: queue gets Revy proposal (without agent) and only Create (bell approval) creates.
 test('Revy: o bloco de opções vira cartão e o de rotina vira proposta com Criar, pela mesma aprovação do sino', sem, async (t) => {
   const pergunta = `Posso deixar isso automático.\n\n${bloco('opcoes', { pergunta: 'Que horas?', opcoes: ['7h', '8h', '9h'] })}`;
   const r = await abrir(t, '/conversa', { respostas: [pergunta, `Combinado.\n\n${ROTINA}`] });
@@ -253,7 +253,7 @@ test('agente de id inventado: cartão de opções e de rotina como qualquer agen
   assert.deepEqual(r.erros, []);
 });
 
-// Fotos da entrega (AGENTE_FOTOS=<pasta>): os cartões de opções e de rotina na conversa da Revy, claro e escuro, 1440 e 390.
+// Delivery photos (AGENTE_FOTOS=<folder>): options and routine cards in Revy conversation, light and dark, 1440 and 390.
 test('fotos: Revy com o cartão de opções e o de rotina, claro e escuro, 1440 e 390', { ...sem, skip: !CHROME || !FOTOS, timeout: 120_000 }, async (t) => {
   for (const tema of ['claro', 'escuro']) for (const [largura, altura] of [[1440, 900], [390, 844]]) {
     const pergunta = `Posso deixar isso automático. Antes, um detalhe.\n\n${bloco('opcoes', { pergunta: 'Que horas você quer receber?', opcoes: ['7h', '8h', '9h'] })}`;

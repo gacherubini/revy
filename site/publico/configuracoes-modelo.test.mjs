@@ -29,12 +29,12 @@ test('GitHub: pronto só com os dois acessos, e a linha diz qual falta', () => {
   assert.equal(estadoTxt('github', cfg(true, false)), 'Falta o acesso dos agentes');
   assert.equal(estadoTxt('github', cfg(false, true)), 'Falta o acesso do Desenvolvedor');
   assert.equal(estadoTxt('github', cfg(true, true)), 'Conectado · bruno-dev');
-  // Sem a Composio ligada, a conta GitHub que sobrou na lista não vale: os agentes não chegam nela.
+  // Without Composio connected, leftover GitHub account in list does not count: agents do not reach it.
   assert.deepEqual(partesDoGithub(cfg(true, true, false)), { dev: 'pronto', agentes: 'sem-composio' });
   assert.equal(pronto('github', cfg(true, true, false)), false);
-  // Só os agentes, sem o gh aqui: o nome vem da conta da Composio, sem o @.
+  // Agents only, without gh here: name comes from Composio account, without @.
   assert.equal(estadoDoGithub({ composio: { ligada: true }, github: { gh: false, agentes: { ligado: true, conta: '@bruno-dev' } } }), 'Conectado · bruno-dev');
-  // Servidor antigo, sem `agentes`: o GitHub não aparece pronto pela metade.
+  // Old server, without `agentes`: GitHub does not show ready by half.
   assert.equal(pronto('github', { composio: { ligada: true }, github: { gh: true, logado: true, conta: 'x' } }), false);
 });
 

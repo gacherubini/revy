@@ -1,5 +1,5 @@
-// O <head> que adianta os módulos e as leituras (pagina-adiantada.mjs). O uso de cada link pelo navegador, e que ele não
-// repete pedido, está em pagina-adiantada-layout.test.mjs.
+// The <head> preloading modules and reads (pagina-adiantada.mjs). Browser use of each link, and no
+// repeat request, in pagina-adiantada-layout.test.mjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { adiantar, entregaLeituraCedo, LEITURAS_CEDO, leiturasCedo } from './pagina-adiantada.mjs';

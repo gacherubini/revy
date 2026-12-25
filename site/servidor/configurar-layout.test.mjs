@@ -1,5 +1,5 @@
-// A tela Configurar por função: o que cabe na janela, o que grava na hora, o que espera o Salvar e o que acontece quando o
-// servidor falha. A medida fina (texto cortado, botão em cima de botão) é da varredura (agente-varredura.test.mjs).
+// Settings screen by function: what fits window, what writes at once, what waits Save and what happens when
+// server fails. Fine measure (cut text, button over button) is sweep's (agente-varredura.test.mjs).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PERSONAGENS } from '../publico/personagens.mjs';
@@ -64,7 +64,7 @@ test('contas: um quadro por serviço com o número; a janela mostra nome e ender
   assert.deepEqual(partes(posts), [{ conta: 'gmail_trabalho', ligada: false }]); assert.ok(posts[0].csrf);
   assert.equal(await p.locator('#app-gmail b').textContent(), '2');
   await p.keyboard.press('Escape');
-  await p.waitForFunction(() => document.activeElement?.id === 'app-gmail'); // o quadro foi redesenhado; o foco volta ao novo
+  await p.waitForFunction(() => document.activeElement?.id === 'app-gmail'); // frame redrawn; focus returns to new
 });
 
 test('várias contas Gmail sem apelido: o e-mail separa uma da outra; a que o servidor não sabe o e-mail ganha número', com, async (t) => {
@@ -206,7 +206,7 @@ test('Age sozinho ligado é discreto: a linha, o ícone e a chave mudam, a caixa
   const cara = () => p.evaluate(() => { const c = (s) => getComputedStyle(document.querySelector(s)); return { fundo: c('#sozinho').backgroundColor, sombra: c('#sozinho').boxShadow, borda: c('#sozinho').borderTopWidth, cena: c('#cena').boxShadow + c('#cena').outlineStyle, titulo: document.querySelector('h1').innerHTML }; });
   const antes = await cara();
   await p.locator('[data-sozinho]').click();
-  // Até o painel dizer se há senha, o botão espera e o Enter não vale.
+  // Until dashboard says whether there is password, button waits and Enter does not count.
   await p.locator('#cf-senha').fill(SENHA); await p.locator('#dlg-certeza [data-sim]:enabled').waitFor(); await p.keyboard.press('Enter');
   await p.locator('#sozinho.on').waitFor();
   assert.deepEqual(posts.map((x) => x.corpo), [{ id: 'revy', autonomia: 'sozinho', senha: SENHA }]);
@@ -263,5 +263,5 @@ test('quem não é dono não configura, nem o agente que pode usar', com, async 
   await p.waitForFunction(() => location.pathname !== '/agente' || document.querySelector('.nao-existe'));
   assert.equal(await p.locator('#form, [data-sozinho], #apps').count(), 0);
   const csrf = 'x', codigos = await p.evaluate(async (c) => Promise.all(['parte', 'autonomia', 'salvar'].map(async (r) => (await fetch(`/api/agentes/${r}`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-painel-csrf': c }, body: JSON.stringify({ id: 'financas', dados: { nome: 'X' }, autonomia: 'sozinho', senha: 'senha-de-teste-123' }) })).status)), csrf);
-  assert.deepEqual(codigos, [401, 401, 401]); // deixou de ser dona: a sessão acabou
+  assert.deepEqual(codigos, [401, 401, 401]); // stopped being owner: session ended
 });

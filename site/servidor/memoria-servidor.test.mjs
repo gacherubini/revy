@@ -1,4 +1,4 @@
-// Painel: memória do projeto (/memoria, fato, fato-acao) só com o módulo memoriaProjetos ligado, lido a cada pedido.
+// Dashboard: project memory (/memoria, fato, fato-acao) only with memoriaProjetos module on, read per request.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, readFile, rm } from 'node:fs/promises';

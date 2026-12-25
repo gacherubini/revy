@@ -37,7 +37,7 @@ test('a frase do alto diz se está tudo certo e, se não, em que dia pesou', () 
 
 test('a linha de baixo do cartão compara com antes, ou diz desde quando há registro', () => {
   const d = { periodo: 7, inicio: '2026-11-29T12:00:00Z', total: { n: 437, falhas: 26, p90: 180_000, tokens: 31_900_000 }, anterior: { n: 103 }, serie: serie(0) };
-  // O servidor corta o trecho de antes nesta mesma hora: a frase não fala em dias inteiros.
+  // Server cuts stretch of before at this same time: sentence does not talk of whole days.
   assert.equal(apoioDoCartao('n', d), '+324% contra antes');
   assert.equal(apoioDoCartao('n', d, {}, true), '+324% contra o mesmo trecho antes');
   assert.equal(apoioDoCartao('n', { ...d, periodo: 1, anterior: { n: 874 } }), '-50% contra ontem');

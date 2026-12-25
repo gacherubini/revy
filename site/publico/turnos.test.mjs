@@ -5,7 +5,7 @@ import { juntar, novoPassos } from './passos.mjs';
 import { montarTrace } from './trace.mjs';
 
 const T = Date.parse('2026-12-18T17:00:00Z');
-// Um turno de etapa como o rodarEtapa grava: inicio, etapa, chamada ao modelo, uma tool, outra chamada, fim.
+// A stage turn as rodarEtapa writes: inicio, etapa, model call, a tool, another call, fim.
 const EVENTOS = [
   { t: T, tipo: 'inicio' },
   { t: T + 5, tipo: 'etapa', etapa: 'dev' },
@@ -74,8 +74,8 @@ test('mensagemAoVivo: não mexe no estado do cartão ao vivo', async () => {
   assert.equal(JSON.stringify(estado), antes);
 });
 
-// O card que leu a mensagem do dono no meio da etapa (o passo `lida` do rodarEtapa): o que ele fez antes fica numa parte, o resto
-// com a fala que o turno ganhou.
+// Card that read owner message mid stage (rodarEtapa `lida` step): what it did before stays in one part, rest
+// with talk the turn gained.
 test('turnoCortado: corta o turno onde ele leu cada mensagem; sem leitura, null', () => {
   const ler = (n, desde, rotulo) => [
     { t: desde, tipo: 'passo', fase: 'inicio', id: `p${n}`, rotulo },

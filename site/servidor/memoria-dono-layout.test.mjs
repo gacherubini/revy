@@ -1,5 +1,5 @@
-// "O que sei de você" na página própria (/memoria, entrada "Memória" no menu), no navegador: grupos, editar no lugar (Enter/Esc), esquecer com Desfazer, ensinar,
-// só o dono, 1440 e 390 px sem rolagem lateral. Servidor real. Fotos: MEMORIA_FOTOS=<pasta>.
+// "What I know about you" on own page (/memoria, "Memory" menu entry), in browser: groups, edit in place (Enter/Esc), forget with Undo, teach,
+// owner only, 1440 and 390 px without sideways scroll. Real server. Photos: MEMORIA_FOTOS=<folder>.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, readFile, rm } from 'node:fs/promises';
@@ -51,13 +51,13 @@ async function abrir(t, { largura = 1440, vazio = false, rota = '/memoria' } = {
   return { p, raiz, pedidos, url, resp };
 }
 const semRolagem = (p) => p.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
-// A página rola dentro de .perfil no desktop e solta no celular: a foto é da janela, com a seção no topo (e inteira em 390 px).
+// Page scrolls inside .perfil on desktop and free on phone: photo is of window, section on top (and whole at 390 px).
 const foto = async (p, nome) => {
   if (!FOTOS) return;
   mkdirSync(FOTOS, { recursive: true });
   await p.locator('#mem').evaluate((e) => e.scrollIntoView({ block: 'start' }));
   const larga = p.viewportSize().width < 700;
-  if (larga) await p.evaluate(() => scrollTo(0, 0)); // elementos fixos (menu, sino) ficam no topo da foto inteira
+  if (larga) await p.evaluate(() => scrollTo(0, 0)); // fixed elements (menu, bell) stay on top of whole photo
   await p.screenshot({ path: join(FOTOS, nome), fullPage: larga });
 };
 
@@ -73,7 +73,7 @@ test('o perfil não mostra a memória: só o cartão "Sobre você", que leva par
 for (const largura of [1440, 390]) {
   test(`dono a ${largura} px: o menu tem Memória e ela abre a página`, sem, async (t) => {
     const { p } = await abrir(t, { largura, rota: '/perfil' });
-    // No celular a pessoa mora no pé da gaveta: abre a gaveta antes.
+    // On phone person lives at drawer bottom: open drawer first.
     if (largura <= 760) { await p.click('#sb-abrir'); await p.waitForTimeout(350); }
     await p.click('#eu-botao');
     const entrada = p.locator('#eu-menu a[href="/memoria"]');
@@ -114,7 +114,7 @@ for (const largura of [1440, 390]) {
     await p.locator('.toast', { hasText: 'Corrigido.' }).waitFor();
     assert.match(await readFile(join(raiz, 'USER.md'), 'utf8'), /^- Trato: calmo e curto$/m);
 
-    // Esquecer: some na hora; Desfazer devolve e nada vai ao arquivo.
+    // Forget: vanishes at once; Undo returns and nothing goes to file.
     const bot = mem.locator('.mem-item', { hasText: 'Escrita no brain' });
     await bot.getByRole('button', { name: /^Esquecer/ }).click();
     assert.equal(await mem.locator('.mem-item:visible', { hasText: 'Escrita no brain' }).count(), 0);
@@ -122,12 +122,12 @@ for (const largura of [1440, 390]) {
     assert.equal(await mem.locator('.mem-item:visible', { hasText: 'Escrita no brain' }).count(), 1);
     assert.match(await readFile(join(raiz, 'MEMORY.md'), 'utf8'), /Escrita no brain/);
 
-    // Esquecer de verdade: grava quando o aviso vai embora.
+    // Forget for real: writes when notice goes away.
     await mem.locator('.mem-item', { hasText: 'Escrita no brain' }).getByRole('button', { name: /^Esquecer/ }).click();
     await p.waitForResponse('**/memoria/esquecer', { timeout: 12_000 });
     assert.doesNotMatch(await readFile(join(raiz, 'MEMORY.md'), 'utf8'), /Escrita no brain/);
 
-    // Ensinar: entra no topo de "O que eu lembro".
+    // Teach: enters top of "What I remember".
     await mem.locator('#mem-novo').fill('Prefiro reunião de manhã');
     await mem.getByRole('button', { name: 'Guardar' }).click();
     await mem.locator('.mem-item', { hasText: 'Prefiro reunião de manhã' }).waitFor();
@@ -176,8 +176,8 @@ test('fechar a página com o Desfazer na tela ainda esquece (keepalive)', sem, a
   await mem.locator('.mem-item', { hasText: 'Escrita no brain' }).getByRole('button', { name: /^Esquecer/ }).click();
   await p.locator('.toast-acao').waitFor();
   await p.close({ runBeforeUnload: true });
-  // Leitura síncrona: o servidor roda neste processo, e um readFile assíncrono aberto no meio do rename dele (gravarAtomico)
-  // segura o arquivo no Windows (EPERM) até o loop voltar, o que só acontece depois do rename: o esquecer dava 500.
+  // Synchronous read: server runs in this process, and an async readFile opened mid its rename (gravarAtomico)
+  // holds file on Windows (EPERM) until loop returns, only after rename: forget gave 500.
   const memoria = () => readFileSync(join(raiz, 'MEMORY.md'), 'utf8');
   for (let i = 0; i < 50 && /Escrita no brain/.test(memoria()); i++) await new Promise((r) => setTimeout(r, 100));
   assert.doesNotMatch(memoria(), /Escrita no brain/);

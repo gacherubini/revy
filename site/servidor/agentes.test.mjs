@@ -1,4 +1,4 @@
-// Tela Equipe: a Revy primeiro, as contas que sumiram do registro somem do agente, e só o dono lê a rota.
+// Team screen: Revy first, accounts gone from registry vanish from agent, and only owner reads route.
 import { ligarRotina } from '../../ops/aprovacao/rotinas.mjs';
 import { PROSPECCAO_PADRAO } from '../../ops/prospeccao/config.mjs';
 import { ESTEIRA_PADRAO } from '../../ops/esteira/config.mjs';
@@ -64,7 +64,7 @@ test('GET /api/agentes: dono lê; colaborador recebe 403', async (t) => {
   const entrar = async (usuario, senha) => ({ cookie: (await fetch(url + '/entrar', { method: 'POST', redirect: 'manual', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ usuario, senha }) })).headers.get('set-cookie').split(';')[0] });
   assert.equal((await fetch(url + '/api/agentes')).status, 401);
   const colab = await entrar('ana', 'senha-da-ana-123'), dono = await entrar('gustavo', 'senha-do-gustavo-1');
-  await writeFile(arquivoPessoas(raiz), JSON.stringify({ gustavo: { dono: true }, ana: {} })); // rebaixada depois de entrar
+  await writeFile(arquivoPessoas(raiz), JSON.stringify({ gustavo: { dono: true }, ana: {} })); // demoted after entering
   assert.equal((await fetch(url + '/api/agentes', { headers: colab })).status, 401);
   const r = await fetch(url + '/api/agentes', { headers: dono });
   assert.equal(r.status, 200); assert.equal(r.headers.get('cache-control'), 'no-store');
@@ -100,10 +100,10 @@ test('GET /api/agentes: devolve ultima por agente (só quando/texto/minha) e abr
   assert.deepEqual(chamadas, ['gustavo']);
   assert.deepEqual(d.agentes.find((x) => x.id === 'vendas').ultima, { quando: '2026-12-13T10:00:00.000Z', texto: 'Fechado', minha: false });
   assert.equal(d.agentes.find((x) => x.id === 'agenda').ultima, null);
-  // Um agente só (tela Configurar) não consulta conversa.
+  // A single agent (Settings screen) queries no conversation.
   await (await fetch(a.url + '/api/agentes?id=vendas', { headers: { cookie: a.cookie } })).json();
   assert.equal(chamadas.length, 1);
-  // Banco que falha: 200 e ultima null em todos.
+  // Failing database: 200 and ultima null on all.
   const b = await subir({ conversas: { ultimasPorAgente: async () => { throw new Error('fora'); } } });
   const r = await fetch(b.url + '/api/agentes', { headers: { cookie: b.cookie } });
   assert.equal(r.status, 200);
@@ -147,7 +147,7 @@ test('opcoesDoAgente: contas do dono e personagens, mais os modelos prontos', as
 });
 
 test('GET /api/agentes/opcoes: só o dono', async (t) => {
-  // O token e o endereço da máquina que roda o teste acrescentariam contas.
+  // Test machine token and address would add accounts.
   for (const v of ['TS_MCP_URL', 'PLAYWRIGHT_MCP_EXTENSION_TOKEN', 'BRAIN_NAVEGADOR', 'BRAIN_NAVEGADOR_PERFIL']) { const antes = process.env[v]; delete process.env[v]; t.after(() => { if (antes !== undefined) process.env[v] = antes; }); }
   const raiz = await fixture(t);
   const s = criarServidor({ raiz, senha: 'x', sincronizar: () => ({ status: 'ok' }), pausaSync: 0 });
@@ -163,7 +163,7 @@ test('GET /api/agentes/opcoes: só o dono', async (t) => {
   assert.deepEqual(d.contas.map((c) => c.id), ['gmail_a', 'notion_c']); assert.ok(['lembretes', 'secretaria'].every((id) => d.modelos.some((m) => m.id === id))); assert.ok(d.modelos.every((m) => m.nome && m.faz && m.instrucoes)); assert.ok(d.csrf);
 });
 
-// Criar, salvar e apagar (aplicarAgente), com um regenerar falso.
+// Create, save and delete (aplicarAgente), with fake regenerar.
 const novo = { nome: 'Finanças', personagem: 'financas', faz: 'cuida do caixa', instrucoes: 'x', modelo: 'claude', contas: [] };
 async function oficina(t) {
   const raiz = await fixture(t);
@@ -310,11 +310,11 @@ test('apagar recusado: só as rotinas movidas voltam; o que foi escrito nesse me
 
 test('criar com o nome de um agente apagado não herda as conversas dele: o id é novo, e o nome repetido segue recusado', async (t) => {
   const raiz = await oficina(t), criar = (usados) => aplicarAgente({ raiz, acao: 'criar', dados: novo, regenerar: regenera(), usados });
-  // Apagado antes de o registro anotar os apagados: só a conversa conta.
+  // Deleted before registry noted deleted: only conversation counts.
   assert.equal((await criar(async () => ['financas'])).id, 'financas-2');
   await assert.rejects(criar(async () => ['financas']), (e) => e.status === 409 && e.message === 'Já existe um agente com esse endereço (financas-2).');
   await aplicarAgente({ raiz, acao: 'apagar', id: 'financas-2', regenerar: regenera() });
-  // Banco fora: cria do mesmo jeito, com o que o registro sabe.
+  // Database down: creates the same, with what registry knows.
   assert.equal((await criar(async () => { throw new Error('banco fora'); })).id, 'financas');
 });
 
@@ -363,7 +363,7 @@ test('POST /api/pessoas/agentes: quem deixou de ser dono recebe 401', async (t) 
   const entrar = async (usuario, senha) => ({ cookie: (await fetch(url + '/entrar', { method: 'POST', redirect: 'manual', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ usuario, senha }) })).headers.get('set-cookie').split(';')[0] });
   const colab = await entrar('ana', 'senha-da-ana-123'), dono = await entrar('gustavo', 'senha-do-gustavo-1');
   const csrf = (await (await fetch(url + '/api/agentes', { headers: dono })).json()).csrf;
-  await writeFile(arquivoPessoas(raiz), JSON.stringify({ gustavo: { dono: true, numero: '+5551900000009', telegram: { id: 1000000009 } }, ana: { numero: '+5551900000001' } })); // rebaixada depois de entrar
+  await writeFile(arquivoPessoas(raiz), JSON.stringify({ gustavo: { dono: true, numero: '+5551900000009', telegram: { id: 1000000009 } }, ana: { numero: '+5551900000001' } })); // demoted after entering
   const r = await fetch(url + '/api/pessoas/agentes', { method: 'POST', headers: { ...colab, 'content-type': 'application/json', 'x-painel-csrf': csrf }, body: JSON.stringify({ pessoa: 'ana', agentes: [] }) });
   assert.equal(r.status, 401);
 });
@@ -395,8 +395,8 @@ test('estadoAgentes: a esteira aparece para o Desenvolvedor sem modelo e para o 
   for (const id of ['novo', 'velho']) { const a = lista.find((x) => x.id === id); assert.equal('repos' in a.esteira, false, id); assert.deepEqual(a.esteira.etapas, ESTEIRA_PADRAO.etapas, id); assert.equal('modelo' in a, false, id); }
 });
 
-// Revisão final, I1: desligado, a lista e o Configurar não levam `esteira` (conversa, seções e Quadro saem dele) e o
-// formulário não oferece a ideia "Desenvolver código". O bloco gravado fica.
+// Final review, I1: off, list and Settings carry no `esteira` (conversation, sections and Board leave it) and
+// form does not offer "Develop code" idea. Stored block stays.
 test('módulo desenvolvedor desligado: sem esteira na lista nem no agente, opções com desenvolvedor false', async (t) => {
   const raiz = await fixture(t);
   const bloco = { repos: [{ repo: 'gustavocardoso/x', projeto: 'x' }] };
@@ -436,7 +436,7 @@ test('módulo prospeccao: ligado o agente sai com tipo e bloco; desligado, comum
   await writeFile(join(raiz, 'config', 'cliente.json'), JSON.stringify({ modulos: { prospeccao: true, contasClaude: true } }));
   await writeFile(join(raiz, 'config', 'contas-claude.json'), JSON.stringify({ padrao: 'loja', contas: [{ nome: 'loja' }] }));
   const comConta = opcoesDoAgente({ raiz, env: { OPENCODE_API_KEY: 'k' }, pessoa: 'gustavo' }).opcoesDaProspeccao;
-  // A padrão da prospecção é a pessoal1 (não a padrão do registro): sem ela no registro, não há opção "a padrão".
+  // Prospecting default is pessoal1 (not registry default): without it in registry, no "the default" option.
   assert.deepEqual([comConta.contas, comConta.contaPadrao, comConta.modelos[0].temChave, comConta.modelos[1].temChave], [['pessoal', 'loja'], null, true, true]);
   await writeFile(join(raiz, 'config', 'contas-claude.json'), JSON.stringify({ padrao: 'loja', contas: [{ nome: 'loja' }, { nome: 'pessoal1' }] }));
   assert.equal(opcoesDoAgente({ raiz, env: {}, pessoa: 'gustavo' }).opcoesDaProspeccao.contaPadrao, 'pessoal1');
@@ -456,7 +456,7 @@ test('opcoesDoAgente: traz skills e o padrão, sem projetos, comandos nem contas
   assert.ok(o.etapasNoAr);
 });
 
-// Task 2.3: a Revy tem ficha de contas como qualquer agente.
+// Task 2.3: Revy has account sheet like any agent.
 const lerRevy = (raiz) => JSON.parse(readFileSync(arquivoAgentes(raiz), 'utf8')).agentes.revy;
 
 test('estadoAgentes: a Revy lista as contas que recebe; desmarcada some', async (t) => {
@@ -475,7 +475,7 @@ test('opcoesDoAgente: Linear direto aparece como "Linear" e some quando a Compos
   const antes = opcoesDoAgente({ raiz, env, pessoa: 'gustavo' }).contas;
   assert.equal(nomeDaConta(antes.find((c) => c.id === 'linear')), 'Linear');
   await writeFile(arquivoComposioContas(raiz), JSON.stringify({ migrado: true, contas: { github_x: { toolkit: 'github', dona: 'empresa', apelido: '' }, linear_x: { toolkit: 'linear', dona: 'empresa', apelido: '' } } }));
-  // Contas na Composio sem escrita dos apps: o Linear direto fica.
+  // Composio accounts without app writes: direct Linear stays.
   const composio = { url: '${COMPOSIO_MCP_URL}', headers: { Authorization: 'Bearer ${COMPOSIO_MCP_TOKEN}' }, modo: 'leitura', toolkits: { gmail: ['GMAIL_FETCH_EMAILS'], github: ['GITHUB_GET_REPO'], linear: ['LINEAR_LIST_ISSUES'] } };
   await writeFile(arquivoIntegracoes(raiz), JSON.stringify({ composio, linear }));
   const so = opcoesDoAgente({ raiz, env, pessoa: 'gustavo' }).contas.map((c) => c.id);
@@ -497,12 +497,12 @@ test('integracoes.json ilegível: a tela não cai e salvar a Revy recusa com 409
 test('salvar a Revy desmarcando uma conta grava semContas sem a conta que a ficha não mostrou', async (t) => {
   const raiz = await oficina(t);
   await writeFile(arquivoAgentes(raiz), JSON.stringify({ agentes: { revy: { nome: 'Revy', personagem: 'revy', faz: '', instrucoes: '', contas: 'todas', semContas: ['sem_dona', 'notion_c'] } } }));
-  // A ficha mostra gmail_a e notion_c; o dono deixa só notion_c marcado: gmail_a entra, notion_c sai, sem_dona (não mostrada) fica.
+  // Sheet shows gmail_a and notion_c; owner leaves only notion_c checked: gmail_a enters, notion_c leaves, sem_dona (not shown) stays.
   await aplicarAgente({ raiz, acao: 'salvar', id: 'revy', dados: { nome: 'Revy', personagem: 'revy', faz: '', instrucoes: '', contas: ['notion_c'] }, regenerar: regenera(), reiniciar: async () => [], env: {}, pessoa: 'gustavo' });
   assert.deepEqual([...lerRevy(raiz).semContas].sort(), ['gmail_a', 'sem_dona']);
 });
 
-// `parte`: a tela Configurar grava uma coisa por vez, por cima do que está no arquivo agora.
+// `parte`: Settings screen writes one thing at a time, over what is in file now.
 const registroDe = (raiz) => JSON.parse(readFileSync(arquivoAgentes(raiz), 'utf8')).agentes;
 const comFicha = async (t, extra = {}) => {
   const raiz = await oficina(t);
@@ -535,7 +535,7 @@ test('parte: recusa campo desconhecido, autonomia, bloco de outro tipo, conta de
   await writeFile(arquivoIntegracoes(raiz), '{ quebrado');
   await assert.rejects(parte({ conta: 'gmail_a', ligada: true }), (e) => e.status === 409);
   assert.equal(readFileSync(arquivoAgentes(raiz), 'utf8'), antes);
-  await parte({ faz: 'compra e confere' }); // o que não depende das conexões segue gravando
+  await parte({ faz: 'compra e confere' }); // what does not depend on connections keeps writing
   assert.equal(registroDe(raiz).compras.faz, 'compra e confere');
 });
 
@@ -556,7 +556,7 @@ test('POST /api/agentes/parte: o dono grava; colaborador e pedido sem csrf, não
   const entrar = async (usuario, senha) => ({ cookie: (await fetch(url + '/entrar', { method: 'POST', redirect: 'manual', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ usuario, senha }) })).headers.get('set-cookie').split(';')[0] });
   const colab = await entrar('ana', 'senha-da-ana-123'), dono = await entrar('gustavo', 'senha-do-gustavo-1');
   const csrfDe = async (quem) => (await (await fetch(url + '/api/agentes', { headers: quem })).json()).csrf, csrf = await csrfDe(dono), csrfDela = await csrfDe(colab);
-  await writeFile(arquivoPessoas(raiz), JSON.stringify({ gustavo: { dono: true }, ana: { agentes: ['vendas'] } })); // rebaixada depois de entrar
+  await writeFile(arquivoPessoas(raiz), JSON.stringify({ gustavo: { dono: true }, ana: { agentes: ['vendas'] } })); // demoted after entering
   const post = (quem, token) => fetch(url + '/api/agentes/parte', { method: 'POST', headers: { ...quem, 'content-type': 'application/json', ...(token && { 'x-painel-csrf': token }) }, body: JSON.stringify({ id: 'vendas', dados: { papel: 'Feira' } }) });
   assert.equal((await post(colab, csrfDela)).status, 401); assert.equal((await post(dono)).status, 403);
   assert.equal(registroDe(raiz).vendas.papel, undefined);
@@ -572,7 +572,7 @@ test('opcoesDoAgente: a conta leva o endereço que a Composio disse; sem ele, o 
   assert.equal('endereco' in contas.find((c) => c.id === 'notion_c'), false);
 });
 
-// Card 2: as etapas que a tela mostra enquanto criar, salvar ou apagar roda. `aoEtapa` dá a ordem; `etapaDoPedido`, o texto.
+// Card 2: stages screen shows while create, save or delete runs. `aoEtapa` gives order; `etapaDoPedido`, text.
 const anotar = () => { const f = (k) => f.lista.push(k); f.lista = []; return f; };
 const gravarFalso = async () => 'ok';
 
@@ -701,10 +701,10 @@ test('POST /api/agentes/autonomia: ligar sem a senha de quem pede é 403, com el
   const outro = await fetch(url + '/api/agentes/apagar', { method: 'POST', headers: { ...dono, 'content-type': 'application/json', 'x-painel-csrf': csrf }, body: JSON.stringify({ id: 'vendas' }) });
   assert.equal(outro.status, 200, await outro.clone().text());
   assert.equal((await autonomia.estado([VENDAS])).ligados.size, 0);
-  // Banco fora: nada liga, e a tela mostra que ele pergunta.
+  // Database down: nothing connects, and screen shows it asks.
   autonomia.ligar = async () => { throw new Error('fora'); }; autonomia.estado = async () => { throw new Error('fora'); };
   assert.equal((await pedir(dono, { id: 'agenda', autonomia: 'sozinho', senha: 'senha-do-gustavo-1' })).status, 503);
-  // Errar a senha aqui conta como errar no login: depois do limite, nem a certa entra.
+  // Wrong password here counts like wrong login: after limit, not even right one enters.
   for (let i = 0; i < 12; i++) await pedir(dono, { id: 'agenda', autonomia: 'sozinho', senha: 'errada' });
   assert.equal((await pedir(dono, { id: 'agenda', autonomia: 'sozinho', senha: 'senha-do-gustavo-1' })).status, 429);
   assert.equal((await (await fetch(url + '/api/agentes?id=agenda', { headers: dono })).json()).agentes[0].autonomia, 'pergunta');

@@ -51,14 +51,14 @@ test('itensDosPassos: os cortes entram na posição em que a lista estava quando
 
 test('semRespostaNoMeio: leu e foi para a próxima ferramenta sem escrever nada é a que ficou sem resposta', () => {
   const P = { tipo: 'passo' }, T = (texto) => ({ tipo: 'texto', texto });
-  // O caso da produção (21 dez): 6 leituras com uma linha cada, a lida, e a 7ª leitura direto, sem texto.
+  // Production case (21 Dec): 6 reads with a line each, the read one, and 7th read straight, without text.
   const producao = [T('a'), P, T('b'), P, T('c'), P, T('d'), P, T('e'), P, T('f'), P, { tipo: 'lida', id: 'm1', parcial: '' }, P];
   assert.deepEqual(semRespostaNoMeio(producao), ['m1']);
-  // Respondeu em texto antes da próxima ferramenta.
+  // Answered in text before next tool.
   assert.deepEqual(semRespostaNoMeio([P, { tipo: 'lida', id: 'm1' }, T('li 6 de 7'), P]), []);
-  // Leu e fechou o turno: a resposta final é a resposta a ela.
+  // Read and closed turn: final answer is the answer to it.
   assert.deepEqual(semRespostaNoMeio([P, P, { tipo: 'lida', id: 'm1' }]), []);
-  // Texto em branco não conta; duas lidas seguidas sem resposta saem as duas.
+  // Blank text does not count; two reads in a row without answer both leave.
   assert.deepEqual(semRespostaNoMeio([P, { tipo: 'lida', id: 'm1' }, T('  '), { tipo: 'lida', id: 'm2' }, P, { tipo: 'lida', id: 'm3' }, T('ok')]), ['m1', 'm2']);
   assert.deepEqual(semRespostaNoMeio(null), []);
 });
@@ -69,7 +69,7 @@ test('semRespostaNoMeio: depois do lembrete (cutucada) vale de novo a regra; res
   assert.deepEqual(semRespostaNoMeio([...base, T('Li 3 de 7.'), P]), []);
   assert.deepEqual(semRespostaNoMeio([...base, P]), ['m1']);
   assert.deepEqual(semRespostaNoMeio(base), [], 'leu o lembrete e fechou o turno: a final responde');
-  // Lembrete de uma que não estava calada não muda nada.
+  // Reminder of one not silent changes nothing.
   assert.deepEqual(semRespostaNoMeio([P, { tipo: 'lida', id: 'm1' }, T('ok'), { tipo: 'cutucada', ids: ['m1'] }, P]), []);
 });
 

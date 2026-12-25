@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { anexosDoItem, atalhoDeEnvio, criarFilas, ehConversaOcupada, tentarDeNovo, MAX_TENTATIVAS_OCUPADA } from './fila-envio.mjs';
 
-// localStorage falso, em memória.
+// fake localStorage, in memory.
 const guardarFalso = () => { const m = new Map(); return { getItem: k => m.has(k) ? m.get(k) : null, setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k) }; };
 const relogio = (t = 1_000_000) => { const r = () => r.t; r.t = t; return r; };
 
@@ -20,16 +20,16 @@ test('por com antesDe: o item editado volta ao lugar dele; sem os de depois, vai
   const f = criarFilas({ guardar: guardarFalso(), aba: 'A', agora: relogio() });
   for (const texto of ['a', 'b', 'c', 'd']) f.por('c1', { texto });
   const [a, b, c, d] = f.itens('c1');
-  // Editar o b: sai da fila e volta antes do c.
+  // Editing b: leaves queue and returns before c.
   f.tirar('c1', b.id);
   f.por('c1', { texto: 'b editado' }, { antesDe: [c.id, d.id] });
   assert.deepEqual(f.itens('c1').map(i => i.texto), ['a', 'b editado', 'c', 'd']);
-  // O c já rodou enquanto se editava: entra antes do d, o primeiro dos de depois que sobrou.
+  // c already ran while editing: enters before d, first of later ones left.
   const [, b2] = f.itens('c1');
   f.tirar('c1', b2.id); f.tirar('c1', c.id);
   f.por('c1', { texto: 'b de novo' }, { antesDe: [c.id, d.id] });
   assert.deepEqual(f.itens('c1').map(i => i.texto), ['a', 'b de novo', 'd']);
-  // Nenhum dos de depois sobrou (ou era o último): fim.
+  // None of later ones left (or was last): end.
   f.tirar('c1', d.id);
   f.por('c1', { texto: 'e' }, { antesDe: [d.id] });
   f.por('c1', { texto: 'f' }, { antesDe: [] });
@@ -65,7 +65,7 @@ test('aba duplicada (sessionStorage copiado, original viva) ganha id novo', () =
   const sessaoA = guardarFalso();
   const a = criarFilas({ guardar, sessao: sessaoA, agora: t });
   a.por('c1', { texto: 'da A' });
-  const sessaoB = guardarFalso(); sessaoB.setItem('vb:fila-aba-id', a.aba); // duplicar copia o sessionStorage
+  const sessaoB = guardarFalso(); sessaoB.setItem('vb:fila-aba-id', a.aba); // duplicate copies sessionStorage
   t.t += 5_000;
   const b = criarFilas({ guardar, sessao: sessaoB, agora: t });
   assert.notEqual(b.aba, a.aba);
@@ -87,7 +87,7 @@ test('itens e a parada sobrevivem a um criarFilas novo (recarregar)', () => {
   antes.por('c1', { texto: 'um', skill: 'x' });
   antes.devolver('c1', { texto: 'zero' });
   const depois = criarFilas({ guardar, aba: 'A2', agora: t });
-  t.t += 181_000; // a aba antiga morreu junto com o recarregamento
+  t.t += 181_000; // old tab died with reload
   assert.deepEqual(depois.itens('c1').map(i => i.texto), ['zero', 'um']);
   assert.equal(depois.itens('c1')[1].skill, 'x');
   assert.equal(depois.parada('c1'), true);
@@ -102,7 +102,7 @@ test('aba B não recebe item da aba A viva; sem batida há 181 s, adota', () => 
   assert.equal(a.itens('c1').length, 1);
   t.t += 179_000; b.bater();
   assert.equal(b.proxima('c1'), null, 'A ainda dentro dos 180 s');
-  t.t += 2_000; b.bater(); // 181 s desde a última batida da A
+  t.t += 2_000; b.bater(); // 181 s since A last beat
   assert.equal(b.proxima('c1').texto, 'da A');
 });
 
@@ -132,14 +132,14 @@ test('duas abas: o id do item é o mesmo nas duas; o que a outra já mandou ou t
   const a = criarFilas({ guardar, aba: 'A', agora: t });
   const b = criarFilas({ guardar, aba: 'B', agora: t });
   a.por('c1', { texto: 'um' }); a.por('c1', { texto: 'dois' }); a.por('c1', { texto: 'três' });
-  // A aba B desenhou a fila; a A manda o primeiro (a posição de todos muda).
+  // Tab B drew queue; A sends first (all positions change).
   const naTelaDeB = b.itens('c1');
   assert.deepEqual(naTelaDeB.map((i) => i.id), a.itens('c1').map((i) => i.id));
   assert.equal(a.proxima('c1').texto, 'um');
-  // Tirar em B o "dois" que ela via na posição 1: sai o "dois", não o "três".
+  // Removing in B the "dois" it saw at position 1: "dois" leaves, not "três".
   assert.equal(b.tirar('c1', naTelaDeB[1].id).texto, 'dois');
   assert.deepEqual(a.itens('c1').map((i) => i.texto), ['três']);
-  // Editar (tirar) em B o "um", que a A já mandou: nada acontece.
+  // Editing (removing) in B the "um" A already sent: nothing happens.
   assert.equal(b.tirar('c1', naTelaDeB[0].id), null);
   assert.deepEqual(a.itens('c1').map((i) => i.texto), ['três']);
   assert.equal(a.chaveDe('c1'), 'vb:fila:c1');
@@ -163,7 +163,7 @@ test('guardar quebrado não derruba a fila', () => {
 });
 
 test('atalhoDeEnvio', () => {
-  // Esc sem fila para o turno (como hoje); com fila, mostra "Rodar agora" no primeiro item, e de novo esconde.
+  // Esc without queue stops turn (as today); with queue, shows "Run now" on first item, and again hides.
   assert.equal(atalhoDeEnvio({ key: 'Escape' }, { selecionado: false, ocupada: true }), 'agora');
   assert.equal(atalhoDeEnvio({ key: 'Escape' }, { ocupada: true, temFila: false }), 'agora');
   assert.equal(atalhoDeEnvio({ key: 'Escape' }, { ocupada: true, temFila: true, mostrando: false }), 'mostrar');
@@ -189,8 +189,8 @@ test('tentarDeNovo: só a conversa ocupada, e só até o máximo', () => {
   assert.equal(tentarDeNovo(new Error('Texto inválido.'), 0), false);
 });
 
-// Agentes iguais (item 1): o item da fila leva os anexos que estavam no campo. O localStorage guarda só a referência do que já
-// subiu ao servidor (salvo, formato, bytes), nunca o conteúdo nem a prévia.
+// Equal agents (item 1): queue item carries attachments that were in field. localStorage keeps only reference of what already
+// went to server (saved, format, bytes), never content or preview.
 test('anexos: o item guarda só salvo, formato e bytes, e eles voltam em proxima, devolver e adiantar', () => {
   const guardar = guardarFalso();
   const f = criarFilas({ guardar, aba: 'A', agora: relogio() });
@@ -218,7 +218,7 @@ test('anexos: sem anexo o item tem lista vazia; o que vier torto do localStorage
   assert.deepEqual(anexosDoItem(undefined), []);
 });
 
-// Teste real de 20 dez: Parar no meio do turno do OpenClaw fazia o item da fila rodar sozinho logo depois.
+// Real 20 Dec test: Stop mid OpenClaw turn made queue item run alone right after.
 test('parar do dono: a fila segura até retomar, e diz que foi o Parar; o erro diz que foi erro', () => {
   const f = criarFilas({ guardar: guardarFalso(), aba: 'A', agora: relogio() });
   f.parar('c1', 'parar');

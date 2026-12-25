@@ -7,7 +7,7 @@ import { linkAsyncOuPular } from '../../ops/testes/teste-fs.mjs';
 import { arquivoAgentes, arquivoConexao, arquivoCrons, relativo, relErros } from '../../ops/comum/caminhos.mjs';
 import { registrarAviso } from '../../ops/operacao/avisos.mjs';
 const agora = Date.parse('2026-10-09T10:00:00Z');
-// O bloco de saúde consulta o agente local; aqui a resposta é fixa para o teste não tocar a rede.
+// Health block queries local agent; here answer fixed so test does not touch network.
 const buscar = async () => ({ json: async () => ({ ready: true, failing: [] }) });
 async function fixture(t) {
  const raiz = await mkdtemp(join(tmpdir(), 'painel-')); t.after(() => rm(raiz,{recursive:true,force: true, maxRetries: 9, retryDelay: 50 })); await mkdir(join(raiz, 'config'), { recursive: true }); await mkdir(join(raiz, 'estado'), { recursive: true });
@@ -104,7 +104,7 @@ test('marca da sessão para o cache do navegador: legível pelo JS, uma por sess
  assert.notEqual(a.vista.split(';')[0],b.vista.split(';')[0],'outra sessão, outra marca');
  const token=a.sessao.split(';')[0].split('=')[1];assert.ok(!a.vista.includes(token),'a marca não é o token');
  const cookie=a.sessao.split(';')[0];
- // Sessão de antes da marca: a página a põe; com a marca certa, não mexe.
+ // Session from before mark: page sets it; with right mark, leaves.
  const pagina=await fetch(url+'/',{headers:{cookie}});assert.equal(pagina.headers.get('set-cookie')?.split(';')[0],a.vista.split(';')[0]);
  assert.equal((await fetch(url+'/',{headers:{cookie:`${cookie}; ${a.vista.split(';')[0]}`}})).headers.get('set-cookie'),null);
  assert.equal((await fetch(url+'/',{headers:{cookie:`${cookie}; painel_vista=outra`}})).headers.get('set-cookie')?.split(';')[0],a.vista.split(';')[0]);
@@ -170,12 +170,12 @@ test('mapa liga só o que o estado sustenta: skill ao agente, cron à pessoa, pe
 });
 test('rotinas da mesma pessoa no anel ficam longe o bastante para o rótulo de uma não cobrir o da outra',async()=>{
  const {passoDasRotinas}=await import('../publico/mapa.mjs');
- // Embaixo do anel (raio 205) dois vizinhos ficam a 2·205·k·sen(passo/2) px; a letra mono 10,5 escala com √k
- // (~0,6 em de largura). "Rotina de trabalho" e "Emails de recrutamento" lado a lado, mais 8 px de fundo.
+ // Below ring (radius 205) two neighbors are 2·205·k·sin(step/2) px apart; mono 10.5 font scales with √k
+ // (~0.6 em width). "Rotina de trabalho" and "Emails de recrutamento" side by side, plus 8 px background.
  const cabe=(k,passo)=>2*205*k*Math.sin(passo/2)>=((18+22)/2)*10.5*Math.sqrt(k)*.6+8;
  for(const irmaos of [2,3])assert.ok(cabe(.41,passoDasRotinas(irmaos)),`${irmaos} rotinas no celular`);
  for(const irmaos of [2,3,4,5])assert.ok(cabe(.82,passoDasRotinas(irmaos)),`${irmaos} rotinas no desktop`);
- // Muitas rotinas não dão a volta no anel e invadem as de outra pessoa.
+ // Many routines do not go round ring and invade another person's.
  for(const irmaos of [6,10,20])assert.ok(passoDasRotinas(irmaos)*(irmaos-1)<=Math.PI,`${irmaos} rotinas`);
 });
 test('a barra lateral é uma só: o servidor encaixa nas quatro páginas e acende o item da página',async t=>{
@@ -183,7 +183,7 @@ test('a barra lateral é uma só: o servidor encaixa nas quatro páginas e acend
  for(const [caminho,ativo] of [['/mapa','mapa'],['/conversa',null],['/skill?skill=anotar',null],['/projetos','projetos']]) {
   const html=await (await fetch(url+caminho,{headers})).text();
   assert.ok(!html.includes('<!--trilho-->'),caminho);assert.ok(html.includes('id="notif-botao"')&&html.includes('/notificacoes.js'),caminho);assert.equal(html.split('<aside class="sb"').length,2,caminho);
-  // A Conversa abre pelo cartão do agente, e Skills saiu do menu (mora em Ajustes): nenhum item aceso.
+  // Conversation opens by agent card, and Skills left menu (lives in Settings): no item lit.
   assert.equal(html.split('aria-current="page"').length,ativo?2:1,caminho);if(ativo)assert.ok(html.includes(`data-s="${ativo}" aria-current="page"`),caminho);
  }
 });
@@ -240,7 +240,7 @@ test('erros repetidos agrupam por origem e tipo na janela de 7 dias, cruzando do
   const erro = (quando, pessoa, origem, tipo) => JSON.stringify({ quando, pessoa, origem, tipo, frase: 'SEGREDO_FRASE_' + tipo });
   await gravar(relativo.pessoas, { ana: {}, bia: {} });
   await gravar(relErros('2026-09'), [
-    erro('2026-09-25T10:00:00Z', 'ana', 'tool', 'github'), // fora da janela
+    erro('2026-09-25T10:00:00Z', 'ana', 'tool', 'github'), // outside window
     erro('2026-09-28T10:00:00Z', 'ana', 'tool', 'github'),
     erro('2026-09-30T10:00:00Z', 'bia', 'tool', 'github'),
     'linha cortada {',
@@ -278,7 +278,7 @@ test('erros repetidos agrupam por origem e tipo na janela de 7 dias, cruzando do
   }
   assert.ok((await (await fetch(url + '/api/estado', { headers })).text()).includes('errosRepetidos'));
 });
-// Bloco "consumo": o banco de um perfil no formato do OpenClaw, só com as colunas que a leitura usa.
+// "consumo" block: a profile database in OpenClaw format, only columns reading uses.
 async function estadoDoOpenClaw(t, perfis) {
  const {DatabaseSync}=await import('node:sqlite'); const estado=await mkdtemp(join(tmpdir(),'openclaw-')); t.after(()=>rm(estado, { recursive:true,force:true, maxRetries: 9, retryDelay: 50 }));
  for(const [pessoa,eventos] of Object.entries(perfis)){const pasta=join(estado,'agents',pessoa,'agent');await mkdir(pasta,{recursive:true});
@@ -310,7 +310,7 @@ test('consumo soma o dia por pessoa contra o teto dela, marca quem estourou e n�
  const texto=JSON.stringify(e); for(const segredo of ['SEGREDO','SECRETO','+5511']) assert.ok(!texto.includes(segredo),segredo); assert.ok(!e.avisos.some(a=>/consumo|tetos/.test(a)));
 });
 test('consumo: tetos inválidos caem no padrão e banco ilegível deixa a pessoa sem número, os dois com aviso', async t => {
- // Sem banco de verdade: com BRAIN_DB_URL o uso do dia viria do diário de outro teste, e o "banco ilegível" não aconteceria.
+ // Without real database: with BRAIN_DB_URL day usage would come from another test diary, and "unreadable database" would not happen.
  const urlAntes=process.env.BRAIN_DB_URL; delete process.env.BRAIN_DB_URL; t.after(()=>{ if(urlAntes!==undefined) process.env.BRAIN_DB_URL=urlAntes; });
  const {snapshot}=await import('./estado.mjs'); const {raiz,gravar}=await fixture(t); await gravar(relativo.pessoas,{ana:{},bia:{}}); await gravar(relativo.tetos,{padrao:{usdPorDia:-1}});
  const estadoOpenClaw=await estadoDoOpenClaw(t,{ana:null,bia:[respostaDoModelo(0.25,'r1')]}); const e=await snapshot({raiz,agora,buscar,estadoOpenClaw}); const c=e.consumo;
@@ -383,7 +383,7 @@ test('contas da Composio sobrevivem ao reinício do painel', async t => {
  assert.ok(conexoes.some(c=>c.id==='figma') && conexoes.some(c=>c.id==='linkedin'));
 });
 
-// Um import sem arquivo para servir derruba o script inteiro da página no navegador.
+// An import without file to serve takes down whole page script in browser.
 test('todo módulo importado pelas páginas existe em publico/ (ou em ops/comum, nas rotas COMUNS)', async () => {
   const { readdir, access } = await import('node:fs/promises');
   const publica = join(import.meta.dirname, '../publico'), comum = join(import.meta.dirname, '../../ops/comum');
@@ -391,7 +391,7 @@ test('todo módulo importado pelas páginas existe em publico/ (ou em ops/comum,
   for (const f of (await readdir(publica)).filter(f => /\.(js|mjs)$/.test(f) && !/\.test\.mjs$/.test(f))) {
     const fonte = await readFile(join(publica, f), 'utf8');
     for (const [, p] of fonte.matchAll(/(?:from|import\() *'\.?(\/[^']+)'/g)) {
-      if (p.startsWith('/tela/')) continue; // servido pelo proxy do noVNC, não por publico/
+      if (p.startsWith('/tela/')) continue; // served by noVNC proxy, not publico/
       const noComum = servidor.includes(`'${p}': '${p.slice(1)}'`);
       await access(noComum ? join(comum, p) : join(publica, p)).catch(() => assert.fail(`${f} importa ${p} sem arquivo para servir`));
     }
@@ -444,10 +444,10 @@ test('turnos do agente: só o dono logado lê; vêm os turnos acabados, sem o pe
  registrarPasso(estado,conversa,{tipo:'modelo',fase:'fim',id:'modelo-1',ms:3,entrada:2,saida:900,cacheLido:70000},{agora:107}); registrarPasso(estado,conversa,{tipo:'resumo',ms:10,chamadas:1,entrada:2,saida:900,cacheLido:70000},{agora:108}); registrarPasso(estado,conversa,{tipo:'fim'},{agora:110});
  const r=await (await fetch(`${url}/api/agente/turnos?conversa=${conversa}`,{headers})).json();
  assert.deepEqual(r.turnos.map(x=>[x.desde,x.fim,x.eventos.map(e=>e.tipo)]),[[100,110,['inicio','passo','passo','modelo','resumo','fim']]]);
- // `saida` no modelo e no resumo são os tokens de saída: ficam.
+ // `saida` in model and summary are output tokens: they stay.
  assert.deepEqual(r.turnos[0].eventos.slice(3,5).map(e=>e.saida),[900,900]);
  assert.equal('saida' in r.turnos[0].eventos[1],false);
- // O erro: o fim da saída (o motor já guardou só os últimos 4 KB): as últimas 40 linhas, começando com … porque foi cortado.
+ // The error: end of output (engine kept only last 4 KB): last 40 lines, starting with … because cut.
  const saida=r.turnos[0].eventos[2].saida;
  assert.ok(saida.startsWith('…')); assert.ok(saida.endsWith('linha 59 '+'x'.repeat(20))); assert.equal(saida.split('\n').length,40); assert.ok(saida.startsWith('…linha 20 ')); assert.ok(Buffer.byteLength(saida)<=4096+3);
 });
@@ -461,7 +461,7 @@ test('turnos de conversa do Telegram: vêm da sessão do gateway só quando o id
  for (const s of ['sess-tg-1','sess-tg-2']) { registrarPasso(estado,s,{tipo:'inicio'},{agora:1}); registrarPasso(estado,s,{tipo:'fim'},{agora:2}); }
  const ok=await (await fetch(`${url}/api/agente/turnos?conversa=${conversa}&sessao=sess-tg-1&canal=telegram`,{headers})).json();
  assert.equal(ok.turnos.length,1);
- // A sessão de outra conversa não passa, nem com o id desta.
+ // Another conversation session does not pass, even with this one's id.
  assert.equal((await fetch(`${url}/api/agente/turnos?conversa=${conversa}&sessao=sess-tg-2&canal=telegram`,{headers})).status,404);
  assert.equal((await fetch(`${url}/api/agente/turnos?conversa=${outra}&sessao=sess-tg-1&canal=telegram`,{headers})).status,404);
  assert.equal((await fetch(`${url}/api/agente/turnos?conversa=${conversa}&sessao=sess-tg-1&canal=email`,{headers})).status,404);
@@ -524,7 +524,7 @@ test('aprovações: a conversa do Telegram mostra os pedidos do zap do dono dent
  conversas.linhas.set(z1,{id:z1,pessoa:'ana',canal:'telegram',criada:t0-3600_000,mensagens:[]});
  conversas.linhas.set(z2,{id:z2,pessoa:'ana',canal:'telegram',criada:t0-1800_000,mensagens:[]});
  conversas.linhas.set(p1,{id:p1,pessoa:'ana',canal:'painel',criada:t0-3600_000,mensagens:[]});
- // Cada pedido nasce "agora"; o relógio do registro anda para ele cair na janela de cada conversa.
+ // Each request born "now"; record clock walks so it falls in each conversation window.
  const velho=(await conferir(estado,{agente:'ana',chave:'agent:ana:telegram:direct:123457',sessao:'sessao-do-zap',canal:'telegram',destino:{chat:'123457'},...clique},t0-2400_000)).aprovacao;
  const novo=(await conferir(estado,{agente:'ana',chave:'agent:ana:telegram:direct:123457',sessao:'sessao-do-zap',canal:'telegram',destino:{chat:'123457'},...clique,params:{element:'Comprar',ref:'e2'}},t0-600_000)).aprovacao;
  await conferir(estado,{agente:'bia',chave:'agent:bia:telegram:direct:123458',sessao:'s2',canal:'telegram',destino:{chat:'123458'},...clique},t0-2400_000);
@@ -555,7 +555,7 @@ test('login por pessoa: senha scrypt do perfil dono, sessão leva a pessoa, PAIN
  const {raiz,gravar}=await fixture(t); await gravar(relativo.pessoas,{ana:{dono:true},bia:{dono:true},caio:{}}); await writeFile(join(raiz,'.env'),'x');
  const {definirSenha}=await import('../../ops/pessoas/senha.mjs'); definirSenha(raiz,'ana','senha-da-ana-123'); definirSenha(raiz,'bia','senha-da-bia-123');
  let relogio=agora; const {url,entrar}=await subir(t,raiz,'senha-antiga',()=>relogio);
- // Com senhas.json, o login antigo não entra mais.
+ // With senhas.json, old login no longer enters.
  assert.equal((await entrar('dono','senha-antiga')).status,401);
  const daAna=await entrar('ana','senha-da-ana-123'); assert.equal(daAna.status,303);
  const headers={cookie:daAna.headers.get('set-cookie').split(';')[0]};
@@ -563,15 +563,15 @@ test('login por pessoa: senha scrypt do perfil dono, sessão leva a pessoa, PAIN
  const daBia=await entrar('BIA','senha-da-bia-123'); assert.equal(daBia.status,303);
  assert.equal((await (await fetch(url+'/api/agente',{headers:{cookie:daBia.headers.get('set-cookie').split(';')[0]}})).json()).agente.dono,'bia');
  for(const [u,s] of [['caio','senha-da-ana-123'],['ana','senha-da-bia-123'],['zed','x']]) assert.equal((await entrar(u,s)).status,401,u);
- // Cinco erros da ana travam a ana por um minuto, não a bia.
+ // Five errors of ana lock ana a minute, not bia.
  for(let i=0;i<5;i++) await entrar('ana','errada');
  assert.equal((await entrar('ana','senha-da-ana-123')).status,429);
  assert.equal((await entrar('bia','senha-da-bia-123')).status,303);
  relogio+=60001; assert.equal((await entrar('ana','senha-da-ana-123')).status,303);
- // Vinte erros do mesmo IP, espalhados entre usuários, travam o IP.
+ // Twenty errors of same IP, spread across users, lock the IP.
  for(let i=0;i<20;i++) await entrar(`u${i}`,'errada');
  assert.equal((await entrar('bia','senha-da-bia-123')).status,429);
- // Quem deixa de ser dono perde a sessão no próximo pedido.
+ // Who stops being owner loses session on next request.
  await gravar(relativo.pessoas,{ana:{},bia:{dono:true}});
  assert.equal((await fetch(url+'/api/agente',{headers})).status,401);
 });
@@ -591,13 +591,13 @@ test('túnel: com PAINEL_DOMINIO aceita a origem pública, cookie Secure e Stric
  const biscoito=ok.headers.get('set-cookie'); assert.match(biscoito,/; Secure/); assert.match(biscoito,/SameSite=Lax/);
  assert.equal((await entrar('dono','uma-senha',{origin:'http://painel.exemplo.com.br'})).status,403);
  assert.equal((await entrar('dono','uma-senha',{origin:'https://outro.exemplo.com.br'})).status,403);
- // Cada IP de fora conta à parte: vinte erros vindos de IPs diferentes não travam o IP do túnel.
+ // Each outside IP counts apart: twenty errors from different IPs do not lock tunnel IP.
  for(let i=0;i<20;i++) await entrar(`u${i}`,'errada',{...pub,'cf-connecting-ip':`198.51.100.${i}`});
  assert.equal((await entrar('dono','uma-senha',pub)).status,303);
  for(let i=0;i<20;i++) await entrar(`v${i}`,'errada',pub);
  assert.equal((await entrar('dono','uma-senha',pub)).status,429);
  assert.equal((await entrar('dono','uma-senha',{...pub,'cf-connecting-ip':'203.0.113.8'})).status,303);
- // Sem túnel configurado, o cabeçalho não muda o IP: os erros caem todos no mesmo.
+ // Without tunnel configured header does not change IP: errors all fall on same.
  const {raiz:outra}=await fixture(t); const local=await subir(t,outra,'uma-senha');
  for(let i=0;i<20;i++) await local.entrar(`u${i}`,'errada',{'cf-connecting-ip':`198.51.100.${i}`});
  assert.equal((await local.entrar('dono','uma-senha',{'cf-connecting-ip':'203.0.113.9'})).status,429);
@@ -622,10 +622,10 @@ test('passos ao vivo: a conversa fica de quem a usou primeiro; outra pessoa não
  assert.equal(minha.status,200);
 });
 
-// O banco de verdade fica nos testes de ops/empresa/conversas.mjs; aqui as rotas usam um falso em memória com a mesma validação.
+// Real database is in ops/empresa/conversas.mjs tests; here routes use in-memory fake with same validation.
 async function conversasFalsas() {
  const {validar,renomear}=await import('../../ops/empresa/conversas.mjs'); const linhas=new Map();
- // O renomear de verdade (validação e 404), sobre as linhas da memória.
+ // Real rename (validation and 404), over memory rows.
  const naMemoria={consultar:async(sql,[id,p,titulo])=>{const c=linhas.get(id); if(c?.pessoa!==p) return {rows:[]}; c.titulo=titulo; c.tituloProprio=true; return {rows:[{titulo}]};}};
  const nao=()=>Object.assign(new Error('Conversa não encontrada.'),{status:404});
  return {linhas,
@@ -657,11 +657,11 @@ test('conversas: cada pessoa lista, grava e esconde só as dela; a dona no banco
  assert.deepEqual(daAna.conversas.map(c=>c.id),[id]); assert.deepEqual(daAna.conversas[0].mensagens,msgs);
  assert.deepEqual((await (await fetch(`${url}/api/conversas`,{headers:bia.headers})).json()).conversas,[]);
  assert.equal((await post(bia,'/api/conversas/salvar',{id,titulo:'tomada',mensagens:[]})).status,404);
- // A dona vem do banco, não de quem pediu primeiro neste processo.
+ // Owner comes from database, not from who asked first in this process.
  assert.equal((await fetch(`${url}/api/agente/passos?conversa=${id}&desde=-1`,{headers:bia.headers})).status,404);
  assert.equal((await post(bia,'/api/agente/mensagem',{texto:'oi',conversa:id})).status,404);
  assert.equal((await fetch(`${url}/api/agente/passos?conversa=${id}&desde=-1`,{headers:ana.headers})).status,200);
- // Corpo grande (100 mensagens com passos) passa dos 256 KB das outras rotas.
+ // Big body (100 messages with steps) passes the 256 KB of other routes.
  const longa=Array.from({length:100},(_,i)=>({role:i%2?'assistant':'user',texto:'x'.repeat(3000)}));
  assert.equal((await post(ana,'/api/conversas/salvar',{id,titulo:'longa',mensagens:longa})).status,200);
  assert.equal((await post(bia,'/api/conversas/ocultar',{ids:[id]})).status,200); assert.equal(conversas.linhas.get(id).oculta,false);
@@ -669,7 +669,7 @@ test('conversas: cada pessoa lista, grava e esconde só as dela; a dona no banco
  assert.deepEqual((await (await fetch(`${url}/api/conversas`,{headers:ana.headers})).json()).conversas,[]);
 });
 
-// Só dono entra no painel (senha.mjs); a outra dona não renomeia a conversa que não é dela.
+// Only owner enters dashboard (senha.mjs); other owner does not rename conversation not theirs.
 test('conversas: renomear com CSRF, só a conversa da pessoa; título vazio ou longo é recusado', async t => {
  const {raiz,gravar}=await fixture(t); await gravar(relativo.pessoas,{ana:{dono:true},bia:{dono:true}}); await writeFile(join(raiz,'.env'),'x');
  const {definirSenha}=await import('../../ops/pessoas/senha.mjs'); definirSenha(raiz,'ana','senha-da-ana-123'); definirSenha(raiz,'bia','senha-da-bia-123');
@@ -717,7 +717,7 @@ test('cache: arquivo com o ?v= dele fica guardado, versão velha não; imagem se
  const [,v]=/src="\/equipe\.js\?v=([0-9a-f]{12})"/.exec(html);
  assert.equal((await fetch(`${url}/equipe.js?v=${v}`,{headers})).headers.get('cache-control'),'private, max-age=31536000, immutable');
  assert.equal((await fetch(`${url}/equipe.js?v=000000000000`,{headers})).headers.get('cache-control'),'no-store');
- // O módulo servido cita os filhos cada um com a sua versão.
+ // Served module cites each child with its version.
  const js=await (await fetch(`${url}/equipe.js?v=${v}`,{headers})).text();
  const filhos=[...js.matchAll(/'(\/[a-z-]+\.mjs)\?v=([0-9a-f]{12})'/g)];
  assert.ok(filhos.length>=3); assert.ok(new Set(filhos.map(f=>f[2])).size>1,'cada filho com a sua versão');
@@ -743,7 +743,7 @@ test('push: manifest, ícones e service worker sem login; chave e inscrição s�
  assert.equal((await post('/api/push/inscrever',{endpoint:'https://x/1'},{})).status,403);
  assert.equal((await post('/api/push/inscrever',{endpoint:'https://x/1'})).status,200);
  assert.equal((await post('/api/push/presenca',{})).status,200);
- // O app de desktop busca os avisos com a sessão; sem sessão não vê nada.
+ // Desktop app fetches notices with session; without session sees nothing.
  assert.equal((await fetch(url+'/api/push/avisos?desde=3')).status,401);
  const avisos=await fetch(url+'/api/push/avisos?desde=3',{headers}); assert.equal(avisos.headers.get('cache-control'),'no-store'); assert.deepEqual(await avisos.json(),{ultimo:'7',avisos:[]});
  assert.deepEqual(chamadas,[['inscrever','ana','https://x/1'],['presenca','ana'],['avisos','ana','3']]);
@@ -754,10 +754,10 @@ test('rede de casa: PAINEL_HOST valida o IP e o login por IP da LAN funciona em 
  assert.equal(hospedeDoPainel({}),'127.0.0.1'); assert.equal(hospedeDoPainel({PAINEL_HOST:' '}),'127.0.0.1');
  assert.equal(hospedeDoPainel({PAINEL_HOST:'0.0.0.0'}),'0.0.0.0'); assert.equal(hospedeDoPainel({PAINEL_HOST:'192.168.0.10'}),'192.168.0.10');
  assert.throws(()=>hospedeDoPainel({PAINEL_HOST:'painel.local; x'}),/PAINEL_HOST/);
- // Com o domínio público (túnel), o painel só pode escutar em loopback: aberto na rede, passaria por fora do Access.
+ // With public domain (tunnel) dashboard may only listen on loopback: open on network it would bypass Access.
  assert.equal(hospedeDoPainel({PAINEL_DOMINIO:'gustavobrain.exemplo.com.br'}),'127.0.0.1'); assert.equal(hospedeDoPainel({PAINEL_DOMINIO:'x.com.br',PAINEL_HOST:'127.0.0.1'}),'127.0.0.1'); assert.equal(hospedeDoPainel({PAINEL_DOMINIO:'x.com.br',PAINEL_HOST:'::1'}),'::1');
  assert.throws(()=>hospedeDoPainel({PAINEL_DOMINIO:'x.com.br',PAINEL_HOST:'0.0.0.0'}),/PAINEL_DOMINIO/); assert.throws(()=>hospedeDoPainel({PAINEL_DOMINIO:'x.com.br',PAINEL_HOST:'192.168.0.10'}),/PAINEL_DOMINIO/);
- // No container, quem limita ao próprio computador é a porta do compose: em loopback, ela não chegaria ao painel.
+ // In container what limits to own computer is compose port: on loopback it would not reach dashboard.
  assert.equal(hospedeDoPainel({PAINEL_DOMINIO:'x.com.br',PAINEL_HOST:'0.0.0.0',BRAIN_SUPERVISOR:'docker'}),'0.0.0.0');
  const {raiz}=await fixture(t); const {url}=await subir(t,raiz,'uma-senha');
  const {request}=await import('node:http'); const porta=new URL(url).port;
@@ -787,7 +787,7 @@ test('/api/telegram: só o dono; conectado vem do getMe injetado, em cache, sem 
  assert.deepEqual(JSON.parse(corpo),{conectado:true,bot:'gustavo_bot',ultimoEnvio:'2026-10-09T09:00:00.000Z'});
  await fetch(url+'/api/telegram',{headers:cabecalho});
  assert.equal(pedidos.length,1,'getMe fica em cache');
- // Quem deixou de ser dono depois de entrar não vê mais o canal.
+ // Who stopped being owner after entering no longer sees channel.
  await gravar(relativo.pessoas,{ana:{telegram:{id:700700700}}});
  const colaboradora=await fetch(url+'/api/telegram',{headers:cabecalho});
  assert.equal(colaboradora.status,401);
@@ -814,7 +814,7 @@ test('avisos do sino: colaboradora logada recebe 403 nas duas rotas; o dono rece
  const com=async(u,s)=>{const headers={cookie:(await entrar(u,s)).headers.get('set-cookie').split(';')[0]}; const {csrf}=await (await fetch(`${url}/api/agente`,{headers})).json(); return {headers,csrf};};
  const post=({headers,csrf})=>fetch(url+'/api/avisos/lidos',{method:'POST',headers:{...headers,'content-type':'application/json','x-painel-csrf':csrf},body:'{}'});
  const ana=await com('ana','senha-da-ana-123'), bia=await com('bia','senha-da-bia-123');
- // Só dono entra no painel; a sessão de quem perdeu o papel depois do login não pode ler os avisos.
+ // Only owner enters dashboard; session of who lost role after login cannot read notices.
  await gravar(relativo.pessoas,{ana:{dono:true},bia:{}});
  assert.equal((await fetch(url+'/api/avisos',{headers:bia.headers})).status,401);
  assert.equal((await post(bia)).status,401);
@@ -874,7 +874,7 @@ test('snapshot leva os agentes do dono com as contas que usam e o nome do centro
  await gravar('config/agentes.json',{agentes:{financas:{nome:'Finanças',personagem:'x',faz:'f',modelo:'m',contas:['github','conta-sumida'],criadoEm:'2026-12-01T00:00:00Z'}}});
  const e=await snapshot({raiz,agora,buscar,pessoa:'ana'}); assert.equal(e.centro,'Ana');
  assert.deepEqual(e.agentes.map(a=>a.id),['revy','financas']);
- assert.ok(e.agentes[0].contas.length > 0 && e.agentes[0].contas.every(c=>e.conexoes.some(f=>f.id===c))); // a Revy usa as próprias contas, como os outros
+ assert.ok(e.agentes[0].contas.length > 0 && e.agentes[0].contas.every(c=>e.conexoes.some(f=>f.id===c))); // Revy uses own accounts, like others
  assert.ok(e.agentes[1].contas.every(c=>e.conexoes.some(f=>f.id===c)));
 });
 test('registro de agentes quebrado: snapshot sem agentes, o resto segue', async t => {
@@ -898,7 +898,7 @@ test('aprovações: pedido de colaborador sobe para o dono, e decidir retoma a c
  const {csrf}=await (await fetch(`${url}/api/agente`,{headers})).json();
  const sino=await (await fetch(`${url}/api/aprovacoes/pendentes`,{headers})).json();
  assert.deepEqual(sino.aprovacoes.map(a=>[a.id,a.aprovador,a.pessoa]),[[dela.id,'gustavo','ana']]);
- // A tela mostra as pessoas pelo nome (nomeDe), não pelo id.
+ // Screen shows people by name (nomeDe), not id.
  assert.deepEqual(sino.aprovacoes.map(a=>[a.pessoaNome,a.aprovadorNome]),[['Ana','Gustavo']]);
  const decidir=(dados)=>fetch(`${url}/api/aprovacoes/decidir`,{method:'POST',headers:{...headers,'content-type':'application/json','x-painel-csrf':csrf},body:JSON.stringify(dados)});
  assert.equal((await decidir({id:dela.id,decisao:'aceitar'})).status,200);

@@ -1,4 +1,4 @@
-// O chat do Desenvolvedor de ponta a ponta: a rota da mensagem, a sessão que o `claude` recebe, o MCP num processo de verdade e o banco.
+// Developer chat end to end: message route, session `claude` gets, MCP in real process and database.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -37,10 +37,10 @@ comBanco("três pedidos numa mensagem viram três tarefas; a sessão só lê; o 
   assert.ok(o.settings.permissions.allow.includes("mcp__tarefas__*"));
   assert.ok(o.sistema.includes(REGRA_DO_CHAT));
   assert.match(JSON.stringify(await pedirAoMcp(servidor, "tools/call", { name: "tarefa_listar", arguments: {} })), /Não permitido/);
-  // A conversa abre com as tarefas e os avisos prontos.
+  // Conversation opens with tasks and notices ready.
   const { conversa } = await p.get(`/api/conversas?id=${CHAT}`);
   assert.deepEqual([conversa.tarefas.length, conversa.avisos.map((a) => a.tipo)], [3, ["criada", "criada", "criada"]]);
-  // O turno seguinte já sabe delas.
+  // Next turn already knows them.
   await p.dizer("e aí?", CHAT, async () => "Andando.");
   assert.match(p.turnos[1].texto, new RegExp(`#${cs[0].numero} "arruma o login"`));
   assert.equal((await cardsDaOrigem(banco, CHAT)).length, 3);
@@ -65,13 +65,13 @@ comBanco("um arquivo do repo que manda aprovar não aprova; o cartão aparece na
   assert.match(p.turnos[1].texto, /esperando o dono confirmar: "Aprovar o plano/);
   const { conversa } = await p.get(`/api/conversas?id=${CHAT}`), [x, ...resto] = conversa.confirmacoes;
   assert.deepEqual([resto.length, x.tipo, x.numero], [0, "aprovar", c.numero]);
-  // Sem a sessão dele, ou sem o csrf, nem com o token do turno.
+  // Without its session, or without csrf, not even with turn token.
   const cru = (headers) => fetch(`${p.url}/api/esteira/confirmacao`, { method: "POST", redirect: "manual", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify({ id: x.id, sim: true, conversa: CHAT }) });
   const { porta, token } = lerCanalInterno(p.raiz);
   assert.ok(p.url.endsWith(`:${porta}`));
   for (const h of [{}, { authorization: `Bearer ${token}` }, { cookie: p.cookie }]) assert.ok((await cru(h)).status >= 300, JSON.stringify(Object.keys(h)));
   assert.equal((await p.ler(c)).estado, "spec-para-aprovar");
-  // O clique no cartão leva ao plano; quem aprova é o dono lá, com a versão que leu.
+  // Click on card leads to plan; owner approves there, with version read.
   assert.equal((await p.post("/api/esteira/confirmacao", { id: x.id, sim: true, conversa: CHAT })).status, 409); assert.equal((await p.ler(c)).estado, "spec-para-aprovar");
   assert.equal((await p.post("/api/esteira/aprovar", { numero: c.numero, versao: (await p.get(`/api/esteira/card?numero=${c.numero}`)).plano.versao })).status, 200);
   assert.equal((await p.ler(c)).etapa, "dev");
@@ -126,7 +126,7 @@ comBanco("Telegram: a confirmação chega com botões pelo bot do agente, e o to
   assert.deepEqual(await canal(`callback_data: ${m.botoes[0].dado}`), { tratada: true, resposta: `Cancelei a tarefa #${c.numero}.` });
   assert.equal((await p.ler(c)).estado, "cancelado");
   assert.match((await canal(`callback_data: ${m.botoes[0].dado}`)).resposta, /não vale mais/);
-  // Os comandos de sempre seguem na ponte, sem modelo.
+  // Usual commands stay on bridge, without model.
   assert.deepEqual(await canal(`#${outro.numero} aprovar`), { tratada: true, resposta: `Aprovado. O card #${outro.numero} segue para o Dev.` });
   assert.equal((await usar("tarefa_cancelar", { numero: outro.numero })).erro, true, "a fala tratada na ponte encerra a anterior");
 });

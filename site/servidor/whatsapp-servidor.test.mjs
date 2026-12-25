@@ -77,7 +77,7 @@ test('falha dentro da rota não vaza stack nem 500 com detalhe', async t => {
   }
 });
 
-// O item Prospecção saiu do menu (o número se liga no Configurar do agente); a página fica para os links antigos.
+// Prospecting item left menu (number links in agent Settings); page stays for old links.
 test('o menu não tem o item da Prospecção; a página /whatsapp continua aberta para o dono', async t => {
   const { gravar, url, cookie } = await montar(t, falsa({ whatsapp: 'conectado' }));
   const dono = await (await fetch(url + '/projetos', { headers: { cookie } })).text();
@@ -86,17 +86,17 @@ test('o menu não tem o item da Prospecção; a página /whatsapp continua abert
   const pg = await fetch(url + '/whatsapp', { headers: { cookie } });
   assert.equal(pg.status, 200);
   const html = await pg.text();
-  // A página tem o nome que o item tinha: Prospecção, não "WhatsApp" (que é o canal da Revy).
+  // Page has name item had: Prospecção, not "WhatsApp" (which is Revy channel).
   assert.match(html, /<title>Prospecção · Revy Agents<\/title>/); assert.match(html, /<h1>Prospecção<\/h1>/);
 });
 
-// A página vai para qualquer cliente: sem o nome de um, sem plano de projeto escrito na tela e sem termo de servidor
-// para o dono. O que só quem instalou usa (variável, comando) fica dentro de "Detalhes".
+// Page goes to any client: without one's name, without project plan written on screen and without server term
+// for owner. What only installer uses (variable, command) stays inside "Details".
 test('página da prospecção: genérica, sem nome de cliente nem roadmap; o detalhe técnico fica em "Detalhes"', async t => {
   const { url, cookie } = await montar(t, falsa({ whatsapp: 'conectado' }));
   const html = await (await fetch(url + '/whatsapp', { headers: { cookie } })).text();
   const js = await (await fetch(url + '/whatsapp.js', { headers: { cookie } })).text();
-  const cliente = new RegExp(['cheru', 'bini'].join(''), 'i'); // o nome do primeiro cliente, montado para não aparecer inteiro aqui
+  const cliente = new RegExp(['cheru', 'bini'].join(''), 'i'); // first client name, built so it does not appear whole here
   const tela = html.replace(/<script[\s\S]*?<\/script>|<!--[\s\S]*?-->/g, '');
   const textos = [...js.matchAll(/'([^'\n]*)'/g)].map((m) => m[1]).join('\n');
   for (const [nome, fonte] of [['html', tela], ['js', textos]]) {
@@ -105,7 +105,7 @@ test('página da prospecção: genérica, sem nome de cliente nem roadmap; o det
   }
   assert.doesNotMatch(tela, /\bVPS\b/, 'sem VPS na tela');
   assert.match(html, /<details id="zap-detalhes"[^>]*hidden[^>]*>\s*<summary>Detalhes<\/summary>\s*<p id="zap-dica"/, 'a dica técnica dentro de Detalhes');
-  // Mensagens para o dono: sem token, .env, VPS nem gateway fora do Detalhes.
+  // Messages for owner: no token, .env, VPS or gateway outside Details.
   const doDono = [...js.matchAll(/(?:msg\.textContent|estadoDaPilula\()\s*=?\s*'([^']*)'/g)].map((m) => m[1]);
   assert.ok(doDono.length >= 5, 'achou as frases da tela');
   for (const f of doDono) assert.doesNotMatch(f, /token|\.env|VPS|gateway/i, f);

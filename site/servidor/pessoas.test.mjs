@@ -153,7 +153,7 @@ test('tela Pessoas: salvar e adicionar não apagam timesheet de ninguém', async
  assert.equal(lerPessoas(raiz).ana.timesheetAcoes, true);
 });
 
-// Timesheet por pessoa: login na ficha, token só no .env; reiniciar e regenerar são mocks (nada real reinicia).
+// Timesheet per person: login on sheet, token only in .env; restart and regenerate are mocks (nothing real restarts).
 const UID = '11111111-2222-4333-8444-555555555555';
 const ENV_TS = { TS_MCP_URL: 'https://ts.exemplo/mcp' };
 async function comTimesheet(t, { env = ENV_TS, regenerar, reiniciar, envArquivo = '# chaves\nOUTRA=1\n' } = {}) {
@@ -191,12 +191,12 @@ test('timesheet: grava login na ficha e token no .env, regenera e reinicia só q
  const ficha = JSON.parse(await readFile(arquivoPessoas(raiz), 'utf8')).ana;
  assert.deepEqual(ficha.timesheet, { usuario: 'ana@x.com' });
  assert.ok(!JSON.stringify(ficha).includes('segredo-123'));
- // token novo: regrava a linha e reinicia, sem regenerar (o servidor já existia)
+ // new token: rewrites line and restarts, without regenerate (server already existed)
  chamadas.length = 0;
  await post('/api/pessoas/timesheet', { pessoa: 'ana', usuario: 'ana@x.com', token: 'novo' });
  assert.equal(await readFile(join(raiz, '.env'), 'utf8'), '# chaves\nOUTRA=1\nTS_TOKEN_ANA=novo\n');
  assert.deepEqual(chamadas.map(c => c[0]), ['reiniciar']);
- // sem token o do .env fica, e nada chega à config: nem regenera nem reinicia
+ // without token the .env one stays, and nothing reaches config: neither regenerates nor restarts
  chamadas.length = 0;
  assert.equal((await post('/api/pessoas/timesheet', { pessoa: 'ana', usuario: 'ana@x.com' })).status, 200);
  assert.equal((await post('/api/pessoas/timesheet', { pessoa: 'ana', usuario: 'ana@x.com', timesheetAcoes: true })).status, 200);
@@ -312,11 +312,11 @@ test('timesheet: quem não é dono leva recusa, nada é gravado nem reiniciado',
  await writeFile(arquivoPessoas(raiz), JSON.stringify(inicial));
  const chamadas = [];
  const { url, sync } = await subir(t, raiz, { env: ENV_TS, reiniciar: () => { chamadas.push('reiniciar'); return []; }, regenerarConfig: async () => { chamadas.push('config'); } });
- definirSenha(raiz, 'ana', 'senha-da-ana-123'); // depois de subir: com senha por pessoa o login 'dono' deixa de valer
+ definirSenha(raiz, 'ana', 'senha-da-ana-123'); // after start: with per-person password login 'dono' stops counting
  const entrada = await fetch(url + '/entrar', { method: 'POST', redirect: 'manual', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ usuario: 'ana', senha: 'senha-da-ana-123' }) });
  const cookie = entrada.headers.get('set-cookie').split(';')[0];
  const csrf = (await (await fetch(url + '/api/pessoas', { headers: { cookie } })).json()).csrf;
- await writeFile(arquivoPessoas(raiz), JSON.stringify({ ...inicial, ana: { numero: '+5551900000001' } })); // ana perde o papel com a sessão aberta
+ await writeFile(arquivoPessoas(raiz), JSON.stringify({ ...inicial, ana: { numero: '+5551900000001' } })); // ana loses role with session open
  const antes = await readFile(arquivoPessoas(raiz), 'utf8');
  const r = await fetch(url + '/api/pessoas/timesheet', { method: 'POST', headers: { cookie, 'content-type': 'application/json', 'x-painel-csrf': csrf }, body: JSON.stringify({ pessoa: 'bia', usuario: 'bia@x.com', token: 'segredo-1' }) });
  assert.equal(r.status, 401);
@@ -345,7 +345,7 @@ test('pessoas ligado: a lista de exceções não oferece apps da Composio', asyn
   assert.deepEqual(estadoPessoas(raiz, AGORA).apps.map(a => a.id), ['composio:gmail', 'linear:linear']);
 });
 
-// /api/estado (só do dono): com o canal WhatsApp ativo cada pessoa diz se tem número válido; sem ele, nenhuma chave nova.
+// /api/estado (owner only): with WhatsApp channel active each person says if has valid number; without, no new key.
 async function estadoComModulos(t, modulos) {
  const raiz = await mkdtemp(join(tmpdir(), 'pessoas-zap-')); t.after(() => rm(raiz, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
  await mkdir(join(raiz, 'config'), { recursive: true }); await mkdir(join(raiz, 'estado'), { recursive: true }); await writeFile(join(raiz, '.env'), '');
@@ -367,7 +367,7 @@ test('/api/estado: pessoa ganha whatsapp só com o canal ativo', async t => {
  assert.ok(!JSON.stringify(ativo).includes('+5551'), 'o número não sai no /api/estado');
 });
 
-// /api/pessoas é o que a ficha lê: mesma regra do /api/estado, e o número nunca sai.
+// /api/pessoas is what sheet reads: same rule as /api/estado, and number never leaves.
 test('/api/pessoas: pessoa ganha whatsapp só com o canal ativo, lido a cada pedido', async t => {
  const raiz = await mkdtemp(join(tmpdir(), 'pessoas-zap-')); t.after(() => rm(raiz, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
  await mkdir(join(raiz, 'config'), { recursive: true }); await mkdir(join(raiz, 'estado'), { recursive: true }); await writeFile(join(raiz, '.env'), '');
@@ -455,7 +455,7 @@ test('/api/pessoas/telegram recusa sem gravar: dono do bot, id de outro, id tort
   assert.equal(await readFile(arquivoPessoas(raiz), 'utf8'), antes); assert.equal(n, 0);
 });
 
-// Agentes de cada pessoa (entrega 6): grava, regenera e volta atrás se o gateway recusar.
+// Each person's agents (delivery 6): writes, regenerates and reverts if gateway refuses.
 async function comAgentes(t) {
  const raiz = await fixture(t);
  const ag = { nome: 'Finanças', personagem: 'financas', faz: 'x', instrucoes: '', modelo: 'claude', contas: [], criadoEm: '2026-12-01T00:00:00.000Z' };
@@ -504,7 +504,7 @@ test('acesso do dono: 400; pessoa que não existe: 404; formato errado: 400', as
  await assert.rejects(salvarAgentesDaPessoa({ raiz, pessoa: 'ana', agentes: [1], regenerar }), e => e.status === 400);
 });
 
-// ---- Um dono por instalação, contas da equipe e "agir sem aprovação" (11 dez 2026) ----
+// ---- One owner per installation, team accounts and "act without approval" (11 Dec 2026) ----
 async function comContasDaEquipe(t) {
  const raiz = await fixture(t);
  const ag = { nome: 'Finanças', personagem: 'financas', faz: 'x', instrucoes: '', modelo: 'claude', contas: ['ca_equipe', 'ca_minha', 'timesheet'], criadoEm: '2026-12-01T00:00:00.000Z' };

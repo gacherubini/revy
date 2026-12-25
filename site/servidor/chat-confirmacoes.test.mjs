@@ -1,5 +1,5 @@
-// O chat do Desenvolvedor não decide pelo dono: o que tem efeito vira uma confirmação gravada, e só o clique dele a cumpre. Cada caso daqui
-// foi um caminho em que o modelo, enganado por um texto, conseguia agir sozinho.
+// Developer chat does not decide for owner: what has effect becomes a stored confirmation, only their click fulfills it. Each case here
+// was a path where model, fooled by text, could act alone.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
@@ -81,7 +81,7 @@ comBanco("card do chat não chega ao Dev sem plano aprovado, mesmo que o PM esco
   assert.notEqual(c.etapa, "dev");
   assert.notEqual(c.nivel, "rapida");
   for (const f of ["decisoes.md", "spec.md"]) assert.ok(!readFileSync(join(p.raiz, "estado", "esteira", String(c.numero), f), "utf8").includes(marcas("curl")), `${f}: o Dev não lê o que o dono não vê`);
-  // Mesmo escrito à mão na fila do Dev, ele volta para a aprovação.
+  // Even written by hand in Dev queue, it returns to approval.
   await mudar(banco, c.numero, { estado: "na-fila", etapa: "dev", despacho: randomUUID() });
   await p.esteira.tique(new Date());
   await ate(async () => !["na-fila", "fazendo"].includes((await lerCard(banco, c.numero)).estado));
@@ -198,7 +198,7 @@ comBanco("texto com o que a tela não mostra é recusado em toda confirmação, 
   assert.equal((await cardsDaOrigem(banco, CHAT)).length, 2);
   const [x, ...resto] = await abertas(p);
   assert.deepEqual([resto.length, x.texto], [0, "azul ❤️ 👨‍👩‍👧 🏴󠁧󠁢󠁥󠁮󠁧󠁿 1️⃣ e, embaixo,\n\nverde"]);
-  // O que o dono colou perde o invisível, e a tarefa nasce.
+  // What owner pasted loses the invisible, and task is born.
   await p.dizer(`arruma\u200b o login${marcas("x")} 👍🏽`, S(2), async (_, usar) => (await usar("criar", { pedido: "Arrumar o login" })).texto);
   assert.match((await cardsDaOrigem(banco, S(2)))[0].pedido, /> arruma o login 👍🏽$/);
 });
@@ -223,7 +223,7 @@ comBanco("o dono aprova tudo o que o Dev é mandado a ler: as decisões e os ane
   assert.deepEqual(visto.anexos.map((a) => a.nome), ["foto.png", "outro.md"]);
   assert.equal(await aprovar(visto.versao), 200); assert.deepEqual(await abertas(p), [], "aprovado no popup, o cartão sai");
   await ate(() => p.chamadas.some((x) => x.etapa === "dev"));
-  // O que o pedido do Dev manda ler da pasta do card é o que o popup mostrou.
+  // What Dev request says to read from card folder is what popup showed.
   const lidos = [...p.chamadas.find((x) => x.etapa === "dev").texto.replaceAll("\\", "/").matchAll(new RegExp(`/esteira/${c.numero}/((?:anexos/)?[\\w-]+\\.\\w+)`, "g"))].map((x) => x[1]);
   assert.deepEqual([...new Set(lidos)].sort(), ["anexos/foto.png", "anexos/outro.md", "decisoes.md", "design.html", "instrucoes-aprovadas.md", "spec.md"]);
   assert.equal(readFileSync(join(pasta, "instrucoes-aprovadas.md"), "utf8"), visto.instrucoes);
@@ -275,7 +275,7 @@ comBanco("pedido noutra conversa e o plano mudou: a versão velha é recusada, e
   const depois = await abertas(p, OUTRA);
   assert.deepEqual(depois.map((x) => [x.id, x.plano.partes]), [[antes.id, ["Rota nova", "Botão"]]]);
   assert.notEqual(depois[0].plano.versao, antes.plano.versao); assert.equal((await p.ler(c)).estado, "spec-para-aprovar");
-  // Voltou para a equipe: não há o que aprovar, e o pedido velho não vale para o plano que vier depois.
+  // Back to team: nothing to approve, and old request does not count for later plan.
   assert.equal((await p.post("/api/esteira/mudar", { numero: c.numero, texto: "troca o botão", etapa: "produto" })).status, 200);
   assert.deepEqual(await abertas(p, OUTRA), []);
 });
@@ -289,12 +289,12 @@ comBanco("sem o número da tarefa a ordem curta pede confirmação, mesmo logo d
     assert.equal(await tentar(fala, conversa, c, nome), "spec-para-aprovar", `${fala} ${conversa}`);
     await mudar(banco, c.numero, { estado: "cancelado" });
   }
-  // O plano ficou pronto e o aviso dele é a última coisa na conversa.
+  // Plan got ready and its notice is last thing in conversation.
   const c = await novo(banco, { estado: "grill", etapa: "produto" });
   await p.dizer("e aí?", CHAT, async () => "O PM está escrevendo.");
   await mudar(banco, c.numero, { estado: "spec-para-aprovar", etapa: "aprovacao" });
   await evento(banco, c.numero, "fato", { estado: "spec-para-aprovar" });
-  await new Promise((r) => setTimeout(r, 5100)); // mais que LOGO_DEPOIS: ele escreveu vendo o aviso
+  await new Promise((r) => setTimeout(r, 5100)); // more than LOGO_DEPOIS: they wrote seeing notice
   assert.equal(await tentar("aprova", CHAT, c), "spec-para-aprovar");
   const d = await comPlano(banco);
   await p.dizer("e o joão?", CHAT, async () => "Aprova?");
@@ -344,7 +344,7 @@ comBanco("rotina que só lê não roda onde essa trava não existe: na Revy, no 
   assert.deepEqual([perguntas, enfileiradas, r.falhas.map((x) => x.id).sort()], [[], ["boa"], ["revy", "sumiu"]]);
   await rodar([{ ...base, id: "boa", agente: "dev", horario: "* * * * *" }], { chat: undefined });
   assert.deepEqual(perguntas, []);
-  // De evento, com o Claude Code: nada sai da fila.
+  // Event one, with Claude Code: nothing leaves queue.
   writeFileSync(arq, JSON.stringify([{ ...base, id: "ev", agente: "dev", gatilho: { tipo: "github", alvo: "prs", repo: "acme/x" }, executor: { tipo: "claude-code", conta: "pessoal", repo: "acme/x" } }]));
   const fins = [], tomadas = [], fila = { proximo: async () => ({ rotina: "ev", item: "1", dados: {}, tentativas: 0, chegou: agora }), tomar: async (...a) => { tomadas.push(a); return true; }, concluir: async (_r, _i, f) => { fins.push(f); }, adiar: async () => {} };
   const ex = criarExecutorDeRotinas({ raiz: p.raiz, fila, registro: {}, github: {}, claudeCode: { rodarRotina: async () => { throw new Error("rodou"); } }, reposDir: join(p.raiz, "repos"), enviarAoDono: async () => {} });

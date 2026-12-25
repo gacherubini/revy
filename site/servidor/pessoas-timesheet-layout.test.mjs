@@ -1,4 +1,4 @@
-// Seção Timesheet na ficha da pessoa (entrega 8): login e token, token que não volta, e o servidor sem TS_MCP_URL (a seção some).
+// Timesheet section on person sheet (delivery 8): login and token, token that does not return, server without TS_MCP_URL (section vanishes).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, readFile, rm } from 'node:fs/promises';
@@ -12,7 +12,7 @@ import { definirSenha } from '../../ops/pessoas/senha.mjs';
 import { encontrarChrome } from '../../ops/arquivos/arquivos.mjs';
 
 const CHROME = encontrarChrome();
-// Um Chrome por arquivo e um contexto por teste: abrir o Chrome a cada teste era boa parte do tempo da checagem.
+// One Chrome per file and one context per test: opening Chrome per test was good part of check time.
 let navegador;
 test.after(async () => { await navegador?.close(); });
 const AGORA = Date.parse('2026-11-11T15:00:00Z');
@@ -61,7 +61,7 @@ test('salvar o login da Ana manda usuario e token, e o token não volta', { skip
   assert.equal(await page.locator('#ts-token').getAttribute('placeholder'), 'Token salvo');
   assert.ok(!(await page.content()).includes('segredo-123'));
   assert.ok(!(await readFile(arquivoPessoas(raiz), 'utf8')).includes('segredo-123'));
-  // Com login, o colaborador ganha o interruptor de lançar horas; ligar grava `timesheetAcoes` sem mandar nem tocar o token.
+  // With login, collaborator gets log-hours switch; turning on writes `timesheetAcoes` without sending or touching token.
   assert.equal(await page.locator('#ts-acoes').count(), 1);
   assert.equal(await page.locator('#ts-acoes').isChecked(), false);
   await page.locator('#ts-acoes').evaluate(el => el.click());

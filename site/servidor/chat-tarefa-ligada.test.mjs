@@ -1,5 +1,5 @@
-// A mensagem que o dono ligou a uma tarefa na tela ("Mudar" no chat): chega ao modelo com o número, o texto do dono fica como ele
-// escreveu, e ligar não aprova nada. E o que a tela do chat lê a mais em /api/esteira/conversa.
+// Message owner tied to task on screen ("Change" in chat): reaches model with number, owner text stays as
+// written, and tying approves nothing. And what chat screen reads extra on /api/esteira/conversa.
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { writeFileSync } from "node:fs";
@@ -22,7 +22,7 @@ comBanco("mensagem ligada a uma tarefa: o modelo recebe o número, a conversa gu
   assert.match(p.turnos[0].texto, new RegExp(`\\[Painel: o dono ligou esta mensagem à tarefa #${c.numero} "Arruma o login"[^\\]]*\\]`));
   const [pergunta] = (await p.get("/api/conversas?agente=dev")).conversas.find((x) => x.id === CHAT).mensagens;
   assert.deepEqual([pergunta.texto, pergunta.tarefa], ["deixa o botão maior", c.numero]);
-  // Sem ligação, nada muda.
+  // Without tie, nothing changes.
   await p.dizer("e aí?", CHAT, async () => "Andando.");
   assert.doesNotMatch(p.turnos[1].texto, /ligou esta mensagem/);
 });
@@ -55,7 +55,7 @@ comBanco("a conversa traz o plano que espera o dono (as partes e a versão que o
   writeFileSync(join(pastaDeTrabalho(p.raiz, c.numero), "decisoes.md"), "Outra coisa.\n");
   const plano = await doPopup();
   assert.notEqual(plano.versao, antes.versao);
-  // O Aprovar manda a versão que mostrou: a velha não vale, nem ficar sem ela; a de agora aprova.
+  // Approve sends version shown: old does not count, nor being without it; current one approves.
   const aprovar = async (mais) => (await p.post("/api/esteira/aprovar", { numero: c.numero, ...mais })).status;
   assert.deepEqual([await aprovar({ versao: antes.versao }), await aprovar({}), await aprovar({ versao: plano.versao })], [409, 409, 200]);
   assert.equal((await ler(CHAT)).tarefas[0].plano, undefined);

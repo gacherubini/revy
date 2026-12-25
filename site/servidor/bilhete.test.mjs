@@ -1,4 +1,4 @@
-// O bilhete e o código de instalação, sem o painel em volta: uma vez só, no prazo, do dono de agora e vindo de onde o agente não escreve.
+// Ticket and install code, without dashboard around: once only, within time, of current owner and from where agent cannot write.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
@@ -7,12 +7,12 @@ import { join } from 'node:path';
 import { criarBilhetes, criarCodigos, lerInicial } from './bilhete.mjs';
 import { hashDaProva, normalizarCodigo, novoBilhete, novoCodigo } from '../../ops/docker/entrar.mjs';
 
-const UID = process.getuid?.() ?? 0; // no Windows todo arquivo é do 0
+const UID = process.getuid?.() ?? 0; // on Windows every file is of 0
 function cena(t, mais = {}) {
   const pasta = mkdtempSync(join(tmpdir(), 'bilhete-')); t.after(() => rmSync(pasta, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
   const r = { agora: Date.parse('2026-12-24T12:00:00Z'), dono: 'ana', entrou: false, pasta };
   const opcoes = { agora: () => r.agora, dono: () => r.dono, ninguemEntrou: () => !r.entrou, uid: UID, ...mais };
-  // O arquivo do root, com a hora do relógio do teste.
+  // Root's file, with test clock time.
   const doRoot = (nome, texto, quando = r.agora) => { writeFileSync(join(pasta, nome), `${hashDaProva(texto)}\n`); utimesSync(join(pasta, nome), quando / 1000, quando / 1000); };
   return { r, opcoes, doRoot };
 }
@@ -27,7 +27,7 @@ test('bilhete do app: 32 bytes, abre uma vez, por 60 s, e só para quem era e se
   const daAna = novo(); r.dono = 'bia'; assert.equal(b.usar(daAna), null, 'o dono mudou no meio'); assert.equal(b.usar(novo()), 'bia');
   const trocado = novo(); assert.equal(b.usar(`${trocado.slice(0, -1)}${trocado.endsWith('A') ? 'B' : 'A'}`), null); assert.equal(b.usar(hashDaProva(trocado)), null, 'o hash não abre');
   for (const x of [undefined, null, '', 'x', {}, ['a'], 'a'.repeat(43)]) assert.equal(b.usar(x), null);
-  for (const x of ['', 'curto', trocado, null]) b.guardar(x); // nada disso é um hash
+  for (const x of ['', 'curto', trocado, null]) b.guardar(x); // none of this is a hash
   r.dono = undefined; assert.equal(b.usar(novo()), null, 'sem dono ninguém entra');
 });
 
@@ -39,7 +39,7 @@ test('bilhete do terminal do Docker: o arquivo do root vale uma vez, no prazo e 
   assert.equal(criarBilhetes({ ...opcoes, pasta: r.pasta, uid: UID + 1 }).usar(x), null, 'arquivo que não é do root é de um agente');
   assert.equal(b.usar(x), 'ana'); assert.equal(b.usar(x), null);
   const y = novoBilhete(); doRoot('bilhete', y); r.agora += 60_000; assert.equal(b.usar(y), null, 'venceu');
-  // O painel reiniciou: não sabe se o bilhete de antes já foi usado.
+  // Dashboard restarted: does not know if previous ticket was used.
   const z = novoBilhete(); doRoot('bilhete', z); r.agora += 1000; assert.equal(criarBilhetes({ ...opcoes, pasta: r.pasta }).usar(z), null);
   assert.equal(b.usar(z), 'ana');
 });

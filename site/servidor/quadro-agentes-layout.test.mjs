@@ -1,4 +1,4 @@
-// O quadro por agente (/quadro com esteira.chat) e o popup da tarefa no navegador, no painel de verdade com tarefas de mentira.
+// Board per agent (/quadro with esteira.chat) and task popup in browser, on real dashboard with fake tasks.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync } from 'node:fs';
@@ -15,7 +15,7 @@ const abrir = async (t, o) => abrirQuadro(t, nav ??= await navegar(CHROME), o);
 const titulos = (p, id) => p.locator(`[data-coluna=${id}] .qa-tc h3`).allTextContents();
 const popup = (p) => p.locator('dialog.tarefa[open]');
 const abrirCartao = async (p, n) => { await p.locator(`[data-k="abre-${n}"]`).click(); await p.locator('.ta-trilha').waitFor(); };
-// O endereço lido na página: p.url() só muda quando o aviso do navegador chega ao teste.
+// Address read on page: p.url() only changes when browser notice reaches test.
 const endereco = (p) => p.evaluate(() => location.search);
 const LONGO = 'Trocar o checkout inteiro por um fluxo de uma página com cupom, frete e entrada pelo Google, sem perder o carrinho de quem não entrou';
 
@@ -28,11 +28,11 @@ test('colunas na ordem, cada tarefa na dela; Review e Segurança num cartão só
   assert.equal(larguras[0], 48); assert.equal(larguras[7], 48); assert.ok(Math.max(...larguras.slice(1, 7)) - Math.min(...larguras.slice(1, 7)) <= 1, larguras.join());
   assert.equal(await p.locator('[data-k=col-fila]').getAttribute('aria-expanded'), 'false'); assert.equal(await p.locator('[data-coluna=fila] em').textContent(), '2');
   assert.equal(await p.locator('#qa-resumo').innerText().then((x) => x.replace(/\s+/g, ' ')), '2 esperando você 3 andando 1 pronta');
-  // O tempo é sempre uma faixa, e só de quem está andando.
+  // Time always a range, only of who is going.
   assert.deepEqual(await p.locator('.qa-meta').allTextContents(), ['60 a 90 min', '15 a 30 min', '10 a 20 min']);
   assert.equal(await p.locator('.qa-tc[data-n="2"] [role=progressbar]').getAttribute('aria-valuenow'), '45');
   assert.equal(await p.locator('#qa-voltar').getAttribute('href'), '/conversa?agente=dev'); assert.equal(await p.title(), 'Quadro · Desenvolvedor');
-  // A barra lateral acende o agente do quadro, e não a Equipe.
+  // Sidebar lights board agent, not Team.
   const acesos = () => p.locator('.sb [aria-current]').evaluateAll((l) => l.map((x) => x.textContent.trim()));
   await p.waitForFunction(() => document.querySelector('.sb-ag-link[aria-current]')); assert.deepEqual(await acesos(), ['Desenvolvedor']);
   assert.deepEqual(estado.erros, []);
@@ -41,7 +41,7 @@ test('colunas na ordem, cada tarefa na dela; Review e Segurança num cartão só
 test('o cartão, o alto do popup e a trilha dizem o mesmo papel em todo estado, com o que o servidor manda', sem, async (t) => {
   const abre = (...etapas) => etapas.map((etapa) => ({ tipo: 'etapa', dados: { etapa, despacho: 'd' } })), fechou = (tipo) => ({ tipo, dados: { passou: true, bloqueantes: 0, despacho: 'd' } });
   const pergunta = { id: 'q', perguntas: [{ question: 'Q?', options: [{ label: 'Sim' }] }] }, pr = 'https://github.com/loja/loja-web/pull/1';
-  // [estado, etapa, onde o anel fica, quem, { eventos, acao, … }]
+  // [state, stage, where ring is, who, { eventos, acao, … }]
   const casos = [
     ['spec-para-aprovar', 'aprovacao', ['produto'], ['pm']], ['spec-para-aprovar', 'aprovacao', ['grill'], ['pm'], { nivel: 'normal', tamanho: 'pequeno', tipo: 'refactor' }],
     ['grill', 'grill', ['grill'], ['pm']], ['produto', 'produto', ['produto'], ['pm']], ['fazendo', 'design', ['design'], ['designer'], { eventos: abre('design') }],
@@ -95,7 +95,7 @@ test('nada sai da tela de 320 a 2560, claro e escuro, pt e en, com nomes longos 
     for (const w of [320, 390, 768, 1024, 1366, 1635, 1909, 2560]) { await p.setViewportSize({ width: w, height: 820 }); assert.deepEqual(await fora(), [], `${cards.length} em ${w}`); }
   }
   estado.cards = trinta; await p.reload(); await p.locator('[data-coluna=dev] .qa-tc').first().waitFor();
-  // Muitas numa coluna: ela rola por dentro, e a página não.
+  // Many in a column: it scrolls inside, page does not.
   assert.equal(await p.evaluate(() => document.documentElement.scrollHeight <= innerHeight), true);
   await abrirCartao(p, 8);
   for (const w of [320, 390, 768, 1024, 1635, 2560]) { await p.setViewportSize({ width: w, height: 820 }); assert.deepEqual(await fora(), [], `popup em ${w}`); assert.ok(await p.locator('.ta-pe .ta-bt').first().isVisible()); }
@@ -110,7 +110,7 @@ test('palavra comum não quebra no meio, com a barra lateral aberta ou recolhida
   const frases = [['pm', 'Understanding the request'], ['designer', 'Drawing the screen'], ['dev', 'Fixing what the Reviewer asked for'], ['reviewer', 'Checking the code and the security'], ['qa', 'Testing the acceptance criteria']];
   const cards = frases.map(([papel, frase], i) => tarefa(i + 1, 'fazendo', { titulo: 'Understanding accessibility requirements', papeis: [{ id: papel }], progresso: { pct: 40, corrigindo: false, frase } }));
   const { p } = await abrir(t, { cards, idioma: 'en' });
-  // As palavras que ocupam mais de uma linha dentro de um texto do cartão.
+  // Words taking more than one line inside a card text.
   const partidas = () => p.evaluate(() => [...document.querySelectorAll('.qa-tc h3 button,.qa-fr>span:last-child')].flatMap((e) => {
     const no = e.lastChild, r = document.createRange();
     return [...no.data.matchAll(/\S+/g)].filter((m) => { r.setStart(no, m.index); r.setEnd(no, m.index + m[0].length); return new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size > 1; }).map((m) => m[0]);
@@ -163,7 +163,7 @@ test('popup: abre no cartão inteiro, foco preso, troca de aba não muda o taman
 
 test('fechar limpa o endereço e o foco na mesma hora; abrir outra logo em seguida não a perde, e recarregar não reabre', sem, async (t) => {
   const { p, estado } = await abrir(t); await abrirCartao(p, 2);
-  // Tudo numa tarefa só do navegador, antes de o evento 'close' chegar.
+  // All in one browser task, before 'close' event arrives.
   assert.deepEqual(await p.evaluate(() => { document.querySelector('[data-k=fecha]').click(); return [location.search, document.activeElement.dataset.k]; }), ['?agente=dev', 'abre-2']);
   await abrirCartao(p, 2);
   await p.evaluate(() => { document.querySelector('[data-k=fecha]').click(); document.querySelector('[data-k="abre-1"]').click(); });
@@ -202,7 +202,7 @@ test('aprovar: o plano inteiro ao lado do botão, cru; a versão vai junto e a r
   estado.recusar = {}; estado.detalhes = {};
   await p.getByRole('button', { name: 'Aprovar', exact: true }).click(); await p.waitForFunction(() => document.querySelector('.ta-quem b')?.textContent === 'Dev');
   assert.deepEqual(estado.posts.map(([r, c]) => [r, c.versao]), [['plano-visto', 'v1'], ['aprovar', 'v1'], ['plano-visto', 'v2'], ['aprovar', 'v2']]);
-  await p.waitForFunction(() => document.querySelector('[data-coluna=dev] .qa-tc[data-n="5"]')); // o quadro atrás já andou
+  await p.waitForFunction(() => document.querySelector('[data-coluna=dev] .qa-tc[data-n="5"]')); // board behind already moved
   await p.keyboard.press('Escape'); assert.equal(await p.evaluate(() => document.activeElement.dataset.k), 'abre-5', 'o cartão mudou de coluna e o foco o acha');
 });
 
@@ -217,7 +217,7 @@ test('aprovar: o plano que muda com o popup aberto avisa e não se repinta; o Ap
   estado.detalhes[5].plano = plano('v2', 'novo'); await reler();
   assert.match(await p.locator('.ta-mudou[role=alert]').innerText(), /^O plano mudou\. Leia de novo antes de aprovar\.\s+Ver o plano novo$/); await foto(p, 'plano-mudou');
   assert.deepEqual([(await cru.textContent()).startsWith('velho 0'), await rolagem(), await aprovar.isDisabled(), vistas()], [true, onde, true, ['v1']]);
-  // Outra aba, o campo de pedir mudança e mais uma troca no meio: o aviso segue, e nada conta como visto.
+  // Another tab, ask-change field and another swap midway: notice goes on, nothing counts as seen.
   await p.locator('[data-k=aba-revisao]').click(); await p.locator('[data-k=aba-plano]').click(); await p.locator('[data-k=campo-produto]').click(); assert.equal(await p.locator('.ta-mudou').count(), 1); await p.getByRole('button', { name: 'Voltar', exact: true }).click();
   estado.detalhes[5].plano = plano('v3', 'terceiro'); await reler(); assert.deepEqual([await aprovar.isDisabled(), vistas()], [true, ['v1']]);
   await p.locator('[data-k=aba-revisao]').click(); await p.locator('[data-k=plano-novo]').click();
@@ -316,7 +316,7 @@ test('PR com achados pequenos: a faixa no pé, Arrumar antes manda o commit uma 
   await faixa.getByRole('button', { name: 'Mandar assim' }).click(); assert.equal(estado.posts.length, 0, 'o primeiro toque só pergunta');
   await faixa.getByRole('button', { name: 'Confirmar: mandar na main?' }).waitFor(); await foto(p, 'sobras-confirmar');
   await faixa.getByRole('button', { name: /Confirmar/ }).click(); await p.waitForTimeout(150); assert.deepEqual(estado.posts.at(-1), ['main', { numero: 40 }]);
-  // Recusada: o motivo fica no pé e os botões voltam.
+  // Refused: reason stays at bottom and buttons return.
   estado.recusar.arrumar = { status: 409, erro: 'A PR mudou desde que você viu. Confira de novo.' };
   await faixa.getByRole('button', { name: 'Arrumar antes' }).click(); await p.locator('.ta-erro').waitFor(); assert.match(await p.locator('.ta-erro').innerText(), /A PR mudou/);
   await p.waitForFunction(() => !document.querySelector('.ta-sobra button:disabled'));
@@ -326,18 +326,18 @@ test('PR com achados pequenos: a faixa no pé, Arrumar antes manda o commit uma 
   await p.waitForTimeout(2500);
   assert.deepEqual(estado.posts, [['arrumar', { numero: 40, commit: 'abc1234' }]], 'clique duplo manda uma vez');
   assert.deepEqual(estado.erros, []);
-  // Sem achado em aberto, o pé de hoje.
+  // Without open finding, today's bottom.
   const zero = await abrir(t, { cards: [pr()], detalhes: { 40: { ...detalhe40, sobras: null } }, largura: 1280, altura: 800 });
   await zero.p.evaluate(() => import('/tarefa-popup.mjs').then((m) => m.abrirTarefa(40))); await zero.p.locator('.ta-pe .ta-bt').first().waitFor();
   assert.equal(await zero.p.locator('.ta-sobra').count(), 0);
   assert.deepEqual(await zero.p.locator('.ta-pe .ta-bt').allInnerTexts(), ['Abrir a PR', 'Pedir ajuste', 'Mandar na main', 'Falar no chat']);
-  // Um só, em inglês.
+  // One only, in English.
   const en = await abrir(t, { cards: [pr()], detalhes: { 40: { ...detalhe40, sobras: { commit: 'abc1234', total: 1 } } }, idioma: 'en', largura: 390, altura: 844 });
   await en.p.evaluate(() => import('/tarefa-popup.mjs').then((m) => m.abrirTarefa(40))); await en.p.locator('.ta-sobra').waitFor();
   assert.match(await en.p.locator('.ta-sobra').innerText(), /1 small review finding is left[\s\S]*Fix them first[\s\S]*Send as is/);
 });
 
-// FOTOS_DO_QA=<pasta com as imagens de um card>: as fotos do teste saem com elas, em vez de um quadrado cinza.
+// FOTOS_DO_QA=<folder with a card's images>: test photos come with them, instead of grey square.
 const DO_QA = process.env.FOTOS_DO_QA, CINZA = '<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="800"><rect width="1280" height="800" fill="#888"/></svg>';
 const comFotos = (p) => p.route('**/api/esteira/print?*', (r) => { const nome = new URL(r.request().url()).searchParams.get('nome'); return DO_QA ? r.fulfill({ path: join(DO_QA, nome) }) : r.fulfill({ contentType: 'image/svg+xml', body: CINZA }); });
 test('fotos do teste: todas no popup, a grande abre por cima, as setas andam e Esc volta à grade sem fechar a tarefa', sem, async (t) => {

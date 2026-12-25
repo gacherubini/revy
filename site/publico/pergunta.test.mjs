@@ -60,13 +60,13 @@ test('a resposta que leva a pergunta: vai citada e volta em duas partes; o texto
   assert.deepEqual(lerCitada(t), { pergunta: 'O que mudar no post?', resposta: 'Reescrever' });
   assert.deepEqual(lerCitada(citarPergunta('Quais?', 'a\nb')), { pergunta: 'Quais?', resposta: 'a\nb' });
   for (const x of ['Reescrever', '> só a citação', '> a\n> b\n\nc', `> ${'x'.repeat(301)}\n\nc`, '', undefined]) assert.equal(lerCitada(x), null, String(x));
-  // Pergunta enorme: a citação é cortada e ainda acha a pergunta dela.
+  // Huge question: quote cut and still finds its question.
   const longa = `${'muito '.repeat(100)}longa?`, citada = citarPergunta(longa, 'sim');
   assert.ok(citada.length < 320);
   assert.equal(estadoDasPerguntas([{ role: 'assistant', texto: 'x', perguntas: [{ pergunta: longa, opcoes: ['Sim', 'Não'] }] }, { role: 'user', texto: citada }])[0].respondida, true);
 });
 
-// ---- o estado de cada pergunta, só pelas mensagens da conversa ----
+// ---- each question state, only by conversation messages ----
 const POST = { pergunta: 'O que mudar no post?', opcoes: ['Reescrever', 'Só o título', 'Cortar pela metade', 'Nada'] }, TROCO = { pergunta: 'No comentário 5, troco para "a gente"?', opcoes: ['Sim', 'Não'] };
 const ele = (texto, ...perguntas) => ({ role: 'assistant', texto, perguntas }), eu = (texto, mais) => ({ role: 'user', texto, ...mais });
 const resumo = (falas, o) => estadoDasPerguntas(falas, o).map((e) => (e.respondida ? `respondida:${e.escolhidas.join('+') || e.resposta}` : e.repetida ? 'repetida' : e.antiga ? 'antiga' : 'aberta'));

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ehFalhaDoGateway, falhaDefinitiva, fraseDaFalhaDefinitiva, nomeDoModelo } from './falha-do-modelo.mjs';
 
-// Os textos como cada motor os devolve (20 dez 2026): o OpenClaw sem e com o remendo do 410, o Claude Code e o corpo cru.
+// Texts as each engine returns (20 Dec 2026): OpenClaw without and with 410 patch, Claude Code and raw body.
 const OPENCLAW_410 = '⚠️ opencode-go/muse-ember-1.1-free request failed (request timed out, HTTP 410). This is usually temporary — try again shortly.';
 const OPENCLAW_REMENDADO = '⚠️ opencode-go/muse-ember-1.1-free request failed (model not found, HTTP 410).';
 const CLAUDE_CODE_410 = 'API Error: 410 {"error":{"message":"Model muse-ember-1.1-free has been deprecated. Use muse-ember-1.1 instead."}}';
@@ -44,7 +44,7 @@ test('frase de produto: diz o modelo que falhou e o que fazer; Claude só quando
   for (const f of [fraseDaFalhaDefinitiva(OPENCLAW_410, 'opencode-go/muse-ember-1.1', {}), fraseDaFalhaDefinitiva('API Error: 400 x', 'claude-code-deepseek', {})]) assert.doesNotMatch(f, /Claude|OpenClaw|OpenCode|HTTP|410|400/);
 });
 
-// Os textos do claude 2.1.354 quando a conta não tem o modelo pedido no --model.
+// claude 2.1.354 texts when account lacks the model asked in --model.
 test('Claude com versão: a frase diz qual falhou, também com o texto do próprio claude', () => {
   assert.equal(nomeDoModelo('claude-code:opus', {}), 'Claude Opus');
   assert.equal(nomeDoModelo('sonnet', {}), 'Claude Sonnet', 'o card roda perguntas, testes e revisão no alias');

@@ -1,4 +1,4 @@
-// Uma conversa que vai e volta entre os motores (o gateway e o Claude Code): cada um recebe, uma vez, o que foi dito com o outro.
+// A conversation going back and forth between engines (gateway and Claude Code): each gets, once, what was said with other.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -18,8 +18,8 @@ function pasta(t) {
 }
 const vezes = (texto, parte) => texto.split(parte).length - 1;
 
-// O painel inteiro que importa aqui: os dois motores sobre a mesma pasta, o banco (o que as rotas gravam) e as sessões, que
-// sobrevivem ao reinício. `reiniciar` cria os motores de novo, como o painel que sobe.
+// The whole dashboard that matters here: both engines over same folder, database (what routes write) and sessions, which
+// survive restart. `reiniciar` creates engines again, like dashboard starting.
 function painel(t) {
   const raiz = pasta(t), banco = [], sessoes = new Map(), noClaude = [], noGateway = [], proximo = { claude: [], gateway: [] };
   let sessaoNoGateway = false, cc, gw;

@@ -257,7 +257,7 @@ test('melhorar instruções: sessão nova a cada pedido, devolve só o texto e n
  assert.deepEqual(sync, [], 'nada vai para o git');
 });
 
-// Memória do projeto (peça 5): cada servidor sobe com env explícito e o módulo ligado no cliente.json.
+// Project memory (piece 5): each server starts with explicit env and module on in cliente.json.
 const HOJE = Date.parse('2026-10-29T15:00:00Z');
 async function memoriaFixture(t, { ligada = true } = {}) {
  const raiz = await fixture(t); await writeFile(join(raiz, '.env'), '');

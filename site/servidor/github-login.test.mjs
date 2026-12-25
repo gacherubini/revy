@@ -11,7 +11,7 @@ import { arquivoPessoas, arquivoIntegracoes } from '../../ops/comum/caminhos.mjs
 import { salvarContas } from '../../ops/conexoes/composio.mjs';
 import { definirSenha } from '../../ops/pessoas/senha.mjs';
 
-// gh de mentira: `status` responde ao `gh auth status`; o login é um processo com stdout que o teste escreve.
+// fake gh: `status` answers `gh auth status`; login is process whose stdout test writes.
 function ghFalso({ logado = false, instalado = true } = {}) {
   const chamadas = [], processos = [];
   const rodar = async (cmd, args, op) => {
@@ -64,7 +64,7 @@ test('login: devolve o código, aperta Enter, espera autorizar, liga o git e fic
   p.stderr.write('! First copy your one-time code: WDJB-MJHT\n');
   assert.deepEqual(await indo, { codigo: 'WDJB-MJHT', url: 'https://github.com/login/device' });
   assert.equal(p.entrada, '\n');
-  // Uma segunda chamada com o login em curso devolve o mesmo código, sem outro processo.
+  // Second call with login in progress returns same code, without another process.
   assert.deepEqual(await l.entrar(), { codigo: 'WDJB-MJHT', url: 'https://github.com/login/device' }); assert.equal(g.processos.length, 1);
   const esperando = l.esperar({ esperaMs: 5000 });
   g.logar(); p.emit('exit', 0);
@@ -130,11 +130,11 @@ test('rotas: estado das configurações e login do GitHub só para o dono, com C
   assert.deepEqual(pedidos, []);
   assert.deepEqual(await (await dono.post('/api/configuracoes/github/entrar')).json(), { codigo: 'WDJB-MJHT', url: 'https://github.com/login/device' });
   assert.deepEqual(await (await dono.post('/api/configuracoes/github/esperar')).json(), { estado: 'esperando' });
-  // Outra sessão do mesmo dono tem outra marca de sessão (o aviso do sino volta no próximo login).
+  // Another session of same owner has another session mark (bell notice returns on next login).
   const outra = await entrar('gustavo', 'senha-do-gustavo-123');
   const cfg2 = await (await fetch(url + '/api/configuracoes', { headers: { cookie: outra.cookie } })).json();
   assert.notEqual(cfg2.sessao, cfg.sessao);
-  // Quem deixou de ser dono: fora de tudo.
+  // Who stopped being owner: out of everything.
   const ana = await entrar('ana', 'senha-da-ana-123');
   await writeFile(arquivoPessoas(raiz), JSON.stringify({ gustavo: { dono: true }, ana: {} }));
   assert.equal((await fetch(url + '/api/configuracoes', { headers: { cookie: ana.cookie } })).status, 401);
@@ -144,8 +144,8 @@ test('rotas: estado das configurações e login do GitHub só para o dono, com C
   assert.deepEqual(pedidos, ['entrar', 'esperar']);
 });
 
-// O GitHub são dois acessos à mesma conta: o `gh` do Desenvolvedor e a conta GitHub da Composio dos agentes. As duas rotas
-// (o assistente e o app GitHub de Conexões) dizem o mesmo, sem token nenhum.
+// GitHub is two accesses to same account: Developer's `gh` and agents' Composio GitHub. Both routes
+// (assistant and Connections GitHub app) say same, without any token.
 test('rotas: o GitHub junta o gh e a conta GitHub da Composio, igual nas duas leituras e sem segredo', async (t) => {
   const falso = { estado: async () => ({ gh: true, logado: true, conta: 'dev-da-casa' }), entrar: async () => ({}), esperar: async () => ({}) };
   const env = { COMPOSIO_MCP_URL: 'https://connect.composio.dev/mcp', COMPOSIO_MCP_TOKEN: 'ck_segredo_do_teste' };

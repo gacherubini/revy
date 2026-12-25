@@ -15,7 +15,7 @@ test('fraseDoPasso: nova, legado e desconhecida', () => {
   assert.equal(fraseDoPasso('Usando o navegador'), 'Usando o navegador');
   assert.equal(fraseDoPasso('Usando a skill rotina-trabalho'), 'Usando a skill rotina-trabalho');
   assert.equal(fraseDoPasso(undefined), 'Trabalhando');
-  // Ajudantes: abrir e esperar têm frase própria e não são fonte do resumo.
+  // Helpers: opening and waiting have own sentence and are not summary source.
   assert.equal(fraseDoPasso('Esperando as partes'), 'Esperando as partes');
   assert.equal(fonteDoPasso('Esperando as partes'), null);
 });
@@ -104,7 +104,7 @@ test('anoteiDoTurno: uma linha por preferência, só de passo que deu certo, e n
 test('modeloDoPasso: o modelo na frente da tarefa do ajudante, para destacar; só no passo de delegar', () => {
   assert.deepEqual(modeloDoPasso({ rotulo: 'Delegando uma parte', detalhe: 'Haiku: Ler a pasta A' }), { modelo: 'Haiku', tarefa: 'Ler a pasta A' });
   assert.deepEqual(modeloDoPasso({ rotulo: 'Delegando uma parte', detalhe: 'DeepSeek: Comparar: A e B' }), { modelo: 'DeepSeek', tarefa: 'Comparar: A e B' });
-  // Tarefa com dois-pontos e sem modelo conhecido não vira modelo.
+  // Task with colon and no known model does not become model.
   assert.equal(modeloDoPasso({ rotulo: 'Delegando uma parte', detalhe: 'Leia: pasta A' }), null);
   assert.equal(modeloDoPasso({ rotulo: 'Lendo arquivos', detalhe: 'Haiku: x' }), null);
   assert.equal(modeloDoPasso({ rotulo: 'Delegando uma parte' }), null);

@@ -1,4 +1,4 @@
-// Telas Novo agente e Configurar no servidor de verdade; as escritas (POST) ficam numa rota interceptada, sem gateway.
+// New agent and Settings screens on real server; writes (POST) stay on intercepted route, without gateway.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
@@ -13,10 +13,10 @@ import { emMemoria } from '../../ops/aprovacao/autonomia-banco.mjs';
 import { criarServidor } from './server.mjs';
 
 const CHROME = encontrarChrome();
-// Um Chrome por arquivo e um contexto por teste: abrir o Chrome a cada teste era boa parte do tempo da checagem.
+// One Chrome per file and one context per test: opening Chrome per test was good part of check time.
 let navegador;
 test.after(async () => { await navegador?.close(); });
-// As variáveis da máquina que roda o teste acrescentariam contas (navegador); quem precisa delas passa `env`.
+// Test machine variables would add accounts (browser); who needs them passes `env`.
 for (const v of ['TS_MCP_URL', 'PLAYWRIGHT_MCP_EXTENSION_TOKEN', 'BRAIN_NAVEGADOR', 'BRAIN_NAVEGADOR_PERFIL']) delete process.env[v];
 const ROTINAS = { rotinas: [
   { id: 'r1', agente: 'financas', nome: 'Conferir faturas', quando: 'Todo dia às 18h', ligada: true },
@@ -32,11 +32,11 @@ async function subir(t, { caminho, largura = 1280, altura = 900, rotas, desenvol
   await mkdir(join(raiz, 'config'), { recursive: true }); await mkdir(join(raiz, 'estado'), { recursive: true }); await writeFile(join(raiz, '.env'), '');
   await writeFile(join(raiz, 'config', 'cliente.json'), JSON.stringify({ modulos: { pessoas: true, ...(desenvolvedor ? { desenvolvedor: true } : {}), ...(prospeccao ? { prospeccao: true } : {}) } }));
   await writeFile(join(raiz, relativo.pessoas), JSON.stringify({ ana: { dono: true } }));
-  // gmail_x é de outra pessoa: o agente a guarda, mas ela não está nas opções que a Ana pode dar.
+  // gmail_x is another person's: agent keeps it, but not in options Ana may give.
   await writeFile(arquivoComposioContas(raiz), JSON.stringify({ migrado: true, contas: { gmail_a: { toolkit: 'gmail', dona: 'ana', apelido: 'pessoal' }, gmail_x: { toolkit: 'gmail', dona: 'bia', apelido: 'da Bia' } } }));
   await writeFile(arquivoAgentes(raiz), JSON.stringify({ agentes: { financas: { nome: 'Finanças', personagem: 'financas', papel: 'Contadora', grupo: 'Trabalho', faz: 'Cuida do dinheiro.', instrucoes: 'Só leia.', modelo: 'openclaw', contas: ['gmail_a', 'gmail_x', 'navegador'], criadoEm: '2026-12-01T00:00:00.000Z' },
     desenvolvedor: { nome: 'Desenvolvedor', personagem: 'trabalho', faz: 'Leva um pedido até a PR.', instrucoes: '', contas: [], criadoEm: '2026-12-02T00:00:00.000Z', esteira: { repos: [{ repo: 'gustavocardoso/x', projeto: 'x' }] } },
-    vendas: { nome: 'Prospecção', personagem: 'prospeccao', faz: '', instrucoes: '', contas: [], criadoEm: '2026-12-03T00:00:00.000Z', prospeccao: {} } } })); // `repos` de antes de 11 dez: ignorado, sai no Salvar
+    vendas: { nome: 'Prospecção', personagem: 'prospeccao', faz: '', instrucoes: '', contas: [], criadoEm: '2026-12-03T00:00:00.000Z', prospeccao: {} } } })); // `repos` from before 11 Dec: ignored, leaves on Save
   await mkdir(join(raiz, 'estado', 'marcas', 'composio'), { recursive: true });
   await writeFile(join(raiz, 'estado', 'marcas', 'composio', 'github.svg'), '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12" fill="#000"/></svg>');
   definirSenha(raiz, 'ana', 'senha-da-ana-123');
@@ -47,7 +47,7 @@ async function subir(t, { caminho, largura = 1280, altura = 900, rotas, desenvol
   const [nome, valor] = entrada.headers.get('set-cookie').split(';')[0].split('=');
   navegador ??= await chromium.launch({ executablePath: CHROME, headless: true });
   const ctx = await navegador.newContext({ viewport: { width: largura, height: altura } });
-  // O contexto fecha antes do servidor; as conexões abertas caem para o close não esperar.
+  // Context closes before server; open connections drop so close does not wait.
   t.after(async () => { await ctx.close(); s.closeAllConnections(); await new Promise(r => s.close(r)); });
   await ctx.addCookies([{ name: nome, value: valor, url }]);
   if (escuro) await ctx.addInitScript(() => { localStorage.setItem('revy-tema', 'dark'); });
@@ -79,7 +79,7 @@ test('Configurar: Salvar manda só o texto que mudou; a conta que sumiu aparece 
   assert.deepEqual(await Promise.all(['nome', 'papel', 'grupo', 'faz', 'instrucoes'].map((c) => p.locator(`[data-af=${c}]`).getAttribute('maxlength'))), ['40', '20', '30', '160', '4000']);
   assert.equal(await p.locator('[data-af=instrucoes]').inputValue(), 'Só leia.');
   assert.equal(await p.locator('#salvar').isDisabled(), true); assert.equal(await p.locator('#salvar').textContent(), 'Salvo');
-  // gmail_x é de outra pessoa: a regra única já o tira da lista; o navegador sumiu desta instalação.
+  // gmail_x is another person's: single rule already takes it off list; browser vanished from this installation.
   await p.locator('#app-navegador').click();
   const sumiu = p.locator('#dlg-contas li.desconectada');
   assert.equal(await sumiu.count(), 1); assert.match(await sumiu.textContent(), /Desconectada/);
@@ -164,7 +164,7 @@ test('Configurar o Desenvolvedor: as etapas ficam em "Como ele trabalha", sem Re
   const nota = await p.locator('.es-nota').textContent();
   assert.match(nota, /qualquer comando/);
   assert.doesNotMatch(nota, /VPS|sandbox|shell/i, 'aviso em palavras do dono');
-  // Cada etapa diz o que faz; os nomes das skills (ids) ficam em "Detalhes", fechado.
+  // Each stage says what it does; skill names (ids) stay in "Details", closed.
   assert.equal(await p.locator('.esteira-config .es-skills').count(), 0, 'sem lista de ids na linha da etapa');
   assert.equal(await p.locator('.esteira-config details.es-detalhes:not([open]) > summary').textContent(), 'Detalhes');
   assert.match(await p.locator('.esteira-config details.es-detalhes').textContent(), /grilling/);
@@ -250,8 +250,8 @@ test('Configurar: contas especiais com nome claro, Navegador com a marca do Chro
   assert.equal(await p.locator('#app-navegador .brand-chip svg').count(), 1);
 });
 
-// Telegram de um agente qualquer: o mesmo painel da Revy (telegram-conexao.mjs), na janela que o botão da cena abre. As rotas do
-// bot ficam falsas (o estado lembra o que conectar, parear e desconectar fizeram). Token, QR e código são falsos.
+// Telegram of any agent: same Revy panel (telegram-conexao.mjs), in window the scene button opens. Bot routes
+// fake (state remembers what connect, pair and disconnect did). Token, QR and code fake.
 const TOKEN = '123456789:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
 const QR = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 29 29"><path fill="#fff" d="M0 0h29v29H0z"/><path d="M4 4h7v7H4zM18 4h7v7h-7zM4 18h7v7H4zM14 14h3v3h-3z"/></svg>';
 const BOT = { usuario: 'financas_k3f9_bot', link: 'https://t.me/financas_k3f9_bot' };
@@ -286,15 +286,15 @@ function botFalso({ bot = null, conectado = bot !== null, conectar = null, falta
 const tgDe = async (p) => { await p.locator('#abre-telegram').click(); return p.locator('#dlg-canal #telegram'); };
 
 test('Telegram de qualquer agente: o botão na cena abre o mesmo painel da Revy; Conectar mostra o BotFather, manda o token e fica conectado com o QR', { skip: !CHROME, timeout: 60000 }, async t => {
-  // O servidor de antes mandava `quem` no estado; a tela não mostra essa lista nem se ela vier.
+  // Old server sent `quem` in state; screen does not show this list even if it comes.
   const falso = botFalso({ extra: { quem: [{ pessoa: 'ana', nome: 'Ana', temTelegram: true }] } });
   const { p } = await subir(t, { caminho: '/agente?id=financas', rotas: falso.rotas });
   const tg = await tgDe(p);
   await tg.getByRole('heading', { name: 'Converse com Finanças pelo Telegram' }).waitFor();
-  // Todo agente comum tem também o número próprio (WhatsApp), o mesmo painel da Revy; a janela mostra um canal de cada vez.
+  // Every common agent also has own number (WhatsApp), same Revy panel; window shows one channel at a time.
   assert.equal(await p.locator('#canais [data-canal]').count(), 2, 'Telegram e WhatsApp, como na Revy');
   assert.equal(await p.locator('#dlg-canal .canal:visible').count(), 1);
-  // O texto não supõe gênero do agente.
+  // Text assumes no agent gender.
   assert.doesNotMatch(await tg.textContent(), /\bdela\b|\bdele\b|\bela\b|\bele\b/);
   await tg.getByRole('button', { name: 'Conectar', exact: true }).click();
   const passos = tg.locator('.cn-passos > li');
@@ -324,7 +324,7 @@ test('Telegram de qualquer agente: o botão na cena abre o mesmo painel da Revy;
   await p.waitForFunction(() => document.querySelector('#telegram img.canal-qr')?.naturalWidth > 0);
   assert.equal(await p.locator('.toast').textContent(), 'Conectado');
   assert.equal(await p.locator('#abre-telegram small').textContent(), 'Conectado', 'o botão da cena acompanha');
-  // O token não fica na página: nem no campo (que sumiu), nem no HTML.
+  // Token does not stay on page: neither in field (gone), nor in HTML.
   assert.equal(await p.evaluate((tk) => document.documentElement.outerHTML.includes(tk) || [...document.querySelectorAll('input')].some((i) => i.value.includes(tk)), TOKEN), false);
   assert.doesNotMatch(await tg.textContent(), /Quem fala por ali|sem Telegram/);
 });
@@ -435,7 +435,7 @@ test('Telegram: a leitura que falha oferece "Tentar de novo"; com o módulo desl
   await tg.locator('.canal-selo', { hasText: 'Conectado' }).waitFor();
   const desligado = await subir(t, { caminho: '/agente?id=financas' });
   await desligado.p.waitForFunction(() => performance.getEntriesByType('resource').some((e) => new URL(e.name).pathname === '/api/agentes/telegram'));
-  // Sem o Telegram, o botão dele some; fica o do WhatsApp, que todo agente comum pode ligar (como na Revy).
+  // Without Telegram its button vanishes; WhatsApp stays, which any common agent may turn on (as Revy).
   await desligado.p.locator('#abre-telegram').waitFor({ state: 'hidden' });
   assert.equal(await desligado.p.locator('#abre-whatsapp').isVisible(), true);
 });
@@ -451,15 +451,15 @@ test('Telegram a 390 e a 1440: sem rolagem horizontal no passo do BotFather nem 
     await tg.getByRole('button', { name: 'Conectar', exact: true }).click();
     await tg.locator('.canal-selo', { hasText: 'Conectado' }).waitFor();
     m = await largo(); assert.ok(m.sw <= m.vw && m.r <= m.vw, `${largura}: conectado passa da tela`);
-    // No celular o QR some (não dá para ler a própria tela) e fica o botão que abre o Telegram.
+    // On phone QR vanishes (cannot read own screen) and button opening Telegram stays.
     assert.equal(await tg.locator('img.canal-qr').isVisible(), largura > 760);
     assert.equal(await tg.getByRole('link', { name: 'Abrir no Telegram' }).isVisible(), largura < 760);
   }
 });
 
-// ---- Espera: esqueleto nas telas que carregam e anel com a etapa em criar, salvar e apagar. ----
+// ---- Waiting: skeleton on loading screens and ring with stage on create, save and delete. ----
 const segurar = () => { let soltar; const segura = new Promise((r) => { soltar = r; }); return { segura, soltar }; };
-// A rota de andamento devolve a etapa que o teste escolher (`etapa.atual`).
+// Progress route returns stage test picks (`etapa.atual`).
 const andamento = (ctx, etapa) => ctx.route((u) => u.pathname === '/api/agentes/andamento', (r) => r.fulfill({ json: { etapa: etapa.atual } }));
 const vaza = (p) => p.evaluate(() => document.documentElement.scrollWidth > innerWidth);
 
@@ -474,16 +474,16 @@ test('Espera: cada tela mostra o esqueleto, ocupada, até os dados chegarem; dep
     ['/pessoas', '/api/pessoas', '#elenco li'],
     ['/perfil', '/api/perfil', '#p-nome'],
   ];
-  // O esqueleto é da primeira visita: com a leitura guardada (pegar-rapido.mjs) a tela abre já com os dados.
-  // Limpa de uma imagem do painel, sem script: a barra da tela anterior ainda podia guardar o /api/perfil depois da limpeza, e o Meu
-  // perfil abria pronto. Limpar por fora (Storage.clearDataForOrigin) prende o service worker, e a tela seguinte não abre.
+  // Skeleton is first visit's: with read cached (pegar-rapido.mjs) screen opens with data.
+  // Cleaned from a dashboard image, without script: previous screen bar could still store /api/perfil after cleanup, and My
+  // profile opened ready. Cleaning from outside (Storage.clearDataForOrigin) holds service worker, and next screen does not open.
   const esquecer = async () => { await p.goto(url + '/icone-192.png'); await p.evaluate(async () => { for (const k of await caches.keys()) await caches.delete(k); }); };
   for (const [caminho, dados, pronto, osso = '.carrega[aria-busy=true] > .osso-tela'] of TELAS) {
     await esquecer();
     const { segura, soltar } = segurar(), pega = (u) => u.pathname === dados;
     await p.route(pega, async (r) => { await segura; await r.fallback(); });
     await p.goto(url + caminho, { waitUntil: 'commit' });
-    // Falhou de vez em quando no CI sem dizer em qual tela: o erro leva a tela e o que ela mostrava.
+    // Failed now and then in CI without saying which screen: error carries screen and what it showed.
     await p.locator(osso).first().waitFor().catch(async (e) => { throw new Error(`${caminho}: sem esqueleto em ${p.url()}: ${await p.evaluate(() => JSON.stringify({ ocupadas: document.querySelectorAll('[aria-busy=true]').length, guardado: [...document.querySelectorAll('.carrega')].map((x) => x.outerHTML.slice(0, 160)), texto: document.body?.innerText.slice(0, 300) }))}`, { cause: e }); });
     assert.equal(await vaza(p), false, `${caminho}: o esqueleto vaza a 390`);
     soltar();
@@ -499,7 +499,7 @@ test('Espera: cada tela mostra o esqueleto, ocupada, até os dados chegarem; dep
   assert.equal(await p.locator('.osso-tela:visible').count(), 0);
 });
 
-// O esqueleto tem o mesmo desenho da tela: a página não pula quando os dados chegam.
+// Skeleton has same drawing as screen: page does not jump when data arrives.
 for (const largura of [1280, 390]) test(`Espera: o esqueleto do Configurar a ${largura} começa onde o personagem vai ficar`, { skip: !CHROME, timeout: 60000 }, async t => {
   const { segura, soltar } = segurar();
   const { p } = await subir(t, { caminho: '/perfil', largura, altura: largura === 390 ? 844 : 900, rotas: (ctx) => ctx.route((u) => u.pathname === '/api/agentes', async (r) => { await segura; await r.fallback(); }) });
@@ -591,13 +591,13 @@ test('Configurar: Papel e Grupo vêm preenchidos e salvam; a Revy não tem o cam
   assert.equal(await revy.p.getByLabel('Grupo').count(), 0);
 });
 
-// Novo agente (23 dez 2026): dois passos na mesma grade.
+// New agent (23 Dec 2026): two steps on same grid.
 const passo2 = (p) => p.getByRole('button', { name: 'Contas e raciocínio' }).click();
 const criarNo = async (p) => { if ((await p.locator('#criar').textContent()) === 'Avançar') await p.locator('#criar').click(); await p.locator('#criar').click(); };
 const ENV_IA = { OPENCODE_API_KEY: 'x' };
 
-// O desenho grande é o mesmo <img> de um personagem para o outro, e o navegador pinta o antigo até o novo chegar. A cada
-// quadro: ou ele está escondido, ou é o do personagem marcado, já inteiro. `vigiar` anota o que fugir disso.
+// The big drawing is the same <img> from one character to another, and browser paints old until new arrives. Each
+// frame: either hidden, or is of checked character, already whole. `vigiar` notes what escapes.
 const vigiar = (p, grupo) => p.evaluate((grupo) => {
   window.__fora = [];
   const olhar = () => {
@@ -610,14 +610,14 @@ const vigiar = (p, grupo) => p.evaluate((grupo) => {
   document.addEventListener('click', olhar);
 }, grupo);
 const chegou = (p, id) => p.waitForFunction((id) => { const i = document.querySelector('#boneco'); return i.complete && i.naturalWidth > 0 && getComputedStyle(i).visibility !== 'hidden' && i.src.endsWith(`/${id}.png`); }, id);
-// Atraso desigual por personagem: quem foi pedido antes pode chegar depois.
+// Uneven delay per character: who was asked first may arrive later.
 const atrasar = (falhas = {}) => async (ctx) => {
   let n = 0;
   await ctx.route(/\/personagens\/[a-z]+\.png$/, async (r) => {
     const id = r.request().url().match(/([a-z]+)\.png$/)[1];
     if (falhas[id] > 0) { falhas[id] -= 1; return r.abort(); }
     await new Promise((ok) => setTimeout(ok, 60 + ((n += 1) * 173) % 420));
-    await r.continue().catch(() => {});   // o navegador já desistiu deste
+    await r.continue().catch(() => {});   // browser already gave up on this one
   });
 };
 
@@ -667,7 +667,7 @@ test('Novo: escolher personagem, escrever e criar manda o texto inteiro, a prime
   await p.getByLabel('Nome').fill('Compras');
   await p.getByLabel('O que ele deve fazer?').fill('Cuida das compras da casa. Pergunta antes de gastar.\nNunca compra sozinho.');
   await criarNo(p);
-  await p.waitForURL(/\/conversa\?agente=vendas$/); // o id vem da rota interceptada
+  await p.waitForURL(/\/conversa\?agente=vendas$/); // id comes from intercepted route
   assert.ok(posts[0].csrf);
   const { pedido, ...corpo } = posts[0].corpo;
   assert.match(pedido, /^[A-Za-z0-9-]{8,64}$/);
@@ -765,7 +765,7 @@ test('Novo: modelos prontos: Desenvolvedor e Prospecção só com o módulo; esc
   const todos = await subir(t, { caminho: '/agentes/novo', prospeccao: true });
   await todos.p.locator('#moldes-abrir').click();
   assert.deepEqual((await todos.p.locator('.an-molde').allTextContents()).slice(0, 4), ['Desenvolvedor', 'Prospecção', 'Nutricionista', 'Secretária']);
-  // Com todos os modelos, a janela mostra a lista inteira no computador e não rola de lado no celular.
+  // With all models, window shows whole list on computer and does not scroll sideways on phone.
   const lista = () => todos.p.locator('#moldes').evaluate((l) => ({ alto: l.scrollHeight - l.clientHeight, lado: l.scrollWidth - l.clientWidth, corta: [...l.children].filter((b) => b.scrollWidth > b.clientWidth).map((b) => b.textContent) }));
   assert.deepEqual(await lista(), { alto: 0, lado: 0, corta: [] });
   await todos.p.setViewportSize({ width: 390, height: 844 });
@@ -790,7 +790,7 @@ test('Novo: modelos prontos: Desenvolvedor e Prospecção só com o módulo; esc
   assert.equal(nomes[0], 'Nutricionista'); assert.equal(nomes.includes('Desenvolvedor'), false); assert.equal(nomes.includes('Prospecção'), false);
   await p.locator('.an-molde', { hasText: 'Secretária' }).click();
   await passo2(p);
-  // A Ana tem o Gmail e nenhuma agenda: o Gmail entra e a agenda aparece como o que falta conectar.
+  // Ana has Gmail and no calendar: Gmail enters and calendar shows as what remains to connect.
   assert.equal(await p.locator('.an-conta:not(.falta)').count(), 1);
   assert.equal(await p.locator('.an-conta.falta span:last-child').textContent(), 'Conectar Google Agenda');
   await criarNo(p); await p.waitForURL(/\/conversa\?agente=/);
@@ -889,7 +889,7 @@ test('Novo: prints', { skip: !CHROME || !FOTOS, timeout: 180000 }, async t => {
   }
 });
 
-// "Melhorar com IA" (melhorar-texto.mjs): a rota do modelo é interceptada; `pedidos` guarda o que a tela mandou e `fila` as respostas na ordem.
+// "Improve with AI" (melhorar-texto.mjs): model route intercepted; `pedidos` keeps what screen sent and `fila` answers in order.
 const SUGESTAO = {
   faz: 'Conta as calorias do meu dia e me ajuda a chegar no shape que quero.',
   instrucoes: 'Quando eu mandar foto ou descrição de um prato, estime as calorias e as proteínas e diga o quanto confia na conta.\n\nTodo dia:\n- some o que comi e me mostre quanto falta para a meta\n- às 21h, resuma o dia em 3 linhas\n\nAntes de começar, pergunte meu peso, altura, objetivo e o que não como.\nNão prometa resultado e não troque orientação de nutricionista ou médico.\nSe eu pedir uma dieta muito restritiva, avise do risco.',
@@ -902,7 +902,7 @@ function iaFalsa(...fila) {
     pedidos.push({ csrf: r.request().headers()['x-painel-csrf'], corpo: r.request().postDataJSON() });
     const item = fila.length > 1 ? fila.shift() : fila[0] ?? { json: SUGESTAO };
     if (item.segura) await item.segura;
-    await r.fulfill({ status: item.status ?? 200, json: item.json ?? SUGESTAO }).catch(() => {}); // cancelado: a rota já caiu
+    await r.fulfill({ status: item.status ?? 200, json: item.json ?? SUGESTAO }).catch(() => {}); // cancelled: route already dropped
   }) };
 }
 const valores = (p) => p.locator('[data-af=faz], [data-af=instrucoes]').evaluateAll((l) => l.map((e) => e.value));
@@ -1023,7 +1023,7 @@ test('Melhorar a 390: espera e sugestão sem rolagem lateral, com alvos de 44px 
   assert.ok(longo.h <= 360 && longo.sh > longo.h && longo.sw <= longo.w && longo.tab === 0, JSON.stringify(longo));
 });
 
-// "Age sozinho" com o servidor de verdade: a senha de quem pede liga, a errada não, e o limite de tentativas aparece na pergunta.
+// "Acts on its own" with real server: asker password turns on, wrong one not, and attempt limit shows in question.
 test('Configurar: Age sozinho nasce desligado, só liga com a senha e desliga na hora; a tela de criar não oferece', { skip: !CHROME, timeout: 60000 }, async t => {
   const pedidos = [], rotas = async (ctx) => { await ctx.route('**/api/agentes/autonomia', (r) => { pedidos.push(r.request().postDataJSON()); r.continue(); }); };
   const { p, posts } = await subir(t, { caminho: '/agente?id=financas', largura: 1440, altura: 1000, rotas });

@@ -1,4 +1,4 @@
-// O provedor por assinatura grava `cost.total: 0`: o gasto do turno no gateway sai dos tokens da transcrição, pela tabela do Consumo.
+// Subscription provider writes `cost.total: 0`: gateway turn spend comes from transcript tokens, by Consumption table.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';

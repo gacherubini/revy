@@ -1,5 +1,5 @@
-// Barra lateral do painel (trilho.html encaixado por pagina()): o HTML entregue tem as seções de hoje, com as mesmas
-// regras de quem vê o quê, o pé com limites e a pessoa, o menu da pessoa de hoje e o sino fora da barra.
+// Dashboard sidebar (trilho.html fitted by pagina()): delivered HTML has today's sections, same
+// who-sees-what rules, bottom with limits and person, today's person menu and bell outside bar.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
@@ -17,7 +17,7 @@ async function subir(t, { modulos = {}, ocultar } = {}) {
   const raiz = await mkdtemp(join(tmpdir(), 'barra-painel-')); t.after(() => rm(raiz, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
   await mkdir(join(raiz, 'config'), { recursive: true }); await mkdir(join(raiz, 'estado'), { recursive: true }); await writeFile(join(raiz, '.env'), '');
   await writeFile(join(raiz, 'config', 'cliente.json'), JSON.stringify({ modulos, ...(ocultar ? { ocultar } : {}) }));
-  // Colaborador não tem senha: como em acesso-papel.test.mjs, a Ana entra como dona e perde o papel com a sessão aberta.
+  // Collaborator has no password: as in acesso-papel.test.mjs, Ana enters as owner and loses role with session open.
   await writeFile(arquivoPessoas(raiz), JSON.stringify({ gustavo: { dono: true }, ana: { dono: true } }));
   definirSenha(raiz, 'gustavo', 'senha-do-dono-123'); definirSenha(raiz, 'ana', 'senha-da-ana-123');
   const s = criarServidor({ raiz, senha: 'x', sincronizar: () => ({ status: 'ok' }), pausaSync: 0, env: {} });
@@ -46,11 +46,11 @@ test('dono: a barra tem Equipe, Conexões e Mapa (Rotinas só com o módulo), No
   assert.match(b, /id="sb-nova"[^>]*>[\s\S]*Nova conversa[\s\S]*Ctrl K/);
   assert.match(b, /id="sb-recolher"/);
   assert.match(b, /class="sb-agentes"/);
-  // O pé: os limites e a pessoa, que abre o menu de hoje.
+  // Bottom: limits and person, who opens today's menu.
   assert.match(b, /class="sb-pe"[\s\S]*id="limites"[\s\S]*id="eu-botao"[^>]*aria-controls="eu-menu"/);
   assert.doesNotMatch(b, /<input|type="search"|Buscar/);
   assert.doesNotMatch(b, /data-s="(conversa|avisos|skills|memoria)"|Avisos/);
-  // O sino fica fora da barra, com a marcação de hoje, e o menu da pessoa também.
+  // Bell stays outside bar, with today's markup, and person menu too.
   assert.match(html, /<\/aside>[\s\S]*id="notif-botao"/);
   assert.doesNotMatch(b, /notif-botao|id="eu-menu"/);
   assert.deepEqual(menu(html), ['perfil', 'pessoas', 'projetos', 'memoria', 'ajustes', 'configuracoes', 'tela', 'monitor']);

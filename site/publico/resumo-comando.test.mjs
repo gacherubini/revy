@@ -4,7 +4,7 @@ import { resumirComando } from './resumo-comando.mjs';
 
 const r = (cmd) => { const x = resumirComando(cmd); return x.detalhe ? `${x.frase} · ${x.detalhe}` : x.frase; };
 
-// Comandos reais dos traces da VPS (~/.openclaw/passos/*.jsonl, 19 dez 2026), do Desenvolvedor e da Revy.
+// Real commands from VPS traces (~/.openclaw/passos/*.jsonl, 19 Dec 2026), of Developer and Revy.
 const CASOS = [
   ['node --test ops/comum/util.test.mjs 2>&1 | tail -12', 'Rodando testes · util.test.mjs'],
   ['node --test a.test.mjs b.test.mjs c.test.mjs', 'Rodando testes · 3 arquivos'],
@@ -42,7 +42,7 @@ const CASOS = [
   ["systemctl --user --no-pager --plain status brain-gateway 2>/dev/null | head -6; echo ---; journalctl --user -u brain-gateway --since \"12:17\" --no-pager 2>/dev/null | tail -30", 'Olhando o servidor'],
   ['sleep 20; systemctl --user --no-pager --plain status brain-gateway 2>/dev/null | head -8', 'Olhando o servidor'],
   ['cd /home/gustavo/repos/.worktrees/brain-motor/baa57f53', 'Entrando na pasta · baa57f53'],
-  // Desconhecido: o primeiro comando, sem redirecionamento nem pipe, cortado.
+  // Unknown: first command, without redirect or pipe, cut.
   ["openclaw mcp status 2>&1 | head -60; echo ===; openclaw mcp probe composio_gustavo 2>&1 | head -60", 'Rodando um comando · openclaw mcp status'],
   ['cd ~/servicos/acme-site/prospeccao && node wa.mjs status; echo "==== logs ===="; ls -lt dados/agente-log/*.log | head -5', 'Rodando um comando · node wa.mjs status'],
   ['date -u +"%Y-%m-%dT%H:%M:%SZ"', 'Rodando um comando · date -u +"%Y-%m-%dT%H:%M:%SZ"'],

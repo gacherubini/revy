@@ -1,5 +1,5 @@
-// Ligar e desligar o canal WhatsApp da Revy pela tela. O npm e o gateway são falsos (`comando`, `regenerar`, `reiniciar`) e o
-// canal responde o que o teste manda: nenhum teste instala plugin, reinicia serviço nem fala com o WhatsApp.
+// Turn Revy WhatsApp channel on and off by screen. npm and gateway are fake (`comando`, `regenerar`, `reiniciar`) and
+// channel answers what test says: no test installs plugin, restarts service or talks to WhatsApp.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, readFile, rm } from 'node:fs/promises';
@@ -20,7 +20,7 @@ async function fixture(t, { pessoas = PESSOAS, cliente = CLIENTE } = {}) {
 }
 const ler = (raiz, rel) => readFile(join(raiz, rel), 'utf8');
 
-// npm/gateway falsos: `saidas` troca a resposta de um comando; `travar` segura um comando até soltar.
+// fake npm/gateway: `saidas` swaps a command reply; `travar` holds command until released.
 function montar(raiz, { versao = 'OpenClaw 2026.9.6 (eb377ac)', instalado = false, saidas = {}, estados = ['desconectado'], reinicio = [{ nome: 'gateway', subiu: true }], regenerarFalha = 0, prazos = { gateway: 40, consulta: 1 }, desconectar } = {}) {
   const ordem = [], comandos = []; let falhas = regenerarFalha, i = 0, soltar;
   const comando = async (args) => {
@@ -128,7 +128,7 @@ test('config recusada: arquivos byte a byte como antes, config gerada de novo, o
   assert.deepEqual(await acabar(m.ligacao), { estado: 'falhou', erro: ERROS.gateway });
   assert.deepEqual([await ler(raiz, 'config/pessoas.json'), await ler(raiz, 'config/cliente.json')], antes);
   assert.deepEqual(m.ordem.filter((x) => x === 'regenerar' || x === 'reiniciar'), ['regenerar', 'regenerar']); assert.deepEqual(m.gravados, []);
-  // e dá para tentar de novo
+  // and can retry
   m.ligacao.ligar({ numero: '51999990000', gravar: m.gravar }); assert.deepEqual(await acabar(m.ligacao), { estado: 'pronto' });
 });
 
@@ -180,7 +180,7 @@ test('desligar: logout, módulo desligado, regenera e reinicia; o número fica g
   assert.deepEqual(JSON.parse(await ler(raiz, 'config/cliente.json')), { modulos: { whatsapp: false, pessoas: true } });
   assert.equal(JSON.parse(await ler(raiz, 'config/pessoas.json')).ana.numero, '+5551999990000');
   assert.deepEqual(m.gravados, [['config/cliente.json']]);
-  // de novo: já desligado, nada a fazer
+  // again: already off, nothing to do
   const m2 = montar(raiz); const de_novo = await m2.ligacao.desligar({ pessoa: 'ana', gravar: m2.gravar });
   assert.equal(de_novo.estado, 'desligado'); assert.deepEqual(m2.ordem, []);
 });
@@ -201,7 +201,7 @@ test('desligar com o canal sem plugin ("indisponivel"): não há o que deslogar,
   assert.equal(await ler(raiz, 'config/cliente.json'), antes); assert.deepEqual(m.ordem, ['regenerar', 'regenerar']);
 });
 
-// ---- Um número por agente: o mesmo ligar e desligar, com um agente de id inventado ----
+// ---- One number per agent: same on and off, with invented-id agent ----
 const AG = 'zq-teste';
 const fichaZap = (extra = {}) => ({ nome: 'Zq Teste', personagem: 'ideias', faz: '', instrucoes: '', contas: [], ...extra });
 async function comAgentes(t, agentes, pessoas = { ana: { dono: true, telegram: { id: 1000000001 } } }) {
@@ -223,7 +223,7 @@ test('agente: ligar grava o número do dono e a chave na ficha (não o módulo d
   assert.equal(JSON.parse(await ler(raiz, 'config/agentes.json')).agentes[AG].whatsapp, true);
   assert.deepEqual(JSON.parse(await ler(raiz, 'config/cliente.json')), CLIENTE);
   assert.deepEqual(m.gravados, [['config/pessoas.json', 'config/agentes.json']]);
-  // espera até a conta do agente aparecer (indisponivel não serve)
+  // waits until agent account appears (indisponivel does not serve)
   assert.deepEqual(contas, [`agente-${AG}`, `agente-${AG}`]);
 });
 

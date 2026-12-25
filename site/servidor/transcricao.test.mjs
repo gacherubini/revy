@@ -59,7 +59,7 @@ test('transcrição vazia pede para gravar de novo e texto enorme é cortado', a
   assert.equal((await transcrever(pedido, { ambiente: AMBIENTE, buscar: groq({ text: 'a'.repeat(9000) }) })).length, 4000);
 });
 
-// A rota do painel: mesma proteção das outras rotas de escrita, e só o texto volta.
+// Dashboard route: same protection as other write routes, and only text returns.
 async function subir(t, audio) {
   const { mkdtempSync, mkdirSync, writeFileSync } = await import('node:fs');
   const { tmpdir } = await import('node:os');

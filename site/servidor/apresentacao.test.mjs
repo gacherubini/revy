@@ -1,5 +1,5 @@
-// O agente novo se apresenta: a marca "falta se apresentar", a primeira fala escondida (só uma vez, nos dois motores) e a
-// proposta de rotina que o agente escreve na fala (bloco ```rotina) virando proposta na fila, ligada ao agente.
+// New agent introduces itself: "not yet introduced" mark, hidden first talk (only once, both engines) and
+// routine proposal agent writes in talk (```rotina block) becoming queue proposal, tied to agent.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
@@ -126,7 +126,7 @@ test('bloco rotina na fala vira proposta pendente do agente (sem criar nada), um
   assert.match(l.pendentes[0].quandoTexto, /8/);
   assert.deepEqual(l.criadas, []);
   assert.deepEqual((await (await s.get('/api/agentes/rotinas?id=antigo')).json()).pendentes, []);
-  // Decidir pela rota que o sino usa tira da lista do agente e a rotina aparece como criada.
+  // Deciding by bell route removes from agent list and routine appears as created.
   assert.equal((await s.post('/api/fila/aprovar', { id: fila[0].id })).status, 200);
   const depois = await (await s.get('/api/agentes/rotinas?id=novo')).json();
   assert.deepEqual(depois.pendentes, []); assert.equal(depois.criadas.length, 1); assert.equal(depois.criadas[0].nome, 'Notícias de IA');
@@ -148,8 +148,8 @@ test('bloco rotina malformado não propõe nada, no agente nem na Revy', async (
   assert.equal((await pendentes(s.raiz)).length, 0);
 });
 
-// Agentes iguais: a Revy também escreve o bloco. A rotina dela roda com shell, então o bloco segue o mesmo caminho do
-// propor_cron dela: proposta pendente, sem `agente`, que só o Criar do dono (a aprovação da fila) cria. Nada é criado direto.
+// Equal agents: Revy writes block too. Its routine runs with shell, so block follows same path as its
+// propor_cron: pending proposal, without `agente`, which only owner Create (queue approval) creates. Nothing created directly.
 test('bloco rotina na conversa da Revy vira proposta pendente da Revy; só a aprovação da fila cria', async (t) => {
   const s = await subir(t, { resposta: () => `Posso deixar isso rodando.\n\n${ROTINA}` });
   assert.equal((await s.post('/api/agente/mensagem', { conversa: ID(10), texto: 'me mande as notícias' })).status, 200);
@@ -160,7 +160,7 @@ test('bloco rotina na conversa da Revy vira proposta pendente da Revy; só a apr
   const antes = await (await s.get('/api/agentes/rotinas?id=revy')).json();
   assert.equal(antes.pendentes.length, 1); assert.deepEqual(antes.criadas, []);
   assert.deepEqual((await (await s.get('/api/agentes/rotinas?id=novo')).json()).pendentes, [], 'a proposta da Revy não aparece no agente');
-  // A mesma proposta de novo não duplica (igual à do propor_cron que já espera).
+  // Same proposal again does not duplicate (equal to propor_cron one already waiting).
   await s.post('/api/agente/mensagem', { conversa: ID(10), texto: 'de novo' });
   assert.equal((await pendentes(s.raiz)).length, 1);
   assert.equal((await s.post('/api/fila/aprovar', { id: fila[0].id })).status, 200);
@@ -173,7 +173,7 @@ test('o formato dos blocos vai só na mensagem enviada ao agente pelo painel, n�
   await s.post('/api/agente/mensagem', { conversa: ID(11), agente: 'antigo', texto: 'oi' });
   assert.match(s.envios[0].texto, /```opcoes/); assert.match(s.envios[0].texto, /oi$/);
   assert.equal(s.registros[0].mensagens[0].texto, 'oi');
-  // A Revy recebe o mesmo formato (agentes iguais); a gravada continua só o texto dela.
+  // Revy gets same format (equal agents); stored one stays only its text.
   await s.post('/api/agente/mensagem', { conversa: ID(12), texto: 'oi da Revy' });
   assert.match(s.envios[1].texto, /```opcoes/); assert.match(s.envios[1].texto, /```rotina/); assert.equal(semFormatoDoPainel(s.envios[1].texto), 'oi da Revy');
   assert.equal(s.registros[1].mensagens[0].texto, 'oi da Revy');
@@ -225,7 +225,7 @@ test('criar com modelo "secretaria" deixa a proposta "Resumo da manhã, seg-sex 
   assert.equal(fila[0].nome, 'Resumo da manhã');
   const l = await (await s.get(`/api/agentes/rotinas?id=${corpo.id}`)).json();
   assert.deepEqual(l.pendentes.map((p) => p.id), [fila[0].id]);
-  // Lembretes não tem rotina; modelo que não existe também não propõe.
+  // Reminders have no routine; nonexistent model proposes nothing either.
   await s.post('/api/agentes/criar', { dados: { ...dados, nome: 'Lembretes' }, modelo: 'lembretes' });
   await s.post('/api/agentes/criar', { dados: { ...dados, nome: 'Outro' }, modelo: 'nao-existe' });
   assert.equal((await pendentes(s.raiz)).length, 1);

@@ -6,7 +6,7 @@ import { abrirGateway, criarVoz, textoDaMensagem, chaveDaConversa, urlDoGateway,
 const ENV = { GEMINI_API_KEY: 'gemini-falsa', OPENCLAW_GATEWAY_TOKEN: 'token-do-gateway-falso' };
 const SESSAO = { voiceSessionId: 'vs-1', provider: 'google', transport: 'provider-websocket', protocol: 'google-live-bidi', clientSecret: 'token-de-uso-unico', websocketUrl: 'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained', audio: { inputEncoding: 'pcm16', inputSampleRateHz: 16000, outputEncoding: 'pcm16', outputSampleRateHz: 24000 }, initialMessage: { setup: { model: 'models/gemini-3.8-live' } }, model: 'gemini-3.8-live', voice: 'Charon', expiresAt: 1 };
 
-// Gateway falso: guarda cada pedido e responde pelo mapa { método: valor | função | Error }.
+// Fake gateway: keeps each request and answers by map { method: value | function | Error }.
 function gatewayFalso(respostas = {}) {
   const pedidos = [], ouvintes = new Set(), aoFechar = new Set();
   let aberto = true;
@@ -137,13 +137,13 @@ test('esperador: eventos de chat sem dono não entram para sempre; o mais antigo
   const v = voz(gw);
   const { chamada } = await v.iniciar({ pessoa: 'ana', conversa: randomUUID() });
   for (let i = 0; i < 60; i++) gw.emitir(chat(`solto-${i}`, 'final', { text: `t${i}` }));
-  // O mais antigo saiu do cap (50): sem evento novo, a consulta não resolve e segue preparando.
+  // Oldest left cap (50): without new event, query does not resolve and keeps preparing.
   const parar = new AbortController();
   const velho = v.ferramenta({ pessoa: 'ana', chamada, id: 'solto-0', nome: 'openclaw_agent_consult', args: {}, sinal: parar.signal });
   await new Promise((ok) => setTimeout(ok, 5));
   parar.abort();
   assert.deepEqual(await velho, { resultado: AINDA_PREPARANDO, depois: true });
-  // O mais novo ficou guardado e resolve a consulta na hora.
+  // Newest stayed stored and resolves query at once.
   assert.deepEqual(await v.ferramenta({ pessoa: 'ana', chamada, id: 'solto-59', nome: 'openclaw_agent_consult', args: {} }), { resultado: 't59' });
   await v.encerrarTodas();
 });
@@ -342,7 +342,7 @@ test('gateway que cai no meio encerra a chamada', async () => {
   assert.equal(v.ativas(), 0);
 });
 
-// --- abrirGateway com um WebSocket falso ---
+// --- abrirGateway with a fake WebSocket ---
 function SocketFalso() {
   const alvo = new EventTarget();
   const s = { enviados: [], fechado: false, url: null, addEventListener: (...a) => alvo.addEventListener(...a), send(d) { s.enviados.push(JSON.parse(d)); }, close() { s.fechado = true; alvo.dispatchEvent(new Event('close')); }, receber(obj) { alvo.dispatchEvent(Object.assign(new Event('message'), { data: JSON.stringify(obj) })); } };
@@ -394,7 +394,7 @@ test('abrirGateway: token recusado rejeita; fechar rejeita os pedidos pendentes'
   await assert.rejects(abrirGateway({ token: '', Socket: function () { return SocketFalso(); } }), /OPENCLAW_GATEWAY_TOKEN/);
 });
 
-// --- o jeito da voz (peça 9, Task 7b) ---
+// --- voice manner (piece 9, Task 7b) ---
 import { MODOS, VOZES, AJUSTES_PADRAO, normalizarVoz, validarVoz, jeitoDaVoz, paramsDaVoz } from './voz.mjs';
 
 test('jeitoDaVoz: cada modo tem o seu texto, e o nome entra só quando existe', () => {

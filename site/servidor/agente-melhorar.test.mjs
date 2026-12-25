@@ -1,4 +1,4 @@
-// "Melhorar com IA" no bloco "Quem ele é": o modelo é falso, o agente e os textos são inventados.
+// "Improve with AI" on "Who it is" block: model fake, agent and texts invented.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, readFile, rm } from 'node:fs/promises';
@@ -32,7 +32,7 @@ async function subir(t, { env = { OPENCODE_API_KEY: 'chave-de-teste' } } = {}) {
   return (corpo, h = { 'x-painel-csrf': csrf }) => fetch(url + ROTA, { method: 'POST', headers: { ...auth, 'content-type': 'application/json', ...h }, body: JSON.stringify(corpo) });
  };
  const post = await entrar('dona', 'senha-da-dona-123'), colega = await entrar('colega', 'senha-do-colega-1');
- await writeFile(arquivoPessoas(raiz), JSON.stringify({ dona: { dono: true }, colega: {} })); // rebaixada depois de entrar
+ await writeFile(arquivoPessoas(raiz), JSON.stringify({ dona: { dono: true }, colega: {} })); // demoted after entering
  const intacto = async () => { assert.equal(await readFile(arquivoAgentes(raiz), 'utf8'), registro); assert.deepEqual(sync, [], 'nada vai para o git'); };
  return { post, colega, pedidos, modelo, intacto };
 }
@@ -80,7 +80,7 @@ test('validações: vazio, tipo, limite e segredo dão 400 sem chamar o modelo',
   assert.equal(typeof (await r.json()).erro, 'string');
  }
  assert.equal(pedidos.length, 0);
- // Um dos dois campos basta, e o nome pode vir vazio.
+ // One of two fields suffices, and name may come empty.
  assert.equal((await post({ nome: '', faz: 'cuida da horta', instrucoes: '' })).status, 200);
  assert.equal((await post({ nome: '', faz: '', instrucoes: 'rego os vasos' })).status, 200);
 });
@@ -102,7 +102,7 @@ test('leitura da resposta: tolera cerca e texto em volta; não corta em silênci
  const pedir = async (resposta, corpo = PEDIDO) => { modelo.resposta = resposta; const r = await post(corpo); return { status: r.status, corpo: await r.json() }; };
  const volta = await pedir('Claro!\n```xml\n <faz >\n  Cuida da horta.  \n</faz >\n\n<instrucoes>\n```\nRegue os vasos.\n```\n</instrucoes>\n```\nPronto.');
  assert.deepEqual(volta, { status: 200, corpo: { faz: 'Cuida da horta.', instrucoes: 'Regue os vasos.' } });
- // faz ruim: volta o da pessoa; sem o dela, 502.
+ // does badly: returns the person's; without theirs, 502.
  for (const faz of ['', 'f'.repeat(161)]) {
   const resposta = `<faz>${faz}</faz><instrucoes>Regue.</instrucoes>`;
   assert.equal((await pedir(resposta)).corpo.faz, 'cuida da horta');

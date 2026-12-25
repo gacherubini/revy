@@ -1,4 +1,4 @@
-// Contas da tela de rotinas (a semana), com os valores do fixture: segunda, 7 dez 2026, 12:00 em São Paulo.
+// Routines screen math (week), with fixture values: Monday, 7 Dec 2026, 12:00 in São Paulo.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {

@@ -1,4 +1,4 @@
-// Leitura e gravação da chave `voz` em config/cliente.json (peça 9, Task 7b). Workspace temporário, nada de rede.
+// Read and write of `voz` key in config/cliente.json (piece 9, Task 7b). Temporary workspace, no network.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, readFile, rm } from 'node:fs/promises';

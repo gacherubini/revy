@@ -93,7 +93,7 @@ test('cota do dia: passou de 200 MB recebidos hoje, recusa; outro dia e outra pe
  const raiz = await mkdtemp(join(tmpdir(), 'anexos-')); t.after(() => rm(raiz, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
  const dia = new Date('2026-10-18T12:00:00Z');
  salvarAnexo(raiz, 'ana', { nome: 'foto.png', base64: b64(PNG) }, dia);
- // Um arquivo do dia que já ocupa quase toda a cota (truncate não escreve os bytes).
+ // A day file already taking almost all quota (truncate writes no bytes).
  const { truncateSync, writeFileSync } = await import('node:fs');
  const grande = join(raiz, 'privado/ana/arquivos/recebido-2026-10-18-grande.pdf'); writeFileSync(grande, ''); truncateSync(grande, MAX_DIA - 10);
  assert.throws(() => salvarAnexo(raiz, 'ana', { nome: 'outra.png', base64: b64(PNG) }, dia), { status: 413, message: /cota volta amanhã/ });
@@ -101,7 +101,7 @@ test('cota do dia: passou de 200 MB recebidos hoje, recusa; outro dia e outra pe
  assert.equal(salvarAnexo(raiz, 'bia', { nome: 'outra.png', base64: b64(PNG) }, dia).nome, 'recebido-2026-10-18-outra.png');
 });
 
-// O agente criado (pessoa--agente) roda preso a privado/<pessoa>/agentes/<agente>/: a foto tem de estar lá, no caminho que a nota diz.
+// Created agent (pessoa--agente) runs locked to privado/<pessoa>/agentes/<agente>/: photo must be there, on path note says.
 async function montarAgente(t) {
  const raiz = await mkdtemp(join(tmpdir(), 'anexos-')); t.after(() => rm(raiz, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
  await mkdir(join(raiz, 'config'), { recursive: true }); await writeFile(arquivoPessoas(raiz), JSON.stringify({ ana: { dono: true } }));
@@ -115,10 +115,10 @@ test('foto para agente criado: vai para a pasta dele, só a foto da mensagem, e 
  let naHora;
  const ag = criarAgente({ raiz, env: { OPENCODE_API_KEY: 'x' }, perguntar: async (...a) => { naHora = { pedido: a[1], bytes: await readFile(join(doAgente('zelador'), foto)) }; return 'ok'; } });
  const mandar = () => ag.enviar({ texto: 'veja', conversa: CONVERSA, anexos: [foto, doc], entrada: 'ana--zelador', agente: 'zelador' });
- await mandar(); await mandar(); // a mesma foto de novo não falha
+ await mandar(); await mandar(); // same photo again does not fail
  assert.deepEqual(naHora.bytes, PNG);
  assert.ok(naHora.pedido.includes(`- arquivos/${foto} (imagem)`));
- assert.deepEqual(await readdir(doAgente('zelador')), [foto]); // nem a outra foto, nem o PDF (brain__ler_documento lê o da pessoa)
+ assert.deepEqual(await readdir(doAgente('zelador')), [foto]); // neither other photo nor PDF (brain__ler_documento reads person's)
  assert.deepEqual((await readdir(join(raiz, 'privado/ana/arquivos'))).sort(), [foto, doc, outra].sort());
 });
 

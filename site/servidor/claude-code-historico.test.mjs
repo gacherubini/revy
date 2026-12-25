@@ -1,6 +1,6 @@
-// A sessão que o motor perdeu recomeça com o histórico salvo no painel (historico-da-conversa.mjs), no Claude Code e no
-// OpenClaw. E o par --session-id -> --resume do modo local (app de desktop, sem terminal) roda no mesmo cwd, com a mesma
-// sessão e a mesma pasta de config: o claude falso guarda e procura a sessão como o de verdade (sessoes: true).
+// Session engine lost restarts with history saved on dashboard (historico-da-conversa.mjs), on Claude Code and
+// OpenClaw. And the --session-id -> --resume pair of local mode (desktop app, no terminal) runs on same cwd, same
+// session and config folder: fake claude stores and looks up session like real one (sessoes: true).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -37,7 +37,7 @@ const HIST = [
   { papel: 'user', texto: 'Tentar de novo quando o navegador voltar' },
 ];
 
-// --- o corte e o formato (historico-da-conversa.mjs) ---
+// --- cut and format (historico-da-conversa.mjs) ---
 
 test('nota do histórico: só papel e texto, Dono e Você, da mais antiga para a mais nova', () => {
   const n = notaDoHistorico([...HIST, { papel: 'assistant', texto: 'Voltou. Inscrevi em 3.', anexos: [{ nome: 'x.png' }], passos: [{ rotulo: 'Lendo' }] }]);
@@ -69,12 +69,12 @@ test('corte: as últimas 20 trocas, cada mensagem até o teto e o todo até o te
   assert.match(n.nota, /Pessoa: m20\n/);
   assert.doesNotMatch(n.nota, /: m19\n/);
   assert.match(n.nota, /Você: m59\n<\/historico>$/);
-  // Uma mensagem enorme é cortada no teto, com a marca do corte.
+  // Huge message cut at ceiling, with cut mark.
   const grande = notaDoHistorico([{ papel: 'user', texto: 'x'.repeat(MAX_POR_MENSAGEM * 3) }]);
   const linha = grande.nota.split('\n').find((l) => l.startsWith('Pessoa: '));
   assert.ok(linha.length <= 'Pessoa: '.length + MAX_POR_MENSAGEM, `linha com ${linha.length}`);
   assert.ok(linha.endsWith('[…]'));
-  // O todo: com mensagens grandes, as mais antigas saem e a nota diz quantas.
+  // Whole: with big messages, oldest leave and note says how many.
   const pesadas = Array.from({ length: 40 }, (_, i) => ({ papel: i % 2 ? 'assistant' : 'user', texto: `${i}:${'y'.repeat(MAX_POR_MENSAGEM)}` }));
   const p = notaDoHistorico(pesadas);
   const linhas = p.nota.split('<historico>\n')[1].split('\n</historico>')[0];
@@ -89,7 +89,7 @@ test('nota do histórico: segredo conhecido sai mascarado', () => {
   assert.doesNotMatch(n.nota, /sk-segredo-123456789/);
 });
 
-// --- o banco: só a conversa da própria pessoa ---
+// --- database: only person's own conversation ---
 
 test('banco: a consulta do histórico prende a conversa e a pessoa, e só lê papel e texto', async () => {
   const consultas = [];
@@ -113,7 +113,7 @@ test('banco: o histórico é só da conversa pedida e só da pessoa dona dela', 
   assert.deepEqual(await historicoDoBanco(banco, 'ana', CONVERSA, { limite: 1 }), [{ papel: 'assistant', texto: 'ok ana' }]);
 });
 
-// --- Claude Code: o recomeço ---
+// --- Claude Code: restart ---
 
 test('Claude: --resume que não acha a sessão recomeça com as últimas mensagens da conversa e avisa de leve', async (t) => {
   const raiz = pasta(t), chamadas = [], pedidos = [];
@@ -162,9 +162,9 @@ test('Claude: sessão nova numa conversa que já tem mensagens (trocou de motor)
   assert.ok(troca.mensagem.startsWith(AVISO_RETOMOU));
 });
 
-// O modo do app de desktop (terminal desligado: sem Bash, nunca livre; a entrada aberta do chat) com o ciclo de verdade e o
-// claude falso que grava e procura a sessão como o de verdade: o segundo turno acha a do primeiro, no mesmo cwd e na mesma
-// pasta de config. Se o motor mudasse o cwd, a sessão ou o CLAUDE_CONFIG_DIR entre os turnos, o --resume falharia aqui.
+// Desktop app mode (terminal off: no Bash, never free; open chat input) with real cycle and
+// fake claude storing and looking up session like real one: second turn finds first's, same cwd and
+// config folder. If engine changed cwd, session or CLAUDE_CONFIG_DIR between turns, --resume would fail here.
 test('modo local sem terminal: o --resume do segundo turno acha a sessão do primeiro (mesmo cwd, sessão e pasta de config)', async (t) => {
   const { criarCiclo } = await import('../../ops/claude-code/ciclo.mjs');
   const { executar } = await import('../../ops/claude-code/proc.mjs');
@@ -177,7 +177,7 @@ test('modo local sem terminal: o --resume do segundo turno acha a sessão do pri
   git('add', '-A'); git('commit', '-q', '-m', 'base');
   const ciclo = criarCiclo({ raiz, reposDir, executar, portao: async () => ({ ok: true }) });
   const cc = criarClaudeCode({ raiz, reposDir, home: casa, estadoPassos: () => raiz, login: logado, ciclo, clonar: async () => {}, disponiveis: async () => [], binario: process.execPath, binArgs: [FALSO], env: {},
-    // A casa do teste no lugar da do computador: o falso grava a sessão em <casa>/.claude/projects, nunca na de verdade.
+    // Test home instead of computer's: fake writes session in <home>/.claude/projects, never real one.
     rodar: (o) => rodarReal({ ...o, temSystemdRun: false, env: { ...o.env, HOME: casa, USERPROFILE: casa, FALSO_CLAUDE: JSON.stringify({ registro, sessoes: true, ambiente: true }) } }) });
   const r1 = await cc.enviar({ texto: 'Me inscreve nas vagas', conversa: CONVERSA, pessoa: 'ana', ouvirNoMeio: true });
   const r2 = await cc.enviar({ texto: 'Tentar de novo quando o navegador voltar', conversa: CONVERSA, pessoa: 'ana', ouvirNoMeio: true });
@@ -217,14 +217,14 @@ test('modo local: transcript sumido entre os turnos (o caso relatado) recomeça 
   assert.match(turnos[2].entrada, /Pessoa: Me inscreve nas vagas de front-end da lista\nVocê: O navegador não respondeu/);
   assert.match(turnos[2].entrada, /Tentar de novo quando o navegador voltar$/);
   assert.ok(r.mensagem.startsWith(AVISO_RETOMOU));
-  // O próximo turno volta a achar a sessão que o recomeço gravou.
+  // Next turn finds again session restart wrote.
   await cc.enviar({ texto: 'obrigado', conversa: CONVERSA, pessoa: 'ana', ouvirNoMeio: true });
   const depois = readFileSync(registro, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
   assert.equal(depois.length, 4);
   assert.ok(depois[3].args.includes('--resume'));
 });
 
-// --- OpenClaw: o gateway sem sessão para a conversa ---
+// --- OpenClaw: gateway without session for conversation ---
 
 function gatewayFalso(describe) {
   const pedidos = [];
@@ -271,7 +271,7 @@ test('OpenClaw: o agente lê o histórico desta conversa da pessoa e avisa de le
   assert.deepEqual(pedidos, [['ana', CONVERSA]]);
   assert.match(recebidos[0], /<historico>\nPessoa: Me inscreve/);
   assert.ok(r.mensagem.startsWith(`${AVISO_RETOMOU}\n\nFeito.`));
-  // Sem histórico (conversa nova): a resposta vem como sempre.
+  // Without history (new conversation): answer comes as usual.
   const sem = criarAgente({ raiz, perguntar, historico: async () => [], gravarTempo: () => {}, estadoPassos: async () => ({}) });
   assert.equal((await sem.enviar({ texto: 'oi', conversa: OUTRA, pessoa: 'ana' })).mensagem, 'Feito.');
 });

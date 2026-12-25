@@ -46,7 +46,7 @@ test('situacaoDoCard e linhaDoTopo: o card pronto que só responde ao dono não 
   assert.deepEqual(situacaoDoCard({ card: { estado: 'fazendo', respondendo: true } }), { situacao: 'trabalhando', rotulo: 'Respondendo' });
   assert.deepEqual(situacaoDoCard({ card: { estado: 'na-fila', respondendo: true } }), { situacao: null, rotulo: 'Na fila' });
   assert.deepEqual(situacaoDoCard({ card: { estado: 'fazendo', respondendo: true }, perguntaAberta: { id: 'p1' } }), { situacao: 'voce', rotulo: 'Esperando você' }, 'pergunta dele vem antes');
-  // O servidor manda todas feitas enquanto ele responde: sem passo atual, a linha do topo não tem "Etapa".
+  // Server sends all done while it answers: no current step, top line has no "Step".
   const feitas = passosDoCard(['grill', 'produto', 'aprovacao', 'dev', 'review', 'pr'].map((etapa) => ({ etapa, estado: 'feita' })));
   assert.equal(linhaDoTopo(feitas, null), '');
 });
@@ -117,7 +117,7 @@ test('qaHtml: texto do arquivo entra escapado; sem critério e sem print não h�
   assert.doesNotMatch(html, /<img /); assert.doesNotMatch(html, /<script/);
   assert.match(html, /&lt;img src=x onerror=alert\(1\)&gt;/); assert.match(html, /&lt;script&gt;/);
   assert.equal(qaHtml({ criterios: [], prints: [], numero: 7 }), '');
-  // Rodada nova sem critério ainda, com os prints da anterior: só o link, sem contagem de zero.
+  // New round without criterion yet, with previous screenshots: link only, no zero count.
   const soPrints = qaHtml({ criterios: [], prints: PRINTS12, numero: 7 });
   assert.doesNotMatch(soPrints, /0 de 0|<details/); assert.match(soPrints, /Ver prints \(12\)/);
 });
@@ -242,7 +242,7 @@ test('linhasDeAndamento: hora em BRT, link validado, "Está no ar" marcada, no m
 
 test('linhasDeAndamento: com a fase viva a linha igual a ela sai; a de uma rodada anterior fica; sem fase tudo fica', () => {
   const lista = [{ id: 'velha', texto: 'Rodando os testes do que mudou.', quando: '2026-12-13T16:00:00Z' }, { id: 'volta', texto: 'Um teste falhou. Voltei para arrumar.', quando: '2026-12-13T16:30:00Z' }, { id: 'nova', texto: 'Rodando os testes do que mudou.', quando: '2026-12-13T17:00:05Z' }];
-  const fase = { nome: 'testes', texto: 'Rodando os testes', desde: Date.parse('2026-12-13T17:00:00Z') }; // como o servidor manda
+  const fase = { nome: 'testes', texto: 'Rodando os testes', desde: Date.parse('2026-12-13T17:00:00Z') }; // as server sends
   assert.deepEqual(linhasDeAndamento(lista, fase).map((x) => x.id), ['velha', 'volta']);
   assert.deepEqual(linhasDeAndamento(lista, null).map((x) => x.id), ['velha', 'volta', 'nova']);
   assert.deepEqual(linhasDeAndamento(lista, { texto: 'outra coisa', desde: '2026-12-13T17:00:00Z' }).map((x) => x.id), ['velha', 'volta', 'nova']);
@@ -253,7 +253,7 @@ test('faseViva: precisa de texto e de hora de começo', () => {
   for (const ruim of [null, undefined, {}, { texto: 'x' }, { texto: '', desde: '2026-12-13T17:00:00Z' }, { texto: 'x', desde: 'ontem' }]) assert.equal(faseViva(ruim), null);
 });
 
-// ---- Nível e gasto do card ----
+// ---- Card level and spend ----
 test('nivelDoCard: só aparece com valor conhecido; podeTrocarNivel precisa ser true', () => {
   assert.deepEqual(nivelDoCard({ nivel: 'rapida', podeTrocarNivel: true }), { valor: 'rapida', rotulo: 'Rápida', pode: true });
   assert.deepEqual(nivelDoCard({ nivel: 'cuidadosa', podeTrocarNivel: false }), { valor: 'cuidadosa', rotulo: 'Cuidadosa', pode: false });
@@ -313,7 +313,7 @@ test('linhaDeBarreira: diz o que o QA e o Review barraram; etapa que nunca fecho
   assert.equal(linhaDeBarreira(undefined), '');
 });
 
-// ---- topo do card: linha embaixo do trilho e painel de entregas ----
+// ---- card top: line under rail and delivery panel ----
 const PASSOS8 = ['Entender', 'Plano', 'Tela', 'Aprovação', 'Fazer', 'Testar', 'Conferir', 'Revisar'].map((nome, i) => ({ id: String(i), nome, estado: i < 4 ? 'feita' : i === 4 ? 'agora' : 'falta' }));
 const ENTREGAS = (n) => ({ total: 3, feitas: n, itens: ['Estado', 'Rota <b>x</b>', 'Botão'].map((titulo, i) => ({ numero: i + 1, titulo, criterios: i ? [] : [1, 2, 3, 5], estado: i < n ? 'feita' : i === n ? 'fazendo' : 'falta', commit: i < n ? 'e41c0a7aa' : null })) });
 
