@@ -40,24 +40,72 @@ test("sensiveis: project prefixes count with any file type", () => {
   assert.deepEqual(sensiveis(["src/outro.mjs"], ["", "/"]), [], "prefixo vazio não pega o repo inteiro");
 });
 
-// Sensitive before the folders got English names (issue 81): the new names have to trip the same check.
-const JA_SENSIVEIS = {
-  ".github/workflows": "README.md desktop-release.yml image.yml mac-local-test.yml nightly-suite.yml testes.yml windows-update-test.yml",
-  "desktop/local": "session.mjs",
-  "ops/approval": "action-account.mjs approval-choice.mjs approval.mjs autonomy-database.mjs autonomy.mjs card-recipients.mjs channel-approval.mjs crons.mjs engine-sends.mjs hints.mjs others-autonomy.mjs outside-conversation.mjs permissions.mjs reply-swap.mjs resume-request.mjs routines.mjs three-cases-command.mjs three-cases-words.mjs three-cases.mjs work-file.mjs",
-  "ops/channel": "sessions.mjs",
-  "ops/claude-code": "approval-hook.mjs approval-wait.mjs login.mjs permissions.mjs",
-  "ops/connections": "mcp-login.mjs",
-  "ops/connections/personal-whatsapp": "session.mjs",
-  "ops/operations": "crypto.mjs deploy-state.mjs deploy.mjs",
-  "ops/people": "password.mjs",
-  "site/public": "claude-login-wait.mjs create-password.mjs decide-approval.mjs signin-without-password.html",
-  "site/server": "claude-login.mjs github-login.mjs google-login.mjs sessions.mjs",
-  "site/server/fixtures": "without-password.mjs",
-  "vendor/superpowers/hooks": "session-start",
-};
-test("sensiveis: what was sensitive under the Portuguese names still is, and is still there", () => {
-  const todos = [...Object.entries(JA_SENSIVEIS).flatMap(([pasta, nomes]) => nomes.split(" ").map((n) => `${pasta}/${n}`)), "ops/common/database/migrations/001-inicial.sql"];
-  assert.deepEqual(todos.filter((a) => !sensiveis([a]).length), []);
-  assert.deepEqual(todos.slice(0, -1).filter((a) => !existsSync(join(raizDoMotor(), a))), []);
+// Issue 81 gave the folders English names. Every file that was sensitive before it, and where it lives now.
+const RENOMEADOS = [
+  [".github/workflows/README.md", ".github/workflows/README.md"],
+  [".github/workflows/desktop-release.yml", ".github/workflows/desktop-release.yml"],
+  [".github/workflows/imagem.yml", ".github/workflows/image.yml"],
+  [".github/workflows/mac-local-teste.yml", ".github/workflows/mac-local-test.yml"],
+  [".github/workflows/suite-noturna.yml", ".github/workflows/nightly-suite.yml"],
+  [".github/workflows/testes.yml", ".github/workflows/testes.yml"],
+  [".github/workflows/windows-atualizacao-teste.yml", ".github/workflows/windows-update-test.yml"],
+  ["desktop/local/sessao.mjs", "desktop/local/session.mjs"],
+  ["ops/aprovacao/aprovacao.mjs", "ops/approval/approval.mjs"],
+  ["ops/aprovacao/arquivo-do-trabalho.mjs", "ops/approval/work-file.mjs"],
+  ["ops/aprovacao/autonomia-banco.mjs", "ops/approval/autonomy-database.mjs"],
+  ["ops/aprovacao/autonomia-dos-outros.mjs", "ops/approval/others-autonomy.mjs"],
+  ["ops/aprovacao/autonomia.mjs", "ops/approval/autonomy.mjs"],
+  ["ops/aprovacao/conta-da-acao.mjs", "ops/approval/action-account.mjs"],
+  ["ops/aprovacao/crons.mjs", "ops/approval/crons.mjs"],
+  ["ops/aprovacao/destinos-do-cartao.mjs", "ops/approval/card-recipients.mjs"],
+  ["ops/aprovacao/dicas.mjs", "ops/approval/hints.mjs"],
+  ["ops/aprovacao/envios-do-motor.mjs", "ops/approval/engine-sends.mjs"],
+  ["ops/aprovacao/escolha-do-sim.mjs", "ops/approval/approval-choice.mjs"],
+  ["ops/aprovacao/fora-da-conversa.mjs", "ops/approval/outside-conversation.mjs"],
+  ["ops/aprovacao/permissoes.mjs", "ops/approval/permissions.mjs"],
+  ["ops/aprovacao/retomar-pedido.mjs", "ops/approval/resume-request.mjs"],
+  ["ops/aprovacao/rotinas.mjs", "ops/approval/routines.mjs"],
+  ["ops/aprovacao/sim-no-canal.mjs", "ops/approval/channel-approval.mjs"],
+  ["ops/aprovacao/tres-casos-comando.mjs", "ops/approval/three-cases-command.mjs"],
+  ["ops/aprovacao/tres-casos-palavras.mjs", "ops/approval/three-cases-words.mjs"],
+  ["ops/aprovacao/tres-casos.mjs", "ops/approval/three-cases.mjs"],
+  ["ops/aprovacao/troca.mjs", "ops/approval/reply-swap.mjs"],
+  ["ops/canal/sessoes.mjs", "ops/channel/sessions.mjs"],
+  ["ops/claude-code/aprovacao-espera.mjs", "ops/claude-code/approval-wait.mjs"],
+  ["ops/claude-code/aprovacao-hook.mjs", "ops/claude-code/approval-hook.mjs"],
+  ["ops/claude-code/login.mjs", "ops/claude-code/login.mjs"],
+  ["ops/claude-code/permissoes.mjs", "ops/claude-code/permissions.mjs"],
+  ["ops/conexoes/mcp-login.mjs", "ops/connections/mcp-login.mjs"],
+  ["ops/conexoes/whatsapp-pessoal/sessao.mjs", "ops/connections/personal-whatsapp/session.mjs"],
+  ["ops/operacao/cifra.mjs", "ops/operations/crypto.mjs"],
+  ["ops/operacao/deploy.mjs", "ops/operations/deploy.mjs"],
+  ["ops/operacao/estado-do-deploy.mjs", "ops/operations/deploy-state.mjs"],
+  ["ops/pessoas/senha.mjs", "ops/people/password.mjs"],
+  ["site/publico/claude-login-espera.mjs", "site/public/claude-login-wait.mjs"],
+  ["site/publico/criar-senha.mjs", "site/public/create-password.mjs"],
+  ["site/publico/decidir-aprovacao.mjs", "site/public/decide-approval.mjs"],
+  ["site/publico/entrar-sem-senha.html", "site/public/signin-without-password.html"],
+  ["site/servidor/claude-login.mjs", "site/server/claude-login.mjs"],
+  ["site/servidor/github-login.mjs", "site/server/github-login.mjs"],
+  ["site/servidor/google-login.mjs", "site/server/google-login.mjs"],
+  ["site/servidor/sessoes.mjs", "site/server/sessions.mjs"],
+  ["site/servidor/teste/sem-senha.mjs", "site/server/fixtures/without-password.mjs"],
+  ["vendor/superpowers/hooks/session-start", "vendor/superpowers/hooks/session-start"],
+  ["ops/comum/banco/migracoes/001-conversas.sql", "ops/common/database/migrations/001-conversas.sql"],
+];
+test("sensiveis: what was sensitive under the Portuguese names still is under the English ones", () => {
+  const [antigos, novos] = [0, 1].map((i) => RENOMEADOS.map((par) => par[i]));
+  assert.deepEqual(sensiveis(antigos), antigos);
+  assert.deepEqual(sensiveis(novos), novos);
+  assert.deepEqual(novos.filter((a) => !existsSync(join(raizDoMotor(), a))), []);
+});
+test("sensiveis: a project prefix with the old folder name still covers the renamed folder", () => {
+  for (const [antes, arquivo] of [
+    ["ops/esteira/", "ops/pipeline/queue.mjs"], ["ops/esteira", "ops/pipeline/queue.mjs"], ["./ops/Esteira/", "ops/pipeline/queue.mjs"], ["ops\\esteira\\", "ops/pipeline/queue.mjs"],
+    ["site/publico/idiomas/", "site/public/languages/en.mjs"], ["ops/conexoes/whatsapp-pessoal/", "ops/connections/personal-whatsapp/reader.mjs"],
+    ["modelos/demo/skills/", "templates/demo/skills/x/SKILL.md"], ["entrar/", "signin/worker.mjs"],
+    ["ops/operacao/servico.mjs", "ops/operations/service.mjs"], // a file: its own name changed too, so the whole folder counts
+  ]) assert.deepEqual(sensiveis([arquivo], [antes]), [arquivo], antes);
+  assert.deepEqual(sensiveis(["ops/esteira/fila.mjs"], ["ops/esteira/"]), ["ops/esteira/fila.mjs"], "a repo that still has the old name");
+  assert.deepEqual(sensiveis(["ops/channel/queue.mjs", "site/public/team.js"], ["ops/esteira/", "site/publico/idiomas/", "ops/esteiras/"]), [], "only that folder");
 });

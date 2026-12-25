@@ -730,6 +730,14 @@ test('cache: file with its ?v= stays stored, old version no; image without ?v= k
  assert.equal((await fetch(url+'/characters/revy.png',{redirect:'manual'})).status,302,'imagem do painel segue pedindo sessão');
  const api=await fetch(url+'/api/agente',{headers}); assert.equal(api.headers.get('etag'),null); assert.notEqual(api.headers.get('cache-control'),'private, max-age=86400, stale-while-revalidate=604800');
 });
+test('cache: agent image at the address kept by the browser before the English names still opens, only with session', async t => {
+ const {raiz,gravar}=await fixture(t); await gravar(relativo.pessoas,{ana:{dono:true}}); const {url,sessao}=await subir(t,raiz,'uma-senha'); const headers=await sessao();
+ for(const [antes,agora] of [['trabalho-rosto.png','trabalho-face.png'],['revy.png','revy.png']]){
+  const r=await fetch(`${url}/personagens/${antes}`,{headers});
+  assert.equal(r.status,200,antes); assert.equal(new URL(r.url).pathname,`/characters/${agora}`); assert.equal(r.headers.get('content-type'),'image/png');
+ }
+ assert.equal((await fetch(url+'/personagens/revy.png',{redirect:'manual'})).headers.get('location'),'/entrar');
+});
 test('push: manifest, icons and service worker without login; key and subscription only with session and CSRF', async t => {
  const {raiz,gravar}=await fixture(t); await gravar(relativo.pessoas,{ana:{dono:true}}); await writeFile(join(raiz,'.env'),'x');
  const chamadas=[]; const push={chavePublica:()=>'CHAVE',inscrever:async(p,d)=>{chamadas.push(['inscrever',p,d.endpoint]);return {inscrito:true};},remover:async()=>({removido:true}),marcarPresenca:async(p)=>{chamadas.push(['presenca',p]);},avisar:async()=>0,avisosDesde:async(p,desde)=>{chamadas.push(['avisos',p,desde]);return {ultimo:'7',avisos:[]};}};

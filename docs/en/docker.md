@@ -154,7 +154,7 @@ This is a separate installation, at http://localhost:8797, with the story in [`d
 ## On a VPS
 
 On a new server, one line installs everything, with HTTPS and the screen where you create your account:
-[instalar.md](where-to-install.md). The rest of this section is for doing it by hand.
+[where-to-install.md](where-to-install.md). The rest of this section is for doing it by hand.
 
 The dashboard only answers its own machine. From yours, open a tunnel and use http://localhost:8787:
 

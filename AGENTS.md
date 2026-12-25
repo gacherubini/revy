@@ -43,7 +43,7 @@ The engine finds the workspace through `BRAIN_WORKSPACE`. Machine names and enab
 
 `ops/operacao/servico.mjs` and `ops/docker/atualizar.sh` only forward installations made before the English names to the new addresses.
 
-Some modules named `prospeccao` are empty: they hold the place of an agent that isn't part of this repository. Leave them.
+Some modules named `prospecting` are empty: they hold the place of an agent that isn't part of this repository. Leave them.
 
 ## Test
 

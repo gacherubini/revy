@@ -887,6 +887,9 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
       }
       if (!aberta) return caminho.startsWith('/api/') ? json(401,{erro:'Sessão encerrada. Entre novamente no painel.'}) : ir(302, '/entrar');
       if (leitura && Object.hasOwn(PAGINAS, caminho) && primeiraVez()) { resposta.setHeader('Set-Cookie', cookieDoDestino(caminho, publico())); return ir(302, COMECAR); }
+      // An agent image at the address from before the English names: the browser still has it in what it kept of the last visit (stored-conversation.mjs, stored-rail.mjs).
+      const imagemAntiga = leitura && /^\/personagens\/([a-z]+)(-rosto)?\.png$/.exec(caminho);
+      if (imagemAntiga) return ir(302, `/characters/${imagemAntiga[1]}${imagemAntiga[2] ? '-face' : ''}.png`);
       if (caminho === '/sair') {
         if (pedido.method !== 'POST') { resposta.setHeader('Allow','POST'); return terminar(405, 'Método não permitido.'); }
         if (!permitida(pedido)) return terminar(403, 'Origem não permitida.');

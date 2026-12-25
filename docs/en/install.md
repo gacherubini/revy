@@ -78,7 +78,7 @@ Revy is an AI agent that knows its owner, reads their systems and asks for a yes
 | OpenClaw's `revy` profile (the gateway's sessions) | `~/.openclaw-revy` |
 | The Postgres database, in Docker | container `revy-banco-banco-1`, volume `revy-banco_dados`, port 5434 or the next free one |
 | Services `revy-gateway`, `revy-painel`, `revy-timer`, `revy-timer-lento`, `revy-vigia` | Task Scheduler on Windows, launchd on macOS, the user's systemd on Linux |
-| Service `revy-whatsapp-pessoal`, registered but stopped | Only starts when the person connects their own WhatsApp in Connections ([whatsapp-pessoal.md](personal-whatsapp.md)) |
+| Service `revy-whatsapp-pessoal`, registered but stopped | Only starts when the person connects their own WhatsApp in Connections ([personal-whatsapp.md](personal-whatsapp.md)) |
 | The dashboard | `http://127.0.0.1:<port>` (8787 or the next free one), on this machine only |
 | The apps the Developer builds, when you press **Open the app** | the dashboard's port + 1, on this machine only; if it is taken, `PAINEL_APPS_PORT` in the workspace's `.env` |
 
