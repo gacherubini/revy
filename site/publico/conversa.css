@@ -273,7 +273,7 @@ iframe.cv-previa{height:calc(360*var(--u))}
 img.cv-previa{height:auto;max-height:calc(360*var(--u));object-fit:contain;background:var(--surface)}
 .cv-previa[hidden]{display:none}
 
-/* criar skill/rotina */
+/* create skill/routine */
 .criar{padding-top:6vh;max-width:calc(620*var(--u));margin:0 auto}
 .criar h3{font-size:calc(17*var(--u));font-weight:650;letter-spacing:-.025em;line-height:1.5}
 .criar-campos{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:calc(14*var(--u));margin-top:calc(18*var(--u))}
@@ -714,7 +714,7 @@ img.cv-previa{height:auto;max-height:calc(360*var(--u));object-fit:contain;backg
 /* Steps: fixed height, with own scroll, so commands do not push the conversation. Finished, fits a bit more. */
 .cv-cartao-dentro{max-height:min(calc(420*var(--u)),50vh);overflow-y:auto;scrollbar-width:thin;overscroll-behavior:contain}
 .cv-cartao.ao-vivo .cv-cartao-dentro{max-height:min(calc(260*var(--u)),36vh)}
-/* Texto comprido recolhido. */
+/* Long text collapsed. */
 .cv-passo-longo>summary{display:flex;align-items:center;gap:calc(8*var(--u));cursor:pointer;list-style:none}
 .cv-passo-longo>summary::-webkit-details-marker{display:none}
 .cv-passo-longo>summary::before{content:"›";flex:none;width:calc(14*var(--u));text-align:center;color:var(--text-muted);transition:transform .15s}
@@ -910,7 +910,7 @@ img.cv-previa{height:auto;max-height:calc(360*var(--u));object-fit:contain;backg
 .editor-page .cv-tabela-copiar{display:inline-flex;align-items:center;gap:calc(5*var(--u));min-height:calc(28*var(--u));padding:0 calc(4*var(--u));border:0;border-radius:calc(6*var(--u));background:transparent;color:var(--muted);font:600 calc(12.5*var(--u)) Manrope,system-ui,sans-serif;cursor:pointer}
 .editor-page .cv-tabela-copiar:hover{color:var(--ink);background:transparent}
 .cv-tabela-copiar svg{width:calc(13*var(--u));height:calc(13*var(--u));fill:none;stroke:currentColor;stroke-width:2}
-/* fontes: a inicial do site num quadradinho */
+/* sources: the site initial in a small square */
 .cv-corpo .cv-fontes li{display:flex;align-items:baseline;gap:calc(8*var(--u))}
 .cv-fonte-letra{flex:none;align-self:center;display:grid;place-items:center;width:calc(16*var(--u));height:calc(16*var(--u));border-radius:calc(4*var(--u));background:var(--ink);color:var(--bg);font:800 calc(10*var(--u))/1 Manrope,system-ui,sans-serif}
 /* the finished turn: a line "6 steps · 1 failed · 4 min ›", without box */

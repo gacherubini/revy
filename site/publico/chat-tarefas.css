@@ -171,7 +171,7 @@
 .ch-liga{flex:1 0 100%;display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0;padding:2px 4px calc(4*var(--p)) calc(12*var(--p));color:var(--muted);font-size:calc(15*var(--p))}
 .ch-liga span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
-/* conversa vazia */
+/* empty conversation */
 .com-tarefas .cv-inicio{gap:calc(16*var(--p));padding-top:clamp(12px,9vh,120px)}
 .com-tarefas .cv-inicio[hidden]{display:none}
 .com-tarefas #chat-inicio .ag-av{width:calc(100*var(--p));height:calc(100*var(--p));box-sizing:border-box;margin:0;padding:calc(6*var(--p));border-radius:calc(30*var(--p))}

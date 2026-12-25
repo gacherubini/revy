@@ -90,7 +90,7 @@ test('off: account selector does not show and send carries no account', sem, asy
 });
 
 for (const largura of [1440, 390]) {
-  test(`ligado a ${largura} px: personal default with use, skill leads to work, manual choice goes in send`, sem, async (t) => {
+  test(`linked at ${largura} px: personal default with use, skill leads to work, manual choice goes in send`, sem, async (t) => {
     const r = await abrir(t, { largura });
     const sel = r.p.locator('#escolher-conta');
     await r.p.locator('#cc-conta:not([hidden])').waitFor({ state: 'attached' });
@@ -266,7 +266,7 @@ test('opening menu with 8 hour old read rereads all logged accounts itself and s
 });
 
 for (const [largura, altura] of [[1440, 900], [390, 700]]) {
-  test(`quatro contas cabem a ${largura}x${altura}, or menu scrolls inside`, sem, async (t) => {
+  test(`four accounts fit at ${largura}x${altura}, or menu scrolls inside`, sem, async (t) => {
     const uso = (cinco, sete) => ({ cinco, sete, lidoEm: T - 5 * MIN });
     const r = await abrir(t, { largura, altura, contas: { pessoal: uso(0.99, 0.48), trabalho: uso(0.2, 0.1), loja: uso(0.85, 0.62), 'cliente-obra-alfa': uso(0, 0.03) } });
     await abrirSeletor(r.p);

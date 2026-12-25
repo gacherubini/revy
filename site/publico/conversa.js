@@ -1452,7 +1452,7 @@ async function hidratarRotinas() {
   try { l = await pedir(`/api/agentes/rotinas?id=${encodeURIComponent(agenteId ?? 'revy')}`); } catch { for (const c of cards) if (c.dataset.estado === 'carregando') pintarRotina(c, 'erro'); return; }
   const acha = (lista, r) => lista.find(x => normaliza(x.pedido) === normaliza(r.pedido) && normaliza(x.horario) === normaliza(r.horario));
   for (const c of cards) {
-    if (c.querySelector('button:disabled')) continue; // decidindo agora
+    if (c.querySelector('button:disabled')) continue; // deciding now
     const pend = acha(l.pendentes ?? [], c._r), feita = pend ? null : acha(l.criadas ?? [], c._r);
     c._nome = (pend ?? feita)?.nome ?? undefined;
     if (pend) { if (c.dataset.estado !== 'pendente' || c.dataset.id !== pend.id) pintarRotina(c, 'pendente', pend); }

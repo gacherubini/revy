@@ -25,5 +25,5 @@
       }
       document.documentElement.style.setProperty('--limites-n', String(Number(g.limitesN) || 0));
     }
-  } catch { /* guardado torto: espera a rede */ }
+  } catch { /* crooked stored value: wait for the network */ }
 })();

@@ -109,7 +109,7 @@ test('aside: pending request with Accept/Refuse/Open conversation, .eq-cracha on
   assert.match(await p.locator('.eq-revy .ag-av img').getAttribute('src'), /revy\.png$/, 'a Revy inteira');
   const linha = p.locator('#espera .aviso');
   assert.equal(await linha.count(), 1);
-  assert.equal(await linha.locator('p').textContent(), 'Pagar a conta <b>de luz</b>?'); // texto escapado
+  assert.equal(await linha.locator('p').textContent(), 'Pagar a conta <b>de luz</b>?'); // escaped text
   assert.equal(await linha.locator('a.acao').getAttribute('href'), '/conversa');
   assert.deepEqual(await linha.locator('.acao').allTextContents(), ['Aceitar', 'Recusar', 'Abrir conversa'], 'o mesmo texto do sino e do cartão do quadro');
   await linha.locator('button[data-d=aceitar]').click();
@@ -398,12 +398,12 @@ test('module off: /api/esteira/esperando gives 404 and Team draws without consol
   assert.deepEqual(erros, []);
 });
 
-// "Esperando você" fica ao lado da Revy, com o mesmo topo (embaixo dela no celular); vazio, é o desenho de tudo em dia.
+// "Waiting for you" sits beside Revy, with the same top (under it on phone); empty, it is the all caught up drawing.
 const CONVERSA = '00000000-0000-4000-8000-000000000007';
 const comItens = { rotas: async ctx => { await ctx.route('**/api/esteira/esperando', r => r.fulfill({ json: { itens: [{ numero: 7, titulo: 'Tela de contas', tipo: 'aprovar', conversa: CONVERSA }, { numero: 8, titulo: 'Qual repositório?', tipo: 'pergunta', conversa: CONVERSA.replace(/7$/, '8') }] } })); } };
 for (const [largura, altura] of [[1440, 900], [1920, 1080], [390, 844]]) {
   for (const [estado, opcoes] of [['vazio', {}], ['lista', comItens]]) {
-    test(`Waiting for you beside Revy,${estado}, a ${largura} px`, { skip: !CHROME, timeout: 60000 }, async t => {
+    test(`Waiting for you beside Revy,${estado}, at ${largura} px`, { skip: !CHROME, timeout: 60000 }, async t => {
       const p = await subir(t, { ...opcoes, largura, altura });
       const painel = p.locator('aside.lado-espera');
       await painel.waitFor();
@@ -533,7 +533,7 @@ const daCena = ({ cheia, pedidos }) => ({ agentes: cheia ? muitos : poucos, conv
 } });
 for (const [largura, altura] of [[1440, 900], [1920, 1080], [390, 844]]) for (const escuro of [false, true]) for (const cheia of [false, true]) for (const pedidos of [0, 1, 2]) {
   const arquivo = `${cheia ? 'muitos' : 'tres'}-${['nada', 'um', 'varios'][pedidos]}-${largura}-${escuro ? 'escuro' : 'claro'}`;
-  test(`foto ${arquivo}`, { skip: !CHROME || !process.env.FOTOS, timeout: 60000 }, async t => {
+  test(`photo ${arquivo}`, { skip: !CHROME || !process.env.FOTOS, timeout: 60000 }, async t => {
     const p = await subir(t, { ...daCena({ cheia, pedidos }), largura, altura, escuro });
     await p.waitForFunction(() => [...document.images].every((i) => i.complete)); await p.waitForTimeout(700);
     await p.screenshot({ path: join(process.env.FOTOS, `${arquivo}.png`), fullPage: true });
@@ -544,13 +544,13 @@ for (const largura of [1440, 390]) for (const [arquivo, opcoes] of [
   ['sem-agentes', { agentes: {} }],
   ['erro', { rotas: (ctx) => ctx.route((u) => u.pathname === '/api/agentes', r => r.fulfill({ status: 500, json: { erro: 'x' } })) }],
   ['carregando', { esperar: '.osso-tela', rotas: (ctx) => ctx.route((u) => u.pathname === '/api/agentes', () => {}) }],
-]) test(`foto ${arquivo}-${largura}`, { skip: !CHROME || !process.env.FOTOS, timeout: 60000 }, async t => {
+]) test(`photo ${arquivo}-${largura}`, { skip: !CHROME || !process.env.FOTOS, timeout: 60000 }, async t => {
   const p = await subir(t, { ...opcoes, largura }); await p.waitForTimeout(900);
   await p.screenshot({ path: join(process.env.FOTOS, `${arquivo}-${largura}.png`), fullPage: true });
 });
 
 // Lines: one height and width only, face, text and time on same rulers, nothing over other or off screen.
-for (const largura of [1440, 1920, 1024, 768, 390]) for (const cheia of [false, true]) test(`linhas a ${largura}, ${cheia ? 'muitas' : 'duas'}: same height, same rules, no side scroll`, { skip: !CHROME, timeout: 60000 }, async t => {
+for (const largura of [1440, 1920, 1024, 768, 390]) for (const cheia of [false, true]) test(`lines at ${largura}, ${cheia ? 'muitas' : 'duas'}: same height, same rules, no side scroll`, { skip: !CHROME, timeout: 60000 }, async t => {
   const p = await subir(t, { ...daCena({ cheia, pedidos: 1 }), largura });
   const c = await p.evaluate(() => {
     const caixa = (e) => { const r = e.getBoundingClientRect(); return { x: Math.round(r.left), d: Math.round(r.right), y: Math.round(r.top), p: Math.round(r.bottom), w: Math.round(r.width), h: Math.round(r.height) }; };
@@ -611,7 +611,7 @@ test('At 1920 Team uses full width, like Connections', { skip: !CHROME, timeout:
   assert.deepEqual(equipe, await bordas('#tela'));
 });
 
-test('Esperando você vazio é o desenho, sem o título à vista, que aparece quando há pedido', { skip: !CHROME, timeout: 60000 }, async t => {
+test('empty Waiting for you is the drawing, without the visible title, which shows when there is a request', { skip: !CHROME, timeout: 60000 }, async t => {
   for (const largura of [1280, 390]) {
     const vazio = await subir(t, { largura, altura: 844 });
     await vazio.locator('#espera .vazio').waitFor();
@@ -681,7 +681,7 @@ test('screen-shaped skeleton: Revy line and agent ones, without leaking at 390 o
   assert.deepEqual(await onde(), antes, 'nada pula quando os dados chegam');
 });
 
-// Tudo em dia: o desenho que ocupa o painel quando nada espera a pessoa.
+// All caught up: the drawing that fills the panel when nothing waits for the person.
 const nine = { agentes: Object.fromEntries(Array.from({ length: 8 }, (_, i) => [`x${i}`, reg(`Agente ${i}`, 'financas', { criadoEm: `2026-12-01T00:00:0${i}.000Z` })])) };
 const measure = (p) => p.evaluate(async () => {
   const box = (s) => document.querySelector(s).getBoundingClientRect();

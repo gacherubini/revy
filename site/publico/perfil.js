@@ -92,7 +92,7 @@ function pintarTelegram() {
   estado.classList.toggle('ok', perfil.telegram === true);
 }
 
-// ---- a semana ----
+// ---- the week ----
 async function montarSemana() {
   const r = await fetch('/api/perfil/semana', { cache: 'no-store' });
   if (!r.ok) return;

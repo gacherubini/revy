@@ -280,7 +280,7 @@ test('who can see: clicks only mark, one Save sends all, All asks once, other si
   await p.click('#dlg-acesso [data-a=salvar]'); await fechada(p);
   await p.waitForSelector('#abre-projetos small:text("8 de 8")');
   assert.deepEqual(pedidos.at(-1).corpo, { agente: 'nutricionista', mudancas: [{ projeto: 'revy', ve: true }] });
-  // Desfazer volta
+  // Undo brings it back
   await p.click('.toast-acao');
   await p.waitForSelector('#abre-projetos small:text("7 de 8")');
   await p.goto(url + '/projetos?projeto=revy');

@@ -71,7 +71,7 @@
 .eq-lista>li:last-child{border-bottom-left-radius:20px;border-bottom-right-radius:20px}
 .eq-lista>li+li{box-shadow:inset 0 1px 0 var(--line)}
 
-/* Esperando você: um painel só, um pedido embaixo do outro; muito pedido rola dentro. Sem pedido, o desenho de tudo em dia (.sky). */
+/* Waiting for you: a single panel, one request under another; many requests scroll inside. Without requests, the all caught up drawing (.sky). */
 .lado-espera{grid-area:espera;align-self:start;display:flex;flex-direction:column;min-width:0;max-height:max(420px,calc(100dvh - 130px));overflow:hidden;border-radius:20px;background:var(--sup);box-shadow:var(--fio)}
 .espera-cab{flex:none;display:flex;align-items:center;gap:10px;padding:18px 18px 0}
 .casa .espera-cab h2{font:700 18px/24px Sora,sans-serif;letter-spacing:-.03em}
@@ -82,8 +82,8 @@
 .quieto .espera{display:flex;flex-direction:column;justify-content:center;padding:0;overflow:hidden}
 .espera .osso-tela{display:flex;align-items:center;gap:12px;padding:0 20px;line-height:1.4}
 .espera .osso.redondo{flex:none;width:28px;height:28px;border-radius:50%}
-/* Tudo em dia: o desenho tem as cores dele nos dois temas. O sol ou a lua ficam na luz da mão da Revy, que no
-   team-all-caught-up.webp está em 39,17% da largura e 48,16% da altura. */
+/* All caught up: the drawing has its own colors in both themes. The sun or moon sits on the light of Revy's hand, which in
+   team-all-caught-up.webp is at 39.17% of the width and 48.16% of the height. */
 .sky{position:relative;flex:1;isolation:isolate;overflow:hidden;background:var(--sky);--orb-size:152px;--halo:28px;--halo-far:66px}
 .sky[data-part=morning]{--sky:#ffd3b0;--orb:#fff3c4;--hill-back:#f79a5b;--hill-front:#e96f3c;--word:#0a0a0a}
 .sky[data-part=afternoon]{--sky:#7fc4ff;--orb:#ffe27a;--hill-back:#43b673;--hill-front:#2a9a5c;--word:#0a0a0a}

@@ -55,7 +55,7 @@ export function lerCamadaComposio(r) {
   return d;
 }
 
-// ---- formatadores (puros) ----
+// ---- formatters (pure) ----
 export function formatarAgenda(d) {
   const eventos = (Array.isArray(d?.items) ? d.items : []).filter((e) => objeto(e) && e.status !== 'cancelled');
   if (!eventos.length) return 'Nenhum compromisso nos próximos 7 dias.';

@@ -2,15 +2,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { horaCurta, organizar, resumo, semRuido, textoCorrido } from './equipe-lista.mjs';
 
-const agora = new Date(2026, 11, 13, 21, 0); // domingo, 13 dez 2026, hora local
+const agora = new Date(2026, 11, 13, 21, 0); // Sunday, 13 Dec 2026, local time
 
 test('horaCurta: today time, yesterday, weekday then date', () => {
   assert.equal(horaCurta(new Date(2026, 11, 13, 20, 24), agora), '20:24');
   assert.equal(horaCurta(new Date(2026, 11, 13, 7, 5), agora), '07:05');
   assert.equal(horaCurta(new Date(2026, 11, 12, 23, 59), agora), 'ontem');
   assert.equal(horaCurta(new Date(2026, 11, 10, 9, 0), agora), 'qui');
-  assert.equal(horaCurta(new Date(2026, 11, 7, 9, 0), agora), 'seg'); // 6 dias
-  assert.equal(horaCurta(new Date(2026, 11, 6, 9, 0), agora), '06/12'); // 7 dias
+  assert.equal(horaCurta(new Date(2026, 11, 7, 9, 0), agora), 'seg'); // 6 days
+  assert.equal(horaCurta(new Date(2026, 11, 6, 9, 0), agora), '06/12'); // 7 days
   assert.equal(horaCurta(new Date(2026, 10, 3, 9, 0), agora), '03/11');
   assert.equal(horaCurta(new Date(2026, 11, 13, 22, 30), agora), '22:30'); // clock ahead: still today
   assert.equal(horaCurta('lixo', agora), '');

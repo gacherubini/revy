@@ -859,7 +859,7 @@ export default {
   "Entre na sua conta do Claude em Configuração.": "Sign in to your Claude account in Setup.",
   "O Claude ainda está sendo baixado. Se não chegar em alguns minutos: docker compose restart revy.": "Claude is still downloading. If it doesn't arrive in a few minutes: docker compose restart revy.",
   "Este agente está ocupado com outra conversa. Espere ele terminar e mande de novo.": "This agent is busy with another conversation. Wait for it to finish and send it again.",
-  // Motivos do card travado (ops/esteira/esteira.mjs, etapas.mjs)
+  // Reasons of the stuck card (ops/esteira/esteira.mjs, etapas.mjs)
   "A etapa {0} não fechou duas vezes: {1}.": "The {0} stage failed to finish twice: {1}.",
   "A etapa {0} não fechou: {1}.": "The {0} stage didn't finish: {1}.",
   "A etapa {0} não fechou: {1}": "The {0} stage didn't finish: {1}",

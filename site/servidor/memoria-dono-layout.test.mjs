@@ -99,7 +99,7 @@ for (const largura of [1440, 390]) {
     assert.ok(await semRolagem(p));
     await foto(p, `memoria-${largura}.png`);
 
-    // Editar: Esc cancela, Enter salva.
+    // Edit: Esc cancels, Enter saves.
     const trato = mem.locator('.mem-item', { hasText: 'Trato' });
     await trato.getByRole('button', { name: /^Editar/ }).click();
     const campo = mem.locator('.mem-edita');

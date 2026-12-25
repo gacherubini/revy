@@ -64,7 +64,7 @@ for (const idioma of ['pt', 'en']) for (const [tela, [largura, altura]] of Objec
   });
 }
 
-// ---- A conversa do card ----
+// ---- The card conversation ----
 const CARD = ID(8);
 async function conversa(t, idioma, card, { largura, altura }, chat = null) {
   const raiz = await mkdtemp(join(tmpdir(), 'troca-conta-')); t.after(() => rm(raiz, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 }));
@@ -135,7 +135,7 @@ test('card conversation with expired login: button stays on stuck card, chat sel
 });
 
 for (const idioma of ['pt', 'en']) for (const [tela, [largura, altura]] of Object.entries(TELAS)) for (const motivo of ['limite', 'login']) {
-  test(`conversa principal: a tarefa parada (${motivo}) asks account swap, block vanishes when it moves (${idioma}, ${tela})`, sem, async (t) => {
+  test(`main conversation: the stopped task (${motivo}) asks account swap, block vanishes when it moves (${idioma}, ${tela})`, sem, async (t) => {
     const x = T[idioma], de = { conversa: ID(7), desde: new Date(AGORA - 30000).toISOString() };
     const card = motivo === 'limite' ? parado(idioma, de) : parado(idioma, { ...de, contaParada: 'login', retomarEm: null, motivo: 'login da conta pessoal expirado' });
     const { p, estado } = await conversa(t, idioma, card, { largura, altura }, true);

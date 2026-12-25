@@ -23,7 +23,7 @@ const MOD_EVENTO = { rotinas: true, rotinasEvento: true };
 const QUANDO_EVENTO = 'Quando pedirem seu review numa PR de AcmeLabs/caixa-de-ferramentas (sem rascunho e sem bot)';
 const QUEM_EVENTO = 'Quem faz: Claude Code, conta trabalho, repo AcmeLabs/caixa-de-ferramentas';
 
-test('rotinasLigado segue modulos.rotinas', (t) => {
+test('rotinasLigado follows modulos.rotinas', (t) => {
   assert.equal(rotinasLigado(ws(t)), true);
   assert.equal(rotinasLigado(ws(t, { modulos: {} })), false);
 });

@@ -44,7 +44,7 @@ test('bar: last use numbers and summed conversation cost', () => {
     partes: [{ tipo: 'contexto', valor: '42 mil', resto: 'de 400 mil' }, { tipo: 'cache', valor: '88%', resto: 'em cache' }, { tipo: 'custo', valor: 'US$ 0,03', resto: 'nesta conversa' }],
     nivel: 'ok', fracao: 42000 / 400000,
   });
-  // Perto do limite: vermelha.
+  // Near the limit: red.
   const cheia = barraDeContexto([resp(0.5, { contexto: 350000, janela: 400000, cache: null })]);
   assert.equal(cheia.texto, 'Contexto 350 mil de 400 mil · US$ 0,50 nesta conversa');
   assert.equal(cheia.nivel, 'critico');

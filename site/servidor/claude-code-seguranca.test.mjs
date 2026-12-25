@@ -71,7 +71,7 @@ test('quick state returns last value at once and renews in background', async (t
   assert.equal(chamadas, 2);
 });
 
-// ---------- rotas: duas pessoas ----------
+// ---------- routes: two people ----------
 async function subir(t, claudeCode) {
   const raiz = await mkdtemp(join(tmpdir(), 'cc-rota2-')); t.after(() => rm(raiz, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
   await mkdir(join(raiz, 'config'), { recursive: true }); await mkdir(join(raiz, 'estado'), { recursive: true });

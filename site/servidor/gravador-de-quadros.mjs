@@ -13,7 +13,7 @@ export const GRAVADOR = () => {
       const fim = Math.round(c.scrollHeight - c.scrollTop - c.clientHeight);
       const q = JSON.stringify([chaves, fim > 4]);
       if (q !== ultimo) { ultimo = q; window.__quadros.push({ t: Math.round(performance.now()), n: 0, chaves, fim, cru: /\{"|\*\*|\b[0-9a-f]{8}-[0-9a-f]{4}-/.test(c.innerText) }); }
-      window.__quadros.at(-1).n++; // quantos quadros seguidos ficaram assim
+      window.__quadros.at(-1).n++; // how many frames in a row stayed like this
     }
   };
   // Measures what will be painted: a new ResizeObserver each frame is notified after layout and the page's ResizeObservers (the

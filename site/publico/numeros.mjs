@@ -22,7 +22,7 @@ export const tamanho = (bytes) => (bytes < 1024 ? `${bytes} B` : bytes < 1048576
 const emLista = new Intl.ListFormat(locale);
 export const listaEmTexto = (nomes) => emLista.format(nomes);
 
-// Frases só para leitor de tela: no singular quando o número é 1.
+// Sentences for screen readers only: singular when the number is 1.
 export const rotuloDoDiff = (adicionadas, removidas) => (adicionadas === 1
   ? (removidas === 1 ? tx`${adicionadas} linha adicionada e ${removidas} removida` : tx`${adicionadas} linha adicionada e ${removidas} removidas`)
   : (removidas === 1 ? tx`${adicionadas} linhas adicionadas e ${removidas} removida` : tx`${adicionadas} linhas adicionadas e ${removidas} removidas`));

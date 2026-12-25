@@ -18,8 +18,8 @@ test('dataDoTexto: no date or impossible date returns empty', () => {
   assert.equal(dataDoTexto('até 40/13', hoje), '');
 });
 
-test('pendenciaDoTexto: lê prazos em inglês com by, today, tomorrow e dias da semana', () => {
-  // 2026-10-29 é quinta-feira (getDay() === 4).
+test('pendenciaDoTexto: reads English deadlines with by, today, tomorrow and weekdays', () => {
+  // 2026-10-29 is a Thursday (getDay() === 4).
   assert.deepEqual(pendenciaDoTexto('Send the contract by Friday', hoje), {
     tipo: 'pendência', ate: '2026-10-30', texto: 'Send the contract',
   });
@@ -43,7 +43,7 @@ test('pendenciaDoTexto: lê prazos em inglês com by, today, tomorrow e dias da 
   });
 });
 
-test('pendenciaDoTexto: mantém datas e dias da semana em português', () => {
+test('pendenciaDoTexto: keeps dates and weekdays in Portuguese', () => {
   assert.deepEqual(pendenciaDoTexto('Mandar o contrato até sexta', hoje), {
     tipo: 'pendência', ate: '2026-10-30', texto: 'Mandar o contrato',
   });

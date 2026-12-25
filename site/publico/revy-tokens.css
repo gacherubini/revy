@@ -72,7 +72,7 @@
   --dur-fast: 120ms;  --dur: 220ms;  --dur-slow: 420ms;
 }
 
-/* ---- Tema claro ---- */
+/* ---- Light theme ---- */
 [data-theme="light"] {
   --bg:          var(--revy-branco);
   --surface:     var(--revy-puro);
@@ -96,7 +96,7 @@
   :root { --dur-fast: 0ms; --dur: 0ms; --dur-slow: 0ms; }
 }
 
-/* ---- Base opcional ---- */
+/* ---- Optional base ---- */
 body { background: var(--bg); color: var(--text); font: 450 var(--fs-body)/1.6 var(--font-body); }
 h1, h2 { font-family: var(--font-display); letter-spacing: -0.03em; }
 :focus-visible { outline: none; box-shadow: var(--ring); }

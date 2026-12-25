@@ -210,7 +210,7 @@ test('person-written name is text, never HTML; reduced motion without transition
 });
 
 for (const [largura, escuro] of [[1440, false], [1440, true], [1920, false], [390, false], [390, true]]) {
-  test(`fotos ${largura} ${escuro ? 'escuro' : 'claro'}`, { skip: !CHROME || !FOTOS }, async (t) => {
+  test(`photos ${largura} ${escuro ? 'escuro' : 'claro'}`, { skip: !CHROME || !FOTOS }, async (t) => {
     mkdirSync(FOTOS, { recursive: true });
     for (const [quantos, o] of [['poucos', { agentes: AGENTES_MUITOS, crons: CRONS_MUITOS.slice(0, 5), log: LOG_MUITOS }], ['muitos', { agentes: AGENTES_MUITOS, crons: CRONS_MUITOS, log: LOG_MUITOS }]]) {
       const { p } = await abrir(t, { largura, escuro, ...o }), foto = (n) => p.screenshot({ path: join(FOTOS, `${n}-${quantos}-${largura}-${escuro ? 'escuro' : 'claro'}.png`), fullPage: largura === 390 });

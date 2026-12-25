@@ -12,7 +12,7 @@
 .troca[aria-checked=true]::after{transform:translateX(18px)}
 .troca:disabled{opacity:.5;cursor:not-allowed}
 
-/* esteira do Desenvolvedor (esteira-config.mjs) */
+/* Developer pipeline (esteira-config.mjs) */
 .esteira-config{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--gap-cartoes,18px)}
 .es-nota{margin:0 0 6px;color:var(--muted);font-size:13px}
 .es-detalhes{margin-top:14px;font-size:13px;color:var(--muted)}

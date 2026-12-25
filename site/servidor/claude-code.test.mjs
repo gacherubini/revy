@@ -654,7 +654,7 @@ test('subscription limit becomes 429 with Portuguese sentence, and failure stays
   assert.deepEqual(ok2.falhas('ana'), []);
 });
 
-// ---------- contas do Claude ----------
+// ---------- Claude accounts ----------
 const JANELAS = {
   cincoHoras: { uso: 0.34, renovaEm: 1796630400000 },
   seteDias: { uso: 0.65, renovaEm: 1797026400000 },

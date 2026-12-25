@@ -13,7 +13,7 @@ export function dataDoTexto(texto, hoje = new Date()) {
   return `${ano}-${String(mes).padStart(2, '0')}-${String(dia).padStart(2, '0')}`;
 }
 
-// "até 5/10" é prazo; um dia solto no fim ("até sexta", "amanhã", "by Friday", "tomorrow") dá a data de uma pendência.
+// "até 5/10" is a deadline; a loose day at the end ("até sexta", "amanhã", "by Friday", "tomorrow") gives the date of a pending item.
 const DIAS = {
   domingo: 0, sunday: 0,
   segunda: 1, monday: 1,

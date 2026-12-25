@@ -341,7 +341,7 @@ test('Consumption, Health and Activity moved with same data and release', sem, a
   assert.deepEqual(p.erros, []);
 });
 
-test('na Atividade, só a linha que falhou leva à aba Erros, sem recarregar', sem, async (t) => {
+test('in Activity, only the failed line leads to the Errors tab, without reloading', sem, async (t) => {
   const p = await subir(t, { rota: '/monitor?aba=atividade' }); await pronta(p, 'atividade');
   assert.equal(await p.locator('#mo-estado .aj-estado').count() - await p.locator('#mo-estado a.aj-estado').count() > 0, true, 'as outras linhas seguem sem link');
   const link = p.locator('#mo-estado a.aj-estado'); assert.equal(await link.count(), 1);

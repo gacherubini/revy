@@ -461,7 +461,7 @@ const PASSO = (id, rotulo, detalhe, ok = true, saida = 'ok') => [{ tipo: 'passo'
 // their name shows nowhere on page, running or after; on, shows.
 const INVENTADAS = ['mcp__lojinha__empacotar_pedido · 12', 'CarimbarNota · 9'], NOME_DELAS = /lojinha|empacotar|CarimbarNota/;
 const tudoDaPagina = (p) => p.evaluate(() => document.body.innerText + [...document.querySelectorAll('#conversa *, dialog *')].flatMap((e) => ['title', 'aria-label'].map((a) => e.getAttribute(a) ?? '')).join(' ') + [...document.querySelectorAll('#conversa details, dialog *')].map((e) => e.textContent).join(' '));
-for (const [idioma, textos] of [['pt', ['Trabalhando', 'Trabalhando…']], ['en', ['Working', 'Working…']]]) test(`ferramenta desconhecida (${idioma}): without its live name, in list, after and in Trace`, sem, async (t) => {
+for (const [idioma, textos] of [['pt', ['Trabalhando', 'Trabalhando…']], ['en', ['Working', 'Working…']]]) test(`unknown tool (${idioma}): without its live name, in list, after and in Trace`, sem, async (t) => {
   const [feito, vivo] = textos, preso = turnoPreso([{ tipo: 'inicio' }, ...PASSO('a', 'Trabalhando', INVENTADAS[0]), ...PASSO('b', 'Trabalhando', INVENTADAS[1], null)], 'Pedido 12 pronto.');
   const r = await subir(t, { turno: preso.turno, idioma });
   await r.p.locator('#pedido').fill('empacota');
@@ -492,7 +492,7 @@ test('unknown tool with technical details on: name shows', sem, async (t) => {
   await r.p.waitForFunction(() => !document.querySelector('.cv-msg.digitando'), null, { timeout: 15_000 });
 });
 
-for (const [largura, tamanho] of LARGURAS) for (const [tema, cor] of TEMAS) test(`bloco ${largura} ${tema}: Revy with few steps and no speeches works with live face, sentence and simple list`, sem, async (t) => {
+for (const [largura, tamanho] of LARGURAS) for (const [tema, cor] of TEMAS) test(`block ${largura} ${tema}: Revy with few steps and no speeches works with live face, sentence and simple list`, sem, async (t) => {
   const preso = turnoPreso([{ tipo: 'inicio' }, ...PASSO('a', 'Olhando a agenda', 'domingo, 20 dez'), ...PASSO('b', 'Lendo o e-mail', 'não lidos · 9', null)], 'Amanhã você tem um almoço às 12h30 no Vila Nova. O contador pediu o extrato de novembro até segunda.');
   const r = await subir(t, { ...tamanho, ...cor, caminho: '/conversa', agenteDaConversa: null, turno: preso.turno });
   await r.p.locator('#pedido').fill('O que tenho amanhã?');
@@ -562,7 +562,7 @@ test('block: invented-id agent gets same block with its face, speeches become gr
 // Flicker hunt (19 Dec, night): a whole turn, frame by frame, on Revy and invented-id agent. Steps arrive,
 // agent talks midway, a step fails, answer enters and block collapses: nothing vanishes and returns, nothing shows twice, who
 // is at end stays at end and nothing raw (JSON, markdown, id) shows.
-for (const [quem, caminho, agenteDaConversa] of [['Revy', '/conversa', null], ['agente de id inventado', '/conversa?agente=oficina-q7', 'oficina-q7']]) for (const [largura, tamanho] of [['1440', {}], ['390', { largura: 390, altura: 844, escuro: true }]]) test(`bloco ${quem} ${largura}: whole turn, first step to answer, without blink, jump or repeat`, sem, async (t) => {
+for (const [quem, caminho, agenteDaConversa] of [['Revy', '/conversa', null], ['agente de id inventado', '/conversa?agente=oficina-q7', 'oficina-q7']]) for (const [largura, tamanho] of [['1440', {}], ['390', { largura: 390, altura: 844, escuro: true }]]) test(`block ${quem} ${largura}: whole turn, first step to answer, without blink, jump or repeat`, sem, async (t) => {
   const preso = turnoPreso([
     { tipo: 'inicio' }, { tipo: 'texto', texto: 'Olhando o que mudou.' }, ...PASSO('a', 'Lendo arquivos', 'site/publico/equipe.js'), ...PASSO('b', 'Rodando um comando', 'git diff --stat origin/main...HEAD | tail -30'),
     { tipo: 'texto', texto: 'Rodando os testes.' }, ...PASSO('c', 'Rodando um comando', 'node --test site/publico/a.test.mjs site/publico/b.test.mjs 2>&1 | tail -20', false, '✖ a.test.mjs › soma\n# fail 1'), ...PASSO('d', 'Rodando um comando', 'npm test', null),

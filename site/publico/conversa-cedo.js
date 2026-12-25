@@ -61,5 +61,5 @@
       const nova = q.has('nova') || !aberta || !lista?.querySelector(`[data-id="${CSS.escape(aberta)}"]`);
       if (nova) $('workspace')?.setAttribute('data-cedo', 'nova');
     }
-  } catch { /* guardado torto: espera a rede */ }
+  } catch { /* crooked stored value: wait for the network */ }
 })();

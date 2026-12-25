@@ -79,7 +79,7 @@ test('record panel gains no focus ring on edges', { skip: !CHROME, timeout: 6000
 
 // Photos to check by eye (FOTOS=folder, FOTO=prefix). Asserts nothing.
 for (const [nome, largura, pessoa] of [['1440', 1440, 'chefe'], ['390', 390, 'chefe'], ['1440-colab', 1440, 'ana']]) {
-  test(`fotos ${nome}`, { skip: !CHROME || !process.env.FOTOS, timeout: 60000 }, async t => {
+  test(`photos ${nome}`, { skip: !CHROME || !process.env.FOTOS, timeout: 60000 }, async t => {
     const p = await subir(t, { largura, pessoa });
     await p.setViewportSize({ width: largura, height: 2600 });
     await p.waitForTimeout(500);

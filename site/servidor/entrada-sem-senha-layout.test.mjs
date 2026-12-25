@@ -92,7 +92,7 @@ for (const [largura, altura] of TELAS) test(`create account at${largura}: code a
 
 // First opening question already answered: here what matters is what passwordless dashboard asks later (primeira-abertura-layout.test.mjs).
 const entrar = async ({ p, url, raiz, bilhete }) => { deixarParaDepois(raiz); await p.goto(`${url}/entrar/bilhete#${bilhete()}`); await p.waitForURL(`${url}/`); };
-for (const [largura, altura, tema] of [[1440, 900, 'claro'], [1440, 900, 'escuro'], [390, 844, 'claro'], [390, 844, 'escuro']]) test(`Meu perfil a ${largura}, ${tema}: without password, "Criar senha" asks no current`, sem, async (t) => {
+for (const [largura, altura, tema] of [[1440, 900, 'claro'], [1440, 900, 'escuro'], [390, 844, 'claro'], [390, 844, 'escuro']]) test(`My profile at ${largura}, ${tema}: without password, "Criar senha" asks no current`, sem, async (t) => {
   const c = await abrir(t, { largura, altura, tema }), { p, url, raiz, foto } = c; await entrar(c);
   await p.goto(`${url}/perfil`); await p.getByText('Criar senha', { exact: true }).first().waitFor();
   assert.equal(await p.locator('#google-abrir').isVisible(), false, 'com o Google desligado não há atalho');

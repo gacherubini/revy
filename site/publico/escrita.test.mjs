@@ -208,7 +208,7 @@ test('hidden tab: midway finishes, arrivals enter whole', () => {
   c.escritas.vivo(c.vivo, c.parcial, LONGO + 'fim', { aberto: true, desenhar }); assert.equal(c.parcial.textContent, LONGO + 'fim');
 });
 
-test('terminarTudo acaba todas as falas', () => {
+test('terminarTudo finishes every speech', () => {
   const c = conversa(), a = fala(LONGO), b = fala(LONGO); c.raiz.append(a, b);
   c.escritas.nova(a); c.escritas.nova(b); c.escritas.terminarTudo();
   assert.equal(a.textContent + b.textContent, LONGO + LONGO);

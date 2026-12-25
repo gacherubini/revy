@@ -75,7 +75,7 @@ test('short answer, starting and ending between ticks, also counts as use for 10
 test('account read under 10 minutes ago waits; loginless account skipped', async () => {
   const m = montar({ contas: { pessoal: T0 - 2 * MIN, trabalho: T0 - 11 * MIN, vencida: null }, semLogin: new Set(['vencida']) });
   m.responder();
-  await m.passar(1); // pessoal: 3 min; trabalho: 12 min
+  await m.passar(1); // personal: 3 min; work: 12 min
   assert.deepEqual(m.lidas, [['trabalho', 1]]);
 });
 

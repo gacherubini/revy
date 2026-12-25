@@ -340,7 +340,7 @@ test('sidebar: "Agentes" same size on Connections, Team, Map and conversation', 
 });
 
 for (const largura of [1440, 390]) {
-  test(`limites a ${largura} px: OpenCode Go with each window use`, { skip: !CHROME, timeout: 90000 }, async (t) => {
+  test(`limits at ${largura} px: OpenCode Go with each window use`, { skip: !CHROME, timeout: 90000 }, async (t) => {
     const p = await subir(t, { largura });
     const base = new URL(p.url()).origin, agora = Date.now();
     const janelas = [{ id: 'sessao', uso: 0.24, renovaEm: agora + 3600e3 }, { id: 'semana', uso: 0.45, renovaEm: agora + 86400e3 }];

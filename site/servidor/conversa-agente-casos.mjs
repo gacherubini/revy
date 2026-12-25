@@ -632,7 +632,7 @@ test('esteira: as perguntas vêm como conversa, uma por vez, e a última respost
   await r.p.locator('.es-opcao', { hasText: 'Reusar' }).click();
   assert.equal(await r.p.locator('.es-dita .cv-corpo').innerText(), 'Reusar');
   assert.equal(r.posts.some((x) => x.url === '/api/esteira/responder'), false, 'falta a segunda');
-  // Mudar reabre a anterior.
+  // Change reopens the previous one.
   await r.p.locator('.es-mudar').click();
   assert.equal(await r.p.locator('.es-fala').count(), 1);
   await r.p.locator('.es-opcao', { hasText: 'Reusar' }).click();
@@ -2977,7 +2977,7 @@ test('gaveta: abre pela engrenagem, Esc fecha e devolve o foco; cor padrão por 
   await r.p.keyboard.press('Escape');
   assert.equal(await r.p.locator('#gaveta').isVisible(), false);
   assert.equal(await r.p.evaluate(() => document.activeElement.id), 'ajustes');
-  // Recarregar: a cor gravada volta.
+  // Reload: the saved color comes back.
   await r.p.reload(); await r.p.locator('#cabeca-agente').waitFor();
   await r.p.waitForFunction(() => document.querySelector('#painel-chat').style.getPropertyValue('--cv-cor') === '#e25c9e');
   assert.deepEqual(r.erros, []);

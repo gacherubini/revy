@@ -57,7 +57,7 @@ export function pcmDeBytes(bytes) {
 }
 export const nivel = (f32) => { let s = 0; for (let i = 0; i < f32.length; i++) s += f32[i] * f32[i]; return f32.length ? Math.sqrt(s / f32.length) : 0; };
 
-// --- mensagens do Gemini Live ---
+// --- Gemini Live messages ---
 export const mensagemDeAudio = (pcm16, taxa = TAXA_ENTRADA) => ({ realtimeInput: { audio: { data: paraBase64(new Uint8Array(pcm16.buffer, pcm16.byteOffset, pcm16.byteLength)), mimeType: `audio/pcm;rate=${taxa}` } } });
 // Like Control UI: model 3.1 and extended reasoning do not accept `scheduling`; others accept WHEN_IDLE.
 export function usaScheduling(modelo) {

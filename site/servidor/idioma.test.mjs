@@ -218,7 +218,7 @@ test('account shipped with install has same name in every sentence; person-named
   assert.equal(traduzirFrase('pt', 'limite da conta pessoal'), 'limite da conta pessoal');
 });
 
-test('o manifest do app instalado não fixa um idioma', () => {
+test('installed app manifest fixes no language', () => {
   const manifest = JSON.parse(readFileSync(join(PUBLICA, 'manifest.webmanifest'), 'utf8'));
   assert.equal(Object.hasOwn(manifest, 'lang'), false);
   assert.equal(manifest.name, 'Revy Agents');

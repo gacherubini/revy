@@ -696,7 +696,7 @@ test('POST /api/agentes/autonomia: enabling without requester password is 403, w
   assert.equal((await daLista()).autonomia, 'pergunta');
   assert.equal(readFileSync(arquivoAgentes(raiz), 'utf8'), arquivo, 'config/agentes.json não muda'); assert.deepEqual(sinc.filter((x) => x?.includes?.('config/agentes.json')), []);
   assert.equal(lerAvisos(raiz).avisos.length, 3, 'ligar, voltar a perguntar e desligar vão ao sino');
-  // Apagar leva a autonomia junto.
+  // Deleting takes the autonomy along.
   await autonomia.ligar(VENDAS, 'gustavo');
   const outro = await fetch(url + '/api/agentes/apagar', { method: 'POST', headers: { ...dono, 'content-type': 'application/json', 'x-painel-csrf': csrf }, body: JSON.stringify({ id: 'vendas' }) });
   assert.equal(outro.status, 200, await outro.clone().text());

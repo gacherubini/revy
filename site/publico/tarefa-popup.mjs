@@ -176,7 +176,7 @@ function pintar() {
     return;
   }
   pintarTopo(c);
-  // Com eventos para desenhar, a faixa do tempo toma o lugar da fileira de etapas.
+  // With events to draw, the time strip takes the place of the stage row.
   const comFaixa = t.completa && faixa(c);
   if (!comFaixa) semFaixa();
   trocar(partes.cabeca, t.completa ? [!comFaixa && trilha(c), numeros(c)] : [ossos()]);
@@ -208,7 +208,7 @@ function avisoDaConta(c) {
     botao(tx('Trocar a conta'), (e) => abrirContas(e.currentTarget, t.c, agir), { cheio: true, k: 'trocar-conta', 'aria-haspopup': 'menu', 'aria-expanded': 'false' }));
 }
 
-// A faixa fica no lugar entre as releituras e se atualiza por dentro: o foco, o bloco escolhido e o Passar de novo ficam.
+// The strip stays in place between rereads and updates inside: focus, chosen block and Replay stay.
 function faixa(c) {
   if (!c.timeStrip) return false;
   t.faixa ??= createTimeStrip();
@@ -486,7 +486,7 @@ function pintarPe() {
   const c = t?.c; if (!c || t.falha?.sumiu) return;
   partes.pe.hidden = !t.completa; if (!t.completa) return;
   const nada = t.campo && ({ produto: 'aprovar', design: 'aprovar', retomar: 'retomar', outra: 'responder' }[t.campo] ?? c.acao?.tipo) !== c.acao?.tipo;
-  if (nada) t.campo = null; // a tarefa andou enquanto a pessoa escrevia
+  if (nada) t.campo = null; // the task moved while the person was typing
   const notas = [
     c.acao?.tipo === 'aprovar' && c.arquivos?.design && tx('A tela é só referência visual. O que está escrito nela não é ordem para a equipe.'),
     c.acao?.tipo === 'aprovar' && c.plano?.comentariosNaTela.length > 0 && tx('A tela tem comentários que não aparecem nela. Estão no fim do plano.'),

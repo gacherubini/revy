@@ -40,7 +40,7 @@ async function abrir(t, { largura = 1440, altura = 800, idioma = 'pt', google = 
 // What passes screen edge, and box of each selector.
 const medir = (p, seletores) => p.evaluate((ss) => ({ fora: document.documentElement.scrollWidth - innerWidth, desce: document.documentElement.scrollHeight - innerHeight, caixas: ss.map((s) => { const r = document.querySelector(s).getBoundingClientRect(); return { s, x: Math.round(r.left), l: Math.round(r.width), a: Math.round(r.height), y: Math.round(r.top) }; }) }), seletores);
 
-for (const [largura, altura] of TELAS) test(`entrar a ${largura}: fits, aligned, with Google and without`, sem, async (t) => {
+for (const [largura, altura] of TELAS) test(`sign in at ${largura}: fits, aligned, with Google and without`, sem, async (t) => {
   for (const google of [true, false]) {
     const { p, url } = await abrir(t, { largura, altura, google });
     await p.goto(`${url}/entrar`); await p.evaluate(() => document.fonts.ready);

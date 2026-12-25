@@ -147,7 +147,7 @@ test('name outside rule shows error and creates no account', sem, async (t) => {
 });
 
 for (const largura of [1440, 390]) {
-  test(`Ajustes a ${largura} px: "Detalhes técnicos" born off, turns on per person and stays after reload`, sem, async (t) => {
+  test(`Settings at ${largura} px: "Detalhes técnicos" born off, turns on per person and stays after reload`, sem, async (t) => {
     const { p } = await abrir(t, { largura, modulos: {}, rota: '/ajustes#geral' });
     const chave = p.locator('[data-a="tecnico"]');
     await chave.waitFor();

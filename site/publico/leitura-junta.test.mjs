@@ -13,7 +13,7 @@ test('lerJunto: same read asked together gets same request, each its own Respons
   const s = servidor();
   const [a, b, c] = await Promise.all([lerJunto('/x1', { buscar: s.buscar }), lerJunto('/x1', { buscar: s.buscar }), lerJunto('/y1', { buscar: s.buscar })]);
   assert.deepEqual(s.pedidos, ['/x1', '/y1']);
-  assert.deepEqual(await a.json(), await b.json()); // dois corpos lidos: Responses diferentes
+  assert.deepEqual(await a.json(), await b.json()); // two bodies read: different Responses
   assert.equal(c.status, 200);
 });
 

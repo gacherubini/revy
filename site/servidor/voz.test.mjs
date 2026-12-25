@@ -486,7 +486,7 @@ test('iniciar skips off layers and passes list to panorama; person always goes',
   await v2.encerrarTodas();
 });
 
-test('urlDoGateway segue BRAIN_GATEWAY_PORTA', () => {
+test('urlDoGateway follows BRAIN_GATEWAY_PORTA', () => {
   assert.equal(urlDoGateway({ BRAIN_GATEWAY_PORTA: '18801' }), 'ws://127.0.0.1:18801');
   assert.equal(urlDoGateway({}), 'ws://127.0.0.1:18789');
 });

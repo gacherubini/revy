@@ -50,7 +50,7 @@ export const MEDIDAS = {
 export const medidasDe = (total) => ['n', 'tempo', 'falhas', total.custo == null ? 'tokens' : 'custo'];
 export const medidaValida = (pedida, total) => { const l = medidasDe(total); return l.includes(pedida) ? pedida : pedida === 'custo' || pedida === 'tokens' ? l[3] : 'n'; };
 
-// ---- a frase do alto ----
+// ---- the top sentence ----
 export function veredito({ total, serie }, { dia = null } = {}) {
   const { n, falhas } = total, tom = falhas ? 'erro' : n ? 'ok' : 'nada';
   if (!n) return { tom, texto: dia ? tx('Nenhuma resposta neste dia.') : tx('Nenhuma resposta neste período.') };
@@ -140,7 +140,7 @@ export function linhaDoErro(e) {
 }
 
 const REDONDO = [1, 2, 4, 10, 20, 40, 60, 120, 240, 600, 1200, 2400, 3600, 7200, 14400].map((x) => x * 1000);
-// O alto do eixo: um número redondo cuja metade também é. Contagem não tem meio.
+// The top of the axis: a round number whose half is also round. A count has no half.
 export function teto(maior, medida) {
   if (!(maior > 0)) return medida === 'tempo' ? 1000 : medida === 'custo' ? 0.1 : 2;
   if (medida === 'tempo') return REDONDO.find((x) => x >= maior) ?? Math.ceil(maior / 7.2e6) * 7.2e6;

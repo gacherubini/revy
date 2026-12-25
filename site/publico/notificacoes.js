@@ -176,7 +176,7 @@ if (botao) {
     };
   }
 
-  // ---------- tirar do sino ----------
+  // ---------- remove from the bell ----------
   const postar = async (rota, corpo) => {
     const r = await fetch(rota, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Painel-CSRF': await pegarCsrf() }, body: JSON.stringify(corpo) });
     if (!r.ok) throw new Error((await r.json().catch(() => ({ erro: semJson(r.status) }))).erro || tx('Não foi possível concluir.'));

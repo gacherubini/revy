@@ -34,7 +34,7 @@ test('PCM16: round trip, limits and odd bytes', () => {
   assert.equal(pcmDeBytes(new Uint8Array(0)).length, 0);
 });
 
-test('base64 aguenta blocos grandes', () => {
+test('base64 handles large blocks', () => {
   const grande = new Uint8Array(200000).map((_, i) => i % 251);
   assert.deepEqual(deBase64(paraBase64(grande)), grande);
 });

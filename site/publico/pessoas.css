@@ -228,7 +228,7 @@ button.boneco.fora:hover img{opacity:.6;transform:scale(.92) translateY(-4px)}
 .sozinha .oque{display:grid;gap:2px}.sozinha .oque b{font-weight:600;overflow-wrap:anywhere}.sozinha .oque small{font-size:13px;color:var(--muted)}
 .sozinha time{color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
 
-/* Adicionar pessoa: a janela. */
+/* Add person: the window. */
 .janela{width:min(680px,calc(100vw - 24px));max-height:calc(100dvh - 24px);padding:0;border:1px solid var(--line-forte);border-radius:24px;background:var(--surface);color:var(--ink);font:500 14px/1.45 Manrope,system-ui,sans-serif;--campo:var(--raised);--cartao:var(--surface);overflow:auto}
 .janela::backdrop{background:rgb(0 0 0/.55)}
 .janela *{box-sizing:border-box;min-width:0}

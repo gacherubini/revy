@@ -34,7 +34,7 @@ test('numbers, money and size in English format on every screen', () => {
   assert.equal(tokensDaChamada({ entrada: 40, cacheLido: 15_000, cacheEscrito: 200, saida: 12 }), '15.2k input (15k from cache), 12 output');
 });
 
-test('os rótulos de leitor de tela saem no singular em inglês quando o número é 1', () => {
+test('screen reader labels come out in the singular in English when the number is 1', () => {
   assert.deepEqual([[0, 0], [1, 1], [2, 2]].map(([a, r]) => rotuloDoDiff(a, r)), ['0 lines added and 0 removed', '1 line added and 1 removed', '2 lines added and 2 removed']);
   assert.deepEqual([[0, 0], [1, 1], [2, 0]].map(([a, f]) => rotuloDasRotinas(a, f)), ['Ran on 0 days, failed on 0', 'Ran on 1 day, failed on 1', 'Ran on 2 days, failed on 0']);
 });

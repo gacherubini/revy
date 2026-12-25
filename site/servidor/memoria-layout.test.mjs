@@ -65,7 +65,7 @@ test('off: without House rules, project with Instructions and Files only, no mem
 });
 
 for (const largura of [1440, 390]) {
-  test(`ligado a ${largura}px: overdue highlighted and request with today's beside new`, { skip: !CHROME }, async t => {
+  test(`linked at ${largura}px: overdue highlighted and request with today's beside new`, { skip: !CHROME }, async t => {
     const { p } = await pagina(t, { modulos: { memoriaProjetos: true }, largura });
     assert.equal(await p.locator('[data-a=casa]').count(), 1);
     await abrirAlfa(p);

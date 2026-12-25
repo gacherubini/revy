@@ -201,7 +201,7 @@ $('filtro-canal').addEventListener('change', filtrar);
 $('quadro-tentar').addEventListener('click', () => ler());
 estreita.addEventListener('change', desenhar);
 
-// ---------- a conversa do lead ----------
+// ---------- the lead conversation ----------
 let aberto = null, conversaNaTela = '';
 function desenharLead(l) {
   aberto = l;
