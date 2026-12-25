@@ -70,7 +70,7 @@ import { createStore as createOpenSourceStore } from '../../ops/open-source/stor
 import { OPEN_SOURCE_TOOL, OPEN_SOURCE_TOOL_LIMIT } from '../../ops/open-source/route.mjs';
 import { retomarNoCanal } from './retomar.mjs';
 import { retomarPedido } from '../../ops/aprovacao/retomar-pedido.mjs';
-import { caminhoDaDecisao, confirmadosSemDono, daConversaDoZap, daSessao, decidir, fraseDaTool, lerAprovacao, pendentesDaPessoa, publica, publicaComReview, registroNoBanco, todasDoAgente } from '../../ops/aprovacao/aprovacao.mjs';
+import { caminhoDaDecisao, confirmadosSemDono, daConversaDoZap, daSessao, decidir, fraseDaTool, isEngineRequest, lerAprovacao, pendentesDaPessoa, publica, publicaComReview, registroNoBanco, todasDoAgente } from '../../ops/aprovacao/aprovacao.mjs';
 import { criarFontes } from './fontes.mjs';
 import { pastaFontes } from '../../ops/conexoes/fontes-busca.mjs';
 import { definirSenha, lerSenhas, MIN_SENHA, quemEntra } from '../../ops/pessoas/senha.mjs';
@@ -129,7 +129,7 @@ import { motorDoAgente, mesmoAgente } from './conversa-agente.mjs';
 import { criarAvisoDeAgente, preferenciasNoBanco, NIVEIS as NIVEIS_DE_AVISO, RESPONDEU, INTERROMPIDA, avisoDaVoz } from '../../ops/operacao/aviso-de-agente.mjs';
 import { nomeDaAcao } from '../../ops/aprovacao/autonomia.mjs';
 import { comAutonomia, liberarSempre, mudarAutonomia, naTabela, tirarSempre } from '../../ops/aprovacao/autonomia-banco.mjs';
-import { definirCor, idDaEntrada, idValido, lerAgentes, REVY, reivindicarApresentacao, devolverApresentacao, concluirApresentacao } from '../../ops/agente/agentes.mjs';
+import { definirCor, idDaEntrada, idValido, lerAgentes, pessoaDaEntrada, REVY, reivindicarApresentacao, devolverApresentacao, concluirApresentacao } from '../../ops/agente/agentes.mjs';
 import { pedidoDeApresentacao, comFormatoDoPainel, proporRotinaDaFala, rotinasDoAgente } from './apresentacao.mjs';
 import { cuidarDasSessoesPeloGateway, entregaDoAmbiente, gerarConfigPeloGatewayAssincrono } from '../../ops/operacao/timer.mjs';
 import { criarValidador } from '../../ops/operacao/validador.mjs';
@@ -1817,6 +1817,13 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
             if (!ehDono()) throw erro(403,'Só o dono muda o que o agente faz sozinho.');
             if (dados.decisao !== 'aceitar' || (await lerAprovacao(aprovacoes,dados.id))?.sempre !== true) throw erro(400,'Esta ação sempre pede o seu sim.');
           }
+          // Merge and test release: only the owner, and it is the engine that decides and carries it out (ops/open-source/requests.mjs).
+          const pedidoDoMotor = await lerAprovacao(aprovacoes,dados.id);
+          if (isEngineRequest(pedidoDoMotor)) {
+            if (!ehDono() || pessoaDaEntrada(pedidoDoMotor.agente) !== dono()) throw erro(403,'Só o dono decide este pedido.');
+            const feito = servidor.openSource ? await servidor.openSource.press({id:dados.id,person:dono(),decisao:dados.decisao}) : {erro:'O agente ainda não está no ar. Nada foi feito.'};
+            return json(feito.erro ? 409 : 200,{...(feito.erro && {erro:feito.erro}),...(feito.aprovacao && {aprovacao:publica(feito.aprovacao)})});
+          }
           const r = await decidir(aprovacoes,{id:dados.id,pessoa:dono(),decisao:dados.decisao,evento:dados.evento},agora());
           if (r.erro) return json(/^Quem aprova/.test(r.erro) ? 403 : 409,{erro:r.erro,...(r.aprovacao && {aprovacao:publica(r.aprovacao)})});
           if (r.aprovacao.estado === 'recusado') sinalizar({pessoa:dono(),tipo:'recusa_sim',conversa:r.aprovacao.sessao ?? null,detalhe:{titulo:r.aprovacao.titulo,onde:r.aprovacao.onde,tool:r.aprovacao.tool}});
@@ -2351,7 +2358,7 @@ function iniciar() {
       }
       // The open source agent: reads GitHub and rehearses its answers (ops/open-source/runner.mjs). With the module off it does nothing.
       servidor.openSource = createOpenSourceRunner({
-        raiz: raizDoPainel, store: createOpenSourceStore(bancoDaProspeccao(banco)), conversations: criarConversas(banco), slots: claudeCode.vagas, port: () => servidor.address()?.port, bin: BINARIO(process.env),
+        raiz: raizDoPainel, store: createOpenSourceStore(bancoDaProspeccao(banco)), conversations: criarConversas(banco), approvals: aprovacoes, slots: claudeCode.vagas, port: () => servidor.address()?.port, bin: BINARIO(process.env),
         run: (pedido) => claudeCode.usoRecente.durante(() => rodarDoClaude(pedido)), notify: servidor.avisarAgente, sendTelegram: servidor.telegramDoAgente, say: (m) => console.error(`Painel: ${m}`),
       });
       servidor.openSource.start();
