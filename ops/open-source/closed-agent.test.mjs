@@ -132,12 +132,13 @@ test("it has no terminal in the approvals screen", async (t) => {
   assert.equal(seen.terminal, false);
 });
 
-test("chat is refused with the module on and off, and the screen shows the type only when on", (t) => {
+test("chat is refused with the module on and off, and the screen only shows it when on", (t) => {
   for (const modulos of [{ openSource: true }, {}]) {
     const raiz = workspace(t, { modulos, agentes: { porteiro: { ...CARD, openSource: BLOCK } } });
     assert.throws(() => motorDoAgente(raiz, "dona", "porteiro"), (e) => e.status === 409 && /ainda não conversa/.test(e.message));
     assert.deepEqual(entradaDoPainel(raiz, "dona--porteiro"), { pessoa: "dona", agente: "porteiro", tipo: "open-source" });
-    assert.equal(estadoAgentes(raiz, "dona", "porteiro").agentes[0].tipo, modulos.openSource ? "open-source" : "comum");
+    if (modulos.openSource) assert.equal(estadoAgentes(raiz, "dona", "porteiro").agentes[0].tipo, "open-source");
+    else assert.throws(() => estadoAgentes(raiz, "dona", "porteiro"), { status: 404 }, "never as a common agent");
   }
 });
 

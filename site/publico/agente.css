@@ -155,6 +155,17 @@ body.agente-pagina{overflow:visible;padding-top:18px;padding-bottom:40px}
 @media(max-width:350px){.agente-pagina .cf-volta{font-size:14.5px;white-space:nowrap}.cf-canais{grid-template-columns:minmax(0,1fr)}.cf-cena{height:470px}.cf-apps .cf-app{padding:0 10px;gap:8px;font-size:14px}.cf-dlg .cf-d-meio{padding-left:12px;padding-right:12px}}
 @media(prefers-reduced-motion:reduce){.cf-fig img.pula{animation:none}.cf-cena,.cf-chave,.cf-chave::before{transition:none}}
 
+/* The open source agent (open-source-config.mjs): its column in place of accounts and settings. */
+.cf-aberto{gap:18px}.cf-aberto form{margin:0;min-width:0}.cf-aberto [hidden]{display:none}.cf-aberto .cf-esf{margin:0}
+.cf-aberto .cf-esf [aria-disabled=true]{opacity:.45;cursor:default}
+.cf-aberto .cf-bt.cheio{background:var(--ink);color:var(--bg)}.cf-aberto .cf-bt:disabled{opacity:.6;cursor:default}
+.cf-aberto .ai-outra .cf-bt{min-height:48px;border-radius:14px}
+.agente-pagina .cf-tela select{display:block;width:100%;height:48px;padding:0 12px;border:1px solid var(--line-forte);border-radius:14px;background:var(--bg);color:var(--ink);font:inherit}
+.cf-aberto .cf-lin>span i{display:inline-block;width:9px;height:9px;margin-right:10px;border-radius:50%;background:var(--ok)}
+.cf-aberto div.cf-lin .cf-bt{flex:none;min-height:44px;padding:0 16px;text-align:center;background:var(--hover)}
+.cf-aberto .cf-erro{margin-top:8px}
+@media(max-width:430px){.cf-aberto .cf-esf button{font-size:14px}}
+
 /* Prospecção (prospeccao-config.mjs): quatro linhas (rótulo à esquerda, conteúdo à direita) e o Avançado fechado. */
 .pc-tela{margin:0;min-width:0;padding:4px 28px;border-radius:14px}
 .pc-linha{display:grid;grid-template-columns:150px minmax(0,1fr);gap:8px 24px;align-items:start;padding:24px 0;border-bottom:1px solid var(--line)}

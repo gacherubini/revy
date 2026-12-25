@@ -97,3 +97,12 @@ test('dadosDoNovo: modelo intacto leva o faz dele; texto mexido vira a primeira 
   assert.equal(p.instrucoes, '', 'o texto de fábrica da Prospecção é só a descrição'); assert.deepEqual(p.prospeccao, {}); assert.equal('esteira' in p, false);
   assert.equal(dadosDoNovo({ ...base, texto: 'Só padarias.', molde: prosp }).instrucoes, 'Só padarias.');
 });
+
+test('the open source template: only with its module, after the other types, with the clipboard character and a whole block', () => {
+  assert.equal(moldesDoNovo({ desenvolvedor: true }).some((m) => m.id === 'open-source'), false);
+  const [, , molde] = moldesDoNovo({ desenvolvedor: true, prospeccao: true, 'open-source': true });
+  assert.equal(molde.id, 'open-source'); assert.equal(molde.personagem, 'medico'); assert.equal(molde.nome, 'Cuida do GitHub');
+  const d = dadosDoNovo({ nome: ' Ajuda ', personagem: 'medico', texto: textoDoMolde(molde), molde, contas: ['x'], aprende: true, repo: ' dono/projeto ', account: 'pessoal', versao: 'claude-code:sonnet', esforco: 'medium' });
+  assert.deepEqual(d.contas, []); assert.equal(d.aprende, false);
+  assert.deepEqual(d.openSource, { repo: 'dono/projeto', account: 'pessoal', model: 'sonnet', effort: 'medium', state: 'stopped' });
+});

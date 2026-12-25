@@ -25,7 +25,9 @@ import { seletorDoTipo, seletoresDosTipos } from '../../ops/agente/modelo.mjs';
 import { CONTA_DA_PROSPECCAO, PROSPECCAO_PADRAO } from '../../ops/prospeccao/config.mjs';
 import { ESTEIRA_PADRAO } from '../../ops/esteira/config.mjs';
 import { SKILLS_DA_ETAPA, ETAPAS_NO_AR } from '../../ops/esteira/etapas.mjs';
-import { MODULE as OPEN_SOURCE_MODULE, OPEN_SOURCE } from '../../ops/open-source/config.mjs';
+import { OPEN_SOURCE } from '../../ops/open-source/config.mjs';
+import { removeKey } from '../../ops/open-source/key.mjs';
+import { blockForScreen, checkBlock, mergeBlock, openSourceOn } from './open-source-screen.mjs';
 
 // As contas Composio que `pessoa` (o dono) pode usar.
 const contasDoDono = (donas, pessoa) => Object.keys(donas).filter((c) => podeUsar(donas[c], pessoa, true))
@@ -40,7 +42,7 @@ const textoCurto = (v) => typeof v === 'string' ? v.trim() : '';
 // Desligado, o agente vira um agente Claude comum na tela (salvar sem `esteira` não apaga o bloco gravado).
 export function estadoAgentes(raiz, pessoa, id = null) {
   const comEsteira = moduloLigado('desenvolvedor', raiz);
-  const comProspeccao = moduloLigado('prospeccao', raiz), comOpenSource = moduloLigado(OPEN_SOURCE_MODULE, raiz);
+  const comProspeccao = moduloLigado('prospeccao', raiz), comOpenSource = openSourceOn(raiz);
   // O tipo só vale com o módulo do tipo ligado; desligado, o agente é comum na tela e o bloco gravado fica.
   const tipo = (a) => { const t = tipoDoAgente(a); return (t === 'desenvolvedor' && comEsteira) || (t === 'prospeccao' && comProspeccao) || (t === OPEN_SOURCE && comOpenSource) ? t : 'comum'; };
   const donas = lerDonas(raiz).contas;
@@ -61,8 +63,9 @@ export function estadoAgentes(raiz, pessoa, id = null) {
   const canais = (p) => [...(typeof p.numero === 'string' ? ['whatsapp'] : []), ...(Number.isSafeInteger(p.telegram?.id) && p.telegram.id > 0 ? ['telegram'] : [])];
   const quem = (id) => Object.keys(pessoas).sort().filter((p) => id === REVY || agentesDaPessoa(pessoas[p], registro).includes(id))
     .map((p) => ({ pessoa: p, nome: nomeDe(raiz, p), canais: canais(pessoas[p]) }));
-  const agentes = Object.entries(registro).map(([id, a]) => ({
-    id, nome: a.nome, personagem: a.personagem, faz: a.faz || (id === REVY ? FAZ_REVY : ''), revy: id === REVY, papel: textoCurto(a.papel), grupo: id === REVY ? '' : textoCurto(a.grupo), aprende: a.aprende === true, quem: quem(id), tipo: tipo(a), ...(a.faltaSeApresentar === true && { faltaSeApresentar: true }), ...(comEsteira && a.esteira !== undefined && { esteira: a.esteira }), ...(comProspeccao && a.prospeccao !== undefined && { prospeccao: a.prospeccao }),
+  // With its module off, the open source agent isn't shown: as a common one it would offer accounts, memory and a chat.
+  const agentes = Object.entries(registro).filter(([, a]) => comOpenSource || tipoDoAgente(a) !== OPEN_SOURCE).map(([id, a]) => ({
+    id, nome: a.nome, personagem: a.personagem, faz: a.faz || (id === REVY ? FAZ_REVY : ''), revy: id === REVY, papel: textoCurto(a.papel), grupo: id === REVY ? '' : textoCurto(a.grupo), aprende: a.aprende === true, quem: quem(id), tipo: tipo(a), ...(a.faltaSeApresentar === true && { faltaSeApresentar: true }), ...(comEsteira && a.esteira !== undefined && { esteira: a.esteira }), ...(comProspeccao && a.prospeccao !== undefined && { prospeccao: a.prospeccao }), ...(tipo(a) === OPEN_SOURCE && { openSource: blockForScreen(raiz, id, a.openSource) }),
     // O bot do Telegram do agente: só o @ (o token fica no .env e nunca sai daqui).
     // A cor da conversa, quando o dono escolheu uma na gaveta de ajustes; sem ela a tela usa a do tipo.
     ...(typeof a.cor === 'string' && { cor: a.cor }),
@@ -136,7 +139,13 @@ export function opcoesDoAgente({ raiz, env, pessoa, claudeCode = false }) {
     prospeccao: moduloLigado('prospeccao', raiz),
     ...(moduloLigado('prospeccao', raiz) && { opcoesDaProspeccao: opcoesDaProspeccao(raiz, env) }),
     ...opcoesDaEsteira(),
+    ...(openSourceOn(raiz) && { [OPEN_SOURCE]: true, openSourceAccounts: openSourceAccounts(raiz) }),
   };
+}
+
+function openSourceAccounts(raiz) {
+  const { padrao, contas } = lerContas(raiz);
+  return { default: padrao, names: contas.map((c) => c.nome) };
 }
 
 // O que o Configurar da Prospecção precisa: o padrão, os três modelos do Claude Code (sem a chave no servidor, DeepSeek e Ember
@@ -255,7 +264,7 @@ function devolverRegistro(arquivo, antes, depois) {
 // `parte`: a tela Configurar grava uma coisa por vez (o texto pelo Salvar; personagem, chaves, etapas e cada conta na hora). Aqui a
 // parte entra por cima da ficha gravada agora, então duas gravações seguidas, ou fora de ordem, não se sobrescrevem.
 // A conta vem como mudança ({ conta, ligada }), nunca como lista; ligar exige que a conta esteja entre as que o dono pode dar.
-const PARTES = ['nome', 'papel', 'grupo', 'faz', 'instrucoes', 'personagem', 'aprende', 'esteira', 'prospeccao'];
+const PARTES = ['nome', 'papel', 'grupo', 'faz', 'instrucoes', 'personagem', 'aprende', 'esteira', 'prospeccao', 'openSource'];
 function fichaComAParte({ raiz, id, dados, env, pessoa }) {
   const registro = lerAgentes(raiz);
   if (!Object.hasOwn(registro, id)) throw erro(404, 'Esse agente não existe mais.');
@@ -267,6 +276,7 @@ function fichaComAParte({ raiz, id, dados, env, pessoa }) {
   const base = { ...ficha, faz: ficha.faz ?? '', instrucoes: ficha.instrucoes ?? '', contas: Array.isArray(ficha.contas) ? ficha.contas : [] };
   // O bloco de outro tipo não entra por aqui: ele tornaria o agente de um tipo que ele não é.
   for (const bloco of ['esteira', 'prospeccao']) if (dados[bloco] !== undefined && gravada[bloco] === undefined) throw erro(400, 'Dados do agente inválidos.');
+  if (dados.openSource !== undefined) return { ...base, ...dados, openSource: mergeBlock(raiz, id, gravada.openSource, dados.openSource) };
   if (!comConta) return { ...base, ...dados };
   const { conta, ligada } = dados;
   if (typeof conta !== 'string' || typeof ligada !== 'boolean') throw erro(400, 'Conta inválida.');
@@ -304,6 +314,8 @@ async function aplicar({ raiz, acao, id, dados, regenerar, reiniciar, agora = Da
     dados = { ...dados, ...whatsapp, semContas: [...antigas.filter((c) => !mostradas.includes(c)), ...fora] };
   }
   if (acao === 'parte') dados = fichaComAParte({ raiz, id, dados, env, pessoa });
+  else if (acao === 'criar' || acao === 'salvar') checkBlock(raiz, acao === 'criar' ? null : id, dados?.openSource);
+  const repoBefore = acao === 'salvar' || acao === 'parte' ? lerAgentes(raiz)[id]?.openSource?.repo : undefined;
   const arquivo = arquivoAgentes(raiz), antes = lerTexto(arquivo);
   // Agente apagado com bot conectado: a conta dele sai da config, mas o gateway só a larga reiniciando.
   const comBot = acao === 'apagar' && Object.hasOwn(lerAgentes(raiz), id) && (botDoAgente(lerAgentes(raiz)[id]) !== null || Object.hasOwn(lerVariaveis(raiz), variavelDoBot(id)));
@@ -331,6 +343,8 @@ async function aplicar({ raiz, acao, id, dados, regenerar, reiniciar, agora = Da
     } else {
       const r = acao === 'criar' ? criarAgente(raiz, dados, agora, jaForam) : acao === 'aprende' ? definirAprende(raiz, id, dados?.aprende) : salvarAgente(raiz, id, dados);
       resposta = { id: r.id, agente: r.agente };
+      // Right after the write, with nothing in between: the old key never sits beside the new repository.
+      if (repoBefore !== undefined && r.agente.openSource && r.agente.openSource.repo !== repoBefore) removeKey(raiz, r.id);
     }
   } catch (e) { devolver(arquivo, antes); if (pessoasAntes !== null) devolverNasPessoas(raiz, quemArq, pessoasAntes, id, pessoasDepois); throw e; }
   const depois = lerTexto(arquivo);
@@ -351,6 +365,7 @@ async function aplicar({ raiz, acao, id, dados, regenerar, reiniciar, agora = Da
   // O token do bot do agente apagado sai do .env só agora: com o gateway recusando, o agente e o token ficam. O mesmo vale para
   // os projetos que ele via: a entrada que ficar por erro no arquivo só fecha.
   if (acao === 'apagar') {
+    try { removeKey(raiz, id); } catch (e) { console.warn(`agente ${id}: a chave do GitHub não saiu: ${e.message}`); }
     try { if (esquecerAgente(raiz, id)) mexidos.push(ARQUIVO_PROJETOS_AGENTES); } catch (e) { console.warn(`${ARQUIVO_PROJETOS_AGENTES}: não tirei ${id}: ${e.message}`); }
     try { const variavel = variavelDoBot(id); if (Object.hasOwn(lerVariaveis(raiz), variavel)) definirVariavel(raiz, variavel, null); }
     catch { /* o agente já saiu; a linha que sobrar não é lida por nenhuma conta */ }

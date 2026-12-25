@@ -8,12 +8,13 @@ import { moduloLigado } from '../../ops/comum/cliente.mjs';
 import { arquivoCronsLog, relativo } from '../../ops/comum/caminhos.mjs';
 import { linhasDesde } from '../../ops/observabilidade/fim-do-log.mjs';
 import { erro, ehObjeto as objeto } from '../../ops/comum/util.mjs';
-import { lerAgentes, REVY } from '../../ops/agente/agentes.mjs';
+import { lerAgentes, tipoDoAgente, REVY } from '../../ops/agente/agentes.mjs';
 import { lerPessoas } from '../../ops/pessoas/pessoa.mjs';
 import { descreverExecutor, descreverGatilho, ehDeEvento } from '../../ops/rotinas/evento.mjs';
 import { horarioCron } from '../publico/criar.mjs';
 import { CONTROLE, proximaExecucao } from './estado.mjs';
 import { fuso } from '../../ops/comum/fuso.mjs';
+import { OPEN_SOURCE } from '../../ops/open-source/config.mjs';
 
 const LINHAS_DO_LOG = 2000;
 const MAX_NOME = 60;
@@ -140,7 +141,9 @@ const ultimasDoLog = (grupos) => grupos.slice(-MAX_ULTIMAS).reverse().map((g) =>
 const historicoDoLog = (grupos, agora) => grupos.filter((g) => g.instante >= agora - HISTORICO_MS).map((g) => ({ quando: g.quando, resultado: resultadoDaExecucao(g.linhas).resultado }));
 const agenteDe = (cron) => (typeof cron.agente === 'string' ? cron.agente : null);
 // O nome e o personagem de cada agente: a tela põe o rosto de quem faz ao lado de cada rotina e a lista em "Nova rotina".
-const rostosDe = (agentes) => Object.entries(agentes).map(([id, a]) => ({ id, nome: a.nome ?? id, personagem: a.personagem ?? REVY }));
+// The open source agent has a face here for its own row, but no routine can be asked of it; with its module off it isn't listed.
+const rostosDe = (raiz, agentes) => Object.entries(agentes).filter(([, a]) => tipoDoAgente(a) !== OPEN_SOURCE || moduloLigado('openSource', raiz))
+  .map(([id, a]) => ({ id, nome: a.nome ?? id, personagem: a.personagem ?? REVY, ...(tipoDoAgente(a) === OPEN_SOURCE && { semConversa: true }) }));
 const agentesDoWorkspace = (raiz) => {
   try { return lerAgentes(raiz); } catch { return {}; }
 };
@@ -241,7 +244,7 @@ export function estadoRotinas(raiz, { agora = Date.now() } = {}) {
 
   const comRotina = new Set([...rotinas.map((r) => r.pessoa), ...deEvento.map((c) => c.pessoa)]);
   const pessoas = Object.keys(registro).filter((id) => SLUG.test(id) && objeto(registro[id]) && comRotina.has(id)).map((id) => ({ id, nome: nomeDe(id) }));
-  return { agora: new Date(agora).toISOString(), dia, fuso: fuso(), pessoas, agentes: rostosDe(agentesDoWorkspace(raiz)), rotinas };
+  return { agora: new Date(agora).toISOString(), dia, fuso: fuso(), pessoas, agentes: rostosDe(raiz, agentesDoWorkspace(raiz)), rotinas };
 }
 
 /** Para a tela Monitor: as rotinas que existem e as execuções do log desde `desde` (ms), por id. Execução é o grupo com resultado:
