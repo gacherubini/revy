@@ -1,6 +1,6 @@
 // The card level: how much checking it goes through. Grill chooses, the owner changes it on screen and the server only raises it, when the card
 // touches a sensitive file. Pure functions; criarEsteira (pipeline.mjs) writes.
-import { prefixoNovo } from "./old-folders.mjs";
+import { prefixosNovos } from "./old-folders.mjs";
 
 export const NIVEIS = Object.freeze(["rapida", "normal", "cuidadosa"]);
 
@@ -40,7 +40,7 @@ const prefixo = (p) => String(p).replace(/\\/g, "/").replace(/^(?:\.?\/)+/, "").
 // The paths (relative to the repo) that require the full check. `extras`: prefixes the project adds
 // (`esteira.sensivel` of config/cliente.json); under them any file type counts.
 export function sensiveis(arquivos, extras = []) {
-  const doProjeto = extras.map(prefixo).flatMap((p) => [p, prefixoNovo(p)]).filter(Boolean);
+  const doProjeto = extras.map(prefixo).flatMap((p) => [p, ...prefixosNovos(p)]).filter(Boolean);
   return arquivos.filter((a) => {
     if (doProjeto.some((p) => a.toLowerCase().startsWith(p))) return true;
     const nome = a.split("/").pop();

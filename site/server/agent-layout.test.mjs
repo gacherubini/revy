@@ -602,7 +602,7 @@ const vigiar = (p, grupo) => p.evaluate((grupo) => {
   window.__fora = [];
   const olhar = () => {
     const img = document.querySelector('#boneco'), id = document.querySelector(`${grupo} [aria-checked=true]`).dataset.v;
-    const certo = img.complete && img.naturalWidth > 0 && new RegExp(`/${id}(-rosto)?\\.png$`).test(img.src);
+    const certo = img.complete && img.naturalWidth > 0 && new RegExp(`/${id}(-face)?\\.png$`).test(img.src);
     if (getComputedStyle(img).visibility !== 'hidden' && !certo) window.__fora.push(`desenho ${img.getAttribute('src')} (inteiro: ${img.complete}) com ${id} marcado`);
     if (!document.querySelector('#cena').classList.contains(`cor-${id}`)) window.__fora.push(`cor sem ser a de ${id}`);
   };
@@ -613,7 +613,7 @@ const chegou = (p, id) => p.waitForFunction((id) => { const i = document.querySe
 // Uneven delay per character: who was asked first may arrive later.
 const atrasar = (falhas = {}) => async (ctx) => {
   let n = 0;
-  await ctx.route(/\/personagens\/[a-z]+\.png$/, async (r) => {
+  await ctx.route(/\/characters\/[a-z]+\.png$/, async (r) => {
     const id = r.request().url().match(/([a-z]+)\.png$/)[1];
     if (falhas[id] > 0) { falhas[id] -= 1; return r.abort(); }
     await new Promise((ok) => setTimeout(ok, 60 + ((n += 1) * 173) % 420));
@@ -640,7 +640,7 @@ test('Configure: failing big drawing re-requested and, if not arriving, same cha
   await p.waitForSelector('[data-af=nome]'); await chegou(p, 'financas');
   await vigiar(p, '#dlg-personagem');
   const escolher = async (id) => { await p.locator('#trocar-p').click(); await p.locator(`#dlg-personagem [data-v=${id}]`).click(); };
-  for (const [id, fica] of [['chef', 'chef'], ['viagem', 'viagem-rosto'], ['dados', 'dados']]) { await escolher(id); await chegou(p, fica); }
+  for (const [id, fica] of [['chef', 'chef'], ['viagem', 'viagem-face'], ['dados', 'dados']]) { await escolher(id); await chegou(p, fica); }
   assert.deepEqual(await p.evaluate(() => [...new Set(window.__fora)]), []);
 });
 

@@ -105,7 +105,11 @@ test("sensiveis: a project prefix with the old folder name still covers the rena
     ["site/publico/idiomas/", "site/public/languages/en.mjs"], ["ops/conexoes/whatsapp-pessoal/", "ops/connections/personal-whatsapp/reader.mjs"],
     ["modelos/demo/skills/", "templates/demo/skills/x/SKILL.md"], ["entrar/", "signin/worker.mjs"],
     ["ops/operacao/servico.mjs", "ops/operations/service.mjs"], // a file: its own name changed too, so the whole folder counts
+    ["ops/esteira/nivel", "ops/pipeline/level.mjs"], ["ops/este", "ops/pipeline/level.mjs"], ["site/publico/pers", "site/public/characters/revy.png"], // stops partway through the name
+    ["desktop/local/sessao.mjs", "desktop/local/session.mjs"], ["desktop/local/sess", "desktop/local/session.mjs"], ["ops/claude-code/trava-hook.mjs", "ops/claude-code/lock-hook.mjs"], // a renamed file in a folder that kept its name
+    ["ops/claude-code/trava.test.mjs", "ops/claude-code/lock.test.mjs"], ["vendor/superpowers/ORIGEM.md", "vendor/superpowers/ORIGIN.md"],
   ]) assert.deepEqual(sensiveis([arquivo], [antes]), [arquivo], antes);
   assert.deepEqual(sensiveis(["ops/esteira/fila.mjs"], ["ops/esteira/"]), ["ops/esteira/fila.mjs"], "a repo that still has the old name");
   assert.deepEqual(sensiveis(["ops/channel/queue.mjs", "site/public/team.js"], ["ops/esteira/", "site/publico/idiomas/", "ops/esteiras/"]), [], "only that folder");
+  assert.deepEqual(sensiveis(["ops/claude-code/lock-hook.mjs", "desktop/local/paths.mjs"], ["ops/claude-code/trava.mjs", "desktop/local/sessao.mjs"]), [], "only that file");
 });
