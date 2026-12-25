@@ -1,27 +1,27 @@
-// Na conversa pelo Telegram só o agente manda mensagem: quando uma ação pede "sim", o plugin
-// (ops/agente/plugin) guarda aqui a pergunta pronta e troca por ela o texto da resposta final do agente.
-// Sem troca, sai o texto do agente como veio; nunca uma segunda mensagem.
+// In the Telegram conversation only the agent sends messages: when an action asks for "yes", the plugin
+// (ops/agente/plugin) keeps the ready question here and replaces the text of the agent's final reply with it.
+// Without a swap, the agent's text goes out as it came; never a second message.
 //
-// O OpenClaw monta mais de um registro de plugins no mesmo processo e chama register() em cada um: o
-// gancho de tool (que guarda) e o de entrega (que tira) caem em registros diferentes (teste 7, 24 out
-// 2026). Por isso a instância usada pelo plugin é uma por processo, em globalThis.
+// OpenClaw builds more than one plugin registration in the same process and calls register() in each: the
+// tool hook (that stores) and the delivery one (that takes) fall in different registrations (test 7, 24 Oct
+// 2026). So the instance used by the plugin is one per process, in globalThis.
 
 export const VALIDADE_TROCA_MS = 120_000;
 
-// Últimos 8 dígitos: o mesmo chat vale com ou sem prefixo, em id puro ou dentro de uma chave de sessão.
+// Last 8 digits: the same chat counts with or without prefix, as a bare id or inside a session key.
 const final8 = (v) => String(v ?? "").replace(/\D/g, "").slice(-8);
 
 export function criarTroca({ agora = Date.now } = {}) {
   const guardadas = new Map();
   return {
-    // Dois textos por conversa: a pergunta de aprovação e o resumo de uma skill proposta. Saem juntos, pergunta primeiro;
-    // guardar um nunca apaga o outro. Guardar de novo o mesmo tipo troca só ele. `id`: o pedido de que a pergunta fala.
+    // Two texts per conversation: the approval question and the summary of a proposed skill. They go out together, question first;
+    // storing one never erases the other. Storing the same type again replaces only it. `id`: the request the question is about.
     guardar(sessao, chat, texto, { resumo = false, id = null } = {}) {
       const antes = guardadas.get(sessao);
       const vivo = antes && antes.ate >= agora() ? antes : {};
       guardadas.set(sessao, { ...vivo, ...(resumo ? { resumo: texto } : { pergunta: texto, id }), chat, ate: agora() + VALIDADE_TROCA_MS });
     },
-    // Só a resposta final leva a pergunta: resumo de tool e bloco parcial seguem como vieram. { texto, id } ou null.
+    // Only the final reply carries the question: tool summary and partial block go on as they came. { texto, id } or null.
     retirar({ sessao, numeros = [], kind }) {
       if (kind !== "final") return null;
       for (const [k, g] of guardadas) if (g.ate < agora()) guardadas.delete(k);

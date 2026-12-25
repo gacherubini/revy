@@ -1,26 +1,26 @@
-// "Qual deles?": um "sim"/"não" solto no chat decide sozinho quando há um só pedido aberto; com dois ou mais
-// (de fontes diferentes: pedido de ação, proposta de skill, depois o review da rotina por evento) o bot pergunta
-// qual, numa lista numerada, e a resposta "1"/"2" escolhe. A escolha vale 10 minutos.
+// "Which one?": a stray "yes"/"no" in the chat decides by itself when there is only one open request; with two or more
+// (from different sources: action request, skill proposal, later the event routine review) the bot asks
+// which, in a numbered list, and the answer "1"/"2" chooses. The choice is valid for 10 minutes.
 //
-// Interface (contrato compartilhado com a rotina por evento; não mude nomes):
+// Interface (contract shared with the event routine; do not change names):
 //   Candidato = { id: string, origem: string, rotulo: string, criado: number }
 //   Fonte     = { origem: string,
-//                 candidatos(): Promise<Candidato[]>,   // pedidos abertos desta fonte, todos com a mesma `origem`
+//                 candidatos(): Promise<Candidato[]>,   // this source's open requests, all with the same `origem`
 //                 executar(c, decisao: "aceitar"|"recusar", { porEscolha: boolean }): Promise<{ resposta?: string } | undefined> }
 //   criarEscolhas({ agora }) -> { guardar(chave, { decisao, candidatos }), ver(chave), tirar(chave), notar(chave, texto), nota(chave) }
-//   escolhas()               -> a instância única do processo (globalThis[Symbol.for("brain.escolhas-do-sim")])
-//   perguntaDeQual(candidatos, decisao) -> texto da pergunta
+//   escolhas()               -> the single process instance (globalThis[Symbol.for("brain.escolhas-do-sim")])
+//   perguntaDeQual(candidatos, decisao) -> question text
 //   lerEscolha(texto, guardada)         -> Candidato | null
 //   responderNoCanal({ texto, decisao, chave, fontes, escolhas })
-//       -> null (a mensagem não é deste módulo) | {} (decidiu; o modelo segue) | { resposta } (responder isso, sem o modelo)
+//       -> null (the message is not this module's) | {} (decided; the model goes on) | { resposta } (answer this, without the model)
 //
-// As fontes filtram por pessoa (só devolvem pedidos de quem está falando) e reconferem o pedido ao decidir
-// (`executar` não confia no que foi guardado: o pedido pode ter mudado ou sido decidido por outro caminho).
-// `chave` é a conversa. `decisao` é o que a mensagem diz ("aceitar"/"recusar") ou null se não é sim/não.
-// Falha fechada: se uma fonte falha ao listar, o erro sobe e nada é decidido (listar só as outras poderia
-// fazer um "sim" valer para um pedido quando há dois).
+// The sources filter by person (they only return requests of whoever is talking) and recheck the request when deciding
+// (`executar` does not trust what was saved: the request may have changed or been decided another way).
+// `chave` is the conversation. `decisao` is what the message says ("aceitar"/"recusar") or null if it is not yes/no.
+// Fail closed: if a source fails to list, the error goes up and nothing is decided (listing only the others could
+// make a "yes" apply to one request when there are two).
 
-// O texto sai no idioma de quem está falando (tratarMensagem, sim-no-canal.mjs). `rotulo` fica em português e é traduzido só aqui.
+// The text goes out in the language of whoever is talking (tratarMensagem, sim-no-canal.mjs). `rotulo` stays in Portuguese and is translated only here.
 import { tx, txFrase } from "../comum/texto.mjs";
 
 export const VALIDADE_ESCOLHA_MS = 10 * 60 * 1000;
@@ -41,7 +41,7 @@ export function criarEscolhas({ agora = Date.now } = {}) {
     ver(chave) { return viva(guardadas, chave); },
     tirar(chave) { guardadas.delete(chave); },
     notar(chave, texto) { notas.set(chave, { texto, ate: agora() + VALIDADE_ESCOLHA_MS }); },
-    // Lê e apaga.
+    // Reads and erases.
     nota(chave) {
       const n = viva(notas, chave);
       notas.delete(chave);
@@ -50,11 +50,11 @@ export function criarEscolhas({ agora = Date.now } = {}) {
   };
 }
 
-// O OpenClaw chama register() mais de uma vez no mesmo processo (mesmo motivo de troca.mjs): uma instância por processo.
+// OpenClaw calls register() more than once in the same process (same reason as troca.mjs): one instance per process.
 const CHAVE_GLOBAL = Symbol.for("brain.escolhas-do-sim");
 export const escolhas = () => (globalThis[CHAVE_GLOBAL] ??= criarEscolhas());
 
-// O rótulo vem de texto montado pelo modelo ou de título de PR: vira uma linha só, sem controle/bidi, para não forjar a lista.
+// The label comes from text built by the model or from a PR title: it becomes a single line, without control/bidi, so as not to forge the list.
 export const limpo = (r) => String(r ?? "").replace(/[\p{Cc}\p{Cf}\u2028\u2029]/gu, " ").replace(/\s+/g, " ").trim().slice(0, 120);
 
 export function perguntaDeQual(candidatos, decisao) {
@@ -63,7 +63,7 @@ export function perguntaDeQual(candidatos, decisao) {
   return `${tx`Tem ${candidatos.length} pedidos esperando:`}\n${lista}\n${tx(decisao === "recusar" ? "Recusar qual?" : "Qual?")} ${como}`;
 }
 
-// Só um número inteiro dentro da lista; qualquer outro texto não escolhe nada.
+// Only an integer inside the list; any other text chooses nothing.
 export function lerEscolha(texto, guardada) {
   if (!guardada) return null;
   const t = String(texto ?? "").trim();
@@ -74,23 +74,23 @@ export function lerEscolha(texto, guardada) {
 
 export async function responderNoCanal({ texto, decisao, chave, fontes, escolhas: esc }) {
   const fonteDe = (origem) => fontes.find((f) => f.origem === origem);
-  // (1) Escolha guardada: a resposta a ela tem prioridade e a escolha se gasta de qualquer jeito.
+  // (1) Saved choice: the answer to it takes priority and the choice is spent either way.
   const guardada = esc.ver(chave);
   if (guardada) {
     esc.tirar(chave);
     const c = lerEscolha(texto, guardada);
     if (c) {
       const f = fonteDe(c.origem);
-      // Fonte que sumiu (módulo desligado no meio): o número não decide nada às cegas nem vai para a colheita.
+      // Source that vanished (module turned off midway): the number decides nothing blindly and does not go to the harvest.
       if (!f) return { resposta: tx("Esse pedido não está mais esperando.") };
       return (await f.executar(c, guardada.decisao, { porEscolha: true })) ?? {};
     }
-    // Um "não" depois de "Qual?" desiste: nada é feito e a pergunta não se repete.
+    // A "no" after "Which?" gives up: nothing is done and the question is not repeated.
     if (decisao === "recusar") return { resposta: tx("Certo, não fiz nada.") };
   }
-  // (2) Não é sim/não.
+  // (2) It is not yes/no.
   if (!decisao) return null;
-  // (3) Todos os pedidos abertos, do mais antigo ao mais novo (empate: por id; `criado` inválido vale 0).
+  // (3) All open requests, oldest to newest (tie: by id; an invalid `criado` counts as 0).
   const todos = [];
   for (const f of fontes) todos.push(...(await f.candidatos()));
   const t = (c) => (Number.isFinite(c.criado) ? c.criado : 0);

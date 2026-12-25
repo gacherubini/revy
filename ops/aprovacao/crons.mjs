@@ -547,7 +547,7 @@ export async function rodarDevidos({ raiz, agora = Date.now(), perguntar, enviar
       falhas.push({ id: c.id, erro: err.message, causa });
       anotar(c, causa);
     }
-    // O que a rotina pulou vira pergunta para a pessoa; falhar aqui não desfaz a execução.
+    // What the routine skipped becomes a question to the person; failing here does not undo the run.
     try {
       await rotinas?.encerrar(sessao, c);
     } catch (err) {
@@ -559,7 +559,7 @@ export async function rodarDevidos({ raiz, agora = Date.now(), perguntar, enviar
   return { rodados, falhas, adiados: adiados.length };
 }
 
-// A rotina que o gateway não chegou a abrir também tem linha na tela Monitor. Carregado só aqui: o módulo de lá importa quem importa este.
+// The routine the gateway never managed to open also has a row on the Monitor screen. Loaded only here: that module imports the one importing this.
 export const rotinaSemGateway = (dados) => import("../observabilidade/turnos-do-gateway.mjs").then((m) => m.registrarSemGateway(dados)).catch(() => false);
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {

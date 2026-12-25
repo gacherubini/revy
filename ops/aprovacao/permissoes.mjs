@@ -1,14 +1,14 @@
-// Permissões por pessoa (Projects/2026-10-19-spec-agente-da-empresa.md, seção 6): a regra.
-// O formato do registro (desenvolvedor, liberado) e a validação ficam em ops/pessoas/pessoa.mjs.
+// Per-person permissions (Projects/2026-10-19-spec-agente-da-empresa.md, section 6): the rule.
+// The registry format (desenvolvedor, liberado) and validation are in ops/pessoas/pessoa.mjs.
 //
-// Aplicada em dois pontos:
-//   ops/agente/config.mjs            a config gerada só dá ao perfil as tools que a pessoa tem (toolsLiberadas)
-//   ops/agente/plugin          o gancho before_tool_call barra o que passar sem liberação (decidirPermissao),
-//                             inclusive a exceção que venceu antes de a config ser gerada de novo
+// Applied at two points:
+//   ops/agente/config.mjs            the generated config only gives the profile the tools the person has (toolsLiberadas)
+//   ops/agente/plugin          the before_tool_call hook blocks whatever passes without a grant (decidirPermissao),
+//                             including the exception that expired before the config was generated again
 //
-// Papel é a base: o dono usa toda integração e o navegador; o colaborador, só a pasta do brain e
-// as tools do OpenClaw. Exceção acrescenta uma tool de integração ao colaborador.
-// Escrita liberada continua pedindo o "sim" de ação com efeito (ops/aprovacao/aprovacao.mjs).
+// Role is the base: the owner uses every integration and the browser; a team member, only the brain folder and
+// OpenClaw's tools. An exception adds an integration tool to the team member.
+// A granted write still asks for the "yes" of an action with an effect (ops/aprovacao/aprovacao.mjs).
 import { precisaDeSim } from "./aprovacao.mjs";
 import { destinoDaAcao } from "./destinos-do-cartao.mjs";
 import { deveRegistrar } from "../operacao/uso.mjs";
@@ -17,15 +17,15 @@ import { noFuso } from "../comum/fuso.mjs";
 const DIA = noFuso("en-CA", { year: "numeric", month: "2-digit", day: "2-digit" });
 export const hojeEmSaoPaulo = (agora = Date.now()) => DIA.format(new Date(agora));
 
-// `ate` é o último dia que vale, no fuso de São Paulo.
+// `ate` is the last day it applies, in São Paulo time.
 export const vigente = (liberacao, agora = Date.now()) => !liberacao?.ate || liberacao.ate >= hojeEmSaoPaulo(agora);
 
 const PROPRIA = /^brain(_[a-z0-9-]+)?__/i;
 const NAVEGADOR = /^playwright(_[a-z0-9-]+)?__/i;
 const ESCRITA_DO_BRAIN = /__(propor|registrar_falha|anotar_log)/i;
 
-// Leitura ou escrita, para a exceção e para o registro de uso. A regra de escrita das integrações e do
-// navegador é a mesma do "sim" (precisaDeSim); a pasta do brain escreve só pela fila (propor).
+// Read or write, for the exception and for the usage log. The write rule for integrations and the
+// browser is the same as for the "yes" (precisaDeSim); the brain folder writes only through the queue (propor).
 export function modoDaTool(toolName, params = {}) {
   const nome = String(toolName ?? "");
   if (["write", "edit", "apply_patch"].includes(nome)) return "escrita";
@@ -40,16 +40,16 @@ const daPropriaPessoa = (nome, pessoa) => {
 const formatarData = (ate) => ate.split("-").reverse().join("/");
 const daTool = (perfil, nome) => (perfil?.liberado ?? []).find((l) => l.tool.toLowerCase() === nome.toLowerCase());
 
-// { passa, modo, motivo? }. O motivo é a frase que o agente recebe no lugar do resultado da tool.
+// { passa, modo, motivo? }. The reason is the sentence the agent gets in place of the tool result.
 export function decidirPermissao({ pessoas, agente, toolName, params = {}, agora = Date.now() }) {
   const nome = String(toolName ?? "");
   const modo = modoDaTool(nome, params);
   const perfil = pessoas?.[agente];
-  // Fora do registro (o perfil da reflexão) ou dono: quem limita é a config.
+  // Outside the registry (the reflection profile) or owner: the config is what limits.
   if (!perfil || perfil.dono === true) return { passa: true, modo };
   if (!nome.includes("__") || PROPRIA.test(nome)) return { passa: true, modo };
-  // Servidor da própria pessoa: o adaptador do agente dela (composio_<pessoa>--<agente>, gerado na config só com as contas que o dono deu a esse agente) e o
-  // timesheet dela (timesheet_<pessoa>, que só existe com o login e o token dela). Aí quem governa é a config; a escrita continua pedindo o "sim" do dono.
+  // The person's own server: their agent's adapter (composio_<person>--<agent>, generated in the config only with the accounts the owner gave that agent) and their
+  // timesheet (timesheet_<person>, which only exists with their login and token). Then the config rules; writing still asks for the owner's "yes".
   if (daPropriaPessoa(nome, agente)) return { passa: true, modo };
   if (NAVEGADOR.test(nome)) return { passa: false, modo, motivo: "O navegador é só do dono. Diga à pessoa que isso não está liberado para ela." };
   const l = daTool(perfil, nome);
@@ -59,24 +59,24 @@ export function decidirPermissao({ pessoas, agente, toolName, params = {}, agora
   return { passa: true, modo };
 }
 
-// As tools que a config dá ao perfil por exceção: vigentes e com modo que cobre a tool.
+// The tools the config gives the profile by exception: current ones with a mode that covers the tool.
 export function toolsLiberadas(perfil, agora = Date.now()) {
   return (perfil?.liberado ?? []).filter((l) => vigente(l, agora) && (l.modo === "escrita" || modoDaTool(l.tool) === "leitura")).map((l) => l.tool);
 }
 
-// O lado do gancho (ops/agente/plugin): decide antes da tool e registra o uso (ops/operacao/uso.mjs).
-//   pessoas: () => registro    lido a cada chamada, para a exceção editada valer sem reiniciar o gateway
-//   uso: { registrar }         gravar falho não muda a decisão
-//   barrados: Set              marcas chaveDaChamada do gancho de aprovação; o after_tool_call registra
-//                              "barrado" em vez de "erro" quando a tool só não passou
-//   passadas: Map              as mesmas marcas -> { passou, conta }: como a ação com efeito passou (PASSOU, ops/operacao/uso.mjs)
-// Registro de pessoas ilegível: falha fechada para integração e navegador, o resto passa.
-// Uma marca por chamada: dois envios da mesma tool no mesmo turno não trocam de resultado. Sem o id da chamada, vale o turno e a tool.
+// The hook side (ops/agente/plugin): decides before the tool and logs the usage (ops/operacao/uso.mjs).
+//   pessoas: () => registry    read on every call, so an edited exception applies without restarting the gateway
+//   uso: { registrar }         a failed write does not change the decision
+//   barrados: Set              chaveDaChamada marks from the approval hook; after_tool_call records
+//                              "barrado" instead of "erro" when the tool just did not pass
+//   passadas: Map              the same marks -> { passou, conta }: how the action with an effect went through (PASSOU, ops/operacao/uso.mjs)
+// Unreadable people registry: fail closed for integration and browser, the rest passes.
+// One mark per call: two sends of the same tool in the same turn do not swap results. Without the call id, the turn and the tool apply.
 export const chaveDaChamada = ({ toolCallId, runId, toolName }) => (toolCallId ? `id:${toolCallId}` : runId ? `${runId}:${toolName ?? ""}` : null);
 export function criarPorteiro({ pessoas, uso, barrados = null, passadas = null, agora = () => Date.now() }) {
   const anotar = async (agente, toolName, params, modo, resultado, passagem, doAgente) => {
     if (!agente || !deveRegistrar(toolName)) return;
-    try { await uso?.registrar({ pessoa: agente, tipo: "tool", alvo: String(toolName), modo, resultado, args: params ?? {}, ...(modo === "escrita" && { destino: destinoDaAcao(toolName, params) }), ...passagem, ...(doAgente && { agente: doAgente }) }); } catch { /* sem registro: a decisão vale igual */ }
+    try { await uso?.registrar({ pessoa: agente, tipo: "tool", alvo: String(toolName), modo, resultado, args: params ?? {}, ...(modo === "escrita" && { destino: destinoDaAcao(toolName, params) }), ...passagem, ...(doAgente && { agente: doAgente }) }); } catch { /* no log: the decision holds anyway */ }
   };
   return {
     async antes({ agente, toolName, params, doAgente }) {

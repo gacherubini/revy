@@ -1,25 +1,25 @@
-// Os envios fora da conversa para quem roda fora do gateway (painel, timer e o processo da delegação). Fica à parte para
-// retomar-pedido.mjs e ops/agente/delegacao.mjs usarem os mesmos sem um importar o outro.
+// Out-of-conversation sends for whoever runs outside the gateway (dashboard, timer and the delegation process). Kept apart so
+// retomar-pedido.mjs and ops/agente/delegacao.mjs use the same ones without one importing the other.
 import { configDoTelegram, enviarTelegram } from "../canal/telegram.mjs";
 import { enviarAPessoaNoTelegram, enviarPeloBotDoAgente } from "../canal/telegram-pessoas.mjs";
 import { enviarWhatsapp } from "../canal/whatsapp.mjs";
 import { lerVariaveis } from "../comum/env-arquivo.mjs";
 import { lerPessoas } from "../pessoas/pessoa.mjs";
 
-// O processo da delegação herda o ambiente do MCP do brain, que o OpenClaw não enche com o do gateway: o token do bot só está no
-// .env do workspace (como o banco, que também cai no .env). Do .env entram só as variáveis TELEGRAM_* (o que configDoTelegram lê);
-// o ambiente do processo vence.
+// The delegation process inherits the environment of the brain MCP, which OpenClaw does not fill with the gateway's: the bot token is only in the
+// workspace .env (like the database, which also falls back to .env). From .env only the TELEGRAM_* variables go in (what configDoTelegram reads);
+// the process environment wins.
 function ambienteComEnv(raiz, ambiente) {
   let doArquivo = {};
-  try { doArquivo = Object.fromEntries(Object.entries(lerVariaveis(raiz)).filter(([nome]) => /^TELEGRAM_/.test(nome))); } catch { /* sem .env */ }
+  try { doArquivo = Object.fromEntries(Object.entries(lerVariaveis(raiz)).filter(([nome]) => /^TELEGRAM_/.test(nome))); } catch { /* no .env */ }
   return { ...doArquivo, ...ambiente };
 }
 
-// Os mesmos envios que o gancho do plugin entrega a enviarForaDaConversa.
+// The same sends the plugin hook hands to enviarForaDaConversa.
 export function enviosDoMotor(raiz, { ambiente = process.env } = {}) {
   const env = ambienteComEnv(raiz, ambiente);
   return {
-    // `cru` (opcional): sem Markdown nem prévia de link (texto de terceiro; ops/canal/telegram.mjs).
+    // `cru` (optional): without Markdown or link preview (third-party text; ops/canal/telegram.mjs).
     enviarAoDono: async (texto, { cru = false } = {}) => {
       const cfg = configDoTelegram(env, lerPessoas(raiz));
       if (!cfg) throw new Error("Telegram não configurado");
