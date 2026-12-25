@@ -45,6 +45,7 @@
 - **Connected apps.** Gmail, Calendar, Drive, GitHub, WhatsApp, any MCP server and a browser of its own.
 - **More than one person.** One owner and as many people as you want, each with a private area.
 - **A spending limit.** Calls per turn, and money per person per day.
+- **A Monitor.** What each agent answered, how long it took, how much it used and what failed, with the steps of each answer.
 
 The dashboard and the agents speak English and Portuguese. The desktop app and Docker start in English.
 You can switch to Portuguese on the app's first screen, and each person can change theirs in **Settings**.
@@ -112,6 +113,8 @@ the system warns you the first time.
 | Mac | Yes, on Apple chips and Intel | Yes |
 | Linux | Use Docker | Use the browser |
 
+The first screen asks which of the two you want. To change later, open **Settings › This computer** in the app.
+
 To keep it on all the time, one line installs it on a new Ubuntu server, with HTTPS: [docs/en/instalar.md](docs/en/instalar.md) has
 the three ways to run it, with prices.
 
@@ -166,7 +169,16 @@ The installers aren't signed yet, so the first time you open one, Windows and ma
 
 ## Contributing
 
-Start with [CONTRIBUTING.md](CONTRIBUTING.md).
+Issues and pull requests are welcome, in English or Portuguese. You don't need to know Portuguese.
+
+- **Something small to start:** the [good first issues](https://github.com/gacherubini/revy-agents/labels/good%20first%20issue) say which file to
+  change and how to check it.
+- **Something big and fun:** a [pixel office](https://github.com/gacherubini/revy-agents/issues/56) where you watch your agents work, a
+  [companion on your desktop](https://github.com/gacherubini/revy-agents/issues/57), [agents on Discord](https://github.com/gacherubini/revy-agents/issues/59)
+  and [more like these](https://github.com/gacherubini/revy-agents/labels/help%20wanted).
+- **A question or an idea:** the [Discussions](https://github.com/gacherubini/revy-agents/discussions).
+
+[CONTRIBUTING.md](CONTRIBUTING.md) shows how to run it and what a pull request needs.
 
 ## License
 
