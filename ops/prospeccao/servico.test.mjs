@@ -17,7 +17,7 @@ import { criarServico } from "./servico.mjs";
 import { chamarServico, gravarSituacao, lerServico, lerSituacoes, pastaDaSessao, pastaDoServico } from "./servico-comum.mjs";
 
 const comBanco = { skip: semBanco };
-const DIA = Date.parse("2026-12-03T15:00:00Z"); // quinta, 12h em SP
+const DIA = Date.parse("2026-12-03T15:00:00Z"); // Thursday, 12h in SP
 const NICHO = { slug: "marmoraria", nome: "Marmoraria", canal: "whatsapp", buscas: ["marmoraria"], cidades: [{ nome: "Canoas", lat: -29.9, lon: -51.1 }], entra: ["m[áa]rmor"], corta: [], link: "https://exemplo.test/site" };
 const SEM_ENSAIO = Object.fromEntries(Object.keys(PROSPECCAO_PADRAO.ensaio).map((k) => [k, false]));
 const queda = (statusCode) => ({ connection: "close", lastDisconnect: { error: { output: { statusCode } } } });
@@ -153,7 +153,7 @@ test("situação ligada gravada religa a sessão na subida, sem QR", comBanco, a
 
 test("situação ligada sem credenciais na pasta: vira deslogada e avisa, sem abrir socket", comBanco, async (t) => {
   const { pasta, sockets, banco, telegrams } = await montar(t, { antes: ({ pasta }) => gravarSituacao(pasta, "vendas", { final: "0001", desde: 1, situacao: "ligada" }) });
-  await ate(() => lerSituacoes(pasta).vendas?.situacao === "deslogada" && telegrams.length > 0); // o aviso sai depois da situação
+  await ate(() => lerSituacoes(pasta).vendas?.situacao === "deslogada" && telegrams.length > 0); // notice goes after situation
   assert.equal(sockets.length, 0);
   assert.equal((await listarAvisos(banco, { agente: "vendas" })).filter((a) => a.tipo === "desconectado").length, 1);
   assert.equal(telegrams.length, 1);
@@ -185,14 +185,14 @@ test("desconectar tira a situação; sem sessão viva por um tempo o serviço sa
   assert.equal(existsSync(join(pasta, "servico.json")), false);
 });
 
-// Fase 2b: o aviso sai quando o agente não vai responder (respostas desligadas); com elas ligadas a rodada responde.
+// Phase 2b: notice goes when agent will not answer (replies off); with them on round answers.
 test("chegou mensagem de lead: guarda, confere, avisa o dono e o texto dela não aparece em nenhuma saída", comBanco, async (t) => {
   const c = await montar(t, { respostasLigadas: false });
   const lead = await novoLead(c.banco, { etapa: "abordada", abordadaEm: new Date(DIA - 3_600_000).toISOString() });
   await c.ligar();
   c.sockets.at(-1).ev.emit("messages.upsert", { type: "notify", messages: [{ key: { remoteJid: JID, id: "L1", fromMe: false }, messageTimestamp: Math.floor(DIA / 1000), message: { conversation: "SENTINELA-TEXTO-DELA quero saber o preço" }, pushName: "Loja Exemplo" }] });
   await ate(async () => (await listarAvisos(c.banco, { agente: "vendas" })).some((a) => a.tipo === "respondeu" && a.lead === lead));
-  await ate(() => c.telegrams.length > 0); // o Telegram sai logo depois de o aviso entrar no banco
+  await ate(() => c.telegrams.length > 0); // Telegram goes right after notice enters database
   assert.equal(c.telegrams.length, 1);
   assert.equal(c.telegrams[0].texto, "Loja Exemplo respondeu.");
   assert.match(c.telegrams[0].link, new RegExp(`lead=${lead}$`));
@@ -233,7 +233,7 @@ test("subida recupera o envio que ficou 'enviando': vira enviado sem confirmaç�
 });
 
 test("reaviso: só depois de 2 horas úteis desde o aviso visto, uma vez, e o aviso não leva texto de lead", comBanco, async (t) => {
-  const relogio = { agora: Date.parse("2026-12-03T14:30:00Z") }; // 11h30 em SP
+  const relogio = { agora: Date.parse("2026-12-03T14:30:00Z") }; // 11h30 in SP
   const c = await montar(t, { relogio });
   const lead = await novoLead(c.banco, { etapa: "abordada" });
   await mudarLead(c.banco, lead, (l) => { l.aguardandoDono = { tipo: "SENTINELA-PEDIDO", desde: "2026-12-03T12:00:00Z" }; });
@@ -241,11 +241,11 @@ test("reaviso: só depois de 2 horas úteis desde o aviso visto, uma vez, e o av
   const abertos = async () => (await listarAvisos(c.banco, { agente: "vendas" })).filter((a) => a.tipo === "esperando");
   await c.servico.minuto();
   assert.equal(c.telegrams.length, 0, "aviso ainda aberto, ninguém viu");
-  await c.banco.consultar("update prospeccao_avisos set visto = $2, visto_por = 'ana' where id = $1", [id, new Date("2026-12-03T13:00:00Z")]); // 10h em SP
+  await c.banco.consultar("update prospeccao_avisos set visto = $2, visto_por = 'ana' where id = $1", [id, new Date("2026-12-03T13:00:00Z")]); // 10h in SP
   await c.servico.minuto();
   assert.equal(c.telegrams.length, 0, "1h30 úteis ainda não vale");
   assert.equal((await abertos()).length, 0);
-  relogio.agora = Date.parse("2026-12-03T15:00:00Z"); // 12h: 2h úteis
+  relogio.agora = Date.parse("2026-12-03T15:00:00Z"); // 12h: 2 business hours
   await c.servico.minuto();
   assert.equal((await abertos()).length, 1);
   assert.equal(c.telegrams.length, 1);
@@ -256,7 +256,7 @@ test("reaviso: só depois de 2 horas úteis desde o aviso visto, uma vez, e o av
 });
 
 test("reaviso conta só horas úteis: da sexta 17h às 9h de segunda não passou nem 1h", comBanco, async (t) => {
-  const relogio = { agora: Date.parse("2026-12-07T12:00:00Z") }; // segunda 9h em SP
+  const relogio = { agora: Date.parse("2026-12-07T12:00:00Z") }; // Monday 9h in SP
   const c = await montar(t, { relogio });
   const lead = await novoLead(c.banco, { etapa: "abordada" });
   await mudarLead(c.banco, lead, (l) => { l.aguardandoDono = { tipo: "x", desde: "2026-12-04T12:00:00Z" }; });
@@ -309,7 +309,7 @@ test("lead escreve: o serviço grava a rodada de respostas logo depois do silên
   await c.ligar();
   const chegar = (id, texto) => c.sockets.at(-1).ev.emit("messages.upsert", { type: "notify", messages: [{ key: { remoteJid: JID, id, fromMe: false }, messageTimestamp: Math.floor(DIA / 1000), message: { conversation: texto }, pushName: "Loja Exemplo" }] });
   chegar("L1", "oi"); chegar("L2", "tem preço?"); chegar("L3", "e prazo?");
-  // O relógio do teste é de mentira: depois que as três entraram no despertador, passam os 15 s de silêncio.
+  // Test clock is fake: after all three entered alarm, 15 s of silence pass.
   await ate(async () => (await c.banco.consultar("select despertador from prospeccao_controle where agente = 'vendas'")).rows[0]?.despertador?.pendentes?.[JID]);
   await esperar(100);
   c.relogio.agora = DIA + 20_000;
@@ -324,12 +324,12 @@ test("lead escreve: o serviço grava a rodada de respostas logo depois do silên
   for (const f of c.falas) assert.doesNotMatch(f, /e prazo|tem preço|5551999990011/);
 });
 
-// Na suíte do GitHub Actions (2 vCPUs, dois arquivos ao mesmo tempo), o serviço saía por ócio no meio do primeiro
-// /conectar: a sessão ainda não estava viva e o pedido morria com "não respondeu". Pedido em curso não é ócio.
+// On GitHub Actions suite (2 vCPUs, two files at once), service exited by idleness midway first
+// /connect: session not yet alive and request died with "não respondeu". Request in progress is not idleness.
 test("ócio não derruba o serviço com um pedido em curso; terminado o pedido, o ócio volta a valer", async (t) => {
   const raiz = workspace(), casa = mkdtempSync(join(tmpdir(), "prosp-casa-")), pasta = pastaDoServico(raiz, { casa });
   let encerrou = 0;
-  // Banco que nunca responde: o /estado não precisa dele, e o relógio do ócio só anda pelo conferirOcio do teste.
+  // Database never answering: /estado does not need it, and idle clock only moves by test's conferirOcio.
   const servico = criarServico({ raiz, casa, abrirBanco: () => new Promise(() => {}), abrirSocket: async () => { throw new Error("sem socket"); },
     ociosoMs: 50, tiqueMs: HUGE, minutoMs: HUGE, aoEncerrar: () => encerrou++ });
   await servico.iniciar();
@@ -342,7 +342,7 @@ test("ócio não derruba o serviço com um pedido em curso; terminado o pedido, 
     });
     req.on("error", nao);
     req.write(corpo.slice(0, 5));
-    // O resto do corpo só chega depois de o ócio vencer duas vezes.
+    // Rest of body only arrives after idle expired twice.
     setTimeout(() => req.end(corpo.slice(5)), 250);
   });
   await esperar(50);

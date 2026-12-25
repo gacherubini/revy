@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ehBaseDeRotina, acharRepo as acharRepoCru, atualizarSoLeitura, garantirClone as garantirCloneCru, pastaDoRepo as pastaDoRepoCru, permitidoNaConversa, PUSHURL_INVALIDA, prepararBase as prepararBaseCru, removerBase, REF_VALIDA } from './repos.mjs';
 
-// Fixture do cliente do dono (config/cliente.json, repos): a conta dele e o caixa-de-ferramentas só leitura.
+// Owner client fixture (config/cliente.json, repos): their account and caixa-de-ferramentas read only.
 const UB = 'AcmeLabs/caixa-de-ferramentas';
 const VPS = { donos: ['gustavocardoso'], soLeitura: [UB] };
 const acharRepo = (t, o = {}) => acharRepoCru(t, { ...VPS, ...o });
@@ -138,7 +138,7 @@ test('caixa-de-ferramentas: falha no pull não derruba a conversa', async () => 
   assert.deepEqual(await atualizarRepoTravado({ pasta: '/r/caixa-de-ferramentas', executar: quebra }), { ok: false, motivo: 'spawn git ENOENT' });
 });
 
-// ---------- cards da esteira: qualquer repo (repo livre) ----------
+// ---------- pipeline cards: any repo (free repo) ----------
 test('pastaDoRepo: dono de donosMain fica com o nome; os outros ganham <dono minúsculo>--<nome>', async () => {
   assert.equal(pastaDoRepo('acme/App', { donos: ['dono1'] }), 'acme--App');
   assert.equal(pastaDoRepo('Dono1/x', { donos: ['dono1'] }), 'x');
@@ -186,7 +186,7 @@ test('garantirClone de card: pasta que já existe tem que ser do mesmo repo', as
   await assert.rejects(garantirClone({ card: true, repo: 'acme/app', nome: 'app', reposDir: '/r', ...outro }), (e) => e.message === 'A pasta app em ~/repos é de outro repo (dono1/app).');
   const semRemoto = remotoFalso(null, ['/r/app']);
   await assert.rejects(garantirClone({ card: true, repo: 'acme/app', nome: 'app', reposDir: '/r', ...semRemoto }), /A pasta app em ~\/repos é de outro repo/);
-  // github.com/acme/app no meio de outra URL não passa por um clone do acme/app.
+  // github.com/acme/app inside another URL does not pass for a clone of acme/app.
   for (const url of ['https://evil.example/github.com/acme/app.git', 'ext::sh -c id github.com/acme/app']) {
     const f = remotoFalso(url, ['/r/acme--app']);
     await assert.rejects(garantirClone({ card: true, repo: 'acme/app', nome: 'acme--app', reposDir: '/r', ...f }), /é de outro repo/, url);
@@ -290,7 +290,7 @@ test('o clone roda sem o GITHUB_TOKEN do .env: o gh usa o login guardado, que al
   }
 });
 
-// ---------- repos do cliente: listas vazias (o padrão) e a do dono ----------
+// ---------- client repos: empty lists (default) and the owner's ----------
 test('sem repos.soLeitura, um caixa-de-ferramentas de outra conta é um repo comum (pasta com dono, sem pushurl inválido)', async () => {
   assert.deepEqual(acharRepoCru('no repo acme/caixa-de-ferramentas', {}), { nome: 'acme--caixa-de-ferramentas', repo: 'acme/caixa-de-ferramentas' });
   assert.equal(pastaDoRepoCru('acme/caixa-de-ferramentas', {}), 'acme--caixa-de-ferramentas');
@@ -316,7 +316,7 @@ test('sem repos.donos, a conversa comum aceita qualquer dono/nome válido; camin
   assert.equal(await garantirCloneCru({ nome: 'acme--app', repo: 'acme/app', reposDir: '/r', ...f }), '/r/acme--app');
   assert.deepEqual(f.chamadas[0], ['gh', 'repo', 'clone', 'acme/app', '/r/acme--app']);
   for (const ruim of ['../x', 'a/b/c']) await assert.rejects(garantirCloneCru({ nome: 'x', repo: ruim, reposDir: '/r', ...falso() }), /não permitido/, ruim);
-  // o chat acha o repo por endereço do GitHub ou depois de "repo"; caminho de arquivo não vira repo
+  // chat finds the repo by GitHub address or after "repo"; a file path does not become repo
   assert.deepEqual(acharRepoCru('no repo acme/app, corrige o login', {}), { nome: 'acme--app', repo: 'acme/app' });
   assert.deepEqual(acharRepoCru('olha https://github.com/acme/app/pull/3', {}), { nome: 'acme--app', repo: 'acme/app' });
   for (const t of ['no repo ../x', 'no repo a/b/c', 'edita site/servidor.mjs', 'e/ou isso', 'acme/app'])

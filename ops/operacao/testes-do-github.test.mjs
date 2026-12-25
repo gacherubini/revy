@@ -7,7 +7,7 @@ const T0 = Date.parse("2026-12-23T12:00:00Z");
 const RUN = { databaseId: 9, attempt: 1, status: "completed", conclusion: "success", headSha: SHA, createdAt: "2026-12-23T12:00:10Z", url: "https://github.com/dono/motor/actions/runs/9" };
 const PASSO = [{ name: "Tests", conclusion: "failure" }];
 
-// `runs`/`jobs`: o que o gh devolve; null é o gh que falhou.
+// `runs`/`jobs`: what gh returns; null is gh failing.
 function olhar({ runs = [], jobs = [], ...extra } = {}) {
   const chamadas = [];
   const gh = (args) => { chamadas.push(args); return args[1] === "list" ? runs : jobs && { jobs }; };

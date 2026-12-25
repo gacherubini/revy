@@ -4,7 +4,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { analisar as analisarCru, ehSoLeitura } from './trava.mjs';
 
-// Fixture do cliente do dono: o caixa-de-ferramentas é o repo só leitura (config/cliente.json, repos.soLeitura).
+// Owner client fixture: caixa-de-ferramentas is the read-only repo (config/cliente.json, repos.soLeitura).
 const SO_LEITURA = ['AcmeLabs/caixa-de-ferramentas'];
 const analisar = (c, o = {}) => analisarCru(c, { soLeitura: SO_LEITURA, ...o });
 const ehRepoTravado = (caminho) => ehSoLeitura(caminho, SO_LEITURA);
@@ -43,7 +43,7 @@ test('push nunca é do Claude, em repo nenhum; merge de PR e apagar repo também
 test('o que o trabalho normal usa passa', () => {
   for (const c of ['git status', 'git log --oneline -5', 'git diff', 'git add -A', 'git commit -m "fix: push notifications"', 'npm run lint', 'npm test', 'ls -la', 'gh pr view 3', 'gh pr list'])
     assert.equal(analisar(c, { cwd: OUTRO }).bloqueado, false, c);
-  // no caixa-de-ferramentas não há Bash nenhum, nem leitura
+  // in caixa-de-ferramentas there is no Bash at all, not even reading
   for (const c of ['git status', 'git log -3', 'ls', 'cat x']) assert.equal(analisar(c, { cwd: UB }).bloqueado, true, c);
 });
 
@@ -63,7 +63,7 @@ test('ehRepoTravado reconhece o caminho em POSIX e Windows', () => {
 
 const ARG = ['--so-leitura', SO_LEITURA.join(',')];
 const hook = (input, args = ARG) => spawnSync(process.execPath, [HOOK, ...args], { input, encoding: 'utf8' });
-// null = deixou passar (exit 0, nada no stderr); string = negou (exit 2 com o motivo no stderr)
+// null = let pass (exit 0, nothing on stderr); string = denied (exit 2 with reason on stderr)
 const decisao = (entrada) => { const r = hook(JSON.stringify(entrada)); if (r.status === 0) { assert.equal(r.stderr, ''); return null; } assert.equal(r.status, 2, r.stderr); return r.stderr.trim(); };
 
 test('o hook de verdade (processo, stdin, JSON) nega com exit 2 e motivo, e falha fechado', () => {
@@ -85,7 +85,7 @@ test('git que grava arquivo: o comando exato do revisor e variações, em qualqu
   assert.equal(analisar('git status', { cwd: OUTRO }).bloqueado, false);
 });
 
-// ---------- caixa-de-ferramentas com a escrita liberada (plano 2026-11-30-liberar-escrita, Task 4) ----------
+// ---------- caixa-de-ferramentas with write released (plan 2026-11-30-liberar-escrita, Task 4) ----------
 const UB_WT = '/home/gustavo/repos/.worktrees/caixa-de-ferramentas/7d4c1f0e';
 test('caixa-de-ferramentas liberado: trabalho passa; push, gh, API do GitHub e remoto continuam negados', () => {
   for (const c of ['npm test', 'node --test x.test.mjs', 'git status', 'ls -la', 'npm run lint'])
@@ -104,7 +104,7 @@ test('o hook de verdade lê --escrita do próprio comando, nunca da entrada', ()
   assert.match(decisao({ tool_name: 'Bash', tool_input: { command: 'npm test' }, cwd: UB_WT, escrita: true }), /só leitura/, 'escrita na entrada não vale');
 });
 
-// ---------- lista vazia (o padrão do cliente.json): nenhum repo só leitura ----------
+// ---------- empty list (cliente.json default): no read-only repo ----------
 test('sem repos.soLeitura, um caixa-de-ferramentas de outra conta é um repo comum', () => {
   const comum = (c, o = {}) => analisarCru(c, { soLeitura: [], ...o });
   for (const c of ['git status', 'ls', 'npm test', 'gh pr view 3']) {
@@ -113,7 +113,7 @@ test('sem repos.soLeitura, um caixa-de-ferramentas de outra conta é um repo com
   }
   assert.equal(comum('gh pr view 1', { cwd: OUTRO, remoto: 'git@github.com:AcmeLabs/caixa-de-ferramentas.git' }).bloqueado, false);
   assert.equal(comum('cd ~/repos/caixa-de-ferramentas && gh pr view 3', { cwd: OUTRO }).bloqueado, false, 'citar o nome não trava');
-  // a trava de push, gh de escrita e git que grava vale em qualquer repo
+  // the push lock, gh write and writing git apply to any repo
   for (const c of ['git push', 'gh pr create --draft', 'gh pr merge 3', 'git log --output=/x'])
     assert.equal(comum(c, { cwd: UB }).bloqueado, true, c);
   assert.ok(!ehSoLeitura('/home/g/repos/caixa-de-ferramentas', []));

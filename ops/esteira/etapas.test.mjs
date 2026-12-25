@@ -40,11 +40,11 @@ test("seguinte por nível: rápida pula produto, design, aprovação e QA; norma
   assert.deepEqual(caminho({ ...card, nivel: "rapida" }, { ...todas, review: false }), ["grill", "dev"]);
   for (const nivel of [undefined, null, "normal", "cuidadosa"]) {
     assert.deepEqual(caminho({ ...card, nivel }, todas), ["grill", "produto", "design", "aprovacao", "dev", "review", "qa"], String(nivel));
-    // Desligada, a Segurança ainda roda na cuidadosa.
+    // Off, Security still runs on careful.
     const so = caminho({ ...card, nivel }, { ...todas, qa: false, review: false, seguranca: false });
     assert.deepEqual(so, ["grill", "produto", "design", "aprovacao", "dev", ...(nivel === "cuidadosa" ? ["seguranca"] : [])], String(nivel));
   }
-  // Virou rápida com o Produto ou o Design aberto: a seguinte já é o Dev.
+  // Became fast with Product or Design open: the next one is Dev.
   for (const etapa of ["produto", "design", "aprovacao"]) assert.equal(seguinte({ ...card, etapa, nivel: "rapida" }, todas), "dev");
 });
 
@@ -163,7 +163,7 @@ test("pedidoDaEtapa dev: falha termina o texto; sem falha não há a seção; ti
   assert.ok(!sem.includes("checagem anterior"));
 });
 
-// A lista vem do manifest do gustavo-kit (ou de GUSTAVO_KIT) e de vendor/superpowers; pula se não houver o bloco esteira.
+// List comes from gustavo-kit manifest (or GUSTAVO_KIT) and vendor/superpowers; skips if there is no esteira block.
 const raiz = resolve(fileURLToPath(new URL("../..", import.meta.url)));
 const kit = process.env.GUSTAVO_KIT ? resolve(process.env.GUSTAVO_KIT) : resolve(raiz, "../gustavo-kit");
 const manifesto = existsSync(join(kit, "manifest.json")) ? JSON.parse(readFileSync(join(kit, "manifest.json"), "utf8")) : null;
@@ -303,7 +303,7 @@ test("lerQa lê resumo, resultado, evidência e prints", () => {
   assert.equal(q.criterios[1].passou, false);
   assert.deepEqual(q.criterios[1].prints, []);
   assert.deepEqual(lerQa("(print: a.png, b.png)\n## Criteria\n- C1 [pass] t — evidence: e (print: a.png, b.png)").criterios[0].prints, ["a.png", "b.png"]);
-  // O QA de verdade escreveu mais uma frase depois dos prints: eles sumiam do critério e da PR.
+  // Real QA wrote one more sentence after screenshots: they vanished from criterion and PR.
   const { prints, evidencia } = lerQa("## Criteria\n- C3 [pass] t — evidence: the error was empty (print: a.png, b.png). The only console error was the expected 400 (print: c.png).").criterios[0];
   assert.deepEqual([prints, evidencia], [["a.png", "b.png", "c.png"], "the error was empty. The only console error was the expected 400."]);
 });
@@ -381,7 +381,7 @@ test("ultimoRetorno: checagem vermelha na fase de QA e Review leva a volta deles
   const naoPassou = { tipo: "checagem", dados: { ok: false } };
   assert.deepEqual(ultimoRetorno([qa, naoPassou, vermelha]), { origem: "checagem", itens: ["FAIL x"], pendente: qa.dados });
   assert.deepEqual(ultimoRetorno([qa, naoPassou, vermelha, naoPassou, vermelha]).pendente, qa.dados, "segue aberta depois de duas vermelhas");
-  // Uma checagem verde fechou a volta do QA: a vermelha seguinte vai sozinha.
+  // A green check closed the QA round: the next red one goes alone.
   assert.deepEqual(ultimoRetorno([qa, { tipo: "checagem", dados: { ok: true } }, vermelha]), vermelha.dados);
   assert.deepEqual(ultimoRetorno([vermelha]), vermelha.dados);
   const review = { tipo: "volta", dados: { origem: "review", itens: [{ id: "R1" }] } };
@@ -498,7 +498,7 @@ test("lerReview: local sem letra, número, barra ou ponto fica vazio; o achado c
   assert.deepEqual(lerReview("## Findings\n- R1 [blocking] — — x\n").achados.map((a) => [a.id, a.bloqueante, a.local]), [["R1", true, ""]]);
   assert.deepEqual(lerReview("## Findings\n- R1 [blocking] - — x\n").achados.map((a) => [a.id, a.bloqueante, a.local]), [["R1", true, ""]]);
 });
-// As três linhas que reabriram o card 3 (reconstruídas pelo formato descrito na análise dele) e o item 5 do Review Focus.
+// The three lines that reopened card 3 (rebuilt by the format described in its analysis) and Review Focus item 5.
 test("pronta qa: print com * casa com os arquivos de prints/; citado que não existe é ignorado", () => {
   const p = pasta();
   writeFileSync(join(p, "spec.md"), "## Critérios de aceite\n9. Cabe em 390px. Como verificar: abrir no celular\n");
@@ -509,9 +509,9 @@ test("pronta qa: print com * casa com os arquivos de prints/; citado que não ex
   assert.deepEqual(pronta("qa", p, { card: { tela: true } }), { ok: true });
   const existentes = readdirSync(join(p, "prints"));
   assert.deepEqual(lerQa(readFileSync(join(p, "qa.md"), "utf8"), { prints: existentes }).criterios[0].prints.sort(), ["c9-detalhe-390.png", "c9-lista-390.png"]);
-  // Sem a lista, o leitor devolve o que está escrito.
+  // Without the list, reader returns what is written.
   assert.deepEqual(lerQa(readFileSync(join(p, "qa.md"), "utf8")).criterios[0].prints, ["c9-*-390.png", "c9-sumiu.png"]);
-  // Caminho no lugar do nome nunca casa com um arquivo de prints/.
+  // A path instead of a name never matches a file in prints/.
   assert.deepEqual(lerQa("## Criteria\n- C1 [pass] a — evidence: e (print: ../c9-lista-390.png, */c9-lista-390.png)", { prints: existentes }).criterios[0].prints, []);
 });
 test("lerReview: achado sem o travessão e linha de continuação", () => {
@@ -643,7 +643,7 @@ test("título do card: sem o prefixo do repo, cortado em palavra inteira com ret
   assert.ok(pedido.includes(t.slice(1, -1)), "corta numa palavra inteira");
   assert.equal(tituloDoPedido("No revy-teste-cards: troque o texto", "gustavocardoso/revy-teste-cards"), "Troque o texto");
   assert.equal(tituloDoPedido("No repo acme/app:\ncrie a tela X\nmais", null), "Crie a tela X");
-  // "No geral:" não é repo; sem "repo" e sem barra, só sai o nome do repo do card.
+  // "No geral:" is not a repo; without "repo" and slash, only the card repo name comes out.
   assert.equal(tituloDoPedido("No geral: troque o texto", "acme/app"), "No geral: troque o texto");
   assert.equal(tituloDoPedido("Troque o texto do botão"), "Troque o texto do botão");
   assert.equal(semPrefixoDoRepo("No repo acme/app, troque", "acme/app"), "Troque");
@@ -658,7 +658,7 @@ test("título da PR: sem Summary usa o nome que o Grill deu; sem ele, o pedido s
   assert.ok(semGrill.startsWith("Adicione um arquivo de configuração do bot") && semGrill.length <= 72 && semGrill.endsWith("…"), semGrill);
   assert.equal(tituloDaPr("", reservaDoTitulo({ ...card, titulo: "Arquivo de configuração do bot" }), card.repo), "Arquivo de configuração do bot");
   assert.equal(tituloDaPr("## Summary\n\nAdd the bot config file.\n", reservaDoTitulo({ ...card, titulo: "Arquivo de configuração do bot" }), card.repo), "Add the bot config file.");
-  // Card antigo: o título é o pedido cortado em 70; a PR usa o pedido.
+  // Old card: title is request cut at 70; PR uses the request.
   assert.ok(tituloDaPr("", reservaDoTitulo({ ...card, titulo: pedido.slice(0, 70) }), card.repo).startsWith("Adicione"));
 });
 test("lerMarcador: o nome curto do card vem em titulo, sem prefixo e até 60 caracteres", () => {
@@ -858,8 +858,8 @@ test("Dev com lote: tickets X a Y, um subagente por ticket, sem tela nem commit 
   assert.match(linhaDoEstado({ etapa: "dev", ticket: 2, ate: 2, tickets: 5 }), /: ticket 2 de 5 do spec/);
 });
 
-// Card 10 (19 dez): o Grill fechou "só o plano, fora do repo"; depois o dono pediu a limpeza duas vezes, o QA barrou pelo
-// critério velho e o Dev desfez. As falas do dono depois do plano vencem o spec antigo.
+// Card 10 (19 Dec): Grill closed "only the plan, outside repo"; then owner asked cleanup twice, QA barred by
+// old criterion and Dev undid. Owner's words after plan beat old spec.
 const ev = (tipo, dados, quando = "2026-12-20T01:28:00Z") => ({ tipo, dados, quando });
 test("falasDoDono: só depois do último concluida do Grill, Produto ou Design; mensagem, resposta do dono e volta do dono, com a data, sem repetir", () => {
   const lidos = [
@@ -880,7 +880,7 @@ test("falasDoDono: só depois do último concluida do Grill, Produto ou Design; 
   ]);
   assert.deepEqual(falasDoDono(lidos.slice(0, 3)), [], "sem fala depois do plano");
   assert.deepEqual(falasDoDono([ev("mensagem", { id: "x", texto: "oi" })]), [], "sem plano fechado, o spec ainda é o combinado");
-  // O Produto reaberto (Mudar o plano) reescreve o spec: as falas de antes dele já entraram.
+  // Reopened Product (Change the plan) rewrites spec: talk before it already entered.
   assert.deepEqual(falasDoDono([...lidos, ev("concluida", { etapa: "produto" }), ev("mensagem", { id: "m9", texto: "e o botão?" })]), ["[2026-12-20 01:28 UTC] e o botão?"]);
 });
 
@@ -916,12 +916,12 @@ test("QA e Review recebem as falas do dono depois do plano: o critério contradi
   assert.match(review, /não é achado bloqueante, mesmo contra um critério antigo/);
   const dev = pedidoDaEtapa({ card: { pedido: "x" }, etapa: "dev", pasta: "/p", falasDoDono: falas, retorno: { origem: "qa", itens: [{ numero: 8, titulo: "t", evidencia: "e" }] } });
   assert.match(dev, /tu n fez a limpeza[\s\S]*O QA reprovou estes critérios/, "a volta do QA segue no fim do pedido");
-  // Sem fala do dono, o pedido é o de antes.
+  // Without owner talk, the request is the previous.
   for (const etapa of ["qa", "review", "dev"]) {
     assert.equal(pedidoDaEtapa({ card: { pedido: "x" }, etapa, pasta: "/p", falasDoDono: [] }), pedidoDaEtapa({ card: { pedido: "x" }, etapa, pasta: "/p" }));
     assert.doesNotMatch(pedidoDaEtapa({ card: { pedido: "x" }, etapa, pasta: "/p" }), /O dono falou isto depois/);
   }
-  // A fala que já vai em "Mensagens do dono" não se repete.
+  // Talk already in "Mensagens do dono" does not repeat.
   const comMsg = pedidoDaEtapa({ card: { pedido: "x" }, etapa: "qa", pasta: "/p", mensagens: ["faz a limpeza"], falasDoDono: ["[2026-12-20 02:06 UTC] faz a limpeza"] });
   assert.doesNotMatch(comMsg, /O dono falou isto depois/);
 });

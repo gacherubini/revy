@@ -1,19 +1,19 @@
-// Quais testes uma mudança pode quebrar. Usado por ops/testes/rodar.mjs. Na dúvida, entra: o que não dá para seguir roda tudo.
+// Which tests a change may break. Used by ops/testes/rodar.mjs. In doubt, include: what cannot be followed runs all.
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { basename, join, posix, relative } from "node:path";
 import { fecho } from "../operacao/deploy.mjs";
 import { arquivosDeTeste } from "../operacao/suite-noturna.mjs";
 
 const PUBLICO = "site/publico";
-// Mudou um destes, muda o chão de todos os testes.
+// Changing one of these changes floor of all tests.
 const DE_TODOS = /^(package(-lock)?\.json|\.npmrc|ops\/testes\/|ops\/comum\/banco\/|\.github\/)/;
-// O teste que varre pastas lê arquivos que ele não cita.
+// Folder-sweeping test reads files it does not cite.
 const VARRE = /readdirSync\(|ls-files|arquivosDe\w*\(|globSync\(/;
 const SO_TEXTO = /\.(md|txt|png|jpg|gif|svg|webp|ico|wav|mp3)$/;
 
 const ler = (raiz, rel) => { try { return readFileSync(join(raiz, rel), "utf8"); } catch { return ""; } };
 
-// O mesmo `fecho` do deploy, um arquivo de cada vez e guardado: são centenas de testes sobre os mesmos módulos.
+// Same deploy `fecho`, one file at a time and cached: hundreds of tests on same modules.
 function criarFecho(raiz) {
   const textos = new Map(), diretos = new Map();
   const texto = (rel) => { if (!textos.has(rel)) textos.set(rel, existsSync(join(raiz, rel)) ? ler(raiz, rel) : null); return textos.get(rel); };
@@ -32,7 +32,7 @@ function criarFecho(raiz) {
   } };
 }
 
-// Programas do motor pelo nome do arquivo, para o teste que liga um deles em outro processo. Nome repetido não diz qual é.
+// Engine programs by file name, for test that starts one in another process. Repeated name does not say which.
 function programas(raiz) {
   const porNome = new Map();
   const andar = (pasta) => { for (const e of readdirSync(join(raiz, pasta), { withFileTypes: true })) {
@@ -44,7 +44,7 @@ function programas(raiz) {
   return porNome;
 }
 
-// O que uma página carrega: scripts, folhas e, por eles, os módulos importados com ./ ou /.
+// What a page loads: scripts, sheets and, through them, modules imported with ./ or /.
 function daPagina(raiz, html) {
   const vistos = new Set(), fila = [html];
   while (fila.length) {
@@ -65,7 +65,7 @@ export function mapaDosTestes(raiz) {
   const grafo = criarFecho(raiz), nomes = programas(raiz);
   return arquivosDeTeste(raiz).map((f) => f.replaceAll("\\", "/")).map((teste) => {
     const usa = grafo.de([teste]);
-    // Os ajudantes de teste contam como o próprio teste: é neles que muitas páginas são abertas.
+    // Test helpers count as the test itself: many pages are opened in them.
     const texto = [...usa].filter((x) => /\.test\.mjs$|ops\/testes\/|-teste\.mjs$|ajuda/.test(x)).map(grafo.texto).join("\n");
     for (const [, n] of texto.matchAll(/["'`/]([\w-]+\.m?js)["'`]/g)) if (nomes.get(n)) for (const x of grafo.de([nomes.get(n)])) usa.add(x);
     for (const [nome, arquivos] of paginas) {

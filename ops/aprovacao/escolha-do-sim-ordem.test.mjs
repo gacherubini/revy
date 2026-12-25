@@ -1,5 +1,5 @@
-// Casos extras do módulo comum (escolha-do-sim.mjs) que a rotina por evento usa: ordem da lista e escolha presa à conversa.
-// Ficam fora de escolha-do-sim.test.mjs, que é cópia exata da branch de guardar como skill.
+// Extra cases of the common module (escolha-do-sim.mjs) the event routine uses: list order and choice bound to conversation.
+// They stay outside escolha-do-sim.test.mjs, which is an exact copy of the save-as-skill branch.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { criarEscolhas, responderNoCanal } from "./escolha-do-sim.mjs";

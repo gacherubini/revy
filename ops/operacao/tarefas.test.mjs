@@ -17,8 +17,8 @@ function ws(t, { tarefas, arquivos = {} } = {}) {
   return raiz;
 }
 const ENV = { ...process.env, A: "valor-a" };
-// O registrar de verdade (registrarErro com unico) separa por dia com Date.now(), porque lerTarefas não recebe agora.
-// Na produção está certo; aqui o stub só conta as chamadas. Não "consertar" passando agora ao lerTarefas.
+// Real register (registrarErro with unico) splits by day with Date.now(), because lerTarefas takes no now.
+// In production it is right; here stub only counts calls. Do not "fix" by passing now to lerTarefas.
 const NADA = () => assert.fail("não devia registrar");
 const X = { "tarefas/x.mjs": "console.log('{}');\n" };
 const linhasDoLog = (raiz) => readFileSync(join(raiz, "estado", "crons.log"), "utf8").trim().split("\n").map((l) => JSON.parse(l));
@@ -90,11 +90,11 @@ test("lerTarefas: arquivo que não é JSON, ou não é objeto, registra e não l
 
 test("devida: diarioAs no fuso de São Paulo, uma vez por dia de lá", () => {
   const t = { diarioAs: "06:00" };
-  assert.equal(devida(t, undefined, Date.parse("2026-12-05T08:59:00Z")), false); // 05:59 em São Paulo
+  assert.equal(devida(t, undefined, Date.parse("2026-12-05T08:59:00Z")), false); // 05:59 in São Paulo
   assert.equal(devida(t, undefined, Date.parse("2026-12-05T09:00:00Z")), true);
   assert.equal(devida(t, { ok: "2026-12-05" }, Date.parse("2026-12-05T12:00:00Z")), false);
-  assert.equal(devida(t, { ok: "2026-12-04", tentativa: Date.parse("2026-12-05T09:00:00Z") }, Date.parse("2026-12-05T09:15:00Z")), true); // falhou às 06:00, tenta de novo
-  assert.equal(devida(t, { ok: "2026-12-05" }, Date.parse("2026-12-06T02:00:00Z")), false); // 23:00 do dia 5 em São Paulo
+  assert.equal(devida(t, { ok: "2026-12-04", tentativa: Date.parse("2026-12-05T09:00:00Z") }, Date.parse("2026-12-05T09:15:00Z")), true); // failed at 06:00, tries again
+  assert.equal(devida(t, { ok: "2026-12-05" }, Date.parse("2026-12-06T02:00:00Z")), false); // 23:00 of day 5 in São Paulo
 });
 
 test("devida: cada conta da última tentativa, com um minuto de folga", () => {
@@ -113,7 +113,7 @@ test("rodarTarefas: sem config/tarefas.json devolve null e não cria estado nem 
 });
 
 test("rodarTarefas: pasta fora do git e sem config/tarefas.json devolve null sem chamar o git", async (t) => {
-  // pastaDeEstado (crons.mjs:199) lança fora de um repositório: devolver null prova que a saída cedo vem antes dele.
+  // pastaDeEstado (crons.mjs:199) throws outside a repository: returning null proves early exit comes first.
   const raiz = mkdtempSync(join(tmpdir(), "tarefas-sem-git-"));
   t.after(() => rmSync(raiz, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
   assert.equal(await rodarTarefas(raiz, { env: ENV, registrar: NADA }), null);
@@ -141,7 +141,7 @@ test("rodarTarefas: o filho recebe as duas raízes e só as variáveis declarada
   assert.equal(saida.workspace, raiz);
   assert.ok(saida.chaves.includes("A"));
   for (const k of ["SEGREDO", "BRAIN_DB_URL", "TELEGRAM_BOT_TOKEN", "BRAIN_RAIZ"]) assert.ok(!saida.chaves.includes(k), k);
-  // GH_CONFIG_DIR fica, numa pasta vazia: sem ele, o gh do script acharia o login do dono pelo HOME.
+  // GH_CONFIG_DIR stays, in empty folder: without it script gh would find owner login by HOME.
   assert.ok(saida.chaves.includes("GH_CONFIG_DIR"));
   assert.ok(saida.gh && existsSync(saida.gh));
   assert.deepEqual(readdirSync(saida.gh), []);
@@ -175,15 +175,15 @@ test("rodarTarefas: tarefa que passa do tempo é parada e a seguinte roda", asyn
     arquivos: { "tarefas/trava.mjs": "setInterval(() => {}, 1000);\n", "tarefas/ok.mjs": "console.log('{}');\n" },
     tarefas: { trava: { arquivo: "tarefas/trava.mjs", cada: "1h", env: [] }, ok: { arquivo: "tarefas/ok.mjs", cada: "1h", env: [] } },
   });
-  // O limite vale para as duas: 3 s dá ao ok.mjs tempo de subir o Node no PC com pouca memória e o Defender;
-  // o trava.mjs nunca termina, então passa do limite de qualquer jeito.
+  // Limit counts for both: 3 s gives ok.mjs time to start Node on low memory PC with Defender;
+  // trava.mjs never ends, so passes limit anyway.
   const r = await rodarTarefas(raiz, { env: ENV, tempoMaxMs: 3000, registrar: () => {} });
   assert.deepEqual(r.falhas, [{ tarefa: "trava", causa: "passou do tempo máximo" }]);
   assert.deepEqual(r.rodadas.map((x) => [x.tarefa, x.ok]), [["trava", false], ["ok", true]]);
 });
 
 test("rodarTarefas: neto com o stdio herdado não segura a rodada, e o neto morre junto", async (t) => {
-  // O neto herda o stdout/stderr do filho: sem matar o grupo, o 'close' não vem e a rodada fica parada.
+  // Grandchild inherits child stdout/stderr: without killing group, 'close' does not come and round stays stuck.
   const neto = [
     'import { spawn } from "node:child_process";',
     'import { writeFileSync } from "node:fs";',
@@ -198,8 +198,8 @@ test("rodarTarefas: neto com o stdio herdado não segura a rodada, e o neto morr
   const pidDoNeto = () => {
     try { return Number(readFileSync(join(raiz, "neto.pid"), "utf8")); } catch { return 0; }
   };
-  // Se a rodada falhar antes de matar o neto, o teste não pode deixar o processo vivo.
-  t.after(() => { try { const pid = pidDoNeto(); if (pid > 0) process.kill(pid, "SIGKILL"); } catch { /* já morreu */ } });
+  // If round fails before killing grandchild, test cannot leave process alive.
+  t.after(() => { try { const pid = pidDoNeto(); if (pid > 0) process.kill(pid, "SIGKILL"); } catch { /* already dead */ } });
   const inicio = Date.now();
   const r = await rodarTarefas(raiz, { env: ENV, tempoMaxMs: 3000, registrar: () => {} });
   const decorrido = Date.now() - inicio;
@@ -208,7 +208,7 @@ test("rodarTarefas: neto com o stdio herdado não segura a rodada, e o neto morr
   assert.ok(decorrido < 15000, `a rodada demorou ${decorrido} ms`);
   const pid = pidDoNeto();
   assert.ok(pid > 0, "a tarefa não gravou o pid do neto");
-  // Best-effort: o sistema pode demorar um instante para soltar o pid depois do kill.
+  // Best-effort: system may take a moment to release pid after kill.
   const fim = Date.now() + 10000;
   let vivo = true;
   while (vivo && Date.now() < fim) {

@@ -13,12 +13,12 @@ import { PREAMBULO } from "../aprovacao/crons.mjs";
 import { lerErros } from "../comum/erros.mjs";
 import { arquivoPessoas, arquivoTetos } from "../comum/caminhos.mjs";
 
-// 12h em São Paulo. Ontem às 23h de lá é 02h UTC do mesmo dia.
+// 12h in São Paulo. Yesterday 23h there is 02h UTC of same day.
 const AGORA = Date.parse("2026-10-10T15:00:00Z");
 const ONTEM = Date.parse("2026-10-10T02:00:00Z");
 const HOJE_CEDO = Date.parse("2026-10-10T04:00:00Z");
 
-// Uma pasta com git (o diário mora na pasta de estado do brain) e o registro de pessoas.
+// A folder with git (diary lives in brain state folder) and people registry.
 function raiz(pessoas = { ana: {}, gustavo: { dono: true } }, tetos) {
   const r = mkdtempSync(join(tmpdir(), "consumo-"));
   execFileSync("git", ["init", "-q", r]);
@@ -35,8 +35,8 @@ const resposta = ({ input = 1000, output = 100, cacheRead = 0, custo, run = "run
 const resultado = () => ({ type: "message", message: { role: "toolResult", toolName: "read", content: [{ type: "text", text: "TEXTO_DA_TOOL" }] } });
 const pergunta = () => ({ type: "message", message: { role: "user", content: "TEXTO_DA_PERGUNTA" } });
 
-// O banco de um perfil no formato do OpenClaw 2026.9.9: só as colunas que a leitura usa.
-// `eventos` é [sessão, quando, evento, comprimido?].
+// A profile database in OpenClaw 2026.9.9 format: only the columns reading uses.
+// `eventos` is [session, when, event, compressed?].
 function banco(estado, pessoa, eventos) {
   const pasta = join(estado, "agents", pessoa, "agent");
   mkdirSync(pasta, { recursive: true });
@@ -77,7 +77,7 @@ test("soma do dia de São Paulo: tokens, custo gravado, chamadas de tool e turno
     ["s1", HOJE_CEDO + 1, resposta({ input: 1000, output: 100, cacheRead: 5000, custo: 0.002, run: "run-a" })],
     ["s1", HOJE_CEDO + 2, resultado()],
     ["s1", HOJE_CEDO + 3, resultado()],
-    // Evento comprimido, como o OpenClaw guarda os maiores.
+    // Compressed event, as OpenClaw stores bigger ones.
     ["s1", HOJE_CEDO + 4, resposta({ input: 2000, output: 50, custo: 0.001, run: "run-a" }), true],
     ["s2", HOJE_CEDO + 5, resposta({ input: 10, output: 1, custo: 0.0005, run: "run-b", provider: "deepseek" })],
   ]);
@@ -85,11 +85,11 @@ test("soma do dia de São Paulo: tokens, custo gravado, chamadas de tool e turno
   assert.equal(uso.dia, "2026-10-10");
   const { porModelo, ...ana } = uso.pessoas.ana;
   assert.deepEqual(ana, { tokensEntrada: 3010, tokensSaida: 151, tokensCache: 5000, custoUsd: 0.0035, chamadasModelo: 3, chamadasTool: 2, turnos: 2, semPreco: 0 });
-  // Cada modelo com o custo e as respostas dele: a soma bate com o total do dia.
+  // Each model with cost and replies: sum matches day total.
   assert.deepEqual(Object.keys(porModelo).sort(), ["deepseek/deepseek-v4.1-flash", "opencode-go/deepseek-v4.1-flash"]);
   assert.equal(Object.values(porModelo).reduce((s, m) => s + m.respostas, 0), 3);
   assert.ok(Math.abs(Object.values(porModelo).reduce((s, m) => s + m.usd, 0) - 0.0035) < 1e-9);
-  // Perfil sem banco nunca conversou: zero, não falha.
+  // Profile without database never talked: zero, not failure.
   assert.equal(uso.pessoas.gustavo.chamadasModelo, 0);
   assert.deepEqual(uso.falhas, []);
   assert.deepEqual(uso.ultimo, { modelo: "deepseek/deepseek-v4.1-flash", quando: HOJE_CEDO + 5 });
@@ -135,7 +135,7 @@ test("o que já foi contado fica no diário quando o OpenClaw apaga a transcriç
   assert.equal(Math.round(depois.custoUsd * 100), 3);
   assert.equal(depois.chamadasTool, 1);
   assert.ok(!JSON.stringify(await diarioDe(r).ler(diaDe(AGORA))).includes("TEXTO_"));
-  // No dia seguinte a conta recomeça.
+  // Next day count restarts.
   assert.equal((await usoDoDia({ raiz: r, estado, pessoas: ["ana"], agora: AGORA + 24 * 3600 * 1000, diario })).pessoas.ana.custoUsd, 0);
 });
 
@@ -200,7 +200,7 @@ test("entrada de agente (ana--financas) vale como a pessoa: teto do dia e de too
   assert.deepEqual(lerErros(r, { mes: "2026-10" }).map((e) => [e.pessoa, e.tipo]).sort(), [["ana", "teto-dia"], ["ana", "teto-tools"]]);
 });
 
-// Sonda do card 4 da esteira: o ajudante chega com o agentId de quem chamou e com um runId só dele.
+// Pipeline card 4 probe: helper arrives with caller agentId and its own runId.
 test("ajudante: o gasto cai na pessoa de quem chamou e cada ajudante tem o seu teto de tools", async () => {
   const estado = estadoNovo();
   const r = raiz(undefined, { padrao: { usdPorDia: 0.01, toolsPorTurno: 1 } });
@@ -231,7 +231,7 @@ test("cron de quem estourou o dia roda mesmo assim", async () => {
   banco(estado, "ana", [["s1", HOJE_CEDO, resposta({ custo: 1 })]]);
   const guarda = criarGuarda({ raiz: r, estado, agora: () => AGORA, maxIdadeMs: 0, diario: diarioEmMemoria() });
   assert.equal(await guarda.antesDaResposta({ agentId: "ana", corpo: PREAMBULO + "lembrar do apontamento" }), undefined);
-  // A conversa da mesma pessoa continua barrada, e o cron não gera evento de teto.
+  // Same person's conversation stays barred, and cron makes no ceiling event.
   assert.equal((await guarda.antesDaResposta({ agentId: "ana", corpo: "oi" })).reply.text, FRASE_TETO_DIA);
   assert.equal(lerErros(r, { mes: "2026-10", pessoa: "ana" }).length, 1);
 });
@@ -251,11 +251,11 @@ test("teto de tool por turno: recusa a partir da chamada seguinte ao teto, regis
   for (let i = 0; i < 3; i++) assert.equal(chamar("ana", "t1"), undefined);
   assert.deepEqual(chamar("ana", "t1"), { block: true, blockReason: FRASE_TETO_TOOLS });
   assert.equal(chamar("ana", "t1").block, true);
-  // Outro turno começa do zero, e o teto por turno vale também para o dono.
+  // Another turn starts from zero, and per-turn ceiling applies to owner too.
   assert.equal(chamar("ana", "t2"), undefined);
   assert.equal(chamar("gustavo", "t3"), undefined);
   assert.equal(chamar("gustavo", "t3").block, true);
-  // Sem id de turno não há o que contar.
+  // Without turn id nothing to count.
   assert.equal(chamar("ana", undefined), undefined);
   guarda.fimDoTurno({ runId: "t1" });
   assert.equal(chamar("ana", "t1"), undefined);
@@ -284,13 +284,13 @@ test("tetos.json inválido não desliga a guarda: vale o padrão", () => {
 
 test("um tetos.json válido passa e o plugin aponta os ganchos que a guarda atende", (t) => {
   const aqui = new URL(".", import.meta.url);
-  // Arquivo próprio numa pasta temporária: o teste não lê o workspace de ninguém.
+  // Own file in temporary folder: test reads nobody's workspace.
   const pasta = mkdtempSync(join(tmpdir(), "tetos-")); t.after(() => rmSync(pasta, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
   writeFileSync(join(pasta, "tetos.json"), JSON.stringify({}));
   assert.doesNotThrow(() => validarTetos(JSON.parse(readFileSync(join(pasta, "tetos.json"), "utf8"))));
   const plugin = readFileSync(new URL("../agente/plugin/index.js", aqui), "utf8");
   for (const gancho of ["before_agent_reply", "before_tool_call", "agent_end", "before_prompt_build"]) assert.ok(plugin.includes(`"${gancho}"`), gancho);
-  // O OpenClaw carrega o plugin com require(): import estático de ops/ quebraria a carga.
+  // OpenClaw loads plugin with require(): static import of ops/ would break load.
   assert.ok(!/^import .*\.\.\//m.test(plugin));
   assert.ok(existsSync(new URL("../agente/plugin/openclaw.plugin.json", aqui)));
 });
@@ -304,7 +304,7 @@ test("diário no banco: grava e lê o dia, sem texto, e o dia seguinte começa v
 });
 
 test("entrar por crons.mjs não quebra no ciclo crons -> modelo -> consumo", () => {
-  // Processo novo: no do teste, consumo.mjs já foi avaliado antes de crons.mjs.
+  // New process: in the test's, consumo.mjs was already evaluated before crons.mjs.
   const saida = execFileSync(process.execPath, ["--input-type=module", "-e", "await import('../aprovacao/crons.mjs'); console.log('ok')"], { cwd: import.meta.dirname, encoding: "utf8" });
   assert.equal(saida.trim(), "ok");
 });

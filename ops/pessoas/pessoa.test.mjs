@@ -11,7 +11,7 @@ import { apagarAgente, criarAgente } from "../agente/agentes.mjs";
 import { usarSkillsDoMotor } from "../skills/skills-do-motor.mjs";
 import { variavelDoToken } from "./pessoa-base.mjs";
 
-// Testes antigos: sem skill do motor. Os da peça 8 trocam pela pasta deles.
+// Old tests: without engine skill. Piece 8 ones swap for their folder.
 const SEM_SKILLS_DO_MOTOR = mkdtempSync(join(tmpdir(), "sem-skills-motor-"));
 after(() => rmSync(SEM_SKILLS_DO_MOTOR, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
 
@@ -30,7 +30,7 @@ test("CLI define e retira papel de dono sem mudar número ou memória", () => {
   const rodar = (papel, pessoa = "ana") => spawnSync(process.execPath, [join(import.meta.dirname, "pessoa.mjs"), "papel", pessoa, papel, "--raiz", r], { encoding: "utf8" });
   assert.equal(rodar("dono").status, 0);
   assert.deepEqual(lerPessoas(r).ana, { ...perfil, dono: true });
-  // um dono só: o último não sai, e outro não entra
+  // one owner only: last does not leave, another does not enter
   const ultimo = rodar("colaborador");
   assert.equal(ultimo.status, 1);
   assert.match(ultimo.stderr, /último dono/);
@@ -251,7 +251,7 @@ test("sincronizar junta os pedaços do diário no arquivo do dia, só com a conv
   assert.equal(readFileSync(join(memoria, "2026-10-10.md"), "utf8"), dia);
 });
 
-// ---- permissões por pessoa (spec do agente da empresa, seção 6) ----
+// ---- permissions per person (company agent spec, section 6) ----
 
 const lib = (tool, modo, ate) => (ate === undefined ? { tool, modo } : { tool, modo, ate });
 
@@ -273,7 +273,7 @@ test("validarPermissoes recusa marca, modo, data e tool inválidos, com o nome d
   assert.throws(ruim({ liberado: [{ ...lib("composio__GMAIL_SEND_EMAIL", "escrita"), extra: 1 }] }), /ana: exceção inválida/);
   assert.throws(ruim({ liberado: [lib("GMAIL_SEND_EMAIL", "escrita")] }), /ana: tool inválida/);
   assert.throws(ruim({ liberado: [lib("composio__A", "leitura"), lib("composio__A", "escrita")] }), /ana: tool repetida/);
-  // O que é de outra pessoa ou do dono não se libera por exceção: pasta da empresa e navegador.
+  // What is another's or owner's is not released by exception: company folder and browser.
   for (const tool of ["brain_bia__ler", "brain__ler", "playwright__browser_click", "timesheet_ana__acao_x"]) assert.throws(ruim({ liberado: [lib(tool, "leitura")] }), /não se libera por exceção/, tool);
   assert.doesNotThrow(() => validarPermissoes({ ana: {}, bia: { liberado: [] } }));
 });
@@ -291,7 +291,7 @@ test("definirPermissoes troca papel, marca e exceções sem mexer no número", (
   gravarPessoas(r, { ana: perfil, gustavo: {} });
   definirPermissoes(r, "ana", { papel: "colaborador", desenvolvedor: true, liberado: [lib("composio__GMAIL_SEND_EMAIL", "escrita", "2026-12-31")] });
   assert.deepEqual(lerPessoas(r).ana, { ...perfil, desenvolvedor: true, liberado: [lib("composio__GMAIL_SEND_EMAIL", "escrita", "2026-12-31")] });
-  // Sem marca e sem exceção, as chaves somem: o arquivo fica como estava antes da fase 6.
+  // Without mark and exception, keys vanish: file stays as before phase 6.
   definirPermissoes(r, "ana", { papel: "dono", desenvolvedor: false, liberado: [] });
   assert.deepEqual(lerPessoas(r).ana, { ...perfil, dono: true });
 });
@@ -320,7 +320,7 @@ test("definirPermissoes recusa pessoa de fora, papel inválido, exceção invál
   assert.deepEqual(lerPessoas(r), { ana: {}, gustavo: { dono: true } });
 });
 
-// ---- Um dono por instalação, contas e "agir sem aprovação" (11 dez 2026) ----
+// ---- One owner per installation, accounts and "act without approval" (11 Dec 2026) ----
 
 test("um dono só: definirPermissoes e definirPapel recusam um segundo dono, sem gravar", () => {
   const r = raiz();
@@ -329,7 +329,7 @@ test("um dono só: definirPermissoes e definirPapel recusam um segundo dono, sem
   assert.throws(() => definirPermissoes(r, "ana", { papel: "dono" }), /já tem um dono \(chefe\)\. Só pode haver um/);
   assert.throws(() => definirPapel(r, "ana", "dono"), /já tem um dono/);
   assert.equal(readFileSync(arquivoPessoas(r), "utf8"), antes);
-  // o próprio dono continua salvando como dono
+  // owner himself keeps saving as owner
   definirPermissoes(r, "chefe", { papel: "dono", desenvolvedor: true });
   assert.deepEqual(lerPessoas(r).chefe, { dono: true, desenvolvedor: true });
 });
@@ -358,7 +358,7 @@ test("definirPermissoes grava contas e agirSemAprovacao do colaborador; ausentes
   assert.deepEqual(lerPessoas(r).chefe, { dono: true });
 });
 
-// ---- Telegram por pessoa (peça 4) ----
+// ---- Telegram per person (piece 4) ----
 
 test("definirTelegram grava, troca e tira o id, sem mexer no resto da pessoa", () => {
   const r = raiz();
@@ -400,7 +400,7 @@ test("CLI telegram: grava e tira; id torto sai com erro", () => {
   assert.notEqual(cli(r, ["telegram", "lu", "@lu"]).codigo, 0);
 });
 
-// Peça 8: a cópia do SKILLS.md junta as skills do motor que estão ligadas.
+// Piece 8: SKILLS.md copy joins engine skills that are on.
 const TABELA = "# SKILLS.md\n\n| Skill | Quando usar |\n|---|---|\n| `anotar` | anotar um fato |\n\nSkill nova: alguém pede, o dono aprova.\n";
 
 test("peça 8: sem skill do motor, a cópia do SKILLS.md em tabela sai igual à do workspace (fixa)", () => {
@@ -461,7 +461,7 @@ test("sincronizar remove a pasta do agente apagado, e só ela", () => {
   const base = join(r, "privado", "gustavo", "agentes");
   assert.equal(existsSync(join(base, id)), false);
   assert.equal(existsSync(join(base, "velho")), false);
-  // pasta sem AGENTE.md não foi criada pela sincronização: fica
+  // folder without AGENTE.md not created by sync: stays
   assert.equal(readFileSync(join(base, "meu", "nota.md"), "utf8"), "do dono\n");
   assert.equal(existsSync(join(base, ".gitignore")), true);
   assert.equal(existsSync(join(r, "privado", "gustavo", "MEMORY.md")), true);
@@ -479,11 +479,11 @@ test("sincronizar cria as pastas dos agentes do colaborador, e acesso tirado ou 
   assert.equal(readFileSync(join(pasta, "AGENTE.md"), "utf8").startsWith("# Finanças"), true);
   assert.equal(existsSync(join(pasta, "AGENTS.md")), true);
   assert.equal(readFileSync(join(r, "privado", "ana", "agentes", ".gitignore"), "utf8"), "*\n");
-  // acesso tirado: a pasta (histórico) fica
+  // access removed: folder (history) stays
   definirAgentesDaPessoa(r, "ana", []);
   sincronizar(r);
   assert.equal(existsSync(join(pasta, "AGENTE.md")), true);
-  // pessoa fora do registro: não é tocada
+  // person outside registry: not touched
   mkdirSync(join(r, "privado", "zeca", "agentes", id), { recursive: true });
   writeFileSync(join(r, "privado", "zeca", "agentes", id, "AGENTE.md"), "# Velho\n");
   sincronizar(r);

@@ -1,5 +1,5 @@
-// A regra única de conexões por entrada (pessoa + agente): os dois portões, a Revy, as especiais e a instalação sem
-// registro de donas.
+// The single rule of connections per entry (person + agent): two gates, Revy, special ones and installation without
+// owner registry.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
@@ -8,10 +8,10 @@ import { join } from 'node:path';
 import { conexoesDaEntrada, diretasVivas, lerConexoes, substituidas, VAZIO } from './conexoes-da-entrada.mjs';
 import { CONTAS_ESPECIAIS } from '../agente/agentes.mjs';
 
-// Registro de teste: dono "gustavo"; colaboradora "ana", liberada só para "financas", com ficha [gmail_eq, gmail_eq3, gmail_meu].
-// "financas" tem duas contas da equipe (gmail_eq na ficha da ana, gmail_eq2 fora), a só-minha do dono e duas especiais;
-// gmail_eq3 é da equipe e está na ficha da ana, mas não no agente.
-// "agenda" (só do dono) tem a só-minha e o navegador.
+// Test registry: owner "gustavo"; collaborator "ana", released only for "financas", with sheet [gmail_eq, gmail_eq3, gmail_meu].
+// "financas" has two team accounts (gmail_eq in ana sheet, gmail_eq2 out), owner's only-mine and two special;
+// gmail_eq3 is team and in ana sheet, but not in agent.
+// "agenda" (owner only) has only-mine and browser.
 const base = {
   pessoas: { gustavo: { dono: true }, ana: { agentes: ['financas'], contas: ['gmail_eq', 'gmail_eq3', 'gmail_meu'] } },
   agentes: {
@@ -57,8 +57,8 @@ test('agente do dono: a lista sai em ordem', () => {
 });
 
 test('colaboradora no agente: só conta do agente E da ficha E da equipe; sem navegador', () => {
-  // gmail_eq2: da equipe e do agente, fora da ficha. gmail_eq3: da equipe e da ficha, fora do agente.
-  // gmail_meu: no agente e na ficha, mas é só do dono.
+  // gmail_eq2: team and agent, outside sheet. gmail_eq3: team and sheet, outside agent.
+  // gmail_meu: in agent and sheet, but owner only.
   const r = conexoesDaEntrada({ ...base, p: 'ana', a: 'financas' });
   assert.deepEqual(r.composio, ['gmail_eq']);
   assert.deepEqual(r.diretas, []);
@@ -74,7 +74,7 @@ test('colaboradora sem `contas` na ficha: vale a união dos agentes dela, só as
 test('Revy da colaboradora: nada', () => assert.deepEqual(conexoesDaEntrada({ ...base, p: 'ana', a: 'revy' }), VAZIO));
 
 test('agente não liberado, agente inexistente ou pessoa de fora: nada', () => {
-  // agenda com o que a ana alcançaria se estivesse liberada a ela
+  // agenda with what ana would reach if released to them
   const agentes = { ...base.agentes, agenda: { contas: ['gmail_eq', 'timesheet'] } };
   assert.deepEqual(conexoesDaEntrada({ ...base, agentes, p: 'ana', a: 'agenda' }), VAZIO);
   assert.deepEqual(conexoesDaEntrada({ ...base, p: 'gustavo', a: 'sumiu' }), VAZIO);
@@ -118,14 +118,14 @@ test('registro de donas não migrado e vazio: só a Revy do dono fica com a Comp
   const ana = conexoesDaEntrada({ ...semRegistro, p: 'ana', a: 'financas' });
   assert.deepEqual([ana.composio, ana.composioAoVivo], [[], false]);
   assert.deepEqual(conexoesDaEntrada({ ...semRegistro, p: 'ana', a: 'revy' }), VAZIO);
-  // migrado (ou sem dizer): registro vazio é nenhuma conta.
+  // migrated (or not saying): empty registry is no account.
   assert.equal(conexoesDaEntrada({ ...base, donas: {}, migrado: true, p: 'gustavo', a: 'revy' }).composioAoVivo, false);
   assert.equal(conexoesDaEntrada({ ...base, donas: {}, p: 'gustavo', a: 'revy' }).composioAoVivo, false);
-  // não migrado mas com contas: vale o registro.
+  // not migrated but with accounts: registry counts.
   assert.equal(conexoesDaEntrada({ ...base, migrado: false, p: 'gustavo', a: 'revy' }).composioAoVivo, false);
 });
 
-// ---- lerConexoes, com pasta temporária ----
+// ---- lerConexoes, with temporary folder ----
 const COMPOSIO = { url: '${COMPOSIO_MCP_URL}', modo: 'leitura', toolkits: { gmail: ['GMAIL_FETCH_EMAILS'] } };
 const LINEAR = { login: 'oauth', nome: 'Linear', url: 'https://mcp.linear.app/mcp', tools: ['ler'] };
 function raiz({ pessoas = { gustavo: { dono: true }, ana: {} }, integracoes = { composio: COMPOSIO }, cliente, agentes, donas } = {}) {
@@ -170,7 +170,7 @@ test('lerConexoes lança se algum arquivo está ilegível', () => {
   assert.throws(() => lerConexoes(raiz({ integracoes: { composio: { url: 'http://solto' } } })));
 });
 
-// ---- semContas: a Revy do dono perde só o que ele desmarcou ----
+// ---- semContas: owner Revy loses only what they unchecked ----
 test('Revy sem semContas recebe o mesmo da Entrega 1', () => {
   const sem = conexoesDaEntrada({ ...base, p: 'gustavo', a: 'revy' });
   const vazio = conexoesDaEntrada({ ...base, agentes: { ...base.agentes, revy: { contas: 'todas', semContas: [] } }, p: 'gustavo', a: 'revy' });
@@ -207,14 +207,14 @@ test('Revy da colaboradora continua sem conta, mesmo com semContas vazio e conta
   assert.deepEqual(conexoesDaEntrada({ ...base, agentes, p: 'ana', a: 'revy' }), VAZIO);
 });
 
-// ---- Troca: GitHub e logins diretos viram a conta da Composio quando ela existe ----
+// ---- Swap: GitHub and direct logins become Composio account when it exists ----
 const comGit = { ...base.donas, github_a: { toolkit: 'github', dona: 'empresa', apelido: 'Org' }, github_b: { toolkit: 'github', dona: 'gustavo', apelido: 'Meu' }, github_c: { toolkit: 'github', dona: 'ana', apelido: 'Dela' } };
 
 test('substituidas e diretasVivas', () => {
   const esc = new Set(['github', 'linear']);
   assert.deepEqual(substituidas(base.donas, ['linear'], 'gustavo', esc), { diretas: {} });
   assert.deepEqual(substituidas(comGit, ['linear'], 'gustavo', esc), { diretas: {} });
-  // Sem escrita do app na lista ativa da Composio (ou sem o argumento), nada troca.
+  // Without app write in active Composio list (or without argument), nothing swaps.
   assert.deepEqual(substituidas(comGit, ['linear'], 'gustavo', new Set()), { diretas: {} });
   assert.deepEqual(substituidas(comGit, ['linear'], 'gustavo'), { diretas: {} });
   const comLin = { ...base.donas, linear_x: { toolkit: 'linear', dona: 'empresa', apelido: '' } };
@@ -248,7 +248,7 @@ test('Linear direto vive até existir conta linear; depois some e a conta Compos
   const antes = conexoesDaEntrada({ ...base, agentes, p: 'gustavo', a: 'ag' });
   assert.deepEqual(antes.diretas, ['linear']);
   const donas = { ...base.donas, linear_x: { toolkit: 'linear', dona: 'empresa', apelido: '' } };
-  // Conta Linear na Composio, mas sem escrita dela: o login direto fica.
+  // Linear account in Composio, but without its write: direct login stays.
   assert.deepEqual(conexoesDaEntrada({ ...base, donas, agentes, comEscrita: new Set(), p: 'gustavo', a: 'ag' }).diretas, ['linear']);
   const comEscrita = new Set(['linear']);
   const depois = conexoesDaEntrada({ ...base, donas, agentes, comEscrita, p: 'gustavo', a: 'ag' });

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { criarLeitorGitHub, numeroDaPR } from "./vigia.mjs";
 import { AMBIENTE_GIT } from "../claude-code/git-seguro.mjs";
 
-// gh falso: responde por argumentos; guarda as chamadas.
+// fake gh: answers by arguments; keeps calls.
 function falso(respostas) {
   const chamadas = [];
   const executar = async (cmd, args, opcoes = {}) => {
@@ -89,7 +89,7 @@ test("logDaFalha devolve os últimos 8000 caracteres, com tempo de 60 s", async 
   assert.equal(log.length, 8000);
   assert.equal(log, "b".repeat(8000));
   assert.equal(chamadas[0].opcoes.tempo, 60_000);
-  // O executar guarda o FIM da saída (o começo de um log de mais de 4 MB não serve ao Dev).
+  // executar keeps the END of output (the start of a 4 MB+ log is useless to Dev).
   assert.equal(chamadas[0].opcoes.fim, 8000);
   assert.equal(await criarLeitorGitHub({ executar: falso({}).executar }).logDaFalha({ slug: SLUG, id: 7 }), "(não consegui ler o log do run 7)");
 });

@@ -49,7 +49,7 @@ test('coletaDisponivel: pede conta escolhida e válida, e leitor', () => {
   assert.equal(coletaDisponivel('email', CONTAS, { ligada: false }), false);
   assert.equal(coletaDisponivel('email', CONTAS, { conta: 'c2' }), false);
   assert.equal(coletaDisponivel('email', CONTAS, { conta: 'c1' }), true);
-  assert.equal(coletaDisponivel('drive', CONTAS, { conta: 'c3' }), false); // drive sem leitor
+  assert.equal(coletaDisponivel('drive', CONTAS, { conta: 'c3' }), false); // drive without reader
 });
 test('gravarChave preserva a conta escolhida', () => {
   const r = raiz();
@@ -59,7 +59,7 @@ test('gravarChave preserva a conta escolhida', () => {
   assert.deepEqual(lerChaves(r), { email: { ligada: true, ligadaEm: '2026-12-04', conta: 'c1' } });
 });
 
-// Formato fixado numa chamada real; todo o conteúdo abaixo é inventado.
+// Format fixed from a real call; all content below is invented.
 const envelope = response => ({ content: [{ type: 'text', text: JSON.stringify({ successful: true, data: { results: [{ tool_slug: 'GMAIL_FETCH_EMAILS', response }] }, error: null }) }], isError: false });
 const resposta = (messages, extra = {}) => envelope({ successful: true, data: { messages, ...extra } });
 
@@ -130,11 +130,11 @@ test('isError da Composio e falha interna lançam', async () => {
 
 test('adaptadorDe: gmail para email, null para drive', () => {
   assert.ok(adaptadorDe('email', { chamar: async () => {}, conta: 'gmail_x' }).ler);
-  assert.equal(adaptadorDe('email', { chamar: async () => {} }), null); // sem conta da empresa, sem leitor
+  assert.equal(adaptadorDe('email', { chamar: async () => {} }), null); // without company account, no reader
   assert.equal(adaptadorDe('drive', {}), null);
 });
 
-// Forma real (conferida em 1 nov 2026 com larger:2M, max_results 1): vem em `data`, com nextPageToken e resultSizeEstimate.
+// Real form (checked 1 Nov 2026 with larger:2M, max_results 1): comes in `data`, with nextPageToken and resultSizeEstimate.
 test('forma real: data com messages, nextPageToken e resultSizeEstimate segue normal', async () => {
   const r = await ler(async () => resposta([msg], { nextPageToken: 'tok9', resultSizeEstimate: 201 }), { max: 1 });
   assert.equal(r.proximo, 'tok9');

@@ -64,14 +64,14 @@ test('mover b.mjs leva o teste junto e recalcula os imports de dentro e de fora'
     assert.ok(!existsSync(join(raiz, 'ops/b.mjs')));
     assert.ok(!existsSync(join(raiz, 'ops/b.test.mjs')));
 
-    // b: o import de u.mjs ficou um nível acima; os de a.mjs também
+    // b: the import of u.mjs went one level up; those of a.mjs too
     const b = ler(raiz, 'ops/x/b.mjs');
     assert.match(b, /from "\.\.\/comum\/u\.mjs"/);
     assert.match(b, /import\("\.\.\/a\.mjs"\)/);
     assert.match(b, /new URL\("\.\.\/a\.mjs", import\.meta\.url\)/);
     assert.equal(ler(raiz, 'ops/x/b.test.mjs'), 'import { b } from "./b.mjs";\nexport const t = b;\n');
 
-    // a: aspas duplas e simples preservadas, multilinha reescrito, node:fs intacto
+    // a: double and single quotes preserved, multiline rewritten, node:fs intact
     const a = ler(raiz, 'ops/a.mjs');
     assert.match(a, /^import \{ b \} from "\.\/x\/b\.mjs";$/m);
     assert.match(a, /^import \{ c \} from '\.\.\/site\/c\.mjs';$/m);
@@ -80,7 +80,7 @@ test('mover b.mjs leva o teste junto e recalcula os imports de dentro e de fora'
     assert.match(ler(raiz, 'site/c.mjs'), /from "\.\.\/ops\/x\/b\.mjs"/);
     assert.match(ler(raiz, 'site/c.mjs'), /'\/c\.mjs'/);
 
-    // de verdade: os arquivos movidos resolvem
+    // for real: moved files resolve
     const ma = await importar(raiz, 'ops/a.mjs');
     assert.equal(ma.a, 1);
     const mb = await importar(raiz, 'ops/x/b.mjs');
@@ -89,7 +89,7 @@ test('mover b.mjs leva o teste junto e recalcula os imports de dentro e de fora'
     assert.match(mb.url().href, /ops\/a\.mjs$/);
     assert.equal((await importar(raiz, 'ops/x/b.test.mjs')).t, 1);
 
-    // string de caminho não é reescrita, mas aparece em "conferir à mão"
+    // a path string is not rewritten, but appears in "check by hand"
     assert.match(ler(raiz, 'ops/gw.mjs'), /join\(RAIZ, "ops", "b\.mjs"\)/);
     assert.ok(res.conferir.some((l) => l.startsWith('ops/gw.mjs:') && l.includes('"ops", "b.mjs"')));
   } finally { rmSync(raiz, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }); }

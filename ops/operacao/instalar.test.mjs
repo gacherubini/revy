@@ -16,7 +16,7 @@ import {
 } from "./instalar.mjs";
 
 const SENHA = "senha-bem-longa";
-// O que o instalacao.json ganha com os nomes do modelo e uma pasta de workspace nova.
+// What instalacao.json gains with model names and new workspace folder.
 const NOMES = { local: true, perfil: "revy", prefixoUnits: "revy-", rotuloMac: "dev.revy.", projetoBanco: "revy-banco", jaTinhaConteudo: false };
 const MODELO_JSON = (ws) => join(ws, "config", "modelo.json");
 
@@ -26,8 +26,8 @@ function temporaria(t, prefixo) {
   return pasta;
 }
 
-// Um motor e uma casa temporários, git sem a config desta máquina, e todo o resto falso: nada de docker, npm,
-// serviço, porta ou OpenClaw de verdade. `ordem` guarda os passos falsos e `linhas` tudo o que foi impresso.
+// A temporary engine and home, git without this machine's config, and everything else fake: no real docker, npm,
+// service, port or OpenClaw. `ordem` keeps fake steps and `linhas` all printed.
 function bancada(t, { identidade = true } = {}) {
   const motor = temporaria(t, "instalar-motor-");
   writeFileSync(join(motor, "package.json"), JSON.stringify({ brain: { openclaw: "2026.9.6" } }));
@@ -59,7 +59,7 @@ function bancada(t, { identidade = true } = {}) {
   return { motor, casa, ws: join(casa, "ws"), ordem, linhas, dep, git };
 }
 
-// O OpenClaw instalado até o fim no motor, na versão dada.
+// OpenClaw installed to end in engine, at given version.
 function porRuntime(motor, version) {
   const pasta = join(motor, "runtime", "node_modules", "openclaw");
   mkdirSync(pasta, { recursive: true });
@@ -180,7 +180,7 @@ test("motor que já instala outro workspace: para com 1 antes de qualquer passo 
   assert.deepEqual(lerInstalacao({ motor }), { workspace: ws, dono: "e2e", ...NOMES });
 });
 
-// Outra instalação deste computador, com os nomes do modelo.
+// Another installation on this computer, with model names.
 function vizinha(t) {
   const motor = temporaria(t, "instalar-vizinho-motor-");
   const ws = temporaria(t, "instalar-vizinho-ws-");
@@ -195,7 +195,7 @@ test("nomes que já são de outra instalação: recusa antes de criar qualquer c
   const apagar = `${OUTROS_NOMES}. Ou, se não precisa mais daquele brain, rode node ops/operacao/instalar.mjs --desinstalar --apagar-dados na pasta do motor dele: isso apaga os dados dele, o workspace ${outra.ws} e o banco`;
   const de = `de outra instalação deste computador (workspace ${outra.ws}, motor ${outra.motor})`;
   const casos = [
-    // O perfil só diz o motor; o workspace vem do instalacao.json dele.
+    // Profile only says engine; workspace comes from its instalacao.json.
     [(casa) => {
       mkdirSync(join(casa, ".openclaw-revy"));
       writeFileSync(join(casa, ".openclaw-revy", "openclaw.json"), JSON.stringify({ plugins: { load: { paths: [`${outra.motor.split("\\").join("/")}/ops/agente/plugin`] } } }));
@@ -269,7 +269,7 @@ test("serviços, perfil e banco deste mesmo motor e workspace, ou de pastas que 
   }
 });
 
-// Um ~/.openclaw-revy com esta config (texto), ou sem config nenhuma.
+// A ~/.openclaw-revy with this config (text), or with no config.
 function porPerfil(casa, config) {
   mkdirSync(join(casa, ".openclaw-revy"));
   if (config !== undefined) writeFileSync(join(casa, ".openclaw-revy", "openclaw.json"), config);
@@ -322,7 +322,7 @@ test("pasta do perfil sem config mas com outros arquivos: recusa dizendo a pasta
 });
 
 test("pasta do perfil que esta instalação deixou pela metade: instala (R8)", async (t) => {
-  // Um --desinstalar que parou apagando o perfil, com apagandoPerfil anotado para este perfil.
+  // A --desinstalar stopped deleting profile, with apagandoPerfil noted for this profile.
   const b = bancada(t);
   assert.equal(await instalar({ workspace: b.ws }, b.dep()), SAIDA.faltaSenha, b.linhas.at(-1));
   writeFileSync(arquivoDaInstalacao(b.motor), JSON.stringify({ ...lerInstalacao({ motor: b.motor }), apagandoPerfil: true, desinstalado: true }));
@@ -332,7 +332,7 @@ test("pasta do perfil que esta instalação deixou pela metade: instala (R8)", a
   assert.equal(await instalar({}, b.dep()), SAIDA.faltaSenha, b.linhas.at(-1));
   assert.equal(lerInstalacao({ motor: b.motor }).apagandoPerfil, undefined);
 
-  // Um gateway.sh morto no meio deixa só o temporário do mktemp, com ou sem instalação anterior.
+  // A gateway.sh killed midway leaves only the mktemp temporary, with or without previous installation.
   const c = bancada(t);
   porPerfil(c.casa);
   writeFileSync(join(c.casa, ".openclaw-revy", "openclaw.json.brain-Ab12Cd"), "{}");
@@ -351,8 +351,8 @@ test("o temporário que o R8 aceita tem a forma exata do mktemp do gateway.sh", 
 
 test("pasta do perfil com outras sobras: continua recusada (R8)", async (t) => {
   const OUTRO = "já existe, sem openclaw.json mas com outros arquivos";
-  // Temporário junto com outro arquivo, cópia de quem usa o OpenClaw (openclaw.json.backup tem a forma de um mktemp qualquer),
-  // ou nome que não é o do mktemp do gateway.sh.
+  // Temporary with another file, copy of who uses OpenClaw (openclaw.json.backup has any mktemp shape),
+  // or name not gateway.sh mktemp's.
   for (const nomes of [["openclaw.json.brain-Ab12Cd", "solto.txt"], ["openclaw.json.backup"], ["openclaw.json.Ab12Cd"], ["openclaw.json.bak.1"], ["openclaw.json.brain-Ab12Cd.1"], ["openclaw.jsonAb12Cd"]]) {
     const { casa, ws, linhas, dep } = bancada(t);
     porPerfil(casa);
@@ -360,7 +360,7 @@ test("pasta do perfil com outras sobras: continua recusada (R8)", async (t) => {
     assert.equal(await instalar({ workspace: ws }, dep()), SAIDA.erro, nomes.join());
     assert.match(linhas.at(-1), new RegExp(OUTRO), nomes.join());
   }
-  // apagandoPerfil anotado para outro perfil (o nome mudou depois do --desinstalar): não prova nada sobre esta pasta.
+  // apagandoPerfil noted for another profile (name changed after --desinstalar): proves nothing about this folder.
   const b = bancada(t);
   assert.equal(await instalar({ workspace: b.ws }, b.dep()), SAIDA.faltaSenha, b.linhas.at(-1));
   writeFileSync(arquivoDaInstalacao(b.motor), JSON.stringify({ ...lerInstalacao({ motor: b.motor }), perfil: "outro", apagandoPerfil: true, desinstalado: true }));
@@ -431,7 +431,7 @@ test("workspace com vírgula no caminho: o banco dele é reconhecido pelo rótul
   const rotulos = { "com.docker.compose.project.environment_file": join(ws, ".env"), "com.docker.compose.project.config_files": join(motor, "ops", "comum", "banco", "compose.yml") };
   const executar = () => ({ status: 0, stdout: JSON.stringify(rotulos), stderr: "" });
   assert.equal(await instalar({ workspace: ws }, dep({ executar, donoDoBanco: undefined })), SAIDA.faltaSenha, linhas.at(-1));
-  // O de outra pasta com vírgula continua sendo de outra, com o caminho inteiro na mensagem.
+  // Another folder's with comma stays another's, with full path in message.
   const outro = join(casa, "Souza, Bia");
   mkdirSync(outro);
   rotulos["com.docker.compose.project.environment_file"] = join(outro, ".env");
@@ -441,7 +441,7 @@ test("workspace com vírgula no caminho: o banco dele é reconhecido pelo rótul
 
 test("volume do banco que ficou de outra vez e workspace sem a senha dele: recusa antes de criar; com a senha no .env, segue", async (t) => {
   const { ws, linhas, dep } = bancada(t);
-  // O docker de verdade não roda: container nenhum, volume sim.
+  // Real docker does not run: no container, volume yes.
   const executar = (comando, args) => {
     assert.equal(comando, "docker");
     return args[0] === "volume" ? { status: 0, stdout: "[]", stderr: "" } : { status: 1, stdout: "", stderr: "Error response from daemon: No such container: x" };
@@ -475,12 +475,12 @@ test("instalar depois de uma atualização cortada: termina ela antes, com npm c
   assert.deepEqual(ordem, ["requisitos", "pausar", "npm ci", "runtime à força", "banco", "migrar", "retomar", "reiniciar", "banco", "migrar", "validarConfig", "servicos", "esperar"]);
   assert.ok(linhas.includes("a atualização de antes parou no meio: termino ela primeiro"));
   assert.equal(lerInstalacao({ motor }).atualizando, undefined);
-  // Sem serviço registrado não há o que parar nem religar.
+  // Without registered service nothing to stop or restart.
   marcar();
   ordem.length = 0;
   assert.equal(await instalar({}, dep(troca)), SAIDA.ok, linhas.at(-1));
   assert.deepEqual(ordem.slice(0, 5), ["requisitos", "npm ci", "runtime à força", "banco", "migrar"]);
-  // Se ela não termina, o instalar para ali e a marca fica.
+  // If it does not end, install stops there and mark stays.
   marcar();
   ordem.length = 0;
   assert.equal(await instalar({}, dep({ ...troca, registros: () => servicos, npm: () => ({ status: 1, stderr: "sem rede" }) })), SAIDA.erro);
@@ -531,7 +531,7 @@ test("cliente.json sem local: true: o instalar recusa antes de criar nada, dizen
   const { motor, ws, ordem, linhas, dep } = bancada(t);
   const arquivo = join(ws, "config", "cliente.json");
   mkdirSync(dirname(arquivo), { recursive: true });
-  // O que alguém escreveria lendo só "perfil, prefixoUnits, rotuloMac e projetoBanco".
+  // What someone would write reading only "perfil, prefixoUnits, rotuloMac e projetoBanco".
   writeFileSync(arquivo, JSON.stringify({ perfil: "bia", prefixoUnits: "bia-", rotuloMac: "dev.bia.", projetoBanco: "bia-banco" }));
   assert.equal(await instalar({ workspace: ws }, dep()), SAIDA.erro);
   assert.equal(linhas.at(-1), `${arquivo} não tem "local": true, e este instalador só faz instalação local. Não mexi em nada. Use nomes próprios neste workspace: ${COMO_TER_NOMES_PROPRIOS}`);
@@ -603,7 +603,7 @@ test("nenhum valor do .env aparece na saída de uma instalação inteira", async
 
 test("passo que falha: para com 1 e a mensagem sai sem segredo", async (t) => {
   const { ws, ordem, linhas, dep } = bancada(t);
-  // O banco é o de verdade; o docker é falso e devolve a senha no stderr.
+  // Database is real; docker is fake and returns password on stderr.
   const executar = () => ({ status: 1, stdout: "", stderr: `puxando\nrecusou ${lerVariaveis(ws).BRAIN_DB_SENHA}\n\n` });
   assert.equal(await instalar({ workspace: ws }, dep({ banco: undefined, executar })), SAIDA.erro);
   assert.deepEqual(linhas.slice(-2), ["banco: subindo (na primeira vez baixa a imagem e leva alguns minutos)...", "o docker não subiu o banco: recusou •••"]);
@@ -660,9 +660,9 @@ test("config/modelo.json inválido: para com 1, diz o arquivo e não mexe nele",
   assert.equal(readFileSync(MODELO_JSON(ws), "utf8"), "{ruim");
 });
 
-// ---- banco ----
+// ---- database ----
 
-// O shell de quem já usa outro brain, o OpenClaw ou uma chave de modelo.
+// The shell of someone already using another brain, OpenClaw or a model key.
 const DE_FORA = {
   ANTHROPIC_API_KEY: "de-fora", DEEPSEEK_API_KEY: "de-fora", OPENCLAW_STATE_DIR: "/outro", OPENCLAW_CONFIG_PATH: "/outro/openclaw.json",
   OPENCLAW_HOME: "/outro", COMPOSE_PROJECT_NAME: "outro",
@@ -701,7 +701,7 @@ test("banco: sobe pelo compose com o projeto do cliente.json; senha, porta e URL
   assert.equal(comando, "docker");
   assert.deepEqual(args.slice(0, 5), ["compose", "-p", "teste-banco", "--env-file", join(ws, ".env")]);
   assert.deepEqual(args.slice(-2), ["up", "-d"]);
-  // O ambiente vence o --env-file e o nome do compose.yml: com a senha ou o projeto de outro brain o volume sairia errado.
+  // Environment beats --env-file and compose.yml name: with another brain's password or project volume would be wrong.
   assert.deepEqual(opcoes.env, { ...DO_ENV, PATH: "x", BRAIN_DB_PROJETO: "teste-banco", BRAIN_MOTOR: raizDoMotor(), BRAIN_WORKSPACE: ws });
   assert.equal(tentativas, 3);
   await banco.migrar();
@@ -751,7 +751,7 @@ test("validarConfig com o gateway.sh de verdade: config gerada no perfil do work
   cpSync(join(raizDoMotor(), "ops"), join(motor, "ops"), { recursive: true });
   cpSync(join(raizDoMotor(), "site"), join(motor, "site"), { recursive: true });
   cpSync(join(raizDoMotor(), "package.json"), join(motor, "package.json"));
-  // O config.mjs importa o pg sem abrir banco: um pacote vazio basta na cópia.
+  // config.mjs imports pg without opening database: an empty package suffices in copy.
   mkdirSync(join(motor, "node_modules", "pg"), { recursive: true });
   writeFileSync(join(motor, "node_modules", "pg", "index.js"), "module.exports = {};\n");
   const bin = join(motor, "runtime", "node_modules", ".bin");
@@ -763,13 +763,13 @@ test("validarConfig com o gateway.sh de verdade: config gerada no perfil do work
   const validarConfig = (alvo) => (saida = validarConfigDoGateway(alvo, { motor, ambiente }));
   assert.equal(await instalar({ workspace: ws }, dep({ motor, validarConfig })), SAIDA.faltaSenha, linhas.join("\n"));
   assert.match(saida.stdout, /OPENCLAW-FALSO --profile revy config validate \[\]/);
-  // É por esta config que o --desinstalar prova de quem é a pasta.
+  // By this config --desinstalar proves whose folder is.
   assert.equal(donoDoPerfil(join(casa, ".openclaw-revy"), { motor }).dono, "daqui");
   assert.equal(donoDoPerfil(join(casa, ".openclaw-revy"), { motor: raizDoMotor() }).dono, "outra");
   for (const d of [".openclaw", ".openclaw-outro-brain"]) assert.equal(existsSync(join(casa, d)), false);
 });
 
-// ---- saúde ----
+// ---- health ----
 
 const resposta = (corpo, status = 200) => ({ ok: status === 200, status, json: async () => corpo });
 
@@ -808,7 +808,7 @@ test("esperarSaude: fetch, corpo ou bancoOk que nunca respondem não seguram a e
   assert.deepEqual(await esperarSaude({ ...base, buscar: ok, bancoOk: nunca }), { ok: false, falta: ["banco"] });
 });
 
-// ---- senha ----
+// ---- password ----
 
 test("senha: acha workspace e dono por instalacao.json; sem instalação, diz o que rodar", async (t) => {
   const { motor, ws, linhas, dep } = bancada(t);
@@ -822,7 +822,7 @@ test("senha: acha workspace e dono por instalacao.json; sem instalação, diz o 
   assert.deepEqual(linhas, ["senha de ana gravada; agora rode o instalar de novo"]);
 });
 
-// ---- linha de comando ----
+// ---- command line ----
 
 test("CLI senha: 0 gravada, 1 sem instalação, 2 sem terminal, 130 no Ctrl-C, cada um com a sua mensagem", async (t) => {
   const { ws, linhas, dep } = bancada(t);
@@ -863,7 +863,7 @@ test("CLI: --atualizar e --desinstalar sem instalação dizem o que rodar, com 1
   assert.deepEqual(ordem, []);
 });
 
-// ---- pasta que não é vazia nem desta instalação: recusa com 2, antes de criar qualquer coisa ----
+// ---- folder neither empty nor this installation's: refuses with 2, before creating anything ----
 
 const COMANDO_GIT = (cwd, ...args) => spawnSync("git", args, { cwd, encoding: "utf8", env: { ...process.env, GIT_CONFIG_NOSYSTEM: "1" } });
 

@@ -22,12 +22,12 @@ test("o OpenClaw não injeta RULES, WORKSPACE, TOOLS e SKILLS: o contexto extra 
   assert.match(texto, /mcp:brain:brain__ler/);
   assert.match(texto, /Não invento, e cito/);
   assert.match(texto, /Skills\/<nome>\/SKILL\.md/);
-  // Em 26 out o "o que você pode fazer" abriu os 15 SKILL.md e gastou o teto do turno.
+  // On 26 Oct "what can you do" opened the 15 SKILL.md and spent the turn ceiling.
   assert.match(texto, /tabela do SKILLS\.md já basta/);
 });
 
 test("o contexto diz o dia da semana e a data de São Paulo (o Temporal Context do OpenClaw só traz a data)", (t) => {
-  // 9 nov 2026 é segunda; o modelo chutou "sábado" em 9 nov.
+  // 9 Nov 2026 is a Monday; the model guessed "Saturday" on 9 Nov.
   assert.equal(linhaDeData(new Date("2026-11-09T15:00:00Z")), "segunda-feira, 9 de novembro de 2026");
   assert.equal(linhaDeData(new Date("2026-11-10T02:30:00Z")), "segunda-feira, 9 de novembro de 2026", "02:30 UTC ainda é noite de segunda em São Paulo");
   assert.equal(linhaDeData(new Date("2026-11-14T12:00:00Z")), "sábado, 14 de novembro de 2026");
@@ -37,7 +37,7 @@ test("o contexto diz o dia da semana e a data de São Paulo (o Temporal Context 
 });
 
 test("dia da semana de SP depois das 21h em UTC (aceita o instante em ms)", () => {
-  // 00:30 UTC de 1 dez ainda é segunda, 30 nov, em São Paulo (21:30).
+  // 00:30 UTC of 1 Dec is still Monday, 30 Nov, in São Paulo (21:30).
   assert.match(linhaDeData(Date.parse("2026-12-01T00:30:00Z")), /segunda-feira, 30 de novembro de 2026/);
 });
 

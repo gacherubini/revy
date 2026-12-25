@@ -1,4 +1,4 @@
-// O despachante, a volta do Dev, a checagem, a PR, o projeto novo e a recuperação depois de um reinício.
+// The dispatcher, the Dev round, the check, the PR, the new project and recovery after a restart.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -11,7 +11,7 @@ import { LINHAS } from "./voz.mjs";
 import { pastaDeTrabalho } from "./pasta.mjs";
 import { MARCADOR, SPEC, PEDIDO, ALCANCA, DO_DONO, nunca, pasta, ate, PADRAO, PR, montar, cardEm, vermelha, rodada, tipos, projetoNoBrain, perguntaDoRepo, semLinhaDeChecagem, noMeio, TUDO, etapasDe, falasDe } from "../testes/esteira-inteira.mjs";
 
-// --- Task 13: despachante, Dev, checagem, PR e recuperação ---
+// --- Task 13: dispatcher, Dev, check, PR and recovery ---
 test("tique: card na fila roda o Dev, a checagem passa e a PR abre; o corpo tem Acceptance criteria e a linha Card:", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const m = montar(t, banco, { alcanca: DO_DONO, env: { PAINEL_DOMINIO: "painel.exemplo.com" } });
@@ -48,7 +48,7 @@ test("sem PAINEL_DOMINIO o corpo da PR não tem a linha Card:", { skip: semBanco
   assert.match(corpoDaPR({ conversa: "c" }, { spec: SPEC, checagem: { comando: "npm test" }, dominio: "p.x" }), /Card: https:\/\/p\.x\/conversa\?abrir=c\n$/);
 });
 
-// Revisão final, M2: o spec vem do modelo; o corpo da PR passa pela máscara de segredos antes do gh.
+// Final review, M2: spec comes from model; PR body passes the secret mask before gh.
 test("corpo da PR passa pela máscara: chave privada no spec não chega ao GitHub", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const m = montar(t, banco);
@@ -99,7 +99,7 @@ test("tique com uma etapa em segundo plano viva não inicia outra", { skip: semB
   await new Promise((r) => setTimeout(r, 50));
   assert.equal(m.chamadas.length, 1);
   assert.equal((await lerCard(banco, a.numero)).estado, "fazendo");
-  // O despachante nem toma o B (nunca passa por `fazendo` e volta): da linha dele só muda o motivo, uma vez (os dois mexem no mesmo arquivo).
+  // The dispatcher does not even take B (never goes through `fazendo` and back): of its line only the reason changes, once (both touch the same file).
   const depois = await lerCard(banco, b.numero);
   assert.deepEqual({ ...depois, motivo: null, atualizado: b.atualizado }, b);
   assert.equal(depois.motivo, `Esperando o card ${a.numero} terminar: os dois mexem nos mesmos arquivos.`);
@@ -165,7 +165,7 @@ test("entregarCard com erro: o card trava com o motivo e não vira pr-pronta", {
   assert.equal(c.pr, null);
 });
 
-// Card cuja entrega fica na pasta do card (site de exemplo, relatório): a branch não tem commit e não há PR a abrir.
+// Card whose delivery stays in card folder (sample site, report): branch has no commit and there is no PR to open.
 test("entregarCard sem mudança no repo: o card vai a feito sem PR e diz onde está a entrega", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const m = montar(t, banco, { ciclo: { entregarCard: async () => ({ semMudanca: true }) } });
@@ -203,7 +203,7 @@ test("repo sem testes: o card passa do Dev à PR sem rodar nada, com um aviso s�
   semLinhaDeChecagem(m);
   await rodada(m);
   assert.equal((await lerCard(banco, card.numero)).subcard, 1);
-  // Outro aviso entre as voltas (QA que mexeu no código, skill faltando, vigia): o SEM_TESTES não volta.
+  // Another notice between rounds (QA touching code, missing skill, watcher): SEM_TESTES does not return.
   await evento(banco, card.numero, "aviso", { texto: "outro aviso" });
   await rodada(m);
   const c = await lerCard(banco, card.numero);
@@ -231,7 +231,7 @@ test("tickets: a checagem de um ticket do meio procura testes desde a última ve
   await rodada(m);
   todos = "node --test a.test.mjs b.test.mjs";
   await rodada(m);
-  // O começo de cada volta pergunta o mesmo que a checagem dela, para o pedido do Dev listar os testes.
+  // The start of each round asks the same as its check, so the Dev request lists the tests.
   assert.deepEqual(pedidos, [undefined, undefined, { desde: "1111111" }, { desde: "1111111" }, undefined, undefined]);
   assert.deepEqual(m.checagens.map((o) => o.checagem), ["node --test a.test.mjs", "node --test a.test.mjs b.test.mjs"]);
   assert.match(m.chamadas[0].texto, /o servidor roda logo em seguida estes testes[^\n]*\n- a\.test\.mjs\n/);
@@ -344,7 +344,7 @@ test("o último lote olha o card inteiro, mesmo começando antes do último tick
   await rodada(m);
   await rodada(m);
   assert.equal(m.chamadas.length, 3);
-  // Começo e checagem de cada volta: o lote do meio (2 a 3) desde a verde; o último (4 a 5) desde a branch padrão.
+  // Start and check of each round: middle batch (2 to 3) since the green; last (4 to 5) since default branch.
   assert.deepEqual(pedidos, [undefined, undefined, { desde: "1111111" }, { desde: "1111111" }, undefined, undefined]);
   assert.match(m.chamadas[2].texto, /tickets 4 a 5/);
   assert.equal((await lerCard(banco, card.numero)).estado, "pr-pronta");
@@ -464,7 +464,7 @@ test("instalação em inglês: o que a esteira escreve na conversa sai em inglê
   const card = await m.esteira.criarCard({ ...PEDIDO, repo: null, pedido: "Button to remove an item from the cart" });
   const p = await perguntaDoRepo(banco, card.numero);
   assert.equal(p.dados.perguntas[0].question, PERGUNTA_DO_REPO);
-  // A chave em inglês (a pergunta como a pessoa a leu) também responde.
+  // The key in English (the question as the person read it) also answers.
   await m.esteira.responder({ numero: card.numero, id: p.dados.id, respostas: { "Which repo is this request for?": "acme/site" } });
   assert.equal((await lerCard(banco, card.numero)).repo, "acme/site");
   await ate(() => m.chamadas.length === 1);
@@ -486,7 +486,7 @@ test("a pergunta de desfazer em inglês: \"keep\" escrito à mão mantém, e nã
   await m.esteira.cancelar(card.numero); await m.esteira.ocioso();
 });
 
-// Projeto do zero: nada nasce no GitHub antes de o dono escolher a opção com o nome inteiro.
+// Project from zero: nothing born on GitHub before the owner picks the option with the whole name.
 function comGitHub(t, banco, jaTem = [], extra = {}) {
   const criados = [];
   const m = montar(t, banco, { rodar: { grill: nunca }, ...extra, ciclo: {
@@ -640,8 +640,8 @@ test("resposta guardada: o Parar do card que ocupa a vaga a libera, e a etapa qu
   assert.deepEqual(await m.esteira.responder({ numero: a.numero, id: "qa", respostas: { x: "1" } }), { entregue: false, guardada: true });
   assert.equal(m.esteira.vivo(a.numero), false);
   await m.esteira.parar(b.numero);
-  // >= e não ===: o Grill reaberto acaba na hora e o Produto, a quarta chamada, começa uns 50 ms depois. Num computador lento o
-  // `ate` olha uma vez com duas chamadas e a seguinte já com quatro.
+  // >= and not ===: the reopened Grill ends at once and Product, the fourth call, starts about 50 ms later. On a slow computer
+  // `ate` looks once with two calls and next already with four.
   await ate(() => m.chamadas.length >= 3);
   assert.equal(m.chamadas[2].card.numero, a.numero);
   assert.match(m.chamadas[2].texto, /Respostas: \{"x":"1"\}/);
@@ -693,13 +693,13 @@ test("recuperar com o Gustavo: sem pergunta reabre com a mesma sessão; com perg
   assert.notEqual(esperando.despacho, comPergunta.despacho);
   assert.equal(m.esteira.vivo(comPergunta.card.numero), false);
 
-  // Vaga com o Gustavo ocupada (a reaberta está trabalhando): o terceiro não reabre e não muda de estado.
+  // Slot with Gustavo busy (the reopened one is working): the third does not reopen nor change state.
   const ocupada = await noMeio(m, banco, { estado: "grill", etapa: "grill" });
   const r2 = await m.esteira.recuperar();
   assert.deepEqual(r2.parados, [ocupada.card.numero]);
   assert.equal(m.chamadas.length, 1);
   assert.equal((await lerCard(banco, ocupada.card.numero)).estado, "grill");
-  // Com a vaga ocupada, o tique não reabre; liberada, o preso reabre na hora (sem esperar o tique) com --resume da mesma sessão.
+  // With slot busy, tick does not reopen; freed, the stuck one reopens at once (without waiting tick) with --resume of same session.
   await m.esteira.tique();
   assert.equal(m.chamadas.length, 1);
   await m.esteira.cancelar(semPergunta.card.numero);
@@ -753,7 +753,7 @@ test("entrou: merge no GitHub guarda o commit do merge; gh fora guarda commit nu
   assert.deepEqual(dois[0].dados, { commit: null, repo: cards[1].repo, por: "pr" });
   assert.deepEqual((await tipos(banco, cards[1].numero, "andamento")).map((e) => e.dados.texto), ["Entrou na main."]);
   assert.equal(tres.length, 0);
-  // O vigia não repete: o card já saiu de pr-pronta.
+  // The watcher does not repeat: card already left pr-pronta.
   await m.esteira.vigiarFechadas(Date.now() + 10 * 60_000);
   assert.equal((await tipos(banco, cards[0].numero, "entrou")).length, 1);
 });
@@ -817,7 +817,7 @@ test("--resume sem a sessão (No conversation found): a etapa recomeça do zero 
   assert.equal(c.estado, "pr-pronta");
   assert.ok((await tipos(banco, card.numero, "aviso")).some((e) => /recomeçou do zero/.test(e.dados.texto)));
 
-  // De novo sem a sessão na segunda: não entra em laço, trava com o erro.
+  // Again without session on second: no loop, sticks with the error.
   const sempre = montar(t, banco, { rodar: { dev: (o) => ({ texto: "", erro: `No conversation found with session ID: ${o.sessao}` }) } });
   const outro = await cardEm(sempre, banco, { retomar: true, sessao: randomUUID() });
   await rodada(sempre);
@@ -842,7 +842,7 @@ test("processo encerrado que ainda não fechou: a resposta fica guardada, o tiqu
   const banco = await bancoDeTeste(t, { migrado: true });
   let fechar;
   const fechou = new Promise((r) => { fechar = r; });
-  // `durante` envolve o rodarEtapa: segura a volta dele como um processo que demora a morrer depois do abort.
+  // `durante` wraps rodarEtapa: holds its return like a process slow to die after abort.
   const m = montar(t, banco, {
     durante: async (fn) => { try { return await fn(); } catch (e) { if (e?.cancelado) await fechou; throw e; } },
     rodar: { grill: async (o) => { if (o.primeira) { await o.aoPergunta({ id: "q1", perguntas: [] }); await nunca(); } PADRAO.grill(o); } },
@@ -851,16 +851,16 @@ test("processo encerrado que ainda não fechou: a resposta fica guardada, o tiqu
   await ate(() => m.esteira.perguntaAberta(card.numero).length === 1);
   m.timers[0].fn();
   assert.equal(m.esteira.vivo(card.numero), false);
-  // Responder uma pergunta aberta nunca é recusado: a resposta fica gravada e espera o processo fechar.
+  // Answering an open question is never refused: answer is stored and waits for process to close.
   assert.deepEqual(await m.esteira.responder({ numero: card.numero, id: "q1", respostas: { x: 1 } }), { entregue: false, guardada: true });
   assert.equal((await tipos(banco, card.numero, "resposta")).length, 1);
   await m.esteira.tique();
   assert.equal(m.chamadas.length, 1, "nada roda enquanto o processo não fecha");
-  // Fechou: o tique seguinte retoma a mesma sessão, com a resposta.
+  // Closed: next tick resumes same session, with answer.
   fechar();
   await m.esteira.ocioso();
   await m.esteira.tique();
-  // ">= 2": o grill retomado conclui e o Produto já abre; com a máquina ocupada, os dois cabem entre duas leituras do `ate`.
+  // ">= 2": resumed grill concludes and Product opens already; with machine busy, both fit between two reads of `ate`.
   await ate(() => m.chamadas.length >= 2);
   assert.equal(m.chamadas[1].etapa, "grill");
   assert.equal(m.chamadas[1].primeira, false);
@@ -869,11 +869,11 @@ test("processo encerrado que ainda não fechou: a resposta fica guardada, o tiqu
   await m.esteira.ocioso();
 });
 
-// --- Task 13, rodada de correção 1 ---
+// --- Task 13, fix round 1 ---
 test("limite sem voltaEm: retomarEm vira a janela cheia do limites.json ou daqui a 30 min; o tique seguinte não roda o card", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const semHora = () => { throw Object.assign(new Error("limite"), { limite: { tipo: "five_hour", voltaEm: null } }); };
-  // Sem registro da conta: 30 min.
+  // Without account record: 30 min.
   const m = montar(t, banco, { rodar: { dev: semHora } });
   const card = await cardEm(m, banco);
   const antes = Date.now();
@@ -887,7 +887,7 @@ test("limite sem voltaEm: retomarEm vira a janela cheia do limites.json ou daqui
   await m.esteira.ocioso();
   assert.equal(m.chamadas.length, 2, "depois do retomarEm, roda");
 
-  // Com a janela cheia gravada pelo CLI no limites.json: o renovaEm dela.
+  // With full window written by CLI in limites.json: its renovaEm.
   const uso = {};
   const renova = Date.now() + 2 * 3_600_000;
   const comJanela = montar(t, banco, { uso, rodar: { dev: () => { uso.pessoal = { janelas: { cincoHoras: { uso: 1, renovaEm: renova }, seteDias: { uso: 0.3, renovaEm: Date.now() + 5 * 86_400_000 } } }; semHora(); } } });

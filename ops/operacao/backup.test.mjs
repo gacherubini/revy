@@ -13,7 +13,7 @@ import { decifrar } from "./cifra.mjs";
 const AGORA = Date.parse("2026-10-10T15:00:00Z");
 const DIA = 24 * 60 * 60 * 1000;
 
-// Raiz com git (o alerta guarda estado lá), pasta de estado com o que o OpenClaw cria e um destino vazio.
+// Root with git (alert keeps state there), state folder with what OpenClaw creates and an empty destination.
 function cenario() {
   const base = mkdtempSync(join(tmpdir(), "backup-"));
   const raiz = join(base, "repo");
@@ -26,11 +26,11 @@ function cenario() {
   mkdirSync(destino);
   const tmp = join(base, "tmp");
   mkdirSync(tmp);
-  // casa de mentira: nenhum teste lê a casa de verdade. plataforma darwin: a regra "na VPS exige chave" não vale aqui.
+  // fake home: no test reads real home. darwin platform: the "on VPS requires key" rule does not apply here.
   return { base, raiz, estado, destino, tmp, casa: base, plataforma: "darwin" };
 }
 
-// Um tar de mentira: grava o arquivo pedido em -czf e lista duas entradas em -tzf.
+// A fake tar: writes the file asked in -czf and lists two entries in -tzf.
 function tarFalso({ criar = 0, listar = 0, entradas = "./openclaw.json\n./credentials/creds.json\n" } = {}) {
   const chamadas = [];
   const executar = (args) => {
@@ -198,7 +198,7 @@ test("com o tar do sistema: o arquivo abre e traz a credencial, sem cache", asyn
   assert.equal(r.arquivo, join(c.destino, "openclaw-2026-10-10.tgz"));
   assert.ok(r.bytes > 0);
   assert.deepEqual(readdirSync(c.destino), ["openclaw-2026-10-10.tgz"]);
-  // Abre com o mesmo tar que gravou e confere o conteúdo de volta.
+  // Opens with same tar that wrote and checks content back.
   const volta = join(c.base, "volta");
   mkdirSync(volta);
   const tar = process.platform === "win32" ? join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tar.exe") : "tar";
@@ -257,7 +257,7 @@ const tarReal = process.platform === "win32" ? join(process.env.SystemRoot ?? "C
 const listaDo = (arquivo) => execFileSync(tarReal, ["-tzf", arquivo], { encoding: "utf8" }).split(/\r?\n/).filter(Boolean);
 const chaveNova = () => randomBytes(32).toString("base64");
 
-// Tudo o que a VPS precisa para renascer: .env, estado/, logins do Claude e do gh, perfil do navegador. Casa de mentira.
+// All the VPS needs to be reborn: .env, estado/, Claude and gh logins, browser profile. Fake home.
 function comSegredos(c) {
   writeFileSync(join(c.raiz, ".env"), "TELEGRAM_BOT_TOKEN=SEGREDO-ENV");
   mkdirSync(join(c.raiz, "estado", "conexoes"), { recursive: true });
@@ -275,7 +275,7 @@ function comSegredos(c) {
   writeFileSync(join(nav, "Default", "Cache", "lixo"), "lixo");
   writeFileSync(join(nav, "Default", "Code Cache", "lixo"), "lixo");
   writeFileSync(join(nav, "GPUCache", "lixo"), "lixo");
-  symlinkSync("maquina-123", join(nav, "SingletonLock")); // o Chromium aberto na hora do backup
+  symlinkSync("maquina-123", join(nav, "SingletonLock")); // Chromium open at backup time
   return nav;
 }
 
@@ -292,7 +292,7 @@ test("o backup leva .env, estado/, logins do Claude e do gh e o perfil do navega
   assert.ok(!lista.some((n) => n.includes("Singleton")), "com a trava de outra máquina o Chromium restaurado não abre");
   assert.ok(lista.includes("credentials/creds.json"));
   assert.ok(!lista.some((n) => /historico/.test(n) || /Cache/.test(n)));
-  // Volta inteira com o tar do sistema.
+  // Full round with system tar.
   const volta = join(c.base, "volta");
   mkdirSync(volta);
   execFileSync(tarReal, ["-xzf", r.arquivo, "-C", volta]);
@@ -341,7 +341,7 @@ test("sem chave na VPS (linux) falha com BACKUP_CHAVE ausente, sem chamar o tar;
   await assert.rejects(fazerBackup({ ...c, chave: Buffer.alloc(8).toString("base64"), agora: AGORA, executar: tar.executar }), /BACKUP_CHAVE inválida/);
   assert.deepEqual(tar.chamadas, []);
   assert.deepEqual(readdirSync(c.destino), []);
-  // Fora da VPS, sem chave, o .tgz claro continua valendo.
+  // Off VPS, without key, clear .tgz still valid.
   const ok = await fazerBackup({ ...c, plataforma: "darwin", agora: AGORA, executar: tar.executar });
   assert.ok(ok.arquivo.endsWith(".tgz"));
 });
@@ -362,7 +362,7 @@ test("a rodada lê BACKUP_CHAVE e BRAIN_NAVEGADOR do ambiente; sem a chave na VP
   assert.deepEqual([sem.status, sem.causa], ["falhou", "BACKUP_CHAVE ausente"]);
   assert.equal(emails[0].assunto, "[brain] backup noturno falhou: BACKUP_CHAVE ausente");
   assert.ok(!emails[0].texto.includes(chave));
-  // No container o navegador é um só, o do serviço, em outra pasta.
+  // In container there is one browser, the service's, in another folder.
   const doServico = join(c.casa, ".local", "share", "brain", "navegador-claude-code", "Default");
   mkdirSync(doServico, { recursive: true });
   writeFileSync(join(doServico, "Cookies"), "SEGREDO-COOKIES");
@@ -370,7 +370,7 @@ test("a rodada lê BACKUP_CHAVE e BRAIN_NAVEGADOR do ambiente; sem a chave na VP
   const claro3 = join(c.base, "volta3.tgz");
   await decifrar(servico.arquivo, claro3, chave);
   assert.ok(listaDo(claro3).includes(".local/share/brain/navegador-claude-code/Default/Cookies"));
-  // Sem BRAIN_NAVEGADOR=perfil o perfil não entra.
+  // Without BRAIN_NAVEGADOR=perfil profile does not enter.
   const semNav = await rodadaDoBackup({ ...base, agora: AGORA + 2 * DIA, ambiente: { BACKUP_DESTINO: c.destino, BACKUP_CHAVE: chave } });
   const claro2 = join(c.base, "volta2.tgz");
   await decifrar(semNav.arquivo, claro2, chave);
@@ -404,9 +404,9 @@ test("restaurar: decifra e extrai numa pasta vazia; recusa pasta com conteúdo, 
   assert.equal(readFileSync(join(pasta, "credentials", "creds.json"), "utf8"), "SEGREDO-DO-WHATSAPP");
   assert.deepEqual(readdirSync(c.destino), ["openclaw-2026-10-10.tgz.gbb"]);
   assert.deepEqual(readdirSync(c.base).filter((n) => n.startsWith(".restaurar")), []);
-  // pasta com conteúdo: recusa sem tocar em nada
+  // folder with content: refuses without touching
   await assert.rejects(restaurarBackup({ arquivo: r.arquivo, pasta, chave }), /pasta de destino não está vazia/);
-  // pasta vazia existente vale; chave errada deixa a pasta vazia
+  // existing empty folder counts; wrong key leaves folder empty
   const vazia = join(c.base, "vazia");
   mkdirSync(vazia);
   await assert.rejects(restaurarBackup({ arquivo: r.arquivo, pasta: vazia, chave: chaveNova() }), /chave errada ou arquivo corrompido/);
@@ -431,7 +431,7 @@ test("o claro com chave é montado no tmp (não no destino), some no fim, e o tm
   assert.ok(vistos[0].startsWith(c.tmp + "/") || vistos[0].startsWith(c.tmp + "\\"));
   assert.deepEqual(readdirSync(c.destino), ["openclaw-2026-10-10.tgz.gbb"]);
   assert.deepEqual(readdirSync(c.tmp).sort(), ["brain-claro-novo", "outra-coisa"]);
-  // falha no tar também apaga o claro
+  // tar failure also erases clear one
   await assert.rejects(fazerBackup({ ...c, chave: chaveNova(), agora: AGORA + 60_000, executar: tarFalso({ criar: 1 }).executar }), /tar saiu/);
   assert.deepEqual(readdirSync(c.tmp).sort(), ["brain-claro-novo", "outra-coisa"]);
 });
@@ -447,7 +447,7 @@ test("no linux o tar com arquivo mudando (status 1) vale, com os avisos desligad
   await assert.rejects(fazerBackup({ ...c, plataforma: "darwin", agora: AGORA + DIA, executar: darwin.executar }), /^Error: tar saiu com código 1$/);
   assert.ok(!darwin.chamadas[0].some((a) => a.startsWith("--warning")));
   await assert.rejects(fazerBackup({ ...c, plataforma: "linux", chave: chaveNova(), agora: AGORA + 2 * DIA, executar: tarFalso({ criar: 2 }).executar }), /^Error: tar saiu com código 2$/);
-  // a conferência do arquivo continua valendo no linux
+  // archive check still holds on linux
   await assert.rejects(fazerBackup({ ...c, plataforma: "linux", chave: chaveNova(), agora: AGORA + 3 * DIA, executar: tarFalso({ criar: 1, listar: 1 }).executar }), /o arquivo gerado não abre/);
 });
 
@@ -507,7 +507,7 @@ test("o dump e o .tgz claro ficam na home, fora do /tmp que o sandbox do Claude 
   assert.ok(existsSync(pasta), "criada");
   let pedido = null;
   const dump = despejarBanco({ tmp: pasta, rodar: (args) => { pedido = args; return { status: 0, stdout: Buffer.from("x") }; } });
-  // As conversas do WhatsApp pessoal nunca entram no backup, só a estrutura das tabelas.
+  // Personal WhatsApp conversations never enter backup, only table structure.
   assert.ok(pedido.includes("--exclude-table-data=whatsapp_pessoal_*"));
   assert.ok(dump.replace(/[\\/]+/g, "/").startsWith(pasta.replace(/[\\/]+/g, "/") + "/"), "o dump nasce na pasta da casa");
 });
@@ -578,12 +578,12 @@ test("o que os agentes guardam (privado/<pessoa>/agentes, fora do git) vai no ba
   assert.equal(existsSync(join(volta, "privado", "ana", "MEMORY.md")), false);
 });
 
-// Outro processo escrevendo sem parar, como o gateway às 2h30. A soma dos pares é sempre zero: cópia rasgada não fecha a conta.
+// Another process writing nonstop, like gateway at 2h30. Pair sum always zero: torn copy does not add up.
 test("banco SQLite em uso: a cópia abre inteira na restauração, sem -wal nem -shm de outra hora, e o resto da pasta vai igual", async (t) => {
   const c = cenario(), chave = randomBytes(32).toString("base64");
   mkdirSync(join(c.estado, "state")); mkdirSync(join(c.raiz, "estado", "sub"), { recursive: true });
   const bancos = [join(c.estado, "state", "openclaw.sqlite"), join(c.raiz, "estado", "sub", "fila [1].db")];
-  // Mesmo final de caminho noutra pasta: a exclusão do original não pode levar este junto.
+  // Same path ending in another folder: excluding original cannot take this along.
   mkdirSync(join(c.estado, "agents", "estado", "sub"), { recursive: true });
   writeFileSync(join(c.estado, "agents", "estado", "sub", "fila [1].db"), "não é banco");
   writeFileSync(join(c.estado, "agents", "x-lock.sqlite"), Buffer.concat([Buffer.from("SQLite format 3\0"), Buffer.alloc(84)]));
@@ -615,7 +615,7 @@ test("banco SQLite em uso: a cópia abre inteira na restauração, sem -wal nem 
 test("cópia do SQLite que falha derruba o backup com a causa e deixa o da véspera", async () => {
   const c = cenario();
   mkdirSync(join(c.estado, "state"));
-  // Cabeçalho de banco e o resto quebrado: não abre.
+  // Database header and rest broken: does not open.
   writeFileSync(join(c.estado, "state", "openclaw.sqlite"), Buffer.concat([Buffer.from("SQLite format 3\0"), Buffer.alloc(4080, 7)]));
   writeFileSync(join(c.destino, "openclaw-2026-10-09.tgz"), "ontem");
   await assert.rejects(fazerBackup({ ...c, agora: AGORA }), /^Error: um banco SQLite não pôde ser copiado$/);

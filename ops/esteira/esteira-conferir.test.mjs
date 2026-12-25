@@ -1,4 +1,4 @@
-// QA, Review e Segurança: voltas, freios, discordâncias, o nível do card e o que cada conferência olha.
+// QA, Review and Security: rounds, brakes, disagreements, card level and what each check looks at.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -15,7 +15,7 @@ import { pastaDeTrabalho } from "./pasta.mjs";
 import { qaBarrado } from "./config.mjs";
 import { SKILLS, PEDIDO, DO_DONO, nunca, pasta, ate, QA, REVIEW, PADRAO, PR, montar, cardEm, vermelha, rodada, tipos, TUDO, SPEC2, etapasDe, emOrdem, escrever, DUAS_RODADAS, ATE_O_FIM, fim, travado } from "../testes/esteira-inteira.mjs";
 
-// Só o QA: os testes que tratam dele e das voltas dele, sem a revisão antes.
+// Only QA: the tests of it and its rounds, without review before.
 const SO_QA = { qa: true };
 const UB = "AcmeLabs/caixa-de-ferramentas";
 const MOTIVO_UB = qaBarrado(UB, { qaBarrado: [UB] });
@@ -81,8 +81,8 @@ test("QA com C2 fail: volta à fila na etapa dev com volta 1 e o evento volta; o
   assert.deepEqual(fim.falhas, {});
 });
 
-// Card 10 (19 dez): o Grill fechou "só o plano, fora do repo" e o spec ganhou o critério "não altera arquivo do repo". Depois o
-// dono pediu a limpeza; o QA barrou pelo critério velho e o Dev desfez o próprio trabalho. A fala posterior do dono vence.
+// Card 10 (19 Dec): Grill closed "only the plan, outside repo" and spec got criterion "does not change repo files". Then the
+// owner asked cleanup; QA barred by the old criterion and Dev undid its own work. The owner's later word wins.
 const SPEC_C10 = "# Spec\n\nFaxina no motor.\n\n## Critérios de aceite\n\n1. Existe o plano de faxina.\n   Como verificar: abrir o plano.\n2. Este pedido não altera nenhum arquivo do repo.\n   Como verificar: `git diff main` vazio.\n";
 const QA_C10_BARRA = "## Summary\nThe cleanup changed 138 files.\n## Criteria\n- C1 [pass] Plan exists — evidence: plano.md has six sections\n- C2 [fail] Request must not change repo files — evidence: git diff --shortstat shows 138 files changed\n";
 const QA_C10_SUPERADO = "## Summary\nThe cleanup changed 138 files.\n## Criteria\n- C1 [pass] Plan exists — evidence: plano.md has six sections\n- C2 [pass] Request must not change repo files — evidence: superseded by the owner: \"faz a limpeza\"\n";
@@ -99,7 +99,7 @@ async function cardDoC10(m, banco, { fala = true } = {}) {
 test("card 10: o spec diz que não altera o repo, o dono pede a limpeza depois do plano; o Dev é mandado atualizar o spec e o QA, com a fala, não barra", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const m = montar(t, banco, { etapas: TUDO, rodar: {
-    // O QA de mentira segue o pedido: com a fala do dono e a regra, o critério 2 sai superado; sem elas, barra como no card 10.
+    // The fake QA follows the request: with the owner's word and the rule, criterion 2 goes superseded; without them, bars as on card 10.
     qa: (o) => escrever(o, "qa.md", /faz a limpeza, eu te pedi pra fazer/.test(o.texto) && /superseded by the owner/.test(o.texto) ? QA_C10_SUPERADO : QA_C10_BARRA),
   } });
   const card = await cardDoC10(m, banco);
@@ -149,7 +149,7 @@ test("card 10, rede do servidor: o QA ainda manda desfazer o que o dono pediu; o
   assert.equal(p.dados.perguntas[0].question, PERGUNTA_DESFAZER);
   assert.deepEqual(p.dados.perguntas[0].options.map((o) => o.label), [MANTER, DESFAZER]);
   assert.deepEqual((await tipos(banco, card.numero, "volta")).map((e) => e.dados.origem), ["qa"]);
-  // A resposta que chega com o card já seguido não vale; a do card parado reabre o Dev.
+  // An answer arriving with the card already going does not count; a stopped card's reopens Dev.
   const r = await m.esteira.responder({ numero: card.numero, id: p.dados.id, respostas: { [PERGUNTA_DESFAZER]: MANTER } });
   assert.deepEqual(r, { entregue: true, reaberta: true });
   await assert.rejects(m.esteira.responder({ numero: card.numero, id: p.dados.id, respostas: { [PERGUNTA_DESFAZER]: DESFAZER } }), (e) => e.status === 409);
@@ -176,8 +176,8 @@ test("card 10, rede do servidor: Desfazer leva ao Dev a volta do QA, como antes 
   assert.doesNotMatch(m.chamadas[2].texto, /Não desfaça nada/);
 });
 
-// Revisão final de 20 dez: a pergunta de desfazer travava o card, mas a rota do painel só dava pergunta aberta em grill e
-// fazendo. A tela mostrava só "Travou", sem os botões, e o Telegram não achava a pergunta: tudo seguia pelo Desfazer.
+// 20 Dec final review: the undo question stuck the card, but the dashboard route only gave open question in grill and
+// fazendo. The screen showed only "Stuck", without buttons, and Telegram did not find the question: all went by Undo.
 const COM_O_PAINEL = { terminal: true, modulos: { desenvolvedor: true } };
 async function c10NaPergunta(t, banco, extra = {}) {
   let qas = 0;
@@ -200,7 +200,7 @@ test("card 10 pela rota do painel: a pergunta de desfazer é a pergunta aberta d
   assert.equal(lido.perguntaAberta.perguntas[0].question, PERGUNTA_DESFAZER);
   assert.deepEqual(lido.perguntaAberta.perguntas[0].options.map((o) => o.label), [MANTER, DESFAZER]);
   assert.equal(lido.perguntaAberta.perguntas[0].multiSelect, false);
-  // O sino segue contando o card como travado (é o que ele espera), uma vez só.
+  // The bell keeps counting the card as stuck (it is what it waits), only once.
   assert.deepEqual((await rotas.ler("/api/esteira/esperando", new URLSearchParams(), { dono: "gustavo" })).itens.map((i) => [i.numero, i.tipo]), [[card.numero, "travou"]]);
   const r = await escreverNa("/api/esteira/responder", { id: lido.perguntaAberta.id, respostas: { [PERGUNTA_DESFAZER]: MANTER } });
   assert.deepEqual(r, { entregue: true, reaberta: true });
@@ -242,7 +242,7 @@ test("card 10 pelo Telegram: a pergunta de desfazer chega com as duas opções (
   const banco = await bancoDeTeste(t, { migrado: true });
   const tg = [], principal = [], focos = [];
   let m = null;
-  // O bot do agente marca o card em foco (telegram-cards.mjs); a raiz só existe depois do montar, então o foco espera por ela.
+  // The agent bot marks the focused card (telegram-cards.mjs); the root only exists after montar, so focus waits for it.
   const avisos = criarAvisos({
     enviarAoDono: async (x) => { principal.push(x); }, env: {}, segredos: () => [],
     enviarPeloAgente: async (card, texto) => { tg.push(texto); focos.push(card); return true; },
@@ -266,7 +266,7 @@ test("card 10 pelo Telegram: a pergunta de desfazer chega com as duas opções (
   assert.match(m.chamadas[2].texto, /e o dono escolheu "Manter o que fiz"\.\] Não desfaça nada\./);
 });
 
-// Revisão final, FI1: a checagem vermelha no meio da fase de QA e Review não apaga o que o QA devolveu.
+// Final review, FI1: a red check mid QA and Review phase does not erase what QA sent back.
 test("QA com C2 fail e a volta do Dev deixa a checagem vermelha: o Dev seguinte recebe o C2 e a saída da checagem", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   let qa = 0;
@@ -280,7 +280,7 @@ test("QA com C2 fail e a volta do Dev deixa a checagem vermelha: o Dev seguinte 
   assert.equal((await lerCard(banco, card.numero)).estado, "na-fila");
   await rodada(m);
   assert.deepEqual(etapasDe(m), ["dev", "qa", "dev", "dev", "qa"]);
-  // A volta depois da vermelha retoma a sessão do Dev que respondeu ao QA e recebe só o que é novo: o C2 que segue aberto e a saída.
+  // The round after the red one resumes the Dev session that answered QA and gets only what is new: the still-open C2 and output.
   const depoisDaVermelha = m.chamadas[3];
   assert.equal(depoisDaVermelha.primeira, false);
   assert.equal(depoisDaVermelha.sessao, m.chamadas[2].sessao);
@@ -311,7 +311,7 @@ test("Review com R1 bloqueante e a volta do Dev deixa a checagem vermelha: o Dev
   assert.deepEqual(disc.dados.achados, [{ achado: "R1", motivo: "o vazio nunca chega aqui", local: "src/a.mjs:12", texto: "falta tratar o arquivo vazio" }]);
 });
 
-// Revisão final, FI3: spec com critério repetido chega ao QA (card de antes da regra, spec editado depois do Produto).
+// Final review, FI3: spec with repeated criterion reaches QA (card from before the rule, spec edited after Product).
 test("spec com critério repetido no QA: o card trava na etapa qa sem reabrir o QA", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const m = montar(t, banco, { etapas: SO_QA });
@@ -324,7 +324,7 @@ test("spec com critério repetido no QA: o card trava na etapa qa sem reabrir o 
   assert.equal(c.motivo, "A etapa qa não fechou: critério 1 repetido no spec.md; numere os critérios em sequência (1, 2, 3) e clique em Retomar.");
 });
 
-// Revisão final, FI2: pergunta expirada em etapa de segundo plano não deixa o card em fazendo sem rodada.
+// Final review, FI2: expired question in a background stage does not leave the card in fazendo without a run.
 test("pergunta do QA que expira: o card trava com o aviso e solta a vaga; a resposta tardia não entrega; o Retomar reabre o QA", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const enviados = [];
@@ -393,7 +393,7 @@ test("QA vermelho no mesmo critério três vezes trava com 'a mesma falha 3 veze
   assert.equal(ca.estado, "travou");
   assert.equal(ca.motivo, "a mesma falha 3 vezes");
 
-  // Volta 1 checagem, 2 QA (C1), 3 Review, 4 checagem, 5 QA (C2): cada falha diferente, a quinta trava.
+  // Round 1 check, 2 QA (C1), 3 Review, 4 check, 5 QA (C2): each a different failure, the fifth sticks.
   let qa = 0, reviews = 0;
   const resultados = [{ 1: "fail", 2: "pass" }, { 1: "pass", 2: "fail" }];
   const m = montar(t, banco, {
@@ -442,7 +442,7 @@ test("spec com 2 tickets e 2 critérios, com QA: o ticket 1 fecha na checagem ve
   assert.deepEqual(etapasDe(m), ["dev", "dev", "qa", "dev", "dev", "qa"]);
   for (const i of [3, 4]) assert.doesNotMatch(m.chamadas[i].texto, /trabalhe só no ticket/, `Dev ${i}`);
   assert.match(m.chamadas[3].texto, /corrija o que voltou, em qualquer ticket do spec/);
-  // A volta da vermelha retoma a sessão da volta anterior, só com a saída (e o C1 que segue aberto).
+  // The round after red resumes the previous round's session, with only the output (and the still-open C1).
   assert.equal(m.chamadas[4].sessao, m.chamadas[3].sessao);
   assert.match(m.chamadas[4].texto, /A checagem anterior falhou\. Saída:\nquebrou\n/);
   assert.deepEqual(voltasNoQa, [0, 2], "depois que o QA começa, a checagem verde não zera");
@@ -557,7 +557,7 @@ test("seguir sem vaga para o QA (409): o card espera na fila na etapa qa, e o ti
   await m.esteira.tique();
   await ate(() => m.chamadas.length === 1);
   const b = await m.esteira.criarCard(PEDIDO);
-  // Com a vaga do dono ocupada pelo grill do B, um processo só: o QA do A não cabe.
+  // With the owner slot busy by B's grill, a single process: A's QA does not fit.
   const arquivo = join(m.raiz, "config", "agentes.json");
   const cfg = JSON.parse(readFileSync(arquivo, "utf8"));
   cfg.agentes.dev.esteira.freios = { processos: 1 };
@@ -726,7 +726,7 @@ test("segunda rodada do QA interrompida: o retomar recebe o mesmo pedido, com o 
   assert.equal((await lerCard(banco, card.numero)).estado, "pr-pronta");
 });
 
-// ---------- Nível: a trava de arquivo sensível e a troca do dono ----------
+// ---------- Level: sensitive file lock and owner's change ----------
 
 const MAIS_CUIDADO = "Isto mexe em login e senha. Vou conferir com mais cuidado.";
 const niveis = async (banco, numero) => (await tipos(banco, numero, "nivel")).map((e) => e.dados);
@@ -817,7 +817,7 @@ test("o dono troca o nível enquanto a trava grava: a trava ganha, nas duas orde
   const banco = await bancoDeTeste(t, { migrado: true });
   for (const [de, para] of [["rapida", "normal"], ["cuidadosa", "rapida"], ["normal", "cuidadosa"]]) {
     let m, numero, trocou = null;
-    // A troca entra entre a leitura do card pela rodada e a escrita da trava.
+    // The change enters between the run reading the card and the lock writing.
     m = montar(t, banco, { etapas: { ...TUDO, review: false }, rodar: { qa: nunca }, ciclo: { arquivosMudados: async () => { trocou ??= await m.esteira.trocarNivel({ numero, nivel: para }); return ["src/login.mjs"]; } } });
     numero = (await cardEm(m, banco, { nivel: de })).numero;
     await m.esteira.tique();
@@ -826,7 +826,7 @@ test("o dono troca o nível enquanto a trava grava: a trava ganha, nas duas orde
     const c = await lerCard(banco, numero);
     assert.deepEqual([c.nivel, c.nivelMinimo], ["cuidadosa", "cuidadosa"], `${de} -> ${para}`);
     assert.equal((await niveis(banco, numero)).at(-1).de, para, "o evento diz de onde ele subiu de verdade");
-    // Depois da trava, o dono não desce.
+    // After the lock, the owner cannot lower it.
     await assert.rejects(m.esteira.trocarNivel({ numero, nivel: "normal" }), (e) => e.status === 409 && e.message === "Este card mexe em login e senha. Ele precisa da conferência completa.");
     await m.esteira.cancelar(numero);
     await m.esteira.ocioso();
@@ -914,7 +914,7 @@ test("PR em repo público do dono ou privado de outra org: o corpo não tem o do
     assert.doesNotMatch(corpo, /Card:/);
     assert.doesNotMatch(corpo, /conversa\?abrir=|\/api\/esteira\/print/);
     assert.ok(!corpo.includes(card.conversa));
-    // O resto do corpo segue: critérios do QA, review, checagem e os prints pelo nome.
+    // The rest of the body follows: QA criteria, review, check and screenshots by name.
     assert.match(corpo, /## Acceptance criteria\n\n- \[x\] C1 /);
     assert.match(corpo, /## Review\n\nNo findings\./);
     assert.match(corpo, /## Checks\n\n`npm test` passed/);
@@ -938,7 +938,7 @@ test("repo barrado no QA: pela cadeia o card trava na etapa qa sem rodar o QA ne
   await rodada(m);
   assert.deepEqual(m.chamadas.slice(2).map((x) => [x.card.numero, x.etapa]), [[b.numero, "dev"], [b.numero, "review"], [b.numero, "qa"]], "a vaga não ficou presa");
 
-  // [Retomar] com o repo ainda na lista: volta à fila e o tique seguinte trava de novo, sem QA. O worktree dele segue no commit dele.
+  // [Resume] with repo still listed: back to queue and next tick sticks again, without QA. Its worktree stays at its commit.
   m.git.cabeca = "c0ffee";
   assert.equal((await m.esteira.retomar({ numero: ub.numero })).estado, "na-fila");
   await rodada(m);
@@ -946,7 +946,7 @@ test("repo barrado no QA: pela cadeia o card trava na etapa qa sem rodar o QA ne
   assert.equal(de.estado, "travou");
   assert.equal(de.motivo, MOTIVO_UB);
 
-  // Painel reiniciado com um card do repo em QA: o recuperar o põe na fila (e apaga o perfil que sobrou); o tique trava.
+  // Dashboard restarted with a repo card in QA: recover puts it in queue (and deletes leftover profile); tick sticks.
   const meio = await cardEm(m, banco, { estado: "fazendo", etapa: "qa", despacho: "despacho-velho", sessao: randomUUID() }, { repo: UB, projeto: "ub" });
   await evento(banco, meio.numero, "etapa", { etapa: "qa", despacho: "despacho-velho", nova: true });
   const perfil = join(pastaDeTrabalho(m.raiz, meio.numero), "navegador-perfil");
@@ -960,7 +960,7 @@ test("repo barrado no QA: pela cadeia o card trava na etapa qa sem rodar o QA ne
   assert.equal(rec.motivo, MOTIVO_UB);
   assert.ok(!m.chamadas.some((x) => x.etapa === "qa" && [ub.numero, meio.numero].includes(x.card.numero)));
 
-  // Fora da lista (cliente.json com o bloco esteira completo): o Retomar leva ao QA.
+  // Outside list (cliente.json with full esteira block): Resume leads to QA.
   writeFileSync(join(m.raiz, "config", "cliente.json"), JSON.stringify({ esteira: { donosMain: ["gustavocardoso"], orgsBarradas: ["AcmeLabs"], qaBarrado: [] } }));
   await m.esteira.retomar({ numero: ub.numero });
   await rodada(m);
@@ -969,7 +969,7 @@ test("repo barrado no QA: pela cadeia o card trava na etapa qa sem rodar o QA ne
 
 test("criarCard num repo barrado no QA: o card nasce com o aviso do mesmo texto; com o QA desligado ou outro repo, sem aviso", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
-  // Sem slug no alcance, o card fica com o nome pedido (UB ou acme/app).
+  // Without slug in reach, the card keeps the requested name (UB or acme/app).
   const opcoes = (etapas) => ({ etapas, alcanca: { ok: true, permissao: "ADMIN", arquivado: false }, rodar: { grill: nunca },
     cliente: { esteira: { donosMain: ["gustavocardoso", "AcmeLabs"], orgsBarradas: [], qaBarrado: [UB] } } });
   const avisos = async (numero) => (await tipos(banco, numero, "aviso")).map((e) => e.dados.texto);
@@ -1051,7 +1051,7 @@ test("Dev discorda de R2: trava sem checagem; decidirAchado descartar grava em d
 
   await rodada(m);
   assert.deepEqual(etapasDe(m), ["dev", "review", "dev", "dev", "review"]);
-  await rodada(m); // o R3, que é leve, ainda vai ao Dev uma vez
+  await rodada(m); // R3, which is light, still goes to Dev once
   assert.deepEqual(etapasDe(m).slice(5), ["dev", "review", "qa"]);
   assert.match(m.chamadas[3].texto, /O dono decidiu sobre os achados:\n- R2 \(src\/a\.mjs:12 — falta tratar o arquivo vazio\): descartado; não corrija\. já coberto pelo teste x$/);
   assert.match(m.chamadas[4].texto, /não repita: R2 \[blocking\] src\/a\.mjs:12 — falta tratar o arquivo vazio\./);

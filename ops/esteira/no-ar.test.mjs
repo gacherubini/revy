@@ -12,7 +12,7 @@ const entrou = (banco, card, commit = C1, extra = {}) => evento(banco, card.nume
 const linhas = async (banco, card) => (await eventos(banco, card.numero)).filter((e) => e.tipo === "andamento").map((e) => e.dados.texto);
 const noArDe = async (banco, card) => (await eventos(banco, card.numero)).filter((e) => e.tipo === "no-ar").map((e) => e.dados);
 
-// `fase` é o que o leitor do deploy diria agora; `repo` o do motor.
+// `fase` is what the deploy reader would say now; `repo` the engine's.
 function montar(banco, { telegramFalha = false, repoDoMotor = REPO } = {}) {
   const m = { fase: { fase: "na-main" }, ditos: [], agora: Date.parse("2026-12-13T17:00:00Z") };
   const deploy = { situacao: async () => m.fase, repo: async () => repoDoMotor };
@@ -68,7 +68,7 @@ test("depois do Publicar agora: Subindo agora e Está no ar, uma vez cada, sem o
   await entrou(banco, card);
   m.fase = { fase: "segurando", sha: C1, sobeAs: new Date("2026-12-13T17:10:00Z") };
   await m.noAr.olhar();
-  // O que a rota do painel grava no clique; com o pedido gravado o leitor passa a dizer "subindo".
+  // What the dashboard route writes on click; with request recorded the reader starts saying "subindo".
   await evento(banco, card.numero, "andamento", { chave: `publicar:${C1}`, texto: "Publicando agora, pedido do dono." });
   m.fase = { fase: "subindo" };
   await m.noAr.olhar(); await m.noAr.olhar();

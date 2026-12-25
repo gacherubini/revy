@@ -6,11 +6,11 @@ import { join } from "node:path";
 import { REMENDOS, pastaDist, pastasDosPacotes, remendar } from "./openclaw-remendo.mjs";
 
 const trecho = 'shouldPatchModel: (model) => model.provider === "opencode-go" && model.id === "deepseek-v4-flash",';
-// Os trechos como estão no OpenClaw 2026.9.6 (builtin-openclaw-*.mjs, transports.mjs e o stream do completions).
+// The excerpts as they are in OpenClaw 2026.9.6 (builtin-openclaw-*.mjs, transports.mjs and the completions stream).
 const STREAMFN = "\t\t\tconst opts = {\n\t\t\t\tonFirstEventTimeout: optionsWithFirstEvent?.onFirstEventTimeout ?? callbacks.onIdleTimeout\n\t\t\t};\n";
 const TRANSPORTE = "\t\t\t\tconst o = {\n\t\t\t\t\tsignal,\n\t\t\t\t\tsawStreamDONE: doneDetector.sawDone\n\t\t\t\t};\n";
 const STREAM = "const routedDeltas = hasReasoningThinking ? reasoningTagTextPartitioner.push(contentDelta.text) : [contentDelta.text];\n";
-// O trecho do OpenClaw 2026.9.6 (dist/classify-core-*.mjs), com as tabulações do arquivo.
+// The OpenClaw 2026.9.6 excerpt (dist/classify-core-*.mjs), with the file's tabs.
 const trecho410 = [
   "\tif (status === 408) return toReasonClassification(\"timeout\");",
   "\tif (status === 410) {",
@@ -19,8 +19,8 @@ const trecho410 = [
   "\t}",
   "\tif (status === 404) {",
 ].join("\n");
-// O tool_search em lote do OpenClaw 2026.9.6 (dist/local-model-lean-*.mjs), resumido às duas checagens que o DeepSeek erra,
-// com as tabulações do arquivo. `ler(codigo, args)` devolve as consultas com o limite de cada uma, ou lança o erro do OpenClaw.
+// OpenClaw 2026.9.6's batch tool_search (dist/local-model-lean-*.mjs), reduced to the two checks DeepSeek gets wrong,
+// with the file's tabs. `ler(codigo, args)` returns the queries with each limit, or throws OpenClaw's error.
 const TOOL_SEARCH = [
   "function readBatchToolSearchRequest(searches, config) {",
   "\tconst requestedResults = searches.reduce((total, search) => total + search.limit, 0);",
@@ -40,7 +40,7 @@ ${codigo}
 return readToolSearchRequest(args, { searchDefaultLimit: 8 }).searches;`)(args);
 const zerado = () => Object.fromEntries(REMENDOS.map((r) => [r.nome, { aplicado: 0, jaEstava: 0 }]));
 
-// `ai`: "dentro" (npm -g: openclaw/node_modules/@openclaw/ai) ou "ao lado" (runtime do perfil: node_modules/@openclaw/ai).
+// `ai`: "dentro" (npm -g: openclaw/node_modules/@openclaw/ai) or "ao lado" (profile runtime: node_modules/@openclaw/ai).
 function instalacao({ ai = "dentro" } = {}) {
   const bin = mkdtempSync(join(tmpdir(), "remendo-"));
   const dist = join(bin, "node_modules/openclaw/dist");
@@ -134,7 +134,7 @@ test("remendo: o tool_search aceita o limit do lote e divide a soma acima de 50;
   const { dist } = instalacao();
   const original = readFileSync(join(dist, "local-model-lean-abc.mjs"), "utf8");
   const q = (query, limit) => (limit === undefined ? { query } : { query, limit });
-  // Os dois pedidos do DeepSeek em 21 dez 2026: o limit no lote e, corrigido, 20 em cada uma das 3 consultas.
+  // DeepSeek's two requests of 21 Dec 2026: the limit in batch and, corrected, 20 on each of the 3 queries.
   assert.throws(() => ler(original, { queries: [q("a"), q("b"), q("c")], limit: 20 }), /set limit on each batch query/);
   assert.throws(() => ler(original, { queries: [q("a", 20), q("b", 20), q("c", 20)] }), /may request at most 50 in total/);
   const contas = remendar(dist);

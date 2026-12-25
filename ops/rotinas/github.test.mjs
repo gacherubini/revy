@@ -199,8 +199,8 @@ test("comentariosDoPendente lê o corpo e os comentários", async () => {
   await assert.rejects(criarGitHub({ executar: async (c, a) => ({ status: 0, stdout: a.includes(".body") ? "" : "lixo" }) }).comentariosDoPendente("o/r", 7, 12), /GitHub/);
 });
 
-// Como o GitHub devolve o comentário de /reviews/<id>/comments (conferido em 16 dez): line, original_line e side nulos, só
-// position e diff_hunk. Antes a linha vinha de .line // .original_line e todo comentário ficava sem linha.
+// How GitHub returns comment of /reviews/<id>/comments (checked 16 Dec): line, original_line and side null, only
+// position and diff_hunk. Before, line came from .line // .original_line and every comment got no line.
 test("comentariosDoPendente: sem line nem original_line, a linha sai do diff_hunk", async () => {
   const trecho = "@@ -127,6 +127,7 @@ func x()\n \n \t// flags\n \tcmd.Flags()\n+\tnovo()";
   const linhas = [

@@ -1,5 +1,5 @@
-// O INSTALAR.md é o roteiro que um agente de código segue no computador de outra pessoa: os comandos que ele cita têm de
-// existir, os códigos de saída do instalador têm de estar todos explicados, e o texto não leva nome de dono.
+// INSTALAR.md is the script a code agent follows on another person's computer: the commands it cites must
+// exist, installer exit codes must all be explained, and the text carries no owner name.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
@@ -35,7 +35,7 @@ test("README.md e AGENTS.md apontam para o INSTALAR.md; nenhum nome de dono no t
   assert.doesNotMatch(texto, /gustavo|gustavo|vanusa|vanusa/i);
 });
 
-// O código do texto: cada linha de bloco cercado e cada trecho entre crases, com o que vem antes (para saber quem roda).
+// The text's code: each fenced block line and each backtick span, with what comes before (to know who runs).
 function trechosDeCodigo(md) {
   const trechos = [];
   const partes = md.split(/^```.*$/m);
@@ -70,7 +70,7 @@ test("todo sudo e todo enable-linger do INSTALAR.md vão para o terminal da pess
   for (const { codigo, antes } of comSenha) assert.match(antes, PESSOA, codigo);
 });
 
-// O guia em inglês é o mesmo roteiro: os mesmos comandos, na mesma ordem, e os mesmos códigos de saída.
+// The English guide is the same script: same commands, same order, same exit codes.
 test("docs/en/install.md traz os mesmos comandos e códigos do INSTALAR.md", () => {
   const ingles = readFileSync(join(raizDoMotor(), "docs", "en", "install.md"), "utf8");
   const blocos = (md) => [...md.matchAll(/^```(?:bash|powershell)\n([\s\S]*?)^```/gm)].map(([, b]) => b.replace(/\s+#.*$/gm, "").trim());

@@ -35,7 +35,7 @@ test("avisos: um por fato, na ordem; devolvida pela revisão não aparece", () =
   assert.deepEqual(l.map((a) => a.aberto), [false, false, false, true]);
   assert.deepEqual(l[1].respostas, { "Qual cor?": "Azul" });
   assert.equal(l[1].papel.nome, "PM");
-  // Quando o dono respondeu e quando aprovou: a tela põe a linha dessa hora na conversa.
+  // When the owner answered and approved: the screen puts that time's line in the conversation.
   assert.deepEqual(l.map((a) => [a.fechado ?? null, a.aprovado ?? null]), [[null, null], [ev(3).quando, null], [ev(5).quando, true], [null, null]]);
   assert.equal(l[3].pr, "u");
   assert.equal(new Set(l.map((a) => a.id)).size, 4);
@@ -63,7 +63,7 @@ test("avisos: cada merge é um aviso, pelo botão ou pelo GitHub, com a PR dele 
   const botao = [ev(1, "fato", { estado: "pr-pronta", pr: url(1) }), ev(2, "main", { commit: "abc" }), ev(3, "entrou", { commit: "abcdef", por: "main" })];
   assert.deepEqual(naMain(botao), [["t2", url(1), false]], "os dois eventos do botão são um merge só");
   assert.deepEqual(naMain([ev(1, "fato", { estado: "pr-pronta", pr: url(1) }), ev(2, "feito"), ev(3, "entrou", { por: "pr" })]), [["t3", url(1), false]]);
-  // O dono pediu um ajuste depois do merge: a PR nova é outro cartão.
+  // The owner asked a tweak after merge: the new PR is another card.
   const dois = [...botao, ev(4, "no-ar"), ev(5, "volta", { origem: "dono" }), ev(6, "fato", { estado: "pr-pronta", pr: url(2) }), ev(7, "entrou", { por: "pr" })];
   assert.deepEqual(naMain(dois), [["t2", url(1), true], ["t7", url(2), false]]);
   assert.deepEqual(naMain([ev(2, "main")]), [["t2", url(2), false]], "tarefa antiga, sem o fato");

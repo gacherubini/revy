@@ -1,4 +1,4 @@
-// O progresso do card: só trabalho feito, nunca diminui, 100 só com a PR pronta; a frase do agora, o modo e a contagem.
+// Card progress: only work done, never decreases, 100 only with PR ready; the now sentence, mode and count.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { PESOS, caminhoDoCard, contagemDosCards, emAndamento, modoDoCard, progressoDoCard, proximasEtapas } from "./progresso.mjs";
@@ -12,7 +12,7 @@ const ev = (tipo, dados = {}) => ({ tipo, dados });
 const etapa = (e) => ev("etapa", { etapa: e, nova: true });
 const lote = (de, ate, total) => ev("entregas", { de, ate, total });
 const ver = (c, eventos, o = {}) => progressoDoCard({ card: c, eventos, ligadas: LIGADAS, partes: 4, ...o });
-// A ordem que vem: o Review e a Segurança juntos, depois o QA.
+// The coming order: Review and Security together, then QA.
 const ordemNova = (c, ligadas) => {
   if (c.etapa === "dev") return ["review", "seguranca"];
   if (c.etapa === "review" || c.etapa === "seguranca") return "qa";
@@ -110,7 +110,7 @@ test("nunca diminui: ligar ou desligar etapas no Configurar no meio do card só 
   let agora = "grill", maior = 0;
   for (const [e, muda] of passos) {
     lidos.push(e); agora = muda ?? agora;
-    // A tela relê o card com a Segurança desligada, ligada e desligada de novo, entre dois eventos.
+    // Screen rereads card with Security off, on and off again, between two events.
     for (const seguranca of [false, true, false]) {
       const { pct } = ver(card({ etapa: agora }), lidos, { ligadas: { ...LIGADAS, seguranca } });
       assert.ok(pct >= maior && pct < 100, `${maior} -> ${pct} em ${JSON.stringify(e)}, segurança ${seguranca}`);
@@ -172,7 +172,7 @@ test("card antigo, sem evento nenhum ou com evento torto, não quebra", () => {
     const r = ver(card({ nivel: null, tamanho: null, tela: null, tipo: null }), eventos, { partes: null });
     assert.ok(Number.isInteger(r.pct) && r.pct >= 0 && r.pct < 100);
   }
-  // Card de antes do evento `entregas`: vale o ticket em que ele está.
+  // Card from before the `entregas` event: the ticket it is on counts.
   assert.ok(ver(card({ subcard: 2 }), [etapa("dev"), ev("subcard", { subcard: 2 })]).pct > ver(card(), [etapa("dev")]).pct);
   assert.equal(ver(card({ estado: "cancelado" }), []).frase, "Cancelado");
 });

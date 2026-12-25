@@ -1,12 +1,12 @@
-// Decisão do dono (23 dez 2026): com o agente agindo sozinho, mudar DNS (é acesso: trocar o MX desvia o e-mail) e emitir nota fiscal
-// (é dinheiro: gera imposto) também pedem. Regra em tres-casos-palavras.mjs. Só ler passa, e nota de anotação não é nota fiscal.
+// Owner's decision (23 Dec 2026): with the agent acting alone, changing DNS (is access: swapping MX diverts email) and issuing an invoice
+// (is money: generates tax) also ask. Rule in tres-casos-palavras.mjs. Only reading passes, and a note in notes is not an invoice.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ACESSO, DINHEIRO, casoQuePergunta, navegadorAge, casoSemCartao } from "./tres-casos.mjs";
 
 const lista = (s) => s.trim().split(/\s+/);
 const colado = (n) => n.replaceAll("_", "").toLowerCase();
-// Com cartão (`acao_`) e sem, com `_` e colado em minúsculas, como o gateway entrega.
+// With card (`acao_`) and without, with `_` and glued lowercase, as the gateway delivers.
 const formas = (n) => [`zq__acao_${n}`, `zq__${n}`, `zq__acao_${colado(n)}`, `zq__${colado(n)}`];
 const decide = (nome, p = {}) => (nome.includes("acao_") || nome.startsWith("composio") ? casoQuePergunta(nome, p) : casoSemCartao(nome, p));
 const pede = (nome, p, tema) => { const c = decide(nome, p); assert.ok(tema ? c === tema : c, `${nome} ${JSON.stringify(p ?? {})}: ${c}`); };

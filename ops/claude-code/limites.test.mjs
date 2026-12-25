@@ -46,7 +46,7 @@ test('limiteDaConta: janela cheia não renovada devolve quando renova (a maior);
   assert.equal(limiteDaConta({ janelas: { cincoHoras: cheia(agora - 1) } }, agora), null, 'já renovou');
   assert.equal(limiteDaConta({ janelas: { cincoHoras: cheia(agora) } }, agora), null, 'renova agora');
   assert.equal(limiteDaConta({ janelas: { cincoHoras: { uso: 0.99, renovaEm: agora + 10 } } }, agora), null);
-  // o registro antigo (uso e renovaEm no topo) também vale
+  // the old record (usage and renovaEm on top) also counts
   assert.equal(limiteDaConta({ uso: 1.2, renovaEm: agora + 5 }, agora), agora + 5);
   for (const vazio of [undefined, null, {}, { janelas: null }, { janelas: { x: { uso: 'muito', renovaEm: agora + 5 } } }]) assert.equal(limiteDaConta(vazio, agora), null);
 });

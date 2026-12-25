@@ -1,4 +1,4 @@
-// skills.test.mjs: fusão de skills-contrato, skills-checagem, skills-log, skills-resultado, skills-semanal.
+// skills.test.mjs: merge of skills-contrato, skills-checagem, skills-log, skills-resultado, skills-semanal.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { anotarLog, disparar, lerMarca, MAX_POR_DIA, montarPrompt, precisaRodar, problemasDaSkill, revisarSkill, validarCasoRegressao } from "./skills.mjs";
@@ -274,7 +274,7 @@ test("anotarLog: o limite do dia conta só as linhas de quem anota, não as que 
   t.after(() => rmSync(r, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
   mkdirSync(join(r, "Skills", "demo"), { recursive: true });
   writeFileSync(join(r, "Skills", "demo", "SKILL.md"), "---\nname: demo\n---\n");
-  const agora = Date.parse("2026-12-06T15:00:00Z"); // 12:00 em São Paulo
+  const agora = Date.parse("2026-12-06T15:00:00Z"); // 12:00 in São Paulo
   const linhas = (autor, hora, texto) => Array.from({ length: MAX_POR_DIA }, (_, i) => `- 2026-12-06 ${hora}:${String(i).padStart(2, "0")} @${autor}: ${texto}`);
   writeFileSync(join(r, "Skills", "demo", "LOGS.md"), `# Log da skill\n\n${linhas("bia", "09", "falei com @ana: ok").join("\n")}\n`);
   assert.equal(anotarLog(r, { pessoa: "ana", skill: "demo", texto: "rodou", agora }), "Skills/demo/LOGS.md");

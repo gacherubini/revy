@@ -1,4 +1,4 @@
-// propor_cron pelo servidor MCP de verdade: o agente da rotina vem de `entrada` (posta pelo gancho do gateway).
+// propor_cron by real MCP server: routine agent comes from `entrada` (put by gateway hook).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -18,7 +18,7 @@ function raiz() {
   return r;
 }
 
-// Usa falar, que junta o stdout por linhas: um pedaço de resposta partido não quebra o JSON.parse.
+// Uses falar, which joins stdout by lines: a split response piece does not break JSON.parse.
 function chamar(t, r, args) {
   return falar(t, r, {}, [{ method: "tools/call", params: { name: "propor_cron", arguments: args } }]).then(([x]) => ({ erro: x.result.isError, texto: x.result.content[0].text }));
 }

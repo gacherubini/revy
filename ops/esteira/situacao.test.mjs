@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { situacaoAgora } from "./situacao.mjs";
 
-const agora = Date.parse("2026-12-13T18:00:00Z"); // 15:00 em BRT
+const agora = Date.parse("2026-12-13T18:00:00Z"); // 15:00 in BRT
 const card = { numero: 3, repo: "acme/motor", titulo: "Botão" };
 const ev = (tipo, dados, quando = "2026-12-13T17:10:00Z") => ({ tipo, dados, quando: new Date(quando) });
 const ENTROU = ev("entrou", { commit: "a".repeat(40), repo: "acme/motor", por: "pr" });

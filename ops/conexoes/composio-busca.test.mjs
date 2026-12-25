@@ -27,7 +27,7 @@ test('busca: o app corta a lista; sem palavra, as do app; nada casou leva a dica
   assert.deepEqual(buscarFerramentas(LISTA, { consulta: '', app: 'GMAIL' }).achadas.map((a) => a.ferramenta).sort(), ['GMAIL_FETCH_EMAILS', 'GMAIL_LIST_LABELS', 'GMAIL_SEND_EMAIL']);
   const nada = buscarFerramentas(LISTA, { consulta: 'zzzz' });
   assert.deepEqual(nada.achadas, []); assert.match(nada.dica, /inglês/);
-  // Só o que a lista da entrada tem: app fora dela não devolve nada.
+  // Only what the entry list has: app outside returns nothing.
   assert.deepEqual(buscarFerramentas(LISTA, { consulta: 'email', app: 'outlook' }).achadas, []);
 });
 

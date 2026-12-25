@@ -106,7 +106,7 @@ test("instalação que não é local não tem a linha openclaw-runtime", () => {
   assert.equal(d.verificacoes.some((v) => v.id === "openclaw-runtime"), false);
 });
 
-// Um motor com o runtime em dia, para a linha openclaw-runtime não atrapalhar.
+// An engine with up-to-date runtime, so openclaw-runtime line does not interfere.
 function motorEmDia(t) {
   const motor = mkdtempSync(join(tmpdir(), "diagnostico-motor-"));
   writeFileSync(join(motor, "package.json"), JSON.stringify({ brain: { openclaw: "2026.9.6" } }));

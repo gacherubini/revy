@@ -1,4 +1,4 @@
-// As skills que o motor traz para todo cliente (<motor>/Skills/). Os guardas sem-vanusa e sem-gustavo só olham ops/ e site/.
+// Skills the engine brings to every client (<motor>/Skills/). The sem-vanusa and sem-gustavo guards only look at ops/ and site/.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { lstatSync, readFileSync, readdirSync } from "node:fs";
@@ -9,7 +9,7 @@ import { problemasDaSkill } from "./skills.mjs";
 
 const PASTA = join(raizDoMotor(), "Skills");
 const PROIBIDO = /vanusa|gustavo|timesheet|\bVOID\b|pasta da empresa|revyagent|plaud|\bobras?\b|escrit[oó]rio|valor-hora|sal[aá]rio/i;
-// Skills que só existem em algum workspace: a do motor não pode mandar abrir.
+// Skills only existing in some workspace: engine one cannot tell to open them.
 const SO_EM_WORKSPACE = /`(github-write|resumo-repos|ensino|fechamento-mes|quem-nao-apontou|financeiro|rotina-trabalho)`/;
 
 test("Skills/ do motor tem exatamente as pastas de SKILLS_DO_MOTOR, sem link nem arquivo solto", () => {
@@ -19,7 +19,7 @@ test("Skills/ do motor tem exatamente as pastas de SKILLS_DO_MOTOR, sem link nem
 });
 
 for (const nome of Object.keys(SKILLS_DO_MOTOR)) {
-  // Arquivo a mais só com o nome aqui, e com as mesmas regras de texto.
+  // Extra file only with name here, and same text rules.
   const extras = { "gerar-arquivo": ["apresentacao.md"] }[nome] ?? [];
   test(`${nome}: contrato, só SKILL.md e casos.json, LF, sem nome de cliente`, () => {
     const arquivos = readdirSync(join(PASTA, nome)).sort();

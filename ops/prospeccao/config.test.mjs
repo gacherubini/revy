@@ -71,7 +71,7 @@ test("a espera antes de responder e o horário das respostas: padrão, validaç�
   const p = validarProspeccao({});
   assert.deepEqual(p.ritmo.whatsapp.resposta, { min: 20, max: 45 });
   assert.deepEqual(p.ritmo.horarioRespostas, { inicio: 8, fim: 22, dias: [0, 1, 2, 3, 4, 5, 6] });
-  // Bloco antigo, sem as chaves novas: vale o padrão.
+  // Old block, without new keys: default applies.
   const antigo = validarProspeccao({ ritmo: { whatsapp: { diario: 12, intervalo: { min: 3, max: 5 } }, horario: { inicio: 9, fim: 18 } } });
   assert.deepEqual([antigo.ritmo.whatsapp.resposta, antigo.ritmo.horarioRespostas.inicio], [{ min: 20, max: 45 }, 8]);
   const b = validarProspeccao({ ritmo: { whatsapp: { resposta: { min: 0, max: 300 } }, horarioRespostas: { inicio: 7, fim: 23 } } });

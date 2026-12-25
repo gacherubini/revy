@@ -53,7 +53,7 @@ test("renovarLinha e removerLinha mexem só na linha pedida; linha que mudou dev
   assert.equal(removerLinha(c, "- 2026-01-09: z"), null);
 });
 
-// Fato tipado (peça 5): gravar, agir e a convivência com o "ainda vale?".
+// Typed fact (piece 5): write, act and coexistence with "still valid?".
 const hoje = "2026-10-29";
 const C = "Projects/x/MEMORY.md";
 const base = { ate: null, fonte: null, conferido: true, substituido: null, resolvido: null, autor: null, conf: null };

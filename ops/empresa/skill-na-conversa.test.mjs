@@ -36,7 +36,7 @@ test("rotina, delegada, cron, heartbeat, WhatsApp e chave estranha: conversa e s
   assert.deepEqual(paramsComConversa(ev, {}, { ligado: true }).params, nulo);
   assert.deepEqual(paramsComConversa(ev, undefined, { ligado: true }).params, nulo);
   assert.deepEqual(paramsComConversa({ toolName: "brain_ana__propor_skill" }, ctx, {}).params, { conversa: null, sessao: null });
-  // sessionId que não é texto não passa
+  // non-text sessionId does not pass
   assert.equal(paramsComConversa(ev, { ...ctx, sessionId: 5 }, { ligado: true }).params.sessao, null);
 });
 
@@ -64,9 +64,9 @@ test("texto da proposta: dono aprova ali; colaborador espera o dono; nos dois, n
 });
 
 // ---------------------------------------------------------------------------
-// Fonte de skills, resumo e texto inteiro (Telegram)
+// Skill source, summary and whole text (Telegram)
 // ---------------------------------------------------------------------------
-// Igual ao CONTEUDO_SKILL de brain.test.mjs.
+// Same as CONTEUDO_SKILL of brain.test.mjs.
 const CONTEUDO_SKILL = `---
 name: enviar-orcamento
 description: Monta orçamento de cliente. Usar para "faz um orçamento". Não usar para proposta fechada.
@@ -174,14 +174,14 @@ test("fonteDeSkills: reconfere ao decidir (decidida por outro caminho, outra con
   await fila.resolver("e1", () => ({ estado: "aprovada" }));
   assert.match((await f.executar(c, "aceitar", {})).resposta, /^Não guardei a skill skill-e1: /);
   assert.match((await f.executar(c, "recusar", {})).resposta, /^Não guardei a skill skill-e1/);
-  // id forjado que existe em outra conversa ou de outra pessoa
+  // forged id existing in another conversation or of another person
   await fila.inserir(prop("e2", { conversa: "agent:gustavo:telegram:direct:2" }));
   await fila.inserir(prop("e3", { pessoa: "ana" }));
   for (const id of ["e2", "e3"]) {
     await f.executar({ id, origem: "skill", rotulo: "x", criado: T }, "recusar", {});
     await f.executar({ id, origem: "skill", rotulo: "x", criado: T }, "aceitar", {});
   }
-  // não dono
+  // not owner
   await fila.inserir(prop("e4", { pessoa: "ana", conversa: "agent:ana:telegram:direct:3" }));
   const g = fonteDeSkills({ raiz: r, entrada: "ana", chave: "agent:ana:telegram:direct:3", agora: T, aprovar: conta, recusar: conta });
   await g.executar({ id: "e4", origem: "skill", rotulo: "x", criado: T }, "recusar", {});
@@ -281,7 +281,7 @@ test("resumoDaSkill: conta as linhas que não mostra (antes do primeiro ##, inde
   const t = resumoDaSkill(prop("i1", { conteudo: md }), { podeAprovar: true });
   assert.match(t, /\n1\. Abrir a planilha\n2\. Somar\n/);
   assert.ok(!t.includes("usar a conta X"), "item de ### não vira passo");
-  // description, parágrafo, linha indentada, parágrafo solto, ### e o item dele
+  // description, paragraph, indented line, loose paragraph, ### and its item
   assert.match(t, /\n\(\+6 linhas fora do resumo: mande "texto inteiro"\)\nResponda sim/);
   assert.match(resumoDaSkill(prop("i2", { conteudo: "## Passos\n1. a\n\nx" }), { podeAprovar: true }), /\(\+1 linha fora do resumo/);
   assert.ok(!/fora do resumo/.test(resumoDaSkill(prop("i3", { conteudo: "# x\n\n## Passos\n1. a\n2. b\n" }), { podeAprovar: true })));
@@ -299,10 +299,10 @@ test("fonteDeSkills: skill ainda não vista só mostra o resumo; o próximo sim 
   assert.deepEqual([...vistas], ["v1"]);
   assert.match((await f.executar(c[0], "aceitar", { porEscolha: false })).resposta, /^Guardei a skill skill-v1/);
   assert.deepEqual(feitos, ["v1"]);
-  // outra skill do mesmo turno, nunca vista: não grava
+  // another skill of same turn, never seen: does not write
   assert.match((await f.executar(c[1], "aceitar", { porEscolha: true })).resposta, /^Skill nova: skill-v2/);
   assert.deepEqual(feitos, ["v1"]);
-  // recusar não exige ter visto
+  // refusing does not require having seen
   const rec = [];
   const g = fonteDeSkills({ raiz: r, entrada: "gustavo", chave: CHAVE, agora: T, recusar: async (_r, id) => { rec.push(id); }, vista: () => false });
   assert.match((await g.executar(c[1], "recusar", {})).resposta, /^Não guardei a skill/);

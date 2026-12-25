@@ -7,7 +7,7 @@ const pessoas = {
 };
 const cfg = { token: "123:SEGREDO", dono: 555, grupo: -100123, topicos: { rotinas: 7, alertas: 9 } };
 
-// buscar falso: guarda os pedidos e responde ok com message_id sequencial.
+// fake buscar: keeps requests and answers ok with sequential message_id.
 function falso(pedidos) {
   return async (url, init) => {
     pedidos.push({ url, ...init });
@@ -67,7 +67,7 @@ test("markdownParaHtml: negrito, link e código viram HTML do Telegram; o resto 
     '☀️ <b>Trabalho · seg</b>\n• <a href="https://linear.app/x/issue/UTI-186/a">UTI-186</a> (migrar DNS) a&lt;b &amp; <code>x&lt;y</code>',
   );
   assert.equal(markdownParaHtml('[a"b](https://x.com/?q="1"&r=2)'), '<a href="https://x.com/?q=&quot;1&quot;&amp;r=2">a&quot;b</a>');
-  // link sem https não vira link
+  // link without https does not become link
   assert.equal(markdownParaHtml("[x](javascript:alert(1))"), "[x](javascript:alert(1))");
 });
 

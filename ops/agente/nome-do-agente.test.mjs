@@ -1,4 +1,4 @@
-// O agente se apresenta pelo nome dele em todo modelo, nos dois motores.
+// The agent introduces itself by its name on every model, on both engines.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";

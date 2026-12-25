@@ -1,4 +1,4 @@
-// O seeder da demo num workspace temporário nascido do molde, com o Postgres de teste (sem BRAIN_DB_URL_TESTE, pula).
+// The demo seeder on temporary workspace born from template, with test Postgres (without BRAIN_DB_URL_TESTE, skips).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -115,7 +115,7 @@ test("as skills entram na pasta e na tabela que a Revy lê", { skip: semBanco },
 test("o consumo de hoje aparece por pessoa, lido como o painel lê", { skip: semBanco }, async (t) => {
   const raiz = workspace(t), banco = await bancoDeTeste(t, { migrado: true });
   await semearDemo(raiz, { banco, agora: AGORA, git: false });
-  // Um minuto depois o diário já está velho: a conta é refeita com o que há no OpenClaw (nada) e o semeado tem que ficar.
+  // A minute later diary is old: count redone with what is in OpenClaw (nothing) and seeded must remain.
   const uso = await usoDoDia({ raiz, estado: raiz, pessoas: Object.keys(historia.pessoas), agora: AGORA + 60_000, diario: diarioNoBanco(async () => banco) });
   for (const [p, c] of Object.entries(historia.consumo)) assert.equal(uso.pessoas[p].custoUsd, c.usd, p);
 });
@@ -193,7 +193,7 @@ test("com git, a história vira um commit só", { skip: semBanco }, async (t) =>
   assert.equal(git("status", "--porcelain").stdout, "");
 });
 
-// ---- linha de comando ----
+// ---- command line ----
 
 async function rodarCli(argv, dep = {}) {
   const saida = [], erros = [];

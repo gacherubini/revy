@@ -1,5 +1,5 @@
-// O repositório do brain no GitHub tem todos os projetos: agente que não vê todos fica sem a conexão, sem a fonte de rotina e sem
-// a rotina de evento que roda com o login do servidor. Sem remoto no GitHub, nada muda.
+// The brain GitHub repo has all projects: an agent not seeing all lacks connection, routine source and
+// event routine running with server login. Without GitHub remote, nothing changes.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";

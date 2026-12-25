@@ -1,5 +1,5 @@
-// O que o compose promete a quem sobe a Revy sem ler: nada na internet, nada do Docker dentro do container, e os dados
-// em volumes. O arquivo é conferido como texto: o motor não tem leitor de YAML.
+// What compose promises who starts Revy without reading: nothing on internet, nothing of Docker inside container, data
+// in volumes. File checked as text: engine has no YAML reader.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -8,7 +8,7 @@ import { raizDoMotor } from "../comum/raizes.mjs";
 
 const ler = (nome) => readFileSync(join(raizDoMotor(), nome), "utf8");
 const compose = ler("compose.yml");
-// { serviço: texto do bloco }
+// { service: block text }
 const servicos = Object.fromEntries(compose.split(/^services:$/m)[1].split(/^volumes:$/m)[0]
   .split(/^  (?=[a-z]+:$)/m).slice(1).map((b) => [b.slice(0, b.indexOf(":")), b]));
 
@@ -19,7 +19,7 @@ test("só abrem a porta do painel e a dos apps, e só para o próprio computador
   assert.deepEqual(portas, ['- "127.0.0.1:${REVY_PORTA:-8787}:8787"', '- "127.0.0.1:${REVY_PORTA_APPS:-8788}:8788"']);
 });
 
-// O painel e os apps têm cada um a sua porta: com uma só, o Docker recusa a subida. O README ficou assim na 0.4.0.
+// Dashboard and apps have each own port: with one, Docker refuses start. README stayed like that in 0.4.0.
 test("nos guias, a demo sobe com duas portas só dela, diferentes das da Revy da pessoa", () => {
   const guias = ["README.md", "README.pt.md", "docs/docker.md", "docs/en/docker.md"];
   for (const guia of guias) {
@@ -38,11 +38,11 @@ test("com domínio: só as portas do HTTPS a mais, e o Caddy diz ao painel o IP 
   assert.deepEqual(dominio.match(/^\s+- .*$/gm).map((l) => l.trim()), ['- "80:80"', '- "443:443"']);
   assert.match(dominio, /REVY_CADDY: "1"/);
   const caddy = ler("ops/docker/Caddyfile");
-  // Sem esta linha quem acessa mandaria o próprio cabeçalho e fugiria do bloqueio de senha errada.
+  // Without this line who accesses would send own header and escape wrong password block.
   assert.match(caddy, /header_up CF-Connecting-IP \{remote_host\}/);
   assert.match(caddy, /reverse_proxy 127\.0\.0\.1:8787/);
   assert.match(caddy, /admin off/);
-  // O endereço dos apps é outro site, e sem ele o arquivo continua valendo.
+  // Apps address is another site, and without it file still counts.
   assert.match(caddy, /^\{\$PAINEL_APPS_DOMINIO:http:\/\/apps\.invalid\} \{\n\treverse_proxy 127\.0\.0\.1:8788\n\}$/m);
 });
 
@@ -77,7 +77,7 @@ test("o root do container não roda nada que um agente possa mudar", () => {
   const imagem = ler("Dockerfile"), comando = ler("ops/docker/revy");
   assert.match(imagem, /^COPY ops\/docker\/entrar\.mjs \/var\/lib\/revy\/$/m); assert.doesNotMatch(imagem, /chown[^\n]*\/var\/lib\/revy/);
   assert.match(comando, /if \[ "\$1" = entrar \]; then shift; exec node \/var\/lib\/revy\/entrar\.mjs "\$@"; fi/);
-  // Só módulos do Node: um import de /app traria código que o usuário dos agentes grava.
+  // Node modules only: an import of /app would bring code the agents' user writes.
   for (const [, de] of ler("ops/docker/entrar.mjs").matchAll(/^import .* from "([^"]+)";$/gm)) assert.match(de, /^node:/);
 });
 
@@ -90,7 +90,7 @@ test("sem escolher nada a imagem é montada aqui; com REVY_IMAGEM, os dois servi
   for (const s of ["preparar", "revy"]) assert.match(servicos[s], /^    image: \$\{REVY_IMAGEM:-revy:local\}$/m, s);
 });
 
-// O workflow que publica a imagem. Também conferido como texto.
+// Workflow publishing image. Also checked as text.
 const imagem = ler(".github/workflows/imagem.yml");
 // { job: texto do bloco }
 const jobs = Object.fromEntries(imagem.split(/^jobs:$/m)[1].split(/^  (?=[a-z]+:$)/m).slice(1).map((b) => [b.slice(0, b.indexOf(":")), b]));

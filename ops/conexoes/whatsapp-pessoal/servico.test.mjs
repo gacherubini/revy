@@ -27,7 +27,7 @@ function workspace() {
 async function montar(t, opcoes = {}) {
   const banco = await bancoDeTeste(t, { migrado: true }), raiz = workspace(), pasta = join(raiz, "fora-do-workspace");
   const sockets = [], proibidas = [];
-  // Ler nunca mexe no celular: nada de lido, recibo ou presença.
+  // Reading never touches phone: no read, receipt or presence.
   const proibido = (nome) => async () => { proibidas.push(nome); };
   const abrirSocket = async (dir) => {
     mkdirSync(dir, { recursive: true });
@@ -115,14 +115,14 @@ test("desconectar tira a conta; sem ninguém conectado o serviço sai sozinho e 
   assert.equal(existsSync(join(pasta, "servico.json")), false);
 });
 
-// --- transcrever áudio ---
+// --- transcribe audio ---
 const MIDIA = { url: "https://mmg.whatsapp.net/v/url-secreta", directPath: "/v/t62/caminho-secreto", mediaKey: "Y2hhdmUtc2VjcmV0YQ==", fileSha256: "aGFzaA==", fileEncSha256: "aGFzaDI=", segundos: 12, bytes: 20_000, mimetype: "audio/ogg; codecs=opus" };
 const FALA = "palavra-falada-no-audio";
 const SEGREDOS = [MIDIA.url, MIDIA.directPath, MIDIA.mediaKey, "chave-groq-secreta", FALA, "ana fala"];
 const audioDe = (id, extra = {}) => ({ conversa: { id: ANA, lid: null }, grupo: false, id, deMim: false, autor: { id: ANA, lid: null }, apelido: "Ana", quando: Date.now() - 1000, tipo: "áudio", texto: null, midia: MIDIA, ...extra });
 const pedaco = (n) => Buffer.alloc(n, 1);
 
-// O serviço com um `baixar` e um Groq falsos que contam as chamadas, e tudo que ele disse no log.
+// Service with fake `baixar` and Groq counting calls, and all it logged.
 async function montarAudio(t, { baixar = async function* () { yield pedaco(1000); yield pedaco(1000); }, groq = async () => ({ ok: true, json: async () => ({ text: ` ${FALA} ` }) }), ambiente = { GROQ_API_KEY: "chave-groq-secreta" }, ...resto } = {}) {
   const contas = { baixar: 0, groq: 0 }, log = [], pedidosGroq = [];
   const m = await montar(t, {
@@ -151,7 +151,7 @@ test("transcrever: ptt comum baixa, transcreve, grava na mensagem e a segunda ve
   assert.deepEqual(await transcrever("A1"), { texto: FALA, cache: true });
   assert.deepEqual(contas, { baixar: 1, groq: 1 });
   assert.deepEqual(proibidas, []);
-  // Nada foi para o disco: o workspace (e a pasta do serviço dentro dele) segue com os mesmos arquivos.
+  // Nothing went to disk: workspace (and service folder inside) keeps the same files.
   assert.deepEqual(readdirSync(raiz, { recursive: true }).sort(), antes);
 });
 

@@ -90,7 +90,7 @@ test("verTela fotografa cada tela nos dois tamanhos, sem rede nem disco", { skip
   t.after(() => { srv.closeAllConnections(); srv.close(); });
   const fora = `127.0.0.1:${srv.address().port}`;
   writeFileSync(join(p, "segredo.txt"), "SEGREDO");
-  // A página só fica verde se toda saída falhar; vermelha, se alguma passar.
+  // The page is only green if every exit fails; red, if any passes.
   writeFileSync(join(p, "design.html"), `<!doctype html><html><head><meta name="telas" content="funil,clientes">
 <style>@font-face{font-family:'Inter';src:url(fonte:inter) format('woff2')}body{margin:0;width:100vw;height:100vh;background:#fff;font-family:Inter}</style></head><body>
 <img src="http://${fora}/img"><script>

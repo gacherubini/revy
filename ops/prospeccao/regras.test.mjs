@@ -1,5 +1,5 @@
-// Port de test/regras.test.mjs, test/telefone.test.mjs e do teste de horasUteis de test/comandos.test.mjs
-// do sistema antigo de prospecção. A escada agora vem como argumento.
+// Port of test/regras.test.mjs, test/telefone.test.mjs and horasUteis test of test/comandos.test.mjs
+// of old prospecting system. Ladder now comes as argument.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {

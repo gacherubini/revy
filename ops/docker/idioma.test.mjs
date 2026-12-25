@@ -19,7 +19,7 @@ test("em inglês, com os valores no lugar", () => {
   rmSync(ws, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 });
 });
 
-// O conferir.sh roda na CI e mostra o registro quando algo falha: o que abre o painel não pode sair em idioma nenhum.
+// conferir.sh runs in CI and shows log when something fails: what opens dashboard cannot appear in any language.
 test("o conferir.sh esconde a senha e os endereços que entram, nos dois idiomas", () => {
   const texto = readFileSync(new URL("./conferir.sh", import.meta.url), "utf8");
   assert.match(texto, /grep -vE 'senha:\|password:\|\/entrar\/'/);
@@ -32,7 +32,7 @@ test("os erros da chave e do terminal, que a pessoa lê ao restaurar, têm ingl�
   for (const f of frases) assert.notEqual(noIdioma("en", f), f, f);
 });
 
-// O log do Docker guarda a primeira subida: dizer que a senha "aparece só uma vez" é falso.
+// Docker log keeps first start: saying password "appears only once" is false.
 test("nem o registro nem os guias prometem que a senha aparece uma vez só", () => {
   for (const arquivo of ["./entrada.mjs", "./idioma.mjs", "../../docs/docker.md", "../../docs/en/docker.md"]) {
     assert.doesNotMatch(readFileSync(new URL(arquivo, import.meta.url), "utf8"), /só desta vez|só uma vez|only this once|shown only once/, arquivo);

@@ -48,7 +48,7 @@ test("o servidor do molde recusa .. e symlink e serve o que está dentro", async
   const pasta = moldeCom(dir, "<html><body>oi</body></html>");
   writeFileSync(join(dir, "segredo.txt"), "s");
   writeFileSync(join(pasta, "ok.txt"), "ok");
-  try { symlinkSync(join(dir, "segredo.txt"), join(pasta, "ligado.txt")); } catch { /* sem permissão de symlink */ }
+  try { symlinkSync(join(dir, "segredo.txt"), join(pasta, "ligado.txt")); } catch { /* without symlink permission */ }
   const srv = await criarServidor(pasta, "<html>montado</html>");
   t.after(() => srv.close());
   const p = srv.address().port;
@@ -81,7 +81,7 @@ test("JavaScript desligado e rede fechada: o servidor de teste não recebe nenhu
   const pasta = moldeCom(dir, html);
   const saida = join(dir, "p.png");
   const r = await gerarPrint({ pastaMolde: pasta, dados: DADOS, saida });
-  // a imagem da hero é externa e bloqueada: sem foto carregada o filho avisa "foto"
+  // hero image is external and blocked: without loaded photo child warns "foto"
   assert.deepEqual(r, { ok: false, motivo: "foto" });
   assert.deepEqual(acessos, []);
 });

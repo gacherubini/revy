@@ -1,4 +1,4 @@
-// Trocar a conta do Claude de uma tarefa: na fila, parada pelo limite, com a etapa rodando e com o login vencido.
+// Switching a task's Claude account: queued, stopped by limit, with stage running and with expired login.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { bancoDeTeste, semBanco } from "../testes/banco-teste.mjs";
@@ -13,7 +13,7 @@ const limite = () => Object.assign(new Error("limite"), { limite: { tipo: "five_
 const semLogin = () => ({ erro: "O login do Claude expirou.", fraseDoPainel: true, semLogin: true });
 const parada = async (banco, numero) => contaParada(await lerCard(banco, numero), await (await import("./cards.mjs")).eventos(banco, numero));
 const andamentos = async (banco, numero) => (await tipos(banco, numero, "andamento")).map((e) => e.dados.texto).filter((t) => t.startsWith("Conta"));
-// Como o painel deixa uma conta nova: a pasta dela com as skills e o histórico da pessoal.
+// How the dashboard leaves a new account: its folder with skills and personal history.
 function montarCom(t, banco, mais = {}) {
   const m = montar(t, banco, { contas: CONTAS, ...mais });
   prepararPasta("trabalho", m.home);

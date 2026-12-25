@@ -32,8 +32,8 @@ test("sobra da caixa: sai o que ela criou, fica o que o git já tem, o que tem c
   por("hooks/meu.js"); por(".mcp.json", "{}"); por(".git.claude-sandbox-quarantine-c4e60b7893dc", "x"); por("notas.claude-sandbox-quarantine-c4e60b7893dc", "do agente"); rascunho();
   tirarSobrasDaCaixa(cwd, [".profile"]);
   assert.deepEqual(readdirSync(cwd).sort(), [".mcp.json", ".nojekyll", ".profile", "hooks", "notas.claude-sandbox-quarantine-c4e60b7893dc"]);
-  rascunho(); por(".claude/settings.json", "{}"); por(".claude/launch.json"); // o .claude que já existia fica, sem o que é dela
+  rascunho(); por(".claude/settings.json", "{}"); por(".claude/launch.json"); // the .claude already there stays, without what is its own
   tirarSobrasDaCaixa(cwd, [".profile", ".claude/launch.json"]);
   assert.deepEqual(readdirSync(join(cwd, ".claude")).sort(), ["launch.json", "settings.json"]);
-  tirarSobrasDaCaixa(join(cwd, "sumiu")); // não derruba o turno
+  tirarSobrasDaCaixa(join(cwd, "sumiu")); // does not bring down the turn
 });

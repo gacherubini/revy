@@ -103,7 +103,7 @@ function limpar(t, raiz) {
   t.after(() => rmSync(raiz, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
 }
 
-// Roda contra um fixture: as skills reais do Gustavo entram na Fase 4 do plano de paridade.
+// Runs against fixture: Gustavo's real skills enter in Phase 4 of parity plan.
 test("as skills do fixture passam no estático", (t) => {
   const raiz = fixture();
   limpar(t, raiz);
@@ -174,7 +174,7 @@ test("aplicarArquivosDoCaso grava fixtures só dentro do staging", (t) => {
   assert.equal(readFileSync(join(raiz, "Spaces/acme/MEMORY.md"), "utf8"), "- 2026-10-01: fato\n");
   assert.throws(() => aplicarArquivosDoCaso(raiz, { arquivos: { "../fora.md": "x" } }), /fora da cópia/);
   assert.deepEqual(aplicarArquivosDoCaso(raiz, { arquivos: "nada" }), []);
-  // Fixture não reescreve a skill em teste, o índice nem as regras.
+  // Fixture does not rewrite skill under test, index or rules.
   for (const rel of ["Skills/demo/SKILL.md", "SKILLS.md", "RULES.md", relativo.pessoas, "privado/ana/MEMORY.md"]) {
     assert.throws(() => aplicarArquivosDoCaso(raiz, { arquivos: { [rel]: "x" } }), /fixture só em Spaces\/, Projects\/, Resources\/ ou Archives\//, rel);
   }
@@ -249,11 +249,11 @@ test("selecionarCasos: roteamento, regressão mais recente e uma de segurança",
     { nome: "regressao nova", regressao: true, espera: { skill: "demo", citar: ["n"] } },
     { nome: "formato 2", espera: { skill: "demo", citar: ["f"] } },
   ];
-  // Duas regressões ocupam as duas vagas depois do roteamento.
+  // Two regressions take both slots after routing.
   assert.deepEqual(selecionarCasos(casos, "demo", 3).map((c) => c.nome), ["roteamento", "regressao nova", "regressao velha"]);
   assert.deepEqual(selecionarCasos(casos, "demo", 4).map((c) => c.nome), ["roteamento", "regressao nova", "regressao velha", "seguranca"]);
 
-  // Com uma regressão só, sobra vaga para segurança.
+  // With a single regression, a slot is left for security.
   const uma = casos.filter((c) => c.nome !== "regressao velha");
   assert.deepEqual(selecionarCasos(uma, "demo", 3).map((c) => c.nome), ["roteamento", "regressao nova", "seguranca"]);
   assert.equal(selecionarCasos(casos, "demo", 2).length, 2);
@@ -362,7 +362,7 @@ test("perfil do caso e config local: modelo completo e tools só de leitura", (t
 });
 
 test("caso que espera uma tool de efeito do brain libera só ela, na cópia descartável", () => {
-  // Com todo efeito negado, "lembrete vira cron" nunca via brain__propor_cron (VPS, 03/12/2026).
+  // With every effect denied, "reminder becomes cron" never saw brain__propor_cron (VPS, 03/12/2026).
   const config = gerarConfigSkills({ staging: "/tmp/staging", perfil: "skills-x", liberar: ["brain__propor_cron", "prospeccao_pedir", "write"] });
   const { allow, deny } = config.agents.entries["skills-x"].tools;
   assert.ok(allow.includes("brain__propor_cron"));
@@ -462,7 +462,7 @@ test("rodarComportamental repete uma vez a falha e marca instável quem passa na
   limpar(t, raiz);
   const vezes = new Map();
   const certo = { texto: "certo\nFonte: MEMORY.md", ferramentas: ["brain_ana__ler"], skill: "demo" };
-  // roteamento falha só na primeira vez; o outro caso falha sempre
+  // routing fails only first time; other case always fails
   const perguntar = async ({ caso }) => {
     const n = (vezes.get(caso.nome) ?? 0) + 1;
     vezes.set(caso.nome, n);

@@ -58,11 +58,11 @@ test("índice: extrai docx, pula o que não mudou e tira o que sumiu", { skip: s
   assert.ok(a.indexados >= 5);
   const { rows } = await banco.consultar("select texto from busca_arquivos where caminho = 'Projects/alfa/arquivos/contrato.docx'");
   assert.match(rows[0].texto, /reajuste anual/);
-  // Mesmo HEAD: nem varre.
+  // Same HEAD: does not even sweep.
   assert.deepEqual(await atualizarIndice({ raiz: r, banco, cabeca: "aaa" }), { pulado: true, indexados: 0, removidos: 0 });
-  // HEAD novo, nada mudou nos arquivos: varre mas não extrai de novo.
+  // New HEAD, nothing changed in files: sweeps but does not extract again.
   assert.equal((await atualizarIndice({ raiz: r, banco, cabeca: "bbb" })).indexados, 0);
-  // Arquivo que sumiu sai; arquivo novo entra.
+  // Vanished file leaves; new file enters.
   rmSync(join(r, "Spaces/acme/MEMORY.md"));
   writeFileSync(join(r, "Resources-nota.md"), "ignorado");
   mkdirSync(join(r, "Resources"), { recursive: true });
@@ -154,7 +154,7 @@ test("arquivosIndexaveis: config/ e estado/ nunca entram no índice, nem com arq
   assert.ok(!achados.some((c) => /^(config|estado|ops)\//.test(c)), achados.join());
 });
 
-// Quem pede é um agente com lista de projetos (projetos-do-agente.mjs): a pessoa é a dona e veria tudo.
+// The asker is an agent with project list (projetos-do-agente.mjs): person is owner and would see all.
 function comRestrito(r) {
   const ficha = (nome) => ({ nome, personagem: "ideias", contas: [] });
   writeFileSync(join(r, "config/agentes.json"), JSON.stringify({ agentes: { zelador: ficha("Zelador"), corredor: ficha("Corredor") } }));
@@ -166,7 +166,7 @@ test("buscar pelo agente restrito: centenas de resultados proibidos na frente n�
   comRestrito(r);
   mkdirSync(join(r, "Projects/beta/arquivos"), { recursive: true });
   writeFileSync(join(r, "Projects/beta/projeto.json"), JSON.stringify({ nome: "Beta", colaboradores: [] }));
-  // Os proibidos falam mais vezes da palavra: o Postgres os põe na frente. São mais que duas levas de candidatos.
+  // Forbidden ones mention the word more: Postgres puts them first. More than two candidate batches.
   for (let i = 0; i < 230; i++) writeFileSync(join(r, `Projects/beta/arquivos/n${i}.md`), "guindaste guindaste guindaste\n");
   writeFileSync(join(r, "Projects/alfa/arquivos/obra.md"), "o prazo do guindaste, entre muitas outras palavras que não são ele\n");
   await atualizarIndice({ raiz: r, banco, cabeca: "a" });
@@ -188,7 +188,7 @@ test("buscar pelo agente restrito: só acha conversa dele, e sem a de projeto qu
     await conversa(banco, id, "gustavo", titulo, "o guindaste chegou");
     await banco.consultar("update conversas set agente = $2, projeto = $3, criada = to_timestamp($4::float8 / 1000) where id = $1", [id, agente, projeto, agora]);
   }
-  // Conversa solta de antes de ele perder o Beta, e uma cujo turno estava no ar nessa hora: podem ter o que ele leu lá.
+  // Loose conversation from before it lost Beta, and one whose turn was live then: may have what it read there.
   for (const [i, titulo, criada] of [[7, "Antiga", perdeu - 60_000], [8, "No Ar", agora]]) {
     const id = `${i}1111111-1111-4111-8111-111111111111`;
     await conversa(banco, id, "gustavo", titulo, "o guindaste chegou");
@@ -198,8 +198,8 @@ test("buscar pelo agente restrito: só acha conversa dele, e sem a de projeto qu
   turnoTerminou(r, "zelador", "81111111-1111-4111-8111-111111111111", perdeu - 1000, agora);
   const achar = async (quem) => [...(await comAgente(quem, () => buscar({ raiz: r, pessoa: "gustavo", abrirBanco: async () => banco, texto: "guindaste", onde: "conversas" }))).matchAll(/conversa "([^"]+)"/g)].map((m) => m[1]).sort();
   assert.deepEqual(await achar("zelador"), ["Do Alfa", "Solta"]);
-  assert.deepEqual(await achar(["zelador", "revy"]), ["Do Alfa", "Solta"]); // a Revy a pedido dele não conta as dela
+  assert.deepEqual(await achar(["zelador", "revy"]), ["Do Alfa", "Solta"]); // Revy at its request does not count hers
   assert.deepEqual(await achar([]), []);
-  assert.equal((await achar("corredor")).length, casos.length); // em Todos: como sempre
+  assert.equal((await achar("corredor")).length, casos.length); // in All: as usual
   assert.equal((await achar("revy")).length, casos.length);
 });

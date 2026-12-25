@@ -32,7 +32,7 @@ function cenario(t) {
   writeFileSync(join(base, "molde.json"), JSON.stringify({ nomes: ["Travessa Móveis", "Travessa"], cidadeMolde: "Porto Alegre" }));
   const fotos = pastaDasFotos(agente);
   mkdirSync(fotos, { recursive: true });
-  // Unsplash: só a ficha, com o endereço da foto (hotlink); Pexels: a ficha e o .jpg baixado.
+  // Unsplash: only the record, with photo address (hotlink); Pexels: record and downloaded .jpg.
   writeFileSync(join(fotos, "unsplash-AbC123.json"), JSON.stringify({ fonte: "unsplash", id: "AbC123", url: URL_U, autor: "Ana", perfil: "https://unsplash.com/@ana", pagina: "https://unsplash.com/photos/AbC123", licenca: "Unsplash License", tamanho: { largura: 1920, altura: 1280 } }));
   writeFileSync(join(fotos, "pexels-42.jpg"), "jpg");
   writeFileSync(join(fotos, "pexels-42.json"), JSON.stringify({ fonte: "pexels", id: "42", autor: "Leo", pagina: "https://www.pexels.com/photo/42/", licenca: "Pexels License", tamanho: { largura: 1880, altura: 1253 } }));
@@ -56,19 +56,19 @@ test("montarRascunho copia a base, grava a vitrine inteira e o conteúdo, refere
   assert.deepEqual(molde.vitrine, VITRINE);
   assert.deepEqual(molde.nomes, ["Travessa Móveis", "Travessa"]);
   assert.ok(validarMolde(pasta, molde).ok);
-  // A foto do Unsplash não é copiada: o molde.json guarda o endereço e o crédito.
+  // Unsplash photo not copied: molde.json keeps address and credit.
   assert.ok(!existsSync(join(pasta, "assets", arquivoDaFoto("unsplash-AbC123"))));
   assert.deepEqual(molde.conteudo.fotos, [{ slot: "assets/hero-1600.webp", arquivo: URL_U, alt: "Rosto", credito: { nome: "Ana", perfil: "https://unsplash.com/@ana" } }]);
   assert.ok(!existsSync(join(pasta, "assets", "hero-1600.webp")), "a foto trocada da base não vai junto");
   const creditos = JSON.parse(readFileSync(join(pasta, "creditos.json"), "utf8"));
   assert.deepEqual(creditos[0], { url: URL_U, slot: "assets/hero-1600.webp", fonte: "unsplash", autor: "Ana", perfil: "https://unsplash.com/@ana", pagina: "https://unsplash.com/photos/AbC123", licenca: "Unsplash License" });
-  // O site do rascunho: texto do ramo novo, sem o showroom, com o nome do lead e a foto nova.
+  // Draft site: new trade text, without showroom, with lead name and new photo.
   const site = montarHtmlSite(readFileSync(join(pasta, "index.html"), "utf8"), { nome: "Loja Exemplo", cidade: "Canoas" }, molde);
   assert.ok(site.includes("Estética &amp; cuidado"));
   assert.ok(!site.includes("showroom"));
   assert.ok(site.includes("Loja Exemplo") && !site.includes("Travessa"));
   assert.ok(site.includes(`src="${URL_U.replaceAll("&", "&amp;")}"`));
-  // O crédito visível no rodapé, com os utm do app.
+  // Visible credit in footer, with app utm.
   assert.ok(site.includes(`<p class="fotos-credito">Fotos: <a href="https://unsplash.com/@ana?utm_source=brain_prospeccao&amp;utm_medium=referral" rel="noopener nofollow" target="_blank">Ana</a> no <a href="https://unsplash.com/?utm_source=brain_prospeccao&amp;utm_medium=referral" rel="noopener nofollow" target="_blank">Unsplash</a></p></body>`));
   assert.ok(site.includes(":root{--accent:#8A4B5C;--serif:'Fraunces', Georgia, serif}"));
   assert.equal(aplicarConteudo("x", null), "x");
@@ -117,11 +117,11 @@ test("instalarMolde põe o rascunho em config/prospeccao/moldes/<nome>/; nome qu
   assert.deepEqual(feito, { caminho: "config/prospeccao/moldes/estetica/", atualizou: false });
   const instalado = join(raiz, "config", "prospeccao", "moldes", "estetica");
   assert.ok(validarMolde(instalado, lerMolde(instalado)).ok);
-  // O molde aprovado leva o endereço e o crédito, não o arquivo da foto do Unsplash.
+  // Approved template takes address and credit, not Unsplash photo file.
   assert.equal(lerMolde(instalado).conteudo.fotos[0].arquivo, URL_U);
   assert.deepEqual(readdirSync(join(instalado, "assets")), []);
   assert.throws(() => instalarMolde({ raiz, pastaAgente: agente, dados: { nome: "estetica", pasta: r.pasta } }), (e) => e.status === 409);
-  // pasta de outro nome, traversal: recusados
+  // folder of another name, traversal: refused
   assert.throws(() => instalarMolde({ raiz, pastaAgente: agente, dados: { nome: "outro", pasta: r.pasta } }), (e) => e.status === 400);
   assert.throws(() => instalarMolde({ raiz, pastaAgente: agente, dados: { nome: "../estetica", pasta: r.pasta } }), (e) => e.status === 400);
   const r2 = montarRascunho({ raiz, pastaAgente: agente, args: { ...ARGS, atualizar: true, textos: [] } });

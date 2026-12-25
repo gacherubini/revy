@@ -1,6 +1,6 @@
-// A linha por resposta (tabela turnos) pelo plugin de verdade: um subprocesso o registra com uma api de mentira, como em
-// trace.test.mjs, e o registro de respostas vai para a memória. O que mais importa aqui: segredo, comando, caminho e texto de
-// conversa passam por todos os ganchos e nenhum chega à linha.
+// The per-reply line (turnos table) by the real plugin: a subprocess registers it with a fake api, as in
+// trace.test.mjs, and the reply record goes to memory. What matters most here: secret, command, path and conversation
+// text pass through all hooks and none reaches the line.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -12,7 +12,7 @@ import { raizDoMotor } from "../../comum/raizes.mjs";
 
 const url = (...p) => pathToFileURL(join(raizDoMotor(), "ops", ...p)).href;
 
-// `roteiro`: [gancho, ctx, evento] ou ["evento", { runId, stream, data }]. Devolve as linhas da memória. `semMemoria`: sem banco.
+// `roteiro`: [hook, ctx, event] or ["evento", { runId, stream, data }]. Returns the memory lines. `semMemoria`: no database.
 function rodar(t, roteiro, { semMemoria = false } = {}) {
   const ws = mkdtempSync(join(tmpdir(), "plugin-turnos-"));
   t.after(() => rmSync(ws, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));

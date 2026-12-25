@@ -68,7 +68,7 @@ test("montarPluginDoMotor: plugin só com as pedidas; lista vazia apaga e devolv
   assert.equal(JSON.parse(readFileSync(join(destino, ".claude-plugin", "plugin.json"), "utf8")).name, NOME_DO_PLUGIN);
   assert.deepEqual(readdirSync(join(destino, "skills")).sort(), ["grilling", "ponytail"]);
   assert.ok(existsSync(join(destino, "skills", "grilling", "LICENSE")));
-  // Refeito na etapa seguinte: a que saiu da lista some.
+  // Redone on next stage: the one out of list vanishes.
   montarPluginDoMotor(["to-spec"], destino);
   assert.deepEqual(readdirSync(join(destino, "skills")), ["to-spec"]);
   assert.equal(montarPluginDoMotor([], destino), null);

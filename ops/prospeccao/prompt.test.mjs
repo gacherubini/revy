@@ -24,14 +24,14 @@ test("prompt do agente: a decisão da proposta é no cartão; aprovação nunca 
   assert.match(p, /Opções de ajuste podem/);
   assert.match(p, /Nunca diga que o dono está vendo algo que você não consegue conferir/);
   assert.match(p, /"Ver a prévia"/);
-  // Molde: sem molde parecido, o agente cria um, manda olhar a prévia e nunca diz que ficou bonito sem o dono ver.
+  // Template: without similar template, agent creates one, asks to look at preview and never says it looks nice without owner seeing.
   assert.match(p, /crie um com rascunho_molde/);
   assert.match(p, /Você não vê a prévia: nunca diga que ficou bonita/);
   assert.match(p, /UNSPLASH_ACCESS_KEY ou PEXELS_API_KEY/);
   assert.match(p, /chame rascunho_nicho de novo com esse molde/);
 });
 
-// ---- N9: o prompt da rodada de respostas ----
+// ---- N9: reply round prompt ----
 import { readFileSync, readdirSync } from "node:fs";
 import { bancoDeTeste, semBanco } from "../testes/banco-teste.mjs";
 import { PROSPECCAO_PADRAO } from "./config.mjs";

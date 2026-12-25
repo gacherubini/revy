@@ -104,7 +104,7 @@ test("Apresentações: sem conta e sem rotina, e o agente que não é a Revy tem
   assert.ok(!entrada.tools.deny.includes("brain_ana__*"));
   assert.ok(!entrada.tools.deny.some((t) => /guardar_design|design_do_exemplo|gerar_arquivo/.test(t)));
   assert.equal(entrada.tools.fs.workspaceOnly, true);
-  // a skill vem do motor pelo mesmo `ler` que qualquer agente usa
+  // the skill comes from the engine by the same `ler` any agent uses
   const { ler } = await import("../empresa/brain.mjs");
   const raiz = mkdtempSync(join(tmpdir(), "skill-"));
   assert.match(ler(raiz, "ana", "Skills/gerar-arquivo/apresentacao.md"), /^# apresentacao/);

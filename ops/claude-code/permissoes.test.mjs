@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { TIMEOUT_DO_HOOK_S } from './aprovacao-espera.mjs';
 import { configuracaoDaConferencia, configuracaoDoAgenteProspeccao, configuracaoDaSessao, configuracaoDaRotina, prefixoDoHookDaRotina, configuracaoRestrita, INTERNAS, NAVEGADOR_NEGADO, regraNega, regraPermite, soLeituraEm } from './permissoes.mjs';
 
-// Fixture do cliente do dono: o caixa-de-ferramentas é o repo só leitura (config/cliente.json, repos.soLeitura).
+// Owner client fixture: caixa-de-ferramentas is the read-only repo (config/cliente.json, repos.soLeitura).
 const hook = { node: '/usr/bin/node', script: '/srv/brain/ops/claude-code/trava-hook.mjs', soLeitura: ['AcmeLabs/caixa-de-ferramentas'] };
 
 test('caixa-de-ferramentas: as regras de deny sozinhas (sem o hook) recusam escrita, push e todo gh', () => {
@@ -62,7 +62,7 @@ test('ajudantes: Agent no allow e o hook dos ajudantes antes e depois, na escrit
     assert.ok(!sem.permissions.allow.includes('Agent'));
     assert.ok(!sem.hooks?.PreToolUse?.some((h) => h.matcher === 'Agent|Task') && !sem.hooks?.PostToolUse);
   }
-  // O só leitura continua com a trava do Bash junto.
+  // Read only keeps the Bash lock together.
   assert.ok(configuracaoDaSessao({ ...hook, ajudantes, reposDir: '/r' }).hooks.PreToolUse.some((h) => h.matcher === 'Bash'));
 });
 
@@ -148,7 +148,7 @@ test("caixa-de-ferramentas liberado: Bash livre, ambiente inteiro, sem hook", ()
   assert.deepEqual(c.permissions.allow, ['Read', 'Glob', 'Grep', 'Edit', 'Write', 'Bash']);
   assert.deepEqual(c.permissions.deny, []);
   assert.equal(c.hooks, undefined);
-  // idêntica à liberada de qualquer outro repo
+  // identical to the released one of any other repo
   assert.deepEqual(c, configuracaoDaSessao({ repoTravado: false, escrita: true, ...hook, reposDir: '/home/g/repos' }));
 });
 
@@ -204,7 +204,7 @@ test('conexões: sem aprovacao lança; com ela o hook entra nos dois modos, cobr
     assert.deepEqual(hooks.PostToolUseFailure, [{ matcher: h.matcher, hooks: [{ type: 'command', command: h.hooks[0].command.replace(' || exit 2', '') }] }], 'a chamada que falhou acerta o registro de uso');
     assert.equal(hooks.PreToolUse.some((x) => x.matcher === 'Bash'), !escrita, 'o hook do Bash segue só no modo restrito');
   }
-  // sem conexões: nada muda (sem hook no modo liberado)
+  // without connections: nothing changes (no hook in released mode)
   assert.equal(configuracaoDaSessao({ ...base, conexoes: [], escrita: true }).hooks, undefined);
 });
 
@@ -223,7 +223,7 @@ test('configuracaoDaRotina nunca libera Edit/Write nem push, nem o token, a web 
 
 test('configuracaoDaRotina: só Bash em allow, leitura de segredo negada, config do workspace negada', () => {
   const s = configuracaoDaRotina({ node: '/usr/bin/node', hook: '/srv/ops/claude-code/rotina-hook.mjs', args: ARGS });
-  assert.deepEqual(s.permissions.allow, ['Bash']); // Read/Glob/Grep valem só no cwd e nos --add-dir
+  assert.deepEqual(s.permissions.allow, ['Bash']); // Read/Glob/Grep only count in cwd and --add-dir
   for (const r of ['Read(//**/.env)', 'Read(//**/.claude/**)', 'Read(//**/.claude-contas/**)', 'Read(//**/.ssh/**)', 'Read(//srv/ws/config/**)']) assert.ok(s.permissions.deny.includes(r), r);
   for (const c of ['cat /srv/ws/.env', 'cat .env', 'grep x ~/.ssh/id_ed25519', 'cat ~/.claude-contas/a/creds', 'cat /srv/ws/config/pessoas.json']) assert.equal(regraNega(s.permissions.deny, c), true, c);
   assert.equal(regraNega(s.permissions.deny, 'grep -rn process.env src'), false, 'a palavra env no código passa');
@@ -232,11 +232,11 @@ test('configuracaoDaRotina: só Bash em allow, leitura de segredo negada, config
 
 test('configuracaoDaRotina: Read de segredo do servidor negado também na forma ~ (defesa em profundidade do --restricted)', () => {
   const { deny } = configuracaoDaRotina({ node: 'n', hook: 'h', args: ARGS }).permissions;
-  // As regras de Read valem para Glob e Grep (sonda de 15 dez, Claude Code 2.1.347): uma lista só.
+  // Read rules count for Glob and Grep (probe of 15 Dec, Claude Code 2.1.347): a single list.
   for (const r of ['Read(//proc/**)', 'Read(//dev/fd/**)', 'Read(~/.config/gh/**)', 'Read(//**/.config/gh/**)', 'Read(//**/GitHub CLI/**)', 'Read(~/.ssh/**)', 'Read(//**/.ssh/**)',
     'Read(~/.git-credentials)', 'Read(//**/.git-credentials)', 'Read(~/.netrc)', 'Read(//**/.netrc)', 'Read(~/.claude/**)', 'Read(~/.claude-contas/**)', 'Read(//**/.env)']) assert.ok(deny.includes(r), r);
   for (const c of ['cat ~/.git-credentials', 'cat /home/u/.netrc', 'grep -r x /dev/fd/3']) assert.equal(regraNega(deny, c), true, c);
-  // nenhuma regra torta (o Claude Code ignora a regra que não entende): Tool(...) com conteúdo, ou o nome solto
+  // no crooked rule (Claude Code ignores a rule it does not understand): Tool(...) with content, or the loose name
   for (const r of deny) assert.match(r, /^[A-Za-z]+(\(.+\))?$/, r);
 });
 
@@ -246,7 +246,7 @@ test('configuracaoDaRotina: o hook PreToolUse de Bash cita tudo com aspa simples
   assert.equal(h.matcher, 'Bash');
   assert.deepEqual(h.hooks, [{ type: 'command', command: `env -u GH_TOKEN -u GITHUB_TOKEN '/usr/bin/node' '/srv/rotina-hook.mjs' --raiz '/srv/ws' --entrada 'gustavo' --sessao '${ARGS.sessao}' --cron 'rev-1' --cwd '/srv/base' --cabeca '/srv/cab' --repo 'a/b' --pr '530' || exit 2`, timeout: TIMEOUT_DO_HOOK_S }]);
   assert.deepEqual(s.hooks.PostToolUseFailure, [{ matcher: 'Bash', hooks: [{ type: 'command', command: h.hooks[0].command.replace(' || exit 2', '') }] }]);
-  // opcionais ausentes não viram argumento
+  // absent optionals do not become argument
   assert.doesNotMatch(configuracaoDaRotina({ node: 'n', hook: 'h', args: ARGS }).hooks.PreToolUse[0].hooks[0].command, /--cabeca|--repo|--pr/);
 });
 
@@ -265,7 +265,7 @@ test('configuracaoDaRotina: o hook roda sem GH_TOKEN nem GITHUB_TOKEN (sh de ver
 test('configuracaoDaRotina: valor com $(...), crase, ; exit 0 # ou aspa simples não escapa da aspa', () => {
   for (const v of ['$(touch x)', '`id`', "'; exit 0 #", "a'b", '"; exit 0 #', '$HOME']) {
     const cmd = configuracaoDaRotina({ node: 'n', hook: 'h', args: { ...ARGS, cron: v } }).hooks.PreToolUse[0].hooks[0].command;
-    // Lê como o sh lê: o valor sai inteiro como UM argumento e nada mais roda.
+    // Read as sh reads: the value comes whole as ONE argument and nothing else runs.
     const r = spawnSync('sh', ['-c', cmd.replace(/^env -u GH_TOKEN -u GITHUB_TOKEN 'n' 'h' /, 'printf "%s\\n" ').replace(/ \|\| exit 2$/, '')], { encoding: 'utf8' });
     const linhas = r.stdout.split('\n');
     assert.equal(linhas[linhas.indexOf('--cron') + 1], v, v);

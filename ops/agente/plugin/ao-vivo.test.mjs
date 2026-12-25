@@ -1,7 +1,7 @@
-// Texto ao vivo pelo gateway (DeepSeek, Ember e qualquer modelo no OpenClaw): o plugin ouve api.runtime.events.onAgentEvent e
-// os eventos `assistant` (o acumulado da mensagem em `data.text`) viram `parcial` nos passos antes do fim. O texto escrito antes
-// de uma tool vira "texto entre passos" uma vez só, e nada sai depois do `fim`. Mesmo molde de trace.test.mjs: um subprocesso
-// registra o plugin com uma api de mentira, que também guarda quem ouve os eventos do gateway.
+// Live text via gateway (DeepSeek, Ember and any model on OpenClaw): the plugin listens to api.runtime.events.onAgentEvent and
+// `assistant` events (accumulated message in `data.text`) become `parcial` in steps before the end. Text written before
+// a tool becomes "text between steps" once, and nothing comes out after `fim`. Same mold as trace.test.mjs: a subprocess
+// registers the plugin with a fake api, which also keeps who listens to gateway events.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -15,9 +15,9 @@ import { criarParciais } from "../passos.mjs";
 const PLUGIN = pathToFileURL(join(raizDoMotor(), "ops", "agente", "plugin", "index.js")).href;
 const PASSOS = pathToFileURL(join(raizDoMotor(), "ops", "agente", "passos.mjs")).href;
 
-// `roteiro`: [gancho, ctx, evento] ou ["evento", { runId, stream, data }] (o que o gateway publica) ou ["ler", rótulo, sessão?]
-// (guarda o que o painel leria naquela hora: lerPassos desde 0, com o parcial no fim; sem sessão, "sessao-viva").
-// ["cru", runId, pedaço]: o pedaço cru que o stream remendado do modelo entrega (TEXTO_CRU). ["dormir", ms] espera.
+// `roteiro`: [hook, ctx, event] or ["evento", { runId, stream, data }] (what the gateway publishes) or ["ler", label, session?]
+// (keeps what the dashboard would read then: lerPassos from 0, with partial at end; without session, "sessao-viva").
+// ["cru", runId, piece]: the raw piece the patched model stream delivers (TEXTO_CRU). ["dormir", ms] waits.
 function rodar(t, roteiro) {
   const ws = mkdtempSync(join(tmpdir(), "plugin-ao-vivo-"));
   t.after(() => rmSync(ws, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
@@ -63,12 +63,12 @@ test("gateway: o texto cresce em `parcial` antes do fim; o de antes da tool vira
     ["dormir", 200], escreveu("Vou ler o USER.md."), ["ler", "antesDaTool"],
     ["before_tool_call", CTX, tool], ["ler", "naTool"],
     ["after_tool_call", CTX, tool],
-    // A 2026.9.6 dá o llm_output da volta com tool depois da tool: o mesmo texto não entra de novo.
+    // 2026.9.6 gives llm_output of a tool turn after the tool: the same text does not enter again.
     ["llm_output", CTX, comTool],
     ["llm_input", CTX],
     escreveu("Pronto:"), ["dormir", 200], escreveu("Pronto: li o USER.md"), ["ler", "final"],
     ["agent_end", CTX, { success: true, messages: [] }],
-    // Evento atrasado depois do fim do turno: não pode virar parcial que a próxima pergunta veria.
+    // Late event after turn end: cannot become a partial the next question would see.
     escreveu("Pronto: li o USER.md e está tudo certo."),
     ["llm_output", CTX, final],
     escreveu("sobra depois do fim"),
@@ -117,11 +117,11 @@ test("gateway: modelo que pensa (DeepSeek, Ember) mostra o raciocínio ao vivo e
     ["dormir", 200], ["cru", "r1", "ler o <thi"], ["ler", "tagPelaMetade"],
     ["dormir", 200], ["cru", "r1", "arquivo."], ["ler", "antesDaTool"],
     ["before_tool_call", CTX, tool], ["after_tool_call", CTX, tool],
-    // A volta seguinte (o llm_input não vem de novo na 2026.9.6) começa o texto do zero.
+    // The next turn (llm_input does not come again in 2026.9.6) starts text from zero.
     ["dormir", 200], pensou("Agora respondo"), ["dormir", 200], ["cru", "r1", "Pronto."], ["ler", "segunda"],
     ["cru", "r-outro", "de outro run"], ["ler", "outro"],
     ["agent_end", CTX, { success: true, messages: [] }], ["dormir", 1700],
-    // Turno de modelo que não pensa: o texto ao vivo vem pelo `assistant`, limpo; o cru não vira parcial.
+    // Non-thinking model turn: live text comes via `assistant`, clean; raw does not become partial.
     ["llm_input", { ...CTX, runId: "r2" }], ["cru", "r2", "sem pensar"], ["ler", "semPensar"],
   ]);
   assert.deepEqual(parciais(lidas.pensando), [["", "Vou ver"]], "o raciocínio aparece antes do texto");

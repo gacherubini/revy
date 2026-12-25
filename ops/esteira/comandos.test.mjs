@@ -69,7 +69,7 @@ test("binarioExiste pergunta uma vez por binário e guarda a resposta enquanto o
   assert.equal(binarioExiste("cmd-cache-falta", { rodar }), false);
   assert.equal(binarioExiste("cmd-cache-falta", { rodar }), false);
   assert.deepEqual(chamadas, ["cmd-cache-tem", "cmd-cache-falta"]);
-  // O dono leu o aviso e instalou: um minuto depois a pergunta é feita de novo; o que já tinha não volta a ser perguntado.
+  // The owner read the notice and installed: a minute later the question is asked again; what was there is not asked again.
   const depois = () => Date.now() + 61_000;
   assert.equal(binarioExiste("cmd-cache-falta", { rodar: () => ({ status: 0 }), agora: depois }), true);
   binarioExiste("cmd-cache-tem", { rodar, agora: depois });
@@ -121,12 +121,12 @@ test("desde a última checagem verde: só os testes do que mudou depois dela; na
   writeFileSync(join(p, "LEIA.md"), "2"); g("commit", "-q", "-am", "ticket 2");
   assert.deepEqual(testesDaMudanca(p, { desde: verde }), []);
   assert.deepEqual(detectarComandos(p, { tem: sim, desde: verde }), { nadaLigado: true, preparo: "", origem: "package.json" });
-  // Sem o desde (último ticket, QA), o card inteiro: o teste do ticket 1 volta.
+  // Without desde (last ticket, QA), the whole card: ticket 1's test returns.
   assert.equal(detectarComandos(p, { tem: sim }).checagem, "node --test --test-concurrency=2 s/equipe-layout.test.mjs");
   writeFileSync(join(p, "a/espera.mjs"), "2");
   assert.deepEqual(testesDaMudanca(p, { desde: verde }), ["a/espera.test.mjs"]);
   assert.equal(detectarComandos(p, { tem: sim, desde: verde }).checagem, "node --test --test-concurrency=2 a/espera.test.mjs");
-  // Commit fora da história do HEAD, ou que nem é sha: vale a comparação com a branch padrão.
+  // A commit outside HEAD history, or not even a sha: comparison with default branch applies.
   assert.deepEqual(testesDaMudanca(p, { desde: "0123456789abcdef0123456789abcdef01234567" }), ["a/espera.test.mjs", "s/equipe-layout.test.mjs"]);
   assert.deepEqual(testesDaMudanca(p, { desde: "--output=x" }), ["a/espera.test.mjs", "s/equipe-layout.test.mjs"]);
 });
@@ -187,7 +187,7 @@ test("comandosDoCard repassa o spec ao detectar", () => {
   assert.deepEqual(vistas, [{ spec: "Testes: `make test`" }]);
 });
 
-// Um repo com a branch `card` a partir da main; `mudar` são os arquivos que o card mexeu.
+// A repo with the `card` branch from main; `mudar` are the files the card touched.
 function repoDoCard(arquivos, mudar) {
   const p = pasta({ "package.json": PKG, ...arquivos });
   const git = (...a) => { const r = spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@x.invalid", "-c", "commit.gpgsign=false", "-c", "core.autocrlf=false", ...a], { cwd: p, encoding: "utf8" }); assert.equal(r.status, 0, r.stderr); return r.stdout; };

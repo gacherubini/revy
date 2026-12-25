@@ -1,5 +1,5 @@
-// A ponte do Telegram para o painel: quem vai (só o dono, só agente que trabalha no painel com o módulo ligado), o arquivo
-// do canal e a entrega, que nunca lança e devolve null para o gateway seguir como antes.
+// Telegram to dashboard bridge: who goes (only owner, only agent working on dashboard with module on), channel
+// file and delivery, which never throws and returns null so gateway goes on as before.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";

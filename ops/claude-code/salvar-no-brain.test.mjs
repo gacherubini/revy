@@ -1,5 +1,5 @@
-// O trabalho da conversa chega ao brain mesmo com erro antigo na main; o que ela mesma quebrou barra, e a pessoa ouve uma frase que
-// entende, uma vez. Git, lint e ciclo de verdade; só os testes do workspace (skills:teste e npm test) são falsos.
+// The conversation work reaches the brain even with an old error on main; what it broke itself blocks, and the person hears a sentence they
+// understand, once. Real git, lint and cycle; only workspace tests (skills:teste and npm test) are fake.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -21,7 +21,7 @@ const commita = (raiz, msg = "x") => { git(raiz, "add", "-A"); git(raiz, "commit
 const JARGAO = /lint|merge|brain|branch|commit|main|juntei|index/i;
 const LER = ["RULES", "MEMORY"];
 
-// Um workspace sem erro de lint, dois projetos (obra e loja) e um agente inventado que só vê a obra (`restrito: false`: vê tudo).
+// A workspace without lint error, two projects (obra and loja) and an invented agent seeing only obra (`restrito: false`: sees all).
 function brain(t, { restrito = true, velho = true } = {}) {
   const tmp = mkdtempSync(join(tmpdir(), "salvar-"));
   t.after(() => rmSync(tmp, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 }));
@@ -39,7 +39,7 @@ function brain(t, { restrito = true, velho = true } = {}) {
   grava(raiz, "config/identidade-git.json", JSON.stringify({ padrao: { nome: "ana", email: "ana@exemplo.invalid" }, repos: {} }));
   for (const nome of ["Obra", "Loja"]) criarProjeto(raiz, { nome, descricao: "", icone: "", cor: "#112233", colaboradores: [], instrucoes: "" });
   assert.equal(lint(raiz).contagem.erros, 0, "o workspace do teste nasce sem erro");
-  // O caso de 23 dez: a pasta de um card, gravada pela esteira sem índice nenhum.
+  // The 23 Dec case: a card folder, written by the pipeline without any index.
   if (velho) grava(raiz, "Projects/loja/esteira/27-botao/spec.md", "S\n");
   commita(raiz, "base");
   if (restrito) { definirAcesso(raiz, "zelador", ["obra"]); commita(raiz, "regra"); }
@@ -109,13 +109,13 @@ test("erro que a conversa trouxe barra: a frase é de gente, sai uma vez, e o ag
   assert.match(f.tecnico, new RegExp(`lint: Projects/obra/plano\\.md:1.*branch ${p.branch}\\.$`)); assert.match(f.detalhe, /nao-ha\.md` não existe/);
   assert.doesNotMatch(`${f.tecnico}${f.detalhe}`, /loja/, "o erro antigo não entra no relato");
   assert.equal(naMain(raiz).includes("Projects/obra/plano.md"), false); assert.ok(!git(raiz, "show", `${p.branch}:Projects/obra/_indice.md`).includes("plano.md"), "com outro erro no meio, o índice fica para depois");
-  // Turnos seguintes: tenta de novo calado, e o agente sabe o que falta.
+  // Following turns: tries again silently, and the agent knows what is missing.
   p = await preparar(); assert.match(p.aviso, /ainda não entrou no brain[\s\S]*Projects\/obra\/plano\.md:1: `Projects\/obra\/nao-ha\.md` não existe/);
   const g = await fechar(); assert.deepEqual([g.juntou, g.erro, g.tecnico], [false, undefined, undefined]); assert.ok(g.detalhe);
-  // Outra coisa quebrou: fala de novo. Consertou uma das duas: não.
+  // Something else broke: speaks again. Fixed one of the two: no.
   grava(p.cwd, "Projects/obra/custos.md", "Ver `Projects/obra/sumiu.md`.\n"); assert.ok((await fechar()).erro);
   grava(p.cwd, "Projects/obra/custos.md", "Tudo certo.\n"); assert.equal((await fechar()).erro, undefined);
-  // Consertado: entra tudo, com as linhas do índice, e a conversa esquece o aviso.
+  // Fixed: everything enters, with index lines, and the conversation forgets the notice.
   grava(p.cwd, "Projects/obra/plano.md", "Plano.\n");
   assert.equal((await fechar()).juntou, true);
   assert.deepEqual(["Projects/obra/plano.md", "Projects/obra/custos.md"].filter((x) => !naMain(raiz).includes(x)), []);
@@ -131,7 +131,7 @@ test("parado por outra causa: quando ela some, a mensagem seguinte leva tudo, me
   const f = await fechar(); assert.equal(f.juntou, false); entendida(f.erro);
   await preparar(); assert.equal((await fechar()).erro, undefined, "a mesma causa não se repete");
   falharCom(() => null);
-  // A main foi limpa à mão enquanto isso, e o agente pôs a linha dele no índice (o que houve em produção).
+  // Meanwhile main was cleaned by hand, and the agent put its line in the index (what happened in production).
   for (const d of ["Projects/loja/esteira", "Projects/loja/esteira/27-botao"]) grava(raiz, `${d}/_indice.md`, `# x\n\n- \`${d.endsWith("botao") ? "spec.md" : "27-botao/"}\`\n`);
   writeFileSync(join(raiz, "Projects/loja/_indice.md"), `${ler(raiz, "Projects/loja/_indice.md")}- \`esteira/\`\n`); commita(raiz, "index");
   assert.equal(lint(raiz).contagem.erros, 0);

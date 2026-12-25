@@ -64,7 +64,7 @@ test('login direto: tool sem readOnlyHint true sai como acao_<nome>; a de leitur
   assert.match(lista[0].description, /^Somente leitura\./);
   assert.ok(lista[2].description.startsWith('Ação com efeito: pede o "sim" da pessoa antes.'));
   assert.equal(lista[2].annotations.readOnlyHint, false);
-  // registro antigo (só leituras): escritas ficam de fora
+  // old record (reads only): writes stay out
   const antigo = criarLeituras({ tools: ['ler_pagina'], rpc });
   assert.deepEqual((await antigo.listar()).map(t => t.name), ['ler_pagina']);
 });
@@ -75,7 +75,7 @@ test('login direto: chamar acao_x repassa x ao app; nome fora da lista é recusa
   const l = criarLeituras({ tools: ['ler_pagina', 'acao_apagar', 'acao_sem_nota'], rpc });
   assert.equal((await l.executar('acao_apagar', {})).content[0].text, 'ok apagar');
   assert.equal((await l.executar('ler_pagina', {})).content[0].text, 'ok ler_pagina');
-  // sem burlar por renomeação: leitura chamada com acao_, escrita sem acao_, nome desconhecido
+  // no bypass by renaming: read called with acao_, write without acao_, unknown name
   for (const n of ['acao_ler_pagina', 'apagar', 'sem_nota', 'acao_inexistente', 'acao_acao_apagar', 'buscar']) await assert.rejects(l.executar(n, {}), /não permitida/, n);
 });
 

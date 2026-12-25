@@ -77,7 +77,7 @@ test("tempo esgotado no card ou na base nunca é desculpado", () => {
   const t = { saida: "tempo esgotado", assinatura: "tempo esgotado", fase: "checagem" };
   assert.equal(falhaSoDaBase(t, { ok: false, saida: "tempo esgotado", assinatura: "tempo esgotado" }), false);
   assert.equal(falhaSoDaBase(t, { ok: false, saida: "not ok 1 - a", assinatura: "x" }), false);
-  // A saída traz o que já tinha rodado: a falha que está nela não desculpa o que nem chegou a rodar.
+  // The output carries what had already run: a failure in it does not excuse what did not even get to run.
   const comSaida = { ok: false, saida: "# Subtest: a.test.mjs\n    not ok 1 - a\n# fail 1\ntempo esgotado", assinatura: "tempo esgotado", fase: "checagem", comando: "node --test a.test.mjs" };
   assert.equal(falhaSoDaBase(comSaida, { ok: false, saida: "not ok 1 - a", assinatura: "x" }), false);
   assert.equal(comandoParaRepetir(comSaida), null);
@@ -160,7 +160,7 @@ test("rodarNaBase: o primeiro card cancela, o segundo ainda recebe a base; o can
   assert.deepEqual(await p2, { ok: false, saida: "not ok 1 - a", assinatura: "s", fase: undefined });
   assert.equal(sinais.length, 1);
   assert.ok(sinais[0] !== um.signal && sinais[0] !== dois.signal && !sinais[0].aborted, "a execução compartilhada tem o sinal dela, que só cai sem ninguém esperando");
-  // card já cancelado nem espera
+  // an already cancelled card does not even wait
   const tres = new AbortController(); tres.abort();
   assert.equal(await rodarNaBase({ ...args, sinal: tres.signal }), null);
 });
@@ -203,11 +203,11 @@ test("rodarNaBase com arquivos: roda na base só os que falharam, um por vez, pr
   assert.deepEqual(vistos, [{ checagem: "node --test --test-concurrency=2 a.test.mjs", preparo: "npm ci" }]);
   assert.equal(r.ok, false);
   assert.deepEqual(testesQueFalharam(r.linhasDeFalha), ["velho a.test.mjs"]);
-  // De novo, com mais um arquivo: o a vem do que foi guardado, só o b roda.
+  // Again, with one more file: a comes from what was stored, only b runs.
   const r2 = await rodarNaBase({ repoDir: repo, ref: "HEAD", comando, preparo: "npm ci", rodar, arquivos: ["a.test.mjs", "b.test.mjs"] });
   assert.deepEqual(vistos.slice(1), [{ checagem: "node --test --test-concurrency=2 b.test.mjs", preparo: "npm ci" }]);
   assert.deepEqual(testesQueFalharam(r2.linhasDeFalha), ["velho a.test.mjs", "velho b.test.mjs"]);
-  // Só arquivo novo: nada roda.
+  // Only a new file: nothing runs.
   assert.equal(await rodarNaBase({ repoDir: repo, ref: "HEAD", comando, preparo: "npm ci", rodar, arquivos: ["novo.test.mjs"] }), null);
   assert.equal(vistos.length, 2);
 });
@@ -227,8 +227,8 @@ test("rodarNaBase com arquivos: o preparo quebrado na base para a fila e não é
   assert.equal(n, 3, "o estouro roda de novo na próxima");
 });
 
-// 21 dez 2026: a base do card 21 seguiu 20 min depois do Parar. Sem ninguém mais esperando, a execução compartilhada para: o teste
-// morre e a worktree da base sai. Com o comando inteiro e com os arquivos um por vez.
+// 21 Dec 2026: card 21 base went on 20 min after Stop. With nobody else waiting, the shared run stops: the test
+// dies and the base worktree leaves. With the whole command and with files one at a time.
 test("rodarNaBase: o último card que desiste para a execução da base; o resultado parado não fica no cache", async (t) => {
   const repo = repoTmp(t);
   for (const arquivos of [[], ["a.test.mjs"]]) {
@@ -249,7 +249,7 @@ test("rodarNaBase: o último card que desiste para a execução da base; o resul
     dois.abort();
     assert.equal(await p2, null);
     assert.equal(vistos[0].sinal.aborted, true, "ninguém espera: a base para");
-    // A próxima falha roda a base de novo (o parado não ficou guardado).
+    // The next failure runs the base again (the stopped one was not stored).
     const tres = new AbortController();
     const p3 = rodarNaBase({ ...args, sinal: tres.signal });
     const ate3 = Date.now() + 5000;
@@ -266,7 +266,7 @@ test("repo cuja branch padrão é a master: busca e compara com origin/master, n
   const origem = join(p, "origem"), clone = join(p, "clone");
   mkdirSync(origem); g(origem, "init", "-q", "-b", "master"); writeFileSync(join(origem, "a.test.mjs"), "1\n"); g(origem, "add", "-A"); g(origem, "commit", "-qm", "a");
   g(p, "clone", "-q", origem, clone);
-  // A master anda no GitHub depois do clone: só o fetch dela mostra o commit novo.
+  // master moves on GitHub after the clone: only its fetch shows the new commit.
   writeFileSync(join(origem, "a.test.mjs"), "2\n"); g(origem, "commit", "-qam", "b");
   let visto = null;
   const r = await rodarNaBase({ repoDir: clone, ref: "origin/master", comando: "npm test", buscar: true, rodar: async ({ cwd }) => { visto = readFileSync(join(cwd, "a.test.mjs"), "utf8").trim(); return { ok: false, saida: "not ok 1 - a", assinatura: "x" }; } });

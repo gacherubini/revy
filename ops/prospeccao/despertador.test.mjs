@@ -30,8 +30,8 @@ test('terminou ok devolve quem saiu dos pendentes (quem escreveu no meio fica)',
 })
 
 const J = '5551999998888@s.whatsapp.net'
-const TERCA_10H = Date.UTC(2026, 9, 27, 13, 0) // terça, 10h em SP
-const DOMINGO_23H = Date.UTC(2026, 10, 2, 2, 0) // domingo, 23h em SP
+const TERCA_10H = Date.UTC(2026, 9, 27, 13, 0) // Tuesday, 10h in SP
+const DOMINGO_23H = Date.UTC(2026, 10, 2, 2, 0) // Sunday, 23h in SP
 const em = (ms, s) => new Date(ms + s * 1000)
 const SIL = { silencioMs: 15_000 }
 

@@ -5,7 +5,7 @@ import { BINARIO, DICA_LOGIN_APP, estadoDoClaude, executarSimples, versaoDoClaud
 test('BINARIO: CLAUDE_BIN manda; senão o instalador oficial em ~/.local/bin; senão o do PATH', () => {
   const home = '/home/g';
   assert.equal(BINARIO({ CLAUDE_BIN: ' /opt/claude ' }, { home, existe: () => true }), '/opt/claude');
-  // a unit do painel não tem ~/.local/bin no PATH (visto na VPS em 30 nov 2026)
+  // the dashboard unit lacks ~/.local/bin on PATH (seen on VPS 30 Nov 2026)
   assert.equal(BINARIO({}, { home, existe: (p) => p === '/home/g/.local/bin/claude' }), '/home/g/.local/bin/claude');
   assert.equal(BINARIO({}, { home, existe: () => false }), 'claude');
 });
@@ -69,7 +69,7 @@ test('executarSimples: com a pasta de uma conta, o CLAUDE_CODE_OAUTH_TOKEN do pa
   t.after(() => { if (antes === undefined) delete process.env.CLAUDE_CODE_OAUTH_TOKEN; else process.env.CLAUDE_CODE_OAUTH_TOKEN = antes; });
   const script = 'process.stdout.write(process.env.CLAUDE_CODE_OAUTH_TOKEN ?? "nada")';
   assert.equal((await executarSimples(process.execPath, ['-e', script], { env: { CLAUDE_CONFIG_DIR: '/h/.claude-contas/trabalho' } })).stdout, 'nada');
-  // A pessoal (sem pasta própria) segue com o ambiente do painel como antes.
+  // The personal one (no own folder) goes with the dashboard environment as before.
   assert.equal((await executarSimples(process.execPath, ['-e', script])).stdout, 'token-do-painel');
 });
 

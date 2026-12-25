@@ -73,7 +73,7 @@ test("como se entra depois de subir: bilhete enquanto ninguém entrou, código c
   assert.notDeepEqual(ver().provas, a.provas, "cada subida tem o seu");
   const b = ver({ dominio: "painel.exemplo.com" }), [, codigo] = /^crie a sua conta: https:\/\/painel\.exemplo\.com\/entrar\/criar#([0-9A-Z-]{14})   \(vale 24 horas; para outro: .* entrar --codigo\)$/.exec(b.linhas[0]);
   assert.deepEqual(b.provas, { REVY_CODIGO_INICIAL: `${hashDaProva(normalizarCodigo(codigo))}.${agora + 24 * 60 * MIN}` });
-  // Alguém já entrou sem senha: nada de endereço novo no registro.
+  // Someone already entered without password: no new address in log.
   mkdirSync(join(ws, "estado", "conexoes"), { recursive: true }); writeFileSync(arquivoConexao(ws, "sessoes-painel"), "{}");
   assert.deepEqual(ver(), { linhas: ["para entrar: docker compose exec -u root revy revy entrar"], provas: {} });
   criarConta(ws, dono, { usuario: "Ana@Exemplo.com", senha: "uma-senha-boa" });
@@ -116,7 +116,7 @@ test("na demo a dona é a da história, diga o que disser REVY_DONO", async (t) 
   assert.equal(await prepararWorkspace(join(pasta(t), "brain"), { env: { REVY_DEMO: "1", REVY_DONO: "Ana" }, senhaDoBanco: "x" }), "marina");
 });
 
-// O erro de verdade de 22 dez 2026: o pacote grande caiu no meio, e o npm o deixou passar por ser opcional.
+// Real 22 Dec 2026 error: big package dropped midway, npm let it pass for being optional.
 const CAIU = `npm error code 1
 npm error path /home/revy/.local/share/claude-code/node_modules/@anthropic-ai/claude-code
 npm error command failed
@@ -173,7 +173,7 @@ test("endereço público: o domínio, e quem o atende", () => {
   assert.deepEqual(enderecoPublico({}), { dominio: null, servico: null });
   assert.deepEqual(enderecoPublico({ REVY_DOMINIO: " https://Painel.Exemplo.com.br/ ", TUNNEL_TOKEN: "t" }), { dominio: "painel.exemplo.com.br", servico: "tunel" });
   assert.deepEqual(enderecoPublico({ REVY_DOMINIO: "painel.exemplo.com.br", REVY_CADDY: "1" }), { dominio: "painel.exemplo.com.br", servico: "dominio" });
-  // Um proxy da própria pessoa: o painel aceita o endereço, e nada mais sobe aqui.
+  // A person's own proxy: dashboard accepts address, nothing more comes up here.
   assert.deepEqual(enderecoPublico({ REVY_DOMINIO: "painel.exemplo.com.br", TUNNEL_TOKEN: " " }), { dominio: "painel.exemplo.com.br", servico: null });
 });
 
@@ -181,7 +181,7 @@ test("endereço público: o que não funcionaria é recusado com o motivo", () =
   for (const REVY_DOMINIO of ["painel", "painel.exemplo.com:8443", "painel.exemplo.com/x", "10.0.0.1", "a b.com", "x.com {"]) assert.throws(() => enderecoPublico({ REVY_DOMINIO, REVY_CADDY: "1" }), /REVY_DOMINIO.*painel\.exemplo/, REVY_DOMINIO);
   assert.throws(() => enderecoPublico({ TUNNEL_TOKEN: "t" }), /falta o REVY_DOMINIO/);
   assert.throws(() => enderecoPublico({ REVY_CADDY: "1" }), /falta o REVY_DOMINIO/);
-  // Com os dois, o Caddy abriria um caminho por fora do Access do túnel.
+  // With both, Caddy would open a path around tunnel Access.
   assert.throws(() => enderecoPublico({ REVY_DOMINIO: "x.com", REVY_CADDY: "1", TUNNEL_TOKEN: "t" }), /um dos dois/);
 });
 
@@ -210,7 +210,7 @@ test("o endereço dos apps: o que a pessoa escolheu, ou app.<domínio> quando el
 
   const ws = join(pasta(t), "brain"), subir = (env) => prepararWorkspace(ws, { env, senhaDoBanco: "x", resolver: dns({}) }), cru = () => readFileSync(join(ws, ".env"), "utf8");
   await subir({ REVY_DOMINIO: "1-2-3-4.sslip.io", REVY_CADDY: "1" }); assert.equal(lerVariaveis(ws).PAINEL_APPS_DOMINIO, "app.1-2-3-4.sslip.io"); assert.equal(lerVariaveis(ws).PAINEL_APPS_PORT, "8788");
-  // Ausente, e não vazia: o padrão do Caddyfile só vale assim.
+  // Absent, not empty: Caddyfile default only counts so.
   await subir(caddy); assert.doesNotMatch(cru(), /PAINEL_APPS_DOMINIO/);
 });
 
@@ -243,7 +243,7 @@ test("REVY_NAVEGADOR=0 tira a tela, o Chromium e o item do painel; voltar atrás
   await prepararWorkspace(ws, { env: { REVY_NAVEGADOR: "0" }, senhaDoBanco: "x" });
   assert.ok(lerCliente(ws).ocultar.includes("tela"));
   assert.ok(!lerVariaveis(ws).BRAIN_NAVEGADOR);
-  // O que a pessoa escondeu por conta própria fica como está.
+  // What person hid on own stays as is.
   const arquivo = join(ws, "config", "cliente.json"), c = JSON.parse(readFileSync(arquivo, "utf8"));
   writeFileSync(arquivo, JSON.stringify({ ...c, ocultar: ["tela", "telegram"] }));
   await prepararWorkspace(ws, { env: {}, senhaDoBanco: "x" });

@@ -1,5 +1,5 @@
-// Toda resposta pronta do Telegram e do WhatsApp sai no idioma de quem está falando, com qualquer agente (aqui, um
-// inventado). A instalação e o dono estão em português; só a zoe escolheu inglês. Em português o texto é o de sempre.
+// Every canned Telegram and WhatsApp reply goes in the language of who is speaking, with any agent (here an
+// invented one). Installation and owner are in Portuguese; only zoe chose English. In Portuguese the text is the usual.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -86,7 +86,7 @@ test("a skill proposta na conversa: resumo, texto inteiro e respostas na língua
   for (const s of ["the full text is wrong", "show"]) assert.ok(!pedeTextoInteiro(s), s);
   const fonte = fonteDeSkills({ raiz, entrada: "zoe--horta", chave });
   assert.equal((await fonte.executar({ id: "x", rotulo: "guardar a skill water-plan" }, "aceitar")).resposta, "I didn't save the skill water-plan: that request is no longer waiting.");
-  // Em português, os mesmos textos de sempre (skill-na-conversa.test.mjs confere um a um).
+  // In Portuguese, the usual texts (skill-na-conversa.test.mjs checks one by one).
   assert.match(resumoDaSkill({ ...p, pessoa: "rui" }, { podeAprovar: true }), /^Skill nova: water-plan\nQuando usar: When they ask\nPassos:\n/);
 });
 

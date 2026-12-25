@@ -1,4 +1,4 @@
-// Limite de gasto por dia de um agente (Ajustes, Agentes): grava, libera só hoje e a guarda do gateway para o agente.
+// An agent's daily spend limit (Settings, Agents): writes, releases only today and gateway guard stops agent.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
@@ -22,7 +22,7 @@ test("o agente para no limite, para o dono também, e volta com Liberar mais; os
   const guarda = criarGuarda({ raiz, estado, agora: () => AGORA, maxIdadeMs: 60_000, diario });
   assert.equal((await guarda.antesDaResposta({ agentId: "ana--horta", corpo: "oi" }))?.reply.text, FRASE_TETO_AGENTE);
   assert.equal(await guarda.antesDaResposta({ agentId: "ana", corpo: "oi" }), undefined);
-  // No idioma de quem fala com o agente.
+  // In the language of who speaks with the agent.
   await mkdir(join(raiz, "config", "perfis"), { recursive: true });
   await writeFile(join(raiz, "config", "perfis", "ana.json"), JSON.stringify({ idioma: "en" }));
   assert.match((await guarda.antesDaResposta({ agentId: "ana--horta", corpo: "oi" })).reply.text, /^I reached my spending limit/);

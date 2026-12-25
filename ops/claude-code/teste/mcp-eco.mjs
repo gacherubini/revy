@@ -1,4 +1,4 @@
-// MCP stdio de uma tool só, `eco`, para a sonda do modo restrito (sonda-restrita.mjs). Mesmo formato de ops/empresa/brain-mcp.mjs.
+// MCP stdio with a single tool, `eco`, for the restricted mode probe (sonda-restrita.mjs). Same format as ops/empresa/brain-mcp.mjs.
 import { aCadaLinha } from "../../comum/linhas.mjs";
 
 const ECO = {
@@ -14,7 +14,7 @@ function enviar(msg) {
 aCadaLinha(process.stdin, (linha) => {
   let msg;
   try { msg = JSON.parse(linha); } catch { return; }
-  if (msg.id === undefined) return; // notificação
+  if (msg.id === undefined) return; // notification
   if (msg.method === "initialize") {
     enviar({ id: msg.id, result: { protocolVersion: msg.params?.protocolVersion ?? "2025-06-18", capabilities: { tools: {} }, serverInfo: { name: "rodada", version: "1.0.0" } } });
   } else if (msg.method === "ping") {

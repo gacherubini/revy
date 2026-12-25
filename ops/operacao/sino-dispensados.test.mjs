@@ -41,7 +41,7 @@ test("no banco: grava por pessoa, troca a versão no conflito e desfaz só as ch
   await s.desfazer("gustavo", ["prosp-2", "nao-existe"]);
   assert.deepEqual(await lista("gustavo"), [{ chave: "prosp-1", versao: "v2" }]);
   assert.deepEqual(await lista("ana"), [{ chave: "prosp-1", versao: "x" }]);
-  // Marca de mais de 180 dias sai na próxima escrita.
+  // Mark older than 180 days leaves on next write.
   await banco.consultar("update sino_dispensados set dispensado = now() - interval '200 days' where pessoa = 'gustavo' and chave = 'prosp-1'");
   await s.dispensar("gustavo", [{ chave: "aviso-a", versao: "1" }]);
   assert.deepEqual(await lista("gustavo"), [{ chave: "aviso-a", versao: "1" }]);

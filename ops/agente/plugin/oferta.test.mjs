@@ -1,5 +1,5 @@
-// O plugin põe a regra de guardar como skill no prompt só nas conversas com a pessoa e só com o módulo ligado.
-// Mesmo molde de entrada.test.mjs: um subprocesso registra o plugin com uma api de mentira.
+// The plugin puts the save-as-skill rule in the prompt only in conversations with the person and only with module on.
+// Same mold as entrada.test.mjs: a subprocess registers the plugin with a fake api.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -77,14 +77,14 @@ test("reflexão, perfil de teste de skill e prompt de cron não recebem a regra"
   assert.ok(!cron[0].includes(FRASE_OFERTA), "prompt com PREAMBULO");
 });
 
-// before_tool_call de propor_skill: a conversa vem do contexto. Sem banco a consulta de rotina falha e o fallback é
-// rotina = true (nunca ligar o "sim" da skill numa rotina): por isso o teste com módulo ligado usa o Postgres de teste.
+// before_tool_call of propor_skill: conversation comes from context. Without database the routine query fails and fallback is
+// rotina = true (never wire the skill "yes" in a routine): so the test with module on uses test Postgres.
 const BANCO_FORA = { BRAIN_DB_URL: "postgres://x:y@127.0.0.1:1/z", BRAIN_DB_ESQUEMA: "" };
 const DELEGADA = "66666666-7777-8888-9999-000000000000";
 const PROPOR = "brain_gustavo__propor_skill";
 
-// chamadas: [ctx, toolName, params]. Devolve, por chamada, o params final (o do último gancho que devolveu) ou null, sem o selo de
-// quem chamou (quem-chama.test.mjs).
+// chamadas: [ctx, toolName, params]. Returns, per call, the final params (of last hook returned) or null, without the caller
+// stamp (quem-chama.test.mjs).
 function rodarTools(t, chamadas, { ligado = true, banco = BANCO_FORA, motor = raizDoMotor() } = {}) {
   const ws = mkdtempSync(join(tmpdir(), "plugin-oferta-tool-"));
   t.after(() => rmSync(ws, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
@@ -162,7 +162,7 @@ test("recusou_skill com módulo ligado e banco: conversa e sessao vêm do contex
 });
 
 test("módulo skill-na-conversa ilegível: outra tool sai sem params extras e propor_skill/recusou_skill saem com os nulos", (t) => {
-  // Cópia do motor sem o módulo: o import dele falha, o resto do plugin carrega.
+  // Engine copy without the module: its import fails, the rest of the plugin loads.
   const vazio = mkdtempSync(join(tmpdir(), "motor-sem-modulo-"));
   t.after(() => rmSync(vazio, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
   cpSync(join(raizDoMotor(), "ops"), join(vazio, "ops"), { recursive: true });
@@ -188,8 +188,8 @@ test("propor_skill com módulo desligado: conversa e sessao do modelo viram null
   assert.equal(x.sessao, null);
 });
 
-// "sim" no Telegram (before_agent_reply) e resumo da proposta (after_tool_call + reply_payload_sending).
-// passos: [gancho, ctx, evento]; devolve o primeiro retorno que não é undefined, por passo.
+// "sim" on Telegram (before_agent_reply) and proposal summary (after_tool_call + reply_payload_sending).
+// passos: [hook, ctx, event]; returns the first non-undefined return, per step.
 function rodarGanchos(t, passos, { ligado = true, banco = BANCO_FORA, arquivos = {} } = {}) {
   const ws = mkdtempSync(join(tmpdir(), "plugin-sim-"));
   t.after(() => rmSync(ws, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
@@ -224,7 +224,7 @@ const TG_ZAP = { agentId: "gustavo", sessionKey: "agent:gustavo:whatsapp:direct:
 
 test("módulo desligado: sim, não, número e texto inteiro no Telegram seguem para o modelo como hoje", (t) => {
   const r = rodarGanchos(t, ["sim", "não", "1", "texto inteiro", "1, 3"].map((cleanedBody) => ["before_agent_reply", TG, { cleanedBody }]), { ligado: false });
-  // Sem banco o caminho antigo cai no catch e devolve undefined (null aqui); com número e dono a colheita também não acha propostas.
+  // Without database the old path falls to catch and returns undefined (null here); with number and owner the harvest finds no proposals either.
   assert.deepEqual(r, [null, null, null, null, null]);
   const zap = rodarGanchos(t, [["before_agent_reply", TG_ZAP, { cleanedBody: "sim" }]], { ligado: false });
   assert.deepEqual(zap, [null]);
@@ -288,7 +288,7 @@ test("ação barrada e propor_skill no mesmo turno: a pergunta e o resumo saem, 
   assert.ok(texto.indexOf("Rodar código na página") >= 0 && texto.indexOf("Skill nova: fechar-mes") > texto.indexOf("Rodar código na página"), texto);
 });
 
-// A resposta do turno sai com a pergunta do pedido barrado.
+// The turn reply goes with the barred request question.
 const RESPOSTA = ["reply_payload_sending", {}, { sessionKey: TG.sessionKey, kind: "final", payload: { text: "Posso?" } }];
 test("o sim logo depois da oferta de skill não aprova o pedido que já esperava; sem a oferta, aprova", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
@@ -297,11 +297,11 @@ test("o sim logo depois da oferta de skill não aprova o pedido que já esperava
   const env = { banco: aprov(banco) };
   rodarGanchos(t, [acaoBarrada("r1"), RESPOSTA], env);
   assert.deepEqual(await pendentes(), ["pendente"]);
-  // Oferta depois do pedido, com o módulo ligado, e o sim: o pedido segue pendente.
+  // Offer after the request, with module on, and the yes: the request stays pending.
   const o = rodarGanchos(t, [["reply_payload_sending", {}, { sessionKey: TG.sessionKey, kind: "final", payload: { text: "Pronto. Quer que eu guarde isso como skill?" } }], sim], env);
   assert.equal(o[1], null);
   assert.deepEqual(await pendentes(), ["pendente"]);
-  // Sem a oferta, o mesmo sim aprova.
+  // Without the offer, the same yes approves.
   rodarGanchos(t, [sim], env);
   assert.deepEqual(await pendentes(), ["aceito"]);
 });
@@ -383,7 +383,7 @@ test("skill antiga pendente + oferta nova: o sim e o não vão ao modelo e a ski
 test("resumo que não chegou (troca vencida): o sim mostra o resumo e não grava; o segundo sim grava", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   await skillDe(banco, "p1", "fechar-mes", 30_000, SKILL_VALIDA("fechar-mes"));
-  // after_tool_call guarda o resumo, mas a resposta final sai sem a troca (outra conversa/sessão, ou troca vencida): nunca foi visto.
+  // after_tool_call keeps the summary, but the final reply goes without the swap (another conversation/session, or expired swap): never seen.
   const r = rodarGanchos(t, [
     ["after_tool_call", TG, { toolName: PROPOR, params: {} }],
     ["reply_payload_sending", {}, { sessionKey: "agent:gustavo:telegram:direct:999", kind: "final", payload: { text: "ok" } }],

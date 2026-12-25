@@ -8,11 +8,11 @@ import { APPS_PT, ORDEM_CATEGORIAS } from './composio-apps-pt.mjs';
 import { CATEGORIAS_EN, LINHAS_EN, NOMES_EN } from './composio-apps-en.mjs';
 import { extrairDaPagina, montarCatalogo, traduzirCategoria, lerApps, appDoCatalogo, lerCache, semLoginPronto, VALIDADE, PAGINA } from './composio-apps.mjs';
 
-// Página no formato do Next: os dados vão em pedaços de texto JSON dentro de self.__next_f.push([1,"..."]).
+// Page in Next format: data goes in JSON text pieces inside self.__next_f.push([1,"..."]).
 const toolkit = (slug, nome, cat, gerenciado = true, extra = {}) => ({ id: 1, documentId: 'x' + slug, name: nome, slug, short_description: `${nome} is a tool. It does things.\nSecond line.`, logo_url: `https://logos.composio.dev/api/${slug}`, categories: [cat], is_live: true, is_composio_managed: gerenciado, authentication_methods: [{ id: 1, method_type: 'oauth2' }], ...extra });
 function pagina(lista) {
   const dados = JSON.stringify({ toolkits: lista });
-  const meio = Math.floor(dados.length / 2); // um objeto partido entre dois pedaços, como na página de verdade
+  const meio = Math.floor(dados.length / 2); // an object split between two pieces, as in the real page
   return `<html><script>self.__next_f.push([1,${JSON.stringify(dados.slice(0, meio))}])</script><script>self.__next_f.push([1,${JSON.stringify(dados.slice(meio))}])</script></html>`;
 }
 const VINTE = Array.from({ length: 22 }, (_, i) => toolkit(`app${String.fromCharCode(97 + i)}x`, `App ${i}`, 'data & analytics'));
@@ -27,7 +27,7 @@ test('extrairDaPagina: lê os toolkits, mesmo partidos entre pedaços; ignora fo
   assert.deepEqual(extrairDaPagina('<html>nada</html>'), []);
 });
 
-// Sem login gerenciado e sem outro jeito de entrar (chave, usuário e senha): só com o app de desenvolvedor da própria pessoa.
+// Without managed login and no other way (key, user and password): only with the person's own developer app.
 const metodos = (...m) => ({ authentication_methods: m.map((method_type, id) => ({ id, method_type })) });
 const PROPRIOS = [toolkit('twitter', 'Twitter', 'social media', false, metodos('oauth2')), toolkit('shopify', 'Shopify', 'e-commerce', false, metodos('oauth2', 'custom')), toolkit('obscuro', 'Obscuro', 'crm', false, metodos('oauth2')),
   toolkit('pipedrive', 'Pipedrive', 'crm', false, metodos('oauth2', 'api_key')), toolkit('stripe', 'Stripe', 'finance & accounting', false, metodos('api_key')), toolkit('slack', 'Slack', 'collaboration & communication', true, metodos('oauth2'))];
@@ -45,7 +45,7 @@ test('semLoginPronto: vale para o app que só a busca acha; sem leitura da Compo
   const buscar = async () => { pedidos++; return { ok: true, text: async () => pagina([...PROPRIOS, ...VINTE]) }; }, sem = async () => { throw new Error('sem rede'); };
   assert.ok((await lerApps({ raiz, buscar: sem })).apps.every(a => !a.semLogin));
   assert.equal(semLoginPronto(raiz, 'twitter'), false);
-  // Gravada hoje pela versão anterior, que não guardava a marca: responde a velha e renova.
+  // Stored today by previous version, which kept no mark: answers old and renews.
   await mkdir(pastaConexoes(raiz), { recursive: true });
   await writeFile(join(pastaConexoes(raiz), 'composio-apps.json'), JSON.stringify({ em: Date.now(), apps: [{ slug: 'twitter', nome: 'Twitter', descricao: '', categorias: ['social media'], gerenciado: false }] }));
   assert.deepEqual((await lerApps({ raiz, buscar })).apps.map(a => [a.id, a.semLogin]), [['twitter', undefined]]);
@@ -71,22 +71,22 @@ test('montarCatalogo: só um clique ou conhecido, nome e frase em português, ca
     { slug: 'zzapp', nome: 'zz app', descricao: 'Zz is new. More.', categorias: ['collaboration & communication'], gerenciado: true },
     { slug: 'slack', nome: 'Slack', descricao: 'Slack is…', categorias: ['collaboration & communication'], gerenciado: true },
     { slug: 'gmail', nome: 'Gmail', descricao: '', categorias: ['collaboration & communication'], gerenciado: true },
-    { slug: 'pipedrive', nome: 'Pipedrive', descricao: '', categorias: ['crm'], gerenciado: false }, // conhecido do motor
-    { slug: 'obscuro', nome: 'Obscuro', descricao: '', categorias: ['crm'], gerenciado: false }, // pede credencial própria
+    { slug: 'pipedrive', nome: 'Pipedrive', descricao: '', categorias: ['crm'], gerenciado: false }, // engine known
+    { slug: 'obscuro', nome: 'Obscuro', descricao: '', categorias: ['crm'], gerenciado: false }, // asks own credential
     { slug: 'googlesuper', nome: 'Google Super', descricao: '', categorias: ['document & file management'], gerenciado: true },
     { slug: 'share_point', nome: 'Share point', descricao: '', categorias: ['collaboration & communication'], gerenciado: true },
     { slug: 'novo_x', nome: 'novo x', descricao: '', categorias: ['wi-fi management'], gerenciado: true },
   ];
   const c = montarCatalogo(brutos);
-  // Documentos e CRM têm um app só nesta lista: vão para Outros, no fim (Pipedrive, popular, na frente).
+  // Documents and CRM have a single app in this list: go to Others, at end (Pipedrive, popular, first).
   assert.deepEqual(c.map(a => a.id), ['gmail', 'slack', 'zzapp', 'pipedrive', 'novo_x', 'share_point']);
   assert.deepEqual(c[0], { id: 'gmail', nome: 'Gmail', categoria: 'Comunicação', descricao: 'Lê, procura e responde e-mails' });
-  // App novo, sem linha nossa: categoria traduzida, primeira frase da Composio e nome arrumado.
+  // New app, no line of ours: translated category, first Composio sentence and tidied name.
   assert.deepEqual(c[2], { id: 'zzapp', nome: 'Zz App', categoria: 'Comunicação', descricao: 'Zz is new' });
-  // A lista em português corrige nome e categoria da Composio.
+  // Portuguese list corrects Composio name and category.
   assert.equal(c.at(-1).nome, 'SharePoint');
   assert.deepEqual(c.slice(3).map(a => a.categoria), ['Outros', 'Outros', 'Outros']);
-  // Com três ou mais, a categoria fica.
+  // With three or more, category stays.
   const tres = montarCatalogo(['hubspot', 'salesforce', 'attio'].map(slug => ({ slug, nome: slug, categorias: ['crm'], gerenciado: true })));
   assert.deepEqual(tres.map(a => a.categoria), ['CRM e vendas', 'CRM e vendas', 'CRM e vendas']);
 });
@@ -117,30 +117,30 @@ test('lerApps: cache do dia responde sem rede; vencido responde o velho e renova
   const buscar = async (url) => { pedidos++; assert.equal(url, PAGINA); return { ok: true, text: async () => html }; };
   const sem = async () => { throw new Error('sem rede'); };
 
-  // Sem cache e sem rede: a lista reserva (em português), sem gravar nada.
+  // Without cache and network: reserve list (Portuguese), writing nothing.
   const reserva = await lerApps({ raiz, agora: () => agora, buscar: sem });
   assert.equal(reserva.em, null);
   assert.ok(reserva.apps.some(a => a.id === 'gmail' && a.categoria === 'Comunicação'));
   assert.ok((await lerApps({ raiz, agora: () => agora, buscar: sem, idioma: 'en' })).apps.some(a => a.id === 'gmail' && a.categoria === 'Communication'));
   assert.equal(lerCache(raiz), null);
 
-  // Primeira leitura com rede: baixa, grava e responde.
+  // First read with network: downloads, stores and answers.
   const a = await lerApps({ raiz, agora: () => agora, buscar });
   assert.equal(pedidos, 1); assert.equal(a.em, agora);
   assert.ok(a.apps.some(x => x.id === 'slack'));
   assert.equal(lerCache(raiz).apps.length, 23);
-  // Dentro do dia: não vai à rede.
+  // Within the day: no network.
   agora += VALIDADE - 1;
   await lerApps({ raiz, agora: () => agora, buscar });
   assert.equal(pedidos, 1);
-  // Vencido: responde o que tinha e renova em segundo plano.
+  // Expired: answers what it had and renews in background.
   agora += 2; html = pagina([toolkit('notion', 'Notion', 'productivity & project management'), ...VINTE]);
   const velho = await lerApps({ raiz, agora: () => agora, buscar });
   assert.ok(velho.apps.some(x => x.id === 'slack'));
   await new Promise(r => setTimeout(r, 20));
   assert.equal(pedidos, 2);
   assert.ok((await lerApps({ raiz, agora: () => agora, buscar })).apps.some(x => x.id === 'notion'));
-  // Página que mudou de formato não apaga o que já havia.
+  // A page that changed format does not erase what existed.
   agora += VALIDADE + 1; html = '<html>outro formato</html>';
   await lerApps({ raiz, agora: () => agora, buscar });
   await new Promise(r => setTimeout(r, 20));

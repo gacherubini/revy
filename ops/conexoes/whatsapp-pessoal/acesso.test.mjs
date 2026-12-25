@@ -1,4 +1,4 @@
-// Quem recebe a conta e por onde o conteúdo não pode sair: a regra, a config dos dois harness, os passos e a reflexão.
+// Who gets the account and where content cannot go: rule, config of both harnesses, steps and reflection.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";

@@ -42,7 +42,7 @@ test("instanteLocal: verão, inverno e a hora que o relógio pula", (t) => {
   assert.equal(iso(instanteLocal("2026-01-15", "08:00")), "2026-01-15T13:00:00.000Z");
   assert.equal(iso(instanteLocal("2026-07-15", "08:00")), "2026-07-15T12:00:00.000Z");
   assert.equal(iso(instanteLocal("2026-03-08", "00:00")), "2026-03-08T05:00:00.000Z");
-  assert.equal(iso(instanteLocal("2026-03-08", "02:30")), "2026-03-08T07:30:00.000Z"); // 3h30 no relógio novo
+  assert.equal(iso(instanteLocal("2026-03-08", "02:30")), "2026-03-08T07:30:00.000Z"); // 3h30 on the new clock
   assert.equal(iso(instanteLocal("2026-03-08", "08:00")), "2026-03-08T12:00:00.000Z");
 });
 
@@ -51,13 +51,13 @@ test("a rotina das 8h roda às 8h da casa, no verão e no inverno, e uma vez só
   assert.deepEqual(execucoesDoDia("0 8 * * *", Date.parse("2026-01-15T15:00:00Z")), ["2026-01-15T13:00:00.000Z"]);
   assert.deepEqual(execucoesDoDia("0 8 * * *", Date.parse("2026-07-15T15:00:00Z")), ["2026-07-15T12:00:00.000Z"]);
   assert.equal(casa("0 8 * * *", new Date("2026-07-15T12:00:00Z")), true);
-  // 1 nov 2026: 1h30 passa duas vezes em Nova York (05:30Z e 06:30Z).
+  // 1 Nov 2026: 1h30 happens twice in New York (05:30Z and 06:30Z).
   assert.deepEqual(execucoesDoDia("30 1 * * *", Date.parse("2026-11-01T15:00:00Z")), ["2026-11-01T05:30:00.000Z"]);
   const crons = [{ horario: "30 1 * * *" }], em = (h) => Date.parse(`2026-11-01T${h}:00Z`);
   assert.equal(devidos(crons, em("05:29"), em("05:30")).length, 1);
   assert.equal(devidos(crons, em("06:29"), em("06:30")).length, 0);
   assert.equal(horaRepetida(em("06:30")), true);
-  // O dia de 25 horas e o de 23 saem inteiros.
+  // The 25-hour day and the 23-hour one come out whole.
   assert.equal(execucoesDoDia("0 * * * *", em("15:00")).length, 24);
   assert.equal(execucoesDoDia("0 * * * *", Date.parse("2026-03-08T15:00:00Z")).length, 23);
   assert.equal(execucoesDoDia("0 23 * * *", em("15:00"))[0], "2026-11-02T04:00:00.000Z");
@@ -70,8 +70,8 @@ test("a conta da tela é a mesma do servidor, com fuso de meia hora também", (t
   }
 });
 
-// Quem lê o cliente.json durante a gravação lia meio arquivo e caía no padrão, com módulos e agentes desligados.
-// O segundo nome do arquivo segura o conteúdo antigo: só muda se a gravação for por cima, no lugar de trocar o arquivo.
+// Who read cliente.json during a write read half a file and fell to default, with modules and agents off.
+// The file's second name holds the old content: only changes if the write goes over it, instead of swapping the file.
 test("gravar o fuso troca o cliente.json inteiro, nunca escreve por cima dele", (t) => {
   const raiz = casaEm(t, { nome: "Casa" }), arq = join(raiz, "config", "cliente.json"), antes = readFileSync(arq, "utf8");
   linkSync(arq, join(raiz, "antes.json"));
@@ -82,8 +82,8 @@ test("gravar o fuso troca o cliente.json inteiro, nunca escreve por cima dele", 
 
 test("rotina na hora que o horário de verão pula roda uma vez, no primeiro minuto que existe depois dela", (t) => {
   const casos = [
-    ["America/New_York", "30 2 * * *", "2027-03-14", "2027-03-14T07:00:00.000Z"], // 02:00 vira 03:00
-    ["America/Santiago", "0 0 * * *", "2026-09-06", "2026-09-06T04:00:00.000Z"], // o dia começa à 01:00
+    ["America/New_York", "30 2 * * *", "2027-03-14", "2027-03-14T07:00:00.000Z"], // 02:00 becomes 03:00
+    ["America/Santiago", "0 0 * * *", "2026-09-06", "2026-09-06T04:00:00.000Z"], // the day starts at 01:00
     ["Europe/Lisbon", "30 1 * * *", "2027-03-28", "2027-03-28T01:00:00.000Z"],
     ["Australia/Lord_Howe", "15 2 * * *", "2026-10-04", "2026-10-03T15:30:00.000Z"], // pula meia hora
   ];
@@ -95,13 +95,13 @@ test("rotina na hora que o horário de verão pula roda uma vez, no primeiro min
     assert.equal(casa(horario, new Date(t0)), true, zona);
     assert.equal(devidos([cron], t0 - 60_000, t0).length, 1, zona);
     assert.equal(devidos([cron], t0, t0 + 3_600_000).length, 0, zona);
-    // No dia seguinte, na hora de sempre.
+    // The next day, at the usual time.
     assert.equal(execucoesDoDia(horario, meioDia + 86_400_000).length, 1, zona);
   }
-  // Quem não caiu na hora pulada não ganha execução; quem roda dos dois lados não repete.
+  // Who did not fall in the skipped hour gets no run; who runs on both sides does not repeat.
   casaEm(t, { fuso: "America/New_York" });
   const virada = instanteLocal("2027-03-14", "12:00");
   assert.deepEqual(execucoesDoDia("0 4 * * *", virada), ["2027-03-14T08:00:00.000Z"]);
   assert.equal(execucoesDoDia("0 * * * *", virada).length, 23);
-  assert.deepEqual(execucoesDoDia("30 2 * * 1", virada), []); // domingo não é segunda
+  assert.deepEqual(execucoesDoDia("30 2 * * 1", virada), []); // Sunday is not Monday
 });

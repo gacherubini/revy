@@ -16,7 +16,7 @@ const AGORA = Date.parse("2026-11-01T15:00:00Z");
 const CASA = "Projects/projeto-alfa/MEMORY.md";
 const CLIENTE = "Spaces/cliente-alfa/MEMORY.md";
 const DONOS = `Projects/${PROJETO_DONOS}/MEMORY.md`;
-// Montado em pedaços para o arquivo de teste não parecer conter um segredo.
+// Assembled in pieces so the test file does not seem to contain a secret.
 const TOKEN_FALSO = "gh" + "p_" + "a1B2".repeat(9);
 
 function montar(t, { chaves } = {}) {
@@ -48,7 +48,7 @@ const adaptador = (itens, { paginas } = {}) => {
   };
   return a;
 };
-// Modelo falso: o título do item decide a resposta; sem entrada, nenhum fato.
+// Fake model: item title decides answer; no entry, no fact.
 const modelo = (porTitulo, { falhaNo } = {}) => {
   const f = async (prompt) => {
     f.chamadas++;
@@ -253,10 +253,10 @@ test("fonte desligada ou sem adaptador não lê", async (t) => {
   await rodar(r, { email }, m);
   assert.equal(email.chamadas.length, 0);
   assert.equal(m.chamadas, 0);
-  // ligada, mas sem adaptador (sem conta escolhida): nada é lido nem perguntado ao modelo
+  // on, but without adapter (no account picked): nothing read or asked to model
   await rodar(r, {}, m);
   assert.equal(m.chamadas, 0);
-  // com adaptador e ligada, lê
+  // with adapter and on, reads
   const drive = adaptador([item(2)]);
   await rodar(r, { drive }, m);
   assert.equal(drive.chamadas.length, 1);
@@ -329,7 +329,7 @@ test("assunto e texto com caracteres bidi chegam limpos e o fato entra", async (
 
 test("candidato rejeitado pela validação do propor conta em recusados, entra em vistos e não repete o modelo", async (t) => {
   const r = montar(t);
-  // Slug de cliente editado à mão fora do alcance: o propor recusa com "fora do alcance".
+  // Hand-edited client slug out of reach: propor refuses with "out of reach".
   writeFileSync(join(r, "Projects/projeto-alfa/projeto.json"), JSON.stringify({ nome: "Projeto Alfa", descricao: "", icone: "", cor: "#112233", cliente: "../MEMORY", colaboradores: ["ana"], skills: [], fontes: [] }));
   const a = adaptador([item(1)]);
   const m = modelo(() => [fato({ tipo: "contato", texto: "Marta", ate: null })]);
@@ -423,7 +423,7 @@ test("M2: token salvo recusado: limpa e recomeça do topo uma vez; a segunda fal
   await assert.rejects(rodar(r, { email: b }, modelo(() => [])), /fora do ar/);
 });
 
-// Trava de todo adaptador destes testes: um laço sem fim vira erro, não trava a suíte.
+// Guard of every adapter in these tests: an endless loop becomes an error, does not hang the suite.
 const LIMITE_LEITURAS = 300;
 const adaptadorComTrava = (ler) => {
   const a = {
@@ -439,7 +439,7 @@ const adaptadorComTrava = (ler) => {
 const gravarEstado = (r, email) => writeFileSync(join(pastaDeEstado(r), "brain-coleta-fontes.json"), JSON.stringify({ email }));
 const ilegivel = async () => "não consegui";
 const vazio = async () => '{"fatos":[]}';
-// Só devolve o email antigo enquanto o "desde" o alcança, como o Gmail real.
+// Only returns old email while "since" reaches it, like real Gmail.
 const quemRespeitaDesde = () => adaptadorComTrava(async ({ desde }) => ({ itens: desde <= "2026-10-22" ? [item(1, { data: "2026-10-22" })] : [], proximo: null }));
 
 test("M2: página 2 sempre falha com a 1 já vista: um só recomeço do topo e o erro propaga", async (t) => {
@@ -475,7 +475,7 @@ test("ciclo de tokens A→B→A para no limite, mantém a posição, avisa resta
   assert.equal(res.restam, true);
   assert.equal(outra.chamadas.length, 1);
   const st = lerEstado(r).email;
-  // A 100ª leitura pediu A e devolveu B: é de B que a próxima rodada segue.
+  // The 100th read asked A and returned B: next round continues from B.
   assert.deepEqual([a.chamadas.at(-1).paginaToken, st.paginaToken, st.desde, st.vistos], ["A", "B", "2026-10-30", ["m1"]]);
 });
 

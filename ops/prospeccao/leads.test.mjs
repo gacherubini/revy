@@ -8,7 +8,7 @@ import {
   enviosDoAgente, inserirLead, jaVistos, lerLead, listarLeads, mensagensDoLead, mudarLead, paraLeitura, resumoDoAgente,
 } from "./leads.mjs";
 
-// Quinta-feira, 12h em SP.
+// Thursday, 12h in SP.
 const AGORA = new Date("2026-12-10T15:00:00Z");
 const DIA = 24 * 3600 * 1000;
 let seq = 0;
@@ -32,7 +32,7 @@ test("lead único por place_id e por telefone; duplicata migrada fica com a marc
   const b = await bancoDeTeste(t, { migrado: true });
   assert.ok(await inserirLead(b, lead({ placeId: "p-1", telefone: "+5551999990001" })));
   assert.equal(await inserirLead(b, lead({ placeId: "p-1" })), null);
-  assert.equal(await inserirLead(b, lead({ placeId: "p-2", telefone: "+555199990001" })), null); // sem o 9: mesma chave
+  assert.equal(await inserirLead(b, lead({ placeId: "p-2", telefone: "+555199990001" })), null); // without the 9: same key
   assert.ok(await inserirLead(b, lead({ placeId: "p-3", telefone: "+5551999990001", telefoneRepetido: true })));
 });
 
@@ -204,7 +204,7 @@ test("enviosDoAgente traz só o que saiu, com a data de SP em texto", { skip: se
 
 test("resumoDoAgente conta colunas, teto do dia, devidos e aguardando você", { skip: semBanco }, async (t) => {
   const b = await bancoDeTeste(t, { migrado: true });
-  // 2 em fila, 1 abordada há 4 dias, 1 viu-print com respostaDe gente, 1 com aguardandoDono; envio que conta ontem.
+  // 2 queued, 1 approached 4 days ago, 1 viu-print with person respostaDe, 1 with aguardandoDono; send counting yesterday.
   await inserirLead(b, lead());
   await inserirLead(b, lead());
   await inserirLead(b, lead({ etapa: "abordada", abordadaEm: new Date(AGORA.getTime() - 4 * DIA).toISOString() }));

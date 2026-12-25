@@ -73,8 +73,8 @@ test("curinga só vira id da tool que existe para a entrada; sem a lista, nenhum
   assert.equal(montarGuia({ entrada: "ana", tools }), "");
 });
 
-// Instalação com a forma da do Gustavo: 7 apps na Composio (sem googledrive nem googlesheets), Linear com uma tool,
-// a Revy com todas as contas, um agente só com um Gmail.
+// Installation shaped like Gustavo's: 7 apps in Composio (without googledrive or googlesheets), Linear with one tool,
+// Revy with all accounts, an agent with only one Gmail.
 function workspaceDoGustavo(modulos = {}) {
   const raiz = mkdtempSync(join(tmpdir(), "guia-gustavo-"));
   const estado = join(raiz, "estado-openclaw");
@@ -129,7 +129,7 @@ test("ajudantes: sem o módulo, nem a conversa do painel recebe a orientação",
   assert.ok(!guiaDoPerfil({ estado, raiz, entrada: "gustavo", chave: "agent:gustavo:explicit:7f3c" }).includes(orientacao("openclaw")));
 });
 
-// Agente de nome longo: "composio_<pessoa>--<agente>" passa de 30 e o OpenClaw o corta. O guia dá o id que o modelo vê.
+// Long-named agent: "composio_<pessoa>--<agente>" passes 30 and OpenClaw cuts it. The guide gives the id the model sees.
 test("agente de nome longo: o guia usa o nome que o OpenClaw dá ao servidor e à tool", () => {
   const raiz = mkdtempSync(join(tmpdir(), "guia-longo-"));
   const estado = join(raiz, "estado-openclaw");

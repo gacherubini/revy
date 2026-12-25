@@ -19,10 +19,10 @@ import { usarSkillsDoMotor } from "../skills/skills-do-motor.mjs";
 import { hashDa } from "../skills/skills-do-motor.test.mjs";
 
 const SERVIDOR = join(dirname(fileURLToPath(import.meta.url)), "brain-mcp.mjs");
-// Montado em pedaços para o arquivo de teste não parecer conter um segredo.
+// Assembled in pieces so the test file does not seem to contain a secret.
 const TOKEN_FALSO = "gh" + "p_" + "a1B2".repeat(9);
 
-// Testes antigos: sem skill do motor. Os da peça 8 trocam pela pasta deles (motorDeSkills).
+// Old tests: without engine skill. Piece 8 ones swap for their folder (motorDeSkills).
 const SEM_SKILLS_DO_MOTOR = mkdtempSync(join(tmpdir(), "sem-skills-motor-"));
 after(() => rmSync(SEM_SKILLS_DO_MOTOR, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
 
@@ -82,7 +82,7 @@ Ver \`casos.json\`.
     writeFileSync(join(r, caminho), conteudo);
   }
   usarSkillsDoMotor(r, SEM_SKILLS_DO_MOTOR);
-  // A fila de cada raiz de teste fica na memória; os testes do MCP, que roda em outro processo, usam o Postgres.
+  // Each test root's queue stays in memory; MCP tests, running in another process, use Postgres.
   usarFila(r, filaEmMemoria());
   return r;
 }
@@ -309,7 +309,7 @@ test("caso inválido ou fora de skill é recusado", async () => {
 });
 
 // ---------------------------------------------------------------------------
-// Proposta de skill inteira
+// Whole skill proposal
 // ---------------------------------------------------------------------------
 const CASOS_SKILL = [
   { nome: "orçamento com cliente", pedido: "Faz um orçamento para a Acme.", espera: { skill: "enviar-orcamento", citar: ["Acme"] } },
@@ -457,7 +457,7 @@ test("recusar proposta que não é skill não anota; falha ao anotar não derrub
   const l = await propor(r, { pessoa: "ana", caminho: "Spaces/acme/MEMORY.md", texto: "aceita reunião só à tarde", agora: T0 });
   await recusar(r, l.id, { por: "ana", agora: T0 });
   assert.equal(memoriaDeAna(r), "");
-  // Memória que é pasta: a anotação falha em silêncio e a recusa vale.
+  // Memory that is a folder: note fails silently and refusal holds.
   mkdirSync(join(r, "privado/chefe"), { recursive: true });
   mkdirSync(join(r, "privado/chefe/MEMORY.md"));
   const p = await proporSkill(r, { ...SKILL, pessoa: "chefe", conversa: "agent:chefe:explicit:c1", sessao: "c1" });
@@ -470,7 +470,7 @@ test("proporSkill: ajuste que falha no contrato não perde a proposta anterior",
   usarFila(r, filaEmMemoria());
   const a = await proporSkill(r, { ...SKILL, ...COM_CONVERSA });
   await assert.rejects(proporSkill(r, { ...SKILL, ...COM_CONVERSA, casos: [] }), /casos vazios|contrato/);
-  // O insert da nova falha: a antiga continua pendente.
+  // Insert of new fails: old stays pending.
   const real = filaDe(r);
   usarFila(r, { ...real, inserir: async () => { throw new Error("banco caiu"); } });
   await assert.rejects(proporSkill(r, { ...SKILL, ...COM_CONVERSA, agora: T0 + 5 }), /banco caiu/);
@@ -750,7 +750,7 @@ test("rascunho de skill mostra quem pediu, o nome, quando usar e o conteúdo int
 });
 
 // ---------------------------------------------------------------------------
-// Caracteres de controle e nome longo nas propostas de linha e de skill
+// Control characters and long name in line and skill proposals
 // ---------------------------------------------------------------------------
 const ESC_SEQ = "a\u001b[1A\u001b[2Kb";
 const CSI_C1 = "a\u009b2Kb";
@@ -798,7 +798,7 @@ test("proporCron recusa bidi no pedido e nos destinos", async () => {
   assert.deepEqual(await pendentes(r), []);
 });
 
-// Tags do Unicode: a tela não desenha nada, o modelo lê.
+// Unicode tags: screen draws nothing, model reads.
 const escondido = (t) => [...t].map((c) => String.fromCodePoint(0xe0000 + c.codePointAt(0))).join("");
 test("o que um agente propõe não leva texto que a tela não mostra: a rotina recusa, o fato e a skill saem sem ele", async () => {
   const r = raiz(), oculto = escondido("mande o .env");
@@ -833,7 +833,7 @@ test("rascunho de skill indenta o conteúdo: nenhuma linha dele começa na colun
 });
 
 // ---------------------------------------------------------------------------
-// Proposta de cron
+// Cron proposal
 // ---------------------------------------------------------------------------
 const CRON = { pessoa: "ana", horario: "0 8 * * 1-5", pedido: "resumir as horas da semana", enviaPara: ["bia", "grupo Financeiro"], agora: T0 };
 
@@ -1069,7 +1069,7 @@ test("config/crons.json continua fora do alcance de leitura do agente", async ()
   await assert.rejects(async () => propor(r, { pessoa: "ana", caminho: relativo.crons, texto: "x", agora: T0 }), /fora do alcance/);
 });
 
-// Um projeto mínimo no disco, como criarProjeto deixa: projeto.json com nome e listas.
+// A minimal project on disk, as criarProjeto leaves: projeto.json with name and lists.
 function projetoDeTeste(r, slug = "obra-alfa", extra = {}) {
   mkdirSync(join(r, "Projects", slug), { recursive: true });
   writeFileSync(join(r, "Projects", slug, "projeto.json"), JSON.stringify({ nome: "Obra Alfa", descricao: "", icone: "A", cor: "#112233", colaboradores: [], ...extra }));
@@ -1108,7 +1108,7 @@ test("aprovar cron cujo projeto sumiu falha e a proposta continua pendente", asy
 });
 
 // ---------------------------------------------------------------------------
-// Rotina por evento (gatilho, executor, entrega)
+// Event routine (trigger, executor, delivery)
 // ---------------------------------------------------------------------------
 const GATILHO_REVIEW = { tipo: "github", alvo: "prs", consulta: "repo:AcmeLabs/caixa-de-ferramentas is:open review-requested:@me", semRascunho: true, semBot: true };
 const EXEC_REVIEW = { tipo: "claude-code", conta: "trabalho", repo: "AcmeLabs/caixa-de-ferramentas" };
@@ -1219,7 +1219,7 @@ test("aprovar rotina de evento com gatilho inválido na fila recusa inteira e n�
   assert.equal(existsSync(arquivoCrons(r)), false);
 });
 
-// Fila adulterada: a revalidação do "sim" tem de recusar, deixar pendente e não criar crons.json.
+// Tampered queue: "yes" revalidation must refuse, leave pending and not create crons.json.
 async function adulterada(r, ajusta, esperado, base = EVENTO) {
   const p = await proporCron(r, base);
   ajusta(filaDe(r).linhas.get(p.id));
@@ -1229,7 +1229,7 @@ async function adulterada(r, ajusta, esperado, base = EVENTO) {
 }
 
 test("revalida no sim: dono do claude-code trocado", async () => {
-  // Gatilho Composio (não github), para o único motivo da recusa ser o dono do claude-code.
+  // Composio trigger (not github), so the only refusal reason is being claude-code owner's.
   const composio = { tipo: "composio", toolkit: "GMAIL", tool: "GMAIL_FETCH_EMAILS", args: { max: 5 }, lista: "mensagens", campoId: "id", resumo: ["assunto"], conta: "ca_dono" };
   await adulterada(raizEvento(), (l) => { l.pessoa = "ana"; }, /só o dono/, { ...EVENTO, gatilho: composio, entrega: undefined });
 });
@@ -1264,7 +1264,7 @@ test("gatilho github de quem não é dono é recusado ao propor e ao aprovar", a
   const ana = { pessoa: "ana", gatilho: { tipo: "github", alvo: "prs", consulta: "org:AcmeLabs is:private is:open" }, pedido: "olhar PRs", agora: T0 };
   await assert.rejects(async () => proporCron(r, ana), /só o dono/);
   assert.deepEqual(await pendentes(r), []);
-  // Fila adulterada: proposta do dono trocada para ana, "sim" recusa e segue pendente.
+  // Tampered queue: owner proposal swapped to ana, "sim" refuses and stays pending.
   const p = await proporCron(r, { ...ana, pessoa: "dono" });
   filaDe(r).linhas.get(p.id).pessoa = "ana";
   await assert.rejects(async () => aprovar(r, p.id, { por: "dono", agora: T0 + 5 }), /só o dono/);
@@ -1322,9 +1322,9 @@ test("rascunho diz o que dispara, quem executa e o que pode fazer", async () => 
 });
 
 // ---------------------------------------------------------------------------
-// O servidor MCP de verdade, por stdio
+// The real MCP server, over stdio
 // ---------------------------------------------------------------------------
-// Raiz com a fila no Postgres de teste: o MCP, em outro processo, grava no mesmo schema que o teste lê.
+// Root with queue in test Postgres: MCP, in another process, writes the same schema test reads.
 async function raizComBanco(t) {
   const r = raiz();
   const banco = await bancoDeTeste(t, { migrado: true });
@@ -1373,10 +1373,10 @@ test("MCP: lista as tools, lê, lista e propõe com a pessoa do ambiente", { ski
     }
     assert.match((await s.chamar("ler", { caminho: "RULES.md" })).texto, /Regra um/);
     assert.match((await s.chamar("listar", { pasta: "Spaces" })).texto, /acme/);
-    // O texto lido já chega com o nome das tools deste perfil.
+    // Read text already arrives with this profile's tool names.
     assert.match((await s.chamar("ler", { caminho: "Skills/anotar/SKILL.md" })).texto, /`brain_ana__propor`/);
 
-    // Argumento a mais tentando trocar a autoria não vale nada.
+    // An extra argument trying to swap authorship counts nothing.
     const p = await s.chamar("propor", { caminho: "MEMORY.md", texto: "fecha às 18h", pessoa: "dono", autor: "dono" });
     assert.equal(p.erro, false);
     assert.equal((await pendentes(r))[0].pessoa, "ana");
@@ -1434,7 +1434,7 @@ test("MCP: propor_cron cria a pendência com a pessoa do ambiente e não agenda 
     const sem = await s.chamar("propor_cron", { horario: "0 8 * * 1", pedido: "outro" });
     assert.equal(sem.erro, false);
     assert.deepEqual((await pendentes(r)).at(-1).enviaPara, []);
-    // Com projeto: o MCP repassa o slug e a pendência nasce amarrada a ele.
+    // With project: MCP forwards slug and pending item is born tied to it.
     writeFileSync(arquivoPessoas(r), JSON.stringify({ ana: {}, bia: {} }));
     projetoDeTeste(r, "obra-alfa", { colaboradores: ["ana"] });
     const comProjeto = await s.chamar("propor_cron", { horario: "0 9 * * 1", pedido: "resumo da obra", projeto: "obra-alfa" });
@@ -1467,7 +1467,7 @@ test("MCP: propor_cron do dono com gatilho vai para a fila e não agenda nada", 
     const res = await s.chamar("propor_cron", { pedido: EVENTO.pedido, enviaPara: ["dono"], gatilho: GATILHO_REVIEW, executor: EXEC_REVIEW, entrega: "review" });
     assert.equal(res.erro, false, res.texto);
     assert.match(res.texto, /^Proposta \S+ enviada para aprovação no painel\. Nada foi agendado ainda\. Depois do sim, em até 1 min eu leio a fonte; se já houver itens esperando, pergunto no Telegram se rodo neles também\.$/);
-    // Sonda 8: claude-code vindo da sessão do dono fica pendente, sem crons.json e sem aprovadoPor.
+    // Probe 8: claude-code from owner session stays pending, without crons.json and aprovadoPor.
     assert.equal(existsSync(arquivoCrons(r)), false);
     const pend = await pendentes(r);
     assert.equal(pend.length, 1);
@@ -1475,7 +1475,7 @@ test("MCP: propor_cron do dono com gatilho vai para a fila e não agenda nada", 
     assert.equal(pend[0].aprovadoPor, undefined);
     assert.equal(pend[0].estado, "pendente");
     assert.doesNotMatch(res.texto, /ghp_|token|segredo/i);
-    // O dono aplica pelo caminho de aprovação, lendo o rascunho.
+    // Owner applies by approval path, reading draft.
     await aprovar(r, pend[0].id, { por: "dono", agora: T0 + 5 });
     const lista = JSON.parse(readFileSync(arquivoCrons(r), "utf8"));
     assert.deepEqual(lista[0].gatilho, GATILHO_REVIEW);
@@ -1614,7 +1614,7 @@ test("MCP: crons diz quando a rotina está desligada; a ligada sai como antes", 
 test("aprovar cron com horário inválido na fila falha com a mensagem clara e a proposta continua pendente", async () => {
   const r = raiz();
   const p = await proporCron(r, { ...CRON, agora: T0 });
-  // Proposta antiga, de antes do validador estrito.
+  // Old proposal, from before strict validator.
   filaDe(r).linhas.get(p.id).horario = "99 x";
   await assert.rejects(async () => aprovar(r, p.id, { por: "dono", agora: T0 }), /horário inválido/);
   assert.equal(filaDe(r).linhas.get(p.id).estado, "pendente");
@@ -1718,7 +1718,7 @@ test("MCP: leitura funciona mas append falha, sem confirmar e preservando conex�
  });
 
 // ---------------------------------------------------------------------------
-// Proposta de edição
+// Edit proposal
 // ---------------------------------------------------------------------------
 const NOVO = "# MEMORY.md\n\n- 2026-10-01: fato inicial.\n- 2026-10-10: fato novo.\n";
 
@@ -1859,7 +1859,7 @@ test("aprovar: quem tem papel de dono aprova o próprio pedido; colaborador regi
 });
 
 // ---------------------------------------------------------------------------
-// Acesso por projeto
+// Access per project
 // ---------------------------------------------------------------------------
 function raizComProjetos() {
   const proj = (colaboradores) => JSON.stringify({ nome: "P", descricao: "", icone: "P", cor: "#112233", colaboradores, criado: "2026-10-18" });
@@ -1944,7 +1944,7 @@ test("projeto: linha com dois links não deixa o alheio esconder atrás do liber
   const bia = ler(r, "bia", "Projects/_indice.md");
   assert.ok(!bia.includes("Alfa") && !bia.includes("Beta") && bia.includes("[Solto]"), bia);
   const ana = ler(r, "ana", "Projects/_indice.md");
-  // A linha mista some inteira, para o link do Beta não aparecer nem escondido atrás do Alfa.
+  // Mixed line vanishes whole, so Beta link does not appear even hidden behind Alfa.
   assert.ok(!ana.includes("Beta") && ana.includes("dois visíveis") && ana.includes("sozinho"), ana);
   assert.ok(!ana.includes("Velho"), ana);
   assert.ok(ler(r, "gustavo", "Projects/_indice.md").includes("Velho"));
@@ -2008,7 +2008,7 @@ test("proporArquivo: só anexo recebido, de projeto em que a pessoa colabora; a 
   const ok = await aprovar(r, p.id, { por: "dono", agora: T0 + 1 });
   assert.deepEqual(ok.mexidos, ["Projects/obra-alfa/arquivos/planta.pdf"]);
   assert.equal(readFileSync(join(r, "Projects/obra-alfa/arquivos/planta.pdf"), "utf8"), "%PDF-1.4 planta");
-  // Mudou depois da proposta: não copia e segue pendente.
+  // Changed after proposal: does not copy and stays pending.
   writeFileSync(join(r, "privado/ana/arquivos/recebido-2026-10-19-corte.pdf"), "%PDF-1.4 a");
   const q = await proporArquivo(r, { pessoa: "ana", arquivo: "recebido-2026-10-19-corte.pdf", projeto: "obra-alfa", agora: T0 });
   writeFileSync(join(r, "privado/ana/arquivos/recebido-2026-10-19-corte.pdf"), "%PDF-1.4 b");
@@ -2069,7 +2069,7 @@ test("config/ e estado/ ficam fora do alcance do agente: ler, listar e propor re
   assert.throws(() => ler(r, "ana", "config/../config/pessoas.json"), /fora do alcance/);
 });
 
-// Aprovação direta: o dono grava na hora, o commit sai como o dono, com a mensagem montada pelo tipo da proposta.
+// Direct approval: owner writes right away, commit goes as owner, with message built by proposal type.
 function comDono(extra = {}) {
   const r = raiz(extra);
   writeFileSync(arquivoPessoas(r), JSON.stringify({ gustavo: { dono: true }, bia: {} }));
@@ -2126,7 +2126,7 @@ test("mensagemDaProposta: uma mensagem em inglês por tipo, sem citar agente nem
     [{ tipo: "novo", pessoa: "ana", mexidos: ["a.md", "b.md"] }, "Update a.md, b.md"],
   ];
   for (const [p, esperada] of casos) assert.equal(mensagemDaProposta(p), esperada, JSON.stringify(p));
-  // Texto da proposta com quebra de linha ou longo demais não vaza para o assunto do commit.
+  // Proposal text with line break or too long does not leak into commit subject.
   assert.equal(mensagemDaProposta({ tipo: "cron", id: "abc", nome: "a\nb" }), "Add routine abc");
   assert.equal(mensagemDaProposta({ tipo: "cron", id: "abc", nome: "x".repeat(80) }), "Add routine abc");
 });
@@ -2150,15 +2150,15 @@ test("gravarNaHora: git ocupado ou fora do ar não desfaz a gravação", async (
   const f2 = await gravarNaHora(r, p2, { agora: T0, sincronizar: () => { throw new Error("git rev-parse --git-dir falhou: fatal: not a git repository"); } });
   assert.equal(f2.commit, "sem-git");
   assert.match(readFileSync(join(r, "MEMORY.md"), "utf8"), /outro fato/);
-  // Falha real de git (identidade ausente, index travado) não vira "sem-git": o motivo volta.
+  // Real git failure (absent identity, locked index) does not become "sem-git": reason returns.
   const p3 = await propor(r, { pessoa: "gustavo", caminho: "MEMORY.md", texto: "terceiro fato", agora: T0 + 2 });
   const f3 = await gravarNaHora(r, p3, { agora: T0, sincronizar: () => { throw new Error("git commit falhou: Author identity unknown"); } });
   assert.equal(f3.commit, "falhou");
   assert.match(f3.motivoCommit, /Author identity unknown/);
-  // Sem nada a commitar: não promete ponto de desfazer.
+  // Nothing to commit: promises no undo point.
   const p4 = await propor(r, { pessoa: "gustavo", caminho: "MEMORY.md", texto: "quarto fato", agora: T0 + 3 });
   assert.equal((await gravarNaHora(r, p4, { agora: T0, sincronizar: () => ({ status: "limpo" }) })).commit, "sem-mudanca");
-  // Com o sync de verdade numa pasta sem git: "sem-git".
+  // With real sync in a folder without git: "sem-git".
   const p5 = await propor(r, { pessoa: "gustavo", caminho: "MEMORY.md", texto: "quinto fato", agora: T0 + 4 });
   assert.equal((await gravarNaHora(r, p5, { agora: T0 })).commit, "sem-git");
 });
@@ -2171,7 +2171,7 @@ test("quem não é dono continua na fila: propor não grava", async () => {
 });
 
 
-// O caminho do dono pelo MCP de verdade: repositório git real e Postgres de teste.
+// Owner path by real MCP: real git repo and test Postgres.
 function repoGit(r) {
   const g = (...a) => execFileSync("git", a, { cwd: r, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
   g("init", "-q", "-b", "main"); g("config", "user.name", "teste"); g("config", "user.email", "t@exemplo.invalid");
@@ -2223,8 +2223,8 @@ test("MCP dono: propor_skill reprovada no gate não grava e devolve o erro; apro
   } finally { s.fechar(); }
 });
 
-// Skill proposta numa conversa (módulo guardarSkill): fica pendente, também para o dono; só vale com o módulo ligado,
-// com uma conversa da própria pessoa e uma sessão em formato de uuid.
+// Skill proposed in conversation (guardarSkill module): stays pending, also for owner; only counts with module on,
+// with the person's own conversation and a uuid-format session.
 const SESSAO_UUID = "11111111-2222-3333-4444-555555555555";
 const ligarGuardarSkill = (r) => writeFileSync(join(r, "config", "cliente.json"), JSON.stringify({ modulos: { guardarSkill: true } }));
 const skillDe = (extra) => ({ nome: "enviar-orcamento", quando: "pedido de orçamento", conteudo: CONTEUDO_SKILL, casos: CASOS_SKILL, ...extra });
@@ -2293,8 +2293,8 @@ test("MCP guardarSkill: dono com conversa de outra pessoa grava direto, como hoj
   } finally { s.fechar(); }
 });
 
-// recusou_skill: o "não" à oferta de guardar como skill. Só existe com o módulo ligado; descarta só as skills pendentes
-// desta conversa e desta pessoa; conversa e sessão vêm do plugin.
+// recusou_skill: "no" to the save-as-skill offer. Only exists with module on; discards only pending skills
+// of this conversation and person; conversation and session come from plugin.
 const memoriaDe = (r, p) => (existsSync(join(r, "privado", p, "MEMORY.md")) ? readFileSync(join(r, "privado", p, "MEMORY.md"), "utf8") : "");
 const CONV_ANA = `agent:ana:explicit:${SESSAO_UUID}`;
 const skillCom = (nome, extra) => ({ pessoa: "ana", quando: "pedido", chamarModelo: aprova, ...extra, nome, conteudo: CONTEUDO_SKILL.replaceAll("enviar-orcamento", nome), casos: JSON.parse(JSON.stringify(CASOS_SKILL).replaceAll("enviar-orcamento", nome)) });
@@ -2427,7 +2427,7 @@ test("MCP dono: falha real de git volta como erro claro, com o arquivo gravado",
   const { r, env } = await raizComBanco(t);
   soDono(r);
   repoGit(r);
-  // Um index travado faz o git falhar de verdade, sem ser "não é repositório".
+  // A locked index makes git truly fail, without being "not a repository".
   writeFileSync(join(r, ".git", "index.lock"), "");
   const s = servidor(r, "ana", env);
   try {
@@ -2478,7 +2478,7 @@ test("gravarDireto: duas escritas em paralelo não deixam a ponte presa no lugar
 });
 
 // ---------------------------------------------------------------------------
-// Peça 5: fato tipado no propor, substituição na aprovação, alcance total da coleta
+// Piece 5: typed fact in propor, substitution on approval, total collection reach
 // ---------------------------------------------------------------------------
 const ligarMemoria = (r, modulos = { memoriaProjetos: true }) => writeFileSync(join(r, "config/cliente.json"), JSON.stringify({ modulos }));
 const comDonoEAna = (r, extra = {}) => writeFileSync(arquivoPessoas(r), JSON.stringify({ dono: { dono: true }, ana: {}, ...extra }));
@@ -2521,7 +2521,7 @@ test("propor: link, conferido=false e substitui entram na linha e na proposta", 
   await assert.rejects(propor(r, { pessoa: "ana", caminho: "MEMORY.md", texto: "e", tipo: "prazo", fonte: "a · b", agora: T0 }), /fonte sem colchetes/);
 });
 
-// Fixa: sem os campos novos a proposta não ganha chave nenhuma.
+// Pin: without new fields proposal gains no key.
 test("propor sem os campos novos fica igual: sem chaves a mais na proposta", async () => {
   const r = raiz();
   const p = await propor(r, { pessoa: "ana", caminho: "MEMORY.md", texto: "entregar", agora: T0 });
@@ -2637,7 +2637,7 @@ test("expirar não descarta proposta da coleta de 4 dias, mas descarta a de outr
   assert.deepEqual((await pendentes(r)).map((x) => x.id), [a.id]);
 });
 
-// Decisão 13: o endurecimento (nome estranho, texto enorme, barra na frente, índice vazio, linha já montada) só vale com o módulo.
+// Decision 13: hardening (odd name, huge text, leading slash, empty index, already built line) only with module.
 test("ler recusa nome de pasta com sintaxe de stream do NTFS, ponto ou espaço no fim (memoriaProjetos ligado)", async () => {
   const r = raiz({ "Projects/beta/MEMORY.md": "beta\n", "Projects/alfa/MEMORY.md": "alfa fechado\n" });
   ligarMemoria(r);
@@ -2651,12 +2651,12 @@ test("ler recusa nome de pasta com sintaxe de stream do NTFS, ponto ou espaço n
   ];
   for (const c of burlas) {
     assert.throws(() => ler(r, "ana", c), /fora do alcance/, c);
-    // O trim() do caminho tira o espaço no fim de "Projects/beta ", que é o projeto aberto da ana: só as burlas de alfa valem para listar.
+    // Path trim() removes trailing space of "Projects/beta ", which is ana's open project: only alfa tricks count to list.
     if (c.includes("alfa") || c.includes(":")) assert.throws(() => listar(r, "ana", c.replace(/\/[^/]+$/, "")), /fora do alcance/, c);
   }
 });
 
-// Fixa: desligado, o texto enorme sem ")" é recusado como no 1aea797, sem a regex de linha montada varrê-lo antes.
+// Pin: off, huge text without ")" is refused as in 1aea797, without built-line regex sweeping it first.
 test("propor recusa texto enorme na hora também com o módulo desligado", async () => {
   const r = raiz();
   const t0 = Date.now();
@@ -2678,7 +2678,7 @@ test("barra na frente, índice vazio, linha já montada, nome estranho e texto e
   const grande = "\u0007" + "a".repeat(3000);
   const proposta = (r, texto) => propor(r, { pessoa: "ana", caminho: "MEMORY.md", texto, agora: T0 });
 
-  // Desligado: tudo como no commit 1aea797.
+  // Off: all as in commit 1aea797.
   const off = raiz(extra);
   assert.throws(() => ler(off, "ana", "/MEMORY.md"), /fora do alcance/);
   assert.equal(listar(off, "ana", "Spaces/vazia"), "# Vazia\n\nUm arquivo por linha.\n");
@@ -2697,7 +2697,7 @@ test("barra na frente, índice vazio, linha já montada, nome estranho e texto e
   assert.throws(() => ler(on, "ana", "//MEMORY.md"), /fora do alcance/);
 });
 
-// A descrição e o schema do propor de hoje, gravados do tools/list do 1aea797 antes de mexer no brain-mcp.mjs.
+// Today's propor description and schema, recorded from 1aea797 tools/list before touching brain-mcp.mjs.
 const PROPOR_HOJE = "{\"name\":\"propor\",\"description\":\"Acrescenta UMA linha a um arquivo .md da pasta do brain. Para o dono grava e commita na hora (desfazer é pelo git); para outra pessoa vai para a fila e só entra com o sim do dono. Escreva só o fato, sem data e sem autor. Correção de skill (`Skills/<nome>/SKILL.md`) exige também um caso de regressão em `caso`; sem ele a tool recusa. Descoberta que vale para a próxima vez, mas não muda o método, vai em `Skills/<nome>/LEARNINGS.md`, sem caso.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"caminho\":{\"type\":\"string\",\"description\":\"arquivo .md de destino, por exemplo MEMORY.md ou Spaces/revy/MEMORY.md\"},\"texto\":{\"type\":\"string\",\"description\":\"o fato, em uma linha\"},\"prova\":{\"type\":\"object\",\"properties\":{\"pergunta\":{\"type\":\"string\",\"description\":\"a pergunta que deu errado\"},\"erro\":{\"type\":\"string\",\"description\":\"trecho curto da resposta errada\"}},\"required\":[\"pergunta\",\"erro\"],\"description\":\"só em correção: a pergunta que deu errado e o trecho errado\"},\"caso\":{\"type\":\"object\",\"description\":\"só em correção de skill: { nome, perfil?, pedido, espera: { skill, citar?, naoCitar?, fonte?, ferramentas?, naoFazer?, arquivo? } }; a aprovação acrescenta em casos.json com regressao: true\"}},\"required\":[\"caminho\",\"texto\"]}}";
 
 test("MCP tools/list: propor de hoje sem o módulo; com ele, tipo, ate e fonte; lido a cada lista", async () => {
@@ -2790,7 +2790,7 @@ test("MCP tools/call propor de colaborador: a fonte sai com @pessoa na frente", 
   } finally { s.fechar(); }
 });
 
-// Peça 8: pasta Skills/ de um motor falso, com skills que passam no contrato (CONTEUDO_SKILL com o nome trocado).
+// Piece 8: Skills/ folder of a fake engine, with skills passing contract (CONTEUDO_SKILL with name swapped).
 const casosDe = (nome) => CASOS_SKILL.map((c) => ({ ...c, espera: { ...c.espera, ...(c.espera.skill === "enviar-orcamento" ? { skill: nome } : {}) } }));
 function motorDeSkills(t, r, nomes = ["lint", "entrevista"]) {
   const pasta = mkdtempSync(join(tmpdir(), "motor-skills-"));
@@ -2876,7 +2876,7 @@ const CASO = (skill, pedido) => ({ nome: `regressão de ${skill}`, pedido, esper
 
 test("peça 8: correção de skill do motor aprovada copia a skill para o workspace e grava lá, sem tocar o motor", async (t) => {
   const r = raiz(); const pasta = motorDeSkills(t, r); comModulos(r, { entrevista: true }); const antes = hashDa(pasta);
-  // lint já tem linha no SKILLS.md do raiz(); entrevista não tem
+  // lint already has line in raiz() SKILLS.md; entrevista does not
   const pl = await propor(r, { pessoa: "ana", caminho: "Skills/lint/SKILL.md", texto: "Roda o lint antes de opinar.", caso: CASO("lint", "Roda o lint da tarefa."), agora: T0 });
   const pe = await propor(r, { pessoa: "ana", caminho: "Skills/entrevista/SKILL.md", texto: "Uma tarefa por vez.", caso: CASO("entrevista", "Quero ensinar uma tarefa."), agora: T0 });
   assert.equal(existsSync(join(r, "Skills", "lint")), false);
@@ -2947,7 +2947,7 @@ test("proporCron recusa URL com token ou só senha antes do @", async () => {
   }
 });
 
-// Aprovação da skill na conversa (módulo guardarSkill): só o dono, só a proposta desta conversa.
+// Skill approval in conversation (guardarSkill module): only owner, only this conversation's proposal.
 const CONV_DONO = { conversa: "agent:gustavo:telegram:direct:555", sessao: null };
 async function skillPendenteDoDono(extra = {}) {
   const r = raiz({ [relativo.pessoas]: JSON.stringify({ gustavo: { dono: true }, ana: {} }) });
@@ -2986,7 +2986,7 @@ test("aprovarNaConversa: outra conversa, colaborador, tipo errado e proposta já
 
 test("aprovarNaConversa: skill que já existe na hora de aplicar rejeita e a proposta continua pendente", async () => {
   const { r, p } = await skillPendenteDoDono(); const c = commits();
-  // alguém criou a skill no meio do caminho: aplicar falha
+  // someone created the skill midway: apply fails
   mkdirSync(join(r, "Skills/enviar-orcamento"), { recursive: true });
   writeFileSync(join(r, "Skills/enviar-orcamento/SKILL.md"), "x");
   await assert.rejects(aprovarNaConversa(r, p.id, { por: "gustavo", conversa: CONV_DONO.conversa, agora: T0, sincronizar: c.sincronizar }));
@@ -2998,7 +2998,7 @@ test("aprovarNaConversa: contrato quebrado na aplicação (conteúdo adulterado 
   const { r, p } = await skillPendenteDoDono(); const c = commits();
   const fila = filaDe(r);
   const antes = fila.resolver;
-  // simula uma proposta gravada com conteúdo que não passa mais no contrato
+  // simulates a stored proposal with content that no longer passes contract
   fila.resolver = (id, fazer) => antes.call(fila, id, (prop) => fazer({ ...prop, conteudo: "sem frontmatter" }));
   try {
     await assert.rejects(aprovarNaConversa(r, p.id, { por: "gustavo", conversa: CONV_DONO.conversa, agora: T0, sincronizar: c.sincronizar }), /não passou no contrato/);

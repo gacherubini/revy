@@ -8,7 +8,7 @@ import { nomeDeSkillDoMotor, SO_DO_WORKSPACE } from "./skills-do-motor.mjs";
 const RAIZ = raizDoWorkspace();
 const SKILLS = join(RAIZ, "Skills");
 const nomes = readdirSync(SKILLS);
-// Skills e arquivos de um cliente só: o teste roda no workspace que os tem e é pulado nos outros.
+// One client only's skills and files: test runs in the workspace having them and skips in others.
 const so = (rel) => ({ skip: !existsSync(join(RAIZ, rel)) && `${rel} não existe neste workspace` });
 
 test("Skills/ só tem pasta de verdade: symlink para o gustavo-kit quebra na VPS e o brain__ler o recusa", () => {
@@ -26,7 +26,7 @@ test("nenhuma skill manda carregar research-skills-* nem rodar script Python", (
   for (const n of nomes) {
     if (!existsSync(join(SKILLS, n, "SKILL.md"))) continue;
     const texto = readFileSync(join(SKILLS, n, "SKILL.md"), "utf8");
-    // Aprendizados datados podem contar a história; o que vale é Passos e o cabeçalho.
+    // Dated learnings may tell history; what counts is Steps and header.
     const corpo = texto.split(/^## Aprendizados/m)[0];
     assert.ok(!/research-skills-/.test(corpo.replace(/Não carrego skill externa[^\n]*/g, "")), `${n} cita research-skills-*`);
     assert.ok(!/\.py\b/.test(corpo), `${n} cita script Python`);

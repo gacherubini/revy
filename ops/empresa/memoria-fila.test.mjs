@@ -1,4 +1,4 @@
-// Memória que envelhece pela fila: propor com (conf. ...), "ainda vale?", renovar e remover.
+// Memory aging by queue: propose with (conf. ...), "still valid?", renew and remove.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";

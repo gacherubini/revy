@@ -146,7 +146,7 @@ test('sim e cron: tool que não é MCP pede com o cartão dado, como pedido de r
   assert.equal(linha.cron, 'rev-1'); assert.equal(linha.canal, 'claude-code'); assert.equal(linha.tool, 'github__comando');
   assert.equal(linha.titulo, sim.titulo); assert.deepEqual(linha.detalhes, sim.detalhes); assert.equal(linha.estado, 'usado');
   assert.equal(vistos[0].caminho, 'rotina'); assert.equal(vistos[0].rotina, true);
-  // o mesmo comando de novo não passa de graça: abre outro pedido
+  // the same command again does not pass for free: opens another request
   const outra = await pedir({ prazoMs: 3000, intervaloMs: 1000 });
   assert.equal(outra.passa, false); assert.equal(reg.linhas.size, 2);
 });
@@ -157,7 +157,7 @@ test('sem sim, tool que não é MCP não pede nada (por isso o hook da rotina se
   assert.equal(reg.linhas.size, 0);
 });
 
-// Modo busca da Composio: usar_ferramenta pede o "sim" da tool de verdade, com o mesmo nome e hash da chamada direta.
+// Composio search mode: usar_ferramenta asks the real tool's "yes", with the same name and hash as the direct call.
 test('chamadaDeVerdade: usar_ferramenta vira a tool de verdade; buscar passa; nome torto ou argumentos tortos negam', () => {
   const C = ['composio', 'linear'];
   assert.deepEqual(chamadaDeVerdade('mcp__composio__usar_ferramenta', { ferramenta: 'GMAIL_SEND_EMAIL', argumentos: { to: 'a@b.c' } }, C), { tool: 'mcp__composio__GMAIL_SEND_EMAIL', params: { to: 'a@b.c' } });
@@ -166,7 +166,7 @@ test('chamadaDeVerdade: usar_ferramenta vira a tool de verdade; buscar passa; no
   for (const params of [{ ferramenta: 'COMPOSIO_MULTI_EXECUTE_TOOL', argumentos: {} }, { ferramenta: 'GMAIL_SEND_EMAIL; rm', argumentos: {} }, { ferramenta: 'GOOGLESHEETS_EXECUTE_SQL', argumentos: {} }, { argumentos: {} }, { ferramenta: 'GMAIL_SEND_EMAIL', argumentos: [] }, { ferramenta: 'GMAIL_SEND_EMAIL', argumentos: 'x' }, null]) {
     assert.equal(chamadaDeVerdade('mcp__composio__usar_ferramenta', params, C), null, JSON.stringify(params));
   }
-  // Outro servidor com o mesmo nome de tool, ou sem a lista de conexões: volta como veio.
+  // Another server with same tool name, or without connection list: returns as it came.
   assert.deepEqual(chamadaDeVerdade('mcp__linear__usar_ferramenta', { a: 1 }, C), { tool: 'mcp__linear__usar_ferramenta', params: { a: 1 } });
   assert.deepEqual(chamadaDeVerdade('mcp__composio__GMAIL_SEND_EMAIL', { to: 'x' }, C), { tool: 'mcp__composio__GMAIL_SEND_EMAIL', params: { to: 'x' } });
 });
@@ -196,7 +196,7 @@ test('hook de verdade: usar_ferramenta com escrita nega com o banco fora; busca 
   assert.equal(rodar('mcp__composio__usar_ferramenta', { ferramenta: 'COMPOSIO_REMOTE_BASH_TOOL', argumentos: {} }).status, 2);
 });
 
-// Rotina do agente que roda no Claude Code: o que a pessoa aprovou na rotina passa sem outro "sim", pela conta do gateway.
+// Agent routine running on Claude Code: what the person approved on the routine passes without another "yes", by the gateway account.
 const rotinaAprovada = (extra = {}) => {
   const c = { id: 'r1-abc', pessoa: 'gustavo', agente: 'zq-agente-7', horario: '0 9 * * *', pedido: 'faz', enviaPara: [], acoes: ['composio__GMAIL_CREATE_EMAIL_DRAFT', 'composio__GMAIL_SEND_EMAIL'], ...extra };
   return { ...c, versao: versaoDaRotina(c) };
@@ -243,7 +243,7 @@ test('hook de verdade num turno de rotina: lê a rotina do disco e deixa passar 
   const cron = rotinaAprovada();
   writeFileSync(join(raiz, 'config', 'pessoas.json'), JSON.stringify(PESSOAS));
   writeFileSync(join(raiz, 'config', 'crons.json'), JSON.stringify([cron]));
-  // Como na etapa da esteira: sem o workspace do painel no ambiente, a raiz vem só do argumento.
+  // Like the pipeline stage: without the dashboard workspace in environment, the root comes only from the argument.
   const env = { ...process.env }; for (const k of ['BRAIN_RAIZ', 'BRAIN_WORKSPACE', 'BRAIN_DB_URL']) delete env[k];
   const rodar = (tool, versao = cron.versao) => spawnSync(process.execPath, [HOOK, '--raiz', raiz, '--estado', raiz, '--entrada', 'gustavo--zq-agente-7', '--sessao', 's', '--rotina', cron.id, '--rotina-versao', versao, '--conexoes', 'composio'],
     { input: JSON.stringify({ tool_name: tool, tool_input: {} }), encoding: 'utf8', env, timeout: 60_000 }).status;

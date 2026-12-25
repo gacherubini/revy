@@ -1,5 +1,5 @@
-// O agente que perde um projeto: o que ele já leu não segue com ele, nem na conversa do painel, nem no Telegram e no WhatsApp,
-// nem na rotina que era do projeto.
+// The agent losing a project: what it read does not go with it, neither on dashboard conversation, Telegram and WhatsApp,
+// nor in the project's routine.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";

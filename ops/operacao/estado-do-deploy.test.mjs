@@ -9,7 +9,7 @@ import { criarLeitorDoDeploy, lerPedidoDePular, situacaoDoDeploy } from "./estad
 const AGORA = Date.parse("2026-12-13T17:00:00Z");
 const MIN = 60_000;
 const iso = (ms) => new Date(ms).toISOString();
-// `contem` falso: o commit do card está em quem a lista disser.
+// fake `contem`: card commit is in whomever the list says.
 const dentro = (...shas) => (sha) => shas.includes(sha);
 const sit = (estado, extra = {}) => situacaoDoDeploy({ estado, contem: dentro("M1"), segurarMs: 10 * MIN, canal: "main", agora: AGORA, ...extra });
 
@@ -24,7 +24,7 @@ test("motor contém o commit: no ar; com caidos, caido", () => {
 test("falhou cujo motor contém o commit: falhou com o motivo; chave composta vale pela parte do motor", () => {
   assert.deepEqual(sit({ motor: "M0", falhou: { sha: "M1+W9", motivo: "npm ci falhou" } }), { fase: "falhou", motivo: "npm ci falhou" });
   assert.equal(sit({ motor: "M0", falhou: { sha: "M7", motivo: "x" } }).fase, "na-main");
-  // O conserto que já está a caminho vale mais que a falha de antes.
+  // The fix already on the way counts more than the earlier failure.
   assert.equal(sit({ motor: "M0", falhou: { sha: "M1", motivo: "x" }, segurando: { sha: "M1", desde: iso(AGORA - MIN) } }).fase, "segurando");
 });
 
@@ -61,13 +61,13 @@ test("pedido de pular para o sha que segura: subindo; para outro sha: segurando 
   const r = sit(e, { pular: { sha: "M9", quando: iso(AGORA) } });
   assert.equal(r.fase, "segurando");
   assert.equal(r.sobeAs.toISOString(), iso(AGORA + 9 * MIN));
-  // Pedido velho não faz um commit já no ar ou sem espera parecer subindo.
+  // An old request does not make an already-live or no-wait commit look deploying.
   assert.equal(sit({ motor: "M0" }, { pular: { sha: "M1" } }).fase, "na-main");
 });
 
 test("esperando os testes, falharam e não rodaram têm fase própria, sem hora; o pedido de pular vale nas três", () => {
   for (const [estado, fase] of [["rodando", "esperando-testes"], ["falhou", "testes-falharam"], ["nao-rodou", "testes-nao-rodaram"]]) {
-    // Passados os 10 min: com os testes na conta, o relógio não diz mais "subindo".
+    // Past the 10 min: with tests counted, the clock no longer says "deploying".
     const e = { motor: "M0", segurando: { sha: "M1", desde: iso(AGORA - 40 * MIN), testes: { estado } } };
     assert.deepEqual(sit(e), { fase, sha: "M1" });
     assert.deepEqual(sit(e, { pular: { sha: "M1", quando: iso(AGORA) } }), { fase: "subindo" });
@@ -105,7 +105,7 @@ test("commit desconhecido da VPS (contem null) conta como ainda não; estado aus
   assert.equal(sit({}).fase, "na-main");
 });
 
-// ---- git de verdade ----
+// ---- real git ----
 const git = (cwd, ...args) => execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
 
 function repo(t) {
@@ -124,7 +124,7 @@ test("leitor com git de verdade: squash na main, deploy atrasado, deploy feito, 
   git(r.dir, "checkout", "-q", "-b", "feature");
   r.commitar("b.txt", "f", "feature work");
   git(r.dir, "checkout", "-q", "main");
-  // Squash: o commit que entra na main não tem o da feature como ancestral.
+  // Squash: the commit entering main lacks the feature one as ancestor.
   git(r.dir, "merge", "-q", "--squash", "feature"); git(r.dir, "commit", "-q", "-m", "squash feature");
   const squash = git(r.dir, "rev-parse", "HEAD");
   const depois = r.commitar("c.txt", "c", "later");
@@ -160,7 +160,7 @@ test("publicarAgora: só com a espera valendo grava o pedido do sha que segura e
   assert.deepEqual(pedido(), { sha: topo, quando: iso(AGORA) }, "o sha do topo que segura, não o do card");
   assert.equal(disparos.length, 1);
   assert.equal((await leitor.situacao(card)).fase, "subindo");
-  // Segundo clique: já não segura, nada a mais.
+  // Second click: no longer holding, nothing more.
   assert.deepEqual(await leitor.publicarAgora(card), { publicou: false });
   assert.equal(disparos.length, 1);
 });

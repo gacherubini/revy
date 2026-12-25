@@ -137,7 +137,7 @@ test('fontes valida formato: tipo, http, limites, controles e duplicadas somem',
   ]);
   rejeita(() => salvarProjeto(raiz, slug, { fontes: [{ tipo: 'web', url: 'sem http' }] }), 400);
   assert.equal(lerProjeto(raiz, slug).fontes.length, 3);
-  // Conexões do escritório (Composio, login próprio) entram com o id delas como tipo.
+  // Office connections (Composio, own login) enter with their id as type.
   salvarProjeto(raiz, slug, { fontes: [{ tipo: 'rd-station', url: 'https://crm.rdstation.com/deal/1' }, { tipo: 'github', url: 'https://github.com/a/b', nome: 'Repo' }] });
   assert.deepEqual(lerProjeto(raiz, slug).fontes, [{ tipo: 'rd-station', url: 'https://crm.rdstation.com/deal/1' }, { tipo: 'github', url: 'https://github.com/a/b', nome: 'Repo' }]);
 });
@@ -266,7 +266,7 @@ test('filtrarIndice olha todos os links da linha, em qualquer versão do caminho
   assert.ok(!bia.includes(`${a}/`) && !bia.includes(`${b}/`), bia);
   const ana = filtrarIndice(raiz, 'ana', 'Projects', texto);
   assert.ok(ana.includes(`${a}/`) && !ana.includes(`${b}/`), ana);
-  // Arquivado a minúsculas: o link ../archives/... não escapa da regra.
+  // Lowercase archived: link ../archives/... does not escape the rule.
   const velho = `- [V](../archives/projetos/${b}/INSTRUCOES.md) e [W](../Archives/projetos/${b}/INSTRUCOES.md): encerrados`;
   assert.equal(filtrarIndice(raiz, 'bia', 'Projects', velho), '');
   assert.equal(filtrarIndice(raiz, 'ana', 'Projects', velho), '');
@@ -298,8 +298,8 @@ test('lerProjeto ignora link quebrado em arquivos/', t => {
   assert.deepEqual(lerProjeto(raiz, slug).arquivos, []);
 });
 
-// Colheita de teste no formato assumido: <nome>/INSTRUCOES.md + <nome>/arquivos/, e uma linha
-// `- \`<nome>\` — <descrição>` por Project no _indice.md.
+// Test harvest in assumed format: <nome>/INSTRUCOES.md + <nome>/arquivos/, and a line
+// `- \`<nome>\` — <descrição>` per Project in _indice.md.
 function colheita(raiz, nome, { instrucoes, arquivos = {}, indice } = {}) {
   const base = join(raiz, 'Resources', 'claude-projects'), pasta = join(base, nome);
   mkdirSync(join(pasta, 'arquivos'), { recursive: true });

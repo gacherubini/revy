@@ -1,5 +1,5 @@
-// O validador aberto do painel, com um validador falso no lugar do `gateway.sh --validador`, e o regenerar do painel
-// (gerarConfigPeloGatewayAssincrono) com o gateway.sh e o validador falsos.
+// The dashboard open validator, with fake validator in place of `gateway.sh --validador`, and dashboard regenerate
+// (gerarConfigPeloGatewayAssincrono) with fake gateway.sh and validator.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -11,7 +11,7 @@ import { gerarConfigPeloGatewayAssincrono } from "./timer.mjs";
 
 const pastaTemp = (t, prefixo) => { const d = mkdtempSync(join(tmpdir(), prefixo)); t.after(() => rmSync(d, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 })); return d; };
 
-// Fala o protocolo do ops/agente/validador-config.mjs; o modo diz o que responde.
+// Speaks ops/agente/validador-config.mjs protocol; mode says what answers.
 const FALSO = `
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -107,11 +107,11 @@ test("aquecer abre e valida a config em uso; sem uso por ociosoMs, fecha", async
   assert.equal(abertos.length, 1);
   await new Promise((r) => setTimeout(r, 600));
   assert.equal(v.aberto, false);
-  // Fechado por ócio, a última aceita continua valendo enquanto a config e o .env forem os mesmos.
+  // Closed by idleness, last accepted keeps counting while config and .env same.
   assert.equal(v.jaValidada(), true);
 });
 
-// O regenerar do painel: o gateway.sh e o validador falsos registram o que foi pedido.
+// Dashboard regenerate: fake gateway.sh and validator record what was asked.
 function regenerar({ ja = [false], validar = async () => ({ ok: true }), falhaSoConfig = false } = {}) {
   const chamadas = [];
   let vez = 0;
@@ -167,7 +167,7 @@ test("um pedido esperando segura o processo: o validador e os pipes não seguram
   const dir = pastaTemp(t, "validador-ref-");
   const script = join(dir, "falso.mjs"), caminho = join(dir, "openclaw.json"), arquivoEnv = join(dir, ".env"), so = join(dir, "so.mjs");
   writeFileSync(script, FALSO); writeFileSync(caminho, "{}"); writeFileSync(arquivoEnv, "");
-  // Sem nada mais no laço de eventos: sem o prazo com ref, o node sairia antes da resposta (código 13).
+  // Without anything else in event loop: without ref'd deadline, node would exit before answer (code 13).
   writeFileSync(so, `import { spawn } from "node:child_process";
 import { criarValidador } from ${JSON.stringify(new URL("./validador.mjs", import.meta.url).href)};
 const v = criarValidador({ abrir: () => spawn(process.execPath, [${JSON.stringify(script)}, "ok", ${JSON.stringify(caminho)}, ${JSON.stringify(arquivoEnv)}]) });

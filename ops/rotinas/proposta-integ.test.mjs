@@ -1,9 +1,9 @@
-// Prova de ponta a ponta da entrega 5.
-// dono pede -> propor_cron pelo MCP real (subprocesso) -> fila no Postgres -> /api/fila do painel real (Dispara/Quem faz/Pode)
-// -> "sim" (/api/fila/aprovar) -> crons.json -> rodada real do timer (passo rotinas-evento, gh falso atrás do criarGitHub real)
-// -> item na fila -> executor review real (claude falso, hook real). Colaborador com gatilho github: recusado no MCP e no "sim".
-// Mais: a colheita semanal do Telegram ("1") não aplica rotina por evento; ela só aparece como esperando no painel.
-// Segundo teste: módulo desligado, a mesma conversa contra a base 7ea1a6d (git archive em ./base); sem ./base, pula.
+// Delivery 5 end to end proof.
+// owner asks -> propor_cron by real MCP (subprocess) -> queue in Postgres -> real dashboard /api/fila (Fires/Who does/May)
+// -> "sim" (/api/fila/aprovar) -> crons.json -> real timer round (rotinas-evento step, fake gh behind real criarGitHub)
+// -> item queued -> real review executor (fake claude, real hook). Collaborator with github trigger: refused on MCP and "sim".
+// Plus: Telegram weekly harvest ("1") applies no event routine; it only shows as waiting on dashboard.
+// Second test: module off, same conversation against base 7ea1a6d (git archive in ./base); without ./base, skips.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn, spawnSync, execFileSync } from "node:child_process";
@@ -122,7 +122,7 @@ test("entrega 5 de ponta a ponta", { skip: semBanco, timeout: 300_000 }, async (
   brain.usarFila(raiz, criarFila(async () => banco));
   const crons = () => (existsSync(arquivoCrons(raiz)) ? JSON.parse(readFileSync(arquivoCrons(raiz), "utf8")) : []);
 
-  // ---------- 1. O dono pede na conversa: o modelo chama brain__propor_cron pelo MCP real.
+  // ---------- 1. Owner asks in conversation: model calls brain__propor_cron by real MCP.
   const dono = mcp(MOTOR, raiz, "dono", envDoBanco);
   t.after(() => dono.fechar());
   await dono.pedir("initialize", {});
@@ -141,7 +141,7 @@ test("entrega 5 de ponta a ponta", { skip: semBanco, timeout: 300_000 }, async (
   assert.match(comAcoes.texto, /acoes não valem com o executor Claude Code/);
   assert.equal((await brain.pendentes(raiz)).length, 1);
 
-  // ---------- 2. Colaborador tenta o mesmo com gatilho github: recusado (agente e claude-code).
+  // ---------- 2. Collaborator tries same with github trigger: refused (agent and claude-code).
   const ana = mcp(MOTOR, raiz, "ana", envDoBanco);
   t.after(() => ana.fechar());
   await ana.pedir("initialize", {});
@@ -154,7 +154,7 @@ test("entrega 5 de ponta a ponta", { skip: semBanco, timeout: 300_000 }, async (
   assert.equal(a3.erro, true);
   assert.equal((await brain.pendentes(raiz)).length, 1);
 
-  // ---------- 3. Cartão do painel: /api/fila com Dispara, Leitura, Quem faz, Entrega e Pode.
+  // ---------- 3. Dashboard card: /api/fila with Fires, Reading, Who does, Delivery and May.
   const pn = await painel(t, criarServidor, raiz, definirSenha);
   const fila = (await (await pn.get("/api/fila")).json()).pendentes;
   const cartao = fila.find((p) => p.id === idProposta);
@@ -164,7 +164,7 @@ test("entrega 5 de ponta a ponta", { skip: semBanco, timeout: 300_000 }, async (
   assert.equal(cartao.evento[4][1], "ler a PR e deixar um review pendente; enviar só com o seu manda");
   assert.equal("quandoTexto" in cartao, false);
 
-  // Proposta adulterada na fila (colaborador com gatilho github): o "sim" do painel recusa e nada é gravado.
+  // Proposal tampered in queue (collaborator with github trigger): dashboard "yes" refuses and nothing written.
   const falsa = { ...prop, id: "zz-adulterada", pessoa: "ana", executor: { tipo: "agente" }, entrega: null, nome: "falsa" };
   await brain.filaDe(raiz).inserir(falsa);
   const rf = await pn.post("/api/fila/aprovar", { id: "zz-adulterada" });
@@ -172,7 +172,7 @@ test("entrega 5 de ponta a ponta", { skip: semBanco, timeout: 300_000 }, async (
   assert.equal(existsSync(arquivoCrons(raiz)), false);
   await pn.post("/api/fila/recusar", { id: "zz-adulterada" });
 
-  // ---------- 4. "sim" do dono no painel: crons.json recebe exatamente o que o cartão mostrou.
+  // ---------- 4. Owner "sim" on dashboard: crons.json gets exactly what card showed.
   const ra = await pn.post("/api/fila/aprovar", { id: idProposta });
   assert.equal(ra.status, 200, await ra.clone().text());
   const [entrada] = crons();
@@ -184,7 +184,7 @@ test("entrega 5 de ponta a ponta", { skip: semBanco, timeout: 300_000 }, async (
   assert.deepEqual(brain.linhasDoEvento(entrada), cartao.evento, "o que o dono viu é o que foi gravado");
   assert.equal(entrada.aprovadoPor, "dono");
 
-  // ---------- 5. A rodada real do timer lê a fonte (gh falso atrás do criarGitHub real).
+  // ---------- 5. Real timer round reads source (fake gh behind real criarGitHub).
   const prs = new Map([[7, { estado: "OPEN", pend: null, corpo: "Looks fine overall.", comentarios: [{ caminho: "src/a.ts", linha: 1, texto: "Missing null check." }] }]]);
   const pr = (n) => prs.get(n);
   const st = { buscas: [], busca: [] };
@@ -219,8 +219,8 @@ test("entrega 5 de ponta a ponta", { skip: semBanco, timeout: 300_000 }, async (
   const registro = registroNoBanco(abrirBanco);
   const enviados = [];
   const enviarTimer = async (pessoa, texto) => { enviados.push({ de: "timer", pessoa, texto }); };
-  // O relógio é o de verdade: fora do horário comercial (noite, fim de semana) a fonte não seria lida. O horário tem
-  // teste próprio em rodada.test.mjs.
+  // Clock is real: outside business hours (night, weekend) source would not be read. Hours have
+  // own test in rodada.test.mjs.
   const timer = (agora) => rodada({ raiz, agora, parte: "rapida", enviar: enviarTimer, perguntar: async () => "", ...BASE_TIMER, rotinasEvento: rotinasEventoDoTimer(raiz, { enviar: enviarTimer, github, abrirBanco, horario: () => true }) });
 
   const t0 = Date.now();
@@ -236,7 +236,7 @@ test("entrega 5 de ponta a ponta", { skip: semBanco, timeout: 300_000 }, async (
   await timer(t0 + CONSULTA_MS + 60_000);
   assert.equal(st.buscas.length, 2);
 
-  // ---------- 6. Executor review real no tique do painel: claude falso, hook real; o aviso sai ao dono.
+  // ---------- 6. Real review executor on dashboard tick: fake claude, real hook; notice goes to owner.
   const visto = {};
   const rodar = async (o) => {
     const command = o.settings.hooks.PreToolUse[0].hooks[0].command;
@@ -259,7 +259,7 @@ test("entrega 5 de ponta a ponta", { skip: semBanco, timeout: 300_000 }, async (
   assert.equal(pedidoReview?.review?.numero, 7);
   assert.equal(pedidoReview.cron, idProposta);
 
-  // ---------- 7. Colheita semanal: a rotina por evento só aparece como esperando no painel; o "1" não aplica.
+  // ---------- 7. Weekly harvest: event routine only shows as waiting on dashboard; "1" does not apply.
   const r2 = await dono.chamar("propor_cron", { nome: "Outra", gatilho: { ...GATILHO, consulta: "repo:acme/outro is:open review-requested:@me" }, executor: { ...EXECUTOR, repo: "acme/outro" }, entrega: "review", pedido: "Review it." });
   assert.equal(r2.erro, false, r2.texto);
   const c = await colherTudo(raiz, { agora: Date.now(), pendentes: () => brain.pendentes(raiz) });

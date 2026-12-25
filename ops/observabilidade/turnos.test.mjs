@@ -1,4 +1,4 @@
-// A linha por resposta (tabela turnos, migração 043): o que entra, o que nunca entra, o motivo da falha e a retenção.
+// The per-reply line (turnos table, migration 043): what enters, what never, failure reason and retention.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -89,7 +89,7 @@ test("coletor: ferramentas por rótulo, sem o envelope, sem a que espera o sim e
   const fim = (id, rotulo, mais = {}) => c.evento({ tipo: "passo", fase: "fim", id, rotulo, ms: 10, ok: true, ...mais }, 2000);
   c.evento({ tipo: "parcial", texto: "", pensamento: "hmm" }, 1100);
   c.evento({ tipo: "passo", fase: "inicio", id: "a", tool: "read", rotulo: "Lendo arquivos" }, 1400);
-  fim("a", "Lendo arquivos"); fim("a", "Lendo arquivos"); // o mesmo fim duas vezes conta uma
+  fim("a", "Lendo arquivos"); fim("a", "Lendo arquivos"); // same end twice counts once
   fim("b", "Lendo arquivos", { ok: false });
   fim("c", "Mandando o e-mail", { ok: false, sim: "pedido-1" });
   fim("d", "Trabalhando", { tool: "tool_call", ok: false });
@@ -167,12 +167,12 @@ test("a limpeza do timer apaga os dois registros, cada um na sua idade, e a falh
   assert.deepEqual(apagou, [["turnos", 400]]);
 });
 
-// O gateway carrega o registro de uma cópia de ops/ sem os .sql. O processo filho faz o mesmo caminho: a cópia, BRAIN_MOTOR e uma resposta.
+// Gateway loads record from a copy of ops/ without the .sql. Child process does same path: copy, BRAIN_MOTOR and a reply.
 test("o registro grava de uma cópia do código, como no gateway, e a falha vai ao log uma vez", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t), motor = join(import.meta.dirname, "..", "..");
   const copia = mkdtempSync(join(motor, ".copia-turnos-")); t.after(() => rmSync(copia, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
   for (const parte of ["ops", "site"]) cpSync(join(motor, parte), join(copia, parte), { recursive: true, filter: (de) => statSync(de).isDirectory() || (/\.(mjs|json)$/.test(de) && !/\.test\.mjs$/.test(de)) });
-  rmSync(join(copia, "ops", "comum", "banco"), { recursive: true }); // na cópia do OpenClaw esta pasta nem existe
+  rmSync(join(copia, "ops", "comum", "banco"), { recursive: true }); // in OpenClaw copy this folder does not even exist
   const programa = `
     const { criarTurnosDoGateway } = await import(${JSON.stringify(pathToFileURL(join(copia, "ops", "observabilidade", "turnos-do-gateway.mjs")).href)});
     const { registrarTurno } = await import(${JSON.stringify(pathToFileURL(join(copia, "ops", "observabilidade", "turnos.mjs")).href)});

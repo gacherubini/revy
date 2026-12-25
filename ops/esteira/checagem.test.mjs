@@ -8,8 +8,8 @@ import { join } from "node:path";
 import { assinaturaDaFalha, bancoDaChecagem, checagemDoBrain, coletorDeFalhas, comandoComMarca, preparoSemEnsurepip, rodarChecagem, testesPulados } from "./checagem.mjs";
 import { reiniciarSondaSystemd } from "../claude-code/execucao.mjs";
 
-// Pasta vazia, não a do repositório: com preparo, rodarChecagem tira o atalho de node_modules da pasta (o de uma worktree
-// ligada ao motor sumia no meio da suíte, e todo arquivo de teste seguinte quebrava sem o pg).
+// Empty folder, not the repository's: with preparation, rodarChecagem removes the node_modules link of the folder (a worktree's
+// linked to the engine vanished mid suite, and every following test file broke without pg).
 const cwd = mkdtempSync(join(tmpdir(), "checagem-"));
 test.after(() => rmSync(cwd, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
 
@@ -106,7 +106,7 @@ test("node_modules por atalho: o preparo não esvazia o alvo", async (t) => {
   mkdirSync(join(motor, "node_modules", "pg"), { recursive: true }); mkdirSync(cwd);
   writeFileSync(join(motor, "node_modules", "pg", "index.js"), "");
   symlinkSync(join(motor, "node_modules"), join(cwd, "node_modules"), "junction");
-  // O mesmo efeito do `npm ci`: esvazia node_modules e instala de novo.
+  // The same effect as `npm ci`: empties node_modules and installs again.
   writeFileSync(join(cwd, "instalar.mjs"), 'import { mkdirSync, readdirSync, rmSync } from "node:fs"; mkdirSync("node_modules", { recursive: true }); for (const n of readdirSync("node_modules")) rmSync(`node_modules/${n}`, { recursive: true }); mkdirSync("node_modules/novo");');
   const r = await rodarChecagem({ cwd, preparo: "node instalar.mjs", checagem: "node -e 0" });
   assert.equal(r.ok, true);
@@ -151,7 +151,7 @@ test("bancoDaChecagem: só com o código do card falando da variável; apontando
   assert.equal(da({ BRAIN_DB_URL_TESTE: url, BRAIN_DB_URL: "postgres://a:b@127.0.0.1:5432/brain" }), url);
   assert.equal(da({ BRAIN_DB_URL_TESTE: url }), url);
   for (const real of [url, "postgres://outro:senha@localhost/brain_teste", "postgresql://a@[::1]:5432/brain_teste?sslmode=disable", "host=127.0.0.1 dbname=x"]) assert.equal(da({ BRAIN_DB_URL_TESTE: url, BRAIN_DB_URL: real }), null, real);
-  // Outro banco, mas com um usuário que abre o de verdade: não vai. Em outro servidor, vai.
+  // Another database, but with a user that opens the real one: does not go. On another server, goes.
   for (const teste of ["postgres://a:b@localhost:5432/brain_teste", "postgres://postgres:x@127.0.0.1:5432/brain_teste", "postgres://127.0.0.1/brain_teste"]) assert.equal(da({ BRAIN_DB_URL_TESTE: teste, BRAIN_DB_URL: "postgres://a:b@127.0.0.1:5432/brain" }), null, teste);
   assert.equal(da({ BRAIN_DB_URL_TESTE: "postgres://postgres:x@127.0.0.1:55499/brain_teste", BRAIN_DB_URL: "postgres://a:b@127.0.0.1:5432/brain" }), "postgres://postgres:x@127.0.0.1:55499/brain_teste");
   assert.equal(da({ BRAIN_DB_URL: url }), null); assert.equal(da({ BRAIN_DB_URL_TESTE: " " }), null);
@@ -197,7 +197,7 @@ test("teste que passa e deixa um servidor vivo: a checagem acaba com o código d
     assert.equal(r.ok, codigo === 0); assert.match(r.saida, /passou/);
     assert.ok(Date.now() - ini < 9000, `levou ${Date.now() - ini} ms`);
     const pid = Number(readFileSync(join(dir, "pid.txt"), "utf8"));
-    // No POSIX o que sobrou morre com o grupo; no Windows o pai já saiu e não há árvore para descer.
+    // On POSIX leftovers die with the group; on Windows the parent already exited and there is no tree to walk.
     if (process.platform !== "win32") { await new Promise((ok) => setTimeout(ok, 200)); assert.throws(() => process.kill(pid, 0)); }
     else process.kill(pid);
   }
@@ -209,7 +209,7 @@ test("tempo esgotado: a saída diz onde o teste estava, e a assinatura segue a m
   assert.match(r.saida, /rodando o teste da agenda[\s\S]*tempo esgotado$/);
 });
 
-// O systemd-run e o systemctl falsos. `rodar(filho, args)`: o papel do comando dentro do scope.
+// The fake systemd-run and systemctl. `rodar(filho, args)`: the command's role inside the scope.
 function noScope(t, rodar) {
   reiniciarSondaSystemd(); t.after(() => reiniciarSondaSystemd());
   const paradas = [], comandos = [];

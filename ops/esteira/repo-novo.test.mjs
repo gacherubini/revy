@@ -24,7 +24,7 @@ test("só a opção que estava na tela cria; a mesma frase com outro nome vira p
   assert.match(r.pergunta.question, /acme\/outra/); assert.equal(c.pedidos.length, 0);
   assert.deepEqual(await tratar(opcaoDeCriar("acme/loja"), pergunta(opcaoDeCriar("acme/loja")), c), { slug: "acme/loja" });
   assert.deepEqual(c.pedidos, [{ nome: "loja", conta: "acme" }]);
-  // "criar vizinho/x": nasce na conta do dono, e ele vê o nome antes.
+  // "criar vizinho/x": born in owner's account, and they see the name first.
   assert.match((await tratar("criar vizinho/x", pergunta("acme/motor"), c)).pergunta.question, /acme\/x /);
   assert.equal(c.pedidos.length, 1);
 });

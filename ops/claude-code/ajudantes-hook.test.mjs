@@ -26,7 +26,7 @@ test('quatro ajudantes abertos: o quinto é negado com motivo; um termina e o pr
   assert.equal(quinto.motivo, 'Já há 4 ajudantes rodando nesta conversa. Espere um terminar.');
   assert.equal(chamar(dir, fim('a2')).negou, false);
   assert.equal(chamar(dir, inicio('a6')).negou, false);
-  // Ajudante que falhou também libera a vaga.
+  // A failed helper also frees the slot.
   assert.equal(chamar(dir, fim('a3', 'PostToolUseFailure')).negou, false);
   assert.equal(chamar(dir, inicio('a7')).negou, false);
 });

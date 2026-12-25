@@ -1,4 +1,4 @@
-// Design por pessoa: tema de PPTX, resumo, gravação só depois do sim e isolamento entre pessoas.
+// Design per person: PPTX theme, summary, writes only after yes and isolation between people.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -22,7 +22,7 @@ function raiz() {
   return r;
 }
 
-// PPTX de teste com tema próprio: troca o theme1.xml de um PPTX gerado de verdade e põe um logo no modelo de slide.
+// Test PPTX with own theme: swaps theme1.xml of a really generated PPTX and puts logo in slide master.
 async function pptxDeTeste({ cores = { dk2: "1E2A5A", accent1: "D4145A", accent2: "F2A900" }, titulo = "Montserrat", texto = "Lato", logo = true } = {}) {
   const p = new PptxGenJS();
   p.defineSlideMaster({ title: "M", objects: logo ? [{ image: { path: LOGO, x: 0.3, y: 0.2, w: 1, h: 0.4 } }] : [] });
@@ -51,7 +51,7 @@ test("cores do design: principal escura, destaque visível sobre ela, tudo com c
   assert.equal(cores.verde, "#1E2A5A");
   assert.equal(cores.laranja, "#F2A900");
   assert.deepEqual(problemasDeContraste(cores), []);
-  // tema com cor "escura" clara demais: escurece e avisa em vez de gerar página ilegível
+  // theme with "dark" color too light: darkens and warns instead of generating unreadable page
   const claro = coresDoDesign({ dk1: "#888888", lt1: "#FFFFFF", dk2: "#99CCFF", lt2: "#EEEEEE", accent1: "#AAD4FF" });
   assert.ok(contraste(claro.cores.verde, "#FFFFFF") >= 4.5);
   assert.ok(claro.avisos.some((a) => /escureci/.test(a)));
@@ -90,7 +90,7 @@ test("guardar_design: sem sim só mostra o resumo; com sim grava tokens, logo e 
   assert.match(previa, /^PRÉVIA, nada foi guardado/);
   assert.ok(!existsSync(join(r, "privado", "ana", "design", "tokens.json")));
   assert.equal(lerTokens(r, "ana").origem, "padrao");
-  // confirmar sem ter mostrado a mesma coisa não grava
+  // confirming without having shown the same thing does not write
   assert.throws(() => guardarDesign({ raiz: r, pessoa: "ana", exemplo: pptx, marca: "Outra", confirmado: true }), /mostre o resumo à pessoa/);
   assert.ok(!existsSync(join(r, "privado", "ana", "design", "tokens.json")));
   const feito = guardarDesign({ raiz: r, pessoa: "ana", exemplo: pptx, confirmado: true });
@@ -102,12 +102,12 @@ test("guardar_design: sem sim só mostra o resumo; com sim grava tokens, logo e 
   assert.ok(existsSync(join(r, "privado", "ana", "design", "logo.png")));
   assert.deepEqual(readdirSync(join(r, "privado", "ana", "arquivos", "exemplos")), ["modelo.pptx"]);
   assert.match(await lerDocumento({ raiz: r, pessoa: "ana", caminho: "arquivos/exemplos/modelo.pptx" }), /Olá/);
-  // a prévia vale uma vez
+  // preview counts once
   assert.throws(() => guardarDesign({ raiz: r, pessoa: "ana", exemplo: pptx, confirmado: true }), /mostre o resumo/);
   const k = lerTokens(r, "ana");
   assert.equal(k.origem, "pessoa");
   assert.ok(k.logoUri);
-  // e a apresentação sai com o design dela
+  // and presentation goes out with their design
   const html = readFileSync((await gerarArquivo({ raiz: r, pessoa: "ana", formato: "html", conteudo: { modelo: "apresentacao", titulo: "X", secoes: [{ titulo: "A", paragrafos: ["b"] }] } })).caminho, "utf8");
   assert.match(html, /\.pg\.escuro\{background:#1E2A5A/);
   assert.match(html, /class="logo" src="data:image\/png/);
@@ -124,7 +124,7 @@ test("guardar_design: a prévia vence depois de uma hora e correção da pessoa 
   assert.equal(k.marca, "Casa Alfa");
   assert.equal(k.fontes.texto, "Verdana");
   assert.equal(k.cores.verde, "#202020");
-  // corrigir só uma cor mantém o resto do que já estava guardado
+  // fixing only one color keeps rest of what was stored
   const novo = { raiz: r, pessoa: "ana", cores: { laranja: "#00FFAA" } };
   guardarDesign(novo, 7000); guardarDesign({ ...novo, confirmado: true }, 8000);
   const k2 = lerTokens(r, "ana");
@@ -167,7 +167,7 @@ test("pessoa nunca lê nem grava o design de outra", async () => {
   const doBeto = poe(r, "beto", "recebido-2026-12-14-logo.png", readFileSync(LOGO));
   const pedido = (pessoa, logo) => ({ raiz: r, pessoa, cores: { verde: pessoa === "ana" ? "#202020" : "#003366" }, logo });
   guardarDesign(pedido("ana", dela)); guardarDesign({ ...pedido("ana", dela), confirmado: true });
-  // beto não alcança o arquivo da ana, nem pelo caminho dela nem subindo pasta
+  // beto cannot reach ana's file, neither by her path nor climbing folders.
   for (const caminho of [dela, "arquivos/../../ana/arquivos/recebido-2026-12-14-logo.png", "privado/ana/arquivos/recebido-2026-12-14-logo.png", "arquivos/../../ana/design/logo.png"]) {
     if (caminho === dela) continue;
     assert.throws(() => guardarDesign({ raiz: r, pessoa: "beto", cores: { verde: "#003366" }, logo: caminho }), /fora do alcance|só arquivos|não existe/);
@@ -190,7 +190,7 @@ test("link simbólico na pasta do design apontando para fora não vale", { skip:
   assert.equal(lerTokens(r, "ana").origem, "padrao");
 });
 
-// Pelo servidor MCP de verdade: a pessoa vem de BRAIN_PESSOA, nunca do pedido.
+// By real MCP server: person comes from BRAIN_PESSOA, never from request.
 async function chamar(r, pessoa, chamadas) {
   const p = spawn(process.execPath, [join(raizDoMotor(), "ops", "empresa", "brain-mcp.mjs")], { env: { ...process.env, BRAIN_RAIZ: r, BRAIN_PESSOA: pessoa }, stdio: ["pipe", "pipe", "inherit"] });
   const linhas = createInterface({ input: p.stdout })[Symbol.asyncIterator]();

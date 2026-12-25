@@ -71,7 +71,7 @@ test('Composio: acha pelo apelido e extrai o endereço de login de qualquer form
   const add = async (nome, a) => (assert.equal(a.toolkits[0].action, 'add'), { structuredContent: { data: { results: { trello: { redirectUrl: 'https://connect.composio.dev/x' } } } } });
   assert.equal(await conectarNaComposio({ toolkit: 'trello', chamar: add }), 'https://connect.composio.dev/x');
   await assert.rejects(conectarNaComposio({ toolkit: 'trello', chamar: async () => ({ isError: true }) }), /endereço de login/);
-  // Sem login pronto na Composio, tentar de novo não resolve: a frase diz o que falta. Com o app da pessoa já cadastrado lá, entra.
+  // Without ready login on Composio, retrying does not solve: the sentence says what is missing. With person's app already registered there, enters.
   await assert.rejects(conectarNaComposio({ toolkit: 'shopify', semLogin: true, chamar: async () => ({ isError: true }) }), e => e.status === 409 && e.message === 'A Composio não tem o seu app de desenvolvedor do Shopify. Cadastre no painel dela e tente de novo.');
   assert.equal(await conectarNaComposio({ toolkit: 'trello', semLogin: true, chamar: add }), 'https://connect.composio.dev/x');
 });

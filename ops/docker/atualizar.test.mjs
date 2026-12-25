@@ -1,4 +1,4 @@
-// O script que a pessoa põe no cron da máquina dela: git de verdade, com um `docker` de mentira que anota o que foi pedido.
+// The script person puts in their machine's cron: real git, with fake `docker` noting what was asked.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -44,7 +44,7 @@ function cenario(t, { imagem = PUBLICADA, baixada = "nova", parada = "", falha =
     rodar() {
       const r = spawnSync("sh", [join(motor, "ops", "docker", "atualizar.sh")], { cwd: base, env, encoding: "utf8" });
       const pedidos = existsSync(anotado) ? readFileSync(anotado, "utf8").trim().split("\n") : [];
-      // Só o que muda alguma coisa, na ordem.
+      // Only what changes something, in order.
       return { status: r.status, saida: r.stdout + r.stderr, mudou: pedidos.filter((p) => !/^(inspect|image inspect|compose (ps|config))/.test(p)) };
     },
   };
@@ -98,7 +98,7 @@ test("sem backup não atualiza", (t) => {
   assert.match(r.saida, /backup/);
 });
 
-// Senão a versão quebrada barraria o próprio conserto, ou cobriria com o estado dela o backup bom do mesmo dia.
+// Else broken version would block own fix, or cover good same-day backup with its state.
 test("a Revy de pé está quebrada: instala a versão nova sem fazer backup por cima do último bom", (t) => {
   const r = cenario(t, { saude: "unhealthy", falha: "revy backup" }).rodar();
   assert.equal(r.status, 0, r.saida);

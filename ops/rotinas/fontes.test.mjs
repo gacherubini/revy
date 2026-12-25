@@ -35,7 +35,7 @@ test("composio: lê a lista pelo caminho e o id pelo campoId", async () => {
   const visto = {};
   const itens = await lerFonte(montar({ messages: [{ messageId: "m1", subject: "Oi", sender: "x@y" }] }, { visto }));
   assert.deepEqual(itens, [{ id: "m1", titulo: "Oi", url: null, resumo: { subject: "Oi", sender: "x@y" } }]);
-  assert.equal(visto.contas[3]?.chamar, undefined); // lê o registro em disco, sem a Composio
+  assert.equal(visto.contas[3]?.chamar, undefined); // reads registry on disk, without Composio
   assert.equal(visto.chamada[0], "COMPOSIO_MULTI_EXECUTE_TOOL");
   assert.equal(visto.chamada[1].tools[0].account, "c1");
   assert.equal(visto.chamada[1].tools[0].tool_slug, "GMAIL_FETCH_EMAILS");
@@ -74,7 +74,7 @@ test("composio: resposta recusada lança", async () => {
   await assert.rejects(lerFonte(m), /Composio/);
 });
 
-// Fonte do GitHub com filtros e momento do pedido.
+// GitHub source with filters and request moment.
 const prX = (n, extra = {}) => ({ ...pr, number: n, ...extra });
 const buscaPr = (consulta, extra = {}) => ({ tipo: "github", alvo: "prs", consulta, ...extra });
 

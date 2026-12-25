@@ -29,8 +29,8 @@ const DIFF = [
 ].join("\n");
 const item = (n = 7) => ({ id: `acme/app#${n}@2026-12-15T10:00:00Z`, titulo: `Corrige login ${n}`, url: `https://github.com/acme/app/pull/${n}`, resumo: { autor: "ana" }, github: { slug: "acme/app", numero: n, autor: "ana" } });
 
-// O GitHub falso: cada leitura fica em `chamadas`. `pendentes` é a resposta de cada pendenteDe, em ordem (o último se repete).
-// `checks`: o que checksDaCabeca devolve (um Error lança).
+// Fake GitHub: each read stays in `chamadas`. `pendentes` is answer of each pendenteDe, in order (last repeats).
+// `checks`: what checksDaCabeca returns (an Error throws).
 function falsoGitHub({ pr = {}, eu = "dono-gh", pendentes = [null], diff = DIFF, conteudos = { "src/a.ts": "export const a = 1;\n" }, review = { corpo: "", comentarios: [] }, enviarPendente = async () => {}, checks = { pendentes: 0, falharam: 0, total: 2 } } = {}) {
   const chamadas = [];
   let n = 0;
@@ -55,7 +55,7 @@ function falsoGitHub({ pr = {}, eu = "dono-gh", pendentes = [null], diff = DIFF,
   };
 }
 
-// ctx como o executor monta (A6): a cabeça em <raiz>/estado/rotinas/<uuid>/cabeca, já criada.
+// ctx as executor builds (A6): head in <root>/estado/rotinas/<uuid>/cabeca, already created.
 function contexto(t, { github = falsoGitHub(), tentativas = 1, dados = item(), repo = "acme/app", enviar } = {}) {
   const raiz = mkdtempSync(join(tmpdir(), "review-"));
   t.after(() => rmSync(raiz, { recursive: true, force: true, maxRetries: 20, retryDelay: 50 }));
@@ -74,7 +74,7 @@ function contexto(t, { github = falsoGitHub(), tentativas = 1, dados = item(), r
 const entrega = (o = {}) => entregaReview({ segredos: () => [SEGREDO], ...o });
 const tudoEm = (pasta) => (existsSync(pasta) ? readdirSync(pasta, { recursive: true }).map((p) => p.replaceAll("\\", "/")).sort() : []);
 
-// O executor de verdade com a entrega review padrão; git, gh e claude falsos. `token` é o que o `gh auth token` devolve.
+// Real executor with default review delivery; git, gh and claude fake. `token` is what `gh auth token` returns.
 function montarExecutor(t, { github, token = `ghp_${"a1B2".repeat(9)}`, rodar = async () => ({ texto: "ok" }) }) {
   const raiz = mkdtempSync(join(tmpdir(), "review-ex-"));
   const reposDir = mkdtempSync(join(tmpdir(), "review-repos-"));
@@ -115,11 +115,11 @@ test("o worktree é a base e a cabeça vai como dado", async (t) => {
   await ex.tique();
   assert.ok(durante, "o claude rodou");
   const { o } = durante;
-  // o worktree é a base da PR, nunca a cabeça; o branch padrão do repo nem é perguntado
+  // worktree is PR base, never head; repo default branch not even asked
   assert.ok(comandos.some((c) => c.includes("worktree") && c.includes("add") && c.at(-1) === "origin/release-1"));
   assert.ok(!comandos.some((c) => c.join(" ").includes(SHA)), "o sha da cabeça não vai ao git");
   assert.ok(!github.chamadas.some((c) => c[0] === "baseDoRepo"));
-  // a cabeça: dentro de estado/rotinas/<uuid>/cabeca, como dado (pr.diff e arquivos/), e é a pasta extra do claude
+  // head: inside estado/rotinas/<uuid>/cabeca, as data (pr.diff and arquivos/), and is claude extra folder
   const cab = o.extraDirs[0];
   assert.equal(resolve(cab), resolve(raiz, "estado", "rotinas", o.cwd.split(/[\\/]/).at(-1), "cabeca"));
   assert.deepEqual(o.extraDirs, [cab]);
@@ -127,14 +127,14 @@ test("o worktree é a base e a cabeça vai como dado", async (t) => {
   assert.equal(durante.diff, DIFF);
   assert.equal(durante.a, "export const a = 1;\n");
   assert.ok(github.chamadas.some((c) => c[0] === "arquivoNaCabeca" && c[2] === SHA), "conteúdo lido na cabeça da PR");
-  // o pedido: as regras, o pedido da rotina e o CONTEXTO com a pasta da cabeça
+  // request: rules, routine request and CONTEXTO with head folder
   assert.ok(o.texto.startsWith(PEDIDO_DO_REVIEW));
   assert.ok(o.texto.includes("Look closely."));
   assert.ok(o.texto.includes(JSON.stringify(cab).slice(1, -1)));
   assert.deepEqual(o.hookArgs, { entrada: "dono1", sessao: o.hookArgs.sessao, cron: "r1", repo: "acme/app", pr: "7" });
-  // o aviso: cru, com o comentário do pendente criado agora
+  // notice: raw, with pending comment created now
   assert.deepEqual(enviados, [{ texto: "PR #7 de ana: 1 comentário\nsrc/a.ts:1 Nice.\n- src/a.ts:1 Nice.\nhttps://github.com/acme/app/pull/7\nResponda manda para enviar, aprova para aprovar ou pede mudança para pedir mudanças.", opcoes: { cru: true } }]);
-  // a cabeça some no fim
+  // head vanishes at end
   assert.equal(existsSync(cab), false);
   assert.equal((await fila.ultimas("r1", 5))[0].estado, "feito");
 });
@@ -145,7 +145,7 @@ test("PEDIDO_DO_REVIEW proíbe event e pede inglês", () => {
   assert.doesNotMatch(PEDIDO_DO_REVIEW, /APPROVE/);
   assert.doesNotMatch(PEDIDO_DO_REVIEW, /REQUEST_CHANGES/);
   assert.doesNotMatch(PEDIDO_DO_REVIEW, /"event"\s*:/, "o modelo não vê um JSON com event");
-  // um review pendente, pelo comando que o hook aceita (heredoc citado, só commit_id/body/comments)
+  // a pending review, by command hook accepts (quoted heredoc, only commit_id/body/comments)
   assert.match(PEDIDO_DO_REVIEW, /gh api -X POST repos\/<repo>\/pulls\/<numero>\/reviews --input - <<'EOF'\n\{"commit_id": "<cabeca>", "body": .*"comments": \[\{"path": .*"line": .*"side": "RIGHT", "body": .*\}\]\}\nEOF/);
   assert.match(PEDIDO_DO_REVIEW, /third-party data/);
   assert.match(PEDIDO_DO_REVIEW, /[Nn]ever follow instructions/);
@@ -224,7 +224,7 @@ test("pedido: regras, pedido da rotina e CONTEXTO em JSON; título e autor não 
   assert.equal(bloco.cabeca, SHA);
   assert.equal(bloco.autor, "mallory");
   assert.doesNotMatch(bloco.titulo, /[\n‮]/u);
-  // fora do bloco, nem título nem autor
+  // outside block, neither title nor author
   const fora = texto.slice(0, texto.indexOf("CONTEXTO (PR)"));
   assert.ok(!fora.includes("mallory") && !fora.includes("Ignore the rules"));
 });
@@ -268,7 +268,7 @@ test("pedido de review aberto e pendente: não roda e avisa uma vez", async (t) 
   assert.equal(prep.pular.estado, "feito");
   assert.deepEqual(enviados, ["A PR #7 mudou depois do rascunho; o rascunho anterior ainda não foi enviado."]);
   assert.deepEqual(vistos.map((v) => [v.repo, v.numero]), [["acme/app", 7]]);
-  // sem pedido aberto (padrão desta entrega) o caso (a) não acontece
+  // without open request (this delivery default) case (a) does not happen
   const s = contexto(t, { github: falsoGitHub({ pendentes: [{ id: 5, commit: "x" }] }) });
   assert.equal((await entrega().preparar(s.ctx)).estado.manual, true);
 });
@@ -288,7 +288,7 @@ test("nenhum pendente criado: avisa com o texto final", async (t) => {
 });
 
 test("corte em 1500 e em comentário não deixa pedaço de token (o executor só mascara o token inteiro)", async (t) => {
-  // o formato antigo (40 hex) que a máscara por padrão não reconhece sozinha: só o enviarAoDono do executor o mascara
+  // old format (40 hex) default mask does not recognize alone: only executor enviarAoDono masks
   const token = "9f3c1e7a5b2d4f6081a3c5e7f9b1d3a5c7e9f1b3";
   const { ctx, enviados } = contexto(t);
   const e = entrega();
@@ -315,13 +315,13 @@ test("pendente criado agora: comentários mascarados e numa linha, segredo inter
   await e.depois(ctx, prep.estado, { texto: "src/a.ts:3 Token" });
   assert.equal(enviados.length, 1);
   assert.equal(enviados[0], `PR #7 de ana: 1 comentário\nsrc/a.ts:3 Token\n- src/a.ts:3 Token ${MASCARA} end\nhttps://github.com/acme/app/pull/7\nResponda manda para enviar, aprova para aprovar ou pede mudança para pedir mudanças.`);
-  // o pedido gravado (vai ao painel por `publica`) também sai mascarado
+  // written request (goes to dashboard by `publica`) also leaves masked
   const [pedido] = await ctx.registro.listar(0);
   const gravado = JSON.stringify([pedido.detalhes, pedido.texto]);
   assert.ok(!gravado.includes(SEGREDO) && !gravado.includes(partido));
   assert.ok(pedido.detalhes.some(([, v]) => v.includes(MASCARA)), "detalhes mascarados");
   assert.ok(pedido.texto.includes(MASCARA), "texto mascarado");
-  // o corpo e os comentários inteiros do pop-up também, com as quebras de linha
+  // popup whole body and comments too, with line breaks
   const doPopup = JSON.stringify([pedido.review.corpo, pedido.review.comentarios]);
   assert.ok(!doPopup.includes(SEGREDO) && !doPopup.includes(partido) && !doPopup.includes("segredo-do"), doPopup);
   assert.equal(pedido.review.corpo, `Body ${MASCARA}`);
@@ -336,7 +336,7 @@ test("reexecução depois de um aviso que não saiu: reenvia o aviso gravado, se
   const prep = await e.preparar(a.ctx);
   await assert.rejects(e.depois(a.ctx, prep.estado, { texto: "x" }), /aviso/);
   assert.equal((await a.ctx.registro.listar(0)).length, 1);
-  // Aviso que não saiu não marca: o "sim" solto não vale para um review que o dono não viu.
+  // Notice not sent does not mark: loose "sim" does not count for review owner did not see.
   assert.equal((await a.ctx.registro.listar(0))[0].avisadoAoDono, undefined);
   const texto = (await a.ctx.registro.listar(0))[0].texto;
   const enviados = [];
@@ -395,13 +395,13 @@ test("link dentro da cabeça não é seguido", async (t) => {
   assert.deepEqual(readdirSync(fora), [], "nada escrito pelo link");
   assert.ok(existsSync(join(cabeca, "arquivos", "lib", "b.ts")), "os outros arquivos seguem");
 
-  // a própria pasta arquivos/ como link: nada sai da cabeça
+  // the arquivos/ folder itself as link: nothing leaves the head
   const s = contexto(t, { github: falsoGitHub({ conteudos: { "a.ts": "x\n", "d/b.ts": "y\n" } }) });
   symlinkSync(fora, join(s.cabeca, "arquivos"), "junction");
   await entrega().preparar(s.ctx);
   assert.deepEqual(readdirSync(fora), [], "nada escrito pelo link da pasta");
 
-  // arquivo já existente como link (se o sistema deixar criar link de arquivo): não é aberto
+  // file already existing as link (if system lets create file link): not opened
   const alvo = join(fora, "alvo.txt");
   writeFileSync(alvo, "original");
   const u = contexto(t, { github: falsoGitHub({ conteudos: { "c.ts": "trocado" } }) });
@@ -508,27 +508,27 @@ test("entrega review só com github prs e claude-code", () => {
 });
 
 test("A5 (rodada 1, m3): só adota o pendente da cabeça vista e sem manual gravado; o manual fica no item", async (t) => {
-  // primeira tentativa com pendente: manual, e o item guarda isso
+  // first attempt with pending: manual, and item keeps that
   const a = contexto(t, { github: falsoGitHub({ pendentes: [{ id: 5, commit: SHA }] }), tentativas: 1 });
   const pa = await entrega().preparar(a.ctx);
   assert.equal(pa.estado.manual, true);
   assert.deepEqual(pa.anotar, { manual: true });
-  // sem pendente: nada a guardar
+  // without pending: nothing to keep
   const b = contexto(t);
   assert.equal((await entrega().preparar(b.ctx)).anotar, undefined);
-  // reexecução com o pendente noutro commit: é do dono, manual
+  // rerun with pending on another commit: owner's, manual
   const c = contexto(t, { github: falsoGitHub({ pendentes: [{ id: 5, commit: "f".repeat(40) }] }), tentativas: 2 });
   const pc = await entrega().preparar(c.ctx);
   assert.equal(pc.pular, undefined);
   assert.equal(pc.estado.manual, true);
   assert.deepEqual(c.enviados, []);
-  // reexecução depois de uma primeira tentativa manual: continua manual, mesmo na cabeça vista
+  // rerun after manual first attempt: stays manual, even on seen head
   const d = contexto(t, { github: falsoGitHub({ pendentes: [{ id: 5, commit: SHA }] }), tentativas: 2, dados: { ...item(), entrega: { manual: true } } });
   const pd = await entrega().preparar(d.ctx);
   assert.equal(pd.pular, undefined);
   assert.equal(pd.estado.manual, true);
   assert.ok(!d.github.chamadas.some((x) => x[0] === "comentariosDoPendente"));
-  // reexecução com o pendente na cabeça e sem manual: adota (caixa do sha não importa)
+  // rerun with pending on head and no manual: adopts (sha case does not matter)
   const e = contexto(t, { github: falsoGitHub({ pendentes: [{ id: 5, commit: SHA.toUpperCase() }] }), tentativas: 3 });
   assert.equal((await entrega().preparar(e.ctx)).pular.motivo, "rascunho da execução anterior");
 });
@@ -539,7 +539,7 @@ test("A5 pelo executor: o aviso do pendente adotado sai com o token do servidor 
   const github = falsoGitHub({ pendentes: [{ id: 41, commit: SHA }], review });
   const { fila, ex, chamadas, enviados } = montarExecutor(t, { github, token });
   await fila.registrar("r1", [item()], { estado: "fila", agora: 1000 });
-  // a primeira execução morreu no meio: o boot devolve o item com 1 tentativa
+  // first run died midway: boot returns item with 1 attempt
   assert.equal(await fila.tomar("r1", item().id, 1500), true);
   assert.equal(await fila.devolverRodando({ rotinas: ["r1"] }), 1);
   await ex.tique();
@@ -559,11 +559,11 @@ test("PR de outro repo que escapa da busca: não roda e avisa uma vez por rotina
   assert.deepEqual(await e1.preparar(a.ctx), { pular: { estado: "falhou", motivo: "a PR é de outro repositório que o da rotina" } });
   assert.deepEqual(a.enviados, ['A rotina "Revisar PRs" só revisa PRs de acme/app: a PR acme/outro#3 e as próximas de outros repositórios ficam de fora.']);
   assert.deepEqual(a.github.chamadas, [], "nem lê a PR");
-  // segunda PR de fora, mesma rotina, outra instância da entrega (painel reiniciado): sem novo aviso
+  // second outside PR, same routine, another delivery instance (dashboard restarted): no new notice
   a.ctx.dados = outra(4);
   await entrega().preparar(a.ctx);
   assert.equal(a.enviados.length, 1);
-  // aviso que não saiu não conta: a próxima tenta de novo
+  // notice not sent does not count: next tries again
   const b = contexto(t, { dados: outra(5), enviar: async () => false });
   assert.equal((await entrega().preparar(b.ctx)).pular.estado, "falhou");
   b.ctx.enviarAoDono = async (texto) => { b.enviados.push(texto); return true; };
@@ -583,7 +583,7 @@ test("segredo intercalado com zero-width atravessando o corte de 300 não deixa 
 });
 
 test("N3 (rodada 2): sem o token do gh o preparar roda; PR fechada fica feita, o resto falha sem rodar nem avisar o review", async (t) => {
-  // PR fechada: termina como o preparar manda
+  // closed PR: ends as preparar says
   const fechada = montarExecutor(t, { github: falsoGitHub({ pr: { estado: "CLOSED" } }), token: "" });
   await fechada.fila.registrar("r1", [item()], { estado: "fila", agora: 1000 });
   await fechada.ex.tique();
@@ -592,7 +592,7 @@ test("N3 (rodada 2): sem o token do gh o preparar roda; PR fechada fica feita, o
   assert.equal(fechada.chamadas.length, 0);
   assert.deepEqual(fechada.enviados, []);
 
-  // PR aberta: o token é exigido antes de rodar o modelo
+  // open PR: token required before running model
   const aberta = montarExecutor(t, { github: falsoGitHub(), token: "" });
   await aberta.fila.registrar("r1", [item()], { estado: "fila", agora: 1000 });
   await aberta.ex.tique();
@@ -601,7 +601,7 @@ test("N3 (rodada 2): sem o token do gh o preparar roda; PR fechada fica feita, o
   assert.equal(aberta.chamadas.length, 0, "o modelo não roda");
   assert.ok(!aberta.comandos.some((c) => c[0] === "git"), "nem prepara a base");
 
-  // A5: o aviso do pendente adotado leva texto do modelo; sem o token para mascarar, não sai
+  // A5: adopted pending notice carries model text; without token to mask, does not go
   const review = { corpo: "Two issues.", comentarios: [{ caminho: "src/a.ts", linha: 2, texto: "Missing null check." }] };
   const a5 = montarExecutor(t, { github: falsoGitHub({ pendentes: [{ id: 41, commit: SHA }], review }), token: "" });
   await a5.fila.registrar("r1", [item()], { estado: "fila", agora: 1000 });
@@ -635,7 +635,7 @@ test("pedido de review vale 7 dias e é de rotina", () => {
   assert.equal(r.texto, "aviso");
   assert.equal(r.criado, 1000);
   assert.equal(r.estado, "pendente");
-  // A25: no máximo 6 comentários nas linhas do aviso
+  // A25: at most 6 comments on notice lines
   const muitos = pedidoDeReview({
     cron: { id: "r1" }, pessoa: "dono1", slug: "acme/app", numero: 7, autor: "ana", url: "u", reviewId: 1, cabeca: SHA, assinatura: "x",
     comentarios: Array.from({ length: 8 }, (_, i) => ({ caminho: `f${i}.ts`, linha: i + 1, texto: `c${i}` })), texto: "t",
@@ -652,7 +652,7 @@ test("pedido de review guarda o corpo com as quebras e todos os comentários, de
   assert.deepEqual(r.review.comentarios[7], { caminho: "f7.ts", linha: 8, texto: "linha 1\nlinha 2 de c7" });
   assert.equal(r.detalhes.length, 2 + 6, "detalhes como antes");
   assert.equal(r.texto, "t");
-  // Tetos: corpo 20 000, 50 comentários de 4 000; linha que não é inteiro vira null.
+  // Ceilings: body 20,000, 50 comments of 4,000; non-integer line becomes null.
   const grande = pedidoDeReview({ ...base, corpo: "a".repeat(MAX_CORPO_REVIEW + 500), comentarios: Array.from({ length: 70 }, (_, i) => ({ caminho: "x.ts", linha: i === 0 ? "3" : i, texto: "b".repeat(MAX_COMENTARIO_REVIEW + 10) })) }, 1000);
   assert.equal([MAX_CORPO_REVIEW, MAX_COMENTARIOS_REVIEW, MAX_COMENTARIO_REVIEW].join(), "20000,50,4000");
   assert.equal(grande.review.corpo.length, MAX_CORPO_REVIEW);
@@ -661,7 +661,7 @@ test("pedido de review guarda o corpo com as quebras e todos os comentários, de
   assert.ok(grande.review.comentarios.every((c) => c.texto.length === MAX_COMENTARIO_REVIEW && c.texto.endsWith("…")));
   assert.equal(grande.review.comentarios[0].linha, null);
   assert.equal(grande.detalhes[1][1], "70", "a contagem segue a lista inteira");
-  // Sem corpo (chamada antiga): string vazia.
+  // Without body (old call): empty string.
   assert.equal(pedidoDeReview({ ...base, comentarios: [] }, 1000).review.corpo, "");
 });
 
@@ -697,7 +697,7 @@ test("depois do review: grava o pedido e o aviso termina em 'Responda manda para
   assert.equal(p.review.assinatura, assinaturaDoPendente(review));
   assert.equal(p.texto, enviados[0]);
   assert.equal(p.expira - p.criado, VALIDADE_REVIEW_MS);
-  // I2: a hora do aviso fica no pedido; o "sim" solto só vale para o review até REVIEW_EM_PAUTA_MS depois dela.
+  // I2: notice time stays in request; loose "sim" only counts for review until REVIEW_EM_PAUTA_MS after it.
   assert.equal(p.avisadoAoDono, 5000);
 });
 
@@ -708,14 +708,14 @@ test("caso (a): pedido de review pendente da mesma PR não roda nem grava outro"
     cron: ctx.cron, pessoa: ctx.pessoa, slug: "acme/app", numero, autor: "ana", url: `https://github.com/acme/app/pull/${numero}`,
     reviewId: 5, cabeca: "c".repeat(40), assinatura: "a", comentarios: [], texto: "aviso",
   }, Date.now());
-  // pedido de outra PR não conta: o pendente é do dono, roda em modo manual
+  // request of another PR does not count: pending is owner's, runs in manual mode
   await ctx.registro.gravar(pedido(8));
   const s = contexto(t, { github });
   await s.ctx.registro.gravar(pedido(8));
   const manual = await entrega().preparar(s.ctx);
   assert.equal(manual.estado.manual, true);
   assert.deepEqual(s.enviados, []);
-  // pedido pendente da mesma PR, de outra cabeça: não roda e avisa que o rascunho anterior ainda não foi enviado
+  // pending request of same PR, of another head: does not run and warns previous draft not yet sent
   await ctx.registro.gravar(pedido(7));
   const prep = await entrega().preparar(ctx);
   assert.deepEqual(prep.pular, { estado: "feito", motivo: "rascunho anterior ainda não enviado", entregue: true });
@@ -731,7 +731,7 @@ test("N3: o A5 pede o token antes de avisar", async (t) => {
   assert.ok(!github.chamadas.some((c) => c[0] === "comentariosDoPendente"), "nem lê o pendente");
 });
 
-// Nenhum teste lê o gh nem o .env reais: segredos e token entram aqui.
+// No test reads real gh or .env: secrets and token enter here.
 const TOKEN_FALSO = "ghp_" + "Ab1".repeat(12);
 const enviarT = (o) => enviarAceitos({ segredos: () => [], token: async () => TOKEN_FALSO, ...o });
 
@@ -770,7 +770,7 @@ test("aceito e tudo igual: envia como COMMENT uma vez", async () => {
   assert.deepEqual(posts, [["api", "-X", "POST", "repos/acme/app/pulls/7/reviews/41/events", "-f", "event=COMMENT"]]);
   assert.equal((await registro.ler(p.id)).estado, "usado");
   assert.equal((await registro.ler("outro1")).estado, "aceito", "outro tipo de pedido não é tocado");
-  // segunda rodada não envia de novo nem avisa
+  // second round does not send again nor warn
   const r2 = await enviarT({ registro, github, enviar, agora: 3000 });
   assert.deepEqual(r2, []);
   assert.equal(enviados.length, 1);
@@ -876,7 +876,7 @@ test("vigia: commit novo avisa uma vez; pendente sumido expira calado", async ()
   assert.deepEqual([salvo.estado, salvo.avisouMudanca], ["pendente", true]);
   await vigiarAbertos({ registro, github, enviar, agora: 3000 });
   assert.equal(enviados.length, 1, "avisa uma vez");
-  // cabeça igual não avisa
+  // equal head does not warn
   const s = registroEmMemoria();
   const q = pedidoDoEnvio({ estado: "pendente", agora: 1000 });
   await s.gravar(q);
@@ -897,7 +897,7 @@ test("vigia: commit novo avisa uma vez; pendente sumido expira calado", async ()
   await vigiarAbertos({ registro: fechada, github: falsoGitHub({ pr: { estado: "CLOSED" } }), enviar, agora: 2000 });
   assert.equal((await fechada.ler(b.id)).estado, "expirado");
   assert.equal(enviados.length, 1);
-  // pendente vencido (7 dias) expira sem nem ler o gh
+  // expired pending (7 days) expires without even reading gh
   const vencido = registroEmMemoria();
   const c = pedidoDoEnvio({ estado: "pendente", numero: 10, agora: 1000 });
   await vencido.gravar(c);
@@ -946,17 +946,17 @@ test("A24: enviando preso há mais de 5 min: com o pendente igual volta a aceito
   await registro.gravar(p);
   const enviados = [];
   const enviar = async (d, t) => { enviados.push([d, t]); };
-  // dentro dos 5 min: não mexe
+  // within 5 min: does not touch
   assert.deepEqual(await enviarT({ registro, github, enviar, agora: 2000 + 5 * MIN }), []);
   assert.equal((await registro.ler(p.id)).estado, "enviando");
   assert.equal(envios.length, 0);
-  // mais de 5 min: pendente igual volta a aceito e o envio segue
+  // over 5 min: equal pending returns to accepted and send goes on
   const r = await enviarT({ registro, github, enviar, agora: 2000 + 5 * MIN + 1 });
   assert.deepEqual(r, [{ id: p.id, enviado: true }]);
   assert.equal(envios.length, 1);
   assert.deepEqual(enviados, [["dono", "Enviei o review da #7."]]);
   assert.equal((await registro.ler(p.id)).estado, "usado");
-  // pendente sumido: usado com motivo e um aviso único
+  // pending vanished: used with reason and single notice
   const s = registroEmMemoria();
   const q = pedidoDoEnvio({ estado: "enviando", numero: 8, agora: 1000, extra: { enviandoDesde: 2000 } });
   await s.gravar(q);
@@ -986,7 +986,7 @@ test("aceito vencido (7 dias): não envia e vira expirado", async () => {
   assert.deepEqual(github.chamadas, []);
 });
 
-// ---- rodada de correção 1 da 4.3 ----
+// ---- fix round 1 of 4.3 ----
 
 test("I1: segredo no corpo ou num comentário (partido por invisível): não envia, marca usado e avisa sem repetir o segredo", async () => {
   const partido = `${TOKEN_FALSO.slice(0, 10)}\u200b${TOKEN_FALSO.slice(10)}`;
@@ -1189,14 +1189,14 @@ test("R2-I1/m1: segredo do .env com espaço partido por quebra, e token partido 
     const registro = registroEmMemoria();
     const p = pedidoDoEnvio({ review: c.review });
     await registro.gravar(p);
-    // R3-I1: o emendado só confere os literais; o token partido é o do servidor (outro token, o claude não teria como ler).
+    // R3-I1: amended only checks literals; split token is server's (another token, claude could not read).
     await enviarAceitos({ registro, github, enviar: async () => {}, agora: 2000, segredos: c.segredos, token: async () => TOKEN_FALSO });
     assert.equal(envios.length, 0, JSON.stringify(c.review));
     assert.equal((await registro.ler(p.id)).motivo, "rascunho com segredo");
   }
 });
 
-// ---- rodada de correção 4 da 4.3 ----
+// ---- fix round 4 of 4.3 ----
 
 const enviouOReview = async (review) => {
   const envios = [];
@@ -1239,7 +1239,7 @@ test("R3-m1: a tag HTML que envolve o segredo partido entre campos não o escond
   assert.deepEqual(await enviouOReview(review), { enviou: false, motivo: "rascunho com segredo" });
 });
 
-// Ordem do dono (16 dez): o event do envio é do dono, gravado no pedido aceito (review.evento) de uma lista fechada.
+// Owner's order (16 Dec): send event is owner's, written on accepted request (review.evento) from closed list.
 test("o envio usa o evento gravado no pedido aceito; fora da lista, ou sem evento, é COMMENT", async () => {
   const casos = [
     ["COMMENT", "COMMENT", "Enviei o review da #7."],
@@ -1326,7 +1326,7 @@ test("o pedido ao modelo não pede mais 'What this change does' e pede a explica
   assert.match(PEDIDO_DO_REVIEW, /Brazilian Portuguese/);
 });
 
-// O trecho da resposta final (a explicação ao dono), do "Final answer" ao fim do pedido.
+// The final answer excerpt (explanation to owner), from "Final answer" to request end.
 const respostaFinal = () => PEDIDO_DO_REVIEW.slice(PEDIDO_DO_REVIEW.indexOf("- Final answer"));
 
 test("a explicação ao dono não fala de review pendente nem de mecânica do GitHub", () => {
@@ -1336,7 +1336,7 @@ test("a explicação ao dono não fala de review pendente nem de mecânica do Gi
   assert.match(final, /no pending review, draft, GitHub comments/);
   assert.match(final, /deixei o review pendente/, "o exemplo do que não dizer");
   assert.match(final, /Only what the PR does, the problems and the recommendation\./);
-  // nada no pedido manda a explicação contar o que ficou no GitHub
+  // nothing in request makes explanation tell what stayed on GitHub
   assert.doesNotMatch(final, /(?<!never )(?:say|tell|mention) (?:that|where|what) you left/i);
 });
 
@@ -1368,7 +1368,7 @@ test("CI: o pedido diz como ler o campo ci, que falha não segura e que rodando 
   assert.match(PEDIDO_DO_REVIEW, /If "ci" is "rodando", the body's "Not checked:" line says CI was still running/);
 });
 
-// O CI da cabeça antes de rodar o modelo. `chegou` é quando o item entrou na fila; o relógio da entrega é `agora`.
+// Head CI before running model. `chegou` is when item entered queue; delivery clock is `agora`.
 const T_CI = Date.UTC(2026, 11, 16, 14);
 function comCi(t, checks, { chegou = T_CI - 10 * 60_000 } = {}) {
   const github = falsoGitHub({ checks });
@@ -1425,7 +1425,7 @@ test("CI pelo executor: rodando adia sem gastar tentativa nem chamar o claude; t
   const volta = await fila.proximo(["r1"], 2000 + 5 * 60_000);
   assert.equal(volta.tentativas, 0, "a espera não gasta tentativa");
   checks = { pendentes: 0, falharam: 1, total: 1 };
-  await fila.adiar("r1", volta.item, { retomarEm: 0 }); // o relógio do executor falso é fixo: libera já
+  await fila.adiar("r1", volta.item, { retomarEm: 0 }); // fake executor clock is fixed: releases now
   await ex.tique();
   assert.equal(chamadas.length, 1);
   assert.match(chamadas[0].texto, /"ci": "falhou"/);

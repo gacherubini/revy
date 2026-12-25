@@ -1,4 +1,4 @@
-// As skills de fábrica em inglês: as mesmas sete, dentro do mesmo contrato, servidas só ao workspace em inglês.
+// Factory skills in English: same seven, within same contract, served only to English workspace.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
@@ -26,7 +26,7 @@ test("cada skill em português tem a sua em inglês, com os mesmos arquivos e de
     for (const p of ["Skills", "Skills-en"]) assert.deepEqual(problemasDaSkill({ nome, conteudo: ler(p, "SKILL.md"), casos: JSON.parse(ler(p, "casos.json")) }).erros, [], `${p}/${nome}`);
     const campo = (t, c) => t.match(new RegExp(`^${c}: (.*)$`, "m"))?.[1];
     for (const c of ["name", "tools", "owner", "para"]) assert.equal(campo(ler("Skills-en", "SKILL.md"), c), campo(ler("Skills", "SKILL.md"), c), `${nome}: ${c}`);
-    // Toda tool citada em português é citada em inglês.
+    // Every tool cited in Portuguese is cited in English.
     const tools = (p) => [...new Set(ler(p, "SKILL.md").match(/brain__\w+/g) ?? [])].sort();
     assert.deepEqual(tools("Skills-en"), tools("Skills"), nome);
   }

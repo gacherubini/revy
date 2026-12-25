@@ -1,5 +1,5 @@
-// Rotina de agente vira conversa no painel: o lado do timer (abre a conversa e enfileira) e o do painel (roda no Claude
-// Code, grava a resposta e entrega). Claude Code, entrega e conversas falsos; um teste com o banco de verdade.
+// Agent routine becomes dashboard conversation: timer side (opens conversation and enqueues) and dashboard side (runs on Claude
+// Code, stores answer and delivers). Claude Code, delivery and conversations fake; one test with real database.
 import { idiomaDeTeste } from "../testes/idioma-de-teste.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -17,7 +17,7 @@ import { bancoDeTeste, semBanco } from "../testes/banco-teste.mjs";
 import { filaEmMemoria, filaNoBanco } from "./fila.mjs";
 import { chatDasRotinas, criarRotinasNoChat, falaDaRotina, rodaNoPainel, tituloDaRotina } from "./no-chat.mjs";
 
-const T = Date.parse("2026-12-17T12:00:30Z"); // quinta, 9h em SP
+const T = Date.parse("2026-12-17T12:00:30Z"); // Thursday, 9h in SP
 const ID = "22222222-2222-4222-8222-222222222222";
 const DEV = "zq-programa-913";
 const CRON = { id: "mxq7y5dt-99206a", pessoa: "gustavo", nome: "Prospecção da manhã", agente: "prospeccao", horario: "0 9 * * 1-5", pedido: "Enfileirar as aberturas do dia", enviaPara: [], aprovadoEm: "2026-12-16T14:21:59.792Z" };
@@ -32,14 +32,14 @@ function raiz(t, { modulo = true, crons = [CRON], bloco = { modelo: "claude-code
   writeFileSync(join(r, "config", "agentes.json"), JSON.stringify({ agentes: {
     prospeccao: { nome: "Prospecção", personagem: "prospeccao", faz: "", instrucoes: "", contas: [], prospeccao: bloco },
     financas: { nome: "Finanças", personagem: "financas", faz: "", instrucoes: "", contas: [] },
-    // Agente de esteira com id inventado: a regra não pode depender do nome "desenvolvedor".
+    // Pipeline agent with invented id: rule cannot depend on name "desenvolvedor".
     [DEV]: { nome: "Programa", personagem: "trabalho", faz: "", instrucoes: "", contas: [], esteira: {} },
   } }));
   writeFileSync(join(r, "config", "crons.json"), JSON.stringify(crons));
   return r;
 }
 
-// Conversas em memória com a mesma regra do registrar: cria com o título, depois só acrescenta.
+// In-memory conversations with same registrar rule: creates with title, then only appends.
 function conversasFalsas() {
   const todas = new Map();
   return {
@@ -85,8 +85,8 @@ test("rodaNoPainel: todo agente cujo chat roda no Claude Code (esteira, prospec�
   }
 });
 
-// O bug da rotina do Desenvolvedor (19 dez 2026): a rotina rodava no gateway e a continuação no painel ia ao Claude Code,
-// que abria outra sessão sem o histórico. A rotina tem de rodar no mesmo motor do chat do agente, na mesma conversa.
+// Developer routine bug (19 Dec 2026): routine ran on gateway and dashboard continuation went to Claude Code,
+// which opened another session without history. Routine must run on same engine as agent chat, same conversation.
 test("rotina de agente de esteira: não passa pelo gateway; roda no Claude Code na conversa que o chat continua", async (t) => {
   const crons = [{ ...CRON, id: "zq-rotina-1", nome: "Revisar PRs", agente: DEV, pedido: "Revise as PRs abertas" }];
   const p = painel(t, { crons });
@@ -201,7 +201,7 @@ test("painel: limite da conta falha na hora, com a frase, e a rotina desligada n
   assert.equal(await q.executor.tique(), "vazio");
 });
 
-// Agente de esteira com id inventado: a rotina dele não traz modelo escolhido, então vale o que o painel tem.
+// Pipeline agent with invented id: its routine brings no picked model, so what dashboard has counts.
 const DO_DEV = { ...CRON, agente: DEV };
 const comLogin = (estado, enviarClaude, env = { OPENCODE_API_KEY: "chave" }) => (t) => painel(t, { crons: [DO_DEV], env, estado: async () => ({ estado, dica: "" }), enviarClaude });
 
@@ -244,7 +244,7 @@ test("painel: erro que não passa sozinho (Claude não instalado, sem login) fal
 test("painel: o agente saiu com a rotina na fila: a conversa ganha a resposta de que não rodou, sem chamar ninguém", async (t) => {
   const p = painel(t, { crons: [DO_DEV] });
   await p.chat.enfileirar(DO_DEV, { agora: T });
-  // Apagar o agente passa a rotina para a Revy, desligada: o painel não pega mais o item.
+  // Deleting the agent moves routine to Revy, off: dashboard no longer takes item.
   writeFileSync(join(p.r, "config", "crons.json"), JSON.stringify([{ ...DO_DEV, agente: undefined, ligada: false }]));
   assert.equal(await p.executor.tique(), "falhou");
   assert.equal(p.pedidos.length, 0);
@@ -272,7 +272,7 @@ test("banco de verdade: a conversa da rotina nasce com o título, aparece primei
   await chat.enfileirar(CRON, { agora: T });
   const executor = criarRotinasNoChat({ raiz: r, fila, conversas, claudeCode: { enviar: async () => ({ mensagem: "Pronto." }) }, enviar: undefined, agora: () => T });
   assert.equal(await executor.tique(), "feito");
-  // O dono continua: a troca dele entra no fim e o título fica o da rotina.
+  // Owner continues: their exchange goes at end and title stays the routine's.
   await conversas.registrar("gustavo", { id: ID, agente: "prospeccao", mensagens: [{ role: "user", texto: "e os lembretes?" }, { role: "assistant", texto: "Também." }] });
   const [primeira, segunda] = await conversas.listar("gustavo", { agente: "prospeccao" });
   assert.equal(primeira.id, ID);

@@ -14,7 +14,7 @@ function pasta(t, arquivos) {
   return p;
 }
 function gravar(p, arquivos) { for (const [n, c] of Object.entries(arquivos)) { mkdirSync(dirname(join(p, n)), { recursive: true }); writeFileSync(join(p, n), c); } }
-// `mudados`: o que o diff do card traz. Sem ele, o git não comparou nada.
+// `mudados`: what the card diff brings. Without it, git compared nothing.
 const ver = (t, arquivos, { mudados = null, tem = sim, win = false } = {}) => detectarComandos(pasta(t, arquivos), { tem, win, mudados: () => mudados, ligados: () => null });
 const pacote = (o) => JSON.stringify(o);
 

@@ -1,4 +1,4 @@
-// O passo a passo de uma resposta na tela Monitor: nome da lista fechada, começo, duração e se deu certo. O conteúdo nunca sai.
+// Step by step of a reply on Monitor screen: name from closed list, start, duration and whether it worked. Content never leaves.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";

@@ -1,5 +1,5 @@
-// Aviso de agente: o mesmo push, sino e Telegram para todo agente, com o "Me avisar", a presença na conversa e o agrupamento.
-// Agentes de id inventado, um de cada tipo (comum, esteira, prospecção): nada depende do nome.
+// Agent notice: same push, bell and Telegram for every agent, with "Me avisar", presence in conversation and grouping.
+// Invented-id agents, one per type (common, pipeline, prospecting): nothing depends on name.
 import { idiomaDeTeste } from "../testes/idioma-de-teste.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -30,7 +30,7 @@ function montarRaiz() {
   return raiz;
 }
 
-// Push e preferências falsos; relógio que o teste avança e timers que ele dispara.
+// Fake push and preferences; clock the test advances and timers it fires.
 function montar({ vendo = () => false, nivel = () => "tudo" } = {}) {
   const raiz = montarRaiz();
   const pushes = [], telegramas = [];
@@ -79,7 +79,7 @@ test("sino: o que espera uma ação (pergunta, plano, PR pronta, travou, lead) n
   }
   assert.equal((await m.a.avisar({ pessoa: "ana", agente: "zq-leads-5", evento: "lead", titulo: "Lead 3 quer fechar", link: "/prospeccao?agente=zq-leads-5", noSino: true })).sino, false);
   assert.deepEqual(lerAvisos(m.raiz).avisos, []);
-  // O push deles sai como sempre (o primeiro do card; os outros caem na janela de agrupar).
+  // Theirs push goes as usual (card's first; others fall in grouping window).
   assert.deepEqual(m.pushes.map((x) => x.aviso.corpo), ["Tem uma pergunta: X", "Lead 3 quer fechar"]);
 });
 
@@ -99,7 +99,7 @@ test("com a conversa aberta num aparelho: o push vai aos outros, sem aquele; a r
   assert.deepEqual([m.pushes[0].excetoVendo, m.pushes[0].presenca], [CONVERSA, false], "o push.mjs tira só o aparelho que está com a conversa na tela");
   await m.andar(JANELA_MS * 2);
   assert.equal((await m.a.avisar({ pessoa: "ana", agente: "zq-cards-8", evento: "conferir", titulo: "Conferir no ar: X", conversa: CONVERSA, noSino: true })).sino, true);
-  // Outra conversa do mesmo agente, com a primeira na tela: sai para todos (o painel aberto em outra tela também recebe).
+  // Another conversation of same agent, first on screen: goes to all (dashboard open on another screen gets it too).
   assert.equal((await m.a.avisar({ pessoa: "ana", agente: "zq-cards-8", evento: "pergunta", titulo: "Tem uma pergunta: Y", conversa: OUTRA, noSino: true })).push, "saiu");
   assert.equal(m.pushes.length, 3);
   assert.equal(m.pushes[2].excetoVendo, OUTRA);
@@ -126,7 +126,7 @@ test("sem barulho: vários avisos da mesma conversa na janela viram um push só,
   assert.equal((await card("pergunta", "Tem uma pergunta: X")).push, "junto");
   await m.andar(5_000);
   assert.equal((await card("conferir", "Conferir no ar: X")).push, "junto");
-  // Outra conversa não espera a janela desta.
+  // Another conversation does not wait this one's window.
   assert.equal((await m.a.avisar({ pessoa: "ana", agente: "zq-comum-3", evento: "resposta", titulo: "Respondeu.", conversa: OUTRA })).push, "saiu");
   assert.equal(m.pushes.length, 2);
   await m.andar(JANELA_MS);
@@ -134,17 +134,17 @@ test("sem barulho: vários avisos da mesma conversa na janela viram um push só,
   assert.equal(m.pushes[2].aviso.corpo, "Conferir no ar: X E mais 1 aviso.");
   assert.equal(m.pushes[2].excetoVendo, CONVERSA, "o resumo também deixa de fora o aparelho que está vendo");
   assert.equal(m.pushes[2].aviso.tag, `agente-${CONVERSA}`, "a mesma tag: o aparelho troca a notificação em vez de empilhar");
-  // O sino juntou os do Para saber num item só; o de antes fica só com o tipo do evento (a pergunta não entra: vem do estado).
+  // Bell joined the For your information ones into one item; previous keeps only event type (question does not enter: comes from state).
   const doCard = lerAvisos(m.raiz).avisos.filter((a) => a.chave === `agente-${CONVERSA}`);
   assert.equal(doCard.length, 1);
   assert.deepEqual([doCard[0].titulo, doCard[0].antes], ["Conferir no ar: X", ["Deploy falhou"]]);
-  // Passada a janela sem nada novo, o próximo sai na hora.
+  // Window passed without new, next goes at once.
   await m.andar(JANELA_MS);
   assert.equal((await card("no-ar", "Está no ar: X")).push, "saiu");
 });
 
 test("sem perda: na janela, o resumo mostra o aviso que pede o dono, não o último; o informativo não troca a tag dele", async () => {
-  // Prospecção: todo aviso é `lead`, sem conversa. "Ana respondeu", "Lead 7 quer fechar", "Bruno respondeu" em 20 s.
+  // Prospecting: every notice is `lead`, without conversation. "Ana respondeu", "Lead 7 quer fechar", "Bruno respondeu" in 20 s.
   const m = montar({ nivel: () => "precisa" });
   const lead = (tipo, texto, n) => avisarDoAgente({ raiz: m.raiz, agente: "zq-leads-5", dono: "ana", tipo, texto, link: `/prospeccao?agente=zq-leads-5&lead=${n}` }, { avisar: m.a.avisar });
   await lead("respondeu", "Ana respondeu.", 1);
@@ -155,7 +155,7 @@ test("sem perda: na janela, o resumo mostra o aviso que pede o dono, não o últ
     ["Ana respondeu.", "agente-zq-leads-5-lead-info"],
     ["Lead 7 quer fechar. E mais 1 aviso.", "agente-zq-leads-5-lead-lead-7"],
   ], "o \"quer fechar\" não some, e a tag dele não é a do informativo");
-  // Já mostrado o que pede o dono, o informativo que vem depois sai com a tag dele: não troca o aviso na tela bloqueada.
+  // Once what asks for owner is shown, the informative after goes with its tag: does not replace notice on lock screen.
   await m.andar(JANELA_MS);
   await lead("esperando", "Lead 9 quer fechar.", 9);
   await m.andar(5_000); await lead("respondeu", "Caio respondeu.", 3);
@@ -164,10 +164,10 @@ test("sem perda: na janela, o resumo mostra o aviso que pede o dono, não o últ
     ["Lead 9 quer fechar.", "agente-zq-leads-5-lead-lead-9"],
     ["Caio respondeu.", "agente-zq-leads-5-lead-info"],
   ]);
-  // O lead que respondeu ainda passa no "Quando precisar de você": quem decide o nível segue sendo o evento.
+  // The lead who answered still passes "When I need you": who decides level stays the event.
   assert.equal(m.pushes.length, 4);
 
-  // Card no "Tudo": travou e depois a resposta do card na mesma janela; o resumo é o travou.
+  // Card on "Tudo": stuck and then card answer in same window; summary is the stuck.
   const c = montar({ nivel: () => "tudo" });
   const card = (evento, titulo) => c.a.avisar({ pessoa: "ana", agente: "zq-cards-8", evento, titulo, conversa: CONVERSA });
   await card("resposta", "Respondeu · card #12");
@@ -212,11 +212,11 @@ test("sino: a mesma chave junta só enquanto não foi lido; lido, o próximo abr
   marcarLidos(raiz, 2500);
   registrarAviso(raiz, { tipo: "agente", agente: "zq-comum-3", titulo: "C", agora: 3000, chave: "k" });
   assert.deepEqual(lerAvisos(raiz).avisos.map((a) => a.titulo), ["C", "B"]);
-  // Com `rotulo`, o de antes guarda só ele, sem repetir o título do card.
+  // With `rotulo`, previous keeps only it, without repeating card title.
   registrarAviso(raiz, { tipo: "agente", agente: "zq-cards-8", titulo: "Travou: Botão", rotulo: "Travou", agora: 3100, chave: "c" });
   registrarAviso(raiz, { tipo: "agente", agente: "zq-cards-8", titulo: "Está no ar: Botão", rotulo: "No ar", agora: 3200, chave: "c" });
   assert.deepEqual(lerAvisos(raiz).avisos.filter((a) => a.chave === "c").map((a) => [a.titulo, a.rotulo, a.antes]), [["Está no ar: Botão", "No ar", ["Travou"]]]);
-  // Agente com id que não é id fica de fora; o aviso entra sem ele.
+  // Agent with non-id id stays out; notice enters without it.
   assert.equal(registrarAviso(raiz, { tipo: "agente", agente: "../x", titulo: "D", agora: 4000 }).agente, undefined);
 });
 
@@ -242,10 +242,10 @@ test("esteira: os eventos do card vão ao push e ao sino depois do Telegram, que
     ["no-ar", "Está no ar: Botão de exportar •••", true],
   ]);
   assert.ok(chamados.every((x) => x.pessoa === "ana" && x.agente === "zq-cards-8" && x.conversa === CONVERSA));
-  // O push (tela bloqueada) leva o evento e o número do card; sem o pedido para comparar, o título do card fica de fora.
+  // Push (lock screen) carries event and card number; without request to compare, card title stays out.
   assert.deepEqual(chamados.map((x) => x.tituloDoPush), ["PR pronta · card #12", "Pergunta · card #12", "Plano para aprovar · card #12", "Respondeu · card #12", "Conferir no ar · card #12", "No ar · card #12"]);
   assert.equal(telegrama.length, 5, "o Telegram de sempre: PR pronta, pergunta, as três linhas soltas");
-  // O push e o sino que lançam não mudam o que o Telegram devolveu.
+  // Push and bell that throw do not change what Telegram returned.
   const b = criarAvisos({ enviarAoDono: async () => {}, env: {}, segredos: () => [], avisarAgente: async () => { throw new Error("x"); } });
   assert.deepEqual(await b.depois({ estado: "fazendo" }, card), { enviado: true });
 });
@@ -269,7 +269,7 @@ test("rotina: a resposta entregue vira push com o agente da rotina; NADA A ENVIA
   await entregarResposta({ ...base, texto: "Três coisas novas." });
   await entregarResposta({ ...base, texto: "NADA A ENVIAR" });
   assert.deepEqual(chamados, [{ pessoa: "ana", agente: "zq-comum-3", evento: "rotina", titulo: "A rotina terminou: Resumo", conversa: CONVERSA, link: `/conversa?abrir=${CONVERSA}` }]);
-  // Sem nome, o pedido não vai ao push.
+  // Without name, request does not go to push.
   await entregarResposta({ ...base, c: { ...base.c, nome: "", pedido: "mande ao cliente X o valor de R$ 900" }, texto: "Feito." });
   assert.equal(chamados[1].titulo, "Rotina terminou");
   assert.doesNotMatch(chamados[1].titulo, /cliente|900/);
@@ -298,21 +298,21 @@ test("banco: Me avisar por pessoa e agente, padrão Quando precisar de você; pr
   assert.equal(await push.vendo("ana", CONVERSA, { agora }), true);
   assert.equal(await push.vendo("ana", OUTRA, { agora }), false);
   assert.equal(await push.vendo("bia", CONVERSA, { agora }), false);
-  // O aviso comum segura o aparelho com o painel visível; o de agente (presenca: false) vai aos dois.
+  // Common notice holds device with dashboard visible; agent one (presenca: false) goes to both.
   assert.equal(await push.avisar("ana", { titulo: "x" }, { agora }), 1);
   assert.equal(await push.avisar("ana", { titulo: "x" }, { agora, presenca: false }), 2);
-  // A conversa aberta cala o push só naquele aparelho: o outro recebe. Outra conversa vai aos dois.
+  // Open conversation silences push only on that device: the other gets it. Another conversation goes to both.
   enviados.length = 0;
   assert.equal(await push.avisar("ana", { titulo: "x" }, { agora, presenca: false, excetoVendo: CONVERSA }), 1);
   assert.deepEqual(enviados, [ins(2).endpoint]);
   assert.equal(await push.avisar("ana", { titulo: "x" }, { agora, presenca: false, excetoVendo: OUTRA }), 2);
-  // Presença velha (mais de 90 s) não cala mais: a tela pode ter ficado aberta num aparelho esquecido.
+  // Old presence (over 90 s) no longer silences: screen may be left open on forgotten device.
   assert.equal(await push.avisar("ana", { titulo: "x" }, { agora: agora + 91_000, presenca: false, excetoVendo: CONVERSA }), 2);
-  // A página saiu da tela: a presença acaba na hora.
+  // Page left screen: presence ends at once.
   await push.marcarPresenca("ana", ins(1).endpoint, agora + 1000, { fora: true });
   assert.equal(await push.vendo("ana", CONVERSA, { agora: agora + 1000 }), false);
   assert.equal(await push.avisar("ana", { titulo: "x" }, { agora: agora + 1000 }), 2);
-  // Conversa com cara estranha não é gravada.
+  // Odd-looking conversation not recorded.
   await push.marcarPresenca("ana", ins(2).endpoint, agora, { vendo: "'; drop table x" });
   const { rows } = await banco.consultar("select vendo from push_inscricoes where endpoint = $1", [ins(2).endpoint]);
   assert.equal(rows[0].vendo, null);

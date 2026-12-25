@@ -86,7 +86,7 @@ test("enviarAPessoaNoTelegram de verdade: sem token lança; com token manda ao c
   assert.deepEqual(corpos, [{ chat_id: 990000000002, text: "oi" }]);
 });
 
-// ---- Agentes nos canais: o bot do agente ----
+// ---- Agents in channels: the agent bot ----
 
 const TOKEN_BOT = "123456789:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
 function raizComBot({ modulos = { telegramAgentes: true }, env = `TELEGRAM_BOT_TOKEN_FINANCAS=${TOKEN_BOT}\n`, pessoas = { ...P, lu: { ...P.lu, agentes: ["financas"] } } } = {}) {
@@ -112,14 +112,14 @@ test("contaDaEntrada: a conta do bot só para entrada de agente com bot e o mód
 });
 
 test("contaDaEntrada segue a config (agentesComBot): sem token, bot repetido, sem acesso ou sem dono com Telegram, null", () => {
-  // token fora do .env: a config não tem a conta
+  // token outside .env: config lacks account
   assert.equal(contaDaEntrada(raizComBot({ env: null }), "dona--financas"), null);
   assert.equal(contaDaEntrada(raizComBot({ env: `TELEGRAM_BOT_TOKEN_FINANCAS=\n` }), "dona--financas"), null);
-  // lu sem acesso ao agente: sem binding para ela
+  // lu without access to agent: no binding for them
   assert.equal(contaDaEntrada(raizComBot({ pessoas: P }), "lu--financas"), null);
-  // dono sem Telegram: a config não monta conta de agente
+  // owner without Telegram: config builds no agent account
   assert.equal(contaDaEntrada(raizComBot({ pessoas: { dona: { dono: true }, lu: { telegram: { id: 990000000002 }, agentes: ["financas"] } } }), "lu--financas"), null);
-  // dois agentes com o mesmo bot: só o primeiro em ordem de id entra
+  // two agents with same bot: only first by id order enters
   const r = raizComBot({ env: `TELEGRAM_BOT_TOKEN_FINANCAS=${TOKEN_BOT}\nTELEGRAM_BOT_TOKEN_VENDAS=${TOKEN_BOT}\n` });
   writeFileSync(join(r, "config", "agentes.json"), JSON.stringify({ agentes: {
     financas: { nome: "Finanças", personagem: "revy", faz: "x", instrucoes: "", modelo: "openclaw", contas: "todas", telegram: { usuario: "financas_bot", id: 7000000001 } },

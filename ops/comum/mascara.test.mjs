@@ -73,5 +73,5 @@ test("_URL que é só o endereço de um site não é segredo; com senha, caminho
   assert.equal(mascarar("https://github.com/acme/app/pull/7", segredosDoProcesso(amb)), "https://github.com/acme/app/pull/7");
   const dir = mkdtempSync(join(tmpdir(), "mascara-"));
   writeFileSync(join(dir, ".env"), "GITHUB_SERVER_URL=https://github.com\nAPI_KEY=https://github.com\n");
-  assert.deepEqual(segredosDoEnv(join(dir, ".env")), ["https://github.com"]); // pelo nome API_KEY, não pela URL
+  assert.deepEqual(segredosDoEnv(join(dir, ".env")), ["https://github.com"]); // by the name API_KEY, not the URL
 });

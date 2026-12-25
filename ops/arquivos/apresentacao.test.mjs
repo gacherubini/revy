@@ -1,4 +1,4 @@
-// Modelo "apresentacao" (PDF e HTML 16:9) e o design por pessoa.
+// "apresentacao" template (PDF and HTML 16:9) and design per person.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
@@ -178,9 +178,9 @@ test("fotos: privado/ de outra pessoa e projeto que ela não vê respondem igual
   }
   assert.equal(new Set(msgs).size, 1, "todas as recusas têm o mesmo texto");
   assert.ok(igual.test(`Error: ${msgs[0]}`));
-  // quem pode ver, vê: o dono abre o projeto fechado
+  // who may see, sees: owner opens closed project
   assert.match(await gera("Projects/sigilo/planta.png", "beto"), /data:image\/png;base64,/);
-  // a foto mandada no chat é só de quem mandou
+  // photo sent in chat is only of who sent it
   mkdirSync(join(r, "privado", "ana", "arquivos"), { recursive: true });
   cpSync(LOGO, join(r, "privado", "ana", "arquivos", "recebido.png"));
   assert.match(await gera("arquivos/recebido.png"), /data:image\/png;base64,/);
@@ -201,7 +201,7 @@ test("fotos em PDF: as três peças geram páginas 16:9", { skip: !CHROME }, asy
   assert.equal((pdf.match(/\/Type \/Page\b/g) ?? []).length, 1 + comFotos.secoes.length);
 });
 
-// ---- Design por pessoa ----
+// ---- Design per person ----
 
 const roxo = { cores: { verde: "#3B1D5A", laranja: "#E0A100" }, fontes: { texto: "Verdana", titulo: "Georgia" } };
 function comDesignDe(r, pessoa, tokens, comLogo = true) {
@@ -240,7 +240,7 @@ test("design: um agente em nome de uma pessoa nunca usa o design de outra", asyn
   comDesignDe(r, "ana", roxo);
   assert.equal(lerTokens(r, "beto").origem, "instalacao");
   for (const ruim of ["../ana", "ana/../ana", "ANA", "", undefined, null, "ana\\x"]) assert.notEqual(lerTokens(r, ruim).origem, "pessoa", String(ruim));
-  // o tokens.json de beto aponta para o logo da ana: o logo é ignorado
+  // beto's tokens.json points to ana's logo: logo ignored
   comDesignDe(r, "beto", { cores: { verde: "#112233" } }, false);
   writeFileSync(join(r, "privado", "beto", "design", "tokens.json"), JSON.stringify({ cores: { verde: "#112233" }, logo: "privado/ana/design/logo.png" }));
   const beto = lerTokens(r, "beto");

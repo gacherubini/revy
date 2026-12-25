@@ -1,4 +1,4 @@
-// A guarda do que o dono aprova: cada campo que o pedido do Dev, do QA e dos revisores lê tem de dizer onde o dono o vê (ONDE_FICA).
+// The guard of what the owner approves: each field the Dev, QA and reviewer request reads must say where the owner sees it (ONDE_FICA).
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { mkdtempSync, readFileSync } from "node:fs";
@@ -8,7 +8,7 @@ import { pedidoDaEtapa, pedidoDeContinuacao } from "./etapas.mjs";
 import { ONDE_FICA, planoDoDono } from "./plano-do-dono.mjs";
 
 const CARD = { numero: 7, titulo: "T", pedido: "P", nivel: "normal", tela: true, exigePlano: false, origem: "o", subcard: 0, tamanho: "medio", tipo: "feature" };
-// Anota cada campo lido, também o que não existe.
+// Records each field read, also the nonexistent.
 const espiado = (o, prefixo, lidos) => new Proxy(o, { get: (x, k) => { if (typeof k === "string") lidos.add(prefixo + k); return x[k]; } });
 const CHEIO = { pasta: "p", comandos: { preparo: "npm ci" }, mensagens: ["m"], falasDoDono: ["f"], instrucoes: "i.md", anexos: ["a"], situacao: "s", estado: "e", conflitos: ["c"], naoRodou: ["n"], diff: { arquivo: "d" }, descartados: [], testes: ["t"] };
 
@@ -32,12 +32,12 @@ test("o que ONDE_FICA põe no plano existe no plano, e o popup o recebe e o most
   const rota = readFileSync(new URL("../../site/servidor/esteira.mjs", import.meta.url), "utf8").match(/function planoParaAprovar[\s\S]*?\n  }/)[0];
   const popup = readFileSync(new URL("../../site/publico/tarefa-popup.mjs", import.meta.url), "utf8").match(/function abaPlano[\s\S]*?\n}/)[0];
   for (const parte of partes) {
-    if (parte !== "titulo") assert.match(rota, new RegExp(`p\\.${parte}\\b`), `rota: ${parte}`); // o título é o do popup
+    if (parte !== "titulo") assert.match(rota, new RegExp(`p\\.${parte}\\b`), `rota: ${parte}`); // the title is the popup's
     for (const campo of { titulo: [], arquivos: ["spec", "decisoes", "comentariosNaTela"] }[parte] ?? [parte]) assert.match(popup, new RegExp(`plano\\.${campo}\\b|p\\.${campo}\\b`), `popup: ${campo}`);
   }
 });
 
-// O pedido inteiro é montado por estas funções. Um texto colado depois delas, em esteira.mjs, escaparia da guarda.
+// The whole request is built by these functions. Text glued after them, in esteira.mjs, would escape the guard.
 test("em esteira.mjs, o que se cola no pedido pronto é só o que o dono respondeu", () => {
   const fonte = readFileSync(new URL("./esteira.mjs", import.meta.url), "utf8");
   assert.equal(fonte.match(/pedidoDaEtapa\(|pedidoDeContinuacao\(/g).length, 3);

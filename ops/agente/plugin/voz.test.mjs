@@ -1,6 +1,6 @@
-// Um "sim" falado não aprova nada. O gancho de resposta de aprovação só age em conversa de canal de texto (Telegram);
-// a consulta de voz entra pela sessão explícita do painel, e quem decide é o botão do cartão. O plugin não muda: este
-// teste trava a regra para quem mexer depois. Mesmo molde de whatsapp.test.mjs: subprocesso com uma api de mentira.
+// A spoken "yes" approves nothing. The approval reply hook only acts in a text channel conversation (Telegram);
+// a voice query enters by the dashboard's explicit session, and the card button decides. The plugin does not change: this
+// test locks the rule for who touches later. Same mold as whatsapp.test.mjs: subprocess with a fake api.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -14,7 +14,7 @@ const PLUGIN = pathToFileURL(join(raizDoMotor(), "ops", "agente", "plugin", "ind
 const CONVERSA = "11111111-2222-3333-4444-555555555555";
 const AVISO = /resposta de aprovação não foi lida/;
 
-// Ambiente explícito: sem BRAIN_DB_URL, o registro do plugin não tem banco.
+// Explicit environment: without BRAIN_DB_URL, the plugin register has no database.
 function rodar(t, contextos) {
   const ws = mkdtempSync(join(tmpdir(), "plugin-voz-"));
   t.after(() => rmSync(ws, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));

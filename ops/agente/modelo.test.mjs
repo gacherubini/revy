@@ -52,7 +52,7 @@ test("os modelos do opencode-go declaram os esforços que o painel oferece; sem 
   const deepseek = go.find(m => m.id === 'deepseek-v4.1-flash');
   assert.deepEqual(deepseek.compat, { supportsReasoningEffort: true, supportedReasoningEfforts: ['low', 'high', 'max'] });
   assert.deepEqual(go.find(m => m.id === 'muse-spark-1.3-contributor').compat.supportedReasoningEfforts, ['minimal', 'low', 'medium', 'high', 'xhigh']);
-  // Raciocínio sempre ativo e sem ajuste: fica como o provedor manda.
+  // Reasoning always active and without setting: stays as the provider sends.
   assert.equal(go.find(m => m.id === 'mimo-v2.6-flash').compat, undefined);
 });
 
@@ -74,12 +74,12 @@ test('janela por modelo no catálogo (é o "quando compacta") e preço de entrad
   const opcoes = opcoesDaConversa({ OPENCODE_API_KEY: 'x', ANTHROPIC_API_KEY: 'y' }, PRECOS);
   const de = ref => { const { contexto, entrada } = opcoes.find(m => m.ref === ref); return { contexto, entrada }; };
   assert.deepEqual(de('opencode-go/deepseek-v4.1-flash'), { contexto: 400000, entrada: 0.15 });
-  assert.deepEqual(de('anthropic/claude-sonnet-5-5'), { contexto: 200000, entrada: 2 }); // sem terminal, o Claude da chave da Anthropic
-  // Fora do seletor: continuam no catálogo, mas não são oferecidos para escolher.
+  assert.deepEqual(de('anthropic/claude-sonnet-5-5'), { contexto: 200000, entrada: 2 }); // without terminal, the Claude of the Anthropic key
+  // Outside the selector: stay in the catalog, but not offered to pick.
   const refs = opcoes.map((m) => m.ref);
   assert.ok(!refs.includes('opencode-go/muse-spark-1.3-contributor'));
   assert.ok(!refs.includes('opencode-go/mimo-v2.6-flash'));
-  // Sem preço na tabela: o aviso de troca sai sem valor em dólar.
+  // Without price in the table: the switch notice goes without a dollar value.
   assert.equal(opcoesDaConversa({ OPENCODE_API_KEY: 'x' }, {}).find((m) => m.ref === 'opencode-go/deepseek-v4.1-flash').entrada, null);
 });
 
@@ -88,7 +88,7 @@ test('o seletor da conversa mostra só modelos (DeepSeek, Ember, Claude), sem Mi
   const opcoes = opcoesDaConversa({ OPENCODE_API_KEY: 'x' }, {}, { claudeCode: true });
   assert.deepEqual(opcoes.map((m) => [m.ref, m.nome]), [['opencode-go/deepseek-v4.1-flash', 'DeepSeek'], [`opencode-go/${EMBER_ID}`, 'Ember'], ['claude-code', 'Claude']]);
   assert.ok(!/claude code|openclaw|motor/i.test(JSON.stringify(opcoes.map((m) => m.nome))));
-  // O Ember sem chave do OpenCode some; o Claude sem terminal e sem chave da Anthropic também.
+  // Ember without OpenCode key vanishes; Claude without terminal and without Anthropic key too.
   assert.deepEqual(opcoesDaConversa({}, {}, { claudeCode: true }).map((m) => m.nome), ['Claude']);
   assert.deepEqual(opcoesDaConversa({ OPENCODE_API_KEY: ' ' }, {}).map((m) => m.nome), []);
   assert.deepEqual(opcoesDaConversa({ OPENCODE_API_KEY: 'x' }, {}).map((m) => m.nome), ['DeepSeek', 'Ember']);
@@ -110,7 +110,7 @@ test("a reserva padrão é o DeepSeek direto: a API dele chama o modelo de deeps
   assert.deepEqual(MODELO_PADRAO.fallbacks, ["deepseek/deepseek-flash"]);
   assert.ok(!MODELO_PADRAO.fallbacks.includes("deepseek/deepseek-v4.1-flash"));
   assert.equal(lerModelo(raiz).primary, "opencode-go/deepseek-v4.1-flash");
-  // Config própria numa pasta temporária: o teste não lê o workspace de ninguém.
+  // Own config in temporary folder: the test reads nobody's workspace.
   mkdirSync(join(raiz, "config"), { recursive: true });
   writeFileSync(join(raiz, "config", "modelo.json"), JSON.stringify({ primary: "opencode-go/deepseek-v4.1-flash", fallbacks: [] }));
   assert.deepEqual(validarModelo(JSON.parse(readFileSync(join(raiz, "config", "modelo.json"), "utf8"))).fallbacks, [], "a VPS roda sem reserva: o DeepSeek direto saiu da config");
@@ -176,7 +176,7 @@ test("credencial do primário: ok, nenhuma (o gateway sobe) ou falta a variável
   assert.deepEqual(credencialDoPrimario(raiz, { CLAUDE_API_KEY: 'x' }), { estado: 'ok' });
 });
 
-// O OpenClaw compacta perto do `contexto` declarado: nenhum modelo do catálogo passa do ponto único de compactação.
+// OpenClaw compacts near the declared `contexto`: no catalog model passes the single compaction point.
 test('catálogo do OpenClaw: nenhuma janela declarada passa de JANELA_DE_COMPACTACAO (400 mil)', async () => {
   const { JANELA_DE_COMPACTACAO, MODELOS, janelaAteCompactar } = await import('./modelo.mjs');
   assert.equal(JANELA_DE_COMPACTACAO, 400000);
@@ -187,39 +187,39 @@ test('catálogo do OpenClaw: nenhuma janela declarada passa de JANELA_DE_COMPACT
 test("aviso do topo: só quando nenhum modelo do seletor roda; com o Claude Code logado não há aviso", async () => {
   const { avisoDeModelo, conecteUmModelo, CONECTE_PELO_APP, CONECTE_UM_MODELO, FALTA_CHAVE_PELO_APP, FALTA_CHAVE_DO_GATEWAY } = await import('./modelo.mjs');
   const desktop = { BRAIN_SUPERVISOR: 'desktop' };
-  // Agente comum: qualquer chave do gateway ou o Claude Code logado bastam.
+  // Common agent: any gateway key or logged Claude Code suffice.
   assert.equal(avisoDeModelo(desktop), CONECTE_PELO_APP);
   assert.equal(avisoDeModelo({}), CONECTE_UM_MODELO);
   assert.equal(avisoDeModelo(desktop, { claudeCode: true }), null);
   assert.equal(avisoDeModelo({ ...desktop, OPENCODE_API_KEY: 'x' }), null);
   assert.equal(avisoDeModelo({ ANTHROPIC_API_KEY: 'x' }), null);
-  // Desenvolvedor (só Claude Code): conta o login do Claude ou a chave do OpenCode; a do Claude pela API não roda nele.
+  // Developer (Claude Code only): counts the Claude login or OpenCode key; Claude by API does not run on it.
   assert.equal(avisoDeModelo(desktop, { soClaudeCode: true }), CONECTE_PELO_APP);
   assert.equal(avisoDeModelo(desktop, { soClaudeCode: true, claudeCode: true }), null);
   assert.equal(avisoDeModelo({ ...desktop, OPENCODE_API_KEY: 'x' }, { soClaudeCode: true }), null);
   assert.equal(avisoDeModelo({ ANTHROPIC_API_KEY: 'x' }, { soClaudeCode: true }), CONECTE_UM_MODELO);
-  // Turno do gateway sem chave com o Claude logado: o texto diz que falta só a chave do gateway.
+  // Gateway turn without key with Claude logged: the text says only the gateway key is missing.
   assert.equal(conecteUmModelo(desktop, { claudeCode: true }), FALTA_CHAVE_PELO_APP);
   assert.equal(conecteUmModelo({}, { claudeCode: true }), FALTA_CHAVE_DO_GATEWAY);
   assert.doesNotMatch(FALTA_CHAVE_PELO_APP, /terminal|node /);
 });
 
-// ---- um seletor só para todo agente (agentes iguais, decisão 6) ----
+// ---- one selector for every agent (equal agents, decision 6) ----
 test('seletorDoTipo: todo tipo traz DeepSeek, Ember e Claude, nessa ordem, sem nome de motor; o que não roda vem avisado', async () => {
   const { seletorDoTipo, AVISO_SEM_CHAVE_DEEPSEEK, AVISO_SEM_CHAVE_DOS_DOIS, AVISO_SEM_CLAUDE } = await import('./modelo.mjs');
   for (const env of [{}, { OPENCODE_API_KEY: 'x' }, { DEEPSEEK_API_KEY: 'x' }, { ANTHROPIC_API_KEY: 'y' }]) for (const claudeCode of [true, false]) for (const tipo of ['comum', 'desenvolvedor', 'prospeccao']) {
     const { modelos } = seletorDoTipo(tipo, { env, claudeCode });
     assert.deepEqual(modelos.map((m) => m.nome), ['DeepSeek', 'Ember', 'Claude'], `${tipo} ${JSON.stringify(env)}`);
     assert.doesNotMatch(JSON.stringify(modelos.map(({ nome }) => nome)), /claude code|openclaw|opencode|gateway/i);
-    // O aviso pode citar o OpenCode: é o nome do passo da Configuração onde a chave se liga.
+    // The notice may cite OpenCode: it is the name of the Setup step where the key is wired.
     assert.doesNotMatch(JSON.stringify(modelos.map(({ aviso }) => aviso)), /claude code|openclaw|gateway/i);
     for (const m of modelos) {
       assert.equal(m.disponivel, !m.aviso, `${tipo} ${m.nome}: só quem não roda tem aviso`);
       assert.ok(m.esforcos.includes(m.padrao), 'o esforço padrão é um dos que ele aceita');
     }
   }
-  // Sem chave nenhuma: DeepSeek e Ember levam o mesmo aviso, que diz que a chave é uma só (a tela o mostra uma vez), em todo
-  // tipo; o Claude do comum sem Claude Code nem chave também avisa. Só o Ember sem chave: o aviso curto, só nele.
+  // Without any key: DeepSeek and Ember carry the same notice, saying the key is one (the screen shows it once), in every
+  // type; the common Claude without Claude Code nor key warns too. Only Ember without key: the short notice, only on it.
   for (const tipo of ['comum', 'desenvolvedor', 'prospeccao']) assert.deepEqual(seletorDoTipo(tipo, { env: {}, claudeCode: true }).modelos.slice(0, 2).map((m) => m.aviso), [AVISO_SEM_CHAVE_DOS_DOIS, AVISO_SEM_CHAVE_DOS_DOIS]);
   assert.deepEqual(seletorDoTipo('comum', { env: { DEEPSEEK_API_KEY: 'x' }, claudeCode: true }).modelos.slice(0, 2).map((m) => m.aviso), [null, AVISO_SEM_CHAVE_DEEPSEEK]);
   assert.match(AVISO_SEM_CHAVE_DOS_DOIS, /^DeepSeek e Ember usam a mesma chave\./);
@@ -272,6 +272,6 @@ test('seletorDoTipo: o Claude da assinatura leva as quatro versões e a de fábr
     assert.equal(claudeCom({ BRAIN_CLAUDE_MODELO: 'sonnet' })[2].versaoPadrao, 'claude-code:sonnet');
     for (const fora of ['conta', 'claude-opus-5-5']) assert.equal(claudeCom({ BRAIN_CLAUDE_MODELO: fora })[2].versaoPadrao, null, fora);
   }
-  // Sem a assinatura, o Claude do agente comum roda pela chave: nada de versão.
+  // Without the subscription, the common agent's Claude runs by key: no version.
   assert.equal('versoes' in seletorDoTipo('comum', { env: { ANTHROPIC_API_KEY: 'y' }, claudeCode: false }).modelos[2], false);
 });

@@ -1,25 +1,25 @@
-// Binário falso do `claude` para os testes: nunca fala com a Anthropic. Imprime stream-json gravado.
-// Controle por FALSO_CLAUDE (JSON): { linhas?: string[], arquivo?: caminho do .jsonl, escrever?: { "rel": "texto" },
-//   dormir?: ms, codigo?: n, stderr?: texto, login?: objeto do `auth status`, registro?: caminho onde gravar argv/stdin/env,
-//   roteiro?: passos { escrever: linha } | { esperarStdin: "user"|"control_response"|"control_request" } | { dormir: ms } | { neto: arquivo } (sobe um neto que dorme e grava o pid no arquivo)
-//   | { sair: código } (morre ali, sem esperar o stdin fechar: o processo que cai no meio do turno), sessoes?: true (grava e procura a
-//   sessão em projects/ como o claude de verdade: --resume sem o arquivo dá "No conversation found") }.
-// Com `roteiro` o stdin é lido linha a linha; no fim dos passos espera o stdin fechar e sai. `esperarStdin` que
-// encontra o stdin já fechado sai com código 3 (é assim que um teste vê um fechamento cedo demais).
-// `sonda: "nome"` monta o roteiro a partir do trecho gravado pela sonda real (teste/fluxo-entrada.jsonl, ou `arquivo`):
-// cada linha do stdout vira `escrever` e cada `sonda_stdin` vira `esperarStdin` do mesmo tipo. Assim o falso dá
-// os mesmos `result` que o claude de verdade deu (ex.: uma `user` no meio do turno não ganha result próprio).
-// `--replay-user-messages` (o chat com a entrada aberta): cada `user` lida volta no stdout com `isReplay`, como no claude de
-// verdade; no roteiro, quando o `esperarStdin: "user"` a consome. Sem roteiro e com `--input-format stream-json`, o falso lê a
-// primeira `user` (o `entrada` do registro é o texto dela), imprime as linhas e, se elas trazem um `result`, espera o stdin fechar.
+// Fake `claude` binary for tests: never talks to Anthropic. Prints recorded stream-json.
+// Control by FALSO_CLAUDE (JSON): { linhas?: string[], arquivo?: .jsonl path, escrever?: { "rel": "text" },
+//   dormir?: ms, codigo?: n, stderr?: text, login?: `auth status` object, registro?: path to record argv/stdin/env,
+//   roteiro?: steps { escrever: line } | { esperarStdin: "user"|"control_response"|"control_request" } | { dormir: ms } | { neto: file } (starts a sleeping grandchild and writes pid to file)
+//   | { sair: code } (dies there, without waiting stdin close: the process crashing mid turn), sessoes?: true (writes and looks up the
+//   session in projects/ like real claude: --resume without the file gives "No conversation found") }.
+// With `roteiro` stdin is read line by line; after the steps waits for stdin close and exits. `esperarStdin` that
+// finds stdin already closed exits with code 3 (that is how a test sees a too early close).
+// `sonda: "nome"` builds the script from the excerpt recorded by the real probe (teste/fluxo-entrada.jsonl, or `arquivo`):
+// each stdout line becomes `escrever` and each `sonda_stdin` becomes `esperarStdin` of the same type. So the fake gives
+// the same `result`s real claude gave (e.g. a `user` mid turn gets no own result).
+// `--replay-user-messages` (chat with open input): each `user` read comes back on stdout with `isReplay`, like real
+// claude; in the script, when `esperarStdin: "user"` consumes it. Without script and with `--input-format stream-json`, the fake reads the
+// first `user` (the record's `entrada` is its text), prints the lines and, if they carry a `result`, waits for stdin close.
 import { spawn } from "node:child_process";
 import { readFileSync, writeFileSync, mkdirSync, appendFileSync, statSync, existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-// `--falso <arquivo.json>` antes dos argumentos troca o FALSO_CLAUDE (o modo restrito não deixa extra de ambiente chegar
-// ao filho); o par sai de `args`. `ambiente: true` grava o ambiente inteiro do filho no registro.
+// `--falso <file.json>` before arguments replaces FALSO_CLAUDE (restricted mode lets no environment extra reach
+// the child); the pair leaves `args`. `ambiente: true` records the child's whole environment in the record.
 const argv = process.argv.slice(2);
 const viaArquivo = argv[0] === "--falso";
 const cfg = JSON.parse(viaArquivo ? readFileSync(argv[1], "utf8") : (process.env.FALSO_CLAUDE || "{}"));
@@ -29,15 +29,15 @@ function roteiroDaSonda(nome, arquivo) {
   let dentro = false;
   for (const l of readFileSync(arquivo, "utf8").split("\n")) {
     if (!l.trim()) continue;
-    let o = null; try { o = JSON.parse(l); } catch { /* linha solta vai como está */ }
+    let o = null; try { o = JSON.parse(l); } catch { /* a loose line goes as is */ }
     if (o?.sonda) { if (dentro) break; dentro = o.sonda === nome; continue; }
-    // `fechou_stdin` (marca da sonda) não é linha do stdin: o roteiro já espera o stdin fechar no fim.
+    // `fechou_stdin` (probe mark) is not a stdin line: the script already waits for stdin close at end.
     if (!dentro || o?.sonda_stderr || (o?.sonda_stdin && !o.sonda_stdin.type)) continue;
     if (o?.sonda_stdin) passos.push({ esperarStdin: o.sonda_stdin.type === "control_request" ? `control_request/${o.sonda_stdin.request?.subtype}` : o.sonda_stdin.type });
     else passos.push({ escrever: l });
   }
   if (!dentro && !passos.length) throw new Error(`sonda sem trecho gravado: ${nome}`);
-  // A primeira `user` é o pedido inicial: o roteiro começa esperando por ela, como os roteiros escritos à mão.
+  // The first `user` is the initial request: the script starts waiting for it, like hand-written scripts.
   return passos;
 }
 const args = viaArquivo ? argv.slice(2) : argv;
@@ -45,9 +45,9 @@ const eco = args.includes("--replay-user-messages");
 const emFluxo = args.includes("--input-format") && args[args.indexOf("--input-format") + 1] === "stream-json";
 const replay = (l) => { let o = null; try { o = JSON.parse(l); } catch { return; } process.stdout.write(JSON.stringify({ type: "user", message: o.message, session_id: "sess-falsa", isReplay: true }) + "\n"); };
 const textoDa = (l) => { try { const c = JSON.parse(l).message?.content; return typeof c === "string" ? c : JSON.stringify(c); } catch { return l; } };
-// O --mcp-config chega como caminho de arquivo (que o painel apaga no fim): o registro guarda o que havia nele.
+// --mcp-config arrives as a file path (which the dashboard deletes at end): the record keeps what was in it.
 const iMcp = args.indexOf("--mcp-config"), mcpArg = iMcp >= 0 ? args[iMcp + 1] : null;
-let mcpLido = null; try { if (mcpArg && !mcpArg.startsWith("{")) mcpLido = { caminho: mcpArg, texto: readFileSync(mcpArg, "utf8"), modo: statSync(mcpArg).mode & 0o777 }; } catch { /* sem arquivo */ }
+let mcpLido = null; try { if (mcpArg && !mcpArg.startsWith("{")) mcpLido = { caminho: mcpArg, texto: readFileSync(mcpArg, "utf8"), modo: statSync(mcpArg).mode & 0o777 }; } catch { /* without file */ }
 if (args[0] === "auth") {
   if (cfg.semBinario) process.exit(127);
   process.stdout.write(JSON.stringify(cfg.login ?? { loggedIn: true }));
@@ -64,7 +64,7 @@ if (cfg.roteiro) {
   process.stdin.on("end", () => { fechado = true; avisar(); });
   const proxima = async (tipo) => {
     for (;;) {
-      while (fila.length) { const l = fila.shift(); let o = {}; try { o = JSON.parse(l); } catch { /* linha solta */ } const t = o.type === "control_request" ? `control_request/${o.request?.subtype}` : o.type; if (t === tipo || t.startsWith(`${tipo}/`)) return l; }
+      while (fila.length) { const l = fila.shift(); let o = {}; try { o = JSON.parse(l); } catch { /* loose line */ } const t = o.type === "control_request" ? `control_request/${o.request?.subtype}` : o.type; if (t === tipo || t.startsWith(`${tipo}/`)) return l; }
       if (fechado) return null;
       await new Promise((r) => { acordar = r; });
     }
@@ -80,14 +80,14 @@ if (cfg.roteiro) {
     }
     while (!fechado) await new Promise((r) => { acordar = r; });
     gravar();
-    // `segurar: ms`: o stdin fechou e o processo não sai, como o claude esperando uma tarefa em segundo plano.
+    // `segurar: ms`: stdin closed and the process does not exit, like claude waiting for a background task.
     if (cfg.segurar) await new Promise((r) => setTimeout(r, cfg.segurar));
     process.exit(cfg.codigo ?? 0);
   })();
 } else {
 let entrada = "", bruta = "", comecou = false;
 process.stdin.setEncoding("utf8");
-// Em stream-json o turno começa na primeira linha `user`, com o stdin ainda aberto; o texto dela é a `entrada` do registro.
+// In stream-json the turn starts at the first `user` line, with stdin still open; its text is the record's `entrada`.
 process.stdin.on("data", (p) => {
   if (!emFluxo) { entrada += p; return; }
   bruta += p;
@@ -104,8 +104,8 @@ async function turno() {
   if (cfg.registro) appendFileSync(cfg.registro, JSON.stringify({ args, entrada, mcpLido, cwd: process.cwd(), temOauth: Boolean(process.env.CLAUDE_CODE_OAUTH_TOKEN), temChaveApi: Boolean(process.env.ANTHROPIC_API_KEY || process.env.CLAUDE_API_KEY), temGh: Boolean(process.env.GH_TOKEN || process.env.GITHUB_TOKEN), ghToken: process.env.GH_TOKEN ?? null, gitConfig: Object.fromEntries(Object.entries(process.env).filter(([k]) => k.startsWith("GIT_CONFIG_"))), configDir: process.env.CLAUDE_CONFIG_DIR ?? null, temSegredo: Boolean(process.env.SEGREDO_TESTE), ghConfig: process.env.GH_CONFIG_DIR ?? null, base: process.env.ANTHROPIC_BASE_URL ?? null, chave: process.env.ANTHROPIC_API_KEY ?? null, janela: process.env.CLAUDE_CODE_MAX_CONTEXT_TOKENS ?? null, ajudante: Object.fromEntries(Object.entries(process.env).filter(([k]) => k.startsWith("CLAUDE_CODE_SUBAGENT_"))), ...(cfg.ambiente && { ambiente: { ...process.env } }) }) + "\n");
   for (const [rel, texto] of Object.entries(cfg.escrever ?? {})) { mkdirSync(dirname(rel) === "." ? "." : dirname(rel), { recursive: true }); writeFileSync(rel, texto); }
   let linhas = cfg.linhas ?? readFileSync(cfg.arquivo ?? fileURLToPath(new URL("./fluxo-gravado.jsonl", import.meta.url)), "utf8").split("\n").filter(Boolean);
-  // `sessoes: true`: guarda a sessão como o claude de verdade, em <CLAUDE_CONFIG_DIR ou ~/.claude>/projects/<cwd>/<sessão>.jsonl.
-  // --session-id grava; --resume de uma sessão que não está lá devolve o "No conversation found" do claude, e nada mais.
+  // `sessoes: true`: keeps the session like real claude, in <CLAUDE_CONFIG_DIR or ~/.claude>/projects/<cwd>/<session>.jsonl.
+  // --session-id writes; --resume of a session not there returns claude's "No conversation found", nothing else.
   if (cfg.sessoes) {
     const iNova = args.indexOf("--session-id"), iVolta = args.indexOf("--resume");
     const sessao = iNova >= 0 ? args[iNova + 1] : iVolta >= 0 ? args[iVolta + 1] : null;
@@ -116,7 +116,7 @@ async function turno() {
   }
   for (const l of linhas) { process.stdout.write(l + "\n"); if (cfg.dormir) await new Promise((r) => setTimeout(r, cfg.dormir)); }
   if (cfg.stderr) process.stderr.write(cfg.stderr);
-  // Com `result` o claude de verdade espera o stdin fechar (quem chamou fecha depois do último); sem ele, caiu e sai já.
+  // With `result` real claude waits for stdin close (the caller closes after the last); without it, it crashed and exits now.
   if (emFluxo && linhas.some((l) => { try { return JSON.parse(l).type === "result"; } catch { return false; } }) && !process.stdin.readableEnded) await new Promise((r) => process.stdin.once("end", r));
   process.exit(cfg.codigo ?? 0);
 }

@@ -83,7 +83,7 @@ test("cada servidor só vê a pessoa dele: o dono não lê o WhatsApp do funcion
   const lido = texto(await caio.executar("buscar", { texto: "segredo" }));
   assert.equal(lido, "Nada encontrado.");
   assert.match(texto(await caio.executar("ler_conversa", { conversa: BIA })), /Não achei/);
-  // A Dora não é dona: o servidor dela não abre, mesmo com conta e mensagens.
+  // Dora is not owner: her server does not open, even with account and messages.
   await assert.rejects(de("dora").executar("listar_conversas", {}), { status: 403 });
   await assert.rejects(de("../caio").executar("listar_conversas", {}), { status: 403 });
 });

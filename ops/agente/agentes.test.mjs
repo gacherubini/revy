@@ -121,7 +121,7 @@ test("esteira: salvar a esteira sem freios (o painel não os edita) mantém os g
   salvarAgente(r, id, { ...dev, esteira: { etapas: { qa: false }, repos: [] } });
   const e = lerAgentes(r)[id].esteira;
   assert.equal(e.freios.voltas, 7); assert.equal(e.freios.mesmaFalha, 9); assert.equal(e.etapas.qa, false);
-  // Freios mandados explicitamente ainda valem.
+  // Brakes sent explicitly still count.
   salvarAgente(r, id, { ...dev, esteira: { freios: { voltas: 4 } } });
   assert.equal(lerAgentes(r)[id].esteira.freios.voltas, 4);
   const { id: outro } = criarAgente(r, { ...dev, nome: "Outro", esteira: {} });
@@ -149,7 +149,7 @@ test("esteira: o bloco vale sem modelo e com qualquer modelo antigo, e salvar se
   const { id } = criarAgente(r, { ...dev, esteira: { freios: { voltas: 7 } } });
   salvarAgente(r, id, { ...dev, nome: "Dev2" });
   assert.equal(lerAgentes(r)[id].esteira.freios.voltas, 7);
-  // Payload antigo, ainda com modelo: aceito, o campo é ignorado e a esteira segue.
+  // Old payload, still with model: accepted, field ignored and the pipeline goes on.
   for (const modelo of ["openclaw", "claude", "claude-code", "qualquer"]) {
     salvarAgente(r, id, { ...dev, modelo, nome: "Dev3" });
     assert.equal(lerAgentes(r)[id].esteira.freios.voltas, 7, modelo);
@@ -277,7 +277,7 @@ test("reivindicar a apresentação vale uma vez; sem fala em 10 min vale de novo
   assert.equal(lerAgentes(r)[id].faltaSeApresentar, true);
   assert.equal(reivindicarApresentacao(r, id, 1000), true);
   assert.equal(reivindicarApresentacao(r, id, 2000), false);
-  assert.equal(lerAgentes(r)[id].faltaSeApresentar, true); // só sai quando a fala foi gravada
+  assert.equal(lerAgentes(r)[id].faltaSeApresentar, true); // only leaves when the speech was written
   salvarAgente(r, id, ok); assert.ok(lerAgentes(r)[id].apresentacaoIniciadaEm);
   assert.equal(reivindicarApresentacao(r, id, 1000 + 10 * 60 * 1000 + 1), true);
   devolverApresentacao(r, id); assert.equal(reivindicarApresentacao(r, id, 5000), true);
@@ -293,7 +293,7 @@ test("papel, grupo e aprende: opcionais, com limite, uma linha só; vazio e fals
   const vazio = validarAgente({ ...ok, papel: " ", grupo: "", aprende: false });
   for (const campo of ["papel", "grupo", "aprende"]) assert.equal(campo in vazio, false);
   for (const ruim of [{ papel: "x".repeat(21) }, { papel: 3 }, { grupo: "x".repeat(31) }, { aprende: "sim" }]) assert.throws(() => validarAgente({ ...ok, ...ruim }), (e) => e.status === 400);
-  // Todo tipo leva a chave (decisão de 19 dez 2026); sem ela no pedido, fica de fora (desligado).
+  // Every type takes the switch (decision of 19 Dec 2026); without it in the request, stays out (off).
   assert.equal(validarAgente({ ...ok, aprende: true, esteira: {} }).aprende, true);
   assert.equal(validarAgente({ ...ok, aprende: true, prospeccao: {} }).aprende, true);
   assert.equal("aprende" in validarAgente({ ...ok, esteira: {} }), false);
@@ -314,7 +314,7 @@ test("Aprende no Desenvolvedor e na Prospecção (id inventado): quem já existe
   for (const id of [dev, leads]) {
     assert.equal(lerAgentes(r)[id].aprende, undefined, "sem a chave no registro: desligado");
     assert.equal(definirAprende(r, id, true).agente.aprende, true);
-    // Salvar a ficha sem `aprende` (tela antiga) não apaga; com false, desliga.
+    // Saving the sheet without `aprende` (old screen) does not erase; with false, turns off.
     assert.equal(salvarAgente(r, id, { ...ok, faz: "outra coisa" }).agente.aprende, true);
     assert.equal("aprende" in salvarAgente(r, id, { ...ok, aprende: false }).agente, false);
     assert.equal(salvarAgente(r, id, { ...ok, aprende: true }).agente.aprende, true);
@@ -347,12 +347,12 @@ test("salvar sem papel, grupo e aprende mantém os gravados; vazio e falso tiram
 
 test("prospeccao: a conta do Claude escolhida precisa existir no registro (lerContas); o modelo só DeepSeek, Ember ou Claude", () => {
   const r = tmp();
-  // Sem o módulo de contas, o registro só tem a pessoal.
+  // Without the accounts module, the registry only has the personal one.
   assert.throws(() => criarAgente(r, { ...ok, prospeccao: { modelo: "claude-code", conta: "loja" } }), (e) => e.status === 400 && /conta da prospecção não existe: loja/.test(e.message));
-  // Claude sem conta usa a pessoal1, que também precisa existir.
+  // Claude without account uses pessoal1, which must also exist.
   assert.throws(() => criarAgente(r, { ...ok, prospeccao: { modelo: "claude-code" } }), (e) => e.status === 400 && /pessoal1/.test(e.message));
   assert.throws(() => criarAgente(r, { ...ok, prospeccao: { modelo: "anthropic/claude-opus-5-5" } }), (e) => e.status === 400 && /DeepSeek, Ember ou Claude/.test(e.message));
-  // DeepSeek e Ember não pedem conta.
+  // DeepSeek and Ember ask no account.
   for (const modelo of ["claude-code-deepseek", "claude-code-ember"]) assert.doesNotThrow(() => validarAgente({ ...ok, prospeccao: { modelo } }));
   escrever(r, "config/cliente.json", JSON.stringify({ modulos: { contasClaude: true } }));
   escrever(r, "config/contas-claude.json", JSON.stringify({ padrao: "pessoal", contas: [{ nome: "pessoal1" }, { nome: "loja" }] }));
@@ -360,15 +360,15 @@ test("prospeccao: a conta do Claude escolhida precisa existir no registro (lerCo
   assert.equal(lerAgentes(r)[id].prospeccao.conta, null);
   salvarAgente(r, id, { ...ok, prospeccao: { modelo: "claude-code", conta: "loja" } });
   assert.equal(lerAgentes(r)[id].prospeccao.conta, "loja");
-  // A conta que sai do registro depois não trava salvar outra coisa; trocar para ela de novo, sim.
+  // An account that later leaves the registry does not block saving something else; switching to it again does.
   escrever(r, "config/contas-claude.json", JSON.stringify({ padrao: "pessoal", contas: [{ nome: "pessoal1" }] }));
   assert.doesNotThrow(() => salvarAgente(r, id, { ...ok, faz: "outro", prospeccao: { modelo: "claude-code", conta: "loja" } }));
   assert.throws(() => salvarAgente(r, id, { ...ok, prospeccao: { modelo: "claude-code", conta: "loja" } }) && salvarAgente(r, id, { ...ok, prospeccao: { modelo: "claude-code-deepseek", conta: "loja" } }) && salvarAgente(r, id, { ...ok, prospeccao: { modelo: "claude-code", conta: "loja" } }), (e) => e.status === 400);
-  // No DeepSeek a conta que sobrou no campo não importa.
+  // On DeepSeek a leftover account in the field does not matter.
   assert.doesNotThrow(() => salvarAgente(r, id, { ...ok, prospeccao: { modelo: "claude-code-deepseek", conta: "fantasma" } }));
 });
 
-// Um número por agente: a chave `whatsapp` só muda por definirNumeroDoAgente; a ficha não a manda nem a apaga.
+// One number per agent: the `whatsapp` key only changes by definirNumeroDoAgente; the sheet neither sends nor erases it.
 test("definirNumeroDoAgente liga e tira só a chave; a Revy e quem não existe recusam; salvar não apaga nem a ficha liga", () => {
   const r = tmp(); const { id } = criarAgente(r, { ...ok, nome: "Zq Teste" });
   definirNumeroDoAgente(r, id, true);

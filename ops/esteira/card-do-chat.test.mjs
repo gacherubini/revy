@@ -1,4 +1,4 @@
-// O card que nasce numa conversa do chat do Desenvolvedor: a ligação com ela, a espera pela vaga, a ordem da fila e os fatos.
+// The card born in a Developer chat conversation: the link to it, waiting for a slot, queue order and facts.
 import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -8,7 +8,7 @@ import { NADA, S, SPEC, ate, comBanco, fala, montar, nunca, portao } from "../te
 
 const fatos = async (banco, c) => (await eventos(banco, c.numero)).filter((e) => e.tipo === "fato").map((e) => e.dados);
 const decisoes = (nivel = "normal") => `# D\n\n<!-- esteira ${JSON.stringify({ tipo: "feature", tamanho: "medio", tela: false, checagem: "npm test", preparo: "", nivel })} -->\n`;
-// O Grill de cada card só acaba quando o teste manda.
+// Each card's Grill only ends when the test says.
 function comGrillPreso(t, banco, extra = {}) {
   const presos = new Map(), comecaram = [];
   const m = montar(t, banco, { etapas: { produto: false, design: false }, ciclo: { alcancaRepo: async (slug) => ({ ok: true, slug, permissao: "WRITE", arquivado: false }) }, ...extra, rodar: {
@@ -135,7 +135,7 @@ comBanco("card do chat: só a aprovação ou o modo rápido escolhido na tela ab
   assert.deepEqual([(await m.ler(a)).exigePlano, (await m.ler(a)).estado], [false, "na-fila"]);
   await m.esteira.trocarNivel({ numero: a.numero, nivel: "cuidadosa" });
   assert.equal((await m.ler(a)).exigePlano, false, "aprovado segue aprovado");
-  // Retomar uma tarefa que nunca teve o plano aprovado também não abre o Dev.
+  // Resuming a task that never had the plan approved does not open Dev either.
   const b = await doChat({ estado: "travou", etapa: "dev" });
   await m.esteira.retomar({ numero: b.numero });
   await m.esteira.cancelar(a.numero);

@@ -76,7 +76,7 @@ test("baixarFoto: a URL sai da API, o tipo e os bytes são conferidos, a foto é
   const ficha = fichaDaFoto(p, "pexels-42");
   assert.equal(ficha.pagina, "https://www.pexels.com/photo/42/");
   assert.ok(existsSync(join(p, "pexels-42.jpg")));
-  // Já baixada: não vai à rede de novo.
+  // Already downloaded: no network again.
   const n = f.chamadas.length;
   await baixarFoto({ foto: "pexels-42", pasta: p, env: ENV, fetch: f, regravarFoto });
   assert.equal(f.chamadas.length, n);
@@ -117,7 +117,7 @@ test("baixarFoto no Unsplash: nada é baixado; a ficha guarda o hotlink com o ix
   assert.equal(existsSync(join(p, "unsplash-AbC123.jpg")), false);
   const ficha = fichaDaFoto(p, "unsplash-AbC123");
   assert.deepEqual({ url: ficha.url, perfil: ficha.perfil, pagina: ficha.pagina, fonte: ficha.fonte }, { url, perfil: "https://unsplash.com/@ana_s", pagina: "https://unsplash.com/photos/AbC123", fonte: "unsplash" });
-  // Já escolhida: não vai à rede de novo (o aviso de download não repete).
+  // Already chosen: no network again (download notice does not repeat).
   const n = f.chamadas.length;
   assert.equal((await baixarFoto({ foto: "unsplash-AbC123", pasta: p, env: ENV, fetch: f })).url, url);
   assert.equal(f.chamadas.length, n);

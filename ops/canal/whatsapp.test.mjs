@@ -85,7 +85,7 @@ test("enviarWhatsapp sem saída falsa: message send pelo gateway.sh, sem regerar
   assert.equal(opcoes.env.BRAIN_CONFIG_GERAR, "0");
 });
 
-// ---- Um número por agente: a conta agente-<id>, com um agente de id inventado ----
+// ---- One number per agent: account agente-<id>, with agent of invented id ----
 const AG = "zq-teste";
 const ficha = (extra = {}) => ({ nome: "Zq Teste", personagem: "ideias", faz: "", instrucoes: "", contas: [], whatsapp: true, ...extra });
 function raizComAgentes({ modulos = {}, pessoas, agentes }) {
@@ -110,7 +110,7 @@ test("contasDeAgente: o dono primeiro e quem usa o agente com número; sem dono 
   assert.deepEqual(contasDeAgente(pessoas, { revy: {}, [AG]: ficha(), outro: ficha({ whatsapp: false }), __donas: {} }), [{ agente: AG, conta: `agente-${AG}`, usam: ["dono", "ana"] }]);
   assert.deepEqual(contasDeAgente({ ana: { numero: "+5511900000002", agentes: "todos" } }, { [AG]: ficha() }), []);
   assert.deepEqual(contasDeAgente({ dono: { dono: true } }, { [AG]: ficha() }), []);
-  // a ficha da Revy com whatsapp escrito à mão não vira conta de agente
+  // Revy sheet with hand-written whatsapp does not become agent account
   assert.deepEqual(contasDeAgente(pessoas, { revy: ficha() }), []);
 });
 

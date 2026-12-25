@@ -44,7 +44,7 @@ test("avisar: o aparelho com o painel visível não recebe, os outros sim; apaga
   await push.inscrever("vanusa", inscricao(3));
   const agora = 10_000_000;
   await push.inscrever("gustavo", inscricao(4));
-  // o celular (4) está com o painel na tela; o PC (1) não. Ping sem endpoint ou de outra pessoa não conta.
+  // phone (4) has dashboard on screen; PC (1) not. Ping without endpoint or of another person does not count.
   await push.marcarPresenca("gustavo", inscricao(4).endpoint, agora);
   await push.marcarPresenca("gustavo", undefined, agora);
   await push.marcarPresenca("vanusa", inscricao(1).endpoint, agora);
@@ -126,9 +126,9 @@ test("avisos para o app de desktop: guarda o que saiu, devolve só os novos e re
   const raiz = mkdtempSync(join(tmpdir(), "push-"));
   const push = criarPush({ raiz, abrirBanco: async () => banco, env: {}, enviar: async () => {} });
   const agora = 50_000_000_000;
-  // Primeira busca do app: só o ponto de partida, sem despejar nada.
+  // App's first fetch: only starting point, dumping nothing.
   assert.deepEqual(await push.avisosDesde("ana", undefined, { agora }), { ultimo: "0", avisos: [] });
-  // Sai sem nenhum aparelho inscrito e fica guardado do mesmo jeito.
+  // Goes out without any registered device and is stored anyway.
   assert.equal(await push.avisar("ana", { titulo: "Velho", corpo: "x", url: "/conversa", tag: "a" }, { agora: agora - 2 * 3600_000 }), 0);
   await push.avisar("ana", { titulo: "Resposta pronta", corpo: "O agente respondeu.", url: "/conversa?abrir=c1", tag: "r-c1" }, { agora });
   await push.avisar("bia", { titulo: "De outra pessoa" }, { agora });
@@ -136,10 +136,10 @@ test("avisos para o app de desktop: guarda o que saiu, devolve só os novos e re
   assert.deepEqual(avisos.map((a) => [a.titulo, a.corpo, a.url, a.tag]), [["Resposta pronta", "O agente respondeu.", "/conversa?abrir=c1", "r-c1"]]);
   assert.equal(ultimo, avisos[0].id);
   assert.deepEqual(await push.avisosDesde("ana", ultimo, { agora: agora + 2000 }), { ultimo, avisos: [] });
-  // Ponto que não é número ou à frente do banco: recomeça do último, sem avisos.
+  // Point not a number or ahead of database: restarts from last, without notices.
   assert.deepEqual(await push.avisosDesde("ana", "1; drop table push_avisos", { agora }), { ultimo, avisos: [] });
   assert.deepEqual(await push.avisosDesde("ana", "999999", { agora }), { ultimo, avisos: [] });
-  // Mais de 7 dias some na próxima gravação.
+  // Older than 7 days vanishes on next write.
   await push.avisar("ana", { titulo: "Bem depois" }, { agora: agora + 8 * 24 * 3600_000 });
   assert.deepEqual((await banco.consultar("select aviso->>'titulo' as t from push_avisos where pessoa = 'ana' order by id")).rows.map((r) => r.t), ["Bem depois"]);
 });

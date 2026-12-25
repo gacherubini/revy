@@ -23,7 +23,7 @@ test("registra tool de MCP e de web; as de arquivo da área privada não", () =>
 
 test("registrarUso é melhor esforço: sem banco devolve false, com registro falho também", async () => {
   const r = mkdtempSync(join(tmpdir(), "uso-"));
-  // Sem banco configurado, mesmo com BRAIN_DB_URL no ambiente de quem roda os testes.
+  // Without database configured, even with BRAIN_DB_URL in test runner environment.
   usarUso(r, null);
   assert.equal(await registrarUso(r, { pessoa: "ana", alvo: "composio__X", modo: "leitura", resultado: "ok", args: {} }), false);
   const gravados = [];
@@ -50,10 +50,10 @@ test("no banco: grava hash e não os argumentos, recusa campo inválido e lista 
     ["ana", "script", "orcamento/somar", "leitura", "ok"],
     ["ana", "tool", "composio__GMAIL_SEND_EMAIL", "escrita", "barrado"],
   ]);
-  // Como a ação com efeito passou: o dono lê isto na ficha da pessoa. Valor fora da lista não vai ao banco.
+  // How the effect action passed: owner reads this on person sheet. Value outside list does not reach database.
   for (const passou of ["sozinho", "sempre", "aprovado", "talvez"]) await uso.registrar({ pessoa: "zeca", alvo: "x__y", modo: "escrita", resultado: "ok", passou });
   assert.deepEqual((await uso.listar({ pessoa: "zeca" })).map((u) => u.passou).sort(), ["aprovado", "sempre", "sozinho", undefined]);
-  // Conta e destino da ação, e a chamada que o Claude Code só depois diz que falhou.
+  // Account and destination of action, and call Claude Code only later says failed.
   await uso.registrar({ pessoa: "rui", alvo: "x__y", modo: "escrita", resultado: "ok", conta: "Pessoal", destino: "a@x.com", chamada: "t1" });
   await uso.registrar({ pessoa: "rui", alvo: "x__y", modo: "escrita", resultado: "ok", chamada: "t2" });
   await uso.falhou("t1");
@@ -68,7 +68,7 @@ test("no banco: grava hash e não os argumentos, recusa campo inválido e lista 
 
 test("início do mês é a meia-noite de São Paulo do dia 1", () => {
   assert.equal(inicioDoMes(Date.parse("2026-10-19T12:00:00Z")).toISOString(), "2026-10-01T03:00:00.000Z");
-  // 01:00 de 1º de novembro em São Paulo é 04:00 UTC; 23:00 de 31 de outubro é 02:00 UTC.
+  // 01:00 of 1 November in São Paulo is 04:00 UTC; 23:00 of 31 October is 02:00 UTC.
   assert.equal(inicioDoMes(Date.parse("2026-11-01T04:00:00Z")).toISOString(), "2026-11-01T03:00:00.000Z");
   assert.equal(inicioDoMes(Date.parse("2026-11-01T02:00:00Z")).toISOString(), "2026-10-01T03:00:00.000Z");
 });

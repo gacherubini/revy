@@ -9,7 +9,7 @@ import { strFromU8, unzipSync } from "fflate";
 import { encontrarChrome, gerarArquivo, htmlDoModelo, lerTokens } from "./arquivos.mjs";
 import { raizDoMotor } from "../comum/raizes.mjs";
 
-// Design fixo de teste (ops/arquivos/teste/design): o motor não depende do design de um cliente.
+// Fixed test design (ops/arquivos/teste/design): engine does not depend on a client's design.
 const DESIGN = join(raizDoMotor(), "ops", "arquivos", "teste", "design");
 const MOTOR = raizDoMotor();
 const CHROME = encontrarChrome();
@@ -159,7 +159,7 @@ test("xlsx: capa, filtro, painel congelado, formato e impressão", async () => {
   assert.ok(cabecalho > 1);
   assert.equal(ws.getRow(cabecalho).getCell(1).fill.fgColor.argb, "FF2E3D38");
   assert.equal(ws.getRow(cabecalho + 1).getCell(2).value, 120.5);
-  // Coluna com decimal: duas casas fixas. "#,##0.##" deixava o ponto sobrando em número inteiro ("80.").
+  // Decimal column: two fixed places. "#,##0.##" left dot over in integer ("80.").
   assert.equal(ws.getRow(cabecalho + 1).getCell(2).numFmt, "#,##0.00");
   assert.equal(ws.getRow(cabecalho + 1).getCell(3).numFmt, "0.0%");
   const validacoes = Object.values(ws.dataValidations.model);
@@ -193,7 +193,7 @@ test("total: soma número no pé e deixa porcentagem em branco", async () => {
   const soma = ws.getRow(total).getCell(2).value;
   assert.equal(soma.result, 30);
   assert.match(soma.formula, /^SUM\(B\d+:B\d+\)$/);
-  // Vazia de verdade: "" virava string compartilhada, e visualizador que lê o índice como número mostrava 1300%.
+  // Truly empty: "" became shared string, and viewer reading index as number showed 1300%.
   assert.equal(ws.getRow(total).getCell(3).value, null);
   assert.equal(ws.getRow(total).getCell(3).fill.fgColor.argb, ws.getRow(total).getCell(2).fill.fgColor.argb);
   const fd = await gerarArquivo({ raiz: r, pessoa: "ana", formato: "docx", conteudo: c });
@@ -386,13 +386,13 @@ test("xlsx: coluna só de inteiros sai sem casa decimal; gráfico de barras na o
   ws.eachRow((row, n) => { if (row.getCell(1).value === "Pessoa") cabecalho = n; });
   assert.equal(ws.getRow(cabecalho + 1).getCell(2).numFmt, "#,##0");
   const grafico = xml(zipDe(f.caminho), "xl/charts/chart1.xml");
-  // Primeira linha da tabela em cima, e o eixo de valores embaixo.
+  // Table first row on top, value axis below.
   assert.match(grafico, /<c:catAx><c:axId val="10"\/><c:scaling><c:orientation val="maxMin"\/>/);
   assert.match(grafico, /<c:crosses val="max"\/>/);
-  // Rótulos e valores em cache: quem não recalcula a planilha ainda vê os nomes.
+  // Cached labels and values: who does not recalculate still sees names.
   assert.match(grafico, /<c:strCache><c:ptCount val="2"\/><c:pt idx="0"><c:v>Obra A<\/c:v><\/c:pt>/);
   assert.match(grafico, /<c:numCache><c:formatCode>[^<]*<\/c:formatCode><c:ptCount val="2"\/><c:pt idx="0"><c:v>133.28<\/c:v><\/c:pt>/);
-  // Eixo sem o ponto sobrando ("50.").
+  // Axis without spare dot ("50.").
   assert.doesNotMatch(grafico, /#,##0\.##/);
 });
 
@@ -464,7 +464,7 @@ test("tokens editados à mão não quebram a geração; logo jpg usa o mime e a 
   const r = raiz();
   const arq = join(r, "Resources", "design", "tokens.json");
   const t = JSON.parse(readFileSync(arq, "utf8"));
-  // jpg 200x50 mínimo: SOI + SOF0
+  // minimal 200x50 jpg: SOI + SOF0
   const sof = Buffer.from([0xff, 0xd8, 0xff, 0xc0, 0, 17, 8, 0, 50, 0, 200, 3, 1, 0x22, 0, 2, 0x11, 1, 3, 0x11, 1]);
   assert.deepEqual(dimensoesImagem(sof), { w: 200, h: 50 });
   writeFileSync(join(r, "Resources", "design", "logo.jpg"), sof);

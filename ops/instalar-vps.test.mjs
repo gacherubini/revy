@@ -1,4 +1,4 @@
-// O instalador do servidor (instalar-vps.sh) e os guias que mandam colá-lo. A instalação em si se prova num Ubuntu limpo, com --ensaio.
+// Server installer (instalar-vps.sh) and guides saying to paste it. Install itself proven on clean Ubuntu, with --ensaio.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -11,7 +11,7 @@ const motor = raizDoMotor(), ler = (f) => readFileSync(join(motor, f), "utf8"), 
 test("o instalador cabe no campo de cloud-init, executa, e um download cortado não roda pela metade", () => {
   assert.match(script, /^#!\/bin\/bash\n/); assert.ok(Buffer.byteLength(script) < 16_384, "alguns provedores aceitam só 16 KB");
   assert.match(script, /\n# [^\n]*\nprincipal "\$@"\n$/);
-  // Fora das funções só há ajustes e variáveis.
+  // Outside functions there are only settings and variables.
   for (const linha of script.replace(/^\w+\(\) \{\n[\s\S]*?^\}$/gm, "").split("\n").filter((l) => l && !l.startsWith("#"))) assert.match(linha, /^(set |umask |[A-Z]+=|idioma=|\w+\(\) \{.*\}( #.*)?$|principal "\$@"$)/, linha);
   assert.match(execFileSync("git", ["ls-files", "-s", "ops/instalar-vps.sh"], { cwd: motor, encoding: "utf8" }), /^100755/);
 });

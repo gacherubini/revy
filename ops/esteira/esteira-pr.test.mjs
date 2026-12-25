@@ -1,4 +1,4 @@
-// Avisos, o vigia da PR (CI, comentários, merge) e o que o dono diz com a PR pronta.
+// Notices, the PR watcher (CI, comments, merge) and what the owner says with PR ready.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { bancoDeTeste, semBanco } from "../testes/banco-teste.mjs";
@@ -8,7 +8,7 @@ import { ehUmSim, pendentes } from "./esteira.mjs";
 import { criarVagas } from "../claude-code/vagas.mjs";
 import { PEDIDO, DO_DONO, nunca, ate, QA, PADRAO, PR, montar, cardEm, vermelha, rodada, tipos, comTela, semLinhaDeChecagem, TUDO, etapasDe, escrever, falsoGitHub, naPR, prontaCom, linhas, gravadas, respondidas, falasDe, fim, fimDePasso, aberto, comDevAberto, espera } from "../testes/esteira-inteira.mjs";
 
-// --- Entrega 2, Task 7: aviso no Telegram quando o card entra em pr-pronta ou travou ---
+// --- Delivery 2, Task 7: Telegram notice when card enters pr-pronta or stuck ---
 test("card que trava pelo freio grava travou mesmo com o Telegram fora; o aviso vira o evento aviso-falhou e não repete", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   let tentativas = 0;
@@ -22,7 +22,7 @@ test("card que trava pelo freio grava travou mesmo com o Telegram fora; o aviso 
   const falhas = await tipos(banco, card.numero, "aviso-falhou");
   assert.equal(falhas.length, 1);
   assert.equal(falhas[0].dados.erro, "Telegram não configurado");
-  // Só o motivo muda: o card já estava em travou, nenhum aviso novo.
+  // Only the reason changes: card already in travou, no new notice.
   await mudar(banco, card.numero, { motivo: "outro" });
   await m.esteira.ocioso();
   assert.equal(tentativas, 1);
@@ -78,7 +78,7 @@ test("vigiarPRs: comentário do dono devolve o card ao Dev com o texto; o de ter
   assert.deepEqual((await tipos(banco, card.numero, "comentario-dono")).map((e) => e.dados.id), ["rc-1"]);
   assert.deepEqual((await tipos(banco, card.numero, "volta")).at(-1).dados, { origem: "comentario", itens: [`a.mjs:3 Troque o nome do botão (${PR}#rc-1)`] });
   assert.ok(m.passos.some(([conversa, p]) => conversa === card.conversa && p.tipo === "comentario" && p.id === "ic-2" && p.autor === "fulano"));
-  // A volta do comentário vem antes do CI: o CI fica para a próxima leitura.
+  // The comment round comes before CI: CI waits for next read.
   assert.equal(gh.de("runsDoCommit").length, 0);
   await rodada(m);
   const pedido = pedidosDoDev(m).at(-1);
@@ -159,7 +159,7 @@ test("vigiarPRs: CI que falha roda de novo uma vez; falhando de novo, volta ao D
   const pedido = pedidosDoDev(m).at(-1);
   assert.ok(pedido.includes("O CI da PR quebrou de novo depois de uma nova tentativa. Fim do log dos jobs que falharam:\nlog do run 11: exit 1"));
 
-  // Outro card: a nova tentativa passa e o card fica pr-pronta.
+  // Another card: new attempt passes and card stays pr-pronta.
   const gh2 = falsoGitHub({ runs: [RUN()] });
   const m2 = montar(t, banco, { github: gh2, ciclo: { estadoDaPR: async () => "aberta" } });
   const outro = await naPR(m2, banco);
@@ -273,7 +273,7 @@ test("atenderComentario fora de pr-pronta: 409 com o texto, nada gravado e o com
   assert.equal((await eventos(banco, card.numero)).length, antes, "nenhum evento: nem atendido, nem mensagem, nem volta");
   assert.equal(m.regs.filter(([, conv]) => conv.id === card.conversa).length, 0);
   assert.deepEqual((await m.esteira.comentariosPendentes(card.numero)).map((x) => x.id), ["ic-1"]);
-  // De volta em pr-pronta, o Atender vale.
+  // Back in pr-pronta, Address works.
   await mudar(banco, card.numero, { estado: "pr-pronta" });
   assert.equal((await m.esteira.atenderComentario({ numero: card.numero, id: "ic-1" })).estado, "na-fila");
 });
@@ -281,7 +281,7 @@ test("atenderComentario fora de pr-pronta: 409 com o texto, nada gravado e o com
 test("atenderComentario: o card sai de pr-pronta entre a leitura e a escrita: 409 e o comentário segue pendente", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const gh = falsoGitHub({ comentarios: [COMENTARIO("ic-1", "fulano", "Falta o teste")] });
-  // Banco que roda `antes` na próxima leitura do diário: o Atender já leu o card, e a troca entra antes do devolver.
+  // Database running `antes` on the next diary read: Address already read the card, and the change enters before devolver.
   let antes = null;
   const vigiado = { consultar: async (sql, v) => {
     if (antes && /from esteira_eventos/.test(sql)) { const f = antes; antes = null; await f(); }
@@ -319,7 +319,7 @@ test("vigiarPRs: o card sai de pr-pronta durante a leitura; o comentário do don
   const gh = falsoGitHub({ comentarios: [COMENTARIO("ic-1", "gustavocardoso", "Troque o rótulo")] });
   const m = montar(t, banco, { github: gh });
   const card = await naPR(m, banco);
-  // Outra escrita (o Atender de outro comentário, por exemplo) leva o card para a fila enquanto o gh responde.
+  // Another write (Address of another comment, for instance) takes card to queue while gh answers.
   const lerComentarios = gh.comentarios;
   gh.comentarios = async (a) => { await mudar(banco, card.numero, { estado: "na-fila", etapa: "dev" }); return lerComentarios(a); };
   const t0 = Date.now();
@@ -337,7 +337,7 @@ test("vigiarPRs: o card sai de pr-pronta durante a leitura; o comentário do don
   assert.deepEqual((await tipos(banco, card.numero, "volta")).map((e) => e.dados.itens), [[`Troque o rótulo (${PR}#ic-1)`]]);
 });
 
-// Uma volta do CI vermelho, do começo ao fim: rerun, tentativa 2 vermelha (o vigia devolve) e, sem travar, o Dev de novo até a PR.
+// A red CI round, start to end: rerun, red attempt 2 (watcher sends back) and, without sticking, Dev again to PR.
 async function cicloDoCiVermelho(m, gh, relogio, { sha, id }) {
   gh.s.pr = { ...gh.s.pr, sha };
   if (!gh.chamadas.some(([n, a]) => n === "rodarDeNovo" && a.id === id)) {
@@ -365,8 +365,8 @@ test("CI vermelho a cada PR, com o Dev mudando o código: as voltas somam entre 
     c = await lerCard(banco, card.numero);
     if (c.estado === "travou") break;
     assert.equal(c.volta, i + 1, `volta ${i + 1}`);
-    // Em máquina lenta a vaga ainda não soltou no primeiro tique; no painel o seguinte pega o card.
-    // O CI do sha novo ainda não rodou: o vermelho antigo, lido de novo num tique a mais, contaria outra volta.
+    // On slow machine slot not yet freed at first tick; on dashboard the next takes the card.
+    // CI of new sha not yet run: old red, read again on an extra tick, would count another round.
     if (c.estado !== "pr-pronta") gh.s.runs = [];
     for (let n = 0; n < 3 && c.estado !== "pr-pronta"; n++) {
       await m.esteira.tique(relogio.passo());
@@ -381,7 +381,7 @@ test("CI vermelho a cada PR, com o Dev mudando o código: as voltas somam entre 
   assert.equal(c.etapa, "dev");
   assert.equal((await tipos(banco, card.numero, "volta")).filter((e) => e.dados.origem === "ci").length, 5);
   assert.deepEqual((await tipos(banco, card.numero, "freio")).map((e) => e.dados.motivo), ["5 voltas sem passar no CI"]);
-  // Retomar: o Dev roda de novo com o log do CI; não é só reentregar a PR.
+  // Resume: Dev runs again with CI log; not only re-deliver the PR.
   const entregas = m.entregas.length, devs = pedidosDoDev(m).length;
   const r = await m.esteira.retomar({ numero: card.numero });
   assert.equal(r.estado, "na-fila");
@@ -477,7 +477,7 @@ test("vaga global: sem vaga a recusa é 409 e a etapa que ia ceder a vaga não �
   await ate(() => m.chamadas.length === 1);
   perguntar();
   await ate(() => m.esteira.perguntaAberta(a.numero).length === 1);
-  // Parada numa pergunta, a etapa A cederia a vaga a outra com o dono; sem vaga global, a recusa vem antes e A segue viva.
+  // Stopped on a question, stage A would yield the slot to another with the owner; without global slot, refusal comes first and A stays alive.
   await assert.rejects(m.esteira.criarCard({ ...PEDIDO, pedido: "Segundo" }), (e) => e.status === 409);
   assert.equal(m.chamadas[0].sinal.aborted, false);
   assert.equal(m.esteira.vivo(a.numero), true);
@@ -487,7 +487,7 @@ test("vaga global: sem vaga a recusa é 409 e a etapa que ia ceder a vaga não �
   assert.equal(vagas.livres(), 1);
 });
 
-// 13 dez: com a PR pronta, a mensagem do dono ficava guardada para uma etapa que nunca vinha.
+// 13 Dec: with PR ready, the owner's message was stored for a stage that never came.
 const DONO_FALA = { texto: "Arrumei.\nCommit: Fix it", textos: ["Entendi, vou arrumar.", "Arrumei.\nCommit: Fix it"], erro: null };
 
 test("mensagem com a PR pronta: o card volta ao Dev com o texto, ele responde na hora e a PR fica pronta de novo", { skip: semBanco }, async (t) => {
@@ -530,7 +530,7 @@ test("mensagem com o card concluído: pergunta é respondida e ele segue conclu�
   const { banco, m, card, falas } = await prontaCom(t, { dev: (o, n) => (n === 1 ? PADRAO.dev() : { texto: `resposta ${n}`, textos: [`resposta ${n}`], erro: null }) },
     { estadoDaPR: async () => "mergeada", commitarCard: async () => ({ mudou }) });
   mudou = false;
-  // A PR foi mergeada no GitHub e o vigia ainda não viu: o card fecha e a mensagem é respondida assim mesmo.
+  // PR merged on GitHub and watcher not yet seen: card closes and message is answered anyway.
   await m.esteira.mensagem({ numero: card.numero, texto: "o que mudou?" });
   await rodada(m);
   let c = await lerCard(banco, card.numero);
@@ -743,7 +743,7 @@ test("mensagem que chega depois da leitura não conta como respondida pela fala 
   const [um, dois] = (await gravadas(banco, card.numero)).map((x) => x.id);
   await ate(async () => (await respondidas(banco, card.numero)).length === 1);
   assert.deepEqual(await respondidas(banco, card.numero), [um]);
-  // Sem outra fala no meio, a final responde.
+  // Without another talk in between, the final one answers.
   dev[0].fechar(fim("Sobre o dois: também."));
   await m.esteira.ocioso();
   assert.deepEqual(await respondidas(banco, card.numero), [um, dois]);
@@ -799,7 +799,7 @@ test("mensagem com a etapa abrindo: entra no processo quando ele abre, uma vez",
   assert.equal((await respondidas(banco, card.numero)).length, 1);
 });
 
-// 21 dez 2026: antes ficava só a linha "Li. Estou rodando os testes e já te respondo." (13 min no card 21).
+// 21 Dec 2026: before, only the line "Li. Estou rodando os testes e já te respondo." remained (13 min on card 21).
 test("mensagem com o servidor testando: um agente responde já, sem a linha, e o Review a recebe já respondida", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   let soltar; const espera = new Promise((r) => { soltar = r; });
@@ -821,7 +821,7 @@ test("mensagem com o servidor testando: um agente responde já, sem a linha, e o
   assert.deepEqual(etapasDe(m), ["dev", "resposta", "review", "qa"]);
 });
 
-// Com a PR abrindo: a pergunta tem resposta já; o pedido de trabalho também, e segue sem resposta para o Dev, que reabre com o card pronto.
+// With PR opening: the question gets an answer now; a work request too, and stays unanswered for Dev, which reopens with card ready.
 test("mensagem quando a última fase já acabava: a pergunta é respondida já; o pedido também, e o Dev abre para fazê-lo, uma vez", { skip: semBanco }, async (t) => {
   for (const pedido of [false, true]) {
     const banco = await bancoDeTeste(t, { migrado: true });
@@ -851,7 +851,7 @@ test("mensagem na fila atrás de outro card: um agente responde já e diz por qu
   const banco = await bancoDeTeste(t, { migrado: true });
   const { m, dev } = comDevAberto(t, banco, { agora: () => Date.parse("2026-12-13T15:00:00Z"), rodar: { resposta: () => fim("Ainda não comecei: espero o outro card.") } });
   const sozinho = await cardEm(m, banco);
-  // Sem nada na frente e sem a fila na hora, a etapa abre no próximo tique e responde: a linha diz isso, sem agente a mais.
+  // With nothing ahead and no immediate queue, the stage opens on next tick and answers: the line says so, without an extra agent.
   assert.deepEqual(await m.esteira.mensagem({ numero: sozinho.numero, texto: "oi" }), { entregue: false });
   assert.deepEqual(await linhas(banco, sozinho.numero), ["Li. Já vou começar."]);
   await m.esteira.tique(); await ate(() => dev.length === 1);

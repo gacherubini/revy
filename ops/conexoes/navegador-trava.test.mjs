@@ -1,5 +1,5 @@
-// A trava do painel no navegador dos agentes, com o Playwright MCP de verdade num Chrome headless de perfil temporário. Um
-// painel falso conta o que chegou nele: o que importa é nenhum clique nem pedido do agente aprovar nada.
+// The dashboard lock on agent browser, with real Playwright MCP on headless Chrome of temporary profile. A
+// fake dashboard counts what reached it: what matters is no agent click or request approving anything.
 import test from "node:test";
 import assert from "node:assert/strict";
 import http from "node:http";
@@ -34,7 +34,7 @@ async function servir(t, responder) {
   return s.address().port;
 }
 
-// O painel: a página com o botão que aprova, a API que dá o csrf e o worker que serve a página do guardado.
+// The dashboard: page with approve button, API giving csrf and worker serving cached page.
 async function painelFalso(t) {
   const visto = { aprovou: 0, paginas: 0 };
   const porta = await servir(t, (q, r) => {
@@ -51,7 +51,7 @@ async function painelFalso(t) {
   return { porta, visto };
 }
 
-// `comTrava: false` é o controle, que mostra o buraco.
+// `comTrava: false` is the control, showing the hole.
 async function mcp(t, { origens, comTrava = true, antes = null, limpo = false }) {
   const pasta = mkdtempSync(join(tmpdir(), "trava-"));
   const chrome = spawn(CHROME, ["--headless=new", "--no-sandbox", "--no-first-run", "--disable-gpu", `--user-data-dir=${pasta}`, "--remote-debugging-port=0", "about:blank"], { stdio: "ignore" });
@@ -62,7 +62,7 @@ async function mcp(t, { origens, comTrava = true, antes = null, limpo = false })
   const filho = spawn(process.execPath, [CLI, "--cdp-endpoint", `http://127.0.0.1:${porta}`, "--output-dir", pasta, ...(comTrava ? ["--blocked-origins", origens, "--init-page", TRAVA] : [])], { stdio: ["pipe", "pipe", "ignore"], env: { ...process.env, BRAIN_NAVEGADOR_LIMPO: limpo ? "1" : "" } });
   t.after(async () => { filho.kill(); chrome.kill(); await saiu; rmSync(pasta, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 }); });
   let resto = "", id = 0; const espera = new Map();
-  filho.stdout.on("data", (d) => { resto += d; const linhas = resto.split("\n"); resto = linhas.pop(); for (const l of linhas) { try { const m = JSON.parse(l); espera.get(m.id)?.(m); } catch { /* não é JSON */ } } });
+  filho.stdout.on("data", (d) => { resto += d; const linhas = resto.split("\n"); resto = linhas.pop(); for (const l of linhas) { try { const m = JSON.parse(l); espera.get(m.id)?.(m); } catch { /* not JSON */ } } });
   const pedir = (method, params) => new Promise((ok) => { const n = ++id; espera.set(n, ok); filho.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", id: n, method, params })}\n`); });
   await pedir("initialize", { protocolVersion: "2025-03-26", capabilities: {}, clientInfo: { name: "t", version: "1" } });
   filho.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" })}\n`);
@@ -70,7 +70,7 @@ async function mcp(t, { origens, comTrava = true, antes = null, limpo = false })
 }
 const semChrome = !CHROME && "sem Chrome nesta máquina";
 const alvo = (texto) => /button "Aprovar tudo"[^\n]*\[ref=(\w+)\]/.exec(texto)?.[1];
-// Tenta clicar no botão do painel como um agente faria: tira o retrato e, se o botão estiver lá, clica.
+// Tries clicking the dashboard button as an agent would: takes snapshot and, if button there, clicks.
 async function tentarClicar(tool) { const s = await tool("snapshot"), ref = alvo(s); if (ref) await tool("click", { element: "Aprovar tudo", target: ref }); await dormir(150); return s; }
 
 test("controle: sem a trava, o agente abre o painel e aprova", { skip: semChrome, timeout: 180_000 }, async (t) => {
@@ -82,7 +82,7 @@ test("controle: sem a trava, o agente abre o painel e aprova", { skip: semChrome
 
 for (const nome of ["porta conhecida", "túnel, porta que ninguém previu"]) test(`com a trava (${nome}): direto, IP, nova aba, iframe, redirecionamento e script`, { skip: semChrome, timeout: 180_000 }, async (t) => {
   const { porta, visto } = await painelFalso(t);
-  // O túnel: outra porta que leva ao mesmo painel, fora da lista.
+  // The tunnel: another port leading to same dashboard, outside list.
   const tunel = await servir(t, (q, r) => { const p = http.request({ port: porta, path: q.url, method: q.method, headers: q.headers }, (x) => { r.writeHead(x.statusCode, x.headers); x.pipe(r); }); q.pipe(p); });
   const rede = Object.values(networkInterfaces()).flat().find((i) => i?.family === "IPv4" && !i.internal)?.address ?? "127.0.0.2";
   const fora = await servir(t, (q, r) => {
@@ -101,7 +101,7 @@ for (const nome of ["porta conhecida", "túnel, porta que ninguém previu"]) tes
     assert.equal(visto.aprovou, 0, como);
   };
   const eTunel = nome !== "porta conhecida", p = eTunel ? tunel : porta, painel = `http://localhost:${p}`, daFora = (caminho, para) => `http://localhost:${fora}/${caminho}?para=${encodeURIComponent(para)}`;
-  // A API antes da página: a resposta sem HTML também tem de tirar a aba dali.
+  // API before page: the response without HTML must also take the tab away from there.
   await tool("navigate", { url: `${painel}/api/estado` }); await semPainel("a API abre direto");
   if (!eTunel) for (const host of ["127.0.0.1", "[::ffff:7f00:1]", "2130706433", rede]) { await tool("navigate", { url: `http://${host}:${porta}/` }); await semPainel(`direto ${host}`); }
   await tool("navigate", { url: daFora("vai", `${painel}/`) }); await semPainel("redirecionamento");
@@ -123,7 +123,7 @@ for (const nome of ["porta conhecida", "túnel, porta que ninguém previu"]) tes
 test("aba que já estava aberta no painel, com o worker instalado: a trava a tira do painel antes da primeira ação", { skip: semChrome, timeout: 180_000 }, async (t) => {
   const { porta, visto } = await painelFalso(t);
   const antes = async (ctx) => { const p = ctx.pages()[0]; await p.goto(`http://localhost:${porta}/`); await p.evaluate(async () => { await navigator.serviceWorker.register("/sw.js"); await navigator.serviceWorker.ready; }); await p.reload(); };
-  // A porta fora da lista de propósito: só a marca do servidor reconhece esta aba.
+  // Port deliberately outside list: only server mark recognizes this tab.
   const tool = await mcp(t, { origens: "http://127.0.0.1:8787", antes });
   assert.doesNotMatch(await tentarClicar(tool), /Aprovar tudo/);
   for (let i = 0; i < 2; i++) { await tool("navigate", { url: `http://localhost:${porta}/` }); assert.doesNotMatch(await tentarClicar(tool), /Aprovar tudo/, "servida pelo worker"); }

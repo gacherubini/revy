@@ -1,5 +1,5 @@
-// config/cliente.json: nomes por VPS. Fixture em pasta temporária; nunca o config/cliente.json real, que o motor
-// sozinho não tem.
+// config/cliente.json: names per VPS. Fixture in temporary folder; never the real config/cliente.json, which the engine
+// alone lacks.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
@@ -131,7 +131,7 @@ test("claudeSemTerminal: padrão desligado; o Claude do Chat vale com terminal o
 });
 
 test("esteira: sem o campo vale o padrão; válido é lido; inválido cai no padrão", () => {
-  // Padrão vazio: quem instala diz os donos no cliente.json (o do dono traz os dele).
+  // Empty default: who installs says the owners in cliente.json (the owner's brings theirs).
   const padrao = { donosMain: [], orgsBarradas: [], qaBarrado: [] };
   assert.deepEqual(lerCliente(pastaVazia()).esteira, padrao);
   assert.deepEqual(lerCliente(pastaCom({ esteira: { donosMain: ["a"], orgsBarradas: [] } })).esteira, { donosMain: ["a"], orgsBarradas: [], qaBarrado: [] });
@@ -201,7 +201,7 @@ test("repos: sem o campo, listas vazias; válido é lido; slug ou dono torto der
     assert.deepEqual(c.repos, { soLeitura: [], donos: [] }, JSON.stringify(ruim));
     assert.equal(erros.length, 1, JSON.stringify(ruim));
   }
-  // o padrão é congelado: ninguém muda a lista de todos por engano
+  // the default is frozen: nobody changes everyone's list by mistake
   assert.throws(() => { lerCliente(pastaVazia()).repos.soLeitura.push("x/y"); });
 });
 

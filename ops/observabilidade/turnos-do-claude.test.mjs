@@ -1,5 +1,5 @@
-// A linha por resposta do que roda no Claude Code, pelo criarClaudeCode de verdade com um `claude` de mentira: chat, rotina,
-// Telegram, resumo, etapa de card e rotina de evento; falhas, parada e recusa; e nada de texto, comando, caminho ou segredo.
+// The per-reply line of what runs on Claude Code, by real criarClaudeCode with fake `claude`: chat, routine,
+// Telegram, summary, card stage and event routine; failures, stop and refusal; and no text, command, path or secret.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -34,7 +34,7 @@ function montar(t, { rodar, estado = {}, login = async () => ({ estado: "logado"
   const linhas = async () => { await new Promise((r) => setTimeout(r, 20)); return memoria.linhas; };
   return { raiz, cc, linhas, passos: (id = CONVERSA) => lerPassos(raiz, id, 0).eventos };
 }
-// O `claude` de mentira: passa as linhas do stream-json pelo leitor de verdade, com os eventos que ele daria ao painel.
+// Fake `claude`: passes stream-json lines through real reader, with events it would give dashboard.
 const falas = (linhas) => async (o) => {
   const fluxo = criarFluxo({ trace: true });
   for (const l of linhas) { for (const e of fluxo.linha(JSON.stringify(l)) ?? []) o.aoEvento?.(e); await new Promise((r) => setTimeout(r, 2)); }

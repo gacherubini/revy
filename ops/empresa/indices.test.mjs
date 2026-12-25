@@ -37,7 +37,7 @@ test("indexar: `pode` deixa o índice como está, e pasta que é link não é se
   try { symlinkSync(join(raiz, "fora"), join(raiz, "Projects/obra/atalho"), "junction"); } catch { return; }
   indexar(raiz, ["Projects/obra/atalho/y.md"]);
   assert.equal(existsSync(join(raiz, "fora/_indice.md")), false);
-  // Índice que não é um arquivo comum (um link, aqui para uma pasta) fica como está.
+  // Index not a common file (a link, here to a folder) stays as is.
   rmSync(join(raiz, "Projects/obra/_indice.md")); symlinkSync(join(raiz, "fora"), join(raiz, "Projects/obra/_indice.md"), "junction");
   assert.deepEqual(indexar(raiz, ["Projects/obra/x.md"], { pode: (i) => i !== "Projects/_indice.md" }), []);
 });

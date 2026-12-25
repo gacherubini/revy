@@ -1,4 +1,4 @@
-// O que a rotina de evento lê e o que ela publica, com o agente ligado: só arquivo da pasta do trabalho. Regra em tres-casos-comando.mjs.
+// What the event routine reads and publishes, with the agent on: only files of the work folder. Rule in tres-casos-comando.mjs.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
@@ -59,7 +59,7 @@ test("a leitura que passaria direto é conferida no disco: por link para fora, o
 });
 test("texto publicado com formato de token ou chave pergunta", (t) => {
   const { cmd, cwd, raiz } = montar(t), n = "0123456789abcdefghijABCDEFGHIJ0123456789";
-  // Montados aqui: escrito inteiro, o próprio repositório pareceria guardar um.
+  // Assembled here: written whole, the repository itself would seem to keep one.
   const tokens = [`ghp_${n}`, `gho_${n}`, `ghs_${n}`, `github_pat_${n}`, `sk-${n}`, `sk-ant-api03-${n}`, `sk_live_${n}`, `AKIA${"ABCD".repeat(4)}`, `AIza${n.slice(0, 35)}`, `xoxb-${n}`, `glpat-${n}`, `npm_${n.slice(0, 36)}`, `eyJ${n}.eyJ${n}.${n}`,
     `-----BEGIN ${"RSA PRIVATE"} KEY-----`, `API_TOKEN=${n}`, `postgres://ana:${n}@banco/x`];
   for (const k of tokens) for (const c of [`gh pr comment 5 -b "valor ${k}"`, `gh pr comment 5 --body='${k}'`, `gh pr create -t '${k}' -b y`, `gh issue create -t x -b y --body-file - <<'EOF'\nola\n${k}\nEOF`, `echo '${k}' | gh gist create -`, `git commit -m '${k}'`,
@@ -69,7 +69,7 @@ test("texto publicado com formato de token ou chave pergunta", (t) => {
   for (const c of ["gh pr comment 5 -F src/achado.txt", "gh gist create src/achado.txt", "cat src/achado.txt | gh gist create -", "cat src/achado.txt | head | gh pr comment 5 -F -", "gh pr comment 5 -F - < src/achado.txt", "git commit -F src/achado.txt"]) assert.notEqual(cmd(c), null, c);
   for (const c of ["gh pr comment 5 -b 'o prefixo ghp_ é de token; sk-learn e task-based-approach-for-everything não'", "gh pr comment 5 -b 'a chave: rotina, a senha: trocar'", "gh pr comment 5 -b 'veja https://x.com/a:b@c'", "git commit -m 'Fix token refresh'",
     "gh pr comment 5 -b 'commit 0123456789abcdef0123456789abcdef01234567'"]) assert.equal(cmd(c), null, c);
-  // O que passaria direto (o review pendente, a busca) também sai da máquina.
+  // What would pass straight (pending review, search) also leaves the machine.
   const trabalho = { pastas: [cwd], cwd, raiz };
   for (const c of [`gh search code 'ghp_${n}'`, `gh api -X POST repos/x/y/pulls/5/reviews --input - <<'EOF'\n{"body":"ghp_${n}"}\nEOF`]) { assert.equal(perguntaALer(c, trabalho), true, c); assert.notEqual(cmd(c), null, c); }
 });
@@ -98,7 +98,7 @@ test("clonar repositório pergunta, por qualquer caminho", (t) => {
   for (const c of ["gh repo fork x/y", "gh repo fork x/y --clone=false", "gh repo create x/y --private", "gh pr checkout 5", "git merge --ff-only FETCH_HEAD"]) assert.equal(cmd(c), null, c);
 });
 
-// No GitHub a máquina tem metade da velocidade e é dividida: o dobro do tempo e mais tentativas. Uma expressão que relê o texto ainda passa disso.
+// On GitHub the machine has half the speed and is shared: double time and more tries. An expression rereading the text still passes this.
 const LIMITE = process.env.CI ? 200 : 100, TENTATIVAS = process.env.CI ? 10 : 3;
 test("A1: comando longo se lê sem travar", (t) => {
   const { cmd } = montar(t);

@@ -22,7 +22,7 @@ async function montar(t, { bloco = BLOCO } = {}) {
   const relogio = { agora: T0 }, telegrams = [];
   const respostas = criarRespostas({ banco, raiz: "/nao-usada", agora: () => relogio.agora, configDe: () => bloco, donoDe: () => "ana", telegram: async (a) => { telegrams.push(a); return true; } });
   t.after(() => respostas.parar());
-  // Um lead com a conversa e uma mensagem dela em `ts`.
+  // A lead with conversation and a message of theirs at `ts`.
   const lead = async (extra = {}, { ts = T0, texto = SENTINELA } = {}) => {
     n += 1;
     const id = await inserirLead(banco, { agente: "vendas", canal: "whatsapp", nicho: "marmoraria", nome: "Loja Exemplo", telefone: `+55519999900${String(n).padStart(2, "0")}`, chaveTelefone: `519999${String(n).padStart(4, "0")}`, etapa: "abordada", abordadaEm: new Date(T0 - 3_600_000).toISOString(), ...extra });
@@ -61,7 +61,7 @@ test("três mensagens seguidas acordam uma rodada só, 15 s depois da última", 
   c.relogio.agora = T0 + 36_000;
   const r = await c.respostas.rodada("vendas");
   assert.equal(r.leads.length, 1);
-  // Passa de novo (outro relógio, outra chegada): a rodada aberta segura, não grava segunda.
+  // Passes again (another clock, another arrival): open round holds, writes no second.
   await c.chegou(l, T0 + 40_000);
   c.relogio.agora = T0 + 60_000;
   assert.deepEqual(await c.respostas.rodada("vendas"), { motivo: "esperando" });
@@ -102,7 +102,7 @@ test("rodada interrompida sem envio devolve o lead sem contar tentativa", comBan
   const pega = await pegarRodada(c.banco);
   await fecharExecucao(c.banco, pega.id, "interrompida");
   assert.equal((await lerRodada(c.banco, rodada)).estado, "interrompida");
-  // O próximo passo abandona e já grava outra rodada com o mesmo lead, sem tentativa gasta.
+  // Next step abandons and already writes another round with same lead, no attempt spent.
   const r = await c.respostas.rodada("vendas");
   assert.deepEqual(r.leads, [l.id]);
   const { despertador } = await lerControle(c.banco, "vendas");
@@ -142,7 +142,7 @@ test("falhou duas vezes: aviso desistiu para o dono, sem texto de lead", comBanc
   assert.equal(Object.keys((await lerControle(c.banco, "vendas")).despertador.pendentes).length, 0);
 });
 
-// ---------- chegada (fase 2b) e pendência recusada ----------
+// ---------- arrival (phase 2b) and pending refused ----------
 function chegadaDe(c, { respostasLigadas = true } = {}) {
   const acordou = [];
   const chegada = criarChegada({
@@ -164,7 +164,7 @@ test("chegada 2b: a mensagem entra no despertador e acorda a rodada", comBanco, 
 
 test("chegada 2b: o passo 2 automático já é a resposta; respostas desligadas e lead esperando não acordam", comBanco, async (t) => {
   const c = await montar(t);
-  // abordada com print: a chegada enfileira a `segunda` e não acorda a rodada para essa mensagem.
+  // approached with screenshot: arrival enqueues `segunda` and does not wake round for this message.
   const p = await c.lead({ print: "prints/a.png" });
   const um = chegadaDe(c);
   const r = await um.chegada.aoChegar({ agente: "vendas", conversa: p.conversa, lead: p.id });
@@ -176,7 +176,7 @@ test("chegada 2b: o passo 2 automático já é a resposta; respostas desligadas 
   const dois = chegadaDe(c, { respostasLigadas: false });
   await dois.chegada.aoChegar({ agente: "vendas", conversa: d.conversa, lead: d.id });
   assert.deepEqual(dois.acordou, []);
-  // esperando o dono
+  // waiting for owner
   const e = await c.lead({ etapa: "viu-exemplo", aguardandoDono: { tipo: "duvida", desde: new Date(T0).toISOString() } });
   await um.chegada.aoChegar({ agente: "vendas", conversa: e.conversa, lead: e.id });
   assert.deepEqual(await pendentes(c), []);

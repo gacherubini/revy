@@ -1,4 +1,4 @@
-// `revy entrar`: quem pode pedir, o que sai no terminal e o que fica no disco.
+// `revy entrar`: who may ask, what shows on terminal and what stays on disk.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";

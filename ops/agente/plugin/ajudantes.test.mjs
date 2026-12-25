@@ -1,6 +1,6 @@
-// Ganchos do plugin para os ajudantes (regra em ops/agente/ajudantes.mjs): abrir e esperar ajudante só na conversa
-// do painel, e o ajudante nunca pede o "sim" (quem chamou pede). Mesmo molde de whatsapp.test.mjs: um subprocesso
-// registra o plugin com uma api de mentira e roda todos os handlers de before_tool_call de cada chamada.
+// Plugin hooks for helpers (rule in ops/agente/ajudantes.mjs): open and wait helper only in the dashboard
+// conversation, and a helper never asks the "yes" (the caller asks). Same mold as whatsapp.test.mjs: a subprocess
+// registers the plugin with a fake api and runs all before_tool_call handlers of each call.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -25,12 +25,12 @@ function montar(t, modulos = { subagentes: true }) {
   writeFileSync(join(ws, "config", "cliente.json"), JSON.stringify({ modulos }));
   writeFileSync(join(ws, "config", "pessoas.json"), JSON.stringify({ bia: { dono: true } }));
   writeFileSync(join(ws, "config", "agentes.json"), JSON.stringify({ pesquisa: { nome: "Pesquisa" } }));
-  // Delegação da Revy para bia--pesquisa: a sessão do agente aponta a conversa de onde veio (ops/agente/delegacao.mjs).
+  // Delegation from Revy to bia--pesquisa: the agent session points to the conversation it came from (ops/agente/delegacao.mjs).
   writeFileSync(join(ws, "estado/delegacoes/bia/agentes/pesquisa/sessoes", `${DELEGADA}.chave`), "agent:bia:telegram:direct:1");
   return ws;
 }
 
-// chamadas: [ctx, toolName, params]. Devolve, por chamada, todos os resultados definidos dos handlers.
+// chamadas: [ctx, toolName, params]. Returns, per call, all defined results of the handlers.
 function rodar(ws, chamadas, banco = BANCO_FORA) {
   const script = `
     const handlers = {};
@@ -95,7 +95,7 @@ test("no ajudante, a ação que pediria o sim é barrada sem pedido de aprovaç�
   ]);
   const m = motivos(email);
   assert.ok(m.some((x) => /^Precisa do sim do dono: .*fornecedor@exemplo\.com\. Não faça\. Devolva a quem te chamou o que faltou fazer\.$/.test(x)), JSON.stringify(m));
-  // Com o banco fora, chegar ao registro daria "Não consegui registrar o pedido de aprovação".
+  // With the database down, reaching the record would give "Não consegui registrar o pedido de aprovação".
   assert.ok(!m.some((x) => /registrar o pedido/.test(x)), JSON.stringify(m));
   assert.deepEqual(motivos(leitura), []);
 });

@@ -24,7 +24,7 @@ test("grava só dentro da pasta do card", () => {
   assert.equal(podeGravar(null, join(pasta, "spec.md")), false);
 });
 
-// O pedido do Dev chama de "Anexos do dono" o que está em anexos/: só o motor grava lá.
+// The Dev request calls what is in anexos/ "Owner attachments": only the engine writes there.
 test("a pasta dos anexos do dono não é da etapa, nem com outro jeito de escrever o nome", () => {
   const { pasta } = montar();
   const negados = ["anexos/x.md", "ANEXOS/x.md", "anexos", "anexo\u017f/x.md", "anexos./x.md", "anexos /x.md", "a/../anexos/x.md"];

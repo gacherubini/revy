@@ -1,4 +1,4 @@
-// A volta do Dev depois que ele fecha: o que a checagem prova ao QA, o reinício do painel no meio dela e a entrega que não mudou nada.
+// The Dev round after it closes: what the check proves to QA, dashboard restart midway and delivery that changed nothing.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -56,7 +56,7 @@ test("passouNaChecagem: só a última checagem, verde, com comando e no mesmo co
   assert.equal(passouNaChecagem([], "a1"), null); assert.equal(passouNaChecagem(ev({ ok: true, comando: "npm test" }), null), null);
 });
 
-// O painel que caiu com a checagem rodando: `velho` fica preso nela, e `novo` é o painel que subiu.
+// The dashboard that crashed with check running: `velho` stays stuck in it, and `novo` is the dashboard that came up.
 async function caiuNaChecagem(t, banco, { velho = {}, novo = {} } = {}) {
   const wips = [], commits = [], ciclo = { salvarWip: async () => { wips.push(1); return { mudou: true }; }, commitarCard: async () => { commits.push(1); return { mudou: true }; } };
   let rodou = false;
@@ -99,7 +99,7 @@ comBanco("reinício na checagem: a discordância que o Dev escreveu no fim vale"
   const etapas = { qa: false, review: true, seguranca: false };
   let checou = 0;
   const m = montar(t, banco, { etapas, rodar: { dev: (o, n) => fala(n === 1 ? "feito\nCommit: Add x" : "Discordo de R1: é de propósito"), review: () => fala(achado("R1")) },
-    // Na segunda volta o painel cai entre o commit e a conferência da discordância.
+    // On second round the dashboard crashes between commit and disagreement check.
     ciclo: { arquivosMudados: async () => (checou ? nunca() : ["src/a.mjs"]) }, checar: () => { checou++; return verde(); } });
   const c = await m.card();
   await m.rodada();
@@ -135,7 +135,7 @@ comBanco("a checagem e a PR seguram a publicação e cedem a uma que espera há 
   assert.deepEqual(vistos, [["dev", false], ["checagem", true], ["pr", true]]);
 });
 
-// Entrega nova sem mudança no código (23 dez 2026: o Dev abriu um ajudante, encerrou antes dele e a entrega contou como feita).
+// New delivery without code change (23 Dec 2026: Dev opened a helper, ended before it and delivery counted as done).
 const mudancas = (...seq) => { let i = 0; return { commitarCard: async () => ({ mudou: seq[Math.min(i++, seq.length - 1)] }) }; };
 
 comBanco("entrega nova sem mudança: o Dev volta uma vez, na mesma sessão, antes de qualquer checagem; mudou, segue", async (t, banco) => {

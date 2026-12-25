@@ -1,4 +1,4 @@
-// scripts.test.mjs: fusão de scripts, scripts-cabecalho, scripts-sim, scripts-backup.
+// scripts.test.mjs: merge of scripts, scripts-cabecalho, scripts-sim, scripts-backup.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
@@ -69,7 +69,7 @@ test("saída que não é JSON", async () => {
 test("ambiente sem segredo no nível 1", async () => {
   process.env.SEGREDO_TESTE = "1";
   const r = await roda(raizCom(n1, "await entrada(); responder(Object.keys(process.env));"));
-  // O Windows injeta variáveis do sistema no filho (PATH, SYSTEMROOT...), mas o ambiente do servidor não passa.
+  // Windows injects system variables into child (PATH, SYSTEMROOT...), but server environment does not pass.
   assert.ok(!r.saida.includes("SEGREDO_TESTE"));
   assert.ok(!r.saida.some((k) => /TOKEN|SECRET|API_KEY/.test(k)));
 });

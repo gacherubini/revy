@@ -1,5 +1,5 @@
-// O card que não pode ficar preso: banco que pisca, painel que cai, processo órfão, vaga que some, login vencido. Banco de teste e
-// `rodarEtapa` falso. Cada teste nasceu de um defeito provado na auditoria de 22 dez 2026.
+// The card that cannot get stuck: flickering database, crashing dashboard, orphan process, vanishing slot, expired login. Test database and
+// fake `rodarEtapa`. Each test born from a defect proven in the 22 Dec 2026 audit.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -35,8 +35,8 @@ async function ate(cond, ms = 5000) {
   }
 }
 
-// `rodar(o, n)`: o papel do claude, em qualquer etapa. `relogio.ms`: a hora da esteira, que o teste adianta. `onde`: a raiz e a home de
-// outra montagem (o painel que subiu de novo no mesmo workspace).
+// `rodar(o, n)`: claude's role, in any stage. `relogio.ms`: pipeline time, which test advances. `onde`: root and home of
+// another assembly (dashboard restarted on same workspace).
 function montar(t, banco, { rodar = async () => DEV, ciclo = {}, etapas = { qa: false, review: false, seguranca: false }, onde = null, login = null, ...extra } = {}) {
   const raiz = onde?.raiz ?? pasta(t, "rob-raiz-"), home = onde?.home ?? pasta(t, "rob-home-");
   if (!onde) {
@@ -67,7 +67,7 @@ function montar(t, banco, { rodar = async () => DEV, ciclo = {}, etapas = { qa: 
     temporizador: { definir: (fn, ms) => ({ fn, ms }), limpar: () => {} },
     ...extra,
   });
-  // Encerra o que ficou aberto antes de o banco de teste sair.
+  // Closes what stayed open before the test database goes.
   t.after(async () => { for (const c of await listarCards(banco).catch(() => [])) await esteira.cancelar(c.numero).catch(() => {}); });
   return { raiz, home, esteira, chamadas, falas, relogio };
 }
@@ -76,10 +76,10 @@ async function cardEm(m, banco, campos = {}) {
   writeFileSync(join(pastaDeTrabalho(m.raiz, c.numero), "spec.md"), SPEC);
   return mudar(banco, c.numero, { estado: "na-fila", etapa: "dev", despacho: randomUUID(), tipo: "feature", tamanho: "medio", tela: false, ...campos });
 }
-// Um tique com o minuto do relógio do painel passado.
+// A tick with the dashboard clock minute passed.
 const minuto = async (m) => { m.relogio.ms += 60_000; await m.esteira.tique(); await new Promise((r) => setTimeout(r, 30)); };
 const tipos = async (banco, numero, tipo) => (await eventos(banco, numero)).filter((e) => e.tipo === tipo);
-// O banco que cai: `queda.fora` recusa tudo, como o Postgres reiniciando.
+// The falling database: `queda.fora` refuses everything, like Postgres restarting.
 function comQueda(banco) {
   const queda = { fora: false };
   return { queda, banco: { ...banco, consultar: (...a) => (queda.fora ? Promise.reject(Object.assign(new Error("Banco fora do ar"), { status: 503 })) : banco.consultar(...a)) } };
@@ -134,7 +134,7 @@ test("card vivo nunca é dado por perdido: etapa rodando, checagem, PR abrindo, 
     assert.equal((await tipos(banco, c.numero, "recuperado")).length, 0, nome);
     await m.esteira.cancelar(c.numero);
   };
-  { // `vivas`: o claude do Dev e o do Grill.
+  { // `vivas`: the Dev claude and the Grill one.
     const m = montar(t, banco, { rodar: nunca });
     const c = await cardEm(m, banco); await m.esteira.tique(); await ate(() => m.chamadas.length === 1);
     await intacto(m, c, "Dev rodando");
@@ -142,18 +142,18 @@ test("card vivo nunca é dado por perdido: etapa rodando, checagem, PR abrindo, 
     await ate(() => m.chamadas.length === 2);
     await intacto(m, g, "Grill rodando");
   }
-  { // `vivas` sozinha: a rodada espera a vaga do computador e o claude ainda nem abriu.
+  { // `vivas` alone: the run waits for the computer slot and claude has not even opened.
     const m = montar(t, banco, { vagas: { livres: () => 1, tentar: () => null, esperar: () => () => {} } });
     const c = await cardEm(m, banco); await m.esteira.tique(); await ate(async () => (await lerCard(banco, c.numero)).sessao);
     await intacto(m, c, "esperando a vaga do computador", 0);
   }
-  { // Pergunta aberta com o processo vivo.
+  { // Open question with live process.
     const m = montar(t, banco, { rodar: async (o) => { await o.aoPergunta({ id: "q", perguntas: [] }); return nunca(); } });
     const g = await m.esteira.criarCard({ pessoa: "gustavo", agente: "dev", repo: "gustavocardoso/x", pedido: "Pergunta" });
     await ate(() => m.esteira.perguntaAberta(g.numero).length === 1);
     await intacto(m, g, "pergunta aberta");
   }
-  { // `fases`: a checagem, e a PR do Retomar, que não tem rodada nenhuma.
+  { // `fases`: the check, and Resume's PR, which has no run.
     let checando = false;
     const m = montar(t, banco, { checagem: { rodarChecagem: () => { checando = true; return nunca(); } } });
     const c = await cardEm(m, banco); await m.esteira.tique(); await ate(() => checando);
@@ -168,7 +168,7 @@ test("card vivo nunca é dado por perdido: etapa rodando, checagem, PR abrindo, 
     assert.equal(m.esteira.vivo(c.numero), false, "a PR do Retomar corre sem rodada");
     await intacto(m, c, "PR do Retomar", 0);
   }
-  { // `rodando`: a rodada saiu, o processo ainda fecha (o rodarEtapa não voltou).
+  { // `rodando`: the run left, the process still closes (rodarEtapa not back).
     let fechar;
     const m = montar(t, banco, { claudeCode: { rodarEtapa: () => new Promise((ok) => { fechar = () => ok(DEV); }) } });
     const c = await cardEm(m, banco); await m.esteira.tique(); await ate(() => fechar);
@@ -178,7 +178,7 @@ test("card vivo nunca é dado por perdido: etapa rodando, checagem, PR abrindo, 
     await intacto(m, c, "processo fechando", 0);
     fechar();
   }
-  { // `mandando`: o card muda de estado por fora enquanto o push corre.
+  { // `mandando`: the card changes state from outside while push runs.
     let indo = false;
     const m = montar(t, banco, { ciclo: { mandarNaPadrao: () => { indo = true; return nunca(); } } });
     const c = await cardEm(m, banco, { estado: "pr-pronta", pr: PR });
@@ -186,7 +186,7 @@ test("card vivo nunca é dado por perdido: etapa rodando, checagem, PR abrindo, 
     await mudar(banco, c.numero, { estado: "fazendo" });
     await intacto(m, c, "indo para a main", 0);
   }
-  { // `presos`: o dono respondeu, mas outro card está com ele. A resposta espera a vaga; ninguém abre por fora.
+  { // `presos`: the owner answered, but another card has them. The answer waits for the slot; nobody opens from outside.
     const m = montar(t, banco, { rodar: async (o) => { if (o.card.titulo === "Primeiro") await o.aoPergunta({ id: "qa", perguntas: [] }); return nunca(); } });
     const a = await m.esteira.criarCard({ pessoa: "gustavo", agente: "dev", repo: "gustavocardoso/x", pedido: "Primeiro" });
     await ate(() => m.esteira.perguntaAberta(a.numero).length === 1);
@@ -235,14 +235,14 @@ test("painel que cai sem systemd: o pid do claude e o da checagem ficam no card,
   await m.esteira.tique(); await ate(async () => (await lerCard(banco, c.numero)).pid === 8765);
   const vivo = await lerCard(banco, c.numero);
   assert.equal(checando, vivo.despacho, "a checagem leva o despacho na linha de comando");
-  // Outro painel no mesmo workspace: o de antes morreu sem encerrar nada.
+  // Another dashboard on the same workspace: the previous one died without closing anything.
   const ordem = [];
   const outro = montar(t, banco, { onde: m, rodar: nunca, ciclo: { salvarWip: async () => { ordem.push("wip"); return { mudou: true, commit: "1" }; } },
     matarOrfao: async (o) => { ordem.push([o.pid, o.marca, o.nome ?? "claude"]); return o.nome ? "matou" : "outro"; } });
   await outro.esteira.recuperar();
   assert.deepEqual(ordem, [[8765, vivo.sessao, "claude"], [8765, vivo.despacho, "revy-checagem"]], "o Dev já tinha fechado e o trabalho dele está no commit: não há WIP a guardar");
   assert.equal((await lerCard(banco, c.numero)).estado, "na-fila");
-  // Caiu com o Dev trabalhando: primeiro o órfão morre, depois o WIP.
+  // Crashed with Dev working: first the orphan dies, then WIP.
   const d = await cardEm(m, banco, { estado: "fazendo", sessao: randomUUID(), pid: 5555 });
   ordem.length = 0;
   await outro.esteira.recuperar();
@@ -269,7 +269,7 @@ test("checagem morta por falta de memória: o card diz isso, sem devolver ao Dev
   assert.equal(depois.estado, "travou"); assert.match(depois.motivo, /[Ff]altou memória/);
   assert.equal(m.chamadas.length, 1, "o Dev não foi chamado de novo");
   assert.equal(m.falas.some((f) => /testes falharam/i.test(f.texto)), false);
-  // Retomar roda a checagem do que ficou, em vez de dar o pedido por respondido.
+  // Resume runs the check of what stayed, instead of taking the request as answered.
   assert.equal((await tipos(banco, c.numero, "wip")).length, 1);
 });
 

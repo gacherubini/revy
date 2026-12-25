@@ -1,4 +1,4 @@
-// config/mcps.json: MCPs que o workspace declara (código do cliente, fora do motor). Fixture em pasta temporária.
+// config/mcps.json: MCPs the workspace declares (client code, outside engine). Fixture in temporary folder.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";

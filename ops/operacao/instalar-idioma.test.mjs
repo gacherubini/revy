@@ -1,4 +1,4 @@
-// O instalador em inglês: cada frase que ele escreve, pergunta ou lança tem inglês, com o valor dentro. E o idioma escolhido.
+// The installer in English: each sentence it writes, asks or throws has English, with the value inside. And the chosen language.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -11,7 +11,7 @@ const aqui = dirname(fileURLToPath(import.meta.url));
 const ARQUIVOS = ["instalar.mjs", "instalar-comum.mjs", "instalar-donos.mjs", "instalar-manutencao.mjs", "instalar-runtime.mjs", "instalar-workspace.mjs"];
 const en = (x) => noIdioma("en", x);
 const PT = /[ãõçáéíóúâêô]|\b(não|você|rode|pasta|serviços?|senha de|falta)\b/i;
-// O `${...}` simples vira um valor; frase com outra dentro (condição) entra nos exemplos abaixo.
+// Plain `${...}` becomes a value; a sentence with another inside (condition) goes in the examples below.
 const frases = ARQUIVOS.flatMap((f) => [...readFileSync(join(aqui, f), "utf8").matchAll(/(?:new Error|log|erro|fiz|falhar|perguntar|ler)\((?:`((?:[^`$]|\$\{[^`{}]*\})*)`|"([^"]*)")\)/g)]
   .map((m) => ({ f, frase: (m[1] ?? m[2]).replace(/\$\{[^}]*\?[^}]*\}/g, "").replace(/\$\{[^}]*\}/g, "X1") })));
 

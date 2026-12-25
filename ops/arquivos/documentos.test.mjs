@@ -11,7 +11,7 @@ import { linkOuPular } from "../testes/teste-fs.mjs";
 import { arquivoPessoas } from "../comum/caminhos.mjs";
 import { raizDoMotor } from "../comum/raizes.mjs";
 
-// Design fixo de teste (ops/arquivos/teste/design): o motor não depende do design de um cliente.
+// Fixed test design (ops/arquivos/teste/design): engine does not depend on a client's design.
 const DESIGN = join(raizDoMotor(), "ops", "arquivos", "teste", "design");
 const MOTOR = raizDoMotor();
 const CHROME = process.env.CHROME_PATH || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
@@ -72,7 +72,7 @@ test("limite de tamanho, truncamento e formato", async () => {
   await assert.rejects(ler(r, "arquivos/ruim.pdf"), /PDF/);
 });
 
-// Corte com aviso: sem ele o agente somava as linhas que vieram e dava o total como se fosse o do arquivo inteiro.
+// Cut with notice: without it agent added the rows that came and gave total as whole file's.
 const LIMITE = 60_000;
 function pasta() {
   const r = raiz(), d = join(r, "privado", "ana", "arquivos");
@@ -84,7 +84,7 @@ function pasta() {
   };
   return { ler: (n) => ler(r, `arquivos/${n}`), grava: (n, c) => writeFileSync(join(d, n), c), planilha };
 }
-// Tira o aviso do fim e devolve o que veio antes dele, para conferir que são linhas inteiras do original.
+// Removes end notice and returns what came before, to check they are whole original lines.
 const semAviso = (t, aviso) => { assert.ok(t.endsWith(aviso), t.slice(-160)); return t.slice(0, -aviso.length); };
 
 test("CSV de 5.000 linhas: corta em linha inteira e diz quantas vieram e qual é a última", async () => {
@@ -129,10 +129,10 @@ test("Excel de uma aba só: avisa no corte por tamanho e no de 2.000 linhas, com
   assert.equal(corpo.length, n + 1); assert.equal(corpo.at(-1), `${n}\t${larga}`);
   await p.planilha("longa.xlsx", { Vendas: Array.from({ length: 5000 }, (_, i) => [i + 1]) });
   assert.match(await p.ler("longa.xlsx"), /\n2000\n\(cortado: vieram 2000 linhas de 5000, até a linha 2000\)$/);
-  // Linha em branco não vem no texto: o número da última é o da planilha, não a contagem.
+  // Blank line does not come in text: last number is sheet's, not count.
   await p.planilha("furada.xlsx", { Vendas: Array.from({ length: 6000 }, (_, i) => (i % 2 ? null : [i + 1])) });
   assert.match(await p.ler("furada.xlsx"), /\n3999\n\(cortado: vieram 2000 linhas de 3000, até a linha 3999\)$/);
-  // Poucas linhas espalhadas até lá embaixo cabem inteiras: nada foi cortado.
+  // Few lines scattered far down fit whole: nothing cut.
   await p.planilha("esparsa.xlsx", { Vendas: Object.assign(Array(9000).fill(null), { 0: ["a"], 8999: ["z"] }) });
   assert.equal(await p.ler("esparsa.xlsx"), "[planilha Vendas]\na\nz");
 });
@@ -159,7 +159,7 @@ test("Word, slides e linha gigante também dizem que foram cortados", async () =
   assert.match(await p.ler("gigante.csv"), /^g{60000}\n\(cortado: veio 1 linha de 2, e a linha 1 veio pela metade\)$/);
 });
 
-// Arquivo pequeno que, aberto, encheria a memória do servidor (chega como anexo de conversa ou de e-mail).
+// Small file that, opened, would fill server memory (arrives as chat or email attachment).
 test("documento de fora feito para encher a memória é recusado ou lido sem estourar", { timeout: 60_000 }, async () => {
   const r = raiz(), d = join(r, "privado", "ana", "arquivos");
   mkdirSync(d, { recursive: true });
@@ -168,7 +168,7 @@ test("documento de fora feito para encher a memória é recusado ou lido sem est
   writeFileSync(join(d, "bomba.pptx"), zipSync({ "ppt/slides/slide1.xml": cheio }));
   writeFileSync(join(d, "bomba.xlsx"), zipSync({ "xl/workbook.xml": cheio }));
   for (const f of ["docx", "pptx", "xlsx"]) await assert.rejects(ler(r, `arquivos/bomba.${f}`), /grande demais depois de aberto/, f);
-  // O que o leitor não usa não conta: um vídeo dentro da apresentação não impede a leitura.
+  // What reader does not use does not count: video inside presentation does not stop reading.
   writeFileSync(join(d, "video.docx"), zipSync({ "word/document.xml": strToU8("<w:p>oi</w:p>"), "word/media/v.mp4": cheio }));
   assert.equal(await ler(r, "arquivos/video.docx"), "oi");
   writeFileSync(join(d, "tags.docx"), zipSync({ "word/document.xml": new Uint8Array(3 * 1024 * 1024).fill(60) }));

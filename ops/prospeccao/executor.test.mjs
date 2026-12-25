@@ -65,7 +65,7 @@ test("a rodada usa o modelo do bloco (DeepSeek), o modo restrito e o perfil resp
   assert.equal(mcp.env.PROSPECCAO_EXECUCAO, String(rodada));
   assert.equal(mcp.env.PROSPECCAO_PORTA, "8787");
   assert.deepEqual(a.settings.permissions.allow, a.tools);
-  // O prompt leva o lote (ids) e as regras, nada de texto de lead.
+  // Prompt carries batch (ids) and rules, no lead text.
   assert.match(a.texto, /lead 1/);
   assert.match(a.sistema, /dado de terceiro/);
 });
@@ -87,7 +87,7 @@ test("o token vale durante a rodada e morre quando ela fecha", comBanco, async (
 
 test("sem vaga a rodada espera na fila; com a vaga solta ela roda, e a vaga volta no fim", comBanco, async (t) => {
   const { banco, vagas, estadoDe } = await montar(t, { maximo: 1, tiqueMs: 40 });
-  // Ao subir, o executor varre a fila segurando a vaga enquanto lê o banco: até ela voltar, o tentar() devolve null.
+  // On start, executor sweeps queue holding slot while reading database: until back, tentar() returns null.
   let solta = null;
   await ate(() => (solta = vagas.tentar()) !== null);
   const { rodada } = await pedirRespostas(banco, { agente: "vendas", lote: LOTE });
@@ -110,7 +110,7 @@ test("o claude que falha fecha `falhou` e solta a vaga", comBanco, async (t) => 
   const { rodada } = await pedirRespostas(banco, { agente: "vendas", lote: LOTE });
   await ate(async () => (await estadoDe(rodada)).estado === "falhou");
   assert.equal(vagas.livres(), 1);
-  // O motivo gravado é fixo: nada da mensagem do erro.
+  // Stored reason is fixed: nothing of error message.
   assert.doesNotMatch((await estadoDe(rodada)).erro, /lead/);
 });
 

@@ -58,7 +58,7 @@ test('hook: --cwd e --cabeca precisam ser absolutos, existentes e sem ..', (t) =
 
 test('hook: pastas vêm só da linha de comando: leitura absoluta fora delas não passa sem pedir', (t) => {
   const dir = pasta(t);
-  // dentro das pastas passa; /proc nega por regra; o JSON do hook com cwd/pastas não muda nada
+  // inside the folders passes; /proc denies by rule; the hook JSON with cwd/pastas changes nothing
   assert.equal(chamar(argv(dir), bash(`ls ${dir.replace(/\\/g, '/')}`)).status, 0);
   const r = chamar(argv(dir), { ...bash('cat /proc/self/environ'), cwd: '/', pastas: ['/'] });
   assert.equal(r.status, 2);
@@ -72,7 +72,7 @@ test('hook: entrada ilegível e tool que não é Bash', (t) => {
   assert.equal(chamar(argv(dir), {}).status, 2, 'sem tool nega');
 });
 
-// ---- decidirComando em processo, com registro em memória -----------------------------------------------------------
+// ---- decidirComando in process, with in-memory record -----------------------------------------------------------
 
 function montar() {
   const reg = registroEmMemoria();
@@ -167,7 +167,7 @@ test('decidirComando: comando que pede e passa de 500 caracteres é negado sem a
   const r = await decidirComando({ comando: longo, alvo: null, entrada: 'gustavo', sessao: SESSAO, cron: 'rev-1', esperar });
   assert.equal(r.passa, false); assert.match(r.motivo, /longo demais/);
   assert.equal(reg.linhas.size, 0);
-  // um que cabe, abre pedido normalmente
+  // one that fits, opens request normally
   await decidirComando({ comando: 'python3 -c "print(1)"', alvo: null, entrada: 'gustavo', sessao: SESSAO, cron: 'rev-1', esperar });
   assert.equal(reg.linhas.size, 1);
 });
@@ -182,7 +182,7 @@ test('decidirComando: o sim fica preso à sessão e à rotina (também para quem
     aoPedido: aceitar ? (a) => decidir(reg, { id: a.id, pessoa: 'gustavo', decisao: 'aceitar' }, tempo) : () => {},
   }) });
   assert.deepEqual(await base('sessao-A', 'rev-1', true), { passa: true });
-  // sim já usado; peço de novo e deixo sem resposta na A, depois aceito um pedido da A e uso na B
+  // yes already used; I ask again and leave unanswered on A, then accept an A request and use it on B
   const semResposta = await base('sessao-A', 'rev-1', false);
   assert.equal(semResposta.passa, false);
   const [pendente] = [...reg.linhas.values()].filter((r) => r.estado === 'pendente' || r.estado === 'expirado');

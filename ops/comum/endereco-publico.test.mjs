@@ -80,7 +80,7 @@ test("buscaPublica: sem `buscar`, o nome é resolvido uma vez só, na conexão, 
     assert.equal((await buscaPublica({ lookup })(`http://app.exemplo.com:${port}/vazio`)).status, 204);
     assert.deepEqual(perguntas, ["app.exemplo.com", "app.exemplo.com"]);
     assert.deepEqual(recebidos, [["POST", `app.exemplo.com:${port}`, "text/plain", "a=1"], ["GET", `app.exemplo.com:${port}`, undefined, ""]]);
-    // O `lookup` de verdade, com um nome que a máquina resolve sem rede.
+    // The real `lookup`, with a name the machine resolves without network.
     await assert.rejects(new Promise((ok, falha) => lookupPublico("localhost", { all: true }, (e, v) => (e ? falha(e) : ok(v)))), { code: "ENDERECO_NAO_PUBLICO" });
     await assert.rejects(buscaPublica({ lookup: (_h, o, cb) => lookupPublico("localhost", o, cb) })(`http://app.exemplo.com:${port}/x`), { code: "ENDERECO_NAO_PUBLICO" });
     assert.equal(recebidos.length, 2);

@@ -53,7 +53,7 @@ test("só o motivo é mascarado, antes de cortar; título e link sobrevivem", as
   assert.ok(!enviados[0].includes(segredo));
   assert.ok(enviados[0].startsWith("Travou: Título (o/r): falhou com "));
   assert.ok(enviados[0].endsWith("https://p.com/conversa?abrir=abc"));
-  // O segredo começa no caractere 190: cortar antes de mascarar deixaria 10 caracteres dele no aviso.
+  // The secret starts at character 190: cutting before masking would leave 10 of its characters in the notice.
   const meio = `${"a ".repeat(95)}${segredo} ${"b ".repeat(30)}`;
   await a.depois("fazendo", { estado: "travou", titulo: "T", repo: "o/r", motivo: meio });
   assert.match(enviados[1], /…$/, "o corte aconteceu");
@@ -84,7 +84,7 @@ test("dizer: uma linha com o link do card; segredo mascarado; Telegram fora devo
   assert.deepEqual(await fora.dizer("Oi", "abc"), { erro: "Telegram não configurado" });
 });
 
-// ---- O aviso pelo bot do agente do card (Telegram do Desenvolvedor) ----
+// ---- The notice via the card agent's bot (Developer's Telegram) ----
 const COR = { question: "Qual cor?", options: [{ label: "Azul (Recommended)" }, { label: "Verde" }] };
 const CARD = { numero: 7, agente: "oficina", estado: "fazendo", titulo: "Tela de login", repo: "o/r", conversa: "c7" };
 function comBot({ bot = true, ligados = [], cards = { c7: CARD } } = {}) {

@@ -1,4 +1,4 @@
-// As entregas do plano: o formato que o Produto escreve em "## Entregas" e a leitura com o estado vindo dos eventos.
+// Plan deliveries: the format Product writes in "## Entregas" and reading with state from events.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { criteriosDaEntrega, entregasDoCard, lerEntregas, tituloDaEntrega } from "./entregas.mjs";
@@ -92,7 +92,7 @@ test("leitura: evento quebrado ou commit que não é sha não vira estado invent
   assert.equal(r.itens[4].commit, null);
 });
 
-// O card 9 da VPS: rápida, sem Plano, então sem "## Entregas".
+// VPS card 9: fast, without Plan, so without "## Entregas".
 const RAPIDA = `# Pensamento do DeepSeek ao vivo em "Ver passos"
 
 Gravar o evento \`pensamento\` antes do \`fim\`.

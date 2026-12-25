@@ -1,4 +1,4 @@
-// A história da demo (modelos/demo): coerente, fictícia e num formato que o motor aceita.
+// Demo story (modelos/demo): coherent, fictional and in a format the engine accepts.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { PERSONAGENS } from "../agente/agentes.mjs";
@@ -53,7 +53,7 @@ test(`${idioma}: o resumo de cada projeto aparece preenchido, e nada fica escond
   for (const { nome, memoria } of lerConteudo().projetos) {
     for (const tipo of ["responsável", "etapa", "prazo"]) assert.equal(memoria.filter((m) => m.tipo === tipo).length, 1, `${nome}: ${tipo}`);
     assert.ok(memoria.find((m) => m.tipo === "prazo").emDias > 0, nome);
-    // Contato e contrato só aparecem no projeto ligado a uma pasta de cliente em Spaces, que a demo não tem.
+    // Contact and contract only appear on project linked to client folder in Spaces, which demo lacks.
     assert.ok(!memoria.some((m) => ["contato", "contrato"].includes(m.tipo)), nome);
   }
 });

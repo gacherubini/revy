@@ -1,4 +1,4 @@
-// Do pedido ao plano aprovado: Grill, Produto, Design, as perguntas do dono e a escolha do repo.
+// From request to approved plan: Grill, Product, Design, owner questions and repo choice.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -129,7 +129,7 @@ test("criarCard sem repo: o card nasce sem repo, sem grill e sem despacho, com a
   assert.match(p.dados.id, /^repo-[0-9a-f-]{36}$/);
   assert.deepEqual(p.dados, { id: p.dados.id, painel: true, perguntas: [{ header: "Repo", question: PERGUNTA_DO_REPO, options: [{ label: "acme/site" }, { label: "acme/app" }], multiSelect: false }] });
   await m.esteira.cancelar(card.numero);
-  // Dois repos no pedido: os dois entram nas opções, sem repetir o que já estava.
+  // Two repos in request: both enter options, without repeating what was there.
   const dois = await m.esteira.criarCard({ ...PEDIDO, repo: "", pedido: "Leva de https://github.com/acme/app para acme/novo" });
   assert.equal(dois.repo, null);
   assert.deepEqual((await perguntaDoRepo(banco, dois.numero)).dados.perguntas[0].options, [{ label: "acme/site" }, { label: "acme/app" }, { label: "acme/novo" }]);
@@ -181,7 +181,7 @@ test("pergunta do repo: oferece os repos do GitHub e aceita só o nome, pelo for
   const formulario = (texto) => m.esteira.responder({ numero: card.numero, id: p.dados.id, respostas: { [PERGUNTA_DO_REPO]: texto } });
   await assert.rejects(formulario("nao-existe"), (e) => e.status === 400 && /^Não achei esse repo/.test(e.message));
   await assert.rejects(formulario("site"), (e) => e.status === 400 && /acme\/site, outra\/site/.test(e.message));
-  // Pelo campo da conversa: o que não é repo volta como erro e não fica guardado em silêncio.
+  // By conversation field: what is not repo returns as error and is not silently stored.
   await assert.rejects(m.esteira.mensagem({ numero: card.numero, texto: "oi continua" }), (e) => e.status === 400);
   assert.equal((await tipos(banco, card.numero, "mensagem")).length, 0);
   assert.deepEqual(await m.esteira.mensagem({ numero: card.numero, texto: " Motor " }), { entregue: true, reaberta: true });
@@ -281,11 +281,11 @@ test("responder a pergunta do repo com outro card trabalhando com o dono: o repo
   assert.equal((await lerCard(banco, b.numero)).repo, "acme/app");
   assert.equal(m.esteira.vivo(b.numero), false);
   assert.equal((await tipos(banco, b.numero, "andamento")).find((e) => e.dados.chave === `li-${id}`)?.dados.texto, LI.atrasDe("Primeiro"));
-  // O outro ainda trabalha: o tique não entra, e a mesma resposta de novo não duplica.
+  // The other still works: tick does not enter, and same answer again does not duplicate.
   await m.esteira.tique();
   assert.equal(m.esteira.vivo(b.numero), false);
   await assert.rejects(responder(), (e) => e.status === 409);
-  // O outro para numa pergunta: a vaga cede na hora, sem esperar o tique.
+  // The other stops at a question: slot yields at once, without waiting tick.
   perguntar();
   await ate(() => m.chamadas.length === 2);
   assert.equal(m.chamadas[1].card.numero, b.numero);
@@ -388,7 +388,7 @@ test("o motivo do nível: o Grill diz no marcador e fica no evento, com segredo 
 
 test("painel reiniciado com o grill rápido fechando: ou o card já está na fila, ou o grill reabre; o Dev roda uma vez", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
-  // O brain preso segura o concluir depois da escrita: é o painel que morre ali.
+  // The stuck brain holds concluir after the write: it is there the dashboard dies.
   const preso = nunca();
   let publicou = 0;
   const velho = montar(t, banco, { rodar: { grill: grillCom({ nivel: "rapida" }) }, sincronizar: () => { publicou++; return preso; } });
@@ -410,7 +410,7 @@ test("grill rápido: cancelado antes de fechar não entra na fila; o nível que 
     [{ estado: "cancelado", despacho: null }, "cancelado", ["grill"]],
     [{ nivel: "normal" }, "spec-para-aprovar", ["grill", "produto"]],
   ]) {
-    // A troca entra entre a leitura do card pelo fim do grill e a escrita dele: quando ele grava a última fala.
+    // The change enters between the grill end reading card and writing it: when it writes the last talk.
     let numero;
     const m = montar(t, banco, {
       rodar: { grill: (o) => { numero = o.card.numero; return grillCom({ nivel: "rapida" })(o); } },
@@ -423,7 +423,7 @@ test("grill rápido: cancelado antes de fechar não entra na fila; o nível que 
   }
 });
 
-// O grill não propõe nem grava comando: o marcador antigo, com checagem e preparo, é lido e esses campos são ignorados.
+// Grill neither proposes nor writes command: old marker, with checagem and preparo, is read and those fields ignored.
 test("grill com o marcador antigo (com checagem): nada é gravado em Projects/ e o pedido não fala em checagem", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const antigo = `# Decisões\n\n${MARCADOR({ checagem: "pnpm test", preparo: "pnpm i" })}\n`;
@@ -471,13 +471,13 @@ test("duas respostas ao mesmo tempo: uma entra, a outra dá 409, com o processo 
   } } });
   const card = await m.esteira.criarCard(PEDIDO);
   const responder = (id, r) => m.esteira.responder({ numero: card.numero, id, respostas: { r } });
-  // Vivo: as duas chegam juntas e só a primeira resolve a pergunta.
+  // Alive: both arrive together and only the first resolves the question.
   await ate(() => m.esteira.perguntaAberta(card.numero).includes("q1"));
   const vivo = await Promise.allSettled([responder("q1", "a"), responder("q1", "b")]);
   assert.deepEqual(vivo.map((r) => r.status).sort(), ["fulfilled", "rejected"]);
   assert.equal(vivo.find((r) => r.status === "rejected").reason.message, JA_RESPONDIDA);
   assert.equal(vivo.find((r) => r.status === "rejected").reason.status, 409);
-  // Encerrado pelo prazo: as duas chegam juntas e a etapa reabre uma vez só.
+  // Closed by deadline: both arrive together and the stage reopens only once.
   await ate(() => m.esteira.perguntaAberta(card.numero).includes("q2"));
   m.timers.find((x) => x.vivo).fn();
   await ate(async () => (await tipos(banco, card.numero, "pergunta-expirou")).length === 1);
@@ -515,7 +515,7 @@ test("pergunta expirada: o processo é abortado, o card não muda e a resposta r
   assert.match(reaberta.texto, /"Q\?":"sim"/);
 });
 
-// Revisão final, M1: a resposta que reabre a etapa só vale se o card ainda é do despacho que ela leu.
+// Final review, M1: the answer reopening the stage only counts if the card is still of the dispatch it read.
 test("resposta que reabre: outro despacho pegou o card no meio, a etapa não revive", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   let roubar = null;
@@ -578,26 +578,26 @@ test("duas etapas com o Gustavo: 409 sem card nem conversa enquanto a outra trab
 
 test("segundoPlanoVivo: só etapa sem o dono ou processo de card ainda fechando; etapa com o dono não conta", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
-  // `durante` segura o umProcesso depois do rodarEtapa voltar: é o processo `claude` que ainda não fechou.
+  // `durante` holds umProcesso after rodarEtapa returns: the `claude` process not yet closed.
   let soltar;
   const fechou = new Promise((r) => { soltar = r; });
   let segurar = false;
   const m = montar(t, banco, { rodar: { dev: nunca, grill: nunca }, durante: async (fn) => { try { return await fn(); } finally { if (segurar) await fechou; } } });
   assert.equal(m.esteira.segundoPlanoVivo(), false, "nada rodando");
-  // etapa com o dono (grill): ele está olhando, não é segundo plano
+  // stage with owner (grill): they are watching, not background
   const g = await m.esteira.criarCard({ ...PEDIDO, pedido: "Com o dono" });
   await ate(() => m.chamadas.length === 1);
   assert.equal(m.esteira.vivo(g.numero), true);
   assert.equal(m.esteira.segundoPlanoVivo(), false);
   await m.esteira.cancelar(g.numero);
   await m.esteira.ocioso();
-  // etapa sem o dono (dev)
+  // stage without owner (dev)
   segurar = true;
   const card = await cardEm(m, banco);
   await m.esteira.tique();
   await ate(() => m.chamadas.length === 2);
   assert.equal(m.esteira.segundoPlanoVivo(), true);
-  // encerrada: sai de `vivas` na hora, mas o processo ainda fecha
+  // closed: leaves `vivas` at once, but process still closing
   await m.esteira.cancelar(card.numero);
   assert.equal(m.esteira.vivo(card.numero), false);
   assert.equal(m.esteira.segundoPlanoVivo(), true, "processo do card ainda fechando");
@@ -652,13 +652,13 @@ test("instalação nova, sem skill na conta: a etapa roda com as skills do motor
   await ate(() => m.chamadas.length === 1);
   const plugin = join(m.raiz, "estado", "esteira", String(card.numero), "skills-do-motor");
   assert.deepEqual(m.chamadas[0].pluginDirs, [plugin]);
-  // domain-modeling está na conta: só as outras duas vêm do motor.
+  // domain-modeling is in the account: only the other two come from engine.
   assert.deepEqual(readdirSync(join(plugin, "skills")).sort(), ["grilling", "research-skills-matt"]);
   assert.deepEqual(await tipos(banco, card.numero, "aviso"), [], "nada falta");
   await m.esteira.cancelar(card.numero);
   await m.esteira.ocioso();
-  // DeepSeek (Claude Code com o OpenCode) numa instalação nova: nada na pasta do OpenCode nem na conta; as três vêm do motor,
-  // pelo mesmo --plugin-dir, e a etapa não trava nem avisa.
+  // DeepSeek (Claude Code with OpenCode) on a new installation: nothing in OpenCode folder nor account; the three come from engine,
+  // by the same --plugin-dir, and stage neither sticks nor warns.
   const ds = montar(t, banco, { skills: [], skillsDoMotor: PASTA_SKILLS_DO_MOTOR, rodar: { grill: nunca }, env: { OPENCODE_API_KEY: "oc" } });
   const doDs = await ds.esteira.criarCard({ ...PEDIDO, modelo: "claude-code-deepseek" });
   await ate(() => ds.chamadas.length === 1);
@@ -670,7 +670,7 @@ test("instalação nova, sem skill na conta: a etapa roda com as skills do motor
   assert.equal((await lerCard(banco, doDs.numero)).estado, "grill");
   await ds.esteira.cancelar(doDs.numero);
   await ds.esteira.ocioso();
-  // Com tudo na conta (a VPS do dono), a etapa roda como antes: sem plugin do motor.
+  // With everything in account (owner's VPS), stage runs as before: without engine plugin.
   const dono = montar(t, banco, { skillsDoMotor: PASTA_SKILLS_DO_MOTOR, rodar: { grill: nunca } });
   const doDono = await dono.esteira.criarCard(PEDIDO);
   await ate(() => dono.chamadas.length === 1);
@@ -745,7 +745,7 @@ test("Claude Code (DeepSeek): as skills são conferidas na pasta do OpenCode, a 
     skill(join(instalado, "skills"), "grilling");
     writeFileSync(join(home, pasta, "plugins", "installed_plugins.json"), JSON.stringify({ version: 2, plugins: { "mp@x": [{ scope: "user", installPath: instalado }] } }));
   };
-  // grilling só num plugin da pessoal: o Claude Code acha, o DeepSeek (outra pasta) não, e trava antes de rodar.
+  // grilling only in a personal plugin: Claude Code finds, DeepSeek (other folder) does not, and sticks before running.
   const so = montar(t, banco, { skills: SKILLS.filter((s) => s !== "grilling"), rodar: { grill: nunca }, env });
   pluginEm(so.home, ".claude");
   const travado = await so.esteira.criarCard({ ...PEDIDO, modelo: "claude-code-deepseek" });
@@ -760,14 +760,14 @@ test("Claude Code (DeepSeek): as skills são conferidas na pasta do OpenCode, a 
   await ate(() => so.chamadas.length === 1);
   await so.esteira.cancelar(naConta.numero);
   await so.esteira.ocioso();
-  // O plugin na pasta do OpenCode vale para o DeepSeek.
+  // The plugin in OpenCode folder counts for DeepSeek.
   const oc = montar(t, banco, { skills: SKILLS.filter((s) => s !== "grilling"), rodar: { grill: nunca }, env });
   pluginEm(oc.home, ".claude-opencode");
   const roda = await oc.esteira.criarCard({ ...PEDIDO, modelo: "claude-code-deepseek" });
   await ate(() => oc.chamadas.length === 1);
   await oc.esteira.cancelar(roda.numero);
   await oc.esteira.ocioso();
-  // As skills da pessoal chegam pela pasta preparada (o link de skills que o prepararPastaDoOpencode cria).
+  // Personal skills arrive by prepared folder (the skills link prepararPastaDoOpencode creates).
   const pessoal = montar(t, banco, { rodar: { grill: nunca }, env });
   assert.equal(existsSync(join(pessoal.home, ".claude-opencode", "skills")), false);
   const comSkills = await pessoal.esteira.criarCard({ ...PEDIDO, modelo: "claude-code-deepseek" });
@@ -854,7 +854,7 @@ test("mensagem: com a etapa viva entra no turno (agora interrompe antes); com o 
   assert.deepEqual(feitos.map(([x]) => x), ["interromper", "enviar"]);
   assert.match(feitos[1][1], /^\[Painel: o dono te interrompeu/);
   assert.ok(m.regs.some(([, c]) => c.mensagens[0].role === "user" && c.mensagens[0].texto === "use CSV"));
-  // A resposta a quem interrompeu entra na conversa na hora, e só ela: o turno cortado acaba antes dela.
+  // The answer to who interrupted enters conversation at once, and only it: the cut turn ends before it.
   for (const e of [{ tipo: "turno", texto: "" }, { tipo: "pensamento", texto: "hm" }, { tipo: "texto", texto: "Parei. Vou trocar para CSV." }, { tipo: "texto", texto: "Agora leio o resto." }]) m.chamadas[0].aoEvento(e);
   await ate(() => m.regs.some(([, c]) => c.mensagens[0].role === "assistant"));
   assert.deepEqual(m.regs.filter(([, c]) => c.mensagens[0].role === "assistant").map(([, c]) => c.mensagens[0].texto).filter((x) => /Parei|Agora leio/.test(x)), ["Parei. Vou trocar para CSV."]);
@@ -886,7 +886,7 @@ test("mensagem no meio do Dev: o texto pede a resposta direta à pergunta e leva
   assert.match(enviados[0], /\n\[Estado agora, escrito pelo servidor: ticket 2 de 3 do spec \(1 já passou na checagem\); etapa Dev; contexto desta sessão: 124 mil tokens \(compacta sozinha em 400 mil\)\./);
   await m.esteira.cancelar(card.numero);
   await m.esteira.ocioso();
-  // Sem número de contexto (o DeepSeek manda o uso zerado), a linha sai sem ele.
+  // Without context number (DeepSeek sends usage zeroed), the line goes without it.
   const outro = await cardEm(m, banco, { subcard: 0, titulo: "Sem contexto" }, { spec });
   await m.esteira.tique();
   await ate(() => m.chamadas.length === 2);
@@ -1055,17 +1055,17 @@ test("resposta com outro card trabalhando com o dono: fica gravada, nunca é rec
   await ate(() => m.esteira.perguntaAberta(a.numero).length === 1);
   const b = await m.esteira.criarCard({ ...PEDIDO, pedido: "Segundo" });
   await ate(() => m.chamadas.length === 2);
-  // Texto digitado e clique chegam pela mesma rota (responder): a resposta fica gravada.
+  // Typed text and click arrive by same route (responder): answer is stored.
   assert.deepEqual(await m.esteira.responder({ numero: a.numero, id: "qa", respostas: { x: "1" } }), { entregue: false, guardada: true });
   assert.equal((await tipos(banco, a.numero, "resposta")).length, 1);
   assert.equal((await tipos(banco, a.numero, "andamento")).find((e) => e.dados.chave === "li-qa")?.dados.texto, LI.atrasDe("Segundo"));
   assert.equal(m.esteira.vivo(a.numero), false);
   await assert.rejects(m.esteira.responder({ numero: a.numero, id: "qa", respostas: { x: "1" } }), (e) => e.status === 409);
-  // O B segue trabalhando: o tique não o derruba (uma etapa por vez com o dono).
+  // B keeps working: tick does not take it down (one stage at a time with the owner).
   await m.esteira.tique();
   assert.equal(m.esteira.vivo(b.numero), true);
   assert.equal(m.esteira.vivo(a.numero), false);
-  // O B termina: a vaga libera e o A reabre com a resposta na hora, sem esperar o tique.
+  // B ends: slot frees and A reopens with answer at once, without waiting tick.
   const antes = m.chamadas.length;
   soltarB();
   await ate(() => m.chamadas.slice(antes).some((c) => c.card.numero === a.numero));
@@ -1074,14 +1074,14 @@ test("resposta com outro card trabalhando com o dono: fica gravada, nunca é rec
   assert.ok(reaberta, "o A reabriu quando a vaga liberou");
   assert.match(reaberta.texto, /Respostas: \{"x":"1"\}/);
   assert.equal(reaberta.primeira, false);
-  // Reaberta uma vez só: o próximo tique não manda a resposta de novo.
+  // Reopened only once: next tick does not send answer again.
   await m.esteira.tique();
   await m.esteira.ocioso();
   assert.equal(m.chamadas.filter((c) => c.card.numero === a.numero && /Respostas:/.test(c.texto)).length, 1);
   assert.equal((await lerCard(banco, a.numero)).estado, "spec-para-aprovar");
 });
 
-// --- rodada de correção 1 ---
+// --- fix round 1 ---
 test("cancelar enquanto o concluir publica: o card fica cancelado e nada roda de novo", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   let soltar;
@@ -1168,7 +1168,7 @@ test("resposta que reabre numa etapa sem a skill de abertura: reaberta false com
   assert.equal(m.chamadas.length, 1);
 });
 
-// --- títulos do card (teste real de 20 dez) ---
+// --- card titles (real 20 Dec test) ---
 const PEDIDO_COM_REPO = "No repo acme/app: adicione um arquivo de configuração do bot com as chaves de exemplo e um texto de uso";
 test("título do card: sem o prefixo do repo, cortado em palavra inteira, e a conversa nasce com o mesmo nome", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });

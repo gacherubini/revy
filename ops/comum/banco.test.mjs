@@ -61,9 +61,9 @@ test("as migrações do repositório aplicam num schema vazio", { skip: semBanco
   assert.ok((await migrar(banco)).includes("001-conversas.sql"));
 });
 
-// O gateway roda o plugin de uma cópia (~/.openclaw/tmp/plugin-captures) que leva os .mjs mas não
-// os .sql: com `motor`, as migrações vêm do motor e não da pasta do arquivo (falha vista em 24 out 2026).
-// Quem não passa `motor` vale pelo BRAIN_MOTOR: o Monitor esqueceu e, em 25 dez 2026, nenhuma resposta do gateway foi registrada.
+// The gateway runs the plugin from a copy (~/.openclaw/tmp/plugin-captures) that takes the .mjs but not
+// the .sql: with `motor`, migrations come from the engine and not the file folder (failure seen 24 Oct 2026).
+// Who does not pass `motor` goes by BRAIN_MOTOR: Monitor forgot and, on 25 Dec 2026, no gateway reply was recorded.
 test("bancoPreguicoso acha as migrações pelo motor quando o banco.mjs roda de uma cópia", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t);
   const raiz = join(import.meta.dirname, "..", "..");
@@ -79,7 +79,7 @@ test("bancoPreguicoso acha as migrações pelo motor quando o banco.mjs roda de 
   await assert.rejects(bancoPreguicoso({ raiz, env })(), { status: 503 });
 });
 
-// Sem `fixarProjeto` é o comando de sempre, o do servidor: nenhum -p.
+// Without `fixarProjeto` it is the usual command, the server's: no -p.
 test("subir: projeto do cliente.json no ambiente, .env do workspace, compose do motor", () => {
   const { args, env } = comandoDeSubir({ workspace: join("/w"), projeto: "gustavo-banco" });
   assert.deepEqual(env, { BRAIN_DB_PROJETO: "gustavo-banco" });
@@ -91,7 +91,7 @@ test("subir: projeto do cliente.json no ambiente, .env do workspace, compose do 
 test("parar: stop por padrão, down -v só ao apagar o volume, com o projeto do cliente.json", () => {
   const subir = comandoDeSubir({ workspace: "/w", projeto: "p" });
   const { args, env } = comandoDeParar({ workspace: "/w", projeto: "p" });
-  // O -p vence um COMPOSE_PROJECT_NAME do .env, que venceria o BRAIN_DB_PROJETO.
+  // -p beats a COMPOSE_PROJECT_NAME from .env, which would beat BRAIN_DB_PROJETO.
   const comProjeto = ["compose", "-p", "p", ...subir.args.slice(1, -2)];
   assert.deepEqual(args, [...comProjeto, "stop"]);
   assert.deepEqual(env, { BRAIN_DB_PROJETO: "p" });
@@ -101,7 +101,7 @@ test("parar: stop por padrão, down -v só ao apagar o volume, com o projeto do 
   assert.deepEqual(apagar.env, { BRAIN_DB_PROJETO: "p" });
 });
 
-// 21/12/2026: um `npm test` com a BRAIN_DB_URL de produção no ambiente gravou conversas falsas no banco de verdade.
+// 21/12/2026: an `npm test` with the production BRAIN_DB_URL in the environment wrote fake conversations to the real database.
 test("sob o runner de testes, a BRAIN_DB_URL herdada de produção não é usada nem o .env de uma raiz real", async (t) => {
   const BANCO = pathToFileURL(new URL("./banco.mjs", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1")).href;
   const real = mkdtempSync(join(process.cwd(), ".raiz-real-")); t.after(() => rmSync(real, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
@@ -112,21 +112,21 @@ test("sob o runner de testes, a BRAIN_DB_URL herdada de produção não é usada
     `import { urlDoBanco } from ${JSON.stringify(BANCO)}; console.log(JSON.stringify(urlDoBanco({ raiz: ${JSON.stringify(raiz)} })))`],
   { env: { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot ?? "", ...env }, encoding: "utf8" }));
   const PROD = "postgres://prod:x@127.0.0.1:1/producao";
-  // Primeiro processo da corrida (sem a marca): a URL herdada some.
+  // First process of the run (without the mark): the inherited URL vanishes.
   assert.equal(ler({ NODE_TEST_CONTEXT: "child-v8", BRAIN_DB_URL: PROD }, join(temp, "nao-existe")), null);
   assert.equal(ler({ NODE_TEST_CONTEXT: "child-v8", BRAIN_DB_URL: PROD }, real), null);
-  // A do banco de teste passa.
+  // The test database one passes.
   assert.equal(ler({ NODE_TEST_CONTEXT: "child-v8", BRAIN_DB_URL: PROD, BRAIN_DB_URL_TESTE: PROD }, real), PROD);
-  // Filho de um teste (já com a marca): a URL que o teste pôs de propósito vale.
+  // Child of a test (already marked): the URL the test put on purpose counts.
   assert.equal(ler({ NODE_TEST_CONTEXT: "child-v8", BRAIN_TESTE_ISOLADO: "1", BRAIN_DB_URL: "postgres://x:y@127.0.0.1:1/z" }, real), "postgres://x:y@127.0.0.1:1/z");
-  // .env: raiz temporária vale, raiz real não.
+  // .env: temporary root counts, real root does not.
   assert.equal(ler({ NODE_TEST_CONTEXT: "child-v8" }, temp), "postgres://tmp:x@127.0.0.1:1/tmp");
-  // Fora do runner (produção) nada muda.
+  // Outside the runner (production) nothing changes.
   assert.equal(ler({ BRAIN_DB_URL: PROD }, real), PROD);
   assert.equal(ler({}, real), "postgres://prod:x@127.0.0.1:1/producao");
 });
 
-// Postgres que reinicia (57P01) no meio de uma transação: o cliente emprestado emite `error`, e sem ouvinte o processo inteiro caía.
+// Restarting Postgres (57P01) mid transaction: the borrowed client emits `error`, and without listener the whole process died.
 test("conexão que cai no meio da transação vira erro 503 e não derruba o processo", { skip: semBanco }, () => {
   const BANCO = pathToFileURL(join(import.meta.dirname, "banco.mjs")).href;
   const filho = (meio) => execFileSync(process.execPath, ["--input-type=module", "-e", `
@@ -163,7 +163,7 @@ test("o prazo das consultas não vale para a migração", { skip: semBanco }, as
   const pasta = mkdtempSync(join(tmpdir(), "migr-")); t.after(() => rmSync(pasta, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
   writeFileSync(join(pasta, "001-a.sql"), "create table a (n int); select pg_sleep(1); insert into a values (1);");
   assert.deepEqual(await migrar(banco, pasta), ["001-a.sql"]);
-  // A conexão volta ao pool com o prazo de sempre.
+  // The connection returns to the pool with the usual timeout.
   await assert.rejects(banco.consultar("select pg_sleep(1)"), (e) => e.status === 503);
 });
 

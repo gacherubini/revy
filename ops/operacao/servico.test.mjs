@@ -12,7 +12,7 @@ const CONHOST = "C:\\Windows\\System32\\conhost.exe";
 const AMBIENTE = { SystemRoot: "C:\\Windows", ProgramFiles: "C:\\Program Files" };
 const tarefa = (nome, horarios) => montarTarefas(horarios).find((t) => t.nome === nome);
 
-// Um schtasks de mentira: guarda as chamadas e responde o que `resposta(comando, args)` mandar.
+// A fake schtasks: keeps calls and answers what `resposta(comando, args)` says.
 function sistema(resposta = () => ({})) {
   const chamadas = [];
   const executar = (comando, args) => {
@@ -101,7 +101,7 @@ test("instalar grava cada XML em UTF-16 com BOM, registra as oito e sobe gateway
   const s = sistema();
   instalar({ raiz: RAIZ, node: NODE, ambiente: AMBIENTE, plataforma: "win32", existe: () => true, executar: s.executar, pastaDosXml: pasta, horarios: { backup: "03:00" } });
   assert.deepEqual(readdirSync(pasta).sort(), ["backup.xml", "gateway.xml", "painel.xml", "prospeccao.xml", "resumo.xml", "timer-lento.xml", "timer.xml", "tunel.xml", "vigia.xml", "whatsapp-pessoal.xml"]);
-  // Sem gatilho: só o painel e o timer a disparam.
+  // Without trigger: only dashboard and timer fire it.
   assert.match(readFileSync(join(pasta, "whatsapp-pessoal.xml")).toString("utf16le"), /<Triggers>\s*<\/Triggers>/);
   const bytes = readFileSync(join(pasta, "backup.xml"));
   assert.deepEqual([bytes[0], bytes[1]], [0xff, 0xfe]);
@@ -195,7 +195,7 @@ test("acha o bash do Git, nunca o do PATH: pasta padrão, ou ao lado do git.exe"
   assert.equal(acharBash({ ambiente: {}, existe: () => false, plataforma: "linux" }), "bash");
 });
 
-// Uma pasta com git: o log de cada serviço fica no git-dir.
+// A folder with git: each service log in git-dir.
 function raizComGit() {
   const r = mkdtempSync(join(tmpdir(), "servico-"));
   execFileSync("git", ["init", "-q", r]);
@@ -224,11 +224,11 @@ test("rodar: o gateway vai pelo bash do Git, o resto pelo node com o .env, e o c
     [NODE, "--env-file=.env", join(motor, "ops", "operacao", "vigia.mjs"), "resumo"],
     [NODE, "--env-file=.env", join(motor, "ops", "operacao", "backup.mjs")],
   ]);
-  // O cwd é o workspace (o .env e os dados); o script vem do motor, e o filho recebe as duas raízes.
+  // cwd is workspace (.env and data); script comes from engine, child gets both roots.
   assert.equal(chamadas[0].opcoes.cwd, r);
   assert.equal(chamadas[1].opcoes.env.BRAIN_MOTOR, motor);
   assert.equal(chamadas[1].opcoes.env.BRAIN_WORKSPACE, r);
-  // O bash do Git entra na frente do PATH que o Windows deu, sem criar uma segunda chave.
+  // Git bash goes before PATH Windows gave, without creating second key.
   const caminhos = [dirname(bash), resolve(dirname(bash), "..", "usr", "bin"), "C:\\Windows\\System32"].join(delimiter);
   assert.equal(chamadas[1].opcoes.env.Path, caminhos);
   assert.equal(chamadas[1].opcoes.env.PATH, undefined);
@@ -261,7 +261,7 @@ test("rodar: a saída vai para o log no git-dir, e serviço desconhecido ou sem 
   assert.match(readFileSync(join(r, ".git", "brain-servico-gateway.log"), "utf8"), /Git Bash não encontrado/);
 });
 
-// Uma lista de processos de mentira no formato do ConvertTo-Json do PowerShell.
+// A fake process list in PowerShell ConvertTo-Json format.
 const PROCESSOS = [
   { ProcessId: 10, CommandLine: '"C:\WINDOWS\System32\conhost.exe" --headless "C:\node.exe" "C:\brain\ops\servico.mjs" rodar painel --raiz "C:\brain"' },
   { ProcessId: 11, CommandLine: "C:\node.exe C:\brain\ops\servico.mjs rodar painel --raiz C:\brain" },
@@ -306,7 +306,7 @@ test("o casamento do perfil e do serviço não vaza para nomes parecidos", () =>
   assert.equal(ehGatewayOrfao("vanusa", "node openclaw.mjs --profile vanusa gateway"), true);
   assert.equal(ehGatewayOrfao("vanusa", "node openclaw.mjs --profile vanusa status"), false);
   assert.equal(ehGatewayOrfao("vanusa", "node outra.mjs --profile vanusa gateway"), false);
-  // Perfil vazio é o padrão do OpenClaw: gateway sem --profile vale; com --profile de outro perfil, não.
+  // Empty profile is OpenClaw default: gateway without --profile counts; with another profile's --profile, no.
   assert.equal(ehGatewayOrfao("", "node openclaw.mjs gateway"), true);
   assert.equal(ehGatewayOrfao("", "node openclaw.mjs --profile vanusa gateway"), false);
   assert.equal(ehDoServico("painel", "servico.mjs rodar painel2"), false);
@@ -363,7 +363,7 @@ test("plists do macOS: gerarPlists escreve os arquivos e os comandos tiram o gat
   const cmds = comandosLaunchd(feitos, { uid: 501 });
   assert.equal(cmds[0], "launchctl bootout gui/501/ai.openclaw.gateway");
   assert.equal(cmds.filter((c) => c.startsWith("launchctl bootstrap gui/501")).length, 9);
-  // O do WhatsApp pessoal não sobe ao carregar nem volta sozinho: quem liga é o painel ou o timer.
+  // Personal WhatsApp one does not start on load nor return alone: dashboard or timer turns it on.
   const wpp = readFileSync(feitos.find((f) => f.nome === "whatsapp-pessoal").arquivo, "utf8");
   assert.match(wpp, /<key>RunAtLoad<\/key>\n\t<false\/>/);
   assert.doesNotMatch(wpp, /KeepAlive|StartInterval|StartCalendarInterval/);

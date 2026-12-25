@@ -24,13 +24,13 @@ const SENHA_DO_BANCO = "senha-do-banco-de-teste";
 const DESINSTALAR = "node ops/operacao/instalar.mjs --desinstalar";
 const PARAR = `parar ${CONJUNTO_LOCAL}`;
 const apagarSim = async () => "apagar";
-const NOMES = CLIENTE; // os que o instalar anota
+const NOMES = CLIENTE; // those instalar records
 
-// A config que o gateway.sh grava no perfil: o plugin fica no motor de quem o usa.
+// The config gateway.sh writes into profile: plugin stays in the engine of who uses it.
 const configDoPerfil = (motor) => JSON.stringify({ plugins: { load: { paths: [`${motor.split("\\").join("/")}/ops/agente/plugin`] } } });
 const semNada = { status: 1, stdout: "", stderr: "Error response from daemon: No such container: x" };
 
-// Trava dos testes daqui para baixo: o desinstalar apaga de verdade, então tudo o que ele recebe é pasta temporária.
+// Guard for tests from here down: uninstall really deletes, so all it gets is temporary folder.
 function soTemporaria(...pastas) {
   for (const p of pastas) {
     const r = relative(tmpdir(), p);
@@ -38,7 +38,7 @@ function soTemporaria(...pastas) {
   }
 }
 
-// O OpenClaw instalado no motor, na versão dada.
+// The OpenClaw installed in engine, at given version.
 function porRuntime(motor, version) {
   const pasta = join(motor, "runtime", "node_modules", "openclaw");
   mkdirSync(pasta, { recursive: true });
@@ -46,7 +46,7 @@ function porRuntime(motor, version) {
   writeFileSync(join(motor, "runtime", ".completo"), version);
 }
 
-// Uma instalação pronta em pastas temporárias, com o ~/.openclaw padrão ao lado. Git, npm, docker e serviços são falsos.
+// A ready installation in temporary folders, with default ~/.openclaw beside. Git, npm, docker and services fake.
 function instalada(t, { cliente = CLIENTE, casa: casaDada, ws: wsDado, motor: motorDado } = {}) {
   const motor = motorDado ?? temporaria(t, "instalar-motor-");
   soTemporaria(motor);
@@ -83,7 +83,7 @@ function instalada(t, { cliente = CLIENTE, casa: casaDada, ws: wsDado, motor: mo
       ordem.push(`docker ${args.slice(args.indexOf("-f") + 2).join(" ")}`);
       return { status: 0, stdout: "", stderr: "" };
     },
-    // HEAD numa versão e a tag estavel em outra: há o que puxar.
+    // HEAD at one version and estavel tag at another: there is something to pull.
     git: (args, { cwd }) => {
       assert.equal(cwd, motor);
       gits.push(args);
@@ -198,7 +198,7 @@ test("Ctrl-C no meio do npm ci: o npm cai, os serviços voltam e a marca fica pa
   const { motor, ordem, linhas, dep, migra } = instalada(t);
   const antes = process.listenerCount("SIGINT");
   const npm = () => {
-    assert.equal(process.listenerCount("SIGINT"), antes + 1); // sem quem o segure, o sinal acabaria com este processo
+    assert.equal(process.listenerCount("SIGINT"), antes + 1); // without someone holding it, the signal would end this process
     process.emit("SIGINT", "SIGINT");
     return { status: null, stderr: "" };
   };
@@ -313,7 +313,7 @@ test("--atualizar com as variáveis de outro brain no shell: o pausar e o reinic
 
 test("--desinstalar: tira os serviços, apaga só ~/.openclaw-<perfil> e para o banco; workspace, volume e ~/.openclaw ficam", async (t) => {
   const { ws, arquivo, perfil, padrao, ordem, linhas, docker, dep } = instalada(t);
-  for (let rodada = 0; rodada < 2; rodada++) { // a segunda não acha nada para tirar e também dá certo
+  for (let rodada = 0; rodada < 2; rodada++) { // the second finds nothing to remove and succeeds too
     ordem.length = 0;
     assert.equal(await desinstalar({}, dep()), SAIDA.ok, linhas.join("\n"));
     assert.deepEqual(ordem, [PARAR, "remover", PARAR, "docker stop"]);
@@ -392,13 +392,13 @@ test("--apagar-dados apaga o repositório git do workspace e não entra em link 
   const { ws, perfil, dep } = instalada(t);
   const fora = temporaria(t, "instalar-fora-");
   writeFileSync(join(fora, "guarda.txt"), "fica");
-  // "junction" não pede permissão no Windows; nos outros sistemas o tipo é ignorado e vira link comum.
+  // "junction" needs no permission on Windows; on other systems type ignored and becomes common link.
   symlinkSync(fora, join(ws, "atalho"), "junction");
   mkdirSync(join(ws, "Projects", "a"), { recursive: true });
   symlinkSync(fora, join(ws, "Projects", "a", "outro"), "junction");
   symlinkSync(fora, join(perfil, "atalho"), "junction");
   assert.equal(spawnSync("git", ["init", "-q"], { cwd: ws }).status, 0);
-  assert.equal(spawnSync("git", ["add", "config"], { cwd: ws }).status, 0); // objeto do git é somente leitura no Windows
+  assert.equal(spawnSync("git", ["add", "config"], { cwd: ws }).status, 0); // git object is read only on Windows
   assert.equal(await desinstalar({ apagarDados: true }, dep({ ler: apagarSim })), SAIDA.ok);
   assert.equal(existsSync(ws), false);
   assert.equal(existsSync(perfil), false);
@@ -414,14 +414,14 @@ test("exigirApagavel: recusa o motor, a casa, a raiz do disco, quem contém um d
   const caso = (p) => exigirApagavel(p, { motor, casa });
   assert.doesNotThrow(() => caso(ws));
   assert.doesNotThrow(() => caso(join(casa, "não-existe-mais")));
-  assert.doesNotThrow(() => caso(join(base, "cas"))); // começo igual do nome não é pasta de cima
+  assert.doesNotThrow(() => caso(join(base, "cas"))); // same name start is not parent folder
   const recusa = /^Error: não apago .*: é o motor, a sua pasta pessoal, a raiz do disco ou uma pasta que contém um deles; apague à mão o que for do brain$/;
   for (const p of [motor, casa, join(base, "casas"), join(base, "codigo"), base, parse(base).root, `${ws}/..`]) assert.throws(() => caso(p), recusa, p);
   if (process.platform === "win32") assert.throws(() => caso(casa.toUpperCase()), recusa);
   assert.throws(() => caso("brain"), /^Error: não apago brain: o caminho não é absoluto$/);
   symlinkSync(ws, join(base, "link"), "junction");
   assert.throws(() => caso(join(base, "link")), /^Error: não apago .*: é um link; tire o link e rode de novo$/);
-  // Link no meio do caminho que leva à casa.
+  // Link midway on path leading home.
   symlinkSync(join(base, "casas"), join(base, "atalho"), "junction");
   assert.throws(() => caso(join(base, "atalho", "ana")), recusa);
 });
@@ -492,14 +492,14 @@ test("perfil, serviço ou banco de outra instalação com os mesmos nomes: desin
       assert.equal(linhas.at(-1), frase);
     }
   }
-  // O container guarda de qual .env e de qual motor subiu.
+  // The container keeps which .env and engine it came up from.
   const rotulos = { "com.docker.compose.project.environment_file": join(outroWs, ".env"), "com.docker.compose.project.config_files": join(outro, "ops", "comum", "banco", "compose.yml") };
   const executar = (comando, args) => (args[0] === "inspect" ? { status: 0, stdout: JSON.stringify(rotulos), stderr: "" } : assert.fail(`não devia rodar ${args}`));
   assert.equal(await desinstalar({ apagarDados: true }, dep({ executar })), SAIDA.erro);
   assert.equal(linhas.at(-1), `o banco revy-banco é de outra instalação deste computador (workspace ${outroWs}, motor ${outro}). Não mexi em nada. Desinstale por lá`);
   assert.deepEqual(ordem, []);
   mkdirSync(perfil);
-  // O de um motor que não existe mais não impede o resto, mas fica; o dele mesmo sai.
+  // The one of an engine no longer existing does not stop rest but stays; its own goes.
   geradaPor(join(outro, "sumiu"));
   assert.equal(await desinstalar({}, dep()), SAIDA.ok);
   assert.equal(existsSync(perfil), true);
@@ -535,7 +535,7 @@ test("com as variáveis de outro brain no shell, só o que é deste workspace é
     if (comando === "powershell") return { status: 0, stdout: JSON.stringify(processos), stderr: "" };
     return { status: args[0] === "/Query" ? 1 : 0, stdout: "", stderr: "" };
   };
-  // As funções de verdade do servico.mjs, com o sistema falso.
+  // The real servico.mjs functions, with fake system.
   const comSistemaFalso = (fazer) => (...a) => fazer(...a.slice(0, -1), { ...a.at(-1), plataforma: "win32", executar: sistema });
   const dockers = [];
   const codigo = await desinstalar({ apagarDados: true }, dep({
@@ -574,7 +574,7 @@ test("serviço que não sai: para ali, nada é apagado e a rodada seguinte termi
   assert.deepEqual(linhas.slice(-3), ["não terminei: não removi revy-gateway", "nenhum dado foi apagado", CONTINUA(`${DESINSTALAR} --apagar-dados`)]);
   for (const p of [ws, perfil, arquivo]) assert.equal(existsSync(p), true);
   assert.deepEqual(docker, []);
-  let vezes = 0; // no macOS o launchd ainda lista o serviço por uns segundos
+  let vezes = 0; // on macOS launchd still lists service a few seconds
   const demora = () => (++vezes < 3 ? presa() : []);
   assert.equal(await desinstalar({ apagarDados: true }, dep({ ler: apagarSim, estado: demora })), SAIDA.ok);
   assert.equal(existsSync(ws), false);
@@ -648,7 +648,7 @@ test("CLI: --desinstalar e --apagar-dados chegam ao desinstalar, e --atualizar a
   assert.equal(existsSync(ws), false);
 });
 
-// ---- só sai o que se prova que é daqui ----
+// ---- only what is proven ours goes ----
 const FICOU = (perfil) => `OpenClaw: ${perfil} ficou, porque não dá para provar que é desta instalação; se for, apague à mão`;
 
 test("perfil trocado no cliente.json depois de instalar: recusa antes de mexer, e o ~/.openclaw-dev de outra pessoa fica", async (t) => {
@@ -705,7 +705,7 @@ test("perfil cuja config não aponta este motor: a pasta fica, o resto da desins
 });
 
 const ROTULOS = ({ ws, motor }) => ({ "com.docker.compose.project.environment_file": join(ws, ".env"), "com.docker.compose.project.config_files": join(motor, "ops", "comum", "banco", "compose.yml") });
-// Docker falso: `rotulos` do container (null sem container), `volume` se o volume existe, `mudo` se não responde.
+// Fake Docker: container `rotulos` (null without container), `volume` if volume exists, `mudo` if no answer.
 const dockerCom = ({ rotulos = null, volume = false, mudo = false }, rodados) => (comando, args) => {
   if (mudo) return { status: null, stdout: null, stderr: null, error: Object.assign(new Error("x"), { code: "ETIMEDOUT" }) };
   if (args[0] === "inspect") return rotulos ? { status: 0, stdout: JSON.stringify(rotulos), stderr: "" } : semNada;
@@ -771,7 +771,7 @@ test("perfil apagado pela metade, já sem a config que prova o dono: a rodada se
   assert.ok(linhas.includes(`OpenClaw: apaguei ${perfil}`));
 });
 
-// Uma pasta num disco que não está ligado agora.
+// A folder on a disk not connected now.
 const discoDesligado = () => (process.platform === "win32" ? `${[..."ZYXWVUTSRQPONMLKJIHG"].find((l) => !existsSync(`${l}:\\`))}:\\brain` : "/mnt/disco-que-nao-existe/brain");
 
 test("dono num disco que não responde é desconhecido: o perfil e o volume ficam, e serviço que aponta para lá faz recusar", async (t) => {
@@ -797,20 +797,20 @@ test("como retomar sai na tela antes de parar os serviços", async (t) => {
   assert.ok(antes.includes(RETOMAR), antes.join("\n"));
 });
 
-// O npm ci esvazia o node_modules antes de encher: com a janela fechada ali, estes comandos têm de abrir sem pacote nenhum.
+// npm ci empties node_modules before filling: with window closed there, these commands must open without any package.
 test("o motor sem node_modules: --atualizar, --desinstalar e o instalar ainda abrem", (t) => {
   const copia = temporaria(t, "instalar-copia-");
   cpSync(join(raizDoMotor(), "ops"), join(copia, "ops"), { recursive: true, filter: (p) => !p.endsWith(".test.mjs") });
-  cpSync(join(raizDoMotor(), "site"), join(copia, "site"), { recursive: true, filter: (p) => !p.endsWith(".test.mjs") }); // os textos nos dois idiomas
+  cpSync(join(raizDoMotor(), "site"), join(copia, "site"), { recursive: true, filter: (p) => !p.endsWith(".test.mjs") }); // texts in both languages
   cpSync(join(raizDoMotor(), "modelos", "workspace"), join(copia, "modelos", "workspace"), { recursive: true });
   cpSync(join(raizDoMotor(), "package.json"), join(copia, "package.json"));
   soTemporaria(copia);
-  assert.equal(lerInstalacao({ motor: copia }), null); // sem instalação, nenhum dos dois passa da primeira conferência
+  assert.equal(lerInstalacao({ motor: copia }), null); // without installation, neither passes first check
   const env = Object.fromEntries(Object.entries(process.env).filter(([nome]) => !/^(BRAIN|OPENCLAW|REVY)_/.test(nome)));
-  Object.assign(env, { HOME: copia, USERPROFILE: copia }); // o ~/brain desta máquina não entra
+  Object.assign(env, { HOME: copia, USERPROFILE: copia }); // this machine's ~/brain does not enter
   for (const args of [["--atualizar"], ["--desinstalar"], ["senha"]]) {
     const r = spawnSync(process.execPath, [join(copia, "ops", "operacao", "instalar.mjs"), ...args], { cwd: copia, env, encoding: "utf8" });
-    assert.equal(r.stderr.trim(), noIdioma("en", SEM_INSTALACAO)); // primeira vez, sem REVY_IDIOMA: inglês
+    assert.equal(r.stderr.trim(), noIdioma("en", SEM_INSTALACAO)); // first time, without REVY_IDIOMA: English
     assert.equal(r.status, SAIDA.erro);
   }
 });
@@ -872,7 +872,7 @@ test("--atualizar sem serviço registrado (instalação que não terminou, ou de
     assert.ok(gits.some((a) => a[0] === "checkout"));
     assert.deepEqual(JSON.parse(readFileSync(arquivo, "utf8")), registro);
   }
-  // Em dia: só o aviso.
+  // Up to date: only the notice.
   ordem.length = 0;
   assert.equal(await atualizar(dep({ ...migra, git: tagJaPuxada, registros: () => [] })), SAIDA.ok);
   assert.deepEqual(ordem, ["runtime"]);
@@ -888,7 +888,7 @@ test("a trava do git sai depois de os serviços pararem: no --atualizar do Windo
   assert.ok(linhas.includes(TIREI));
   ordem.length = 0;
   assert.equal(await atualizar(dep({ ...migra, tirarTrava, plataforma: "linux" })), SAIDA.ok);
-  assert.ok(!ordem.includes("trava")); // lá os serviços seguem de pé
+  assert.ok(!ordem.includes("trava")); // there services stay up
   ordem.length = 0;
   assert.equal(await desinstalar({}, dep({ tirarTrava })), SAIDA.ok);
   assert.deepEqual(ordem, [PARAR, "remover", PARAR, "trava", "docker stop"]);

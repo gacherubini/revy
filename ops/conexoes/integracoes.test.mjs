@@ -103,7 +103,7 @@ test('toolkits: cada tool pertence a um app; leitura e escrita do app passam, ex
   assert.deepEqual(legado.toolkits, { gmail: ['GMAIL_FETCH_EMAILS'] });
   assert.deepEqual(validarIntegracoes({ composio: { ...base, toolkits: { gmail: ['GMAIL_SEND_EMAIL', 'GMAIL_FETCH_EMAILS'] } } }).composio.tools, ['GMAIL_FETCH_EMAILS', 'GMAIL_SEND_EMAIL']);
   for (const toolkits of [{ gmail: ['GMAIL_RUN_SCRIPT'] }, { gmail: ['GOOGLEDRIVE_FIND_FILE'] }, []]) assert.throws(() => validarIntegracoes({ composio: { ...base, toolkits } }), /inválida/);
-  // Sem tool nenhuma a Composio vale (o catálogo preenche depois): app com lista vazia some, não recusa.
+  // Composio works without any tool (catalog fills later): app with empty list vanishes, does not refuse.
   assert.deepEqual(validarIntegracoes({ composio: { ...base, toolkits: { gmail: [] } } }).composio.tools, []);
   assert.throws(() => validarIntegracoes({ composio: { ...base, toolkits: { gmail: ['GMAIL_FETCH_EMAILS'] }, tools: ['GMAIL_FETCH_EMAILS'] } }), /inválida/);
   assert.throws(() => validarIntegracoes({ outra: { url: '${X}', toolkits: { gmail: ['GMAIL_FETCH_EMAILS'] }, tools: undefined } }), /inválida/);
@@ -117,13 +117,13 @@ test('contas: mais de uma por app, com id e rótulo; sem a lista nada muda', () 
   assert.deepEqual(validarIntegracoes({ composio: { ...base, contas } }).composio.contas, contas);
   assert.deepEqual(validarIntegracoes({ composio: { ...base, contas: [] } }).composio.contas, undefined);
   for (const ruim of [
-    [{ app: 'gmail', conta: 'ca_aaa', rotulo: 'x' }, { app: 'gmail', conta: 'ca_bbb', rotulo: 'x' }], // rótulo repetido no app
-    [{ app: 'gmail', conta: 'ca_aaa', rotulo: 'a1' }, { app: 'outlook', conta: 'ca_aaa', rotulo: 'a2' }], // mesma conta duas vezes
-    [{ app: 'github', conta: 'ca_aaa', rotulo: 'a1' }], // app que não está nos toolkits
+    [{ app: 'gmail', conta: 'ca_aaa', rotulo: 'x' }, { app: 'gmail', conta: 'ca_bbb', rotulo: 'x' }], // repeated label in app
+    [{ app: 'gmail', conta: 'ca_aaa', rotulo: 'a1' }, { app: 'outlook', conta: 'ca_aaa', rotulo: 'a2' }], // same account twice
+    [{ app: 'github', conta: 'ca_aaa', rotulo: 'a1' }], // app not in toolkits
     [{ app: 'gmail', conta: 'ca aaa', rotulo: 'a1' }], [{ app: 'gmail', conta: 'ca_aaa', rotulo: 'Pessoal 1' }],
     [{ app: 'gmail', conta: 'ca_aaa', rotulo: 'a1', senha: 'x' }], [{ app: 'gmail', conta: 'ca_aaa' }], {}, 'gmail',
   ]) assert.throws(() => validarIntegracoes({ composio: { ...base, contas: ruim } }), /inválida/);
-  assert.throws(() => validarIntegracoes({ composio: { url: '${X}', tools: ['GMAIL_FETCH_EMAILS'], contas } }), /inválida/); // formato sem modo leitura
+  assert.throws(() => validarIntegracoes({ composio: { url: '${X}', tools: ['GMAIL_FETCH_EMAILS'], contas } }), /inválida/); // format without read mode
   assert.throws(() => validarIntegracoes({ outra: { url: '${X}', tools: ['x'], contas } }), /inválida/);
 });
 

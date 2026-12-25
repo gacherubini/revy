@@ -1,5 +1,5 @@
-// Port de test/criterios.test.mjs do sistema antigo, com nichos e listas de teste no lugar das constantes, mais a
-// leitura segura dos sites (buscarHtml, ehEnderecoPublico). Tudo aqui é dado falso.
+// Port of test/criterios.test.mjs of old system, with test niches and lists instead of constants, plus
+// safe site reading (buscarHtml, ehEnderecoPublico). All data fake here.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
@@ -17,7 +17,7 @@ import { validarNicho } from "./nichos.mjs";
 const zlib = createRequire(import.meta.url)("node:zlib");
 const fixture = fileURLToPath(new URL("./teste/gosom-amostra.csv", import.meta.url));
 
-// Os três nichos de WhatsApp do antigo, como dado (cada regex vira uma lista de um item).
+// Old three WhatsApp niches, as data (each regex becomes one-item list).
 const nicho = (slug, entra, corta) => ({ slug, nome: slug, canal: "whatsapp", buscas: [slug], cidades: [], entra: [entra], corta: [corta], link: null });
 const NICHOS = {
   moveis: nicho("moveis", "planejad|sob medida|marcen|cozinha|closet|dormit[óo]rio",
@@ -71,7 +71,7 @@ test("cada nicho tem as próprias categorias", () => {
   assert.equal(av("Floricultura", "Flor Sul", "vidracaria"), false);
 });
 
-// Passa no salvar (nenhum grupo repetido) e ainda assim leva anos num nome comprido: várias repetições seguidas.
+// Passes salvar (no repeated group) and still takes years on long name: several repetitions in a row.
 const PESADA = `${"\\w*".repeat(10)}!`;
 test("expressão pesada demais para no limite de tempo, com uma frase que diz o nicho", () => {
   const n = nicho("pesado", PESADA, "nunca");
@@ -284,7 +284,7 @@ test("ehEnderecoPublico recusa as outras faixas e o que não é IP", () => {
   for (const ip of ["100.128.0.1", "172.32.0.1", "1.1.1.1", "2606:4700::1111", "::ffff:8.8.8.8"]) assert.equal(ehEnderecoPublico(ip), true, ip);
 });
 
-// Servidor local que conta os acessos. `responder(req, res, n)` decide a resposta; o padrão é uma página curta.
+// Local server counting hits. `responder(req, res, n)` decides reply; default is a short page.
 async function servidorQueConta(t, responder = (_req, res) => res.end("<html>ok</html>")) {
   let n = 0;
   const s = createServer((req, res) => { n++; responder(req, res, n); });
@@ -293,7 +293,7 @@ async function servidorQueConta(t, responder = (_req, res) => res.end("<html>ok<
   return { porta: s.address().port, acessos: () => n };
 }
 
-// Resolve qualquer nome para 127.0.0.1, como se fosse público: só os testes usam.
+// Resolves any name to 127.0.0.1, as if public: only tests use.
 function falsoPublico(_host, opcoes, cb) {
   if (opcoes?.all) cb(null, [{ address: "127.0.0.1", family: 4 }]);
   else cb(null, "127.0.0.1", 4);
@@ -362,7 +362,7 @@ test("status de erro do site volta sem segunda tentativa", async (t) => {
   assert.equal(s.acessos(), 1);
 });
 
-// Troca a fábrica de descompressor do node:zlib (também no import de fila.mjs) por uma que guarda cada stream criado.
+// Swaps node:zlib decompressor factory (also on fila.mjs import) for one keeping each created stream.
 function espiarDescompressor(t, nome) {
   const descritor = Object.getOwnPropertyDescriptor(zlib, nome);
   const criados = [];

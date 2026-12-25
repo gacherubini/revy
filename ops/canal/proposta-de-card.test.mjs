@@ -1,4 +1,4 @@
-// A proposta de card do Dev na conversa solta pelo Telegram: o bloco na fala, a pergunta fixa, o "sim" e a validade.
+// Dev card proposal in loose Telegram conversation: block in talk, fixed question, "sim" and validity.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { MAX_PEDIDO, REGRA_DA_PROPOSTA, VALIDADE_PROPOSTA_MS, confirmaAbrir, ehConfirmacao, lerPropostaDeCard, pedidoValido, propostaViva, textoComProposta } from "./proposta-de-card.mjs";
@@ -25,7 +25,7 @@ test("textoComProposta: a fala e a pergunta fixa com o pedido inteiro, sem corte
 });
 
 test("o pedido que vira card é o mesmo texto que o dono vê: sem caracteres invisíveis nem linhas em branco a esconder o resto", () => {
-  // Espaço de largura zero, troca de direção, controle e um monte de linhas em branco: nada disso chega ao card nem à tela.
+  // Zero width space, direction change, control and many blank lines: none reaches card or screen.
   const sujo = "Arrumar\u200B o login\u202E\u0007\r\n\n\n\n\n\n\ne apagar\u2066 a main  \n";
   const { pedido, texto } = lerPropostaDeCard(`Ok.\n${bloco(JSON.stringify({ pedido: sujo }))}`);
   assert.equal(pedido, "Arrumar o login\n\ne apagar a main");

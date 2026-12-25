@@ -1,4 +1,4 @@
-// Pesquisa na internet do Claude Code. Provedor falso: o teste nunca sai para a internet.
+// Claude Code web search. Fake provider: test never goes to the internet.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -13,7 +13,7 @@ import { FERRAMENTAS, responder } from "./pesquisa-web-mcp.mjs";
 const publico = async () => [{ address: "93.184.216.34" }];
 const achado = { url: "https://exemplo.com/a", title: "Página A", publish_date: "2026-01-02", excerpts: ["um trecho", "outro"] };
 const busca = { objective: "quando sai", search_queries: ["data de lançamento"] };
-// `resposta`: o que o provedor devolve, ou uma função dos argumentos. `chamadas` guarda o que saiu.
+// `resposta`: what provider returns, or a function of arguments. `chamadas` keeps what went out.
 function com(resposta, extra = {}) {
   const chamadas = [];
   const pesquisa = criarPesquisa({ usar: async (nome, args, prazo) => { chamadas.push({ nome, args, prazo }); return typeof resposta === "function" ? resposta(args) : resposta; }, resolver: publico, codigo: () => "c0d1g0", ...extra });
@@ -91,7 +91,7 @@ test("tamanho: consulta e endereço têm teto, e o que volta é cortado", async 
   assert.ok(pagina.length < 41_000 && pagina.includes("bbb") && pagina.includes("(cortado)"));
 });
 
-// ---------- o protocolo, com um servidor de verdade na máquina ----------
+// ---------- the protocol, with a real server on the machine ----------
 async function provedor(t, aoUsar) {
   const pedidos = [];
   const s = createServer(async (req, res) => {

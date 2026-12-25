@@ -1,5 +1,5 @@
-// A decisão do "Age sozinho" (autonomia.mjs) pela porta dos dois motores (avaliarChamada). O agente é inventado: a regra não conhece
-// nome de agente nem de modelo. O que cada ação é (dinheiro, apagar, acesso) está em tres-casos.test.mjs.
+// The "Acts on its own" decision (autonomia.mjs) by the door of both engines (avaliarChamada). The agent is invented: the rule knows no
+// agent or model name. What each action is (money, delete, access) is in tres-casos.test.mjs.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -24,7 +24,7 @@ const TODOS = { [AG]: { nome: "Zq" }, "outro-9": { nome: "Outro" }, revy: {} };
 const CONTA = { id: "ca_pessoal", apelido: "Pessoal" };
 const SCRIPT = { titulo: "Rodar", onde: "x", detalhes: [] };
 
-// `ligados` e `sempre`: o que o dono já deixou.
+// `ligados` and `sempre`: what the owner already allowed.
 async function avaliar({ entrada = `ana--${AG}`, tool = EMAIL, params = { recipient_email: "novo@z.com" }, agentes = () => TODOS, ligados = [AG], sempre = [], banco = null, pessoas = PESSOAS, conta = CONTA, quemEspera, daRotina, extra = {} } = {}) {
   const reg = registroEmMemoria(), b = banco ?? emMemoria();
   if (!banco) {
@@ -117,7 +117,7 @@ test("a dica do app no login direto chega ao gancho pelo disco", async (t) => {
   assert.equal(dica("zq__acao_outra"), null); assert.equal(dica("sumiu__acao_x"), null); assert.equal(dica(EMAIL), null);
 });
 
-// ---- o cartão e o registro ----
+// ---- the card and record ----
 test("passo da conversa: diz para quem foi, sem id de arquivo; o registro guarda todo destino", () => {
   assert.equal(alvoDaAcao("composio__GMAIL_SEND_EMAIL", { recipient_email: "maria@x.com", subject: "Orçamento" }), "maria@x.com · Orçamento");
   assert.equal(alvoDaAcao("composio__GITHUB_CREATE_AN_ISSUE", { owner: "zq", repo: "site", title: "Erro" }), "zq/site · Erro");
@@ -182,7 +182,7 @@ test('"sempre deixar" no canal: decide e avisa quem grava; no pedido que não of
   }
 });
 
-// ---- quem muda ----
+// ---- who changes ----
 const FICHA = { nome: "Zq Sete", personagem: "ideias", faz: "Testa.", instrucoes: "", contas: [] };
 function raizNova(t) { const raiz = mkdtempSync(join(tmpdir(), "autonomia-")); t.after(() => rmSync(raiz, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 })); for (const p of ["config", "estado"]) mkdirSync(join(raiz, p)); return raiz; }
 const frase = (a) => a;
@@ -198,7 +198,7 @@ async function quemMuda(t, banco) {
   assert.equal((await tela()).autonomia, "pergunta");
   const arquivo = antes();
   assert.deepEqual(await m({ autonomia: "sozinho" }), { id, autonomia: "sozinho" });
-  await m({ autonomia: "sozinho" }); // de novo: nada muda, nada avisa
+  await m({ autonomia: "sozinho" }); // again: nothing changes, nothing warns
   assert.equal((await tela()).autonomia, "sozinho"); assert.equal((await tela("revy")).autonomia, "pergunta", "um agente por vez");
   await liberarSempre({ raiz, banco, por, pedido: { agente: `ana--${id}`, sempre: true, conta: { id: "ca_1", apelido: "Pessoal" } }, acao: nomeDaAcao(EMAIL), frase: "mandar um e-mail pelo Gmail" });
   assert.equal(antes(), arquivo, "nada disso vai para config/agentes.json");
@@ -213,8 +213,8 @@ async function quemMuda(t, banco) {
   assert.ok(avisos.every((a) => a.texto.includes("Quem mudou: ana") && a.agente === id));
   assert.deepEqual((await banco.historico(id)).map((h) => [h.mudanca, h.por]).reverse(), [["ligou", "ana"], ["sempre", "ana"], ["voltou-a-perguntar", "ana"], ["desligou", "ana"]]);
   for (const ruim of ["__proto__", "sumiu", ["a", "b"], "todos"]) await assert.rejects(mudarAutonomia({ raiz, banco, por, id: ruim, autonomia: "sozinho", conferirSenha }));
-  // Apagado e criado de novo com o mesmo nome: o id é outro. Posto de volta à mão no arquivo com o id antigo, também não herda, mesmo
-  // que o banco não tenha sido limpo.
+  // Deleted and recreated with the same name: the id is another. Put back by hand in the file with the old id, it does not inherit either, even
+  // if the database was not cleaned.
   await m({ autonomia: "sozinho" }); apagarAgente(raiz, id);
   const { id: outro } = criarAgente(raiz, FICHA, 2); assert.equal(outro, `${id}-2`); assert.equal((await tela(outro)).autonomia, "pergunta");
   const { agentes: { [outro]: ficha, ...agentes }, ...resto } = JSON.parse(antes());

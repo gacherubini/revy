@@ -65,7 +65,7 @@ test("aplicarConteudo troca só o texto do corpo, escapa, reordena e esconde se�
   assert.ok(!out.includes("srcset"));
   assert.ok(out.includes('<link href="https://fonts.googleapis.com/css2?family=Fraunces&amp;display=block" rel="stylesheet"><style>:root{--accent:#aa0000;--serif:\'Fraunces\', serif}</style></head>'));
   assert.ok(out.includes("<title>Travessa</title>"), "head não muda");
-  // Reordenar põe a seção de volta na ordem pedida
+  // Reordering puts section back in requested order
   const r = aplicarConteudo(HTML, validarConteudo({ secoes: ["hero", "manifesto", "condicoes"] }));
   assert.ok(r.indexOf('class="manifesto"') < r.indexOf('id="condicoes"'));
   assert.equal(aplicarConteudo(HTML, null), HTML);

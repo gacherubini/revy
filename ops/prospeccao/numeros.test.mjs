@@ -1,5 +1,5 @@
-// Os números por nicho: taxa de resposta só com quem conversou (escreveu depois da nossa segunda mensagem), etapas alcançadas (pelo histórico e inferidas), filtro de data e
-// a quebra por cidade/grupo. Sem texto de lead na saída.
+// Numbers per niche: reply rate only with who talked (wrote after our second message), stages reached (by history and inferred), date filter and
+// breakdown by city/group. No lead text in output.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { bancoDeTeste, semBanco } from "../testes/banco-teste.mjs";
@@ -32,8 +32,8 @@ const envio = (banco, leadId, nichoSlug, tipo, estado, quando, motivo = null) =>
   "insert into prospeccao_envios (agente, canal, lead, tipo, nicho, estado, motivo, criado, enviado_em) values ('vendas', 'whatsapp', $1, $2, $3, $4, $5, $6, $7)",
   [leadId, tipo, nichoSlug, estado, motivo, iso(quando), estado === "enviado" ? iso(quando) : null]);
 
-// marmoraria (ativo): 4 abordados há 2 dias; 2 pessoas, 1 automática, 1 sem resposta depois do lembrete; 2 ainda na fila.
-// moveis (pausado): 2 abordados há 20 dias (1 pessoa, legado sem resposta_de, em negociando; 1 perdido) e 1 há 2 dias (sem resposta).
+// marmoraria (active): 4 approached 2 days ago; 2 people, 1 automatic, 1 no reply after reminder; 2 still queued.
+// moveis (paused): 2 approached 20 days ago (1 person, legacy without resposta_de, negociando; 1 perdido) and 1 2 days ago (no reply).
 async function montar(banco) {
   await salvarNicho(banco, { agente: "vendas", nicho: nicho("marmoraria"), estado: "ativo" });
   await salvarNicho(banco, { agente: "vendas", nicho: nicho("moveis"), estado: "pausado" });
@@ -45,7 +45,7 @@ async function montar(banco) {
   const m2 = await lead(banco, { nicho: "marmoraria", cidade: "Esteio", grupo: "site-fraco", etapa: "negociando", abordadaEm: iso(ab), respostaDe: "gente", aguardandoDono: { tipo: "interesse", desde: iso(ab + DIA), motivo: "fechar" } });
   await conversa(banco, m2, [[true, ab], [false, ab + 90 * 60000]]);
   await envio(banco, m2, "marmoraria", "abertura", "enviado", ab);
-  // Histórico novo: passou por viu-exemplo antes de negociar.
+  // New history: went through viu-exemplo before negotiating.
   await banco.consultar("insert into prospeccao_eventos (agente, lead, tipo, dados) values ('vendas', $1, 'etapa', $2)", [m2, JSON.stringify({ de: "respondeu", para: "viu-exemplo" })]);
   const m3 = await lead(banco, { nicho: "marmoraria", etapa: "abordada", abordadaEm: iso(ab), respostaDe: "automatica", ultimaDelaEm: iso(ab + 1000) });
   await conversa(banco, m3, [[true, ab], [false, ab + 1000]]);
@@ -65,10 +65,10 @@ async function montar(banco) {
   const v3 = await lead(banco, { nicho: "moveis", etapa: "abordada", abordadaEm: iso(ab) });
   await envio(banco, v3, "moveis", "abertura", "enviado", ab);
   await lead(banco, { nicho: "moveis", etapa: "perdido", motivoPerda: "nota baixa" });
-  // Legado perdido sem abordada_em, mas ela escreveu: foi abordado (e não conta no filtro de data).
+  // Legacy lost without abordada_em, but they wrote: was approached (and not counted in date filter).
   const v4 = await lead(banco, { nicho: "moveis", etapa: "perdido", motivoPerda: "sem interesse", ultimaDelaEm: iso(velho + DIA) });
   await conversa(banco, v4, [[false, velho + DIA]]);
-  // Outro agente não entra.
+  // Another agent does not enter.
   await inserirLead(banco, { agente: "outro", canal: "whatsapp", nicho: "marmoraria", nome: "X", etapa: "abordada", abordadaEm: iso(ab) });
 }
 
@@ -174,17 +174,17 @@ test("numeros: conversou é escrever depois da nossa segunda; automática e uma 
     for (const [tipo, quando] of envios) await envio(banco, id, "vidracaria", tipo, "enviado", quando);
     return id;
   };
-  // Só a resposta automática (uma rajada) e a nossa resposta depois: não conversou.
+  // Only automatic reply (one burst) and our reply after: did not talk.
   await novo({}, [[false, ab + S], [true, ab + 300 * S]]);
-  // Respondeu depois da nossa segunda (a nossa só está em prospeccao_envios): conversou.
+  // Answered after our second (ours only in prospeccao_envios): talked.
   await novo({}, [[false, ab + 600 * S], [false, ab + 1200 * S]], [["resposta", ab + 720 * S]]);
-  // Marcada automática, mas escreveu de novo depois da nossa segunda: alguém assumiu, conversou.
+  // Marked automatic, but wrote again after our second: someone took over, talked.
   await novo({ respostaDe: "automatica" }, [[false, ab + 2 * S], [true, ab + 300 * S], [false, ab + 7200 * S]]);
-  // Marcada gente sem a nossa segunda: o agente julgou, conversou.
+  // Marked person without our second: agent judged, talked.
   await novo({ respostaDe: "gente" }, [[false, ab + 3600 * S]]);
-  // Rajada de 3 em até 60 s, com a nossa resposta rápida no meio: uma rajada só, não conversou.
+  // Burst of 3 within 60 s, with our quick reply in middle: one burst, did not talk.
   await novo({}, [[false, ab + S], [false, ab + 30 * S], [false, ab + 80 * S]], [["resposta", ab + 20 * S]]);
-  // O lembrete não é a nossa segunda: a automática que dispara de novo nele não conta.
+  // Reminder is not our second: automatic firing again on it does not count.
   const lem = await novo({ etapa: "abordada" }, [[false, ab + S], [true, ab + DIA, "lembrete-1"], [false, ab + DIA + 5 * S]]);
   await banco.consultar(
     "insert into prospeccao_envios (agente, canal, lead, tipo, nicho, estado, criado, enviado_em, msg_id) values ('vendas', 'whatsapp', $1, 'lembrete', 'vidracaria', 'enviado', $2, $2, 'lembrete-1')",

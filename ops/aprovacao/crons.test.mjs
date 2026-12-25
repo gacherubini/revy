@@ -18,7 +18,7 @@ const ERRO = /horário inválido: use os 5 campos do cron, por exemplo "0 8 \* \
 const MIN = 60 * 1000;
 const SIM = () => true;
 
-// Um repositório git vazio: o estado da rodada mora no git-dir dele.
+// An empty git repository: the round state lives in its git-dir.
 function repo() {
   const r = mkdtempSync(join(tmpdir(), "crons-"));
   execFileSync("git", ["init", "-q", r]);
@@ -58,7 +58,7 @@ test("casa: lista, faixa e passo", () => {
   assert.equal(casa("25-35 8 * * *", d), true);
   assert.equal(casa("*/15 8 * * *", d), true);
   assert.equal(casa("*/20 8 * * *", d), false);
-  assert.equal(casa("10-40/20 8 * * *", d), true); // 10 e 30
+  assert.equal(casa("10-40/20 8 * * *", d), true); // 10 and 30
 });
 
 test("casa: domingo é 0 e 7", () => {
@@ -70,8 +70,8 @@ test("casa: domingo é 0 e 7", () => {
 
 test("casa: dia do mês e dia da semana restritos, basta um", () => {
   const segunda12 = new Date("2026-10-12T11:00:00Z");
-  assert.equal(casa("0 8 12 * 3", segunda12), true); // dia casa, semana não
-  assert.equal(casa("0 8 5 * 1", segunda12), true); // semana casa, dia não
+  assert.equal(casa("0 8 12 * 3", segunda12), true); // day matches, week does not
+  assert.equal(casa("0 8 5 * 1", segunda12), true); // week matches, day does not
   assert.equal(casa("0 8 5 * 3", segunda12), false);
   assert.equal(casa("0 8 12 * *", segunda12), true);
   assert.equal(casa("0 8 5 * *", segunda12), false);
@@ -83,7 +83,7 @@ test("devidos: dentro e fora da janela, cada cron uma vez só", () => {
   const desde = Date.parse("2026-10-12T10:58:00Z");
   const ate = Date.parse("2026-10-12T11:02:00Z");
   assert.deepEqual(devidos([a, b], desde, ate).map((c) => c.id), ["a", "b"]);
-  // (desde, ate]: o minuto de desde não conta, o de ate conta
+  // (since, until]: since minute does not count, until does
   assert.deepEqual(devidos([a], Date.parse("2026-10-12T11:00:00Z"), ate), []);
   assert.deepEqual(devidos([a], desde, Date.parse("2026-10-12T11:00:00Z")).map((c) => c.id), ["a"]);
   assert.deepEqual(devidos([a], Date.parse("2026-10-12T11:00:30Z"), ate), []);
@@ -91,9 +91,9 @@ test("devidos: dentro e fora da janela, cada cron uma vez só", () => {
 
 test("devidos: só os últimos 60 minutos contam", () => {
   const a = cron({ horario: "0 8 * * *" });
-  const ate = Date.parse("2026-10-12T12:30:00Z"); // 09:30; as 08:00 foi há 90 min
+  const ate = Date.parse("2026-10-12T12:30:00Z"); // 09:30; 08:00 was 90 min ago
   assert.deepEqual(devidos([a], ate - 3 * 60 * MIN, ate), []);
-  const b = cron({ horario: "45 8 * * *" }); // 11:45Z, dentro dos 60 min
+  const b = cron({ horario: "45 8 * * *" }); // 11:45Z, within 60 min
   assert.equal(devidos([b], ate - 3 * 60 * MIN, ate).length, 1);
 });
 
@@ -116,7 +116,7 @@ test("removerCron tira o item e lança se não existe", () => {
 });
 
 const T0 = Date.parse("2026-10-12T10:30:00Z");
-const T1 = Date.parse("2026-10-12T11:00:00Z"); // 08:00 em São Paulo
+const T1 = Date.parse("2026-10-12T11:00:00Z"); // 08:00 in São Paulo
 
 test("rodarDevidos: primeira rodada só grava o instante", async () => {
   const r = repo();
@@ -146,7 +146,7 @@ test("rodarDevidos: cron devido roda como a pessoa e entrega a ela por padrão",
   assert.deepEqual(envios, [["bia", "  42 horas  "]]);
   assert.equal(res.rodados.length, 1);
   assert.equal(JSON.parse(readFileSync(join(r, ".git/brain-crons-estado.json"), "utf8")).ultimaRodada, T1);
-  // sem repetir na rodada seguinte
+  // without repeating on the next round
   await rodarDevidos({ raiz: r, cadastrada: SIM, agora: T1 + MIN, perguntar: async () => { throw new Error("repetiu"); }, enviar: async () => {} });
 });
 
@@ -204,7 +204,7 @@ test("rodarDevidos: cron que lança não impede os outros e vai para o log", asy
   assert.equal(res.falhas[0].id, "ruim");
   assert.match(res.falhas[0].erro, /gateway caiu/);
   assert.ok(log(r).some((l) => l.id === "ruim" && /consulta ao gateway falhou/.test(l.erro)));
-  // O plugin não viu nada: a linha da tela Monitor sai daqui.
+  // The plugin saw nothing: the Monitor screen line comes from here.
   assert.deepEqual(turnos.linhas.map((l) => [l.canal, l.rotina, l.pessoa, l.resultado]), [["rotina", "ruim", "ana", "falhou"]]);
 });
 
@@ -274,7 +274,7 @@ test("rodarDevidos: rodadas sem crons mantêm o estado; cron aprovado depois rod
   const nunca = async () => { throw new Error("não devia"); };
   await rodarDevidos({ raiz: r, agora: T0, perguntar: nunca });
   await rodarDevidos({ raiz: r, agora: T0 + 20 * MIN, perguntar: nunca });
-  // aprovados às 08:10 locais (11:10Z): "5 8" é de antes da aprovação, "15 8" é de depois
+  // approved at 08:10 local (11:10Z): "5 8" is before approval, "15 8" after
   gravar(r, [cron({ id: "antes", horario: "5 8 * * *", aprovadoEm: "2026-10-12T11:10:00.000Z" }), cron({ id: "depois", horario: "15 8 * * *", aprovadoEm: "2026-10-12T11:10:00.000Z" })]);
   const res = await rodarDevidos({ raiz: r, agora: Date.parse("2026-10-12T11:20:00Z"), cadastrada: SIM, perguntar: async () => "NADA A ENVIAR" });
   assert.deepEqual(res.rodados.map((x) => x.id), ["depois"]);
@@ -305,7 +305,7 @@ test("rodarDevidos: lembrete com resposta vazia ou NADA A ENVIAR ainda entrega o
 });
 
 test("rodarDevidos: lembrete de dia e mês fixos sai da lista depois de entregue; o recorrente e o que falhou ficam", async () => {
-  // 12/10 às 08:00 em São Paulo (T1). Antes, o lembrete ficava e voltaria a disparar no ano seguinte (VPS, 03/12/2026).
+  // 12/10 at 08:00 in São Paulo (T1). Before, the reminder stayed and would fire again next year (VPS, 03/12/2026).
   const r = repo();
   const unico = cron({ id: "u1", horario: "0 8 12 10 *", pedido: "Lembrete: ligar pro dentista" });
   const semanal = cron({ id: "s1", horario: "0 8 * * 1", pedido: "Lembrete: regar as plantas" });
@@ -377,7 +377,7 @@ test("lerCrons ignora entrada que não é objeto", () => {
   assert.deepEqual(lerCrons(r).map((c) => c.id), ["a"]);
 });
 
-// Um projeto mínimo no disco, como ops/empresa/projetos.mjs espera achar em Projects/<slug>/.
+// A minimal project on disk, as ops/empresa/projetos.mjs expects to find in Projects/<slug>/.
 function projeto(r, extra = {}) {
   mkdirSync(join(r, "Projects/obra-alfa"), { recursive: true });
   writeFileSync(join(r, "Projects/obra-alfa/projeto.json"), JSON.stringify({ nome: "Obra Alfa", obra: null, colaboradores: [], skills: [], ...extra }));
@@ -547,7 +547,7 @@ test("rodarDevidos: rotina de quem não é dono entrega, mas não vai para o sin
   assert.equal(lerAvisos(r).avisos.length, 0);
 });
 
-// Rotina do primeiro cliente: nos outros workspaces o teste é pulado.
+// First client routine: skipped on other workspaces.
 test("config/crons.json: rotina-trabalho às 9h só de segunda a sexta, no tópico Rotinas", { skip: !lerCrons(raizDoWorkspace()).some((x) => x.id === "rotina-trabalho") && "rotina de outro cliente" }, () => {
   const raiz = raizDoWorkspace();
   const c = lerCrons(raiz).find((x) => x.id === "rotina-trabalho");
@@ -556,8 +556,8 @@ test("config/crons.json: rotina-trabalho às 9h só de segunda a sexta, no tópi
   assert.equal(validarHorario(c.horario), "0 9 * * 1-5");
   assert.deepEqual(c.enviaPara, ["rotinas"]);
   assert.match(c.pedido, /Skills\/rotina-trabalho\/SKILL\.md/);
-  assert.equal(casa(c.horario, new Date("2026-12-01T12:00:00Z")), true); // ter 09:00 SP
-  assert.equal(casa(c.horario, new Date("2026-12-05T12:00:00Z")), false); // sáb 09:00 SP
+  assert.equal(casa(c.horario, new Date("2026-12-01T12:00:00Z")), true); // Tue 09:00 SP
+  assert.equal(casa(c.horario, new Date("2026-12-05T12:00:00Z")), false); // Sat 09:00 SP
 });
 
 test("rotinaLigada: só ligada false desliga; eDeUmaVez: lembrete de data fixa", () => {
@@ -605,24 +605,24 @@ test("rodarDevidos: a adiada da rodada anterior que foi desligada não roda", as
 });
 
 test("execucoesDoDia: cada minuto do dia de São Paulo em que o horário casa, igual ao casa()", () => {
-  const agora = Date.parse("2026-12-07T15:00:00Z"); // segunda, 12:00 em São Paulo
-  const inicio = Date.parse("2026-12-07T03:00:00Z"); // 00:00 em São Paulo
+  const agora = Date.parse("2026-12-07T15:00:00Z"); // Monday, 12:00 in São Paulo
+  const inicio = Date.parse("2026-12-07T03:00:00Z"); // 00:00 in São Paulo
   for (const h of ["0 9 * * 1-5", "0 18 * * *", "*/30 * * * *", "15 8,12 * * 1", "0 9 * * 6", "59 23 7 12 *", "0 0 * * *", "0 9 * * 0,7"]) {
     const esperado = [];
     for (let i = 0; i < 1440; i++) { const t = inicio + i * MIN; if (casa(h, new Date(t))) esperado.push(new Date(t).toISOString()); }
     assert.deepEqual(execucoesDoDia(h, agora), esperado, h);
   }
-  assert.deepEqual(execucoesDoDia("0 9 * * 1-5", Date.parse("2026-12-05T15:00:00Z")), []); // sábado
-  // 23:30 de segunda em São Paulo já é terça em UTC: o dia é a segunda.
+  assert.deepEqual(execucoesDoDia("0 9 * * 1-5", Date.parse("2026-12-05T15:00:00Z")), []); // Saturday
+  // 23:30 Monday in São Paulo is already Tuesday in UTC: the day is Monday.
   assert.deepEqual(execucoesDoDia("0 0 * * *", Date.parse("2026-12-08T02:30:00Z")), ["2026-12-07T03:00:00.000Z"]);
-  assert.deepEqual(execucoesDoDia("0 9 * * 0,7", Date.parse("2026-12-06T15:00:00Z")), ["2026-12-06T12:00:00.000Z"]); // domingo como 0 e 7, uma vez só
-  // Lembrete de uma vez: só no dia dele; "a cada N" sem regra própria.
+  assert.deepEqual(execucoesDoDia("0 9 * * 0,7", Date.parse("2026-12-06T15:00:00Z")), ["2026-12-06T12:00:00.000Z"]); // Sunday as 0 and 7, once only
+  // One-time reminder: only on its day; "every N" has no own rule.
   assert.deepEqual(execucoesDoDia("30 14 7 12 *", Date.parse("2026-12-08T15:00:00Z")), []);
   assert.equal(execucoesDoDia("*/30 * * * *", agora).length, 48);
-  // Dia do mês e da semana restritos: basta um (dia 1 ou sexta).
-  assert.deepEqual(execucoesDoDia("0 9 1 * 5", Date.parse("2026-12-04T15:00:00Z")), ["2026-12-04T12:00:00.000Z"]); // sexta, 4 dez
-  assert.deepEqual(execucoesDoDia("0 9 1 * 5", Date.parse("2026-12-01T15:00:00Z")), ["2026-12-01T12:00:00.000Z"]); // terça, dia 1
-  assert.deepEqual(execucoesDoDia("0 9 1 * 5", agora), []); // segunda, 7 dez
+  // Day of month and week restricted: one suffices (day 1 or Friday).
+  assert.deepEqual(execucoesDoDia("0 9 1 * 5", Date.parse("2026-12-04T15:00:00Z")), ["2026-12-04T12:00:00.000Z"]); // Friday, 4 Dec
+  assert.deepEqual(execucoesDoDia("0 9 1 * 5", Date.parse("2026-12-01T15:00:00Z")), ["2026-12-01T12:00:00.000Z"]); // Tuesday, day 1
+  assert.deepEqual(execucoesDoDia("0 9 1 * 5", agora), []); // Monday, 7 Dec
   assert.throws(() => execucoesDoDia("lixo", agora), ERRO);
 });
 
@@ -636,7 +636,7 @@ test("CLI listar: rotina desligada ganha a coluna desligada; a ligada sai como a
   assert.equal(b, ["b", "0 8 * * *", "ana", "ana", "resumir as horas", "desligada"].join("\t"));
 });
 
-// ---- rotina por agente ----
+// ---- routine per agent ----
 function comAgentes(r, agentes = { financas: {} }, pessoas = { gustavo: { dono: true }, ana: {} }) {
   mkdirSync(dirname(arquivoPessoas(r)), { recursive: true });
   writeFileSync(arquivoPessoas(r), JSON.stringify(pessoas));
@@ -788,8 +788,8 @@ test("rotina que passa do tempo registra 'passou do tempo', não falha do gatewa
   assert.ok(log(r).some((l) => l.id === "lenta" && l.erro === "passou do tempo e foi cortada"));
 });
 
-// A rodada é morta (reinício do servidor) com a primeira rotina no ar: as outras duas não podem sumir, e a que estava no meio
-// pode já ter mandado mensagem, então não repete.
+// The round is killed (server restart) with the first routine live: the other two cannot vanish, and the one midway
+// may have already sent a message, so does not repeat.
 test("rodarDevidos: rodada morta no meio: as que faltavam rodam na próxima e a que estava no ar vira falha com aviso, sem repetir", async () => {
   const r = repo();
   gravar(r, [cron({ id: "c1", nome: "Primeira" }), cron({ id: "c2" }), cron({ id: "c3" })]);
@@ -816,7 +816,7 @@ test("rodarDevidos: rotina cuja hora passou com o servidor parado não roda atra
   ]);
   await rodarDevidos({ raiz: r, cadastrada: SIM, agora: T0, perguntar: async () => "" });
   const rodaram = [];
-  const volta = T1 + 90 * MIN; // 09:30: a das 08:00 passou da janela de uma hora, a das 09:00 não
+  const volta = T1 + 90 * MIN; // 09:30: the 08:00 one passed the one-hour window, the 09:00 one not
   const res = await rodarDevidos({ raiz: r, cadastrada: SIM, agora: volta, perguntar: async () => "oi", enviar: async () => {}, rotinas: { marcar: async (_, c) => { rodaram.push(c.id); }, encerrar: async () => {} } });
   assert.deepEqual(rodaram, ["c5"]);
   assert.deepEqual(res.falhas.map((f) => [f.id, f.causa]), [["c1", "não rodou, o servidor estava parado"]]);

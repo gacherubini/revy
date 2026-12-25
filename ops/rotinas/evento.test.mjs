@@ -62,7 +62,7 @@ test("executor: sem campo é agente; o claude-code vem normalizado", () => {
   assert.throws(() => validarExecutor("/raiz", { tipo: "agente", x: 1 }, "ana"));
 });
 
-// Raiz com contasClaude ligado, a conta "trabalho", um dono e um colaborador.
+// Root with contasClaude on, account "trabalho", an owner and a collaborator.
 function raizCom({ contas = true } = {}) {
   const r = mkdtempSync(join(tmpdir(), "evento-"));
   mkdirSync(join(r, "config"), { recursive: true });
@@ -85,7 +85,7 @@ test("conta precisa existir em contas-claude", () => {
   assert.throws(() => validarExecutor(r, cc(undefined, "a/b"), "dono1"), /conta/);
   assert.throws(() => validarExecutor(r, cc("../x", "a/b"), "dono1"), /conta/);
   assert.deepEqual(validarExecutor(r, cc("trabalho", "a/b"), "dono1"), cc("trabalho", "a/b"));
-  // com contasClaude desligado só a pessoal existe
+  // with contasClaude off only personal exists
   const off = raizCom({ contas: false });
   assert.throws(() => validarExecutor(off, cc("trabalho", "a/b"), "dono1"), /conta/);
   assert.deepEqual(validarExecutor(off, cc("pessoal", "a/b"), "dono1"), cc("pessoal", "a/b"));
@@ -167,7 +167,7 @@ test("descreverEntrega: review ou só o texto final", () => {
   assert.equal(descreverEntrega({}), "Entrega: o texto final da rotina");
 });
 
-// brain-mcp.mjs por stdio, como os testes da pasta da empresa.
+// brain-mcp.mjs over stdio, like company folder tests.
 function servidorMcp(r, pessoa) {
   const p = spawn(process.execPath, [join(import.meta.dirname, "..", "empresa", "brain-mcp.mjs")], {
     env: { ...process.env, BRAIN_RAIZ: r, BRAIN_PESSOA: pessoa },

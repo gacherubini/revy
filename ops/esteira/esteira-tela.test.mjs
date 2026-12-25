@@ -1,4 +1,4 @@
-// O Design desenha sem navegador: o motor fotografa a tela e retoma a sessão uma vez para ele conferir.
+// Design draws without browser: engine photographs screen and resumes session once for it to check.
 import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -32,7 +32,7 @@ test("Design fechado: fotografa, retoma a mesma sessão uma vez com as fotos e r
   assert.ok(doDesign[1].texto.includes(join(pasta, "telas", "inicio-desktop.png")));
   assert.ok(doDesign[1].texto.includes(join(pasta, "telas", "inicio-celular.png")));
   assert.match(doDesign[1].texto, /Abra cada foto com Read/);
-  // A segunda foto é só para o QA: não abre outra conferência.
+  // The second photo is only for QA: opens no other check.
   assert.equal(cam.fotos.length, 2);
   assert.deepEqual((await tipos(banco, card.numero, "viu-a-tela")).map((e) => [e.dados.arquivos, e.dados.final === true]),
     [[["inicio-desktop.png", "inicio-celular.png"], false], [["inicio-desktop.png", "inicio-celular.png"], true]]);
@@ -61,7 +61,7 @@ test("Painel que reinicia no meio da conferência não a repete", { skip: semBan
   const banco = await bancoDeTeste(t, { migrado: true });
   const cam = camera();
   let n = 0;
-  // A segunda rodada do Design (a conferência) nunca termina: o painel "cai" nela.
+  // The second Design run (the check) never ends: the dashboard "crashes" in it.
   const m = montar(t, banco, { rodar: { ...comTela(true), design: (o) => (++n === 1 ? tela("Relatórios")(o) : new Promise(() => {})) }, fotografar: cam.fotografar });
   const card = await m.esteira.criarCard(PEDIDO);
   await ate(() => n === 2);

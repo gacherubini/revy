@@ -57,7 +57,7 @@ test("a receita fica por repo, fora da pasta do card", (t) => {
   doCard(raiz, 3, BOA); guardarReceita({ raiz, card: card(3) });
   rmSync(join(raiz, "estado/esteira"), { recursive: true });
   assert.deepEqual(receitaDoRepo(raiz, "acme/loja"), { ...BOA, numero: 3 });
-  // Um card que não abre no navegador, ou que não deixou receita, não apaga a que já serve.
+  // A card that does not open in the browser, or left no recipe, does not erase the one that serves.
   doCard(raiz, 4, { abre: false }); assert.equal(guardarReceita({ raiz, card: card(4) }).numero, 3);
   assert.equal(guardarReceita({ raiz, card: card(5) }).numero, 3);
   doCard(raiz, 6, { comando: "make up" }); assert.equal(guardarReceita({ raiz, card: card(6) }).comando, "make up");

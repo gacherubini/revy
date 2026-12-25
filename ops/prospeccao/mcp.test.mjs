@@ -1,4 +1,4 @@
-// Token por execução do MCP da prospecção: vale só enquanto a execução está `rodando`, e só o hash fica no banco.
+// Token per run of prospecting MCP: counts only while run is `rodando`, only hash in database.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { bancoDeTeste, semBanco } from "../testes/banco-teste.mjs";

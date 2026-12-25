@@ -1,6 +1,6 @@
-// Trace do painel pelo gateway: o plugin grava, além dos passos, uma linha `modelo` por volta do modelo (llm_input até
-// llm_output, com os tokens do usage da resposta), o `desde` no fim de cada tool e o `resumo` antes do `fim`.
-// Mesmo molde de whatsapp.test.mjs: um subprocesso registra o plugin com uma api de mentira.
+// Dashboard Trace via gateway: besides steps, the plugin writes a `modelo` line per model turn (llm_input to
+// llm_output, with reply usage tokens), `desde` at end of each tool and `resumo` before `fim`.
+// Same mold as whatsapp.test.mjs: a subprocess registers the plugin with a fake api.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -50,8 +50,8 @@ test("turno no gateway: inicio, modelo por volta, desde no fim da tool, resumo e
   assert.ok(resumo.ms >= 0);
 });
 
-// "oi" ao DeepSeek (opencode-go) de um agente que só existe aqui: sem ferramenta, a resposta não traz usage e o llm_output
-// traz o da tentativa. O turno sai com a chamada medida, o resumo e o fim, sem nada por nome de agente ou de modelo.
+// "hi" to DeepSeek (opencode-go) from an agent existing only here: without tool, the reply brings no usage and llm_output
+// brings the attempt's. The turn goes with the measured call, summary and end, nothing by agent or model name.
 test("oi sem ferramenta, agente novo: inicio, a chamada com tempo e tokens do llm_output, resumo e fim", (t) => {
   const ws = mkdtempSync(join(tmpdir(), "plugin-trace-oi-"));
   t.after(() => rmSync(ws, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
@@ -83,8 +83,8 @@ test("oi sem ferramenta, agente novo: inicio, a chamada com tempo e tokens do ll
   assert.deepEqual([resumo.chamadas, resumo.ferramentas, resumo.entrada, resumo.saida, resumo.cacheLido], [1, 0, 40, 12, 15000]);
 });
 
-// Ordem do OpenClaw 2026.9.6 (a da VPS): o agent_end sai ANTES do llm_output da mesma tentativa. O arquivo real de 19 dez
-// tinha inicio, modelo inicio, resumo e fim, sem o fim da chamada: o agent_end apagava o medidor antes do llm_output.
+// OpenClaw 2026.9.6 order (the VPS's): agent_end fires BEFORE llm_output of the same attempt. The real 19 Dec file
+// had start, model start, summary and end, without call end: agent_end erased the meter before llm_output.
 function rodarPlugin(t, passos, { espera = 300, comPensamento = false } = {}) {
   const ws = mkdtempSync(join(tmpdir(), "plugin-trace-ordem-"));
   t.after(() => rmSync(ws, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
@@ -132,7 +132,7 @@ test("turno seguinte antes do relógio: o anterior fecha primeiro, cada um com o
   assert.deepEqual(eventos.map((e) => [e.tipo, e.fase ?? null]), [["inicio", null], ["modelo", "inicio"], ["modelo", "fim"], ["resumo", null], ["fim", null], ["inicio", null], ["modelo", "inicio"], ["modelo", "fim"], ["resumo", null], ["fim", null]]);
 });
 
-// Raciocínio Alto/Máximo do DeepSeek: o chat para de ler no `fim`, então o pensamento tem de sair antes dele.
+// DeepSeek High/Max reasoning: chat stops reading on `fim`, so the thought must go out before.
 test("ordem da VPS com pensamento: o pensamento é gravado depois do fim da chamada e antes do resumo e do fim", (t) => {
   const saida = { lastAssistant: { content: [{ type: "thinking", thinking: "Pensando no pedido" }, { type: "text", text: "Oi!" }] }, usage: { input: 3, output: 25 } };
   const eventos = rodarPlugin(t, [["llm_input", CTX], ["agent_end", CTX, { success: true, messages: [] }], ["llm_output", CTX, saida]], { comPensamento: true });

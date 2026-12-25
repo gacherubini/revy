@@ -14,7 +14,7 @@ import { temporarioDe } from "../comum/util.mjs";
 const git = (cwd, ...args) => execFileSync("git", args, { cwd, encoding: "utf8", env: { ...process.env, GIT_TERMINAL_PROMPT: "0" } }).trim();
 const escrever = (raiz, rel, texto) => { mkdirSync(dirname(join(raiz, rel)), { recursive: true }); writeFileSync(join(raiz, rel), texto); };
 
-// Um brain de mentira com o formato das entradas de verdade.
+// A fake brain with real entry format.
 const ARVORE = {
   "site/servidor/server.mjs": 'import { a } from "./a.mjs";\nimport { u } from "../../ops/comum/util.mjs";\nexport const s = a + u;\n',
   "site/servidor/a.mjs": "export const a = 1;\n",
@@ -50,7 +50,7 @@ function montar(t) {
   for (const [rel, texto] of Object.entries(ARVORE)) escrever(raiz, rel, texto);
   git(raiz, "add", "-A"); git(raiz, "commit", "-q", "-m", "base"); git(raiz, "push", "-q", "origin", "main");
   git(outro, "pull", "-q", "origin", "main");
-  // Do GitHub: um commit novo na main, empurrado de outro lugar.
+  // From GitHub: new commit on main, pushed from elsewhere.
   const empurrar = (arquivos, mensagem) => {
     for (const [rel, texto] of Object.entries(arquivos)) escrever(outro, rel, texto);
     git(outro, "add", "-A"); git(outro, "commit", "-q", "-m", mensagem); git(outro, "push", "-q", "origin", "HEAD:main");
@@ -58,7 +58,7 @@ function montar(t) {
   return { tmp, raiz, empurrar };
 }
 
-// git e node de verdade; systemctl, npm e bash gravados.
+// real git and node; systemctl, npm and bash recorded.
 function sistema({ falhar = () => false } = {}) {
   const chamadas = [];
   const executar = (cmd, args, o = {}) => {
@@ -181,7 +181,7 @@ test("erro de sintaxe: nada reinicia, alerta, e o mesmo HEAD só é tentado de n
   assert.deepEqual(s.chamadas, []);
   assert.match(alertas[0].assunto, /não subiu/);
   assert.equal((await rodarDeploy({ ...o, agora: agora + 60_000 })).status, "falhou-antes");
-  // O conserto chega: o diff vem do último deploy bom, então o painel reinicia.
+  // The fix arrives: diff comes from last good deploy, so dashboard restarts.
   c.empurrar({ "site/servidor/a.mjs": "export const a = 5;\n" }, "Fix a");
   agora += 120_000;
   const ok = await rodarDeploy({ ...o, agora });
@@ -293,7 +293,7 @@ test("ocupação: o arquivo existe enquanto há chamada; pid morto vale como liv
   soltar();
   await longa;
   assert.ok(!existsSync(arquivo));
-  // `cede`: só enquanto nada mais roda junto.
+  // `cede`: only while nothing else runs together.
   const cede = () => painelOcupado(arquivo).cede === true;
   await oc.durante(async () => {
     assert.equal(cede(), true);
@@ -344,7 +344,7 @@ test("entradasDoGateway inclui config/mcps.json e os MCPs que ele declara", () =
   assert.deepEqual(entradasDoGateway("/m", { ler: (c) => (c.endsWith("mcps.json") ? "{ quebrado" : "") }).filter((x) => x.startsWith("mcps/")), []);
 });
 
-// ---- motor e workspace em pastas separadas ----
+// ---- engine and workspace in separate folders ----
 const gitEm = (cwd) => (args) => {
   const r = spawnSync("git", args, { cwd, encoding: "utf8", env: { ...process.env, GIT_TERMINAL_PROMPT: "0" } });
   return { status: r.status ?? 1, stdout: r.stdout ?? "", stderr: r.stderr ?? "" };
@@ -605,8 +605,8 @@ test("mudança no workspace durante a espera sobe na hora e não zera a espera d
 });
 
 test("gerarUnitsDoCheckout: as units saem do servico.mjs que está no disco, não do carregado antes do pull", (t) => {
-  // 7 dez 2026: o deploy puxou o template novo da unit da prospecção, mas gerou com o código velho na memória e
-  // regravou a unit sem o EnvironmentFile.
+  // 7 Dec 2026: deploy pulled new prospecting unit template, but generated with old code in memory and
+  // rewrote unit without EnvironmentFile.
   const motor = mkdtempSync(join(tmpdir(), "motor-novo-"));
   t.after(() => rmSync(motor, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
   mkdirSync(join(motor, "ops", "operacao"), { recursive: true });
@@ -656,7 +656,7 @@ test("aplicando some na falha e no esperando", async (t) => {
   assert.equal((await rodarDeploy(o)).status, "falhou");
   assert.equal("aplicando" in lerDeploy(c), false);
   assert.ok(lerDeploy(c).falhou);
-  // Rastro velho de um deploy que morreu no meio não sobrevive ao "esperando".
+  // Old trace of a deploy that died midway does not survive the "waiting".
   const f = join(c.raiz, ".git", "brain-deploy.json");
   writeFileSync(f, JSON.stringify({ ...lerDeploy(c), falhou: undefined, aplicando: { sha: "x", desde: "2026-12-01T00:00:00.000Z" } }));
   c.empurrar({ "site/servidor/a.mjs": "export const a = 8;\n" }, "Fix a");
@@ -675,11 +675,11 @@ test("caidos guarda o serviço que não voltou e o deploy bom seguinte tira", as
   assert.equal((await rodarDeploy(o)).status, "caiu");
   assert.deepEqual(lerDeploy(c).caidos, ["gateway"]);
   assert.equal("aplicando" in lerDeploy(c), false);
-  // Um deploy que falha depois não apaga o aviso do serviço caído do anterior.
+  // A later failing deploy does not erase the down service notice of the previous.
   c.empurrar({ "site/servidor/a.mjs": "export const a = ;\n" }, "Break a");
   assert.equal((await rodarDeploy(o)).status, "falhou");
   assert.deepEqual(lerDeploy(c).caidos, ["gateway"]);
-  // Nem um deploy bom que não mexe nele, com ele ainda parado.
+  // Nor a good deploy not touching it, with it still stopped.
   soGateway = true;
   c.empurrar({ "site/servidor/a.mjs": "export const a = 4;\n" }, "Fix a");
   assert.equal((await rodarDeploy(o)).status, "ok");
@@ -693,7 +693,7 @@ test("caidos guarda o serviço que não voltou e o deploy bom seguinte tira", as
 test("erro ao gravar aplicando não impede o deploy", async (t) => {
   const c = montar(t), s = sistema();
   const tmp = temporarioDe(join(c.raiz, ".git", "brain-deploy.json"));
-  // Uma pasta no lugar do temporário faz toda gravação do estado falhar até o restart.
+  // A folder in place of temporary makes every state write fail until restart.
   const executar = (cmd, args, op) => {
     if (cmd === "systemctl" && args.includes("restart")) rmSync(tmp, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 });
     return s.executar(cmd, args, op);
@@ -772,9 +772,9 @@ test("buscasAbertasNoBanco sem BRAIN_DB_URL nem .env: lista vazia, sem abrir con
   assert.deepEqual(await buscasAbertasNoBanco({ workspace: tmp }), []);
 });
 
-// ---- esperarTestes: o motor só sobe com o testes.yml verde ----
+// ---- esperarTestes: engine only comes up with testes.yml green ----
 const URL_DO_RUN = "https://github.com/dono/motor/actions/runs/9";
-// O `separados` com as chaves do cliente e um gh falso: `gh.runs(sha)` e `gh.jobs` são o que o GitHub diria (null: fora do ar).
+// `separados` with client keys and fake gh: `gh.runs(sha)` and `gh.jobs` are what GitHub would say (null: offline).
 function comGh(t, chaves, extra = {}) {
   const gh = { conclusao: null, jobs: [], fora: false, chamadas: [] };
   const b = separados(t, { segurarMs: 10 * MIN, ...extra });
@@ -916,8 +916,8 @@ test("esperarTestes desligado (o padrão): nenhuma chamada ao gh e a espera de 1
   assert.deepEqual([gh.chamadas.length, alertas.length], [0, 1]);
 });
 
-// ---- voltarSozinho: o deploy que derruba o painel ou o gateway volta ao commit anterior ----
-// `caiCom(texto)`: com este conteúdo em site/servidor/a.mjs o painel não responde. É o disco que decide, como na VPS.
+// ---- voltarSozinho: deploy taking down dashboard or gateway returns to previous commit ----
+// `caiCom(texto)`: with this content in site/servidor/a.mjs dashboard does not answer. Disk decides, as on VPS.
 function comVolta(t, { caiCom = (a) => a.includes("ruim"), chaves = { voltarSozinho: true }, ...extra } = {}) {
   const visto = { respondeu: 0 };
   const b = comGh(t, chaves, { segurarMs: 0, painelResponde: async () => { visto.respondeu++; return !caiCom(readFileSync(join(b.c.raiz, "site/servidor/a.mjs"), "utf8")); }, ...extra });
@@ -959,7 +959,7 @@ test("voltarSozinho: o workspace que muda depois da volta não apaga a marca nem
   await rodarDeploy({ ...o, agora: T0 + MIN });
   escrever(ws.dir, "config/pessoas.json", '{ "bia": {} }\n'); git(ws.dir, "commit", "-q", "-am", "pessoas");
   assert.equal((await rodarDeploy({ ...o, agora: T0 + 2 * MIN })).status, "ok");
-  // Mexido, commit local e checkout destacado: guardarMexido e realinharComMain voltam ao bom, nunca à main ruim.
+  // Modified, local commit and detached checkout: guardarMexido and realinharComMain return to good, never bad main.
   escrever(c.raiz, "ops/comum/util.mjs", "mexido\n");
   await rodarDeploy({ ...o, agora: T0 + 3 * MIN });
   escrever(c.raiz, "ops/comum/util.mjs", "export const u = 9;\n"); git(c.raiz, "commit", "-q", "-am", "local");
@@ -984,7 +984,7 @@ test("voltarSozinho: Publicar agora força o sha ruim uma vez; o pedido velho n�
   for (const m of [4, 5]) assert.equal((await rodarDeploy({ ...o, agora: T0 + m * MIN })).status, "em-dia");
   assert.equal(s.chamadas.filter((x) => x.includes(" restart ")).length, 2);
   assert.equal(head(), bom);
-  // Conserto por fora (o .env, por exemplo): forçado de novo, agora fica.
+  // Fix from outside (.env, for instance): forced again, now stays.
   const { o: o2 } = { o: { ...o, painelResponde: async () => true } };
   pedirPularEm(c, ruim, T0 + 6 * MIN);
   assert.equal((await rodarDeploy({ ...o2, agora: T0 + 7 * MIN })).status, "ok");
@@ -1025,7 +1025,7 @@ test("voltarSozinho: se a volta também falha, para e alerta, sem tentar de novo
   s.chamadas.length = 0;
   assert.equal((await rodarDeploy({ ...o, agora: T0 + 2 * MIN })).status, "em-dia");
   assert.deepEqual(s.chamadas, []);
-  // Já estava caído: o commit seguinte que também não levanta não tem para onde voltar.
+  // Already down: the next commit that also does not come up has nowhere to return.
   c.empurrar({ "site/servidor/a.mjs": "export const a = 'ruim 2';\n" }, "Try again");
   assert.equal((await rodarDeploy({ ...o, agora: T0 + 3 * MIN })).status, "caiu");
   assert.equal(s.chamadas.filter((x) => x.includes(" restart ")).length, 1);

@@ -1,5 +1,5 @@
-// O plugin lê o agentId do gateway como entrada (pessoa ou pessoa--agente): as regras de pessoa valem para a pessoa.
-// Mesmo molde de whatsapp.test.mjs: um subprocesso registra o plugin com uma api de mentira.
+// The plugin reads the gateway agentId as entry (pessoa or pessoa--agente): person rules count for the person.
+// Same mold as whatsapp.test.mjs: a subprocess registers the plugin with a fake api.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -87,14 +87,14 @@ test("4.2: no Telegram do dono, 'manda' com um review avisado responde que está
   const rev = novo();
   await gravar(rev);
   const ligado = { modulos: { rotinasEvento: true } };
-  // Rotina (jobId) não decide nada; a conversa do dono, sim.
+  // Routine (jobId) decides nothing; the owner's conversation does.
   const r = rodar(t, [["before_agent_reply", { ...ctx, jobId: "j1" }, { cleanedBody: "manda" }], ["before_agent_reply", ctx, { cleanedBody: "manda" }]], undefined, env, ligado);
   assert.deepEqual(r, [null, { handled: true, reply: { text: "Enviando o review da #530. Te aviso quando sair." } }]);
   assert.equal(await estadoDe(rev), "aceito");
 });
 
-// O gancho que leva a mensagem do dono ao painel (ops/canal/telegram-painel.mjs): o painel é um servidor falso aqui, então o
-// subprocesso roda sem bloquear o teste.
+// The hook taking the owner's message to dashboard (ops/canal/telegram-painel.mjs): the dashboard is a fake server here, so the
+// subprocess runs without blocking the test.
 async function rodarComPainel(t, passos, responder, preparo = "") {
   const { createServer } = await import("node:http");
   const { spawn } = await import("node:child_process");

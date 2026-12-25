@@ -39,7 +39,7 @@ test("local: BRAIN_PERFIL com BRAIN_CONFIG é um perfil descartável de quem cha
   const ws = workspace(t, { local: true, perfil: "revy" });
   const env = { BRAIN_WORKSPACE: ws, BRAIN_PERFIL: "skills-dono-1a2b", BRAIN_CONFIG: "privado/evals/skills-skills-dono-1a2b.json5" };
   assert.deepEqual(ondeRodar({ env, motor: motor(t) }), { workspace: ws, perfil: "skills-dono-1a2b", local: true });
-  // Sem BRAIN_PERFIL, a config pronta iria para o perfil do cliente.json, como sempre foi.
+  // Without BRAIN_PERFIL, the ready config would go to the cliente.json profile, as always.
   assert.equal(ondeRodar({ env: { ...env, BRAIN_PERFIL: "" }, motor: motor(t) }).perfil, "revy");
 });
 
@@ -53,7 +53,7 @@ test("local sem perfil: recusa o perfil padrão", (t) => {
   const wsLocalSemPerfil = workspace(t, { local: true });
   const motorVazio = motor(t);
   assert.throws(() => ondeRodar({ env: { BRAIN_WORKSPACE: wsLocalSemPerfil }, motor: motorVazio }), { message: RECUSA_PERFIL_PADRAO });
-  // O do shell não serve no lugar dele.
+  // The shell's does not serve in its place.
   assert.throws(() => ondeRodar({ env: { BRAIN_WORKSPACE: wsLocalSemPerfil, BRAIN_PERFIL: "x" }, motor: motorVazio }), { message: RECUSA_PERFIL_PADRAO });
 });
 
@@ -61,7 +61,7 @@ test("com instalacao.json e sem perfil: recusa mesmo sem local (R1)", (t) => {
   const ws = workspace(t);
   const m = motor(t, { workspace: ws, dono: "ana" });
   assert.throws(() => ondeRodar({ env: {}, motor: m }), { message: RECUSA_PERFIL_PADRAO });
-  // A instalação conta mesmo quando o workspace vem da variável.
+  // The installation counts even when the workspace comes from the variable.
   assert.throws(() => ondeRodar({ env: { BRAIN_WORKSPACE: ws }, motor: m }), { message: RECUSA_PERFIL_PADRAO });
 });
 

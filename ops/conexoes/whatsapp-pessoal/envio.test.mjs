@@ -22,7 +22,7 @@ async function cenario(t) {
   const registro = registroNoBanco(async () => banco);
   const chamar = (params, extra = {}) => conferir(registro, { agente: ENTRADA, chave: "agent:caio--recados:explicit:1", sessao: "1", toolName: TOOL, params, ...extra });
   const aceitar = (id) => decidir(registro, { id, pessoa: "caio", decisao: "aceitar" });
-  // O caminho inteiro até o sim ser gasto no gateway.
+  // The whole path until yes is spent on gateway.
   const comSim = async (params) => { const r = await chamar(params); assert.equal(r.passa, false); await aceitar(r.aprovacao.id); assert.equal((await chamar(params)).passa, true); return r.aprovacao.id; };
   const enviar = (conversa, texto, extra = {}) => autorizarEnvio({ banco, pessoa: "caio", conversa, texto, podeUsar, ...extra }, extra.agora);
   return { banco, g, registro, chamar, aceitar, comSim, enviar };
@@ -83,7 +83,7 @@ test("o sim de uma pessoa não serve para o WhatsApp de outra, nem para agente d
   await comSim({ conversa: ANA, texto: "oi" });
   await assert.rejects(enviar(ANA, "oi", { pessoa: "dora" }), { status: 403 });
   await assert.rejects(enviar(ANA, "oi", { podeUsar: (entrada) => entrada !== ENTRADA }), { status: 403 });
-  // Agente de uma pessoa com o servidor de outra: nem abre pedido.
+  // Agent of one person with another's server: opens no request.
   assert.match((await chamar({ conversa: ANA, texto: "oi" }, { agente: "dora--recados" })).recusa, /outra pessoa/);
 });
 
@@ -102,7 +102,7 @@ test("teto por hora: barra no cartão e no envio", { skip: semBanco }, async (t)
   const { banco, comSim, enviar, chamar } = await cenario(t);
   for (let i = 0; i < ENVIOS_POR_HORA - 1; i++) await banco.consultar("insert into whatsapp_pessoal_envios (aprovacao, pessoa, conta, conversa) values ($1, 'caio', $2, $3)", [`a${i}`, CONTA, ANA]);
   await comSim({ conversa: ANA, texto: "a última" });
-  // Outro envio entrou entre o sim e a vez desta: o serviço conta de novo.
+  // Another send entered between yes and this turn: service counts again.
   await banco.consultar("insert into whatsapp_pessoal_envios (aprovacao, pessoa, conta, conversa) values ('x', 'caio', $1, $2)", [CONTA, ANA]);
   await assert.rejects(enviar(ANA, "a última"), { status: 429 });
   assert.match((await chamar({ conversa: BIA, texto: "oi" })).recusa, /na última hora/);
@@ -116,7 +116,7 @@ test("uma por vez: outro destinatário espera, texto novo para o mesmo vence o a
   assert.equal((await registro.ler(a.id)).estado, "expirado");
   assert.match((await aceitar(a.id)).erro, /expirou/);
   assert.equal((await chamar({ conversa: ANA, texto: "segunda versão" })).aprovacao.id, b.id);
-  // Chamadas juntas, como o modelo faz em paralelo: só uma abre pedido.
+  // Calls together, as model does in parallel: only one opens request.
   await registro.trocar({ ...b, estado: "expirado" }, "pendente");
   const r = await Promise.all([chamar({ conversa: ANA, texto: "x" }), chamar({ conversa: BIA, texto: "y" })]);
   assert.deepEqual(r.map((x) => Boolean(x.recusa)), [false, true]);

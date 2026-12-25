@@ -35,7 +35,7 @@ function filhoFalso() {
   const f = new EventEmitter();
   f.exitCode = null;
   f.killed = false;
-  // Como no Windows: o kill derruba o filho com código != 0.
+  // As on Windows: kill takes child down with code != 0.
   f.kill = () => {
     f.killed = true;
     setImmediate(() => { f.exitCode = 1; f.emit("exit", 1, null); f.emit("close", 1, null); });

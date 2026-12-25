@@ -1,4 +1,4 @@
-// Várias contas do mesmo app na Composio: dona por conta, migração, filtro por dono.
+// Several accounts of same app in Composio: owner per account, migration, filter by owner.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -33,13 +33,13 @@ test('migração: contas já ligadas viram "empresa", e rodar de novo não muda 
   assert.deepEqual(segunda, primeira);
   assert.equal(readFileSync(join(r, 'config', 'composio-contas.json'), 'utf8'), antes);
   assert.equal(lerDonas(r).migrado, true);
-  assert.doesNotMatch(antes, /@x\.com|token|secret/i); // nenhum e-mail nem segredo no arquivo
+  assert.doesNotMatch(antes, /@x\.com|token|secret/i); // no email or secret in file
 });
 
 test('migração: listar um app só não fecha a migração, e as contas dos outros apps continuam virando "empresa"', async () => {
   const r = raiz();
   const ativas = await listarAtivas(chamarLista(), ['gmail', 'googlecalendar', 'slack']);
-  sincronizarContas({ raiz: r, ativas: [] }); // um app sem conta nenhuma (era o caso do Gmail em 11 nov 2026)
+  sincronizarContas({ raiz: r, ativas: [] }); // an app without any account (Gmail case on 11 Nov 2026)
   assert.equal(lerDonas(r).migrado, false);
   sincronizarContas({ raiz: r, ativas: ativas.filter(a => a.toolkit === 'googlecalendar') });
   sincronizarContas({ raiz: r, ativas: ativas.filter(a => a.toolkit === 'gmail') });
@@ -58,7 +58,7 @@ test('conta nova depois da migração: com pendente casa pelo apelido e ganha a 
   assert.equal(l.find(c => c.id === 'gmail_b').dona, 'gustavo');
   assert.equal(l.find(c => c.id === 'gmail_a').dona, null);
   assert.equal(lerDonas(r).pendentes.length, 0);
-  // Sem dona ninguém usa, nem dono.
+  // Without owner nobody uses, not even the owner.
   assert.deepEqual((await contasPermitidas(r, 'gustavo', 'googlecalendar')).map(c => c.id), []);
 });
 
@@ -73,7 +73,7 @@ test('filtro por dono: a pessoal de um não aparece para o outro; empresa aparec
   assert.deepEqual(await ids('joao'), ['gmail_a']);
   assert.deepEqual(await ids('ana'), []);
   assert.deepEqual(await ids('desconhecida'), []);
-  // O mesmo resultado conferindo ao vivo na Composio.
+  // Same result checking live on Composio.
   assert.deepEqual(await ids('joao', { chamar: chamarLista() }), ['gmail_a']);
   assert.deepEqual((await contasDaEmpresa(r, 'gmail')).map(c => c.id), ['gmail_a']);
 });
@@ -119,7 +119,7 @@ test('listagem: uma entrada por conta ativa, com id, apelido e e-mail', async ()
     { toolkit: 'googlecalendar', id: 'googlecalendar_p', alias: '', conta: 'agenda@x.com' },
   ]);
   assert.equal((await listarAtivas(chamarLista(), ['gmail'])).length, 2);
-  // contasAtivas do motor continua uma entrada por app
+  // engine contasAtivas stays one entry per app
   assert.deepEqual(await contasAtivas(chamarLista()), [{ toolkit: 'gmail', conta: 'contato@x.com, g@x.com' }, { toolkit: 'googlecalendar', conta: 'agenda@x.com' }]);
 });
 
@@ -136,7 +136,7 @@ test('remover e renomear mexem numa conta só, pelo id', async () => {
   assert.equal(chamadas.length, 2);
 });
 
-// ---- listarContas e a lista salva do painel ----
+// ---- listarContas and dashboard saved list ----
 const raizComComposio = (cliente) => {
   const r = raiz();
   writeFileSync(join(r, 'config', 'integracoes.json'), JSON.stringify({ composio: { ativa: true, modo: 'leitura', url: '${COMPOSIO_MCP_URL}', headers: { Authorization: 'Bearer ${COMPOSIO_MCP_TOKEN}' }, tools: ['GMAIL_FETCH_EMAILS'] } }));
@@ -298,7 +298,7 @@ test('adaptador por dono: registro migrado serve só o que a pessoa pode usar', 
   assert.deepEqual(await contas('ana')('gmail'), []);
 });
 
-// ---- Dois portões (11 dez 2026) ----
+// ---- Two gates (11 Dec 2026) ----
 const agentesDoisPortoes = { revy: { contas: 'todas' }, financas: { contas: ['ca_equipe', 'ca_minha', 'timesheet'] }, vendas: { contas: ['ca_vendas'] }, outro: { contas: ['ca_outro'] } };
 const donasDoisPortoes = { ca_equipe: 'empresa', ca_minha: 'chefe', ca_vendas: 'empresa', ca_outro: 'empresa', ca_sem: null };
 

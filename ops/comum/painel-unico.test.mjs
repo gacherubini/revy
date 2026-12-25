@@ -6,7 +6,7 @@ import { semBanco } from "../testes/banco-teste.mjs";
 
 const env = { BRAIN_DB_URL: "postgres://x" };
 const calado = () => {};
-// Um banco falso: a trava é do primeiro cliente que pede e solta no end().
+// A fake database: the lock is the first asking client's and releases on end().
 function bancoFalso() {
   const b = { dono: null, fora: false, clientes: [] };
   b.cliente = () => {

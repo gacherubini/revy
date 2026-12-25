@@ -9,7 +9,7 @@ test("acha e tira o que a tela não mostra", () => {
     assert.equal(temInvisivel(`a${x}b`), true, JSON.stringify(x));
     assert.equal(soVisivel(`a${x}b`), "ab");
   }
-  // Escondido num emoji: só as bandeiras que existem levam tags.
+  // Hidden in an emoji: only existing flags carry tags.
   for (const x of [`🏴${marcas("rm -rf")}\u{E007F}`, `👍${marcas("x")}`, "👍\u200D", "👍\uFE0F\uFE0F", "👍\u200D\u200D👍"]) assert.equal(temInvisivel(x), true, JSON.stringify(x));
 });
 

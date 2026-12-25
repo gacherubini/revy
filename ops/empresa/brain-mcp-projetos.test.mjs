@@ -1,5 +1,5 @@
-// A regra "quais projetos cada agente vê" no MCP do brain, com o servidor de verdade (stdio), nos dois motores: no gateway quem
-// pede vem no selo do plugin; no Claude Code, no ambiente do processo. Agentes inventados.
+// Rule "which projects each agent sees" on brain MCP, with real server (stdio), on both engines: on gateway who
+// asks comes in plugin stamp; in Claude Code, in process environment. Invented agents.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -40,7 +40,7 @@ function montar(t, { regra = { zelador: ["obra"] } } = {}) {
   return { raiz, grava };
 }
 
-// Um servidor só para o teste, como no gateway: uma conexão, várias chamadas.
+// One server only for the test, as on gateway: one connection, several calls.
 function abrir(t, raiz, env = {}, pessoa = "ana") {
   const limpo = { ...process.env, BRAIN_DB_URL: "postgres://x:y@127.0.0.1:1/z", BRAIN_DB_ESQUEMA: "", BRAIN_MCP_SO: "", BRAIN_MCP_AGENTE: "", BRAIN_MCP_CHAVE: "" };
   const p = spawn(process.execPath, [SERVIDOR], { env: { ...limpo, BRAIN_RAIZ: raiz, BRAIN_PESSOA: pessoa, ...env }, stdio: ["pipe", "pipe", "inherit"] });
@@ -61,7 +61,7 @@ test("gateway: o agente lê, lista e propõe só no que vê; a Revy e quem está
   for (const caminho of ["Projects/loja/MEMORY.md", "projects/LOJA/memory.md", "Projects\\loja\\MEMORY.md", "Projects/obra/../loja/MEMORY.md", "/Projects/loja/MEMORY.md", "Projects/./loja//MEMORY.md"]) {
     for (const tool of ["ler", "ler_documento"]) assert.doesNotMatch(await zelador(tool, { caminho }), new RegExp(SEGREDO), `${tool} ${caminho}`);
   }
-  // Proibido e inexistente respondem igual, em toda tool que recebe projeto ou caminho.
+  // Forbidden and nonexistent answer equal, on every tool receiving project or path.
   const igual = async (tool, com) => assert.equal((await zelador(tool, com("loja"))).replaceAll("loja", "X"), (await zelador(tool, com("nuvem"))).replaceAll("nuvem", "X"), tool);
   await igual("ler", (p) => ({ caminho: `Projects/${p}/MEMORY.md` }));
   await igual("ler", (p) => ({ caminho: `Projects/${p}/projeto.json` }));
@@ -99,7 +99,7 @@ test("gateway: sem selo, com selo inventado, de outra pessoa ou de outra tool, n
   };
   assert.ok(corpo);
   for (const [nome, args] of Object.entries(ruins)) assert.doesNotMatch(await crua("ler", args), /laje/, nome);
-  // O que não é de projeto segue respondendo.
+  // What is not project keeps answering.
   assert.match(await crua("listar", {}), /Projects\//);
 });
 
@@ -112,7 +112,7 @@ test("arquivo da regra quebrado fecha os agentes e a Revy segue; a mudança vale
   assert.match(await le("ana--fabrica", "loja"), new RegExp(SEGREDO));
   grava("config/projetos-agentes.json", {});
   assert.match(await le("ana--zelador", "loja"), new RegExp(SEGREDO));
-  // Ninguém com lista: o servidor é o de antes da regra, com ou sem selo.
+  // Nobody with a list: server is as before rule, with or without stamp.
   assert.match(await crua("ler", { caminho: "Projects/loja/MEMORY.md" }), new RegExp(SEGREDO));
   definirNoProjeto(raiz, "loja", [{ agente: "zelador", ve: false }]);
   assert.match(await le("ana--zelador", "loja"), /não existe/);
@@ -130,7 +130,7 @@ test("rotinas: o agente restrito vê só as dele, sem as de projeto que não vê
   assert.match(await como("ana")("crons"), /c-outro[\s\S]*c-revy/);
 });
 
-// Um pedido em andamento, na forma que delegar grava: `esperando` é a corrente até quem chamou `alvo`.
+// A request in progress, in the form delegar writes: `esperando` is the chain up to who called `alvo`.
 const CHAVE = "agent:ana--zelador:explicit:3a1b2c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d";
 function pedidoEntreAgentes({ raiz, grava }, esperando, alvo, chave = CHAVE) {
   const ids = esperando.map((_, i) => `0000000${i + 1}-1111-4222-8333-444444444444`), sessao = sessaoDaDelegacao(chave, alvo);
@@ -144,21 +144,21 @@ function pedidoEntreAgentes({ raiz, grava }, esperando, alvo, chave = CHAVE) {
 test("pedido a outro agente: quem responde vê só o que todos da corrente veem, a Revy chamada inclusive", async (t) => {
   const m = montar(t, { regra: { zelador: ["obra"], corredor: ["loja"] } }), { como } = abrir(t, m.raiz);
   const le = (entrada, sessao, p) => como(entrada, sessao)("ler", { caminho: `Projects/${p}/MEMORY.md` });
-  // Direto, a Fábrica e a Revy veem tudo; chamadas pelo zelador, só a obra.
+  // Direct, Fábrica and Revy see all; called by zelador, only obra.
   for (const alvo of ["revy", "fabrica"]) {
     const { sessao, arquivo } = pedidoEntreAgentes(m, ["zelador"], alvo), entrada = `ana--${alvo}`;
     assert.match(await le(entrada, sessao, "obra"), /laje/, alvo);
     assert.match(await le(entrada, sessao, "loja"), /não existe/, alvo);
-    // Sem o pedido em disco não dá para saber quem começou: fecha.
+    // Without request on disk one cannot know who started: closes.
     rmSync(join(m.raiz, arquivo));
     assert.match(await le(entrada, sessao, "obra"), /não existe/, alvo);
   }
-  // zelador → Revy → corredor: o corredor vê a loja, o zelador não; sobra nada dos dois.
+  // zelador → Revy → corredor: corredor sees loja, zelador does not; nothing left of both.
   const { sessao } = pedidoEntreAgentes(m, ["zelador", "revy"], "corredor");
   assert.match(await le("ana--corredor", sessao, "loja"), /não existe/);
   assert.match(await le("ana--corredor", sessao, "obra"), /não existe/);
   assert.match(await le("ana--corredor", "conversa-direta", "loja"), new RegExp(SEGREDO));
-  // As tarefas são de todos os projetos: a pedido do zelador a Fábrica não as mostra.
+  // Tasks are of all projects: at zelador's request Fábrica does not show them.
   const fab = pedidoEntreAgentes(m, ["zelador"], "fabrica");
   assert.match(await como("ana--fabrica", fab.sessao)("tarefa_listar"), /aqui as tarefas não aparecem/);
 });
@@ -184,8 +184,8 @@ test("Claude Code: quem pede vem do ambiente do processo, e o selo ou os argumen
   assert.match(await crua("propor_cron", { horario: "0 8 * * *", pedido: "ver", projeto: "loja" }), /projeto não encontrado/);
 });
 
-// Toda tool do MCP do brain está aqui, com o que ela faz com projeto. Tool nova quebra o teste até alguém dizer o que ela devolve:
-// "regra" recebe ou devolve algo de projeto e é chamada abaixo pedindo o projeto proibido; "fora" não lê nem devolve nada dele.
+// Every brain MCP tool is here, with what it does with project. New tool breaks test until someone says what it returns:
+// "regra" receives or returns something of project and is called below asking forbidden project; "fora" neither reads nor returns anything of it.
 const alvo = (args) => ({ regra: args });
 const TOOLS = {
   ler: alvo({ caminho: "Projects/loja/MEMORY.md" }), ler_documento: alvo({ caminho: "Projects/loja/arquivos/planta.csv" }), listar: alvo({ pasta: "Projects/loja" }), buscar: alvo({ texto: "girassóis" }),
@@ -203,19 +203,19 @@ test("varredura: toda tool do MCP está classificada, e nenhuma mostra o projeto
   await banco.consultar("insert into mensagens (conversa, ordem, papel, texto) values ('11111111-1111-4111-8111-111111111111', 0, 'user', $1)", [SEGREDO]);
   const { pedir, como } = abrir(t, raiz, { BRAIN_DB_URL: URL_TESTE, BRAIN_DB_ESQUEMA: banco.esquema });
   const nomes = (await pedir("tools/list")).tools.map((x) => x.name);
-  // As tarefa_* passam todas pelo mesmo ponto, e a de nome novo também: são de todos os projetos.
+  // The tarefa_* all pass the same point, and a new-named one too: of all projects.
   const deTarefa = nomes.filter((n) => n.startsWith("tarefa_")), novas = nomes.filter((n) => !deTarefa.includes(n) && !Object.hasOwn(TOOLS, n));
   assert.ok(deTarefa.length > 5);
   for (const n of deTarefa) assert.match(await como("ana--zelador")(n, { titulo: "x", tarefa: 1, texto: "x", numero: 1, resposta: "x" }), /aqui as tarefas não aparecem|falta "/, n);
   assert.deepEqual(novas, [], "tool nova no MCP do brain: ponha em TOOLS o que ela devolve de projeto, e passe-a pela regra (projetos-do-agente.mjs)");
-  // As da prospecção não existem em toda instalação.
+  // Prospecting ones do not exist in every installation.
   assert.deepEqual(Object.keys(TOOLS).filter((n) => !nomes.includes(n) && !n.startsWith("prospeccao_")), [], "tool que saiu do MCP");
   for (const [nome, o] of Object.entries(TOOLS)) {
     if (o === "fora") continue;
     const saida = await como("ana--zelador")(nome, o.regra);
     assert.doesNotMatch(saida, new RegExp(`${SEGREDO}|da Revy|sobre Loja`), nome);
   }
-  // O mesmo pedido, de quem vê tudo, mostra: a varredura acima não passa por falta de dado.
+  // The same request, from who sees all, shows: the sweep above does not pass by lack of data.
   assert.match(await como("ana")("buscar", { texto: SEGREDO }), /Projects\/loja[\s\S]*da Revy/);
   assert.match(await como("ana")("ler", { caminho: "Projects/loja/MEMORY.md" }), new RegExp(SEGREDO));
 });

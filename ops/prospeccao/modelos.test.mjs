@@ -1,5 +1,5 @@
-// Os modelos de texto. Port de test/print.test.mjs do sistema antigo (fraseNota, textoSegunda, nomeDeExibicao) e os
-// testes novos do render. Dados todos falsos.
+// Text templates. Port of test/print.test.mjs of old system (fraseNota, textoSegunda, nomeDeExibicao) and
+// new render tests. All fake data.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
@@ -14,7 +14,7 @@ const semWorkspace = !existsSync(join(WORKSPACE, "abertura.md"));
 const lido = (pasta, nome) => readFileSync(join(pasta, `${nome}.md`), "utf8");
 const codigo = (fn) => { try { fn(); } catch (e) { return e.code; } return null; };
 
-const DIA = new Date("2026-10-21T15:00:00Z"); // 12h em SP
+const DIA = new Date("2026-10-21T15:00:00Z"); // 12h in SP
 const loja = (extra = {}) => ({ nome: "Loja Exemplo", nota: 4.8, avaliacoes: 47, cidade: "Cidade Exemplo", artigo: "da", ...extra });
 const nicho = { link: "https://exemplo.test/site", trechos: { busca: "bancada de granito", publico: "marmorarias" } };
 const listas = { persona: "Lia", regiao: ["Porto Alegre", "Canoas"] };
@@ -60,7 +60,7 @@ test("Bom dia às 11h59 e Boa tarde às 12h de SP", () => {
   assert.equal(render({ chave: "abertura", modelo: m, lead: loja(), listas, agora: new Date("2026-10-21T14:59:00Z") }).texto, "Bom dia! Aqui é Lia.");
 });
 
-// A legenda do print do sistema antigo (textoSegunda), com as duas variações por nota.
+// Old system screenshot caption (textoSegunda), with both rating variations.
 const LEGENDA = [
   "Sou desenvolvedor de sites. Vi que a {{nome}} tem nota {{nota}} e {{avaliacoes}} avaliações no Google, é uma loja bem {{qualidade}}. Vocês já têm site? Montei uma prévia de como ficaria:",
   "Sou desenvolvedor de sites. Vi a {{nome}} no Google, {{avaliacoes}} avaliações. Vocês já têm site? Montei uma prévia de como ficaria:",
@@ -83,9 +83,9 @@ test("apresentação sem print leva o link do nicho; sem print e sem link lança
   assert.equal(r.variacao, 2);
   assert.equal(codigo(() => render({ ...sem, nicho: { ...nicho, link: null } })), "modelo");
   assert.equal(codigo(() => render({ ...sem, nicho: null })), "modelo");
-  // sem print a variação escolhida precisa ter {{link}}: sem 3ª variação, a 1ª sem link recusa
+  // without screenshot chosen variation needs {{link}}: without 3rd variation, 1st without link refuses
   assert.equal(codigo(() => render({ ...sem, modelo: LEGENDA, nicho })), "modelo");
-  // com print, o link não faz falta
+  // with screenshot, link not needed
   assert.match(render({ ...sem, lead: loja({ print: { arquivo: "x.png" } }), nicho: null }).texto, /^Sou desenvolvedor de sites\. Vi que a Loja Exemplo tem nota 4,8/);
 });
 
@@ -135,7 +135,7 @@ test("os padrões do motor renderizam, sem link na abertura e com marcadores con
   assert.match(render({ chave: "follow-up", modelo: lido(PADRAO, "follow-up"), lead: loja(), listas }).texto, /fotos da Loja Exemplo/);
 });
 
-// Os textos da Lacerda moram no workspace; o teste só roda onde ele está ao lado do motor.
+// Lacerda texts live in workspace; test only runs where it sits beside engine.
 test("as quatro aberturas do workspace batem com o script e nunca casam TEM_LINK", { skip: semWorkspace }, () => {
   const modelo = lido(WORKSPACE, "abertura");
   const esperado = [

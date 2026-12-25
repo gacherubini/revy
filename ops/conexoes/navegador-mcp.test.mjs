@@ -94,7 +94,7 @@ test("modo perfil (BRAIN_NAVEGADOR=perfil): o primeiro dono tem navegador sem to
   gravarTokenNavegador(r, "gustavo", "tok-abc12345");
   assert.deepEqual(navegadoresConfigurados(r, pessoas, { BRAIN_NAVEGADOR: "perfil", PLAYWRIGHT_MCP_EXTENSION_TOKEN: "do-env-123" }), { enio: "perfil" });
   assert.deepEqual(navegadoresConfigurados(r, { ana: {} }, { BRAIN_NAVEGADOR: "perfil" }), {});
-  // Qualquer outro valor segue o modo extensão de hoje.
+  // Any other value follows today's extension mode.
   assert.deepEqual(navegadoresConfigurados(r, pessoas, { BRAIN_NAVEGADOR: "extensao" }), { gustavo: "painel" });
 });
 
@@ -104,9 +104,9 @@ test("perfilNavegador: padrão em ~/.local/share/brain/navegador, BRAIN_NAVEGADO
   assert.equal(perfilNavegador(r, { BRAIN_NAVEGADOR_PERFIL: " /dados/nav " }, "/home/brain"), "/dados/nav");
   assert.throws(() => perfilNavegador(r, { BRAIN_NAVEGADOR_PERFIL: join(r, "perfil") }, "/home/brain"), /repositório/);
   assert.throws(() => perfilNavegador(r, {}, r), /repositório/);
-  // Relativo seria resolvido no cwd do filho (dentro do repositório): só caminho absoluto.
+  // Relative would resolve on child cwd (inside repo): absolute path only.
   for (const ruim of ["perfil", "~/x", "./x", "../x"]) assert.throws(() => perfilNavegador(r, { BRAIN_NAVEGADOR_PERFIL: ruim }, "/home/brain"), /absoluto/, ruim);
-  // Pasta chamada "..perfil" dentro do repositório continua dentro dele.
+  // Folder named "..perfil" inside repo stays inside it.
   assert.throws(() => perfilNavegador(r, { BRAIN_NAVEGADOR_PERFIL: join(r, "..perfil") }, "/home/brain"), /repositório/);
 });
 
@@ -140,14 +140,14 @@ test("app de desktop: o primeiro dono sem extensão usa o Chromium do app ('loca
   const pessoas = { ana: {}, lia: { dono: true }, rui: { dono: true } };
   assert.deepEqual(navegadoresConfigurados(r, pessoas, app), { lia: "local" });
   assert.deepEqual(navegadoresConfigurados(r, { ana: {} }, app), {});
-  // O modo perfil é da VPS (tela :99): no app ele não vale.
+  // Profile mode is the VPS's (screen :99): not valid in app.
   assert.deepEqual(navegadoresConfigurados(r, pessoas, { ...app, BRAIN_NAVEGADOR: "perfil" }), { lia: "local" });
   assert.deepEqual(navegadoresConfigurados(r, pessoas, { ...app, PLAYWRIGHT_MCP_EXTENSION_TOKEN: "do-env-123" }), { lia: "env" });
   gravarTokenNavegador(r, "lia", "tok-abc12345");
   assert.deepEqual(navegadoresConfigurados(r, pessoas, app), { lia: "painel" });
   gravarTokenNavegador(r, "ana", "tok-abc12345");
   assert.equal(navegadoresConfigurados(r, pessoas, app).ana, undefined);
-  // Fora do app nada muda: sem token, sem navegador.
+  // Outside app nothing changes: no token, no browser.
   apagarTokenNavegador(r, "lia");
   assert.deepEqual(navegadoresConfigurados(r, pessoas, {}), {});
 });

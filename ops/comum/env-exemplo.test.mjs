@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 
 const EXEMPLO = join(dirname(fileURLToPath(import.meta.url)), "..", "..", ".env.example");
 
-// O gateway.sh faz `source .env` com set -euo pipefail: um valor de exemplo com < > ou espaço derruba o gateway.
+// gateway.sh does `source .env` with set -euo pipefail: an example value with < > or space brings the gateway down.
 test(".env.example copiado para .env passa por `source` no bash com set -euo pipefail", () => {
   const r = spawnSync("bash", ["-c", 'set -euo pipefail; source "$1"', "bash", EXEMPLO], { encoding: "utf8" });
   assert.equal(r.status, 0, r.stderr);

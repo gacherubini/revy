@@ -92,7 +92,7 @@ test("aprovar com a versão igual ativa o rascunho; o texto que mudou depois do 
   assert.equal((await lerTexto(b, "vendas", "roteiro")).texto, "outro");
 });
 
-// ---- pendência de envio (ensaio) ----
+// ---- send pending item (rehearsal) ----
 import { enfileirar, marcarEnvio } from "./envios.mjs";
 import { mudarControle } from "./controle.mjs";
 import { inserirLead } from "./leads.mjs";
@@ -110,9 +110,9 @@ test("aprovar envio com a liberação falsa ou o interruptor desligado: 409 'Env
   const b = await bancoDeTeste(t, { migrado: true });
   const { envio, pendencia } = await envioEmEnsaio(b);
   await mudarControle(b, "vendas", (c) => ({ ...c, envioLigado: true }));
-  // interruptor ligado, mas a liberação do código falsa
+  // switch on, but code release false
   await assert.rejects(decidirPendencia(b, { id: pendencia, decisao: "aprovar", por: "dono", liberado: false }), { status: 409, message: "Envio desligado." });
-  // liberação da constante (verdadeira), mas o interruptor desligado
+  // constant release (true), but switch off
   await mudarControle(b, "vendas", (c) => ({ ...c, envioLigado: false }));
   await assert.rejects(decidirPendencia(b, { id: pendencia, decisao: "aprovar", por: "dono" }), { status: 409, message: "Envio desligado." });
   assert.equal((await estadoDo(b, envio)).estado, "ensaio");
@@ -130,7 +130,7 @@ test("aprovar envio com tudo ligado volta à fila aprovado; recusar vira recusad
   assert.equal(dep.aprovado, true);
   await assert.rejects(decidirPendencia(b, { id: a.pendencia, decisao: "aprovar", por: "dono", liberado: true }), { status: 409 });
   const c = await envioEmEnsaio(b);
-  // recusar não depende do interruptor
+  // refusing does not depend on switch
   await mudarControle(b, "vendas", (x) => ({ ...x, envioLigado: false }));
   assert.deepEqual(await decidirPendencia(b, { id: c.pendencia, decisao: "recusar", por: "dono" }), { estado: "recusada" });
   assert.deepEqual(await estadoDo(b, c.envio), { estado: "recusado", motivo: "recusado pelo dono", aprovado: false });

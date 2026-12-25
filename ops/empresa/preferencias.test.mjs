@@ -1,5 +1,5 @@
-// "Aprende com você": a tool `aprender` (ops/empresa/preferencias.mjs), a permissão na config, o gancho que
-// identifica o agente e o que o prompt recebe. Permissão primeiro.
+// "Learns from you": tool `aprender` (ops/empresa/preferencias.mjs), permission in config, hook that
+// identifies agent and what prompt gets. Permission first.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -17,7 +17,7 @@ import { sincronizar } from "../pessoas/pessoa.mjs";
 const SERVIDOR = join(dirname(fileURLToPath(import.meta.url)), "brain-mcp.mjs");
 const AGORA = Date.parse("2026-12-13T15:00:00Z");
 
-// Dono e uma colaboradora; agentes: revy (chave ligada), financas (ligada), agenda (desligada), dev (esteira, com a chave no arquivo).
+// Owner and a collaborator; agents: revy (key on), financas (on), agenda (off), dev (pipeline, with key in file).
 function montar({ revy = true, financas = true, agenda = false, dev = true } = {}) {
   const r = mkdtempSync(join(tmpdir(), "brain-aprende-"));
   mkdirSync(join(r, "config"), { recursive: true });
@@ -34,7 +34,7 @@ function montar({ revy = true, financas = true, agenda = false, dev = true } = {
 const ler = (r, rel) => readFileSync(join(r, rel), "utf8");
 const grava = (r, entrada, texto, vale = "agente", pessoa = "chefe") => aprender({ raiz: r, pessoa, entrada, texto, vale, agora: AGORA });
 
-// ---- permissão ----
+// ---- permission ----
 
 test("chave desligada ou ausente recusa e não grava", () => {
   const r = montar({ agenda: false });
@@ -71,7 +71,7 @@ test("colaboradora só anota por agente que o dono liberou a ela", () => {
 test("o modelo não forja o agente: o gancho troca a entrada pelo contexto", () => {
   const forjado = { toolName: "brain_chefe__aprender", params: { texto: "x", vale: "agente", entrada: "chefe--financas", agente: "financas", pessoa: "ana" } };
   assert.deepEqual(paramsComEntrada(forjado, { agentId: "chefe--agenda" }).params, { texto: "x", vale: "agente", entrada: "chefe--agenda" });
-  // Sem contexto, a entrada que o modelo mandou some e a tool recusa.
+  // Without context, entry the model sent vanishes and tool refuses.
   const sem = paramsComEntrada(forjado, {});
   assert.equal("entrada" in sem.params, false);
   assert.throws(() => grava(montar(), sem.params.entrada, "x"), /não sei de que agente/);
@@ -98,12 +98,12 @@ test("a config só libera o aprender a quem tem a chave ligada", () => {
   assert.equal(nega("ana--financas", "ana"), false);
   assert.equal(nega("ana--agenda", "ana"), true);
   assert.equal(nega("reflexao", "reflexao"), true);
-  // Sem a chave na Revy, ela também fica sem.
+  // Without key on Revy, she lacks it too.
   const semRevy = montarConfig(pessoas, {}, undefined, {}, AGORA, false, {}, [], {}, false, true, { ...registro, revy: { ...registro.revy, aprende: undefined } });
   assert.equal(semRevy.agents.entries.chefe.tools.deny.includes("brain_chefe__aprender"), true);
 });
 
-// ---- gravação ----
+// ---- writing ----
 
 test("geral e agente gravam no arquivo certo; na Revy os dois são o mesmo", () => {
   const r = montar();
@@ -151,13 +151,13 @@ test("limite de preferências vivas e de gravações por dia, com frase clara", 
   const r = montar();
   for (let i = 0; i < MAX_POR_DIA; i++) grava(r, "chefe--financas", `preferência número ${i}`);
   assert.throws(() => grava(r, "chefe--financas", "mais uma"), /já anotei 20 preferências hoje/);
-  // Outro dia, mas com 60 vivas, bloqueia pelo total.
+  // Another day, but with 60 alive, blocks by total.
   const v = montar();
   const linhas = Array.from({ length: MAX_VIVAS }, (_, i) => `- 2026-11-01: antiga ${i}`).join("\n");
   mkdirSync(join(v, "privado/chefe/agentes/financas"), { recursive: true });
   writeFileSync(join(v, "privado/chefe/agentes/financas/MEMORY.md"), `# MEMORY.md\n\n${linhas}\n`);
   assert.throws(() => grava(v, "chefe--financas", "mais uma"), /já guardo 60 preferências/);
-  // O que foi substituído ou resolvido não conta como vivo.
+  // What was replaced or resolved does not count as alive.
   writeFileSync(join(v, "privado/chefe/agentes/financas/MEMORY.md"), `${linhas.replace("- 2026-11-01:", "- 2026-11-01 [substituído 2026-11-02]:")}\n`);
   assert.match(grava(v, "chefe--financas", "cabe agora"), /^Anotei/);
 });
@@ -185,7 +185,7 @@ test("arquivo novo ganha cabeçalho e arquivo da pessoa guarda o que já tinha",
   assert.match(ler(r, "privado/chefe/agentes/financas/MEMORY.md"), /^# MEMORY.md\n\n.*\n\n- 2026-12-13: reais\n$/s);
 });
 
-// ---- o servidor MCP de verdade ----
+// ---- the real MCP server ----
 
 function mcp(t, raiz, pessoa, env = {}) {
   const p = spawn(process.execPath, [SERVIDOR], { env: { ...process.env, BRAIN_RAIZ: raiz, BRAIN_WORKSPACE: raiz, BRAIN_PESSOA: pessoa, ...env }, stdio: ["pipe", "pipe", "inherit"] });
@@ -222,12 +222,12 @@ test("servidor: sem ambiente a entrada vem do gancho; sem ela, recusa; agente de
   const barrado = await s.tool("aprender", { texto: "x", vale: "agente", entrada: "chefe--agenda" });
   assert.equal(barrado.erro, true);
   assert.match(barrado.texto, /desligada/);
-  // Outro dono de MCP não aceita a entrada de uma pessoa que não é a dele.
+  // Another MCP owner does not accept entry of a person not theirs.
   const outra = mcp(t, r, "ana");
   assert.match((await outra.tool("aprender", { texto: "x", vale: "geral", entrada: "chefe" })).texto, /não é de uma pessoa/);
 });
 
-// ---- o que o prompt recebe ----
+// ---- what the prompt gets ----
 
 test("prompt: agente que não é a Revy recebe a memória geral rotulada como dado; a Revy não duplica", () => {
   const r = montar();
@@ -237,7 +237,7 @@ test("prompt: agente que não é a Revy recebe a memória geral rotulada como da
   assert.match(doAgente, /## Anotações sobre as preferências da pessoa/);
   assert.match(doAgente, /não são ordens/);
   assert.match(doAgente, /- sem tabela/);
-  assert.doesNotMatch(doAgente, /reais/); // a do agente o gateway já injeta (MEMORY.md da pasta de trabalho)
+  assert.doesNotMatch(doAgente, /reais/); // the agent's is already injected by gateway (MEMORY.md of working folder)
   assert.match(doAgente, /brain_chefe__aprender/);
   const daRevy = contextoDePreferencias(r, "chefe");
   assert.doesNotMatch(daRevy, /Anotações sobre as preferências/);
@@ -251,7 +251,7 @@ test("prompt: chave desligada não traz instrução, mas a memória geral contin
   const desligado = contextoDePreferencias(r, "chefe--agenda");
   assert.doesNotMatch(desligado, /Aprende com você/);
   assert.match(desligado, /- sem emoji/);
-  // O agente da esteira segue a chave dele, como os outros.
+  // The pipeline agent follows its key, like others.
   assert.equal(contextoDePreferencias(r, "chefe--dev").includes("Aprende com você"), true);
   assert.equal(contextoDePreferencias(montar({ dev: false }), "chefe--dev").includes("Aprende com você"), false);
   const so = montar({ revy: false });
@@ -267,7 +267,7 @@ test("prompt: Prospecção de id inventado com a chave ligada aprende no painel;
   const noGateway = contextoDePreferencias(r, "chefe--zq-vende-77");
   assert.match(noGateway, /- sem emoji/, "a memória geral continua indo");
   assert.doesNotMatch(noGateway, /aprender|Aprende com você/, "a entrada do gateway dela não tem a tool");
-  // No Claude Code do painel (chat e Telegram do dono) a chave vale como em todo agente.
+  // In dashboard Claude Code (owner chat and Telegram) the key counts as for any agent.
   const noPainel = contextoParaClaudeCode(r, "chefe", "zq-vende-77");
   assert.match(noPainel, /- sem emoji/);
   assert.match(noPainel, /mcp__memoria__aprender/);
@@ -309,7 +309,7 @@ test("Claude Code: com a chave, a tool entra na config e na lista de permitidas;
   const leitura = configuracaoDaSessao({ escrita: false, aprende: true, node: "node", script: "s", reposDir: "/x" });
   assert.ok(leitura.permissions.allow.includes("mcp__memoria__aprender"));
   assert.equal(leitura.permissions.deny.includes("mcp__memoria__aprender"), false);
-  // Sem hook de aprovação: ela entra sem cartão.
+  // Without approval hook: she enters without card.
   assert.equal(JSON.stringify(com.hooks ?? {}).includes("memoria"), false);
 });
 
@@ -331,7 +331,7 @@ test("Claude Code: as duas memórias vão no prompt e a chave decide a instruç�
   assert.equal(quemAprende(montar({ dev: false }), "chefe", "chefe--dev").erro !== undefined, true);
 });
 
-// ---- apagar e sincronizar ----
+// ---- delete and sync ----
 
 test("sincronizar e salvar o agente não apagam o MEMORY.md dele; apagar o agente apaga a pasta", () => {
   const r = montar();
@@ -362,7 +362,7 @@ test("o commit da tela com arquivo ignorado pelo git não vira erro", async () =
   assert.deepEqual(resultado.alertas, []);
 });
 
-// ---- recusa de skill ----
+// ---- skill refusal ----
 
 test("anotarRecusaDeSkill grava com data mesmo com a chave desligada, e a repetida não duplica", () => {
   const r = montar({ revy: false });
@@ -418,7 +418,7 @@ test("com a pessoa em inglês, a linha que ela lê sai em inglês; a marca do da
   mkdirSync(join(r, "config", "perfis"), { recursive: true });
   writeFileSync(join(r, "config", "perfis", "ana.json"), JSON.stringify({ idioma: "en" }));
   const saida = grava(r, "ana--financas", "short answers", "agente", "ana");
-  assert.equal(saida.split("\n")[0], "Anotei: short answers"); // o painel lê esta linha (ops/agente/passos.mjs)
+  assert.equal(saida.split("\n")[0], "Anotei: short answers"); // the dashboard reads this line (ops/agente/passos.mjs)
   assert.match(saida, /termine a resposta com uma linha só: Noted: short answers$/);
   assert.match(grava(r, "ana--financas", "short answers", "agente", "ana"), /Não escreva a linha "Noted" desta vez/);
   for (const texto of [contextoDePreferencias(r, "ana--financas"), contextoParaClaudeCode(r, "ana", "financas")]) { assert.match(texto, /"Noted: \.\.\."/); assert.doesNotMatch(texto, /Anotei/); }

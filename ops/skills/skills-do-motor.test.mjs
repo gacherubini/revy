@@ -10,7 +10,7 @@ import { linkOuPular } from "../testes/teste-fs.mjs";
 
 const TABELA = "# SKILLS.md\n\n| Skill | Quando usar |\n|---|---|\n| `anotar` | anotar um fato |\n\nSkill nova: alguém pede, o dono aprova.\n";
 
-// Um workspace e a pasta Skills/ de um motor falso. `workspace`: { caminho relativo: texto }.
+// A workspace and Skills/ folder of a fake engine. `workspace`: { relative path: text }.
 export function cenario(t, { modulos = {}, workspace = {}, motor = ["anotar", "lint", "entrevista"] } = {}) {
   const raiz = mkdtempSync(join(tmpdir(), "ws-skills-"));
   const pasta = mkdtempSync(join(tmpdir(), "motor-skills-"));
@@ -64,7 +64,7 @@ test("sem módulo: só as genéricas que o workspace não tem; a do workspace va
 
 test("entrevista ligada aparece; pasta do motor fora da lista ou sem SKILL.md não conta", (t) => {
   const { raiz, pasta } = cenario(t, { modulos: { entrevista: true }, motor: ["lint", "entrevista", "extra"] });
-  mkdirSync(join(pasta, "anotar"), { recursive: true }); // sem SKILL.md
+  mkdirSync(join(pasta, "anotar"), { recursive: true }); // without SKILL.md
   assert.deepEqual(skillsDoMotor(raiz), ["lint", "entrevista"]);
   assert.equal(origemDaSkill(raiz, "extra"), null);
   assert.equal(origemDaSkill(raiz, "anotar"), null);
@@ -206,7 +206,7 @@ test("trazerDoMotor: escrita depois da cópia que falha desfaz a cópia e a linh
 test("trazerDoMotor: se a limpeza também falha, o erro original continua visível", (t) => {
   const { raiz } = cenario(t);
   const tabela = join(raiz, "SKILLS.md");
-  // a limpeza regrava SKILLS.md: uma pasta com o nome do .tmp faz essa regravação falhar
+  // cleanup rewrites SKILLS.md: a folder named .tmp makes this rewrite fail
   const depois = () => { mkdirSync(`${tabela}.tmp`); throw new Error("falhou depois"); };
   let erro;
   try { trazerDoMotor(raiz, "lint", { depois }); } catch (e) { erro = e; }

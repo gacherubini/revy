@@ -205,7 +205,7 @@ test("esperandoDeploy: entrou com commit dos últimos 7 dias, sem no-ar depois d
   await evento(banco, c.numero, "entrou", dados(null));
   await evento(banco, d.numero, "entrou", dados("d".repeat(40)));
   await banco.consultar("update esteira_eventos set quando = $1 where card = $2", [new Date(agora.getTime() - 8 * DIA), d.numero]);
-  // Duas PRs no mesmo card: o no-ar da primeira não cobre a segunda.
+  // Two PRs on the same card: the first's deployed does not cover the second.
   await evento(banco, e.numero, "entrou", dados("e".repeat(40)));
   await evento(banco, e.numero, "no-ar", { commit: "e".repeat(40), entrou: 0 });
   const lista = await esperandoDeploy(banco, agora);

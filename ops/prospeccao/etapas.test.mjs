@@ -1,5 +1,5 @@
-// Port de test/comandos.test.mjs e test/estado.test.mjs do sistema antigo de prospecção: o envelope
-// `estado.conversas` saiu, cada função recebe o lead. Dados todos falsos.
+// Port of test/comandos.test.mjs and test/estado.test.mjs of old prospecting system: `estado.conversas`
+// envelope gone, each function takes the lead. All fake data.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -8,7 +8,7 @@ import {
   enviosQueContamHoje, hashDoTexto, marcar, marcarCliente, marcarEntregue, marcarPerdido, modeloDoFollowUp, motivoSemFollowUp, pediuParaParar, previa, registrar, tetoDoDia,
 } from "./etapas.mjs";
 
-// 2026-10-21 é quarta. 15:00Z = 12:00 em SP.
+// 2026-10-21 is Wednesday. 15:00Z = 12:00 in SP.
 const AGORA = new Date("2026-10-21T15:00:00Z");
 const TETO = { primeiroDia: 20, diario: 30 };
 
@@ -21,7 +21,7 @@ function lead(extra = {}) {
   };
 }
 
-// O que `registrar` guarda de um texto mandado pela IA.
+// What `registrar` keeps of a text sent by AI.
 const ia = (texto) => ({ hash: hashDoTexto(texto), versao: texto.toLowerCase().trim().replace(/\s+/g, " ") });
 
 const codigo = (fn) => {
@@ -61,7 +61,7 @@ test("devolver com a leitura atual aprende as mensagens do dono e conferir não 
   const r = conferir(l, lidas);
   assert.equal(r.assumida, false);
   assert.deepEqual(r.novasDela, ["ah ok, manda o link"]);
-  // mensagem nova do dono depois do devolve volta a assumir
+  // new owner message after devolve takes over again
   assert.equal(conferir(l, [...lidas, { de: "eu", texto: "deixa comigo" }]).assumida, true);
   assert.equal(codigo(() => devolver(l, "x")), "entrada-invalida");
 });
@@ -231,7 +231,7 @@ test("conferir recusa formato errado", () => {
   assert.equal(codigo(() => conferir(l, [{ de: "x", texto: "a" }])), "entrada-invalida");
 });
 
-// Follow-up de quem recebeu o link do exemplo e não escreveu mais. AGORA é quarta 12h; o link saiu na terça 10h (13:00Z).
+// Follow-up of who got sample link and wrote no more. AGORA is Wed 12h; link went Tue 10h (13:00Z).
 const LINK_TERCA = "2026-10-20T13:00:00Z";
 const FOLLOW = "Oi! Conseguiu dar uma olhada no site de exemplo?\n\nAtrapalharia se eu montasse uma prévia com as fotos da Loja Exemplo pra você ver como ficaria?";
 
@@ -251,7 +251,7 @@ test("conferir guarda quando ela escreveu por último", () => {
   assert.equal(l.ultimaDelaEm, AGORA.toISOString());
 });
 
-// Só as linhas do `registrar` do teste antigo "follow-up: no dia útil seguinte ao link..." (as de liberarEnvio vão para a 2a).
+// Only `registrar` lines of old test "follow-up: no dia útil seguinte ao link..." (liberarEnvio ones go to 2a).
 test("follow-up pelo registrar: cedo no dia do link, uma vez só, conta no teto", () => {
   const l = lead({ etapa: "viu-exemplo", exemploEm: LINK_TERCA, ultimaDelaEm: "2026-10-20T12:59:00Z" });
   assert.equal(motivoSemFollowUp(l, AGORA), null);
@@ -284,7 +284,7 @@ test("follow-up de quem viu o print: conta do printEm, um só, e escreveu depois
   const falou = lead({ etapa: "viu-print", printEm: LINK_TERCA, ultimaDelaEm: "2026-10-20T16:00:00Z" });
   assert.equal(motivoSemFollowUp(falou, AGORA), "etapa");
   assert.equal(motivoSemFollowUp(lead({ etapa: "abordada", printEm: LINK_TERCA }), AGORA), "etapa");
-  assert.equal(motivoSemFollowUp(lead({ etapa: "viu-print" }), AGORA), "etapa"); // importado, sem data do print
+  assert.equal(motivoSemFollowUp(lead({ etapa: "viu-print" }), AGORA), "etapa"); // imported, without screenshot date
 });
 
 test("previa: aceita, publicada, enviada", () => {
@@ -316,7 +316,7 @@ test("previa falhou fica para o dono; aceita de novo rearma", () => {
   assert.equal(l.previa.falhou, null);
 });
 
-// Só as linhas do `registrar` do teste antigo "pode-enviar previa..." (as de liberarEnvio vão para a 2a).
+// Only `registrar` lines of old test "pode-enviar previa..." (liberarEnvio ones go to 2a).
 test("registrar previa: só publicada e não enviada, sem contar no teto", () => {
   const l = lead({ etapa: "viu-exemplo" });
   const LINK = "Tá aqui a prévia da Loja Exemplo: https://loja-7k2q.pages.dev";
@@ -355,7 +355,7 @@ test("lembrete de conversa com print grava printEm e marca viu-print", () => {
   assert.equal(l.printEm, AGORA.toISOString());
 });
 
-// Port de test/estado.test.mjs
+// Port of test/estado.test.mjs
 
 test("teto conta só o dia de SP e só abertura/lembrete", () => {
   const envios = [

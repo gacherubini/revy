@@ -8,7 +8,7 @@ import { SEM_SALDO, lerProvedores, medirProvedores, problemasDoProvedor, provedo
 import { rodadaDoVigia, verificar } from "../operacao/vigia.mjs";
 import { arquivoPessoas, arquivoTetos } from "../comum/caminhos.mjs";
 
-// 12h de sábado em São Paulo.
+// 12h Saturday in São Paulo.
 const AGORA = Date.parse("2026-10-10T15:00:00Z");
 const MIN = 60 * 1000;
 const HORA = 60 * MIN;
@@ -22,10 +22,10 @@ function raiz() {
   return r;
 }
 
-// Resposta de GET /user/balance no formato de https://api-docs.deepseek.com/api/get-user-balance.
+// Response of GET /user/balance in the format of https://api-docs.deepseek.com/api/get-user-balance.
 const saldo = (total, { moeda = "USD", disponivel = true } = {}) => ({ is_available: disponivel, balance_infos: [{ currency: moeda, total_balance: total, granted_balance: "0.00", topped_up_balance: total }] });
 
-// Um provedor de mentira: anota cada pedido e responde por host.
+// A fake provider: records each request and answers by host.
 function rede({ go = 200, deepseek = saldo("12.50") } = {}) {
   const pedidos = [];
   const buscar = async (url, init) => {
@@ -103,7 +103,7 @@ test("saldo abaixo do piso avisa, e o piso vem de config/tetos.json", async () =
   assert.equal(de(r, "deepseek").abaixoDoPiso, true);
   writeFileSync(arquivoTetos(r), JSON.stringify({ pisoSaldo: { USD: 1 } }));
   assert.deepEqual(problemasDoProvedor(r), []);
-  // Conta em yuan usa o piso em yuan.
+  // A yuan account uses the floor in yuan.
   const cny = raiz();
   await medir(cny, rede({ deepseek: saldo("10.00", { moeda: "CNY" }) }));
   assert.equal(problemasDoProvedor(cny)[0].detalhe, "provedor deepseek (reserva): saldo em CN¥ 10.00, abaixo do piso de CN¥ 15.00");
@@ -121,11 +121,11 @@ test("sem chave não há chamada nem problema: o painel mostra o motivo", async 
 test("a chamada que gasta token sai uma vez por dia; o saldo, a cada 15 minutos", async () => {
   const r = raiz();
   const net = rede();
-  // Rodadas de 5 em 5 minutos durante 3 horas.
+  // Rounds every 5 minutes for 3 hours.
   for (let t = 0; t <= 3 * HORA; t += 5 * MIN) await medir(r, net, { agora: AGORA + t });
   assert.equal(net.para("opencode.ai").length, 1);
   assert.equal(net.para("deepseek.com").length, 13);
-  // Na madrugada seguinte ainda não; depois das 6h de São Paulo, de novo.
+  // Not yet in the next small hours; after 6h São Paulo, again.
   await medir(r, net, { agora: Date.parse("2026-10-11T08:00:00Z") });
   assert.equal(net.para("opencode.ai").length, 1);
   await medir(r, net, { agora: Date.parse("2026-10-11T09:05:00Z") });

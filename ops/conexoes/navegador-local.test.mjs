@@ -15,7 +15,7 @@ const pasta = (t) => { const p = mkdtempSync(join(tmpdir(), "nav-local-")); t.af
 const ouvir = (srv) => new Promise((ok) => srv.listen(0, "127.0.0.1", () => ok(srv.address().port)));
 const fechar = (srv) => new Promise((ok) => srv.close(() => ok()));
 
-// Um "Chromium" de mentira: responde /json/version com o websocket do caminho dado.
+// A fake "Chromium": answers /json/version with the websocket of the given path.
 async function cdpFalso(t, caminho = "/devtools/browser/abc-123") {
   const srv = http.createServer((q, r) => {
     const porta = srv.address().port;
@@ -150,7 +150,7 @@ test("porteiro: só /json/version com Host de loopback; devolve o websocket do C
   assert.equal(r.status, 200);
   assert.equal((await r.json()).webSocketDebuggerUrl, "ws://127.0.0.1:9/devtools/browser/x");
   assert.equal((await fetch(`${porteiro.url}/json/list`)).status, 404);
-  // Página com DNS rebinding chega com outro Host: recusada antes de abrir qualquer coisa.
+  // Page with DNS rebinding arrives with another Host: refused before opening anything.
   const comHost = (host) => new Promise((ok, falha) => http.get({ host: "127.0.0.1", port: porteiro.porta, path: "/json/version", headers: { Host: host } }, (res) => { res.resume(); ok(res.statusCode); }).on("error", falha));
   assert.equal(await comHost("malicioso.exemplo:80"), 403);
   assert.equal(await comHost(`localhost:${porteiro.porta}`), 200);

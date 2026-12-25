@@ -1,4 +1,4 @@
-// O que a conversa do Telegram com um agente do painel lembra: o card em foco, os cards tocados por lá e a conversa do dia.
+// What the Telegram conversation with a dashboard agent remembers: focused card, cards touched there and day conversation.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";

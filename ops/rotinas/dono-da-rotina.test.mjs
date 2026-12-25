@@ -1,4 +1,4 @@
-// Em que agente a rotina proposta pela conversa vai rodar: vem do contexto do gateway, nunca do que o modelo escreve.
+// In which agent the routine proposed by conversation will run: comes from gateway context, never model writing.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { agenteDaProposta, paramsComEntradaDaRotina, quemEscreve } from "./dono-da-rotina.mjs";

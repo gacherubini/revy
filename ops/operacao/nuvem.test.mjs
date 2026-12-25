@@ -9,7 +9,7 @@ const VAZIO = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 const CHAVES = { chave: "AKIAIOSFODNN7EXAMPLE", segredo: "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY", regiao: "us-east-1" };
 const QUANDO = Date.parse("2013-05-24T00:00:00Z");
 
-// Exemplos da documentação da AWS ("Signature Calculations for the Authorization Header", S3).
+// AWS documentation examples ("Signature Calculations for the Authorization Header", S3).
 test("assina como os exemplos da AWS: GET com Range e listagem com query", () => {
   const get = assinar({ ...CHAVES, metodo: "GET", url: new URL("https://examplebucket.s3.amazonaws.com/test.txt"), cabecalhos: { range: "bytes=0-9" }, hashCorpo: VAZIO, agora: QUANDO });
   assert.match(get.authorization, /SignedHeaders=host;range;x-amz-content-sha256;x-amz-date, Signature=f0e8bdb87c964420e857bd35b5d6ed310bd44f0170aba48dd91039c6036bdb41$/);
@@ -29,7 +29,7 @@ test("config vem do ambiente: sem as quatro variáveis é null, região padrão 
 
 const CFG = { endpoint: "https://s3.exemplo", bucket: "brain-backup", chave: "k", segredo: "s", regiao: "auto" };
 
-// Um S3 de mentira em memória: PUT guarda, HEAD diz o tamanho, GET lista, DELETE apaga.
+// A fake in-memory S3: PUT stores, HEAD says size, GET lists, DELETE erases.
 function s3Falso({ falharPut = false, tamanhoErrado = false } = {}) {
   const objetos = new Map();
   const pedidos = [];

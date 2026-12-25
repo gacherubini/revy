@@ -146,7 +146,7 @@ test("reiniciar que devolve número ou nada conta como sucesso", async (t) => {
 
 test("falha ao gravar o .env: sem a chave na saída e sem reinício", async (t) => {
   const { raiz, reinicios, reiniciar, log, linhas } = montar(t);
-  mkdirSync(join(raiz, ".env")); // diretório no lugar do arquivo: a gravação falha em qualquer sistema
+  mkdirSync(join(raiz, ".env")); // directory in place of file: the write fails on any system
   await assert.rejects(conectarChave("opencode-go", { raiz, ler: async () => CHAVE, reiniciar, log }), (e) => !e.message.includes(CHAVE));
   assert.deepEqual(reinicios, []);
   assert.deepEqual(linhas, []);

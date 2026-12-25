@@ -1,5 +1,5 @@
-// O "sim" escrito no canal só decide o pedido cuja pergunta saiu nele. A pergunta troca a resposta final do agente
-// (ops/aprovacao/troca.mjs); pedido aberto que ninguém leu ali espera o painel, ou a pergunta sair.
+// The "yes" written on a channel only decides the request whose question went out there. The question swaps the agent's final reply
+// (ops/aprovacao/troca.mjs); an open request nobody read there waits for the dashboard, or for the question to go out.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -18,7 +18,7 @@ const mandar = (para) => ({ toolName: "composio__GMAIL_SEND_EMAIL", params: { re
 const final = (texto) => ["reply_payload_sending", { conversationId: "555" }, { kind: "final", sessionKey: DM, payload: { text: texto } }];
 const sim = ["before_agent_reply", dm, { cleanedBody: "sim" }];
 
-// `passos`: [gancho, ctx, ev], ou ["relogio", ms] para o tempo passar entre um e outro.
+// `passos`: [hook, ctx, ev], or ["relogio", ms] for time to pass between.
 async function rodar(t, passos) {
   const banco = await bancoDeTeste(t, { migrado: true });
   const ws = mkdtempSync(join(tmpdir(), "plugin-mostrada-"));
@@ -81,7 +81,7 @@ test("pergunta que não chegou a sair: o sim dado ao texto do agente não aprova
     ["before_tool_call", dm, mandar("outro@exemplo.com")],
     ["relogio", 130_000],
     final("Quer o resumo aqui mesmo?"), sim,
-    // O agente repete a chamada, a pergunta sai, e aí o sim vale.
+    // The agent repeats the call, the question goes out, and then the yes counts.
     ["before_tool_call", dm, mandar("outro@exemplo.com")],
     final("Posso mandar?"),
   ]);

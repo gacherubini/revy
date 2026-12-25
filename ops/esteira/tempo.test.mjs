@@ -1,4 +1,4 @@
-// O tempo que falta: faixa por percentis dos cards parecidos, ou curta/media/longa sem histórico; e quanto a faixa acerta.
+// Time left: range by percentiles of similar cards, or short/medium/long without history; and how much the range gets right.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { PESOS } from "./progresso.mjs";
@@ -13,7 +13,7 @@ const card = (o = {}) => ({ numero: 1, nivel: "normal", tamanho: "medio", tipo: 
 const em = (min) => new Date(T0 + min * MIN);
 const ev = (tipo, min, dados = {}) => ({ tipo, quando: em(min), dados });
 const gasto = (etapa, fim, min) => ev("gasto", fim, { etapa, ms: min * MIN });
-// Um card terminado: { grill, produto, devs: [min por ticket], qa, review, conserto } em minutos, sem espera nenhuma.
+// A finished card: { grill, produto, devs: [min per ticket], qa, review, conserto } in minutes, without any wait.
 function historia({ numero = 1, nivel = "normal", repo = "a/b", modelo = "claude-code", grill = 3, produto = 4, devs = [10, 10], qa = 8, review = 4, conserto = 0, inicio = 0 } = {}) {
   let t = inicio;
   const eventos = [];
@@ -28,13 +28,13 @@ function historia({ numero = 1, nivel = "normal", repo = "a/b", modelo = "claude
 }
 const perfis = (lista) => lista.map((h) => perfilDoCard(h.card, h.eventos));
 const varios = (n, o = {}) => perfis(Array.from({ length: n }, (_, i) => historia({ numero: 100 + i, devs: [8 + i, 8 + i], ...o })));
-// Sorteio repetível (mulberry32) e tempo log-normal, como tempo de tarefa costuma ser.
+// Repeatable draw (mulberry32) and log-normal time, as task time usually is.
 function sorteio(semente) { let a = semente; return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 const logNormal = (r, mediana, s) => mediana * Math.exp(s * Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(2 * Math.PI * r()));
 
 test("o perfil soma por etapa, separa o conserto, inclui a checagem e tira a espera do dono e a fila", () => {
   const p = perfilDoCard(card(), [
-    ev("etapa", 0, { etapa: "grill" }), ev("pergunta", 2, { id: "p" }), ev("resposta", 22, { id: "p" }), gasto("grill", 25, 25), // 20 min são do dono
+    ev("etapa", 0, { etapa: "grill" }), ev("pergunta", 2, { id: "p" }), ev("resposta", 22, { id: "p" }), gasto("grill", 25, 25), // 20 min are the owner's
     ev("aprovado", 200), ev("etapa", 300, { etapa: "dev" }), gasto("dev", 310, 10), ev("checagem", 316, { ok: true }), ev("entregas", 316, { de: 0, ate: 1, total: 1 }),
     ev("etapa", 316, { etapa: "qa" }), gasto("qa", 320, 4), ev("volta", 320, { origem: "qa" }), ev("etapa", 400, { etapa: "dev" }), gasto("dev", 403, 3), ev("checagem", 404, { ok: true }),
     ev("etapa", 404, { etapa: "qa" }), gasto("qa", 406, 2), gasto("resposta", 407, 1), ev("pr", 407), gasto("dev", 900, 50),
@@ -151,7 +151,7 @@ test("honestidade: deixando um de fora, a faixa acerta perto dos 80% prometidos"
   const m = deixarUmDeFora(lista, { ligadas: LIGADAS });
   assert.equal(m.cards, 80); assert.equal(m.semFaixa, 0);
   assert.ok(m.acerto >= 0.7 && m.acerto <= 0.95, `acerto ${m.acerto}`);
-  // Com os 12 de hoje, divididos em três níveis, quase nada ganha faixa: é o certo.
+  // With today's 12, split in three levels, almost nothing gets a range: that is right.
   const poucos = deixarUmDeFora(lista.slice(0, 12).map((h, i) => ({ ...h, card: { ...h.card, nivel: ["rapida", "normal", "cuidadosa"][i % 3] } })), { ligadas: LIGADAS });
   assert.equal(poucos.pontos, 0); assert.ok(poucos.semFaixa > 0); assert.equal(poucos.acerto, null);
 });

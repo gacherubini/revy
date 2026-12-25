@@ -8,7 +8,7 @@ import { criarCiclo, argumentosDoPushNaPadrao, portaoPadrao } from './ciclo.mjs'
 import { executar } from './proc.mjs';
 
 const IDENTIDADES = JSON.stringify({ padrao: { nome: 'gustavocardoso', email: 'gustavo@exemplo.invalid' }, repos: { 'AcmeLabs/caixa-de-ferramentas': { nome: 'gustavocardoso', email: 'gustavo@trabalho.invalid' } } });
-// Fixture do cliente do dono (config/cliente.json): a conta dele e o caixa-de-ferramentas só leitura.
+// Owner's client fixture (config/cliente.json): their account and caixa-de-ferramentas read only.
 const CLIENTE = JSON.stringify({ repos: { donos: ['gustavocardoso'], soLeitura: ['AcmeLabs/caixa-de-ferramentas'] } });
 const CONVERSA = '7d4c1f0e-8a52-4b7e-9d3a-1c2b3a4d5e6f';
 const ID = '7d4c1f0e';
@@ -45,7 +45,7 @@ test('brain: worktree em .claude/worktrees a partir da branch atual, links escon
   assert.equal(q.cwd, p.cwd); assert.equal(q.primeira, false);
 });
 
-// O MCP do Playwright resolve `filename` contra a raiz do cliente (a worktree); o ciclo não deixa a imagem entrar no commit.
+// The Playwright MCP resolves `filename` against the client root (worktree); the cycle keeps the image out of the commit.
 test('com navegador: captura nova (png/jpeg) fica fora do commit; texto junto vai; imagem já rastreada continua', async (t) => {
   const c = tudo(t), cl = ciclo(c, { portao: verde });
   cl.escolherNavegador({ conversa: CONVERSA, id: 'vps-playwright' });
@@ -100,7 +100,7 @@ test('brain: sem mudança não faz nada; com mudança e portão verde junta na b
   assert.deepEqual([r.mudou, r.juntou, r.em], [true, true, 'feat/vps']);
   assert.equal(readFileSync(join(c.raiz, 'Skills', 'nova', 'SKILL.md'), 'utf8').replaceAll(String.fromCharCode(13), ''), 'x\n');
   assert.equal(git(c.raiz, 'log', '-1', '--format=%s', p.branch), 'Update files', 'commit em inglês, sem citar agente');
-  // o checkout muda de branch: a próxima junção vai para a nova
+  // checkout switches branch: the next join goes to the new one
   git(c.raiz, 'checkout', '-q', '-b', 'outra');
   skill(p.cwd, 'outra', 'y\n');
   const r2 = await cl.fechar({ conversa: CONVERSA });
@@ -119,7 +119,7 @@ test('brain: portão vermelho não junta; o commit fica só na branch da convers
   assert.match(r.detalhe, /Skills\/x: erro/, 'o relatório inteiro vai à parte, para o log');
   assert.ok(!existsSync(join(c.raiz, 'Skills', 'ruim', 'SKILL.md')));
   assert.match(git(c.raiz, 'log', '--format=%s', p.branch), /Update files/);
-  // a próxima mensagem sem mudança nova ainda tenta juntar (o commit está adiante)
+  // the next message without new change still tries to join (commit is ahead)
   const r2 = await ciclo(c, { portao: verde }).fechar({ conversa: CONVERSA });
   assert.equal(r2.juntou, true); assert.ok(existsSync(join(c.raiz, 'Skills', 'ruim', 'SKILL.md')));
 });
@@ -144,7 +144,7 @@ test('brain: conflito aborta o merge e deixa a raiz limpa', async (t) => {
   assert.equal(readFileSync(join(c.raiz, 'Skills', 'c', 'SKILL.md'), 'utf8').replaceAll(String.fromCharCode(13), ''), 'da raiz\n');
 });
 
-// Repo pessoal com origin bare; `gh` falso registra as chamadas.
+// Personal repo with bare origin; fake `gh` records calls.
 function pessoal(t, extra = {}) {
   const c = tudo(t);
   const origem = join(c.tmp, 'origin.git'); mkdirSync(origem); git(origem, 'init', '-q', '--bare', '-b', 'main');
@@ -152,7 +152,7 @@ function pessoal(t, extra = {}) {
   const gh = [];
   const exe = async (cmd, args, o) => cmd === 'gh' ? (gh.push(args), { status: 0, stdout: args[1] === 'list' ? '' : 'https://github.com/gustavocardoso/crm/pull/7\n', stderr: '' }) : executar(cmd, args, o);
   const cl = criarCiclo({ raiz: c.raiz, reposDir: c.reposDir, executar: exe, verificarDestino: async () => ({ ok: true, slug: 'gustavocardoso/crm' }), ...extra });
-  const outro = join(c.tmp, 'outro'); // segundo clone, para a main andar no GitHub
+  const outro = join(c.tmp, 'outro'); // second clone, for main to move on GitHub
   const clonar = () => { git(c.tmp, 'clone', '-q', origem, outro); git(outro, 'config', 'user.email', 'o@x.invalid'); git(outro, 'config', 'user.name', 'o'); git(outro, 'config', 'commit.gpgsign', 'false'); };
   return { c, origem, dir, gh, cl, outro, clonar };
 }
@@ -234,18 +234,18 @@ test('worktree parada há mais de 7 dias sai e a branch fica; a recente fica', a
   const outra = '22222222-8a52-4b7e-9d3a-1c2b3a4d5e6f';
   agora += 6 * 86_400_000;
   const nova = await cl.preparar({ conversa: outra });
-  agora += 2 * 86_400_000; // a velha tem 8 dias, a nova 2
+  agora += 2 * 86_400_000; // the old is 8 days old, the new 2
   const removidas = await cl.limparParadas();
   assert.deepEqual(removidas, [velha.cwd]);
   assert.ok(!existsSync(velha.cwd)); assert.ok(existsSync(nova.cwd));
   assert.ok(existsSync(join(c.raiz, 'node_modules')), 'o link não apagou o destino');
   assert.match(git(c.raiz, 'branch', '--list', velha.branch), new RegExp(velha.branch));
-  // voltar à conversa recria a worktree na mesma branch
+  // returning to the conversation recreates the worktree on the same branch
   const volta = await cl.preparar({ conversa: CONVERSA });
   assert.ok(existsSync(volta.cwd));
 });
 
-// Acesso completo sempre (decisão do dono, 19 dez 2026): não há liberação nem modo só leitura.
+// Full access always (owner's decision, 19 Dec 2026): no release or read-only mode.
 const estadoAntigo = (c, campos) => { const d = pastaClaudeCode(c.raiz); mkdirSync(d, { recursive: true }); writeFileSync(join(d, `${CONVERSA}.json`), JSON.stringify({ conversa: CONVERSA, sessao: CONVERSA, iniciada: false, ...campos })); };
 
 test('escrita sempre ligada: sem clique nenhum o preparar devolve escrita, e o ciclo não tem mais liberar', async (t) => {
@@ -277,14 +277,14 @@ test('argumentosDoPushNaPadrao: refspec explícito para a padrão, sem force; br
   assert.ok(!argumentosDoPushNaPadrao({ local: 'claude/1234abcd', padrao: 'main' }).some(a => /force|^\+/.test(a)));
 });
 
-// --- endurecimento do push na padrão (revisão final) ---
+// --- hardening of the default push (final review) ---
 import { pastaClaudeCode } from '../comum/caminhos.mjs';
 
 test('repo pessoal: rebase falha sem conflito → aviso "rebase ... falhou", não "conflita"', async (t) => {
   const { origem, c, cl, outro, clonar } = pessoal(t);
   const p = await cl.preparar({ conversa: CONVERSA, repo: { nome: 'crm' } });
   clonar(); writeFileSync(join(outro, 'b.txt'), 'b\n'); git(outro, 'add', '-A'); git(outro, 'commit', '-q', '-m', 'do outro'); git(outro, 'push', '-q', 'origin', 'main');
-  // rebase falso: falha sem CONFLICT nem caminhos não mesclados
+  // fake rebase: fails without CONFLICT or unmerged paths
   writeFileSync(join(p.cwd, 'm.txt'), '1\n');
   const exe = async (cmd, args, o) => cmd === 'git' && args.includes('--abort') ? { status: 0, stdout: '', stderr: '' } : cmd === 'git' && args.includes('rebase') ? { status: 1, stdout: '', stderr: 'fatal: algo quebrou no rebase' } : cmd === 'gh' ? { status: 0, stdout: args[1] === 'list' ? '' : 'https://github.com/gustavocardoso/crm/pull/7\n', stderr: '' } : executar(cmd, args, o);
   const cl2 = criarCiclo({ raiz: c.raiz, reposDir: c.reposDir, executar: exe, verificarDestino: async () => ({ ok: true, slug: 'gustavocardoso/crm' }) });
@@ -319,7 +319,7 @@ test('repo pessoal: origin só tem trunk e e.padrao é main → sem push, PR ras
   git(origem, 'branch', '-m', 'main', 'trunk');
   git(dir, 'update-ref', '-d', 'refs/remotes/origin/main');
   const f = join(pastaClaudeCode(c.raiz), `${CONVERSA}.json`);
-  const e = JSON.parse(readFileSync(f, 'utf8')); e.padrao = 'main'; writeFileSync(f, JSON.stringify(e)); // estado velho: a padrão real virou trunk
+  const e = JSON.parse(readFileSync(f, 'utf8')); e.padrao = 'main'; writeFileSync(f, JSON.stringify(e)); // old state: the real default became trunk
   writeFileSync(join(p.cwd, 'm.txt'), '1\n');
   const r = await cl.fechar({ conversa: CONVERSA });
   assert.ok(r.pr, JSON.stringify(r)); assert.match(r.aviso, /não achei a branch padrão main no GitHub/);
@@ -491,7 +491,7 @@ test('portaoPadrao: lock diferente roda npm ci na worktree; falha do npm test no
   assert.equal(r.ok, false); assert.match(r.erro, /npm test falhou/); assert.match(r.erro, /quebrou/);
 });
 
-// 21 dez 2026: o Parar no fechamento corta o portão (testes de minutos); o commit fica na branch e nada vai para a main.
+// 21 Dec 2026: Stop at closing cuts the gate (minutes of tests); commit stays on branch and nothing goes to main.
 test('portaoPadrao com o Parar: o passo em curso recebe o sinal, nenhum passo seguinte roda e volta parado', async (t) => {
   const tmp = mkdtempSync(join(tmpdir(), 'portao-'));
   t.after(() => rmSync(tmp, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 }));
@@ -667,7 +667,7 @@ test('alcancaRepo: permissão, arquivado e o slug do GitHub (nameWithOwner), pú
   assert.equal(view[view.indexOf('--json') + 1], 'isPrivate,owner,viewerPermission,isArchived,nameWithOwner');
   const publico = com({ isArchived: true, isPrivate: false, nameWithOwner: 'outra/x', owner: { login: 'outra' }, viewerPermission: 'READ' });
   assert.deepEqual(await publico.alcancaRepo('outra/x'), { ok: true, privado: false, dono: 'outra', permissao: 'READ', arquivado: true, slug: 'outra/x' });
-  // isArchived vira booleano estrito; sem permissão legível, permissao null.
+  // isArchived becomes a strict boolean; without readable permission, permissao null.
   const torto = com({ isArchived: 'true', isPrivate: 'true', nameWithOwner: 'outra/x', owner: { login: 'outra' } });
   assert.deepEqual(await torto.alcancaRepo('outra/x'), { ok: true, privado: false, dono: 'outra', permissao: null, arquivado: false, slug: 'outra/x' });
 });
@@ -705,7 +705,7 @@ test('commitarCard: commita o que restou sem empurrar; sem mudança, mudou false
   assert.equal(git(origem, 'branch', '--list', p.branch), '');
 });
 
-// Review Focus 1 da entrega 2: QA e Review não mudam código; o motor guarda o que eles deixaram (só rastreado) num stash.
+// Delivery 2 Review Focus 1: QA and Review change no code; the engine keeps what they left (tracked only) in a stash.
 test('descartarMudancas: arquivo rastreado mudado vai para um stash com o rótulo; o novo não rastreado só volta na lista', async (t) => {
   const { cl } = entrega(t);
   const p = await cl.preparar({ conversa: CONVERSA, repo: { nome: 'crm', slug: 'gustavocardoso/crm' }, titulo: 'card' });
@@ -911,7 +911,7 @@ test('entregarCard: gh pr create falha → { erro } com o motivo do gh, nunca { 
   assert.equal(r.pr, undefined); assert.match(r.erro, /GraphQL: nope/);
 });
 
-// Card cuja entrega fica fora do repo (a pasta do card): a branch não tem commit além da base, e o GitHub recusaria a PR.
+// Card whose delivery stays outside the repo (card folder): the branch has no commit beyond base, and GitHub would refuse the PR.
 test('entregarCard: branch sem commit além da base → { semMudanca }, sem push nem gh', async (t) => {
   const { origem, cl, gh } = entrega(t);
   const p = await cl.preparar({ conversa: CONVERSA, repo: { nome: 'crm', slug: 'gustavocardoso/crm' }, titulo: 'card' });
@@ -967,7 +967,7 @@ test('mandarNaPadrao: gustavocardoso/x → main do origin recebe o commit e a PR
   assert.equal(comando(gh, 'pr', 'create').length, 0);
 });
 
-// O GitHub marca a PR como mergeada sozinho quando os commits dela chegam na main, e aí o `gh pr close` recusa: não é falha.
+// GitHub marks the PR merged by itself when its commits reach main, then `gh pr close` refuses: not a failure.
 test('mandarNaPadrao: a PR que o GitHub já fechou sozinho não vira aviso; a que ficou aberta, sim', async (t) => {
   const url = 'https://github.com/gustavocardoso/crm/pull/3', recusa = { status: 1, stdout: '', stderr: "X Pull request gustavocardoso/crm#3 (card) can't be closed because it was already merged" };
   for (const [state, aviso] of [['MERGED', false], ['CLOSED', false], ['OPEN', true], [null, true]]) {
@@ -979,7 +979,7 @@ test('mandarNaPadrao: a PR que o GitHub já fechou sozinho não vira aviso; a qu
   }
 });
 
-// Revisão final, M5: card em pr-pronta parado 7 dias perde a worktree na limpeza; o Mandar na main a recria pela branch.
+// Final review, M5: a card in pr-pronta stopped 7 days loses the worktree in cleanup; Send to main recreates it by branch.
 test('mandarNaPadrao: worktree do card removida pela limpeza volta pelo preparar e o commit chega na main', async (t) => {
   let agora = Date.parse('2026-11-01T00:00:00Z');
   const { origem, cl } = entrega(t, { extra: { agora: () => agora } });
@@ -1017,10 +1017,10 @@ test('card em conflito com a main: trazerPadrao deixa a junção aberta, marcado
   assert.match(readFileSync(join(p.cwd, 'm.txt'), 'utf8'), /<<<<<<</);
   assert.deepEqual(await cl.commitarCard({ conversa: CONVERSA, resumo: 'Join main' }), { mudou: false, conflitos: ['m.txt'] });
   assert.deepEqual(await cl.trazerPadrao({ conversa: CONVERSA }), { conflitos: ['m.txt'] }, 'a junção aberta segue a mesma');
-  // Resolvido do jeito do card: nada muda no índice, e a junção fecha assim mesmo.
+  // Solved the card's way: nothing changes in index, and the join closes anyway.
   writeFileSync(join(p.cwd, 'm.txt'), 'do card\n');
   assert.equal((await cl.commitarCard({ conversa: CONVERSA, resumo: 'Join main' })).mudou, true);
-  // A main anda de novo noutro arquivo: o rebase tropeçaria no conflito já resolvido; a junção passa.
+  // Main moves again in another file: rebase would trip on the already solved conflict; the join passes.
   writeFileSync(join(outro, 'n.txt'), 'n\n'); empurrar('da main\n');
   const fim = await cl.mandarNaPadrao({ conversa: CONVERSA, cliente: CLIENTE });
   assert.equal(fim.erro, undefined, JSON.stringify(fim)); assert.equal(fim.main, 'main');
@@ -1062,7 +1062,7 @@ test('entregarCard: prAberta mergeada é descartada e uma PR nova é aberta; abe
   const p = await cl.preparar({ conversa: CONVERSA, repo: { nome: 'crm', slug: 'gustavocardoso/crm' }, titulo: 'card' });
   writeFileSync(join(p.cwd, 'm.txt'), '1\n');
   assert.deepEqual(await cl.entregarCard({ conversa: CONVERSA, titulo: 'a', corpo: 'b' }), { pr: URL_PR });
-  // PR ainda aberta: reaproveitada com edit, sem create novo.
+  // PR still open: reused with edit, without new create.
   saida['pr view'] = { status: 0, stdout: '{"state":"OPEN"}', stderr: '' };
   writeFileSync(join(p.cwd, 'n.txt'), '2\n');
   assert.deepEqual(await cl.entregarCard({ conversa: CONVERSA, titulo: 'a', corpo: 'c' }), { pr: URL_PR });
@@ -1102,7 +1102,7 @@ test('limparParadas guarda o que está solto antes de tirar a worktree: o Dev pa
   assert.equal(readFileSync(join(volta.cwd, 'horas.txt'), 'utf8').trim(), 'trabalho');
   assert.ok(!git(volta.cwd, 'ls-tree', '-r', '--name-only', 'HEAD').split('\n').includes('.env'), 'o que o git ignora não vira commit');
   assert.equal(git(origem, 'branch', '--list', p.branch), '', 'nada foi empurrado');
-  // O Dev retomado não mexe em mais nada: a volta conta como mudança, senão a esteira daria o pedido por só respondido.
+  // The resumed Dev touches nothing else: the round counts as change, else the pipeline would take the request as only answered.
   assert.equal((await cl.commitarCard({ conversa: CONVERSA, resumo: 'x' })).mudou, true);
   assert.equal((await cl.commitarCard({ conversa: CONVERSA, resumo: 'x' })).mudou, false, 'uma vez só');
 });

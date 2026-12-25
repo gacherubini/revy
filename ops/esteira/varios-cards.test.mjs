@@ -1,4 +1,4 @@
-// Vários cards ao mesmo tempo: quantos cabem neste computador, quem espera por mexer no mesmo arquivo, e a ordem da fila.
+// Several cards at once: how many fit on this computer, who waits for touching the same file, and queue order.
 import assert from "node:assert/strict";
 import { eventos } from "./cards.mjs";
 import { ENTRE_PARTIDAS, ESPERA } from "./lugar.mjs";
@@ -9,7 +9,7 @@ import { GB, NADA, SPEC, ate, comBanco, fala, montar, portao } from "../testes/e
 const FOLGA = { livre: 20 * GB, total: 32 * GB, nucleos: 16, cpu: 0.1 };
 const T0 = Date.parse("2026-12-10T12:00:00Z"), MIN = 60_000;
 const planoCom = (...arquivos) => `${SPEC}\n## Entregas\n\n1. Mudar ${arquivos.map((a) => `\`${a}\``).join(" e ")}.\n`;
-// Uma esteira em que o Dev de cada card só acaba quando o teste manda; os outros lados passam direto.
+// A pipeline where each card's Dev only ends when the test says; other sides pass straight.
 function comDevPreso(t, banco, extra = {}) {
   const presos = new Map(), acabados = new Set();
   const m = montar(t, banco, {
@@ -134,7 +134,7 @@ comBanco("sem fome: ninguém passa na frente de quem espera folga, nem mexe no a
   await m.minuto(4); await m.esteira.ocioso();
   assert.equal((await m.ler(c)).estado, "pr-pronta");
 
-  // e espera d; f mexe no que e vai mexer: passar agora faria e esperar de novo.
+  // and waits for d; f touches e and will touch: passing now would make e wait again.
   const n = comDevPreso(t, banco);
   const d = await n.card({}, { spec: planoCom("src/d.mjs") }), e = await n.card({}, { spec: planoCom("src/d.mjs", "src/e.mjs") }), f = await n.card({}, { spec: planoCom("src/e.mjs") });
   await n.minuto(10); await n.minuto(11);
@@ -148,7 +148,7 @@ comBanco("dois despachos ao mesmo tempo partem um card a mais, nunca dois", asyn
   const m = comDevPreso(t, banco, { freios: { processos: 3 }, agora: () => T0 + MIN });
   const cs = []; for (const a of "abc") cs.push(await m.card({}, { spec: planoCom(`src/${a}.mjs`) }));
   await m.minuto(0); await m.andam(cs[0]);
-  m.esteira.naHora(() => true); // liga o despachar na hora: a volta dele corre junto com a do tique
+  m.esteira.naHora(() => true); // calls despachar right away: its round runs along with the tick's
   await Promise.all([m.minuto(1), m.minuto(1)]);
   await new Promise((r) => setTimeout(r, 200));
   assert.equal(m.vivos(...cs).filter(Boolean).length, 2);

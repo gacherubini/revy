@@ -76,7 +76,7 @@ test("instalarRuntime em dia não chama o npm; diferente instala a versão fixa 
   assert.deepEqual(chamadas[0].slice(1)[0], [npm, "install", "--prefix", join(motor, "runtime.novo"), "--no-fund", "--no-audit", "--save-exact", "openclaw@2026.9.6"]);
 });
 
-// npm falso: com status 0, deixa no --prefix o openclaw da versão pedida, cortado ou não; com outro, só um pedaço.
+// fake npm: with status 0, leaves in --prefix the requested version openclaw, cut or not; with another, only a piece.
 const npmQue = (status, visto = []) => (node, args) => {
   const prefixo = args[args.indexOf("--prefix") + 1];
   visto.push(prefixo);
@@ -95,7 +95,7 @@ test("npm que falha, uma vez ou duas: o runtime que funcionava fica inteiro, e n
     assert.equal(readFileSync(join(motor, "runtime", ".completo"), "utf8"), "2026.1.1\n");
     assert.equal(existsSync(join(motor, "runtime.novo")), false);
   }
-  // Forçado em dia, a mesma coisa.
+  // Forced up to date, same thing.
   const emDia = motorTemporario("2026.9.6", "2026.9.6");
   assert.throws(() => instalarRuntime({ motor: emDia, node: "/n/node", npm: "/n/npm-cli.js", forcar: true, executar: npmQue(1) }), /cortado/);
   assert.equal(runtimeEmDia(emDia), true);
@@ -103,7 +103,7 @@ test("npm que falha, uma vez ou duas: o runtime que funcionava fica inteiro, e n
 
 test("runtime novo vai numa pasta ao lado e só troca de lugar com o velho depois do npm; a marca vem junto", () => {
   const motor = motorTemporario("2026.9.6", "2026.9.6");
-  writeFileSync(join(motor, "runtime", ".completo"), ""); // pela metade
+  writeFileSync(join(motor, "runtime", ".completo"), ""); // halfway
   const visto = [];
   assert.equal(instalarRuntime({ motor, node: "/n/node", npm: "/n/npm-cli.js", executar: npmQue(0, visto) }), "instalado");
   assert.deepEqual(visto, [join(motor, "runtime.novo")]);
@@ -124,8 +124,8 @@ test("npm que falha: lança com a última linha, nada de 'em-dia'", () => {
   assert.throws(() => instalarRuntime({ motor: motorTemporario(), node: "/n/node", npm: "/n/npm-cli.js", executar }), /npm não instalou o OpenClaw 2026\.9\.6: ERR 404/);
 });
 
-// rename falso: falha com `codigo` quando a origem é uma das pastas de `falhaDe` (runtime, runtime.novo, runtime.velho), `vezes`
-// vezes cada (Infinity: sempre); o resto é o rename de verdade.
+// fake rename: fails with `codigo` when origin is one of `falhaDe` folders (runtime, runtime.novo, runtime.velho), `vezes`
+// times each (Infinity: always); rest is real rename.
 const renomearQue = (codigo, { falhaDe, vezes = Infinity }) => {
   const falhas = new Map();
   const pastas = [falhaDe].flat();
@@ -190,7 +190,7 @@ test("EPERM também ao pôr o de antes de volta: a frase diz onde ele ficou, e a
     () => instalarRuntime({ motor, node: "/n/node", npm: "/n/npm-cli.js", executar: npmQue(0), renomear, dormir: () => {} }),
     (e) => e.message.includes(join(motor, "runtime.velho")) && /volta para o lugar/.test(e.message) && !/continua no lugar/.test(e.message),
   );
-  // A próxima rodada põe o de antes no lugar antes do npm; com o npm falhando, é ele que fica.
+  // Next round puts previous back before npm; with npm failing, it stays.
   assert.throws(() => instalarRuntime({ motor, node: "/n/node", npm: "/n/npm-cli.js", executar: npmQue(1) }), /cortado/);
   assert.equal(versaoDoRuntime(motor), "2026.1.1");
 });
@@ -218,7 +218,7 @@ test("executar que devolve promessa (o app lê o log do npm): rodarNpm e instala
   assert.equal(runtimeEmDia(motor), true);
 });
 
-// Extrator falso: deixa em `destino` o openclaw da versão dada (com o .bin, ou não) e devolve o status.
+// Fake extractor: leaves in `destino` the given version openclaw (with .bin or not) and returns status.
 const extrairQue = ({ versao = "2026.9.6", bin = true, status = 0, stderr = "" } = {}, visto = []) => async (arquivo, destino) => {
   visto.push([arquivo, destino]);
   mkdirSync(join(destino, "node_modules", "openclaw"), { recursive: true });

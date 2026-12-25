@@ -17,14 +17,14 @@ import { listarPendencias } from "./pendencias.mjs";
 import { guardaDaProspeccao, ultimaNossa } from "./whatsapp/guarda.mjs";
 
 const comBanco = { skip: semBanco };
-const DIA = Date.parse("2026-12-03T15:00:00Z"); // quinta, 12h em SP
-const NOITE = Date.parse("2026-12-03T22:00:00Z"); // 19h em SP: fechado
-const ABRE = Date.parse("2026-12-04T12:00:00Z"); // sexta, 9h em SP
+const DIA = Date.parse("2026-12-03T15:00:00Z"); // Thursday, 12h in SP
+const NOITE = Date.parse("2026-12-03T22:00:00Z"); // 19h in SP: closed
+const ABRE = Date.parse("2026-12-04T12:00:00Z"); // Friday, 9h in SP
 const NICHO = { slug: "marmoraria", nome: "Marmoraria", canal: "whatsapp", buscas: ["marmoraria"], cidades: [{ nome: "Canoas", lat: -29.9, lon: -51.1 }], entra: ["m[áa]rmor"], corta: [], link: "https://exemplo.test/site" };
 const SEM_ENSAIO = Object.fromEntries(Object.keys(PROSPECCAO_PADRAO.ensaio).map((k) => [k, false]));
 
 let n = 0;
-/** Um socket falso que conta `sendMessage`; a sessão falsa grava o eco do envio pela guarda de verdade. */
+/** Fake socket counting `sendMessage`; fake session writes send echo by real guard. */
 async function montar(t, { liberado = false, ligado = true, ensaio = PROSPECCAO_PADRAO.ensaio, esperaAckMs = 20, estado = "ligada", agora = DIA, extraDespacho = {} } = {}) {
   const banco = await bancoDeTeste(t, { migrado: true });
   const raiz = mkdtempSync(join(tmpdir(), "despacho-"));
@@ -323,7 +323,7 @@ test("o controle é relido antes de mandar: envio desligado no meio volta a ensa
   c.ctx.ganchos.existe = undefined;
   assert.equal(await c.despacho.tique("vendas"), "ensaio");
   assert.equal(c.ctx.mandadas.length, 0);
-  // Pausa no meio: o frio espera, nada sai.
+  // Pause midway: cold waits, nothing goes.
   const d = await montar(t, { liberado: true, ensaio: SEM_ENSAIO });
   const { envio: outro } = await d.abertura();
   d.ctx.ganchos.existe = () => mudarControle(d.banco, "vendas", (x) => ({ ...x, pausado: true }));
@@ -411,7 +411,7 @@ test("N9: pendência de ensaio aprovada com PIX no texto também é barrada", co
   assert.ok((await lerLead(c.banco, lead)).aguardandoDono);
 });
 
-// ---------- espera de gente antes de responder ----------
+// ---------- person wait before answering ----------
 const HORA_SP = (hhmm, dia = "2026-12-03") => Date.parse(`${dia}T${hhmm}-03:00`);
 async function respostaRecente(c, { ts = c.ctx.relogio - 2_000, texto = "Faço sim, quer ver?" } = {}) {
   const lead = await c.novoLead({ etapa: "abordada", abordadaEm: new Date(ts - 3_600_000).toISOString(), ultimaDelaEm: new Date(ts).toISOString() });
@@ -429,7 +429,7 @@ test("resposta recém-gerada espera 20 s da mensagem dela sem segurar a fila; na
   const e = await c.estadoDe(r.envio);
   assert.deepEqual([e.estado, new Date(e.ate).getTime()], ["na-fila", alvo]);
   assert.deepEqual(c.ctx.agendados, [alvo - c.ctx.relogio]);
-  // Enquanto espera, o resto da fila anda.
+  // While waiting, rest of queue moves.
   assert.equal(await c.despacho.tique("vendas"), "enviado");
   assert.equal((await c.estadoDe(a.envio)).estado, "enviado");
   c.ctx.relogio = alvo;

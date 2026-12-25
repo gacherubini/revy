@@ -1,4 +1,4 @@
-// O runner do "Abrir o app" com um app de verdade, pequeno, num repo git local: sobe, quebra, não responde, cancela, fica parado, troca de app.
+// The "Open the app" runner with a real small app, in a local git repo: starts, breaks, does not answer, cancels, idles, swaps app.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
@@ -13,7 +13,7 @@ import { pastaDoApp } from "./app-receita.mjs";
 import { GB } from "./recursos.mjs";
 
 const git = (cwd, ...args) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "-c", "core.autocrlf=false", ...args], { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
-// O app: conta quantas vezes subiu num arquivo ignorado pelo git, e diz o que recebeu.
+// The app: counts how many times it started in a git-ignored file, and says what it got.
 const APP = `
 const http = require("node:http"), fs = require("node:fs");
 const vezes = Number(fs.existsSync("dados.txt") ? fs.readFileSync("dados.txt", "utf8") : 0) + 1; fs.writeFileSync("dados.txt", String(vezes));
@@ -40,7 +40,7 @@ function montar(t, { arquivos = { "app.js": APP }, opcoes = {} } = {}) {
       clonar: async ({ repo: r, base }) => { const p = join(base, "codigo"); clones.push(r); if (!existsSync(p)) git(raiz, "clone", "-q", join(origens, r.replace("/", "-")), p); return p; }, ...opcoes, ...x,
     });
     abridores.push(a);
-    // As perguntas são sempre sobre um card: sem dizer qual, o último que abriu o repo.
+    // Questions are always about a card: without saying which, the last that opened the repo.
     const ultimo = {}, de = (f) => (r, n = ultimo[r] ?? 1) => f(r, n);
     return { ...a, abrir: (o) => { ultimo[o.repo] = o.numero; return a.abrir(o); }, situacao: de(a.situacao), erroDe: de(a.erroDe) };
   };
@@ -64,13 +64,13 @@ test("abre na porta que o painel escolheu, guarda os dados entre as aberturas e 
   await a.abrir({ repo: "acme/loja", numero: 1 }); assert.equal(a.alvo().id, id, "já aberto: é a mesma abertura");
   assert.equal(await a.parar({ repo: "acme/outra" }), false); assert.equal(await a.parar({ repo: "Acme/Loja" }), true);
   assert.equal(await escuta(porta), false); assert.deepEqual(m.fechados, [id]); assert.deepEqual(a.situacao("acme/loja"), { estado: "pronto" });
-  // O mesmo código: não prepara de novo. A estimativa vem da vez anterior.
+  // The same code: does not prepare again. The estimate comes from last time.
   await a.abrir({ repo: "acme/loja", numero: 1 }); assert.ok(a.situacao("acme/loja").faltaS >= 1);
   await ate(a, "acme/loja", "aberto"); const r2 = await pedir(a); assert.deepEqual([r2.vezes, r2.preparou], [2, "feito\n"]); await a.parar();
-  // A main andou: o código novo entra, os dados ficam e o preparo roda.
+  // Main moved: new code enters, data stays and preparation runs.
   loja.mudar("app.js", APP.replace("V1", "V2")); await a.abrir({ repo: "acme/loja", numero: 2 }); await ate(a, "acme/loja", "aberto");
   const r3 = await pedir(a); assert.deepEqual([r3.versao, r3.vezes, r3.preparou], ["V2", 3, "feito\nfeito\n"]); await a.parar();
-  // Sem alcançar o repo, vale o que está na pasta.
+  // Without reaching the repo, what is in the folder counts.
   rmSync(loja.origem, { recursive: true, force: true }); await a.abrir({ repo: "acme/loja", numero: 2 }); await ate(a, "acme/loja", "aberto"); assert.equal((await pedir(a)).versao, "V2");
 });
 
@@ -111,7 +111,7 @@ test("um app por vez: abrir outro fecha o primeiro; sem pedido por 30 minutos, f
   await a.abrir({ repo: "acme/loja", numero: 1 }); await ate(a, "acme/loja", "aberto"); const antes = a.alvo();
   await a.abrir({ repo: "acme/blog", numero: 2 }); assert.equal(a.situacao("acme/loja").estado, "pronto"); assert.equal(await escuta(antes.porta), false);
   await ate(a, "acme/blog", "aberto"); const velho = a.alvo();
-  // Outro card do mesmo repo entrou na main: abrir por ele começa de novo, com o código de agora.
+  // Another card of the same repo entered main: opening by it starts again, with current code.
   await a.abrir({ repo: "acme/blog", numero: 3 }); await ate(a, "acme/blog", "aberto"); const { id, porta } = a.alvo(); assert.notEqual(id, velho.id);
   agora += 150; a.tocar(id); agora += 150; await new Promise((ok) => setTimeout(ok, 500)); assert.equal(a.alvo()?.id, id, "teve pedido há 150 ms");
   agora += 1000; await espera(() => !a.alvo()); await espera(async () => !(await escuta(porta))); assert.equal(a.situacao("acme/blog").estado, "pronto");
@@ -124,7 +124,7 @@ test("script que troca de processo com exec, e que solta um ajudante: nada fica 
   const { porta } = a.alvo(); await espera(() => escuta(porta + 1)); await a.parar(); assert.deepEqual([await escuta(porta), await escuta(porta + 1)], [false, false]);
 });
 
-// O endereço que faz o papel da rede: outro do próprio computador, para o teste não abrir porta para fora. O macOS só tem o 127.0.0.1.
+// The address playing the network: another of the own computer, so the test opens no port outward. macOS only has 127.0.0.1.
 const REDE = () => ({ lo: [{ address: "127.0.0.1", internal: true }], rede: [{ address: "127.0.0.5", internal: false }] }), semOutro = process.platform === "darwin";
 test("app que atende também na rede não abre, e o Desenvolvedor recebe o porquê", { skip: semOutro, timeout: 60_000 }, async (t) => {
   const m = montar(t); m.repo("acme/loja"); const a = m.novo({ interfaces: REDE }), app = (hosts) => `node -e "for (const h of ${hosts}) require('http').createServer((q,r)=>r.end('oi')).listen({porta},h)"`;
@@ -142,7 +142,7 @@ test("só está aberto quando responde ao Host com que vai ser visto", { timeout
 });
 
 test("app que escreve sem parar espera pelo painel, e a saída que fica é a do fim", { timeout: 60_000 }, async (t) => {
-  // O filho escreve; o app conta, por um arquivo, quanto ele já conseguiu.
+  // The child writes; the app counts, by a file, how much it managed.
   const FALA = "const fs = require('node:fs'), b = Buffer.alloc(65536, 120); let n = 0; for (;;) { try { n += fs.writeSync(1, b); } catch { continue; } fs.writeFileSync('dados.txt', String(n)); }";
   const m = montar(t, { arquivos: { "fala.js": FALA, "app.js": "const fs = require('node:fs'); require('node:child_process').spawn(process.execPath, ['fala.js'], { stdio: ['ignore', 'inherit', 'inherit'] }); require('node:http').createServer((q, r) => r.end(fs.readFileSync('dados.txt', 'utf8'))).listen(process.argv[2], '127.0.0.1');" } }); m.repo("acme/fala"); const a = m.novo();
   m.receita("acme/fala", { ...RECEITA, preparo: "", comando: "node app.js {porta}" }); await a.abrir({ repo: "acme/fala", numero: 1 }); await ate(a, "acme/fala", "aberto");
@@ -152,9 +152,9 @@ test("app que escreve sem parar espera pelo painel, e a saída que fica é a do 
 });
 
 test("Windows: o taskkill só vai a quem ainda está vivo", { skip: process.platform !== "win32", timeout: 60_000 }, async (t) => {
-  // O preparo já saiu quando o painel limpa o que sobrou dele: o pid pode ser de outro programa.
+  // Preparation already exited when the dashboard cleans its leftovers: the pid may be another program's.
   const m = montar(t), mortos = []; m.repo("acme/loja"); m.receita("acme/loja", RECEITA);
-  const a = m.novo({ matarPids: async (pids) => { mortos.push(...pids); for (const p of pids) try { execFileSync("taskkill", ["/PID", String(p), "/T", "/F"], { stdio: "ignore" }); } catch { /* caiu com o grupo */ } } });
+  const a = m.novo({ matarPids: async (pids) => { mortos.push(...pids); for (const p of pids) try { execFileSync("taskkill", ["/PID", String(p), "/T", "/F"], { stdio: "ignore" }); } catch { /* fell with the group */ } } });
   await a.abrir({ repo: "acme/loja", numero: 1 }); await ate(a, "acme/loja", "aberto"); assert.deepEqual(mortos, [], "o preparo terminou sozinho");
   const { porta } = a.alvo(); await a.parar(); assert.equal(await escuta(porta), false);
 });
@@ -165,7 +165,7 @@ test("index.html solto: o painel serve a pasta, sem o .git", { timeout: 60_000 }
   const ir = async (c) => { const r = await fetch(`http://127.0.0.1:${a.alvo().porta}${c}`); return [r.status, await r.text(), r.headers.get("content-type")]; };
   assert.deepEqual(await ir("/"), [200, "<h1>oi</h1>", "text/html; charset=utf-8"]); assert.equal((await ir("/a.css"))[2], "text/css; charset=utf-8");
   for (const c of ["/.git/config", "/%2e%2e/%2e%2e/estado.json", "/nada", "/..%5c..%5cestado.json", "/GIT~1/config", "/git~1/HEAD", "/a%7E2.css"]) assert.equal((await ir(c))[0], 404, c);
-  // Pedido torto não o derruba, e o domínio de outro site apontado para cá não o lê.
+  // A crooked request does not take it down, and another site's domain pointed here cannot read it.
   const cru = (path, host) => new Promise((ok, falha) => { const p = request({ host: "127.0.0.1", port: a.alvo().porta, path, headers: { host }, agent: false }, (r) => { r.resume(); ok(r.statusCode); }); p.on("error", falha); p.end(); });
   assert.equal(await cru("//", "localhost"), 200); assert.equal(await cru("//x/y", "127.0.0.1:8788"), 404); assert.equal(await cru("http://[/", "localhost"), 400); assert.equal(await cru("/", "mal.com"), 421); assert.equal(await cru("/", "localhost.mal.com"), 421);
   assert.equal(a.situacao("acme/site").estado, "aberto");
@@ -173,7 +173,7 @@ test("index.html solto: o painel serve a pasta, sem o .git", { timeout: 60_000 }
 
 test("o painel que caiu deixou o app vivo: a subida seguinte o fecha, e não toca em processo de outro", { timeout: 120_000 }, async (t) => {
   const m = montar(t); m.repo("acme/loja"); m.receita("acme/loja", { ...RECEITA, preparo: "" });
-  // Outro processo faz o papel do painel que morreu: abre o app e sai sem fechar nada.
+  // Another process plays the dashboard that died: opens the app and exits without closing anything.
   const url = (f) => JSON.stringify(new URL(f, import.meta.url).href), codigo = join(m.raiz, "painel.mjs");
   mkdirSync(join(pastaDoApp(m.raiz, "acme/loja")), { recursive: true }); git(m.raiz, "clone", "-q", join(m.raiz, "origens", "acme-loja"), join(pastaDoApp(m.raiz, "acme/loja"), "codigo"));
   writeFileSync(codigo, `import { criarAbridor } from ${url("./abrir-app.mjs")};
@@ -184,7 +184,7 @@ process.stdout.write(String(a.alvo().porta), () => process.kill(process.pid, "SI
   await new Promise((ok) => p.on("exit", ok)); porta = Number(porta); assert.ok(porta > 0); assert.equal(await escuta(porta), true, "o app ficou vivo");
   const aberto = join(m.raiz, "estado/apps/aberto.json"); assert.ok(existsSync(aberto));
   const a = m.novo(); await a.recuperar(); await espera(async () => !(await escuta(porta)), 5000); assert.equal(existsSync(aberto), false);
-  // Um registro velho, com o pid de quem não é nosso.
+  // An old record, with the pid of one not ours.
   const alheio = spawn(process.execPath, ["-e", "setTimeout(() => {}, 60000)"], { stdio: "ignore", windowsHide: true, env: { ...process.env, REVY_APP: "de-outro" } }); t.after(() => alheio.kill());
   writeFileSync(aberto, JSON.stringify({ pid: alheio.pid, marca: "velha" }));
   await a.recuperar(); assert.equal(alheio.exitCode ?? alheio.signalCode, null); assert.doesNotThrow(() => process.kill(alheio.pid, 0)); assert.equal(existsSync(aberto), false);

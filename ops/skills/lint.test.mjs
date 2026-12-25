@@ -20,7 +20,7 @@ test('citação de estado/ não conta como caminho que não existe (estado vive 
   assert.ok(msgs.some((m) => m.includes('docs/nao-existe.md')), 'o resto continua conferido');
 });
 
-// Workspace de teste sem ops/: o código mora no motor, e a citação a ele não pode virar erro.
+// Test workspace without ops/: code lives in engine, and citing it cannot become an error.
 function workspaceTempSemOps(t, arquivos) {
   const raiz = mkdtempSync(join(tmpdir(), 'lint-ws-'));
   t.after(() => rmSync(raiz, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));

@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join, relative } from 'node:path'
 import { FORA, soEmPrints } from './caminho.mjs'
 
-// Uma raiz descartável com prospeccao/prints/, uma pasta vizinha prints-evil/ e um segredo fora.
+// A disposable root with prospeccao/prints/, a neighbor folder prints-evil/ and a secret outside.
 function montar(t) {
   const raiz = mkdtempSync(join(tmpdir(), 'caminho-'))
   t.after(() => rmSync(raiz, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }))
@@ -30,7 +30,7 @@ test('soEmPrints aceita arquivo dentro de prints (ler e gravar, absoluto e relat
   const real = realpathSync.native(dados)
   assert.equal(soEmPrints(join(dados, 'msg', 'oi.txt'), { pasta: dados }), join(real, 'msg', 'oi.txt'))
   assert.equal(soEmPrints(relative(process.cwd(), join(dados, 'msg', 'oi.txt')), { pasta: dados }), join(real, 'msg', 'oi.txt'))
-  // Gravar: o arquivo (e até a pasta) ainda não existe.
+  // Write: file (and even folder) does not exist yet.
   assert.equal(soEmPrints(join(dados, 'novo.json'), { pasta: dados, gravar: true }), join(real, 'novo.json'))
   assert.equal(soEmPrints(join(dados, 'msg', 'sub', 'novo.json'), { pasta: dados, gravar: true }), join(real, 'msg', 'sub', 'novo.json'))
 })
@@ -61,10 +61,10 @@ test('soEmPrints recusa as pastas de sessão e perfil dentro de prints', (t) => 
 
 test('soEmPrints segue links: um link dentro de prints que aponta para fora é recusado', (t) => {
   const { raiz, dados } = montar(t)
-  // junction: no Windows não pede privilégio; no Linux vira um link de pasta comum.
+  // junction: on Windows needs no privilege; on Linux becomes common folder link.
   symlinkSync(join(raiz, 'fora'), join(dados, 'atalho'), 'junction')
   symlinkSync(join(dados, 'wa-sessao'), join(dados, 'sessao2'), 'junction')
-  // Link quebrado: gravar por ele criaria o alvo fora.
+  // Broken link: writing through it would create target outside.
   symlinkSync(join(raiz, 'fora', 'nao-existe'), join(dados, 'quebrado'), 'junction')
   for (const gravar of [false, true]) {
     recusa(() => soEmPrints(join(dados, 'quebrado'), { pasta: dados, gravar }))

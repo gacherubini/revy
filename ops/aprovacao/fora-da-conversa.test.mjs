@@ -71,9 +71,9 @@ test("enviarForaDaConversa no WhatsApp: pelo destino da conversa (fixa)", async 
   assert.deepEqual(e.l, [["zap", "+5551900000005", "a"]]);
 });
 
-// ---- Agentes nos canais: conversa com o bot de um agente ----
+// ---- Agents in channels: conversation with an agent's bot ----
 
-// A conta do bot segue a config: lu usa o agente e o token está no .env.
+// The bot account follows the config: lu uses the agent and the token is in .env.
 function raizComBot({ modulos = { telegramAgentes: true } } = {}) {
   const r = raiz({ modulos, pessoas: { ...P, lu: { ...P.lu, agentes: ["financas"] } } });
   writeFileSync(join(r, "config", "agentes.json"), JSON.stringify({ agentes: { financas: { nome: "Finanças", personagem: "revy", faz: "x", instrucoes: "", modelo: "openclaw", contas: "todas", telegram: { usuario: "financas_bot", id: 7000000001 } } } }));
@@ -108,7 +108,7 @@ test("destinoEhDaPessoa com a entrada do agente: só o chat cadastrado da própr
   assert.equal(destinoEhDaPessoa(raizComBot({ modulos: {} }), "lu", { canal: "telegram", destino: "990000000002", entrada: "lu--financas" }), false);
 });
 
-// ---- "Não fiz" do plugin numa conversa com o bot do agente (ops/agente/plugin/index.js) ----
+// ---- Plugin "I did not do it" in a conversation with the agent's bot (ops/agente/plugin/index.js) ----
 
 const TOKEN_FINANCAS = "123456789:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
 
@@ -129,7 +129,7 @@ test("'Não fiz' da colaboradora no bot do agente, sem telegramMultipessoa: sai 
   delete process.env.BRAIN_TELEGRAM_SAIDA;
   globalThis.fetch = async (url, init) => { pedidos.push({ url, corpo: JSON.parse(init.body) }); return { ok: true, json: async () => ({ result: { message_id: 1 } }) }; };
   t.after(() => { globalThis.fetch = fetchAntes; if (saidaAntes !== undefined) process.env.BRAIN_TELEGRAM_SAIDA = saidaAntes; });
-  // A chamada do plugin: os mesmos argumentos e só os envios que ele passa (sem enviarAPessoa nem enviarPeloBot).
+  // The plugin call: the same arguments and only the sends it passes (without enviarAPessoa or enviarPeloBot).
   const enviarAoDono = async (texto) => aoDono.push(texto);
   await enviarForaDaConversa(r, { canal: "telegram", pessoa: "lu", destino: { chat: "990000000002" }, entrada: entradaDoBotDaChave(chave) }, "Não fiz: x.", { enviarAoDono, enviarPeloZap: async () => {} });
   assert.deepEqual(aoDono, []);
@@ -137,7 +137,7 @@ test("'Não fiz' da colaboradora no bot do agente, sem telegramMultipessoa: sai 
   assert.ok(pedidos[0].url.includes(`/bot${TOKEN_FINANCAS}/`));
   assert.equal(pedidos[0].corpo.chat_id, 990000000002);
   assert.notEqual(pedidos[0].corpo.chat_id, 990000000001);
-  // Sem a entrada (o plugin antes desta correção), o mesmo aviso ia ao privado do dono.
+  // Without the entry (the plugin before this fix), the same notice went to the owner's private chat.
   await enviarForaDaConversa(r, { canal: "telegram", pessoa: "lu", destino: { chat: "990000000002" } }, "Não fiz: x.", { enviarAoDono, enviarPeloZap: async () => {} });
   assert.deepEqual(aoDono, ["Não fiz: x."]);
 });
@@ -145,7 +145,7 @@ test("'Não fiz' da colaboradora no bot do agente, sem telegramMultipessoa: sai 
 test("o plugin passa a entrada do bot da conversa no 'Não fiz' e não cai no privado do dono quando o módulo não carrega", () => {
   const plugin = readFileSync(new URL("../agente/plugin/index.js", import.meta.url), "utf8");
   const bloco = plugin.slice(plugin.indexOf("const aviso = await modulo(\"comum/texto.mjs\")"), plugin.indexOf("\"Não fiz\" não saiu"));
-  // A conversa do aviso é a de avisoDoNaoFiz: a da origem da corrente no pedido de um agente chamado, senão a da chamada.
+  // The notice conversation is that of avisoDoNaoFiz: the chain origin's on a called agent request, else the call's.
   assert.match(plugin, /const aviso30 = a\.avisoDoNaoFiz\(r\.aprovacao, \{ chave: ctx\.sessionKey, canal, destino \}\);/);
   assert.match(bloco, /enviarForaDaConversa\(WORKSPACE, \{ canal: aviso30\.canal, pessoa: a\.pessoaDe\(ctx\), destino: aviso30\.destino, entrada: f\.entradaDoBotDaChave\(aviso30\.chave\) \}/);
   assert.match(bloco, /catch \{ envio = doBotDoAgente \? Promise\.reject/);
@@ -155,7 +155,7 @@ test("WhatsApp na conversa com o número de um agente: só com a conta dele no d
   const e = envios(), r = raiz({ modulos: {}, pessoas: { dono: { dono: true, numero: "+5551900000001" } } });
   await enviarForaDaConversa(r, { canal: "whatsapp", pessoa: "dono", destino: { chat: "+5551900000001", conta: "agente-zq-teste" }, entrada: "dono--zq-teste" }, "a", e);
   await assert.rejects(enviarForaDaConversa(r, { canal: "whatsapp", pessoa: "dono", destino: { chat: "+5551900000001" }, entrada: "dono--zq-teste" }, "b", e), /sem a conta dele/);
-  // a Revy segue sem conta, como sempre
+  // Revy stays without account, as always
   await enviarForaDaConversa(r, { canal: "whatsapp", pessoa: "dono", destino: { chat: "+5551900000001" } }, "c", e);
   assert.deepEqual(e.l, [["zap", "+5551900000001", "a"], ["zap", "+5551900000001", "c"]]);
 });

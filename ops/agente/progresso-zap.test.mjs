@@ -20,11 +20,11 @@ test("manda na hora, espaça 10 s, não repete e para em 5", async () => {
   n.comecar("k", { chat: "+5551" });
   assert.equal(await n.narrar("k", "Vou puxar os projetos."), true);
   t += 3000;
-  assert.equal(await n.narrar("k", "Agora as horas."), false); // rápido demais
+  assert.equal(await n.narrar("k", "Agora as horas."), false); // too fast
   t += INTERVALO_MS;
   assert.equal(await n.narrar("k", "Agora as horas."), true);
   t += INTERVALO_MS;
-  assert.equal(await n.narrar("k", "Agora as horas."), false); // igual à anterior
+  assert.equal(await n.narrar("k", "Agora as horas."), false); // equal to previous
   for (let i = 0; i < 10; i++) { t += INTERVALO_MS; await n.narrar("k", `etapa ${i}`); }
   assert.equal(enviados.length, MAXIMO);
   assert.deepEqual(enviados[0], ["+5551", "Vou puxar os projetos."]);

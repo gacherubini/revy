@@ -38,7 +38,7 @@ test("na lista passa, fora dela pula; arriscada pede sim nas cinco primeiras e d
   assert.equal(decidirNaRotina(aprovado({ arriscadas: { [EMAIL]: EXECUCOES_COM_SIM - 1 } }), EMAIL, {}), "pedir");
   assert.equal(decidirNaRotina(aprovado({ arriscadas: { [EMAIL]: EXECUCOES_COM_SIM } }), EMAIL, {}), "passa");
   assert.equal(decidirNaRotina(aprovado({ arriscadas: { [EMAIL]: EXECUCOES_COM_SIM }, liberadas: [EMAIL] }), EMAIL, {}), "passa");
-  // Clique arriscado no navegador também conta.
+  // A risky click in the browser also counts.
   assert.equal(decidirNaRotina(aprovado({ acoes: ["playwright__browser_click"] }), "playwright__browser_click", { element: "Enviar" }), "pedir");
 });
 
@@ -104,7 +104,7 @@ test("no banco: o timer marca, o que foi pulado vira pedido de liberar, e o sim 
   assert.equal(liberar.length, 1);
   assert.equal(liberar[0].agente, "gustavo");
   assert.match(enviados[0][1], /não fiz: criar no X\. Quer liberar\?/);
-  // Ação arriscada esperando o sim: só o aceito retoma, na mesma sessão.
+  // Risky action awaiting yes: only accepted resumes, in the same session.
   await rotinas.marcar("s2", base);
   await registro.gravar({ id: "a".repeat(16), agente: "gustavo", estado: "pendente", criado: Date.now(), titulo: "Gmail send email" });
   await vinculos.aguardar("s2", "a".repeat(16));
@@ -121,13 +121,13 @@ test("no banco: o timer marca, o que foi pulado vira pedido de liberar, e o sim 
 test("risco: médio passa; alto pede nas cinco primeiras e depois só com destinatário novo", () => {
   const AGENDA = "composio__GOOGLECALENDAR_CREATE_EVENT", RASCUNHO = "composio__GMAIL_CREATE_EMAIL_DRAFT";
   const c = aprovado({ acoes: [EMAIL, AGENDA, RASCUNHO], arriscadas: { [EMAIL]: EXECUCOES_COM_SIM }, destinatarios: { [EMAIL]: ["ana@x.com"] } });
-  assert.equal(decidirNaRotina(c, AGENDA, { summary: "foco" }), "passa"); // médio: só na agenda de quem pediu
-  assert.equal(decidirNaRotina(c, RASCUNHO, { to: "zé@y.com" }), "passa"); // rascunho não chega a ninguém
-  assert.equal(decidirNaRotina(c, AGENDA, { summary: "reunião", attendees: ["zé@y.com"] }), "pedir"); // convite é alto
+  assert.equal(decidirNaRotina(c, AGENDA, { summary: "foco" }), "passa"); // medium: only in the asker's calendar
+  assert.equal(decidirNaRotina(c, RASCUNHO, { to: "zé@y.com" }), "passa"); // a draft reaches nobody
+  assert.equal(decidirNaRotina(c, AGENDA, { summary: "reunião", attendees: ["zé@y.com"] }), "pedir"); // an invite is high
   assert.equal(decidirNaRotina(c, EMAIL, { to: "Ana@X.com" }), "passa");
   assert.equal(decidirNaRotina(c, EMAIL, { to: "ana@x.com", cc: "bia@x.com" }), "pedir");
   assert.equal(decidirNaRotina(c, EMAIL, { to: "zé@y.com" }), "pedir");
-  // Liberada à mão também pergunta com destinatário novo.
+  // Released by hand also asks with a new recipient.
   assert.equal(decidirNaRotina({ ...c, liberadas: [EMAIL] }, EMAIL, { to: "zé@y.com" }), "pedir");
 });
 
@@ -171,7 +171,7 @@ const arquivo = (r) => readFileSync(arquivoCrons(r), "utf8");
 
 test("ligarRotina: desligar grava ligada false sem apagar nem mexer na versão; religar volta igual ao que era", () => {
   const r = raizCom([aprovado(), { ...base, id: "c2" }]);
-  ligarRotina(r, "c2", true); // normaliza o arquivo para o formato de mudarCron
+  ligarRotina(r, "c2", true); // normalizes the file to mudarCron format
   const antes = arquivo(r);
   const c = ligarRotina(r, "c1", false);
   assert.equal(c.ligada, false);
@@ -216,7 +216,7 @@ test("mudarHorarioDaRotina: versão que não valia continua não valendo; sem ve
   assert.ok(!("versao" in c2));
 });
 
-// Decisão 15: ler e gravar no mesmo tick, sem await no meio. Quem trocar por versão assíncrona quebra este teste.
+// Decision 15: read and write on the same tick, without await between. Whoever swaps for an async version breaks this test.
 test("ligarRotina e mudarHorarioDaRotina são síncronas: o arquivo já mudou quando a chamada volta", () => {
   const r = raizCom([aprovado()]);
   const a = ligarRotina(r, "c1", false);
@@ -240,13 +240,13 @@ test("mudarHorarioDaRotina: horário inválido, id que não existe e lembrete de
 
 test("versão muda com gatilho e não muda as rotinas de horário", () => {
   const horario = { horario: "0 8 * * *", pedido: "p", enviaPara: [] };
-  assert.equal(versaoDaRotina(horario), "3fe8d9ca082f0f87"); // valor de antes da entrega de rotina por evento
+  assert.equal(versaoDaRotina(horario), "3fe8d9ca082f0f87"); // value from before the event routine delivery
   const ev = { pedido: "p", enviaPara: [], gatilho: { tipo: "github", alvo: "prs", consulta: "a" } };
   assert.notEqual(versaoDaRotina(ev), versaoDaRotina(horario));
   assert.notEqual(versaoDaRotina(ev), versaoDaRotina({ ...ev, gatilho: { ...ev.gatilho, consulta: "b" } }));
   assert.notEqual(versaoDaRotina(ev), versaoDaRotina({ ...ev, executor: { tipo: "claude-code", conta: "c", repo: "a/b" } }));
   assert.notEqual(versaoDaRotina(ev), versaoDaRotina({ ...ev, entrega: { x: 1 } }));
-  // a ordem das chaves do gatilho não muda a versão
+  // trigger key order does not change the version
   assert.equal(versaoDaRotina(ev), versaoDaRotina({ ...ev, gatilho: { consulta: "a", alvo: "prs", tipo: "github" } }));
 });
 
@@ -259,7 +259,7 @@ test("a contagem de sins não libera rotina de evento; a de horário libera; a l
   assert.equal(decidirNaRotina(deEvento({ ...cheia, liberadas: [EMAIL] }), EMAIL, {}), "passa");
 });
 
-// --- Tarefa 1.6: "tem N esperando, faço essas também?" ---
+// --- Task 1.6: "there are N waiting, do those too?" ---
 const cronEv = { id: "r1", pessoa: "ana", nome: "Revisar PRs", pedido: "revisar", gatilho: { tipo: "github", alvo: "prs", consulta: "is:open" } };
 const itemAnt = (n) => ({ id: `a/b#${n}`, titulo: `PR ${n}`, url: null, resumo: {} });
 async function comBase(n = 5) {
@@ -334,7 +334,7 @@ test("pedido de liberar aceito não libera itens de antes", async () => {
   assert.equal(await fila.proximo(["r1"], 3000), null);
 });
 
-// Recusado ou vencido, religar e dizer "sim" à pergunta nova solta só o lote novo.
+// Refused or expired, re-enabling and saying "yes" to the new question releases only the new batch.
 async function itensQueRodam(fila, agora) {
   const rodaram = [];
   for (let p; (p = await fila.proximo(["r1"], agora)); ) { rodaram.push(p.item); await fila.tomar("r1", p.item, agora); await fila.concluir("r1", p.item, { estado: "feito", agora }); }
@@ -373,8 +373,8 @@ test("pedido de liberar: título e detalhes dizem a ação em frase; a tool crua
   assert.equal(perguntaDeLiberar(cron, ["composio__GMAIL_SEND_EMAIL"]), 'Na rotina "Resumo das horas" não fiz: mandar um e-mail pelo Gmail. Quer liberar? Responda sim ou não.');
 });
 
-// O "sim" vale 10 minutos, e o timer pode estar no meio de outra rotina quando ele chega: o prazo conta de quando a rotina é
-// retomada, senão o dono aprova, a ação não passa e ele recebe o mesmo pedido de novo.
+// The "yes" lasts 10 minutes, and the timer may be mid another routine when it arrives: the deadline counts from when the routine is
+// resumed, else the owner approves, the action does not pass and they get the same request again.
 test("no banco: o sim que esperou o timer ainda vale na retomada, uma vez; gateway que não responde não perde a aprovação", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true }), abrirBanco = async () => banco;
   const vinculos = vinculosNoBanco(abrirBanco), registro = registroNoBanco(abrirBanco), rotinas = rotinasDoTimer(raizCom([base]), { abrirBanco });
@@ -388,7 +388,7 @@ test("no banco: o sim que esperou o timer ainda vale na retomada, uma vez; gatew
     return aprovacao.id;
   };
   await pedir("s1", T);
-  // 41 minutos depois do sim. O gateway está fora: a aprovação fica para a próxima rodada.
+  // 41 minutes after the yes. The gateway is down: the approval waits for next round.
   await assert.rejects(rotinas.retomar(async () => { throw new Error("o gateway não respondeu: x"); }, T + 42 * M), /não respondeu/);
   assert.equal((await vinculos.esperando()).length, 1);
   const passou = [];
@@ -397,13 +397,13 @@ test("no banco: o sim que esperou o timer ainda vale na retomada, uma vez; gatew
   assert.deepEqual(passou, [true, false], "a mesma ação passa uma vez só");
   assert.deepEqual(await vinculos.esperando(), []);
 
-  // Dez minutos sem usar depois de retomada: vence como sempre.
+  // Ten minutes unused after resumed: expires as usual.
   const id = await pedir("s2", T);
   await rotinas.retomar(async () => {}, T + 20 * M);
   assert.equal((await registro.ler(id)).estado, "aceito");
   assert.equal((await conferir(registro, { ...chamada, chave: "agent:gustavo:explicit:s2", sessao: "s2" }, T + 31 * M)).passa, false);
 
-  // Cortada por tempo já trabalhou: não repete. Sim de mais de um dia não vale mais.
+  // Cut by time already worked: does not repeat. A yes over a day old no longer counts.
   await pedir("s3", T);
   await assert.rejects(rotinas.retomar(async () => { throw new Error("passou do tempo: a rotina não terminou em 30 min"); }, T + 20 * M));
   assert.deepEqual(await vinculos.esperando(), []);
@@ -411,7 +411,7 @@ test("no banco: o sim que esperou o timer ainda vale na retomada, uma vez; gatew
   assert.deepEqual(await rotinas.retomar(async () => assert.fail("retomou sim velho"), T + 25 * 60 * M), []);
   assert.deepEqual(await vinculos.esperando(), []);
 
-  // A retomada que pede outro "sim" continua esperando por ele.
+  // A resumption asking another "yes" keeps waiting for it.
   await pedir("s5", T);
   await rotinas.retomar(async () => { await vinculos.aguardar("s5", "b".repeat(16)); }, T + 20 * M);
   assert.deepEqual((await vinculos.esperando()).map((v) => v.aguardando), ["b".repeat(16)]);

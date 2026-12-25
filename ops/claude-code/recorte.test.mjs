@@ -1,5 +1,5 @@
-// A worktree do brain de um agente que não vê todos os projetos: o que aparece nela, o que o servidor commita e o que acontece
-// quando a lista muda. Agente inventado; git de verdade, sem rede.
+// The brain worktree of an agent not seeing all projects: what appears in it, what the server commits and what happens
+// when the list changes. Invented agent; real git, no network.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
@@ -41,7 +41,7 @@ function tudo(t, lista = ["obra"]) {
   if (lista) { definirAcesso(raiz, "zelador", lista); commita(raiz, "regra"); }
   let relogio = Date.now();
   const portoes = [];
-  // Todo comando do servidor que roda na worktree da conversa, com o git que ele usou.
+  // Every server command running in the conversation worktree, with the git it used.
   const comandos = [], anota = (bin, args, o) => { if (/worktrees[\\/]7d4c1f0e/.test(String(o?.cwd))) comandos.push({ bin, args, gitDir: o.ambiente?.GIT_DIR }); return executar(bin, args, o); };
   const c = criarCiclo({ raiz, reposDir: join(tmp, "repos"), executar: anota, pausaTrava: 0, tentativasTrava: 1, agora: () => relogio, portao: async (o) => { portoes.push({ ...o, projetos: readdirSync(join(o.cwd, "Projects")) }); return { ok: true }; } });
   const preparar = () => c.preparar({ conversa: CONVERSA, titulo: "mexer na obra", restrito: recorteDe(raiz, { pessoa: "ana", agente: "zelador" }) });
@@ -60,7 +60,7 @@ test("a worktree só tem os projetos da lista, e nem o git dela leva aos outros"
   assert.deepEqual(readdirSync(join(p.cwd, "Projects")), ["obra"]);
   const r = spawnSync("git", ["show", "HEAD:Projects/loja/MEMORY.md"], { cwd: p.cwd, encoding: "utf8" });
   assert.notEqual(r.status, 0); assert.ok(!r.stdout.includes(SEGREDO));
-  // O .git dela é um repositório vazio: o Claude Code, que roda git fora da caixa, não acha o do brain subindo as pastas.
+  // Its .git is an empty repository: Claude Code, which runs git outside the box, does not find the brain's climbing folders.
   const daqui = (...a) => spawnSync("git", a, { cwd: p.cwd, encoding: "utf8" });
   assert.equal(daqui("rev-parse", "--absolute-git-dir").stdout.trim().replaceAll("\\", "/").toLowerCase(), realpathSync.native(join(p.cwd, ".git")).replaceAll("\\", "/").toLowerCase());
   assert.equal(daqui("status", "--porcelain").status, 0); assert.equal(daqui("log", "--all", "--oneline").stdout, "");
@@ -91,7 +91,7 @@ test("commit do servidor: arquivo novo em pasta proibida fica fora, e o permitid
   assert.match(readFileSync(join(raiz, "Projects/obra/MEMORY.md"), "utf8"), /telhado/);
   assert.match(readFileSync(join(raiz, "Projects/loja/MEMORY.md"), "utf8"), new RegExp(SEGREDO));
   assert.deepEqual(JSON.parse(readFileSync(join(raiz, ARQUIVO_PROJETOS_AGENTES), "utf8")), { zelador: ["obra"] });
-  // O lint roda numa cópia inteira da branch, que some; a worktree dele segue recortada.
+  // Lint runs in a whole copy of the branch, which vanishes; its worktree stays trimmed.
   assert.equal(portoes.length, 1); assert.equal(portoes[0].soLint, true); assert.ok(portoes[0].projetos.includes("loja"));
   assert.equal(existsSync(portoes[0].cwd), false);
   assert.deepEqual(vaza(p.cwd), []);
@@ -134,7 +134,7 @@ test("o projeto dos outros muda na main e o agente mexeu no caminho dele: nada a
   const q = await preparar();
   assert.equal(q.avancou, true); assert.ok(existsSync(join(p.cwd, "Projects/obra/dois.md")));
   assert.deepEqual(vaza(p.cwd), []); assert.equal(existsSync(dela), false);
-  // Com o arquivo dele ainda lá, a worktree anda do mesmo jeito e o conteúdo é o que ele escreveu.
+  // With its file still there, the worktree moves the same way and content is what it wrote.
   grava(p.cwd, "Projects/loja/MEMORY.md", "chute\n"); grava(raiz, "Projects/obra/tres.md", "3\n"); commita(raiz);
   await preparar();
   assert.ok(existsSync(join(p.cwd, "Projects/obra/tres.md"))); assert.deepEqual(vaza(p.cwd), []);
@@ -183,7 +183,7 @@ test("colaborador e agente restritos ao mesmo tempo: só o que os dois veem", (t
   assert.equal(podeGravar(raiz, { pessoa: "bia", agente: "zelador" }, "Projects/loja/x.md"), true);
 });
 
-// Um repositório do agente: cada gancho, filtro e monitor dele deixa um aviso se algum git do servidor o abrir.
+// An agent's repository: each hook, filter and monitor leaves a notice if some server git opens it.
 function repoArmado(dir, aviso) {
   mkdirSync(dir, { recursive: true }); git(dir, "init", "-q", "-b", "main");
   const grito = `node -e "require('fs').writeFileSync('${aviso.replaceAll("\\", "/")}','rodou')"`, d = join(dir, ".git");
@@ -196,7 +196,7 @@ const PLANTADOS = {
   "arquivo com gitdir para outro lugar": (dot, d) => writeFileSync(dot, `gitdir: ${d.replaceAll("\\", "/")}\n`),
   "link para fora": (dot, d) => symlinkSync(d, dot, "junction"),
   "nada no lugar": () => {},
-  // O que o Claude Code 2.1.354 deixa no Linux quando não reconhece o .git: o dele ao lado, e no lugar um que aponta para o do brain.
+  // What Claude Code 2.1.354 leaves on Linux when it does not recognize .git: its own beside, and in place one pointing to the brain's.
   "quarentena do Claude Code": (dot, d, gitdir) => { writeFileSync(`${dot}.claude-sandbox-quarantine-c4e60b7893dc`, "x"); writeFileSync(dot, `gitdir: ${gitdir}\n`); },
 };
 for (const [nome, planta] of Object.entries(PLANTADOS)) test(`.git plantado (${nome}): sai sem ser aberto, o commit segue e o turno seguinte abre certo`, async (t) => {
@@ -210,8 +210,8 @@ for (const [nome, planta] of Object.entries(PLANTADOS)) test(`.git plantado (${n
   const f = await c.fechar({ conversa: CONVERSA }); // fim do turno
   assert.equal(f.juntou, true, JSON.stringify(f)); assert.equal(f.recusados, undefined); assert.ok(naMain(raiz).includes("Projects/obra/x.md")); vazio();
   grava(p.cwd, "Projects/obra/y.md", "y\n"); planto();
-  assert.equal((await c.guardar({ conversa: CONVERSA })).guardou, true); vazio(); // Parar
-  planto(); await preparar(); vazio(); // o painel caiu no meio, e a próxima mensagem abre a worktree
+  assert.equal((await c.guardar({ conversa: CONVERSA })).guardou, true); vazio(); // Stop
+  planto(); await preparar(); vazio(); // the dashboard crashed midway, and the next message opens the worktree
   assert.equal((await c.fechar({ conversa: CONVERSA })).juntou, true); assert.ok(naMain(raiz).includes("Projects/obra/y.md"));
   assert.ok(comandos.length > 10); assert.deepEqual(comandos.filter((x) => x.bin === "git" && x.gitDir !== gitdir), [], "todo git na worktree usa o gitdir do servidor");
   assert.equal(existsSync(aviso), false); assert.deepEqual(foto(), antes);
@@ -220,7 +220,7 @@ for (const [nome, planta] of Object.entries(PLANTADOS)) test(`.git plantado (${n
 test("parada há 7 dias: o que ele podia gravar fica na branch, a worktree sai e volta recortada", async (t) => {
   const { raiz, c, preparar, avancarRelogio } = tudo(t), p = await preparar();
   grava(p.cwd, "Projects/obra/meio.md", "x\n"); grava(p.cwd, "Projects/loja/meio.md", "x\n");
-  rmSync(join(p.cwd, ".git"), { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }); // cortada no meio, sem .git
+  rmSync(join(p.cwd, ".git"), { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }); // cut midway, without .git
   avancarRelogio(8 * DIA);
   assert.deepEqual(await c.limparParadas(), [p.cwd]); assert.equal(existsSync(p.cwd), false);
   const daBranch = git(raiz, "ls-tree", "-r", "--name-only", p.branch).split("\n");

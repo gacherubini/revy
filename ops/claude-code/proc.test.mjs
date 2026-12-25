@@ -21,7 +21,7 @@ test("executar com `fim`: guarda só os últimos caracteres da saída", async ()
   assert.equal(r.cortado, undefined);
 });
 
-// 21 dez 2026: o Parar do dono mata o comando e os filhos dele (os testes do brain sobem outros node).
+// 21 Dec 2026: the owner's Stop kills the command and its children (the brain tests start other nodes).
 test("executar com `sinal`: o abort mata a árvore do comando e volta abortado", async () => {
   const parar = new AbortController();
   const neto = `require("child_process").spawn(process.execPath, ["-e", "setTimeout(() => {}, 60000)"], { stdio: "ignore" }); setTimeout(() => {}, 60000); console.log("subiu")`;

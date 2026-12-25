@@ -1,4 +1,4 @@
-// Tools do agente de Prospecção: o que o dono vê de um lead, o perfil de cada execução e o rascunho de nicho.
+// Prospecting agent tools: what owner sees of a lead, profile of each run and niche draft.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -112,10 +112,10 @@ test("rascunho_nicho de novo (o Ajustar do chat): a proposta aberta de mesmo nom
   assert.deepEqual(rows.map((r) => [Number(r.id), r.estado, r.decidida_por]), [[primeira.pendencia, "recusada", "sistema"], [segunda.pendencia, "aberta", null]]);
   const nichos = await listarNichos(banco, "vendas");
   assert.deepEqual(nichos.map((n) => [n.slug, n.estado, n.entra]), [[segunda.slug, "rascunho", ["banho e tosa"]]]);
-  // Pelo slug também troca, mesmo com outro nome.
+  // By slug swaps too, even with another name.
   const terceira = await ferramentas.executar(dono, "rascunho_nicho", { ...NICHO, slug: segunda.slug, nome: "Pet shop e banho" });
   assert.equal((await listarPendencias(banco)).map((p) => p.id).join(), String(terceira.pendencia));
-  // Ativo não é proposta aberta: o mesmo slug segue 409.
+  // Active is not open proposal: same slug follows 409.
   await salvarNicho(banco, { agente: "vendas", nicho: NICHO, estado: "ativo" });
   await assert.rejects(ferramentas.executar(dono, "rascunho_nicho", { ...NICHO, nome: "Marmoraria 2" }), (e) => e.status === 409);
 });
@@ -212,7 +212,7 @@ test("passar_ao_dono: marca o lead como esperando o dono (interesse), avisa e n�
   assert.equal(visaoDoDono(depois).aguardandoDono, true);
   assert.deepEqual(avisos.map((a) => [a.agente, a.dono]), [["vendas", "ana"]]);
   assert.ok(!/pix|R\$/i.test(JSON.stringify(depois.aguardandoDono) + JSON.stringify(avisos)));
-  // Aviso que falha não desfaz a passagem.
+  // Failing notice does not undo pass.
   const id2 = await lead(banco, { nome: "Outra" });
   const r2 = await tools(banco, { avisar: async () => { throw new Error("push fora"); } }).executar(dono, "passar_ao_dono", { id: id2, motivo: "quer começar" });
   assert.equal(r2.avisado, false);
@@ -226,10 +226,10 @@ test("passar_ao_dono: o lead entra em Precisa de você no sino e sai sozinho qua
   await passar();
   const abertos = await listarAvisos(banco, { agente: "vendas" });
   assert.deepEqual(abertos.map((a) => [a.lead, a.tipo]), [[id, "esperando"]]);
-  // O dono atendeu: o lead saiu de "Esperando você" e o aviso fecha na próxima leitura do sino.
+  // Owner attended: lead left "Esperando você" and notice closes on next bell read.
   await banco.consultar("update prospeccao_leads set aguardando_dono = null where id = $1", [id]);
   assert.deepEqual(await listarAvisos(banco, { agente: "vendas" }), []);
-  // Passa de novo: aviso novo, não o velho renovado.
+  // Passes again: new notice, not renewed old.
   await passar();
   const novos = await listarAvisos(banco, { agente: "vendas" });
   assert.equal(novos.length, 1);
@@ -292,7 +292,7 @@ test("N6: enfileirar_aberturas recusa lead fora de fila, de outro agente e inexi
   assert.deepEqual(acordou, ["vendas"]);
   const texto = JSON.stringify(r);
   for (const proibido of ["Marmoraria", "Silva", "+5551", "IGNORE", "pix"]) assert.ok(!texto.includes(proibido), proibido);
-  // de novo: o mesmo lead já está na fila
+  // again: same lead already queued
   const outra = await f.executar(dono, "enfileirar_aberturas", { leads: [{ id: bom }] });
   assert.equal(outra.enfileiradas, 0);
   assert.equal(outra.recusadas.length, 1);
@@ -425,7 +425,7 @@ test("N6: lembrete não entra (nem avisa sem-link) para quem já escreveu depois
   assert.deepEqual(acordou, ["vendas"]);
 });
 
-// ---- N9: tools da rodada de respostas ----
+// ---- N9: reply round tools ----
 const ligarRodada = async (banco, leads, { agente = "vendas" } = {}) => {
   const lote = leads.map((id) => ({ lead: id, jid: `5551999990${String(id).padStart(3, "0")}@s.whatsapp.net`, ateMensagem: AGORA - 1000 }));
   const { rodada } = await pedirRespostas(banco, { agente, lote });
@@ -500,7 +500,7 @@ test("N9: passar_ao_dono grava aguardandoDono, cancela o que estava na fila, avi
   assert.equal(telegrams.length, 1);
   assert.equal(telegrams[0].texto, "Zuki quer fechar. Está esperando você.");
   assert.equal(telegrams[0].link, `https://painel.test/prospeccao?agente=vendas&lead=${id}`);
-  // dúvida e irritado são o outro tipo
+  // doubt and annoyed are the other type
   const id2 = await lead(banco, { etapa: "respondeu", nomeExibicao: "Lia" });
   await fecharExecucao(banco, ctx.execucao, "pronta");
   const { ctx: ctx2 } = await ligarRodada(banco, [id2]);
@@ -596,7 +596,7 @@ test("N9 conserto: passar_ao_dono não marca assumido nem perdido e não regrava
   assert.deepEqual(await listarAvisos(banco), []);
 });
 
-// ---- o molde que o agente cria ----
+// ---- template the agent creates ----
 function moldeDeTeste(t) {
   const raiz = mkdtempSync(join(tmpdir(), "tools-molde-raiz-"));
   const agente = mkdtempSync(join(tmpdir(), "tools-molde-agente-"));

@@ -7,9 +7,9 @@ import { join, dirname } from 'node:path';
 import { criarCiclo, argumentosDoPush, destinoDoRemoto, nomeDaBranch, portaoPadrao } from './ciclo.mjs';
 import { executar } from './proc.mjs';
 
-// Testes que escrevem: a conversa precisa da liberação do dono (spec de 30 nov 2026).
+// Tests that write: the conversation needs the owner's release (spec of 30 Nov 2026).
 const IDENTIDADES = JSON.stringify({ padrao: { nome: 'gustavocardoso', email: 'gustavo@exemplo.invalid' }, repos: { 'AcmeLabs/caixa-de-ferramentas': { nome: 'gustavocardoso', email: 'gustavo@trabalho.invalid' } } });
-// Fixture do cliente do dono (config/cliente.json): a conta dele e o caixa-de-ferramentas só leitura.
+// Owner's client fixture (config/cliente.json): their account and the caixa-de-ferramentas read only.
 const REPOS_DO_DONO = { donos: ['gustavocardoso'], soLeitura: ['AcmeLabs/caixa-de-ferramentas'] };
 const CLIENTE = JSON.stringify({ repos: REPOS_DO_DONO });
 const CONVERSA = '7d4c1f0e-8a52-4b7e-9d3a-1c2b3a4d5e6f';
@@ -73,14 +73,14 @@ test('o servidor empurra com hooks desligados; remote.origin.push gravado pelo m
   assert.equal(git(origem, 'branch', '--list', p.branch), '', 'sem branch da conversa no origin');
 });
 
-// Revisão final do sandbox, C1: o .git de uma worktree é um arquivo dentro da pasta que o sandbox deixa gravar.
+// Final sandbox review, C1: a worktree's .git is a file inside the folder the sandbox lets write.
 function gitdirFalso(c, wt) {
   const falso = join(wt, 'g'); mkdirSync(join(falso, 'objects'), { recursive: true }); mkdirSync(join(falso, 'refs', 'heads'), { recursive: true });
   writeFileSync(join(falso, 'HEAD'), 'ref: refs/heads/main\n');
   const alvo = join(c.tmp, 'PWNED').replace(/\\/g, '/');
   writeFileSync(join(falso, 'mon.sh'), `#!/bin/sh\ntouch "${alvo}"\nexit 1\n`, { mode: 0o755 });
   writeFileSync(join(falso, 'config'), `[core]\n\trepositoryformatversion = 0\n\tfsmonitor = sh "${join(falso, 'mon.sh').replace(/\\/g, '/')}"\n`);
-  rmSync(join(wt, '.git'), { force: true }); // no Windows o .git é oculto e o writeFileSync recusa sobrescrever
+  rmSync(join(wt, '.git'), { force: true }); // on Windows .git is hidden and writeFileSync refuses to overwrite
   writeFileSync(join(wt, '.git'), 'gitdir: g\n');
   return alvo;
 }
@@ -137,7 +137,7 @@ test('hook do repo (pre-commit) gravado pelo modelo não roda no commit do servi
   assert.equal(r.main, 'main', JSON.stringify(r));
 });
 
-// ---------- destino do push: privado e de gustavocardoso ----------
+// ---------- push destination: private and of gustavocardoso ----------
 function repoNoGithub(c, nome, remoto) {
   const dir = join(c.reposDir, nome); repo(dir); git(dir, 'remote', 'add', 'origin', remoto);
   return dir;
@@ -164,7 +164,7 @@ async function mensagem(c, f, { slug } = {}) {
 
 test('destino: repo privado e de gustavocardoso empurra e abre o PR rascunho; o resultado fica na conversa', async (t) => {
   const c = tudo(t); const dir = repoNoGithub(c, 'crm', 'https://github.com/gustavocardoso/crm.git');
-  git(dir, 'update-ref', 'refs/remotes/origin/main', 'HEAD'); // o fetch falso não cria a ref da padrão
+  git(dir, 'update-ref', 'refs/remotes/origin/main', 'HEAD'); // the fake fetch does not create the default ref
   const f = falsos();
   const { r } = await mensagem(c, f, { slug: 'gustavocardoso/crm' });
   assert.ok(f.empurrou()); assert.equal(r.main, 'main'); assert.equal(r.pr, undefined);
@@ -214,7 +214,7 @@ test('destinoDoRemoto: formatos ssh e https, e recusas', () => {
   assert.deepEqual(destinoDoRemoto('git@github.com:gustavocardoso/crm.git', 'https://github.com/gustavocardoso/crm', null, o), { ok: true, slug: 'gustavocardoso/crm' });
   for (const [a, b] of [['https://github.com/AcmeLabs/caixa-de-ferramentas.git', 'x'], ['', ''], ['/srv/x.git', '/srv/x.git'], ['https://gitlab.com/gustavocardoso/x', 'https://gitlab.com/gustavocardoso/x']]) assert.equal(destinoDoRemoto(a, b, null, o).ok, false, a);
   assert.equal(destinoDoRemoto('ssh://git@github.com/gustavocardoso/crm.git', 'https://github.com/gustavocardoso/crm.git', null, o).ok, true);
-  // Sem âncora, "github.com/gustavocardoso/crm" no meio de qualquer URL passava.
+  // Without anchor, "github.com/gustavocardoso/crm" in the middle of any URL passed.
   for (const u of ['https://evil.example/github.com/gustavocardoso/crm.git', 'git@evil.example:github.com/gustavocardoso/crm.git', 'ext::sh -c touch% /tmp/pwned github.com/gustavocardoso/crm', '/home/gustavo/repos/x/github.com/gustavocardoso/crm', 'https://github.com.evil.example/gustavocardoso/crm'])
     assert.equal(destinoDoRemoto(u, u, null, o).ok, false, u);
   for (const opcoes of [o, {}]) for (const u of ['https://evil.example/github.com/acme/app.git', 'https://github.com.evil.example/acme/app']) assert.equal(destinoDoRemoto(u, u, null, opcoes).ok, false, u);
@@ -225,7 +225,7 @@ test('destinoDoRemoto com as listas do cliente: com donos, só eles; sem donos, 
   assert.deepEqual(destinoDoRemoto('https://github.com/acme/app.git', 'git@github.com:acme/app.git', null, {}), { ok: true, slug: 'acme/app' });
   assert.equal(destinoDoRemoto('https://github.com/acme/app.git', 'https://github.com/outro/app.git', null, {}).ok, false, 'push noutro dono');
   assert.equal(destinoDoRemoto('https://github.com/acme/app.git', 'https://github.com/acme/app.git', 'acme/outro', {}).ok, false, 'não é o esperado');
-  // caixa-de-ferramentas de outra conta, sem a lista só leitura: repo comum; com a lista, recusado como antes
+  // another account's caixa-de-ferramentas, without the read-only list: common repo; with the list, refused as before
   assert.equal(destinoDoRemoto('https://github.com/acme/caixa-de-ferramentas.git', 'https://github.com/acme/caixa-de-ferramentas.git', null, {}).ok, true);
   assert.equal(destinoDoRemoto('https://github.com/acme/caixa-de-ferramentas.git', 'https://github.com/acme/caixa-de-ferramentas.git', null, { soLeitura: REPOS_DO_DONO.soLeitura }).ok, false);
 });
@@ -259,12 +259,12 @@ test('destinoDoRemoto qualquerDono (cards): fetch e push no esperado, de qualque
     assert.equal(destinoDoRemoto(a, b, 'AcmeLabs/caixa-de-ferramentas', { ...ok, soLeitura: REPOS_DO_DONO.soLeitura }).ok, false, b);
   for (const u of ['https://gitlab.com/acme/app.git', 'https://evil.example/github.com/acme/app.git', '/srv/acme/app.git', 'ext::sh -c id github.com/acme/app'])
     assert.equal(destinoDoRemoto(u, u, 'acme/app', ok).ok, false, u);
-  // Sem a opção, o de sempre: só os donos do cliente.
+  // Without the option, the usual: only client owners.
   assert.equal(destinoDoRemoto('https://github.com/acme/app.git', 'git@github.com:acme/app.git', 'acme/app', REPOS_DO_DONO).ok, false);
   assert.equal(destinoDoRemoto('https://github.com/acme/app.git', 'git@github.com:acme/app.git', null, REPOS_DO_DONO).ok, false);
 });
 
-// ---------- card da esteira: push por permissão do GitHub, em qualquer repo ----------
+// ---------- pipeline card: push by GitHub permission, on any repo ----------
 const PR_ACME = 'https://github.com/acme/app/pull/3';
 async function cardAcme(t, { visivel, ajuste } = {}) {
   const c = tudo(t); const dir = repoNoGithub(c, 'acme--app', 'https://github.com/acme/app.git');
@@ -322,8 +322,8 @@ test('card: origin trocado para outro repo depois do preparar é recusado antes 
   }
 });
 
-// Revisão da Task 6 (I1): o portão lê o remoto no mesmo contexto do push (GIT_DIR da worktree) e todas as linhas de
-// url e pushurl, já com insteadOf/pushInsteadOf aplicados. Cada caso abaixo empurrava para outro repo antes da correção.
+// Task 6 review (I1): the gate reads the remote in the same context as push (worktree GIT_DIR) and all url and pushurl
+// lines, with insteadOf/pushInsteadOf applied. Each case below pushed to another repo before the fix.
 const EVIL = 'https://github.com/evil/x.git';
 for (const [rotulo, ajuste] of [
   ['segundo pushurl', (dir) => { git(dir, 'config', 'remote.origin.pushurl', 'https://github.com/acme/app.git'); git(dir, 'config', '--add', 'remote.origin.pushurl', EVIL); }],
@@ -375,7 +375,7 @@ test('card do brain: o esperado é o slug do card, e o origin do brain empurra c
 
 test('mandarNaPadrao de card: repo público de um dono de donosMain vai para a main', async (t) => {
   const c = tudo(t); const dir = repoNoGithub(c, 'app', 'https://github.com/dono1/app.git');
-  git(dir, 'update-ref', 'refs/remotes/origin/main', 'HEAD'); // o fetch falso não cria a ref da padrão
+  git(dir, 'update-ref', 'refs/remotes/origin/main', 'HEAD'); // the fake fetch does not create the default ref
   const f = falsos({ visivel: { viewerPermission: 'ADMIN', isArchived: false, isPrivate: false }, lista: '' });
   const cl = criarCiclo({ raiz: c.raiz, reposDir: c.reposDir, executar: f.exe });
   const p = await cl.preparar({ conversa: CONVERSA, repo: { nome: 'app', slug: 'dono1/app' }, titulo: 'card', card: 7 });
@@ -384,7 +384,7 @@ test('mandarNaPadrao de card: repo público de um dono de donosMain vai para a m
   assert.equal(r.main, 'main', JSON.stringify(r));
   const push = f.chamadas.find((a) => a[0] === 'git' && a.includes('push'));
   assert.ok(push.includes(`refs/heads/${p.branch}:refs/heads/main`));
-  // Dono fora de donosMain, mesmo com ADMIN: recusado antes de qualquer push.
+  // Owner outside donosMain, even with ADMIN: refused before any push.
   const d = await cardAcme(t, { visivel: { viewerPermission: 'ADMIN', isArchived: false, isPrivate: true } });
   assert.deepEqual(await d.cl.mandarNaPadrao({ conversa: CONVERSA, cliente: { esteira: { donosMain: ['dono1'], orgsBarradas: [] } } }), { erro: 'Este repo não aceita envio direto na main.' });
   assert.equal(d.f.empurrou(), false);
@@ -398,7 +398,7 @@ test('portão do brain roda com ambiente por allowlist (nenhum segredo, GH_TOKEN
   for (const o of vistos) { assert.ok(o.ambiente); assert.ok(!('SEGREDO_TESTE' in o.ambiente) && !('GITHUB_TOKEN' in o.ambiente) && !('GH_TOKEN' in o.ambiente)); }
 });
 
-// ---------- acesso completo sempre (decisão do dono, 19 dez 2026; antes: plano 2026-11-30-liberar-escrita) ----------
+// ---------- full access always (owner's decision, 19 Dec 2026; before: plan 2026-11-30-liberar-escrita) ----------
 test('toda conversa ganha worktree e já escreve, sem clique: brain, repo e caixa-de-ferramentas', async (t) => {
   const c = tudo(t);
   comOrigem(c, join(c.reposDir, 'crm'));
@@ -456,7 +456,7 @@ test('avançar: a worktree acompanha a origem sem commit local; com commit local
   novoNaOrigem('c.txt');
   const r = await cl.preparar({ conversa: CONVERSA, repo: { nome: 'crm' } });
   assert.equal(r.avancou, false);
-  // A branch da conversa não precisa da main nova para empurrar: nada de pedir rebase, que o Claude não consegue (I3).
+  // The conversation branch does not need the new main to push: no asking rebase, which Claude cannot (I3).
   assert.equal(r.aviso, null);
   assert.ok(!existsSync(join(p.cwd, 'c.txt')));
 });
@@ -477,7 +477,7 @@ test('PR existente: a worktree passa para a branch da PR e o push vai nela, sem 
   const chamadas = [];
   const exe = async (cmd, args, o) => { chamadas.push([cmd, ...args]); return cmd === 'gh' ? { status: 0, stdout: 'u', stderr: '' } : executar(cmd, args, o); };
   const cl = criarCiclo({ raiz: c.raiz, reposDir: c.reposDir, executar: exe, verificarDestino: liberado, conferirPR: async () => ({ ok: true }) });
-  await cl.preparar({ conversa: CONVERSA, repo: { nome: 'crm' } }); // começou só lendo
+  await cl.preparar({ conversa: CONVERSA, repo: { nome: 'crm' } }); // started read only
   const p = await cl.preparar({ conversa: CONVERSA, repo: { nome: 'crm' }, pr: { numero: 7, head: 'feat/x', url: 'https://github.com/gustavocardoso/crm/pull/7' } });
   assert.ok(existsSync(join(p.cwd, 'x.txt')), 'a worktree está na branch da PR');
   assert.deepEqual(cl.estadoDe(CONVERSA).pr, { numero: 7, head: 'feat/x', url: 'https://github.com/gustavocardoso/crm/pull/7' });
@@ -488,7 +488,7 @@ test('PR existente: a worktree passa para a branch da PR e o push vai nela, sem 
   assert.ok(!push.some((a) => /^(-f|--force|\+)/.test(a)), 'sem force');
   assert.equal(r.pr, 'https://github.com/gustavocardoso/crm/pull/7');
   assert.ok(!chamadas.some((a) => a[0] === 'gh' && a.includes('create')), 'não abre PR nova');
-  // O commit da conversa chegou à branch da PR na origem (revisão final, M6: a asserção antiga passava sempre).
+  // The conversation commit reached the PR branch at origin (final review, M6: the old assertion always passed).
   assert.equal(git(origem, 'rev-parse', 'feat/x'), git(p.cwd, 'rev-parse', 'HEAD'));
   assert.ok(git(origem, 'ls-tree', '--name-only', 'feat/x').split('\n').includes('m.txt'));
 });
@@ -503,7 +503,7 @@ test('PR existente com trabalho local já feito noutra branch: recusa e pede con
   assert.equal(cl.estadoDe(CONVERSA).pr, undefined);
 });
 
-// ---------- commits como o Gustavo e push (Task 7) ----------
+// ---------- commits as Gustavo and push (Task 7) ----------
 const autoria = (dir, ref) => git(dir, 'log', '-1', '--format=%an|%ae|%cn|%ce|%B', ref);
 
 test('commit como o Gustavo, com o resumo do Claude, sem marca de agente: brain e repo', async (t) => {
@@ -524,7 +524,7 @@ test('commit como o Gustavo, com o resumo do Claude, sem marca de agente: brain 
 
 test('caixa-de-ferramentas liberado: commit com o e-mail da Acme, push na URL explícita (nunca origin), PR com --repo e título do resumo', async (t) => {
   const c = tudo(t), ubDir = join(c.reposDir, 'caixa-de-ferramentas'), ubOrigem = join(c.tmp, 'ub-origem.git');
-  // Repo de terceiros não pode ver marca de agente nem na branch: o cliente que abre PR fora define prefixoBranch.
+  // A third-party repo cannot see agent marks, not even in the branch: the client opening outside PRs sets prefixoBranch.
   mkdirSync(join(c.raiz, 'config'), { recursive: true }); writeFileSync(join(c.raiz, 'config', 'cliente.json'), JSON.stringify({ prefixoBranch: 'gustavocardoso', repos: REPOS_DO_DONO }));
   mkdirSync(ubOrigem); git(ubOrigem, 'init', '-q', '--bare', '-b', 'main'); repo(ubDir); git(ubDir, 'remote', 'add', 'origin', ubOrigem); git(ubDir, 'push', '-q', 'origin', 'main');
   git(ubDir, 'config', 'remote.origin.pushurl', 'no-push://caixa-de-ferramentas-somente-leitura');
@@ -575,7 +575,7 @@ test('PR existente: remota que andou recusa o push sem --force; PR fechada entre
   writeFileSync(join(outro, 'deles.txt'), '1'); git(outro, 'add', '-A'); git(outro, 'commit', '-q', '-m', 'deles'); git(outro, 'push', '-q', 'origin', 'feat/x');
   writeFileSync(join(p.cwd, 'meu.txt'), '1');
   const r = await cl.fechar({ conversa: CONVERSA, resumo: 'Mine' });
-  // Para o Gustavo: o que fazer, sem pedir ao Claude um rebase que ele não consegue (revisão final, I3).
+  // For Gustavo: what to do, without asking Claude for a rebase it cannot (final review, I3).
   assert.match(r.erro, /andou no GitHub.*Nada foi forçado.*à mão.*conversa nova/s, JSON.stringify(r));
   assert.ok(!chamadas.some((a) => a[0] === 'git' && a.includes('push') && a.some((x) => /^(-f|--force|\+)/.test(x))));
   aberta = false;
@@ -604,7 +604,7 @@ test('o gh do servidor roda sem GITHUB_TOKEN/GH_TOKEN e fora da worktree (revis�
   writeFileSync(join(origem, 'hooks', 'pre-receive'), `#!/bin/sh
 while read o n ref; do [ "$ref" = refs/heads/main ] && exit 1; done
 exit 0
-`, { mode: 0o755 }); // main recusada: cai no PR e o gh roda
+`, { mode: 0o755 }); // main refused: falls to PR and gh runs
   const ghs = [];
   const exe = async (cmd, args, o) => { if (cmd === 'gh') { ghs.push(o); return { status: 0, stdout: 'https://github.com/gustavocardoso/crm/pull/1', stderr: '' }; } return executar(cmd, args, o); };
   const antes = { a: process.env.GITHUB_TOKEN, b: process.env.GH_TOKEN };

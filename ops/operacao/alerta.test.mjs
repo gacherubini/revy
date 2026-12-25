@@ -17,8 +17,8 @@ function raiz() {
   return r;
 }
 
-// Um servidor SMTP de mentira, sem TLS: responde na ordem e guarda o que recebeu.
-// `recusar` troca a resposta de um comando (por exemplo a senha) por um erro.
+// A fake SMTP server, without TLS: answers in order and keeps what it got.
+// `recusar` swaps a command's reply (e.g. password) with an error.
 async function servidorFalso({ recusar } = {}) {
   const recebido = [];
   const server = createServer((socket) => {
@@ -143,7 +143,7 @@ test("linha com cara de segredo não vai para o email", async () => {
   assert.doesNotMatch(enviados[0].texto, /abc123/);
 });
 
-// Raiz com o dono no Telegram: grupo e tópicos em config/pessoas.json.
+// Root with owner on Telegram: group and topics in config/pessoas.json.
 function raizComTelegram(topicos = { rotinas: 11, alertas: 22 }) {
   const r = raiz();
   mkdirSync(join(r, "config"));

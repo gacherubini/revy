@@ -10,7 +10,7 @@ import { lacosDeAprendizado } from "../operacao/timer.mjs";
 import { arquivoPessoas } from "../comum/caminhos.mjs";
 import { PERFIL_REFLEXAO } from "../pessoas/pessoa-base.mjs";
 
-const SP = (iso) => Date.parse(iso); // horários abaixo já em UTC; São Paulo é UTC-3
+const SP = (iso) => Date.parse(iso); // times below already UTC; São Paulo is UTC-3
 function raiz() {
   const r = mkdtempSync(join(tmpdir(), "aprendizado-"));
   execFileSync("git", ["init", "-q", r]);
@@ -20,7 +20,7 @@ function raiz() {
 }
 
 test("cada laço tem o seu horário e roda uma vez no período", () => {
-  // Segunda, 19 out 2026, 23h em São Paulo.
+  // Monday, 19 Oct 2026, 23h in São Paulo.
   const seg23 = SP("2026-10-20T02:00:00Z");
   assert.deepEqual(devidos({}, seg23), { reflexao: true, colheita: true, skillsSemanal: true });
   assert.deepEqual(devidos({ reflexao: "2026-10-19", colheita: "2026-10-19" }, seg23), { reflexao: false, colheita: false, skillsSemanal: true });
@@ -83,7 +83,7 @@ test("sem dono a reflexão não roda: o perfil reflexao só existe na config com
 });
 
 test("coletaDevida: das 3h em diante, uma vez por dia", () => {
-  assert.equal(coletaDevida({}, SP("2026-10-19T05:59:00Z")), false); // 2h59 em São Paulo
+  assert.equal(coletaDevida({}, SP("2026-10-19T05:59:00Z")), false); // 2h59 in São Paulo
   assert.equal(coletaDevida({}, SP("2026-10-19T06:00:00Z")), true);
   assert.equal(coletaDevida({ coletaFontes: "2026-10-19" }, SP("2026-10-19T12:00:00Z")), false);
 });
@@ -107,7 +107,7 @@ test("marcarFeito: a promoção guarda o mês, os outros o dia", () => {
 test("laço da promoção: só com promocaoMemoria; roda no perfil da reflexão e não repete no mês", async () => {
   const r = raiz(), perguntas = [];
   mkdirSync(join(r, "config"), { recursive: true });
-  const dia1 = SP("2026-12-01T12:30:00Z"); // terça, 9h30 em São Paulo: só a promoção está devida
+  const dia1 = SP("2026-12-01T12:30:00Z"); // Tuesday, 9h30 in São Paulo: only promotion is due
   const args = { raiz: r, agora: dia1, perguntar: async (...a) => { perguntas.push(a); return "ok"; }, enviar: async () => {}, abrirBanco: async () => ({ consultar: async () => ({ rows: [] }) }), skillsSemanal: () => ({}) };
   const { usarFila } = await import("./brain.mjs"); const { filaEmMemoria } = await import("./fila.mjs"); usarFila(r, filaEmMemoria());
   assert.deepEqual(await lacosDeAprendizado(args), []);

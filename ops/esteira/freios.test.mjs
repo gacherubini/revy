@@ -50,7 +50,7 @@ test("assinaturaDaEtapa", () => {
   assert.equal(assinaturaDaEtapa("qa", [{ numero: 3 }, { numero: 1 }]), "qa:1,3");
   assert.equal(assinaturaDaEtapa("review", [{ local: "a.mjs:10" }]), assinaturaDaEtapa("review", [{ local: "a.mjs:99" }]));
   assert.match(assinaturaDaEtapa("review", [{ local: "a.mjs:10" }]), /^[0-9a-f]{12}$/);
-  // A ordem dos achados e o mesmo arquivo repetido não mudam a assinatura.
+  // Findings order and repeated file do not change the signature.
   assert.equal(assinaturaDaEtapa("review", [{ local: "b.mjs:1" }, { local: "a.mjs:2" }, { local: "a.mjs:7" }]), assinaturaDaEtapa("review", [{ local: "a.mjs:5" }, { local: "b.mjs:9" }]));
   assert.notEqual(assinaturaDaEtapa("review", [{ local: "a.mjs:1" }]), assinaturaDaEtapa("review", [{ local: "a.mjs:1" }, { local: "b.mjs:1" }]));
 });

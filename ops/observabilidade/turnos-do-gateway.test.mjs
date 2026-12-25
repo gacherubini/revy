@@ -1,5 +1,5 @@
-// A linha por resposta do que roda no gateway: canal de cada jeito de pedir, uma linha por resposta mesmo com nova tentativa,
-// quem cortou o turno, tokens e custo iguais aos da aba Uso, e nada de texto.
+// The per-reply line of what runs on gateway: channel of each request way, one line per reply even with retry,
+// who cut turn, tokens and cost equal to Usage tab, and no text.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -30,10 +30,10 @@ function montar(t, { vinculos = {}, inicio = 1_000_000 } = {}) {
     raiz, registrar: (x) => memoria.registrar(x), vinculoDaSessao: async (s) => vinculos[s] ?? null, agora: () => relogio.t,
     esperar: (fn, ms) => { const e = { fn, ms, vale: true }; esperas.push(e); return () => { e.vale = false; }; },
   });
-  // Passa o tempo da espera e deixa as gravações terminarem.
+  // Passes wait time and lets writes finish.
   const assentar = async () => { for (const e of esperas.splice(0)) if (e.vale) e.fn(); await new Promise((r) => setTimeout(r, 20)); return memoria.linhas; };
   const ctx = (mais = {}) => ({ sessionId: CONVERSA, sessionKey: `agent:${ENTRADA}:explicit:${CONVERSA}`, agentId: ENTRADA, runId: "r1", ...mais });
-  // Uma resposta inteira, como o OpenClaw a conta: llm_input, agent_end, llm_output, fim.
+  // A whole reply, as OpenClaw tells it: llm_input, agent_end, llm_output, fim.
   const responder = (c, { prompt = "oi", fim = { success: true, messages: [] }, saida = null, dura = 500 } = {}) => {
     const s = c.sessionId;
     g.abrir(s, c, { provider: "provedor-x", model: "modelo-y", prompt }, relogio.t);
@@ -97,7 +97,7 @@ test("uma linha: hora da linha `inicio`, duração, primeiro sinal, ferramentas,
   const uso = (input, output, cacheRead) => ({ role: "assistant", provider: "deepseek", model: "deepseek-v4.1-flash", usage: { input, output, cacheRead, cacheWrite: 0 } });
   m.relogio.t = t0 + 2000;
   m.g.acabou("s1", c, { success: true, messages: [{ ...uso(9e6, 9e6, 0), timestamp: t0 - 5 }, { ...uso(1000, 100, 5000), timestamp: t0 + 600 }, { role: "toolResult", timestamp: t0 + 800 }, { ...uso(200, 50, 6000), timestamp: t0 + 1900 }] });
-  // O llm_output traz a soma da tentativa: conta uma vez só.
+  // llm_output brings attempt sum: counts only once.
   m.g.saida("s1", { provider: "deepseek", model: "deepseek-v4.1-flash", usage: { input: 1200, output: 150, cacheRead: 11000 } });
   m.g.fechar("s1", t0 + 2000);
   const [l] = await m.assentar();

@@ -1,12 +1,12 @@
-// As travas de envio. Port de test/comandos.test.mjs (liberarEnvio, follow-up) e test/donos.test.mjs (ja-enviada) do
-// sistema antigo, sem o envelope `estado.conversas`. Dados todos falsos.
+// Send locks. Port of test/comandos.test.mjs (liberarEnvio, follow-up) and test/donos.test.mjs (ja-enviada) from
+// old system, without `estado.conversas` envelope. All fake data.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ENVIO_LIBERADO, TEM_LINK, destino, digitarMs, ligarEnvio, liberar, quandoResponder } from "./envio.mjs";
 import { TIPOS_ENVIO } from "./etapas.mjs";
 import { PROSPECCAO_PADRAO } from "./config.mjs";
 
-// 2026-10-21 é quarta. 15:00Z = 12:00 em SP.
+// 2026-10-21 is Wednesday. 15:00Z = 12:00 in SP.
 const AGORA = new Date("2026-10-21T15:00:00Z");
 const RITMO = PROSPECCAO_PADRAO.ritmo;
 const LINK_TERCA = "2026-10-20T13:00:00Z";
@@ -45,7 +45,7 @@ test("destino liberado: interruptor, ensaio do tipo e aprovação; importado esp
   assert.equal(destino({ ...base, lead: velho, envio: { tipo: "lembrete", aprovado: true } }), "ensaio");
   assert.equal(destino({ ...base, lead: velho, envio: { tipo: "abertura", aprovado: true } }), "enviar");
   assert.equal(destino({ ...base, lead: velho, agora: new Date("2026-10-29T00:00:00Z"), envio: { tipo: "follow-up" } }), "enviar");
-  // sem data de ligação não há como medir os 7 dias: importado fica em ensaio
+  // without link date no way to measure 7 days: imported stays in rehearsal
   assert.equal(destino({ ...base, controle: { envioLigado: true, envioLigadoEm: null }, lead: velho, envio: { tipo: "follow-up", aprovado: true } }), "ensaio");
 });
 
@@ -58,7 +58,7 @@ test("ligarEnvio sem liberação dá 409 e não muda o controle", () => {
   assert.equal(novo.envioLigado, true);
   assert.equal(novo.envioLigadoEm, AGORA.toISOString());
   assert.equal(controle.envioLigado, false);
-  // Sem passar `liberado`, vale a constante (liberada): liga.
+  // Without passing `liberado`, constant counts (released): turns on.
   assert.equal(ligarEnvio(controle, { agora: AGORA }).envioLigado, true);
 });
 
@@ -69,7 +69,7 @@ test("TEM_LINK pega url, www e domínio", () => {
 
 test("abertura só da fila, sem link, no horário, abaixo do teto e com intervalo", () => {
   const a = lead({ id: "a" });
-  // 2 min depois da última abertura: espera pelo intervalo
+  // 2 min after last opening: waits interval
   const r = pedir(el("abertura"), a, { ultimoFrioEm: "2026-10-21T14:58:00Z" });
   assert.equal(r.espera, "intervalo");
   assert.equal(r.ate.toISOString(), "2026-10-21T15:01:00.000Z");
@@ -93,7 +93,7 @@ test("fora do horário e acima do teto é espera, não recusa (D8)", () => {
   const noite = pedir(el("abertura"), a, { agora: new Date("2026-10-21T22:00:00Z") });
   assert.equal(noite.espera, "horario");
   assert.equal(noite.ate.toISOString(), "2026-10-22T12:00:00.000Z");
-  // sexta à noite espera até segunda 9h SP
+  // Friday night waits until Monday 9h SP
   const sexta = pedir(el("abertura"), a, { agora: new Date("2026-10-23T22:00:00Z") });
   assert.equal(sexta.ate.toISOString(), "2026-10-26T12:00:00.000Z");
   // primeiro dia: teto 20
@@ -110,10 +110,10 @@ test("lembrete: um só, de abordada, nunca no Instagram, e só depois de dias.le
   assert.equal(codigo(() => pedir(el("lembrete"), abordada, { canal: "instagram" })), "etapa");
   assert.equal(codigo(() => pedir(el("lembrete"), { ...abordada, abordadaEm: "2026-10-21T12:00:00Z" })), "cedo");
   assert.equal(codigo(() => pedir(el("lembrete"), abordada, { dias: { lembrete: 3 } })), "cedo");
-  // quem respondeu ao passo 1 não recebe o passo 2 como lembrete
+  // who answered step 1 does not get step 2 as reminder
   assert.equal(codigo(() => pedir(el("lembrete"), { ...abordada, ultimaDelaEm: "2026-10-20T15:00:00Z" })), "etapa");
   assert.equal(pedir(el("lembrete"), { ...abordada, ultimaDelaEm: "2026-10-20T13:00:00Z" }).ok, true);
-  // o horário segura o de sexta até segunda
+  // hours hold Friday's until Monday
   const sexta = pedir(el("lembrete"), { ...abordada, abordadaEm: "2026-10-22T14:00:00Z" }, { agora: new Date("2026-10-24T15:00:00Z") });
   assert.equal(sexta.espera, "horario");
   assert.equal(sexta.ate.toISOString(), "2026-10-26T12:00:00.000Z");
@@ -130,10 +130,10 @@ test("resposta e segunda passam fora do horário, acima do teto e dentro do inte
   assert.equal(pedir(el("segunda"), lead({ ...l, print: null }), { ...extra, temLink: true }).ok, true);
   assert.equal(codigo(() => pedir(el("segunda"), lead({ ...l, etapa: "negociando" }), extra)), "etapa");
   assert.equal(pedir(el("segunda"), lead({ ...l, etapa: "abordada" }), extra).ok, true);
-  // só para quem respondeu depois da abertura
+  // only to who answered after opening
   assert.equal(codigo(() => pedir(el("segunda"), lead({ ...l, ultimaDelaEm: null }), extra)), "etapa");
   assert.equal(codigo(() => pedir(el("segunda"), lead({ ...l, etapa: "abordada", ultimaDelaEm: "2026-10-20T13:00:00Z" }), extra)), "etapa");
-  // a conversa pendente e a última mensagem nossa recente não seguram resposta nem segunda
+  // pending conversation and our recent last message do not hold reply or second
   const conversa = { pendente: true, ultimaNossa: { ts: noite.getTime() - 1000, papel: "abertura", rodada: 1 } };
   assert.equal(pedir(el("resposta", "ok", { rodada: 2, ateMensagem: 1 }), l, { ...extra, conversa }).ok, true);
 });
@@ -204,24 +204,24 @@ test("ja-enviada: abertura, lembrete ou follow-up repetidos de outra rodada em 2
   const l = lead();
   const nossa = (extra) => ({ ultimaNossa: { ts: AGORA.getTime() - 3600_000, papel: "abertura", rodada: 7, ...extra } });
   assert.equal(codigo(() => pedir(el("abertura", "Oi", { rodada: 8 }), l, { conversa: nossa() })), "ja-enviada");
-  // a mesma rodada, mensagem velha (20 h) ou sem papel (dono na mão) passam
+  // same round, old message (20 h) or no role (owner in hand) pass
   assert.equal(pedir(el("abertura", "Oi", { rodada: 7 }), l, { conversa: nossa() }).ok, true);
   assert.equal(pedir(el("abertura", "Oi", { rodada: 8 }), l, { conversa: nossa({ ts: AGORA.getTime() - 20 * 3600_000 }) }).ok, true);
   assert.equal(pedir(el("abertura", "Oi", { rodada: 8 }), l, { conversa: nossa({ papel: null }) }).ok, true);
   assert.equal(pedir(el("abertura", "Oi", { rodada: 8 }), l, { conversa: { ultimaNossa: null } }).ok, true);
 });
 
-// ---------- quandoResponder: espera de gente e horário das respostas ----------
-// 2026-12-03 é quinta; 3 h a menos em SP.
+// ---------- quandoResponder: person wait and reply hours ----------
+// 2026-12-03 is Thursday; 3 h less in SP.
 const SP = (hhmmss, dia = "2026-12-03") => new Date(`${dia}T${hhmmss}-03:00`);
 const responder = (agora, extra = {}) => quandoResponder({ base: agora.getTime(), agora, ritmo: RITMO, texto: "Oi! Faço sim.", sortear: () => 0, ...extra });
 
 test("quandoResponder: no horário, a resposta é agendada para a mensagem dela + a espera, menos o 'digitando…'", () => {
   const agora = SP("12:00:00");
   const q = responder(agora, { base: agora.getTime() - 5_000 });
-  // sortear 0: 20 s da mensagem dela; o texto curto digita 1,5 s + 13 × 60 ms.
+  // draw 0: 20 s from their message; short text types 1.5 s + 13 × 60 ms.
   assert.equal(q.ate.getTime(), agora.getTime() - 5_000 + 20_000 - digitarMs("Oi! Faço sim."));
-  // sortear ~1: até 45 s.
+  // draw ~1: up to 45 s.
   const tarde = responder(agora, { base: agora.getTime(), sortear: () => 0.999999 });
   assert.ok(tarde.ate.getTime() > agora.getTime() + 44_000 - digitarMs("Oi! Faço sim.") && tarde.ate.getTime() <= agora.getTime() + 45_000);
 });
@@ -244,7 +244,7 @@ test("quandoResponder: 21:59 sai depois da espera, mesmo que caia depois das 22h
   const agora = SP("21:59:50");
   const q = responder(agora);
   assert.ok(q.ate > agora && q.ate < SP("22:00:10"));
-  // Na hora agendada (já passou das 22h), sai.
+  // At scheduled time (past 22h), goes.
   assert.deepEqual(responder(SP("22:00:10"), { jaAgendada: true }), { agora: true, digitarMs: digitarMs("Oi! Faço sim.") });
 });
 
@@ -255,14 +255,14 @@ test("quandoResponder: 22:01 é segurada até as 8h do dia seguinte, mais a espe
   const espalhada = responder(SP("22:01:00"), { sortear: () => 0.5 });
   const oito = SP("08:00:00", "2026-12-04").getTime();
   assert.ok(espalhada.ate.getTime() > oito + 32_000 && espalhada.ate.getTime() < oito + 32_500 + 150_000 + 1, "32,5 s de espera + 2,5 min de espalhamento");
-  // Agendada que só volta ao despacho muito depois do fim (WhatsApp fora do ar): segura de novo.
+  // Scheduled returning to dispatch long after end (WhatsApp down): holds again.
   assert.ok(responder(SP("23:30:00"), { jaAgendada: true }).ate > SP("08:00:00", "2026-12-04"));
 });
 
 test("quandoResponder: 07:59 é segurada até as 8h do mesmo dia; o horário vale nos 7 dias", () => {
   const q = responder(SP("07:59:00"));
   assert.equal(q.ate.getTime(), SP("08:00:00").getTime() + 20_000 - digitarMs("Oi! Faço sim."));
-  // Domingo ao meio-dia: no horário das respostas (o dos frios é só de semana).
+  // Sunday noon: in reply hours (cold one is weekdays only).
   assert.ok(responder(SP("12:00:00", "2026-12-06")).ate < SP("12:01:00", "2026-12-06"));
   const soAte18 = { ...RITMO, horarioRespostas: { inicio: 9, fim: 18, dias: [1, 2, 3, 4, 5] } };
   assert.ok(responder(SP("19:00:00"), { ritmo: soAte18 }).ate >= SP("09:00:00", "2026-12-04"));

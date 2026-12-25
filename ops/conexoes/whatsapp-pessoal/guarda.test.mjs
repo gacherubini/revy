@@ -47,7 +47,7 @@ test("trocar de número não mistura as conversas, e sem conta ligada nada volta
 test("90 dias: o velho não entra, não volta e sai na limpeza", { skip: semBanco }, async (t) => {
   const { banco, g } = await com(t);
   assert.equal(await g.guardarMensagens(C1, [msg(ANA, "velha", { quando: AGORA - 91 * DIA }), msg(ANA, "quase", { quando: AGORA - 89 * DIA })]), 1);
-  // Dois dias depois a "quase" passou do prazo: some da leitura mesmo antes da limpeza.
+  // Two days later the "almost" passed deadline: vanishes from reading even before cleanup.
   const depois = guardaDe(banco, "ana-dona", { agora: () => AGORA + 2 * DIA });
   assert.deepEqual(await depois.ler(ANA), []);
   assert.deepEqual(await depois.listar(), []);
@@ -73,7 +73,7 @@ test("apagada some, e só quem escreveu apaga ou edita numa conversa de duas pes
   assert.deepEqual((await g.ler(ANA)).map((m) => m.texto), ["dela, corrigida", "minha"]);
   assert.equal(await g.mudarMensagem(C1, { conversa: par, id: "D", deMim: false, autor: null, acao: "apagar" }), 1);
   assert.deepEqual((await g.ler(ANA)).map((m) => m.texto), ["minha"]);
-  // No grupo, editar é só do autor.
+  // In group, editing is only author's.
   await g.guardarMensagens(C1, [msg(GRUPO, "da ana", { id: "G" })]);
   const grupo = { id: GRUPO, lid: null };
   assert.equal(await g.mudarMensagem(C1, { conversa: grupo, id: "G", deMim: false, autor: { id: BIA, lid: null }, acao: "editar", texto: "x" }), 0);
@@ -95,7 +95,7 @@ test("conversa guardada pelo lid passa para o número quando ele aparece", { ski
   const [c, ...resto] = await g.listar();
   assert.deepEqual([c.id, c.nome, resto.length], [ANA, "~Ana P", 0]);
   assert.equal((await g.ler(ANA)).length, 2);
-  // Daqui em diante o lid sozinho cai na mesma conversa, mesmo num processo novo.
+  // From here on the lid alone falls in same conversation, even in new process.
   const nova = guardaDe(banco, "ana-dona", { agora });
   await nova.guardarMensagens(C1, [msg(LID, "de novo pelo lid")]);
   assert.equal((await nova.ler(ANA)).length, 3);
@@ -109,7 +109,7 @@ test("nome da agenda vence o apelido; busca sem acento; conversa pedida pelo nom
   assert.deepEqual((await g.listar({ nome: "conceicao" })).map((c) => c.nome).sort(), ["Ana Conceição", "~Ana Conceição"]);
   assert.equal((await g.buscar("reuniao AMANHA"))[0].conversaNome, "Ana Conceição");
   assert.deepEqual(await g.buscar("100%"), []);
-  // Quem se apresenta com o nome de outra pessoa não é confundido com ela.
+  // Who introduces themselves with another person's name is not mistaken for them.
   const r = await g.achar("Ana Conceição");
   assert.equal(r.conversa, null);
   assert.equal(r.opcoes.length, 2);

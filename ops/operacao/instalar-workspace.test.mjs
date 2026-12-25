@@ -32,14 +32,14 @@ const CLIENTE_DA_SPEC = {
 };
 const IDENTIDADE = { nome: "José da Silva", email: "jose@exemplo.com" };
 
-// Pasta temporária apagada no fim do teste.
+// Temporary folder deleted at test end.
 function temporaria(t, prefixo = "instalar-ws-") {
   const pasta = mkdtempSync(join(tmpdir(), prefixo));
   t.after(() => rmSync(pasta, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
   return pasta;
 }
 
-// git de verdade, sem a config global nem a do sistema desta máquina.
+// real git, without this machine's global or system config.
 function gitIsolado(t) {
   const global = join(temporaria(t, "instalar-gitconfig-"), "gitconfig");
   writeFileSync(global, "");
@@ -76,7 +76,7 @@ test("os textos do workspace saem no idioma da instalação, e o inglês cobre t
   for (const f of ["AGENTS.md", "CLAUDE.md", "IDENTITY.md", "RULES.md", "SKILLS.md", "SOUL.md", "TOOLS.md", "USER.md", "WORKSPACE.md", "Archives/_indice.md", "Projects/_indice.md", "Resources/_indice.md", "Spaces/_indice.md"]) {
     assert.notEqual(readFileSync(join(en, f), "utf8"), readFileSync(join(pt, f), "utf8"), f);
   }
-  // Workspace de antes da escolha de idioma: o que faltar volta em português, seja qual for o REVY_IDIOMA.
+  // Workspace from before language choice: what is missing comes back in Portuguese, whatever REVY_IDIOMA.
   mkdirSync(join(antigo, "config"));
   writeFileSync(join(antigo, "config", "cliente.json"), '{ "nome": "Outra" }\n');
   copiarModelo(antigo, { pedido: "en" });
@@ -137,7 +137,7 @@ test(".env mínimo: só os nomes da spec, segredos em hex, portas livres; o que 
 
 const AVISO_BANCO = "BRAIN_DB_SENHA e BRAIN_DB_URL não batem; confira o .env";
 const AVISO_PORTA = "BRAIN_DB_PORTA e BRAIN_DB_URL não batem; confira o .env";
-// aleatorio que conta as chamadas: a senha do banco nunca pode sair dele quando já existe na URL ou no .env
+// random counting calls: database password can never come from it when already in URL or .env
 function contador() {
   const tamanhos = [];
   return { tamanhos, aleatorio: (n) => { tamanhos.push(n); return Buffer.alloc(n, 0xab); } };
@@ -307,7 +307,7 @@ test("identidade: do git config; vazio e sem terminal para com a frase, sem espe
   assert.deepEqual(await identidadeDoGit(ws, { git, perguntar: naoPergunta, terminal: false }), IDENTIDADE);
   assert.deepEqual(JSON.parse(readFileSync(join(ws, "config", "identidade-git.json"), "utf8")), { padrao: IDENTIDADE, repos: {} });
 
-  // arquivo válido vale sem olhar o git
+  // valid file counts without looking at git
   const semGit = () => { throw new Error("não devia chamar o git"); };
   assert.deepEqual(await identidadeDoGit(ws, { git: semGit, perguntar: naoPergunta, terminal: false }), IDENTIDADE);
 });
@@ -334,7 +334,7 @@ test("instalacao.json grava o workspace, o dono e os nomes escritos no cliente.j
   writeFileSync(join(ws, "config", "cliente.json"), JSON.stringify({ local: true, perfil: "jose", prefixoUnits: "jose-", rotuloMac: "NÃO VALE" }));
   gravarInstalacao(motor, { workspace: ws, dono: "jose-da-silva" });
   assert.deepEqual(JSON.parse(readFileSync(arquivoDaInstalacao(motor), "utf8")), { workspace: ws, dono: "jose-da-silva", local: true, perfil: "jose", prefixoUnits: "jose-" });
-  // A marca de uma atualização cortada continua; as de uma desinstalação, não: o instalar põe tudo de volta.
+  // Mark of a cut update stays; uninstall ones do not: install puts all back.
   const arquivo = arquivoDaInstalacao(motor);
   writeFileSync(arquivo, JSON.stringify({ ...JSON.parse(readFileSync(arquivo, "utf8")), atualizando: true, apagando: true, desinstalado: true }));
   gravarInstalacao(motor, { workspace: ws, dono: "jose-da-silva" });
@@ -346,7 +346,7 @@ test("instalacao.json grava o workspace, o dono e os nomes escritos no cliente.j
     return true;
   });
   assert.ok(!existsSync(arquivoDaInstalacao(motor) + ".tmp"));
-  // A pasta mudou de lugar: pôr de volta vem antes de apagar o banco dela.
+  // Folder moved: putting back comes before deleting its database.
   rmSync(ws, { recursive: true, maxRetries: 9, retryDelay: 50 });
   assert.throws(() => exigirMesmoWorkspace(motor, outro), (e) => {
     assert.equal(e.message, `este motor já instala ${ws}, que não está mais lá. Se você mudou a pasta de lugar, ponha de volta ali e rode de novo sem --workspace; para instalar em outra, use outra cópia do motor, com nomes próprios no workspace dela: ${COMO_TER_NOMES_PROPRIOS}`);

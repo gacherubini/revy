@@ -94,7 +94,7 @@ test("repo repetido na lista antiga não dá erro: a lista é ignorada", () => {
   assert.deepEqual(validarEsteira({ repos: [{ repo: "a/b", projeto: "p" }, { repo: "A/B", projeto: "q" }] }), validarEsteira({}));
 });
 
-// O alcance no formato do ciclo.alcancaRepo: { ok, privado, dono, permissao, arquivado, slug }.
+// The reach in ciclo.alcancaRepo format: { ok, privado, dono, permissao, arquivado, slug }.
 const alcance = (permissao, extra = {}) => ({ ok: true, privado: true, dono: "acme", permissao, arquivado: false, slug: "acme/app", ...extra });
 
 test("ESCRITA: as permissões do GitHub que deixam empurrar", () => assert.deepEqual(ESCRITA, ["ADMIN", "MAINTAIN", "WRITE"]));
@@ -238,7 +238,7 @@ test("esforcoDaEtapa: o ticket mecânico do Dev desce para médio, nunca sobe; n
 });
 
 test("qaBarrado: repo da lista (sem diferenciar maiúscula) dá o motivo com o nome dele; fora da lista, null", () => {
-  // Fixture do cliente do dono: o padrão do cliente.json é vazio.
+  // Owner client fixture: the cliente.json default is empty.
   const regras = { donosMain: ["gustavocardoso"], orgsBarradas: ["AcmeLabs"], qaBarrado: ["AcmeLabs/caixa-de-ferramentas"] };
   assert.equal(qaBarrado("AcmeLabs/caixa-de-ferramentas", lerCliente(mkdtempSync(join(tmpdir(), "qa-barrado-"))).esteira), null, "sem cliente.json, nada barrado");
   assert.equal(qaBarrado("acmelabs/caixa-de-ferramentas", regras), "O QA do caixa-de-ferramentas precisa do ambiente de teste na VPS (ponto 6 do spec de 8 dez), que ainda não existe. Quando existir, tire o repo de esteira.qaBarrado em config/cliente.json e clique em Retomar.");

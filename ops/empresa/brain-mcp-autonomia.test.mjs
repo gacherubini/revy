@@ -1,5 +1,5 @@
-// Um agente não manda em outro que age sozinho: a rotina dele, a skill e a instrução escritas por outro agente esperam o dono. Pelo
-// servidor MCP de verdade, com a `entrada` que o gancho do gateway põe (dono-da-rotina.mjs). Regra em ops/aprovacao/autonomia-dos-outros.mjs.
+// An agent does not command another that acts alone: its routine, skill and instruction written by another agent wait for owner. By
+// the real MCP server, with `entrada` the gateway hook puts (dono-da-rotina.mjs). Rule in ops/aprovacao/autonomia-dos-outros.mjs.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -30,7 +30,7 @@ async function montar(t, ligados = [ON]) {
   t.after(() => p.kill());
   let buf = "", n = 0; const espera = new Map();
   p.stdout.on("data", (d) => { buf += d; const l = buf.split("\n"); buf = l.pop(); for (const x of l) { const m = JSON.parse(x); espera.get(m.id)?.(m.result.content[0].text); } });
-  // Como o gateway chama: o gancho troca a `entrada` do modelo pela do contexto.
+  // As the gateway calls: hook swaps model's `entrada` with context's.
   const chamar = (agente, tool, args) => new Promise((ok) => {
     const { params } = paramsComEntradaDaRotina({ toolName: `brain_ana__${tool}`, params: { ...args, entrada: `ana--${ON}` } }, { agentId: agente === "revy" ? "ana" : `ana--${agente}` });
     espera.set(++n, ok); p.stdin.write(JSON.stringify({ jsonrpc: "2.0", id: n, method: "tools/call", params: { name: tool, arguments: params } }) + "\n");

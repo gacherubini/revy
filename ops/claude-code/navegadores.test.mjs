@@ -29,7 +29,7 @@ test('navegadorDaConversa: a escolha guardada vale só onde existe; sem escolha,
   assert.equal(navegadorDaConversa(undefined, APP), 'local-playwright');
   assert.equal(navegadorDaConversa('nenhum', APP), 'nenhum');
   assert.equal(navegadorDaConversa('nenhum', {}), 'nenhum');
-  // A conversa de antes da correção guardou o da VPS: no app ele nunca responde, então vira o do app.
+  // The pre-fix conversation kept the VPS one: in the app it never answers, so becomes the app's.
   assert.equal(navegadorDaConversa('vps-playwright', APP), 'local-playwright');
   assert.equal(navegadorDaConversa('pc-playwright', APP), 'local-playwright');
   assert.equal(navegadorDaConversa('local-playwright', {}), 'vps-playwright');
@@ -49,11 +49,11 @@ test('configMcp do app: o adaptador local com o perfil fora do repo, a pasta do 
   assert.equal(bloqueadas, origensBloqueadas(env));
   for (const o of ['http://127.0.0.1:8790', 'http://localhost:8790', 'http://[::1]:8790', 'http://127.0.0.1:18802', 'http://localhost:18802']) assert.ok(bloqueadas.split(';').includes(o), o);
   assert.equal(args[args.indexOf('--init-page') + 1], join('/m', 'ops', 'conexoes', 'navegador-trava.mjs'));
-  // Nunca o CDP fixo da VPS: o porteiro do adaptador acha o Chromium do perfil.
+  // Never the VPS fixed CDP: the adapter doorkeeper finds the profile Chromium.
   assert.ok(!args.includes('--cdp-endpoint'));
   assert.ok(!args.some((a) => String(a).includes('9222')));
   assert.deepEqual(doMcp, { BRAIN_NAVEGADOR_PERFIL: perfil, PLAYWRIGHT_BROWSERS_PATH: navegadores });
-  // Perfil relativo ou dentro do repositório é recusado: guarda os logins.
+  // Relative profile or inside the repository is refused: keeps logins.
   assert.throws(() => configMcp('local-playwright', { motor: '/m', env: { ...env, BRAIN_NAVEGADOR_PERFIL: 'perfil' }, home: '/h', raiz }), /absoluto/);
   assert.throws(() => configMcp('local-playwright', { motor: '/m', env: { ...env, BRAIN_NAVEGADOR_PERFIL: join(raiz, 'perfil') }, home: '/h', raiz }), /repositório/);
 });

@@ -29,7 +29,7 @@ test("linhas de quem leu: hora em BRT, com o dia quando não é hoje", () => {
   assert.equal(LI.noLimite(new Date("2026-12-14T13:00:00Z"), agora), "Li. Bati o limite de uso. Volto em 14/12 às 10:00 e já te respondo.");
 });
 
-// Os avisos do card: os internos (a esteira resolveu e seguiu) vão para dentro do bloco; os do dono (só ele resolve) ficam à vista.
+// Card notices: internal ones (pipeline solved and went on) go inside block; owner ones (only they solve) stay visible.
 test("avisos: internos pela marca ou pelo texto antigo; o resto pede o dono", () => {
   const internos = [
     "Os testes que falharam já falham na main; segui.",

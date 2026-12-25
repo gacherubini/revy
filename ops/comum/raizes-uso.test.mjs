@@ -1,5 +1,5 @@
-// Guarda estática da regra das duas raízes (ops/comum/raizes.mjs): lê ou grava dado → raizDoWorkspace();
-// acha código (ops/, site/) → raizDoMotor(). Cada achado sai como arquivo:linha, para a falha já dizer onde mexer.
+// Static guard of the two roots rule (ops/comum/raizes.mjs): reads or writes data → raizDoWorkspace();
+// finds code (ops/, site/) → raizDoMotor(). Each finding comes as file:line, so the failure already says where to change.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
@@ -20,8 +20,8 @@ function arquivos(pasta) {
   return lista;
 }
 
-// Tira comentários (/* */ e // no começo da linha ou depois de espaço; "https://" e "Skills/*/x" ficam) mantendo as
-// linhas, para o número da linha continuar certo.
+// Removes comments (/* */ and // at line start or after space; "https://" and "Skills/*/x" stay) keeping
+// lines, so line numbers stay right.
 function semComentarios(texto) {
   return texto
     .replace(/(^|\s)\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ""))

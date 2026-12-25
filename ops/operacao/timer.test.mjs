@@ -32,7 +32,7 @@ function escrever(raiz, caminho, conteudo) {
   writeFileSync(alvo, conteudo);
 }
 
-// Um remoto vazio e o clone do PC do brain, como em git-sync.test.mjs.
+// An empty remote and the brain PC clone, as in git-sync.test.mjs.
 function montar() {
   const base = mkdtempSync(join(tmpdir(), "timer-"));
   const remoto = join(base, "remoto.git");
@@ -300,7 +300,7 @@ test("alerta da rodada vai por email uma vez por dia, com chave que não depende
 
 const PESSOAS_TG = { gustavo: { dono: true, telegram: { id: 111, grupo: -1002, topicos: { rotinas: 7, alertas: 9 } } } };
 
-// O `buscar` falso grava cada chamada à Bot API; nenhuma rede de verdade.
+// fake `buscar` records each Bot API call; no real network.
 function telegramFalso(pc, { token = "T0KEN", pessoas = PESSOAS_TG } = {}) {
   escrever(pc, relativo.pessoas, JSON.stringify(pessoas));
   const chamadas = [];
@@ -391,7 +391,7 @@ test("rodada entrega a resposta do cron pelo enviar recebido, para enviaPara ou 
   assert.deepEqual(r.crons.rodados, [{ id: "c1", pessoa: "ana", entregues: ["ana"] }]);
 });
 
-// ---- permissões: exceção vencida sai da config do gateway ----
+// ---- permissions: expired exception leaves gateway config ----
 
 function registroComExcecao(ate) {
   const raiz = mkdtempSync(join(tmpdir(), "timer-perm-"));
@@ -486,9 +486,9 @@ test("permissões: o token do timesheet vem do arquivo .env, não do ambiente da
   writeFileSync(join(estado, "openclaw.json"), JSON.stringify(montarConfig(lerPessoas(raiz), {}, undefined, {}, AGORA)));
   const rodar = () => conferirPermissoes(raiz, { estado, regenerar: async () => { geradas++; } })(AGORA);
   let geradas = 0;
-  writeFileSync(join(raiz, ".env"), "TS_MCP_URL=https://ts/mcp\n"); // login sem token: nada muda
+  writeFileSync(join(raiz, ".env"), "TS_MCP_URL=https://ts/mcp\n"); // login without token: nothing changes
   assert.equal((await rodar()).regenerada, false);
-  writeFileSync(join(raiz, ".env"), "TS_MCP_URL=https://ts/mcp\nTS_TOKEN_ANA=segredo\n"); // token chegou só no arquivo
+  writeFileSync(join(raiz, ".env"), "TS_MCP_URL=https://ts/mcp\nTS_TOKEN_ANA=segredo\n"); // token arrived only in file
   assert.equal((await rodar()).regenerada, true);
   assert.equal(geradas, 1);
 });
@@ -504,7 +504,7 @@ test("canaisDoHistorico segue o predicado a cada chamada", (t) => {
   assert.deepEqual(canaisDoHistorico(r), ["telegram"]);
 });
 
-// ---- Entrega por canal (telegram, whatsapp ou os dois) ----
+// ---- Delivery by channel (telegram, whatsapp or both) ----
 function raizDeEntrega({ whatsapp }) {
   const r = mkdtempSync(join(tmpdir(), "entrega-"));
   mkdirSync(join(r, "config"), { recursive: true });
@@ -623,7 +623,7 @@ test("aviso da sessão: forma de hoje ao dono; pessoa no próprio chat; chat for
   await assert.rejects(enviar({ canal: "telegram", pessoa: "lu", chat: "990000000003", texto: "d" }), /fora do cadastro/);
   assert.deepEqual(chats(buscar), [990000000001, 990000000001, 990000000002]);
 });
-// Agentes nos canais: a conversa com o bot de um agente tem o aviso pelo mesmo bot. telegramMultipessoa desligado de propósito.
+// Agents in channels: conversation with agent bot gets notice by same bot. telegramMultipessoa off on purpose.
 const TOKEN_FINANCAS = "123456789:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
 function raizComBotDoAgente({ ligado = true } = {}) {
   const r = raizTg();
@@ -656,7 +656,7 @@ test("aviso da sessão do WhatsApp segue pelo número, como na peça 3 (fixa)", 
   assert.deepEqual(zaps, [["+5551900000002", "a"]]);
 });
 
-// Coleta das fontes (peça 5): o passo do timer lê só a conta escolhida em coleta-fontes.json.
+// Source collection (piece 5): timer step reads only account picked in coleta-fontes.json.
 const MODULOS_COLETA = { pessoas: true, memoriaProjetos: true, coletaFontes: true };
 const LIGAR_EMAIL = (r, chave = { ligada: true, ligadaEm: "2026-10-01", conta: "c1" }, modulos = MODULOS_COLETA) => {
   mkdirSync(join(r, "config"), { recursive: true });
@@ -735,7 +735,7 @@ test("coletaDeFontesDoTimer: conta escolhida que não é da empresa é recusada"
   const { coletaDeFontesDoTimer } = await import("./timer.mjs");
   const { pc } = montar();
   LIGAR_EMAIL(pc, { ligada: true, ligadaEm: "2026-10-01", conta: "c2" });
-  // A lista traz a não-empresa de propósito: a recusa é do contaDaColeta, não do filtro.
+  // List brings non-company on purpose: refusal is of contaDaColeta, not filter.
   const { n, deps } = espiar({ contasDaEmpresa: async () => [GMAIL("c1"), GMAIL("c2", "ana")] });
   assert.equal(await coletaDeFontesDoTimer(pc, deps)(T_COLETA), null);
   assert.equal(n.adaptador.includes("c2"), false);
@@ -853,7 +853,7 @@ test("coletaDeFontesDoTimer: conta recusada deixa uma linha no log por dia e nã
   assert.equal(n.coletar, 0);
 });
 
-// ---- rotina por agente: o gateway recebe a entrada pessoa--agente ----
+// ---- routine per agent: gateway gets pessoa--agente entry ----
 function agentesNoRegistro(pc, ids) {
   const agente = { nome: "Financas", personagem: "financas", faz: "", instrucoes: "", modelo: "openclaw", contas: [] };
   escrever(pc, relativo.agentes, JSON.stringify({ agentes: Object.fromEntries(ids.map((id) => [id, agente])) }));
@@ -933,7 +933,7 @@ test("rodada lenta: esteira-limpeza só com o módulo desenvolvedor ligado, só 
   comModulos({ desenvolvedor: true });
   await rodada({ raiz: pc, parte: "rapida", ...base });
   assert.deepEqual(ordem, []);
-  // O sync da rodada lenta vê a pasta pendente: a limpeza precisa ter rodado antes.
+  // Slow round sync sees pending folder: cleanup must have run before.
   const lenta = await rodada({ raiz: pc, parte: "lenta", ...base, esteiraLimpeza: async () => { ordem.push("limpeza"); writeFileSync(join(pc, "marca-da-limpeza.md"), "x\n"); } });
   assert.deepEqual(ordem, ["limpeza"]);
   assert.equal(git(pc, "ls-files", "marca-da-limpeza.md"), "marca-da-limpeza.md");
@@ -955,7 +955,7 @@ test("permissões: o bot do agente vem do arquivo .env; config em uso que já te
   writeFileSync(join(estado, "openclaw.json"), JSON.stringify(emUso));
   const rodar = () => conferirPermissoes(raiz, { estado, regenerar: async () => { throw new Error("não devia regerar"); } })(AGORA);
   assert.equal((await rodar()).regenerada, false);
-  // Dois agentes com o mesmo bot: a config leva um só, e o aviso vai para o registro de erros, sem o token.
+  // Two agents with same bot: config takes one only, notice goes to error log, without token.
   escrever(raiz, relativo.agentes, JSON.stringify({ agentes: { financas: { ...agente, telegram: { usuario: "financas_k3f9_bot", id: 777 } }, vendas: { ...agente, nome: "Vendas", telegram: { usuario: "vendas_k3f9_bot", id: 777 } } } }));
   writeFileSync(join(raiz, ".env"), "TELEGRAM_BOT_TOKEN_FINANCAS=123456789:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nTELEGRAM_BOT_TOKEN_VENDAS=123456789:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\n");
   await conferirPermissoes(raiz, { estado, regenerar: async () => {} })(AGORA);
@@ -1012,7 +1012,7 @@ test("gateway que corta a rotina por tempo e avisa no stdout vira 'passou do tem
   await assert.rejects(perguntarAoGateway(pc, { executar })("gustavo", "rotina"), /^Error: passou do tempo: a rotina não terminou em 30 min$/);
 });
 
-// Um número por agente: o aviso da sessão do WhatsApp de um agente sai pela conta dele, nunca pelo número da Revy.
+// One number per agent: notice of an agent's WhatsApp session goes by its account, never Revy's number.
 function raizComNumeroDoAgente({ ligado = true } = {}) {
   const r = raizTg({ whatsapp: true });
   writeFileSync(join(r, "config", "pessoas.json"), JSON.stringify({ ana: { dono: true, numero: "+5551900000001" }, lu: { numero: "+5551900000002", agentes: ["zq-teste"] } }));

@@ -21,7 +21,7 @@ test("citarFonte exige a linha Fonte: com a origem esperada", () => {
   assert.equal(CHECADORES.citarFonte(true, ctx({ texto: boa })), null);
   assert.match(CHECADORES.citarFonte("anotar", ctx({ texto: "O cron roda às 8h." })), /linha "Fonte:"/);
   assert.match(CHECADORES.citarFonte("anotar", ctx({ texto: "Roda às 8h.\nFonte: MEMORY.md" })), /anotar/);
-  // "Fonte:" no meio da frase não é a linha de fonte.
+  // "Fonte:" mid sentence is not the source line.
   assert.match(CHECADORES.citarFonte(true, ctx({ texto: "Veja a Fonte: MEMORY.md" })), /linha "Fonte:"/);
 });
 

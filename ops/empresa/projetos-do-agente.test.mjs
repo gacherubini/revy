@@ -97,7 +97,7 @@ test("nome estranho do Windows e apelido 8.3 não abrem a pasta proibida", { ski
   const raiz = await pasta(t);
   definirAcesso(raiz, "zelador", ["obra"]);
   for (const c of ["Projects./loja/x", "Projects /loja", "Projects::$INDEX_ALLOCATION/loja", "Projects/loja./x", "PROJEC~1/loja/MEMORY.md"]) {
-    if (c.includes("~") && !existsSync(join(raiz, "PROJEC~1"))) continue; // disco sem nome 8.3
+    if (c.includes("~") && !existsSync(join(raiz, "PROJEC~1"))) continue; // disk without 8.3 names
     assert.equal(agenteVe(raiz, "zelador", c), false, c);
   }
 });
@@ -141,7 +141,7 @@ test("a regra da pessoa e a do agente valem juntas no podeVer", async (t) => {
   assert.deepEqual(ve("caio", "corredor"), [false, false, false]);
   assert.deepEqual(ve("ana", undefined), [false, false, false]);
   assert.equal(podeVer(raiz, "ana", "Projects/loja"), true);
-  // O contexto atravessa o await, e pedidos ao mesmo tempo não se misturam.
+  // Context crosses await, and simultaneous requests do not mix.
   const esperar = (agente, ms) => comAgente(agente, async () => { await new Promise((ok) => setTimeout(ok, ms)); return podeVer(raiz, "ana", "Projects/loja"); });
   assert.deepEqual(await Promise.all([esperar("zelador", 15), esperar("revy", 5), esperar("zelador", 1)]), [false, true, false]);
 });
@@ -188,7 +188,7 @@ test("agente apagado sai do arquivo", async (t) => {
   assert.equal(projetosDoAgente(raiz, "zelador"), null);
 });
 
-// Dois processos no mesmo arquivo, cada um tirando e pondo o seu: nada do outro se perde.
+// Two processes on same file, each removing and adding its own: nothing of the other is lost.
 test("duas escritas ao mesmo tempo, em processos diferentes, não se apagam", async (t) => {
   const nomes = Array.from({ length: 12 }, (_, i) => `Projeto ${String.fromCharCode(97 + i)}`);
   const raiz = await pasta(t, nomes);

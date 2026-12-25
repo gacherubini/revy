@@ -1,6 +1,6 @@
-// Ganchos do plugin numa sessão do WhatsApp: nota de narração, anotação da forma do número e narração das
-// etapas. Telegram e painel seguem o caminho de antes. Mesmo molde de raizes.test.mjs: um subprocesso registra o
-// plugin com uma api de mentira que guarda os handlers por nome, e o transporte de envio é o arquivo falso.
+// Plugin hooks in a WhatsApp session: narration note, number form note and stage
+// narration. Telegram and dashboard follow the previous path. Same mold as raizes.test.mjs: a subprocess registers the
+// plugin with a fake api keeping handlers by name, and the send transport is the fake file.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -25,7 +25,7 @@ function montar(t, modulos = { whatsapp: true }) {
   return { ws, estado: join(ws, "estado-perfil"), saida: join(ws, "estado", "zap.jsonl") };
 }
 
-// passos: [nome do gancho, ctx, ev?]. Devolve o primeiro resultado definido de cada passo.
+// passos: [hook name, ctx, ev?]. Returns the first defined result of each step.
 function rodarPlugin({ ws, estado, saida }, passos) {
   const script = `
     const handlers = {};

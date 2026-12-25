@@ -1,4 +1,4 @@
-// A revisão do card: Review e Segurança juntos, só leitura, cada um no seu processo, com o resultado de um a salvo do outro.
+// Card review: Review and Security together, read only, each in own process, with one's result safe from the other.
 import assert from "node:assert/strict";
 import { existsSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
@@ -357,7 +357,7 @@ comBanco("arrumar antes: os achados que sobraram voltam ao Dev uma vez, sem pesa
   await assert.rejects(m.esteira.arrumarSobras({ numero: c.numero, commit: "outro" }), { status: 409, message: "A PR mudou desde que você viu. Confira de novo." });
   await assert.rejects(m.esteira.arrumarSobras({ numero: c.numero }), { status: 409 });
   assert.equal((await m.ler(c)).estado, "pr-pronta");
-  // Clique duplo, ou duas abas: só um passa.
+  // Double click, or two tabs: only one passes.
   const dois = await Promise.allSettled([1, 2].map(() => m.esteira.arrumarSobras({ numero: c.numero, commit: visto })));
   assert.deepEqual(dois.map((r) => r.status).sort(), ["fulfilled", "rejected"]);
   assert.equal(dois.find((r) => r.status === "rejected").reason.status, 409);
@@ -369,7 +369,7 @@ comBanco("arrumar antes: os achados que sobraram voltam ao Dev uma vez, sem pesa
   assert.deepEqual([voltas[1].soLeves, voltas[1].contarProgresso, voltas[1].itens.map((i) => i.id)], [true, false, ["R2"]]);
   await m.rodada();
   assert.match(doDev(m)[2], /pontos menores[^\n]*:\n- R2 \[non-blocking\]/);
-  // O que sobrou de novo espera o dono: nada volta sozinho.
+  // What is left again waits for owner: nothing returns by itself.
   const depois = await m.ler(c);
   assert.deepEqual([depois.estado, depois.volta], ["pr-pronta", 0]);
   assert.equal(doDev(m).length, 3);

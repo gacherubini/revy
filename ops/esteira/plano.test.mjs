@@ -8,8 +8,8 @@ import { ARQUIVOS_DO_PLANO, anexosDaPasta, caminhosDoPlano, comentariosDoHtml, l
 
 const nova = () => { const pasta = mkdtempSync(join(tmpdir(), "plano-")); mkdirSync(join(pasta, "anexos")); return pasta; };
 
-// O que nasce depois da aprovação, pelo Dev, pelo QA, pela revisão ou pelo servidor: não é do plano.
-// fontes/ e telas/ o servidor gera do design.html aprovado (ver-tela.mjs); app.json o QA grava ao provar a app (app-receita.mjs).
+// What is born after approval, by Dev, QA, review or server: not of the plan.
+// fontes/ and telas/ the server generates from approved design.html (ver-tela.mjs); app.json QA writes on proving the app (app-receita.mjs).
 const DEPOIS = /^(?:prints|fontes|telas|app\.json|qa\.md|review\.md|seguranca\.md)/;
 test("o que as etapas depois da aprovação são mandadas a ler da pasta do card está todo no plano", () => {
   const pasta = nova(), citados = new Set();

@@ -34,7 +34,7 @@ test("linhaJson: uma linha para qualquer leitor, com o mesmo valor", () => {
   assert.deepEqual(JSON.parse(l), { a: COLADO });
 });
 
-// Os servidores de verdade, por stdio: a chamada com o texto colado tem de ter resposta.
+// The real servers, over stdio: a call with pasted text must get an answer.
 const INTEGRACOES = { app: { url: "https://mcp.test/mcp", login: "oauth", tools: ["ler_pagina"] }, composio: { url: "${COMPOSIO_URL}", modo: "leitura", toolkits: {} } };
 const SERVIDORES = {
   "ops/empresa/brain-mcp.mjs": {},
@@ -59,8 +59,8 @@ for (const [arquivo, env] of Object.entries(SERVIDORES)) test(`${arquivo}: U+202
   assert.deepEqual(ids.sort(), [1, 2], erro);
 });
 
-// Quem lê protocolo com o `readline` volta a ter o defeito. Ficam de fora a conversa no terminal (readline/promises), o validador (só recebe
-// ids) e a ponte dos scripts (roda sem acesso a outro arquivo; quem escreve para ela usa linhaJson).
+// Who reads protocol with `readline` gets the defect back. Left out: the terminal conversation (readline/promises), the validator (only receives
+// ids) and the scripts bridge (runs without access to another file; who writes to it uses linhaJson).
 test("nenhum servidor lê o stdin com o readline", () => {
   const LIVRES = ["ops/agente/validador-config.mjs", "ops/skills/scripts-ponte.mjs"];
   const arquivos = ["ops", "site/servidor"].flatMap((d) => readdirSync(join(raizDoMotor(), d), { recursive: true }).map((f) => `${d}/${f.replaceAll("\\", "/")}`));

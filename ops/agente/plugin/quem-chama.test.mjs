@@ -1,5 +1,5 @@
-// O selo de quem chamou uma tool do brain sai do contexto do gateway, por cima do que o modelo mandar, e sobrevive aos outros
-// ganchos: o OpenClaw fica com os params do último, inteiros. Mesmo molde de oferta.test.mjs, com uma api de mentira.
+// The caller stamp of a brain tool leaves the gateway context, over what the model sends, and survives other
+// hooks: OpenClaw keeps the last's params, whole. Same mold as oferta.test.mjs, with a fake api.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -50,10 +50,10 @@ test("toda tool do brain sai com o selo do contexto, e o que o modelo escreveu n
     assert.deepEqual(quemChamou(ws, saidas[i][CAMPO], { pessoa: "ana", tool }), ["zelador"], tool);
     assert.equal(saidas[i].caminho, "MEMORY.md", tool);
   });
-  // O gancho que já punha a chave da conversa segue pondo, junto do selo.
+  // The hook that already put the conversation key keeps putting it, with the stamp.
   assert.equal(saidas[tools.indexOf("perguntar_ao_agente")].chave, ctx.sessionKey);
-  assert.equal(saidas.at(-2), null); // tool que não é do brain não ganha params
-  assert.deepEqual(quemChamou(ws, saidas.at(-1)[CAMPO], { pessoa: "ana", tool: "ler" }), []); // sem agente no contexto: ninguém
+  assert.equal(saidas.at(-2), null); // a non-brain tool gets no params
+  assert.deepEqual(quemChamou(ws, saidas.at(-1)[CAMPO], { pessoa: "ana", tool: "ler" }), []); // without agent in context: nobody
 });
 
 test("a mesma chamada repetida leva o mesmo selo, para o gateway perceber o modelo em círculos", (t) => {

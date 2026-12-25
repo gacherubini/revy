@@ -1,4 +1,4 @@
-// Gravar da tela nunca apaga mensagem que ela não conhecia (juntar-mensagens.mjs), com o banco de verdade.
+// Saving from screen never erases a message it did not know (juntar-mensagens.mjs), with real database.
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
@@ -38,7 +38,7 @@ caso("aba velha: a troca que outra aba, o Telegram ou uma rotina gravou fica, no
   await c.servidor(u("p2"), a("r2"));
   await c.tela(velha);
   assert.deepEqual(await c.textos(), ["p1", "r1", "p2", "r2"]);
-  // E ela segue: o turno dela o servidor registra, e o salvar dela ainda não tem p2.
+  // And it goes on: the server records its turn, and its save has no p2 yet.
   await c.servidor(u("p3"), a("r3", { custo: 0.1 }));
   await c.tela([...velha, u("p3"), a("r3", { passos: [{ rotulo: "x" }] })]);
   assert.deepEqual(await c.textos(), ["p1", "r1", "p2", "r2", "p3", "r3"]);
@@ -59,7 +59,7 @@ caso("textos repetidos: cada \"ok\" e cada \"Feito.\" fica com os dados dele", a
   const velha = await c.lida();
   await c.servidor(u("ok"), a("Feito.")); await c.tela([...velha, u("ok"), a("Feito.", { duracao: 2, passos: [{ rotulo: "dois" }] })]);
   const certo = await c.linhas();
-  await c.tela(velha); // a aba velha só tem o primeiro par
+  await c.tela(velha); // the old tab only has the first pair
   assert.deepEqual(await c.linhas(), certo);
   assert.deepEqual(certo.map((m) => m.dados.passos?.[0].rotulo), [undefined, "um", undefined, "dois"]);
   await c.servidor(u("ok"), a("Feito."));
@@ -90,10 +90,10 @@ caso("parado: o texto que ele já tinha escrito fica, venha a tela antes ou depo
   await c.servidor(u("ok"), a("_Parado a pedido._", { custo: 0.2 })); await c.tela(daTela);
   const certo = [u("ok"), a("Estava no meio\n\n_Parado a pedido._", { parado: true, passos: [{ rotulo: "x" }], custo: 0.2 })];
   assert.deepEqual(await c.lida(), certo);
-  // A tela não espera a resposta do servidor ao parar: grava primeiro.
+  // The screen does not wait for server answer on stop: saves first.
   await c.tela([...certo, ...daTela]); await c.servidor(u("ok"), a("_Parado a pedido._", { custo: 0.2 }));
   assert.deepEqual(await c.lida(), [...certo, ...certo]);
-  // Outra pergunta igual depois não some dentro da parada.
+  // An equal question later does not vanish inside the stopped one.
   await c.servidor(u("ok"), a("Agora sim."));
   assert.deepEqual((await c.textos()).slice(4), ["ok", "Agora sim."]);
 });
@@ -113,7 +113,7 @@ for (const nova of [true, false]) caso(`tentar de novo (${nova ? "a tela diz o q
   assert.deepEqual(await c.textos(), nova ? ["p1", "r1"] : ["p1", "r1", "p2"]);
   await c.servidor(u("p2"), a("r2")); await c.tela([...base, u("p2"), a("r2")]);
   assert.deepEqual(await c.lida(), [...base, u("p2"), a("r2")]);
-  // Outra aba ainda mostra a falha: não marca de novo a pergunta que já teve resposta.
+  // Another tab still shows failure: does not mark again the question already answered.
   await c.tela([...base, falhou]);
   assert.deepEqual(await c.lida(), [...base, u("p2"), a("r2")]);
 });

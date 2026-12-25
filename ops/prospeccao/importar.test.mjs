@@ -26,7 +26,7 @@ const CONTAGENS = {
   envios: 5, enviosSemLead: 0, conversasCasadas: 2, conversasIgnoradas: 1, prints: 1, telefoneRepetido: ["p-6"],
 };
 
-// Workspace, home, origem e textos descartáveis. `mexer(estado, guarda)` muda a cópia da origem antes de importar.
+// Disposable workspace, home, origin and texts. `mexer(estado, guarda)` changes origin copy before importing.
 function cenario(t, mexer) {
   const pasta = mkdtempSync(join(tmpdir(), "importar-"));
   t.after(() => rmSync(pasta, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
@@ -113,7 +113,7 @@ test("jid: telefone gravado, dígitos ou nome em @lid; grupo e número de @lid n
   assert.deepEqual(casadas(c("5199990001@lid")), []);
   assert.deepEqual(casadas(c("5551999990001@g.us")), []);
   assert.deepEqual(casadas(c("555188880000@s.whatsapp.net", { nome: "Loja Exemplo Um" })), []);
-  // Telefone repetido: a conversa é de quem já foi abordado, não de quem só está na fila.
+  // Repeated phone: conversation is of who was already approached, not who is only queued.
   assert.deepEqual(casadas(c("555199990001@s.whatsapp.net"), (e) => { e.conversas["p-5"].telefone = "+5551999990001"; }), ["p-5"]);
 });
 
@@ -174,7 +174,7 @@ test("a chave PIX vira {{pix}} em enviadasPelaIA e mensagens, e vai só para o .
   assert.match((await lerTexto(b, "vendas", "roteiro")).texto, /A chave é \{\{pix\}\}\./);
 });
 
-// O texto passa por todo lugar onde a troca vale: enviadasPelaIA (antes do hash), mensagens dos dois lados, notas e textos.
+// Text goes through every place the swap applies: enviadasPelaIA (before hash), messages both sides, notes and texts.
 function trocadoEmTudo(pix, texto) {
   const p = planoDe((e, g) => {
     Object.assign(e.conversas["p-5"], { enviadasPelaIA: [texto], notas: texto });
@@ -203,7 +203,7 @@ test("a chave PIX é achada com qualquer pontuação; fora da grafia guardada, n
     ["loja_falsa@exemplo.com", "loja falsa exemplo com"],
   ]) assert.equal(trocadoEmTudo(pix, texto), texto);
 
-  // Colada em outra coisa: a grafia guardada sai sempre, e chave só de números não se importa com letra em volta.
+  // Glued to something else: stored spelling always leaves, and number-only key ignores letters around.
   for (const [pix, texto, esperado] of [
     ["111.222.333-00", "pix 111.222.333-00reais", "pix {{pix}}reais"], ["111.222.333-00", "pix11122233300reais", "pix{{pix}}reais"], ["111.222.333-00", "nota x11122233300", "nota x{{pix}}"],
     ["5551999990077", "pix:+5551999990077reais", "pix:{{pix}}reais"],
@@ -290,7 +290,7 @@ test("lista salva na tela durante a importação fica: a importação espera a t
   const b = await bancoDeTeste(t, { migrado: true });
   let soltar, dentro;
   const travou = new Promise((ok) => { dentro = ok; }), porta = new Promise((ok) => { soltar = ok; });
-  // A rota `listas` do painel: trava o agente, grava, e só confirma depois que a importação já começou.
+  // Dashboard `listas` route: locks agent, writes, and confirms only after import started.
   const tela = b.transacao(async (q) => { const tx = { consultar: q }; await travarAgente(tx, "vendas"); await salvarListas(tx, "vendas", { ignorar: ["isca da tela"] }); dentro(); await porta; });
   await travou;
   const importacao = importar({ ...cenario(t).ctx, banco: b });
@@ -378,7 +378,7 @@ test("a saída do CLI não tem telefone, nome de loja nem a chave", { skip: semB
   assert.equal(real.status, 0, real.stderr);
   assert.deepEqual(JSON.parse(real.stdout).leads, { novos: 6, atualizados: 0 });
   assert.equal(await contar(b, "prospeccao_leads"), 6);
-  // Valor que o Postgres recusa: a mensagem dele cita o valor, a nossa não.
+  // Value Postgres refuses: its message cites value, ours does not.
   const estado = lerJ(join(origem, "estado.json"));
   estado.conversas["p-9"] = { id: "p-9", nome: "Loja Exemplo Nove", etapa: "fila", abordadaEm: "Loja +5551999990009" };
   writeFileSync(join(origem, "estado.json"), JSON.stringify(estado));

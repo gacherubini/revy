@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { criarPorteiro, decidirPermissao, hojeEmSaoPaulo, liberacoesVencidas, modoDaTool, toolsLiberadas, vigente } from "./permissoes.mjs";
 
-// 19 out 2026, 12h em São Paulo.
+// 19 Oct 2026, 12h in São Paulo.
 const AGORA = Date.parse("2026-10-19T15:00:00Z");
 const pessoas = {
   gustavo: { dono: true },
@@ -69,7 +69,7 @@ test("exceção vigente libera; escrita sobre exceção de leitura é barrada; v
   const vencida = decidir("ana", "composio__GMAIL_CREATE_EMAIL_DRAFT");
   assert.equal(vencida.passa, false);
   assert.match(vencida.motivo, /venceu em 18\/10\/2026/);
-  // No dia seguinte ao fim, a de 31/12 também vence.
+  // The day after the end, the 31/12 one also expires.
   assert.equal(decidir("ana", "composio__GMAIL_SEND_EMAIL", {}, Date.parse("2027-01-01T12:00:00Z")).passa, false);
 });
 
@@ -139,7 +139,7 @@ test("liberacoesVencidas lista pessoa, tool e data", () => {
 test("I5: o adaptador do agente da própria pessoa e o timesheet dela passam sem liberação; o de outra pessoa não", () => {
   for (const tool of ["composio_ana--financas__GMAIL_SEND_EMAIL", "composio_ana--financas__GMAIL_FETCH_EMAILS", "timesheet_ana__listar", "timesheet_ana__acao_lancar"])
     assert.equal(decidir("ana", tool).passa, true, tool);
-  // a escrita segue sendo escrita: o "sim" do dono vem do gancho de aprovação
+  // write stays write: the owner's "yes" comes from the approval hook
   assert.equal(decidir("ana", "composio_ana--financas__GMAIL_SEND_EMAIL").modo, "escrita");
   assert.equal(decidir("ana", "composio_ana--financas__GMAIL_FETCH_EMAILS").modo, "leitura");
   assert.equal(decidir("ana", "timesheet_ana__acao_lancar").modo, "escrita");

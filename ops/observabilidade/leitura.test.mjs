@@ -1,4 +1,4 @@
-// As contas da tela Monitor em cima da tabela `turnos`: dias no fuso da casa, o que conta como resposta, medianas e de quem é a conversa.
+// Monitor screen numbers over `turnos` table: days in house zone, what counts as answer, medians and whose conversation.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -7,7 +7,7 @@ import { gravarConversa, gravarTurnos, noFusoDe } from "./leitura-fixture.mjs";
 import { coberturaDosErros, errosDeFerramenta, errosDeResposta, falhasDeRotina, janela, resumoDoPeriodo, umTurno } from "./leitura.mjs";
 
 const comBanco = { skip: semBanco };
-// Terça, 22 dez 2026, 12:00 em São Paulo.
+// Tuesday, 22 Dec 2026, 12:00 in São Paulo.
 const AGORA = Date.parse("2026-12-22T15:00:00Z");
 const em = (texto) => new Date(texto).toISOString();
 const resumo = (banco, { periodo = 7, dia = null, agente = null, eu = "ana", agora = AGORA } = {}) => resumoDoPeriodo(banco, { janela: janela({ periodo, dia, agora }), agente, eu });
@@ -20,7 +20,7 @@ test("janela: os dias da casa, com hoje no fim; a anterior tem o mesmo tamanho; 
   const d = janela({ periodo: 30, dia: "2026-12-10", agora: AGORA });
   assert.equal(d.itens.length, 30);
   assert.deepEqual([d.de, d.ate, d.antes].map(em), ["2026-12-10T03:00:00.000Z", "2026-12-11T03:00:00.000Z", "2026-12-09T03:00:00.000Z"]);
-  // 23:30 de segunda em São Paulo já é terça em UTC: o dia é o da casa.
+  // 23:30 Monday in São Paulo is already Tuesday in UTC: day is the house's.
   assert.equal(janela({ periodo: 1, agora: Date.parse("2026-12-22T02:30:00Z") }).de, Date.parse("2026-12-21T03:00:00Z"));
 });
 
@@ -36,7 +36,7 @@ test("janela: o período de antes para na mesma hora do último dia dele, porque
 
 test("janela: na virada do horário de verão a comparação é pela hora do relógio, não por horas corridas", (t) => {
   noFusoDe(t, "America/New_York");
-  // 13:00 de domingo, depois de o relógio voltar uma hora: 14 horas corridas do dia, contra 13:00 de sábado.
+  // 13:00 Sunday, after clock goes back an hour: 14 running hours of day, against 13:00 Saturday.
   assert.equal(em(janela({ periodo: 1, agora: Date.parse("2026-11-01T18:00:00Z") }).antesAte), "2026-10-31T17:00:00.000Z");
 });
 
@@ -46,7 +46,7 @@ test("janela de hoje: 24 horas; no horário de verão a hora pulada fica vazia e
   await gravarTurnos(banco, [
     { quando: "2026-11-01T05:30:00Z" }, { quando: "2026-11-01T06:30:00Z" }, // 1:30 duas vezes
     { quando: "2026-11-01T07:30:00Z" }, // 2:30
-    { quando: "2026-03-08T06:30:00Z" }, { quando: "2026-03-08T07:30:00Z" }, // 1:30 e, sem as 2, 3:30
+    { quando: "2026-03-08T06:30:00Z" }, { quando: "2026-03-08T07:30:00Z" }, // 1:30 and, without 2, 3:30
   ]);
   const volta = (await resumo(banco, { periodo: 1, agora: Date.parse("2026-11-01T18:00:00Z") })).serie;
   assert.deepEqual(volta.map((h) => h.hora), Array.from({ length: 24 }, (_, i) => i));
@@ -69,7 +69,7 @@ test("o que conta: resposta só do painel, dos canais e da rotina; o tempo só d
     { quando: q, canal: "painel", duracao_ms: 1000, custo: 0.1, entrada: 10, saida: 5, cache_lido: 100, cache_escrito: 1 },
     { quando: q, canal: "telegram", duracao_ms: 3000, custo: 0.2 },
     { quando: q, canal: "whatsapp", duracao_ms: 5000 },
-    { quando: q, canal: "rotina", duracao_ms: 900_000, custo: 0.3 }, // ninguém ficou olhando
+    { quando: q, canal: "rotina", duracao_ms: 900_000, custo: 0.3 }, // nobody watching
     { quando: q, canal: "painel", duracao_ms: 80_000, resultado: "parado" },
     { quando: q, canal: "painel", duracao_ms: 90_000, resultado: "falhou", motivo: "tempo" },
     { quando: q, canal: "agente", duracao_ms: 70_000, custo: 1, entrada: 1000 },
@@ -101,7 +101,7 @@ test("anterior: o período de antes; null sem resposta nele ou quando os registr
   assert.deepEqual(r.anterior, { n: 1, falhas: 0, tempo: 7000, p90: 7000, custo: null, tokens: 0 });
   assert.equal((await resumo(banco, { periodo: 1 })).anterior, null, "ontem não teve resposta");
   assert.equal((await resumo(banco, { dia: "2026-12-13" })).anterior.n, 1, "com dia, a comparação é com a véspera");
-  // Agora são 12:00 em São Paulo (15:00Z): a tarde de ontem e a do último dia do período de antes não entram na conta.
+  // Now 12:00 in São Paulo (15:00Z): yesterday afternoon and last day of previous period do not count.
   await gravarTurnos(banco, ["2026-12-21T14:59:00Z", "2026-12-21T15:01:00Z", "2026-12-15T14:59:00Z", "2026-12-15T15:01:00Z", "2026-12-15T15:02:00Z"].map((quando) => ({ quando })));
   assert.equal((await resumo(banco, { periodo: 1 })).anterior.n, 1);
   assert.equal((await resumo(banco)).anterior.n, 2);
@@ -243,7 +243,7 @@ test("coberturaDosErros: diz quais linhas do registro já estão na lista por um
     [{ tipo: "resposta", pessoa: "ana", de: T + 3_600_000, ate: T + 3_600_000 }, false],
     [{ tipo: "teto", pessoa: "ana", ...dia }, true],
     [{ tipo: "teto", pessoa: "beto", ...dia }, false],
-    [{ tipo: "teto", pessoa: "caio", ...dia }, false], // o canal sistema não está na lista
+    [{ tipo: "teto", pessoa: "caio", ...dia }, false], // system channel not in list
     [{ tipo: "ferramenta", pessoa: "ana", nome: "Lendo as anotações", de: T12 + 4000, ate: T12 + 4000 }, true],
     [{ tipo: "ferramenta", pessoa: "ana", nome: "Rodando um comando", de: T12 + 4000, ate: T12 + 4000 }, false],
   ];

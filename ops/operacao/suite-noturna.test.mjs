@@ -160,7 +160,7 @@ test("agenteDaEsteira: o agente com esteira, o de id desenvolvedor primeiro; sem
   assert.equal(agenteDaEsteira(raiz), "desenvolvedor");
 });
 
-// O gh falso: `run list` devolve `runs`; `run download` grava um falhas.txt por parte na pasta pedida.
+// fake gh: `run list` returns `runs`; `run download` writes a falhas.txt per part into requested folder.
 function ghFalso({ runs = [], partes = { "suite-falhas-1": "ops/a.test.mjs › quebra\n" }, listaFalha = false, downloadFalha = false, jobs = null } = {}) {
   const chamadas = [];
   const executar = async (cmd, args) => {
@@ -182,7 +182,7 @@ function ghFalso({ runs = [], partes = { "suite-falhas-1": "ops/a.test.mjs › q
   return { executar, chamadas };
 }
 
-// Banco falso só para a lista de cards (listarCards); o abrir também é falso e guarda o que recebeu.
+// Fake database only for card list (listarCards); open is fake too and keeps what it got.
 function bancoFalso(cards = []) {
   return { consultar: async () => ({ rows: cards }) };
 }
@@ -269,7 +269,7 @@ test("olhar: vermelha abre um card no repo do motor com o link e os testes; a me
   assert.equal(c.abertos.length, 1);
 });
 
-// Como o GitHub respondeu em 23/12/2026, com a cota acabada: o primeiro job falha em segundos, sem passo, e o outro é pulado.
+// How GitHub answered on 23/12/2026, quota out: first job fails in seconds, without step, other skipped.
 const SEM_COTA = [{ name: "decidir", conclusion: "failure", steps: [] }, { name: "suite", conclusion: "skipped", steps: [] }];
 
 test("olhar: vermelha em que nenhum job rodou um passo (cota) não abre card: avisa o dono, uma vez por execução", async (t) => {

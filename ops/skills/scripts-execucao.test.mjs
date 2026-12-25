@@ -128,14 +128,14 @@ test("nível 3: pede sim até 5 execuções; liberação e versão do código", 
   assert.ok(simDoScript(raiz, "demo", "a", {}));
   assert.throws(() => liberarScript(raiz, "demo", "a", { ...dono, por: "ana" }), /só um dono/);
   contarScript(raiz, "demo", "a");
-  assert.equal(simDoScript(raiz, "demo", "a", {}), null); // depois de 5, passa sozinho (igual às rotinas)
+  assert.equal(simDoScript(raiz, "demo", "a", {}), null); // after 5, passes by itself (same as routines)
   liberarScript(raiz, "demo", "a", dono);
   writeFileSync(join(raiz, "Skills", "demo", "scripts", "a.mjs"), "// outro código\n");
-  assert.equal(simDoScript(raiz, "demo", "a", {}), null); // versão nova sem aprovação: barrada, sem cartão
+  assert.equal(simDoScript(raiz, "demo", "a", {}), null); // new version without approval: barred, without card
   aprovar(raiz);
   assert.ok(simDoScript(raiz, "demo", "a", {}));
   assert.equal(aprovadasDoScript(raiz, "demo", "a"), 0);
-  // níveis 1 e 2 nunca pedem sim
+  // levels 1 and 2 never ask yes
   assert.equal(simDoScript(raizCom(n1, ""), "demo", "a", {}), null);
   assert.equal(simDoScript(raizCom(n2, ""), "demo", "a", {}), null);
 });
@@ -156,7 +156,7 @@ test("gancho: brain_<pessoa>__rodar de nível 3 vira pedido, passa uma vez após
   assert.equal((await conferir(reg, { ...chamada, sim: null }, 1004)).passa, true);
 });
 
-// Ponte da Composio com o módulo de pessoas: o script só usa conta que a pessoa que o roda pode usar.
+// Composio bridge with people module: script only uses account the person running it may use.
 function composioFalsa({ ligado = true, registro }) {
   const raiz = mkdtempSync(join(tmpdir(), "raiz-"));
   mkdirSync(join(raiz, "config"), { recursive: true });

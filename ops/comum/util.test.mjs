@@ -18,7 +18,7 @@ test("gravarAtomico grava o conteúdo e não deixa o temporário", () => {
   assert.deepEqual(readdirSync(dirname(a)), ["x.json"]);
 });
 
-// Painel, timer e gateway gravam o mesmo arquivo: com um temporário só, o rename de um levava o do outro (ENOENT) ou meio JSON.
+// Dashboard, timer and gateway write the same file: with a single temporary, one's rename took the other's (ENOENT) or half JSON.
 test("dois processos gravando o mesmo arquivo não perdem gravação nem deixam JSON quebrado", async () => {
   const a = join(pasta(), "x.json"), UTIL = pathToFileURL(join(import.meta.dirname, "util.mjs")).href;
   gravarAtomico(a, "[]");
@@ -38,7 +38,7 @@ test("dois processos gravando o mesmo arquivo não perdem gravação nem deixam 
 
 test("gravarAtomico que falha tira o temporário e deixa o arquivo como estava", () => {
   const d = pasta(), a = join(d, "x");
-  mkdirSync(join(a, "dentro"), { recursive: true }); // uma pasta no lugar do arquivo: o rename falha
+  mkdirSync(join(a, "dentro"), { recursive: true }); // a folder in place of the file: rename fails
   assert.throws(() => gravarAtomico(a, "um"));
   assert.deepEqual(readdirSync(d), ["x"]);
 });

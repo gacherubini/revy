@@ -21,15 +21,15 @@ test("grupo repetido com repetição ou escolha dentro é recusado em qualquer p
 
 test("sinais demais ou número alto são recusados: compilar a expressão já travaria o painel", () => {
   const v = (n, s) => s.repeat(n), recusa = (r, frase) => assert.throws(() => validarNicho({ ...base, corta: [r] }), (e) => e.status === 400 && e.message.startsWith("O campo corta ") && frase.test(e.message), r);
-  // Nenhum limite de tempo interrompe o V8 enquanto ele compila: `a?` 60 vezes e 60 letras parou o processo por 54 s.
+  // No time limit interrupts V8 while compiling: `a?` 60 times and 60 letters stopped process 54 s.
   for (const r of [v(60, "a?") + v(60, "a"), v(60, "\\w?") + "a", v(11, "a{0,3}"), v(11, "a*"), v(11, "a+?"), v(6, "a+") + v(5, "(?:b|c)"), v(39, "(a|)") + v(40, "a"), `(${v(11, "a|")}b)`]) recusa(r, /sinais demais.*Divida em duas/);
   for (const r of ["a{51}", "a{2,51}", "a{51,}", "(ab){1,999}"]) recusa(r, /repetição acima de 50/);
-  // O `?` de `(?:` e o de preguiça não contam, nem sinal escapado ou entre colchetes, nem a escolha fora de parênteses.
+  // `?` of `(?:` and lazy one do not count, nor escaped or bracketed sign, nor choice outside parentheses.
   for (const r of [v(10, "a?") + "b", v(10, "a+?"), v(10, "(?:ab)?"), v(10, "(?=ab)") + v(10, "c*"), v(20, "\\?") + "[*+?{}|]+", v(60, "a|") + "b", v(5, "a+") + v(5, "(b|c)"), "a{50}", "a{0,50}"]) assert.ok(validarNicho({ ...base, corta: [r] }), r);
 });
 
 test("expressão comum passa: escolha sem repetição em volta, sinal escapado ou entre colchetes, chave que é só texto", () => {
-  // As formas das expressões em uso: lista de palavras, colchetes com acento, letra opcional, grupo no fim e borda de palavra.
+  // Forms of expressions in use: word list, brackets with accent, optional letter, group at end and word border.
   const emUso = ["pedra|sob medida|vidr|lou[çc]a|t[áa]bua", "pe[çc]a(s|is)|lou[çc]as|p[õo]e?s?|rest", "pedr[áa]|vidros?\\b|caixa para loja", "aut[óo]|\\baut\\b|fot[óo]x|pe[çc]a(l|is)", "\\bl[óo]ia", "ra[çc][ãa]o|loja de"];
   for (const r of [...emUso, "(l|is)?", "(abc)+", "\\(a+\\)+", "[(a+)]+", "[\\](a+)]+", "a+b+", "a{x}", "(a{x})+", "(a\\+)+", "(?:ab)+", "(?<!x)a+", "(a)(b|c)"]) assert.ok(validarNicho({ ...base, entra: [r], corta: [r] }), r);
 });

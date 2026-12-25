@@ -58,7 +58,7 @@ test("histórico do pareamento com 3 conversas pessoais e 1 de lead grava só a 
   await c.guarda.guardarMensagens(NUM, [m(MAE, { apelido: "Mãe" }), m(AMIGO), grupo, m(LOJA)], { aoVivo: false });
   assert.deepEqual(await c.jids(), [LOJA]);
   assert.equal((await c.banco.consultar("select count(*)::int as n from prospeccao_mensagens")).rows[0].n, 1);
-  assert.equal(c.chegadas.length, 0); // histórico não acorda ninguém
+  assert.equal(c.chegadas.length, 0); // history wakes nobody
 });
 
 test("@lid com o nome de um lead só entra na mensagem dela, nunca na minha", { skip: semBanco }, async (t) => {
@@ -67,7 +67,7 @@ test("@lid com o nome de um lead só entra na mensagem dela, nunca na minha", { 
   assert.deepEqual(await c.jids(), []);
   await c.guarda.guardarMensagens(NUM, [m(LID, { apelido: "Sorriso Odonto", texto: "oi, quem é?" })], { aoVivo: true });
   assert.deepEqual(await c.jids(), [LID]);
-  // a conversa já existe: a minha agora entra, mesmo sem nome
+  // conversation already exists: mine now enters, even without name
   await c.guarda.guardarMensagens(NUM, [m(LID, { deMim: true, texto: "Aqui é a equipe" })], { aoVivo: true });
   assert.equal((await c.textos(LID)).length, 2);
 });
@@ -132,7 +132,7 @@ test("a edição troca o texto; apagar não apaga", { skip: semBanco }, async (t
   await c.guarda.mudarMensagem(NUM, { conversa: par, id: "a", deMim: false, autor: null, acao: "apagar" });
   await c.guarda.apagarMensagens(NUM, par, ["a"]);
   assert.equal((await c.textos(LOJA)).length, 1);
-  // conversa fora da prospecção: editar não cria nada
+  // conversation outside prospecting: edit creates nothing
   await c.guarda.mudarMensagem(NUM, { conversa: { id: MAE, lid: null }, id: "z", deMim: false, autor: null, acao: "editar", texto: "x" });
   assert.deepEqual(await c.jids(), [LOJA]);
 });
@@ -149,11 +149,11 @@ test("anotarEnvio e ultimaNossa: a última, se é nossa e saiu pelo servidor", {
   const c = await montar(t);
   await c.guarda.guardarMensagens(NUM, [m(LOJA, { id: "X", deMim: true, texto: "Oi, tudo bem?", quando: t0 })], { aoVivo: true });
   const conversa = await c.conversaId(LOJA);
-  assert.equal(await ultimaNossa(c.banco, conversa), null); // sem anotação: foi o dono no celular
+  assert.equal(await ultimaNossa(c.banco, conversa), null); // without note: was owner on phone
   await anotarEnvio(c.banco, { conversa, msgId: "X", papel: "abertura", rodada: 7 });
   assert.deepEqual(await ultimaNossa(c.banco, conversa), { texto: "Oi, tudo bem?", ts: t0, papel: "abertura", rodada: 7 });
   await c.guarda.guardarMensagens(NUM, [m(LOJA, { id: "Y", quando: t0 + 1000 })], { aoVivo: true });
-  assert.equal(await ultimaNossa(c.banco, conversa), null); // ela respondeu depois
+  assert.equal(await ultimaNossa(c.banco, conversa), null); // they answered after
   assert.equal(await ultimaNossa(c.banco, 999999), null);
 });
 

@@ -28,7 +28,7 @@ test("Windows: a memória disponível do sistema", async () => {
   assert.deepEqual(await medirRecursos({ plataforma: "win32", so: so(9 * GB, 32 * GB) }), { livre: 9 * GB, total: 32 * GB });
 });
 test("CPU: quanto rodou entre as duas leituras, e a cota do contêiner nos processadores", async () => {
-  // A primeira leitura conta os processadores; as outras duas medem.
+  // First read counts processors; other two measure.
   let vez = 0;
   const comCpu = { ...so(9 * GB, 32 * GB), cpus: () => { const n = Math.max(0, vez++ - 1); return Array.from({ length: 4 }, () => ({ times: { user: 100 + 60 * n, sys: 0, idle: 100 + 40 * n } })); } };
   const maquina = { ...so(9 * GB, 32 * GB), cpus: () => Array.from({ length: 4 }, () => ({ times: { user: 1, idle: 1 } })) };

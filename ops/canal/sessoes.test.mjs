@@ -9,7 +9,7 @@ import { registroEmMemoria, conferir } from "../aprovacao/aprovacao.mjs";
 
 const H = 3_600_000;
 const chave = "agent:gustavo:telegram:direct:123456";
-const hora = (h) => Date.UTC(2026, 9, 24, h + 3); // no relógio de São Paulo, o fuso padrão
+const hora = (h) => Date.UTC(2026, 9, 24, h + 3); // on São Paulo clock, default zone
 const sessao = (o = {}) => ({ chave, sessionId: "s1", lastInteractionAt: 0, totalTokens: 1000, temMensagemDepoisDoReset: true, ...o });
 
 test("decidir: parada há 2h01 com mensagem limpa e avisa às 15h", () => {
@@ -52,7 +52,7 @@ async function sqliteComSessao(eventos, entry, k = chave) {
   db.exec("create table transcript_events (session_id text, seq integer, event_json text, event_zstd blob, created_at integer)");
   db.prepare("insert into session_nodes values (?,?,?,?)").run(k, "s1", JSON.stringify(entry), entry.lastInteractionAt);
   db.prepare("insert into session_nodes values (?,?,?,?)").run("agent:gustavo:main", "s9", "{}", 1);
-  // Metade em texto, metade em zstd, para cobrir as duas colunas.
+  // Half in text, half in zstd, to cover both columns.
   eventos.forEach((e, i) => {
     const texto = JSON.stringify(e);
     if (i % 2) db.prepare("insert into transcript_events values (?,?,?,?,?)").run("s1", i, null, zlib.zstdCompressSync(Buffer.from(texto)), i);
@@ -69,7 +69,7 @@ test("lerSessoes: só conversas do Telegram; mensagem depois do último reset", 
   assert.deepEqual(lerSessoes(a.arquivo, a.opcoes), [{ chave, sessionId: "s1", lastInteractionAt: 5000, totalTokens: 777, temMensagemDepoisDoReset: false }]);
   const b = await sqliteComSessao([msg("user"), { type: "reset", reason: "new" }, msg("user")], entry);
   assert.equal(lerSessoes(b.arquivo, b.opcoes)[0].temMensagemDepoisDoReset, true);
-  // Não candidata (parada há menos de 2 h, ou já limpa nesse lastInteractionAt): a transcrição nem é lida.
+  // Not a candidate (idle less than 2 h, or already cleaned at this lastInteractionAt): transcript not even read.
   assert.equal(lerSessoes(b.arquivo, { ...b.opcoes, agora: 5000 + 60_000 })[0].temMensagemDepoisDoReset, false);
   assert.equal(lerSessoes(b.arquivo, { ...b.opcoes, guarda: { [chave]: { limpaEm: 5000 } } })[0].temMensagemDepoisDoReset, false);
 });
@@ -185,7 +185,7 @@ test("com WhatsApp: o aviso vai para o número da conversa", async () => {
   assert.deepEqual(c.enviados, [{ canal: "whatsapp", numero: NUM, texto: AVISO }]);
 });
 
-// ---- entradas de agente (pessoa--agente) ----
+// ---- agent entries (pessoa--agente) ----
 test("decidir: a chave de um agente traz a entrada inteira em pessoa", () => {
   const agora = hora(15);
   const k = "agent:gustavo--financas:telegram:direct:123456";
@@ -197,7 +197,7 @@ test("cuidarDasSessoes: acha as sessões das entradas de agente, reseta pela ent
   const c = cenario({ telegramPorPessoa: true });
   mkdirSync(join(c.base.estado, "agents", "gustavo--financas", "agent"), { recursive: true });
   writeFileSync(join(c.base.estado, "agents", "gustavo--financas", "agent", "openclaw-agent.sqlite"), "");
-  // Entrada de quem não está na lista de pessoas: fica de fora.
+  // Entry of who is not in people list: stays out.
   mkdirSync(join(c.base.estado, "agents", "zoe--financas", "agent"), { recursive: true });
   writeFileSync(join(c.base.estado, "agents", "zoe--financas", "agent", "openclaw-agent.sqlite"), "");
   const k = "agent:gustavo--financas:telegram:direct:990000000001";
@@ -209,9 +209,9 @@ test("cuidarDasSessoes: acha as sessões das entradas de agente, reseta pela ent
   assert.equal(lidos.length, 2);
   assert.deepEqual(r.limpas, [k]);
   assert.deepEqual(c.chamadas, [["sessions.reset", { key: k, agentId: "gustavo--financas", reason: "reset", expectedSessionId: "s1" }]]);
-  // O pedido de aprovação fica na entrada (gustavo--financas), e o aviso vai à pessoa, não à entrada.
+  // Approval request stays on entry (gustavo--financas), and notice goes to person, not entry.
   assert.equal([...reg.linhas.values()][0].estado, "expirado");
-  // A conversa é com o bot do agente: o aviso leva a entrada para sair pelo mesmo bot.
+  // Conversation is with agent bot: notice carries entry to go by same bot.
   assert.deepEqual(c.enviados, [{ canal: "telegram", pessoa: "gustavo", entrada: "gustavo--financas", chat: "990000000001", texto: `${AVISO}\n${AVISO_APROVACAO}` }]);
 });
 

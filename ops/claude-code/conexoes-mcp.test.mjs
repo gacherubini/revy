@@ -45,7 +45,7 @@ test('agente sem conta Composio: sem servidor composio; registro quebrado: nada 
   assert.equal(m.servidores.composio, undefined);
   assert.equal(m.servidores.linear, undefined);
   assert.equal(m.navegador, false);
-  // Registro de pessoas ilegível, ausente ou integração inválida: nenhuma conexão.
+  // Unreadable or absent people registry, or invalid integration: no connection.
   writeFileSync(join(raiz, 'config', 'pessoas.json'), '{quebrado');
   const erros = []; const antes = console.error; console.error = (...a) => erros.push(a.join(' '));
   try {
@@ -74,7 +74,7 @@ test('colaborador com agente liberado e a conta do dono liberada: BRAIN_PESSOA �
   const m = mcpDaEntrada({ raiz, pessoa: 'ana', agente: 'fin', env: ENV });
   assert.equal(m.servidores.composio.env.BRAIN_PESSOA, 'gustavo');
   assert.equal(m.servidores.composio.env.BRAIN_FALANTE, 'ana');
-  // A conta é da dona: o colaborador não a recebe.
+  // The account is its owner's: the collaborator does not get it.
   assert.equal(mcpDaEntrada({ raiz: raizCom(t, { pessoas: { gustavo: { dono: true }, ana: { agentes: ['fin'], contas: ['gmail_a'] } }, agentes: { fin: { nome: 'Fin', contas: ['gmail_a'] } } }), pessoa: 'ana', agente: 'fin', env: ENV }).servidores.composio, undefined);
   assert.equal(m.servidores.linear, undefined);
   assert.equal(m.navegador, false);

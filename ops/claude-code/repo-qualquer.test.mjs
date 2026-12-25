@@ -1,4 +1,4 @@
-// Git de verdade em pasta temporária, com o origin num repo bare local; o `gh` é falso. Nenhum repo do GitHub entra aqui.
+// Real git in temporary folder, with origin on a local bare repo; `gh` is fake. No GitHub repo enters here.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
@@ -85,7 +85,7 @@ test("submódulo: vem com a worktree; o que não baixa vira aviso e o card segue
   const m = mundo(t, { arquivos: { a: "1" } });
   const lib = join(m.tmp, "lib"); mkdirSync(lib); git(lib, "init", "-qb", "main"); autor(lib); commit(lib, { "lib.txt": "oi" });
   git(m.autorDir, "-c", "protocol.file.allow=always", "submodule", "add", "-q", lib, "libs/lib"); git(m.autorDir, "commit", "-qm", "sub"); git(m.autorDir, "push", "-q", "origin", "main");
-  // Arquivo local como submódulo é recusado pelo git: faz o papel do submódulo sem acesso.
+  // A local file as submodule is refused by git: plays the role of a submodule without access.
   const p = await m.preparar();
   assert.equal(p.estado.faltas.length, 1); assert.match(p.estado.faltas[0].texto, /submódulos/); assert.equal(m.ciclo.estadoDe(CONVERSA).faltas.length, 1);
   m.libera.GIT_ALLOW_PROTOCOL = "file";

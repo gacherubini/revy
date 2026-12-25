@@ -16,7 +16,7 @@ const base = (extra = {}) => ({ pessoa: "ana", origem: "tool", tipo: "ler", fras
 
 test("grava a linha com os campos certos no arquivo do mês de São Paulo", () => {
   const r = pasta();
-  // 01/11 02:00 UTC ainda é 31/10 em São Paulo.
+  // 01/11 02:00 UTC is still 31/10 in São Paulo.
   const agora = Date.parse("2026-11-01T02:00:00Z");
   assert.equal(registrarErro(r, base({ agora })), true);
   assert.equal(existsSync(arquivoErros(r, "2026-11")), false);
@@ -68,7 +68,7 @@ test("unico não repete no mesmo dia de São Paulo e repete no dia seguinte", ()
   assert.equal(registrarErro(r, base({ unico: true, frase: "outra" })), true);
   assert.equal(registrarErro(r, base({ unico: true, pessoa: null })), true);
   assert.equal(registrarErro(r, base({ unico: true, agora: T + 24 * 3600_000 })), true);
-  assert.equal(registrarErro(r, base({ agora: T + 7200_000 })), true); // sem unico, grava
+  assert.equal(registrarErro(r, base({ agora: T + 7200_000 })), true); // without unico, writes
   assert.equal(linhas(r, "2026-10").length, 5);
 });
 

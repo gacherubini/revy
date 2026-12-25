@@ -104,12 +104,12 @@ test("orientacao: assinatura escolhe Haiku ou Sonnet; provedor e OpenClaw usam o
 });
 
 test("orientacao: o modelo pedido pelo dono vale onde ele existe; se não existir, o padrão e um aviso", () => {
-  // Assinatura: só os aliases da tool Agent existem.
+  // Subscription: only the Agent tool aliases exist.
   assert.match(orientacao("assinatura"), /haiku, sonnet ou opus/);
   assert.match(orientacao("assinatura"), /avise o dono/);
-  // OpenClaw: sessions_spawn aceita `model` por chamada; os modelos do provedor existem ali.
+  // OpenClaw: sessions_spawn accepts `model` per call; the provider models exist there.
   assert.match(orientacao("openclaw"), /`model` do sessions_spawn/);
   assert.match(orientacao("openclaw"), /avise o dono/);
-  // Claude Code com provedor: o ambiente prende o ajudante no modelo da conversa, nenhum pedido muda isso.
+  // Claude Code with provider: the environment pins the helper to the conversation model, no request changes that.
   assert.match(orientacao("provedor"), /usa o mesmo/);
 });

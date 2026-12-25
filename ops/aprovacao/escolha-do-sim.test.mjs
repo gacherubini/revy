@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { VALIDADE_ESCOLHA_MS, criarEscolhas, escolhas, lerEscolha, perguntaDeQual, responderNoCanal } from "./escolha-do-sim.mjs";
 
-// Fonte falsa: registra o que executou.
+// Fake source: records what ran.
 function fonte(origem, candidatos, retorno) {
   const f = { origem, feitas: [], async candidatos() { return candidatos.map((c) => ({ origem, ...c })); }, async executar(c, decisao, opcoes) { f.feitas.push({ id: c.id, decisao, ...opcoes }); return retorno; } };
   return f;
@@ -71,7 +71,7 @@ test("resposta que não é número válido apaga a escolha e segue o caminho nor
     assert.equal(await responderNoCanal({ texto, decisao: null, chave: CHAVE, fontes: [a, b], escolhas: e }), null);
     assert.equal(e.ver(CHAVE), null);
   }
-  // um "sim" no lugar da escolha reabre a pergunta
+  // a "sim" in place of the choice reopens the question
   const e = criarEscolhas();
   await responderNoCanal({ texto: "sim", decisao: "aceitar", chave: CHAVE, fontes: [a, b], escolhas: e });
   const r = await responderNoCanal({ texto: "sim", decisao: "aceitar", chave: CHAVE, fontes: [a, b], escolhas: e });

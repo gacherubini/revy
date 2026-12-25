@@ -47,13 +47,13 @@ test("publicar copia só o que existe e commita exatamente esses caminhos", asyn
   const rel = "Projects/loja/esteira/7-botao-de-pagar";
   assert.equal(readFileSync(join(raiz, rel, "spec.md"), "utf8"), "S");
   assert.equal(existsSync(join(raiz, rel, "design.html")), false);
-  // O índice de cada pasta do caminho vai no mesmo commit: sem ele a pasta do card é um erro de lint na main do dono.
+  // Each folder's index along the path goes in the same commit: without it the card folder is a lint error on the owner's main.
   const indices = ["Projects/_indice.md", "Projects/loja/_indice.md", "Projects/loja/esteira/_indice.md", `${rel}/_indice.md`];
   assert.deepEqual(sincronizar.chamadas.map((c) => c.apenas), [[`${rel}/decisoes.md`, `${rel}/spec.md`, ...indices]]);
   assert.equal(readFileSync(join(raiz, rel, "_indice.md"), "utf8"), "# 7-botao-de-pagar\n\n- `decisoes.md`\n- `spec.md`\n");
   const doIndice = () => lint(raiz).categorias.find((c) => c.id === "indices").achados.filter((a) => /^Projects/.test(a.arquivo));
   assert.deepEqual(doIndice(), []);
-  // Outra etapa grava mais um arquivo, e outro card entra: só as linhas que faltam, e o que a pessoa escreveu fica.
+  // Another stage writes one more file, and another card enters: only missing lines, and what the person wrote stays.
   writeFileSync(join(raiz, "Projects/loja/esteira/_indice.md"), "# esteira\n\n- `7-botao-de-pagar/` — o botão da loja\n");
   writeFileSync(join(pasta, "design.html"), "<!doctype html><html></html>"); await publicar(raiz, card, { sincronizar });
   writeFileSync(join(pastaDeTrabalho(raiz, 8), "spec.md"), "S"); await publicar(raiz, { ...card, numero: 8, titulo: "Frete" }, { sincronizar });
@@ -213,7 +213,7 @@ test("limpar: card malformado no meio não para os outros nem é repetido; pasta
   const ruim = await novo("Ruim", "../fora");
   const c = await novo("Terceiro");
   for (const x of [a, ruim, c]) await mudar(banco, x.numero, { estado: "feito", fim: new Date(agora.getTime() - 8 * DIA) });
-  // a pasta no brain tem um título antigo, diferente do atual
+  // the folder in brain has an old title, different from current
   const antiga = join(raiz, "Projects/loja/esteira", `${a.numero}-titulo-antigo`);
   mkdirSync(antiga, { recursive: true });
   writeFileSync(join(antiga, "spec.md"), "S");

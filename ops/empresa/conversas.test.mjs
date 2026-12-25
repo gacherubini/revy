@@ -95,11 +95,11 @@ test("registrar: o servidor grava a troca sem o navegador, e o salvar do painel 
   assert.equal(c.canal, "painel");
   assert.deepEqual(c.mensagens.map((m) => m.texto), ["procure um vídeo de gritaria e abra no máximo, por favor", "Abri.", "e o volume?", "No máximo."]);
   assert.equal(c.mensagens[1].custo, 0.01);
-  // O navegador que recebeu a resposta manda a versão com passos e prints: ela completa a do servidor.
+  // The browser that got the answer sends version with steps and screenshots: it completes the server's.
   const passos = [{ rotulo: "abriu o vídeo", ok: true }];
   await salvar(banco, "gustavo", { id, titulo: "meu título", mensagens: c.mensagens.map((m, i) => (i === 3 ? { ...m, passos } : m)) });
   assert.deepEqual((await listar(banco, "gustavo"))[0].mensagens, [...c.mensagens.slice(0, 3), { ...c.mensagens[3], passos }]);
-  // Escondida volta a aparecer quando chega mensagem nova.
+  // Hidden reappears when a new message arrives.
   await ocultar(banco, "gustavo", [id]);
   await registrar(banco, "gustavo", { id, mensagens: troca("de novo", "Feito.") });
   const [volta] = await listar(banco, "gustavo");
@@ -140,7 +140,7 @@ test("janelaDoZap: a janela de uma conversa do WhatsApp termina na próxima do W
   assert.deepEqual(await janelaDoZap(banco, "ana", w2), { criada: 5_000_000, proxima: null, canal: "whatsapp" });
 });
 
-// Sem banco: a linha que o banco devolve vira a janela, com o canal da conversa (é ele que filtra os cartões de aprovação).
+// Without database: row database returns becomes window, with conversation channel (it filters approval cards).
 test("janelaDoZap devolve o canal da conversa junto com a janela, sem precisar do banco", async () => {
   const consultas = [];
   const banco = { consultar: async (sql, params) => { consultas.push(sql); return { rows: [{ criada: "1000000", proxima: null, canal: "whatsapp" }] }; } };
@@ -155,16 +155,16 @@ test("conversa por agente: o histórico de cada agente é separado e as antigas 
   await salvar(banco, "gustavo", { id: revy, titulo: "revy", mensagens: msgs });
   await salvar(banco, "gustavo", { id: fin, titulo: "fin", agente: "financas", mensagens: msgs });
   await registrar(banco, "gustavo", { id: explicita, agente: "revy", mensagens: msgs });
-  // Conversa de antes da coluna: sem agente no banco.
+  // Conversation from before the column: without agent in database.
   await banco.consultar("insert into conversas (id, pessoa, titulo, modelo) values ($1, 'gustavo', 'antiga', 'gpt-x')", [antiga]);
   const dela = (await listar(banco, "gustavo", { agente: "financas" })).map((c) => c.id);
   assert.deepEqual(dela, [fin]);
   const daRevy = (await listar(banco, "gustavo")).map((c) => c.id).sort();
   assert.deepEqual(daRevy, [revy, antiga, explicita].sort());
   assert.equal((await listar(banco, "gustavo", { agente: "financas" }))[0].agente, "financas");
-  // 'revy' é gravado como null.
+  // 'revy' is stored as null.
   assert.equal((await banco.consultar("select agente from conversas where id = $1", [explicita])).rows[0].agente, null);
-  // Salvar de novo com outro agente não muda o dono; registrar também não.
+  // Saving again with another agent does not change owner; registrar neither.
   await salvar(banco, "gustavo", { id: fin, titulo: "fin", agente: "revy", mensagens: msgs });
   await registrar(banco, "gustavo", { id: fin, agente: "outro", mensagens: msgs });
   assert.equal((await daPessoa(banco, fin, "gustavo")).agente, "financas");
@@ -187,7 +187,7 @@ test("previa: tira o markdown simples, colapsa espaços e corta em 140", () => {
   const longa = previa("palavra ".repeat(60));
   assert.equal(longa.length, 140);
   assert.ok(longa.endsWith("…"));
-  assert.equal(previa("<img src=x onerror=alert(1)>"), "<img src=x onerror=alert(1)>"); // o escape é da tela
+  assert.equal(previa("<img src=x onerror=alert(1)>"), "<img src=x onerror=alert(1)>"); // escaping is the screen's
 });
 
 test("agentes: todo agente que já teve conversa, de qualquer pessoa, ocultas também; a Revy (null) não", { skip: semBanco }, async (t) => {
@@ -207,7 +207,7 @@ test("ultimasPorAgente: a última mensagem de cada agente da pessoa, Revy como n
   await banco.consultar("update conversas set atualizada = now() - interval '2 days' where id = $1", [velha]);
   await conv("financas", [{ role: "user", texto: "quanto sobrou?" }, { role: "assistant", texto: "**Sobraram** R$ 10" }]);
   await conv(undefined, [{ role: "assistant", texto: "oi" }, { role: "user", texto: "bom dia" }]);
-  // A rotina que não tinha o que avisar é mais nova que as duas e não conta, como quer que o modelo escreva o recado.
+  // The routine with nothing to report is newer than both and does not count, however the model writes the note.
   for (const texto of ["NADA A ENVIAR", "**`Nada a enviar`.**"]) for (const agente of ["financas", undefined]) await conv(agente, [{ role: "user", texto: "rotina" }, { role: "assistant", texto }]);
   await conv("vazio", []);
   const oculta = randomUUID();
@@ -259,12 +259,12 @@ test("renomear: o título do dono fica, e o salvar do painel (que manda o começ
   assert.equal(c.titulo, "Fechamento de novembro"); assert.equal(c.tituloProprio, true); assert.equal(c.mensagens.length, 3);
   await registrar(banco, "gustavo", { id, agente: "financas", mensagens: [{ role: "assistant", texto: "certo" }] });
   assert.equal((await listar(banco, "gustavo", { agente: "financas" }))[0].titulo, "Fechamento de novembro");
-  // Outra pessoa, id ruim e título vazio ou longo: recusa, e nada muda.
+  // Another person, bad id and empty or long title: refuses, and nothing changes.
   await assert.rejects(renomear(banco, "vanusa", id, "tomada"), (e) => e.status === 404);
   await assert.rejects(renomear(banco, "gustavo", "x", "a"), (e) => e.status === 400);
   for (const titulo of ["", "  ", "x".repeat(81), "a\u0007b", null]) await assert.rejects(renomear(banco, "gustavo", id, titulo), (e) => e.status === 400, JSON.stringify(titulo));
   assert.equal((await listar(banco, "gustavo", { agente: "financas" }))[0].titulo, "Fechamento de novembro");
-  // A conversa da Revy (agente null) também.
+  // Revy conversation (agent null) too.
   const daRevy = randomUUID();
   await salvar(banco, "gustavo", { id: daRevy, titulo: "oi", mensagens: msgs });
   await renomear(banco, "gustavo", daRevy, "Da Revy");

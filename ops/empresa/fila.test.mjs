@@ -10,7 +10,7 @@ async function conferir(fila) {
   await fila.inserir(proposta("a", "2026-10-19T10:00:00Z"));
   assert.deepEqual((await fila.pendentes()).map((p) => p.id), ["a", "b"]);
   assert.equal((await fila.carregar("b")).linha, "- x");
-  // `fazer` que lança desfaz tudo: continua pendente.
+  // a throwing `fazer` undoes all: stays pending.
   await assert.rejects(fila.resolver("a", () => { throw new Error("o arquivo mudou desde a proposta"); }), /mudou/);
   assert.equal((await fila.carregar("a")).estado, "pendente");
   const r = await fila.resolver("a", () => ({ estado: "recusada", motivo: "repetido", resolvidaPor: "gustavo", resolvidaEm: "2026-10-19T11:00:00Z" }));
@@ -19,7 +19,7 @@ async function conferir(fila) {
   await assert.rejects(fila.carregar("a"), /não está pendente/);
   assert.deepEqual((await fila.pendentes()).map((p) => p.id), ["b"]);
   assert.deepEqual((await fila.resolvidas()).map((p) => [p.id, p.estado, p.motivo]), [["a", "recusada", "repetido"]]);
-  // daConversa: só skills, em qualquer estado, por chave da conversa ou por sessão.
+  // daConversa: only skills, any state, by conversation key or session.
   const skill = (id, criadaEm, extra) => ({ ...proposta(id, criadaEm), tipo: "skill", nome: id, ...extra });
   await fila.inserir(skill("s2", "2026-10-19T10:00:05Z", { conversa: "k", sessao: "s" }));
   await fila.inserir(skill("s1", "2026-10-19T10:00:04Z", { conversa: "k", sessao: null }));
@@ -30,7 +30,7 @@ async function conferir(fila) {
   assert.deepEqual((await fila.daConversa({ conversa: "k" })).map((p) => [p.id, p.estado]), [["s1", "aprovada"], ["s2", "pendente"]]);
   assert.deepEqual((await fila.daConversa({ sessao: "s" })).map((p) => p.id), ["s2", "s3"]);
   assert.deepEqual((await fila.daConversa({ conversa: "k", sessao: "s" })).map((p) => p.id), ["s1", "s2", "s3"]);
-  // "substituida" é um estado válido na fila (no Postgres, a constraint precisa aceitar).
+  // "substituida" is a valid state in queue (in Postgres, constraint must accept).
   const subst = await fila.descartar("s3", { estado: "substituida", motivo: "ajustada na conversa", resolvidaPor: "gustavo" });
   assert.equal(subst.estado, "substituida");
   assert.deepEqual((await fila.daConversa({ conversa: "outra" })).map((p) => [p.id, p.estado]), [["s3", "substituida"], ["s4", "pendente"]]);
@@ -52,7 +52,7 @@ test("fila no Postgres: mesmas regras e dois \"sim\" ao mesmo tempo aplicam uma 
   assert.deepEqual(resultados.map((r) => r.status).sort(), ["fulfilled", "rejected"]);
 });
 
-// Aviso e expiração: marcar avisada não duplica a proposta; descartar a tira da fila.
+// Notice and expiry: marking warned does not duplicate proposal; discard removes it from queue.
 async function conferirAvisoEExpiracao(fila) {
   await fila.inserir(proposta("sem", "2026-10-19T10:00:00Z"));
   await fila.inserir(proposta("velha", "2026-10-19T10:00:01Z"));

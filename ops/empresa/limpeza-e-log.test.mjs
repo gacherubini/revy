@@ -79,7 +79,7 @@ test("paradas: sem commit e sem leitura há 90 dias; nunca lido só conta com re
   const achados = paradas("/raiz", { agora: AGORA, arquivos, commits, leituras });
   assert.deepEqual(achados.map((a) => a.caminho), ["Resources/velho.md"]);
   assert.equal(achados[0].destino, "Archives/Resources/velho.md");
-  // Registro com mais de 90 dias: o nunca lido também entra.
+  // Record older than 90 days: never-read enters too.
   assert.deepEqual(paradas("/raiz", { agora: AGORA, arquivos, commits, leituras: { ...leituras, desde: "2026-06-01" } }).map((a) => a.caminho), ["Resources/velho.md", "Spaces/acme/nunca.md"]);
   assert.deepEqual(paradas("/raiz", { agora: AGORA, arquivos, commits, leituras: null }), []);
 });
@@ -120,7 +120,7 @@ test("arquivar: arquivo mudado depois da proposta não é movido", async () => {
   assert.equal(existsSync(join(r, "Resources/velho.md")), true);
 });
 
-// ---- nível 3: ensaio e cópia antes ----
+// ---- level 3: rehearsal and copy first ----
 
 const CODIGO = `const { entrada, ensaio, responder } = await import(process.argv[2]);
 import { appendFileSync } from "node:fs";

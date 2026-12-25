@@ -1,4 +1,4 @@
-// O scope da checagem e do portão (escopos.mjs), com sonda e spawn falsos: aqui só a montagem e a leitura do resultado.
+// The check and gate scope (escopos.mjs), with fake probe and spawn: here only assembly and result reading.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -55,7 +55,7 @@ test("o shell do scope devolve a saída e o código do comando, com argumento de
   assert.equal(spawnSync("sh", f.args.slice(f.args.indexOf("/bin/sh") + 1)).status, 7);
 });
 
-// O spawn do systemctl.
+// The systemctl spawn.
 const systemctl = (paradas) => (cmd, args) => { paradas.push([cmd, ...args].join(" ")); const p = new EventEmitter(); setImmediate(() => p.emit("close", 0)); return p; };
 
 test("portão do brain: cada etapa no scope, parado no fim; falta de memória volta em palavras", async (t) => {

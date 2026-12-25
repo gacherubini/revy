@@ -10,7 +10,7 @@ import { listar } from "../empresa/conversas.mjs";
 import { copiarHistorico, gravarTurnos, idDaConversa, lerTurnos, reformuladas, textoDe } from "./historico.mjs";
 import { JANELA_REFORMULADA_MS } from "../empresa/sinais.mjs";
 
-// Um sqlite com só as duas tabelas que a cópia lê, no formato do OpenClaw.
+// A sqlite with only the two tables the copy reads, in OpenClaw format.
 function perfil(t, pessoa) {
   const estado = mkdtempSync(join(tmpdir(), "oc-"));
   mkdirSync(join(estado, "agents", pessoa, "agent"), { recursive: true });
@@ -21,9 +21,9 @@ function perfil(t, pessoa) {
   db.prepare("insert into session_windows values (?, ?, ?)").run("painel-1", `agent:${pessoa}:explicit:painel-1`, null);
   let seq = 0;
   const evento = (sessao, quando, message) => db.prepare("insert into transcript_events values (?, ?, ?, ?, null)").run(sessao, seq++, JSON.stringify({ type: "message", message }), quando);
-  // Fecha antes de apagar: no Windows o arquivo aberto não sai.
+  // Closes before deleting: on Windows an open file does not go.
   t.after(() => { db.close(); rmSync(estado, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }); });
-  // O reset do OpenClaw: mesmo session_id, evento `reset` no meio da transcrição (json ou zstd).
+  // OpenClaw reset: same session_id, `reset` event mid transcript (json or zstd).
   const reset = (sessao, quando, motivo = "idle", { zstd = false } = {}) => {
     const json = JSON.stringify({ type: "reset", reason: motivo, timestamp: quando });
     db.prepare("insert into transcript_events values (?, ?, ?, ?, ?)").run(sessao, seq++, zstd ? null : json, quando, zstd ? zstdCompressSync(Buffer.from(json)) : null);
@@ -66,11 +66,11 @@ test("resposta do Telegram leva custo do turno e uso da última chamada, para a 
   const { estado, evento } = perfil(t, "gustavo");
   const ds = { provider: "opencode-go", model: "deepseek-v4.1-flash" };
   evento("tg-1", 1000, { role: "user", content: "quantas horas hoje?" });
-  // Chamada com tool e chamada final: o custo soma as duas; o contexto é o da última.
+  // Tool call and final call: cost sums both; context is the last's.
   evento("tg-1", 1001, { role: "assistant", ...ds, content: [{ type: "toolCall", name: "composio" }], usage: { input: 2000, output: 50, cacheRead: 30000, cacheWrite: 0, cost: { total: 0.001 } } });
   evento("tg-1", 1002, { role: "toolResult", content: [{ type: "text", text: "x" }] });
   evento("tg-1", 1003, { role: "assistant", ...ds, content: [{ type: "text", text: "6 horas." }], usage: { input: 4000, output: 20, cacheRead: 36000, cacheWrite: 2000, cost: { total: 0.002 } } });
-  // Sem custo gravado, a tabela de preços; modelo fora do catálogo fica sem janela.
+  // Without stored cost, price table; model outside catalog gets no window.
   evento("tg-1", 2000, { role: "user", content: "e ontem?" });
   evento("tg-1", 2001, { role: "assistant", provider: "x", model: "y", content: "5 horas.", usage: { input: 1000, output: 10 } });
   evento("tg-1", 3000, { role: "user", content: "valeu" });
@@ -83,12 +83,12 @@ test("resposta do Telegram leva custo do turno e uso da última chamada, para a 
   assert.deepEqual(cinco.uso, { contexto: 1000, janela: null, cache: 0 });
   assert.deepEqual([nada.custo, nada.uso], [undefined, undefined]);
   assert.equal(turnos[0].uso, undefined);
-  // O que vai para o banco: quando, custo, modelo e uso em `dados`.
+  // What goes to database: when, cost, model and usage in `dados`.
   const consultas = [];
   const q = async (sql, params) => { consultas.push(params); return sql.includes("max(ordem)") ? { rows: [{ proxima: 0 }] } : { rows: [] }; };
   await gravarTurnos({ transacao: (fn) => fn(q) }, "gustavo", { turnos, ate: 3001 });
   const linhas = JSON.parse(consultas.find((p) => typeof p?.[2] === "string" && p[2].startsWith("[")).at(2));
-  // A resposta leva a sessão do gateway: com ela o painel acha o Trace do turno (/api/agente/turnos confere o id da conversa).
+  // The answer carries gateway session: with it dashboard finds turn Trace (/api/agente/turnos checks conversation id).
   assert.deepEqual(linhas[1].dados, { quando: 1003, custo: 0.003, modelo: "opencode-go/deepseek-v4.1-flash", uso: seis.uso, sessao: "tg-1" });
   assert.deepEqual(linhas[0].dados, { quando: 1000 });
 });
@@ -101,7 +101,7 @@ test("pergunta refeita no Telegram: só mensagem da pessoa, contra a anterior de
   assert.equal(achadas[0].sessao, "tg-1");
   assert.equal(achadas[0].detalhe.canal, "telegram");
   assert.match(achadas[0].detalhe.anterior, /obra Moinhos/);
-  // A primeira do lote compara com a última já copiada; fora da janela não conta.
+  // The batch's first compares with last copied; outside window does not count.
   assert.equal(reformuladas([u("quantas horas a carla fez na moinhos", 2000)], { texto: "quantas horas a Carla fez na obra Moinhos?", quando: 1000 }).length, 1);
   assert.equal(reformuladas([u("quantas horas a carla fez na moinhos", 1000 + JANELA_REFORMULADA_MS + 1)], { texto: "quantas horas a Carla fez na obra Moinhos?", quando: 1000 }).length, 0);
 });
@@ -122,10 +122,10 @@ test("a cópia grava o sinal reformulada uma vez, inclusive entre passadas", { s
   assert.equal(gravados.length, 1);
 });
 
-// ---- Reset do OpenClaw: o trecho entre dois resets é uma conversa ----
+// ---- OpenClaw reset: the stretch between two resets is a conversation ----
 
 test("idDaConversa sem trecho é o id de sempre; trecho > 0 entra no hash", () => {
-  // Valor fixado: as conversas já copiadas não podem trocar de id.
+  // Pinned value: copied conversations cannot change id.
   assert.equal(idDaConversa("ana", "tg-1"), "5df4aebc-678f-595b-b16a-0e7ba52c01d1");
   assert.equal(idDaConversa("ana", "tg-1", 0), idDaConversa("ana", "tg-1"));
   assert.notEqual(idDaConversa("ana", "tg-1", 5000), idDaConversa("ana", "tg-1"));
@@ -153,10 +153,10 @@ test("passada incremental acha o reset anterior ao ponto, em json e em zstd", (t
   reset("tg-1", 7000, "new", { zstd: true });
   evento("tg-1", 8000, { role: "user", content: "outro" });
   const arq = arquivoDe(estado, "gustavo");
-  // Depois do primeiro reset (json): o turno novo continua no trecho 5000.
+  // After first reset (json): new turn continues in stretch 5000.
   assert.deepEqual(lerTurnos(arq, 6000, opcoesSqlite).turnos.map((x) => [x.texto, x.trecho]), [["outro", 7000]]);
   assert.deepEqual(lerTurnos(arq, 5500, opcoesSqlite).turnos.map((x) => [x.texto, x.trecho]), [["depois", 5000], ["outro", 7000]]);
-  // Depois do reset em zstd (o json_extract não o vê): o trecho é 7000.
+  // After zstd reset (json_extract does not see it): stretch is 7000.
   evento("tg-1", 8500, { role: "user", content: "mais um" });
   assert.deepEqual(lerTurnos(arq, 8000, opcoesSqlite).turnos.map((x) => [x.texto, x.trecho]), [["mais um", 7000]]);
 });
@@ -185,7 +185,7 @@ test("reset do OpenClaw abre uma conversa nova no painel, e a passada seguinte c
   assert.deepEqual(porId(idDaConversa("gustavo", "tg-1")).mensagens.map((m) => m.texto), ["quantas horas hoje?", "6 horas."]);
   assert.deepEqual(porId(idDaConversa("gustavo", "tg-1", 5000)).mensagens.map((m) => m.texto), ["oi de novo"]);
   assert.equal(porId(idDaConversa("gustavo", "tg-1", 5000)).titulo, "oi de novo");
-  // Passada incremental: o turno novo vai para a segunda conversa, não volta para a primeira.
+  // Incremental pass: new turn goes to second conversation, does not return to first.
   evento("tg-1", 7000, { role: "user", content: "e ontem?" });
   await copiarHistorico({ banco, estado, pessoas: ["gustavo"] });
   lista = await listar(banco, "gustavo");

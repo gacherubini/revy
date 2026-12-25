@@ -39,7 +39,7 @@ test('tool sem definição fica de fora (com aviso uma vez) e as outras seguem l
   assert.match(avisos[0], /GMAIL_LIST_LABELS/);
 });
 
-// Buscar as definições na rede custava 2,7 s em cada conversa nova (9 nov 2026): ficam 24 h em disco.
+// Fetching definitions over network cost 2.7 s per new conversation (9 Nov 2026): kept 24 h on disk.
 const DIA = 24 * 3600_000;
 const resposta = (tools) => ({ content: [{ type: 'text', text: JSON.stringify({ data: { tool_schemas: Object.fromEntries(tools.map(t => [t, { input_schema: { type: 'object' }, description: `d-${t}` }])) } }) }] });
 const memoria = (inicial = null) => { const c = { valor: inicial, gravou: 0 }; return { c, cache: { ler: () => c.valor, gravar: (v) => { c.valor = v; c.gravou++; } } }; };
@@ -108,7 +108,7 @@ test('cache em disco: grava em estado/, lê de volta e ignora arquivo corrompido
   assert.equal(disco.ler(), null);
 });
 
-// Duas contas no mesmo app (os 2 Gmail do Gustavo): cada tool ganha o parâmetro `conta` com os rótulos; o `account` vai no MULTI_EXECUTE.
+// Two accounts on same app (Gustavo's 2 Gmail): each tool gets `conta` parameter with labels; `account` goes on MULTI_EXECUTE.
 const contasGmail = [{ id: 'ca_aaa', apelido: 'pessoal1' }, { id: 'ca_bbb', apelido: 'pessoal2' }];
 const sandbox = (tools, { contas = app => (app === 'gmail' ? contasGmail : null) } = {}) => {
   const chamadas = [];
@@ -183,8 +183,8 @@ test('sem BRAIN_PESSOA o adaptador não libera conta nenhuma', async () => {
   assert.deepEqual(await contasDoDono({ raiz: r, pessoa: '', apps: ['gmail'], chamar: semRede })('gmail'), []);
 });
 
-// Pessoas desligado (sem registro migrado): BRAIN_PESSOA agora vem preenchido, mas nada de rede nem de escrita e os rótulos
-// do config/integracoes.json ficam como estão.
+// People off (no migrated registry): BRAIN_PESSOA now comes filled, but no network or writing and labels
+// of config/integracoes.json stay as they are.
 function raizSemPessoas(composio) {
   const r = mkdtempSync(join(tmpdir(), 'sem-pessoas-'));
   mkdirSync(join(r, 'config'), { recursive: true });
@@ -249,7 +249,7 @@ test('BRAIN_SO_LEITURA: o adaptador do colaborador descarta a tool de escrita', 
   assert.deepEqual(ferramentasDoAdaptador(tools, false), tools);
 });
 
-// ---- Dois portões no adaptador: BRAIN_FALANTE (11 dez 2026) ----
+// ---- Two gates on adapter: BRAIN_FALANTE (11 Dec 2026) ----
 function raizDoisPortoes(pessoas) {
   const r = mkdtempSync(join(tmpdir(), 'dois-portoes-'));
   mkdirSync(join(r, 'config'), { recursive: true });
@@ -304,7 +304,7 @@ test('BRAIN_FALANTE: agente não liberado, Revy, pessoa de fora ou registro ileg
   assert.deepEqual(await ids(doFalante(r, 'ana', undefined)), [], 'Revy de colaborador');
   assert.deepEqual(await ids(doFalante(r, 'ze')), []);
   const liberada = raizDoisPortoes({ chefe: { dono: true }, ana: { agentes: ['financas'] } }), contas = doFalante(liberada, 'ana');
-  writeFileSync(join(liberada, 'config', 'pessoas.json'), '{ quebrado'); // ficha lida a cada chamada: quebrada, fecha
+  writeFileSync(join(liberada, 'config', 'pessoas.json'), '{ quebrado'); // sheet read on every call: broken, closes
   assert.deepEqual(await ids(contas), []);
 });
 
@@ -313,11 +313,11 @@ test('contasDoDono passa o falante à regra', async () => {
   assert.deepEqual(await ids(doFalante(r, 'ana')), ['gmail_equipe2']);
 });
 
-// Modo busca (BRAIN_COMPOSIO_BUSCA=1, o chat do Claude Code): duas tools no lugar das dos apps, a mesma lista e a mesma execução.
+// Search mode (BRAIN_COMPOSIO_BUSCA=1, the Claude Code chat): two tools replace the apps', same list and execution.
 const rpc = (responder) => { let id = 0; return (method, params) => responder({ jsonrpc: '2.0', id: ++id, method, params }); };
 
 test('modo busca: instrução com os apps da entrada, duas tools e app sem conta fora', async () => {
-  // O Drive não tem conta liberada: some da lista, da instrução e do enum.
+  // Drive has no released account: vanishes from list, instruction and enum.
   const { leituras } = sandbox(['GMAIL_FETCH_EMAILS', 'GMAIL_SEND_EMAIL', 'GOOGLEDRIVE_FIND_FILE', 'GITHUB_LIST_ISSUES'], { contas: app => (app === 'gmail' ? contasGmail : app === 'googledrive' ? [] : null) });
   const pedir = rpc(criarServidor({ leituras, busca: true }));
   const ini = await pedir('initialize', {});
@@ -336,7 +336,7 @@ test('modo busca: buscar devolve o esquema com a conta; usar roda pela execuçã
   assert.deepEqual(achou.achadas[0].parametros.properties.conta.enum, ['pessoal1', 'pessoal2']);
   await pedir('tools/call', { name: 'usar_ferramenta', arguments: { ferramenta: 'GMAIL_SEND_EMAIL', argumentos: { to: 'a@b.c', conta: 'pessoal2' } } });
   assert.deepEqual(chamadas.at(-1), { name: 'COMPOSIO_MULTI_EXECUTE_TOOL', args: { tools: [{ tool_slug: 'GMAIL_SEND_EMAIL', arguments: { to: 'a@b.c' }, account: 'ca_bbb' }], sync_response_to_workbench: false } });
-  // A regra das contas segue: escrita com duas contas sem escolha volta o erro de uso.
+  // Account rule follows: write with two accounts without choice returns usage error.
   const semConta = await pedir('tools/call', { name: 'usar_ferramenta', arguments: { ferramenta: 'GMAIL_SEND_EMAIL', argumentos: { to: 'a@b.c' } } });
   assert.equal(semConta.result.isError, true); assert.match(semConta.result.content[0].text, /de qual sai/);
 });
@@ -347,7 +347,7 @@ test('modo busca: nada fora da lista da entrada, nem executor, nem a tool direta
   const antes = chamadas.length;
   for (const [name, args, erro] of [
     ['usar_ferramenta', { ferramenta: 'COMPOSIO_MULTI_EXECUTE_TOOL', argumentos: {} }, /não está nas conexões/],
-    ['usar_ferramenta', { ferramenta: 'GOOGLEDRIVE_FIND_FILE', argumentos: {} }, /não está nas conexões/], // app sem conta liberada
+    ['usar_ferramenta', { ferramenta: 'GOOGLEDRIVE_FIND_FILE', argumentos: {} }, /não está nas conexões/], // app without released account
     ['usar_ferramenta', { ferramenta: 'GMAIL_SEND_EMAIL', argumentos: {} }, /não está nas conexões/],
     ['usar_ferramenta', { ferramenta: 'GMAIL_FETCH_EMAILS', argumentos: [] }, /argumentos/],
     ['usar_ferramenta', null, /ferramenta/],
@@ -357,7 +357,7 @@ test('modo busca: nada fora da lista da entrada, nem executor, nem a tool direta
     assert.equal(r.result.isError, true, name); assert.match(r.result.content[0].text, erro);
   }
   assert.equal(chamadas.filter(c => c.name === 'COMPOSIO_MULTI_EXECUTE_TOOL').length, 0);
-  assert.ok(chamadas.length - antes <= 1); // no máximo a busca das definições
+  assert.ok(chamadas.length - antes <= 1); // at most the definitions fetch
 });
 
 test('sem o modo busca o protocolo segue o de antes: uma tool por ação, sem instrução', async () => {

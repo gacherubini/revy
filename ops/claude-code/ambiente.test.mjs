@@ -34,7 +34,7 @@ test('ambienteLivre: passa tudo, menos chave de API', () => {
   for (const k of ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'CLAUDE_API_KEY', 'CLAUDE_CODE_OAUTH_TOKEN_API_KEY', 'SEM_VALOR']) assert.equal(Object.hasOwn(e, k), false, k);
 });
 
-// Revisão final, M9: cada processo do painel deixava uma cc-gh-vazio-* no /tmp. Agora ela sai no `exit`.
+// Final review, M9: each dashboard process left a cc-gh-vazio-* in /tmp. Now it leaves on `exit`.
 test('pastaGhVazia: a mesma pasta no processo, e ela some quando o processo termina', () => {
   const modulo = new URL('./ambiente.mjs', import.meta.url).href;
   const codigo = `const m = await import(${JSON.stringify(modulo)}); const a = m.pastaGhVazia(); if (a !== m.pastaGhVazia()) process.exit(2); console.log(a);`;
@@ -82,13 +82,13 @@ test('somarConfigGit: acrescenta as entradas depois das que já existem, sem sob
   assert.equal(com.GIT_CONFIG_KEY_0, 'a.b'); assert.equal(com.GIT_CONFIG_VALUE_1, 'y');
   assert.equal(com.GIT_CONFIG_KEY_2, 'safe.bareRepository'); assert.equal(com.GIT_CONFIG_VALUE_2, 'explicit');
   for (const ruim of ['-1', 'x', '1.5']) assert.throws(() => somarConfigGit({ GIT_CONFIG_COUNT: ruim }, [['a.b', 'c']]), /GIT_CONFIG_COUNT/);
-  // o git lê de verdade a entrada somada
+  // git really reads the added entry
   const r = execFileSync('git', ['config', '--get', 'safe.bareRepository'], { env: { ...process.env, ...com }, encoding: 'utf8' });
   assert.equal(r.trim(), 'explicit');
 });
 
-// Guarda: todo ambiente que este módulo monta para o `claude` leva a compactação dos 400 mil. Um construtor novo (ambienteXxx)
-// cai aqui sozinho; se ele não levar a variável, o teste falha.
+// Guard: every environment this module builds for `claude` carries the 400 thousand compaction. A new builder (ambienteXxx)
+// falls here by itself; if it lacks the variable, the test fails.
 test('todo construtor de ambiente do claude leva CLAUDE_CODE_AUTO_COMPACT_WINDOW da constante única', () => {
   const construtores = Object.entries(ambientes).filter(([nome, f]) => /^ambiente[A-Z]/.test(nome) && typeof f === 'function');
   assert.deepEqual(construtores.map(([n]) => n).sort(), ['ambienteDoFilho', 'ambienteLivre', 'ambienteRestrito']);

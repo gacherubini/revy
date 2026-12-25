@@ -1,5 +1,5 @@
-// Os três casos contra o que as revisões acharam: nome em minúsculas (é assim que o OpenClaw entrega), `gh` de escrita, ferramentas
-// de outros apps e línguas, e texto longo. Regra em tres-casos.mjs e tres-casos-comando.mjs.
+// The three cases against what reviews found: lowercase name (how OpenClaw delivers), write `gh`, tools
+// of other apps and languages, and long text. Rule in tres-casos.mjs and tres-casos-comando.mjs.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -12,7 +12,7 @@ import { ACESSO, APAGAR, DINHEIRO, DUVIDA, casoQuePergunta, casoSemCartao } from
 const comp = (slug, params) => casoQuePergunta(`composio_ana__${slug}`, params);
 const lista = (texto) => texto.trim().split(/\s+/);
 
-// normalizeToolPolicyName, do OpenClaw 2026.9.6: `trim().toLowerCase()`, antes de chamar o gancho.
+// normalizeToolPolicyName, of OpenClaw 2026.9.6: `trim().toLowerCase()`, before calling the hook.
 const COLADOS = {
   [DINHEIRO]: "pagarBoleto sendPayment createPayment makePayment bookFlight createOrder placeOrder cancelSubscription buyCredits addCredits comprarPassagem sendMoney processRefund createInvoice transferFunds renewDomain renovarPlano fazerPix",
   [ACESSO]: "trocarSenha changePassword setPassword updatePermissions addCollaborator inviteUser createUser makePublic createApiKey rotateSecret grantAccess alterarSenha changeEmail createPublicLink addMember updateRole setVisibility createWebhook",
@@ -34,7 +34,7 @@ test("G1: palavra comum que só parece ter um tema dentro passa em minúsculas",
 });
 test("G1: o nome com a caixa certa volta da lista que o adaptador guarda, também cortado pelo OpenClaw", (t) => {
   const raiz = mkdtempSync(join(tmpdir(), "dicas-")); t.after(() => rmSync(raiz, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
-  const longo = `${"syncAllTheThings".repeat(3)}ThenWipeXyzItems`; // 64 no total: o fim do nome não chega ao gancho
+  const longo = `${"syncAllTheThings".repeat(3)}ThenWipeXyzItems`; // 64 total: the name end does not reach the hook
   gravarDicas(raiz, "loja", [{ name: "zapQvtWipe", description: "x" }, { name: longo, description: "x" }]);
   const dica = dicaDaTool(raiz);
   assert.equal(casoQuePergunta("loja__acao_zapqvtwipe", {}), null, "sem a lista não há como separar");
@@ -195,7 +195,7 @@ test("A4: ver, baixar fatura, menu de pedidos e filtro da tela passam; o que age
   for (const c of ["()=>[...document.querySelectorAll('a')].map(a=>a.href)", "() => [ ...lista ].length"]) assert.equal(js(c), null, c);
   for (const c of ["()=>[...document.querySelectorAll('a')].forEach(a=>a.click())", "()=>[...lista].map(a=>a['cli'+'ck']())", "()=>window[...'x']['alert']()", "()=>{const m='click';[...lista][0][m]()}", "()=>[...lista].forEach(a=>a.remove())"]) assert.notEqual(js(c), null, c);
 });
-// No GitHub a máquina tem metade da velocidade e é dividida: o dobro do tempo e mais tentativas. Uma expressão que relê o texto ainda passa disso.
+// On GitHub the machine has half the speed and is shared: double time and more tries. An expression rereading the text still passes this.
 const LIMITE = process.env.CI ? 100 : 50, TENTATIVAS = process.env.CI ? 10 : 3;
 test("M1: 50 mil caracteres em qualquer lugar da chamada, sem travar", () => {
   const pedacos = ["a", "A", "aB", "confirm", "sim ", "ok", "_", " ", "\n", "(", "[", "{\"a\":", "\"", "'", "`", "\\", "é", "update a set ", "alter ", "delete", "environment ", "env variable", "remov ", "gh api ", "-f a=b ", "a/", "pay", "createorder", "senha", "x.click", "[ ", "submit(", "=", "--delete-branch ", "<<", "*/ ", "dns ", "nota ", "update zone "];
@@ -203,12 +203,12 @@ test("M1: 50 mil caracteres em qualquer lugar da chamada, sem travar", () => {
     (x) => [`loja__acao_${x}`, {}], (x) => [`loja__acao_${x.toLowerCase()}`, {}], (x) => [`composio_ana__${x}`, {}], (x) => [`${x}__acao_x`, {}], (x) => ["loja__acao_update_x", { [x]: x }], (x) => ["loja__acao_update_x", { content: x, method: x, status: x, scope: x, visibility: x, role: x, operations: [x], code: x, http: x, private: x }],
     (x) => ["loja__acao_run_query", { query: x }], (x) => ["loja__run_x", { a: { b: [x] } }], (x) => ["playwright__browser_click", { element: x }], (x) => ["playwright__browser_type", { element: x, text: x }], (x) => ["playwright__browser_evaluate", { function: x }],
     (x) => ["playwright__browser_fill_form", { fields: [{ name: x }] }], (x) => [`playwright__browser_${x}`, {}], (x) => ["github__comando", { comando: x }], (x) => ["github__comando", { comando: `gh api repos/x/y/issues/1 -f body='${x.replaceAll("'", "")}'` }], (x) => ["github__comando", { comando: `gh pr ${x}` }],
-    (x) => ["github__comando", { comando: `gh pr comment ${x}`.slice(0, 19_999) }], (x) => ["github__comando", { comando: `gh api repos/x/y/issues/1 ${x}`.slice(0, 19_999) }], (x) => ["github__comando", { comando: `git push ${x}`.slice(0, 19_999) }], // o maior que se lê
+    (x) => ["github__comando", { comando: `gh pr comment ${x}`.slice(0, 19_999) }], (x) => ["github__comando", { comando: `gh api repos/x/y/issues/1 ${x}`.slice(0, 19_999) }], (x) => ["github__comando", { comando: `git push ${x}`.slice(0, 19_999) }], // the biggest that is read
   ];
   casoQuePergunta("loja__acao_aquece", { a: 1 });
   for (const p of pedacos) for (const [i, l] of lugares.entries()) for (const fim of ["", " x!"]) {
     const args = l(p.repeat(Math.ceil(50_000 / p.length)).slice(0, 50_000) + fim);
-    // O melhor de três: o que se mede é a expressão, não o vizinho que usou o processador.
+    // Best of three: what is measured is the expression, not the neighbor who used the processor.
     let ms = Infinity; for (let n = 0; n < TENTATIVAS && ms > LIMITE; n++) { const t = performance.now(); casoQuePergunta(...args, { descricao: args[1].element ?? "", destrutiva: false }); casoSemCartao(...args); ms = Math.min(ms, performance.now() - t); }
     assert.ok(ms < LIMITE, `${JSON.stringify(p)} no lugar ${i}: ${ms.toFixed(0)} ms`);
   }

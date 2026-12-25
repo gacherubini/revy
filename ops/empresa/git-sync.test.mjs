@@ -10,10 +10,10 @@ import { acharSegredos, brainNoGithub, donoDoCaminho, sync } from "./git-sync.mj
 const AQUI = dirname(fileURLToPath(import.meta.url));
 const SCRIPT = join(AQUI, "git-sync.mjs");
 const GITATTRIBUTES = readFileSync(resolve(AQUI, "../../.gitattributes"), "utf8");
-// A identidade do dono (config/identidade-git.json): todo commit do sync sai com ela, como autor e como committer.
+// Owner identity (config/identidade-git.json): every sync commit goes with it, as author and committer.
 const DONO = { nome: "dono-teste", email: "dono@exemplo.invalid" };
 const COMO_DONO = `${DONO.nome} <${DONO.email}>|${DONO.nome} <${DONO.email}>`;
-// Montado em pedaços para o arquivo de teste não parecer conter um segredo.
+// Assembled in pieces so the test file does not seem to contain a secret.
 const TOKEN_FALSO = "gh" + "p_" + "a1B2".repeat(9);
 
 function git(cwd, ...args) {
@@ -33,8 +33,8 @@ function clonar(remoto, destino) {
   return destino;
 }
 
-// Um remoto vazio, o clone do PC do brain e um segundo clone para simular
-// alguém mexendo no repo por fora.
+// An empty remote, the brain PC clone and a second clone to simulate
+// someone touching repo from outside.
 function montar({ comIdentidade = true } = {}) {
   const base = mkdtempSync(join(tmpdir(), "sync-"));
   const remoto = join(base, "remoto.git");
@@ -292,7 +292,7 @@ test("conflito: trabalho local preservado, alerta, e o timer segue funcionando",
   assert.equal(existsSync(join(pc, ".git/rebase-merge")), false);
   assert.match(git(remoto, "show", "main:RULES.md"), /Regra de fora/);
 
-  // Rodada seguinte: mesmo conflito, mas o trabalho novo ainda é commitado.
+  // Next round: same conflict, but new work still committed.
   escrever(pc, "privado/ana/MEMORY.md", "ana\n");
   const r2 = sync({ raiz: pc });
   assert.equal(r2.status, "conflito");

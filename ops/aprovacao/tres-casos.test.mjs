@@ -1,5 +1,5 @@
-// O que o agente que age sozinho ainda pergunta: dinheiro, apagar de vez, senha e acesso. Regra em tres-casos.mjs. Nomes reais da
-// Composio (os da nossa instalação e os de apps comuns) e um MCP inventado, sem lista de ferramentas no código.
+// What an agent acting alone still asks: money, permanent delete, password and access. Rule in tres-casos.mjs. Real Composio
+// names (our installation's and common apps') and an invented MCP, without tool list in code.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ehLeituraComposio } from "./aprovacao.mjs";
@@ -9,7 +9,7 @@ const comp = (slug, params, dica) => casoQuePergunta(`composio_ana__${slug}`, pa
 const mcp = (nome, params, dica) => casoQuePergunta(`zq__acao_${nome}`, params, dica);
 const todos = (esperado, casos) => { for (const [quem, caso, params] of casos) assert.equal(quem(caso, params), esperado, `${caso} ${JSON.stringify(params ?? {})}`); };
 
-// As 121 ações de escrita que a nossa Composio oferece (dez 2026). O que muda de lado aqui é decisão, não acidente.
+// The 121 write actions our Composio offers (Dec 2026). What changes side here is a decision, not an accident.
 const PEDEM = {
   [ACESSO]: "FIGMA_CREATE_A_WEBHOOK FIGMA_UPDATE_A_WEBHOOK GOOGLECALENDAR_ACL_INSERT GOOGLEDRIVE_ADD_FILE_SHARING_PREFERENCE GOOGLEDRIVE_CREATE_PERMISSION GOOGLEDRIVE_UPDATE_PERMISSION",
   [APAGAR]: "FIGMA_CREATE_MODIFY_DELETE_VARIABLES FIGMA_DELETE_A_COMMENT FIGMA_DELETE_A_WEBHOOK FIGMA_DELETE_DEV_RESOURCE GMAIL_BATCH_DELETE_MESSAGES GMAIL_DELETE_DRAFT GMAIL_DELETE_FILTER GMAIL_DELETE_LABEL GMAIL_DELETE_THREAD GOOGLECALENDAR_DELETE_EVENT GOOGLECALENDAR_UPDATE_EVENT GOOGLEDRIVE_DELETE_PERMISSION GOOGLEDRIVE_DELETE_REPLY GOOGLEDRIVE_EMPTY_TRASH GOOGLEDRIVE_GOOGLE_DRIVE_DELETE_FOLDER_OR_FILE_ACTION GOOGLESHEETS_CLEAR_VALUES GOOGLESHEETS_DELETE_DIMENSION GOOGLESHEETS_SPREADSHEETS_VALUES_BATCH_CLEAR LINKEDIN_DELETE_LINKED_IN_POST LINKEDIN_DELETE_POST LINKEDIN_DELETE_UGC_POST",
@@ -82,7 +82,7 @@ test("apagar de vez pede, também por edição", () => todos(APAGAR, [
   [comp, "GITHUB_MERGE_A_PULL_REQUEST", { delete_branch: true }],
   [comp, "GITHUB_CREATE_OR_UPDATE_FILE_CONTENTS", { path: "a", content: "" }],
   [comp, "GOOGLECALENDAR_PATCH_EVENT", { event_id: "e", attendees: [] }], [comp, "GOOGLECALENDAR_PATCH_EVENT", { event_id: "e", status: "cancelled" }],
-  [comp, "GOOGLECALENDAR_UPDATE_EVENT", { event_id: "e", start_datetime: "x" }], // troca o evento inteiro e tira os convidados
+  [comp, "GOOGLECALENDAR_UPDATE_EVENT", { event_id: "e", start_datetime: "x" }], // replaces the whole event and removes guests
   [comp, "GOOGLECALENDAR_BATCH_EVENTS", { operations: [{ method: "delete", event_id: "e" }] }],
   [comp, "GOOGLESHEETS_VALUES_UPDATE", { range: "A1:Z999", values: [[""], [" ", null]] }],
   [comp, "GOOGLESHEETS_BATCH_UPDATE", { requests: [{ deleteSheet: { sheetId: 1 } }] }], [comp, "GOOGLESHEETS_BATCH_UPDATE", { requests: [{ updateCells: { range: {}, fields: "*" } }] }],
@@ -99,7 +99,7 @@ test("senha, acesso e visibilidade pedem", () => todos(ACESSO, [
   [comp, "GITHUB_ADD_A_REPOSITORY_COLLABORATOR", {}], [comp, "GITHUB_CREATE_OR_UPDATE_A_REPOSITORY_SECRET", {}], [comp, "GITHUB_UPDATE_BRANCH_PROTECTION", {}],
   [comp, "GITHUB_CREATE_A_REPOSITORY_RULESET", {}], [comp, "GITHUB_CREATE_A_REPOSITORY_WEBHOOK", {}], [comp, "GITHUB_CREATE_A_DEPLOY_KEY", {}],
   [comp, "GITHUB_UPDATE_A_REPOSITORY", { private: true }], [comp, "GITHUB_UPDATE_A_REPOSITORY", { visibility: "public" }],
-  [comp, "GITHUB_CREATE_A_REPOSITORY_FOR_THE_AUTHENTICATED_USER", { name: "z" }], // sem `private: true`, nasce público
+  [comp, "GITHUB_CREATE_A_REPOSITORY_FOR_THE_AUTHENTICATED_USER", { name: "z" }], // without `private: true`, born public
   [comp, "SLACK_INVITE_USERS_TO_A_SLACK_CHANNEL", {}], [comp, "GMAIL_CREATE_FILTER", { action: { forward: "mau@x.com" } }],
   [comp, "GOOGLEDRIVE_CREATE_FILE", { name: "x", permissions: [{ role: "reader", type: "anyone" }] }], [comp, "GOOGLECALENDAR_PATCH_EVENT", { event_id: "e", anyone_can_add_self: true }],
   [comp, "GOOGLECALENDAR_CREATE_EVENT", { visibility: "public" }], [comp, "SLACK_CREATE_USER_GROUP_MEMBERS", {}],

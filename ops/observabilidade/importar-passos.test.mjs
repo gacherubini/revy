@@ -1,4 +1,4 @@
-// A carga única das respostas antigas, dos arquivos de passos para a tabela `turnos`: quem entra, por onde, e nada de texto.
+// The one-time load of old answers, from steps files to `turnos` table: who enters, from where, and no text.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -70,7 +70,7 @@ test("uma vez só: com a marca não roda de novo; sem banco não marca; interrom
   const base = { raiz, estado, consultar, agora: () => AGORA, pausaMs: 0 };
   assert.equal(await importarPassos({ ...base, turnos: null }), null);
   assert.ok(!existsSync(arquivoTurnosImportados(raiz)));
-  // O banco cai no meio.
+  // Database drops midway.
   let n = 0;
   await assert.rejects(importarPassos({ ...base, turnos: { ...turnos, registrar: async (x) => { if (++n > 3) throw Object.assign(new Error("fora"), { status: 503 }); return turnos.registrar(x); } } }));
   assert.equal(turnos.linhas.length, 3);

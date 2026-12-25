@@ -15,7 +15,7 @@ import { arquivoCronsLog, arquivoPessoas } from "../comum/caminhos.mjs";
 const AGORA = Date.parse("2026-10-10T15:00:00Z");
 const MIN = 60 * 1000;
 
-// Uma pasta com git e a batida do timer `haMin` minutos atrás (null: o timer nunca rodou).
+// A folder with git and timer beat `haMin` minutes ago (null: timer never ran).
 function raiz(haMin = 1) {
   const r = mkdtempSync(join(tmpdir(), "vigia-"));
   execFileSync("git", ["init", "-q", r]);
@@ -118,7 +118,7 @@ test("resumo traz só contagens das últimas 24 horas", () => {
   assert.equal(comProblema[0], "PROBLEMAS AGORA: 1");
 });
 
-// Uma pasta de destino com um backup gravado `haHoras` atrás (null: pasta vazia).
+// A destination folder with backup written `haHoras` ago (null: empty folder).
 function destinoComBackup(haHoras) {
   const d = mkdtempSync(join(tmpdir(), "vigia-backup-"));
   if (haHoras !== null) {
@@ -179,7 +179,7 @@ test("o texto do alerta não cita email nem WhatsApp", async () => {
   assert.doesNotMatch(textos[0], /email|whatsapp/i);
 });
 
-// Log do gateway como o servico.mjs grava: marca "--- <iso> gateway" a cada subida, linhas com cor ANSI.
+// Gateway log as servico.mjs writes: mark "--- <iso> gateway" each start, lines with ANSI color.
 const cor = (t) => `\x1b[90m2026-11-11T16:07:55.818-03:00\x1b[39m \x1b[33m${t}\x1b[39m`;
 const TRAVADO = cor('[state/agent-admission] agent database remains degraded agentId=gustavo paths=["/x/agents/gustavo/agent/openclaw-agent.sqlite"] reason="prepared model runtime publication was superseded"');
 const TRAVADO_DE_NOVO = cor("[plugins] memory-core: standing intent maintenance failed: AgentDatabaseAdmissionError: Agent rita (/x/agents/rita/agent/openclaw-agent.sqlite): prepared model runtime publication was superseded");
@@ -208,7 +208,7 @@ test("agente travado: reinicia o gateway na hora, no máximo uma vez a cada 30 m
   assert.equal(reinicios.length, 1);
   assert.deepEqual(primeira.reinicio, { agentes: ["gustavo"], subiu: true });
   assert.deepEqual(enviados, []);
-  // Voltou travado depois da subida: não reinicia de novo antes dos 30 min, mas avisa (pelo alertar, não por email direto).
+  // Back stuck after start: does not restart again before 30 min, but warns (by alertar, not direct email).
   await rodadaDoVigia({ raiz: r, agora: AGORA + 5 * MIN, buscar: pronto, enviar, reiniciarGateway });
   assert.equal(reinicios.length, 1);
   assert.equal(enviados.length, 1);
@@ -231,7 +231,7 @@ test("reinício que falha não derruba a rodada", async () => {
   assert.deepEqual(res.reinicio, { agentes: ["gustavo"], subiu: false });
 });
 
-// config/cliente.json quebrado: a trava dos repos só leitura desliga sem avisar; o vigia acusa e o alerta diz arquivo e campo.
+// broken config/cliente.json: read-only repos lock turns off silently; watcher reports it and alert says file and field.
 function comCliente(conteudo) {
   const r = raiz();
   mkdirSync(join(r, "config"), { recursive: true });
