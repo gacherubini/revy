@@ -149,7 +149,7 @@ function verComo(p) {
 $("pessoas").append(...PESSOAS.map((p) => { const b = el("button", "", `<b>${p.nome}</b>${p.papel}`); b.type = "button"; b.dataset.nome = p.nome; b.addEventListener("click", () => { verComo(p); tocar("enviar"); }); return b; })); verComo(PESSOAS[1]);
 /* ---- Software factory ---- */
 {
-  // O personagem pula uma vez quando a pessoa passa o mouse ou toca no quadrado.
+  // The character jumps once when the person hovers or taps the square.
   for (const li of document.querySelectorAll(".cartaz li")) {
     li.addEventListener("pointerenter", () => li.classList.add("pula"));
     li.addEventListener("animationend", () => li.classList.remove("pula"));

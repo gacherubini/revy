@@ -228,7 +228,7 @@ for (const corte of CORTES) {
     de = false;
     dizer(`corte aos ${corte} ms: ${RAPIDO_S} s e nada. Antes do corte: ${ultima}; travas: ${presas}`);
     await porQue(log);
-    try { await ate("no limite", escuta, LIMITE_S - RAPIDO_S); de = true; } catch { /* nem assim */ }
+    try { await ate("no limite", escuta, LIMITE_S - RAPIDO_S); de = true; } catch { /* not even so */ }
     lentos.push(corte);
   }
   dizer(`corte aos ${corte} ms${chegou ? " (já estava de pé)" : ""}: ${/a trava de um gateway .* foi solta/.test(doGateway().slice(log)) ? "trava solta, " : ""}${de ? `de pé em ${tempo()} s` : `não subiu em ${LIMITE_S} s`} | parou em: ${ultima} | travas: ${presas.length > 300 ? `${presas.slice(0, 300)}…` : presas}`);

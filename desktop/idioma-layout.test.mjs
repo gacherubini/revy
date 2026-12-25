@@ -49,7 +49,7 @@ test("first screen: English switches whole screen at once, tells app and holds a
 
 test("keyboard: focus starts on mode choice, language one a Tab before, arrows switch", { skip: !CHROME, timeout: 60000 }, async (t) => {
   const { p, pedidos, opcao } = await abrir(t, "modo", { idioma: "en" });
-  await p.waitForFunction(() => document.activeElement?.dataset.modo === "local"); // o autofocus vem com o primeiro quadro, que pode atrasar
+  await p.waitForFunction(() => document.activeElement?.dataset.modo === "local"); // autofocus comes with the first frame, which may be late
   await p.keyboard.press("Shift+Tab");
   assert.ok(await opcao("English").evaluate((e) => e === document.activeElement));
   assert.equal(await p.locator(".idioma :focus-visible + span").evaluate((e) => getComputedStyle(e).outlineStyle), "solid");
