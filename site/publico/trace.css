@@ -1,5 +1,5 @@
-/* Trace do turno (trace-janela.mjs) e a pílula de Memória da resposta. Monocromático: barra clara é o modelo, cinza a
-   ferramenta, hachura a espera; cor só para estado (vermelho falhou, âmbar "Mais lento"), sempre com texto. */
+/* Turn Trace (trace-janela.mjs) and the reply Memory pill. Monochrome: light bar is model, gray
+   tool, hatch wait; color only for state (red failed, amber "Slowest"), always with text. */
 dialog.tr{--tr-nome:340px;--tr-linha:34px;--tr-folga:132px;position:fixed;inset:0;margin:max(32px,9vh) auto auto;width:min(1080px,calc(100vw - 48px));max-width:none;height:fit-content;max-height:calc(100dvh - max(32px,9vh) - 32px);padding:0;border:0;background:none;color:var(--ink);font:500 13px/1.4 var(--font-body);overflow:visible}
 dialog.tr::backdrop{background:color-mix(in srgb,var(--bg) 55%,transparent);backdrop-filter:blur(3px)}
 dialog.tr[open]{animation:tr-entra .22s var(--ease)}
@@ -7,7 +7,7 @@ dialog.tr[open]{animation:tr-entra .22s var(--ease)}
 .tr svg{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 .tr-caixa{display:flex;flex-direction:column;max-height:calc(100dvh - max(32px,9vh) - 32px);border:1px solid var(--line);border-radius:16px;background:color-mix(in srgb,var(--surface) 90%,transparent);backdrop-filter:blur(18px) saturate(120%);box-shadow:var(--shadow-2);overflow:hidden}
 
-/* topo: título, busca e fechar */
+/* top: title, search and close */
 .tr-topo{display:flex;align-items:center;gap:12px;padding:14px 14px 12px 20px}
 .tr-topo h2{flex:1;margin:0;font:650 17px/1.2 var(--font-display);letter-spacing:-.025em}
 .tr-busca{display:flex;align-items:center;gap:8px;flex:0 1 300px;height:36px;padding:0 6px 0 10px;border:1px solid var(--line);border-radius:8px;background:var(--raised);color:var(--text-muted);cursor:text}
@@ -21,7 +21,7 @@ dialog.tr[open]{animation:tr-entra .22s var(--ease)}
 .tr-fechar:hover{background:var(--hover);color:var(--ink)}
 .tr button:focus-visible,.tr-busca:has(input:focus-visible){outline:2px solid var(--gelo);outline-offset:1px;box-shadow:none}
 
-/* faixa de números */
+/* numbers strip */
 .tr-numeros{display:flex;flex:none;margin:0;padding:2px 8px 16px 4px;border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none}
 .tr-num{flex:none;padding:2px 16px;border-left:1px solid var(--line)}
 .tr-num:first-child{border-left:0}
@@ -30,9 +30,9 @@ dialog.tr[open]{animation:tr-entra .22s var(--ease)}
 .tr-num.alerta dd{color:var(--error)}
 .tr-curto{display:none}
 
-/* a tabela: nome à esquerda, linha do tempo à direita */
+/* the table: name on left, timeline on right */
 .tr-rola{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;container-type:inline-size}
-/* o respiro de cima separa a faixa de números do cabeçalho; rolando, o cabeçalho gruda no topo e ele some */
+/* the top breathing room separates the numbers strip from the header; scrolling, the header sticks on top and it vanishes */
 .tr-tabela{min-width:640px;padding:10px 0 8px}
 .tr-cab,.tr-mae,.tr-linha{display:grid;grid-template-columns:var(--tr-nome) minmax(0,1fr);align-items:center;min-height:var(--tr-linha)}
 .tr-cab{position:sticky;top:0;z-index:2;min-height:30px;border-bottom:1px solid var(--line);background:var(--surface);color:var(--text-muted);font-size:12px}
@@ -53,7 +53,7 @@ dialog.tr[open]{animation:tr-entra .22s var(--ease)}
 .tr-icone.falhou{background:color-mix(in srgb,var(--error) 14%,transparent);color:var(--error)}
 .tr-icone.falhou svg{stroke-width:2.2}
 
-/* a linha do agente (o turno inteiro) */
+/* the agent line (the whole turn) */
 .tr-mae{min-height:44px;border-bottom:1px solid color-mix(in srgb,var(--line) 60%,transparent)}
 .tr-abre{width:100%;margin:0;padding-left:8px;border:0;background:none;color:var(--ink);font:650 13px var(--font-body);text-align:left;cursor:pointer}
 .tr-abre:hover{background:color-mix(in srgb,var(--hover) 50%,transparent)}
@@ -64,21 +64,21 @@ dialog.tr[open]{animation:tr-entra .22s var(--ease)}
 .tr-turno i{position:absolute;top:3px;bottom:3px;min-width:2px;border-radius:2px}
 .tr-mae .tr-tempo{color:var(--ink);font-weight:600}
 
-/* cada passo */
+/* each step */
 .tr-filhos{margin:0;padding:4px 0 0;list-style:none}
 .tr-filhos[hidden],.tr-linha[hidden]{display:none}
 .tr-linha{grid-template-rows:minmax(var(--tr-linha),auto)}
 .tr-linha.com-detalhe{grid-template-rows:minmax(44px,auto)}
 .tr-linha .tr-nome{padding-left:44px;background:none;color:var(--ink)}
 .tr-linha.com-detalhe .tr-nome{padding-top:5px;padding-bottom:5px}
-/* passo que abre: o nome é um botão; a seta fica no recuo, à esquerda do ícone */
+/* a step that opens: the name is a button; the arrow is in the indent, left of the icon */
 .tr-linha.abre{cursor:pointer}
 .tr-linha .tr-passo{width:100%;margin:0;padding-left:24px;border:0;border-radius:0;font:inherit;text-align:left;cursor:pointer}
 .tr .tr-passo:focus-visible{outline-offset:-2px}
 .tr-passo .tr-seta{transform:rotate(-90deg)}
 .tr-passo[aria-expanded=true] .tr-seta{transform:none}
 .tr-linha.aberta{background:color-mix(in srgb,var(--hover) 35%,transparent)}
-/* o bloco aberto: o detalhe inteiro e a saída, preso à esquerda da área visível (no celular a tabela rola de lado) */
+/* the open block: whole detail and output, stuck to the left of the visible area (on phone the table scrolls sideways) */
 .tr-det{grid-column:1/-1;position:sticky;left:0;box-sizing:border-box;width:100cqi;max-width:100%;padding:2px 20px 14px 44px;cursor:auto}
 .tr-det[hidden]{display:none}
 .tr-det-titulo{margin:8px 0 5px;color:var(--text-muted);font:600 11px var(--font-mono);letter-spacing:.06em;text-transform:uppercase}
@@ -95,20 +95,20 @@ dialog.tr[open]{animation:tr-entra .22s var(--ease)}
 .tr-lento{padding:1px 7px;border-radius:99px;background:color-mix(in srgb,var(--warn) 16%,transparent);color:var(--warn);font:700 11px var(--font-body);letter-spacing:0}
 .tr-vazio{margin:0;padding:18px 20px;color:var(--text-muted)}
 
-/* as cores das barras: as mesmas na linha do agente, na tabela e na legenda */
+/* bar colors: the same on the agent line, table and legend */
 .tr-barra.modelo,.tr-turno i.modelo,.tr-leg i.modelo{background:color-mix(in srgb,var(--text) 13%,var(--surface));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--text) 32%,transparent)}
 .tr-barra.ferramenta,.tr-turno i.ferramenta,.tr-leg i.ferramenta{background:color-mix(in srgb,var(--text) 52%,var(--surface))}
 .tr-barra.espera,.tr-turno i.espera,.tr-leg i.espera{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--text) 38%,transparent) 0 2px,transparent 2px 5px);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--text) 30%,transparent)}
 .tr-barra.falhou,.tr-turno i.falhou,.tr-leg i.falhou{background:var(--error)}
 
-/* rodapé: legenda e, quando falta medição, o que falta */
+/* footer: legend and, when measure is missing, what is missing */
 .tr-pe{display:flex;flex-wrap:wrap;align-items:center;gap:6px 20px;padding:12px 20px 14px;border-top:1px solid var(--line);color:var(--text-muted);font-size:12px}
 .tr-legenda{display:flex;flex-wrap:wrap;gap:6px 16px}
 .tr-leg{display:inline-flex;align-items:center;gap:7px}
 .tr-leg i{width:18px;height:9px;border-radius:2px}
 .tr-nota{flex:1 1 260px;text-align:right}
 
-/* celular: folha inferior; a faixa de números e a tabela rolam de lado, o nome do passo fica parado */
+/* phone: bottom sheet; numbers strip and table scroll sideways, step name stays put */
 @media(max-width:760px){
   dialog.tr{--tr-nome:148px;inset:auto 0 0;margin:0;width:100%;max-height:90dvh}
   dialog.tr[open]{animation:tr-sobe .26s var(--ease)}
@@ -119,7 +119,7 @@ dialog.tr[open]{animation:tr-entra .22s var(--ease)}
   .tr-busca{order:3;flex:1 1 100%;height:40px}
   .tr-busca kbd{display:none}
   .tr-fechar{width:44px;height:44px}
-  /* os números em quatro colunas, todos à vista, com o rótulo curto (o longo fica para o leitor de tela) */
+  /* numbers in four columns, all in view, with short label (the long one is for screen reader) */
   .tr-numeros{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 0;padding:0 6px 14px 2px}
   .tr-num{padding:0 0 0 14px;border-left:0}
   .tr-num dd{font-size:14px}
@@ -130,9 +130,9 @@ dialog.tr[open]{animation:tr-entra .22s var(--ease)}
   .tr-cab .tr-nome{background:var(--surface)}
   .tr-linha{min-height:44px}
   .tr-linha .tr-nome{gap:7px;padding-left:12px;background:var(--surface)}
-  /* o nome fica parado e opaco por cima da linha do tempo que rola: o tom da linha aberta vai nele já misturado */
+  /* the name stays put and opaque over the scrolling timeline: the open line tone goes on it already mixed */
   .tr-linha.aberta .tr-nome,.tr-linha:hover .tr-nome{background:color-mix(in srgb,var(--hover) 35%,var(--surface))}
-  /* 148px não dão para o comando: ele aparece no bloco aberto, que ocupa a largura da folha */
+  /* 148px do not fit the command: it appears in the open block, which takes the sheet width */
   .tr-detalhe,.tr-passo .tr-seta{display:none}
   .tr-linha.com-detalhe{grid-template-rows:minmax(44px,auto)}
   .tr-linha.com-detalhe .tr-nome{padding-top:0;padding-bottom:0}
@@ -144,15 +144,15 @@ dialog.tr[open]{animation:tr-entra .22s var(--ease)}
 }
 @media (prefers-reduced-motion:reduce){dialog.tr[open]{animation:none}.tr-seta{transition:none}}
 
-/* o botão Trace no cartão da resposta */
+/* the Trace button on the reply card */
 .cv-cartao-trace{flex:none;display:inline-flex;align-items:center;gap:5px;min-height:0;height:28px;border:1px solid var(--line);background:var(--raised);color:var(--ink);border-radius:8px;padding:0 9px;font:600 12px var(--font-body);cursor:pointer}
 .cv-cartao-trace span{line-height:1}
-/* estreito: só o ícone (o nome fica no aria-label), para a frase do cartão caber */
+/* narrow: only the icon (name in aria-label), so the card sentence fits */
 @media(max-width:520px){.cv-cartao-trace{width:32px;padding:0;justify-content:center}.cv-cartao-trace span{display:none}}
 .cv-cartao-trace svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round}
 .cv-cartao-trace:hover{border-color:var(--line-forte)}
 
-/* Memória: a pílula recolhida embaixo da resposta, com os fatos que o agente salvou no turno */
+/* Memory: the collapsed pill below the reply, with the facts the agent saved in the turn */
 .cv-memoria{margin-top:10px;max-width:min(520px,100%)}
 .cv-memoria>summary{display:inline-flex;align-items:center;gap:7px;min-height:30px;padding:0 10px 0 9px;border:1px solid var(--line);border-radius:99px;background:var(--surface);color:var(--text-muted);font:600 12.5px var(--font-body);list-style:none;cursor:pointer}
 .cv-memoria>summary::-webkit-details-marker{display:none}

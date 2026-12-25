@@ -1,4 +1,4 @@
-/* Configurações: o placar, os passos do assistente e o resumo. O resto vem do CSS do painel (painel.css, conexoes.css). */
+/* Settings: the score, wizard steps and summary. The rest comes from dashboard CSS (painel.css, conexoes.css). */
 .cx .loja-cabeca{margin-bottom:22px}
 .cx .cx-topo{display:flex;align-items:center;gap:10px 28px;flex-wrap:wrap}
 .cx .cx-placar{display:flex;align-items:center;gap:14px;margin:6px 0 0}
@@ -6,7 +6,7 @@
 .cx-barra{flex:1;min-width:140px;max-width:none;height:6px;border-radius:99px;background:color-mix(in srgb,var(--text) 10%,transparent);overflow:hidden}
 .cx-barra i{display:block;height:100%;width:var(--p,0%);background:var(--ok);border-radius:inherit;transition:width .3s}
 
-/* Assistente: a lista de passos à esquerda, um passo por vez à direita. */
+/* Wizard: step list on the left, one step at a time on the right. */
 .cx-wiz{display:grid;grid-template-columns:230px minmax(0,1fr);gap:28px;align-items:start}
 .cx-wiz[hidden]{display:none}
 .cx-passos ol{list-style:none;margin:0;padding:0;display:grid;gap:2px}
@@ -45,7 +45,7 @@
 .cx-conta-li .cx-uso{grid-column:2/4;display:flex;align-items:center;gap:10px;font-size:13px;color:var(--muted)}
 .cx-conta-li .cx-uso .cx-barra{max-width:180px;min-width:80px}
 .cx-conta-li .ponto{--c:var(--ok)}
-/* O login aberto ocupa a linha inteira da conta, embaixo do nome e do estado. */
+/* An open login takes the whole account line, below name and state. */
 .cx-conta-li .cx-conta-login{grid-column:1/-1;margin-top:8px}
 .cx-conta-li input{min-height:36px;border:1px solid var(--line);border-radius:8px;padding:0 10px;background:var(--surface);color:var(--ink);font:500 15px Manrope,system-ui,sans-serif;width:min(200px,100%)}
 .cx-conta-li .acao{min-height:36px;font-size:13px;padding:6px 10px}
@@ -53,7 +53,7 @@
 .cx-mais{justify-self:start}
 .cx-sub{display:grid;gap:12px;padding:14px;border:1px dashed var(--line-forte);border-radius:12px}
 
-/* Código do GitHub e mensagens prontas do Telegram */
+/* GitHub code and ready Telegram messages */
 .cx-codigo{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:16px 18px;border:1px solid var(--line);border-radius:12px;background:var(--poco)}
 .cx-codigo strong{font:650 30px/1 "JetBrains Mono",ui-monospace,monospace;letter-spacing:.1em}
 .cx-codigo .acao{margin-left:auto;min-height:40px}
@@ -63,7 +63,7 @@
 #passo .catalogo-grade{grid-template-columns:minmax(0,1fr);margin:0 -12px}
 #passo .catalogo-busca{flex:none}
 
-/* Resumo: um cartão por conexão, todos iguais. O nome comprido do estado quebra, e o botão fica sempre no pé. */
+/* Summary: one card per connection, all equal. A long state name wraps, and the button always stays at the foot. */
 .cx-resumo[hidden]{display:none}
 .cx-linhas{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(max(200px,22%),1fr));gap:14px}
 .cx-linhas>li{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0;padding:18px;border:1px solid var(--line);border-radius:22px;background:var(--surface)}
@@ -91,18 +91,18 @@
 @media(prefers-reduced-motion:reduce){.cx-anel{animation:none}.cx-barra i{transition:none}}
 .cx-passo h2[tabindex]:focus{outline:0;box-shadow:none}
 
-/* O ponto de cada passo: cor pelo estado, sempre com o nome ou o texto junto. */
+/* The dot of each step: color by state, always with name or text along. */
 .cx .ponto.nada{--c:var(--line-forte)}
 .cx .ponto.ok{--c:var(--ok)}
 .cx .ponto.falta{--c:var(--warn)}
 .cx-aviso-ok{margin:0;font-size:13px;color:var(--muted)}
 .cx-indisponivel{margin:0;font-size:14px;line-height:1.6}
-/* O WhatsApp pessoal é o mesmo cartão da tela Conexões, aqui sem título e sem vidro próprio (o passo já é o vidro). */
+/* Personal WhatsApp is the same card as the Connections screen, here without title and own glass (the step is already the glass). */
 .cx-passo .wpp-secao>h2{display:none}
 .cx-passo .wpp{padding:0;border:0;background:none;box-shadow:none;backdrop-filter:none}
 #passo .app-chip img{width:100%;height:100%;object-fit:contain}
 .cx-passo .wpp-topo{display:none}
-/* O Telegram é o painel do Configurar de todo agente (telegram-conexao.mjs), aqui também sem vidro e sem cabeçalho próprio. */
+/* Telegram is the panel of every agent's Settings (telegram-conexao.mjs), here also without glass or own header. */
 .cx-passo .canal{padding:0;border:0;border-radius:0;background:none;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
 .cx-passo .canal-cab{display:none}
 .cx-passo .canal:focus-visible{outline:0}

@@ -1,18 +1,18 @@
-// Cartão de status de cada resposta do agente: estado, frase do momento e resumo, a partir dos passos do turno
-// (passos.mjs). Sem `document` aqui: conversa.js desenha. Spec: docs/superpowers/specs/2026-12-02-chat-legivel-design.md.
+// Status card of each agent reply: state, sentence of the moment and summary, from the turn steps
+// (passos.mjs). No `document` here: conversa.js draws. Spec: docs/superpowers/specs/2026-12-02-chat-legivel-design.md.
 import { tx } from './idioma.mjs';
 import { decisaoDoPasso, situacaoDaAprovacao } from './passos.mjs';
 
 export const PILULA = { trabalhando: tx('Trabalhando'), esperando: tx('Esperando você'), pronto: tx('Pronto'), erro: tx('Deu erro'), parado: tx('Parado') };
 
-// Frase do passo (a mesma dos servidores: ops/agente/passos.mjs e ops/claude-code/fluxo.mjs) -> fonte no resumo.
+// Step sentence (the same as the servers': ops/agente/passos.mjs and ops/claude-code/fluxo.mjs) -> source in the summary.
 const FONTES = {
   'Olhando a agenda': tx('agenda'), 'Mexendo na agenda': tx('agenda'),
   'Lendo o e-mail': tx('e-mail'), 'Mandando o e-mail': tx('e-mail'),
   'Olhando o GitHub': 'GitHub', 'Mexendo no GitHub': 'GitHub',
   'Olhando o Linear': tx('Linear'),
   'Olhando o LinkedIn': 'LinkedIn',
-  // WhatsApp pessoal (ops/conexoes/whatsapp-pessoal/rastro.mjs): sem estar aqui, a linha virava "Trabalhando" com o rótulo em mono.
+  // Personal WhatsApp (ops/conexoes/whatsapp-pessoal/rastro.mjs): without being here, the line became "Working" with the label in monospace.
   'Olhando o seu WhatsApp': 'WhatsApp', 'Mandando a mensagem no WhatsApp': 'WhatsApp',
   'Olhando o Drive': tx('Drive'),
   'Lendo as anotações': tx('anotações'), 'Anotando': tx('anotações'), 'Anotando uma preferência': tx('anotações'),
@@ -26,13 +26,13 @@ const FONTES = {
   'Pedindo à prospecção': tx('prospecção'), 'Olhando a prospecção': tx('prospecção'), 'Buscando lojas no Maps': tx('prospecção'), 'Escrevendo um rascunho': tx('prospecção'), 'Pesquisando o nicho': tx('prospecção'),
   'Chamada ao modelo': null, 'Perguntando a um agente': null, 'Trabalhando': null, 'Procurando a ferramenta': null, 'Delegando uma parte': null, 'Esperando as partes': null, 'Organizando as tarefas': null,
 };
-// Rótulos gravados antes de 2 dez 2026 (histórico do banco).
+// Labels stored before 2 Dec 2026 (database history).
 const LEGADO = {
   'Lendo documentos': 'Lendo as anotações', 'Propondo uma alteração': 'Anotando', 'Mexendo nos arquivos': 'Editando arquivos',
   'Lendo uma página da web': 'Lendo uma página', 'Consultando o e-mail': 'Lendo o e-mail', 'Consultando o Drive': 'Olhando o Drive',
   'Consultando a agenda': 'Olhando a agenda', 'Consultando a prospecção': 'Olhando a prospecção',
 };
-// Rótulo antigo com o argumento colado ("Rodando: git status", "Lendo a/b.md").
+// Old label with the argument glued ("Rodando: git status", "Lendo a/b.md").
 const PREFIXOS = [['Rodando: ', 'Rodando um comando'], ['Lendo ', 'Lendo arquivos'], ['Editando ', 'Editando arquivos'], ['Abrindo ', 'Lendo uma página'], ['Pesquisando ', 'Pesquisando na web'], ['Procurando ', 'Procurando nos arquivos']];
 
 export function fraseDoPasso(rotulo) {
@@ -45,15 +45,15 @@ export function fraseDoPasso(rotulo) {
 
 export const fonteDoPasso = rotulo => FONTES[fraseDoPasso(rotulo)] ?? null;
 
-// Passo de ajudante: o servidor põe o modelo na frente da tarefa ("Haiku: Ler a pasta A"); a lista destaca o modelo.
-// Só os nomes que o servidor gera (ops/agente/ajudantes.mjs, nomeDoModelo): uma tarefa com dois-pontos não vira modelo.
+// Helper step: the server puts the model in front of the task ("Haiku: Read folder A"); the list highlights the model.
+// Only the names the server generates (ops/agente/ajudantes.mjs, nomeDoModelo): a task with a colon does not become a model.
 export function modeloDoPasso(p) {
   const m = p?.rotulo === 'Delegando uma parte' && /^(Haiku|Sonnet|Opus|DeepSeek|Ember): (.*)$/s.exec(p.detalhe ?? '');
   return m ? { modelo: m[1], tarefa: m[2] } : null;
 }
 
-// Passo como aparece dentro de "Ver passos": a frase amigável no nome e, se o rótulo antigo dizia mais do que a
-// frase ("Usando GITHUB_LIST_PULL_REQUESTS") e não havia detalhe, esse rótulo vira o detalhe (nada se perde).
+// A step as it appears inside "See steps": the friendly sentence as name and, if the old label said more than the
+// sentence ("Using GITHUB_LIST_PULL_REQUESTS") and there was no detail, that label becomes the detail (nothing is lost).
 export function passoNaLista(p) {
   if (!p || p.texto) return p;
   const frase = fraseDoPasso(p.rotulo);
@@ -64,12 +64,12 @@ export function passoNaLista(p) {
   return { ...p, rotulo: frase, ...(!p.detalhe && antigo && { detalhe: antigo }) };
 }
 
-// Turno parado pelo dono: o campo novo, ou o texto que os dois agentes gravam ao parar ("_Parado a pedido._" do
-// agente; "_Parado a pedido. O que já…_" e "_Parado a pedido. Não consegui…_" do Claude Code).
+// Turn stopped by the owner: the new field, or the text both agents write when stopping ("_Parado a pedido._" from the
+// agent; "_Parado a pedido. O que já…_" and "_Parado a pedido. Não consegui…_" from Claude Code).
 export const paradoDe = m => m?.parado === true || (typeof m?.texto === 'string' && /^_Parado a pedido[._ ]/.test(m.texto));
 
-// "Anotei: ..." que a tool `aprender` devolveu (o servidor tira do dado da ferramenta, não do que o modelo escreveu). Fica na
-// mensagem, uma vez cada. Se o texto da resposta já traz uma linha "Anotei:" ou "Noted:" (canal sem passos, ou o modelo obedeceu), não repete.
+// "Noted: ..." the `aprender` tool returned (the server takes it from the tool data, not from what the model wrote). Stays in the
+// message, once each. If the reply text already brings an "Anotei:" or "Noted:" line (channel without steps, or the model obeyed), does not repeat.
 const LINHA_ANOTEI = /^[\s*_>-]*(?:Anotei|Noted):/im;
 export function anoteiDoTurno(m) {
   if (typeof m?.texto === 'string' && LINHA_ANOTEI.test(m.texto)) return [];
@@ -77,7 +77,7 @@ export function anoteiDoTurno(m) {
   return [...new Set(textos)];
 }
 
-// Passo de texto (o modelo escrevendo entre passos) e divisor de etapa da esteira nunca contam.
+// A text step (the model writing between steps) and a pipeline stage divider never count.
 const daTool = passos => (Array.isArray(passos) ? passos : []).filter(p => p && !p.texto && !p.divisor && !p.comentario && !p.reinicio);
 
 export function fontesDoResumo(passos) {
@@ -96,7 +96,7 @@ export function estadoDoCartao({ passos, fim, parado, aprovacoes, pergunta, agor
   if (!fim && pergunta) return 'esperando';
   if (!fim) return 'trabalhando';
   if (parado) return 'parado';
-  // O último passo segurado pelo pedido de aprovação (esperando, aceito, recusado) não é erro.
+  // The last step held by the approval request (waiting, accepted, refused) is not an error.
   const ultimo = feitos.at(-1);
   return ultimo.ok === false && !(ultimo.decisao ?? decisaoDoPasso(ultimo, aprovacoes, agora)) ? 'erro' : 'pronto';
 }

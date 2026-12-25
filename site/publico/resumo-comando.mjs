@@ -1,13 +1,13 @@
-// O comando de shell de um passo ("Rodando um comando") dito em palavras de gente, para a linha do bloco de trabalho e a frase
-// viva do topo: `node --test a b c` vira "Rodando testes · 3 arquivos". O comando inteiro continua no Trace e no "ver comando"
-// da linha. Só cálculo, sem `document`. Vale para todo agente: olha só o texto do comando.
+// A step's shell command ("Running a command") said in people's words, for the work block line and the live
+// sentence at top: `node --test a b c` becomes "Running tests · 3 files". The whole command stays in the Trace and the line's "see command".
+// Calculation only, without `document`. Applies to every agent: looks only at command text.
 
 import { tx } from './idioma.mjs';
 const MAX_CRU = 60;
 const TESTE = /\.(test|spec)\.[cm]?[jt]sx?$/;
 
-// Divide o comando nas partes de cima (`;`, `&&`, `||`, quebra de linha), sem entrar em aspas, $(...) nem heredoc. O que vem
-// depois de um `<<'EOF'` até a linha EOF é o corpo do heredoc: não é comando.
+// Splits the command into top parts (`;`, `&&`, `||`, line break), without entering quotes, $(...) or heredoc. What comes
+// after a `<<'EOF'` up to the EOF line is the heredoc body: not a command.
 function partes(cmd) {
   const fora = [];
   let atual = '', aspa = null, fundo = 0, heredoc = null;
@@ -34,8 +34,8 @@ function partes(cmd) {
   return fora.map((p) => p.trim()).filter(Boolean);
 }
 
-// Uma parte sem o que é ruído para quem lê: o pipe e o que vem depois, os redirecionamentos, as variáveis na frente
-// (`FOO=1 node`), os prefixos `timeout 300`, `env -u X`, `sudo`, `time`, `nice`.
+// A part without what is noise for the reader: the pipe and what follows, redirects, variables in front
+// (`FOO=1 node`), prefixes `timeout 300`, `env -u X`, `sudo`, `time`, `nice`.
 function limpar(parte) {
   let p = parte;
   const pipe = cortarNoPipe(p); if (pipe != null) p = pipe;
@@ -64,15 +64,15 @@ const semAspas = (w) => w.replace(/^["']|["']$/g, '');
 const nome = (caminho) => semAspas(caminho).split('/').pop();
 const arquivosDeTeste = (ws) => ws.map(semAspas).filter((w) => TESTE.test(w) || /\*/.test(w) && /test/.test(w));
 
-// O que conta como "não é o trabalho": entrar na pasta, exportar, ecoar um separador, esperar.
+// What counts as "not the work": entering the folder, exporting, echoing a separator, waiting.
 const RUIDO = /^(cd|pushd|popd|export|echo|printf|true|:|sleep|set|source|\.|clear)\b/;
 
-// Cada regra lê uma parte limpa e devolve { frase, detalhe?, peso }. O peso escolhe a principal quando há várias: o teste
-// ganha da instalação, que ganha do resto (o primeiro na ordem, entre os do mesmo peso).
+// Each rule reads a clean part and returns { frase, detalhe?, peso }. The weight picks the main one when there are several: test
+// beats installation, which beats the rest (first in order, among equal weight).
 function ler(p) {
   const ws = palavras(p), [c0 = '', c1 = '', c2 = ''] = ws.map(semAspas);
   if (!c0) return null;
-  // for f in a.test.mjs b.test.mjs; do ... — o laço de arquivos de teste
+  // for f in a.test.mjs b.test.mjs; do ... — the test files loop
   if (c0 === 'for') {
     const lista = ws.slice(3).map(semAspas).filter((w) => w !== 'do' && !w.startsWith('do ') && w !== ';');
     const fim = lista.findIndex((w) => w === 'do' || w.endsWith(';'));
@@ -129,13 +129,13 @@ function contarTestes(unicos, frase) {
   return { frase, detalhe: tx`${unicos.length} arquivos` };
 }
 
-// `cmd`: o comando como o passo o guardou. Devolve { frase, detalhe } (detalhe pode ser ''). Comando que nenhuma regra lê: a
-// frase fica "Rodando um comando" e o detalhe é o primeiro comando de verdade, sem redirecionamento nem pipe, cortado.
+// `cmd`: the command as the step kept it. Returns { frase, detalhe } (detalhe may be ''). A command no rule reads: the
+// sentence stays "Running a command" and the detail is the first real command, without redirect or pipe, cut.
 export function resumirComando(cmd) {
   const texto = typeof cmd === 'string' ? cmd.trim() : '';
   if (!texto) return { frase: 'Rodando um comando', detalhe: '' };
   const limpas = partes(texto).map(limpar).filter(Boolean);
-  // O laço `for` cai em partes ("for f in a b", "do node --test $f", "done"): junta de volta para a regra do laço ler.
+  // The `for` loop falls into parts ("for f in a b", "do node --test $f", "done"): rejoins for the loop rule to read.
   const juntas = [];
   for (let i = 0; i < limpas.length; i++) {
     if (/^for\s/.test(limpas[i])) { let j = i; const bloco = []; while (j < limpas.length) { bloco.push(limpas[j]); if (/^done\b/.test(limpas[j])) break; j++; } juntas.push(bloco.join('; ')); i = j; }
@@ -144,16 +144,16 @@ export function resumirComando(cmd) {
   }
   const uteis = juntas.filter((p) => p && !RUIDO.test(p) && !/^(done|fi)$/.test(p));
   const lidas = uteis.map(ler).filter(Boolean);
-  // Leitura fraca (peso 0: ls, cat, grep) de uma parte do meio não toma o lugar do primeiro comando que nenhuma regra lê.
+  // A weak read (weight 0: ls, cat, grep) of a middle part does not take the place of the first command no rule reads.
   const fraco = !lidas.some((l) => l.peso > 0) && uteis.length && !ler(uteis[0]);
   if (lidas.length && !fraco) {
     const melhor = lidas.reduce((a, b) => (b.peso > a.peso ? b : a));
-    // Vários `node --test` seguidos: os arquivos de todos contam juntos.
+    // Several `node --test` in a row: the files of all count together.
     const todos = [...new Set(lidas.filter((l) => l.arquivos && l.frase === melhor.frase).flatMap((l) => l.arquivos))];
     if (melhor.arquivos && todos.length > 1) return contarTestes(todos, melhor.frase);
     return { frase: melhor.frase, detalhe: melhor.detalhe ?? '' };
   }
-  // Só entrou numa pasta (o `cd` sozinho): diz qual.
+  // Only entered a folder (`cd` alone): says which.
   if (!uteis.length && /^cd\s+\S/.test(juntas[0] ?? '')) return { frase: 'Entrando na pasta', detalhe: nome(palavras(juntas[0])[1].replace(/\/+$/, '')) };
   const primeiro = (uteis[0] ?? juntas[0] ?? texto.split('\n')[0]).replace(/\s+/g, ' ').trim();
   return { frase: 'Rodando um comando', detalhe: primeiro.length > MAX_CRU ? `${primeiro.slice(0, MAX_CRU - 1).trimEnd()}…` : primeiro };

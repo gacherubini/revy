@@ -1,5 +1,5 @@
-// O que o quadro por agente e o popup da tarefa têm em comum: montar elemento, ícone, ler e mandar ao servidor, e o menu "…" da tarefa.
-// Todo texto entra por textContent: o que vem de card, arquivo ou modelo nunca é lido como HTML.
+// What the per-agent board and task popup share: build element, icon, read and send to server, and the task "…" menu.
+// All text enters by textContent: what comes from card, file or model is never read as HTML.
 import { tx } from './idioma.mjs';
 import { semJson } from './resposta.mjs';
 import { csrfDaRede } from './pegar-rapido.mjs';
@@ -9,7 +9,7 @@ import { ajustarAvatares } from './personagens.mjs';
 import { classeDoPapel, rostoDoPapel } from './time-do-dev.mjs';
 import { FECHADAS, colunaDaTarefa, lugarNaFila } from './tarefa-forma.mjs';
 
-// el('button', { class, on: { click }, 'aria-label': … }, …filhos). Filho nulo ou falso não entra; texto vira nó de texto.
+// el('button', { class, on: { click }, 'aria-label': … }, …children). A null or false child does not enter; text becomes a text node.
 export function el(tag, props = {}, ...filhos) {
   const e = document.createElement(tag);
   for (const [k, v] of Object.entries(props ?? {})) {
@@ -31,7 +31,7 @@ const TRACOS = {
 };
 const GITHUB = '<path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/>';
 const deHtml = (html) => { const t = document.createElement('template'); t.innerHTML = html; return t.content.firstElementChild; };
-// Só desenhos deste arquivo.
+// Only drawings from this file.
 export const icone = (nome) => (nome === 'github' ? deHtml(`<svg class="tf-gh" viewBox="0 0 16 16" aria-hidden="true" focusable="false">${GITHUB}</svg>`)
   : deHtml(`<svg class="tf-i" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${TRACOS[nome]}</svg>`));
 export function rosto(papel, tamanho) { const r = deHtml(rostoDoPapel(papel, tamanho)); if (!r) return null; r.classList.add(classeDoPapel(papel)); r.classList.add('tf-rosto'); const caixa = el('span', {}, r); ajustarAvatares(caixa); return r; }
@@ -47,24 +47,24 @@ async function resposta(chamada) {
   return corpo;
 }
 export const ler = (url) => resposta(fetch(url, { cache: 'no-store' }));
-/** POST em /api/esteira/<rota>. O painel que reiniciou recusa o csrf antigo: pega o novo e tenta uma vez. */
+/** POST to /api/esteira/<route>. A restarted dashboard refuses the old csrf: gets the new one and tries once. */
 export async function mandar(rota, corpo) {
   const ir = async (o) => { const csrf = await csrfDaRede(o).catch(() => { throw falha(tx('Sem conexão com o painel.'), { semRede: true }); });
     return resposta(fetch(`/api/esteira/${rota}`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Painel-CSRF': csrf ?? '' }, body: JSON.stringify(corpo) })); };
   let r;
   try { r = await ir(); } catch (e) { if (e.codigo !== 'csrf') throw e; r = await ir({ renovar: true }); }
-  document.dispatchEvent(new Event('painel-sino')); // o que esperava você já não espera: o sino relê
+  document.dispatchEvent(new Event('painel-sino')); // what was waiting for you no longer waits: the bell rereads
   return r;
 }
 
-// ---- Endereços ----
+// ---- Addresses ----
 const enderecoDe = (agente, conversa) => `/conversa?${agente ? `agente=${encodeURIComponent(agente)}&` : ''}abrir=${encodeURIComponent(conversa)}`;
 export const conversaDaTarefa = (c) => (c.conversa ? enderecoDe(c.agente, c.conversa) : null);
-// O chat de onde ela veio, já com a próxima mensagem ligada a ela (`tarefa`: chat-tarefas.mjs, `abrirCom`).
+// The chat it came from, with the next message already linked to it (`tarefa`: chat-tarefas.mjs, `abrirCom`).
 export const chatDaTarefa = (c) => (c.origem ? `${enderecoDe(c.agente, c.origem)}&tarefa=${c.numero}` : null);
 
-// ---- Estilo ----
-// O do popup e do menu: entra quando o primeiro dos dois é preciso (o chat não o carrega de saída).
+// ---- Style ----
+// That of the popup and menu: enters when the first of the two is needed (the chat does not load it at start).
 let estilo = null;
 export function cssDaTarefa() {
   if (typeof document === 'undefined') return Promise.resolve();
@@ -85,7 +85,7 @@ export function fecharMenu(focar = false) {
   return true;
 }
 export const menuAbertoEm = () => aberto?.botao ?? null;
-// `inicio`: alinhado à esquerda do botão (o botão de um aviso); sem ele, à direita (o "…"). Nunca sai da conversa nem da tela.
+// `inicio`: aligned to the button's left (a notice's button); without it, right (the "…"). Never leaves the conversation or screen.
 function posicionar(menu, botao, inicio = false) {
   const b = botao.getBoundingClientRect(), m = menu.getBoundingClientRect(), folga = 8;
   const area = inicio ? botao.closest('#conversa, dialog')?.getBoundingClientRect() : null;
@@ -96,8 +96,8 @@ function posicionar(menu, botao, inicio = false) {
   menu.style.top = `${Math.max(folga, cabe ? b.bottom + 6 : Math.min(b.top - 6 - m.height, innerHeight - m.height - folga))}px`;
 }
 /**
- * `itens`: [{ texto, nota, icone, marcado, mau, href, fora, confirmar, fazer, itens }]. `confirmar`: o segundo toque é que faz. `itens`: abre outra lista
- * no lugar desta (ou função que a lê na hora). `titulo`: uma linha em cima, só para ler.
+ * `itens`: [{ texto, nota, icone, marcado, mau, href, fora, confirmar, fazer, itens }]. `confirmar`: the second tap does it. `itens`: opens another list
+ * in place of this one (or a function reading it on the spot). `titulo`: a top line, read only.
  */
 export function abrirMenu(botao, itens, { titulo = '', abre = null, inicio = false } = {}) {
   if (aberto?.botao === botao) { fecharMenu(true); return; }
@@ -119,7 +119,7 @@ export function abrirMenu(botao, itens, { titulo = '', abre = null, inicio = fal
   };
   const foco = (x) => x?.focus({ preventScroll: true });
   const mostrar = (lista, nome) => { pintar(lista, nome); posicionar(menu, botao, inicio); foco(menu.querySelector('[aria-checked=true]') ?? menu.querySelector('[role^=menuitem]')); };
-  // A lista que vem do servidor: o menu mostra que está lendo, e a resposta só entra se ele ainda estiver aberto.
+  // A list from the server: the menu shows it is reading, and the response only enters if it is still open.
   const abrirLista = async (i) => {
     if (typeof i.itens !== 'function') { mostrar(i.itens, i.titulo); return; }
     mostrar([{ texto: i.lendo, fazer: () => {} }], i.titulo);
@@ -146,7 +146,7 @@ export function abrirMenu(botao, itens, { titulo = '', abre = null, inicio = fal
   if (abre) abrirLista(abre);
 }
 
-// As contas do Claude para uma tarefa, com o uso guardado de cada uma (GET /api/esteira/contas), como o seletor do chat.
+// Claude accounts for a task, with each one's stored usage (GET /api/esteira/contas), like the chat selector.
 async function itensDeConta(c, agir) {
   let r;
   try { r = await ler(`/api/esteira/contas?numero=${encodeURIComponent(c.numero)}`); }
@@ -159,11 +159,11 @@ async function itensDeConta(c, agir) {
   });
 }
 const trocaDeConta = (c, agir) => ({ texto: tx('Trocar a conta'), icone: 'conta', titulo: tx('Trocar a conta'), lendo: tx('Lendo o uso…'), itens: () => itensDeConta(c, agir) });
-/** O botão do aviso de tarefa parada pela conta: abre a mesma lista do menu "…", direto. */
+/** The button of the task-stopped-by-account notice: opens the same list as the "…" menu, directly. */
 export async function abrirContas(botao, c, agir) {
   if (menuAbertoEm() === botao) { fecharMenu(true); return; }
   fecharMenu();
-  await cssDaTarefa(); // antes de medir onde o menu cabe
+  await cssDaTarefa(); // before measuring where the menu fits
   if (!botao.isConnected) return;
   abrirMenu(botao, [], { abre: trocaDeConta(c, agir), inicio: true });
 }
@@ -171,12 +171,12 @@ export async function abrirContas(botao, c, agir) {
 export const itensDeModo = (c, agir) => NIVEIS_TELA.map((n) => ({ texto: n.rotulo, nota: n.frase, marcado: n.valor === c.modo?.nivel, fazer: () => n.valor !== c.modo?.nivel && agir('nivel', { nivel: n.valor }) }));
 const ESFORCOS = { off: tx('sem raciocínio'), minimal: tx('mínimo'), low: tx('baixo'), medium: tx('médio'), high: tx('alto'), xhigh: tx('muito alto'), max: tx('máximo') };
 const maiuscula = (t) => t.charAt(0).toUpperCase() + t.slice(1);
-// O modelo e a conta da tarefa. O DeepSeek não usa conta: diz só o modelo.
+// The task model and account. DeepSeek uses no account: says only the model.
 export const quemRoda = (c) => [c.modeloNome, !/^claude-code-/.test(c.modelo ?? '') && c.conta ? tx`conta ${nomeDoLogin(c.conta)}` : ''].filter(Boolean).join(', ');
 
 /**
- * O menu "…" de uma tarefa. `agir(rota, corpo)`: manda com o número dela. `fila`: os números da fila, em ordem (só o quadro sabe). `falar`: { href } ou
- * { fazer }, ou null quando a tarefa não veio de um chat.
+ * A task's "…" menu. `agir(route, body)`: sends with its number. `fila`: queue numbers, in order (only the board knows). `falar`: { href } or
+ * { fazer }, or null when the task did not come from a chat.
  */
 export function itensDaTarefa(c, { agir, fila = null, falar = null }) {
   const viva = !FECHADAS.includes(c.estado), naFila = colunaDaTarefa(c) === 'fila' && c.estado === 'na-fila', numeros = fila ?? [c.numero];

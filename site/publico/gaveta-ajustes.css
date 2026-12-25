@@ -1,5 +1,5 @@
-/* Gaveta de ajustes do chat (gaveta-ajustes.mjs). Painel de 372px à direita, por cima da conversa; até 700px, a tela toda.
-   Monocromática como o resto do painel: a única cor é a das amostras e o tom da conversa que elas pintam. */
+/* Chat settings drawer (gaveta-ajustes.mjs). A 372px panel on the right, over the conversation; up to 700px, the whole screen.
+   Monochrome like the rest of the dashboard: the only color is that of the swatches and the conversation tone they paint. */
 .editor-page .cv-ajustes{flex:none;display:grid;place-items:center;width:36px;height:36px;min-height:36px;padding:0;border:1px solid var(--line);border-radius:10px;background:transparent;color:var(--muted);cursor:pointer}
 .editor-page .cv-ajustes:hover,.editor-page .cv-ajustes[aria-expanded=true]{color:var(--ink);background:var(--hover)}
 .cv-ajustes svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
@@ -30,7 +30,7 @@
 .gv-h3-valor{font-weight:500;color:var(--muted)}
 #gv-bloco-esforco h3{margin-top:14px}
 #gv-bloco-esforco[hidden],.gv-grupo[hidden]{display:none}
-/* amostras de cor: círculos de 32px num alvo de 40 */
+/* color swatches: 32px circles on a 40 target */
 .gv-cores{display:flex;flex-wrap:wrap;gap:4px;margin:0 -4px}
 .editor-page .gv-amostra{display:grid;place-items:center;width:36px;height:36px;min-height:36px;padding:0;border:0;border-radius:50%;background:transparent;cursor:pointer}
 .gv-amostra::before{content:"";grid-area:1/1;width:28px;height:28px;border-radius:50%;background:var(--amostra);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
@@ -42,11 +42,11 @@
 .gv-outra input::-webkit-color-swatch-wrapper{padding:2px}.gv-outra input::-webkit-color-swatch{border:0;border-radius:50%}
 .gv-msg{margin:6px 0 0;font-size:12.5px;color:var(--muted)}
 .gv-msg:empty{display:none}
-/* modelo: a mesma lista do menu do campo, sem a caixa do menu */
+/* model: the same list as the field menu, without the menu box */
 .gv-modelos{display:flex;flex-direction:column;gap:2px;margin:0 -8px}
 .gv .cv-menu-esforcos{padding:0}
 .gv .cv-menu-versoes{margin-inline:0}
-/* as linhas do agente */
+/* the agent lines */
 .gv-linhas{margin:0 -8px;padding:0;list-style:none}
 .gv-linha{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:8px;border:0;border-radius:10px;background:transparent;color:inherit;font:inherit;text-align:left;text-decoration:none;cursor:pointer;box-sizing:border-box}
 .editor-page button.gv-linha{min-height:52px;border:0;background:transparent;color:inherit;font:inherit}
@@ -74,7 +74,7 @@
 .gv-memoria-texto{flex:1;min-width:0;line-height:1.5;overflow-wrap:anywhere}
 .editor-page .gv-apagar{flex:none;min-height:36px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--red);font-weight:600;cursor:pointer}
 .editor-page .gv-apagar:hover:not(:disabled){background:color-mix(in srgb,var(--red) 10%,transparent)}
-/* Notificações: a nota do grupo e a subtela "Me avisar" (três níveis em rádio, o selecionado com o traço e o ✓) */
+/* Notifications: the group note and the "Notify me" subscreen (three levels in radio, the selected with the line and ✓) */
 .gv-nota{margin:4px 0 0;color:var(--muted);font-size:12.5px;line-height:1.45}
 .gv-niveis{display:flex;flex-direction:column;gap:6px}
 .editor-page .gv-nivel{display:flex;align-items:center;gap:12px;width:100%;min-height:64px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer;box-sizing:border-box}
@@ -103,8 +103,8 @@
 }
 @keyframes gv-sobe{from{transform:translateY(16px);opacity:0}}
 @media(prefers-reduced-motion:reduce){.gv{animation:none}}
-/* Topo do chat no celular: o tamanho do texto vai para a gaveta, para o nome do agente caber ao lado do Quadro.
-   No computador ele fica no topo e a gaveta não repete. */
+/* Chat top on a phone: the text size goes to the drawer, so the agent name fits beside the Board.
+   On computer it stays on top and the drawer does not repeat. */
 .gv-so-celular-grupo{display:none}
 .editor-page .gv-tamanho{margin-left:0}
 @media(max-width:520px){

@@ -1,24 +1,24 @@
-// Tema do painel: claro é o principal da Revy (<html data-theme="light">); escuro só por escolha, guardada no
-// localStorage. Sem escolha, claro, mesmo com o sistema em escuro. Script clássico no <head>, antes da primeira pintura, para a página não piscar.
-// Qualquer botão com data-tema alterna; o mapa (canvas) ouve o evento revy-tema para repintar.
-// Tamanho do texto do chat: `--fs` no <html>, em passos fixos, guardado como o tema. Botões com data-tamanho="-1|0|1"
-// diminuem, voltam ao padrão e aumentam; o do meio mostra a porcentagem e [data-tamanho-aviso] anuncia a troca.
+// Dashboard theme: light is Revy's main (<html data-theme="light">); dark only by choice, kept in
+// localStorage. Without choice, light, even with system in dark. Classic script in <head>, before first paint, so the page does not blink.
+// Any button with data-tema toggles; the map (canvas) listens to the revy-tema event to repaint.
+// Chat text size: `--fs` on <html>, in fixed steps, kept like the theme. Buttons with data-tamanho="-1|0|1"
+// decrease, reset and increase; the middle one shows the percentage and [data-tamanho-aviso] announces the change.
 (() => {
   const raiz = document.documentElement;
   const aplicar = (tema) => { if (tema === 'light') raiz.dataset.theme = 'light'; else delete raiz.dataset.theme; };
   let salvo = null;
-  try { salvo = localStorage.getItem('revy-tema'); } catch { /* sem localStorage: claro */ }
+  try { salvo = localStorage.getItem('revy-tema'); } catch { /* without localStorage: light */ }
   aplicar(salvo === 'dark' ? 'dark' : 'light');
-  // Barra lateral recolhida: classe sb-fechada no <html>, aqui para a página já abrir sem ela. Quem troca é o trilho.js.
+  // Collapsed sidebar: class sb-fechada on <html>, here so the page already opens without it. trilho.js switches.
   let fechada = false;
-  // Página que precisa da largura (o quadro por agente) diz no <script> até quantos px a barra abre recolhida; quem já escolheu, manda.
+  // A page needing width (per-agent board) says in <script> up to how many px the bar opens collapsed; who already chose rules.
   const estreita = innerWidth < Number(document.currentScript?.dataset.barraFina ?? 0);
   try { const barra = localStorage.getItem('revy-barra'); fechada = barra === 'fechada' || (estreita && barra !== 'aberta'); } catch { fechada = estreita; }
   raiz.classList.toggle('sb-fechada', fechada);
 
   const PASSOS = [15, 16, 17, 18, 20, 22], PADRAO = 17;
   let tamanho = PADRAO;
-  try { const n = Number(localStorage.getItem('revy-tamanho')); if (PASSOS.includes(n)) tamanho = n; } catch { /* sem localStorage: padrão */ }
+  try { const n = Number(localStorage.getItem('revy-tamanho')); if (PASSOS.includes(n)) tamanho = n; } catch { /* without localStorage: default */ }
   const porcento = () => `${Math.round(tamanho / PADRAO * 100)}%`;
   const pintar = () => {
     raiz.style.setProperty('--fs', `${tamanho}px`);
@@ -39,7 +39,7 @@
     if (botaoTamanho) {
       const passo = Number(botaoTamanho.dataset.tamanho);
       tamanho = passo ? PASSOS[Math.min(PASSOS.length - 1, Math.max(0, PASSOS.indexOf(tamanho) + passo))] : PADRAO;
-      try { localStorage.setItem('revy-tamanho', String(tamanho)); } catch { /* vale só nesta página */ }
+      try { localStorage.setItem('revy-tamanho', String(tamanho)); } catch { /* holds only on this page */ }
       pintar();
       const aviso = document.querySelector('[data-tamanho-aviso]');
       if (aviso) aviso.textContent = `Texto em ${porcento()}`;
@@ -47,7 +47,7 @@
     }
     if (!e.target.closest('[data-tema]')) return;
     const novo = raiz.dataset.theme === 'light' ? 'dark' : 'light';
-    try { localStorage.setItem('revy-tema', novo); } catch { /* vale só nesta página */ }
+    try { localStorage.setItem('revy-tema', novo); } catch { /* holds only on this page */ }
     aplicar(novo);
     dispatchEvent(new Event('revy-tema'));
   });

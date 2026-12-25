@@ -22,7 +22,7 @@ button,input{font:inherit;color:inherit}a{color:inherit}
 .lido{font:500 12px var(--mono);color:var(--muted);padding:8px 4px}
 .faixa{flex-basis:100%;margin:0;padding:9px 12px;border-radius:8px;font-size:12px;border:1px solid var(--line);background:color-mix(in srgb,var(--surface) 90%,transparent)}
 .faixa.erro{border-color:var(--red);color:var(--red)}
-/* Abas do Painel: o que acompanhar o agente. Saúde leva o ponto do estado e Erros a contagem da semana. */
+/* Dashboard tabs: what follows the agent. Health takes the state dot and Errors the week's count. */
 .abas{display:flex;gap:2px;padding:4px;border-radius:12px;overflow-x:auto;scrollbar-width:none}
 .abas::-webkit-scrollbar{display:none}
 .abas a{position:relative;flex:none;display:flex;align-items:center;gap:7px;padding:8px 13px;border-radius:9px;font-size:13px;font-weight:600;color:var(--muted);text-decoration:none;transition:color .2s,background .2s}
@@ -30,11 +30,11 @@ button,input{font:inherit;color:inherit}a{color:inherit}
 .abas a[aria-current=page]{background:var(--raised);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line-forte)}
 .abas a[hidden]{display:none}
 .abas .sinal{position:static;flex:none}
-/* Organização do mapa e contagem: canto de baixo, somem quando a ficha do nó abre ali. */
+/* Map organization and count: bottom corner, vanish when the node sheet opens there. */
 .canto{position:fixed;left:calc(var(--sb-ocupa) + 12px);bottom:12px;display:flex;align-items:center;gap:14px;transition:opacity .3s}
 .ficha.on~.canto{opacity:0;pointer-events:none}
 
-/* painel lateral e ficha do nó */
+/* side panel and node sheet */
 .painel{position:fixed;top:64px;right:12px;bottom:92px;width:min(390px,calc(100vw - 24px));border-radius:14px;display:flex;flex-direction:column;opacity:0;visibility:hidden;transform:translateX(18px);transition:opacity .28s,transform .4s var(--mola),visibility 0s .4s}
 .painel.on{opacity:1;visibility:visible;transform:none;transition:opacity .28s,transform .4s var(--mola)}
 .painel header{padding:16px 44px 12px 18px;border-bottom:1px solid var(--line)}
@@ -83,7 +83,7 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:5px 14px;margin:12px 0 0;font
 dt{color:var(--muted)}dd{margin:0;text-align:right}
 .acoes{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 
-/* pastilha de marca, igual à do painel anterior */
+/* mark tablet, same as the previous dashboard's */
 .brand-chip{display:grid;place-items:center;width:32px;height:32px;border-radius:8px;background:var(--raised);border:1px solid var(--line);flex-shrink:0}
 .brand-chip svg{width:18px;height:18px;display:block;fill:currentColor;stroke:none}
 .brand-chip.light{background:var(--ink);border-color:var(--ink)}
@@ -117,7 +117,7 @@ dt{color:var(--muted)}dd{margin:0;text-align:right}
 .rodape{display:flex;flex-wrap:wrap;gap:8px}
 .linhas>li{flex-wrap:wrap}
 .linha small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-/* Saúde: o texto do item inteiro (a config do cliente diz o arquivo, o campo e o que desligou). */
+/* Health: the whole item text (the client config says the file, the field and what it turned off). */
 .linhas.saude .linha small{white-space:normal;overflow:visible}
 .acao.perigo{color:var(--red);border-color:var(--red);background:transparent}
 .acao.perigo.cheio{background:var(--red);color:var(--bg)}.acao.perigo.cheio:hover{filter:brightness(1.08);background:var(--red)}
@@ -143,7 +143,7 @@ dt{color:var(--muted)}dd{margin:0;text-align:right}
 .remover-bts{display:flex;justify-content:flex-end;gap:8px;margin-top:10px}
 @media (prefers-reduced-motion:reduce){.remover{transition:none}.remover-icone{transition:none}}
 
-/* Apagar skill ou rotina: pop-up que diz o que some e que não tem volta. */
+/* Delete skill or routine: popup saying what vanishes and that there is no way back. */
 .apagar{width:min(420px,calc(100vw - 32px));border-radius:16px;padding:26px 24px 20px;color:var(--ink);background:color-mix(in srgb,var(--surface) 97%,transparent)}
 .apagar::backdrop{background:rgba(0,0,0,.6);backdrop-filter:blur(2px)}
 .apagar[open]{animation:apagar-abre .22s var(--mola)}
@@ -158,7 +158,7 @@ dt{color:var(--muted)}dd{margin:0;text-align:right}
 .ficha .acao.perigo{margin-left:auto}
 @media(prefers-reduced-motion:reduce){.apagar[open]{animation:none}}
 
-/* Consumo: um cartão por pessoa, com o gasto de cada modelo e o Liberar mais. */
+/* Consumption: one card per person, with the spend of each model and Release more. */
 .cps{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:10px}
 .cp{padding:14px;border-radius:12px;background:var(--poco);border:1px solid var(--line)}
 .cp.parou{border-color:color-mix(in srgb,var(--error) 45%,transparent)}
@@ -187,7 +187,7 @@ dt{color:var(--muted)}dd{margin:0;text-align:right}
 .sub-titulo{margin:24px 0 4px;font-size:15px;font-weight:650;letter-spacing:-.02em}
 .tag{font:600 12px Manrope,system-ui,sans-serif;letter-spacing:0}
 
-/* Organização do mapa: botão quieto no canto, com a vista atual; o menu abre para cima. */
+/* Map organization: quiet button in the corner, with the current view; the menu opens upward. */
 .vista{position:relative}
 .vista-botao{display:flex;align-items:center;gap:8px;height:40px;padding:0 12px 0 10px;border-radius:12px;font:600 13px Manrope,system-ui,sans-serif;color:var(--muted);cursor:pointer;transition:color .2s,border-color .2s}
 .vista-botao:hover,.vista-botao[aria-expanded=true]{color:var(--ink);border-color:var(--revy-cinza)}
@@ -212,11 +212,11 @@ dt{color:var(--muted)}dd{margin:0;text-align:right}
 .chaves input:checked+.chave-tr{background:var(--claro)}.chaves input:checked+.chave-tr::after{transform:translateX(14px);background:var(--bg)}
 .chaves input:focus-visible+.chave-tr{outline:2px solid var(--gelo);outline-offset:2px}
 .ferramentas .rodape{display:flex;align-items:center;gap:10px}.ferr-msg{color:var(--muted);font-size:12px}
-/* Seção pedida pelo endereço (secao-inicial.js) enquanto o app.js carrega: painel já no lugar. */
+/* Section asked by the address (secao-inicial.js) while app.js loads: panel already in place. */
 html[data-secao] .painel{opacity:1;visibility:visible;transform:none;transition:none}
 
-/* Contas de um app da Composio (site/publico/contas-app.mjs). Mesmo divisor e título da lista de ferramentas logo
-   abaixo; a dona é a única cor da linha (empresa, minha, sem dona); renomear e remover são ícones quietos. */
+/* Accounts of a Composio app (site/publico/contas-app.mjs). Same divider and title as the tool list right
+   below; the owner is the line's only color (company, mine, no owner); rename and remove are quiet icons. */
 .contas-app{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}
 .contas-app h4{margin:0 0 8px;font-size:13px;font-weight:650;display:flex;align-items:center;gap:6px}
 .contas-n:not(:empty){min-width:18px;padding:1px 6px;border-radius:9px;background:var(--raised);color:var(--muted);font-size:11px;font-weight:650;text-align:center}
@@ -268,7 +268,7 @@ html[data-secao] .painel{opacity:1;visibility:visible;transform:none;transition:
 .contas-msg{display:block;margin-top:8px}.contas-msg:empty{display:none}
 @media (prefers-reduced-motion:reduce){.conta-icone,.conta-nova,.conta-opcao span{transition:none}}
 
-/* Telas largas em página (Equipe, Conexões): fundo, título, duas colunas e avatar do agente. Valores do mockup agentes-fiel. */
+/* Wide screens in page (Team, Connections): background, title, two columns and agent avatar. Values from the agentes-fiel mockup. */
 html:has(body.casa),body.casa{height:auto;overflow:auto}
 .casa{margin:0;box-sizing:border-box;min-height:100dvh;padding:32px 40px 64px calc(var(--sb-ocupa) + 40px);font-family:Manrope,system-ui,sans-serif;font-size:15px;color:var(--ink);background:var(--bg) url(/fundo.svg);background-attachment:fixed}
 .casa::before{content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(960px 720px at 56% 44%,color-mix(in srgb,var(--text) 9%,transparent),transparent 70%)}
@@ -282,18 +282,18 @@ html:has(body.casa),body.casa{height:auto;overflow:auto}
 .casa .acao{font-size:14px;padding:9px 14px}
 [data-theme=light] .brand-chip.light{background:var(--surface);border-color:var(--line)}
 .duas{display:grid;grid-template-columns:minmax(0,1fr) clamp(360px,24vw,460px);gap:40px;align-items:start}
-/* Sem sticky: body.casa é o contêiner de rolagem e nunca rola (quem rola é o html), então o aside nunca grudava.
-   Só ganhava 16 px a mais no topo quando a página passava da tela, e a coluna da direita descia em relação à da esquerda. */
+/* No sticky: body.casa is the scroll container and never scrolls (html is what scrolls), so the aside never stuck.
+   It only gained 16 px more at the top when the page passed the screen, and the right column descended relative to the left. */
 .duas>section>h1:first-child{margin:0 0 22px}
-/* O título da coluna da direita ocupa a altura do h1 (texto embaixo): os cartões das duas colunas começam na mesma linha. */
+/* The right column title takes the h1 height (text below): the cards of both columns start on the same line. */
 .duas>aside>h2:first-child{margin:0 0 22px;min-height:calc(var(--tam-h1) * 1.2);display:flex;align-items:flex-end;line-height:25px}
 @media(max-width:1100px){.duas{grid-template-columns:minmax(0,1fr)}.duas>aside>h2:first-child{min-height:0;margin-top:25px}}
-/* A cor de cada personagem no fundo da cena e dos cartões (Novo agente, Rotinas e Configurar). */
+/* Each character's color on the scene and card backgrounds (New agent, Routines and Settings). */
 :is(.an-pagina,.rt-pagina,.agente-pagina){--mistura:62%}[data-theme=light] :is(.an-pagina,.rt-pagina,.agente-pagina){--mistura:20%}
 :is(.an-pagina,.rt-pagina,.agente-pagina) .cor-trabalho{--c:#B44A12}:is(.an-pagina,.rt-pagina,.agente-pagina) .cor-divulgacao{--c:#5A2CA0}:is(.an-pagina,.rt-pagina,.agente-pagina) .cor-financas{--c:#1B6A3F}:is(.an-pagina,.rt-pagina,.agente-pagina) .cor-agenda{--c:#A05208}:is(.an-pagina,.rt-pagina,.agente-pagina) .cor-revy{--c:#2B2B2B}
 :is(.an-pagina,.rt-pagina,.agente-pagina) .cor-vendas{--c:#2F7034}:is(.an-pagina,.rt-pagina,.agente-pagina) .cor-atendimento{--c:#1F4FA8}:is(.an-pagina,.rt-pagina,.agente-pagina) .cor-carreira{--c:#2A3F86}:is(.an-pagina,.rt-pagina,.agente-pagina) .cor-prospeccao{--c:#7C2C8C}:is(.an-pagina,.rt-pagina,.agente-pagina) .cor-ideias{--c:#7D5A00}
 :is(.an-pagina,.rt-pagina,.agente-pagina) .cor-saude{--c:#3F6212}:is(.an-pagina,.rt-pagina,.agente-pagina) .cor-professor{--c:#8F1D1D}:is(.an-pagina,.rt-pagina,.agente-pagina) .cor-advogado{--c:#4A0F20}:is(.an-pagina,.rt-pagina,.agente-pagina) .cor-medico{--c:#2B7A9B}:is(.an-pagina,.rt-pagina,.agente-pagina) .cor-chef{--c:#8A5A2B}:is(.an-pagina,.rt-pagina,.agente-pagina) .cor-viagem{--c:#0E6E73}:is(.an-pagina,.rt-pagina,.agente-pagina) .cor-designer{--c:#A3285F}:is(.an-pagina,.rt-pagina,.agente-pagina) .cor-dados{--c:#8F6400}:is(.an-pagina,.rt-pagina,.agente-pagina) .cor-economias{--c:#1D3FB8}
-/* avatar do agente */
+/* agent avatar */
 .ag-av{flex:none;display:grid;place-items:center;width:var(--t,56px);height:var(--t,56px);border-radius:32%;background:var(--raised);border:1px solid var(--line);color:var(--ink);overflow:hidden}
 .ag-av img{width:100%;height:100%;object-fit:cover;display:block}
 .ag-av.redondo{border-radius:50%}

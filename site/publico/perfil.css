@@ -1,6 +1,6 @@
-/* Meu perfil: a cena no tom do personagem escolhido (foto, nome e o personagem, juntos), depois quem fica com a pessoa, os
-   atalhos (senha, Telegram, o que sabem dela) e a semana. Título sem frase embaixo; a senha troca numa janela. As grades
-   medem a coluna (@container), não a tela: a barra lateral abre e fecha. */
+/* My profile: the scene in the chosen character's tone (photo, name and character, together), then who stays with the person, the
+   shortcuts (password, Telegram, what they know of them) and the week. Title without sentence below; password changes in a window. Grids
+   measure the column (@container), not the screen: the sidebar opens and closes. */
 .perfil{box-sizing:border-box;flex:1;min-height:0;width:100%;overflow:auto;padding:28px max(24px,calc((100% - 1120px)/2)) 24px;display:flex;flex-direction:column;gap:14px;container-type:inline-size}
 .perfil *{box-sizing:border-box;min-width:0}
 .perfil>*{flex:none}
@@ -40,7 +40,7 @@
 .perfil :is(h2,.atalho-nome){margin:0;font:650 18px/1.35 Sora,Manrope,sans-serif;letter-spacing:-.02em}
 .perfil .cartao>h2{margin-bottom:12px}
 
-/* Os rostos enchem a linha de ponta a ponta: todos numa só, ou em linhas iguais onde não cabem. */
+/* Faces fill the line end to end: all in one, or in equal lines where they do not fit. */
 .rostos{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}
 .perfil .rostos button{position:relative;width:100%;aspect-ratio:1;min-height:0;padding:0;border:0;border-radius:50%;background:var(--tom);transition:transform .15s}
 .rostos button::after{content:'';position:absolute;inset:-4px}
@@ -51,7 +51,7 @@
 @container(max-width:860px){.rostos{grid-auto-flow:row;grid-template-columns:repeat(10,minmax(0,1fr));gap:10px}}
 @container(max-width:560px){.rostos{grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}}
 
-/* Atalhos: o cartão inteiro é o botão ou o link. Ícone, nome e, na ponta, o estado (só o Telegram tem) e a seta. */
+/* Shortcuts: the whole card is the button or link. Icon, name and, at the end, the state (only Telegram has one) and arrow. */
 .cartoes{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:14px}
 .perfil .atalho{display:grid;grid-template-columns:40px minmax(0,1fr) auto auto;align-items:center;column-gap:14px;min-height:76px;padding:14px 20px;border-radius:20px;border-color:var(--line);background:var(--surface);color:var(--ink);text-align:start}
 .perfil .atalho:is(button,[href]):hover{background:var(--hover);border-color:var(--revy-cinza)}
@@ -65,7 +65,7 @@
 .perfil .seta{grid-column:4;width:18px;height:18px;color:var(--muted)}
 .atalho:not(button,[href]) .seta{display:none}
 .atalho:hover .seta{color:var(--ink)}
-/* Quatro lado a lado: o estado desce para baixo do nome, na mesma altura de cartão. Mais estreito, dois a dois, e depois um por linha. */
+/* Four side by side: state goes below the name, at the same card height. Narrower, two by two, then one per line. */
 @container(max-width:1300px) and (min-width:861px){.perfil .atalho{grid-template-columns:40px minmax(0,1fr) auto}.perfil .seta{grid-column:3}.atalho-estado{grid-column:2;grid-row:2;font-size:13px}.atalho:has(.atalho-estado) :is(.atalho-ic,.seta){grid-row:1/3}}
 @container(max-width:860px){.cartoes{grid-auto-flow:row;grid-template-columns:repeat(2,minmax(0,1fr))}}
 @container(max-width:660px){.cartoes{grid-template-columns:minmax(0,1fr)}}
@@ -87,7 +87,7 @@
 .msg:empty{display:none}
 .msg.erro{color:var(--red)}
 
-/* Trocar a senha: a janela, no desenho da de enquadrar a foto. */
+/* Change password: the window, in the design of photo framing. */
 .janela{box-sizing:border-box;width:min(440px,calc(100vw - 24px));max-height:calc(100dvh - 24px);padding:0;border:1px solid var(--line-forte);border-radius:24px;background:var(--surface);color:var(--ink);font:500 14px/1.45 Manrope,system-ui,sans-serif;overflow:auto;overscroll-behavior:contain}
 .janela::backdrop{background:rgb(0 0 0/.6)}
 .janela-aberta{overflow:hidden}.janela-aberta.com-barra{scrollbar-gutter:stable}
@@ -98,7 +98,7 @@
 .janela input:focus{outline:2px solid var(--gelo);outline-offset:-1px;box-shadow:none}
 .janela input[aria-invalid=true]{border-color:var(--red)}
 .dica{margin:0;font-size:13px;color:var(--muted)}
-/* Ligar e desligar o Google. */
+/* Link and unlink Google. */
 .janela [hidden]{display:none!important}
 .google-conta{margin:4px 0 0;font-size:16px;font-weight:650;overflow-wrap:anywhere}
 #google-senha{display:grid;gap:8px}
@@ -115,7 +115,7 @@
   .perfil input.nome{font-size:30px}.fala{display:none}.perfil .boneco{right:0}
 }
 @media(max-width:760px){.perfil{flex:none;overflow:visible;padding:4px 8px 24px}.perfil h1{font-size:26px;padding:0}}
-/* Coluna estreita (celular, ou tela média com a barra aberta): a foto em cima do nome e o personagem no canto. */
+/* Narrow column (phone, or medium screen with bar open): photo above the name and character in the corner. */
 @container(max-width:570px){
   .cena{grid-template-columns:minmax(0,1fr)}
   .quem{flex-direction:column;align-items:flex-start;gap:12px;padding:20px}

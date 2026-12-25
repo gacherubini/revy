@@ -1,7 +1,7 @@
-// Ajustes, Modelos (só o dono): um cartão por provedor. O do Claude (só com o módulo contasClaude ligado) tem uma linha por
-// conta, com o uso das duas janelas e o menu com Atualizar, Renomear e Remover; o do OpenCode Go, as três janelas e a chave. Adicionar abre o login da conta nova:
-// o painel mostra o link e o dono entra na conta certa no navegador. No PC dele o login termina sozinho e a linha
-// segue; na VPS ele cola o código que o Claude mostrar.
+// Preferences, Models (owner only): one card per provider. Claude's (only with the contasClaude module on) has a line per
+// account, with both windows' use and the menu with Refresh, Rename and Remove; OpenCode Go's, three windows and the key. Add opens the new account's login:
+// the dashboard shows the link and the owner signs into the right account in the browser. On their PC the login finishes alone and the line
+// goes on; on the VPS they paste the code Claude shows.
 import { tx } from './idioma.mjs';
 import { nomeDoLogin } from './claude-code.mjs';
 import { esperarLoginDoClaude } from './claude-login-espera.mjs';
@@ -12,7 +12,7 @@ const el = (tag, classe, texto) => { const e = document.createElement(tag); if (
 const botao = (texto, classe) => { const b = el('button', classe, texto); b.type = 'button'; return b; };
 const ESTADOS = { logado: tx('logada'), expirou: tx('login expirou'), ausente: tx('não instalado') };
 
-// O que a linha da conta mostra, sem DOM (o teste confere o texto). As janelas saem no formato de /api/limites.
+// What the account line shows, without DOM (the test checks the text). Windows come out in the /api/limites format.
 export function resumoDaConta(conta, { padrao, agora = Date.now() } = {}) {
   const chave = Object.hasOwn(ESTADOS, conta?.estado) ? conta.estado : 'expirou', j = conta?.limites?.janelas ?? {};
   const janela = (id, w) => (Number.isFinite(w?.uso) ? { id, uso: w.uso, renovaEm: w.renovaEm, vencida: Number.isFinite(w.renovaEm) && w.renovaEm <= agora } : { id });
@@ -41,7 +41,7 @@ function cabeca(id, nome, atualizar, lado) {
   return h;
 }
 
-// O OpenCode Go, do mesmo /api/limites do menu. Sem chave, o botão que leva à Configuração.
+// OpenCode Go, from the same /api/limites as the menu. Without key, the button leading to Settings.
 export async function montarOpencode({ antes }) {
   const secao = el('section', 'cc-prov'); secao.id = 'uso-opencode';
   const ler = async (rota) => (await fetch(rota, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null))?.provedores;
@@ -59,8 +59,8 @@ export async function montarOpencode({ antes }) {
   antes.before(secao);
 }
 
-// `dados`: { padrao, contas: [{ nome, estado, limites }] }; `pedir(rota, corpo)`; `antes`: nó antes do qual a seção entra;
-// `avisar(texto)`: o aviso (toast) de quando deu certo. A linha `cc-msg` fica para o erro.
+// `dados`: { padrao, contas: [{ nome, estado, limites }] }; `pedir(rota, corpo)`; `antes`: node before which the section goes;
+// `avisar(texto)`: the notice (toast) of when it worked. The `cc-msg` line stays for the error.
 export function montarContas({ dados, pedir, antes, avisar = () => {} }) {
   let { padrao, contas } = dados;
   const secao = el('section', 'cc-prov'); secao.id = 'contas-claude';
@@ -73,8 +73,8 @@ export function montarContas({ dados, pedir, antes, avisar = () => {} }) {
   const dizer = (texto, erro) => { msg.textContent = texto; msg.classList.toggle('erro', !!erro); };
   const acao = async (fn) => { dizer(''); try { await fn(); } catch (e) { dizer(e.message, true); } };
 
-  // Depois do link: entrar no navegador. Se o login terminar sozinho (no PC do dono), a linha segue sem código; se o
-  // Claude mostrar um código (na VPS), ele cola aqui. Fica dentro da linha da conta.
+  // After the link: sign in on the browser. If the login finishes alone (on the owner's PC), the line goes on without code; if
+  // Claude shows a code (on the VPS), they paste here. Stays inside the account line.
   let vezDoLogin = 0;
   function painelDoLogin(li, nome, url) {
     li.querySelector('.cc-login')?.remove();
@@ -97,7 +97,7 @@ export function montarContas({ dados, pedir, antes, avisar = () => {} }) {
     }).finally(() => { ok.disabled = false; }); });
     li.append(caixa);
     link.focus();
-    // A caixa saiu da tela (outra conta, Renomear, repintura) ou outro login começou: a espera para.
+    // The box left the screen (another account, Rename, repaint) or another login started: the wait stops.
     esperarLoginDoClaude({ pedir, nome, vivo: () => vez === vezDoLogin && caixa.isConnected }).then((estado) => {
       if (!estado || vez !== vezDoLogin || !caixa.isConnected) return;
       if (estado.estado === 'logado') logou('logado');
@@ -109,7 +109,7 @@ export function montarContas({ dados, pedir, antes, avisar = () => {} }) {
     let r;
     try { r = await pedir('/api/claude-contas/adicionar', { nome }); }
     catch (e) {
-      // A conta nova entra no registro antes do link: se o link falhou, ela aparece mesmo assim, sem login.
+      // The new account enters the registry before the link: if the link failed, it appears anyway, without login.
       if (!contas.some((c) => c.nome === nome) && /não mostrou o link|demorou para mostrar/.test(e.message)) { contas = [...contas, { nome, estado: 'expirou', nunca: true, limites: null }]; pintar(); }
       throw e;
     }
@@ -133,7 +133,7 @@ export function montarContas({ dados, pedir, antes, avisar = () => {} }) {
     li.append(caixa); campo.select();
   }
 
-  // Remover pede o segundo clique: o botão vira "Remover mesmo?" por alguns segundos.
+  // Remove asks a second click: the button becomes "Really remove?" for a few seconds.
   function remover(b, nome) {
     if (b.dataset.confirmar !== 'sim') {
       b.dataset.confirmar = 'sim'; b.textContent = tx('Remover mesmo?');
@@ -153,7 +153,7 @@ export function montarContas({ dados, pedir, antes, avisar = () => {} }) {
     pintar();
   });
 
-  // O "⋯" da conta: <details>, fecha no Esc e no clique fora.
+  // The account's "⋯": <details>, closes on Esc and outside click.
   function menuDaConta(li, c, logada) {
     const d = el('details', 'cc-mais'), s = el('summary'), caixa = el('div', 'cc-menu');
     s.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg>';
@@ -186,13 +186,13 @@ export function montarContas({ dados, pedir, antes, avisar = () => {} }) {
     }));
   }
 
-  // Conta nova: o nome e, ao confirmar, o login dela.
+  // New account: the name and, on confirming, its login.
   const rotulo = el('label', null, tx('Nome da conta')); rotulo.htmlFor = 'cc-nova-nome';
   const campo = el('input'); campo.id = 'cc-nova-nome'; campo.maxLength = 31; campo.autocomplete = 'off'; campo.placeholder = 'trabalho';
   const criar = el('button', 'primary-button', tx('Criar e entrar')); criar.type = 'submit';
   nova.append(rotulo, campo, criar, el('p', 'dica', tx('Minúsculas, números e hífen. Depois você entra nela pelo navegador.')));
   adicionar.addEventListener('click', () => { nova.hidden = !nova.hidden; if (!nova.hidden) campo.focus(); });
-  // Um pedido por vez: dois cliques abririam dois logins da mesma conta.
+  // One request at a time: two clicks would open two logins of the same account.
   nova.addEventListener('submit', (e) => { e.preventDefault(); if (criar.disabled) return; const nome = campo.value.trim(); criar.disabled = true; acao(async () => {
     await entrar(null, nome);
     if (contas.some((c) => c.nome === nome)) { nova.hidden = true; campo.value = ''; }

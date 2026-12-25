@@ -1,4 +1,4 @@
-// Parecer do revisor em partes: rótulo ("Falhas:"), itens numerados ou com "- " e observação final.
+// Reviewer opinion in parts: label ("Failures:"), numbered or "- " items and final remark.
 const MARCA = /(?:^|\n|\s)(?:\d+[).]|-)\s+/g;
 const OBS = /^(?:o\s+|os\s+)?(?:item|itens|demais|restante|nenhum)\b/i;
 export function partesDoParecer(texto) {

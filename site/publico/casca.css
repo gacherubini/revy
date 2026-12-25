@@ -1,17 +1,17 @@
-/* Casca comum do painel: tokens, vidro e a barra lateral. A home soma painel.css;
-   Conversa e o editor de skill somam os próprios CSS e o bloco .editor-page daqui. */
+/* Common dashboard shell: tokens, glass and the sidebar. Home adds painel.css;
+   Conversation and the skill editor add their own CSS and the .editor-page block from here. */
 @import url(/revy-tokens.css);
 @font-face{font-family:Manrope;src:url(/fonts/manrope.ttf);font-weight:200 800;font-display:swap}
 @font-face{font-family:Sora;src:url(/fonts/sora.ttf);font-weight:100 800;font-display:swap}
 @font-face{font-family:"JetBrains Mono";src:url(/fonts/jetbrains-mono.ttf);font-weight:100 800;font-display:swap}
-/* Cores e fontes vêm de revy-tokens.css (cópia da marca: não edite, atualize a cópia). Aqui só os papéis que o
-   painel precisa além dos da marca, e os nomes antigos do painel apontando para eles. Tema claro: <html data-theme="light">. */
+/* Colors and fonts come from revy-tokens.css (brand copy: do not edit, update the copy). Here only the roles the
+   dashboard needs beyond the brand's, and the old dashboard names pointing to them. Light theme: <html data-theme="light">. */
 :root{color-scheme:dark;--hover:var(--revy-linha);--poco:var(--bg);--line-forte:var(--revy-chumbo);
   --ink:var(--text);--muted:var(--text-muted);--azul:var(--brand);--acao:var(--accent);--claro:var(--text);--gelo:var(--focus);
   --cyan:var(--text-muted);--green:var(--ok);--amber:var(--warn);--red:var(--error);
   --mono:var(--font-mono);--mola:var(--ease)}
 [data-theme=light]{color-scheme:light;--hover:var(--revy-fumaca);--line-forte:var(--revy-prata)}
-/* A única cor de alerta do Configurar e da barra: só "Age sozinho". */
+/* The only alert color of Settings and the bar: only "Acts on its own". */
 :root{--perigo:#D92D20;--perigo-txt:#FF8D80;--perigo-fundo:#2A1210;--perigo-linha:#7A2A22}
 [data-theme=light]{--perigo:#C6241A;--perigo-txt:#B42318;--perigo-fundo:#FDECEA;--perigo-linha:#EFA9A2}
 *{scrollbar-width:thin;scrollbar-color:var(--line-forte) transparent}
@@ -21,17 +21,17 @@
 .vidro{background:color-mix(in srgb,var(--surface) 82%,transparent);backdrop-filter:blur(14px);border:1px solid var(--line)}
 .rotulo{font:600 12px var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--muted)}
 
-/* Barra lateral: uma só, colada na borda esquerda, de cima a baixo, em toda página (trilho.html). Medida sobre
-   --fs × .88 (o A− / A+ do tema.js): cresce junto com o texto do chat. --sb-ocupa é o que o conteúdo das páginas abre
-   à esquerda: a barra inteira, ou a faixa de ícones quando ela está recolhida (classe sb-fechada no <html>).
-   Tudo que tem ícone ou rosto o centra numa coluna de --sb-cel de largura, a mesma nos dois estados: ao recolher, o
-   texto some e os ícones ficam onde estavam. */
+/* Sidebar: one, glued to the left edge, top to bottom, on every page (trilho.html). Measured over
+   --fs × .88 (the A− / A+ of tema.js): grows with the chat text. --sb-ocupa is what the page content opens
+   on the left: the whole bar, or the icon strip when it is collapsed (sb-fechada class on <html>).
+   Everything with an icon or face centers it in a --sb-cel wide column, the same in both states: on collapsing, the
+   text vanishes and icons stay where they were. */
 :root{--sb-fs:calc(var(--fs,17px) * .88);--sb-l:calc(var(--sb-fs) * 17.6);--sb-trilho:calc(var(--sb-fs) * 4.27);--sb-ocupa:var(--sb-l)}
 [data-theme=light] .so-escuro,:root:not([data-theme=light]) .so-claro{display:none}
 .sb{--sb-cel:2.67em;box-sizing:border-box;position:fixed;z-index:12;top:0;bottom:0;left:0;display:flex;flex-direction:column;width:var(--sb-l);padding:.8em;background:var(--surface);border-right:1px solid var(--line);color:var(--ink);font:500 var(--sb-fs)/1.35 Manrope,system-ui,sans-serif;transition:transform .24s var(--mola),visibility 0s}
 .sb *{box-sizing:border-box}
 .sb [hidden]{display:none!important}
-/* Sem :where: o botão das páginas de editor (:where(.editor-page) button, mais abaixo) não pode vazar para a barra. */
+/* No :where: the editor pages button (:where(.editor-page) button, further below) cannot leak into the bar. */
 .sb button{font:inherit;color:inherit;background:none;border:0;margin:0;cursor:pointer;min-height:0;padding:0;text-align:left}
 .sb button:hover{border-color:transparent}
 .sb a{color:inherit;text-decoration:none}
@@ -50,7 +50,7 @@
 .sb .sb-nova svg{margin:0 calc(.67em - 1px)}
 .sb-nova span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sb-nova kbd{flex:none;font:500 .78em Manrope,sans-serif;color:var(--muted);border:1px solid var(--line);border-radius:.4em;padding:.05em .38em}
-/* Seções e agentes rolam juntos quando não cabem; o topo e o pé ficam parados. */
+/* Sections and agents scroll together when they do not fit; top and foot stay still. */
 .sb-meio{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;margin:.45em -.55em 0;padding:0 .55em .6em}
 .sb-secoes{display:grid;grid-template-columns:minmax(0,1fr);gap:1px;padding-bottom:.45em;border-bottom:1px solid var(--line)}
 .sb-secoes a{display:flex;align-items:center;min-height:var(--sb-cel);padding:0 .5em 0 0;border-radius:.6em;font-weight:550;transition:background .2s}
@@ -58,10 +58,10 @@
 .sb-secoes a:hover{background:var(--hover)}
 .sb-secoes a[aria-current=page]{background:var(--bg);box-shadow:0 0 0 1px var(--line);font-weight:650}
 .sb-secoes a[aria-current=page] svg{color:var(--ink)}
-/* O grupo Agentes: o servidor o entrega vazio; quem pinta a lista é a tela (até lá, fica escondido). */
+/* The Agents group: the server delivers it empty; the screen paints the list (until then, it stays hidden). */
 .sb-agentes{padding-top:.2em}
 .sb-agentes:has(.sb-lista:empty){display:none}
-/* .sb .sb-rotulo: mais forte que o h2 da página (.casa h2 do painel.css deixava "Agentes" com 20px em Conexões e Equipe). */
+/* .sb .sb-rotulo: stronger than the page h2 (.casa h2 of painel.css left "Agents" at 20px in Connections and Team). */
 .sb .sb-rotulo,.sb-rotulo{margin:.8em .67em .35em;font-size:.84em;font-weight:650;letter-spacing:normal;line-height:normal;color:var(--muted)}
 .sb-lista{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:minmax(0,1fr);gap:1px}
 .sb-ag{position:relative;min-width:0}
@@ -69,10 +69,10 @@
 .sb-ag-link:hover{background:var(--hover)}
 .sb-ag-link[aria-current=true]{background:var(--bg);box-shadow:0 0 0 1px var(--line);font-weight:650}
 .sb-ag-nome{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-/* O agente aberto leva a seta das conversas dele: para baixo, abertas; para o lado, recolhidas. */
+/* The open agent takes the arrow of its conversations: down, open; sideways, collapsed. */
 .sb-ag-link[aria-expanded]::after{content:"";flex:none;width:.4em;height:.4em;margin:0 .4em 0 .15em;border-right:1.5px solid var(--muted);border-bottom:1.5px solid var(--muted);transform:translateY(-.12em) rotate(45deg);transition:transform .2s}
 .sb-ag-link[aria-expanded=false]::after{transform:rotate(-45deg)}
-/* O rosto: o círculo na cor do personagem, como na Equipe (as mesmas cores do sino). */
+/* The face: the circle in the character color, as in Team (the same colors as the bell). */
 .sb-av{flex:none;display:block;width:1.87em;height:1.87em;margin:0 .4em;border-radius:50%;overflow:hidden;background:color-mix(in srgb,var(--c,#2B2B2B) 17%,var(--surface))}
 :root:not([data-theme=light]) .sb-av{background:color-mix(in srgb,var(--c,#2B2B2B) 58%,var(--surface))}
 :root:not([data-theme=light]) .sb .cor-revy .sb-av{background:#3A3A3A}
@@ -80,16 +80,16 @@
 .sb .cor-revy{--c:#2B2B2B}.sb .cor-trabalho{--c:#B44A12}.sb .cor-divulgacao{--c:#5A2CA0}.sb .cor-financas{--c:#1B6A3F}.sb .cor-agenda{--c:#A05208}
 .sb .cor-vendas{--c:#2F7034}.sb .cor-atendimento{--c:#1F4FA8}.sb .cor-carreira{--c:#2A3F86}.sb .cor-prospeccao{--c:#7C2C8C}.sb .cor-ideias{--c:#7D5A00}
 .sb .cor-saude{--c:#3F6212}.sb .cor-professor{--c:#8F1D1D}.sb .cor-advogado{--c:#4A0F20}.sb .cor-medico{--c:#2B7A9B}.sb .cor-chef{--c:#8A5A2B}.sb .cor-viagem{--c:#0E6E73}.sb .cor-designer{--c:#A3285F}.sb .cor-dados{--c:#8F6400}.sb .cor-economias{--c:#1D3FB8}
-/* Age sozinho: um triângulo pequeno, a única cor de alerta da barra. */
+/* Acts on its own: a small triangle, the only alert color of the bar. */
 .sb-so{flex:none;width:1.2em;height:1.2em;margin-right:.6em;color:var(--perigo-txt)}
 .sb-so svg{display:block;width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
-/* Sinais de estado: trabalhando (verde com onda) e esperando o seu sim (âmbar com o número). */
+/* State signals: working (green with wave) and waiting for your yes (amber with the number). */
 .sb-sinal{flex:none;display:grid;place-items:center;margin-right:.65em}
 .sb-sinal[data-sinal=trabalhando]{width:.55em;height:.55em;border-radius:50%;background:var(--ok);animation:sb-onda 1.6s ease-out infinite}
 .sb-sinal[data-sinal=espera]{min-width:1.6em;height:1.6em;padding:0 .45em;border-radius:99px;background:var(--amber);color:var(--bg);font-size:.78em;font-weight:700;font-variant-numeric:tabular-nums}
 @keyframes sb-onda{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--ok) 55%,transparent)}80%,100%{box-shadow:0 0 0 .5em transparent}}
 @media (prefers-reduced-motion:reduce){.sb-sinal{animation:none}.sb-ag-link[aria-expanded]::after{transition:none}}
-/* Pé: os limites das assinaturas (limites-cartao.mjs, os mesmos itens, lado a lado) e a pessoa, que abre o menu de hoje. */
+/* Foot: the subscription limits (limites-cartao.mjs, the same items, side by side) and the person, which opens today's menu. */
 .sb-pe{display:grid;gap:.4em;padding-top:.55em;border-top:1px solid var(--line)}
 .sb .sb-eu{display:flex;align-items:center;gap:.4em;width:100%;min-height:3.2em;padding:0 .5em 0 0;border-radius:.65em;transition:background .2s}
 .sb .sb-eu:hover,.sb .sb-eu[aria-expanded=true],.sb:has(~.eu-menu [aria-current=page]) .sb-eu{background:var(--hover)}
@@ -99,21 +99,21 @@
 .sb-eu-nome small{font-size:.84em;color:var(--muted);font-weight:500}
 .sb-eu-nome small:empty{display:none}
 .sb-eu>svg{color:var(--muted)}
-/* O cartão do dono: o botão abre o menu; o sol/lua fica por cima dele, ao lado da seta, fora do menu. */
+/* The owner card: the button opens the menu; the sun/moon sits over it, beside the arrow, outside the menu. */
 .sb-cartao{position:relative}
 .sb-cartao .sb-eu-nome{margin-right:2.5em}
 .sb .sb-tema{position:absolute;right:2.2em;top:50%;transform:translateY(-50%);display:grid;place-items:center;width:2.4em;height:2.4em;border:1px solid var(--line);border-radius:.65em;background:var(--surface)}
 .sb .sb-tema:hover{border-color:var(--revy-cinza);background:var(--hover)}
 .sb .visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 [data-theme=light] .sb-tema .so-escuro,:root:not([data-theme=light]) .sb-tema .so-claro{display:none}
-/* A cor da pessoa: o tom do personagem que ela escolheu no Meu perfil, o mesmo dos cartões de People e do próprio perfil.
-   São tons claros, então o que vai por cima é sempre texto quase preto. */
+/* The person's color: the tone of the character they chose in My profile, the same as the People cards and the profile itself.
+   They are light tones, so what goes on top is always near-black text. */
 [class*=tom-]{--tom:#d9d9d9}.tom-revy{--tom:#ffd451}.tom-financas{--tom:#8fdba9}.tom-agenda{--tom:#ffb566}.tom-trabalho{--tom:#ff9d7c}.tom-prospeccao{--tom:#cdaaf8}
 .tom-atendimento{--tom:#9ebfff}.tom-carreira{--tom:#93d9ee}.tom-divulgacao{--tom:#f3b0e0}.tom-vendas{--tom:#b9e27f}.tom-ideias{--tom:#ffe28c}.tom-saude{--tom:#c5e388}.tom-professor{--tom:#ff9c9c}.tom-advogado{--tom:#e5a3b4}.tom-medico{--tom:#9fd8ee}.tom-chef{--tom:#e3bd94}.tom-viagem{--tom:#8fded9}.tom-designer{--tom:#ffadd0}.tom-dados{--tom:#f7cf6a}.tom-economias{--tom:#a9b8ff}
 .eu-av[class*=tom-]{background:var(--tom);color:#0a0a0a;padding:2px;box-sizing:border-box}
 .eu-av[class*=tom-] img{border-radius:50%}
-/* Pílula de atualização, no topo do pé (pilula-atualizacao.mjs): app pronto para reiniciar ou painel novo para recarregar.
-   Azul discreto, a mesma cor do agente com esteira; a frase diz o que é, e o botão claro diz o que fazer. */
+/* Update pill, on top of the foot (pilula-atualizacao.mjs): app ready to restart or new dashboard to reload.
+   Discreet blue, the same color as the pipeline agent; the sentence says what it is, and the light button says what to do. */
 .sb-atualizar{--az:#4F7DF3;display:flex;align-items:center;gap:.4em;min-width:0;min-height:2.6em;padding:.25em .25em .25em .8em;border:1px solid color-mix(in srgb,var(--az) 40%,var(--line));border-radius:999px;background:color-mix(in srgb,var(--az) 15%,var(--surface));color:color-mix(in srgb,var(--az) 30%,var(--ink));font-size:.84em;font-weight:650;letter-spacing:-.01em;animation:sb-atualizar-entra .32s var(--mola)}
 .sb-atualizar-texto{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sb .sb-atualizar-botao{flex:none;display:inline-flex;align-items:center;gap:.3em;min-height:2.1em;padding:0 .7em 0 .55em;border-radius:999px;background:var(--revy-branco,#FAFAFA);color:var(--revy-preto,#0A0A0A);font-weight:650;transition:transform .2s var(--mola),opacity .2s}
@@ -124,13 +124,13 @@
 [data-theme=light] .sb-atualizar{background:color-mix(in srgb,var(--az) 10%,var(--surface));color:color-mix(in srgb,var(--az) 55%,var(--ink))}
 [data-theme=light] .sb .sb-atualizar-botao{box-shadow:0 0 0 1px color-mix(in srgb,var(--az) 30%,transparent),0 1px 2px rgba(0,0,0,.08)}
 @keyframes sb-atualizar-entra{from{opacity:0;transform:translateY(.4em)}}
-/* No celular a barra é gaveta: um ponto azul no botão que a abre avisa que tem novidade lá dentro. */
+/* On a phone the bar is a drawer: a blue dot on the button opening it warns there is news inside. */
 .sb-abrir[data-novidade]::after{content:"";position:absolute;top:7px;right:7px;width:8px;height:8px;border-radius:50%;background:#4F7DF3;box-shadow:0 0 0 2px var(--surface)}
 @media(prefers-reduced-motion:reduce){.sb-atualizar{animation:none}.sb .sb-atualizar-botao svg{transition:none}}
-/* Reabrir a barra recolhida (no celular, abrir a gaveta): botão no canto de cima, à esquerda. */
+/* Reopen the collapsed bar (on a phone, open the drawer): button in the top left corner. */
 .sb-abrir,.sb-fundo{display:none}
-/* Recolhida, no computador: a faixa de ícones. As linhas ficam da largura da coluna e cortam o texto; o nome aparece
-   no title de cada uma. O sinal do agente vai para cima do rosto, os limites viram só a porcentagem. */
+/* Collapsed, on a computer: the icon strip. Lines take the column width and cut the text; the name appears
+   in each one's title. The agent signal goes above the face, limits become just the percentage. */
 @media(min-width:761px){
   .sb-fechada{--sb-ocupa:var(--sb-trilho)}
   .sb-fechada .sb{width:var(--sb-trilho)}
@@ -148,7 +148,7 @@
   .sb-fechada .limites{grid-template-columns:minmax(0,1fr);width:var(--sb-cel)}
   .sb-fechada .sb .lim-botao{grid-template-columns:minmax(0,1fr);justify-items:center;padding:.4em .1em;font-size:.82em}
   .sb-fechada .lim-botao :is(.lim-logo,.lim-marca){display:none}
-  /* Recolhida: a pílula vira só o ↻ na coluna dos ícones; o title diz o que é. */
+  /* Collapsed: the pill becomes just ↻ in the icon column; the title says what it is. */
   .sb-fechada .sb-atualizar{width:var(--sb-cel);min-height:0;font-size:1em;padding:0;border:0;background:none;animation:none}
   .sb-fechada .sb-atualizar-texto,.sb-fechada .sb-atualizar-botao span{display:none}
   .sb-fechada .sb .sb-atualizar-botao{width:var(--sb-cel);height:var(--sb-cel);padding:0;justify-content:center;border-radius:.65em;border:1px solid color-mix(in srgb,var(--az) 40%,var(--line));background:color-mix(in srgb,var(--az) 15%,var(--surface));color:color-mix(in srgb,var(--az) 30%,var(--ink));box-shadow:none}
@@ -176,7 +176,7 @@
 .eu-menu hr{border:0;border-top:1px solid var(--line);margin:8px 2px}
 
 
-/* base das páginas secundárias (veio do antigo style.css): :where mantém a especificidade baixa de antes */
+/* base of the secondary pages (came from the old style.css): :where keeps the previous low specificity */
 :where(.editor-page),:where(.editor-page) *{box-sizing:border-box}
 .editor-page [hidden]{display:none!important}
 :where(.editor-page) a{color:inherit;text-decoration:none}
@@ -198,7 +198,7 @@
 :where(.editor-page) td{padding:16px 24px 16px 0;border-top:1px solid var(--line);color:var(--text);line-height:1.7}
 @media(max-width:700px){:where(.editor-page) td,:where(.editor-page) th{white-space:nowrap;padding-right:22px}}
 
-/* Editor de skill (e as outras páginas de casca): o mesmo mundo da home, com painéis de vidro sobre a malha. A Conversa é lisa (abaixo). */
+/* Skill editor (and the other shell pages): the same world as home, with glass panels over the mesh. Conversation is plain (below). */
 html{background:var(--bg)}
 .editor-page{margin:0;font-family:Manrope,system-ui,sans-serif;font-synthesis:none;color:var(--ink);height:100dvh;min-height:0;display:flex;flex-direction:column;gap:12px;padding:12px 12px 12px calc(var(--sb-ocupa) + 12px);background:var(--bg) url(/fundo.svg);background-attachment:fixed;font-size:13px}
 .editor-page::before{content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(960px 720px at 56% 44%,color-mix(in srgb,var(--text) 9%,transparent),transparent 70%)}
@@ -220,19 +220,19 @@ html{background:var(--bg)}
 .editor-page .view-switch button:hover{color:var(--ink);background:none}
 .editor-page .view-switch button[aria-pressed=true]{background:var(--acao);color:var(--on-accent)}
 
-/* Na Conversa o sino flutua no canto, como nas outras páginas: a conversa vai até a borda e só o topo do chat guarda o canto. */
+/* In Conversation the bell floats in the corner, as on other pages: the conversation goes to the edge and only the chat top keeps the corner. */
 .editor-page .cv-topo{padding-right:calc(12px + 44px + .7em)}
-/* Conversa lisa, como no mockup aprovado: sem malha nem brilho atrás, sem moldura; vai da barra até as bordas da janela. */
+/* Plain Conversation, as in the approved mockup: no mesh or glow behind, no frame; goes from the bar to the window edges. */
 .editor-page:has(.conversa-workspace){gap:0;padding:0 0 0 var(--sb-ocupa);background:var(--bg)}
 .editor-page:has(.conversa-workspace)::before{display:none}
 .editor-page:has(.conversa-workspace) .cv-topo{min-height:68px;padding-left:1em}
 .editor-page:has(.conversa-workspace)>.editor-status{margin:12px 68px 0 12px}
 @media(max-width:1300px){.editor-page:not(:has(.conversa-workspace)){padding-bottom:88px}}
-/* Editor de skill: ocupa a altura toda, então guarda o pé para o Conversar e o topo direito para o sino. */
+/* Skill editor: takes the whole height, so it keeps the foot for Talk and the top right for the bell. */
 .editor-page:has(.editor-workspace){padding-bottom:88px}
 .editor-page:has(.editor-workspace) .editor-header{padding-right:60px}
 @media(max-width:760px){
-  /* A barra vira gaveta: o botão do canto abre; o fundo, o X e o Esc fecham. */
+  /* The bar becomes a drawer: the corner button opens; the backdrop, X and Esc close. */
   :root{--sb-ocupa:0px}
   .sb{z-index:31;width:min(86vw,calc(var(--fs,17px) * .84 * 21));transform:translateX(-102%);visibility:hidden;box-shadow:0 0 40px rgba(0,0,0,.25);transition:transform .24s var(--mola),visibility 0s .24s}
   .sb-gaveta .sb{transform:none;visibility:visible;transition:transform .24s var(--mola),visibility 0s}
@@ -242,25 +242,25 @@ html{background:var(--bg)}
   .sb-fundo{display:block;position:fixed;z-index:30;inset:0;background:rgba(0,0,0,.45);opacity:0;pointer-events:none;transition:opacity .2s}
   .sb-gaveta .sb-fundo{opacity:1;pointer-events:auto}
   .eu-menu{z-index:33;left:12px;top:auto;bottom:calc(var(--fs,17px) * .84 * 3.6 + 14px);width:min(300px,calc(100vw - 24px));max-height:calc(100dvh - 130px)}
-  /* Faixa atrás do botão do menu e do sino: o que rola some por baixo dela em vez de passar sob os dois botões. */
+  /* Strip behind the menu button and bell: what scrolls goes under it instead of passing under both buttons. */
   body::before{content:'';position:fixed;z-index:5;inset:0 0 auto;height:calc(60px + env(safe-area-inset-top));background:linear-gradient(var(--bg) 62%,color-mix(in srgb,var(--bg) 0%,transparent));pointer-events:none}
   .editor-page,.editor-page:not(:has(.conversa-workspace)){height:auto;min-height:100dvh;padding:60px 8px 40px}
-  /* Na conversa, o topo do chat é a primeira linha: o A− / A+ fica entre o botão da gaveta e o sino. */
+  /* In the conversation, the chat top is the first line: A− / A+ sits between the drawer button and the bell. */
   .editor-page:has(.conversa-workspace){padding:0}
   .editor-page:has(.conversa-workspace) .cv-topo{min-height:60px;padding-left:60px;padding-right:60px}
   .editor-page .editor-header{flex-wrap:wrap;padding:4px 6px}
   .editor-page .editor-workspace,.editor-page .conversa-workspace{flex:none}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
-/* Troca de página sem piscar: o navegador segura a página velha até a nova pintar e cruza as duas; a barra e o sino
-   têm nome próprio, então ficam parados em vez de sumir e voltar. */
+/* Page switch without blinking: the browser holds the old page until the new paints and crossfades them; bar and bell
+   have their own name, so they stay still instead of vanishing and returning. */
 @view-transition{navigation:auto}
 .sb{view-transition-name:barra}.notif-sino{view-transition-name:sino}
 ::view-transition-old(root),::view-transition-new(root){animation-duration:.16s}
 @media(prefers-reduced-motion:reduce){@view-transition{navigation:none}}
 
-/* Aviso que some sozinho (toast.mjs): o "deu certo" de toda tela e as notificações do sino. Com ação (Desfazer, Ver),
-   o botão fica dentro da pílula. */
+/* Notice that vanishes alone (toast.mjs): the "worked" of every screen and the bell notifications. With an action (Undo, View),
+   the button is inside the pill. */
 .toast{position:fixed;left:50%;bottom:calc(28px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:20;display:flex;align-items:center;gap:10px;width:max-content;max-width:calc(100vw - 24px);padding:11px 20px;border-radius:999px;background:var(--ink);color:var(--bg);font:650 14px/1.4 Manrope,system-ui,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.25);animation:toast-sobe .3s var(--mola) both}
 .toast:has(.toast-acao){padding:5px 5px 5px 20px}
 .toast-acao{flex:none;min-height:36px;padding:0 14px;border:0;border-radius:999px;background:color-mix(in srgb,var(--bg) 16%,transparent);color:inherit;font:inherit;cursor:pointer}
@@ -268,31 +268,31 @@ html{background:var(--bg)}
 .toast-acao:focus-visible{outline:2px solid var(--bg);outline-offset:-4px}
 @keyframes toast-sobe{from{opacity:0;transform:translate(-50%,8px)}}
 @media(prefers-reduced-motion:reduce){.toast{animation:none}}
-/* O contêiner é popover (toast.mjs) para ficar acima de diálogo modal; sem tamanho nem estilo próprio. */
+/* The container is a popover (toast.mjs) to sit above a modal dialog; no size or style of its own. */
 #avisos[popover]{position:fixed;inset:auto;width:0;height:0;margin:0;padding:0;border:0;background:none;overflow:visible}
 
-/* Banco fora do ar (aviso-banco.mjs): fixa no pé da área à direita da barra, acima da caixa do chat e do toast, para não cobrir
-   título nem botão, com a borda e o fundo de atenção do chat. */
+/* Database down (aviso-banco.mjs): fixed at the foot of the area right of the bar, above the chat box and toast, so as not to cover
+   title or button, with the chat's attention border and background. */
 #aviso-banco{position:fixed;z-index:9;bottom:calc(92px + env(safe-area-inset-bottom));left:calc(var(--sb-ocupa) + (100vw - var(--sb-ocupa)) / 2);transform:translateX(-50%);box-sizing:border-box;width:max-content;max-width:min(640px,calc(100vw - var(--sb-ocupa) - 48px));padding:10px 16px;border:1px solid var(--warn);border-radius:10px;background:color-mix(in srgb,var(--warn) 12%,var(--surface));color:var(--ink);font:500 14px/1.5 Manrope,system-ui,sans-serif}
 #aviso-banco p{margin:0}
 #aviso-banco p+p{margin-top:4px;color:var(--muted)}
 #aviso-banco code{font:13px 'JetBrains Mono',monospace;color:var(--ink);white-space:nowrap}
 @media(max-width:760px){#aviso-banco{left:12px;right:12px;width:auto;max-width:none;transform:none}}
 
-/* Espera (espera.mjs). Tela carregando: a região .carrega com aria-busy=true mostra só o esqueleto (.osso-tela); quando a
-   tela tira o aria-busy, o esqueleto some e o conteúdo (ou o erro) aparece. O brilho .osso é o de Rotinas. */
+/* Wait (espera.mjs). Screen loading: the .carrega region with aria-busy=true shows only the skeleton (.osso-tela); when the
+   screen removes aria-busy, the skeleton vanishes and content (or error) appears. The .osso glow is that of Routines. */
 .osso{display:block;border-radius:6px;background:linear-gradient(90deg,var(--surface) 0,var(--line-forte) 50%,var(--surface) 100%);background-size:200% 100%;animation:osso 1.4s ease-in-out infinite}
 @keyframes osso{to{background-position:-200% 0}}
 .osso.redondo{border-radius:50%}
 .carrega[aria-busy=true]>:not(.osso-tela),.carrega:not([aria-busy=true])>.osso-tela{display:none!important}
-/* Formas do esqueleto: bloco de formulário e linha de lista, com as peças de dentro. */
+/* Skeleton shapes: form block and list line, with the inner pieces. */
 .osso-pilha{display:grid;gap:12px}
 .osso-bloco{border-radius:16px;border:1px solid color-mix(in srgb,var(--line) 70%,transparent);padding:22px;display:grid;gap:12px}
 .osso-linha{display:flex;align-items:center;gap:14px;padding:8px 0}
 .osso-linha>div{flex:1;min-width:0;display:grid;gap:7px}
 .osso-av{width:40px;height:40px;border-radius:50%;flex:none}
 .osso-av.grande{width:96px;height:96px}
-/* Cadernos da Memória: a capa na estante e as linhas da página. */
+/* Memory notebooks: the cover on the shelf and the page lines. */
 .osso-capa{flex:none;width:164px;height:196px;border-radius:6px 14px 14px 6px}
 .osso-tela .caderno{--c:var(--line)}
 .osso-ic{width:40px;height:40px;border-radius:10px;flex:none}
@@ -302,14 +302,14 @@ html{background:var(--bg)}
 .osso-campo{height:46px;border-radius:10px}
 .osso-caixa{height:110px;border-radius:10px}
 .osso-chave{width:44px;height:24px;border-radius:12px;flex:none}
-/* Ação demorada (espera.mjs): o anel e o texto da etapa. Com movimento reduzido o giro para e o arco fica. */
+/* Slow action (espera.mjs): the ring and the step text. With reduced motion the spin stops and the arc stays. */
 .anel{flex:none;overflow:visible}
 .anel-trilha{fill:none;stroke:var(--line-forte);stroke-width:2.4;opacity:.7}
 .anel-arco{fill:none;stroke:var(--text);stroke-width:2.4;stroke-linecap:round}
 .anel-ponto{fill:var(--text)}
 .anel-gira{transform-box:view-box;transform-origin:50% 50%;animation:anel-gira 1.15s linear infinite}
 @keyframes anel-gira{to{transform:rotate(1turn)}}
-/* Botão esperando (ocupar, em espera.mjs): o anel na cor do texto do próprio botão. */
+/* Waiting button (ocupar, in espera.mjs): the ring in the button's own text color. */
 button[aria-busy=true]:has(>.anel){display:inline-flex;align-items:center;justify-content:center;gap:8px;opacity:1;cursor:progress}
 button[aria-busy=true]>.anel .anel-trilha{stroke:currentColor;stroke-width:4;opacity:.25}
 button[aria-busy=true]>.anel .anel-arco{stroke:currentColor;stroke-width:4}
@@ -320,11 +320,11 @@ button[aria-busy=true]>.anel .anel-ponto{fill:currentColor}
 .aguarde-etapa{font-size:14px;font-weight:650;letter-spacing:-.01em;color:var(--ink);animation:aguarde-entra .22s var(--mola)}
 @keyframes aguarde-entra{from{opacity:0;transform:translateY(4px)}}
 .aguarde-apoio{font-size:13px;line-height:1.5;color:var(--muted)}
-/* O anel grande em volta do retrato (prévia do Novo agente). */
+/* The big ring around the portrait (New agent preview). */
 
-/* Ícones que mexem: ao passar o mouse numa seção da barra, do menu ou no sino, o ícone se encolhe um instante, salta e
-   volta quicando; a parte marcada com data-m (em trilho.html) faz o gesto do que o ícone é, com recuo antes e quique no
-   fim. Só com mouse e sem movimento reduzido. Ao clicar, o ícone afunda. */
+/* Icons that move: on hovering a section of the bar, menu or bell, the icon shrinks a moment, jumps and
+   returns bouncing; the part marked with data-m (in trilho.html) does the gesture of what the icon is, with a windup before and bounce at
+   the end. Only with mouse and without reduced motion. On click, the icon sinks. */
 @media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
 :is(.sb-secoes a,.eu-menu a,.eu-menu button,.notif-sino):hover>svg{overflow:visible;animation:ic-pop .7s ease-in-out .04s}
 .lim-botao:hover>svg{overflow:visible;animation:ic-pop .7s ease-in-out .04s}
@@ -357,7 +357,7 @@ button[aria-busy=true]>.anel .anel-ponto{fill:currentColor}
 .eu-menu :hover>svg [data-m=treme]{transform-origin:12px 20px}
 :is(.sb-secoes a,.eu-menu a):hover>svg [data-m=lombada]{transform-origin:6px 12px}
 }
-/* Salto do ícone inteiro: encolhe, sobe 3px maior, e assenta em quiques cada vez menores. */
+/* Jump of the whole icon: shrinks, rises 3px bigger, and settles in ever smaller bounces. */
 @keyframes ic-pop{0%,100%{transform:none}9%{transform:translateY(.8px) scale(.9)}27%{transform:translateY(-3px) scale(1.2)}45%{transform:translateY(.9px) scale(.96)}61%{transform:translateY(-1.1px) scale(1.05)}77%{transform:translateY(.3px) scale(.99)}}
 @keyframes ic-pula{12%{transform:translateY(.8px) scaleY(.9)}32%{transform:translateY(-4px) scaleY(1.06)}52%{transform:translateY(1px) scaleY(.95)}70%{transform:translateY(-1.2px)}86%{transform:translateY(.3px)}}
 @keyframes ic-lado{30%{transform:translateX(var(--x)) rotate(var(--r))}55%{transform:translateX(calc(var(--x) * -.3)) rotate(calc(var(--r) * -.4))}78%{transform:translateX(calc(var(--x) * .12))}}

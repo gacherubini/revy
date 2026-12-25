@@ -1,4 +1,4 @@
-// Memória (só o dono): a lista do que o agente sabe dele. A lista em si vive em memoria-lista.js.
+// Memory (owner only): the list of what the agent knows about them. The list itself lives in memoria-lista.js.
 import { tx } from './idioma.mjs';
 import { lerJson } from './resposta.mjs';
 import '/trilho.js';
@@ -6,7 +6,7 @@ import { mostrarAviso } from '/toast.mjs';
 import { montarMemoria } from '/memoria-lista.js';
 import { esperarTela } from '/espera.mjs';
 import { csrfDaRede } from '/pegar-rapido.mjs';
-// O csrf é o da rede (pegar-rapido.mjs), nunca o de uma leitura guardada. A lista não espera por ele para abrir.
+// The csrf is the network's (pegar-rapido.mjs), never a stored read's. The list does not wait for it to open.
 let csrf = '';
 csrfDaRede().then((c) => { csrf = c; }).catch(() => {});
 async function pedir(rota, corpo) {

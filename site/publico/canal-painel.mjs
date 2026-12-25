@@ -1,7 +1,7 @@
-// A casca de um painel de canal ("Onde falar com <agente>"): cabeçalho (marca, nome, selo de estado) e um corpo que o canal
-// redesenha inteiro a cada estado; mais as peças que os canais repetem (selo, espera, copiar, link de fora e o diálogo de
-// desconectar). Quem usa: telegram-conexao.mjs (todo agente) e canais.mjs (a seção e o painel do outro canal da Revy).
-// O servidor decide o que é verdade; aqui só se desenha. Segredo (token, QR, código) nunca entra em URL de rota nem em log.
+// The shell of a channel panel ("Where to talk to <agent>"): header (mark, name, state badge) and a body the channel
+// redraws whole on each state; plus the pieces channels repeat (badge, wait, copy, outside link and the disconnect
+// dialog). Used by: telegram-conexao.mjs (every agent) and canais.mjs (the section and Revy's other channel panel).
+// The server decides what is true; here only draws. Secrets (token, QR, code) never go in a route URL or log.
 import { tx, txHtml } from './idioma.mjs';
 import { escapar } from '/personagens.mjs';
 import { anelHtml } from '/espera.mjs';
@@ -13,7 +13,7 @@ export const seloHtml = (tom, texto) => `<span class="canal-selo ${SELO[tom] ?? 
 export const copiar = (rotulo, valor, nome) => txHtml`<div class="cn-copia"><span>${rotulo}</span><code>${escapar(valor)}</code><button type="button" class="acao" data-copiar="${escapar(valor)}" aria-label="Copiar ${nome}">Copiar</button></div>`;
 export const aguarde = (texto, apoio = '') => `<div class="aguarde" role="status" aria-live="polite">${anelHtml()}<span class="aguarde-txt"><span class="aguarde-etapa">${escapar(texto)}</span>${apoio ? `<span class="aguarde-apoio">${escapar(apoio)}</span>` : ''}</span></div>`;
 
-// Diálogo de confirmação único da página (o desenho do Apagar). `fazer` lança com a frase do servidor: o erro fica no diálogo.
+// The page's single confirmation dialog (the Delete drawing). `fazer` throws with the server sentence: the error stays in the dialog.
 let dialogo;
 export function confirmar({ titulo, texto, sim, fazer }) {
   if (!dialogo) {
@@ -34,18 +34,18 @@ export function confirmar({ titulo, texto, sim, fazer }) {
   };
   dialogo.showModal(); nao.focus();
 }
-// Um painel: `marca` é o miolo do SVG ({ vb, miolo }). `foco` leva o foco ao título do passo novo.
+// A panel: `marca` is the SVG core ({ vb, miolo }). `foco` takes focus to the new step's title.
 export function painel({ id, nome, marca }) {
   const el = document.createElement('section');
   el.className = 'canal vidro'; el.id = id; el.tabIndex = -1; el.setAttribute('aria-labelledby', `${id}-t`);
   const svg = marca ? `<svg viewBox="${marca.vb}" aria-hidden="true">${marca.miolo}</svg>` : '';
   el.innerHTML = `<header class="canal-cab"><span class="canal-marca ${id}">${svg}</span><h3 id="${id}-t">${nome}</h3><span class="canal-selo-lugar"></span></header><div class="canal-corpo"></div><p class="erro canal-erro" role="alert" hidden></p>`;
   const corpo = el.querySelector('.canal-corpo'), lugar = el.querySelector('.canal-selo-lugar'), alerta = el.querySelector('.canal-erro');
-  // Copiar: o valor vai para a área de transferência; sem ela, ele está à vista para copiar à mão.
+  // Copy: the value goes to the clipboard; without it, it is in view to copy by hand.
   el.addEventListener('click', async (ev) => {
     const b = ev.target.closest('button[data-copiar]'); if (!b) return;
     try { await navigator.clipboard.writeText(b.dataset.copiar); b.textContent = tx('Copiado'); setTimeout(() => { b.textContent = tx('Copiar'); }, 1600); }
-    catch { /* sem área de transferência */ }
+    catch { /* no clipboard */ }
   });
   return {
     el, corpo, alerta,

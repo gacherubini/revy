@@ -1,9 +1,9 @@
-// Contas de um app da Composio na ficha da fonte. Cada conta é uma linha: apelido, e-mail (se for diferente do
-// apelido), uma etiqueta com a dona e dois ícones (renomear, remover). Conta sem dona pede a decisão ali mesmo.
-// "Adicionar outra conta" abre o formulário: apelido, de quem é (da equipe ou só minha) e o login em outra aba.
-// Só o dono chega aqui (o painel inteiro de conexões é dele). Criado uma vez por app: a leitura a cada 5 s redesenha a
-// ficha, mas o que se digitou fica; a lista só é refeita quando nenhum formulário está aberto.
-// O que deu certo vai no aviso (toast); a linha `msg` fica para erro e para o próximo passo (entrar na aba que abriu).
+// Accounts of a Composio app on the source card. Each account is a line: nickname, email (if different from the
+// nickname), a tag with the owner and two icons (rename, remove). An account without owner asks the decision right there.
+// "Add another account" opens the form: nickname, whose it is (the team's or only mine) and login in another tab.
+// Only the owner gets here (the whole connections panel is theirs). Created once per app: the 5 s read redraws the
+// card, but what was typed stays; the list is only rebuilt when no form is open.
+// What worked goes in the notice (toast); the `msg` line stays for errors and the next step (sign in on the tab that opened).
 import { tx } from './idioma.mjs';
 import { mostrarAviso } from '/toast.mjs';
 
@@ -12,19 +12,19 @@ const SVG = {
   lixo: '<path d="M4 7h16"/><path d="M10 11v6M14 11v6"/><path d="M6 7l1 13h10l1-13"/><path d="M9 7V4h6v3"/>',
   mais: '<path d="M12 5v14M5 12h14"/>',
 };
-// Guardado como "empresa" ou o dono (ops/conexoes/composio-donas.mjs); na tela, "Da equipe" e "Só minha".
+// Stored as "empresa" or the owner (ops/conexoes/composio-donas.mjs); on screen, "Team's" and "Only mine".
 const DONAS = {
   empresa: { texto: tx('Da equipe'), classe: 'dona-empresa', dica: tx('Pode ser dada a pessoas da equipe, pelos agentes que você liberar a elas.') },
   minha: { texto: tx('Só minha'), classe: 'dona-minha', dica: tx('Nunca sai de você, nem por um agente.') },
   nenhuma: { texto: tx('Sem dona'), classe: 'dona-nenhuma', dica: tx('Ninguém usa até você decidir.') },
 };
 let serie = 0;
-// Chave de quem é a conta: o e-mail, ou o id quando a Composio não devolve e-mail. A tela Conexões agrupa por ela.
+// The key of whose account it is: the email, or the id when Composio returns no email. The Connections screen groups by it.
 export const chaveDaConta = c => String(c.conta ?? '').trim().toLowerCase() || `id:${c.id}`;
 
-// Só para mostrar: a Composio guarda uma ligação por login, então o mesmo e-mail pode ter duas (uma com apelido, outra sem,
-// de quando o login foi refeito). Mesmo app + mesmo e-mail + mesma dona vira uma linha, a que tem apelido de verdade.
-// Nada é apagado nem regravado; as outras ligações só entram na contagem `repetidas`.
+// Display only: Composio keeps one connection per login, so the same email may have two (one with nickname, one without,
+// from when the login was redone). Same app + same email + same owner becomes one line, the one with a real nickname.
+// Nothing is erased or rewritten; the other connections only go into the `repetidas` count.
 export function agruparContas(contas) {
   const grupos = new Map();
   for (const c of contas ?? []) {
@@ -47,8 +47,8 @@ export function criarContasDoApp({ elemento, api, aoMudar }) {
     return s;
   };
 
-  // `opcoes.quem` (chaveDaConta) mostra só as ligações daquela conta, uma por app, sem título nem "adicionar outra":
-  // é o painel que abre ao clicar numa conta em Conexões. `opcoes.chip(item)` desenha a marca do app na linha.
+  // `opcoes.quem` (chaveDaConta) shows only the connections of that account, one per app, without title or "add another":
+  // it is the panel that opens on clicking an account in Connections. `opcoes.chip(item)` draws the app mark on the line.
   return function contasDoApp(item, opcoes = {}) {
     const porConta = opcoes.quem !== undefined;
     const chave = porConta ? `${item.toolkit}|${opcoes.quem}` : item.toolkit;
@@ -62,7 +62,7 @@ export function criarContasDoApp({ elemento, api, aoMudar }) {
     const botaoIcone = (nome, rotulo, classe, fn) => { const b = botao(undefined, `conta-icone ${classe}`, fn); b.setAttribute('aria-label', rotulo); b.title = rotulo; b.append(icone(nome)); return b; };
     const executar = async (rota, corpo, ok) => { msg.textContent = ''; try { const r = await api(rota, corpo); if (ok) mostrarAviso(ok); await aoMudar(); return r; } catch (e) { msg.textContent = e.message || tx('Não foi possível concluir.'); throw e; } };
 
-    // Um formulário por vez dentro da linha (ou no rodapé); enquanto está aberto, a lista não é redesenhada.
+    // One form at a time inside the line (or at the foot); while open, the list is not redrawn.
     const formulario = (alvo, classe, conteudo) => {
       if (aberto) return null;
       aberto++; alvo.classList.add('editando');
@@ -88,7 +88,7 @@ export function criarContasDoApp({ elemento, api, aoMudar }) {
       const icones = elemento('div', undefined, 'conta-icones');
       icones.append(
         botaoIcone('lapis', tx`Renomear ${c.apelido}`, '', () => formulario(li, 'renomear', fechar => {
-          // o lápis fica na linha do app, mas o apelido é da conta inteira: o rótulo diz isso
+          // the pencil is on the app line, but the nickname is of the whole account: the label says so
           const id = `conta-${++serie}`, rotulo = elemento('label', tx('Apelido da conta')); rotulo.htmlFor = `${id}-apelido`;
           const entrada = elemento('input'); entrada.id = `${id}-apelido`; entrada.value = c.apelido; entrada.maxLength = 40;
           const salvar = async () => { try { await executar('/api/composio/renomear', { id: c.id, apelido: entrada.value }, tx('Apelido salvo.')); fechar(); } catch {} };

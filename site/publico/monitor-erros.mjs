@@ -1,5 +1,5 @@
-// Monitor, Erros: tudo o que falhou numa lista só, do mais novo para o mais velho: o que foi, em qual agente, quantas vezes,
-// desde quando, o motivo em português comum, os passos e um botão que resolve.
+// Monitor, Errors: everything that failed in one list, newest to oldest: what it was, on which agent, how many times,
+// since when, the reason in plain language, the steps and a button that solves.
 import { tx } from './idioma.mjs';
 import { selo } from '/ajustes-pecas.mjs';
 import { comoResolver, diaCurto, diaDe, linhaDoErro, noCanal, numero, quandoFoi } from '/monitor-dados.mjs';
@@ -9,7 +9,7 @@ const FONTES = [['resposta', tx('Respostas')], ['ferramenta', tx('Ferramentas')]
 export const FONTE_VALIDA = new Set(FONTES.map(([id]) => id));
 const POR_VEZ = 40;
 
-// Sem o banco, o servidor só tem o que está em arquivo.
+// Without the database, the server only has what is in files.
 const SEM_BANCO = new Set(['rotina', 'sistema']);
 
 export function criarErros(lugar, { mudar, abrirPassos, agenteDe, tentar }) {
@@ -20,19 +20,19 @@ export function criarErros(lugar, { mudar, abrirPassos, agenteDe, tentar }) {
     const botao = (id, nome, n) => h('button', { type: 'button', 'data-fonte': id ?? '', 'data-foco': `fonte:${id ?? ''}`, 'aria-pressed': String((S.fonte ?? null) === id), disabled: id && !n && S.fonte !== id, onclick: () => mudar({ fonte: id }) }, nome, h('b', null, numero(n)));
     return h('div', { class: 'mo-fontes', role: 'group', 'aria-label': tx('Filtrar os erros') }, botao(null, tx('Todos'), soma), FONTES.filter(([id]) => !dados.banco || SEM_BANCO.has(id)).map(([id, nome]) => botao(id, nome, c[id] ?? 0)));
   };
-  // Sem o banco faltam as respostas e as ferramentas: a tela diz, em vez de deixar parecer que elas não falharam.
+  // Without the database, replies and tools are missing: the screen says so, instead of letting them seem not to have failed.
   const semBanco = () => h('div', { class: 'mo-cx mo-falta', role: 'status' }, icone('alerta'), h('p', null, dados.banco === 'sem' ? tx('Sem banco de dados, só aparecem aqui as falhas de rotinas e do sistema.') : tx('O banco de dados não respondeu. Por enquanto, só aparecem aqui as falhas de rotinas e do sistema.')),
     dados.banco !== 'sem' && h('button', { type: 'button', class: 'mo-bt', 'data-foco': 'tentar', onclick: tentar }, tx('Tentar de novo')));
-  // Onde foi: o agente e, na resposta, por qual canal. A ferramenta e a rotina dizem o que são quando a lista mistura tudo.
+  // Where it was: the agent and, on a reply, through which channel. Tool and routine say what they are when the list mixes everything.
   const onde = (e, a) => {
     const nome = a?.nome, canal = e.fonte === 'resposta' ? noCanal(e.canal) : S.fonte ? '' : { ferramenta: tx('ferramenta'), rotina: tx('rotina') }[e.fonte] ?? '';
     return [nome, canal].filter(Boolean).join(', ');
   };
   const linha = (e, i) => {
     const a = e.agente ? agenteDe(e.agente) : null, { titulo, detalhe } = linhaDoErro(e), lugarDele = onde(e, a), sobre = [a?.nome, titulo].filter(Boolean).join(', ');
-    const seloDoSistema = () => { const x = h('span', { class: 'mo-selo' }); x.innerHTML = selo('ajustes', 'coral'); return x; }; // desenho fixo do painel, sem dado
+    const seloDoSistema = () => { const x = h('span', { class: 'mo-selo' }); x.innerHTML = selo('ajustes', 'coral'); return x; }; // fixed dashboard drawing, without data
     const resolver = comoResolver(e.resolver, e.alvo), desde = diaDe(e.primeira) !== diaDe(e.ultima);
-    // A rotina tem página: quando o botão resolve outra coisa (entrar, reconectar), o nome dela é o caminho.
+    // The routine has a page: when the button solves something else (sign in, reconnect), its name is the way.
     const nome = e.rotina && e.resolver !== 'rotina' ? h('a', { href: `/rotinas?id=${encodeURIComponent(e.rotina)}` }, titulo) : titulo;
     return h('li', { class: lugarDele || detalhe ? null : 'curta' }, a ? rosto(a, 40) : seloDoSistema(),
       h('div', { class: 'mo-oque' }, h('b', null, nome), lugarDele && h('span', null, lugarDele), detalhe && h('q', null, detalhe)),

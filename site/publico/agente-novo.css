@@ -1,5 +1,5 @@
-/* Novo agente (DESIGN.md, "Novo agente"): a cena com o personagem e dois passos na mesma grade. Os títulos, os campos e o
-   rodapé dos dois passos ficam na mesma altura; quem mudar uma medida aqui muda nos dois. */
+/* New agent (DESIGN.md, "New agent"): the scene with the character and two steps on the same grid. Titles, fields and the
+   footer of both steps stay at the same height; whoever changes a measure here changes both. */
 .an-pagina main{box-sizing:border-box;max-width:1240px;margin-inline:auto;font:450 16px/1.5 Manrope,system-ui,sans-serif}
 .an-pagina :is(main,dialog) *{box-sizing:border-box}
 .an-pagina [hidden]{display:none!important}
@@ -93,7 +93,7 @@
 .an-dlg-topo{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}.an-dlg h2{margin:0;font:600 21px/1.2 Sora,sans-serif;letter-spacing:-.02em}
 .an-pagina .an-x{width:44px;height:44px;margin-right:-8px;padding:0}.an-x svg{display:block;width:20px;margin:auto;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
 .an-dlg-lista{flex:1;min-height:0;overflow-y:auto;margin:6px -10px 0;padding:0 10px}
-/* Modelos: colunas de 220px, para os vinte aparecerem de uma vez no computador; no celular, uma coluna na altura toda. */
+/* Templates: 220px columns, so all twenty show at once on a computer; on a phone, one column at full height. */
 #dlg-moldes{width:min(820px,calc(100vw - 32px));max-height:calc(100dvh - 40px)}
 #moldes{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(220px,100%),1fr));align-content:start}
 .an-pagina .an-molde{display:flex;align-items:center;gap:14px;width:100%;min-height:68px;padding:8px 10px;border-radius:14px;font-weight:650;text-align:start}

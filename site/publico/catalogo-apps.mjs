@@ -1,11 +1,11 @@
-// Regras puras do catálogo da tela Conexões: filtro da busca e agrupamento por categoria.
-// Sem import de navegador: o teste de Node carrega este arquivo direto.
+// Pure rules of the Connections screen catalog: search filter and grouping by category.
+// No browser import: the Node test loads this file directly.
 
 import { tx } from './idioma.mjs';
 export const normalizar = (t) => String(t ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
 
-// Cada palavra digitada tem de aparecer no nome, no id, na frase ou na categoria do app.
-// O nome que começa com o que foi digitado vem antes; depois, o que só bate na frase ou na categoria.
+// Each typed word must appear in the app name, id, sentence or category.
+// A name starting with what was typed comes first; then what only matches in the sentence or category.
 export function filtrarApps(apps, termo) {
   const t = normalizar(termo);
   if (!t) return apps;
@@ -20,7 +20,7 @@ export function filtrarApps(apps, termo) {
   return apps.map((a, i) => ({ a, n: nota(a), i })).filter((x) => x.n >= 0).sort((x, y) => x.n - y.n || x.i - y.i).map((x) => x.a);
 }
 
-// Grupos na ordem em que as categorias aparecem na lista (o servidor já manda na ordem da tela).
+// Groups in the order categories appear in the list (the server already sends in screen order).
 export function agrupar(apps) {
   const grupos = new Map();
   for (const a of apps) {
@@ -31,13 +31,13 @@ export function agrupar(apps) {
   return [...grupos.values()];
 }
 
-// Vista padrão: uma seleção curta dos apps que uma empresa pequena mais usa, na ordem desta lista.
+// Default view: a short selection of the apps a small business uses most, in this list's order.
 export const POPULARES = tx('Populares');
 export const IDS_POPULARES = ['gmail', 'whatsapp', 'googlecalendar', 'googledrive', 'googlesheets', 'instagram', 'notion', 'slack', 'trello', 'canva', 'outlook', 'hubspot'];
 const MAX_POPULARES = 12;
 
-// O que a tela mostra. Com busca: o catálogo inteiro filtrado, por categoria, ignorando a pílula.
-// Sem busca: "Populares" (sem cabeçalho) ou só a categoria escolhida, inteira.
+// What the screen shows. With search: the whole catalog filtered, by category, ignoring the pill.
+// Without search: "Popular" (no header) or only the chosen category, whole.
 //   -> { grupos: [{ categoria, apps }], cabecalhos: bool }
 export function vistaDoCatalogo(apps, { termo = '', categoria = POPULARES } = {}) {
   if (normalizar(termo)) return { grupos: agrupar(filtrarApps(apps, termo)), cabecalhos: true };
@@ -49,5 +49,5 @@ export function vistaDoCatalogo(apps, { termo = '', categoria = POPULARES } = {}
   return { grupos: agrupar(apps.filter((a) => (a.categoria || tx('Outros')) === categoria)), cabecalhos: false };
 }
 
-// Pílulas: "Populares" e as categorias na ordem do catálogo.
+// Pills: "Popular" and the categories in catalog order.
 export const categoriasDoCatalogo = (apps) => [POPULARES, ...agrupar(apps).map((g) => g.categoria)];

@@ -1,4 +1,4 @@
-/* O emblema do projeto e as duas janelas de acesso (projetos.js e agente.js, pelo acesso-projetos.mjs). */
+/* The project emblem and the two access windows (projetos.js and agente.js, through acesso-projetos.mjs). */
 .emb{flex:none;display:grid;place-items:center;width:var(--t,48px);height:var(--t,48px);border-radius:30%;background:var(--p,#737373);color:var(--pt,#fff);overflow:hidden}
 .emb svg{width:54%;height:54%;flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}.emb svg.logo{stroke:none;fill:currentColor}.emb svg.logo path[stroke]{fill:none;stroke:currentColor}.emb svg.logo .cheia{fill:currentColor;stroke:none}.emb img{display:block;width:100%;height:100%;object-fit:cover}.emb b{font:700 calc(var(--t,48px) * .46)/1 Sora,sans-serif}
 .so-leitor{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
@@ -9,7 +9,7 @@
 .cf-dlg.acesso .cf-d-pe :is(.falha,.aviso){flex:1 1 200px;margin:0;font-size:15px;font-weight:650;text-align:start}.cf-dlg.acesso .falha{color:var(--error)}
 .cf-dlg.acesso .cf-d-pe .cf-bt.cheio:disabled{background:var(--raised);color:var(--muted)}
 
-/* a turma em quadros: quem está dentro fica de pé na cor dele */
+/* the team in tiles: whoever is inside stands in their color */
 .elenco{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:172px;gap:12px;padding-bottom:4px}
 .acesso .ag{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding:10px 8px 12px;border:0;border-radius:20px;background:var(--tom);color:#0a0a0a;font-family:Sora,sans-serif;overflow:hidden;text-align:center;transition:background .25s,color .25s}
 .ag.tom-revy{--tom:#ffe28c}
@@ -19,7 +19,7 @@
 .acesso .ag.fora{background:var(--raised);color:var(--muted)}.ag.fora img.b{filter:grayscale(1);opacity:.32;transform:scale(.92)}.ag.fora .marca{background:var(--hover);color:var(--ink)}.ag.fora .canal{opacity:.45;filter:grayscale(1)}
 button.ag:hover:not(:disabled) img.b{transform:translateY(-4px)}button.ag.fora:hover:not(:disabled) img.b{opacity:.55}
 
-/* o popup do agente: Todos ou os escolhidos, e os projetos em quadros */
+/* the agent popup: All or the chosen ones, and the projects in tiles */
 .qual{display:grid;grid-template-columns:1fr 1fr;gap:4px;min-height:48px;padding:4px;margin-bottom:12px;border-radius:14px;background:var(--raised)}
 .acesso .qual button{min-height:40px;border:0;border-radius:11px;background:none;color:var(--muted);font-weight:650;text-align:center}.acesso .qual button:hover{color:var(--ink)}.acesso .qual button[aria-checked=true]{background:var(--ink);color:var(--bg)}
 .pode{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}

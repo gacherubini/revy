@@ -1,13 +1,13 @@
-// O "Trabalho" do agente de Prospecção, no topo do chat dele: uma faixa fechada com o resumo de hoje e, aberta, o que ele fez,
-// um bloco por dia, do mais velho ao mais novo, com a hora. Lê /api/prospeccao/<agente>/trabalho (só o dono) a cada 20 s com a
-// aba visível. Não avisa nada: o que pede o dono continua no sino e no Telegram. Nome de lead e prévia de mensagem são dado de
-// terceiro: entram por textContent, nunca como HTML. O nome do lead abre o card dele no Quadro.
+// The Prospecting agent's "Work", at the top of its chat: a closed strip with today's summary and, open, what it did,
+// a block per day, oldest to newest, with the time. Reads /api/prospeccao/<agente>/trabalho (owner only) every 20 s with the
+// tab visible. Warns nothing: what asks the owner stays in bell and Telegram. Lead name and message preview are third-party
+// data: enter by textContent, never as HTML. The lead name opens its card on the Board.
 
 const FUSO = 'America/Sao_Paulo';
 const CADA_MS = 20_000;
 const DIA_MS = 86_400_000;
 
-// Artigo e nome de cada tipo de envio, como o dono fala.
+// Article and name of each send type, as the owner speaks.
 const ENVIOS = {
   abertura: ['a', 'abertura'], lembrete: ['o', 'lembrete'], 'follow-up': ['a', 'retomada'], resposta: ['a', 'resposta'],
   segunda: ['a', 'apresentação'], previa: ['a', 'prévia'],
@@ -25,10 +25,10 @@ const ETAPAS = {
 const conta = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
 const dataSP = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: FUSO, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
 
-/** "14:32", na hora de SP. */
+/** "14:32", in SP time. */
 export const hora = (em) => new Intl.DateTimeFormat('pt-BR', { timeZone: FUSO, hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(em));
 
-/** "hoje às 9h", "amanhã às 9h" ou "sex, 9h": quando a fila volta. */
+/** "today at 9h", "tomorrow at 9h" or "Fri, 9h": when the queue returns. */
 export function quando(ate, agora = new Date()) {
   if (!ate) return 'mais tarde';
   const d = new Date(ate), h = new Intl.DateTimeFormat('pt-BR', { timeZone: FUSO, hour: 'numeric', hour12: false }).format(d);
@@ -40,7 +40,7 @@ export function quando(ate, agora = new Date()) {
   return `${dia}, ${horario}`;
 }
 
-/** "Hoje", "Ontem" ou "seg, 14 dez" (`data` e `hoje` em AAAA-MM-DD de SP). */
+/** "Today", "Yesterday" or "Mon, 14 Dec" (`data` and `hoje` in SP YYYY-MM-DD). */
 export function rotuloDoDia(data, hoje) {
   if (data === hoje) return 'Hoje';
   const meio = (s) => new Date(`${s}T15:00:00Z`);
@@ -48,7 +48,7 @@ export function rotuloDoDia(data, hoje) {
   return new Intl.DateTimeFormat('pt-BR', { timeZone: FUSO, weekday: 'short', day: 'numeric', month: 'short' }).format(meio(data)).replace(/\./g, '').replace(' de ', ' ');
 }
 
-/** "23 aberturas, 4 responderam, 1 passou para você"; dia parado: "nada ainda". */
+/** "23 openings, 4 replied, 1 passed to you"; idle day: "nothing yet". */
 export function resumoDoDia(r) {
   if (!r) return 'nada ainda';
   const partes = [
@@ -63,7 +63,7 @@ export function resumoDoDia(r) {
 }
 
 /**
- * A frase do evento em partes: texto e `{ lead }` (vira link). `agora` só para "amanhã às 9h".
+ * The event sentence in parts: text and `{ lead }` (becomes link). `agora` only for "tomorrow at 9h".
  */
 export function fraseDoEvento(e, agora = new Date()) {
   const lead = e.lead ? { lead: { id: e.lead.id, nome: e.lead.nome || 'um lead' } } : 'um lead';
@@ -90,7 +90,7 @@ export function fraseDoEvento(e, agora = new Date()) {
 }
 const cap = s => s[0].toUpperCase() + s.slice(1);
 
-/** O sinal da linha: `voce` (passou para você), `erro` (não saiu, falhou, desconectou), `pausa` (fila parada) ou null. */
+/** The line signal: `voce` (passed to you), `erro` (did not go, failed, disconnected), `pausa` (queue stopped) or null. */
 export function marcaDoEvento(e) {
   if (e.tipo === 'aviso') return e.aviso === 'esperando' ? 'voce' : 'erro';
   if (e.tipo === 'recusado' || (e.tipo === 'busca' && e.fase === 'falhou')) return 'erro';
@@ -133,8 +133,8 @@ function blocoDoDia(d, hoje, agente, agora) {
 }
 
 /**
- * Monta a faixa em `raiz` (o `#faixa-trabalho`) e começa a ler. `buscar(url)` devolve o JSON (os testes passam um falso).
- * Devolve `{ atualizar, parar }`.
+ * Builds the strip on `raiz` (`#faixa-trabalho`) and starts reading. `buscar(url)` returns the JSON (tests pass a fake).
+ * Returns `{ atualizar, parar }`.
  */
 export function montarTrabalho(raiz, { agente, buscar = url => fetch(url, { cache: 'no-store' }).then(r => (r.ok ? r.json() : Promise.reject(new Error(String(r.status))))), cadaMs = CADA_MS, agora = () => new Date() }) {
   raiz.replaceChildren();
@@ -157,7 +157,7 @@ export function montarTrabalho(raiz, { agente, buscar = url => fetch(url, { cach
     abre.setAttribute('aria-label', `Trabalho do agente. Hoje: ${resumoDoDia(hoje?.resumo)}. ${corpo.hidden ? 'Abrir' : 'Fechar'} a lista.`);
     if (corpo.hidden) return;
     const seguir = noFim() || !corpo.childElementCount;
-    // Dia passado sem nada não ganha bloco; hoje sempre tem, nem que seja para dizer que nada aconteceu ainda.
+    // A past day with nothing gets no block; today always has one, if only to say nothing happened yet.
     corpo.replaceChildren(...dados.dias.filter(d => d.data === dados.hoje || d.eventos.length).map(d => blocoDoDia(d, dados.hoje, agente, agora())));
     if (seguir) corpo.scrollTop = corpo.scrollHeight;
   }

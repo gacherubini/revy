@@ -1,15 +1,15 @@
-// Resposta que não veio em JSON: quem respondeu foi o túnel, com a página de erro dele, e não o painel.
-// 502/503/504 é o painel reiniciando ou o agente subindo (uns 3 min depois de um reinício): é esperar.
-// Página de erro do túnel (502-504, 520-527 da Cloudflare): o pedido caiu no caminho, mas o painel pode seguir
-// com o turno. A Cloudflare corta em ~100 s, e o fim de uma entrevista passa disso.
+// A response that did not come in JSON: who answered was the tunnel, with its error page, not the dashboard.
+// 502/503/504 is the dashboard restarting or the agent starting (about 3 min after a restart): wait.
+// Tunnel error page (502-504, Cloudflare 520-527): the request fell on the way, but the dashboard may go on
+// with the turn. Cloudflare cuts at ~100 s, and the end of an interview passes that.
 import { tx } from './idioma.mjs';
 export const caiuNoCaminho = status => [502, 503, 504].includes(status) || (status >= 520 && status <= 527);
 export function semJson(status) {
   if (status === 502 || status === 503 || status === 504) return tx('O painel ou o agente está reiniciando. Tente de novo em um minuto.');
   return tx('O painel não respondeu. Confira o servidor e atualize esta aba.');
 }
-// O corpo da resposta. Sem JSON, o erro já traz a frase acima e o status: lido como objeto vazio, a tela só sabia dizer
-// "Não foi possível concluir". O pedido cancelado pela própria tela segue como cancelado.
+// The response body. Without JSON, the error already brings the sentence above and the status: read as an empty object, the screen could only say
+// "Couldn't finish that". A request cancelled by the screen itself stays cancelled.
 export async function lerJson(r) {
   try { return await r.json(); } catch (e) { throw e?.name === 'AbortError' ? e : Object.assign(new Error(semJson(r.status)), { status: r.status }); }
 }

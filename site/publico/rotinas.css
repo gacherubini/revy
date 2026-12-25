@@ -1,7 +1,7 @@
-/* Rotinas (DESIGN.md, "Rotinas"): o calendário por dia, semana e mês e a página de uma rotina, no desenho de Novo agente.
-   As cores dos personagens vêm de painel.css; --cartao é quanto da cor entra no cartão. */
+/* Routines (DESIGN.md, "Routines"): the calendar by day, week and month and a routine's page, in New agent's design.
+   Character colors come from painel.css; --cartao is how much of the color enters the card. */
 .rt-pagina{--cartao:42%;--feito:16%}[data-theme=light] .rt-pagina{--cartao:26%;--feito:11%}
-/* O grafite da Revy some na coluna escura: aqui ele é um cinza mais claro. */
+/* Revy's graphite vanishes on the dark column: here it is a lighter gray. */
 .rt-pagina main .cor-revy{--c:#6A6A6A}
 .rt-pagina main{max-width:1500px;font:450 16px/1.5 Manrope,system-ui,sans-serif;font-variant-numeric:tabular-nums}
 .rt-pagina :is(main,dialog) :is(button,select){font:inherit;color:inherit}
@@ -25,7 +25,7 @@
 .rt-pagina .rt-anda .rt-seta{display:grid;place-items:center;width:44px;padding:0}
 .rt-pagina .rt-vistas [aria-pressed=true]{background:var(--ink);color:var(--bg)}
 
-/* Os sete dias lado a lado: a mesma grade em cima do Dia, na Semana, no Mês e nas últimas vezes. */
+/* The seven days side by side: the same grid on top of Day, on Week, Month and last times. */
 .rt-sete{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px}
 .rt-pagina .rt-dia{display:flex;align-items:center;justify-content:center;gap:9px;min-height:56px;border-radius:16px;font-weight:650;color:var(--muted)}
 .rt-dia span{text-transform:capitalize}
@@ -54,7 +54,7 @@
 .rt-cartao:is([data-marca=ok],[data-passou]) .rt-cartao-texto{color:var(--muted)}.rt-cartao:is([data-marca=ok],[data-passou]) .rt-rosto{opacity:.6}
 .rt-pagina :is(.rt-cartao[data-marca=falha],.rt-pilula[data-falhou],.rt-quadro[data-falhou],.rt-vez[data-marca=falha]){box-shadow:inset 0 0 0 2px var(--error)}
 
-/* Dia: três colunas que ocupam a largura toda. */
+/* Day: three columns filling the whole width. */
 .rt-partes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:16px}
 .rt-parte{display:flex;flex-direction:column;gap:10px;min-height:380px;padding:18px;border-radius:24px;background:var(--surface);box-shadow:inset 0 0 0 1px var(--line)}
 .rt-parte h3{margin:0 0 4px;font:600 19px/1.3 Sora,sans-serif;letter-spacing:-.02em}
@@ -65,7 +65,7 @@
 .rt-pagina .rt-cartao[data-proximo]{box-shadow:inset 0 0 0 2px var(--ink)}
 .rt-cartao em{order:-1;padding:3px 11px;border-radius:99px;background:var(--ink);color:var(--bg);font-style:normal;font-weight:700}
 
-/* Mês: o número e os rostos de quem roda naquele dia. */
+/* Month: the number and faces of who runs that day. */
 .rt-mes{gap:8px}.rt-mes>span{padding-bottom:4px;color:var(--muted);font-weight:650;text-align:center;text-transform:capitalize}
 .rt-pagina .rt-quadro{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:104px;border-radius:18px;background:var(--surface);box-shadow:inset 0 0 0 1px var(--line)}
 .rt-pagina .rt-quadro:hover{background:var(--raised)}
@@ -86,7 +86,7 @@
 .rt-recado{display:grid;justify-items:center;gap:12px;max-width:460px;margin:6vh auto 0;text-align:center}
 .rt-recado img{width:220px}.rt-recado p{color:var(--muted)}.rt-recado .rt-cheio{margin-top:8px}
 
-/* ---------- A página de uma rotina ---------- */
+/* ---------- A routine's page ---------- */
 #rotina{max-width:1240px}
 .rt-volta{display:flex;justify-content:space-between;margin:-6px 0 14px -6px;padding-right:52px}
 .rt-pagina .rt-volta button{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 10px 0 6px;font-weight:650;color:var(--muted)}.rt-pagina .rt-volta button:hover{color:var(--ink)}
@@ -141,9 +141,9 @@ a.rt-vez:hover{background:var(--raised)}
 .rt-confirma{padding-top:14px;border-top:1px solid var(--line)}.rt-confirma div{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
 .rt-pagina .rt-confirma button{min-height:54px;border-radius:14px;background:var(--raised);font-weight:700}.rt-pagina .rt-confirma .cheio{border:0;background:#C6281C;color:#fff}
 
-/* Com a tela larga, o sino não disputa o canto: os botões do topo encostam na borda da grade. */
+/* On a wide screen, the bell does not fight for the corner: the top buttons touch the grid edge. */
 @media(min-width:1600px){.rt-volta{padding-right:0}}@media(min-width:1880px){.rt-topo{margin-right:0}}
-/* Semana em tela de notebook: o cartão tem uns 110px, e a hora e o rosto dividem a mesma linha. */
+/* Week on a laptop screen: the card has about 110px, and time and face share the same line. */
 @media(max-width:1360px) and (min-width:701px){.rt-cartao:not([data-grande]) time{font-size:17px}.rt-cartao:not([data-grande]) .rt-cara{right:9px}.rt-cartao:not([data-grande]) .rt-cara .rt-rosto{width:30px;height:30px}}
 @media(max-width:1180px) and (min-width:701px){.rt-rola{overflow-x:auto;margin:0 -8px;padding:0 8px}.rt-rola>div{min-width:940px}}
 @media(max-width:1020px){.rt-lados{grid-template-columns:minmax(0,1fr)}.rt-cena{min-height:0;gap:8px;padding:18px}.rt-cena img{width:190px}.rt-ficha{min-height:0}.rt-partes{grid-template-columns:minmax(0,1fr)}.rt-parte{min-height:0}.rt-pagina .rt-livre{place-items:start}}

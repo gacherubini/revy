@@ -1,8 +1,8 @@
-/* Quadro por agente (quadro-agentes.html): PM, Designer, Dev, Reviewer, QA e Com você sempre abertas e iguais; Fila e Pronto são faixas que
-   abrem no clique. A cor é só a do papel, na barra lateral do cartão (time-do-dev.css). DESIGN.md, "Quadro do Desenvolvedor". */
+/* Board per agent (quadro-agentes.html): PM, Designer, Dev, Reviewer, QA and With you always open and equal; Queue and Done are strips that
+   open on click. Color is only the role's, on the card's side bar (time-do-dev.css). DESIGN.md, "Developer board". */
 .editor-page.qa-page:not(:has(.conversa-workspace)){gap:0;padding:0 0 0 var(--sb-ocupa);background:var(--bg)}
 .qa{--qa-falta:#343434;--qa-espera:var(--warn)}
-/* No claro, --surface sai igual ao fundo: as colunas são brancas, como no desenho aprovado. */
+/* In light, --surface comes out equal to the background: columns are white, as in the approved design. */
 [data-theme=light] .qa{--qa-falta:#d9d9d9;--qa-espera:#d99a00;--surface:#fff}
 .qa{flex:1;display:flex;flex-direction:column;min-width:0;min-height:0;container-type:inline-size;font:450 15px/1.45 var(--font-body)}
 .qa :where(h1,h2,h3,p){margin:0;font-family:inherit}
@@ -13,7 +13,7 @@
 .qa :focus-visible{outline:2px solid var(--gelo);outline-offset:2px}
 #qa-colunas:focus{outline:0}
 
-/* O sino flutua no canto direito, com 44px: o topo guarda o lugar dele. */
+/* The bell floats at the right corner, with 44px: the top keeps its place. */
 .qa-topo{flex:none;display:flex;align-items:center;gap:12px;padding:12px 72px 10px 24px}
 .qa-voltar{flex:none;display:grid;place-items:center;width:44px;height:44px;border:1px solid var(--line);border-radius:12px;color:var(--muted)}
 .qa-voltar:hover{background:var(--hover);color:var(--ink)}
@@ -77,8 +77,8 @@
 .qa-rodando{flex:none;padding:0 24px 14px;color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.qa-cols:has(+.qa-rodando:not([hidden])){padding-bottom:10px}
 .qa-status{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 
-/* Sem largura para as oito (menos que isto parte uma palavra comum, como "Understanding"): três por linha, com a Fila em cima e o Pronto
-   embaixo, deitados. */
+/* Without width for eight (less than this breaks a common word, like "Understanding"): three per line, with Queue above and Done
+   below, lying. */
 @container(max-width:1260px){
   .qa-cols{grid-template:auto repeat(2,minmax(0,1fr)) auto/repeat(3,minmax(0,1fr))}
   .qa-col:has(.qa-dobra){grid-column:1/-1}.qa-col:has(.qa-dobra):not(.fechada){max-height:236px}
@@ -87,15 +87,15 @@
   .fechada .qa-dobra svg{order:0}.qa-col:not(.fechada) .qa-dobra svg{transform:rotate(-90deg)}.qa-col.fechada .qa-dobra svg{transform:rotate(90deg)}
 }
 @container(max-width:760px){.qa-cols,.qa-col:has(.qa-dobra) .qa-lista:not([hidden]){grid-template-columns:repeat(2,minmax(0,1fr))}}
-/* Estreito ou baixo demais para as duas linhas: a página inteira rola, e não cada coluna. */
+/* Too narrow or low for two lines: the whole page scrolls, not each column. */
 @media(max-width:1180px),(max-height:560px){
   .editor-page.qa-page:not(:has(.conversa-workspace)){height:auto;min-height:100dvh}
   .qa-cols{flex:none;grid-template-rows:none;grid-auto-rows:auto}.qa-lista{overflow:visible}
   .qa-col{min-height:150px}.qa-col:has(.qa-dobra){min-height:0}.qa-col:has(.qa-dobra):not(.fechada){max-height:none}
 }
-/* No celular, uma coluna só: com você primeiro, e coluna sem tarefa não ocupa lugar. */
+/* On a phone, a single column: with you first, and a column without task takes no space. */
 @media(max-width:760px){
-  /* O botão da barra e o sino flutuam nos cantos: a primeira linha fica entre os dois. */
+  /* The bar button and bell float at the corners: the first line stays between them. */
   .qa-topo{flex-wrap:wrap;padding:8px 64px}
   .qa-resumo{order:9;flex:0 0 calc(100% + 104px);margin:0 -52px;padding:0 4px;flex-wrap:wrap;gap:4px 16px}
   .qa-cols,.qa-col:has(.qa-dobra) .qa-lista:not([hidden]){grid-template-columns:minmax(0,1fr)}

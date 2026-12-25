@@ -1,13 +1,13 @@
-/* Cartão de limite (limites-cartao.mjs): os itens das assinaturas no pé da barra lateral, acima da pessoa, lado a lado
-   (--limites-n vem do script), e o cartão de vidro que abre ao lado da barra. Cor só na barrinha e nas barras do cartão,
-   e só para estado: verde, âmbar com 20% ou menos, rosa quando acabou; o número diz o mesmo. */
+/* Limit card (limites-cartao.mjs): the subscription items at the sidebar foot, above the person, side by side
+   (--limites-n comes from the script), and the glass card opening beside the bar. Color only on the little bar and card bars,
+   and only for state: green, amber with 20% or less, pink when exhausted; the number says the same. */
 .limites{display:grid;grid-template-columns:repeat(var(--limites-n,2),minmax(0,1fr));gap:.35em}
 .limites[hidden]{display:none}
 
-/* O item: a marca e a porcentagem na linha de cima, a barrinha embaixo, na largura toda. */
+/* The item: mark and percentage on the top line, little bar below, full width. */
 .sb .lim-botao{position:relative;display:grid;grid-template-columns:auto 1fr;align-items:center;justify-items:start;column-gap:.5em;row-gap:.4em;width:100%;padding:.5em .65em .55em;border:1px solid var(--line);border-radius:.65em;background:var(--bg);font:650 .95em/1.15 Manrope,system-ui,sans-serif;letter-spacing:-.01em;font-variant-numeric:tabular-nums;color:var(--ink);cursor:pointer;transition:background .2s,border-color .2s}
 .sb .lim-botao:hover,.sb .lim-botao[aria-expanded=true]{background:var(--hover);border-color:var(--line-forte)}
-/* A marca é pintada pelo fill dela: o traço dos ícones da barra (.sb svg) a deixava branca. */
+/* The mark is painted by its fill: the bar icons' stroke (.sb svg) left it white. */
 .lim-botao .lim-logo{width:1.2em;height:1.2em;display:block;stroke:none}
 .lim-tira{grid-column:1/-1;display:block;width:100%;height:.25em;border-radius:3px;background:var(--line);overflow:hidden}
 .lim-tira i{display:block;height:100%;width:var(--usado,0%);border-radius:inherit;background:var(--c,var(--ok));transition:width .5s var(--mola)}
@@ -21,7 +21,7 @@
 .lim-marca.clara{background:var(--revy-branco)}
 .lim-marca svg{display:block}
 
-/* O cartão: vidro como o menu da pessoa, ao lado da barra, o pé alinhado com o item aberto (--pe). */
+/* The card: glass like the person menu, beside the bar, foot aligned with the open item (--pe). */
 .lim-cartao{position:fixed;z-index:13;left:calc(var(--sb-ocupa) + 8px);bottom:var(--pe,100px);width:340px;max-height:calc(100dvh - 24px);overflow:auto;box-sizing:border-box;padding:10px;border-radius:24px;background:color-mix(in srgb,var(--surface) 96%,transparent);font-family:Manrope,system-ui,sans-serif;color:var(--ink);animation:lim-abre .18s var(--mola)}
 .lim-cartao[hidden]{display:none}
 @keyframes lim-abre{from{opacity:0;transform:translateX(-6px)}}
@@ -37,7 +37,7 @@
 .lim-atualizar.girando svg{animation:lim-gira .9s linear infinite}
 @keyframes lim-gira{to{transform:rotate(1turn)}}
 
-/* Cada conta é um bloco; com várias, o bloco inteiro clica (o ::after do botão o cobre). */
+/* Each account is a block; with several, the whole block clicks (the button's ::after covers it). */
 .lim-bloco{position:relative;padding:14px;border-radius:16px;border:1px solid transparent;background:var(--raised)}
 .lim-bloco+.lim-bloco{margin-top:8px}
 .lim-bloco.no-menu{border-color:var(--line-forte)}
@@ -66,7 +66,7 @@
 .lim-lido.erro{color:var(--error)}
 .lim-vazio{margin:0;font-size:14px;color:var(--muted)}
 
-/* Celular: os itens ficam no pé da gaveta, e o cartão abre por cima dela, encostado à esquerda. */
+/* Phone: items stay at the drawer foot, and the card opens over it, against the left. */
 @media(max-width:760px){
   .lim-cartao{z-index:33;left:12px;width:min(340px,calc(100vw - 24px));max-height:calc(100dvh - 130px)}
 }

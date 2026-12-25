@@ -1,21 +1,21 @@
-// Espelha PERSONAGENS de ops/agente/agentes.mjs (módulo do servidor, não importável no navegador).
+// Mirrors PERSONAGENS of ops/agente/agentes.mjs (server module, not importable in the browser).
 export const PERSONAGENS = ['revy', 'carreira', 'trabalho', 'financas', 'prospeccao', 'ideias', 'atendimento', 'agenda', 'vendas', 'divulgacao', 'saude', 'professor', 'advogado', 'medico', 'chef', 'viagem', 'designer', 'dados', 'economias'];
 
-// Texto do cartão da Revy quando o registro não tem um (o servidor e a tela Equipe usam este).
+// Revy card text when the registry has none (server and Team screen use this).
 export const FAZ_REVY = 'Seu agente do dia a dia: lembretes, anotações e qualquer pedido.';
 
 export const escapar = (s) => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
-// O desenho grande de uma tela, no mesmo <img> de um personagem para o outro. O navegador segue pintando o antigo até o
-// novo chegar, quando a cor e a marcação já são do novo: por isso o <img> some na hora e só volta com o desenho pedido.
-// Pedir outro no meio troca os ouvintes, então vale o último. Se falhar, pede de novo e, na segunda, fica o rosto pequeno.
+// The big drawing of a screen, in the same <img> from one character to another. The browser keeps painting the old one until the
+// new one arrives, when color and marking are already the new one's: so the <img> vanishes at once and only returns with the asked drawing.
+// Asking another midway swaps listeners, so the last counts. If it fails, asks again and, the second time, the small face stays.
 export function mostrarPersonagem(img, id) {
   if (img.dataset.personagem === id) return;
   img.dataset.personagem = id;
   const inteiro = `/personagens/${encodeURIComponent(id)}.png`, tentativas = [inteiro, inteiro.replace('.png', '-rosto.png')];
   img.onload = () => {
     img.style.visibility = '';
-    // O pulo pedido pela tela correu com o desenho escondido: recomeça agora que dá para ver.
+    // The jump asked by the screen ran with the drawing hidden: restarts now that it can be seen.
     if (img.classList.contains('pula')) { img.classList.remove('pula'); void img.offsetWidth; img.classList.add('pula'); }
   };
   img.onerror = () => { const outra = tentativas.shift(); if (outra) img.src = outra; };
@@ -23,7 +23,7 @@ export function mostrarPersonagem(img, id) {
   img.src = inteiro;
 }
 
-// Avatar do agente: abaixo de 80px usa o rosto recortado; a partir de 80px, o personagem inteiro.
+// Agent avatar: below 80px uses the cropped face; from 80px, the whole character.
 export function avatarHtml({ nome, personagem }, tamanho, classe = '') {
   const id = PERSONAGENS.includes(personagem) ? personagem : 'revy';
   const arquivo = tamanho < 80 ? `${id}-rosto.png` : `${id}.png`;
@@ -31,7 +31,7 @@ export function avatarHtml({ nome, personagem }, tamanho, classe = '') {
   return `<span class="ag-av ${classe}" data-t="${tamanho}"${acessivel}><img src="/personagens/${arquivo}" alt="" width="${tamanho}" height="${tamanho}"></span>`;
 }
 
-// O CSP do painel bloqueia style="...": o tamanho vai em data-t e esta função o aplica pelo CSSOM depois do innerHTML.
+// The dashboard CSP blocks style="...": the size goes in data-t and this function applies it through CSSOM after innerHTML.
 export function ajustarAvatares(raiz = document) {
   for (const e of raiz.querySelectorAll('.ag-av[data-t]')) e.style.setProperty('--t', `${e.dataset.t}px`);
 }

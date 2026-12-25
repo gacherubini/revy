@@ -1,5 +1,5 @@
-// O que a página Projetos, a conversa e as janelas de acesso repetem: a cara do projeto (cor e desenho) e o pedido ao
-// servidor com prazo.
+// What the Projects page, conversation and access windows repeat: the project face (color and drawing) and the request to
+// the server with deadline.
 import { tx } from './idioma.mjs';
 import { lerJson } from './resposta.mjs';
 import { escapar as esc } from './personagens.mjs';
@@ -25,7 +25,7 @@ export const DESENHOS = {
   hora: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>', foto: I.foto, caixa: '<path d="m12 3 8.5 4.500v9L12 21l-8.500-4.500v-9ZM3.500 7.500 12 12l8.500-4.500M12 12v9"/>', pasta: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/>',
 };
 const PALAVRAS = [['codigo', /app|api|c[oó]digo|open|script|software|sistema/], ['globo', /site|web|p[aá]gina|dom[ií]nio/], ['capelo', /faculdade|curso|escola|prova|estud|aula/], ['maleta', /consult|cliente|empresa|trabalho|neg[oó]cio|contrato/], ['coracao', /sa[uú]de|dieta|treino|academia|m[eé]dico/], ['casa', /casa|apart|reforma|mudan/], ['grafico', /finan|dinheiro|gasto|vendas|relat|imposto/], ['loja', /loja|produto|mercado|pedido/], ['livro', /livro|texto|blog|artigo|anota/], ['foguete', /lan[cç]a|startup|campanha/], ['foto', /foto|v[ií]deo|filme|canal|viagem/], ['hora', /hora|agenda|evento|festa/], ['lampada', /ideia|vaga|novo|teste/]];
-// Marcas, com a caixa própria de cada uma (o svg() de cima é só para os desenhos de linha).
+// Marks, each with its own box (the svg() above is only for line drawings).
 const marca = (vb, dentro) => `<svg class="logo" viewBox="${vb}" aria-hidden="true">${dentro}</svg>`;
 export const LOGOS = {
   revy: marca('-80 -630 670 670', '<path d="M60 -60V-330A190 190 0 0 1 250 -520" fill="none" stroke="currentColor" stroke-width="120" stroke-linecap="round"/><circle class="cheia" cx="440" cy="-520" r="70"/>'),
@@ -39,14 +39,14 @@ export const corDe = (p) => (/^#[0-9A-Fa-f]{6}$/.test(p?.cor ?? '') ? p.cor : '#
 export const clara = (cor) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(cor.slice(i, i + 2), 16)); return r * 0.299 + g * 0.587 + b * 0.114 > 165; };
 
 export const urlImagem = (p) => (p?.imagem && p.slug ? `/api/projetos/${encodeURIComponent(p.slug)}/imagem?v=${p.imagem.versao}` : null);
-// O que vai dentro do emblema: a imagem, o desenho escolhido, o emoji ou letra de antes, ou o desenho que o nome pede.
+// What goes inside the emblem: the image, chosen drawing, old emoji or letter, or the drawing the name asks.
 export function miolo(p, imagem = urlImagem(p)) {
   if (imagem) return `<img src="${esc(imagem)}" alt="">`;
   if (figura(p?.icone)) return figura(p.icone);
   if (p?.icone) return `<b>${esc(p.icone)}</b>`;
   return svg(DESENHOS[desenhoDoNome(p?.nome)]);
 }
-// A CSP do painel barra style="": a cor vai em data-cor e `pintarCores` a aplica pelo CSSOM depois do innerHTML.
+// The dashboard CSP blocks style="": color goes in data-cor and `pintarCores` applies it through CSSOM after innerHTML.
 export const emblema = (p, classe = '', imagem) => `<span class="emb ${classe}${imagem || urlImagem(p) ? ' com-imagem' : ''}" data-cor="${corDe(p)}" aria-hidden="true">${miolo(p, imagem)}</span>`;
 export function pintarCores(raiz) {
   for (const e of raiz.querySelectorAll('[data-cor]')) {
@@ -57,7 +57,7 @@ export function pintarCores(raiz) {
 }
 
 export const semResposta = () => tx('O servidor não respondeu. Tente de novo.');
-// Todo pedido tem prazo: sem resposta, a tela diz e deixa tentar de novo, em vez de girar para sempre.
+// Every request has a deadline: without answer, the screen says so and lets try again, instead of spinning forever.
 export async function pedir(rota, { corpo, csrf, ms = corpo ? 30000 : 15000, keepalive = false } = {}) {
   const corta = new AbortController(), prazo = setTimeout(() => corta.abort(), ms);
   let r, d, falha;

@@ -1,10 +1,10 @@
-// O cartão da proposta de texto, nicho ou molde do agente de Prospecção, no chat dele: a versão nova, "ver o atual" recolhido
-// (texto), "Ver a prévia" (nicho e molde: a vitrine de amostra) e Aprovar / Recusar / Ajustar. A decisão vai pela rota de sempre (/api/prospeccao/pendencias/decidir), feita por quem chama.
-// Tudo que vem da proposta (texto, nome do nicho, listas) entra por textContent; nada de innerHTML.
+// The card of a text, niche or template proposal from the Prospecting agent, in its chat: the new version, "see current" collapsed
+// (text), "See preview" (niche and template: the sample shop window) and Approve / Refuse / Adjust. The decision goes by the usual route (/api/prospeccao/pendencias/decidir), made by the caller.
+// Everything from the proposal (text, niche name, lists) enters by textContent; no innerHTML.
 
 const TIPOS = ['texto', 'nicho', 'molde'];
 
-/** As abertas de texto/nicho do agente: as da conversa aberta vão depois da última resposta; as outras, no topo do chat. */
+/** The agent's open text/niche ones: those of the open conversation go after the last reply; others, at the top of the chat. */
 export function separarPropostas(pendencias, { agente, conversa }) {
   const doAgente = (Array.isArray(pendencias) ? pendencias : []).filter(p => p && TIPOS.includes(p.tipo) && p.agente === agente);
   return {
@@ -13,8 +13,8 @@ export function separarPropostas(pendencias, { agente, conversa }) {
   };
 }
 
-// Proposta só se aprova no botão Aprovar do cartão. Uma opção clicável do agente que "aprova" pelo chat ("Aprovo assim",
-// "Aprovo sem ver a prévia") não decide nada e engana o dono: no chat do agente de Prospecção ela não é desenhada.
+// A proposal is only approved on the card's Approve button. A clickable agent option that "approves" via chat ("Approve like this",
+// "Approve without seeing preview") decides nothing and misleads the owner: in the Prospecting agent chat it is not drawn.
 const APROVA_NO_CHAT = /^\s*(aprov|pode aprovar|posso aprovar)/i;
 export const semAprovacaoNoChat = opcoes => opcoes.filter(o => !APROVA_NO_CHAT.test(o));
 
@@ -46,7 +46,7 @@ function corpoDoNicho(p) {
   return [...(dl.children.length ? [dl] : []), ...(n?.molde && n.slug ? [previaDoCartao(p, `Prévia do molde ${n.molde}: um site de exemplo`)] : [])];
 }
 const FONTE_DA_FOTO = { unsplash: 'Unsplash', pexels: 'Pexels' };
-/** Quem fez as fotos do molde: "Ana Souza (Unsplash), Leo (Pexels)". */
+/** Who took the template photos: "Ana Souza (Unsplash), Leo (Pexels)". */
 export const creditosDoMolde = c => (Array.isArray(c) ? [...new Set(c.map(x => `${x?.autor || 'autor sem nome'} (${FONTE_DA_FOTO[x?.fonte] ?? 'banco de fotos'})`))].join(', ') : '');
 function corpoDoMolde(p) {
   const dl = el('dl', undefined, 'cv-prop-linhas'), m = p.molde;
@@ -55,19 +55,19 @@ function corpoDoMolde(p) {
   return [...(dl.children.length ? [dl] : []), nota, previaDoCartao(p, `Prévia do molde ${m?.nome ?? ''}: a vitrine com o site de exemplo`)];
 }
 
-/** O endereço do print de amostra: do molde do nicho (o rascunho também serve) ou do molde proposto; `t` fura o cache do navegador. */
+/** The sample screenshot address: of the niche's template (the draft also serves) or the proposed template; `t` busts the browser cache. */
 export const enderecoDaPrevia = (p, t = Date.now()) => (p.tipo === 'molde'
   ? `/api/prospeccao/${encodeURIComponent(p.agente)}/previa/molde?pendencia=${encodeURIComponent(p.id)}&t=${t}`
   : `/api/prospeccao/${encodeURIComponent(p.agente)}/previa/amostra?nicho=${encodeURIComponent(p.nicho?.slug ?? '')}&t=${t}`);
 
-/** A primeira linha da caixa de mensagem quando o dono clica em Ajustar. */
+/** The first line of the message box when the owner clicks Adjust. */
 export function textoDoAjuste(p) {
   if (p.tipo === 'texto') return `Ajuste no texto ${p.texto?.chave ?? ''}: `;
   if (p.tipo === 'molde') return `Ajuste no molde ${p.molde?.nome ?? ''}: `;
   return `Ajuste no nicho ${p.nicho?.nome ?? ''}: `;
 }
 
-// "Ver a prévia": o print de amostra, no próprio cartão. Gerar leva alguns segundos; o clique na imagem abre o tamanho real.
+// "See preview": the sample screenshot, on the card itself. Generating takes some seconds; clicking the image opens real size.
 function previaDoCartao(p, alt) {
   const caixa = el('div', undefined, 'cv-prop-previa');
   const ver = el('button', 'Ver a prévia', 'cv-prop-mini'); ver.type = 'button';
@@ -95,7 +95,7 @@ function previaDoCartao(p, alt) {
   return caixa;
 }
 
-/** A linha que fica no lugar do cartão decidido. */
+/** The line that stays in place of the decided card. */
 export function linhaDecidida(p, estado) {
   const card = el('section', undefined, `cv-prop decidida ${estado === 'aprovada' ? 'aprovada' : 'recusada'}`);
   card.dataset.id = p.id;
@@ -107,8 +107,8 @@ export function linhaDecidida(p, estado) {
 }
 
 /**
- * `decidir(decisao)` devolve a promessa do POST (lança com a frase do servidor); `ajustar()` põe o foco na caixa de mensagem.
- * `emAjuste`: o dono já pediu ajuste; o cartão fica numa linha com "Reabrir".
+ * `decidir(decisao)` returns the POST promise (throws with the server sentence); `ajustar()` puts focus on the message box.
+ * `emAjuste`: the owner already asked an adjustment; the card stays on one line with "Reopen".
  */
 export function cartaoDaProposta(p, { decidir, ajustar, emAjuste = false, aoReabrir = () => {} }) {
   const titulo = tituloDaProposta(p);
@@ -138,7 +138,7 @@ export function cartaoDaProposta(p, { decidir, ajustar, emAjuste = false, aoReab
       const linha = linhaDecidida(p, r?.estado ?? (decisao === 'aprovar' ? 'aprovada' : 'recusada'));
       card.replaceWith(linha);
     } catch (e) {
-      // 409: já decidida (outra aba, duplo clique) ou o texto mudou; a frase do servidor diz qual.
+      // 409: already decided (another tab, double click) or the text changed; the server sentence says which.
       aviso.textContent = e?.status === 409 ? `${e.message} Recarregue a conversa para ver como ficou.` : e?.message || 'Não foi possível concluir.';
       botoes.forEach(b => { b.disabled = false; });
     }

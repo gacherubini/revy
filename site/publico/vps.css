@@ -1,5 +1,5 @@
-/* A tela da VPS: o canvas do noVNC ocupa a área de conteúdo. Até conectar, o carregamento fica por cima
-   e o canvas fica invisível (mas com tamanho, para o noVNC medir a escala certa de primeira). */
+/* The VPS screen: the noVNC canvas fills the content area. Until connected, loading stays on top
+   and canvas is invisible (but sized, for noVNC to measure the right scale at first). */
 .vps{position:fixed;inset:12px 12px 12px calc(var(--sb-ocupa) + 12px);display:flex;flex-direction:column;padding:0;overflow:hidden}
 .vps-tela{flex:1;width:100%;overflow:hidden;opacity:0;transition:opacity .35s var(--mola)}
 .vps.pronta .vps-tela{opacity:1;background:#000}
@@ -14,7 +14,7 @@
 .vps-aviso button{min-height:36px;padding:0 16px;border-radius:9px;border:1px solid var(--line);background:var(--raised);color:var(--ink);font:inherit;font-weight:650;cursor:pointer}
 .vps-aviso button:hover{background:var(--hover)}
 @media (max-width:760px){.vps{inset:calc(60px + env(safe-area-inset-top)) 8px 8px}}
-/* Último quadro da visita anterior: aparece na hora, embaixo do canvas, até o vivo conectar por cima. */
+/* Last frame of previous visit: appears at once, below the canvas, until the live one connects over it. */
 .vps-quadro{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:var(--hover)}
 .vps-quadro[hidden],.vps-reconectando[hidden]{display:none}
 .vps-tela{position:relative;z-index:1}

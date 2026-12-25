@@ -1,8 +1,8 @@
-// "Onde falar com <agente>", a primeira seção do Configurar de todo agente: o painel do Telegram (telegram-conexao.mjs, o
-// mesmo para qualquer agente) e o do WhatsApp, um número por agente (a Revy no dela; esteira e prospecção não têm). Cada
-// painel tem o seu estado e a sua ação.
-// O servidor decide o que é verdade (estado, texto, QR); aqui só se escolhe o que mostrar. Segredo (token, QR, código de
-// pareamento) só passa por POST ou imagem do próprio painel: nunca em URL de rota, log ou texto da tela.
+// "Where to talk to <agent>", the first section of every agent's Settings: the Telegram panel (telegram-conexao.mjs, the
+// same for any agent) and the WhatsApp one, one number per agent (Revy on hers; pipeline and prospecting have none). Each
+// panel has its state and action.
+// The server decides what is true (state, text, QR); here only chooses what to show. Secrets (token, QR, pairing
+// code) only pass by POST or an image from the dashboard itself: never in a route URL, log or screen text.
 import { tx, txHtml } from './idioma.mjs';
 import { escapar } from '/personagens.mjs';
 import { pegar, enviar } from '/agente-api.mjs';
@@ -13,7 +13,7 @@ import { montarTelegram } from '/telegram-conexao.mjs';
 const MARCA_ZAP = '<path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M4 20l1.3-4.2A8 8 0 1 1 8.4 18.8Z"/><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M9 9.5c.4 2.4 2.1 4.1 5 5l1.2-1.3-1.8-1-.8.6c-.9-.4-1.5-1-1.9-1.9l.6-.8-1-1.8Z"/>';
 const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
 
-// ---- número: máscara leve ao digitar, e o mesmo número bonito ao mostrar ----
+// ---- number: light mask while typing, and the same nice number when showing ----
 export function mascaraNumero(v) {
   if (v.trim().startsWith('+')) return '+' + v.replace(/[^\d ]/g, '').replace(/^ +/, '').slice(0, 20);
   const d = v.replace(/\D/g, '').slice(0, 11);
@@ -33,7 +33,7 @@ const TOM_ZAP = { conectado: ['ok', tx('Conectado')], conectou: ['ok', tx('Conec
 
 function montarWhatsapp({ id, nomeAgente, aviso, esconder }) {
   const p = painel({ id: 'whatsapp', nome: 'WhatsApp', marca: { vb: '0 0 24 24', miolo: MARCA_ZAP } });
-  // Todo pedido diz de qual agente é: cada agente tem o seu número (a conta dele no servidor).
+  // Every request says which agent it is from: each agent has its number (its account on the server).
   const qs = `agente=${encodeURIComponent(id)}`, rota = (r) => `/api/canal-whatsapp${r}?${qs}`, corpo = (d = {}) => ({ ...d, agente: id });
   const ETAPAS = etapas(nomeAgente);
   let csrf = '', wa = null, modo = null, rodada = 0, numeroTxt = '', andamento = null, versao = 0, ultimoQr = 0;
@@ -58,7 +58,7 @@ function montarWhatsapp({ id, nomeAgente, aviso, esconder }) {
       const acao = { expirou: tx('Gerar outro código'), repetido: tx('Conectar outro chip') }[est] ?? tx('Conectar');
       return { selo: tom, html: txHtml`<h4 tabindex="-1" data-foco>${escapar(wa.titulo || tx('WhatsApp desconectado'))}</h4>${seu}${nota(escapar(wa.texto || tx('Leia um QR com o celular do chip para voltar.')))}<div class="canal-acoes"><button type="button" class="acao pri" data-a="qr">${acao}</button><button type="button" class="acao fantasma" data-a="numero">Trocar número</button></div>` };
     }
-    // reconectando, fora-do-ar, indisponivel, erro, qualquer outro: o servidor diz o que houve; aqui só se confere de novo.
+    // reconectando, fora-do-ar, indisponivel, erro, any other: the server says what happened; here only checks again.
     return { selo: tom, html: txHtml`<h4 tabindex="-1" data-foco>${escapar(wa.titulo || 'WhatsApp')}</h4>${seu}${wa.texto ? nota(escapar(wa.texto)) : ''}<div class="canal-acoes"><button type="button" class="acao pri" data-a="reler">Verificar de novo</button>${est === 'reconectando' ? sair : txHtml('<button type="button" class="acao fantasma" data-a="numero">Trocar número</button>')}</div>` };
   }
   function vistaNumero() {
@@ -92,15 +92,15 @@ function montarWhatsapp({ id, nomeAgente, aviso, esconder }) {
     catch (e) { if (e.status === 404 || e.status === 409) { esconder(); return false; } if (!depois || !wa) wa = { falhou: true }; }
     return true;
   }
-  // `cedo`: as duas leituras que a página já disparou ao abrir; o andamento sai junto com o estado, não depois dele.
+  // `cedo`: the two reads the page already fired on opening; the progress goes with the state, not after it.
   async function carregar({ estado: cedoEstado, andamento: cedoAndamento } = {}) {
     desenhar();
     const lendoAndamento = cedoAndamento ?? pegar(rota('/andamento'));
     lendoAndamento.catch(() => {});
     if (!(await ler(false, cedoEstado))) return;
     desenhar();
-    // Ligar roda em segundo plano no servidor: quem fechou a página volta e a tela retoma de onde estava.
-    try { const a = await lendoAndamento; if (a.estado === 'ligando') { andamento = a; modo = 'ligando'; desenhar(); acompanhar(meu()); } } catch { /* sem andamento: segue o estado */ }
+    // Connecting runs in the background on the server: whoever closed the page returns and the screen resumes where it was.
+    try { const a = await lendoAndamento; if (a.estado === 'ligando') { andamento = a; modo = 'ligando'; desenhar(); acompanhar(meu()); } } catch { /* without progress: follows the state */ }
   }
   async function ligar(botao) {
     const campo = p.corpo.querySelector('#zap-numero');
@@ -118,7 +118,7 @@ function montarWhatsapp({ id, nomeAgente, aviso, esconder }) {
       await esperar(2000);
       if (minha !== rodada) return;
       let a;
-      try { a = await pegar(rota('/andamento')); } catch { continue; } // falha de rede no meio: tenta de novo
+      try { a = await pegar(rota('/andamento')); } catch { continue; } // network failure midway: tries again
       if (minha !== rodada) return;
       if (a.estado === 'ligando') {
         andamento = a;
@@ -160,7 +160,7 @@ function montarWhatsapp({ id, nomeAgente, aviso, esconder }) {
       sim: tx('Desconectar'),
       fazer: async () => {
         const r = await enviar('/api/canal-whatsapp/desconectar', csrf, corpo());
-        // O servidor só desliga se o aparelho saiu mesmo; senão devolve o estado, e o canal continua ligado.
+        // The server only disconnects if the device really left; otherwise returns the state, and the channel stays connected.
         if (r.estado !== 'desligado') throw new Error(tx`O WhatsApp continua ligado. ${r.texto ?? tx('Tente de novo em um minuto.')}`);
         rodada++; modo = null; mesclar(r); desenhar(true);
         if (r.aviso) aviso(r.aviso, { ms: 8000 }); else aviso(tx('WhatsApp desconectado'));
@@ -187,10 +187,10 @@ function montarWhatsapp({ id, nomeAgente, aviso, esconder }) {
   return { el: p.el, carregar };
 }
 
-// =============================== A seção ===============================
-// Devolve a seção (quem chama a põe logo depois do título) e `carregar`, que lê os canais. `carregar` aceita as leituras que a
-// página já disparou ({ telegram, whatsapp, andamento }); sem elas, cada painel pede a sua. `comWhatsapp`: o agente conversa pelo
-// WhatsApp (todo agente comum, a Revy incluída); esteira e prospecção têm só o Telegram.
+// =============================== The section ===============================
+// Returns the section (the caller puts it right after the title) and `carregar`, which reads the channels. `carregar` accepts the reads the
+// page already fired ({ telegram, whatsapp, andamento }); without them, each panel asks its own. `comWhatsapp`: the agent talks by
+// WhatsApp (every common agent, Revy included); pipeline and prospecting have only Telegram.
 export function montarCanais({ id, nomeAgente, aviso, comWhatsapp = false }) {
   const sec = document.createElement('section');
   sec.className = 'onde-falar'; sec.id = 'onde-falar'; sec.setAttribute('aria-labelledby', 'onde-falar-t');
@@ -201,7 +201,7 @@ export function montarCanais({ id, nomeAgente, aviso, comWhatsapp = false }) {
   const esconder = (nome, el) => {
     el.hidden = true; escondidos.add(nome);
     par.classList.toggle('so-um', paineis.length - escondidos.size === 1);
-    // Sobrou um canal: a frase fala só dele.
+    // One channel left: the sentence speaks only of it.
     sec.querySelector('.canais-cab p').textContent = escondidos.has('telegram') ? tx`Ligue o WhatsApp para conversar com ${nomeAgente} pelo celular.` : tx`Ligue o Telegram para conversar com ${nomeAgente} pelo celular.`;
     if (escondidos.size === paineis.length) sec.hidden = true;
   };
@@ -211,7 +211,7 @@ export function montarCanais({ id, nomeAgente, aviso, comWhatsapp = false }) {
   if (wa) paineis.push(wa.el);
   par.classList.toggle('so-um', paineis.length === 1);
   par.append(...paineis);
-  // #whatsapp e #telegram na URL levam ao painel e põem o foco nele (o painel já existe, só o conteúdo chega depois).
+  // #whatsapp and #telegram in the URL take to the panel and focus it (the panel already exists, only the content arrives later).
   const irAoHash = () => {
     const alvo = { '#telegram': tg.el, '#whatsapp': wa?.el }[location.hash];
     if (!alvo || alvo.hidden) return;

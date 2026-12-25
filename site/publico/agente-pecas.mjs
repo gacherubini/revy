@@ -1,17 +1,17 @@
-// As contas do Configurar em palavras: juntas por serviço, uma linha para cada uma, e o que cada serviço passa a fazer sem perguntar.
-// Só dados: nada aqui toca o DOM.
+// Settings accounts in words: grouped by service, one line for each, and what each service starts doing without asking.
+// Data only: nothing here touches the DOM.
 import { tx } from './idioma.mjs';
 import { nomeDoApp } from './nomes-contas.mjs';
 
-// Duas linhas de quatro casas; a última é sempre a de conectar, ou "+N" quando os serviços não cabem.
+// Two rows of four slots; the last is always the connect one, or "+N" when the services do not fit.
 export const CASAS = 8;
 
-// O nome curto, para caber na casa; os outros usam o nome do app.
+// The short name, to fit the slot; the others use the app name.
 const CURTOS = { googlecalendar: tx('Agenda'), googledrive: 'Drive', googlesheets: 'Sheets', googledocs: 'Docs', googleslides: 'Slides', navegador: tx('Navegador'), timesheet: tx('Timesheet'), whatsapp: 'WhatsApp', one_drive: 'OneDrive', googleads: tx('Google Ads'), googletasks: tx('Tarefas') };
 export const nomeDoServico = (toolkit) => (Object.hasOwn(CURTOS, toolkit) ? CURTOS[toolkit] : nomeDoApp(toolkit));
 
-// `contas`: [{ id, toolkit, apelido, endereco, ligada, perdida }]. `ordem` (Map) guarda a posição de cada serviço enquanto a página
-// está aberta: ligar uma conta não faz a casa pular de lugar. Na abertura, vem antes quem o agente já usa.
+// `contas`: [{ id, toolkit, apelido, endereco, ligada, perdida }]. `ordem` (Map) keeps each service's position while the page
+// is open: connecting an account does not make the slot jump. On opening, those the agent already uses come first.
 export function porServico(contas, ordem = new Map()) {
   const grupos = new Map();
   for (const c of contas) { if (!grupos.has(c.toolkit)) grupos.set(c.toolkit, []); grupos.get(c.toolkit).push(c); }
@@ -24,7 +24,7 @@ export function casas(servicos, max = CASAS) {
   return { visiveis: servicos.slice(0, max - 1), resto: servicos.length - (max - 1) };
 }
 
-// O nome e o endereço de cada conta de um serviço. Duas contas que sairiam iguais ganham o número delas.
+// The name and address of each account of a service. Two accounts that would look equal get their number.
 export function linhasDasContas(contas) {
   const linhas = contas.map((c) => {
     const nome = String(c.apelido || c.endereco || nomeDoServico(c.toolkit)).trim(), endereco = c.endereco && c.endereco !== nome ? c.endereco : '';
@@ -40,13 +40,13 @@ export function linhasDasContas(contas) {
   });
 }
 
-// De que serviço é uma liberação do "Sempre deixar" ("composio__gmail_send_email@ca_1" -> "gmail").
+// Which service an "Always allow" release is of ("composio__gmail_send_email@ca_1" -> "gmail").
 export function servicoDaAcao(acao) {
   const [, servidor, tool] = /^(.+?)__(.+)$/.exec(String(acao).split('@')[0]) ?? [];
   if (!servidor) return String(acao).split('_')[0];
   return servidor === 'composio' ? tool.split('_')[0] : servidor.replace(/_.*$/, '');
 }
-// A frase vem com a conta no fim ("mandar um e-mail pelo Gmail (Caixa)"): só o começo é nosso; o nome da conta é da pessoa.
+// The sentence comes with the account at the end ("send an email by Gmail (Caixa)"): only the beginning is ours; the account name is the person's.
 export function partesDaFrase(frase) {
   const i = String(frase).indexOf(' (');
   return i > 0 && frase.endsWith(')') ? { acao: frase.slice(0, i), conta: frase.slice(i + 2, -1) } : { acao: String(frase), conta: '' };

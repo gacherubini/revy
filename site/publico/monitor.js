@@ -1,6 +1,6 @@
-// Monitor (/monitor, só o dono): a aba e os filtros moram no endereço (?aba=erros&periodo=30&agente=revy&dia=…). Visão geral
-// lê /api/monitor, Erros lê /api/monitor/erros, e Consumo, Saúde e Atividade leem /api/estado. Trocar um filtro deixa os
-// números de antes na tela, apagados, até os novos chegarem.
+// Monitor (/monitor, owner only): tab and filters live in the address (?aba=erros&periodo=30&agente=revy&dia=…). Overview
+// reads /api/monitor, Errors reads /api/monitor/erros, and Consumption, Health and Activity read /api/estado. Changing a filter leaves the
+// previous numbers on screen, dimmed, until the new arrive.
 import { lerJunto } from './leitura-junta.mjs';
 import { ler } from '/ajustes-pecas.mjs';
 import { tx } from './idioma.mjs';
@@ -35,14 +35,14 @@ const daRota = (campos) => { const q = new URLSearchParams(); for (const [k, v] 
 const rotaDe = (s) => (s.aba === 'geral' ? `/api/monitor?${daRota({ periodo: s.periodo, agente: s.agente, dia: s.dia })}` : `/api/monitor/erros?${daRota({ periodo: s.periodo, agente: s.agente, fonte: s.fonte })}`);
 
 let S = doEndereco(), vez = 0;
-const guardado = {}; // por aba: { rota, dados }
+const guardado = {}; // per tab: { rota, dados }
 
-// ---- os agentes, com o rosto e o nome de /api/agentes ----
+// ---- the agents, with face and name from /api/agentes ----
 let agentes = new Map();
 const lendoAgentes = lerJunto('/api/agentes').then((r) => r.json()).then((d) => { agentes = new Map((d.agentes ?? []).map((a) => [a.id, a])); return agentes; }).catch(() => agentes);
 const agenteDe = (id) => agentes.get(id) ?? (id === 'revy' ? { id, nome: 'Revy', personagem: 'revy' } : { id, nome: String(id), apagado: true });
 function pintarAgentes() {
-  // Quem tem registro e já foi apagado também entra na lista, no fim.
+  // Who has a record and was already deleted also enters the list, at the end.
   const ids = [...new Set([...agentes.keys(), ...(guardado.geral?.dados.agentes ?? []).map((a) => a.id), ...(S.agente ? [S.agente] : [])])];
   $('mo-agente').replaceChildren(h('option', { value: '' }, tx('Todos os agentes')), ...ids.map((id) => h('option', { value: id }, agenteDe(id).nome)));
   $('mo-agente').value = S.agente ?? '';
@@ -58,14 +58,14 @@ function semNada() {
   return h('div', { class: 'mo-recado' }, h('img', { src: '/personagens/revy.png', alt: '', width: 200, height: 200 }), h('h2', null, tx('Ainda não há nada para mostrar')),
     h('p', null, tx('Converse com um agente, e as respostas dele aparecem aqui.')), h('a', { class: 'mo-bt cheio', href: '/conversa?nova=1' }, tx('Conversar')));
 }
-// A leitura falhou. Sem banco não é defeito da tela: ela diz por que não há números e aonde ir; nos outros casos, tenta de novo.
+// The read failed. No database is not a screen defect: it says why there are no numbers and where to go; otherwise, tries again.
 function pintarFalha(e) {
   const denovo = () => h('button', { type: 'button', class: 'mo-bt cheio', onclick: () => carregar({ denovo: true }) }, tx('Tentar de novo'));
   const rosto = e.banco && h('img', { src: '/personagens/revy.png', alt: '', width: 200, height: 200 });
   $('mo-falha').replaceChildren(h('div', { class: 'mo-recado' }, rosto,
     h('h2', null, e.banco === 'sem' ? tx('Ainda não há números aqui') : e.banco ? tx('Os números estão fora do ar') : tx('Não consegui ler o Monitor agora.')), h('p', null, e.message),
     e.banco === 'sem' ? h('a', { class: 'mo-bt cheio', href: '/monitor?aba=erros', 'data-ir': '' }, tx('Ver os erros')) : denovo()));
-  if (e.banco) $('mo-filtros').hidden = true; // não há o que filtrar
+  if (e.banco) $('mo-filtros').hidden = true; // nothing to filter
   mostrar('mo-falha');
 }
 function pintarBarra() {
@@ -77,7 +77,7 @@ function pintarBarra() {
 }
 function pintarParte(aba) {
   const { dados } = guardado[aba], lugar = $(`mo-${aba}`);
-  mostrar(`mo-${aba}`); // antes de pintar: o gráfico mede o próprio tamanho
+  mostrar(`mo-${aba}`); // before painting: the chart measures its own size
   if (aba === 'geral' && instalacaoNova(dados)) lugar.replaceChildren(semNada()); else partes[aba].pintar(dados, S);
   lugar.removeAttribute('aria-busy');
 }
@@ -87,7 +87,7 @@ async function carregar({ denovo = false } = {}) {
   esconderDica(); pintarBarra();
   if (DO_ESTADO.has(aba)) { mostrar('mo-estado'); return estado.abrir(aba); }
   const rota = rotaDe(S), antes = guardado[aba];
-  // A mesma leitura (só mudou a medida ou a tabela): repinta sem ir à rede.
+  // The same read (only the measure or table changed): repaints without going to network.
   if (antes?.rota === rota && !denovo) return pintarParte(aba);
   if (antes) { mostrar(`mo-${aba}`); $(`mo-${aba}`).setAttribute('aria-busy', 'true'); } else mostrar('mo-ossos');
   try {
@@ -101,13 +101,13 @@ async function carregar({ denovo = false } = {}) {
     pintarFalha(e);
   }
 }
-// Aba nova entra no histórico (Voltar funciona); filtro só troca o endereço.
+// A new tab enters history (Back works); a filter only swaps the address.
 function mudar(novo) {
   const aba = novo.aba && novo.aba !== S.aba;
   S = { ...S, ...novo };
   if ('periodo' in novo) S.dia = null;
   history[aba ? 'pushState' : 'replaceState'](null, '', noEndereco(S));
-  if (aba) { document.querySelector('.aj').scrollTop = 0; scrollTo(0, 0); } // no celular quem rola é a página
+  if (aba) { document.querySelector('.aj').scrollTop = 0; scrollTo(0, 0); } // on a phone the page is what scrolls
   return carregar({ denovo: Boolean(aba) });
 }
 
@@ -121,7 +121,7 @@ $('mo-abas').addEventListener('keydown', (ev) => {
 });
 $('mo-periodo').addEventListener('click', (ev) => { const b = ev.target.closest('[data-periodo]'); if (b && Number(b.dataset.periodo) !== S.periodo) mudar({ periodo: Number(b.dataset.periodo) }); });
 $('mo-agente').addEventListener('change', (ev) => mudar({ agente: ev.target.value || null }));
-// Um botão que resolve e mora aqui mesmo ("Ver o consumo") troca de aba sem recarregar a página.
+// A solving button that lives right here ("See consumption") switches tabs without reloading the page.
 document.addEventListener('click', (ev) => {
   const a = ev.target.closest('a[data-ir]');
   if (!a || ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.button) return;

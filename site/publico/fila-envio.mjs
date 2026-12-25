@@ -1,13 +1,13 @@
-// Fila de mensagens do chat: guardada no localStorage (sobrevive ao recarregar) e com dono por aba, para duas abas
-// abertas na mesma conversa não mandarem o mesmo item. Sem `window`/`document` aqui: `guardar` e o relógio vêm de fora.
-// Aba sem batida há mais que isso não existe mais: quem abrir a conversa adota os itens. Larga de propósito: aba
-// escondida tem timer contido (cerca de 1 por minuto) e aba suspensa no celular para de vez.
+// Chat message queue: kept in localStorage (survives reload) and with an owner per tab, so two tabs
+// open on the same conversation do not send the same item. No `window`/`document` here: `guardar` and clock come from outside.
+// A tab without beat longer than this no longer exists: whoever opens the conversation adopts the items. Deliberately wide: a
+// hidden tab has a throttled timer (about 1 per minute) and a suspended tab on a phone stops altogether.
 const VIVA_MS = 180_000;
 
 const lerJson = (guardar, chave) => { try { const t = guardar.getItem(chave); return t ? JSON.parse(t) : null; } catch { return null; } };
 
-// Anexo que vai junto do item: só a referência do arquivo que já subiu ao servidor (o nome salvo lá, o formato e o tamanho),
-// nunca o conteúdo. O localStorage guarda isto e nada mais; o que vier torto (de outra versão, ou mexido à mão) fica de fora.
+// Attachment going with the item: only the reference of the file uploaded to the server (name saved there, format and size),
+// never the content. localStorage keeps this and nothing more; what comes crooked (another version, or hand-edited) stays out.
 const NOME_SALVO = /^[\w.-]{1,120}$/;
 export function anexosDoItem(lista) {
   if (!Array.isArray(lista)) return [];
@@ -15,11 +15,11 @@ export function anexosDoItem(lista) {
     .filter(a => a && typeof a.salvo === 'string' && NOME_SALVO.test(a.salvo))
     .map(a => ({ salvo: a.salvo, formato: typeof a.formato === 'string' ? a.formato.slice(0, 5).toLowerCase() : '', bytes: Number.isFinite(a.bytes) && a.bytes > 0 ? a.bytes : 0 }));
 }
-// O item como ele é guardado: id, texto, skill, anexos (só a referência) e a aba dona.
-// `id`: estável enquanto o item existe (tirar, editar e rodar agora o acham por ele, não pela posição, que outra aba pode
-// mudar). Item que volta à fila (devolver, adiantar) guarda o id que já tinha.
-// `tarefa`: o número da tarefa a que o dono ligou a mensagem (chat-tarefas.mjs).
-// `continuar`: o Continuar do aviso de interrompido (o servidor junta as do meio que o agente não leu).
+// The item as stored: id, text, skill, attachments (only the reference) and the owner tab.
+// `id`: stable while the item exists (remove, edit and run now find it by it, not position, which another tab may
+// change). An item returning to the queue (return, advance) keeps the id it had.
+// `tarefa`: the task number the owner tied the message to (chat-tarefas.mjs).
+// `continuar`: the interrupted notice's Continue (the server joins the midway ones the agent did not read).
 const ID_DO_ITEM = /^[\w-]{1,64}$/;
 const novoId = () => globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
 const itemGuardado = ({ id, texto = '', skill = null, anexos, continuar, tarefa } = {}, aba) => ({ id: typeof id === 'string' && ID_DO_ITEM.test(id) ? id : novoId(), texto: String(texto ?? ''), skill: skill ?? null, anexos: anexosDoItem(anexos), aba, ...(continuar === true && { continuar: true }), ...(Number.isSafeInteger(tarefa) && tarefa > 0 && { tarefa }) });
@@ -32,13 +32,13 @@ export function criarFilas({
   aba: abaFixa,
   agora = () => Date.now(),
 } = {}) {
-  const gravar = (k, v) => { try { guardar.setItem(k, typeof v === 'string' ? v : JSON.stringify(v)); } catch { /* sem espaço ou bloqueado: a fila fica só na memória */ } };
-  // Sem localStorage utilizável a fila vive em memória, para o chat não quebrar.
+  const gravar = (k, v) => { try { guardar.setItem(k, typeof v === 'string' ? v : JSON.stringify(v)); } catch { /* no space or blocked: the queue stays only in memory */ } };
+  // Without usable localStorage the queue lives in memory, so the chat does not break.
   const memoria = new Map();
   const abrir = id => {
     const guardado = lerJson(guardar, chave(id)) ?? memoria.get(id);
     const itens = Array.isArray(guardado?.itens) ? guardado.itens.filter(i => i && typeof i === 'object').map(i => ({ ...i, anexos: anexosDoItem(i.anexos) })) : [];
-    // `parada`: false, true (um envio falhou) ou 'parar' (o dono apertou Parar: a fila espera ele tocar Rodar agora ou mandar outra).
+    // `parada`: false, true (a send failed) or 'parar' (the owner pressed Stop: the queue waits for them to tap Run now or send another).
     return { itens, parada: guardado?.parada === 'parar' ? 'parar' : Boolean(guardado?.parada) };
   };
   const salvar = (id, fila) => {
@@ -46,26 +46,26 @@ export function criarFilas({
     if (!fila.itens.length) { memoria.delete(id); try { guardar.removeItem(chave(id)); } catch { /* ok */ } return; }
     gravar(chave(id), fila);
   };
-  // Batida: {t, nonce, saiu}. Texto puro (só o número) também vale.
+  // Beat: {t, nonce, saiu}. Plain text (only the number) also counts.
   const batidaDe = outra => {
     const b = lerJson(guardar, chaveAba(outra));
     return typeof b === 'number' ? { t: b } : (b ?? {});
   };
   const viva = outra => { const { t } = batidaDe(outra); return Number.isFinite(t) && t > 0 && agora() - t <= VIVA_MS; };
-  // O id da aba fica no sessionStorage: recarregar mantém o id (a fila volta a ser dela na hora), outra aba não o
-  // compartilha. "Duplicar aba" copia o sessionStorage: se a batida do id é recente, de outra carga e a aba não disse
-  // que saiu (pagehide), há duas abas vivas com o mesmo id, e esta ganha um id novo.
+  // The tab id stays in sessionStorage: reload keeps the id (the queue is its again at once), another tab does not
+  // share it. "Duplicate tab" copies sessionStorage: if the id's beat is recent, from another load and the tab did not say
+  // it left (pagehide), there are two live tabs with the same id, and this one gets a new id.
   const nonce = globalThis.crypto?.randomUUID?.() ?? String(Math.random());
   const aba = abaFixa ?? (() => {
     let id = null;
-    try { id = sessao.getItem('vb:fila-aba-id'); } catch { /* sem sessionStorage */ }
+    try { id = sessao.getItem('vb:fila-aba-id'); } catch { /* without sessionStorage */ }
     if (id) { const b = batidaDe(id); if (viva(id) && b.nonce && b.nonce !== nonce && !b.saiu) id = null; }
     id ??= novoId();
     try { sessao.setItem('vb:fila-aba-id', id); } catch { /* ok */ }
     return id;
   })();
-  // Lê a fila já com os itens de abas mortas adotados por esta. Item sem id (de antes dos ids) ganha um e a fila é regravada,
-  // para o id ser o mesmo na próxima leitura e nas outras abas.
+  // Reads the queue already with dead tabs' items adopted by this one. An item without id (from before ids) gets one and the queue is rewritten,
+  // so the id is the same on the next read and in other tabs.
   const ler = id => {
     const fila = abrir(id);
     let mudou = false;
@@ -85,10 +85,10 @@ export function criarFilas({
   return {
     aba,
     bater: () => bater(),
-    // Página saindo (recarregar ou fechar): a próxima carga com este id pode reassumir a fila sem esperar.
+    // Page leaving (reload or close): the next load with this id can reassume the queue without waiting.
     sair: () => bater(true),
-    // `antesDe`: ids dos itens que vinham depois deste (o Editar devolve o item ao lugar dele). Entra antes do primeiro que
-    // ainda está na fila; nenhum está mais (já rodaram ou saíram), vai para o fim, que é o lugar dele entre os que sobraram.
+    // `antesDe`: ids of items that came after this one (Edit returns the item to its place). Enters before the first still
+    // in the queue; none left (already ran or left), goes to the end, which is its place among what remained.
     por(id, item, { antesDe = [] } = {}) {
       const fila = ler(id);
       const ids = new Set(antesDe);
@@ -96,20 +96,20 @@ export function criarFilas({
       if (i < 0) fila.itens.push(itemGuardado(item, aba)); else fila.itens.splice(i, 0, itemGuardado(item, aba));
       salvar(id, fila);
     },
-    // Volta para a frente e para a fila: o envio falhou e a pessoa decide se segue.
+    // Back to the front and queue stops: the send failed and the person decides whether to go on.
     devolver(id, item) {
       const fila = ler(id);
       fila.itens.unshift(itemGuardado(item, aba));
       fila.parada = true;
       salvar(id, fila);
     },
-    // Entra na frente sem parar a fila: é o "Agora", que sai assim que a resposta parada chegar.
+    // Enters the front without stopping the queue: it is "Now", which leaves as soon as the stopped reply arrives.
     adiantar(id, item) {
       const fila = ler(id);
       fila.itens.unshift(itemGuardado(item, aba));
       salvar(id, fila);
     },
-    // Tira o primeiro item, se for desta aba e a fila não estiver parada.
+    // Removes the first item, if it is this tab's and the queue is not stopped.
     proxima(id) {
       const fila = ler(id);
       if (fila.parada || !fila.itens.length || fila.itens[0].aba !== aba) return null;
@@ -118,7 +118,7 @@ export function criarFilas({
       return item;
     },
     itens: id => ler(id).itens.map(i => ({ ...i, anexos: i.anexos.map(a => ({ ...a })) })),
-    // Tira o item pelo id dele. Já não existe (outra aba o mandou, tirou ou editou): não faz nada e devolve null.
+    // Removes the item by its id. No longer exists (another tab sent, removed or edited it): does nothing and returns null.
     tirar(id, idDoItem) {
       const fila = ler(id);
       const i = fila.itens.findIndex(x => x.id === idDoItem);
@@ -128,21 +128,21 @@ export function criarFilas({
       salvar(id, fila);
       return item;
     },
-    // A chave do localStorage da fila de uma conversa: a página ouve o `storage` dela para redesenhar quando outra aba mexe.
+    // The localStorage key of a conversation's queue: the page listens to its `storage` to redraw when another tab changes.
     chaveDe: id => chave(id),
     retomar(id) { const fila = ler(id); fila.parada = false; salvar(id, fila); },
-    // Segura a fila sem mexer nos itens. `motivo` 'parar': o Parar do dono; outro valor: um envio falhou. Fila vazia não guarda
-    // nada (não há o que segurar).
+    // Holds the queue without touching items. `motivo` 'parar': the owner's Stop; another value: a send failed. An empty queue keeps
+    // nothing (nothing to hold).
     parar(id, motivo = true) { const fila = ler(id); fila.parada = motivo === 'parar' ? 'parar' : true; salvar(id, fila); },
     parada: id => { const fila = ler(id); return fila.itens.length > 0 && Boolean(fila.parada); },
-    // Por que a fila parou: 'parar', 'erro' ou null (andando, ou vazia).
+    // Why the queue stopped: 'parar', 'erro' or null (moving, or empty).
     motivoDaParada: id => { const fila = ler(id); return fila.itens.length && fila.parada ? (fila.parada === 'parar' ? 'parar' : 'erro') : null; },
   };
 }
 
-// O que uma tecla significa no campo: 'fila' (Enter com a conversa ocupada), 'agora' (Esc sem fila, ou Ctrl/Cmd+C
-// sem texto selecionado com a conversa ocupada: parar e mandar já), 'mostrar'/'esconder' (Esc com fila: o botão
-// "Rodar agora" no primeiro item, como no Claude), ou null.
+// What a key means in the field: 'fila' (Enter with conversation busy), 'agora' (Esc without queue, or Ctrl/Cmd+C
+// without selected text with conversation busy: stop and send now), 'mostrar'/'esconder' (Esc with queue: the "Run now"
+// button on the first item, as in Claude), or null.
 export function atalhoDeEnvio(e, { selecionado = false, ocupada = false, temFila = false, mostrando = false } = {}) {
   if (e.isComposing) return null;
   if (e.key === 'Escape') return temFila ? (mostrando ? 'esconder' : 'mostrar') : 'agora';
@@ -151,23 +151,23 @@ export function atalhoDeEnvio(e, { selecionado = false, ocupada = false, temFila
   return null;
 }
 
-// Item da fila que bateu na conversa ainda respondendo (503 "ainda está respondendo": o turno anterior fecha lint, teste
-// e junção depois de o Claude terminar). Não é falha do item: volta para a frente e tenta de novo, sem parar a fila.
+// Queue item that hit the conversation still answering (503 "still answering": the previous turn closes lint, test
+// and merge after Claude finishes). Not the item's failure: returns to the front and tries again, without stopping the queue.
 export const MAX_TENTATIVAS_OCUPADA = 12;
 export const ESPERA_OCUPADA_MS = 5000;
 export const ehConversaOcupada = e => /ainda está respondendo/.test(String(e?.message ?? ''));
-// `tentativas`: quantas vezes este item já voltou por isso. Passou do máximo, cai no comportamento de antes (parar a fila).
+// `tentativas`: how many times this item already returned for this. Past the maximum, falls to the previous behavior (stop the queue).
 export const tentarDeNovo = (e, tentativas) => ehConversaOcupada(e) && tentativas < MAX_TENTATIVAS_OCUPADA;
 
-// Conversa de card: a mensagem já entrou na etapa e o agente a lê entre um passo e outro. `espera` é { fim }; devolve true quando
-// os eventos mostram que ele já leu: um passo terminou depois do envio e o agente fez outra coisa em seguida.
-// `espera.parou` (Esc): ele já parou; a espera é pela resposta, a primeira fala dele.
+// Card conversation: the message already entered the stage and the agent reads it between steps. `espera` is { fim }; returns true when
+// events show it read: a step ended after the send and the agent then did something else.
+// `espera.parou` (Esc): it already stopped; the wait is for the answer, its first speech.
 export function jaLeu(espera, eventos) {
   if (espera.parou) return (eventos ?? []).some((e) => e.tipo === 'texto' || e.tipo === 'pergunta' || e.tipo === 'etapa');
   return ondeLeu(espera, eventos) >= 0;
 }
-// Onde ele leu: o índice do evento que mostra a leitura (o que ele fez depois de ler), ou -1. A leitura vai logo antes dele: o
-// que veio antes fica no bloco de cima da mensagem, o resto no de baixo (card 21: a ordem certa desde o primeiro quadro).
+// Where it read: the index of the event showing the read (what it did after reading), or -1. The read goes right before it: what
+// came before stays in the block above the message, the rest below (card 21: the right order from the first frame).
 export function ondeLeu(espera, eventos) {
   for (const [i, e] of (eventos ?? []).entries()) {
     if (e.tipo === 'passo' && e.fase === 'fim') espera.fim = true;

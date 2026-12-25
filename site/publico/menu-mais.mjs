@@ -1,5 +1,5 @@
-// O "+" à esquerda do campo (spec de 19 dez 2026): anexar, usar um projeto e usar uma skill num menu só. Os itens são os
-// botões de sempre (#anexar, #escolher-projeto): os ouvintes deles seguem em conversa.js; aqui só abre, fecha e anda.
+// The "+" left of the field (spec of 19 Dec 2026): attach, use a project and use a skill in one menu. The items are the usual
+// buttons (#anexar, #escolher-projeto): their listeners stay in conversa.js; here it only opens, closes and moves.
 export function ligarMenuMais({ caixa, botao, menu, fechaCom = [] }) {
   const aberto = () => !menu.hidden;
   const itens = () => [...menu.querySelectorAll('[role=menuitem]:not(:disabled)')];

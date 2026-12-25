@@ -1,11 +1,11 @@
-// Configurar da Prospecção: quatro linhas (WhatsApp, Envio, Nichos, Preços) e o Avançado fechado. O bloco do agente
-// (ritmo, preços, ensaio, modelo, fila, busca, lembrete) vai no Salvar da janela, por `estado()`; a conexão, o envio, os
-// nichos, as listas e o print têm rota própria. Nome de nicho e lista são dado: entram por textContent ou value, nunca
-// como HTML. Os textos das mensagens e o nicho novo são pela conversa do agente.
+// Prospecting Settings: four lines (WhatsApp, Sending, Niches, Prices) and the closed Advanced. The agent block
+// (pace, prices, rehearsal, model, queue, search, reminder) goes on the window's Save, by `estado()`; connection, sending,
+// niches, lists and screenshot have own routes. Niche and list names are data: enter by textContent or value, never
+// as HTML. Message texts and a new niche go through the agent conversation.
 import { enviar, pegar } from './agente-api.mjs';
 import { mostrarAviso } from './toast.mjs';
 import { NOMES_DO_ESFORCO as ESFORCOS, seletorNoFormulario } from './seletor-modelo.mjs';
-// O nome de cada campo na tela: o rótulo dele e o que a frase de erro do servidor passa a dizer no lugar da chave.
+// Each field's screen name: its label and what the server error sentence says in place of the key.
 const ROTULOS = {
   nome: 'Nome do nicho', canal: 'Por onde ele fala', link: 'Link de exemplo', buscas: 'O que procurar no Maps', cidades: 'Cidades',
   entra: 'Quem entra na fila', corta: 'Quem fica de fora', alvo: 'Que lojas valem',
@@ -21,7 +21,7 @@ const RESUMOS = {
 };
 export const semTitulo = (secao, dados) => { const t = RESUMOS[secao][1](dados); return t[0].toUpperCase() + t.slice(1); };
 
-// O bloco gravado com os campos da tela por cima; o que a tela não mandou vai como veio.
+// The stored block with screen fields on top; what the screen did not send goes as it came.
 const ENSAIOS = { ensaioAbertura: 'abertura', ensaioLembrete: 'lembrete', ensaioFollowUp: 'follow-up', ensaioSegunda: 'segunda', ensaioResposta: 'resposta' };
 export function comBloco(bloco, { modelo, esforco, conta: c, profundidade, notaMin, avaliacoesMin, exigeCelular, ...ritmo }) {
   const novo = { ...structuredClone(bloco), modelo, esforco, conta: c, busca: { profundidade }, fila: { notaMin, avaliacoesMin, exigeCelular } };
@@ -37,14 +37,14 @@ export function comBloco(bloco, { modelo, esforco, conta: c, profundidade, notaM
   return novo;
 }
 
-// A chave "Aprovar cada mensagem antes de sair" resume todos os tipos do ensaio e, ao mudar, muda todos.
+// The "Approve each message before it goes" switch summarizes all rehearsal types and, when changed, changes all.
 export function ensaioResumido(ensaio) {
   const v = Object.values(ensaio);
   return v.every(Boolean) ? 'todos' : v.some(Boolean) ? 'alguns' : 'nenhum';
 }
 export const comEnsaioTodo = (bloco, ligado) => ({ ...structuredClone(bloco), ensaio: Object.fromEntries(Object.keys(bloco.ensaio).map((k) => [k, ligado])) });
 
-// Cidades: uma por linha, "nome, latitude, longitude". Aceita o par como o Google Maps copia e também com vírgula decimal.
+// Cities: one per line, "name, latitude, longitude". Accepts the pair as Google Maps copies it and also with decimal comma.
 const GRAU = String.raw`(-?\d{1,3}(?:[.,]\d+)?)`;
 const CIDADE = new RegExp(String.raw`^(\p{L}(?:.*?[^\s,;])?)(?:\s*[,;]\s*|\s+)${GRAU}\s*[,;\s]\s*${GRAU}$`, 'u');
 export const textoDasCidades = (lista) => lista.map((c) => `${c.nome}, ${c.lat}, ${c.lon}`).join('\n');
@@ -61,7 +61,7 @@ export function cidadesDoTexto(texto) {
 
 const emLista = new Intl.ListFormat('pt-BR');
 
-// De que campo da tela a frase do servidor fala. `null` = não é daqui. Início e fim moram no mesmo campo, o Horário.
+// Which screen field the server sentence speaks of. `null` = not from here. Start and end live in the same field, Hours.
 const ERROS_DO_BLOCO = [[/^A profundidade da busca/, 'profundidade'], [/^A nota mínima/, 'notaMin'], [/^As avaliações mínimas/, 'avaliacoesMin'], [/^A exigência de celular/, 'exigeCelular'],
   [/^O modelo da prospecção/, 'modelo'], [/^O esforço da prospecção/, 'esforco'], [/^A conta da prospecção/, 'conta'], [/^O teto do primeiro dia/, 'primeiroDia'], [/^O teto diário/, 'diario'], [/^O intervalo mínimo/, 'intervaloMin'], [/^O intervalo máximo/, 'intervaloMax'], [/^O intervalo \(/, 'intervaloMin'],
   [/^A espera (mínima |máxima )?antes de responder/, 'esperaResposta'], [/^(O início do |O fim do |O |Os dias do )horário das respostas/, 'horarioRespostas'],
@@ -72,13 +72,13 @@ export function campoDoErro(frase) {
   return { campo: ERROS_DO_BLOCO.find(([r]) => r.test(frase))?.[1] ?? null, frase };
 }
 
-// ---------- peças da tela ----------
+// ---------- screen pieces ----------
 const el = (tag, classe, texto) => { const e = document.createElement(tag); if (classe) e.className = classe; if (texto !== undefined) e.textContent = texto; return e; };
 const botao = (texto, classe = '') => { const b = el('button', `acao ${classe}`.trim(), texto); b.type = 'button'; return b; };
 let serie = 0;
 
-// Um campo: rótulo, controle, dica e o lugar do erro dele. `valor()` devolve o que veio do servidor enquanto ninguém mexeu:
-// salvar não reescreve o que a pessoa não tocou. `ler` pode lançar, e a frase aparece aqui.
+// A field: label, control, tip and its error place. `valor()` returns what came from the server while nobody touched:
+// saving does not rewrite what the person did not touch. `ler` may throw, and the sentence appears here.
 function campo({ chave, rotulo = ROTULOS[chave], controle, dica, mostrar = (v) => { controle.value = v ?? ''; }, cru = () => controle.value, ler = (v) => v }) {
   const id = `pc-${++serie}`, caixa = el('div', 'campo-m pc-campo'), nome = el('label', '', rotulo), ajuda = el('p', 'pc-dica', dica ?? ''), erro = el('p', 'erro');
   controle.id = id; nome.htmlFor = id; nome.id = `${id}-rotulo`; ajuda.id = `${id}-dica`; erro.id = `${id}-erro`; erro.hidden = true; ajuda.hidden = !dica;
@@ -92,7 +92,7 @@ function campo({ chave, rotulo = ROTULOS[chave], controle, dica, mostrar = (v) =
     por(v) { salvo = v; mostrar(v); antes = cru(); falha(); },
     desfazer: () => c.por(salvo),
     sujo: () => cru() !== antes,
-    // O banco mudou por outra aba: acompanha, se ninguém mexeu aqui.
+    // The database changed by another tab: follows, if nobody touched here.
     atualizar(v) { if (!c.sujo() && JSON.stringify(v) !== JSON.stringify(salvo)) c.por(v); },
     valor: () => (c.sujo() ? ler(cru(), salvo) : salvo),
     ajudar(texto) { ajuda.textContent = texto; ajuda.hidden = !texto; },
@@ -101,14 +101,14 @@ function campo({ chave, rotulo = ROTULOS[chave], controle, dica, mostrar = (v) =
   return c;
 }
 function seletor(opcoes) { const s = el('select'); trocarOpcoes(s, opcoes); return s; }
-// Troca as opções sem perder a escolha, se ela ainda existe.
+// Swaps options without losing the choice, if it still exists.
 function trocarOpcoes(s, opcoes) {
   const antes = s.value;
   s.replaceChildren(...opcoes.map(([valor, texto]) => { const o = el('option', '', texto); o.value = valor; return o; }));
   if (opcoes.some(([valor]) => valor === antes)) s.value = antes;
 }
 
-// A linha que já estava salva volta igual, com os espaços dela.
+// A line already saved returns equal, with its spaces.
 const linhas = (texto, salvas) => texto.split('\n').map((l) => (salvas?.includes(l) ? l : l.trim())).filter(Boolean);
 function area() { const t = el('textarea'); t.rows = 3; t.spellcheck = false; t.autocapitalize = 'off'; return t; }
 const campoDeLista = (c) => { const controle = area(); return campo({ ...c, controle, mostrar: (v) => { controle.value = (v ?? []).join('\n'); }, ler: linhas }); };
@@ -129,7 +129,7 @@ function campoDeTroca(c) {
   return f;
 }
 
-// Campos que se salvam juntos, com botão próprio. `salvar(valores, mudados)` (`mudados`: só os campos em que a pessoa mexeu) devolve o que ficou no servidor (e um aviso, se houver).
+// Fields saved together, with own button. `salvar(values, changed)` (`changed`: only fields the person touched) returns what stayed on server (and a notice, if any).
 function forma({ campos, rotulo, salvar, aoMudar }) {
   const caixa = el('form', 'pc-forma'), tudo = el('fieldset'), pe = el('div', 'pc-pe'), b = botao(rotulo, 'pri'), desfazer = botao('Desfazer', 'fantasma'), erro = el('p', 'erro');
   b.type = 'submit'; caixa.noValidate = true; erro.hidden = true; erro.setAttribute('role', 'alert'); tudo.tabIndex = -1;
@@ -166,7 +166,7 @@ function forma({ campos, rotulo, salvar, aoMudar }) {
   return f;
 }
 
-// Dias da semana: os três de sempre têm nome; outra combinação aparece como veio, para não se perder.
+// Weekdays: the usual three have a name; another combination appears as it came, so as not to get lost.
 const DIAS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
 const DIAS_COMUNS = [['1,2,3,4,5', 'Segunda a sexta'], ['1,2,3,4,5,6', 'Segunda a sábado'], ['0,1,2,3,4,5,6', 'Todos os dias']];
 const nomeDosDias = (v) => { const t = emLista.format(v.split(',').map((d) => DIAS[d])); return t[0].toUpperCase() + t.slice(1); };
@@ -177,9 +177,9 @@ const ESTADOS = { ativo: 'Ativo', pausado: 'Pausado', rascunho: 'Esperando aprov
 export function montarProspeccao({ raiz, bloco, opcoes, aoMudar, agente, csrf }) {
   const { modelos = [], contas = [], contaPadrao = null } = opcoes.opcoesDaProspeccao ?? {};
   const rota = (acao) => `/api/prospeccao/${encodeURIComponent(agente)}/${acao}`;
-  const salvo = { lido: false, falha: '', nichos: [], listas: null }; // o que o banco tem
+  const salvo = { lido: false, falha: '', nichos: [], listas: null }; // what the database has
 
-  // Desligar o fieldset trava tudo o que está dentro sem mexer no `disabled` de cada botão.
+  // Disabling the fieldset locks everything inside without touching each button's `disabled`.
   const tudo = el('fieldset', 'af-bloco vidro pc-tela');
   const rodape = el('p', 'pc-rodape', 'Os textos das mensagens não ficam aqui. Para ver ou mudar um, peça na conversa: “me mostra a abertura”.');
   raiz.replaceChildren(tudo, rodape);
@@ -191,7 +191,7 @@ export function montarProspeccao({ raiz, bloco, opcoes, aoMudar, agente, csrf })
   }
   const whats = linha('whatsapp', 'WhatsApp'), envio = linha('envio', 'Envio'), nichos = linha('nichos', 'Nichos'), precos = linha('precos', 'Preços');
 
-  // Avançado: um botão que abre a grade de grupos; começa fechado.
+  // Advanced: a button opening the group grid; starts closed.
   const av = el('section', 'pc-avancado'), avH = el('h2'), avAbrir = el('button', 'pc-av-abrir'), avCorpo = el('div', 'pc-av-corpo');
   const avTitulo = el('span', 'pc-av-titulo', 'Avançado'), avResumo = el('span', 'pc-av-resumo', 'Modelo, filtros da fila, cidades e aprovação por tipo de mensagem'), avFalta = el('span', 'pc-falta', 'falta salvar');
   avAbrir.type = 'button'; avCorpo.id = 'pc-av-corpo'; avCorpo.hidden = true; avFalta.hidden = true;
@@ -205,7 +205,7 @@ export function montarProspeccao({ raiz, bloco, opcoes, aoMudar, agente, csrf })
     avCorpo.append(g); return g;
   }
 
-  // O que mora no banco: espera "Lendo…" e, se falhar, diz e deixa tentar de novo. O resto da tela não espera.
+  // What lives in the database: waits "Reading…" and, if it fails, says so and lets try again. The rest of the screen does not wait.
   const esperas = [];
   function noBanco(pai) {
     const espera = el('div', 'pc-espera'), recado = el('p', 'pc-dica'), tentar = botao('Tentar de novo'), dentro = el('div', 'pc-banco');
@@ -214,7 +214,7 @@ export function montarProspeccao({ raiz, bloco, opcoes, aoMudar, agente, csrf })
     return dentro;
   }
 
-  // ---------- o bloco do agente: vai no Salvar da janela ----------
+  // ---------- the agent block: goes on the window's Save ----------
   const doBloco = {};
   function noBloco(c, valor, pai, abrir) {
     doBloco[c.chave] = { ...c, abrir }; c.por(valor);
@@ -223,14 +223,14 @@ export function montarProspeccao({ raiz, bloco, opcoes, aoMudar, agente, csrf })
     return c;
   }
   const daTela = () => Object.fromEntries(Object.entries(doBloco).map(([chave, c]) => [chave, c.valor()]));
-  // O que a tela tem, do jeito que o bloco guarda: o Horário vira início e fim; os Dias, a lista.
+  // What the screen has, the way the block keeps: Hours become start and end; Days, the list.
   const paraBloco = ({ horario, dias, ...resto }) => ({ ...resto, ...horario, diasDaSemana: dias });
   const inteiro = (min, max) => { const i = el('input'); Object.assign(i, { type: 'number', min, max, step: 1, inputMode: 'numeric' }); return i; };
   const numero = (v) => (v === '' ? null : Number(v));
   const tentarLer = (chaveDoCampo, reserva) => { try { return doBloco[chaveDoCampo].valor() ?? reserva; } catch { return reserva; } };
 
-  // ---------- WhatsApp: o celular do agente ----------
-  let ligacao = null; // { estado, final } da rota; { falhou } se a leitura falhou
+  // ---------- WhatsApp: the agent's phone ----------
+  let ligacao = null; // { estado, final } from the route; { falhou } if the read failed
   const dormir = (ms) => new Promise((ok) => setTimeout(ok, ms));
   function montarConexao() {
     const topo = el('div', 'pc-conexao'), estado = el('p', 'pc-estado'), ponto = el('span', 'pc-ponto'), frase = el('span'), dica = el('p', 'pc-dica'), erro = el('p', 'erro');
@@ -238,7 +238,7 @@ export function montarProspeccao({ raiz, bloco, opcoes, aoMudar, agente, csrf })
     sair.type = 'button'; ponto.setAttribute('aria-hidden', 'true');
     erro.hidden = true; erro.setAttribute('role', 'alert'); estado.setAttribute('role', 'status');
     estado.append(ponto, frase); topo.append(estado, conectar, sair); whats.corpo.append(topo, dica, erro);
-    let qr = null; // a imagem só existe enquanto há QR para ler
+    let qr = null; // the image only exists while there is a QR to read
     const FRASES = { qr: 'Esperando você ler o QR no celular', conectando: 'Conectando…', esperando: 'Reconectando…', parada: 'Desconectado' };
     let urlDoQr = '', textoDoQr = '', ronda = 0, certeza = false;
     const esconderQr = () => { textoDoQr = ''; if (urlDoQr) { URL.revokeObjectURL(urlDoQr); urlDoQr = ''; } qr?.remove(); qr = null; };
@@ -260,14 +260,14 @@ export function montarProspeccao({ raiz, bloco, opcoes, aoMudar, agente, csrf })
         if (svg === textoDoQr) return;
         esconderQr(); textoDoQr = svg; urlDoQr = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
         qr = el('img', 'pc-qr'); Object.assign(qr, { src: urlDoQr, alt: 'QR para ler no celular', width: 240, height: 240 }); topo.after(qr);
-      } catch { /* o QR vem na próxima volta */ }
+      } catch { /* the QR comes next round */ }
     }
     async function ler() {
       try { ligacao = await pegar(rota('conexao')); erro.hidden = true; if (ligacao.estado === 'qr') await lerQr(); }
       catch (e) { ligacao = { falhou: true }; erro.textContent = e.message; erro.hidden = false; }
       pintar();
     }
-    // Enquanto espera o celular, relê de 2 em 2 segundos, por até 3 minutos.
+    // While waiting for the phone, rereads every 2 seconds, for up to 3 minutes.
     async function seguir() {
       const minha = ++ronda;
       for (let i = 0; i < 90 && minha === ronda; i++) {
@@ -300,7 +300,7 @@ export function montarProspeccao({ raiz, bloco, opcoes, aoMudar, agente, csrf })
     ler().then(() => { if (['qr', 'conectando', 'esperando'].includes(ligacao?.estado)) seguir(); });
   }
 
-  // ---------- Envio: a chave (rota própria), o ritmo e a aprovação (bloco) ----------
+  // ---------- Sending: the switch (own route), pace and approval (block) ----------
   let controle = null; // { envioLigado, liberado, pausado, ... }
   const ligado = () => Boolean(controle?.envioLigado && !controle.pausado);
   function linhaDeChave(botaoDaChave, titulo, frase) {
@@ -328,9 +328,9 @@ export function montarProspeccao({ raiz, bloco, opcoes, aoMudar, agente, csrf })
       pintar();
     }
     tentar.addEventListener('click', ler);
-    // Ligar abre conversas novas (e liga o envio, se estava desligado); desligar só pausa as novas: as respostas continuam.
+    // Turning on opens new conversations (and turns sending on, if off); turning off only pauses new ones: replies go on.
     troca.addEventListener('click', async () => {
-      // Ocupada, a chave ignora o clique sem perder o foco (o `disabled` tiraria).
+      // Busy, the switch ignores the click without losing focus (`disabled` would take it).
       if (!controle?.liberado || troca.getAttribute('aria-busy') === 'true') return;
       troca.setAttribute('aria-busy', 'true'); falhou();
       try {
@@ -341,7 +341,7 @@ export function montarProspeccao({ raiz, bloco, opcoes, aoMudar, agente, csrf })
     });
     pintar(); ler();
 
-    // O ritmo: três campos lado a lado.
+    // The pace: three fields side by side.
     const ritmo = el('div', 'pc-ritmo'), r = bloco.ritmo;
     envio.corpo.append(ritmo);
     noBloco(campo({ chave: 'diario', rotulo: 'Conversas novas por dia', controle: inteiro(1, 200), ler: numero }), r.whatsapp.diario, ritmo);
@@ -356,7 +356,7 @@ export function montarProspeccao({ raiz, bloco, opcoes, aoMudar, agente, csrf })
     noBloco(campo({ chave: 'dias', rotulo: 'Dias', controle: dias, ler: (v) => v.split(',').map(Number),
       mostrar(v) { const k = v.join(','); if (![...dias.options].some((o) => o.value === k)) trocarOpcoes(dias, [...DIAS_COMUNS, [k, nomeDosDias(k)]]); dias.value = k; } }), r.horario.dias, ritmo);
 
-    // Aprovar cada mensagem: muda todos os tipos do ensaio de uma vez; o detalhe por tipo fica no Avançado.
+    // Approve each message: changes all rehearsal types at once; per-type detail stays in Advanced.
     const aprovar = chave('grande'); aprovar.setAttribute('aria-label', 'Aprovar cada mensagem antes de sair');
     const ap = linhaDeChave(aprovar, 'Aprovar cada mensagem antes de sair', '');
     ap.l.classList.add('pc-aprovar'); ap.f.id = 'pc-aprovar-frase'; aprovar.setAttribute('aria-describedby', ap.f.id);
@@ -372,13 +372,13 @@ export function montarProspeccao({ raiz, bloco, opcoes, aoMudar, agente, csrf })
       ap.f.textContent = r2 === 'alguns' ? 'Só alguns tipos passam por você agora. O detalhe está no Avançado.' : 'Cada uma vira um pedido no sino. Desligado, ele manda sozinho.';
     };
   }
-  let ensaioGeral; // undefined até a pessoa usar a chave geral; depois, o que ela escolheu (vale também para os tipos sem campo)
+  let ensaioGeral; // undefined until the person uses the general switch; after, what they chose (also counts for types without a field)
   let pintarAprovar = () => {};
   const blocoBase = () => (ensaioGeral === undefined ? bloco : comEnsaioTodo(bloco, ensaioGeral));
   const ensaioAgora = () => ({ ...blocoBase().ensaio, ...Object.fromEntries(TIPOS_DO_ENSAIO.map(([c]) => [ENSAIOS[c], tentarLer(c, false)])) });
 
-  // ---------- Nichos: só os do WhatsApp; pausar e ativar na hora ----------
-  let fila = Promise.resolve(); // uma gravação por vez
+  // ---------- Niches: only WhatsApp's; pause and activate at once ----------
+  let fila = Promise.resolve(); // one write at a time
   const naFila = (fazer) => { const r = fila.then(fazer); fila = r.catch(() => {}); return r; };
   const doNicho = (slug) => salvo.nichos.find((n) => n.slug === slug);
   const trocaNicho = (nicho) => { salvo.nichos = salvo.nichos.map((n) => (n.slug === nicho.slug ? nicho : n)); repintar(); return { valores: nicho }; };
@@ -415,14 +415,14 @@ export function montarProspeccao({ raiz, bloco, opcoes, aoMudar, agente, csrf })
     aoPintar.push(() => {
       const visiveis = doWhatsApp();
       for (const [slug, f] of feitas) if (!visiveis.some((n) => n.slug === slug)) { f.li.remove(); feitas.delete(slug); }
-      // Só a linha nova entra na lista: mover a que já está tiraria o foco do botão.
+      // Only the new line enters the list: moving an existing one would take focus from the button.
       for (const n of visiveis) { if (!feitas.has(n.slug)) { feitas.set(n.slug, linhaDoNicho(n.slug)); lista.append(feitas.get(n.slug).li); } feitas.get(n.slug).pintar(n); }
       vazio.hidden = visiveis.length > 0;
       contagem.textContent = semTitulo('nichos', Object.fromEntries(['ativo', 'pausado', 'rascunho'].map((e) => [e, visiveis.filter((n) => n.estado === e).length])));
     });
   }
 
-  // ---------- Preços: a escada em degraus; editar abre os campos na própria linha ----------
+  // ---------- Prices: the ladder in steps; editing opens fields on the line itself ----------
   function montarPrecos() {
     const cob = bloco.cobranca;
     const escada = el('div', 'pc-escada'), mensal = el('p', 'pc-mensal'), sobre = el('p', 'pc-dica'), editar = el('button', 'pc-link', 'edite aqui'), campos = el('div', 'pc-precos-campos');
@@ -452,18 +452,18 @@ export function montarProspeccao({ raiz, bloco, opcoes, aoMudar, agente, csrf })
   }
   let pintarPrecos = () => {};
 
-  // ---------- Avançado ----------
+  // ---------- Advanced ----------
   const formas = [];
   function montarAvancado() {
     const abrir = () => abrirAvancado(true);
     const doModelo = (ref) => modelos.find((m) => m.ref === ref);
-    // O esforço vazio é o padrão do modelo: "padrão (alto)". A lista muda com o modelo escolhido.
+    // Empty effort is the model default: "default (high)". The list changes with the chosen model.
     const opcoesDoEsforco = (ref) => { const m = doModelo(ref) ?? modelos[0]; return [['', `padrão (${ESFORCOS[m?.padrao ?? 'high']})`], ...(m?.esforcos ?? []).map((e) => [e, ESFORCOS[e] ?? e])]; };
     const roda = grupo('Modelo e esforço');
-    // O mesmo seletor do chat (seletor-modelo.mjs), com a mesma lista do servidor: os <select> do campo seguem sendo o valor do
-    // Salvar; o botão e o menu ficam em volta deles. O que não roda aparece apagado, com o aviso, e não dá para escolher.
+    // The same selector as chat (seletor-modelo.mjs), with the same server list: the field <select> remain the Save value;
+    // button and menu wrap them. What does not run appears dim, with the notice, and cannot be chosen.
     const cModelo = noBloco(campo({ chave: 'modelo', rotulo: 'Modelo', controle: seletor(modelos.map((m) => [m.ref, m.nome])) }), bloco.modelo, roda, abrir);
-    // Mostrar o esforço (carga, Desfazer) refaz a lista para o modelo da tela antes: "máximo" não existe em todo modelo.
+    // Showing effort (load, Undo) rebuilds the list for the screen's model first: "max" does not exist on every model.
     const mostrarEsforco = (v) => { trocarOpcoes(cEsforcoSel, opcoesDoEsforco(cModelo.controle.value)); cEsforcoSel.value = v ?? ''; };
     const cEsforcoSel = seletor(opcoesDoEsforco(bloco.modelo));
     const cEsforco = noBloco(campo({ chave: 'esforco', rotulo: 'Esforço', controle: cEsforcoSel, mostrar: mostrarEsforco, ler: (v) => v || null }), bloco.esforco, roda, abrir);
@@ -474,28 +474,28 @@ export function montarProspeccao({ raiz, bloco, opcoes, aoMudar, agente, csrf })
     selModelo.hidden = true; selModelo.tabIndex = -1; selEsforco.tabIndex = -1;
     selModelo.after(w.caixa);
     w.botao.id = `${selModelo.id}-botao`; cModelo.caixa.querySelector('label').htmlFor = w.botao.id; w.botao.setAttribute('aria-describedby', selModelo.getAttribute('aria-describedby'));
-    // O esforço não tem campo à vista (fica no menu): da caixa dele só sobra o lugar do erro do servidor. A caixa em si não some
-    // (o seletor lê o `hidden` do pai do select para saber se há esforço): `pc-so-erro` a tira do layout.
+    // Effort has no field in view (it is in the menu): only the server error place remains of its box. The box itself does not vanish
+    // (the selector reads the select parent's `hidden` to know if there is effort): `pc-so-erro` removes it from layout.
     cEsforco.caixa.classList.add('pc-so-erro'); selEsforco.hidden = true; cEsforco.caixa.querySelector('label').hidden = true;
     const focarNoSeletor = () => { w.botao.focus({ preventScroll: true }); w.caixa.scrollIntoView({ block: 'center' }); };
     doBloco.modelo.focar = focarNoSeletor; doBloco.esforco.focar = focarNoSeletor;
-    // A escolha no menu vira `change` no select; o formulário ouve `input` (Salvar acende, o erro sai).
+    // The menu choice becomes a `change` on the select; the form listens to `input` (Save lights, the error leaves).
     selModelo.addEventListener('change', () => {
       trocarOpcoes(selEsforco, opcoesDoEsforco(selModelo.value)); marcarModelos();
       mexeu(selModelo); mexeu(selEsforco); w.pintar();
     });
     selEsforco.addEventListener('change', () => mexeu(selEsforco));
-    // Conta que saiu do registro continua na lista até a pessoa trocar.
+    // An account that left the registry stays in the list until the person changes it.
     const sumida = bloco.conta && !contas.includes(bloco.conta) ? [[bloco.conta, `${bloco.conta} (não existe mais)`]] : [];
-    // Só contas que existem; a padrão da prospecção (pessoal1) só vira a opção vazia se existir.
+    // Only existing accounts; the prospecting default (pessoal1) only becomes the empty option if it exists.
     const padraoDaConta = contaPadrao ? [['', `a padrão (${contaPadrao})`]] : [];
     noBloco(campo({ chave: 'conta', rotulo: 'Conta do Claude', controle: seletor([...padraoDaConta, ...contas.map((c) => [c, c]), ...sumida]), dica: 'O Claude roda pela assinatura desta conta.', ler: (v) => v || null }), bloco.conta, roda, abrir);
     pintarModelo = () => {
       const m = doModelo(daTela().modelo);
-      // O modelo salvo que não roda continua marcado; o aviso é o mesmo do menu do chat.
+      // A saved model that does not run stays marked; the notice is the same as the chat menu's.
       doBloco.modelo.ajudar(m?.temChave === false ? (m.aviso || 'Não está disponível agora.') : '');
       doBloco.conta.caixa.hidden = m?.ref !== 'claude-code';
-      // Claude sem conta e sem a padrão no registro: a primeira que existe já vem marcada (o Salvar recusaria o vazio).
+      // Claude without account and without the default in the registry: the first existing one comes marked (Save would refuse empty).
       const seletorDaConta = doBloco.conta.controle;
       if (m?.ref === 'claude-code' && !contaPadrao && !seletorDaConta.value && contas.length) seletorDaConta.value = contas[0];
       marcarModelos(); w.pintar();
@@ -526,7 +526,7 @@ export function montarProspeccao({ raiz, bloco, opcoes, aoMudar, agente, csrf })
     noBloco(campo({ chave: 'lembreteDias', rotulo: 'Dias até o lembrete', controle: inteiro(1, 365), ler: numero, dica: 'Quem não respondeu à primeira mensagem recebe o lembrete depois desses dias.' }), bloco.dias.lembrete, conversa, abrir);
     for (const [c, rotulo] of TIPOS_DO_ENSAIO) noBloco(campoDeTroca({ chave: c, rotulo: `Aprovar: ${rotulo.toLowerCase()}` }), bloco.ensaio[ENSAIOS[c]], conversa, abrir);
     noBloco(campoDeTroca({ chave: 'respostasLigadas', rotulo: 'Responder quem escreve de volta' }), bloco.respostasLigadas, conversa, abrir);
-    // Espera de gente antes de responder e o horário das respostas: dois números lado a lado, como o Horário do Envio.
+    // Human wait before answering and the reply hours: two numbers side by side, like Sending's Hours.
     const par = (rotuloA, rotuloB, min, max, meio, fimTexto) => {
       const g = el('div', 'pc-horas'), a = inteiro(min, max), b = inteiro(min, max);
       a.setAttribute('aria-label', rotuloA); b.setAttribute('aria-label', rotuloB);
@@ -546,7 +546,7 @@ export function montarProspeccao({ raiz, bloco, opcoes, aoMudar, agente, csrf })
     horasResp.g.setAttribute('aria-labelledby', `${horasResp.g.id}-rotulo`);
     noBloco(horarioResp, { inicio: bloco.ritmo.horarioRespostas.inicio, fim: bloco.ritmo.horarioRespostas.fim }, conversa, abrir);
 
-    // Print por nicho: muda na hora, como pausar. Sem molde não há print.
+    // Screenshot per niche: changes at once, like pausing. Without template there is no screenshot.
     const print = grupo('Print do site no lembrete', 'O lembrete leva um print do site de exemplo em vez do link.');
     const dentroPrint = noBanco(print), lista = el('ul', 'pc-prints'), feitas = new Map();
     dentroPrint.append(lista);
@@ -585,7 +585,7 @@ export function montarProspeccao({ raiz, bloco, opcoes, aoMudar, agente, csrf })
   }
   let pintarModelo = () => {};
 
-  // ---------- o que está na tela ----------
+  // ---------- what is on screen ----------
   const aoPintar = [], aoCarregar = [];
   function repintar() {
     for (const { espera, recado, tentar, dentro } of esperas) {
@@ -613,13 +613,13 @@ export function montarProspeccao({ raiz, bloco, opcoes, aoMudar, agente, csrf })
   carregar();
 
   return {
-    // Vai no salvar do agente: só o bloco. Conexão, envio, nichos, listas e print têm rota própria.
+    // Goes on the agent save: only the block. Connection, sending, niches, lists and screenshot have own routes.
     estado: () => ({ prospeccao: comBloco(blocoBase(), paraBloco(daTela())) }),
     mostrar: (sim) => { raiz.hidden = !sim; },
     travar: (sim) => { tudo.disabled = sim; },
-    // O que dizer depois do Salvar da janela, se o Avançado ainda tem lista por salvar.
+    // What to say after the window's Save, if Advanced still has a list to save.
     falta: () => (formas.some((f) => f.sujo()) ? 'Salvo. Ainda falta salvar em Avançado.' : ''),
-    // A recusa do Salvar da janela que fala de um campo daqui: vai para ele e devolve true.
+    // A window Save refusal speaking of a field here: goes to it and returns true.
     apontar(texto) {
       const { campo: chaveDoCampo, frase } = campoDoErro(texto), c = doBloco[chaveDoCampo];
       if (!c) return false;

@@ -1,18 +1,18 @@
-// Primeira pintura da Conversa com o que a última visita guardou (conversa-guardada.mjs). Script comum, sem módulo, no fim do
-// <body>: roda antes da primeira tela, então a lista de conversas do agente, o cabeçalho e o rosto da abertura já entram no
-// primeiro quadro. conversa.js troca tudo quando a rede responde. ?abrir= fica de fora: o agente só se sabe lendo a conversa.
+// First paint of Conversation with what the last visit kept (conversa-guardada.mjs). Plain script, no module, at the end of
+// <body>: runs before the first screen, so the agent's conversation list, header and opening face are already in the
+// first frame. conversa.js swaps everything when the network answers. ?abrir= stays out: the agent is only known by reading the conversation.
 (() => {
   try {
     const m = /(?:^|;\s*)painel_vista=([A-Za-z0-9_-]+)/.exec(document.cookie)?.[1]; if (!m) return;
     const chave = 'revy:conversa:' + m;
-    // Guardado de outra sessão não fica no aparelho.
+    // A copy kept by another session does not stay on the device.
     for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (k?.startsWith('revy:conversa:') && k !== chave) localStorage.removeItem(k); }
     const q = new URLSearchParams(location.search); if (q.has('abrir')) return;
     const g = JSON.parse(localStorage.getItem(chave) || 'null'); if (g?.v !== 1) return;
     const id = q.get('agente') || 'revy', c = g.agentes?.[id]; if (!c || typeof c !== 'object') return;
     const $ = (x) => document.getElementById(x);
     const tamanhos = (raiz) => { for (const e of raiz.querySelectorAll('.ag-av[data-t]')) e.style.setProperty('--t', e.dataset.t + 'px'); };
-    // Lista de conversas, já embaixo do agente na barra (trilho-cedo.js pintou os agentes), como o trilho.js a encaixa.
+    // Conversation list, already below the agent in the bar (trilho-cedo.js painted the agents), as trilho.js fits it.
     const lista = $('historico'), caixa = $('cv-hist');
     if (lista && caixa && typeof c.hist === 'string') {
       lista.innerHTML = c.hist;
@@ -33,9 +33,9 @@
         const av = document.createElement('span'); av.id = 'inicio-av'; av.innerHTML = c.inicioAv;
         inicio.querySelector('.cv-marca-grande')?.replaceWith(av); tamanhos(av);
         const h2 = inicio.querySelector('h2'); if (h2 && typeof c.inicioNome === 'string') h2.textContent = c.inicioNome;
-        inicio.querySelector('.cv-sugestoes')?.replaceChildren(); // as sugestões são da Revy
+        inicio.querySelector('.cv-sugestoes')?.replaceChildren(); // the suggestions are Revy's
       }
-      // Desenvolvedor com o chat ligado (chat-tarefas.mjs): o topo e os exemplos dele, no lugar do cabeçalho grande.
+      // Developer with the chat on (chat-tarefas.mjs): its top and examples, in place of the big header.
       if (c.chat && typeof c.chat === 'object') {
         const novo = (tag, props) => Object.assign(document.createElement(tag), props);
         $('painel-chat').classList.add('com-tarefas');
@@ -50,12 +50,12 @@
         }
       }
     }
-    // A Revy: os pedidos de exemplo da última vez (os do servidor), no lugar dos fixos do HTML.
+    // Revy: the example requests of last time (the server's), in place of the fixed ones in HTML.
     else if (typeof c.sugestoes === 'string' && c.sugestoes) { const sug = document.querySelector('#chat-inicio .cv-sugestoes'); if (sug) sug.innerHTML = c.sugestoes; }
     if (typeof c.titulo === 'string' && c.titulo) document.title = c.titulo;
     const nome = $('nome-agente'); if (nome && typeof c.nome === 'string' && c.nome) nome.textContent = c.nome;
-    // Conversa nova (Nova conversa, ou a aberta da última vez não está na lista): a abertura já aparece, sem esperar a rede.
-    // Com outra coisa no endereço (projeto, criar, tela) a conversa.js decide, e o meio fica escondido até lá, como antes.
+    // New conversation (New conversation, or the one open last time is not in the list): the opening appears at once, without waiting for the network.
+    // With something else in the address (project, create, screen) conversa.js decides, and the middle stays hidden until then, as before.
     if (typeof c.dono === 'string' && [...q.keys()].every((k) => k === 'agente' || k === 'nova')) {
       const aberta = localStorage.getItem(`vb:conversa-atual:${c.dono}${id === 'revy' ? '' : ':' + id}`);
       const nova = q.has('nova') || !aberta || !lista?.querySelector(`[data-id="${CSS.escape(aberta)}"]`);

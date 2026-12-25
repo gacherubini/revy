@@ -1,6 +1,6 @@
-// O "Abrir o app" no cartão "entrou na main" (chat-tarefas.mjs): o botão, o andamento, o app aberto e o que deu errado. O estado vem do
-// servidor (`apps` em /api/esteira/conversa; /api/esteira/app enquanto abre) e sobrevive a recarregar a página. O app abre em outra aba, por
-// um endereço de uso único que o servidor dá na hora (porta-dos-apps.mjs). Texto do app e da receita entra por textContent.
+// The "Open the app" on the "merged into main" card (chat-tarefas.mjs): the button, progress, the open app and what went wrong. State comes from the
+// server (`apps` in /api/esteira/conversa; /api/esteira/app while opening) and survives reloading the page. The app opens in another tab, by
+// a single-use address the server gives on the spot (porta-dos-apps.mjs). App and recipe text goes in by textContent.
 import { tx } from './idioma.mjs';
 
 const PASSOS = [tx('Pegando o que o Dev fez'), tx('Instalando o que o app precisa'), tx('Ligando o app'), tx('Conferindo se ele abriu')];
@@ -13,10 +13,10 @@ const MOTIVOS = {
 const FALTAS = { dominio: tx('Falta um endereço para abrir apps neste servidor.'), porta: tx('Outro programa está usando a porta dos apps neste computador. Reinicie o Revy Agents e tente de novo.') };
 const RELER_ABRINDO = 1000, RELER_ABERTO = 5000, COPIADO_MS = 1600;
 
-// ---------- o que dizer (funções puras) ----------
+// ---------- what to say (pure functions) ----------
 
 export const porQueNaoAbriu = (app) => (app.motivo === 'ferramenta' ? tx`Falta neste computador um programa que o app usa: ${app.detalhe}.` : MOTIVOS[app.motivo] ?? MOTIVOS.parou);
-/** Quanto falta, em passos que não ficam pulando; sem medida da vez anterior, nada. */
+/** How much is left, in steps that do not jump; without a measure from last time, nothing. */
 export function quantoFalta(s) {
   if (!Number.isFinite(s) || s === null) return '';
   if (s <= 5) return tx('Quase lá');
@@ -28,11 +28,11 @@ const el = (tag, classe, ...filhos) => { const n = document.createElement(tag); 
 const COPIAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9h10v11H9zM15 9V4H5v11h4"/></svg>';
 
 /**
- * `pedir(url, dados)`: o do chat. `mandar(texto, numero)`: manda ao Desenvolvedor, nesta conversa, uma mensagem ligada à tarefa. `rosto(id, tamanho)`:
- * o personagem do time. `reler()`: a conversa toda (abrir um app fecha o outro).
+ * `pedir(url, dados)`: the chat's. `mandar(texto, numero)`: sends to the Developer, in this conversation, a message tied to the task. `rosto(id, tamanho)`:
+ * the team character. `reler()`: the whole conversation (opening an app closes the other).
  */
 export function criarAppsNoChat({ pedir, mandar, rosto, reler }) {
-  const itens = new Map(); // número da tarefa -> { numero, no, app, pr, minha, aba, recusa, mexeu, ... }
+  const itens = new Map(); // task number -> { numero, no, app, pr, minha, aba, recusa, mexeu, ... }
 
   const botao = (x, texto, k, fazer, classe = '') => {
     const b = el('button', `ch-bt ${classe}`.trim(), texto); b.type = 'button'; b.dataset.k = k; b.disabled = x.mexendo === true; b.addEventListener('click', () => fazer(x)); return b;
@@ -47,7 +47,7 @@ export function criarAppsNoChat({ pedir, mandar, rosto, reler }) {
   function andar(x) {
     const { passo = 0, progresso = 0, faltaS = null } = x.app, b = x.no.querySelector('.ap-b.indo'); if (!b) return;
     const pct = Math.round(progresso * 100), barra = b.querySelector('.ap-barra');
-    // Nunca anda para trás: a estimativa pode crescer quando um passo demora mais que da outra vez.
+    // Never goes backwards: the estimate may grow when a step takes longer than last time.
     x.pct = Math.max(x.pct ?? 0, pct); barra.firstChild.style.width = `${x.pct}%`; barra.setAttribute('aria-valuenow', String(x.pct));
     b.querySelector('.ap-falta').textContent = quantoFalta(faltaS);
     [...b.querySelectorAll('li')].forEach((li, i) => { li.className = i < passo ? 'feito' : i === passo ? 'agora' : 'depois'; if (i === passo) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current'); });
@@ -81,13 +81,13 @@ export function criarAppsNoChat({ pedir, mandar, rosto, reler }) {
     }
     return [null, abrir(tx('Abrir o app'), 'cheio')];
   }
-  // Só refaz o que mudou de verdade: o andamento muda a cada segundo sem trocar nenhum elemento, nem o foco.
+  // Redoes only what really changed: progress changes every second without swapping any element, or the focus.
   function pintar(x) {
     const { passo, progresso, faltaS, ...fixo } = x.app, assBloco = JSON.stringify([fixo, x.recusa]), ass = JSON.stringify([assBloco, x.aba, x.mexendo, x.pr]);
     if (ass !== x.ass) {
       const focado = x.no.contains(document.activeElement), [bloco, ...botoes] = partes(x), pr = x.pr ? el('a', '', tx('Abrir a PR')) : null;
       if (pr) { pr.href = x.pr; pr.target = '_blank'; pr.rel = 'noopener noreferrer'; }
-      // O bloco é lido em voz alta quando muda: só entra outro quando o que ele diz mudou.
+      // The block is read aloud when it changes: another only goes in when what it says changed.
       if (assBloco !== x.assBloco) x.viva.replaceChildren(...(bloco ? [bloco] : []));
       x.ass = ass; x.assBloco = assBloco; x.no.dataset.estado = x.app.estado; x.acoes.replaceChildren(...[...botoes, pr].filter(Boolean));
       if (focado) (x.acoes.querySelector('button:not(:disabled)') ?? x.acoes.querySelector('a') ?? x.no).focus({ preventScroll: true });
@@ -95,7 +95,7 @@ export function criarAppsNoChat({ pedir, mandar, rosto, reler }) {
     if (x.app.estado === 'abrindo') andar(x); else x.pct = 0;
   }
 
-  /** O servidor disse como está. `desde`: quando a leitura saiu; a de antes de um clique não vale mais. */
+  /** The server said how it is. `desde`: when the read went out; one from before a click no longer counts. */
   function aplicar(x, app, desde = performance.now()) {
     if (x.mexendo || desde < x.mexeu) return;
     const antes = x.app.estado; x.app = app;
@@ -105,7 +105,7 @@ export function criarAppsNoChat({ pedir, mandar, rosto, reler }) {
     pintar(x);
     if (ficouPronto) entrar(x);
   }
-  // Um pedido por vez em cada cartão: os botões esperam a resposta.
+  // One request at a time per card: the buttons wait for the response.
   async function mexer(x, rota) {
     x.mexendo = true; x.recusa = null; pintar(x);
     try {
@@ -124,28 +124,28 @@ export function criarAppsNoChat({ pedir, mandar, rosto, reler }) {
     aplicar(x, r.app); mandar(descobrir ? tx('Descobre como abrir este app e faz o botão Abrir o app funcionar.') : tx('O app não abriu. Arruma para ele abrir pelo botão Abrir o app.'), x.numero);
   }
   /**
-   * Leva a pessoa ao app, em outra aba. No clique a aba nasce já, vazia, e recebe o endereço quando ele chega: alguns navegadores só deixam abrir
-   * na hora do toque. Sozinho (acabou de abrir), o navegador pode barrar: aí o botão fica no cartão. O app nunca alcança esta página (`opener`).
+   * Takes the person to the app, in another tab. On click the tab is born at once, empty, and gets the address when it arrives: some browsers only let
+   * open at the tap time. Alone (just opened), the browser may block: then the button stays on the card. The app never reaches this page (`opener`).
    */
   async function entrar(x, { clique = false } = {}) {
     const doApp = Boolean(window.revyApp), aba = clique && !doApp ? window.open('about:blank', '_blank') : null; if (aba) aba.opener = null;
     const r = await mexer(x, 'entrar');
     if (!r?.url) { aba?.close(); if (r?.app) x.app = r.app; else reler(); return pintar(x); }
     if (aba) { aba.location.replace(r.url); x.aba = true; } else {
-      // O app de computador manda o endereço ao navegador da pessoa e responde null: abriu mesmo assim.
+      // The desktop app sends the address to the person's browser and returns null: it opened anyway.
       const nova = window.open(r.url, '_blank'); if (nova) nova.opener = null; x.aba = Boolean(nova) || doApp;
     }
     x.app = r.app; pintar(x);
   }
 
   return {
-    /** O pedaço do cartão desta tarefa, o mesmo elemento a cada chamada; null se ela não tem app para abrir. */
+    /** This task's piece of the card, the same element on each call; null if it has no app to open. */
     para(numero, pr = null) {
       const x = itens.get(numero); if (!x) return null;
       x.pr = pr; pintar(x); return x.no;
     },
     tem: (numero) => itens.has(numero),
-    /** O que a leitura da conversa trouxe. */
+    /** What the conversation read brought. */
     receber(apps = [], desde = performance.now()) {
       const vivos = new Set(apps.map((a) => a.numero));
       for (const n of itens.keys()) if (!vivos.has(n)) itens.delete(n);
@@ -156,7 +156,7 @@ export function criarAppsNoChat({ pedir, mandar, rosto, reler }) {
         itens.set(app.numero, { numero: app.numero, no, viva, acoes, app, pr: null, minha: false, aba: false, recusa: null, mexeu: 0, mexendo: false, lidoEm: 0, ass: '', assBloco: '' });
       }
     },
-    /** A cada segundo, com a página à vista: relê os que estão abrindo ou abertos. */
+    /** Every second, with the page in view: rereads those opening or open. */
     tique() {
       for (const x of itens.values()) {
         const cada = { abrindo: RELER_ABRINDO, aberto: RELER_ABERTO }[x.app.estado], desde = performance.now();
@@ -165,7 +165,7 @@ export function criarAppsNoChat({ pedir, mandar, rosto, reler }) {
         pedir(`/api/esteira/app?numero=${x.numero}`).then((r) => { if (r.app && itens.get(x.numero) === x) aplicar(x, r.app, desde); }).catch(() => {}).finally(() => { x.lendo = false; });
       }
     },
-    /** A pessoa saiu da página enquanto o app abria: ao voltar ela encontra o botão, e nenhuma aba salta na frente dela. */
+    /** The person left the page while the app opened: on returning they find the button, and no tab jumps in front of them. */
     saiu() { for (const x of itens.values()) x.minha = false; },
     limpar() { itens.clear(); },
   };

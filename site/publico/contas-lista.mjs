@@ -1,5 +1,5 @@
-// Peças da lista de contas ligadas, usadas pela tela Conexões e pela ficha da pessoa: uma entrada por e-mail,
-// a marca de cada app e o texto da linha. Quem desenha a interação (clique, rostos, seta) é a tela.
+// Pieces of the connected accounts list, used by the Connections screen and the person sheet: one entry per email,
+// each app's mark and the line text. The screen draws the interaction (click, faces, arrow).
 import { tx } from './idioma.mjs';
 import { iconeFonte, marcaFonte } from '/galaxia.mjs';
 import { nomeDoApp } from '/nomes-contas.mjs';
@@ -22,7 +22,7 @@ export function pastilha(item) {
 
 export { separarConexoes } from '/separar-conexoes.mjs';
 
-// Uma entrada por conta (e-mail), com o apelido quando tem. Junta as ligações da mesma conta em apps diferentes.
+// One entry per account (email), with the nickname when there is one. Joins the same account's connections in different apps.
 export function porEmail(itens) {
   const grupos = new Map();
   for (const item of itens) for (const c of agruparContas(item.contas)) {
@@ -33,7 +33,7 @@ export function porEmail(itens) {
   return [...grupos.values()];
 }
 
-// Miolo da linha de uma conta: marcas empilhadas e o texto (apelido ou e-mail, e os apps).
+// Core of an account line: stacked marks and the text (nickname or email, and the apps).
 export function miolo(g) {
   const marcas = elemento('span', undefined, 'marcas');
   for (const { item } of g.ligacoes.slice(0, 4)) marcas.append(pastilha(item));
@@ -43,7 +43,7 @@ export function miolo(g) {
   return [marcas, txt];
 }
 
-// App ligado sem lista de contas: uma linha do app, sem painel.
+// An app connected without account list: one app line, without panel.
 export function linhaDoApp(item, i, rostos) {
   const li = elemento('li'), b = elemento('div', undefined, 'linha');
   const txt = elemento('span', undefined, 'txt'); txt.append(elemento('strong', item.nome || nomeDoApp(item.id)));

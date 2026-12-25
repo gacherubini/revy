@@ -1,7 +1,7 @@
-// Configurações: o que o assistente e o aviso do sino sabem, sem DOM (o teste roda no node). O estado vem de
-// GET /api/configuracoes (os quatro obrigatórios) e, nos opcionais, das rotas que a tela já usa (Telegram e WhatsApp).
+// Settings: what the wizard and bell notice know, without DOM (the test runs on node). State comes from
+// GET /api/configuracoes (the four required) and, for the optional ones, the routes the screen already uses (Telegram and WhatsApp).
 
-// Os endereços dos botões "Abrir…", num lugar só para trocar fácil.
+// The addresses of the "Open…" buttons, in one place to change easily.
 import { tx } from './idioma.mjs';
 export const LINKS = Object.freeze({
   deepseek: 'https://platform.deepseek.com/api_keys',
@@ -12,8 +12,8 @@ export const LINKS = Object.freeze({
   botfather: 'https://t.me/BotFather',
 });
 
-// [chave, nome, opcional]. O Resumo fecha a lista. O passo do OpenCode guarda a chave antiga `deepseek`: é a que o servidor,
-// os avisos e os links (#deepseek) usam.
+// [key, name, optional]. The Summary closes the list. The OpenCode step keeps the old key `deepseek`: it is what the server,
+// notices and links (#deepseek) use.
 export const PASSOS = Object.freeze([
   ['claude', tx('Claude')], ['deepseek', 'OpenCode'], ['composio', tx('Composio')], ['github', 'GitHub'],
   ['telegram', tx('Telegram'), true], ['whatsapp', 'WhatsApp', true], ['fim', tx('Resumo')],
@@ -21,7 +21,7 @@ export const PASSOS = Object.freeze([
 export const OBRIGATORIOS = Object.freeze(['claude', 'deepseek', 'composio', 'github']);
 export const OPCIONAIS = Object.freeze(['telegram', 'whatsapp']);
 
-// Os quatro apps sugeridos depois da chave da Composio (ids do catálogo da Composio).
+// The four apps suggested after the Composio key (Composio catalog ids).
 export const SUGESTOES = Object.freeze([
   { id: 'gmail', nome: tx('Gmail'), descricao: tx('Ler e responder e-mails') },
   { id: 'googlecalendar', nome: tx('Google Agenda'), descricao: tx('Ver e marcar compromissos') },
@@ -29,18 +29,18 @@ export const SUGESTOES = Object.freeze([
   { id: 'notion', nome: tx('Notion'), descricao: tx('Páginas e bases do Notion') },
 ]);
 
-// O passo conta no placar? O Claude só onde o painel usa o Claude. O GitHub conta sempre: sem o `gh` aqui, o acesso do
-// Desenvolvedor sai da conta, mas o dos agentes (pela Composio) continua valendo.
+// Does the step count in the score? Claude only where the dashboard uses Claude. GitHub always counts: without `gh` here, the Developer
+// access leaves the count, but the agents' (via Composio) still counts.
 export function contaNoPlacar(k, cfg = {}) {
   if (k === 'claude') return cfg.claude?.disponivel !== false;
   return OBRIGATORIOS.includes(k);
 }
 
-// O GitHub são dois acessos à mesma conta: o `gh` do Desenvolvedor (push e PR) e a conta GitHub da Composio, que os
-// agentes usam para ler e comentar. A Composio não aceita o token do `gh` (a conta dela nasce do OAuth dela), então cada um
-// tem o seu login, os dois no mesmo passo. `cfg.github`: { gh, logado, conta, agentes: { ligado, conta } }.
-//   dev: 'pronto' | 'falta' | 'fora' (sem o `gh` aqui: não conta)
-//   agentes: 'pronto' | 'falta' | 'sem-composio' (a Composio ainda não está ligada)
+// GitHub is two accesses to the same account: the Developer's `gh` (push and PR) and the Composio GitHub account, which the
+// agents use to read and comment. Composio does not accept the `gh` token (its account is born of its own OAuth), so each
+// has its login, both on the same step. `cfg.github`: { gh, logado, conta, agentes: { ligado, conta } }.
+//   dev: 'pronto' | 'falta' | 'fora' (without `gh` here: does not count)
+//   agentes: 'pronto' | 'falta' | 'sem-composio' (Composio not yet connected)
 export function partesDoGithub(cfg = {}) {
   const g = cfg.github ?? {};
   const dev = g.gh === false ? 'fora' : g.logado === true ? 'pronto' : 'falta';
@@ -48,10 +48,10 @@ export function partesDoGithub(cfg = {}) {
   return { dev, agentes };
 }
 const githubPronto = (cfg) => { const p = partesDoGithub(cfg); return p.dev !== 'falta' && p.agentes === 'pronto'; };
-// Quem é a conta: o login do `gh` ou, sem ele, o @ da conta da Composio.
+// Who the account is: the `gh` login or, without it, the @ of the Composio account.
 export const contaDoGithub = (cfg = {}) => cfg.github?.conta || String(cfg.github?.agentes?.conta ?? '').replace(/^@/, '') || '';
 
-// A linha de estado do GitHub, igual no Resumo, no passo e no app GitHub de Conexões.
+// The GitHub state line, the same in the Summary, the step and the GitHub app of Connections.
 export function estadoDoGithub(cfg = {}) {
   const { dev, agentes } = partesDoGithub(cfg), conta = contaDoGithub(cfg);
   if (githubPronto(cfg)) return conta ? tx`Conectado · ${conta}` : tx('Conectado');
@@ -60,7 +60,7 @@ export function estadoDoGithub(cfg = {}) {
   return tx('Não conectado');
 }
 
-// Pronto? `extra`: { telegram: 'pareado' | …, whatsapp: 'ligada' | … } dos opcionais.
+// Ready? `extra`: { telegram: 'pareado' | …, whatsapp: 'ligada' | … } of the optional ones.
 export function pronto(k, cfg = {}, extra = {}) {
   if (k === 'claude') return cfg.claude?.logado === true;
   if (k === 'deepseek') return Boolean(cfg.deepseek?.via);
@@ -71,19 +71,19 @@ export function pronto(k, cfg = {}, extra = {}) {
   return false;
 }
 
-// { prontos, total, falta }: `falta` é o primeiro obrigatório que conta e não está pronto (ou null).
+// { prontos, total, falta }: `falta` is the first counting required one not ready (or null).
 export function placar(cfg = {}) {
   const contam = OBRIGATORIOS.filter((k) => contaNoPlacar(k, cfg));
   const feitos = contam.filter((k) => pronto(k, cfg));
   return { prontos: feitos.length, total: contam.length, falta: contam.find((k) => !pronto(k, cfg)) ?? null };
 }
 
-// "63% livre nas 5 horas" a partir do uso (0 a 1). Sem leitura: null.
-// "37% usado nas 5 horas": o mesmo formato da barra lateral e do seletor.
+// "63% free in the 5 hours" from use (0 to 1). Without read: null.
+// "37% used in the 5 hours": the same format as the sidebar and selector.
 export const usadoDe = (uso) => (Number.isFinite(uso) ? Math.max(0, Math.min(100, Math.round(uso * 100))) : null);
 export const livreDe = (uso) => (Number.isFinite(uso) ? Math.max(0, Math.min(100, Math.round((1 - uso) * 100))) : null);
 
-// A linha de estado de cada passo no Resumo.
+// The state line of each step in the Summary.
 export function estadoTxt(k, cfg = {}, extra = {}) {
   if (k === 'claude') {
     if (!contaNoPlacar('claude', cfg)) return tx('Não usado neste painel');
@@ -103,8 +103,8 @@ export function estadoTxt(k, cfg = {}, extra = {}) {
   return '';
 }
 
-// O bot da Revy que o BotFather vai criar: "Revy do <primeiro nome>" e o @ com o sufixo que o servidor sorteou
-// (revy_ab12_bot vira revy_<nome>_ab12_bot). O Telegram aceita até 32 caracteres, só letras, números e _.
+// Revy's bot BotFather will create: "<first name>'s Revy" and the @ with the suffix the server drew
+// (revy_ab12_bot becomes revy_<name>_ab12_bot). Telegram accepts up to 32 characters, only letters, numbers and _.
 export function botSugerido({ agente = tx('Revy'), dono = '', usuario = '' } = {}) {
   const primeiro = String(dono).trim().split(/\s+/)[0] ?? '';
   const nome = primeiro ? tx`${agente} do ${primeiro}` : agente;

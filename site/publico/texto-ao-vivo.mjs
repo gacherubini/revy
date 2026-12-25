@@ -1,14 +1,14 @@
-// O texto que o agente ainda está escrevendo (evento `parcial`, ops/agente/passos.mjs), como a tela o mostra. Vale para todo
-// agente e modelo: o Claude Code e o gateway mandam o mesmo evento. A ideia é a resposta final entrar no lugar dele sem pular:
-// o que a final tira do texto não aparece ao vivo, e a manchete segue a mesma regra da final.
+// The text the agent is still writing (`parcial` event, ops/agente/passos.mjs), as the screen shows it. Applies to every
+// agent and model: Claude Code and gateway send the same event. The idea is the final reply takes its place without jumping:
+// what the final removes from text does not appear live, and the headline follows the same rule as the final.
 import { manchete } from './chat-forma.mjs';
 
-// Blocos que viram cartão na resposta final (blocos.mjs): ao vivo saem inteiros, e o que ainda está sendo escrito some do
-// começo dele até o fim do texto.
+// Blocks that become a card in the final reply (blocos.mjs): live they leave whole, and the one still being written vanishes from its
+// start to the text end.
 const BLOCO_PRONTO = /```(?:opcoes|rotina)[ \t]*\n[\s\S]*?\n?```/g;
 const BLOCO_ABERTO = /```(?:opcoes|rotina)\b[\s\S]*$/;
-// A última linha "Commit: ..." do Claude Code é o resumo do commit e a resposta final a tira (ops/claude-code/commit.mjs). Ao vivo
-// sai também a linha que ainda está chegando e pode virar ela ("C", "Com", "Commit").
+// The last "Commit: ..." line of Claude Code is the commit summary and the final reply removes it (ops/claude-code/commit.mjs). Live
+// the line still arriving that may become it ("C", "Com", "Commit") leaves too.
 const COMMIT = /^(?:C(?:o(?:m(?:m(?:i(?:t(?::.*)?)?)?)?)?)?)$/;
 
 export function textoAoVivo(texto) {
@@ -19,10 +19,10 @@ export function textoAoVivo(texto) {
   return t;
 }
 
-// Fala curta (até 160 caracteres, uma linha) vai num balão menor e sem manchete, como a resposta final (montarFala).
+// Short speech (up to 160 characters, one line) goes in a smaller bubble without headline, like the final reply (montarFala).
 export const falaCurta = (texto) => texto.trim().length <= 160 && !texto.trim().includes('\n');
 
-// { texto: o que desenhar, curta } para o balão ao vivo.
+// { texto: what to draw, curta } for the live bubble.
 export function paraDesenhar(parcial) {
   const t = textoAoVivo(parcial), curta = falaCurta(t);
   return { texto: curta ? t : manchete(t), curta };

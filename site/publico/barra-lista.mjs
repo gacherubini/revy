@@ -1,9 +1,9 @@
-// Regras da lista de agentes da barra lateral, sem DOM: a ordem (a mesma da Equipe), o sinal de cada agente e as
-// conversas do agente aberto por dia. Quem desenha é trilho.js (agentes) e conversa.js (conversas).
+// Rules of the sidebar agent list, without DOM: the order (the same as Team), each agent's signal and the
+// conversations of the open agent by day. Drawn by trilho.js (agents) and conversa.js (conversations).
 import { tx } from './idioma.mjs';
 import { horaCurta, meiaNoite, organizar } from './equipe-lista.mjs';
 
-// `esperando`: { id: pedidos esperando o sim }; `trabalhando`: Set de ids com turno em curso. Espera ganha de trabalhando.
+// `esperando`: { id: requests waiting for yes }; `trabalhando`: Set of ids with a running turn. Waiting wins over working.
 export function agentesDaBarra({ agentes, aberto = null, esperando = {}, trabalhando = new Set() }) {
   const { revy, soltos, grupos } = organizar(agentes);
   return [revy, ...soltos, ...grupos.flatMap((g) => g.agentes)].filter(Boolean).map((agente) => {
@@ -14,8 +14,8 @@ export function agentesDaBarra({ agentes, aberto = null, esperando = {}, trabalh
 
 const DIAS = [tx('Hoje'), tx('Ontem'), tx('Antes')];
 
-// Na ordem da lista (a do servidor, mais recente em cima). Hora: "09:47" em Hoje e Ontem, depois a da Equipe ("qui", "07/12").
-// Data ilegível: sem hora, em Antes.
+// In list order (the server's, newest on top). Time: "09:47" in Today and Yesterday, then the Team one ("thu", "07/12").
+// Unreadable date: no time, in Before.
 export function conversasPorDia(conversas, agora = new Date()) {
   const grupos = new Map(DIAS.map((dia) => [dia, []]));
   for (const conversa of conversas ?? []) {
@@ -27,10 +27,10 @@ export function conversasPorDia(conversas, agora = new Date()) {
   return DIAS.map((dia) => ({ dia, itens: grupos.get(dia) })).filter((g) => g.itens.length);
 }
 
-// Os mesmos tipos de card que o crachá da Equipe conta (FRASE_CARD em equipe.js).
+// The same card types the Team badge counts (FRASE_CARD in equipe.js).
 const CARD_ESPERANDO = new Set(['aprovar', 'pergunta', 'travou', 'conferir', 'comentario']);
-// Quantos pedidos esperam o sim, por agente: as aprovações vivas (sem agente é a Revy) e os cards da esteira que
-// esperam a pessoa, no agente que tem esteira. É a conta do crachá da Equipe.
+// How many requests wait for yes, per agent: live approvals (without agent is Revy) and the pipeline cards
+// waiting for the person, on the agent with a pipeline. It is the Team badge count.
 export function esperandoPorAgente({ agentes, pendentes, cards, agora = Date.now() }) {
   const n = {};
   for (const p of pendentes ?? []) if (p && p.expira > agora) n[p.agente || 'revy'] = (n[p.agente || 'revy'] || 0) + 1;
@@ -39,5 +39,5 @@ export function esperandoPorAgente({ agentes, pendentes, cards, agora = Date.now
   return n;
 }
 
-// Agentes com turno em curso no servidor (GET /api/agente/andamento); sem agente é a Revy.
+// Agents with a running turn on the server (GET /api/agente/andamento); without agent is Revy.
 export const trabalhandoPorAgente = (andamento) => new Set((andamento ?? []).filter(Boolean).map((t) => t.agente || 'revy'));

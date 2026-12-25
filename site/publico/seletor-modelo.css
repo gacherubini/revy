@@ -1,5 +1,5 @@
-/* O seletor de modelo (seletor-modelo.mjs) fora do chat: hoje, o modelo das rodadas no Configurar da Prospecção. As mesmas
-   classes e o mesmo menu do chat (conversa.css), num campo de formulário: o botão tem cara de campo e o menu abre para baixo. */
+/* The model selector (seletor-modelo.mjs) outside chat: today, the rounds model in Prospecting Settings. The same
+   classes and menu as chat (conversa.css), in a form field: the button looks like a field and the menu opens downward. */
 .seletor-modelo{position:relative;min-width:0}
 .seletor-modelo[hidden]{display:none}
 .seletor-modelo .cv-seletor{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;box-sizing:border-box;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--poco);color:var(--muted);font:500 15px/1.5 Manrope,system-ui,sans-serif;white-space:nowrap;cursor:pointer;text-align:left}

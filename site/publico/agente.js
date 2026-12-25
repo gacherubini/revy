@@ -1,5 +1,5 @@
-// Tela Configurar (/agente?id=): o personagem e os canais, o texto do agente (Salvar) e o que grava na hora (contas, chaves,
-// personagem, modelo, rotinas, pessoas), cada coisa numa janela. O desenho e as medidas: DESIGN.md, "Configurar agente".
+// Settings screen (/agente?id=): the character and channels, the agent text (Save) and what writes at once (accounts, switches,
+// character, model, routines, people), each in a window. The drawing and measures: DESIGN.md, "Configure agent".
 import { tx, txHtml } from './idioma.mjs';
 import { NOMES_DOS_PERSONAGENS, limiteInstrucoes, pastilhaDaConta } from '/agente-form.mjs';
 import { escapar, mostrarPersonagem } from '/personagens.mjs';
@@ -25,9 +25,9 @@ import { agenteVe, janelasDeAcesso, ROTA as ROTA_ACESSO } from '/acesso-projetos
 
 const raiz = document.getElementById('config'), $ = (id) => document.getElementById(id);
 const id = new URLSearchParams(location.search).get('id') ?? '';
-// Toda leitura da página sai já no começo, junta: cada parte espera só a sua resposta, sem fila de idas e voltas.
-// (Do Brasil à VPS, cada ida e volta custa ~280 ms.) Elas abrem do que o navegador guardou na última visita (pegar-rapido.mjs);
-// o dado novo da rede, se mudou, cai em `novas` e a parte dele se redesenha (ver `aplicarNovas`). O csrf de todo POST é o da rede.
+// All page reads go out right at the start, together: each part waits only for its own response, without a queue of round trips.
+// (From Brazil to the VPS, each round trip costs ~280 ms.) They open from what the browser kept on the last visit (pegar-rapido.mjs);
+// new network data, if changed, falls into `novas` and its part redraws (see `aplicarNovas`). The csrf of every POST is the network one.
 const novas = {};
 let aoChegar = () => {};
 const cedo = (chave, url) => { const p = pegarGuardado(url, (dado) => { novas[chave] = dado; aoChegar(); }); p.catch(() => {}); return p; };
@@ -35,9 +35,9 @@ const daRede = (url) => { const p = pegar(url); p.catch(() => {}); return p; };
 const leituras = {
   agente: cedo('agente', `/api/agentes?id=${encodeURIComponent(id)}`), opcoes: cedo('opcoes', '/api/agentes/opcoes'), rotinas: cedo('rotinas', '/api/rotinas'),
   pessoas: cedo('pessoas', '/api/pessoas'), agentes: cedo('agentes', '/api/agentes'), perfil: cedo('perfil', '/api/perfil'), memoria: cedo('memoria', '/api/perfil/memoria'),
-  // Os canais (canais.mjs) leem sempre da rede: o estado deles muda enquanto se conecta.
+  // The channels (canais.mjs) always read from the network: their state changes while connecting.
   telegram: daRede(`/api/agentes/telegram?id=${encodeURIComponent(id)}`),
-  // O número do agente: todo agente tem o painel; o de esteira ou prospecção responde 404 e o painel não aparece.
+  // The agent's number: every agent has the panel; a pipeline or prospecting one answers 404 and the panel does not show.
   whatsapp: daRede(`/api/canal-whatsapp?agente=${encodeURIComponent(id)}`), andamento: daRede(`/api/canal-whatsapp/andamento?agente=${encodeURIComponent(id)}`),
 };
 const csrf = csrfDaRede;
@@ -61,7 +61,7 @@ try {
 }
 const ehRevy = agente.revy === true;
 
-// ---- o desenho fixo da tela; os dados entram pelas funções `pintar…` ----
+// ---- the fixed drawing of the screen; data enters by the `pintar…` functions ----
 const campo = (c, rotulo, max, exemplo = '', extra = '') => `<div class="cf-campo ${c}"><label class="cf-rot" for="cf-${c}">${rotulo}</label><input id="cf-${c}" data-af="${c}" maxlength="${max}" autocomplete="off" placeholder="${exemplo}"${extra}></div>`;
 const casa = (idDela, rotulo) => `<button type="button" class="cf-lin" id="${idDela}"><span>${rotulo}</span><small></small>${ICONE.seta}</button>`;
 const BRILHO = '<svg class="cf-i brilho" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2 6 7 3-7 2-2 7-3-7-6-2 6-3Z"/></svg>';
@@ -77,12 +77,12 @@ ${campo('faz', tx('O que faz'), 160, tx('Uma frase. Aparece no cartão da equipe
 <section class="cf-aut" aria-labelledby="t-aut"><h2 class="cf-rot" id="t-aut">Ajustes</h2><div class="cf-pilha" id="ajustes"><div class="cf-lin"><span id="r-apr">Aprende com você</span><a class="cf-elo" id="notas" href="/memoria?agente=${encodeURIComponent(id)}">Memória</a><button type="button" class="cf-chave" role="switch" data-aprende aria-labelledby="r-apr"></button></div>
 ${primeira}${casa('abre-rotinas', tx('Rotinas'))}${casa('abre-projetos', tx('Projetos'))}${casa('abre-pessoas', tx('Pessoas'))}</div></section></div></div></div>`;
 
-// ---- o que grava na hora ----
+// ---- what writes at once ----
 const parte = (dados, pedido) => enviar('/api/agentes/parte', csrf, { id, dados, ...(pedido && { pedido }) });
-const mexeu = new Set(); // o que já foi gravado daqui: a leitura dele que saiu na abertura ficou velha
+const mexeu = new Set(); // what was already written from here: the read of it that went out on opening is stale
 const idsDosAgentes = () => (todos ?? []).filter((x) => !x.revy).map((x) => x.id);
 const usa = (p) => p.agentes === 'todos' || (Array.isArray(p.agentes) && p.agentes.includes(id));
-// A lista da pessoa vai inteira ao servidor: lê a de agora antes de mexer nela, para não desfazer o que mudou em outra aba.
+// The person's list goes whole to the server: reads the current one before touching it, so as not to undo what changed in another tab.
 async function gravarPessoa(quem, liga) {
   const agora = (await pegar('/api/pessoas')).pessoas.find((p) => p.id === quem);
   if (!agora) throw new Error(tx('Essa pessoa não está mais no painel.'));
@@ -105,7 +105,7 @@ const g = criarGravador({
 });
 const pintarDaChave = (chave) => ({ conta: pintarContas, rotina: pintarRotinas, pessoa: pintarPessoas, modelo: pintarModelo, personagem: pintarCena, aprende: pintarAprende, esteira: pintarEsteira })[chave.split(':')[0]]?.();
 const chaveHtml = (atributo, valor, ligada, rotulo) => `<button type="button" class="cf-chave" role="switch" ${atributo}="${escapar(valor)}" aria-checked="${ligada === true}" aria-label="${escapar(rotulo)}"></button>`;
-// Redesenha uma lista sem tirar o foco da chave em que a pessoa está.
+// Redraws a list without taking focus off the switch the person is on.
 function trocarLista(caixa, html, atributo) {
   const foco = caixa.contains(document.activeElement) ? document.activeElement.getAttribute(atributo) : null;
   caixa.innerHTML = html;
@@ -131,8 +131,8 @@ $('trocar-p').addEventListener('click', () => jPersonagem.abrir());
 
 // ---- contas ----
 const ordem = new Map(), jContas = criarJanela({ id: 'dlg-contas' });
-let aberto = null; // o serviço da janela de contas; 'todas' na lista inteira
-// Conta que o agente guarda mas que sumiu das opções: aparece desconectada até alguém tirar ou reconectar.
+let aberto = null; // the service of the accounts window; 'todas' in the whole list
+// An account the agent keeps but that vanished from the options: shows disconnected until someone removes or reconnects.
 const contas = () => {
   const vivas = new Set(opcoes.contas.map((c) => c.id));
   return [...opcoes.contas.map((c) => ({ ...c, ligada: g.valor(`conta:${c.id}`) === true })), ...(ehRevy ? [] : agente.contas.filter((c) => !vivas.has(c.id) && g.valor(`conta:${c.id}`) !== false).map((c) => ({ ...c, perdida: true })))];
@@ -152,7 +152,7 @@ function pintarContas() {
   trocarLista($('apps'), visiveis.map(quadro).join('') + fim, 'data-servico');
   if (!aberto) return;
   const todas = aberto === 'todas', dele = todas ? servicos : servicos.filter((s) => s.toolkit === aberto);
-  // Tirou a última conta do serviço: a janela dele não tem mais o que mostrar.
+  // Removed the last account of the service: its window has nothing more to show.
   if (!dele.length) { jContas.fechar(); return; }
   jContas.titulo.innerHTML = todas ? tx('Contas que pode usar') : `${marca(aberto)}${escapar(dele[0].nome)}`;
   trocarLista(jContas.meio, dele.map((s) => `${todas ? `<h3 class="cf-servico">${marca(s.toolkit)}${escapar(s.nome)}</h3>` : ''}<ul>${linhasDasContas(s.contas).map(linhaDaConta).join('')}</ul>`).join('')
@@ -166,7 +166,7 @@ jContas.meio.addEventListener('click', (ev) => {
   else if (t) g.mudar(`conta:${t.dataset.tirar}`, false);
 });
 
-// ---- aprende com você e age sozinho ----
+// ---- learns with you and acts on its own ----
 const chaveAprende = raiz.querySelector('[data-aprende]');
 function pintarAprende() { chaveAprende.setAttribute('aria-checked', String(g.valor('aprende') === true)); }
 chaveAprende.addEventListener('click', () => g.mudar('aprende', g.valor('aprende') !== true));
@@ -177,7 +177,7 @@ function pintarNotas(memoria) {
 const sozinho = montarSozinho({ atual: () => agente, csrf, marca, aoMudar: () => { mexeu.add('agente'); document.dispatchEvent(new Event('revy-agentes')); } });
 $('ajustes').firstElementChild.after(sozinho.chave, sozinho.sempre);
 
-// ---- modelo das conversas (o mesmo que o seletor do chat lembra para este agente) ----
+// ---- conversation model (the same the chat selector remembers for this agent) ----
 const seletor = opcoes.seletores?.comum ?? { modelos: [], padrao: null };
 const doRef = (ref) => seletor.modelos.find((m) => m.ref === ref || m.versoes?.some((v) => v.ref === ref));
 let jModelo = null;
@@ -212,17 +212,17 @@ const jRotinas = criarJanela({ id: 'dlg-rotinas', titulo: tx('Rotinas') });
 jRotinas.meio.innerHTML = '<ul id="rotinas"></ul>';
 const minhas = () => (Array.isArray(rotinas?.rotinas) ? rotinas.rotinas.filter((r) => r.agente === id) : null);
 function pintarRotinas() {
-  const l = minhas(); $('abre-rotinas').hidden = !l; if (!l) return; // módulo de rotinas desligado: a casa some
+  const l = minhas(); $('abre-rotinas').hidden = !l; if (!l) return; // routines module off: the slot vanishes
   const n = l.filter((r) => g.valor(`rotina:${r.id}`)).length;
   $('abre-rotinas').querySelector('small').textContent = !l.length ? tx('Nenhuma ainda') : n > 1 ? tx`${n} ligadas` : n ? tx('1 ligada') : tx('Desligadas');
-  // Sem frase curta para o horário (HORARIO_PERSONALIZADO em ops/aprovacao/crons.mjs): o cron cru fica na dica.
+  // Without a short sentence for the time (HORARIO_PERSONALIZADO in ops/aprovacao/crons.mjs): the raw cron stays in the tip.
   trocarLista($('rotinas'), l.map((r) => `<li class="cf-item"><span class="cf-txt"><b>${escapar(r.nome)}</b><small${r.personalizado && r.horario ? ` title="${escapar(r.horario)}"` : ''}>${escapar(r.quando ?? '')}</small></span>${chaveHtml('data-r', r.id, g.valor(`rotina:${r.id}`), r.nome)}</li>`).join('') || txHtml('<li class="cf-nota">Nenhuma rotina ainda. Peça uma na conversa.</li>'), 'data-r');
 }
 function receberRotinas(r) { rotinas = r; for (const x of minhas() ?? []) g.receber(`rotina:${x.id}`, x.ligada === true); pintarRotinas(); }
 $('rotinas').addEventListener('click', (ev) => { const b = ev.target.closest('[data-r]'); if (b) g.mudar(`rotina:${b.dataset.r}`, b.getAttribute('aria-checked') !== 'true'); });
 $('abre-rotinas').addEventListener('click', () => jRotinas.abrir());
 
-// ---- projetos: quais ele pode ver (a mesma lista de "Quem pode ver" no projeto) ----
+// ---- projects: which it can see (the same list as "Who can see" in the project) ----
 let acessoLido = null;
 function pintarProjetos(d) {
   acessoLido = d;
@@ -230,18 +230,18 @@ function pintarProjetos(d) {
   $('abre-projetos').querySelector('small').textContent = !a ? '' : a.fixo || a.modo === 'todos' ? tx('Todos') : tx`${n} de ${d.projetos.length}`;
 }
 const jProjetos = janelasDeAcesso({ csrf, aoLer: pintarProjetos, aoGravar: pintarProjetos });
-// Sem a rota (ou para quem não é o dono) a linha não aparece; outra falha deixa a linha, e a janela diz o erro.
+// Without the route (or for non-owner) the line does not show; another failure keeps the line, and the window says the error.
 pedir(ROTA_ACESSO).then(pintarProjetos, (e) => { if (e.status === 403 || e.status === 404) $('abre-projetos').hidden = true; });
 $('abre-projetos').addEventListener('click', () => jProjetos.doAgente(id, acessoLido));
 
-// ---- pessoas: quem fala com ele ----
-// O dono e a Revy não têm chave: o dono usa todos os agentes e todos falam com a Revy.
+// ---- people: who talks to it ----
+// The owner and Revy have no switch: the owner uses all agents and everyone talks to Revy.
 const jPessoas = criarJanela({ id: 'dlg-pessoas', titulo: tx('Pessoas') });
 jPessoas.meio.innerHTML = `<ul id="quem-fala"></ul>${ehRevy ? '' : txHtml('<a class="cf-elo" id="quem-liberar" href="/pessoas">Liberar para outra pessoa</a>')}`;
 const CANAL = { telegram: tx('Telegram'), whatsapp: 'WhatsApp' };
 const sempreFala = (p) => p.papel === 'dono' || ehRevy;
 function pintarPessoas() {
-  $('abre-pessoas').hidden = !pessoas; if (!pessoas) return; // sem a lista de pessoas a casa não aparece
+  $('abre-pessoas').hidden = !pessoas; if (!pessoas) return; // without the people list the slot does not show
   const l = [...pessoas].sort((a, b) => (b.papel === 'dono') - (a.papel === 'dono')), fala = l.filter((p) => sempreFala(p) || g.valor(`pessoa:${p.id}`));
   $('abre-pessoas').querySelector('small').textContent = listaEmTexto(fala.map((p) => (p.papel === 'dono' ? tx('Você') : p.nome)));
   trocarLista($('quem-fala'), l.map((p) => {
@@ -254,10 +254,10 @@ function receberPessoas(p, a) { if (p) pessoas = p.pessoas; if (a) todos = a.age
 $('quem-fala').addEventListener('click', (ev) => { const b = ev.target.closest('[data-p]'); if (b) g.mudar(`pessoa:${b.dataset.p}`, b.getAttribute('aria-checked') !== 'true'); });
 $('abre-pessoas').addEventListener('click', () => jPessoas.abrir());
 
-// ---- o texto: o único que espera o Salvar ----
-const TEXTOS = ['nome', 'papel', 'grupo', 'faz', 'instrucoes'].filter((c) => $(`cf-${c}`)), contadorDesde = 3500; // a Revy não tem grupo
+// ---- the text: the only one waiting for Save ----
+const TEXTOS = ['nome', 'papel', 'grupo', 'faz', 'instrucoes'].filter((c) => $(`cf-${c}`)), contadorDesde = 3500; // Revy has no group
 const doCampo = (c) => $(`cf-${c}`), gravado = {};
-let es = null, pcMudou = false, salvando = false; // `es`: o bloco da Prospecção, que também espera o Salvar
+let es = null, pcMudou = false, salvando = false; // `es`: the Prospecting block, which also waits for Save
 const mudados = () => TEXTOS.filter((c) => doCampo(c).value.trim() !== gravado[c].trim());
 const sujo = () => mudados().length > 0 || pcMudou;
 function pintarBarra() {
@@ -267,7 +267,7 @@ function pintarBarra() {
   if ($('salvar-pc')) { $('salvar-pc').disabled = !pcMudou || salvando; $('salvar-pc').textContent = pcMudou ? tx('Salvar') : tx('Salvo'); }
 }
 function escrever(textos) { for (const [c, v] of Object.entries(textos)) if (doCampo(c)) doCampo(c).value = v; pintarBarra(); }
-// O texto gravado: entra no campo que a pessoa não mexeu. `defaultValue` diz à página que não há nada por salvar (atualizar.mjs).
+// The stored text: goes into the field the person did not touch. `defaultValue` tells the page there is nothing to save (atualizar.mjs).
 function receberTexto(a) {
   const mexidos = new Set(Object.keys(gravado).length ? mudados() : []);
   for (const c of TEXTOS) { gravado[c] = a[c] ?? ''; doCampo(c).defaultValue = gravado[c]; if (!mexidos.has(c)) doCampo(c).value = gravado[c]; }
@@ -282,7 +282,7 @@ raiz.querySelector('#form').addEventListener('input', () => { $('erro').hidden =
 $('desfazer').addEventListener('click', () => { escrever(gravado); $('erro').hidden = true; doCampo('nome').focus({ preventScroll: true }); });
 async function salvar() {
   if (salvando || !sujo()) return false;
-  // Com uma janela aberta o cabeçalho fica atrás dela: a frase sai também no aviso.
+  // With a window open the header stays behind it: the sentence also goes out in the warning.
   const falhou = (texto, c) => { $('erro').textContent = texto; $('erro').hidden = false; if (document.querySelector('dialog[open]')) mostrarAviso(texto, { ms: 8000 }); c?.focus(); };
   if (!doCampo('nome').value.trim()) { falhou(tx('Escreva o nome.'), doCampo('nome')); return false; }
   salvando = true; mexeu.add('agente'); $('erro').hidden = true; pintarBarra();
@@ -293,14 +293,14 @@ async function salvar() {
     es?.travar(true);
     await acaoComEtapas($('espera'), (pedido) => parte(dados, pedido), { primeira: tx('Guardando o agente…') });
     const { prospeccao: _, ...textos } = dados;
-    // Quem escreveu enquanto gravava continua com o que escreveu, por salvar.
+    // Whoever typed while saving keeps what they typed, unsaved.
     for (const [c, v] of Object.entries(textos)) { gravado[c] = v; doCampo(c).defaultValue = v; }
     agente = { ...agente, ...textos }; if (comPc) pcMudou = false;
     pintarNome(); document.dispatchEvent(new Event('revy-agentes'));
     certo = true; mostrarAviso(es?.falta?.() || tx('Salvo'));
   } catch (e) {
     es?.travar(false);
-    // A recusa que fala de um campo da Prospecção abre a janela dela no campo.
+    // A refusal speaking of a Prospecting field opens its window at the field.
     const aberta = jPc?.el.open;
     if (es && pcMudou && !aberta) jPc.abrir('[data-fechar]');
     if (!(es && pcMudou && es.apontar(e.message))) { if (es && pcMudou && !aberta) jPc.fechar(); falhou(e.message); }
@@ -313,8 +313,8 @@ montarMelhorar({ botao: $('melhorar'), melhorar: (corpo, sinal) => enviar('/api/
   ler: () => ({ nome: doCampo('nome').value, faz: doCampo('faz').value, instrucoes: doCampo('instrucoes').value }), trocar: escrever,
   semTexto: () => { mostrarAviso(tx('Escreva primeiro o que ele vai fazer, do seu jeito.'), { ms: 5000 }); doCampo('faz').focus(); } });
 
-// Sair com texto por salvar: o link pergunta aqui; fechar a aba, o navegador pergunta. No app de desktop o navegador só travaria a
-// janela, sem perguntar nada, então lá vale só a pergunta do link.
+// Leaving with unsaved text: the link asks here; closing the tab, the browser asks. In the desktop app the browser would only lock the
+// window, asking nothing, so there only the link question counts.
 const jSair = criarJanela({ id: 'dlg-sair', titulo: tx('Sair sem salvar?') });
 let destino = '';
 jSair.meio.innerHTML = txHtml('<p>O texto que você mudou ainda não foi salvo.</p>');
@@ -333,7 +333,7 @@ document.addEventListener('click', (ev) => {
 if (!window.revyApp) addEventListener('beforeunload', (ev) => { if (!saindo && (sujo() || g.pendente())) ev.preventDefault(); });
 window.painelOcupado = () => sujo() || salvando || g.gravando() || document.querySelector('dialog[open]') !== null;
 
-// ---- os dois tipos especiais ----
+// ---- the two special types ----
 function pintarEsteira() {
   const e = g.valor('esteira'); if (!esteira || !e) return;
   esteira.receber(e);
@@ -357,7 +357,7 @@ if (agente.prospeccao) {
   $('abre-prospeccao').addEventListener('click', () => jPc.abrir('[data-fechar]'));
 }
 
-// ---- onde falar com ele: os canais (canais.mjs) numa janela; o botão da cena repete o selo do painel ----
+// ---- where to talk to it: the channels (canais.mjs) in a window; the scene button repeats the panel badge ----
 {
   const canais = montarCanais({ id, nomeAgente: agente.nome, aviso: mostrarAviso, comWhatsapp: agente.tipo === 'comum' });
   const j = criarJanela({ id: 'dlg-canal', classe: 'canal-dlg' });
@@ -380,7 +380,7 @@ if (agente.prospeccao) {
   for (const p of paineis) new MutationObserver(espelhar).observe(p, { subtree: true, childList: true, attributes: true, attributeFilter: ['hidden'] });
   espelhar();
   $('canais').addEventListener('click', (ev) => { const b = ev.target.closest('[data-canal]'); if (b) abrirCanal($(b.dataset.canal)); });
-  // #telegram e #whatsapp na URL abrem o canal direto.
+  // #telegram and #whatsapp in the URL open the channel directly.
   const peloHash = () => { const p = paineis.find((x) => `#${x.id}` === location.hash && !x.hidden); if (p && !j.el.open) abrirCanal(p); };
   addEventListener('hashchange', peloHash); peloHash();
   canais.carregar({ telegram: leituras.telegram, whatsapp: leituras.whatsapp, andamento: leituras.andamento });
@@ -401,10 +401,10 @@ $('apagar-abrir')?.addEventListener('click', () => {
   dlg.showModal(); nao.focus();
 });
 $('apagar-nao').addEventListener('click', () => dlg.close());
-// Esc não fecha o diálogo enquanto o apagar roda: o anel fica até voltar à Equipe.
+// Esc does not close the dialog while delete runs: the ring stays until returning to Team.
 dlg.addEventListener('cancel', (ev) => { if ($('apagar-sim').disabled) ev.preventDefault(); });
 
-// ---- os dados entram ----
+// ---- data comes in ----
 function receberAgente(a, o) {
   agente = a; opcoes = o;
   for (const c of opcoes.contas) g.receber(`conta:${c.id}`, a.contas.some((x) => x.id === c.id));
@@ -420,14 +420,14 @@ leituras.rotinas.then(receberRotinas, () => { if (!rotinas) pintarRotinas(); });
 Promise.all([leituras.pessoas, leituras.agentes]).then(([p, a]) => receberPessoas(p, a), () => { leituras.agentes.then((a) => { todos = a.agentes; }, () => {}); pintarPessoas(); });
 leituras.memoria.then(pintarNotas, () => {});
 
-// O que a rede trouxe depois do guardado redesenha só a parte dela. O texto que a pessoa mexeu fica; e, depois da primeira gravação
-// feita aqui, a leitura da abertura não vale mais.
+// What the network brought after the stored copy redraws only its part. Text the person touched stays; and, after the first write
+// made here, the opening read no longer counts.
 function aplicarNovas() {
   const { agente: a, opcoes: o, rotinas: r, pessoas: p, agentes: t, perfil, memoria } = novas;
   for (const k of Object.keys(novas)) delete novas[k];
   if (memoria) pintarNotas(memoria);
   if (t) todos = t.agentes;
-  if ((a || o) && !mexeu.has('agente')) try { confere(a ?? { agentes: [agente] }, o ?? opcoes); receberAgente(a?.agentes[0] ?? agente, o ?? opcoes); } catch { /* resposta estranha da rede: fica o que está na tela */ }
+  if ((a || o) && !mexeu.has('agente')) try { confere(a ?? { agentes: [agente] }, o ?? opcoes); receberAgente(a?.agentes[0] ?? agente, o ?? opcoes); } catch { /* strange network response: what is on screen stays */ }
   if (r && !mexeu.has('rotina')) receberRotinas(r);
   if (p && !mexeu.has('pessoa')) receberPessoas(p, t);
   if (perfil) receberPerfil(perfil);

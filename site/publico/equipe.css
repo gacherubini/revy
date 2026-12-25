@@ -1,6 +1,6 @@
-/* Tela Equipe: a Revy em cima; embaixo a lista, uma linha por agente, com as colunas presas às mesmas réguas; "Esperando você"
-   na coluna da direita (embaixo da Revy na tela estreita). As superfícies são neutras: a cor do personagem (.cor-<personagem>,
-   cadernos.css) só entra no círculo do rosto. A largura que decide é a do conteúdo (container), não a da janela. */
+/* Team screen: Revy on top; below the list, one line per agent, with columns tied to the same rulers; "Waiting for you"
+   in the right column (below Revy on a narrow screen). Surfaces are neutral: the character color (.cor-<character>,
+   cadernos.css) only enters the face circle. The width that decides is the content's (container), not the window's. */
 .eq-casa{container:equipe/inline-size}
 .casa:has(.equipe){padding-bottom:28px}
 .equipe{--sup:var(--raised);--sob:#222;--fio:none;--suave:color-mix(in srgb,var(--ink) 80%,transparent);--mistura:62%;--revy:#4A4A4A;
@@ -10,7 +10,7 @@
 .equipe [class*="cor-"]{--disco:color-mix(in srgb,var(--c) var(--mistura),var(--surface))}
 .equipe :is(a,button):focus-visible{outline:2px solid var(--ink);outline-offset:3px;box-shadow:none}
 
-/* Título e o "Novo agente". O sino fica fixo no canto: a linha do título para antes dele. */
+/* Title and "New agent". The bell stays fixed in the corner: the title line stops before it. */
 .eq-topo{grid-area:topo;min-height:48px;display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 22px;padding-right:44px}
 .casa .eq-topo h1{font:700 clamp(30px,2.8vw,40px)/1.2 Sora,sans-serif;letter-spacing:-.035em}
 .casa .eq-mais{flex:none;display:flex;align-items:center;justify-content:center;gap:8px;height:46px;padding:0 18px;border-radius:13px;background:var(--ink);color:var(--bg);font-weight:700}
@@ -19,8 +19,8 @@
 #sem-modelo{grid-area:aviso;display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:16px;padding:14px 16px;border-radius:20px;background:var(--sup);box-shadow:var(--fio);line-height:1.5}
 .casa #sem-modelo .aviso-acao{flex:none;display:grid;place-items:center;min-height:44px;padding:0 18px;border-radius:12px;background:var(--ink);color:var(--bg);font-weight:700}
 
-/* Uma linha: rosto, nome e papel sobre a última mensagem, o estado, a hora e a engrenagem. O link cobre a linha inteira (::after);
-   a engrenagem fica por cima. O papel só aparece inteiro: sem lugar, quebra para fora da vista. */
+/* A line: face, name and role over the last message, state, time and gear. The link covers the whole line (::after);
+   the gear sits on top. The role only shows whole: without room, it wraps out of view. */
 .eq-item{position:relative;display:grid;grid-template-columns:minmax(0,1fr) 44px;column-gap:8px;align-items:center;height:var(--lh);padding-right:10px}
 .eq-link{display:grid;grid-template-columns:72px minmax(0,1fr) auto 78px;grid-template-rows:1fr 1fr;grid-template-areas:"av nome est hora" "av previa est hora";align-items:center;column-gap:14px;height:100%;min-width:0;padding-left:14px;border-radius:inherit}
 .eq-link::after{content:"";position:absolute;inset:0;border-radius:inherit}
@@ -49,7 +49,7 @@
 .eq-config svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 @media(hover:none){.eq-config{opacity:1}}
 
-/* A Revy: a mesma linha, mais alta, com o personagem inteiro. */
+/* Revy: the same line, taller, with the whole character. */
 .eq-principal{grid-area:revy;display:grid;min-width:0}
 .eq-principal>*{--lh:100px;border-radius:20px;background:var(--sup);box-shadow:var(--fio)}
 .casa .equipe .eq-revy .ag-av{border-radius:0;background:none;overflow:visible}
@@ -59,8 +59,8 @@
 .eq-revy .eq-nome b{font-size:24px;line-height:32px}
 .eq-revy .eq-previa{font-size:16px}
 
-/* A lista: uma superfície por grupo, linhas separadas por um fio. As linhas dividem a altura que sobra na janela
-   (--linhas, --partes e --titulos vêm do equipe.js), entre 60 e 82px, para o time caber sem rolar. */
+/* The list: one surface per group, lines separated by a thread. Lines split the height left in the window
+   (--linhas, --partes and --titulos come from equipe.js), between 60 and 82px, so the team fits without scrolling. */
 .eq-time{--lh:clamp(60px,round(down,calc((100dvh - 230px - var(--partes,1)*16px - var(--titulos,0)*32px)/var(--linhas,5)),1px),82px);grid-area:time;display:grid;align-content:start;gap:16px;min-width:0;margin-top:16px}
 @supports not (height:round(down,1px,1px)){.eq-time{--lh:72px}}
 .eq-time>*{min-width:0}
@@ -71,7 +71,7 @@
 .eq-lista>li:last-child{border-bottom-left-radius:20px;border-bottom-right-radius:20px}
 .eq-lista>li+li{box-shadow:inset 0 1px 0 var(--line)}
 
-/* Esperando você: um painel só, um pedido embaixo do outro; muito pedido rola dentro. Sem pedido, uma frase da altura da Revy. */
+/* Waiting for you: a single panel, one request below another; many requests scroll inside. Without request, a sentence of Revy's height. */
 .lado-espera{grid-area:espera;align-self:start;display:flex;flex-direction:column;min-width:0;max-height:max(420px,calc(100dvh - 130px));overflow:hidden;border-radius:20px;background:var(--sup);box-shadow:var(--fio)}
 .espera-cab{flex:none;display:flex;align-items:center;gap:10px;padding:18px 18px 0}
 .casa .espera-cab h2{font:700 18px/24px Sora,sans-serif;letter-spacing:-.03em}
@@ -85,7 +85,7 @@
 .vazio-ico,.espera .osso.redondo{flex:none;display:grid;place-items:center;width:28px;height:28px;border-radius:50%}
 .vazio-ico{background:var(--hover);color:var(--ink)}
 .vazio-ico svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
-/* O pedido: rosto, quem pediu, o que é e os detalhes na mesma margem; os botões na largura toda. */
+/* The request: face, who asked, what it is and details on the same margin; buttons at full width. */
 .espera .aviso{display:grid;grid-template-columns:44px minmax(0,1fr);gap:0 12px;padding:16px 0 18px}
 .espera .aviso+.aviso{border-top:1px solid var(--line)}
 .espera .aviso>.ag-av{grid-row:1/span 2}
@@ -97,7 +97,7 @@
 .casa .aviso .q>p{font-size:16px;font-weight:600;line-height:1.4;overflow-wrap:anywhere}
 .aviso .pedido-resumo{margin-top:4px;overflow-wrap:anywhere}
 .casa .aviso .q>.pedido-explica{margin-top:8px;font-size:15px;font-weight:400;line-height:1.5;white-space:pre-wrap}
-/* Linhas do cartão do sim (Para, Mensagem...), para decidir sabendo o quê. */
+/* Lines of the yes card (To, Message...), to decide knowing what. */
 .espera .pedido-linhas{display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 14px;margin:8px 0 0;font-size:15px;line-height:1.45}
 .espera .pedido-linhas dt{color:var(--suave)}
 .espera .pedido-linhas dd{margin:0;text-align:start;overflow-wrap:anywhere;white-space:pre-line}
@@ -116,7 +116,7 @@
 .equipe .card-esperando:focus-visible{outline-offset:-2px;border-radius:12px}
 .card-esperando .ir svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 
-/* Lista vazia (só o dono vê): o convite para criar o primeiro. Erro de leitura: a frase e o botão. */
+/* Empty list (only the owner sees): the invitation to create the first. Read error: the sentence and button. */
 .casa .eq-criar{display:flex;align-items:center;gap:14px;height:88px;padding:0 20px;border-radius:20px;box-shadow:inset 0 0 0 1.5px var(--line-forte);font:700 17px/1.3 Sora,sans-serif;letter-spacing:-.03em}
 .casa .eq-criar:hover{background:var(--sup)}
 .eq-criar-ico{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:var(--ink);color:var(--bg)}
@@ -124,7 +124,7 @@
 .eq-erro{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 24px;min-height:88px;padding:16px 20px;border-radius:20px;background:var(--sup);box-shadow:var(--fio)}
 .eq-erro p{font-weight:650}
 
-/* Esqueleto: as mesmas superfícies e linhas, com o rosto e os dois textos em cinza. */
+/* Skeleton: the same surfaces and lines, with face and both texts in gray. */
 .equipe .osso-linha{gap:14px;height:var(--lh);padding:0 20px 0 14px}
 .equipe .osso-linha .osso-av{width:46px;height:46px;margin:0 13px}
 .equipe .osso-linha>div{gap:10px}
@@ -132,12 +132,12 @@
 .equipe .osso-linha .osso-texto:not(.curto){width:min(420px,90%)}
 .eq-time .osso-linha+.osso-linha{box-shadow:inset 0 1px 0 var(--line)}
 
-/* Coluna apertada com o painel ao lado: o estado fica só com o sinal (o texto segue para o leitor de tela). */
+/* Column squeezed with the panel beside: the state keeps only the signal (the text goes to the screen reader). */
 @container equipe (max-width:1040px){
   .eq-item:not(.eq-revy) .eq-link{grid-template-columns:72px minmax(0,1fr) auto 74px;column-gap:10px}
   .eq-diz{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 }
-/* Uma coluna: a Revy, o que espera, a lista. A página rola. */
+/* One column: Revy, what waits, the list. The page scrolls. */
 @container equipe (max-width:860px){
   .equipe{grid-template-columns:minmax(0,1fr);grid-template-rows:none;grid-template-areas:"topo" "aviso" "revy" "espera" "time"}
   .eq-time{--lh:74px}
@@ -163,7 +163,7 @@
   .casa .eq-grupo h2{padding-left:12px}
   .equipe .osso-linha .osso-av{margin:0 -4px 0 1px}
 }
-/* No celular o menu e o sino ficam acima do título; um pouco mais larga, o botão do menu encosta no começo dele. */
+/* On a phone the menu and bell are above the title; a bit wider, the menu button touches its start. */
 @media(max-width:700px){.eq-topo{padding-right:0}}
 @media(min-width:701px) and (max-width:760px){.eq-topo{padding-left:20px}}
 @media(prefers-reduced-motion:reduce){.eq-config{transition:none}.eq-trabalha::before{animation:none}}

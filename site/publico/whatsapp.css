@@ -1,5 +1,5 @@
-/* Página do WhatsApp: estado da conexão, QR e pedidos da prospecção. Nunca mostra conversa.
-   Mesmo cartão do Perfil (vidro centralizado, blocos separados por linha); o destaque é o QR. */
+/* WhatsApp page: connection state, QR and prospecting requests. Never shows conversation.
+   Same card as Profile (centered glass, blocks separated by line); highlight is the QR. */
 .zap{width:min(100%,760px);margin:28px auto;padding:36px 36px 28px;border-radius:14px;overflow:auto}
 .zap-topo{display:flex;align-items:center;flex-wrap:wrap;gap:10px 16px}
 .zap-sub{margin-top:8px;color:var(--muted);font-size:14px;line-height:1.6;max-width:56ch}

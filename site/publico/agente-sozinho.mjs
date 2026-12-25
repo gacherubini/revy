@@ -1,5 +1,5 @@
-// "Age sozinho" no Configurar (ops/aprovacao/autonomia.mjs): a chave, o "Tem certeza?" com a senha e a lista do "Sempre deixar".
-// Grava na hora; o Salvar da página não toca nisto. Ligado, a tela avisa sem gritar: só o ícone, a linha e a chave levam a cor.
+// "Acts on its own" in Settings (ops/aprovacao/autonomia.mjs): the switch, the "Are you sure?" with password and the "Always allow" list.
+// Writes at once; the page's Save does not touch this. On, the screen warns without shouting: only the icon, line and switch take the color.
 import { tx, txDado, txHtml } from './idioma.mjs';
 import { escapar } from './personagens.mjs';
 import { enviar, pegar } from './agente-api.mjs';
@@ -8,8 +8,8 @@ import { mostrarAviso } from './toast.mjs';
 import { criarJanela, ICONE } from './agente-janelas.mjs';
 import { partesDaFrase, servicoDaAcao } from './agente-pecas.mjs';
 
-// O "Tem certeza?" com o aviso de perigo e a senha do painel: o mesmo no Configurar do agente e em Ajustes.
-// `perguntar(agente, confirmar)`: `confirmar(senha)` grava; o erro dele aparece na própria janela.
+// The "Are you sure?" with the danger warning and the dashboard password: the same in the agent's Settings and in Preferences.
+// `perguntar(agente, confirmar)`: `confirmar(senha)` writes; its error shows in the window itself.
 let janelaUnica = null;
 export function janelaDeCerteza() {
   if (janelaUnica) return janelaUnica;
@@ -29,7 +29,7 @@ export function janelaDeCerteza() {
     certeza.meio.querySelector('#dlg-certeza-p').innerHTML = `<p>${escapar(tx`${nome} vai mandar mensagens, publicar e mexer nas suas contas sem perguntar. Um e-mail ou site mal-intencionado pode enganar ele. Só pergunta antes de gastar dinheiro, apagar de vez ou mudar senha e acesso.`)}</p>${terminal ? txHtml`<p class="cf-terminal">Este agente tem terminal. Pelo terminal ele pode tudo na máquina onde o Revy Agents roda, sem exceção e sem perguntar: gastar, apagar, trocar senhas e mudar esta própria escolha.</p>` : ''}`;
     travar(false); erro.hidden = true;
     certeza.abrir(nao);
-    // Sem senha na instalação, é aqui que ela nasce. Até saber, o botão espera.
+    // Without a password on the installation, it is born here. Until known, the button waits.
     sim.disabled = true;
     pegar('/api/perfil').then((p) => campo.pintar(p.semSenha), () => {}).finally(() => { sim.disabled = false; });
   }
@@ -45,8 +45,8 @@ export function janelaDeCerteza() {
   return janelaUnica;
 }
 
-// `atual()` devolve o agente como a página o tem agora; `marca(toolkit)` desenha a pastilha do serviço. Devolve { chave, sempre }: os dois
-// blocos, para quem chama pôr no lugar, e `receber`, para o dado que a rede traz depois.
+// `atual()` returns the agent as the page has it now; `marca(toolkit)` draws the service tablet. Returns { chave, sempre }: the two
+// blocks, for the caller to place, and `receber`, for the data the network brings later.
 export function montarSozinho({ atual, csrf, marca, aoMudar = () => {} }) {
   let ligado, sempre;
   const caixa = document.createElement('div'); caixa.className = 'cf-perigo'; caixa.id = 'sozinho';
@@ -67,7 +67,7 @@ export function montarSozinho({ atual, csrf, marca, aoMudar = () => {} }) {
       : txHtml('<p class="cf-nota">Nada aqui. Quando você escolher “Sempre deixar” no chat, a ação aparece nesta lista.</p>');
   }
   const receber = (a) => { if (janelaDoSim.ocupada() || chave.disabled) return; ligado = a.autonomia === 'sozinho'; sempre = [...(a.sempre ?? [])]; pintar(); };
-  // O agente da página acompanha: ela se redesenha com ele quando a rede traz dado novo.
+  // The page's agent follows along: it redraws with it when the network brings new data.
   async function gravar(corpo) {
     const r = await enviar('/api/agentes/autonomia', csrf, { id: atual().id, ...corpo });
     ligado = r.autonomia === 'sozinho';

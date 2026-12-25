@@ -1,14 +1,14 @@
-// O que a Conversa mostrou por último de cada agente (lista de conversas, cabeçalho, rosto da abertura), guardado no navegador
-// por sessão. A página nova pinta isso antes da primeira tela (conversa-cedo.js), e a rede troca quando responde. Só vai o que
-// já estava na tela: títulos das conversas, nome e "faz" do agente. Nada de mensagem, csrf ou dado de outra pessoa.
-// A chave leva a marca da sessão (cookie painel_vista), como trilho-guardado.mjs: sessão nova apaga a das outras.
+// What Conversation last showed of each agent (conversation list, header, opening face), kept in the browser
+// per session. The new page paints it before the first screen (conversa-cedo.js), and the network swaps when it answers. Only what
+// was already on screen goes: conversation titles, the agent's name and "does". No message, csrf or another person's data.
+// The key carries the session mark (painel_vista cookie), like trilho-guardado.mjs: a new session erases the others'.
 import { marcaDaSessao as marca } from './pegar-rapido.mjs';
 
 export const PREFIXO = 'revy:conversa:';
 export const VERSAO = 1;
 export const MAX_AGENTES = 8;
 
-// Junta `parte` ao guardado do agente `id` e corta os agentes mais antigos. Puro: recebe e devolve o objeto guardado.
+// Merges `parte` into the agent `id`'s stored copy and cuts the oldest agents. Pure: takes and returns the stored object.
 export function juntarGuardado(guardado, id, parte, agora = Date.now()) {
   const base = guardado?.v === VERSAO && guardado.agentes && typeof guardado.agentes === 'object' ? guardado.agentes : {};
   const agentes = { ...base, [id]: { ...base[id], ...parte, em: agora } };
@@ -22,7 +22,7 @@ export function guardarConversaCedo(id, parte, armazem = globalThis.localStorage
     const chave = PREFIXO + m;
     for (let i = armazem.length - 1; i >= 0; i--) { const k = armazem.key(i); if (k?.startsWith(PREFIXO) && k !== chave) armazem.removeItem(k); }
     armazem.setItem(chave, JSON.stringify(juntarGuardado(JSON.parse(armazem.getItem(chave) || 'null'), id, parte)));
-  } catch { /* sem armazenamento: a página só pinta depois da rede */ }
+  } catch { /* without storage: the page only paints after the network */ }
 }
 
 export function lerConversaCedo(id, armazem = globalThis.localStorage) {
@@ -33,8 +33,8 @@ export function lerConversaCedo(id, armazem = globalThis.localStorage) {
   } catch { return null; }
 }
 
-// O HTML de um nó como a próxima página pode repor: sem `style` (a CSP do painel o barra; o tamanho do avatar volta do
-// data-t), sem a conversa marcada como aberta e sem o "respondendo" de um turno que já pode ter acabado.
+// The HTML of a node as the next page can put it back: without `style` (the dashboard CSP blocks it; the avatar size returns from
+// data-t), without the conversation marked open and without the "answering" of a turn that may already be over.
 export function htmlParaGuardar(no) {
   const c = no.cloneNode(true);
   for (const e of [c, ...c.querySelectorAll('[style]')]) e.removeAttribute('style');

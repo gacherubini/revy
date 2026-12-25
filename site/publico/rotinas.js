@@ -1,5 +1,5 @@
-// Tela Rotinas: o calendário (Dia, Semana ou Mês) com o rosto de quem faz cada uma, e a página de uma rotina (?id=), no mesmo
-// desenho de Novo agente. Só o dono chega aqui. O DOM sai de createElement/textContent: nada que venha do servidor vira HTML.
+// Routines screen: the calendar (Day, Week or Month) with the face of who does each, and a routine's page (?id=), in the same
+// design as New agent. Only the owner gets here. DOM comes from createElement/textContent: nothing from the server becomes HTML.
 import { tx, txDado } from './idioma.mjs';
 import { maiuscula } from './chat-forma.mjs';
 import { tecnicoLigado } from './preferencias.mjs';
@@ -16,13 +16,13 @@ import {
 const $ = (id) => document.getElementById(id);
 const NS = 'http://www.w3.org/2000/svg';
 const MINUTO = 60000;
-const CABEM = 6; // cartões por dia na Semana; acima disso, 5 e "+N"
-const ROSTOS = 4; // rostos por dia no Mês; acima disso, 3 e "+N"
+const CABEM = 6; // cards per day on Week; above that, 5 and "+N"
+const ROSTOS = 4; // faces per day on Month; above that, 3 and "+N"
 const PERSONAGENS = ['revy', 'trabalho', 'divulgacao', 'financas', 'agenda', 'vendas', 'atendimento', 'carreira', 'prospeccao', 'ideias', 'saude', 'professor', 'advogado', 'medico', 'chef', 'viagem', 'designer', 'dados', 'economias'];
 const MARCA = { ok: '<path d="m5 12.5 4.5 4.5L19 7.5"/>', falha: '<path d="M6 6l12 12M18 6 6 18"/>', alerta: '<path d="M12 5v8M12 18.5v.01"/>' };
 
 let dados = null, csrf = null, desvio = 0, lendo = false, salvando = false;
-let vista = 'semana', dia = null; // dia: null enquanto a pessoa não andou (segue o de hoje, mesmo se virar a meia-noite)
+let vista = 'semana', dia = null; // day: null while the person did not move (follows today's, even if midnight passes)
 let aberta = null, detalhe = null, rascunho = null, foco = null;
 
 function elemento(tag, texto, classe) {
@@ -32,7 +32,7 @@ function elemento(tag, texto, classe) {
   return n;
 }
 function botao(texto, classe) { const b = elemento('button', texto, classe); b.type = 'button'; return b; }
-// Os caminhos são constantes do código acima: nunca texto do servidor.
+// The paths are constants of the code above: never server text.
 function icone(caminhos) {
   const n = document.createElementNS(NS, 'svg');
   n.setAttribute('viewBox', '0 0 24 24'); n.setAttribute('aria-hidden', 'true'); n.innerHTML = caminhos;
@@ -45,7 +45,7 @@ async function resposta(r) {
   return d;
 }
 const buscar = (rota) => fetch(rota, { cache: 'no-store' }).then(resposta);
-// O que abre do guardado vem sem csrf: aí vale o da rede.
+// What opens from the stored copy comes without csrf: then the network's counts.
 const pedir = async (rota, corpo) => fetch(rota, { method: 'POST', headers: { 'content-type': 'application/json', 'x-painel-csrf': csrf || await csrfDaRede() }, body: JSON.stringify(corpo) }).then(resposta);
 const semPonto = (texto) => String(texto).replace(/\.+$/, '');
 
@@ -54,10 +54,10 @@ const contexto = () => { const agora = agoraIso(); return { hoje: diaSP(agora), 
 const eventoDe = (id) => dados?.eventos.find((x) => x.id === id);
 const rotinaDe = (id) => eventoDe(id) ?? dados?.rotinas.find((x) => x.id === id);
 const pessoaNome = (id) => dados.pessoas.find((p) => p.id === id)?.nome ?? id;
-// Com mais de uma pessoa no painel, o nome de quem pediu acompanha o da rotina.
+// With more than one person on the dashboard, the name of who asked follows the routine's.
 const dePessoa = (r) => (dados.pessoas.length > 1 ? pessoaNome(r.pessoa) : '');
 
-// Quem faz: o agente da rotina; sem agente (ou com um que não existe mais), a Revy.
+// Who does it: the routine's agent; without agent (or with one no longer existing), Revy.
 function agenteDe(r) {
   const a = dados.agentes.find((x) => x.id === (r.agente ?? 'revy')) ?? dados.agentes.find((x) => x.id === 'revy') ?? { id: 'revy', nome: 'Revy', personagem: 'revy' };
   return { ...a, personagem: PERSONAGENS.includes(a.personagem) ? a.personagem : 'revy' };
@@ -74,14 +74,14 @@ function marca(estado) {
   return i;
 }
 
-// ---- o calendário ----
+// ---- the calendar ----
 function diaEmTexto(d, hoje) { const k = diasEntre(hoje, d); return `${nomeDoDia(hoje, d)}${Math.abs(k) <= 1 ? `, ${SEMANA[diaDaSemana(d)]}` : ''}, ${dataCurta(d)}`; }
-// O cartão de uma execução: `grande` no Dia, pequeno na Semana.
+// A run's card: `grande` on Day, small on Week.
 function cartao({ r, x, estado }, d, ctx, { grande = false, proximo = false } = {}) {
   const a = agenteDe(r), m = marcaDe(estado), b = botao(undefined, `rt-cartao cor-${a.personagem}`);
   b.dataset.rotina = r.id; b.dataset.foco = `${r.id}|${d}|${x.min}`;
   if (m) b.dataset.marca = m;
-  if (estado === 'sem registro') b.dataset.passou = ''; // a hora passou e o motor não anotou nada
+  if (estado === 'sem registro') b.dataset.passou = ''; // the time passed and the engine noted nothing
   if (grande) b.dataset.grande = '';
   if (proximo) b.dataset.proximo = '';
   const texto = elemento('span', undefined, 'rt-cartao-texto'), quem = dePessoa(r);
@@ -164,13 +164,13 @@ function desenharCalendario() {
   for (const b of $('rt-vistas').children) b.setAttribute('aria-pressed', String(b.dataset.vista === vista));
   const rolado = $('rt-dias').querySelector('.rt-rola')?.scrollLeft, cara = `${vista}|${dia}`;
   $('rt-dias').replaceChildren(...DESENHO[vista](ctx));
-  // No celular a semana rola de lado: abre no dia em foco e, ao redesenhar, fica onde a pessoa deixou.
+  // On a phone the week scrolls sideways: opens on the focused day and, on redraw, stays where the person left.
   const rola = $('rt-dias').querySelector('.rt-rola');
   if (rola) rola.scrollLeft = cara === ultimaVista ? rolado ?? 0 : rola.querySelector(`.rt-coluna[data-dia="${dia}"]`).offsetLeft - rola.querySelector('.rt-coluna').offsetLeft;
   ultimaVista = cara;
   if (seguindoHoje) dia = null;
 }
-// As que não têm hora: o dia todo, quando algo acontece e as desligadas.
+// Those without time: all day, when something happens and turned off.
 function faixa(titulo, rotinas, frase) {
   if (!rotinas.length) return [];
   const s = elemento('section'), l = elemento('div', undefined, 'rt-faixa');
@@ -194,7 +194,7 @@ function desenharLista() {
   const diaTodo = dados.rotinas.filter((r) => r.ligada && lerHorario(r).intervalo);
   $('rt-faixas').replaceChildren(
     ...faixa(tx('O dia todo'), diaTodo, (r) => lerHorario(r).intervalo),
-    // Horário que o motor não entende: não cai em dia nenhum do calendário, e daqui a pessoa conserta.
+    // A schedule the engine does not understand: falls on no calendar day, and from here the person fixes it.
     ...faixa(tx('Sem horário'), dados.rotinas.filter((r) => r.ligada && !r.horario), (r) => r.quando),
     ...faixa(tx('Quando algo acontece'), dados.eventos.filter((r) => r.ligada), (r) => r.quando),
     ...faixa(tx('Desligadas'), [...dados.rotinas, ...dados.eventos].filter((r) => !r.ligada), (r) => r.quando),
@@ -220,7 +220,7 @@ $('lista').addEventListener('click', (e) => {
   if (b.dataset.rotina) { foco = b.dataset.foco; abrir(b.dataset.rotina); }
   else if (b.dataset.dia) { mudarDia(b.dataset.dia, 'dia'); document.querySelector(`[data-foco="dia|${b.dataset.dia}"]`)?.focus({ preventScroll: true }); }
 });
-// As setas do teclado: um dia no Dia, uma semana na Semana, um mês no Mês.
+// Keyboard arrows: a day on Day, a week on Week, a month on Month.
 document.addEventListener('keydown', (e) => {
   if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || !dados?.rotinas.length || aberta || document.querySelector('dialog[open]')) return;
   if (e.target.closest?.('input, select, textarea, [contenteditable]') || !['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
@@ -229,7 +229,7 @@ document.addEventListener('keydown', (e) => {
   if (vista === 'dia') mudarDia(somarDias(dia ?? contexto().hoje, passo)); else andar(passo);
 });
 
-// ---- a página de uma rotina ----
+// ---- a routine's page ----
 function mostrar() {
   aberta = new URLSearchParams(location.search).get('id');
   if (aberta && !rotinaDe(aberta)) { aberta = null; history.replaceState(null, '', '/rotinas'); }
@@ -276,13 +276,13 @@ function desenharRotina() {
   $('proxima').textContent = proxima ?? tx('Sem próxima vez');
   $('proxima-rotulo').textContent = r.ligada && !evento && proxima && !lerHorario(r).intervalo ? tx('Próxima') : '';
   $('conversar').textContent = tx`Conversar com ${a.nome}`; $('conversar').href = a.id === 'revy' ? '/conversa' : `/conversa?agente=${encodeURIComponent(a.id)}`;
-  // Lembrete de uma vez ligado: toca no dia e sai da lista; não há o que desligar.
+  // A one-time reminder on: plays on its day and leaves the list; nothing to turn off.
   $('ligada').hidden = Boolean(r.deUmaVez && r.ligada);
   if (!salvando) $('ligada').setAttribute('aria-checked', String(r.ligada));
   $('origem').hidden = !r.veioDe; $('origem').textContent = r.veioDe ? tx`Era do agente ${r.veioDe}, que foi apagado.` : '';
   $('horario').hidden = !r.editavel; $('quando').hidden = $('quando-mudar').hidden = Boolean(r.editavel);
   $('quando').textContent = r.quando;
-  // Sem frase curta para o horário: o cron cru fica na dica.
+  // Without short sentence for the schedule: the raw cron stays in the tip.
   if (r.personalizado && r.horario) $('quando').title = r.horario; else $('quando').removeAttribute('title');
   desenharHorario();
   desenharUltimas(r, evento);
@@ -290,7 +290,7 @@ function desenharRotina() {
 function desenharHorario() {
   const r = rotinaDe(aberta);
   if (!r.editavel) { $('dias-nome').textContent = ''; $('salvar-barra').hidden = true; return; }
-  // Uma leitura nova não apaga o que a pessoa está mudando.
+  // A new read does not erase what the person is changing.
   const v = mudou(r) || salvando ? rascunho : (rascunho = salvo(r));
   const [h, m] = v.hora.split(':');
   if (![...$('hora-m').options].some((o) => o.value === m)) minutosCom(m);
@@ -312,7 +312,7 @@ function desenharUltimas(r, evento) {
   const alvo = $('ultimas');
   if (!r.ultimas.length) { alvo.replaceChildren(elemento('p', tx('Ainda não rodou.'), 'rt-texto')); return; }
   if (evento) {
-    // Cada execução de evento é sobre um item (uma PR): a lista diz qual, com o link quando é do GitHub.
+    // Each event run is about an item (a PR): the list says which, with the link when from GitHub.
     const l = elemento('ul', undefined, 'rt-itens');
     l.append(...r.ultimas.map((u) => {
       const li = elemento('li'), github = typeof u.url === 'string' && u.url.startsWith('https://github.com/');
@@ -337,17 +337,17 @@ function desenharUltimas(r, evento) {
     return n;
   }));
   alvo.replaceChildren(linha);
-  // Por que a última vez não deu certo: só quando ela é a mais recente.
+  // Why the last time did not work: only when it is the most recent.
   if (marcaDe(r.ultimas[0].resultado) !== 'ok') alvo.append(elemento('p', r.ultimas[0].texto, 'rt-motivo'));
 }
 
 const mostrarErro = (texto) => { $('erro').textContent = texto; $('erro').hidden = false; $('erro').scrollIntoView({ block: 'nearest' }); };
-// A rotina devolvida pelo servidor entra no lugar da antiga.
+// The routine returned by the server takes the old one's place.
 function trocar(nova) {
   if (!nova) return;
   for (const lista of [dados.eventos, dados.rotinas]) { const i = lista.findIndex((x) => x.id === nova.id); if (i >= 0) lista[i] = nova; }
 }
-// Só um pedido por vez. aria-disabled no interruptor, não disabled: ganhar `disabled` com o foco nele tira o foco do botão.
+// Only one request at a time. aria-disabled on the toggle, not disabled: gaining `disabled` with focus on it takes focus from the button.
 async function gravar(rota, corpo, falha) {
   const id = aberta;
   salvando = true; $('ligada').setAttribute('aria-disabled', 'true'); $('erro').hidden = true;
@@ -366,7 +366,7 @@ $('ligada').addEventListener('click', () => {
   gravar('/api/rotinas/ligar', { id: r.id, ligada: !r.ligada }, r.ligada ? tx('Não deu para desligar') : tx('Não deu para ligar'));
 });
 
-// A hora é de 24 h por dois seletores: não depende da língua do navegador. Minuto de 5 em 5, mais o atual quando não é múltiplo.
+// The time is 24 h by two selectors: does not depend on browser language. Minutes by 5, plus the current when not a multiple.
 const opcao = (v) => { const o = elemento('option', v); o.value = v; return o; };
 const dois = (n) => String(n).padStart(2, '0');
 $('hora-h').replaceChildren(...Array.from({ length: 24 }, (_, i) => opcao(dois(i))));
@@ -392,7 +392,7 @@ $('salvar').addEventListener('click', async () => {
 
 // ---- janelas ----
 for (const d of document.querySelectorAll('dialog')) d.addEventListener('click', (e) => { if (e.target === d || e.target.closest('[data-fechar]')) d.close(); });
-// Nova rotina: com um agente só, vai direto para a conversa; com mais, pergunta quem faz.
+// New routine: with a single agent, goes straight to conversation; with more, asks who does it.
 function novaRotina() {
   const ir = (id) => (id === 'revy' ? '/conversa?criar=rotina' : `/conversa?agente=${encodeURIComponent(id)}&criar=rotina`);
   const agentes = dados?.agentes ?? [];
@@ -406,7 +406,7 @@ function novaRotina() {
 $('nova-rotina').addEventListener('click', novaRotina);
 document.querySelector('[data-nova]').addEventListener('click', novaRotina);
 
-// Detalhes: para onde vai, o que ela pode fazer sozinha, o projeto, de quem é, e Apagar.
+// Details: where it goes, what it may do alone, the project, whose it is, and Delete.
 function desenharDetalhes() {
   const r = rotinaDe(aberta), d = detalhe ?? {}, partes = [];
   const bloco = (titulo, ...filhos) => { const s = elemento('section'); s.append(elemento('h3', titulo), ...filhos); partes.push(s); };
@@ -439,9 +439,9 @@ $('apagar-sim').addEventListener('click', async () => {
   } catch (e) { $('dlg-detalhes').close(); mostrarErro(tx`Não deu para apagar: ${semPonto(e.message)}.`); }
 });
 
-// ---- leitura ----
-// Silenciosa (a cada 60 s e ao voltar para a aba): se falhar, a tela de antes fica como está.
-// `guardada`: veio do navegador, então a hora dela é velha e não serve para acertar o relógio.
+// ---- reading ----
+// Silent (every 60 s and on returning to tab): if it fails, the previous screen stays.
+// `guardada`: came from the browser, so its time is old and does not serve to set the clock.
 function aplicar(d, guardada = false) {
   if (salvando) return;
   const primeira = !dados, lista = (x) => (Array.isArray(x) ? x : []);
@@ -458,11 +458,11 @@ async function carregar({ silenciosa = false } = {}) {
   try {
     if (dados) aplicar(await buscar('/api/rotinas'));
     else {
-      // A abertura desenha com o que o navegador guardou da última visita e troca quando a rede responde (pegar-rapido.mjs).
+      // Opening draws with what the browser kept from the last visit and swaps when the network answers (pegar-rapido.mjs).
       let daRede = false;
       let r = await pegarRapido('/api/rotinas', (nova) => { daRede = true; resposta(nova).then(aplicar, () => {}); });
       let d = await resposta(r);
-      // O endereço pede uma rotina que o guardado não tem (recém-criada): espera a rede, senão o ?id= se perdia.
+      // The address asks a routine the stored copy lacks (just created): waits for network, else ?id= got lost.
       const pedida = new URLSearchParams(location.search).get('id');
       if (r.guardada && pedida && ![d.rotinas, d.eventos].flat().some((x) => x?.id === pedida)) {
         const nova = await r.rede;

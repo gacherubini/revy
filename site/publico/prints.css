@@ -1,5 +1,5 @@
-/* Página /card/<n>/prints: todos os prints do QA numa coluna. Sem JavaScript, então sem o botão de tema: fica no claro, que é o
-   principal do painel. Tokens e fontes são os da casca; nada de cor ou fonte nova. */
+/* Page /card/<n>/prints: all QA screenshots in one column. No JavaScript, so no theme button: stays light, which is the
+   dashboard's main one. Tokens and fonts are the shell's; no new color or font. */
 @import url(/revy-tokens.css);
 @font-face{font-family:Manrope;src:url(/fonts/manrope.ttf);font-weight:200 800;font-display:swap}
 *{box-sizing:border-box}

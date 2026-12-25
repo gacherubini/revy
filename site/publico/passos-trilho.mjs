@@ -1,8 +1,8 @@
-// Passos: o trilho de etapas no topo da conversa de qualquer agente que trabalha por passos. Não sabe de card nem de agente:
-// quem usa dá os passos, a situação e o rótulo dela. Tudo que chega entra escapado. Estilo em passos-trilho.css.
-// Entrada: { passos: [{ id, nome, estado: 'feita'|'agora'|'falta', ms?, link?: { chave, texto } }], situacao: 'trabalhando'|'voce'|'travou'|'pronto'|null,
-//   rotulo, aberto, onde?: string | { frase, dica }, linkAberto?, id? }. Passo de outro estado (pulado) fica fora.
-// A peça deixa quatro encaixes para o que é de quem usa: `lado` (nível, links), `extra` (abaixo da linha), `lista` (dentro da lista, depois dos passos) e `pe` (rodapé da lista).
+// Steps: the stage trail at the top of the conversation of any agent working by steps. Knows nothing of card or agent:
+// whoever uses gives the steps, the situation and its label. Everything arriving enters escaped. Style in passos-trilho.css.
+// Input: { passos: [{ id, nome, estado: 'feita'|'agora'|'falta', ms?, link?: { chave, texto } }], situacao: 'trabalhando'|'voce'|'travou'|'pronto'|null,
+//   rotulo, aberto, onde?: string | { frase, dica }, linkAberto?, id? }. A step of another state (skipped) stays out.
+// The piece leaves four slots for what belongs to the user: `lado` (level, links), `extra` (below the line), `lista` (inside the list, after steps) and `pe` (list footer).
 import { tx, txHtml } from './idioma.mjs';
 import { escapar } from './personagens.mjs';
 
@@ -23,8 +23,8 @@ const comTempo = (p) => Number.isFinite(p.ms) && p.ms >= 0;
 const idDe = (e) => (typeof e?.id === 'string' && e.id ? e.id : 'passos');
 const ondeDe = (onde) => (typeof onde === 'string' && onde.trim() ? { frase: tx`Em ${onde}`, dica: '' } : typeof onde?.frase === 'string' && onde.frase ? { frase: onde.frase, dica: typeof onde.dica === 'string' ? onde.dica : '' } : null);
 
-// O que fica dentro do botão: os passos, um traço igual entre cada dois, e a situação em texto embaixo do nome do passo atual
-// (ou como último item, "Pronto", quando não há passo atual): a cor nunca vai sozinha.
+// What goes inside the button: the steps, an equal dash between each two, and the situation in text below the current step name
+// (or as last item, "Ready", when there is no current step): color never goes alone.
 export function trilhoHtml(passos, { situacao, rotulo } = {}) {
   const lista = validos(passos), comTexto = rotulo && situacao !== 'trabalhando';
   const itens = lista.map((p) => {
@@ -35,7 +35,7 @@ export function trilhoHtml(passos, { situacao, rotulo } = {}) {
   if (rotulo && !lista.some((p) => p.estado === 'agora')) itens.push({ estado: 'feita', html: `<span class="ps-passo ps-fim"><span class="ps-txt">${escapar(rotulo)}</span></span>` });
   return `<span class="ps-trilho">${itens.map((x, i) => (i ? `<span class="ps-traco ${itens[i - 1].estado}" aria-hidden="true"></span>` : '') + x.html).join('')}</span>`;
 }
-// A lista vertical de baixo: tempo por passo (só com `ms`), o link de cada passo e a situação ao lado do passo atual.
+// The vertical list below: time per step (only with `ms`), each step's link and the situation beside the current step.
 export function itensHtml(passos, { rotulo, linkAberto = null } = {}) {
   const lista = validos(passos), item = (p) => {
     const link = p.link && typeof p.link.chave === 'string' && typeof p.link.texto === 'string' && p.link.texto
@@ -70,9 +70,9 @@ export function passosHtml(e) {
     + `<div class="ps-lista${p.aberto ? ' on' : ''}" id="${i}-lista"><div class="ps-lista-dentro"><div class="ps-lista-itens">${p.itens}</div><div class="ps-lista-extra" data-encaixe="lista"></div><div class="ps-pe"><span class="ps-pe-onde">${p.onde}</span><span class="ps-pe-acao" data-encaixe="pe"></span></div></div></div></div>`;
 }
 
-// Põe a peça na `raiz` e a mantém: a repintura só troca o que mudou, então a lista e o nível continuam como estão, o foco
-// fica no mesmo botão, a respiração do ponto não recomeça e a altura da faixa fechada não muda. `ganchos`: aoAlternar(aberto),
-// aoLink(chave, botao). Retorna o nó de cada encaixe: { lado, extra, lista, pe }, ou null sem passos.
+// Puts the piece on `raiz` and keeps it: repaint only swaps what changed, so list and level stay as they are, focus
+// stays on the same button, the dot's breathing does not restart and the closed strip height does not change. `ganchos`: aoAlternar(aberto),
+// aoLink(chave, botao). Returns each slot's node: { lado, extra, lista, pe }, or null without steps.
 const estados = new WeakMap();
 export function montarPassos(raiz, e, ganchos = {}) {
   if (!validos(e?.passos).length) { raiz.replaceChildren(); estados.delete(raiz); return null; }
@@ -87,8 +87,8 @@ export function montarPassos(raiz, e, ganchos = {}) {
       if (l && raiz.contains(l)) estados.get(raiz).ganchos.aoLink?.(l.dataset.link, l);
       else if (a && raiz.contains(a)) estados.get(raiz).ganchos.aoAlternar?.(a.getAttribute('aria-expanded') !== 'true');
     });
-    // O clique de mouse no trilho não leva o foco para ele: com o botão focado, qualquer tecla depois (o atalho do print, um
-    // Shift) acendia o anel de teclado em volta da fileira toda. Pelo teclado o foco chega com Tab, e Enter abre como antes.
+    // The mouse click on the trail does not take focus to it: with the button focused, any key after (the print shortcut, a
+    // Shift) lit the keyboard ring around the whole row. By keyboard, focus arrives with Tab, and Enter opens as before.
     raiz.addEventListener('mousedown', (ev) => { if (ev.button === 0 && ev.target.closest('.ps-abre') && raiz.contains(ev.target)) ev.preventDefault(); });
     raiz.addEventListener('keydown', (ev) => {
       const ps = raiz.querySelector('.ps-lista.on');

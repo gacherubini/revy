@@ -1,9 +1,9 @@
-// Inglês do que o servidor grava na conversa: o nome dos passos e as linhas do card. O dado continua em português (a tela
-// procura a frase nele para saber o ícone, a cor e o que já terminou); a tradução é só na hora de desenhar (txDado, idioma.mjs).
+// English of what the server writes in the conversation: step names and card lines. The data stays in Portuguese (the screen
+// looks up the sentence in it to know icon, color and what finished); translation is only at drawing time (txDado, idioma.mjs).
 import pedidos from './en-pedidos.mjs';
 
-// As perguntas que o próprio painel faz no card, e as opções delas. À parte porque a pergunta de um agente passa como ele a escreveu:
-// ela não pode casar com os padrões de passo daqui de baixo. A pergunta e o rótulo são a chave da resposta gravada: nunca mudam no banco.
+// The questions the dashboard itself asks on the card, and their options. Apart because an agent's question passes as written:
+// it cannot match the step patterns below. Question and label are the key of the stored answer: never change in the database.
 export const perguntas = {
   "Em qual repo é este pedido?": "Which repo is this request for?",
   "Criar o repo privado {0}": "Create the private repo {0}",
@@ -17,13 +17,13 @@ export const perguntas = {
   "Volto ao plano antigo e desfaço o trabalho.": "I go back to the old plan and undo the work.",
 };
 
-// As palavras do painel que entram no meio de uma linha do card, onde a tradução tem {0*}: a lista ("banco e login e senha") e o esforço.
+// The dashboard words entering mid card line, where the translation has {0*}: the list ("database and login and password") and effort.
 export const partes = {
   "login e senha": "login and passwords", "permissões": "permissions", "banco": "the database", "uma parte sensível do projeto": "a sensitive part of the project",
   "Sem raciocínio": "no reasoning", "Mínimo": "minimal", "Baixo": "low", "Médio": "medium", "Muito alto": "very high", "Alto": "high", "Máximo": "maximum",
 };
 
-// As marcas do painel dentro do pedido de um card (site/servidor/tarefas-do-chat.mjs), cada uma numa linha só dela.
+// The dashboard marks inside a card request (site/servidor/tarefas-do-chat.mjs), each on its own line.
 export const marcas = {
   "[O título acima e este resumo são do chat, que os escreveu com as palavras dele. Se não baterem com a mensagem abaixo, vale a mensagem.]": "[The title above and this summary come from the chat, in its own words. If they don't match the message below, the message counts.]",
   "[O título acima é o resumo do chat, que os escreveu com as palavras dele. Se não baterem com a mensagem abaixo, vale a mensagem.]": "[The title above is the chat's summary, in its own words. If it doesn't match the message below, the message counts.]",
@@ -31,7 +31,7 @@ export const marcas = {
   "[O pedido da rotina que abriu esta tarefa, como está gravado:]": "[The request of the routine that opened this task, as saved:]",
 };
 
-// O que o painel escreve dentro de uma resposta, num parágrafo só dele. Fica em português na conversa: o código o procura pelo texto.
+// What the dashboard writes inside a reply, in a paragraph of its own. Stays in Portuguese in the conversation: code looks it up by text.
 export const notas = {
   "_Parado a pedido._": "_Stopped at your request._",
   "_Parado a pedido. O que já estava feito ficou salvo num commit na branch `{0}`; a próxima mensagem continua dali e junta tudo._": "_Stopped at your request. What was already done is saved in a commit on branch `{0}`; the next message continues from there and merges everything._",
@@ -44,8 +44,8 @@ export const notas = {
   "O painel ficou fora do ar por muito tempo.": "The dashboard was offline for too long.",
 };
 
-// O aviso de limite da assinatura (ops/claude-code/fluxo.mjs > fraseDoLimite). Vai aqui, e não no dicionário, porque a data
-// dentro dele também muda de língua. Serve ao servidor (idioma.mjs) e à tela (a pergunta já gravada com o motivo).
+// The subscription limit notice (ops/claude-code/fluxo.mjs > fraseDoLimite). Goes here, not in the dictionary, because the date
+// inside also changes language. Serves the server (idioma.mjs) and screen (the question already written with the reason).
 const LIMITES = { 'de 5 horas': '5-hour', semanal: 'weekly', 'semanal do Opus': 'weekly Opus', 'semanal do Sonnet': 'weekly Sonnet', 'de uso': 'usage' };
 const MESES = { jan: 'Jan', fev: 'Feb', mar: 'Mar', abr: 'Apr', mai: 'May', jun: 'Jun', jul: 'Jul', ago: 'Aug', set: 'Sep', out: 'Oct', nov: 'Nov', dez: 'Dec' };
 const AVISO_DE_LIMITE = new RegExp(`^O Claude bateu o limite (${Object.keys(LIMITES).join('|')}) (?:da conta (.+?)|da assinatura)\\.(?: Volta em (\\d{1,2}) (${Object.keys(MESES).join('|')}), (\\d{1,2})h(\\d\\d)?\\.)? Até lá, troque (?:a conta ou )?o modelo da conversa\\.$`);
@@ -113,7 +113,7 @@ export default {
   "Usando a skill {0}": "Using the skill {0}",
   "Perguntei ao {0}": "Asked {0}",
   "Não consegui perguntar ao {0}": "Couldn't ask {0}",
-  // O comando de shell em frase de gente (resumo-comando.mjs).
+  // The shell command as a human sentence (resumo-comando.mjs).
   "Atualizando do GitHub": "Updating from GitHub",
   "Baixando o repositório": "Downloading the repository",
   "Chamando um endereço": "Calling an address",
@@ -133,7 +133,7 @@ export default {
   "Rodando testes de tela": "Running screen tests",
   "Rodando um script": "Running a script",
   "Usando o git": "Using git",
-  // A fase e as linhas do card (ops/esteira/voz.mjs e no-ar.mjs).
+  // The card phase and lines (ops/esteira/voz.mjs and no-ar.mjs).
   "Guardando o que mudou": "Saving what changed",
   "Rodando os testes": "Running the tests",
   "Abrindo a PR": "Opening the PR",
@@ -190,7 +190,7 @@ export default {
   "Não subiu: {0}. O que estava no ar continua.": "It didn't go live: {0}. The previous version is still running.",
   "Subiu, mas o {0} não voltou.": "It went live, but {0} didn't come back.",
   "Está no ar.": "It's live.",
-  // A colheita da semana, no sino (ops/empresa/colheita.mjs).
+  // The week's harvest, in the bell (ops/empresa/colheita.mjs).
   "recusa de \"sim\"": "request refused",
   "recusas de \"sim\"": "requests refused",
   "recusa na fila": "proposal refused",

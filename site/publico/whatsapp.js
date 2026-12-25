@@ -1,4 +1,4 @@
-// Página do WhatsApp: sonda o estado a cada 5 s e redesenha. Todo texto do servidor entra por textContent.
+// WhatsApp page: polls state every 5 s and redraws. All server text enters by textContent.
 const PERIODO_MS = 5000;
 const $ = id => document.getElementById(id);
 let rodada = 0;
@@ -11,7 +11,7 @@ function quando(valor) {
   return Number.isNaN(d.getTime()) ? '' : d.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
 }
 
-// O que só quem instalou usa (variável, comando) fica recolhido em "Detalhes"; a frase de cima é para o dono.
+// What only the installer uses (variable, command) is collapsed in "Details"; the top sentence is for the owner.
 function dica(partes) {
   const dom = $('zap-dica');
   dom.replaceChildren();
@@ -85,12 +85,12 @@ function desenhar(estado) {
   desenharPedidos(estado?.pedido, { lido: Boolean(estado?.pedido) });
 }
 
-// O QR pode trocar entre o estado e a imagem (404 por um instante): some a imagem quebrada até a próxima sonda.
+// The QR may switch between state and image (404 for an instant): the broken image vanishes until next poll.
 $('zap-qr').addEventListener('error', () => $('zap-qr').classList.add('falhou'));
 $('zap-qr').addEventListener('load', () => $('zap-qr').classList.remove('falhou'));
 
 async function atualizar() {
-  if (sondando) return; // resposta lenta não se sobrepõe à próxima sonda
+  if (sondando) return; // a slow response does not overlap the next poll
   sondando = true;
   try {
     const r = await fetch('/api/whatsapp/estado', { cache: 'no-store' });

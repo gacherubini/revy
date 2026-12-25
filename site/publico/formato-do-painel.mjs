@@ -1,11 +1,11 @@
-// As marcas do pedido que o painel manda ao agente no lugar da mensagem do dono (comFormatoDoPainel, em
-// site/servidor/apresentacao.mjs). Ficam aqui porque o navegador também precisa delas: o que aparece como fala do dono
-// nunca mostra a instrução do painel.
+// The request marks the dashboard sends the agent in place of the owner's message (comFormatoDoPainel, in
+// site/servidor/apresentacao.mjs). They are here because the browser needs them too: what appears as owner speech
+// never shows the dashboard instruction.
 export const MARCA_DO_PAINEL = '[Instrução do painel, não é do dono]';
 export const MARCA_DO_DONO = '[Mensagem do dono]';
 
-// O texto do dono dentro do pedido montado por comFormatoDoPainel; qualquer outro texto volta como veio.
-// A primeira marca do dono é a que vale: a instrução do painel não a contém, e o texto do dono pode contê-la.
+// The owner text inside the request built by comFormatoDoPainel; any other text returns as it came.
+// The first owner mark counts: the dashboard instruction does not contain it, and the owner's text may.
 export function semFormatoDoPainel(texto) {
   if (typeof texto !== 'string' || !texto.startsWith(`${MARCA_DO_PAINEL}\n`)) return texto;
   const separador = `\n\n${MARCA_DO_DONO}\n`;

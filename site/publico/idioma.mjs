@@ -1,6 +1,6 @@
-// Idioma do painel. O português do código é a chave: tx('Salvar') procura "Salvar" em idiomas/en.mjs e, sem tradução, mostra
-// o português. Com valores, tx`Faltam ${n} dias` procura "Faltam {0} dias". Quem decide o idioma é o servidor
-// (site/servidor/idioma.mjs), que o escreve no <html lang>; aqui só se lê, para a página inteira sair num idioma só.
+// Dashboard language. The code's Portuguese is the key: tx('Salvar') looks up "Salvar" in idiomas/en.mjs and, without translation, shows
+// the Portuguese. With values, tx`Faltam ${n} dias` looks up "Faltam {0} dias". The server decides the language
+// (site/servidor/idioma.mjs), which writes it on <html lang>; here it is only read, so the whole page goes out in one language.
 export const IDIOMAS = Object.freeze({ pt: 'Português', en: 'English' });
 export const LOCALES = Object.freeze({ pt: 'pt-BR', en: 'en-US' });
 
@@ -11,7 +11,7 @@ export function traduzirCom(textos, partes, ...valores) {
 }
 
 const ATRIBUTOS = /(\s(?:aria-label|aria-roledescription|title|placeholder|alt|data-dica)=")([^"]+)(")/g;
-// Os trechos de texto e os atributos que a pessoa lê, um por um. Script, estilo, desenho e comentário ficam como estão.
+// The text pieces and attributes the person reads, one by one. Script, style, drawing and comment stay as they are.
 export function trocarTextosDoHtml(html, trocar) {
   const troca = (s) => { const [, antes, meio, depois] = /^(\s*)([\s\S]*?)(\s*)$/.exec(s); return /\p{L}/u.test(meio) ? antes + trocar(meio.replace(/\s+/g, ' ')) + depois : s; };
   return html.split(/(<script\b[\s\S]*?<\/script>|<style\b[\s\S]*?<\/style>|<!--[\s\S]*?-->|<[^>]+>)/g)
@@ -20,19 +20,19 @@ export function trocarTextosDoHtml(html, trocar) {
 
 export const idioma = globalThis.document?.documentElement?.lang?.startsWith('en') ? 'en' : 'pt';
 export const locale = LOCALES[idioma];
-// Os três juntos: em fila, cada um custava uma ida e volta até o servidor, e a página inteira espera por eles.
+// All three together: in line, each cost a round trip to the server, and the whole page waits for them.
 const [textos, frasesDoAgente, pedidos] = idioma === 'en'
   ? await Promise.all([import('/idiomas/en.mjs').then((m) => m.default), import('/idiomas/en-agente.mjs'), import('/idiomas/en-pedidos.mjs')])
   : [null, null, null];
 export const tx = (partes, ...valores) => traduzirCom(textos, partes, ...valores);
 
-// O dia que o servidor escreveu em português dentro de uma frase ("25/12", "25/12, 11:15"), na ordem do inglês. Só o valor que é a
-// data inteira muda: o resto é texto de alguém.
+// The day the server wrote in Portuguese inside a sentence ("25/12", "25/12, 11:15"), in English order. Only a value that is the
+// whole date changes: the rest is someone's text.
 export const diaEmIngles = (v) => (typeof v === 'string' ? v.replace(/^(0[1-9]|[12]\d|3[01])\/(0[1-9]|1[0-2])(?=$|, \d{2}:\d{2}$)/, '$2/$1') : v);
 
-// A frase que o servidor já gravou pronta (nome do passo, linha do card): a inteira, ou a que tem um valor no meio
-// ("O teste achou 3 problemas."). O que não está em idiomas/en-agente.mjs passa como está: pode ser fala do agente.
-// {0*} na tradução: o valor é feito de palavras do painel (`partes`), e elas também mudam de língua.
+// The sentence the server already wrote ready (step name, card line): the whole, or one with a value in the middle
+// ("O teste achou 3 problemas."). What is not in idiomas/en-agente.mjs passes as is: it may be agent speech.
+// {0*} in the translation: the value is made of dashboard words (`partes`), and they also change language.
 export function criarTxDado(frases, partes = {}) {
   const emPartes = (v) => Object.entries(partes).reduce((s, [pt, outro]) => s.replace(pt, () => outro), v).replaceAll(' e ', ' and ');
   const padroes = Object.keys(frases ?? {}).filter((c) => c.includes('{')).sort((a, b) => b.length - a.length)
@@ -45,21 +45,21 @@ export function criarTxDado(frases, partes = {}) {
   };
 }
 export const txDado = criarTxDado(frasesDoAgente?.default, frasesDoAgente?.partes);
-// O motivo gravado no pé de uma pergunta sem resposta: o aviso de limite pode ter sido gravado em português.
+// The reason written at the foot of an unanswered question: the limit notice may have been written in Portuguese.
 export const txMotivo = (m) => frasesDoAgente?.limiteEmIngles(m) ?? m;
-// Só as perguntas que o painel faz no card (e as opções delas): a do agente passa como ele a escreveu. O valor que volta na resposta
-// é sempre o gravado.
+// Only the questions the dashboard asks on the card (and their options): the agent's passes as written. The value returning in the answer
+// is always the stored one.
 export const txPergunta = criarTxDado(frasesDoAgente?.perguntas);
-// A resposta com as notas do painel ("_Parado a pedido._") no idioma da tela, parágrafo por parágrafo; a fala do agente não muda.
+// The reply with dashboard notes ("_Parado a pedido._") in the screen language, paragraph by paragraph; agent speech does not change.
 const umaNota = criarTxDado(frasesDoAgente?.notas);
 export const comNotas = (texto) => (frasesDoAgente && typeof texto === 'string' ? texto.split('\n\n').map(umaNota).join('\n\n') : texto);
-// O pedido inteiro de um card: só as linhas que são marca do painel ("[A mensagem do dono…:]") mudam; a fala dele vem citada com ">".
+// A card's whole request: only the lines that are dashboard marks ("[The owner's message…:]") change; their speech comes quoted with ">".
 export const comMarcas = (texto) => (frasesDoAgente && typeof texto === 'string' ? texto.split('\n').map((l) => frasesDoAgente.marcas[l] ?? l).join('\n') : texto);
-// O valor de uma linha do pedido de aprovação: só a data escrita por nós muda; o resto é da pessoa.
+// A value of an approval request line: only the date written by us changes; the rest is the person's.
 export const txData = pedidos ? pedidos.dataDoPedido : (v) => v;
 
-// Para um trecho de HTML: traduz só as frases dentro dele, com os buracos no lugar ("Apagar {0}"), e depois põe os valores.
-// O que entra pelos valores não é traduzido: é dado, ou já veio traduzido.
+// For an HTML piece: translates only the sentences inside it, with the holes in place ("Delete {0}"), then puts the values.
+// What enters by values is not translated: it is data, or already came translated.
 const montados = new Map();
 export function txHtml(partes, ...valores) {
   const chave = typeof partes === 'string' ? partes : partes.reduce((s, p, i) => `${s}{${i - 1}}${p}`);
@@ -71,8 +71,8 @@ export function txHtml(partes, ...valores) {
   return valores.length ? frase.replace(/\{(\d+)\}/g, (m, i) => (i < valores.length ? String(valores[i]) : m)) : frase;
 }
 
-// O service worker guarda páginas e dados no idioma antigo: apaga tudo antes de recarregar.
+// The service worker keeps pages and data in the old language: erases all before reloading.
 export async function recarregarNoIdioma() {
-  try { for (const nome of await caches.keys()) await caches.delete(nome); } catch { /* sem service worker */ }
+  try { for (const nome of await caches.keys()) await caches.delete(nome); } catch { /* without service worker */ }
   location.reload();
 }

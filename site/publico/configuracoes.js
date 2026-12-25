@@ -1,6 +1,6 @@
-// Configurações: um assistente, um passo por vez (Claude, OpenCode, Composio, GitHub e, opcionais, Telegram e WhatsApp),
-// e o Resumo em lista depois. Cada passo usa a rota que já existe para aquilo; o que está ligado vem de
-// GET /api/configuracoes. Abre pelo menu da pessoa; `#<passo>` abre direto num passo e `#resumo` na lista.
+// Settings: a wizard, one step at a time (Claude, OpenCode, Composio, GitHub and, optional, Telegram and WhatsApp),
+// and the list Summary after. Each step uses the route that already exists for it; what is connected comes from
+// GET /api/configuracoes. Opens from the person menu; `#<step>` opens directly on a step and `#resumo` on the list.
 import { tx, txHtml } from './idioma.mjs';
 import { lerJson } from './resposta.mjs';
 import { logoDe } from '/marcas.mjs';
@@ -44,7 +44,7 @@ const st = {
 let atual = 0, vista = 'wiz';
 const extra = () => ({ telegram: pareado(tg?.estado()) ? 'pareado' : '', whatsapp: zap?.situacao?.() ?? null, apps: st.apps.size });
 const pronto = (k) => prontoDe(k, st.cfg ?? {}, extra());
-// Passo que não conta (o painel não usa o Claude, ou não há o `gh` aqui) não segura o Continuar.
+// A step that does not count (the dashboard does not use Claude, or there is no `gh` here) does not hold Continue.
 const feito = (k) => pronto(k) || (OBRIGATORIOS.includes(k) && !contaNoPlacar(k, st.cfg ?? {}));
 
 const ic = { sai: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>' };
@@ -56,8 +56,8 @@ const espera = (txt) => `<p class="cx-espera"><span class="cx-anel" aria-hidden=
 const erro = () => (st.erro ? `<p class="cx-erro" role="alert">${esc(st.erro)}</p>` : '');
 const btn = (a, txt, cls = 'acao', extraAttr = '') => `<button type="button" class="${cls}" data-a="${a}"${extraAttr}>${txt}</button>`;
 const etiqueta = txHtml('<span class="cx-etiqueta">Opcional · pode fazer depois</span>');
-// Dentro do app de desktop (modo local): o preparo do Desenvolvedor que só o app faz (baixar o GitHub CLI e o navegador
-// dos testes) abre a tela dele. No navegador comum não há a ponte e nada disso aparece.
+// Inside the desktop app (local mode): the Developer preparation only the app does (download GitHub CLI and the test
+// browser) opens its screen. In a common browser there is no bridge and none of this shows.
 const noApp = () => Boolean(st.cfg?.desktop && window.revyApp?.prepararDesenvolvedor);
 const devNoApp = () => (noApp() ? txHtml`<p class="cx-dica">O navegador que o Desenvolvedor usa para testar as telas se baixa no app.</p><div>${btn('dev-app', tx('Preparar o Desenvolvedor'), 'acao')}</div>` : '');
 const avisoOk = () => (st.aviso ? `<p class="cx-aviso-ok" role="status">${esc(st.aviso)}</p>` : '');
@@ -108,8 +108,8 @@ const CORPO = {
       + `<form class="passo-form" data-f="composio">${campo('chave-composio', tx('Chave da Composio'), 'ck_…')}<button class="primary-button passo-ligar" type="submit"${st.espera ? ' disabled' : ''}>${st.espera ? tx('Conferindo…') : tx('Conferir e ligar')}</button>${erro()}</form>`
       + (st.cfg.composio.ligada ? `<div>${btn('cp-manter', tx('Manter a chave atual'), 'acao fantasma')}</div>` : '');
   },
-  // Dois acessos à mesma conta, cada um numa linha com o seu estado e o seu botão (configuracoes-modelo.mjs, partesDoGithub):
-  // o `gh` do Desenvolvedor pelo código de aparelho e a conta GitHub da Composio, pelo mesmo diálogo de Conexões.
+  // Two accesses to the same account, each on a line with its state and button (configuracoes-modelo.mjs, partesDoGithub):
+  // the Developer's `gh` by device code and the Composio GitHub account, by the same dialog as Connections.
   github() {
     const g = st.cfg.github, { dev, agentes } = partesDoGithub(st.cfg);
     const linha = (cor, nome, estado, acao = '', abaixo = '', id = '') => `<li class="cx-conta-li cx-gh"${id ? ` id="${id}"` : ''}><span class="ponto ${cor}"></span><b>${nome}</b>${acao || '<span></span>'}<span class="cx-uso"><span>${estado}</span></span>${abaixo}</li>`;
@@ -138,7 +138,7 @@ const CORPO = {
     return txHtml(`<h2>GitHub</h2><p class="cx-por">A mesma conta do GitHub com dois acessos: o Desenvolvedor mexe no código, os outros agentes só leem e comentam.</p>`)
       + txHtml`<ul class="cx-contas" aria-label="Acessos ao GitHub">${devLinha}${agLinha}</ul>${erro()}${dica}${semConta}${dev === 'fora' ? '' : devNoApp()}`;
   },
-  // O mesmo componente do Configurar de todo agente (telegram-conexao.mjs), sem a casca de painel (configuracoes.css).
+  // The same component as every agent's Settings (telegram-conexao.mjs), without the panel shell (configuracoes.css).
   telegram() {
     const h = txHtml`<h2>Telegram${etiqueta}</h2><p class="cx-por">Fale com a Revy pelo Telegram, num bot só seu.</p>`;
     if (st.tgIndisponivel) return txHtml`${h}<p class="cx-indisponivel">O Telegram não está ligado neste painel.</p>`;
@@ -152,7 +152,7 @@ const CORPO = {
   },
 };
 
-// Um cartão por conexão, todos do mesmo tamanho: o logo, o nome, o estado e o botão.
+// One card per connection, all the same size: logo, name, state and button.
 function linhasDoResumo({ comId = false } = {}) {
   return PASSOS.filter(([k]) => k !== 'fim').map(([k, nome, opcional], i) => {
     const p = pronto(k), cor = p ? 'ok' : !opcional && contaNoPlacar(k, st.cfg) ? 'falta' : 'nada';
@@ -161,10 +161,10 @@ function linhasDoResumo({ comId = false } = {}) {
   }).join('');
 }
 
-// As barras de uso: a largura vai pelo CSSOM (a CSP não deixa atributo style no HTML).
+// The use bars: width goes by CSSOM (the CSP does not allow style attribute in HTML).
 const barras = (raiz) => { for (const i of raiz.querySelectorAll('[data-p]')) i.style.setProperty('--p', `${i.dataset.p}%`); };
 
-// `fundo`: leitura que chegou sozinha (apps, Telegram, WhatsApp). Com alguém digitando no passo, só o placar e a lista mudam.
+// `fundo`: a read that arrived by itself (apps, Telegram, WhatsApp). With someone typing on the step, only the score and list change.
 function pintar({ focar = false, fundo = false } = {}) {
   if (!st.cfg) return;
   const pl = placar(st.cfg);
@@ -176,9 +176,9 @@ function pintar({ focar = false, fundo = false } = {}) {
   const [k] = PASSOS[atual], passo = $('passo');
   if (fundo && passo.contains(document.activeElement) && document.activeElement.matches('input')) return;
   passo.removeAttribute('aria-busy');
-  // O que a pessoa já digitou sobrevive à repintura (um clique em outro botão não apaga a chave colada).
+  // What the person already typed survives the repaint (a click on another button does not erase the pasted key).
   const vals = {}; for (const i of passo.querySelectorAll('input[id]')) vals[i.id] = i.value;
-  // Os cartões vivos saem e voltam inteiros: o foco que estava dentro deles volta junto.
+  // Live cards leave and return whole: the focus inside them returns too.
   const focoVivo = [zap?.elemento, tg?.el].some((el) => el?.contains(document.activeElement)) ? document.activeElement : null;
   if (zap?.elemento.isConnected) zap.elemento.remove();
   if (tg?.el.isConnected) tg.el.remove();
@@ -206,19 +206,19 @@ const ir = (i) => {
   const h = $('passo').querySelector('h2'); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); }
   $('wiz').scrollIntoView({ block: 'nearest' });
 };
-const recarregar = async () => { try { st.cfg = await ler('/api/configuracoes'); csrf = st.cfg.csrf ?? csrf; } catch { /* fica o que tinha */ } };
+const recarregar = async () => { try { st.cfg = await ler('/api/configuracoes'); csrf = st.cfg.csrf ?? csrf; } catch { /* what was there stays */ } };
 const ocupado = async (fn) => { st.erro = ''; st.espera = true; pintar(); try { await fn(); } catch (e) { st.erro = e.message; } finally { st.espera = false; pintar(); } };
 
 // ---------- Claude ----------
 const nomeDaConta = (v) => String(v ?? '').trim().toLowerCase().replace(/[^a-z0-9-]/g, '-').replace(/^-+/, '').slice(0, 31);
-// A aba do login abre no clique (o navegador só deixa abrir ali); o endereço chega depois, da rota.
+// The login tab opens on the click (the browser only lets it open there); the address arrives later, from the route.
 function abaVazia() { const a = window.open('about:blank', '_blank'); if (a) a.opener = null; return a; }
 async function comecarLogin(nome, aba) {
   let r;
   try { r = await api('/api/claude-contas/adicionar', { nome }); } catch (e) { aba?.close(); throw e; }
   st.loginUrl = r.url;
   if (aba && r.url) aba.location.href = r.url;
-  // Sem a aba vazia (o app de desktop não abre about:blank), o link vai direto: o app manda https ao navegador.
+  // Without the empty tab (the desktop app does not open about:blank), the link goes direct: the app sends https to the browser.
   else if (r.url) window.open(r.url, '_blank', 'noopener');
   if (!st.cfg.claude.contas.some((c) => c.nome === nome)) st.cfg.claude.contas.push({ nome, estado: 'expirou', nunca: true, uso: null });
 }
@@ -228,8 +228,8 @@ async function confirmarCodigo(nome, codigo) {
   await recarregar();
 }
 
-// O login que termina sozinho (no PC da pessoa o navegador alcança o CLI e não há código): a tela espera e segue.
-// Cada login aberto ganha uma vez; cancelar, confirmar o código ou abrir outro login para a espera anterior.
+// A login that finishes alone (on the person's PC the browser reaches the CLI and there is no code): the screen waits and goes on.
+// Each opened login takes one turn; cancel, confirm the code or opening another login stops the previous wait.
 let vezDoLogin = 0;
 function esperarSozinho(nome) {
   const vez = ++vezDoLogin;
@@ -257,7 +257,7 @@ async function esperarGithub() {
 }
 
 // ---------- Telegram ----------
-// Sem bot, o passo já abre no BotFather; o nome sugerido leva o primeiro nome do dono (botSugerido).
+// Without bot, the step already opens at BotFather; the suggested name takes the owner's first name (botSugerido).
 const tg = montarTelegram({
   id: 'revy', nomeAgente: tx('Revy'), aviso: mostrarAviso, abrirPassos: true,
   esconder: () => { st.tgIndisponivel = true; pintar({ fundo: true }); },
@@ -265,17 +265,17 @@ const tg = montarTelegram({
   sugestao: (e) => botSugerido({ agente: e.sugestao?.nome || tx('Revy'), dono: st.dono, usuario: e.sugestao?.usuario || '' }),
 });
 
-// ---------- apps da Composio ----------
+// ---------- Composio apps ----------
 async function lerApps() {
   try {
     const e = await ler('/api/estado');
     const { itens, soApps } = separarConexoes(e.conexoes ?? []);
     st.apps = new Set([...itens.map((f) => f.toolkit), ...soApps.map((f) => f.toolkit ?? f.id)].filter((id) => SUGESTOES.some((s) => s.id === id)));
-  } catch { /* sem a lista: os botões seguem como Conectar */ }
+  } catch { /* without the list: the buttons stay as Connect */ }
   pintar({ fundo: true });
 }
 const dialogo = $('ligar');
-// Ligou um app (a conta GitHub dos agentes também): relê as configurações, que dizem se o GitHub ficou completo.
+// Connected an app (the agents' GitHub account too): rereads the settings, which say whether GitHub is complete.
 const ligar = criarLigarApp({ api, aoLigar: async () => { await recarregar(); await lerApps(); }, embutido: true, aoFechar: () => dialogo.close() });
 dialogo.append(ligar);
 $('fechar-ligar').addEventListener('click', () => dialogo.close());
@@ -316,8 +316,8 @@ document.addEventListener('click', async (e) => {
     case 'gh': return ocupado(async () => { const r = await api('/api/configuracoes/github/entrar', {}); st.ghCodigo = r.codigo; st.gh = 'codigo'; esperarGithub(); });
     case 'gh-agentes': if (!dialogo.open) dialogo.showModal(); ligar.ligar({ id: 'github', nome: 'GitHub', marca: '/marcas/composio/github.svg' }); return;
     case 'dev-app': window.revyApp?.prepararDesenvolvedor?.(); return;
-    case 'gh-abriu': st.ghAbriu = true; setTimeout(pintar, 0); return; // o link abre a aba; a espera já corre desde o código
-    case 'copiar': try { navigator.clipboard.writeText(b.dataset.v).catch(() => {}); } catch { /* sem área de transferência */ } b.textContent = tx('Copiado'); setTimeout(() => { if (b.isConnected) b.textContent = tx('Copiar'); }, 1500); return;
+    case 'gh-abriu': st.ghAbriu = true; setTimeout(pintar, 0); return; // the link opens the tab; the wait already runs since the code
+    case 'copiar': try { navigator.clipboard.writeText(b.dataset.v).catch(() => {}); } catch { /* no clipboard */ } b.textContent = tx('Copiado'); setTimeout(() => { if (b.isConnected) b.textContent = tx('Copiar'); }, 1500); return;
     default: return;
   }
   pintar();
@@ -338,8 +338,8 @@ document.addEventListener('submit', (e) => {
   });
 });
 
-// `#resumo` abre a lista; `#<passo>` abre o assistente naquele passo; sem nada, o primeiro obrigatório que falta.
-// `?passo=<passo>` (o aviso do sino e o do chat) vale como `#<passo>` e sai do endereço.
+// `#resumo` opens the list; `#<step>` opens the wizard at that step; without anything, the first missing required one.
+// `?passo=<step>` (the bell notice and chat one) counts as `#<step>` and leaves the address.
 function deHash() {
   const pedido = new URLSearchParams(location.search), doLink = pedido.get('passo');
   if (doLink !== null) { pedido.delete('passo'); history.replaceState(null, '', location.pathname + (pedido.size ? `?${pedido}` : '') + (PASSOS.some(([k]) => k === doLink) ? `#${doLink}` : location.hash)); }
@@ -363,9 +363,9 @@ try {
   throw e;
 }
 deHash();
-// O que demora (rede de fora) chega depois e repinta: os apps da Composio, o Telegram e o WhatsApp.
+// What takes long (outside network) arrives later and repaints: Composio apps, Telegram and WhatsApp.
 if (st.cfg.composio.ligada) lerApps();
 tg.carregar();
 zap.atualizar().catch(() => {}).finally(() => { st.zapLido = true; pintar({ fundo: true }); });
-// Login feito em outra aba (Claude, apps): ao voltar, lê de novo.
+// Login done in another tab (Claude, apps): on returning, reads again.
 document.addEventListener('visibilitychange', async () => { if (document.visibilityState === 'visible' && st.cfg) { await recarregar(); if (st.cfg.composio.ligada) lerApps(); else pintar({ fundo: true }); } });

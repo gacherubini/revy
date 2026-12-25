@@ -1,4 +1,4 @@
-// Tela Novo agente: o personagem grande à esquerda e, à direita, dois passos na mesma grade (personagem e trabalho; contas e raciocínio).
+// New agent screen: the big character on the left and, on the right, two steps on the same grid (character and work; accounts and reasoning).
 import { locale, tx } from './idioma.mjs';
 import { NOMES_DOS_PERSONAGENS, avisoDoModelo, dadosDoNovo, inicialDoModelo, limiteInstrucoes, moldesDoNovo, nomeDoTipo, pastilhaDaConta, primeiraFrase, textoDoMolde } from '/agente-form.mjs';
 import { escapar, mostrarPersonagem } from '/personagens.mjs';
@@ -16,13 +16,13 @@ try { opcoes = await esperarTela(() => pegar('/api/agentes/opcoes')); } catch (e
   throw e;
 }
 
-// A Revy é sempre o agente principal e não entra; o que vem marcado (ideias) abre a fila.
+// Revy is always the main agent and does not go in; the one already marked (ideias) opens the queue.
 const elenco = opcoes.personagens.filter((p) => p !== 'revy').sort((a, b) => (b === 'ideias') - (a === 'ideias')), moldes = moldesDoNovo(opcoes), passos = [...document.querySelectorAll('.an-passo')];
 const X = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
 const rosto = (p) => `<img class="an-rosto cor-${escapar(p)}" src="/personagens/${escapar(p)}-rosto.png" alt="">`;
 const conta = (id) => opcoes.contas.find((c) => c.id === id);
 
-// A IA é da conversa, não do agente: a lista e o que vem marcado saem do seletor do chat para o tipo dele.
+// The AI belongs to the conversation, not the agent: the list and what is marked come from the chat selector for its type.
 const seletor = (molde) => opcoes.seletores[molde?.tipo ?? 'comum'];
 const versaoDe = (m) => m?.versaoPadrao ?? m?.versoes?.[0]?.ref ?? null;
 function iaPadrao(molde) {
@@ -31,7 +31,7 @@ function iaPadrao(molde) {
 }
 const vazio = () => ({ passo: 0, personagem: elenco.includes('ideias') ? 'ideias' : elenco[0], nome: '', texto: '', contas: [], aprende: true, molde: null, ...iaPadrao(null) });
 
-// Ir a Conexões no meio não perde o que foi escrito: o rascunho volta uma vez, nesta aba.
+// Going to Connections midway does not lose what was written: the draft returns once, in this tab.
 const RASCUNHO = 'revy:agente-novo';
 function rascunho() {
   try {
@@ -50,7 +50,7 @@ const radio = (valor, rotulo, dentro, extra = '') => `<button type="button" role
 
 $('elenco').innerHTML = elenco.map((p) => radio(p, NOMES_DOS_PERSONAGENS[p] ?? p, rosto(p))).join('');
 $('moldes-abrir').hidden = !moldes.length;
-// O desenho grande já vem pedido quando o ponteiro ou o foco chega no rosto: no clique ele costuma estar pronto.
+// The big drawing is already requested when the pointer or focus reaches the face: by click time it is usually ready.
 for (const sinal of ['pointerover', 'focusin']) $('elenco').addEventListener(sinal, (ev) => { const p = ev.target.closest('button')?.dataset.v; if (p) new Image().src = `/personagens/${p}.png`; });
 $('moldes').innerHTML = moldes.map((m, i) => `<button type="button" class="an-molde" data-m="${i}">${rosto(m.personagem)}${escapar(m.nome)}</button>`).join('');
 
@@ -80,7 +80,7 @@ function pintarIa() {
   $('versoes').hidden = !m?.versoes;
   $('versoes').innerHTML = (m?.versoes ?? []).map((v) => radio(v.ref, '', escapar(v.nome))).join('');
   marcar('versoes', e.versao);
-  // As barras só são refeitas quando a lista muda: trocar o esforço anima a cor.
+  // The bars are only redone when the list changes: switching effort animates the color.
   const lista = m?.esforcos ?? [], caixa = $('esforcos');
   if (esforcosDe !== lista.join()) {
     esforcosDe = lista.join();
@@ -112,7 +112,7 @@ function pintar() {
 }
 const irPara = (passo) => { e.passo = passo; pintar(); scrollTo({ top: 0 }); };
 
-// Grupo de opções: clique, setas do teclado e uma parada só no Tab.
+// Option group: click, keyboard arrows and a single Tab stop.
 function grupo(id, aoEscolher) {
   const caixa = $(id);
   const escolher = (b) => {
@@ -142,7 +142,7 @@ $('voltar').addEventListener('click', () => irPara(0));
 $('aprende').addEventListener('click', () => { e.aprende = !e.aprende; pintar(); });
 for (const c of ['nome', 'texto']) $(c).addEventListener('input', () => { e[c] = $(c).value; pintar(); });
 
-// "Melhorar com IA": o texto volta reescrito no próprio campo, com Desfazer. Enquanto espera, o mesmo botão cancela.
+// "Improve with AI": the text returns rewritten in the field itself, with Undo. While waiting, the same button cancels.
 let melhorando = null;
 function esperarIa(pedido) {
   melhorando = pedido;
@@ -193,7 +193,7 @@ $('escolhidas').addEventListener('click', (ev) => {
 });
 document.addEventListener('click', (ev) => {
   if (!ev.target.closest('#conectar, [data-conectar]')) return;
-  try { sessionStorage.setItem(RASCUNHO, JSON.stringify({ ...e, molde: e.molde?.id })); } catch { /* sem armazenamento: só perde o rascunho */ }
+  try { sessionStorage.setItem(RASCUNHO, JSON.stringify({ ...e, molde: e.molde?.id })); } catch { /* no storage: only loses the draft */ }
 });
 
 $('moldes-abrir').addEventListener('click', () => $('dlg-moldes').showModal());
@@ -203,11 +203,11 @@ $('moldes').addEventListener('click', (ev) => {
   const antes = e, escreveu = e.nome.trim() !== (e.molde?.nome ?? '') || e.texto.trim() !== (e.molde ? textoDoMolde(e.molde).trim() : '');
   e = { ...e, ...iaPadrao(m), molde: m, personagem: m.personagem, nome: m.nome, texto: textoDoMolde(m), aprende: m.aprende, contas: inicialDoModelo(m, opcoes).inicial.contas };
   $('dlg-moldes').close(); pintar(); $('nome').focus();
-  // O que a pessoa escreveu não some em silêncio.
+  // What the person wrote does not vanish silently.
   if (escreveu) mostrarAviso(tx('Modelo aplicado.'), { ms: 8000, acao: { texto: tx('Desfazer'), fazer: () => { e = { ...antes, passo: e.passo }; pintar(); $('nome').focus(); } } });
 });
 for (const d of document.querySelectorAll('.an-dlg')) {
-  // Clique fora fecha, mas só se começou e terminou fora (arrastar texto de dentro para fora não conta).
+  // Clicking outside closes, but only if it started and ended outside (dragging text from inside out does not count).
   let desceuFora = false;
   d.addEventListener('pointerdown', (ev) => { desceuFora = ev.target === d; });
   d.addEventListener('click', (ev) => { if ((ev.target === d && desceuFora) || ev.target.closest('[data-fechar]')) d.close(); });

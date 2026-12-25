@@ -1,5 +1,5 @@
-// "Ver os passos" de uma resposta do Monitor (/api/monitor/turno): quanto levou, cada passo no lugar dele no tempo e o que
-// falhou. O servidor só manda nome, tempo e resultado; título e erro entram como texto. Nada aqui reenvia a mensagem.
+// "See the steps" of a Monitor reply (/api/monitor/turno): how long it took, each step in its place in time and what
+// failed. The server only sends name, time and result; title and error enter as text. Nothing here resends the message.
 import { tx } from './idioma.mjs';
 import { ler } from '/ajustes-pecas.mjs';
 import { criarJanela } from '/agente-janelas.mjs';
@@ -10,7 +10,7 @@ export function criarPassos({ agenteDe }) {
   const janela = criarJanela({ id: 'dlg-passos', classe: 'mo-janela' });
   let ids = [], i = 0, vez = 0;
 
-  // Mais de uma vez guardada: anda entre elas, da mais nova para a mais velha.
+  // More than one time stored: moves between them, newest to oldest.
   const outras = () => ids.length > 1 && h('div', { class: 'mo-outras' },
     h('button', { type: 'button', class: 'mo-seta', 'data-anda': '-1', disabled: i === 0, 'aria-label': tx('Mais nova'), onclick: () => andar(-1) }, icone('antes')),
     h('span', null, tx`${i + 1} de ${ids.length}`),
@@ -55,7 +55,7 @@ export function criarPassos({ agenteDe }) {
     await carregar();
     (janela.pe.querySelector(`[data-anda="${n}"]:not([disabled])`) ?? janela.pe.querySelector('[data-anda]:not([disabled])') ?? janela.pe.querySelector('[data-fechar]'))?.focus({ preventScroll: true });
   }
-  // `sobre`: o motivo que a linha clicada já mostra, para a janela abrir com título e sem pular quando a resposta chega.
+  // `sobre`: the reason the clicked line already shows, so the window opens with a title and without jumping when the response arrives.
   return function abrir(lista, sobre = {}) {
     ids = lista; i = 0;
     janela.titulo.textContent = sobre.ultimo?.titulo || (sobre.motivo ? fraseDoMotivo(sobre.motivo) : tx('Ver os passos'));

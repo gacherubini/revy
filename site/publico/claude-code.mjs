@@ -1,25 +1,25 @@
-// Claude Code no seletor do Chat: rota por modelo e a bolinha de estado (logado / login expirou / binário ausente).
+// Claude Code in the Chat selector: route by model and the state dot (signed in / login expired / binary absent).
 import { tx } from './idioma.mjs';
 import { linhaDaJanela } from './limites-formato.mjs';
 import { FUSO } from './fuso.mjs';
 export const CLAUDE_CODE = 'claude-code';
-// O mesmo Claude Code com o DeepSeek do OpenCode Go: sem conta nem login (a chave fica na VPS), então sem bolinha e sem seletor de conta.
+// The same Claude Code with OpenCode Go's DeepSeek: no account or login (the key stays on the VPS), so no dot or account selector.
 export const CLAUDE_CODE_DEEPSEEK = 'claude-code-deepseek';
 export const CLAUDE_CODE_EMBER = 'claude-code-ember';
-// O Claude da assinatura: `claude-code`, ou `claude-code:<versão>` quando a pessoa escolheu Opus, Sonnet, Haiku ou Fable (quais
-// existem e qual vem de fábrica, o servidor diz no item do seletor: versaoDoClaude e versoesDoSeletor em ops/agente/modelo.mjs).
+// The subscription Claude: `claude-code`, or `claude-code:<version>` when the person chose Opus, Sonnet, Haiku or Fable (which
+// exist and which is factory, the server says in the selector item: versaoDoClaude and versoesDoSeletor in ops/agente/modelo.mjs).
 export const usaConta = ref => ref === CLAUDE_CODE || (typeof ref === 'string' && ref.startsWith(`${CLAUDE_CODE}:`));
 export const ehClaudeCode = ref => usaConta(ref) || ref === CLAUDE_CODE_DEEPSEEK || ref === CLAUDE_CODE_EMBER;
-// O item da lista que roda este ref: o Claude é um item só e leva as versões dele.
+// The list item running this ref: Claude is a single item and carries its versions.
 export const acharModelo = (lista, ref) => lista.find(m => m?.ref === ref || m?.versoes?.some(v => v.ref === ref));
 export const rotaDaMensagem = ref => ehClaudeCode(ref) ? '/api/claude-code/mensagem' : '/api/agente/mensagem';
 export const rotaDeCancelar = claudeCode => claudeCode ? '/api/claude-code/cancelar' : '/api/agente/cancelar';
 
-// O Claude Code leva o que o chat do agente leva: texto, anexos, a skill escolhida (sempre chamada, como no gateway), o projeto
-// da conversa e o resumo da conversa que ela continua. Criação, tela e navegador seguem só no gateway.
-// A conta só vai quando as contas estão ligadas (o seletor existe); sem ela o servidor usa a pessoal.
-// `tarefa`: o número da tarefa a que o dono ligou a mensagem (chat-tarefas.mjs).
-// O modelo só vai quando não é o Claude Code de sempre (o servidor assume 'claude-code').
+// Claude Code takes what the agent chat takes: text, attachments, the chosen skill (always called, as on the gateway), the conversation
+// project and the summary of the conversation it continues. Creation, screen and browser stay on the gateway only.
+// The account only goes when accounts are on (the selector exists); without it the server uses the personal one.
+// `tarefa`: the task number the owner tied the message to (chat-tarefas.mjs).
+// The model only goes when it is not the usual Claude Code (the server assumes 'claude-code').
 export const corpoDoClaudeCode = ({ texto, conversa, esforco, conta, anexos, modelo, agente, skill, projeto, resumo, tarefa }) => ({ texto, conversa, ...(tarefa && { tarefa }), ...(agente && { agente }), ...(esforco && { esforco }), ...(conta && { conta }), ...(anexos?.length && { anexos }), ...(skill && { skill, chamada: true }), ...(projeto && { projeto }), ...(resumo && { resumo }), ...(modelo && modelo !== CLAUDE_CODE && { modelo }) });
 
 const ROTULOS = {
@@ -28,7 +28,7 @@ const ROTULOS = {
   ausente: [tx('não instalado'), tx('O Claude não está instalado. Avise quem instalou o Revy Agents.')],
 };
 const SEM_LOGIN = [tx('ainda não entrou'), tx('Entre na sua conta do Claude em Configuração.')];
-// Estado desconhecido ou torto vale "login expirou" (mesma regra do servidor).
+// An unknown or crooked state counts as "login expired" (same rule as the server).
 export function bolinha(estado) {
   const chave = Object.hasOwn(ROTULOS, estado?.estado) ? estado.estado : 'expirou';
   const [rotulo, dica] = chave === 'expirou' && estado?.nunca ? SEM_LOGIN : ROTULOS[chave];
@@ -36,8 +36,8 @@ export function bolinha(estado) {
 }
 export const podeEnviar = estado => estado?.estado === 'logado';
 
-// Uso de uma janela da conta, como o seletor mostra: "5h 34% · renova 21h". No mesmo dia vale a hora;
-// em outro dia, o dia. Leitura com mais de 1 h avisa há quanto tempo foi lida.
+// Use of an account window, as the selector shows: "5h 34% · renews 9pm". Same day, the time counts;
+// another day, the day. A read over 1 h old says how long ago it was read.
 const MESES = [tx('jan'), tx('fev'), tx('mar'), tx('abr'), tx('mai'), tx('jun'), tx('jul'), tx('ago'), tx('set'), tx('out'), tx('nov'), tx('dez')];
 const noFuso = (ms, opcoes) => Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: FUSO, ...opcoes }).formatToParts(new Date(ms)).map((p) => [p.type, p.value]));
 export function textoDoLimite({ janela, lidoEm } = {}, { rotulo = '', agora = Date.now() } = {}) {
@@ -52,8 +52,8 @@ export function textoDoLimite({ janela, lidoEm } = {}, { rotulo = '', agora = Da
   return tx`${rotulo} ${pct}% · renova ${renova}${lido}`;
 }
 
-// Qual conta a conversa usa: escolha à mão > skill > projeto > padrão geral > pessoal. Conta que sumiu do registro
-// é pulada com aviso. A mesma regra de ops/claude-code/contas.mjs (contaEfetiva), aqui para o navegador.
+// Which account the conversation uses: hand choice > skill > project > general default > personal. An account that vanished from the registry
+// is skipped with a notice. The same rule of ops/claude-code/contas.mjs (contaEfetiva), here for the browser.
 const NOME_CONTA = /^[a-z0-9][a-z0-9-]{0,30}$/;
 export function contaDaConversa({ contas, padrao, escolhida, skill, projeto } = {}) {
   const nomes = new Set(['pessoal']);
@@ -65,9 +65,9 @@ export function contaDaConversa({ contas, padrao, escolhida, skill, projeto } = 
   return { conta, aviso: perdida ? tx`A conta ${perdida} não existe mais; usando ${conta}.` : null };
 }
 
-// A conta que já vem com a instalação se chama "pessoal" nos dados; as outras têm o nome que a pessoa deu.
+// The account coming with the installation is called "pessoal" in data; the others have the name the person gave.
 export const nomeDoLogin = (nome) => (nome === 'pessoal' ? tx('pessoal') : nome);
-// O uso da conta como o menu mostra: porcentagem inteira, ou null sem leitura (ou com a janela já renovada depois dela).
+// The account use as the menu shows: whole percentage, or null without read (or with the window already renewed after it).
 export function usoDaConta(conta, agora = Date.now()) {
   const j = conta?.limites?.janelas ?? {}, pct = (w) => linhaDaJanela({ uso: w?.uso, vencida: Number.isFinite(w?.renovaEm) && w.renovaEm <= agora }, agora).usado ?? null;
   return { nome: conta?.nome ?? '', cincoHoras: pct(j.cincoHoras), semana: pct(j.seteDias) };

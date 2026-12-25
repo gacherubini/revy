@@ -1,9 +1,9 @@
-/* O popup de enquadrar a foto (enquadrar.mjs): palco quadrado com a máscara redonda, controle de aproximar e a prévia. */
+/* The photo framing popup (enquadrar.mjs): square stage with the round mask, zoom control and preview. */
 .enquadrar{width:min(400px,calc(100vw - 24px));max-height:calc(100dvh - 24px);box-sizing:border-box;padding:20px 24px 22px;border:1px solid var(--line-forte);border-radius:24px;background:var(--surface);color:var(--ink);font:500 14px/1.45 Manrope,system-ui,sans-serif;overflow:auto}
 .enquadrar[open]{display:grid;gap:14px;justify-items:center}
 .enquadrar::backdrop{background:rgb(0 0 0/.6)}
 .enquadrar h2{justify-self:start;margin:0;font:650 20px/1.3 Sora,Manrope,sans-serif;letter-spacing:-.03em}
-/* A máscara é o recorte redondo: o que fica fora dele aparece apagado, para se ver o que há em volta. */
+/* The mask is the round cut: what is outside it shows dimmed, to see what is around. */
 #enq-palco{display:block;width:min(320px,100%,calc(100dvh - 300px));min-width:200px;aspect-ratio:1;height:auto;border-radius:50%;box-shadow:0 0 0 4px var(--line-forte);cursor:grab;touch-action:none;background:#fff}
 #enq-palco:active{cursor:grabbing}
 #enq-palco:focus-visible{outline:2px solid var(--ink);outline-offset:8px;box-shadow:0 0 0 4px var(--line-forte)}

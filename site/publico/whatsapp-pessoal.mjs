@@ -1,7 +1,7 @@
-// Cartão "WhatsApp" da tela Conexões: o WhatsApp da própria pessoa (não o canal WhatsApp da Revy). Conectar → aviso →
-// QR → "Conectado, final 1234" → quais agentes podem usar (nenhum marcado) → pronto. Só o dono vê; o servidor devolve
-// `disponivel: false` para quem não pode e o cartão não aparece. Com a Composio ligada o cartão mora num diálogo aberto
-// pelo app "WhatsApp" do catálogo (`entrar`); sem ela, fica solto abaixo do primeiro passo.
+// "WhatsApp" card of the Connections screen: the person's own WhatsApp (not Revy's WhatsApp channel). Connect → notice →
+// QR → "Connected, ending 1234" → which agents may use (none checked) → done. Owner only; server returns
+// `disponivel: false` for who cannot and the card does not appear. With Composio on the card lives in a dialog opened
+// by the catalog "WhatsApp" app (`entrar`); without it, stays loose below the first step.
 import { locale, tx } from './idioma.mjs';
 import { avatarHtml, ajustarAvatares } from '/personagens.mjs';
 
@@ -19,7 +19,7 @@ function balao() {
   s.append(p); return s;
 }
 
-// O que cada situação diz na linha de estado; `cor` é só para estado, sempre com o texto junto.
+// What each situation says on the state line; `cor` is only for state, always with the text.
 const SITUACAO = {
   ligada: { cor: 'ok', texto: (f) => tx`Conectado, final ${f}` },
   conectando: { cor: '', texto: () => tx('Conectando…') },
@@ -47,7 +47,7 @@ export function criarWhatsappPessoal({ api, aoMudar = () => {} }) {
   }
 
   function pararEspera() { clearTimeout(espera); espera = null; }
-  // Enquanto o QR está na tela, relê a cada 2 s: o código troca e, lido, vira "Conectado".
+  // While the QR is on screen, rereads every 2 s: the code changes and, read, becomes "Connected".
   function esperarLeitura() {
     pararEspera();
     espera = setTimeout(async () => {
@@ -208,7 +208,7 @@ export function criarWhatsappPessoal({ api, aoMudar = () => {} }) {
     const msg = el('p', erro, 'wpp-erro'); msg.setAttribute('role', 'alert'); if (!erro) msg.hidden = true;
     bloco.replaceChildren(...partes, msg, vivo);
     bloco.dataset.tela = tela;
-    // O foco segue a troca de etapa que a pessoa pediu; a primeira leitura da página não rouba o foco.
+    // Focus follows the step change the person asked; the page's first read does not steal focus.
     if (desenhada !== null && desenhada !== tela) bloco.querySelector('.acao.pri, .acao.perigo, input')?.focus({ preventScroll: true });
     desenhada = tela;
   }
@@ -220,7 +220,7 @@ export function criarWhatsappPessoal({ api, aoMudar = () => {} }) {
     desenhar();
   }
 
-  // O catálogo abre o diálogo por aqui: sem conexão nem mensagens guardadas, vai direto ao aviso, sem um segundo "Conectar".
+  // The catalog opens the dialog through here: without connection nor stored messages, goes straight to notice, without a second "Connect".
   function entrar() {
     if (tela === 'inicio' && estado?.situacao === 'desconectada' && !(estado.mensagens > 0)) tela = 'aviso';
     desenhar();

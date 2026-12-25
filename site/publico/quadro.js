@@ -1,9 +1,9 @@
-// Quadro do Desenvolvedor: os cards de /api/esteira/cards em três raias iguais (mais a dos terminados, sob pedido) (quem age agora), a linha "Também rodando" e a releitura a cada 10 s.
-// Estados e etapas com nome de dono (Plano para aprovar, Fazer...); os ids da esteira ficam só no código.
+// Developer board: cards from /api/esteira/cards in three equal lanes (plus the finished ones, on request) (who acts now), the "Also running" line and the reread every 10 s.
+// States and stages with owner names (Plan to approve, Do...); pipeline ids stay only in code.
 import { locale, tx } from './idioma.mjs';
 import { ondeDoCard, rotuloDaEtapa } from './esteira-conversa.mjs';
 import { pegarRapido } from './pegar-rapido.mjs';
-// Título, repo, conta e motivo (que pode ter saída de comando) são texto de fora: entram sempre por textContent, nunca por innerHTML.
+// Title, repo, account and reason (which may have command output) are outside text: always enter by textContent, never innerHTML.
 const COLUNAS = [
   { id: 'voce', nome: tx('Com você'), vazio: tx('Nada esperando você.') },
   { id: 'trabalhando', nome: tx('Trabalhando'), vazio: tx('Ninguém trabalhando agora.') },
@@ -27,7 +27,7 @@ function desde(valor) {
   return m < 1 ? tx('agora') : m < 60 ? tx`há ${m} min` : m < 1440 ? tx`há ${Math.round(m / 60)} h` : tx`há ${Math.round(m / 1440)} d`;
 }
 
-// Cada card não terminado cai em exatamente uma coluna; estado desconhecido vai para a fila.
+// Each unfinished card falls in exactly one column; unknown state goes to queue.
 function colunaDoCard(c) {
   if (FIM.includes(c.estado)) return null;
   if (c.esperandoVoce === true || COM_VOCE.includes(c.estado)) return 'voce';
@@ -35,7 +35,7 @@ function colunaDoCard(c) {
   return 'fila';
 }
 
-// Linha de estado: { texto, tom, onda }
+// State line: { texto, tom, onda }
 function estadoDoCard(c, coluna) {
   if (coluna === 'feito') return { texto: ESTADO_FIM[c.estado] ?? tx('Terminado'), tom: '' };
   if (coluna === 'voce') {
@@ -65,13 +65,13 @@ function cartao(c, coluna) {
   linha.append(el('span', 'estado-t', est.texto));
   a.append(linha, el('span', 'titulo', c.titulo ?? ''));
   if (c.estado === 'travou' && c.motivo) a.append(el('p', 'motivo', c.motivo));
-  // Card sem repo espera a resposta da pergunta do repo, na conversa dele. O slug dono/repo só na dica.
+  // A card without repo waits for the answer to the repo question, in its conversation. The owner/repo slug only in the tip.
   const onde = ondeDoCard(c), repo = el('span', onde.texto ? 'repo' : 'repo sem-repo', onde.texto ?? tx('Onde: a escolher'));
   if (onde.dica) repo.title = onde.dica;
   const rodape = el('span', 'rodape'), esq = el('span', 'esq');
   esq.append(repo);
   if (Number.isFinite(c.volta) && c.volta > 0) esq.append(el('span', 'volta', tx`volta ${c.volta} de ${maxVoltas}`));
-  // O DeepSeek não usa conta: o card diz o modelo, nunca a conta pessoal.
+  // DeepSeek uses no account: the card says the model, never the personal account.
   esq.append(el('span', 'conta', /^claude-code-/.test(c.modelo ?? '') ? c.modeloNome || 'DeepSeek' : c.conta || 'pessoal'));
   rodape.append(esq);
   if (desde(c.atualizado)) rodape.append(quandoEl(c));
@@ -79,10 +79,10 @@ function cartao(c, coluna) {
   return a;
 }
 
-let cards = null; // o último quadro bom: uma releitura que falha não o apaga
-let outros = null; // o que roda fora dos cards: { itens } ou { falhou: true }
+let cards = null; // the last good board: a failing reread does not erase it
+let outros = null; // what runs outside the cards: { itens } or { falhou: true }
 let assinatura = '';
-let terminadosAberto = false; // fechado a cada visita
+let terminadosAberto = false; // closed on each visit
 
 function desenhar() {
   const alvo = $('colunas');
@@ -95,7 +95,7 @@ function desenhar() {
   const ver = terminadosAberto && fim.length > 0;
   botao.setAttribute('aria-expanded', String(ver));
   const nova = JSON.stringify([lista, ver, maxVoltas]);
-  // Dados iguais: não refaz a árvore (o foco e a rolagem ficam); só o "há 3 min" anda.
+  // Same data: does not rebuild the tree (focus and scroll stay); only "3 min ago" advances.
   if (nova === assinatura) { for (const q of document.querySelectorAll('.quando[data-t]')) q.textContent = desde(Number.isNaN(Number(q.dataset.t)) ? q.dataset.t : Number(q.dataset.t)); return; }
   assinatura = nova;
   const foco = document.activeElement?.closest?.('#colunas a.card'), chaveFoco = foco?.dataset.numero ?? null;
@@ -124,7 +124,7 @@ function desenhar() {
 
 function desenharOutros() {
   const p = $('vps-linha');
-  if (!cards) return; // a linha fica embaixo das raias: entra junto com elas ou depois
+  if (!cards) return; // the line is below the lanes: enters with them or after
   if (!outros || (!outros.falhou && !outros.itens.length)) { p.hidden = true; p.textContent = ''; return; }
   p.hidden = false;
   p.textContent = outros.falhou ? tx('Não deu para ler o que está rodando.') : tx`Também rodando: ${outros.itens.map((i) => `${i.titulo}${i.desde ? ` (${i.desde})` : ''}`).join(', ')}`;
@@ -132,7 +132,7 @@ function desenharOutros() {
 
 function lerOutros(v) {
   if (!v) return { falhou: true };
-  // Conversa de card já aparece como card; aqui só o que não tem card.
+  // A card conversation already appears as card; here only what has no card.
   const itens = [...(v.conversas ?? []).filter((c) => c.card === undefined).map((c) => ({ titulo: (c.texto || tx('Conversa')).slice(0, 60), desde: desde(c.desde) })),
     ...(v.rotinas ?? []).map((r) => ({ titulo: tx`Rotina ${r.cron ?? r.sessao ?? ''}`.trim(), desde: desde(r.criada) }))];
   return { itens };
@@ -148,9 +148,9 @@ async function lerResposta(r) {
 }
 
 let lendo = false;
-// `guardado`: a primeira leitura abre do que o navegador guardou (pegar-rapido.mjs) e o quadro da rede redesenha por trás;
-// as releituras de 10 s vão sempre à rede. Os cards entram na tela assim que chegam: "Também rodando" lê os processos da
-// máquina, demora mais e entra depois, na linha dela, sem refazer as raias.
+// `guardado`: the first read opens from what the browser kept (pegar-rapido.mjs) and the network board redraws behind;
+// 10 s rereads always go to network. Cards enter the screen as they arrive: "Also running" reads the machine
+// processes, takes longer and enters after, on its line, without rebuilding lanes.
 async function ler(guardado = false) {
   if (lendo) return; lendo = true;
   const comCards = (d) => { cards = Array.isArray(d.cards) ? d.cards : []; $('quadro-erro').hidden = true; desenhar(); desenharOutros(); $('quadro-status').textContent = ''; $('quadro').removeAttribute('aria-busy'); };
@@ -164,12 +164,12 @@ async function ler(guardado = false) {
     $('quadro-erro').hidden = false;
     $('quadro-status').textContent = tx('Não deu para ler o quadro.');
     $('quadro').removeAttribute('aria-busy');
-    lendo = false; return; // o Tentar de novo não espera a outra leitura
+    lendo = false; return; // Try again does not wait for the other read
   }
-  await lendoOutros; lendo = false; // a próxima releitura espera as duas
+  await lendoOutros; lendo = false; // the next reread waits for both
 }
 
-// Releitura a cada 10 s só com a aba à vista; escondida ou deixada, o relógio para.
+// Reread every 10 s only with the tab in view; hidden or left, the clock stops.
 let relogio = null;
 function agendar() { parar(); if (!document.hidden) relogio = setTimeout(async () => { relogio = null; await ler(); agendar(); }, PERIODO); }
 function parar() { if (relogio !== null) { clearTimeout(relogio); relogio = null; } }
@@ -180,15 +180,15 @@ addEventListener('pageshow', (e) => { if (e.persisted && !document.hidden) { ler
 $('terminados-botao').addEventListener('click', () => { terminadosAberto = !terminadosAberto; desenhar(); });
 $('quadro-tentar').addEventListener('click', () => ler());
 
-// O nome do agente e os cards saem juntos (antes, o quadro esperava o agente para só então pedir os cards).
+// The agent name and cards go together (before, the board waited for the agent to only then ask for cards).
 (async () => {
   const doAgente = (d) => {
     const a = d.agentes?.[0];
     if (a?.nome) document.title = tx`Quadro · ${a.nome}`;
     const v = a?.esteira?.freios?.voltas; if (Number.isInteger(v) && v > 0) maxVoltas = v;
   };
-  const comNome = (d) => { doAgente(d); if (cards) desenhar(); }; // as voltas entram no desenho: redesenha se o quadro já está na tela
-  const nome = agente ? pegar(`/api/agentes?id=${encodeURIComponent(agente)}`, comNome).then(comNome).catch(() => { /* o quadro vale sem o nome e com as 5 voltas do padrão */ }) : null;
+  const comNome = (d) => { doAgente(d); if (cards) desenhar(); }; // the rounds enter the drawing: redraws if the board is already on screen
+  const nome = agente ? pegar(`/api/agentes?id=${encodeURIComponent(agente)}`, comNome).then(comNome).catch(() => { /* the board holds without the name and with the default 5 rounds */ }) : null;
   if (agente) $('quadro-voltar').href = `/conversa?agente=${encodeURIComponent(agente)}`;
   await Promise.all([nome, ler(true)]); agendar();
 })();

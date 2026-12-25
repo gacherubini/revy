@@ -1,6 +1,6 @@
-// Pop-up "Ver review" do pedido de review (sino e "Esperando você"): o corpo inteiro e os comentários um por um, para o dono
-// ler antes de decidir. Texto da review é dado de terceiro: entra só por textContent. Os botões do rodapé são os do
-// cartão: clicar aqui fecha o pop-up e clica o botão do cartão, que decide e mostra o retorno como sempre.
+// "See review" popup of the review request (bell and "Waiting for you"): the whole body and comments one by one, for the owner
+// to read before deciding. Review text is third-party data: enters only by textContent. Footer buttons are those of the
+// card: clicking here closes the popup and clicks the card button, which decides and shows the result as usual.
 import { tx } from './idioma.mjs';
 import { linkDaPR } from './link-pr.mjs';
 
@@ -10,8 +10,8 @@ export const temReview = (a) => a?.tipo === 'review';
 
 const numeroDe = (a) => (Number.isInteger(a?.review?.numero) ? a.review.numero : /#(\d+)/.exec(String(a?.titulo ?? ''))?.[1] ?? '');
 
-// As três respostas que a review pode levar ao GitHub, no pop-up do sino. O `evento` é o que vai no POST de
-// /api/aprovacoes/decidir; o servidor confere de novo (ops/rotinas/constantes.mjs). Nenhuma vem marcada: a escolha é sempre do dono.
+// The three answers the review may take to GitHub, in the bell popup. The `evento` is what goes in the POST of
+// /api/aprovacoes/decidir; the server checks again (ops/rotinas/constantes.mjs). None comes marked: the choice is always the owner's.
 export const ESCOLHAS_DO_REVIEW = Object.freeze([
   Object.freeze({ evento: 'REQUEST_CHANGES', rotulo: tx('Pedir mudanças'), dica: (autor) => tx`${autor || tx('Quem abriu a PR')} precisa corrigir antes do merge.`, feito: tx('Pedido de mudanças: mando ao GitHub em até 1 min.') }),
   Object.freeze({ evento: 'APPROVE', rotulo: tx('Aprovar a PR'), dica: () => tx('Os comentários vão junto, mas a PR pode entrar.'), feito: tx('PR aprovada: mando ao GitHub em até 1 min.') }),
@@ -23,17 +23,17 @@ function fechar() { if (dialogo?.open) dialogo.close(); }
 function montar() {
   dialogo = el('dialog', undefined, 'rev-pop');
   dialogo.setAttribute('aria-labelledby', 'rev-pop-titulo');
-  // Clique no fundo (fora da caixa) fecha; Esc fecha pelo próprio <dialog>.
+  // Click on the background (outside the box) closes; Esc closes by the <dialog> itself.
   dialogo.addEventListener('click', (e) => { if (e.target === dialogo) fechar(); });
   dialogo.addEventListener('close', () => { const o = origem; origem = null; if (o?.isConnected) o.focus(); });
   document.body.append(dialogo);
 }
 
-// `a`: o pedido como /api/aprovacoes/pendentes manda (publicaComReview). Dois rodapés:
-// - `escolher(evento)` e `descartar()` (o sino): uma escolha entre ESCOLHAS_DO_REVIEW, "Mandar review" e "Descartar review";
-//   `resumo` é a frase do cartão, repetida sob o título.
-// - `botoes` (a Equipe): função que devolve os botões de decisão do cartão, na ordem; é chamada de novo no clique, porque a
-//   lista pode ter sido redesenhada com o pop-up aberto.
+// `a`: the request as /api/aprovacoes/pendentes sends (publicaComReview). Two footers:
+// - `escolher(evento)` and `descartar()` (the bell): a choice among ESCOLHAS_DO_REVIEW, "Send review" and "Discard review";
+//   `resumo` is the card sentence, repeated under the title.
+// - `botoes` (Team): function returning the card decision buttons, in order; called again on click, because the
+//   list may have been redrawn with the popup open.
 export function abrirReview(a, { de, botoes = () => [], escolher, descartar, resumo } = {}) {
   if (!dialogo) montar();
   origem = de ?? document.activeElement;
@@ -47,13 +47,13 @@ export function abrirReview(a, { de, botoes = () => [], escolher, descartar, res
   topo.append(cab, x);
 
   const miolo = el('div', undefined, 'rev-pop-miolo'); miolo.tabIndex = 0; miolo.setAttribute('aria-label', tx('Texto da review'));
-  // A explicação em português para o dono vem primeiro; a review em inglês, como vai ao GitHub, logo abaixo.
+  // The Portuguese explanation for the owner comes first; the English review, as it goes to GitHub, right below.
   if (typeof rv.explicacao === 'string' && rv.explicacao.trim()) {
     miolo.append(el('p', rv.explicacao, 'rev-pop-explica'), el('h3', tx('A review, como vai para o GitHub'), 'rev-pop-sub'));
   }
   const comentarios = Array.isArray(rv.comentarios) ? rv.comentarios : [];
   if (typeof rv.corpo !== 'string') {
-    // Pedido antigo, sem o corpo guardado: o aviso que já existia.
+    // Old request, without stored body: the notice that already existed.
     miolo.append(el('p', tx('Este pedido é de antes do pop-up: aqui vai o aviso que chegou para você.'), 'rev-pop-nota'), el('div', String(a?.texto ?? '') || tx('Sem texto.'), 'rev-pop-corpo'));
   } else {
     miolo.append(el('div', rv.corpo.trim() ? rv.corpo : tx('A review não tem resumo, só os comentários abaixo.'), `rev-pop-corpo${rv.corpo.trim() ? '' : ' vazio'}`));
@@ -99,7 +99,7 @@ export function abrirReview(a, { de, botoes = () => [], escolher, descartar, res
     const novo = el('button', b.textContent, i === 0 ? 'rev-pop-pri' : undefined); novo.type = 'button'; novo.disabled = b.disabled;
     novo.addEventListener('click', () => {
       const atual = botoes()[i];
-      // O foco volta ao "Ver review" do cartão, que segue na tela mostrando o retorno; sumiu, vai ao botão decidido.
+      // Focus returns to the card's "See review", still on screen showing the result; if gone, goes to the decided button.
       origem = de?.isConnected ? de : atual ?? null; fechar();
       atual?.click();
     });
@@ -109,7 +109,7 @@ export function abrirReview(a, { de, botoes = () => [], escolher, descartar, res
   dialogo.replaceChildren(topo, miolo, pe);
   if (!dialogo.open) dialogo.showModal();
   miolo.scrollTop = 0;
-  // O foco vai ao texto (rola pelas setas), nunca direto ao Enviar: um Enter perdido não decide nada.
+  // Focus goes to the text (scrolls with arrows), never straight to Send: a lost Enter decides nothing.
   miolo.focus();
   return dialogo;
 }

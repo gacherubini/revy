@@ -1,34 +1,34 @@
-// Leitura de /api que abre do que o navegador já guardou. Do Brasil à VPS cada ida e volta custa ~280 ms: com isto a
-// página desenha na hora com o dado da última visita e redesenha quando o dado novo chega (se mudou).
+// /api read that opens from what the browser already kept. From Brazil to the VPS each round trip costs ~280 ms: with this the
+// page draws at once with the last visit's data and redraws when new data arrives (if changed).
 //
-// pegarRapido(url, aoAtualizar) devolve uma Response, como o fetch:
-// - com guardado: a guardada, na hora (marcada com `guardada = true`). A da rede chega depois e, se o corpo ou o status
-//   mudou, vai para aoAtualizar(resposta), que a página trata como trataria a primeira. Quem precisa saber quando a rede
-//   respondeu (mudando ou não) tem `resposta.rede`: a promessa da Response da rede (null sem rede).
-// - sem guardado (ou rota fora da lista): a da rede, como sempre.
-// Guarda 200 e também 403 e 404 (só o dono, módulo desligado: sem isso a página esperaria a rede a cada visita só para
-// saber que o bloco não aparece), e só das rotas de LEITURAS. 401 apaga tudo; outro erro (5xx) não mexe no guardado. Rota fora da lista vai direto à rede (QR, andamento, esperar,
-// segredo, conversa, o que muda a cada segundo).
+// pegarRapido(url, aoAtualizar) returns a Response, like fetch:
+// - with a stored one: the stored one, at once (marked `guardada = true`). The network one arrives later and, if body or status
+//   changed, goes to aoAtualizar(response), which the page treats as it would the first. Who needs to know when the network
+//   answered (changed or not) has `resposta.rede`: the promise of the network Response (null without network).
+// - without a stored one (or route outside the list): the network one, as usual.
+// Keeps 200 and also 403 and 404 (owner only, module off: without this the page would wait for network on each visit just to
+// learn the block does not appear), and only from LEITURAS routes. 401 erases all; other error (5xx) does not touch the stored. A route outside the list goes straight to network (QR, progress, wait,
+// secret, conversation, what changes every second).
 //
-// CSRF: o que vai para o cache sai SEM o campo `csrf`. Uma resposta guardada nunca leva csrf, então a página não tem como
-// mandar POST com ele; quem faz POST pede csrfDaRede(), que devolve o csrf da última resposta que veio da rede nesta
-// página (ou lê /api/agente se nenhuma trouxe). Assim o POST nunca leva um csrf velho (o csrf muda quando o painel reinicia).
+// CSRF: what goes to cache leaves WITHOUT the `csrf` field. A stored response never carries csrf, so the page cannot
+// POST with it; whoever POSTs asks csrfDaRede(), which returns the csrf of the last response from network on this
+// page (or reads /api/agente if none brought one). So POST never carries an old csrf (csrf changes when the dashboard restarts).
 //
-// Pessoa: o cache leva no nome a marca da sessão (cookie painel_vista, que o servidor põe no login e tira no /sair).
-// Sem marca, nada é lido nem guardado; marca nova apaga o guardado das outras. 401 apaga tudo (a sessão acabou) e leva
-// ao /entrar.
+// Person: the cache carries in its name the session mark (cookie painel_vista, which the server sets at login and removes at /sair).
+// Without mark, nothing is read or kept; a new mark erases others' stored. 401 erases all (session ended) and takes
+// to /entrar.
 
-// Na abertura, a tela, a barra e o sino leem as mesmas rotas quase juntos: a leitura que já está no ar (ou voltou há menos de
-// 2 s) vale para todos (leitura-junta.mjs), e a tela recebe a que o HTML já adiantou (site/servidor/pagina-adiantada.mjs).
-// Depois do primeiro toque ou tecla cada um pede a sua: a pessoa pode ter mudado algo, e a leitura seria de antes disso.
+// On opening, screen, bar and bell read the same routes almost together: the read already in flight (or returned less than
+// 2 s ago) counts for all (leitura-junta.mjs), and the screen gets the one the HTML already sent ahead (site/servidor/pagina-adiantada.mjs).
+// After the first tap or key each asks its own: the person may have changed something, and the read would be from before.
 import { lerJunto } from './leitura-junta.mjs';
 let naAbertura = typeof globalThis.addEventListener === 'function';
 if (naAbertura) for (const e of ['pointerdown', 'keydown', 'click', 'submit']) globalThis.addEventListener(e, () => { naAbertura = false; }, { capture: true, once: true, passive: true });
 
-// As leituras que podem abrir do guardado (caminho exato; a query entra na chave do cache).
-// Quem usa: Equipe (agente, agentes, aprovacoes/pendentes, esteira/esperando), Configurar (agentes, agentes/opcoes,
-// rotinas, pessoas, agentes/telegram), Memória (perfil/memoria), Conexões (agentes, estado), Mapa (estado), Perfil
-// (perfil), Quadro (esteira/cards, esteira/vps, agentes) e o menu de toda página (perfil).
+// Reads that may open from the stored copy (exact path; query enters the cache key).
+// Users: Team (agente, agentes, aprovacoes/pendentes, esteira/esperando), Settings (agentes, agentes/opcoes,
+// rotinas, pessoas, agentes/telegram), Memory (perfil/memoria), Connections (agentes, estado), Map (estado), Profile
+// (perfil), Board (esteira/cards, esteira/vps, agentes) and every page's menu (perfil).
 export const LEITURAS = new Set([
   '/api/agente', '/api/agentes', '/api/agentes/opcoes', '/api/agentes/telegram', '/api/rotinas', '/api/pessoas',
   '/api/aprovacoes/pendentes', '/api/esteira/esperando', '/api/esteira/cards', '/api/esteira/vps',
@@ -38,7 +38,7 @@ const VERSAO = 'painel-v1', PAGINAS = `${VERSAO}-paginas`, DADOS = `${VERSAO}-da
 
 export const podeGuardar = (url) => LEITURAS.has(url.pathname);
 const GUARDAVEIS = [200, 403, 404];
-// O corpo que vai para o cache: o JSON sem o `csrf` (de qualquer nível de cima). Corpo que não é JSON não é guardado.
+// The body going to cache: the JSON without `csrf` (at any top level). A non-JSON body is not kept.
 export function semCsrf(texto) {
   let dados;
   try { dados = JSON.parse(texto); } catch { return null; }
@@ -47,7 +47,7 @@ export function semCsrf(texto) {
 }
 export const marcaDaSessao = () => /(?:^|;\s*)painel_vista=([A-Za-z0-9_-]+)/.exec(globalThis.document?.cookie ?? '')?.[1] ?? null;
 
-// O cache de dados desta sessão (ou null: navegador sem Cache Storage, fora de https, ou sem marca de sessão).
+// This session's data cache (or null: browser without Cache Storage, outside https, or without session mark).
 let abrindo = null;
 function cacheDaSessao() {
   return abrindo ??= (async () => {
@@ -56,13 +56,13 @@ function cacheDaSessao() {
     const marca = marcaDaSessao(), meu = marca ? DADOS + marca : null;
     const nomes = await caches.keys();
     const alheios = nomes.filter((n) => n.startsWith(DADOS) && n !== meu);
-    // Guardado de outra sessão: sai, e as páginas guardadas junto (podem ser da outra pessoa).
+    // Stored from another session: leaves, and the pages stored with it (may be the other person's).
     if (alheios.length) await Promise.all([...alheios.map((n) => caches.delete(n)), caches.delete(PAGINAS)]);
     return meu ? caches.open(meu) : null;
   })().catch(() => null);
 }
 
-// Sessão acabou: nada guardado fica.
+// Session ended: nothing stored stays.
 export async function esquecerTudo() {
   const caches = globalThis.caches;
   if (!caches) return;
@@ -71,8 +71,8 @@ export async function esquecerTudo() {
 
 let csrfAtual = null;
 const pendentes = new Set();
-// O csrf para um POST: o da última resposta de rede desta página. Espera as leituras em andamento; sem nenhuma com
-// csrf, lê /api/agente. `{ renovar: true }`: o servidor recusou o csrf (o painel reiniciou); lê /api/agente de novo.
+// The csrf for a POST: that of this page's last network response. Waits for reads in progress; with none bringing
+// csrf, reads /api/agente. `{ renovar: true }`: the server refused the csrf (dashboard restarted); reads /api/agente again.
 export async function csrfDaRede(o) {
   if (o?.renovar) csrfAtual = null;
   else while (!csrfAtual && pendentes.size) await Promise.allSettled([...pendentes]);
@@ -83,7 +83,7 @@ export async function csrfDaRede(o) {
   return csrfAtual;
 }
 function anotarCsrf(texto) {
-  try { const d = JSON.parse(texto); if (typeof d?.csrf === 'string' && d.csrf) csrfAtual = d.csrf; } catch { /* não é JSON */ }
+  try { const d = JSON.parse(texto); if (typeof d?.csrf === 'string' && d.csrf) csrfAtual = d.csrf; } catch { /* not JSON */ }
 }
 
 const comoResposta = ({ status, tipo, texto }, guardada = false) => {
@@ -98,16 +98,16 @@ export async function pegarRapido(url, aoAtualizar = () => {}) {
   const chave = endereco.pathname + endereco.search;
   const rede = (naAbertura ? lerJunto(url) : fetch(url, { cache: 'no-store' })).then(async (r) => {
     const texto = await r.text();
-    anotarCsrf(texto); // antes de a leitura terminar: quem espera em csrfDaRede já o encontra
+    anotarCsrf(texto); // before the read ends: whoever waits on csrfDaRede already finds it
     return { status: r.status, tipo: r.headers.get('content-type'), texto };
   });
   pendentes.add(rede);
   rede.finally(() => pendentes.delete(rede)).catch(() => {});
   const cache = await cacheDaSessao();
   const guardada = cache ? await cache.match(chave).then(async (r) => (r ? { status: r.status, texto: await r.text() } : null)).catch(() => null) : null;
-  // Guarda (200, 403, 404) ou esquece (401: sessão acabou). Devolve o corpo guardável, ou null quando não guardou.
+  // Keeps (200, 403, 404) or forgets (401: session ended). Returns the keepable body, or null when not kept.
   const anotar = async (n) => {
-    // A página pode ter aberto do guardado (o service worker não esperou o servidor dizer que a sessão acabou): vai ao login.
+    // The page may have opened from the stored copy (the service worker did not wait for the server to say the session ended): go to login.
     if (n.status === 401) { await esquecerTudo(); globalThis.location?.assign?.('/entrar'); return null; }
     if (!GUARDAVEIS.includes(n.status)) return null;
     const limpo = semCsrf(n.texto);
@@ -123,14 +123,14 @@ export async function pegarRapido(url, aoAtualizar = () => {}) {
     const limpo = await anotar(n);
     if (n.status !== guardada.status || limpo !== guardada.texto) aoAtualizar(comoResposta(n));
     return comoResposta(n);
-  }).catch(() => null); // sem rede: fica o guardado
+  }).catch(() => null); // without network: the stored stays
   const r = comoResposta(guardada, true);
   Object.defineProperty(r, 'rede', { value: chegou });
   return r;
 }
 
-// O service worker (sw.js) guarda as páginas e os arquivos com `?v=`. Registrar não pede permissão nenhuma.
+// The service worker (sw.js) keeps pages and files with `?v=`. Registering asks no permission.
 export function registrarServiceWorker() {
   if (!('serviceWorker' in navigator) || !isSecureContext) return;
-  navigator.serviceWorker.register('/sw.js').catch(() => { /* sem worker: o painel abre da rede, como antes */ });
+  navigator.serviceWorker.register('/sw.js').catch(() => { /* without worker: the dashboard opens from network, as before */ });
 }

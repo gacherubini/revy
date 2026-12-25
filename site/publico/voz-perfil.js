@@ -1,22 +1,22 @@
-// A linha "Conversa por voz" de Ajustes, Geral (só o dono, só com o módulo voz ligado): nome, modo de conversa e ajustes das chamadas.
-// Mostra uma linha de resumo e, em Editar, o formulário num popup: o essencial à vista, o resto em Mais opções; Salvar grava e vale a partir da próxima chamada.
-// As listas (modos, vozes, tempos) vêm do servidor: a tela não repete o que o motor já decide.
+// The "Voice conversation" line of Settings, General (owner only, only with voice module on): name, conversation mode and call settings.
+// Shows a summary line and, in Edit, the form in a popup: essentials in view, rest in More options; Save writes and applies from the next call.
+// Lists (modes, voices, times) come from the server: the screen does not repeat what the engine already decides.
 
 import { tx } from './idioma.mjs';
 const el = (tag, classe, texto) => { const e = document.createElement(tag); if (classe) e.className = classe; if (texto != null) e.textContent = texto; return e; };
 const nomeDe = (lista, id) => lista.find((x) => (x.id ?? x) === id)?.nome ?? id;
-// Os nomes e as descrições das opções vêm do servidor em português: a tela os traduz.
+// Option names and descriptions come from the server in Portuguese: the screen translates them.
 const traduzir = (lista) => lista.map((x) => (typeof x === 'string' ? x : { ...x, nome: tx(x.nome), ...(x.descricao && { descricao: tx(x.descricao) }) }));
 
 export const resumoDaVoz = (a, opcoes) => [a.nome || tx('Sem nome'), String(nomeDe(opcoes.modos, a.modo)).toLocaleLowerCase(), `${tx('voz')} ${a.voz}`].join(', ');
 
-// Uma linha do formulário: o nome à esquerda e o controle à direita.
+// A form line: name on left and control on right.
 function linhaDe(rotulo, controle, id) {
   const caixa = el('div', 'voz-linha'), r = el(id ? 'label' : 'span', null, rotulo);
   if (id) r.htmlFor = id;
   caixa.append(r, controle); return caixa;
 }
-// Os botões lado a lado de uma escolha: rádio (uma só) ou marcas (várias). A descrição do servidor vira a dica do botão.
+// The side-by-side buttons of a choice: radio (one) or checkboxes (several). The server description becomes the button tip.
 function lado(rotulo, nome, itens, marcado, tipo = 'radio') {
   const grupo = el('div', `voz-lado ${tipo}`); grupo.setAttribute('role', tipo === 'radio' ? 'radiogroup' : 'group'); grupo.setAttribute('aria-label', rotulo);
   for (const i of itens) {
@@ -27,8 +27,8 @@ function lado(rotulo, nome, itens, marcado, tipo = 'radio') {
   return linhaDe(rotulo, grupo);
 }
 
-// `ctx`: { dados: { ajustes, opcoes }, pedir(rota, corpo), antes: nó antes do qual a seção entra, avisar(texto): o aviso (toast)
-// de quando deu certo }. A linha `voz-msg`, no popup, fica para o erro.
+// `ctx`: { dados: { ajustes, opcoes }, pedir(route, body), antes: node before which the section enters, avisar(text): the notice (toast)
+// of success }. The `voz-msg` line, in popup, is for errors.
 export function montarVoz({ dados, pedir, antes, avisar = () => {} }) {
   let { ajustes } = dados; const opcoes = Object.fromEntries(Object.entries(dados.opcoes).map(([k, lista]) => [k, traduzir(lista)]));
   const secao = el('div', 'bloco'); secao.id = 'voz-bloco';
@@ -76,7 +76,7 @@ export function montarVoz({ dados, pedir, antes, avisar = () => {} }) {
     };
   }
 
-  // Esc e o clique fora fecham, como o Cancelar. O <dialog> devolve o foco ao Editar.
+  // Esc and outside click close, like Cancel. The <dialog> returns focus to Edit.
   abrir.addEventListener('click', () => { dizer(''); montarForm(); janela.showModal(); form.querySelector('#v-nome').focus(); });
   let apertouFora = false;
   janela.addEventListener('pointerdown', (e) => { apertouFora = e.target === janela; });

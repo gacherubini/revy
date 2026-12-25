@@ -1,6 +1,6 @@
-// O sino em frases: cada coisa que chega vira um item com o rosto de quem pede, uma frase do que aconteceu, uma linha do
-// que fazer e uma ação só. As funções `item*` são puras (o teste roda no node); `montarItem` monta o <li> no navegador.
-// Todo texto que vem de fora (título de pedido, nome de lead, texto de rotina) só entra por textContent.
+// The bell in sentences: each thing arriving becomes an item with the asker's face, a sentence of what happened, a line of what
+// to do and a single action. `item*` functions are pure (test runs on node); `montarItem` builds the <li> in the browser.
+// All outside text (request title, lead name, routine text) only enters by textContent.
 import { locale, tx, txDado, txData } from './idioma.mjs';
 import { PERSONAGENS } from './personagens.mjs';
 import { linhasDoPedido, maiuscula } from './decidir-aprovacao.mjs';
@@ -11,9 +11,9 @@ const minuscula = (t) => { const x = String(t ?? ''); return x.charAt(0).toLower
 const ponto = (t) => { const x = String(t ?? '').trim(); return /[.!?…:]$/.test(x) ? x : `${x}.`; };
 const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
 
-// ---------- quem pede ----------
-// Artigo do nome para a frase ("A Revy quer", "pelo Desenvolvedor"). Os do motor são fixos; nome no plural ou com espaço
-// fica sem artigo ("Vendas quer"), que é melhor que errar o gênero.
+// ---------- who asks ----------
+// Article of the name for the sentence ("A Revy quer", "pelo Desenvolvedor"). Engine ones are fixed; a plural or spaced name
+// gets no article ("Vendas quer"), better than getting the gender wrong.
 const ARTIGO = { revy: 'a', desenvolvedor: 'o', prospeccao: 'a' };
 export function artigoDe(nome, id) {
   if (ARTIGO[id]) return ARTIGO[id];
@@ -23,7 +23,7 @@ export function artigoDe(nome, id) {
   if (/(o|or|ento)$/.test(n)) return 'o';
   return '';
 }
-// `agentes`: { id: { nome, personagem } } de /api/agentes; sem ele, o id vira nome e a cor é a da Revy.
+// `agentes`: { id: { nome, personagem } } from /api/agentes; without it, the id becomes name and color is Revy's.
 export function agenteDe(id, agentes = {}, nome) {
   const a = agentes?.[id], n = nome || a?.nome || (!id || id === 'revy' ? tx('Revy') : maiuscula(id));
   const cor = PERSONAGENS.includes(a?.personagem) ? a.personagem : PERSONAGENS.includes(id) ? id : 'revy';
@@ -31,7 +31,7 @@ export function agenteDe(id, agentes = {}, nome) {
 }
 export const ROTINA = Object.freeze({ nome: tx('Rotina'), artigo: 'a', cor: 'rotina', ini: '↻' });
 export const pessoaDe = (nome) => { const n = maiuscula(nome || tx('Alguém')); return { nome: n, artigo: '', cor: 'pessoa', ini: n.charAt(0) }; };
-// "A Revy" no começo da frase; "pela Revy", "à Revy", "da Revy" no meio.
+// "A Revy" at sentence start; "pela Revy", "à Revy", "da Revy" in the middle.
 export const sujeito = (q) => (q.artigo ? `${q.artigo === 'a' ? 'A' : 'O'} ${q.nome}` : q.nome);
 const CONTRAI = { por: { a: 'pela', o: 'pelo' }, a: { a: 'à', o: 'ao' }, de: { a: 'da', o: 'do' } };
 export const com = (prep, q) => (q.artigo ? `${CONTRAI[prep][q.artigo]} ${q.nome}` : `${prep} ${q.nome}`);
@@ -47,17 +47,17 @@ export function ha(quando, agora = Date.now()) {
   if (min < 24 * 60) return tx`há ${Math.floor(min / 60)} h`;
   return new Date(t).toLocaleDateString(locale, { day: '2-digit', month: '2-digit' });
 }
-// "vence em 21 min" acende em âmbar até 1 h; depois disso é só informação.
+// "expires in 21 min" lights amber under 1 h; after that it is just info.
 export function venceEm(expira, agora = Date.now()) {
   if (!Number.isFinite(expira)) return null;
   return { texto: prazoDoPedido(expira, agora), urgente: expira - agora <= 3600e3 };
 }
 
-// ---------- pedidos de aprovação (/api/aprovacoes/pendentes) ----------
-// "Você quer mandar um e-mail para ana?" -> "mandar um e-mail para ana"; título antigo ("Clicar em…") só perde a maiúscula.
+// ---------- approval requests (/api/aprovacoes/pendentes) ----------
+// "Você quer mandar um e-mail para ana?" -> "mandar um e-mail para ana"; an old title ("Clicar em…") only loses the capital.
 const acaoDoTitulo = (t) => minuscula(txDado(String(t ?? '').trim()).replace(/^(Você quer|Do you want to) /, '').replace(/\?$/, ''));
 const LONGO = /^(Conteúdo|Mensagem|Texto|Código|Conta)$/;
-// Linhas curtas viram a citação ("Acme · Revisão do quadro · Horas: 3"); as longas (o corpo do e-mail) vão recolhidas.
+// Short lines become the quote ("Acme · Revisão do quadro · Horas: 3"); long ones (email body) go collapsed.
 function citacaoEMais(linhas, onde) {
   const longa = ([r, v]) => v.length > 70 || LONGO.test(r);
   const curtas = linhas.filter((l) => !longa(l));
@@ -112,7 +112,7 @@ export function itemDoPedido(a, { agentes = {}, agora = Date.now() } = {}) {
     feito: { aceitar: tx`Aprovado.${segue}`, recusar: tx`Recusado.${pessoa ? segue : ''}` } };
 }
 
-// ---------- Prospecção ----------
+// ---------- Prospecting ----------
 const FAZ_DO_AVISO = {
   respondeu: () => [tx('Leia a resposta e siga a conversa com o lead.'), tx('Ver o lead')],
   esperando: (q) => [tx`${sujeito(q)} passou esse lead para você responder.`, tx('Ver o lead')],
@@ -127,10 +127,10 @@ export function itemDoAvisoDeProspeccao(a, { agentes = {}, agora = Date.now() } 
     pri: linkSeguro(a.link) ? { rotulo, acao: 'link', href: linkSeguro(a.link) } : null, sec: null, dispensa: true,
     onde: ha(a.atualizado ?? a.criado, agora), vence: null, criado: Date.parse(a.criado ?? '') || 0 };
 }
-// Card que espera o dono (GET /api/esteira/esperando): pergunta aberta, plano para aprovar, PR pronta (com ou sem comentário) e
-// card travado. Vem do estado do card, então sai sozinho quando a pergunta é respondida, o plano aprovado, a PR vai para a main
-// ou fecha, o card retoma ou é cancelado. O card que o próprio dono parou (`parado`) não entra: foi ele quem parou. Conferir
-// fica em "Para saber", pelo aviso de agente. Vale para qualquer agente de esteira: o rosto vem do registro.
+// Card waiting for the owner (GET /api/esteira/esperando): open question, plan to approve, PR ready (with or without comment) and
+// stuck card. Comes from the card state, so leaves by itself when the question is answered, plan approved, PR goes to main
+// or closes, card resumes or is cancelled. A card the owner stopped (`parado`) does not enter: they stopped it. Check
+// stays in "For your information", by the agent notice. Applies to any pipeline agent: the face comes from the registry.
 const DO_CARD = {
   pergunta: (c) => [tx`Tem uma pergunta: ${c.titulo}`, tx('Responda na conversa do card.')],
   aprovar: (c) => [tx`Plano pronto para aprovar: ${c.titulo}`, c.comTela === true ? tx('Leia o plano, veja a tela e aprove na conversa.') : tx('Leia o plano e aprove na conversa.')],
@@ -138,7 +138,7 @@ const DO_CARD = {
   comentario: (c) => [tx`Comentário na PR: ${c.titulo}`, tx('Alguém comentou na PR. Veja na conversa do card.')],
   travou: (c) => [tx`Travou: ${c.titulo}`, tx('Veja o motivo na conversa do card e retome.')],
 };
-// A tarefa nascida no chat (`link`) abre com o popup dela: o que fazer é ali, não numa conversa do card.
+// A task born in chat (`link`) opens with its popup: what to do is there, not in a card conversation.
 const NA_TAREFA = {
   pergunta: () => tx('Responda na tarefa.'), aprovar: (c) => (c.comTela === true ? tx('Leia o plano, veja a tela e aprove.') : tx('Leia o plano e aprove.')),
   'pr-pronta': () => tx('Revise e mande para a main.'), comentario: () => tx('Veja o que comentaram.'), travou: () => tx('Veja o motivo e retome.'),
@@ -153,12 +153,12 @@ export function itemDoCardEsperando(c, { agentes = {}, agora = Date.now() } = {}
     pri: { rotulo: link ? tx('Abrir a tarefa') : tx('Abrir conversa'), acao: 'link', href: link ?? (conversa ? `/conversa?abrir=${encodeURIComponent(conversa)}` : '/conversa') }, sec: null,
     onde: quando ? `${quem.nome} · ${quando}` : quem.nome, vence: null, criado, card: { numero: c.numero, atualizado: c.atualizado ?? null } };
 }
-// Link do servidor: só caminho deste painel ("/prospeccao?…"), nunca outro site nem javascript:.
+// Server link: only this dashboard's path ("/prospeccao?…"), never another site nor javascript:.
 export const linkSeguro = (l) => (typeof l === 'string' && /^\/(?!\/)/.test(l) && !/[\s\\]/.test(l) ? l : null);
 
 const TIPO_DE_ENVIO = { abertura: [tx('primeira mensagem'), tx('primeiras mensagens')], lembrete: [tx('lembrete'), tx('lembretes')], 'follow-up': [tx('retomada'), tx('retomadas')], segunda: [tx('segunda mensagem'), tx('segundas mensagens')], resposta: [tx('resposta'), tx('respostas')] };
 export const tipoDoEnvio = (t, n = 1) => (TIPO_DE_ENVIO[t] ?? [tx('mensagem'), tx('mensagens')])[n === 1 ? 0 : 1];
-// Todas as mensagens em ensaio de um agente viram um item; o pop-up lista uma por uma.
+// All rehearsal messages of an agent become one item; the popup lists one by one.
 export function itemDosEnvios(lista, { agentes = {}, agora = Date.now() } = {}) {
   const p0 = lista[0], quem = agenteDe(p0.agente, agentes, p0.nomeDoAgente), n = lista.length, porTipo = new Map();
   for (const p of lista) { const t = p.envio?.tipo; if (!porTipo.has(t)) porTipo.set(t, []); porTipo.get(t).push(p); }
@@ -170,7 +170,7 @@ export function itemDosEnvios(lista, { agentes = {}, agora = Date.now() } = {}) 
     mensagens: lista.map((p) => ({ id: p.id, para: p.envio?.nomeExibicao || tx('Lead sem nome'), tipo: tipoDoEnvio(p.envio?.tipo) + (p.envio?.comImagem ? tx(', com a prévia') : ''), texto: p.envio?.texto ?? '' })) };
 }
 const TEXTO_DE = { abertura: tx('a primeira mensagem'), lembrete: tx('o lembrete'), 'follow-up': tx('a retomada'), 'follow-up-print': tx('a retomada de quem viu o print'), roteiro: tx('o roteiro'), negociacao: tx('a negociação'), rotina: tx('a rotina da conversa'), 'pos-venda': tx('o pós-venda'), apresentacao: tx('a apresentação'), argumentos: tx('os argumentos'), passagem: tx('a passagem do lead para você') };
-// Texto, nicho e molde se decidem no chat do agente: aqui o aviso e o link. pix e call (e tipo novo) se decidem aqui.
+// Text, niche and template are decided in the agent's chat: here the notice and link. pix and call (and new types) are decided here.
 export function itemDaPendenciaDeProspeccao(p, { agentes = {}, agora = Date.now() } = {}) {
   const quem = agenteDe(p.agente, agentes, p.nomeDoAgente), criado = Date.parse(p.criada ?? '') || 0, ele = pronome(quem);
   const base = { chave: `prosp-${p.id}`, quem, criado, citacao: null, mais: null, onde: ha(criado, agora), vence: null, pendencia: p };
@@ -188,8 +188,8 @@ export function itemDaPendenciaDeProspeccao(p, { agentes = {}, agora = Date.now(
     pri: { rotulo: tx('Aprovar'), acao: 'aprovar' }, sec: { rotulo: tx('Recusar'), acao: 'recusar' }, feito: { aprovar: tx('Aprovado.'), recusar: tx('Recusado.') } };
 }
 
-// ---------- configuração pendente (/api/configuracoes) ----------
-// Só o dono recebe. Some quando os obrigatórios ficam prontos; dispensado, volta no próximo login (a versão é a sessão).
+// ---------- pending setup (/api/configuracoes) ----------
+// Only the owner gets it. Vanishes when required ones are ready; dismissed, returns on next login (the version is the session).
 const NOME_DO_PASSO = { claude: tx('o Claude'), deepseek: tx('o OpenCode'), composio: tx('a Composio'), github: tx('o GitHub') };
 const emLista = (l) => (l.length < 2 ? l.join('') : tx`${l.slice(0, -1).join(', ')} e ${l.at(-1)}`);
 export function itemDaConfiguracao({ prontos, total, faltam, sessao }) {
@@ -200,26 +200,26 @@ export function itemDaConfiguracao({ prontos, total, faltam, sessao }) {
     citacao: null, mais: null, pri: { rotulo: tx('Continuar'), acao: 'link', href: `/configuracoes?passo=${encodeURIComponent(faltam[0])}` }, sec: null, onde: '', vence: null, criado: 0 };
 }
 
-// ---------- ordem do "Precisa de você" ----------
-// O que vence em até 1 h vem primeiro (o que vence antes, antes); depois o lead e a Prospecção, a review, as rotinas e o resto.
+// ---------- "Needs you" order ----------
+// What expires within 1 h comes first (expiring earlier, earlier); then lead and Prospecting, review, routines and the rest.
 const CLASSE = { 'prosp-aviso': 1, envios: 2, 'prosp-proposta': 3, 'prosp-pendencia': 3 };
 const classeDe = (m) => (m.vence?.urgente ? 0 : CLASSE[m.tipo] ?? (m.pedido?.tipo === 'review' ? 4 : m.quem === ROTINA ? 5 : 4));
 export const ordenar = (itens) => [...itens].sort((a, b) => classeDe(a) - classeDe(b) || (a.expira ?? Infinity) - (b.expira ?? Infinity) || (b.criado ?? 0) - (a.criado ?? 0));
 
-// ---------- Para saber (/api/avisos) ----------
-// Linha de comando, caminho de arquivo e .env não são para quem lê o aviso: saem do texto.
+// ---------- For your information (/api/avisos) ----------
+// Command line, file path and .env are not for notice readers: they leave the text.
 const TECNICO = /(\.mjs\b|\.env\b|--env-file|^\s*(node|npm|sudo|ssh|cd)\s)/i;
 const mesmoTexto = (a, b) => String(a).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '') === String(b).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
-// Aviso de agente (tipo `agente`, ops/operacao/aviso-de-agente.mjs): o rosto e o nome dele; os avisos de antes da mesma conversa
-// (`antes`) ficam numa linha só, e o botão abre a conversa ou o card.
+// Agent notice (type `agente`, ops/operacao/aviso-de-agente.mjs): its face and name; earlier notices of the same conversation
+// (`antes`) stay on one line, and the button opens the conversation or card.
 export function itemDoAviso(a, { novo = false, agentes = {} } = {}) {
   const hora = new Date(a.quando).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
   let titulo, linhas = String(a.texto ?? '').split('\n').filter((l) => l.trim() && !TECNICO.test(l));
   if (a.tipo === 'agente') {
     const rosto = agenteDe(a.agente, agentes), quem = { ...rosto, foto: `/personagens/${rosto.cor}-rosto.png` }, antes = Array.isArray(a.antes) ? a.antes.filter((t) => typeof t === 'string' && t.trim()) : [];
     const texto = linhas.join('\n'), longo = texto.length > 180;
-    // O título do card já está no título do item: o "Antes:" diz só o tipo de cada evento, do mais velho ao mais novo.
-    // Aviso gravado antes do `rotulo` traz o título inteiro ("Travou: Botão"): fica a parte antes dos dois-pontos.
+    // The card title is already in the item title: "Before:" says only each event's type, oldest to newest.
+    // A notice written before `rotulo` brings the whole title ("Travou: Botão"): the part before the colon stays.
     const tipos = antes.map((t) => t.split(': ')[0].trim()).reverse().filter((t, i, l) => t && t !== l[i - 1]);
     const fazer = [tipos.length ? tx`Antes: ${tipos.join(' · ')}.` : '', longo ? `${texto.slice(0, 160).trimEnd()}…` : texto].filter(Boolean).join('\n');
     const link = linkSeguro(a.link);
@@ -237,8 +237,8 @@ export function itemDoAviso(a, { novo = false, agentes = {} } = {}) {
 export const itemDaColheita = (resumo) => ({ chave: 'colheita', tipo: 'colheita', quem: agenteDe('revy'), titulo: tx('A colheita da semana está pronta.'), fazer: resumo || '',
   citacao: null, mais: null, pri: null, sec: { rotulo: tx('Ver colheita'), acao: 'colheita' }, onde: '', vence: null });
 
-// ---------- propostas da fila (/api/fila) ----------
-// `tipo` e `resumo` vêm de fila-modelo (tipoDe, resumoDaProposta), que o node não alcança pelo mesmo caminho do navegador.
+// ---------- queue proposals (/api/fila) ----------
+// `tipo` and `resumo` come from fila-modelo (tipoDe, resumoDaProposta), which node does not reach by the same path as the browser.
 export function itemDaProposta(p, { tipo, resumo, multi = false, agentes = {}, agora = Date.now() }) {
   const coleta = p.pessoa === 'coleta', agente = Object.hasOwn(agentes ?? {}, p.pessoa) || p.pessoa === 'revy';
   const quem = coleta ? { ...ROTINA, nome: tx('Coleta') } : agenteDe(agente ? p.pessoa : 'revy', agentes);
@@ -263,13 +263,13 @@ export function itemDaProposta(p, { tipo, resumo, multi = false, agentes = {}, a
   return { ...base, titulo: ponto(resumo.titulo), fazer: '', pri: { rotulo: tx('Aprovar'), acao: 'aprovar' } };
 }
 
-// ---------- o <li> ----------
-// `acoes`: { pri(modelo, botao), sec(modelo, botao), dispensar(modelo, botao), mais: Node | () => void } — cada uma opcional.
+// ---------- the <li> ----------
+// `acoes`: { pri(model, button), sec(model, button), dispensar(model, button), mais: Node | () => void } — each optional.
 export function montarItem(m, acoes = {}) {
   const el = (tag, texto, classe) => { const n = document.createElement(tag); if (texto !== undefined && texto !== null) n.textContent = texto; if (classe) n.className = classe; return n; };
   const li = el('li', undefined, `notif-item${m.novo ? ' novo' : ''}${m.falhou ? ' falhou' : ''}`); li.dataset.chave = m.chave;
   const rosto = el('span', m.quem.foto ? undefined : m.quem.ini, `notif-rosto cor-${m.quem.cor}${m.quem.foto ? ' com-foto' : ''}`); rosto.setAttribute('aria-hidden', 'true');
-  // O rosto do personagem (aviso de agente); a cor e a inicial ficam por baixo se a imagem não vier.
+  // The character face (agent notice); color and initial stay below if the image does not come.
   if (m.quem.foto) { const img = el('img'); img.src = m.quem.foto; img.alt = ''; img.width = 32; img.height = 32; img.addEventListener('error', () => { img.remove(); rosto.textContent = m.quem.ini; rosto.classList.remove('com-foto'); }); rosto.append(img); }
   li.append(rosto, el('p', m.titulo, 'notif-titulo'));
   if (m.fazer) li.append(el('p', m.fazer, 'notif-fazer'));
@@ -292,7 +292,7 @@ export function montarItem(m, acoes = {}) {
     if (m.pri.acao === 'link') b.href = m.pri.href; else { b.type = 'button'; b.addEventListener('click', () => acoes.pri?.(m, b)); }
     b.dataset.acao = m.pri.acao; pe.append(b);
   }
-  // O link da PR no GitHub (só o que linkDaPR montou do repositório e do número): texto discreto, abre em outra aba.
+  // The PR link on GitHub (only what linkDaPR built from repository and number): discreet text, opens in another tab.
   if (m.github) { const a = el('a', tx('Abrir no GitHub'), 'notif-link'); a.href = m.github; a.target = '_blank'; a.rel = 'noopener noreferrer'; pe.append(a); }
   if (m.sec) { const b = el('button', m.sec.rotulo, 'notif-sec'); b.type = 'button'; b.dataset.acao = m.sec.acao; b.addEventListener('click', () => acoes.sec?.(m, b)); pe.append(b); }
   const retorno = el('span', undefined, 'notif-retorno'); retorno.setAttribute('role', 'status'); pe.append(retorno);
@@ -302,7 +302,7 @@ export function montarItem(m, acoes = {}) {
     pe.append(meta);
   }
   li.append(pe);
-  // O × só esconde do sino (notificacoes.js decide quem ganha um); decidir continua onde o item mora.
+  // The × only hides from the bell (notificacoes.js decides who gets one); deciding stays where the item lives.
   if (acoes.dispensar) {
     const x = el('button', '×', 'notif-dispensar'); x.type = 'button'; x.setAttribute('aria-label', tx('Dispensar')); x.title = tx('Tirar do sino');
     x.addEventListener('click', () => acoes.dispensar?.(m, x)); li.append(x);

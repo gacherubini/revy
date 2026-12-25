@@ -1,8 +1,8 @@
-// Conectar o Telegram de um agente: um componente só, o mesmo para a Revy e para qualquer outro agente (no Configurar e no
-// passo Telegram das Configurações). Estados: conferindo, sem bot, conectando (o passo do BotFather e o token), falta ligar
-// a conta do dono (pareamento por link/QR: esperando, expirou, erro), conectado, token recusado, ligado sem conferir e leitura
-// que falhou. Rotas: /api/agentes/telegram?id=<agente> e /conectar, /desconectar, /parear, /parear/esperar com { id }.
-// O token só sai do campo no POST: não volta na resposta, não vai em URL e o campo some ao conectar.
+// Connect an agent's Telegram: a single component, the same for Revy and any other agent (in Settings and in the
+// Configurações Telegram step). States: checking, no bot, connecting (the BotFather step and token), owner account left to link
+// (pairing by link/QR: waiting, expired, error), connected, token refused, connected without check and read
+// failed. Routes: /api/agentes/telegram?id=<agent> and /conectar, /desconectar, /parear, /parear/esperar with { id }.
+// The token only leaves the field in the POST: not returned, not in URL and the field vanishes on connect.
 import { tx, txHtml } from './idioma.mjs';
 import { escapar } from '/personagens.mjs';
 import { marcaFonte } from '/galaxia.mjs';
@@ -13,14 +13,14 @@ import { aguarde, confirmar, copiar, link, nota, painel } from '/canal-painel.mj
 const ehLinkTelegram = (s) => typeof s === 'string' && /^https:\/\/t\.me\/[\w.\-]+(\?[\w=&\-]*)?$/.test(s);
 const TOKEN = /^\d{5,15}:[A-Za-z0-9_-]{30,80}$/;
 
-// Bot conectado, conferido e com a conta do dono ligada: o agente responde por lá.
+// Bot connected, checked and with owner account linked: the agent answers there.
 export const pareado = (e) => Boolean(e?.configurado && e.conectado === true && e.falta !== 'pessoa');
 
 /**
- * `id` e `nomeAgente`: de quem é o bot. `aviso(texto, opcoes)`: o toast da página. `esconder()`: o painel não vale aqui (409, o
- * Telegram não existe nesta instalação; 404, o agente sumiu; 403, quem olha não é o dono). `aoMudar(estado)`: depois de cada
- * desenho. `abrirPassos`: sem bot, já abre o passo do BotFather (o passo das Configurações é o próprio pedido).
- * `sugestao(estado)`: nome e @ para o BotFather, se a página quiser outros que os do servidor.
+ * `id` and `nomeAgente`: whose bot. `aviso(text, options)`: the page toast. `esconder()`: the panel does not apply here (409,
+ * Telegram does not exist in this installation; 404, agent gone; 403, viewer not owner). `aoMudar(state)`: after each
+ * draw. `abrirPassos`: without bot, opens the BotFather step (the Configurações step is the request itself).
+ * `sugestao(state)`: name and @ for BotFather, if the page wants others than the server's.
  */
 export function montarTelegram({ id, nomeAgente, aviso = () => {}, esconder = () => {}, aoMudar = () => {}, abrirPassos = false, sugestao = (e) => e.sugestao }) {
   const p = painel({ id: 'telegram', nome: tx('Telegram'), marca: marcaFonte('telegram') });
@@ -61,7 +61,7 @@ export function montarTelegram({ id, nomeAgente, aviso = () => {}, esconder = ()
     const passos = novo
       ? txHtml`<li>${link('https://t.me/BotFather', tx('Abra o BotFather'))} no Telegram e mande <code>/newbot</code>.</li><li>Ele pede o nome e depois o @. Responda com:<div class="cn-copias">${copiar(tx('Nome:'), sug.nome || nomeAgente, tx('o nome'))}${sug.usuario ? copiar(tx('@ do bot:'), sug.usuario, 'o @') : ''}</div></li><li>Cole aqui o token que ele mandar.</li>`
       : txHtml`<li>${link('https://t.me/BotFather', tx('Abra o BotFather'))} e mande <code>/token</code>.</li><li>Escolha ${bot ? `<code>@${escapar(bot.usuario)}</code>` : tx('o bot')} e cole aqui o token novo.</li>`;
-    // O grupo de avisos é do bot principal (o da Revy): trocar esse bot pede pôr o novo no grupo.
+    // The notices group is the main bot's (Revy's): swapping that bot asks putting the new one in the group.
     const grupo = estado.revy && estado.grupo && novo && estado.configurado ? nota(tx('Seus avisos vão para um grupo: depois de trocar, coloque o bot novo nele.')) : '';
     const troca = novo && estado.configurado ? txHtml('<p class="canal-nota">Só quer trocar o token do mesmo bot? <button type="button" class="acao fantasma texto" data-a="token">Use o /token</button></p>') : '';
     const cancelar = abrirPassos && !estado.configurado ? '' : txHtml('<button type="button" class="acao fantasma" data-a="voltar">Cancelar</button>');
@@ -77,7 +77,7 @@ export function montarTelegram({ id, nomeAgente, aviso = () => {}, esconder = ()
   }
 
   const desenhar = (foco = false) => { p.desenhar(vista(), foco); aoMudar(estado); };
-  // `cedo`: a leitura que a página já disparou ao abrir (só na primeira vez).
+  // `cedo`: the read the page already fired on opening (first time only).
   async function ler(cedo) {
     try { estado = await (cedo ?? pegar(rota)); csrf = estado.csrf ?? csrf; }
     catch (e) { if ([403, 404, 409].includes(e.status)) { estado = { indisponivel: true }; esconder(); return false; } estado = { falhou: true }; }
@@ -143,7 +143,7 @@ export function montarTelegram({ id, nomeAgente, aviso = () => {}, esconder = ()
     else if (a === 'reler') { estado = null; desenhar(); await ler(); desenhar(true); }
   });
   p.el.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && ev.target.id === 'tg-token') { ev.preventDefault(); p.corpo.querySelector('[data-a=conectar]')?.click(); } });
-  // O token colado inteiro conecta sozinho: é a única coisa que se faz com ele.
+  // A token pasted whole connects by itself: it is the only thing done with it.
   p.el.addEventListener('paste', (ev) => {
     if (ev.target.id !== 'tg-token') return;
     setTimeout(() => { if (TOKEN.test(ev.target.value.trim())) p.corpo.querySelector('[data-a=conectar]')?.click(); }, 0);

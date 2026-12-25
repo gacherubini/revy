@@ -1,4 +1,4 @@
-// "até 5/10" digitado no Novo fato vira AAAA-MM-DD: o ano é o corrente, ou o próximo se o dia já passou.
+// "até 5/10" typed in New fact becomes YYYY-MM-DD: the year is the current one, or next if the day already passed.
 export function dataDoTexto(texto, hoje = new Date()) {
   const m = texto.match(/\baté\s+(\d{1,2})\/(\d{1,2})/i);
   if (!m) return '';

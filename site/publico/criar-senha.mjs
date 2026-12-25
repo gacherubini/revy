@@ -1,8 +1,8 @@
-// A instalação no computador da pessoa nasce sem senha. Quando algo pede uma para confirmar (Age sozinho, Google, Meu perfil), ela é
-// criada ali mesmo, e o servidor só aceita logo depois de uma entrada com bilhete (site/servidor/bilhete.mjs).
+// An install on the person's computer is born without password. When something asks one to confirm (Acts on its own, Google, My profile), it is
+// created right there, and the server only accepts right after a ticket sign-in (site/servidor/bilhete.mjs).
 import { tx } from './idioma.mjs';
 
-// O campo "sua senha" vira o de criar, com outro para repetir. `falta()`: o que ainda não está certo, ou ''.
+// The "your password" field becomes the create one, with another to repeat. `falta()`: what is not yet right, or ''.
 export function campoDeSenha(campo) {
   const rotulo = campo.previousElementSibling, dizia = rotulo.textContent, rotulo2 = rotulo.cloneNode(), campo2 = campo.cloneNode();
   campo2.id = rotulo2.htmlFor = `${campo.id}-2`; rotulo2.textContent = tx('Repita a senha'); campo2.autocomplete = 'new-password';
@@ -20,7 +20,7 @@ export function campoDeSenha(campo) {
   };
 }
 
-// Passou da hora: no app ele mesmo entra de novo e o pedido segue. No navegador fica a mensagem do servidor, que diz como.
+// Too late: in the app it signs in again itself and the request goes on. In the browser the server message stays, saying how.
 export async function comEntradaNova(pedido) {
   try { return await pedido(); } catch (e) {
     if (e.codigo !== 'entre-de-novo' || !(await window.revyApp?.entrar?.().catch(() => false))) throw e;

@@ -1,11 +1,11 @@
-// O modelo como a pessoa entende: a marca de quem fez e um nome legível ("opencode-go/deepseek-v4.1-flash" -> DeepSeek V4.1 Flash).
+// The model as the person understands it: the maker's mark and a readable name ("opencode-go/deepseek-v4.1-flash" -> DeepSeek V4.1 Flash).
 import { tx } from './idioma.mjs';
 import { marcaFonte } from '/galaxia.mjs';
 import { dinheiro } from './numeros.mjs';
 const NOMES = { deepseek: 'DeepSeek', claude: tx('Claude'), gpt: 'GPT', gemini: tx('Gemini'), opus: tx('Opus'), sonnet: tx('Sonnet'), haiku: tx('Haiku'), flash: tx('Flash'), pro: tx('Pro') };
 export function nomeDoModelo(ref) {
   const modelo = String(ref ?? '').split('/').pop();
-  // Números seguidos são uma versão: claude-sonnet-5-5 -> Claude Sonnet 5.5.
+  // Consecutive numbers are one version: claude-sonnet-5-5 -> Claude Sonnet 5.5.
   return modelo.replace(/(\d)-(?=\d)/g, '$1.').split('-').map(p => NOMES[p] ?? (/^v\d/.test(p) ? p.toUpperCase() : p[0]?.toUpperCase() + p.slice(1))).join(' ');
 }
 export function chipDoModelo(ref) {

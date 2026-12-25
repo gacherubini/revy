@@ -1,9 +1,9 @@
-// Texto e estado do cartão de limite (limites-cartao.mjs), sem DOM: o teste confere o que a tela escreve.
+// Text and state of the limit card (limites-cartao.mjs), without DOM: the test checks what the screen writes.
 
 import { tx } from './idioma.mjs';
 export const NOME_DA_JANELA = { sessao: tx('5 horas'), semana: tx('Semana'), mes: tx('Mês') };
 
-// Quanto falta até `alvo`: "4h 51m", "5d 14h", "12m", "menos de 1m". Duas unidades no máximo, a maior primeiro.
+// How long until `alvo`: "4h 51m", "5d 14h", "12m", "less than 1m". Two units at most, the biggest first.
 export function tempoAte(alvo, agora = Date.now()) {
   if (!Number.isFinite(alvo)) return '';
   const min = Math.floor((alvo - agora) / 60_000);
@@ -14,28 +14,28 @@ export function tempoAte(alvo, agora = Date.now()) {
   return `${m}m`;
 }
 
-// Porcentagem que resta, inteira entre 0 e 100. Uso de 0,034 resta 97%; uso cheio, 0%.
+// Remaining percentage, integer between 0 and 100. Use of 0.034 leaves 97%; full use, 0%.
 export function restante(uso) {
   if (!Number.isFinite(uso)) return null;
   return Math.max(0, Math.min(100, Math.round((1 - uso) * 100)));
 }
 
-// Porcentagem já gasta, inteira entre 0 e 100: é o que toda tela mostra ("semana: 45% usado").
+// Percentage already spent, integer between 0 and 100: it is what every screen shows ("week: 45% used").
 export function usado(uso) {
   if (!Number.isFinite(uso)) return null;
   return Math.max(0, Math.min(100, Math.round(uso * 100)));
 }
 export const textoUsado = (rotulo, uso) => (Number.isFinite(uso) ? tx`${rotulo}: ${usado(uso)}% usado` : null);
 
-// A mesma régua do medidor de Consumo: verde; âmbar com 20% ou menos sobrando; rosa quando acabou.
+// The same ruler as the Consumption meter: green; amber with 20% or less left; pink when exhausted.
 export function estadoDoRestante(pct) {
   if (pct == null) return 'sem';
   if (pct <= 0) return 'cheio';
   return pct <= 20 ? 'atencao' : 'ok';
 }
 
-// Uma linha do cartão: { nome, pct, estado, renova, rotulo } (rotulo é o nome acessível da linha inteira).
-// Janela vencida (a renovação passou depois da última leitura) ou sem medida não ganha número: pede leitura nova.
+// A card line: { nome, pct, estado, renova, rotulo } (rotulo is the accessible name of the whole line).
+// An expired window (renewal passed after the last read) or without measure gets no number: asks a new read.
 export function linhaDaJanela(janela, agora = Date.now()) {
   const nome = NOME_DA_JANELA[janela?.id] ?? tx('Janela');
   const pct = janela?.vencida ? null : restante(janela?.uso), gasto = pct == null ? null : usado(janela?.uso);
@@ -48,7 +48,7 @@ export function linhaDaJanela(janela, agora = Date.now()) {
   return { nome, pct, usado: gasto, estado: estadoDoRestante(pct), renova, rotulo: tx`${nome}: ${gasto}% usado.${renova ? ` ${renova}.` : ''}` };
 }
 
-// Leitura velha: mais de 30 min, nenhuma leitura, ou alguma janela que renovou depois dela. O cartão relê sozinho ao abrir.
+// Stale read: over 30 min, no read, or some window renewed after it. The card rereads by itself on opening.
 export const VELHA_MS = 30 * 60_000;
 export function precisaLer(conta, agora = Date.now()) {
   if (!Number.isFinite(conta?.lidoEm) || agora - conta.lidoEm > VELHA_MS) return true;
@@ -56,7 +56,7 @@ export function precisaLer(conta, agora = Date.now()) {
   return !janelas.length || janelas.some((j) => j?.vencida || (Number.isFinite(j?.renovaEm) && j.renovaEm <= agora));
 }
 
-// A janela mais apertada de uma conta (a que tem menos sobrando): é ela que o anel do trilho desenha.
+// An account's tightest window (with least left): it is what the trail ring draws.
 export function maisApertada(janelas) {
   let pior = null;
   for (const j of Array.isArray(janelas) ? janelas : []) {
@@ -66,7 +66,7 @@ export function maisApertada(janelas) {
   return pior;
 }
 
-// "Lido agora", "Lido há 3 min", "Lido há 2 h". Até 1 min conta como agora.
+// "Read now", "Read 3 min ago", "Read 2 h ago". Up to 1 min counts as now.
 export function lidoHa(lidoEm, agora = Date.now()) {
   if (!Number.isFinite(lidoEm)) return '';
   const min = Math.floor((agora - lidoEm) / 60_000);

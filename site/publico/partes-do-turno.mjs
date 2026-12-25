@@ -1,16 +1,16 @@
-// O turno cortado pelas mensagens que o dono mandou no meio dele (Claude Code no chat, qualquer agente). A ordem na tela é a
-// ordem no tempo: o bloco do que ele fez até ler a mensagem fica em cima, a mensagem embaixo dele, e a resposta a ela e o
-// trabalho que segue vêm em blocos novos. O navegador (com os passos ao vivo) e o servidor (só com os textos, para gravar a
-// conversa mesmo com a aba fechada) cortam pela mesma regra, aqui.
+// The turn cut by the messages the owner sent mid-way (Claude Code in chat, any agent). Screen order is
+// time order: the block of what it did until reading the message stays above, the message below it, and the answer to it and the
+// work that follows come in new blocks. The browser (with live steps) and server (only with texts, to store the
+// conversation even with the tab closed) cut by the same rule, here.
 //
-// `itens`, na ordem: { tipo: 'passo' } (uma ferramenta), { tipo: 'texto', texto } (o que ele escreveu entre passos) e
-// { tipo: 'lida', id, parcial } (ele leu a mensagem `id`; `parcial`: o que tinha acabado de escrever e ainda não era passo, como
-// a resposta de um turno que fechava quando a mensagem chegou). `final`: a resposta do turno.
-// Volta as partes, na ordem: { tipo: 'fala', de, ate, texto } (os itens [de, ate) e o texto visível) e { tipo: 'meio', id }.
-// Regras: cada lida fecha o bloco em curso (sem nada nele, não vira parte); o primeiro texto depois de uma lida é a resposta a
-// ela e fecha o bloco dela, para ficar à vista e não dentro do "Ver passos"; o resto, até o fim, é a última parte, com `final`.
-// `soLidas` (a etapa do card): só a leitura corta. A resposta não vira parte: a esteira já a grava na conversa na hora em que ele a
-// escreve (esteira.mjs, falar), e ela entra na tela por ali, logo depois da mensagem.
+// `itens`, in order: { tipo: 'passo' } (a tool), { tipo: 'texto', texto } (what it wrote between steps) and
+// { tipo: 'lida', id, parcial } (it read message `id`; `parcial`: what it had just written and was not yet a step, like
+// the reply of a turn closing when the message arrived). `final`: the turn reply.
+// Returns the parts, in order: { tipo: 'fala', de, ate, texto } (items [de, ate) and the visible text) and { tipo: 'meio', id }.
+// Rules: each read closes the current block (with nothing in it, it is not a part); the first text after a read is the answer to
+// it and closes its block, to stay in view and not inside "See steps"; the rest, to the end, is the last part, with `final`.
+// `soLidas` (card stage): only the read cuts. The answer is not a part: the pipeline already stores it in the conversation the moment it
+// writes (esteira.mjs, falar), and it enters the screen there, right after the message.
 export function partesDoTurno(itens, final = '', { soLidas = false } = {}) {
   const lista = Array.isArray(itens) ? itens : [], partes = [];
   let de = 0, respondendo = false;
@@ -25,8 +25,8 @@ export function partesDoTurno(itens, final = '', { soLidas = false } = {}) {
       de = i + 1; respondendo = false;
     }
   });
-  // A resposta à mensagem foi a última coisa que ele disse: ela é a resposta final, sem um bloco vazio depois. O texto dela sai
-  // dos passos do bloco (a continuação que disse só "(nada a fazer)", site/servidor/meio-do-turno.mjs): já é a fala.
+  // The answer to the message was the last thing it said: it is the final reply, without an empty block after. Its text leaves
+  // the block steps (the continuation that said only "(nada a fazer)", site/servidor/meio-do-turno.mjs): it is already the speech.
   const ultima = partes.at(-1);
   if (de === lista.length && ultima?.tipo === 'fala' && ultima.ate === de && !respondendo) {
     ultima.texto = String(final ?? '');
@@ -36,8 +36,8 @@ export function partesDoTurno(itens, final = '', { soLidas = false } = {}) {
   return partes;
 }
 
-// Os passos do navegador (passos.mjs) com os cortes gravados por `juntar` ({ id, n, parcial }: n = quantos passos havia quando
-// ele leu) viram os itens de partesDoTurno. Cada item de passo leva o passo junto (`passo`), para a tela fatiar a lista.
+// The browser steps (passos.mjs) with the cuts stored by `juntar` ({ id, n, parcial }: n = how many steps existed when
+// it read) become the partesDoTurno items. Each step item takes the step along (`passo`), for the screen to slice the list.
 export function itensDosPassos(passos, cortes = []) {
   const itens = [], lista = Array.isArray(passos) ? passos : [], ordem = (Array.isArray(cortes) ? cortes : []).filter((c) => c && typeof c.id === 'string');
   let k = 0;
@@ -47,21 +47,21 @@ export function itensDosPassos(passos, cortes = []) {
   return itens;
 }
 
-// As mensagens do meio que ele leu e deixou sem resposta: depois da lida, a primeira coisa que ele fez foi outra ferramenta, sem
-// escrever nada antes. Quem ele leu e logo respondeu em texto, ou leu e fechou o turno (a resposta final já é a resposta a ela),
-// está respondida. `{ tipo: 'cutucada', ids }`: ele leu o lembrete do painel (claude-code.mjs, CUTUCADA); a calada volta a
-// esperar e vale de novo a regra, a partir dali. O servidor usa isto ao vivo (manda o lembrete na hora em que ela fica calada)
-// e no fim (roda um turno curto para a que ainda ficou calada).
+// The mid messages it read and left unanswered: after the read, the first thing it did was another tool, without
+// writing anything before. One it read and then answered in text, or read and closed the turn (the final reply is already its answer),
+// is answered. `{ tipo: 'cutucada', ids }`: it read the dashboard reminder (claude-code.mjs, CUTUCADA); the silent one waits
+// again and the rule counts again from there. The server uses this live (sends the reminder the moment it goes silent)
+// and at the end (runs a short turn for the one still silent).
 export function semRespostaNoMeio(itens) {
   return respostasDoMeio(itens).caladas;
 }
-// O dono parou o turno: as lidas que ele não chegou a responder. Voltam para baixo do "Parado a pedido" e rodam em seguida.
-// `escrevendo`: havia texto saindo na hora da parada, e ele já é a resposta das que só esperavam.
+// The owner stopped the turn: the reads it did not get to answer. They go back below "Stopped on request" and run next.
+// `escrevendo`: there was text coming out at stop time, and it is already the answer of those just waiting.
 export function semRespostaAoParar(itens, escrevendo = false) {
   const { esperando, caladas } = respostasDoMeio(itens);
   return new Set(escrevendo ? [] : [...esperando, ...caladas]);
 }
-// As duas listas: `esperando` (lidas que ainda não tiveram nem texto nem ferramenta depois) e `caladas`.
+// The two lists: `esperando` (reads that had neither text nor tool after) and `caladas`.
 export function respostasDoMeio(itens) {
   const lista = Array.isArray(itens) ? itens : [], esperando = new Set(), caladas = new Set();
   for (const it of lista) {
