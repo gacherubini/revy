@@ -1,16 +1,16 @@
-// Peça folha do domínio pessoas: constantes e funções puras que pessoa, config e projetos
-// compartilham. Sem imports, para não fechar ciclo entre eles.
+// Leaf piece of the people domain: constants and pure functions that pessoa, config and projects
+// share. No imports, so as not to close a cycle between them.
 
-// Perfil reservado da reflexão noturna; nenhuma pessoa pode ter esse nome.
+// Reserved profile of the nightly reflection; no person may have this name.
 export const PERFIL_REFLEXAO = "reflexao";
-// Autor das propostas da coleta de fatos das fontes; nenhuma pessoa pode ter esse nome.
+// Author of source fact collection proposals; no person may have this name.
 export const PESSOA_COLETA = "coleta";
 
-// Variável do .env com o token do timesheet da pessoa: joao-pedro -> TS_TOKEN_JOAO_PEDRO.
+// .env variable with the person's timesheet token: joao-pedro -> TS_TOKEN_JOAO_PEDRO.
 export function variavelDoToken(pessoa) {
   return "TS_TOKEN_" + pessoa.toUpperCase().replaceAll("-", "_");
 }
 
-// Perfil (slug) de uma pessoa a partir do nome: sem acento, minúsculas, `-` no lugar do resto, começa por letra,
-// até 30 caracteres. O painel cria pessoa com ele e o instalador local tira dele o slug do dono (R3).
+// A person's profile (slug) from the name: without accents, lowercase, `-` in place of the rest, starts with a letter,
+// up to 30 characters. The dashboard creates people with it and the local installer takes the owner slug from it (R3).
 export const slugDaPessoa = (nome) => String(nome ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").replace(/^[0-9-]+/, "").slice(0, 30).replace(/-+$/, "");
