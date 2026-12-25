@@ -1,6 +1,6 @@
-// Busca por palavra (spec do agente da empresa, seção 4): a pasta do brain, o texto dos arquivos de
-// projeto (PDF, docx, xlsx, pptx, csv) e o histórico de conversas. É `tsvector` em português no Postgres,
-// o mesmo critério do índice de `mensagens`. O índice da pasta é refeito pelo timer quando o HEAD do git muda.
+// Word search (company agent spec, section 4): the brain folder, the text of project
+// files (PDF, docx, xlsx, pptx, csv) and the conversation history. It is a Portuguese `tsvector` in Postgres,
+// the same criterion as the `mensagens` index. The folder index is rebuilt by the timer when the git HEAD changes.
 import { spawnSync } from "node:child_process";
 import { readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -25,8 +25,8 @@ export const SEM_BANCO = "Não consegui buscar agora: o banco está fora do ar. 
 
 const extensao = (n) => n.split(".").pop().toLowerCase();
 
-// Os arquivos que a busca alcança: os mesmos lugares que o `ler`. Pasta oculta e link ficam de fora;
-// `_indice.md` também (é navegação e traz linhas de projeto alheio).
+// The files search reaches: the same places as `ler`. Hidden folders and links stay out;
+// `_indice.md` too (it is navigation and carries other projects' lines).
 export function arquivosIndexaveis(raiz) {
   const achados = [];
   const andar = (rel) => {
@@ -52,9 +52,9 @@ export function cabecaDoGit(raiz) {
   return r.status === 0 ? r.stdout.trim() : null;
 }
 
-// Põe o índice em dia. Se o HEAD é o mesmo já indexado, não faz nada. Senão varre a pasta e extrai o texto
-// só dos arquivos cujo tamanho ou data mudou; o que sumiu sai do índice. Um arquivo que não abre (PDF
-// escaneado, protegido) fica de fora e não para a rodada.
+// Brings the index up to date. If HEAD is the same already indexed, does nothing. Otherwise sweeps the folder and extracts text
+// only from files whose size or date changed; what vanished leaves the index. A file that does not open (scanned,
+// protected PDF) stays out and does not stop the run.
 export async function atualizarIndice({ raiz, banco, cabeca = cabecaDoGit(raiz) }) {
   const estado = (await banco.consultar("select valor from busca_estado where chave = 'cabeca'")).rows[0]?.valor;
   if (cabeca && estado === cabeca) return { pulado: true, indexados: 0, removidos: 0 };
@@ -80,12 +80,12 @@ export async function atualizarIndice({ raiz, banco, cabeca = cabecaDoGit(raiz) 
   const presentes = new Set(agora);
   const sumidos = [...conhecidos.keys()].filter((c) => !presentes.has(c));
   if (sumidos.length) await banco.consultar("delete from busca_arquivos where caminho = any($1::text[])", [sumidos]);
-  // Sem git (raiz de teste) o HEAD é vazio: o índice fica marcado como feito e a próxima rodada varre de novo.
+  // Without git (test root) HEAD is empty: the index is marked done and the next run sweeps again.
   await banco.consultar("insert into busca_estado (chave, valor) values ('cabeca', $1) on conflict (chave) do update set valor = $1", [cabeca ?? ""]);
   return { pulado: false, indexados, removidos: sumidos.length };
 }
 
-// A primeira linha que tem alguma das palavras (por prefixo, já que o português flexiona); sem achar, a primeira.
+// The first line that has some of the words (by prefix, since Portuguese inflects); if none, the first.
 function trechoDe(texto, consulta) {
   const termos = normalizar(consulta).split(/[^a-z0-9]+/).filter((t) => t.length >= 2).map((t) => t.slice(0, Math.max(4, t.length - 2)));
   const linhas = texto.split("\n");
@@ -96,13 +96,13 @@ function trechoDe(texto, consulta) {
   return { linha: i + 1, trecho: limpa.length > MAX_TRECHO ? `${limpa.slice(0, MAX_TRECHO)}…` : limpa };
 }
 
-// E entre as palavras; se nada tem todas, o OU.
+// AND between words; if nothing has all, OR.
 const CONSULTA_E = "plainto_tsquery('portuguese', $1)";
 const CONSULTA_OU = "replace(plainto_tsquery('portuguese', $1)::text, ' & ', ' | ')::tsquery";
 
 async function nosArquivos({ raiz, pessoa, banco, texto }) {
   for (const consulta of [CONSULTA_E, CONSULTA_OU]) {
-    // De cem em cem até encher o teto: o que a pessoa ou o agente não vê, na frente, não esconde o que ele vê.
+    // A hundred at a time until the cap is filled: what the person or agent does not see, ahead, does not hide what they do see.
     const vistos = [];
     for (let pulo = 0, cheia = true; cheia && vistos.length < MAX_RESULTADOS; pulo += CANDIDATOS) {
       const { rows } = await banco.consultar(
@@ -116,7 +116,7 @@ async function nosArquivos({ raiz, pessoa, banco, texto }) {
     if (vistos.length) {
       return vistos.slice(0, MAX_RESULTADOS).map((r) => {
         const { linha, trecho } = trechoDe(r.texto, texto);
-        // Linha só onde ela existe no arquivo de verdade; num PDF o texto é extraído e a linha não diria nada.
+        // A line only where it exists in the real file; in a PDF the text is extracted and the line would say nothing.
         return `${r.caminho}${COM_LINHA.has(extensao(r.caminho)) ? ` (linha ${linha})` : ""}: ${trecho}`;
       });
     }
@@ -129,10 +129,10 @@ const dia = (d) => new Intl.DateTimeFormat("en-CA", { timeZone: fuso() }).format
 
 async function nasConversas({ raiz, pessoa, banco, texto }) {
   const dono = ehDono(raiz, pessoa);
-  // Agente que não vê todos os projetos acha só conversa dele, e de projeto que vê: a de outro agente contaria o resto.
+  // An agent that does not see all projects finds only its own conversation, and of a project it sees: another agent's would tell the rest.
   const pares = restritoNoPedido(raiz) ? (await banco.consultar("select distinct agente, projeto from conversas")).rows.filter((c) => doAgenteNoPedido(raiz, c)) : null;
   if (pares && !pares.length) return [];
-  // E começada depois de ele perder um projeto: a de antes pode ter o que ele leu. Os pares são todos do mesmo agente.
+  // And one started after it lost a project: an earlier one may have what it read. The peers are all of the same agent.
   let corte;
   try { corte = pares ? antesDaPerda(raiz, pares[0].agente) : { perdeu: 0, cortadas: [] }; } catch { return []; }
   for (const consulta of [CONSULTA_E, CONSULTA_OU]) {
@@ -151,7 +151,7 @@ async function nasConversas({ raiz, pessoa, banco, texto }) {
   return [];
 }
 
-// `onde`: "empresa" (pasta e arquivos), "conversas", ou vazio para os dois. Banco fora vira frase, não erro.
+// `onde`: "empresa" (folder and files), "conversas", or empty for both. Database down becomes a sentence, not an error.
 export async function buscar({ raiz, pessoa, abrirBanco, texto, onde }) {
   const termo = String(texto ?? "").trim();
   if (!termo) throw new Error("texto: diga o que buscar");
@@ -160,7 +160,7 @@ export async function buscar({ raiz, pessoa, abrirBanco, texto, onde }) {
   try {
     const banco = await abrirBanco();
     if (onde !== "conversas") {
-      // Índice nunca feito: o timer ainda não rodou, e "não achei" seria mentira.
+      // Index never built: the timer has not run yet, and "not found" would be a lie.
       const feito = (await banco.consultar("select 1 from busca_estado where chave = 'cabeca'")).rowCount > 0;
       if (!feito) await atualizarIndice({ raiz, banco });
       arquivos = await nosArquivos({ raiz, pessoa, banco, texto: termo });
@@ -170,7 +170,7 @@ export async function buscar({ raiz, pessoa, abrirBanco, texto, onde }) {
     if (e?.status === 503) return SEM_BANCO;
     throw e;
   }
-  // Intercala (arquivos primeiro) até o teto, para uma fonte não esconder a outra.
+  // Interleaves (files first) up to the cap, so one source does not hide the other.
   const todos = [];
   for (let i = 0; todos.length < MAX_RESULTADOS && (i < arquivos.length || i < conversas.length); i++) {
     if (arquivos[i]) todos.push(arquivos[i]);

@@ -1,4 +1,4 @@
-// Memória por projeto e coleta das fontes (peça 5 da fase 2). Os dois predicados são lidos a cada pedido, a cada tools/list e a cada rodada: o deploy do workspace não reinicia o painel nem o timer.
+// Per-project memory and source collection (piece 5 of phase 2). Both predicates are read on every request, every tools/list and every run: a workspace deploy restarts neither the dashboard nor the timer.
 import { moduloLigado } from "../comum/cliente.mjs";
 
 export function memoriaProjetosLigada(raiz) {

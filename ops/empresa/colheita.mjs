@@ -1,15 +1,15 @@
 #!/usr/bin/env node
-// A colheita semanal: monta, para o dono, a lista numerada do que vale melhorar.
-// Fontes: propostas pendentes da fila (as da reflexão noturna entre elas; "1, 3" aprova), erros
-// repetidos da semana (estado/erros-AAAA-MM.log), sinais de uso da semana (ops/empresa/sinais.mjs) e achados
-// de erro do lint. Quem entrega é ops/empresa/aprendizado.mjs. Nunca mostra a `frase` do registro de
-// erros nem o texto dos sinais: só origem, tipo, contagens e datas.
-// Erro que virou correção sai da lista: estado/colheita-estado.json guarda as chaves
-// resolvidas e a data; o grupo só volta com ocorrência nova depois dela.
+// The weekly harvest: builds, for the owner, the numbered list of what is worth improving.
+// Sources: pending proposals of the queue (the nightly reflection ones among them; "1, 3" approves), errors
+// repeated in the week (estado/erros-YYYY-MM.log), usage signals of the week (ops/empresa/sinais.mjs) and lint
+// error findings. ops/empresa/aprendizado.mjs delivers. Never shows the `frase` of the error
+// log or the signal texts: only origin, type, counts and dates.
+// An error that became a correction leaves the list: estado/colheita-estado.json keeps the resolved
+// keys and the date; the group only comes back with a new occurrence after it.
 //
-// Uso:
+// Usage:
 //   node ops/empresa/colheita.mjs [--json]
-//   node ops/empresa/colheita.mjs resolver <numero|chave>   [--raiz <dir>]
+//   node ops/empresa/colheita.mjs resolver <number|key>   [--raiz <dir>]
 import { readFileSync, readdirSync } from "node:fs";
 import { join, resolve as caminho } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -31,7 +31,7 @@ const FORMATO = noFuso("en-CA", { year: "numeric", month: "2-digit", day: "2-dig
 const diaDe = (ms) => FORMATO.format(new Date(ms));
 const arquivoEstado = (raiz) => arquivoColheitaEstado(raiz);
 
-// { resolvidos: { chave: ISO } }. Arquivo ausente, quebrado ou de outra forma vale como vazio.
+// { resolvidos: { key: ISO } }. A missing, broken or differently shaped file counts as empty.
 export function lerEstado(raiz) {
   const resolvidos = {};
   try {
@@ -40,7 +40,7 @@ export function lerEstado(raiz) {
       for (const [k, v] of Object.entries(e.resolvidos)) if (typeof v === "string" && Number.isFinite(Date.parse(v))) resolvidos[k] = v;
     }
   } catch {
-    // ausente ou quebrado: recomeça vazio
+    // missing or broken: start empty
   }
   return { resolvidos };
 }
@@ -51,11 +51,11 @@ function errosDaJanela(raiz, agora) {
     .filter((e) => { const t = Date.parse(e.quando); return t > agora - JANELA_MS && t <= agora; });
 }
 
-// Candidatos: erros repetidos primeiro (mais vezes antes), depois achados do lint.
-// `lint` pode ser trocado nos testes.
-// O último resultado completo do gate comportamental entra na colheita como
-// falha de skill; não bloqueia propostas nem depende de a rodada semanal ter
-// acabado agora.
+// Candidates: repeated errors first (more times first), then lint findings.
+// `lint` can be swapped in tests.
+// The last complete result of the behavior gate goes into the harvest as a
+// skill failure; it does not block proposals nor depend on the weekly run having
+// just finished.
 function falhasDeSkills(raiz) {
   try {
     const pasta = join(raiz, "estado", "evals-resultados");
@@ -99,19 +99,19 @@ export function colher(raiz, { agora = Date.now(), lint = lintar } = {}) {
     achados = lint(raiz).categorias.filter((c) => c.nivel === "erro")
       .flatMap((c) => c.achados.map((a) => ({ regra: c.id, arquivo: a.arquivo, linha: a.linha, mensagem: a.mensagem })));
   } catch {
-    // lint que quebra não derruba a colheita
+    // a broken lint does not bring down the harvest
   }
   const lints = achados.slice(0, MAX_LINT).map((a) => ({ chave: `lint:${a.arquivo ?? "-"}:${a.regra}`, fonte: "lint", ...a }));
   const skills = falhasDeSkills(raiz);
   return { candidatos: [...erros, ...skills, ...lints], omitidosLint: Math.max(0, achados.length - MAX_LINT) };
 }
 
-// Com os parênteses: palavra solta em idioma-en.mjs trocaria também o dado igual a ela nas respostas da API (tipo: "linha").
+// With the parentheses: a loose word in idioma-en.mjs would also swap data equal to it in API responses (tipo: "linha").
 const ROTULO_PROPOSTA = { confirmacao: "(ainda vale?)", linha: "(linha)", skill: "(skill nova)", cron: "(rotina)", edicao: "(edição)", arquivo: "(anexo)" };
 const NOME_SINAL = { recusa_sim: ["recusa de \"sim\"", "recusas de \"sim\""], recusa_fila: ["recusa na fila", "recusas na fila"], falha: ["falha registrada", "falhas registradas"], cortado: ["turno cortado", "turnos cortados"], reformulada: ["pergunta refeita", "perguntas refeitas"], reflexao: ["reflexão noturna", "reflexões noturnas"] };
 
-// A colheita com o que mora no banco: propostas pendentes primeiro (são as que "1, 3" aprova), depois
-// o resto de `colher`, e os sinais da semana contados por tipo. `sinais` e `pendentes` vêm de quem chama.
+// The harvest with what lives in the database: pending proposals first (they are the ones "1, 3" approves), then
+// the rest of `colher`, and the week's signals counted by type. `sinais` and `pendentes` come from the caller.
 export async function colherTudo(raiz, { agora = Date.now(), sinais, pendentes, lint } = {}) {
   const base = colher(raiz, { agora, lint });
   const propostas = (pendentes ? await pendentes() : []).map((p) => ({ chave: `proposta:${p.id}`, fonte: p.tipo === "cron" && p.gatilho ? "rotina-evento" : "proposta", id: p.id, pessoa: p.pessoa, tipo: p.tipo ?? "linha", alvo: p.tipo === "skill" ? p.nome : p.tipo === "cron" ? umaLinha(p.nome ?? p.pedido ?? "", 80) : p.caminho ?? "", ...(p.tipo === "confirmacao" ? { linha: p.linha } : {}) }));
@@ -147,7 +147,7 @@ export function formatar({ candidatos, omitidosLint = 0 }) {
   return [tx("Colheita da semana:"), ...linhas].join("\n");
 }
 
-// Marca um grupo de erros como resolvido agora. Lint some sozinho quando corrigido.
+// Marks an error group as resolved now. Lint disappears by itself when fixed.
 export function resolver(raiz, chave, { agora = Date.now() } = {}) {
   if (typeof chave !== "string" || !chave.startsWith("erro:")) throw new Error("só erros repetidos se resolvem; achados do lint somem quando corrigidos");
   const estado = lerEstado(raiz);

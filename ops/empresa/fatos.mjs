@@ -1,4 +1,4 @@
-// Linha de fato: "- AAAA-MM-DD [tipo · até D · fonte · link https://… · não conferido · substituído D · resolvido D]: texto (via @x) (conf. D)"
+// Fact line: "- YYYY-MM-DD [type · até D · source · link https://… · não conferido · substituído D · resolvido D]: text (via @x) (conf. D)"
 export const TIPOS = ["responsável", "etapa", "prazo", "pendência", "decisão", "contato", "contrato", "regra"];
 export const UNICOS = ["responsável", "etapa", "contrato"];
 export const DO_CLIENTE = ["contato", "contrato"];

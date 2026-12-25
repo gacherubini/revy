@@ -1,36 +1,36 @@
-// O `_indice.md` de cada pasta do workspace: uma linha por item. O lint cobra (ops/skills/lint.mjs), e quem grava arquivo novo pelo
-// servidor (a conversa do Claude Code, a proposta aprovada, a esteira) chama `indexar`, que põe só o que falta: a linha que já está
-// escrita nunca muda.
+// The `_indice.md` of each workspace folder: one line per item. Lint demands it (ops/skills/lint.mjs), and whoever writes a new file through the
+// server (the Claude Code conversation, the approved proposal, the pipeline) calls `indexar`, which adds only what is missing: a line already
+// written never changes.
 import { lstatSync, readFileSync, readdirSync } from "node:fs";
 import { join, posix } from "node:path";
 import { gravarAtomico } from "../comum/util.mjs";
 
-// Pastas que exigem `_indice.md`. Skills/ fica de fora: o índice dela é o SKILLS.md.
+// Folders that require `_indice.md`. Skills/ stays out: its index is SKILLS.md.
 export const COM_INDICE = ["Spaces", "Projects", "Resources", "Archives"];
 export const DATADO = /^\d{4}-\d{2}-\d{2}/;
-// Onde cada pasta é um projeto a linha é um link: é por ele que o índice sai sem os projetos que a pessoa ou o agente não vê (filtrarLinks).
+// Where each folder is a project the line is a link: that is how the index comes out without the projects the person or agent does not see (filtrarLinks).
 const DE_PROJETOS = ["Projects", "Archives/projetos"];
 const SLUG = /^[A-Za-z0-9][\w.-]*$/;
 
 const cabeNaLinha = (nome) => !/[`\r\n]/.test(nome);
 const precisaDeLinha = (nome) => !/^[._]/.test(nome) && !DATADO.test(nome);
-/** Os itens da pasta que o índice dela tem de citar. */
+/** The folder items its index must cite. */
 export const itensDoIndice = (pasta) => readdirSync(pasta).filter(precisaDeLinha).sort();
 
-/** O que o índice cita: nome -> número da linha. */
+/** What the index cites: name -> line number. */
 export function citadosNoIndice(texto) {
   const citados = new Map();
   texto.split(/\r?\n/).forEach((linha, i) => {
     const m = linha.match(/^\s*-\s*`([^`]+)`/);
     if (m) citados.set(m[1].replace(/\/$/, ""), i + 1);
-    // Índice de projeto cita a pasta pelo link (`- [Nome](slug/INSTRUCOES.md)`).
+    // A project index cites the folder by the link (`- [Name](slug/INSTRUCOES.md)`).
     const link = linha.match(/^\s*-\s*\[[^\]]+\]\(([^)/]+)\/INSTRUCOES\.md\)/);
     if (link) citados.set(link[1], i + 1);
   });
   return citados;
 }
 
-// Põe a linha no fim do bloco da seção (cria a seção se faltar), antes das linhas em branco finais.
+// Puts the line at the end of the section block (creates the section if missing), before the final blank lines.
 export function inserirNaSecao(linhas, secao, nova) {
   let i = linhas.findIndex((l) => l.trim() === secao);
   if (i < 0) { while (linhas.length && !linhas.at(-1).trim()) linhas.pop(); linhas.push("", secao, ""); i = linhas.length - 2; }
@@ -54,9 +54,9 @@ function comLinha(pasta, texto, linha) {
 }
 
 /**
- * Põe nos índices o que falta para achar estes arquivos: em cada pasta do caminho, a linha do item; sem `_indice.md`, o arquivo nasce
- * com tudo o que há nela. `caminhos` são relativos à raiz. `pode(indice)`: false deixa aquele índice como está. `nota` entra na linha do
- * arquivo. Pasta que é link não é seguida. Devolve os índices que gravou.
+ * Puts in the indexes what is missing to find these files: in each folder of the path, the item line; without `_indice.md`, the file is born
+ * with everything in it. `caminhos` are relative to the root. `pode(indice)`: false leaves that index as is. `nota` goes in the file
+ * line. A folder that is a link is not followed. Returns the indexes it wrote.
  */
 export function indexar(raiz, caminhos, { pode = () => true, nota = "" } = {}) {
   const mexidos = new Set();
@@ -82,7 +82,7 @@ export function indexar(raiz, caminhos, { pode = () => true, nota = "" } = {}) {
   return [...mexidos];
 }
 
-/** Tira do índice da pasta a linha de um item que saiu dela. Devolve o índice que gravou, ou null. */
+/** Removes from the folder index the line of an item that left it. Returns the index it wrote, or null. */
 export function tirarDoIndice(raiz, caminho) {
   const indice = posix.join(posix.dirname(caminho), "_indice.md"), arquivo = join(raiz, indice);
   if (!tipo(arquivo)?.isFile()) return null;

@@ -1,5 +1,5 @@
-// Proposta de skill nascida numa conversa com a pessoa (módulo `guardarSkill`): a chave da conversa vem do plugin,
-// nunca do modelo, e a proposta fica pendente para aprovar ali. A fonte do "sim" (no fim) lê a fila e chama brain.mjs; o resto é puro.
+// A skill proposal born in a conversation with the person (`guardarSkill` module): the conversation key comes from the plugin,
+// never from the model, and the proposal stays pending to be approved there. The "yes" source (at the end) reads the queue and calls brain.mjs; the rest is pure.
 import { pessoaDaEntrada } from "../agente/agentes.mjs";
 import { noIdiomaDe, tx, txFrase } from "../comum/texto.mjs";
 import { semAcento } from "../comum/util.mjs";
@@ -10,26 +10,26 @@ const PAINEL_RE = /^agent:([a-z0-9-]+(?:--[a-z0-9-]+)?):explicit:[A-Za-z0-9_.-]+
 const SESSAO_RE = /^[0-9a-f-]{36}$/i;
 const MAX_CONVERSA = 200;
 
-// Gancho before_tool_call. Params devolvidos juntam aos da chamada: omitir não apaga o que o modelo mandou,
-// então fora da conversa a saída é `conversa: null, sessao: null`.
+// before_tool_call hook. Returned params are merged into the call's: omitting does not erase what the model sent,
+// so outside the conversation the output is `conversa: null, sessao: null`.
 export function paramsComConversa({ toolName, params }, ctx, { ligado = false, delegada = false, rotina = false } = {}) {
   if (!PROPOR_SKILL_RE.test(String(toolName ?? ""))) return undefined;
   const chave = typeof ctx?.sessionKey === "string" ? ctx.sessionKey : "";
   const naConversa = ligado && !delegada && !rotina && !ctx?.jobId && ctx?.trigger !== "cron" && ctx?.trigger !== "heartbeat" && (TELEGRAM_RE.test(chave) || PAINEL_RE.test(chave));
-  // O formato da sessão é conferido do lado do MCP (sessaoValida), que é quem grava.
-  // No Telegram a chave da conversa basta (o sessionId do gateway pode não ser uuid e o MCP descartaria a proposta).
+  // The session format is checked on the MCP side (sessaoValida), which is who writes.
+  // On Telegram the conversation key is enough (the gateway sessionId may not be a uuid and the MCP would drop the proposal).
   const sessao = typeof ctx?.sessionId === "string" && ctx.sessionId && !TELEGRAM_RE.test(chave) ? ctx.sessionId : null;
   return { params: { ...(params ?? {}), conversa: naConversa ? chave : null, sessao: naConversa ? sessao : null } };
 }
 
-// A chave tem de ser de conversa com a pessoa (painel ou Telegram direto) e a entrada dela tem de ser da própria pessoa.
+// The key has to be of a conversation with the person (dashboard or direct Telegram) and its entry has to be the person's own.
 export function conversaValida(conversa, pessoa) {
   if (typeof conversa !== "string" || !conversa || conversa.length > MAX_CONVERSA || typeof pessoa !== "string" || !pessoa) return false;
   const m = TELEGRAM_RE.exec(conversa) ?? PAINEL_RE.exec(conversa);
   return !!m && pessoaDaEntrada(m[1]) === pessoa;
 }
 
-// Chave de painel (`agent:<entrada>:explicit:<id>`): o <id> é a própria sessão, então uma sessão diferente não vale.
+// Dashboard key (`agent:<entry>:explicit:<id>`): the <id> is the session itself, so a different session does not count.
 export function sessaoDaConversa(conversa, sessao) {
   const m = /^agent:[^:]+:explicit:([^:]+)$/.exec(String(conversa ?? ""));
   return !m || sessao === m[1];
@@ -44,10 +44,10 @@ export function textoDaPropostaNaConversa(p, { dono }) {
 }
 
 // ---------------------------------------------------------------------------
-// Fonte do "sim" do Telegram, resumo e texto inteiro
+// Source of the Telegram "yes", summary and full text
 // ---------------------------------------------------------------------------
-// Tudo que sai daqui vai ao Telegram como texto puro (sem parse_mode) e vem de conteúdo que o modelo escreveu:
-// controle e caracteres de formato/bidi saem, e cada campo tem tamanho máximo. O que o bot diz sai no idioma da pessoa.
+// Everything leaving here goes to Telegram as plain text (no parse_mode) and comes from content the model wrote:
+// control and format/bidi characters are removed, and each field has a maximum size. What the bot says comes out in the person's language.
 
 export const JANELA_SKILL_MS = 24 * 60 * 60 * 1000;
 const MAX_PASSOS = 8;
@@ -56,19 +56,19 @@ const MAX_CAMPO = 200;
 const MAX_TEXTO = 3500;
 
 const cortar = (s, n) => { const l = Array.from(s); return l.length > n ? l.slice(0, n).join("") : s; };
-// Uma linha só, sem controle/bidi/formato.
+// A single line, without control/bidi/format.
 const LIMPAR = new RegExp(`[\\p{Cc}\\p{Cf}\\p{Co}\\p{Cn}\\p{Zl}\\p{Zp}${[0x3164, 0x2800, 0x115f, 0x1160].map((c) => String.fromCodePoint(c)).join("")}]`, "gu");
 const semZalgo = (s) => s.replace(/(\p{Mn}{2})\p{Mn}+/gu, "$1");
 const linhaLimpa = (s, n = MAX_CAMPO) => cortar(semZalgo(String(s ?? "")).replace(LIMPAR, " ").replace(/\s+/g, " ").trim(), n);
-// Várias linhas: quebra de linha fica, o resto do controle sai.
+// Several lines: line breaks stay, the rest of the control goes.
 const blocoLimpo = (s) => semZalgo(String(s ?? "")).replace(/\r\n?/g, "\n").replace(/[^\S\n]/g, " ").replace(LIMPAR, (c) => (c === "\n" ? c : "")).replace(/ +\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
 
-// Os imports de brain.mjs são preguiçosos: o plugin do gateway carrega este módulo a cada chamada de tool.
+// The brain.mjs imports are lazy: the gateway plugin loads this module on every tool call.
 const brain = () => import("./brain.mjs");
 
 export function fonteDeSkills({ raiz, entrada, chave, agora, relogio = () => agora ?? Date.now(), aprovar, recusar, vista = () => true, marcarVista = () => {} }) {
   const pessoa = pessoaDaEntrada(String(entrada ?? ""));
-  // Pendentes desta conversa, desta pessoa, dentro da janela; vazio se a pessoa não é dono.
+  // Pending ones of this conversation, of this person, within the window; empty if the person is not an owner.
   const abertas = async () => {
     const { ehDono, filaDe } = await brain();
     if (!pessoa || !conversaValida(chave, pessoa) || !ehDono(raiz, pessoa)) return [];
@@ -85,7 +85,7 @@ export function fonteDeSkills({ raiz, entrada, chave, agora, relogio = () => ago
       return (await abertas()).map((p) => ({ id: p.id, origem: "skill", rotulo: `guardar a skill ${linhaLimpa(p.nome, 60)}`, criado: Date.parse(p.criadaEm) }));
     },
     async executar(c, decisao) {
-      // Não confia no candidato guardado: confere de novo que o pedido ainda é desta pessoa e desta conversa.
+      // Does not trust the stored candidate: checks again that the request is still this person's and this conversation's.
       const p = (await abertas()).find((x) => x.id === c?.id);
       const nome = linhaLimpa(p?.nome ?? c?.rotulo?.replace(/^guardar a skill /, "") ?? "", 60);
       if (!p) return diz(() => tx`Não guardei a skill ${nome}: esse pedido não está mais esperando.`);
@@ -97,7 +97,7 @@ export function fonteDeSkills({ raiz, entrada, chave, agora, relogio = () => ago
         }
         return diz(() => tx`Não guardei a skill ${nome}. Não vou oferecer de novo algo parecido.`);
       }
-      // Resumo que talvez nunca chegou à pessoa: o "sim" mostra o resumo e não grava; quem grava é o próximo "sim".
+      // A summary that may never have reached the person: the "yes" shows the summary and writes nothing; the next "yes" writes.
       if (!vista(p.id)) { marcarVista(p.id); return { resposta: resumoDaSkill(p, { podeAprovar: true }) }; }
       try {
         const fazer = aprovar ?? (await brain()).aprovarNaConversa;
@@ -114,8 +114,8 @@ function secoesDe(conteudo) {
   return String(conteudo ?? "").replace(/\r\n?/g, "\n").split("\n");
 }
 
-// Itens da seção "## Passos" (sem indentação: sublista não vira passo), os títulos das outras seções e quantas
-// linhas com texto o resumo não mostra (o que não é item de passo nem título; `name:` e o `# título` não contam).
+// Items of the "## Passos" section (without indentation: a sublist does not become a step), the titles of the other sections and how many
+// lines with text the summary does not show (what is neither a step item nor a title; `name:` and the `# title` do not count).
 function lerSkill(conteudo) {
   const linhas = secoesDe(conteudo);
   const itens = [];
@@ -139,11 +139,11 @@ function lerSkill(conteudo) {
       continue;
     }
     if (!titulo && /^#\s+\S/.test(l)) { titulo = true; continue; }
-    // Um subtítulo encerra a lista de passos: o que vem depois dele não é passo.
+    // A subtitle ends the step list: what comes after it is not a step.
     if (/^#{1,6}\s/.test(l)) emPassos = false;
     const m = emPassos ? /^ ?(?:\d+[.)]|[-*])\s+(.+)$/.exec(l) : null;
     let t = m ? linhaLimpa(m[1].replace(/\*\*|`/g, ""), MAX_PASSO + 1) : "";
-    // Passo longo sai cortado com "…" e conta como texto que o resumo não mostra.
+    // A long step comes out cut with "…" and counts as text the summary does not show.
     if (Array.from(t).length > MAX_PASSO) { t = `${cortar(t, MAX_PASSO - 1)}…`; fora++; }
     if (t) itens.push(t); else fora++;
   }
@@ -176,7 +176,7 @@ export function pedeTextoInteiro(texto) {
     || /^((send|show)( me)? (the )?)?full text$/.test(t) || /^show (me )?everything$/.test(t);
 }
 
-// O corpo vai com prefixo fixo em cada linha e cabeçalho/fim do código: o que o agente escreveu não imita o bot nem a lista "Qual?".
+// The body goes with a fixed prefix on each line and code header/end: what the agent wrote does not imitate the bot or the "Qual?" list.
 export const textoInteiro = (p) => noIdiomaDe(p?.pessoa, () => inteiro(p));
 function inteiro(p) {
   const t = blocoLimpo(p?.conteudo);

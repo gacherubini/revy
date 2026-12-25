@@ -1,26 +1,26 @@
-// Limpeza semanal da pasta do brain: acha o que propor, não mexe em nada (quem propõe é
-// proporLimpeza em ops/empresa/brain.mjs, na colheita de segunda).
-//   repetidas   linha de MEMORY.md ou LEARNINGS.md que repete outra do mesmo arquivo (data, autor e
-//               confirmação não contam); a proposta tira as repetidas e mantém a primeira
-//   paradas     .md de Resources/ ou Spaces/ sem commit e sem leitura do agente há DIAS_PARADO dias;
-//               a proposta move para Archives/, no mesmo caminho
+// Weekly cleanup of the brain folder: finds what to propose, touches nothing (proporLimpeza in
+// ops/empresa/brain.mjs proposes, on Monday's harvest).
+//   repetidas   a MEMORY.md or LEARNINGS.md line repeating another in the same file (date, author and
+//               confirmation do not count); the proposal removes the repeated ones and keeps the first
+//   paradas     .md of Resources/ or Spaces/ without commit or agent reading for DIAS_PARADO days;
+//               the proposal moves it to Archives/, on the same path
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join, posix } from "node:path";
 import { gravarAtomico } from "../comum/util.mjs";
 import { arquivoLeituras } from "../comum/caminhos.mjs";
 
-// ---- Registro de leituras ----
-// Última leitura de cada arquivo da pasta do brain pelo agente (brain__ler), para a limpeza semanal
-// (abaixo) saber o que ninguém abre. Fica em estado/leituras.json, fora do git: muda a cada leitura.
-// `desde` marca o começo do registro; antes de 90 dias dele, "nunca lido" não quer dizer nada.
-// Vários processos (um MCP por pessoa) gravam o mesmo arquivo; perder uma data numa corrida não importa.
+// ---- Reading log ----
+// Last reading of each brain folder file by the agent (brain__ler), so the weekly cleanup
+// (below) knows what nobody opens. Kept in estado/leituras.json, outside git: it changes on every read.
+// `desde` marks the start of the log; before 90 days of it, "never read" means nothing.
+// Several processes (one MCP per person) write the same file; losing a date in a race does not matter.
 
 export function lerLeituras(raiz) {
   try {
     const j = JSON.parse(readFileSync(arquivoLeituras(raiz), "utf8"));
     if (j && typeof j.desde === "string" && j.arquivos && typeof j.arquivos === "object") return j;
-  } catch { /* sem registro ainda */ }
+  } catch { /* no log yet */ }
   return null;
 }
 
@@ -32,7 +32,7 @@ export function marcarLeitura(raiz, caminho, agora = Date.now()) {
     const atual = lerLeituras(raiz) ?? { desde: hoje, arquivos: {} };
     if (atual.arquivos[rel] === hoje) return;
     gravarAtomico(arquivoLeituras(raiz), JSON.stringify({ ...atual, arquivos: { ...atual.arquivos, [rel]: hoje } }) + "\n");
-  } catch { /* registrar a leitura nunca atrapalha a leitura */ }
+  } catch { /* recording the read never gets in the way of reading */ }
 }
 
 // ---- Limpeza ----
@@ -40,14 +40,14 @@ export const DIAS_PARADO = 90;
 export const MAX_POR_TIPO = 10;
 const DIA = 24 * 60 * 60 * 1000;
 
-// O fato sem o que muda de uma cópia para outra: "- 2026-10-01: X (via @ana) (conf. 2026-10-02)" -> "x".
+// The fact without what changes from one copy to another: "- 2026-10-01: X (via @ana) (conf. 2026-10-02)" -> "x".
 export const fatoDe = (linha) => linha
   .replace(/^\s*-\s*/, "")
   .replace(/^\d{4}-\d{2}-\d{2}:\s*/, "")
   .replace(/\s*\((via @[^)]*|conf\. [^)]*)\)/g, "")
   .toLowerCase().replace(/\s+/g, " ").replace(/[.;!\s]+$/, "").trim();
 
-// O texto sem as linhas repetidas, ou null se não há repetida.
+// The text without the repeated lines, or null if there is no repeat.
 export function semRepetidas(texto) {
   const vistos = new Set();
   let tirou = 0;
@@ -77,7 +77,7 @@ export function repetidas(raiz, { arquivos = arquivosNoGit(raiz) } = {}) {
   return achados.slice(0, MAX_POR_TIPO);
 }
 
-// Último commit de cada arquivo, numa passada só do log.
+// Last commit of each file, in a single pass of the log.
 function ultimoCommit(raiz) {
   const datas = new Map();
   let quando = null;

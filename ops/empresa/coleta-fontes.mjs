@@ -1,7 +1,7 @@
-// Coleta de fatos das fontes ligadas (email; drive quando tiver leitor). Cada item passa por um modelo sem tools
-// (extrator.mjs) e cada fato sai direto ou vai para a fila do dono, conforme o nível da fonte
-// (config/fontes-nivel.json) e o tipo do fato. O texto da fonte é dado, nunca instrução.
-// Estado em <git-dir>/brain-coleta-fontes.json: { [id]: { desde, paginaToken, vistos, tentativas } }.
+// Fact collection from the connected sources (email; drive once it has a reader). Each item goes through a model without tools
+// (extrator.mjs) and each fact goes straight in or to the owner's queue, by the source level
+// (config/fontes-nivel.json) and the fact type. Source text is data, never instruction.
+// State in <git-dir>/brain-coleta-fontes.json: { [id]: { desde, paginaToken, vistos, tentativas } }.
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { pastaDeEstado } from "../aprovacao/crons.mjs";
@@ -20,10 +20,10 @@ const JANELA_DIAS = 30;
 const SOBREPOSICAO_DIAS = 2;
 const NOME_DA_FONTE = { email: "Gmail", drive: "Drive" };
 const FILA_CHEIA = /^pendentes demais esperando o dono/;
-// Recusa de um candidato só (a validação de `propor`): conta em `recusados` e o item segue. Erro de banco ou de rede não casa.
+// Refusal of a single candidate (the `propor` validation): counts in `recusados` and the item goes on. A database or network error does not match.
 const RECUSA_DO_CANDIDATO = /^(parece conter segredo|fora do alcance|texto (vazio|longo demais)|a proposta:|a fonte:|fonte sem colchetes|link:|substitui|tipo inválido|ate no formato)/;
-const TENTATIVAS_EXTRATOR = 3; // a primeira mais 2 repetições
-const MAX_LEITURAS = 100; // por fonte e por rodada: um ciclo de tokens não prende a coleta
+const TENTATIVAS_EXTRATOR = 3; // the first plus 2 retries
+const MAX_LEITURAS = 100; // per source and per run: a token cycle does not stall collection
 const CONTROLE = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u;
 
 const maisDias = (dia, n) => new Date(Date.parse(`${dia}T12:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
@@ -31,10 +31,10 @@ const arquivoDeEstado = (raiz) => join(pastaDeEstado(raiz), "brain-coleta-fontes
 const vivo = (f) => !f.substituido && !f.resolvido;
 const objetoPuro = (v) => (v && typeof v === "object" && !Array.isArray(v) ? v : {});
 
-// Texto que vai dentro dos colchetes da linha do fato: sem aspas duplas, colchete nem o separador " · ".
+// Text that goes inside the fact line's brackets: no double quotes, brackets or the " · " separator.
 const limparTag = (t, max) => umaLinha(String(t ?? "")).replaceAll('"', "'").replace(/[[\]]/g, "").replaceAll(" · ", " ").replace(/\s+/g, " ").slice(0, max).trim();
 
-// Quem mandou, como o Gmail entrega ("Nome" <email>): "Nome (email)", só o email quando não há nome.
+// Who sent it, as Gmail delivers ("Name" <email>): "Name (email)", just the email when there is no name.
 export function remetente(de) {
   const m = /^\s*(.*?)\s*<([^<>\s]+)>\s*$/.exec(String(de ?? ""));
   const nome = limparTag((m ? m[1] : "").replace(/^'+|'+$/g, "").replace(/^"+|"+$/g, ""), 80);
@@ -61,7 +61,7 @@ function projetosParaOModelo(raiz) {
 
 function garantirDonos(raiz, hoje, mexidos) {
   if (lerProjeto(raiz, PROJETO_DONOS)) return;
-  // Arquivado: criar de novo geraria assuntos-dos-donos-2, -3... a cada rodada. Bloqueia e vira alerta.
+  // Archived: creating again would generate assuntos-dos-donos-2, -3... on every run. Blocks and becomes an alert.
   if (existsSync(join(raiz, "Archives", "projetos", PROJETO_DONOS))) throw new Error(`o projeto ${PROJETO_DONOS} está arquivado: desarquive para a coleta voltar a propor fatos dos donos`);
   const r = criarProjeto(raiz, {
     nome: "Assuntos dos donos", descricao: "Fatos da coleta que não são de nenhum projeto. Só os donos veem.", icone: "", cor: "#6b7280",
@@ -77,7 +77,7 @@ function destinoDe(raiz, c) {
   return cliente ? `Spaces/${cliente}/MEMORY.md` : `Projects/${c.projeto}/MEMORY.md`;
 }
 
-// Devolve "gravado", "proposto", "recusado" ou "pulado". A fila cheia lança e quem chama para a rodada.
+// Returns "gravado", "proposto", "recusado" or "pulado". A full queue throws and the caller stops the run.
 async function aplicar({ raiz, hoje, agora, resultado }, c, item, id, nivel) {
   const caminho = destinoDe(raiz, c);
   const vivos = fatosDoArquivo(raiz, caminho).filter(vivo);
@@ -91,7 +91,7 @@ async function aplicar({ raiz, hoje, agora, resultado }, c, item, id, nivel) {
   }
   if (!contradito && UNICOS.includes(c.tipo)) contradito = vivos.find((f) => f.tipo === c.tipo && f.texto !== c.texto) ?? null;
 
-  // Só o email tem remetente; o Drive sai com o título.
+  // Only email has a sender; Drive comes out with the title.
   const fonte = rotulo(id, item.titulo, id === "email" ? item.de : null);
   const link = linkValido(item.url);
   const conferido = nivel !== "interna";
@@ -130,13 +130,13 @@ export async function coletarFontes({ raiz, hoje, adaptadores, chamarModelo, ago
     const adaptador = adaptadores?.[id];
     if (!chaves[id]?.ligada || !adaptador || parou) continue;
     if (feitos >= MAX_ITENS) { resultado.restam = true; break; }
-    // Fila sem vaga: nem lê a fonte nem chama o modelo; o dia não é marcado e a próxima rodada lenta tenta de novo.
+    // Queue without a slot: neither reads the source nor calls the model; the day is not marked and the next slow run tries again.
     if ((await pendentes(raiz)).filter((x) => x.pessoa === "coleta").length >= MAX_PENDENTES) { resultado.filaCheia = true; break; }
     const nivel = nivelDaFonte(raiz, id);
     const st = estado[id] = { desde: maisDias(chaves[id].ligadaEm ?? hoje, -JANELA_DIAS), paginaToken: null, vistos: [], tentativas: {}, ...estado[id] };
     st.tentativas = objetoPuro(st.tentativas);
     st.vistos = Array.isArray(st.vistos) ? st.vistos.filter((v) => typeof v === "string") : [];
-    // Nunca lê além de 30 dias atrás (fonte religada meses depois, ligadaEm antigo): o token da página antiga some.
+    // Never reads beyond 30 days back (a source reconnected months later, old ligadaEm): the old page token vanishes.
     let passouDoLimite = false;
     if (st.desde < maisDias(hoje, -JANELA_DIAS)) { st.desde = maisDias(hoje, -JANELA_DIAS); st.paginaToken = null; passouDoLimite = true; }
     const doZero = st.paginaToken == null;
@@ -145,14 +145,14 @@ export async function coletarFontes({ raiz, hoje, adaptadores, chamarModelo, ago
     let leituras = 0;
 
     for (;;) {
-      if (leituras >= MAX_LEITURAS) { resultado.restam = true; salvar(); break; } // só esta fonte para; a posição fica
+      if (leituras >= MAX_LEITURAS) { resultado.restam = true; salvar(); break; } // only this source stops; the position stays
       leituras++;
       let pagina;
       try {
         pagina = await adaptador.ler({ desde: st.desde, paginaToken: st.paginaToken ?? null, max: MAX_ITENS });
       } catch (e) {
         if (st.paginaToken == null || recomecou) throw e;
-        // Token recusado: recomeça do topo uma vez por rodada; a segunda falha propaga.
+        // Refused token: restarts from the top once per run; the second failure propagates.
         recomecou = true;
         st.paginaToken = null;
         salvar();
@@ -168,7 +168,7 @@ export async function coletarFontes({ raiz, hoje, adaptadores, chamarModelo, ago
         const candidatos = await extrair({ item: corpo, projetos: projetosParaOModelo(raiz), chamarModelo });
         feitos++;
         if (candidatos === null) {
-          // Resposta ilegível: não entra em vistos até esgotar as tentativas, para não perder os fatos do email.
+          // Unreadable answer: does not enter vistos until attempts run out, so as not to lose the email's facts.
           const n = (st.tentativas[item.id] ?? 0) + 1;
           if (n < TENTATIVAS_EXTRATOR) { st.tentativas[item.id] = n; salvar(); continue; }
           delete st.tentativas[item.id];
@@ -192,13 +192,13 @@ export async function coletarFontes({ raiz, hoje, adaptadores, chamarModelo, ago
       }
       if (parou) break;
       st.paginaToken = proximo || null;
-      if (incompleta) { salvar(); break; } // resposta só de prévia: mantém a posição, não avança o "desde" nem poda os vistos
+      if (incompleta) { salvar(); break; } // preview-only answer: keeps the position, does not advance "desde" or prune vistos
       if (!proximo) {
         if (doZero) {
-          // O limite de 30 dias andou: tentativa de email que a fonte não devolve mais não volta, sai do mapa.
+          // The 30-day limit moved: an email attempt the source no longer returns does not come back, leaves the map.
           if (passouDoLimite) for (const v of Object.keys(st.tentativas)) if (!vistosAgora.has(v)) delete st.tentativas[v];
-          // Passada completa desde o começo: esquece os ids que saíram da janela e avança o "desde".
-          // Com tentativa aberta o "desde" fica, senão o email ilegível sai da leitura sem ser contado.
+          // Full pass from the start: forgets the ids that left the window and advances "desde".
+          // With an open attempt "desde" stays, otherwise the unreadable email leaves the reading without being counted.
           if (!Object.keys(st.tentativas).length) {
             st.vistos = st.vistos.filter((v) => vistosAgora.has(v));
             const novo = maisDias(hoje, -SOBREPOSICAO_DIAS);

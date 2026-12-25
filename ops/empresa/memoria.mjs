@@ -1,8 +1,8 @@
-// Memória que envelhece (spec do agente da empresa, seção 5). Cada fato de MEMORY.md (empresa,
-// Spaces/, Projects/) tem a data da última confirmação: "(conf. AAAA-MM-DD)" no fim da linha.
-// Linha sem "(conf. ...)" vale como confirmada no dia do último commit que a tocou (git blame);
-// sem git, vale a data que abre a linha. A data que abre a linha ("- AAAA-MM-DD: fato", que o lint
-// exige) é a de quando o fato entrou e não muda: só o "(conf. ...)" é renovado.
+// Aging memory (company agent spec, section 5). Each MEMORY.md fact (company,
+// Spaces/, Projects/) has the date of the last confirmation: "(conf. YYYY-MM-DD)" at the end of the line.
+// A line without "(conf. ...)" counts as confirmed on the day of the last commit that touched it (git blame);
+// without git, the date that opens the line counts. The date that opens the line ("- YYYY-MM-DD: fact", which lint
+// requires) is when the fact came in and does not change: only the "(conf. ...)" is renewed.
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
@@ -21,7 +21,7 @@ export const ehMemoria = (rel) => rel === "MEMORY.md" || /^(Spaces|Projects)\/[^
 
 export const comConf = (linha, dia) => `${linha.replace(CONF, "")} (conf. ${dia})`;
 
-// O dia do commit de cada linha (índice 0 = linha 1). Arquivo fora do git ou git ausente: null.
+// The commit day of each line (index 0 = line 1). File outside git or git missing: null.
 export function blameDasLinhas(raiz, rel) {
   try {
     const saida = execFileSync("git", ["blame", "--line-porcelain", "--", rel], { cwd: raiz, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], maxBuffer: 16 * 1024 * 1024 });
@@ -42,8 +42,8 @@ function arquivosDeMemoria(raiz) {
   return achados;
 }
 
-// Todos os fatos ("- AAAA-MM-DD: ...") com o dia da última confirmação.
-// `blame(rel)` pode ser trocado nos testes.
+// All facts ("- YYYY-MM-DD: ...") with the last confirmation day.
+// `blame(rel)` can be swapped in tests.
 export function fatosComConfirmacao(raiz, { blame = (rel) => blameDasLinhas(raiz, rel) } = {}) {
   const fatos = [];
   for (const rel of arquivosDeMemoria(raiz)) {
@@ -68,7 +68,7 @@ export function vencidos(raiz, agora = Date.now(), { prazoDias = PRAZO_DIAS, bla
   return fatosComConfirmacao(raiz, blame ? { blame } : undefined).filter((f) => Date.parse(f.confirmadoEm) < limite);
 }
 
-// Trocam ou tiram uma linha pelo texto exato. Linha que mudou desde a proposta: null.
+// Swap or remove a line by exact text. A line that changed since the proposal: null.
 function mexer(conteudo, texto, fazer) {
   const linhas = conteudo.split("\n");
   const i = linhas.findIndex((l) => l.replace(/\r$/, "") === texto);
@@ -80,14 +80,14 @@ function mexer(conteudo, texto, fazer) {
 export const renovarLinha = (conteudo, texto, dia) => mexer(conteudo, texto, (l) => comConf(l, dia));
 export const removerLinha = (conteudo, texto) => mexer(conteudo, texto, () => null);
 
-// Fato tipado (ver fatos.mjs): gravar acrescenta no fim; agir (conferir, resolver, adiar, apagar) reescreve a linha no lugar.
+// Typed fact (see fatos.mjs): writing appends at the end; acting (confirm, resolve, postpone, delete) rewrites the line in place.
 const lerArquivo = (raiz, caminho) => { const abs = join(raiz, caminho); return existsSync(abs) ? readFileSync(abs, "utf8") : ""; };
 const maisDias = (dia, n) => new Date(Date.parse(dia) + n * DIA_MS).toISOString().slice(0, 10);
 
-// MEMORY.md com fim de linha CRLF: lerFato não lê linha terminada em CR, então o texto é normalizado antes.
+// MEMORY.md with CRLF line endings: lerFato does not read a line ending in CR, so the text is normalized first.
 export const fatosDoArquivo = (raiz, caminho) => fatosDe(lerArquivo(raiz, caminho).split(/\r?\n/).join("\n"));
 
-// Tipo único (responsável, etapa, contrato): o vivo anterior ganha "substituído <hoje>".
+// Unique type (owner, stage, contract): the previous live one gets "substituído <today>".
 export function gravarFato(raiz, caminho, fato, { hoje }) {
   const f = { data: hoje, ...fato };
   const linhas = lerArquivo(raiz, caminho).split(/\r?\n/);
@@ -113,7 +113,7 @@ export function agirFato(raiz, caminho, { linha, acao }, { hoje }) {
   else {
     const f = lerFato(linha);
     if (!f) throw erro(409, "a linha não é um fato");
-    // Nota (linha sem tipo): conferir renova o "(conf. ...)", como o "ainda vale?"; em fato tipado só tira o "não conferido".
+    // Note (line without type): confirming renews the "(conf. ...)", like "still valid?"; on a typed fact it only removes "não conferido".
     if (acao === "conferir" && f.tipo === "nota") linhas[i] = comConf(linha, hoje);
     else {
       if (acao === "conferir") f.conferido = true;

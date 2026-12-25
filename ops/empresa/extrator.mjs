@@ -1,5 +1,5 @@
-// Extrator de fatos: o texto de uma fonte (email, reunião, arquivo) entra como dado num modelo sem tools,
-// e só sai JSON validado. O modelo não grava nada nem escolhe o destino: quem decide é coletarFontes.
+// Fact extractor: the text of a source (email, meeting, file) goes in as data to a model without tools,
+// and only validated JSON comes out. The model writes nothing and picks no destination: coletarFontes decides.
 import { COM_DATA, TIPOS } from "./fatos.mjs";
 
 export const MAX_TEXTO_ITEM = 6000;
@@ -12,9 +12,9 @@ const FIM = "===== FIM DO TEXTO =====";
 const DIA = /^\d{4}-\d{2}-\d{2}$/;
 
 const diaValido = (d) => typeof d === "string" && DIA.test(d) && new Date(`${d}T12:00:00Z`).toJSON()?.slice(0, 10) === d;
-// Uma linha só, sem colchetes (que quebrariam a linha do fato) nem caracteres de controle.
+// A single line, without brackets (which would break the fact line) or control characters.
 export const umaLinha = (s) => String(s ?? "").replace(/[\r\n[\]]/g, " ").replace(/\p{Cc}/gu, " ").replace(/\p{Cf}/gu, "").replace(/\s+/g, " ").trim();
-// NUL primeiro, depois toda corrida de 5 ou mais "=": uma passada só faria 12 virarem 6 e refaria o delimitador.
+// NUL first, then every run of 5 or more "=": a single pass would turn 12 into 6 and remake the delimiter.
 const neutro = (s) => String(s ?? "").replace(/\u0000/g, "").replace(/={5,}/g, "==");
 
 export function montarPrompt({ item, projetos }) {
@@ -57,7 +57,7 @@ function lerJsonDaResposta(resposta) {
   let t = resposta.trim();
   const cerca = /^```[a-z]*\s*([\s\S]*?)\s*```$/i.exec(t);
   if (cerca) t = cerca[1];
-  try { return JSON.parse(t); } catch { /* texto antes ou depois do JSON: recorta abaixo */ }
+  try { return JSON.parse(t); } catch { /* text before or after the JSON: trim below */ }
   const ini = t.search(/[{[]/);
   const fim = Math.max(t.lastIndexOf("}"), t.lastIndexOf("]"));
   if (ini < 0 || fim <= ini) return null;
@@ -86,7 +86,7 @@ function validar(c, projetos) {
 export async function extrair({ item, projetos, chamarModelo }) {
   const bruto = await chamarModelo(montarPrompt({ item, projetos }), { tempoMs: 120_000 });
   const j = lerJsonDaResposta(bruto);
-  // null = resposta ilegível (quem chama tenta de novo); [] = leu e não há fato.
+  // null = unreadable answer (the caller tries again); [] = read and there is no fact.
   const lista = Array.isArray(j) ? j : Array.isArray(j?.fatos) ? j.fatos : null;
   if (!lista) return null;
   return lista.slice(0, MAX_POR_ITEM).flatMap((c) => { const v = validar(c, projetos); return v ? [v] : []; });

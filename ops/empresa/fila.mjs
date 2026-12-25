@@ -1,17 +1,17 @@
-// Onde a fila de propostas mora: a tabela `propostas` do Postgres (migração 003).
-// ops/empresa/brain.mjs valida e aplica; aqui só se guarda e se resolve. Banco fora do ar lança o erro 503
-// de ops/comum/banco.mjs: quem propõe responde que não guardou, e nada cai para arquivo.
+// Where the proposal queue lives: the Postgres `propostas` table (migration 003).
+// ops/empresa/brain.mjs validates and applies; here it only stores and resolves. Database down throws ops/comum/banco.mjs's 503
+// error: whoever proposes answers that it was not saved, and nothing falls back to a file.
 //
-// `resolver(id, fazer)` trava a linha, chama `fazer(proposta)` e grava os campos que ela devolve,
-// tudo numa transação: se aplicar na pasta falhar, a proposta continua pendente; dois "sim" ao mesmo
-// tempo não aplicam duas vezes.
+// `resolver(id, fazer)` locks the row, calls `fazer(proposal)` and writes the fields it returns,
+// all in one transaction: if applying to the folder fails, the proposal stays pending; two "yes" at the same
+// time do not apply twice.
 
 const naoPendente = (id) => new Error(`${id} não está pendente`);
 
 export function criarFila(abrirBanco) {
   const linha = (r) => ({ ...r.dados, estado: r.estado });
   return {
-    // A fila de aprovação, e também o que conta para a vaga e para a expiração.
+    // The approval queue, and also what counts for the slot and expiry.
     async pendentes() {
       const { rows } = await (await abrirBanco()).consultar("select dados, estado from propostas where estado = 'pendente' order by criada, id");
       return rows.map(linha);
@@ -60,7 +60,7 @@ export function criarFila(abrirBanco) {
         return final;
       });
     },
-    // As skills propostas numa conversa (chave do gateway) ou numa sessão do painel, em qualquer estado.
+    // The skills proposed in a conversation (gateway key) or a dashboard session, in any state.
     async daConversa({ conversa = null, sessao = null } = {}) {
       const { rows } = await (await abrirBanco()).consultar(
         "select dados, estado from propostas where tipo = 'skill' and ((dados->>'conversa') = $1 or (dados->>'sessao') = $2) order by criada, id",
@@ -68,7 +68,7 @@ export function criarFila(abrirBanco) {
       );
       return rows.map(linha);
     },
-    // Recusadas com motivo, para a colheita e o aprendizado.
+    // Refused with a reason, for the harvest and learning.
     async resolvidas({ desde } = {}) {
       const { rows } = await (await abrirBanco()).consultar(
         "select dados, estado from propostas where estado <> 'pendente' and ($1::timestamptz is null or resolvida >= $1) order by resolvida",
@@ -79,7 +79,7 @@ export function criarFila(abrirBanco) {
   };
 }
 
-// A mesma fila na memória do processo, para os testes que não precisam do Postgres.
+// The same queue in process memory, for tests that do not need Postgres.
 export function filaEmMemoria() {
   const linhas = new Map();
   const copia = (p) => structuredClone(p);
