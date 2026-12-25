@@ -94,24 +94,24 @@
 .ta-osso{display:grid;gap:12px;padding:6px 0}.ta-osso i{height:12px;border-radius:6px;background:var(--raised)}.ta-osso i:nth-child(2){width:70%}.ta-osso i:nth-child(3){width:45%}
 
 /* A faixa do tempo (task-time-strip.mjs): o total, o personagem em cima do bloco escolhido, a faixa e um item por papel. */
-.ts{padding-bottom:8px}.ts-total{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:38px}.ts-sum{font:700 30px/1 var(--font-display);letter-spacing:-.035em;white-space:nowrap}
+.ts{--you:var(--warn);padding-bottom:8px}[data-theme=light] .ts{--you:#c98a00}.ts-total{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:38px}.ts-sum{font:700 30px/1 var(--font-display);letter-spacing:-.035em;white-space:nowrap}
 .tarefa .ts-replay{flex:none;min-height:38px;white-space:nowrap}.tarefa .ts-replay svg{width:14px;height:14px;fill:currentColor}
 .ts-stage{position:relative;height:64px;margin-top:2px;--x:50%}
 .ts-who{position:absolute;bottom:-5px;left:var(--x);width:70px;height:70px;margin-left:-35px;pointer-events:none;transition:left .3s cubic-bezier(.3,.9,.3,1)}.ts-who img{display:block;width:100%;height:100%;object-fit:contain}
-.ts-who i{display:grid;place-items:center;width:50px;height:50px;margin:10px 10px 0;border-radius:50%;background:var(--warn);color:#0a0a0a;font:700 14px/1 var(--font-display)}
+.ts-who i{display:grid;place-items:center;width:50px;height:50px;margin:10px 10px 0;border-radius:50%;background:var(--you);color:#0a0a0a;font:700 14px/1 var(--font-display)}
 .ts-who.hop{animation:ts-hop .34s ease-out}@keyframes ts-hop{40%{transform:translateY(-12px)}}
 .ts-say{position:absolute;bottom:6px;left:calc(var(--x) + 40px);width:min(290px,100% - var(--x) - 40px);font-size:14px;line-height:1.3}.ts-say>*{display:block}.ts-say b{font:700 16px/1.3 var(--font-body)}
 .ts-stage.left .ts-say{left:auto;right:calc(100% - var(--x) + 40px);width:min(290px,var(--x) - 40px);text-align:right}
 .ts-track{display:flex;gap:3px;height:36px;border-radius:8px;cursor:pointer;touch-action:pan-y}.ts-track.many{gap:1px}.tarefa .ts-track:focus-visible{outline-offset:6px}
 .ts-track>span{flex:var(--g,1) 1 0px;min-width:4px;border-radius:6px;background:var(--td,var(--line-forte))}.ts-track.many>span{min-width:1px}
 .ts-track>.ts-idle{background:var(--line)}
-.ts-track>.ts-you{background:repeating-linear-gradient(135deg,var(--warn) 0 5px,transparent 5px 10px);box-shadow:inset 0 0 0 2px var(--warn)}
-.ts-track>.chosen{position:relative;z-index:1;box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--ink)}.ts-track>.ts-you.chosen{box-shadow:inset 0 0 0 2px var(--warn),0 0 0 2px var(--surface),0 0 0 4px var(--ink)}
+.ts-track>.ts-you{background:repeating-linear-gradient(135deg,var(--you) 0 5px,transparent 5px 10px);box-shadow:inset 0 0 0 2px var(--you)}
+.ts-track>.chosen{position:relative;z-index:1;box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--ink)}.ts-track>.ts-you.chosen{box-shadow:inset 0 0 0 2px var(--you),0 0 0 2px var(--surface),0 0 0 4px var(--ink)}
 .ts-track>.ahead{opacity:.18}
 .tarefa .ts-roles{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 12px;margin-top:10px}.ts-roles li{display:flex;align-items:center;gap:9px;min-width:0;font-size:14px;line-height:1.2}
 .ts-roles b,.ts-roles small{display:block;white-space:nowrap}.ts-roles b{font-weight:700}.ts-roles small{font-size:13px}
-.ts-face{flex:none;display:grid;place-items:center;width:34px;height:34px;border-radius:50%}.ts-face i{width:30px;height:30px;border-radius:50%;background:var(--warn)}
-.ts-roles .now .ts-face{box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--td,var(--warn))}
+.ts-face{flex:none;display:grid;place-items:center;width:34px;height:34px;border-radius:50%}.ts-face i{width:30px;height:30px;border-radius:50%;background:var(--you)}
+.ts-roles .now .ts-face{box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--td,var(--you))}
 .ts-roles .todo{color:var(--muted)}.ts-roles .todo .ag-av{filter:grayscale(1);opacity:.38}
 /* Com a faixa, o alto e as abas apertam um pouco: a aba precisa do lugar dela. */
 @media(min-width:761px){.tarefa:has(.ts) .ta-topo{gap:6px;padding-top:14px;padding-bottom:12px}.tarefa:has(.ts) .ta-abas{margin:4px 0 10px}.tarefa:has(.ts) .ta-nm{padding-block:7px}.tarefa:has(.ts) .ta-pe{padding-block:10px}}
