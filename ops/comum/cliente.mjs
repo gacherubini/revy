@@ -26,6 +26,8 @@ export const MODULOS = Object.freeze([
   "entrevista", "voz", "rotinas", "promocaoMemoria", "contasClaude", "desenvolvedor", "telegramAgentes", "subagentes",
   // Ligado pelo painel quando alguém conecta o próprio WhatsApp (ops/conexoes/whatsapp-pessoal); `false` escrito à mão esconde a conexão.
   "whatsappPessoal", "rotinasEvento", "guardarSkill", "prospeccao",
+  // Agent that watches a public GitHub repository (ops/open-source).
+  "openSource",
 ]);
 
 export const OCULTAVEIS = Object.freeze(["tela", "whatsapp", "telegram"]);

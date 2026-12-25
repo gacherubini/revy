@@ -65,6 +65,9 @@ import { LIMITE_TAREFAS, ROTA_TAREFAS, chatLigado } from '../../ops/esteira/tare
 import { criarBuscas } from '../../ops/prospeccao/busca.mjs';
 import { chegouPorIp, ehDesteComputador, ehLoopbackDireto, ehNomeDaInstalacao } from './loopback.mjs';
 import { LIMITE_TOOL, ROTA_TOOL, bancoDaProspeccao, criarRotasProspeccao, ehRotaPostProspeccao } from './prospeccao.mjs';
+import { createRunner as createOpenSourceRunner } from '../../ops/open-source/runner.mjs';
+import { createStore as createOpenSourceStore } from '../../ops/open-source/store.mjs';
+import { OPEN_SOURCE_TOOL, OPEN_SOURCE_TOOL_LIMIT } from '../../ops/open-source/route.mjs';
 import { retomarNoCanal } from './retomar.mjs';
 import { retomarPedido } from '../../ops/aprovacao/retomar-pedido.mjs';
 import { caminhoDaDecisao, confirmadosSemDono, daConversaDoZap, daSessao, decidir, fraseDaTool, lerAprovacao, pendentesDaPessoa, publica, publicaComReview, registroNoBanco, todasDoAgente } from '../../ops/aprovacao/aprovacao.mjs';
@@ -868,6 +871,18 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
         let dadosTool;
         try { dadosTool = JSON.parse(await corpo(pedido, LIMITE_TOOL)); } catch (e) { if (e.status) throw e; throw erro(400,'Envie JSON.'); }
         return json(200,await rotasProspeccao.tool(rotaTool[1],bearer,dadosTool));
+      }
+      // The tools of the open source agent (its MCP, on this machine): the same rules as above, with the token of the round.
+      const openSourceTool = OPEN_SOURCE_TOOL.exec(caminho);
+      if (openSourceTool) {
+        if (!servidor.openSource || !moduloLigado('openSource', raiz)) return json(404,{erro:'Página não encontrada.'});
+        if (pedido.method !== 'POST') return json(405,{erro:'Método não permitido.'});
+        const bearer = /^Bearer (\S{1,200})$/.exec(pedido.headers.authorization ?? '')?.[1];
+        if (!ehLoopbackDireto(pedido) || !bearer) return json(403,{erro:'Não permitido.'});
+        let body;
+        try { body = JSON.parse(await corpo(pedido, OPEN_SOURCE_TOOL_LIMIT)); } catch (e) { if (e.status) throw e; throw erro(400,'Envie JSON.'); }
+        try { return json(200,await servidor.openSource.tool(openSourceTool[1],bearer,body)); }
+        catch (e) { return json(e?.status >= 400 && e.status < 600 ? e.status : 500,{erro:e?.status ? e.message : 'the tool failed'}); }
       }
       if (!aberta) return caminho.startsWith('/api/') ? json(401,{erro:'Sessão encerrada. Entre novamente no painel.'}) : ir(302, '/entrar');
       if (leitura && Object.hasOwn(PAGINAS, caminho) && primeiraVez()) { resposta.setHeader('Set-Cookie', cookieDoDestino(caminho, publico())); return ir(302, COMECAR); }
@@ -2229,6 +2244,10 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
   servidor.buscasDaProspeccao = buscasDaProspeccao;
   // O aviso de agente deste processo: as rotinas no chat avisam pela mesma janela de agrupar que o chat e o card.
   servidor.avisarAgente = avisoDeAgente.avisar;
+  // Plain text to the owner: through the agent's bot, or the main one when it has none.
+  servidor.telegramDoAgente = async (pessoa, agente, texto) => { if (!(await peloBotDoAgente(pessoa, agente, texto, { cru: true }))) await enviosDoMotor(raiz, { ambiente: env ?? process.env }).enviarAoDono(texto, { cru: true }); };
+  // The runner of the open source agent, set when the background work starts.
+  servidor.openSource = null;
   // O executor das rotinas por evento (iniciar) usa o mesmo banco e o mesmo registro de pedidos do painel.
   servidor.abrirBanco = typeof banco === 'function' ? banco : async () => banco;
   servidor.aprovacoes = aprovacoes;
@@ -2330,6 +2349,12 @@ function iniciar() {
         pararRespostas = () => executorDeRespostas.parar().catch(() => {});
         recuperarExecucoes(bancoDaProspeccao(banco)).catch((e) => console.error(`Painel: as execuções da prospecção não se recuperaram: ${e?.message ?? e}`)).then(() => executorDeRespostas.iniciar());
       }
+      // The open source agent: reads GitHub and rehearses its answers (ops/open-source/runner.mjs). With the module off it does nothing.
+      servidor.openSource = createOpenSourceRunner({
+        raiz: raizDoPainel, store: createOpenSourceStore(bancoDaProspeccao(banco)), conversations: criarConversas(banco), slots: claudeCode.vagas, port: () => servidor.address()?.port, bin: BINARIO(process.env),
+        run: (pedido) => claudeCode.usoRecente.durante(() => rodarDoClaude(pedido)), notify: servidor.avisarAgente, sendTelegram: servidor.telegramDoAgente, say: (m) => console.error(`Painel: ${m}`),
+      });
+      servidor.openSource.start();
       servidor.buscasDaProspeccao?.recuperar().catch((e) => console.error(`Painel: as buscas da prospecção não se recuperaram: ${e?.message ?? e}`));
       // Rotina de horário de agente que conversa no Claude Code (o de esteira e o de Prospecção): o timer abre a conversa e
       // põe o item na fila; aqui ela roda no Claude Code, nessa conversa, como uma mensagem do chat (ops/rotinas/no-chat.mjs).
@@ -2388,7 +2413,7 @@ function iniciar() {
     const encerrar = () => {
       servidor.encerrarVoz?.();
       // Corta a rodada de respostas em andamento (vira `interrompida`) antes de sair.
-      Promise.allSettled([pararRespostas?.(), servidor.apps?.encerrar()]).finally(() => servidor.close(() => process.exit(0)));
+      Promise.allSettled([pararRespostas?.(), servidor.openSource?.stop(), servidor.apps?.encerrar()]).finally(() => servidor.close(() => process.exit(0)));
       setTimeout(() => process.exit(0), 10_000).unref();
     };
     // Promessa sem `catch` em qualquer canto derrubaria o painel com todas as conversas junto: fica no log.

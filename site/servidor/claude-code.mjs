@@ -38,6 +38,7 @@ import { notaDoNome } from '../../ops/agente/nome-do-agente.mjs';
 import { contextoParaClaudeCode, quemAprende } from '../../ops/empresa/preferencias.mjs';
 import { mcpDaEntrada } from '../../ops/claude-code/conexoes-mcp.mjs';
 import { idDaEntrada, lerAgentes, REVY, tipoDoAgente } from '../../ops/agente/agentes.mjs';
+import { refuseChat } from '../../ops/open-source/guard.mjs';
 import { abrirExecucao, fecharExecucao } from '../../ops/prospeccao/rodadas.mjs';
 import { configMcp as configMcpDoAgenteDeProspeccao } from '../../ops/prospeccao/mcp.mjs';
 import { promptDoAgente } from '../../ops/prospeccao/prompt.mjs';
@@ -501,7 +502,8 @@ export function criarClaudeCode({ raiz, env = process.env, estadoPassos, agora =
   // `tarefas` (tarefas-do-chat.mjs, paraOTurno): a conversa cuida das tarefas da equipe. Ela só lê, e as mudanças vão pelas tools tarefa_*,
   // que valem enquanto este turno roda. Quem o passa é a rota da mensagem do dono e a retomada dela; nenhum outro turno tem as tools.
   // `canal`: por onde o pedido chegou, para a tela Monitor (null: não conta).
-  const enviar = async (pedido) => comTurno({ pessoa: pedido?.pessoa, agente: pedido?.agente, modelo: pedido?.modelo ?? CLAUDE_CODE.ref, sessao: String(pedido?.conversa).toLowerCase(), conversa: pedido?.conversa, canal: pedido?.canal === undefined ? (pedido?.rotina ? 'rotina' : 'painel') : pedido.canal, rotina: pedido?.rotina?.id }, (turno) => rodarTurno(pedido, turno));
+  // O agente de código aberto não conversa: recusa antes de abrir turno, login ou pasta (ops/open-source/guard.mjs).
+  const enviar = async (pedido) => (refuseChat(raiz, pedido?.agente), comTurno({ pessoa: pedido?.pessoa, agente: pedido?.agente, modelo: pedido?.modelo ?? CLAUDE_CODE.ref, sessao: String(pedido?.conversa).toLowerCase(), conversa: pedido?.conversa, canal: pedido?.canal === undefined ? (pedido?.rotina ? 'rotina' : 'painel') : pedido.canal, rotina: pedido?.rotina?.id }, (turno) => rodarTurno(pedido, turno)));
   async function rodarTurno({ texto, conversa, esforco, pessoa, conta = 'pessoal', anexos, modelo = CLAUDE_CODE.ref, agente = null, skill = null, chamada = false, projeto = null, resumo = null, ouvirNoMeio = false, nota: notaDeFora = null, meioAntes = [], aoMeio = null, aoProcesso = null, rotina = null, tarefas = null }, turno) {
     let arquivos;
     ({ texto, arquivos } = conferirMensagem({ texto, anexos, pessoa }));
@@ -937,7 +939,7 @@ export function criarClaudeCode({ raiz, env = process.env, estadoPassos, agora =
   // "Resumir e continuar em conversa nova" numa conversa do Claude Code: o mesmo pedido do gateway (PEDIDO_DE_RESUMO), na sessão
   // da conversa (--resume, na worktree dela e na mesma conta), sem nenhuma tool nem MCP. Divide a trava com o envio. O texto
   // volta para o painel abrir a conversa nova, que tem outro id e por isso começa outra sessão; nada é gravado aqui.
-  const resumir = async (pedido) => comTurno({ pessoa: pedido?.pessoa, agente: pedido?.agente, modelo: pedido?.modelo ?? CLAUDE_CODE.ref, sessao: String(pedido?.conversa).toLowerCase(), conversa: pedido?.conversa, canal: 'sistema' }, (turno) => rodarResumo(pedido, turno));
+  const resumir = async (pedido) => (refuseChat(raiz, pedido?.agente), comTurno({ pessoa: pedido?.pessoa, agente: pedido?.agente, modelo: pedido?.modelo ?? CLAUDE_CODE.ref, sessao: String(pedido?.conversa).toLowerCase(), conversa: pedido?.conversa, canal: 'sistema' }, (turno) => rodarResumo(pedido, turno)));
   async function rodarResumo({ conversa, pessoa, conta = 'pessoal', modelo = CLAUDE_CODE.ref, sinal } = {}, turno) {
     if (typeof conversa !== 'string' || !UUID.test(conversa)) throw erro(400, 'Conversa inválida.');
     if (!ehClaudeCode(modelo)) throw erro(400, 'Modelo indisponível para o Claude.');

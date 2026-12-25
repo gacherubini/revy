@@ -21,6 +21,7 @@ The engine finds the workspace through `BRAIN_WORKSPACE`. Machine names and enab
 | `ops/esteira/` | the Developer agent's pipeline, from request to PR |
 | `ops/aprovacao/` | the "yes" before an action with an outside effect; scheduled routines |
 | `ops/rotinas/` | event routines: queue, sources, review delivery |
+| `ops/open-source/` | the agent that watches a public GitHub repository: reads what strangers write, with no terminal and no access to the rest |
 | `ops/empresa/` | the knowledge folder: `brain` MCP, proposals, search, memory, git sync |
 | `ops/conexoes/` | Composio, external MCPs, browser |
 | `ops/canal/` | Telegram, WhatsApp, notices |

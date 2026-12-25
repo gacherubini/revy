@@ -1,0 +1,250 @@
+// The runner end to end on a real Postgres: GitHub, the `claude` and the notices are fakes that record what was asked.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { criarConversas } from "../empresa/conversas.mjs";
+import { semBanco } from "../testes/banco-teste.mjs";
+import { createRunner } from "./runner.mjs";
+import { createStore, ROUNDS_A_DAY_PER_PERSON } from "./store.mjs";
+import { sharedDatabase } from "./testing/database.mjs";
+
+const db = { skip: semBanco }, emptied = sharedDatabase();
+const T0 = Date.now(), MIN = 60_000, SHA = "a".repeat(40), WEB = "https://github.com/dono/projeto", TOKEN = "gho_segredo";
+const BLOCK = { repo: "dono/projeto", account: "conta1", state: "rehearsal" };
+const issue = (number, over = {}) => ({ number, title: `Issue ${number}`, author: "ana", bot: false, createdAt: T0 + 3 * MIN, isPull: false, url: `${WEB}/issues/${number}`, ...over });
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function bench(t, { block = BLOCK, modulos = { openSource: true, contasClaude: true }, answer = (tool) => tool("nothing_to_do", { reason: "ok" }), github = {}, limits = null, slots = null } = {}) {
+  const world = { issues: [], comments: [], pulls: [], down: null, now: T0, tokens: 0 };
+  const banco = await emptied(), store = createStore(banco, { now: () => world.now });
+  const raiz = mkdtempSync(join(tmpdir(), "open-source-run-")); t.after(() => rmSync(raiz, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
+  mkdirSync(join(raiz, "config"));
+  const write = (name, data) => writeFileSync(join(raiz, "config", name), JSON.stringify(data));
+  const card = (openSource) => write("agentes.json", { agentes: { porteiro: { nome: "Porteiro", personagem: "trabalho", faz: "", instrucoes: "Seja breve.", contas: [], openSource } } });
+  write("pessoas.json", { dona: { dono: true } }); write("cliente.json", { modulos }); card(block);
+  write("contas-claude.json", { padrao: "pessoal", contas: [{ nome: "pessoal" }, { nome: "conta1" }] });
+  const client = {
+    viewer: async () => { if (world.down) throw world.down; return "dona"; }, issues: async ({ since }) => world.issues.filter((i) => i.createdAt >= since), comments: async () => world.comments, lineComments: async () => [], openPulls: async () => world.pulls, reviews: async () => [], tests: async () => ({ state: "green", checks: [] }),
+    about: async (n) => ({ number: n, title: `Issue ${n}`, isPull: false, open: true, headSha: null, baseSha: SHA }), thread: async (n) => ({ number: n, text: "oi" }), ...github,
+  };
+  const runs = [], notices = [], said = [];
+  let free = 1;
+  const options = {
+    raiz, store, conversations: criarConversas(async () => banco), slots: slots ?? { tentar: (o) => { assert.deepEqual(o ?? {}, {}, "a common slot"); return free ? (free--, () => { free++; }) : null; } },
+    port: () => 4321, githubToken: async () => { world.tokens++; return TOKEN; }, createClient: () => client, now: () => world.now, say: (m) => said.push(m),
+    notify: async (n) => { notices.push(n); if (typeof n.telegram === "function") world.telegram = await n.telegram(); return { telegram: null, sino: true, push: "saiu" }; }, sendTelegram: async (_p, _a, text) => text,
+    accountFolder: (name) => join(raiz, "contas", name), roundFolder: (id) => join(raiz, "rodadas", String(id)), readLimits: () => (limits ? { conta1: limits } : {}), saveLimits: () => {},
+    run: async (o) => { runs.push(o); const token = o.mcpConfig.mcpServers.github.env; return (await answer((name, args = {}) => runner.tool(token.OPEN_SOURCE_ROUND, token.OPEN_SOURCE_TOKEN, { name, args }), o)) ?? { texto: "", erro: null }; },
+  };
+  let current = createRunner(options);
+  const runner = { ...current, tool: (...a) => current.tool(...a) };
+  const another = (changes) => (current = createRunner({ ...options, ...changes }));
+  const turn = async (minutes = 2) => { world.now += minutes * MIN; await runner.check(); await runner.idle(); };
+  const messages = async () => (await banco.consultar("select c.titulo, c.pessoa, c.agente, m.papel, m.texto from mensagens m join conversas c on c.id = m.conversa order by m.conversa, m.ordem")).rows;
+  t.after(() => runner.stop());
+  return { runner, another, store, banco, world, runs, notices, said, turn, card, write, messages, raiz };
+}
+
+test("a new issue: a notice, a round in restricted mode, and the draft in the thread's conversation", db, async (t) => {
+  const b = await bench(t, { answer: (tool) => tool("reply", { text: "Thanks, it is yours." }) });
+  await b.turn(); assert.equal(b.runs.length, 0, "the first check only takes note");
+  b.world.issues = [issue(5)];
+  await b.turn();
+  assert.equal(b.notices.length, 1);
+  assert.deepEqual([b.notices[0].pessoa, b.notices[0].agente, b.notices[0].evento, b.notices[0].noSino], ["dona", "porteiro", "github", true]);
+  assert.match(b.notices[0].titulo, /ana abriu a issue #5: Issue 5/); assert.match(b.world.telegram, new RegExp(`${WEB}/issues/5$`));
+  const [run] = b.runs;
+  assert.equal(run.restrito, true); assert.equal(run.tempoMax, 30 * MIN); assert.equal(run.cwd, join(b.raiz, "rodadas", "1")); assert.deepEqual(run.env, { CLAUDE_CONFIG_DIR: join(b.raiz, "contas", "conta1") });
+  assert.ok(run.tools.every((x) => x.startsWith("mcp__github__"))); assert.deepEqual(run.settings.permissions.allow, run.tools);
+  assert.ok(!JSON.stringify(run).includes(TOKEN), "the key of GitHub never goes to the claude");
+  assert.match(run.sistema, /Seja breve\./);
+  const rows = await b.messages();
+  assert.ok(rows.every((m) => m.agente === "porteiro" && m.pessoa === "dona"));
+  assert.match(rows.at(-1).texto, /Thanks, it is yours\./); assert.match(rows[0].titulo, /#5/);
+  assert.equal(b.notices[0].conversa, (await b.banco.consultar("select conversation from open_source_threads")).rows[0].conversation);
+  await b.turn(); assert.equal(b.runs.length, 1); assert.equal(b.notices.length, 1);
+});
+
+test("the token of a round is refused after it, and for another round", db, async (t) => {
+  let kept;
+  const b = await bench(t, { answer: async (tool, o) => { kept = o.mcpConfig.mcpServers.github.env; await tool("nothing_to_do", { reason: "x" }); } });
+  await b.turn(); b.world.issues = [issue(5)]; await b.turn();
+  for (const [id, token] of [[kept.OPEN_SOURCE_ROUND, kept.OPEN_SOURCE_TOKEN], ["99", kept.OPEN_SOURCE_TOKEN], ["1", "x"]]) await assert.rejects(b.runner.tool(id, token, { name: "read_thread", args: {} }), (e) => e.status === 403);
+});
+
+test("stopped, module off or an invalid card: GitHub isn't even asked; back on, it starts from that moment", db, async (t) => {
+  t.mock.method(console, "warn", () => {});
+  const b = await bench(t);
+  await b.turn();
+  b.card({ ...BLOCK, state: "stopped" });
+  const asked = b.world.tokens;
+  b.world.issues = [issue(5, { createdAt: T0 + 3 * MIN })];
+  await b.turn(); assert.equal(b.world.tokens, asked);
+  b.card({ ...BLOCK, repo: "../x" }); await b.turn();
+  b.card(BLOCK); b.write("cliente.json", { modulos: { contasClaude: true } }); await b.turn();
+  assert.equal(b.world.tokens, asked);
+  b.write("cliente.json", { modulos: { openSource: true, contasClaude: true } });
+  await b.turn(); await b.turn();
+  assert.equal(b.runs.length, 0); assert.equal(b.notices.length, 0);
+});
+
+test("a round that ends without a tool, or with an error, is tried again and then told once", db, async (t) => {
+  const b = await bench(t, { answer: () => ({ texto: "pronto!", erro: null }) });
+  await b.turn(); b.world.issues = [issue(5)];
+  for (let i = 0; i < 4; i++) await b.turn(24 * 60);
+  assert.equal(b.runs.length, 3);
+  const warned = b.notices.filter((n) => n.evento === "github-falhou");
+  assert.equal(warned.length, 1); assert.match(warned[0].titulo, /#5/);
+});
+
+test("the account at its limit waits without spending a try, and warns once", db, async (t) => {
+  const limits = { uso: 1, renovaEm: T0 + 60 * MIN };
+  const b = await bench(t, { limits });
+  await b.turn(); b.world.issues = [issue(5)];
+  await b.turn(); await b.turn();
+  assert.equal(b.runs.length, 0); assert.equal(b.notices.filter((n) => /limite/.test(n.titulo)).length, 1);
+  await b.turn(60); assert.equal(b.runs.length, 1);
+});
+
+test("the limit found in the middle of the round puts the work back", db, async (t) => {
+  let first = true;
+  const b = await bench(t, { answer: async (tool) => { if (first) { first = false; throw Object.assign(new Error("limit"), { limite: { tipo: null, voltaEm: T0 + 30 * MIN } }); } await tool("nothing_to_do", { reason: "x" }); } });
+  await b.turn(); b.world.issues = [issue(5)]; await b.turn(); await b.turn();
+  assert.equal(b.runs.length, 1);
+  await b.turn(40); assert.equal(b.runs.length, 2);
+  assert.equal((await b.banco.consultar("select failures from open_source_events")).rows[0].failures, 0);
+});
+
+test("GitHub down: warns on the third failure in a row, once, and loses nothing", db, async (t) => {
+  const b = await bench(t);
+  await b.turn();
+  b.world.down = Object.assign(new Error(`GitHub answered 500 ${"x"}`), { status: 500 }); b.world.issues = [issue(5)];
+  for (let i = 0; i < 5; i++) await b.turn();
+  assert.equal(b.notices.length, 1); assert.match(b.notices[0].titulo, /GitHub/);
+  b.world.down = null; await b.turn();
+  assert.equal(b.runs.length, 1);
+});
+
+test("the rate limit of GitHub waits until it ends, without counting as a failure", db, async (t) => {
+  const b = await bench(t);
+  await b.turn();
+  b.world.down = Object.assign(new Error("GitHub answered 403"), { status: 403, rateLimitedUntil: T0 + 20 * MIN });
+  await b.turn(); const asked = b.world.tokens;
+  await b.turn(); await b.turn(); assert.equal(b.world.tokens, asked);
+  b.world.down = null; await b.turn(20); assert.ok(b.world.tokens > asked); assert.equal(b.notices.length, 0);
+});
+
+test("a closed pull request with only its own news isn't reviewed", db, async (t) => {
+  const b = await bench(t, { github: { about: async (n) => ({ number: n, title: "t", isPull: true, open: false, headSha: SHA, baseSha: SHA }) } });
+  await b.turn();
+  b.world.pulls = [{ number: 7, title: "PR", author: "ana", bot: false, createdAt: T0 + 3 * MIN, draft: false, headSha: SHA, url: `${WEB}/pull/7` }];
+  await b.turn();
+  assert.equal(b.runs.length, 0); assert.equal(b.notices.length, 1);
+  assert.equal((await b.banco.consultar("select state from open_source_events")).rows[0].state, "done");
+});
+
+test("stopping the dashboard cuts the round and gives the work back without counting a failure", db, async (t) => {
+  const b = await bench(t, { answer: (_tool, o) => new Promise((_ok, no) => o.sinal.addEventListener("abort", () => no(Object.assign(new Error("stop"), { cancelado: true })))) });
+  await b.turn(); b.world.issues = [issue(5)];
+  b.world.now += 2 * MIN; await b.runner.check();
+  for (let i = 0; i < 100 && !b.runs.length; i++) await wait(10);
+  await b.runner.stop();
+  assert.deepEqual((await b.banco.consultar("select state, failures from open_source_events")).rows, [{ state: "queued", failures: 0 }]);
+  assert.equal((await b.banco.consultar("select state, token_hash from open_source_rounds")).rows[0].token_hash, null);
+});
+
+test("turning the agent off in the middle cuts the round and throws the queue away", db, async (t) => {
+  const b = await bench(t, { answer: (_tool, o) => new Promise((_ok, no) => o.sinal.addEventListener("abort", () => no(Object.assign(new Error("stop"), { cancelado: true })))) });
+  await b.turn(); b.world.issues = [issue(5)];
+  b.world.now += 2 * MIN; await b.runner.check();
+  for (let i = 0; i < 100 && !b.runs.length; i++) await wait(10);
+  b.card({ ...BLOCK, state: "stopped" });
+  await b.turn(); await b.turn();
+  assert.equal(b.runs.length, 1);
+  assert.equal((await b.banco.consultar("select state from open_source_events")).rows[0].state, "dropped");
+});
+
+test("no free slot: the work stays in the queue", db, async (t) => {
+  let free = false;
+  const b = await bench(t, { slots: { tentar: () => (free ? () => {} : null) } });
+  await b.turn(); b.world.issues = [issue(5)]; await b.turn(); assert.equal(b.runs.length, 0);
+  free = true; await b.turn(); assert.equal(b.runs.length, 1);
+});
+
+test("what goes to the log has no text from GitHub and no key", db, async (t) => {
+  const b = await bench(t, { answer: () => { throw new Error(`boom ${TOKEN} Issue 5`); } });
+  await b.turn(); b.world.issues = [issue(5)]; await b.turn();
+  assert.ok(b.said.length > 0); assert.ok(b.said.every((m) => !m.includes(TOKEN) && !m.includes("Issue 5")));
+  assert.ok(!readFileSync(join(b.raiz, "config", "agentes.json"), "utf8").includes(TOKEN));
+});
+
+test("the database down at the start: what died with the previous process is closed as soon as it answers", db, async (t) => {
+  const b = await bench(t);
+  await b.turn(); b.world.issues = [issue(5)]; b.write("cliente.json", { modulos: { openSource: true, contasClaude: true } });
+  await b.store.saveReading({ agent: "porteiro", repo: BLOCK.repo, next: { baseline: T0, cursor: T0, heads: {} }, events: [{ key: "issue:9", kind: "issue", number: 9, author: "ana", title: "t", url: `${WEB}/issues/9`, at: T0 }], answered: {} });
+  await b.store.takeRound(["porteiro"]);
+  let down = true;
+  const store = { ...b.store, recover: async () => { if (down) throw new Error("down"); return b.store.recover(); } };
+  const again = b.another({ store });
+  await again.start(); await again.idle(); assert.equal(b.runs.length, 0);
+  down = false;
+  // Closed in the first check, tried again after the wait of a failure.
+  for (let i = 0; i < 2; i++) { b.world.now += 6 * MIN; await again.check(); await again.idle(); }
+  await again.stop();
+  assert.deepEqual((await b.banco.consultar("select number, state from open_source_events order by number")).rows, [{ number: 5, state: "done" }, { number: 9, state: "done" }]);
+});
+
+test("with the module off, a database that doesn't answer isn't even worth a line in the log", db, async (t) => {
+  const b = await bench(t, { modulos: {} });
+  const again = b.another({ store: { ...b.store, recover: async () => { throw new Error("down"); } } });
+  await again.start(); await again.stop();
+  assert.deepEqual(b.said, []); assert.equal(b.world.tokens, 0);
+});
+
+test("a thread's title enters the name of the conversation in one line and with nothing hidden", db, async (t) => {
+  const b = await bench(t);
+  await b.turn(); b.world.issues = [issue(5, { title: "a\u202eb\u200b\nc" })]; await b.turn();
+  assert.match((await b.messages())[0].titulo, /#5 · ab c$/);
+});
+
+test("the folder of a round goes away with it", db, async (t) => {
+  let there = false;
+  const b = await bench(t, { answer: async (tool, o) => { mkdirSync(join(o.cwd, "tmp"), { recursive: true }); there = existsSync(o.cwd); await tool("nothing_to_do", { reason: "x" }); } });
+  await b.turn(); b.world.issues = [issue(5)]; await b.turn();
+  assert.equal(there, true); assert.equal(existsSync(b.runs[0].cwd), false);
+});
+
+test("a flood from one person: one notice, a few rounds, and one word about the limit", db, async (t) => {
+  const b = await bench(t);
+  await b.turn(); b.world.issues = Array.from({ length: 100 }, (_, i) => issue(i + 1));
+  for (let i = 0; i < 4; i++) await b.turn();
+  assert.equal(b.runs.length, ROUNDS_A_DAY_PER_PERSON);
+  assert.deepEqual(b.notices.map((n) => n.evento), ["github", "github-falhou"]);
+  assert.match(b.notices[0].titulo, /^100 conversas/); assert.equal(b.notices[0].conversa, null); assert.match(b.notices[0].link, /porteiro/);
+  assert.match(b.notices[1].titulo, /por hoje/);
+});
+
+test("a flood in drops doesn't get around it: past some notices in an hour, one an hour", db, async (t) => {
+  const b = await bench(t);
+  await b.turn();
+  for (let i = 0; i < 29; i++) { b.world.issues.push(...[1, 2, 3].map((k) => issue(i * 10 + k, { createdAt: b.world.now + MIN }))); await b.turn(); }
+  const news = b.notices.filter((n) => n.evento === "github");
+  assert.ok(news.length <= 11, `${news.length} notices in an hour`);
+  await b.turn(61);
+  assert.deepEqual(await b.store.pendingNotices("porteiro"), [], "nothing stays without a word");
+});
+
+test("GitHub's limit found by a tool stops the round, and nothing starts until it renews", db, async (t) => {
+  const until = T0 + 30 * MIN;
+  let low = true;
+  const b = await bench(t, {
+    github: { thread: async () => { if (low) throw Object.assign(new Error("limit"), { status: 429, rateLimitedUntil: until }); return {}; } },
+    answer: async (tool, o) => { await tool("read_thread").catch(() => {}); if (o.sinal.aborted) throw Object.assign(new Error("stop"), { cancelado: true }); await tool("nothing_to_do", { reason: "x" }); },
+  });
+  await b.turn(); b.world.issues = [issue(5)]; await b.turn(); await b.turn();
+  assert.equal(b.runs.length, 1);
+  assert.deepEqual((await b.banco.consultar("select state, failures from open_source_events")).rows, [{ state: "queued", failures: 0 }]);
+  low = false; await b.turn(40); assert.equal(b.runs.length, 2);
+});

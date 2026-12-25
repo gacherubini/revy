@@ -25,6 +25,7 @@ import { seletorDoTipo, seletoresDosTipos } from '../../ops/agente/modelo.mjs';
 import { CONTA_DA_PROSPECCAO, PROSPECCAO_PADRAO } from '../../ops/prospeccao/config.mjs';
 import { ESTEIRA_PADRAO } from '../../ops/esteira/config.mjs';
 import { SKILLS_DA_ETAPA, ETAPAS_NO_AR } from '../../ops/esteira/etapas.mjs';
+import { MODULE as OPEN_SOURCE_MODULE, OPEN_SOURCE } from '../../ops/open-source/config.mjs';
 
 // As contas Composio que `pessoa` (o dono) pode usar.
 const contasDoDono = (donas, pessoa) => Object.keys(donas).filter((c) => podeUsar(donas[c], pessoa, true))
@@ -39,9 +40,9 @@ const textoCurto = (v) => typeof v === 'string' ? v.trim() : '';
 // Desligado, o agente vira um agente Claude comum na tela (salvar sem `esteira` não apaga o bloco gravado).
 export function estadoAgentes(raiz, pessoa, id = null) {
   const comEsteira = moduloLigado('desenvolvedor', raiz);
-  const comProspeccao = moduloLigado('prospeccao', raiz);
+  const comProspeccao = moduloLigado('prospeccao', raiz), comOpenSource = moduloLigado(OPEN_SOURCE_MODULE, raiz);
   // O tipo só vale com o módulo do tipo ligado; desligado, o agente é comum na tela e o bloco gravado fica.
-  const tipo = (a) => { const t = tipoDoAgente(a); return (t === 'desenvolvedor' && comEsteira) || (t === 'prospeccao' && comProspeccao) ? t : 'comum'; };
+  const tipo = (a) => { const t = tipoDoAgente(a); return (t === 'desenvolvedor' && comEsteira) || (t === 'prospeccao' && comProspeccao) || (t === OPEN_SOURCE && comOpenSource) ? t : 'comum'; };
   const donas = lerDonas(raiz).contas;
   const conta = (id) => ({ id, toolkit: donas[id].toolkit, apelido: donas[id].apelido, ...(caminhoDaMarca(raiz, donas[id].toolkit) && { marca: caminhoDaMarca(raiz, donas[id].toolkit) }) });
   const registro = lerAgentes(raiz);
@@ -262,7 +263,7 @@ function fichaComAParte({ raiz, id, dados, env, pessoa }) {
   const chaves = Object.keys(dados), comConta = chaves.includes('conta');
   if (!chaves.length || (comConta ? chaves.some((c) => c !== 'conta' && c !== 'ligada') : chaves.some((c) => !PARTES.includes(c)))) throw erro(400, 'Dados do agente inválidos.');
   // O bloco do tipo só vai quando é ele que muda, e a cor nunca: sem eles, salvarAgente guarda o que está gravado.
-  const gravada = registro[id], { esteira: _e, prospeccao: _p, cor: _c, ...ficha } = gravada;
+  const gravada = registro[id], { esteira: _e, prospeccao: _p, openSource: _o, cor: _c, ...ficha } = gravada;
   const base = { ...ficha, faz: ficha.faz ?? '', instrucoes: ficha.instrucoes ?? '', contas: Array.isArray(ficha.contas) ? ficha.contas : [] };
   // O bloco de outro tipo não entra por aqui: ele tornaria o agente de um tipo que ele não é.
   for (const bloco of ['esteira', 'prospeccao']) if (dados[bloco] !== undefined && gravada[bloco] === undefined) throw erro(400, 'Dados do agente inválidos.');

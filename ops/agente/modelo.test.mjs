@@ -245,7 +245,7 @@ test('seletorDoTipo: os que rodam no comum são os de opcoesDaConversa; Desenvol
 
 test('seletoresDosTipos: um seletor por tipo, e tipo desconhecido não existe (a tela cai no comum)', async () => {
   const { seletoresDosTipos } = await import('./modelo.mjs');
-  assert.deepEqual(Object.keys(seletoresDosTipos({ env: {}, claudeCode: true })), ['comum', 'desenvolvedor', 'prospeccao']);
+  assert.deepEqual(Object.keys(seletoresDosTipos({ env: {}, claudeCode: true })), ['comum', 'desenvolvedor', 'prospeccao', 'open-source']);
 });
 
 test('versaoDoClaude: o Claude da assinatura com e sem versão; alias solto de card antigo, outro modelo e versão inventada são null', async () => {
