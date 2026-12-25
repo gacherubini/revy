@@ -127,6 +127,12 @@ export function createStore(banco, { now = Date.now } = {}) {
     /** Whether a round of this thread already ended for `reason` in 24 h: the owner hears it once. */
     endedFor: async ({ agent, repo, number }, reason) => (await banco.consultar("select 1 from open_source_rounds where agent = $1 and repo = $2 and number = $3 and reason = $4 and ended > $5 limit 1", [agent, repo, number, reason, when(now() - DAY_MS)])).rowCount > 0,
 
+    /** The latest review this agent published on each pull request since `since`: what a merge or a test release can be asked on. */
+    publishedReviews: async ({ agent, repo, since }) => (await banco.consultar(
+      `select distinct on (p.number) p.number, r.result from open_source_publications p join open_source_rounds r on r.id = p.round
+        where p.agent = $1 and p.repo = $2 and p.kind = 'review' and p.state = 'sent' and p.at > $3 order by p.number, p.id desc`,
+      [agent, repo, when(since)])).rows.map((r) => ({ number: r.number, verdict: r.result?.verdict, commit: r.result?.commit, text: r.result?.text ?? "" })),
+
     /** When the dashboard starts: a round still running died with it. It counts as a failure, since the round may be what killed it. */
     recover: () => banco.transacao(async (q) => {
       const { rows } = await q("update open_source_rounds set state = 'interrupted', token_hash = null, ended = $1 where state = 'running' returning id", [when(now())]);

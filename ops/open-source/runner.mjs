@@ -25,9 +25,11 @@ import { createGithub } from "./github.mjs";
 import { isOpenSource } from "./guard.mjs";
 import { readKey } from "./key.mjs";
 import { mcpConfig } from "./mcp.mjs";
+import { createOwner } from "./owner.mjs";
 import { askNotice, burstNotice, failureNotice, noticesOf, oneLine, reviewNotice, roundText, threadName } from "./notices.mjs";
 import { buildPrompt } from "./prompt.mjs";
 import { MESSAGES_A_DAY, publish, settle } from "./publish.mjs";
+import { createRequests } from "./requests.mjs";
 import { MAX_ROUND_MS } from "./store.mjs";
 import { runTool, toolNames } from "./tools.mjs";
 import { createWriter } from "./writer.mjs";
@@ -41,7 +43,7 @@ const NOTICES_A_CHECK = 5, NOTICES_AN_HOUR = 10, HOUR_MS = 3600_000;
 
 export function createRunner({
   raiz, store, conversations, slots, port, run, notify, sendTelegram, bin, binArgs = [], home = homedir(), now = Date.now, say = () => {}, checkMs = CHECK_MS,
-  githubToken = tokenDoServidor, createClient = createGithub, createPublisher = createWriter, secrets = segredosPadrao, accounts = lerContas, accountFolder = (name) => prepararPasta(name, home),
+  githubToken = tokenDoServidor, createClient = createGithub, createPublisher = createWriter, createActions = createOwner, approvals = null, secrets = segredosPadrao, accounts = lerContas, accountFolder = (name) => prepararPasta(name, home),
   roundFolder = (id) => join(home, lerCliente(raiz).pastaDados, "open-source", "rounds", String(id)), readLimits = () => lerLimites(raiz), saveLimits = (account, windows) => gravarLimites(raiz, account, windows),
 }) {
   let stopped = false, recovered = false, checking = null, working = null, again = false, clock = null, known = null;
@@ -81,6 +83,18 @@ export function createRunner({
     const name = inOwnersLanguage(() => threadName(number, isPull));
     await conversations.registrar(owner(), { id, agente: agent, mensagens: [{ role: "assistant", texto: text, quando: now() }] }, { titulo: title ? `${name} · ${oneLine(title, 100)}` : name });
     return id;
+  }
+
+  // What the owner decides with a button. Without the record of requests there is none.
+  const requests = approvals && createRequests({
+    registry: approvals, store, active, owner, write, tell, inOwnersLanguage, now,
+    github: (a, cache) => client(a, cache), server: async (a) => createActions({ repo: a.repo, token: await githubToken() }),
+  });
+  async function ask(a, options) {
+    try { await requests?.sync(a, { cache: healthOf(a).cache, ...options }); } catch (e) {
+      if (e?.rateLimitedUntil) healthOf(a).waitUntil = e.rateLimitedUntil;
+      else say(`open source: asking the owner failed (${e?.status ?? e?.code ?? "error"})`);
+    }
   }
 
   async function sendNotices(a) {
@@ -135,7 +149,7 @@ export function createRunner({
       known = key;
       for (const k of health.keys()) if (!list.some((a) => `${a.agent}|${a.repo}` === k)) health.delete(k);
     }
-    for (const a of list) { if (stopped) return; await read(a); if (!stopped) await sendNotices(a); }
+    for (const a of list) { if (stopped) return; await read(a); if (!stopped) await sendNotices(a); if (!stopped && healthOf(a).waitUntil <= now()) await ask(a); }
     work();
   }
   /** One reading at a time. The rounds it starts go on by themselves. */
@@ -207,6 +221,8 @@ export function createRunner({
     }
     const said = title && inOwnersLanguage(title);
     if (said) await tell({ agent: a.agent, event: "github", title: said, telegram: `${said}\n${url}`, conversation }).catch(() => {});
+    // The buttons show up at once. What was just told above isn't told twice.
+    if (how === "published" && result.action === "review") await ask(a, { told: said ? number : null });
   }
 
   async function execute(a, round) {
@@ -272,6 +288,8 @@ export function createRunner({
 
   return {
     check,
+    /** The owner's button on a request of this agent (requests.mjs). */
+    press: (decision) => (requests ? requests.press(decision) : Promise.resolve({ erro: "Pedido não encontrado." })),
     /** A tool of a running round, asked by its MCP. Wrong token, round that ended or that this process doesn't know: 403. */
     async tool(id, token, body) {
       const round = await store.roundOfToken(id, token), live = round && rounds.get(round.id);

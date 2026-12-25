@@ -114,7 +114,7 @@ export function createGithub({ repo, token, fetchImpl = fetch, cache = new Map()
 
   const issueOf = (i) => ({ number: i.number, title: String(i.title ?? ""), ...author(i), createdAt: time(i.created_at), isPull: Boolean(i.pull_request), url: link(i.html_url, `${web}/issues/${i.number}`) });
   const commentOf = (c, url) => { const number = numberIn(url); return { id: c.id, number, ...author(c), round: roundOf(c), createdAt: time(c.created_at), url: link(c.html_url, `${web}/issues/${number}`) }; };
-  const pullOf = (p) => ({ number: p.number, title: String(p.title ?? ""), ...author(p), createdAt: time(p.created_at), updatedAt: time(p.updated_at), state: p.state, draft: p.draft === true, merged: p.merged === true, headSha: exactSha(p.head?.sha), baseSha: exactSha(p.base?.sha), baseRef: String(p.base?.ref ?? ""), url: link(p.html_url, `${web}/pull/${p.number}`) });
+  const pullOf = (p) => ({ number: p.number, title: String(p.title ?? ""), ...author(p), createdAt: time(p.created_at), updatedAt: time(p.updated_at), state: p.state, draft: p.draft === true, merged: p.merged === true, mergeable: typeof p.mergeable === "boolean" ? p.mergeable : null, headSha: exactSha(p.head?.sha), baseSha: exactSha(p.base?.sha), baseRef: String(p.base?.ref ?? ""), url: link(p.html_url, `${web}/pull/${p.number}`) });
 
   const pull = async (n) => pullOf(await get(`${base}/pulls/${exactNumber(n)}`));
 
