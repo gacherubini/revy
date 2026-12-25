@@ -74,19 +74,6 @@ export const PESSOAS = [
   { nome: "Marcus", papel: "Sales", agentes: ["revy", "agenda", "prospeccao", "atendimento"], regras: [["Accounts", "Store email and team calendar"], ["Autonomy", "What leaves the company goes through Paige"], ["Daily limit", "$1"]] },
   { nome: "Carol", papel: "Finance", agentes: ["revy", "financas", "agenda"], regras: [["Accounts", "Bills spreadsheet and team calendar"], ["Autonomy", "Decides without waiting for Paige"], ["Daily limit", "$2"]] },
 ];
-// The software factory: the Developer pipeline, who does each step and what comes out of it.
-export const FABRICA = [
-  { quem: 'carreira', papel: 'PM', faz: 'Plans it', titulo: 'The plan comes before the code', texto: 'It asks what’s missing and writes down what will change.', peca: `<ul class=p-lista><li>“Sign in with Google” button in the store</li><li>Existing customers keep the same account</li><li>Email and password still work</li></ul>` },
-  { quem: 'designer', papel: 'Designer', faz: 'Designs the screen', titulo: 'You see the screen before it exists', texto: 'The mockup uses your project’s own data.', peca: `<div class=p-tela><b>Sign in</b><i></i><i></i><u>Sign in</u><s>Sign in with Google</s></div>` },
-  { quem: 'trabalho', papel: 'Dev', faz: 'Writes the code', titulo: 'Works in your repository', texto: 'It opens a branch and follows the project’s style.', peca: `<pre class=p-codigo><em>+ export async function signInWithGoogle(token) {</em>
-<em>+   const user = await findByEmail(token.email);</em>
-<em>+   return startSession(user);</em>
-<em>+ }</em>
-<q>- // TODO: social login</q></pre>` },
-  { quem: 'prospeccao', papel: 'Reviewer', faz: 'Reviews it', titulo: 'A second pair of eyes on the code', texto: 'It looks for bugs and security holes. What it finds goes back to the Dev.', peca: `<ul class="p-lista ok"><li>Token wasn’t validated: fixed</li><li>No security holes</li></ul>` },
-  { quem: 'vendas', papel: 'QA', faz: 'Tests it', titulo: 'Uses it the way a person would', texto: 'It runs the tests and opens the screen on desktop and phone.', peca: `<ul class="p-lista ok"><li>148 tests passed</li><li>Screen checked at 1440 px</li><li>Screen checked at 390 px</li></ul>` },
-  { quem: 'revy', papel: 'PR', faz: 'Delivers', titulo: 'The PR arrives finished', texto: 'With what changed, screenshots and test results.', peca: `<div class=p-pr><b>Sign in with Google</b><span>PR 44, 6 files, 148 tests passed</span><u>Ready for review</u></div>` },
-];
 // The factory's board: one task in each pair of hands, like the Developer's board.
 export const QUADRO = [
   { quem: 'carreira', papel: 'PM', tarefa: 'Sign in with Google', onde: 'Reading the code', feito: 1 },

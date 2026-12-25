@@ -76,19 +76,6 @@ export const PESSOAS = [
   { nome: "Rafa", papel: "Vendas", agentes: ["revy", "agenda", "prospeccao", "atendimento"], regras: [["Contas", "Email da loja e agenda da equipe"], ["Autonomia", "O que sai da empresa passa pela Paula"], ["Limite por dia", "US$ 1"]] },
   { nome: "Carol", papel: "Financeiro", agentes: ["revy", "financas", "agenda"], regras: [["Contas", "Planilha de contas e agenda da equipe"], ["Autonomia", "Decide sem esperar a Paula"], ["Limite por dia", "US$ 2"]] },
 ];
-// A fábrica de software: as etapas do Desenvolvedor (ops/esteira/config.mjs), com quem faz e o que sai de cada uma.
-export const FABRICA = [
-  { quem: 'carreira', papel: 'PM', faz: 'Entende e planeja', titulo: 'O plano sai antes do código', texto: 'Ele pergunta o que falta e escreve o que vai mudar.', peca: `<ul class=p-lista><li>Botão “Entrar com Google” na loja</li><li>Quem já tem conta continua na mesma</li><li>Email e senha seguem funcionando</li></ul>` },
-  { quem: 'designer', papel: 'Designer', faz: 'Desenha a tela', titulo: 'Você vê a tela antes de existir', texto: 'O desenho sai com os dados do seu projeto.', peca: `<div class=p-tela><b>Entrar</b><i></i><i></i><u>Entrar</u><s>Entrar com Google</s></div>` },
-  { quem: 'trabalho', papel: 'Dev', faz: 'Programa', titulo: 'Trabalha no seu repositório', texto: 'Abre uma branch e segue o jeito do projeto.', peca: `<pre class=p-codigo><em>+ export async function signInWithGoogle(token) {</em>
-<em>+   const user = await findByEmail(token.email);</em>
-<em>+   return startSession(user);</em>
-<em>+ }</em>
-<q>- // TODO: social login</q></pre>` },
-  { quem: 'prospeccao', papel: 'Reviewer', faz: 'Confere', titulo: 'Outro par de olhos no código', texto: 'Ele procura erro e falha de segurança. O que acha volta para o Dev.', peca: `<ul class="p-lista ok"><li>Faltava validar o token: corrigido</li><li>Nenhuma falha de segurança</li></ul>` },
-  { quem: 'vendas', papel: 'QA', faz: 'Testa', titulo: 'Usa o que fez, como uma pessoa usaria', texto: 'Roda os testes e abre a tela no computador e no celular.', peca: `<ul class="p-lista ok"><li>148 testes passaram</li><li>Tela conferida em 1440 px</li><li>Tela conferida em 390 px</li></ul>` },
-  { quem: 'revy', papel: 'PR', faz: 'Entrega', titulo: 'A PR chega pronta', texto: 'Com o que mudou, as fotos da tela e os testes.', peca: `<div class=p-pr><b>Sign in with Google</b><span>PR 44, 6 arquivos, 148 testes passaram</span><u>Pronta para revisar</u></div>` },
-];
 // O quadro da fábrica: uma tarefa em cada mão, como no quadro do Desenvolvedor.
 export const QUADRO = [
   { quem: 'carreira', papel: 'PM', tarefa: 'Entrar com o Google', onde: 'Lendo o código', feito: 1 },
