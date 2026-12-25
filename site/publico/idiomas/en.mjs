@@ -3346,4 +3346,10 @@ export default {
   "Visão geral": "Overview",
   "Período": "Period",
   "Não consegui ler o Monitor agora.": "Could not read the Monitor right now.",
+  "Ensaio": "Rehearsal",
+  "Repositório no GitHub": "GitHub repository",
+  "dono/projeto": "owner/project",
+  "Chave do GitHub": "GitHub key",
+  "Conectada": "Connected",
+  "Salve a chave do GitHub antes de pôr o agente para trabalhar.": "Save the GitHub key before putting the agent to work.",
 };

@@ -1,0 +1,139 @@
+// The screens of the open source agent in the browser, against the real server: Configure, Routines, New agent, chat and Team.
+// OPEN_SOURCE_SHOTS=<folder> saves screenshots.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { chromium } from 'playwright';
+import { encontrarChrome } from '../../ops/arquivos/arquivos.mjs';
+import { definirSenha } from '../../ops/pessoas/senha.mjs';
+import { criarServidor } from './server.mjs';
+
+const CHROME = encontrarChrome(), SHOTS = process.env.OPEN_SOURCE_SHOTS;
+const with_ = { skip: !CHROME, timeout: 90_000 };
+const TOKEN = 'github_pat_abcdefghijklmnopqrstuvwxyz012345';
+const github = async (url, o) => ({ status: o.method === 'GET' ? 200 : String(url).endsWith('/comments') ? 422 : 403, body: null });
+const BLOCK = { repo: 'dono/projeto', account: 'pessoal', state: 'stopped', model: 'sonnet', effort: 'medium' };
+const EVENT = { id: 'ev', pessoa: 'ana', nome: 'Revisão das PRs de outro projeto', pedido: 'Revise a PR.', gatilho: { tipo: 'github', alvo: 'prs', consulta: 'repo:dono/outro review-requested:@me' }, executor: { tipo: 'claude-code', conta: 'pessoal', repo: 'dono/outro' }, entrega: 'review' };
+
+let browser;
+test.after(async () => { await browser?.close(); });
+
+async function open(t, { path, width = 1440, height = 900, theme = 'dark', lang = 'pt', block = BLOCK, modules = {}, accounts } = {}) {
+  const raiz = await mkdtemp(join(tmpdir(), 'open-source-layout-'));
+  t.after(() => rm(raiz, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 }));
+  await mkdir(join(raiz, 'config'), { recursive: true }); await mkdir(join(raiz, 'estado'), { recursive: true }); await writeFile(join(raiz, '.env'), '');
+  await writeFile(join(raiz, 'config', 'cliente.json'), JSON.stringify({ modulos: { openSource: true, rotinas: true, rotinasEvento: true, contasClaude: true, ...modules } }));
+  await writeFile(join(raiz, 'config', 'pessoas.json'), JSON.stringify({ ana: { dono: true } }));
+  await writeFile(join(raiz, 'config', 'crons.json'), JSON.stringify([EVENT]));
+  if (accounts) await writeFile(join(raiz, 'config', 'contas-claude.json'), JSON.stringify({ padrao: accounts[0], contas: accounts.map((nome) => ({ nome })) }));
+  const agents = block ? { github: { nome: 'Cuida do GitHub', personagem: 'medico', faz: 'Responde issues e revisa pull requests.', instrucoes: 'Seja gentil.', contas: [], criadoEm: '2026-12-01T00:00:00.000Z', openSource: block } } : {};
+  await writeFile(join(raiz, 'config', 'agentes.json'), JSON.stringify({ agentes: agents }));
+  definirSenha(raiz, 'ana', 'senha-da-ana-123');
+  const server = criarServidor({ raiz, senha: 'x', env: {}, sincronizar: () => ({ status: 'ok' }), pausaSync: 0, regenerarConfig: async () => {}, buscarGithub: github, buscar: async () => ({ json: async () => ({}) }) });
+  await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
+  const url = `http://127.0.0.1:${server.address().port}`;
+  const login = await fetch(`${url}/entrar`, { method: 'POST', redirect: 'manual', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ usuario: 'ana', senha: 'senha-da-ana-123' }) });
+  const [name, value] = login.headers.get('set-cookie').split(';')[0].split('=');
+  browser ??= await chromium.launch({ executablePath: CHROME, headless: true });
+  const context = await browser.newContext({ viewport: { width, height }, reducedMotion: 'reduce' });
+  t.after(async () => { await context.close(); server.closeAllConnections(); await new Promise((ok) => server.close(ok)); });
+  await context.addCookies([{ name, value, url }, { name: 'painel_idioma', value: lang, url }]);
+  await context.addInitScript((x) => localStorage.setItem('revy-tema', x), theme);
+  const page = await context.newPage(), errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(url + path);
+  const saved = async () => JSON.parse(await readFile(join(raiz, 'config', 'agentes.json'), 'utf8')).agentes;
+  return { page, url, raiz, errors, saved };
+}
+const fits = (page) => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+async function shot(page, name) {
+  if (!SHOTS) return;
+  await page.evaluate(() => document.fonts.ready);
+  await page.waitForFunction(() => [...document.images].every((i) => !i.checkVisibility() || i.complete));
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: join(SHOTS, `${name}.png`), fullPage: true });
+}
+const configure = async (t, options = {}) => {
+  const s = await open(t, { path: '/agente?id=github', ...options });
+  await s.page.locator('#os-state [aria-checked=true]').waitFor();
+  return s;
+};
+
+test('Configure: state, repository, model and key, and nothing this kind doesn\'t have', with_, async (t) => {
+  const { page, errors } = await configure(t);
+  assert.deepEqual(await page.locator('#os-state [role=radio]').allTextContents(), ['Parado', 'Ensaio', 'Trabalhando']);
+  assert.equal(await page.locator('#os-repo').inputValue(), 'dono/projeto');
+  assert.equal(await page.locator('#os-open-model small').textContent(), 'Claude Sonnet, médio');
+  assert.equal(await page.locator('#os-account-box').isVisible(), false, 'only one account: no choice');
+  assert.equal(await page.locator('#os-key').getAttribute('type'), 'password');
+  assert.equal(await page.locator('#apps, #ajustes, [data-aprende], #abre-rotinas, #abre-projetos, #abre-pessoas, .cf-canal').count(), 0);
+  assert.deepEqual(errors, []);
+  await shot(page, 'configure-1440-dark-pt');
+});
+
+test('Configure: working waits for the key; saving it connects, removing it goes back to rehearsing', with_, async (t) => {
+  const { page, saved } = await configure(t);
+  const working = page.locator('#os-state [data-v=working]');
+  assert.equal(await working.getAttribute('aria-disabled'), 'true');
+  await working.click({ force: true });
+  await page.locator('.toast', { hasText: 'Salve a chave do GitHub' }).waitFor();
+  assert.equal((await saved()).github.openSource.state, 'stopped');
+  await page.locator('#os-key').fill('ghp_wrong');
+  await page.locator('#os-key').press('Enter');
+  await page.locator('#os-key-error', { hasText: 'fine-grained' }).waitFor();
+  await page.locator('#os-key').fill(TOKEN);
+  await page.locator('#os-key-form button').click();
+  await page.locator('#os-connected').waitFor();
+  assert.equal(await page.locator('#os-key').inputValue(), '');
+  assert.ok(!(await page.content()).includes(TOKEN));
+  await working.click();
+  await page.locator('.toast', { hasText: 'Salvo' }).first().waitFor();
+  await page.waitForFunction(() => document.querySelector('#os-state [data-v=working]').getAttribute('aria-checked') === 'true');
+  await assertEventually(async () => (await saved()).github.openSource.state === 'working');
+  await shot(page, 'configure-connected-1440-dark-pt');
+  await page.locator('#os-remove').click();
+  await page.locator('#os-key-form').waitFor();
+  await page.waitForFunction(() => document.querySelector('#os-state [data-v=rehearsal]').getAttribute('aria-checked') === 'true');
+  assert.equal((await saved()).github.openSource.state, 'rehearsal');
+});
+async function assertEventually(check) {
+  for (let i = 0; i < 100; i++) { if (await check()) return; await new Promise((ok) => setTimeout(ok, 50)); }
+  assert.fail('did not happen');
+}
+
+test('Configure: a new repository drops the key; model and account save on the spot', with_, async (t) => {
+  const { page, saved } = await configure(t, { accounts: ['pessoal', 'trabalho'] });
+  await page.locator('#os-key').fill(TOKEN);
+  await page.locator('#os-key').press('Enter');
+  await page.locator('#os-connected').waitFor();
+  await page.locator('#os-repo').fill('dono/outro');
+  await page.locator('#os-repo-form button').click();
+  await page.locator('#os-key-form').waitFor();
+  assert.equal((await saved()).github.openSource.repo, 'dono/outro');
+  await page.locator('#os-repo').fill('sem-barra');
+  await page.locator('#os-repo').press('Enter');
+  await page.locator('#os-repo-error', { hasText: 'dono/nome' }).waitFor();
+  await page.locator('#os-account').selectOption('trabalho');
+  await assertEventually(async () => (await saved()).github.openSource.account === 'trabalho');
+  await page.locator('#os-open-model').click();
+  await page.locator('#os-versions [data-v=opus]').click();
+  await page.locator('#os-efforts [data-v=high]').click();
+  await assertEventually(async () => { const o = (await saved()).github.openSource; return o.model === 'opus' && o.effort === 'high'; });
+});
+
+test('Configure at 390 px, light and in English: nothing spills sideways', with_, async (t) => {
+  const { page, errors } = await configure(t, { width: 390, height: 844, theme: 'light', lang: 'en', accounts: ['pessoal', 'trabalho'] });
+  assert.ok(await fits(page));
+  assert.deepEqual(await page.locator('#os-state [role=radio]').allTextContents(), ['Stopped', 'Rehearsal', 'Working']);
+  assert.match(await page.locator('#os').textContent(), /GitHub repository[\s\S]*Claude account[\s\S]*GitHub key/);
+  assert.deepEqual(errors, []);
+  await shot(page, 'configure-390-light-en');
+});
+
+test('Configure on a small desktop window: the column fits without scrolling the page', with_, async (t) => {
+  const { page } = await configure(t, { width: 1280, height: 720, accounts: ['pessoal', 'trabalho'] });
+  assert.equal(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight), true);
+  await shot(page, 'configure-1280-720');
+});
