@@ -327,6 +327,8 @@ test('trocar o filtro deixa os números de antes apagados até os novos; a leitu
 test('Consumo, Saúde e Atividade mudaram de lugar com os mesmos dados e a mesma liberação', sem, async (t) => {
   const p = await subir(t, { rota: '/monitor?aba=consumo' }); await pronta(p, 'consumo');
   await p.getByText('Parou por hoje', { exact: false }).first().waitFor();
+  const barras = await p.locator('#mo-estado .aj-barra').evaluateAll((l) => l.map((b) => b.getAttribute('aria-label') ?? ''));
+  assert.ok(barras.length > 0 && barras.every((nome) => /^Consumo de .+: (?:\d+% do teto de hoje|sem teto definido)$/.test(nome)), `every bar has a name: ${barras}`);
   assert.ok(await p.locator('.aj-marca svg path[fill="#D97757"]').count() > 0, 'Claude com a marca');
   assert.equal(await p.locator('#mo-estado .aj-seg').count(), 0, 'sem a segunda fila de abas');
   const xs = () => p.locator('#mo-estado .aj-linha .aj-txt b').evaluateAll((e) => [...new Set(e.map((x) => Math.round(x.getBoundingClientRect().x)))]);
