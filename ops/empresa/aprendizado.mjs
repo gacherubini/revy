@@ -73,8 +73,8 @@ export function perfilDaReflexao(raiz) {
 // needs the gist of the conversation, not all of it.
 export async function conversasDoDia(banco, desde, ate) {
   const { rows: conversas } = await banco.consultar(
-    // Conversa em que o agente leu o WhatsApp da pessoa não entra: o que sai daqui vira skill e commit. A do agente de código
-    // aberto também não: é texto de estranhos, e quem lê aqui propõe skill e rotina.
+    // A conversation where the agent read the person's WhatsApp is left out: what leaves here becomes skill and commit. The open source
+    // agent's too: it is text from strangers, and whoever reads here proposes skills and routines.
     `select c.id, c.pessoa, c.canal, c.titulo from conversas c where c.atualizada >= $1 and c.atualizada < $2 and not ${CONVERSA_COM_WHATSAPP} and not ${FROM_STRANGERS} order by c.atualizada desc limit $3`,
     [new Date(desde), new Date(ate), MAX_CONVERSAS],
   );

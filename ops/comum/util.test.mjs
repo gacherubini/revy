@@ -59,7 +59,7 @@ test("erro carries status", () => {
   assert.equal(e.status, 404);
   assert.equal(e.message, "sumiu");
 });
-test("dentroDeEstado aceita apenas arquivos dentro de estado", () => {
+test("dentroDeEstado accepts only files inside estado", () => {
   const raiz = pasta();
   const estado = join(raiz, "estado");
 

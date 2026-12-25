@@ -22,7 +22,7 @@ test("Skills/ has only real folders: symlink to gustavo-kit breaks on VPS and br
   }
 });
 
-test("nenhuma skill manda carregar research-skills-* nem rodar script Python", () => {
+test("no skill asks to load research-skills-* or run a Python script", () => {
   for (const n of nomes) {
     if (!existsSync(join(SKILLS, n, "SKILL.md"))) continue;
     const texto = readFileSync(join(SKILLS, n, "SKILL.md"), "utf8");

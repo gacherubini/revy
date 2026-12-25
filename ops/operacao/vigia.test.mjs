@@ -32,13 +32,13 @@ test("gateway ready and recent timer: no problem", async () => {
   assert.deepEqual(await verificar({ raiz: raiz(), agora: AGORA, buscar: pronto }), []);
 });
 
-test("consulta /readyz do gateway local", async () => {
+test("queries /readyz of the local gateway", async () => {
   const urls = [];
   await verificar({ raiz: raiz(), agora: AGORA, buscar: async (url) => { urls.push(url); return pronto(); } });
   assert.deepEqual(urls, ["http://127.0.0.1:18789/readyz"]);
 });
 
-test("BRAIN_GATEWAY_PORTA muda a porta do /readyz", async () => {
+test("BRAIN_GATEWAY_PORTA changes the /readyz port", async () => {
   const urls = [];
   await verificar({ raiz: raiz(), agora: AGORA, buscar: async (url) => { urls.push(url); return pronto(); }, ambiente: { BRAIN_GATEWAY_PORTA: "18801" }, saudeDoBanco: async () => true });
   assert.deepEqual(urls, ["http://127.0.0.1:18801/readyz"]);

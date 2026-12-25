@@ -30,7 +30,7 @@ test("reads until Enter, erases with backspace and echoes nothing typed", async 
   assert.equal(eco, "Chave: \n");
 });
 
-test("Ctrl-C cancela", async () => {
+test("Ctrl-C cancels", async () => {
   const entrada = tty();
   const p = lerEscondido("Chave: ", { entrada, saida: new PassThrough() });
   entrada.write("ab\u0003");

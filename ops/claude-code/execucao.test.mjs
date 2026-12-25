@@ -1110,7 +1110,7 @@ test('trace: each call becomes model event (from last tool result to last block)
   const uso = { input_tokens: 10, output_tokens: 40, cache_read_input_tokens: 5000, cache_creation_input_tokens: 0 };
   const a = ev({ type: 'assistant', message: { id: 'm1', usage: uso, content: [{ type: 'text', text: 'Vou ler.' }] } }); // fim 3000
   assert.deepEqual(a.find((e) => e.tipo === 'modelo'), { tipo: 'modelo', fase: 'fim', id: 'modelo-1', desde: 2000, ms: 1000, entrada: 10, cacheLido: 5000, cacheEscrito: 0 }, 'sem a saída parcial do começo da chamada');
-  const b = ev({ type: 'assistant', message: { id: 'm1', content: [{ type: 'tool_use', id: 't1', name: 'Read', input: { file_path: 'a' } }] } }); // tool desde 4000, fim do modelo 5000
+  const b = ev({ type: 'assistant', message: { id: 'm1', content: [{ type: 'tool_use', id: 't1', name: 'Read', input: { file_path: 'a' } }] } }); // tool since 4000, model ends at 5000
   assert.deepEqual(b.map((e) => e.tipo), ['texto', 'passo', 'modelo']);
   assert.equal(b.at(-1).ms, 3000);
   assert.ok(!('entrada' in b.at(-1)), 'sem usage, sem tokens');

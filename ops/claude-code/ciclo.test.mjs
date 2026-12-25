@@ -613,7 +613,7 @@ test('brain: merge of Skills/ only promises no deploy; config/ does', async (t) 
   assert.equal(r.juntou, true); assert.equal(r.deploy, true);
 });
 
-// --- Entrega do card (Task 10) ---
+// --- Card delivery (Task 10) ---
 const URL_PR = 'https://github.com/gustavocardoso/crm/pull/9';
 function entrega(t, { lista = '', saida = {}, extra = {} } = {}) {
   const gh = [];
@@ -1067,7 +1067,7 @@ test('entregarCard: merged prAberta is dropped and new PR opened; open one is re
   writeFileSync(join(p.cwd, 'n.txt'), '2\n');
   assert.deepEqual(await cl.entregarCard({ conversa: CONVERSA, titulo: 'a', corpo: 'c' }), { pr: URL_PR });
   assert.equal(comando(gh, 'pr', 'create').length, 1); assert.equal(comando(gh, 'pr', 'edit').length, 1);
-  // PR mergeada: descartada, nova PR criada.
+  // Merged PR: discarded, new PR created.
   saida['pr view'] = { status: 0, stdout: '{"state":"MERGED"}', stderr: '' };
   const nova = 'https://github.com/gustavocardoso/crm/pull/12';
   saida['pr create'] = { status: 0, stdout: `${nova}\n`, stderr: '' };

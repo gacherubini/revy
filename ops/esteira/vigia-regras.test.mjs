@@ -19,7 +19,7 @@ test("id in rerun, attempt 1: waits; with failed rerun: returns", () => {
   assert.equal(avaliarCI({ runs, rerun: new Map([[1, "ok"]]) }).acao, "esperar");
   assert.deepEqual(avaliarCI({ runs, rerun: new Map([[1, "falhou"]]) }), { acao: "voltar", ids: [1] });
 });
-test("podeRodarDeNovo false: volta direto", () => {
+test("podeRodarDeNovo false: returns right away", () => {
   assert.deepEqual(avaliarCI({ runs: [run(1, "completed", "timed_out")], rerun: new Map(), podeRodarDeNovo: false }), { acao: "voltar", ids: [1] });
 });
 test("success and skipped: nothing", () => {

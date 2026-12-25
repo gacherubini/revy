@@ -720,7 +720,7 @@ test("database not answering in deadline: says where to look", async (t) => {
   await assert.rejects(banco.subir(), /^Error: o banco não respondeu em 60 s: veja docker logs teste-banco-banco-1$/);
 });
 
-// ---- config do gateway ----
+// ---- gateway config ----
 
 test("validarConfig: bash gateway.sh config validate, without outside profile and config, with Node first in PATH", (t) => {
   const ws = workspaceDeBanco(t);

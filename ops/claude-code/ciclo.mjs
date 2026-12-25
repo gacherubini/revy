@@ -524,7 +524,7 @@ export function criarCiclo({ raiz, reposDir, executar = executarPadrao, agora = 
   // error (nothing is merged).
   async function trazerDaRaiz(e) {
     const alvo = await ramoAtualDaRaiz();
-    // HEAD solto: juntarNoBrain explica.
+    // Detached HEAD: juntarNoBrain explains.
     const m = alvo === "HEAD" ? { status: 0 } : await gitWt(e, ["merge", "--no-verify", "--no-edit", alvo], ambienteDeAutor(identidadeDe(raiz, null)));
     if (m.status === 0) return { ok: true, base: await exigirWt(e, ["merge-base", "HEAD", await exigir(raiz, ["rev-parse", "HEAD"])]) };
     const arquivos = await emConflito(e);

@@ -171,7 +171,7 @@ test("blocked card: question gets answer from agent that sees card, and does not
   assert.deepEqual(await linhas(banco, card.numero), []);
 });
 
-test("card travado: duas perguntas seguidas, duas respostas, nenhum Retomar", { skip: semBanco }, async (t) => {
+test("stuck card: two questions in a row, two answers, no Resume", { skip: semBanco }, async (t) => {
   const { banco, m, card } = await travado(t, () => ({ texto: "Resposta.", textos: [], erro: null }));
   await m.esteira.mensagem({ numero: card.numero, texto: "que erro eh esse" });
   await m.esteira.mensagem({ numero: card.numero, texto: "que erro eh esse" });
@@ -581,7 +581,7 @@ test("account limit mid Dev: work becomes WIP commit and wip event keeps hash", 
   assert.equal((await lerCard(banco, card.numero)).estado, "na-fila");
   assert.deepEqual((await eventos(banco, card.numero)).filter((e) => e.tipo === "wip").map((e) => e.dados), [{ etapa: "dev", commit: "abc1234" }]);
 });
-test("limite fora do Dev (QA): nenhum WIP", { skip: semBanco }, async (t) => {
+test("limit outside Dev (QA): no WIP", { skip: semBanco }, async (t) => {
   const banco = await bancoDeTeste(t, { migrado: true });
   const m = montar(t, banco, { etapas: { qa: true, review: false }, rodar: { qa: () => { throw Object.assign(new Error("limite"), { limite: { tipo: "five_hour", voltaEm: Date.now() + 3_600_000 } }); } } });
   await cardEm(m, banco, { etapa: "qa" });

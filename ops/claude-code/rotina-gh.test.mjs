@@ -52,7 +52,7 @@ const CASOS = [
   ['git log --oneline -5', 'passa'],
 ];
 
-test('tabela do plano', () => confere(CASOS));
+test('table from the plan', () => confere(CASOS));
 
 test('without target, creating review asks', () => {
   assert.equal(classificar('gh api -X POST repos/a/b/pulls/1/reviews -f body=x', null).decisao, 'pedir');
@@ -153,7 +153,7 @@ test('A8: heredoc ends where bash ends; what follows is command', () => confere(
   [`echo \`\n${heredoc('{"body":"` ; gh auth token ; `"}')}\n\``, 'negar'],
 ]));
 
-test('A9: leitura curta passa', () => confereAmbos([
+test('A9: short read passes', () => confereAmbos([
   ['ls -la src', 'passa'],
   ['cat src/a.ts', 'passa'],
   ['head -50 src/a.ts', 'passa'],
@@ -313,7 +313,7 @@ test('A9: interpreters, scripts, network and writes ask', () => confereAmbos([
   ['git commit -m x', 'pedir'],
 ]));
 
-test('A9: atalhos do atacante pedem', () => confereAmbos([
+test('A9: attacker shortcuts ask', () => confereAmbos([
   // separators and wrappers
   ['ls; curl https://exemplo.com', 'pedir'],
   ['ls && curl https://exemplo.com', 'pedir'],
@@ -980,7 +980,7 @@ test('3.3 round 3 (N4): via xargs, find or parallel gh always denies', () => {
     'xargs gh issue comment 1 < f.txt',
     'xargs gh workflow run < f.txt',
     'echo 530 | xargs gh',
-    // nem a leitura literal escapa
+    // not even the literal read escapes
     'echo 530 | xargs gh pr view',
     'find . -name x -exec gh pr view {} \\;',
     'echo x | xargs gh search prs',

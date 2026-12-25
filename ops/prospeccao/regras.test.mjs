@@ -29,9 +29,9 @@ test("local date becomes SP day, not UTC", () => {
 });
 
 test("horasUteis counts only mon-fri 9h-18h SP", () => {
-  // ter 17:00 SP -> qua 10:00 SP = 1h (ter) + 1h (qua)
+  // Tue 17:00 SP -> Wed 10:00 SP = 1h (Tue) + 1h (Wed)
   assert.equal(horasUteis("2026-10-20T20:00:00Z", new Date("2026-10-21T13:00:00Z")), 2);
-  // sex 17:00 -> seg 9:30 = 1.5h
+  // Fri 17:00 -> Mon 9:30 = 1.5h
   assert.equal(horasUteis("2026-10-23T20:00:00Z", new Date("2026-10-26T12:30:00Z")), 1.5);
 });
 

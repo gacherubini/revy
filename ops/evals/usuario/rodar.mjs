@@ -77,7 +77,7 @@ export async function comFilhos(fn, { sair = (codigo) => process.exit(codigo) } 
   }
 }
 
-// ---- gasto somado entre rodadas ----
+// ---- spend summed across rounds ----
 const pastaResultados = (motor) => join(motor, "estado", "evals-usuario");
 const arquivoGasto = (motor) => join(pastaResultados(motor), "gasto.json");
 const lerGasto = (motor) => { try { return Number(JSON.parse(readFileSync(arquivoGasto(motor), "utf8")).usd) || 0; } catch { return 0; } };
@@ -260,7 +260,7 @@ export async function rodar(args, { motor = raizDoMotor() } = {}) {
         // 5. the config comes from the real generator, over the temporary workspace.
         const gerada = JSON.parse(execFileSync(process.execPath, [join(motor, "ops", "agente", "config.mjs"), "--raiz", ws], { env, encoding: "utf8", maxBuffer: 16 * 1024 * 1024 }));
         const pronta = prepararConfig(gerada, { motor: motor.replaceAll("\\", "/"), porta: PORTA });
-        try { const velho = JSON.parse(readFileSync(join(estado, "openclaw.json"), "utf8")); if (velho.meta) pronta.meta = velho.meta; if (velho.plugins?.installs) pronta.plugins = { ...pronta.plugins, installs: velho.plugins.installs }; } catch { /* perfil novo */ }
+        try { const velho = JSON.parse(readFileSync(join(estado, "openclaw.json"), "utf8")); if (velho.meta) pronta.meta = velho.meta; if (velho.plugins?.installs) pronta.plugins = { ...pronta.plugins, installs: velho.plugins.installs }; } catch { /* new profile */ }
         const arquivoConfig = join(ws, "estado", "config-teste.json");
         mkdirSync(dirname(arquivoConfig), { recursive: true });
         writeFileSync(arquivoConfig, JSON.stringify(pronta, null, 2));

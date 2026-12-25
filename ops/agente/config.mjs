@@ -147,7 +147,7 @@ function entradaDeAgente({ p, a, conexao, nomes, doWorkspace, aprende, ajudante,
   deny.push(...semTarefas);
   // The prospecting agent does not work through OpenClaw: the Telegram entry only tells people to talk in the dashboard (nota-do-canal.mjs), with no tool.
   // An empty allow in OpenClaw permits everything: what closes the entry is the "*" in deny.
-  // O de código aberto lê texto de estranhos: a entrada dele no gateway também não tem tool nenhuma, com o módulo ligado ou não.
+  // The open source one reads text from strangers: its gateway entry has no tool either, with the module on or off.
   if (tipo === "prospeccao" || tipo === OPEN_SOURCE) return { workspace, tools: { allow: [], deny: ["*", ...allow, ...deny], fs: { workspaceOnly: true }, codeMode: false } };
   return { workspace, tools: { allow, deny, fs: { workspaceOnly: true }, codeMode: false } };
 }

@@ -98,7 +98,7 @@ export function criarSessao({ pessoa, guarda, abrirSocket, apagarSessao, aoMudar
       pareando = false;
       ligadaEm = agora();
       await guarda.ligar(numero);
-      // Caiu ou foi desligada enquanto o banco gravava: "ligada" agora passaria por cima do que veio depois.
+      // Dropped or disconnected while the database was writing: "ligada" now would override what came later.
       if (minha !== vez || este !== aviso) return;
       await mudar("ligada");
     }

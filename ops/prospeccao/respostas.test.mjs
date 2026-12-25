@@ -171,7 +171,7 @@ test("arrival 2b: automatic step 2 is already the reply; replies off and waiting
   assert.equal(r.passo2, true);
   assert.deepEqual(await pendentes(c), []);
   assert.deepEqual(um.acordou, []);
-  // respostas desligadas
+  // replies turned off
   const d = await c.lead({ etapa: "viu-exemplo" });
   const dois = chegadaDe(c, { respostasLigadas: false });
   await dois.chegada.aoChegar({ agente: "vendas", conversa: d.conversa, lead: d.id });

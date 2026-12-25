@@ -248,7 +248,7 @@ export function validarAgenteDaRotina(raiz, agente, pessoa) {
   if (agente === undefined || agente === null || agente === REVY) return undefined;
   if (typeof agente !== "string") throw erro(400, "agente da rotina inválido: use o id de um agente");
   let existe = false, fechado = false;
-  try { const agentes = lerAgentes(raiz); existe = Object.hasOwn(agentes, agente); fechado = existe && tipoDoAgente(agentes[agente]) === OPEN_SOURCE; } catch { /* registro quebrado: falha fechada */ }
+  try { const agentes = lerAgentes(raiz); existe = Object.hasOwn(agentes, agente); fechado = existe && tipoDoAgente(agentes[agente]) === OPEN_SOURCE; } catch { /* broken registry: fail closed */ }
   if (!existe) throw erro(400, `agente da rotina desconhecido: ${agente}`);
   if (fechado) throw erro(400, "o agente de código aberto não tem rotina: ele já olha o repositório sozinho");
   if (!eDono(raiz, pessoa)) throw erro(400, "só o dono tem agentes: a rotina de outra pessoa roda na Revy dela");

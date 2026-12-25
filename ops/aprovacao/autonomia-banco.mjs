@@ -107,7 +107,7 @@ const temTerminal = (raiz, agente) => lerCliente(raiz).terminal === true && !["p
 export async function comAutonomia({ raiz, banco, agentes, frase, comLista = false }) {
   const todos = lerAgentes(raiz), par = (id) => ({ agente: id, nascido: String(todos[id]?.criadoEm ?? "") });
   let e = { ligados: new Set(), sempre: [] };
-  try { e = await banco.estado(agentes.map((a) => par(a.id))); } catch { /* todos perguntam */ }
+  try { e = await banco.estado(agentes.map((a) => par(a.id))); } catch { /* all ask */ }
   return agentes.map((a) => ({
     ...a, autonomia: e.ligados.has(chaveDoAgente(par(a.id))) ? SOZINHO : PERGUNTA,
     ...(comLista && { terminal: temTerminal(raiz, todos[a.id]), sempre: e.sempre.filter((s) => chaveDoAgente(s) === chaveDoAgente(par(a.id))).map((s) => ({ acao: nomeDaLiberacao(s), frase: `${frase(s.acao)}${s.apelido ? ` (${s.apelido})` : ""}` })) }),

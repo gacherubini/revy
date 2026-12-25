@@ -157,7 +157,7 @@ function pedidoPronto(vez) {
   return { raiz, arquivo, pasta };
 }
 
-test("rodarDelegacao: atrasado entrega", async () => {
+test("rodarDelegacao: late one delivers", async () => {
   const { raiz, arquivo, pasta } = pedidoPronto("atrasado");
   const dados = [];
   await rodarDelegacao(arquivo, { raiz, executar: async () => ({ ok: true, texto: "42 reais" }), entregar: async (d) => dados.push(d), esperarVezMs: 50, intervaloMs: 5 });

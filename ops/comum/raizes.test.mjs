@@ -34,7 +34,7 @@ test("BRAIN_RAIZ beats BRAIN_WORKSPACE (child with explicit root)", () => {
   assert.equal(raizDoWorkspace({ env: { BRAIN_WORKSPACE: "/w", BRAIN_RAIZ: "/r" } }), resolve("/r"));
 });
 
-test("BRAIN_WORKSPACE sozinho vale", () => {
+test("BRAIN_WORKSPACE alone counts", () => {
   assert.equal(raizDoWorkspace({ env: { BRAIN_WORKSPACE: "/w" } }), resolve("/w"));
   assert.equal(mesmaPasta({ env: { BRAIN_WORKSPACE: "/w" } }), false);
 });

@@ -19,7 +19,7 @@ const soEndereco = (v) => {
   } catch { return false; }
 };
 const ehSegredo = (nome, valor) => NOME_SECRETO.test(nome) || (/_URL$/i.test(nome) && !soEndereco(valor));
-const cache = new Map(); // caminho -> { mtime, valores }
+const cache = new Map(); // path -> { mtime, values }
 
 function valoresDe(texto) {
   const valores = [];

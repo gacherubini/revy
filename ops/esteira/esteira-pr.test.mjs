@@ -519,7 +519,7 @@ test("message with PR ready that is only question: answers once, without check o
   assert.equal((await lerCard(banco, card.numero)).estado, "pr-pronta");
   assert.equal(falas().filter((x) => x.texto === "Mudei só a tela de relatórios.").length, 1);
   assert.equal(m.checagens.length, 1); assert.equal(m.entregas.length, 1);
-  // A segunda pergunta continua a mesma conversa do Claude.
+  // The second question continues the same Claude conversation.
   await m.esteira.mensagem({ numero: card.numero, texto: "e o botão?" });
   await rodada(m);
   assert.equal(m.chamadas[2].primeira, false); assert.equal(m.chamadas[2].sessao, m.chamadas[1].sessao);

@@ -38,7 +38,7 @@ test("esperarVaga: takes at once when slot free", async () => {
   const soltar = await esperarVaga(v, new AbortController().signal, { passo: 5 });
   assert.equal(v.livres(), 0); soltar(); assert.equal(v.livres(), 1);
 });
-test("esperarVaga: espera a vaga voltar", async () => {
+test("esperarVaga: waits for the slot to come back", async () => {
   const v = criarVagas({ maximo: 1 }); const dona = v.tentar();
   const p = esperarVaga(v, new AbortController().signal, { passo: 5 });
   setTimeout(dona, 20);

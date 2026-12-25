@@ -20,12 +20,12 @@ export const ROTA_CANAL_TELEGRAM = "/api/canal/telegram";
 export const LIMITE_CANAL = 16 * 1024;
 const arquivoCanal = (raiz) => join(raiz, "estado", "canal-interno.json");
 
-// O tipo de agente que trabalha no painel pelo Telegram, com o módulo dele ligado: "desenvolvedor", "prospeccao", "open-source" ou null.
+// The agent type that works on the dashboard through Telegram, with its module on: "desenvolvedor", "prospeccao", "open-source" or null.
 export function tipoNoPainel(raiz, agente) {
   const tipo = tipoDoAgente(agente);
   if (tipo === "desenvolvedor") return moduloLigado("desenvolvedor", raiz) ? tipo : null;
   if (tipo === "prospeccao") return moduloLigado("prospeccao", raiz) ? tipo : null;
-  // Sempre: o painel responde que ele não conversa, sem passar por modelo nenhum.
+  // Always: the dashboard answers that it does not chat, without going through any model.
   if (tipo === OPEN_SOURCE) return tipo;
   return null;
 }

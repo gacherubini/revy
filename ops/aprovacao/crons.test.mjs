@@ -281,7 +281,7 @@ test("rodarDevidos: rounds without crons keep state; cron approved later runs an
 });
 
 for (const [nome, resposta] of [["ponto final", "NADA A ENVIAR."], ["crase", "`NADA A ENVIAR`"], ["minúsculas", "nada a enviar"], ["asteriscos e aspas", '**"Nada a enviar"**']]) {
-  test(`rodarDevidos: sentinela tolerante (${nome}) does not deliver`, async () => {
+  test(`rodarDevidos: tolerant sentinel (${nome}) does not deliver`, async () => {
     const r = repo();
     gravar(r, [cron()]);
     await rodarDevidos({ raiz: r, agora: T0, cadastrada: SIM, perguntar: async () => "" });

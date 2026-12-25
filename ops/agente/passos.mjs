@@ -20,7 +20,7 @@ import { ROTULO_ENVIAR, ROTULO_LER } from "../conexoes/whatsapp-pessoal/rastro.m
 export const MAX_ARQUIVO = 256 * 1024;
 export const MAX_PENSAMENTO = 8000;
 export const MAX_DETALHE = 300;
-export const MAX_SAIDA = 4096; // bytes, do fim
+export const MAX_SAIDA = 4096; // bytes, from the end
 export const MAX_TEXTO = 8000;
 
 // [tool name pattern, sentence in plain Portuguese]. The first to match applies. The sentence goes to the chat card

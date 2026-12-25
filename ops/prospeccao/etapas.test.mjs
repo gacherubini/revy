@@ -456,7 +456,7 @@ test("marcarPerdido", () => {
   assert.equal(l.motivoPerda, "sem interesse");
 });
 
-// Testes novos
+// New tests
 
 test("colunaDoLead follows spec table", () => {
   assert.equal(colunaDoLead(lead({ etapa: "viu-print", respostaDe: null })), "abordado");

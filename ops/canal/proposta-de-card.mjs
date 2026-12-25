@@ -46,7 +46,7 @@ export function lerPropostaDeCard(fala) {
     try {
       const lido = JSON.parse(corpo), valido = pedidoValido(lido);
       if (valido) { pedido = valido; longo = false; } else if (typeof lido?.pedido === "string" && lido.pedido.trim()) longo = true;
-    } catch { /* malformado: some do texto */ }
+    } catch { /* malformed: dropped from the text */ }
     return "";
   });
   if (!achou) return { texto: original, pedido: null };

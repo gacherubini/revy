@@ -236,7 +236,7 @@ test("cron of who blew day runs anyway", async () => {
   assert.equal(lerErros(r, { mes: "2026-10", pessoa: "ana" }).length, 1);
 });
 
-test("medidor quebrado deixa a pessoa passar", async () => {
+test("broken meter lets the person through", async () => {
   const r = raiz(undefined, { padrao: { usdPorDia: 0.01 } });
   const estado = estadoNovo();
   mkdirSync(join(estado, "agents/ana/agent"), { recursive: true });

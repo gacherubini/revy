@@ -155,7 +155,7 @@ export async function instalar({ workspace, dono } = {}, dep = {}) {
     }
     log("requisitos: ok");
     for (const aviso of avisos) log(`aviso: ${aviso}`);
-    exigirBancoDaqui(nomesDe, { motor, ws, donoDoBanco, instalando: true }); // precisa do Docker, conferido acima
+    exigirBancoDaqui(nomesDe, { motor, ws, donoDoBanco, instalando: true }); // needs Docker, checked above
 
     // With an update cut midway, the runtime and node_modules may be half done: the update knows how to finish.
     const inacabada = instalacao?.atualizando === true;

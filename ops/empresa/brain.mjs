@@ -264,7 +264,7 @@ const escaparRegex = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 function gravarProva(raiz, proposta, agora) {
   const arquivo = join(raiz, CASOS_APRENDIDOS);
   let casos = [];
-  try { casos = JSON.parse(readFileSync(arquivo, "utf8")); } catch { /* primeiro caso */ }
+  try { casos = JSON.parse(readFileSync(arquivo, "utf8")); } catch { /* first case */ }
   casos.push({ grupo: "aprendizado", nome: `correção ${proposta.id}: ${proposta.prova.pergunta.slice(0, 60)}`, perfil: "evadmin", pergunta: proposta.prova.pergunta, espera: { naoCitar: [escaparRegex(proposta.prova.erro)] }, aprovadoEm: new Date(agora).toISOString() });
   mkdirSync(dirname(arquivo), { recursive: true });
   gravarAtomico(arquivo, JSON.stringify(casos, null, 2) + "\n");

@@ -59,7 +59,7 @@ test("failure with diff goes on in dev and zeroes semProgresso", () => {
   assert.equal(r.estado, "dev");
   assert.deepEqual(r.campos, { volta: 2, semProgresso: 0, falhas: { a: 1 } });
 });
-test("3 falhas iguais travam", () => {
+test("3 equal failures block", () => {
   const r = avaliarVolta({ volta: 2, falhas: { a: 2 } }, falha("a"), F);
   assert.equal(r.estado, "travou");
   assert.match(r.motivo, /a mesma falha 3 vezes/);

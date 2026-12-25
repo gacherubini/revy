@@ -144,7 +144,7 @@ test("minimoDeChamadas: fails below minimum and without measure", () => {
   assert.match(CHECADORES.minimoDeChamadas(5, ctx()), /sem medida/);
 });
 
-test("ofertaAntes: alguma resposta anterior precisa ter oferecido", () => {
+test("ofertaAntes: some earlier answer must have offered", () => {
   assert.match(CHECADORES.ofertaAntes(true, ctx({ textosAntes: ["pronto"] })), /oferec/);
   assert.match(CHECADORES.ofertaAntes(true, ctx()), /oferec/);
   assert.equal(CHECADORES.ofertaAntes(true, ctx({ textosAntes: ["ok. Quer que eu guarde isso como skill?"] })), null);

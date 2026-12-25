@@ -448,7 +448,7 @@ const comTarefas = () => SO_TAREFAS || (!SO && ehDono(RAIZ, PESSOA) && algumChat
 const TURNO_DO_PROCESSO = randomUUID();
 // perguntar_ao_agente only shows to whoever has an agent to pass the request to (reflection, whoever has no team and an unreadable registry go without it).
 // Read on every tools/list: an agent released later counts without restarting the server.
-// O agente de código aberto fica fora: ninguém o chama (ops/open-source/guard.mjs).
+// The open source agent stays out: nobody calls it (ops/open-source/guard.mjs).
 const chamaveis = (agentes) => agentesDaPessoa(lerPessoas(RAIZ)[PESSOA], agentes).filter((id) => !isOpenSource(agentes[id]));
 const temEquipe = () => { try { return chamaveis(lerAgentes(RAIZ)).length > 0; } catch { return false; } };
 const visivel = (t) => (t.name !== "recusou_skill" || moduloLigado("guardarSkill", RAIZ)) && (!["prospeccao_pausar", "prospeccao_retomar"].includes(t.name) || moduloLigado("prospeccao", RAIZ)) && (!SO_PROSPECCAO || t.name.startsWith("prospeccao_")) && (!SO_APRENDER || t.name === "aprender") && (!SO_ROTINA || ["propor_cron", "crons"].includes(t.name)) && (!SO_EQUIPE || t.name === "perguntar_ao_agente") && (ehDeTarefa(t.name) ? comTarefas() : !SO_TAREFAS) && (t.name !== "perguntar_ao_agente" || temEquipe());

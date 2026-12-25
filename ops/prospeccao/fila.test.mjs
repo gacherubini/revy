@@ -113,7 +113,7 @@ test("reasons with old text", () => {
   assert.equal(motivo(base, { ...ctx, jaVistos: new Set(["1"]) }), "já abordada");
 });
 
-test("franquias", () => {
+test("franchises", () => {
   assert.match(avaliarLoja({ ...base, nome: "Todeschini Moinhos" }, vazio()).motivo, /franquia/);
 });
 
@@ -161,7 +161,7 @@ test("category: needs custom/joinery sign and cuts assembly/restoration", () => 
   assert.equal(av("Cozinhas Y", "Loja de móveis").entra, true);
 });
 
-test("franquias casam palavra inteira", () => {
+test("franchises match the whole word", () => {
   const av = (nome) => avaliarLoja({ ...base, nome }, vazio());
   assert.match(av("Finger Móveis").motivo, /franquia/);
   assert.match(av("Sca Planejados").motivo, /franquia/);

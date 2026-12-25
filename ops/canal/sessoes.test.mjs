@@ -128,7 +128,7 @@ test("cuidarDasSessoes: without approval notice is fixed sentence only; compacti
   assert.equal(guarda[chave].compactadaEm, recente);
 });
 
-// ---- WhatsApp (segundo canal) ----
+// ---- WhatsApp (second channel) ----
 const NUM = "+5551900000002";
 const chaveZap = `agent:ana:whatsapp:direct:${NUM}`;
 const sessaoZap = (o = {}) => sessao({ chave: chaveZap, ...o });

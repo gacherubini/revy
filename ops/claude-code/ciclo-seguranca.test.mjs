@@ -470,7 +470,7 @@ test('advance on brain: read worktree follows root current branch', async (t) =>
   assert.ok(existsSync(join(p.cwd, 'novo.md')));
 });
 
-// ---------- PR existente (Task 6) ----------
+// ---------- Existing PR (Task 6) ----------
 test('existing PR: worktree moves to PR branch and push goes there, without --force', async (t) => {
   const c = tudo(t), dir = join(c.reposDir, 'crm'), origem = comOrigem(c, dir);
   git(dir, 'checkout', '-q', '-b', 'feat/x'); writeFileSync(join(dir, 'x.txt'), 'x'); git(dir, 'add', '-A'); git(dir, 'commit', '-q', '-m', 'x'); git(dir, 'push', '-q', 'origin', 'feat/x'); git(dir, 'checkout', '-q', 'main');

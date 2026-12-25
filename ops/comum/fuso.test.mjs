@@ -85,7 +85,7 @@ test("routine at hour daylight saving skips runs once, at first minute existing 
     ["America/New_York", "30 2 * * *", "2027-03-14", "2027-03-14T07:00:00.000Z"], // 02:00 becomes 03:00
     ["America/Santiago", "0 0 * * *", "2026-09-06", "2026-09-06T04:00:00.000Z"], // the day starts at 01:00
     ["Europe/Lisbon", "30 1 * * *", "2027-03-28", "2027-03-28T01:00:00.000Z"],
-    ["Australia/Lord_Howe", "15 2 * * *", "2026-10-04", "2026-10-03T15:30:00.000Z"], // pula meia hora
+    ["Australia/Lord_Howe", "15 2 * * *", "2026-10-04", "2026-10-03T15:30:00.000Z"], // skips half an hour
   ];
   for (const [zona, horario, dia, instante] of casos) {
     casaEm(t, { fuso: zona });

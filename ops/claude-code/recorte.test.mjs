@@ -207,7 +207,7 @@ for (const [nome, planta] of Object.entries(PLANTADOS)) test(`.git plantado (${n
   const vazio = () => { assert.deepEqual(readdirSync(p.cwd).filter((n) => n.startsWith(".git") && n !== ".gitignore"), [".git"]); assert.deepEqual(readdirSync(dot).sort(), ["HEAD", "config", "objects", "refs"]); assert.equal(lstatSync(dot).isSymbolicLink(), false); };
   comandos.length = 0;
   grava(p.cwd, "Projects/obra/x.md", "x\n"); planto();
-  const f = await c.fechar({ conversa: CONVERSA }); // fim do turno
+  const f = await c.fechar({ conversa: CONVERSA }); // end of turn
   assert.equal(f.juntou, true, JSON.stringify(f)); assert.equal(f.recusados, undefined); assert.ok(naMain(raiz).includes("Projects/obra/x.md")); vazio();
   grava(p.cwd, "Projects/obra/y.md", "y\n"); planto();
   assert.equal((await c.guardar({ conversa: CONVERSA })).guardou, true); vazio(); // Stop

@@ -127,7 +127,7 @@ function lerHeredocs(t, i, pendentes) {
   return i;
 }
 
-// ---- Regra 1: negar -------------------------------------------------------------------------------------------------
+// ---- Rule 1: deny -------------------------------------------------------------------------------------------------
 
 const TOKEN = /(?:GH|GITHUB)_(?:ENTERPRISE_)?TOKEN|\.config[\\/]+(?:\.[\\/]+)*gh(?![\w.-])|\/proc(?![\w.-])|[\\/]environ(?![\w.-])|\/dev\/(?:fd|stdin)(?![\w.-])/i;
 const GH_AUTH = /(^|[\s;&|(`"'=\\/])gh(?:\.exe)?\s+auth(?![\w-])/;
@@ -539,7 +539,7 @@ function classificarGh(cmd, alvo) {
   return { r: pedir(`gh ${[sub, sub2].filter(Boolean).join(" ") || "com opção"} não é leitura: pede o sim do dono.`, acao), gh: acao !== ACAO_GH_RESERVA };
 }
 
-// ---- Leitura local (A9) ---------------------------------------------------------------------------------------------
+// ---- Local read (A9) ---------------------------------------------------------------------------------------------
 
 const INTERPRETADOR = /^(?:python[\d.]*|node|nodejs|deno|bun|perl|ruby|php|lua|luajit|bash|sh|zsh|dash|ksh|fish|source|\.|eval|osascript|pwsh|powershell)$/;
 const REDE = new Set(["curl", "wget", "nc", "ncat", "netcat", "socat", "telnet", "ssh", "scp", "sftp", "rsync", "ftp", "openssl", "dig", "nslookup", "host", "ping", "ping6", "traceroute"]);

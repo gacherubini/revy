@@ -355,7 +355,7 @@ test("timer step returns stuck item, queries and runs items", async () => {
   const raiz = montar([cron()]);
   const fila = filaEmMemoria();
   await fila.registrar("r1", [item(1)], { estado: "fila", agora: 1 });
-  await fila.tomar("r1", "a/b#1", 1); // processo morto: ficou rodando
+  await fila.tomar("r1", "a/b#1", 1); // dead process: stayed running
   const feitos = [];
   const passo = rotinasEventoDoTimer(raiz, { horario: () => true,
     enviar: async () => {}, perguntar: async (p, t) => { feitos.push(t); return "ok"; }, rotinas: undefined,

@@ -75,7 +75,7 @@ for (const [nome, o, passa, sempre] of [
   ["chamado por agente que também age sozinho", { ligados: [AG, "outro-9"], quemEspera: () => ["outro-9"] }, true],
   ["chamado, e não dá para saber por quem", { quemEspera: () => null }, false],
   ["chamado, e a leitura da corrente falha", { quemEspera: () => { throw new Error("x"); } }, false],
-]) test(`tabela: ${nome} -> ${passa ? "passa" : "pede"}`, async () => {
+]) test(`table: ${nome} -> ${passa ? "passa" : "pede"}`, async () => {
   const { r, reg } = await avaliar(o);
   assert.equal(r.passa === true, passa);
   assert.equal(reg.linhas.size, passa ? 0 : 1);

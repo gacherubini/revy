@@ -883,14 +883,14 @@ test("watchdog: new commit warns once; vanished pending expires quietly", async 
   await vigiarAbertos({ registro: s, github: falsoGitHub({ pendentes: [{ id: 41, commit: SHA }], review: REVIEW_DO_ENVIO }), enviar, agora: 2000 });
   assert.equal(enviados.length, 1);
   assert.equal((await s.ler(q.id)).avisouMudanca, undefined);
-  // pendente sumido: expira calado
+  // pending item gone: expires quietly
   const sumiu = registroEmMemoria();
   const a = pedidoDoEnvio({ estado: "pendente", numero: 8, agora: 1000 });
   await sumiu.gravar(a);
   await vigiarAbertos({ registro: sumiu, github: falsoGitHub({ pendentes: [null] }), enviar, agora: 2000 });
   assert.equal((await sumiu.ler(a.id)).estado, "expirado");
   assert.equal(enviados.length, 1, "sem mensagem ao expirar");
-  // PR fechada: expira calado
+  // PR closed: expires quietly
   const fechada = registroEmMemoria();
   const b = pedidoDoEnvio({ estado: "pendente", numero: 9, agora: 1000 });
   await fechada.gravar(b);

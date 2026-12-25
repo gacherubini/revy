@@ -429,7 +429,7 @@ test("empty registry returns valid config without people", () => {
   assert.equal(config.gateway.port, 18789);
 });
 
-test("opcoes.porta troca a porta do gateway", () => {
+test("opcoes.porta changes the gateway port", () => {
   const config = montarConfig({}, {}, undefined, {}, Date.now(), false, {}, [], {}, false, true, {}, [], [], { porta: 18801 });
   assert.equal(config.gateway.port, 18801);
 });
@@ -530,7 +530,7 @@ const tetoDoTurno = (config) => config.agents.defaults.timeoutSeconds;
 
 test("userTimezone is SP", () => assert.equal(montarConfig({ ana, bia }).agents.defaults.userTimezone, "America/Sao_Paulo"));
 test("idle MCP closes in 60 min", () => assert.equal(montarConfig({ ana, bia }).mcp.sessionIdleTtlMs, 3_600_000));
-test("teto do turno 600 s", () => assert.equal(tetoDoTurno(montarConfig({ ana, bia })), 600));
+test("turn cap 600 s", () => assert.equal(tetoDoTurno(montarConfig({ ana, bia })), 600));
 test("fallback is direct DeepSeek, with id its API accepts", () => {
   const { model, models } = montarConfig({ ana, bia }).agents.defaults;
   assert.deepEqual(model.fallbacks, ["deepseek/deepseek-flash"]);
@@ -1031,7 +1031,7 @@ test("agirSemAprovacao: shell and browser stay denied to collaborator", () => {
   }
 });
 
-// --- voz no painel: bloco talk do gateway ---
+// --- voice on the dashboard: gateway talk block ---
 
 const configAtual = () => montarConfig({ ana: { ...ana, dono: true }, bia }, {}, undefined, {}, 0, false, {}, [], {});
 const comVoz = (modulos, chave) => montarConfig({ ana: { ...ana, dono: true }, bia }, {}, undefined, {}, 0, false, {}, [], modulos, chave);

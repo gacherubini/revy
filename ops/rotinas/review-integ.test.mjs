@@ -149,7 +149,7 @@ test("PR with requested review, end to end", { timeout: 120_000 }, async (t) => 
   const pedidos = (await registro.listar(0)).filter((r) => r.tipo === "review");
   assert.equal(pedidos.length, 1);
   assert.ok(Number.isFinite(pedidos[0].avisadoAoDono), JSON.stringify(pedidos[0]));
-  // item feito, pastas apagadas
+  // item done, folders deleted
   const fim = (await fila.ultimas("r1", 5))[0];
   assert.equal(fim.estado, "feito", JSON.stringify(fim));
   assert.equal(readdirSync(join(raiz, "estado", "rotinas")).length, 0);

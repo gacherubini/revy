@@ -44,7 +44,7 @@ test("today window: 24 hours; in DST skipped hour stays empty and repeated sums 
   noFusoDe(t, "America/New_York");
   const banco = await bancoDeTeste(t, { migrado: true });
   await gravarTurnos(banco, [
-    { quando: "2026-11-01T05:30:00Z" }, { quando: "2026-11-01T06:30:00Z" }, // 1:30 duas vezes
+    { quando: "2026-11-01T05:30:00Z" }, { quando: "2026-11-01T06:30:00Z" }, // 1:30 twice
     { quando: "2026-11-01T07:30:00Z" }, // 2:30
     { quando: "2026-03-08T06:30:00Z" }, { quando: "2026-03-08T07:30:00Z" }, // 1:30 and, without 2, 3:30
   ]);

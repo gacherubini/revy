@@ -96,7 +96,7 @@ test("off hours and over cap is wait, not refusal (D8)", () => {
   // Friday night waits until Monday 9h SP
   const sexta = pedir(el("abertura"), a, { agora: new Date("2026-10-23T22:00:00Z") });
   assert.equal(sexta.ate.toISOString(), "2026-10-26T12:00:00.000Z");
-  // primeiro dia: teto 20
+  // first day: cap 20
   const vinte = Array.from({ length: 20 }, () => ({ data: "2026-10-21", tipo: "abertura" }));
   assert.equal(pedir(el("abertura"), a, { envios: vinte }).espera, "teto");
   assert.equal(pedir(el("abertura"), a, { envios: vinte.slice(1) }).ok, true);

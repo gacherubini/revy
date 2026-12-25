@@ -14,7 +14,7 @@ test("valid github trigger", () => {
   assert.equal(validarGatilho({ tipo: "github", alvo: "issues", consulta: "repo:a/b is:open" }).alvo, "issues");
 });
 
-test("consulta github recusada", () => {
+test("github query refused", () => {
   for (const consulta of ["", "-repo:a/b", "a\u0007b", "x".repeat(257), 5, undefined]) assert.throws(() => validarGatilho({ tipo: "github", alvo: "prs", consulta }));
   assert.throws(() => validarGatilho({ tipo: "github", alvo: "repos", consulta: "x" }));
 });

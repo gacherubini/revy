@@ -92,7 +92,7 @@ test("choosing nothing image is built here; with REVY_IMAGEM both services use p
 
 // Workflow publishing image. Also checked as text.
 const imagem = ler(".github/workflows/imagem.yml");
-// { job: texto do bloco }
+// { job: block text }
 const jobs = Object.fromEntries(imagem.split(/^jobs:$/m)[1].split(/^  (?=[a-z]+:$)/m).slice(1).map((b) => [b.slice(0, b.indexOf(":")), b]));
 const SO_ABERTO = "github.ref == 'refs/heads/main' && !github.event.repository.private && vars.PUBLICAR_IMAGEM == 'sim'";
 

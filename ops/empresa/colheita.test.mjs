@@ -77,7 +77,7 @@ test("resolver hides group and new occurrence after date brings it back", () => 
   assert.equal(candidatos[0].vezes, 2);
 });
 
-test("resolver recusa achado do lint", () => {
+test("resolver refuses a lint finding", () => {
   assert.throws(() => resolver(pasta(), "lint:a.md:x"), /lint/);
 });
 

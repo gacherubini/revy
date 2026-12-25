@@ -60,7 +60,7 @@ test("network fell: waits ever longer, and restarts from zero after settling", a
 });
 
 for (const [codigo, estado, apaga] of [[401, "deslogada", 1], [403, "recusada", 1], [440, "substituida", 0]]) {
-  test(`queda ${codigo}: vira ${estado} and stops for good`, async () => {
+  test(`drop ${codigo}: becomes ${estado} and stops for good`, async () => {
     const c = montar();
     await c.sessao.ligar();
     await c.emitir("connection.update", { connection: "open" });
@@ -79,7 +79,7 @@ for (const [nome, cair, estado] of [
   ["queda de rede", (c) => c.emitir("connection.update", queda(428)), "esperando"],
   ["desconectada pela tela", (c) => c.sessao.desconectar(), "parada"],
 ]) {
-  test(`${nome} enquanto o banco ainda grava a ligação: não volta para "ligada"`, async () => {
+  test(`${nome} while the database still writes the connection: does not go back to "ligada"`, async () => {
     let gravou;
     const c = montar({ falha: { ligar: () => new Promise((ok) => { gravou = ok; }) } });
     await c.sessao.ligar();

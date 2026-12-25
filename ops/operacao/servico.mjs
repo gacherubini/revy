@@ -137,7 +137,7 @@ function abrirLog(raiz, nome) {
     // Only rotates when a run starts; the gateway log grows while it is up.
     if (statSync(arquivo).size > LOG_MAX_BYTES) renameSync(arquivo, arquivo + ".1");
   } catch {
-    // primeiro uso
+    // first use
   }
   return { fd: openSync(arquivo, "a"), arquivo };
 }

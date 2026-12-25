@@ -101,7 +101,7 @@ export function validarAgente(dados) {
 }
 
 const DOIS_TIPOS = "Um agente não pode ser de dois tipos.";
-// O bloco que dá o tipo ao agente (tipoDoAgente).
+// The block that gives the agent its type (tipoDoAgente).
 const BLOCOS = ["esteira", "prospeccao", "openSource"];
 
 // File root: { agentes: { id: agent }, apagados: [id] }. Missing = empty; broken or wrongly shaped throws.
@@ -138,8 +138,8 @@ function prospeccaoLida(id, bruto) {
 }
 const comProspeccaoLida = (id, a) => (objeto(a) && a.prospeccao !== undefined ? { ...a, prospeccao: prospeccaoLida(id, a.prospeccao) } : a);
 
-// O tipo sai do bloco que o agente tem: esteira = desenvolvedor, prospeccao = prospecção, openSource = open-source, nenhum = comum.
-// O openSource vem primeiro e vale até inválido: é o tipo fechado, e na dúvida ele continua fechado.
+// The type comes from the block the agent has: esteira = developer, prospeccao = prospecting, openSource = open-source, none = common.
+// openSource comes first and counts even when invalid: it is the closed type, and in doubt it stays closed.
 export function tipoDoAgente(agente) {
   if (agente?.openSource !== undefined) return OPEN_SOURCE;
   if (agente?.esteira !== undefined) return "desenvolvedor";
@@ -172,7 +172,7 @@ function conferirContaDaProspeccao(raiz, novo, antigo) {
   if (novo.conta === null && !existentes.includes(CONTA_DA_PROSPECCAO)) throw erro(400, `A conta da prospecção padrão (${CONTA_DA_PROSPECCAO}) não existe: escolha uma conta do Claude.`);
 }
 
-// A conta do agente de código aberto precisa existir quando é escolhida; a que sumiu depois não trava o Salvar de outra coisa.
+// The open source agent's account must exist when chosen; one that vanished later does not block saving something else.
 function conferirContaDoOpenSource(raiz, novo, antigo) {
   if (!novo || novo.account === antigo?.account) return;
   if (!lerContas(raiz).contas.some((c) => c.nome === novo.account)) throw erro(400, "A conta do Claude do agente de código aberto não existe.");
@@ -208,7 +208,7 @@ export function salvarAgente(raiz, id, dados) {
   for (const um of BLOCOS) for (const outro of BLOCOS) {
     if (um !== outro && dados[um] !== undefined && gravado[id]?.[outro] !== undefined) throw erro(400, DOIS_TIPOS);
   }
-  // O tipo de código aberto só nasce no criar: um agente que já conversou tem histórico, rotinas e memória que não podem ir para ele.
+  // The open source type is only born on create: an agent that already talked has history, routines and memory that cannot move to it.
   if (dados.openSource !== undefined && gravado[id]?.openSource === undefined) throw erro(400, "Um agente que já existe não vira de código aberto: crie outro.");
   // Whoever does not send `esteira` (the old Configure screen) does not erase the saved block.
   if (dados?.esteira === undefined && gravado[id]?.esteira !== undefined) novo.esteira = esteiraLida(id, gravado[id].esteira);
@@ -219,7 +219,7 @@ export function salvarAgente(raiz, id, dados) {
   // Same for `prospeccao`: saving without the block does not erase it.
   if (dados?.prospeccao === undefined && gravado[id]?.prospeccao !== undefined) novo.prospeccao = prospeccaoLida(id, gravado[id].prospeccao);
   else conferirContaDaProspeccao(raiz, novo.prospeccao, gravado[id]?.prospeccao !== undefined ? prospeccaoLida(id, gravado[id].prospeccao) : null);
-  // Idem para `openSource`; o agente dele segue sem conta e sem aprender, mande o que a tela mandar.
+  // Same for `openSource`; its agent stays without accounts and without learning, whatever the screen sends.
   if (gravado[id]?.openSource !== undefined) {
     if (dados.openSource === undefined) novo.openSource = gravado[id].openSource;
     else conferirContaDoOpenSource(raiz, novo.openSource, gravado[id].openSource);

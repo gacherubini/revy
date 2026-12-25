@@ -80,7 +80,7 @@ export function alvoDaDelegacao(raiz, pessoa, pedido, { quem } = {}) {
   const pessoas = lerPessoas(raiz);
   const agentes = lerAgentes(raiz);
   const procurado = semAcento(pedido);
-  // O agente de código aberto lê texto de estranhos: ninguém o chama, para esse texto não chegar a quem tem ferramentas.
+  // The open source agent reads text from strangers: nobody calls it, so that text does not reach who has tools.
   const permitidos = [REVY, ...agentesDaPessoa(pessoas[pessoa], agentes).filter((id) => !isOpenSource(agentes[id]))];
   const acha = (ids) => ids.find((id) => semAcento(id) === procurado || semAcento(agentes[id]?.nome) === procurado);
   const id = procurado ? acha(permitidos) : undefined;

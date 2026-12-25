@@ -78,7 +78,7 @@ export function partesDoCard(eventos, total = null) {
   return { feitas: partes.feitas.size, total: total ?? partes.total };
 }
 
-// `etapas`: [[etapa, peso]] do caminho do card.
+// `etapas`: [[stage, weight]] of the card path.
 function porcento(etapas, feitas, partes) {
   let total = 0, feito = 0;
   for (const [etapa, p] of etapas) {

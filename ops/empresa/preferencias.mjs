@@ -163,7 +163,7 @@ export function instrucaoDeAprender(ferramenta, idioma = "pt") {
   ].join("\n");
 }
 
-// O agente de código aberto lê texto de estranhos: a memória da pessoa não entra no prompt dele.
+// The open source agent reads text from strangers: the person's memory does not go into its prompt.
 const semMemoria = isOpenSourceId;
 
 // Turn prompt: the instruction (switch on) and the general memory (agent that is not Revy). Switch off brings no instruction.
