@@ -1211,6 +1211,7 @@ export default {
   "Ver prints ({0})": "See screenshots ({0})",
   "Passou": "Passed",
   "Falhou": "Failed",
+  "Falhou. Ver os erros": "Failed. See the errors",
   "Ver o que corrigir": "See what to fix",
   "Pensamento": "Thinking",
   "Print do navegador": "Browser screenshot",

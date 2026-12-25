@@ -77,7 +77,8 @@ export function criarEstado(lugar, { lerAgentes }) {
       const nome = rotina ? (rotina.nome || tx('Rotina')) : fonte ? (fontes.get(fonte)?.nome ?? fonte) : (ORIGEM[e.origem] ?? e.origem);
       const texto = [agente?.nome, e.pessoa ? nomeDe(e.pessoa) : tx('Sistema'), quando(e.quando)].filter(Boolean).join(' · ');
       const [classe, rotulo] = e.status === 'falha' ? ['problema', tx('Falhou')] : e.status === 'entregue' ? ['ok', tx('Feito')] : ['sem', tx('Sem entrega')];
-      return linha(desenho, esc(nome), esc(texto), `<span class="aj-estado ${classe}"><i></i>${rotulo}</span>`);
+      const etiqueta = e.status === 'falha' ? `<a class="aj-estado ${classe}" href="/monitor?aba=erros" data-ir aria-label="${esc(tx('Falhou. Ver os erros'))}"><i></i>${rotulo}</a>` : `<span class="aj-estado ${classe}"><i></i>${rotulo}</span>`;
+      return linha(desenho, esc(nome), esc(texto), etiqueta);
     }).join('');
     return cartao(linhas || vazio(tx('Nenhuma atividade registrada.')), { titulo: tx('Atividade recente') });
   };

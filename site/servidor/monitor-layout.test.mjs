@@ -339,6 +339,18 @@ test('Consumo, Saúde e Atividade mudaram de lugar com os mesmos dados e a mesma
   assert.deepEqual(p.erros, []);
 });
 
+test('na Atividade, só a linha que falhou leva à aba Erros, sem recarregar', sem, async (t) => {
+  const p = await subir(t, { rota: '/monitor?aba=atividade' }); await pronta(p, 'atividade');
+  assert.equal(await p.locator('#mo-estado .aj-estado').count() - await p.locator('#mo-estado a.aj-estado').count() > 0, true, 'as outras linhas seguem sem link');
+  const link = p.locator('#mo-estado a.aj-estado'); assert.equal(await link.count(), 1);
+  assert.equal(await link.getAttribute('aria-label'), 'Falhou. Ver os erros');
+  await p.evaluate(() => { window.__mesma = true; });
+  await link.click(); await p.locator('#mo-erros > :last-child').waitFor();
+  assert.equal(await rota(p), '/monitor?aba=erros');
+  assert.equal(await p.evaluate(() => window.__mesma), true, 'a página não recarregou');
+  assert.deepEqual(p.erros, []);
+});
+
 test('em inglês não sobra português na tela, nas abas nem na janela', sem, async (t) => {
   const p = await subir(t, { idioma: 'en' }); await pronta(p);
   assert.equal(await p.title(), 'Monitor · Revy Agents');
