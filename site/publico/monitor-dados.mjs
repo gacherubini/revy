@@ -138,3 +138,12 @@ export function linhaDoErro(e) {
   const detalhe = erro && !repete ? erro : e.fonte !== 'resposta' && e.motivo && e.motivo !== 'outro' ? fraseDoMotivo(e.motivo) : '';
   return { titulo, detalhe };
 }
+
+const REDONDO = [1, 2, 4, 10, 20, 40, 60, 120, 240, 600, 1200, 2400, 3600, 7200, 14400].map((x) => x * 1000);
+// O alto do eixo: um número redondo cuja metade também é. Contagem não tem meio.
+export function teto(maior, medida) {
+  if (!(maior > 0)) return medida === 'tempo' ? 1000 : medida === 'custo' ? 0.1 : 2;
+  if (medida === 'tempo') return REDONDO.find((x) => x >= maior) ?? Math.ceil(maior / 7.2e6) * 7.2e6;
+  const p = 10 ** Math.floor(Math.log10(maior)), passos = medida === 'custo' ? [1, 2, 5, 10] : p >= 10 ? [1, 2, 3, 4, 5, 6, 8, 10] : [2, 4, 6, 8, 10];
+  return passos.map((x) => x * p).find((x) => x >= maior - p * 1e-9);
+}
