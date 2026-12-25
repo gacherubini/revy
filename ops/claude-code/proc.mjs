@@ -1,7 +1,7 @@
 // Runs a command and returns { status, stdout, stderr }. Does not throw for a non-zero status (only for failing to start).
 // Modules receive this `executar` as a parameter: tests swap in a fake or use real git in a temporary folder.
 import { spawn } from "node:child_process";
-import { lideraGrupo, matarArvore } from "../comum/arvore.mjs";
+import { lideraGrupo, matarArvore } from "../common/tree.mjs";
 
 // `ambiente` replaces process.env entirely (allowlist); `env` only adds on top of it.
 // stdout keeps the first 4 MB and comes back with `cortado: true` if it went past that. With `fim`, keeps only the last `fim`

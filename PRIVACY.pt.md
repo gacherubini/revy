@@ -31,7 +31,7 @@ conecta ou quando a função que precisa deles é usada:
 O Google só devolve a pessoa para um endereço cadastrado antes, por isso o "Continuar com Google" passa por `entrar.revyapp.com.br`, que
 entrega a resposta ao seu painel. Esse endereço não guarda nada e não tem registro. Ele deixa um cookie no seu navegador, com um
 resumo dos painéis que você já confirmou. Ele roda na Cloudflare. Você pode entrar com senha, ou
-[usar um endereço seu](entrar/README.md).
+[usar um endereço seu](signin/README.md).
 
 Algumas partes opcionais procuram outros serviços públicos só quando você as usa: o agente de vendas busca fotos no Unsplash e no
 Pexels, e a tela de conexões pesquisa o registro público de MCP e carrega os logos dos apps. A instalação também baixa pacotes do
@@ -53,7 +53,7 @@ avise as pessoas que você usa agentes de IA e siga a lei que vale para você, c
 Tudo está na sua máquina, então você pode ler, copiar ou apagar a qualquer hora. Para apagar tudo:
 
 - **Docker:** `docker compose down -v` na pasta da Revy.
-- **Instalada no computador:** `node ops/operacao/instalar.mjs --desinstalar --apagar-dados`.
+- **Instalada no computador:** `node ops/operations/install.mjs --desinstalar --apagar-dados`.
 - **App de computador:** desinstale nas configurações do sistema e depois apague a pasta do workspace que você escolheu e a pasta de
   dados do app (`%APPDATA%\Revy` no Windows, `~/Library/Application Support/Revy` no Mac).
 

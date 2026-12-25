@@ -6,7 +6,7 @@ import { PASTA_SUPERPOWERS, skillsDoSuperpowers } from "./superpowers.mjs";
 
 test("superpowers copy has plugin manifest, start hook and license", () => {
   assert.equal(JSON.parse(readFileSync(join(PASTA_SUPERPOWERS, ".claude-plugin", "plugin.json"), "utf8")).name, "superpowers");
-  for (const f of ["hooks/hooks.json", "hooks/session-start", "hooks/run-hook.cmd", "LICENSE", "ORIGEM.md"]) assert.ok(existsSync(join(PASTA_SUPERPOWERS, f)), f);
+  for (const f of ["hooks/hooks.json", "hooks/session-start", "hooks/run-hook.cmd", "LICENSE", "ORIGIN.md"]) assert.ok(existsSync(join(PASTA_SUPERPOWERS, f)), f);
 });
 
 test("skills: superpowers ones minus two that fight dashboard flow; folder name equals name", () => {

@@ -1,4 +1,4 @@
-// Reads a Mac binary header (Mach-O, one architecture or "fat"), for recursos.mjs to take only libraries
+// Reads a Mac binary header (Mach-O, one architecture or "fat"), for resources.mjs to take only libraries
 // Postgres uses and packaging to check and sign each binary. Pure: runs and is tested on any system.
 import { closeSync, lstatSync, openSync, readdirSync, readFileSync, readSync } from "node:fs";
 import { basename, join } from "node:path";

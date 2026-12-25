@@ -1,21 +1,21 @@
 // Revy Agents desktop app, with two modes.
 // A: a window for the dashboard running on server (VPS). Screens come from server.
 // B: all on this computer. App creates workspace, starts embedded Postgres and engine services as children and
-//    opens local dashboard. Closing window hides; Quit turns off services and, last, database (local/modo-local.mjs).
-//    Windows and Mac (logica.mjs, temModoLocal).
+//    opens local dashboard. Closing window hides; Quit turns off services and, last, database (local/local-mode.mjs).
+//    Windows and Mac (logic.mjs, temModoLocal).
 import { app, BrowserWindow, Tray, Menu, shell, globalShortcut, nativeImage, ipcMain, Notification, session, powerMonitor, nativeTheme, dialog, clipboard } from "electron";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync, renameSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { normalizarEndereco, enderecoInicial, enderecoDasConfiguracoes, guardarNavegacao, permissaoDaPagina, agenteSemElectron, idiomaDoApp, trocarIdioma, enderecoDoAviso, calarAviso, proximoPonto, enderecoNoNavegador, naOrigemDoPainel, podeFalarDaAtualizacao, primeiraTela, temModoLocal, itensDoMenuDeContexto, menuDaAplicacao } from "./logica.mjs";
-import { conferirPrimeiraAbertura, pastaPadrao, trocarDeModo, voltaAoLocal } from "./local/logica-local.mjs";
-import { criarModoLocal, limparSobrasDoLocal } from "./local/modo-local.mjs";
-import { entrarComBilhete } from "./local/sessao.mjs";
+import { normalizarEndereco, enderecoInicial, enderecoDasConfiguracoes, guardarNavegacao, permissaoDaPagina, agenteSemElectron, idiomaDoApp, trocarIdioma, enderecoDoAviso, calarAviso, proximoPonto, enderecoNoNavegador, naOrigemDoPainel, podeFalarDaAtualizacao, primeiraTela, temModoLocal, itensDoMenuDeContexto, menuDaAplicacao } from "./logic.mjs";
+import { conferirPrimeiraAbertura, pastaPadrao, trocarDeModo, voltaAoLocal } from "./local/local-logic.mjs";
+import { criarModoLocal, limparSobrasDoLocal } from "./local/local-mode.mjs";
+import { entrarComBilhete } from "./local/session.mjs";
 import { criarGoogleDoApp } from "./google.mjs";
-import { criarAtualizacao, fonteDaAtualizacao } from "./atualizacao.mjs";
-import { bundleDoExe, criarAtualizadorMac, ioDoMac, lugarRecusado, PAGINA_DO_RELEASE } from "./atualizacao-mac.mjs";
+import { criarAtualizacao, fonteDaAtualizacao } from "./update.mjs";
+import { bundleDoExe, criarAtualizadorMac, ioDoMac, lugarRecusado, PAGINA_DO_RELEASE } from "./update-mac.mjs";
 import atualizador from "electron-updater";
-import "./paginas/textos.js"; // puts RevyTextos on globalThis
+import "./pages/texts.js"; // puts RevyTextos on globalThis
 
 const { traduzir: tx } = globalThis.RevyTextos;
 const menuEm = (itens) => itens.map((i) => (i.label ? { ...i, label: tx(i.label) } : i));
@@ -60,7 +60,7 @@ if (!app.requestSingleInstanceLock()) {
 app.userAgentFallback = agenteSemElectron(app.userAgentFallback);
 
 // Right button on any app page (main window, those it opens and local screens): Copy, Paste, Cut,
-// Select all and Copy link, only those valid there (logica.mjs, itensDoMenuDeContexto).
+// Select all and Copy link, only those valid there (logic.mjs, itensDoMenuDeContexto).
 app.on("web-contents-created", (_e, conteudo) => {
   guardarNavegacao(conteudo, { origem: () => lerConfig().endereco, abrirFora: (url) => shell.openExternal(url), janelaNova: { autoHideMenuBar: true, icon: icone() } });
   conteudo.on("context-menu", (_ev, params) => {
@@ -72,7 +72,7 @@ app.on("web-contents-created", (_e, conteudo) => {
 });
 
 function icone(tamanho) {
-  const img = nativeImage.createFromPath(join(aqui, "icone.png"));
+  const img = nativeImage.createFromPath(join(aqui, "icon.png"));
   return tamanho ? img.resize({ width: tamanho, height: tamanho }) : img;
 }
 
@@ -117,10 +117,10 @@ async function oferecerAplicativos() {
   catch (e) { saindo = false; registrar(`mover para Aplicativos: ${e.message}`); dialog.showErrorBox(tx("Mover para Aplicativos"), tx("Não deu para mover. Feche a Revy e arraste o ícone dela para Aplicativos.")); }
 }
 
-// --- automatic update (atualizacao.mjs): downloads by itself and warns without interrupting ---
-// Ready: the pill "Update ready · Restart" at dashboard bar foot (site/publico/pilula-atualizacao.mjs, via
+// --- automatic update (update.mjs): downloads by itself and warns without interrupting ---
+// Ready: the pill "Update ready · Restart" at dashboard bar foot (site/public/update-pill.mjs, via
 // preload), tray item and system notice. No dialog: who is typing does not lose thread.
-// On Mac, own updater (atualizacao-mac.mjs), only packaged app and without REVY_ATUALIZACAO_URL: reads only from
+// On Mac, own updater (update-mac.mjs), only packaged app and without REVY_ATUALIZACAO_URL: reads only from
 // revy-releases.
 function ligarAtualizacao() {
   if (MAC ? !app.isPackaged : !app.isPackaged && !fonteDaAtualizacao()) return;
@@ -283,7 +283,7 @@ function criarJanela() {
   const conteudo = janela.webContents;
   conteudo.on("did-fail-load", (_e, codigo, _descricao, alvo, principal) => {
     if (!principal || codigo === -3) return; // -3: navigation cancelled, not an error
-    janela.loadFile(join(aqui, "paginas", "erro.html"), { query: { endereco: alvo, idioma: process.env.REVY_IDIOMA } });
+    janela.loadFile(join(aqui, "pages", "error.html"), { query: { endereco: alvo, idioma: process.env.REVY_IDIOMA } });
   });
 }
 
@@ -294,7 +294,7 @@ function guardarMedidas() {
 }
 
 function abrirPagina(nome) {
-  janela.loadFile(join(aqui, "paginas", `${nome}.html`), { query: { idioma: process.env.REVY_IDIOMA } });
+  janela.loadFile(join(aqui, "pages", `${nome}.html`), { query: { idioma: process.env.REVY_IDIOMA } });
   if (!janela.isVisible() && !ESCONDIDO) janela.once("ready-to-show", () => janela.show());
 }
 
@@ -309,7 +309,7 @@ function abrirPainelOuPrimeiraTela() {
 
 // ---- mode B ----
 // Outside local mode, nothing of it may be up: services, OpenClaw and database left from a mode switch or
-// crash are ended (only the app's: local/logica-local.mjs, processosDoApp).
+// crash are ended (only the app's: local/local-logic.mjs, processosDoApp).
 // `limpando`: the cleanup in progress. Who will start local mode waits for it: it would kill what was just opened (on a slow PC,
 // someone clicking Create right after opening app).
 let limpando = null;
@@ -341,7 +341,7 @@ const avisarProgresso = (p) => { if (janela && !janela.isDestroyed()) janela.web
 // it was, without reloading page.
 async function ligarLocal({ continuar = false } = {}) {
   const { workspace } = lerConfig();
-  if (!continuar) abrirPagina("preparando");
+  if (!continuar) abrirPagina("preparing");
   try {
     await limpando;
     const { origem } = await modoLocal().ligar({ workspace }, avisarProgresso);
@@ -380,7 +380,7 @@ async function trocarAcesso() {
   if (r.response === 0) {
     try {
       await modoLocal().trocarAcesso(!agora);
-      if (!agora) { mostrar(); abrirPagina("desenvolvedor"); } // turned on: what is missing for the Developer
+      if (!agora) { mostrar(); abrirPagina("developer"); } // turned on: what is missing for the Developer
     } catch (e) { registrar(`acesso completo: ${e.message}`); dialog.showErrorBox(tx("Acesso completo"), tx(`Não deu para trocar: ${e.message}`)); }
   }
   montarMenu();
@@ -403,7 +403,7 @@ ipcMain.handle("revy:salvar-endereco", (_e, texto) => {
 ipcMain.handle("revy:trocar-idioma", (_e, idioma) => trocarIdioma(idioma, { usar: usarIdioma, montarMenu, gravar: gravarConfig }));
 ipcMain.handle("revy:tentar-de-novo", () => abrirPainelOuPrimeiraTela());
 ipcMain.handle("revy:escolher-modo", (_e, modo) => {
-  if (modo === "remoto") { gravarConfig({ modo: "remoto" }); limparSobras(); abrirPagina("primeira"); }
+  if (modo === "remoto") { gravarConfig({ modo: "remoto" }); limparSobras(); abrirPagina("first"); }
   if (modo === "local" && temModoLocal(process.platform)) {
     // Was local before (came from "Switch mode…"): reconnects previous workspace and database, without preparing again.
     if (voltaAoLocal(lerConfig(), existsSync) === "religar") { gravarConfig({ modo: "local" }); montarMenu(); ligarLocal(); }
@@ -411,9 +411,9 @@ ipcMain.handle("revy:escolher-modo", (_e, modo) => {
   }
 });
 ipcMain.handle("revy:voltar", () => {
-  if (!temModoLocal(process.platform)) return abrirPagina("primeira"); // without local mode nothing to choose
+  if (!temModoLocal(process.platform)) return abrirPagina("first"); // without local mode nothing to choose
   gravarConfig({ modo: null });
-  abrirPagina("modo");
+  abrirPagina("mode");
 });
 ipcMain.handle("revy:pasta-padrao", () => pastaPadrao(app.getPath(MAC ? "home" : "documents")));
 ipcMain.handle("revy:escolher-pasta", async () => {
@@ -424,7 +424,7 @@ ipcMain.handle("revy:comecar-local", async (_e, dados) => {
   const conferido = conferirPrimeiraAbertura(dados);
   if (!conferido.ok) return conferido;
   const workspace = dados.pasta.trim();
-  abrirPagina("preparando");
+  abrirPagina("preparing");
   try {
     await limpando;
     const { dono } = await modoLocal().preparar({ workspace, nome: dados.nome.trim(), email: dados.email.trim(), acessoCompleto: dados.acessoCompleto === true }, avisarProgresso);
@@ -446,7 +446,7 @@ ipcMain.handle("revy:abrir-painel", () => {
   voltarAoPasso = null;
 });
 ipcMain.handle("revy:dev-estado", () => modoLocal().estadoDoDesenvolvedor());
-ipcMain.handle("revy:abrir-desenvolvedor", () => abrirPagina("desenvolvedor"));
+ipcMain.handle("revy:abrir-desenvolvedor", () => abrirPagina("developer"));
 ipcMain.handle("revy:dev-github", async (e) => {
   try {
     await modoLocal().entrarNoGithub((codigo) => { if (!e.sender.isDestroyed()) e.sender.send("revy:dev-codigo", codigo); });
@@ -471,7 +471,7 @@ ipcMain.handle("revy:atualizacao-estado", (e) => (daAtualizacao(e) && atualizaca
 ipcMain.handle("revy:painel-desenvolvedor", (e) => {
   if (!daAtualizacao(e) || lerConfig().modo !== "local") return false;
   voltarAoPasso = "github";
-  abrirPagina("desenvolvedor");
+  abrirPagina("developer");
   return true;
 });
 ipcMain.handle("revy:atualizacao-reiniciar", (e) => {
@@ -502,7 +502,7 @@ async function sairDoLocal() {
   await trocarDeModo({
     desligar: async () => { await desligarTudo(); local = null; desligado = false; },
     gravar: gravarConfig,
-    abrirModo: () => { montarMenu(); abrirPagina("modo"); },
+    abrirModo: () => { montarMenu(); abrirPagina("mode"); },
     log: registrar,
   });
 }
@@ -593,7 +593,7 @@ function montarMenu() {
           { label: "Abrir no navegador", click: () => abrirNoNavegador() },
           { label: "Abrir a pasta da Revy", click: () => shell.openPath(lerConfig().workspace) },
           { label: "Acesso completo…", type: "checkbox", checked: modoLocal().acessoCompleto(lerConfig().workspace), click: () => trocarAcesso() },
-          { label: "Preparar o Desenvolvedor…", click: () => { mostrar(); voltarAoPasso = null; abrirPagina("desenvolvedor"); } },
+          { label: "Preparar o Desenvolvedor…", click: () => { mostrar(); voltarAoPasso = null; abrirPagina("developer"); } },
           { label: "Trocar de modo…", click: () => trocarModo() },
         ]
       : [{ label: "Trocar o servidor…", click: () => { gravarConfig({ endereco: null, modo: null }); mostrar(); abrirPainelOuPrimeiraTela(); } }]),

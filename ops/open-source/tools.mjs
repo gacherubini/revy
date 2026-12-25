@@ -1,8 +1,8 @@
 // The tools of a round. The thread, the repository and the commit come from the round, never from a field the model fills in.
 // Reading stays inside the repository. A round ends exactly once, and the end is only saved: nothing here writes to GitHub
 // (publish.mjs does, after the claude is over).
-import { ehObjeto, erro } from "../comum/util.mjs";
-import { limpo } from "../comum/invisivel.mjs";
+import { ehObjeto, erro } from "../common/util.mjs";
+import { limpo } from "../common/invisible.mjs";
 import { problemOf } from "./check.mjs";
 
 export const SERVER = "github";

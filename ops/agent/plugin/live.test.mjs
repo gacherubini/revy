@@ -1,0 +1,153 @@
+// Live text via gateway (DeepSeek, Ember and any model on OpenClaw): the plugin listens to api.runtime.events.onAgentEvent and
+// `assistant` events (accumulated message in `data.text`) become `parcial` in steps before the end. Text written before
+// a tool becomes "text between steps" once, and nothing comes out after `fim`. Same mold as trace.test.mjs: a subprocess
+// registers the plugin with a fake api, which also keeps who listens to gateway events.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+import { raizDoMotor } from "../../common/roots.mjs";
+import { criarParciais } from "../steps.mjs";
+
+const PLUGIN = pathToFileURL(join(raizDoMotor(), "ops", "agent", "plugin", "index.js")).href;
+const PASSOS = pathToFileURL(join(raizDoMotor(), "ops", "agent", "steps.mjs")).href;
+
+// `roteiro`: [hook, ctx, event] or ["evento", { runId, stream, data }] (what the gateway publishes) or ["ler", label, session?]
+// (keeps what the dashboard would read then: lerPassos from 0, with partial at end; without session, "sessao-viva").
+// ["cru", runId, piece]: the raw piece the patched model stream delivers (TEXTO_CRU). ["dormir", ms] waits.
+function rodar(t, roteiro) {
+  const ws = mkdtempSync(join(tmpdir(), "plugin-ao-vivo-"));
+  t.after(() => rmSync(ws, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 }));
+  for (const p of ["config", "estado", "estado-perfil"]) mkdirSync(join(ws, p), { recursive: true });
+  writeFileSync(join(ws, "config", "cliente.json"), JSON.stringify({ modulos: {} }));
+  writeFileSync(join(ws, "config", "pessoas.json"), "{}");
+  const script = `
+    const handlers = {}, ouvintes = [], lidas = {};
+    const api = { on(n, f) { (handlers[n] ??= []).push(f); }, logger: { error() {}, warn() {} }, runtime: { events: { onAgentEvent(f) { ouvintes.push(f); return () => {}; } } } };
+    const { default: plugin } = await import(${JSON.stringify(PLUGIN)});
+    const { lerPassos } = await import(${JSON.stringify(PASSOS)});
+    plugin.register(api);
+    await new Promise((r) => setTimeout(r, 3000));
+    for (const [nome, a, b] of ${JSON.stringify(roteiro)}) {
+      if (nome === "evento") for (const f of ouvintes) f({ seq: 1, ts: Date.now(), ...a });
+      else if (nome === "ler") lidas[a] = lerPassos(process.env.OPENCLAW_STATE_DIR, b ?? "sessao-viva", 0).eventos;
+      else if (nome === "cru") for (const f of globalThis[Symbol.for("brain.texto-cru")] ?? []) f(a, b);
+      else if (nome === "dormir") await new Promise((r) => setTimeout(r, a));
+      else for (const f of handlers[nome] ?? []) await f(b ?? {}, a);
+      await new Promise((r) => setTimeout(r, 20));
+    }
+    await new Promise((r) => setTimeout(r, 300));
+    lidas.fim = lerPassos(process.env.OPENCLAW_STATE_DIR, "sessao-viva", 0).eventos;
+    process.stdout.write(JSON.stringify(lidas));
+    process.exit(0);`;
+  const env = { ...process.env, BRAIN_MOTOR: raizDoMotor(), BRAIN_WORKSPACE: ws, OPENCLAW_STATE_DIR: join(ws, "estado-perfil") };
+  delete env.BRAIN_RAIZ;
+  const r = spawnSync(process.execPath, ["--input-type=module", "-e", script], { env, encoding: "utf8", timeout: 30000 });
+  assert.equal(r.status, 0, r.stderr);
+  return JSON.parse(r.stdout);
+}
+const CTX = { sessionId: "sessao-viva", sessionKey: "agent:zq-novo-3:explicit:sessao-viva", agentId: "ana--zq-novo-3", runId: "r1" };
+const escreveu = (texto, runId = "r1") => ["evento", { runId, stream: "assistant", data: { text: texto, delta: "" } }];
+const forma = (eventos) => eventos.filter((e) => e.tipo !== "pensamento").map((e) => [e.tipo, e.fase ?? null]);
+
+test("gateway: text grows in `parcial` before end; pre-tool one becomes between-steps text once; answer does not remain after end", (t) => {
+  const tool = { toolName: "read", toolCallId: "c1", params: { path: "USER.md" }, durationMs: 40 };
+  const comTool = { lastAssistant: { content: [{ type: "text", text: "Vou ler o USER.md." }, { type: "toolCall" }] } };
+  const final = { lastAssistant: { content: [{ type: "text", text: "Pronto: li o USER.md e está tudo certo." }] }, usage: { input: 10, output: 5 } };
+  const lidas = rodar(t, [
+    ["llm_input", CTX],
+    escreveu("Vou"), ["ler", "primeiro"],
+    ["dormir", 200], escreveu("Vou ler o USER.md."), ["ler", "antesDaTool"],
+    ["before_tool_call", CTX, tool], ["ler", "naTool"],
+    ["after_tool_call", CTX, tool],
+    // 2026.9.6 gives llm_output of a tool turn after the tool: the same text does not enter again.
+    ["llm_output", CTX, comTool],
+    ["llm_input", CTX],
+    escreveu("Pronto:"), ["dormir", 200], escreveu("Pronto: li o USER.md"), ["ler", "final"],
+    ["agent_end", CTX, { success: true, messages: [] }],
+    // Late event after turn end: cannot become a partial the next question would see.
+    escreveu("Pronto: li o USER.md e está tudo certo."),
+    ["llm_output", CTX, final],
+    escreveu("sobra depois do fim"),
+  ]);
+  const parcial = (eventos) => eventos.filter((e) => e.tipo === "parcial").map((e) => e.texto);
+  assert.deepEqual(parcial(lidas.primeiro), ["Vou"], "o primeiro pedaço já aparece, antes de qualquer passo");
+  assert.deepEqual(parcial(lidas.antesDaTool), ["Vou ler o USER.md."], "o painel lê o acumulado, não os pedaços");
+  assert.deepEqual(parcial(lidas.naTool), [], "o passo começou: o parcial sai");
+  assert.deepEqual(forma(lidas.naTool).slice(-2), [["texto", null], ["passo", "inicio"]], "o texto de antes da tool vem antes do passo");
+  assert.deepEqual(parcial(lidas.final), ["Pronto: li o USER.md"]);
+  assert.deepEqual(forma(lidas.fim), [["inicio", null], ["modelo", "inicio"], ["texto", null], ["passo", "inicio"], ["passo", "fim"], ["modelo", "fim"], ["modelo", "inicio"], ["modelo", "fim"], ["resumo", null], ["fim", null]]);
+  assert.equal(lidas.fim.filter((e) => e.tipo === "texto").length, 1, "texto entre passos uma vez só");
+  assert.equal(lidas.fim.find((e) => e.tipo === "texto").texto, "Vou ler o USER.md.");
+  assert.deepEqual(parcial(lidas.fim), [], "depois do fim não sobra parcial");
+});
+
+test("gateway: event of another session (run this plugin does not know) does not become partial here", (t) => {
+  const lidas = rodar(t, [["llm_input", CTX], escreveu("de outro run", "r-outro"), ["ler", "depois"]]);
+  assert.deepEqual(lidas.depois.filter((e) => e.tipo === "parcial"), []);
+});
+
+test("criarParciais: writes at most one partial per interval, always accumulated, and nothing after closing until reopening", () => {
+  let agora = 0;
+  const gravados = [];
+  const p = criarParciais({ gravar: (s, e) => gravados.push([s, e.texto]), agora: () => agora, intervalo: 150 });
+  p.escreveu("s", "A"); agora = 50; p.escreveu("s", "AB"); agora = 160; p.escreveu("s", "ABC");
+  assert.deepEqual(gravados, [["s", "A"], ["s", "ABC"]]);
+  assert.equal(p.fechar("s"), "ABC");
+  assert.equal(p.fechar("s"), "", "fechado uma vez, o texto não volta");
+  p.encerrar("s"); agora = 1000; p.escreveu("s", "tarde");
+  assert.equal(gravados.length, 2);
+  p.abrir("s"); p.escreveu("s", "novo turno");
+  assert.deepEqual(gravados.at(-1), ["s", "novo turno"]);
+  p.escreveu("s", "   "); assert.equal(gravados.length, 3, "só espaço não vira parcial");
+});
+
+const pensou = (texto, runId = "r1") => ["evento", { runId, stream: "thinking", data: { text: texto, delta: "" } }];
+const parciais = (eventos) => eventos.filter((e) => e.tipo === "parcial").map((e) => [e.texto, e.pensamento ?? null]);
+
+test("gateway: thinking model (DeepSeek, Ember) shows live reasoning and raw text patched stream delivers", (t) => {
+  const tool = { toolName: "read", toolCallId: "c1", params: { path: "NOTA.md" }, durationMs: 40 };
+  const lidas = rodar(t, [
+    ["llm_input", CTX],
+    pensou("Vou ver"), ["ler", "pensando"],
+    ["dormir", 200], ["cru", "r1", "Vou "], ["ler", "cru1"],
+    ["dormir", 200], ["cru", "r1", "ler o <thi"], ["ler", "tagPelaMetade"],
+    ["dormir", 200], ["cru", "r1", "arquivo."], ["ler", "antesDaTool"],
+    ["before_tool_call", CTX, tool], ["after_tool_call", CTX, tool],
+    // The next turn (llm_input does not come again in 2026.9.6) starts text from zero.
+    ["dormir", 200], pensou("Agora respondo"), ["dormir", 200], ["cru", "r1", "Pronto."], ["ler", "segunda"],
+    ["cru", "r-outro", "de outro run"], ["ler", "outro"],
+    ["agent_end", CTX, { success: true, messages: [] }], ["dormir", 1700],
+    // Non-thinking model turn: live text comes via `assistant`, clean; raw does not become partial.
+    ["llm_input", { ...CTX, runId: "r2" }], ["cru", "r2", "sem pensar"], ["ler", "semPensar"],
+  ]);
+  assert.deepEqual(parciais(lidas.pensando), [["", "Vou ver"]], "o raciocínio aparece antes do texto");
+  assert.deepEqual(parciais(lidas.cru1), [["Vou ", null]], "o texto cru já aparece aos poucos (o raciocínio já mostrado fica no painel)");
+  assert.deepEqual(parciais(lidas.tagPelaMetade), [["Vou ler o ", null]], "tag do modelo pela metade não aparece");
+  assert.deepEqual(parciais(lidas.antesDaTool), [["Vou ler o ", null]], "texto depois de tag crua fica fora");
+  assert.deepEqual(parciais(lidas.segunda), [["Pronto.", null]], "a volta nova escreve do zero");
+  assert.deepEqual(parciais(lidas.outro), parciais(lidas.segunda), "pedaço de outro run não entra");
+  assert.deepEqual(parciais(lidas.semPensar), [], "sem raciocínio na chamada, o texto cru não aparece");
+});
+
+test("voice: session of conversation key with other id (talk.client.create) writes steps and partial in conversation; Telegram and equal id stay as were", (t) => {
+  const conversa = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
+  const voz = { sessionId: "9f8e7d6c-5b4a-4f3e-8d2c-1b0a9f8e7d6c", sessionKey: `agent:ana--zq-voz-9:explicit:${conversa}`, agentId: "ana--zq-voz-9", runId: "rv" };
+  const zap = { sessionId: "5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b", sessionKey: "agent:ana--zq-voz-9:telegram:direct:1000000001", agentId: "ana--zq-voz-9", runId: "rz" };
+  const final = { lastAssistant: { content: [{ type: "text", text: "Feito." }] }, usage: { input: 1, output: 1 } };
+  const lidas = rodar(t, [
+    ["llm_input", voz], ["evento", { runId: "rv", stream: "assistant", data: { text: "Falando", delta: "" } }], ["ler", "vozVivo", conversa],
+    ["llm_output", voz, final], ["agent_end", voz, { success: true, messages: [] }], ["dormir", 100],
+    ["llm_input", zap], ["llm_output", zap, final], ["agent_end", zap, { success: true, messages: [] }], ["dormir", 100],
+    ["llm_input", CTX], ["llm_output", CTX, final], ["agent_end", CTX, { success: true, messages: [] }], ["dormir", 100],
+    ["ler", "conversa", conversa], ["ler", "sessaoDaVoz", voz.sessionId], ["ler", "zap", zap.sessionId],
+  ]);
+  assert.deepEqual(parciais(lidas.vozVivo), [["Falando", null]], "o texto ao vivo da voz chega na conversa");
+  assert.deepEqual(lidas.conversa.map((e) => e.tipo), ["inicio", "modelo", "modelo", "resumo", "fim"]);
+  assert.deepEqual(lidas.sessaoDaVoz, [], "nada no id solto da sessão da voz");
+  assert.deepEqual(lidas.zap.map((e) => e.tipo), ["inicio", "modelo", "modelo", "resumo", "fim"], "Telegram segue pelo id da sessão");
+  assert.deepEqual(lidas.fim.map((e) => e.tipo), ["inicio", "modelo", "modelo", "resumo", "fim"], "chave com o próprio id segue igual");
+});

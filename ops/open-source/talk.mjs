@@ -1,7 +1,7 @@
 // The owner's chat with the open source agent. Here the model only reads: what it reads was written by strangers, so it has no tool
 // that writes to GitHub. When the owner asks for something on a thread, the engine puts that thread in the queue with the owner's own
 // words (never the model's), and a round does it through the usual path: same rules, same checks, same limits.
-import { ehObjeto, erro } from "../comum/util.mjs";
+import { ehObjeto, erro } from "../common/util.mjs";
 import { asData } from "./prompt.mjs";
 import { checkArgs, object, SERVER, text } from "./tools.mjs";
 

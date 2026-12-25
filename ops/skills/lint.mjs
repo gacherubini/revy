@@ -8,15 +8,15 @@
 // Exits with code 1 when there is an error, so cron knows without reading the text.
 import { existsSync, lstatSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { lerIntegracoesAtivas } from "../conexoes/integracoes.mjs";
+import { lerIntegracoesAtivas } from "../connections/integrations.mjs";
 import { scriptsDoCabecalho, validarCasos } from "./scripts.mjs";
 import { corpoDaSecao, MARCADOR_VAZIO, problemasDaSkill } from "./skills.mjs";
-import { lerContas } from "../claude-code/contas.mjs";
-import { moduloLigado } from "../comum/cliente.mjs";
-import { moduloDesligado, nomeDeSkillDoMotor, origemDaSkill, pastaSoComLog, SO_DO_WORKSPACE } from "./skills-do-motor.mjs";
-import { raizDoMotor, raizDoWorkspace } from "../comum/raizes.mjs";
-import { lerFato } from "../empresa/fatos.mjs";
-import { COM_INDICE, DATADO, citadosNoIndice, itensDoIndice } from "../empresa/indices.mjs";
+import { lerContas } from "../claude-code/accounts.mjs";
+import { moduloLigado } from "../common/client.mjs";
+import { moduloDesligado, nomeDeSkillDoMotor, origemDaSkill, pastaSoComLog, SO_DO_WORKSPACE } from "./engine-skills.mjs";
+import { raizDoMotor, raizDoWorkspace } from "../common/roots.mjs";
+import { lerFato } from "../company/facts.mjs";
+import { COM_INDICE, DATADO, citadosNoIndice, itensDoIndice } from "../company/indexes.mjs";
 import { pathToFileURL } from "node:url";
 
 const RAIZ = raizDoWorkspace();
@@ -143,7 +143,7 @@ export function lint(raiz = RAIZ, { motor = raizDoMotor() } = {}) {
   }
 
   // 2. Indexes: every folder has `_indice.md`, one line per item. `semIndice` and `foraDoIndice` say the path of what the server can put in
-  // the index by itself (ops/empresa/indices.mjs).
+  // the index by itself (ops/company/indexes.mjs).
   const indice = cat("indices", "Índices desatualizados");
   for (const topo of COM_INDICE) {
     if (!ehPasta(join(raiz, topo))) {

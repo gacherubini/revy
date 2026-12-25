@@ -52,7 +52,7 @@ services:
       REVY_DOMINIO: ${REVY_DOMINIO:-} # address on the internet, with the tunnel below or compose.dominio.yml
       REVY_DOMINIO_APPS: ${REVY_DOMINIO_APPS:-} # apps address on the internet; with compose.dominio.yml, comes by itself
       TUNNEL_TOKEN: ${TUNNEL_TOKEN:-} # Cloudflare Tunnel token
-      REVY_GOOGLE_ENTRADA: ${REVY_GOOGLE_ENTRADA:-} # only for who runs their own Google address (entrar/README.md)
+      REVY_GOOGLE_ENTRADA: ${REVY_GOOGLE_ENTRADA:-} # only for who runs their own Google address (signin/README.md)
       REVY_GOOGLE_CLIENTE: ${REVY_GOOGLE_CLIENTE:-}
       TZ: ${TZ:-America/Sao_Paulo}
     ports:

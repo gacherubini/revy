@@ -2,8 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { lstatSync, readdirSync, readFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
-import { raizDoWorkspace } from "../comum/raizes.mjs";
-import { nomeDeSkillDoMotor, SO_DO_WORKSPACE } from "./skills-do-motor.mjs";
+import { raizDoWorkspace } from "../common/roots.mjs";
+import { nomeDeSkillDoMotor, SO_DO_WORKSPACE } from "./engine-skills.mjs";
 
 const RAIZ = raizDoWorkspace();
 const SKILLS = join(RAIZ, "Skills");

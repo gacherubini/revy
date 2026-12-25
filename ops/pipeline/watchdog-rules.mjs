@@ -1,0 +1,32 @@
+// Pure rules of the PR watcher: when to repeat CI, when to return the card to Dev and who wrote each comment.
+import { limpo } from "../common/invisible.mjs";
+
+export const FALHAS_DE_CI = Object.freeze(["failure", "timed_out", "startup_failure"]);
+
+// runs: of the head commit, { id, nome, status, conclusao, tentativa }. rerun: Map id -> "ok"|"falhou" of the new attempts already requested.
+export function avaliarCI({ runs = [], rerun = new Map(), podeRodarDeNovo = true } = {}) {
+  if (runs.length === 0) return { acao: "nada", ids: [] };
+  if (runs.some((r) => r.status !== "completed")) return { acao: "esperar", ids: [] };
+  const falhos = runs.filter((r) => FALHAS_DE_CI.includes(r.conclusao));
+  if (falhos.length === 0) return { acao: "nada", ids: [] };
+  if (!podeRodarDeNovo) return { acao: "voltar", ids: falhos.map((r) => r.id) };
+  const novos = falhos.filter((r) => !rerun.has(r.id));
+  if (novos.length > 0) return { acao: "rodar-de-novo", ids: novos.map((r) => r.id) };
+  const decididos = falhos.filter((r) => r.tentativa >= 2 || rerun.get(r.id) === "falhou");
+  if (decididos.length === falhos.length) return { acao: "voltar", ids: decididos.map((r) => r.id) };
+  return { acao: "esperar", ids: [] };
+}
+
+// comentarios: { id, autor, bot, texto, url, local }. vistos: Set of ids. eu: server gh login (the owner).
+// The text comes out as the screen shows it: the owner orders handling what they read, and Dev receives nothing hidden.
+export function separarComentarios(comentarios = [], { vistos = new Set(), eu = "" } = {}) {
+  const doDono = [];
+  const deTerceiros = [];
+  for (const c of comentarios) {
+    const texto = limpo(c.texto).trim();
+    if (vistos.has(c.id) || !texto) continue;
+    const meu = !c.bot && typeof eu === "string" && eu !== "" && typeof c.autor === "string" && c.autor !== "" && c.autor.toLowerCase() === eu.toLowerCase();
+    (meu ? doDono : deTerceiros).push({ ...c, texto });
+  }
+  return { doDono, deTerceiros };
+}

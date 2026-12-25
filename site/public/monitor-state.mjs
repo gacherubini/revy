@@ -1,0 +1,112 @@
+// Monitor: the Consumption, Health and Activity tabs, read from the same /api/estado as the Map (owner only). Color only where it says something: the
+// service mark in its colors, the agent face, the state dot and label.
+import { locale, tx } from './language.mjs';
+import { FUSO } from './timezone.mjs';
+import { marcaFonte } from '/galaxy.mjs';
+import { nomeDoModelo } from '/models-ui.js';
+import { dinheiro as dolar } from '/monitor-data.mjs';
+import { mostrarAviso } from '/toast.mjs';
+import { paraEditar } from '/numbers.mjs';
+import { botao, cartao, esc, inicial, ler, linha, pedir, pintarCores, rosto, selo } from '/settings-parts.mjs';
+
+const quando = (iso) => (iso ? new Intl.DateTimeFormat(locale, { timeZone: FUSO, weekday: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(iso)) : '');
+const PONTO = { ok: 'ok', atencao: 'atencao', problema: 'problema' };
+const ESTADO_TXT = { ok: tx('Funcionando'), atencao: tx('Atenção'), problema: tx('Com problema'), 'sem-informacao': tx('Desligado') };
+const ORIGEM = { cron: tx('Rotina'), tool: tx('Ferramenta'), timer: tx('Relógio das rotinas'), agente: tx('Agente'), mcps: tx('Conexões') };
+const PROVEDOR = { 'opencode-go': 'OpenCode Go', opencode: 'OpenCode', deepseek: 'DeepSeek' };
+const PAPEL = { principal: tx('Principal'), reserva: tx('Reserva'), outro: tx('Fora da configuração') };
+
+// The tablet with the official mark (galaxy.mjs); without mark, the line icon in one tone.
+// Names the usage log gives to an app whose mark the engine keeps under another name.
+const APELIDOS = { gmail: 'email', googledrive: 'drive' };
+function marca(id, modelo, reserva = 'ligar', tom = 'azul', imagem) {
+  const m = marcaFonte(APELIDOS[id] ?? id, modelo) ?? (imagem ? marcaFonte(id, modelo, imagem) : null);
+  if (!m) return selo(reserva, tom);
+  return `<span class="aj-marca${m.clara ? ' clara' : ''}" aria-hidden="true"><svg viewBox="${esc(m.vb)}">${m.miolo}</svg></span>`;
+}
+
+export function criarEstado(lugar, { lerAgentes }) {
+  let aba = 'consumo', estado = null, pessoas = new Map(), agentes = new Map(), liberando = null;
+  const nomeDe = (id) => pessoas.get(id) ?? id;
+  const faceDe = (id) => agentes.get(id) ?? null;
+  const vazio = (t) => `<p class="aj-vazio">${t}</p>`;
+
+  const consumo = () => {
+    const u = estado.consumo;
+    if (!u) return cartao(vazio(tx('Sem bloco de consumo.')));
+    const barra = (f, nome, temTeto) => { const pct = Math.min(100, Math.round((f ?? 0) * 100)); return `<div class="aj-barra ${pct >= 95 ? 'cheio' : pct >= 80 ? 'quase' : ''}" role="meter" aria-label="${esc(temTeto ? tx`Consumo de ${nome}: ${pct}% do teto de hoje` : tx`Consumo de ${nome}: sem teto definido`)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><b data-p="${pct}"></b></div>`; };
+    const linhas = u.pessoas.map((p) => {
+      const nome = nomeDe(p.id), extra = p.teto.extraHoje ? tx` · ${dolar(p.teto.extraHoje)} a mais hoje` : '';
+      const texto = p.hoje ? tx`${dolar(p.hoje.usd)} de ${dolar(p.teto.usdPorDia)}${extra}` : tx('Sem leitura do uso de hoje.');
+      const nota = p.estourou && p.teto.bloqueia ? `<em class="aj-estado problema">${tx('Parou por hoje')}</em>` : !p.teto.bloqueia ? `<em class="aj-nota-curta">${tx('O dono não é bloqueado')}</em>` : '';
+      const liberar = `<span class="aj-acao">${p.teto.bloqueia ? botao('liberar', tx('Liberar mais'), '', ` data-v="${esc(p.id)}" aria-expanded="${liberando === p.id}"`) : ''}</span>`;
+      const form = liberando === p.id ? `<div class="aj-liberar">${botao('hoje', tx('Só hoje: + US$ 0,50'), 'cheio', ` data-v="${esc(p.id)}"`)}<label>${tx('Teto de todo dia, em dólar')}<input inputmode="decimal" id="aj-teto" value="${esc(paraEditar(p.teto.usdPorDia - (p.teto.extraHoje || 0)))}"></label>${botao('teto', tx('Mudar teto'), '', ` data-v="${esc(p.id)}"`)}</div>` : '';
+      return `<div class="aj-linha aj-uso">${inicial(p.id, nome)}<div class="aj-txt"><b>${esc(nome)}</b><span>${texto}</span>${nota}</div>${barra(p.fracao, nome, p.teto.usdPorDia > 0)}${liberar}${form}</div>`;
+    }).join('');
+    const porModelo = new Map();
+    for (const p of u.pessoas) for (const m of p.hoje?.porModelo ?? []) { const a = porModelo.get(m.modelo) ?? { usd: 0, respostas: 0 }; a.usd += m.usd; a.respostas += m.respostas; porModelo.set(m.modelo, a); }
+    const modelos = [...porModelo].sort((a, b) => b[1].usd - a[1].usd).map(([ref, m]) => linha(marca('modelo', ref, 'modelo', 'roxo'), esc(nomeDoModelo(ref)), m.respostas === 1 ? tx('1 resposta') : tx`${m.respostas} respostas`, `<span class="aj-valor">${dolar(m.usd)}</span>`)).join('');
+    const provedores = u.provedores.map((p) => {
+      const saldo = p.estado === 'falha' ? tx('Falha na medição') : p.saldo ? tx`${dolar(p.saldo.valor)} de saldo` : (p.motivo || tx('sem medição'));
+      const detalhe = [PAPEL[p.papel] ?? p.papel, String(p.modelo ?? '').split('/').slice(1).join('/')].filter(Boolean).join(' · ');
+      return linha(marca(p.id, p.modelo, 'modelo', 'roxo'), esc(PROVEDOR[p.id] ?? p.id), esc(detalhe), `<span class="aj-valor ${p.abaixoDoPiso || p.estado === 'falha' ? 'ruim' : ''}">${esc(saldo)}</span>`);
+    }).join('');
+    return cartao(linhas || vazio(tx('Nenhuma pessoa cadastrada.')), { titulo: tx('Hoje por pessoa'), lado: u.total ? `<span class="aj-valor">${dolar(u.total.usd)}</span>` : '' })
+      + cartao(modelos || vazio(tx('Nenhum uso registrado hoje.')), { titulo: tx('Hoje por modelo') })
+      + (provedores ? cartao(provedores, { titulo: tx('Provedores') }) : '');
+  };
+
+  const ICONE_SAUDE = { telegram: 'telegram', 'canal-whatsapp': 'whatsapp' };
+  const DE_SAUDE = { agente: ['agentes', 'coral'], rotinas: ['relogio', 'laranja'], avisos: ['sino', 'amarelo'], config: ['ajustes', 'azul'] };
+  const saude = () => {
+    const s = estado.saude;
+    if (!s) return cartao(vazio(tx('Sem leitura da saúde.')));
+    return cartao(s.itens.map((i) => {
+      const [icone, tom] = DE_SAUDE[i.id] ?? ['ligar', 'ciano'];
+      return linha(ICONE_SAUDE[i.id] ? marca(ICONE_SAUDE[i.id]) : selo(icone, tom), esc(i.nome), esc(i.texto), `<span class="aj-estado ${PONTO[i.estado] ?? 'sem'}"><i></i>${ESTADO_TXT[i.estado] ?? ESTADO_TXT['sem-informacao']}</span>`);
+    }).join(''), { titulo: esc(s.resumo) });
+  };
+
+  const atividade = () => {
+    const crons = new Map((estado.crons ?? []).map((c) => [c.id, c]));
+    const fontes = new Map((estado.conexoes ?? []).map((f) => [f.id, f]));
+    const linhas = (estado.atividade ?? []).map((e) => {
+      const rotina = e.cronId ? crons.get(e.cronId) : null, agente = rotina ? faceDe(rotina.agente ?? 'revy') : null;
+      const fonte = e.fonte && e.fonte !== 'brain' ? e.fonte : null;
+      const desenho = agente ? rosto(agente) : fonte ? marca(fonte, null, 'ligar', 'ciano', fontes.get(fonte)?.marca) : selo(e.origem === 'cron' || e.origem === 'timer' ? 'relogio' : 'agentes', 'laranja');
+      const nome = rotina ? (rotina.nome || tx('Rotina')) : fonte ? (fontes.get(fonte)?.nome ?? fonte) : (ORIGEM[e.origem] ?? e.origem);
+      const texto = [agente?.nome, e.pessoa ? nomeDe(e.pessoa) : tx('Sistema'), quando(e.quando)].filter(Boolean).join(' · ');
+      const [classe, rotulo] = e.status === 'falha' ? ['problema', tx('Falhou')] : e.status === 'entregue' ? ['ok', tx('Feito')] : ['sem', tx('Sem entrega')];
+      const etiqueta = e.status === 'falha' ? `<a class="aj-estado ${classe}" href="/monitor?aba=erros" data-ir aria-label="${esc(tx('Falhou. Ver os erros'))}"><i></i>${rotulo}</a>` : `<span class="aj-estado ${classe}"><i></i>${rotulo}</span>`;
+      return linha(desenho, esc(nome), esc(texto), etiqueta);
+    }).join('');
+    return cartao(linhas || vazio(tx('Nenhuma atividade registrada.')), { titulo: tx('Atividade recente') });
+  };
+
+  const CORPO = { consumo, saude, atividade };
+  const pintar = () => { lugar.innerHTML = estado ? CORPO[aba]() : cartao(vazio(tx('Lendo…'))); pintarCores(lugar); };
+  const carregar = async () => {
+    const [e, ag] = await Promise.all([ler('/api/estado'), lerAgentes()]);
+    estado = e; pessoas = new Map((e.pessoas ?? []).map((p) => [p.id, p.nome])); agentes = ag;
+    pintar();
+  };
+  const liberar = async (id, modo, usd) => {
+    if (!(usd > 0 && usd <= 1000)) return mostrarAviso(tx('Use um valor entre 0,01 e 1000.'));
+    try { await pedir('/api/consumo/liberar', { pessoa: id, modo, usd }); liberando = null; mostrarAviso(tx('Liberado.')); await carregar(); }
+    catch (e) { mostrarAviso(e.message, { ms: 8000 }); }
+  };
+  lugar.onclick = (ev) => {
+    const b = ev.target.closest('[data-a]'); if (!b) return;
+    const v = b.dataset.v;
+    if (b.dataset.a === 'liberar') { liberando = liberando === v ? null : v; pintar(); lugar.querySelector('#aj-teto')?.focus(); }
+    else if (b.dataset.a === 'hoje') liberar(v, 'hoje', 0.5);
+    else if (b.dataset.a === 'teto') liberar(v, 'teto', Number(lugar.querySelector('#aj-teto').value.replace(',', '.')));
+  };
+  // Each time the tab opens, reads again; what was on screen stays until the new arrives.
+  return {
+    async abrir(qual) {
+      aba = qual; liberando = null; pintar();
+      try { await carregar(); } catch (e) { if (!estado) lugar.innerHTML = cartao(vazio(esc(e.message))); else mostrarAviso(e.message, { ms: 8000 }); }
+    },
+  };
+}

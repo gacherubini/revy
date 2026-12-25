@@ -1,0 +1,23 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+import { raizDoMotor } from "../common/roots.mjs";
+import { daParte, rodarParte } from "./parts.mjs";
+
+test("each case falls in one part, and only one", () => {
+  for (let i = 0; i < 41; i++) assert.equal([1, 2, 3, 4].filter((p) => daParte(i, p, 4)).length, 1);
+});
+test("nonexistent part is error, so no case vanishes silently", async () => {
+  await assert.rejects(rodarParte(5, 4, "x"), /não existe/); await assert.rejects(rodarParte(0, 4, "x"), /não existe/);
+});
+test("every case module has all parts on disk", () => {
+  const pasta = join(raizDoMotor(), "site", "server"), vistas = new Map();
+  for (const f of readdirSync(pasta).filter((x) => x.endsWith(".test.mjs"))) {
+    const m = /rodarParte\((\d+), (\d+), new URL\('\.\/([\w-]+\.mjs)'/.exec(readFileSync(join(pasta, f), "utf8"));
+    if (m) vistas.set(m[3], [...(vistas.get(m[3]) ?? []), [Number(m[1]), Number(m[2])]]);
+  }
+  const casos = readdirSync(pasta).filter((f) => f.endsWith("-cases.mjs"));
+  assert.ok(casos.length);
+  for (const c of casos) { const v = vistas.get(c) ?? [], total = v[0]?.[1]; assert.deepEqual(v.map(([p]) => p).sort(), Array.from({ length: total }, (_, i) => i + 1), c); }
+});

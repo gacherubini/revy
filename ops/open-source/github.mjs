@@ -1,9 +1,9 @@
 // The GitHub client of the open source agent. It only reads: every request is a GET, inside one repository, to a fixed host.
 // The token stays here: it goes in the header and never in an error, a log or what the model receives.
 // What comes back was written by strangers: it is data, cut to size, and what was cut is said (`truncated`).
-import { repoValido } from "../esteira/config.mjs";
-import { escapar } from "../comum/util.mjs";
-import { temInvisivel } from "../comum/invisivel.mjs";
+import { repoValido } from "../pipeline/config.mjs";
+import { escapar } from "../common/util.mjs";
+import { temInvisivel } from "../common/invisible.mjs";
 import { markOf, unsign } from "./writer.mjs";
 
 const API = "https://api.github.com", PER_PAGE = 100, TIMEOUT_MS = 30_000;

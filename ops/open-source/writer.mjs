@@ -1,6 +1,6 @@
 // The only code of this agent that writes to GitHub, with the agent's own key (key.mjs): a comment, a review that is always just a
 // comment, and who an issue belongs to. There is no merge, approval, edit or delete here, and the key can't do them either.
-import { repoValido } from "../esteira/config.mjs";
+import { repoValido } from "../pipeline/config.mjs";
 
 const TIMEOUT_MS = 30_000, MAX_JSON = 2 * 1024 * 1024;
 const fail = (message, extra = {}) => Object.assign(new Error(message), extra);

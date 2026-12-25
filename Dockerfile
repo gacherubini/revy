@@ -40,16 +40,16 @@ RUN node node_modules/playwright-core/cli.js install --with-deps chromium && rm 
 USER revy
 
 # Only what the OpenClaw installer imports: touching the rest of the engine does not download it again.
-COPY --chown=revy:revy ops/comum ops/comum
-COPY --chown=revy:revy ops/operacao/instalar-runtime.mjs ops/operacao/
-RUN npm_config_cache=/tmp/npm node -e "import('/app/ops/operacao/instalar-runtime.mjs').then((m) => console.log(m.instalarRuntime()))" && rm -rf /tmp/npm
+COPY --chown=revy:revy ops/common ops/common
+COPY --chown=revy:revy ops/operations/install-runtime.mjs ops/operations/
+RUN npm_config_cache=/tmp/npm node -e "import('/app/ops/operations/install-runtime.mjs').then((m) => console.log(m.instalarRuntime()))" && rm -rf /tmp/npm
 
 COPY --chown=revy:revy . .
 # --chmod: a commit made on Windows loses execute permission, and without it the container does not start.
 COPY --chmod=755 ops/docker/revy ops/docker/chromium-revy /usr/local/bin/
 COPY ops/docker/Caddyfile /etc/caddy/Caddyfile
-# No --chown: this folder is root's, and its being in it proves the ticket to the dashboard (site/servidor/bilhete.mjs).
-COPY ops/docker/entrar.mjs /var/lib/revy/
+# No --chown: this folder is root's, and its being in it proves the ticket to the dashboard (site/server/ticket.mjs).
+COPY ops/docker/signin.mjs /var/lib/revy/
 
 ENV NODE_ENV=production \
     BRAIN_MOTOR=/app \

@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { raizDoMotor } from "../comum/raizes.mjs";
+import { raizDoMotor } from "../common/roots.mjs";
 
 const ler = (nome) => readFileSync(join(raizDoMotor(), nome), "utf8");
 const compose = ler("compose.yml");
@@ -75,10 +75,10 @@ test("image commands execute even if commit lost permission (made on Windows)", 
 
 test("container root runs nothing an agent can change", () => {
   const imagem = ler("Dockerfile"), comando = ler("ops/docker/revy");
-  assert.match(imagem, /^COPY ops\/docker\/entrar\.mjs \/var\/lib\/revy\/$/m); assert.doesNotMatch(imagem, /chown[^\n]*\/var\/lib\/revy/);
-  assert.match(comando, /if \[ "\$1" = entrar \]; then shift; exec node \/var\/lib\/revy\/entrar\.mjs "\$@"; fi/);
+  assert.match(imagem, /^COPY ops\/docker\/signin\.mjs \/var\/lib\/revy\/$/m); assert.doesNotMatch(imagem, /chown[^\n]*\/var\/lib\/revy/);
+  assert.match(comando, /if \[ "\$1" = entrar \]; then shift; exec node \/var\/lib\/revy\/signin\.mjs "\$@"; fi/);
   // Node modules only: an import of /app would bring code the agents' user writes.
-  for (const [, de] of ler("ops/docker/entrar.mjs").matchAll(/^import .* from "([^"]+)";$/gm)) assert.match(de, /^node:/);
+  for (const [, de] of ler("ops/docker/signin.mjs").matchAll(/^import .* from "([^"]+)";$/gm)) assert.match(de, /^node:/);
 });
 
 test("secrets and tests stay out of image", () => {
@@ -91,7 +91,7 @@ test("choosing nothing image is built here; with REVY_IMAGEM both services use p
 });
 
 // Workflow publishing image. Also checked as text.
-const imagem = ler(".github/workflows/imagem.yml");
+const imagem = ler(".github/workflows/image.yml");
 // { job: block text }
 const jobs = Object.fromEntries(imagem.split(/^jobs:$/m)[1].split(/^  (?=[a-z]+:$)/m).slice(1).map((b) => [b.slice(0, b.indexOf(":")), b]));
 const SO_ABERTO = "github.ref == 'refs/heads/main' && !github.event.repository.private && vars.PUBLICAR_IMAGEM == 'sim'";
@@ -105,8 +105,8 @@ test("image only published from main, with repo open and variable on", () => {
 });
 
 test("nothing goes to registry without having started before, on both architectures", () => {
-  assert.ok(jobs.montar.indexOf("ops/docker/conferir.sh") > 0);
-  assert.ok(jobs.montar.indexOf("ops/docker/conferir.sh") < jobs.montar.indexOf("docker push"));
+  assert.ok(jobs.montar.indexOf("ops/docker/verify.sh") > 0);
+  assert.ok(jobs.montar.indexOf("ops/docker/verify.sh") < jobs.montar.indexOf("docker push"));
   for (const m of ["ubuntu-24.04", "ubuntu-24.04-arm"]) assert.ok(jobs.montar.includes(`maquina: ${m} `), m);
   assert.match(jobs.juntar, /needs: montar/);
 });
@@ -117,7 +117,7 @@ test("workflow keeps no checkout credential nor uses secret beyond run token", (
 });
 
 test("check uses own project: deleting volumes at end does not reach person's Revy", () => {
-  const conferir = ler("ops/docker/conferir.sh");
+  const conferir = ler("ops/docker/verify.sh");
   assert.match(conferir, /export COMPOSE_PROJECT_NAME=revy-conferencia$/m);
   assert.doesNotMatch(conferir, /docker compose (-p|--project-name)/);
 });

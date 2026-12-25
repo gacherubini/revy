@@ -4,8 +4,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { errosDo, errosNovos, lint } from './lint.mjs';
-import { raizDoMotor } from '../comum/raizes.mjs';
-import { cenario } from './skills-do-motor.test.mjs';
+import { raizDoMotor } from '../common/roots.mjs';
+import { cenario } from './engine-skills.test.mjs';
 
 const achadosDaMemoria = (r) => r.categorias.find((c) => c.id === 'memoria').achados;
 
@@ -29,8 +29,8 @@ function workspaceTempSemOps(t, arquivos) {
 }
 
 test('backticked path existing only in engine is no error', (t) => {
-  const r = lint(workspaceTempSemOps(t, { 'STACK.md': 'Ver `ops/agente/config.mjs`.' }), { motor: raizDoMotor() });
-  assert.deepEqual(caminhos(r).filter((e) => /ops\/agente\/config\.mjs/.test(e)), []);
+  const r = lint(workspaceTempSemOps(t, { 'STACK.md': 'Ver `ops/agent/config.mjs`.' }), { motor: raizDoMotor() });
+  assert.deepEqual(caminhos(r).filter((e) => /ops\/agent\/config\.mjs/.test(e)), []);
 });
 
 test('memory: typed line counts as dated fact; undated or empty-text line still flagged', (t) => {

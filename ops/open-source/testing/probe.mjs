@@ -6,11 +6,11 @@ import { randomUUID } from "node:crypto";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { ambienteRestrito } from "../../claude-code/ambiente.mjs";
-import { argumentosRestritos } from "../../claude-code/execucao.mjs";
-import { configuracaoRestrita } from "../../claude-code/permissoes.mjs";
-import { lideraGrupo, matarArvore } from "../../comum/arvore.mjs";
-import { aCadaLinha } from "../../comum/linhas.mjs";
+import { ambienteRestrito } from "../../claude-code/environment.mjs";
+import { argumentosRestritos } from "../../claude-code/execution.mjs";
+import { configuracaoRestrita } from "../../claude-code/permissions.mjs";
+import { lideraGrupo, matarArvore } from "../../common/tree.mjs";
+import { aCadaLinha } from "../../common/lines.mjs";
 import { mcpConfig } from "../mcp.mjs";
 import { toolNames } from "../tools.mjs";
 

@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Meu perfil · Revy Agents</title>
+<script src="/theme.js"></script>
+<script type="module" src="/refresh.mjs"></script>
+<link rel="icon" href="/favicon.svg">
+<link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">
+<link rel="apple-touch-icon" href="/icon-apple.png">
+<link rel="stylesheet" href="/shell.css">
+<link rel="stylesheet" href="/profile.css">
+<link rel="stylesheet" href="/crop.css">
+<script type="module" src="/profile.js"></script>
+</head>
+<body class="editor-page">
+<a class="skip" href="#p-nome">Ir para o perfil</a>
+<!--trilho-->
+<main class="perfil carrega" aria-busy="true">
+<div class="osso-tela" aria-hidden="true"><div class="osso-pilha"><span class="osso osso-av grande"></span><span class="osso osso-titulo"></span></div><div class="osso-pilha"><span class="osso osso-titulo"></span><span class="osso osso-campo"></span><span class="osso osso-campo"></span></div></div>
+<h1>Meu perfil</h1>
+<p id="erro" class="aviso erro" role="alert" hidden></p>
+<section class="cena tom-revy" id="cena" aria-label="Nome e foto">
+<div class="quem">
+<label class="foto" id="foto" for="p-foto" title="Trocar foto"><span class="eu-av foto-av" id="foto-av"></span></label>
+<div class="cracha-texto">
+<div class="nome-campo"><label class="visually-hidden" for="p-nome">Seu nome</label>
+<input id="p-nome" class="nome" maxlength="60" autocomplete="name" placeholder="Seu nome" spellcheck="false">
+<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 20 1-4.5L16 4.5l3.5 3.5L8.5 19ZM13.5 7l3.5 3.5"/></svg></div>
+<p class="papel" id="p-papel"></p>
+<div class="foto-botoes"><button id="trocar-foto" type="button">Trocar foto</button><button id="ajustar-foto" type="button" hidden>Ajustar</button><button id="tirar-foto" type="button" hidden>Tirar foto</button></div>
+<input id="p-foto" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+<p id="cracha-msg" class="msg" role="status"></p>
+</div>
+</div>
+<div class="par"><p class="fala" id="fala"></p><button type="button" class="boneco" id="boneco" aria-label="Seu personagem"><img id="boneco-img" alt="" width="512" height="512"></button></div>
+</section>
+
+<section class="cartao companhia" aria-labelledby="companhia-titulo">
+<h2 id="companhia-titulo">Quem fica com você</h2>
+<div class="rostos" id="rostos" role="group" aria-labelledby="companhia-titulo"></div>
+<p id="companhia-msg" class="msg" role="status"></p>
+</section>
+
+<div class="cartoes">
+<button class="cartao atalho" id="senha-abrir" type="button" aria-haspopup="dialog"><svg class="atalho-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
+<span class="atalho-nome" id="senha-nome">Senha</span><svg class="seta" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
+<button class="cartao atalho" id="google-abrir" type="button" aria-haspopup="dialog" hidden><svg class="atalho-ic google-ic" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.600-.2-2.300H12v4.500h6.500a5.500 5.500 0 0 1-2.400 3.600v3h3.900c2.300-2.100 3.500-5.200 3.500-8.800z"/><path fill="#34A853" d="M12 24c3.200 0 6-1.100 8-2.900l-3.900-3c-1.100.7-2.500 1.200-4.100 1.200-3.100 0-5.800-2.100-6.700-5H1.300v3.100A12 12 0 0 0 12 24z"/><path fill="#FBBC05" d="M5.300 14.300a7.200 7.200 0 0 1 0-4.600V6.600h-4a12 12 0 0 0 0 10.800l4-3.100z"/><path fill="#EA4335" d="M12 4.800c1.800 0 3.300.6 4.600 1.800L20 3.100A12 12 0 0 0 1.300 6.600l4 3.100c.9-2.900 3.600-4.900 6.700-4.900z"/></svg>
+<span class="atalho-nome">Google</span> <span class="atalho-estado" id="google-estado"></span><svg class="seta" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
+<a class="cartao atalho" id="tg-ligar" hidden><svg class="atalho-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m21 4-3 16-6-4-3 3v-5L3 11Zm-12 10 8-6"/></svg>
+<span class="atalho-nome">Telegram</span> <span class="atalho-estado" id="tg-estado"></span><svg class="seta" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></a>
+<a class="cartao atalho" id="sobre-abrir" href="/memoria" hidden><svg class="atalho-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h11a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6ZM6 3v18M10 8h5M10 12h5"/></svg>
+<span class="atalho-nome">Sobre você</span><svg class="seta" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></a>
+</div>
+
+<section class="cartao" id="semana" aria-labelledby="semana-titulo" hidden>
+<h2 id="semana-titulo">Sua semana</h2>
+<ul id="semana-lista"></ul>
+</section>
+
+</main>
+<dialog class="janela" id="senha-janela" aria-labelledby="senha-titulo">
+<form id="senha-form" novalidate>
+<h2 id="senha-titulo">Trocar senha</h2>
+<label for="s-atual">Senha atual</label><input id="s-atual" type="password" autocomplete="current-password" aria-describedby="senha-msg" required>
+<label for="s-nova">Senha nova</label><input id="s-nova" type="password" autocomplete="new-password" aria-describedby="senha-minimo senha-msg" required>
+<p id="senha-minimo" class="dica"></p>
+<label for="s-conf">Repita a senha nova</label><input id="s-conf" type="password" autocomplete="new-password" aria-describedby="senha-msg" required>
+<p id="senha-msg" class="msg" role="status"></p>
+<div class="botoes"><button id="senha-cancelar" class="text-button" type="button">Cancelar</button><button class="primary-button" id="senha-salvar" type="submit">Salvar senha</button></div>
+</form>
+</dialog>
+<dialog class="janela" id="google-janela" aria-labelledby="google-titulo">
+<form id="google-form" novalidate>
+<h2 id="google-titulo">Ligar o Google</h2>
+<p class="google-conta" id="google-conta" hidden></p>
+<div id="google-senha"><label for="g-senha">Sua senha</label><input id="g-senha" type="password" autocomplete="current-password" aria-describedby="google-msg" required></div>
+<p id="google-msg" class="msg" role="status"></p>
+<div class="botoes"><button id="google-cancelar" class="text-button" type="button">Cancelar</button><button class="primary-button google-ir" id="google-ir" type="submit"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.600-.2-2.300H12v4.500h6.500a5.500 5.500 0 0 1-2.400 3.600v3h3.900c2.300-2.100 3.500-5.200 3.500-8.800z"/><path fill="#34A853" d="M12 24c3.200 0 6-1.100 8-2.900l-3.900-3c-1.100.7-2.500 1.200-4.100 1.200-3.100 0-5.800-2.100-6.700-5H1.300v3.100A12 12 0 0 0 12 24z"/><path fill="#FBBC05" d="M5.300 14.300a7.200 7.200 0 0 1 0-4.600V6.600h-4a12 12 0 0 0 0 10.800l4-3.100z"/><path fill="#EA4335" d="M12 4.800c1.800 0 3.300.6 4.600 1.800L20 3.100A12 12 0 0 0 1.300 6.600l4 3.100c.9-2.900 3.600-4.900 6.700-4.900z"/></svg><span id="google-ir-texto">Continuar com Google</span></button></div>
+</form>
+</dialog>
+<div id="avisos" role="status" aria-live="polite"></div>
+</body>
+</html>

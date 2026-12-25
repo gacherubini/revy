@@ -28,7 +28,7 @@ if (location.protocol === "file:") {
 }
 
 if (location.protocol !== "file:") {
-  // Dashboard "Update ready · Restart" pill (site/publico/pilula-atualizacao.mjs). Main process
+  // Dashboard "Update ready · Restart" pill (site/public/update-pill.mjs). Main process
   // checks who asks: only main window, with dashboard on origin app opened; here page only gets the version.
   // `acao`: "reiniciar" (downloaded) or "baixar" (on Mac, when app cannot replace itself: pill becomes "New version · Download").
   let pronta = null, acao = "reiniciar";
@@ -48,9 +48,9 @@ if (location.protocol !== "file:") {
     },
     // Dashboard Setup in local mode: opens app screen that downloads GitHub CLI and test browser.
     prepararDesenvolvedor: () => ipcRenderer.invoke("revy:painel-desenvolvedor"),
-    // Signs in again as the person, without password (site/publico/entrar.js and criar-senha.mjs). true = window already has new session.
+    // Signs in again as the person, without password (site/public/signin.js and create-password.mjs). true = window already has new session.
     entrar: () => ipcRenderer.invoke("revy:entrar"),
-    // "Continue with Google" through computer browser (site/publico/google-no-app.mjs): return port and proof; then opens the
+    // "Continue with Google" through computer browser (site/public/google-in-app.mjs): return port and proof; then opens the
     // address dashboard gave and waits for the ticket, or null.
     google: { preparar: () => ipcRenderer.invoke("revy:google-preparar"), abrir: (url) => ipcRenderer.invoke("revy:google-abrir", url) },
     // Settings "Open when computer starts" line: without argument reads, with true/false writes.

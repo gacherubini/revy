@@ -1,5 +1,5 @@
 <h1 align="center">
-  <img src="site/publico/personagens/revy.png" alt="" width="132"><br>
+  <img src="site/public/characters/revy.png" alt="" width="132"><br>
   Revy Agents
 </h1>
 
@@ -21,7 +21,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/midia/revy.gif" alt="Revy Agents: a equipe, uma conversa sobre o dia, o calendário de rotinas e um agente novo" width="900">
+  <img src="docs/media/revy.gif" alt="Revy Agents: a equipe, uma conversa sobre o dia, o calendário de rotinas e um agente novo" width="900">
 </p>
 
 > [!WARNING]
@@ -56,8 +56,8 @@ Uma fábrica de software feita de agentes.
 
 <p align="center">
   <picture>
-    <source media="(max-width: 600px)" srcset="docs/midia/task-life-phone.pt-BR.webp">
-    <img src="docs/midia/task-life.pt-BR.webp" alt="A vida de uma tarefa: você pede, o PM planeja, o Designer desenha, você aprova, o Dev constrói, o Reviewer confere, o QA testa e você manda pra main. Problema achado no caminho volta para o Dev." width="900">
+    <source media="(max-width: 600px)" srcset="docs/media/task-life-phone.pt-BR.webp">
+    <img src="docs/media/task-life.pt-BR.webp" alt="A vida de uma tarefa: você pede, o PM planeja, o Designer desenha, você aprova, o Dev constrói, o Reviewer confere, o QA testa e você manda pra main. Problema achado no caminho volta para o Dev." width="900">
   </picture>
 </p>
 
@@ -70,7 +70,7 @@ Peça uma mudança como pediria a uma pessoa, e o time leva do pedido até a pul
 5. Depois que entra na main, **Abrir o app** liga o resultado no seu computador, para você experimentar.
 
 <p align="center">
-  <img src="docs/midia/software-factory.gif" alt="Quatro pedidos no chat, o plano para aprovar, o quadro com uma coluna por agente e a pull request pronta" width="900"><br>
+  <img src="docs/media/software-factory.gif" alt="Quatro pedidos no chat, o plano para aprovar, o quadro com uma coluna por agente e a pull request pronta" width="900"><br>
   <sub>Uma rodada de verdade, numa loja de exemplo. As esperas estão aceleradas.</sub>
 </p>
 

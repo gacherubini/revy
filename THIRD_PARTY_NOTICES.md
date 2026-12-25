@@ -13,16 +13,16 @@ keeps its own license. Checked on December 22, 2026, against the license files o
 
 | What | Where | License |
 | --- | --- | --- |
-| [Manrope](https://github.com/googlefonts/manrope) | `site/publico/fonts/manrope.ttf` | SIL OFL 1.1, `OFL.txt` beside it |
-| [Sora](https://github.com/sora-xor/sora-font) | `site/publico/fonts/sora.ttf` | SIL OFL 1.1, `OFL-sora.txt` |
-| [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) | `site/publico/fonts/jetbrains-mono.ttf` | SIL OFL 1.1, `OFL-jetbrains-mono.txt` |
-| [Inter](https://github.com/rsms/inter), [Geist](https://github.com/vercel/geist-font), [Figtree](https://github.com/erikdkennedy/figtree), [Instrument Sans](https://github.com/Instrument/instrument-sans), [Source Serif 4](https://github.com/adobe-fonts/source-serif) | `vendor/esteira/fontes` | SIL OFL 1.1, `<name>.LICENSE` beside each |
+| [Manrope](https://github.com/googlefonts/manrope) | `site/public/fonts/manrope.ttf` | SIL OFL 1.1, `OFL.txt` beside it |
+| [Sora](https://github.com/sora-xor/sora-font) | `site/public/fonts/sora.ttf` | SIL OFL 1.1, `OFL-sora.txt` |
+| [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) | `site/public/fonts/jetbrains-mono.ttf` | SIL OFL 1.1, `OFL-jetbrains-mono.txt` |
+| [Inter](https://github.com/rsms/inter), [Geist](https://github.com/vercel/geist-font), [Figtree](https://github.com/erikdkennedy/figtree), [Instrument Sans](https://github.com/Instrument/instrument-sans), [Source Serif 4](https://github.com/adobe-fonts/source-serif) | `vendor/pipeline/fonts` | SIL OFL 1.1, `<name>.LICENSE` beside each |
 | [Superpowers](https://github.com/obra/superpowers) | `vendor/superpowers` | MIT, `LICENSE` in the folder |
-| [Matt Pocock's skills](https://github.com/mattpocock/skills) | `vendor/esteira/skills` | MIT, `LICENSE` in each folder |
-| [Ponytail](https://github.com/DietrichGebert/ponytail) | `vendor/esteira/skills/ponytail`, `ponytail-review` | MIT, `LICENSE` in each folder |
-| [frontend-design](https://github.com/anthropics/claude-plugins-official) | `vendor/esteira/skills/frontend-design` | Apache 2.0, `LICENSE.txt` in the folder |
+| [Matt Pocock's skills](https://github.com/mattpocock/skills) | `vendor/pipeline/skills` | MIT, `LICENSE` in each folder |
+| [Ponytail](https://github.com/DietrichGebert/ponytail) | `vendor/pipeline/skills/ponytail`, `ponytail-review` | MIT, `LICENSE` in each folder |
+| [frontend-design](https://github.com/anthropics/claude-plugins-official) | `vendor/pipeline/skills/frontend-design` | Apache 2.0, `LICENSE.txt` in the folder |
 
-The versions and commits copied are in `vendor/superpowers/ORIGEM.md` and `vendor/esteira/ORIGEM.md`.
+The versions and commits copied are in `vendor/superpowers/ORIGIN.md` and `vendor/pipeline/ORIGIN.md`.
 
 Product names and logos (Telegram, WhatsApp, Google and others) belong to their owners. They only identify the services Revy
 connects to, and Revy isn't affiliated with any of them.
@@ -53,7 +53,7 @@ source. Whoever **publishes** a built image is the one redistributing everything
 | **Chrome for Testing**, downloaded by Playwright | **Google Chrome's terms; not open source.** Includes **Widevine**, whose license forbids distribution without an agreement with Google | [Chrome for Testing](https://developer.chrome.com/blog/chrome-for-testing) |
 | Chromium headless shell | BSD 3-Clause and others, in `LICENSE.headless_shell` | [chromium.org](https://www.chromium.org) |
 | FFmpeg, from Playwright | LGPL 2.1, `COPYING.LGPLv2.1` beside it | [ffmpeg.org](https://ffmpeg.org) |
-| [OpenClaw](https://github.com/openclaw/openclaw) and its dependencies | MIT; dependencies as in [npm packages](#npm-packages). Revy patches a few of its files at start (`ops/operacao/instalar-runtime.mjs`) | npm |
+| [OpenClaw](https://github.com/openclaw/openclaw) and its dependencies | MIT; dependencies as in [npm packages](#npm-packages). Revy patches a few of its files at start (`ops/operations/install-runtime.mjs`) | npm |
 
 Because of Chrome for Testing and Widevine, **don't publish a built image** without removing them or getting Google's
 permission. Building it for yourself is what `docker compose` does.
@@ -85,7 +85,7 @@ the official PostgreSQL 16.16 build.
 
 Company names and logos on the screens belong to their owners. They only show which service a connection or a model belongs to;
 Revy is not affiliated with or endorsed by any of them, and the MIT license doesn't cover them. The character drawings in
-`site/publico/personagens` were generated with ChatGPT for this project.
+`site/public/characters` were generated with ChatGPT for this project.
 
 ## npm packages
 

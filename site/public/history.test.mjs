@@ -1,0 +1,62 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { arquivar, escolhasDoAndamento, escolhasGuardadas } from './history.mjs';
+
+const conv = (id, quando, ...textos) => ({ id, quando, titulo: id, mensagens: textos.map((texto, i) => ({ role: i % 2 ? 'assistant' : 'user', texto })) });
+const max = { maxItens: 20, maxMsgs: 100 };
+
+test('archive: only opening and leaving conversation changes no time or order', () => {
+  const itens = [conv('a', '15:00', 'oi', 'olá'), conv('b', '01:52', 'emails?', 'aqui')];
+  const r = arquivar(itens, { ...conv('b', '15:29', 'emails?', 'aqui'), mensagens: [{ role: 'user', texto: 'emails?', quando: 1 }, { role: 'assistant', texto: 'aqui', passos: [] }] }, max);
+  assert.equal(r.mudou, false);
+  assert.equal(r.itens, itens);
+});
+
+test('archive: new message lifts conversation to top with new time', () => {
+  const r = arquivar([conv('a', '15:00', 'oi'), conv('b', '01:52', 'emails?', 'aqui')], conv('b', '15:40', 'emails?', 'aqui', 'e ontem?'), max);
+  assert.equal(r.mudou, true);
+  assert.deepEqual(r.itens.map(e => [e.id, e.quando]), [['b', '15:40'], ['a', '15:00']]);
+});
+
+test('archive: new conversation on top; project counts as change, model chosen on open not', () => {
+  assert.deepEqual(arquivar([conv('a', '1', 'oi')], conv('n', '2', 'novo'), max).itens.map(e => e.id), ['n', 'a']);
+  assert.equal(arquivar([conv('a', '1', 'oi')], { ...conv('a', '2', 'oi'), projeto: 'alpha' }, max).mudou, true);
+  assert.equal(arquivar([conv('a', '1', 'oi')], { ...conv('a', '2', 'oi'), modelo: 'padrao' }, max).mudou, false);
+});
+
+test('archive: respects list size', () => {
+  assert.equal(arquivar([conv('a', '1', 'x'), conv('b', '1', 'y')], conv('c', '2', 'z'), { maxItens: 2, maxMsgs: 100 }).itens.length, 2);
+});
+
+test('archive with forcar: model, effort or account swap saves even with same messages', () => {
+  const itens = [conv('a', '15:00', 'oi', 'olá')];
+  const entrada = { ...conv('a', '15:10', 'oi', 'olá'), modelo: 'claude-code', contaClaude: 'trabalho' };
+  assert.equal(arquivar(itens, entrada, max).mudou, false);
+  const r = arquivar(itens, entrada, { ...max, forcar: true });
+  assert.equal(r.mudou, true);
+  assert.equal(r.itens[0].modelo, 'claude-code');
+  assert.equal(r.itens[0].contaClaude, 'trabalho');
+});
+
+test('escolhasDoAndamento: only valid enters adopted conversation', () => {
+  assert.deepEqual(escolhasDoAndamento({ modelo: 'claude-code', esforco: 'max', conta: 'trabalho', projeto: 'obra' }), { modelo: 'claude-code', esforco: 'max', contaClaude: 'trabalho', projeto: 'obra' });
+  assert.deepEqual(escolhasDoAndamento({ modelo: 'claude-code:haiku' }), { modelo: 'claude-code:haiku' }, 'a versão do Claude volta com a página');
+  assert.deepEqual(escolhasDoAndamento({ modelo: 'x y', esforco: 3, conta: 'Trabalho!', projeto: '../fora' }), {});
+  assert.deepEqual(escolhasDoAndamento({}), {});
+  assert.deepEqual(escolhasDoAndamento(null), {});
+});
+
+test('escolhasGuardadas: local choice only for same conversation and if newer than database', () => {
+  const guardadas = { id: 'a', em: Date.parse('2026-12-07T10:00:00Z'), modelo: 'claude-code', esforco: 'max', conta: 'trabalho', projeto: 'obra' };
+  const esperado = { modelo: 'claude-code', esforco: 'max', contaClaude: 'trabalho', projeto: 'obra' };
+  // Conversation not yet in database (without `quando`): counts.
+  assert.deepEqual(escolhasGuardadas(guardadas, 'a'), esperado);
+  assert.deepEqual(escolhasGuardadas(guardadas, 'a', '2026-12-07T09:59:00Z'), esperado);
+  // Database changed later (another message, another device): database counts.
+  assert.deepEqual(escolhasGuardadas(guardadas, 'a', '2026-12-07T10:01:00Z'), {});
+  assert.deepEqual(escolhasGuardadas(guardadas, 'b'), {});
+  assert.deepEqual(escolhasGuardadas(null, 'a'), {});
+  assert.deepEqual(escolhasGuardadas({ id: 'a', em: 'ontem', modelo: 'claude-code' }, 'a'), {});
+  // Invalid field stays out; null too (account "not pinned" does not erase database one).
+  assert.deepEqual(escolhasGuardadas({ id: 'a', em: 1, modelo: 'claude-code', conta: null, projeto: '' }, 'a'), { modelo: 'claude-code' });
+});

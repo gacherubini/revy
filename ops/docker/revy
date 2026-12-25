@@ -1,4 +1,4 @@
 #!/bin/sh
 # `entrar` belongs to root, and root runs nothing from /app, which agents can change.
-if [ "$1" = entrar ]; then shift; exec node /var/lib/revy/entrar.mjs "$@"; fi
-exec node /app/ops/docker/entrada.mjs "$@"
+if [ "$1" = entrar ]; then shift; exec node /var/lib/revy/signin.mjs "$@"; fi
+exec node /app/ops/docker/entrypoint.mjs "$@"

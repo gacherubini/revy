@@ -2,9 +2,9 @@
 // from a review it published and from what it reads on GitHub itself; the model has no tool for either. When the button is pressed
 // everything is read again, and the engine carries it out with the server's own GitHub login (owner.mjs).
 import { randomBytes } from "node:crypto";
-import { idDaEntrada, pessoaDaEntrada } from "../agente/agentes.mjs";
-import { decidir, engineRequests, isEngineRequest, lerAprovacao } from "../aprovacao/aprovacao.mjs";
-import { tx } from "../comum/texto.mjs";
+import { idDaEntrada, pessoaDaEntrada } from "../agent/agents.mjs";
+import { decidir, engineRequests, isEngineRequest, lerAprovacao } from "../approval/approval.mjs";
+import { tx } from "../common/text.mjs";
 import { oneLine } from "./notices.mjs";
 
 export const VALID_MS = 7 * 24 * 3600_000;
@@ -16,7 +16,7 @@ const LOCKFILES = ["package-lock.json", "npm-shrinkwrap.json", "yarn.lock", "pnp
 const SENSITIVE = [
   // The dashboard, except what only changes how it looks and its tests.
   /(^|\/)site\/(?!.*\.(css|svg|png|jpe?g|webp|gif|ico|woff2?|md|test\.mjs)$)/i,
-  /(^|\/)(\.github|ops|modelos|entrar|vendor|desktop|docker|skills[^/]*)\//i,
+  /(^|\/)(\.github|ops|templates|signin|vendor|desktop|docker|skills[^/]*)\//i,
   new RegExp(`(^|/)(package\\.json|${LOCKFILES.join("|").replaceAll(".", "\\.")}|\\.npmrc|\\.gitattributes|agents\\.md|claude\\.md)$`, "i"),
   /(^|\/)(dockerfile[^/]*|[^/]+\.dockerfile|\.dockerignore|(docker-)?compose[^/]*\.ya?ml)$/i,
 ];

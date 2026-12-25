@@ -8,10 +8,10 @@
   "main": "main.mjs",
   "scripts": {
     "start": "electron .",
-    "test": "node --test logica.test.mjs textos.test.mjs progresso.test.mjs atualizacao.test.mjs atualizacao-mac.test.mjs local/logica-local.test.mjs local/supervisor.test.mjs local/sessao.test.mjs local/modo-local.test.mjs local/banco.test.mjs local/tarefa.test.mjs local/openclaw-pronto.test.mjs local/desenvolvedor.test.mjs local/progresso-npm.test.mjs local/mac.test.mjs google.test.mjs macho.test.mjs de-fora.test.mjs",
-    "recursos": "node recursos.mjs",
-    "windows": "node recursos.mjs && electron-builder --win",
-    "mac": "node recursos.mjs && electron-builder --mac"
+    "test": "node --test logic.test.mjs texts.test.mjs progress.test.mjs update.test.mjs update-mac.test.mjs local/local-logic.test.mjs local/supervisor.test.mjs local/session.test.mjs local/local-mode.test.mjs local/database.test.mjs local/task.test.mjs local/openclaw-prebuilt.test.mjs local/developer.test.mjs local/progress-npm.test.mjs local/mac.test.mjs google.test.mjs macho.test.mjs third-party.test.mjs",
+    "recursos": "node resources.mjs",
+    "windows": "node resources.mjs && electron-builder --win",
+    "mac": "node resources.mjs && electron-builder --mac"
   },
   "devDependencies": {
     "@embedded-postgres/windows-x64": "16.16.0-beta.19",
@@ -27,20 +27,20 @@
     },
     "files": [
       "main.mjs",
-      "logica.mjs",
+      "logic.mjs",
       "google.mjs",
       "preload.cjs",
-      "icone.png",
-      "atualizacao.mjs",
-      "atualizacao-mac.mjs",
-      "paginas/**",
+      "icon.png",
+      "update.mjs",
+      "update-mac.mjs",
+      "pages/**",
       "local/**",
       "!local/**/*.test.mjs",
       "package.json"
     ],
     "win": {
       "target": "nsis",
-      "icon": "icone.png"
+      "icon": "icon.png"
     },
     "nsis": {
       "oneClick": true,
@@ -59,7 +59,7 @@
         }
       ],
       "artifactName": "Revy-${version}-${arch}-mac.${ext}",
-      "icon": "icone.png",
+      "icon": "icon.png",
       "category": "public.app-category.productivity",
       "identity": "-",
       "extendInfo": {
@@ -73,7 +73,7 @@
       "title": "Revy Agents ${version}"
     },
     "asar": false,
-    "afterPack": "./depois-de-empacotar.cjs",
+    "afterPack": "./after-pack.cjs",
     "publish": [
       {
         "provider": "github",

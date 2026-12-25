@@ -31,7 +31,7 @@ the feature that needs them is used:
 Google only returns people to an address registered in advance, so "Continue with Google" passes through `entrar.revyapp.com.br`, which
 hands the answer to your dashboard. That address stores nothing and keeps no logs. It leaves one cookie in your browser, with a
 summary of the dashboards you already confirmed. It runs on Cloudflare. You can sign in with a password instead, or
-[run your own address](entrar/README.md).
+[run your own address](signin/README.md).
 
 Some optional parts reach other public services only when you use them: the sales agent looks for photos on Unsplash and Pexels,
 and the connections screen searches the public MCP registry and loads logos of apps. Installing also downloads packages from npm
@@ -53,7 +53,7 @@ In a company, tell people that you use AI agents and follow the law that applies
 Everything is on your machine, so you can read, copy or delete it at any time. To erase it all:
 
 - **Docker:** `docker compose down -v` in Revy's folder.
-- **Installed on the computer:** `node ops/operacao/instalar.mjs --desinstalar --apagar-dados`.
+- **Installed on the computer:** `node ops/operations/install.mjs --desinstalar --apagar-dados`.
 - **Desktop app:** uninstall it in the system's settings, then delete the workspace folder you chose and the app's data folder
   (`%APPDATA%\Revy` on Windows, `~/Library/Application Support/Revy` on Mac).
 

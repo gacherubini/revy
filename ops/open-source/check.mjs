@@ -1,6 +1,6 @@
 // What a message must pass before it can go to GitHub: nothing private, nobody called who isn't in the thread, and no way out of the
 // project. GitHub's Markdown has many corners, so what is ambiguous is refused, with the reason, and the model writes it again.
-import { mascarar } from "../comum/mascara.mjs";
+import { mascarar } from "../common/mask.mjs";
 
 const NOT_A_PERSON = /^git@github\.com$|@(?:users\.noreply\.github\.com|(?:[\w-]+\.)*(?:example\.(?:com|org|net)|invalid|test|localhost))$/i;
 const CODE = "\uFFFC";

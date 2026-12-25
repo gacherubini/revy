@@ -1,15 +1,15 @@
 // skills.mjs: skills-contrato + skills-checagem + skills-log + skills-resultado + skills-semanal.
-import { chamarRevisor } from "./scripts-checagem.mjs";
+import { chamarRevisor } from "./scripts-check.mjs";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { fraseEm, idiomaDoDono } from "../comum/texto.mjs";
-import { gravarAtomico } from "../comum/util.mjs";
-import { acharSegredos } from "../empresa/git-sync.mjs";
+import { fraseEm, idiomaDoDono } from "../common/text.mjs";
+import { gravarAtomico } from "../common/util.mjs";
+import { acharSegredos } from "../company/git-sync.mjs";
 import { NOME_SKILL } from "./scripts.mjs";
-import { origemDaSkill } from "./skills-do-motor.mjs";
+import { origemDaSkill } from "./engine-skills.mjs";
 import { spawn } from "node:child_process";
-import { ambienteComRaizes, scriptDoMotor } from "../comum/raizes.mjs";
-import { noFuso } from "../comum/fuso.mjs";
+import { ambienteComRaizes, scriptDoMotor } from "../common/roots.mjs";
+import { noFuso } from "../common/timezone.mjs";
 
 // ---- skills-contrato ----
 // Quality contract of a skill, without touching disk. Used before the
@@ -319,7 +319,7 @@ export function precisaRodar(raiz, agora = Date.now()) {
 export function disparar(raiz, { agora = Date.now(), iniciar = spawn, env = process.env } = {}) {
   if (!precisaRodar(raiz, agora)) return null;
   if (env.BRAIN_SKILLS_GATEWAY === "0") return null;
-  const filho = iniciar(process.execPath, [scriptDoMotor("ops/skills/skills-qualidade.mjs"), "--todas"], {
+  const filho = iniciar(process.execPath, [scriptDoMotor("ops/skills/skills-quality.mjs"), "--todas"], {
     cwd: raiz,
     detached: true,
     stdio: "ignore",

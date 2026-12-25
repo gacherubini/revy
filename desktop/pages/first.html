@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'">
+<title>Revy Agents</title>
+<link rel="stylesheet" href="pages.css">
+</head>
+<body>
+<fieldset class="idioma">
+  <legend class="so-leitor">Idioma</legend>
+  <label lang="en"><input type="radio" name="idioma" value="en"><span>English</span></label>
+  <label lang="pt-BR"><input type="radio" name="idioma" value="pt"><span>Português</span></label>
+</fieldset>
+<main>
+  <img src="../icon.png" alt="" width="56" height="56">
+  <h1>Onde está o seu Revy Agents?</h1>
+  <p>Cole o endereço do seu painel, o mesmo que você abre no navegador.</p>
+  <form id="form">
+    <input id="endereco" type="text" inputmode="url" autocomplete="url" spellcheck="false" placeholder="painel.suaempresa.com.br" autofocus required>
+    <button type="submit">Abrir</button>
+  </form>
+  <p id="erro" role="alert"></p>
+</main>
+<script src="texts.js"></script>
+<script src="language.js"></script>
+<script src="first.js"></script>
+</body>
+</html>

@@ -1,8 +1,8 @@
 // The simple notice: who, what and the link, one per thread. Everything in it was written by a stranger.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { lerBlocos } from "../../site/publico/blocos.mjs";
-import { extrairMedia, pedacosInline, separarFontes } from "../../site/publico/markdown.mjs";
+import { lerBlocos } from "../../site/public/blocks.mjs";
+import { extrairMedia, pedacosInline, separarFontes } from "../../site/public/markdown.mjs";
 import { burstNotice, failureNotice, noticesOf, roundText } from "./notices.mjs";
 
 const URL5 = "https://github.com/dono/projeto/pull/5";

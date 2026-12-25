@@ -1,8 +1,8 @@
 // The two buttons, end to end on a real Postgres. GitHub, what acts on it and the notices are fakes that record what was asked.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { decidir, engineRequests, registroEmMemoria } from "../aprovacao/aprovacao.mjs";
-import { semBanco } from "../testes/banco-teste.mjs";
+import { decidir, engineRequests, registroEmMemoria } from "../approval/approval.mjs";
+import { semBanco } from "../tests/database-fixture.mjs";
 import { createRequests, highlightsOf, VALID_MS } from "./requests.mjs";
 import { createStore } from "./store.mjs";
 import { sharedDatabase } from "./testing/database.mjs";
@@ -197,8 +197,8 @@ test("runs released by hand on GitHub take the request away", db, async () => {
 
 test("files that change how the server or the agents run are highlighted, also when renamed out of there", () => {
   const sensitive = [".github/workflows/t.yml", "package.json", "site/package.json", "package-lock.json", "yarn.lock", "pnpm-lock.yaml", "ops/x.mjs", "Dockerfile", "docker-compose.yml", ".dockerignore", "docker/a.sh",
-    "Skills/a/SKILL.md", "Skills-en/a.md", "AGENTS.md", "site/CLAUDE.md", "vendor/x.js", "desktop/main.js", "site/servidor/server.mjs", "site/publico/conversa.js", "modelos/workspace/RULES.md", "entrar/a.mjs", ".npmrc", ".gitattributes"];
-  const plain = ["src/a.js", "docs/ops.md", "site/packages.md", "my-desktop.css", "README.md", "site/publico/equipe.css", "site/servidor/equipe.test.mjs", "website/a.js"];
+    "Skills/a/SKILL.md", "Skills-en/a.md", "AGENTS.md", "site/CLAUDE.md", "vendor/x.js", "desktop/main.js", "site/server/server.mjs", "site/public/conversation.js", "templates/workspace/RULES.md", "signin/a.mjs", ".npmrc", ".gitattributes"];
+  const plain = ["src/a.js", "docs/ops.md", "site/packages.md", "my-desktop.css", "README.md", "site/public/team.css", "site/server/equipe.test.mjs", "website/a.js"];
   assert.deepEqual(highlightsOf([...sensitive, ...plain].map((path) => ({ path }))), sensitive);
   assert.deepEqual(highlightsOf([{ path: "src/x.js", previousPath: "ops/x.mjs" }]), ["ops/x.mjs"]);
 });

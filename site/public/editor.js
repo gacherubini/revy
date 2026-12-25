@@ -1,0 +1,223 @@
+import { locale, tx } from './language.mjs';
+import { diferenca } from '/diff.mjs';
+import { decimal, rotuloDoDiff } from './numbers.mjs';
+import { semJson } from './reply.mjs';
+import { mostrarAviso } from './toast.mjs';
+
+const $ = id => document.getElementById(id);
+const skill = new URL(location.href).searchParams.get('skill');
+const arquivos = new Map();
+let nome, csrf, modo = 'markdown', trabalhando = false;
+let linhas = [], exibidas = 0, renderPendente;
+const atual = () => arquivos.get(nome);
+const tamanho = conteudo => new TextEncoder().encode(conteudo).length;
+const modificado = a => a && a.conteudo !== a.salvo;
+const FRONTMATTER = /^(---\r?\n)([\s\S]*?)(\r?\n---)/;
+function elemento(tag, texto, classe) {
+  const n = document.createElement(tag);
+  if (texto !== undefined) n.textContent = texto;
+  if (classe) n.className = classe;
+  return n;
+}
+// Claude default account: the header select only shows with the accounts module on.
+function contaDaSkill(texto) {
+  return FRONTMATTER.exec(texto ?? '')?.[2].match(/^conta-claude:\s*(.*)$/m)?.[1].replace(/^["']|["']$/g, '').trim() ?? '';
+}
+function comConta(texto, conta) {
+  const m = FRONTMATTER.exec(texto ?? '');
+  if (!m) return texto;
+  const eol = m[1].includes('\r\n') ? '\r\n' : '\n';
+  const linhas = m[2].split(/\r?\n/).filter(l => !/^conta-claude:/.test(l));
+  if (conta) linhas.push(`conta-claude: ${conta}`);
+  return m[1] + linhas.join(eol) + m[3] + texto.slice(m[0].length);
+}
+function sincronizarConta() {
+  const a = arquivos.get('SKILL.md');
+  if ($('conta-caixa').hidden || !a) return;
+  $('conta-claude').value = contaDaSkill(a.conteudo);
+}
+function contasNoCabecalho(lista) {
+  if (!lista) return;
+  const sem = elemento('option', tx('Sem padrão')); sem.value = '';
+  $('conta-claude').replaceChildren(sem, ...lista.contas.map(c => {
+    const o = elemento('option', c.nome); o.value = c.nome; return o;
+  }));
+  $('conta-caixa').hidden = false;
+  sincronizarConta();
+}
+// The top strip says what is in progress and the problems; "it worked" goes in the notice (toast).
+function avisar(texto, problema = false) {
+  $('mensagem-status').textContent = texto;
+  $('mensagem-status').classList.toggle('problem', problema);
+  $('mensagem-status').hidden = !texto;
+}
+function pronto(texto) { avisar(''); mostrarAviso(texto); }
+async function api(url, dados, signal) {
+  const resposta = await fetch(url, dados ? {
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Painel-CSRF': csrf },
+    body: JSON.stringify(dados), signal,
+  } : { cache: 'no-store' });
+  let resultado;
+  try { resultado = await resposta.json(); } catch { throw new Error(semJson(resposta.status)); }
+  if (!resposta.ok) { const erro = new Error(resultado.erro || tx('Não foi possível concluir. Tente novamente.')); erro.status = resposta.status; throw erro; }
+  return resultado;
+}
+function controles() {
+  const a = atual(), alterado = modificado(a), excedeu = a && tamanho(a.conteudo) > 32768;
+  $('salvar').disabled = trabalhando || !alterado || excedeu || a.conflito;
+  $('conta-claude').disabled = trabalhando;
+  $('texto-md').disabled = trabalhando || !a;
+  for (const b of $('arquivos').querySelectorAll('button')) {
+    b.disabled = trabalhando;
+    b.classList.toggle('modified', modificado(arquivos.get(b.dataset.nome)));
+  }
+  $('estado-rascunho').textContent = a?.conflito ? tx('Versão mudou no disco') : excedeu ? tx('Acima do limite de 32 KB') : alterado ? tx('Rascunho não salvo') : a ? tx('Arquivo salvo') : tx('Leitura indisponível');
+  $('tamanho-md').textContent = a ? tx`${decimal(tamanho(a.conteudo) / 1024, 1, 1)} / 32 KB` : '';
+  $('tamanho-md').classList.toggle('over-limit', Boolean(excedeu));
+  $('conflito').hidden = !a?.conflito;
+}
+function maisLinhas() {
+  const fragmento = document.createDocumentFragment();
+  for (const l of linhas.slice(exibidas, exibidas + 1000)) {
+    const tr = elemento('tr', undefined, l.tipo);
+    const marca = l.tipo === 'adicionada' ? '+' : l.tipo === 'removida' ? '−' : '';
+    const sinal = elemento('td', marca); sinal.setAttribute('aria-label', { adicionada: tx('Linha adicionada'), removida: tx('Linha removida'), igual: tx('Linha mantida') }[l.tipo]);
+    const texto = elemento('td', l.texto);
+    if (l.semQuebra) texto.append(elemento('span', tx('Sem quebra de linha ao final'), 'newline-note'));
+    tr.append(elemento('td', l.antes ?? ''), elemento('td', l.depois ?? ''), sinal, texto); fragmento.append(tr);
+  }
+  $('linhas-diff').append(fragmento); exibidas = Math.min(linhas.length, exibidas + 1000);
+  $('mais-linhas').hidden = exibidas >= linhas.length;
+  $('mais-linhas').textContent = tx`Carregar mais linhas (${exibidas} de ${linhas.length})`;
+}
+function documento() {
+  const a = atual(); if (!a) return;
+  linhas = diferenca(a.salvo, a.conteudo);
+  const inclusoes = linhas.filter(l => l.tipo === 'adicionada').length;
+  const remocoes = linhas.filter(l => l.tipo === 'removida').length;
+  $('contagem-diff').children[0].textContent = `+${inclusoes}`;
+  $('contagem-diff').children[1].textContent = `−${remocoes}`;
+  $('contagem-diff').setAttribute('aria-label', rotuloDoDiff(inclusoes, remocoes));
+  $('contagem-diff').hidden = !inclusoes && !remocoes; // "+0 −0" in green and red would be color without state
+  $('markdown').textContent = a.conteudo || tx('Arquivo vazio.');
+  if ($('texto-md').value !== a.conteudo) $('texto-md').value = a.conteudo;
+  // The file name, without the folder: the path in the brain is the installer's concern.
+  $('arquivo-caminho').textContent = nome;
+  $('diff-vazio').hidden = modificado(a);
+  $('linhas-diff').replaceChildren(); exibidas = 0;
+  $('comparacao').querySelector('table').hidden = !modificado(a);
+  if (modificado(a)) maisLinhas(); else $('mais-linhas').hidden = true;
+  sincronizarConta();
+  controles();
+}
+function visualizar(proximo) {
+  modo = proximo;
+  for (const [id, m] of [['leitura', 'markdown'], ['comparacao', 'diff'], ['edicao', 'editar']]) $(id).hidden = modo !== m;
+  for (const [id, m] of [['ver-markdown', 'markdown'], ['ver-diff', 'diff'], ['ver-editar', 'editar']]) $(id).setAttribute('aria-pressed', String(modo === m));
+  if (modo === 'editar') $('texto-md').focus();
+}
+function escolher(proximo) {
+  nome = proximo;
+  for (const b of $('arquivos').children) b.setAttribute('aria-pressed', String(b.dataset.nome === nome));
+  documento(); avisar('');
+}
+const data = iso => new Date(iso).toLocaleDateString(locale, { day: '2-digit', month: '2-digit' });
+// Scripts declared in SKILL.md. A level 3 one shows who approved this version, the keys and the Revoke button.
+function scripts(lista = []) {
+  $('scripts').hidden = !lista.length;
+  $('lista-scripts').replaceChildren(...lista.map(s => {
+    const li = elemento('li'), info = elemento('div');
+    info.append(elemento('strong', s.acao), tx` · nível ${s.nivel}${s.nivel === 3 ? tx(' · roda na máquina') : ''}`);
+    const linha = t => info.append(elemento('span', t, 'detalhe'));
+    if (s.erro) { info.append(elemento('span', s.erro, 'detalhe barrado')); li.append(info); return li; }
+    if (s.tools?.length) linha(tx`Tools: ${s.tools.join(', ')}`);
+    if (s.nivel === 3) {
+      linha(tx`Chaves do .env: ${s.chaves.length ? s.chaves.join(', ') : tx('nenhuma')}`);
+      if (s.bloqueio) info.append(elemento('span', tx`Não roda: ${s.bloqueio}`, 'detalhe barrado'));
+      else {
+        linha(tx`Aprovado por ${s.aprovacao.por.map(a => '@' + a.por).join(tx(' e '))} em ${data(s.aprovacao.em)} · versão ${s.versao.slice(0, 8)}`);
+        linha(s.passaSozinho ? tx('Passa sem perguntar') : tx`Pede sim a cada execução: ${s.aprovadas} de 5`);
+      }
+    }
+    li.append(info);
+    if (s.nivel === 3 && !s.revogado && !s.bloqueio) {
+      const b = elemento('button', tx('Revogar'));
+      b.addEventListener('click', async () => {
+        if (b.dataset.confirmar !== '1') { b.dataset.confirmar = '1'; b.textContent = tx('Confirmar revogação'); return; }
+        b.disabled = true;
+        try { const r = await api('/api/skills/revogar-script', { skill, acao: s.acao }); scripts(r.scripts); pronto(tx`Script ${s.acao} revogado. Ele só volta a rodar com uma nova proposta aprovada.`); }
+        catch (e) { b.disabled = false; avisar(e.message, true); }
+      });
+      li.append(b);
+    }
+    return li;
+  }));
+}
+async function abrir() {
+  try {
+    if (!skill) throw new Error(tx('Escolha uma skill no painel para abrir o editor.'));
+    const dados = await api(`/api/skills?skill=${encodeURIComponent(skill)}`);
+    csrf = dados.csrf;
+    // The name for the owner: the "# " of SKILL.md, or the slug in words (tituloDaSkill in site/server/skills.mjs).
+    const titulo = dados.titulo || dados.skill;
+    $('nome-skill').textContent = titulo;
+    scripts(dados.scripts);
+    document.title = tx`${titulo} · Editor de skill · Revy Agents`;
+    $('arquivos').replaceChildren();
+    for (const arquivo of dados.arquivos) {
+      arquivos.set(arquivo.nome, { ...arquivo, salvo: arquivo.conteudo, conflito: false });
+      const b = elemento('button', arquivo.nome); b.dataset.nome = arquivo.nome;
+      b.addEventListener('click', () => escolher(arquivo.nome)); $('arquivos').append(b);
+    }
+    if (!arquivos.size) throw new Error(tx('Esta skill não tem arquivos Markdown disponíveis.'));
+    contasNoCabecalho(dados.contasClaude);
+    escolher(arquivos.has('SKILL.md') ? 'SKILL.md' : arquivos.keys().next().value);
+  } catch (e) { $('nome-skill').textContent = skill || tx('Skill não selecionada'); avisar(e.message, true); controles(); }
+}
+async function salvar() {
+  const a = atual(); if (trabalhando || !modificado(a)) return;
+  trabalhando = true; controles(); avisar(tx('Salvando alterações…'));
+  try {
+    const salvo = await api('/api/skills/salvar', { skill, nome, conteudo: a.conteudo, revisao: a.revisao });
+    a.salvo = salvo.conteudo; a.conteudo = salvo.conteudo; a.revisao = salvo.revisao;
+    documento(); pronto(tx('Alterações salvas na skill.'));
+  } catch (e) { if (e.status === 409) a.conflito = true; avisar(e.message, true); }
+  finally { trabalhando = false; controles(); }
+}
+$('salvar').addEventListener('click', salvar);
+// Switching the account writes only the frontmatter to disk; the local draft gets the same line.
+$('conta-claude').addEventListener('change', async () => {
+  if (trabalhando) return;
+  const conta = $('conta-claude').value || null;
+  trabalhando = true; controles(); avisar(tx('Gravando a conta do Claude…'));
+  try {
+    await api('/api/skills/conta', { skill, conta });
+    const a = arquivos.get('SKILL.md');
+    if (a) { a.salvo = comConta(a.salvo, conta); a.conteudo = comConta(a.conteudo, conta); }
+    const dados = await api(`/api/skills?skill=${encodeURIComponent(skill)}`);
+    const fresco = dados.arquivos.find(x => x.nome === 'SKILL.md');
+    if (a && fresco) a.revisao = fresco.revisao;
+    documento();
+    pronto(conta ? tx`Conta do Claude: ${conta}.` : tx('Skill sem conta padrão do Claude.'));
+  } catch (e) { avisar(e.message, true); sincronizarConta(); }
+  finally { trabalhando = false; controles(); }
+});
+$('mais-linhas').addEventListener('click', maisLinhas);
+for (const [id, m] of [['ver-markdown', 'markdown'], ['ver-diff', 'diff'], ['ver-editar', 'editar']]) $(id).addEventListener('click', () => visualizar(m));
+$('texto-md').addEventListener('input', () => {
+  atual().conteudo = $('texto-md').value; controles();
+  clearTimeout(renderPendente); renderPendente = setTimeout(documento, 160);
+});
+$('comparar-atual').addEventListener('click', async () => {
+  trabalhando = true; controles();
+  try {
+    const dados = await api(`/api/skills?skill=${encodeURIComponent(skill)}`);
+    const arquivo = dados.arquivos.find(a => a.nome === nome);
+    if (!arquivo) throw new Error(tx('O arquivo não está mais disponível. Copie seu rascunho antes de fechar esta aba.'));
+    csrf = dados.csrf; atual().salvo = arquivo.conteudo; atual().revisao = arquivo.revisao; atual().conflito = false;
+    documento(); visualizar('diff'); avisar(tx('Comparando seu rascunho com a versão atual. Confira antes de salvar.'));
+  } catch (e) { avisar(e.message, true); }
+  finally { trabalhando = false; controles(); }
+});
+window.addEventListener('beforeunload', e => { if ([...arquivos.values()].some(modificado)) { e.preventDefault(); e.returnValue = ''; } });
+abrir();

@@ -44,7 +44,7 @@ img{display:block}[hidden]{display:none!important}
 .elenco button:hover{transform:translateY(-8px)}
 .elenco .pula{animation:pula .5s}
 @keyframes pula{35%{transform:translateY(-26px) rotate(-4deg)}70%{transform:translateY(0) scale(1.05,.94)}}
-/* The window copies the dashboard (site/publico/conversa.css): bar with history below the agent, person speech in black, balloon in agent
+/* The window copies the dashboard (site/public/conversation.css): bar with history below the agent, person speech in black, balloon in agent
    color, steps on one line, amber card on request and model inside field. All in center starts and ends on the same column (--col). */
 .janela{--col:clamp(16px,3vw,40px);position:relative;display:grid;grid-template:minmax(0,1fr)/252px minmax(0,1fr);height:704px;background:#fafafa;border-radius:var(--raio);overflow:hidden;box-shadow:0 34px 70px -34px rgb(0 0 0/.5);text-align:left;font-size:15.5px}
 .lado{border-right:1px solid var(--linha);padding:16px 12px 12px;display:flex;flex-direction:column;overflow-y:auto;scrollbar-width:none}
