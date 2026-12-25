@@ -1378,6 +1378,7 @@ export default {
   "Criar um agente": "Create an agent",
   "Não deu para carregar a equipe.": "Couldn't load the team.",
   "Nada esperando por você.": "Nothing waiting for you.",
+  "Tudo em dia": "All caught up",
   "Aprovar spec": "Approve spec",
   "Responder pergunta": "Answer question",
   "Travou": "Stuck",

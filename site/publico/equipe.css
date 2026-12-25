@@ -71,20 +71,38 @@
 .eq-lista>li:last-child{border-bottom-left-radius:20px;border-bottom-right-radius:20px}
 .eq-lista>li+li{box-shadow:inset 0 1px 0 var(--line)}
 
-/* Esperando você: um painel só, um pedido embaixo do outro; muito pedido rola dentro. Sem pedido, uma frase da altura da Revy. */
+/* Esperando você: um painel só, um pedido embaixo do outro; muito pedido rola dentro. Sem pedido, o desenho de tudo em dia (.sky). */
 .lado-espera{grid-area:espera;align-self:start;display:flex;flex-direction:column;min-width:0;max-height:max(420px,calc(100dvh - 130px));overflow:hidden;border-radius:20px;background:var(--sup);box-shadow:var(--fio)}
 .espera-cab{flex:none;display:flex;align-items:center;gap:10px;padding:18px 18px 0}
 .casa .espera-cab h2{font:700 18px/24px Sora,sans-serif;letter-spacing:-.03em}
 .espera{flex:1;min-height:0;overflow-y:auto;padding:0 18px 6px}
-.quieto.lado-espera{justify-content:center;height:100px}
+.quieto.lado-espera{height:360px}
 .quieto .espera-cab{padding:0}
 .quieto .espera-cab h2{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-.quieto .espera{flex:none;padding:0 20px}
-.espera :is(.vazio,.osso-tela){display:flex;align-items:center;gap:12px;padding:0;line-height:1.4}
-.casa .espera .vazio .nada{color:var(--ink);font-size:16px;font-weight:650}
-.vazio-ico,.espera .osso.redondo{flex:none;display:grid;place-items:center;width:28px;height:28px;border-radius:50%}
-.vazio-ico{background:var(--hover);color:var(--ink)}
-.vazio-ico svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.quieto .espera{display:flex;flex-direction:column;justify-content:center;padding:0;overflow:hidden}
+.espera .osso-tela{display:flex;align-items:center;gap:12px;padding:0 20px;line-height:1.4}
+.espera .osso.redondo{flex:none;width:28px;height:28px;border-radius:50%}
+/* Tudo em dia: o desenho tem as cores dele nos dois temas. O sol ou a lua ficam na luz da mão da Revy, que no
+   team-all-caught-up.webp está em 39,17% da largura e 48,16% da altura. */
+.sky{position:relative;flex:1;isolation:isolate;overflow:hidden;background:var(--sky);--orb-size:152px;--halo:28px;--halo-far:66px}
+.sky[data-part=morning]{--sky:#ffd3b0;--orb:#fff3c4;--hill-back:#f79a5b;--hill-front:#e96f3c;--word:#0a0a0a}
+.sky[data-part=afternoon]{--sky:#7fc4ff;--orb:#ffe27a;--hill-back:#43b673;--hill-front:#2a9a5c;--word:#0a0a0a}
+.sky[data-part=night]{--sky:#1d2a6b;--orb:#f4f1e4;--hill-back:#3f55b8;--hill-front:#5b74e0;--word:#fff}
+.sky-stars{position:absolute;inset:0;z-index:-3;opacity:0;background:radial-gradient(circle,#fff 0 1.6px,transparent 2.2px) 12px 22px/92px 78px,radial-gradient(circle,#fff 0 1.1px,transparent 1.7px) 50px 60px/118px 96px}
+.sky[data-part=night] .sky-stars{opacity:.8}
+.sky-hill{position:absolute;z-index:-1;border-radius:50%}
+.sky-hill.back{left:-30%;bottom:-108px;width:110%;height:230px;background:var(--hill-back)}
+.sky-hill.front{right:-34%;bottom:-120px;width:140%;height:236px;background:var(--hill-front)}
+.sky-team{position:absolute;left:0;right:0;bottom:86px;width:min(calc(100% - 12px),420px);margin:0 auto}
+.sky-team img{display:block;width:100%;height:auto}
+.sky-orb{position:absolute;z-index:-2;left:39.17%;top:48.16%;width:var(--orb-size);aspect-ratio:1;border-radius:50%;background:var(--orb);translate:-50% -50%;box-shadow:0 0 0 var(--halo) color-mix(in srgb,var(--orb) 22%,transparent),0 0 0 var(--halo-far) color-mix(in srgb,var(--orb) 12%,transparent)}
+.casa .sky .nada{position:absolute;z-index:1;left:0;right:0;bottom:20px;margin:0;color:var(--word);text-align:center;font:700 34px/1.1 Sora,sans-serif;letter-spacing:-.04em}
+@media(prefers-reduced-motion:no-preference){
+  .sky.rise .sky-orb{animation:sky-orb .9s cubic-bezier(.2,.9,.3,1)}
+  .sky.rise img{animation:sky-team .55s .25s cubic-bezier(.2,1.3,.4,1) backwards}
+}
+@keyframes sky-orb{from{translate:-50% 190px}}
+@keyframes sky-team{from{transform:translateY(150px)}}
 /* O pedido: rosto, quem pediu, o que é e os detalhes na mesma margem; os botões na largura toda. */
 .espera .aviso{display:grid;grid-template-columns:44px minmax(0,1fr);gap:0 12px;padding:16px 0 18px}
 .espera .aviso+.aviso{border-top:1px solid var(--line)}
@@ -142,7 +160,12 @@
   .equipe{grid-template-columns:minmax(0,1fr);grid-template-rows:none;grid-template-areas:"topo" "aviso" "revy" "espera" "time"}
   .eq-time{--lh:74px}
   .lado-espera{align-self:auto;max-height:none;margin-top:16px}
-  .quieto.lado-espera{height:64px}
+  .quieto.lado-espera{height:196px}
+  .sky{--orb-size:76px;--halo:14px;--halo-far:32px}
+  .sky-hill.back{bottom:-56px;height:116px}
+  .sky-hill.front{bottom:-62px;height:118px}
+  .sky-team{bottom:42px;width:min(calc(100% - 12px),400px)}
+  .casa .sky .nada{bottom:10px;font-size:26px}
 }
 @container equipe (min-width:641px) and (max-width:860px){.eq-diz{position:static;width:auto;height:auto;clip-path:none}}
 @container equipe (max-width:640px){

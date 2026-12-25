@@ -11,6 +11,7 @@ import { linkSeguro } from '/sino-itens.mjs';
 import { pegarRapido, csrfDaRede } from '/pegar-rapido.mjs';
 import { lerJunto } from '/leitura-junta.mjs';
 import { trabalhandoPorAgente } from '/barra-lista.mjs';
+import { caughtUpScene } from '/caught-up.mjs';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const SO_REVY = [{ id: 'revy', nome: tx('Revy'), personagem: 'revy', faz: tx(FAZ_REVY), contas: [] }];
@@ -71,7 +72,6 @@ const pendentes = (aoAtualizar) => leitura('/api/aprovacoes/pendentes', async (r
 
 // Cards do Desenvolvedor que esperam o dono. Módulo desligado (404), colaborador (403) ou rede fora: nada a mostrar.
 const esperandoCards = (aoAtualizar) => leitura('/api/esteira/esperando', async (r) => (r.ok ? (await r.json()).itens ?? [] : []), [], aoAtualizar);
-const VAZIO = txHtml('<div class="vazio"><span class="vazio-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><p class="nada">Nada esperando por você.</p></div>');
 const FRASE_CARD = { aprovar: tx('Aprovar spec'), pergunta: tx('Responder pergunta'), travou: tx('Travou'), conferir: tx('Conferir no ar'), comentario: tx('Comentário na PR') };
 
 function quando(ms) {
@@ -113,7 +113,7 @@ const [primeira, todas, cards] = await esperarTela(() => Promise.all([
 if (!ja.agentes) ({ lista, falhou } = primeira);
 if (!ja.pendentes) abertas = todas;
 if (!ja.cards) doQuadro = cards;
-let porId, soColaborador;
+let porId, soColaborador, caughtUp;
 // Só o dono cria agente (e configura). Sem nenhum além da Revy, o convite da lista é o botão, e o do topo some.
 function receber() {
   porId = Object.fromEntries(lista.map((a) => [a.id, a]));
@@ -156,7 +156,7 @@ function desenhar() {
     const ir = document.createElement('span'); ir.className = 'ir'; ir.innerHTML = link ? tx`Abrir a tarefa${SETA}` : tx`Abrir conversa${SETA}`;
     q.append(p, ir); a.append(q); return a;
   });
-  espera.innerHTML = abertas.length ? abertas.map((p) => {
+  const pedidosHtml = abertas.length ? abertas.map((p) => {
     const a = porId[dono(p)] ?? { id: 'revy', nome: tx('Agente apagado'), personagem: 'revy' };
     const alheio = Boolean(p.aprovador); // pedido de um colaborador: quem decide é o dono, e ele não abre a conversa do outro (o do agente delegado, `delegado`, também não tem conversa aberta aqui)
     const aguarda = alheio && soColaborador; // o colaborador vê o próprio pedido; decidir daria 403
@@ -177,9 +177,11 @@ function desenhar() {
       return txHtml`<section class="aviso ${cor(a)}" aria-label="Pedido de ${esc(a.nome)}">${avatarHtml(a, 44)}<div class="q"><div class="quem"><strong>${esc(a.nome)}</strong><small>${quando(p.criado)}</small></div><p>${esc(titulo)}</p>${resumo ? `<small class="pedido-resumo">${esc(resumo)}</small>` : ''}${typeof p.review?.explicacao === 'string' && p.review.explicacao.trim() ? `<p class="pedido-explica">${esc(p.review.explicacao)}</p>` : ''}<div class="acoes"><button type="button" class="acao pri" data-ver="${esc(p.id)}">Ver review</button>${github}${ocultos}</div></div></section>`;
     }
     return txHtml`<section class="aviso ${cor(a)}" aria-label="Pedido de ${esc(a.nome)}">${avatarHtml(a, 44)}<div class="q"><div class="quem"><strong>${esc(a.nome)}</strong><small>${quando(p.criado)}</small></div><p>${esc(titulo)}</p>${linhasDoPedido(p).length ? `<dl class="pedido-linhas">${linhasDoPedido(p).map(([r, v]) => `<dt>${esc(r)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>` : ''}${temReview(p) && !aguarda ? txHtml`<button type="button" class="ver-review" data-ver="${esc(p.id)}">Ver review</button>` : ''}<div class="acoes">${acoes}${conversa}</div></div></section>`;
-  }).join('') : (cardsEsperando.length ? '' : VAZIO);
-  espera.append(...cardsEsperando);
+  }).join('') : '';
   const total = abertas.length + cardsEsperando.length, n = document.getElementById('espera-n');
+  if (total) { espera.innerHTML = pedidosHtml; espera.append(...cardsEsperando); }
+  // Nothing to decide: the picture stays in place across redraws, so it is not built or animated again.
+  else { caughtUp ??= caughtUpScene(); if (caughtUp.element.parentNode !== espera) espera.replaceChildren(caughtUp.element); }
   n.hidden = !total; n.textContent = total; n.setAttribute('aria-label', `${total} ${total === 1 ? tx('pedido') : tx('pedidos')}`);
   ladoEspera.classList.toggle('quieto', !total);
   ajustarAvatares();
@@ -221,5 +223,7 @@ async function decidir(b) {
     if (r.navegou) return; // pedido do painel: a conversa decide e o agente retoma lá
     if (!r.ok) return falhou(r.erro || tx('Não foi possível concluir.'));
     abertas = abertas.filter((p) => p.id !== b.dataset.id); desenhar();
+    // Only the answer given here brings the sun or moon up; opening the page does not.
+    if (caughtUp?.element.isConnected) caughtUp.rise();
   } catch { falhou(tx('O painel não respondeu.')); }
 }
