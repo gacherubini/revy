@@ -14,7 +14,7 @@ const { linhaDeGasto, opcoesDaPergunta } = await import('./esteira-conversa.mjs'
 const { perguntaCurta, tokensDaTarefa } = await import('./tarefa-forma.mjs');
 const { marcosDaConversa } = await import('./chat-tarefas.mjs');
 const { comNotas, txDado, txPergunta } = await import('./idioma.mjs');
-const { dinheiro, listaEmTexto, paraEditar, tamanho } = await import('./numeros.mjs');
+const { dinheiro, listaEmTexto, paraEditar, rotuloDasRotinas, rotuloDoDiff, tamanho } = await import('./numeros.mjs');
 const { mil, usd } = await import('./contexto.mjs');
 const { milhares, montarTrace, tempoCurto, tokensDaChamada } = await import('./trace.mjs');
 const { duracao } = await import('./passos.mjs');
@@ -32,6 +32,11 @@ test('números, dinheiro e tamanho saem no formato inglês em toda tela', () => 
   assert.deepEqual(tokensDaTarefa({ entrada: 1_300_000, cacheLido: 40_000, cacheEscrito: 0, saida: 0 }), { novos: '1.3M', relidos: '40k' });
   assert.match(linhaDeGasto({ ms: 60_000, entrada: 1_300_000, cacheLido: 0, cacheEscrito: 0, saida: 0 }, { tecnico: true }), / · 1\.3M tokens/);
   assert.equal(tokensDaChamada({ entrada: 40, cacheLido: 15_000, cacheEscrito: 200, saida: 12 }), '15.2k input (15k from cache), 12 output');
+});
+
+test('os rótulos de leitor de tela saem no singular em inglês quando o número é 1', () => {
+  assert.deepEqual([[0, 0], [1, 1], [2, 2]].map(([a, r]) => rotuloDoDiff(a, r)), ['0 lines added and 0 removed', '1 line added and 1 removed', '2 lines added and 2 removed']);
+  assert.deepEqual([[0, 0], [1, 1], [2, 0]].map(([a, f]) => rotuloDasRotinas(a, f)), ['Ran on 0 days, failed on 0', 'Ran on 1 day, failed on 1', 'Ran on 2 days, failed on 0']);
 });
 
 test('as datas da fila de propostas e da lista de conversas saem na ordem do inglês', async () => {
