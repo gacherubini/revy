@@ -1,18 +1,10 @@
 // The Monitor screen charts, in SVG and without library: columns (replies, failures, spend), line (time) and the card
 // miniature. One blue for data and the dashboard error color; each column is a button, with a single Tab stop and arrows between them.
 import { locale, tx } from './idioma.mjs';
-import { antesDoRegistro, curto, MEDIDAS, nomeDoPonto, nomeInteiro, numero, tempo } from '/monitor-dados.mjs';
+import { antesDoRegistro, curto, MEDIDAS, nomeDoPonto, nomeInteiro, numero, teto, tempo } from '/monitor-dados.mjs';
 import { h, s } from '/monitor-pecas.mjs';
 
 // ---- escala ----
-const REDONDO = [1, 2, 4, 10, 20, 40, 60, 120, 240, 600, 1200, 2400, 3600, 7200, 14400].map((x) => x * 1000);
-// The axis top: a round number whose half is too. A count has no half.
-export function teto(maior, medida) {
-  if (!(maior > 0)) return medida === 'tempo' ? 1000 : medida === 'custo' ? 0.1 : 2;
-  if (medida === 'tempo') return REDONDO.find((x) => x >= maior) ?? Math.ceil(maior / 7.2e6) * 7.2e6;
-  const p = 10 ** Math.floor(Math.log10(maior)), passos = medida === 'custo' ? [1, 2, 5, 10] : p >= 10 ? [1, 2, 3, 4, 5, 6, 8, 10] : [2, 4, 6, 8, 10];
-  return passos.map((x) => x * p).find((x) => x >= maior - p * 1e-9);
-}
 const dolarNoEixo = (v) => new Intl.NumberFormat(locale, { style: 'currency', currency: 'USD', minimumFractionDigits: v < 0.01 ? 3 : 2, trailingZeroDisplay: 'stripIfInteger' }).format(v);
 const noEixo = (v, medida) => (v === 0 ? '0' : medida === 'tempo' ? tempo(v) : medida === 'custo' ? dolarNoEixo(v) : medida === 'tokens' || v >= 10_000 ? curto(v) : numero(v));
 

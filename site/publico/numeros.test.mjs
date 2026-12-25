@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { abreviado, decimal, dinheiro, listaEmTexto, paraEditar, tamanho } from './numeros.mjs';
+import { abreviado, decimal, dinheiro, listaEmTexto, paraEditar, rotuloDasRotinas, rotuloDoDiff, tamanho } from './numeros.mjs';
 
 // Same count in English is in tela-em-ingles.test.mjs.
 test('screen numbers in Portuguese', () => {
@@ -23,4 +23,10 @@ test('no translated screen fixes Brazilian format in number, money or date', () 
     readFileSync(join(import.meta.dirname, f), 'utf8').split('\n').forEach((l, i) => { if (FIXO.test(l)) achados.push(`${f}:${i + 1}`); });
   }
   assert.deepEqual(achados, []);
+});
+
+test('os rótulos de leitor de tela usam o singular quando o número é 1', () => {
+  assert.deepEqual([[0, 0], [1, 1], [2, 2], [1, 2]].map(([a, r]) => rotuloDoDiff(a, r)),
+    ['0 linhas adicionadas e 0 removidas', '1 linha adicionada e 1 removida', '2 linhas adicionadas e 2 removidas', '1 linha adicionada e 2 removidas']);
+  assert.deepEqual([[0, 0], [1, 1], [2, 0]].map(([a, f]) => rotuloDasRotinas(a, f)), ['Rodou em 0 dias, falhou em 0', 'Rodou em 1 dia, falhou em 1', 'Rodou em 2 dias, falhou em 0']);
 });

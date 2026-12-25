@@ -20,7 +20,7 @@ import { cartaoDoEnvio } from "../conexoes/whatsapp-pessoal/envio.mjs";
 import { MAX_TEXTO_COMENTARIO, REVIEW_EM_PAUTA_MS, VALIDADE_REVIEW_MS, eventoDoReview } from "../rotinas/constantes.mjs";
 import { lerEscolha, limpo, responderNoCanal, escolhas as escolhasDoSim } from "./escolha-do-sim.mjs";
 import { SIM } from "../canal/proposta-de-card.mjs";
-import { linhasDoDestino, semSegredo } from "./destinos-do-cartao.mjs";
+import { destroysSomething, linhasDoDestino, semSegredo, touchedItem } from "./destinos-do-cartao.mjs";
 import { noFuso, fuso } from "../comum/fuso.mjs";
 import { locale, noIdiomaDe, tx, txFrase } from "../comum/texto.mjs";
 
@@ -39,6 +39,11 @@ const simVale = (r, agora) => r.estado === "aceito" && agora - (r.retomado ?? r.
 // A decided record stays a week: the card in the dashboard history still shows the outcome.
 export const GUARDA_MS = 7 * 24 * 60 * 60 * 1000;
 export const ID_APROVACAO = /^[a-f0-9]{16}$/;
+
+// Requests the engine creates on its own and carries out itself (ops/open-source/requests.mjs): no model, channel, typed "sim" or
+// autonomy switch decides them, only the owner's button.
+const ENGINE_TYPES = new Set(["merge", "tests"]);
+export const isEngineRequest = (r) => ENGINE_TYPES.has(r?.tipo);
 
 // Button or field words that indicate an effect outside here. When in doubt, ask "yes".
 const ARRISCADO = /\b(envi|send|submit|subm|compr|buy|purchas|checkout|pag(ar|ue|ament)|pay|finaliz|conclu|public|publish|post|apag|exclu|delet|remov|trash|lixeira|confirm|aceit|accept|agree|concord|assin|sign|transfer|place order|pedido|cancel|unsubscribe|descadastr)/i;
@@ -138,6 +143,9 @@ const CAMPOS = [["subject", "Assunto"], ["title", "Título"], ["summary", "Títu
 // (destinos-do-cartao.mjs); of the rest, what fits in 5 lines, and at least 2.
 function detalhesDoMcp(toolName, params, { conta = false } = {}) {
   const saida = [...(conta && params?.conta ? [["Conta", corta(params.conta, 160)]] : []), ...linhasDoDestino(toolName, params)];
+  // What gets deleted always shows. In any other action, the item only fills a card that would say nothing.
+  const item = touchedItem(params), saysNothing = !linhasDoDestino(toolName, params).length && !CAMPOS.some(([campo]) => params?.[campo]);
+  if (item && (saysNothing || destroysSomething(toolName))) saida.push(["Item", item]);
   const teto = Math.max(5, saida.length + 2);
   for (const [campo, rotulo] of CAMPOS) {
     if (saida.length >= teto) break;
@@ -388,6 +396,7 @@ async function vencer(registro, r, agora) {
 const CHAVE_TELEGRAM = /^agent:[a-z0-9_-]+:telegram:direct:\d+$/;
 const CHAVE_WHATSAPP = /^agent:[a-z0-9_-]+:whatsapp:direct:\+\d{10,15}$/;
 export function caminhoDaDecisao(r) {
+  if (isEngineRequest(r)) return "engine";
   if (r.cron || r.tipo === "liberar") return "rotina";
   // Request from an agent called by another (perguntar_ao_agente): the conversation is that of whoever started the chain (Revy or another
   // agent), which the dashboard does not open through the delegation session.
@@ -427,7 +436,7 @@ export function publicaComReview(r) {
     },
   };
 }
-export const publica = (r) => ({ id: r.id, tipo: r.tipo ?? null, agente: agenteDaEntrada(r.agente ?? ""), sessao: r.sessao, chave: chaveExplicita(r.chave), titulo: r.titulo, onde: r.onde, detalhes: r.detalhes, criado: r.criado, expira: r.expira, estado: r.estado, decidido: r.decidido ?? null, rotina: Boolean(r.cron), caminho: caminhoDaDecisao(r), aprovador: r.aprovador ?? null, pessoa: pessoaDaEntrada(r.agente ?? ""), ...(r.sempre === true && { sempre: true }) });
+export const publica = (r) => ({ id: r.id, tipo: r.tipo ?? null, agente: agenteDaEntrada(r.agente ?? ""), sessao: r.sessao, chave: chaveExplicita(r.chave), titulo: r.titulo, onde: r.onde, detalhes: r.detalhes, criado: r.criado, expira: r.expira, estado: r.estado, decidido: r.decidido ?? null, rotina: Boolean(r.cron), caminho: caminhoDaDecisao(r), aprovador: r.aprovador ?? null, pessoa: pessoaDaEntrada(r.agente ?? ""), ...(r.sempre === true && { sempre: true }), ...(isEngineRequest(r) && { pr: { slug: r.pr?.repo, numero: r.pr?.numero } }) });
 // The request as a turn step (ops/agente/passos.mjs, read by the chat in site/publico/passos.mjs): the card is only born from an
 // event with `tipo: "aprovacao"`. The `tipo` of publica() is the request's (review, liberar or null) and comes last.
 export const eventoDaAprovacao = (r) => ({ ...publica(r), tipo: "aprovacao" });
@@ -585,10 +594,12 @@ export async function conferir(registro, chamada, agora = Date.now()) {
 // `evento` (only for an accepted tipo:"review" request): the event of the GitHub submission the owner chose, by the word on Telegram or
 // by the dashboard button. It reaches the request already filtered by the closed list (any other value becomes COMMENT); third-party
 // text never gets here. On other requests and on refusal, it is ignored.
-export async function decidir(registro, { id, agente, pessoa, decisao, evento }, agora = Date.now()) {
+// `button`: only requests.mjs passes it, for an engine request: the owner pressed it in the dashboard.
+export async function decidir(registro, { id, agente, pessoa, decisao, evento, button = false }, agora = Date.now()) {
   if (decisao !== "aceitar" && decisao !== "recusar") return { erro: "Decisão inválida." };
   let r = await lerAprovacao(registro, id);
   if (!r) return { erro: "Pedido não encontrado." };
+  if (isEngineRequest(r) && !(button && pessoa !== undefined)) return { erro: "Este pedido só se decide nos botões do painel." };
   if (r.aprovador) {
     // Team member request: only the approver decides, in the dashboard. The requester and the channel are told whose turn it is.
     if (pessoa !== r.aprovador) return pessoa === pessoaDaEntrada(r.agente ?? "") || (pessoa === undefined && agente === r.agente) ? { erro: `Quem aprova é o ${r.aprovador}.` } : { erro: "Pedido não encontrado." };
@@ -602,6 +613,8 @@ export async function decidir(registro, { id, agente, pessoa, decisao, evento },
   return respondido((await registro.ler(id)) ?? r);
 }
 
+/** Every engine request still on record, the expired ones already marked. */
+export const engineRequests = async (registro, agora = Date.now()) => (await todas(registro, agora)).filter(isEngineRequest);
 export const todasDoAgente = async (registro, agente, agora = Date.now()) => (await todas(registro, agora)).filter((r) => r.agente === agente);
 // WhatsApp conversation in the dashboard: the request does not carry its id (the session is OpenClaw's), so the window applies.
 // It runs from 60 s before the conversation to the start of the next one from the same number (without a next, it has no end).
@@ -660,7 +673,7 @@ export async function marcarPerguntado(registro, id, agora = Date.now()) {
 export async function alvoDoSim(registro, agente, chave, agora = Date.now(), texto = null) {
   const pessoa = pessoaDaEntrada(agente ?? "");
   // The review request (event routine) is only decided by escolha-do-sim's "send" (4.2): never by this generic path.
-  const abertos = (await todas(registro, agora)).filter((r) => r.estado === "pendente" && !r.aprovador && r.tipo !== "review");
+  const abertos = (await todas(registro, agora)).filter((r) => r.estado === "pendente" && !r.aprovador && r.tipo !== "review" && !isEngineRequest(r));
   const daConversa = abertos.filter((r) => (r.agente === agente && r.chave === chave) || (r.conversa && r.conversa === chave && pessoaDaEntrada(r.agente ?? "") === pessoa));
   // Personal WhatsApp message request: with another open in the conversation, or coming from a routine, the written "yes" does not say which. Only the dashboard decides.
   const mostrados = daConversa.filter((r) => r.perguntado !== null).sort((a, b) => (a.perguntado ?? a.criado) - (b.perguntado ?? b.criado));
@@ -676,7 +689,7 @@ export async function alvoDoSim(registro, agente, chave, agora = Date.now(), tex
   if (alvo?.tool === "github__comando") {
     if (!["sim", "yes", "nao", "no"].includes(normalizar(texto))) return null;
     if (!Number.isFinite(alvo.avisadoAoDono) || agora - alvo.avisadoAoDono < SIM_DO_HOOK_MS) return null;
-    const daPessoa = (await todas(registro, agora)).filter((r) => r.estado === "pendente" && r.tipo !== "review" && pessoaDaEntrada(r.agente ?? "") === pessoa);
+    const daPessoa = (await todas(registro, agora)).filter((r) => r.estado === "pendente" && r.tipo !== "review" && !isEngineRequest(r) && pessoaDaEntrada(r.agente ?? "") === pessoa);
     if (daPessoa.length !== 1) return null;
   }
   return alvo;
@@ -827,7 +840,7 @@ export function responderComReview({ registro, entrada, agora = Date.now() }) {
     const outras = [];
     for (const f of fontes) if (f !== review) outras.push({ f, lista: await f.candidatos() });
     const decidiveis = new Set(outras.flatMap((o) => o.lista.map((c) => c.id)));
-    const acoes = (await todas(registro, agora)).filter((r) => r.estado === "pendente" && !r.aprovador && r.tipo !== "review" && pessoaDaEntrada(r.agente ?? "") === pessoa);
+    const acoes = (await todas(registro, agora)).filter((r) => r.estado === "pendente" && !r.aprovador && r.tipo !== "review" && !isEngineRequest(r) && pessoaDaEntrada(r.agente ?? "") === pessoa);
     if (acoes.some((r) => !decidiveis.has(r.id) || r.tool === "github__comando")) {
       const nomes = [...reviews.map((c) => ({ nome: c.rotulo, criado: c.criado })), ...acoes.map((r) => ({ nome: nomeDoPedidoAberto(r), criado: r.criado }))]
         .sort((a, b) => a.criado - b.criado).map((x) => `- ${limpo(txFrase(x.nome))}`);

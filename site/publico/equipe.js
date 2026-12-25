@@ -1,8 +1,8 @@
 // Team screen: Revy on top, others in a list, one line each (GET /api/agentes, owner only), and what waits for "yes" (GET /api/aprovacoes/pendentes).
-import { tx, txHtml } from './idioma.mjs';
+import { tx, txDado, txHtml } from './idioma.mjs';
 import { avatarHtml, ajustarAvatares, FAZ_REVY, PERSONAGENS } from '/personagens.mjs';
 import { decidirPedido, urlDaConversa, tituloDoPedido, quemDecide, linhasDoPedido } from '/decidir-aprovacao.mjs';
-import { eventosDoPedido, rotulosDoPedido } from '/pedido-rotulos.mjs';
+import { eAlerta, eventosDoPedido, rotulosDoPedido } from '/pedido-rotulos.mjs';
 import { abrirReview, temReview } from '/review-popup.mjs';
 import { linkDaPR } from '/link-pr.mjs';
 import { esperarTela, ocupar } from '/espera.mjs';
@@ -11,11 +11,16 @@ import { linkSeguro } from '/sino-itens.mjs';
 import { pegarRapido, csrfDaRede } from '/pegar-rapido.mjs';
 import { lerJunto } from '/leitura-junta.mjs';
 import { trabalhandoPorAgente } from '/barra-lista.mjs';
+import { caughtUpScene } from '/caught-up.mjs';
+import { cardId, teamKey, teamVersion } from '/team-dismiss.mjs';
+import { enviar } from '/agente-api.mjs';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const SO_REVY = [{ id: 'revy', nome: tx('Revy'), personagem: 'revy', faz: tx(FAZ_REVY), contas: [] }];
 
 const ENGRENAGEM = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2Z"/><circle cx="12" cy="12" r="3"/></svg>';
+
+const CROSS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
 
 const SETA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>';
 const MAIS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
@@ -71,7 +76,6 @@ const pendentes = (aoAtualizar) => leitura('/api/aprovacoes/pendentes', async (r
 
 // Developer cards waiting for the owner. Module off (404), collaborator (403) or network down: nothing to show.
 const esperandoCards = (aoAtualizar) => leitura('/api/esteira/esperando', async (r) => (r.ok ? (await r.json()).itens ?? [] : []), [], aoAtualizar);
-const VAZIO = txHtml('<div class="vazio"><span class="vazio-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><p class="nada">Nada esperando por você.</p></div>');
 const FRASE_CARD = { aprovar: tx('Aprovar spec'), pergunta: tx('Responder pergunta'), travou: tx('Travou'), conferir: tx('Conferir no ar'), comentario: tx('Comentário na PR') };
 
 function quando(ms) {
@@ -113,7 +117,9 @@ const [primeira, todas, cards] = await esperarTela(() => Promise.all([
 if (!ja.agentes) ({ lista, falhou } = primeira);
 if (!ja.pendentes) abertas = todas;
 if (!ja.cards) doQuadro = cards;
-let porId, soColaborador;
+let porId, soColaborador, caughtUp;
+// Cards taken out here, before the server's mark arrives with a new reading.
+const hidden = new Set();
 // Only the owner creates agent (and configures). With none besides Revy, the list invitation is the button, and the top one vanishes.
 function receber() {
   porId = Object.fromEntries(lista.map((a) => [a.id, a]));
@@ -136,7 +142,7 @@ async function lerTrabalho() {
 function desenhar() {
   const contagem = {}, dev = daEsteira();
   for (const p of abertas) contagem[dono(p)] = (contagem[dono(p)] || 0) + 1;
-  const cards = doQuadro.filter((i) => i && FRASE_CARD[i.tipo]);
+  const cards = doQuadro.filter((i) => i && FRASE_CARD[i.tipo] && !i.dismissed && !hidden.has(cardId(i)));
   if (dev && cards.length) contagem[dev.id] = (contagem[dev.id] || 0) + cards.length;
   const html = listaHtml(lista, contagem, new Date(), { configurar: !soColaborador, falhou });
   paginaRevy.innerHTML = html.revy; time.innerHTML = html.time;
@@ -154,9 +160,15 @@ function desenhar() {
     const frase = i.tipo === 'aprovar' && i.comTela === true ? tx('Aprovar spec e tela') : FRASE_CARD[i.tipo];
     const p = document.createElement('p'); p.textContent = `${frase}: ${i.titulo ?? ''}`;
     const ir = document.createElement('span'); ir.className = 'ir'; ir.innerHTML = link ? tx`Abrir a tarefa${SETA}` : tx`Abrir conversa${SETA}`;
-    q.append(p, ir); a.append(q); return a;
+    q.append(p, ir); a.append(q);
+    // The × is a sibling of the link, never inside it.
+    const item = document.createElement('div'), off = document.createElement('button');
+    item.className = 'card-item'; item.dataset.card = cardId(i);
+    off.type = 'button'; off.className = 'card-off'; off.dataset.dismiss = cardId(i); off.setAttribute('aria-label', tx`Tirar daqui: ${i.titulo ?? ''}`);
+    off.innerHTML = CROSS;
+    item.append(a, off); return item;
   });
-  espera.innerHTML = abertas.length ? abertas.map((p) => {
+  const pedidosHtml = abertas.length ? abertas.map((p) => {
     const a = porId[dono(p)] ?? { id: 'revy', nome: tx('Agente apagado'), personagem: 'revy' };
     const alheio = Boolean(p.aprovador); // a collaborator request: the owner decides, and they do not open the other's conversation (the delegated agent one, `delegado`, also has no open conversation here)
     const aguarda = alheio && soColaborador; // the collaborator sees their own request; deciding would give 403
@@ -176,10 +188,19 @@ function desenhar() {
       const github = pr ? txHtml`<a class="acao fantasma" href="${esc(pr)}" target="_blank" rel="noopener noreferrer">Abrir no GitHub</a>` : '';
       return txHtml`<section class="aviso ${cor(a)}" aria-label="Pedido de ${esc(a.nome)}">${avatarHtml(a, 44)}<div class="q"><div class="quem"><strong>${esc(a.nome)}</strong><small>${quando(p.criado)}</small></div><p>${esc(titulo)}</p>${resumo ? `<small class="pedido-resumo">${esc(resumo)}</small>` : ''}${typeof p.review?.explicacao === 'string' && p.review.explicacao.trim() ? `<p class="pedido-explica">${esc(p.review.explicacao)}</p>` : ''}<div class="acoes"><button type="button" class="acao pri" data-ver="${esc(p.id)}">Ver review</button>${github}${ocultos}</div></div></section>`;
     }
-    return txHtml`<section class="aviso ${cor(a)}" aria-label="Pedido de ${esc(a.nome)}">${avatarHtml(a, 44)}<div class="q"><div class="quem"><strong>${esc(a.nome)}</strong><small>${quando(p.criado)}</small></div><p>${esc(titulo)}</p>${linhasDoPedido(p).length ? `<dl class="pedido-linhas">${linhasDoPedido(p).map(([r, v]) => `<dt>${esc(r)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>` : ''}${temReview(p) && !aguarda ? txHtml`<button type="button" class="ver-review" data-ver="${esc(p.id)}">Ver review</button>` : ''}<div class="acoes">${acoes}${conversa}</div></div></section>`;
-  }).join('') : (cardsEsperando.length ? '' : VAZIO);
-  espera.append(...cardsEsperando);
+    // Merge and test release: the row that warns stands out, and the pull request opens on GitHub.
+    // Here only what decides: the chat and the bell show the rest.
+    const linhas = linhasDoPedido(p).filter(([r]) => !p.pr || ['Autor', 'Resumo', 'Atenção'].includes(r));
+    const marca = (r) => (eAlerta(p, r) ? ' class="alerta"' : ''), pr = p.pr ? linkDaPR(p.pr.slug, p.pr.numero) : null;
+    const noGitHub = pr ? txHtml`<a class="acao fantasma" href="${esc(pr)}" target="_blank" rel="noopener noreferrer">Abrir no GitHub</a>` : '';
+    return txHtml`<section class="aviso ${cor(a)}" aria-label="Pedido de ${esc(a.nome)}">${avatarHtml(a, 44)}<div class="q"><div class="quem"><strong>${esc(a.nome)}</strong><small>${quando(p.criado)}</small></div><p>${esc(p.pr ? txDado(titulo) : titulo)}</p>${linhas.length ? `<dl class="pedido-linhas">${linhas.map(([r, v]) => `<dt${marca(r)}>${esc(p.pr ? txDado(r) : r)}</dt><dd${marca(r)}>${esc(v)}</dd>`).join('')}</dl>` : ''}${temReview(p) && !aguarda ? txHtml`<button type="button" class="ver-review" data-ver="${esc(p.id)}">Ver review</button>` : ''}<div class="acoes">${acoes}${noGitHub}${conversa}</div></div></section>`;
+  }).join('') : '';
   const total = abertas.length + cardsEsperando.length, n = document.getElementById('espera-n');
+  if (total) { espera.innerHTML = pedidosHtml; espera.append(...cardsEsperando); }
+  // Nothing to decide: the picture stays in place across redraws, so it is not built or animated again.
+  else { caughtUp ??= caughtUpScene(); if (caughtUp.element.parentNode !== espera) espera.replaceChildren(caughtUp.element); }
+  // A scene that left before arriving does not replay its entrance later.
+  if (total) caughtUp?.element.classList.remove('rise');
   n.hidden = !total; n.textContent = total; n.setAttribute('aria-label', `${total} ${total === 1 ? tx('pedido') : tx('pedidos')}`);
   ladoEspera.classList.toggle('quieto', !total);
   ajustarAvatares();
@@ -196,6 +217,30 @@ time.addEventListener('click', async (ev) => {
   time.prepend(ossoTime.cloneNode(true)); time.setAttribute('aria-busy', 'true');
   ({ lista, falhou } = await esperarTela(agentes));
   receber(); desenhar();
+});
+
+// ×: only hides the card (the bell's store, a key of its own). It leaves at once and comes back if the server refuses.
+function setHidden(id, on) {
+  hidden[on ? 'add' : 'delete'](id);
+  document.dispatchEvent(new CustomEvent('revy-waiting', { detail: { id, hidden: on } }));
+  desenhar();
+}
+const offButtons = () => [...espera.querySelectorAll('button[data-dismiss]')];
+espera.addEventListener('click', async (ev) => {
+  const b = ev.target.closest('button[data-dismiss]'); if (!b) return;
+  const id = b.dataset.dismiss, card = doQuadro.find((i) => cardId(i) === id), at = offButtons().indexOf(b);
+  setHidden(id, true);
+  const next = offButtons()[at];
+  if (next) next.focus(); else { ladoEspera.tabIndex = -1; ladoEspera.focus({ preventScroll: true }); }
+  if (caughtUp?.element.isConnected) caughtUp.rise();
+  let error;
+  try { await enviar('/api/sino/dispensar', pegarCsrf, { itens: [{ chave: teamKey(card.numero), versao: teamVersion(card.atualizado) }] }); } catch (e) { error = e.message; }
+  // The copy kept for the next opening is refreshed, so the card does not flash back.
+  if (!error) return void pegarRapido('/api/esteira/esperando').catch(() => {});
+  setHidden(id, false);
+  const item = [...espera.querySelectorAll('.card-item')].find((e) => e.dataset.card === id); if (!item) return;
+  const line = document.createElement('span'); line.className = 'erro'; line.setAttribute('role', 'alert'); line.textContent = error;
+  item.append(line); item.querySelector('button').focus();
 });
 
 // "See review": the popup with the whole text; the footer clicks the line buttons, which fall in the handler below.
@@ -221,5 +266,7 @@ async function decidir(b) {
     if (r.navegou) return; // a dashboard request: the conversation decides and the agent resumes there
     if (!r.ok) return falhou(r.erro || tx('Não foi possível concluir.'));
     abertas = abertas.filter((p) => p.id !== b.dataset.id); desenhar();
+    // Only the answer given here brings the sun or moon up; opening the page does not.
+    if (caughtUp?.element.isConnected) caughtUp.rise();
   } catch { falhou(tx('O painel não respondeu.')); }
 }

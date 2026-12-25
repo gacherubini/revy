@@ -34,14 +34,14 @@ export function criarEstado(lugar, { lerAgentes }) {
   const consumo = () => {
     const u = estado.consumo;
     if (!u) return cartao(vazio(tx('Sem bloco de consumo.')));
-    const barra = (f) => { const pct = Math.min(100, Math.round((f ?? 0) * 100)); return `<div class="aj-barra ${pct >= 95 ? 'cheio' : pct >= 80 ? 'quase' : ''}" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><b data-p="${pct}"></b></div>`; };
+    const barra = (f, nome, temTeto) => { const pct = Math.min(100, Math.round((f ?? 0) * 100)); return `<div class="aj-barra ${pct >= 95 ? 'cheio' : pct >= 80 ? 'quase' : ''}" role="meter" aria-label="${esc(temTeto ? tx`Consumo de ${nome}: ${pct}% do teto de hoje` : tx`Consumo de ${nome}: sem teto definido`)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><b data-p="${pct}"></b></div>`; };
     const linhas = u.pessoas.map((p) => {
       const nome = nomeDe(p.id), extra = p.teto.extraHoje ? tx` · ${dolar(p.teto.extraHoje)} a mais hoje` : '';
       const texto = p.hoje ? tx`${dolar(p.hoje.usd)} de ${dolar(p.teto.usdPorDia)}${extra}` : tx('Sem leitura do uso de hoje.');
       const nota = p.estourou && p.teto.bloqueia ? `<em class="aj-estado problema">${tx('Parou por hoje')}</em>` : !p.teto.bloqueia ? `<em class="aj-nota-curta">${tx('O dono não é bloqueado')}</em>` : '';
       const liberar = `<span class="aj-acao">${p.teto.bloqueia ? botao('liberar', tx('Liberar mais'), '', ` data-v="${esc(p.id)}" aria-expanded="${liberando === p.id}"`) : ''}</span>`;
       const form = liberando === p.id ? `<div class="aj-liberar">${botao('hoje', tx('Só hoje: + US$ 0,50'), 'cheio', ` data-v="${esc(p.id)}"`)}<label>${tx('Teto de todo dia, em dólar')}<input inputmode="decimal" id="aj-teto" value="${esc(paraEditar(p.teto.usdPorDia - (p.teto.extraHoje || 0)))}"></label>${botao('teto', tx('Mudar teto'), '', ` data-v="${esc(p.id)}"`)}</div>` : '';
-      return `<div class="aj-linha aj-uso">${inicial(p.id, nome)}<div class="aj-txt"><b>${esc(nome)}</b><span>${texto}</span>${nota}</div>${barra(p.fracao)}${liberar}${form}</div>`;
+      return `<div class="aj-linha aj-uso">${inicial(p.id, nome)}<div class="aj-txt"><b>${esc(nome)}</b><span>${texto}</span>${nota}</div>${barra(p.fracao, nome, p.teto.usdPorDia > 0)}${liberar}${form}</div>`;
     }).join('');
     const porModelo = new Map();
     for (const p of u.pessoas) for (const m of p.hoje?.porModelo ?? []) { const a = porModelo.get(m.modelo) ?? { usd: 0, respostas: 0 }; a.usd += m.usd; a.respostas += m.respostas; porModelo.set(m.modelo, a); }
@@ -77,7 +77,8 @@ export function criarEstado(lugar, { lerAgentes }) {
       const nome = rotina ? (rotina.nome || tx('Rotina')) : fonte ? (fontes.get(fonte)?.nome ?? fonte) : (ORIGEM[e.origem] ?? e.origem);
       const texto = [agente?.nome, e.pessoa ? nomeDe(e.pessoa) : tx('Sistema'), quando(e.quando)].filter(Boolean).join(' · ');
       const [classe, rotulo] = e.status === 'falha' ? ['problema', tx('Falhou')] : e.status === 'entregue' ? ['ok', tx('Feito')] : ['sem', tx('Sem entrega')];
-      return linha(desenho, esc(nome), esc(texto), `<span class="aj-estado ${classe}"><i></i>${rotulo}</span>`);
+      const etiqueta = e.status === 'falha' ? `<a class="aj-estado ${classe}" href="/monitor?aba=erros" data-ir aria-label="${esc(tx('Falhou. Ver os erros'))}"><i></i>${rotulo}</a>` : `<span class="aj-estado ${classe}"><i></i>${rotulo}</span>`;
+      return linha(desenho, esc(nome), esc(texto), etiqueta);
     }).join('');
     return cartao(linhas || vazio(tx('Nenhuma atividade registrada.')), { titulo: tx('Atividade recente') });
   };

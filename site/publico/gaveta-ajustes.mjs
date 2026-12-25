@@ -117,7 +117,7 @@ export function ligarGaveta({ botao, raiz, seletor, agente, csrf, aoCor, rosto }
     const resumoInstr = (a.instrucoes ?? '').trim().split('\n')[0] || tx('Nenhuma ainda');
     ul.append(linha(tx('Instruções'), resumoInstr, () => abrirInstrucoes()));
     const caderno = cadernoDoAgente(memoria, a.revy ? null : a.id);
-    if (caderno) ul.append(linha(tx('Memória'), caderno.itens.length ? `${caderno.itens.length} ${caderno.itens.length === 1 ? tx('coisa guardada') : tx('coisas guardadas')}` : tx('Nada guardado ainda'), () => abrirMemoria(caderno)));
+    if (caderno && a.tipo !== 'open-source') ul.append(linha(tx('Memória'), caderno.itens.length ? `${caderno.itens.length} ${caderno.itens.length === 1 ? tx('coisa guardada') : tx('coisas guardadas')}` : tx('Nada guardado ainda'), () => abrirMemoria(caderno)));
     for (const l of linhasDaGaveta(a, { rotinas })) {
       if (l.chave === 'permissoes') {
         const li = el('li', 'gv-linha gv-fixa'), t = el('span', 'gv-linha-texto');

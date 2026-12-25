@@ -1,6 +1,7 @@
 // Monitor, Overview: the sentence answering "is everything OK?", the four cards switching the chart, the chart (or
 // table) with the click filtering the day, what failed, and below agents, tools, routines and the software factory.
 import { tx } from './idioma.mjs';
+import { rotuloDasRotinas } from './numeros.mjs';
 import { NOME_DA_ETAPA, PAPEL_DA_ETAPA } from '/tarefa-forma.mjs';
 import { TIME } from '/time-do-dev.mjs';
 import { apoioDoCartao, comoResolver, diaCurto, diaLongo, fraseDoMotivo, medidasDe, medidaValida, MEDIDAS, nomeInteiro, numero, porcento, RESOLVE_O_MOTIVO, rotulo, seteDias, tempo, veredito } from '/monitor-dados.mjs';
@@ -71,7 +72,7 @@ export function criarGeral(lugar, { mudar, abrirPassos, agenteDe }) {
     return cartao(tx('Rotinas'), h('span', { class: 'mo-lado-texto' }, tx('7 dias')), lista('rotinas', 'mo-rotinas', dados.rotinas.map((r) => {
       const foi = r.dias.map((d) => (Object.hasOwn(COMO_FOI, d) ? d : 'sem')), conta = (d) => foi.filter((x) => x === d).length;
       return h('li', null, h('a', { class: 'mo-nome', href: `/rotinas?id=${encodeURIComponent(r.id)}` }, rosto(agenteDe(r.agente), 28), h('span', { title: r.nome }, r.nome)),
-        h('span', { class: 'mo-dias', role: 'img', 'aria-label': tx`Rodou em ${conta('ok')} dias, falhou em ${conta('falhou')}` }, foi.map((d, i) => h('i', { class: d, title: `${diaCurto(dias[i])}: ${COMO_FOI[d]}` }, d === 'falhou' && icone('x')))));
+        h('span', { class: 'mo-dias', role: 'img', 'aria-label': rotuloDasRotinas(conta('ok'), conta('falhou')) }, foi.map((d, i) => h('i', { class: d, title: `${diaCurto(dias[i])}: ${COMO_FOI[d]}` }, d === 'falhou' && icone('x')))));
     })));
   };
   const fabrica = () => {

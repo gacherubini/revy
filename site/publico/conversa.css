@@ -451,6 +451,8 @@ img.cv-previa{height:auto;max-height:calc(360*var(--u));object-fit:contain;backg
 .cv-aprov-sim{border:0;background:var(--green);color:var(--bg)}
 .cv-aprov-nao{border:1px solid var(--line-forte);background:transparent;color:var(--ink)}
 .cv-aprov-sempre{border:0;background:transparent;color:var(--muted)}
+.cv-aprov-github{font-size:calc(13*var(--u));color:var(--muted);min-height:calc(40*var(--u));display:inline-flex;align-items:center}
+.cv-aprov-linhas .cv-aprov-alerta{color:var(--warn);font-weight:650}
 .cv-aprov-pe button:disabled{opacity:.5;cursor:progress}
 .cv-aprov-pe button:focus-visible{outline:2px solid var(--gelo);outline-offset:2px}
 .cv-aprov-tempo{margin-left:auto;font:calc(12*var(--u)) var(--mono);color:var(--text-muted)}
@@ -1317,3 +1319,8 @@ img.cv-previa{height:auto;max-height:calc(360*var(--u));object-fit:contain;backg
 .cv-nao-lida-dica.sem-resposta::before{content:'';display:inline-block;width:calc(7*var(--u));height:calc(7*var(--u));margin-right:calc(7*var(--u));border-radius:50%;background:var(--warn);vertical-align:.08em}
 /* The block a midway message closed (partes-do-turno.mjs) with nothing written: only the block line, without empty bubble. */
 .cv-msg.assistant.so-bloco>:is(.cv-corpo,.cv-acoes){display:none}
+
+/* The open source agent takes only text: nothing to choose or attach. */
+.so-texto :is(#modelo-escolha,#gv-modelo,.cv-mais){display:none!important}
+/* What it wrote on GitHub comes in a code block: long lines wrap instead of scrolling sideways. */
+.so-texto .cv-corpo pre,.so-texto .cv-corpo pre code{white-space:pre-wrap;overflow-wrap:anywhere}

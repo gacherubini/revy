@@ -5,6 +5,7 @@ import { registrarAviso } from "../operacao/avisos.mjs";
 import { lerCliente } from "../comum/cliente.mjs";
 import { erro } from "../comum/util.mjs";
 import { tx, txFrase } from "../comum/texto.mjs";
+import { OPEN_SOURCE } from "../open-source/config.mjs";
 
 export const SOZINHO = "sozinho", PERGUNTA = "pergunta";
 // `nascido` is the agent's criadoEm: what was given to a deleted agent does not apply to another with the same id.
@@ -100,7 +101,7 @@ export async function liberarSempre({ raiz, banco, por, pedido, acao, frase }) {
 }
 
 // Does the agent reach a terminal on any of the engines? Then nothing it does through there goes through this rule, and the screen warns when turning on.
-const temTerminal = (raiz, agente) => lerCliente(raiz).terminal === true && tipoDoAgente(agente) !== "prospeccao";
+const temTerminal = (raiz, agente) => lerCliente(raiz).terminal === true && !["prospeccao", OPEN_SOURCE].includes(tipoDoAgente(agente));
 
 // Adds to the screen's agent list what is in the database (`comLista`, one agent's sheet: the grants and whether it has a terminal). Database down: all ask, which is what they do.
 export async function comAutonomia({ raiz, banco, agentes, frase, comLista = false }) {

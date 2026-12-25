@@ -1,7 +1,11 @@
 // Labels and deadline of approval requests on the dashboard. The review request swaps the buttons: Send = accept (the timer
 // sends later) and Discard = refuse.
 import { tx } from './idioma.mjs';
-export const rotulosDoPedido = (a) => a?.tipo === 'review' ? { sim: tx('Enviar'), nao: tx('Descartar') } : { sim: tx('Aceitar'), nao: tx('Recusar') };
+export const rotulosDoPedido = (a) => a?.tipo === 'review' ? { sim: tx('Enviar'), nao: tx('Descartar') }
+  : a?.tipo === 'merge' ? { sim: tx('Juntar'), nao: tx('Agora não') } : a?.tipo === 'tests' ? { sim: tx('Liberar testes'), nao: tx('Agora não') }
+  : { sim: tx('Aceitar'), nao: tx('Recusar') };
+// The row of an engine request that warns about what changes how things run.
+export const eAlerta = (a, rotulo) => (a?.tipo === 'merge' || a?.tipo === 'tests') && rotulo === 'Atenção';
 
 // The review request can also be approved or ask changes from the dashboard: the owner picks the send event (Send is a comment).
 // Closed list, only engine labels; the server checks again (ops/rotinas/constantes.mjs). Third-party text never enters here.

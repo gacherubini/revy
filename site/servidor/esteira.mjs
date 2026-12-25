@@ -33,6 +33,9 @@ import { ESPERAS_SEM_HORA } from "../../ops/operacao/estado-do-deploy.mjs";
 import { enxuto, nivelDo, podeTrocarNivel } from "../../ops/esteira/nivel.mjs";
 import { contagemDosCards, modoDoCard, progressoDoCard } from "../../ops/esteira/progresso.mjs";
 import { TIPOS_DO_HISTORICO, perfilDoCard, pesosDe, tempoDoCard } from "../../ops/esteira/tempo.mjs";
+import { timeStrip } from "../../ops/esteira/time-strip.mjs";
+
+import { teamKey, teamVersion } from '../publico/team-dismiss.mjs';
 
 export const ROTAS_POST_ESTEIRA = Object.freeze([
   "/api/esteira/criar", "/api/esteira/responder", "/api/esteira/mensagem", "/api/esteira/na-frente", "/api/esteira/parar", "/api/esteira/aprovar", "/api/esteira/mudar",
@@ -207,7 +210,7 @@ export function ligarDespachante(esteira, raiz, { intervalo = 60_000 } = {}) {
 }
 
 // `deploy`: the engine deploy reader ({ repo, situacao, publicarAgora }, ops/operacao/estado-do-deploy.mjs); without it there is no "Publish now".
-export function criarRotasEsteira({ raiz, banco, esteira, claudeCode, deploy = null, env = process.env, apps = null }) {
+export function criarRotasEsteira({ raiz, banco, esteira, claudeCode, deploy = null, env = process.env, apps = null, sino = null }) {
   // The commit of the card that went into the engine main and is not live yet; otherwise null (another repo goes through another deploy).
   const commitNoDeploy = async (c, todos) => {
     const i = todos.findLastIndex((e) => e.tipo === "entrou");
@@ -443,6 +446,8 @@ export function criarRotasEsteira({ raiz, banco, esteira, claudeCode, deploy = n
       // `respondendo`: the ready card is only answering the owner; the screen says "Answering" at the end of the trail, not "Do".
       card: { ...resumo(c, todos, { bloco, perfis: await historico(), spec, comentarios: c.estado === "pr-pronta" ? comentarios : [] }), respondendo },
       etapas: etapasDoCard(c, bloco, gastos, respondendo, todos),
+      // Where the time went, piece by piece, for the strip in the popup; null with too little to draw.
+      timeStrip: timeStrip(c, todos),
       // design: only whether there is a screen; the HTML goes by the design route, never in the JSON. designVersao (only with a screen): the mtime of
       // design.html in ms, which changes when Design rewrites; the package screen swaps the iframe by it.
       arquivos: { decisoes: pasta ? lerArquivo(pasta, "decisoes.md") : "", spec, qa, review, seguranca, ...comTela(pasta && designDoCard(raiz, c.numero)) },
@@ -493,7 +498,9 @@ export function criarRotasEsteira({ raiz, banco, esteira, claudeCode, deploy = n
 
   // The ready PR without comment also comes (type `pr-pronta`): the bell shows it until it goes to main or closes. Team and the
   // bar count only the types they know (barra-lista.mjs, equipe.js), so it does not change their count.
-  async function esperando() {
+  // `pessoa`: whose × marks count. The bell ignores the mark; the Team page and the sidebar skip marked items.
+  async function esperando(pessoa) {
+    let gone = new Map(); try { gone = new Map((await sino.listar(pessoa)).map((d) => [d.chave, d.versao])); } catch { /* store down: everything shows */ }
     const itens = [], lista = await listarCards(banco, { estados: ["grill", "fazendo", "spec-para-aprovar", "travou", "pr-pronta", "conferir"] });
     const lidos = await eventosDosCards(banco, lista.map((c) => c.numero), ["pergunta", "resposta", "etapa", "retomado", "comentario-terceiro", "comentario-atendido", "comentario-ignorado"]);
     for (const c of lista) {
@@ -505,6 +512,7 @@ export function criarRotasEsteira({ raiz, banco, esteira, claudeCode, deploy = n
       // Stopped by the owner: it stuck because they stopped it. The bell does not show it (not an alarm); Team and the bar go on as before.
       if (tipo === "travou" && c.motivo === PARADO_PELO_DONO) item.parado = true;
       if (tipo === "aprovar") item.comTela = !c.limpoEm && designDoCard(raiz, c.numero) !== null;
+      if (gone.get(teamKey(c.numero)) === teamVersion(item.atualizado)) item.dismissed = true;
       itens.push(item);
     }
     // The task born in chat opens there, with its popup (ops/esteira/caminho.mjs). Without that, the card conversation.
@@ -575,7 +583,7 @@ export function criarRotasEsteira({ raiz, banco, esteira, claudeCode, deploy = n
       try { return Boolean(await cardDaConversa(banco, conversa.toLowerCase())); } catch { return false; }
     },
     // Response body, or undefined if the path is not this screen's.
-    async ler(caminho, consulta, { dono }) {
+    async ler(caminho, consulta, { dono, pessoa }) {
       if (caminho === "/api/esteira/cards") return cards(consulta);
       if (caminho === "/api/esteira/card") return card(consulta);
       if (caminho === "/api/esteira/arquivos") {
@@ -588,7 +596,7 @@ export function criarRotasEsteira({ raiz, banco, esteira, claudeCode, deploy = n
       }
       if (caminho === "/api/esteira/conversa") return conversa(consulta, dono);
       if (caminho === "/api/esteira/contas") return contasDoCard(consulta.get("numero") ?? "", dono);
-      if (caminho === "/api/esteira/esperando") return esperando();
+      if (caminho === "/api/esteira/esperando") return esperando(pessoa);
       if (caminho === "/api/esteira/app") return apps?.ler(consulta.get("numero"), dono);
       if (caminho === "/api/esteira/vps") return vps(dono);
       if (caminho === "/api/esteira/opcoes") {

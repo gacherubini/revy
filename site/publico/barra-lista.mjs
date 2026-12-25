@@ -34,7 +34,7 @@ const CARD_ESPERANDO = new Set(['aprovar', 'pergunta', 'travou', 'conferir', 'co
 export function esperandoPorAgente({ agentes, pendentes, cards, agora = Date.now() }) {
   const n = {};
   for (const p of pendentes ?? []) if (p && p.expira > agora) n[p.agente || 'revy'] = (n[p.agente || 'revy'] || 0) + 1;
-  const dev = (agentes ?? []).find((a) => a.esteira !== undefined), doCard = (cards ?? []).filter((c) => CARD_ESPERANDO.has(c?.tipo)).length;
+  const dev = (agentes ?? []).find((a) => a.esteira !== undefined), doCard = (cards ?? []).filter((c) => CARD_ESPERANDO.has(c?.tipo) && !c.dismissed).length;
   if (dev && doCard) n[dev.id] = (n[dev.id] || 0) + doCard;
   return n;
 }

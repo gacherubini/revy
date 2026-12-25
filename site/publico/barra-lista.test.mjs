@@ -57,6 +57,8 @@ test('esperandoPorAgente: live requests per agent (agentless is Revy), waiting c
   const cards = [{ tipo: 'aprovar' }, { tipo: 'pergunta' }, { tipo: 'outra-coisa' }, { tipo: 'pr-pronta' }, null]; // PR ready without comment: only bell shows
   assert.deepEqual(esperandoPorAgente({ agentes, pendentes, cards, agora: 1000 }), { zap: 2, revy: 1, dev: 2 });
   assert.deepEqual(esperandoPorAgente({ agentes: [ag('revy')], pendentes: null, cards: [{ tipo: 'aprovar' }], agora: 1000 }), {});
+  // A card taken out of the Team page is not counted.
+  assert.deepEqual(esperandoPorAgente({ agentes, pendentes: [], cards: [{ tipo: 'travou', dismissed: true }, { tipo: 'conferir' }], agora: 1000 }), { dev: 1 });
 });
 
 test('trabalhandoPorAgente: running turns, by each agent (agentless is Revy)', () => {

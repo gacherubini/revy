@@ -693,7 +693,7 @@ test('New: two steps have titles, fields and button at same height, with or with
     await p.locator('#form').waitFor();
     const medir = () => p.evaluate(() => {
       const y = (e) => Math.round(e.getBoundingClientRect().top + scrollY), passo = document.querySelector('.an-passo:not([hidden])');
-      return { titulos: [...passo.querySelectorAll('.an-rotulo')].map(y), campos: [...passo.querySelectorAll('.an-elenco,.an-contas,#nome,#ias,#texto,#esforcos')].map(y), botao: y(document.querySelector('#criar')) };
+      return { titulos: [...passo.querySelectorAll('.an-rotulo')].filter((e) => e.checkVisibility()).map(y), campos: [...passo.querySelectorAll('.an-elenco,.an-contas,#nome,#ias,#texto,#esforcos')].map(y), botao: y(document.querySelector('#criar')) };
     });
     const antes = await medir();
     assert.equal(antes.titulos.length, 3); assert.equal(antes.campos.length, 3);

@@ -2,6 +2,7 @@
 // collapse and reopen the bar (PC), the drawer (phone), New conversation and Ctrl K; the Agents group, with the open one's conversations.
 import { tx } from './idioma.mjs';
 import { agentesDaBarra, esperandoPorAgente, trabalhandoPorAgente } from '/barra-lista.mjs';
+import { cardId } from '/team-dismiss.mjs';
 import { PERSONAGENS } from '/personagens.mjs';
 import { pegarRapido, registrarServiceWorker } from '/pegar-rapido.mjs';
 import { guardarTrilho } from '/trilho-guardado.mjs';
@@ -217,10 +218,20 @@ async function lerAgentes() {
   if (Array.isArray(ag.corpo?.agentes)) lidos.agentes = ag.corpo.agentes; else if (ag.status === 403) lidos.agentes = SO_REVY; else if (!lidos.agentes) return;
   // Waiting cards only exist with a pipeline agent in the list (module off removes pipeline from agents).
   const cards = lidos.agentes.some((a) => a.esteira !== undefined) ? await lerJson('/api/esteira/esperando') : { corpo: null };
-  lidos.esperando = esperandoPorAgente({ agentes: lidos.agentes, pendentes: pend.corpo?.aprovacoes, cards: cards.corpo?.itens });
+  lidos.pendentes = pend.corpo?.aprovacoes; lidos.cards = cards.corpo?.itens;
+  countWaiting();
   lidos.trabalhando = trabalhandoPorAgente(andamento.corpo?.andamento);
   pintarAgentes();
 }
+// Cards the Team page has just taken out leave the badge at once, also from a reading that started before the server knew.
+const hiddenCards = new Set();
+function countWaiting() {
+  lidos.esperando = esperandoPorAgente({ agentes: lidos.agentes, pendentes: lidos.pendentes, cards: lidos.cards?.filter((c) => !hiddenCards.has(cardId(c))) });
+}
+document.addEventListener('revy-waiting', ({ detail }) => {
+  hiddenCards[detail.hidden ? 'add' : 'delete'](detail.id);
+  if (lidos.agentes) { countWaiting(); pintarAgentes(); }
+});
 lerAgentes();
 setInterval(lerAgentes, 20_000);
 document.addEventListener('visibilitychange', lerAgentes);

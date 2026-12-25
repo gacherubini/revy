@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { arquivoAgentes, relativo } from "../comum/caminhos.mjs";
 import { ESTEIRA_PADRAO, validarEsteira } from "../esteira/config.mjs";
 import { CONTA_DA_PROSPECCAO, PROSPECCAO_PADRAO, validarProspeccao } from "../prospeccao/config.mjs";
+import { closedAgent, OPEN_SOURCE, validateOpenSource } from "../open-source/config.mjs";
 import { lerContas } from "../claude-code/contas.mjs";
 import { CLAUDE_CODE } from "./modelo.mjs";
 import { erro, gravarAtomico, ID_CONTA, ehObjeto as objeto } from "../comum/util.mjs";
@@ -83,9 +84,10 @@ export function validarAgente(dados) {
   const contasDoAgente = semAposentadas(dados.contas);
   for (const c of contasDoAgente)
     if (typeof c !== "string" || !(CONTAS_ESPECIAIS.includes(c) || ID_CONTA.test(c))) throw erro(400, `Conta inválida: ${String(c)}.`);
-  if (dados.esteira !== undefined && dados.prospeccao !== undefined) throw erro(400, DOIS_TIPOS);
+  if (BLOCOS.filter((b) => dados[b] !== undefined).length > 1) throw erro(400, DOIS_TIPOS);
   const esteira = dados.esteira !== undefined ? { esteira: validarEsteira(dados.esteira) } : {};
   const prospeccao = dados.prospeccao !== undefined ? { prospeccao: validarProspeccao(dados.prospeccao) } : {};
+  const openSource = dados.openSource !== undefined ? { openSource: validateOpenSource(dados.openSource) } : {};
   // Short label and group of the Team list: optional, one line only; empty stays out of the record.
   const curto = (campo, rotulo) => {
     if (dados[campo] === undefined) return {};
@@ -94,11 +96,13 @@ export function validarAgente(dados) {
   };
   // `aprende`: saves by itself the preferences of whoever talks to it. Applies to every type (Developer and Prospecting too).
   if (dados.aprende !== undefined && typeof dados.aprende !== "boolean") throw erro(400, "A chave 'Aprende com você' deve ser ligada ou desligada.");
-  const aprende = dados.aprende === true ? { aprende: true } : {};
-  return { nome, personagem: dados.personagem, faz, instrucoes, contas: [...new Set(contasDoAgente)], ...curto("papel", "O papel"), ...curto("grupo", "O grupo"), ...aprende, ...esteira, ...prospeccao };
+  const aprende = dados.aprende === true && !openSource.openSource ? { aprende: true } : {};
+  return { nome, personagem: dados.personagem, faz, instrucoes, contas: openSource.openSource ? [] : [...new Set(contasDoAgente)], ...curto("papel", "O papel"), ...curto("grupo", "O grupo"), ...aprende, ...esteira, ...prospeccao, ...openSource };
 }
 
-const DOIS_TIPOS = "Um agente não pode ser de dois tipos: Desenvolvedor e Prospecção.";
+const DOIS_TIPOS = "Um agente não pode ser de dois tipos.";
+// O bloco que dá o tipo ao agente (tipoDoAgente).
+const BLOCOS = ["esteira", "prospeccao", "openSource"];
 
 // File root: { agentes: { id: agent }, apagados: [id] }. Missing = empty; broken or wrongly shaped throws.
 function lerRaiz(raiz) {
@@ -134,8 +138,10 @@ function prospeccaoLida(id, bruto) {
 }
 const comProspeccaoLida = (id, a) => (objeto(a) && a.prospeccao !== undefined ? { ...a, prospeccao: prospeccaoLida(id, a.prospeccao) } : a);
 
-// The type comes from the block the agent has: esteira = developer, prospeccao = prospecting, none = regular.
+// O tipo sai do bloco que o agente tem: esteira = desenvolvedor, prospeccao = prospecção, openSource = open-source, nenhum = comum.
+// O openSource vem primeiro e vale até inválido: é o tipo fechado, e na dúvida ele continua fechado.
 export function tipoDoAgente(agente) {
+  if (agente?.openSource !== undefined) return OPEN_SOURCE;
   if (agente?.esteira !== undefined) return "desenvolvedor";
   if (agente?.prospeccao !== undefined) return "prospeccao";
   return "comum";
@@ -144,7 +150,7 @@ export function tipoDoAgente(agente) {
 export function lerAgentes(raiz) {
   const gravado = lerArquivo(raiz);
   const { revy, ...brutos } = gravado;
-  const outros = Object.fromEntries(Object.entries(brutos).filter(([id, v]) => idValido(id) && objeto(v)).map(([id, v]) => [id, comProspeccaoLida(id, comEsteiraLida(id, v))]));
+  const outros = Object.fromEntries(Object.entries(brutos).filter(([id, v]) => idValido(id) && objeto(v)).map(([id, v]) => [id, v.openSource !== undefined ? closedAgent(id, v) : comProspeccaoLida(id, comEsteiraLida(id, v))]));
   const revyFinal = { ...REVY_PADRAO, ...(objeto(revy) ? revy : {}), contas: "todas" };
   revyFinal.semContas = semContasLidas(revyFinal.semContas);
   revyFinal.maisContas = maisContasLidas(revyFinal.maisContas);
@@ -166,6 +172,12 @@ function conferirContaDaProspeccao(raiz, novo, antigo) {
   if (novo.conta === null && !existentes.includes(CONTA_DA_PROSPECCAO)) throw erro(400, `A conta da prospecção padrão (${CONTA_DA_PROSPECCAO}) não existe: escolha uma conta do Claude.`);
 }
 
+// A conta do agente de código aberto precisa existir quando é escolhida; a que sumiu depois não trava o Salvar de outra coisa.
+function conferirContaDoOpenSource(raiz, novo, antigo) {
+  if (!novo || novo.account === antigo?.account) return;
+  if (!lerContas(raiz).contas.some((c) => c.nome === novo.account)) throw erro(400, "A conta do Claude do agente de código aberto não existe.");
+}
+
 // The ids that have already belonged to an agent. The id links the conversation, folder and session to the agent: reused, the new one would open with the
 // old one's conversations in the list. `apagados` is noted on deletion; the folder is the one the sync did not remove (without AGENTE.md, or of
 // someone who left the registry).
@@ -178,10 +190,11 @@ function idsUsados(raiz) {
 // `usados`: other ids that cannot come back (those with conversations in the database, which cannot be read from here).
 export function criarAgente(raiz, dados, agora = Date.now(), usados = []) {
   // `faltaSeApresentar`: only the agent created now introduces itself in the first conversation; Revy and existing ones have no mark.
-  const agente = { ...validarAgente(dados), criadoEm: new Date(agora).toISOString(), faltaSeApresentar: true };
+  const agente = { ...validarAgente(dados), criadoEm: new Date(agora).toISOString(), ...(dados.openSource === undefined && { faltaSeApresentar: true }) };
   // A new Developer is born with the task chat; an existing one only changes if the owner turns it on.
   if (agente.esteira && dados.esteira.chat === undefined) agente.esteira = { ...agente.esteira, chat: true };
   conferirContaDaProspeccao(raiz, agente.prospeccao, null);
+  conferirContaDoOpenSource(raiz, agente.openSource, null);
   const id = slugDoNome(agente.nome, [...idsUsados(raiz), ...usados]);
   const arquivo = gravar(raiz, { ...lerArquivo(raiz), [id]: agente });
   return { id, agente, arquivo };
@@ -192,9 +205,11 @@ export function salvarAgente(raiz, id, dados) {
   if (id !== REVY && !Object.hasOwn(gravado, id)) throw erro(404, `Agente não encontrado: ${id}.`);
   const novo = validarAgente(dados);
   // The block that did not come stays saved (below): sending the other type's block would leave the agent with both.
-  for (const [um, outro] of [["esteira", "prospeccao"], ["prospeccao", "esteira"]]) {
-    if (dados[um] !== undefined && gravado[id]?.[outro] !== undefined) throw erro(400, DOIS_TIPOS);
+  for (const um of BLOCOS) for (const outro of BLOCOS) {
+    if (um !== outro && dados[um] !== undefined && gravado[id]?.[outro] !== undefined) throw erro(400, DOIS_TIPOS);
   }
+  // O tipo de código aberto só nasce no criar: um agente que já conversou tem histórico, rotinas e memória que não podem ir para ele.
+  if (dados.openSource !== undefined && gravado[id]?.openSource === undefined) throw erro(400, "Um agente que já existe não vira de código aberto: crie outro.");
   // Whoever does not send `esteira` (the old Configure screen) does not erase the saved block.
   if (dados?.esteira === undefined && gravado[id]?.esteira !== undefined) novo.esteira = esteiraLida(id, gravado[id].esteira);
   // The dashboard does not edit the brakes and sends the pipeline without them: what is already saved stays, instead of going back to the default.
@@ -204,12 +219,18 @@ export function salvarAgente(raiz, id, dados) {
   // Same for `prospeccao`: saving without the block does not erase it.
   if (dados?.prospeccao === undefined && gravado[id]?.prospeccao !== undefined) novo.prospeccao = prospeccaoLida(id, gravado[id].prospeccao);
   else conferirContaDaProspeccao(raiz, novo.prospeccao, gravado[id]?.prospeccao !== undefined ? prospeccaoLida(id, gravado[id].prospeccao) : null);
+  // Idem para `openSource`; o agente dele segue sem conta e sem aprender, mande o que a tela mandar.
+  if (gravado[id]?.openSource !== undefined) {
+    if (dados.openSource === undefined) novo.openSource = gravado[id].openSource;
+    else conferirContaDoOpenSource(raiz, novo.openSource, gravado[id].openSource);
+    novo.contas = []; delete novo.aprende;
+  }
   // The Telegram bot is connected by definirBot, not by the form: saving without `telegram` does not erase it. The agent's
   // number likewise (definirNumeroDoAgente): the sheet never sends or erases it.
   if (id !== REVY && gravado[id]?.telegram !== undefined) novo.telegram = gravado[id].telegram;
   if (id !== REVY && gravado[id]?.whatsapp === true) novo.whatsapp = true; else delete novo.whatsapp;
   // Whoever does not send role, group, `aprende` or `cor` (the sheet never sends the color) does not erase them; Revy stays outside groups.
-  for (const campo of ["papel", "grupo", "aprende", "cor"]) if (dados?.[campo] === undefined && gravado[id]?.[campo] !== undefined) novo[campo] = gravado[id][campo];
+  for (const campo of ["papel", "grupo", ...(novo.openSource === undefined ? ["aprende"] : []), "cor"]) if (dados?.[campo] === undefined && gravado[id]?.[campo] !== undefined) novo[campo] = gravado[id][campo];
   if (id === REVY) delete novo.grupo;
   const semContas = dados?.semContas !== undefined ? validarSemContas(dados.semContas) : semContasLidas(gravado[REVY]?.semContas);
   const maisContas = maisContasLidas(dados?.maisContas !== undefined ? dados.maisContas : gravado[REVY]?.maisContas);
@@ -238,6 +259,7 @@ export function definirAprende(raiz, id, ligado) {
   if (typeof ligado !== "boolean") throw erro(400, "A chave 'Aprende com você' deve ser ligada ou desligada.");
   const gravado = lerArquivo(raiz);
   if (!idValido(id) || !Object.hasOwn(gravado, id)) throw erro(404, "Esse agente não existe mais.");
+  if (ligado && gravado[id]?.openSource !== undefined) throw erro(400, "O agente de código aberto não aprende: ele lê texto de estranhos.");
   const { aprende, ...resto } = gravado[id];
   const agente = ligado ? { ...resto, aprende: true } : resto;
   const arquivo = gravar(raiz, { ...gravado, [id]: agente });

@@ -80,6 +80,7 @@
 .rt-pagina .rt-pilula{display:flex;align-items:center;gap:12px;max-width:100%;min-height:58px;padding:8px 18px 8px 8px;border-radius:16px;background:color-mix(in srgb,var(--c) var(--cartao),var(--bg));font-weight:650;line-height:1.3;text-align:start}
 .rt-pilula>span:last-child{min-width:0;overflow-wrap:anywhere}.rt-pilula em{display:block;font-style:normal;font-weight:500;opacity:.8}
 .rt-pilula .rt-cara{position:relative;flex:none;inset:auto}.rt-pilula .rt-rosto{width:42px;height:42px}
+.rt-repo{display:flex;align-items:center;gap:6px;max-width:100%}.rt-repo .rt-pilula{min-width:0;padding-block:10px;color:inherit;text-decoration:none}
 .rt-pagina .rt-pilula[data-desligada]{background:var(--surface);box-shadow:inset 0 0 0 1px var(--line);color:var(--muted)}.rt-pilula[data-desligada] .rt-rosto{filter:grayscale(1);opacity:.6}
 
 .rt-ossos .rt-osso-barra{height:52px;margin-bottom:18px;border-radius:15px}.rt-ossos .rt-sete .osso{height:484px;border-radius:20px}

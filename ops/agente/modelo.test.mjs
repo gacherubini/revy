@@ -245,7 +245,7 @@ test('seletorDoTipo: ones running in common are opcoesDaConversa\'s; Developer a
 
 test('seletoresDosTipos: one selector per type, and unknown type does not exist (screen falls to common)', async () => {
   const { seletoresDosTipos } = await import('./modelo.mjs');
-  assert.deepEqual(Object.keys(seletoresDosTipos({ env: {}, claudeCode: true })), ['comum', 'desenvolvedor', 'prospeccao']);
+  assert.deepEqual(Object.keys(seletoresDosTipos({ env: {}, claudeCode: true })), ['comum', 'desenvolvedor', 'prospeccao', 'open-source']);
 });
 
 test('versaoDoClaude: subscription Claude with and without version; loose old card alias, other model and invented version are null', async () => {

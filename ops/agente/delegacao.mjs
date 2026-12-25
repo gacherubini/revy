@@ -24,6 +24,7 @@ import { ehAjudante } from "./ajudantes.mjs";
 import { NOTA_DA_RESPOSTA, semCabecalho } from "./fala-de-agente.mjs";
 import { ESCRITAS_NO_BRAIN, algumChatLigado, chatLigado } from "../esteira/tarefas-tools.mjs";
 import { marcaDoAcesso } from "../empresa/projetos-do-agente.mjs";
+import { isOpenSource } from "../open-source/guard.mjs";
 
 const DEZ_MIN = 600_000;
 const UM_DIA = 86_400_000;
@@ -79,13 +80,15 @@ export function alvoDaDelegacao(raiz, pessoa, pedido, { quem } = {}) {
   const pessoas = lerPessoas(raiz);
   const agentes = lerAgentes(raiz);
   const procurado = semAcento(pedido);
-  const permitidos = [REVY, ...agentesDaPessoa(pessoas[pessoa], agentes)];
+  // O agente de código aberto lê texto de estranhos: ninguém o chama, para esse texto não chegar a quem tem ferramentas.
+  const permitidos = [REVY, ...agentesDaPessoa(pessoas[pessoa], agentes).filter((id) => !isOpenSource(agentes[id]))];
   const acha = (ids) => ids.find((id) => semAcento(id) === procurado || semAcento(agentes[id]?.nome) === procurado);
   const id = procurado ? acha(permitidos) : undefined;
   if (id && id === quem) return { ok: false, texto: `Você é ${agentes[id].nome}: não dá para perguntar a si mesmo. Responda você.` };
   // A called Revy does not run in its own entry (shell, file outside the area, browser): it runs in person--revy, agent profile.
   if (id) return { ok: true, id, nome: agentes[id].nome, entrada: id === REVY ? entradaDaRevyChamada(pessoa) : idDaEntrada(pessoa, id) };
   const existente = procurado ? acha(Object.keys(agentes).filter((i) => i !== REVY)) : undefined;
+  if (existente && isOpenSource(agentes[existente])) return { ok: false, texto: `${agentes[existente].nome} só cuida do repositório no GitHub e não responde a outros agentes.` };
   const nome = existente ? agentes[existente].nome : String(pedido ?? "").trim();
   const dono = donoDe(pessoas);
   return { ok: false, texto: `Você ainda não tem acesso ao ${nome}. Peça ao ${dono ?? "dono"}.` };

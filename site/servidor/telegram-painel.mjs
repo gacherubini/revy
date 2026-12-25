@@ -23,6 +23,7 @@
 // gets the speech and the link to approve. The reply goes out by the agent bot when the turn ends.
 import { randomUUID } from "node:crypto";
 import { lerAgentes } from "../../ops/agente/agentes.mjs";
+import { NO_CHAT, OPEN_SOURCE } from "../../ops/open-source/config.mjs";
 import { entradaDoPainel } from "../../ops/canal/telegram-painel.mjs";
 import { conversaDoDia, guardarConversaDoDia, lerFoco, ligarCard, marcarFoco } from "../../ops/canal/telegram-cards.mjs";
 import { cardDaConversa, lerCard, listarCards, nasceuNoChat } from "../../ops/esteira/cards.mjs";
@@ -291,6 +292,7 @@ export function criarTelegramNoPainel({ raiz, banco, rotasEsteira = null, claude
       if (!quem) return { tratada: false };
       const { pessoa, agente, tipo } = quem;
       if (!Object.hasOwn(lerAgentes(raiz), agente)) return { tratada: false };
+      if (tipo === OPEN_SOURCE) return { tratada: true, resposta: txFrase(NO_CHAT) };
       if (tipo === "desenvolvedor") {
         // A tasks chat confirmation button: neither card command nor speech for the model.
         try {

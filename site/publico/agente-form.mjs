@@ -13,9 +13,11 @@ export const NOMES_DOS_PERSONAGENS = {
 const MOLDES_DE_TIPO = [
   { id: 'desenvolvedor', tipo: 'desenvolvedor', personagem: 'trabalho', nome: tx('Desenvolvedor'), faz: tx('Leva um pedido de código até a PR: grill, spec, código e checagem.'), instrucoes: tx('Trabalhe por cards: cada pedido vira um card, com a conversa e os arquivos dele.\nSó pergunte com botões de resposta; nunca com texto solto.\nNunca empurre código nem faça merge: quem abre a PR é o servidor.\nOs arquivos do card ficam na pasta de trabalho, nunca no repo.'), contas: ['github', 'navegador'], aprende: true },
   { id: 'prospeccao', tipo: 'prospeccao', personagem: 'prospeccao', nome: tx('Prospecção'), faz: tx('Acha negócios no Google Maps, monta a fila e prepara a abordagem.'), instrucoes: '', contas: [], aprende: true },
+  // The open source agent (ops/open-source): no accounts and no learning, because strangers write to it.
+  { id: 'open-source', tipo: 'open-source', personagem: 'medico', nome: tx('Cuida do GitHub'), faz: tx('Responde issues e revisa pull requests de um repositório do GitHub.'), instrucoes: '', contas: [], aprende: false },
 ];
 // First the special types, then what serves anyone day to day without connecting anything (or almost), and last what is work related.
-export const PRIMEIROS = ['desenvolvedor', 'prospeccao', 'nutricionista', 'secretaria', 'lembretes', 'contas-do-mes', 'cardapio', 'pesquisador', 'professor', 'viagens', 'vagas', 'contratos',
+export const PRIMEIROS = ['desenvolvedor', 'prospeccao', 'open-source', 'nutricionista', 'secretaria', 'lembretes', 'contas-do-mes', 'cardapio', 'pesquisador', 'professor', 'viagens', 'vagas', 'contratos',
   'atendimento', 'planilhas', 'tarefas', 'propostas', 'reunioes', 'apresentacoes', 'instagram', 'anuncios'];
 // The Templates list of New agent, in the PRIMEIROS order; what is not in it goes to the end, in server order.
 export function moldesDoNovo(opcoes) {
@@ -37,9 +39,13 @@ export function dadosDoNovo(e) {
   const texto = e.texto.trim(), intacto = e.molde && texto === textoDoMolde(e.molde).trim();
   // The text the AI wrote, untouched after, carries the short sentence it gave along.
   const daIa = e.ia?.faz && texto === e.ia.texto.trim();
-  return { nome: e.nome.trim(), personagem: e.personagem, faz: intacto ? e.molde.faz : daIa ? e.ia.faz : primeiraFrase(texto), instrucoes: intacto ? e.molde.instrucoes : texto, contas: [...e.contas], aprende: e.aprende,
-    ...(e.molde?.tipo && { [BLOCO_DO_TIPO[e.molde.tipo]]: {} }) };
+  const aberto = e.molde?.tipo === 'open-source';
+  return { nome: e.nome.trim(), personagem: e.personagem, faz: intacto ? e.molde.faz : daIa ? e.ia.faz : primeiraFrase(texto), instrucoes: intacto ? e.molde.instrucoes : texto, contas: aberto ? [] : [...e.contas], aprende: aberto ? false : e.aprende,
+    ...(e.molde?.tipo && !aberto && { [BLOCO_DO_TIPO[e.molde.tipo]]: {} }),
+    // Its block goes whole, and it is born stopped: the key is saved on Configure.
+    ...(aberto && { openSource: { repo: e.repo.trim(), account: e.account, model: e.versao.split(':')[1], effort: e.esforco, state: 'stopped' } }) };
 }
+export const REPOSITORIO = /^[A-Za-z0-9][A-Za-z0-9-]*\/[A-Za-z0-9._-]+$/;
 
 // Ready template -> New agent's `inicial`. The template's `contas` are types (gmail): marks the person's accounts of that type.
 // `faltam` are the types the person has not connected yet, for the screen to warn.

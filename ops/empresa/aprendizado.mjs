@@ -17,6 +17,7 @@ import { gravarAtomico, lerJson } from "../comum/util.mjs";
 import { adicionar, lerPessoas, PERFIL_REFLEXAO } from "../pessoas/pessoa.mjs";
 import { CONVERSA_COM_WHATSAPP } from "../conexoes/whatsapp-pessoal/rastro.mjs";
 import { fuso } from "../comum/fuso.mjs";
+import { FROM_STRANGERS } from "../open-source/store.mjs";
 
 const DIA_MS = 24 * 60 * 60 * 1000;
 const MAX_CONVERSAS = 30, MAX_MSGS_POR_CONVERSA = 30, MAX_TEXTO_MSG = 600, MAX_PEDIDO = 40_000;
@@ -72,8 +73,9 @@ export function perfilDaReflexao(raiz) {
 // needs the gist of the conversation, not all of it.
 export async function conversasDoDia(banco, desde, ate) {
   const { rows: conversas } = await banco.consultar(
-    // A conversation in which the agent read the person's WhatsApp does not get in: what comes out of here becomes a skill and a commit.
-    `select c.id, c.pessoa, c.canal, c.titulo from conversas c where c.atualizada >= $1 and c.atualizada < $2 and not ${CONVERSA_COM_WHATSAPP} order by c.atualizada desc limit $3`,
+    // Conversa em que o agente leu o WhatsApp da pessoa não entra: o que sai daqui vira skill e commit. A do agente de código
+    // aberto também não: é texto de estranhos, e quem lê aqui propõe skill e rotina.
+    `select c.id, c.pessoa, c.canal, c.titulo from conversas c where c.atualizada >= $1 and c.atualizada < $2 and not ${CONVERSA_COM_WHATSAPP} and not ${FROM_STRANGERS} order by c.atualizada desc limit $3`,
     [new Date(desde), new Date(ate), MAX_CONVERSAS],
   );
   if (!conversas.length) return [];

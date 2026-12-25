@@ -38,6 +38,8 @@ import { notaDoNome } from '../../ops/agente/nome-do-agente.mjs';
 import { contextoParaClaudeCode, quemAprende } from '../../ops/empresa/preferencias.mjs';
 import { mcpDaEntrada } from '../../ops/claude-code/conexoes-mcp.mjs';
 import { idDaEntrada, lerAgentes, REVY, tipoDoAgente } from '../../ops/agente/agentes.mjs';
+import { NO_CHAT } from '../../ops/open-source/config.mjs';
+import { isOpenSourceId, refuseChat } from '../../ops/open-source/guard.mjs';
 import { abrirExecucao, fecharExecucao } from '../../ops/prospeccao/rodadas.mjs';
 import { configMcp as configMcpDoAgenteDeProspeccao } from '../../ops/prospeccao/mcp.mjs';
 import { promptDoAgente } from '../../ops/prospeccao/prompt.mjs';
@@ -220,7 +222,7 @@ const CAMPOS_DO_ERRO = ['cancelado', 'limite', 'janelas', 'gasto'];
 
 // `historico(person, conversation, { limite })`: the last messages of the conversation in the dashboard database (conversas.historico), for the
 // session that restarts without the previous one (historico-da-conversa.mjs). Without it, the restart goes on without history, as before.
-export function criarClaudeCode({ raiz, env = process.env, estadoPassos, agora = () => Date.now(), login = estadoDoClaude, rodar: rodarDeFora = rodarPadrao, ciclo, clonar = garantirClone, atualizar = atualizarSoLeitura, conferir = conferirPR, reposDir = pastaDeRepos(env), sandbox: temCaixa = temSandbox, binario, binArgs = [], home = homedir(), disponiveis = disponiveisPadrao, segredos = segredosPadrao, contas = lerContas, limites = { gravar: gravarLimites, ler: lerLimites }, executarLimites = executarSimples, vagas = criarVagas({ maximo: Infinity }), prospeccao: prospeccaoDoPainel = null, historico = null }) {
+export function criarClaudeCode({ raiz, env = process.env, estadoPassos, agora = () => Date.now(), login = estadoDoClaude, rodar: rodarDeFora = rodarPadrao, ciclo, clonar = garantirClone, atualizar = atualizarSoLeitura, conferir = conferirPR, reposDir = pastaDeRepos(env), sandbox: temCaixa = temSandbox, binario, binArgs = [], home = homedir(), disponiveis = disponiveisPadrao, segredos = segredosPadrao, contas = lerContas, limites = { gravar: gravarLimites, ler: lerLimites }, executarLimites = executarSimples, vagas = criarVagas({ maximo: Infinity }), prospeccao: prospeccaoDoPainel = null, historico = null, openSource = () => null }) {
   const bin = binario ?? BINARIO(env);
   // Every `claude` from here (chat, summary, card stage, routine) counts as account use; the limits reading does not (leitura-do-uso.mjs).
   const usoRecente = criarUsoRecente({ agora }), rodar = (pedido) => usoRecente.durante(() => rodarDeFora(pedido));
@@ -501,7 +503,51 @@ export function criarClaudeCode({ raiz, env = process.env, estadoPassos, agora =
   // `tarefas` (tarefas-do-chat.mjs, paraOTurno): the conversation handles the team tasks. It only reads, and changes go through the tarefa_* tools,
   // which count while this turn runs. The one passing it is the owner message route and its resume; no other turn has the tools.
   // `canal`: where the request came from, for the Monitor screen (null: does not count).
-  const enviar = async (pedido) => comTurno({ pessoa: pedido?.pessoa, agente: pedido?.agente, modelo: pedido?.modelo ?? CLAUDE_CODE.ref, sessao: String(pedido?.conversa).toLowerCase(), conversa: pedido?.conversa, canal: pedido?.canal === undefined ? (pedido?.rotina ? 'rotina' : 'painel') : pedido.canal, rotina: pedido?.rotina?.id }, (turno) => rodarTurno(pedido, turno));
+  const enviar = async (pedido) => comTurno({ pessoa: pedido?.pessoa, agente: pedido?.agente, modelo: pedido?.modelo ?? CLAUDE_CODE.ref, sessao: String(pedido?.conversa).toLowerCase(), conversa: pedido?.conversa, canal: pedido?.canal === undefined ? (pedido?.rotina ? 'rotina' : 'painel') : pedido.canal, rotina: pedido?.rotina?.id }, (turno) => (isOpenSourceId(raiz, pedido?.agente) ? talkTo(pedido, turno) : rodarTurno(pedido, turno)));
+  // The open source agent: its own restricted run, with only its reading tools (ops/open-source/talk.mjs). No memory, project, skill,
+  // account or attachment of the owner enters it, whatever the page sent. The model, effort and account are the ones of its card.
+  async function talkTo({ texto, conversa, pessoa, anexos, agente, rotina = null, resumo = null, canal }, turno) {
+    // Only the owner's own message in the dashboard: never a routine, a summary, a channel or another agent.
+    if (rotina || resumo || canal !== undefined || lerPessoas(raiz)[pessoa]?.dono !== true) throw erro(409, NO_CHAT);
+    const { texto: said, arquivos } = conferirMensagem({ texto, anexos, pessoa }), message = semFormatoDoPainel(said).trim();
+    if (typeof conversa !== 'string' || !UUID.test(conversa)) throw erro(400, 'Conversa inválida.');
+    if (arquivos.length) throw erro(400, 'Este agente não lê anexos.');
+    const engine = openSource(), card = lerAgentes(raiz)[agente].openSource, conta = card.account, id = conversa.toLowerCase(), trava = `${pessoa}:${id}`;
+    if (!engine || !moduloLigado('openSource', raiz)) throw erro(503, 'O agente ainda não está no ar. Tente de novo em um minuto.');
+    if (!contas(raiz).contas.some((c) => c.nome === conta)) throw erro(400, 'Conta do Claude desconhecida.');
+    const login = await estado({ forcar: true, conta });
+    if (login.estado !== 'logado') throw doProduto(503, login.estado === 'ausente' ? login.dica : fraseDoLogin(conta, login.dica, login.nunca));
+    const before = historico ? (await historico(pessoa, id, { limite: 25 }).catch(() => [])).filter((m) => typeof m?.texto === 'string' && m.texto.trim()).map((m) => ({ from: m.papel === 'user' ? 'maintainer' : 'you', text: semFormatoDoPainel(m.texto).trim() })) : [];
+    // The page may have saved the message already: it goes as the request, not as the past.
+    if (before.at(-1)?.from === 'maintainer' && before.at(-1).text === message) before.pop();
+    if (ocupados.has(trava)) throw erro(503, OCUPADA);
+    const soltarVaga = vagas.tentar();
+    if (!soltarVaga) throw erro(503, SEM_VAGA_DO_CLAUDE);
+    const parar = new AbortController(), modelo = `${CLAUDE_CODE.ref}:${card.model}`, { guardarUso, fraseDaConta } = motorDoTurno({ modelo, conta });
+    const entrada = { dono: pessoa, conversa: id, texto: message, desde: agora(), parar, fase: 'rodando', conta, esforco: card.effort, modelo, agente, ouvindo: false, meio: [], espera: [] };
+    ocupados.set(trava, entrada);
+    turno.abrir(entrada.desde);
+    falhas.limpar(pessoa, id);
+    const { passo, aoEvento } = passosDoTurno(id, { turno }), gasto = gastoDoTurno({ pessoa, conversa: id, modelo, turno });
+    try {
+      passo({ tipo: 'inicio' });
+      let r;
+      try { r = gasto.contar(await engine.talk({ agent: agente, conversation: id, message, history: before, onEvent: aoEvento, signal: parar.signal })); } catch (e) {
+        gasto.contar(e);
+        if (e?.cancelado || parar.signal.aborted) return { mensagem: '_Parado a pedido._', parado: true, custo: null, modelo, conta };
+        if (e?.status) throw e;
+        r = e;
+      }
+      guardarUso(r?.janelas);
+      if (r?.limite) throw erro(429, fraseDaConta(r.limite));
+      if (r instanceof Error || r?.erro) {
+        const f = await falhaDoClaude(r, { lancou: r instanceof Error, deepseek: false, conta, modelo, dica: () => login.dica });
+        turno.porque(f, r?.message ?? r?.erro);
+        throw doProduto(502, f.frase);
+      }
+      return { mensagem: mascarar(r.texto || '(sem texto)', segredos()), custo: null, modelo, uso: r.uso, conta };
+    } catch (e) { falhas.anotar(pessoa, id, e?.message ?? String(e)); throw e; } finally { passo({ tipo: 'fim' }); soltarTrava(trava, entrada); soltarVaga(); await gasto.gravar(); }
+  }
   async function rodarTurno({ texto, conversa, esforco, pessoa, conta = 'pessoal', anexos, modelo = CLAUDE_CODE.ref, agente = null, skill = null, chamada = false, projeto = null, resumo = null, ouvirNoMeio = false, nota: notaDeFora = null, meioAntes = [], aoMeio = null, aoProcesso = null, rotina = null, tarefas = null }, turno) {
     let arquivos;
     ({ texto, arquivos } = conferirMensagem({ texto, anexos, pessoa }));
@@ -937,7 +983,7 @@ export function criarClaudeCode({ raiz, env = process.env, estadoPassos, agora =
   // "Summarize and continue in a new conversation" on a Claude Code conversation: the same request as the gateway (PEDIDO_DE_RESUMO), on the
   // conversation session (--resume, in its worktree and on the same account), without any tool or MCP. Shares the lock with sending. The text
   // returns for the dashboard to open the new conversation, which has another id and so starts another session; nothing is written here.
-  const resumir = async (pedido) => comTurno({ pessoa: pedido?.pessoa, agente: pedido?.agente, modelo: pedido?.modelo ?? CLAUDE_CODE.ref, sessao: String(pedido?.conversa).toLowerCase(), conversa: pedido?.conversa, canal: 'sistema' }, (turno) => rodarResumo(pedido, turno));
+  const resumir = async (pedido) => (refuseChat(raiz, pedido?.agente), comTurno({ pessoa: pedido?.pessoa, agente: pedido?.agente, modelo: pedido?.modelo ?? CLAUDE_CODE.ref, sessao: String(pedido?.conversa).toLowerCase(), conversa: pedido?.conversa, canal: 'sistema' }, (turno) => rodarResumo(pedido, turno)));
   async function rodarResumo({ conversa, pessoa, conta = 'pessoal', modelo = CLAUDE_CODE.ref, sinal } = {}, turno) {
     if (typeof conversa !== 'string' || !UUID.test(conversa)) throw erro(400, 'Conversa inválida.');
     if (!ehClaudeCode(modelo)) throw erro(400, 'Modelo indisponível para o Claude.');

@@ -481,7 +481,7 @@ test('desktop app without gateway key: with Claude Code logged header does not w
   assert.deepEqual(s.modelos.map(m => [m.nome, m.disponivel]), [['DeepSeek', false], ['Ember', false], ['Claude', true]], tipo);
   assert.equal(s.padrao.modelo, 'claude-code', tipo); assert.equal(s.aviso, null, tipo);
  }
- assert.deepEqual(Object.keys(ausente.estado.seletores), ['comum', 'desenvolvedor', 'prospeccao']);
+ assert.deepEqual(Object.keys(ausente.estado.seletores), ['comum', 'desenvolvedor', 'prospeccao', 'open-source']);
  for (const s of Object.values(ausente.estado.seletores)) assert.equal(s.aviso, CONECTE_PELO_APP);
 });
 

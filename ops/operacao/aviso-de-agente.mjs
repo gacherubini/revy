@@ -24,11 +24,11 @@ import { noIdiomaDe, tx } from "../comum/texto.mjs";
 export const NIVEIS = Object.freeze(["tudo", "precisa", "nada"]);
 export const NIVEL_PADRAO = "precisa";
 // The events that ask the owner: they go out under "When it needs you". The others (ready reply, live, finished routine) only under "Everything".
-export const PEDEM_O_DONO = Object.freeze(["pergunta", "plano", "travou", "pr-pronta", "conferir", "deploy-falhou", "lead", "rotina-falhou", "interrompida"]);
+export const PEDEM_O_DONO = Object.freeze(["pergunta", "plano", "travou", "pr-pronta", "conferir", "deploy-falhou", "lead", "rotina-falhou", "interrompida", "github", "github-falhou"]);
 // What the bell reads from state (site/publico/notificacoes.js): does not go into estado/avisos.json, otherwise it shows twice.
 export const SINO_PELO_ESTADO = Object.freeze(["pergunta", "plano", "pr-pronta", "travou", "lead"]);
 // The short name of the event: it is what stays in the bell's "Antes:" when several notices of the same conversation become one item.
-export const ROTULO_DO_EVENTO = Object.freeze({ pergunta: "Pergunta", plano: "Plano para aprovar", "pr-pronta": "PR pronta", travou: "Travou", conferir: "Conferir no ar", "no-ar": "No ar", "deploy-falhou": "Deploy falhou", resposta: "Respondeu", rotina: "Rotina", "rotina-falhou": "Rotina falhou", lead: "Lead", interrompida: "Resposta interrompida" });
+export const ROTULO_DO_EVENTO = Object.freeze({ pergunta: "Pergunta", plano: "Plano para aprovar", "pr-pronta": "PR pronta", travou: "Travou", conferir: "Conferir no ar", "no-ar": "No ar", "deploy-falhou": "Deploy falhou", resposta: "Respondeu", rotina: "Rotina", "rotina-falhou": "Rotina falhou", lead: "Lead", interrompida: "Resposta interrompida", github: "Novidade no GitHub", "github-falhou": "GitHub parado" });
 export const JANELA_MS = 60_000;
 // The ready chat reply: the push says the agent in the title and this in the body. The reply text never goes (locked screen).
 export const RESPONDEU = "Respondeu. Toque para ler.";

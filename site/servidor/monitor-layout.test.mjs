@@ -327,6 +327,8 @@ test('changing filter leaves old numbers dimmed until new; old read does not ove
 test('Consumption, Health and Activity moved with same data and release', sem, async (t) => {
   const p = await subir(t, { rota: '/monitor?aba=consumo' }); await pronta(p, 'consumo');
   await p.getByText('Parou por hoje', { exact: false }).first().waitFor();
+  const barras = await p.locator('#mo-estado .aj-barra').evaluateAll((l) => l.map((b) => b.getAttribute('aria-label') ?? ''));
+  assert.ok(barras.length > 0 && barras.every((nome) => /^Consumo de .+: (?:\d+% do teto de hoje|sem teto definido)$/.test(nome)), `every bar has a name: ${barras}`);
   assert.ok(await p.locator('.aj-marca svg path[fill="#D97757"]').count() > 0, 'Claude com a marca');
   assert.equal(await p.locator('#mo-estado .aj-seg').count(), 0, 'sem a segunda fila de abas');
   const xs = () => p.locator('#mo-estado .aj-linha .aj-txt b').evaluateAll((e) => [...new Set(e.map((x) => Math.round(x.getBoundingClientRect().x)))]);
@@ -336,6 +338,18 @@ test('Consumption, Health and Activity moved with same data and release', sem, a
   await p.click('#aba-saude'); await p.getByText('O celular saiu da conta.').waitFor(); assert.equal((await xs()).length, 1);
   await p.click('#aba-atividade'); await p.getByText('Atividade recente').waitFor(); assert.equal((await xs()).length, 1);
   assert.equal(await p.locator('.aj-marca svg path[fill="#ea4335"]').count() > 0, true, 'Gmail com a marca');
+  assert.deepEqual(p.erros, []);
+});
+
+test('na Atividade, só a linha que falhou leva à aba Erros, sem recarregar', sem, async (t) => {
+  const p = await subir(t, { rota: '/monitor?aba=atividade' }); await pronta(p, 'atividade');
+  assert.equal(await p.locator('#mo-estado .aj-estado').count() - await p.locator('#mo-estado a.aj-estado').count() > 0, true, 'as outras linhas seguem sem link');
+  const link = p.locator('#mo-estado a.aj-estado'); assert.equal(await link.count(), 1);
+  assert.equal(await link.getAttribute('aria-label'), 'Falhou. Ver os erros');
+  await p.evaluate(() => { window.__mesma = true; });
+  await link.click(); await p.locator('#mo-erros > :last-child').waitFor();
+  assert.equal(await rota(p), '/monitor?aba=erros');
+  assert.equal(await p.evaluate(() => window.__mesma), true, 'a página não recarregou');
   assert.deepEqual(p.erros, []);
 });
 

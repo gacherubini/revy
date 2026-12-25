@@ -13,6 +13,7 @@ import { antesDaPerda } from "./projeto-perdido.mjs";
 import { RESPOSTA_COM_WHATSAPP } from "../conexoes/whatsapp-pessoal/rastro.mjs";
 import { semAcento as normalizar } from "../comum/util.mjs";
 import { fuso } from "../comum/fuso.mjs";
+import { FROM_STRANGERS } from "../open-source/store.mjs";
 
 export const MAX_RESULTADOS = 10;
 const CANDIDATOS = 100;
@@ -138,7 +139,7 @@ async function nasConversas({ raiz, pessoa, banco, texto }) {
   for (const consulta of [CONSULTA_E, CONSULTA_OU]) {
     const { rows } = await banco.consultar(
       `select m.texto, c.titulo, c.pessoa, c.atualizada from mensagens m join conversas c on c.id = m.conversa
-       where to_tsvector('portuguese', m.texto) @@ ${consulta} and not c.oculta and ($2::boolean or c.pessoa = $3) and not ${RESPOSTA_COM_WHATSAPP}
+       where to_tsvector('portuguese', m.texto) @@ ${consulta} and not c.oculta and ($2::boolean or c.pessoa = $3) and not ${RESPOSTA_COM_WHATSAPP} and not ${FROM_STRANGERS}
          and ($4::jsonb is null or $4::jsonb @> jsonb_build_array(jsonb_build_object('agente', c.agente, 'projeto', c.projeto)))
          and c.criada > to_timestamp($5::float8 / 1000) and not c.id::text = any($6::text[])
        order by ts_rank(to_tsvector('portuguese', m.texto), ${consulta}) desc, c.atualizada desc limit ${MAX_RESULTADOS}`,

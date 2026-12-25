@@ -39,6 +39,7 @@ import { donoDoWhatsapp, pessoasComConta } from "../conexoes/whatsapp-pessoal/co
 import { itemNoOpenclaw, nomesDeServidorNoOpenclaw } from "./nomes-openclaw.mjs";
 import { fuso } from "../comum/fuso.mjs";
 import { ESCRITAS_NO_BRAIN } from "../esteira/tarefas-tools.mjs";
+import { OPEN_SOURCE } from "../open-source/config.mjs";
 
 // Voice in the dashboard: Google's model and voice and the rules the voice follows. Generic, without client names.
 // Without its own deadline OpenClaw gives up on an MCP server's tool list after 1.5 s and the agent is left without it.
@@ -146,7 +147,8 @@ function entradaDeAgente({ p, a, conexao, nomes, doWorkspace, aprende, ajudante,
   deny.push(...semTarefas);
   // The prospecting agent does not work through OpenClaw: the Telegram entry only tells people to talk in the dashboard (nota-do-canal.mjs), with no tool.
   // An empty allow in OpenClaw permits everything: what closes the entry is the "*" in deny.
-  if (tipo === "prospeccao") return { workspace, tools: { allow: [], deny: ["*", ...allow, ...deny], fs: { workspaceOnly: true }, codeMode: false } };
+  // O de código aberto lê texto de estranhos: a entrada dele no gateway também não tem tool nenhuma, com o módulo ligado ou não.
+  if (tipo === "prospeccao" || tipo === OPEN_SOURCE) return { workspace, tools: { allow: [], deny: ["*", ...allow, ...deny], fs: { workspaceOnly: true }, codeMode: false } };
   return { workspace, tools: { allow, deny, fs: { workspaceOnly: true }, codeMode: false } };
 }
 

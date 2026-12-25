@@ -98,8 +98,8 @@ test("non-object modulos means everything off and other fields stay", () => {
   assert.equal(erros.length, 1);
 });
 
-test("MODULOS has the 18 pieces: 10 of phase 2, Claude accounts, developer, bot per agent, helpers, personal WhatsApp, event routines, save as skill and prospecting", () => {
-  assert.deepEqual(MODULOS, ["pessoas", "fila", "whatsapp", "telegramMultipessoa", "memoriaProjetos", "coletaFontes", "entrevista", "voz", "rotinas", "promocaoMemoria", "contasClaude", "desenvolvedor", "telegramAgentes", "subagentes", "whatsappPessoal", "rotinasEvento", "guardarSkill", "prospeccao"]);
+test("MODULOS tem as 19 peças: as 10 da fase 2, as contas do Claude, o desenvolvedor, o bot por agente, os ajudantes, o WhatsApp pessoal, as rotinas por evento, o guardar como skill, a prospecção e o código aberto", () => {
+  assert.deepEqual(MODULOS, ["pessoas", "fila", "whatsapp", "telegramMultipessoa", "memoriaProjetos", "coletaFontes", "entrevista", "voz", "rotinas", "promocaoMemoria", "contasClaude", "desenvolvedor", "telegramAgentes", "subagentes", "whatsappPessoal", "rotinasEvento", "guardarSkill", "prospeccao", "openSource"]);
   const raiz = pastaVazia();
   assert.equal(moduloLigado("prospeccao", raiz), false);
   mkdirSync(join(raiz, "config"), { recursive: true });

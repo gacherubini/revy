@@ -22,6 +22,7 @@ import { maiuscula } from '/chat-forma.mjs';
 import { listaEmTexto } from '/numeros.mjs';
 import { escolhaLembrada } from '/preferencias.mjs';
 import { agenteVe, janelasDeAcesso, ROTA as ROTA_ACESSO } from '/acesso-projetos.mjs';
+import { mountOpenSource, openSourceHtml } from '/open-source-config.mjs';
 
 const raiz = document.getElementById('config'), $ = (id) => document.getElementById(id);
 const id = new URLSearchParams(location.search).get('id') ?? '';
@@ -60,6 +61,8 @@ try {
   throw e;
 }
 const ehRevy = agente.revy === true;
+// The open source agent has no accounts, learning, channels, routines, projects or people: its column is its own.
+const openSource = agente.tipo === 'open-source' && Boolean(agente.openSource);
 
 // ---- the fixed drawing of the screen; data enters by the `pintar…` functions ----
 const campo = (c, rotulo, max, exemplo = '', extra = '') => `<div class="cf-campo ${c}"><label class="cf-rot" for="cf-${c}">${rotulo}</label><input id="cf-${c}" data-af="${c}" maxlength="${max}" autocomplete="off" placeholder="${exemplo}"${extra}></div>`;
@@ -69,13 +72,13 @@ const primeira = agente.esteira ? casa('abre-esteira', tx('Etapas')) : agente.pr
 raiz.innerHTML = txHtml`<header class="cf-topo"><a class="cf-volta voltar" href="/conversa?agente=${encodeURIComponent(id)}">${ICONE.volta}<span>Voltar para a conversa</span></a>
 <div class="cf-titulo"><h1 id="t-config"></h1><p class="cf-erro" id="erro" role="alert" hidden></p>
 <div class="cf-fim"><div class="cf-salva" id="barra-salvar"><div class="aguarde" id="espera" role="status" aria-live="polite"></div><button type="button" class="cf-bt nu" id="desfazer" hidden>Desfazer</button><button type="button" class="cf-bt cheio" id="salvar" disabled></button></div>${ehRevy ? '' : `<button type="button" class="cf-ico" id="apagar-abrir">${ICONE.lixo}</button>`}</div></div></header>
-<div class="cf-tela"><section class="cf-cena" id="cena" aria-label="Personagem e canais"><button type="button" class="cf-troca" id="trocar-p">${ICONE.troca}<span>Trocar personagem</span></button><div class="cf-fig"><img id="boneco" alt=""></div><div class="cf-canais" id="canais"></div></section>
+<div class="cf-tela"><section class="cf-cena" id="cena" aria-label="${openSource ? tx('Personagem') : tx('Personagem e canais')}"><button type="button" class="cf-troca" id="trocar-p">${ICONE.troca}<span>Trocar personagem</span></button><div class="cf-fig"><img id="boneco" alt=""></div><div class="cf-canais" id="canais"></div></section>
 <div class="cf-colunas"><section class="cf-col" id="form" aria-label="Quem ele é"><div class="cf-tres${ehRevy ? ' dois' : ''}">${campo('nome', tx('Nome'), 40)}${campo('papel', tx('Papel'), 20, tx('Assistente'), ` title="${tx('Etiqueta curta ao lado do nome na lista.')}"`)}${ehRevy ? '' : `${campo('grupo', tx('Grupo'), 30, tx('Trabalho'), ` list="cf-grupos" title="${tx('Agentes do mesmo grupo ficam juntos na lista.')}"`)}<datalist id="cf-grupos"></datalist>`}</div>
 ${campo('faz', tx('O que faz'), 160, tx('Uma frase. Aparece no cartão da equipe.'))}
 <div class="cf-cresce"><div class="cf-rot"><label for="cf-instrucoes">Instruções</label><span class="cf-conta-letras" data-af="contador" hidden></span><button type="button" id="melhorar">${BRILHO}<span>Melhorar com IA</span></button></div><textarea id="cf-instrucoes" data-af="instrucoes" maxlength="${limiteInstrucoes}" placeholder="Como ele deve trabalhar: o que pode fazer sozinho, o que sempre pergunta antes, o tom das respostas."></textarea></div></section>
-<div class="cf-col"><section aria-labelledby="t-contas"><h2 class="cf-rot" id="t-contas">Contas que pode usar</h2><div class="cf-apps" id="apps"></div></section>
+${openSource ? openSourceHtml() : txHtml`<div class="cf-col"><section aria-labelledby="t-contas"><h2 class="cf-rot" id="t-contas">Contas que pode usar</h2><div class="cf-apps" id="apps"></div></section>
 <section class="cf-aut" aria-labelledby="t-aut"><h2 class="cf-rot" id="t-aut">Ajustes</h2><div class="cf-pilha" id="ajustes"><div class="cf-lin"><span id="r-apr">Aprende com você</span><a class="cf-elo" id="notas" href="/memoria?agente=${encodeURIComponent(id)}">Memória</a><button type="button" class="cf-chave" role="switch" data-aprende aria-labelledby="r-apr"></button></div>
-${primeira}${casa('abre-rotinas', tx('Rotinas'))}${casa('abre-projetos', tx('Projetos'))}${casa('abre-pessoas', tx('Pessoas'))}</div></section></div></div></div>`;
+${primeira}${casa('abre-rotinas', tx('Rotinas'))}${casa('abre-projetos', tx('Projetos'))}${casa('abre-pessoas', tx('Pessoas'))}</div></section></div>`}</div></div>`;
 
 // ---- what writes at once ----
 const parte = (dados, pedido) => enviar('/api/agentes/parte', csrf, { id, dados, ...(pedido && { pedido }) });
@@ -93,7 +96,8 @@ const g = criarGravador({
   async enviar(chave, valor) {
     const [tipo, qual] = [chave.split(':')[0], chave.slice(chave.indexOf(':') + 1)];
     mexeu.add(['rotina', 'pessoa', 'modelo'].includes(tipo) ? tipo : 'agente');
-    if (tipo === 'conta') await parte({ conta: qual, ligada: valor });
+    if (tipo === 'os') await parte({ openSource: { [qual]: valor } });
+    else if (tipo === 'conta') await parte({ conta: qual, ligada: valor });
     else if (tipo === 'rotina') await enviar('/api/rotinas/ligar', csrf, { id: qual, ligada: valor });
     else if (tipo === 'pessoa') await gravarPessoa(qual, valor);
     else if (tipo === 'modelo') await enviar('/api/perfil/preferencias', csrf, { escolha: { agente: id, modelo: valor.modelo, esforco: valor.esforco ?? null } });
@@ -103,7 +107,7 @@ const g = criarGravador({
   aoGravar: () => mostrarAviso(tx('Salvo')),
   aoFalhar: (e) => mostrarAviso(`${e.message} ${tx('Voltou ao que estava.')}`, { ms: 8000 }),
 });
-const pintarDaChave = (chave) => ({ conta: pintarContas, rotina: pintarRotinas, pessoa: pintarPessoas, modelo: pintarModelo, personagem: pintarCena, aprende: pintarAprende, esteira: pintarEsteira })[chave.split(':')[0]]?.();
+const pintarDaChave = (chave) => ({ conta: pintarContas, rotina: pintarRotinas, pessoa: pintarPessoas, modelo: pintarModelo, personagem: pintarCena, aprende: pintarAprende, esteira: pintarEsteira, os: () => github?.paint() })[chave.split(':')[0]]?.();
 const chaveHtml = (atributo, valor, ligada, rotulo) => `<button type="button" class="cf-chave" role="switch" ${atributo}="${escapar(valor)}" aria-checked="${ligada === true}" aria-label="${escapar(rotulo)}"></button>`;
 // Redraws a list without taking focus off the switch the person is on.
 function trocarLista(caixa, html, atributo) {
@@ -142,6 +146,7 @@ const linhaDaConta = ({ conta: c, nome, endereco }) => `<li class="cf-item${c.pe
   ? txHtml`<a class="cf-bt" href="/conexoes">Reconectar</a><button type="button" class="cf-bt nu" data-tirar="${escapar(c.id)}" aria-label="${escapar(tx`Tirar ${nome}`)}">Tirar</button>`
   : chaveHtml('data-c', c.id, c.ligada, `${nomeDoServico(c.toolkit)}, ${nome}${endereco ? `, ${endereco}` : ''}`)}</li>`;
 function pintarContas() {
+  if (openSource) return;
   const servicos = porServico(contas(), ordem), { visiveis, resto } = casas(servicos);
   const quadro = (s) => {
     const estado = s.ligadas === 1 ? tx('1 ligada') : s.ligadas ? tx`${s.ligadas} ligadas` : tx('nenhuma ligada');
@@ -158,7 +163,7 @@ function pintarContas() {
   trocarLista(jContas.meio, dele.map((s) => `${todas ? `<h3 class="cf-servico">${marca(s.toolkit)}${escapar(s.nome)}</h3>` : ''}<ul>${linhasDasContas(s.contas).map(linhaDaConta).join('')}</ul>`).join('')
     + `<a class="cf-bt larga" href="/conexoes">${ICONE.mais}${tx('Conectar outra')}</a>`, 'data-c');
 }
-$('apps').addEventListener('click', (ev) => { const b = ev.target.closest('[data-servico]'); if (!b) return; aberto = b.dataset.servico; pintarContas(); jContas.abrir('[role=switch], a[href], button'); });
+$('apps')?.addEventListener('click', (ev) => { const b = ev.target.closest('[data-servico]'); if (!b) return; aberto = b.dataset.servico; pintarContas(); jContas.abrir('[role=switch], a[href], button'); });
 jContas.el.addEventListener('close', () => { aberto = null; });
 jContas.meio.addEventListener('click', (ev) => {
   const c = ev.target.closest('[data-c]'), t = ev.target.closest('[data-tirar]');
@@ -168,14 +173,15 @@ jContas.meio.addEventListener('click', (ev) => {
 
 // ---- learns with you and acts on its own ----
 const chaveAprende = raiz.querySelector('[data-aprende]');
-function pintarAprende() { chaveAprende.setAttribute('aria-checked', String(g.valor('aprende') === true)); }
-chaveAprende.addEventListener('click', () => g.mudar('aprende', g.valor('aprende') !== true));
+function pintarAprende() { chaveAprende?.setAttribute('aria-checked', String(g.valor('aprende') === true)); }
+chaveAprende?.addEventListener('click', () => g.mudar('aprende', g.valor('aprende') !== true));
 function pintarNotas(memoria) {
+  if (openSource) return;
   const n = memoria?.agentes?.find((a) => a.id === id)?.itens?.length ?? 0;
   $('notas').textContent = n > 1 ? tx`${n} anotações` : n ? tx('1 anotação') : tx('Memória');
 }
-const sozinho = montarSozinho({ atual: () => agente, csrf, marca, aoMudar: () => { mexeu.add('agente'); document.dispatchEvent(new Event('revy-agentes')); } });
-$('ajustes').firstElementChild.after(sozinho.chave, sozinho.sempre);
+const sozinho = openSource ? { receber() {} } : montarSozinho({ atual: () => agente, csrf, marca, aoMudar: () => { mexeu.add('agente'); document.dispatchEvent(new Event('revy-agentes')); } });
+if (!openSource) $('ajustes').firstElementChild.after(sozinho.chave, sozinho.sempre);
 
 // ---- conversation model (the same the chat selector remembers for this agent) ----
 const seletor = opcoes.seletores?.comum ?? { modelos: [], padrao: null };
@@ -212,6 +218,7 @@ const jRotinas = criarJanela({ id: 'dlg-rotinas', titulo: tx('Rotinas') });
 jRotinas.meio.innerHTML = '<ul id="rotinas"></ul>';
 const minhas = () => (Array.isArray(rotinas?.rotinas) ? rotinas.rotinas.filter((r) => r.agente === id) : null);
 function pintarRotinas() {
+  if (openSource) return;
   const l = minhas(); $('abre-rotinas').hidden = !l; if (!l) return; // routines module off: the slot vanishes
   const n = l.filter((r) => g.valor(`rotina:${r.id}`)).length;
   $('abre-rotinas').querySelector('small').textContent = !l.length ? tx('Nenhuma ainda') : n > 1 ? tx`${n} ligadas` : n ? tx('1 ligada') : tx('Desligadas');
@@ -220,7 +227,7 @@ function pintarRotinas() {
 }
 function receberRotinas(r) { rotinas = r; for (const x of minhas() ?? []) g.receber(`rotina:${x.id}`, x.ligada === true); pintarRotinas(); }
 $('rotinas').addEventListener('click', (ev) => { const b = ev.target.closest('[data-r]'); if (b) g.mudar(`rotina:${b.dataset.r}`, b.getAttribute('aria-checked') !== 'true'); });
-$('abre-rotinas').addEventListener('click', () => jRotinas.abrir());
+$('abre-rotinas')?.addEventListener('click', () => jRotinas.abrir());
 
 // ---- projects: which it can see (the same list as "Who can see" in the project) ----
 let acessoLido = null;
@@ -231,8 +238,8 @@ function pintarProjetos(d) {
 }
 const jProjetos = janelasDeAcesso({ csrf, aoLer: pintarProjetos, aoGravar: pintarProjetos });
 // Without the route (or for non-owner) the line does not show; another failure keeps the line, and the window says the error.
-pedir(ROTA_ACESSO).then(pintarProjetos, (e) => { if (e.status === 403 || e.status === 404) $('abre-projetos').hidden = true; });
-$('abre-projetos').addEventListener('click', () => jProjetos.doAgente(id, acessoLido));
+if (!openSource) pedir(ROTA_ACESSO).then(pintarProjetos, (e) => { if (e.status === 403 || e.status === 404) $('abre-projetos').hidden = true; });
+$('abre-projetos')?.addEventListener('click', () => jProjetos.doAgente(id, acessoLido));
 
 // ---- people: who talks to it ----
 // The owner and Revy have no switch: the owner uses all agents and everyone talks to Revy.
@@ -241,6 +248,7 @@ jPessoas.meio.innerHTML = `<ul id="quem-fala"></ul>${ehRevy ? '' : txHtml('<a cl
 const CANAL = { telegram: tx('Telegram'), whatsapp: 'WhatsApp' };
 const sempreFala = (p) => p.papel === 'dono' || ehRevy;
 function pintarPessoas() {
+  if (openSource) return;
   $('abre-pessoas').hidden = !pessoas; if (!pessoas) return; // without the people list the slot does not show
   const l = [...pessoas].sort((a, b) => (b.papel === 'dono') - (a.papel === 'dono')), fala = l.filter((p) => sempreFala(p) || g.valor(`pessoa:${p.id}`));
   $('abre-pessoas').querySelector('small').textContent = listaEmTexto(fala.map((p) => (p.papel === 'dono' ? tx('Você') : p.nome)));
@@ -252,7 +260,7 @@ function pintarPessoas() {
 }
 function receberPessoas(p, a) { if (p) pessoas = p.pessoas; if (a) todos = a.agentes; for (const x of pessoas ?? []) if (!sempreFala(x)) g.receber(`pessoa:${x.id}`, usa(x)); pintarPessoas(); }
 $('quem-fala').addEventListener('click', (ev) => { const b = ev.target.closest('[data-p]'); if (b) g.mudar(`pessoa:${b.dataset.p}`, b.getAttribute('aria-checked') !== 'true'); });
-$('abre-pessoas').addEventListener('click', () => jPessoas.abrir());
+$('abre-pessoas')?.addEventListener('click', () => jPessoas.abrir());
 
 // ---- the text: the only one waiting for Save ----
 const TEXTOS = ['nome', 'papel', 'grupo', 'faz', 'instrucoes'].filter((c) => $(`cf-${c}`)), contadorDesde = 3500; // Revy has no group
@@ -331,7 +339,33 @@ document.addEventListener('click', (ev) => {
   jSair.abrir('[data-salvar-sair]');
 }, true);
 if (!window.revyApp) addEventListener('beforeunload', (ev) => { if (!saindo && (sujo() || g.pendente())) ev.preventDefault(); });
-window.painelOcupado = () => sujo() || salvando || g.gravando() || document.querySelector('dialog[open]') !== null;
+window.painelOcupado = () => sujo() || github?.pending() || salvando || g.gravando() || document.querySelector('dialog[open]') !== null;
+
+// ---- the open source agent (open-source-config.mjs) ----
+let github = null;
+function receiveOpenSource(block) {
+  if (!openSource || !block) return;
+  agente = { ...agente, openSource: block };
+  for (const field of ['state', 'repo', 'account', 'model', 'effort']) g.receber(`os:${field}`, block[field]);
+  github?.paint();
+}
+if (openSource) {
+  const sendKey = async (route, body) => receiveOpenSource((await enviar(route, csrf, { id, ...body })).openSource);
+  for (const field of ['state', 'repo', 'account', 'model', 'effort']) g.receber(`os:${field}`, agente.openSource[field]);
+  github = mountOpenSource({
+    section: $('os'), options: opcoes, value: (f) => g.valor(`os:${f}`), change: (f, v) => g.mudar(`os:${f}`, v),
+    connected: () => agente.openSource.connected === true, warn: (t) => mostrarAviso(t, { ms: 6000 }),
+    async saveRepo(repo) {
+      mexeu.add('agente');
+      const saved = (await parte({ openSource: { repo } })).agente.openSource;
+      // Another repository loses the key that was proven for the old one.
+      receiveOpenSource({ ...saved, connected: saved.repo === agente.openSource.repo && agente.openSource.connected });
+      mostrarAviso(tx('Salvo'));
+    },
+    async saveKey(token) { mexeu.add('agente'); await sendKey('/api/agentes/github-key', { token }); mostrarAviso(tx('Salvo')); },
+    async removeKey() { mexeu.add('agente'); await sendKey('/api/agentes/github-key/remove', {}); mostrarAviso(tx('Salvo')); },
+  });
+}
 
 // ---- the two special types ----
 function pintarEsteira() {
@@ -358,7 +392,7 @@ if (agente.prospeccao) {
 }
 
 // ---- where to talk to it: the channels (canais.mjs) in a window; the scene button repeats the panel badge ----
-{
+if (!openSource) {
   const canais = montarCanais({ id, nomeAgente: agente.nome, aviso: mostrarAviso, comWhatsapp: agente.tipo === 'comum' });
   const j = criarJanela({ id: 'dlg-canal', classe: 'canal-dlg' });
   j.meio.append(canais.sec);
@@ -410,7 +444,7 @@ function receberAgente(a, o) {
   for (const c of opcoes.contas) g.receber(`conta:${c.id}`, a.contas.some((x) => x.id === c.id));
   for (const c of a.contas) g.receber(`conta:${c.id}`, true);
   g.receber('personagem', a.personagem); g.receber('aprende', a.aprende === true); if (a.esteira && !g.ocupado('esteira')) { esteira.receber(a.esteira); g.receber('esteira', esteira.estado().esteira); }
-  receberTexto(a); pintarNome(); pintarCena(); pintarAprende(); pintarEsteira(); sozinho.receber(a); pintarContas();
+  receiveOpenSource(a.openSource); receberTexto(a); pintarNome(); pintarCena(); pintarAprende(); pintarEsteira(); sozinho.receber(a); pintarContas();
   const grupos = $('cf-grupos'); if (grupos) grupos.innerHTML = (opcoes.grupos ?? []).map((x) => `<option value="${escapar(x)}">`).join('');
 }
 receberAgente(agente, opcoes);
