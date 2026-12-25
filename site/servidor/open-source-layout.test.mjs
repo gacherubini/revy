@@ -235,7 +235,7 @@ test('New agent with the module off: no such template', with_, async (t) => {
   assert.equal(await page.locator('.an-molde', { hasText: 'Cuida do GitHub' }).count(), 0);
 });
 
-const THREAD = { id: '6b7f1f0e-1c1a-4a55-9a1e-000000000001', agente: 'github', titulo: 'Cuida do GitHub · #7 Erro ao abrir', quando: '2026-12-20T12:00:00.000Z', mensagens: [{ role: 'assistant', texto: 'Ensaio: a resposta que eu daria está aqui.', quando: '2026-12-20T12:00:00.000Z' }] };
+const THREAD = { id: '6b7f1f0e-1c1a-4a55-9a1e-000000000001', agente: 'github', titulo: 'Cuida do GitHub · #7 Erro ao abrir', quando: '2026-12-20T12:00:00.000Z', mensagens: [{ role: 'assistant', texto: `Ensaio: a resposta que eu daria está aqui.\n\n\`\`\`\n${'Not checked: I did not run anything or try it in a browser. '.repeat(6)}\n\`\`\``, quando: '2026-12-20T12:00:00.000Z' }] };
 const chat = async (t, options = {}) => {
   const s = await open(t, { path: '/api/agentes', ...options });
   await s.page.route((u) => u.pathname === '/api/conversas', (r) => r.fulfill({ json: { conversas: [THREAD] } }));
@@ -254,6 +254,7 @@ const chat = async (t, options = {}) => {
 test('Chat: it takes a message, with nothing to choose or attach', with_, async (t) => {
   const { page, errors } = await chat(t);
   await page.locator('#conversa', { hasText: 'a resposta que eu daria' }).waitFor().catch(async () => { await page.getByText('#7 Erro ao abrir').first().click(); await page.locator('#conversa', { hasText: 'a resposta que eu daria' }).waitFor(); });
+  assert.ok(await page.locator('#conversa pre').first().evaluate((e) => e.scrollWidth <= e.clientWidth), 'long lines wrap');
   const sent = page.waitForRequest((r) => new URL(r.url()).pathname === '/api/claude-code/mensagem', { timeout: 6000 }); sent.catch(() => {});
   await page.locator('#pedido').fill('o que chegou hoje?'); await page.locator('#enviar').click();
   assert.equal((await sent).postDataJSON().agente, 'github');

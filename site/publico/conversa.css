@@ -1322,3 +1322,5 @@ img.cv-previa{height:auto;max-height:calc(360*var(--u));object-fit:contain;backg
 
 /* The open source agent takes only text: nothing to choose or attach. */
 .so-texto :is(#modelo-escolha,#gv-modelo,.cv-mais){display:none!important}
+/* What it wrote on GitHub comes in a code block: long lines wrap instead of scrolling sideways. */
+.so-texto .cv-corpo pre,.so-texto .cv-corpo pre code{white-space:pre-wrap;overflow-wrap:anywhere}

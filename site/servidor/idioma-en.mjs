@@ -658,7 +658,7 @@ export default {
   "Respondeu": "Replied",
   "Rotina": "Routine",
   "Rotina falhou": "Routine failed",
-  "No GitHub": "On GitHub",
+  "Novidade no GitHub": "News on GitHub",
   "GitHub parado": "GitHub stopped",
   "PR #{0}": "PR #{0}",
   "Issue #{0}": "Issue #{0}",
