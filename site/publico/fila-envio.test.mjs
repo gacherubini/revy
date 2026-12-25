@@ -180,7 +180,7 @@ test('atalhoDeEnvio', () => {
 });
 
 test('tentarDeNovo: busy conversation only, up to max', () => {
-  const ocupada = new Error('Esta conversa ainda está respondendo. Aguarde ou abra outra.');
+  const ocupada = Object.assign(new Error('This chat is still answering. Wait or open another one.'), { status: 503, codigo: 'chat-busy' });
   assert.equal(ehConversaOcupada(ocupada), true);
   assert.equal(ehConversaOcupada(new Error('Texto inválido.')), false);
   assert.equal(tentarDeNovo(ocupada, 0), true);
