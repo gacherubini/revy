@@ -190,7 +190,7 @@ function desenhar() {
     }
     // Merge and test release: the row that warns stands out, and the pull request opens on GitHub.
     // Here only what decides: the chat and the bell show the rest.
-    const linhas = linhasDoPedido(p).filter(([r]) => !p.pr || ['Autor', 'Resumo', 'Atenção'].includes(r));
+    const linhas = linhasDoPedido(p).filter(([r]) => !p.pr || ['Autor', 'Resumo', 'Testes', 'Atenção'].includes(r));
     const marca = (r) => (eAlerta(p, r) ? ' class="alerta"' : ''), pr = p.pr ? linkDaPR(p.pr.slug, p.pr.numero) : null;
     const noGitHub = pr ? txHtml`<a class="acao fantasma" href="${esc(pr)}" target="_blank" rel="noopener noreferrer">Abrir no GitHub</a>` : '';
     return txHtml`<section class="aviso ${cor(a)}" aria-label="Pedido de ${esc(a.nome)}">${avatarHtml(a, 44)}<div class="q"><div class="quem"><strong>${esc(a.nome)}</strong><small>${quando(p.criado)}</small></div><p>${esc(p.pr ? txDado(titulo) : titulo)}</p>${linhas.length ? `<dl class="pedido-linhas">${linhas.map(([r, v]) => `<dt${marca(r)}>${esc(p.pr ? txDado(r) : r)}</dt><dd${marca(r)}>${esc(v)}</dd>`).join('')}</dl>` : ''}${temReview(p) && !aguarda ? txHtml`<button type="button" class="ver-review" data-ver="${esc(p.id)}">Ver review</button>` : ''}<div class="acoes">${acoes}${noGitHub}${conversa}</div></div></section>`;
