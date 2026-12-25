@@ -20,10 +20,11 @@ import { criarTurnoDoClaude } from "../observabilidade/turnos-do-claude.mjs";
 import { lerPessoas } from "../pessoas/pessoa.mjs";
 import { tokenDoServidor } from "../rotinas/github.mjs";
 import { MODULE } from "./config.mjs";
+import { problemOf } from "./check.mjs";
 import { detect } from "./events.mjs";
 import { createGithub } from "./github.mjs";
 import { isOpenSource } from "./guard.mjs";
-import { readKey } from "./key.mjs";
+import { loginOfKey, readKey } from "./key.mjs";
 import { mcpConfig } from "./mcp.mjs";
 import { createOwner } from "./owner.mjs";
 import { askNotice, burstNotice, failureNotice, noticesOf, oneLine, reviewNotice, roundText, threadName } from "./notices.mjs";
@@ -43,11 +44,11 @@ const NOTICES_A_CHECK = 5, NOTICES_AN_HOUR = 10, HOUR_MS = 3600_000;
 
 export function createRunner({
   raiz, store, conversations, slots, port, run, notify, sendTelegram, bin, binArgs = [], home = homedir(), now = Date.now, say = () => {}, checkMs = CHECK_MS,
-  githubToken = tokenDoServidor, createClient = createGithub, createPublisher = createWriter, createActions = createOwner, approvals = null, secrets = segredosPadrao, accounts = lerContas, accountFolder = (name) => prepararPasta(name, home),
+  githubToken = tokenDoServidor, createClient = createGithub, createPublisher = createWriter, keyLogin = loginOfKey, createActions = createOwner, approvals = null, secrets = segredosPadrao, accounts = lerContas, accountFolder = (name) => prepararPasta(name, home),
   roundFolder = (id) => join(home, lerCliente(raiz).pastaDados, "open-source", "rounds", String(id)), readLimits = () => lerLimites(raiz), saveLimits = (account, windows) => gravarLimites(raiz, account, windows),
 }) {
   let stopped = false, recovered = false, checking = null, working = null, again = false, clock = null, known = null;
-  const rounds = new Map(), health = new Map(), limitedUntil = new Map(), limitWarned = new Map(), badKeys = new Map(), budget = {};
+  const rounds = new Map(), health = new Map(), limitedUntil = new Map(), limitWarned = new Map(), badKeys = new Map(), goodKeys = new Map(), budget = {};
 
   const owner = () => Object.entries(lerPessoas(raiz)).find(([, p]) => p?.dono === true)?.[0] ?? null;
   /** Who works now: { agent, name, instructions, repo, account, state, model, effort }. Module off, stopped or an unreadable registry: nobody. */
@@ -195,13 +196,19 @@ export function createRunner({
   }
 
   /** What the round decided becomes a message on GitHub, when the agent is working, and always one in the thread's conversation. */
-  async function finish({ a, round, gh, login, about, result, since }) {
+  async function finish({ a, round, gh, login, about, result, since, limits }) {
     const { isPull } = about, { number } = round, key = keyOf(a), working = key !== null;
     let url = round.events.at(-1).url, how = working ? "quiet" : "rehearsal";
     if (working && ["reply", "review"].includes(result.action)) {
       how = "published";
       try {
-        const out = await publish({ store, gh, writer: createPublisher({ repo: a.repo, token: key }), a, round, isPull, result, owner: login, since });
+        // The marks and "the owner answered" only work with the owner's own account.
+        if (goodKeys.get(a.agent) !== `${login} ${key}`) {
+          if ((await keyLogin(key))?.toLowerCase() !== login.toLowerCase()) throw Object.assign(new Error("the key is of another account"), { badKey: true });
+          goodKeys.set(a.agent, `${login} ${key}`);
+        }
+        const check = async (texts) => problemOf({ texts, people: await gh.people(number, isPull), repo: a.repo, ...limits });
+        const out = await publish({ store, gh, writer: createPublisher({ repo: a.repo, token: key }), a, round, isPull, result, owner: login, since, wasOpen: about.open, allowed: () => keyOf(a) === key, check });
         if (out.held) how = out.held; else url = out.url ?? url;
       } catch (e) {
         if (!e?.badKey) throw e;
@@ -263,7 +270,7 @@ export function createRunner({
       // What was said without a tool doesn't count: only the tools end a round.
       const { result } = await store.round(round.id);
       if (!result) { reason = r?.erro ? "the claude ended with an error" : "the round ended without an answer"; return; }
-      await finish({ a, round, gh, login, about, result, since: Math.max(...round.events.map((e) => (e.key.startsWith("manual:") ? started : e.at))) });
+      await finish({ a, round, gh, login, about, result, limits: live.limits, since: Math.max(...round.events.map((e) => (e.key.startsWith("manual:") ? started : e.at))) });
       state = "done";
     } catch (failure) {
       // A tool that found GitHub's limit stopped the round: that is the reason, not the stop.

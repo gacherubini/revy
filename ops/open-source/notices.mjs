@@ -46,6 +46,7 @@ const HELD = {
   closed: () => tx("Não publiquei: a PR já foi fechada."),
   "owner-answered": () => tx("Não publiquei: você já respondeu."),
   taken: () => tx("Não publiquei: não consegui reservar esta issue para uma pessoa só. Decida você."),
+  stopped: () => tx("Não publiquei: você parou este agente antes."),
   key: () => tx("Não publiquei: o GitHub recusou a chave deste agente. Troque a chave em Configurar."),
 };
 

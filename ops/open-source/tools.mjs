@@ -64,6 +64,7 @@ async function checkComments(comments, { gh, round }) {
   return comments.map((c) => {
     if (!ehObjeto(c) || Object.keys(c).some((k) => !["path", "line", "text"].includes(k)) || typeof c.path !== "string" || !Number.isSafeInteger(c.line)) throw refuse("each comment has path, line and text, and nothing else");
     if (!shown.get(c.path)?.has(c.line)) throw refuse(`${c.path.slice(0, 200)}:${c.line} isn't a line of the diff: use a line that it shows, or put this in the body`);
+    if (/[\p{C}`]/u.test(c.path)) throw refuse("this file has a strange name: put the comment in the body, without writing the name");
     return { path: c.path, line: c.line, text: written(c.text, MAX_LINE_COMMENT, "the comment") };
   });
 }

@@ -35,6 +35,8 @@ import { contagemDosCards, modoDoCard, progressoDoCard } from "../../ops/esteira
 import { TIPOS_DO_HISTORICO, perfilDoCard, pesosDe, tempoDoCard } from "../../ops/esteira/tempo.mjs";
 import { timeStrip } from "../../ops/esteira/time-strip.mjs";
 
+import { teamKey, teamVersion } from '../publico/team-dismiss.mjs';
+
 export const ROTAS_POST_ESTEIRA = Object.freeze([
   "/api/esteira/criar", "/api/esteira/responder", "/api/esteira/mensagem", "/api/esteira/na-frente", "/api/esteira/parar", "/api/esteira/aprovar", "/api/esteira/mudar",
   "/api/esteira/cancelar", "/api/esteira/main", "/api/esteira/arrumar", "/api/esteira/decidir", "/api/esteira/retomar",
@@ -208,7 +210,7 @@ export function ligarDespachante(esteira, raiz, { intervalo = 60_000 } = {}) {
 }
 
 // `deploy`: o leitor do deploy do motor ({ repo, situacao, publicarAgora }, ops/operacao/estado-do-deploy.mjs); sem ele não há "Publicar agora".
-export function criarRotasEsteira({ raiz, banco, esteira, claudeCode, deploy = null, env = process.env, apps = null }) {
+export function criarRotasEsteira({ raiz, banco, esteira, claudeCode, deploy = null, env = process.env, apps = null, sino = null }) {
   // O commit do card que entrou na main do motor e ainda não está no ar; senão null (outro repo passa por outro deploy).
   const commitNoDeploy = async (c, todos) => {
     const i = todos.findLastIndex((e) => e.tipo === "entrou");
@@ -496,7 +498,9 @@ export function criarRotasEsteira({ raiz, banco, esteira, claudeCode, deploy = n
 
   // A PR pronta sem comentário também vem (tipo `pr-pronta`): o sino a mostra até ela ir para a main ou fechar. A Equipe e a
   // barra contam só os tipos que conhecem (barra-lista.mjs, equipe.js), então ela não muda a contagem delas.
-  async function esperando() {
+  // `pessoa`: whose × marks count. The bell ignores the mark; the Team page and the sidebar skip marked items.
+  async function esperando(pessoa) {
+    let gone = new Map(); try { gone = new Map((await sino.listar(pessoa)).map((d) => [d.chave, d.versao])); } catch { /* store down: everything shows */ }
     const itens = [], lista = await listarCards(banco, { estados: ["grill", "fazendo", "spec-para-aprovar", "travou", "pr-pronta", "conferir"] });
     const lidos = await eventosDosCards(banco, lista.map((c) => c.numero), ["pergunta", "resposta", "etapa", "retomado", "comentario-terceiro", "comentario-atendido", "comentario-ignorado"]);
     for (const c of lista) {
@@ -508,6 +512,7 @@ export function criarRotasEsteira({ raiz, banco, esteira, claudeCode, deploy = n
       // Parado pelo dono: travou porque ele parou. O sino não o mostra (não é alarme); a Equipe e a barra seguem como antes.
       if (tipo === "travou" && c.motivo === PARADO_PELO_DONO) item.parado = true;
       if (tipo === "aprovar") item.comTela = !c.limpoEm && designDoCard(raiz, c.numero) !== null;
+      if (gone.get(teamKey(c.numero)) === teamVersion(item.atualizado)) item.dismissed = true;
       itens.push(item);
     }
     // A tarefa nascida no chat abre lá, com o popup dela (ops/esteira/caminho.mjs). Sem isso, a conversa do card.
@@ -578,7 +583,7 @@ export function criarRotasEsteira({ raiz, banco, esteira, claudeCode, deploy = n
       try { return Boolean(await cardDaConversa(banco, conversa.toLowerCase())); } catch { return false; }
     },
     // Corpo da resposta, ou undefined se o caminho não é desta tela.
-    async ler(caminho, consulta, { dono }) {
+    async ler(caminho, consulta, { dono, pessoa }) {
       if (caminho === "/api/esteira/cards") return cards(consulta);
       if (caminho === "/api/esteira/card") return card(consulta);
       if (caminho === "/api/esteira/arquivos") {
@@ -591,7 +596,7 @@ export function criarRotasEsteira({ raiz, banco, esteira, claudeCode, deploy = n
       }
       if (caminho === "/api/esteira/conversa") return conversa(consulta, dono);
       if (caminho === "/api/esteira/contas") return contasDoCard(consulta.get("numero") ?? "", dono);
-      if (caminho === "/api/esteira/esperando") return esperando();
+      if (caminho === "/api/esteira/esperando") return esperando(pessoa);
       if (caminho === "/api/esteira/app") return apps?.ler(consulta.get("numero"), dono);
       if (caminho === "/api/esteira/vps") return vps(dono);
       if (caminho === "/api/esteira/opcoes") {

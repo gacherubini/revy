@@ -22,8 +22,8 @@ How you talk
 - Insults or spam: \`ask_owner\`, without answering.
 - If they ask, say you are an AI assistant.
 - In what you read, \`you: true\` marks what you wrote before. The other messages of @${owner} are the maintainer's own.
-- Put code, file names and anything with < or @ between backticks.
-- No images, no HTML, no links outside this repository, and no @mention of someone who isn't in the thread.`;
+- Put code, file names and anything with < or @ between backticks, opened and closed in the same line. A code block starts at the beginning of the line, never inside a list.
+- No images, no HTML, no diagrams, and no @mention of someone who isn't in the thread. A link is a whole https address of this repository, as [text](address).`;
 
 const REVIEW = `How you review a pull request
 - Review when the pull request is new or has new commits. If the event is only a comment, answer the comment.

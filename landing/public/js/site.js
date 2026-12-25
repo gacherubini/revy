@@ -4,7 +4,7 @@ import { EN, T } from "./textos.js";
 import { ICONES } from "./icones.js";
 import { acordar, som, tocar } from "./sons.js";
 
-const { AGENTES, FABRICA, PESSOAS, QUADRO, RIVAIS, ROTINAS } = EN ? emIngles : emPortugues;
+const { AGENTES, PESSOAS, QUADRO, RIVAIS, ROTINAS } = EN ? emIngles : emPortugues;
 // Os caminhos partem deste arquivo, porque a página em inglês fica em /en/.
 const ASSETS = new URL("../assets/", import.meta.url).pathname;
 const $ = (id) => document.getElementById(id), ids = Object.keys(AGENTES);
@@ -149,16 +149,11 @@ function verComo(p) {
 $("pessoas").append(...PESSOAS.map((p) => { const b = el("button", "", `<b>${p.nome}</b>${p.papel}`); b.type = "button"; b.dataset.nome = p.nome; b.addEventListener("click", () => { verComo(p); tocar("enviar"); }); return b; })); verComo(PESSOAS[1]);
 /* ---- Fábrica de software ---- */
 {
-  $("encomenda").innerHTML = `<b>${T.voce}</b>${T.encomenda}`;
-  const passos = FABRICA.map((f, i) => { const b = el("button", "", `<img src="${ASSETS}turma/${f.quem}.webp" alt="" loading="lazy" width="512" height="512"><b>${f.papel}</b><small>${f.faz}</small>`); b.type = "button"; b.addEventListener("click", () => { clearInterval(anda); mostrar(i); tocar("enviar"); }); return b; });
-  // Todas as peças ficam na mesma célula da grade, então a altura não muda ao trocar de etapa.
-  const pecas = FABRICA.map((f) => el("div", "", `<div><h3>${f.titulo}</h3><p>${f.texto}</p></div>${f.peca}`));
-  $("linha").append(...passos); $("peca").append(...pecas);
-  let anda, atualP = 0;
-  function mostrar(n) { atualP = n; passos.forEach((b, i) => { b.setAttribute("aria-pressed", String(i === n)); b.classList.toggle("feita", i < n); }); pecas.forEach((d, i) => { d.classList.toggle("sai", i !== n); d.inert = i !== n; }); }
-  mostrar(0);
-  if (!calmo) new IntersectionObserver((v) => { clearInterval(anda); if (v.at(-1).isIntersecting && !$("linha").dataset.mexeu) anda = setInterval(() => mostrar((atualP + 1) % passos.length), 2600); }, { threshold: .4 }).observe($("linha"));
-  $("linha").addEventListener("click", () => { $("linha").dataset.mexeu = "1"; });
+  // O personagem pula uma vez quando a pessoa passa o mouse ou toca no quadrado.
+  for (const li of document.querySelectorAll(".cartaz li")) {
+    li.addEventListener("pointerenter", () => li.classList.add("pula"));
+    li.addEventListener("animationend", () => li.classList.remove("pula"));
+  }
   // O quadro é uma figura: o botão da coluna "com você" não clica.
   $("colunas").innerHTML = QUADRO.map((q) => `<div><p><img src="${ASSETS}turma/${q.quem}-rosto.webp" alt="" loading="lazy" width="160" height="160"><b>${q.papel}</b></p><div><b>${q.tarefa}</b><span>${q.onde}</span>${q.botao ? `<u>${q.botao}</u>` : `<i style="--feito:${q.feito}"></i>`}</div></div>`).join("");
 }

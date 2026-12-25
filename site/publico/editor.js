@@ -1,6 +1,6 @@
 import { locale, tx } from './idioma.mjs';
 import { diferenca } from '/diff.mjs';
-import { decimal } from './numeros.mjs';
+import { decimal, rotuloDoDiff } from './numeros.mjs';
 import { semJson } from './resposta.mjs';
 import { mostrarAviso } from './toast.mjs';
 
@@ -97,7 +97,7 @@ function documento() {
   const remocoes = linhas.filter(l => l.tipo === 'removida').length;
   $('contagem-diff').children[0].textContent = `+${inclusoes}`;
   $('contagem-diff').children[1].textContent = `−${remocoes}`;
-  $('contagem-diff').setAttribute('aria-label', tx`${inclusoes} linhas adicionadas e ${remocoes} removidas`);
+  $('contagem-diff').setAttribute('aria-label', rotuloDoDiff(inclusoes, remocoes));
   $('contagem-diff').hidden = !inclusoes && !remocoes; // "+0 −0" em verde e vermelho seria cor sem estado
   $('markdown').textContent = a.conteudo || tx('Arquivo vazio.');
   if ($('texto-md').value !== a.conteudo) $('texto-md').value = a.conteudo;
