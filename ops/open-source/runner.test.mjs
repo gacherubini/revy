@@ -424,7 +424,7 @@ test("a message with the server's folder or a key doesn't end the round: the cla
 test("a ready review published by the agent asks the owner to merge, once; a rehearsal asks nothing", db, async (t) => {
   const approvals = registroEmMemoria(), merged = [], open = { number: 5, title: "PR 5", author: "ana", state: "open", draft: false, merged: false, mergeable: true, headSha: SHA, baseRef: "main", url: `${WEB}/pull/5` };
   const extra = { approvals, createActions: ({ token }) => ({ blockedRuns: async () => [], merge: async (n, sha) => { merged.push([n, sha, token]); }, approve: async () => {} }) };
-  const b = await working(t, { extra, answer: review(), github: { ...PULLS, pull: async () => open } });
+  const b = await working(t, { extra, answer: review(), github: { ...PULLS, mainBranch: async () => "main", pull: async () => open } });
   b.world.pulls = [pull(5)]; await b.turn(); await b.turn();
   const [r, ...more] = await engineRequests(approvals, b.world.now);
   assert.equal(more.length, 0);
@@ -434,7 +434,7 @@ test("a ready review published by the agent asks the owner to merge, once; a reh
   assert.equal((await b.runner.press({ id: r.id, person: "dona", decisao: "aceitar" })).erro, undefined);
   assert.deepEqual(merged, [[5, SHA, TOKEN]]);
 
-  const quiet = registroEmMemoria(), rehearsal = await bench(t, { extra: { ...extra, approvals: quiet }, answer: review(), github: { ...PULLS, pull: async () => open } });
+  const quiet = registroEmMemoria(), rehearsal = await bench(t, { extra: { ...extra, approvals: quiet }, answer: review(), github: { ...PULLS, mainBranch: async () => "main", pull: async () => open } });
   await rehearsal.turn(); rehearsal.world.pulls = [pull(5)]; await rehearsal.turn(); await rehearsal.turn();
   assert.equal(rehearsal.runs.length, 1); assert.deepEqual(await engineRequests(quiet, rehearsal.world.now), []);
 });

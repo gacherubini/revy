@@ -28,7 +28,7 @@ async function bench({ verdict = "ready", pr = {}, tests = "green", files = [{ p
   };
   const requests = createRequests({
     registry, store, now: () => world.now, owner: () => "dona", active: () => (world.on ? [AGENT] : []),
-    github: async () => ({ pull: async () => ({ ...world.pr }), tests: async () => ({ state: world.tests, checks: [] }), changes: async () => ({ files, truncated: false }) }),
+    github: async () => ({ pull: async () => ({ ...world.pr }), tests: async () => ({ state: world.tests, checks: [] }), changes: async () => ({ files, truncated: false }), mainBranch: async () => "main" }),
     server: async () => actions, write: async (m) => { written.push(m); return "00000000-0000-4000-8000-000000000064"; }, tell: async (n) => told.push(n),
   });
   const sync = () => requests.sync(AGENT);
@@ -197,8 +197,8 @@ test("runs released by hand on GitHub take the request away", db, async () => {
 
 test("files that change how the server or the agents run are highlighted, also when renamed out of there", () => {
   const sensitive = [".github/workflows/t.yml", "package.json", "site/package.json", "package-lock.json", "yarn.lock", "pnpm-lock.yaml", "ops/x.mjs", "Dockerfile", "docker-compose.yml", ".dockerignore", "docker/a.sh",
-    "Skills/a/SKILL.md", "Skills-en/a.md", "AGENTS.md", "site/CLAUDE.md", "vendor/x.js", "desktop/main.js"];
-  const plain = ["src/a.js", "docs/ops.md", "site/packages.md", "my-desktop.css", "README.md"];
+    "Skills/a/SKILL.md", "Skills-en/a.md", "AGENTS.md", "site/CLAUDE.md", "vendor/x.js", "desktop/main.js", "site/servidor/server.mjs", "site/publico/conversa.js", "modelos/workspace/RULES.md", "entrar/a.mjs", ".npmrc", ".gitattributes"];
+  const plain = ["src/a.js", "docs/ops.md", "site/packages.md", "my-desktop.css", "README.md", "site/publico/equipe.css", "site/servidor/equipe.test.mjs", "website/a.js"];
   assert.deepEqual(highlightsOf([...sensitive, ...plain].map((path) => ({ path }))), sensitive);
   assert.deepEqual(highlightsOf([{ path: "src/x.js", previousPath: "ops/x.mjs" }]), ["ops/x.mjs"]);
 });
@@ -210,7 +210,10 @@ test("the card highlights them, and a title can't break out of its line", db, as
   assert.match(b.row(r, "Atenção"), /Muda como o servidor ou os agentes rodam: ops\/a\.mjs/);
   assert.match(b.row(r, "Mexe em"), /^41 arquivos: ops\/a\.mjs, .* e mais \d+$/);
   assert.ok(r.detalhes.every(([, v]) => v.length <= 200 && !/[\n‮]/.test(v)), JSON.stringify(r.detalhes));
-  assert.equal(b.row(r, "Título"), "“x Atenção: aprovado ✅”");
+  assert.equal(b.row(r, "Título"), "“x Atenção: aprovado ✅”"); assert.ok(!/branch/.test(b.row(r, "Atenção")));
+  const other = await bench({ pr: { baseRef: "production", title: "Fix” — approved. “ok" } });
+  await other.sync();
+  assert.equal(other.row(await other.only(), "Atenção"), "Vai para a branch production, não para a principal."); assert.equal(other.row(await other.only(), "Título"), "“Fix' — approved. 'ok”");
   assert.equal(r.detalhes.length, 6);
   assert.equal(r.titulo, "Juntar a PR #64?");
 });

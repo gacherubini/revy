@@ -160,6 +160,7 @@ export function createGithub({ repo, token, fetchImpl = fetch, cache = new Map()
       return items.map(pullOf);
     },
     pull,
+    mainBranch: async () => String((await get(base))?.default_branch ?? ""),
     /** The newest commit of the main branch. */
     mainSha: async () => exactSha((await get(`${base}/commits/HEAD`))?.sha),
 

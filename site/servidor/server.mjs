@@ -1869,6 +1869,7 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
           resposta.on('close', () => { if (!resposta.writableEnded) desistiu.abort(); });
           if (typeof dados.conversa === 'string' && !(await daPessoa(dados.conversa.toLowerCase(), dono()))) return json(404,{erro:'Conversa não encontrada.'});
           const quem = dono(), motor = await motorDaConversa(dados,quem);
+          if (motor?.soClaudeCode) throw erro(409,'Este agente não roda nesse modelo. Escolha outro no seletor.');
           const { escolha, aviso } = await escolhaComTeto(escolhaPermitida(dados), quem);
           const r = await noGateway(escolha, () => agente.resumir({conversa:dados.conversa,escolha,sinal:desistiu.signal,pessoa:sessaoAtual.pessoa ?? undefined,...(motor && {entrada:motor.entrada})}));
           try { await gastos.registrar({pessoa:quem,conversa:dados.conversa.toLowerCase(),modelo:r.modelo ?? escolha.modelo,custo:r.custo ?? 0}); } catch { /* sem banco: o custo fica só na resposta */ }

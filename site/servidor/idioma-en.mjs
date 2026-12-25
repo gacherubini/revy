@@ -688,6 +688,7 @@ export default {
   "Respondi no GitHub:": "I answered on GitHub:",
   "Revisei no GitHub: pronta.": "I reviewed it on GitHub: ready.",
   "Revisei no GitHub: precisa de mudança.": "I reviewed it on GitHub: needs changes.",
+  "Vai para a branch {0}, não para a principal.": "Goes to the branch {0}, not to the main one.",
   "{0}: respondi, como você pediu.": "{0}: I replied, as you asked.",
   "{0}: revisei, como você pediu.": "{0}: I reviewed it, as you asked.",
   "{0}: olhei, como você pediu, e nada saiu no GitHub.": "{0}: I looked, as you asked, and nothing went out on GitHub.",

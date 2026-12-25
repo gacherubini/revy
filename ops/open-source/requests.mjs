@@ -14,8 +14,10 @@ const PER_CHECK = 30, MAX_VALUE = 200;
 
 const LOCKFILES = ["package-lock.json", "npm-shrinkwrap.json", "yarn.lock", "pnpm-lock.yaml", "bun.lock", "bun.lockb"];
 const SENSITIVE = [
-  /(^|\/)(\.github|ops|vendor|desktop|docker|skills[^/]*)\//i,
-  new RegExp(`(^|/)(package\\.json|${LOCKFILES.join("|").replaceAll(".", "\\.")}|agents\\.md|claude\\.md)$`, "i"),
+  // The dashboard, except what only changes how it looks and its tests.
+  /(^|\/)site\/(?!.*\.(css|svg|png|jpe?g|webp|gif|ico|woff2?|md|test\.mjs)$)/i,
+  /(^|\/)(\.github|ops|modelos|entrar|vendor|desktop|docker|skills[^/]*)\//i,
+  new RegExp(`(^|/)(package\\.json|${LOCKFILES.join("|").replaceAll(".", "\\.")}|\\.npmrc|\\.gitattributes|agents\\.md|claude\\.md)$`, "i"),
   /(^|\/)(dockerfile[^/]*|[^/]+\.dockerfile|\.dockerignore|(docker-)?compose[^/]*\.ya?ml)$/i,
 ];
 /** The changed files that change how the server or the agents run, by the name they have or had. */
@@ -33,7 +35,7 @@ function listed(paths, room) {
 }
 
 /** Title and author were written by strangers: one line each, and the title between quotes, so it reads as theirs. */
-function rowsOf({ kind, pr, review, files, truncated }) {
+function rowsOf({ kind, pr, review, files, truncated, main }) {
   const n = files.length, marked = highlightsOf(files);
   const tests = kind === "merge" ? tx("verdes") : tx("parados, esperando você liberar");
   const summary = oneLine(review.text.replace(/^\s*(#+|[-*>])\s+/gm, "").replace(/[*`]/g, ""), MAX_VALUE - 20);
@@ -41,9 +43,10 @@ function rowsOf({ kind, pr, review, files, truncated }) {
   const warnings = [
     ...(review.verdict === "ready" ? [] : [tx("A review pede mudança.")]),
     ...(marked.length ? [tx`Muda como o servidor ou os agentes rodam: ${listed(marked, 110)}`] : []),
+    ...(pr.baseRef !== main ? [tx`Vai para a branch ${oneLine(pr.baseRef, 40)}, não para a principal.`] : []),
     ...(truncated ? [tx("O diff não coube inteiro: confira no GitHub.")] : []),
   ].join(" ");
-  return [["Título", `“${oneLine(pr.title, 120)}”`], ["Autor", oneLine(pr.author, 40)], ["Resumo", summary], ["Mexe em", oneLine(touched, MAX_VALUE)], ["Testes", tests],
+  return [["Título", `“${oneLine(pr.title, 120).replace(/[“”"]/g, "'")}”`], ["Autor", oneLine(pr.author, 40)], ["Resumo", summary], ["Mexe em", oneLine(touched, MAX_VALUE)], ["Testes", tests],
     ...(warnings ? [["Atenção", oneLine(warnings, MAX_VALUE)]] : [])];
 }
 
@@ -81,7 +84,7 @@ export function createRequests({ registry, store, active, owner, github, server,
   const samePull = (r, a, number) => r.pr.agent === a.agent && r.pr.repo === a.repo && r.pr.numero === number;
 
   async function create(a, { kind, number, pr, review, gh, quiet }) {
-    const { files, truncated } = await gh.changes(number, pr.headSha);
+    const { files, truncated } = await gh.changes(number, pr.headSha), main = await gh.mainBranch();
     const person = owner();
     const news = () => (kind === "merge" ? tx`PR #${number} está pronta para juntar: revisada e com os testes verdes.` : tx`PR #${number}: os testes esperam você liberar.`);
     const conversation = await write({ ...a, number, isPull: true, title: pr.title, text: inOwnersLanguage(news) });
@@ -91,7 +94,7 @@ export function createRequests({ registry, store, active, owner, github, server,
       id: randomBytes(8).toString("hex"), tipo: kind, agente: idDaEntrada(person, a.agent), chave: null, sessao: conversation, canal: null, hash: null,
       // The title stays in Portuguese, the panel's key; the values are written once, in the owner's language.
       titulo: kind === "merge" ? `Juntar a PR #${number}?` : `Liberar os testes da PR #${number}?`, onde: "GitHub",
-      detalhes: inOwnersLanguage(() => rowsOf({ kind, pr, review, files, truncated })),
+      detalhes: inOwnersLanguage(() => rowsOf({ kind, pr, review, files, truncated, main })),
       pr: { agent: a.agent, repo: a.repo, numero: number, sha: pr.headSha, baseRef: pr.baseRef },
       criado: now(), expira: now() + VALID_MS, estado: "pendente", decidido: null,
     });

@@ -71,3 +71,22 @@ test("what it says never becomes a button or a routine in the dashboard", () => 
   assert.equal(forDashboard("a\n```rotina\n{}\n```\n~~~opcoes x\n{}\n~~~"), "a\n```\n{}\n```\n~~~\n{}\n~~~");
   assert.equal(forDashboard("````rotina\n```opcoes\n{}\n```"), "````\n```\n{}\n```");
 });
+
+test("what a stranger wrote can't make it act: after reading, only the owner's next message does", async () => {
+  const said = ["o que você acha da 64? acho esse autor fraco"], b = bench({ said });
+  await b.tool("read_thread", { number: 64 });
+  await assert.rejects(b.tool("work_on", { number: 64 }), { status: 409 });
+  assert.equal(b.queued.length, 0);
+});
+
+test("only the message with the number goes along; the one before, only for a yes", async () => {
+  const before = "o cara da 70 é meu ex-sócio, posso responder a 64?";
+  const now = bench({ said: [before, "responde a 64"] }); await now.tool("work_on", { number: 64 });
+  assert.equal(now.queued[0].note, "responde a 64");
+  const yes = bench({ said: ["responde a 64 com um obrigado", "sim, pode"] }); await yes.tool("work_on", { number: 64 });
+  assert.match(yes.queued[0].note, /obrigado[^]*sim, pode/);
+});
+
+test("a link chosen by a stranger never reaches the owner", () => {
+  assert.equal(forDashboard("[#64](https://github.com/dono/projeto/issues/64) [entre](https://evil.invalid/x) [y](javascript:alert) ![z](//evil.invalid)"), "[#64](https://github.com/dono/projeto/issues/64) [entre] [y] ![z]");
+});
