@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { normalizarEndereco, enderecoInicial, enderecoDasConfiguracoes, ficaNaJanela, destinoDeJanelaNova, guardarNavegacao, permissaoDaPagina, agenteSemElectron, idiomaDoApp, trocarIdioma, enderecoDoAviso, calarAviso, conversaDoAviso, proximoPonto, enderecoNoNavegador, naOrigemDoPainel, podeFalarDaAtualizacao, primeiraTela, temModoLocal, itensDoMenuDeContexto, menuDaAplicacao } from "./logica.mjs";
 
-test("endereço digitado vira a origem do painel, só https fora do computador", () => {
+test("typed address becomes dashboard origin, https only off computer", () => {
   assert.equal(normalizarEndereco("painel.exemplo.com.br"), "https://painel.exemplo.com.br");
   assert.equal(normalizarEndereco("  https://painel.exemplo.com.br/conversa?agente=x  "), "https://painel.exemplo.com.br");
   assert.equal(normalizarEndereco("http://127.0.0.1:8787"), "http://127.0.0.1:8787");
@@ -16,11 +16,11 @@ test("endereço digitado vira a origem do painel, só https fora do computador",
   assert.equal(normalizarEndereco("não é endereço"), null);
 });
 
-test("a primeira tela é a conversa", () => {
+test("first screen is conversation", () => {
   assert.equal(enderecoInicial("https://painel.exemplo.com.br"), "https://painel.exemplo.com.br/conversa");
 });
 
-test("painel e login ficam na janela; o resto vai para o navegador", () => {
+test("dashboard and login stay in window; rest goes to browser", () => {
   const origem = "https://painel.exemplo.com.br";
   assert.equal(ficaNaJanela("https://painel.exemplo.com.br/quadro", origem), true);
   assert.equal(ficaNaJanela("https://equipe-x.cloudflareaccess.com/cdn-cgi/access/login/painel", origem), true);
@@ -33,7 +33,7 @@ test("painel e login ficam na janela; o resto vai para o navegador", () => {
   assert.equal(ficaNaJanela("lixo", origem), false);
 });
 
-test("janela nova: do painel fica no app, de fora abre no navegador, o resto não abre", () => {
+test("new window: dashboard stays in app, outside opens in browser, rest does not open", () => {
   const origem = "https://painel.exemplo.com.br";
   assert.equal(destinoDeJanelaNova("https://painel.exemplo.com.br/design.html", origem), "app");
   assert.equal(destinoDeJanelaNova("https://github.com/x/y/pull/1", origem), "navegador");
@@ -42,7 +42,7 @@ test("janela nova: do painel fica no app, de fora abre no navegador, o resto nã
   assert.equal(destinoDeJanelaNova("ms-settings:privacy", origem), "nada");
 });
 
-test("toda janela do app: página de fora vai para o navegador, e endereço de programa do computador não abre", () => {
+test("every app window: outside page goes to browser, computer program address does not open", () => {
   const origem = "https://painel.exemplo.com.br", fora = [], ouvintes = {};
   let novaJanela;
   guardarNavegacao({ on: (nome, fn) => { ouvintes[nome] = fn; }, setWindowOpenHandler: (fn) => { novaJanela = fn; } }, { origem: () => origem, abrirFora: (u) => fora.push(u), janelaNova: { x: 1 } });
@@ -57,7 +57,7 @@ test("toda janela do app: página de fora vai para o navegador, e endereço de p
   assert.equal(fora.length, 1);
 });
 
-test("microfone e avisos só para o painel; programa do computador para ninguém", () => {
+test("microphone and notices for dashboard only; computer program for nobody", () => {
   const origem = "http://127.0.0.1:8787", painel = { url: `${origem}/conversa`, principal: true };
   assert.equal(permissaoDaPagina("media", painel, origem), true);
   assert.equal(permissaoDaPagina("notifications", painel, origem), true);
@@ -67,12 +67,12 @@ test("microfone e avisos só para o painel; programa do computador para ninguém
   assert.equal(permissaoDaPagina("media", painel, null), false);
 });
 
-test("o user agent sai sem a marca do Electron", () => {
+test("user agent leaves without Electron mark", () => {
   const ua = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Revy/0.1.0 Chrome/142.0.0.0 Electron/45.8.2 Safari/537.36";
   assert.equal(agenteSemElectron(ua), "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36");
 });
 
-test("clique no aviso abre só caminho do painel", () => {
+test("notice click opens dashboard path only", () => {
   const origem = "https://painel.exemplo.com.br";
   assert.equal(enderecoDoAviso(origem, "/conversa?abrir=c1"), "https://painel.exemplo.com.br/conversa?abrir=c1");
   assert.equal(enderecoDoAviso(origem, "/mapa?fila"), "https://painel.exemplo.com.br/mapa?fila");
@@ -82,7 +82,7 @@ test("clique no aviso abre só caminho do painel", () => {
   assert.equal(enderecoDoAviso(origem, undefined), "https://painel.exemplo.com.br/conversa");
 });
 
-test("aviso do sistema: calado com a janela na frente ou mostrando a conversa dele; as outras conversas avisam", () => {
+test("system notice: silent with window in front or showing its conversation; other conversations notify", () => {
   const c = "00000000-0000-4000-8000-000000000077", outra = "00000000-0000-4000-8000-000000000078";
   const aviso = { titulo: "Faísca", corpo: "Respondeu. Toque para ler.", url: `/conversa?abrir=${c}` };
   assert.equal(conversaDoAviso(aviso), c);
@@ -95,13 +95,13 @@ test("aviso do sistema: calado com a janela na frente ou mostrando a conversa de
   assert.equal(calarAviso({ url: "/mapa?fila" }, { vendo: c }), false);
 });
 
-test("ponto da busca de avisos só anda com número do servidor", () => {
+test("notice polling point only moves with server number", () => {
   assert.equal(proximoPonto(null, { ultimo: "12" }), "12");
   assert.equal(proximoPonto("12", { ultimo: "x" }), "12");
   assert.equal(proximoPonto("12", null), "12");
 });
 
-test("abrir no navegador: só o painel local, com a porta, sem nada além da origem", () => {
+test("open in browser: local dashboard only, with port, nothing beyond origin", () => {
   assert.equal(enderecoNoNavegador("http://127.0.0.1:8787", "b1"), "http://127.0.0.1:8787/entrar/bilhete#b1");
   assert.equal(enderecoNoNavegador("http://127.0.0.1:41234", "b2"), "http://127.0.0.1:41234/entrar/bilhete#b2");
   assert.equal(enderecoNoNavegador("http://127.0.0.1"), null);
@@ -118,7 +118,7 @@ test("abrir no navegador: só o painel local, com a porta, sem nada além da ori
   assert.equal(enderecoNoNavegador(undefined), null);
 });
 
-test("na origem do painel: só a mesma origem, com qualquer caminho", () => {
+test("on dashboard origin: same origin only, any path", () => {
   assert.equal(naOrigemDoPainel("https://painel.exemplo.com.br/conversa?x=1", "https://painel.exemplo.com.br"), true);
   assert.equal(naOrigemDoPainel("http://127.0.0.1:8787/", "http://127.0.0.1:8787"), true);
   assert.equal(naOrigemDoPainel("https://painel.exemplo.com.br.evil.com/", "https://painel.exemplo.com.br"), false);
@@ -129,7 +129,7 @@ test("na origem do painel: só a mesma origem, com qualquer caminho", () => {
   assert.equal(naOrigemDoPainel("lixo", "https://painel.exemplo.com.br"), false);
 });
 
-test("atualização pelo IPC: só a janela principal, no quadro principal, na origem do painel", () => {
+test("update by IPC: only main window, main frame, on dashboard origin", () => {
   const janela = { id: 1 }, outra = { id: 2 }, origem = "https://painel.exemplo.com.br";
   const base = { remetente: janela, janela, principal: true, url: `${origem}/conversa`, origem };
   assert.equal(podeFalarDaAtualizacao(base), true);
@@ -140,7 +140,7 @@ test("atualização pelo IPC: só a janela principal, no quadro principal, na or
   assert.equal(podeFalarDaAtualizacao({ ...base, origem: null }), false, "sem painel configurado");
 });
 
-test("primeira tela: no Windows e no Mac, a escolha do modo; quem já usava um servidor segue nele", () => {
+test("first screen: on Windows and Mac, mode choice; who used a server stays on it", () => {
   assert.equal(temModoLocal("win32"), true);
   assert.equal(temModoLocal("darwin"), true);
   assert.equal(temModoLocal("linux"), false);
@@ -158,28 +158,28 @@ test("primeira tela: no Windows e no Mac, a escolha do modo; quem já usava um s
   assert.deepEqual(primeiraTela({ modo: "remoto", endereco: "https://painel.exemplo.com" }, "darwin"), { painel: "https://painel.exemplo.com" });
 });
 
-test("idioma: REVY_IDIOMA do ambiente, o guardado, inglês; o que não é pt nem en é pulado", () => {
+test("language: environment REVY_IDIOMA, stored, English; neither pt nor en skipped", () => {
   assert.deepEqual(idiomaDoApp({ ambiente: "pt", config: { idioma: "en", modo: "local" }, sistema: "en" }), { idioma: "pt", guardar: null });
   assert.deepEqual(idiomaDoApp({ config: { idioma: "pt", modo: "local" }, sistema: "en" }), { idioma: "pt", guardar: null });
   assert.deepEqual(idiomaDoApp({ config: { idioma: "en", endereco: "https://painel.exemplo.com" }, sistema: "pt" }), { idioma: "en", guardar: null });
   assert.deepEqual(idiomaDoApp({ ambiente: "fr", config: { idioma: "fr" }, sistema: "pt" }), { idioma: "en", guardar: "en" });
 });
 
-test("idioma: instalação nova abre em inglês, também num computador em português, e continua assim depois de escolher o modo", () => {
+test("language: new install opens in English, also on Portuguese computer, stays after choosing mode", () => {
   const { idioma, guardar } = idiomaDoApp({ config: {}, sistema: "pt" });
   assert.deepEqual([idioma, guardar], ["en", "en"]);
   assert.equal(idiomaDoApp({ config: { idioma: guardar, modo: "remoto" }, sistema: "pt" }).idioma, "en");
   assert.deepEqual(idiomaDoApp({ ambiente: "pt", config: {}, sistema: "pt" }), { idioma: "pt", guardar: "en" }); // environment does not become choice
 });
 
-test("idioma: quem já usava o app antes de haver a escolha fica no do computador, e isso é guardado", () => {
+test("language: who used app before choice existed gets computer one, and it is stored", () => {
   for (const config of [{ modo: "local", workspace: "C:\\Revy" }, { modo: "remoto", endereco: "https://painel.exemplo.com" }, { endereco: "https://painel.exemplo.com" }, { modo: null, endereco: null }]) {
     assert.deepEqual(idiomaDoApp({ config, sistema: "pt" }), { idioma: "pt", guardar: "pt" });
     assert.deepEqual(idiomaDoApp({ config, sistema: "en" }), { idioma: "en", guardar: "en" });
   }
 });
 
-test("trocar o idioma: vale antes de o menu ser refeito e fica no config.json; outro valor não muda nada", () => {
+test("switching language: applies before menu rebuilt and stays in config.json; other value changes nothing", () => {
   const feito = [];
   const acoes = { usar: (i) => feito.push(["usar", i]), montarMenu: () => feito.push(["menu"]), gravar: (c) => feito.push(["gravar", c]) };
   for (const ruim of ["fr", "EN", "", null, undefined, ["en"], { idioma: "en" }]) assert.equal(trocarIdioma(ruim, acoes), false);
@@ -188,13 +188,13 @@ test("trocar o idioma: vale antes de o menu ser refeito e fica no config.json; o
   assert.deepEqual(feito, [["usar", "en"], ["menu"], ["gravar", { idioma: "en" }]]);
 });
 
-test("depois de ligar o modo local o app abre a Configuração do painel; o passo só entra se for um nome simples", () => {
+test("after turning local mode on app opens dashboard Setup; step only enters if simple name", () => {
   assert.equal(enderecoDasConfiguracoes("http://127.0.0.1:8787"), "http://127.0.0.1:8787/configuracoes");
   assert.equal(enderecoDasConfiguracoes("http://127.0.0.1:8787", "github"), "http://127.0.0.1:8787/configuracoes#github");
   assert.equal(enderecoDasConfiguracoes("http://127.0.0.1:8787", "x#y"), "http://127.0.0.1:8787/configuracoes");
 });
 
-test("menu do botão direito: só o que vale onde o clique caiu", () => {
+test("right-click menu: only what applies where clicked", () => {
   const tudo = { canCut: true, canCopy: true, canPaste: true, canSelectAll: true };
   // Selected text in chat bubble (not editable): Copy and Select all; no Cut or Paste.
   assert.deepEqual(itensDoMenuDeContexto({ editFlags: tudo, isEditable: false, selectionText: "oi" }).map((i) => i.papel), ["copy", "selectAll"]);
@@ -207,7 +207,7 @@ test("menu do botão direito: só o que vale onde o clique caiu", () => {
   assert.deepEqual(itensDoMenuDeContexto({}), []);
 });
 
-test("menu do botão direito: Copiar link sobre link http(s) ou mailto, nunca javascript:", () => {
+test("right-click menu: Copy link over http(s) or mailto link, never javascript:", () => {
   const itens = itensDoMenuDeContexto({ editFlags: { canSelectAll: true }, linkURL: "https://exemplo.com/a" });
   assert.deepEqual(itens[0], { rotulo: "Copiar link", copiar: "https://exemplo.com/a" });
   assert.deepEqual(itens[1], { separador: true });
@@ -217,7 +217,7 @@ test("menu do botão direito: Copiar link sobre link http(s) ou mailto, nunca ja
   assert.deepEqual(itensDoMenuDeContexto({ linkURL: "file:///C:/x" }), []);
 });
 
-test("menu da aplicação: o Editar sempre está lá (atalhos de copiar e colar), e o do app só no Mac", () => {
+test("application menu: Edit always there (copy paste shortcuts), app one only on Mac", () => {
   assert.ok(menuDaAplicacao(false).some((m) => m.role === "editMenu"));
   assert.ok(menuDaAplicacao(true).some((m) => m.role === "editMenu"));
   assert.equal(menuDaAplicacao(true)[0].role, "appMenu");
@@ -226,7 +226,7 @@ test("menu da aplicação: o Editar sempre está lá (atalhos de copiar e colar)
 
 // Settings "This computer" tab sends only action name: nothing page says becomes path or address, and Full access
 // is not in list. Changing mode asks first, by tray and Settings.
-test("a ponte de Neste computador confere quem pede e só aceita as quatro ações", () => {
+test("This computer bridge checks asker and accepts only four actions", () => {
   const main = readFileSync(new URL("./main.mjs", import.meta.url), "utf8"), preload = readFileSync(new URL("./preload.cjs", import.meta.url), "utf8");
   assert.match(main, /ipcMain\.handle\("revy:este-computador", \(e\) => \{\s+if \(!daAtualizacao\(e\)\) return null;/);
   assert.match(main, /ipcMain\.handle\("revy:este-computador-fazer", \(e, acao\) => \(daAtualizacao\(e\) && Object\.hasOwn\(DO_COMPUTADOR, acao\) \? DO_COMPUTADOR\[acao\]\(\) : false\)\);/);

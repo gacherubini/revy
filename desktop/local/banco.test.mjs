@@ -15,12 +15,12 @@ const REPO = join(import.meta.dirname, "..", "..");
 const motor = existsSync(join(REPO, "node_modules", "pg")) ? REPO : join(import.meta.dirname, "..", "recursos", "motor");
 const comPg = async () => (await import(pathToFileURL(createRequire(join(motor, "package.json")).resolve("pg")).href)).default;
 
-test("initdb: UTF-8 com ICU em português, senha por arquivo e nunca na linha de comando", () => {
+test("initdb: UTF-8 with Portuguese ICU, password by file never command line", () => {
   const a = argumentosDoInitdb({ dados: "D:\\d", usuario: "brain", arquivoSenha: "D:\\s" });
   assert.deepEqual(a, ["-D", "D:\\d", "-U", "brain", "--pwfile=D:\\s", "-A", "scram-sha-256", "-E", "UTF8", "--locale-provider=icu", "--icu-locale=pt-BR", "--locale=C"]);
 });
 
-test("pg_ctl start: só 127.0.0.1, na porta dada, log em arquivo", () => {
+test("pg_ctl start: 127.0.0.1 only, given port, log to file", () => {
   const a = argumentosDeSubir({ dados: "D:\\d", porta: 5555, log: "D:\\l", plataforma: "win32" });
   assert.deepEqual(a, ["start", "-D", "D:\\d", "-l", "D:\\l", "-o", "-p 5555 -c listen_addresses=127.0.0.1", "-w", "-t", "60"]);
 });
@@ -34,7 +34,7 @@ async function consultar(porta, senha, sql) {
 
 const portaDeTeste = () => 55000 + Math.floor(Math.random() * 900);
 
-test("sobe, atende, e o parar desliga limpo (checkpoint de desligamento, sem postmaster.pid)", { skip: SEM_BINARIOS, timeout: 120_000 }, async (t) => {
+test("starts, serves, stop shuts down clean (shutdown checkpoint, no postmaster.pid)", { skip: SEM_BINARIOS, timeout: 120_000 }, async (t) => {
   const dados = join(mkdtempSync(join(tmpdir(), "banco-")), "pg");
   const porta = portaDeTeste();
   const banco = bancoEmbutido({ bin: BIN, dados, porta, senha: "s3nha-de-teste" });
@@ -56,7 +56,7 @@ test("sobe, atende, e o parar desliga limpo (checkpoint de desligamento, sem pos
   assert.deepEqual(await banco.parar(), { modo: "parado" });
 });
 
-test("o app caiu com o banco de pé: o próximo subir para o antigo e sobe de novo, sem recuperação de crash", { skip: SEM_BINARIOS, timeout: 120_000 }, async (t) => {
+test("app died with database up: next start stops old and starts again, without crash recovery", { skip: SEM_BINARIOS, timeout: 120_000 }, async (t) => {
   const dados = join(mkdtempSync(join(tmpdir(), "banco-")), "pg");
   const porta = portaDeTeste();
   const primeiro = bancoEmbutido({ bin: BIN, dados, porta, senha: "outra-senha-1" });

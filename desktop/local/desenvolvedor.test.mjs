@@ -7,20 +7,20 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { GH, ambienteDoGh, baixarGh, codigoDoGh, entrarNoGithub, estadoDoGithub, ghDaPasta, navegadorPronto } from "./desenvolvedor.mjs";
 
-test("código do gh: as duas falas que ele usa", () => {
+test("gh code: the two lines it uses", () => {
   assert.equal(codigoDoGh("\n! One-time code (5BC6-5C40) copied to clipboard\nOpen this URL"), "5BC6-5C40");
   assert.equal(codigoDoGh("! First copy your one-time code: AB12-CD34\n"), "AB12-CD34");
   assert.equal(codigoDoGh("nada aqui"), null);
 });
 
-test("ambiente do gh: nunca abre o navegador sozinho e não leva token de fora", () => {
+test("gh environment: never opens browser by itself, carries no outside token", () => {
   const e = ambienteDoGh({ PATH: "x", GH_TOKEN: "t", GITHUB_TOKEN: "t" }, "win32");
   assert.equal(e.GH_TOKEN, undefined);
   assert.equal(e.GITHUB_TOKEN, undefined);
   assert.equal(e.GH_BROWSER, "cmd /c rem");
 });
 
-test("baixar o gh: confere o sha256; zip errado não deixa nada; o certo fica com a marca da versão", async () => {
+test("downloading gh: checks sha256; wrong zip leaves nothing; right one stays with version mark", async () => {
   const base = mkdtempSync(join(tmpdir(), "gh-"));
   const pasta = join(base, "gh");
   const ruim = async () => ({ ok: true, arrayBuffer: async () => new TextEncoder().encode("outro").buffer });
@@ -40,7 +40,7 @@ test("baixar o gh: confere o sha256; zip errado não deixa nada; o certo fica co
   rmSync(base, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 });
 });
 
-test("estado do GitHub: sem gh, fora; com gh, lê o auth status", () => {
+test("GitHub state: without gh, off; with gh, reads auth status", () => {
   assert.deepEqual(estadoDoGithub({ gh: "C:\\nao\\existe\\gh.exe", env: {} }), { gh: false, logado: false, conta: null });
   const base = mkdtempSync(join(tmpdir(), "gh-"));
   const gh = join(base, "gh.exe"); writeFileSync(gh, "");
@@ -50,7 +50,7 @@ test("estado do GitHub: sem gh, fora; com gh, lê o auth status", () => {
   rmSync(base, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 });
 });
 
-test("entrar no GitHub: avisa o código uma vez, liga o git ao gh no fim e falha com a última linha", async () => {
+test("GitHub sign in: warns code once, links git to gh at end, fails with last line", async () => {
   const processo = () => { const p = new EventEmitter(); p.stdout = new EventEmitter(); p.stderr = new EventEmitter(); p.kill = () => p.emit("exit", 1); return p; };
   let p = processo(); const codigos = [], chamadas = [];
   const login = entrarNoGithub({ gh: "gh.exe", env: { GH_TOKEN: "x" }, aoCodigo: (c) => codigos.push(c), gerar: (cmd, args, o) => { chamadas.push([args, o.env]); return p; }, rodar: (cmd, args) => { chamadas.push([args]); return { status: 0 }; } });
@@ -70,7 +70,7 @@ test("entrar no GitHub: avisa o código uma vez, liga o git ao gh no fim e falha
   await assert.rejects(outro.fim, /expirou/);
 });
 
-test("navegador pronto: só com a pasta chromium baixada", () => {
+test("browser ready: only with chromium folder downloaded", () => {
   const base = mkdtempSync(join(tmpdir(), "nav-"));
   assert.equal(navegadorPronto(join(base, "nao")), false);
   assert.equal(navegadorPronto(base), false);

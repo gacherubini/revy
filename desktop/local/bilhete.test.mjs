@@ -16,7 +16,7 @@ import { criarSupervisor } from "./supervisor.mjs";
 
 const MOTOR = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
-test("o app entra com o bilhete, sem senha; de novo com o mesmo, ou sem ele, ninguém entra", { skip: process.platform !== "win32" && "o modo local do app é do Windows", timeout: 120_000 }, async (t) => {
+test("app enters with ticket, no password; again with same, or without, nobody enters", { skip: process.platform !== "win32" && "o modo local do app é do Windows", timeout: 120_000 }, async (t) => {
   const casa = mkdtempSync(join(tmpdir(), "revy-bilhete-")), ws = join(casa, "Revy"), porta = await primeiraLivre(42000 + Math.floor(Math.random() * 8000));
   const env = { ...ambienteDosServicos({ ...process.env, HOME: casa, USERPROFILE: casa }, { node: process.execPath, motor: MOTOR, workspace: ws, mingit: join(casa, "mingit"), runtime: join(casa, "runtime"), claude: "", bin: casa }), BRAIN_BASH: "bash" };
   await rodarTarefa("workspace", { motor: MOTOR, workspace: ws, nome: "Ana Souza", email: "ana@exemplo.com" }, { node: process.execPath, env });

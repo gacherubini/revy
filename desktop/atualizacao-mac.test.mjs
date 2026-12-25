@@ -7,7 +7,7 @@ import {
   hashConfere, lerInfoPlist, lerYml, lugarRecusado, planoDeTroca, trocarBundle, urlDoArquivo,
 } from "./atualizacao-mac.mjs";
 
-test("versão: semver, com pré-versão antes da versão", () => {
+test("version: semver, pre-release before release", () => {
   assert.equal(compararVersoes("0.3.6", "0.3.5"), 1);
   assert.equal(compararVersoes("0.3.5", "0.3.5"), 0);
   assert.equal(compararVersoes("0.3.10", "0.3.9"), 1, "número, não texto");
@@ -37,7 +37,7 @@ sha512: AAAx64==
 releaseDate: '2026-12-20T10:00:00.000Z'
 `;
 
-test("yml: versão e arquivos; sem versão válida, recusa", () => {
+test("yml: version and files; without valid version, refuses", () => {
   const info = lerYml(YML);
   assert.equal(info.versao, "0.3.6");
   assert.equal(info.arquivos.length, 3);
@@ -45,7 +45,7 @@ test("yml: versão e arquivos; sem versão válida, recusa", () => {
   assert.throws(() => lerYml("version: [1"), /ilegível/);
 });
 
-test("arquitetura: o zip do arm64 ou do x64, nunca o dmg; universal na falta", () => {
+test("architecture: arm64 or x64 zip, never dmg; universal as fallback", () => {
   const { arquivos } = lerYml(YML);
   assert.equal(escolherArquivo(arquivos, "arm64").url, "Revy-0.3.6-arm64-mac.zip");
   assert.equal(escolherArquivo(arquivos, "x64").url, "Revy-0.3.6-x64-mac.zip");
@@ -54,7 +54,7 @@ test("arquitetura: o zip do arm64 ou do x64, nunca o dmg; universal na falta", (
   assert.equal(escolherArquivo([], "x64"), null);
 });
 
-test("hash: só passa igual; vazio ou diferente, não", () => {
+test("hash: only equal passes; empty or different, not", () => {
   const sha = createHash("sha512").update("revy").digest("base64");
   assert.equal(hashConfere(sha, createHash("sha512").update("revy").digest("base64")), true);
   assert.equal(hashConfere(sha, createHash("sha512").update("revy!").digest("base64")), false);
@@ -62,7 +62,7 @@ test("hash: só passa igual; vazio ou diferente, não", () => {
   assert.equal(hashConfere(undefined, sha), false);
 });
 
-test("url: nome solto vira o download do repo; fora do repo, recusa", () => {
+test("url: bare name becomes repo download; outside repo, refuses", () => {
   assert.equal(urlDoArquivo("0.3.6", "Revy-0.3.6-arm64-mac.zip"), "https://github.com/gacherubini/revy-releases/releases/download/v0.3.6/Revy-0.3.6-arm64-mac.zip");
   assert.equal(urlDoArquivo("0.3.6", "https://github.com/gacherubini/revy-releases/releases/download/v0.3.6/a.zip"), "https://github.com/gacherubini/revy-releases/releases/download/v0.3.6/a.zip");
   for (const ruim of [
@@ -78,7 +78,7 @@ test("url: nome solto vira o download do repo; fora do repo, recusa", () => {
   assert.equal(dentroDoRepo(URL_DO_YML), false, "o yml vem de /releases/latest, que não é arquivo de download");
 });
 
-test("Info.plist, bundle e lugar", () => {
+test("Info.plist, bundle and place", () => {
   const xml = `<plist><dict><key>CFBundleIdentifier</key>\n\t<string>${BUNDLE_ID}</string><key>CFBundleShortVersionString</key><string>0.3.6</string></dict></plist>`;
   assert.deepEqual(lerInfoPlist(xml), { id: BUNDLE_ID, versao: "0.3.6" });
   assert.equal(bundleDoExe("/Applications/Revy.app/Contents/MacOS/Revy"), "/Applications/Revy.app");
@@ -107,7 +107,7 @@ function disco(caminhos, falhar = new Set()) {
 }
 const APP = "/Applications/Revy.app", NOVO = "/dados/atualizacao/app/Revy.app";
 
-test("troca: o atual vira .old, o novo entra, o .old sai", async () => {
+test("swap: current becomes .old, new enters, .old leaves", async () => {
   const d = disco(new Set([APP, NOVO]));
   await trocarBundle(planoDeTroca(APP, NOVO), d);
   assert.deepEqual(d.feitos, [
@@ -117,7 +117,7 @@ test("troca: o atual vira .old, o novo entra, o .old sai", async () => {
   assert.deepEqual([...d.caminhos].sort(), [NOVO, APP].sort());
 });
 
-test("troca: falhou ao pôr o novo, o .old volta e o .novo sai", async () => {
+test("swap: putting new failed, .old returns and .novo leaves", async () => {
   const d = disco(new Set([APP, NOVO]), new Set([`renomear ${APP}.novo`]));
   await assert.rejects(trocarBundle(planoDeTroca(APP, NOVO), d), /a atual voltou/);
   assert.ok(d.caminhos.has(APP));
@@ -125,7 +125,7 @@ test("troca: falhou ao pôr o novo, o .old volta e o .novo sai", async () => {
   assert.ok(!d.caminhos.has(`${APP}.novo`));
 });
 
-test("troca: falhou ao copiar ou ao tirar o atual, o atual nem sai do lugar", async () => {
+test("swap: failed copying or removing current, current stays put", async () => {
   for (const falha of [`copiar ${APP}.novo`, `renomear ${APP}`]) {
     const d = disco(new Set([APP, NOVO]), new Set([falha]));
     await assert.rejects(trocarBundle(planoDeTroca(APP, NOVO), d));
@@ -134,7 +134,7 @@ test("troca: falhou ao copiar ou ao tirar o atual, o atual nem sai do lugar", as
   }
 });
 
-test("troca: sobrar o .old não é erro", async () => {
+test("swap: leftover .old is not error", async () => {
   const linhas = [];
   const d = disco(new Set([APP, NOVO]));
   // only last .old remove (cleanup's) fails
@@ -167,7 +167,7 @@ function ioFalso({ yml = YML.replace("AAAarm==", SHA), conteudo = ZIP, podeEscre
 }
 const criar = (io, versao = "0.3.5") => criarAtualizadorMac({ versao, exe: `${APP}/Contents/MacOS/Revy`, arch: "arm64", pasta: "/dados/atualizacao", io });
 
-test("atualizador: baixa o zip do arm64, confere tudo e troca no reiniciar", async () => {
+test("updater: downloads arm64 zip, checks all and swaps on restart", async () => {
   const io = ioFalso(), at = criar(io), eventos = [];
   at.on("update-downloaded", (i) => eventos.push(i.version));
   await at.checkForUpdates();
@@ -178,7 +178,7 @@ test("atualizador: baixa o zip do arm64, confere tudo e troca no reiniciar", asy
   assert.equal(io.reiniciou, true);
 });
 
-test("atualizador: já na última, não baixa", async () => {
+test("updater: already latest, does not download", async () => {
   const io = ioFalso(), at = criar(io, "0.3.6"); let nada = false;
   at.on("update-not-available", () => { nada = true; });
   await at.checkForUpdates();
@@ -186,7 +186,7 @@ test("atualizador: já na última, não baixa", async () => {
   assert.deepEqual(io.pedidos, [URL_DO_YML]);
 });
 
-test("atualizador: hash errado, recusa e nunca abre o zip", async () => {
+test("updater: wrong hash, refuses and never opens zip", async () => {
   const io = ioFalso({ conteudo: Buffer.from("zip trocado no caminho") }), at = criar(io); let pronta = false;
   at.on("update-downloaded", () => { pronta = true; });
   await assert.rejects(at.checkForUpdates(), /sha512.*recusei/);
@@ -195,7 +195,7 @@ test("atualizador: hash errado, recusa e nunca abre o zip", async () => {
   await assert.rejects(at.quitAndInstall(), /nada baixado/);
 });
 
-test("atualizador: zip com outro app, outra versão ou assinatura quebrada, recusa", async () => {
+test("updater: zip with other app, other version or broken signature, refuses", async () => {
   for (const [opcoes, erro] of [
     [{ info: plist("com.outro.app", "0.3.6") }, /outro/],
     [{ info: plist(BUNDLE_ID, "0.3.5") }, /versão 0\.3\.5/],
@@ -209,14 +209,14 @@ test("atualizador: zip com outro app, outra versão ou assinatura quebrada, recu
   }
 });
 
-test("atualizador: endereço de fora no yml, recusa antes de baixar", async () => {
+test("updater: outside address in yml, refuses before downloading", async () => {
   const yml = YML.replace("url: Revy-0.3.6-arm64-mac.zip", "url: https://evil.example/Revy-0.3.6-arm64-mac.zip");
   const io = ioFalso({ yml }), at = criar(io);
   await assert.rejects(at.checkForUpdates(), /recusado/);
   assert.deepEqual(io.pedidos, [URL_DO_YML]);
 });
 
-test("atualizador: sem permissão de escrever (ou no dmg), não baixa e vira Baixar", async () => {
+test("updater: no write permission (or in dmg), no download, becomes Baixar", async () => {
   const io = ioFalso({ podeEscrever: false }), at = criar(io), eventos = [];
   at.on("update-downloaded", (i) => eventos.push(i.version));
   await at.checkForUpdates();
@@ -230,7 +230,7 @@ test("atualizador: sem permissão de escrever (ou no dmg), não baixa e vira Bai
   assert.deepEqual(noDmg.pedidos, [URL_DO_YML]);
 });
 
-test("um latest-mac.yml de cada Mac vira um só, e cada arquitetura acha o zip dela", () => {
+test("one latest-mac.yml per Mac becomes one, each architecture finds its zip", () => {
   const de = (arch, versao = "0.4.0") => `version: ${versao}\nfiles:\n  - url: Revy-${versao}-${arch}-mac.zip\n    sha512: zip-${arch}\n    size: 10\n  - url: Revy-${versao}-${arch}-mac.dmg\n    sha512: dmg-${arch}\n    size: 20\npath: Revy-${versao}-${arch}-mac.zip\nsha512: zip-${arch}\nreleaseDate: '2026-12-23T00:00:00.000Z'\n`;
   const { versao, arquivos } = lerYml(juntarYml([de("arm64"), de("x64")]));
   assert.equal(versao, "0.4.0");

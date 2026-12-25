@@ -22,7 +22,7 @@ function sorteio(semente) {
   return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 2 ** 32);
 }
 
-test("pesos: somam 1, o download do motor das tarefas é o maior (o da conversa vem no instalador), e os passos são os que a página lista", () => {
+test("weights: sum 1, task engine download biggest (conversation one ships in installer), steps are page's list", () => {
   quase(PASSOS.reduce((s, p) => s + p.peso, 0), 1);
   const maior = [...PASSOS].sort((a, b) => b.peso - a.peso)[0];
   assert.equal(maior.id, "claude");
@@ -30,7 +30,7 @@ test("pesos: somam 1, o download do motor das tarefas é o maior (o da conversa 
   assert.deepEqual([...html.matchAll(/data-passo="([^"]+)"/g)].map((m) => m[1]), daqui(PASSOS.map((p) => p.id)));
 });
 
-test("sem medida, o passo anda sozinho cada vez mais devagar e nunca passa do teto da fatia dele", () => {
+test("without measure, step walks by itself ever slower, never past its slice cap", () => {
   const c = criarProgresso({ inicio: 0 });
   c.receber({ passo: "openclaw", texto: "baixando" }, 0);
   const inicio = c.andar(0).valor;
@@ -42,7 +42,7 @@ test("sem medida, o passo anda sozinho cada vez mais devagar e nunca passa do te
   assert.ok(d < fim, "nem chega ao fim da fatia");
 });
 
-test("passo que termina pula para o fim da fatia; teto e fração do app mandam dentro dela", () => {
+test("finished step jumps to slice end; cap and app fraction rule inside", () => {
   const c = criarProgresso({ inicio: 0 });
   c.receber({ passo: "workspace", texto: "Criando", fracao: 0, teto: 0.3 }, 0);
   assert.ok(c.andar(100).valor <= fatias().workspace * 0.3 + 1e-9, "teto do app");
@@ -54,7 +54,7 @@ test("passo que termina pula para o fim da fatia; teto e fração do app mandam 
   quase(c.andar(100).valor, fatias().workspace + fatias().openclaw * 0.5, 1e-6);
 });
 
-test("só para frente: avisos sorteados (de trás, repetidos, frações menores, tempo) nunca fazem a barra voltar", () => {
+test("forward only: random notices (old, repeated, smaller fractions, time) never move bar back", () => {
   for (let semente = 1; semente <= 40; semente++) {
     const r = sorteio(semente);
     const c = criarProgresso({ inicio: 0 });
@@ -76,7 +76,7 @@ test("só para frente: avisos sorteados (de trás, repetidos, frações menores,
   }
 });
 
-test("100% só no fim: o último passo parado por uma hora fica abaixo de 100, o número não passa de 99", () => {
+test("100% only at end: last step stuck one hour stays below 100, number not past 99", () => {
   const c = criarProgresso({ inicio: 0 });
   for (const p of PASSOS) c.receber({ passo: p.id, fracao: 0.99, teto: 0.99 }, 0);
   const v = c.andar(3600).valor;
@@ -92,7 +92,7 @@ test("100% só no fim: o último passo parado por uma hora fica abaixo de 100, o
   assert.equal(porcento(0.9, true), 90, "o número acompanha a barra que desliza até o fim");
 });
 
-test("abertura rápida: o que já está aqui não gasta barra, e banco e painel levam de ~0 a 100%", () => {
+test("quick open: already here spends no bar, database and dashboard go ~0 to 100%", () => {
   const c = criarProgresso({ inicio: 0 });
   c.receber({ passo: "workspace", texto: "Conferindo a pasta da Revy" }, 0);
   c.receber({ passo: "openclaw", texto: "Já está aqui", fracao: 1, teto: 1 }, 0.8);
@@ -111,7 +111,7 @@ test("abertura rápida: o que já está aqui não gasta barra, e banco e painel 
   assert.equal(c.andar(6).valor, 1);
 });
 
-test("passo que o app nem anunciou é dado como feito, sem gastar barra; aviso de passo de trás é ignorado", () => {
+test("unannounced step taken as done, no bar spent; earlier step notice ignored", () => {
   const c = criarProgresso({ inicio: 0 });
   c.receber({ passo: "banco", texto: "Abrindo seus dados" }, 0);
   const foto = c.andar(0);
@@ -124,7 +124,7 @@ test("passo que o app nem anunciou é dado como feito, sem gastar barra; aviso d
   assert.equal(depois.passos.find((p) => p.id === "banco").texto, "Abrindo seus dados");
 });
 
-test("erro: a barra para onde estava, o passo atual fica marcado e nada mais muda", () => {
+test("error: bar stops where it was, current step marked, nothing else changes", () => {
   const c = criarProgresso({ inicio: 0 });
   c.receber({ passo: "openclaw", fracao: 0.4, teto: 0.6 }, 0);
   c.receber({ erro: "npm não instalou", voltar: true }, 10);
@@ -139,7 +139,7 @@ test("erro: a barra para onde estava, o passo atual fica marcado e nada mais mud
   assert.equal(c.andar(502).fim, false);
 });
 
-test("quanto falta: nada no começo nem na abertura rápida; depois uma estimativa arredondada", () => {
+test("time left: none at start or quick open; later rounded estimate", () => {
   const rapida = criarProgresso({ inicio: 0 });
   rapida.receber({ passo: "banco" }, 1);
   assert.equal(rapida.andar(3).faltaS, null, "antes de 8 s não estima");
@@ -156,7 +156,7 @@ test("quanto falta: nada no começo nem na abertura rápida; depois uma estimati
   assert.equal(textoDaFalta(170), "Faltam cerca de 3 min");
 });
 
-test("suavizar: persegue o alvo sem passar dele e sem voltar", () => {
+test("suavizar: chases target without passing or going back", () => {
   assert.equal(suavizar(0.5, 0.4, 1), 0.5, "não volta");
   const um = suavizar(0, 1, 0.05);
   assert.ok(um > 0 && um < 1);

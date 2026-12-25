@@ -36,7 +36,7 @@ function processos() {
   return { abertos, iniciar, sair, matar, vivos };
 }
 
-test("os serviços do app: painel e gateway sempre de pé; timer, timer lento e vigia de tempos em tempos; WhatsApp pessoal sob demanda", () => {
+test("app services: dashboard and gateway always up; timer, slow timer and watchdog periodically; personal WhatsApp on demand", () => {
   assert.deepEqual(SERVICOS_DO_APP.map((s) => s.nome), ["painel", "gateway", "timer", "timer-lento", "vigia", "whatsapp-pessoal"]);
   const porNome = Object.fromEntries(SERVICOS_DO_APP.map((s) => [s.nome, s]));
   assert.equal(porNome.painel.sempre, true);
@@ -46,11 +46,11 @@ test("os serviços do app: painel e gateway sempre de pé; timer, timer lento e 
   assert.equal(porNome.vigia.aCadaMs, 5 * 60_000);
 });
 
-test("esperaParaVoltar dobra a cada queda seguida, até 1 minuto", () => {
+test("esperaParaVoltar doubles each consecutive fall, up to 1 minute", () => {
   assert.deepEqual([0, 1, 2, 3, 6, 10].map(esperaParaVoltar), [1000, 2000, 4000, 8000, 60_000, 60_000]);
 });
 
-test("o que é sempre de pé volta depois de cair, com espera crescente, e zera a conta depois de 1 minuto de pé", async () => {
+test("always-up returns after fall, growing wait, count resets after 1 minute up", async () => {
   const r = relogio(), p = processos();
   const s = criarSupervisor({ servicos: [{ nome: "painel", sempre: true }], iniciar: p.iniciar, matar: p.matar, relogio: r });
   s.ligar();
@@ -71,7 +71,7 @@ test("o que é sempre de pé volta depois de cair, com espera crescente, e zera 
   assert.equal(p.vivos("painel").length, 1, "de pé por mais de 1 min: a espera volta a 1 s");
 });
 
-test("rodada periódica: começa depois do atraso, não sobrepõe a anterior e é morta se passar do limite", async () => {
+test("periodic round: starts after delay, does not overlap previous, killed past limit", async () => {
   const r = relogio(), p = processos();
   const s = criarSupervisor({ servicos: [{ nome: "timer", aCadaMs: 60_000, atrasoMs: 30_000, limiteMs: 150_000 }], iniciar: p.iniciar, matar: p.matar, relogio: r });
   s.ligar();
@@ -89,7 +89,7 @@ test("rodada periódica: começa depois do atraso, não sobrepõe a anterior e �
   assert.equal(p.abertos.length, 3);
 });
 
-test("desligar: para a agenda, mata o que roda, espera sair e não sobe nada de novo", async () => {
+test("shutdown: stops schedule, kills running, waits exit and starts nothing", async () => {
   const r = relogio(), p = processos();
   const s = criarSupervisor({ servicos: [{ nome: "painel", sempre: true }, { nome: "gateway", sempre: true }, { nome: "timer", aCadaMs: 60_000, atrasoMs: 0 }], iniciar: p.iniciar, matar: p.matar, relogio: r });
   s.ligar();
@@ -102,7 +102,7 @@ test("desligar: para a agenda, mata o que roda, espera sair e não sobe nada de 
   assert.deepEqual(Object.values(s.estado()).map((e) => e.rodando), [false, false, false]);
 });
 
-test("reiniciar um serviço sempre de pé: mata e ele volta logo, sem contar como queda", async () => {
+test("restarting always-up service: kills and returns at once, not counted as fall", async () => {
   const r = relogio(), p = processos();
   const s = criarSupervisor({ servicos: [{ nome: "gateway", sempre: true }], iniciar: p.iniciar, matar: p.matar, relogio: r });
   s.ligar();
@@ -112,7 +112,7 @@ test("reiniciar um serviço sempre de pé: mata e ele volta logo, sem contar com
   assert.equal(p.abertos.length, 2);
 });
 
-test("um iniciar que lança vira queda, não derruba o supervisor", async () => {
+test("throwing iniciar becomes fall, supervisor stays", async () => {
   const r = relogio();
   let vezes = 0;
   const erros = [];
@@ -123,7 +123,7 @@ test("um iniciar que lança vira queda, não derruba o supervisor", async () => 
   assert.match(erros.join("\n"), /painel: não subiu: ENOENT/);
 });
 
-test("sob demanda: não sobe no ligar; subir liga uma vez; volta só se caiu com erro; desligar mata", async () => {
+test("on demand: not started at boot; subir starts once; returns only if fell with error; shutdown kills", async () => {
   const r = relogio(), p = processos();
   const s = criarSupervisor({ servicos: [{ nome: "zap", sobDemanda: true }], iniciar: p.iniciar, matar: p.matar, relogio: r });
   assert.equal(s.subir("zap"), false); // off: nothing
@@ -147,7 +147,7 @@ test("sob demanda: não sobe no ligar; subir liga uma vez; volta só se caiu com
 
 // Owner PC case (19 Dec): database off, dashboard and gateway falling and returning every 60 s. Once stopped,
 // neither scheduled return nor late exit of one ignoring death starts anything.
-test("parado não religa: nem a volta já agendada de um serviço em queda, nem um filho que sai depois do prazo", async () => {
+test("stopped does not restart: neither scheduled return of falling service nor child exiting late", async () => {
   const r = relogio(), p = processos();
   const teimoso = async () => {}; // asks death and process does not exit
   const s = criarSupervisor({ servicos: [{ nome: "painel", sempre: true }, { nome: "gateway", sempre: true }], iniciar: p.iniciar, matar: teimoso, relogio: r });
@@ -164,7 +164,7 @@ test("parado não religa: nem a volta já agendada de um serviço em queda, nem 
   assert.equal(s.subir("painel"), false);
 });
 
-test("parado não religa: reiniciar e pedidos sob demanda depois do desligar não sobem nada", async () => {
+test("stopped does not restart: restart and on-demand requests after shutdown start nothing", async () => {
   const r = relogio(), p = processos();
   const s = criarSupervisor({ servicos: [{ nome: "painel", sempre: true }, { nome: "whatsapp-pessoal", sobDemanda: true }], iniciar: p.iniciar, matar: p.matar, relogio: r });
   s.ligar();
@@ -176,7 +176,7 @@ test("parado não religa: reiniciar e pedidos sob demanda depois do desligar nã
   assert.equal(p.abertos.length, 1);
 });
 
-test("periódico com condição: a rodada só abre quando ela diz sim, e erro nela conta como não", async () => {
+test("conditional periodic: round opens only when condition says yes, error counts as no", async () => {
   const r = relogio(), p = processos();
   let resposta = () => false;
   const s = criarSupervisor({ servicos: [{ nome: "backup", aCadaMs: 1000, atrasoMs: 1000, se: () => resposta() }], iniciar: p.iniciar, matar: p.matar, relogio: r });
@@ -190,7 +190,7 @@ test("periódico com condição: a rodada só abre quando ela diz sim, e erro ne
   assert.equal(p.abertos.length, 1);
 });
 
-test("enviar: a linha vai para o processo de agora; sem ninguém de pé, diz que não foi", async () => {
+test("enviar: line goes to current process; nobody up, says not sent", async () => {
   const p = processos(), r = relogio(), linhas = [];
   const iniciar = (nome) => Object.assign(p.iniciar(nome), { stdin: { writable: true, write: (l) => linhas.push([p.abertos.length, l]) } });
   const s = criarSupervisor({ servicos: [{ nome: "painel", sempre: true }], iniciar, matar: p.matar, relogio: r });

@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { atenderPedidos, garantirNode, gravarAcesso } from "./modo-local.mjs";
 
-test("node.exe ao lado do app: criado uma vez, mantido, e refeito quando o app é trocado por uma versão nova", () => {
+test("node.exe beside app: created once, kept, remade when app swapped for new version", () => {
   const pasta = mkdtempSync(join(tmpdir(), "app-"));
   const exe = join(pasta, "Revy.exe");
   writeFileSync(exe, "versao 1");
@@ -21,7 +21,7 @@ test("node.exe ao lado do app: criado uma vez, mantido, e refeito quando o app �
   assert.equal(garantirNode(join(pasta, "node.exe"), "win32"), join(pasta, "node.exe"));
 });
 
-test("pedidos de subida do motor: cada arquivo vira um subir e é apagado; pasta que não existe não é erro", () => {
+test("engine start requests: each file becomes a subir and is deleted; missing folder not error", () => {
   const ws = mkdtempSync(join(tmpdir(), "ws-"));
   const subidos = [];
   const supervisor = { subir: (n) => { subidos.push(n); return n === "whatsapp-pessoal"; } };
@@ -36,7 +36,7 @@ test("pedidos de subida do motor: cada arquivo vira um subir e é apagado; pasta
   rmSync(ws, { recursive: true, force: true, maxRetries: 9, retryDelay: 50 });
 });
 
-test("Acesso completo: grava terminal e o Claude sem terminal no cliente.json, mantendo o resto", () => {
+test("Full access: writes terminal and Claude without terminal in cliente.json, keeping rest", () => {
   const ws = mkdtempSync(join(tmpdir(), "ws-"));
   mkdirSync(join(ws, "config"));
   writeFileSync(join(ws, "config", "cliente.json"), JSON.stringify({ nome: "Revy", terminal: false, modulos: { desenvolvedor: true } }));

@@ -5,22 +5,22 @@ import { ambienteDosServicos, atalhosDoNpm, comandoDoServico, conferirPrimeiraAb
 
 const BOA = { nome: "Ana Souza", email: "ana@exemplo.com", pasta: "C:\\Users\\ana\\Documents\\Revy" };
 
-test("primeira abertura: tudo certo passa, e cada campo ruim diz o que fazer", () => {
+test("first open: all right passes, each bad field says what to do", () => {
   assert.deepEqual(conferirPrimeiraAbertura(BOA), { ok: true, erros: {} });
   const r = conferirPrimeiraAbertura({ nome: "  ", email: "ana@", pasta: "relativa\\x" });
   assert.equal(r.ok, false);
   assert.deepEqual(Object.keys(r.erros).sort(), ["email", "nome", "pasta"]);
 });
 
-test("a pasta padrão do workspace é Documentos\\Revy", () => {
+test("default workspace folder is Documentos\\Revy", () => {
   assert.equal(pastaPadrao("C:\\Users\\ana\\Documents"), join("C:\\Users\\ana\\Documents", "Revy"));
 });
 
-test("trocar a porta da URL do banco mantém usuário, senha e base", () => {
+test("swapping database URL port keeps user, password and base", () => {
   assert.equal(trocarPortaDaUrl("postgres://brain:abc123@127.0.0.1:5434/brain", 5440), "postgres://brain:abc123@127.0.0.1:5440/brain");
 });
 
-test("portas: as do .env ficam se estão livres; a ocupada pula para a próxima livre e a URL do banco acompanha", async () => {
+test("ports: .env ones stay if free; taken skips to next free and database URL follows", async () => {
   const env = { PAINEL_PORT: "8787", BRAIN_GATEWAY_PORTA: "18800", BRAIN_DB_PORTA: "5434", BRAIN_DB_URL: "postgres://brain:x@127.0.0.1:5434/brain" };
   const tudoLivre = async () => true;
   assert.deepEqual(await portasParaSubir(env, { livre: tudoLivre }), { portas: { painel: 8787, gateway: 18800, banco: 5434 }, mudancas: {} });
@@ -35,13 +35,13 @@ test("portas: as do .env ficam se estão livres; a ocupada pula para a próxima 
   assert.deepEqual((await portasParaSubir({ ...env, PAINEL_APPS_PORT: "9000" }, { livre: so(9000) })).mudancas, { PAINEL_APPS_PORT: "9001" });
 });
 
-test("o comando de cada serviço é o mesmo da tarefa agendada: servico.mjs rodar <nome> --raiz <workspace>", () => {
+test("each service command same as scheduled task: servico.mjs rodar <nome> --raiz <workspace>", () => {
   const [cmd, args] = comandoDoServico("painel", { node: "C:\\Revy\\node.exe", motor: "C:\\Revy\\resources\\motor", workspace: "C:\\W" });
   assert.equal(cmd, "C:\\Revy\\node.exe");
   assert.deepEqual(args, [join("C:\\Revy\\resources\\motor", "ops", "operacao", "servico.mjs"), "rodar", "painel", "--raiz", "C:\\W"]);
 });
 
-test("ambiente dos serviços: o app vira o node, o bash e o git são os do MinGit, OpenClaw e Claude Code da pasta de dados", () => {
+test("services environment: app becomes node, bash and git are MinGit's, OpenClaw and Claude Code from data folder", () => {
   const e = ambienteDosServicos({ Path: "C:\\Windows", ELECTRON_NO_ATTACH_CONSOLE: "1", BRAIN_RAIZ: "C:\\outro", BRAIN_PERFIL: "outro" }, {
     node: "C:\\Revy\\node.exe", motor: "C:\\M", workspace: "C:\\W", mingit: "C:\\G", runtime: "C:\\D\\openclaw", claude: "C:\\D\\claude-code\\claude.exe", bin: "C:\\D\\bin",
     gh: "C:\\D\\gh\\bin", ghConfig: "C:\\D\\gh-config", navegadores: "C:\\D\\navegadores", perfilNavegador: "C:\\D\\navegador-perfil",
@@ -63,13 +63,13 @@ test("ambiente dos serviços: o app vira o node, o bash e o git são os do MinGi
   assert.equal(Object.keys(e).filter((k) => k.toUpperCase() === "PATH").length, 1);
 });
 
-test("o PATH dos serviços perde as ferramentas de outro Git, MSYS2 ou Cygwin, e só elas", () => {
+test("services PATH loses other Git, MSYS2 or Cygwin tools, only them", () => {
   const dlls = new Set(["C:\\Program Files\\Git\\usr\\bin\\msys-2.0.dll", "C:\\cygwin64\\bin\\cygwin1.dll"]);
   const antes = 'C:\\Windows;"C:\\Program Files\\Git\\usr\\bin";C:\\Program Files\\Git\\cmd;C:\\cygwin64\\bin\\;C:\\Python';
   assert.equal(semOutroUnix(antes, (a) => dlls.has(a)), "C:\\Windows;C:\\Program Files\\Git\\cmd;C:\\Python");
 });
 
-test("varredura do Sair: o node.exe do app, o MinGit e a pasta de dados; nunca o Postgres, o próprio app nem o node do sistema", () => {
+test("Quit sweep: app node.exe, MinGit and data folder; never Postgres, app itself or system node", () => {
   const lista = [
     { ProcessId: 1, ExecutablePath: "C:\\Users\\a\\AppData\\Local\\Programs\\Revy\\node.exe" },
     { ProcessId: 2, ExecutablePath: "C:\\Users\\a\\AppData\\Local\\Programs\\Revy\\Revy.exe" },
@@ -87,7 +87,7 @@ test("varredura do Sair: o node.exe do app, o MinGit e a pasta de dados; nunca o
 
 // Local mode leftovers after switching to VPS: `servico.mjs rodar` and data folder OpenClaw are app's;
 // system node with another root engine, app itself and Postgres are not.
-test("órfãos do app: scripts do motor do app com a raiz do app; nunca outra raiz, outro motor, o próprio app ou o Postgres", () => {
+test("app orphans: app engine scripts with app root; never other root, other engine, app itself or Postgres", () => {
   const motor = "C:\\Users\\a\\AppData\\Local\\Programs\\revy-desktop\\resources\\motor";
   const ws = "C:\\Users\\a\\Documents\\Revy";
   const identidade = { node: null, mingit: "C:\\Users\\a\\AppData\\Local\\Programs\\revy-desktop\\resources\\mingit", dados: "C:\\Users\\a\\AppData\\Roaming\\Revy", motor, workspace: ws };
@@ -107,7 +107,7 @@ test("órfãos do app: scripts do motor do app com a raiz do app; nunca outra ra
   assert.deepEqual(processosDoApp(lista, { ...identidade, workspace: undefined }), [5], "sem workspace, a linha de comando não basta");
 });
 
-test("dono da porta do painel: livre, painel órfão do app (pode morrer) ou outro programa (erro, nunca morre)", () => {
+test("dashboard port owner: free, app orphan dashboard (may die) or other program (error, never dies)", () => {
   const motor = "C:\\Programs\\revy\\resources\\motor", ws = "C:\\Revy";
   const identidade = { node: "C:\\Programs\\revy\\node.exe", mingit: "C:\\Programs\\revy\\resources\\mingit", dados: "C:\\Dados\\Revy", motor, workspace: ws };
   assert.equal(donoDaPorta(null, identidade), "livre");
@@ -117,7 +117,7 @@ test("dono da porta do painel: livre, painel órfão do app (pode morrer) ou out
   assert.equal(donoDaPorta({ ProcessId: 13 }, identidade), "outro", "sem acesso à linha de comando: não é do app");
 });
 
-test("npm e npx pelo nome: o node do app rodando o npm de dentro dele, no cmd e no bash", () => {
+test("npm and npx by name: app node running its inner npm, in cmd and bash", () => {
   const a = atalhosDoNpm({ node: "C:\\Revy\\node.exe", npm: "C:\\Revy\\resources\\npm\\bin\\npm-cli.js" }, "win32");
   assert.deepEqual(Object.keys(a).sort(), ["npm", "npm.cmd", "npx", "npx.cmd"]);
   assert.equal(a["npm.cmd"], '@"C:\\Revy\\node.exe" "C:\\Revy\\resources\\npm\\bin\\npm-cli.js" %*\r\n');
@@ -125,7 +125,7 @@ test("npm e npx pelo nome: o node do app rodando o npm de dentro dele, no cmd e 
   assert.equal(a.npm, '#!/bin/sh\nexec "C:/Revy/node.exe" "C:/Revy/resources/npm/bin/npm-cli.js" "$@"\n');
 });
 
-test("trocar de modo: desliga antes de gravar modo null e só então mostra a escolha; falha no desligar não prende a pessoa", async () => {
+test("switching mode: shuts down before writing modo null and only then shows choice; failing shutdown does not trap", async () => {
   const passos = [];
   let config = { modo: "local", workspace: "C:\\Revy", dono: "ana", endereco: "http://127.0.0.1:8787", janela: { x: 1 } };
   const gravar = (m) => { passos.push(["gravar", m]); config = { ...config, ...m }; };
@@ -139,7 +139,7 @@ test("trocar de modo: desliga antes de gravar modo null e só então mostra a es
   assert.match(log[0], /banco não parou/);
 });
 
-test("voltar ao modo local: workspace da última vez de pé religa sem preparar; faltando algo, prepara", () => {
+test("returning to local mode: last workspace standing restarts without preparing; something missing, prepares", () => {
   const ws = join("C:", "Users", "ana", "Documents", "Revy");
   const tudo = new Set([join(ws, "config", "cliente.json"), join(ws, ".env")]);
   const existe = (p) => tudo.has(p);

@@ -25,7 +25,7 @@ const LOG = [
   "npm info ok",
 ];
 
-test("leitorDoNpm: resolver, baixar (o pacote principal pesa mais) e scripts, sempre para frente e abaixo do teto", () => {
+test("leitorDoNpm: resolve, download (main package weighs more) and scripts, always forward and below cap", () => {
   const comecou = [];
   const ler = leitorDoNpm({ raiz: "openclaw", pesoDaRaiz: 0.45, aoComecarA: (n) => comecou.push(n) });
   const saidas = LOG.map((l) => ler(l));
@@ -46,7 +46,7 @@ test("leitorDoNpm: resolver, baixar (o pacote principal pesa mais) e scripts, se
   assert.deepEqual(comecou, ["openclaw", "ms"]);
 });
 
-test("leitorDoNpm: pacote com escopo; o .tgz de outro pacote do mesmo escopo não conta como o principal", () => {
+test("leitorDoNpm: scoped package; other same-scope .tgz not counted as main", () => {
   const ler = leitorDoNpm({ raiz: "@anthropic-ai/claude-code", pesoDaRaiz: 0.05 });
   ler("npm silly placeDep ROOT @anthropic-ai/claude-code@2.1.353 OK for:  want: 2.1.353");
   ler("npm silly placeDep ROOT @anthropic-ai/claude-code-win32-x64@2.1.353 OK for: @anthropic-ai/claude-code@2.1.353 want: 2.1.353");
@@ -57,7 +57,7 @@ test("leitorDoNpm: pacote com escopo; o .tgz de outro pacote do mesmo escopo nã
   assert.equal(raiz.fracao, 0.95);
 });
 
-test("npmQueConta: roda sem travar, passa cada linha, e o stderr que volta é só o que não é log", async () => {
+test("npmQueConta: runs without hanging, passes each line, returned stderr only non-log", async () => {
   const pasta = mkdtempSync(join(tmpdir(), "npm-falso-"));
   const falso = join(pasta, "npm-cli.js");
   writeFileSync(falso, [
@@ -82,7 +82,7 @@ test("npmQueConta: roda sem travar, passa cada linha, e o stderr que volta é s�
   assert.equal((await executar(join(pasta, "nao-existe.exe"), [falso], { cwd: pasta })).status, 1);
 });
 
-test("fracaoDoArquivo: tamanho contra o esperado, de 0 a 1; sem arquivo ou sem esperado, null", () => {
+test("fracaoDoArquivo: size against expected, 0 to 1; no file or no expected, null", () => {
   assert.equal(fracaoDoArquivo("a", 200, { tamanho: () => 50 }), 0.25);
   assert.equal(fracaoDoArquivo("a", 200, { tamanho: () => 500 }), 1);
   assert.equal(fracaoDoArquivo("a", null, { tamanho: () => 50 }), null);

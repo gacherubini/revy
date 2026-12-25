@@ -22,18 +22,18 @@ function relogio() {
 }
 const falso = (aoConferir = () => {}) => Object.assign(new EventEmitter(), { conferidas: 0, feed: null, setFeedURL(f) { this.feed = f; }, async checkForUpdates() { this.conferidas++; aoConferir(this); }, quitAndInstall(...a) { this.instalou = a; } });
 
-test("fonte: o pacote por padrão; REVY_ATUALIZACAO_URL vira servidor genérico", () => {
+test("source: package by default; REVY_ATUALIZACAO_URL becomes generic server", () => {
   assert.equal(fonteDaAtualizacao({}), null);
   assert.equal(fonteDaAtualizacao({ REVY_ATUALIZACAO_URL: "file:///c:/x" }), null);
   assert.deepEqual(fonteDaAtualizacao({ REVY_ATUALIZACAO_URL: "http://127.0.0.1:8080/" }), { provider: "generic", url: "http://127.0.0.1:8080/" });
 });
 
-test("publicação: GitHub Releases do repo público de instaladores, sem token", () => {
+test("publishing: GitHub Releases of public installers repo, no token", () => {
   const { build } = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8"));
   assert.deepEqual(build.publish, [{ provider: "github", owner: "gacherubini", repo: "revy-releases", releaseType: "release" }]);
 });
 
-test("confere 30 s depois de abrir e a cada 4 h; baixada, avisa uma vez e para de conferir", async () => {
+test("checks 30 s after open and every 4 h; downloaded, warns once and stops checking", async () => {
   const r = relogio(), prontos = [];
   const a = falso();
   const at = criarAtualizacao({ atualizador: a, env: { REVY_ATUALIZACAO_URL: "http://127.0.0.1:9/" }, relogio: r, aoPronto: (v) => prontos.push(v) });
@@ -53,7 +53,7 @@ test("confere 30 s depois de abrir e a cada 4 h; baixada, avisa uma vez e para d
   assert.deepEqual(a.instalou, [true, true]);
 });
 
-test("erro ao conferir não derruba: vai para o log e a próxima segue", async () => {
+test("check error takes nothing down: goes to log, next goes on", async () => {
   const r = relogio(), linhas = [];
   const a = falso(() => { throw new Error("sem rede"); });
   const at = criarAtualizacao({ atualizador: a, env: {}, relogio: r, log: (l) => linhas.push(l) });
@@ -64,12 +64,12 @@ test("erro ao conferir não derruba: vai para o log e a próxima segue", async (
   assert.ok(linhas.some((l) => /sem rede/.test(l)));
 });
 
-test("acao vem do atualizador (o do Mac diz baixar quando não pode trocar o app)", () => {
+test("action comes from updater (Mac one says download when cannot swap app)", () => {
   const a = Object.assign(falso(), { acao: "baixar" });
   assert.equal(criarAtualizacao({ atualizador: a, env: {} }).acao, "baixar");
 });
 
-test("procurar na hora: diz se achou, se já está na última ou se deu erro, e avisa as mudanças", async () => {
+test("check now: says whether found, already latest or error, and warns changes", async () => {
   let mudou = 0;
   const ultima = criarAtualizacao({ atualizador: falso((a) => a.emit("update-not-available", {})), relogio: relogio(), aoMudar: () => mudou++ });
   assert.equal(await ultima.conferir(), "ultima");

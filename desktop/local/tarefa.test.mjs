@@ -25,7 +25,7 @@ function rodarTarefa(passo, pedido, env = {}) {
 
 const PEDIDO = (ws) => ({ motor: MOTOR, workspace: ws, nome: "Ana Souza", email: "ana@exemplo.com" });
 
-test("workspace: cria o workspace com dono, .env, primeiro commit e nenhuma senha; de novo não muda nada", { timeout: 120_000 }, async () => {
+test("workspace: creates with owner, .env, first commit and no password; again changes nothing", { timeout: 120_000 }, async () => {
   const ws = join(mkdtempSync(join(tmpdir(), "revy-ws-")), "Revy");
   const r = await rodarTarefa("workspace", PEDIDO(ws));
   assert.equal(r.status, 0, r.erros + JSON.stringify(r.linhas));
@@ -44,7 +44,7 @@ test("workspace: cria o workspace com dono, .env, primeiro commit e nenhuma senh
   assert.equal(readFileSync(join(ws, ".env"), "utf8"), env);
 });
 
-test("workspace: nasce no idioma do app (REVY_IDIOMA), que é o do painel até a pessoa trocar", { timeout: 120_000 }, async () => {
+test("workspace: born in app language (REVY_IDIOMA), dashboard one until person switches", { timeout: 120_000 }, async () => {
   for (const idioma of ["en", "pt"]) {
     const ws = join(mkdtempSync(join(tmpdir(), "revy-ws-")), "Revy");
     const r = await rodarTarefa("workspace", PEDIDO(ws), { REVY_IDIOMA: idioma });
@@ -53,7 +53,7 @@ test("workspace: nasce no idioma do app (REVY_IDIOMA), que é o do painel até a
   }
 });
 
-test("workspace: pasta com outras coisas é recusada, sem mexer nela", { timeout: 60_000 }, async () => {
+test("workspace: folder with other things refused, untouched", { timeout: 60_000 }, async () => {
   const ws = mkdtempSync(join(tmpdir(), "revy-cheia-"));
   writeFileSync(join(ws, "meu-arquivo.txt"), "da pessoa");
   const r = await rodarTarefa("workspace", PEDIDO(ws));
@@ -65,7 +65,7 @@ test("workspace: pasta com outras coisas é recusada, sem mexer nela", { timeout
 // On GitHub Mac only engine built in recursos/ has dependencies.
 const MOTOR_COM_PG = existsSync(join(MOTOR, "node_modules", "pg")) ? MOTOR : join(import.meta.dirname, "..", "recursos", "motor");
 const SEM_PG = !existsSync(join(pastaDosBinarios(), process.platform === "darwin" ? "pg_ctl" : "pg_ctl.exe")) ? "só no Windows e no Mac, com os binários do Postgres" : false;
-test("migrar: cria a base brain e roda as migrações do motor no Postgres embutido", { skip: SEM_PG, timeout: 180_000 }, async (t) => {
+test("migrate: creates brain base and runs engine migrations on embedded Postgres", { skip: SEM_PG, timeout: 180_000 }, async (t) => {
   const pasta = mkdtempSync(join(tmpdir(), "revy-mig-"));
   const porta = 56000 + Math.floor(Math.random() * 900);
   const banco = bancoEmbutido({ dados: join(pasta, "pg"), porta, senha: "abc123def456" });
@@ -126,7 +126,7 @@ function cenarioDeBaixar({ pacote }) {
 
 const SEM_TAR = !["win32", "darwin"].includes(process.platform) || !existsSync(tarDoSistema()) ? "só no Windows e no Mac, com o tar do sistema" : false;
 
-test("baixar: usa o OpenClaw que veio no instalador, sem npm, e a barra anda até 1; de novo, já está aqui", { skip: SEM_TAR, timeout: 60_000 }, async () => {
+test("download: uses OpenClaw shipped in installer, no npm, bar reaches 1; again, already here", { skip: SEM_TAR, timeout: 60_000 }, async () => {
   const c = cenarioDeBaixar({ pacote: "bom" });
   const r = await rodarTarefa("baixar", c.pedido, c.env);
   assert.equal(r.status, 0, r.erros + JSON.stringify(r.linhas));
@@ -142,7 +142,7 @@ test("baixar: usa o OpenClaw que veio no instalador, sem npm, e a barra anda at�
   assert.equal(de2.linhas.at(-1).openclaw, "em-dia");
 });
 
-test("baixar: sem o pacote no instalador, cai no npm", { timeout: 60_000 }, async () => {
+test("download: without package in installer, falls to npm", { timeout: 60_000 }, async () => {
   const c = cenarioDeBaixar({ pacote: null });
   const r = await rodarTarefa("baixar", c.pedido, c.env);
   assert.equal(r.status, 0, r.erros + JSON.stringify(r.linhas));
@@ -152,7 +152,7 @@ test("baixar: sem o pacote no instalador, cai no npm", { timeout: 60_000 }, asyn
   assert.equal(readFileSync(join(c.runtime, ".completo"), "utf8"), `${FIXA}\n`);
 });
 
-test("baixar: pacote do instalador estragado, cai no npm e não sobra pasta da tentativa", { skip: SEM_TAR, timeout: 60_000 }, async () => {
+test("download: broken installer package, falls to npm, no attempt folder left", { skip: SEM_TAR, timeout: 60_000 }, async () => {
   const c = cenarioDeBaixar({ pacote: "estragado" });
   const r = await rodarTarefa("baixar", c.pedido, c.env);
   assert.equal(r.status, 0, r.erros + JSON.stringify(r.linhas));
@@ -162,7 +162,7 @@ test("baixar: pacote do instalador estragado, cai no npm e não sobra pasta da t
   assert.equal(existsSync(`${c.runtime}.novo`), false);
 });
 
-test("baixar: quem já tem o OpenClaw da versão fixa (o 0.3.7 baixou pelo npm) fica com ele: nada extraído, nada apagado", { skip: SEM_TAR, timeout: 60_000 }, async () => {
+test("download: who has fixed version OpenClaw (0.3.7 downloaded by npm) keeps it: nothing extracted or deleted", { skip: SEM_TAR, timeout: 60_000 }, async () => {
   const c = cenarioDeBaixar({ pacote: "bom" });
   mkdirSync(join(c.runtime, "node_modules", "openclaw"), { recursive: true });
   writeFileSync(join(c.runtime, "node_modules", "openclaw", "package.json"), JSON.stringify({ version: FIXA, doNpm: true }));

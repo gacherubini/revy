@@ -29,7 +29,7 @@ async function abrir(t, nome, { idioma = "pt", largura = 1280, altura = 820 } = 
   return { p, erros, pedidos: () => p.evaluate(() => window.pedidos), opcao: (nome) => p.getByRole("radio", { name: nome, exact: true }) };
 }
 
-test("primeira tela: English troca a tela inteira na hora, avisa o app e segue depois de Recarregar; Português volta igual", { skip: !CHROME, timeout: 60000 }, async (t) => {
+test("first screen: English switches whole screen at once, tells app and holds after Reload; Português returns same", { skip: !CHROME, timeout: 60000 }, async (t) => {
   const { p, erros, pedidos, opcao } = await abrir(t, "modo"), corpo = () => p.locator("main").innerText(), portugues = await corpo();
   assert.ok(await opcao("Português").isChecked());
   await p.locator(".idioma label", { hasText: "English" }).click();
@@ -47,7 +47,7 @@ test("primeira tela: English troca a tela inteira na hora, avisa o app e segue d
   assert.deepEqual(erros, []);
 });
 
-test("teclado: o foco começa na escolha do modo, a do idioma fica um Tab antes, e as setas trocam", { skip: !CHROME, timeout: 60000 }, async (t) => {
+test("keyboard: focus starts on mode choice, language one a Tab before, arrows switch", { skip: !CHROME, timeout: 60000 }, async (t) => {
   const { p, pedidos, opcao } = await abrir(t, "modo", { idioma: "en" });
   await p.waitForFunction(() => document.activeElement?.dataset.modo === "local"); // o autofocus vem com o primeiro quadro, que pode atrasar
   await p.keyboard.press("Shift+Tab");
@@ -58,7 +58,7 @@ test("teclado: o foco começa na escolha do modo, a do idioma fica um Tab antes,
   assert.deepEqual(await pedidos(), ["pt"]);
 });
 
-test("formulários: o que foi digitado fica, e o erro que já estava na tela troca junto", { skip: !CHROME, timeout: 60000 }, async (t) => {
+test("forms: typed stays, on-screen error switches along", { skip: !CHROME, timeout: 60000 }, async (t) => {
   const { p } = await abrir(t, "local");
   await p.locator("#nome").fill("Ana");
   await p.locator('input[value="completo"]').check();
@@ -81,7 +81,7 @@ test("formulários: o que foi digitado fica, e o erro que já estava na tela tro
   assert.equal(await r.p.locator("#endereco").getAttribute("placeholder"), "painel.suaempresa.com.br");
 });
 
-test("a escolha não encosta no resto da tela, na janela de sempre e na menor", { skip: !CHROME, timeout: 60000 }, async (t) => {
+test("choice does not touch rest of screen, at usual and smallest window", { skip: !CHROME, timeout: 60000 }, async (t) => {
   for (const nome of ["modo", "primeira", "local"]) for (const [largura, altura] of [[1280, 820], [380, 500]]) for (const idioma of ["pt", "en"]) {
     const { p } = await abrir(t, nome, { idioma, largura, altura });
     const batidas = await p.evaluate(() => {
